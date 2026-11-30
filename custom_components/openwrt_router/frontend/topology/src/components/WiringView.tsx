@@ -12,6 +12,7 @@
 import React, { useMemo } from 'react';
 import type { TopologyData, AccessPoint } from '../types';
 import { vlanColor } from '../utils/vlanColor';
+import { PROVENANCE_TEXT, conflictText, switchPortText } from '../switch/switchModel';
 
 interface Props {
   data: TopologyData;
@@ -19,7 +20,8 @@ interface Props {
 }
 
 interface WiringRow {
-  ap: AccessPoint;
+  key: string;
+  ap?: AccessPoint;          // absent for a gateway → switch row
   fromName: string;
   fromPort: string;
   toName: string;
@@ -69,9 +71,56 @@ export function WiringView({ data, onSelectAP }: Props) {
     // the real upstream node instead of labelling every row with the gateway.
     const nameById = new Map<string, string>([[data.gateway.id, data.gateway.name]]);
     for (const peer of data.accessPoints) nameById.set(peer.id, peer.name);
+    const switches = data.switchNodes ?? [];
+    for (const sw of switches) nameById.set(sw.id, sw.label);
+    const switchIds = new Set(switches.map(sw => sw.id));
 
-    return [...data.accessPoints]
+    // Gateway → switch: one row per switch with a known connection, and one
+    // per managed switch without ("Anschluss unbekannt"). "hinter" because the
+    // gateway's tables prove "behind that port", not a direct cable.
+    const switchRows: WiringRow[] = switches
+      .filter(sw => sw.uplink || sw.managed)
+      .map(sw => {
+        const u = sw.uplink;
+        const conflicts = (u?.conflict ?? []).map(conflictText);
+        return {
+          key: `switch-${sw.id}`,
+          fromName: data.gateway.name,
+          fromPort: u?.gatewayPort ? shortPort(u.gatewayPort) : '—',
+          toName: sw.label,
+          toPort: u ? switchPortText(u.switchPort) : '—',
+          medium: 'wired' as const,
+          vlans: [],
+          speedLabel: '',
+          statusLabel: u ? `${PROVENANCE_TEXT[u.provenance]}${conflicts.length ? ' ⚠' : ''}` : 'Anschluss unbekannt',
+          detail: [
+            u?.gatewayPort ? `${sw.label} hinter ${shortPort(u.gatewayPort)} (${PROVENANCE_TEXT[u.provenance]})` : `${sw.label}: Anschluss unbekannt`,
+            ...conflicts,
+          ].join('\n'),
+        };
+      });
+
+    return [...switchRows, ...[...data.accessPoints]
       .map<WiringRow>((ap) => {
+        // Behind a switch: the switch port and how the line is known.
+        if (switchIds.has(ap.uplinkTo)) {
+          const provenance = ap.uplinkProvenance ?? 'inferred';
+          const conflicts = (ap.uplinkConflict ?? []).map(conflictText);
+          return {
+            key: ap.id,
+            ap,
+            fromName: nameById.get(ap.uplinkTo) ?? 'Switch',
+            fromPort: switchPortText(ap.switchPort),
+            toName: isDefaultHostname(ap.name) ? (ap.ip ? `${ap.ip} (unkonfiguriert)` : 'Unkonfiguriert') : ap.name,
+            toPort: shortPort(ap.apPort),
+            medium: 'wired' as const,
+            vlans: ap.vlanTags ?? [],
+            speedLabel: '',
+            statusLabel: `${PROVENANCE_TEXT[provenance]}${conflicts.length ? ' ⚠' : ''}`,
+            detail: [`Über ${nameById.get(ap.uplinkTo) ?? 'Switch'}, ${switchPortText(ap.switchPort)} (${PROVENANCE_TEXT[provenance]})`, ...conflicts].join('\n'),
+            isUnconfigured: isDefaultHostname(ap.name),
+          };
+        }
         // Medium-Mapping (semantisch korrekt):
         //   uplinkType='wired'    (Backend lan_uplink)   → 'wired' "Kabel"
         //   uplinkType='repeater' (Backend wifi_uplink)  → 'wifi'  "WLAN" (verifiziert)
@@ -116,6 +165,7 @@ export function WiringView({ data, onSelectAP }: Props) {
           ?? (medium === 'wifi' ? 'sta' : null);
 
         return {
+          key: ap.id,
           ap,
           fromName: nameById.get(ap.uplinkTo) ?? data.gateway.name,
           fromPort: shortPort(ap.gatewayPort),
@@ -139,7 +189,7 @@ export function WiringView({ data, onSelectAP }: Props) {
         const dm = mediumRank(a.medium) - mediumRank(b.medium);
         if (dm !== 0) return dm;
         return a.fromPort.localeCompare(b.fromPort, undefined, { numeric: true });
-      });
+      })];
   }, [data]);
 
   const wiredCount = rows.filter(r => r.medium === 'wired').length;
@@ -172,10 +222,10 @@ export function WiringView({ data, onSelectAP }: Props) {
 
           {rows.map(r => (
             <div
-              key={r.ap.id}
+              key={r.key}
               role="row"
               className={`wiring-row wiring-row--${r.medium}${r.isUnconfigured ? ' wiring-row--unconfigured' : ''}`}
-              onClick={() => onSelectAP(r.ap)}
+              onClick={() => { if (r.ap) onSelectAP(r.ap); }}
               title={r.detail ?? `${r.fromName} ${r.fromPort} → ${r.toName} ${r.toPort}`}
             >
               <div className="wiring-cell wiring-cell--src">{r.fromName}</div>

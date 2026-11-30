@@ -3428,6 +3428,252 @@
 .switch-node__icon  { font-size: 18px; color: var(--text-muted); }
 .switch-node__label { font-size: 11px; font-weight: 600; color: rgba(var(--rgb-ink), 0.65); text-align: center; }
 .switch-node__hint  { font-size: 9px; color: rgba(var(--rgb-warn), 0.7); font-style: italic; }
+.switch-node.dimmed { opacity: 0.35; }
+.topo-row--switches { flex-wrap: wrap; align-items: flex-start; }
+.topo-switch-anchor { width: fit-content; max-width: 100%; }
+
+/* ── Managed switch card + front panel (switch package 6) ────────────────── */
+/* LED states differ by shape and word, not only colour:
+   filled = Link · hollow = kein Link · × = abgeschaltet · dashed ? = unbekannt */
+.switch-card {
+  cursor: default;
+  font-style: normal;
+  padding: 8px 10px 8px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.switch-card--offline { border-color: rgba(var(--rgb-pink), 0.5); }
+.switch-card__header { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.switch-card__icon { color: var(--teal); flex: none; }
+.switch-card__titles { flex: 1; min-width: 0; }
+.switch-card__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.switch-card__meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.switch-card__state {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.switch-card__state--online { color: var(--success); }
+.switch-card__state--offline { color: var(--danger); }
+.switch-card__state-icon { margin-right: 3px; }
+.switch-card__uplink { font-size: 11px; color: var(--text-secondary); }
+.switch-card__uplink--unknown { color: var(--text-muted); font-style: italic; }
+.switch-card__empty { font-size: 11px; color: var(--text-muted); }
+
+.switch-face {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto auto;
+  justify-content: start;
+  gap: 2px 2px;
+  padding: 4px 6px;
+  background: var(--bg2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  max-width: 100%;
+  overflow-x: auto;
+}
+.sw-port {
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 22px;
+  min-height: 24px;
+  padding: 1px 0;
+  margin: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.sw-port--bottom { flex-direction: column-reverse; }
+.sw-port--block { margin-left: 8px; }
+.sw-port:hover .sw-port__jack { border-color: rgba(var(--rgb-teal), 0.7); }
+.sw-port:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.sw-port--selected { border-color: var(--teal); background: rgba(var(--rgb-teal), 0.08); }
+.sw-port__num {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+.sw-port__jack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 14px;
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 1px solid rgba(var(--rgb-ink), 0.35);
+  border-radius: 2px;
+}
+.sw-port--conflict .sw-port__jack { border-color: var(--x-high); }
+.sw-port__led {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 1px;
+}
+.sw-port--up .sw-port__led {
+  background: var(--acid);
+  box-shadow: 0 0 4px 1px rgba(var(--rgb-acid), 0.55);
+}
+.sw-port--down .sw-port__led { border: 1.5px solid var(--text-muted); }
+.sw-port--off .sw-port__led { border: 1.5px solid var(--text-muted); }
+.sw-port--unknown .sw-port__led { border: 1.5px dashed var(--slate); }
+.sw-port__icon {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+/* Traffic on a lit port: a slow blink, CSS only; off under reduced motion */
+.sw-port__led--active { animation: sw-led-activity 1.6s steps(2, jump-none) infinite; }
+@keyframes sw-led-activity {
+  from { opacity: 1; }
+  to   { opacity: 0.6; }
+}
+.sw-port__marks {
+  display: flex;
+  justify-content: center;
+  gap: 1px;
+  height: 9px;
+  font-size: 8px;
+  line-height: 9px;
+}
+.sw-port__mark-icon--gw { color: var(--text-strong); }
+.sw-port__mark-icon--router { color: var(--teal); }
+.sw-port__mark-icon--conflict { color: var(--x-high); font-weight: 600; }
+
+.switch-card__detail {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-primary);
+  background: rgba(var(--rgb-teal), 0.06);
+  border-left: 2px solid var(--teal);
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
+}
+.switch-card__conflicts { margin: 3px 0 0; padding-left: 14px; color: var(--x-high); }
+.switch-card__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--x-high);
+  overflow-wrap: anywhere;
+}
+.switch-card__warn-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--x-high);
+  color: var(--on-pink);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 13px;
+  text-align: center;
+}
+.switch-card__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.switch-card__legend > span { display: inline-flex; align-items: center; gap: 3px; }
+.switch-card__speeds { font-size: 10px; color: var(--text-muted); }
+.sw-legend-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 9px;
+  box-sizing: border-box;
+  border-radius: 1px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+}
+.sw-legend-icon--up { background: var(--acid); }
+.sw-legend-icon--down { border: 1.5px solid var(--text-muted); }
+.sw-legend-icon--off { border: 1.5px solid var(--text-muted); color: var(--text-secondary); }
+.sw-legend-icon--unknown { border: 1.5px dashed var(--slate); color: var(--text-secondary); }
+
+/* Switch lines: solid = gemessen, solid + badge = eingetragen, dashed + "?" = vermutet */
+.edge-switch-bg {
+  stroke: rgba(var(--rgb-teal), 0.16);
+  stroke-width: 5;
+  fill: none;
+  stroke-linecap: round;
+}
+.edge-switch-line {
+  stroke: var(--blue);
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+}
+.edge-switch--inferred .edge-switch-bg { stroke: rgba(var(--rgb-ink), 0.10); }
+.edge-switch-line--dashed { stroke: var(--text-secondary); stroke-dasharray: 6 6; stroke-width: 1.6; }
+.edge-highlighted .edge-switch-line { stroke-width: 3; }
+.edge-highlighted.edge-group--switch-uplink { filter: drop-shadow(0 0 6px rgba(var(--rgb-teal), 0.55)); }
+.vlan-mode .edge-group[data-vlan] .edge-switch-line { stroke: var(--vlan-color); }
+.edge-switch-badge-bg {
+  fill: rgba(var(--rgb-surface), 0.94);
+  stroke: rgba(var(--rgb-teal), 0.6);
+  stroke-width: 0.75;
+}
+.edge-switch-badge-bg--inferred { stroke: rgba(var(--rgb-ink), 0.45); }
+.edge-switch-badge {
+  fill: var(--teal);
+  font-size: 9px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  pointer-events: none;
+}
+.edge-switch-badge--inferred { fill: var(--text-primary); }
+.edge-tooltip__badge--switch-observed { background: rgba(var(--rgb-teal), 0.15); color: var(--blue); }
+.edge-tooltip__badge--switch-configured { background: rgba(var(--rgb-teal), 0.15); color: var(--blue); }
+.edge-tooltip__badge--switch-inferred { background: rgba(var(--rgb-ink), 0.10); color: var(--text-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-port__led--active { animation: none; }
+}
+@media (max-width: 420px) {
+  .switch-card { padding: 6px 8px; }
+  .sw-port--block { margin-left: 4px; }
+}
 
 /* ── AP/Gateway offline state ────────────────────────────────────────────── */
 .node-card.status-offline {

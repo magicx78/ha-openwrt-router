@@ -204,6 +204,12 @@ export interface AccessPoint {
   traffic?: RouterTraffic;
   /** Traffic measured on the router-uplink ports; absent while off. */
   uplinkTraffic?: UplinkTraffic;
+  /** Uplink comes from a switch (uplinkTo = switch id): how it is known. */
+  uplinkProvenance?: SwitchProvenance;
+  /** Switch port (ifIndex) the AP is on; null = "Port unbekannt". Only behind a switch. */
+  switchPort?: number | null;
+  /** Contradictions on the switch edge (contract 7.4); absent = none. */
+  uplinkConflict?: SwitchConflict[];
 }
 
 export interface Client {
@@ -243,11 +249,53 @@ export interface Client {
   stale?: boolean;                 // reported by a router whose last update failed (old data)
 }
 
+// ── Switches (inferred, and managed over SNMP: switch package 6) ─────────
+
+/** How a switch edge is known (contract 7.4): measured, entered by the owner, or guessed. */
+export type SwitchProvenance = 'observed' | 'configured' | 'inferred';
+
+/** One contradiction on a switch edge (`attributes.conflict[]`, contract 7.4). */
+export interface SwitchConflict {
+  reason: string;
+  [key: string]: unknown;
+}
+
+/** One port of a managed switch (node `attributes.ports[]`). Unknown is null, never 0. */
+export interface SwitchPort {
+  ifIndex: number;
+  name: string | null;      // ifName, e.g. "port 1: Gigabit Copper"
+  alias: string | null;     // ifAlias
+  operUp: boolean | null;   // link
+  adminUp: boolean | null;  // enabled by the switch admin
+  speedMbps: number | null;
+  rxBps: number | null;
+  txBps: number | null;
+  routers: string[];        // router node ids the owner put on this port
+}
+
+/** The switch's connection towards the gateway; absent = "Anschluss unbekannt". */
+export interface SwitchUplink {
+  gatewayPort: string | null;
+  switchPort: number | null;
+  provenance: SwitchProvenance;
+  detectionMethod?: string;   // fdb / arp_port / manual / fdb_multi_ap
+  conflict: SwitchConflict[] | null;
+}
+
 export interface SwitchNode {
   id: string;
   label: string;
   gatewayPort?: string;  // which gateway port this switch is connected to
   apCount: number;       // how many APs are behind this switch
+  /** True for a switch read over SNMP (own config entry); false/absent = inferred. */
+  managed?: boolean;
+  entryId?: string;
+  host?: string;
+  model?: string;
+  /** Managed switch only: false = last poll failed, port values are not trusted. */
+  reachable?: boolean;
+  uplink?: SwitchUplink;
+  ports?: SwitchPort[];
 }
 
 export interface TopologyData {
@@ -273,7 +321,7 @@ export interface NodeLayout {
   height: number;
 }
 
-export type EdgeKind = 'internet' | 'gateway-wired' | 'ap-mesh' | 'router-uplink';
+export type EdgeKind = 'internet' | 'gateway-wired' | 'ap-mesh' | 'router-uplink' | 'switch-uplink';
 
 export interface EdgeLayout {
   id: string;
@@ -292,6 +340,10 @@ export interface EdgeLayout {
   toPort?: string;            // physical port on the target (to) router
   lldp?: LldpUplink;          // full LLDP neighbor detail for router-uplink edges
   stale?: boolean;            // built from old data (one end router offline)
+  // ── switch-uplink extras (gateway → switch, switch → AP) ──
+  provenance?: SwitchProvenance;
+  switchPort?: number | null; // switch-side port (ifIndex); null = unknown
+  conflict?: SwitchConflict[];
 }
 
 export interface TopologyLayout {

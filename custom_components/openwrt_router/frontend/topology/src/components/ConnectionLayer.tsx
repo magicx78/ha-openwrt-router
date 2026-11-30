@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { EdgeLayout } from '../types';
+import { conflictText, switchEdgeStyle, switchPortText } from '../switch/switchModel';
 
 function speedLabel(mbps: number | null | undefined): string {
   if (!mbps) return '';
@@ -227,6 +228,59 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
             <circle cx={mid.x + 26} cy={mid.y - 17} r={7} className="edge-conflict-dot" />
             <text x={mid.x + 26} y={mid.y - 13} className="edge-conflict-icon">!</text>
             <title>LLDP-Port weicht von Bridge-FDB ab</title>
+          </g>
+        )}
+        {hitPath}
+      </g>
+    );
+  }
+
+  if (edge.kind === 'switch-uplink') {
+    // Line style tells how the link is known (contract 7.4):
+    //   solid = gemessen · solid + "eingetragen" = owner entry ·
+    //   dashed + "?" = vermutet · "!" marker = contradiction (text in <title>).
+    const st = switchEdgeStyle(edge.provenance, edge.conflict);
+    const ends = pathEnds(edge.path);
+    const mid = cubicMid(edge.path) ?? (ends ? lerp(ends.start, ends.end, 0.5) : null);
+    const fromGateway = edge.id.startsWith('edge-gw-');
+    // gateway → switch: gateway port near the gateway, switch port near the switch.
+    // switch → AP: several lines leave the switch close together, so the switch
+    // port and the provenance share one badge at the middle of the line.
+    const gwPos = ends && fromGateway && edge.gatewayPort ? lerp(ends.start, ends.end, 0.14) : null;
+    const swPos = ends && fromGateway ? lerp(ends.start, ends.end, 0.86) : null;
+    const swText = switchPortText(edge.switchPort).toUpperCase();
+    const badge = fromGateway ? st.badge : [swText, st.badge].filter(Boolean).join(' · ');
+    const badgeW = badge ? Math.max(16, Math.round(badge.length * 5.6) + 12) : 0;
+    const conflictTitle = (edge.conflict ?? []).map(conflictText).join('\n');
+    return (
+      <g
+        className={`${cls} edge-switch--${st.provenance}${st.conflict ? ' edge-switch--conflict' : ''}`}
+        style={style}
+        data-vlan={vlanAttr}
+      >
+        <path className="edge-switch-bg" d={edge.path} />
+        <path className={`edge-switch-line${st.dashed ? ' edge-switch-line--dashed' : ''}`} d={edge.path} />
+        {gwPos && edge.gatewayPort && (
+          <PortBadge x={gwPos.x} y={gwPos.y} text={edge.gatewayPort.toUpperCase()} side="from" />
+        )}
+        {swPos && <PortBadge x={swPos.x} y={swPos.y} text={swText} side="to" />}
+        {mid && badge && (
+          <>
+            <rect
+              x={mid.x - badgeW / 2} y={mid.y - 7}
+              width={badgeW} height={14} rx={7}
+              className={`edge-switch-badge-bg edge-switch-badge-bg--${st.provenance}`}
+            />
+            <text x={mid.x} y={mid.y + 1} className={`edge-switch-badge edge-switch-badge--${st.provenance}`}>
+              {badge}
+            </text>
+          </>
+        )}
+        {mid && st.conflict && (
+          <g className="edge-conflict-marker">
+            <circle cx={mid.x + badgeW / 2 + 10} cy={mid.y} r={7} className="edge-conflict-dot" />
+            <text x={mid.x + badgeW / 2 + 10} y={mid.y + 1} className="edge-conflict-icon">!</text>
+            <title>{conflictTitle}</title>
           </g>
         )}
         {hitPath}

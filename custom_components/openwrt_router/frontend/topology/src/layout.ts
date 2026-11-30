@@ -11,7 +11,7 @@
  *   bounding boxes and converts them to SVG path strings.
  */
 
-import {
+import type {
   TopologyData,
   EdgeLayout,
   EdgeKind,
@@ -60,10 +60,58 @@ export function computeEdgesFromBounds(
     });
   }
 
-  // Gateway / parent-AP → each AP
+  // Gateway → switch (only when the snapshot has a gateway edge into it;
+  // otherwise the switch card says "Anschluss unbekannt" and no line is drawn)
+  const switches = data.switchNodes ?? [];
+  const switchIds = new Set(switches.map(sw => sw.id));
+  for (const sw of switches) {
+    const swB = bounds.get(sw.id);
+    if (!sw.uplink || !swB || !gateway) continue;
+    const sx = gateway.cx, sy = gateway.cy + gateway.h / 2;
+    const ex = swB.cx,     ey = swB.cy - swB.h / 2;
+    const midY = (sy + ey) / 2;
+    edges.push({
+      id:          `edge-gw-${sw.id}`,
+      sourceId:    data.gateway.id,
+      targetId:    sw.id,
+      kind:        'switch-uplink',
+      path:        `M ${sx} ${sy} C ${sx} ${midY}, ${ex} ${midY}, ${ex} ${ey}`,
+      status:      sw.reachable === false ? 'offline' : 'online',
+      gatewayPort: sw.uplink.gatewayPort ?? undefined,
+      provenance:  sw.uplink.provenance,
+      switchPort:  sw.uplink.switchPort,
+      conflict:    sw.uplink.conflict ?? undefined,
+    });
+  }
+
+  // Gateway / switch / parent-AP → each AP
   data.accessPoints.forEach(ap => {
     const apB = bounds.get(ap.id);
     if (!apB) return;
+
+    // Behind a switch (managed or inferred): switch bottom → AP top.
+    if (switchIds.has(ap.uplinkTo)) {
+      const swB = bounds.get(ap.uplinkTo);
+      if (!swB) return;
+      const sx = swB.cx, sy = swB.cy + swB.h / 2;
+      const ex = apB.cx, ey = apB.cy - apB.h / 2;
+      const midY = (sy + ey) / 2;
+      edges.push({
+        id:         `edge-${ap.uplinkTo}-${ap.id}`,
+        sourceId:   ap.uplinkTo,
+        targetId:   ap.id,
+        kind:       'switch-uplink',
+        path:       `M ${sx} ${sy} C ${sx} ${midY}, ${ex} ${midY}, ${ex} ${ey}`,
+        status:     ap.status,
+        vlanId:     ap.primaryVlanId,
+        apPort:     ap.apPort,
+        provenance: ap.uplinkProvenance ?? 'inferred',
+        switchPort: ap.switchPort ?? null,
+        conflict:   ap.uplinkConflict,
+        stale:      ap.uplinkStale,
+      });
+      return;
+    }
 
     // LLDP-verified router↔router links get a distinct edge kind but reuse the
     // same geometry (gateway→AP cubic, or peer AP↔AP arc). The stable edge-id
@@ -138,9 +186,11 @@ export function computeHoverContext(
   const highlightedEdges = new Set<string>();
   const dimmedNodes      = new Set<string>();
 
+  const switchIds = new Set((data.switchNodes ?? []).map(s => s.id));
   const allNodeIds = new Set<string>([
     'internet',
     data.gateway.id,
+    ...switchIds,
     ...data.accessPoints.map(a => a.id),
   ]);
   const allEdgeIds = new Set(edges.map(e => e.id));
@@ -152,6 +202,17 @@ export function computeHoverContext(
     pathNodeIds.add('internet');
     pathNodeIds.add(data.gateway.id);
     pathEdgeIds.add('edge-internet-gw');
+  } else if (switchIds.has(hoveredId)) {
+    // A switch: its way to the internet plus every AP hanging on it.
+    pathNodeIds.add('internet');
+    pathNodeIds.add(data.gateway.id);
+    pathEdgeIds.add('edge-internet-gw');
+    pathEdgeIds.add(`edge-gw-${hoveredId}`);
+    for (const ap of data.accessPoints) {
+      if (ap.uplinkTo !== hoveredId) continue;
+      pathNodeIds.add(ap.id);
+      pathEdgeIds.add(`edge-${hoveredId}-${ap.id}`);
+    }
   } else {
     const ap = data.accessPoints.find(a => a.id === hoveredId);
     if (ap) {
@@ -170,6 +231,10 @@ export function computeHoverContext(
         pathEdgeIds.add(edgeId);
         pathNodeIds.add(currentAP.uplinkTo);
         if (currentAP.uplinkTo === data.gateway.id) break;
+        if (switchIds.has(currentAP.uplinkTo)) {
+          pathEdgeIds.add(`edge-gw-${currentAP.uplinkTo}`);
+          break;
+        }
         current = currentAP.uplinkTo;
       }
     }

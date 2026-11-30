@@ -38,6 +38,7 @@ import { GlobalFooter } from './components/GlobalFooter';
 import { DiagnoseView } from './components/DiagnoseView';
 import { EnterpriseView } from './components/EnterpriseView';
 import { hasEnterpriseTabs } from './enterprise/registry';
+import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
 
 type SelectedEntity =
@@ -271,8 +272,12 @@ export function TopologyView({ data, intel }: Props) {
   const dataRef = useRef(data);
   dataRef.current = data;
 
-  // Stable AP-ID fingerprint — only changes when nodes are added/removed.
-  const apIdKey = data.accessPoints.map(a => a.id).join(',');
+  // Stable node fingerprint — only changes when nodes are added/removed or an
+  // AP moves to another parent (a switch line starts at another node then).
+  const apIdKey = [
+    ...data.accessPoints.map(a => `${a.id}>${a.uplinkTo}`),
+    ...(data.switchNodes ?? []).map(s => `${s.id}${s.uplink ? '^' : ''}`),
+  ].join(',');
 
   // ── Recompute edge paths from DOM bounding boxes ─────────────────────────
   const recomputeEdges = useCallback(() => {
@@ -302,6 +307,10 @@ export function TopologyView({ data, intel }: Props) {
     if (ib) mmNodes.push({ id: 'internet', cx: ib.cx, cy: ib.cy, status: 'online', kind: 'internet' });
     const gb = bounds.get(d.gateway.id);
     if (gb) mmNodes.push({ id: d.gateway.id, cx: gb.cx, cy: gb.cy, status: d.gateway.status, kind: 'gateway' });
+    (d.switchNodes ?? []).forEach(sw => {
+      const b = bounds.get(sw.id);
+      if (b) mmNodes.push({ id: sw.id, cx: b.cx, cy: b.cy, status: sw.reachable === false ? 'offline' : 'online', kind: 'switch' });
+    });
     d.accessPoints.forEach(ap => {
       const b = bounds.get(ap.id);
       if (b) mmNodes.push({ id: ap.id, cx: b.cx, cy: b.cy, status: ap.status, kind: 'ap' });
@@ -378,6 +387,8 @@ export function TopologyView({ data, intel }: Props) {
   );
 
   const gwClients = data.clients.filter(c => c.apId === data.gateway.id);
+  const routerName = (id: string): string =>
+    id === data.gateway.id ? data.gateway.name : data.accessPoints.find(a => a.id === id)?.name ?? id;
 
   // ── Detect newly-hidden APs → play exit animation before removing ─────────
   useEffect(() => {
@@ -638,17 +649,21 @@ export function TopologyView({ data, intel }: Props) {
                 </div>
               </div>
 
-              {/* Row 2.5: Inferred switch nodes */}
+              {/* Row 2.5: switches (managed over SNMP, or inferred) */}
               {data.switchNodes && data.switchNodes.length > 0 && (
                 <div className="topo-row topo-row--switches">
                   {data.switchNodes.map(sw => (
                     <div key={sw.id} className="topo-col-switch">
-                      <div ref={setNodeRef(sw.id)} style={{ width: 'fit-content' }}>
-                        <div className="switch-node" title={`Inferred switch on port ${sw.gatewayPort ?? '?'} — ${sw.apCount} APs`}>
-                          <div className="switch-node__icon">⊕</div>
-                          <div className="switch-node__label">{sw.label}</div>
-                          <div className="switch-node__hint">? erkannt</div>
-                        </div>
+                      <div ref={setNodeRef(sw.id)} className="topo-switch-anchor">
+                        <SwitchNodeCard
+                          sw={sw}
+                          gatewayId={data.gateway.id}
+                          accessPoints={data.accessPoints}
+                          routerName={routerName}
+                          dimmed={hoverCtx.dimmedNodes.has(sw.id)}
+                          onHover={setHoveredNodeId}
+                          onDoubleClick={() => zoomToNode(sw.id)}
+                        />
                       </div>
                     </div>
                   ))}
