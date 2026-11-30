@@ -1,7 +1,10 @@
-# Self-Healing (Phase 7; Paket B: Zustandsmaschine, Datenmodell, Speicher; Paket C1: Engine-Gerüst, nur Observe; Paket D: Katalog, Richtlinie; Paket E: Vorabprüfungen; Paket F: Playbooks; Paket X: Richtlinie in der Engine; Paket G: Anbindung Configuration Manager; Paket H: Prüfung nach der Reparatur; Paket J: Tab „Self-Healing Center“, nur lesend; Paket K2: Knöpfe und Schalter mit Sperre und Audit; Paket K1: Entitäten, Ereignis, Audit, Security-Veto; Paket I: Eskalation, Schutzschalter, Flotten-Pause)
+# Self-Healing (Phase 7, Stand 1.53.0: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1 und L2 gebaut; Schreibweg C2 ab 1.54.0)
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
-     Paket K1 (Branch feature/self-healing-k1, 2026-11-30, auf B, C1, D, E, F, X, G, H, J und K2). Gebaut sind heal_model.py
+     Release 1.53.0 (2026-11-30): alle Pakete von 1.53.0 sind auf main gemergt (B, C1, D, E,
+     F, X, G, H, J, K2, K1, I, L1, Nacharbeit des Tabs; Tabelle in Abschnitt 15). Die Zeilen
+     „Stand heute“ der einzelnen Abschnitte beschreiben, was das jeweilige Paket brachte; was
+     nicht in 1.53.0 ist, steht dort als Plan oder „1.54.0“. Gebaut sind heal_model.py
      und heal_store.py (Paket B), die Kennung `rem_` in core_models.py, seit Paket C1
      heal_engine.py, heal_views.py, der Modulschalter `self_healing_enabled` und die
      Verdrahtung in __init__.py, config_flow.py und diagnostics.py, seit Paket D
@@ -2775,9 +2778,11 @@ Sperrgründe und erklärt sie im Feld `loop` des Plans, neben `explanation` (`bl
 `retry_in_s`, `admin_only`, `router_phase`, `fleet_paused`); eine unlesbare Sicht sperrt mit
 `history_unknown`. `explanation` bleibt wie vor Paket I: `null`, wenn der Entscheider keine
 Erklärung gibt oder sie nicht lesbar ist (der Tab zeigt dann „keine Erklärung vom Server“;
-Review PR #91, P3-3). `plan_for` baut die Sicht einmal je Plan. Die Übersicht trägt für Administratoren den Block `escalation`
-(Zähler, Flotte, Router, Playbooks, Schlüssel, Einträge; ohne Wanduhr). Neue Codes gibt es
-nicht, der Tab „Self-Healing“ braucht deshalb keinen neuen Text und kein neues Bundle.
+Review PR #91, P3-3). `plan_for` baut die Sicht einmal je Plan. Die Übersicht trägt für
+Administratoren den Block `escalation` (Zähler, Flotte, Router, Playbooks, Schlüssel, Einträge;
+ohne Wanduhr). Neue Codes gibt es nicht, der Tab „Self-Healing“ braucht deshalb keinen neuen
+Text und kein neues Bundle. Den Block `escalation` selbst zeigt der Tab in 1.53.0 **nicht** an
+(nur die Sperrgründe der Pläne); das ist für 1.54.0 offen (unten).
 
 **Endzeiten (Review PR #91, P3-1, P3-5):** der Speicher stempelt jeden beendeten Datensatz
 mit seiner Endzeit auf der Sicherheitsuhr (`terminal_at`). Fehlt sie, ist sie kaputt oder liegt
@@ -2815,6 +2820,11 @@ ausgeführt, kein neuer Schreibweg, keine neue Entität, keine Route, die etwas 
   höchstens die Grenze des Speichers): einmal je Plan, die Route `plans` baut sie also bis zu
   einmal je offenem Datensatz, dazu einmal je Router für `effective_mode` in der Übersicht
   (Review PR #91, P3-4). **C2** baut sie einmal je Anfrage und gibt sie weiter.
+- **Für 1.54.0:** der Tab „Self-Healing“ zeigt den Block `escalation` der Übersicht noch nicht
+  an (Schutzschalter je Schlüssel, abgeleitete Flotten-Pause, was auf einen Administrator
+  wartet). In 1.53.0 sieht ein Administrator davon nur die Sperrgründe im Plan eines
+  Datensatzes; der Block steht in der Antwort der Route `overview`. Braucht Texte, einen
+  Render-Test und ein neues Bundle mit neuer `_PANEL_VERSION`.
 
 ## 11. HTTP-API, Entitäten, Ereignisse, Dienste
 
@@ -3139,7 +3149,8 @@ Nie ein ruhiger Zustand aus einer kaputten, unvollständigen oder alten Antwort:
   mit ihrer Zahl da. Eine Zahl in `counts.by_state`, die keine ganze Zahl ab 0 ist, zählt der Tab
   („n Zahl(en) nach Zustand nicht lesbar“); „(alle anderen: 0)“ und „in keinem Zustand ein
   Datensatz“ nur, wenn alle 17 Zustände gelesen wurden, sonst „unbekannt: …“ mit den Zuständen
-  ohne lesbare Zahl.
+  ohne lesbare Zahl. Fehlt einem Administrator die Router-Liste, steht genau das da (nicht „nur
+  für Administratoren“).
 - Zähler der Übersicht, offene Datensätze je Router und `total` der Liste: eine negative Zahl
   ist unlesbar („unbekannt“). Fehlt `routers_held`, heißt es „davon gesperrt: unbekannt“.
   Router-Zeilen ohne gültige Kennung zählt der Tab wie unlesbare Datensätze („n Router-Zeile(n)
@@ -3155,8 +3166,7 @@ Nie ein ruhiger Zustand aus einer kaputten, unvollständigen oder alten Antwort:
   aus, nicht bereit oder seine Erkennungen sind nicht lesbar), sagt eine Zeile unter dem Risiko,
   dass vom Security Center keine Antwort vorliegt und der Kandidat deshalb nicht bewertet werden
   kann, und dass eine neue Netzwerkdiagnose daran nichts ändert. Dass es aus ist, behauptet der
-  Tab nicht; `next_step` der Richtlinie zeigt er nicht an. Fehlt einem Administrator die Router-Liste, steht genau das da (nicht „nur
-  für Administratoren“).
+  Tab nicht; `next_step` der Richtlinie zeigt er nicht an.
 - Jeder Modus außer Beobachten trägt den Zusatz „In dieser Version wird trotzdem nichts
   ausgeführt.“; eine Sperre mit Grund „Ausgang einer Aktion unbekannt“ oder „eskaliert“ den
   Satz, dass diese Version keine Aktion ausgeführt hat und die Sperre aus dem gespeicherten
@@ -3178,7 +3188,8 @@ und fragt nichts. Das Panel ist nur dunkel; ein helles Design gibt es nicht.
 **Bekannte Lücken der lesenden Routen** (der Tab zeigt sie als „unbekannt“ oder gar nicht;
 geplant für ein späteres Paket): Anzeigenamen der Router, Zahl blockierter riskanter
 Aktionen, Versuche je Router in 24 h, Restzeit der Abklingzeit, ein Verlauf mit eigenen
-Filtern über alle Datensätze.
+Filtern über alle Datensätze. Den Block `escalation` der Übersicht (Paket I) liefert die Route
+schon, der Tab zeigt ihn in 1.53.0 nicht an (offen für 1.54.0, Abschnitt 10.4).
 
 Nur lesend ist vierfach geprüft: jede Anfrage ist GET ohne Rumpf; jedes anklickbare Element
 aller gerenderten Zustände steht auf einer festen Liste (Aktualisieren, Erneut versuchen,
@@ -3236,13 +3247,15 @@ abweichen – der Tab beschriftet beides so.
 | **X** | Richtlinie in der Engine: `PolicyDecider` über `gate`, Fakten der Engine, Naht `HealFactsProvider` für E/F, Modus der Richtlinie in Engine, Routen und Diagnose, Klammer nur noch für Schreibendes, Erklärung in `plans`; Flotten-Pause im dauerhaften Schritt; Review-Punkte a–k | **gebaut** (PR #81) |
 | **G** | Anbindung Configuration Manager (`heal_config_link.py`, Abschnitt 7.2): Versionsindex und Vergleich gespeicherter Versionen → Fakten für Playbook F (Sicherungsverweis, Drift-Plan) und Vorabprüfungen; kein Probelauf (er spricht mit dem Router), keine Verdrahtung in die Engine | **gebaut** (PR #82) |
 | **H** | Prüfung nach der Reparatur (`heal_verify.py`, Abschnitt 7.3): die fünf Klassen aus zwei Momentaufnahmen, Kriterien je Aktion, zehn Wächter (Clients auch je Funkschnittstelle), „von selbst behoben“, Alter jedes Fakts, 300 s Haltezeit der Lösung, früher Verlust von Verwaltungsweg und WAN, Zielzustand nach `verdict_key` (`planned_end`), Wartezeit 600 s und Höchstwartezeit 3600 s auf der Sicherheitsuhr, Bindung, Sammler nur aus dem Speicher. Reine Logik, nicht angebunden: **I/C2 muss** die Momentaufnahme davor, `attribution`, `final`, `escalate`, `credited_to_action`, `verdict_key`, `binding` und die Sicherheitszeiten `started_at`/`judged_at` speichern (das Modell hat dafür keine Felder), die Sicherheitszeit des Aufrufendes mitgeben und die Prüfung in VERIFYING aufrufen (Ablauf in 7.3) | **gebaut** (PR #83) |
-| I | Eskalation, Schutzschalter, Flotten-Pause, Rollback-Zustände (nur Modell); die Entscheidungen dazu liefert Paket D (`record_outcome`, `outcome_event_for`), I muss sie nach jedem Ausgang aufrufen und das Ergebnis speichern; **der Schutzschalter muss bei ROLLED_BACK öffnen** – die Kante ROLLED_BACK → ESCALATED des Entwurfs gibt es nicht mehr (Abschnitt 4), über sie geht es also nicht; **der Schutzschalter muss auch öffnen, wenn ein Ausgang unbekannt ist** (`outcome_unknown`, `outcome_escalated`, `stuck_released`): hebt ein Administrator heute den Hold auf (`release_hold`), kann dieselbe Aktion noch einmal laufen, sobald ihre Abklingzeit vorbei ist (Review 2, im Test des Reviewers belegt). **Umgesetzt** in `heal_escalation.py` (Abschnitt 10.4): der Schalter wird aus den Datensätzen abgeleitet (strenger als gespeichert), so öffnet er bei ROLLED_BACK und jedem unbekannten Ausgang ohne Speicheränderung; gespeichert wird erst mit C2 (`apply_outcome`) | **dieser Stand** (Branch `feature/self-healing-i`) |
+| **I** | Eskalation, Schutzschalter, Flotten-Pause, Rollback-Zustände (nur Modell); die Entscheidungen dazu liefert Paket D (`record_outcome`, `outcome_event_for`), I muss sie nach jedem Ausgang aufrufen und das Ergebnis speichern; **der Schutzschalter muss bei ROLLED_BACK öffnen** – die Kante ROLLED_BACK → ESCALATED des Entwurfs gibt es nicht mehr (Abschnitt 4), über sie geht es also nicht; **der Schutzschalter muss auch öffnen, wenn ein Ausgang unbekannt ist** (`outcome_unknown`, `outcome_escalated`, `stuck_released`): hebt ein Administrator heute den Hold auf (`release_hold`), kann dieselbe Aktion noch einmal laufen, sobald ihre Abklingzeit vorbei ist (Review 2, im Test des Reviewers belegt). **Umgesetzt** in `heal_escalation.py` (Abschnitt 10.4): der Schalter wird aus den Datensätzen abgeleitet (strenger als gespeichert), so öffnet er bei ROLLED_BACK und jedem unbekannten Ausgang ohne Speicheränderung; gespeichert wird erst mit C2 (`apply_outcome`) | **gebaut** (PR #91) |
 | **J** | Tab „Self-Healing“ im Panel (Abschnitt 13): nur lesend, nur die fünf GET-Routen, kein Knopf, der etwas ändert; Freigabe-Ablauf erst mit C2 | **gebaut** (PR #84) |
 | **K2** | vorhandene Knöpfe und Schalter beachten die Router-Sperre und schreiben ein Audit (`heal_guard.py`, Abschnitt 10.3) | **gebaut** (PR #85); K1 ist darauf abgestimmt (Abschnitt 12.1) |
 | **K1** | Entitäten, Ereignis, Audit-Präfix und Pflichttypen, Time Machine über das Audit, Security-Veto, unique_id-Snapshot (Abschnitte 11.1, 11.2, 12) | **gebaut** (PR #86) |
-| C2 | Schreibweg (`restart_service_typed`, Executor, Freigabe-Routen, Ausführen mit Idempotenz) | **1.54.0** |
-
-| L | Gesamttests, Leistung, Sicherheitsprüfung, Doku | offen |
+| **J, Nacharbeit** | Tab „Self-Healing“: Nacharbeiten aus dem zweiten Review von PR #84 und PR #86 (unbekannt statt vollständig, Handler nur an Knöpfen, Chips und Auswahl, Fehler nur beim eigenen Datensatz), Bundle neu, `_PANEL_VERSION` `20261130-selfhealing2` (Abschnitt 13) | **gebaut** (PR #87) |
+| **L1** | Sicherheits-Review vor 1.53.0: ehrlicher Optionstext, bekannte Grenzen, README-Abschnitt, Versionsliste ohne Liste in der Vorabprüfung, Lesegrenze 10 MB des Speichers | **gebaut** (PR #89) |
+| **L2** | Gesamtprüfung und Release 1.53.0: volle Testläufe, Laufzeitprobe, Upgrade-Pfad, Doku, Render-Test für den Plan-Fehler eines anderen Datensatzes, Version, CHANGELOG | **gebaut** (Release-PR 1.53.0) |
+| C2 | Schreibweg (`restart_service_typed`, Executor, Freigabe-Routen, Ausführen mit Idempotenz) | **1.54.0**, nicht in 1.53.0 |
+| Tab, Eskalation | Block `escalation` der Übersicht im Tab anzeigen (Abschnitt 10.4) | **1.54.0**, nicht in 1.53.0 |
 
 **Auflage aus Review PR #77, erledigt mit Paket X:** der dauerhafte Schritt des Speichers nach
 EXECUTING (`heal_store._attempt_refusal`) prüft jetzt Hold, Schutzschalter, **Flotten-Pause**,
