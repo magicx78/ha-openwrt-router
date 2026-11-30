@@ -12,25 +12,32 @@ Design
   is NOT used: building it loads every MIB module from disk (~0.5 s, ~30 MB
   RSS), it accepts a reply from any source address, and it keeps the
   community in a process-wide configuration store. Without the engine nothing
-  touches the disk after import, so there is no executor job at all; the
+  touches the disk after import, so there is no executor job for SNMP; the
   module imports pysnmp at import time, which Home Assistant runs in its
   executor (``tests/test_snmp_api.py::test_engine_built_in_executor``).
+* Host: an IP literal is used as is. A host name is resolved once per client
+  with ``loop.getaddrinfo`` (executor, never blocking the loop), bounded by
+  the timeout, IPv4 preferred.
 * Transport: one asyncio datagram endpoint per request, CONNECTED to the
-  switch (``remote_addr``). The kernel drops datagrams from other sources;
-  the protocol checks the source again. A late reply to a timed-out request
-  reaches a closed socket.
+  switch. The kernel drops datagrams from other sources. ICMP "port
+  unreachable" ends the call at once as ``SnmpTimeoutError``. A late reply to
+  a timed-out request reaches a closed socket.
 * Requests run strictly one after another per client (``asyncio.Lock``).
 * Hard caps: at most ``MAX_ROWS_PER_TABLE`` rows per column/walk,
   ``MAX_VARBINDS_PER_POLL`` varbinds received per poll, and
-  ``MAX_VARBINDS_PER_REQUEST`` varbinds asked for per GETBULK. A walk stops
-  when it leaves its base OID, reaches endOfMibView or does not advance.
+  ``MAX_VARBINDS_PER_REQUEST`` varbinds per request. A walk stops when it
+  leaves its base OID or reaches endOfMibView (complete), or when it does not
+  advance, hits the row cap or the poll budget (incomplete, reported).
 * Numeric OIDs only, no MIB lookup.
-* Every byte from the network is untrusted. Anything wrong in a reply from
-  the switch's address raises ``SnmpResponseError``; replies with a wrong
-  request-id, community or source are ignored (so they end in
-  ``SnmpTimeoutError`` if nothing valid follows).
-* The community never appears in a log line, an exception text or a repr.
-  Library exceptions are not chained (``from None``), because pyasn1 error
+* Every byte from the network is untrusted. A datagram that cannot be read
+  as the reply to the request in flight (not BER, too large, other
+  request-id, community or version) is ignored until the timeout. A reply that
+  IS ours (request-id and community match) but is broken raises
+  ``SnmpResponseError``. The varbind count is checked with a tiny BER length
+  walk before pyasn1 decodes anything.
+* The community never appears in a log line, an exception text, a repr or an
+  exception's ``__cause__``/``__context__``: errors are raised outside the
+  ``except`` blocks that caught library exceptions, because pyasn1 error
   texts can quote the raw message, which contains the community.
 """
 
@@ -38,8 +45,10 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import ipaddress
 import logging
 import secrets
+import socket
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -63,6 +72,14 @@ MAX_OID_LENGTH: Final = 128
 MAX_COMMUNITY_BYTES: Final = 255
 _MAX_SUBID: Final = 2**32 - 1
 _QUEUE_SIZE: Final = 16
+_RESPONSE_PDU_TAG: Final = 0xA2
+
+# --- walk stop reasons --------------------------------------------------------
+
+STOP_END: Final = "end"  # left the subtree or endOfMibView: complete
+STOP_ROW_CAP: Final = "row_cap"  # more rows exist than max_rows
+STOP_NOT_ADVANCING: Final = "not_advancing"  # agent went back or repeated
+STOP_BUDGET: Final = "budget"  # the poll's varbind budget ran out
 
 # --- OIDs (numeric only) ------------------------------------------------------
 
@@ -101,7 +118,8 @@ IF_X_TABLE_COLUMNS: Final[dict[str, str]] = {
 # Static poll (every ~10 min): names, types, speeds, MACs.
 STATIC_IF_COLUMNS: Final = ("ifDescr", "ifType", "ifSpeed", "ifPhysAddress")
 STATIC_IF_X_COLUMNS: Final = ("ifName", "ifHighSpeed", "ifAlias")
-# Counter poll (every ~30 s): state and counters.
+# Counter poll (every ~30 s): state and counters. ifLastChange and
+# ifCounterDiscontinuityTime would not fit: 10 columns x 27 rows > 256.
 COUNTER_IF_COLUMNS: Final = (
     "ifAdminStatus",
     "ifOperStatus",
@@ -124,7 +142,8 @@ class SnmpTimeoutError(SnmpError):
     """No valid answer: switch down, SNMP off, or wrong community.
 
     SNMP v2c agents drop requests with a wrong community silently, so these
-    three causes cannot be told apart.
+    three causes cannot be told apart. Also raised when the host name cannot
+    be resolved or the switch's port is unreachable (ICMP).
     """
 
 
@@ -207,6 +226,25 @@ VarBind = tuple[str, SnmpValue]
 
 
 @dataclass(frozen=True, slots=True)
+class SnmpWalkResult:
+    """Result of ``async_bulk_walk``.
+
+    ``stop`` says why the walk ended: ``"end"`` (left the subtree or
+    endOfMibView: all rows are there), ``"row_cap"`` (more rows exist than
+    ``max_rows``), ``"not_advancing"`` (the agent repeated or went back) or
+    ``"budget"`` (the varbind budget ran out). Only ``"end"`` is complete.
+    """
+
+    rows: list[VarBind]
+    stop: str
+
+    @property
+    def complete(self) -> bool:
+        """True when every row of the subtree was read."""
+        return self.stop == STOP_END
+
+
+@dataclass(frozen=True, slots=True)
 class SnmpDeviceInfo:
     """Result of ``async_test_connection``."""
 
@@ -225,8 +263,15 @@ class SnmpPollResult:
 
     ``if_table`` / ``if_x_table``: column name -> {ifIndex: value}. Only the
     columns of the poll kind are present; a column that was walked but had no
-    rows is an empty dict. ``truncated`` is True when a cap stopped the poll
-    (rows or varbinds), so some rows may be missing.
+    rows is an empty dict. ``incomplete_columns`` names every column whose walk
+    did not end cleanly (row cap, budget, agent not advancing); ``truncated``
+    is True when that list is not empty or a cap cut anything else.
+
+    ``octet_width`` (counter poll only, else empty): ifIndex -> 64 when the
+    interface's octets are in ``if_x_table["ifHCInOctets"/"ifHCOutOctets"]``,
+    32 when they are in ``if_table["ifInOctets"/"ifOutOctets"]``. On a switch
+    with 64-bit counters an interface without them (e.g. a VLAN interface)
+    falls back to its 32-bit counters. Interfaces with neither are absent.
     """
 
     static: bool
@@ -236,6 +281,8 @@ class SnmpPollResult:
     if_x_table: dict[str, dict[int, SnmpValue]]
     bridge_address: SnmpValue | None
     has_hc_counters: bool | None
+    octet_width: dict[int, int]
+    incomplete_columns: tuple[str, ...]
     varbinds: int
     requests: int
     truncated: bool
@@ -248,6 +295,7 @@ class _Budget:
     used: int = 0
     requests: int = 0
     truncated: bool = False
+    max_reps: int = MAX_VARBINDS_PER_REQUEST  # lowered after tooBig
 
     @property
     def remaining(self) -> int:
@@ -259,14 +307,27 @@ class _Column:
     base: tuple[int, ...]
     cursor: tuple[int, ...]
     rows: list[tuple[tuple[int, ...], SnmpValue]] = field(default_factory=list)
-    done: bool = False
+    stop: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Peek:
+    version: int
+    community: bytes
+    pdu_tag: int
+    request_id: int
+    varbinds: int  # capped at limit + 1
 
 
 # --- helpers --------------------------------------------------------------------
 
 
 def _parse_oid(oid: str) -> tuple[int, ...]:
-    """Parse a numeric dotted OID; raise ValueError for anything else."""
+    """Parse a numeric dotted OID; raise ValueError for anything else.
+
+    Only shapes the BER encoder accepts pass: 2 to 128 arcs, each
+    0..2**32-1, first arc 0, 1 or 2, second arc below 40 under arcs 0 and 1.
+    """
     if not isinstance(oid, str):
         raise TypeError("OID must be a string")
     parts = oid.split(".")
@@ -274,7 +335,7 @@ def _parse_oid(oid: str) -> tuple[int, ...]:
         raise ValueError("OID has a bad length")
     out: list[int] = []
     for part in parts:
-        if not part.isdigit() or not part.isascii():
+        if not part.isdigit() or not part.isascii() or len(part) > 10:
             raise ValueError("OID must be numeric")
         sub = int(part)
         if sub > _MAX_SUBID:
@@ -282,6 +343,8 @@ def _parse_oid(oid: str) -> tuple[int, ...]:
         out.append(sub)
     if out[0] > 2:
         raise ValueError("OID must start with 0, 1 or 2")
+    if out[0] < 2 and out[1] >= 40:
+        raise ValueError("second OID arc must be below 40 under 0 and 1")
     return tuple(out)
 
 
@@ -289,29 +352,97 @@ def _oid_str(oid: tuple[int, ...]) -> str:
     return ".".join(str(sub) for sub in oid)
 
 
-def _convert_value(val: Any) -> SnmpValue:
-    """Turn a decoded pyasn1 value into an SnmpValue (raises on anything odd)."""
+def _convert_value(val: Any) -> SnmpValue | None:
+    """Turn a decoded pyasn1 value into an SnmpValue; None = not acceptable."""
     kind = _KIND_BY_TAG.get(val.tagSet)
     if kind is None:
-        raise SnmpResponseError("unsupported value type")
+        return None
     if kind in _INT_KINDS:
         return SnmpValue(kind, int(val))
     if kind in ("octets", "opaque"):
         raw = bytes(val.asOctets())
-        if len(raw) > MAX_OCTETS:
-            raise SnmpResponseError("value too long")
-        return SnmpValue(kind, raw)
+        return SnmpValue(kind, raw) if len(raw) <= MAX_OCTETS else None
     if kind == "ipaddress":
         raw = bytes(val.asOctets())
         if len(raw) != 4:
-            raise SnmpResponseError("bad IpAddress")
+            return None
         return SnmpValue(kind, ".".join(str(b) for b in raw))
     if kind == "oid":
         sub = tuple(int(x) for x in val)
         if not 1 <= len(sub) <= MAX_OID_LENGTH:
-            raise SnmpResponseError("bad OID value")
+            return None
         return SnmpValue(kind, _oid_str(sub))
     return SnmpValue(kind, None)
+
+
+def _tlv(buf: bytes, pos: int, end: int) -> tuple[int, int, int] | None:
+    """Read one definite-length BER TLV header: (tag, value start, value end)."""
+    if pos + 2 > end:
+        return None
+    tag = buf[pos]
+    if tag & 0x1F == 0x1F:
+        return None  # multi-byte tags do not occur in SNMP
+    first = buf[pos + 1]
+    pos += 2
+    if first < 0x80:
+        length = first
+    else:
+        count = first & 0x7F
+        if not 1 <= count <= 4 or pos + count > end:
+            return None  # indefinite or absurd length
+        length = int.from_bytes(buf[pos : pos + count], "big")
+        pos += count
+    if pos + length > end:
+        return None
+    return tag, pos, pos + length
+
+
+def _peek(raw: bytes, limit: int) -> _Peek | None:
+    """Read the SNMP envelope with plain length arithmetic, no value decoding.
+
+    Returns None when the datagram is not a well-formed v1/v2c message.
+    Counts the varbinds without decoding them (stops counting above limit).
+    """
+    outer = _tlv(raw, 0, len(raw))
+    if outer is None or outer[0] != 0x30 or outer[2] != len(raw):
+        return None
+    _, pos, end = outer
+    fields: list[tuple[int, int, int]] = []
+    for want in (0x02, 0x04, None):
+        item = _tlv(raw, pos, end)
+        if item is None or (want is not None and item[0] != want):
+            return None
+        fields.append(item)
+        pos = item[2]
+    (_, vs, ve), (_, cs, ce), (pdu_tag, ps, pe) = fields
+    if not 1 <= ve - vs <= 5:
+        return None
+    pos = ps
+    ints: list[int] = []
+    for _ in range(3):
+        item = _tlv(raw, pos, pe)
+        if item is None or item[0] != 0x02 or not 1 <= item[2] - item[1] <= 5:
+            return None
+        ints.append(int.from_bytes(raw[item[1] : item[2]], "big", signed=True))
+        pos = item[2]
+    vbl = _tlv(raw, pos, pe)
+    if vbl is None or vbl[0] != 0x30:
+        return None
+    count = 0
+    pos = vbl[1]
+    while pos < vbl[2] and count <= limit:
+        item = _tlv(raw, pos, vbl[2])
+        if item is None or item[0] != 0x30:
+            return None
+        count += 1
+        pos = item[2]
+    return _Peek(
+        version=int.from_bytes(raw[vs:ve], "big", signed=True),
+        community=raw[cs:ce],
+        pdu_tag=pdu_tag,
+        request_id=ints[0],
+        varbinds=count,
+    )
 
 
 class _Secret:
@@ -329,10 +460,15 @@ class _Secret:
 
 
 class _ReplyProtocol(asyncio.DatagramProtocol):
-    """Collects datagrams from the connected peer into a small queue."""
+    """Collects datagrams from the connected peer into a small queue.
+
+    A socket error (ICMP port unreachable on a connected socket) is queued as
+    ``(None, None)`` so the waiting request ends at once.
+    """
 
     def __init__(self) -> None:
-        self.queue: asyncio.Queue[tuple[bytes, Any]] = asyncio.Queue(_QUEUE_SIZE)
+        self.queue: asyncio.Queue[tuple[bytes | None, Any]] = asyncio.Queue(_QUEUE_SIZE)
+        self.failed = False
 
     def datagram_received(self, data: bytes, addr: Any) -> None:
         try:
@@ -341,8 +477,12 @@ class _ReplyProtocol(asyncio.DatagramProtocol):
             pass  # flooding: drop
 
     def error_received(self, exc: Exception) -> None:
-        # e.g. ICMP port unreachable on a connected socket: same as no answer.
         _LOGGER.debug("SNMP socket error: %s", type(exc).__name__)
+        self.failed = True
+        try:
+            self.queue.put_nowait((None, None))
+        except asyncio.QueueFull:
+            pass  # self.failed is checked as well
 
 
 # --- client ---------------------------------------------------------------------
@@ -381,6 +521,7 @@ class SnmpSwitchClient:
         self._retries = retries
         self._lock = asyncio.Lock()
         self._has_hc: bool | None = None
+        self._address: tuple[int, tuple[str, int]] | None = None
 
     def __repr__(self) -> str:
         return f"SnmpSwitchClient(host={self._host!r}, port={self._port})"
@@ -412,16 +553,19 @@ class SnmpSwitchClient:
 
     async def async_bulk_walk(
         self, base_oid: str, max_rows: int = MAX_ROWS_PER_TABLE
-    ) -> list[VarBind]:
+    ) -> SnmpWalkResult:
         """Walk the subtree below ``base_oid`` with GETBULK.
 
-        At most ``min(max_rows, MAX_ROWS_PER_TABLE)`` rows. Stops when the
-        walk leaves the subtree, reaches endOfMibView or does not advance.
+        At most ``min(max_rows, MAX_ROWS_PER_TABLE)`` rows; ``stop`` and
+        ``complete`` of the result say whether the walk was cut off.
         """
         base = _parse_oid(base_oid)
         rows = max(1, min(int(max_rows), MAX_ROWS_PER_TABLE))
-        result = await self._async_walk_columns([base], rows, _Budget())
-        return [(_oid_str(oid), val) for oid, val in result[0].rows]
+        col = (await self._async_walk_columns([base], rows, _Budget()))[0]
+        return SnmpWalkResult(
+            rows=[(_oid_str(oid), val) for oid, val in col.rows],
+            stop=col.stop or STOP_BUDGET,
+        )
 
     async def async_test_connection(self) -> SnmpDeviceInfo:
         """Read identity and capabilities (3 requests at most)."""
@@ -445,6 +589,11 @@ class SnmpSwitchClient:
         )
         has_ifx = bool(ifx[0].rows)
         has_hc = await self._async_probe_hc(budget) if has_ifx else False
+        if_count = (
+            int(if_number.value)  # type: ignore[arg-type]
+            if if_number is not None and if_number.kind == "integer"
+            else None
+        )
         info = SnmpDeviceInfo(
             sys_descr=_text(values.get(SYSTEM_OIDS["sysDescr"])),
             sys_object_id=str(oid_val.value)
@@ -454,10 +603,8 @@ class SnmpSwitchClient:
             sys_uptime=int(uptime.value)  # type: ignore[arg-type]
             if uptime is not None and uptime.kind == "timeticks"
             else None,
-            if_number=int(if_number.value)  # type: ignore[arg-type]
-            if if_number is not None
-            and if_number.kind == "integer"
-            and 0 <= int(if_number.value) <= 100_000  # type: ignore[arg-type]
+            if_number=if_count
+            if if_count is not None and 0 <= if_count <= 100_000
             else None,
             has_if_x_table=has_ifx,
             has_hc_counters=has_hc,
@@ -475,9 +622,10 @@ class SnmpSwitchClient:
 
         ``static=False`` (every ~30 s): sysUpTime, admin/oper state, error and
         discard counters, octet counters (64-bit when the switch has them,
-        detected once and remembered). ``static=True`` (every ~10 min): system
-        group, ifNumber, dot1dBaseBridgeAddress, ifDescr/ifType/ifSpeed/
-        ifPhysAddress, ifName/ifHighSpeed/ifAlias.
+        detected once and remembered, with a per-interface 32-bit fallback).
+        ``static=True`` (every ~10 min): system group, ifNumber,
+        dot1dBaseBridgeAddress, ifDescr/ifType/ifSpeed/ifPhysAddress,
+        ifName/ifHighSpeed/ifAlias.
         """
         started = time.monotonic()
         budget = _Budget()
@@ -509,20 +657,24 @@ class SnmpSwitchClient:
         columns = await self._async_walk_columns(bases, MAX_ROWS_PER_TABLE, budget)
         if_table: dict[str, dict[int, SnmpValue]] = {}
         if_x_table: dict[str, dict[int, SnmpValue]] = {}
+        incomplete: list[str] = []
         for name, col in zip(names, columns, strict=True):
-            rows: dict[int, SnmpValue] = {}
-            for oid, val in col.rows:
-                suffix = oid[len(col.base) :]
-                if len(suffix) == 1 and 1 <= suffix[0] <= 2**31 - 1:
-                    rows[suffix[0]] = val
-            if name in IF_TABLE_COLUMNS:
-                if_table[name] = rows
-            else:
-                if_x_table[name] = rows
+            if col.stop != STOP_END:
+                incomplete.append(name)
+            table = if_table if name in IF_TABLE_COLUMNS else if_x_table
+            table[name] = _rows_by_index(col)
         if static and not any(if_x_table.values()):
             if_x_table = {}
-        if not static and not has_hc:
-            if_x_table = {}
+
+        octet_width: dict[int, int] = {}
+        if not static:
+            if has_hc:
+                octet_width = await self._async_octet_fallback(
+                    if_table, if_x_table, budget
+                )
+            else:
+                if_x_table = {}
+                octet_width = _widths(if_table, OCTETS_32, 32)
 
         system = {
             name: values[oid] for name, oid in SYSTEM_OIDS.items() if oid in values
@@ -535,23 +687,67 @@ class SnmpSwitchClient:
             if_x_table=if_x_table,
             bridge_address=values.get(DOT1D_BASE_BRIDGE_ADDRESS_OID),
             has_hc_counters=has_hc,
+            octet_width=octet_width,
+            incomplete_columns=tuple(incomplete),
             varbinds=budget.used,
             requests=budget.requests,
-            truncated=budget.truncated,
+            truncated=budget.truncated or bool(incomplete),
             duration=time.monotonic() - started,
         )
         _LOGGER.debug(
-            "SNMP %s: %s poll, %d requests, %d varbinds, truncated=%s, %.3f s",
+            "SNMP %s: %s poll, %d requests, %d varbinds, incomplete=%s, %.3f s",
             self._target,
             "static" if static else "counter",
             result.requests,
             result.varbinds,
-            result.truncated,
+            ",".join(incomplete) or "-",
             result.duration,
         )
         return result
 
     # -- internals -----------------------------------------------------------
+
+    async def _async_octet_fallback(
+        self,
+        if_table: dict[str, dict[int, SnmpValue]],
+        if_x_table: dict[str, dict[int, SnmpValue]],
+        budget: _Budget,
+    ) -> dict[int, int]:
+        """64-bit octets where present, else GET the 32-bit pair per interface."""
+        hc_in = if_x_table.get("ifHCInOctets", {})
+        hc_out = if_x_table.get("ifHCOutOctets", {})
+        widths: dict[int, int] = {}
+        missing: list[int] = []
+        for index in sorted(if_table.get("ifOperStatus", {})):
+            if index in hc_in and index in hc_out:
+                widths[index] = 64
+            else:
+                hc_in.pop(index, None)
+                hc_out.pop(index, None)
+                missing.append(index)
+        if not missing:
+            return widths
+        oct_in: dict[int, SnmpValue] = if_table.setdefault("ifInOctets", {})
+        oct_out: dict[int, SnmpValue] = if_table.setdefault("ifOutOctets", {})
+        per_get = MAX_VARBINDS_PER_REQUEST // 2
+        for start in range(0, len(missing), per_get):
+            chunk = missing[start : start + per_get]
+            if budget.remaining < 2 * len(chunk):
+                budget.truncated = True
+                break
+            oids: list[str] = []
+            for index in chunk:
+                oids.append(f"{IF_TABLE_COLUMNS['ifInOctets']}.{index}")
+                oids.append(f"{IF_TABLE_COLUMNS['ifOutOctets']}.{index}")
+            got = await self._async_get(oids, True, budget)
+            for index, in_oid, out_oid in zip(
+                chunk, oids[::2], oids[1::2], strict=True
+            ):
+                if in_oid in got and out_oid in got:
+                    oct_in[index] = got[in_oid]
+                    oct_out[index] = got[out_oid]
+                    widths[index] = 32
+        return widths
 
     async def _async_probe_hc(self, budget: _Budget) -> bool:
         probe = await self._async_walk_columns(
@@ -595,20 +791,24 @@ class SnmpSwitchClient:
         """Walk several columns side by side with GETBULK.
 
         A walk asks for one row more than it keeps, so it can tell "exactly
-        ``max_rows`` rows" from "cut off" (``budget.truncated``). A ``probe``
-        only wants to know whether a first row exists and asks for no spare.
+        ``max_rows`` rows" (``stop == "end"``) from "cut off" (``"row_cap"``).
+        A ``probe`` only wants to know whether a first row exists and asks for
+        no spare row. Every column ends with a ``stop`` reason.
         """
         spare = 0 if probe else 1
         columns = [_Column(base, base) for base in bases]
         while True:
-            active = [col for col in columns if not col.done]
+            active = [col for col in columns if col.stop is None]
             if not active:
                 return columns
             active = active[:MAX_VARBINDS_PER_REQUEST]
             n = len(active)
             need = max_rows - min(len(col.rows) for col in active) + spare
-            reps = min(MAX_VARBINDS_PER_REQUEST // n, need, budget.remaining // n)
+            reps = min(budget.max_reps // n, need, budget.remaining // n)
             if reps < 1:
+                for col in columns:
+                    if col.stop is None:
+                        col.stop = STOP_BUDGET
                 budget.truncated = True
                 return columns
             varbinds = await self._async_bulk(
@@ -617,46 +817,52 @@ class SnmpSwitchClient:
             advanced = False
             for i, (oid, val) in enumerate(varbinds):
                 col = active[i % n]
-                if col.done:
+                if col.stop is not None:
                     continue
-                if (
-                    val.kind == "endofmibview"
-                    or len(oid) <= len(col.base)
-                    or oid[: len(col.base)] != col.base
-                ):
-                    col.done = True
+                if val.kind == "endofmibview":
+                    col.stop = STOP_END
                 elif oid <= col.cursor:
                     _LOGGER.debug(
                         "SNMP %s: walk of %s did not advance, stopped",
                         self._target,
                         _oid_str(col.base),
                     )
-                    col.done = True
+                    col.stop = STOP_NOT_ADVANCING
+                elif len(oid) <= len(col.base) or oid[: len(col.base)] != col.base:
+                    col.stop = STOP_END
                 elif len(col.rows) >= max_rows:
-                    col.done = True  # a row beyond the cap exists
-                    budget.truncated = True
+                    col.stop = STOP_ROW_CAP  # a row beyond the cap exists
                 else:
                     col.rows.append((oid, val))
                     col.cursor = oid
                     advanced = True
                     if probe and len(col.rows) >= max_rows:
-                        col.done = True
+                        col.stop = STOP_END  # the probe has its answer
             if not advanced:
+                # No column got a new row: an agent that keeps answering
+                # without progress would loop forever otherwise.
                 for col in active:
-                    col.done = True
+                    if col.stop is None:
+                        col.stop = STOP_NOT_ADVANCING
+            if any(col.stop not in (None, STOP_END) for col in active):
+                budget.truncated = budget.truncated or not probe
 
     async def _async_bulk(
         self, oids: list[tuple[int, ...]], reps: int, budget: _Budget
     ) -> list[tuple[tuple[int, ...], SnmpValue]]:
+        """GETBULK; on tooBig halve max-repetitions and keep the lower value."""
+        n = len(oids)
         while True:
             try:
                 return await self._async_request("getbulk", oids, reps, budget)
             except _TooBig:
-                if reps <= 1:
-                    raise SnmpResponseError(
-                        f"{self._target}: reply too big even for one row"
-                    ) from None
-                reps //= 2
+                pass
+            if reps <= 1:
+                raise SnmpResponseError(
+                    f"{self._target}: reply too big even for one row"
+                )
+            reps //= 2
+            budget.max_reps = max(1, min(budget.max_reps, reps * n))
 
     async def _async_request(
         self,
@@ -667,7 +873,7 @@ class SnmpSwitchClient:
     ) -> list[tuple[tuple[int, ...], SnmpValue]]:
         """Send one request and wait for its valid answer (with retries)."""
         request_id = secrets.randbelow(2**31 - 1) + 1
-        data = self._encode(kind, request_id, oids, reps)
+        data = self._encode_or_fail(kind, request_id, oids, reps)
         expected = len(oids) * reps if kind == "getbulk" else len(oids)
         async with self._lock:
             budget.requests += 1
@@ -676,6 +882,18 @@ class SnmpSwitchClient:
         if kind == "get" and len(varbinds) != len(oids):
             raise SnmpResponseError(f"{self._target}: wrong number of varbinds")
         return varbinds
+
+    def _encode_or_fail(
+        self, kind: str, request_id: int, oids: list[tuple[int, ...]], reps: int
+    ) -> bytes:
+        data: bytes | None
+        try:
+            data = self._encode(kind, request_id, oids, reps)
+        except Exception:  # noqa: BLE001 - library text may quote the community
+            data = None
+        if data is None:  # raised outside the except block: nothing chained
+            raise SnmpError(f"{self._target}: cannot encode request")
+        return data
 
     def _encode(
         self, kind: str, request_id: int, oids: list[tuple[int, ...]], reps: int
@@ -698,41 +916,82 @@ class SnmpSwitchClient:
         v2c.apiMessage.set_pdu(msg, pdu)
         return bytes(_ber_encoder.encode(msg))
 
+    async def _async_address(self) -> tuple[int, tuple[str, int]]:
+        """(family, (ip, port)), resolved once; IPv4 preferred."""
+        if self._address is not None:
+            return self._address
+        try:
+            literal = ipaddress.ip_address(self._host)
+        except ValueError:
+            literal = None
+        if literal is not None:
+            family = socket.AF_INET6 if literal.version == 6 else socket.AF_INET
+            self._address = (family, (self._host, self._port))
+            return self._address
+        infos: list[Any] = []
+        try:
+            async with asyncio.timeout(self._timeout):
+                infos = await asyncio.get_running_loop().getaddrinfo(
+                    self._host,
+                    self._port,
+                    type=socket.SOCK_DGRAM,
+                    proto=socket.IPPROTO_UDP,
+                )
+        except (OSError, TimeoutError):
+            infos = []
+        pick = next((i for i in infos if i[0] == socket.AF_INET), None) or next(
+            (i for i in infos if i[0] == socket.AF_INET6), None
+        )
+        if pick is None:
+            raise SnmpTimeoutError(f"{self._target}: cannot resolve host")
+        self._address = (pick[0], (str(pick[4][0]), int(pick[4][1])))
+        return self._address
+
     async def _async_exchange(
         self, kind: str, request_id: int, data: bytes, expected: int
     ) -> list[tuple[tuple[int, ...], SnmpValue]]:
+        family, address = await self._async_address()
         loop = asyncio.get_running_loop()
+        endpoint: tuple[Any, _ReplyProtocol] | None
         try:
-            transport, proto = await loop.create_datagram_endpoint(
-                _ReplyProtocol, remote_addr=(self._host, self._port)
+            endpoint = await loop.create_datagram_endpoint(
+                _ReplyProtocol, remote_addr=address, family=family
             )
-        except OSError as exc:
-            raise SnmpTimeoutError(
-                f"{self._target}: cannot reach ({type(exc).__name__})"
-            ) from None
+        except OSError:
+            endpoint = None
+        if endpoint is None:
+            raise SnmpTimeoutError(f"{self._target}: cannot open a socket to it")
+        transport, proto = endpoint
+        ignored = 0
+        unreachable = False
         try:
-            peer = transport.get_extra_info("peername")
             attempts = self._retries + 1
             for attempt in range(attempts):
                 try:
                     transport.sendto(data)
                 except OSError:
-                    continue
+                    unreachable = True
+                    break
                 try:
                     async with asyncio.timeout(self._timeout):
-                        while True:
-                            raw, addr = await proto.queue.get()
-                            reply = self._check_reply(
-                                raw, addr, peer, kind, request_id, expected
+                        while not proto.failed:
+                            raw, _addr = await proto.queue.get()
+                            if raw is None:
+                                break
+                            # No source check needed here: the socket is
+                            # connected, the kernel delivers only datagrams
+                            # from the switch's address and port.
+                            reply = self._check_reply(raw, kind, request_id, expected)
+                            if reply is None:
+                                ignored += 1
+                                continue
+                            _LOGGER.debug(
+                                "SNMP %s: %s answered, %d varbinds",
+                                self._target,
+                                kind,
+                                len(reply),
                             )
-                            if reply is not None:
-                                _LOGGER.debug(
-                                    "SNMP %s: %s answered, %d varbinds",
-                                    self._target,
-                                    kind,
-                                    len(reply),
-                                )
-                                return reply
+                            return reply
                 except TimeoutError:
                     _LOGGER.debug(
                         "SNMP %s: %s attempt %d/%d without answer",
@@ -741,65 +1000,64 @@ class SnmpSwitchClient:
                         attempt + 1,
                         attempts,
                     )
-            raise SnmpTimeoutError(
-                f"{self._target}: no answer after {attempts} attempt(s)"
-            )
+                if proto.failed:
+                    unreachable = True
+                    break
         finally:
             transport.close()
+        if unreachable:
+            raise SnmpTimeoutError(f"{self._target}: no answer (port unreachable)")
+        raise SnmpTimeoutError(
+            f"{self._target}: no answer after {attempts} attempt(s), "
+            f"{ignored} datagram(s) ignored"
+        )
 
     def _check_reply(
-        self,
-        raw: bytes,
-        addr: Any,
-        peer: Any,
-        kind: str,
-        request_id: int,
-        expected: int,
+        self, raw: bytes, kind: str, request_id: int, expected: int
     ) -> list[tuple[tuple[int, ...], SnmpValue]] | None:
-        """Validate one datagram. None = not ours, ignore it."""
-        if peer is not None and (
-            not isinstance(addr, tuple) or tuple(addr[:2]) != tuple(peer[:2])
-        ):
-            _LOGGER.debug("SNMP %s: datagram from another source ignored", self._target)
-            return None
+        """Validate one datagram. None = not the reply in flight, ignore it."""
         if len(raw) > MAX_REPLY_BYTES:
-            raise SnmpResponseError(f"{self._target}: reply too large")
+            _LOGGER.debug("SNMP %s: oversized datagram ignored", self._target)
+            return None
+        limit = min(expected, MAX_VARBINDS_PER_REQUEST)
+        peek = _peek(raw, limit)
+        if peek is None:
+            _LOGGER.debug("SNMP %s: malformed datagram ignored", self._target)
+            return None
+        if (
+            peek.version != 1
+            or peek.pdu_tag != _RESPONSE_PDU_TAG
+            or peek.request_id != request_id
+            or not hmac.compare_digest(peek.community, self.__secret.value)
+        ):
+            _LOGGER.debug("SNMP %s: datagram for another request ignored", self._target)
+            return None
+        # From here on the datagram is our reply: broken content is an error.
+        if peek.varbinds > limit:
+            raise SnmpResponseError(f"{self._target}: too many varbinds")
+        problem: str | None = None
+        status = index = 0
+        varbinds: list[tuple[tuple[int, ...], SnmpValue]] = []
         try:
             msg, rest = _ber_decoder.decode(raw, asn1Spec=v2c.Message())
-            if rest:
-                raise ValueError
-            version = int(msg["version"])
-            community = bytes(v2c.apiMessage.get_community(msg))
             pdu = v2c.apiMessage.get_pdu(msg)
-            is_response = pdu.tagSet == v2c.ResponsePDU.tagSet
-            reply_id = int(v2c.apiPDU.get_request_id(pdu)) if is_response else None
-        except Exception:  # noqa: BLE001 - untrusted bytes, any failure
-            raise SnmpResponseError(f"{self._target}: malformed reply") from None
-        if version != 1 or not hmac.compare_digest(community, self.__secret.value):
-            _LOGGER.debug("SNMP %s: reply with another version/community", self._target)
-            return None
-        if not is_response or reply_id != request_id:
-            _LOGGER.debug("SNMP %s: reply for another request ignored", self._target)
-            return None
-        try:
             status = int(v2c.apiPDU.get_error_status(pdu))
             index = int(v2c.apiPDU.get_error_index(pdu))
-            raw_varbinds = list(v2c.apiPDU.get_varbinds(pdu))
-            if len(raw_varbinds) > min(expected, MAX_VARBINDS_PER_REQUEST):
-                raise SnmpResponseError(f"{self._target}: too many varbinds")
-            varbinds: list[tuple[tuple[int, ...], SnmpValue]] = []
-            for oid, val in raw_varbinds:
+            if rest:
+                problem = "trailing bytes"
+            for oid, val in v2c.apiPDU.get_varbinds(pdu):
                 sub = tuple(int(x) for x in oid)
-                if not 1 <= len(sub) <= MAX_OID_LENGTH:
-                    raise SnmpResponseError(f"{self._target}: bad OID in reply")
-                varbinds.append((sub, _convert_value(val)))
-        except SnmpResponseError as exc:
-            text = str(exc)
-            if not text.startswith(self._target):
-                text = f"{self._target}: {text}"
-            raise SnmpResponseError(text) from None
+                value = _convert_value(val)
+                if not 1 <= len(sub) <= MAX_OID_LENGTH or value is None:
+                    problem = "unacceptable varbind"
+                    break
+                varbinds.append((sub, value))
         except Exception:  # noqa: BLE001 - untrusted bytes, any failure
-            raise SnmpResponseError(f"{self._target}: malformed varbinds") from None
+            problem = "malformed reply"
+        if problem is not None:  # raised outside the except block
+            raise SnmpResponseError(f"{self._target}: {problem}")
+        if len(varbinds) > limit:
+            raise SnmpResponseError(f"{self._target}: too many varbinds")
         if status:
             name = _ERROR_NAMES.get(status, "error")
             if status == 1 and kind == "getbulk":
@@ -809,6 +1067,22 @@ class SnmpSwitchClient:
                 f"at index {max(0, min(index, 999))}"
             )
         return varbinds
+
+
+def _rows_by_index(col: _Column) -> dict[int, SnmpValue]:
+    rows: dict[int, SnmpValue] = {}
+    for oid, val in col.rows:
+        suffix = oid[len(col.base) :]
+        if len(suffix) == 1 and 1 <= suffix[0] <= 2**31 - 1:
+            rows[suffix[0]] = val
+    return rows
+
+
+def _widths(
+    if_table: dict[str, dict[int, SnmpValue]], names: tuple[str, str], width: int
+) -> dict[int, int]:
+    first, second = (if_table.get(name, {}) for name in names)
+    return {index: width for index in sorted(first) if index in second}
 
 
 def _text(value: SnmpValue | None) -> str:

@@ -22,7 +22,7 @@
   "quality_scale": "silver",
   "requirements": [
     "asyncssh>=2.22.0",
-    "pysnmp>=7.1.27,<8"
+    "pysnmp>=7.1.22,<8"
   ],
   "version": "1.52.3"
 }

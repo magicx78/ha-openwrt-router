@@ -31,6 +31,13 @@ Variants:
 ``loop``
     GETNEXT / GETBULK always answer with the OID that was asked for, so a
     walk never advances.
+``backwards``
+    Normal data, but inside the ifTable / ifXTable the successor of row 5 is
+    row 2 again: a walk that does not advance, inside its subtree.
+
+Options: ``interfaces`` (number of interfaces), ``hc_missing`` (ifIndexes
+without ifHCIn/OutOctets rows, like a VLAN interface on some firmware),
+``too_big_over`` (GETBULK with more max-repetitions than this gets tooBig).
 
 Every request is recorded in ``SimulatedSwitch.requests`` (PDU type, OIDs,
 loop time of arrival and of the answer) so tests can assert sequence and count.
@@ -51,7 +58,7 @@ from pysnmp.proto.api import v2c
 HOST = "127.0.0.1"
 KIT_COMMUNITY = "kit-Secret-c0mmunity"
 
-VARIANTS = ("tl_sg3424", "no_ifx", "slow", "garbage", "loop")
+VARIANTS = ("tl_sg3424", "no_ifx", "slow", "garbage", "loop", "backwards")
 
 GARBAGE_MODES = (
     "malformed",  # bytes that are no BER at all
@@ -69,6 +76,9 @@ GARBAGE_MODES = (
     "wrong_oid",  # every varbind answered with a different OID
     "too_many_varbinds",  # every varbind twice
     "error_status",  # every reply carries errorStatus genErr
+    "malformed_then_ok",  # a datagram that is no BER first, then the right reply
+    "big_values",  # every OCTET STRING has 1 010 bytes (valid, under MAX_OCTETS)
+    "varbind_flood",  # 800 small varbinds, right request-id and community
 )
 
 # --- OIDs -------------------------------------------------------------------
@@ -90,7 +100,9 @@ def _oid_tuple(oid: str) -> tuple[int, ...]:
 
 
 def build_oid_table(
-    variant: str = "tl_sg3424", interfaces: int = 27
+    variant: str = "tl_sg3424",
+    interfaces: int = 27,
+    hc_missing: frozenset[int] = frozenset(),
 ) -> dict[tuple[int, ...], Any]:
     """Return {oid tuple: pysnmp value}, sorted, for one variant."""
     table: dict[tuple[int, ...], Any] = {}
@@ -134,8 +146,9 @@ def build_oid_table(
         put(f"{IF_ENTRY}.20.{idx}", v2c.Counter32(idx % 5))
         if variant != "no_ifx":
             put(f"{IFX_ENTRY}.1.{idx}", v2c.OctetString(name.encode()))
-            put(f"{IFX_ENTRY}.6.{idx}", v2c.Counter64(hc_in))
-            put(f"{IFX_ENTRY}.10.{idx}", v2c.Counter64(hc_out))
+            if idx not in hc_missing:
+                put(f"{IFX_ENTRY}.6.{idx}", v2c.Counter64(hc_in))
+                put(f"{IFX_ENTRY}.10.{idx}", v2c.Counter64(hc_out))
             put(f"{IFX_ENTRY}.15.{idx}", v2c.Gauge32(0))  # measured: 0
             put(f"{IFX_ENTRY}.18.{idx}", v2c.OctetString(b""))
 
@@ -156,6 +169,7 @@ class KitRequest:
     max_repetitions: int = 0
     answered_at: float | None = None
     answer_varbinds: int = 0
+    answer_bytes: int = 0
 
 
 class _AgentProtocol(asyncio.DatagramProtocol):
@@ -183,6 +197,8 @@ class SimulatedSwitch:
     delay: float = 0.0
     garbage_mode: str = "malformed"
     interfaces: int = 27
+    hc_missing: frozenset[int] = frozenset()
+    too_big_over: int | None = None
     requests: list[KitRequest] = field(default_factory=list)
     port: int = 0
     host: str = HOST
@@ -190,7 +206,7 @@ class SimulatedSwitch:
     def __post_init__(self) -> None:
         if self.variant not in VARIANTS:
             raise ValueError(f"unknown variant {self.variant!r}")
-        self.table = build_oid_table(self.variant, self.interfaces)
+        self.table = build_oid_table(self.variant, self.interfaces, self.hc_missing)
         self._keys = list(self.table)
         self._proto: _AgentProtocol | None = None
         self._other: asyncio.DatagramTransport | None = None
@@ -245,6 +261,10 @@ class SimulatedSwitch:
     def _next(self, oid: tuple[int, ...]) -> tuple[tuple[int, ...], Any]:
         if self.variant == "loop":
             return oid, v2c.Integer(1)
+        table_prefixes = (_oid_tuple(IF_ENTRY), _oid_tuple(IFX_ENTRY))
+        if self.variant == "backwards" and oid[:-2] in table_prefixes and oid[-1] == 5:
+            back = oid[:-1] + (2,)
+            return back, self.table[back]
         for key in self._keys:
             if key > oid:
                 return key, self.table[key]
@@ -302,8 +322,17 @@ class SimulatedSwitch:
                     break
 
         varbinds = self._spoil_varbinds(varbinds)
+        if (
+            kind == "getbulk"
+            and self.too_big_over is not None
+            and record.max_repetitions > self.too_big_over
+        ):
+            varbinds = []  # tooBig: no varbinds
+            replies = [("main", self._encode(request_id, [], None, 1, 0))]
+        else:
+            replies = self._encode_replies(request_id, varbinds)
         record.answer_varbinds = len(varbinds)
-        replies = self._encode_replies(request_id, varbinds)
+        record.answer_bytes = max((len(data) for _, data in replies), default=0)
         delay = self.delay if self.variant == "slow" else 0.0
         handle = self._loop.call_later(delay, self._send, record, replies, addr)
         self._pending.add(handle)
@@ -327,6 +356,15 @@ class SimulatedSwitch:
             return [
                 (oid, v2c.OctetString(b"\xff\xfeTL-\x00SG\xc3(3424\x1b[31m"))
                 if oid in texts
+                else (oid, val)
+                for oid, val in varbinds
+            ]
+        if mode == "varbind_flood":
+            return [(_oid_tuple(f"{SYS}.3.0"), v2c.Integer(1))] * 800
+        if mode == "big_values":
+            return [
+                (oid, v2c.OctetString(b"y" * 1010))
+                if isinstance(val, v2c.OctetString)
                 else (oid, val)
                 for oid, val in varbinds
             ]
@@ -392,6 +430,7 @@ class SimulatedSwitch:
                 ("main", self._encode(request_id, varbinds, b"other"))
             ],
             "error_status": [("main", self._encode(request_id, varbinds, None, 5, 1))],
+            "malformed_then_ok": [("main", b"\x30\x03\x02\x01"), ("main", good)],
         }
         return replies.get(mode, [("main", good)])
 

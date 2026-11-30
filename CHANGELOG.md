@@ -113,7 +113,7 @@ geänderte unique_id, Dateiformat unverändert.
 
 ### Abhängigkeiten
 
-- Neue Abhängigkeit `pysnmp>=7.1.27,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
+- Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
 
 ### Self-Healing, Paket B (Grundlage, noch nicht verdrahtet)
 
