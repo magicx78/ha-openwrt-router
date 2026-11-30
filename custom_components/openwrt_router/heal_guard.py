@@ -22,8 +22,10 @@ docs/self-healing.md §10.3):
    task; a release that raises is tried once more, then the guard drops
    its own lock (only its ``lock_id`` can match).
 4. Every press writes **one** Core audit entry (who, router, action,
-   target, result, hold). Never an address, a hostname, a client or SSID
-   name, a UCI section or a secret.
+   target, result, hold) on the Core's **security ring**
+   (``security_relevant``), so the engine's own entries of module
+   ``self_healing`` on the general ring can never push it out. Never an
+   address, a hostname, a client or SSID name, a UCI section or a secret.
 5. With the module off (no running engine, engine not loaded or its
    settings switch off) a press works exactly as before: no lock, no
    refusal. The audit is written when the Core is running, else skipped.
@@ -395,6 +397,11 @@ def _emit(press: _Press, api: Any, actor: Any, result: ManualResult) -> str | No
         "result": _EVENT_RESULT[result],
         "actor": actor,
         "data": audit_data(press, result),
+        # on the security ring: the module's general share fills up with the
+        # engine's own entries (K1 Observe) and would push out who pressed
+        # reboot. The flag only picks the ring; no listener (Security
+        # Center, Time Machine, logbook) turns it into a finding or alarm.
+        "security_relevant": True,
     }
     try:
         try:

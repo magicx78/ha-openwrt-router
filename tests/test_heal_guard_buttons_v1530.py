@@ -85,7 +85,10 @@ from custom_components.openwrt_router import heal_store as hs
 from custom_components.openwrt_router import switch as switch_platform
 from custom_components.openwrt_router.config_api import async_get_configuration_api
 from custom_components.openwrt_router.const import DATA_SELF_HEALING_ENGINE, DOMAIN
-from custom_components.openwrt_router.core_models import async_actor_from_context
+from custom_components.openwrt_router.core_models import (
+    AuditRing,
+    async_actor_from_context,
+)
 from custom_components.openwrt_router.enterprise_core import async_get_core
 
 __all__ = ["disks"]  # fixture used here
@@ -738,6 +741,8 @@ async def test_the_audit_names_the_user_and_the_router_and_nothing_else(
     for event in events:
         assert event.type == hg.EVENT_MANUAL_ACTION
         assert event.source == "self_healing"
+        # kept on the security ring; the same closed codes, masked alike
+        assert event.audit_ring is AuditRing.SECURITY
         assert event.actor.user_id == ADMIN_ID
         assert event.actor.context_id == context.id
         assert event.router_id == world.rid
@@ -1447,3 +1452,38 @@ async def test_every_refresh_runs_after_the_lock_is_released(disks: Any) -> None
     refreshing = sum(REFRESH in calls for calls in EXPECTED_MAIN.values())
     assert refreshing == len(ACTIONS) - 1  # all but the reboot
     assert at_refresh == [None] * refreshing
+
+
+# --- review 2 of PR #85 -----------------------------------------------------------------
+
+
+async def test_a_manual_entry_survives_a_full_ring_of_self_healing_entries(
+    disks: Any,
+) -> None:
+    """Package K1 writes its Observe entries (``self_healing.action_proposed``)
+    as module ``self_healing`` on the general ring, where the module keeps
+    only its share: the record of who pressed reboot must not be pushed
+    out. It lives on the security ring (``security_relevant``), which K1's
+    Observe entries never reach."""
+    world = await World().start()
+    world.api.register_event_prefix("self_healing.", module="self_healing")
+    gw = await world.gateway()
+    context = Context(user_id=ADMIN_ID)
+    gw.entities["reboot"]._context = context
+    await record(gw, ACTIONS[1:2])
+    [manual] = world.audits()
+    assert manual.security_relevant is True
+    assert manual.audit_ring is AuditRing.SECURITY
+    for n in range(5000):
+        world.api.emit(
+            "self_healing.action_proposed",
+            source="self_healing",
+            router_id=world.rid,
+            data={"n": n},
+        )
+    proposed = world.api.events(types=["self_healing.action_proposed"], limit=None)
+    assert len(proposed) < 5000  # the general ring was full and dropped some
+    assert world.audits() == [manual]
+    assert manual.actor.user_id == ADMIN_ID
+    assert manual.actor.context_id == context.id
+    assert _data(manual)["action"] == "router.reboot"
