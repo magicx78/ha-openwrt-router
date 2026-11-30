@@ -4,6 +4,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Abhängigkeiten
+
+- Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
+
 ## [1.53.0] - 2026-11-30
 
 **Self-Healing (Phase 7), nur beobachten.** Self-Healing wertet die Wurzelvorfälle von Network
