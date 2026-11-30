@@ -1,4 +1,4 @@
-# Self-Healing (Phase 7; Paket B: Zustandsmaschine, Datenmodell, Speicher; Paket C1: Engine-Gerüst, nur Observe; Paket D: Katalog, Richtlinie; Paket E: Vorabprüfungen; Paket F: Playbooks; Paket X: Richtlinie in der Engine; Paket G: Anbindung Configuration Manager; Paket H: Prüfung nach der Reparatur; Paket K2: Knöpfe und Schalter mit Sperre und Audit; Paket K1: Entitäten, Ereignis, Audit, Security-Veto)
+# Self-Healing (Phase 7; Paket B: Zustandsmaschine, Datenmodell, Speicher; Paket C1: Engine-Gerüst, nur Observe; Paket D: Katalog, Richtlinie; Paket E: Vorabprüfungen; Paket F: Playbooks; Paket X: Richtlinie in der Engine; Paket G: Anbindung Configuration Manager; Paket H: Prüfung nach der Reparatur; Paket J: Tab „Self-Healing Center“, nur lesend; Paket K2: Knöpfe und Schalter mit Sperre und Audit; Paket K1: Entitäten, Ereignis, Audit, Security-Veto)
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
      Paket K1 (Branch feature/self-healing-k1, 2026-11-30, auf B, C1, D, E, F, X, G, H, J und K2). Gebaut sind heal_model.py
@@ -728,6 +728,14 @@ ebenfalls eine `.bak`-Kopie und die Pause (Grund `store_damaged`), und:
   **ohne Ende**, nur ein Administrator hebt ihn auf (Review 2, Punkt 3) – für seinen Router,
   bei unlesbarer Router-Kennung für die Flotte.
 
+**Größe beim Lesen (Paket L1).** Ist die Datei größer als `STORE_READ_MAX_BYTES` (10 MB, das
+Zehnfache der Schreibgrenze, weil ein verzögertes Schreiben mit nur offenen Aktionen über 1 MB
+gehen darf), wird sie **nicht gelesen**: derselbe Weg wie bei einer unlesbaren Datei (`.bak`,
+leer, Pause und Hold `store_lost`, Zähler `load_failed` und `load_too_big`). Die Prüfung steht
+in `heal_store.py` vor dem gemeinsamen Lader des Core; der Lader selbst und die Speicher der
+anderen Module bleiben unverändert. Ist die Größe nicht zu ermitteln, entscheidet der Lader wie
+bisher. Test: `tests/test_heal_l1_v1530.py`.
+
 **DECIDED (Koordinator, P2-7):** gesperrt heißt Observe, Freigabe und Auto-Heal blockiert; die
 Sperre gilt 24 h oder bis ein Administrator sie aufhebt, steht in der Datei und ist sichtbar
 (`router_hold()`, `stats()["holds"]`). Kaputte Einstellungen heißen Standardwerte, also Observe
@@ -834,6 +842,26 @@ MANUAL_RECOVERY_REQUIRED) heraus, gibt die Router-Sperre frei und hinterlässt d
 und hinterlässt den Hold `lock_forced`; eine Sperre der Engine fasst es nicht an. Beides prüft
 nur die Akteursart; dass wirklich ein HA-Administrator handelt und das Audit, kommt mit den
 Routen (Paket C2/F).
+
+**Bekannte Grenze in 1.53.0 (Paket L1): ein Hold ohne Ende lässt sich nicht aufheben.**
+`release_hold`, `admin_release_stuck` und `admin_force_release_lock` haben in 1.53.0 keinen
+Aufrufer außerhalb der Tests, und es gibt keine schreibende Route. Ein Hold ohne Ende entsteht
+beim Laden trotzdem: für einen kaputten Datensatz, der noch EXECUTING, VERIFYING oder
+ROLLING_BACK zeigt (`_restore`, Hold `record_unreadable` ohne Ende), und für einen beendeten
+Datensatz, der eine manuelle Wiederherstellung brauchte oder eskaliert ist (`_rebuild_loop`,
+`outcome_unknown` bzw. `outcome_escalated`). 1.53.0 selbst führt nie aus, solche Datensätze
+entstehen also nur aus einer Datei einer späteren, ausführenden Version – realistisch nach
+einem **Downgrade** von 1.54.0 oder später auf 1.53.0. Die Wirkung ist **nur Anzeige**: der
+Tab und der Modus-Sensor (Attribut `held`) zeigen den Router als gesperrt (wirksamer Modus Observe, der in 1.53.0
+ohnehin gilt); Holds blockieren nie die vorhandenen Knöpfe und Schalter (Abschnitt 10.3).
+**Ausweg:** Home Assistant stoppen, `.storage/openwrt_router.self_healing` löschen, Home
+Assistant starten. Self-Healing beginnt dann wie beim ersten Start (ohne Pause, ohne Hold).
+Verloren gehen alle Datensätze mit ihrem Verlauf (beobachtete Vorfälle, Empfehlungen und ihr
+Ausgang), die Modi und Einstellungen je Router (in 1.53.0 ohnehin Observe), Versuchszähler,
+Schutzschalter, Doppelt-Kennungen, Wartungsfenster und die Sicherheitsuhr; die 30-Tage-Zähler
+der Entitäten beginnen bei null. Die Einträge im Audit-Log des Core und der Modulschalter
+`self_healing_enabled` (in den Optionen) bleiben. Mit der ersten Version, die schreibt, kommt
+die Freigabe durch einen Administrator über eine Route.
 
 ### 5.2 Sicherheitsuhr
 
@@ -2664,6 +2692,15 @@ Quelltext von HA 2026.2 und 2026.11 gelesen), auf Routern.
   `self_healing` mit den Einträgen von K1 für EXECUTING und ROLLING_BACK, sobald die Engine
   ausführt (ab 1.54.0). **Entscheidung des Eigentümers (K1-7):** in 1.54.0 bekommen die
   Drücke einen eigenen Modulnamen im Audit; bis dahin bleibt es wie gebaut.
+- **Schon in 1.53.0 (Paket L1):** alle Drücke zusammen haben im Sicherheitsring nur die 100
+  Plätze des Moduls `self_healing` (`SECURITY_MODULE_QUOTA`); der Ring verdrängt den ältesten
+  Eintrag des Moduls, nicht nach Art. Häufige Drücke verdrängen deshalb ältere: schaltet eine
+  Automation das Gast-WLAN zweimal am Tag, ist der Eintrag, wer „Neustart“ gedrückt hat, nach
+  etwa 50 Tagen weg, lange vor den 90 Tagen Aufbewahrung. Für den eigenen Modulnamen in 1.54.0
+  gilt dann: Neustart und Dienste (Neustart, Start, Stopp) von den WLAN-Schaltern trennen
+  (eigene Typen oder Anteile), oder WLAN-Schaltungen zusammenfassen (etwa ein Eintrag je
+  Schalter und Tag mit Anzahl), damit ein WLAN-Schalter in einer Automation den Eintrag eines
+  Neustarts nicht verdrängt. Nur Text, kein Code in L1.
 
 ## 11. HTTP-API, Entitäten, Ereignisse, Dienste
 
@@ -2909,8 +2946,9 @@ weder verstecken noch erfinden.
 
 - Gezählt werden Erkennungen mit Status `open` oder `confirmed`, jede Schwere, am Router **und
   alle ohne Router** (Flotte); dieselbe Zählung wie `heal_preflight`, nie lockerer.
-  **Entscheidung des Eigentümers (K1-6):** in 1.54.0 sperren nur Erkennungen ab Schwere
-  `warning`; bis dahin sperrt jede Erkennung, wie gebaut.
+  **K1-6:** der Eigentümer hat die Wahl der Wartungssitzung überlassen; sie hat entschieden:
+  in 1.54.0 sperrt das Veto Schreiben erst ab Schwere `warning` (eine nur informative
+  Erkennung sperrt dann nicht mehr); bis dahin sperrt jede Erkennung jeder Schwere, wie gebaut.
 - Mehr als 0 → **Not Safe**; der Datensatz bleibt eine Empfehlung (RECOMMENDED, READ_ONLY).
 - **Security Center aus**, nicht geladen, nicht bereit, keine lesbare Liste, eine unlesbare
   Erkennung, ein Fehler beim Import oder Lesen → **unbekannt** (`None`, nie 0). Unbekannt zählt
@@ -3129,8 +3167,8 @@ Hold.
 | K1-3 | Audit-Präfix: `self_healing.` oder `rem_` | **entschieden (Koordinator):** Modulname `self_healing`, Präfix `self_healing.`; `rem_` ist nur die Kennung der Datensätze und nirgends ein Audit-Präfix; `self_healing.manual.` gehört K2 |
 | K1-4 | `self_healing` in `core_models.MODULE_EVENT_PREFIXES` aufnehmen | offen (Empfehlung: nach dem Merge von K1 und K2 mit `self_healing.`; K2s `self_healing.manual.` liegt darunter und bliebe erlaubt; heute registriert die Engine das Präfix beim Binden wie die Time Machine) |
 | K1-5 | Zähler `evicted_terminal` speichern, damit die 30-Tage-Zähler nach einem Neustart eine Verdrängung erkennen (Review PR #86, P3-7) | offen, **bewusst verschoben** (der Speicher darf sich in K1 nicht ändern; Empfehlung: im nächsten Paket, das `heal_store.py` ändern darf) |
-| K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | **entschieden (Eigentümer), für 1.54.0:** das Veto sperrt Schreiben ab Schwere `warning`; bis dahin sperrt jede Erkennung, wie gebaut (in 1.53.0 sperrt es nichts, weil nichts schreibt). Nur Text, kein Code in K1 |
-| K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | **entschieden (Eigentümer), für 1.54.0:** die manuellen Drücke bekommen einen eigenen Modulnamen im Audit (eigene Quote von 100 im Sicherheitsring und eigener Anteil im allgemeinen Ring); bis dahin wie gebaut. Nur Text, kein Code in K1 |
+| K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | **entschieden für 1.54.0** (der Eigentümer hat die Wahl der Wartungssitzung überlassen, sie hat gewählt): das Veto sperrt Schreiben ab Schwere `warning`; bis dahin sperrt jede Erkennung, wie gebaut (in 1.53.0 sperrt es nichts, weil nichts schreibt). Nur Text, kein Code in K1 |
+| K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | **entschieden (Eigentümer), für 1.54.0:** die manuellen Drücke bekommen einen eigenen Modulnamen im Audit (eigene Quote von 100 im Sicherheitsring und eigener Anteil im allgemeinen Ring); bis dahin wie gebaut. Nur Text, kein Code in K1. Verdrängung durch häufige Drücke schon in 1.53.0 und was der eigene Modulname dann trennen soll: Abschnitt 10.3 (Paket L1) |
 
 ## 17. Tests und was nicht geprüft ist
 

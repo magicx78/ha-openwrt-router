@@ -54,7 +54,8 @@ or more (:class:`RouterHeldError`); read-only diagnostics still run.
 the affected part empty (settings: the defaults, i.e. Observe), holds as
 above, and pauses Auto-Heal fleet-wide for ``LoopLimits.fleet_pause_s``
 (24 h by default): attempts and breakers are unknown. A damaged file is
-kept as ``.bak``.
+kept as ``.bak``. A file over ``STORE_READ_MAX_BYTES`` is never parsed and
+takes the same path as a file that cannot be read (package L1).
 
 **Time.** Waits run on the safety clock (``heal_model.SafetyClock``,
 :meth:`SelfHealingStore.now`). While this instance runs it follows the
@@ -86,6 +87,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -142,6 +144,11 @@ HEAL_STORE_VERSION: Final = 1
 HEAL_STORE_MINOR_VERSION: Final = 2
 
 STORE_MAX_BYTES: Final = 1_000_000
+# A file larger than this is never parsed (a hand-edited huge file would be
+# read fully into memory): the module starts empty with a backup copy and the
+# fleet pause, like a corrupt file. Ten times the write limit, because a
+# delayed write with open actions only may go over STORE_MAX_BYTES (package L1).
+STORE_READ_MAX_BYTES: Final = 10 * STORE_MAX_BYTES
 MAX_ACTIONS: Final = 500
 MAX_OPEN_PER_ROUTER: Final = 20
 TERMINAL_RETENTION_S: Final = 90 * 86400  # like the audit log
@@ -183,6 +190,7 @@ _COUNTERS: Final = (
     "writes",
     "save_over_size",
     "load_failed",
+    "load_too_big",
     "bad_records",
     "evicted_terminal",
     "pruned_terminal",
@@ -283,6 +291,17 @@ def _shows_in_flight(item: Any) -> bool:
 def _record_bytes(action: RemediationAction) -> int:
     """Bytes one record adds to the file (at its nesting depth)."""
     return store_bytes({"actions": [action.to_dict()]}) - _EMPTY_ACTIONS_BYTES
+
+
+def _file_size(path: Any) -> int | None:
+    """Bytes of the file at ``path`` (executor; None if unknown). Module-level
+    so tests on fake disks can swap it."""
+    if not isinstance(path, str) or not path:
+        return None
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return None
 
 
 def _read_store_file(path: Any) -> Any:
@@ -475,10 +494,19 @@ class SelfHealingStore:
         """Read the store once, apply the restart rule; never raises."""
         self._store = self._new_store()
         self._mono_last = None  # the first observation of a run: wall time
+        result = LoadResult()
+        if await self._async_too_big():
+            # never parsed: the same path as a file that does not restore
+            self.counters["load_failed"] += 1
+            self.counters["load_too_big"] += 1
+            await core_store.async_backup_store(self.hass, self._store, HEAL_STORE_KEY)
+            result.failed = True
+            self._lost(result)
+            await self.async_flush()
+            return result
         loaded = await core_store.async_load_store(
             self.hass, self._store, HEAL_STORE_KEY
         )
-        result = LoadResult()
         if loaded.failed:
             self.counters["load_failed"] += 1
             result.failed = True
@@ -526,6 +554,26 @@ class SelfHealingStore:
         if result.recovered or bad:
             await self.async_flush()  # the recovery is on disk at once
         return result
+
+    async def _async_too_big(self) -> bool:
+        """The file is over ``STORE_READ_MAX_BYTES``; an unknown size (no
+        file, a failed check) is not: the loader decides as before."""
+        try:
+            size = await self.hass.async_add_executor_job(
+                _file_size, getattr(self._store, "path", None)
+            )
+        except Exception as err:  # noqa: BLE001 - the loader decides
+            _LOGGER.debug("Self-healing store: size check failed (%s)", err)
+            return False
+        if not isinstance(size, int) or size <= STORE_READ_MAX_BYTES:
+            return False
+        _LOGGER.warning(
+            "Self-healing store file is %d bytes, over the read limit of %d; "
+            "not read, kept as a backup copy, starting empty",
+            size,
+            STORE_READ_MAX_BYTES,
+        )
+        return True
 
     def _lost(self, result: LoadResult) -> None:
         """The store is lost: pause Auto-Heal and hold the fleet."""
@@ -1575,6 +1623,7 @@ __all__ = [
     "MAX_ACTIONS",
     "MAX_OPEN_PER_ROUTER",
     "STORE_MAX_BYTES",
+    "STORE_READ_MAX_BYTES",
     "TERMINAL_RETENTION_S",
     "UNREADABLE_HOLD_S",
     "AddResult",
