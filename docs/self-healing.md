@@ -2932,7 +2932,8 @@ Netzwerkdiagnose, vor WiFi Intelligence), **nur lesend**. Er ruft ausschließlic
 GET-Routen aus Abschnitt 11 auf und hat keinen Knopf, der etwas ändert (kein Freigeben,
 Ausführen, Aufheben, Pausieren, kein Moduswechsel); Freigabe-Ablauf und Warteschlange mit
 Knöpfen kommen erst mit einem Schreibweg. Code in
-`frontend/topology/src/enterprise/selfhealing/`, `_PANEL_VERSION` `20261127-selfhealing1`.
+`frontend/topology/src/enterprise/selfhealing/`, `_PANEL_VERSION` `20261130-selfhealing2` (Nacharbeiten aus dem zweiten Review von PR #84 und
+PR #86; vorher `20261127-selfhealing1`).
 
 Von oben nach unten:
 
@@ -2983,7 +2984,26 @@ Nie ein ruhiger Zustand aus einer kaputten, unvollständigen oder alten Antwort:
 - Liefert `plans` für den Datensatz keinen Plan, heißt es „kein Plan in der Antwort“ (nicht
   „kein Kandidat“); „kein Kandidat“ nur, wenn ein Plan mit Erklärung keinen nennt.
 - Ein unbekannter `status` der Übersicht und unbekannte Zustände in `counts.by_state` stehen roh
-  mit ihrer Zahl da. Fehlt einem Administrator die Router-Liste, steht genau das da (nicht „nur
+  mit ihrer Zahl da. Eine Zahl in `counts.by_state`, die keine ganze Zahl ab 0 ist, zählt der Tab
+  („n Zahl(en) nach Zustand nicht lesbar“); „(alle anderen: 0)“ und „in keinem Zustand ein
+  Datensatz“ nur, wenn alle 17 Zustände gelesen wurden, sonst „unbekannt: …“ mit den Zuständen
+  ohne lesbare Zahl.
+- Zähler der Übersicht, offene Datensätze je Router und `total` der Liste: eine negative Zahl
+  ist unlesbar („unbekannt“). Fehlt `routers_held`, heißt es „davon gesperrt: unbekannt“.
+  Router-Zeilen ohne gültige Kennung zählt der Tab wie unlesbare Datensätze („n Router-Zeile(n)
+  nicht lesbar“).
+- Fehlt `cause`/`cause_code`, heißt die Ursache „unbekannt“; „keine Ursache gemeldet“ nur bei
+  `null`. Fehlt `blockers`, steht „unbekannt – nicht in der Antwort“; „Der Server nennt nichts,
+  das sperrt.“ nur bei `null` oder leerer Liste; unlesbare Blocker werden gezählt.
+- Fehler des Datensatzes und des Plans gelten nur für den Datensatz, zu dem sie kamen; ein
+  anderer aufgeklappter Datensatz zeigt „wird geladen“, nie den Fehler des vorigen.
+- Scheitert nach einer Antwort „ausgeschaltet“ ein Aktualisieren, bleibt der Kasten
+  „ausgeschaltet“ sichtbar, aber als „Veraltet“ markiert; der Grund steht einmal.
+- Fehlt der Richtlinie die Angabe `open_security_findings` (Paket K1: das Security Center ist
+  aus, nicht bereit oder seine Erkennungen sind nicht lesbar), sagt eine Zeile unter dem Risiko,
+  dass vom Security Center keine Antwort vorliegt und der Kandidat deshalb nicht bewertet werden
+  kann, und dass eine neue Netzwerkdiagnose daran nichts ändert. Dass es aus ist, behauptet der
+  Tab nicht; `next_step` der Richtlinie zeigt er nicht an. Fehlt einem Administrator die Router-Liste, steht genau das da (nicht „nur
   für Administratoren“).
 - Jeder Modus außer Beobachten trägt den Zusatz „In dieser Version wird trotzdem nichts
   ausgeführt.“; eine Sperre mit Grund „Ausgang einer Aktion unbekannt“ oder „eskaliert“ den
@@ -3008,9 +3028,11 @@ geplant für ein späteres Paket): Anzeigenamen der Router, Zahl blockierter ris
 Aktionen, Versuche je Router in 24 h, Restzeit der Abklingzeit, ein Verlauf mit eigenen
 Filtern über alle Datensätze.
 
-Nur lesend ist dreifach geprüft: jede Anfrage ist GET ohne Rumpf; jedes anklickbare Element
+Nur lesend ist vierfach geprüft: jede Anfrage ist GET ohne Rumpf; jedes anklickbare Element
 aller gerenderten Zustände steht auf einer festen Liste (Aktualisieren, Erneut versuchen,
-Details anzeigen/schließen, die drei Filter und die Router-Auswahl); die mitgenutzten Module
+Details anzeigen/schließen, die drei Filter und die Router-Auswahl); jeder DOM-Ereignis-Handler
+in den Quellen des Tabs sitzt an einem Knopf, einem Filter-Chip oder der Router-Auswahl (die
+gerenderte Seite verrät einen Handler an `span`, `li` oder `div` nicht; `shApi.test.mjs`); die mitgenutzten Module
 (`wifiLogic.ts`, `utils/format.ts`, `registry.ts`) nennen keine schreibende Methode und keinen
 Netzaufruf; im gebauten Bundle stehen genau so viele `"POST"`/`"PUT"`/`"DELETE"`/`"PATCH"` wie
 auf `main` vor dem Tab (12/0/0/0), dazu zwei `"GET"` des Tabs (`shBundle.test.mjs`).

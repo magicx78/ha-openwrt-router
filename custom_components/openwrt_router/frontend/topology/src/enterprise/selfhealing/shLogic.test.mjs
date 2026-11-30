@@ -400,3 +400,83 @@ test('P3-6 / P3-10: an unknown overview status and any mode other than observe a
   assert.deepEqual(L.OUTCOME_HOLDS, ['outcome_unknown', 'outcome_escalated']);
   assert.equal(L.REQUEST_TIMEOUT_MS, 30_000);
 });
+
+// ── Follow-up of the second review of PR #84 (P3-a … P3-e) ───────────────
+
+test('P3-a: a by_state count that is not a whole number >= 0 is counted as unreadable, never dropped silently', () => {
+  const ov = L.parseOverview({ status: 'on', counts: { total: 3, by_state: { proposed: '3', resolved: 0, failed: 1.5, cancelled: -1 } } });
+  assert.deepEqual(ov.counts.byState, { resolved: 0 });
+  assert.equal(ov.counts.byStateUnreadable, 3);
+  const s = L.stateSummary(ov);
+  assert.equal(s.complete, false);
+  assert.equal(s.unreadable, 3);
+  assert.deepEqual(s.counts, []);
+  assert.ok(s.unknown.includes('proposed') && s.unknown.includes('detected'), s.unknown.join());
+  assert.ok(!s.unknown.includes('resolved'));
+  assert.equal(s.unknown.length, L.ALL_STATES.length - 1);
+  // the recorded answer lists all 17 states: complete, nothing unknown
+  const full = L.stateSummary(L.parseOverview(F.overview.body));
+  assert.equal(full.complete, true);
+  assert.deepEqual(full.unknown, []);
+  assert.equal(full.unreadable, 0);
+  assert.equal(L.parseOverview(F.overview.body).counts.byStateUnreadable, 0);
+});
+
+test('P3-e: negative counts are unreadable; router rows without a valid id are counted', () => {
+  const b = structuredClone(F.overview.body);
+  b.counts.open = -1;
+  b.counts.total = -5;
+  b.counts.routers = -2;
+  b.counts.routers_held = -1;
+  b.pending_incidents = -3;
+  b.routers[0].open = -1;
+  b.routers.push({ router_id: 'rtr_kaputt' }, 'x');
+  const ov = L.parseOverview(b);
+  assert.equal(ov.counts.open, null);
+  assert.equal(ov.counts.total, null);
+  assert.equal(ov.counts.routers, null);
+  assert.equal(ov.counts.routersHeld, null);
+  assert.equal(ov.pendingIncidents, null);
+  assert.equal(ov.routers[0].open, null);
+  assert.equal(L.tiles(ov).find(t => t.id === 'open').value, null);
+  assert.equal(ov.routers.length, 2);
+  assert.equal(ov.routersUnreadable, 2);
+  assert.equal(L.parseOverview(F.overview.body).routersUnreadable, 0);
+  assert.equal(L.parseOverview(F.user_overview.body).routersUnreadable, 0);
+  // a negative list total is unreadable too (not "the server holds -3")
+  assert.equal(L.parseActions({ ...F.actions.body, total: -3 }).total, null);
+});
+
+test('P3-d: a missing cause or blocker list is unknown, only an explicit null is "none"', () => {
+  const row = structuredClone(F.actions.body.actions[0]);
+  delete row.cause_code;
+  assert.equal(L.parseActions({ ...F.actions.body, actions: [row] }).actions[0].causeCode, undefined);
+  row.cause_code = null;
+  assert.equal(L.parseActions({ ...F.actions.body, actions: [row] }).actions[0].causeCode, null);
+  row.cause_code = 'dns_resolution';
+  assert.equal(L.parseActions({ ...F.actions.body, actions: [row] }).actions[0].causeCode, 'dns_resolution');
+  assert.equal(L.causeText(undefined), 'unbekannt');
+  assert.equal(L.causeText(null), 'keine Ursache gemeldet');
+  // the detail sends an object (or null)
+  const d = structuredClone(F.detail_open.body);
+  assert.equal(L.parseDetail(d).action.cause.code, 'dns_resolution');
+  assert.equal(L.parseDetail(d).action.causeCode, 'dns_resolution');
+  delete d.action.cause.code;
+  assert.equal(L.parseDetail(d).action.cause.code, undefined);
+  delete d.action.cause;
+  assert.equal(L.parseDetail(d).action.cause, undefined);
+  assert.equal(L.parseDetail(d).action.causeCode, undefined);
+  d.action.cause = null;
+  assert.equal(L.parseDetail(d).action.cause, null);
+  assert.equal(L.parseDetail(d).action.causeCode, null);
+  // blockers: missing unknown, null none, an unreadable entry counted
+  const p = structuredClone(F.plan_open.body);
+  delete p.plans[0].blockers;
+  assert.equal(L.parsePlans(p)[0].blockers, undefined);
+  p.plans[0].blockers = null;
+  assert.deepEqual(L.parsePlans(p)[0].blockers, []);
+  p.plans[0].blockers = ['no_write_path', 7, 'not a code'];
+  assert.deepEqual(L.parsePlans(p)[0].blockers, ['no_write_path']);
+  assert.equal(L.parsePlans(p)[0].blockersUnreadable, 2);
+  assert.equal(L.parsePlans(F.plan_open.body)[0].blockersUnreadable, 0);
+});
