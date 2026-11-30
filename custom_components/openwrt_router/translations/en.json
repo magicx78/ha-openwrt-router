@@ -76,7 +76,18 @@
         "description": "What do you want to change?",
         "menu_options": {
           "switch": "Poll interval",
-          "connection": "Change connection"
+          "connection": "Change connection",
+          "ports": "Port assignment"
+        }
+      },
+      "ports": {
+        "title": "Port assignment of {switch}",
+        "description": "Enter which switch port each router is plugged into, and which gateway port the switch hangs on. The switch cannot report this itself (no LLDP, no MAC table over SNMP), so the topology shows your entries as “configured”, never as measured, and marks them when they contradict what the routers see (port down, other speed, other gateway port). For the gateway router, choose the switch port that faces the gateway. “unknown” means no entry.",
+        "data": {
+          "switch_gateway_port": "Gateway port the switch hangs on"
+        },
+        "data_description": {
+          "switch_gateway_port": "Port name as the gateway shows it (for example lan2). Used only while the gateway’s address table does not show the switch on one port."
         }
       }
     },
@@ -85,11 +96,13 @@
       "snmp_bad_community": "The community must have 1 to 255 characters.",
       "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
       "invalid_host": "Invalid host address. Use a valid IP or hostname.",
-      "unknown": "An unexpected error occurred. Check the Home Assistant logs for details."
+      "unknown": "An unexpected error occurred. Check the Home Assistant logs for details.",
+      "invalid_gateway_port": "Not a port name: use letters, digits and . _ @ : - (at most 32 characters), or choose “unknown”."
     },
     "abort": {
       "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
-      "connection_changed": "The switch connection was changed; the switch is being reloaded."
+      "connection_changed": "The switch connection was changed; the switch is being reloaded.",
+      "switch_ports_unknown": "The switch has not reported its ports yet. Wait until the switch is loaded and has been polled once, then open this dialog again."
     }
   },
   "config": {
@@ -724,6 +737,16 @@
       "options": {
         "router": "OpenWrt router",
         "snmp_switch": "Managed switch (SNMP v2c, read-only)"
+      }
+    },
+    "switch_gateway_port": {
+      "options": {
+        "unknown": "unknown"
+      }
+    },
+    "switch_port_map": {
+      "options": {
+        "unknown": "unknown"
       }
     }
   },

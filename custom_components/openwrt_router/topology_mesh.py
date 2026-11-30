@@ -16,7 +16,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import time
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -36,8 +36,12 @@ from .const import (
     LLDP_KEY_MGMT_IP,
     LLDP_KEY_PORT_DESCR,
     LLDP_KEY_PORT_ID,
+    OPTION_SWITCH_GATEWAY_PORT,
+    OPTION_SWITCH_PORT_MAP,
     SOURCE_LLDP,
+    SWITCH_RUNTIME_ATTR,
     WAN_PROTOS,
+    is_switch_entry,
 )
 
 # Aliased: topology_ports exports a CONFIDENCE_HIGH of its own.
@@ -52,6 +56,7 @@ from .topology_ports import (
     normalize_mac,
     safe_web_url,
 )
+from .topology_switch import build_switch_topology, switch_identity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1325,6 +1330,81 @@ def _detect_switch_nodes(
     return switch_nodes, switch_edges, replaced_ids
 
 
+def gateway_port_names(hass: HomeAssistant) -> list[str]:
+    """Port names of the gateway the mesh uses, for the switch port dialog.
+
+    The same gateway as ``build_mesh_snapshot`` picks for the managed switch
+    (first of ``_ordered_gateways``; the role memory is read, not written).
+    Names keep the gateway's spelling (``port_stats[].name``), one per
+    case-insensitive name, sorted. Empty while no router is loaded.
+    """
+    router_data: list[tuple[str, str, OpenWrtCoordinatorData]] = []
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        runtime = getattr(entry, "runtime_data", None)
+        coordinator = getattr(runtime, "coordinator", None) if runtime else None
+        data = getattr(coordinator, "data", None)
+        if data is None:
+            continue
+        host_ip = str(entry.data.get("host", ""))
+        router_data.append(
+            (router_node_id(data.router_info or {}, host_ip), host_ip, data)
+        )
+    if not router_data:
+        return []
+    roles = _resolve_router_roles(router_data, _GATEWAY_MEMORY)
+    gw = next(iter(_ordered_gateways(router_data, roles)), None)
+    if gw is None:
+        return []
+    names: dict[str, str] = {}
+    for row in getattr(gw[2], "port_stats", None) or []:
+        name = row.get("name") if isinstance(row, Mapping) else None
+        if isinstance(name, str) and name.strip():
+            names.setdefault(name.strip().casefold(), name.strip())
+    return sorted(names.values(), key=str.casefold)
+
+
+def _switch_inputs(
+    entries: list[Any], router_ids: Mapping[str, str]
+) -> list[dict[str, Any]]:
+    """Switch inputs for ``topology_switch.build_switch_topology`` (contract 7.6).
+
+    One item per managed-switch entry whose coordinator holds a snapshot
+    (contract 7.3), sorted by entry_id. The options store router config
+    **entry_ids** (contract 7.2); ``router_ids`` (entry_id -> router node id
+    of every loaded router, ``router_node_id``) translates them. A router
+    that is not loaded, or a key that is no router, is left out: no node,
+    no fact. Values are passed on unchecked; the pure module ignores
+    anything that is not a port the switch reports.
+    """
+    inputs: list[dict[str, Any]] = []
+    for entry in entries:
+        if not is_switch_entry(entry):
+            continue
+        runtime = getattr(entry, "runtime_data", None)
+        coordinator = getattr(runtime, SWITCH_RUNTIME_ATTR, None)
+        snapshot = getattr(coordinator, "data", None)
+        if not isinstance(snapshot, Mapping):
+            continue
+        options = getattr(entry, "options", None)
+        options = options if isinstance(options, Mapping) else {}
+        raw_map = options.get(OPTION_SWITCH_PORT_MAP)
+        port_map = {
+            router_ids[key]: value
+            for key, value in (raw_map.items() if isinstance(raw_map, Mapping) else ())
+            if isinstance(key, str) and key in router_ids
+        }
+        gateway_port = options.get(OPTION_SWITCH_GATEWAY_PORT)
+        inputs.append(
+            {
+                "snapshot": snapshot,
+                "port_map": port_map,
+                "gateway_port": gateway_port if isinstance(gateway_port, str) else None,
+            }
+        )
+    inputs.sort(key=lambda item: str(item["snapshot"].get("entry_id") or ""))
+    return inputs
+
+
 def _enrich_gateway_ports(
     attrs: dict[str, Any],
     gw_data: OpenWrtCoordinatorData,
@@ -1694,6 +1774,32 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
         all_edges = [e for e in all_edges if e.get("id") not in replaced_ids]
     all_edges.extend(switch_edges)
 
+    # Managed (SNMP) switch entries (package 5b): a real node with observed
+    # or owner-entered edges (topology_switch.py, contract 7.4). Without a
+    # loaded switch entry nothing here runs and the snapshot is unchanged.
+    switch_inputs = _switch_inputs(
+        entries, {entry.entry_id: rid for entry, _c, _d, _h, rid in loaded}
+    )
+    switch_macs: set[str] = set()
+    switch_ips: set[str] = set()
+    if switch_inputs:
+        gw = next(iter(_ordered_gateways(router_data, roles)), None)
+        gw_data = gw[2] if gw is not None else None
+        result = build_switch_topology(
+            all_nodes,
+            all_edges,
+            gateway_id=gw[0] if gw is not None else None,
+            gateway_fdb=getattr(gw_data, "port_fdb_map", None),
+            gateway_trunk_map=getattr(gw_data, "trunk_port_map", None),
+            switches=switch_inputs,
+        )
+        all_nodes, all_edges = result.nodes, result.edges
+        for item in switch_inputs:
+            macs, host = switch_identity(item["snapshot"])
+            switch_macs |= macs
+            if host:
+                switch_ips.add(host.lower())
+
     # A configured (known) router must never be shown as an ordinary client,
     # even when its MAC/STA-MAC appears in a peer's association/FDB table — it
     # is rendered as a router/AP node from its own entry instead. Build the set
@@ -1706,6 +1812,51 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
     def _is_known_router_mac(mac: str) -> bool:
         norm = _mac_norm(mac)
         return bool(norm and norm in known_router_macs)
+
+    # The managed switch is a node, never a client (contract 7.8): its bridge
+    # MAC, port MACs and host IP leave the client list. Empty without a
+    # switch entry, so nothing is filtered then.
+    if switch_macs or switch_ips:
+        switch_client_macs: set[str] = set()
+        switch_node_ids: set[str] = set()
+        for node in all_nodes:
+            if node.get("type") != "client":
+                continue
+            attrs = node.get("attributes") or {}
+            mac = _mac_norm(attrs.get("mac"))
+            ip = str(attrs.get("ip") or "").strip().lower()
+            if mac in switch_macs or (ip and ip in switch_ips):
+                if mac:
+                    switch_client_macs.add(mac)
+                switch_node_ids.add(str(node.get("id")))
+        switch_client_macs |= {
+            mac for c in all_clients if (mac := _mac_norm(c.get("mac"))) in switch_macs
+        }
+        all_clients = [
+            c for c in all_clients if _mac_norm(c.get("mac")) not in switch_client_macs
+        ]
+        all_nodes = [
+            n
+            for n in all_nodes
+            if str(n.get("id")) not in switch_node_ids
+            and not (
+                n.get("type") == "client"
+                and _mac_norm((n.get("attributes") or {}).get("mac"))
+                in switch_client_macs
+            )
+        ]
+        all_edges = [
+            e
+            for e in all_edges
+            if not (
+                e.get("relationship") == "has_client"
+                and (
+                    str(e.get("to")) in switch_node_ids
+                    or _mac_norm(str(e.get("to") or "").removeprefix("client:"))
+                    in switch_client_macs
+                )
+            )
+        ]
 
     # Deduplicate clients (same MAC on multiple APs during roaming)
     deduped_clients = [

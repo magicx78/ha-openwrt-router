@@ -1408,3 +1408,25 @@ def test_fdb_rows_without_a_usable_port_are_skipped():
     res = run(base_nodes(), [], [switch()], fdb={SW_MAC: "  "}, trunk={SW_HOST: "lan3"})
     a = by_id(res.edges)[f"{GW}--switch--{SID}"]["attributes"]
     assert (a["detection_method"], a["gateway_port"]) == ("arp_port", "lan3")
+
+
+# --- switch_identity (package 5b: the switch is never a client) ---------------------
+
+
+def test_switch_identity() -> None:
+    snap = {
+        "host": " 10.10.10.10 ",
+        "device": {"bridge_mac": "C0-4A-00-11-22-33"},
+        "ports": [
+            {"if_index": 1, "mac": "c0:4a:00:11:22:34"},
+            {"if_index": 2, "mac": "00:00:00:00:00:00"},
+            {"if_index": 3, "mac": None},
+            "garbage",
+        ],
+    }
+    assert ts.switch_identity(snap) == (
+        frozenset({"c0:4a:00:11:22:33", "c0:4a:00:11:22:34"}),
+        "10.10.10.10",
+    )
+    for odd in (None, [], "x", {"ports": "x", "device": 3, "host": 5}):
+        assert ts.switch_identity(odd) == (frozenset(), None)

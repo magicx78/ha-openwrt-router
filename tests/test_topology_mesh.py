@@ -1,8 +1,13 @@
 """Tests for topology_mesh.py — Multi-router mesh topology aggregator."""
 from __future__ import annotations
 
+import copy
+import json
+from pathlib import Path
+
 import pytest
 
+from custom_components.openwrt_router import topology_mesh
 from custom_components.openwrt_router.coordinator import OpenWrtCoordinatorData
 from custom_components.openwrt_router.topology_mesh import (
     _deduplicate_clients,
@@ -11,6 +16,7 @@ from custom_components.openwrt_router.topology_mesh import (
     _has_active_sta_interface,
     _is_private_ip,
 )
+from tests import mesh_switch_kit as kit
 
 
 def _make_data(
@@ -924,3 +930,267 @@ class TestApplyHaNamesRegistryApi:
         dev_reg.async_get_device.assert_called_once_with(
             connections={("mac", self.MAC)}
         )
+
+
+# =====================================================================
+# Managed switch wiring (package 5b, docs/plans/2026-11-30-managed-switch.md)
+# =====================================================================
+
+# build_mesh_snapshot of the kit fleet on main 8f99ec4 (before package 5b),
+# generated_at replaced by "FIXED". Without a loaded switch entry the
+# snapshot must stay byte-identical to it.
+GOLDEN = Path(__file__).parent / "fixtures" / "mesh_no_switch_golden_v1540.json"
+
+
+@pytest.fixture
+def fresh_role_memory(monkeypatch):
+    """The process-wide gateway memory must not leak between tests."""
+    monkeypatch.setattr(topology_mesh, "_GATEWAY_MEMORY", {})
+
+
+def _mesh(entries: list) -> dict:
+    snap = topology_mesh.build_mesh_snapshot(kit.fake_hass(entries))
+    snap["generated_at"] = "FIXED"
+    return snap
+
+
+def _text(snap: dict) -> str:
+    return json.dumps(snap, indent=1, ensure_ascii=False) + "\n"
+
+
+def _node(snap: dict, node_id: str) -> dict:
+    return next(n for n in snap["nodes"] if n["id"] == node_id)
+
+
+def _edge(snap: dict, edge_id: str) -> dict | None:
+    return next((e for e in snap["edges"] if e["id"] == edge_id), None)
+
+
+def _with_switch(options: dict | None = None, **kwargs) -> dict:
+    return _mesh([*kit.router_entries(), kit.switch_entry(options=options, **kwargs)])
+
+
+PORT_MAP = {kit.ENTRY_IDS[kit.GW]: 1, kit.ENTRY_IDS[kit.AP1]: 2}
+
+
+@pytest.mark.usefixtures("fresh_role_memory")
+class TestManagedSwitchWiring:
+    def test_mesh_without_switch_entry_identical(self):
+        assert _text(_mesh(kit.router_entries())) == GOLDEN.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize(
+        "switch",
+        [
+            pytest.param(lambda: kit.switch_entry(loaded=False), id="not_loaded"),
+            pytest.param(lambda: kit.switch_entry(snapshot=None), id="no_snapshot"),
+        ],
+    )
+    def test_switch_entry_without_snapshot_identical(self, switch):
+        entry = switch()
+        if entry.runtime_data is not None:
+            entry.runtime_data.switch_coordinator.data = None
+        snap = _mesh([*kit.router_entries(), entry])
+        assert _text(snap) == GOLDEN.read_text(encoding="utf-8")
+
+    def test_input_never_mutated(self):
+        routers = kit.router_entries()
+        switch = kit.switch_entry(options={"switch_port_map": dict(PORT_MAP)})
+        before = copy.deepcopy(switch.runtime_data.switch_coordinator.data)
+        options = copy.deepcopy(switch.options)
+        _mesh([*routers, switch])
+        assert switch.runtime_data.switch_coordinator.data == before
+        assert switch.options == options
+
+    def test_switch_replaces_inferred_and_carries_provenance(self):
+        snap = _with_switch({"switch_port_map": dict(PORT_MAP)})
+        ids = {n["id"] for n in snap["nodes"]}
+        assert f"switch:{kit.GW}:lan2" not in ids
+        node = _node(snap, kit.SW_NODE)
+        assert node["managed"] is True and node["inferred"] is False
+        attrs = node["attributes"]
+        assert attrs["entry_id"] == kit.SW_ENTRY
+        assert attrs["gateway_port"] == "lan2"
+        assert attrs["uplink"] == {
+            "gateway_port": "lan2",
+            "switch_port": 1,
+            "provenance": "observed",
+            "conflict": None,
+        }
+        assert attrs["ap_count"] == 2
+        ports = {p["if_index"]: p for p in attrs["ports"]}
+        assert ports[1]["routers"] == [kit.GW]
+        assert ports[2]["routers"] == [kit.AP1]
+
+        gw_edge = _edge(snap, f"{kit.GW}--switch--{kit.SW_NODE}")
+        assert gw_edge["inferred"] is False
+        assert gw_edge["attributes"]["detection_method"] == "fdb"
+        assert gw_edge["attributes"]["provenance"] == "observed"
+        ap1 = _edge(snap, f"{kit.SW_NODE}--trunk--{kit.AP1}")
+        assert ap1["attributes"]["provenance"] == "configured"
+        assert ap1["attributes"]["switch_port"] == 2
+        ap2 = _edge(snap, f"{kit.SW_NODE}--trunk--{kit.AP2}")
+        assert ap2["inferred"] is True
+        assert ap2["attributes"]["provenance"] == "inferred"
+        assert ap2["attributes"]["switch_port"] is None
+        # the old inferred switch edges are gone, the LLDP edge to AP3 stays
+        assert not [e for e in snap["edges"] if f"switch:{kit.GW}:lan2" in e["id"]]
+        lldp = _edge(snap, f"{kit.GW}--uplink--{kit.AP3}")
+        assert lldp["attributes"]["detection_method"] == "lldp"
+        # every edge of the switch says where it comes from
+        for edge in snap["edges"]:
+            if kit.SW_NODE in (edge["from"], edge["to"]):
+                assert edge["attributes"]["provenance"] in {
+                    "observed",
+                    "configured",
+                    "inferred",
+                }
+        assert snap["meta"]["inference_used"] is True
+        assert snap["meta"]["node_count"] == len(snap["nodes"])
+        assert snap["meta"]["edge_count"] == len(snap["edges"])
+
+    def test_no_evidence_no_gateway_edge(self):
+        """No switch MAC/IP in the gateway tables, no owner entry: node only."""
+        routers = kit.router_entries()
+        gw = routers[0].runtime_data.coordinator.data
+        gw.port_fdb_map = {k: v for k, v in gw.port_fdb_map.items() if k != kit.SW_MAC}
+        gw.trunk_port_map = {
+            k: v for k, v in gw.trunk_port_map.items() if k != kit.SW_HOST
+        }
+        snap = _mesh([*routers, kit.switch_entry()])
+        node = _node(snap, kit.SW_NODE)
+        assert node["attributes"]["gateway_port"] is None
+        assert node["attributes"]["uplink"] is None
+        assert not [e for e in snap["edges"] if kit.SW_NODE in (e["from"], e["to"])]
+        # nothing anchored: the inferred switch stays
+        assert f"switch:{kit.GW}:lan2" in {n["id"] for n in snap["nodes"]}
+
+    def test_owner_gateway_port_only_is_configured(self):
+        routers = kit.router_entries()
+        gw = routers[0].runtime_data.coordinator.data
+        gw.port_fdb_map = {k: v for k, v in gw.port_fdb_map.items() if k != kit.SW_MAC}
+        gw.trunk_port_map = {}
+        snap = _mesh(
+            [*routers, kit.switch_entry(options={"switch_gateway_port": "lan3"})]
+        )
+        edge = _edge(snap, f"{kit.GW}--switch--{kit.SW_NODE}")
+        assert edge["attributes"]["detection_method"] == "manual"
+        assert edge["attributes"]["provenance"] == "configured"
+        assert edge["attributes"]["gateway_port"] == "lan3"
+
+    def test_owner_gateway_port_differs_from_observed(self):
+        snap = _with_switch({"switch_gateway_port": "lan3"})
+        edge = _edge(snap, f"{kit.GW}--switch--{kit.SW_NODE}")
+        assert edge["attributes"]["provenance"] == "observed"
+        assert edge["attributes"]["conflict"] == [
+            {"reason": "gateway_port_differs", "observed": ["lan2"], "configured": "lan3"}
+        ]
+
+    def test_port_map_keys_are_entry_ids(self):
+        """Keys are router config entry_ids; node ids, the switch's own id,
+        unknown ids and routers that are not loaded give no fact."""
+        routers = kit.router_entries()
+        routers[2].runtime_data = None  # AP2 not loaded
+        options = {
+            "switch_port_map": {
+                kit.AP1: 3,  # a node id, not an entry_id
+                kit.SW_ENTRY: 4,
+                "deleted_router": 4,
+                kit.ENTRY_IDS[kit.AP2]: 4,
+                kit.ENTRY_IDS[kit.AP3]: 3,
+            }
+        }
+        snap = _mesh([*routers, kit.switch_entry(options=options)])
+        ports = {p["if_index"]: p["routers"] for p in _node(snap, kit.SW_NODE)["attributes"]["ports"]}
+        assert ports[3] == [kit.AP3]
+        assert ports[4] == []
+        edge = _edge(snap, f"{kit.SW_NODE}--trunk--{kit.AP3}")
+        assert edge["attributes"]["switch_port"] == 3
+        # the owner's entry replaces AP3's LLDP edge on lan4 and says so
+        assert _edge(snap, f"{kit.GW}--uplink--{kit.AP3}") is None
+        reasons = [c["reason"] for c in edge["attributes"]["conflict"]]
+        assert "replaces_observed_uplink" in reasons
+
+    @pytest.mark.parametrize(
+        "bad",
+        [None, "x", ["a"], {"k": "v"}],
+        ids=["none", "str", "list", "nonint_values"],
+    )
+    def test_odd_options_are_ignored(self, bad):
+        snap = _with_switch({"switch_port_map": bad, "switch_gateway_port": 7})
+        node = _node(snap, kit.SW_NODE)
+        assert all(not p["routers"] for p in node["attributes"]["ports"])
+        assert node["attributes"]["gateway_port"] == "lan2"  # observed
+
+    def test_unreachable_switch_node_stays_offline(self):
+        snapshot = kit.switch_snapshot(reachable=False)
+        snap = _mesh([*kit.router_entries(), kit.switch_entry(snapshot=snapshot)])
+        node = _node(snap, kit.SW_NODE)
+        assert node["attributes"]["node_status"] == "offline"
+        assert all(p["oper_up"] is None for p in node["attributes"]["ports"])
+
+    def test_two_switches_sorted_and_separate(self):
+        second = kit.switch_snapshot(
+            entry_id="switch_entry_0", host="192.0.2.11", bridge_mac="c0:4a:00:99:99:99"
+        )
+        snap = _mesh(
+            [
+                *kit.router_entries(),
+                kit.switch_entry(),
+                kit.switch_entry(second, entry_id="switch_entry_0", host="192.0.2.11"),
+            ]
+        )
+        managed = [n["id"] for n in snap["nodes"] if n.get("managed")]
+        assert managed == ["switch:managed:switch_entry_0", kit.SW_NODE]
+        # only the first switch is anchored (its MAC is in the gateway FDB)
+        assert _node(snap, "switch:managed:switch_entry_0")["attributes"]["uplink"] is None
+
+    def test_switch_is_never_a_client(self):
+        """The switch's MAC (bridge or port MAC) or IP never shows up as a
+        client, with its has_client edge gone too; other clients stay."""
+        routers = kit.router_entries()
+        gw = routers[0].runtime_data.coordinator.data
+        gw.clients = [
+            *gw.clients,
+            {"mac": kit.SW_MAC.upper(), "ip": kit.SW_HOST, "signal": -40, "radio": "x"},
+            {"mac": kit.SW_PORT_MAC.replace(":", "-"), "ip": "", "signal": -40, "radio": "x"},
+            {"mac": "02:00:00:00:cc:01", "ip": kit.SW_HOST, "signal": -40, "radio": "x"},
+        ]
+        without = _mesh(copy.deepcopy(routers))
+        with_switch = _mesh([*routers, kit.switch_entry()])
+
+        def client_macs(snap):
+            return {c["mac"] for c in snap["clients"]} | {
+                n["attributes"]["mac"] for n in snap["nodes"] if n["type"] == "client"
+            }
+
+        gone = {kit.SW_MAC, kit.SW_PORT_MAC.replace(":", "-"), "02:00:00:00:cc:01"}
+        assert gone <= client_macs(without)
+        assert not gone & client_macs(with_switch)
+        assert {kit.GW_WIFI_CLIENT, kit.AP1_WIFI_CLIENT} <= client_macs(with_switch)
+        targets = {e["to"] for e in with_switch["edges"]}
+        assert not {f"client:{m}" for m in gone} & targets
+        node_ids = {n["id"] for n in with_switch["nodes"]}
+        for edge in with_switch["edges"]:
+            assert edge["from"] in node_ids and edge["to"] in node_ids
+        assert with_switch["meta"]["client_count"] == without["meta"]["client_count"] - 3
+
+    def test_only_a_switch_gives_an_empty_mesh(self):
+        snap = _mesh([kit.switch_entry()])
+        assert snap["nodes"] == [] and snap["edges"] == []
+
+    def test_gateway_port_names(self):
+        hass = kit.fake_hass([*kit.router_entries(), kit.switch_entry()])
+        assert topology_mesh.gateway_port_names(hass) == [
+            "lan1",
+            "lan2",
+            "lan3",
+            "lan4",
+            "wan",
+        ]
+        assert topology_mesh.gateway_port_names(kit.fake_hass([kit.switch_entry()])) == []
+
+    def test_runtime_attr_pinned(self):
+        from custom_components.openwrt_router.const import SWITCH_RUNTIME_ATTR
+        from custom_components.openwrt_router.switch_coordinator import RUNTIME_ATTR
+
+        assert SWITCH_RUNTIME_ATTR == RUNTIME_ATTR

@@ -76,7 +76,18 @@
         "description": "Was möchtest du ändern?",
         "menu_options": {
           "switch": "Abfrage-Intervall",
-          "connection": "Verbindung ändern"
+          "connection": "Verbindung ändern",
+          "ports": "Port-Belegung"
+        }
+      },
+      "ports": {
+        "title": "Port-Belegung von {switch}",
+        "description": "Trage ein, an welchem Switch-Port jeder Router steckt und an welchem Gateway-Port der Switch hängt. Der Switch kann das nicht selbst melden (kein LLDP, keine MAC-Tabelle per SNMP). Die Topologie zeigt deine Angaben deshalb als „eingetragen“, nie als gemessen, und markiert sie, wenn sie dem widersprechen, was die Router sehen (Port aus, andere Geschwindigkeit, anderer Gateway-Port). Beim Gateway-Router wählst du den Switch-Port, der zum Gateway führt. „unbekannt“ heißt: keine Angabe.",
+        "data": {
+          "switch_gateway_port": "Gateway-Port, an dem der Switch hängt"
+        },
+        "data_description": {
+          "switch_gateway_port": "Portname, wie das Gateway ihn zeigt (zum Beispiel lan2). Gilt nur, solange die Adresstabelle des Gateways den Switch nicht eindeutig an einem Port zeigt."
         }
       }
     },
@@ -85,11 +96,13 @@
       "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
       "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",
       "invalid_host": "Ungültige Host-Adresse. Verwende eine gültige IP-Adresse oder einen gültigen Hostnamen.",
-      "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Log."
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Log.",
+      "invalid_gateway_port": "Kein Portname: erlaubt sind Buchstaben, Ziffern und . _ @ : - (höchstens 32 Zeichen), oder wähle „unbekannt“."
     },
     "abort": {
       "switch_already_configured": "Dieser Switch ist bereits eingerichtet (dieselbe Adresse oder dasselbe Gerät unter einer anderen Adresse).",
-      "connection_changed": "Die Switch-Verbindung wurde geändert; der Switch wird neu geladen."
+      "connection_changed": "Die Switch-Verbindung wurde geändert; der Switch wird neu geladen.",
+      "switch_ports_unknown": "Der Switch hat seine Ports noch nicht gemeldet. Warte, bis der Switch geladen ist und einmal abgefragt wurde, und öffne den Dialog dann erneut."
     }
   },
   "config": {
@@ -724,6 +737,16 @@
       "options": {
         "router": "OpenWrt-Router",
         "snmp_switch": "Verwalteter Switch (SNMP v2c, nur lesend)"
+      }
+    },
+    "switch_gateway_port": {
+      "options": {
+        "unknown": "unbekannt"
+      }
+    },
+    "switch_port_map": {
+      "options": {
+        "unknown": "unbekannt"
       }
     }
   },

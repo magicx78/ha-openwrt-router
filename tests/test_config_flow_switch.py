@@ -42,6 +42,7 @@ from custom_components.openwrt_router.const import (
     is_switch_entry,
     switch_unique_id,
 )
+from tests import mesh_switch_kit as mesh_kit
 from tests.snmp_switch_kit import KIT_COMMUNITY, running_switch
 
 COMPONENT = Path(__file__).parent.parent / "custom_components" / "openwrt_router"
@@ -661,7 +662,7 @@ async def test_switch_options_interval() -> None:
 
     menu = await SwitchOptionsFlow().async_step_init()
     assert (menu["type"], menu["step_id"]) == ("menu", "switch_menu")
-    assert menu["menu_options"] == ["switch", "connection"]
+    assert menu["menu_options"] == ["switch", "connection", "ports"]
 
     form = await _options(switch)
     assert (form["type"], form["step_id"]) == ("form", "switch")
@@ -774,3 +775,256 @@ async def test_fleet_write_through_keeps_switch_options() -> None:
     }
     assert time_machine_enabled(hass) is True
     assert self_healing_enabled(hass) is False
+
+
+# --- port assignment (package 5b) ----------------------------------------------------
+
+
+def _ports_flow(switch: Any, entries: list[Any]) -> _Options:
+    flow = _Options()
+    flow.entry = switch
+    flow.hass = MagicMock()
+    flow.hass.config_entries.async_entries = MagicMock(return_value=entries)
+    return flow
+
+
+def _loaded_switch(options: dict[str, Any] | None = None) -> Any:
+    return mesh_kit.switch_entry(options=options)
+
+
+def _fleet(switch: Any) -> list[Any]:
+    return [*mesh_kit.router_entries(), switch]
+
+
+def _select(result: dict[str, Any], key: str) -> Any:
+    return result["data_schema"].schema[_schema_keys(result)[key]]
+
+
+async def test_switch_options_ports() -> None:
+    switch = _loaded_switch(
+        {
+            "scan_interval": 45,
+            OPTION_TIME_MACHINE_ENABLED: True,
+            "switch_port_map": {
+                mesh_kit.ENTRY_IDS[mesh_kit.AP1]: 2,
+                "deleted_router": 5,
+            },
+        }
+    )
+    flow = _ports_flow(switch, _fleet(switch))
+    form = await flow.async_step_ports()
+    assert (form["type"], form["step_id"]) == ("form", "ports")
+    assert form["description_placeholders"] == {"switch": "TL-SG3424"}
+    keys = _schema_keys(form)
+    # the gateway port first, then one field per router, labelled by title
+    assert list(keys) == ["switch_gateway_port", "ap1", "ap2", "ap3", "gw"]
+    assert keys["ap1"].default() == "2"
+    assert keys["gw"].default() == "unknown"
+    assert keys["switch_gateway_port"].default() == "unknown"
+
+    gw_select = _select(form, "switch_gateway_port").config
+    assert gw_select["options"] == ["unknown", "lan1", "lan2", "lan3", "lan4", "wan"]
+    assert gw_select["custom_value"] is True
+    assert gw_select["translation_key"] == "switch_gateway_port"
+    port_select = _select(form, "ap1").config
+    assert port_select["translation_key"] == "switch_port_map"
+    values = [o["value"] for o in port_select["options"]]
+    assert values == ["unknown", *[str(i) for i in range(1, 25)]]
+    assert port_select["options"][1]["label"] == "1: port 1: Gigabit Copper"
+
+    # Home Assistant's own check: a port the switch does not list is refused
+    schema = form["data_schema"]
+    with pytest.raises(vol.Invalid):
+        schema({"ap1": "99"})
+    assert schema({"ap1": "3", "switch_gateway_port": "lan9"})["ap1"] == "3"
+
+    saved = await flow.async_step_ports(
+        {
+            "switch_gateway_port": " lan2 ",
+            "gw": "1",
+            "ap1": "unknown",
+            "ap2": "3",
+            "ap3": "unknown",
+        }
+    )
+    assert saved["type"] == "create_entry"
+    assert saved["data"] == {
+        "scan_interval": 45,
+        OPTION_TIME_MACHINE_ENABLED: True,
+        "switch_port_map": {
+            mesh_kit.ENTRY_IDS[mesh_kit.AP2]: 3,
+            mesh_kit.ENTRY_IDS[mesh_kit.GW]: 1,
+        },
+        "switch_gateway_port": "lan2",
+    }
+
+
+async def test_switch_options_ports_all_unknown_removes_keys() -> None:
+    switch = _loaded_switch(
+        {
+            "scan_interval": 30,
+            "switch_port_map": {mesh_kit.ENTRY_IDS[mesh_kit.AP1]: 2},
+            "switch_gateway_port": "lan2",
+        }
+    )
+    flow = _ports_flow(switch, _fleet(switch))
+    form = await flow.async_step_ports()
+    assert _schema_keys(form)["switch_gateway_port"].default() == "lan2"
+    saved = await flow.async_step_ports({"switch_gateway_port": "unknown"})
+    assert saved["data"] == {"scan_interval": 30}
+    for nothing in ("", "  ", None):
+        saved = await flow.async_step_ports({"switch_gateway_port": nothing})
+        assert saved["data"] == {"scan_interval": 30}
+
+
+async def test_switch_options_ports_odd_values_are_unknown() -> None:
+    """Values Home Assistant would refuse anyway never reach the map."""
+    switch = _loaded_switch()
+    flow = _ports_flow(switch, _fleet(switch))
+    await flow.async_step_ports()
+    saved = await flow.async_step_ports(
+        {"ap1": "²", "ap2": "99", "ap3": "-1", "gw": 3}
+    )
+    assert saved["data"] == {"switch_port_map": {mesh_kit.ENTRY_IDS[mesh_kit.GW]: 3}}
+
+
+async def test_switch_options_ports_keeps_an_unlisted_stored_port() -> None:
+    """A stored ifIndex the switch no longer lists stays selectable and is
+    not dropped by saving the dialog unchanged; a stored gateway port the
+    gateway does not list stays a choice."""
+    snapshot = mesh_kit.switch_snapshot()
+    snapshot["ports"] = snapshot["ports"][:4]
+    switch = mesh_kit.switch_entry(
+        snapshot,
+        {
+            "switch_port_map": {mesh_kit.ENTRY_IDS[mesh_kit.AP3]: 20},
+            "switch_gateway_port": "eth0.7",
+        },
+    )
+    flow = _ports_flow(switch, _fleet(switch))
+    form = await flow.async_step_ports()
+    keys = _schema_keys(form)
+    assert keys["ap3"].default() == "20"
+    options = _select(form, "ap3").config["options"]
+    assert options[-1] == {"value": "20", "label": "20: –"}
+    assert _select(form, "switch_gateway_port").config["options"][-1] == "eth0.7"
+    defaults = {k: v.default() for k, v in keys.items()}
+    saved = await flow.async_step_ports(defaults)
+    assert saved["data"] == {
+        "switch_port_map": {mesh_kit.ENTRY_IDS[mesh_kit.AP3]: 20},
+        "switch_gateway_port": "eth0.7",
+    }
+
+
+@pytest.mark.parametrize(
+    "typed", ["lan 2", "-lan2", "x" * 33, "lan2;rm", "über", "lan²"]
+)
+async def test_switch_options_ports_bad_gateway_port(typed: str) -> None:
+    switch = _loaded_switch()
+    flow = _ports_flow(switch, _fleet(switch))
+    await flow.async_step_ports()
+    result = await flow.async_step_ports({"switch_gateway_port": typed, "ap1": "2"})
+    assert result["type"] == "form"
+    assert result["errors"] == {"switch_gateway_port": "invalid_gateway_port"}
+    keys = _schema_keys(result)
+    assert keys["ap1"].default() == "2"  # what was chosen stays
+
+
+async def test_switch_options_ports_needs_a_loaded_switch() -> None:
+    for switch in (
+        mesh_kit.switch_entry(loaded=False),
+        mesh_kit.switch_entry({"entry_id": "x", "ports": []}),
+        mesh_kit.switch_entry({"entry_id": "x", "ports": [{"if_index": True}]}),
+    ):
+        result = await _ports_flow(switch, [switch]).async_step_ports()
+        assert (result["type"], result["reason"]) == ("abort", "switch_ports_unknown")
+
+
+async def test_switch_options_ports_field_labels() -> None:
+    """Routers sharing a title get the host, then the entry_id, added;
+    switches are not listed; markdown characters leave the titles."""
+    switch = _loaded_switch()
+    a, b, c, d = mesh_kit.router_entries()
+    e = mesh_kit.router_entries()[0]
+    a.title, b.title, c.title = "AP", "AP", "AP"
+    a.data = {"host": "192.0.2.2"}
+    c.data = {"host": "192.0.2.2"}
+    d.title = "switch_gateway_port"
+    e.entry_id, e.title = "entry_x", "*Office* [AP]"
+    flow = _ports_flow(switch, [a, b, c, d, e, switch])
+    form = await flow.async_step_ports()
+    assert list(_schema_keys(form)) == [
+        "switch_gateway_port",
+        "AP",
+        "AP (192.0.2.2)",
+        "AP (entry_gw)",
+        "Office AP",
+        "switchgatewayport",
+    ]
+    saved = await flow.async_step_ports(
+        {"AP (entry_gw)": "4", "Office AP": "1", "switchgatewayport": "2"}
+    )
+    assert saved["data"] == {
+        "switch_port_map": {"entry_ap3": 2, "entry_gw": 4, "entry_x": 1}
+    }
+
+
+async def test_switch_options_ports_shown_fields_kept() -> None:
+    """A router added between showing and saving cannot shift the fields."""
+    switch = _loaded_switch()
+    entries = _fleet(switch)
+    flow = _ports_flow(switch, entries)
+    await flow.async_step_ports()
+    newcomer = mesh_kit.router_entries()[1]
+    newcomer.entry_id, newcomer.title = "entry_new", "aa-first"
+    entries.insert(0, newcomer)
+    saved = await flow.async_step_ports({"ap1": "2"})
+    assert saved["data"] == {
+        "switch_port_map": {mesh_kit.ENTRY_IDS[mesh_kit.AP1]: 2}
+    }
+
+
+async def test_switch_options_ports_gateway_names_never_fail() -> None:
+    switch = _loaded_switch()
+    flow = _ports_flow(switch, _fleet(switch))
+    with patch(
+        "custom_components.openwrt_router.topology_mesh.gateway_port_names",
+        side_effect=RuntimeError("boom"),
+    ):
+        form = await flow.async_step_ports()
+    assert _select(form, "switch_gateway_port").config["options"] == ["unknown"]
+
+
+def test_ports_strings_present() -> None:
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        texts = json.loads((COMPONENT / name).read_text(encoding="utf-8"))
+        options = texts["options"]
+        assert "ports" in options["step"]["switch_menu"]["menu_options"]
+        step = options["step"]["ports"]
+        assert "{switch}" in step["title"]
+        assert set(step["data"]) == {"switch_gateway_port"}
+        assert "switch_ports_unknown" in options["abort"]
+        assert "invalid_gateway_port" in options["error"]
+        for key in ("switch_gateway_port", "switch_port_map"):
+            assert set(texts["selector"][key]["options"]) == {"unknown"}
+
+
+async def test_switch_options_ports_form_serializes() -> None:
+    """The form reaches the frontend the way Home Assistant sends it."""
+    from homeassistant.helpers import config_validation as cv
+
+    try:  # Home Assistant 2026.11+ serializes with probatio
+        from probatio import to_field_list as serialize
+    except ImportError:  # 2026.2 (CI floor on Python 3.13)
+        from voluptuous_serialize import convert as serialize
+
+    switch = _loaded_switch({"switch_gateway_port": "lan2"})
+    form = await _ports_flow(switch, _fleet(switch)).async_step_ports()
+    fields = serialize(form["data_schema"], custom_serializer=cv.custom_serializer)
+    by_name = {f["name"]: f for f in fields}
+    assert list(by_name) == ["switch_gateway_port", "ap1", "ap2", "ap3", "gw"]
+    gw = by_name["switch_gateway_port"]["selector"]["select"]
+    assert gw["custom_value"] is True and gw["options"][0] == "unknown"
+    ap1 = by_name["ap1"]["selector"]["select"]
+    assert ap1["options"][0] == {"value": "unknown", "label": "unknown"}
+    assert by_name["ap1"]["default"] == "unknown"
