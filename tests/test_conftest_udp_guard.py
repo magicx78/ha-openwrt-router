@@ -30,13 +30,28 @@ def no_real_send(monkeypatch):
     sent: list[tuple[str, Any]] = []
 
     def _recorder(name: str):
-        def _fake(self, *args, **kwargs):
+        real = getattr(conftest, name)
+
+        def _fake(*args, **kwargs):
+            sock = args[0] if args else None
+            if isinstance(sock, socket.socket) and sock.family not in (
+                socket.AF_INET,
+                socket.AF_INET6,
+            ):
+                # asyncio's self-pipe (a unix socketpair) must keep working.
+                return real(*args, **kwargs)
             sent.append((name, args))
             return 0
 
         return _fake
 
-    for name in ("_REAL_SOCK_SENDTO", "_REAL_SOCK_SENDMSG", "_REAL_SOCK_SEND"):
+    for name in (
+        "_REAL_SOCK_SENDTO",
+        "_REAL_SOCK_SENDMSG",
+        "_REAL_SOCK_SEND",
+        "_REAL_SOCK_SENDALL",
+        "_REAL_GETADDRINFO",
+    ):
         monkeypatch.setattr(conftest, name, _recorder(name))  # raises if missing
     return sent
 
@@ -108,7 +123,10 @@ def test_send_on_udp_socket_connected_around_the_guard_is_refused(
             sock.send(b"x")
         with pytest.raises(RealNetworkBlockedError):
             sock.sendmsg([b"x"])
+        with pytest.raises(RealNetworkBlockedError) as err_all:
+            sock.sendall(b"x")
     assert "socket.send" in str(err.value)
+    assert "socket.sendall" in str(err_all.value)
     assert no_real_send == []
     network_stub.violations.clear()
 
@@ -151,6 +169,42 @@ async def test_loop_sock_sendto_is_refused(network_stub, no_real_send):
     network_stub.violations.clear()
 
 
+def test_getaddrinfo_of_a_real_host_name_is_refused(network_stub, no_real_send):
+    with pytest.raises(RealNetworkBlockedError) as err:
+        socket.getaddrinfo("switch.example", 161, type=socket.SOCK_DGRAM)
+    assert "getaddrinfo" in str(err.value)
+    assert no_real_send == []  # the real resolver was never asked
+    network_stub.violations.clear()
+
+
+async def test_datagram_endpoint_with_host_name_is_refused_before_dns(
+    network_stub, no_real_send
+):
+    loop = asyncio.get_running_loop()
+    with pytest.raises(RealNetworkBlockedError):
+        await loop.create_datagram_endpoint(
+            asyncio.DatagramProtocol, remote_addr=("switch.example", 161)
+        )
+    with pytest.raises(RealNetworkBlockedError):
+        await loop.getaddrinfo("switch.example", 161)
+    assert no_real_send == []
+    assert len(network_stub.violations) == 2
+    network_stub.violations.clear()
+
+
+@pytest.mark.parametrize(
+    "host", ["localhost", "LOCALHOST", "127.0.0.1", "::1", "10.255.255.1", None, ""]
+)
+def test_getaddrinfo_of_loopback_names_and_ip_literals_works(network_stub, host):
+    # IP literals need no DNS (a send to a real one is blocked by the send guard).
+    try:
+        infos = socket.getaddrinfo(host, 9, type=socket.SOCK_DGRAM)
+    except socket.gaierror:
+        pytest.skip("this machine cannot resolve that family")
+    assert infos
+    assert network_stub.violations == []
+
+
 # --- Loopback and unix sockets stay allowed -------------------------------------------
 
 
@@ -186,6 +240,8 @@ def test_sendmsg_and_connected_send_loopback_work(network_stub):
         assert rx.recv(16) == b"c"
         tx.sendmsg([b"d"])
         assert rx.recv(16) == b"d"
+        tx.sendall(b"e")
+        assert rx.recv(16) == b"e"
     assert network_stub.violations == []
 
 

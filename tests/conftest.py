@@ -610,10 +610,23 @@ def _reset_gateway_memory(monkeypatch):
 #
 # Third line (UDP): a datagram needs no connect, so ``socket.sendto`` and
 # ``socket.sendmsg`` with a non-loopback address are blocked the same way, and
-# so are ``send``/``sendmsg`` on a UDP socket whose peer is not loopback (a
-# peer set around the guarded connect, e.g. an inherited descriptor). This
-# covers asyncio datagram transports and ``loop.sock_sendto`` too, which end
-# in these socket methods. See tests/test_conftest_udp_guard.py.
+# so are ``send``/``sendall``/``sendmsg`` on a UDP socket whose peer is not
+# loopback (a peer set around the guarded connect, e.g. an inherited
+# descriptor). This covers asyncio datagram transports and
+# ``loop.sock_sendto`` too, which end in these socket methods.
+#
+# Fourth line (names): ``socket.getaddrinfo`` of a host name that is not a
+# loopback name is blocked before the real resolver runs, so no DNS query
+# leaves the machine (``loop.getaddrinfo`` and ``create_datagram_endpoint``
+# with a host name end here too). IP literals and loopback names
+# (``localhost``, ``*.localhost``) keep working. See
+# tests/test_conftest_udp_guard.py.
+#
+# Known gaps (not guarded): a raw ``_socket.socket`` (the C type below
+# ``socket.socket``), ``os.write`` on the file descriptor of a connected
+# socket, a bound method captured before this fixture ran (e.g. at import
+# time: ``send = sock.sendto``), and the Windows Proactor loop, whose
+# datagram transport sends through overlapped I/O, not these methods.
 # ---------------------------------------------------------------------------
 
 
@@ -628,6 +641,9 @@ _REAL_CREATE_CONNECTION = asyncio.base_events.BaseEventLoop.create_connection
 _REAL_SOCK_SENDTO = socket.socket.sendto
 _REAL_SOCK_SENDMSG = socket.socket.sendmsg
 _REAL_SOCK_SEND = socket.socket.send
+_REAL_SOCK_SENDALL = socket.socket.sendall
+_REAL_GETADDRINFO = socket.getaddrinfo
+_LOOPBACK_NAMES = ("localhost", "ip6-localhost", "ip6-loopback")
 _current_stub: _NetworkStub | None = None
 
 
@@ -740,6 +756,32 @@ def _guarded_send(self, *args):
     return _REAL_SOCK_SEND(self, *args)
 
 
+def _guarded_sendall(self, *args):
+    _guard_udp_peer(self, "socket.sendall")
+    return _REAL_SOCK_SENDALL(self, *args)
+
+
+def _needs_dns(host: Any) -> bool:
+    """True for a host name a real resolver would have to look up."""
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if not isinstance(host, str) or not host:
+        return False
+    try:
+        ipaddress.ip_address(host.split("%")[0])
+        return False  # an IP literal needs no DNS
+    except ValueError:
+        pass
+    name = host.lower().rstrip(".")
+    return not (name in _LOOPBACK_NAMES or name.endswith(".localhost"))
+
+
+def _guarded_getaddrinfo(host, *args, **kwargs):
+    if _needs_dns(host) and _current_stub is not None:
+        _current_stub.block("socket.getaddrinfo", (host, *args[:1]))
+    return _REAL_GETADDRINFO(host, *args, **kwargs)
+
+
 async def _guarded_create_connection(self, factory, host=None, port=None, **kw):
     if host is not None and "sock" not in kw:
         _guard_addr("loop.create_connection", (host, port))
@@ -777,6 +819,8 @@ def network_stub(request, monkeypatch):
     monkeypatch.setattr(socket.socket, "sendto", _guarded_sendto)
     monkeypatch.setattr(socket.socket, "sendmsg", _guarded_sendmsg)
     monkeypatch.setattr(socket.socket, "send", _guarded_send)
+    monkeypatch.setattr(socket.socket, "sendall", _guarded_sendall)
+    monkeypatch.setattr(socket, "getaddrinfo", _guarded_getaddrinfo)
     monkeypatch.setattr(
         asyncio.base_events.BaseEventLoop,
         "create_connection",
