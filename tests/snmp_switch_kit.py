@@ -28,8 +28,12 @@ Variants:
     and 52804. Up at 1000 Mbit: ports 2, 4, 10, 11; up at 100 Mbit: ports 8,
     9, 14 (ifHighSpeed 1000/100, ifSpeed 1e9/1e8); every down port 0/0. The
     non-port interfaces are up with ifHighSpeed 0, one with ifSpeed 1e7.
-    MODELLED: the non-port names and ifType (136), which non-port has the
-    1e7, counters, MACs.
+    Measured as well (fix round of PR #95): 52800 "AUX" (ifType 23),
+    52801 "Loopback" (ifType 24), 52804 "Vlan-interface10" (ifType 6!,
+    ifSpeed 1e7, same ifPhysAddress as the ports); ifConnectorPresent
+    (ifXTable .17) is 1 on ports 1-24 and 2 on the three non-ports; every
+    interface has Counter64 ifHCIn/OutOctets, 0 on the non-ports; ifAlias is
+    empty. MODELLED: counters of the ports, MACs, which non-port is up.
 ``no_ifx``
     Same, but without ifXTable: only 32-bit counters.
 ``slow``
@@ -113,6 +117,12 @@ UP_PORTS = frozenset({1, 2, 5, 9, 17, 24})  # modelled; port 1 faces the gateway
 # Measured 2026-11-30 (read-only): speed in Mbit/s of the up ports.
 MEASURED_UP_SPEEDS = {2: 1000, 4: 1000, 10: 1000, 11: 1000, 8: 100, 9: 100, 14: 100}
 MEASURED_NON_PORTS = (52800, 52801, 52804)
+# Measured: (ifIndex, ifName/ifDescr, ifType, ifSpeed bit/s) of the non-ports.
+MEASURED_NON_PORT_ROWS = (
+    (52800, "AUX", 23, 0),
+    (52801, "Loopback", 24, 0),
+    (52804, "Vlan-interface10", 6, 10_000_000),
+)
 
 
 def _oid_tuple(oid: str) -> tuple[int, ...]:
@@ -147,9 +157,8 @@ def build_oid_table(
             rows.append(
                 (idx, f"port {idx}: Gigabit Copper", 6, mbps > 0, mbps * 10**6, mbps)
             )
-        for idx in MEASURED_NON_PORTS:
-            speed = 10_000_000 if idx == 52800 else 0
-            rows.append((idx, f"Vlan-interface{idx - 52799}", 136, True, speed, 0))
+        for idx, name, if_type, speed in MEASURED_NON_PORT_ROWS:
+            rows.append((idx, name, if_type, True, speed, 0))
     else:
         for idx in range(1, interfaces + 1):
             if idx <= 24 or interfaces != 27:
@@ -160,9 +169,13 @@ def build_oid_table(
                 name, if_type = "Vlan-interface1", 136
             rows.append((idx, name, if_type, idx in UP_PORTS, 0, 0))
 
+    measured = variant == "tl_sg3424_measured"
     for idx, name, if_type, up, if_speed, high_speed in rows:
         hc_in = 5_000_000_000 + idx * 1_234_567 if up else idx
         hc_out = 7_000_000_000 + idx * 7_654_321 if up else 2 * idx
+        non_port = measured and idx in MEASURED_NON_PORTS
+        if non_port:
+            hc_in = hc_out = 0
         mac = BRIDGE_MAC if idx == 1 else BRIDGE_MAC[:5] + bytes([idx % 256])
         put(f"{IF_ENTRY}.1.{idx}", v2c.Integer(idx))
         put(f"{IF_ENTRY}.2.{idx}", v2c.OctetString(name.encode()))
@@ -185,6 +198,8 @@ def build_oid_table(
                 put(f"{IFX_ENTRY}.6.{idx}", v2c.Counter64(hc_in))
                 put(f"{IFX_ENTRY}.10.{idx}", v2c.Counter64(hc_out))
             put(f"{IFX_ENTRY}.15.{idx}", v2c.Gauge32(high_speed))
+            if measured:  # ifConnectorPresent: true(1) / false(2)
+                put(f"{IFX_ENTRY}.17.{idx}", v2c.Integer(2 if non_port else 1))
             put(f"{IFX_ENTRY}.18.{idx}", v2c.OctetString(b""))
 
     put(DOT1D_BASE_BRIDGE_ADDRESS, v2c.OctetString(BRIDGE_MAC))
@@ -284,6 +299,12 @@ class SimulatedSwitch:
         key = _oid_tuple(oid) if isinstance(oid, str) else tuple(oid)
         self.table[key] = value
         self.table = dict(sorted(self.table.items()))
+        self._keys = list(self.table)
+
+    def remove(self, oid: str | tuple[int, ...]) -> None:
+        """Drop one object if present. Added in the fix round of PR #95."""
+        key = _oid_tuple(oid) if isinstance(oid, str) else tuple(oid)
+        self.table.pop(key, None)
         self._keys = list(self.table)
 
     def answered_varbinds(self) -> int:
