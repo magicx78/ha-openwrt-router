@@ -24,7 +24,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install homeassistant pytest pytest-asyncio aiohttp ruff==0.17.3 asyncssh
+          pip install homeassistant pytest pytest-asyncio aiohttp ruff==0.17.3 asyncssh "pysnmp>=7.1.27,<8"
 
       - name: Lint (ruff)
         run: |

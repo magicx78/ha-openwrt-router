@@ -60,6 +60,10 @@ keine geänderte unique_id, Dateiformat unverändert.
   wartet wieder eine Verzögerung, jeder Schnitt gezählt, nicht atomar: je ein Test scheitert;
   geladene Datei behalten: drei Tests scheitern.
 
+### Abhängigkeiten
+
+- Neue Abhängigkeit `pysnmp>=7.1.27,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
+
 ### Self-Healing, Paket B (Grundlage, noch nicht verdrahtet)
 
 Erster Baustein von Phase 7 „Self-Healing“: Datenmodell mit Zustandsmaschine und Speicher. Für

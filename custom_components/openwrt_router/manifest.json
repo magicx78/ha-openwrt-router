@@ -15,11 +15,14 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/magicx78/ha-openwrt-router/issues",
   "loggers": [
-    "asyncssh"
+    "asyncssh",
+    "pyasn1",
+    "pysnmp"
   ],
   "quality_scale": "silver",
   "requirements": [
-    "asyncssh>=2.22.0"
+    "asyncssh>=2.22.0",
+    "pysnmp>=7.1.27,<8"
   ],
   "version": "1.52.3"
 }
