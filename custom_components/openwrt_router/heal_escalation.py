@@ -117,6 +117,14 @@ def _stamp(value: Any) -> float | None:
     return value
 
 
+def _ended(value: Any, safe_now: float) -> float | None:
+    """A record's stored end time; None (unknown) when missing, odd or later
+    than now - the safety clock never runs backwards, so an end after now
+    is a damaged file, never a pause that ends in years (review P3-5)."""
+    stamp = _stamp(value)
+    return stamp if stamp is not None and stamp <= safe_now else None
+
+
 # ---------------------------------------------------------------------------
 # One record's end
 # ---------------------------------------------------------------------------
@@ -252,6 +260,9 @@ class KeyState:
     cooling_until: float | None  # a running cooldown ends then
     attempts_24h: int
     attempts_retry_at: float | None  # max attempts used: free again then
+    # a counted failure since the acknowledgement has no known end time: an
+    # acknowledgement cannot clear it (it counts as now), only a fixed file
+    end_unknown: bool = False
 
 
 def _replay(
@@ -260,18 +271,21 @@ def _replay(
     acknowledged_at: float | None,
     safe_now: float,
     policy: hp.PolicyLimits,
-) -> tuple[BreakerPhase, int, float | None, str | None, tuple[str, ...]]:
+) -> tuple[BreakerPhase, int, float | None, str | None, tuple[str, ...], bool]:
     """The phase one key's records give, replayed in the order they ended.
 
     Only ends at or after the last acknowledgement count (an unknown end
-    counts as now). Returns (phase, failures, opened_at, reason, ids).
+    counts as now). At the same end time a failure comes before a success
+    (review of PR #91, P3-2: the strict side, never the id's chance).
+    Returns (phase, failures, opened_at, reason, ids, end_unknown).
     """
     phase = BreakerPhase.CLOSED if acknowledged_at is None else BreakerPhase.HALF_OPEN
     failures = 0
     opened_at: float | None = None
     reason: str | None = None
     ids: list[str] = []
-    for o in sorted(outcomes, key=lambda o: (o.at(safe_now), o.action_id)):
+    end_unknown = False
+    for o in sorted(outcomes, key=lambda o: (o.at(safe_now), o.credited, o.action_id)):
         when = o.at(safe_now)
         if acknowledged_at is not None and when < acknowledged_at:
             continue  # the admin saw it and closed the breaker
@@ -283,6 +297,7 @@ def _replay(
             continue
         failures = min(failures + 1, 1000)
         ids.append(o.action_id)
+        end_unknown = end_unknown or o.ended_at is None
         if phase is BreakerPhase.OPEN:
             continue
         threshold = (
@@ -298,7 +313,14 @@ def _replay(
             phase = BreakerPhase.OPEN
             opened_at = when
             reason = f"outcome_{o.event.value}"
-    return phase, failures, opened_at, reason, tuple(ids[-FAILURE_IDS_MAX:])
+    return (
+        phase,
+        failures,
+        opened_at,
+        reason,
+        tuple(ids[-FAILURE_IDS_MAX:]),
+        end_unknown,
+    )
 
 
 def key_state(
@@ -315,7 +337,7 @@ def key_state(
     the stored cooldown and attempts on the safety clock."""
     safe = _safe(safe_now)
     ack = None if stored is None else stored.acknowledged_at
-    phase, failures, opened_at, reason, ids = _replay(
+    phase, failures, opened_at, reason, ids, end_unknown = _replay(
         outcomes, acknowledged_at=ack, safe_now=safe, policy=policy
     )
     derived_open = phase is BreakerPhase.OPEN
@@ -349,6 +371,7 @@ def key_state(
         cooling_until=cooling,
         attempts_24h=used,
         attempts_retry_at=retry,
+        end_unknown=derived_open and end_unknown,
     )
 
 
@@ -362,7 +385,7 @@ class FleetState:
     """The fleet pause at ``safe_now``: the stricter of stored and derived."""
 
     paused: bool
-    paused_until: float | None
+    paused_until: float | None  # None while paused: no known end
     since: float | None
     reason: str | None
     stored_paused: bool
@@ -370,6 +393,9 @@ class FleetState:
     failures_24h: int  # counted failures in the 24 h span ending now
     threshold: int
     failure_ids: tuple[str, ...]
+    # the pause in force rests on a failure without a known end time: it
+    # never ends by itself (review of PR #91, P3-1 / P3-5)
+    end_unknown: bool = False
 
 
 def _derived_pause(
@@ -415,8 +441,14 @@ def fleet_state(
     start: float | None = None
     if stored_paused:
         paused_until, reason, start = stored.paused_until, stored.reason, stored.since
+    end_unknown = False
     if derived and (paused_until is None or until > paused_until):  # type: ignore[operator]
         paused_until, reason, start = until, FLEET_FAILURES_REASON, since
+        # an unknown end counts as now, so such a pause moves with the
+        # clock and never ends: no end to show, only an admin helps
+        end_unknown = any(o.ended_at is None for o in failed)
+        if end_unknown:
+            paused_until = None
     return FleetState(
         paused=stored_paused or derived,
         paused_until=paused_until,
@@ -427,6 +459,7 @@ def fleet_state(
         failures_24h=len(window),
         threshold=limits.fleet_failure_threshold,
         failure_ids=tuple(o.action_id for o in window)[-FAILURE_IDS_MAX:],
+        end_unknown=end_unknown,
     )
 
 
@@ -544,7 +577,10 @@ class EscalationView:
         if not self.fleet.paused:
             return FleetPause()
         return FleetPause(
-            paused_until=self.fleet.paused_until,
+            # no known end: in force until an admin acts (never laxer)
+            paused_until=TIME_MAX
+            if self.fleet.paused_until is None
+            else self.fleet.paused_until,
             since=self.fleet.since,
             reason=self.fleet.reason,
         )
@@ -591,6 +627,7 @@ class EscalationView:
                 else max(0, round(fleet.paused_until - safe)),
                 "derived_from_records": fleet.derived_paused
                 and not fleet.stored_paused,
+                "end_unknown": fleet.end_unknown,
                 "failures_24h": fleet.failures_24h,
                 "threshold": fleet.threshold,
             },
@@ -614,6 +651,7 @@ class EscalationView:
                     "cause": st.reason,
                     "derived_from_records": st.derived_open and not st.stored_open,
                     "acknowledged": st.acknowledged_at is not None,
+                    "end_unknown": st.end_unknown,
                     "cooldown_remaining_s": None
                     if st.cooling_until is None
                     else max(0, round(st.cooling_until - safe)),
@@ -659,7 +697,7 @@ def build_view(
         raise _fail("actions")
     outcomes = sorted(
         (
-            outcome_of(a, ended_at=_stamp(loop.terminal_at.get(a.action_id)))
+            outcome_of(a, ended_at=_ended(loop.terminal_at.get(a.action_id), safe))
             for a in records
             if a.is_terminal and a.entered_executing
         ),
@@ -742,7 +780,7 @@ def _items(
                     reason=held.value,
                     router_id=a.router_id,
                     action_id=a.action_id,
-                    since=_stamp(loop.terminal_at.get(a.action_id)),
+                    since=_ended(loop.terminal_at.get(a.action_id), safe),
                 )
             )
     for hold_key, hold in loop.holds.items():
@@ -769,7 +807,7 @@ def _items(
                 reason=fleet.reason,
                 since=fleet.since,
                 until=fleet.paused_until,
-                admin_only=False,
+                admin_only=fleet.paused_until is None,
             )
         )
     return items
@@ -791,7 +829,11 @@ def acknowledge(
 
     A key only the records show open has no stored record yet: it gets a
     closed one whose ``acknowledged_at`` makes the view ignore every failure
-    that ended before it. Returns a new map; the old one is unchanged.
+    that ended before it. A failure without a known end time counts as now
+    and so is never before an acknowledgement: it keeps the key open. The
+    store stamps every finished record with its end time on the safety
+    clock, so only a damaged or hand-edited file has such a failure.
+    Returns a new map; the old one is unchanged.
     """
     if actor is not Actor.ADMIN:
         raise _fail("actor")

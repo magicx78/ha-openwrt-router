@@ -588,7 +588,9 @@ def test_fleet_failures_of_unknown_time_count_as_now() -> None:
     acts, _ = _fails([0, 0, 0])
     loop = hm.LoopState()
     v = he_.build_view(acts, loop, LIMITS, safe_now=T0 + 7)
-    assert v.fleet.paused and v.fleet.paused_until == T0 + 7 + 86400
+    # counted as now, so the pause has no end of its own (review P3-1)
+    assert v.fleet.paused and v.fleet.paused_until is None and v.fleet.end_unknown
+    assert v.fleet_pause().paused(hm.TIME_MAX - 1)  # still blocks
 
 
 def test_the_fleet_threshold_and_pause_follow_the_limits() -> None:
@@ -888,7 +890,10 @@ def _reference(
     """
     phase = "closed" if ack is None else "half_open"
     failures = 0
-    for t, end, manual, action in sorted(events, key=lambda e: e[0]):
+    # at equal time a failure comes before a success (the strict side)
+    for t, end, manual, action in sorted(
+        events, key=lambda e: (e[0], e[1] == "credited")
+    ):
         if ack is not None and t < ack:
             continue
         if action != "service.restart":
@@ -948,7 +953,10 @@ def test_random_scenarios_match_the_reference_model(seed: int) -> None:
             at[a.action_id] += i * 1e-3
             t, e, m, ac = events[i]
             events[i] = (t + i * 1e-3, e, m, ac)
-        safe = T0 + rng.choice([0, 100, 86000, 300000, 10**7])
+        # the safety clock is never behind a stamp it wrote (an end after
+        # now counts as unknown, review P3-5: tested on its own)
+        latest = max([T0, *at.values(), *([] if ack is None else [ack])])
+        safe = latest + rng.choice([0, 100, 86000, 300000, 10**7])
         v = view(acts, loop, ended_at=at, safe=safe)
         phase, failures = _reference(events, ack)
         assert v.phase(key).value == phase, (events, ack)
@@ -960,8 +968,128 @@ def test_random_scenarios_match_the_reference_model(seed: int) -> None:
             if ac == "service.restart" and e not in ("credited", "resolved_unconfirmed")
         ]
         assert v.fleet.paused is _fleet_reference(fails, safe), (fails, safe)
-        # the phase never depends on safe_now
-        assert view(acts, loop, ended_at=at, safe=T0 - 5).phase(key) is v.phase(key)
+        # the phase never depends on how far the clock ran on
+        later = view(acts, loop, ended_at=at, safe=safe + 10**8)
+        assert later.phase(key) is v.phase(key)
+
+
+# ---------------------------------------------------------------------------
+# Review of PR #91 (fix round)
+# ---------------------------------------------------------------------------
+
+
+def test_p2_1_an_evicted_record_takes_its_derived_breaker_with_it() -> None:
+    """Known limit (docs §10.4): a breaker only the records show open ends
+    when the record is evicted or pruned; a stored breaker stays. C2 must
+    store ``apply_outcome`` in the same durable step as the end state."""
+    a = ended("escalated")
+    key = key_of(a)
+    assert view([a]).phase(key) is P.OPEN
+    # the store evicted / pruned the finished record
+    assert view([]).phase(key) is P.CLOSED
+    loop = hm.LoopState()
+    loop.breakers[key] = hm.BreakerRecord(
+        state=hm.BreakerState.OPEN, opened_at=T0, reason="outcome_escalated", failures=1
+    )
+    assert view([], loop).phase(key) is P.OPEN
+
+
+def _no_end(n: int) -> tuple[list[hm.RemediationAction], hm.LoopState]:
+    acts = [ended("escalated") for _ in range(n)]
+    return acts, hm.LoopState()  # no terminal_at: the end time is unknown
+
+
+def test_p3_1_a_pause_resting_on_unknown_end_times_never_ends_by_itself() -> None:
+    acts, loop = _no_end(3)
+    v = he_.build_view(acts, loop, LIMITS, safe_now=T0 + 7)
+    assert v.fleet.paused and v.fleet.end_unknown
+    fleet = v.to_dict()["fleet"]
+    assert fleet["paused"] is True and fleet["remaining_s"] is None
+    assert fleet["end_unknown"] is True
+    (pause,) = [i for i in v.items if i.kind is K.FLEET_PAUSED]
+    assert pause.admin_only is True and pause.until is None
+    assert pause.to_dict(v.safe_now)["remaining_s"] is None
+    # the same three with known end times end by themselves
+    at = {a.action_id: T0 + i for i, a in enumerate(acts)}
+    v = view(acts, ended_at=at, safe=T0 + 7)
+    assert v.fleet.paused and not v.fleet.end_unknown
+    (pause,) = [i for i in v.items if i.kind is K.FLEET_PAUSED]
+    assert pause.admin_only is False and pause.until == T0 + 2 + 86400
+
+
+def test_p3_1_a_breaker_resting_on_an_unknown_end_says_so() -> None:
+    acts, loop = _no_end(1)
+    v = he_.build_view(acts, loop, LIMITS, safe_now=T0 + 7)
+    (entry,) = v.to_dict()["keys"]
+    assert entry["phase"] == "open" and entry["end_unknown"] is True
+    at = {acts[0].action_id: T0}
+    (entry,) = view(acts, ended_at=at).to_dict()["keys"]
+    assert entry["phase"] == "open" and entry["end_unknown"] is False
+
+
+def test_p3_1_the_store_stamps_every_end_so_unknown_needs_a_broken_file() -> None:
+    """The docstring of ``acknowledge`` says why an unknown end is not
+    cleared by an acknowledgement (it counts as now, after every one)."""
+    doc = he_.acknowledge.__doc__ or ""
+    assert "end time" in doc and "stamps" in doc
+
+
+@pytest.mark.parametrize("swap", [False, True])
+def test_p3_2_at_equal_end_times_the_failure_comes_first(swap: bool) -> None:
+    """After an acknowledgement, a credited success and a manual clean
+    refusal ending at the same time: always open, whatever the ids."""
+    for _ in range(20):  # random ids: both orders occur
+        ok, bad = ended("credited"), ended("rejected", manual=True)
+        if swap:
+            ok, bad = bad, ok
+        key = key_of(ok)
+        loop = hm.LoopState()
+        loop.breakers[key] = hm.BreakerRecord(acknowledged_at=T0)
+        v = view(
+            [ok, bad], loop, ended_at={ok.action_id: T0 + 5, bad.action_id: T0 + 5}
+        )
+        assert v.phase(key) is P.OPEN
+
+
+def test_p3_5_an_end_time_after_now_counts_as_unknown() -> None:
+    """A far-future end time on disk never gives a pause that 'ends by
+    itself' in ~500 million seconds."""
+    acts = [ended("escalated") for _ in range(3)]
+    at = {a.action_id: hm.TIME_MAX - 1 for a in acts}
+    v = view(acts, ended_at=at, safe=T0 + 7)
+    assert v.fleet.paused and v.fleet.end_unknown
+    assert v.fleet.paused_until is None
+    assert v.to_dict()["fleet"]["remaining_s"] is None
+    (pause,) = [i for i in v.items if i.kind is K.FLEET_PAUSED]
+    assert pause.admin_only is True
+    (entry,) = v.to_dict()["keys"]
+    assert entry["end_unknown"] is True
+
+
+def test_n6_the_last_ten_failure_ids_are_kept() -> None:
+    acts = [ended("escalated") for _ in range(12)]
+    at = {a.action_id: T0 + i for i, a in enumerate(acts)}
+    v = view(acts, ended_at=at, safe=T0 + 50)
+    last = tuple(a.action_id for a in acts[-he_.FAILURE_IDS_MAX :])
+    assert v.fleet.failure_ids == last
+    assert v.keys[key_of(acts[0])].failure_ids == last
+
+
+def test_n9_attempts_free_up_when_the_oldest_counting_one_leaves() -> None:
+    limits = hm.LoopLimits(max_attempts_24h=2)
+    a = ended("credited")
+    key = key_of(a)
+    rec = None
+    for t in (T0, T0 + 4000, T0 + 9000):
+        rec = hp.book_attempt(rec, limits, t)
+    loop = hm.LoopState()
+    loop.attempts[key] = rec
+    safe = T0 + 20000
+    st = view([], loop, safe=safe, limits=limits).keys[key]
+    times = rec.times_in_window(safe)
+    assert st.attempts_24h == len(times) == 3
+    # the oldest of the last two counting attempts leaves the span
+    assert st.attempts_retry_at == times[1] + hp.ATTEMPT_WINDOW_S
 
 
 # ---------------------------------------------------------------------------
@@ -989,7 +1117,7 @@ async def test_the_plan_shows_what_the_loop_would_block(world: World) -> None:
     world.open("inc-1")
     record = world.of("inc-1")
     plan = engine.plan_for(record).to_dict()
-    loop = plan["explanation"]["loop"]
+    loop = plan["loop"]
     assert loop["blocked_by"] is None and loop["router_phase"] == "closed"
     assert loop["fleet_paused"] is False
     # the record's own key on cooldown: the plan says so, nothing changes
@@ -999,7 +1127,8 @@ async def test_the_plan_shows_what_the_loop_would_block(world: World) -> None:
     before = _content(engine)
     plan = engine.plan_for(record)
     assert "cooling_down" in plan.blockers and plan.executable is False
-    assert plan.to_dict()["explanation"]["loop"]["blocked_by"] == "cooling_down"
+    assert plan.to_dict()["loop"]["blocked_by"] == "cooling_down"
+    assert plan.to_dict()["loop"]["admin_only"] is False  # N8: ends by itself
     assert _content(engine) == before
 
 
@@ -1010,7 +1139,7 @@ async def test_a_failed_write_on_record_makes_the_router_phase_open(
     world.open("inc-1")
     record = world.of("inc-1")
     _executed_in_store(engine, R_of(world), "escalated")
-    loop = engine.plan_for(record).to_dict()["explanation"]["loop"]
+    loop = engine.plan_for(record).to_dict()["loop"]
     assert loop["router_phase"] == "open"
     view_ = engine.escalation()
     assert view_ is not None and view_.counts()["breakers_open"] == 1
@@ -1070,7 +1199,7 @@ async def test_a_broken_view_blocks_and_is_counted(world: World, monkeypatch) ->
     assert engine.escalation() is None
     plan = engine.plan_for(record)
     assert "history_unknown" in plan.blockers
-    assert plan.to_dict()["explanation"]["loop"] is None
+    assert plan.to_dict()["loop"] is None
     assert engine.counters["escalation_failed"] >= 1
     body = hv.overview_body(engine, admin=True, now=T0)
     assert body["escalation"] is None
@@ -1083,3 +1212,64 @@ async def test_module_off_writes_nothing_for_escalation(world: World) -> None:
     engine.escalation()
     hv.overview_body(engine, admin=True, now=T0)
     assert engine.store.payload()["loop"] == before["loop"]
+
+
+async def test_n8_a_plan_blocked_by_a_breaker_is_admin_only(world: World) -> None:
+    engine = await world.start()
+    world.open("inc-1")
+    record = world.of("inc-1")
+    engine.store.loop.breakers[record.loop_keys[0]] = hm.BreakerRecord(
+        state=hm.BreakerState.OPEN, opened_at=engine.store.now(), failures=1
+    )
+    loop = engine.plan_for(record).to_dict()["loop"]
+    assert loop["blocked_by"] == "breaker_open" and loop["admin_only"] is True
+    assert loop["retry_in_s"] is None
+
+
+class _OddMapping(dict):
+    def items(self):  # type: ignore[override]
+        raise RuntimeError("odd")
+
+
+async def test_p3_3_an_odd_or_missing_explanation_stays_null(
+    world: World,
+) -> None:
+    """main sent ``explanation: null`` for both; the tab then reads
+    'keine Erklärung vom Server'. The loop block lives beside it."""
+    engine = await world.start()
+    world.open("inc-1")
+    record = world.of("inc-1")
+    base = engine.plan_for(record)
+    for explanation in (None, _OddMapping(a=1), "text"):
+        plan = dataclasses.replace(
+            base,
+            proposal=dataclasses.replace(base.proposal, explanation=explanation),
+        )
+        body = plan.to_dict()
+        assert body["explanation"] is None
+        assert body["loop"] is not None and body["loop"]["blocked_by"] is None
+        json.dumps(body)
+    # a real explanation is sent as before, without the loop inside
+    plan = dataclasses.replace(
+        base,
+        proposal=dataclasses.replace(base.proposal, explanation={"policy": {"a": 1}}),
+    )
+    body = plan.to_dict()
+    assert body["explanation"] == {"policy": {"a": 1}}
+    assert body["loop"]["blocked_by"] is None
+
+
+async def test_p3_4_one_view_per_plan(world: World, monkeypatch) -> None:
+    engine = await world.start()
+    world.open("inc-1")
+    record = world.of("inc-1")
+    calls: list[int] = []
+    real = he_.build_view
+
+    def counting(*a: Any, **k: Any) -> Any:
+        calls.append(1)
+        return real(*a, **k)
+
+    monkeypatch.setattr(he_, "build_view", counting)
+    engine.plan_for(record)
+    assert len(calls) == 1
