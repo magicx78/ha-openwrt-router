@@ -9,36 +9,34 @@
  *     matches nothing; the panel element and the dev container carry the
  *     class). A token file without :root fails the build (review of PR #94:
  *     the first build shipped the tokens unscoped).
- *   - "virtual:owl-font-faces": fonts/fonts.css without comments, url(./…)
- *     untouched. Chrome ignores @font-face inside a shadow root, so the rules
- *     go into document.head, once, with absolute URLs of the woff2 files the
- *     integration serves itself (no CDN). Only the blocks of files shipped in
- *     frontend/owl-brand/fonts/ are used (latin subsets of the weights used).
+ *   - "virtual:owl-font-faces": the @font-face blocks of the shipped files
+ *     from fonts/fonts.css (latin subsets of the weights used), without
+ *     comments, url(./…) untouched. Chrome ignores @font-face inside a shadow
+ *     root, so the rules go into document.head, once, with absolute URLs of
+ *     the woff2 files the integration serves itself (no CDN).
  */
 
 import tokensCss from 'virtual:owl-tokens';
 import fontsCss from 'virtual:owl-font-faces';
 import themeCss from './owl-theme.css?inline';
-import { OWL_SCOPE_CLASS } from './scopeTokens';
+import { OWL_FONT_FILES, OWL_SCOPE_CLASS } from './scopeTokens';
 
-export { OWL_SCOPE_CLASS, scopeTokens } from './scopeTokens';
-
-/** The woff2 files shipped in frontend/owl-brand/fonts/ (latin only). */
-export const OWL_FONT_FILES = [
-  'barlow-latin-400.woff2',
-  'barlow-latin-500.woff2',
-  'barlow-latin-600.woff2',
-  'syncopate-latin-700.woff2',
-  'jetbrains-mono-latin-variable.woff2',
-] as const;
+export { OWL_FONT_FILES, OWL_SCOPE_CLASS, scopeTokens } from './scopeTokens';
 
 const FONT_STYLE_ID = 'openwrt-router-owl-fonts';
 
-/** Brand tokens on .owl-scope, then the panel's theme layer (owl-theme.css). */
-export function brandCss(): string {
-  // scoped at build time; the check stays loud if a build ever skips it
-  if (!tokensCss.startsWith(`.${OWL_SCOPE_CLASS} {`)) throw new Error('owl-brand: the brand tokens are not on .owl-scope');
-  return `${tokensCss}\n${themeCss}`;
+/**
+ * Brand tokens on .owl-scope, then the panel's theme layer (owl-theme.css).
+ * The build already fails without scoped tokens (scopeTokens.ts). Should a
+ * bundle ever carry them unscoped anyway, this logs and carries on: throwing
+ * here would stop main.tsx before the panel element is registered, and a
+ * plain-looking panel that works beats no panel.
+ */
+export function brandCss(tokens: string = tokensCss): string {
+  if (!tokens.startsWith(`.${OWL_SCOPE_CLASS} {`)) {
+    console.error('openwrt_router panel: the IoT OWL brand tokens are not on .owl-scope; the panel shows without its brand colours. Rebuild the bundle (npm run build).');
+  }
+  return `${tokens}\n${themeCss}`;
 }
 
 /** The @font-face blocks of the shipped files, with absolute URLs under `base`. */

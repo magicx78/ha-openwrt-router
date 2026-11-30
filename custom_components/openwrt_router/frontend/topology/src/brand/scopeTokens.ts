@@ -11,6 +11,21 @@
 /** Class that carries the brand tokens (panel element, dev container). */
 export const OWL_SCOPE_CLASS = 'owl-scope';
 
+/** The woff2 files shipped in frontend/owl-brand/fonts/ (latin only). */
+export const OWL_FONT_FILES = [
+  'barlow-latin-400.woff2',
+  'barlow-latin-500.woff2',
+  'barlow-latin-600.woff2',
+  'syncopate-latin-700.woff2',
+  'jetbrains-mono-latin-variable.woff2',
+] as const;
+
+/** The @font-face blocks of fonts.css whose file is shipped (others would name files that do not exist). */
+export function shippedFontFaces(fontsFileText: string): string {
+  const blocks = fontsFileText.replace(/\/\*[\s\S]*?\*\//g, '').match(/@font-face\s*\{[^}]*\}/g) ?? [];
+  return blocks.filter(b => OWL_FONT_FILES.some(f => b.includes(`url(./${f})`))).join('\n');
+}
+
 /**
  * The token block on .<cls> instead of :root (formatted or minified CSS).
  * Throws when there is no :root block, or a :root selector is left over:
@@ -33,7 +48,11 @@ export function tokensModuleSource(tokensFileText: string): string {
   return `export default ${JSON.stringify(scopeTokens(tokensFileText.replace(/\/\*[\s\S]*?\*\//g, '').trim()))};`;
 }
 
-/** Source of the "virtual:owl-font-faces" module: fonts.css without comments (url(./…) untouched). */
+/**
+ * Source of the "virtual:owl-font-faces" module: the @font-face blocks of the
+ * shipped files only, without comments (url(./…) untouched). The bundle then
+ * names no font file that the integration does not serve.
+ */
 export function fontFacesModuleSource(fontsFileText: string): string {
-  return `export default ${JSON.stringify(fontsFileText.replace(/\/\*[\s\S]*?\*\//g, ''))};`;
+  return `export default ${JSON.stringify(shippedFontFaces(fontsFileText))};`;
 }

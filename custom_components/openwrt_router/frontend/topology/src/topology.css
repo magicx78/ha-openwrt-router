@@ -2639,7 +2639,7 @@
 
 .ap-card__clients-chevron {
   font-size: 8px;
-  opacity: 0.6;
+  /* no opacity: at 0.6 the arrow was 2.91:1, below 3:1 for an icon */
 }
 
 /* ── Inline AP client list ───────────────────────────────────────────────── */

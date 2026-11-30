@@ -169,5 +169,14 @@ test('the built bundle requests nothing from outside and carries no font data', 
   const js = readFileSync(DIST, 'utf8');
   assert.doesNotMatch(js, /fonts\.googleapis|fonts\.gstatic/);
   assert.doesNotMatch(js, /data:font|\.woff2\?|\/@fs\//);
-  assert.match(js, /url\(\.\/barlow-latin-400\.woff2\)/, 'font rules keep url(./…) for the runtime rewrite');
+  assert.match(js, /url\(\.\/barlow-latin-400\.woff2\)/, 'font rules keep url(./…) for the runtime rewrite');  // only the shipped files: a name the integration does not serve would 404
+  const named = new Set([...js.matchAll(/([A-Za-z0-9][\w-]*\.woff2)/g)].map(m => m[1]));
+  assert.deepEqual([...named].sort(), [...PROD.OWL_FONT_FILES].sort());
+});
+
+test('the font module of the build carries the blocks of the shipped files only', () => {
+  const src = S.fontFacesModuleSource(readFileSync(join(BRAND, 'fonts/fonts.css'), 'utf8'));
+  const named = new Set([...src.matchAll(/url\(\.\/([\w.-]+\.woff2)\)/g)].map(m => m[1]));
+  assert.deepEqual([...named].sort(), [...PROD.OWL_FONT_FILES].sort());
+  assert.doesNotMatch(src, /latin-ext|googleapis|\/\*/);
 });

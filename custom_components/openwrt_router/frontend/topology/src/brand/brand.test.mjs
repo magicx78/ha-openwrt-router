@@ -154,8 +154,10 @@ test('the tokens are moved from :root (no match in a shadow root) to .owl-scope'
   assert.match(scopeTs, /throw new Error\('owl-brand: the token block on :root was not found/);
   assert.match(scopeTs, /export const OWL_SCOPE_CLASS = 'owl-scope';/);
   assert.match(owlBrandTs, /import tokensCss from 'virtual:owl-tokens';/);
-  assert.match(owlBrandTs, /if \(!tokensCss\.startsWith\(`\.\$\{OWL_SCOPE_CLASS\} \{`\)\) throw new Error/);
-  assert.match(owlBrandTs, /return `\$\{tokensCss\}\\n\$\{themeCss\}`;/);
+  // at run time an unscoped bundle only logs (a throw would leave HA without the panel; panelMount.test.mjs)
+  assert.match(owlBrandTs, /export function brandCss\(tokens: string = tokensCss\): string \{\n\s*if \(!tokens\.startsWith\(`\.\$\{OWL_SCOPE_CLASS\} \{`\)\) \{\n\s*console\.error\(/);
+  assert.doesNotMatch(noComments(owlBrandTs), /throw /);
+  assert.match(owlBrandTs, /return `\$\{tokens\}\\n\$\{themeCss\}`;/);
   // the panel element (HA) and the dev container carry the class; brand CSS before the panel's
   assert.match(mainTsx, /this\.classList\.add\(OWL_SCOPE_CLASS\);/);
   assert.match(mainTsx, /devContainer\.className = OWL_SCOPE_CLASS;/);
@@ -164,7 +166,7 @@ test('the tokens are moved from :root (no match in a shadow root) to .owl-scope'
   assert.equal((mainTsx.match(/installBrandFonts\(\);/g) ?? []).length, 2);
 });
 
-const FONT_FILES = [...owlBrandTs.matchAll(/'([\w-]+\.woff2)'/g)].map(m => m[1]);
+const FONT_FILES = [...read(join(here, 'scopeTokens.ts')).matchAll(/'([\w-]+\.woff2)'/g)].map(m => m[1]);
 const FONTS_CSS = read(join(BRAND, 'fonts/fonts.css'));
 const usedBlocks = (FONTS_CSS.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter(b => FONT_FILES.some(f => b.includes(`url(./${f})`)));
 
@@ -428,4 +430,29 @@ test('bold is 600: Barlow has no 700 face in owl-brand 1.0.0, no synthetic bold'
   assert.match(THEME_CSS, /\.owl-scope \{ font-synthesis: none; \}/);
   assert.match(THEME_CSS, /\.owl-scope :is\(b, strong, th, h1, h2, h3, h4, h5, h6\) \{ font-weight: 600; \}/);
   for (const f of PANEL_CODE) assert.doesNotMatch(noComments(read(f)), /fontWeight:\s*['"]?(700|800|900|bold)/, relative(SRC, f));
+});
+
+test('form controls use the brand font, without outranking any font rule of the panel', () => {
+  // browsers give button/input/select/textarea their own font (Arial): the AP
+  // card "Clients" buttons and the "Gruppe" dropdown showed it
+  assert.match(THEME_CSS, /:where\(\.owl-scope\) :where\(button, input, select, textarea\) \{ font-family: inherit; \}/);
+});
+
+test('icons whose rule fades them stay at least 3:1 (the AP card chevron was 2.91:1)', () => {
+  // textColours() counts opacity on the rule that sets the colour; a child that
+  // only sets opacity fades its parent's colour, so check those by hand
+  const topo = rules(read(join(SRC, 'topology.css')));
+  const parent = topo.filter(r => /(^|,)\s*\.ap-card__clients\s*(,|$)/.test(r.selector) && /(^|[;\s])color\s*:/.test(r.body)).at(-1);
+  assert.ok(parent, '.ap-card__clients colour');
+  const colour = parseColour(/(?:^|[;\s])color\s*:\s*([^;]+)/.exec(parent.body)[1]);
+  const chevron = topo.filter(r => r.selector === '.ap-card__clients-chevron').map(r => r.body).join(';');
+  const opacity = Number(/opacity\s*:\s*([\d.]+)/.exec(chevron)?.[1] ?? 1);
+  for (const s of SURFACES) {
+    const bg = rgba(s).slice(0, 3);
+    const fg = [colour[0], colour[1], colour[2], colour[3] * opacity];
+    const mixed = fg.slice(0, 3).map((c, i) => c * fg[3] + bg[i] * (1 - fg[3]));
+    const lum = ([r, g, b]) => { const l = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * l(r) + 0.7152 * l(g) + 0.0722 * l(b); };
+    const [a, b] = [lum(mixed), lum(bg)].sort((x, y) => y - x);
+    assert.ok((a + 0.05) / (b + 0.05) >= 3, `chevron on ${s}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
+  }
 });

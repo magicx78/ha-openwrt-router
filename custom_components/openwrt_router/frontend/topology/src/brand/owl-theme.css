@@ -141,6 +141,10 @@
 .owl-scope { font-synthesis: none; }
 .owl-scope .topo-app { font-weight: 400; }
 .owl-scope :is(b, strong, th, h1, h2, h3, h4, h5, h6) { font-weight: 600; }
+/* Form controls do not inherit the font in browsers (they showed Arial: the
+   "Clients" buttons of the AP cards, the "Gruppe" dropdown). Zero specificity,
+   so every rule of the panel that sets a control's font still wins. */
+:where(.owl-scope) :where(button, input, select, textarea) { font-family: inherit; }
 .owl-scope .view-title,
 .owl-scope .compare-view__title {
   font-family: var(--font-head);
