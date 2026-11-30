@@ -1152,11 +1152,18 @@ class HealEngine:
             self.add_entry(entry_id)
         await self.async_bind_core()
         self._guard("reconcile", self.reconcile)
-        self._journal_sweep()
+        self._journal_signal_unless_swept()
 
     def remove_entry(self, entry_id: str) -> None:
         """A router entry is unloaded (its records stay)."""
         self.entries.discard(entry_id)
+
+    def _journal_signal_unless_swept(self) -> None:
+        """Journal the new transitions; without one still tell the entities
+        (review of PR #86, P3-1): the loaded routers changed, so the fleet
+        mode did, and the next tick is up to 300 s away."""
+        if self.journal is not None and not self._journal_sweep():
+            self._guard("journal signal", self.journal.signal)
 
     # -- reading the world (memory only) -----------------------------------------------
 
@@ -1338,9 +1345,8 @@ class HealEngine:
         self.counters["ticks"] += 1
         self.last_tick_mono = self._mono()
         self._guard("tick", self.tick)
-        if self.journal is not None and not self._journal_sweep():
-            # time-based values (30 days) and modes move without a change
-            self._guard("journal signal", self.journal.signal)
+        # time-based values (30 days) and modes move without a change
+        self._journal_signal_unless_swept()
 
     def tick(self) -> None:
         """Read the safety clock, prune, bind the core, reconcile."""
@@ -2358,6 +2364,8 @@ async def async_release_self_healing(hass: HomeAssistant, entry_id: str) -> None
         engine.remove_entry(entry_id)
         if engine.entries:
             _entry_unloaded(hass, entry_id, last=False)
+            # one router fewer: the fleet values change now (P3-1)
+            engine._journal_signal_unless_swept()
             return
         hass.data.pop(DATA_SELF_HEALING_ENGINE, None)
         await engine.async_stop()

@@ -594,6 +594,37 @@ async def test_created_once_the_engine_runs_and_only_once(world: World) -> None:
     await he.async_release_self_healing(hass, E2)
 
 
+async def test_the_fleet_mode_is_known_right_after_the_routers_are_added(
+    world: World,
+) -> None:
+    """Review of PR #86 (P3-1): the fleet entities are created before the
+    first router is added (no router: unknown); adding the routers changes
+    no record, so without a signal they would stay unknown until the next
+    tick (300 s). The add signals them; at that signal the mode is known.
+    An unload that keeps the engine signals too (fewer routers)."""
+    hass = world.hass
+    adders = offer(hass)
+    seen: list[Any] = []
+
+    def send(h: Any, signal: str) -> None:
+        assert signal == hj.SIGNAL_SELF_HEALING
+        sensors = adders[E1][0].added or adders[E2][0].added
+        seen.append(bound(sensors[0], hass).native_value if sensors else "none")
+
+    with patch.object(hj, "async_dispatcher_send", send):
+        await he.async_setup_self_healing(hass, hass.entries[0])
+        assert seen and seen[-1] == "observe"
+        engine = he.async_get_self_healing(hass)
+        assert engine is not None
+        set_mode(engine, r1=M.APPROVAL, r2=M.OBSERVE)
+        await he.async_setup_self_healing(hass, hass.entries[1])
+        assert seen[-1] == "mixed"
+        count = len(seen)
+        await he.async_release_self_healing(hass, E2)
+        assert len(seen) == count + 1 and seen[-1] == "approval"
+    await he.async_release_self_healing(hass, E1)
+
+
 async def test_switched_off_they_are_removed_and_on_again_created(
     world: World,
 ) -> None:
