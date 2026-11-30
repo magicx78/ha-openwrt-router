@@ -418,6 +418,30 @@
     "routers_held": 0,
     "total": 2
    },
+   "escalation": {
+    "counts": {
+     "admin_only": 0,
+     "breakers_half_open": 0,
+     "breakers_open": 0,
+     "fleet_failures_24h": 0,
+     "items": 0,
+     "keys_cooling_down": 0
+    },
+    "fleet": {
+     "cause": null,
+     "derived_from_records": false,
+     "failures_24h": 0,
+     "paused": false,
+     "remaining_s": null,
+     "threshold": 3
+    },
+    "items": [],
+    "items_dropped": 0,
+    "keys": [],
+    "playbooks": [],
+    "routers": {},
+    "v": 1
+   },
    "fleet": {
     "held": false,
     "hold": null,
@@ -493,6 +517,30 @@
     "routers": 2,
     "routers_held": 0,
     "total": 0
+   },
+   "escalation": {
+    "counts": {
+     "admin_only": 0,
+     "breakers_half_open": 0,
+     "breakers_open": 0,
+     "fleet_failures_24h": 0,
+     "items": 0,
+     "keys_cooling_down": 0
+    },
+    "fleet": {
+     "cause": null,
+     "derived_from_records": false,
+     "failures_24h": 0,
+     "paused": false,
+     "remaining_s": null,
+     "threshold": 3
+    },
+    "items": [],
+    "items_dropped": 0,
+    "keys": [],
+    "playbooks": [],
+    "routers": {},
+    "v": 1
    },
    "fleet": {
     "held": false,
@@ -738,6 +786,53 @@
     "routers_held": 1,
     "total": 2
    },
+   "escalation": {
+    "counts": {
+     "admin_only": 1,
+     "breakers_half_open": 0,
+     "breakers_open": 0,
+     "fleet_failures_24h": 0,
+     "items": 2,
+     "keys_cooling_down": 0
+    },
+    "fleet": {
+     "cause": "store_lost",
+     "derived_from_records": false,
+     "failures_24h": 0,
+     "paused": true,
+     "remaining_s": 3600,
+     "threshold": 3
+    },
+    "items": [
+     {
+      "action_id": null,
+      "action_type": null,
+      "admin_only": true,
+      "cause": "outcome_unknown",
+      "component": null,
+      "kind": "router_held",
+      "remaining_s": null,
+      "router_id": "rtr_11111111111111111111111111111111",
+      "since_s_ago": 0
+     },
+     {
+      "action_id": null,
+      "action_type": null,
+      "admin_only": false,
+      "cause": "store_lost",
+      "component": null,
+      "kind": "fleet_paused",
+      "remaining_s": 3600,
+      "router_id": null,
+      "since_s_ago": 0
+     }
+    ],
+    "items_dropped": 0,
+    "keys": [],
+    "playbooks": [],
+    "routers": {},
+    "v": 1
+   },
    "fleet": {
     "held": false,
     "hold": null,
@@ -894,6 +989,13 @@
        "in_release": true,
        "permission": "run_read_only",
        "reasons": []
+      },
+      "loop": {
+       "admin_only": false,
+       "blocked_by": "fleet_paused",
+       "fleet_paused": true,
+       "retry_in_s": 3600,
+       "router_phase": "closed"
       },
       "policy": {
        "action_type": "observe.evaluate",
@@ -1083,6 +1185,30 @@
     "routers": 2,
     "routers_held": 0,
     "total": 2
+   },
+   "escalation": {
+    "counts": {
+     "admin_only": 0,
+     "breakers_half_open": 0,
+     "breakers_open": 0,
+     "fleet_failures_24h": 0,
+     "items": 0,
+     "keys_cooling_down": 0
+    },
+    "fleet": {
+     "cause": null,
+     "derived_from_records": false,
+     "failures_24h": 0,
+     "paused": false,
+     "remaining_s": null,
+     "threshold": 3
+    },
+    "items": [],
+    "items_dropped": 0,
+    "keys": [],
+    "playbooks": [],
+    "routers": {},
+    "v": 1
    },
    "fleet": {
     "held": false,
@@ -1427,6 +1553,13 @@
        "permission": "run_read_only",
        "reasons": []
       },
+      "loop": {
+       "admin_only": false,
+       "blocked_by": null,
+       "fleet_paused": false,
+       "retry_in_s": null,
+       "router_phase": "closed"
+      },
       "policy": {
        "action_type": "observe.evaluate",
        "catalog_version": 1,
@@ -1685,6 +1818,13 @@
        "in_release": true,
        "permission": "run_read_only",
        "reasons": []
+      },
+      "loop": {
+       "admin_only": false,
+       "blocked_by": null,
+       "fleet_paused": false,
+       "retry_in_s": null,
+       "router_phase": "closed"
       },
       "policy": {
        "action_type": "observe.evaluate",
@@ -1951,6 +2091,13 @@
        "permission": "run_read_only",
        "reasons": []
       },
+      "loop": {
+       "admin_only": false,
+       "blocked_by": null,
+       "fleet_paused": false,
+       "retry_in_s": null,
+       "router_phase": "closed"
+      },
       "policy": {
        "action_type": "observe.evaluate",
        "catalog_version": 1,
@@ -2215,6 +2362,13 @@
        "in_release": true,
        "permission": "run_read_only",
        "reasons": []
+      },
+      "loop": {
+       "admin_only": false,
+       "blocked_by": null,
+       "fleet_paused": false,
+       "retry_in_s": null,
+       "router_phase": "closed"
       },
       "policy": {
        "action_type": "observe.evaluate",
