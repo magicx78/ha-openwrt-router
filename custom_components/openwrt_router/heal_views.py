@@ -308,6 +308,10 @@ def overview_body(engine: HealEngine, *, admin: bool, now: float) -> dict[str, A
     )
     body["routers"] = routers
     body["pending_incidents"] = engine.pending_count()
+    # package I: breakers, cooldowns, fleet pause and what waits for an
+    # admin, derived from the records (None: unknown, never "nothing")
+    view = engine.escalation()
+    body["escalation"] = view.to_dict() if view is not None else None
     return body
 
 

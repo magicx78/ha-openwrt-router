@@ -77,6 +77,7 @@ from homeassistant.core import Event, EventOrigin, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
 from . import heal_catalog as hc
+from . import heal_escalation as hx
 from . import heal_policy as hp
 from .const import (
     DATA_SELF_HEALING_ENGINE,
@@ -195,6 +196,8 @@ BLOCK_ROUTER_NOT_LOADED: Final = "router_not_loaded"
 BLOCK_EVIDENCE: Final = "insufficient_evidence_sources"
 BLOCK_NOT_EXECUTABLE: Final = "nothing_executable"
 BLOCK_NOT_PLANNING: Final = "not_in_planning"
+# package I: the loop state cannot be read (never "nothing blocks")
+BLOCK_HISTORY_UNKNOWN: Final = "history_unknown"
 
 _COUNTERS: Final = (
     "incidents_seen",
@@ -223,6 +226,7 @@ _COUNTERS: Final = (
     "decision_tampered",
     "ticks",
     "errors",
+    "escalation_failed",
 )
 
 
@@ -851,10 +855,17 @@ class Plan:
     proposal: Proposal
     executable: bool
     blockers: tuple[str, ...]
+    # package I: what the loop protection would block (None: unknown)
+    loop: Mapping[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """JSON form: codes, counts and ids only."""
         decision = self.proposal.decision
+        explanation = (
+            _plain(self.proposal.explanation)
+            if isinstance(self.proposal.explanation, Mapping)
+            else None
+        )
         return {
             "action_id": self.action.action_id,
             "router_id": self.action.router_id,
@@ -870,11 +881,10 @@ class Plan:
             "planned_changes": [c.to_dict() for c in self.proposal.planned_changes],
             "executable": self.executable,
             "blockers": list(self.blockers),
-            "explanation": (
-                _plain(self.proposal.explanation)
-                if isinstance(self.proposal.explanation, Mapping)
-                else None
-            ),
+            "explanation": explanation if isinstance(explanation, dict) else None,
+            # package I, beside the explanation: a plan without one keeps
+            # ``explanation: null`` (the tab: "keine Erklärung vom Server")
+            "loop": dict(self.loop) if self.loop is not None else None,
         }
 
 
@@ -1797,9 +1807,38 @@ class HealEngine:
             store.settings.router(router_id).mode,
             module_enabled=self.module_enabled(),
             held=store.loop.hold_on(router_id, safe) is not None,
-            fleet_paused=store.loop.fleet.paused(safe),
+            fleet_paused=self.fleet_paused(),
             risk=RiskClass.LOW,
         )
+
+    def escalation(self) -> hx.EscalationView | None:
+        """The escalation view (package I) of the stored records and loop
+        state at the safety clock now; read only, nothing is stored.
+
+        None when it cannot be built (counted as ``escalation_failed``):
+        the callers then treat the loop protection as unknown, never as
+        "nothing blocks"."""
+        store = self.store
+        try:
+            return hx.build_view(
+                list(store.actions.values()),
+                store.loop,
+                store.settings.limits,
+                safe_now=store.now(),
+            )
+        except Exception as err:  # noqa: BLE001 - unknown, never "clear"
+            self.counters["escalation_failed"] += 1
+            _LOGGER.debug("Self-Healing: escalation unknown (%s)", type(err).__name__)
+            return None
+
+    def fleet_paused(self, view: hx.EscalationView | None = None) -> bool:
+        """The fleet pause in force: the stored one or the one the records
+        derive (package I, the stricter); without a view the stored one."""
+        store = self.store
+        if store.loop.fleet.paused(store.now()):
+            return True
+        view = view if view is not None else self.escalation()
+        return view is not None and view.fleet.paused
 
     def _ni_incident(
         self, ni: Any, action: RemediationAction
@@ -1887,6 +1926,12 @@ class HealEngine:
 
         A deep copy: record, cause, hold, allowlist and the router's loop
         records are rebuilt from their JSON form (:func:`_detached`)."""
+        return self._context(action, self.escalation())
+
+    def _context(
+        self, action: RemediationAction, view: hx.EscalationView | None
+    ) -> DecisionContext:
+        """:meth:`context_for` with the escalation view already built."""
         rid = action.router_id
         store = self.store
         safe = store.now()
@@ -1900,7 +1945,13 @@ class HealEngine:
             or len(families) >= EVIDENCE_FAMILIES_MIN
         )
         hold = store.loop.hold_on(rid, safe)
-        fleet_paused = store.loop.fleet.paused(safe)
+        fleet_paused = self.fleet_paused(view)
+        # the stricter of stored and derived breakers (package I)
+        breakers = (
+            view.effective_breakers(rid)
+            if view is not None
+            else {k: v for k, v in store.loop.breakers.items() if k[0] == rid}
+        )
         module = self.module_enabled()
         configured = store.settings.router(rid).mode
         # NI's own answer; an error or anything but a bool stays unknown
@@ -1936,9 +1987,7 @@ class HealEngine:
             attempts=MappingProxyType(
                 {k: v for k, v in store.loop.attempts.items() if k[0] == rid}
             ),
-            breakers=MappingProxyType(
-                {k: v for k, v in store.loop.breakers.items() if k[0] == rid}
-            ),
+            breakers=MappingProxyType(dict(breakers)),
             safe_now=safe,
             allowlist=tuple(store.settings.router(rid).allowlist),
             severity=self._severity(ni, action),
@@ -1992,8 +2041,10 @@ class HealEngine:
         Calls the decider on the current facts; creates nothing, changes no
         record, no approval. Executable is always False in 1.53.0.
         """
-        context = self.context_for(action)
+        view = self.escalation()  # once per plan (review of PR #91, P3-4)
+        context = self._context(action, view)
         proposal, clamped = self._decide(context)
+        loop = self._loop_of(action, view)
         blockers: list[str] = []
         if not WRITE_PATH_AVAILABLE:
             blockers.append(BLOCK_NO_WRITE_PATH)
@@ -2017,12 +2068,45 @@ class HealEngine:
             blockers.append(BLOCK_EVIDENCE)
         if not proposal.executable or proposal.decision.outcome in _NON_ACTING:
             blockers.append(BLOCK_NOT_EXECUTABLE)
+        if loop is None:
+            blockers.append(BLOCK_HISTORY_UNKNOWN)
+        elif loop["blocked_by"] is not None:
+            blockers.append(loop["blocked_by"])
         return Plan(
             action=action,
             proposal=proposal,
             executable=False,
             blockers=tuple(dict.fromkeys(blockers)),
+            loop=loop,
         )
+
+    def _loop_of(
+        self, action: RemediationAction, view: hx.EscalationView | None
+    ) -> dict[str, Any] | None:
+        """What the loop protection would say to one more attempt with the
+        record's keys (package I, Observe: nothing is booked or blocked
+        for real). None: the view is unknown."""
+        if view is None:
+            return None
+        try:
+            verdict = view.verdict(action.loop_keys)
+        except (hx.EscalationError, HealModelError, ValueError) as err:
+            self.counters["escalation_failed"] += 1
+            _LOGGER.debug("Self-Healing: loop verdict unknown (%s)", type(err).__name__)
+            return None
+        reason = verdict.reason if not verdict.allowed else None
+        retry = verdict.retry_at
+        return {
+            "blocked_by": reason,
+            "retry_in_s": (
+                max(0, math.ceil(retry - view.safe_now))
+                if reason is not None and retry is not None
+                else None
+            ),
+            "admin_only": reason is not None and retry is None,
+            "router_phase": view.router_phase(action.router_id).value,
+            "fleet_paused": view.fleet.paused,
+        }
 
     # -- close and reconcile -----------------------------------------------------------
 
