@@ -1,7 +1,7 @@
-# Self-Healing (Phase 7; Paket B: Zustandsmaschine, Datenmodell, Speicher; Paket C1: Engine-Gerüst, nur Observe; Paket D: Katalog, Richtlinie; Paket E: Vorabprüfungen; Paket F: Playbooks; Paket X: Richtlinie in der Engine; Paket G: Anbindung Configuration Manager; Paket K1: Entitäten, Ereignis, Audit, Security-Veto)
+# Self-Healing (Phase 7; Paket B: Zustandsmaschine, Datenmodell, Speicher; Paket C1: Engine-Gerüst, nur Observe; Paket D: Katalog, Richtlinie; Paket E: Vorabprüfungen; Paket F: Playbooks; Paket X: Richtlinie in der Engine; Paket G: Anbindung Configuration Manager; Paket H: Prüfung nach der Reparatur; Paket K2: Knöpfe und Schalter mit Sperre und Audit; Paket K1: Entitäten, Ereignis, Audit, Security-Veto)
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
-     Paket X (Branch feature/self-healing-x, 2026-11-27, auf B, C1, D, E und F). Gebaut sind heal_model.py
+     Paket K1 (Branch feature/self-healing-k1, 2026-11-30, auf B, C1, D, E, F, X, G, H, J und K2). Gebaut sind heal_model.py
      und heal_store.py (Paket B), die Kennung `rem_` in core_models.py, seit Paket C1
      heal_engine.py, heal_views.py, der Modulschalter `self_healing_enabled` und die
      Verdrahtung in __init__.py, config_flow.py und diagnostics.py, seit Paket D
@@ -9,11 +9,14 @@
      (Vorabprüfungen und Sammler, nicht angebunden), seit Paket F heal_playbooks.py (reine
      Logik, noch nicht aufgerufen), seit Paket X (Branch feature/self-healing-x) entscheidet
      die Engine über heal_policy.gate (PolicyDecider), seit Paket G (Branch
-     feature/self-healing-g) liest heal_config_link.py den Configuration Manager (nicht angebunden),
+     feature/self-healing-g) liest heal_config_link.py den Configuration Manager (nicht angebunden), seit Paket H
+     heal_verify.py (Prüfung nach einer Reparatur mit Sammler, reine Logik, nicht angebunden),
+     seit Paket K2 (Branch feature/self-healing-k2) laufen die vorhandenen Knöpfe und Schalter über
+     heal_guard.py (Router-Sperre und Audit, Abschnitt 10.3),
      seit Paket K1 (Branch feature/self-healing-k1, 2026-11-28) gibt es heal_journal.py (Audit,
      Bus-Ereignis, Signal) und heal_entities.py (nur lesende Entitäten) und das Security-Veto
      als Fakt der Engine.
-     Aussagen zu B, C1, D, E, F, X, G und K1 sind am Code gelesen und mit tests/test_heal_*_v1530.py geprüft
+     Aussagen zu B, C1, D, E, F, X, G, H, K2 und K1 sind am Code gelesen und mit tests/test_heal_*_v1530.py geprüft
      (FakeDisks, ein Test schreibt eine echte Datei mit HAs Store; die C1-Tests mit dem echten
      Network-Intelligence-Motor der P6-Tests und dem echten api/Coordinator aus
      tests/full_router_kit.py); nicht auf Routern,
@@ -111,6 +114,14 @@ Vergleich zweier **gespeicherter** Versionen und liefert daraus die Fakten für 
 Änderung, Bereiche, Zeit, Sicherung für den Plan) und die Sicherungsfakten der Vorabprüfungen.
 Kein Router-Aufruf, kein Wiederherstellen, kein Probelauf; die Engine ruft sie noch nicht auf.
 
+**Stand heute (Paket H):** Dazu kommt die Prüfung nach einer Reparatur (`heal_verify.py`,
+Abschnitt 7.3): Sie vergleicht zwei Momentaufnahmen (vor der Aktion, nach der Wartezeit) und
+ordnet das Ergebnis in eine der fünf Klassen des Modells ein. Unbekanntes zählt nie als
+Erfolg, jede gemessene Verschlechterung gewinnt, und ohne ausgeführtes Schreiben ist das
+einzige gute Ergebnis „von selbst behoben“. Ein Sammler baut die Momentaufnahme nur aus dem
+Speicher (kein Router-Aufruf). Reine Logik, von der Engine noch nicht aufgerufen; für Benutzer
+ändert sich nichts.
+
 **Stand heute (Paket K1):** Self-Healing ist sichtbar und nachvollziehbar, weiter **nur
 Observe**. Dazu kommen sieben lesende Flotten-Entitäten und ein Sensor „Self-Healing-Modus“ je
 Router (Abschnitt 11, `heal_entities.py`), das Bus-Ereignis `openwrt_router_remediation_event`
@@ -137,7 +148,7 @@ frei).
 | `heal_preflight.py` | rein + Sammler | dreizehn Vorabprüfungen aus vorhandenen Daten, **kein Router-Aufruf**; Fakten für `RiskContext`/`IncidentFacts` | **gebaut** (Paket E, Abschnitt 7.1); Engine und Routen rufen sie noch nicht auf |
 | `heal_playbooks.py` | rein | Playbooks A–G als versionierte Daten, Matcher (Vorfall → höchstens ein Playbook), Analyse je Playbook, `cause_outside_router`, deutsche Texte | **gebaut** (Paket F, Abschnitt 8); die Engine ruft es noch nicht auf; seit Paket G nennt der F-Plan alle geänderten Bereiche und `restore_executable: false` und wird bei jeder Änderung neu geprüft |
 | `heal_config_link.py` | rein + Sammler | Versionsindex und Vergleich zweier gespeicherter Versionen → `ConfigFact` für Playbook F, Sicherungsfakten und `service_config_unapplied` für die Vorabprüfungen, `config_change_24h`; **kein Router-Aufruf** | **gebaut** (Paket G, Abschnitt 7.2); nicht an die Engine angebunden |
-| `heal_verify.py` | rein + async | Ergebnisklassen aus späteren Polls | Plan (H) |
+| `heal_verify.py` | rein + Sammler | Prüfung nach einer Reparatur: die fünf Ergebnisklassen aus zwei Momentaufnahmen, Zuordnung zur Aktion, Wartezeiten auf der Sicherheitsuhr, Bindung; Sammler nur aus dem Speicher, **kein Router-Aufruf** | **gebaut** (Paket H, Abschnitt 7.3); die Engine ruft es noch nicht auf (Anbindung I/C2) |
 | `heal_engine.py` | async | Ablauf, Sperren, Warteschlange, Zeitgeber, Neustart | **gebaut** bis PROPOSED (C1, Abschnitt 2.1); Ausführen, Sperren, Warteschlange Plan (C2, I) |
 | `heal_views.py` | HTTP | Routen (Abschnitt 11) | **gebaut**: fünf lesende Routen (C1); schreibende Plan (C2) |
 | `heal_journal.py` | HA | Audit-Eintrag je Zustandswechsel, Bus-Ereignis, Signal an die Entitäten; kein Router-Aufruf | **gebaut** (Paket K1, Abschnitte 11 und 12) |
@@ -1467,6 +1478,377 @@ ersten Runde, 9 und 10 aus der zweiten):
     Takt: der synchrone Weg kostet etwa 9 µs je Version (gemessen 8–12 µs; höchstens 1000
     Versionen je Router, also rund 10 ms).
 
+### 7.3 Prüfung nach der Reparatur (`heal_verify.py`, Paket H)
+
+**Stand heute:** gebaut als reine Logik mit einem Sammler, der nur liest. Kein HA-Import, kein
+Router-Aufruf, keine Zeitquelle (die Zeiten kommen als Sicherheitszeit vom Aufrufer), kein
+`await`. Die Engine ruft es noch nicht auf; Modell und Speicher sind unverändert.
+
+**Die fünf Klassen** sind `heal_model.VerificationResult` (gleich Auftrag §11 und Entwurf):
+`resolved` (erfolgreich behoben), `partial` (teilweise), `not_resolved` (nicht behoben),
+`unknown` (Zustand unbekannt), `new_fault` (neue Störung verursacht). Die Regeln, in dieser
+Reihenfolge (`_decide`):
+
+1. **`new_fault`**: irgendein Kriterium ist gemessen **schlechter** (`worse`). Gewinnt immer,
+   auch gegen eine Verbesserung und gegen Unbekanntes; `escalate` ist dann wahr und das
+   Ergebnis endgültig. Das Modul meldet nur, eskalieren muss I.
+2. **`unknown`**: irgendein Kriterium ist unbekannt. Ebenso, wenn die Zeit- oder Beweislage
+   kein Urteil erlaubt (Torprüfung unten), und wenn der Vorfall gelöst ist, die **Wirkung** der
+   Aktion aber nicht gesehen wurde (`action_effect_not_seen`: nie der Aktion gutgeschrieben).
+3. **`not_resolved`**: die Wirkung einer ausgeführten Aktion ist nicht gesehen und der Vorfall
+   nicht gelöst; oder weder der Vorfall noch ein Zielzustand hat sich verbessert. Ebenso, wenn
+   der Vorfall gelöst ist, ein Wächter aber **auf beiden Seiten schlecht** ist (`not_improved`:
+   Verwaltungsweg weg oder WAN `down`, vorher wie nachher) und ein Schreiben ausgeführt wurde;
+   ohne Schreiben ist das `unknown` (Review PR #83, P3-10). Ein anderer Vorfall oder ein
+   gestörter abhängiger Router, die schon vorher da waren und gleich geblieben sind, sind
+   `held` und hindern nichts (Review 2, NEW-3).
+4. **`resolved`**: der Vorfall ist **gemessen** gelöst (`incident_cleared` = `improved`) und hat
+   300 s gehalten, jeder Zielzustand ist verbessert oder gehalten, jede Wirkung gesehen, kein
+   Wächter schlechter oder auf beiden Seiten schlecht, nichts unbekannt.
+5. **`partial`**: sonst, wenn der Vorfall oder ein Zielzustand sich verbessert hat.
+
+**Zuordnung** (`attribution`): `action` nur bei einer schreibenden Katalogaktion mit
+Aufrufergebnis `ok`; `action_unconfirmed` bei `inconclusive`; `no_write` bei einer lesenden
+Aktion, ohne Aufruf (`None`) oder bei `rejected` (vor jeder Änderung abgelehnt). Gutgeschrieben
+(`credited_to_action`) wird nur `resolved` mit `action`. **„Von selbst behoben“** ist keine
+sechste Klasse, sondern `resolved` mit `no_write` (`verdict_key` `cleared_by_itself`); es ist
+das **einzige** gute Ergebnis ohne ausgeführtes Schreiben, und in 1.53.0 (nur
+`observe.evaluate` ausführbar) das einzige gute Ergebnis überhaupt (Test).
+`verdict_key` ist eine von neun festen Kennungen für die Anzeige: `repaired_by_action`,
+`repaired_execution_unconfirmed`, `cleared_by_itself`, `partially_repaired`,
+`action_did_not_help`, `not_cleared`, `worse_after_action`, `worse_without_action`,
+`cannot_tell`.
+
+**Kriterien** (`criteria_for`). Jedes hat eine Rolle: das Hauptkriterium, Zielzustände,
+Wirkungen und Wächter. Ohne ausgeführtes Schreiben (oder bei einer lesenden Aktion) gelten nur
+das Hauptkriterium und alle zehn Wächter, und die beiden Client-Wächter
+(`CLIENT_CRITERIA`: `clients_within_tolerance`, `radio_clients_within_tolerance`) sind dann
+**nur Auskunft** (Review 2, NEW-1a): sie stehen im Vergleich, machen aber nie `new_fault`,
+nie `escalate` und verhindern nie „von selbst behoben“. Clients kommen und gehen von selbst.
+
+| Aktion (ausgeführt) | Zielzustand | Wirkung | Wächter |
+|---|---|---|---|
+| `service.restart` | `service_running` (der Dienst läuft) | `service_restarted` (neue PID, keine alte mehr) | alle zehn; der Zieldienst zählt nicht in `services_still_running` |
+| `wifi.radio_restart` | `radio_aps_present` (AP-Schnittstellen nicht weniger) | `radio_restarted`: **immer unbekannt** (nicht messbar) | ohne `ap_interfaces_kept` |
+| `interface.cycle` | `interface_up` | `interface_cycled`: **immer unbekannt** | alle zehn; die Zielschnittstelle zählt nicht in `interfaces_still_up` (nur wenn ausgeführt; sonst zählt sie wie jede andere) |
+| `router.reboot` | – | `router_rebooted` (Laufzeit kleiner als vorher) | ohne `no_unplanned_reboot` |
+| `config.restore` | – | `config_matches_version`: **immer unbekannt** (die geladene Version wird nicht erfasst) | alle zehn |
+
+Hauptkriterium `incident_cleared`: der Ziel-Vorfall war vorher offen (`active` oder
+`acknowledged`), ist nachher `resolved`, wurde nicht wieder geöffnet (`reopen_count` gleich),
+die Lösung liegt nach dem Start (Sicherheitszeit der Momentaufnahme minus Alter der Lösung ≥
+Start) und ist **gemessen**: Grund `cleared`, oder `quiet` nur mit Log-Abdeckung (`log_ok`
+wahr; ein Log-Status `error` ist keine Abdeckung). Die Lösung muss **`VERIFY_CLEAR_HOLD_S` =
+300 s gehalten** haben, gerechnet bis zum letzten Blick von Network Intelligence (Alter der
+Lösung minus Alter des Vorfallzustands ≥ 300 s); vorher ist sie `unknown`
+(`clearing_not_held_long_enough`) und nicht endgültig, ein Wiederöffnen in dieser Zeit sieht
+der nächste Blick als `not_improved` (Review P2-3). Das Alter der Lösung ist Wanduhr: es zählt
+nur, wenn Wanduhr und Sicherheitsuhr zwischen den beiden Momentaufnahmen gleich weit gelaufen
+sind (Abweichung ≤ `CLOCK_BACK_TOLERANCE_S` = 1 s), sonst `unknown` (`wall_clock_jump`; fehlt
+eine Wandzeit: `wall_time_unknown`; Review P2-5). Das erfasst auch eine HA-Pause zwischen den
+Momentaufnahmen, in der die Sicherheitsuhr höchstens 900 s weiterzählt (streng). `no_data`, `router_removed`, jeder andere Grund, ein ignorierter Vorfall oder ein
+unbekannter Zustand ergeben `unknown`; noch offen oder wieder geöffnet ergibt `not_improved`;
+ein kleinerer `reopen_count` nachher ist `unknown` (`incident_history_inconsistent`).
+
+Die zehn Wächter (schlechter heißt `new_fault`; „beide Seiten schlecht“ heißt `not_improved`
+und verhindert `resolved`):
+
+| Wächter | schlechter, wenn |
+|---|---|
+| `management_path` | vorher erreichbar (frischer, erfolgreicher Poll), nachher nicht, **und der Ausfall dauert schon mindestens `EARLY_LOSS_PERSIST_S` = 120 s** (Alter des fehlgeschlagenen Polls = Zeit seit dem Beginn der Störung; Auftragstest 21). Kürzer, etwa ein einzelner fehlgeschlagener Poll: `unknown` (`management_path_loss_too_short`, Review 2, NEW-2a). Beide Seiten schlecht: vorher und nachher nicht erreichbar |
+| `clients_within_tolerance` | Regel `client_loss_worse` (Review P2-6, Review 2 NEW-1b): auf 0 erst ab `CLIENT_ZERO_WORSE_FROM` = 3 Clients vorher; von 1 oder 2 auf 0 ist **nicht zu sagen** (`unknown`, `clients_gone_cannot_tell`: ein Telefon ging oder schläft); unter 7 Clients ein Verlust von mehr als 1; sonst mehr als `max(2, vorher × 30 // 100)` |
+| `radio_clients_within_tolerance` | dieselbe Regel **je Funkschnittstelle** (AP-Schnittstelle des Clients, `radio`), aber **nur, wenn auch die Gesamtzahl über ihre Toleranz fiel** (Review 2, NEW-1b): ein Wechsel von 2,4 auf 5 GHz oder eine umbenannte AP-Schnittstelle ist kein Verlust. Fiel die Gesamtzahl darüber, ist eine Schnittstelle, die nachher fehlt, `unknown` (nicht 0). Das Ergebnis trägt nur Zähler (Schnittstellen vorher, davon schlechter bzw. unklar), keine Namen |
+| `services_still_running` | ein vorher laufender Dienst (außer dem Ziel) läuft nicht mehr oder fehlt |
+| `interfaces_still_up` | eine vorher aktive Schnittstelle (außer dem Ziel) ist ab oder fehlt |
+| `wan_not_lost` | WAN vorher `up`, nachher `down` oder `absent`; ist `wan_down_s` bekannt und kürzer als 120 s: `unknown` (`wan_loss_too_short`, Review 3, P2-1); `down` ↔ `absent` ist unbekannt; beide Seiten schlecht: beide Male `down` |
+| `ap_interfaces_kept` | weniger AP-Schnittstellen |
+| `dependants_not_degraded` | mehr abhängige Router (hinter diesem in der Topologie) mit offenem Wurzelvorfall (`active` oder `acknowledged`) als vorher; gleich viele: `held`; weniger: `improved` (Review 2, NEW-3). Nur ein Zähler: tauscht ein gestörter gegen einen anderen, wird das nicht gesehen (Grenze; Einträge-Kennungen kommen nie in einen Fakt) |
+| `no_new_incidents` | eine neue Kennung **oder eine gestiegene Stufe** (`warning` → `critical`) unter den offenen Wurzelvorfällen (`active` oder `acknowledged`) `warning`/`critical` dieses Routers (ohne den Ziel-Vorfall); der Fakt hält (Kennung, Stufe). Vorher schon offen und gleich: `held` (`other_incidents_unchanged`); weg oder niedriger: `improved` (Review 2, NEW-3) |
+| `no_unplanned_reboot` | Laufzeit nachher kleiner als vorher (Auftragstest 23; schon 1 s weniger) |
+
+**DECIDED: ein Wächter, der auf beiden Seiten schlecht ist, verhindert `resolved`** —
+ausgeführtes Schreiben: `not_resolved` (`action_did_not_help`), ohne Schreiben: `unknown`
+(`cannot_tell`), weil nicht zu sagen ist, ob der Router wieder gesund ist (Review P3-10; vorher
+ließ Paket H `resolved` zu). Nur zwei Wächter haben einen solchen Zustand (Verwaltungsweg,
+WAN); seit Review 2 (NEW-3) sind ein schon vorher offener, gleich gebliebener anderer Vorfall
+und gleich viele gestörte abhängige Router `held`: eine richtige Reparatur neben einer
+fremden, offenen Störung ist `repaired_by_action` (Test). Bei den Zählern heißt gleich `held`.
+`no_new_incidents` vergleicht zwei Momentaufnahmen: ein Vorfall, der **zwischen** ihnen auf-
+und wieder zugeht, wird nicht gesehen (Grenze).
+
+**Jedes** Kriterium, dessen Fakt auf einer Seite unbekannt **oder zu alt** ist, ist `unknown`
+(Grund `<fakt>_unknown_<seite>` bzw. `<fakt>_stale_<seite>`), und damit die ganze Prüfung
+(Test über jedes Kriterium, jede Aktion, beide Seiten und je unbekannt, zu alt und Alter
+unbekannt).
+
+**Alter der Fakten** (Review P1-1). Jeder Fakt trägt sein Alter (`age_s`, Wanduhr-Sekunden
+zwischen Messung und Momentaufnahme); seine Messzeit ist `taken_at − age_s` auf der
+Sicherheitsuhr. Ein Fakt zählt nur, wenn sein Alter bekannt und nicht negativ ist und die
+Messzeit passt: **davor** zwischen `started_at − 300 s` und `started_at`, **danach** ab dem
+Ende der Wartezeit (`started_at + 600 s`). Sonst ist er unbekannt (`age_unknown`,
+`measured_too_early`, `measured_too_late`); eine frische Momentaufnahme alter Daten sind alte
+Daten. Ein fehlgeschlagener Poll ist nur dann gemessen, wenn der Coordinator den Beginn der
+Störung kennt (`_failure_since`, nur gelesen): sein Alter ist die Zeit seitdem, sonst
+unbekannt.
+
+**Früher Verlust** (`EARLY_LOSS`, Review P2-7, Review 2 NEW-2). Ein Verlust des
+Verwaltungswegs oder des WAN ist vor der Wartezeit `new_fault` mit `escalate`, wenn er
+**alle** diese Bedingungen erfüllt; dann gelten die Torprüfungen „Wartezeit nicht erreicht“ und
+„Momentaufnahme zu früh“ nicht:
+
+- er begann **nach dem Start** (Messzeit ab `started_at`);
+- er dauert **mindestens `EARLY_LOSS_PERSIST_S` = 120 s**, belegt im Gedächtnis: für den
+  Verwaltungsweg der Beginn der Störung aus dem Coordinator (`_failure_since`; das Alter des
+  fehlgeschlagenen Polls), für WAN der Fakt `wan_down_s` (wie lange WAN schon weg ist; Beginn
+  `taken_at − Alter − wan_down_s` ab dem Start). Ein einzelner fehlgeschlagener Poll ist
+  `unknown`;
+- bei einem **ausgeführten** Schreiben, dessen Katalogeintrag einen Ausfall ankündigt
+  (`heal_catalog` `est_outage_s`, nur gelesen: `service.restart` 5 s, `wifi.radio_restart`
+  30 s, `interface.cycle` 30 s, `router.reboot` und `config.restore` 120 s), erst ab
+  Aufrufende + `est_outage_s` + 120 s. Ein abgelehnter Aufruf kündigt nichts an.
+
+Ohne ausgeführtes Schreiben wird ein solcher Verlust als `worse_without_action` gemeldet, mit
+derselben Dauerregel (eine Zwangstrennung des Providers von 100 s ist `cannot_tell`, nicht
+endgültig; nach 130 s `worse_without_action`; Test). Die Momentaufnahme danach muss trotzdem
+brauchbar sein (nicht in der Zukunft, nicht nach der Höchstwartezeit, höchstens 180 s alt);
+eine zu alte, die den Verlust zeigt, bleibt `unknown`. **Grenze heute:** der Coordinator hält
+keinen Zeitpunkt „WAN weg seit“; der Sammler setzt `wan_down_s` deshalb immer unbekannt
+(`wan_down_time_not_in_memory`): ein früher WAN-Verlust wird aus dem Gedächtnis nicht erkannt,
+ein WAN-Verlust zählt erst nach der Wartezeit. **Nach der Wartezeit** gilt die Dauerregel für
+WAN, sobald `wan_down_s` bekannt ist (Review 3, P2-1): ist er nach der Altersregel brauchbar
+und kürzer als `EARLY_LOSS_PERSIST_S` = 120 s, ist `wan_not_lost` `unknown`
+(`wan_loss_too_short`, wie `management_path_loss_too_short`), also weder
+`worse_after_action` noch `worse_without_action` noch ein Hold; ab 120 s bleibt er `worse`.
+**Offen:** ist `wan_down_s` unbekannt (heute immer, der Sammler füllt ihn noch nicht) oder nach
+der Altersregel unbrauchbar, zählt ein WAN-Verlust nach der Wartezeit wie bisher ohne
+Dauerregel (QUESTION unten; entschieden im Paket der Anbindung). Alle anderen
+Verschlechterungen (etwa weniger Clients) warten die 600 s ab.
+
+**Zeit** (Sicherheitsuhr, Abschnitt 5.2; das Modul liest keine Uhr). `started_at` ist die
+Sicherheitszeit des Endes der Aktion (beim Beobachten: der Beginn).
+
+| Konstante | Wert | Bedeutung |
+|---|---|---|
+| `VERIFY_SETTLE_S` | 600 s | vor `started_at + 600` gibt es kein Urteil (`settle_time_not_reached`, auch nicht bei einer Verschlechterung, außer einem frühen Verlust); eine Momentaufnahme davor ist `after_snapshot_too_early`; ein Fakt danach muss nach diesem Zeitpunkt gemessen sein |
+| `VERIFY_MAX_WAIT_S` | 3600 s | ab `started_at + 3600` wird `unknown`, `not_resolved` und `partial` **endgültig**; eine Momentaufnahme danach ist `after_snapshot_beyond_max_wait` (außer in der einmaligen Verlängerung unten) |
+| `VERIFY_LATE_CLEAR_EXTRA_S` | 480 s | eine Lösung mit Beweis aus den letzten 300 s vor der Höchstwartezeit (noch nicht gehalten) verlängert die Wartezeit **einmal** bis Lösung + 480 s (Haltezeit 300 s + ein Alter der Momentaufnahme 180 s), also höchstens 480 s darüber; `max_wait_until` im Ergebnis zeigt das Ende. Eine Lösung nach der Höchstwartezeit verlängert nie (Review 2, NEW-7) |
+| `EARLY_LOSS_PERSIST_S` | 120 s | so lange muss ein Verlust des Verwaltungswegs (immer) oder des WAN (früh) schon dauern, bevor er zählt |
+| `BEFORE_MAX_AGE_S` | 300 s | die Momentaufnahme davor und jeder ihrer Fakten ist höchstens so alt (bei Start), nie nach dem Start |
+| `AFTER_MAX_AGE_S` | 180 s | die Momentaufnahme danach ist beim Urteil höchstens so alt, nie in der Zukunft (in der Zukunft: `after_snapshot_in_future`, **nicht** endgültig, eine spätere kann noch passen) |
+| `VERIFY_CLEAR_HOLD_S` | 300 s | so lange muss die Lösung gehalten haben, bevor sie zählt |
+
+Die Grenzen sind getestet (599,999 s / 600 s, 3599,999 s / 3600 s, 180 s / 180,001 s,
+300 s / 300,001 s). Ein Sprung der Wanduhr ändert sie nicht: im Lauf zählt nur monotone Zeit
+(Test mit `SafetyClock.observe` über Sprünge von Tagen vor und zurück). `final` heißt: ein
+späteres Urteil ändert die Klasse nicht mehr; `resolved` und `new_fault` sind sofort
+endgültig, die anderen erst mit der Höchstwartezeit (oder wenn die Beweislage es nie mehr
+erlaubt, etwa eine fehlende Momentaufnahme davor).
+
+**Bindung und Fälschung.** `VerifyResult` nimmt nur die Eingaben (Aktion, Typ, Parameter,
+Aufrufergebnis, beide Momentaufnahmen, Start, Urteilszeit) und leitet alles andere selbst ab
+(`init=False`); Parameter werden einmal gelesen und eingefroren, Typen genau geprüft (keine
+Unterklassen), Katalog und Parameter über `heal_catalog.try_validate`. `binding` ist sha256
+über Eingaben und beide Zeitkonstanten. `check_binding(…)` leitet zuerst neu ab und meldet
+`tampered` (Eingabe oder abgeleitetes Feld hinter dem Rücken der eingefrorenen Klasse
+geändert, auch nur im **Typ**: `final = 1`, `attribution = "action"` als `str`, ein Kriterium
+mit `str` statt `Comparison`, eine Liste statt eines Tupels; ein geteilter `Fact` an Ort und
+Stelle geändert, eine Konstante zur Laufzeit geändert), dann `other_action` oder
+`other_snapshot`, sonst `valid`. Eine schreibende Aktion ohne Aufrufergebnis (`None`) wird
+abgelehnt (`VerifyError`); sie hat immer eines, `rejected`, wenn der Router ablehnte (Review
+P3-10). **Gespeichert** wird ein Ergebnis über `to_dict()` (reines JSON) und seine Eingaben,
+nie über `pickle` oder `copy.deepcopy`: beim Laden wird es mit `verify(…)` aus den
+gespeicherten Eingaben neu gebildet und mit `check_binding(…)` gegen das gespeicherte
+`binding` geprüft. **Ehrliche Grenze wie bei
+den Vorabprüfungen:** es gibt kein Geheimnis; wer Eingaben und alle abgeleiteten Felder
+stimmig zusammen ändert, wird nicht erkannt (Test
+`test_known_limit_a_fully_consistent_forgery_is_not_seen`).
+
+**Keine Namen.** Eine Momentaufnahme trägt Dienst- und Schnittstellennamen (nur geprüfte
+Codes, keine Adressen) für den Vergleich; ein Ergebnis (`to_dict`, `to_verification`) trägt
+nur Kennungen (`rem_`, `rtr_`, Vorfall), Codes, Zähler und Wahrheitswerte. Adressen,
+Hostnamen, Client-Namen und Geheimnisse kommen nie hinein (Test mit Daten, die sie enthalten).
+**Gespeichert wird eine Momentaufnahme nur in der Form `to_storable()`** (Review 2, NEW-6),
+nie über `to_dict()`: jeder Dienst-, Schnittstellen- und AP-Schnittstellenname außerhalb der
+festen Namensmengen des Katalogs (`SERVICE_NAMES`, `INTERFACE_NAMES`, `RADIO_NAMES`) wird
+durch einen festen, schlüssellosen Kurz-Hash ersetzt (`h_` + 16 Hex-Zeichen von sha256 des
+Namens); derselbe Name gibt dasselbe Zeichen, das Alter bleibt genau. `from_storable()` baut
+die Momentaufnahme wieder (lehnt jeden Namen ab, der weder in den festen Mengen noch ein
+solches Zeichen ist); `verify()` gibt für das wiederhergestellte Paar dasselbe Ergebnis
+(Test mit Namen in der Form von Hostnamen und Personen). Ziele einer Aktion sind immer aus
+den festen Mengen und bleiben lesbar. Schlüssellos heißt: ein bekannter Name lässt sich durch
+Ausprobieren wiederfinden; der Hash verhindert nur, dass Namen im Klartext gespeichert werden.
+Ein Zusammenstoß zweier Zeichen in einem Fakt macht ihn unbekannt (`storable_name_clash`).
+**`verify()` vergleicht beide Momentaufnahmen in der gehashten Form** (`VerifySnapshot.hashed()`,
+dieselbe Ersetzung wie `to_storable()`): die Anbindung speichert die Momentaufnahme davor
+gehasht und baut die danach in jedem Takt frisch; ohne das läse sich ein Dienst `dropbear` oder
+eine AP-Schnittstelle `phy0-ap0`, die auf einer Seite gehasht ist, als verloren (ein falscher
+Alarm; gefunden beim Test der Speicherform). Jede Mischung der Formen gibt dasselbe Ergebnis wie
+das ungehashte Paar (Test); die Bindung prüft weiter die Eingaben, wie sie übergeben wurden.
+
+**Sammler** `snapshot_from_sources(src, router_id, incident_id, *, safe_now, wall_now)` (Stil
+von `heal_preflight.facts_from_sources`, dieselben `FactSources`): wirft nie, gibt `None` nur
+bei unbrauchbaren eigenen Eingaben, jeder Fakt ist bekannt oder unbekannt mit Grund. Quelle
+sind der letzte Poll des Coordinators (nur wenn erfolgreich und höchstens zwei Intervalle alt;
+ein fehlgeschlagener Poll ist `management_path = False` mit dem Alter seit dem Beginn der
+Störung, alle anderen Poll-Fakten `poll_failed`) und Network Intelligence (nur wenn ihr letzter
+Lauf höchstens zwei Intervalle zurückliegt). Die Wanduhr dient dem Alter dieser Daten und wird
+als `wall_at` in der Momentaufnahme gehalten; eine Wanduhr hinter dem Poll oder Network
+Intelligence ist unbekannt. Kein Router-Aufruf, kein Refresh (Test mit der aufgezeichneten
+Aufrufliste des echten api und Coordinators).
+
+Strenge beim Lesen (Review P1-1, P1-2):
+
+- **Eine unlesbare oder unvollständige Zeile macht den ganzen Fakt unbekannt**, nie wird sie
+  übersprungen: Dienste (`service_row_unreadable`), Dienstinstanzen
+  (`service_instance_unreadable`, auch eine laufende Instanz ohne gültige PID),
+  Schnittstellen (`interface_row_unreadable`, `interface_status_unreadable`),
+  AP-Schnittstellen (`ap_interface_unreadable`), Clients ohne lesbare Funkschnittstelle
+  (`client_radio_unreadable`). Namen wie `IoT` oder `4g` sind gültig (`[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}`);
+  sie bleiben in der Momentaufnahme.
+- **Dienste aus einem früheren Poll:** schlägt `service list` fehl, kopiert der Coordinator
+  die Dienste des letzten Polls weiter, während `last_seen` frisch bleibt; `service_instances`
+  ist dann `None`. Der Sammler zählt Dienste deshalb nur, wenn `service_instances` in diesem
+  Poll eine Zuordnung ist; sonst sind sie unbekannt (`services_freshness_unknown`). Folge:
+  auf Routern, deren Dienste über den Weg `rc/list` kommen (ohne Instanzen), sind Dienste
+  **immer** unbekannt, also kann dort nichts `resolved` werden, das Dienste liest (streng).
+- **Grenzen, die das Gedächtnis nicht unterscheiden kann:** schlägt das Lesen der
+  AP-Schnittstellen fehl, setzt der Coordinator `[]` (nicht von 0 zu unterscheiden; ein
+  scheinbarer Verlust ist dann `new_fault`, nie ein falscher Erfolg, Review 2 NEW-7). Ohne
+  ausgeführtes Schreiben kann das nicht vorkommen, wo es um Clients geht (Auskunft, NEW-1a);
+  `ap_interfaces_kept` ist aber ein Wächter für jede Aktion: ein Lesefehler der
+  AP-Schnittstellen kann auch beim Beobachten `worse_without_action` mit Hold ergeben (sichere
+  Seite, kein Fehlschlag). Beim allerersten Poll setzt eine ACL-Sperre die Clients ebenso auf
+  `[]`. Die Client-Zahl je Funkschnittstelle
+  kommt aus der Client-Liste des Polls (hostapd/iwinfo, jeder Client nennt seine
+  AP-Schnittstelle).
+- Offene Vorfälle sind `active` **und** `acknowledged` (ein quittierter Vorfall ist weiter
+  eine Störung), für andere Vorfälle wie für abhängige Router.
+
+**Was das Modell nicht hält (für I/C2):** `heal_model.Verification` hält Klasse, `before`,
+`after` und `checks`; `to_verification()` füllt sie (`improved`/`held` → `pass`,
+`not_improved`/`worse` → `fail`, `unknown` → `unknown`). **Nicht** im Modell und deshalb von
+I/C2 zu speichern: `attribution`, `final`, `escalate`, `credited_to_action`, `verdict_key`,
+`binding`, `started_at` und `judged_at` (Sicherheitszeiten), dazu die Momentaufnahme davor
+selbst (ohne sie ist nach einem Neustart jedes Urteil `unknown`, `before_snapshot_missing`).
+`execution.call_finished_at` ist Wanduhr; C2 muss die **Sicherheitszeit** des Aufrufendes
+mitgeben.
+
+**Anbindung (später, I/C2; `heal_engine.py` bleibt in Paket H unverändert):**
+
+1. Unmittelbar vor dem Aufruf (nach der letzten Vorabprüfung) baut die Engine die
+   Momentaufnahme davor mit `snapshot_from_sources` und speichert **nur** ihre Form
+   `to_storable()` mit dem Datensatz (nie `to_dict()`, Review 2 NEW-6); geladen wird sie mit
+   `VerifySnapshot.from_storable()`.
+2. Nach dem Aufruf: `started_at` = Sicherheitszeit des Aufrufendes, Übergang EXECUTING →
+   VERIFYING.
+3. **In jedem Takt ab dem Aufrufende** (nicht erst ab `settle_until`, Review 2 NEW-5):
+   Momentaufnahme danach, `verify(…)`, dann `check_binding(…)` mit den gespeicherten
+   Eingaben (nur `valid` darf angewandt werden). Nur so wird ein früher Verlust gesehen.
+   Ergebnisse vor `settle_until` sind **nicht endgültig**, außer einem frühen Verlust
+   (`new_fault`, `final`); `planned_end` gibt für sie `None`. Sicherheitszeit (`safe_now`)
+   und Wandzeit (`wall_now`) einer Momentaufnahme stammen aus **derselben** Beobachtung
+   (ein `SafetyClock.observe(…)`-Aufruf und die Wandzeit, die er bekam), sonst sieht die
+   Prüfung einen Wanduhrsprung (`wall_clock_jump`).
+4. Solange `final` falsch ist, bleibt der Datensatz in VERIFYING (bis `max_wait_until`, das
+   eine junge Lösung einmal verlängern kann).
+5. Endgültig: `planned_end(result, from_state=…, interrupted=…)` (Review P2-4) gibt den
+   Zielzustand **nach `verdict_key`, nie nach Klasse** (getestet gegen die echte
+   Übergangstabelle von `heal_model`, Akteur ENGINE). Jeder Ausgang mit `counts_as_failure`
+   geht an `heal_policy.record_outcome` (Schutzschalter, Flotten-Pause; Paket D); `hold` setzt
+   den Hold (Abschnitt 5.1). Aus VERIFYING:
+
+   | Aktion | `verdict_key` | Zustand | zählt als Fehlschlag | gutgeschrieben |
+   |---|---|---|---|---|
+   | schreibend | `repaired_by_action` | RESOLVED | nein | **ja** (nur hier) |
+   | schreibend | `repaired_execution_unconfirmed` | MANUAL_RECOVERY_REQUIRED | ja | nein |
+   | schreibend | `partially_repaired`, `action_did_not_help`, `not_cleared` | FAILED | ja | nein |
+   | schreibend, Aufruf abgelehnt | `cleared_by_itself` | FAILED | ja | nein |
+   | schreibend | `worse_after_action`, `worse_without_action` | ESCALATED, mit Hold | ja | nein |
+   | schreibend | `cannot_tell` | MANUAL_RECOVERY_REQUIRED | ja | nein |
+   | **lesend** | `cleared_by_itself`, `not_cleared`, `cannot_tell` | RESOLVED | **nein** | nein |
+   | **lesend** | `worse_without_action` | ESCALATED, mit Hold | **nein** | nein |
+
+   **Eine lesende Aktion** (Katalog: `writes` falsch) zählt **nie** für den Schutzschalter oder
+   die Flotten-Pause, was immer der Vorfall tat (Review 2, NEW-4). Aus VERIFYING ist RESOLVED
+   der **einzige** Endzustand der Übergangstabelle, der kein Fehlschlag ist (die anderen:
+   FAILED, ESCALATED, MANUAL_RECOVERY_REQUIRED; kein CANCELLED aus VERIFYING): eine lesende
+   Aktion endet deshalb RESOLVED mit `credited` falsch, auch wenn der Vorfall **nicht** gelöst
+   ist oder es nicht zu sagen ist. RESOLVED heißt dort „die lesende Aktion ist fertig“, nicht
+   „der Vorfall ist behoben“ (der Vorfall gehört Network Intelligence). **Der Tabelle fehlt ein
+   Endzustand „fertig, nicht gelöst, kein Fehlschlag“** (heal_model unverändert; QUESTION
+   unten). Ein neuer Fehler hält den Router trotzdem (ESCALATED mit Hold, ohne Fehlschlag). Ein
+   **abgelehnter** Aufruf einer **schreibenden** Aktion bleibt ein Fehlschlag (FAILED).
+   Weil RESOLVED hier auch ohne Gutschrift vorkommt, darf ein späterer Zähler „Erfolge“ nur
+   Datensätze mit `credited` wahr zählen, nie jeden RESOLVED (Review 3).
+
+   FAILED wird bei einem unterbrochenen Datensatz MANUAL_RECOVERY_REQUIRED (VERIFYING → FAILED
+   gilt nur ohne Unterbrechung). Aus PROPOSED (Beobachten, nichts ausgeführt): `cleared_by_itself`
+   → CANCELLED (der Beobachtungs-Endzustand, wie `_close` der Engine; nie gutgeschrieben, kein
+   Fehlschlag); `worse_without_action` → kein Zustandswechsel (PROPOSED → ESCALATED darf nur
+   ADMIN), aber Hold; alles andere ändert nichts. Ein nicht endgültiges Ergebnis gibt `None`;
+   ein manipuliertes oder ein anderer Ausgangszustand wird abgelehnt (`VerifyError`).
+6. Unterbrochen (Neustart in VERIFYING): ohne gespeicherte Momentaufnahme davor ist das
+   Urteil `unknown` und endgültig, nie wiederholt.
+
+**DECIDED (Paket H):**
+
+- Die fünf Klassen sind die des Modells; „von selbst behoben“ ist `resolved` + `no_write`,
+  keine sechste Klasse (das Modell bleibt unverändert).
+- Wartezeit 600 s und Höchstwartezeit 3600 s (Entwurf: zwei stabile Polls; die 600 s stehen
+  für „mindestens zwei Polls im Takt von 60 s bis 300 s“, eine echte Stabilität über zwei Polls
+  misst das Modul nicht).
+- Client-Toleranz 30 %, mindestens 2 (Entwurf: Funk-Clients zurück auf ≥ 70 %); nach dem Review
+  (P2-6): unter 7 Clients mehr als 1, und je Funkschnittstelle derselbe Maßstab; nach Review 2
+  (NEW-1): auf 0 erst ab 3 schlechter (1 oder 2 auf 0: nicht zu sagen), je Funkschnittstelle
+  nur, wenn auch die Gesamtzahl über ihre Toleranz fiel, ohne Schreiben nur Auskunft.
+- Fakten davor müssen in den 300 s vor dem Start gemessen sein (nicht nur „vor dem Start“), wie
+  die Momentaufnahme selbst (Review P1-1).
+- Der Beginn eines fehlgeschlagenen Polls kommt aus `coordinator._failure_since` (privat, nur
+  gelesen); fehlt er, ist der Ausfall nicht gemessen.
+- Dienste zählen nur mit `service_instances` desselben Polls als frisch (Router mit `rc/list`:
+  Dienste unbekannt).
+- Früher Verlust nur für Verwaltungsweg und WAN, nur nach 120 s Dauer und nicht im
+  angekündigten Ausfall der ausgeführten Aktion (Review 2, NEW-2).
+- „Beide Seiten schlecht“ haben nur Verwaltungsweg und WAN (seit Review 2; vorher auch
+  abhängige Router und andere Vorfälle); mit Schreiben `not_resolved`, ohne `unknown`; geprüft
+  nur, wenn der Vorfall gelöst ist.
+- Aus PROPOSED: `cleared_by_itself` → CANCELLED, `worse_without_action` → Hold ohne
+  Zustandswechsel. Aus VERIFYING ist `cleared_by_itself` nach einem **abgelehnten Aufruf einer
+  schreibenden Aktion** ein Fehlschlag (FAILED); eine **lesende** Aktion ist nie ein
+  Fehlschlag (Review 2, NEW-4).
+- Ein Wanduhrsprung erfasst auch eine HA-Pause zwischen den Momentaufnahmen (streng).
+- Nur Vorfälle `warning`/`critical` zählen als neue Störung (`info` ist Rauschen).
+- `quiet` zählt nur mit Log-Abdeckung als gemessen gelöst.
+- `escalate` nur bei `new_fault`; `not_resolved` und `partial` werden erst mit der
+  Höchstwartezeit endgültig.
+- Jeder Wächter gilt für jede Aktion (außer dem, den die Aktion selbst ersetzt).
+- Ein Neustart des Routers wird nur erkannt, wenn die Laufzeit zurückgeht (ein Router, der
+  zwischen den Momentaufnahmen neu startet und danach länger läuft als vorher, bleibt
+  unerkannt; bei 600–3600 s Abstand nur bei sehr kurzer Laufzeit davor möglich).
+- Funk → phy ist nicht zugeordnet; `radio_aps_present` zählt alle AP-Schnittstellen des
+  Routers.
+- „Von selbst behoben“ verlangt bekannte Wächter wie jedes `resolved` (streng; offene Frage
+  im Bericht des Pakets) und, seit dem Review, keinen Wächter, der auf beiden Seiten schlecht ist.
+  Die Client-Wächter zählen dabei ohne Schreiben nicht mit (Review 2, NEW-1a).
+- Beleg für die Dauer eines Verlusts ist nur der Beginn der Störung aus dem Gedächtnis, nicht
+  eine Zahl fehlgeschlagener Polls (der Poll-Abstand ist anpassbar, 60–300 s). Für den
+  Verwaltungsweg gilt die Dauerregel im frühen wie im endgültigen Vergleich; für WAN seit
+  Review 3 (P2-1) auch im endgültigen, aber nur mit bekanntem, brauchbarem `wan_down_s` (unter
+  120 s: `unknown`). Offen bleibt der Fall ohne `wan_down_s` (heute immer, der Sammler füllt
+  ihn noch nicht): dort zählt ein WAN-Verlust nach der Wartezeit ohne Dauerregel.
+
+**Offene Fragen (Review 2):**
+
+- QUESTION: Soll der Coordinator einen Zeitpunkt „WAN weg seit“ halten, damit `wan_down_s`
+  gemessen wird (früher WAN-Verlust, Dauerregel auch nach der Wartezeit)? | ja, im Paket der
+  Anbindung / nein, WAN-Verlust erst nach der Wartezeit | Empfehlung: ja, im Paket der Anbindung.
+- QUESTION: Braucht die Übergangstabelle einen Endzustand „fertig, nicht gelöst, kein
+  Fehlschlag“ für lesende Aktionen? | neuer Zustand in heal_model / RESOLVED mit `credited`
+  falsch wie jetzt | Empfehlung: RESOLVED wie jetzt, bis lesende Aktionen verdrahtet werden.
+- QUESTION: Soll `cannot_tell` nach einem ausgeführten Schreiben weiter als Fehlschlag zählen
+  (MANUAL_RECOVERY_REQUIRED)? | ja, sichere Seite / nein, nur Hold ohne Fehlschlag |
+  Empfehlung: ja, weil nach einem Schreiben „nicht zu sagen“ einen Menschen braucht.
+
 ## 8. Playbooks A–G
 
 Alle Playbooks arbeiten nur am **Wurzelvorfall** von Network Intelligence; ihre Leseschritte
@@ -1971,7 +2353,8 @@ die Sperre hat, wird abgelehnt (`router_locked`). Knöpfe und Schalter (später)
 mit `try_external_lock(router_id, source, ts)` (gibt die `lock_id` zurück oder `None`), geben sie
 mit `release_external_lock(router_id, lock_id)` frei und halten ihren Schreibzugriff mit
 `record_external_write()` fest (Router, Quelle, Ziel, Zeitpunkt, Audit-Kennung; die letzten
-200). Eine hängende Fremd-Sperre entfernt nur ein Administrator (Abschnitt 5.1).
+200). Eine hängende Fremd-Sperre entfernt nur ein Administrator (Abschnitt 5.1). Seit Paket K2
+tun die Knöpfe und Schalter genau das, über `heal_guard.py` (Abschnitt 10.3).
 
 ### 10.1 Richtlinie: Modus, Freigabe, Auto-Heal (`gate`, Paket D)
 
@@ -2120,7 +2503,167 @@ nur bis PROPOSED; Anbindung als eigenes Paket, Ausgänge mit I). Am Speicher aus
 Abklingzeit und das offene Ergebnis beim Buchen geändert (Review PR #77, Punkte 6–8, Minor 2).
 Paket X: der dauerhafte Schritt des Speichers lehnt während einer Flotten-Pause ab
 (`fleet_paused`, für jedes Risiko, wie `loop_verdict`), und eine Buchung über die Grenze
-verkürzt die Wartezeit nicht. Knöpfe und Schalter benutzen die Sperre noch nicht.
+verkürzt die Wartezeit nicht. Seit Paket K2 benutzen Knöpfe und Schalter die Sperre
+(Abschnitt 10.3).
+
+### 10.3 Knöpfe und Schalter: Sperre und Audit (Paket K2)
+
+Entscheidung des Eigentümers zu Q4: **„Sperre und Audit“**. Die vorhandenen Knöpfe und Schalter
+beachten die Router-Sperre und schreiben einen Audit-Eintrag; sonst arbeiten sie genau wie
+vorher. Code: `heal_guard.async_manual_action` (asynchroner Kontextmanager), benutzt in
+`button.py` und `switch.py`. `heal_store.py` und `heal_engine.py` sind unverändert; der Wächter
+nimmt nur ihre öffentliche Oberfläche (`async_get_self_healing`, `HealEngine.loaded`,
+`module_enabled()`, `router_id_for_entry()`, `store.loop.repair_active()`,
+`store.loop.lock_holder()`, `store.get()` mit `flags.interrupted`, `store.router_hold()`,
+`try_external_lock()`, `release_external_lock()`, `store.loop.release_lock()`,
+`record_external_write()`, `store.clock`), vom Core nur `enterprise_core.async_get_core`,
+`loaded`, `closed` und `manager.api(1)`. Er ruft keinen Router auf.
+
+**Welche Knöpfe und Schalter** (die Liste der Analyse, am Code geprüft, keine weiteren gefunden):
+
+| Entität | unique_id | Router-Aufruf (unverändert) | Aktion im Audit | Ziel | Quelle der Sperre |
+|---|---|---|---|---|---|
+| Knopf WLAN neu laden | `{entry}_reload_wifi` | `network reload` | `wifi.reload` | `wifi` | `button.reload_wifi` |
+| Knopf Neustart | `{entry}_reboot` | `system reboot` (SSH-Ausweg wie bisher) | `router.reboot` | `system` | `button.reboot` |
+| Knopf Dienst neu starten (dnsmasq, dropbear, firewall, network, uhttpd, wpad) | `{entry}_service_{name}_restart` | `rc init {name, restart}` | `service.restart` | Dienstname | `button.service_restart` |
+| Schalter Dienst an/aus (dieselben sechs) | `{entry}_service_{name}` | `rc init {name, start/stop}` | `service.start` / `service.stop` | Dienstname | `switch.service` |
+| Schalter WLAN je SSID an/aus | `{entry}_wifi_ssid_{section}` | `uci set` → `uci commit` → `network reload` (Auswege wie bisher) | `wifi.enable` / `wifi.disable` | `wifi` (nie SSID oder UCI-Abschnitt) | `switch.wifi` |
+
+Nicht dabei: der Knopf „Nach Updates suchen“ und der Wartungsschalter von Network Intelligence
+(kein Router-Aufruf). **DECIDED (Review PR #85): „Nach Updates suchen“ bleibt ohne Wächter.**
+Er lädt über SSH nur die Paketlisten neu (`apk update` / `opkg update`, ein Zwischenspeicher)
+und listet aktualisierbare Pakete; er startet, stoppt und lädt keinen Dienst, ändert weder
+UCI-Konfiguration noch WLAN oder Netz und berührt nichts, was eine Reparatur ändert oder
+prüft. Er hat schon eine eigene Sperre (`update_check_running`, einer zur Zeit) und darf bis
+180 s laufen (`UPDATE_CHECK_SSH_TIMEOUT`); die Router-Sperre so lange zu halten, hielte die
+Engine minutenlang ohne Grund draußen. Ein WLAN-Schalter ohne bekannten UCI-Abschnitt ruft den Router
+nicht auf (Warnung wie bisher) und läuft daher nicht über den Wächter.
+
+**Die fünf Fälle:**
+
+1. **Eine Aktion der Engine hält die Sperre** des Routers (`repair_active`) **und läuft
+   wirklich**: der Druck wird abgelehnt mit `HomeAssistantError` (`translation_key`
+   `repair_running`, Text in `strings.json`, `en.json`, `de.json`), die Oberfläche zeigt ihn.
+   Kein Router-Aufruf, auch kein Nachladen der Daten danach. Ein Audit-Eintrag mit Ergebnis
+   `refused_busy`. Die Sperre der Engine bleibt unberührt. **In 1.53.0 führt die Engine nie
+   aus; dieser Fall kann im Betrieb noch nicht eintreten.** Die Tests erreichen ihn mit einem
+   Stellvertreter: einem echten Speicher, dessen Aktion in EXECUTING steht.
+   **DECIDED (Review PR #85): eine unterbrochene Reparatur sperrt nicht.** Nach einem
+   HA-Neustart steht eine Aktion, die in EXECUTING, VERIFYING oder ROLLING_BACK war, in
+   VERIFYING mit `flags.interrupted` (Abschnitt 5), und der Speicher baut ihre Sperre der Engine
+   beim Laden neu auf; keine Engine führt sie aus. Ohne Ausnahme lehnte der Wächter dann jeden
+   Druck ab, auch den Neustart des Routers. Darum: gehört die Sperre der Engine einer Aktion mit
+   `flags.interrupted` (gelesen über `store.loop.lock_holder(rid).action_id` und
+   `store.get(...)`; nur der Neustart setzt diese Marke), läuft der Druck, ohne eigene Sperre
+   (`lock: none`, die Sperre der Engine bleibt), und das Audit sagt `interrupted_repair: true`.
+   Eine laufende Aktion ohne die Marke lehnt weiter ab. `heal_store.py` und `heal_engine.py`
+   sind dafür unverändert.
+2. **Router im Hold** (Abschnitt 5.1, etwa `outcome_unknown`): kein Hindernis, der Administrator
+   muss eingreifen können. Der Audit-Eintrag sagt `on_hold: true` und den Grund.
+3. **Sonst** läuft der Druck wie vorher und hält für seine Dauer die Router-Sperre
+   (`try_external_lock`, Halter `external`), damit die Engine nicht mittendrin beginnt (ihr
+   dauerhafter Schritt wird dann mit `router_locked` abgelehnt). Gleichzeitige Drücke auf
+   demselben Router teilen sich **eine** Sperre (Zähler im Arbeitsspeicher, `lock: joined`); der
+   letzte gibt sie frei. Freigegeben wird bei jedem Ausgang: Erfolg, abgelehnter Aufruf,
+   Ausnahme, Zeitüberschreitung, abgebrochene Aufgabe. Hat ein Administrator die Sperre
+   inzwischen entfernt (`admin_force_release_lock`), gibt der alte Druck nichts frei, was ihm
+   nicht gehört. Hält ein anderer externer Halter die Sperre, läuft der Druck ohne eigene Sperre
+   (`lock: none`); die Engine bleibt trotzdem draußen. Wirft die Freigabe
+   (`release_external_lock`), versucht der Wächter sie **einmal** neu; scheitert auch das, nimmt
+   er seine eigene Sperre selbst weg (`store.loop.release_lock(rid, lock_id)`, das nur die Sperre
+   mit genau dieser `lock_id` löst, nie eine fremde) und schreibt eine Warnung nur mit dem
+   Fehlertyp. Ein späterer Druck nimmt und gibt die Sperre wieder wie gewohnt. Danach hält der
+   Speicher den Schreibzugriff fest (`record_external_write`: Router, Quelle, Ziel, Zeit,
+   Audit-Kennung).
+4. **Ein Audit-Eintrag je Druck** über das Audit des Core: Typ `self_healing.manual.action`,
+   Quelle `self_healing`, `actor` aus dem Kontext des Dienstaufrufs (Benutzerkennung, Kontext-
+   und Eltern-Kennung; eine Automation ohne Benutzer heißt `automation`), `router_id` des Core,
+   `entry_id`, `result` `success`/`denied`/`failure`, `severity` `info`/`warning`. `data` enthält
+   genau: `action` (geschlossene Menge oben), `target` (Dienst aus `DEFAULT_SERVICES`, `wifi`,
+   `system`, sonst `other`), `result` (`ok`, `refused_busy`, `failed`), `on_hold`,
+   `hold_reason`, `lock` (`taken`, `joined`, `none`), `interrupted_repair` (wahr nur bei einer
+   unterbrochenen Reparatur, Fall 1). `is_admin` des Akteurs ist nur wahr, wenn die
+   Benutzersuche nach dem Aufruf rechtzeitig fertig wurde, sonst bleibt der Akteur
+   unbestätigt (Benutzer- und Kontext-Kennung stehen trotzdem drin). Nie Adressen, Hostnamen, SSIDs,
+   UCI-Abschnitte, Client-Namen oder Geheimnisse. `failed` heißt: der Aufruf warf, oder die api
+   meldete `False` (etwa `rc init` abgelehnt). Ohne `dedup_key`, also nie zusammengefasst.
+   **DECIDED (Review 2 von PR #85): Sicherheitsring.** Der Eintrag wird mit
+   `security_relevant=True` geschrieben und liegt im Sicherheitsring des Core (500 Einträge des
+   Core, `SECURITY_AUDIT_MAX_EVENTS`, dazu höchstens 500 Modul-Einträge,
+   `SECURITY_MODULE_MAX_EVENTS`, je Modul höchstens 100, `SECURITY_MODULE_QUOTA`). Im allgemeinen Ring teilte er sich den
+   Anteil des Moduls `self_healing` (100 Einträge, `AUDIT_MODULE_SHARE`) mit den
+   Observe-Einträgen von Paket K1 (`self_healing.action_proposed` usw.); ein voller Ring hätte
+   den ältesten Eintrag des Moduls verdrängt, also zuerst den Eintrag, wer „Neustart“ gedrückt
+   hat. K1 schreibt in den Sicherheitsring nur EXECUTING und ROLLING_BACK, die es in 1.53.0 nicht
+   gibt. Geprüft, dass die Marke sonst nichts auslöst: sie wählt nur den Ring
+   (`CoreEvent.audit_ring`) und zählt `security_relevant_module_events` (nur ein Zähler in den
+   Statistiken des Audits, niemand liest ihn). Kein Zuhörer des Core wertet sie aus: das
+   Security Center (`_on_core_event`) entscheidet nur nach dem Typ (Drift, kritische Änderung,
+   Sicherung, Router vergessen, Traffic-Hinweis) und überspringt alles andere, ebenso Time
+   Machine, Configuration Manager, Netzwerkdiagnose und WiFi RF; das Logbuch zeigt jeden
+   Core-Eintrag gleich; keine Benachrichtigung und kein Repair-Eintrag hängt am Audit. Lesen
+   dürfen beide Ringe dieselben (Time Machine liest beide nur für Administratoren). Ein Druck
+   erzeugt also keinen Befund, keinen Alarm und keine Benachrichtigung. Ein Test füllt nach
+   einem Druck den Ring mit 5000 Einträgen `self_healing.action_proposed` des Moduls
+   `self_healing`; der Eintrag des Drucks bleibt.
+5. **Modul aus** (kein laufendes Engine-Objekt, Engine nicht geladen, Schalter in den
+   Einstellungen aus, Engine geschlossen) oder Router der Engine unbekannt: keine Sperre, keine
+   Ablehnung. **„Genau wie main“ heißt hier: dieselben Router-Aufrufe in derselben Reihenfolge,
+   dasselbe Ergebnis, dieselbe Entität** (unique_id, Name, Verfügbarkeit) – **nicht** dasselbe
+   Audit. Läuft der Core, wird auch mit ausgeschaltetem Modul ein Audit-Eintrag geschrieben
+   (`lock: none`); main schrieb keinen. Ohne geladenen Core wird das Audit still übersprungen.
+   Ein Fehler im Audit (Core nicht geladen, `emit` wirft, Präfix abgelehnt, Benutzersuche
+   langsam) lässt den Druck nie scheitern. Ein Fehler im Wächter selbst fällt auf das Verhalten
+   von vorher zurück (keine Sperre, keine Ablehnung, Warnung im Log; eine schon genommene Sperre
+   gibt er sofort zurück); abgelehnt wird nur, wenn eine laufende Aktion der Engine wirklich
+   gesehen wurde.
+
+**Kein Warten vor dem Router-Aufruf (Review PR #85).** Vor dem Aufruf wird nichts erwartet:
+Prüfung und Sperre sind synchron. Der Core wird nur benutzt, wenn er schon geladen ist
+(`async_get_core`, `loaded`, nicht `closed`); der Wächter lädt ihn nie, wartet nie auf ihn und
+bricht sein Laden nie ab. Core und Akteur werden erst **nach** dem Aufruf bestimmt, die Sperre
+ist dann schon frei: die Kontext-Kennungen sind sofort da, nur die Benutzersuche
+(`hass.auth.async_get_user`, nur mit Core und nur mit Benutzer) darf warten, höchstens
+`AUDIT_LOOKUP_TIMEOUT_S` = 2 s. Nach einer Ausnahme gilt dasselbe; nach einer Ablehnung und
+nach einem Abbruch wird nicht gesucht (Review 2 von PR #85: die Fehlermeldung „Reparatur
+läuft“ erreicht den Benutzer sofort statt bis zu 2 s später; der Eintrag nennt Benutzer- und
+Kontext-Kennung, `is_admin` bleibt unbestätigt). Wird der Druck während der Suche abgebrochen, wird der
+Eintrag trotzdem geschrieben (unbestätigter Akteur) und der Abbruch weitergegeben. Das Nachladen
+der Daten (`async_request_refresh`) läuft wie auf main nach dem Aufruf, außerhalb der Sperre.
+Ein Test hält fest, dass der Router-Aufruf mit nicht geladenem Core und mit hängender
+Benutzersuche nach weniger als 50 ms beginnt (vorher bis zu 2 × 2 s).
+
+Prüfung und Sperre sind **ein Schritt ohne `await`** dazwischen: die Engine kann die Sperre nicht
+zwischen „frei?“ und „nehmen“ greifen. Die Reihenfolge der Router-Aufrufe ändert sich nicht;
+der Test `tests/test_heal_guard_buttons_v1530.py` hält sie für jeden Knopf und Schalter gegen die
+aufgezeichnete Liste von main (1.52.3) fest, ohne `hass`, mit Core und mit Core und Engine.
+Keine unique_id, kein Name und keine Verfügbarkeit einer Entität ändert sich.
+
+**Audit-Präfix:** `self_healing.manual.` wird beim ersten Eintrag eines Core von `heal_guard`
+registriert (Modul `self_healing`), weil die Präfix-Konstanten des Core in `core_models.py`
+liegen und Paket K sie dort anlegt. **DECIDED (K2):** eigener, engerer Präfix, damit er sich mit
+einem späteren `self_healing.` desselben Moduls verträgt (eigener Entferner, keine
+Überschneidung; ein Test registriert `self_healing.` vorher). Paket K muss die Konstanten
+`AUDIT_MODULE`, `AUDIT_PREFIX`, `EVENT_MANUAL_ACTION` aus `heal_guard.py` übernehmen oder
+angleichen, und Time Machine ordnet `self_healing.` noch keinem Reiter zu. **Seit K1:**
+`heal_journal.MODULE` ist `AUDIT_MODULE`, `AUDIT_PREFIX` liegt unter `heal_journal.EVENT_PREFIX`,
+`EVENT_MANUAL_ACTION` ist kein Typ des Journals (Test `test_k2_manual_actions_share_the_module_and_coexist`
+liest die Konstanten aus `heal_guard.py`), und Time Machine zeigt `self_healing.` als Audit
+(Abschnitt 12.2).
+
+**Stand heute:** gebaut und getestet (Paket K2). Nicht geprüft: in einer laufenden HA-Instanz
+(der Kontext kommt dort von `entity_service_call`, der `Entity.async_set_context` aufruft; am
+Quelltext von HA 2026.2 und 2026.11 gelesen), auf Routern.
+
+**Offen:**
+
+- „Unterbrochen“ erkennt der Wächter nur an der Marke `flags.interrupted` des Datensatzes
+  selbst. Prüft ein späteres Paket eine unterbrochene Aktion erneut, während es die Sperre
+  hält, laufen Drücke während dieser Prüfung durch.
+- Im Sicherheitsring teilen sich die Einträge der Drücke die 100 Plätze des Moduls
+  `self_healing` mit den Einträgen von K1 für EXECUTING und ROLLING_BACK, sobald die Engine
+  ausführt (ab 1.54.0). **Entscheidung des Eigentümers (K1-7):** in 1.54.0 bekommen die
+  Drücke einen eigenen Modulnamen im Audit; bis dahin bleibt es wie gebaut.
 
 ## 11. HTTP-API, Entitäten, Ereignisse, Dienste
 
@@ -2338,7 +2881,10 @@ KI-Berater nicht. In `core_models.py` ändern sich nur `AUDIT_MAX_EVENTS` und
   dann 5000 Einträge von K1 auf vollem Ring – der manuelle Eintrag, die 400 des Core und die 100
   jedes anderen Moduls bleiben. **Grenze:** ab dem Schreib-Release schreibt auch K1
   sicherheitsrelevante Einträge (EXECUTING, ROLLING_BACK) unter demselben Modul; sie teilen sich
-  dann im Sicherheitsring dessen Quote von 100 mit K2 (QUESTION K1-7).
+  dann im Sicherheitsring dessen Quote von 100 mit K2 (K1-7: entschieden, in 1.54.0 bekommen
+  die Drücke einen eigenen Modulnamen). Seit dem Merge von K2 läuft der Druck in diesem Test
+  über K2s echten Weg (`heal_guard.async_manual_action`), die Flut über echte Einträge des
+  Journals (`self_healing.action_proposed`, `…_cancelled`).
 
 ### 12.2 Time Machine
 
@@ -2363,6 +2909,8 @@ weder verstecken noch erfinden.
 
 - Gezählt werden Erkennungen mit Status `open` oder `confirmed`, jede Schwere, am Router **und
   alle ohne Router** (Flotte); dieselbe Zählung wie `heal_preflight`, nie lockerer.
+  **Entscheidung des Eigentümers (K1-6):** in 1.54.0 sperren nur Erkennungen ab Schwere
+  `warning`; bis dahin sperrt jede Erkennung, wie gebaut.
 - Mehr als 0 → **Not Safe**; der Datensatz bleibt eine Empfehlung (RECOMMENDED, READ_ONLY).
 - **Security Center aus**, nicht geladen, nicht bereit, keine lesbare Liste, eine unlesbare
   Erkennung, ein Fehler beim Import oder Lesen → **unbekannt** (`None`, nie 0). Unbekannt zählt
@@ -2379,7 +2927,99 @@ Sicherungsverweis oder „nicht nötig: keine Konfigurationsänderung“, Risiko
 nachher, Rollback-Aussage), Freigabe-Ablauf (Knöpfe nur für verfügbare Aktionen) und Verlauf.
 Andere Benutzer sehen eine maskierte Kurzfassung ohne Knöpfe.
 
-**Stand heute:** nichts davon gebaut; Frontend und `_PANEL_VERSION` unverändert.
+**Stand heute (Paket J):** der Tab „Self-Healing“ unter Enterprise (Reihenfolge 35, nach
+Netzwerkdiagnose, vor WiFi Intelligence), **nur lesend**. Er ruft ausschließlich die fünf
+GET-Routen aus Abschnitt 11 auf und hat keinen Knopf, der etwas ändert (kein Freigeben,
+Ausführen, Aufheben, Pausieren, kein Moduswechsel); Freigabe-Ablauf und Warteschlange mit
+Knöpfen kommen erst mit einem Schreibweg. Code in
+`frontend/topology/src/enterprise/selfhealing/`, `_PANEL_VERSION` `20261127-selfhealing1`.
+
+Von oben nach unten:
+
+- **Hinweis, immer oben** (auch beim Laden, bei Fehlern und ausgeschaltet): „Nur beobachten –
+  diese Version ändert nie etwas an einem Router.“ Meldet der Server je etwas anderes als
+  `observe_only` und `write_path: false`, steht das darunter.
+- **Übersicht:** Kacheln aus `counts.by_state` (offen, laufend, wartende Freigaben, erfolgreich,
+  fehlgeschlagen, ohne Aktion abgeschlossen), letzte Aktivität, Zahl der Datensätze und Router,
+  wartende Vorfälle, die Zeile zum automatischen Rollback. Die Kachel „Blockierte riskante
+  Aktionen“ steht auf „unbekannt“ mit Grund: keine Route liefert diese Zahl.
+- **Router und Modus:** Flotten-Pause und Flotten-Hold mit Grund und Restzeit; je Router
+  eingestellter und geltender Modus (mit dem Grund, den der Server erkennen lässt), Hold mit
+  Grund und Ende, geladen, offene Datensätze. Router heißen wie in den anderen Tabs „Router
+  xxxxxx“ (die Routen senden nur `rtr_`-Kennungen).
+- **Datensätze:** alle Datensätze (höchstens 200, neueste zuerst; Hinweis, wenn es mehr gibt),
+  Filter Alle/Offen/Abgeschlossen und Router im Browser. Je Zeile Zeit, Zustand, Vorfallart,
+  Router, Ursache, Entscheidung, Aktion und Risikoklasse.
+- **Ein Datensatz** (aufgeklappt unter seiner Zeile, lädt `actions/{id}` und
+  `plans?action_id=`): Vorfall und Ursache, Entscheidung mit Beiträgen zur Konfidenz,
+  Erklärung der Richtlinie (Ergebnis, Gründe, Risiko, Auswirkung, Wiederherstellung, Erlaubnis
+  des Gates, unbekannte Fakten), der Kandidat mit dem Etikett **„Kandidat – nicht ausgeführt“**
+  (oder der Satz, dass der Server keinen nennt – im Live-Betrieb von 1.53.0 der Normalfall),
+  „Was würde blockieren“ (Blocker des Plans und gespeicherte Vorabprüfungen), Zähler
+  (Wiederöffnungen, Ausführungsversuche, frühere Versuche laut Richtlinie, Schritte im
+  Verlauf), der Verlauf und die übrigen Felder (Freigabe, Sicherung, Rollback, Nachprüfung,
+  Bauteile).
+- **Einstellungen (nur Anzeige):** Schalter, Modul im Speicher, Grenzen und Aufbewahrung.
+
+Regeln: Was der Server nicht oder nicht als Code sendet, steht als „unbekannt“ (nie 0, „nein“
+oder grün). Ein fehlgeschlagener Abruf zeigt einen Fehler mit „Erneut versuchen“. Scheitert ein
+späteres Aktualisieren, bleibt die frühere Antwort sichtbar, aber gestrichelt gerahmt und mit
+„Veraltet – Aktualisieren fehlgeschlagen (Grund). Die Werte unten sind vom <Stand> und können
+veraltet sein.“ – je Teil (Übersicht mit Routern, Liste, Einstellungen, offener Datensatz).
+„Noch nichts beobachtet“ ist ein eigener, freundlicher Zustand, aber nur bei `total: 0` und
+leerer Liste.
+
+Nie ein ruhiger Zustand aus einer kaputten, unvollständigen oder alten Antwort:
+
+- Eine 2xx-Antwort ohne JSON oder in falscher Form (Übersicht ohne `status`/`counts`, `actions`
+  oder `plans` keine Liste, `settings` kein Objekt, ein Datensatz ohne gültige `action_id` oder
+  mit fremder Kennung) ist ein Fehler `invalid_body` („Die Antwort … war nicht lesbar“), keine
+  leere Antwort.
+- Zeilen der Liste ohne gültige Kennung zählt der Tab („n Datensätze nicht lesbar“); passt
+  `total` nicht zu den gelieferten Zeilen oder fehlt es, steht das da.
+- Fehlt ein Schlüssel ganz (Sperre des Routers, Playbook, Sicherung, Nachprüfung, geplante
+  Änderung, Bauteile), heißt es „unbekannt“; „keine“ nur, wenn der Server ausdrücklich `null`
+  oder eine leere Liste sendet.
+- Liefert `plans` für den Datensatz keinen Plan, heißt es „kein Plan in der Antwort“ (nicht
+  „kein Kandidat“); „kein Kandidat“ nur, wenn ein Plan mit Erklärung keinen nennt.
+- Ein unbekannter `status` der Übersicht und unbekannte Zustände in `counts.by_state` stehen roh
+  mit ihrer Zahl da. Fehlt einem Administrator die Router-Liste, steht genau das da (nicht „nur
+  für Administratoren“).
+- Jeder Modus außer Beobachten trägt den Zusatz „In dieser Version wird trotzdem nichts
+  ausgeführt.“; eine Sperre mit Grund „Ausgang einer Aktion unbekannt“ oder „eskaliert“ den
+  Satz, dass diese Version keine Aktion ausgeführt hat und die Sperre aus dem gespeicherten
+  Zustand stammt.
+
+Abruf: ein Ladevorgang zur Zeit mit einem `AbortController` (`shLoader.ts`); ein Abruf alle
+60 s startet nicht, solange einer läuft; „Aktualisieren“ oder ein neuer Datensatz bricht den
+laufenden ab, Verlassen des Tabs bricht ab und meldet nichts mehr. Jede Anfrage endet nach
+30 s (`timeout`) – kein anderer Tab hat eine Frist, 30 s ist eine eigene Entscheidung. Modul aus (`module_disabled`), 503 `not_running` und 404 ohne
+Route zeigen den Kasten „ausgeschaltet“ mit dem Weg zum Schalter. Nicht-Administratoren sehen
+nur die Übersicht der Zahlen (der Tab fragt für sie keine andere Route an); 403 heißt „Nur für
+Administratoren“. Alle Gründe kommen aus **einer** Tabelle im Frontend (`shTexts.ts`, Kopie
+von `heal_policy.REASON_TEXT_DE` plus Blocker-, Verlaufs-, Hold- und Pausengründe; ein Test
+vergleicht sie mit den Python-Quellen); ein unbekannter Code wird roh gezeigt. Die Texte
+`texts_de` des Servers nutzt der Tab nicht. Abruf beim Öffnen, mit „Aktualisieren“ und danach
+höchstens alle 60 s, nur solange die Seite sichtbar ist; ein anderer Tab ist nicht eingehängt
+und fragt nichts. Das Panel ist nur dunkel; ein helles Design gibt es nicht.
+
+**Bekannte Lücken der lesenden Routen** (der Tab zeigt sie als „unbekannt“ oder gar nicht;
+geplant für ein späteres Paket): Anzeigenamen der Router, Zahl blockierter riskanter
+Aktionen, Versuche je Router in 24 h, Restzeit der Abklingzeit, ein Verlauf mit eigenen
+Filtern über alle Datensätze.
+
+Nur lesend ist dreifach geprüft: jede Anfrage ist GET ohne Rumpf; jedes anklickbare Element
+aller gerenderten Zustände steht auf einer festen Liste (Aktualisieren, Erneut versuchen,
+Details anzeigen/schließen, die drei Filter und die Router-Auswahl); die mitgenutzten Module
+(`wifiLogic.ts`, `utils/format.ts`, `registry.ts`) nennen keine schreibende Methode und keinen
+Netzaufruf; im gebauten Bundle stehen genau so viele `"POST"`/`"PUT"`/`"DELETE"`/`"PATCH"` wie
+auf `main` vor dem Tab (12/0/0/0), dazu zwei `"GET"` des Tabs (`shBundle.test.mjs`).
+
+Die Beispielantworten der Frontend-Tests (`shFixture.json`) erzeugt und prüft
+`tests/test_sh_panel_fixture_v1530.py` aus den echten Routen gegen eine Test-Engine
+(`SH_WRITE_FIXTURE=1` erzeugt sie neu). Die Konfidenz eines Datensatzes ist die seiner
+Entscheidung; die Erklärung in `plans` bewertet mit den Fakten von jetzt und kann davon
+abweichen – der Tab beschriftet beides so.
 
 ## 14. Bedrohungsmodell
 
@@ -2401,8 +3041,9 @@ Andere Benutzer sehen eine maskierte Kurzfassung ohne Knöpfe.
 | Erzwungene Störungen (DNS absichtlich kaputt) | höchstens 2 Versuche in 24 h, Regel „Ursache außerhalb“ | **teilweise**: die Richtlinie sperrt einen Dienst-Neustart bei `cause_outside_router` (sicher außerhalb: Not Safe, unbekannt: Insufficient Evidence); Paket F füllt den Fakt aus den Beweisdaten (Abschnitt 8.4, A) und schlägt bei True nie einen Neustart vor; aufgerufen wird es noch nicht |
 | Eingeschleuste Parameter | geschlossener Katalog, geprüfte Parameter, nie SSH für Schreibzugriffe | **teilweise**: das Modell nimmt nur kurze Wörter, Zahlen und Wahrheitswerte und lehnt geheime Schlüsselnamen und schlüsselartige Werte ab; der Katalog (Paket D) nimmt nur genaue `str` aus geschlossenen Mengen, keine Unterklassen, keine Zusatzschlüssel, und wiederholt abgelehnte Werte nie; nie-Familien (Client, Firewall, VLAN, Management, Routing, Firmware, `network`, `wpad`, UCI, Shell) stehen nicht im Katalog. Kein Schreibweg vorhanden |
 | HA startet mitten in einer Aktion neu | Schreiben vor dem Handeln, „unbekannt“, nie wiederholen | **gebaut**: Rücklesen, Neustartregel, Tests 22 |
-| Router verloren mitten in der Aktion | `inconclusive` → VERIFYING → MANUAL_RECOVERY_REQUIRED, kein Wiederholen | Übergänge vorhanden |
-| Umgehung über vorhandene Knöpfe und Schalter | Sperre beachten, Audit | Sperre und Fremd-Schreibzugriff als Daten vorhanden, noch nicht benutzt |
+| Router verloren mitten in der Aktion | `inconclusive` → VERIFYING → MANUAL_RECOVERY_REQUIRED, kein Wiederholen | Übergänge vorhanden; seit Paket H ist ein verlorener Verwaltungsweg in der Prüfung `new_fault` (eskalieren), ein `inconclusive` wird nie gutgeschrieben (Abschnitt 7.3) |
+| Erfolg ohne Beweis gemeldet (fehlende, veraltete oder unbekannte Daten nach der Aktion; Vorfall „gelöst“ nur weil still oder ohne Daten; Störung, die von selbst verging, der Aktion zugeschrieben; Neustart des Routers während der Aktion) | Unbekanntes ist nie Erfolg, jede gemessene Verschlechterung gewinnt, `resolved` nur bei gemessener Lösung nach dem Start und gesehener Wirkung, Zuordnung nur bei `ok`; Wartezeiten auf der Sicherheitsuhr; Bindung an Aktion und Momentaufnahmen | **gebaut** als Logik (Paket H, Abschnitt 7.3); noch nicht aufgerufen; eine in sich stimmige Fälschung aller Felder wird nicht erkannt |
+| Umgehung über vorhandene Knöpfe und Schalter | Sperre beachten, Audit | **gebaut** (Paket K2, Abschnitt 10.3): abgelehnt, solange eine laufende Aktion der Engine die Sperre hält (eine nach einem Neustart unterbrochene nicht); sonst Sperre für die Dauer des Drucks und ein Audit-Eintrag; nur-Administrator bleibt offen (Q4 c) |
 | Geheimnisse oder Adressen in Logs, Audit, Speicher | nur Kennungen, Zähler, Codes | **gebaut** für Speicher, Audit und Bus-Ereignis (feste Schlüssellisten, Test mit der Maskierung des Core, Test ohne Adresse, Titel oder Geheimnis in den Nutzdaten) |
 | Flut von Bus-Ereignissen treibt Automationen | höchstens 30 Ereignisse in 60 s, nur eigene Übergänge, nie ein Ereignis von außen weiter | **gebaut** (K1, Abschnitt 11.2) |
 | Security Center aus oder nicht bereit gilt als „keine Erkennung“ | Fakt der Engine, unbekannt statt 0, unbekannt sperrt jedes Schreiben, Flotten-Erkennungen zählen für jeden Router | **gebaut** (K1, Abschnitt 12.3) |
@@ -2420,11 +3061,11 @@ Andere Benutzer sehen eine maskierte Kurzfassung ohne Knöpfe.
 | **F** | Playbooks A–G als Daten (`heal_playbooks.py`): Register, Matcher, Analyse je Playbook, Nie-Regeln, deutsche Texte; **füllt `IncidentFacts.cause_outside_router`** (True/False/None je Playbook, Abschnitt 8.4; Playbook A: kein DNS-Neustart, wenn die Ursache klar außerhalb des Routers liegt). Reine Logik; die Engine ruft es noch nicht auf (Anbindung über die Faktenquelle `HealFactsProvider`, Abschnitt 2.1), die Beweisdaten füllt die Anbindung | **gebaut** (PR #79) |
 | **X** | Richtlinie in der Engine: `PolicyDecider` über `gate`, Fakten der Engine, Naht `HealFactsProvider` für E/F, Modus der Richtlinie in Engine, Routen und Diagnose, Klammer nur noch für Schreibendes, Erklärung in `plans`; Flotten-Pause im dauerhaften Schritt; Review-Punkte a–k | **gebaut** (PR #81) |
 | **G** | Anbindung Configuration Manager (`heal_config_link.py`, Abschnitt 7.2): Versionsindex und Vergleich gespeicherter Versionen → Fakten für Playbook F (Sicherungsverweis, Drift-Plan) und Vorabprüfungen; kein Probelauf (er spricht mit dem Router), keine Verdrahtung in die Engine | **gebaut** (PR #82) |
-| H | Prüfung und die fünf Ergebnisklassen | offen |
+| **H** | Prüfung nach der Reparatur (`heal_verify.py`, Abschnitt 7.3): die fünf Klassen aus zwei Momentaufnahmen, Kriterien je Aktion, zehn Wächter (Clients auch je Funkschnittstelle), „von selbst behoben“, Alter jedes Fakts, 300 s Haltezeit der Lösung, früher Verlust von Verwaltungsweg und WAN, Zielzustand nach `verdict_key` (`planned_end`), Wartezeit 600 s und Höchstwartezeit 3600 s auf der Sicherheitsuhr, Bindung, Sammler nur aus dem Speicher. Reine Logik, nicht angebunden: **I/C2 muss** die Momentaufnahme davor, `attribution`, `final`, `escalate`, `credited_to_action`, `verdict_key`, `binding` und die Sicherheitszeiten `started_at`/`judged_at` speichern (das Modell hat dafür keine Felder), die Sicherheitszeit des Aufrufendes mitgeben und die Prüfung in VERIFYING aufrufen (Ablauf in 7.3) | **gebaut** (PR #83) |
 | I | Eskalation, Schutzschalter, Flotten-Pause, Rollback-Zustände (nur Modell); die Entscheidungen dazu liefert Paket D (`record_outcome`, `outcome_event_for`), I muss sie nach jedem Ausgang aufrufen und das Ergebnis speichern; **der Schutzschalter muss bei ROLLED_BACK öffnen** – die Kante ROLLED_BACK → ESCALATED des Entwurfs gibt es nicht mehr (Abschnitt 4), über sie geht es also nicht; **der Schutzschalter muss auch öffnen, wenn ein Ausgang unbekannt ist** (`outcome_unknown`, `outcome_escalated`, `stuck_released`): hebt ein Administrator heute den Hold auf (`release_hold`), kann dieselbe Aktion noch einmal laufen, sobald ihre Abklingzeit vorbei ist (Review 2, im Test des Reviewers belegt) | offen |
+| **J** | Tab „Self-Healing“ im Panel (Abschnitt 13): nur lesend, nur die fünf GET-Routen, kein Knopf, der etwas ändert; Freigabe-Ablauf erst mit C2 | **gebaut** (PR #84) |
+| **K2** | vorhandene Knöpfe und Schalter beachten die Router-Sperre und schreiben ein Audit (`heal_guard.py`, Abschnitt 10.3) | **gebaut** (PR #85); K1 ist darauf abgestimmt (Abschnitt 12.1) |
 | **K1** | Entitäten, Ereignis, Audit-Präfix und Pflichttypen, Time Machine über das Audit, Security-Veto, unique_id-Snapshot (Abschnitte 11.1, 11.2, 12) | **dieser Stand** (Branch `feature/self-healing-k1`) |
-| K2 | vorhandene Knöpfe und Schalter: Sperre und Audit `self_healing.manual.action` (`heal_guard.py`) | parallel (PR #85); K1 ist darauf abgestimmt (Abschnitt 12.1) |
-| J | Tab im Dashboard | offen |
 | C2 | Schreibweg (`restart_service_typed`, Executor, Freigabe-Routen, Ausführen mit Idempotenz) | **1.54.0** |
 
 | L | Gesamttests, Leistung, Sicherheitsprüfung, Doku | offen |
@@ -2455,7 +3096,7 @@ Hold.
 | Q1 | Schreibweg in Phase 7? | **entschieden:** 1.53.0 nur Observe, schreiben ab 1.54.0 |
 | Q2 | Standard nach dem Update | **entschieden:** an, jeder Router in Observe; Auto-Heal nie voreingestellt, Allowlist leer |
 | Q3 | Router-Rechte für `rc init` | offen (Empfehlung des Entwurfs: Root-Anmeldung dokumentieren, später ein eigener rpcd-Benutzer) |
-| Q4 | vorhandene Knöpfe und Schalter | **teilweise:** Sperre je Router und Erfassen von Schreibzugriffen außerhalb der Engine sind im Modell; ob Knöpfe und Schalter sie benutzen und ob sie nur für Administratoren werden, ist offen |
+| Q4 | vorhandene Knöpfe und Schalter | **entschieden (b), gebaut mit K2:** „Sperre und Audit“ (Abschnitt 10.3); ob sie nur für Administratoren werden (c), ist offen |
 | Q5 | Funk-Neustart | **offen, vorläufig streng** (Voreinstellung aus dem Auftrag zu Paket D, der Eigentümer hat noch nicht geantwortet): modelliert und gesperrt; nur `service.restart` (dnsmasq, odhcpd, Risiko 2, nur mit Freigabe) ist für das erste Schreib-Release vorgesehen |
 | Q6 | Router-Neustart als Aktion | **offen, vorläufig streng** (Voreinstellung aus dem Auftrag zu Paket D, der Eigentümer hat noch nicht geantwortet): modelliert und gesperrt, ebenso Wiederherstellen und Schnittstelle ab/an; der vorhandene Knopf bleibt |
 | Q7 | Was Auto-Heal enthalten darf | **offen, vorläufig streng** (Voreinstellung aus dem Auftrag zu Paket D, der Eigentümer hat noch nicht geantwortet): nur Risiko ≤ 1; Risiko 3 erlaubt kein allgemeiner Schalter; unbewertetes Risiko zählt als HOCH |
@@ -2466,8 +3107,8 @@ Hold.
 | K1-3 | Audit-Präfix: `self_healing.` oder `rem_` | **entschieden (Koordinator):** Modulname `self_healing`, Präfix `self_healing.`; `rem_` ist nur die Kennung der Datensätze und nirgends ein Audit-Präfix; `self_healing.manual.` gehört K2 |
 | K1-4 | `self_healing` in `core_models.MODULE_EVENT_PREFIXES` aufnehmen | offen (Empfehlung: nach dem Merge von K1 und K2 mit `self_healing.`; K2s `self_healing.manual.` liegt darunter und bliebe erlaubt; heute registriert die Engine das Präfix beim Binden wie die Time Machine) |
 | K1-5 | Zähler `evicted_terminal` speichern, damit die 30-Tage-Zähler nach einem Neustart eine Verdrängung erkennen (Review PR #86, P3-7) | offen, **bewusst verschoben** (der Speicher darf sich in K1 nicht ändern; Empfehlung: im nächsten Paket, das `heal_store.py` ändern darf) |
-| K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | offen, an den Eigentümer für 1.54.0 (gebaut ist „jede Schwere“, die strenge Lesart; in 1.53.0 sperrt es nichts, weil nichts schreibt) |
-| K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | offen (Empfehlung: vor 1.54.0 entscheiden, etwa eigener Modulname für K2 oder K1 oder eine größere Quote) |
+| K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | **entschieden (Eigentümer), für 1.54.0:** das Veto sperrt Schreiben ab Schwere `warning`; bis dahin sperrt jede Erkennung, wie gebaut (in 1.53.0 sperrt es nichts, weil nichts schreibt). Nur Text, kein Code in K1 |
+| K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | **entschieden (Eigentümer), für 1.54.0:** die manuellen Drücke bekommen einen eigenen Modulnamen im Audit (eigene Quote von 100 im Sicherheitsring und eigener Anteil im allgemeinen Ring); bis dahin wie gebaut. Nur Text, kein Code in K1 |
 
 ## 17. Tests und was nicht geprüft ist
 
@@ -2879,6 +3520,72 @@ so funktionieren, wie der Katalog sie benennt; die deutschen Texte in einer Ober
   angepasst, darunter die, die `no_change_seen` wieder zu `false` macht – im Fakt und beim
   leeren Vergleich –, und vier neue: Grund, Anzeige-Flag, `to_dict`, `missing` im Docstring),
   alle scheitern.
+- `tests/test_heal_verify_v1530.py` (Paket H, 465 Tests nach dem zweiten Review von PR #83): Auftragstests 15 (fehlgeschlagene
+  Reparatur: `partial` und `not_resolved`), 16 (erfolgreiche Prüfung), 17 (fehlgeschlagene
+  Prüfung), 21 (Verwaltungsweg verloren: `new_fault`, auch ohne Aktion) und 23 (Neustart des
+  Routers während der Aktion: `new_fault`; beim geplanten Neustart die Wirkung); jede der fünf
+  Klassen; „von selbst behoben“ für jede Aktion ohne Schreiben und als einziges gutes Ergebnis
+  in 1.53.0; „unbekannt ist nie Erfolg“ für **jedes** Kriterium, jede Aktion und beide Seiten
+  (wörtliche Liste, welcher Fakt welches Kriterium speist) und für jeden Fakt; jeder Wächter
+  einzeln schlechter (gewinnt auch gegen Unbekanntes); Grenzen der Client-Toleranz, des WAN
+  und des Vorfalls (17 Fälle); alle Zeitgrenzen und ein Wanduhrsprung über `SafetyClock`;
+  Bindung (`valid`, `other_action`, `other_snapshot`, `tampered` für jedes abgeleitete Feld,
+  jede Eingabe, einen geteilten `Fact`, eine Konstante) und die bekannte Grenze der stimmigen
+  Fälschung; genaue Typen und Schranken; keine Namen und Adressen im Ergebnis; 32 000
+  Zufallsfälle gegen ein eigenes Orakel aus den Eingaben für **jede** der acht Aktionen, mit
+  zufälligen Altern der Fakten, frühen Verlusten, Wanduhrsprüngen und Haltezeiten (jede Klasse,
+  die eine Aktion erreichen kann, wird erreicht); „unbekannt ist nie Erfolg“ auch für zu alte
+  Fakten und Fakten unbekannten Alters; je ein Test pro Review-Punkt (P1-1 bis P3-10), der auf
+  dem Stand 6d6e277 scheitert, außer den Grenztests für die acht Überlebenden des Reviewers,
+  die auf dem alten Code schon gelten und die Mutationen töten;
+  geschlossene Mengen und Konstanten als wörtliche Listen; Reinheit per AST. Der Sammler:
+  jeder Grund für unbekannt, kaputte Quellen ohne Ausnahme, und mit dem echten api und
+  Coordinator aus `tests/full_router_kit.py` nach zwei Polls **null zusätzliche
+  Router-Aufrufe** (Aufrufliste gleich, kein Refresh) bis zum Ergebnis „von selbst behoben“.
+- **Mutationsprüfung Paket H:** 78 gezielte Lockerungen an `heal_verify.py` (Reihenfolge der
+  Klassen, Torprüfung und beide Zeitkonstanten, jede Regel des Vorfalls, jeder Wächter, Ziele
+  und Wirkungen, Zuordnung, Bindung, Sammler) auf grüner Grundlinie. Im ersten Lauf überlebten
+  fünf (und eine passte nicht, falsche Einrückung im Skript): `partial` zu früh endgültig, ein
+  vorher fehlender Zieldienst als gehalten, Bindung ohne Parameter, Bindung ohne Wartezeit,
+  und „gehalten zählt als gelöst“ für das Hauptkriterium. Für die ersten vier kam je ein Test
+  dazu; im zweiten Lauf ließen 77 der 78 mindestens einen Test scheitern. Die letzte ist
+  gleichwertig: das Hauptkriterium ist nie `held` (es hat sich geändert oder nicht; der
+  Zufallstest hält das fest).
+- **Mutationsprüfung nach dem Review von PR #83** (grüne Grundlinie, 424 Tests): die 60
+  Mutationen des Reviewers: 50 passen auf den neuen Code und scheitern alle, darunter seine
+  acht Überlebenden G7, T2, R1, R3, R4, X3 und S8; die zehn, deren Code sich geändert hat
+  (G4, G6, C2, C3, P3, P7, U1, U2, S10, S12), liefen als elf angepasste Mutationen mit gleicher
+  Absicht und scheitern alle (U1 eingeschlossen). Neu: 55 Mutationen, mindestens eine je
+  geänderter Regel (Alter beider Seiten, unbekanntes und negatives Alter, Beginn des
+  Poll-Ausfalls, Frische der Dienste, jede strenge Zeile, Haltezeit, `planned_end`,
+  Wanduhr, Client-Regel und Funkwächter, früher Verlust, beide Seiten schlecht, Zukunft nicht
+  endgültig, quittierte Vorfälle, `None` beim Schreiben, genaue Typen); 54 scheitern (drei erst
+  nach je einem weiteren Test), eine ist gleichwertig: `call_result` aus der Prüfung in
+  `_untampered` zu nehmen ändert nichts, weil `call_result` in `binding` steckt. Die 78 eigenen
+  Mutationen, angepasst: 72 von 74 scheitern; `held_counts_as_primary` ist gleichwertig wie
+  zuvor, `dependants_worse_off` traf toten Code (entfernt; dieselbe Mutation an der neuen Regel
+  scheitert).
+- **Nach dem zweiten Review von PR #83:** das Orakel ist aus den Regeln neu geschrieben (es
+  kennt die Dauerregel, den angekündigten Ausfall, die Client-Regeln ohne und mit Schreiben, die
+  Stufen der anderen Vorfälle und die einmalige Verlängerung), mit den 18 Fehlalarmen des
+  Reviews als feste Fälle (Wechsel 2,4 → 5 GHz, das einzige Telefon geht, umbenannte
+  AP-Schnittstelle, je auch nach einem erfolgreichen Neustart; fremder offener Vorfall;
+  einzelner fehlgeschlagener Poll; Neustart bei +30 s; `interface.cycle` auf wan bei +10 s;
+  Zwangstrennung 100 s und 130 s). Zwei Eigenschaften über alle Zufallsfälle: unbekannt oder
+  veraltet ist nie `resolved`; ohne ausgeführtes Schreiben ist nichts ein Fehlschlag der
+  Reparatur, und andere Client-Zahlen ändern das Ergebnis nie. Je ein Test pro Punkt NEW-1 bis
+  NEW-8 scheitert auf dem Stand vor dem Review (außer den Grenztests N36 und N43, die auf dem
+  alten Stand schon gelten und Mutationen töten); NEW-5 ist nur Doku.
+- **Mutationsprüfung nach dem zweiten Review** (grüne Grundlinie, 461 Tests): 158 Mutationen,
+  100 aus den Proben beider Reviews (angepasst, wo sich der Code geändert hat) und 58 neue,
+  mindestens eine je neuer Regel (Client-Auskunft, Funkregel nur bei Gesamtverlust, 0 erst ab
+  3, Dauer 120 s, angekündigter Ausfall, `wan_down_s`, Stufen der Vorfälle, gehaltene
+  abhängige Router, lesende Aktionen in `planned_end`, Speicherform, Verlängerung). 155
+  scheitern. Überlebt haben drei: N9 ist gleichwertig (der Zweig „Lösung ohne bekannte
+  Bestätigungszeit“ ist unerreichbar, weil die Altersregel ihn vorher abfängt); R2l
+  (`wan_down_s` ohne Alter oder mit negativem Alter) und R6f (gerundetes Alter in der
+  Speicherform) bekamen je einen Test, der sie tötet. Danach kam die gehashte Form im Vergleich
+  dazu (oben); ihr Mutant (die Zeile entfernt) scheitert an zwei Tests.
 - Der unique_id-Snapshot (`tests/test_unique_ids_snapshot_v1494.py`) ist unverändert grün:
   C1 bringt keine Entität. Seit K1 hält er zusätzlich die 8 Kennungen von Self-Healing fest
   (`EXPECTED_SELF_HEALING`): mit dem Modul an kommen genau sie zu den 130 vorhandenen dazu,
@@ -2975,6 +3682,40 @@ Nicht geprüft (Paket G): der Versionsindex einer echten Flotte (die Tests nehme
 Core mit dem Test-Anbieter und Attrappen der Versionen mit denselben Attributen); die Wahl des
 Paars nach einem echten Sprung der Wanduhr (Grenze oben in 7.2); eine Faktenquelle, die die
 Anbindung wirklich benutzt (gibt es noch nicht); Laufzeit des Vergleichs bei großen Archiven.
+
+Nicht geprüft (Paket H): die Prüfung gegen echte Router und eine laufende HA-Instanz; ob
+Network Intelligence einen Vorfall nach einer echten Reparatur mit `cleared` löst (die Tests
+nehmen Attrappen mit denselben Attributen, der Sammler auch das echte api und den echten
+Coordinator); ob 600 s auf jeder Flotte für zwei stabile Polls reichen (bei 300 s
+Poll-Abstand unter CPU-Last nur knapp); ob PIDs aus `service_instances` auf allen
+OpenWrt-Ständen bei einem Neustart wechseln; die Anbindung (Engine, Speicherfelder,
+Übergänge), die es noch nicht gibt. Nach dem Review: ob `coordinator._failure_since` in jeder
+HA-Version so heißt (privat, nur gelesen; fehlt es, ist ein Ausfall nicht gemessen, streng);
+wie viele Router der Flotte Dienste nur über `rc/list` liefern (dort sind Dienste immer
+unbekannt); ob jeder Client des echten Coordinators eine Funkschnittstelle trägt (im Code
+jeder Weg über hostapd und iwinfo, im Test das echte api; ein Client ohne sie macht den
+Funkwächter unbekannt).
+
+- `tests/test_heal_guard_buttons_v1530.py` (Paket K2, 104 Tests): aufgezeichnete Router-Aufrufe
+  jedes Knopfes und Schalters gleich denen von main (ohne `hass`, mit Core, mit Core und Engine,
+  ohne Core mit Engine, Modul aus in vier Formen, Audit kaputt); Ablehnung je Knopf und Schalter
+  (19 Fälle) mit Stellvertreter-Halter, kein Aufruf, ein Eintrag `refused_busy`; Hold blockiert
+  nicht; Sperre während des Aufrufs (die Engine bekommt `router_locked`), geteilte Sperre, letzte
+  Freigabe, von einem Administrator entfernte Sperre (ein alter Druck tritt nie einer fremden Sperre bei und löscht nie den Anteil der aktuellen); Ziel außerhalb der geschlossenen Menge wird `other`; Freigabe nach Ausnahme,
+  Zeitüberschreitung, `False` und Abbruch; Felder des Eintrags ohne Adresse, Name, SSID,
+  UCI-Abschnitt, MAC, Passwort (der Titel des Eintrags ist klein geschrieben, damit keine
+  zufällige Kennung ihn enthält); Quelltext-Prüfung, dass jeder Schreibaufruf in `button.py` und
+  `switch.py` im Wächter steht. Nach dem Review von PR #85: unterbrochene Reparatur nach einem
+  Neustart (der Neustart-Knopf und alle 19 Drücke laufen, Audit `interrupted_repair`; eine
+  laufende Aktion ohne Marke lehnt weiter ab); Router-Aufruf nach weniger als 50 ms mit nicht
+  geladenem Core und mit hängender Benutzersuche, die Suche erst nach dem Aufruf und ohne Sperre,
+  Obergrenze 2 s festgehalten, Abbruch während der Suche; Freigabe einmal wiederholt, danach die
+  eigene Sperre weg (nie eine fremde), ein späterer Druck sperrt wieder; Fehler im Wächter nach
+  genommener Sperre gibt sie zurück und lehnt nie ab; Benutzer und Kontext für jeden der 19
+  Drücke; jedes Nachladen nach der Freigabe; Engine ohne Core-Bindung nimmt keine Sperre und
+  erfindet keine Router-Kennung. Nach Review 2: der Eintrag eines Drucks überlebt einen vollen
+  Ring mit 5000 Einträgen `self_healing.action_proposed` (Sicherheitsring, Datenschutz-Test
+  prüft den Ring); eine Ablehnung wartet nicht auf die Benutzersuche (unter 50 ms). Mutationsprüfung auf grünem Stand (CHANGELOG, Paket K2).
 
 Nicht geprüft: auf Routern (es gibt keinen Router-Aufruf), in einer laufenden HA-Instanz
 (die C1-Tests laufen mit einem nachgebildeten `hass`, dem echten Network-Intelligence-Motor
