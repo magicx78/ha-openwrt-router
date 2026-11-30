@@ -50,7 +50,7 @@ function MiniSparkline({ values, color }: { values: number[]; color: string }) {
       <polyline
         points={coords.join(' ')}
         fill="none"
-        stroke={color}
+        style={{ stroke: color }}
         strokeWidth="1.5"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -169,7 +169,7 @@ export function GatewayNode({ gateway, selected, dimmed, onSelect, onHover, onCo
               {history.length > 1 && (
                 <MiniSparkline
                   values={history}
-                  color={cpu > 100 ? '#ef4444' : cpu > 80 ? '#ef4444' : cpu > 60 ? '#f59e0b' : '#22c55e'}
+                  color={cpu > 100 ? 'var(--red)' : cpu > 80 ? 'var(--red)' : cpu > 60 ? 'var(--amber)' : 'var(--green)'}
                 />
               )}
             </div>

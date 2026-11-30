@@ -4,6 +4,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+**Neues Aussehen des Panels: IoT OWL.** Das Topologie-Panel und alle Enterprise-Tabs tragen
+jetzt das IoT-OWL-Design (dieselbe Gestaltung wie das Add-on scanservjs): fast schwarzer
+Hintergrund, Akzentfarbe Acid-Grün, Überschriften in Syncopate, Text in Barlow, Zahlen und
+Adressen in JetBrains Mono. **Sonst ändert sich nichts:** gleiche Ansichten, gleiche Texte,
+gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
+
+- **Statusfarben behalten ihre Bedeutung:** OK Acid-Grün, Hinweis Türkis, Warnung Gelb, Fehler
+  Pink; „unbekannt“ ist ein neutrales Grau-Grün und sieht nie wie „OK“ aus.
+- **Lesbar:** jede Textfarbe hat auf jeder Fläche des Panels mindestens 4,5:1 Kontrast (WCAG AA),
+  der Fokusrahmen ist immer sichtbar. Das Panel bleibt dunkel, auch im hellen Home-Assistant-Theme.
+- **Schriften kommen von der Integration selbst** (`frontend/owl-brand/fonts/`, nur lateinische
+  Zeichen, rund 122 KB, Lizenzen OFL 1.1 und Apache 2.0 daneben); das Panel lädt nichts aus dem
+  Internet.
+- **Weniger Bewegung:** ist im Betriebssystem „Bewegung reduzieren“ eingestellt, laufen keine
+  Animationen und Übergänge.
+- Einige Farben, die bisher im Panel fehlten (u. a. Hinweis-, Warn- und Kartenflächen in älteren
+  Ansichten), sind jetzt gesetzt.
+- Vorher/Nachher-Bilder: `docs/images/owl-brand/`. Panel-Version `20261130-owl1`.
+
 ## [1.53.0] - 2026-11-30
 
 **Self-Healing (Phase 7), nur beobachten.** Self-Healing wertet die Wurzelvorfälle von Network

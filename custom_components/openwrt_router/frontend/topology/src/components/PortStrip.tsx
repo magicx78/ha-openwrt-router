@@ -176,7 +176,7 @@ function PortChip({
           ) : (
             // Legacy snapshots: keep the old single-string line
             p.connectedDevice && (
-              <div className="port-tooltip__meta" style={{ color: '#93c5fd' }}>
+              <div className="port-tooltip__meta" style={{ color: 'var(--teal)' }}>
                 → {p.connectedDevice}
               </div>
             )

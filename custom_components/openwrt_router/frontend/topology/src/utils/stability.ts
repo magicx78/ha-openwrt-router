@@ -150,8 +150,10 @@ export function rateText(kbit: number | null | undefined): string {
   return kbit == null ? '–' : `${num(kbit / 1000, 1)} Mbit/s`;
 }
 
-/** Colour of an AP+band entry of the roaming strip (cycles after 8). */
-const AP_COLORS = ['#3b82f6', '#a855f7', '#14b8a6', '#f97316', '#ec4899', '#eab308', '#84cc16', '#06b6d4'];
+/** Colour of an AP+band entry of the roaming strip (cycles after 8; category colours of brand/owl-theme.css). */
+// Slot for slot the nearest brand colour of the old palette (blue, violet, teal,
+// orange, pink, yellow, lime, cyan): order of first use unchanged.
+const AP_COLORS = ['var(--cat-1)', 'var(--cat-6)', 'var(--cat-7)', 'var(--cat-5)', 'var(--cat-4)', 'var(--cat-3)', 'var(--cat-2)', 'var(--cat-8)'];
 
 export function apColor(index: number): string {
   return AP_COLORS[index % AP_COLORS.length];

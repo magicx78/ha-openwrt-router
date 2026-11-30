@@ -1,0 +1,250 @@
+/* IoT OWL theme layer of the panel (owl-brand 1.0.0, see frontend/owl-brand/VERSION).
+   The ONLY place with colour values in the panel's stylesheets.
+
+   Order in the panel's <style>: brand tokens (owl-tokens.css, on .owl-scope)
+   → this file → topology.css → each tab's own stylesheet. Variables cascade,
+   so this file maps the panel's long-standing names (--surface, --text-primary,
+   --green, --radius …) onto the brand tokens; rules at the end restyle the
+   shared building blocks and win by specificity (.owl-scope prefix), not by order.
+
+   Brand rules kept here (owl-brand README):
+   - only dark (rule 5): the panel was already always dark, color-scheme: dark;
+   - text ≥ 4.5:1 (rule 6): every text colour below is ≥ 5:1 on every panel
+     surface, see brand.test.mjs; on acid, teal, warn and pink fills the text
+     is black (--on-acid / --on-pink);
+   - status: OK = acid, info = teal, warning = warn, error = pink (README),
+     unknown = neutral --rgb-unknown, never acid;
+   - focus always visible, acid outline (rule 8);
+   - prefers-reduced-motion switches every animation and transition off (rule 2). */
+
+.owl-scope {
+  color-scheme: dark;
+
+  /* Brand colours as RGB triplets for rgba(var(--rgb-…), a). Same values as the
+     tokens --acid, --pink, --teal, --warn, --text, --bg, --surface-solid, --on-acid. */
+  --rgb-acid: 170, 255, 0;
+  --rgb-pink: 255, 0, 136;
+  --rgb-teal: 0, 255, 170;
+  --rgb-warn: 255, 196, 0;
+  --rgb-ink: 216, 240, 192;
+  --rgb-bg: 2, 1, 10;
+  --rgb-surface: 9, 17, 7;
+  --rgb-shade: 0, 0, 0;
+  /* "unknown": the brand's muted text colour (--muted-solid), neutral grey-green */
+  --rgb-unknown: 105, 125, 93;
+
+  /* Panel additions, NOT in owl-brand 1.0.0 (both are mixes of brand colours):
+     --x-high: the step between warning and error (high risk, slow internet,
+       traffic up in the older views): midpoint of --warn and --pink.
+     --x-mint: midpoint of --teal and --acid, only as the 7th/8th colour of the
+       category palettes below. Proposed for the template, see CHANGELOG. */
+  --x-high: #ff6244;
+  --rgb-x-high: 255, 98, 68;
+  --x-mint: #55ff55;
+
+  /* Category colours (VLANs, APs in the roaming strip): brand colours first. */
+  --cat-1: var(--teal);
+  --cat-2: var(--acid);
+  --cat-3: var(--warn);
+  --cat-4: var(--pink);
+  --cat-5: var(--x-high);
+  --cat-6: var(--text-strong);
+  --cat-7: var(--x-mint);
+  --cat-8: var(--muted-solid);
+}
+
+/* ── The panel's variable names on the brand ─────────────────────────────── */
+.topo-app,
+.owl-scope {
+  /* Surfaces: the brand's background, second background and card colour.
+     --surface is opaque here (brand --surface-solid = --surface over --bg),
+     because panels float over the topology canvas. Raised / hover are the
+     card colour with 3 % / 6 % acid. */
+  --bg-sidebar: var(--bg2);
+  --surface: var(--surface-solid);
+  --surface-raised: #0e1807;
+  --surface-hover: #131f07;
+  --surface-2: var(--surface-raised);
+  --surface-3: var(--surface-hover);
+  --card-bg: var(--surface);
+  --card-shadow: var(--shadow-card);
+  /* --border comes from the brand (acid at 12 %) */
+  --border-hover: rgba(var(--rgb-acid), 0.4);
+  --border-strong: rgba(var(--rgb-acid), 0.22);
+  --border-focus: var(--acid);
+
+  /* Text: brand --text; secondary and muted are --text at 74 % / 60 %.
+     (Brand --muted is 4.7:1 on its cards but only 4.2:1 on the panel's
+     tinted rows, so the panel uses a slightly stronger muted.) */
+  --text-primary: var(--text);
+  --text-secondary: rgba(var(--rgb-ink), 0.74);
+  --text-muted: rgba(var(--rgb-ink), 0.6);
+  --text-faint: rgba(var(--rgb-ink), 0.2);
+
+  /* Status, always coupled to their meaning */
+  --green: var(--acid);
+  --green-dim: rgba(var(--rgb-acid), 0.12);
+  --amber: var(--warn);
+  --amber-dim: rgba(var(--rgb-warn), 0.14);
+  --red: var(--pink);
+  --red-dim: rgba(var(--rgb-pink), 0.14);
+  --blue: var(--teal);            /* selected / navigation / info */
+  --blue-dim: rgba(var(--rgb-teal), 0.12);
+  --cyan: var(--teal);            /* mesh links */
+  --cyan-dim: rgba(var(--rgb-teal), 0.12);
+  --slate: rgba(var(--rgb-unknown), 0.9); /* neutral / inactive / unknown */
+  --success: var(--acid);
+  --warning: var(--warn);
+  --danger: var(--pink);
+  --critical: var(--pink);
+  --accent: var(--teal);
+  --accent-blue: var(--teal);
+  --traffic-down-color: var(--teal);
+  --traffic-up-color: var(--pink);
+
+  /* VLAN palette (slot = VLAN id mod 7), slot for slot the nearest brand
+     colour of the old one: blue → teal, green → acid, orange → x-high,
+     violet → neutral light, red → pink, yellow → warn, teal → x-mint. */
+  --vlan-c0: var(--cat-1);
+  --vlan-c1: var(--cat-2);
+  --vlan-c2: var(--cat-5);
+  --vlan-c3: var(--cat-6);
+  --vlan-c4: var(--cat-4);
+  --vlan-c5: var(--cat-3);
+  --vlan-c6: var(--cat-7);
+
+  /* Geometry: brand radii (cards 4 px, fields 2 px) */
+  --radius-lg: var(--radius-card);
+  --radius: var(--radius-card);
+  --radius-sm: var(--radius-card);
+  --radius-xs: var(--radius-field);
+
+  font-family: var(--font-body);
+}
+
+/* ── Typography ──────────────────────────────────────────────────────────── */
+/* Body: Barlow (400 for the panel's 11–13 px texts; the brand's 300 is for
+   16 px body copy). Headings: Syncopate. Numbers, addresses, code: JetBrains Mono. */
+.owl-scope .topo-app { font-weight: 400; }
+.owl-scope .view-title,
+.owl-scope .compare-view__title {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: var(--fs-h3);
+  letter-spacing: var(--track-head);
+  color: var(--text-strong);
+}
+.owl-scope :is(code, kbd, samp, pre, .cfg-code, .diag-mono, .wifi-mono) { font-family: var(--font-mono); }
+.owl-scope :is(.status-bar__stat strong, .status-bar__stat b) { font-family: var(--font-mono); font-weight: 500; }
+
+/* Section labels like the brand's .section-label: mono, upper case, acid */
+.owl-scope .footer-section__title {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: var(--track-mono);
+  color: var(--acid);
+}
+.owl-scope .status-bar__title {
+  font-family: var(--font-head);
+  letter-spacing: var(--track-head);
+  color: var(--acid);
+}
+
+/* Table heads like the brand's .owl-table th: mono, acid */
+.owl-scope :is(.cfg-rrow--head, .cfg-vrow--head) {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--acid);
+}
+
+/* ── Header, sidebar, tab bars ───────────────────────────────────────────── */
+.owl-scope .status-bar {
+  background: rgba(var(--rgb-bg), 0.92);
+  border-bottom-color: var(--border);
+}
+.owl-scope .sidebar-item.active {
+  color: var(--acid);
+  background: rgba(var(--rgb-acid), 0.08);
+  box-shadow: inset 2px 0 0 var(--acid);
+}
+.owl-scope :is(.ent-tab, .diag-tab).active { color: var(--acid); border-bottom-color: var(--acid); }
+
+/* ── Cards, sections, dialogs ────────────────────────────────────────────── */
+.owl-scope .node-card.selected {
+  border-color: rgba(var(--rgb-acid), 0.55);
+  box-shadow: 0 0 0 1px rgba(var(--rgb-acid), 0.35), var(--shadow-glow-acid);
+}
+.owl-scope .node-card.selected::before { background: var(--acid); }
+.owl-scope .cfg-section { background: var(--surface); border-color: var(--border); }
+.owl-scope .cfg-modal__box {
+  background: var(--bg2);
+  border-color: var(--border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* ── Buttons: ghost by default, primary is the brand's slanted acid button ─ */
+.owl-scope .diag-btn {
+  background: transparent;
+  color: var(--text-primary);
+  border-color: rgba(var(--rgb-ink), 0.22);
+  border-radius: var(--radius-field);
+  font-weight: 500;
+  transition: border-color var(--dur-base), color var(--dur-base), background-color var(--dur-base);
+}
+.owl-scope .diag-btn:hover:not(:disabled) {
+  border-color: var(--acid);
+  color: var(--acid);
+  background: rgba(var(--rgb-acid), 0.04);
+}
+.owl-scope .diag-btn--primary {
+  background: var(--acid);
+  color: var(--on-acid);
+  border-color: var(--acid);
+  font-weight: 600;
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  padding-inline: 14px;
+}
+.owl-scope .diag-btn--primary:hover:not(:disabled) { background: var(--teal); border-color: var(--teal); color: var(--on-acid); }
+/* clip-path cuts the outer outline: focus inside, like the brand's buttons */
+.owl-scope .diag-btn--primary:focus-visible { outline: 2px solid var(--on-acid); outline-offset: -4px; }
+
+/* ── Focus: always visible, acid ─────────────────────────────────────────── */
+.owl-scope :focus-visible { outline-color: var(--acid); }
+
+/* ── Empty and error states ──────────────────────────────────────────────── */
+.owl-scope :is(.view-empty, .cfg-empty) { color: var(--text-muted); }
+
+/* ── Messages of the panel element outside the app (loading, errors) ─────── */
+.owl-scope .owl-msg {
+  padding: 24px;
+  background: var(--bg);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  min-height: 100%;
+}
+.owl-scope .owl-msg--warn { color: var(--warn); }
+.owl-scope .owl-msg--err { color: var(--pink); }
+.owl-scope .owl-msg a { color: var(--acid); }
+.owl-scope .owl-stale {
+  position: absolute; top: 8px; right: 8px; z-index: 1000;
+  max-width: 360px; padding: 6px 10px;
+  border-radius: var(--radius-card);
+  background: var(--bg2);
+  border: 1px solid var(--pink);
+  color: var(--pink);
+  font-size: 12px; font-family: var(--font-body);
+  pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.owl-scope ::selection { background: var(--acid); color: var(--on-acid); }
+
+/* ── Motion off (brand rule 2) ───────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .owl-scope *, .owl-scope *::before, .owl-scope *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

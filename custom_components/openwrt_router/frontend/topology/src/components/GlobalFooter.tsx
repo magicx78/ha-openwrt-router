@@ -50,9 +50,9 @@ function DonutChart({ wired, wifi5, wifi24 }: DonutProps) {
   const circ = 2 * Math.PI * r;
 
   const segments = [
-    { value: wired,  color: '#3b82f6', label: 'Wired' },
-    { value: wifi5,  color: '#a855f7', label: '5 GHz' },
-    { value: wifi24, color: '#22c55e', label: '2.4 GHz' },
+    { value: wired,  color: 'var(--teal)', label: 'Wired' },
+    { value: wifi5,  color: 'var(--pink)', label: '5 GHz' },
+    { value: wifi24, color: 'var(--acid)', label: '2.4 GHz' },
   ];
 
   let offset = 0;
@@ -67,13 +67,13 @@ function DonutChart({ wired, wifi5, wifi24 }: DonutProps) {
   return (
     <div className="footer-donut">
       <svg width={72} height={72} viewBox="0 0 72 72">
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={10} />
+        <circle cx={cx} cy={cy} r={r} fill="none" style={{ stroke: 'rgba(var(--rgb-ink), 0.06)' }} strokeWidth={10} />
         {arcs.map(a => (
           <circle
             key={a.label}
             cx={cx} cy={cy} r={r}
             fill="none"
-            stroke={a.color}
+            style={{ stroke: a.color }}
             strokeWidth={10}
             strokeDasharray={a.dasharray}
             strokeDashoffset={a.dashoffset}
@@ -81,7 +81,7 @@ function DonutChart({ wired, wifi5, wifi24 }: DonutProps) {
             transform={`rotate(-90 ${cx} ${cy})`}
           />
         ))}
-        <text x={cx} y={cy + 5} textAnchor="middle" fontSize={11} fill="rgba(255,255,255,0.85)" fontWeight="600">
+        <text x={cx} y={cy + 5} textAnchor="middle" fontSize={11} style={{ fill: 'var(--text-primary)' }} fontWeight="600">
           {total}
         </text>
       </svg>

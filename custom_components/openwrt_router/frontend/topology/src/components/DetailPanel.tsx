@@ -15,6 +15,7 @@ import { signalQuality } from '../layout';
 import { formatConnectedSince, formatLeaseExpiry, safeHttpUrl } from '../api';
 import { shortName, deviceLabel, CONFIDENCE_LABEL, isWanPort } from './PortStrip';
 import { formatBitRate, formatBytes } from '../utils/format';
+import { vlanColor } from '../utils/vlanColor';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 import { routerTrafficRows, uplinkTrafficRows, type RouterTraffic, type UplinkTraffic } from '../enterprise/traffic/trafficTopology';
 
@@ -196,10 +197,10 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
 
 function DdnsRow({ svc }: { svc: DdnsService }) {
   const statusColor = svc.status === 'ok'
-    ? '#4ade80'
+    ? 'var(--green)'
     : svc.status === 'error'
-    ? '#f87171'
-    : '#fb923c';
+    ? 'var(--red)'
+    : 'var(--slate)';
 
   const lastUpdateStr = svc.last_update
     ? new Date(svc.last_update * 1000).toLocaleString('de-DE', {
@@ -210,7 +211,7 @@ function DdnsRow({ svc }: { svc: DdnsService }) {
   return (
     <div style={{ marginBottom: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary, #e0eaf8)' }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
           {svc.domain || svc.section}
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11 }}>
@@ -221,17 +222,17 @@ function DdnsRow({ svc }: { svc: DdnsService }) {
         </span>
       </div>
       {svc.ip && (
-        <div style={{ fontSize: 11, color: 'var(--text-secondary, #8899aa)' }}>
+        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
           IP: {svc.ip}
         </div>
       )}
       {lastUpdateStr && (
-        <div style={{ fontSize: 11, color: 'var(--text-secondary, #8899aa)' }}>
+        <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
           Zuletzt: {lastUpdateStr}
         </div>
       )}
       {svc.service_name && (
-        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', marginTop: 1 }}>
+        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1 }}>
           {svc.service_name}
         </div>
       )}
@@ -622,12 +623,12 @@ function SsidList({ ssids }: { ssids: SsidInfo[] }) {
           </span>
           <span style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
             {s.band && (
-              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(59,130,246,0.15)', color: '#93c5fd' }}>
+              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--blue-dim)', color: 'var(--teal)' }}>
                 {s.band}
               </span>
             )}
             {s.channel && (
-              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(255,255,255,0.07)', color: 'var(--text-secondary)' }}>
+              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(var(--rgb-ink), 0.07)', color: 'var(--text-secondary)' }}>
                 ch{s.channel}
               </span>
             )}
@@ -638,10 +639,6 @@ function SsidList({ ssids }: { ssids: SsidInfo[] }) {
   );
 }
 
-const VLAN_COLORS_PANEL = [
-  '#3b82f6', '#22c55e', '#f59e0b', '#8b5cf6',
-  '#ef4444', '#eab308', '#14b8a6',
-];
 
 function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: AccessPoint[] }) {
   // Build port → AP name map using connectedDevice MAC → AP MAC matching
@@ -685,7 +682,7 @@ function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: Ac
             <span style={{
               width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
               background: p.up ? 'var(--green)' : 'var(--text-muted)',
-              boxShadow: p.up ? '0 0 5px rgba(34,197,94,0.6)' : 'none',
+              boxShadow: p.up ? '0 0 5px rgba(var(--rgb-acid), 0.6)' : 'none',
             }} />
             <span style={{ fontSize: 11.5, color: p.up ? 'var(--text-primary)' : 'var(--text-muted)', flex: 1 }}>
               {p.name.toUpperCase()}
@@ -704,9 +701,9 @@ function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: Ac
               {p.vlanIds!.map(id => (
                 <span key={id} style={{
                   fontSize: 10, padding: '0 5px', borderRadius: 3,
-                  background: `${VLAN_COLORS_PANEL[id % VLAN_COLORS_PANEL.length]}22`,
-                  color: VLAN_COLORS_PANEL[id % VLAN_COLORS_PANEL.length],
-                  border: `1px solid ${VLAN_COLORS_PANEL[id % VLAN_COLORS_PANEL.length]}55`,
+                  background: `color-mix(in srgb, ${vlanColor(id)} 13%, transparent)`,
+                  color: vlanColor(id),
+                  border: `1px solid color-mix(in srgb, ${vlanColor(id)} 33%, transparent)`,
                 }}>
                   VLAN {id}
                 </span>
@@ -714,7 +711,7 @@ function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: Ac
             </div>
           )}
           {showDevice && (
-            <div style={{ fontSize: 10, color: '#93c5fd', paddingLeft: 16 }}>
+            <div style={{ fontSize: 10, color: 'var(--teal)', paddingLeft: 16 }}>
               → {deviceLabel}
             </div>
           )}
@@ -734,7 +731,7 @@ function VlanList({ vlans }: { vlans: VlanInfo[] }) {
             width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
             background: v.status === 'up' ? 'var(--green)' : v.status === 'down' ? 'var(--red)' : 'var(--text-muted)',
           }} />
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent, #60a5fa)', minWidth: 52 }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)', minWidth: 52 }}>
             VLAN {v.id}
           </span>
           <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', flex: 1 }}>

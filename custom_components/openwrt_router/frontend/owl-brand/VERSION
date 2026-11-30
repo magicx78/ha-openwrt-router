@@ -1,0 +1,12 @@
+owl-brand 1.0.0
+Quelle: Marken-Vorlage "IoT OWL" (Repo magicx78/owl-brand), Commit 4680adf
+Kopiert am: 2026-11-30, Variante A (Kopie), Dateien unveraendert.
+Enthalten: tokens/owl-tokens.css, fonts/fonts.css und die Lizenzen,
+           nur die latin-Schnitte, die das Panel nutzt:
+           Barlow 400/500/600, Syncopate 700, JetBrains Mono (variabel).
+Nicht enthalten: css/, js/, latin-ext-Schnitte, Barlow 300, Syncopate 400.
+Das Panel liest owl-tokens.css und fonts.css beim Bauen (src/brand/owlBrand.ts)
+und nimmt aus fonts.css nur die @font-face-Bloecke der mitgelieferten Dateien.
+Nicht von Hand aendern: neue Version aus owl-brand kopieren, diese Datei und
+SHA256SUMS anpassen, Bundle neu bauen.
+Pruefen: (cd frontend/owl-brand && sha256sum -c SHA256SUMS)

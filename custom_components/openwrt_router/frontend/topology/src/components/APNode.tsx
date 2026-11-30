@@ -37,7 +37,7 @@ function MiniSparklineAP({ values, color }: { values: number[]; color: string })
       <polyline
         points={coords.join(' ')}
         fill="none"
-        stroke={color}
+        style={{ stroke: color }}
         strokeWidth="1.5"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -231,7 +231,7 @@ export function APNode({ ap, clients, selected, dimmed, expanded, onSelect, onHo
       {(ap.cpuHistoryBackend?.length ?? 0) >= 3 && (() => {
         const cpuVals = ap.cpuHistoryBackend!.map(p => p.cpu);
         const cpu = ap.cpuLoad ?? cpuVals[cpuVals.length - 1] ?? 0;
-        const sparkColor = cpu > 100 ? '#ef4444' : cpu > 80 ? '#ef4444' : cpu > 60 ? '#f59e0b' : '#22c55e';
+        const sparkColor = cpu > 100 ? 'var(--red)' : cpu > 80 ? 'var(--red)' : cpu > 60 ? 'var(--amber)' : 'var(--green)';
         return (
           <div className="ap-card__metrics">
             <div className="gateway-metric">

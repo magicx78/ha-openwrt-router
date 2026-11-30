@@ -1,0 +1,62 @@
+/* IoT OWL – Design-Tokens v1.0.0
+   Automatisch erzeugt aus tokens/owl-tokens.json mit tools/build.py – nicht von Hand ändern.
+   Quelle: http://10.10.10.175:8088/assets/css/site.css (Stand 2026-11-30) */
+:root {
+  color-scheme: dark;
+  --acid: #aaff00;
+  --pink: #ff0088;
+  --teal: #00ffaa;
+  --warn: #ffc400;
+  --bg: #02010a;
+  --bg2: #060412;
+  --surface: rgba(15,30,5,.55);
+  --border: rgba(170,255,0,.12);
+  --text: #d8f0c0;
+  --text-strong: #ffffff;
+  --muted: rgba(200,240,170,.52);
+  --on-acid: #000000;
+  --on-pink: #000000;
+  --surface-solid: #091107;
+  --muted-solid: #697d5d;
+  --font-head: 'Syncopate', 'Barlow', sans-serif;
+  --font-body: 'Barlow', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --fs-label: 10px;
+  --fs-small: 12px;
+  --fs-mono: 13px;
+  --fs-body: 16px;
+  --fs-h3: 14px;
+  --fs-h2: clamp(24px, 4vw, 44px);
+  --fs-h1: clamp(32px, 7vw, 80px);
+  --track-label: .45em;
+  --track-mono: .2em;
+  --track-head: .06em;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 40px;
+  --sp-8: 64px;
+  --sp-9: 120px;
+  --radius-field: 2px;
+  --radius-card: 4px;
+  --radius-pill: 20px;
+  --radius-round: 50%;
+  --shadow-glow-acid: 0 0 24px rgba(170,255,0,.35);
+  --shadow-glow-pink: 0 0 24px rgba(255,0,136,.35);
+  --shadow-glow-teal: 0 0 24px rgba(0,255,170,.35);
+  --shadow-card: 0 8px 32px rgba(0,0,0,.45);
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --dur-slow: 700ms;
+  --ease: ease;
+  --dur-blob-cycle: 20s;
+  --dur-blink-cycle: 1.4s;
+  --nav-h: 72px;
+  --max-w: 1200px;
+  --gutter: 40px;
+  --gutter-mobile: 16px;
+  --touch-min: 44px;
+}
