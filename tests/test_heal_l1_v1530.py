@@ -201,9 +201,8 @@ def _imports_of(path: Path) -> set[str]:
     return out
 
 
-def test_heal_preflight_is_still_not_loaded_at_runtime() -> None:
-    """No module reachable from the integration's entry points or platforms
-    imports the preflight module (1.53.0 does not load it)."""
+def _runtime_modules() -> set[str]:
+    """Every module reachable from the entry points and platforms."""
     roots = [
         "__init__",
         "config_flow",
@@ -219,8 +218,26 @@ def test_heal_preflight_is_still_not_loaded_at_runtime() -> None:
             continue
         seen.add(name)
         todo.extend(_imports_of(path))
+    return seen
+
+
+def test_heal_preflight_is_still_not_loaded_at_runtime() -> None:
+    """No module reachable from the integration's entry points or platforms
+    imports the preflight module (1.53.0 does not load it)."""
+    seen = _runtime_modules()
     assert "heal_engine" in seen  # the walk does reach Self-Healing
     assert "heal_preflight" not in seen
+
+
+@pytest.mark.parametrize(
+    "module", ["heal_verify", "heal_playbooks", "heal_config_link"]
+)
+def test_unwired_heal_modules_are_not_loaded_at_runtime(module: str) -> None:
+    """Review of PR #91 (P3-6): like heal_preflight, 1.53.0 does not load
+    the pure modules that nothing calls yet; heal_escalation is loaded."""
+    seen = _runtime_modules()
+    assert "heal_escalation" in seen
+    assert module not in seen
 
 
 # --- item 6: size check before the store file is parsed -------------------------------

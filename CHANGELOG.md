@@ -69,6 +69,9 @@ kommen ein nur lesender Tab „Self-Healing“ im Panel, 13 nur lesende Entität
 Druck auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN. Wo die Abschnitte
 der einzelnen Pakete unten „keine Entität“ oder „kein Bus-Ereignis“ sagen, beschreiben sie den
 Stand nach diesem Paket; K1 und K2 haben das später geändert.
+Paket I bringt dazu nur Anzeige: was ein Schutzschalter, eine Abklingzeit oder eine
+Flotten-Pause sperren würde (Route `plans`, Übersicht für Administratoren); sein Modul
+`heal_escalation.py` wird zur Laufzeit geladen, `heal_preflight.py` und `heal_verify.py` nicht.
 
 ### Self-Healing, Paket L1 (Texte, bekannte Grenzen, kleine Härtung vor 1.53.0)
 
@@ -1017,6 +1020,38 @@ Stellen, an denen eine kaputte, unvollständige oder alte Antwort ruhig oder vol
   unverändert.
 - **Tests:** 11 neue Frontend-Tests (zusammen 544), zwei bestehende Render-Tests geben ihrem
   Fehlerzustand jetzt den Datensatz mit.
+
+### Self-Healing, Paket I (Eskalation, Schutzschalter, Flotten-Pause)
+
+Self-Healing weiß jetzt, was nach einem Ausgang gesperrt wäre, weiter **nur Observe**: kein
+Router-Aufruf, keine neue Route, keine neue Entität, keine geänderte unique_id, kein neues
+Speicherformat, nichts wird ausgeführt oder gespeichert.
+
+- **Neues reines Modul `heal_escalation.py`:** was das Ende eines Datensatzes für den
+  Schleifenschutz zählt (nur schreibende Aktionen, die ausgeführt wurden; Fehlalarm, lesende
+  Aktion, Ablehnung, Abbruch zählen nie), Schutzschalter je Schlüssel (offen, halb offen nach
+  der Bestätigung eines Administrators, geschlossen), Abklingzeit, Versuche in 24 h,
+  Flotten-Pause und was auf einen Administrator wartet. Abgeleitet aus Datensätzen und
+  gespeichertem Schleifenschutz; das Strengere gilt. Ein Schutzschalter öffnet nach einer
+  Unterbrechung, einem unbekannten Ausgang und nach ROLLED_BACK, auch wenn der Ausgang nie
+  gebucht wurde; er schließt nie nach Zeit, nur durch einen Administrator.
+- **Engine:** Kontext des Entscheiders und wirksamer Modus nehmen die strengeren
+  Schutzschalter und die strengere Flotten-Pause. Die Route `plans` nennt `breaker_open`,
+  `cooling_down`, `max_attempts` oder `fleet_paused` als Sperrgrund und erklärt ihn im Feld
+  `loop` jedes Plans (neben `explanation`, das wie bisher `null` bleibt, wenn es keine
+  Erklärung gibt); ist der Stand unlesbar, sperrt `history_unknown` (Zähler
+  `escalation_failed`). Eine fehlende oder unmögliche Endzeit (nach „jetzt“) zeigt keine
+  Restzeit und gilt als nur vom Administrator lösbar (`end_unknown`).
+- **Übersicht:** für Administratoren der Block `escalation` (Zähler, Flotte, Router,
+  Playbooks, Schlüssel, Einträge). Das Beispiel des Tabs (`shFixture.json`) ist neu erzeugt;
+  das Bundle ist unverändert.
+- **Bekannte Grenze:** ein Schutzschalter, den nur die Datensätze offen zeigen, endet, wenn
+  sein Datensatz verdrängt wird oder nach 90 Tagen wegfällt; in 1.53.0 nur Anzeige und nur
+  nach einem Downgrade möglich. Das Paket, das ausführt, speichert ihn deshalb im selben
+  Schritt wie den Endzustand.
+- **Tests:** `tests/test_heal_escalation_v1530.py` (99 Tests, Zufallsläufe gegen ein
+  Bezugsmodell, Mutationsprüfung 40 von 42, zwei gleichwertig). Doku: Abschnitt 10.4 in
+  `docs/self-healing.md`.
 
 ## [1.52.3] - 2026-11-27
 
