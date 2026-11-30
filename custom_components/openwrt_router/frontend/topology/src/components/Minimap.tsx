@@ -67,7 +67,7 @@ export function Minimap({ nodes, canvasW, canvasH, pan, zoom, containerW, contai
             cx={n.cx * scaleX}
             cy={n.cy * scaleY}
             r={n.kind === 'gateway' ? 5 : n.kind === 'internet' ? 4 : 3}
-            fill={dotFill(n.kind, n.status)}
+            style={{ fill: dotFill(n.kind, n.status) }}
           />
         ))}
         <rect

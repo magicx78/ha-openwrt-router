@@ -4,6 +4,46 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+**Neues Aussehen des Panels: IoT OWL.** Das Topologie-Panel und alle Enterprise-Tabs tragen
+jetzt das IoT-OWL-Design (dieselbe Gestaltung wie das Add-on scanservjs): fast schwarzer
+Hintergrund, Akzentfarbe Acid-Grün, Überschriften in Syncopate, Text in Barlow, Zahlen und
+Adressen in JetBrains Mono. **Sonst ändert sich nichts:** gleiche Ansichten, gleiche Texte,
+gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
+
+- **Statusfarben behalten ihre Bedeutung:** OK Acid-Grün, Hinweis Türkis, Warnung Gelb, hohe
+  Stufe (z. B. Health-Warnung, Risiko „Hoch“) Orangerot, Fehler Pink; „unbekannt“ ist ein
+  neutrales Grau-Grün und sieht nie wie „OK“ aus. Pink steht nur für Fehler: Upload, 5 GHz,
+  6 GHz, AP-Beschriftungen an Kanten, Vergleich B und die AP-Farben im Roaming-Streifen sind
+  jetzt andere Farben.
+- **Lesbar (WCAG AA), genau das ist geprüft:** jede Textfarbe in den Stylesheets des Panels
+  (`color`, bei SVG-Text `fill`) hat mindestens 4,5:1 Kontrast auf jeder Panel-Fläche (`--bg`,
+  `--bg2`, `--surface`, `--surface-raised`, `--surface-hover`), mit der eigenen getönten
+  Hintergrundfarbe und Deckkraft der Regel; Symbole und Punkte mindestens 3:1. Deckkraft
+  übergeordneter Regeln zählt der allgemeine Test nicht mit (der Pfeil der AP-Karten ist
+  einzeln geprüft). Fehler-Chips
+  sind schwarze Schrift auf vollem Pink (Pink-Tönungen erreichen 4,5:1 nicht auf jeder Fläche).
+  Farben, die Komponenten im Code setzen (Diagrammlinien, Inline-Stile), prüft der Test nur auf
+  Bedeutung, nicht auf Kontrast. Der Fokusrahmen ist immer sichtbar (auch bei den Top-Talkern
+  im Footer, wo er bisher fehlte). Das Panel bleibt dunkel, auch im hellen Home-Assistant-Theme.
+- **Fett ist Barlow 600:** owl-brand liefert Barlow nur bis 600; alle `700`/`800` des Panels
+  sind jetzt `600`, der Browser erfindet keine fettere Schrift (`font-synthesis: none`).
+  Syncopate-Überschriften bleiben 700.
+- **Knöpfe und Auswahllisten** zeigen Barlow statt der Browser-Schrift (Arial), z. B. „Clients“
+  in den AP-Karten und „Gruppe“.
+- **Drei lokale Farben** zusätzlich zu owl-brand 1.0.0 (in `owl-theme.css` markiert):
+  `--x-high` #ff6244, `--x-mint` #55ff55, `--x-lilac` #808099.
+- **Schriften kommen von der Integration selbst** (`frontend/owl-brand/fonts/`, nur lateinische
+  Zeichen, rund 122 KB, Lizenzen OFL 1.1 und Apache 2.0 daneben); das Panel lädt nichts aus dem
+  Internet.
+- **Weniger Bewegung:** ist im Betriebssystem „Bewegung reduzieren“ eingestellt, laufen keine
+  Animationen und Übergänge.
+- Einige Farben, die bisher im Panel fehlten (u. a. Hinweis-, Warn- und Kartenflächen in älteren
+  Ansichten), sind jetzt gesetzt.
+- Vorher/Nachher-Bilder: `docs/images/owl-brand/` (Nachher-Bilder aus dem gebauten Bundle).
+  Panel-Version `20261130-owl3`.
+- **Offen:** ein Symbol oder Text neben Statusfarben für farbenblinde Nutzer; `--x-high`,
+  `--x-mint`, `--x-lilac` und die Flächenwerte als Vorschlag für owl-brand 1.1.
+
 ### Switch (in Arbeit, noch nicht nutzbar)
 
 - Beim Hinzufügen fragt die Integration jetzt zuerst, ob ein OpenWrt-Router oder ein verwalteter Switch (SNMP v2c, nur lesend) hinzukommt; der Router-Dialog ist unverändert. Ein hinzugefügter Switch legt **noch keine Entitäten** an und erscheint noch nicht in der Topologie (folgt in späteren Paketen); an Routern ändert sich nichts.

@@ -87,7 +87,8 @@ test('unknown is muted text, never a status colour', () => {
 });
 
 test('focus is visible on every control of the tab', () => {
-  assert.match(css, /\.sh \.sh-chip:focus-visible,\n\.sh \.sh-field select:focus-visible,\n\.sh \.cfg-btn:focus-visible \{ outline: 2px solid #60a5fa;/);
+  // the brand focus colour (acid), like the Time Machine; contrast in tmLayout.test.mjs and brand.test.mjs
+  assert.match(css, /\.sh \.sh-chip:focus-visible,\n\.sh \.sh-field select:focus-visible,\n\.sh \.cfg-btn:focus-visible \{ outline: 2px solid var\(--acid\);/);
 });
 
 test('P3-10: in the wide row a pill never wraps inside itself', () => {
@@ -103,7 +104,8 @@ test('P3-10: in the wide row a pill never wraps inside itself', () => {
 });
 
 test('P3-2: an outdated block is visibly framed and labelled', () => {
-  assert.match(rule('.sh-stale'), /border: 1px dashed rgba\(245, 158, 11, 0\.7\);/);
+  // the warning colour (brand --warn as RGB triplet) at 70 %, dashed
+  assert.match(rule('.sh-stale'), /border: 1px dashed rgba\(var\(--rgb-warn\), 0\.7\);/);
   assert.doesNotMatch(rule('.sh-stale'), /flex:\s*\d/);
   assert.match(rule('.sh-stale__label'), /color: var\(--amber\);/);
   assert.match(tsx, /<strong className="sh-stale__label">\{STALE_LABEL\}<\/strong>/);

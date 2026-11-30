@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SURFACES, contrast } from '../../brand/brandColors.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const configCss = readFileSync(join(here, 'config.css'), 'utf8');
@@ -22,10 +23,12 @@ test('router and version rows become cards until their columns fit (no cut-off b
   }
 });
 
-test('labels inside the Enterprise tabs are readable (muted text at least 45 % white)', () => {
-  const m = /\.cfg \{ --text-muted: rgba\(255, 255, 255, (0\.\d+)\); \}/.exec(configCss);
-  assert.ok(m, 'override present');
-  assert.ok(Number(m[1]) >= 0.45);
+test('labels inside the Enterprise tabs are readable (muted text at least 4.5:1)', () => {
+  // 1.49.3 needed a lighter override (50 % white, about 5:1) here; since the
+  // IoT OWL theme the panel's own --text-muted is at least 4.5:1 on every
+  // surface, so no tab may darken it again
+  assert.doesNotMatch(configCss.replace(/\/\*[\s\S]*?\*\//g, ''), /--text-muted\s*:/);
+  for (const bg of SURFACES) assert.ok(contrast('--text-muted', bg) >= 4.5, bg);
 });
 
 test('the always-dark panel asks for dark native controls', () => {

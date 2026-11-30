@@ -10,6 +10,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import topologyCSS from './topology.css?inline';
+import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { TopologyView } from './TopologyView';
 import { createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
@@ -26,7 +27,9 @@ import { bindSelfHealingHass, installSelfHealingMock } from './enterprise/selfhe
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
-const FONT = 'var(--paper-font-body1_-_font-family, sans-serif)';
+
+/** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -86,12 +89,16 @@ class OpenWrtTopologyPanel extends HTMLElement {
     this.style.height = '100%';
     // Anchor for the non-blocking error badge.
     this.style.position = 'relative';
+    // IoT OWL brand: tokens live on this element; fonts go into document.head
+    // (Chrome ignores @font-face inside a shadow root).
+    this.classList.add(OWL_SCOPE_CLASS);
+    installBrandFonts();
 
     // Inject CSS as a sibling <style> element — NOT inside the React container.
     // React's createRoot().render() would otherwise remove it when it replaces
     // the container's children on first render.
     const styleEl = document.createElement('style');
-    styleEl.textContent = topologyCSS;
+    styleEl.textContent = PANEL_CSS;
     this.appendChild(styleEl);
 
     // Mount React into a separate <div> so React DOM updates never touch the
@@ -109,7 +116,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
       this._renderExpired();
       return;
     }
-    this._renderMessage('Loading topology…', 'var(--secondary-text-color, #888)');
+    this._renderMessage('Loading topology…', null);
 
     // Wait 500 ms for HA navigation transition to complete before first fetch.
     // HA's callApi uses the navigation AbortSignal — fetching immediately
@@ -196,7 +203,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
         this._lastData = null;
         this._startPolling();
         this._root.render(
-          <div style={{ color: 'var(--warning-color, #f59e0b)', padding: '24px', fontFamily: FONT }}>
+          <div className="owl-msg owl-msg--warn">
             <strong>Nur für Administratoren.</strong>{' '}
             Die Netzwerk-Topologie ist auf Administratoren beschränkt. Ein Administrator
             kann sie in den Optionen der OpenWrt-Router-Integration
@@ -217,7 +224,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
         return;
       }
 
-      this._renderMessage(`Topology load failed: ${errorText(err)}`, 'var(--error-color, #db4437)');
+      this._renderMessage(`Topology load failed: ${errorText(err)}`, 'err');
     } finally {
       this._fetching = false;
     }
@@ -228,28 +235,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
       <React.StrictMode>
         <TopologyView data={data} intel={this._intel} />
         {staleError && (
-          <div
-            role="status"
-            title={staleError}
-            style={{
-              position: 'absolute',
-              top: '8px',
-              right: '8px',
-              zIndex: 1000,
-              maxWidth: '360px',
-              padding: '6px 10px',
-              borderRadius: '6px',
-              background: 'var(--card-background-color, #1f2937)',
-              border: '1px solid var(--error-color, #db4437)',
-              color: 'var(--error-color, #db4437)',
-              fontSize: '12px',
-              fontFamily: FONT,
-              pointerEvents: 'none',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
+          <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
           </div>
         )}
@@ -259,18 +245,18 @@ class OpenWrtTopologyPanel extends HTMLElement {
 
   private _renderExpired() {
     this._root?.render(
-      <div style={{ color: 'var(--warning-color, #f59e0b)', padding: '24px', fontFamily: FONT }}>
+      <div className="owl-msg owl-msg--warn">
         <strong>Sitzung abgelaufen.</strong>{' '}
-        <a href="#" onClick={e => { e.preventDefault(); window.location.reload(); }} style={{ color: 'var(--primary-color, #03a9f4)' }}>
+        <a href="#" onClick={e => { e.preventDefault(); window.location.reload(); }}>
           Seite neu laden
         </a>
       </div>,
     );
   }
 
-  private _renderMessage(message: string, color: string) {
+  private _renderMessage(message: string, tone: 'err' | null) {
     this._root?.render(
-      <div style={{ color, padding: '24px', fontFamily: FONT }}>
+      <div className={tone ? `owl-msg owl-msg--${tone}` : 'owl-msg'}>
         {message}
       </div>,
     );
@@ -290,10 +276,12 @@ if (rootEl) {
   // only in Home Assistant. The stylesheet is bundled as an inline string.
   const shadow = rootEl.attachShadow({ mode: 'open' });
   const devStyle = document.createElement('style');
-  devStyle.textContent = topologyCSS;
+  devStyle.textContent = PANEL_CSS;
+  installBrandFonts();
   shadow.appendChild(devStyle);
   const devContainer = document.createElement('div');
   devContainer.style.cssText = 'height:100%;display:contents';
+  devContainer.className = OWL_SCOPE_CLASS;
   shadow.appendChild(devContainer);
   // DEV/MOCK ONLY — placeholder module so the Enterprise sub-tab bar can be
   // seen; never registered in the HA panel build path.

@@ -1,0 +1,118 @@
+"""test_panel_brand_bundle.py — the committed panel bundle carries the IoT OWL brand.
+
+CI runs no ``npm test``, so the frontend tests that caught the first build of
+PR #94 (tokens minified to ``:root{``, left unscoped, panel without its brand)
+never ran there. These checks read the committed bundle itself:
+
+  * the brand tokens sit on ``.owl-scope`` (the panel element), none on ``:root``
+  * the bundle references the integration's own font folder, and every woff2
+    it names is shipped there with a matching SHA256SUMS entry
+  * no font or stylesheet comes from another host (CDN)
+  * ``_PANEL_VERSION`` changes with the bundle: the pair bundle sha256 ↔ panel
+    version is pinned, so a rebuild without a new version fails
+
+``OWL_BRAND_BUNDLE`` may point at another bundle file (to check an old build).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FRONTEND = ROOT / "custom_components" / "openwrt_router" / "frontend"
+BUNDLE = Path(
+    os.environ.get("OWL_BRAND_BUNDLE", FRONTEND / "dist" / "topology-bundle.js")
+)
+BRAND = FRONTEND / "owl-brand"
+PANEL_PY = ROOT / "custom_components" / "openwrt_router" / "topology_panel.py"
+
+# bundle sha256 → _PANEL_VERSION it shipped with. A rebuilt bundle needs a new
+# line here AND a new, never shipped _PANEL_VERSION (browsers keep the old
+# bundle otherwise); versions must stay unique.
+BUNDLE_VERSIONS = {
+    "2ba6a5c8f5929d51061095313db63d6106d2b5e86719406a0fc2b08c9ea1059b": "20261130-owl1",
+    "97b181e82359876a77b4dca81c9d6cc25a7c9c0ac9d51f8b707c7cf993ba21e4": "20261130-owl2",
+    "5c8fcb2aa459e2e5b26b2bff9aed683852916dd6f1b9ca175d309f305bca7959": "20261130-owl3",
+}
+
+CDN_HOSTS = (
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+    "cdn.jsdelivr.net",
+    "unpkg.com",
+    "cdnjs.cloudflare.com",
+    "use.typekit.net",
+    "fonts.bunny.net",
+)
+
+
+def _bundle() -> str:
+    return BUNDLE.read_text(encoding="utf-8")
+
+
+def _sums() -> dict[str, str]:
+    sums: dict[str, str] = {}
+    for line in (BRAND / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            digest, name = line.split(maxsplit=1)
+            sums[name.strip()] = digest
+    return sums
+
+
+def test_tokens_are_scoped_to_the_panel_element() -> None:
+    """A .owl-scope block with the brand tokens; no token block left on :root."""
+    js = _bundle()
+    scoped = re.search(r"\.owl-scope\s*\{[^}]*--acid\s*:\s*#aaff00", js)
+    assert scoped, "no .owl-scope token block with --acid in the bundle"
+    assert not re.search(r":root\s*\{[^}]*--acid", js), (
+        "brand tokens on :root: they match nothing in Home Assistant's shadow root"
+    )
+    assert ":root{color-scheme" not in js
+
+
+def test_fonts_come_from_the_integration_and_are_shipped() -> None:
+    """Every woff2 the bundle names lies in owl-brand/fonts with its checksum."""
+    js = _bundle()
+    assert "../owl-brand/fonts/" in js, "font base next to the bundle missing"
+    names = set(re.findall(r"([A-Za-z0-9][\w-]*\.woff2)", js))
+    assert names, "the bundle names no font file"
+    sums = _sums()
+    for name in sorted(names):
+        path = BRAND / "fonts" / name
+        assert path.is_file(), f"{name} is referenced but not shipped"
+        entry = sums.get(f"fonts/{name}")
+        assert entry, f"{name} has no SHA256SUMS entry"
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == entry, name
+
+
+def test_no_font_or_stylesheet_from_another_host() -> None:
+    """No CDN host, and no absolute http(s) URL of a font or stylesheet."""
+    js = _bundle()
+    for host in CDN_HOSTS:
+        assert host not in js, host
+    remote = re.findall(r"https?://[^\s\"'`)]+?\.(?:woff2?|ttf|otf|eot|css)\b", js)
+    assert not remote, remote
+
+
+def test_panel_version_changes_with_the_bundle() -> None:
+    """The bundle's sha256 is pinned to the _PANEL_VERSION it ships with."""
+    digest = hashlib.sha256(BUNDLE.read_bytes()).hexdigest()
+    match = re.search(
+        r'^_PANEL_VERSION = "([^"]+)"',
+        PANEL_PY.read_text(encoding="utf-8"),
+        re.MULTILINE,
+    )
+    assert match, "_PANEL_VERSION not found"
+    versions = list(BUNDLE_VERSIONS.values())
+    assert len(versions) == len(set(versions)), "a panel version was reused"
+    assert digest in BUNDLE_VERSIONS, (
+        f"bundle {digest} is not pinned: set a new, never shipped _PANEL_VERSION "
+        "and add the pair to BUNDLE_VERSIONS"
+    )
+    assert BUNDLE_VERSIONS[digest] == match.group(1), (
+        f"bundle {digest} shipped as {BUNDLE_VERSIONS[digest]}, "
+        f"topology_panel.py says {match.group(1)}"
+    )

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contrast, over, ratio, raw, rgba } from '../../brand/brandColors.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(here, 'timemachine.css'), 'utf8');
@@ -82,19 +83,15 @@ test('on phones, chips, select and buttons are as tall as in the other tabs (40 
   assert.ok(tsx.includes('wifi-nav__btn tm-chip'));
 });
 
-// WCAG 2.x contrast of the text colours on the chip background #0c1225
-// (measured by the review; --surface over the panel background).
-const lin = c => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-const CHIP_BG = [0x0c, 0x12, 0x25];
-const contrast = alpha => {
-  const fg = CHIP_BG.map(c => 255 * alpha + c * (1 - alpha));
-  return (lum(fg) + 0.05) / (lum(CHIP_BG) + 0.05);
-};
-const whiteAlpha = (src, scope, name) => {
-  const block = new RegExp(`${scope.replace(/\./g, '\\.')} \\{[^}]*${name}:\\s*rgba\\(255, 255, 255, ([\\d.]+)\\)`).exec(src);
-  assert.ok(block, `${scope} ${name}`);
-  return Number(block[1]);
+// WCAG 2.x contrast of the text colours on the chip background: the chips
+// (.wifi-nav__btn) sit on var(--surface); colours resolved from the IoT OWL
+// theme (brand/owl-theme.css over the brand tokens).
+const CHIP_BG = '--surface';
+const chipRgb = () => over(rgba(CHIP_BG), rgba('--bg').slice(0, 3));
+/** Contrast of a text variable on the chip background, with an extra opacity. */
+const onChip = (name, opacity = 1) => {
+  const [r, g, b, a] = rgba(name);
+  return ratio(over([r, g, b, a * opacity], chipRgb()), chipRgb());
 };
 
 test('a locked chip and its note keep at least 4.5:1 on the chip background (review 1.50.0)', () => {
@@ -103,16 +100,15 @@ test('a locked chip and its note keep at least 4.5:1 on the chip background (rev
   assert.match(dis, /color: var\(--text-muted\);/);
   assert.match(dis, /border-style: dashed;/);
   assert.match(rule('.tm-chip__note'), /color: var\(--text-secondary\);/);
-  // the tab root carries .cfg: --text-muted is config.css's 50 %, --text-secondary the panel's 55 %
   assert.ok(tsx.includes('className="cfg wifi tm"'));
-  const muted = whiteAlpha(cfgCss, '.cfg', '--text-muted');
-  const secondary = whiteAlpha(panelCss, '.topo-app', '--text-secondary');
-  assert.equal(muted, 0.5);
-  assert.equal(secondary, 0.55);
-  assert.equal(contrast(muted).toFixed(2), '5.29');
-  assert.equal(contrast(secondary).toFixed(2), '6.17');
-  // before: the button's --text-secondary at opacity 0.55, the note --text-muted at 0.55
-  assert.ok(contrast(secondary * 0.55) < 4.5 && contrast(muted * 0.55) < 4.5);
+  assert.match(wifiCss, /\.wifi-nav__btn \{[^}]*background: var\(--surface\);/);
+  // no tab overrides the panel's text colours
+  assert.doesNotMatch((cfgCss + css).replace(/\/\*[\s\S]*?\*\//g, ''), /--text-(muted|secondary)\s*:/);
+  assert.equal(onChip('--text-muted').toFixed(2), '6.10');
+  assert.equal(onChip('--text-secondary').toFixed(2), '8.80');
+  assert.ok(onChip('--text-muted') >= 4.5 && onChip('--text-secondary') >= 4.5);
+  // before 1.50.0: the button's text at opacity 0.55 – still below 4.5:1 with the new colours
+  assert.ok(onChip('--text-secondary', 0.55) < 4.5 && onChip('--text-muted', 0.55) < 4.5);
 });
 
 test('on phones the chips centre their text', () => {
@@ -187,21 +183,21 @@ test('sessions: the band column holds "Band unbekannt" without breaking inside a
 });
 
 test('focus inside the tab: a ring of at least 3:1 on the chip background, other tabs untouched', () => {
-  const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
-  const ratio = (fg, bg) => { const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); };
-  const m = /((?:\.tm [^{,]+:focus-visible,?\s*)+)\{ outline: 2px solid (#[0-9a-f]{6}); outline-offset: 2px; \}/.exec(css);
+  const m = /((?:\.tm [^{,]+:focus-visible,?\s*)+)\{ outline: 2px solid var\((--[\w-]+)\); outline-offset: 2px; \}/.exec(css);
   assert.ok(m, 'focus rule of the tab');
   const sels = m[1].split(',').map(s => s.trim()).filter(Boolean);
   // the client filter button too (browser review 1.52.0: it had the browser's ring only)
   assert.deepEqual(sels, ['.tm .tm-chip:focus-visible', '.tm .tm-field select:focus-visible', '.tm .cfg-btn:focus-visible',
     '.tm .tm-client--filter:focus-visible']);
-  const ring = ratio(hex(m[2]), CHIP_BG);
-  assert.equal(m[2], '#60a5fa');
-  assert.equal(ring.toFixed(2), '7.32');
+  // the brand focus colour (acid), the same as the shared --border-focus since the IoT OWL theme
+  assert.equal(m[2], '--acid');
+  assert.equal(raw('--border-focus'), raw('--acid'));
+  const ring = onChip(m[2]);
+  assert.equal(ring.toFixed(2), '15.54');
   assert.ok(ring >= 3);
-  // before: the shared --border-focus, rgba(59, 130, 246, 0.5) over the chip background
-  assert.match(panelCss, /--border-focus:\s+rgba\(59, 130, 246, 0\.5\);/);
-  const old = ratio([59, 130, 246].map((c, i) => 0.5 * c + 0.5 * CHIP_BG[i]), CHIP_BG);
+  assert.ok(contrast('--border-focus', CHIP_BG) >= 3);
+  // before 1.50.0: the shared focus colour at 50 % was 2.16:1 on the old chip background
+  const old = ratio([59, 130, 246].map((c, i) => 0.5 * c + 0.5 * [0x0c, 0x12, 0x25][i]), [0x0c, 0x12, 0x25]);
   assert.equal(old.toFixed(2), '2.16');
   // it wins over the shared rules by specificity (3 classes or 2 + element against 2), whatever the order
   assert.match(wifiCss, /\.wifi-nav__btn:focus-visible \{ outline: 2px solid var\(--border-focus\);/);

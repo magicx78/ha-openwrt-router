@@ -114,7 +114,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
     <path
       d={edge.path}
       fill="none"
-      stroke="rgba(0,0,0,0)"
+      stroke="transparent"
       strokeWidth={18}
       style={{ pointerEvents: 'all', cursor: 'crosshair' }}
       onMouseMove={(e) => onEdgeHover(edge.id, e.clientX, e.clientY)}

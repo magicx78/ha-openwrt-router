@@ -16,14 +16,30 @@ interface Props {
   height?: number;
 }
 
-const COLOR_CPU   = '#4ade80'; // green — CPU
-const COLOR_MEM   = '#60a5fa'; // blue  — RAM
-const COLOR_GRID  = 'rgba(255,255,255,0.06)';
-const COLOR_LABEL = 'rgba(255,255,255,0.45)';
+// A canvas cannot use CSS variables: the colours are read from the IoT OWL
+// theme (brand/owl-theme.css) on the canvas element at draw time.
+function themeColors(canvas: HTMLCanvasElement) {
+  const css = getComputedStyle(canvas);
+  const v = (name: string) => css.getPropertyValue(name).trim();
+  const ink = v('--rgb-ink');
+  return {
+    cpu: v('--acid'),                      // CPU
+    mem: v('--teal'),                      // RAM
+    grid: `rgba(${ink}, 0.06)`,
+    label: `rgba(${ink}, 0.6)`,
+    family: v('--font-mono') || 'monospace',
+  };
+}
 
 function drawChart(canvas: HTMLCanvasElement, history: CpuHistoryPoint[]): void {
   const ctx = canvas.getContext('2d')!;
   if (!ctx) return;
+  const theme = themeColors(canvas);
+  const COLOR_CPU = theme.cpu;
+  const COLOR_MEM = theme.mem;
+  const COLOR_GRID = theme.grid;
+  const COLOR_LABEL = theme.label;
+  const FAMILY = theme.family;
   const W = canvas.width;
   const H = canvas.height;
   const PAD_L = 52;
@@ -37,7 +53,7 @@ function drawChart(canvas: HTMLCanvasElement, history: CpuHistoryPoint[]): void 
 
   if (history.length < 2) {
     ctx.fillStyle = COLOR_LABEL;
-    ctx.font = '11px system-ui, sans-serif';
+    ctx.font = `11px ${FAMILY}`;
     ctx.textAlign = 'center';
     ctx.fillText('Noch keine Daten', W / 2, H / 2);
     return;
@@ -73,7 +89,7 @@ function drawChart(canvas: HTMLCanvasElement, history: CpuHistoryPoint[]): void 
     // Y-axis labels
     const val = maxVal - (maxVal / 4) * i;
     ctx.fillStyle = COLOR_LABEL;
-    ctx.font = '9px system-ui, sans-serif';
+    ctx.font = `9px ${FAMILY}`;
     ctx.textAlign = 'right';
     ctx.fillText(`${Math.round(val)}%`, PAD_L - 4, y + 3);
   }
@@ -81,7 +97,7 @@ function drawChart(canvas: HTMLCanvasElement, history: CpuHistoryPoint[]): void 
   // X-axis time labels (show hours back)
   const hours = Math.round(tsRange / 3600);
   ctx.fillStyle = COLOR_LABEL;
-  ctx.font = '9px system-ui, sans-serif';
+  ctx.font = `9px ${FAMILY}`;
   ctx.textAlign = 'center';
   const labelCount = Math.max(1, Math.min(hours, 6));
   for (let i = 0; i <= labelCount; i++) {
@@ -107,8 +123,10 @@ function drawChart(canvas: HTMLCanvasElement, history: CpuHistoryPoint[]): void 
     ctx.lineTo(points[points.length - 1].x, PAD_T + plotH);
     ctx.lineTo(points[0].x, PAD_T + plotH);
     ctx.closePath();
-    ctx.fillStyle = color + '28';
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.16; // the old fill was the line colour at 0x28 / 255
     ctx.fill();
+    ctx.globalAlpha = 1;
 
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
@@ -141,8 +159,8 @@ export function SpeedChart({ history, width = 320, height = 120 }: Props) {
   }, [history, width, height]);
 
   const legend = [
-    { color: COLOR_CPU, label: 'CPU %' },
-    { color: COLOR_MEM, label: 'RAM %' },
+    { color: 'var(--acid)', label: 'CPU %' },
+    { color: 'var(--teal)', label: 'RAM %' },
   ];
 
   return (
@@ -151,11 +169,11 @@ export function SpeedChart({ history, width = 320, height = 120 }: Props) {
         ref={ref}
         width={width}
         height={height}
-        style={{ display: 'block', borderRadius: 6, background: 'rgba(255,255,255,0.03)' }}
+        style={{ display: 'block', borderRadius: 6, background: 'rgba(var(--rgb-ink), 0.03)' }}
       />
       <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
         {legend.map(l => (
-          <span key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: 'var(--text-secondary, #8899aa)' }}>
+          <span key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: 'var(--text-secondary)' }}>
             <span style={{ width: 12, height: 2, background: l.color, display: 'inline-block', borderRadius: 1 }} />
             {l.label}
           </span>

@@ -39,13 +39,13 @@
   max-width: 100%; min-width: 0; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 13px;
   color: var(--text-primary); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-xs);
 }
-/* Focus inside this tab only: #60a5fa on the chip background #0c1225 is
-   7.3:1 (the shared --border-focus, 50 % of #3b82f6, is 2.2:1);
-   checked in tmLayout.test.mjs. The other tabs keep theirs. */
+/* Focus inside this tab: the brand focus colour (acid) on the chip background
+   (--surface); 1.50.0 introduced this rule because the old shared focus colour
+   was 2.2:1. Contrast checked in tmLayout.test.mjs. */
 .tm .tm-chip:focus-visible,
 .tm .tm-field select:focus-visible,
 .tm .cfg-btn:focus-visible,
-.tm .tm-client--filter:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.tm .tm-client--filter:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
 
 /* Sources row */
 .tm-sources-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -53,7 +53,7 @@
 .tm-sources__newest { font-weight: 500; color: var(--text-secondary); }
 .tm-sources { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; min-width: 0; }
 .tm-pill { font-weight: 500; }
-.tm-pill__name { font-weight: 700; }
+.tm-pill__name { font-weight: 600; }
 
 /* Timeline */
 /* One size container around the block before the window and the list, so
@@ -67,7 +67,7 @@
 .tm-mark {
   display: grid; align-items: baseline; gap: 4px 12px; padding: 7px 10px; min-width: 0;
   grid-template-columns: 5em 6.5em 8.5em minmax(0, 1fr) 9em 11em;
-  border-radius: var(--radius-xs); background: rgba(255, 255, 255, 0.03); font-size: 12.5px;
+  border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03); font-size: 12.5px;
 }
 .tm-mark > * { min-width: 0; }
 .tm-mark__time { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
@@ -79,7 +79,7 @@
 .tm-mark__source { color: var(--text-secondary); }
 .tm-sev { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
 .tm-sev__dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: currentColor; }
-.tm-sev--info { color: #93c5fd; }
+.tm-sev--info { color: var(--teal); }
 .tm-sev--warn { color: var(--amber); }
 .tm-sev--critical { color: var(--red); }
 /* Marks shown with their date (MarkRow start: the block before the window,
@@ -97,7 +97,7 @@
 .tm-session {
   display: grid; align-items: baseline; gap: 4px 12px; padding: 7px 10px; min-width: 0;
   grid-template-columns: 5em 9.5em minmax(0, 1fr) 9em 8.5em 6em;
-  border-radius: var(--radius-xs); background: rgba(255, 255, 255, 0.03); font-size: 12.5px;
+  border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03); font-size: 12.5px;
 }
 .tm-session > * { min-width: 0; }
 .tm-session__time { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
@@ -133,7 +133,7 @@
   color: var(--text-primary); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-xs);
   color-scheme: dark;
 }
-.tm .tm-field input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.tm .tm-field input:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
 .tm-field__error { flex: 1 1 100%; font-size: 12px; color: var(--amber); }
 .tm-field__note { flex: 1 1 100%; font-size: 12px; }
 
@@ -155,9 +155,9 @@
 .tm-cards { display: grid; gap: 8px; min-width: 0; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 .tm-card {
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px;
-  border-radius: var(--radius-xs); background: rgba(255, 255, 255, 0.03); font-size: 12.5px;
+  border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03); font-size: 12.5px;
 }
-.tm-card__title { margin: 0; font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.tm-card__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .tm-facts { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
 .tm-fact { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 2px 8px; min-width: 0; }
 .tm-fact dt { color: var(--text-secondary); }
@@ -176,7 +176,7 @@
 .tm-items { list-style: none; display: flex; flex-direction: column; gap: 4px; padding: 0; margin: 0; min-width: 0; }
 .tm-item {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 7px 10px; min-width: 0;
-  border-radius: var(--radius-xs); background: rgba(255, 255, 255, 0.03); font-size: 12.5px;
+  border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03); font-size: 12.5px;
 }
 .tm-item__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .tm-item__title { color: var(--text-primary); font-weight: 600; }
@@ -201,7 +201,7 @@
 }
 .tm-crow > * { min-width: 0; }
 .tm-crow--head { color: var(--text-secondary); font-size: 11.5px; }
-.tm-crow--changed { background: rgba(255, 255, 255, 0.05); }
+.tm-crow--changed { background: rgba(var(--rgb-ink), 0.05); }
 .tm-crow--same { color: var(--text-secondary); }
 .tm-crow__label { font-weight: 600; }
 .tm-crow__k { display: none; color: var(--text-secondary); font-weight: 500; }
