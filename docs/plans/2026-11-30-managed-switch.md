@@ -263,7 +263,8 @@ DECIDED: simulated SNMP agent `tests/snmp_switch_kit.py` on loopback, plus a UDP
 - `sysName` = `TL-SG3424`, `sysDescr` = `24G Managed Switch`, `sysObjectID` = `1.3.6.1.4.1.11863.1.1.3`. The model is not in `sysDescr`; read it from `sysName` / `sysObjectID`.
 - `ifNumber` = 27.
 - `ifXTable` exists: `ifName.1` = `port 1: Gigabit Copper`, `ifHCInOctets.1` is a Counter64. 64-bit counters are available.
-- `ifSpeed.1` = 0 and `ifHighSpeed.1` = 0 although port 1 runs at 1000 Mbit. Port speed over SNMP is not trustworthy on this firmware: show "unknown" for 0, never "0 Mbit/s", and do not use speed for the contradiction check or the 32-bit wrap rule without a fallback.
+- Port speed (corrected by a second read-only measurement of all 27 interfaces, 2026-11-30): a down port reports 0; up ports report 100 or 1000 correctly (measured 2026-11-30). Up at 1000 Mbit: ports 2, 4, 10, 11 (`ifHighSpeed` 1000, `ifSpeed` 1 000 000 000); up at 100 Mbit: ports 8, 9, 14 (`ifHighSpeed` 100, `ifSpeed` 100 000 000); every down port 0/0. The earlier note "`ifSpeed.1` = `ifHighSpeed.1` = 0 although port 1 runs at 1000 Mbit" was wrong: port 1 is down (`ifOperStatus` 2). So 0 stays "unknown" (never "0 Mbit/s"), and the speed of an up port may be used for the 32-bit wrap bound, the absurd-rate check and the contradiction check.
+- The interfaces are ports 1–24 (`ifIndex` 1–24) plus three non-port interfaces with `ifIndex` 52800, 52801 and 52804, which are up with `ifHighSpeed` 0 (one has `ifSpeed` 10 000 000).
 - `dot1dBaseBridgeAddress` answers (`c0:4a:00:…`), same value as `ifPhysAddress.1`. The switch MAC for the gateway address-table match is available.
 
 ## 7. Contract (package 0)
@@ -317,7 +318,7 @@ Source: `SnmpSwitchClient.async_poll` of package 1 (PR #90, `snmp_api.py` on `fe
 | static | about every 10 min | system group, `ifNumber`, `dot1dBaseBridgeAddress`, `ifDescr`, `ifType`, `ifSpeed`, `ifPhysAddress`, `ifName`, `ifHighSpeed`, `ifAlias` (`STATIC_IF_COLUMNS`, `STATIC_IF_X_COLUMNS`) |
 | counter | `scan_interval`, about every 30 s | `sysUpTime`, `ifAdminStatus`, `ifOperStatus`, errors, discards, octets (`COUNTER_IF_COLUMNS` plus `OCTETS_64` or `OCTETS_32`) |
 
-- The coordinator runs a **static poll first** (setup and every first refresh), then counter polls; a static poll is due again after 10 min.
+- The coordinator runs a **static poll first** (setup and every first refresh), then counter polls; a static poll is due again after 10 min (monotonic clock), and runs at once in the same refresh when the counter poll found a restart or a changed interface set (see value rules). A failed static poll stays due. While any listed port has `counter_width` 32 the interval is capped at 30 s (logged once). One poll at a time: a refresh that comes while a poll runs joins it; a whole refresh is bounded by 45 s.
 - The snapshot merges the **last successful static poll** (device fields, the port list, names, types, speeds, MACs) with the **last successful counter poll** (states, counters, rates, uptime). Each part keeps its values until the next successful poll of the same kind replaces them.
 - The **port list comes from the static poll only**: a port is listed when the last static poll reported its `ifType` as 6 or 117. An ifIndex seen in a counter poll without a static row (no ifType yet, e.g. a module plugged in after the last static poll) is **not listed** until the next static poll.
 - Times: `static_polled_at` and `counter_polled_at` are the ISO 8601 UTC end times of the two polls in effect; `polled_at` is the later of the two (the age of the newest data in the snapshot). A time is `None` while that kind has not succeeded yet.
@@ -326,9 +327,9 @@ Source: `SnmpSwitchClient.async_poll` of package 1 (PR #90, `snmp_api.py` on `fe
 
 The client caps each poll at **256 varbinds** (`MAX_VARBINDS_PER_POLL`) and 64 rows per column; a walk that hits a cap, the budget or a non-advancing agent is reported in `incomplete_columns`. The counter poll reads 8 columns per interface, so a switch with **more than about 30 interfaces** (256 / 8; the TL-SG3424 reports `ifNumber` = 27) is cut off on **every** poll. Open point for a later package: scale the budget with `ifNumber`.
 
-- `complete: bool` is `True` only when the last static and the last counter poll both had no incomplete column and no truncation.
+- `complete: bool` is `True` only when a static and a counter poll have both succeeded and neither had an incomplete column or truncation (an unreadable `incomplete_columns` / `truncated` counts as truncated).
 - `incomplete: list[str]` names the incomplete columns of those two polls by their MIB names (`"ifOperStatus"`, `"ifHCInOctets"`, ...), sorted; empty when complete.
-- A value from an incomplete column is `None` for **every** port (a cut-off walk does not say which rows are missing or stale); `rx_bps`/`tx_bps` are `None` for every port while `complete` is `False`.
+- A value from an incomplete column is `None` for **every** port (a cut-off walk does not say which rows are missing or stale); `rx_bps`/`tx_bps` are `None` for every port while `complete` is `False`. An incomplete `ifType` therefore gives an **empty port list** for that static poll; an incomplete `ifSpeed` or `ifHighSpeed` gives `speed_mbps: None`; an incomplete octet column is also no baseline for the next rate.
 
 #### Shape
 
@@ -342,15 +343,19 @@ The client caps each poll at **256 varbinds** (`MAX_VARBINDS_PER_POLL`) and 64 r
     "polled_at": str | None,          # later of the two below
     "static_polled_at": str | None,   # ISO 8601 UTC, end of the last successful static poll
     "counter_polled_at": str | None,  # ISO 8601 UTC, end of the last successful counter poll
+    "ports_renumbered": bool,     # a port shows another ifName (else ifDescr) than when first seen (package 2)
+    "renumbered_if_indexes": list[int],  # those ifIndexes, sorted; [] when ports_renumbered is False
     "device": {
         "sys_name": str | None,       # 1.3.6.1.2.1.1.5.0, e.g. "TL-SG3424"
         "sys_descr": str | None,      # 1.3.6.1.2.1.1.1.0, e.g. "24G Managed Switch"
         "sys_object_id": str | None,  # 1.3.6.1.2.1.1.2.0, dotted, e.g. "1.3.6.1.4.1.11863.1.1.3"
         "enterprise_id": int | None,  # arc after 1.3.6.1.4.1 (11863), generic, no model table
+        "manufacturer": str | None,   # from enterprise_id by a tiny table ({11863: "TP-Link"}), else None (package 2)
         "model": str | None,          # sys_name when set, else None (measured: model is not in sysDescr)
         "uptime_s": float | None,     # sysUpTime / 100, from the counter poll
-        "bridge_mac": str | None,     # dot1dBaseBridgeAddress, else ifPhysAddress of the lowest listed port; "aa:bb:cc:dd:ee:ff"
+        "bridge_mac": str | None,     # dot1dBaseBridgeAddress, else ifPhysAddress of the lowest listed port that has a valid one; "aa:bb:cc:dd:ee:ff"
         "counter_width": 64 | 32 | None,  # client has_hc_counters: True -> 64, False -> 32, None -> None
+        "poll_duration_s": float | None,  # duration of the last counter poll (entity `poll_duration`, 7.5) (package 2)
     },
     "ports": [                    # only ifType 6 and 117 of the last static poll, sorted by if_index
         {
@@ -379,9 +384,14 @@ The client caps each poll at **256 varbinds** (`MAX_VARBINDS_PER_POLL`) and 64 r
 #### Value rules
 
 - `ifOperStatus` (INTEGER): 1 `"up"`, 2 `"down"`, 3 `"testing"`, 4 `"unknown"`, 5 `"dormant"`, 6 `"not_present"`, 7 `"lower_layer_down"`; any other value or kind → `None`. `ifAdminStatus`: 1 `"up"`, 2 `"down"`, 3 `"testing"`, else `None`.
-- `speed_mbps`: `ifHighSpeed` (Mbit/s) when it is > 0; otherwise `ifSpeed` (bit/s) / 1 000 000 when 0 < `ifSpeed` < 4 294 967 295 and the result is ≥ 1; `ifSpeed` = 4 294 967 295 is the "too fast for this column" sentinel and means "use `ifHighSpeed`", so with `ifHighSpeed` 0 or missing the speed is `None`. 0 is always unknown (measured: 0 on a port that runs at 1000 Mbit).
+- `speed_mbps`: `ifHighSpeed` (Mbit/s) when it is > 0; otherwise `ifSpeed` (bit/s) / 1 000 000 when 0 < `ifSpeed` < 4 294 967 295 and the result is ≥ 1; `ifSpeed` = 4 294 967 295 is the "too fast for this column" sentinel and means "use `ifHighSpeed`", so with `ifHighSpeed` 0 or missing the speed is `None`. 0 is always unknown (measured: a down port reports 0; up ports report 100 or 1000 correctly, 2026-11-30).
 - `bridge_mac` and `mac`: the client delivers `dot1dBaseBridgeAddress` / `ifPhysAddress` as raw octets (`SnmpValue.kind == "octets"`, `bytes`). Exactly 6 bytes → `"aa:bb:cc:dd:ee:ff"`; any other length, all zero, or another kind → `None`.
 - Octet counters per port come from the columns `octet_width` names (64 → `ifHCInOctets`/`ifHCOutOctets`, 32 → `ifInOctets`/`ifOutOctets`); the 32-bit wrap rule needs a known speed, so with `speed_mbps is None` and 32-bit counters a rate is only computed when the poll gap is ≤ the 1 Gbit/s bound (34.3 s), otherwise `None`.
+- Kinds: states and `ifType` only as INTEGER; speeds as Gauge32 or INTEGER; error/discard counters as Counter32 or Counter64; octets only in the counter kind of their width (Counter64 for 64, Counter32 for 32); texts only from OCTET STRING; anything else, a negative value or one outside the kind's range is `None`.
+- Rates (package 2, `switch_model.py` module docstring holds the full rule): between two consecutive successful counter polls A and B, with the caller's monotonic clock. `None` when: no A; elapsed ≤ 0, not finite or > 900 s; `sysUpTime` missing in A or B; `sysUpTime` went backwards or its advance differs from the elapsed time by more than max(5 s, 10 %) (a restart: every rate `None`, and the coordinator runs a static poll at once); the port's octet width changed; a value is not of its width's counter kind or comes from an incomplete column; 64-bit counter went backwards; 32-bit with elapsed × port speed / 8 ≥ 2³² bytes (unknown speed taken as 1 Gbit/s, i.e. elapsed must be < 34.36 s; RFC 2863 requires 64-bit counters above 650 Mbit/s); the rate exceeds 1.5 × the known port speed or, with unknown speed, 1 Tbit/s (nothing is clamped); `complete` is `False`; `reachable` is `False`.
+- A failed poll keeps the counter baseline. The next successful counter poll is judged by the rules above (a 64-bit delta across a missed poll is a true average; a restart in the gap is caught by `sysUpTime`).
+- On a failed poll the coordinator replaces `data` with a snapshot whose `reachable` is `False` (Home Assistant itself would keep the old `data`), then raises `UpdateFailed`. States, counters and names keep their last values; rates are `None`.
+- ifIndex stability: the first static poll that lists a port fixes its name (ifName, else ifDescr). A later static poll with another name for that ifIndex sets `ports_renumbered`; the data stays at its ifIndex (nothing is moved), the index has no rate across the change, and the flag clears when the names match again. An unknown name (column incomplete or empty) is no mismatch; new ports are learned, not flagged. A counter poll whose complete `ifOperStatus` column names another set of interfaces than the last static poll's complete `ifType` column makes the coordinator run a static poll at once. Package 4 raises the Repairs issue from the flag.
 - If package 2 adds `ifLastChange` or `ifCounterDiscontinuityTime`, a changed discontinuity time makes that port's rates `None` for that poll; the fields are optional and not part of this contract yet (they do not fit the 256 budget today, see the comment above `COUNTER_IF_COLUMNS` in `snmp_api.py`).
 
 ### 7.4 Topology node and edges (output of `topology_switch.py`)
