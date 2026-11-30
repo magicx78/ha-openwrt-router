@@ -2554,7 +2554,99 @@ Sicherungsverweis oder „nicht nötig: keine Konfigurationsänderung“, Risiko
 nachher, Rollback-Aussage), Freigabe-Ablauf (Knöpfe nur für verfügbare Aktionen) und Verlauf.
 Andere Benutzer sehen eine maskierte Kurzfassung ohne Knöpfe.
 
-**Stand heute:** nichts davon gebaut; Frontend und `_PANEL_VERSION` unverändert.
+**Stand heute (Paket J):** der Tab „Self-Healing“ unter Enterprise (Reihenfolge 35, nach
+Netzwerkdiagnose, vor WiFi Intelligence), **nur lesend**. Er ruft ausschließlich die fünf
+GET-Routen aus Abschnitt 11 auf und hat keinen Knopf, der etwas ändert (kein Freigeben,
+Ausführen, Aufheben, Pausieren, kein Moduswechsel); Freigabe-Ablauf und Warteschlange mit
+Knöpfen kommen erst mit einem Schreibweg. Code in
+`frontend/topology/src/enterprise/selfhealing/`, `_PANEL_VERSION` `20261127-selfhealing1`.
+
+Von oben nach unten:
+
+- **Hinweis, immer oben** (auch beim Laden, bei Fehlern und ausgeschaltet): „Nur beobachten –
+  diese Version ändert nie etwas an einem Router.“ Meldet der Server je etwas anderes als
+  `observe_only` und `write_path: false`, steht das darunter.
+- **Übersicht:** Kacheln aus `counts.by_state` (offen, laufend, wartende Freigaben, erfolgreich,
+  fehlgeschlagen, ohne Aktion abgeschlossen), letzte Aktivität, Zahl der Datensätze und Router,
+  wartende Vorfälle, die Zeile zum automatischen Rollback. Die Kachel „Blockierte riskante
+  Aktionen“ steht auf „unbekannt“ mit Grund: keine Route liefert diese Zahl.
+- **Router und Modus:** Flotten-Pause und Flotten-Hold mit Grund und Restzeit; je Router
+  eingestellter und geltender Modus (mit dem Grund, den der Server erkennen lässt), Hold mit
+  Grund und Ende, geladen, offene Datensätze. Router heißen wie in den anderen Tabs „Router
+  xxxxxx“ (die Routen senden nur `rtr_`-Kennungen).
+- **Datensätze:** alle Datensätze (höchstens 200, neueste zuerst; Hinweis, wenn es mehr gibt),
+  Filter Alle/Offen/Abgeschlossen und Router im Browser. Je Zeile Zeit, Zustand, Vorfallart,
+  Router, Ursache, Entscheidung, Aktion und Risikoklasse.
+- **Ein Datensatz** (aufgeklappt unter seiner Zeile, lädt `actions/{id}` und
+  `plans?action_id=`): Vorfall und Ursache, Entscheidung mit Beiträgen zur Konfidenz,
+  Erklärung der Richtlinie (Ergebnis, Gründe, Risiko, Auswirkung, Wiederherstellung, Erlaubnis
+  des Gates, unbekannte Fakten), der Kandidat mit dem Etikett **„Kandidat – nicht ausgeführt“**
+  (oder der Satz, dass der Server keinen nennt – im Live-Betrieb von 1.53.0 der Normalfall),
+  „Was würde blockieren“ (Blocker des Plans und gespeicherte Vorabprüfungen), Zähler
+  (Wiederöffnungen, Ausführungsversuche, frühere Versuche laut Richtlinie, Schritte im
+  Verlauf), der Verlauf und die übrigen Felder (Freigabe, Sicherung, Rollback, Nachprüfung,
+  Bauteile).
+- **Einstellungen (nur Anzeige):** Schalter, Modul im Speicher, Grenzen und Aufbewahrung.
+
+Regeln: Was der Server nicht oder nicht als Code sendet, steht als „unbekannt“ (nie 0, „nein“
+oder grün). Ein fehlgeschlagener Abruf zeigt einen Fehler mit „Erneut versuchen“. Scheitert ein
+späteres Aktualisieren, bleibt die frühere Antwort sichtbar, aber gestrichelt gerahmt und mit
+„Veraltet – Aktualisieren fehlgeschlagen (Grund). Die Werte unten sind vom <Stand> und können
+veraltet sein.“ – je Teil (Übersicht mit Routern, Liste, Einstellungen, offener Datensatz).
+„Noch nichts beobachtet“ ist ein eigener, freundlicher Zustand, aber nur bei `total: 0` und
+leerer Liste.
+
+Nie ein ruhiger Zustand aus einer kaputten, unvollständigen oder alten Antwort:
+
+- Eine 2xx-Antwort ohne JSON oder in falscher Form (Übersicht ohne `status`/`counts`, `actions`
+  oder `plans` keine Liste, `settings` kein Objekt, ein Datensatz ohne gültige `action_id` oder
+  mit fremder Kennung) ist ein Fehler `invalid_body` („Die Antwort … war nicht lesbar“), keine
+  leere Antwort.
+- Zeilen der Liste ohne gültige Kennung zählt der Tab („n Datensätze nicht lesbar“); passt
+  `total` nicht zu den gelieferten Zeilen oder fehlt es, steht das da.
+- Fehlt ein Schlüssel ganz (Sperre des Routers, Playbook, Sicherung, Nachprüfung, geplante
+  Änderung, Bauteile), heißt es „unbekannt“; „keine“ nur, wenn der Server ausdrücklich `null`
+  oder eine leere Liste sendet.
+- Liefert `plans` für den Datensatz keinen Plan, heißt es „kein Plan in der Antwort“ (nicht
+  „kein Kandidat“); „kein Kandidat“ nur, wenn ein Plan mit Erklärung keinen nennt.
+- Ein unbekannter `status` der Übersicht und unbekannte Zustände in `counts.by_state` stehen roh
+  mit ihrer Zahl da. Fehlt einem Administrator die Router-Liste, steht genau das da (nicht „nur
+  für Administratoren“).
+- Jeder Modus außer Beobachten trägt den Zusatz „In dieser Version wird trotzdem nichts
+  ausgeführt.“; eine Sperre mit Grund „Ausgang einer Aktion unbekannt“ oder „eskaliert“ den
+  Satz, dass diese Version keine Aktion ausgeführt hat und die Sperre aus dem gespeicherten
+  Zustand stammt.
+
+Abruf: ein Ladevorgang zur Zeit mit einem `AbortController` (`shLoader.ts`); ein Abruf alle
+60 s startet nicht, solange einer läuft; „Aktualisieren“ oder ein neuer Datensatz bricht den
+laufenden ab, Verlassen des Tabs bricht ab und meldet nichts mehr. Jede Anfrage endet nach
+30 s (`timeout`) – kein anderer Tab hat eine Frist, 30 s ist eine eigene Entscheidung. Modul aus (`module_disabled`), 503 `not_running` und 404 ohne
+Route zeigen den Kasten „ausgeschaltet“ mit dem Weg zum Schalter. Nicht-Administratoren sehen
+nur die Übersicht der Zahlen (der Tab fragt für sie keine andere Route an); 403 heißt „Nur für
+Administratoren“. Alle Gründe kommen aus **einer** Tabelle im Frontend (`shTexts.ts`, Kopie
+von `heal_policy.REASON_TEXT_DE` plus Blocker-, Verlaufs-, Hold- und Pausengründe; ein Test
+vergleicht sie mit den Python-Quellen); ein unbekannter Code wird roh gezeigt. Die Texte
+`texts_de` des Servers nutzt der Tab nicht. Abruf beim Öffnen, mit „Aktualisieren“ und danach
+höchstens alle 60 s, nur solange die Seite sichtbar ist; ein anderer Tab ist nicht eingehängt
+und fragt nichts. Das Panel ist nur dunkel; ein helles Design gibt es nicht.
+
+**Bekannte Lücken der lesenden Routen** (der Tab zeigt sie als „unbekannt“ oder gar nicht;
+geplant für ein späteres Paket): Anzeigenamen der Router, Zahl blockierter riskanter
+Aktionen, Versuche je Router in 24 h, Restzeit der Abklingzeit, ein Verlauf mit eigenen
+Filtern über alle Datensätze.
+
+Nur lesend ist dreifach geprüft: jede Anfrage ist GET ohne Rumpf; jedes anklickbare Element
+aller gerenderten Zustände steht auf einer festen Liste (Aktualisieren, Erneut versuchen,
+Details anzeigen/schließen, die drei Filter und die Router-Auswahl); die mitgenutzten Module
+(`wifiLogic.ts`, `utils/format.ts`, `registry.ts`) nennen keine schreibende Methode und keinen
+Netzaufruf; im gebauten Bundle stehen genau so viele `"POST"`/`"PUT"`/`"DELETE"`/`"PATCH"` wie
+auf `main` vor dem Tab (12/0/0/0), dazu zwei `"GET"` des Tabs (`shBundle.test.mjs`).
+
+Die Beispielantworten der Frontend-Tests (`shFixture.json`) erzeugt und prüft
+`tests/test_sh_panel_fixture_v1530.py` aus den echten Routen gegen eine Test-Engine
+(`SH_WRITE_FIXTURE=1` erzeugt sie neu). Die Konfidenz eines Datensatzes ist die seiner
+Entscheidung; die Erklärung in `plans` bewertet mit den Fakten von jetzt und kann davon
+abweichen – der Tab beschriftet beides so.
 
 ## 14. Bedrohungsmodell
 
@@ -2596,7 +2688,7 @@ Andere Benutzer sehen eine maskierte Kurzfassung ohne Knöpfe.
 | **H** | Prüfung nach der Reparatur (`heal_verify.py`, Abschnitt 7.3): die fünf Klassen aus zwei Momentaufnahmen, Kriterien je Aktion, zehn Wächter (Clients auch je Funkschnittstelle), „von selbst behoben“, Alter jedes Fakts, 300 s Haltezeit der Lösung, früher Verlust von Verwaltungsweg und WAN, Zielzustand nach `verdict_key` (`planned_end`), Wartezeit 600 s und Höchstwartezeit 3600 s auf der Sicherheitsuhr, Bindung, Sammler nur aus dem Speicher. Reine Logik, nicht angebunden: **I/C2 muss** die Momentaufnahme davor, `attribution`, `final`, `escalate`, `credited_to_action`, `verdict_key`, `binding` und die Sicherheitszeiten `started_at`/`judged_at` speichern (das Modell hat dafür keine Felder), die Sicherheitszeit des Aufrufendes mitgeben und die Prüfung in VERIFYING aufrufen (Ablauf in 7.3) | **dieser Stand** |
 | I | Eskalation, Schutzschalter, Flotten-Pause, Rollback-Zustände (nur Modell); die Entscheidungen dazu liefert Paket D (`record_outcome`, `outcome_event_for`), I muss sie nach jedem Ausgang aufrufen und das Ergebnis speichern; **der Schutzschalter muss bei ROLLED_BACK öffnen** – die Kante ROLLED_BACK → ESCALATED des Entwurfs gibt es nicht mehr (Abschnitt 4), über sie geht es also nicht; **der Schutzschalter muss auch öffnen, wenn ein Ausgang unbekannt ist** (`outcome_unknown`, `outcome_escalated`, `stuck_released`): hebt ein Administrator heute den Hold auf (`release_hold`), kann dieselbe Aktion noch einmal laufen, sobald ihre Abklingzeit vorbei ist (Review 2, im Test des Reviewers belegt) | offen |
 | K | Entitäten, Ereignis, Audit-Präfix und -Anteil, Time Machine, Security-Veto, unique_id-Snapshot | offen |
-| J | Tab im Dashboard | offen |
+| **J** | Tab „Self-Healing“ im Panel (Abschnitt 13): nur lesend, nur die fünf GET-Routen, kein Knopf, der etwas ändert; Freigabe-Ablauf erst mit C2 | **dieser Stand** |
 | C2 | Schreibweg (`restart_service_typed`, Executor, Freigabe-Routen, Ausführen mit Idempotenz) | **1.54.0** |
 
 | L | Gesamttests, Leistung, Sicherheitsprüfung, Doku | offen |
