@@ -640,16 +640,25 @@ Observe. Entwicklerdoku: `docs/self-healing.md`, Abschnitte 11.1, 11.2 und 12.
     30-Tage-Zähler, wenn der Speicher einen Datensatz im Fenster verdrängt haben könnte).
   - Schaltet man das Modul aus, werden die Entitäten aus dem Entitätsregister entfernt; mit
     dem Modul aus entsteht keine.
+  - Die Entitäten schreiben ihren Zustand nach jedem Zustandswechsel, sobald Router
+    hinzukommen oder einer entladen wird, und bei jedem Takt (300 s); der Modus ist also gleich
+    nach dem Start bekannt.
 - **Ein Bus-Ereignis** `openwrt_router_remediation_event` je Zustandswechsel mit `state`
   `proposed`, `approval_required`, `started`, `succeeded`, `failed`, `rollback_started`,
   `rollback_failed`, `manual_recovery_required` oder `escalated` (in 1.53.0 kommt nur
   `proposed` vor). Nutzdaten nur Kennungen, Codes, Zustände, Risikoklasse, Router-Kennung des
-  Core und `device_id`, nie Adressen, Namen, Geheimnisse oder Konfiguration. Höchstens 30
+  Core und `device_id`, nie Adressen, Namen, Geheimnisse oder Konfiguration; `incident_type`
+  nur, wenn Network Intelligence den Typ kennt, sonst `unknown_type`. Höchstens 30
   Ereignisse in 60 s; nur von HA selbst, nie ein Ereignis von außen weiter.
-- **Audit:** ein Eintrag je Zustandswechsel im Audit des Core, Typ
-  `self_healing.action_<zustand>`, Präfix `self_healing.`; kein Eintrag je Takt und keiner
-  für eine Entscheidung ohne Änderung. Ab der Freigabe sind die Typen Pflicht, Ausführung und
-  Rollback sicherheitsrelevant. Ohne Core warten bis zu 100 Einträge und werden später mit
+- **Audit:** ein Eintrag im Audit des Core für den Wechsel nach PROPOSED, für jeden Schritt ab
+  der Freigabe-Anfrage (Pflichttypen) und für jeden Endzustand, Typ
+  `self_healing.action_<zustand>`, Präfix `self_healing.`. DETECTED, ANALYZED und PREFLIGHT
+  stehen nur im eigenen Verlauf des Datensatzes (Time Machine und Routen lesen ihn dort). Ein
+  Vorfall in Observe kostet damit **höchstens zwei Einträge** (Vorschlag und Ende). Kein Eintrag
+  je Takt und keiner für eine Entscheidung ohne Änderung. **Jeder Audit-Eintrag erzeugt
+  außerdem ein Ereignis `openwrt_router_core_event` und eine Zeile im Logbuch** (so macht es der
+  Core für jedes Modul). Ab der Freigabe sind die Typen Pflicht, Ausführung und Rollback
+  sicherheitsrelevant. Ohne Core warten bis zu 100 Einträge und werden später mit
   `delayed` geschrieben. Modulname `self_healing`; das engere Präfix `self_healing.manual.`
   (vorhandene Knöpfe und Schalter) gehört Paket K2, beide bestehen nebeneinander.
 - **Audit-Log größer:** Self-Healing ist das siebte Modul im allgemeinen Ring. Damit jeder
@@ -664,9 +673,12 @@ Observe. Entwicklerdoku: `docs/self-healing.md`, Abschnitte 11.1, 11.2 und 12.
   Safe**. Ist das Security Center aus oder nicht bereit, gilt der Fakt als unbekannt; das
   sperrt jedes Schreiben. Eine Faktenquelle kann den Fakt nicht überschreiben.
 - **Bekannte Grenzen:** der Zähler verdrängter Datensätze wird nicht gespeichert, nach einem
-  Neustart können die 30-Tage-Zähler deshalb zu klein sein.
-- **Tests:** `tests/test_heal_events_audit_v1530.py` (95), `tests/test_heal_entities_v1530.py`
-  (33), zwei neue Tests im unique_id-Snapshot (8 neue Kennungen, die 130 vorhandenen
+  Neustart können die 30-Tage-Zähler deshalb zu klein sein. Die manuellen Einträge von Paket K2
+  (`self_healing.manual.action`) teilen sich den Anteil des Moduls `self_healing` im
+  allgemeinen Ring; K2 schreibt sie deshalb sicherheitsrelevant (Sicherheitsring), ein Test hält
+  fest, dass 5000 Einträge von K1 sie dort nicht verdrängen.
+- **Tests:** `tests/test_heal_events_audit_v1530.py` (103), `tests/test_heal_entities_v1530.py`
+  (40), zwei neue Tests im unique_id-Snapshot (8 neue Kennungen, die 130 vorhandenen
   unverändert); ein Test mit `full_router_kit` belegt **null zusätzliche Router-Aufrufe** in
   zwei Polls mit dem Modul an gegenüber aus. Acht vorhandene Tests in
   `tests/test_heal_x_engine_v1530.py` bekommen ein ruhiges Security Center, weil ihre

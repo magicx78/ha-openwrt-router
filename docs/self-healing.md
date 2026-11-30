@@ -2172,8 +2172,10 @@ aus dem Speicher der laufenden Engine (Datensätze, Einstellungen, Schleifenschu
 Router-Aufruf, kein Lesen von der Platte, keine Änderung am Speicher: die Sicherheitszeit ist die,
 die die Engine zuletzt beobachtet hat (`store.loop.clock.safe`), nie ein neues `store.now()`. Die
 Entitäten pollen nicht (`should_poll` aus); sie schreiben ihren Zustand, wenn das Journal das
-Signal `openwrt_router_self_healing_update` schickt (nach jedem Zustandswechsel und bei jedem
-Takt der Engine, also spätestens alle 300 s). Ohne laufende Engine sind sie nicht verfügbar.
+Signal `openwrt_router_self_healing_update` schickt (nach jedem Zustandswechsel, nachdem Router
+hinzugekommen sind oder einer entladen wurde, und bei jedem Takt der Engine, also spätestens alle
+300 s). Ohne das Signal nach dem Hinzufügen stand der Flotten-Modus nach jedem Start bis zum
+nächsten Takt auf unbekannt (Review PR #86, P3-1). Ohne laufende Engine sind sie nicht verfügbar.
 
 | unique_id | Art | Wert |
 |---|---|---|
@@ -2186,9 +2188,13 @@ Takt der Engine, also spätestens alle 300 s). Ohne laufende Engine sind sie nic
 | `openwrt_router_fleet_auto_heal_enabled` | Binärsensor | Auto-Heal gilt auf mindestens einem Router; unbekannt, wenn ein Router unbekannt ist und keiner Auto-Heal hat |
 | `<entry_id>_self_healing_mode` | Sensor, Aufzählung `observe`/`approval`/`auto_heal`, Diagnose, am Router-Gerät | geltender Modus dieses Routers; Attribute `router_id`, `configured_mode`, `held`, `fleet_paused`, `module_enabled` |
 
-- Die Flotten-Entitäten haben kein Gerät und gibt es einmal je HA-Instanz. Sie hängen an der
-  Plattform des Eintrags mit der kleinsten Eintragskennung; wird dieser entladen, ziehen sie zu
-  einem anderen geladenen Eintrag um (gleiche unique_id).
+- Die Flotten-Entitäten haben kein Gerät und gibt es einmal je HA-Instanz. **Gastgeber:** wenn
+  die Engine startet (oder der bisherige Gastgeber weg ist), wählt `heal_entities` unter den
+  Einträgen, deren Plattform `sensor` (bzw. `binary_sensor`) schon ihr `async_add_entities`
+  angeboten hat, den mit der kleinsten Eintragskennung. Dort bleiben sie, bis dieser Eintrag
+  entladen wird – auch wenn später ein Eintrag mit kleinerer Kennung dazukommt. Dann übernimmt
+  der kleinste übrige anbietende Eintrag (gleiche unique_id). Ein abgeschalteter Eintrag bietet
+  nichts an und wird nie Gastgeber.
 - Die Präfixe `openwrt_router_fleet_self_healing_*`, `openwrt_router_fleet_remediation_*`,
   `openwrt_router_fleet_auto_heal_*` und das Suffix `_self_healing_mode` kommen sonst nicht vor;
   der Snapshot (`EXPECTED_SELF_HEALING`, 8 Kennungen) hält sie fest, und die 130 vorhandenen
@@ -2228,12 +2234,15 @@ Ereignis und feuert nie eines weiter, das von außen kam.
 | `escalated` | → ESCALATED |
 
 Andere Übergänge (DETECTED, ANALYZED, PREFLIGHT, APPROVED, REJECTED, CANCELLED, VERIFYING,
-ROLLBACK_PENDING, ROLLED_BACK) feuern kein Ereignis, schreiben aber ihren Audit-Eintrag. In
-1.53.0 (nur Observe) kommt nur `proposed` vor.
+ROLLBACK_PENDING, ROLLED_BACK) feuern kein Ereignis; ob sie einen Audit-Eintrag schreiben, regelt
+Abschnitt 12.1. In 1.53.0 (nur Observe) kommt nur `proposed` vor.
 
 Nutzdaten, genau diese 14 Schlüssel: `action_id`, `action_type`, `actor` (Akteursart),
 `device_id` (HAs Gerätekennung des Routers, `None` wenn unbekannt), `from_state`, `incident_id`,
-`incident_type`, `outcome` (Ergebnis der Entscheidung, nur beim neuesten Verlaufseintrag),
+`incident_type` (nur ein Typ, den Network Intelligence kennt, zur Laufzeit aus `net_rules`
+gelesen: Schwellen mit Regelart plus die zwei Änderungstypen der Netzwerkdiagnose; sonst wörtlich
+`unknown_type`, nie durchgereicht; Review PR #86, P3-6; gilt auch für Audit und das Attribut des
+letzten Ergebnisses), `outcome` (Ergebnis der Entscheidung, nur beim neuesten Verlaufseintrag),
 `reason` (Code des Übergangs), `risk_class` (nur beim neuesten Verlaufseintrag), `router_id`
 (Kennung des Core), `state`, `to_state`, `ts` (Zeit des Übergangs). **Nie** eine Adresse, ein
 Host- oder Client-Name, ein Geheimnis oder ein Konfigurationsinhalt.
@@ -2268,11 +2277,20 @@ KI-Berater nicht. In `core_models.py` ändern sich nur `AUDIT_MAX_EVENTS` und
 
 ### 12.1 Audit (`heal_journal.py`)
 
-- **Ein Eintrag je Zustandswechsel**, sonst keiner: das Journal vergleicht nach jedem Vorfall,
-  jedem Takt, dem Start und jedem hinzugekommenen Router die Länge des Verlaufs jedes Datensatzes
-  mit der zuletzt gesehenen und schreibt für jeden neuen Verlaufseintrag genau einen
-  Audit-Eintrag. Ein Takt ohne Übergang und eine Entscheidung, die nichts ändert, schreiben
-  nichts. Beim Start gelten die gespeicherten Längen als gesehen; nur den Eintrag, den die
+- **Was ins Audit geht** (Review PR #86, P2-1, `AUDITED_STATES`): der Wechsel nach PROPOSED, nach
+  WAITING_APPROVAL, jeder Wechsel in einen Pflichtzustand (ab der Freigabe) und jeder Wechsel in
+  einen Endzustand – je Übergang genau ein Eintrag. **Nicht** ins Audit gehen DETECTED, ANALYZED
+  und PREFLIGHT: sie stehen nur im eigenen Verlauf des Datensatzes (`history`), aus dem die
+  Routen `actions/{id}`, die Entitäten und später das Dashboard lesen. Ein Vorfall in Observe
+  kostet damit **höchstens zwei Einträge** (Vorschlag und das eine Ende, etwa CANCELLED mit
+  `incident_cleared` oder `incident_gone`; Test
+  `test_an_observe_incident_writes_at_most_two_audit_entries`). Vorher waren es vier, und jeder
+  Audit-Eintrag erzeugt beim Core zusätzlich ein `openwrt_router_core_event` und eine
+  Logbuch-Zeile.
+- **Wann:** das Journal vergleicht nach jedem Vorfall, jedem Takt, dem Start und jedem
+  hinzugekommenen Router die Länge des Verlaufs jedes Datensatzes mit der zuletzt gesehenen und
+  behandelt jeden neuen Verlaufseintrag einmal. Ein Takt ohne Übergang und eine Entscheidung, die
+  nichts ändert, schreiben nichts. Beim Start gelten die gespeicherten Längen als gesehen; nur den Eintrag, den die
   Neustartregel einem unterbrochenen Datensatz anhängt, schreibt es (`LoadResult.recovered`).
   Neue Einträge werden nach (Zeit, Kennung, Stelle) geordnet geschrieben.
 - **Typ** `self_healing.action_<zustand>` (ein Typ je Zustand, 17), Quelle und Modul
@@ -2312,6 +2330,15 @@ KI-Berater nicht. In `core_models.py` ändern sich nur `AUDIT_MAX_EVENTS` und
   `test_every_owner_keeps_its_full_share_with_self_healing` (alle sieben Module und der Core
   genau an ihrem Anteil füllen den Ring ohne Verdrängung; weitere Einträge von Self-Healing
   kosten nur seine eigenen ältesten).
+- **K2s manuelle Einträge** (`self_healing.manual.action`, echte Schreibzugriffe am Router)
+  teilen sich den Anteil des Moduls `self_healing` im allgemeinen Ring. Damit Observe-Einträge
+  sie nicht verdrängen, schreibt K2 sie sicherheitsrelevant (Sicherheitsring, Entscheidung des
+  Koordinators; K2s Code ändert K1 nicht). Test
+  `test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry`: ein solcher Eintrag,
+  dann 5000 Einträge von K1 auf vollem Ring – der manuelle Eintrag, die 400 des Core und die 100
+  jedes anderen Moduls bleiben. **Grenze:** ab dem Schreib-Release schreibt auch K1
+  sicherheitsrelevante Einträge (EXECUTING, ROLLING_BACK) unter demselben Modul; sie teilen sich
+  dann im Sicherheitsring dessen Quote von 100 mit K2 (QUESTION K1-7).
 
 ### 12.2 Time Machine
 
@@ -2438,7 +2465,9 @@ Hold.
 | K1-2 | Anteil eines siebten Moduls im allgemeinen Ring | **entschieden (Koordinator):** Ring auf 1100, sieben Anteile zu 100, Core 400; kein Anteil kleiner (Abschnitt 12.1) |
 | K1-3 | Audit-Präfix: `self_healing.` oder `rem_` | **entschieden (Koordinator):** Modulname `self_healing`, Präfix `self_healing.`; `rem_` ist nur die Kennung der Datensätze und nirgends ein Audit-Präfix; `self_healing.manual.` gehört K2 |
 | K1-4 | `self_healing` in `core_models.MODULE_EVENT_PREFIXES` aufnehmen | offen (Empfehlung: nach dem Merge von K1 und K2 mit `self_healing.`; K2s `self_healing.manual.` liegt darunter und bliebe erlaubt; heute registriert die Engine das Präfix beim Binden wie die Time Machine) |
-| K1-5 | Zähler `evicted_terminal` speichern, damit die 30-Tage-Zähler nach einem Neustart eine Verdrängung erkennen | offen (Empfehlung: im nächsten Paket, das `heal_store.py` ändern darf) |
+| K1-5 | Zähler `evicted_terminal` speichern, damit die 30-Tage-Zähler nach einem Neustart eine Verdrängung erkennen (Review PR #86, P3-7) | offen, **bewusst verschoben** (der Speicher darf sich in K1 nicht ändern; Empfehlung: im nächsten Paket, das `heal_store.py` ändern darf) |
+| K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | offen, an den Eigentümer für 1.54.0 (gebaut ist „jede Schwere“, die strenge Lesart; in 1.53.0 sperrt es nichts, weil nichts schreibt) |
+| K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | offen (Empfehlung: vor 1.54.0 entscheiden, etwa eigener Modulname für K2 oder K1 oder eine größere Quote) |
 
 ## 17. Tests und was nicht geprüft ist
 

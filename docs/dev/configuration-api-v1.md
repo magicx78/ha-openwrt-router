@@ -1245,7 +1245,7 @@ Download ein frisches Salz, damit zwei Downloads nicht verknüpfbar sind.
 
 | Ring | Größe | Aufbewahrung | Inhalt |
 |---|---|---|---|
-| `general` | `AUDIT_MAX_EVENTS` = 1000 | `AUDIT_RETENTION_DAYS` = 90 | alles andere |
+| `general` | `AUDIT_MAX_EVENTS` = 1100 (seit 1.53.0, davor 1000): Anteil `AUDIT_CORE_SHARE` = 400 für den Core, `AUDIT_MODULE_SHARE` = 100 für jedes der `AUDIT_SHARED_MODULES` = 7 Module | `AUDIT_RETENTION_DAYS` = 90 | alles andere |
 | `security` | Core-Einträge `SECURITY_AUDIT_MAX_EVENTS` = 500; dazu Modul-Einträge mit eigener Quote (ab Review M2): `SECURITY_MODULE_QUOTA` = 100 je Modul, `SECURITY_MODULE_MAX_EVENTS` = 500 für alle Module | 90 Tage | jeder `security.*`-Typ und `SECURITY_EVENT_TYPES` (Export, Löschen, Adoption, Restore-Schritte, Installations-Schlüssel verloren/neu); sicherheitsrelevante Modul-Events |
 
 Verdrängung im Sicherheitsring (ab Review M2 von PR #56): Wem ein Eintrag gehört, entscheidet
@@ -1978,5 +1978,5 @@ Wortliste des Reviews waren es noch 7 (`r0kh`, `r1kh`, `pincode`, `param_enc`, `
 ### 19.5 Vorgemerkte Folgeschritte (kein Code in dieser Runde)
 
 1. **Guard-Ablehnungen werden nie dedupliziert (N2).** Jede Ablehnung (`security.authorization_denied`, auch `unknown_router` aus #113) schreibt einen eigenen Core-Eintrag in den Sicherheitsring. Code im Prozess, der Ablehnungen in Schleife auslöst, kann damit ältere Core-Einträge verdrängen. Folgeschritt: wiederholte Ablehnungen je (Akteur, Aktion, Grund) zählen (`repeat_count`), statt neu zu schreiben.
-2. **Modul-Ereignisse im allgemeinen Ring.** Das Kontingent aus #109 gilt nur für den Sicherheitsring. Im allgemeinen Ring (1000 Einträge) können Modul-Ereignisse weiterhin ältere Einträge verdrängen, auch solche des Core.
+2. **Modul-Ereignisse im allgemeinen Ring.** Das Kontingent aus #109 gilt nur für den Sicherheitsring. Im allgemeinen Ring (damals 1000, seit 1.53.0 1100 Einträge) konnten Modul-Ereignisse ältere Einträge verdrängen, auch solche des Core. **Inzwischen erledigt:** der allgemeine Ring garantiert jedem Eigentümer seinen Anteil (Core 400, je Modul 100); ist er voll, geht nur der älteste Eintrag eines Eigentümers über seinem Anteil.
 3. **`auth` bleibt für Zähler gesperrt (entschieden).** Zähler wie `auth_failures` werden maskiert (#110); Module benennen sie um.

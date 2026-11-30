@@ -3,7 +3,11 @@
 Developer document: ``docs/self-healing.md`` §11.
 
 Fleet (no device, ``unique_id`` ``openwrt_router_fleet_*``; one set per HA
-instance, hosted by the smallest loaded entry id):
+instance). Host: when the engine starts (or the host is gone), the entry
+with the smallest id among those whose sensor (binary-sensor) platform has
+offered to host is chosen; the set stays there until that entry unloads,
+even when an entry with a smaller id sets up later. Then the next
+smallest offering entry takes it (same unique ids):
 
 * ``openwrt_router_fleet_self_healing_mode`` (enum): the mode in force on
   the loaded routers, ``mixed`` when they differ, unknown without one;
@@ -29,7 +33,8 @@ store's records, settings and loop state); no router call, no disk read,
 no store change (the safety time is the one the engine last observed). The
 engine is looked up on every read, never kept. The entities write their
 state when the engine's journal sends ``SIGNAL_SELF_HEALING`` (after a
-transition and on every tick). Without a running engine they are
+transition, after routers are added or one unloads, and on every tick).
+Without a running engine they are
 unavailable.
 
 **Life cycle.** The entries' sensor and binary-sensor platforms offer their
