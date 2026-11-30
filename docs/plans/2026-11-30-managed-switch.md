@@ -1,0 +1,437 @@
+# Plan: bringing the managed TL-SG3424 switch into `openwrt_router` (read-only, SNMP v2c)
+
+This plan is based only on reading the code and checking library versions on PyPI. I contacted no device, changed no file, and could not reach the Home Assistant test server (the `ha-dev` connection failed).
+
+## Decision summary
+
+1. The switch becomes **its own config entry inside the `openwrt_router` domain**, marked by `data["device_kind"] = "snmp_switch"`. Entries without that key stay routers. No migration is needed and no existing unique_id changes.
+2. One new outermost setup/unload/remove wrapper at the end of `__init__.py` sends switch entries to their own setup. Router entries go through the existing chain unchanged. None of the enterprise modules ever sees a switch entry.
+3. The switch's runtime data deliberately has **no `.coordinator` attribute**. About 15 places loop over every entry of the domain; they all use `getattr(runtime, "coordinator", None)` and will therefore skip the switch.
+4. **SNMP library: `pysnmp` (LeXtudio)**, declared as `pysnmp>=7.1.27,<8`. It is the same library HA core's own `snmp` integration uses, it is actively released, and it has an asyncio API. All SNMP calls go in a new `snmp_api.py`, which gets the same status as `api.py`; CLAUDE.md is updated to say so.
+5. Version 1 entities: link state, RX/TX rate, speed, error and discard counters per port, plus device info. Default poll 30 s. 64-bit counters (`ifHCInOctets`) are used when present. Otherwise 32-bit counters with a provable single-wrap rule, and the rate shows "unknown" when the poll gap is too long.
+6. Topology: the switch is a real node. A connection is drawn as a fact only when it is **observed** (the gateway's address table shows the switch's MAC on a port) or **entered by the owner** in the options flow, and it is labelled with which of the two it is. Everything else stays "port unknown". Nothing is guessed.
+7. Ten packages; tests come first in each, using a simulated SNMP agent `tests/snmp_switch_kit.py`. Packages 1, 5a and 6a can run in parallel once package 0 has fixed the shared data format.
+
+---
+
+## 1. How the switch enters the integration
+
+### Options weighed
+
+| Option | Verdict |
+|---|---|
+| **A. Own config entry, same domain** | **Recommended.** HACS allows one integration per repo, so a second domain is not possible. The switch is its own device with its own poll cycle, status and options, and its failure is isolated from the routers. |
+| B. Sub-device of the gateway router (SNMP settings in the gateway's options, polled by the gateway's coordinator) | Rejected. The switch would go down whenever the gateway reloads or fails, the poll timing of the two devices would be tied together, and the switch does not belong to a router. |
+| C. Separate HA core `snmp` integration plus YAML | Rejected. It is YAML-only per value, has no device model and does not reach the topology panel. |
+
+### Code places it touches
+
+- **Config flow**, `custom_components/openwrt_router/config_flow.py`:
+  - Lines 556–575: `VERSION = 2`, `MINOR_VERSION = 2`. Keep both; switch entries are created at 2.2, so `async_migrate_entry` (`__init__.py:168–196`) never runs for them.
+  - Lines 614–694: `async_step_user` currently shows the router form directly.
+  - Change: `async_step_user(user_input=None)` shows a menu (`router`, `snmp_switch`). The existing form logic moves unchanged into `async_step_router`. **Compatibility shim:** if `async_step_user` is called *with* `user_input`, it forwards to `async_step_router(user_input)`. That keeps the 67 tests in `tests/test_config_flow.py` and any script that posts straight into the user step working. Error re-display then uses `step_id="router"`.
+  - New `async_step_snmp_switch` asks for: host (checked by the existing `_validate_host`, `config_flow.py:100ff`), UDP port (default 161), community (password selector; the owner types it himself), SNMP version (only "2c" in version 1, shown fixed).
+  - On submit, `snmp_api.async_test_connection` reads `sysDescr`, `sysObjectID`, `sysName`, `sysUpTime` and the number of ports. A confirmation step then shows what was found: model from `sysDescr`, port count, 64-bit counters yes/no.
+- **Entry unique_id:** `f"snmp_{host.lower()}_{port}"`. It cannot collide with router ids of the form `"{host}_{port}"` (`config_flow.py:1056–1080`).
+- **Wrong community is the same as no answer.** SNMP v2c silently drops requests with a wrong community, so the flow cannot tell "wrong community" from "unreachable" from "SNMP off". It shows one error (`snmp_no_answer`) whose text names all three causes. There is therefore no reauth path (it can never be triggered reliably). Instead there is an `async_step_reconfigure` to change host or community, and setup raises `ConfigEntryNotReady`.
+- **Options flow:** `async_get_options_flow` (around line 577) returns a new `SwitchOptionsFlow` for switch entries. Router entries keep `OpenWrtOptionsFlow` (line 129) untouched. Contents of the switch options flow:
+  - poll interval;
+  - which switch port faces the gateway;
+  - for each router entry, which switch port it is on, or "unknown".
+  - New options are merged with the existing ones, like `config_flow.py:136`, because the fleet switches (Time Machine, Self-Healing) are written through to *every* entry of the domain (`config_flow.py:317`, `config_flow.py:373`).
+- **Entry dispatch**, `__init__.py`:
+  - The current outermost wrappers are the Self-Healing ones at `__init__.py:1129–1174`.
+  - Append `_async_setup_entry_router = async_setup_entry`, then a new `async_setup_entry`, `async_unload_entry` and `async_remove_entry` that branch on `is_switch_entry(entry)`. A `@wraps` style wrapper fits the existing pattern.
+  - The switch path lives in a new `switch_setup.py`. It forwards only `Platform.SENSOR` and `Platform.BINARY_SENSOR`.
+  - Small fix: the poll stagger at `__init__.py:499–509` should skip switch entries, so router poll offsets do not shift when the switch is added.
+- **Platforms:** `sensor.py:509`/`1578`, `binary_sensor.py:101` and `diagnostics.py` each get a 3-line branch at the top that sends switch entries to `switch_entities.py` and `switch_diagnostics.py`.
+- **Loops over all entries that would see the switch entry** (all checked; all are harmless when the switch has no `.coordinator`):
+  - `topology_mesh.py:1571/1588/1600`
+  - `fleet.py:405/445/474/494`
+  - `device_tracker.py:309`
+  - `traffic_topology.py:128`
+  - `tm_sources.py:356/390` (the registry has no router id for the switch, so it is skipped)
+  - `enterprise_core.py:131` (registry `known` ids; harmless, see `router_registry.py:507–513`)
+  - `heal_engine.py:971`, `wifi_rf_entities.py:537`, `traffic_entities.py:613`, `tm_state.py:999`, `tm_query.py:205` (these only read option flags)
+  - A dispatch test (package 3) fixes this behaviour in place.
+- **Unique_ids:** all new ids start with the new entry's `entry_id`, so none can collide. The router snapshot `tests/test_unique_ids_snapshot_v1494.py` must stay unchanged (130 ids). A new snapshot test fixes the switch ids.
+
+## 2. SNMP client
+
+### Library comparison
+
+| Library | State (checked on PyPI 2026-11-30) | Fit |
+|---|---|---|
+| **pysnmp (LeXtudio)** | 7.1.34, released 2026-11-24, needs Python ≥3.11.5, depends on `pyasn1>=0.6.4`. HA core `snmp` pins `pysnmp==7.1.27` on dev (7.1.22 in HA 2026.2.3). HA blocks the old `pysnmplib` fork in `package_constraints.txt`. | **Recommended.** Native asyncio API (`pysnmp.hlapi.v3arch.asyncio`: `get_cmd`, `bulk_cmd`/`bulk_walk_cmd`). Same library as core. HA core builds the `SnmpEngine` in the executor because it loads MIBs from disk (`homeassistant/components/snmp/util.py`, `_get_snmp_engine`); we copy that pattern. |
+| puresnmp | 2.0.2 (2026-10-27) after a gap from 2024-07; 2.1.0a1 is a pre-release. | Asyncio and light, but irregular maintenance and a second ASN.1 stack (`x690`) next to core's. Second choice. |
+| aiosnmp | 0.7.2, 2022-12-05, nothing since. | Rejected: dormant. |
+| Own v2c codec (~300 lines BER plus a datagram protocol) | — | No dependency, but we would own a parser for untrusted input (security and maintenance). Fallback only if pysnmp causes install trouble. |
+
+### Placement and behaviour of `snmp_api.py`
+
+- New `custom_components/openwrt_router/snmp_api.py` with the same status as `api.py`; CLAUDE.md "Eiserne Regeln" changes to "api.py (HTTP/SSH) and snmp_api.py (SNMP): all network calls, never anywhere else". There is precedent: `security_syslog.py:303` already opens a UDP endpoint.
+- Interface: `class SnmpSwitchClient(host, port, community, *, timeout=2.0, retries=1)` with
+  - `async_get(oids)`
+  - `async_bulk_walk(base_oid, max_rows)`
+  - `async_test_connection()`
+  - `async_poll()`, which returns raw varbinds.
+- Errors: `SnmpTimeoutError`, `SnmpResponseError`, `SnmpNoSuchObject`.
+- Requests run **one after another**, never in parallel, because the 2013 switch CPU is weak. Hard caps: at most 64 rows per table and 256 varbinds per poll.
+- Only numeric OIDs are used, no MIB lookup. The engine is still created once per HA instance in the executor (singleton like core), and the pysnmp import happens at package import time, which HA already runs in the executor (`__init__.py:71–76`).
+- Manifest: add `"pysnmp>=7.1.27,<8"` to `requirements` and `"pysnmp"`, `"pyasn1"` to `loggers` (keep them sorted for hassfest). The range rather than an exact pin keeps us compatible if the owner also uses core `snmp`.
+
+## 3. Entities for version 1
+
+**Polled OIDs:**
+- `system` group: sysDescr, sysObjectID, sysUpTime, sysName.
+- `ifTable`: ifIndex, ifDescr, ifType, ifAdminStatus, ifOperStatus, ifSpeed, ifInOctets/ifOutOctets, ifInErrors/ifOutErrors, ifInDiscards/ifOutDiscards.
+- `ifXTable`: ifName, ifAlias, ifHighSpeed, ifHCInOctets/ifHCOutOctets.
+- Ports are rows with `ifType` 6 (ethernetCsmacd) and 117 (gigabitEthernet). VLAN and CPU interfaces are left out.
+
+**Per port** (unique_id `f"{entry_id}_swport_{ifIndex}_{metric}"`):
+
+| Entity | Platform | Default |
+|---|---|---|
+| Link (connectivity) | binary_sensor | **enabled** |
+| RX rate, TX rate (bit/s, `data_rate`) | sensor | **enabled** |
+| Speed (Mbit/s) | sensor | disabled |
+| In/out errors, in/out discards (`total_increasing`) | sensor | disabled |
+| Admin state | sensor, diagnostic | disabled |
+
+**Per device:**
+- enabled: reachable (binary_sensor, connectivity), uptime, ports up;
+- disabled, diagnostic: counter width ("64-bit"/"32-bit"), last poll duration.
+
+**Device info:**
+- identifiers `{(DOMAIN, entry_id)}`, the same pattern as routers (`sensor.py:737`);
+- model and software version parsed from `sysDescr`;
+- manufacturer "TP-Link" when `sysObjectID` is under `1.3.6.1.4.1.11863`;
+- `configuration_url` `https://<host>`.
+- **No MAC `connections` in version 1.** HA merges devices across config entries by connection, and the switch MAC may already appear as a client device from the routers. I did not check how `device_tracker.py` builds its devices.
+
+**Poll interval:** 30 s for status and counters (about 4–6 GETBULK requests); `ifDescr`/`ifAlias`/`sysDescr` only every 10 minutes. The option allows 15–300 s, but when only 32-bit counters exist it is capped at 30 s.
+
+**Counter wrap:**
+- With `ifHCInOctets`, a normal 64-bit delta is used.
+- Without them, 32-bit modular arithmetic assumes one wrap. That is provably correct for a 1 Gbit/s port as long as the real gap between polls is under 2³² bytes at line rate, about **34.3 s**. With a 30 s poll even full line rate fits (3.75 GB < 4.29 GB).
+- If the measured gap × port speed ≥ 2³² bytes (a missed poll, HA busy), the rate is **unknown**, not a guess.
+- If `sysUpTime` goes backwards (switch rebooted), all rates are unknown for that poll.
+- Whether firmware 1.10.3 has `ifXTable` is **unknown**. The JetStream line generally supports RFC 2863, but I have not verified it. It is detected at setup and checked again on every 10-minute static poll.
+
+**Parsing** lives in a pure `switch_model.py` (no HA imports). The coordinator is `switch_coordinator.py` (a `DataUpdateCoordinator`); it raises `UpdateFailed` on timeout. Entities read only `coordinator.data`. The community string is redacted: add `"community"` to `DIAGNOSTICS_TO_REDACT` (`const.py:284`); `core_masking.py:371` already masks the key.
+
+## 4. Topology
+
+### What exists today
+
+- `topology_mesh.py:1182–1325`, `_detect_switch_nodes`, already adds an **inferred** node `switch:{gw}:{port}` (`inferred: True`) when two or more APs sit on the same gateway port. Its source is the gateway's address table (`trunk_port_map`, `coordinator.py:505`, from `api.get_bridge_fdb`, `api.py:4787`, plus ARP).
+- `_enrich_gateway_ports` (`topology_mesh.py:1328`) assigns APs to gateway ports.
+- Frontend: switches are a row without any lines (`TopologyView.tsx:641–656`, labelled "? erkannt"). `layout.ts:42–125` only draws lines to APs. The data format is in `api.ts:924–933` and `types.ts:246–251`.
+
+### Sources, ranked by how true they are
+
+| Source | What it proves | Status in the plan |
+|---|---|---|
+| Gateway address table (`port_fdb_map`) contains the switch's MAC on `lan2` | "The switch can be reached behind gateway port lan2" (observed fact) | **Version 1, observed.** Switch MAC from SNMP `dot1dBaseBridgeAddress` (1.3.6.1.2.1.17.1.1.0, availability unknown), otherwise `ifPhysAddress`. Caveat: the table only knows the MAC if the switch has recently sent a frame through the gateway; when HA and the switch talk directly in VLAN 10 that may often be "unknown". |
+| Owner's entry in the options flow (switch port ↔ router) | Owner statement | **Version 1, labelled "eingetragen"** (`detection_method: "manual"`, `attributes.provenance: "configured"`), never shown as "gemessen". |
+| Gateway ARP entry for 10.10.10.10 | Only that this MAC belongs to that IP | Version 1, identity check only, never a location. |
+| Speed match (switch port 1000 vs gateway lan2 1000) | Plausibility only | Version 1, **contradiction check only**: a mismatch marks an entered edge as conflicting, a match proves nothing. |
+| Counter comparison (gateway lan2 TX ≈ switch port 1 RX) | Strong hint | Later package L1, only as a confirmation badge or a suggestion the owner can accept, never on its own. |
+| LLDP of the routers | — | The switch sends none. **Risk:** an old switch without LLDP often *passes* LLDP frames through. Router-to-router LLDP edges on `lan2` would then appear as "verified direct cable" even though the switch sits in between. When a managed switch is anchored on gateway port P, LLDP edges on P are routed through the switch (the AP-side port stays true, the switch port is unknown). **Check on the real network.** |
+| Switch MAC table via CLI/SSH | Fact | Later package L3, only if the owner turns on SSH. |
+
+### Rules (to go into the docs)
+
+- A switch node is always shown when the entry is loaded: `type: "switch"`, `managed: true`, `inferred: false`, with `entry_id`, ports and link states.
+- **Gateway → switch edge:**
+  - drawn when the address table observes it (`detection_method: "fdb"`, `inferred: False`) or the owner entered it ("configured");
+  - otherwise **no edge**; the node shows "Anschluss unbekannt".
+- **Switch → AP edge:**
+  - with an owner entry: port known, labelled "configured";
+  - with only the gateway table (AP on the same gateway port as the switch): edge `inferred: True` with `switch_port: null` ("hinter dem Switch, Port unbekannt");
+  - no entry and no observation: the AP stays on its existing edge.
+- If the managed switch is anchored on port P, it **replaces** the inferred node `switch:{gw}:{P}` from `_detect_switch_nodes`. If it is not anchored, both stay separate; there is no guessed merge.
+- **Contradictions** keep the edge but set `attributes.conflict`:
+  - the entered port is down while the router there is online over a wired uplink;
+  - the switch port speed differs from the speed of the router's uplink port.
+- The logic goes in a new pure module `topology_switch.py` (no `hass`). `build_mesh_snapshot` calls it once after `_detect_switch_nodes` (around `topology_mesh.py:1660–1668`), with the switch entries found through `runtime_data.switch_coordinator`. `meta.inference_used` (`topology_mesh.py:1852`) counts it automatically.
+
+### Frontend
+
+- `types.ts`: extend `SwitchNode` with `managed`, `entryId`, `ports[]`, `uplink {gatewayPort, switchPort, provenance, conflict}`.
+- `api.ts:924`: adapter for the new fields.
+- `TopologyView.tsx:641`: the managed switch gets its own card with a port strip (reuse `PortStrip`).
+- `layout.ts`: new edge kind `switch-uplink`. Line styles: solid = observed, solid with a "eingetragen" badge = configured, dashed with "?" = inferred, red marker = conflict.
+- `WiringView.tsx`: rows for switch ports.
+- Bump `_PANEL_VERSION` (`topology_panel.py:73`) and check in a rebuilt `dist/topology-bundle.js`.
+
+## 5. Work packages
+
+Each package is one PR with tests first.
+
+| # | Package | Files | Tests (new) | Done when |
+|---|---|---|---|---|
+| 0 | Contract and guard | `docs/plans/2026-12-xx-managed-switch.md` (data format: switch snapshot, edge fields `provenance`/`conflict`, entry data/options keys), CLAUDE.md iron rule, `tests/conftest.py` (lines 600–692 guard only `connect`; add **`sendto`/`sendmsg` to non-loopback addresses**, because UDP can bypass the guard today) | `test_conftest_udp_guard.py` | A test sending UDP to 10.x fails; the contract doc is merged |
+| 1 | SNMP client and simulated agent | `snmp_api.py`, `manifest.json`, `tests/snmp_switch_kit.py`: asyncio UDP agent on 127.0.0.1, OID dictionary, v2c GET/GETNEXT/GETBULK decoded with pysnmp's protocol API. Variants: `tl_sg3424` (24+4 ports, no FDB, **no answer to a wrong community**), `no_ifx` (32-bit only), `slow`, `garbage` | `test_snmp_api.py`: `test_get_system_group`, `test_bulk_walk_if_table_capped`, `test_wrong_community_times_out`, `test_no_such_object_bridge_fdb`, `test_malformed_reply_rejected`, `test_engine_built_in_executor`, `test_requests_sequential` | All green; no call blocks the event loop |
+| 2 | Model and coordinator | `switch_model.py`, `switch_coordinator.py` | `test_switch_model.py` (`test_hc_counter_delta`, `test_32bit_single_wrap`, `test_gap_too_long_rate_unknown`, `test_uptime_reset_rates_unknown`, `test_port_filter_iftype`); `test_switch_coordinator.py` (`test_timeout_raises_update_failed`, `test_static_poll_every_10min`) | Rates are unknown in every case where they cannot be proven |
+| 3 | Config flow and dispatch | `config_flow.py`, `switch_setup.py`, `__init__.py` (outer wrapper plus stagger filter), `const.py`, `strings.json`, `translations/en.json` | `test_config_flow_switch.py` (`test_menu_offers_router_and_switch`, `test_user_with_input_still_router`, `test_switch_entry_created`, `test_switch_no_answer_error`, `test_reconfigure_community`, `test_duplicate_switch_aborts`); `test_switch_dispatch.py` (`test_switch_entry_skips_router_chain`, `test_fleet_loops_skip_switch`, `test_router_poll_offsets_unchanged`) | The existing `test_config_flow.py` passes unchanged |
+| 4 | Entities and diagnostics | `switch_entities.py`, `sensor.py`/`binary_sensor.py`/`diagnostics.py` (branches only), `switch_diagnostics.py`, `const.py` (redact) | `test_switch_entities.py`; **`test_unique_ids_snapshot_switch_v1540.py`** (fixes all switch ids and enabled/disabled per id); `test_unique_ids_snapshot_v1494.py` unchanged; `test_switch_diagnostics_redacts_community` | Router snapshot still 130 ids, unchanged |
+| 5a | Topology logic (pure) | `topology_switch.py` | `test_topology_switch.py`: `test_no_evidence_no_edge`, `test_fdb_anchors_gateway_port`, `test_manual_map_marked_configured`, `test_speed_mismatch_sets_conflict`, `test_port_down_router_online_conflict`, `test_replaces_inferred_switch_on_same_port`, `test_unanchored_keeps_inferred_switch`, `test_lldp_edge_on_anchored_port_routed_via_switch` | Every edge carries a provenance |
+| 5b | Topology wiring and port options | `topology_mesh.py` (one call), `config_flow.py` (`SwitchOptionsFlow` ports step) | Extend `test_topology_mesh.py`: `test_mesh_without_switch_entry_identical` (golden snapshot); `test_switch_options_ports` | The snapshot without a switch is byte-identical to today's |
+| 6a | Frontend | `types.ts`, `api.ts`, `TopologyView.tsx`, `layout.ts`, `components/WiringView.tsx`, `topology.css`, `mockData.ts` | `src/topology/switch.test.mjs` (adapter and edge styles, `node --test`), added to `package.json` "test" | `tsc` clean; mock shows all 4 line styles |
+| 6b | Bundle | `frontend/dist/topology-bundle.js`, `topology_panel.py:73` `_PANEL_VERSION` | existing panel tests | New version string never shipped before |
+| 7 | Docs and release | `docs/managed-switch.md`, README, CHANGELOG, `manifest.json` version (1.54.0) | — | Owner acceptance (below) |
+
+**Order and parallel work:**
+- Package 0 first.
+- Then **1 ∥ 5a ∥ 6a** in parallel: separate files, connected only through the contract from package 0.
+- 2 after 1. 3 after 1.
+- 4 after 2 and 3; 4 shares `strings.json`/`const.py` with 3, so they run one after the other.
+- 5b after 3 (both touch `config_flow.py`) and after 5a.
+- 6b after 5b and 6a. 7 last.
+
+**Later, not in version 1:**
+- L1: counter-comparison suggestion.
+- L2: optional BRIDGE-/Q-BRIDGE-/LLDP-MIB probes for other switches that do serve them.
+- L3: MAC table over SSH CLI (read-only `show mac address-table`; `asyncssh` is already a dependency, but a 2013 SSH server probably needs old algorithms, which is a security trade-off).
+- L4: ARP/ping from the gateway to 10.10.10.10 through the network diagnostics, to fill the gateway's address table.
+
+**Real-world check at the end** (needs the owner's go-ahead; read-only, SNMP GET only, nothing written to the switch):
+1. The config flow finds the switch; the model shown matches `sysDescr`.
+2. 64-bit counters present yes/no.
+3. 24 ports with the right link state; port 1 shows 1000 Mbit.
+4. RX/TX rates plausible against the gateway's `lan2` sensors.
+5. Does the gateway's address table show the switch MAC on `lan2` (yes, or how often unknown)?
+6. Does the gateway's `lldpcli` show APs on `lan2` *through* the switch (the LLDP pass-through risk)?
+7. Switch poll load: CPU on the switch web UI, no timeouts over 24 h.
+8. Router unique_ids and entity count unchanged.
+9. Panel shows the switch with correct provenance labels.
+10. Diagnostics download contains no community string.
+
+## 6. Risks
+
+- **Wrong community looks like an outage** and cannot be told apart. Handled with the reconfigure step and a clear error text.
+- **`ifIndex` could change after a firmware update** and orphan the port entities. Mitigation: store a map ifIndex→ifDescr; on mismatch raise a Repairs issue instead of quietly creating new entities.
+- **Device merge through MAC connections**: avoided in version 1.
+- **pysnmp version conflict with core `snmp`**: handled by the range. pysnmp import time and memory are not measured; check during package 1.
+- **The address table may rarely contain the switch MAC**, so the gateway edge may often be unknown. The manual entry carries version 1.
+- **LLDP pass-through** may make today's "LLDP-verified" edges on `lan2` wrong. Check on the real network.
+- **Fleet switches written into the switch entry's options** (Time Machine, Self-Healing): harmless, because the values stay consistent, but documented.
+
+## What I did not check
+
+- The switch itself and the HA instance (no device access; the `ha-dev` connection failed with EHOSTUNREACH).
+- Whether firmware 1.10.3 has `ifXTable` / `dot1dBaseBridgeAddress`, and whether newer firmware for TL-SG3424 v1 exists.
+- Whether pysnmp's UDP transport uses `connect` or `sendto`, which decides whether the new test guard catches it.
+- How `device_tracker.py` registers devices (MAC connections).
+- The full internals of `sensor.py` and `coordinator.py` and the frontend `DetailPanel`/`PortStrip`.
+- The pysnmp release history before 7.1.34 (the PyPI page was cut off).
+- I ran no tests.
+
+## Questions for the owner
+
+QUESTION: Which model is it really (TL-SG3424 / TL-SG3524 / SG2434)? | read it automatically from the switch / owner types it | recommend: read it automatically from the switch (sysDescr); TL-SG3424 is the only one of the three I know to exist, and the flow shows what it finds.
+QUESTION: Support only this switch or any SNMP switch? | generic IF-MIB switch / only TL-SG3424 | recommend: generic IF-MIB with no model-specific code; address-table and LLDP probes later (L2).
+QUESTION: Turn on SSH on the switch later, so the integration can read its MAC table? | keep it off, manual port entry only / turn it on later (L3, old SSH algorithms) | recommend: keep it off for version 1; decide after version 1 runs.
+QUESTION: Look for a newer firmware for the switch (it may add LLDP)? | owner checks the TP-Link site / leave the 2013 firmware | recommend: owner checks; a change is the owner's own action, the integration stays read-only.
+QUESTION: Is a port assignment entered by you acceptable as a topology source, labelled "eingetragen"? | yes, labelled and checked for contradictions / no, only measured edges | recommend: yes, labelled and checked for contradictions.
+QUESTION: Which entities on by default? | link plus RX/TX rate per port on, the rest off (about 75 entities) / only link on | recommend: link plus RX/TX rate on.
+QUESTION: Default poll interval? | 30 s / 60 s | recommend: 30 s (needed if only 32-bit counters exist).
+QUESTION: New dependency pysnmp or own small SNMP code? | pysnmp>=7.1.27,<8 / own v2c codec | recommend: pysnmp.
+QUESTION: May I run read-only SNMP queries from HA against 10.10.10.10 for the final acceptance check? | yes, owner present / owner runs them himself | recommend: yes, with the owner present.
+QUESTION: Is the community string OK stored in the HA config entry like the router passwords (masked in diagnostics)? | yes / no, read only from a file | recommend: yes.
+
+DECIDED: own config entry in domain `openwrt_router`, `data["device_kind"]="snmp_switch"`; routers without the key — no migration, no unique_id change.
+DECIDED: switch runtime data has no `.coordinator` attribute (field `switch_coordinator`) — existing fleet loops skip switch entries without being touched.
+DECIDED: outermost dispatch wrapper at the end of `__init__.py` — no enterprise module ever sees a switch entry.
+DECIDED: `async_step_user` becomes a menu, router form moves to `async_step_router`, `user` called with input forwards to `router` — existing flow tests keep working.
+DECIDED: entry unique_id `snmp_{host}_{port}`; entity unique_id `{entry_id}_swport_{ifIndex}_{metric}` — cannot collide with router ids.
+DECIDED: SNMP via pysnmp (LeXtudio) `>=7.1.27,<8` in new `snmp_api.py`, which gets the same status as `api.py` — same library as HA core, maintained, asyncio.
+DECIDED: rate rule — 64-bit counters when present, otherwise single-wrap 32-bit; rate unknown when gap × speed ≥ 2³² bytes or sysUpTime went backwards — "truth or unknown".
+DECIDED: topology edge provenance `observed` / `configured` / `inferred` plus `conflict` attribute; no edge without evidence — the project's "truth or unknown" principle.
+DECIDED: simulated SNMP agent `tests/snmp_switch_kit.py` on loopback, plus a UDP `sendto` guard in `conftest.py` — tests never reach real devices.
+
+### Critical Files for Implementation
+- /home/ubuntu/Entwicklungsprojekte/ha-openwrt-router/.claude/worktrees/vergleich-zustand-widerspruch-b2e2e0/custom_components/openwrt_router/__init__.py
+- /home/ubuntu/Entwicklungsprojekte/ha-openwrt-router/.claude/worktrees/vergleich-zustand-widerspruch-b2e2e0/custom_components/openwrt_router/config_flow.py
+- /home/ubuntu/Entwicklungsprojekte/ha-openwrt-router/.claude/worktrees/vergleich-zustand-widerspruch-b2e2e0/custom_components/openwrt_router/topology_mesh.py
+- /home/ubuntu/Entwicklungsprojekte/ha-openwrt-router/.claude/worktrees/vergleich-zustand-widerspruch-b2e2e0/custom_components/openwrt_router/frontend/topology/src/api.ts
+- /home/ubuntu/Entwicklungsprojekte/ha-openwrt-router/.claude/worktrees/vergleich-zustand-widerspruch-b2e2e0/tests/conftest.py
+
+## Measured on the real switch (2026-11-30, read-only SNMP v2c GET/GETNEXT from VM 103)
+
+- `sysName` = `TL-SG3424`, `sysDescr` = `24G Managed Switch`, `sysObjectID` = `1.3.6.1.4.1.11863.1.1.3`. The model is not in `sysDescr`; read it from `sysName` / `sysObjectID`.
+- `ifNumber` = 27.
+- `ifXTable` exists: `ifName.1` = `port 1: Gigabit Copper`, `ifHCInOctets.1` is a Counter64. 64-bit counters are available.
+- `ifSpeed.1` = 0 and `ifHighSpeed.1` = 0 although port 1 runs at 1000 Mbit. Port speed over SNMP is not trustworthy on this firmware: show "unknown" for 0, never "0 Mbit/s", and do not use speed for the contradiction check or the 32-bit wrap rule without a fallback.
+- `dot1dBaseBridgeAddress` answers (`c0:4a:00:…`), same value as `ifPhysAddress.1`. The switch MAC for the gateway address-table match is available.
+
+## 7. Contract (package 0)
+
+Later packages build against this section. Where it differs from sections 1–6, this section wins; the measured facts above win over both. All line references are to `main` at 8602c83.
+
+### 7.1 Iron rule (proposal for the owner, CLAUDE.md is not changed here)
+
+Proposed replacement for the first line of "Architektur — Eiserne Regeln" in CLAUDE.md:
+
+```
+api.py (HTTP/SSH) und snmp_api.py (SNMP)  ← ALLE Netzwerkaufrufe. Nie woanders.
+```
+
+English wording: "api.py (HTTP/SSH) and snmp_api.py (SNMP): all network calls, never anywhere else." Until the owner accepts it, packages keep every SNMP call inside `snmp_api.py`, so the rule holds either way.
+
+### 7.2 Config entry: data, options, unique_id
+
+`entry.data` (written once by the config flow, changed only by `async_step_reconfigure`):
+
+| Key | Type | Value |
+|---|---|---|
+| `device_kind` | str | always `"snmp_switch"`. Router entries have no such key; `is_switch_entry(entry)` is `entry.data.get("device_kind") == "snmp_switch"`. |
+| `host` | str | IP or host name, checked by `_validate_host` (`config_flow.py:102`). Same key as routers (`CONF_HOST`, `const.py:93`). |
+| `port` | int | UDP port, default `161`. Same key as routers (`CONF_PORT`, `const.py:94`). |
+| `community` | str | SNMP v2c community; typed by the owner. Added to `DIAGNOSTICS_TO_REDACT` (`const.py:284`) in package 4. |
+| `snmp_version` | str | always `"2c"` in version 1. |
+
+`entry.options` (switch options flow; merged into the existing options like `config_flow.py:137–138`, because fleet switches write through to every entry of the domain):
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `scan_interval` | int (s) | `30` | 15–300; capped at 30 while only 32-bit counters exist. |
+| `switch_port_map` | dict[str, int] | `{}` | router **config entry_id** → switch `ifIndex` the router is plugged into. A router that is not in the map is "unknown"; `None` is never stored. The gateway router in this map names the switch port that faces the gateway. |
+| `switch_gateway_port` | str | absent | gateway port name (as in the gateway's `port_stats[].name`, e.g. `"lan2"`) that the owner says the switch hangs on. Absent = unknown. |
+
+The options store router **entry_ids** (stable when a router's MAC or host name changes). Package 5b translates them into router node ids (`router_node_id`, `topology_diagnostic.py:276`) before calling `topology_switch.py`; the pure module only ever sees node ids.
+
+Entry unique_id: `f"snmp_{host.lower()}_{port}"`. Router ids are `"{host}_{port}"` (`config_flow.py:661–664`, `_compute_unique_id`), so the `snmp_` prefix cannot collide.
+
+### 7.3 Switch snapshot (what the switch coordinator delivers)
+
+`switch_coordinator.data` is a plain JSON-able `dict` (no dataclass, so diagnostics and the topology module read it without imports). Unknown is always `None`, never `0` or `""`.
+
+```python
+{
+    "entry_id": str,              # the switch config entry
+    "host": str,                  # entry.data["host"]
+    "reachable": bool,            # False: last poll got no answer; ports keep their last values but are not trusted
+    "polled_at": str,             # ISO 8601 UTC of the poll that produced this
+    "device": {
+        "sys_name": str | None,       # 1.3.6.1.2.1.1.5.0, e.g. "TL-SG3424"
+        "sys_descr": str | None,      # 1.3.6.1.2.1.1.1.0, e.g. "24G Managed Switch"
+        "sys_object_id": str | None,  # 1.3.6.1.2.1.1.2.0, dotted, e.g. "1.3.6.1.4.1.11863.1.1.3"
+        "enterprise_id": int | None,  # arc after 1.3.6.1.4.1 (11863), generic, no model table
+        "model": str | None,          # sys_name when set, else None (measured: model is not in sysDescr)
+        "uptime_s": float | None,     # sysUpTime / 100
+        "bridge_mac": str | None,     # dot1dBaseBridgeAddress, else ifPhysAddress of the lowest port; "aa:bb:cc:dd:ee:ff" lower-case
+        "counter_width": 64 | 32 | None,  # 64 when ifHCInOctets answers
+    },
+    "ports": [                    # only ifType 6 and 117, sorted by if_index ascending
+        {
+            "if_index": int,
+            "name": str | None,          # ifName, e.g. "port 1: Gigabit Copper"
+            "descr": str | None,         # ifDescr
+            "alias": str | None,         # ifAlias ("" from the switch becomes None)
+            "if_type": int,              # 6 or 117
+            "mac": str | None,           # ifPhysAddress, normalised like bridge_mac
+            "admin_state": str | None,   # "up" | "down" | "testing"
+            "oper_state": str | None,    # "up" | "down" | "testing" | "unknown" | "dormant" | "not_present" | "lower_layer_down"
+            "speed_mbps": int | None,    # ifHighSpeed, else ifSpeed/1e6; 0 -> None (measured: 0 on a 1000 Mbit port)
+            "counter_width": 64 | 32,
+            "counters": {                # raw counters, None when not read
+                "in_octets": int | None, "out_octets": int | None,
+                "in_errors": int | None, "out_errors": int | None,
+                "in_discards": int | None, "out_discards": int | None,
+            },
+            "rx_bps": float | None,      # None = unknown (first poll, wrap not provable, uptime went back, gap too long)
+            "tx_bps": float | None,
+        },
+    ],
+}
+```
+
+Rules every producer keeps: `speed_mbps` 0 → `None`; the 32-bit wrap rule needs a known speed, so with `speed_mbps is None` and 32-bit counters a rate is only computed when the poll gap is ≤ the 1 Gbit/s bound (34.3 s), otherwise `None`.
+
+### 7.4 Topology node and edges (output of `topology_switch.py`)
+
+Field names follow what `topology_mesh.py` emits today and what the frontend adapter reads: node `type: "switch"` and `attributes.gateway_port` / `attributes.ap_count` (`topology_mesh.py:1266–1279`, read in `frontend/topology/src/api.ts:924–933`, type `SwitchNode` in `types.ts:246–251`); edge `relationship`, `inferred`, `attributes.detection_method`, `attributes.gateway_port`, `attributes.ap_port` (`topology_mesh.py:891–908`, read in `api.ts:726–761`); router `attributes.entry_id` (`topology_mesh.py:1651`); router `attributes.port_stats[].name/up/speed_mbps` (`topology_diagnostic.py:250–253`); `attributes.node_status` (`topology_mesh.py:1647`). New fields are additive; the current adapter ignores them, so package 5b alone changes nothing visible except the switch row.
+
+Managed switch node (always present when a switch snapshot is given, reachable or not):
+
+```python
+{
+    "id": "switch:managed:<entry_id>",     # cannot collide with the inferred "switch:<gw-mac>:<port>"
+    "type": "switch",
+    "label": sys_name or host,
+    "source": "ha-openwrt.mesh_aggregator",  # MESH_SOURCE, topology_mesh.py:58
+    "inferred": False,
+    "inference_reason": None,
+    "managed": True,
+    "role": "switch",
+    "attributes": {
+        "entry_id": str,
+        "host": str,
+        "model": str | None, "sys_name": str | None, "sys_object_id": str | None,
+        "bridge_mac": str | None,
+        "reachable": bool,
+        "node_status": "online" | "offline",   # = reachable
+        "gateway_port": str | None,            # anchor port P on the gateway, None = "Anschluss unbekannt"
+        "uplink": {                            # None when there is no gateway edge
+            "gateway_port": str | None, "switch_port": int | None,
+            "provenance": "observed" | "configured", "conflict": [...] | None,
+        } | None,
+        "ap_count": int,                       # routers with an edge from this switch
+        "ports": [                             # same order as the snapshot
+            {"if_index": int, "name": str | None, "alias": str | None,
+             "oper_up": bool | None, "admin_up": bool | None,
+             "speed_mbps": int | None, "rx_bps": float | None, "tx_bps": float | None,
+             "routers": [router_node_id, ...]}  # configured on this port, sorted
+        ],
+    },
+}
+```
+
+Edges (`relationship: "lan_uplink"` for all of them, so `_is_wired_uplink_edge`, `topology_mesh.py:298`, and the adapter's uplink map, `api.ts:639–644`, accept them):
+
+| Edge | id | `inferred` | `attributes.detection_method` | `attributes.provenance` | `attributes.switch_port` |
+|---|---|---|---|---|---|
+| gateway → switch, address table | `<gw>--switch--<switch id>` (pattern of `topology_mesh.py:1284`) | `False` | `"fdb"` (switch MAC in `port_fdb_map`) or `"arp_port"` (switch IP in `trunk_port_map`) | `"observed"` | the gateway's port in the owner's map, else `None` |
+| gateway → switch, owner only | same | `False` | `"manual"` | `"configured"` | as above |
+| switch → router, owner entry | `<switch id>--trunk--<router>` (pattern of `topology_mesh.py:1311`) | `False` | `"manual"` | `"configured"` | `int` |
+| switch → router, only the gateway table / LLDP on port P | same | `True` (`inference_reason: "behind_managed_switch"`) | `"gateway_port_shared"` or `"lldp_via_switch"` | `"inferred"` | `None` ("Port unbekannt") |
+
+Every edge produced by `topology_switch.py` carries `link_type: "lan"`, `provenance`, `switch_port` (int or `None`), `gateway_port` (gateway → switch only, else `None`), `ap_port` (router side, `None` when unknown) and `conflict` (`None` or a non-empty list sorted by `reason`). Conflict entries are `{"reason": str, ...}` with these reasons:
+
+| reason | set on | extra keys |
+|---|---|---|
+| `port_down_router_online` | configured edge whose switch port has `oper_state == "down"` while the router is `node_status == "online"` with a wired uplink, switch reachable | `if_index` |
+| `speed_mismatch` | edge with a configured switch port, when BOTH the switch port speed and the router's port speed are known and non-zero and differ | `switch_mbps`, `router_mbps`, `router_port` |
+| `gateway_port_differs` | gateway → switch edge when the observed port and `switch_gateway_port` differ; switch → router configured edge when the router's own gateway edge named another port than the switch's anchor | `observed`, `configured` |
+| `router_has_other_uplink` | configured switch → router edge while the router keeps a wireless or chained uplink | `edge_id` |
+
+LLDP's existing `attributes.conflicts` (plural, `topology_mesh.py:745`) is a different, older field and stays untouched.
+
+`meta.inference_used` (`topology_mesh.py:1851–1854`) picks up the inferred edges automatically.
+
+### 7.5 Entity unique_ids and device
+
+- Port entities: `f"{entry_id}_swport_{if_index}_{metric}"`, metric ∈ `link`, `rx_rate`, `tx_rate`, `speed`, `in_errors`, `out_errors`, `in_discards`, `out_discards`, `admin_state`.
+- Device entities: `f"{entry_id}_switch_{metric}"`, metric ∈ `reachable`, `uptime`, `ports_up`, `counter_width`, `poll_duration`.
+- Device: identifiers `{(DOMAIN, entry_id)}` (router pattern, `sensor.py:737`), no MAC `connections` in version 1.
+- Runtime data: attribute `switch_coordinator`, never `coordinator` (fleet loops such as `topology_mesh.py:1588–1607` use `getattr(runtime, "coordinator", None)` and skip it).
+
+### 7.6 Pure topology module interface (package 5a, called by 5b)
+
+```python
+build_switch_topology(
+    nodes, edges, *,                  # mesh lists after _detect_switch_nodes (topology_mesh.py:1688–1695); never mutated
+    gateway_id: str | None,           # the gw_rid _detect_switch_nodes used
+    gateway_fdb: Mapping[str, str] | None,        # gateway port_fdb_map {mac -> port}
+    gateway_trunk_map: Mapping[str, str] | None,  # gateway trunk_port_map {ip -> port}
+    switches: Sequence[Mapping],      # {"snapshot": <7.3>, "port_map": {router_node_id: if_index}, "gateway_port": str | None}
+) -> SwitchTopologyResult(nodes, edges, removed_node_ids, removed_edge_ids)
+```
+
+`nodes`/`edges` in the result are complete new lists (kept input items in input order, new items appended sorted by id), so 5b replaces `all_nodes`/`all_edges` with them.
+
+### 7.7 Test guard
+
+`tests/conftest.py` blocks, besides TCP `connect`, every UDP `sendto`/`sendmsg` to a non-loopback address and `send`/`sendmsg` on a UDP socket whose peer is not loopback (`tests/test_conftest_udp_guard.py`). The simulated SNMP agent of package 1 therefore must listen on 127.0.0.1.

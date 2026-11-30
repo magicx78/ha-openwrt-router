@@ -607,6 +607,13 @@ def _reset_gateway_memory(monkeypatch):
 # test swallowed the exception. Loopback and unix sockets stay allowed (the
 # asyncio self-pipe / socketpair use loopback on Windows). A test that provokes
 # a block on purpose must clear ``network_stub.violations``.
+#
+# Third line (UDP): a datagram needs no connect, so ``socket.sendto`` and
+# ``socket.sendmsg`` with a non-loopback address are blocked the same way, and
+# so are ``send``/``sendmsg`` on a UDP socket whose peer is not loopback (a
+# peer set around the guarded connect, e.g. an inherited descriptor). This
+# covers asyncio datagram transports and ``loop.sock_sendto`` too, which end
+# in these socket methods. See tests/test_conftest_udp_guard.py.
 # ---------------------------------------------------------------------------
 
 
@@ -618,6 +625,9 @@ _REAL_OPEN_CONNECTION = asyncio.open_connection
 _REAL_SOCK_CONNECT = socket.socket.connect
 _REAL_SOCK_CONNECT_EX = socket.socket.connect_ex
 _REAL_CREATE_CONNECTION = asyncio.base_events.BaseEventLoop.create_connection
+_REAL_SOCK_SENDTO = socket.socket.sendto
+_REAL_SOCK_SENDMSG = socket.socket.sendmsg
+_REAL_SOCK_SEND = socket.socket.send
 _current_stub: _NetworkStub | None = None
 
 
@@ -693,6 +703,43 @@ def _guarded_connect_ex(self, addr):
     return _REAL_SOCK_CONNECT_EX(self, addr)
 
 
+def _is_inet(sock: socket.socket) -> bool:
+    return sock.family in (socket.AF_INET, socket.AF_INET6)
+
+
+def _guard_udp_peer(sock: socket.socket, what: str) -> None:
+    """Block send()/sendmsg() without address on a UDP socket with a real peer."""
+    if not _is_inet(sock) or sock.type != socket.SOCK_DGRAM:
+        return
+    try:
+        peer = sock.getpeername()
+    except OSError:
+        return  # not connected: the real call fails on its own
+    _guard_addr(what, peer)
+
+
+def _guarded_sendto(self, *args):
+    # sendto(data, address) or sendto(data, flags, address)
+    if _is_inet(self) and len(args) in (2, 3):
+        _guard_addr("socket.sendto", args[-1])
+    return _REAL_SOCK_SENDTO(self, *args)
+
+
+def _guarded_sendmsg(self, *args):
+    # sendmsg(buffers[, ancdata[, flags[, address]]])
+    if len(args) >= 4 and args[3] is not None:
+        if _is_inet(self):
+            _guard_addr("socket.sendmsg", args[3])
+    else:
+        _guard_udp_peer(self, "socket.sendmsg")
+    return _REAL_SOCK_SENDMSG(self, *args)
+
+
+def _guarded_send(self, *args):
+    _guard_udp_peer(self, "socket.send")
+    return _REAL_SOCK_SEND(self, *args)
+
+
 async def _guarded_create_connection(self, factory, host=None, port=None, **kw):
     if host is not None and "sock" not in kw:
         _guard_addr("loop.create_connection", (host, port))
@@ -727,6 +774,9 @@ def network_stub(request, monkeypatch):
     monkeypatch.setattr(asyncio, "open_connection", stub.open_connection)
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", _guarded_connect_ex)
+    monkeypatch.setattr(socket.socket, "sendto", _guarded_sendto)
+    monkeypatch.setattr(socket.socket, "sendmsg", _guarded_sendmsg)
+    monkeypatch.setattr(socket.socket, "send", _guarded_send)
     monkeypatch.setattr(
         asyncio.base_events.BaseEventLoop,
         "create_connection",
