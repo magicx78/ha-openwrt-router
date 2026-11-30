@@ -343,11 +343,9 @@ async def test_one_audit_entry_per_transition_and_none_per_tick(world: World) ->
     assert audit.mandatory == [(hj.MANDATORY_TYPES, "self_healing")]
     world.open("inc-1")
     [rec] = world.records()
-    assert audit.types() == [
-        "self_healing.action_detected",
-        "self_healing.action_analyzed",
-        "self_healing.action_proposed",
-    ]
+    # detected and analyzed stay in the record's history (P2-1)
+    assert audit.types() == ["self_healing.action_proposed"]
+    assert engine.journal.counters["transitions"] == 3
     kinds = [kw for _t, kw in audit.emitted]
     for kw in kinds:
         assert set(kw) == {
@@ -376,34 +374,6 @@ async def test_one_audit_entry_per_transition_and_none_per_tick(world: World) ->
             "actor": "engine",
             "at": T0,
             "delayed": False,
-            "from_state": None,
-            "incident_id": "inc-1",
-            "incident_type": "dns_failure",
-            "outcome": None,
-            "reason": "incident_opened",
-            "risk_class": None,
-            "to_state": "detected",
-        },
-        {
-            "action_id": rec.action_id,
-            "action_type": "observe.evaluate",
-            "actor": "engine",
-            "at": T0,
-            "delayed": False,
-            "from_state": "detected",
-            "incident_id": "inc-1",
-            "incident_type": "dns_failure",
-            "outcome": None,
-            "reason": "no_cause_reported",
-            "risk_class": None,
-            "to_state": "analyzed",
-        },
-        {
-            "action_id": rec.action_id,
-            "action_type": "observe.evaluate",
-            "actor": "engine",
-            "at": T0,
-            "delayed": False,
             "from_state": "analyzed",
             "incident_id": "inc-1",
             "incident_type": "dns_failure",
@@ -418,9 +388,9 @@ async def test_one_audit_entry_per_transition_and_none_per_tick(world: World) ->
     for _ in range(12):
         world.tick()
     world.bus.fire(he.EVENT_INCIDENT, {"state": "opened", "incident_id": "inc-1"})
-    assert len(audit.emitted) == 3
+    assert len(audit.emitted) == 1
     assert engine.journal.counters["transitions"] == 3
-    assert engine.journal.counters["audit_written"] == 3
+    assert engine.journal.counters["audit_written"] == 1
     assert engine.journal.counters["signals"] == signals + 12  # one per tick
 
 
@@ -429,13 +399,76 @@ async def test_a_close_writes_one_entry_and_fires_no_event(world: World) -> None
     world.open("inc-1")
     fired = len(remediation_events(world.hass))
     world.resolve("inc-1")
-    assert audit.types()[3:] == ["self_healing.action_cancelled"]
-    _t, kw = audit.emitted[3]
+    assert audit.types()[1:] == ["self_healing.action_cancelled"]
+    _t, kw = audit.emitted[1]
     assert kw["data"]["from_state"] == "proposed"
     assert kw["data"]["to_state"] == "cancelled"
     assert kw["data"]["reason"] == "incident_cleared"
     assert kw["severity"].value == "info" and kw["result"].value == "info"
     assert len(remediation_events(world.hass)) == fired == 1
+
+
+def test_only_the_proposal_the_mandatory_and_the_end_states_are_audited() -> None:
+    """Review of PR #86 (P2-1 a): the owner traces a record by its proposal,
+    every step from the approval request on and its end. DETECTED, ANALYZED
+    and PREFLIGHT stay in the record's own history only."""
+    assert {s.value for s in hj.AUDITED_STATES} == {
+        "proposed",
+        "waiting_approval",
+        "approved",
+        "rejected",
+        "cancelled",
+        "executing",
+        "verifying",
+        "resolved",
+        "failed",
+        "rollback_pending",
+        "rolling_back",
+        "rolled_back",
+        "escalated",
+        "manual_recovery_required",
+    }
+    assert hj.MANDATORY_STATES <= hj.AUDITED_STATES
+    assert hm.TERMINAL_STATES <= hj.AUDITED_STATES
+    journal, _hass, _mono, _wall = unit_journal()
+    audit = FakeAudit(None)
+    journal.bind(audit)
+    rec = record([S.ANALYZED, S.PROPOSED, S.PREFLIGHT, S.WAITING_APPROVAL, S.REJECTED])
+    assert journal.sweep({rec.action_id: rec}) == 6  # six transitions seen
+    assert audit.types() == [
+        "self_healing.action_proposed",
+        "self_healing.action_waiting_approval",
+        "self_healing.action_rejected",
+    ]
+    assert journal.counters["transitions"] == 6
+    assert journal.counters["audit_written"] == 3
+
+
+async def test_an_observe_incident_writes_at_most_two_audit_entries(
+    world: World,
+) -> None:
+    """P2-1 b: an Observe incident costs the proposal and its one end entry,
+    whether NI announces the end or the tick finds the incident gone."""
+    _engine, audit = await journaled(world)
+    world.open("inc-1")
+    assert audit.types() == ["self_healing.action_proposed"]
+    world.resolve("inc-1")
+    world.open("inc-2", router=E2)
+    del world.ni.incidents["inc-2"]
+    for _ in range(13):
+        world.tick()
+    per_incident: dict[str, list[str]] = {}
+    for event_type, kw in audit.emitted:
+        per_incident.setdefault(kw["incident_ref"], []).append(event_type)
+    assert per_incident == {
+        "inc-1": ["self_healing.action_proposed", "self_healing.action_cancelled"],
+        "inc-2": ["self_healing.action_proposed", "self_healing.action_cancelled"],
+    }
+    assert all(len(types) <= 2 for types in per_incident.values())
+    reasons = [
+        kw["data"]["reason"] for t, kw in audit.emitted if t.endswith("cancelled")
+    ]
+    assert reasons == ["incident_cleared", "incident_gone"]
 
 
 async def test_a_tick_journals_what_it_closed_at_once(world: World) -> None:
@@ -445,8 +478,8 @@ async def test_a_tick_journals_what_it_closed_at_once(world: World) -> None:
     world.open("inc-2", router=E2)
     del world.ni.incidents["inc-2"]
     world.tick()
-    assert audit.types()[3:] == ["self_healing.action_cancelled"]
-    assert audit.emitted[3][1]["data"]["reason"] == "incident_gone"
+    assert audit.types()[1:] == ["self_healing.action_cancelled"]
+    assert audit.emitted[1][1]["data"]["reason"] == "incident_gone"
 
 
 async def test_a_start_journals_what_its_reconcile_changed(world: World) -> None:
@@ -488,11 +521,7 @@ async def test_added_routers_are_journaled_by_the_add(world: World) -> None:
         world.open("inc-1", router=E1)  # E1 is not added yet: it waits
         assert world.records() == [] and audit.emitted == []
         await engine.async_add_entries([E1])
-    assert audit.types() == [
-        "self_healing.action_detected",
-        "self_healing.action_analyzed",
-        "self_healing.action_proposed",
-    ]
+    assert audit.types() == ["self_healing.action_proposed"]
     await engine.async_stop()
 
 
@@ -503,11 +532,7 @@ async def test_a_stop_journals_what_is_still_unseen(world: World) -> None:
     rec = record([S.ANALYZED, S.PROPOSED])
     engine.store.actions[rec.action_id] = rec  # changed without a sweep
     await engine.async_stop()
-    assert audit.types() == [
-        "self_healing.action_detected",
-        "self_healing.action_analyzed",
-        "self_healing.action_proposed",
-    ]
+    assert audit.types() == ["self_healing.action_proposed"]
     assert audit.removed == ["mandatory", "prefix"]
 
 
@@ -551,28 +576,26 @@ async def test_audit_waits_for_the_core_and_marks_the_delay(world: World) -> Non
     assert world.records() == []
     # the record needs the core's router id; give the journal a record
     # through the store while the core is down
-    rec = record([S.ANALYZED, S.PROPOSED], ts0=world.clock.now)
+    rec = record([S.ANALYZED, S.PROPOSED, S.CANCELLED], ts0=world.clock.now)
     engine.store.actions[rec.action_id] = rec
     engine._journal_sweep()
-    assert journal.counters["audit_queued"] == 3 and audit.emitted == []
+    assert journal.counters["audit_queued"] == 2 and audit.emitted == []
     assert len(remediation_events(world.hass)) == 1  # the event does not wait
-    world.clock.now += 6.0
+    world.clock.now += 7.5
     with patch.object(
         config_api, "async_get_configuration_api", AsyncMock(return_value=audit)
     ):
         await engine.async_bind_core()
     assert audit.types() == [
-        "self_healing.action_detected",
-        "self_healing.action_analyzed",
         "self_healing.action_proposed",
+        "self_healing.action_cancelled",
     ]
     # ``at`` keeps the transition's own time
-    # written at T0 + 6: 6, 5 and 4 s after the transitions (more than 5 s)
-    assert [kw["data"]["delayed"] for _t, kw in audit.emitted] == [True, False, False]
+    # written at +7.5: 5.5 and 4.5 s after the transitions (more than 5 s)
+    assert [kw["data"]["delayed"] for _t, kw in audit.emitted] == [True, False]
     assert [kw["data"]["at"] for _t, kw in audit.emitted] == [
-        rec.history[0].ts,
-        rec.history[1].ts,
         rec.history[2].ts,
+        rec.history[3].ts,
     ]
     assert journal.stats()["audit_waiting"] == 0
 
@@ -581,7 +604,8 @@ def test_the_queue_is_bounded_and_drops_the_oldest() -> None:
     journal, _hass, _mono, _wall = unit_journal()
     records = {}
     for i in range(51):
-        rec = record([S.ANALYZED], ts0=T0 + i, step=0.5)
+        # two audited entries each: proposed at +1.0, cancelled at +1.5
+        rec = record([S.PROPOSED, S.CANCELLED], ts0=T0 + i, step=0.5)
         records[rec.action_id] = rec
     journal.sweep(records)
     assert journal.counters["audit_queued"] == 102
@@ -590,8 +614,8 @@ def test_the_queue_is_bounded_and_drops_the_oldest() -> None:
     audit = FakeAudit(None)
     journal.bind(audit)
     assert len(audit.emitted) == 100
-    # the two oldest (T0 and its analysis at T0 + 0.5) went
-    assert [kw["data"]["at"] for _t, kw in audit.emitted[:2]] == [T0 + 1, T0 + 1.5]
+    # the two oldest (T0 + 0.5 and T0 + 1.0) went
+    assert [kw["data"]["at"] for _t, kw in audit.emitted[:2]] == [T0 + 1.5, T0 + 2]
 
 
 def test_a_refused_prefix_means_no_audit_and_nothing_else_breaks() -> None:
@@ -606,7 +630,7 @@ def test_a_refused_prefix_means_no_audit_and_nothing_else_breaks() -> None:
     assert audit.removed == ["prefix"]  # the half registration is undone
     rec = record([S.ANALYZED, S.PROPOSED])
     assert journal.sweep({rec.action_id: rec}) == 3
-    assert journal.counters["audit_queued"] == 3
+    assert journal.counters["audit_queued"] == 1
     assert len([d for t, d in hass.fired if t == hj.EVENT_REMEDIATION]) == 1
 
 
@@ -617,7 +641,7 @@ def test_a_failing_emit_is_counted_and_the_rest_goes_on() -> None:
     audit.fail_emit = True
     rec = record([S.ANALYZED, S.PROPOSED])
     assert journal.sweep({rec.action_id: rec}) == 3
-    assert journal.counters["audit_failed"] == 3
+    assert journal.counters["audit_failed"] == 1
     assert journal.counters["audit_written"] == 0
     assert journal.counters["events_fired"] == 1
 
@@ -662,10 +686,7 @@ def test_security_relevant_and_mandatory_states_reach_the_core() -> None:
         for t, kw in audit.emitted
     ]
     assert got == [
-        ("self_healing.action_detected", False, "info", "info"),
-        ("self_healing.action_analyzed", False, "info", "info"),
         ("self_healing.action_proposed", False, "info", "info"),
-        ("self_healing.action_preflight", False, "info", "pending"),
         ("self_healing.action_waiting_approval", False, "info", "pending"),
         ("self_healing.action_approved", False, "info", "success"),
         ("self_healing.action_executing", True, "info", "pending"),
@@ -681,20 +702,22 @@ def test_security_relevant_and_mandatory_states_reach_the_core() -> None:
         ),
     ]
     # only the newest entry carries the record's decision and risk
-    assert [kw["data"]["risk_class"] for _t, kw in audit.emitted] == [None] * 11 + [3]
+    assert [kw["data"]["risk_class"] for _t, kw in audit.emitted] == [None] * 8 + [3]
 
 
 def test_the_restart_entry_of_a_recovered_record_is_journaled_once() -> None:
     hass = make_hass()
     journal = hj.HealJournal(hass, clock=lambda: T0 + 20, monotonic=Mono())
-    rec = record([S.ANALYZED, S.PROPOSED, S.PREFLIGHT])
-    other = record([S.ANALYZED, S.PROPOSED])
+    # the restart rule's own entry (here: the end it set) is the last one
+    rec = record([S.ANALYZED, S.PROPOSED, S.CANCELLED])
+    other = record([S.ANALYZED, S.PROPOSED, S.CANCELLED])
     actions = {rec.action_id: rec, other.action_id: other}
     journal.start(actions, recovered=[rec.action_id])
     audit = FakeAudit(None)
     journal.bind(audit)
     assert journal.sweep(actions) == 1
-    assert audit.types() == ["self_healing.action_preflight"]
+    assert audit.types() == ["self_healing.action_cancelled"]
+    assert audit.emitted[0][1]["correlation_id"] == rec.action_id
     assert journal.sweep(actions) == 0
     assert len(audit.emitted) == 1
 
@@ -743,11 +766,11 @@ def test_an_incident_id_the_core_refuses_is_left_out() -> None:
     journal.bind(audit)
     rec = dataclasses.replace(record([S.ANALYZED, S.PROPOSED]), incident_id="inc..1")
     assert journal.sweep({rec.action_id: rec}) == 3
-    assert [kw["incident_ref"] for _t, kw in audit.emitted] == [None, None, None]
-    assert [kw["data"]["incident_id"] for _t, kw in audit.emitted] == [None] * 3
+    assert [kw["incident_ref"] for _t, kw in audit.emitted] == [None]
+    assert [kw["data"]["incident_id"] for _t, kw in audit.emitted] == [None]
     assert [d["incident_id"] for d in remediation_events(hass)] == [None]
     # an id the core accepts is kept
-    good = record([S.ANALYZED])
+    good = record([S.ANALYZED, S.PROPOSED])
     journal.sweep({good.action_id: good})
     assert audit.emitted[-1][1]["incident_ref"] == "inc-1"
 
@@ -756,14 +779,14 @@ def test_entries_are_written_in_time_order_across_records() -> None:
     journal, _hass, _mono, _wall = unit_journal()
     audit = FakeAudit(None)
     journal.bind(audit)
-    late = record([S.ANALYZED], ts0=T0 + 10)
-    early = record([S.ANALYZED], ts0=T0)
+    late = record([S.PROPOSED, S.CANCELLED], ts0=T0 + 10)
+    early = record([S.PROPOSED, S.CANCELLED], ts0=T0)
     journal.sweep({late.action_id: late, early.action_id: early})
     assert [kw["data"]["at"] for _t, kw in audit.emitted] == [
-        T0,
         T0 + 1,
-        T0 + 10,
+        T0 + 2,
         T0 + 11,
+        T0 + 12,
     ]
 
 
@@ -961,15 +984,14 @@ async def test_the_real_core_keeps_the_entries_and_the_time_machine_shows_them(
     journal.start({})
     journal.bind(env.api)
     assert journal.audit_bound is True
-    rec = record([S.ANALYZED, S.PROPOSED], ts0=now - 2, router_id=env.rid)
+    rec = record([S.ANALYZED, S.PROPOSED, S.CANCELLED], ts0=now - 3, router_id=env.rid)
     with patch.object(core_audit, "utcnow", env.clock.utc):
         journal.sweep({rec.action_id: rec})
     stored = env.api.events(ring=AuditRing.GENERAL, limit=1000)
     mine = [e for e in stored if str(e.type).startswith("self_healing.")]
     assert [str(e.type) for e in mine] == [
-        "self_healing.action_detected",
-        "self_healing.action_analyzed",
         "self_healing.action_proposed",
+        "self_healing.action_cancelled",
     ]
     for event in mine:
         assert event.source == "self_healing"
@@ -979,7 +1001,7 @@ async def test_the_real_core_keeps_the_entries_and_the_time_machine_shows_them(
         # the masking keeps ids and codes as they are
         assert event.data["action_id"] == rec.action_id
         assert event.data["incident_id"] == "inc-1"
-    assert [e.data["at"] for e in mine] == [now - 2, now - 1, now]
+    assert [e.data["at"] for e in mine] == [now - 1, now]
     req = src.ReadRequest(now - 3600, now + 1, True, now + 1)
     result = await src.async_read_source(
         env.hass, "core_audit", req, src.build_router_map(env.hass)
@@ -988,8 +1010,7 @@ async def test_the_real_core_keeps_the_entries_and_the_time_machine_shows_them(
         m for m in result.marks if m["title_key"].startswith("core_audit.self_healing")
     ]
     assert sorted(m["title_key"] for m in marks) == [
-        "core_audit.self_healing.action_analyzed",
-        "core_audit.self_healing.action_detected",
+        "core_audit.self_healing.action_cancelled",
         "core_audit.self_healing.action_proposed",
     ]
     for mark in marks:
@@ -1072,7 +1093,7 @@ async def test_every_owner_keeps_its_full_share_with_self_healing(
         journal.bind(env.api)
         records = {}
         for i in range(50):  # 50 records of two entries: exactly 100
-            rec = record([S.ANALYZED], ts0=T0 + i, router_id=env.rid)
+            rec = record([S.PROPOSED, S.CANCELLED], ts0=T0 + i, router_id=env.rid)
             records[rec.action_id] = rec
         journal.sweep(records)
         assert audit.ring_size(AuditRing.GENERAL) == AUDIT_MAX_EVENTS
@@ -1084,7 +1105,11 @@ async def test_every_owner_keeps_its_full_share_with_self_healing(
             "self_healing": 100,
         }
         # three more Self-Healing entries: only its own three oldest go
-        more = record([S.ANALYZED, S.PROPOSED], ts0=T0 + 100, router_id=env.rid)
+        more = record(
+            [S.PROPOSED, S.WAITING_APPROVAL, S.REJECTED],
+            ts0=T0 + 100,
+            router_id=env.rid,
+        )
         journal.sweep({**records, more.action_id: more})
         summary = audit.summary()
         assert summary["general_evicted"] == {"self_healing": 3}
@@ -1095,6 +1120,66 @@ async def test_every_owner_keeps_its_full_share_with_self_healing(
     assert journal.counters["audit_written"] == 103
     journal.close()
     await stop(env)
+
+
+async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
+    core_disks: FakeDisks, tmp_path: Any
+) -> None:
+    """Review of PR #86 (P2-1 c, the reviewer's probe q6): package K2 writes
+    ``self_healing.manual.action`` (a real router write) as security-relevant,
+    so it lives on the security ring. 5000 Observe entries of this journal
+    on a full general ring cost only Self-Healing's own oldest general
+    entries: the manual entry, the core's 400 and every other module's 100
+    stay."""
+    from custom_components.openwrt_router import core_audit
+    from custom_components.openwrt_router.core_models import (
+        AUDIT_MAX_EVENTS,
+        AuditRing,
+        CoreEventType,
+    )
+
+    manual = "self_healing.manual.action"  # literal: heal_guard is not imported
+    env = await cm_env(core_disks, tmp_path, routers=1, options={})
+    audit = env.core.audit
+    with patch.object(core_audit, "utcnow", env.clock.utc):
+        baseline = audit.summary()
+        for i in range(400 - baseline["general_core_entries"]):
+            audit.emit(
+                CoreEventType.ROUTER_REGISTERED, router_id=env.rid, data={"i": i}
+            )
+        for module, prefix in OTHER_MODULES:
+            if module not in baseline["general_module_entries"]:
+                audit.register_event_prefix(prefix, module=module)
+            have = baseline["general_module_entries"].get(module, 0)
+            for i in range(100 - have):
+                audit.emit(f"{prefix}sample", source=module, data={"i": i})
+        journal = hj.HealJournal(env.hass)
+        journal.start({})
+        journal.bind(env.api)
+        env.api.emit(
+            manual, source="self_healing", router_id=env.rid, security_relevant=True
+        )
+        records = {}
+        for i in range(2500):  # proposed + cancelled each: 5000 entries
+            rec = record([S.PROPOSED, S.CANCELLED], ts0=T0 + i, router_id=env.rid)
+            records[rec.action_id] = rec
+        journal.sweep(records)
+        assert journal.counters["audit_written"] == 5000
+        summary = audit.summary()
+        assert audit.ring_size(AuditRing.GENERAL) == AUDIT_MAX_EVENTS
+        assert summary["general_core_entries"] == 400
+        assert summary["general_module_entries"] == {
+            **{module: 100 for module, _prefix in OTHER_MODULES},
+            "self_healing": 100,
+        }
+        assert set(summary["general_evicted"]) == {"self_healing"}
+    secure = env.api.events(ring=AuditRing.SECURITY, limit=5000)
+    assert [str(e.type) for e in secure if str(e.type).startswith("self_healing.")] == [
+        manual
+    ]
+    journal.close()
+    await stop(env)
+    await drain(env.hass)
 
 
 async def test_k2_manual_actions_share_the_module_and_coexist(
@@ -1128,7 +1213,7 @@ async def test_k2_manual_actions_share_the_module_and_coexist(
         journal.bind(env.api)
         assert journal.audit_bound is True
         env.api.emit(manual, source="self_healing", router_id=env.rid)
-        rec = record([S.ANALYZED], ts0=now - 1, router_id=env.rid)
+        rec = record([S.PROPOSED, S.CANCELLED], ts0=now - 2, router_id=env.rid)
         journal.sweep({rec.action_id: rec})
         # the journal stops: K2's prefix stays
         journal.close()
@@ -1142,7 +1227,7 @@ async def test_k2_manual_actions_share_the_module_and_coexist(
         again.start({})
         again.bind(env.api)
         k2_remove()
-        other = record([S.ANALYZED], ts0=now - 1, router_id=env.rid)
+        other = record([S.PROPOSED, S.CANCELLED], ts0=now - 2, router_id=env.rid)
         again.sweep({other.action_id: other})
         assert again.counters["audit_written"] == 2
         assert again.counters["audit_failed"] == 0
@@ -1152,11 +1237,11 @@ async def test_k2_manual_actions_share_the_module_and_coexist(
     mine = [str(e.type) for e in stored if str(e.type).startswith("self_healing.")]
     assert mine == [
         manual,
-        "self_healing.action_detected",
-        "self_healing.action_analyzed",
+        "self_healing.action_proposed",
+        "self_healing.action_cancelled",
         manual,
-        "self_healing.action_detected",
-        "self_healing.action_analyzed",
+        "self_healing.action_proposed",
+        "self_healing.action_cancelled",
         manual,
     ]
     assert audit.summary()["general_module_entries"]["self_healing"] == 7

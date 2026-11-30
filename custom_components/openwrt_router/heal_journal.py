@@ -6,12 +6,15 @@ and §12 (audit, Time Machine, Security).
 **What it does.** The engine (``heal_engine``) hands every record of its
 store to :meth:`HealJournal.sweep` after each incident, each tick, its start
 and each added router. The journal compares a record's history with the
-length it has seen and writes, for every new history entry (one state
-change), exactly:
+length it has seen and handles every new history entry (one state change):
 
-* one audit entry through the core's audit log (``ConfigurationApi.emit``),
-  type ``self_healing.action_<to_state>`` (:data:`AUDIT_TYPES`, one per
-  state), source ``self_healing``, correlation id the record's id. The data
+* one audit entry through the core's audit log (``ConfigurationApi.emit``)
+  for a state of :data:`AUDITED_STATES` only (the proposal, the approval
+  request and every mandatory state, every end state; DETECTED, ANALYZED
+  and PREFLIGHT stay in the record's history), type
+  ``self_healing.action_<to_state>`` (:data:`AUDIT_TYPES`, one per
+  state), source ``self_healing``, correlation id the record's id. The core
+  also publishes each entry as ``openwrt_router_core_event`` (logbook). The data
   are codes, ids and numbers only (:data:`AUDIT_DATA_KEYS`); the audit
   time is the time of writing, the transition's own time is ``at``;
 * at most one Home Assistant event ``openwrt_router_remediation_event``
@@ -60,7 +63,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import DOMAIN
-from .heal_model import ActionState, HistoryEntry, RemediationAction
+from .heal_model import TERMINAL_STATES, ActionState, HistoryEntry, RemediationAction
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -102,6 +105,14 @@ MANDATORY_STATES: Final = frozenset(
     }
 )
 MANDATORY_TYPES: Final = tuple(sorted(AUDIT_TYPES[state] for state in MANDATORY_STATES))
+# Audited (review of PR #86, P2-1): what an owner needs to trace a record -
+# the transition into PROPOSED, the approval request and every mandatory
+# state, and every end state. DETECTED, ANALYZED and PREFLIGHT are kept in
+# the record's own history only (the Time Machine and the routes read it
+# there): an Observe incident costs at most two audit entries.
+AUDITED_STATES: Final = (
+    frozenset({S.PROPOSED, S.WAITING_APPROVAL}) | MANDATORY_STATES | TERMINAL_STATES
+)
 # On the security ring: the two states that change a router (execution).
 SECURITY_STATES: Final = frozenset({S.EXECUTING, S.ROLLING_BACK})
 # (severity, result) of the audit entry per state entered.
@@ -383,6 +394,8 @@ class HealJournal:
     def _audit(
         self, action: RemediationAction, entry: HistoryEntry, latest: bool
     ) -> None:
+        if entry.to_state not in AUDITED_STATES:
+            return  # in the record's history only (P2-1)
         severity, result = AUDIT_LEVEL[entry.to_state]
         data = _facts(action, entry, latest)
         data["at"] = _ts(entry.ts)
@@ -508,6 +521,7 @@ def device_id_for_entry(hass: HomeAssistant, entry_id: str | None) -> str | None
 
 
 __all__ = [
+    "AUDITED_STATES",
     "AUDIT_DATA_KEYS",
     "AUDIT_LEVEL",
     "AUDIT_QUEUE_MAX",
