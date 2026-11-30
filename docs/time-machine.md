@@ -92,7 +92,7 @@ beendet ihn, schreibt ihn ein letztes Mal und **löscht dabei die Client-Marken*
 
 | `id` | liest | Lesegrenze je Anfrage (Speicher fasst) | Admin-only | Hinweise |
 |---|---|---|---|---|
-| `core_audit` | Audit-Log beider Ringe (`general`, `security`) über `ConfigurationApi.events(since, ring, limit)` | 1001 je Ring (1000 / 500) | ja | `events` kennt kein `until`; jeder Ring wird ganz gelesen und vom Adapter auf das Fenster zugeschnitten |
+| `core_audit` | Audit-Log beider Ringe (`general`, `security`) über `ConfigurationApi.events(since, ring, limit)` | 1101 je Ring (`AUDIT_READ_LIMIT` = größerer Ring + 1; allgemein 1100 seit 1.53.0, Sicherheit 500 Core- plus bis zu 500 Modul-Einträge) | ja | `events` kennt kein `until`; jeder Ring wird ganz gelesen und vom Adapter auf das Fenster zugeschnitten |
 | `config_versions` | Konfigurationsversionen über `ConfigurationApi.async_list_backups(since, limit)` | 500 (unbegrenzt) | ja | `off/module_off`, wenn kein Router die Konfigurationssicherung eingeschaltet hat; kein `until` (Abschnitt 13) |
 | `ni_events` | Ereignisse von Network Intelligence über `net_query.events_page` | 3001 (3000) | nein | Ereignis-ID trägt die `entry_id` und wird nicht ausgegeben |
 | `ni_incidents` | Vorfälle von Network Intelligence über `net_query.incidents_page` | Zahl der gespeicherten Vorfälle + 1, mindestens 501 (500 behobene; aktive und bestätigte werden nie gekürzt, der Speicher kann mehr halten) | nein | je Vorfall bis zu drei Marken: eröffnet, wieder eröffnet, behoben; `incidents_page` sortiert nach Status und Schwere ohne Zeitfilter, deshalb liest der Adapter alle Vorfälle und filtert selbst nach Zeit |
@@ -450,7 +450,7 @@ Der Diagnose-Download jedes Routers enthält den Block `time_machine`:
 
 ## 12. Leistung
 
-Gemessen mit gefüllten Quellen (Audit 1000 Einträge, 36 Versionen, Security-Center-Zeitleiste
+Gemessen mit gefüllten Quellen (Audit 1000 Einträge – Messung vor 1.53.0, der allgemeine Ring fasst seitdem 1100, 36 Versionen, Security-Center-Zeitleiste
 2000 Einträge, Network Intelligence 200 WAN-Wechsel und 150 Client-Ereignisse), Fenster
 13 Tage, `limit=500`, jede Quelle ganz gelesen: **51–78 ms** über HTTP, davon **47–74 ms** Lesen
 und Zusammenführen (drei Läufe); Antwort **209 KB** mit 498 Marken. Der Test verlangt

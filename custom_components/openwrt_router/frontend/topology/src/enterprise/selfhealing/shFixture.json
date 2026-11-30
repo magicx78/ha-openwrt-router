@@ -854,6 +854,7 @@
        "known": [
         "role",
         "identity_confirmed",
+        "open_security_findings",
         "in_maintenance",
         "concurrent_repair",
         "breaker_open",
@@ -877,7 +878,6 @@
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
-        "open_security_findings",
         "diag_enabled",
         "severity",
         "temporal_only",
@@ -1645,6 +1645,7 @@
        "known": [
         "role",
         "identity_confirmed",
+        "open_security_findings",
         "in_maintenance",
         "concurrent_repair",
         "breaker_open",
@@ -1668,7 +1669,6 @@
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
-        "open_security_findings",
         "diag_enabled",
         "severity",
         "temporal_only",
@@ -1910,6 +1910,7 @@
        "known": [
         "role",
         "identity_confirmed",
+        "open_security_findings",
         "in_maintenance",
         "concurrent_repair",
         "breaker_open",
@@ -1933,7 +1934,6 @@
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
-        "open_security_findings",
         "diag_enabled",
         "severity",
         "temporal_only",
@@ -2175,6 +2175,7 @@
        "known": [
         "role",
         "identity_confirmed",
+        "open_security_findings",
         "in_maintenance",
         "concurrent_repair",
         "breaker_open",
@@ -2198,7 +2199,6 @@
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
-        "open_security_findings",
         "diag_enabled",
         "severity",
         "temporal_only",
