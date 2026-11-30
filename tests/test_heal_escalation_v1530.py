@@ -684,6 +684,63 @@ def test_playbook_phase_is_the_worst_of_its_keys() -> None:
     assert v.router_phase(R1) is P.OPEN  # one open key
 
 
+def test_a_record_that_never_executed_names_no_playbook() -> None:
+    """Mutation 23: a proposal cancelled before EXECUTING is no outcome."""
+    a = hm.RemediationAction.new(
+        router_id=R1, action_type="service.restart", ts=T0, params=DNSMASQ
+    )
+    a = hm.transition(a, S.ANALYZED, actor=E, ts=T0, reason="s")
+    a = hm.transition(
+        a, S.PROPOSED, actor=E, ts=T0, reason="s", changes={"playbook_id": "pb_a"}
+    )
+    a = hm.transition(a, S.CANCELLED, actor=E, ts=T0, reason="s")
+    assert a.is_terminal and not a.entered_executing
+    v = view([a])
+    assert dict(v.playbooks) == {} and dict(v.keys) == {}
+
+
+def test_the_fleet_count_window_is_open_at_its_start() -> None:
+    """Mutation 19: a failure exactly 24 h old is out of ``failures_24h``."""
+    acts, at = _fails([T0])
+    assert view(acts, ended_at=at, safe=T0 + 86399).fleet.failures_24h == 1
+    assert view(acts, ended_at=at, safe=T0 + 86400).fleet.failures_24h == 0
+
+
+def test_an_expired_stored_pause_has_no_remaining_time() -> None:
+    """Mutation 31: remaining_s only while the pause runs."""
+    loop = hm.LoopState()
+    loop.fleet = hm.FleetPause(paused_until=T0 + 50, since=T0, reason="store_lost")
+    fleet = view([], loop, safe=T0 + 100).to_dict()["fleet"]
+    assert fleet["paused"] is False and fleet["remaining_s"] is None
+    fleet = view([], loop, safe=T0 + 20).to_dict()["fleet"]
+    assert fleet["paused"] is True and fleet["remaining_s"] == 30
+
+
+def test_derived_from_records_only_when_the_store_does_not_say_open() -> None:
+    """Mutation 32: a breaker open in the store is not 'derived'."""
+    a = ended("escalated")
+    (entry,) = view([a]).to_dict()["keys"]
+    assert entry["phase"] == "open" and entry["derived_from_records"] is True
+    loop = hm.LoopState()
+    loop.breakers[key_of(a)] = hm.BreakerRecord(
+        state=hm.BreakerState.OPEN, opened_at=T0, reason="outcome_escalated", failures=1
+    )
+    (entry,) = view([a], loop).to_dict()["keys"]
+    assert entry["phase"] == "open" and entry["derived_from_records"] is False
+
+
+def test_an_admin_approval_from_another_state_cannot_be_loaded() -> None:
+    """Mutation 1 is equivalent: the model refuses a history in which an
+    admin approved anything but WAITING_APPROVAL, so ``automatic`` never
+    sees one."""
+    data = _executing(manual=True).to_dict()
+    for h in data["history"]:
+        if h["to_state"] == "approved":
+            h["from_state"] = "preflight"
+    with pytest.raises(hm.HealModelError):
+        hm.RemediationAction.from_dict(data)
+
+
 def test_the_view_changes_nothing_it_reads() -> None:
     acts = [ended(e) for e in ENDS]
     loop = hm.LoopState()
@@ -975,8 +1032,13 @@ async def test_three_failed_writes_pause_the_fleet_in_engine_and_plan(
     engine = await world.start()
     world.open("inc-1")
     record = world.of("inc-1")
+    rid = R_of(world)
+    engine.store.set_settings(
+        hm.HealSettings(routers={rid: hm.RouterSettings(mode=hm.HealMode.APPROVAL)})
+    )
+    assert engine.effective_mode(rid) is hm.HealMode.APPROVAL
     for _ in range(3):
-        _executed_in_store(engine, R_of(world), "escalated")
+        _executed_in_store(engine, rid, "escalated")
     assert engine.store.loop.fleet.paused(engine.store.now()) is False
     assert engine.fleet_paused() is True
     plan = engine.plan_for(record)
