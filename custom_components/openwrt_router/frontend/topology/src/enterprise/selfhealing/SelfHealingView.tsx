@@ -30,14 +30,14 @@ import configCSS from '../config/config.css?inline';
 import wifiCSS from '../wifi/wifi.css?inline';
 import shCSS from './selfhealing.css?inline';
 import {
-  CANDIDATE_LABEL, CANDIDATE_NOTE, DEFAULT_LIST_FILTERS, EMPTY_TEXT, EMPTY_TITLE, HOLD_OUTCOME_NOTE, LOADING_TEXT,
+  ALL_STATES, CANDIDATE_LABEL, CANDIDATE_NOTE, DEFAULT_LIST_FILTERS, EMPTY_TEXT, EMPTY_TITLE, HOLD_OUTCOME_NOTE, LOADING_TEXT,
   MASKED_TEXT, MODE_NOTE, NO_CANDIDATE_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS,
-  ROLLBACK_LINE, ROUTERS_MISSING_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
+  ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
   isEmptyList, isoUtc, listNotes, modeText, modeWhy, needsModeNote, outcomeView, permissionText, playbookText,
   pointsText, reasonText, riskView, rollbackMechanismText, rollbackStatusText, routerIdsOf, routerText, scoreText,
-  shouldPoll, standText, staleText, stateCounts, stateText, stateView, tiles, timeText, unknownStates, unknownStatus,
+  shouldPoll, standText, staleText, stateSummary, stateText, stateView, tiles, timeText, unknownStates, unknownStatus,
   verificationText, whyCodes, yesNo,
   type ListFilter, type ListFilters, type Tone,
 } from './shLogic.ts';
@@ -218,8 +218,10 @@ export function OffBox() {
 // ── Overview ─────────────────────────────────────────────────────────────
 
 export function OverviewSection({ ov, masked }: { ov: Overview; masked: boolean }) {
-  const counts = stateCounts(ov);
+  const summary = stateSummary(ov);
+  const counts = summary.counts;
   const odd = unknownStates(ov);
+  const unknownText = `unbekannt: ${summary.unknown.map(stateText).join(', ')}`;
   return (
     <section className="cfg-section sh-section" aria-labelledby="sh-overview">
       <h3 className="cfg-section__title" id="sh-overview">Übersicht</h3>
@@ -238,14 +240,33 @@ export function OverviewSection({ ov, masked }: { ov: Overview; masked: boolean 
           {masked && ov.lastActivity !== null && <span className="sh-muted"> (auf die Minute)</span>}
         </Fact>
         <Fact name="Datensätze gespeichert">{countText(ov.counts.total)}</Fact>
-        <Fact name="Router">{countText(ov.counts.routers)}{ov.counts.routersHeld ? `, davon gesperrt: ${ov.counts.routersHeld}` : ''}</Fact>
+        <Fact name="Router">
+          {countText(ov.counts.routers)}
+          {ov.counts.routersHeld === null ? ', davon gesperrt: unbekannt' : ov.counts.routersHeld > 0 ? `, davon gesperrt: ${ov.counts.routersHeld}` : ''}
+        </Fact>
         {!masked && <Fact name="Wartende Vorfälle">{ov.pendingIncidents === null ? <Unknown /> : `${ov.pendingIncidents} (warten, bis ihr Router frei ist)`}</Fact>}
         <Fact name="Nach Zustand">
-          {Object.keys(ov.counts.byState).length === 0
-            ? <Unknown why="Zahl vom Server nicht geliefert" />
-            : counts.length === 0 && odd.every(o => o.n === 0)
-              ? <span className="sh-muted">in keinem Zustand ein Datensatz</span>
-              : counts.length > 0 && <span>{counts.map(c => `${stateText(c.state)}: ${c.n}`).join(' · ')} <span className="sh-muted">(alle anderen: 0)</span></span>}
+          {/* "alle anderen: 0" and "in keinem Zustand" only when all 17 states were read; the rest is named as unknown */}
+          {summary.unknown.length === ALL_STATES.length
+            ? <Unknown why={summary.unreadable > 0 ? 'keine Zahl lesbar' : 'Zahl vom Server nicht geliefert'} />
+            : counts.length > 0
+              ? (
+                <span>
+                  {counts.map(c => `${stateText(c.state)}: ${c.n}`).join(' · ')}{' '}
+                  {summary.complete
+                    ? <span className="sh-muted">(alle anderen: 0)</span>
+                    : <span className="sh-warn" data-note="states-unknown">({unknownText})</span>}
+                </span>
+              )
+              : summary.complete
+                ? odd.every(o => o.n === 0) && <span className="sh-muted">in keinem Zustand ein Datensatz</span>
+                : <span className="sh-warn" data-note="states-unknown">{unknownText}</span>}
+          {summary.unreadable > 0 && (
+            <span className="sh-warn sh-note--line" data-note="states-unreadable">
+              {summary.unreadable === 1 ? '1 Zahl nach Zustand nicht lesbar' : `${summary.unreadable} Zahlen nach Zustand nicht lesbar`}
+              {' '}(keine ganze Zahl ab 0 oder kein gültiger Zustand); sie {summary.unreadable === 1 ? 'wird' : 'werden'} nicht angezeigt.
+            </span>
+          )}
           {odd.length > 0 && (
             <span className="sh-warn sh-note--line" data-note="unknown-states">
               Zustände, die dieser Tab nicht kennt (roh vom Server): {odd.map(o => `${o.state}: ${o.n}`).join(' · ')}
@@ -310,10 +331,17 @@ export function RoutersSection({ ov, settings }: { ov: Overview; settings: Setti
             : 'nein'}
         </Fact>
       </dl>
+      {ov.routersUnreadable > 0 && (
+        <div className="cfg-notice cfg-notice--warn sh-error" role="alert" data-notes="routers">
+          {ov.routersUnreadable === 1
+            ? '1 Router-Zeile nicht lesbar (in der Antwort, aber ohne gültige Kennung oder Form; sie wird nicht angezeigt).'
+            : `${ov.routersUnreadable} Router-Zeilen nicht lesbar (in der Antwort, aber ohne gültige Kennung oder Form; sie werden nicht angezeigt).`}
+        </div>
+      )}
       {routers === null
         ? <div className="cfg-notice cfg-notice--warn sh-error" role="alert" data-missing="routers">{ROUTERS_MISSING_TEXT}</div>
         : routers.length === 0
-        ? <div className="cfg-hint">Kein Router in Self-Healing bekannt.</div>
+        ? (ov.routersUnreadable > 0 ? null : <div className="cfg-hint">Kein Router in Self-Healing bekannt.</div>)
         : <ul className="sh-cards">{routers.map(r => <RouterCard key={r.routerId} r={r} ov={ov} settings={settings} />)}</ul>}
     </section>
   );
@@ -494,6 +522,9 @@ function PolicyBlock({ policy }: { policy: Policy }) {
         {policy.riskAssessed === false && <span className="sh-warn"> nicht bewertet</span>}
         <Reasons codes={policy.riskReasons} empty="keine Risikogründe genannt" />
         {policy.riskMissing.length > 0 && <span className="sh-muted">Fehlende Angaben: {policy.riskMissing.map(factText).join(', ')}</span>}
+        {policy.riskMissing.includes(SECURITY_FACT) && (
+          <span className="sh-warn sh-note--line" data-note="security-center">{SECURITY_UNKNOWN_TEXT}</span>
+        )}
       </Fact>
       {impact.length > 0 && (
         <Fact name="Erwartete Auswirkung">
@@ -570,7 +601,14 @@ function Blockers({ plan }: { plan: Plan }) {
       <p className="sh-p">
         Ausführbar: <strong>{plan.executable === true ? 'ja' : plan.executable === false ? 'nein' : UNKNOWN}</strong>
       </p>
-      <Reasons codes={plan.blockers} empty="Der Server nennt nichts, das sperrt." />
+      {plan.blockers === undefined
+        ? <Unknown why="nicht in der Antwort" />
+        : <Reasons codes={plan.blockers} empty={plan.blockersUnreadable > 0 ? 'Kein lesbarer Blocker.' : 'Der Server nennt nichts, das sperrt.'} />}
+      {plan.blockersUnreadable > 0 && (
+        <span className="sh-warn sh-note--line" data-note="blockers-unreadable">
+          {plan.blockersUnreadable === 1 ? '1 Blocker nicht lesbar' : `${plan.blockersUnreadable} Blocker nicht lesbar`} (kein gültiger Code; nicht angezeigt).
+        </span>
+      )}
     </>
   );
 }
@@ -631,7 +669,7 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
           <Fact name="Vorfall">{incidentText(a.incidentType)} <span className="sh-muted">({a.incidentId ?? UNKNOWN}{a.incidentReopen ? `, ${a.incidentReopen}-mal wieder geöffnet` : ''})</span></Fact>
           <Fact name="Router">{routerText(a.routerId)}</Fact>
           <Fact name="Ursache">
-            {a.cause ? (
+            {a.cause === undefined ? <Unknown why="nicht in der Antwort" /> : a.cause ? (
               <span>
                 {causeText(a.cause.code)} – Stufe {causeLevelText(a.cause.level)}, {causeStatusText(a.cause.status)}
                 {a.cause.confidence !== null ? `, Konfidenz ${Math.round(a.cause.confidence * 100)} %` : ', Konfidenz unbekannt'}
@@ -815,16 +853,21 @@ export interface ShState {
   settingsError: unknown;
   detail: Detail | null;
   detailError: unknown;
+  /** The record `detailError` is about (null: none); an error of another record is never shown. */
+  detailErrorFor: string | null;
   plan: Plan | null;
   /** The record the plan answer is for (null: no plan answer yet); `plan` null then means "no plan listed". */
   planFor: string | null;
   planError: unknown;
+  /** The record `planError` is about (null: none). */
+  planErrorFor: string | null;
   loading: boolean;
 }
 
 export const SH_INIT: ShState = {
   overview: null, overviewError: null, list: null, listError: null, settings: null, settingsError: null,
-  detail: null, detailError: null, plan: null, planFor: null, planError: null, loading: false,
+  detail: null, detailError: null, detailErrorFor: null, plan: null, planFor: null, planError: null, planErrorFor: null,
+  loading: false,
 };
 
 export interface ScreenProps {
@@ -847,9 +890,11 @@ export function SelfHealingScreen({ state, isAdmin, filters, selected, onRefresh
   const ov = state.overview;
   const body = (() => {
     if (isOff(state)) {
+      // an "off" answer from before and a failed refresh: the box stays, marked as outdated (the reason once, in the note)
+      if (ov !== null) return <Stale error={state.overviewError} ts={ov.generatedAt} onRetry={onRefresh}><OffBox /></Stale>;
+      // no answer, but the route is missing or not running (kind 'off'): the box and that reason
       return (
         <>
-          {state.overviewError !== null && errorInfo(state.overviewError).kind !== 'off' && <ErrorBox error={state.overviewError} of="overview" onRetry={onRefresh} />}
           <OffBox />
           {state.overviewError !== null && <div className="cfg-hint" role="note">{errorInfo(state.overviewError).message}</div>}
         </>
@@ -871,8 +916,10 @@ export function SelfHealingScreen({ state, isAdmin, filters, selected, onRefresh
       return <>{status}<Stale error={state.overviewError} ts={ov.generatedAt} onRetry={onRefresh}><OverviewSection ov={ov} masked /></Stale></>;
     }
     const detail = selected ? (
-      <DetailPanel detail={state.detail?.action.actionId === selected ? state.detail : null} detailError={state.detailError}
-        plan={state.planFor === selected ? state.plan : undefined} planError={state.planError} loading={state.loading} onRetry={onRefresh} />
+      <DetailPanel detail={state.detail?.action.actionId === selected ? state.detail : null}
+        detailError={state.detailErrorFor === selected ? state.detailError : null}
+        plan={state.planFor === selected ? state.plan : undefined}
+        planError={state.planErrorFor === selected ? state.planError : null} loading={state.loading} onRetry={onRefresh} />
     ) : null;
     return (
       <>
@@ -909,17 +956,20 @@ export function applyLoad(prev: ShState, r: LoadResult): ShState {
   if (r.list) { if (r.list.ok) { next.list = r.list.value; next.listError = null; } else next.listError = r.list.error; }
   if (r.settings) { if (r.settings.ok) { next.settings = r.settings.value; next.settingsError = null; } else next.settingsError = r.settings.error; }
   if (r.selected === null) {
-    next.detail = null; next.detailError = null; next.plan = null; next.planFor = null; next.planError = null;
+    next.detail = null; next.detailError = null; next.detailErrorFor = null;
+    next.plan = null; next.planFor = null; next.planError = null; next.planErrorFor = null;
   } else {
     if (r.detail) {
-      if (r.detail.ok) { next.detail = r.detail.value; next.detailError = null; } else {
+      if (r.detail.ok) { next.detail = r.detail.value; next.detailError = null; next.detailErrorFor = null; } else {
         next.detailError = r.detail.error;
+        next.detailErrorFor = r.selected;
         if (prev.detail?.action.actionId !== r.selected) next.detail = null;
       }
     }
     if (r.plan) {
-      if (r.plan.ok) { next.plan = r.plan.value; next.planFor = r.selected; next.planError = null; } else {
+      if (r.plan.ok) { next.plan = r.plan.value; next.planFor = r.selected; next.planError = null; next.planErrorFor = null; } else {
         next.planError = r.plan.error;
+        next.planErrorFor = r.selected;
         if (prev.planFor !== r.selected) { next.plan = null; next.planFor = null; }
       }
     }
