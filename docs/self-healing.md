@@ -1,4 +1,4 @@
-# Self-Healing (Phase 7; Paket B: Zustandsmaschine, Datenmodell, Speicher; Paket C1: Engine-Gerüst, nur Observe; Paket D: Katalog, Richtlinie; Paket E: Vorabprüfungen; Paket F: Playbooks; Paket X: Richtlinie in der Engine; Paket G: Anbindung Configuration Manager; Paket H: Prüfung nach der Reparatur; Paket K2: Knöpfe und Schalter mit Sperre und Audit; Paket K1: Entitäten, Ereignis, Audit, Security-Veto)
+# Self-Healing (Phase 7; Paket B: Zustandsmaschine, Datenmodell, Speicher; Paket C1: Engine-Gerüst, nur Observe; Paket D: Katalog, Richtlinie; Paket E: Vorabprüfungen; Paket F: Playbooks; Paket X: Richtlinie in der Engine; Paket G: Anbindung Configuration Manager; Paket H: Prüfung nach der Reparatur; Paket K2: Knöpfe und Schalter mit Sperre und Audit; Paket K1: Entitäten, Ereignis, Audit, Security-Veto; Paket I: Eskalation, Schutzschalter, Flotten-Pause)
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
      Paket K1 (Branch feature/self-healing-k1, 2026-11-30, auf B, C1, D, E, F, X, G, H, J und K2). Gebaut sind heal_model.py
@@ -15,7 +15,9 @@
      heal_guard.py (Router-Sperre und Audit, Abschnitt 10.3),
      seit Paket K1 (Branch feature/self-healing-k1, 2026-11-28) gibt es heal_journal.py (Audit,
      Bus-Ereignis, Signal) und heal_entities.py (nur lesende Entitäten) und das Security-Veto
-     als Fakt der Engine.
+     als Fakt der Engine, seit Paket I (Branch feature/self-healing-i, 2026-11-30)
+     heal_escalation.py (Schutzschalter, Flotten-Pause, Eskalation aus den Datensätzen; die
+     Engine liest es nur).
      Aussagen zu B, C1, D, E, F, X, G, H, K2 und K1 sind am Code gelesen und mit tests/test_heal_*_v1530.py geprüft
      (FakeDisks, ein Test schreibt eine echte Datei mit HAs Store; die C1-Tests mit dem echten
      Network-Intelligence-Motor der P6-Tests und dem echten api/Coordinator aus
@@ -144,7 +146,8 @@ frei).
 | `heal_model.py` | rein (ohne HA) | Zustände, die eine Übergangstabelle, `RemediationAction`, Neustartregel, Schleifenschutz-Daten, Einstellungen, Wartungsfenster; `transition()` ist der einzige Weg, einen Zustand zu ändern | **gebaut** (Paket B) |
 | `heal_store.py` | async | Store `openwrt_router.self_healing`, Schreiben vor dem Handeln, Grenzen | **gebaut** (Paket B) |
 | `heal_catalog.py` | rein | geschlossene Liste typisierter Aktionen, Parameterprüfung, Rollback-Aussage je Aktion | **gebaut** (Paket D) |
-| `heal_policy.py` | rein | Risiko nach Kontext, Konfidenzwert, die fünf Ergebnisse, Modi, Allowlist, Abklingzeit, Schutzschalter und Flotten-Pause als Entscheidungen | **gebaut** (Paket D); seit Paket X ruft die Engine `gate` und `effective_mode` über `PolicyDecider` (Abschnitt 2.1); `record_outcome` ruft später I |
+| `heal_policy.py` | rein | Risiko nach Kontext, Konfidenzwert, die fünf Ergebnisse, Modi, Allowlist, Abklingzeit, Schutzschalter und Flotten-Pause als Entscheidungen | **gebaut** (Paket D); seit Paket X ruft die Engine `gate` und `effective_mode` über `PolicyDecider` (Abschnitt 2.1); `record_outcome` ruft `heal_escalation.apply_outcome`, gespeichert wird es mit C2 |
+| `heal_escalation.py` | rein | Eskalation: was ein Ausgang zählt, Schutzschalter je Schlüssel (offen, halb offen, geschlossen), Abklingzeit, Flotten-Pause, was auf einen Administrator wartet – aus Datensätzen und Schleifenschutz | **gebaut** (Paket I, Abschnitt 10.4); die Engine liest es für Kontext, `plans` und Übersicht, speichert nichts |
 | `heal_preflight.py` | rein + Sammler | dreizehn Vorabprüfungen aus vorhandenen Daten, **kein Router-Aufruf**; Fakten für `RiskContext`/`IncidentFacts` | **gebaut** (Paket E, Abschnitt 7.1); Engine und Routen rufen sie noch nicht auf |
 | `heal_playbooks.py` | rein | Playbooks A–G als versionierte Daten, Matcher (Vorfall → höchstens ein Playbook), Analyse je Playbook, `cause_outside_router`, deutsche Texte | **gebaut** (Paket F, Abschnitt 8); die Engine ruft es noch nicht auf; seit Paket G nennt der F-Plan alle geänderten Bereiche und `restore_executable: false` und wird bei jeder Änderung neu geprüft |
 | `heal_config_link.py` | rein + Sammler | Versionsindex und Vergleich zweier gespeicherter Versionen → `ConfigFact` für Playbook F, Sicherungsfakten und `service_config_unapplied` für die Vorabprüfungen, `config_change_24h`; **kein Router-Aufruf** | **gebaut** (Paket G, Abschnitt 7.2); nicht an die Engine angebunden |
@@ -700,8 +703,8 @@ Eine unterbrochene Aktion heißt „Ergebnis unbekannt, muss geprüft werden“ 
 einmal ausgeführt**. Freigaben des Guards leben nur im Arbeitsspeicher und sind nach einem
 Neustart weg; deshalb verfällt auch die Freigabe hier. **DECIDED:** PREFLIGHT wird abgebrochen
 (die Prüfung muss neu laufen) und FAILED eskaliert (die Entscheidung über einen Rollback fiel
-vor dem Neustart nicht mehr). Dass nach einer Unterbrechung der Schutzschalter des Schlüssels
-öffnet (Entwurf), kommt mit Paket I. Macht die Neustartregel eine Aktion, die schon EXECUTING
+vor dem Neustart nicht mehr). Nach einer Unterbrechung ist der Schutzschalter des Schlüssels
+offen (seit Paket I abgeleitet aus dem Datensatz, Abschnitt 10.4). Macht die Neustartregel eine Aktion, die schon EXECUTING
 erreicht hatte, endgültig (FAILED → ESCALATED, ROLLBACK_PENDING → MANUAL_RECOVERY_REQUIRED),
 wird ihr Router gesperrt wie in Abschnitt 5.1. Diese Holds ohne Ende setzt jedes Laden aus den
 Datensätzen neu (Abschnitt 5.1), auch wenn der Schleifenschutz in der Datei kaputt war.
@@ -2665,6 +2668,83 @@ Quelltext von HA 2026.2 und 2026.11 gelesen), auf Routern.
   ausführt (ab 1.54.0). **Entscheidung des Eigentümers (K1-7):** in 1.54.0 bekommen die
   Drücke einen eigenen Modulnamen im Audit; bis dahin bleibt es wie gebaut.
 
+### 10.4 Eskalation, Schutzschalter, Flotten-Pause (`heal_escalation.py`, Paket I)
+
+Reines Modul (kein HA-Import, keine Uhr, kein Router-Aufruf, kein Schreiben in den Speicher).
+Es entscheidet nur aus dem, was schon gespeichert ist: den Datensätzen und dem Schleifenschutz
+(`LoopState`: Schutzschalter, Versuche, Flotten-Pause, Holds, `terminal_at`).
+
+- **Was ein Ausgang zählt** (`outcome_of`): `counts_as_failure` nur für eine **schreibende**
+  Aktion (Katalog, Abschnitt 7), die EXECUTING erreicht hat und nicht ohne Unterbrechung als
+  `resolved` endete (`heal_policy.outcome_event_for`). Eine lesende Aktion, ein Vorschlag, ein
+  Fehlalarm, eine Ablehnung durch den Administrator, ein Abbruch zählen **nie**. `credited`
+  (ein Erfolg, der der Aktion gehört): `resolved`, schreibend, Aufruf `ok`, Prüfung
+  `resolved` – wie `repaired_by_action` in Abschnitt 7.3. Eine Aktion, die der Katalog nicht
+  kennt, zählt streng als schreibend, wird aber nie gutgeschrieben. Manuell ist ein Versuch
+  nur, wenn ein Administrator WAITING_APPROVAL → APPROVED gegangen ist; sonst gilt er streng
+  als automatisch (Schwelle 1 statt 2 für `rejected`).
+- **Schutzschalter je Schlüssel** (Router, Aktion, Bauteil): `closed`, `open`, `half_open`.
+  Die Sicht spielt die zählenden Ausgänge der Datensätze in der Reihenfolge ihres Endes auf
+  der Sicherheitsuhr (`terminal_at`) nach, ab der letzten Bestätigung des Administrators, mit
+  den Regeln von `record_outcome` (Abschnitt 10.2): sofort offen bei jedem Ausgang, der den
+  Router sperrt, bei `rolled_back` und bei jeder Unterbrechung (`unknown`); `rejected` nach 1
+  automatischen oder 2 manuellen Fehlschlägen; `resolved` schließt nie.
+  **Abgeleitet und gespeichert:** gilt das Strengere – offen, wenn einer von beiden offen
+  ist. Damit öffnet der Schalter nach einer Unterbrechung oder einem unbekannten Ausgang auch
+  dann, wenn niemand `record_outcome` aufgerufen hat (Auflage aus Abschnitt 15 und 5) und auch
+  nach einem kaputten Abschnitt `loop`. Kein neues Speicherformat; ein Neustart baut aus
+  derselben Datei dieselbe Sicht.
+- **Halb offen** (**DECIDED**, Paket I): bestätigt ein Administrator (`acknowledge`, nur
+  `actor=admin`, über `heal_policy.acknowledge_breaker`), ist der Schalter geschlossen auf
+  Probe. Bis zu einem gutgeschriebenen Erfolg desselben Schlüssels öffnet ihn der nächste
+  zählende Fehlschlag **sofort**, auch eine manuelle saubere Ablehnung. Halb offen sperrt
+  selbst nichts.
+- **Keine Erholung nach Zeit** (**DECIDED**, Paket I): ein Schutzschalter öffnet nur durch
+  einen zählenden Fehlschlag und schließt nur durch einen Administrator (Abschnitt 10.2).
+  Abklingzeit, Versuche in 24 h und Flotten-Pause enden auf der Sicherheitsuhr. Ein Sprung
+  der Wanduhr ändert nichts (die Sicht liest keine Uhr); ein Ende ohne bekannte Zeit zählt als
+  „jetzt“ (in jedem Fenster, nach jeder Bestätigung), nie als „lange her“.
+- **Je Router und je Playbook** nur als Anzeige: die schlechteste Phase ihrer Schlüssel.
+  Gesperrt wird weiter je Schlüssel (Abschnitt 10.2).
+- **Flotten-Pause:** 3 zählende Fehlschläge in weniger als 24 h (Sicherheitsuhr) pausieren
+  für 24 h ab dem dritten (Grund `fleet_failures`); gespeichert und abgeleitet: das spätere
+  Ende gilt. Anders als `record_outcome` zählt die Sicht nur `counts_as_failure` (kein
+  lesender Ausgang, keine Ablehnung durch den Administrator).
+- **Was auf einen Menschen wartet** (`Escalation`, sortiert, höchstens 200, der Rest gezählt):
+  offene Schalter, Endzustände mit Hold-Grund (`outcome_unknown`, `outcome_escalated`), die
+  noch nicht freigegeben sind, aktive Holds (Router und Flotte), die Flotten-Pause (endet von
+  selbst, `admin_only: false`).
+- **`verdict(keys)`:** `heal_policy.loop_verdict` auf dem strengeren Stand, dieselben Codes
+  (`breaker_open`, `fleet_paused`, `cooling_down`, `max_attempts`).
+- **`apply_outcome`** gibt den Schleifenschutz nach einem Ausgang als neue Kopie zurück (für
+  C2, das ausführt); ein halb offener Schlüssel bucht wie ein automatischer Versuch.
+  **Niemand ruft es in 1.53.0 auf.**
+
+**In der Engine (nur Observe):** `HealEngine.escalation()` baut die Sicht bei jedem Aufruf aus
+dem Speicher (`None` bei einem Fehler, Zähler `escalation_failed`; dann gilt „unbekannt“, nie
+„nichts sperrt“). Der Kontext des Entscheiders bekommt die strengeren Schutzschalter und die
+strengere Flotten-Pause, ebenso `effective_mode`. Die Route `plans` nennt die Codes oben als
+Sperrgründe und erklärt sie unter `explanation.loop` (`blocked_by`, `retry_in_s`,
+`admin_only`, `router_phase`, `fleet_paused`); eine unlesbare Sicht sperrt mit
+`history_unknown`. Die Übersicht trägt für Administratoren den Block `escalation`
+(Zähler, Flotte, Router, Playbooks, Schlüssel, Einträge; ohne Wanduhr). Neue Codes gibt es
+nicht, der Tab „Self-Healing“ braucht deshalb keinen neuen Text und kein neues Bundle.
+
+**Stand heute:** gebaut und angebunden wie oben, mit Tests. Nichts wird gespeichert, nichts
+ausgeführt, kein neuer Schreibweg, keine neue Entität, keine Route, die etwas ändert.
+
+**Offen:**
+
+- Der dauerhafte Schritt des Speichers nach EXECUTING (`heal_store._attempt_refusal`) prüft
+  nur die gespeicherten Schutzschalter. **C2 muss** nach jedem Ausgang `apply_outcome`
+  speichern oder vor dem Schritt `verdict` der Sicht prüfen.
+- Die Entitäten aus K1 und der Block `fleet` der Übersicht lesen weiter nur die gespeicherte
+  Flotten-Pause. Eine nur abgeleitete Pause kann es in 1.53.0 nicht geben (nichts wird
+  ausgeführt), ab C2 schon.
+- Bestätigen eines Schutzschalters hat noch keine Route (kommt mit dem Schreibweg).
+- Die Sicht wird bei jedem Aufruf neu gebaut (Aufwand linear in der Zahl der Datensätze,
+  höchstens die Grenze des Speichers).
+
 ## 11. HTTP-API, Entitäten, Ereignisse, Dienste
 
 Geplant: Routen unter `/api/openwrt_router/enterprise/selfhealing/v1/` (`overview`,
@@ -3062,10 +3142,10 @@ abweichen – der Tab beschriftet beides so.
 | **X** | Richtlinie in der Engine: `PolicyDecider` über `gate`, Fakten der Engine, Naht `HealFactsProvider` für E/F, Modus der Richtlinie in Engine, Routen und Diagnose, Klammer nur noch für Schreibendes, Erklärung in `plans`; Flotten-Pause im dauerhaften Schritt; Review-Punkte a–k | **gebaut** (PR #81) |
 | **G** | Anbindung Configuration Manager (`heal_config_link.py`, Abschnitt 7.2): Versionsindex und Vergleich gespeicherter Versionen → Fakten für Playbook F (Sicherungsverweis, Drift-Plan) und Vorabprüfungen; kein Probelauf (er spricht mit dem Router), keine Verdrahtung in die Engine | **gebaut** (PR #82) |
 | **H** | Prüfung nach der Reparatur (`heal_verify.py`, Abschnitt 7.3): die fünf Klassen aus zwei Momentaufnahmen, Kriterien je Aktion, zehn Wächter (Clients auch je Funkschnittstelle), „von selbst behoben“, Alter jedes Fakts, 300 s Haltezeit der Lösung, früher Verlust von Verwaltungsweg und WAN, Zielzustand nach `verdict_key` (`planned_end`), Wartezeit 600 s und Höchstwartezeit 3600 s auf der Sicherheitsuhr, Bindung, Sammler nur aus dem Speicher. Reine Logik, nicht angebunden: **I/C2 muss** die Momentaufnahme davor, `attribution`, `final`, `escalate`, `credited_to_action`, `verdict_key`, `binding` und die Sicherheitszeiten `started_at`/`judged_at` speichern (das Modell hat dafür keine Felder), die Sicherheitszeit des Aufrufendes mitgeben und die Prüfung in VERIFYING aufrufen (Ablauf in 7.3) | **gebaut** (PR #83) |
-| I | Eskalation, Schutzschalter, Flotten-Pause, Rollback-Zustände (nur Modell); die Entscheidungen dazu liefert Paket D (`record_outcome`, `outcome_event_for`), I muss sie nach jedem Ausgang aufrufen und das Ergebnis speichern; **der Schutzschalter muss bei ROLLED_BACK öffnen** – die Kante ROLLED_BACK → ESCALATED des Entwurfs gibt es nicht mehr (Abschnitt 4), über sie geht es also nicht; **der Schutzschalter muss auch öffnen, wenn ein Ausgang unbekannt ist** (`outcome_unknown`, `outcome_escalated`, `stuck_released`): hebt ein Administrator heute den Hold auf (`release_hold`), kann dieselbe Aktion noch einmal laufen, sobald ihre Abklingzeit vorbei ist (Review 2, im Test des Reviewers belegt) | offen |
+| I | Eskalation, Schutzschalter, Flotten-Pause, Rollback-Zustände (nur Modell); die Entscheidungen dazu liefert Paket D (`record_outcome`, `outcome_event_for`), I muss sie nach jedem Ausgang aufrufen und das Ergebnis speichern; **der Schutzschalter muss bei ROLLED_BACK öffnen** – die Kante ROLLED_BACK → ESCALATED des Entwurfs gibt es nicht mehr (Abschnitt 4), über sie geht es also nicht; **der Schutzschalter muss auch öffnen, wenn ein Ausgang unbekannt ist** (`outcome_unknown`, `outcome_escalated`, `stuck_released`): hebt ein Administrator heute den Hold auf (`release_hold`), kann dieselbe Aktion noch einmal laufen, sobald ihre Abklingzeit vorbei ist (Review 2, im Test des Reviewers belegt). **Umgesetzt** in `heal_escalation.py` (Abschnitt 10.4): der Schalter wird aus den Datensätzen abgeleitet (strenger als gespeichert), so öffnet er bei ROLLED_BACK und jedem unbekannten Ausgang ohne Speicheränderung; gespeichert wird erst mit C2 (`apply_outcome`) | **dieser Stand** (Branch `feature/self-healing-i`) |
 | **J** | Tab „Self-Healing“ im Panel (Abschnitt 13): nur lesend, nur die fünf GET-Routen, kein Knopf, der etwas ändert; Freigabe-Ablauf erst mit C2 | **gebaut** (PR #84) |
 | **K2** | vorhandene Knöpfe und Schalter beachten die Router-Sperre und schreiben ein Audit (`heal_guard.py`, Abschnitt 10.3) | **gebaut** (PR #85); K1 ist darauf abgestimmt (Abschnitt 12.1) |
-| **K1** | Entitäten, Ereignis, Audit-Präfix und Pflichttypen, Time Machine über das Audit, Security-Veto, unique_id-Snapshot (Abschnitte 11.1, 11.2, 12) | **dieser Stand** (Branch `feature/self-healing-k1`) |
+| **K1** | Entitäten, Ereignis, Audit-Präfix und Pflichttypen, Time Machine über das Audit, Security-Veto, unique_id-Snapshot (Abschnitte 11.1, 11.2, 12) | **gebaut** (PR #86) |
 | C2 | Schreibweg (`restart_service_typed`, Executor, Freigabe-Routen, Ausführen mit Idempotenz) | **1.54.0** |
 
 | L | Gesamttests, Leistung, Sicherheitsprüfung, Doku | offen |
@@ -3109,6 +3189,9 @@ Hold.
 | K1-5 | Zähler `evicted_terminal` speichern, damit die 30-Tage-Zähler nach einem Neustart eine Verdrängung erkennen (Review PR #86, P3-7) | offen, **bewusst verschoben** (der Speicher darf sich in K1 nicht ändern; Empfehlung: im nächsten Paket, das `heal_store.py` ändern darf) |
 | K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | **entschieden (Eigentümer), für 1.54.0:** das Veto sperrt Schreiben ab Schwere `warning`; bis dahin sperrt jede Erkennung, wie gebaut (in 1.53.0 sperrt es nichts, weil nichts schreibt). Nur Text, kein Code in K1 |
 | K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | **entschieden (Eigentümer), für 1.54.0:** die manuellen Drücke bekommen einen eigenen Modulnamen im Audit (eigene Quote von 100 im Sicherheitsring und eigener Anteil im allgemeinen Ring); bis dahin wie gebaut. Nur Text, kein Code in K1 |
+| I-1 | Soll ein Schutzschalter nach einer Zeit von selbst halb offen werden (Erholung nach Zeit)? | offen, **vorläufig streng** (Paket I): nein – Abschnitt 10.2 sagt „schließt nur durch einen Administrator“; halb offen gibt es nur als Probe nach dessen Bestätigung (Abschnitt 10.4). Empfehlung: so lassen |
+| I-2 | Wer speichert den Schleifenschutz nach einem Ausgang? | offen (Empfehlung: C2 ruft `heal_escalation.apply_outcome` im selben dauerhaften Schritt wie den Endzustand; bis dahin leitet die Sicht ab, und der dauerhafte Schritt nach EXECUTING muss in C2 zusätzlich `verdict` der Sicht prüfen) |
+| I-3 | Zählen für die Flotten-Pause auch Ausgänge lesender Aktionen? | **entschieden (Paket I, streng gegen Fehlalarm):** nein, nur zählende Fehlschläge schreibender Aktionen (Auftrag: „ein Fehlalarm, eine lesende Aktion zählt nie“); `record_outcome` selbst zählt jeden Ausgang außer `resolved`, ruft aber nur `apply_outcome`, das lesende Ausgänge vorher aussortiert |
 
 ## 17. Tests und was nicht geprüft ist
 
@@ -3666,6 +3749,36 @@ echte Security Center mit echten Erkennungen (die Tests nehmen Attrappen mit den
 Attributen); die Übergänge ab WAITING_APPROVAL im laufenden Betrieb (es gibt sie in 1.53.0
 nicht, geprüft sind sie nur am Journal mit gebauten Datensätzen); die 30-Tage-Zähler nach einem
 Neustart mit vorher verdrängten Datensätzen (QUESTION K1-5).
+
+- `tests/test_heal_escalation_v1530.py` (Paket I, 87 Tests): Form des Moduls (per AST rein,
+  keine Uhr, kein Async), geschlossene Mengen; Tabellen: was jeder Ausgang einer schreibenden
+  und einer lesenden Aktion zählt, nie ausgeführte und offene Datensätze, unbekannte Aktion,
+  Bedingungen der Gutschrift, manuell/automatisch, falsche Eingaben; Schutzschalter: sofort
+  offen, `rejected` 1 automatisch / 2 manuell, Erfolg schließt nie, gespeichert gewinnt,
+  Bestätigung → halb offen → Probe, Fehlschlag zur Bestätigungszeit und unbekannter Zeit zählt,
+  Bestätigen nur Administrator und als Kopie, kein Zeitsprung ändert die Phase; Abklingzeit,
+  Versuche, Reihenfolge des Urteils; Flotte: 3 in 24 h, Abstand genau 24 h, Fenster des
+  Zählers, Lesendes und Gutgeschriebenes zählt nie, gespeichert gegen abgeleitet, unbekannte
+  Zeit als jetzt, Grenzen; Einträge, Holds, Pause, Grenzen der Liste, Playbooks; die Sicht
+  ändert nichts; Rundreise über einen Neustart; `apply_outcome` stimmt nach dem Speichern mit
+  der Sicht überein (Zufall); Zufallsläufe (6 Startwerte × 150) gegen ein unabhängiges
+  Bezugsmodell für Phase, Zähler und Flotten-Pause; Anbindung: `plans` mit `explanation.loop`
+  und Sperrgründen, abgeleiteter Schalter im Kontext, Flotten-Pause in Kontext, Plan und
+  `effective_mode`, Block `escalation` nur für Administratoren, unlesbare Sicht sperrt und
+  zählt, Modul aus schreibt nichts.
+- **Mutationsprüfung Paket I:** 42 gezielte Lockerungen (36 an `heal_escalation.py`, 6 an der
+  Anbindung in `heal_engine.py`). Im ersten Lauf überlebten 5 von 36; für 3 kam ein Test dazu
+  (Zählfenster der Flotte am Rand, nie ausgeführter Datensatz ohne Playbook,
+  `derived_from_records` bei gespeichert offenem Schalter), dazu einer für die Flotten-Pause in
+  `effective_mode` (überlebte unter den 6 der Anbindung). Jetzt scheitern 40 von 42. Zwei
+  bleiben gleichwertig: die Prüfung „vom Administrator aus WAITING_APPROVAL“ (das Modell lädt
+  keinen anderen Verlauf, ein Test hält das fest) und `remaining_s` einer abgelaufenen Pause
+  (`FleetState.paused_until` ist dann schon `None`).
+
+Nicht geprüft (Paket I): in einer laufenden HA-Instanz; mit echten Ausgängen (in 1.53.0 führt
+nichts aus, alle Datensätze in den Tests sind gebaut); das Panel zeigt den neuen Block der
+Übersicht noch nicht (keine neuen Texte, kein neues Bundle); der Render-Test des Panels lief
+lokal nicht (er braucht `esbuild`, nicht installiert), die übrigen 51 Frontend-Tests laufen.
 
 Nicht geprüft (Paket E): ob der Sicherheitsuhr-Stand `high` in einer laufenden Instanz bei
 einem echten Zurückstellen der Systemuhr so steht wie im Test (die Tests stellen die Uhr des

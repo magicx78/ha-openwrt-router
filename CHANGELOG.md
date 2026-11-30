@@ -918,6 +918,32 @@ Observe. Entwicklerdoku: `docs/self-healing.md`, Abschnitte 11.1, 11.2 und 12.
   (`tests/test_core_audit.py`, `tests/test_core_audit_general_quota.py`) rechnen jetzt mit
   1100 Einträgen und sieben Modulen. Mutationsprüfung auf grünem Stand: 92 Mutationen an Journal, Entitäten, Engine, den zwei Plattformen, den Anteilen des Audit-Logs und der Time-Machine-Zuordnung; im ersten Lauf überlebten 13, für 12 kam ein Test dazu (Signal je Durchgang, abgelehnte Vorfall-Kennung, ein unbekannter Router im Flotten-Modus, Freigabe gilt nicht als offen, unlesbare Zähler, ladende Engine, Neuladen des Gastgebers ohne Engine, sofortiges Journal bei Start, hinzugekommenen Routern, Stopp und Takt, ausdrückliche Time-Machine-Zuordnung); jetzt scheitern 91. Eine bleibt, weil sie nichts ändert: das Modell lehnt einen Datensatz ab, dessen letzter Verlaufseintrag nicht sein Zustand ist.
 
+### Self-Healing, Paket I (Eskalation, Schutzschalter, Flotten-Pause)
+
+Self-Healing weiß jetzt, was nach einem Ausgang gesperrt wäre, weiter **nur Observe**: kein
+Router-Aufruf, keine neue Route, keine neue Entität, keine geänderte unique_id, kein neues
+Speicherformat, nichts wird ausgeführt oder gespeichert.
+
+- **Neues reines Modul `heal_escalation.py`:** was das Ende eines Datensatzes für den
+  Schleifenschutz zählt (nur schreibende Aktionen, die ausgeführt wurden; Fehlalarm, lesende
+  Aktion, Ablehnung, Abbruch zählen nie), Schutzschalter je Schlüssel (offen, halb offen nach
+  der Bestätigung eines Administrators, geschlossen), Abklingzeit, Versuche in 24 h,
+  Flotten-Pause und was auf einen Administrator wartet. Abgeleitet aus Datensätzen und
+  gespeichertem Schleifenschutz; das Strengere gilt. Ein Schutzschalter öffnet nach einer
+  Unterbrechung, einem unbekannten Ausgang und nach ROLLED_BACK, auch wenn der Ausgang nie
+  gebucht wurde; er schließt nie nach Zeit, nur durch einen Administrator.
+- **Engine:** Kontext des Entscheiders und wirksamer Modus nehmen die strengeren
+  Schutzschalter und die strengere Flotten-Pause. Die Route `plans` nennt `breaker_open`,
+  `cooling_down`, `max_attempts` oder `fleet_paused` als Sperrgrund und erklärt ihn unter
+  `explanation.loop`; ist der Stand unlesbar, sperrt `history_unknown` (Zähler
+  `escalation_failed`).
+- **Übersicht:** für Administratoren der Block `escalation` (Zähler, Flotte, Router,
+  Playbooks, Schlüssel, Einträge). Das Beispiel des Tabs (`shFixture.json`) ist neu erzeugt;
+  das Bundle ist unverändert.
+- **Tests:** `tests/test_heal_escalation_v1530.py` (87 Tests, Zufallsläufe gegen ein
+  Bezugsmodell, Mutationsprüfung 40 von 42, zwei gleichwertig). Doku: Abschnitt 10.4 in
+  `docs/self-healing.md`.
+
 ## [1.52.3] - 2026-11-27
 
 WiFi RF: Der Funkverlauf (Verlaufsdiagramme der Radios und die Funkdaten der Time Machine)
