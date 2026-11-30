@@ -1,10 +1,24 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-11-26 · Version: v1.52.1
+Stand: 2026-11-30 · Version: v1.53.0
 
 ---
 
 ## Backlog
+
+### Self-Healing (Phase 7, Entwicklerdoku `docs/self-healing.md`, 1.53.0 nur Observe)
+
+- [ ] **Nach dem Update auf 1.53.0 an der echten Instanz prüfen** (Checkliste im Release-PR):
+      +13 Entitäten bei sechs Routern, Flotten-Modus „observe“, Tab rendert, Panel-Version
+      `20261130-selfhealing2`, keine doppelten oder `unavailable` Registry-Einträge,
+      WLAN-Schalter-IDs unverändert, Audit-Eintrag bei einem Knopfdruck.
+- [ ] **C2, Schreibweg (1.54.0):** `restart_service_typed`, Executor, Freigabe-Routen,
+      `apply_outcome` im selben dauerhaften Schritt wie der Endzustand (Abschnitte 10.4, 15).
+- [ ] **Tab: Block `escalation` der Übersicht anzeigen (1.54.0)**; die Route liefert ihn seit
+      Paket I, der Tab zeigt nur die Sperrgründe der Pläne (Abschnitt 10.4).
+- [ ] **Eigener Audit-Modulname für die Drücke (1.54.0, K1-7)** und Security-Veto erst ab
+      Schwere `warning` (K1-6).
+- [ ] Offene Fragen Q3, Q5–Q9, K1-1, K1-4, K1-5, I-1: Abschnitt 16 der Entwicklerdoku.
 
 ### Network Time Machine (Plan `docs/plans/2026-11-21-network-time-machine.md`, 1.50.0 bis 1.52.0)
 
