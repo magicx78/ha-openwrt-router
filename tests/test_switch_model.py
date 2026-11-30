@@ -56,6 +56,7 @@ def static_poll(
     incomplete: tuple[str, ...] = (),
     truncated: bool | None = None,
     with_ifx: bool = True,
+    connector: dict[int, int] | None = None,
 ) -> SnmpPollResult:
     idx = range(1, n + 1)
     types = if_types if if_types is not None else {i: 6 for i in idx}
@@ -85,6 +86,10 @@ def static_poll(
         if with_ifx
         else {}
     )
+    if connector is not None:
+        if_x_table["ifConnectorPresent"] = {
+            i: V("integer", c) for i, c in connector.items()
+        }
     return SnmpPollResult(
         static=True,
         system=system,
@@ -224,12 +229,21 @@ def test_32bit_unknown_speed_uses_one_gigabit_bound() -> None:
 
 
 def test_gap_too_long_rate_unknown() -> None:
-    # 100 Mbit/s port: 2**32 bytes take 343.6 s. A 400 s gap is not provable.
+    # P2-3: the wrap bound uses max(known speed, 1 Gbit/s). A port that says
+    # 100 Mbit/s still gets only 34.36 s (a wrong low ifSpeed must not make a
+    # double wrap look provable); its speed stays the absurd-rate ceiling.
     model = model_with_static(high_speed={1: 100, 2: 100}, n=2)
     poll(model, 0.0, counter_poll(10.0, {1: (0, 0), 2: (0, 0)}, width=32))
-    poll(model, 300.0, counter_poll(310.0, {1: (1_000, 0), 2: (0, 0)}, width=32))
-    assert port(model.snapshot(), 1)["rx_bps"] == pytest.approx(8_000 / 300)
-    poll(model, 700.0, counter_poll(710.0, {1: (2_000, 0), 2: (0, 0)}, width=32))
+    poll(model, 30.0, counter_poll(40.0, {1: (1_000, 0), 2: (0, 0)}, width=32))
+    assert port(model.snapshot(), 1)["rx_bps"] == pytest.approx(8_000 / 30)
+    poll(model, 70.0, counter_poll(80.0, {1: (2_000, 0), 2: (0, 0)}, width=32))
+    assert port(model.snapshot(), 1)["rx_bps"] is None  # 40 s > 34.36 s
+    # 2 x 100 Mbit/s worth of bytes in 30 s: above 1.5 x 100 Mbit/s -> None.
+    poll(
+        model,
+        100.0,
+        counter_poll(110.0, {1: (2_000 + 750_000_000, 0), 2: (0, 0)}, width=32),
+    )
     assert port(model.snapshot(), 1)["rx_bps"] is None
     # 64-bit counters across the same gap stay provable.
     model64 = model_with_static(high_speed={1: 100, 2: 100}, n=2)
@@ -364,12 +378,24 @@ def test_incomplete_column_gives_none() -> None:
 
 
 def test_incomplete_static_column_gives_none_and_no_rates() -> None:
-    model = model_with_static(incomplete=("ifName",))
+    # First static poll, ifName cut off after row 2: rows read are taken,
+    # beyond them the name is unknown; no rates while not complete.
+    poll1 = static_poll(n=4, incomplete=("ifName",))
+    for i in (3, 4):
+        del poll1.if_x_table["ifName"][i]
+    model = SwitchModel("entry1", "10.0.0.2")
+    model.apply_static(poll1, mono=0.0, wall=T0)
     poll(model, 0.0, counter_poll(100.0, {1: (0, 0)}))
     poll(model, 30.0, counter_poll(130.0, {1: (1_000, 0)}))
     snap = model.snapshot()
+    assert snap["complete"] is False
     assert snap["incomplete"] == ["ifName"]
-    assert all(p["name"] is None for p in snap["ports"])
+    assert [p["name"] for p in snap["ports"]] == [
+        "port 1: Gigabit Copper",
+        "port 2: Gigabit Copper",
+        None,
+        None,
+    ]
     assert port(snap, 1)["rx_bps"] is None
 
 
@@ -501,7 +527,7 @@ def test_empty_text_is_none() -> None:
     )
     snap = model.snapshot()
     assert snap["device"]["sys_name"] is None
-    assert snap["device"]["model"] is None
+    assert snap["device"]["model"] == "TL-SG3424"  # from sysObjectID
     assert snap["device"]["sys_descr"] is None
     for p in snap["ports"]:
         assert p["name"] is None
@@ -510,10 +536,10 @@ def test_empty_text_is_none() -> None:
 
 
 def test_device_fields() -> None:
-    model = model_with_static()
+    model = model_with_static(sys_name="Keller-Switch")  # renamed by the owner
     dev = model.snapshot()["device"]
-    assert dev["sys_name"] == "TL-SG3424"
-    assert dev["model"] == "TL-SG3424"
+    assert dev["sys_name"] == "Keller-Switch"
+    assert dev["model"] == "TL-SG3424"  # from the sysObjectID table
     assert dev["sys_descr"] == "24G Managed Switch"
     assert dev["sys_object_id"] == "1.3.6.1.4.1.11863.1.1.3"
     assert dev["enterprise_id"] == 11863
@@ -922,7 +948,7 @@ def _assert_snapshot_sane(snap: dict[str, Any]) -> None:
     assert indexes == sorted(set(indexes))
     for p in snap["ports"]:
         assert type(p["if_index"]) is int and 1 <= p["if_index"] <= 2**31 - 1
-        assert p["if_type"] in (6, 117)
+        assert p["if_type"] in switch_model.PORT_IF_TYPES
         for key in ("name", "descr", "alias", "mac", "admin_state", "oper_state"):
             assert p[key] is None or (isinstance(p[key], str) and p[key])
         speed = p["speed_mbps"]
@@ -960,12 +986,15 @@ def _reference_rate(
             return None
         delta = c1 - c0
     else:
-        line = (speed_mbps or 1000) * 1e6 / 8  # bytes per second
+        line = max(speed_mbps or 0, 1000) * 1e6 / 8  # bytes per second
         if dt * line >= 2**32:
             return None
         delta = (c1 - c0) % 2**32
     bps = delta * 8 / dt
-    ceiling = speed_mbps * 1e6 * 1.5 if speed_mbps else 1e12
+    if speed_mbps:
+        ceiling = speed_mbps * 1e6 * 1.5
+    else:
+        ceiling = 1e12 if w1 == 64 else 1e9
     return None if bps > ceiling else bps
 
 
@@ -992,8 +1021,8 @@ def test_random_scenarios_match_reference(seed: int) -> None:
         if rng.random() < 0.1:
             i = rng.randint(1, n)
             widths[i] = 96 - widths[i]
-        for i in speeds:
-            mbps = speeds[i] or 1000
+        for i, spd in speeds.items():
+            mbps = spd or 1000
             octets_ = int(rng.uniform(0, 1.7) * mbps * 1e6 / 8 * max(step, 1))
             if rng.random() < 0.05:
                 octets_ = -rng.randint(1, 1000)  # counter went back
@@ -1009,10 +1038,10 @@ def test_random_scenarios_match_reference(seed: int) -> None:
         )
         model.apply_counter(result, mono=mono, wall=T0)
         snap = model.snapshot()
-        for i in speeds:
+        for i, spd in speeds.items():
             up = round(uptime * 100) / 100 if uptime_known else None
             cur = (mono, up, widths[i], counters[i], not incomplete)
-            expected = _reference_rate(prev[i], cur, speeds[i] or None)
+            expected = _reference_rate(prev[i], cur, spd or None)
             got = port(snap, i)["rx_bps"]
             if expected is None:
                 assert got is None, (seed, i, prev[i], cur)
@@ -1148,9 +1177,18 @@ def test_speed_boundaries() -> None:
 
 
 def test_incomplete_speed_column_gives_no_speed() -> None:
-    for column in ("ifSpeed", "ifHighSpeed"):
-        model = model_with_static(n=1, incomplete=(column,))
-        assert model.snapshot()["ports"][0]["speed_mbps"] is None
+    for column, table in (("ifSpeed", "if_table"), ("ifHighSpeed", "if_x_table")):
+        result = static_poll(n=2, incomplete=(column,), if_speed={1: 10**8, 2: 10**8})
+        del getattr(result, table)[column][2]  # cut off after row 1
+        model = SwitchModel("e", "h")
+        model.apply_static(result, mono=0.0, wall=T0)
+        speeds = [p["speed_mbps"] for p in model.snapshot()["ports"]]
+        assert speeds == [1000, None], column
+        # A later cut-off poll keeps the speed it did not reach.
+        model.apply_static(static_poll(n=2), mono=1.0, wall=T0)
+        model.apply_static(result, mono=2.0, wall=T0)
+        speeds = [p["speed_mbps"] for p in model.snapshot()["ports"]]
+        assert speeds == [1000, 1000], column
 
 
 def test_text_needs_bytes_and_is_capped() -> None:
@@ -1197,3 +1235,242 @@ def test_if_index_above_range_dropped_and_zero_errors_kept() -> None:
     assert [p["if_index"] for p in model.snapshot()["ports"]] == [1]
     poll(model, 0.0, counter_poll(1.0, {1: (0, 0)}))
     assert port(model.snapshot(), 1)["counters"]["in_errors"] == 0
+
+
+# --- fix round of PR #95 ------------------------------------------------------
+
+
+def test_port_filter_connector_present() -> None:
+    """A1: ifType in {6, 117, 62, 69} and ifConnectorPresent not false(2)."""
+    types = {1: 6, 2: 117, 3: 62, 4: 69, 5: 6, 6: 23, 7: 24, 8: 6}
+    common = {"if_types": types, "names": {i: f"if {i}" for i in types}}
+    # Like the TL-SG3424: the VLAN interface 5 has ifType 6 but no connector.
+    model = model_with_static(
+        **common, connector={1: 1, 2: 1, 3: 1, 4: 1, 5: 2, 6: 2, 7: 2, 8: 1}
+    )
+    assert [p["if_index"] for p in model.snapshot()["ports"]] == [1, 2, 3, 4, 8]
+    # No ifConnectorPresent column at all: ifType alone decides.
+    model = model_with_static(**common)
+    assert [p["if_index"] for p in model.snapshot()["ports"]] == [1, 2, 3, 4, 5, 8]
+    # A row without a (usable) value is judged by ifType alone, too.
+    model = model_with_static(**common, connector={1: 2, 2: 7, 3: 0})
+    assert [p["if_index"] for p in model.snapshot()["ports"]] == [2, 3, 4, 5, 8]
+
+
+def test_cut_off_type_walk_keeps_previous_list() -> None:
+    """A2: rows read are taken as they are, beyond them the old list stays."""
+    model = model_with_static(n=6)
+    cut = static_poll(n=6, names={i: f"new {i}" for i in range(1, 7)})
+    for table in (cut.if_table, cut.if_x_table):
+        for column in table.values():
+            for index in (2, 4, 5, 6):  # 2 vanished; the walk stopped after 3
+                column.pop(index, None)
+    cut_columns = (*cut.if_table, *cut.if_x_table)
+    cut = replace(cut, incomplete_columns=cut_columns, truncated=True)
+    model.apply_static(cut, mono=1.0, wall=T0)
+    snap = model.snapshot()
+    assert [p["if_index"] for p in snap["ports"]] == [1, 3, 4, 5, 6]
+    assert [p["name"] for p in snap["ports"]] == [
+        "new 1",
+        "new 3",
+        "port 4: Gigabit Copper",  # not reached: kept
+        "port 5: Gigabit Copper",
+        "port 6: Gigabit Copper",
+    ]
+    assert snap["complete"] is False
+    assert snap["incomplete"] == sorted(cut_columns)
+    # The next complete poll replaces the list again.
+    model.apply_static(static_poll(n=2), mono=2.0, wall=T0)
+    assert [p["if_index"] for p in model.snapshot()["ports"]] == [1, 2]
+
+
+def test_first_static_poll_cut_off_lists_what_was_read() -> None:
+    cut = static_poll(n=5)
+    for column in cut.if_table.values():
+        for index in (4, 5):
+            column.pop(index)
+    cut = replace(cut, incomplete_columns=("ifType",), truncated=True)
+    model = SwitchModel("e", "h")
+    model.apply_static(cut, mono=0.0, wall=T0)
+    snap = model.snapshot()
+    assert [p["if_index"] for p in snap["ports"]] == [1, 2, 3]
+    assert snap["complete"] is False and snap["incomplete"] == ["ifType"]
+
+
+def test_32bit_reset_with_unknown_speed_is_not_a_wrap() -> None:
+    """A3/P2-1: unknown speed, 32-bit: the ceiling is 1 Gbit/s, not 1 Tbit/s."""
+    model = model_with_static(n=1, high_speed={1: 0})
+    poll(model, 0.0, counter_poll(100.0, {1: (1_000, 1_000)}, width=32))
+    # in: reset to 0 reads as a wrap of 2**32 - 1000 bytes = 1.145 Gbit/s.
+    poll(model, 30.0, counter_poll(130.0, {1: (0, 1_000 + 3_000_000)}, width=32))
+    p1 = port(model.snapshot(), 1)
+    assert p1["rx_bps"] is None
+    assert p1["tx_bps"] == pytest.approx(800_000.0)
+    assert switch_model.ABSURD_BPS_UNKNOWN_SPEED_32 == 1e9
+
+
+@pytest.mark.parametrize(
+    ("oper_a", "oper_b", "has_rate"),
+    [(1, 1, True), (2, 1, False), (1, 2, False), (2, 2, False), (1, 7, False)],
+)
+def test_32bit_rate_needs_link_up_in_both_polls(
+    oper_a: int, oper_b: int, has_rate: bool
+) -> None:
+    """A3/P2-1: a link change can reset a 32-bit counter."""
+    for width in (32, 64):
+        model = model_with_static(n=1)
+        poll(
+            model,
+            0.0,
+            counter_poll(100.0, {1: (500, 0)}, width=width, oper={1: oper_a}),
+        )
+        poll(
+            model,
+            30.0,
+            counter_poll(130.0, {1: (800, 0)}, width=width, oper={1: oper_b}),
+        )
+        rx = port(model.snapshot(), 1)["rx_bps"]
+        if width == 32 and not has_rate:
+            assert rx is None
+        else:  # 64-bit: a reset goes backwards and is caught by rule 4
+            assert rx == pytest.approx(80.0)
+
+
+def test_sentinel_speed_is_too_fast_for_32bit() -> None:
+    """A4/P2-2: ifSpeed 4294967295 without ifHighSpeed: no 32-bit rate."""
+    sentinel = switch_model.SPEED_SENTINEL
+    model = model_with_static(
+        n=2, if_speed={1: sentinel, 2: sentinel}, high_speed={1: 0, 2: 10_000}
+    )
+    snap = model.snapshot()
+    assert [p["speed_mbps"] for p in snap["ports"]] == [None, 10_000]
+    poll(model, 0.0, counter_poll(100.0, {1: (0, 0), 2: (0, 0)}, width=32))
+    poll(model, 2.0, counter_poll(102.0, {1: (100, 0), 2: (100, 0)}, width=32))
+    snap = model.snapshot()
+    assert port(snap, 1)["rx_bps"] is None  # too fast for 32-bit
+    assert port(snap, 2)["rx_bps"] == pytest.approx(400.0)  # 10G: bound 3.4 s
+    # The same port with 64-bit counters keeps its rate.
+    model64 = model_with_static(n=1, if_speed={1: sentinel}, high_speed={1: 0})
+    poll(model64, 0.0, counter_poll(100.0, {1: (0, 0)}))
+    poll(model64, 30.0, counter_poll(130.0, {1: (300, 0)}))
+    assert port(model64.snapshot(), 1)["rx_bps"] == pytest.approx(80.0)
+
+
+def test_no_rate_across_a_change_of_the_interface_set() -> None:
+    """A6/P2-4: the poll whose ifOperStatus names another set has no rates."""
+    model = model_with_static(n=3)
+    poll(model, 0.0, counter_poll(100.0, {1: (0, 0), 2: (0, 0)}))
+    out = poll(model, 30.0, counter_poll(130.0, {1: (300, 0), 2: (300, 0), 3: (0, 0)}))
+    assert out.interfaces_changed is True
+    assert all(p["rx_bps"] is None for p in model.snapshot()["ports"])
+    out = poll(model, 60.0, counter_poll(160.0, {1: (600, 0), 2: (600, 0), 3: (0, 0)}))
+    assert out.interfaces_changed is False
+    assert port(model.snapshot(), 1)["rx_bps"] == pytest.approx(80.0)
+
+
+def test_renumbering_drops_the_shown_rate_at_once() -> None:
+    """A6/P2-4: a static poll that sees a new name clears that index's rate."""
+    model = model_with_static(n=2)
+    poll(model, 0.0, counter_poll(100.0, {1: (0, 0), 2: (0, 0)}))
+    poll(model, 30.0, counter_poll(130.0, {1: (300, 0), 2: (300, 0)}))
+    assert port(model.snapshot(), 2)["rx_bps"] == pytest.approx(80.0)
+    names = {1: "port 1: Gigabit Copper", 2: "port 9: Gigabit Copper"}
+    model.apply_static(static_poll(n=2, names=names), mono=40.0, wall=T0)
+    snap = model.snapshot()
+    assert port(snap, 2)["rx_bps"] is None
+    assert port(snap, 1)["rx_bps"] == pytest.approx(80.0)
+    # The flag stays while the name differs, but the rate comes back after
+    # one counter poll with a fresh baseline.
+    poll(model, 60.0, counter_poll(160.0, {1: (600, 0), 2: (600, 0)}))
+    assert port(model.snapshot(), 2)["rx_bps"] is None
+    model.apply_static(static_poll(n=2, names=names), mono=70.0, wall=T0)
+    poll(model, 90.0, counter_poll(190.0, {1: (900, 0), 2: (900, 0)}))
+    snap = model.snapshot()
+    assert snap["renumbered_if_indexes"] == [2]
+    assert port(snap, 2)["rx_bps"] == pytest.approx(80.0)
+
+
+def test_sys_uptime_wrap_is_not_a_restart() -> None:
+    """A7: sysUpTime wraps at 2**32 hundredths; that is no restart."""
+    top = (2**32 - 1_000) / 100  # 10 s before the wrap
+    model = model_with_static(n=1)
+    poll(model, 0.0, counter_poll(top, {1: (0, 0)}))
+    out = poll(model, 30.0, counter_poll(20.0, {1: (300, 0)}))  # 10 + 20 s
+    assert out.reboot is False
+    assert port(model.snapshot(), 1)["rx_bps"] == pytest.approx(80.0)
+    # Going back by an amount that does not fit the clock is still a restart.
+    out = poll(model, 60.0, counter_poll(5.0, {1: (600, 0)}))
+    assert out.reboot is True
+    assert port(model.snapshot(), 1)["rx_bps"] is None
+
+
+def test_32bit_bound_at_the_exact_value() -> None:
+    """A7: 2**32 bytes at 1 Gbit/s take exactly 34.359738368 s."""
+    assert MAX_32BIT_GAP_UNKNOWN_SPEED_S == 34.359738368
+    below = math.nextafter(MAX_32BIT_GAP_UNKNOWN_SPEED_S, 0.0)
+    for elapsed, expect in ((MAX_32BIT_GAP_UNKNOWN_SPEED_S, False), (below, True)):
+        model = model_with_static(n=1)  # 1000 Mbit/s
+        poll(model, 0.0, counter_poll(100.0, {1: (0, 0)}, width=32))
+        poll(model, elapsed, counter_poll(100.0 + elapsed, {1: (800, 0)}, width=32))
+        rx = port(model.snapshot(), 1)["rx_bps"]
+        assert (rx is not None) is expect, elapsed
+
+
+@pytest.mark.parametrize(
+    ("oid", "model_name"),
+    [
+        ("1.3.6.1.4.1.11863.1.1.3", "TL-SG3424"),
+        ("1.3.6.1.4.1.11863.1.1.4", None),
+        ("1.3.6.1.4.1.11863.1.1.3.0", None),
+        (None, None),
+    ],
+)
+def test_model_comes_from_sys_object_id_not_sys_name(
+    oid: str | None, model_name: str | None
+) -> None:
+    """A8: sysName is what the owner called the switch, not its model."""
+    model = model_with_static(sys_name="TL-SG3424", sys_object_id=oid)
+    dev = model.snapshot()["device"]
+    assert dev["model"] == model_name
+    assert dev["sys_name"] == "TL-SG3424"
+    assert switch_model.MODELS == {"1.3.6.1.4.1.11863.1.1.3": "TL-SG3424"}
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_random_true_traffic_matches_rates(seed: int) -> None:
+    """A9: true traffic at or below line rate, no resets, timing jitter.
+
+    Independent of the model's rules: every rate the model gives must equal
+    the traffic that really flowed (within the jitter), and a 64-bit port
+    always has a rate from the second poll on.
+    """
+    rng = random.Random(1000 + seed)
+    n = rng.randint(1, 8)
+    speeds = {i: rng.choice([0, 10, 100, 1000, 10_000]) for i in range(1, n + 1)}
+    widths = {i: rng.choice([32, 64]) for i in speeds}
+    model = model_with_static(n=n, high_speed=speeds, if_speed={i: 0 for i in speeds})
+    counters = {i: rng.randrange(0, 2**32) for i in speeds}
+    mono, uptime = 0.0, rng.uniform(100, 10_000)
+    for polls in range(1, 31):
+        true_step = rng.choice([5.0, 15.0, 25.0, 30.0, 34.0, 60.0, 120.0])
+        jitter = rng.uniform(-0.05, 0.05)
+        mono += true_step + jitter  # when the caller read its clock
+        uptime += true_step
+        sent: dict[int, int] = {}
+        for i, mbps in speeds.items():
+            line_bytes = (mbps or 1000) * 1e6 / 8
+            sent[i] = int(rng.uniform(0, 1) * line_bytes * true_step)
+            counters[i] = (counters[i] + sent[i]) % (2 ** widths[i])
+        model.apply_counter(
+            counter_poll(uptime, {i: (counters[i], 0) for i in speeds}, widths=widths),
+            mono=mono,
+            wall=T0,
+        )
+        snap = model.snapshot()
+        for i in speeds:
+            rx = port(snap, i)["rx_bps"]
+            if polls > 1 and widths[i] == 64:
+                assert rx is not None, (seed, i)
+            if rx is not None:
+                truth = sent[i] * 8 / true_step
+                assert rx == pytest.approx(truth, rel=0.02, abs=1e-6), (seed, i)

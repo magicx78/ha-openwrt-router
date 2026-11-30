@@ -24,7 +24,9 @@ counter polls, A (earlier) and B (now), per port and direction:
 1. A exists, and ``elapsed = mono_B - mono_A`` is finite, > 0 and at most
    ``MAX_RATE_WINDOW_S`` (900 s; a longer average is not "the rate").
 2. ``sysUpTime`` is known in A and B, did not go backwards, and its advance
-   matches ``elapsed`` within ``max(5 s, 10 %)``. Otherwise the switch
+   matches ``elapsed`` within ``max(5 s, 10 %)``. sysUpTime wraps at 2**32
+   hundredths (~497 days): going "backwards" is no restart when the advance
+   modulo 2**32 matches ``elapsed``. Otherwise the switch
    rebooted (or its clock is not trustworthy): every rate of B is ``None``
    and ``CounterOutcome.reboot`` is True when it is a reboot (uptime went
    backwards or jumped). Missing uptime gives ``None`` rates but no reboot.
@@ -34,21 +36,42 @@ counter polls, A (earlier) and B (now), per port and direction:
    ``incomplete_columns`` is no value (neither shown nor a baseline).
 4. 64-bit: ``delta = B - A``; ``B < A`` gives ``None`` (no wrap within
    2**64 is possible in practice, so going back is a reset).
-   32-bit: ``delta = (B - A) mod 2**32``, i.e. at most ONE wrap. That is only
-   provable when the port cannot move 2**32 bytes in ``elapsed``:
-   ``elapsed * speed_bps / 8 < 2**32``. With unknown speed the port is taken
-   as 1 Gbit/s (``MAX_32BIT_GAP_UNKNOWN_SPEED_S`` = 34.36 s): RFC 2863
-   requires 64-bit counters above 650 Mbit/s, so a conforming interface with
-   only 32-bit counters is not faster.
+   32-bit: only when the port's ``oper_state`` is "up" in A AND in B (a link
+   change can come with a counter reset), and not for a port whose ifSpeed is
+   the sentinel 4294967295 without a usable ifHighSpeed ("too fast for
+   32-bit"). Then ``delta = (B - A) mod 2**32``, i.e. at most ONE wrap. That
+   is only provable when the port cannot move 2**32 bytes in ``elapsed``:
+   ``elapsed * line_bps / 8 < 2**32`` with ``line_bps = max(known speed,
+   1 Gbit/s)`` (``MAX_32BIT_GAP_UNKNOWN_SPEED_S`` = 34.359738368 s at
+   1 Gbit/s; RFC 2863 requires 64-bit counters above 650 Mbit/s, so a
+   conforming interface with only 32-bit counters is not faster).
+   LIMIT: counters cleared by hand on an up port between A and B, with B
+   below A, read as one wrap; the ceiling of rule 5 catches most of them.
 5. ``rate = delta * 8 / elapsed``. Nothing is clamped: a rate above
-   1.5 x the known port speed, or above 1 Tbit/s when the speed is unknown,
-   is ``None``.
-6. In the snapshot every rate is ``None`` while the snapshot is not
+   1.5 x the known port speed is ``None``; with unknown speed the ceiling is
+   1 Gbit/s for 32-bit counters and 1 Tbit/s for 64-bit counters.
+6. No rate for a port whose ifIndex was renumbered (its name changed between
+   two static polls) until two counter polls after that, and no rate at all
+   in a counter poll whose ifOperStatus names another set of interfaces than
+   the previous counter poll.
+7. In the snapshot every rate is ``None`` while the snapshot is not
    ``complete`` (contract 7.3) or the switch is not ``reachable``.
 
 A failed poll (``mark_unreachable``) keeps the baseline; the next successful
 counter poll is judged by the same rules (a 64-bit delta across a missed poll
 is a true average; a reboot in the gap is caught by rule 2).
+
+Ports: an interface with ifType in ``PORT_IF_TYPES`` whose
+ifConnectorPresent is not false(2). A device without that column (or a row
+without a value) is judged by ifType alone. Measured: the TL-SG3424's
+"Vlan-interface10" has ifType 6 but ifConnectorPresent 2.
+
+Cut-off static poll: rows that were read are taken as they are; for an
+ifIndex beyond the last row read of a cut-off column the previous static
+poll's value is kept (a walk is in ifIndex order, so an index after the last
+row read was not reached, it did not vanish). The snapshot is then not
+``complete`` and ``incomplete`` names the cut-off columns. On the very first
+static poll there is nothing to keep: what was read is listed.
 
 ifIndex stability: the first static poll that names a port fixes its identity
 (ifName, else ifDescr). A later static poll that shows another name for the
@@ -68,7 +91,9 @@ from typing import Any, Final
 
 _LOGGER = logging.getLogger(__name__)
 
-PORT_IF_TYPES: Final = frozenset({6, 117})  # ethernetCsmacd, gigabitEthernet
+# ethernetCsmacd, gigabitEthernet, fastEther, fastEtherFX
+PORT_IF_TYPES: Final = frozenset({6, 117, 62, 69})
+CONNECTOR_PRESENT: Final[dict[int, bool]] = {1: True, 2: False}  # TruthValue
 OPER_STATES: Final[dict[int, str]] = {
     1: "up",
     2: "down",
@@ -83,6 +108,9 @@ ADMIN_STATES: Final[dict[int, str]] = {1: "up", 2: "down", 3: "testing"}
 # Deliberately tiny and model-free; anything else is None.
 MANUFACTURERS: Final[dict[int, str]] = {11863: "TP-Link"}
 ENTERPRISES: Final = (1, 3, 6, 1, 4, 1)
+# Model by exact sysObjectID. Data, not code: add a line per verified model.
+# sysName is NOT the model: the owner can rename the switch.
+MODELS: Final[dict[str, str]] = {"1.3.6.1.4.1.11863.1.1.3": "TL-SG3424"}
 
 SPEED_SENTINEL: Final = 4_294_967_295  # ifSpeed "too fast for this column"
 COUNTER32_MOD: Final = 2**32
@@ -90,7 +118,9 @@ COUNTER64_MOD: Final = 2**64
 UNKNOWN_SPEED_BPS: Final = 1_000_000_000
 MAX_32BIT_GAP_UNKNOWN_SPEED_S: Final = COUNTER32_MOD * 8 / UNKNOWN_SPEED_BPS
 ABSURD_SPEED_FACTOR: Final = 1.5
-ABSURD_BPS_UNKNOWN_SPEED: Final = 1e12
+ABSURD_BPS_UNKNOWN_SPEED: Final = 1e12  # 64-bit, speed unknown
+ABSURD_BPS_UNKNOWN_SPEED_32: Final = UNKNOWN_SPEED_BPS  # 32-bit, speed unknown
+SYS_UPTIME_MOD: Final = 2**32  # TimeTicks wrap
 MAX_RATE_WINDOW_S: Final = 900.0
 UPTIME_TOLERANCE_S: Final = 5.0
 UPTIME_TOLERANCE_RATIO: Final = 0.1
@@ -194,6 +224,19 @@ def _speed_mbps(if_speed: Any, high_speed: Any) -> int | None:
     return mbps if mbps >= 1 else None
 
 
+def _too_fast_32(if_speed: Any, high_speed: Any) -> bool:
+    """ifSpeed is the sentinel and ifHighSpeed gives no usable speed."""
+    kinds = ("gauge32", "integer")
+    high = _int(high_speed, kinds, 0, _MAX_U32)
+    return _int(if_speed, kinds, 0, _MAX_U32) == SPEED_SENTINEL and not high
+
+
+def _connector(value: Any) -> bool | None:
+    """ifConnectorPresent: true(1) / false(2); anything else unknown."""
+    raw = _int(value, ("integer",), 1, 2)
+    return CONNECTOR_PRESENT[raw] if raw is not None else None
+
+
 def _column(table: Any, name: str) -> dict[int, Any]:
     """{ifIndex: value} of one column; bad tables, keys and indexes dropped."""
     if not isinstance(table, Mapping):
@@ -256,6 +299,12 @@ class _Interface:
     alias: str | None
     mac: str | None
     speed_mbps: int | None
+    too_fast_32: bool = False
+    connector: bool | None = None  # ifConnectorPresent; None: not reported
+
+    @property
+    def is_port(self) -> bool:
+        return self.if_type in PORT_IF_TYPES and self.connector is not False
 
 
 @dataclass(slots=True)
@@ -267,7 +316,6 @@ class _Static:
     enterprise_id: int | None
     bridge_address: str | None
     interfaces: dict[int, _Interface]
-    types_complete: bool
     incomplete: frozenset[str]
     truncated: bool
 
@@ -307,8 +355,9 @@ class CounterOutcome:
 
     ``reboot``: sysUpTime went backwards or jumped against the clock.
     ``interfaces_changed``: the complete ifOperStatus column names another
-    set of interfaces than the last static poll's complete ifType column.
-    The coordinator answers both with an immediate static poll.
+    set of interfaces than the previous counter poll's complete column (a
+    lasting difference to the static poll's list is not reported again).
+    The coordinator answers both with a static poll (see its rate limit).
     """
 
     reboot: bool = False
@@ -330,6 +379,7 @@ class SwitchModel:
         self._identity: dict[int, str] = {}  # ifIndex -> first name seen
         self._renumbered: tuple[int, ...] = ()
         self._no_baseline: set[int] = set()  # renumbered since the last counter poll
+        self._last_names: dict[int, str] = {}  # ifIndex -> name at the last static
 
     # -- input -----------------------------------------------------------------
 
@@ -346,9 +396,20 @@ class SwitchModel:
         incomplete, truncated = _incomplete(result)
         if_table = getattr(result, "if_table", None)
         if_x_table = getattr(result, "if_x_table", None)
+        horizons: dict[str, int | None] = {}
 
         def col(table: Any, name: str) -> dict[int, Any]:
-            return {} if name in incomplete else _column(table, name)
+            rows = _column(table, name)
+            # Cut off: rows up to the last one read are real, beyond unknown.
+            horizons[name] = max(rows, default=0) if name in incomplete else None
+            return rows
+
+        def read(index: int, *names: str) -> bool:
+            for name in names:
+                horizon = horizons[name]
+                if horizon is not None and index > horizon:
+                    return False
+            return True
 
         types = col(if_table, "ifType")
         descr = col(if_table, "ifDescr")
@@ -357,20 +418,44 @@ class SwitchModel:
         names = col(if_x_table, "ifName")
         high = col(if_x_table, "ifHighSpeed")
         alias = col(if_x_table, "ifAlias")
-        speed_cols_ok = "ifSpeed" not in incomplete and "ifHighSpeed" not in incomplete
+        connector = col(if_x_table, "ifConnectorPresent")
 
+        previous = self._static.interfaces if self._static is not None else {}
+        indexes = set(types) | {i for i in previous if not read(i, "ifType")}
         interfaces: dict[int, _Interface] = {}
-        for index, value in types.items():
-            interfaces[index] = _Interface(
-                if_type=_int(value, ("integer",), 1, 2**31 - 1),
+        for index in sorted(indexes):
+            old = previous.get(index)
+            info = _Interface(
+                if_type=_int(types.get(index), ("integer",), 1, 2**31 - 1),
                 name=_text(names.get(index)),
                 descr=_text(descr.get(index)),
                 alias=_text(alias.get(index)),
                 mac=_mac(phys.get(index)),
-                speed_mbps=_speed_mbps(if_speed.get(index), high.get(index))
-                if speed_cols_ok
-                else None,
+                speed_mbps=_speed_mbps(if_speed.get(index), high.get(index)),
+                too_fast_32=_too_fast_32(if_speed.get(index), high.get(index)),
+                connector=_connector(connector.get(index)),
             )
+            if old is not None:
+                # Keep what this poll did not reach.
+                if not read(index, "ifType"):
+                    info.if_type = old.if_type
+                if not read(index, "ifName"):
+                    info.name = old.name
+                if not read(index, "ifDescr"):
+                    info.descr = old.descr
+                if not read(index, "ifAlias"):
+                    info.alias = old.alias
+                if not read(index, "ifPhysAddress"):
+                    info.mac = old.mac
+                if not read(index, "ifSpeed", "ifHighSpeed"):
+                    info.speed_mbps = old.speed_mbps
+                    info.too_fast_32 = old.too_fast_32
+                if not read(index, "ifConnectorPresent"):
+                    info.connector = old.connector
+            elif not read(index, "ifSpeed", "ifHighSpeed"):
+                info.speed_mbps = None
+                info.too_fast_32 = False
+            interfaces[index] = info
 
         system = getattr(result, "system", None)
         oid = _oid(_scalar(system, "sysObjectID"))
@@ -389,7 +474,6 @@ class SwitchModel:
             enterprise_id=enterprise,
             bridge_address=_mac(getattr(result, "bridge_address", None)),
             interfaces=interfaces,
-            types_complete="ifType" not in incomplete,
             incomplete=incomplete,
             truncated=truncated,
         )
@@ -469,19 +553,20 @@ class SwitchModel:
             incomplete=incomplete,
             truncated=truncated,
         )
-        reboot = self._compute_rates(self._counter, current)
+        prev = self._counter
+        changed = (
+            prev is not None
+            and prev.oper_indexes is not None
+            and current.oper_indexes is not None
+            and prev.oper_indexes != current.oper_indexes
+        )
+        # No rate across a change of the interface set (renumbering).
+        reboot = self._compute_rates(prev, current, rates=not changed)
         self._no_baseline.clear()
         self._counter = current
         self._reachable = True
-
-        changed = False
-        static = self._static
-        if (
-            static is not None
-            and static.types_complete
-            and current.oper_indexes is not None
-        ):
-            changed = current.oper_indexes != frozenset(static.interfaces)
+        if changed:
+            _LOGGER.info("Switch %s: the set of interfaces changed", self._host)
         if reboot:
             _LOGGER.info("Switch %s: sysUpTime says it restarted", self._host)
         return CounterOutcome(reboot=reboot, interfaces_changed=changed)
@@ -516,7 +601,7 @@ class SwitchModel:
         interfaces = static.interfaces if static is not None else {}
         for index in sorted(interfaces):
             info = interfaces[index]
-            if info.if_type not in PORT_IF_TYPES:
+            if not info.is_port:
                 continue
             pc = counter.ports.get(index) if counter is not None else None
             rx, tx = (
@@ -576,7 +661,7 @@ class SwitchModel:
                 "manufacturer": MANUFACTURERS.get(enterprise)
                 if enterprise is not None
                 else None,
-                "model": static.sys_name if static else None,
+                "model": MODELS.get(static.sys_object_id or "") if static else None,
                 "uptime_s": uptime / 100 if uptime is not None else None,
                 "bridge_mac": bridge,
                 "counter_width": counter.counter_width if counter else None,
@@ -607,8 +692,9 @@ class SwitchModel:
             # Unknown is not a mismatch: keep the earlier verdict.
             return ()
         mismatched: list[int] = []
+        moved: list[int] = []
         for index, info in static.interfaces.items():
-            if info.if_type not in PORT_IF_TYPES:
+            if not info.is_port:
                 continue
             name = info.name or info.descr
             if name is None:
@@ -616,8 +702,17 @@ class SwitchModel:
             known = self._identity.setdefault(index, name)
             if known != name:
                 mismatched.append(index)
+            last = self._last_names.get(index)
+            if last is not None and last != name:
+                moved.append(index)
+            self._last_names[index] = name
         renumbered = tuple(sorted(mismatched))
-        self._no_baseline.update(renumbered)  # no rate across a renumbering
+        # No rate across a renumbering: drop the shown rate and the baseline
+        # of every index whose name changed since the previous static poll.
+        self._no_baseline.update(moved)
+        if self._counter is not None:
+            for index in moved:
+                self._counter.rates.pop(index, None)
         if renumbered != self._renumbered:
             if renumbered:
                 _LOGGER.warning(
@@ -629,7 +724,9 @@ class SwitchModel:
             self._renumbered = renumbered
         return renumbered
 
-    def _compute_rates(self, prev: _Counter | None, cur: _Counter) -> bool:
+    def _compute_rates(
+        self, prev: _Counter | None, cur: _Counter, *, rates: bool = True
+    ) -> bool:
         """Fill ``cur.rates``; return True when the uptime says "rebooted"."""
         if prev is None:
             return False
@@ -641,26 +738,36 @@ class SwitchModel:
             else None
         )
         if up0 is not None and up1 is not None:
-            advance = (up1 - up0) / 100
+            tolerance = (
+                max(UPTIME_TOLERANCE_S, UPTIME_TOLERANCE_RATIO * elapsed)
+                if elapsed is not None
+                else None
+            )
+            ticks = up1 - up0
+            if (
+                ticks < 0
+                and elapsed is not None
+                and tolerance is not None
+                and abs((ticks % SYS_UPTIME_MOD) / 100 - elapsed) <= tolerance
+            ):
+                ticks %= SYS_UPTIME_MOD  # sysUpTime wrapped, no restart
+            advance = ticks / 100
             # Backwards, or out of step with the clock: a restart.
             reboot = advance < 0 or (
                 elapsed is not None
-                and abs(advance - elapsed)
-                > max(UPTIME_TOLERANCE_S, UPTIME_TOLERANCE_RATIO * elapsed)
+                and tolerance is not None
+                and abs(advance - elapsed) > tolerance
             )
         if (
-            reboot
+            not rates
+            or reboot
             or up0 is None
             or up1 is None
             or elapsed is None
             or not 0 < elapsed <= MAX_RATE_WINDOW_S
         ):
             return reboot
-        speeds = (
-            {i: info.speed_mbps for i, info in self._static.interfaces.items()}
-            if self._static is not None
-            else {}
-        )
+        interfaces = self._static.interfaces if self._static is not None else {}
         for index, now in cur.ports.items():
             before = prev.ports.get(index)
             if (
@@ -670,7 +777,17 @@ class SwitchModel:
                 or before.width != now.width
             ):
                 continue
-            speed = speeds.get(index)
+            info = interfaces.get(index)
+            speed = info.speed_mbps if info is not None else None
+            if now.width == 32 and (
+                before.oper != "up"
+                or now.oper != "up"
+                or (info is not None and info.too_fast_32)
+            ):
+                # A link change may reset a 32-bit counter, which would read
+                # as a wrap; a "too fast" port can wrap more than once.
+                cur.rates[index] = (None, None)
+                continue
             cur.rates[index] = (
                 _rate(
                     before.counters["in_octets"],
@@ -704,15 +821,17 @@ def _rate(
         if now < before:
             return None
         delta = now - before
+        unknown_ceiling = ABSURD_BPS_UNKNOWN_SPEED
     else:
-        line_bps = speed_mbps * 1_000_000 if speed_mbps else UNKNOWN_SPEED_BPS
+        # Wrap bound: never assume a port slower than 1 Gbit/s here, a wrong
+        # (low) ifSpeed must not make a double wrap look provable.
+        line_bps = max(speed_mbps * 1_000_000 if speed_mbps else 0, UNKNOWN_SPEED_BPS)
         if elapsed * line_bps / 8 >= COUNTER32_MOD:
             return None
         delta = (now - before) % COUNTER32_MOD
+        unknown_ceiling = ABSURD_BPS_UNKNOWN_SPEED_32
     bps = delta * 8 / elapsed
     ceiling = (
-        speed_mbps * 1_000_000 * ABSURD_SPEED_FACTOR
-        if speed_mbps
-        else ABSURD_BPS_UNKNOWN_SPEED
+        speed_mbps * 1_000_000 * ABSURD_SPEED_FACTOR if speed_mbps else unknown_ceiling
     )
     return bps if bps <= ceiling else None
