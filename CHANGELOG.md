@@ -7,6 +7,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 ### Switch (in Arbeit, noch nicht nutzbar)
 
 - Beim Hinzufügen fragt die Integration jetzt zuerst, ob ein OpenWrt-Router oder ein verwalteter Switch (SNMP v2c, nur lesend) hinzukommt; der Router-Dialog ist unverändert. Ein hinzugefügter Switch legt **noch keine Entitäten** an und erscheint noch nicht in der Topologie (folgt in späteren Paketen); an Routern ändert sich nichts.
+- In den Optionen eines Switches: Abfrage-Intervall und „Verbindung ändern“ (Adresse, Port, Community; nur zum selben Gerät). Router bekommen dadurch keinen neuen Menüpunkt.
 
 ### Abhängigkeiten
 

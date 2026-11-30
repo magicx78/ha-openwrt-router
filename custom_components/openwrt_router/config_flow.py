@@ -18,6 +18,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 # Selectors of the configuration manager options (plan 2026-11-18, section 2)
@@ -40,7 +41,8 @@ from .api import (
     OpenWrtTimeoutError,
 )
 from .const import (
-    ABORT_RECONFIGURE_ROUTER,
+    ABORT_SWITCH_ALREADY_CONFIGURED,
+    ABORT_SWITCH_REAUTH,
     CONF_COMMUNITY,
     CONF_DEVICE_KIND,
     CONF_EXTENDED_WIFI_SENSORS,
@@ -94,6 +96,7 @@ from .const import (
     SWITCH_SCAN_INTERVAL_MAX,
     SWITCH_SCAN_INTERVAL_MIN,
     is_switch_entry,
+    normalise_switch_host,
     switch_unique_id,
 )
 from .core_models import DEFAULT_CONFIG_BACKUP_ENABLED, OPTION_CONFIG_BACKUP_ENABLED
@@ -105,6 +108,7 @@ from .snmp_api import (
     SnmpSwitchClient,
 )
 from .ssl_util import ssl_context_for_protocol
+from .switch_model import MODELS as SWITCH_MODELS
 from .topology_panel import async_update_topology_panel_access
 
 _LOGGER = logging.getLogger(__name__)
@@ -315,20 +319,43 @@ class OpenWrtOptionsFlow(OptionsFlow):
 # each (tests patch these down; the kit answers on 127.0.0.1).
 _SNMP_TEST_TIMEOUT_S: float = 2.0
 _SNMP_TEST_RETRIES: int = 1
-# Device texts shown in the confirmation step: short and without characters
-# that the dialog's Markdown would interpret.
+# Device texts shown in the confirmation step and used as the entry title:
+# short and without characters that the dialog's Markdown would interpret.
 _PLAIN_MAX = 64
 _MARKDOWN_CHARS = frozenset("*_`[]()<>#|\\~!{}")
+# Identity keys of a switch entry: replaced as a whole on a connection
+# change, never carried over from the old device.
+_SWITCH_IDENTITY_KEYS = (CONF_SWITCH_SYS_OBJECT_ID, CONF_SWITCH_BRIDGE_MAC)
 
 
-def _plain(text: Any, limit: int = _PLAIN_MAX) -> str:
-    """A device-supplied text made safe for a Markdown description."""
+def _clean(text: Any, limit: int = _PLAIN_MAX) -> str:
+    """A device-supplied text made safe for Markdown; "" when nothing is left."""
     if not isinstance(text, str):
-        return "–"
+        return ""
     cleaned = "".join(
         ch for ch in text if ch.isprintable() and ch not in _MARKDOWN_CHARS
     ).strip()
-    return cleaned[:limit] or "–"
+    return cleaned[:limit].strip()
+
+
+def _plain(text: Any, limit: int = _PLAIN_MAX) -> str:
+    """Like :func:`_clean`, with "–" for nothing (a value in the dialog)."""
+    return _clean(text, limit) or "–"
+
+
+def _switch_title(info: SnmpDeviceInfo | None, host: str) -> str:
+    """Entry title: the cleaned sysName (capped), else the address."""
+    return (_clean(info.sys_name) if info is not None else "") or host
+
+
+def _switch_model(info: SnmpDeviceInfo | None) -> str | None:
+    """The model by exact sysObjectID (switch_model.MODELS), None if unknown.
+
+    sysName is NOT the model: the owner can rename the switch.
+    """
+    if info is None or not info.sys_object_id:
+        return None
+    return SWITCH_MODELS.get(info.sys_object_id)
 
 
 def _bridge_mac(value: Any) -> str | None:
@@ -363,31 +390,51 @@ def _switch_entry_data(
     return data
 
 
-def _other_device(
+def _not_same_device(
     stored: Any, info: SnmpDeviceInfo | None, bridge_mac: str | None
 ) -> bool:
-    """True when a value known on both sides differs (see reconfigure)."""
+    """True unless every identity value the entry knows is reported again,
+    unchanged. A stored value the device no longer reports refuses too:
+    unknown is not "the same". A value the entry never knew is not checked."""
     pairs = (
         (stored.get(CONF_SWITCH_SYS_OBJECT_ID), info.sys_object_id if info else None),
         (stored.get(CONF_SWITCH_BRIDGE_MAC), bridge_mac),
     )
-    return any(old and new and old != new for old, new in pairs)
+    return any(old and new != old for old, new in pairs)
+
+
+def _switch_with_bridge(hass: Any, bridge_mac: str | None, exclude: str | None) -> bool:
+    """True when another switch entry stored this bridge MAC."""
+    if not bridge_mac:
+        return False
+    return any(
+        is_switch_entry(entry)
+        and entry.entry_id != exclude
+        and entry.data.get(CONF_SWITCH_BRIDGE_MAC) == bridge_mac
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
 
 
 def _switch_placeholders(host: str, info: SnmpDeviceInfo | None) -> dict[str, str]:
-    """What the confirmation step shows (device texts made plain)."""
+    """What the confirmation step shows (device texts made plain).
+
+    ``name`` is the sysName (the owner's name for the switch); ``model`` is
+    " (TL-SG3424)" when the sysObjectID is a known model, else empty.
+    """
     if info is None:
         return {
             "host": host,
-            "model": "–",
+            "name": "–",
+            "model": "",
             "description": "–",
             "interfaces": "–",
             "counters": "–",
         }
+    model = _switch_model(info)
     return {
         "host": host,
-        # measured: the model is in sysName, not in sysDescr
-        "model": _plain(info.sys_name),
+        "name": _plain(info.sys_name),
+        "model": f" ({_plain(model)})" if model else "",
         "description": _plain(info.sys_descr),
         "interfaces": str(info.if_number) if info.if_number is not None else "–",
         "counters": "64" if info.has_hc_counters else "32",
@@ -405,30 +452,123 @@ def _switch_scan_interval_default(opts: Any) -> int:
     return value
 
 
+def _switch_schema(host: str, port: Any, *, community_required: bool) -> vol.Schema:
+    """Host and port keep what was typed; the community never does."""
+    community_key = (
+        vol.Required(CONF_COMMUNITY)
+        if community_required
+        else vol.Optional(CONF_COMMUNITY)
+    )
+    return vol.Schema(
+        {
+            vol.Required(CONF_HOST, default=host): str,
+            vol.Required(CONF_PORT, default=port): vol.All(
+                vol.Coerce(int), vol.Range(min=1, max=65535)
+            ),
+            community_key: TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+    )
+
+
+def _schema_checked(schema: vol.Schema, data: dict[str, Any]) -> dict[str, Any]:
+    """Validate ``data`` the way Home Assistant validates a shown form.
+
+    Used where fields reach a step without that step's form having been
+    shown (router or switch fields posted straight to the ``user`` step).
+    Defaults are filled and types converted; invalid data raises the same
+    ``InvalidData`` (with the same ``schema_errors``) that Home Assistant's
+    flow manager raised on main, where the router form WAS the user step.
+    """
+    try:
+        return schema(data)
+    except vol.Invalid as ex:
+        raised = ex.errors if isinstance(ex, vol.MultipleInvalid) else [ex]
+        schema_errors: dict[str, Any] = {}
+        for error in raised:
+            path = error.path
+            if path and len(path) == 1 and path[0] in schema.schema:
+                schema_errors[str(path[0])] = error.error_message
+            else:
+                schema_errors.setdefault("base", []).append(str(error))
+        raise InvalidData(
+            "Schema validation failed",
+            path=ex.path,
+            error_message=ex.error_message,
+            schema_errors=schema_errors,
+        ) from ex
+
+
+async def _async_probe_switch(
+    host: str, port: Any, community: Any
+) -> tuple[SnmpDeviceInfo | None, str | None, str | None]:
+    """(info, bridge MAC, error key) of one read-only SNMP test.
+
+    Errors are logged by type only: no community, no library text.
+    """
+    try:
+        client = SnmpSwitchClient(
+            host,
+            int(port),
+            community,
+            timeout=_SNMP_TEST_TIMEOUT_S,
+            retries=_SNMP_TEST_RETRIES,
+        )
+    except (TypeError, ValueError):
+        return None, None, ERROR_SNMP_BAD_COMMUNITY
+    error: str | None = None
+    info: SnmpDeviceInfo | None = None
+    bridge: str | None = None
+    try:
+        info = await client.async_test_connection()
+        values = await client.async_get(
+            [DOT1D_BASE_BRIDGE_ADDRESS_OID], allow_missing=True
+        )
+        bridge = _bridge_mac(values.get(DOT1D_BASE_BRIDGE_ADDRESS_OID))
+    except SnmpError as err:
+        error = ERROR_SNMP_NO_ANSWER
+        err_type = type(err).__name__
+    except Exception as err:  # noqa: BLE001 - never a library text
+        error = ERROR_UNKNOWN
+        err_type = type(err).__name__
+    if error is not None:
+        _LOGGER.debug("Switch test %s:%s failed (%s)", host, port, err_type)
+        return None, None, error
+    return info, bridge, None
+
+
+def _switch_error_field(error: str) -> str:
+    return CONF_COMMUNITY if error == ERROR_SNMP_BAD_COMMUNITY else "base"
+
+
 class SwitchOptionsFlow(OptionsFlowWithReload):
-    """Options of a managed-switch entry (version 1: the poll interval).
+    """Options of a managed-switch entry: a small menu.
 
-    ``OptionsFlowWithReload``: Home Assistant reloads the entry only when the
-    options really changed, so the fleet switches (Time Machine,
-    Self-Healing) that the router options write through to every entry of
-    the domain never reload the switch, and the entry needs no update
-    listener (which would clash with ``async_update_reload_and_abort`` in
-    the reconfigure step).
-
-    New values are merged into the existing options: a write-through key
-    stays, and a write-through never removes a switch key (it copies the
-    other entry's options before setting its own key).
+    * ``switch``: the poll interval (15-300 s, default 30). New values are
+      merged into the existing options: a write-through key stays, and a
+      write-through never removes a switch key (it copies the other entry's
+      options before setting its own key). ``OptionsFlowWithReload`` reloads
+      the entry only when the options really changed, so the fleet switches
+      (Time Machine, Self-Healing) written through to every entry never
+      reload the switch, and the entry needs no update listener.
+    * ``connection``: host, port and community. It lives here and not in a
+      ``reconfigure`` step of the config flow, because Home Assistant offers
+      "Reconfigure" on every entry of a domain whose flow has that step, so
+      every router would show a menu item that only aborts.
 
     Extension point (package 5b): the port map (``switch_port_map``,
-    ``switch_gateway_port``, contract 7.2) becomes a second step after
-    ``switch`` (see the comment at the end of ``async_step_switch``).
+    ``switch_gateway_port``, contract 7.2) becomes a third menu item.
     """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Options flows start at ``init``; the switch form has its own texts."""
-        return await self.async_step_switch(user_input)
+        """Menu: poll interval or connection (package 5b adds the port map)."""
+        # own step id: "init" carries the router options texts
+        return self.async_show_menu(
+            step_id="switch_menu", menu_options=["switch", "connection"]
+        )
 
     async def async_step_switch(
         self, user_input: dict[str, Any] | None = None
@@ -451,9 +591,75 @@ class SwitchOptionsFlow(OptionsFlowWithReload):
                 ),
             }
         )
-        # Package 5b: return await self.async_step_ports() from the submit
-        # branch above instead of creating the entry here.
         return self.async_show_form(step_id="switch", data_schema=schema)
+
+    async def async_step_connection(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change host, port or community of the switch.
+
+        The same SNMP test as in the setup dialog. Identity rule: the new
+        address must reach the same device; every sysObjectID and bridge MAC
+        the entry stored must be reported again, unchanged (a value the
+        device no longer reports refuses as well). An empty community keeps
+        the stored one. On success entry data and unique_id change together
+        (the identity keys are replaced, never carried over) and the entry
+        reloads; the options stay as they are.
+        """
+        entry = self.config_entry
+        errors: dict[str, str] = {}
+        host = str(entry.data.get(CONF_HOST, ""))
+        port = entry.data.get(CONF_PORT, DEFAULT_SNMP_PORT)
+        if user_input is not None:
+            host = normalise_switch_host(user_input.get(CONF_HOST, ""))
+            port = user_input.get(CONF_PORT, DEFAULT_SNMP_PORT)
+            community = user_input.get(CONF_COMMUNITY) or entry.data.get(CONF_COMMUNITY)
+            host_error = _validate_host(host)
+            if host_error:
+                errors[CONF_HOST] = host_error
+            else:
+                new_uid = switch_unique_id(host, port)
+                taken = self.hass.config_entries.async_entry_for_domain_unique_id(
+                    DOMAIN, new_uid
+                )
+                if taken is not None and taken.entry_id != entry.entry_id:
+                    return self.async_abort(reason=ABORT_SWITCH_ALREADY_CONFIGURED)
+                info, bridge_mac, error = await _async_probe_switch(
+                    host, port, community
+                )
+                if error is None and _not_same_device(entry.data, info, bridge_mac):
+                    _LOGGER.info(
+                        "Switch connection change refused: %s:%s is not the "
+                        "same device",
+                        host,
+                        port,
+                    )
+                    error = ERROR_SNMP_OTHER_DEVICE
+                if error is None and _switch_with_bridge(
+                    self.hass, bridge_mac, entry.entry_id
+                ):
+                    return self.async_abort(reason=ABORT_SWITCH_ALREADY_CONFIGURED)
+                if error is not None:
+                    errors[_switch_error_field(error)] = error
+                else:
+                    data = {
+                        k: v
+                        for k, v in entry.data.items()
+                        if k not in _SWITCH_IDENTITY_KEYS
+                    }
+                    data.update(
+                        _switch_entry_data(host, port, community, info, bridge_mac)
+                    )
+                    self.hass.config_entries.async_update_entry(
+                        entry, data=data, unique_id=new_uid
+                    )
+                    self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                    return self.async_abort(reason="connection_changed")
+        return self.async_show_form(
+            step_id="connection",
+            data_schema=_switch_schema(host, port, community_required=False),
+            errors=errors,
+        )
 
 
 # --- end managed SNMP switch
@@ -735,7 +941,12 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for OpenWrt Router.
 
     Steps:
-        user → checklist → create entry
+        user (router or switch) → router → checklist → create entry
+        user → snmp_switch → snmp_switch_confirm → create entry (1.54.0)
+
+    No ``reconfigure`` step on purpose: Home Assistant would offer it on
+    every entry of the domain, routers included. A switch changes its
+    connection in its options (``SwitchOptionsFlow``).
 
     The unique_id is derived from the router's host:port (see
     :meth:`_compute_unique_id`). Host-based identity guarantees that routers at
@@ -807,15 +1018,27 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         to this step) it forwards them to :meth:`async_step_router`, so the
         router form keeps working as before; an error is then shown on the
         ``router`` step.
+
+        Such fields never passed the router (or switch) form's schema, so
+        they are checked against it here, as Home Assistant did on main
+        where the router form was this step: defaults filled, types
+        converted, invalid data refused with the same ``InvalidData``.
         """
         if user_input is not None:
             kind = user_input.get(CONF_DEVICE_KIND, DEVICE_KIND_ROUTER)
             fields = {k: v for k, v in user_input.items() if k != CONF_DEVICE_KIND}
             if kind == DEVICE_KIND_SNMP_SWITCH:
-                return await self.async_step_snmp_switch(
-                    fields if CONF_HOST in fields else None
+                if CONF_HOST not in fields:
+                    return await self.async_step_snmp_switch()
+                checked = _schema_checked(
+                    _switch_schema("", DEFAULT_SNMP_PORT, community_required=True),
+                    fields,
                 )
-            return await self.async_step_router(fields if CONF_HOST in fields else None)
+                return await self.async_step_snmp_switch(checked)
+            if CONF_HOST not in fields:
+                return await self.async_step_router()
+            checked = _schema_checked(self._build_user_schema(None), fields)
+            return await self.async_step_router(checked)
         schema = vol.Schema(
             {
                 vol.Required(CONF_DEVICE_KIND, default=DEVICE_KIND_ROUTER): (
@@ -931,22 +1154,27 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         host = ""
         port = DEFAULT_SNMP_PORT
         if user_input is not None:
-            host = str(user_input.get(CONF_HOST, "")).strip()
+            host = normalise_switch_host(user_input.get(CONF_HOST, ""))
             port = user_input.get(CONF_PORT, DEFAULT_SNMP_PORT)
             community = user_input.get(CONF_COMMUNITY)
             host_error = _validate_host(host)
             if host_error:
                 errors[CONF_HOST] = host_error
             else:
+                # the address text is normalised, so "192.0.2.50." and
+                # "192.0.2.50" are the same entry (aborts before any request)
                 await self.async_set_unique_id(switch_unique_id(host, port))
-                self._abort_if_unique_id_configured()
-                info, bridge_mac, error = await self._async_probe_switch(
+                self._abort_if_unique_id_configured(
+                    error=ABORT_SWITCH_ALREADY_CONFIGURED
+                )
+                info, bridge_mac, error = await _async_probe_switch(
                     host, port, community
                 )
+                # a name and an IP of one switch: same bridge MAC
+                if error is None and _switch_with_bridge(self.hass, bridge_mac, None):
+                    return self.async_abort(reason=ABORT_SWITCH_ALREADY_CONFIGURED)
                 if error is not None:
-                    errors[
-                        CONF_COMMUNITY if error == ERROR_SNMP_BAD_COMMUNITY else "base"
-                    ] = error
+                    errors[_switch_error_field(error)] = error
                 else:
                     self._switch_info = info
                     self._switch_data = _switch_entry_data(
@@ -955,7 +1183,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                     return await self.async_step_snmp_switch_confirm()
         return self.async_show_form(
             step_id="snmp_switch",
-            data_schema=self._build_switch_schema(host, port, community_required=True),
+            data_schema=_switch_schema(host, port, community_required=True),
             errors=errors,
         )
 
@@ -966,131 +1194,13 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         info = self._switch_info
         host = self._switch_data.get(CONF_HOST, "")
         if user_input is not None:
-            title = (info.sys_name.strip() if info is not None else "") or host
-            return self.async_create_entry(title=title, data=self._switch_data)
+            return self.async_create_entry(
+                title=_switch_title(info, host), data=self._switch_data
+            )
         return self.async_show_form(
             step_id="snmp_switch_confirm",
             data_schema=vol.Schema({}),
             description_placeholders=_switch_placeholders(host, info),
-        )
-
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Change host, port or community of a switch entry.
-
-        Identity rule: the new address must reach the same device. The
-        sysObjectID and the bridge MAC stored at setup are compared with
-        what the device reports now; each value is compared only when both
-        sides know it. Any known difference refuses the change
-        (``snmp_other_device``); a device that reports neither value cannot
-        be told apart and is accepted (the switch has no other stable
-        identity over SNMP v2c). An empty community keeps the stored one.
-        Router entries have no reconfigure step (they abort).
-        """
-        entry = self._get_reconfigure_entry()
-        if not is_switch_entry(entry):
-            return self.async_abort(reason=ABORT_RECONFIGURE_ROUTER)
-        errors: dict[str, str] = {}
-        host = str(entry.data.get(CONF_HOST, ""))
-        port = entry.data.get(CONF_PORT, DEFAULT_SNMP_PORT)
-        if user_input is not None:
-            host = str(user_input.get(CONF_HOST, "")).strip()
-            port = user_input.get(CONF_PORT, DEFAULT_SNMP_PORT)
-            community = user_input.get(CONF_COMMUNITY) or entry.data.get(CONF_COMMUNITY)
-            host_error = _validate_host(host)
-            if host_error:
-                errors[CONF_HOST] = host_error
-            else:
-                new_uid = switch_unique_id(host, port)
-                if new_uid != entry.unique_id:
-                    await self.async_set_unique_id(new_uid)
-                    self._abort_if_unique_id_configured()
-                info, bridge_mac, error = await self._async_probe_switch(
-                    host, port, community
-                )
-                if error is None and _other_device(entry.data, info, bridge_mac):
-                    _LOGGER.info(
-                        "Switch reconfigure refused: %s:%s answers as another device",
-                        host,
-                        port,
-                    )
-                    error = ERROR_SNMP_OTHER_DEVICE
-                if error is not None:
-                    errors[
-                        CONF_COMMUNITY if error == ERROR_SNMP_BAD_COMMUNITY else "base"
-                    ] = error
-                else:
-                    data = {
-                        **entry.data,
-                        **_switch_entry_data(host, port, community, info, bridge_mac),
-                    }
-                    return self.async_update_reload_and_abort(
-                        entry, unique_id=new_uid, data=data
-                    )
-        return self.async_show_form(
-            step_id="reconfigure",
-            data_schema=self._build_switch_schema(host, port, community_required=False),
-            errors=errors,
-        )
-
-    async def _async_probe_switch(
-        self, host: str, port: Any, community: Any
-    ) -> tuple[SnmpDeviceInfo | None, str | None, str | None]:
-        """(info, bridge MAC, error key) of one read-only SNMP test.
-
-        Errors are logged by type only: no community, no library text.
-        """
-        try:
-            client = SnmpSwitchClient(
-                host,
-                int(port),
-                community,
-                timeout=_SNMP_TEST_TIMEOUT_S,
-                retries=_SNMP_TEST_RETRIES,
-            )
-        except (TypeError, ValueError):
-            return None, None, ERROR_SNMP_BAD_COMMUNITY
-        error: str | None = None
-        info: SnmpDeviceInfo | None = None
-        bridge: str | None = None
-        try:
-            info = await client.async_test_connection()
-            values = await client.async_get(
-                [DOT1D_BASE_BRIDGE_ADDRESS_OID], allow_missing=True
-            )
-            bridge = _bridge_mac(values.get(DOT1D_BASE_BRIDGE_ADDRESS_OID))
-        except SnmpError as err:
-            error = ERROR_SNMP_NO_ANSWER
-            err_type = type(err).__name__
-        except Exception as err:  # noqa: BLE001 - never a library text
-            error = ERROR_UNKNOWN
-            err_type = type(err).__name__
-        if error is not None:
-            _LOGGER.debug("Switch test %s:%s failed (%s)", host, port, err_type)
-            return None, None, error
-        return info, bridge, None
-
-    @staticmethod
-    def _build_switch_schema(
-        host: str, port: Any, *, community_required: bool
-    ) -> vol.Schema:
-        """Host and port keep what was typed; the community never does."""
-        community_key = (
-            vol.Required(CONF_COMMUNITY)
-            if community_required
-            else vol.Optional(CONF_COMMUNITY)
-        )
-        return vol.Schema(
-            {
-                vol.Required(CONF_HOST, default=host): str,
-                vol.Required(CONF_PORT, default=port): vol.All(
-                    vol.Coerce(int), vol.Range(min=1, max=65535)
-                ),
-                community_key: TextSelector(
-                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                ),
-            }
         )
 
     async def async_step_checklist(
@@ -1299,8 +1409,14 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
-        """Diagnose why re-auth was triggered, then route to the right sub-step."""
+        """Diagnose why re-auth was triggered, then route to the right sub-step.
+
+        A switch entry has no re-auth (a wrong community is changed in its
+        options, "Verbindung ändern"): it aborts at once.
+        """
         reauth_entry = self._get_reauth_entry()
+        if is_switch_entry(reauth_entry):
+            return self.async_abort(reason=ABORT_SWITCH_REAUTH)
         host: str = reauth_entry.data[CONF_HOST]
         port: int = reauth_entry.data[CONF_PORT]
         username: str = reauth_entry.data[CONF_USERNAME]

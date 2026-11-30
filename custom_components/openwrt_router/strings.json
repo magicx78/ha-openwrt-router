@@ -51,14 +51,45 @@
         }
       },
       "switch": {
-        "title": "Switch options",
+        "title": "Poll interval",
         "data": {
           "scan_interval": "Poll interval (seconds)"
         },
+        "description": "15 to 300 seconds, default 30. While the switch has only 32-bit traffic counters it is polled at least every 25 seconds, so rates stay provable."
+      },
+      "connection": {
+        "title": "Change switch connection",
+        "description": "Change host, UDP port or community. The new address must reach the same switch: if it answers as another device, or no longer reports the identity stored for it, the change is refused. Leave the community empty to keep the stored one.",
+        "data": {
+          "host": "Host / IP address",
+          "port": "UDP port",
+          "community": "New community (optional)"
+        },
         "data_description": {
-          "scan_interval": "15 to 300 seconds, default 30. While the switch has only 32-bit traffic counters it is polled at least every 30 seconds, so rates stay provable."
+          "host": "Host name or IP address of the switch",
+          "port": "SNMP UDP port, usually 161",
+          "community": "Empty: keep the stored community"
+        }
+      },
+      "switch_menu": {
+        "title": "Switch options",
+        "description": "What do you want to change?",
+        "menu_options": {
+          "switch": "Poll interval",
+          "connection": "Change connection"
         }
       }
+    },
+    "error": {
+      "snmp_no_answer": "The switch did not answer. SNMP v2c cannot tell the three possible causes apart: the switch is not reachable at this address and port, SNMP is switched off on the switch, or the community is wrong (a switch silently ignores a wrong community). Check all three.",
+      "snmp_bad_community": "The community must have 1 to 255 characters.",
+      "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
+      "invalid_host": "Invalid host address. Use a valid IP or hostname.",
+      "unknown": "An unexpected error occurred. Check the Home Assistant logs for details."
+    },
+    "abort": {
+      "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
+      "connection_changed": "The switch connection was changed; the switch is being reloaded."
     }
   },
   "config": {
@@ -107,21 +138,7 @@
       },
       "snmp_switch_confirm": {
         "title": "Switch found: {host}",
-        "description": "**Name (model):** {model}\n**Description:** {description}\n**Interfaces:** {interfaces}\n**Traffic counters:** {counters} bit\n\nClick **Submit** to add the switch."
-      },
-      "reconfigure": {
-        "title": "Change switch connection",
-        "description": "Change host, UDP port or community. The new address must reach the same switch: if it answers as another device, the change is refused. Leave the community empty to keep the stored one.",
-        "data": {
-          "host": "Host / IP address",
-          "port": "UDP port",
-          "community": "New community (optional)"
-        },
-        "data_description": {
-          "host": "Host name or IP address of the switch",
-          "port": "SNMP UDP port, usually 161",
-          "community": "Empty: keep the stored community"
-        }
+        "description": "**Name:** {name}{model}\n**Description:** {description}\n**Interfaces:** {interfaces}\n**Traffic counters:** {counters} bit\n\nConfirm to add the switch."
       },
       "checklist": {
         "title": "Check Router Configuration — {host}",
@@ -163,13 +180,13 @@
       "acl_check_transient": "The router could not be reached to check its access list (ACL). Nothing was changed; try again when the router is reachable.",
       "snmp_no_answer": "The switch did not answer. SNMP v2c cannot tell the three possible causes apart: the switch is not reachable at this address and port, SNMP is switched off on the switch, or the community is wrong (a switch silently ignores a wrong community). Check all three.",
       "snmp_bad_community": "The community must have 1 to 255 characters.",
-      "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch). Add it as a new switch instead."
+      "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead."
     },
     "abort": {
       "already_configured": "This router is already configured.",
       "reauth_successful": "Re-authentication was successful.",
-      "reconfigure_successful": "The switch connection was changed.",
-      "reconfigure_router_not_supported": "A router entry cannot be changed here. Change its password through the repair notice, or remove and add the router again."
+      "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
+      "switch_reauth_not_supported": "A switch has no re-authentication. Change its community in the switch options (\"Change connection\")."
     }
   },
   "entity": {

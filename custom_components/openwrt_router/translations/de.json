@@ -51,14 +51,45 @@
         }
       },
       "switch": {
-        "title": "Switch-Optionen",
+        "title": "Abfrage-Intervall",
         "data": {
           "scan_interval": "Abfrageintervall (Sekunden)"
         },
+        "description": "15 bis 300 Sekunden, Standard 30. Hat der Switch nur 32-Bit-Verkehrszähler, wird er spätestens alle 25 Sekunden abgefragt, damit die Raten belegbar bleiben."
+      },
+      "connection": {
+        "title": "Switch-Verbindung ändern",
+        "description": "Host, UDP-Port oder Community ändern. Die neue Adresse muss denselben Switch erreichen: Meldet sich dort ein anderes Gerät oder meldet es die gespeicherte Kennung nicht mehr, wird die Änderung abgelehnt. Community leer lassen, um die gespeicherte zu behalten.",
+        "data": {
+          "host": "Host / IP-Adresse",
+          "port": "UDP-Port",
+          "community": "Neue Community (optional)"
+        },
         "data_description": {
-          "scan_interval": "15 bis 300 Sekunden, Standard 30. Hat der Switch nur 32-Bit-Verkehrszähler, wird er höchstens alle 30 Sekunden abgefragt, damit die Raten belegbar bleiben."
+          "host": "Hostname oder IP-Adresse des Switches",
+          "port": "SNMP-UDP-Port, meist 161",
+          "community": "Leer: gespeicherte Community behalten"
+        }
+      },
+      "switch_menu": {
+        "title": "Switch-Optionen",
+        "description": "Was möchtest du ändern?",
+        "menu_options": {
+          "switch": "Abfrage-Intervall",
+          "connection": "Verbindung ändern"
         }
       }
+    },
+    "error": {
+      "snmp_no_answer": "Der Switch hat nicht geantwortet. SNMP v2c kann die drei möglichen Ursachen nicht unterscheiden: Der Switch ist unter dieser Adresse und diesem Port nicht erreichbar, SNMP ist auf dem Switch ausgeschaltet, oder die Community ist falsch (ein Switch ignoriert eine falsche Community stillschweigend). Bitte alle drei prüfen.",
+      "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
+      "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",
+      "invalid_host": "Ungültige Host-Adresse. Verwende eine gültige IP-Adresse oder einen gültigen Hostnamen.",
+      "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Log."
+    },
+    "abort": {
+      "switch_already_configured": "Dieser Switch ist bereits eingerichtet (dieselbe Adresse oder dasselbe Gerät unter einer anderen Adresse).",
+      "connection_changed": "Die Switch-Verbindung wurde geändert; der Switch wird neu geladen."
     }
   },
   "config": {
@@ -107,21 +138,7 @@
       },
       "snmp_switch_confirm": {
         "title": "Switch gefunden: {host}",
-        "description": "**Name (Modell):** {model}\n**Beschreibung:** {description}\n**Schnittstellen:** {interfaces}\n**Verkehrszähler:** {counters} Bit\n\nKlicke **Senden**, um den Switch hinzuzufügen."
-      },
-      "reconfigure": {
-        "title": "Switch-Verbindung ändern",
-        "description": "Host, UDP-Port oder Community ändern. Die neue Adresse muss denselben Switch erreichen: Meldet sich dort ein anderes Gerät, wird die Änderung abgelehnt. Community leer lassen, um die gespeicherte zu behalten.",
-        "data": {
-          "host": "Host / IP-Adresse",
-          "port": "UDP-Port",
-          "community": "Neue Community (optional)"
-        },
-        "data_description": {
-          "host": "Hostname oder IP-Adresse des Switches",
-          "port": "SNMP-UDP-Port, meist 161",
-          "community": "Leer: gespeicherte Community behalten"
-        }
+        "description": "**Name:** {name}{model}\n**Beschreibung:** {description}\n**Schnittstellen:** {interfaces}\n**Verkehrszähler:** {counters} Bit\n\nBestätige, um den Switch hinzuzufügen."
       },
       "checklist": {
         "title": "Router-Konfiguration prüfen — {host}",
@@ -163,13 +180,13 @@
       "acl_check_transient": "Der Router war für die Prüfung seiner Zugriffsliste (ACL) nicht erreichbar. Es wurde nichts geändert; versuche es erneut, wenn der Router erreichbar ist.",
       "snmp_no_answer": "Der Switch hat nicht geantwortet. SNMP v2c kann die drei möglichen Ursachen nicht unterscheiden: Der Switch ist unter dieser Adresse und diesem Port nicht erreichbar, SNMP ist auf dem Switch ausgeschaltet, oder die Community ist falsch (ein Switch ignoriert eine falsche Community stillschweigend). Bitte alle drei prüfen.",
       "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
-      "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab). Füge es stattdessen als neuen Switch hinzu."
+      "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
       "reauth_successful": "Die Neuanmeldung war erfolgreich.",
-      "reconfigure_successful": "Die Switch-Verbindung wurde geändert.",
-      "reconfigure_router_not_supported": "Ein Router-Eintrag kann hier nicht geändert werden. Das Passwort wird über den Reparaturhinweis geändert; sonst den Router entfernen und neu hinzufügen."
+      "switch_already_configured": "Dieser Switch ist bereits eingerichtet (dieselbe Adresse oder dasselbe Gerät unter einer anderen Adresse).",
+      "switch_reauth_not_supported": "Ein Switch hat keine Neuanmeldung. Ändere seine Community in den Switch-Optionen („Verbindung ändern“)."
     }
   },
   "entity": {

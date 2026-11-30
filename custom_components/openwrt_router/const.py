@@ -107,9 +107,10 @@ DEVICE_KIND_SNMP_SWITCH = "snmp_switch"
 CONF_COMMUNITY = "community"  # secret: redacted, never logged or shown
 CONF_SNMP_VERSION = "snmp_version"
 SNMP_VERSION_2C = "2c"
-# Identity seen when the entry was created (or last reconfigured); a
-# reconfigure that reaches another device is refused. Optional: absent when
-# the switch did not report it.
+# Identity seen when the entry was created (or its connection last changed
+# in the options); a connection change that reaches another device, or a
+# device that no longer reports a stored value, is refused. Optional: absent
+# when the switch did not report it.
 CONF_SWITCH_SYS_OBJECT_ID = "sys_object_id"
 CONF_SWITCH_BRIDGE_MAC = "bridge_mac"
 DEFAULT_SNMP_PORT = 161
@@ -134,9 +135,21 @@ def is_switch_entry(entry: object) -> bool:
     )
 
 
+def normalise_switch_host(host: str) -> str:
+    """One text per address: trimmed, no trailing dot, lower case, and an IP
+    address in its canonical form ("2001:DB8:0::1" -> "2001:db8::1")."""
+    import ipaddress
+
+    text = str(host).strip().rstrip(".").lower()
+    try:
+        return ipaddress.ip_address(text).compressed
+    except ValueError:
+        return text
+
+
 def switch_unique_id(host: str, port: int) -> str:
     """Config entry unique_id of a switch; cannot collide with ``{host}_{port}``."""
-    return f"snmp_{host.strip().lower()}_{port}"
+    return f"snmp_{normalise_switch_host(host)}_{port}"
 
 
 # --- end managed SNMP switch
@@ -426,7 +439,9 @@ ERROR_ACL_CHECK_TRANSIENT = "acl_check_transient"
 ERROR_SNMP_NO_ANSWER = "snmp_no_answer"
 ERROR_SNMP_BAD_COMMUNITY = "snmp_bad_community"
 ERROR_SNMP_OTHER_DEVICE = "snmp_other_device"
-ABORT_RECONFIGURE_ROUTER = "reconfigure_router_not_supported"
+# Own abort reasons, so no switch text says "router".
+ABORT_SWITCH_ALREADY_CONFIGURED = "switch_already_configured"
+ABORT_SWITCH_REAUTH = "switch_reauth_not_supported"
 
 CLIENT_KEY_CONNECTED_SINCE = "connected_since"
 CLIENT_KEY_DHCP_EXPIRES = "dhcp_expires"

@@ -19,13 +19,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+from contextlib import ExitStack
 from dataclasses import fields
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import full_router_kit as kit_router
 import pytest
+from core_testkit import FakeDisks
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ConfigEntryNotReady
 from test_traffic_engine import _reset_pending  # noqa: F401 - autouse fixture
@@ -354,3 +357,200 @@ async def test_fleet_loops_skip_switch() -> None:
         tm_state.REASON_MODULE_OFF,
         False,
     )
+
+
+# --- the router chain with the Enterprise modules on, with and without a switch --------
+
+MODULES_ON = {
+    "wifi_rf_enabled": True,
+    "traffic_enabled": True,
+    "time_machine_enabled": True,
+    "self_healing_enabled": True,
+    "config_backup_enabled": True,
+}
+
+
+class _MemStore:
+    """Home Assistant ``Store`` in memory (the module stores of the chain)."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self.data: Any = None
+
+    async def async_load(self) -> Any:
+        return self.data
+
+    async def async_save(self, data: Any) -> None:
+        self.data = data
+
+    def async_delay_save(self, func: Any, delay: float = 0) -> None:
+        self.data = func()
+
+    async def async_remove(self) -> None:
+        self.data = None
+
+
+_STORE_MODULES = (
+    "client_engine",
+    "rf_store",
+    "diag_store",
+    "net_engine",
+    "security_center",
+)
+
+
+async def _router_setup_record(
+    with_switch: bool, config_dir: str
+) -> tuple[list[Any], set[str]]:
+    """The real router ``async_setup_entry`` plus a second poll of the
+    gateway model (``full_router_kit``), Enterprise modules on; returns the
+    recorded ubus calls and every unique_id the platforms created."""
+    hass, _, _ = await _registry()
+    tasks: list[asyncio.Task[Any]] = []
+
+    def create_task(coro: Any, *args: Any, **kwargs: Any) -> asyncio.Task[Any]:
+        tasks.append(asyncio.get_running_loop().create_task(coro))
+        return tasks[-1]
+
+    hass.async_create_task = MagicMock(side_effect=create_task)
+    hass.async_create_background_task = MagicMock(side_effect=create_task)
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda f, *a: f(*a))
+    hass.config.config_dir = config_dir
+    hass.config.path = MagicMock(
+        side_effect=lambda *p: str(Path(config_dir).joinpath(*p))
+    )
+    calls: list[tuple[str, str, dict]] = []
+    api = kit_router.make_api(calls)
+    router = MagicMock()
+    router.entry_id = "router-under-test"
+    router.title = "GW"
+    router.domain = const.DOMAIN
+    router.source = "user"
+    router.disabled_by = None
+    router.pref_disable_polling = False
+    router.state = ConfigEntryState.SETUP_IN_PROGRESS
+    router.data = {
+        "host": "192.0.2.1",
+        "port": 80,
+        "username": "root",
+        "password": "pw",
+        "protocol": "http",
+    }
+    router.options = dict(MODULES_ON)
+    entries: list[Any] = [router]
+    if with_switch:
+        switch = _switch_entry()
+        switch.state = ConfigEntryState.LOADED
+        switch.options = dict(MODULES_ON)  # fleet write-through reached it
+        switch.runtime_data = SwitchRuntimeData(
+            switch_coordinator=SimpleNamespace(data={"host": "192.0.2.50"})
+        )
+        entries.append(switch)
+    hass.config_entries.async_entries = MagicMock(return_value=entries)
+    hass.config_entries.async_loaded_entries = MagicMock(return_value=entries)
+    found: list[Any] = []
+
+    async def forward(entry: Any, platforms: list[Any]) -> None:
+        for platform in platforms:
+            module = __import__(
+                f"custom_components.openwrt_router.{platform.value}", fromlist=["x"]
+            )
+            await module.async_setup_entry(
+                hass, entry, lambda ents, *a, **k: found.extend(ents)
+            )
+
+    hass.config_entries.async_forward_entry_setups = AsyncMock(side_effect=forward)
+    with ExitStack() as stack:
+        stack.enter_context(FakeDisks().patch())
+        for module in _STORE_MODULES:
+            stack.enter_context(
+                patch(f"custom_components.openwrt_router.{module}.Store", _MemStore)
+            )
+        for target in (
+            patch.dict(kit_router.poll_model._MODE, {"empty_tables": False}),
+            patch(
+                "custom_components.openwrt_router.api.asyncssh.connect",
+                AsyncMock(side_effect=AssertionError("SSH must not be used")),
+            ),
+            patch("asyncio.open_connection", side_effect=OSError("no net")),
+            patch.object(integration, "async_get_clientsession"),
+            patch.object(integration, "OpenWrtAPI", return_value=api),
+            patch(
+                "custom_components.openwrt_router.acl_provisioning."
+                "ensure_acl_respecting_offer",
+                AsyncMock(return_value=False),
+            ),
+            patch("homeassistant.helpers.frame.report_usage"),
+        ):
+            stack.enter_context(target)
+        for n, (rx, tx) in enumerate(kit_router.WAN_COUNTERS):
+            with patch.dict(
+                kit_router.poll_model._DEVICES, {"wan": kit_router._wan_device(rx, tx)}
+            ):
+                if n == 0:
+                    assert await integration.async_setup_entry(hass, router) is True
+                else:
+                    await router.runtime_data.coordinator.async_refresh()
+                while pending := [t for t in tasks if not t.done()]:
+                    await asyncio.wait(pending, timeout=5)
+        for task in tasks:
+            if not task.cancelled() and task.exception() is not None:
+                raise task.exception()
+    # the loops over all entries really ran with the switch in the list
+    assert hass.config_entries.async_entries.call_count > 0
+    return calls, {_uid(e) for e in found}
+
+
+async def test_router_chain_with_modules_on_unchanged_by_a_switch(tmp_path) -> None:
+    """Enterprise core, Config Manager, Network Intelligence, Security
+    Center, diagnostics, WiFi RF, Traffic, Time Machine and Self-Healing
+    start on the router (in-memory stores); the complete recorded ubus calls
+    (setup, two polls, the module probes) and the complete set of unique_ids
+    the platforms create are the same with a loaded switch entry present.
+    Limit: Traffic and WiFi RF add their per-client/radio entities through
+    an entity platform this test does not have, so those ids are not in
+    the set (``test_fleet_loops_skip_switch`` covers their loops)."""
+    calls_without, ids_without = await _router_setup_record(False, str(tmp_path / "a"))
+    calls_with, ids_with = await _router_setup_record(True, str(tmp_path / "b"))
+    assert calls_without and ids_without
+    assert calls_with == calls_without
+    assert ids_with == ids_without
+
+
+# --- diagnostics ----------------------------------------------------------------------------
+
+
+async def test_switch_diagnostics_redacted() -> None:
+    import re
+
+    from custom_components.openwrt_router import diagnostics
+
+    hass = _hass()
+    async with running_switch("tl_sg3424") as kit:
+        entry = _switch_entry(kit.host, kit.port, options={"scan_interval": 60})
+        entry.data["bridge_mac"] = "c0:4a:00:a1:b2:c3"
+        entry.data["sys_object_id"] = "1.3.6.1.4.1.11863.1.1.3"
+        with patch.object(switch_setup, "SwitchCoordinator", _fast_coordinator):
+            assert await integration.async_setup_entry(hass, entry) is True
+        try:
+            dump = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+        finally:
+            await integration.async_unload_entry(hass, entry)
+    text = json.dumps(dump)
+    assert KIT_COMMUNITY not in text
+    assert "c0:4a:00:a1:b2:c3" not in text.lower()
+    assert not re.search(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", text.lower())  # no MAC
+    assert "127.0.0.1" not in text  # the address is redacted like a router's
+    assert dump["loaded"] is True
+    assert dump["entry"]["device_kind"] == "snmp_switch"
+    assert dump["entry"]["options"] == {"scan_interval": 60}
+    assert dump["snapshot"]["reachable"] is True
+    assert dump["snapshot"]["ports"]  # the snapshot is there, only redacted
+    # no router block is built for a switch
+    assert not {"security_center", "self_healing", "time_machine"} & set(dump)
+
+    # an entry that is not loaded (setup failed, retrying)
+    entry = _switch_entry()
+    entry.runtime_data = None
+    dump = await diagnostics.async_get_config_entry_diagnostics(hass, entry)
+    assert dump["loaded"] is False and dump["snapshot"] is None
+    assert KIT_COMMUNITY not in json.dumps(dump)
