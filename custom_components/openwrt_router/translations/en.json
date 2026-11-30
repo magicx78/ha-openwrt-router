@@ -231,6 +231,12 @@
       },
       "fleet_auto_heal_enabled": {
         "name": "Auto-Heal enabled (any router)"
+      },
+      "switch_reachable": {
+        "name": "Reachable"
+      },
+      "switch_port_link": {
+        "name": "Port {port} link"
       }
     },
     "sensor": {
@@ -555,6 +561,52 @@
           "approval": "Approval",
           "auto_heal": "Auto-Heal"
         }
+      },
+      "switch_uptime": {
+        "name": "Uptime"
+      },
+      "switch_ports_up": {
+        "name": "Ports with link"
+      },
+      "switch_counter_width": {
+        "name": "Traffic counter width",
+        "state": {
+          "64_bit": "64-bit",
+          "32_bit": "32-bit",
+          "mixed": "Mixed"
+        }
+      },
+      "switch_poll_duration": {
+        "name": "Last poll duration"
+      },
+      "switch_port_rx_rate": {
+        "name": "Port {port} receive rate"
+      },
+      "switch_port_tx_rate": {
+        "name": "Port {port} send rate"
+      },
+      "switch_port_speed": {
+        "name": "Port {port} speed"
+      },
+      "switch_port_in_errors": {
+        "name": "Port {port} receive errors"
+      },
+      "switch_port_out_errors": {
+        "name": "Port {port} send errors"
+      },
+      "switch_port_in_discards": {
+        "name": "Port {port} receive discards"
+      },
+      "switch_port_out_discards": {
+        "name": "Port {port} send discards"
+      },
+      "switch_port_admin_state": {
+        "name": "Port {port} admin state",
+        "state": {
+          "up": "Enabled",
+          "down": "Disabled",
+          "testing": "Testing"
+        }
       }
     },
     "switch": {
@@ -649,6 +701,10 @@
     "router_unreachable": {
       "title": "OpenWrt router {router} unreachable",
       "description": "The router {router} has not answered since {since} (error type: {error_type}).\n\nCheck power, cabling and the rpcd/uhttpd services on the router.\n\nThis message disappears automatically as soon as the router answers again."
+    },
+    "switch_ports_renumbered": {
+      "title": "Switch {switch}: ports report other names",
+      "description": "The switch {switch} reports other port names for the interface numbers (ifIndex) {if_indexes} than when they were first seen. This can happen after a firmware update or a module change.\n\nThe integration does not move any data: the values stay at their interface number, and the entities of these ports are unavailable for now, because their data may now belong to another port.\n\nCheck the port names on the switch. This message disappears automatically when the names match again. If the new numbering stays, remove the switch entry and add it again."
     }
   },
   "selector": {

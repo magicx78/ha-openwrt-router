@@ -18,8 +18,18 @@ skip the switch without being touched (contract 7.5;
 Polling
 -------
 Home Assistant schedules a coordinator's next refresh only while something
-listens to it. Until package 4 adds the entities, a switch entry is
-therefore polled once, at setup (that poll decides ConfigEntryNotReady).
+listens to it. The entities (package 4, ``switch_entities.py``) and the
+Repairs listener below listen, so the switch is polled every
+``scan_interval`` (capped at 25 s while a port has only 32-bit counters).
+
+Repairs
+-------
+While the snapshot says ``ports_renumbered`` (a port reports another name
+than when it was first seen), the issue ``switch_ports_renumbered_<entry>``
+names the affected ifIndexes; it is cleared when the flag clears and on
+unload (Home Assistant runs the entry's unload callbacks). Nothing is moved:
+the values stay at their ifIndex and the port entities of those indexes are
+unavailable meanwhile.
 
 Options
 -------
@@ -32,21 +42,27 @@ Self-Healing) therefore never reload a switch.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError
 
+from .issues import (
+    async_clear_issue,
+    async_sync_switch_renumbered_issue,
+    switch_ports_renumbered_issue_id,
+)
 from .switch_coordinator import RUNTIME_ATTR, SwitchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-# Platforms of a switch entry. Package 4 adds Platform.SENSOR and
-# Platform.BINARY_SENSOR (with the switch branches in those platforms).
-SWITCH_PLATFORMS: Final[list[Platform]] = []
+# Platforms of a switch entry (package 4); sensor.py and binary_sensor.py
+# send switch entries to switch_entities.py.
+SWITCH_PLATFORMS: Final[list[Platform]] = [Platform.BINARY_SENSOR, Platform.SENSOR]
 
 
 @dataclass
@@ -77,6 +93,29 @@ async def async_setup_switch_entry(hass: HomeAssistant, entry: ConfigEntry) -> b
         await coordinator.async_shutdown()
         raise
     entry.runtime_data = SwitchRuntimeData(switch_coordinator=coordinator)
+
+    raised: list[bool] = [False]  # the issue is open (only then clear it)
+
+    @callback
+    def _sync_renumbered_issue() -> None:
+        data = coordinator.data
+        flagged = isinstance(data, Mapping) and data.get("ports_renumbered") is True
+        indexes = data.get("renumbered_if_indexes") if flagged else None
+        valid = sorted(i for i in indexes or [] if type(i) is int)
+        if not valid and not raised[0]:
+            return
+        async_sync_switch_renumbered_issue(hass, entry.entry_id, entry.title, valid)
+        raised[0] = bool(valid)
+
+    @callback
+    def _clear_renumbered_issue() -> None:
+        if raised[0]:
+            async_clear_issue(hass, switch_ports_renumbered_issue_id(entry.entry_id))
+            raised[0] = False
+
+    _sync_renumbered_issue()
+    entry.async_on_unload(coordinator.async_add_listener(_sync_renumbered_issue))
+    entry.async_on_unload(_clear_renumbered_issue)
     await hass.config_entries.async_forward_entry_setups(entry, SWITCH_PLATFORMS)
     return True
 

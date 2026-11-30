@@ -46,7 +46,10 @@ gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
 
 ### Switch (in Arbeit, noch nicht nutzbar)
 
-- Beim Hinzufügen fragt die Integration jetzt zuerst, ob ein OpenWrt-Router oder ein verwalteter Switch (SNMP v2c, nur lesend) hinzukommt; der Router-Dialog ist unverändert. Ein hinzugefügter Switch legt **noch keine Entitäten** an und erscheint noch nicht in der Topologie (folgt in späteren Paketen); an Routern ändert sich nichts.
+- Beim Hinzufügen fragt die Integration jetzt zuerst, ob ein OpenWrt-Router oder ein verwalteter Switch (SNMP v2c, nur lesend) hinzukommt; der Router-Dialog ist unverändert. Ein hinzugefügter Switch erscheint noch nicht in der Topologie (folgt in späteren Paketen); an Routern ändert sich nichts.
+- **Entitäten des Switches (Paket 4):** ein Gerät je Switch (Hersteller und Modell aus `sysObjectID`, keine MAC-Verknüpfung) mit „Erreichbar“, „Betriebszeit“ und „Ports mit Link“; je Port „Link“, „Empfangsrate“ und „Senderate“ (bit/s, angezeigt in Mbit/s). Standardmäßig aus: je Port Geschwindigkeit, Empfangs-/Sendefehler, verworfene Pakete und Verwaltungsstatus, am Gerät Zählerbreite und Abfragedauer. Beim TL-SG3424 sind das 221 Entitäten, davon 75 an. Ein unbekannter Wert ist „unbekannt“, nie 0; ist der Switch nicht erreichbar, steht „Erreichbar“ auf aus und alles andere auf „nicht verfügbar“. Der Switch wird jetzt im eingestellten Intervall abgefragt (bisher nur beim Einrichten).
+- **Reparaturhinweis „Switch …: Ports melden andere Namen“**, wenn eine Schnittstellennummer (ifIndex) einen anderen Portnamen meldet als beim ersten Mal (z. B. nach einem Firmware-Update). Die Entitäten dieser Ports sind dann nicht verfügbar, es werden keine Daten verschoben; der Hinweis verschwindet, sobald die Namen wieder passen.
+- Keine Router-unique_id ändert sich (Test: Router-Schnappschuss mit geladenem Switch); die Switch-unique_ids hält der neue Test `test_unique_ids_snapshot_switch_v1540.py` fest.
 - In den Optionen eines Switches: Abfrage-Intervall und „Verbindung ändern“ (Adresse, Port, Community; nur zum selben Gerät). Router bekommen dadurch keinen neuen Menüpunkt.
 
 ### Abhängigkeiten

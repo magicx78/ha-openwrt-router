@@ -231,6 +231,12 @@
       },
       "fleet_auto_heal_enabled": {
         "name": "Auto-Heal aktiv (mindestens ein Router)"
+      },
+      "switch_reachable": {
+        "name": "Erreichbar"
+      },
+      "switch_port_link": {
+        "name": "Port {port} Link"
       }
     },
     "sensor": {
@@ -555,6 +561,52 @@
           "approval": "Freigabe",
           "auto_heal": "Auto-Heal"
         }
+      },
+      "switch_uptime": {
+        "name": "Betriebszeit"
+      },
+      "switch_ports_up": {
+        "name": "Ports mit Link"
+      },
+      "switch_counter_width": {
+        "name": "Breite der Datenzähler",
+        "state": {
+          "64_bit": "64 Bit",
+          "32_bit": "32 Bit",
+          "mixed": "Gemischt"
+        }
+      },
+      "switch_poll_duration": {
+        "name": "Dauer der letzten Abfrage"
+      },
+      "switch_port_rx_rate": {
+        "name": "Port {port} Empfangsrate"
+      },
+      "switch_port_tx_rate": {
+        "name": "Port {port} Senderate"
+      },
+      "switch_port_speed": {
+        "name": "Port {port} Geschwindigkeit"
+      },
+      "switch_port_in_errors": {
+        "name": "Port {port} Empfangsfehler"
+      },
+      "switch_port_out_errors": {
+        "name": "Port {port} Sendefehler"
+      },
+      "switch_port_in_discards": {
+        "name": "Port {port} verworfen beim Empfang"
+      },
+      "switch_port_out_discards": {
+        "name": "Port {port} verworfen beim Senden"
+      },
+      "switch_port_admin_state": {
+        "name": "Port {port} Verwaltungsstatus",
+        "state": {
+          "up": "Eingeschaltet",
+          "down": "Ausgeschaltet",
+          "testing": "Test"
+        }
       }
     },
     "switch": {
@@ -649,6 +701,10 @@
     "router_unreachable": {
       "title": "OpenWrt-Router {router} nicht erreichbar",
       "description": "Der Router {router} antwortet seit {since} nicht mehr (Fehlertyp: {error_type}).\n\nPrüfe Stromversorgung, Verkabelung und die Dienste rpcd/uhttpd auf dem Router.\n\nDieser Hinweis verschwindet automatisch, sobald der Router wieder antwortet."
+    },
+    "switch_ports_renumbered": {
+      "title": "Switch {switch}: Ports melden andere Namen",
+      "description": "Der Switch {switch} meldet für die Schnittstellennummern (ifIndex) {if_indexes} andere Portnamen als beim ersten Mal. Das kann nach einem Firmware-Update oder einem Modulwechsel passieren.\n\nDie Integration verschiebt keine Daten: Die Werte bleiben bei ihrer Schnittstellennummer, und die Entitäten dieser Ports sind vorerst nicht verfügbar, weil ihre Daten jetzt zu einem anderen Port gehören könnten.\n\nPrüfe die Portnamen am Switch. Dieser Hinweis verschwindet automatisch, sobald die Namen wieder passen. Bleibt die neue Nummerierung, entferne den Switch-Eintrag und lege ihn neu an."
     }
   },
   "selector": {
