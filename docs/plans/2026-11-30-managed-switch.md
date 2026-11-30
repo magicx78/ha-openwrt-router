@@ -292,6 +292,8 @@ English: "api.py (HTTP/SSH) and snmp_api.py (SNMP): all network calls, never any
 | `port` | int | UDP port, default `161`. Same key as routers (`CONF_PORT`, `const.py:94`). |
 | `community` | str | SNMP v2c community; typed by the owner. Added to `DIAGNOSTICS_TO_REDACT` (`const.py:284`) in package 3, together with the config flow that first stores it. |
 | `snmp_version` | str | always `"2c"` in version 1. |
+| `sys_object_id` | str | optional (package 3): sysObjectID seen at setup / last reconfigure; absent when not reported. |
+| `bridge_mac` | str | optional (package 3): `dot1dBaseBridgeAddress` seen then, `"aa:bb:cc:dd:ee:ff"`; absent when not reported. Redacted in diagnostics. `async_step_reconfigure` refuses a new address whose device reports another value for either key (compared only when both sides know it). |
 
 `entry.options` (switch options flow; merged into the existing options like `config_flow.py:137–138`, because fleet switches write through to every entry of the domain):
 

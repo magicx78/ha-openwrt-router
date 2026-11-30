@@ -4,6 +4,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Switch (in Arbeit, noch nicht nutzbar)
+
+- Beim Hinzufügen fragt die Integration jetzt zuerst, ob ein OpenWrt-Router oder ein verwalteter Switch (SNMP v2c, nur lesend) hinzukommt; der Router-Dialog ist unverändert. Ein hinzugefügter Switch legt **noch keine Entitäten** an und erscheint noch nicht in der Topologie (folgt in späteren Paketen); an Routern ändert sich nichts.
+
 ### Abhängigkeiten
 
 - Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
