@@ -49,12 +49,31 @@
           "time_machine_clients": "Eigener Schalter, einer für die ganze Flotte, standardmäßig aus; wirkt nur, solange die Time Machine an ist und Client-Stabilität läuft. Zeichnet 14 Tage lang auf, welcher Client wann mit welchem Router und Band verbunden war, Roaming und Trennungen. Clients werden nur als Pseudonym (tmc_…) gespeichert, nie mit MAC, IP-Adresse, Hostname oder SSID; höchstens 200 Marken je Client und Tag. Nur Administratoren sehen Client-Verläufe; der aktuelle Hostname wird ihnen gezeigt, solange Client-Stabilität den Client noch kennt. Ausschalten löscht alle gespeicherten Client-Verläufe.",
           "self_healing_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Standardmäßig an. Nur beobachten: Zeichnet die Wurzelvorfälle der Netzwerk-Intelligenz auf, analysiert sie und zeigt Empfehlungen. Diese Version ändert nie etwas an einem Router: keine eigene Router-Abfrage, keine Reparatur, nichts geschieht von selbst. Dazu kommen ein nur lesender Tab „Self-Healing“ im Panel (seine Daten auch über die Schnittstelle des Panels lesbar), nur lesende Entitäten (sieben für die ganze Flotte und je Router ein Modus-Sensor) und ein Ereignis für jede neue Empfehlung. Gespeichert werden nur Router-Kennungen, Vorfall-Kennungen und Ursachen-Codes, nie MAC-Adressen, IP-Adressen, Hostnamen oder Client-Namen, in einem eigenen Speicher (höchstens 500 Einträge, 1 MB). Nur Administratoren sehen die Einträge; andere Benutzer sehen nur Zahlen, und nur solange das Panel für alle Benutzer geöffnet ist. Drücke auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN werden im Audit-Log festgehalten, auch mit diesem Schalter aus; während einer Reparatur würden sie abgelehnt, diese Version startet aber keine. Ausschalten beendet das Modul und entfernt seine Entitäten; die gespeicherten Einträge bleiben."
         }
+      },
+      "switch": {
+        "title": "Switch-Optionen",
+        "data": {
+          "scan_interval": "Abfrageintervall (Sekunden)"
+        },
+        "data_description": {
+          "scan_interval": "15 bis 300 Sekunden, Standard 30. Hat der Switch nur 32-Bit-Verkehrszähler, wird er höchstens alle 30 Sekunden abgefragt, damit die Raten belegbar bleiben."
+        }
       }
     }
   },
   "config": {
     "step": {
       "user": {
+        "title": "Gerät hinzufügen",
+        "description": "Was möchtest du hinzufügen?",
+        "data": {
+          "device_kind": "Gerät"
+        },
+        "data_description": {
+          "device_kind": "Einen OpenWrt-Router (ubus/rpcd) oder einen verwalteten Switch, der SNMP v2c beantwortet (nur lesend)."
+        }
+      },
+      "router": {
         "title": "Mit OpenWrt-Router verbinden",
         "description": "Gib die Verbindungsdaten deines OpenWrt-Routers ein. Auf dem Router müssen rpcd und uhttpd laufen.",
         "data": {
@@ -70,6 +89,38 @@
           "protocol": "Verbindungsprotokoll (HTTPS Self-Signed wird für die meisten OpenWrt-Router empfohlen)",
           "username": "rpcd-Benutzername, üblicherweise 'root'",
           "password": "Router-Passwort"
+        }
+      },
+      "snmp_switch": {
+        "title": "Mit verwaltetem Switch verbinden",
+        "description": "Der Switch wird nur gelesen, nie verändert (SNMP v2c, nur lesend). Auf dem Switch muss SNMP eingeschaltet sein. Ein hinzugefügter Switch legt noch keine Entitäten an; die kommen in einer späteren Version.",
+        "data": {
+          "host": "Host / IP-Adresse",
+          "port": "UDP-Port",
+          "community": "Community"
+        },
+        "data_description": {
+          "host": "Hostname oder IP-Adresse des Switches (z. B. 10.10.10.10)",
+          "port": "SNMP-UDP-Port, meist 161",
+          "community": "SNMP-v2c-Community (Lese-Community des Switches). Sie wird wie ein Passwort gespeichert und nie wieder angezeigt."
+        }
+      },
+      "snmp_switch_confirm": {
+        "title": "Switch gefunden: {host}",
+        "description": "**Name (Modell):** {model}\n**Beschreibung:** {description}\n**Schnittstellen:** {interfaces}\n**Verkehrszähler:** {counters} Bit\n\nKlicke **Senden**, um den Switch hinzuzufügen."
+      },
+      "reconfigure": {
+        "title": "Switch-Verbindung ändern",
+        "description": "Host, UDP-Port oder Community ändern. Die neue Adresse muss denselben Switch erreichen: Meldet sich dort ein anderes Gerät, wird die Änderung abgelehnt. Community leer lassen, um die gespeicherte zu behalten.",
+        "data": {
+          "host": "Host / IP-Adresse",
+          "port": "UDP-Port",
+          "community": "Neue Community (optional)"
+        },
+        "data_description": {
+          "host": "Hostname oder IP-Adresse des Switches",
+          "port": "SNMP-UDP-Port, meist 161",
+          "community": "Leer: gespeicherte Community behalten"
         }
       },
       "checklist": {
@@ -109,11 +160,16 @@
       "acl_deploy_no_change": "Die ACL-Datei wurde geschrieben, aber die Berechtigungen haben sich nach erneuter Prüfung nicht geändert. Möglicherweise ist rpcd noch nicht fertig neu gestartet oder es fehlen Pakete — siehe Installationsbefehle oben, dann erneut versuchen.",
       "acl_already_current": "Die ACL-Datei auf dem Router ist bereits aktuell — die fehlenden Berechtigungen haben eine andere Ursache (fehlende Pakete oder ausstehender rpcd-Neustart). Siehe Installationsbefehle oben.",
       "acl_tiered_kept": "Der Router hat eine neuere, gestufte Zugriffsliste (ACL). Sie wurde behalten; die alte automatische ACL wurde nicht darübergeschrieben. Rechte für neue Funktionen werden über das ACL-Angebot des Kerns vergeben.",
-      "acl_check_transient": "Der Router war für die Prüfung seiner Zugriffsliste (ACL) nicht erreichbar. Es wurde nichts geändert; versuche es erneut, wenn der Router erreichbar ist."
+      "acl_check_transient": "Der Router war für die Prüfung seiner Zugriffsliste (ACL) nicht erreichbar. Es wurde nichts geändert; versuche es erneut, wenn der Router erreichbar ist.",
+      "snmp_no_answer": "Der Switch hat nicht geantwortet. SNMP v2c kann die drei möglichen Ursachen nicht unterscheiden: Der Switch ist unter dieser Adresse und diesem Port nicht erreichbar, SNMP ist auf dem Switch ausgeschaltet, oder die Community ist falsch (ein Switch ignoriert eine falsche Community stillschweigend). Bitte alle drei prüfen.",
+      "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
+      "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab). Füge es stattdessen als neuen Switch hinzu."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
-      "reauth_successful": "Die Neuanmeldung war erfolgreich."
+      "reauth_successful": "Die Neuanmeldung war erfolgreich.",
+      "reconfigure_successful": "Die Switch-Verbindung wurde geändert.",
+      "reconfigure_router_not_supported": "Ein Router-Eintrag kann hier nicht geändert werden. Das Passwort wird über den Reparaturhinweis geändert; sonst den Router entfernen und neu hinzufügen."
     }
   },
   "entity": {
@@ -589,6 +645,12 @@
       "options": {
         "compact": "Kompakt (Standard)",
         "standard": "Standard (tieferer Verlauf)"
+      }
+    },
+    "device_kind": {
+      "options": {
+        "router": "OpenWrt-Router",
+        "snmp_switch": "Verwalteter Switch (SNMP v2c, nur lesend)"
       }
     }
   },

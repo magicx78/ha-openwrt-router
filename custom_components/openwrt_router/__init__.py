@@ -47,7 +47,13 @@ from .api import (
     OpenWrtTimeoutError,
 )
 from .client_engine import async_get_client_stability, async_unload_client_stability
-from .const import CONF_PROTOCOL, DEFAULT_PROTOCOL, DOMAIN, PROTOCOL_HTTP
+from .const import (
+    CONF_PROTOCOL,
+    DEFAULT_PROTOCOL,
+    DOMAIN,
+    PROTOCOL_HTTP,
+    is_switch_entry,
+)
 from .coordinator import OpenWrtCoordinator
 from .fleet import (
     async_get_channel_plan_monitor,
@@ -503,7 +509,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         [
             e.entry_id
             for e in hass.config_entries.async_entries(DOMAIN)
-            if e.disabled_by is None and e.source != SOURCE_IGNORE
+            if e.disabled_by is None
+            and e.source != SOURCE_IGNORE
+            # a managed switch polls on its own schedule (1.54.0): adding
+            # one must not shift the routers' offsets
+            and not is_switch_entry(e)
         ],
         entry.entry_id,
         SCAN_INTERVAL_SECONDS,
@@ -1172,3 +1182,45 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
 
 
 # --- end Self-Healing ---
+
+
+# --- Managed SNMP switch (1.54.0, package 3) ---
+# The outermost wrappers: a switch entry (data["device_kind"] ==
+# "snmp_switch", const.is_switch_entry) goes to switch_setup.py and never
+# enters the router chain above (base setup, Security Center, Network
+# Diagnostics, WiFi RF, Traffic, Time Machine, Self-Healing). Router entries
+# go through that chain exactly as before. Wired like the wrappers above,
+# so none of their code changes.
+from . import switch_setup as _switch_setup
+
+_async_setup_entry_router = async_setup_entry
+_async_unload_entry_router = async_unload_entry
+_async_remove_entry_router = async_remove_entry
+
+
+@wraps(_async_setup_entry_router)
+async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
+    """Set up a switch entry on its own, a router entry through the chain."""
+    if is_switch_entry(entry):
+        return await _switch_setup.async_setup_switch_entry(hass, entry)
+    return await _async_setup_entry_router(hass, entry)
+
+
+@wraps(_async_unload_entry_router)
+async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
+    """Unload a switch entry on its own, a router entry through the chain."""
+    if is_switch_entry(entry):
+        return await _switch_setup.async_unload_switch_entry(hass, entry)
+    return await _async_unload_entry_router(hass, entry)
+
+
+@wraps(_async_remove_entry_router)
+async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> None:
+    """A removed switch has no router data to delete; routers as before."""
+    if is_switch_entry(entry):
+        await _switch_setup.async_remove_switch_entry(hass, entry)
+        return
+    await _async_remove_entry_router(hass, entry)
+
+
+# --- end managed SNMP switch ---
