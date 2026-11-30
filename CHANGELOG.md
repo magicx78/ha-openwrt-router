@@ -660,7 +660,7 @@ sobald der Core läuft). Neu: `heal_guard.py`; geändert: `button.py`, `switch.p
 - **Für Paket K:** der Audit-Präfix `self_healing.manual.` (Modul `self_healing`) wird von
   `heal_guard.py` beim ersten Eintrag registriert; die Konstanten stehen dort und sind mit den
   Präfix-Konstanten in `core_models.py` abzugleichen.
-- **Tests:** `tests/test_heal_guard_buttons_v1530.py` (102 Tests): die aufgezeichneten
+- **Tests:** `tests/test_heal_guard_buttons_v1530.py` (104 Tests): die aufgezeichneten
   Router-Aufrufe jedes Knopfes und Schalters sind die von main (1.52.3), ohne `hass`, mit Core
   und mit Core und Engine; Ablehnung für jeden der 19 Drücke mit einem Stellvertreter-Halter;
   Hold, geteilte Sperre, Freigabe bei Fehler, Zeitüberschreitung und Abbruch; Felder des
@@ -686,6 +686,13 @@ sobald der Core läuft). Neu: `heal_guard.py`; geändert: `button.py`, `switch.p
   fünf Router-Verhalten) ist auf main und hier gleich. Mutationsprüfung auf grünem Stand:
   82 Mutationen (die 42 angepasst, die neun Überlebenden des Reviewers neu ausgedrückt, seine
   übrigen und eine je neuer Regel), alle scheitern.
+- **Review 2 von PR #85:** der Audit-Eintrag eines Drucks liegt jetzt im Sicherheitsring des
+  Core (`security_relevant`). Im allgemeinen Ring hätten die Observe-Einträge von Self-Healing
+  (Paket K1) ihn verdrängen können, zuerst den Eintrag, wer „Neustart“ gedrückt hat. Die Marke
+  wählt nur den Ring: das Security Center und die anderen Module werten sie nicht aus, ein Druck
+  erzeugt keinen Befund, keinen Alarm und keine Benachrichtigung. Eine Ablehnung („Reparatur
+  läuft“) erreicht den Benutzer sofort; vorher wartete sie bis zu 2 s auf die Benutzersuche.
+  Zwei neue Tests (voller Ring mit 5000 Einträgen; Ablehnung unter 50 ms), ein geänderter.
 
 ## [1.52.3] - 2026-11-27
 

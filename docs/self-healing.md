@@ -2188,8 +2188,25 @@ nicht auf (Warnung wie bisher) und läuft daher nicht über den Wächter.
    Benutzersuche nach dem Aufruf rechtzeitig fertig wurde, sonst bleibt der Akteur
    unbestätigt (Benutzer- und Kontext-Kennung stehen trotzdem drin). Nie Adressen, Hostnamen, SSIDs,
    UCI-Abschnitte, Client-Namen oder Geheimnisse. `failed` heißt: der Aufruf warf, oder die api
-   meldete `False` (etwa `rc init` abgelehnt). Ohne `dedup_key`, also nie zusammengefasst; allgemeiner
-   Ring (Anteil des Moduls `self_healing`).
+   meldete `False` (etwa `rc init` abgelehnt). Ohne `dedup_key`, also nie zusammengefasst.
+   **DECIDED (Review 2 von PR #85): Sicherheitsring.** Der Eintrag wird mit
+   `security_relevant=True` geschrieben und liegt im Sicherheitsring des Core (500 Einträge,
+   je Modul höchstens 100, `SECURITY_MODULE_QUOTA`). Im allgemeinen Ring teilte er sich den
+   Anteil des Moduls `self_healing` (100 Einträge, `AUDIT_MODULE_SHARE`) mit den
+   Observe-Einträgen von Paket K1 (`self_healing.action_proposed` usw.); ein voller Ring hätte
+   den ältesten Eintrag des Moduls verdrängt, also zuerst den Eintrag, wer „Neustart“ gedrückt
+   hat. K1 schreibt in den Sicherheitsring nur EXECUTING und ROLLING_BACK, die es in 1.53.0 nicht
+   gibt. Geprüft, dass die Marke sonst nichts auslöst: sie wählt nur den Ring
+   (`CoreEvent.audit_ring`) und zählt `security_relevant_module_events` (nur ein Zähler in den
+   Statistiken des Audits, niemand liest ihn). Kein Zuhörer des Core wertet sie aus: das
+   Security Center (`_on_core_event`) entscheidet nur nach dem Typ (Drift, kritische Änderung,
+   Sicherung, Router vergessen, Traffic-Hinweis) und überspringt alles andere, ebenso Time
+   Machine, Configuration Manager, Netzwerkdiagnose und WiFi RF; das Logbuch zeigt jeden
+   Core-Eintrag gleich; keine Benachrichtigung und kein Repair-Eintrag hängt am Audit. Lesen
+   dürfen beide Ringe dieselben (Time Machine liest beide nur für Administratoren). Ein Druck
+   erzeugt also keinen Befund, keinen Alarm und keine Benachrichtigung. Ein Test füllt nach
+   einem Druck den Ring mit 5000 Einträgen `self_healing.action_proposed` des Moduls
+   `self_healing`; der Eintrag des Drucks bleibt.
 5. **Modul aus** (kein laufendes Engine-Objekt, Engine nicht geladen, Schalter in den
    Einstellungen aus, Engine geschlossen) oder Router der Engine unbekannt: keine Sperre, keine
    Ablehnung. **„Genau wie main“ heißt hier: dieselben Router-Aufrufe in derselben Reihenfolge,
@@ -2208,8 +2225,10 @@ Prüfung und Sperre sind synchron. Der Core wird nur benutzt, wenn er schon gela
 bricht sein Laden nie ab. Core und Akteur werden erst **nach** dem Aufruf bestimmt, die Sperre
 ist dann schon frei: die Kontext-Kennungen sind sofort da, nur die Benutzersuche
 (`hass.auth.async_get_user`, nur mit Core und nur mit Benutzer) darf warten, höchstens
-`AUDIT_LOOKUP_TIMEOUT_S` = 2 s. Nach einer Ablehnung oder einer Ausnahme gilt dasselbe; nach
-einem Abbruch wird nicht gesucht. Wird der Druck während der Suche abgebrochen, wird der
+`AUDIT_LOOKUP_TIMEOUT_S` = 2 s. Nach einer Ausnahme gilt dasselbe; nach einer Ablehnung und
+nach einem Abbruch wird nicht gesucht (Review 2 von PR #85: die Fehlermeldung „Reparatur
+läuft“ erreicht den Benutzer sofort statt bis zu 2 s später; der Eintrag nennt Benutzer- und
+Kontext-Kennung, `is_admin` bleibt unbestätigt). Wird der Druck während der Suche abgebrochen, wird der
 Eintrag trotzdem geschrieben (unbestätigter Akteur) und der Abbruch weitergegeben. Das Nachladen
 der Daten (`async_request_refresh`) läuft wie auf main nach dem Aufruf, außerhalb der Sperre.
 Ein Test hält fest, dass der Router-Aufruf mit nicht geladenem Core und mit hängender
@@ -2232,6 +2251,15 @@ angleichen, und Time Machine ordnet `self_healing.` noch keinem Reiter zu.
 **Stand heute:** gebaut und getestet (Paket K2). Nicht geprüft: in einer laufenden HA-Instanz
 (der Kontext kommt dort von `entity_service_call`, der `Entity.async_set_context` aufruft; am
 Quelltext von HA 2026.2 und 2026.11 gelesen), auf Routern.
+
+**Offen:**
+
+- „Unterbrochen“ erkennt der Wächter nur an der Marke `flags.interrupted` des Datensatzes
+  selbst. Prüft ein späteres Paket eine unterbrochene Aktion erneut, während es die Sperre
+  hält, laufen Drücke während dieser Prüfung durch.
+- Im Sicherheitsring teilen sich die Einträge der Drücke die 100 Plätze des Moduls
+  `self_healing` mit den Einträgen von K1 für EXECUTING und ROLLING_BACK, sobald die Engine
+  ausführt (ab 1.54.0); dann neu bewerten.
 
 ## 11. HTTP-API, Entitäten, Ereignisse, Dienste
 
@@ -2812,7 +2840,7 @@ Core mit dem Test-Anbieter und Attrappen der Versionen mit denselben Attributen)
 Paars nach einem echten Sprung der Wanduhr (Grenze oben in 7.2); eine Faktenquelle, die die
 Anbindung wirklich benutzt (gibt es noch nicht); Laufzeit des Vergleichs bei großen Archiven.
 
-- `tests/test_heal_guard_buttons_v1530.py` (Paket K2, 101 Tests): aufgezeichnete Router-Aufrufe
+- `tests/test_heal_guard_buttons_v1530.py` (Paket K2, 104 Tests): aufgezeichnete Router-Aufrufe
   jedes Knopfes und Schalters gleich denen von main (ohne `hass`, mit Core, mit Core und Engine,
   ohne Core mit Engine, Modul aus in vier Formen, Audit kaputt); Ablehnung je Knopf und Schalter
   (19 Fälle) mit Stellvertreter-Halter, kein Aufruf, ein Eintrag `refused_busy`; Hold blockiert
@@ -2829,7 +2857,9 @@ Anbindung wirklich benutzt (gibt es noch nicht); Laufzeit des Vergleichs bei gro
   eigene Sperre weg (nie eine fremde), ein späterer Druck sperrt wieder; Fehler im Wächter nach
   genommener Sperre gibt sie zurück und lehnt nie ab; Benutzer und Kontext für jeden der 19
   Drücke; jedes Nachladen nach der Freigabe; Engine ohne Core-Bindung nimmt keine Sperre und
-  erfindet keine Router-Kennung. Mutationsprüfung auf grünem Stand (CHANGELOG, Paket K2).
+  erfindet keine Router-Kennung. Nach Review 2: der Eintrag eines Drucks überlebt einen vollen
+  Ring mit 5000 Einträgen `self_healing.action_proposed` (Sicherheitsring, Datenschutz-Test
+  prüft den Ring); eine Ablehnung wartet nicht auf die Benutzersuche (unter 50 ms). Mutationsprüfung auf grünem Stand (CHANGELOG, Paket K2).
 
 Nicht geprüft: auf Routern (es gibt keinen Router-Aufruf), in einer laufenden HA-Instanz
 (die C1-Tests laufen mit einem nachgebildeten `hass`, dem echten Network-Intelligence-Motor
