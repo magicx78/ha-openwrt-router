@@ -16,7 +16,8 @@ ha-openwrt-router/
 │   ├── __init__.py             # async_setup_entry, async_unload_entry, runtime_data
 │   ├── manifest.json           # domain, version, codeowners (alphabetisch sortiert für hassfest)
 │   ├── const.py                # DOMAIN, Defaults, Konfig-Keys
-│   ├── api.py                  # ALLE Netzwerkaufrufe — OpenWrtAPI Klasse + SSH-Fallback
+│   ├── api.py                  # ALLE HTTP/SSH-Aufrufe — OpenWrtAPI Klasse + SSH-Fallback
+│   ├── snmp_api.py             # ALLE SNMP-Aufrufe — SNMP v2c Client (nur lesend) für den Managed Switch
 │   ├── coordinator.py          # OpenWrtCoordinator (DataUpdateCoordinator)
 │   ├── config_flow.py          # UI Setup Wizard
 │   ├── sensor.py               # Uptime, WAN Status, Client Count, RX/TX, etc.
@@ -82,7 +83,8 @@ ha-openwrt-router/
 ## Architektur — Eiserne Regeln
 
 ```
-api.py          ← ALLE HTTP-Calls. Nie woanders.
+api.py          ← ALLE HTTP/SSH-Calls. Nie woanders.
+snmp_api.py     ← ALLE SNMP-Calls. Nie woanders.
 coordinator.py  ← Polling (60s, adaptiv: 120s bei CPU-Last, 300s bei SSH-Fallback)
 sensor.py       ← Lesen aus coordinator.data — kein Netzwerk
 switch.py       ← Lesen + Schreiben über api.py — kein direktes HTTP
