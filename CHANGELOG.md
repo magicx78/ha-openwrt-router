@@ -60,6 +60,57 @@ keine geänderte unique_id, Dateiformat unverändert.
   wartet wieder eine Verzögerung, jeder Schnitt gezählt, nicht atomar: je ein Test scheitert;
   geladene Datei behalten: drei Tests scheitern.
 
+### Self-Healing in 1.53.0 (Überblick)
+
+**1.53.0 als Ganzes:** Self-Healing beobachtet nur und ändert nie etwas an einem Router; dazu
+kommen ein nur lesender Tab „Self-Healing“ im Panel, 13 nur lesende Entitäten bei sechs Routern
+(7 für die Flotte, dazu je Router ein Modus-Sensor), ein Bus-Ereignis für Vorschläge
+(`openwrt_router_remediation_event`, in 1.53.0 nur `proposed`) und ein Audit-Eintrag für jeden
+Druck auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN. Wo die Abschnitte
+der einzelnen Pakete unten „keine Entität“ oder „kein Bus-Ereignis“ sagen, beschreiben sie den
+Stand nach diesem Paket; K1 und K2 haben das später geändert.
+
+### Self-Healing, Paket L1 (Texte, bekannte Grenzen, kleine Härtung vor 1.53.0)
+
+Ergebnis des Sicherheits-Reviews vor 1.53.0. Kein neuer Router-Aufruf, keine neue Entität, keine
+geänderte unique_id, Dateiformat unverändert.
+
+- **Optionstext** `self_healing_enabled` (Englisch und Deutsch) sagt jetzt, was ausgeliefert
+  wird: nur beobachten, nie eine Änderung am Router, nur lesender Tab und nur lesende
+  Entitäten, Ereignis je neuer Empfehlung, Audit der Drücke auf vorhandene Knöpfe und Schalter.
+  Weg sind „der Tab folgt in einer späteren Version“ und „kein Home-Assistant-Dienst und keine
+  Entität“.
+- **Vorabprüfung** (`heal_preflight.py`, in 1.53.0 nicht geladen): liefert die Versionsliste
+  des Configuration Managers etwas anderes als eine Liste, ist der Fakt „Sicherungen“ unbekannt
+  (`versions_unreadable`) statt eines `TypeError`.
+- **Größe beim Lesen:** eine Datei `.storage/openwrt_router.self_healing` über 10 MB wird nicht
+  gelesen, sondern wie eine unlesbare Datei behandelt (`.bak`-Kopie, leerer Start, Pause und
+  Hold der Flotte für 24 h, Zähler `load_too_big`). Nur der Speicher von Self-Healing; der
+  gemeinsame Lader des Core und die anderen Module bleiben unverändert.
+- **README:** neuer Abschnitt „Self-Healing (1.53.0)“.
+
+#### Bekannte Grenzen
+
+- **Hold ohne Ende nicht aufhebbar:** 1.53.0 hat keinen Weg, einen Hold aufzuheben (keine
+  schreibende Route). Ein Hold ohne Ende entsteht nur aus einer Datei einer späteren,
+  ausführenden Version, etwa nach einem Downgrade. Die Wirkung ist nur Anzeige (Holds
+  blockieren keinen Knopf und keinen Schalter). Ausweg: Home Assistant stoppen,
+  `.storage/openwrt_router.self_healing` löschen, starten; verloren gehen die Datensätze von
+  Self-Healing, seine Einstellungen je Router, Zähler und Wartungsfenster, nicht das Audit-Log
+  und nicht der Modulschalter. Entwicklerdoku: `docs/self-healing.md`, Abschnitt 5.1.
+- **Audit der Drücke:** alle Drücke teilen sich im Sicherheitsring 100 Plätze. Schaltet eine
+  Automation das Gast-WLAN zweimal am Tag, ist der Eintrag, wer „Neustart“ gedrückt hat, nach
+  etwa 50 Tagen verdrängt. 1.54.0 gibt den Drücken einen eigenen Modulnamen; Neustart und
+  Dienste sollen dann von den WLAN-Schaltungen getrennt oder diese zusammengefasst werden
+  (Abschnitt 10.3).
+
+#### Tests
+
+- `tests/test_heal_l1_v1530.py` (26 Tests): Optionstext in drei Dateien (Aussagen,
+  keine überholten Versprechen, gleiche Schlüsselbäume, keine doppelten Schlüssel), keine
+  Laufzeit-Einbindung von `heal_preflight`, Versionsliste ohne Liste, Lesegrenze des Speichers
+  (über der Grenze nie gelesen, an der Grenze und bei unbekannter Größe gelesen, echte Datei).
+
 ### Self-Healing, Paket B (Grundlage, noch nicht verdrahtet)
 
 Erster Baustein von Phase 7 „Self-Healing“: Datenmodell mit Zustandsmaschine und Speicher. Für

@@ -109,6 +109,20 @@ Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zei
 
 ➡️ [Zur Time Machine](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/time-machine.md)
 
+### 🩹 Self-Healing (ab 1.53.0, nur beobachten)
+
+Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **In 1.53.0 ändert Self-Healing nie etwas an einem Router**: kein eigener Router-Aufruf, keine Reparatur, keine Freigabe, nichts geschieht von selbst.
+
+- **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Self-Healing für alle Router“, `self_healing_enabled`, standardmäßig an); jeder Router steht im Modus „Beobachten“.
+- **Panel-Tab „Self-Healing“** unter Enterprise, nur lesend: Übersicht, Router und Modus (mit Sperren), Datensätze mit Verlauf, Erklärung und „Was würde blockieren“, Einstellungen zur Anzeige. Kein Knopf, der etwas ändert; fehlt ein Wert, steht „unbekannt“.
+- **Entitäten, nur lesend**: sieben für die ganze Flotte (Modus, aktive, wartende, erfolgreiche und fehlgeschlagene Reparaturen, letztes Ergebnis, „Auto-Heal aktiv“) und je Router ein Diagnose-Sensor „Self-Healing-Modus“. Ausschalten entfernt sie.
+- **Ereignis** `openwrt_router_remediation_event` für jeden neuen Vorschlag, dazu Einträge im Audit-Log.
+- **Vorhandene Knöpfe und Schalter** (Neustart, Dienste, WLAN) arbeiten wie bisher; jeder Druck wird im Audit-Log festgehalten, auch mit ausgeschaltetem Self-Healing.
+- **Datenschutz**: gespeichert werden nur Kennungen und Ursachen-Codes, keine MAC, keine IP, kein Hostname; die Einträge sehen nur Administratoren.
+- **Grenzen**: noch nicht an echten Routern und nicht in einer echten Instanz geprüft. Reparaturen mit Freigabe sind für eine spätere Version geplant.
+
+➡️ [Zu Self-Healing](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/self-healing.md)
+
 ## `03 /` Installation
 
 **Voraussetzungen**
