@@ -17,10 +17,23 @@ Variants:
     25-26 SFP ``port N: Gigabit Fiber``, 27 ``Vlan-interface1`` (ifType 136).
     Measured on the real switch (plan, last section): sysName, sysDescr,
     sysObjectID, ifNumber 27, ifName.1, Counter64 ifHCInOctets,
-    ifSpeed.1 = ifHighSpeed.1 = 0 on an up port, dot1dBaseBridgeAddress
-    present. MODELLED, not measured: the names and types of interfaces 25-27,
-    which ports are up, the counter values, the MAC value, ifSpeed 0 on every
-    port. No dot1dTpFdb / dot1qTpFdb (GET answers noSuchObject).
+    dot1dBaseBridgeAddress present. MODELLED, not measured: the names and
+    types of interfaces 25-27, which ports are up, the counter values, the MAC
+    value, ifSpeed/ifHighSpeed 0 on every interface (on the real switch only
+    down ports report 0, see ``tl_sg3424_measured``). No dot1dTpFdb /
+    dot1qTpFdb (GET answers noSuchObject).
+``tl_sg3424_measured`` (added in package 2)
+    The interface layout and speeds measured read-only on 2026-11-30: ports
+    1-24 (ifType 6) plus three non-port interfaces with ifIndex 52800, 52801
+    and 52804. Up at 1000 Mbit: ports 2, 4, 10, 11; up at 100 Mbit: ports 8,
+    9, 14 (ifHighSpeed 1000/100, ifSpeed 1e9/1e8); every down port 0/0. The
+    non-port interfaces are up with ifHighSpeed 0, one with ifSpeed 1e7.
+    Measured as well (fix round of PR #95): 52800 "AUX" (ifType 23),
+    52801 "Loopback" (ifType 24), 52804 "Vlan-interface10" (ifType 6!,
+    ifSpeed 1e7, same ifPhysAddress as the ports); ifConnectorPresent
+    (ifXTable .17) is 1 on ports 1-24 and 2 on the three non-ports; every
+    interface has Counter64 ifHCIn/OutOctets, 0 on the non-ports; ifAlias is
+    empty. MODELLED: counters of the ports, MACs, which non-port is up.
 ``no_ifx``
     Same, but without ifXTable: only 32-bit counters.
 ``slow``
@@ -58,7 +71,15 @@ from pysnmp.proto.api import v2c
 HOST = "127.0.0.1"
 KIT_COMMUNITY = "kit-Secret-c0mmunity"
 
-VARIANTS = ("tl_sg3424", "no_ifx", "slow", "garbage", "loop", "backwards")
+VARIANTS = (
+    "tl_sg3424",
+    "tl_sg3424_measured",
+    "no_ifx",
+    "slow",
+    "garbage",
+    "loop",
+    "backwards",
+)
 
 GARBAGE_MODES = (
     "malformed",  # bytes that are no BER at all
@@ -93,6 +114,15 @@ DOT1Q_TP_FDB_PORT = "1.3.6.1.2.1.17.7.1.2.2.1.2"
 
 BRIDGE_MAC = bytes.fromhex("c04a00a1b2c3")  # modelled; real prefix c0:4a:00
 UP_PORTS = frozenset({1, 2, 5, 9, 17, 24})  # modelled; port 1 faces the gateway
+# Measured 2026-11-30 (read-only): speed in Mbit/s of the up ports.
+MEASURED_UP_SPEEDS = {2: 1000, 4: 1000, 10: 1000, 11: 1000, 8: 100, 9: 100, 14: 100}
+MEASURED_NON_PORTS = (52800, 52801, 52804)
+# Measured: (ifIndex, ifName/ifDescr, ifType, ifSpeed bit/s) of the non-ports.
+MEASURED_NON_PORT_ROWS = (
+    (52800, "AUX", 23, 0),
+    (52801, "Loopback", 24, 0),
+    (52804, "Vlan-interface10", 6, 10_000_000),
+)
 
 
 def _oid_tuple(oid: str) -> tuple[int, ...]:
@@ -116,24 +146,42 @@ def build_oid_table(
     put(f"{SYS}.4.0", v2c.OctetString(b"www.tp-link.com"))
     put(f"{SYS}.5.0", v2c.OctetString(b"TL-SG3424"))
     put(f"{SYS}.6.0", v2c.OctetString(b"SHENZHEN"))
-    put(IF_NUMBER, v2c.Integer(interfaces))
+    count = 27 if variant == "tl_sg3424_measured" else interfaces
+    put(IF_NUMBER, v2c.Integer(count))
 
-    for idx in range(1, interfaces + 1):
-        if idx <= 24 or interfaces != 27:
-            name, if_type = f"port {idx}: Gigabit Copper", 6
-        elif idx <= 26:
-            name, if_type = f"port {idx}: Gigabit Fiber", 6
-        else:
-            name, if_type = "Vlan-interface1", 136
-        up = idx in UP_PORTS
+    # (ifIndex, name, ifType, up, ifSpeed bit/s, ifHighSpeed Mbit/s)
+    rows: list[tuple[int, str, int, bool, int, int]] = []
+    if variant == "tl_sg3424_measured":
+        for idx in range(1, 25):
+            mbps = MEASURED_UP_SPEEDS.get(idx, 0)
+            rows.append(
+                (idx, f"port {idx}: Gigabit Copper", 6, mbps > 0, mbps * 10**6, mbps)
+            )
+        for idx, name, if_type, speed in MEASURED_NON_PORT_ROWS:
+            rows.append((idx, name, if_type, True, speed, 0))
+    else:
+        for idx in range(1, interfaces + 1):
+            if idx <= 24 or interfaces != 27:
+                name, if_type = f"port {idx}: Gigabit Copper", 6
+            elif idx <= 26:
+                name, if_type = f"port {idx}: Gigabit Fiber", 6
+            else:
+                name, if_type = "Vlan-interface1", 136
+            rows.append((idx, name, if_type, idx in UP_PORTS, 0, 0))
+
+    measured = variant == "tl_sg3424_measured"
+    for idx, name, if_type, up, if_speed, high_speed in rows:
         hc_in = 5_000_000_000 + idx * 1_234_567 if up else idx
         hc_out = 7_000_000_000 + idx * 7_654_321 if up else 2 * idx
+        non_port = measured and idx in MEASURED_NON_PORTS
+        if non_port:
+            hc_in = hc_out = 0
         mac = BRIDGE_MAC if idx == 1 else BRIDGE_MAC[:5] + bytes([idx % 256])
         put(f"{IF_ENTRY}.1.{idx}", v2c.Integer(idx))
         put(f"{IF_ENTRY}.2.{idx}", v2c.OctetString(name.encode()))
         put(f"{IF_ENTRY}.3.{idx}", v2c.Integer(if_type))
         put(f"{IF_ENTRY}.4.{idx}", v2c.Integer(1500))
-        put(f"{IF_ENTRY}.5.{idx}", v2c.Gauge32(0))  # measured: 0 on an up port
+        put(f"{IF_ENTRY}.5.{idx}", v2c.Gauge32(if_speed))
         put(f"{IF_ENTRY}.6.{idx}", v2c.OctetString(mac))
         put(f"{IF_ENTRY}.7.{idx}", v2c.Integer(1))
         put(f"{IF_ENTRY}.8.{idx}", v2c.Integer(1 if up else 2))
@@ -149,7 +197,9 @@ def build_oid_table(
             if idx not in hc_missing:
                 put(f"{IFX_ENTRY}.6.{idx}", v2c.Counter64(hc_in))
                 put(f"{IFX_ENTRY}.10.{idx}", v2c.Counter64(hc_out))
-            put(f"{IFX_ENTRY}.15.{idx}", v2c.Gauge32(0))  # measured: 0
+            put(f"{IFX_ENTRY}.15.{idx}", v2c.Gauge32(high_speed))
+            if measured:  # ifConnectorPresent: true(1) / false(2)
+                put(f"{IFX_ENTRY}.17.{idx}", v2c.Integer(2 if non_port else 1))
             put(f"{IFX_ENTRY}.18.{idx}", v2c.OctetString(b""))
 
     put(DOT1D_BASE_BRIDGE_ADDRESS, v2c.OctetString(BRIDGE_MAC))
@@ -243,6 +293,19 @@ class SimulatedSwitch:
     def pdus(self) -> list[str]:
         """PDU types received, in order."""
         return [req.pdu for req in self.requests]
+
+    def put(self, oid: str | tuple[int, ...], value: Any) -> None:
+        """Set or add one object (keeps the walk order). Added in package 2."""
+        key = _oid_tuple(oid) if isinstance(oid, str) else tuple(oid)
+        self.table[key] = value
+        self.table = dict(sorted(self.table.items()))
+        self._keys = list(self.table)
+
+    def remove(self, oid: str | tuple[int, ...]) -> None:
+        """Drop one object if present. Added in the fix round of PR #95."""
+        key = _oid_tuple(oid) if isinstance(oid, str) else tuple(oid)
+        self.table.pop(key, None)
+        self._keys = list(self.table)
 
     def answered_varbinds(self) -> int:
         """Total number of varbinds the kit put into answers."""

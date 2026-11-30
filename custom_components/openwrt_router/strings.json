@@ -49,12 +49,62 @@
           "time_machine_clients": "Separate switch, one for the whole fleet, off by default; only works while the Time Machine is on and Client Stability runs. Records which client was connected when, to which router and band, roaming and disconnects, for 14 days. Clients are stored only as pseudonyms (tmc_…), never with MAC, IP address, host name or SSID; at most 200 marks per client and day. Only administrators see client histories; the current host name is shown to them while Client Stability still knows the client. Switching this off deletes all stored client histories.",
           "self_healing_enabled": "One switch for the whole fleet: switching it here switches it for every router. On by default. Observes only. Records and analyses the root incidents of Network Intelligence and shows recommendations. This version never changes a router: no router call of its own, no repair, nothing happens by itself. It adds a read-only Self-Healing tab in the panel (its data also readable through the panel's API), read-only entities (seven for the whole fleet and one mode sensor per router) and an event for each new recommendation. Records keep router ids, incident ids and cause codes only, never MAC addresses, IP addresses, host names or client names, in a store of their own (at most 500 records, 1 MB). Only administrators see the records; other users see counts only, and only while the panel is open to all users. Presses of the existing buttons and switches for reboot, services and Wi-Fi are written to the audit log, also with this switch off; while a repair runs they would be refused, but this version never starts one. Switching it off stops the module and removes its entities; the stored records stay."
         }
+      },
+      "switch": {
+        "title": "Poll interval",
+        "data": {
+          "scan_interval": "Poll interval (seconds)"
+        },
+        "description": "15 to 300 seconds, default 30. While the switch has only 32-bit traffic counters it is polled at least every 25 seconds, so rates stay provable."
+      },
+      "connection": {
+        "title": "Change switch connection",
+        "description": "Change host, UDP port or community. The new address must reach the same switch: if it answers as another device, or no longer reports the identity stored for it, the change is refused. Leave the community empty to keep the stored one.",
+        "data": {
+          "host": "Host / IP address",
+          "port": "UDP port",
+          "community": "New community (optional)"
+        },
+        "data_description": {
+          "host": "Host name or IP address of the switch",
+          "port": "SNMP UDP port, usually 161",
+          "community": "Empty: keep the stored community"
+        }
+      },
+      "switch_menu": {
+        "title": "Switch options",
+        "description": "What do you want to change?",
+        "menu_options": {
+          "switch": "Poll interval",
+          "connection": "Change connection"
+        }
       }
+    },
+    "error": {
+      "snmp_no_answer": "The switch did not answer. SNMP v2c cannot tell the three possible causes apart: the switch is not reachable at this address and port, SNMP is switched off on the switch, or the community is wrong (a switch silently ignores a wrong community). Check all three.",
+      "snmp_bad_community": "The community must have 1 to 255 characters.",
+      "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
+      "invalid_host": "Invalid host address. Use a valid IP or hostname.",
+      "unknown": "An unexpected error occurred. Check the Home Assistant logs for details."
+    },
+    "abort": {
+      "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
+      "connection_changed": "The switch connection was changed; the switch is being reloaded."
     }
   },
   "config": {
     "step": {
       "user": {
+        "title": "Add a device",
+        "description": "What do you want to add?",
+        "data": {
+          "device_kind": "Device"
+        },
+        "data_description": {
+          "device_kind": "An OpenWrt router (ubus/rpcd) or a managed switch that answers SNMP v2c (read-only)."
+        }
+      },
+      "router": {
         "title": "Connect to OpenWrt Router",
         "description": "Enter the connection details for your OpenWrt router. The router must have rpcd and uhttpd running.",
         "data": {
@@ -71,6 +121,24 @@
           "username": "rpcd username, usually 'root'",
           "password": "Router password"
         }
+      },
+      "snmp_switch": {
+        "title": "Connect to a managed switch",
+        "description": "The switch is only read, never changed (SNMP v2c, read-only). SNMP must be switched on on the switch. Adding a switch creates no entities yet; they follow in a later version.",
+        "data": {
+          "host": "Host / IP address",
+          "port": "UDP port",
+          "community": "Community"
+        },
+        "data_description": {
+          "host": "Host name or IP address of the switch (e.g. 10.10.10.10)",
+          "port": "SNMP UDP port, usually 161",
+          "community": "SNMP v2c community (read-only community of the switch). It is stored like a password and never shown again."
+        }
+      },
+      "snmp_switch_confirm": {
+        "title": "Switch found: {host}",
+        "description": "**Name:** {name}{model}\n**Description:** {description}\n**Interfaces:** {interfaces}\n**Traffic counters:** {counters} bit\n\nConfirm to add the switch."
       },
       "checklist": {
         "title": "Check Router Configuration — {host}",
@@ -109,11 +177,16 @@
       "acl_deploy_no_change": "The ACL file was written, but the permissions did not change after re-checking. rpcd may not have finished restarting or required packages are missing — see the install commands above, then try again.",
       "acl_already_current": "The ACL file on the router is already up to date — the missing permissions have another cause (missing packages or a pending rpcd restart). See the install commands above.",
       "acl_tiered_kept": "The router has a newer, tiered access list (ACL). It was kept; the old automatic ACL was not written over it. Rights for new features are granted through the core's ACL offer.",
-      "acl_check_transient": "The router could not be reached to check its access list (ACL). Nothing was changed; try again when the router is reachable."
+      "acl_check_transient": "The router could not be reached to check its access list (ACL). Nothing was changed; try again when the router is reachable.",
+      "snmp_no_answer": "The switch did not answer. SNMP v2c cannot tell the three possible causes apart: the switch is not reachable at this address and port, SNMP is switched off on the switch, or the community is wrong (a switch silently ignores a wrong community). Check all three.",
+      "snmp_bad_community": "The community must have 1 to 255 characters.",
+      "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead."
     },
     "abort": {
       "already_configured": "This router is already configured.",
-      "reauth_successful": "Re-authentication was successful."
+      "reauth_successful": "Re-authentication was successful.",
+      "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
+      "switch_reauth_not_supported": "A switch has no re-authentication. Change its community in the switch options (\"Change connection\")."
     }
   },
   "entity": {
@@ -589,6 +662,12 @@
       "options": {
         "compact": "Compact (default)",
         "standard": "Standard (deeper history)"
+      }
+    },
+    "device_kind": {
+      "options": {
+        "router": "OpenWrt router",
+        "snmp_switch": "Managed switch (SNMP v2c, read-only)"
       }
     }
   },

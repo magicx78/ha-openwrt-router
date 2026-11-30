@@ -44,6 +44,11 @@ gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
 - **Offen:** ein Symbol oder Text neben Statusfarben für farbenblinde Nutzer; `--x-high`,
   `--x-mint`, `--x-lilac` und die Flächenwerte als Vorschlag für owl-brand 1.1.
 
+### Switch (in Arbeit, noch nicht nutzbar)
+
+- Beim Hinzufügen fragt die Integration jetzt zuerst, ob ein OpenWrt-Router oder ein verwalteter Switch (SNMP v2c, nur lesend) hinzukommt; der Router-Dialog ist unverändert. Ein hinzugefügter Switch legt **noch keine Entitäten** an und erscheint noch nicht in der Topologie (folgt in späteren Paketen); an Routern ändert sich nichts.
+- In den Optionen eines Switches: Abfrage-Intervall und „Verbindung ändern“ (Adresse, Port, Community; nur zum selben Gerät). Router bekommen dadurch keinen neuen Menüpunkt.
+
 ### Abhängigkeiten
 
 - Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).

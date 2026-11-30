@@ -526,13 +526,49 @@ async def test_poll_stays_under_varbind_cap() -> None:
             assert result.incomplete_columns == ()
             assert all(len(rows) == 27 for rows in result.if_table.values())
 
-    # A 60-port switch does not fit: the poll stops at the cap and says so.
-    async with running_switch(interfaces=60) as kit:
+
+@pytest.mark.parametrize("static", [True, False])
+async def test_48_port_switch_is_not_cut_off(static: bool) -> None:
+    """The budget follows the column lists: 48 ports fit in both polls."""
+    async with running_switch(interfaces=48) as kit:
         client = _client(kit)
-        result = await client.async_poll()
-        assert kit.answered_varbinds() <= MAX_VARBINDS_PER_POLL
-        assert result.truncated
-        assert result.incomplete_columns
+        await client.async_poll()  # learn the counter width first
+        kit.requests.clear()
+        result = await client.async_poll(static=static)
+        answered = kit.answered_varbinds()
+    limit = snmp_api.STATIC_POLL_BUDGET if static else snmp_api.COUNTER_POLL_BUDGET
+    assert answered == result.varbinds <= limit
+    assert not result.truncated
+    assert result.incomplete_columns == ()
+    assert set(result.stop_reasons.values()) == {"end"}
+    for column in (*result.if_table.values(), *result.if_x_table.values()):
+        assert column == {} or set(column) == set(range(1, 49))
+    assert all(len(req.oids) <= MAX_VARBINDS_PER_REQUEST for req in kit.requests)
+    if not static:
+        assert result.octet_width == dict.fromkeys(range(1, 49), 64)
+
+
+@pytest.mark.parametrize("static", [True, False])
+async def test_80_port_switch_hits_the_row_cap_not_the_budget(static: bool) -> None:
+    """More rows than the row cap: truncated, every column says "row_cap"."""
+    async with running_switch(interfaces=80) as kit:
+        client = _client(kit)
+        result = await client.async_poll(static=static)
+        answered = kit.answered_varbinds()
+    limit = snmp_api.STATIC_POLL_BUDGET if static else snmp_api.COUNTER_POLL_BUDGET
+    assert answered == result.varbinds <= limit
+    assert result.truncated
+    cut = [name for name, reason in result.stop_reasons.items() if reason != "end"]
+    assert cut and set(result.incomplete_columns) == set(cut)
+    # ifAlias etc. exist on every row in the kit; ifConnectorPresent does not
+    # exist on this variant, so that column ends cleanly with no rows.
+    for name, reason in result.stop_reasons.items():
+        table = result.if_table if name in IF_TABLE_COLUMNS else result.if_x_table
+        if reason == "end":
+            assert table.get(name, {}) == {}
+        else:
+            assert reason == "row_cap", (name, reason)
+            assert set(table[name]) == set(range(1, MAX_ROWS_PER_TABLE + 1))
 
 
 async def test_poll_shapes() -> None:
@@ -550,7 +586,13 @@ async def test_poll_shapes() -> None:
         "ifSpeed",
         "ifPhysAddress",
     }
-    assert set(static.if_x_table) == {"ifName", "ifHighSpeed", "ifAlias"}
+    assert set(static.if_x_table) == {
+        "ifName",
+        "ifHighSpeed",
+        "ifConnectorPresent",
+        "ifAlias",
+    }
+    assert static.if_x_table["ifConnectorPresent"] == {}  # not in this variant
     assert static.if_table["ifType"][27].value == 136
     assert static.if_table["ifSpeed"][1].value == 0  # measured on the device
     assert static.if_x_table["ifName"][1].text() == "port 1: Gigabit Copper"
@@ -758,5 +800,14 @@ async def test_poll_detects_counter_width_without_test_connection() -> None:
 
 def test_module_constants() -> None:
     assert snmp_api.MAX_ROWS_PER_TABLE == 64
-    assert snmp_api.MAX_VARBINDS_PER_POLL == 256
+    n_static = len(snmp_api.STATIC_IF_COLUMNS) + len(snmp_api.STATIC_IF_X_COLUMNS)
+    assert snmp_api.STATIC_POLL_BUDGET == n_static * 65 + len(snmp_api.STATIC_SCALARS)
+    assert snmp_api.STATIC_POLL_BUDGET == 8 * 65 + 6
+    assert snmp_api.COUNTER_POLL_BUDGET == 10 * 65 + 2
+    assert snmp_api.MAX_VARBINDS_PER_POLL == snmp_api.COUNTER_POLL_BUDGET
+    assert snmp_api.MAX_VARBINDS_PER_REQUEST == 32
+    assert "ifConnectorPresent" in snmp_api.STATIC_IF_X_COLUMNS
+    assert snmp_api.IF_X_TABLE_COLUMNS["ifConnectorPresent"] == (
+        "1.3.6.1.2.1.31.1.1.1.17"
+    )
     assert snmp_api.MAX_REPLY_BYTES == 16_384
