@@ -23,9 +23,12 @@ Design
   unreachable" ends the call at once as ``SnmpTimeoutError``. A late reply to
   a timed-out request reaches a closed socket.
 * Requests run strictly one after another per client (``asyncio.Lock``).
-* Hard caps: at most ``MAX_ROWS_PER_TABLE`` rows per column/walk,
-  ``MAX_VARBINDS_PER_POLL`` varbinds received per poll, and
-  ``MAX_VARBINDS_PER_REQUEST`` varbinds per request. A walk stops when it
+* Hard caps: at most ``MAX_ROWS_PER_TABLE`` rows per column/walk (the guard
+  against an endless or huge table), a per-poll varbind budget computed from
+  the poll's column lists (``poll_budget``: columns x (rows + 1 spare) +
+  scalars, so the row cap and never the budget ends a walk on a big switch;
+  at most ``MAX_VARBINDS_PER_POLL``), and ``MAX_VARBINDS_PER_REQUEST``
+  varbinds per request. A walk stops when it
   leaves its base OID or reaches endOfMibView (complete), or when it does not
   advance, hits the row cap or the poll budget (incomplete, reported).
 * Numeric OIDs only, no MIB lookup.
@@ -64,8 +67,10 @@ _LOGGER = logging.getLogger(__name__)
 # --- limits -----------------------------------------------------------------
 
 MAX_ROWS_PER_TABLE: Final = 64
-MAX_VARBINDS_PER_POLL: Final = 256
 MAX_VARBINDS_PER_REQUEST: Final = 32
+# A walk reads up to MAX_ROWS_PER_TABLE rows plus one spare row (to tell
+# "exactly 64" from "cut off"), so one column costs at most this many varbinds.
+VARBINDS_PER_COLUMN: Final = MAX_ROWS_PER_TABLE + 1
 MAX_REPLY_BYTES: Final = 16_384
 MAX_OCTETS: Final = 1_024
 MAX_OID_LENGTH: Final = 128
@@ -112,14 +117,25 @@ IF_X_TABLE_COLUMNS: Final[dict[str, str]] = {
     "ifHCInOctets": "1.3.6.1.2.1.31.1.1.1.6",
     "ifHCOutOctets": "1.3.6.1.2.1.31.1.1.1.10",
     "ifHighSpeed": "1.3.6.1.2.1.31.1.1.1.15",
+    "ifConnectorPresent": "1.3.6.1.2.1.31.1.1.1.17",
     "ifAlias": "1.3.6.1.2.1.31.1.1.1.18",
 }
 
-# Static poll (every ~10 min): names, types, speeds, MACs.
+# Static poll (every ~10 min): names, types, speeds, MACs, connector flag.
+STATIC_SCALARS: Final = (
+    *SYSTEM_OIDS.values(),
+    IF_NUMBER_OID,
+    DOT1D_BASE_BRIDGE_ADDRESS_OID,
+)
 STATIC_IF_COLUMNS: Final = ("ifDescr", "ifType", "ifSpeed", "ifPhysAddress")
-STATIC_IF_X_COLUMNS: Final = ("ifName", "ifHighSpeed", "ifAlias")
-# Counter poll (every ~30 s): state and counters. ifLastChange and
-# ifCounterDiscontinuityTime would not fit: 10 columns x 27 rows > 256.
+STATIC_IF_X_COLUMNS: Final = (
+    "ifName",
+    "ifHighSpeed",
+    "ifConnectorPresent",
+    "ifAlias",
+)
+# Counter poll (every ~30 s): state and counters.
+COUNTER_SCALARS: Final = (SYSTEM_OIDS["sysUpTime"],)
 COUNTER_IF_COLUMNS: Final = (
     "ifAdminStatus",
     "ifOperStatus",
@@ -130,6 +146,26 @@ COUNTER_IF_COLUMNS: Final = (
 )
 OCTETS_32: Final = ("ifInOctets", "ifOutOctets")
 OCTETS_64: Final = ("ifHCInOctets", "ifHCOutOctets")
+
+
+def poll_budget(columns: int, scalars: int) -> int:
+    """Varbinds one poll may receive: every column read to the row cap."""
+    return columns * VARBINDS_PER_COLUMN + scalars
+
+
+# Static: 8 columns, 6 scalars -> 526.
+STATIC_POLL_BUDGET: Final = poll_budget(
+    len(STATIC_IF_COLUMNS) + len(STATIC_IF_X_COLUMNS), len(STATIC_SCALARS)
+)
+# Counter: 6 state/error columns plus the 64-bit AND the 32-bit octet pair
+# (walked on a 32-bit switch, or fetched per interface by GET when a 64-bit
+# switch lacks them on some interfaces), sysUpTime and the one-row probe for
+# 64-bit counters -> 10 columns, 2 scalars -> 652.
+COUNTER_POLL_BUDGET: Final = poll_budget(
+    len(COUNTER_IF_COLUMNS) + len(OCTETS_64) + len(OCTETS_32),
+    len(COUNTER_SCALARS) + 1,
+)
+MAX_VARBINDS_PER_POLL: Final = max(STATIC_POLL_BUDGET, COUNTER_POLL_BUDGET)
 
 # --- errors -------------------------------------------------------------------
 
@@ -287,6 +323,9 @@ class SnmpPollResult:
     requests: int
     truncated: bool
     duration: float
+    # column name -> walk stop reason ("end", "row_cap", "not_advancing",
+    # "budget"); added in package 2, every walked column is present.
+    stop_reasons: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -618,24 +657,24 @@ class SnmpSwitchClient:
         return info
 
     async def async_poll(self, *, static: bool = False) -> SnmpPollResult:
-        """One poll, at most ``MAX_VARBINDS_PER_POLL`` varbinds received.
+        """One poll, at most ``STATIC_POLL_BUDGET`` / ``COUNTER_POLL_BUDGET``
+        varbinds received.
 
         ``static=False`` (every ~30 s): sysUpTime, admin/oper state, error and
         discard counters, octet counters (64-bit when the switch has them,
         detected once and remembered, with a per-interface 32-bit fallback).
         ``static=True`` (every ~10 min): system group, ifNumber,
         dot1dBaseBridgeAddress, ifDescr/ifType/ifSpeed/ifPhysAddress,
-        ifName/ifHighSpeed/ifAlias.
+        ifName/ifHighSpeed/ifConnectorPresent/ifAlias.
         """
         started = time.monotonic()
-        budget = _Budget()
+        budget = _Budget(STATIC_POLL_BUDGET if static else COUNTER_POLL_BUDGET)
         if static:
-            scalars = [*SYSTEM_OIDS.values(), IF_NUMBER_OID]
-            scalars.append(DOT1D_BASE_BRIDGE_ADDRESS_OID)
+            scalars = list(STATIC_SCALARS)
             if_cols: tuple[str, ...] = STATIC_IF_COLUMNS
             ifx_cols: tuple[str, ...] = STATIC_IF_X_COLUMNS
         else:
-            scalars = [SYSTEM_OIDS["sysUpTime"]]
+            scalars = list(COUNTER_SCALARS)
             if_cols = COUNTER_IF_COLUMNS
             ifx_cols = ()
 
@@ -658,7 +697,9 @@ class SnmpSwitchClient:
         if_table: dict[str, dict[int, SnmpValue]] = {}
         if_x_table: dict[str, dict[int, SnmpValue]] = {}
         incomplete: list[str] = []
+        stops: dict[str, str] = {}
         for name, col in zip(names, columns, strict=True):
+            stops[name] = col.stop or STOP_END
             if col.stop != STOP_END:
                 incomplete.append(name)
             table = if_table if name in IF_TABLE_COLUMNS else if_x_table
@@ -693,6 +734,7 @@ class SnmpSwitchClient:
             requests=budget.requests,
             truncated=budget.truncated or bool(incomplete),
             duration=time.monotonic() - started,
+            stop_reasons=stops,
         )
         _LOGGER.debug(
             "SNMP %s: %s poll, %d requests, %d varbinds, incomplete=%s, %.3f s",
