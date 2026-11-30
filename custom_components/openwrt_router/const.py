@@ -118,6 +118,17 @@ OPTION_SWITCH_SCAN_INTERVAL = "scan_interval"
 DEFAULT_SWITCH_SCAN_INTERVAL = 30
 SWITCH_SCAN_INTERVAL_MIN = 15
 SWITCH_SCAN_INTERVAL_MAX = 300
+# Port options of a switch entry (package 5b, contract 7.2): router config
+# entry_id -> switch ifIndex the router is plugged into (absent = unknown),
+# and the gateway port name the switch hangs on (absent = unknown).
+OPTION_SWITCH_PORT_MAP = "switch_port_map"
+OPTION_SWITCH_GATEWAY_PORT = "switch_gateway_port"
+# Choice value "unknown" in the port dialog; never stored.
+SWITCH_PORT_UNKNOWN = "unknown"
+# Attribute of a switch entry's runtime data that holds its coordinator
+# (equals switch_coordinator.RUNTIME_ATTR; a test pins that). Read without
+# importing the SNMP stack.
+SWITCH_RUNTIME_ATTR = "switch_coordinator"
 
 
 def is_switch_entry(entry: object) -> bool:
@@ -442,6 +453,10 @@ ERROR_SNMP_OTHER_DEVICE = "snmp_other_device"
 # Own abort reasons, so no switch text says "router".
 ABORT_SWITCH_ALREADY_CONFIGURED = "switch_already_configured"
 ABORT_SWITCH_REAUTH = "switch_reauth_not_supported"
+# Port dialog of a switch (package 5b): no port list while the switch entry
+# is not loaded; a typed gateway port name that is no port name.
+ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"
+ERROR_SWITCH_GATEWAY_PORT = "invalid_gateway_port"
 
 CLIENT_KEY_CONNECTED_SINCE = "connected_since"
 CLIENT_KEY_DHCP_EXPIRES = "dhcp_expires"

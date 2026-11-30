@@ -291,6 +291,20 @@ def _parse_switch(raw: Any) -> _Switch | None:
     )
 
 
+def switch_identity(snapshot: Any) -> tuple[frozenset[str], str | None]:
+    """MACs (bridge MAC and port MACs, normalised) and host of a snapshot.
+
+    ``topology_mesh`` uses them to keep the switch itself out of the client
+    list (contract 7.8): the switch is a node, never a client.
+    """
+    snap = _mapping(snapshot)
+    macs = _port_macs(snap.get("ports"))
+    bridge = _mac(_mapping(snap.get("device")).get("bridge_mac"))
+    if bridge:
+        macs.add(bridge)
+    return frozenset(macs), _str(snap.get("host"))
+
+
 def _parse_switches(raw: Any, gateway_id: str | None) -> list[_Switch]:
     switches: dict[str, _Switch] = {}
     for item in raw if isinstance(raw, (list, tuple)) else []:

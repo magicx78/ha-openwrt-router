@@ -42,6 +42,7 @@ from .api import (
 )
 from .const import (
     ABORT_SWITCH_ALREADY_CONFIGURED,
+    ABORT_SWITCH_PORTS_UNKNOWN,
     ABORT_SWITCH_REAUTH,
     CONF_COMMUNITY,
     CONF_DEVICE_KIND,
@@ -79,6 +80,7 @@ from .const import (
     ERROR_SNMP_BAD_COMMUNITY,
     ERROR_SNMP_NO_ANSWER,
     ERROR_SNMP_OTHER_DEVICE,
+    ERROR_SWITCH_GATEWAY_PORT,
     ERROR_TIMEOUT,
     ERROR_UNKNOWN,
     OPT_EXTENDED_WIFI_PREEXISTING,
@@ -86,6 +88,8 @@ from .const import (
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
     OPTION_SELF_HEALING_ENABLED,
+    OPTION_SWITCH_GATEWAY_PORT,
+    OPTION_SWITCH_PORT_MAP,
     OPTION_SWITCH_SCAN_INTERVAL,
     OPTION_TIME_MACHINE_CLIENTS,
     OPTION_TIME_MACHINE_ENABLED,
@@ -93,6 +97,8 @@ from .const import (
     PROTOCOL_HTTPS,
     PROTOCOL_HTTPS_INSECURE,
     SNMP_VERSION_2C,
+    SWITCH_PORT_UNKNOWN,
+    SWITCH_RUNTIME_ATTR,
     SWITCH_SCAN_INTERVAL_MAX,
     SWITCH_SCAN_INTERVAL_MIN,
     is_switch_entry,
@@ -542,6 +548,93 @@ def _switch_error_field(error: str) -> str:
     return CONF_COMMUNITY if error == ERROR_SNMP_BAD_COMMUNITY else "base"
 
 
+# --- port dialog of a switch (package 5b, contract 7.2) ---
+# A gateway port name as the gateway spells it in port_stats ("lan2",
+# "eth0.1", "lan@eth0"): letters, digits and . _ @ : -, at most 32 chars.
+_GATEWAY_PORT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@:-]{0,31}$")
+
+
+def _stored_port_map(opts: Any) -> dict[str, int]:
+    """The stored ``switch_port_map`` with only usable values (int > 0)."""
+    raw = opts.get(OPTION_SWITCH_PORT_MAP)
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        key: value
+        for key, value in raw.items()
+        if isinstance(key, str)
+        and type(value) is int  # not bool
+        and value > 0
+    }
+
+
+def _switch_ports(entry: Any) -> dict[int, str]:
+    """ifIndex -> label of every port the loaded switch lists (snapshot 7.3).
+
+    Empty while the entry is not loaded or has no snapshot. The label is
+    ``"<ifIndex>: <ifName or ifDescr>"`` plus the alias, made plain.
+    """
+    runtime = getattr(entry, "runtime_data", None)
+    snapshot = getattr(getattr(runtime, SWITCH_RUNTIME_ATTR, None), "data", None)
+    rows = snapshot.get("ports") if isinstance(snapshot, dict) else None
+    ports: dict[int, str] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        idx = row.get("if_index")
+        if type(idx) is not int or idx <= 0 or idx in ports:
+            continue
+        label = f"{idx}: {_plain(row.get('name') or row.get('descr'))}"
+        alias = _clean(row.get("alias"))
+        ports[idx] = f"{label} ({alias})" if alias else label
+    return dict(sorted(ports.items()))
+
+
+def _router_port_fields(hass: Any) -> dict[str, str]:
+    """Field key -> router entry_id, one field per router entry.
+
+    The key is what the dialog shows as the field label (dynamic fields have
+    no translation): the router's title, made plain; the host and then the
+    entry_id are added when two routers would share a label. Sorted by
+    label. Switch entries are not listed.
+    """
+    routers = sorted(
+        (
+            (_clean(entry.title) or _clean(str(entry.data.get(CONF_HOST, ""))), entry)
+            for entry in hass.config_entries.async_entries(DOMAIN)
+            if not is_switch_entry(entry)
+        ),
+        key=lambda item: (item[0].casefold(), item[1].entry_id),
+    )
+    fields: dict[str, str] = {}
+    taken = {OPTION_SWITCH_GATEWAY_PORT}
+    for label, entry in routers:
+        key = label or entry.entry_id
+        if key in taken:
+            host = _clean(str(entry.data.get(CONF_HOST, "")))
+            key = f"{key} ({host})" if host else key
+        if key in taken:
+            key = f"{label} ({entry.entry_id})"
+        taken.add(key)
+        fields[key] = entry.entry_id
+    return fields
+
+
+def _gateway_port_suggestions(hass: Any) -> list[str]:
+    """Port names of the mesh's gateway; [] when unknown (never fails)."""
+    try:
+        from .topology_mesh import gateway_port_names
+
+        return [
+            name
+            for name in gateway_port_names(hass)
+            if name != SWITCH_PORT_UNKNOWN and _GATEWAY_PORT_RE.match(name)
+        ]
+    except Exception:  # the form never fails because of it
+        _LOGGER.debug("Gateway port names unavailable", exc_info=True)
+        return []
+
+
 class SwitchOptionsFlow(OptionsFlowWithReload):
     """Options of a managed-switch entry: a small menu.
 
@@ -557,17 +650,119 @@ class SwitchOptionsFlow(OptionsFlowWithReload):
       "Reconfigure" on every entry of a domain whose flow has that step, so
       every router would show a menu item that only aborts.
 
-    Extension point (package 5b): the port map (``switch_port_map``,
-    ``switch_gateway_port``, contract 7.2) becomes a third menu item.
+    * ``ports`` (package 5b): which switch port each router is plugged into
+      (``switch_port_map``: router entry_id -> ifIndex; the gateway's value
+      names the switch port facing the gateway) and which gateway port the
+      switch hangs on (``switch_gateway_port``), contract 7.2. The topology
+      draws these as "configured" (eingetragen), never as measured.
     """
+
+    _router_fields: dict[str, str] | None = None
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Menu: poll interval or connection (package 5b adds the port map)."""
+        """Menu: poll interval, connection or port assignment."""
         # own step id: "init" carries the router options texts
         return self.async_show_menu(
-            step_id="switch_menu", menu_options=["switch", "connection"]
+            step_id="switch_menu", menu_options=["switch", "connection", "ports"]
+        )
+
+    async def async_step_ports(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Owner's port assignment (contract 7.2), merged into the options.
+
+        One choice per router entry: a port the switch lists, or "unknown"
+        (the router leaves the map; ``None`` is never stored). A stored
+        ifIndex the switch no longer lists stays selectable, so saving the
+        dialog never drops it silently. The gateway port is one of the
+        gateway's port names or a typed name; "unknown" (or nothing)
+        removes it. The
+        router fields of the form that was shown are kept, so a router added
+        meanwhile cannot shift them. Router ids of deleted entries leave the
+        map on save.
+        """
+        entry = self.config_entry
+        opts = entry.options
+        ports = _switch_ports(entry)
+        if not ports:
+            return self.async_abort(reason=ABORT_SWITCH_PORTS_UNKNOWN)
+        stored = _stored_port_map(opts)
+        for idx in stored.values():
+            ports.setdefault(idx, f"{idx}: –")
+        port_options = [
+            {"value": SWITCH_PORT_UNKNOWN, "label": SWITCH_PORT_UNKNOWN},
+            *(
+                {"value": str(idx), "label": label}
+                for idx, label in sorted(ports.items())
+            ),
+        ]
+        stored_gw = opts.get(OPTION_SWITCH_GATEWAY_PORT)
+        stored_gw = stored_gw if isinstance(stored_gw, str) and stored_gw else None
+        errors: dict[str, str] = {}
+        if self._router_fields is None:
+            self._router_fields = _router_port_fields(self.hass)
+
+        if user_input is not None:
+            gw_port = (
+                str(user_input.get(OPTION_SWITCH_GATEWAY_PORT) or "").strip()
+                or SWITCH_PORT_UNKNOWN
+            )
+            if gw_port != SWITCH_PORT_UNKNOWN and not _GATEWAY_PORT_RE.match(gw_port):
+                errors[OPTION_SWITCH_GATEWAY_PORT] = ERROR_SWITCH_GATEWAY_PORT
+            else:
+                port_map: dict[str, int] = {}
+                for key, router_id in self._router_fields.items():
+                    value = str(user_input.get(key, SWITCH_PORT_UNKNOWN))
+                    if value.isascii() and value.isdigit() and int(value) in ports:
+                        port_map[router_id] = int(value)
+                new_opts = {**opts}
+                new_opts.pop(OPTION_SWITCH_PORT_MAP, None)
+                new_opts.pop(OPTION_SWITCH_GATEWAY_PORT, None)
+                if port_map:
+                    new_opts[OPTION_SWITCH_PORT_MAP] = dict(sorted(port_map.items()))
+                if gw_port != SWITCH_PORT_UNKNOWN:
+                    new_opts[OPTION_SWITCH_GATEWAY_PORT] = gw_port
+                return self.async_create_entry(title="", data=new_opts)
+
+        gw_choices = _gateway_port_suggestions(self.hass)
+        if stored_gw and stored_gw not in gw_choices:
+            gw_choices.append(stored_gw)
+        gw_default = stored_gw or SWITCH_PORT_UNKNOWN
+        if user_input is not None:
+            gw_default = str(
+                user_input.get(OPTION_SWITCH_GATEWAY_PORT, gw_default)
+            ).strip()
+        fields: dict[Any, Any] = {
+            vol.Optional(OPTION_SWITCH_GATEWAY_PORT, default=gw_default): (
+                SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SWITCH_PORT_UNKNOWN, *gw_choices],
+                        mode=SelectSelectorMode.DROPDOWN,
+                        custom_value=True,
+                        translation_key=OPTION_SWITCH_GATEWAY_PORT,
+                    )
+                )
+            )
+        }
+        for key, router_id in self._router_fields.items():
+            idx = stored.get(router_id)
+            default = str(idx) if idx is not None else SWITCH_PORT_UNKNOWN
+            if user_input is not None and key in user_input:
+                default = str(user_input[key])
+            fields[vol.Optional(key, default=default)] = SelectSelector(
+                SelectSelectorConfig(
+                    options=port_options,
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=OPTION_SWITCH_PORT_MAP,
+                )
+            )
+        return self.async_show_form(
+            step_id="ports",
+            data_schema=vol.Schema(fields),
+            errors=errors,
+            description_placeholders={"switch": _plain(entry.title)},
         )
 
     async def async_step_switch(
