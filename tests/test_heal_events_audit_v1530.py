@@ -775,6 +775,88 @@ def test_an_incident_id_the_core_refuses_is_left_out() -> None:
     assert audit.emitted[-1][1]["incident_ref"] == "inc-1"
 
 
+# --- life cycle (review of PR #86, P3-5: the reviewer's surviving mutants) ---
+
+
+def test_a_second_bind_registers_nothing_and_keeps_the_first_core() -> None:
+    journal, _hass, _mono, _wall = unit_journal()
+    first, second = FakeAudit(None), FakeAudit(None)
+    journal.bind(first)
+    journal.bind(second)
+    assert second.prefixes == [] and second.mandatory == []
+    assert len(first.prefixes) == 1
+    rec = record([S.ANALYZED, S.PROPOSED])
+    journal.sweep({rec.action_id: rec})
+    assert first.types() == ["self_healing.action_proposed"]
+    assert second.emitted == []
+
+
+def test_close_lets_go_of_the_core_and_drops_the_queue() -> None:
+    journal, _hass, _mono, _wall = unit_journal()
+    rec = record([S.ANALYZED, S.PROPOSED, S.CANCELLED])
+    journal.sweep({rec.action_id: rec})  # no core yet: two wait
+    assert journal.stats()["audit_waiting"] == 2
+    journal.close()
+    assert journal.stats()["audit_waiting"] == 0
+    assert journal.stats()["audit_bound"] is False
+    bound_core = FakeAudit(None)
+    other, kept = unit_journal()[0], FakeAudit(None)
+    other.bind(kept)
+    other.close()
+    assert other.audit_bound is False and other.stats()["audit_bound"] is False
+    # a closed journal never binds again: nothing registered, nothing written
+    journal.bind(bound_core)
+    assert bound_core.prefixes == [] and bound_core.mandatory == []
+    assert bound_core.emitted == [] and journal.audit_bound is False
+
+
+def test_a_sweep_before_the_start_journals_nothing() -> None:
+    """Before ``start`` the journal does not know which entries are old: a
+    sweep then must not audit the whole stored history."""
+    hass = make_hass()
+    journal = hj.HealJournal(hass, clock=lambda: T0 + 100, monotonic=Mono())
+    audit = FakeAudit(None)
+    journal.bind(audit)
+    rec = record([S.ANALYZED, S.PROPOSED, S.CANCELLED])
+    store = {rec.action_id: rec}
+    assert journal.sweep(store) == 0
+    assert audit.emitted == [] and hass.fired == []
+    assert journal.stats()["records_seen"] == 0
+    journal.start(store)
+    assert journal.sweep(store) == 0  # the stored history counts as seen
+    assert audit.emitted == []
+
+
+async def test_the_engine_passes_the_recovered_ids_to_the_journal(
+    world: World,
+) -> None:
+    from custom_components.openwrt_router import heal_store as hs
+
+    journal = hj.HealJournal(world.hass, clock=world.clock, monotonic=world.clock.mono)
+    rec = record([S.ANALYZED, S.PROPOSED, S.CANCELLED])
+    loaded = hs.LoadResult(recovered=[(rec.action_id, S.PROPOSED, S.CANCELLED)])
+    engine = he.HealEngine(
+        world.hass, clock=world.clock, monotonic=world.clock.mono, journal=journal
+    )
+
+    async def load() -> hs.LoadResult:
+        engine.store.actions[rec.action_id] = rec
+        return loaded
+
+    audit = FakeAudit(world.registry)
+    with (
+        patch.object(engine.store, "async_load", load),
+        patch.object(
+            config_api, "async_get_configuration_api", AsyncMock(return_value=audit)
+        ),
+    ):
+        await engine.async_start()
+    # only the restart rule's entry of the recovered record is written
+    assert audit.types() == ["self_healing.action_cancelled"]
+    assert audit.emitted[0][1]["correlation_id"] == rec.action_id
+    await engine.async_stop()
+
+
 def test_the_incident_type_is_one_network_intelligence_defines() -> None:
     """Review of PR #86 (P3-6): ``incident_type`` reaches the audit and the
     bus only if Network Intelligence defines it (read from ``net_rules`` at

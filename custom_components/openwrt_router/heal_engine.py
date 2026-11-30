@@ -2359,7 +2359,10 @@ async def async_release_self_healing(hass: HomeAssistant, entry_id: str) -> None
     async with _lock(hass):
         engine = async_get_self_healing(hass)
         if engine is None:
-            _entry_unloaded(hass, entry_id, last=not _loaded_entry_ids(hass))
+            # the entry that unloads is never "another loaded one", whatever
+            # state HA shows for it during its own unload (review of PR #86)
+            others = [e for e in _loaded_entry_ids(hass) if e != entry_id]
+            _entry_unloaded(hass, entry_id, last=not others)
             return
         engine.remove_entry(entry_id)
         if engine.entries:

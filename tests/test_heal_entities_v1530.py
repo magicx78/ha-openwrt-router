@@ -625,6 +625,121 @@ async def test_the_fleet_mode_is_known_right_after_the_routers_are_added(
     await he.async_release_self_healing(hass, E1)
 
 
+# --- review of PR #86, P3-5: the reviewer's surviving mutants ---------------------------
+
+
+async def test_a_paused_fleet_is_observe_in_every_mode_sensor(world: World) -> None:
+    """Intended (``heal_policy.effective_mode``, owner decision): while the
+    fleet is paused everything of Risk 1 or more runs in Observe, so the
+    mode in force is Observe whatever is configured; the attribute says why."""
+    engine = await world.start()
+    set_mode(engine, r1=M.APPROVAL, r2=M.AUTO_HEAL)
+    assert hx.fleet_mode(engine) == "mixed"
+    assert hx.auto_heal_any(engine) is True
+    safe = engine.store.loop.clock.safe
+    assert safe is not None
+    engine.store.loop.fleet = dataclasses.replace(
+        engine.store.loop.fleet, paused_until=safe + 3600.0, since=safe
+    )
+    assert hx.fleet_mode(engine) == "observe"
+    assert hx.auto_heal_any(engine) is False
+    mode, attrs = hx.router_mode(engine, E2)
+    assert mode == "observe"
+    assert attrs["fleet_paused"] is True and attrs["configured_mode"] == "auto_heal"
+
+
+async def test_the_last_result_tie_is_broken_by_the_larger_record_id(
+    world: World,
+) -> None:
+    engine = await world.start()
+    one = ended(S.RESOLVED, T0 + 50, executed=True)
+    two = dataclasses.replace(ended(S.ESCALATED, T0 + 50, executed=True), router_id=R2)
+    small, large = sorted([one, two], key=lambda a: a.action_id)
+    assert small.action_id != large.action_id
+    for order in ((one, two), (two, one)):
+        engine.store.actions.clear()
+        put(engine, *order)
+        state, attrs = hx.last_result(engine)
+        assert state == large.state.value
+        assert attrs["action_id"] == large.action_id
+
+
+async def test_switch_off_removes_the_mode_sensor_of_an_entry_that_never_offered(
+    world: World,
+) -> None:
+    """E2's platforms never offered to host (it failed to set up, say), but
+    the registry still holds its mode sensor from an earlier run: switched
+    off, it goes too. Only ``<entry_id>_self_healing_mode`` of this
+    integration's own entries; nothing else."""
+    hass = world.hass
+    registry = Registry()
+    hass.data[er.DATA_REGISTRY] = registry
+    sensors, binaries = Adder(), Adder()
+    hx.async_setup_heal_sensors(hass, hass.entries[0], sensors)
+    hx.async_setup_heal_binary_sensors(hass, hass.entries[0], binaries)
+    registry.put("sensor", "e2_self_healing_mode")
+    registry.put("sensor", "e3_self_healing_mode")  # no entry of ours
+    registry.put("sensor", "e2_uptime")
+    await he.async_apply_self_healing_option(hass, on=False)
+    assert registry.unique_ids() == {"e3_self_healing_mode", "e2_uptime"}
+
+
+async def test_an_unload_without_an_engine_moves_nothing_and_removes_nothing(
+    world: World,
+) -> None:
+    hass = world.hass
+    registry = Registry()
+    hass.data[er.DATA_REGISTRY] = registry
+    for uid in [*FLEET_SENSOR_UIDS, "e1_self_healing_mode", "e2_self_healing_mode"]:
+        registry.put("sensor", uid)
+    adders = offer(hass)
+    assert he.async_get_self_healing(hass) is None  # the engine is not up yet
+    # E2 is still loaded: E1's offers go, nothing is created or removed
+    await he.async_release_self_healing(hass, E1)
+    hosts = hass.data[hx.DATA_HEAL_ENTITIES]
+    assert set(hosts.sensor.adders) == {E2} and set(hosts.binary.adders) == {E2}
+    assert all(a.added == [] and b.added == [] for a, b in adders.values())
+    # the last entry goes (E1 is gone; E2 itself may still read LOADED while
+    # it unloads): the hosting memory goes, the registry stays
+    hass.entries[0].state = he.ConfigEntryState.NOT_LOADED
+    await he.async_release_self_healing(hass, E2)
+    assert hx.DATA_HEAL_ENTITIES not in hass.data
+    assert registry.removed == []
+
+
+async def test_an_unreadable_switch_is_never_off(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reading the switch fails while no engine runs: that is not "off",
+    so nothing is removed from the registry."""
+    hass = world.hass
+    registry = Registry()
+    hass.data[er.DATA_REGISTRY] = registry
+    registry.put("sensor", FLEET_SENSOR_UIDS[0])
+    registry.put("sensor", "e1_self_healing_mode")
+    monkeypatch.setattr(
+        he, "self_healing_enabled", MagicMock(side_effect=RuntimeError("x"))
+    )
+    assert hx._switch_on(hass) is True
+    offer(hass)
+    hx.async_sync_heal_entities(hass)
+    assert registry.removed == []
+
+
+def test_the_unrecorded_attributes_are_literal() -> None:
+    assert hx.HealFleetSensor._unrecorded_attributes == frozenset(
+        {"action_id", "action_type", "ended_at", "incident_type", "router_id"}
+    )
+    assert hx.HealRouterModeSensor._unrecorded_attributes == frozenset(
+        {"configured_mode", "fleet_paused", "held", "module_enabled", "router_id"}
+    )
+    # HA merges the class sets into what the recorder leaves out
+    for cls in (hx.HealFleetSensor, hx.HealRouterModeSensor):
+        merged = getattr(cls, "_Entity__combined_unrecorded_attributes", None)
+        if merged is not None:
+            assert cls._unrecorded_attributes <= merged
+
+
 async def test_switched_off_they_are_removed_and_on_again_created(
     world: World,
 ) -> None:
