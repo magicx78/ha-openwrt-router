@@ -26,6 +26,7 @@ from .const import (
     DIAGNOSTICS_REDACTED,
     DIAGNOSTICS_TO_REDACT,
     DOMAIN,
+    is_switch_entry,
 )
 from .core_masking import ACTOR_PSEUDONYM_PREFIX as _SHARED_PSEUDONYM_PREFIX
 from .core_masking import pseudonymise_user_ids
@@ -766,10 +767,48 @@ async def async_get_config_entry_diagnostics(
     hass: HomeAssistant,
     entry: OpenWrtConfigEntry,
 ) -> dict[str, Any]:
-    """Diagnostics of the entry plus the Self-Healing block."""
+    """Diagnostics of the entry plus the Self-Healing block.
+
+    A managed-switch entry (1.54.0) returns its own small dump here, before
+    any router block is built (the router chain reads
+    ``runtime_data.coordinator``, which a switch entry does not have).
+    """
+    if is_switch_entry(entry):
+        return _switch_diagnostics(entry)
     diagnostics = await _async_get_config_entry_diagnostics_tm(hass, entry)
     diagnostics["self_healing"] = _self_healing_summary(hass, entry.entry_id)
     return diagnostics
 
 
 # --- end Self-Healing ---
+
+
+# --- Managed SNMP switch (1.54.0, package 3) ---
+# Entry data and options plus the coordinator snapshot (contract 7.3) when
+# loaded, redacted like the router dump: community, bridge MAC, port MACs
+# and the address by the shared exact keys, secrets by substring. The owner's
+# texts (switch name, port aliases) are redacted here as well; the shared
+# DIAGNOSTICS_TO_REDACT list is not widened for that.
+_SWITCH_REDACT_KEYS = frozenset({"alias", "sys_name", "title"})
+
+
+def _switch_diagnostics(entry: Any) -> dict[str, Any]:
+    """Diagnostics of a switch entry (never raises for a half-loaded entry)."""
+    coordinator = getattr(
+        getattr(entry, "runtime_data", None), "switch_coordinator", None
+    )
+    data = getattr(coordinator, "data", None)
+    return {
+        "entry": {
+            "device_kind": entry.data.get("device_kind"),
+            "data": _redact(dict(entry.data)),
+            "options": _redact(dict(entry.options)),
+        },
+        "loaded": coordinator is not None,
+        "snapshot": async_redact_data(_redact(data), _SWITCH_REDACT_KEYS)
+        if isinstance(data, dict)
+        else None,
+    }
+
+
+# --- end managed SNMP switch
