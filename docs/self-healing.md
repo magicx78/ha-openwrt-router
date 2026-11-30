@@ -1540,7 +1540,7 @@ und verhindert `resolved`):
 | `radio_clients_within_tolerance` | dieselbe Regel **je Funkschnittstelle** (AP-Schnittstelle des Clients, `radio`), aber **nur, wenn auch die Gesamtzahl über ihre Toleranz fiel** (Review 2, NEW-1b): ein Wechsel von 2,4 auf 5 GHz oder eine umbenannte AP-Schnittstelle ist kein Verlust. Fiel die Gesamtzahl darüber, ist eine Schnittstelle, die nachher fehlt, `unknown` (nicht 0). Das Ergebnis trägt nur Zähler (Schnittstellen vorher, davon schlechter bzw. unklar), keine Namen |
 | `services_still_running` | ein vorher laufender Dienst (außer dem Ziel) läuft nicht mehr oder fehlt |
 | `interfaces_still_up` | eine vorher aktive Schnittstelle (außer dem Ziel) ist ab oder fehlt |
-| `wan_not_lost` | WAN vorher `up`, nachher `down` oder `absent`; `down` ↔ `absent` ist unbekannt; beide Seiten schlecht: beide Male `down` |
+| `wan_not_lost` | WAN vorher `up`, nachher `down` oder `absent`; ist `wan_down_s` bekannt und kürzer als 120 s: `unknown` (`wan_loss_too_short`, Review 3, P2-1); `down` ↔ `absent` ist unbekannt; beide Seiten schlecht: beide Male `down` |
 | `ap_interfaces_kept` | weniger AP-Schnittstellen |
 | `dependants_not_degraded` | mehr abhängige Router (hinter diesem in der Topologie) mit offenem Wurzelvorfall (`active` oder `acknowledged`) als vorher; gleich viele: `held`; weniger: `improved` (Review 2, NEW-3). Nur ein Zähler: tauscht ein gestörter gegen einen anderen, wird das nicht gesehen (Grenze; Einträge-Kennungen kommen nie in einen Fakt) |
 | `no_new_incidents` | eine neue Kennung **oder eine gestiegene Stufe** (`warning` → `critical`) unter den offenen Wurzelvorfällen (`active` oder `acknowledged`) `warning`/`critical` dieses Routers (ohne den Ziel-Vorfall); der Fakt hält (Kennung, Stufe). Vorher schon offen und gleich: `held` (`other_incidents_unchanged`); weg oder niedriger: `improved` (Review 2, NEW-3) |
@@ -1594,8 +1594,15 @@ brauchbar sein (nicht in der Zukunft, nicht nach der Höchstwartezeit, höchsten
 eine zu alte, die den Verlust zeigt, bleibt `unknown`. **Grenze heute:** der Coordinator hält
 keinen Zeitpunkt „WAN weg seit“; der Sammler setzt `wan_down_s` deshalb immer unbekannt
 (`wan_down_time_not_in_memory`): ein früher WAN-Verlust wird aus dem Gedächtnis nicht erkannt,
-ein WAN-Verlust zählt erst nach der Wartezeit (dort wie bisher ohne Dauerregel, siehe
-QUESTION unten). Alle anderen Verschlechterungen (etwa weniger Clients) warten die 600 s ab.
+ein WAN-Verlust zählt erst nach der Wartezeit. **Nach der Wartezeit** gilt die Dauerregel für
+WAN, sobald `wan_down_s` bekannt ist (Review 3, P2-1): ist er nach der Altersregel brauchbar
+und kürzer als `EARLY_LOSS_PERSIST_S` = 120 s, ist `wan_not_lost` `unknown`
+(`wan_loss_too_short`, wie `management_path_loss_too_short`), also weder
+`worse_after_action` noch `worse_without_action` noch ein Hold; ab 120 s bleibt er `worse`.
+**Offen:** ist `wan_down_s` unbekannt (heute immer, der Sammler füllt ihn noch nicht) oder nach
+der Altersregel unbrauchbar, zählt ein WAN-Verlust nach der Wartezeit wie bisher ohne
+Dauerregel (QUESTION unten; entschieden im Paket der Anbindung). Alle anderen
+Verschlechterungen (etwa weniger Clients) warten die 600 s ab.
 
 **Zeit** (Sicherheitsuhr, Abschnitt 5.2; das Modul liest keine Uhr). `started_at` ist die
 Sicherheitszeit des Endes der Aktion (beim Beobachten: der Beginn).
@@ -1751,6 +1758,8 @@ mitgeben.
    Endzustand „fertig, nicht gelöst, kein Fehlschlag“** (heal_model unverändert; QUESTION
    unten). Ein neuer Fehler hält den Router trotzdem (ESCALATED mit Hold, ohne Fehlschlag). Ein
    **abgelehnter** Aufruf einer **schreibenden** Aktion bleibt ein Fehlschlag (FAILED).
+   Weil RESOLVED hier auch ohne Gutschrift vorkommt, darf ein späterer Zähler „Erfolge“ nur
+   Datensätze mit `credited` wahr zählen, nie jeden RESOLVED (Review 3).
 
    FAILED wird bei einem unterbrochenen Datensatz MANUAL_RECOVERY_REQUIRED (VERIFYING → FAILED
    gilt nur ohne Unterbrechung). Aus PROPOSED (Beobachten, nichts ausgeführt): `cleared_by_itself`
@@ -1803,7 +1812,10 @@ mitgeben.
   Die Client-Wächter zählen dabei ohne Schreiben nicht mit (Review 2, NEW-1a).
 - Beleg für die Dauer eines Verlusts ist nur der Beginn der Störung aus dem Gedächtnis, nicht
   eine Zahl fehlgeschlagener Polls (der Poll-Abstand ist anpassbar, 60–300 s). Für den
-  Verwaltungsweg gilt die Dauerregel im frühen wie im endgültigen Vergleich.
+  Verwaltungsweg gilt die Dauerregel im frühen wie im endgültigen Vergleich; für WAN seit
+  Review 3 (P2-1) auch im endgültigen, aber nur mit bekanntem, brauchbarem `wan_down_s` (unter
+  120 s: `unknown`). Offen bleibt der Fall ohne `wan_down_s` (heute immer, der Sammler füllt
+  ihn noch nicht): dort zählt ein WAN-Verlust nach der Wartezeit ohne Dauerregel.
 
 **Offene Fragen (Review 2):**
 

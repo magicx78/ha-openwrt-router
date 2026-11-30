@@ -711,6 +711,10 @@ unverändert. Für Benutzer ändert sich nichts, 1.53.0 bleibt nur Observe. Entw
     behoben“ und „ohne ausgeführtes Schreiben ist nichts ein Fehlschlag der Reparatur,
     Client-Änderungen eskalieren nie“. Mutationsprüfung: 158 Mutationen, 155 scheitern; von
     den drei Überlebenden ist eine gleichwertig, die zwei anderen bekamen je einen Test.
+- **Nach dem dritten Review von PR #83:** ein WAN-Ausfall, von dem das Gedächtnis weiß, dass
+  er kürzer als 120 s ist, ist auch nach der Wartezeit „nicht zu sagen“ statt „neue Störung“
+  (kein Fehlschlag, kein Hold); ohne bekanntes `wan_down_s` bleibt es wie bisher. Tests: 471
+  (vorher 465).
 
 ## [1.52.3] - 2026-11-27
 

@@ -2132,7 +2132,11 @@ def _oracle_guard(
         return "worse" if lost else "ok"
     if guard == "wan_not_lost":
         if bv == "up":
-            return "ok" if av == "up" else "worse"
+            if av == "up":
+                return "ok"
+            # a known loss shorter than 120 s is no evidence (review 3, P2-1)
+            down = a("wan_down_s")
+            return "unknown" if down is not None and down < 120 else "worse"
         if av == "up" or bv == av == "absent":
             return "ok"
         return "bad" if bv == av == "down" else "unknown"
@@ -2574,6 +2578,7 @@ _REACHABLE = {
 # held unrelated incidents, the extended wait.
 _REASONS_REACHED = {
     "management_path_loss_too_short",
+    "wan_loss_too_short",
     "clients_gone_cannot_tell",
     "other_incidents_unchanged",
     "dependants_held",
@@ -4121,3 +4126,74 @@ def test_new8_a_clearing_of_unknown_confirmation_time_never_held() -> None:
     r = run("observe.evaluate", params={}, call=None, a=a)
     assert r.result is VR.UNKNOWN and r.final is False
     assert r.criterion("incident_cleared").reason == "incident_status_stale_after"
+
+
+# ---------------------------------------------------------------------------
+# Review 3 of PR #83 (P2-1)
+# ---------------------------------------------------------------------------
+
+
+def test_review3_a_known_short_wan_drop_after_the_settle_is_no_failure() -> None:
+    """P2-1 (a): restart OK, incident cleared, WAN down at +1000 s for a
+    known 60 s: "cannot tell" (not final), never worse, never a failure."""
+    a = after(at=T0 + 1000, wan="down", wan_down_s=60)
+    r = run(a=a, now=T0 + 1000)
+    c = r.criterion("wan_not_lost")
+    assert (c.comparison, c.reason) == (C.UNKNOWN, "wan_loss_too_short")
+    assert r.result is VR.UNKNOWN and r.verdict_key != "worse_after_action"
+    assert (r.final, r.escalate) == (False, False)
+    assert _verifying(r) is None
+    # boundary (whole seconds): 119 s is too short, 120 s is a lasting loss
+    a = after(at=T0 + 1000, wan="down", wan_down_s=119)
+    assert run(a=a, now=T0 + 1000).criterion("wan_not_lost").comparison is C.UNKNOWN
+    a = after(at=T0 + 1000, wan="down", wan_down_s=120)
+    assert run(a=a, now=T0 + 1000).verdict_key == "worse_after_action"
+    # gone ("absent") for a known 60 s is too short as well
+    a = after(at=T0 + 1000, wan="absent", wan_down_s=60)
+    assert run(a=a, now=T0 + 1000).criterion("wan_not_lost").comparison is C.UNKNOWN
+
+
+def test_review3_a_known_short_wan_drop_while_observing_holds_nothing() -> None:
+    """P2-1 (b): Observe at +700 s, WAN down for a known 60 s: no
+    worse_without_action, no hold."""
+    obs = {"action": "observe.evaluate", "params": {}, "call": None}
+    r = run(**obs, a=after(at=T0 + 700, wan="down", wan_down_s=60), now=T0 + 700)
+    assert r.verdict_key != "worse_without_action"
+    assert r.criterion("wan_not_lost").reason == "wan_loss_too_short"
+    assert (r.final, r.escalate) == (False, False)
+    assert _proposed(r) is None
+
+
+def test_review3_a_lasting_wan_loss_after_the_settle_is_still_worse() -> None:
+    """P2-1 (c): a known 300 s loss stays worse, with and without a write."""
+    a = after(at=T0 + 1000, wan="down", wan_down_s=300)
+    r = run(a=a, now=T0 + 1000)
+    assert (r.result, r.verdict_key) == (VR.NEW_FAULT, "worse_after_action")
+    assert r.criterion("wan_not_lost").reason == "wan_lost"
+    obs = {"action": "observe.evaluate", "params": {}, "call": None}
+    r = run(**obs, a=after(at=T0 + 700, wan="down", wan_down_s=300), now=T0 + 700)
+    assert r.verdict_key == "worse_without_action"
+    assert _proposed(r) == hv.PlannedEnd(
+        state=None, counts_as_failure=False, credited=False, hold=True
+    )
+
+
+@pytest.mark.parametrize(
+    "down",
+    [
+        u("wan_down_time_not_in_memory"),
+        k(60, None),  # unknown age: the age rule makes it unknown
+        k(60, 500.0),  # measured before the settle time: unknown as well
+    ],
+)
+def test_review3_an_unknown_wan_down_time_keeps_todays_rule(down: hp.Fact) -> None:
+    """P2-1 (d): ``wan_down_s`` unknown (the builder today) or unusable by
+    the age rule: a WAN loss after the settle time is worse as before
+    (decided in the wiring package)."""
+    a = after(at=T0 + 1000, wan="down", wan_down_s=down)
+    r = run(a=a, now=T0 + 1000)
+    assert r.verdict_key == "worse_after_action"
+    assert r.criterion("wan_not_lost").reason == "wan_lost"
+    obs = {"action": "observe.evaluate", "params": {}, "call": None}
+    r = run(**obs, a=after(at=T0 + 1000, wan="down", wan_down_s=down), now=T0 + 1000)
+    assert r.verdict_key == "worse_without_action"

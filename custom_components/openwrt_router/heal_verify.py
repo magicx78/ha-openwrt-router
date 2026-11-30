@@ -1030,6 +1030,13 @@ def _wan(b: VerifySnapshot, a: VerifySnapshot) -> Criterion:
     if bv == "up":
         if av == "up":
             return _c(cid, _H, "wan_held", bv, av)
+        # a loss memory knows to be shorter than the persistence time (a
+        # short ISP reconnect) cannot be told from a hiccup, as for the
+        # management path (review 3, P2-1); an unknown wan_down_s keeps
+        # the loss worse (decided with the wiring)
+        down = a.wan_down_s.value
+        if down is not None and down < EARLY_LOSS_PERSIST_S:
+            return _c(cid, _U, "wan_loss_too_short", bv, av)
         return _c(cid, _W, "wan_lost", bv, av)
     if av == "up":
         return _c(cid, _I, "wan_back", bv, av)
