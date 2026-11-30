@@ -137,7 +137,7 @@
       },
       "snmp_switch": {
         "title": "Mit verwaltetem Switch verbinden",
-        "description": "Der Switch wird nur gelesen, nie verändert (SNMP v2c, nur lesend). Auf dem Switch muss SNMP eingeschaltet sein. Ein hinzugefügter Switch legt noch keine Entitäten an; die kommen in einer späteren Version.",
+        "description": "Der Switch wird nur gelesen, nie verändert (SNMP v2c, nur lesend). Auf dem Switch muss SNMP eingeschaltet sein. Die Port-Belegung trägst du danach in den Switch-Optionen ein („Port-Belegung“).",
         "data": {
           "host": "Host / IP-Adresse",
           "port": "UDP-Port",

@@ -137,7 +137,7 @@
       },
       "snmp_switch": {
         "title": "Connect to a managed switch",
-        "description": "The switch is only read, never changed (SNMP v2c, read-only). SNMP must be switched on on the switch. Adding a switch creates no entities yet; they follow in a later version.",
+        "description": "The switch is only read, never changed (SNMP v2c, read-only). SNMP must be switched on on the switch. Enter the port assignment afterwards in the switch options (\"Port assignment\").",
         "data": {
           "host": "Host / IP address",
           "port": "UDP port",

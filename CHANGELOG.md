@@ -4,6 +4,78 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.54.0] - 2026-11-30
+
+**Verwalteter Switch (SNMP v2c, nur lesend).** Neben OpenWrt-Routern lässt sich jetzt ein
+verwalteter Switch einbinden, entwickelt am TP-Link TL-SG3424. Die Integration liest ihn nur
+(SNMP GET/GETNEXT/GETBULK, nie SET) und zeigt ihn als Gerät mit Entitäten, als Knoten in der
+Topologie und als Karte mit Frontplatte im Panel. **An Routern ändert sich nichts:** keine
+Router-unique_id ändert sich, keine neuen Router-Aufrufe, der Router-Dialog ist derselbe.
+Anleitung: `docs/managed-switch.md`.
+
+Was dazukommt:
+
+- **Einrichten:** Beim Hinzufügen fragt die Integration zuerst, ob ein OpenWrt-Router oder ein
+  verwalteter Switch hinzukommt. Für den Switch: Adresse, UDP-Port (meist 161) und
+  Lese-Community; danach zeigt der Dialog, was er gefunden hat (Name, Modell, Schnittstellen,
+  64- oder 32-Bit-Zähler). Die Community wird wie ein Passwort gespeichert und in der Diagnose
+  geschwärzt. Antwortet der Switch nicht, nennt der Dialog alle drei möglichen Ursachen
+  (Adresse, SNMP aus, falsche Community), weil SNMP v2c sie nicht unterscheiden kann.
+- **Optionen des Switches:** Abfrage-Intervall (15–300 s, Standard 30; bei nur 32-Bit-Zählern
+  höchstens 25 s), „Verbindung ändern“ (Adresse, Port, Community; nur zum selben Gerät) und
+  „Port-Belegung“ (je Router der Switch-Port, dazu der Gateway-Port des Switches; „unbekannt“
+  heißt keine Angabe). Router bekommen keinen neuen Menüpunkt.
+- **Entitäten:** ein Gerät je Switch (Hersteller und Modell aus `sysObjectID`) mit
+  „Erreichbar“, „Betriebszeit“ und „Ports mit Link“; je Port „Link“, „Empfangsrate“ und
+  „Senderate“ (bit/s, angezeigt in Mbit/s). Standardmäßig aus: je Port Geschwindigkeit,
+  Empfangs-/Sendefehler, verworfene Pakete und Verwaltungsstatus, am Gerät Zählerbreite und
+  Abfragedauer. Beim TL-SG3424 sind das 221 Entitäten, davon 75 an. Ein unbekannter Wert ist
+  „unbekannt“, nie 0; ist der Switch nicht erreichbar, steht „Erreichbar“ auf aus und alles
+  andere auf „nicht verfügbar“.
+- **Reparaturhinweis „Switch …: Ports melden andere Namen“**, wenn eine Schnittstellennummer
+  (ifIndex) einen anderen Portnamen meldet als beim ersten Mal (z. B. nach einem
+  Firmware-Update). Die Entitäten dieser Ports sind dann nicht verfügbar, es werden keine Daten
+  verschoben; der Hinweis verschwindet, sobald die Namen wieder passen.
+- **Topologie:** Der Switch ist ein eigener Knoten mit Ports, Link-Status und Raten. Jede Linie
+  trägt ihre Herkunft: „gemessen“ (die Adresstabelle des Gateways sieht den Switch an einem
+  Port), „eingetragen“ (deine Port-Belegung) oder „vermutet“ (AP hinter dem Gateway-Port des
+  Switches ohne eingetragenen Switch-Port). Ohne Beleg gibt es keine Linie. Widersprüche (Port
+  aus, andere Geschwindigkeit, anderer Gateway-Port, anderer Uplink des Routers) bleiben
+  markiert, deine Angabe wird nie verworfen. Hängt der Switch an einem Gateway-Port, ersetzt er
+  dort den bisher nur vermuteten Switch; der Switch selbst erscheint nicht mehr als Client.
+  Ohne Switch-Eintrag sind die Topologie-Daten Byte für Byte dieselben wie in 1.53.0.
+- **Panel:** Der Switch ist eine eigene Karte mit Name, Modell, Adresse, „x/24 Link“ (oder
+  „nicht erreichbar“) und der Zeile, wie er am Gateway hängt („hinter LAN2 · gemessen ·
+  Switch-Port 1“ bzw. „Anschluss unbekannt“). Darunter die Frontplatte: je Port eine LED in zwei
+  Reihen wie am Gerät. Die LED sagt den Zustand auch ohne Farbe (gefüllt = Link, hohl = kein
+  Link, × = abgeschaltet, gestrichelt mit ? = unbekannt; ▲ Port zum Gateway, ▼ eingetragener
+  Router, ! Widerspruch); Antippen eines Ports zeigt seine Details, auch auf dem Handy. Linien:
+  durchgezogen = gemessen, durchgezogen mit „eingetragen“, gestrichelt mit „?“ = vermutet,
+  „!“ = Widerspruch. Hat ein AP mehrere Uplinks, gewinnt die eingetragene Kante am Switch. Der
+  bisher vermutete Switch heißt jetzt „vermutet · hinter LAN2“. Panel-Version
+  `20261130-switch6`.
+- **Panel im IoT-OWL-Design** (Abschnitt unten).
+
+Unverändert: Version des Konfigurationseintrags (keine Migration), alle Router-unique_ids (Test:
+Router-Schnappschuss mit geladenem Switch); die Switch-unique_ids hält der neue Test
+`test_unique_ids_snapshot_switch_v1540.py` fest.
+
+Bekannte Grenzen:
+
+- **Nur lesend und nur SNMP v2c** (kein SNMP v3; die Community geht unverschlüsselt übers Netz).
+- **Kein LLDP und keine MAC-Tabelle per SNMP** beim TL-SG3424: welcher Router an welchem Port
+  steckt, kann der Switch nicht melden. Die **Port-Belegung trägst du in den Optionen ein**.
+- Geprüft gegen einen simulierten TL-SG3424 nach den Messwerten des echten Switches; die
+  Abnahme am echten Switch in einer echten Home-Assistant-Instanz steht noch aus.
+- Im Szenario „Switch ohne Anschluss“ kann das Abzeichen der vermuteten Linie zu einem AP
+  teilweise unter der Switch-Karte liegen.
+
+Abhängigkeiten:
+
+- Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den Switch; HA installiert sie beim Update).
+
+### Panel: IoT OWL
+
 **Neues Aussehen des Panels: IoT OWL.** Das Topologie-Panel und alle Enterprise-Tabs tragen
 jetzt das IoT-OWL-Design (dieselbe Gestaltung wie das Add-on scanservjs): fast schwarzer
 Hintergrund, Akzentfarbe Acid-Grün, Überschriften in Syncopate, Text in Barlow, Zahlen und
@@ -43,22 +115,6 @@ gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
   Panel-Version `20261130-owl3`.
 - **Offen:** ein Symbol oder Text neben Statusfarben für farbenblinde Nutzer; `--x-high`,
   `--x-mint`, `--x-lilac` und die Flächenwerte als Vorschlag für owl-brand 1.1.
-
-### Switch (in Arbeit, noch nicht nutzbar)
-
-- Beim Hinzufügen fragt die Integration jetzt zuerst, ob ein OpenWrt-Router oder ein verwalteter Switch (SNMP v2c, nur lesend) hinzukommt; der Router-Dialog ist unverändert. Wie der Switch in der Topologie erscheint, steht unten (Paket 5b); an Routern ändert sich nichts.
-- **Entitäten des Switches (Paket 4):** ein Gerät je Switch (Hersteller und Modell aus `sysObjectID`, keine MAC-Verknüpfung) mit „Erreichbar“, „Betriebszeit“ und „Ports mit Link“; je Port „Link“, „Empfangsrate“ und „Senderate“ (bit/s, angezeigt in Mbit/s). Standardmäßig aus: je Port Geschwindigkeit, Empfangs-/Sendefehler, verworfene Pakete und Verwaltungsstatus, am Gerät Zählerbreite und Abfragedauer. Beim TL-SG3424 sind das 221 Entitäten, davon 75 an. Ein unbekannter Wert ist „unbekannt“, nie 0; ist der Switch nicht erreichbar, steht „Erreichbar“ auf aus und alles andere auf „nicht verfügbar“. Der Switch wird jetzt im eingestellten Intervall abgefragt (bisher nur beim Einrichten).
-- **Reparaturhinweis „Switch …: Ports melden andere Namen“**, wenn eine Schnittstellennummer (ifIndex) einen anderen Portnamen meldet als beim ersten Mal (z. B. nach einem Firmware-Update). Die Entitäten dieser Ports sind dann nicht verfügbar, es werden keine Daten verschoben; der Hinweis verschwindet, sobald die Namen wieder passen.
-- Keine Router-unique_id ändert sich (Test: Router-Schnappschuss mit geladenem Switch); die Switch-unique_ids hält der neue Test `test_unique_ids_snapshot_switch_v1540.py` fest.
-- In den Optionen eines Switches: Abfrage-Intervall und „Verbindung ändern“ (Adresse, Port, Community; nur zum selben Gerät). Router bekommen dadurch keinen neuen Menüpunkt.
-- **Switch in der Topologie (Paket 5b):** ein geladener Switch ist jetzt ein eigener Knoten in den Topologie-Daten, mit Ports, Link-Status und Raten. Die Verbindung Gateway → Switch steht nur da, wenn die Adresstabelle des Gateways den Switch an einem Port sieht („beobachtet“) oder du sie einträgst („eingetragen“); sonst gibt es keine Linie und der Anschluss bleibt unbekannt. Hängt der Switch an einem Gateway-Port, ersetzt er dort den bisher nur vermuteten Switch; APs hinter diesem Port hängen am Switch, ohne Port („vermutet“), solange du keinen einträgst. Widersprüche (Port aus, andere Geschwindigkeit, anderer Gateway-Port, anderer Uplink des Routers) bleiben sichtbar markiert, deine Angabe wird nie verworfen. Der Switch selbst erscheint nicht mehr als Client.
-- **Neuer Optionspunkt „Port-Belegung“** beim Switch: je Router der Switch-Port, an dem er steckt (beim Gateway-Router der Port zum Gateway), und der Gateway-Port, an dem der Switch hängt; „unbekannt“ heißt keine Angabe. Der Dialog braucht einen geladenen Switch (er zeigt dessen Ports).
-- Ohne Switch-Eintrag sind die Topologie-Daten Byte für Byte dieselben wie vorher (Test mit festgehaltenem Schnappschuss).
-- **Switch im Panel (Paket 6):** der verwaltete Switch ist im Topologie-Panel eine eigene Karte mit Name, Modell, Adresse, „x/24 Link“ (oder „nicht erreichbar“) und der Zeile, wie er am Gateway hängt („hinter LAN2 · gemessen · Switch-Port 1“ bzw. „Anschluss unbekannt“). Darunter die Frontplatte: je Port eine Buchse mit LED in zwei Reihen wie am Gerät (ungerade oben, gerade unten). Die LED sagt den Zustand auch ohne Farbe: gefüllt = Link, hohl = kein Link, × = abgeschaltet, gestrichelt mit ? = unbekannt; ▲ markiert den Port zum Gateway, ▼ einen eingetragenen Router, ! einen Widerspruch. Bei Verkehr blinkt die LED (nur CSS, aus bei „Bewegung reduzieren“). Antippen eines Ports zeigt Name, Geschwindigkeit, Raten, Router und Widersprüche (auch auf dem Handy). Linien zum Switch und vom Switch zu den APs: durchgezogen = gemessen, durchgezogen mit „eingetragen“ = eingetragen, gestrichelt mit „?“ = vermutet, „!“ = Widerspruch; Port-Angaben stehen an der Linie, Tooltip und Verkabelungsansicht nennen Switch-Port und Herkunft. Hat ein AP mehrere Uplinks, gewinnt die eingetragene Kante am Switch, unabhängig von der Reihenfolge. Der bisher vermutete Switch heißt jetzt „vermutet · hinter LAN2“. Panel-Version `20261130-switch6`.
-
-### Abhängigkeiten
-
-- Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
 
 ## [1.53.0] - 2026-11-30
 

@@ -41,6 +41,7 @@
 | 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise für das Netzwerk. |
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients (nur als Pseudonym), Verlauf und Auffälligkeiten. |
+| 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
 
 Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigungen und der Einrichtung ab.
 
@@ -125,6 +126,17 @@ Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Repara
 
 ➡️ [Zu Self-Healing](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/self-healing.md)
 
+### 🔌 Verwalteter Switch (ab 1.54.0, SNMP v2c, nur lesend)
+
+Bindet einen verwalteten Switch ein, der SNMP v2c beantwortet (entwickelt am TP-Link TL-SG3424). Die Integration liest ihn nur, **sie ändert nie etwas am Switch** und an Routern ändert sich nichts.
+
+- **Einrichten:** auf dem Switch SNMP mit einer Lese-Community einschalten. Dann **OpenWrt Router** hinzufügen, „Verwalteter Switch“ wählen und Adresse, UDP-Port (meist 161) und Community eingeben. Der Dialog zeigt, was er gefunden hat; die Community wird wie ein Passwort gespeichert und in der Diagnose geschwärzt.
+- **Optionen des Switches:** Abfrage-Intervall (Standard 30 s), „Verbindung ändern“ und **„Port-Belegung“**: je Router der Switch-Port, an dem er steckt, und der Gateway-Port, an dem der Switch hängt.
+- **Was angezeigt wird:** ein Gerät mit „Erreichbar“, „Betriebszeit“ und „Ports mit Link“; je Port „Link“, Empfangs- und Senderate (weitere Port-Werte wie Geschwindigkeit, Fehler und verworfene Pakete sind standardmäßig aus). Im Topologie-Panel eine Karte mit Frontplatte und Port-LEDs; jede Linie zum Switch sagt, ob sie gemessen, eingetragen oder vermutet ist, Widersprüche sind markiert. Ein unbekannter Wert ist „unbekannt“, nie 0.
+- **Grenzen:** nur lesend und nur SNMP v2c (kein v3). Der TL-SG3424 kennt **kein LLDP** und liefert **keine MAC-Tabelle per SNMP**; welcher Router an welchem Port steckt, kann er nicht melden, deshalb wird die **Port-Belegung manuell in den Optionen** eingetragen. Noch nicht am echten Switch in einer echten Home-Assistant-Instanz abgenommen.
+
+➡️ [Zum verwalteten Switch](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/managed-switch.md)
+
 ## `03 /` Installation
 
 **Voraussetzungen**
@@ -133,6 +145,7 @@ Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Repara
 - OpenWrt **19.07 oder neuer**; laut Projektdokumentation auf 25.12.1 getestet
 - `rpcd` und `rpcd-mod-rpcsys` auf dem Router sowie passende Berechtigungen
 - Optional `lldpd` und SSH für eine genauere Erkennung der Verbindungen zwischen Routern
+- Optional ein verwalteter Switch mit eingeschaltetem SNMP v2c (Lese-Community)
 
 ### Über HACS
 
