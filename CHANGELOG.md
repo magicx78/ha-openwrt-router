@@ -1033,13 +1033,19 @@ Speicherformat, nichts wird ausgeführt oder gespeichert.
   gebucht wurde; er schließt nie nach Zeit, nur durch einen Administrator.
 - **Engine:** Kontext des Entscheiders und wirksamer Modus nehmen die strengeren
   Schutzschalter und die strengere Flotten-Pause. Die Route `plans` nennt `breaker_open`,
-  `cooling_down`, `max_attempts` oder `fleet_paused` als Sperrgrund und erklärt ihn unter
-  `explanation.loop`; ist der Stand unlesbar, sperrt `history_unknown` (Zähler
-  `escalation_failed`).
+  `cooling_down`, `max_attempts` oder `fleet_paused` als Sperrgrund und erklärt ihn im Feld
+  `loop` jedes Plans (neben `explanation`, das wie bisher `null` bleibt, wenn es keine
+  Erklärung gibt); ist der Stand unlesbar, sperrt `history_unknown` (Zähler
+  `escalation_failed`). Eine fehlende oder unmögliche Endzeit (nach „jetzt“) zeigt keine
+  Restzeit und gilt als nur vom Administrator lösbar (`end_unknown`).
 - **Übersicht:** für Administratoren der Block `escalation` (Zähler, Flotte, Router,
   Playbooks, Schlüssel, Einträge). Das Beispiel des Tabs (`shFixture.json`) ist neu erzeugt;
   das Bundle ist unverändert.
-- **Tests:** `tests/test_heal_escalation_v1530.py` (87 Tests, Zufallsläufe gegen ein
+- **Bekannte Grenze:** ein Schutzschalter, den nur die Datensätze offen zeigen, endet, wenn
+  sein Datensatz verdrängt wird oder nach 90 Tagen wegfällt; in 1.53.0 nur Anzeige und nur
+  nach einem Downgrade möglich. Das Paket, das ausführt, speichert ihn deshalb im selben
+  Schritt wie den Endzustand.
+- **Tests:** `tests/test_heal_escalation_v1530.py` (99 Tests, Zufallsläufe gegen ein
   Bezugsmodell, Mutationsprüfung 40 von 42, zwei gleichwertig). Doku: Abschnitt 10.4 in
   `docs/self-healing.md`.
 

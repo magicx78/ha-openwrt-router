@@ -2771,11 +2771,31 @@ Es entscheidet nur aus dem, was schon gespeichert ist: den Datensätzen und dem 
 dem Speicher (`None` bei einem Fehler, Zähler `escalation_failed`; dann gilt „unbekannt“, nie
 „nichts sperrt“). Der Kontext des Entscheiders bekommt die strengeren Schutzschalter und die
 strengere Flotten-Pause, ebenso `effective_mode`. Die Route `plans` nennt die Codes oben als
-Sperrgründe und erklärt sie unter `explanation.loop` (`blocked_by`, `retry_in_s`,
-`admin_only`, `router_phase`, `fleet_paused`); eine unlesbare Sicht sperrt mit
-`history_unknown`. Die Übersicht trägt für Administratoren den Block `escalation`
+Sperrgründe und erklärt sie im Feld `loop` des Plans, neben `explanation` (`blocked_by`,
+`retry_in_s`, `admin_only`, `router_phase`, `fleet_paused`); eine unlesbare Sicht sperrt mit
+`history_unknown`. `explanation` bleibt wie vor Paket I: `null`, wenn der Entscheider keine
+Erklärung gibt oder sie nicht lesbar ist (der Tab zeigt dann „keine Erklärung vom Server“;
+Review PR #91, P3-3). `plan_for` baut die Sicht einmal je Plan. Die Übersicht trägt für Administratoren den Block `escalation`
 (Zähler, Flotte, Router, Playbooks, Schlüssel, Einträge; ohne Wanduhr). Neue Codes gibt es
 nicht, der Tab „Self-Healing“ braucht deshalb keinen neuen Text und kein neues Bundle.
+
+**Endzeiten (Review PR #91, P3-1, P3-5):** der Speicher stempelt jeden beendeten Datensatz
+mit seiner Endzeit auf der Sicherheitsuhr (`terminal_at`). Fehlt sie, ist sie kaputt oder liegt
+sie **nach jetzt** (die Sicherheitsuhr läuft nie zurück, ein solcher Wert kommt nur aus einer
+kaputten oder von Hand bearbeiteten Datei), gilt das Ende als unbekannt und zählt als „jetzt“.
+Ein Fehlschlag ohne bekannte Endzeit liegt nie vor einer Bestätigung, eine Bestätigung räumt
+ihn also nicht ab. Ruht ein abgeleiteter Schalter oder eine abgeleitete Flotten-Pause auf
+einem solchen Fehlschlag, zeigt die Sicht das ehrlich: `end_unknown: true`, keine Restzeit
+(`remaining_s: null`), der Eintrag der Pause ist `admin_only: true`; gesperrt wird weiter
+(nie lockerer). So zeigt eine Endzeit weit in der Zukunft keine Pause, die „in 500 Millionen
+Sekunden von selbst endet“. **Gleiche Endzeiten** (P3-2): bei gleicher Zeit kommt ein
+Fehlschlag vor einem Erfolg, nicht die Kennung entscheidet.
+
+**Bekannte Grenze (Review PR #91, P2-1):** ein Schutzschalter, den nur die Datensätze offen
+zeigen, endet, wenn sein Datensatz verdrängt wird (`heal_store`, älteste beendete zuerst) oder
+nach 90 Tagen wegfällt; ein gespeicherter Schalter bleibt. In 1.53.0 ist das nur Anzeige und
+betrifft nur Daten, die ein Downgrade hinterlassen hat (nichts führt aus). Ein Test hält das
+als dokumentiertes Verhalten fest.
 
 **Stand heute:** gebaut und angebunden wie oben, mit Tests. Nichts wird gespeichert, nichts
 ausgeführt, kein neuer Schreibweg, keine neue Entität, keine Route, die etwas ändert.
@@ -2783,14 +2803,18 @@ ausgeführt, kein neuer Schreibweg, keine neue Entität, keine Route, die etwas 
 **Offen:**
 
 - Der dauerhafte Schritt des Speichers nach EXECUTING (`heal_store._attempt_refusal`) prüft
-  nur die gespeicherten Schutzschalter. **C2 muss** nach jedem Ausgang `apply_outcome`
-  speichern oder vor dem Schritt `verdict` der Sicht prüfen.
+  nur die gespeicherten Schutzschalter. **C2 muss** `apply_outcome` im **selben dauerhaften
+  Schritt** speichern wie den Endzustand des Datensatzes (sonst schließt das Verdrängen den
+  Schalter, siehe bekannte Grenze); zusätzlich darf es vor dem Schritt `verdict` der Sicht
+  prüfen.
 - Die Entitäten aus K1 und der Block `fleet` der Übersicht lesen weiter nur die gespeicherte
   Flotten-Pause. Eine nur abgeleitete Pause kann es in 1.53.0 nicht geben (nichts wird
   ausgeführt), ab C2 schon.
 - Bestätigen eines Schutzschalters hat noch keine Route (kommt mit dem Schreibweg).
 - Die Sicht wird bei jedem Aufruf neu gebaut (Aufwand linear in der Zahl der Datensätze,
-  höchstens die Grenze des Speichers).
+  höchstens die Grenze des Speichers): einmal je Plan, die Route `plans` baut sie also bis zu
+  einmal je offenem Datensatz, dazu einmal je Router für `effective_mode` in der Übersicht
+  (Review PR #91, P3-4). **C2** baut sie einmal je Anfrage und gibt sie weiter.
 
 ## 11. HTTP-API, Entitäten, Ereignisse, Dienste
 
@@ -3260,7 +3284,7 @@ Hold.
 | K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | **entschieden für 1.54.0** (der Eigentümer hat die Wahl der Wartungssitzung überlassen, sie hat gewählt): das Veto sperrt Schreiben ab Schwere `warning`; bis dahin sperrt jede Erkennung, wie gebaut (in 1.53.0 sperrt es nichts, weil nichts schreibt). Nur Text, kein Code in K1 |
 | K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | **entschieden (Eigentümer), für 1.54.0:** die manuellen Drücke bekommen einen eigenen Modulnamen im Audit (eigene Quote von 100 im Sicherheitsring und eigener Anteil im allgemeinen Ring); bis dahin wie gebaut. Nur Text, kein Code in K1. Verdrängung durch häufige Drücke schon in 1.53.0 und was der eigene Modulname dann trennen soll: Abschnitt 10.3 (Paket L1) |
 | I-1 | Soll ein Schutzschalter nach einer Zeit von selbst halb offen werden (Erholung nach Zeit)? | offen, **vorläufig streng** (Paket I): nein – Abschnitt 10.2 sagt „schließt nur durch einen Administrator“; halb offen gibt es nur als Probe nach dessen Bestätigung (Abschnitt 10.4). Empfehlung: so lassen |
-| I-2 | Wer speichert den Schleifenschutz nach einem Ausgang? | offen (Empfehlung: C2 ruft `heal_escalation.apply_outcome` im selben dauerhaften Schritt wie den Endzustand; bis dahin leitet die Sicht ab, und der dauerhafte Schritt nach EXECUTING muss in C2 zusätzlich `verdict` der Sicht prüfen) |
+| I-2 | Wer speichert den Schleifenschutz nach einem Ausgang? | **entschieden (Review PR #91, P2-1):** C2 speichert `heal_escalation.apply_outcome` im selben dauerhaften Schritt wie den Endzustand; zusätzlich darf es vor dem Schritt nach EXECUTING `verdict` der Sicht prüfen. Bis dahin leitet die Sicht ab |
 | I-3 | Zählen für die Flotten-Pause auch Ausgänge lesender Aktionen? | **entschieden (Paket I, streng gegen Fehlalarm):** nein, nur zählende Fehlschläge schreibender Aktionen (Auftrag: „ein Fehlalarm, eine lesende Aktion zählt nie“); `record_outcome` selbst zählt jeden Ausgang außer `resolved`; `apply_outcome` ruft es nur für zählende Fehlschläge und Gutschriften auf |
 
 ## 17. Tests und was nicht geprüft ist
@@ -3820,7 +3844,13 @@ Attributen); die Übergänge ab WAITING_APPROVAL im laufenden Betrieb (es gibt s
 nicht, geprüft sind sie nur am Journal mit gebauten Datensätzen); die 30-Tage-Zähler nach einem
 Neustart mit vorher verdrängten Datensätzen (QUESTION K1-5).
 
-- `tests/test_heal_escalation_v1530.py` (Paket I, 87 Tests): Form des Moduls (per AST rein,
+- `tests/test_heal_escalation_v1530.py` (Paket I, 99 Tests nach dem Review von PR #91; dazu
+  Verdrängen nimmt den abgeleiteten Schalter mit, unbekannte und künftige Endzeiten ohne
+  Restzeit und nur für Administratoren, gleiche Endzeiten, Plan ohne Erklärung bleibt `null`,
+  eine Sicht je Plan, die letzten zehn Kennungen, Freiwerden der Versuche, `admin_only` des
+  Plans; `tests/test_heal_l1_v1530.py` hält zusätzlich fest, dass `heal_verify`,
+  `heal_playbooks` und `heal_config_link` wie `heal_preflight` zur Laufzeit nicht geladen
+  werden, `heal_escalation` aber schon): Form des Moduls (per AST rein,
   keine Uhr, kein Async), geschlossene Mengen; Tabellen: was jeder Ausgang einer schreibenden
   und einer lesenden Aktion zählt, nie ausgeführte und offene Datensätze, unbekannte Aktion,
   Bedingungen der Gutschrift, manuell/automatisch, falsche Eingaben; Schutzschalter: sofort
