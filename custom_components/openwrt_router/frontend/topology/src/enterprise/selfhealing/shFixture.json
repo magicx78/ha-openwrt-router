@@ -430,6 +430,7 @@
     "fleet": {
      "cause": null,
      "derived_from_records": false,
+     "end_unknown": false,
      "failures_24h": 0,
      "paused": false,
      "remaining_s": null,
@@ -530,6 +531,7 @@
     "fleet": {
      "cause": null,
      "derived_from_records": false,
+     "end_unknown": false,
      "failures_24h": 0,
      "paused": false,
      "remaining_s": null,
@@ -798,6 +800,7 @@
     "fleet": {
      "cause": "store_lost",
      "derived_from_records": false,
+     "end_unknown": false,
      "failures_24h": 0,
      "paused": true,
      "remaining_s": 3600,
@@ -990,13 +993,6 @@
        "permission": "run_read_only",
        "reasons": []
       },
-      "loop": {
-       "admin_only": false,
-       "blocked_by": "fleet_paused",
-       "fleet_paused": true,
-       "retry_in_s": 3600,
-       "router_phase": "closed"
-      },
       "policy": {
        "action_type": "observe.evaluate",
        "catalog_version": 1,
@@ -1133,6 +1129,13 @@
      },
      "incident_id": "inc-1",
      "incident_type": "system_service_restart",
+     "loop": {
+      "admin_only": false,
+      "blocked_by": "fleet_paused",
+      "fleet_paused": true,
+      "retry_in_s": 3600,
+      "router_phase": "closed"
+     },
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
@@ -1198,6 +1201,7 @@
     "fleet": {
      "cause": null,
      "derived_from_records": false,
+     "end_unknown": false,
      "failures_24h": 0,
      "paused": false,
      "remaining_s": null,
@@ -1553,13 +1557,6 @@
        "permission": "run_read_only",
        "reasons": []
       },
-      "loop": {
-       "admin_only": false,
-       "blocked_by": null,
-       "fleet_paused": false,
-       "retry_in_s": null,
-       "router_phase": "closed"
-      },
       "policy": {
        "action_type": "observe.evaluate",
        "catalog_version": 1,
@@ -1689,6 +1686,13 @@
      },
      "incident_id": "inc-1",
      "incident_type": "system_service_restart",
+     "loop": {
+      "admin_only": false,
+      "blocked_by": null,
+      "fleet_paused": false,
+      "retry_in_s": null,
+      "router_phase": "closed"
+     },
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
@@ -1818,13 +1822,6 @@
        "in_release": true,
        "permission": "run_read_only",
        "reasons": []
-      },
-      "loop": {
-       "admin_only": false,
-       "blocked_by": null,
-       "fleet_paused": false,
-       "retry_in_s": null,
-       "router_phase": "closed"
       },
       "policy": {
        "action_type": "observe.evaluate",
@@ -1962,6 +1959,13 @@
      },
      "incident_id": "inc-2",
      "incident_type": "wan_down",
+     "loop": {
+      "admin_only": false,
+      "blocked_by": null,
+      "fleet_paused": false,
+      "retry_in_s": null,
+      "router_phase": "closed"
+     },
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
@@ -2091,13 +2095,6 @@
        "permission": "run_read_only",
        "reasons": []
       },
-      "loop": {
-       "admin_only": false,
-       "blocked_by": null,
-       "fleet_paused": false,
-       "retry_in_s": null,
-       "router_phase": "closed"
-      },
       "policy": {
        "action_type": "observe.evaluate",
        "catalog_version": 1,
@@ -2234,6 +2231,13 @@
      },
      "incident_id": "inc-1",
      "incident_type": "system_service_restart",
+     "loop": {
+      "admin_only": false,
+      "blocked_by": null,
+      "fleet_paused": false,
+      "retry_in_s": null,
+      "router_phase": "closed"
+     },
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
@@ -2363,13 +2367,6 @@
        "permission": "run_read_only",
        "reasons": []
       },
-      "loop": {
-       "admin_only": false,
-       "blocked_by": null,
-       "fleet_paused": false,
-       "retry_in_s": null,
-       "router_phase": "closed"
-      },
       "policy": {
        "action_type": "observe.evaluate",
        "catalog_version": 1,
@@ -2506,6 +2503,13 @@
      },
      "incident_id": "inc-1",
      "incident_type": "system_service_restart",
+     "loop": {
+      "admin_only": false,
+      "blocked_by": null,
+      "fleet_paused": false,
+      "retry_in_s": null,
+      "router_phase": "closed"
+     },
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,

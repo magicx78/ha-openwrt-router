@@ -861,12 +861,11 @@ class Plan:
     def to_dict(self) -> dict[str, Any]:
         """JSON form: codes, counts and ids only."""
         decision = self.proposal.decision
-        explanation: dict[str, Any] = (
-            dict(_plain(self.proposal.explanation))
+        explanation = (
+            _plain(self.proposal.explanation)
             if isinstance(self.proposal.explanation, Mapping)
-            else {}
+            else None
         )
-        explanation["loop"] = dict(self.loop) if self.loop is not None else None
         return {
             "action_id": self.action.action_id,
             "router_id": self.action.router_id,
@@ -882,7 +881,10 @@ class Plan:
             "planned_changes": [c.to_dict() for c in self.proposal.planned_changes],
             "executable": self.executable,
             "blockers": list(self.blockers),
-            "explanation": explanation,
+            "explanation": explanation if isinstance(explanation, dict) else None,
+            # package I, beside the explanation: a plan without one keeps
+            # ``explanation: null`` (the tab: "keine Erklärung vom Server")
+            "loop": dict(self.loop) if self.loop is not None else None,
         }
 
 
@@ -1924,6 +1926,12 @@ class HealEngine:
 
         A deep copy: record, cause, hold, allowlist and the router's loop
         records are rebuilt from their JSON form (:func:`_detached`)."""
+        return self._context(action, self.escalation())
+
+    def _context(
+        self, action: RemediationAction, view: hx.EscalationView | None
+    ) -> DecisionContext:
+        """:meth:`context_for` with the escalation view already built."""
         rid = action.router_id
         store = self.store
         safe = store.now()
@@ -1937,7 +1945,6 @@ class HealEngine:
             or len(families) >= EVIDENCE_FAMILIES_MIN
         )
         hold = store.loop.hold_on(rid, safe)
-        view = self.escalation()
         fleet_paused = self.fleet_paused(view)
         # the stricter of stored and derived breakers (package I)
         breakers = (
@@ -2034,9 +2041,9 @@ class HealEngine:
         Calls the decider on the current facts; creates nothing, changes no
         record, no approval. Executable is always False in 1.53.0.
         """
-        context = self.context_for(action)
+        view = self.escalation()  # once per plan (review of PR #91, P3-4)
+        context = self._context(action, view)
         proposal, clamped = self._decide(context)
-        view = self.escalation()
         loop = self._loop_of(action, view)
         blockers: list[str] = []
         if not WRITE_PATH_AVAILABLE:
