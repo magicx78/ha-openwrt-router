@@ -35,7 +35,8 @@ Nothing is awaited before the router call: the check and the lock are one
 synchronous step, the Core is used only when it is already loaded (never
 loaded, waited for or cancelled here), and the user of the service call is
 looked up after the call, with the lock already released, for at most
-``AUDIT_LOOKUP_TIMEOUT_S`` (the context ids are known at once).
+``AUDIT_LOOKUP_TIMEOUT_S`` (the context ids are known at once). A refused
+press never looks the user up: the error reaches the user at once.
 
 This module calls no router and changes nothing in ``heal_store`` or
 ``heal_engine``; it uses their public surface only. In 1.53.0 the engine
@@ -514,7 +515,9 @@ async def async_manual_action(
     """
     press = _prepare(hass, entry_id, ManualAction(action), target, context)
     if press.busy:
-        await _async_finish(press, ManualResult.REFUSED_BUSY)
+        # the refusal reaches the user at once: no user lookup (the audit
+        # names the user of the context, unverified)
+        await _async_finish(press, ManualResult.REFUSED_BUSY, look_up_user=False)
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key=TRANSLATION_REPAIR_RUNNING,

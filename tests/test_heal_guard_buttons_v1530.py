@@ -1487,3 +1487,28 @@ async def test_a_manual_entry_survives_a_full_ring_of_self_healing_entries(
     assert manual.actor.user_id == ADMIN_ID
     assert manual.actor.context_id == context.id
     assert _data(manual)["action"] == "router.reboot"
+
+
+async def test_a_refused_press_never_waits_for_the_user_lookup(disks: Any) -> None:
+    """The refusal reaches the user at once (the old code waited up to the
+    2 s cap of the user lookup); the audit names the user unverified."""
+    world = await World().start()
+    gw = await world.gateway()
+    await world.engine_holds()
+    context = Context(user_id=ADMIN_ID)
+    gw.entities["reboot"]._context = context
+    lookup = AsyncMock(side_effect=_never)
+    world.hass.auth.async_get_user = lookup
+    start = time.perf_counter()
+    async with asyncio.timeout(5):
+        with pytest.raises(HomeAssistantError) as err:
+            await gw.entities["reboot"].async_press()
+    assert time.perf_counter() - start < CALL_START_BOUND_S
+    assert err.value.translation_key == "repair_running"
+    assert lookup.await_count == 0
+    assert gw.calls == []
+    [event] = world.audits()
+    assert _data(event)["result"] == "refused_busy"
+    assert event.actor.user_id == ADMIN_ID
+    assert event.actor.context_id == context.id
+    assert event.actor.is_admin is False  # not looked up
