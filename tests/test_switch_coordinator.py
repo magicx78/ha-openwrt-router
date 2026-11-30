@@ -11,7 +11,9 @@ are changed directly in its OID table between polls.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -327,7 +329,8 @@ async def test_32bit_device_caps_interval(caplog: pytest.LogCaptureFixture) -> N
         coord = make(kit, clock, scan_interval=120)
         assert coord.update_interval == timedelta(seconds=120)
         await coord._async_update_data()
-        assert coord.update_interval == timedelta(seconds=30)
+        assert coord.update_interval == timedelta(seconds=25)
+        assert sc.MAX_INTERVAL_32BIT_S == 25
         assert coord.configured_interval == 120
         advance(kit, clock, 30)
         await coord._async_update_data()
@@ -372,12 +375,34 @@ async def test_joined_poll_shares_failure() -> None:
         assert all(isinstance(r, UpdateFailed) for r in results)
 
 
-async def test_poll_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sc, "POLL_DEADLINE_S", 0.3)
-    async with running_switch("slow", delay=0.15) as kit:
-        coord = make(kit, timeout=1.0)
-        with pytest.raises(UpdateFailed, match="longer than"):
-            await coord._async_update_data()
+async def test_poll_deadline_is_45_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
+    """B11: the real 45 s deadline, by moving the event loop's clock."""
+    assert sc.POLL_DEADLINE_S == 45.0
+    loop = asyncio.get_running_loop()
+    real_time = loop.time
+    skew = [0.0]
+    loop.time = lambda: real_time() + skew[0]  # type: ignore[method-assign]
+    try:
+        async with running_switch() as kit:
+            coord = make(kit)
+            real_poll = coord.client.async_poll
+            step = [22.0]
+
+            async def slow_poll(*, static: bool = False) -> Any:
+                skew[0] += step[0]  # this poll "took" step seconds
+                return await real_poll(static=static)
+
+            monkeypatch.setattr(coord.client, "async_poll", slow_poll)
+            # Static + counter poll: 2 x 22 s = 44 s, inside the deadline.
+            data = await coord._async_update_data()
+            assert data["reachable"] is True
+            # One counter poll of 46 s: over it.
+            step[0] = 46.0
+            with pytest.raises(UpdateFailed, match="longer than 45 s"):
+                await coord._async_update_data()
+            assert coord.data["reachable"] is False
+    finally:
+        del loop.time
 
 
 async def test_recovery_after_failure_uses_normal_rules() -> None:
@@ -460,6 +485,8 @@ async def test_measured_layout_speeds_and_non_ports() -> None:
         clock = FakeClock()
         coord = make(kit, clock)
         data = await coord._async_update_data()
+        # Exactly ports 1-24: AUX (23), Loopback (24) and Vlan-interface10
+        # (ifType 6!) are out because ifConnectorPresent is false(2).
         assert [p["if_index"] for p in data["ports"]] == list(range(1, 25))
         assert port(data, 2)["speed_mbps"] == 1000
         assert port(data, 8)["speed_mbps"] == 100
@@ -475,3 +502,192 @@ async def test_measured_layout_speeds_and_non_ports() -> None:
         data = await coord._async_update_data()
         assert port(data, 8)["rx_bps"] is None  # 160 Mbit/s on a 100 Mbit port
         assert static_polls(kit) == 1  # no false "interfaces changed"
+
+
+# --- fix round of PR #95 ------------------------------------------------------
+
+
+async def test_lasting_list_mismatch_does_not_poll_static_every_refresh() -> None:
+    """B10/P2-5: ifOperStatus lists an index ifType never lists."""
+    async with running_switch() as kit:
+        kit.put(f"{IF_ENTRY}.8.99", v2c.Integer(1))  # ifOperStatus only
+        clock = FakeClock()
+        coord = make(kit, clock)
+        await coord._async_update_data()
+        for _ in range(5):
+            advance(kit, clock, 30)
+            await coord._async_update_data()
+        assert static_polls(kit) == 1 and counter_polls(kit) == 6
+
+
+async def test_interface_change_static_poll_at_most_once_per_10_min() -> None:
+    """B10: a flapping interface set gives one extra static poll per 10 min."""
+    extra = f"{IF_ENTRY}.8.28"
+    async with running_switch() as kit:
+        clock = FakeClock()
+        coord = make(kit, clock)
+        await coord._async_update_data()
+        for t, present in ((30, True), (60, False), (90, True), (120, False)):
+            if present:
+                kit.put(extra, v2c.Integer(1))
+            else:
+                kit.remove(extra)
+            advance(kit, clock, 30)
+            await coord._async_update_data()
+            assert static_polls(kit) == 2, t  # only the first change
+        # A restart still triggers at once, despite the limit.
+        clock.now += 30
+        kit.table[SYS_UPTIME] = v2c.TimeTicks(1_000)
+        await coord._async_update_data()
+        assert static_polls(kit) == 3
+        # After 10 minutes a change may trigger again.
+        clock.now += 600
+        kit.table[SYS_UPTIME] = v2c.TimeTicks(1_000 + 63_000)
+        await coord._async_update_data()  # regular static poll (due)
+        assert static_polls(kit) == 4
+        kit.put(extra, v2c.Integer(1))
+        advance(kit, clock, 30)
+        await coord._async_update_data()
+        assert static_polls(kit) == 5
+
+
+async def test_restart_static_poll_stays_due_when_it_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B11: the static poll a restart asked for is retried next refresh."""
+    async with running_switch() as kit:
+        clock = FakeClock()
+        coord = make(kit, clock)
+        await coord._async_update_data()
+        real_poll = coord.client.async_poll
+
+        async def static_fails(*, static: bool = False) -> Any:
+            if static:
+                raise sc.SnmpTimeoutError("no answer")
+            return await real_poll(static=static)
+
+        monkeypatch.setattr(coord.client, "async_poll", static_fails)
+        clock.now += 30
+        kit.table[SYS_UPTIME] = v2c.TimeTicks(1_500)  # restarted
+        with pytest.raises(UpdateFailed):
+            await coord._async_update_data()
+        monkeypatch.setattr(coord.client, "async_poll", real_poll)
+        kit.requests.clear()
+        advance(kit, clock, 30)
+        await coord._async_update_data()
+        assert static_polls(kit) == 1  # first thing of this refresh
+        assert SYS_DESCR in kit.requests[0].oids
+
+
+async def test_cancelled_leader_fails_the_joined_refresh() -> None:
+    """B11: a refresh that joined a cancelled poll does not report success."""
+    async with running_switch("slow", delay=0.0) as kit:
+        coord = make(kit, timeout=2.0)
+        await coord._async_update_data()  # a success before
+        kit.delay = 0.2
+        leader = asyncio.create_task(coord._async_update_data())
+        await asyncio.sleep(0.05)
+        joiner = asyncio.create_task(coord._async_update_data())
+        await asyncio.sleep(0.05)
+        leader.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await leader
+        with pytest.raises(UpdateFailed, match="cancelled"):
+            await joiner
+
+
+async def test_model_error_keeps_traceback_at_debug(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B11: model errors keep their traceback (DEBUG); library errors do not."""
+    caplog.set_level(logging.DEBUG, logger=sc.__name__)
+    async with running_switch() as kit:
+        coord = make(kit)
+
+        def bug(*args: Any, **kwargs: Any) -> Any:
+            raise ValueError("model bug")
+
+        monkeypatch.setattr(coord._model, "apply_counter", bug)
+        with pytest.raises(UpdateFailed, match="unexpected ValueError"):
+            await coord._async_update_data()
+        traced = [r for r in caplog.records if r.exc_info is not None]
+        assert len(traced) == 1 and traced[0].levelno == logging.DEBUG
+        assert "model bug" in caplog.text
+        caplog.clear()
+
+        async def library(*, static: bool = False) -> Any:
+            raise RuntimeError(f"library text with {KIT_COMMUNITY}")
+
+        monkeypatch.setattr(coord.client, "async_poll", library)
+        with pytest.raises(UpdateFailed, match="unexpected RuntimeError"):
+            await coord._async_update_data()
+        assert all(r.exc_info is None for r in caplog.records)
+        assert KIT_COMMUNITY not in caplog.text
+
+
+async def test_mask_never_rewrites_the_host(monkeypatch: pytest.MonkeyPatch) -> None:
+    """B11: a community that is part of the host leaves our words alone."""
+    async with running_switch() as kit:
+        coord = make(kit, community="127.0")
+
+        async def leaky(*, static: bool = False) -> Any:
+            raise sc.SnmpError("quoted 127.0 here")
+
+        monkeypatch.setattr(coord.client, "async_poll", leaky)
+        with pytest.raises(UpdateFailed) as info:
+            await coord._async_update_data()
+        text = str(info.value)
+        assert text.startswith(f"Switch 127.0.0.1:{kit.port}: SNMP error")
+        assert text.endswith("quoted *** here")
+        assert "<masked>" in repr(vars(coord))
+        assert "127.0'" not in repr(vars(coord))
+
+
+async def test_snapshot_never_holds_error_or_community() -> None:
+    """B11: a diagnostics dump of the snapshot shows no secret, no error."""
+    secret = "Dump-Secret-77"
+    async with running_switch() as kit:
+        coord = make(kit, community=secret, timeout=0.2)
+        with pytest.raises(UpdateFailed) as info:
+            await coord._async_update_data()
+        dumped = json.dumps(coord.data)
+        assert secret not in dumped
+        assert str(info.value) not in dumped
+        assert "did not answer" not in dumped
+    async with running_switch() as kit:
+        coord = make(kit)
+        data = await coord._async_update_data()
+        assert KIT_COMMUNITY not in json.dumps(data)
+
+
+async def test_counter_time_stamp_is_the_middle_of_the_poll(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B11: mono passed to the model is end - duration / 2."""
+    async with running_switch() as kit:
+        clock = FakeClock(1000.0)
+        coord = make(kit, clock)
+        real_poll = coord.client.async_poll
+        seen: list[float] = []
+        real_apply = coord._model.apply_counter
+
+        async def four_seconds(*, static: bool = False) -> Any:
+            result = await real_poll(static=static)
+            clock.now += 4.0
+            return result
+
+        def spy(result: Any, *, mono: Any, wall: Any) -> Any:
+            seen.append(mono)
+            return real_apply(result, mono=mono, wall=wall)
+
+        monkeypatch.setattr(coord.client, "async_poll", four_seconds)
+        monkeypatch.setattr(coord._model, "apply_counter", spy)
+        await coord._async_update_data()
+        # static poll: 1000 -> 1004; counter poll: 1004 -> 1008, middle 1006
+        assert seen == [1006.0]
+
+
+def test_default_clock_is_monotonic() -> None:
+    """B11/A7: rates use time.monotonic unless a test injects a clock."""
+    coord = SwitchCoordinator(MagicMock(), host="127.0.0.1", community="x")
+    assert coord._monotonic is time.monotonic

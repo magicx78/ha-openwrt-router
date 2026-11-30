@@ -12,11 +12,19 @@ Schedule
   to 15-300 s): a counter poll.
 * A static poll again when 10 minutes have passed since the last successful
   one, and at once (in the same refresh, after the counter poll) when the
-  counter poll found a reboot (sysUpTime) or another set of interfaces than
-  the last static poll (renumbering, module plugged in or out).
+  counter poll found a restart (sysUpTime). A restart's static poll stays
+  due when it fails, so the next refresh tries it first.
+* When a counter poll names another set of interfaces than the PREVIOUS
+  counter poll (renumbering, module plugged in or out), one extra static poll
+  at once, but at most one such extra poll per ``STATIC_INTERVAL_S``; a
+  lasting difference between the static list and the counter list does not
+  trigger anything (the regular 10-minute poll still runs).
 * While any listed port has only 32-bit octet counters the interval is
-  capped at 30 s (logged once): the single-wrap rule of the model can only
-  prove a rate for gaps below 34.36 s at 1 Gbit/s.
+  capped at 25 s (logged once): the single-wrap rule of the model can only
+  prove a rate for gaps < 34.36 s at 1 Gbit/s, and the real gap between two
+  counter readings is the interval plus the time a poll takes.
+* The counter poll's time stamp is the middle of the poll (end - duration/2):
+  the counters were read somewhere during the poll, not at its end.
 
 One poll at a time: a refresh that arrives while a poll runs does not start
 a second one; it waits for the running poll and returns its result. Home
@@ -27,14 +35,19 @@ bounded by ``POLL_DEADLINE_S``.
 Failures
 --------
 ``SnmpTimeoutError`` (no answer: switch down, SNMP off or wrong community -
-SNMP v2c cannot tell them apart), any other ``SnmpError`` and the deadline
-become ``UpdateFailed``. Its text names host and port and never contains the
-community: it is built from our own words plus the client's message (which
-never quotes the community, see ``snmp_api``), the community is masked once
-more, and the exception is raised outside the ``except`` block, so it carries
-no ``__cause__``/``__context__``. Before raising, ``data`` is replaced by a
-snapshot with ``reachable: False`` (Home Assistant keeps ``data`` on failure;
-the topology reads ``reachable`` from it). Values stay, rates show ``None``.
+SNMP v2c cannot tell them apart), any other ``SnmpError`` (a broken reply),
+the deadline and an internal error (an unexpected exception, logged with its
+traceback at DEBUG only when it came from the pure model, whose texts cannot
+contain the community) become ``UpdateFailed``. Its text names host and port
+and never contains the community: it is built from our own words plus the
+client's message (which never quotes the community, see ``snmp_api``); only
+that foreign part is masked once more, so the host in our own words is never
+rewritten. The exception is raised outside the ``except`` block, so it
+carries no ``__cause__``/``__context__``. Before raising, ``data`` is
+replaced by a snapshot with ``reachable: False`` (Home Assistant keeps
+``data`` on failure; the topology reads ``reachable`` from it). Values stay,
+rates show ``None``. The snapshot never holds the error text or the
+community. A refresh that joined a poll whose task was cancelled fails too.
 
 After a failure the model keeps its counter baseline. The next successful
 counter poll is judged by the model's normal rules: a 64-bit delta across the
@@ -80,10 +93,25 @@ DEFAULT_PORT: Final = 161
 DEFAULT_SCAN_INTERVAL_S: Final = 30
 MIN_SCAN_INTERVAL_S: Final = 15
 MAX_SCAN_INTERVAL_S: Final = 300
-MAX_INTERVAL_32BIT_S: Final = 30
+# 25 s, not 30 s: the real gap is the interval plus the poll's duration and
+# must stay below 2**32 bytes at 1 Gbit/s (34.36 s).
+MAX_INTERVAL_32BIT_S: Final = 25
 STATIC_INTERVAL_S: Final = 600.0
+EXTRA_STATIC_MIN_GAP_S: Final = STATIC_INTERVAL_S
 POLL_DEADLINE_S: Final = 45.0
 _MASK: Final = "***"
+
+
+class _Masked:
+    """Holds the community for masking; its repr never shows it."""
+
+    __slots__ = ("value",)
+
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def __repr__(self) -> str:
+        return "<masked>"
 
 
 def clamp_scan_interval(value: Any) -> int:
@@ -131,7 +159,7 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._client = SnmpSwitchClient(
             host, port, secret, timeout=timeout, retries=retries
         )
-        self.__community = secret  # only used to mask error texts
+        self.__community = _Masked(secret)  # only used to mask error texts
         self._target = f"{host}:{port}"
         self._configured_s = clamp_scan_interval(scan_interval)
         super().__init__(
@@ -145,6 +173,7 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._monotonic = monotonic
         self._utcnow = utcnow
         self._next_static_at: float | None = None
+        self._last_extra_static_at: float | None = None
         self._poll_lock = asyncio.Lock()
         self._last_error: str | None = None
         self._cap_logged = False
@@ -175,6 +204,9 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             error = self._last_error
         else:
             async with self._poll_lock:
+                # If this task is cancelled mid-poll, refreshes that joined
+                # it must not report the old (successful) state.
+                self._last_error = f"Switch {self._target}: poll was cancelled"
                 error = await self._async_poll_cycle()
         if error is not None:
             raise UpdateFailed(error)
@@ -190,20 +222,27 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if self._static_due():
                     await self._async_static_poll()
                 outcome = await self._async_counter_poll()
-                if outcome.reboot or outcome.interfaces_changed:
+                if outcome.reboot:
+                    _LOGGER.debug("Switch %s: restarted, static poll now", self._target)
+                    self._next_static_at = None  # stays due if this one fails
+                    await self._async_static_poll()
+                elif outcome.interfaces_changed and self._extra_static_allowed():
                     _LOGGER.debug(
-                        "Switch %s: %s, static poll now",
-                        self._target,
-                        "restarted" if outcome.reboot else "interfaces changed",
+                        "Switch %s: interfaces changed, static poll now", self._target
                     )
+                    self._last_extra_static_at = self._monotonic()
+                    self._next_static_at = None
                     await self._async_static_poll()
         except SnmpTimeoutError as err:
             error = (
                 f"Switch {self._target} did not answer (switch down, SNMP off "
-                f"or wrong community): {err}"
+                f"or wrong community): {self._mask(str(err))}"
             )
         except SnmpError as err:
-            error = f"Switch {self._target}: SNMP error {type(err).__name__}: {err}"
+            error = (
+                f"Switch {self._target}: SNMP error {type(err).__name__}: "
+                f"{self._mask(str(err))}"
+            )
         except TimeoutError:
             error = (
                 f"Switch {self._target}: poll took longer than {POLL_DEADLINE_S:g} s"
@@ -211,7 +250,6 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as err:  # noqa: BLE001 - never leak a library text
             error = f"Switch {self._target}: unexpected {type(err).__name__}"
         if error is not None:
-            error = self._mask(error)
             self._model.mark_unreachable()
             self.data = self._model.snapshot()
             self._last_error = error
@@ -223,17 +261,32 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _static_due(self) -> bool:
         return self._next_static_at is None or self._monotonic() >= self._next_static_at
 
+    def _extra_static_allowed(self) -> bool:
+        last = self._last_extra_static_at
+        return last is None or self._monotonic() - last >= EXTRA_STATIC_MIN_GAP_S
+
     async def _async_static_poll(self) -> None:
         result = await self._client.async_poll(static=True)
         now = self._monotonic()
-        self._model.apply_static(result, mono=now, wall=self._utcnow())
+        try:
+            self._model.apply_static(result, mono=now, wall=self._utcnow())
+        except Exception:
+            # The pure model never sees the community: its traceback is safe.
+            _LOGGER.debug("Switch %s: model failed", self._target, exc_info=True)
+            raise
         self._next_static_at = now + STATIC_INTERVAL_S
 
     async def _async_counter_poll(self) -> Any:
+        started = self._monotonic()
         result = await self._client.async_poll(static=False)
-        return self._model.apply_counter(
-            result, mono=self._monotonic(), wall=self._utcnow()
-        )
+        ended = self._monotonic()
+        # The counters were read during the poll: stamp its middle.
+        mono = ended - (ended - started) / 2
+        try:
+            return self._model.apply_counter(result, mono=mono, wall=self._utcnow())
+        except Exception:
+            _LOGGER.debug("Switch %s: model failed", self._target, exc_info=True)
+            raise
 
     def _apply_interval_cap(self) -> None:
         ports = self._model.snapshot()["ports"]
@@ -254,5 +307,6 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.update_interval = timedelta(seconds=seconds)
 
     def _mask(self, text: str) -> str:
-        secret = self.__community
+        """Mask the community in a FOREIGN text (never in our own words)."""
+        secret = self.__community.value
         return text.replace(secret, _MASK) if secret else text
