@@ -911,7 +911,10 @@ Observe. Entwicklerdoku: `docs/self-healing.md`, Abschnitte 11.1, 11.2 und 12.
   unverändert); ein Test mit `full_router_kit` belegt **null zusätzliche Router-Aufrufe** in
   zwei Polls mit dem Modul an gegenüber aus. Acht vorhandene Tests in
   `tests/test_heal_x_engine_v1530.py` bekommen ein ruhiges Security Center, weil ihre
-  Faktenquelle „0 Erkennungen“ nicht mehr gilt. Sechs Tests des Audit-Logs
+  Faktenquelle „0 Erkennungen“ nicht mehr gilt; ebenso die Beispielantworten des Tabs aus Paket J
+  (`tests/test_sh_panel_fixture_v1530.py`, der Kandidat bleibt „Freigabe nötig“;
+  `shFixture.json` neu erzeugt, nur die Stelle von `open_security_findings` in den bekannten
+  Fakten ändert sich). Sechs Tests des Audit-Logs
   (`tests/test_core_audit.py`, `tests/test_core_audit_general_quota.py`) rechnen jetzt mit
   1100 Einträgen und sieben Modulen. Mutationsprüfung auf grünem Stand: 92 Mutationen an Journal, Entitäten, Engine, den zwei Plattformen, den Anteilen des Audit-Logs und der Time-Machine-Zuordnung; im ersten Lauf überlebten 13, für 12 kam ein Test dazu (Signal je Durchgang, abgelehnte Vorfall-Kennung, ein unbekannter Router im Flotten-Modus, Freigabe gilt nicht als offen, unlesbare Zähler, ladende Engine, Neuladen des Gastgebers ohne Engine, sofortiges Journal bei Start, hinzugekommenen Routern, Stopp und Takt, ausdrückliche Time-Machine-Zuordnung); jetzt scheitern 91. Eine bleibt, weil sie nichts ändert: das Modell lehnt einen Datensatz ab, dessen letzter Verlaufseintrag nicht sein Zustand ist.
 
