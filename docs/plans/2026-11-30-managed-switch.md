@@ -402,10 +402,18 @@ Every edge produced by `topology_switch.py` carries `link_type: "lan"`, `provena
 
 | reason | set on | extra keys |
 |---|---|---|
-| `port_down_router_online` | configured edge whose switch port has `oper_state == "down"` while the router is `node_status == "online"` with a wired uplink, switch reachable | `if_index` |
+| `port_down_router_online` | configured edge whose switch port has `oper_state` `"down"`, `"lower_layer_down"` or `"not_present"` while the router is `node_status == "online"` and had a wired uplink edge in the input; switch reachable | `if_index` |
 | `speed_mismatch` | edge with a configured switch port, when BOTH the switch port speed and the router's port speed are known and non-zero and differ | `switch_mbps`, `router_mbps`, `router_port` |
 | `gateway_port_differs` | gateway → switch edge when the observed port and `switch_gateway_port` differ; switch → router configured edge when the router's own gateway edge named another port than the switch's anchor | `observed`, `configured` |
 | `router_has_other_uplink` | configured switch → router edge while the router keeps a wireless or chained uplink | `edge_id` |
+
+Resolution rules for the cases the plan leaves open:
+
+- The anchor port P is the observed port when the address tables give exactly one port; the owner's `switch_gateway_port` only when nothing is observed. FDB and trunk map naming different ports, or the switch's MACs on different ports: no observed anchor.
+- A configured switch → router edge replaces that router's wired uplink edges from the gateway or from an inferred `switch:{gw}:{port}` node (one parent per router); its `ap_port` comes from the replaced edge (`ap_port`, LLDP `to_port`).
+- A router the owner put on two switches, a port map value that is not a positive int, or an ifIndex the switch does not report: the entry is ignored (no fact). Two snapshot rows with the same ifIndex: both dropped.
+- Two managed switches anchored on the same gateway port: both keep their gateway edges, but neither replaces the inferred switch and neither gets inferred router edges.
+- Switch not reachable: the node stays (`node_status: "offline"`), its ports show `oper_up`, `admin_up`, `speed_mbps`, `rx_bps`, `tx_bps` as `None`, and no port-based conflict is computed.
 
 LLDP's existing `attributes.conflicts` (plural, `topology_mesh.py:745`) is a different, older field and stays untouched.
 
