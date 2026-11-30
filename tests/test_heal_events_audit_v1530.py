@@ -520,7 +520,12 @@ async def test_added_routers_are_journaled_by_the_add(world: World) -> None:
         world.engine = engine
         world.open("inc-1", router=E1)  # E1 is not added yet: it waits
         assert world.records() == [] and audit.emitted == []
+        signals = journal.counters["signals"]
         await engine.async_add_entries([E1])
+        # the sweep that journaled the record signalled: no second signal
+        assert journal.counters["signals"] == signals + 1
+        await engine.async_add_entries([E1])  # nothing new: one signal (P3-1)
+        assert journal.counters["signals"] == signals + 2
     assert audit.types() == ["self_healing.action_proposed"]
     await engine.async_stop()
 
