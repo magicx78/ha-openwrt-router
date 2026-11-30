@@ -1255,15 +1255,18 @@ async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
     so it lives on the security ring. 5000 Observe entries of this journal
     on a full general ring cost only Self-Healing's own oldest general
     entries: the manual entry, the core's 400 and every other module's 100
-    stay."""
+    stay. The press goes through K2's own path
+    (``heal_guard.async_manual_action``), the flood through this journal's
+    real ``action_proposed`` and ``action_cancelled`` entries."""
     from custom_components.openwrt_router import core_audit
+    from custom_components.openwrt_router import heal_guard as hg
     from custom_components.openwrt_router.core_models import (
         AUDIT_MAX_EVENTS,
         AuditRing,
         CoreEventType,
     )
 
-    manual = "self_healing.manual.action"  # literal: heal_guard is not imported
+    manual = hg.EVENT_MANUAL_ACTION
     env = await cm_env(core_disks, tmp_path, routers=1, options={})
     audit = env.core.audit
     with patch.object(core_audit, "utcnow", env.clock.utc):
@@ -1281,9 +1284,14 @@ async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
         journal = hj.HealJournal(env.hass)
         journal.start({})
         journal.bind(env.api)
-        env.api.emit(
-            manual, source="self_healing", router_id=env.rid, security_relevant=True
-        )
+        async with hg.async_manual_action(
+            env.hass,
+            env.entries[0].entry_id,
+            hg.ManualAction.ROUTER_REBOOT,
+            "system",
+        ) as outcome:
+            outcome.report(True)
+        [pressed] = env.api.events(ring=AuditRing.SECURITY, types=[manual], limit=None)
         records = {}
         for i in range(2500):  # proposed + cancelled each: 5000 entries
             rec = record([S.PROPOSED, S.CANCELLED], ts0=T0 + i, router_id=env.rid)
@@ -1299,9 +1307,11 @@ async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
         }
         assert set(summary["general_evicted"]) == {"self_healing"}
     secure = env.api.events(ring=AuditRing.SECURITY, limit=5000)
-    assert [str(e.type) for e in secure if str(e.type).startswith("self_healing.")] == [
-        manual
-    ]
+    assert [e for e in secure if str(e.type).startswith("self_healing.")] == [pressed]
+    assert pressed.security_relevant is True
+    assert pressed.data["action"] == "router.reboot"
+    proposed = env.api.events(types=["self_healing.action_proposed"], limit=None)
+    assert 0 < len(proposed) < 2500  # real journal entries, the share dropped some
     journal.close()
     await stop(env)
     await drain(env.hass)
@@ -1310,17 +1320,24 @@ async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
 async def test_k2_manual_actions_share_the_module_and_coexist(
     core_disks: FakeDisks, tmp_path: Any
 ) -> None:
-    """Package K2 (``heal_guard``, not on main yet) registers
+    """Package K2 (``heal_guard``, PR #85) registers
     ``self_healing.manual.`` for the same module ``self_healing`` and writes
     ``self_healing.manual.action``. The journal's broader prefix
     ``self_healing.`` coexists with it in either order, neither remover
     takes the other's away, both count as one module, and the Time Machine
     shows both as audit marks at their audit time (administrators only)."""
     from custom_components.openwrt_router import core_audit
+    from custom_components.openwrt_router import heal_guard as hg
     from custom_components.openwrt_router import tm_sources as src
     from custom_components.openwrt_router.core_models import AuditRing
 
-    manual = "self_healing.manual.action"  # literal: heal_guard is not imported
+    # K2 asked package K to take over or match its constants (docs 10.3)
+    assert hg.AUDIT_MODULE == hj.MODULE
+    assert hg.AUDIT_PREFIX.startswith(hj.EVENT_PREFIX)
+    assert hg.AUDIT_PREFIX != hj.EVENT_PREFIX
+    manual = hg.EVENT_MANUAL_ACTION
+    assert manual.startswith(hg.AUDIT_PREFIX)
+    assert manual not in hj.AUDIT_TYPES.values()
     assert not any(
         t.startswith("self_healing.manual.") for t in hj.AUDIT_TYPES.values()
     )
