@@ -42,6 +42,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from core_testkit import ADMIN_ID, USER_ID, FakeDisks, add_users
@@ -60,7 +61,7 @@ from test_heal_engine_v1530 import (
 )
 from test_heal_store_v1530 import disks
 from test_heal_views_v1530 import _auth_middleware
-from test_heal_x_engine_v1530 import Favourable
+from test_heal_x_engine_v1530 import Favourable, quiet_security  # noqa: F401
 
 from custom_components.openwrt_router import heal_engine as he
 from custom_components.openwrt_router import heal_model as hm
@@ -216,6 +217,7 @@ def _dump(doc: dict[str, Any]) -> str:
     return json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+@pytest.mark.usefixtures("quiet_security")
 async def test_the_tab_fixture_is_the_real_route_answer(disks: FakeDisks) -> None:
     doc = await build()
     # the scenarios the frontend tests rely on
@@ -231,6 +233,10 @@ async def test_the_tab_fixture_is_the_real_route_answer(disks: FakeDisks) -> Non
     candidate = doc["plan_candidate"]["body"]["plans"][0]["explanation"]["candidate"]
     assert candidate["label"] == "candidate"
     assert candidate["note"] == "not_the_record_decision"
+    # a candidate that needs approval (package K1: only with a ready Security
+    # Center, whose open findings are the engine's own fact)
+    assert candidate["outcome"] == "requires_approval"
+    assert "open_security_findings" not in candidate["policy"]["risk"]["missing"]
     assert "routers" not in doc["user_overview"]["body"]
     assert doc["user_actions"]["status"] == 403
     assert doc["user_overview_closed_panel"]["status"] == 403
