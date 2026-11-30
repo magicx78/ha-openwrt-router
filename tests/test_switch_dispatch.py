@@ -30,6 +30,7 @@ import full_router_kit as kit_router
 import pytest
 from core_testkit import FakeDisks
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady
 from test_traffic_engine import _reset_pending  # noqa: F401 - autouse fixture
 from test_unique_ids_snapshot_v1494 import EXPECTED, _entry, _uid
@@ -95,7 +96,7 @@ def test_constants_match_the_switch_coordinator() -> None:
     assert const.SWITCH_SCAN_INTERVAL_MAX == sc.MAX_SCAN_INTERVAL_S
     assert [f.name for f in fields(SwitchRuntimeData)] == [sc.RUNTIME_ATTR]
     assert "coordinator" not in {f.name for f in fields(SwitchRuntimeData)}
-    assert SWITCH_PLATFORMS == []  # package 4 adds sensor and binary_sensor
+    assert SWITCH_PLATFORMS == [Platform.BINARY_SENSOR, Platform.SENSOR]  # package 4
     assert {"community", "bridge_mac"} <= const.DIAGNOSTICS_TO_REDACT
 
 
@@ -132,7 +133,9 @@ async def test_switch_entry_skips_router_chain() -> None:
             await integration.async_remove_entry(hass, entry)
         assert set(kit.pdus()) <= {"get", "getnext", "getbulk"}
     router_chain.assert_not_called()
-    hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(entry, [])
+    hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(
+        entry, SWITCH_PLATFORMS
+    )
 
     # A switch entry being present changes no router call: the recorded
     # ubus calls of two full router polls are the same with and without it.
@@ -260,13 +263,14 @@ async def test_switch_unload_cleans_up() -> None:
         with patch.object(switch_setup, "SwitchCoordinator", _fast_coordinator):
             assert await integration.async_setup_entry(hass, entry) is True
         coordinator = entry.runtime_data.switch_coordinator
-        # No entities yet (package 4), so no listener: Home Assistant
-        # schedules the next poll only once something listens.
-        assert coordinator._unsub_refresh is None
+        # The Repairs listener of switch_setup listens (package 4; the
+        # entities do too), so the next poll is scheduled.
+        assert coordinator._unsub_refresh is not None
         unsub = coordinator.async_add_listener(lambda: None)
-        assert coordinator._unsub_refresh is not None  # next poll scheduled
         assert await integration.async_unload_entry(hass, entry) is True
-    hass.config_entries.async_unload_platforms.assert_awaited_once_with(entry, [])
+    hass.config_entries.async_unload_platforms.assert_awaited_once_with(
+        entry, SWITCH_PLATFORMS
+    )
     assert coordinator._unsub_refresh is None
     assert coordinator._shutdown_requested is True
     unsub()

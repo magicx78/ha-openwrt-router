@@ -33,11 +33,13 @@ from .const import (
     SUFFIX_STICKY_CLIENTS,
     SUFFIX_WAN_CONNECTIVITY,
     USTEER_STATUS_OK,
+    is_switch_entry,
 )
 from .coordinator import OpenWrtCoordinator
 from .fleet import collect_radios
 from .net_entities import async_setup_binary_sensors as async_setup_intel_binary_sensors
 from .sensor import router_has_wan
+from .switch_entities import async_setup_switch_binary_sensors
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -103,7 +105,10 @@ async def async_setup_entry(
     entry: OpenWrtConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up binary sensors from a config entry."""
+    """Set up binary sensors from a config entry (a switch has its own)."""
+    if is_switch_entry(entry):
+        await async_setup_switch_binary_sensors(hass, entry, async_add_entities)
+        return
     coordinator = entry.runtime_data.coordinator
     entities: list[BinarySensorEntity] = [
         OpenWrtBinarySensorEntity(coordinator, entry, description)

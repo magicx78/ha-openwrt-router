@@ -20,6 +20,7 @@ ISSUE_CHANNEL_PLAN_CONFLICT = "channel_plan_conflict"
 ISSUE_LAN_UNREACHABLE = "lan_unreachable"
 ISSUE_RAM_HIGH = "ram_high"
 ISSUE_ROUTER_UNREACHABLE = "router_unreachable"
+ISSUE_SWITCH_PORTS_RENUMBERED = "switch_ports_renumbered"
 
 
 def router_unreachable_issue_id(entry_id: str) -> str:
@@ -35,6 +36,34 @@ def ram_high_issue_id(entry_id: str) -> str:
 def acl_base_rights_issue_id(entry_id: str) -> str:
     """Return the issue id of the per-router "kept ACL lacks rights" issue."""
     return f"{ISSUE_ACL_BASE_RIGHTS_MISSING}_{entry_id}"
+
+
+def switch_ports_renumbered_issue_id(entry_id: str) -> str:
+    """Return the issue id of a switch whose ports report other names."""
+    return f"{ISSUE_SWITCH_PORTS_RENUMBERED}_{entry_id}"
+
+
+@callback
+def async_sync_switch_renumbered_issue(
+    hass: HomeAssistant, entry_id: str, title: str, if_indexes: Sequence[int]
+) -> None:
+    """Open the issue while ``if_indexes`` is not empty, clear it otherwise.
+
+    The switch model keeps every value at its ifIndex; the issue tells the
+    owner that the data of these ifIndexes may now belong to other ports
+    (1.54.0, package 4).
+    """
+    issue_id = switch_ports_renumbered_issue_id(entry_id)
+    if not if_indexes:
+        async_clear_issue(hass, issue_id)
+        return
+    async_raise_issue(
+        hass,
+        issue_id,
+        ISSUE_SWITCH_PORTS_RENUMBERED,
+        ir.IssueSeverity.WARNING,
+        {"switch": title, "if_indexes": ", ".join(str(i) for i in if_indexes)},
+    )
 
 
 # Rights listed in the issue text; the count is always complete.

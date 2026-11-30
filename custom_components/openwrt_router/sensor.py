@@ -91,11 +91,13 @@ from .const import (
     SUFFIX_WAN_RX,
     SUFFIX_WAN_STATUS,
     SUFFIX_WAN_TX,
+    is_switch_entry,
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator, OpenWrtCoordinatorData
 from .fleet import collect_radios, radios_of, rf_pair_evidence
 from .net_entities import async_setup_sensors as async_setup_intel_sensors
+from .switch_entities import async_setup_switch_sensors
 from .topology_entities import setup_topology_entities
 
 _LOGGER = logging.getLogger(__name__)
@@ -1581,7 +1583,10 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the sensors, then offer to host the Security Center's sensors
-    and the Self-Healing sensors."""
+    and the Self-Healing sensors. A managed switch has its own sensors."""
+    if is_switch_entry(entry):
+        await async_setup_switch_sensors(hass, entry, async_add_entities)
+        return
     await _async_setup_entry_sensor_base(hass, entry, async_add_entities)
     if _security_entities is not None:
         try:
