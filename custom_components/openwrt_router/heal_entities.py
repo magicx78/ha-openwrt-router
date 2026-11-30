@@ -66,7 +66,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .heal_journal import SIGNAL_SELF_HEALING
+from .heal_journal import SIGNAL_SELF_HEALING, incident_type_code
 from .heal_model import (
     TERMINAL_STATES,
     ActionState,
@@ -248,7 +248,8 @@ def last_result(engine: Any) -> tuple[str | None, dict[str, Any]]:
         "action_id": action.action_id,
         "router_id": action.router_id,
         "action_type": action.action_type,
-        "incident_type": action.incident_type,
+        # a type Network Intelligence defines, else "unknown_type" (P3-6)
+        "incident_type": incident_type_code(action.incident_type),
         "ended_at": ended,
     }
 

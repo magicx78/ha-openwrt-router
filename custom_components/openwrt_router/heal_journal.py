@@ -21,8 +21,10 @@ length it has seen and handles every new history entry (one state change):
   (:data:`EVENT_REMEDIATION`) for the states of :data:`EVENT_STATES`, with
   ids, codes, states, the risk class and the core router id only
   (:data:`EVENT_PAYLOAD_KEYS`); never an address, a host or client name, a
-  secret or configuration content. At most :data:`EVENT_RATE_MAX` events
-  in :data:`EVENT_RATE_WINDOW_S` seconds; the rest are dropped and counted
+  secret or configuration content. The incident type (event and audit) is
+  one Network Intelligence defines (:func:`incident_type_code`), else
+  ``unknown_type``. At most :data:`EVENT_RATE_MAX` events in
+  :data:`EVENT_RATE_WINDOW_S` seconds; the rest are dropped and counted
   (the audit entry is still written);
 * one dispatcher signal (:data:`SIGNAL_SELF_HEALING`) per sweep with a
   change, so the read-only entities (``heal_entities``) write their state.
@@ -227,6 +229,40 @@ def _token(value: Any) -> str | None:
     return value
 
 
+# An incident type Network Intelligence does not define (review of PR #86,
+# P3-6): never passed through to the audit or the bus.
+UNKNOWN_INCIDENT_TYPE: Final = "unknown_type"
+_RULE_MODES: Final = frozenset({"window", "level", "event"})
+
+
+def known_incident_types() -> frozenset[str]:
+    """The incident types Network Intelligence defines, read from
+    ``net_rules`` now: every threshold that is a rule (it has a rule mode;
+    ``auto_resolve`` and ``ignored`` are settings) plus the two change types
+    of network diagnostics. Raises when ``net_rules`` cannot be read."""
+    from . import net_rules as nr
+
+    thresholds = nr.DEFAULT_SETTINGS["thresholds"]
+    found = {
+        key
+        for key, rule in thresholds.items()
+        if isinstance(rule, Mapping) and rule.get("mode") in _RULE_MODES
+    }
+    return frozenset(found | set(nr.DIAG_CHANGE_TYPES))
+
+
+def incident_type_code(value: Any) -> str | None:
+    """The record's incident type as it may leave the journal: a type NI
+    defines as it is, None as None, anything else ``unknown_type``."""
+    if value is None:
+        return None
+    try:
+        known = known_incident_types()
+    except Exception:  # noqa: BLE001 - unreadable: nothing is passed through
+        return UNKNOWN_INCIDENT_TYPE
+    return value if isinstance(value, str) and value in known else UNKNOWN_INCIDENT_TYPE
+
+
 def _ts(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
@@ -260,7 +296,7 @@ def _facts(
         "actor": entry.actor.value,
         "from_state": None if entry.from_state is None else entry.from_state.value,
         "incident_id": _token(action.incident_id),
-        "incident_type": action.incident_type,
+        "incident_type": incident_type_code(action.incident_type),
         "outcome": (
             decision.outcome.value if latest and decision is not None else None
         ),
@@ -539,7 +575,10 @@ __all__ = [
     "MODULE",
     "SECURITY_STATES",
     "SIGNAL_SELF_HEALING",
+    "UNKNOWN_INCIDENT_TYPE",
     "HealJournal",
     "device_id_for_entry",
     "event_state",
+    "incident_type_code",
+    "known_incident_types",
 ]

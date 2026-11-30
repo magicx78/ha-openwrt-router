@@ -376,7 +376,7 @@ async def test_one_audit_entry_per_transition_and_none_per_tick(world: World) ->
             "delayed": False,
             "from_state": "analyzed",
             "incident_id": "inc-1",
-            "incident_type": "dns_failure",
+            "incident_type": "unknown_type",  # the world's type is not NI's
             "outcome": "insufficient_evidence",
             "reason": "decision_insufficient_evidence",
             "risk_class": 3,
@@ -775,6 +775,44 @@ def test_an_incident_id_the_core_refuses_is_left_out() -> None:
     assert audit.emitted[-1][1]["incident_ref"] == "inc-1"
 
 
+def test_the_incident_type_is_one_network_intelligence_defines() -> None:
+    """Review of PR #86 (P3-6): ``incident_type`` reaches the audit and the
+    bus only if Network Intelligence defines it (read from ``net_rules`` at
+    call time); anything else is the literal ``unknown_type``."""
+    from custom_components.openwrt_router import heal_playbooks as pb
+    from custom_components.openwrt_router import net_rules as nr
+
+    assert hj.UNKNOWN_INCIDENT_TYPE == "unknown_type"
+    # the same set the playbooks pin against net_rules
+    assert hj.known_incident_types() == pb.KNOWN_INCIDENT_TYPES
+    journal, hass, mono, _wall = unit_journal()
+    audit = FakeAudit(None)
+    journal.bind(audit)
+    cases = [
+        ("wan_down", "wan_down"),
+        ("dns_server_changed", "dns_server_changed"),
+        ("dns_failure", "unknown_type"),  # looks like a code, NI has no such type
+        ("auto_resolve", "unknown_type"),  # a settings key, not a type
+        ("unknown_type", "unknown_type"),
+        (None, None),
+    ]
+    for i, (given, expected) in enumerate(cases):
+        mono.t += hj.EVENT_RATE_WINDOW_S  # never rate limited here
+        rec = dataclasses.replace(
+            record([S.ANALYZED, S.PROPOSED], ts0=T0 + 10 * i), incident_type=given
+        )
+        audit.emitted.clear()
+        journal.sweep({rec.action_id: rec})
+        assert [kw["data"]["incident_type"] for _t, kw in audit.emitted] == [expected]
+        assert remediation_events(hass)[-1]["incident_type"] == expected
+    # read at call time: a type NI gains later is passed through
+    with patch.dict(nr.DEFAULT_SETTINGS["thresholds"], {"new_kind": {"mode": "event"}}):
+        assert hj.incident_type_code("new_kind") == "new_kind"
+    assert hj.incident_type_code("new_kind") == "unknown_type"
+    with patch.object(nr, "DEFAULT_SETTINGS", None):  # unreadable: never passed
+        assert hj.incident_type_code("wan_down") == "unknown_type"
+
+
 def test_entries_are_written_in_time_order_across_records() -> None:
     journal, _hass, _mono, _wall = unit_journal()
     audit = FakeAudit(None)
@@ -810,7 +848,7 @@ async def test_a_proposal_fires_exactly_one_event_with_ids_and_codes(
         "router_id": R1,
         "device_id": "dev-e1",
         "incident_id": "inc-1",
-        "incident_type": "dns_failure",
+        "incident_type": "unknown_type",  # not a type NI defines
         "action_type": "observe.evaluate",
         "from_state": "analyzed",
         "to_state": "proposed",

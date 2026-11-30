@@ -464,7 +464,7 @@ async def test_the_last_result(world: World) -> None:
             "action_id": new.action_id,
             "router_id": R1,
             "action_type": "observe.evaluate",
-            "incident_type": "dns_failure",
+            "incident_type": "unknown_type",  # not a type NI defines
             "ended_at": T0 + 20,
         },
     )
