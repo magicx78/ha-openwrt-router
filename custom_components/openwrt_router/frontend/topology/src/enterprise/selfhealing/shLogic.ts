@@ -70,6 +70,17 @@ export const STALE_LABEL = 'Veraltet';
 export const KNOWN_STATUS: readonly string[] = ['on', 'module_disabled'];
 /** Every request of the tab ends after this (no other tab has a timeout; DECIDED: 30 s). */
 export const REQUEST_TIMEOUT_MS = 30_000;
+/**
+ * Under a policy whose missing facts include `open_security_findings` (package
+ * K1): the Security Center gave no answer, so the risk is high and the
+ * candidate cannot be assessed. It names the possible causes, never claims
+ * one, and points at the Security Center, not at a new diagnosis.
+ */
+export const SECURITY_FACT = 'open_security_findings';
+export const SECURITY_UNKNOWN_TEXT =
+  'Vom Security Center liegt keine Antwort vor (ausgeschaltet, noch nicht bereit oder seine Erkennungen sind nicht lesbar). '
+  + 'Ohne die Zahl offener Sicherheitserkennungen gilt das Risiko als hoch, deshalb lässt sich dieser Kandidat nicht bewerten. '
+  + 'Eine neue Netzwerkdiagnose ändert daran nichts; erst eine Antwort des Security Centers.';
 export const BLOCKED_RISKY_UNKNOWN =
   'Keine der lesenden Routen liefert diese Zahl in 1.53.0 (Vorabprüfungen sind nicht angebunden).';
 
@@ -209,6 +220,11 @@ function int(v: unknown): number | null {
   const n = num(v);
   return n !== null && Number.isInteger(n) ? n : null;
 }
+/** A count: a whole number >= 0; anything else (also a negative number) is unknown. */
+function count(v: unknown): number | null {
+  const n = int(v);
+  return n !== null && n >= 0 ? n : null;
+}
 function bool(v: unknown): boolean | null {
   return typeof v === 'boolean' ? v : null;
 }
@@ -264,7 +280,7 @@ function parseRouter(v: unknown): RouterRow | null {
     effectiveMode: code(r.effective_mode),
     held: bool(r.held),
     hold: parseHold(r.hold),
-    open: int(r.open),
+    open: count(r.open),
   };
 }
 
@@ -272,11 +288,16 @@ function parseCounts(v: unknown): Counts {
   const c = obj(v) ?? {};
   const by = obj(c.by_state) ?? {};
   const byState: Record<string, number> = {};
+  let byStateUnreadable = 0;
   for (const [k, n] of Object.entries(by)) {
-    const value = int(n);
-    if (code(k) && value !== null && value >= 0) byState[k] = value;
+    const value = count(n);
+    if (code(k) && value !== null) byState[k] = value;
+    else byStateUnreadable += 1;
   }
-  return { total: int(c.total), open: int(c.open), byState, routers: int(c.routers), routersHeld: int(c.routers_held) };
+  return {
+    total: count(c.total), open: count(c.open), byState, byStateUnreadable,
+    routers: count(c.routers), routersHeld: count(c.routers_held),
+  };
 }
 
 export function parseOverview(body: unknown): Overview {
@@ -288,6 +309,7 @@ export function parseOverview(body: unknown): Overview {
   const routers = Array.isArray(b.routers)
     ? b.routers.map(parseRouter).filter((r): r is RouterRow => r !== null)
     : null;
+  const routersUnreadable = Array.isArray(b.routers) && routers !== null ? b.routers.length - routers.length : 0;
   return {
     // the raw status, also one this tab does not know (an odd one is cut to 64 characters, never dropped)
     status: code(b.status) ?? b.status.slice(0, 64),
@@ -305,7 +327,8 @@ export function parseOverview(body: unknown): Overview {
     counts: parseCounts(b.counts),
     lastActivity: num(b.last_activity),
     routers,
-    pendingIncidents: int(b.pending_incidents),
+    routersUnreadable,
+    pendingIncidents: count(b.pending_incidents),
   };
 }
 
@@ -334,14 +357,23 @@ function parseRow(v: unknown): ActionRow | null {
     actionType: code(a.action_type),
     incidentId: code(a.incident_id),
     incidentType: code(a.incident_type),
-    incidentReopen: int(a.incident_reopen),
+    incidentReopen: count(a.incident_reopen),
     // the list sends cause_code/cause_level and the outcome; the detail sends objects
-    causeCode: code(a.cause_code) ?? code(obj(a.cause)?.code),
+    causeCode: causeCodeOf(a),
     causeLevel: code(a.cause_level) ?? code(obj(a.cause)?.level),
     decision: code(a.decision) ?? (decision ? code(decision.outcome) : null),
     riskClass: int(a.risk_class) ?? int(obj(a.risk)?.risk_class),
     flags: parseFlags(a.flags),
   };
+}
+
+/** The cause code of a list row (`cause_code`) or a detail (`cause.code`): missing is unknown, null is "no cause". */
+function causeCodeOf(a: Obj): Opt<string> {
+  if (Object.prototype.hasOwnProperty.call(a, 'cause_code')) return opt(a, 'cause_code', code);
+  if (!Object.prototype.hasOwnProperty.call(a, 'cause')) return undefined;
+  if (a.cause === null) return null;
+  const c = obj(a.cause);
+  return c ? opt(c, 'code', code) : undefined;
 }
 
 export function parseActions(body: unknown): ActionList {
@@ -351,9 +383,9 @@ export function parseActions(body: unknown): ActionList {
   const actions = b.actions.map(parseRow).filter((r): r is ActionRow => r !== null);
   return {
     generatedAt: num(b.generated_at),
-    total: int(b.total),
-    limit: int(b.limit),
-    offset: int(b.offset),
+    total: count(b.total),
+    limit: count(b.limit),
+    offset: count(b.offset),
     actions,
     received: b.actions.length,
     unreadable: b.actions.length - actions.length,
@@ -385,7 +417,7 @@ function parseCause(v: unknown): Cause | null {
   const c = obj(v);
   if (!c) return null;
   return {
-    code: code(c.code), status: code(c.status), level: code(c.level), confidence: num(c.confidence),
+    code: opt(c, 'code', code), status: code(c.status), level: code(c.level), confidence: num(c.confidence),
     sourceFamilies: codes(c.source_families),
   };
 }
@@ -428,7 +460,7 @@ export function parseDetail(body: unknown): Detail {
   const execution = obj(a.execution);
   const action: RecordDetail = {
     ...row,
-    cause: parseCause(a.cause),
+    cause: opt(a, 'cause', parseCause),
     decisionDetail: parseDecision(a.decision),
     risk: parseRisk(a.risk),
     history: arr(a.history).map((x): HistoryEntry => {
@@ -533,11 +565,14 @@ export function parsePlans(body: unknown): Plan[] {
   if (!Array.isArray(b.plans)) throw invalidBody('plans');
   return b.plans.map((x): Plan => {
     const p = obj(x) ?? {};
+    const rawBlockers = optList(p, 'blockers', code);
+    const blockers = rawBlockers?.filter((c): c is string => c !== null);
     return {
       actionId: actionId(p.action_id),
       state: code(p.state),
       executable: bool(p.executable),
-      blockers: codes(p.blockers),
+      blockers,
+      blockersUnreadable: rawBlockers && blockers ? rawBlockers.length - blockers.length : 0,
       decision: parseDecision(p.decision),
       risk: parseRisk(p.risk),
       proposedActionType: code(p.proposed_action_type),
@@ -613,8 +648,9 @@ export const rollbackMechanismText = (c: string | null | undefined) => label(ROL
 export const causeLevelText = (c: string | null | undefined) => label(CAUSE_LEVEL_TEXT, c);
 export const causeStatusText = (c: string | null | undefined) => label(CAUSE_STATUS_TEXT, c);
 
-/** A cause code of Network Intelligence; none at all says so. */
-export function causeText(c: string | null | undefined): string {
+/** A cause code of Network Intelligence: missing (undefined) is unknown, an explicit null says "none". */
+export function causeText(c: Opt<string>): string {
+  if (c === undefined) return UNKNOWN;
   if (!c) return 'keine Ursache gemeldet';
   return CAUSE_TEXT[c] ?? c;
 }
@@ -753,6 +789,24 @@ export function tiles(ov: Overview): Tile[] {
     t('closed', 'Ohne Aktion abgeschlossen', ['cancelled', 'rejected'], 'Vorfall vorbei oder abgelehnt'),
     { id: 'blocked', label: 'Blockierte riskante Aktionen', value: null, note: BLOCKED_RISKY_UNKNOWN },
   ];
+}
+
+export interface StateSummary {
+  /** The states with a count above zero, in the model's order. */
+  counts: { state: string; n: number }[];
+  /** True only when every one of the 17 states was read: then "alle anderen: 0" is true. */
+  complete: boolean;
+  /** States of the model the answer did not give a readable count for (unknown, never 0). */
+  unknown: string[];
+  /** Entries of by_state that could not be read. */
+  unreadable: number;
+}
+
+/** What the line "Nach Zustand" may say: counted, complete or not, and what is unknown. */
+export function stateSummary(ov: Overview): StateSummary {
+  const by = ov.counts.byState;
+  const unknown = ALL_STATES.filter(s => !(s in by));
+  return { counts: stateCounts(ov), complete: unknown.length === 0, unknown, unreadable: ov.counts.byStateUnreadable };
 }
 
 /** The states with a count above zero, in the model's order (the rest is listed as 0 in one line). */

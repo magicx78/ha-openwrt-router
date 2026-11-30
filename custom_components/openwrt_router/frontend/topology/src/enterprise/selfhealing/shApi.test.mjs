@@ -212,3 +212,39 @@ test('the markup has no control that changes anything', () => {
   assert.doesNotMatch(tsx, /onSubmit|type="submit"/);
   assert.doesNotMatch(tsx, /(Freigeben|Ausführen|Genehmigen|Ablehnen|Pausieren|Fortsetzen|Sperre aufheben|Modus ändern|Rollback starten)<\/button>/);
 });
+
+// P3-f (second review of PR #84): the rendered-page scan sees buttons, links
+// and roles, but not a handler on a span, li or div. This source check does:
+// every DOM event handler of the tab sits on a button, a Chip (a button) or
+// the router select.
+const HANDLER = /\bon(Click|DoubleClick|MouseDown|MouseUp|PointerDown|PointerUp|KeyDown|KeyUp|KeyPress|TouchStart|TouchEnd|ContextMenu|Change|Input|Submit)=/g;
+const HANDLER_TAGS = ['button', 'Chip', 'select'];
+
+/** Each DOM handler of a source with the JSX tag it is written on. */
+function handlerTags(source) {
+  return [...source.matchAll(HANDLER)].map(m => {
+    const open = [...source.slice(0, m.index).matchAll(/<([A-Za-z][\w.]*)\b/g)].pop();
+    return { handler: `on${m[1]}`, tag: open ? open[1] : null };
+  });
+}
+
+test('P3-f: the handler check finds a handler on a span, li or div', () => {
+  assert.deepEqual(handlerTags('<li className="x" onClick={() => go(a > b)}>x</li>'), [{ handler: 'onClick', tag: 'li' }]);
+  assert.deepEqual(handlerTags('<div>\n  <span\n    title="t"\n    onClick={f}\n  >'), [{ handler: 'onClick', tag: 'span' }]);
+  assert.deepEqual(handlerTags('<div onKeyDown={k}>'), [{ handler: 'onKeyDown', tag: 'div' }]);
+  // a component prop such as onRetry or onToggle is not a DOM handler
+  assert.deepEqual(handlerTags('<Stale onRetry={r}><RecordRow onToggle={t} />'), []);
+});
+
+test('P3-f: every DOM event handler of the tab sits on a button, a Chip or the select', () => {
+  let n = 0;
+  for (const [f, text] of Object.entries(src)) {
+    if (/\.test\./.test(f)) continue;
+    for (const h of handlerTags(code(text))) {
+      n++;
+      assert.ok(HANDLER_TAGS.includes(h.tag), `${f}: ${h.handler} on <${h.tag}>`);
+    }
+  }
+  // refresh, retry (twice), Chip, the Chip's button, details, select
+  assert.ok(n >= 6, `${n} handlers found`);
+});

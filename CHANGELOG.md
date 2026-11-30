@@ -913,10 +913,55 @@ Observe. Entwicklerdoku: `docs/self-healing.md`, Abschnitte 11.1, 11.2 und 12.
   `tests/test_heal_x_engine_v1530.py` bekommen ein ruhiges Security Center, weil ihre
   Faktenquelle „0 Erkennungen“ nicht mehr gilt; ebenso die Beispielantworten des Tabs aus Paket J
   (`tests/test_sh_panel_fixture_v1530.py`, der Kandidat bleibt „Freigabe nötig“;
-  `shFixture.json` neu erzeugt, nur die Stelle von `open_security_findings` in den bekannten
-  Fakten ändert sich). Sechs Tests des Audit-Logs
+  `shFixture.json` neu erzeugt: in 4 Plänen der Beispielantworten (`plans`, `plan_open`,
+  `plan_closed`, `held_plan`) wandert `open_security_findings` von den unbekannten zu den
+  bekannten Fakten; in `plan_candidate` war sie schon bekannt). Sechs Tests des Audit-Logs
   (`tests/test_core_audit.py`, `tests/test_core_audit_general_quota.py`) rechnen jetzt mit
   1100 Einträgen und sieben Modulen. Mutationsprüfung auf grünem Stand: 92 Mutationen an Journal, Entitäten, Engine, den zwei Plattformen, den Anteilen des Audit-Logs und der Time-Machine-Zuordnung; im ersten Lauf überlebten 13, für 12 kam ein Test dazu (Signal je Durchgang, abgelehnte Vorfall-Kennung, ein unbekannter Router im Flotten-Modus, Freigabe gilt nicht als offen, unlesbare Zähler, ladende Engine, Neuladen des Gastgebers ohne Engine, sofortiges Journal bei Start, hinzugekommenen Routern, Stopp und Takt, ausdrückliche Time-Machine-Zuordnung); jetzt scheitern 91. Eine bleibt, weil sie nichts ändert: das Modell lehnt einen Datensatz ab, dessen letzter Verlaufseintrag nicht sein Zustand ist.
+
+### Self-Healing, Tab „Self-Healing Center“: Nacharbeiten (zweites Review von PR #84 und PR #86)
+
+Nur Anzeige, weiterhin nur lesend (nur GET, kein neuer Knopf). Kein Absturz behoben, sondern
+Stellen, an denen eine kaputte, unvollständige oder alte Antwort ruhig oder vollständig aussah.
+
+- **Zahlen nach Zustand:** Eine Zahl in `counts.by_state`, die keine ganze Zahl ab 0 ist (etwa
+  `"3"` als Text), wurde still weggelassen; `{"proposed": "3", "resolved": 0}` las sich als „in
+  keinem Zustand ein Datensatz“. Jetzt steht „n Zahl(en) nach Zustand nicht lesbar“ da, „(alle
+  anderen: 0)“ nur, wenn alle 17 Zustände gelesen wurden, sonst „(unbekannt: …)“ mit den
+  Zuständen ohne lesbare Zahl.
+- **Fehler eines anderen Datensatzes:** Nach einem 404 bei Datensatz A zeigte Datensatz B „Diesen
+  Datensatz gibt es nicht mehr“, bis Bs Antwort kam. Fehler des Datensatzes und des Plans
+  merken sich jetzt, zu welchem Datensatz sie gehören (wie der Plan selbst).
+- **Ausgeschaltet und veraltet:** Scheiterte nach einer Antwort „ausgeschaltet“
+  (`module_disabled`) ein Aktualisieren (etwa nach 30 s ohne Antwort), stand der Kasten
+  „Self-Healing ist ausgeschaltet.“ ohne „Veraltet“ und die Fehlermeldung zweimal. Jetzt ist der
+  Kasten als veraltet markiert (mit Stand und „Erneut versuchen“), der Grund steht einmal.
+- **Fehlender Schlüssel ist „unbekannt“:** Fehlt `cause`/`cause_code`, heißt es „unbekannt“ statt
+  „keine Ursache gemeldet“; fehlt `blockers`, „unbekannt – nicht in der Antwort“ statt „Der Server
+  nennt nichts, das sperrt.“. „Keine“ nur bei ausdrücklichem `null` oder leerer Liste;
+  unlesbare Blocker werden gezählt.
+- **Zähler und Router-Zeilen:** Negative Zahlen (`counts.open`, `counts.total`, die übrigen
+  Zähler der Übersicht, offene Datensätze je Router, `total` der Liste) gelten als unlesbar
+  („unbekannt“). Fehlt `routers_held`, steht „davon gesperrt: unbekannt“. Router-Zeilen ohne
+  gültige Kennung werden gezählt („n Router-Zeile(n) nicht lesbar“) statt still wegzufallen.
+- **Security Center ohne Antwort (Review PR #86):** Fehlt der Richtlinie die Angabe
+  `open_security_findings` (Security Center aus, nicht bereit oder Erkennungen nicht lesbar),
+  stand nur „Fehlende Angaben: offene Sicherheitserkennungen“ unter „Zu wenig Belege“ und
+  „Risiko 3 wird nie freigegeben“. Jetzt sagt eine Zeile, dass vom Security Center keine Antwort
+  vorliegt (ohne zu behaupten, es sei aus), dass der Kandidat deshalb nicht bewertet werden kann
+  und dass eine neue Netzwerkdiagnose daran nichts ändert. Den Vorschlag `next_step`
+  (`diag.refresh`) zeigt der Tab weiterhin nicht an.
+- **Prüfung der Bedienelemente:** Ein Quelltext-Test findet jeden DOM-Ereignis-Handler des Tabs
+  und scheitert, wenn er nicht an einem Knopf, einem Filter-Chip oder der Router-Auswahl sitzt
+  (die Prüfung der gerenderten Seite sieht einen Handler an `span`, `li` oder `div` nicht).
+- Abgleich mit den seit PR #84 gemergten Paketen H, K2 und K1: die lesenden Routen
+  (`heal_views.py`) sind unverändert; `shFixture.json` und
+  `tests/test_sh_panel_fixture_v1530.py` passen zueinander.
+- `_PANEL_VERSION` `20261130-selfhealing2`; das Bundle ist neu gebaut. Die in
+  `shBundle.test.mjs` festgehaltenen Methodenzahlen (GET 31, POST 12, PUT/DELETE/PATCH 0) sind
+  unverändert.
+- **Tests:** 11 neue Frontend-Tests (zusammen 544), zwei bestehende Render-Tests geben ihrem
+  Fehlerzustand jetzt den Datensatz mit.
 
 ### Self-Healing, Paket I (Eskalation, Schutzschalter, Flotten-Pause)
 

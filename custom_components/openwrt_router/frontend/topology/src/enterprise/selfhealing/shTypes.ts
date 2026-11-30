@@ -49,6 +49,8 @@ export interface Counts {
   open: number | null;
   /** Every state the server listed; a missing state is unknown, not 0. */
   byState: Readonly<Record<string, number>>;
+  /** Entries of by_state that could not be read (no code, or not a whole number >= 0); never dropped silently. */
+  byStateUnreadable: number;
   routers: number | null;
   routersHeld: number | null;
 }
@@ -71,6 +73,8 @@ export interface Overview {
   lastActivity: number | null;
   /** null: the server sent no router list (the masked brief for non-admins). */
   routers: RouterRow[] | null;
+  /** Router rows of the answer without a valid id or form (not shown, but counted). */
+  routersUnreadable: number;
   pendingIncidents: number | null;
 }
 
@@ -93,7 +97,8 @@ export interface ActionRow {
   incidentId: string | null;
   incidentType: string | null;
   incidentReopen: number | null;
-  causeCode: string | null;
+  /** undefined: not in the answer (unknown); null: the server says there is no cause. */
+  causeCode: Opt<string>;
   causeLevel: string | null;
   decision: string | null;
   riskClass: number | null;
@@ -141,7 +146,8 @@ export interface Risk {
 }
 
 export interface Cause {
-  code: string | null;
+  /** undefined: not in the answer (unknown); null: no cause code. */
+  code: Opt<string>;
   status: string | null;
   level: string | null;
   confidence: number | null;
@@ -164,7 +170,8 @@ export type Impact = Readonly<Record<string, number | string | null>>;
 
 /** GET …/actions/{id}: the record (a part the server did not send is null). */
 export interface RecordDetail extends ActionRow {
-  cause: Cause | null;
+  /** undefined: not in the answer (unknown); null: the server says there is no cause. */
+  cause: Opt<Cause>;
   decisionDetail: Decision | null;
   risk: Risk | null;
   history: HistoryEntry[];
@@ -267,7 +274,10 @@ export interface Plan {
   actionId: string | null;
   state: string | null;
   executable: boolean | null;
-  blockers: string[];
+  /** undefined: not in the answer (unknown); [] only for an explicit null or an empty list. */
+  blockers: string[] | undefined;
+  /** Blocker entries that are not a code (not shown, but counted). */
+  blockersUnreadable: number;
   decision: Decision | null;
   risk: Risk | null;
   proposedActionType: string | null;
