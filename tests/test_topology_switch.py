@@ -26,6 +26,7 @@ AP3 = "aa:00:00:00:00:04"
 SW_MAC = "c0:4a:00:11:22:33"
 SW_HOST = "10.10.10.10"
 SID = "switch:managed:sw1"
+LAN2 = {SW_MAC: "lan2"}  # FDB that anchors the switch on gateway lan2
 MESH = "ha-openwrt.mesh_aggregator"
 
 
@@ -314,7 +315,7 @@ def test_fdb_anchors_gateway_port():
     assert e1["attributes"]["provenance"] == "inferred"
     assert e1["attributes"]["switch_port"] is None
     assert e1["attributes"]["detection_method"] == "gateway_port_shared"
-    assert e1["attributes"]["ap_port"] == "wan"
+    assert e1["attributes"]["ap_port"] is None  # "wan" is an assumption
     assert f"{GW}--uplink--{AP1}" in res.removed_edge_ids
     # AP2 on lan3 keeps its own edge.
     assert by_id(res.edges)[f"{GW}--uplink--{AP2}"] == gw_edge(AP2, "lan3")
@@ -327,7 +328,7 @@ def test_trunk_map_anchor_is_observed_arp_port():
     assert (a["detection_method"], a["provenance"], a["gateway_port"]) == (
         "arp_port",
         "observed",
-        "lan2",
+        "LAN2",  # the source's spelling is kept
     )
 
 
@@ -358,7 +359,7 @@ def test_manual_map_marked_configured():
     assert e1["attributes"]["detection_method"] == "manual"
     assert e1["attributes"]["provenance"] == "configured"
     assert e1["attributes"]["switch_port"] == 5
-    assert e1["attributes"]["ap_port"] == "wan"
+    assert e1["attributes"]["ap_port"] is None
     assert e1["attributes"]["conflict"] is None
     # One parent per router: AP1's direct gateway edge is gone.
     assert f"{GW}--uplink--{AP1}" not in by_id(res.edges)
@@ -393,7 +394,7 @@ def test_observed_wins_and_differing_owner_port_is_a_conflict():
     a = by_id(res.edges)[f"{GW}--switch--{SID}"]["attributes"]
     assert a["provenance"] == "observed" and a["gateway_port"] == "lan2"
     assert a["conflict"] == [
-        {"reason": "gateway_port_differs", "observed": "lan2", "configured": "lan3"}
+        {"reason": "gateway_port_differs", "observed": ["lan2"], "configured": "lan3"}
     ]
 
 
@@ -401,8 +402,9 @@ def test_speed_mismatch_sets_conflict():
     snap = snapshot(ports=[port(1), port(5, speed=100)])
     res = run(
         base_nodes(),
-        [gw_edge(AP1, "lan2")],
+        [lldp_edge(AP1, "lan2", to_port="wan")],  # measured router port
         [switch(snap, port_map={AP1: 5})],
+        fdb=LAN2,
     )
     e1 = by_id(res.edges)[f"{SID}--trunk--{AP1}"]
     assert e1["attributes"]["provenance"] == "configured"  # edge kept
@@ -444,8 +446,9 @@ def test_speed_zero_is_unknown_no_conflict(switch_speed, router_speed):
     snap = snapshot(ports=[port(5, speed=switch_speed)])
     res = run(
         base_nodes(ap1_speed=router_speed),
-        [gw_edge(AP1, "lan2")],
+        [lldp_edge(AP1, "lan2", to_port="wan")],
         [switch(snap, port_map={AP1: 5})],
+        fdb=LAN2,
     )
     assert by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"] is None
     shown = node_of(res)["attributes"]["ports"][0]["speed_mbps"]
@@ -454,8 +457,8 @@ def test_speed_zero_is_unknown_no_conflict(switch_speed, router_speed):
 
 def test_speed_unknown_router_port_no_conflict():
     snap = snapshot(ports=[port(5, speed=100)])
-    edge = gw_edge(AP1, "lan2", ap_port="lan4")  # AP has no stats for lan4
-    res = run(base_nodes(), [edge], [switch(snap, port_map={AP1: 5})])
+    edge = lldp_edge(AP1, "lan2", to_port="lan4")  # AP has no stats for lan4
+    res = run(base_nodes(), [edge], [switch(snap, port_map={AP1: 5})], fdb=LAN2)
     assert by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"] is None
 
 
@@ -465,6 +468,7 @@ def test_port_down_router_online_conflict():
         base_nodes(),
         [gw_edge(AP1, "lan2")],
         [switch(snap, port_map={AP1: 5})],
+        fdb={SW_MAC: "lan2"},
     )
     e1 = by_id(res.edges)[f"{SID}--trunk--{AP1}"]
     assert e1["attributes"]["conflict"] == [
@@ -476,7 +480,12 @@ def test_port_down_router_online_conflict():
 @pytest.mark.parametrize("state", ["lower_layer_down", "not_present"])
 def test_port_down_variants_count_as_down(state):
     snap = snapshot(ports=[port(5, oper=state)])
-    res = run(base_nodes(), [gw_edge(AP1, "lan2")], [switch(snap, port_map={AP1: 5})])
+    res = run(
+        base_nodes(),
+        [gw_edge(AP1, "lan2")],
+        [switch(snap, port_map={AP1: 5})],
+        fdb=LAN2,
+    )
     reasons = [
         c["reason"]
         for c in by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"]
@@ -490,13 +499,19 @@ def test_port_down_router_offline_no_conflict():
         base_nodes(ap1_on=False),
         [gw_edge(AP1, "lan2")],
         [switch(snap, port_map={AP1: 5})],
+        fdb={SW_MAC: "lan2"},
     )
     assert by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"] is None
 
 
 def test_port_down_switch_unreachable_no_conflict():
     snap = snapshot(reachable=False, ports=[port(5, oper="down", speed=100)])
-    res = run(base_nodes(), [gw_edge(AP1, "lan2")], [switch(snap, port_map={AP1: 5})])
+    res = run(
+        base_nodes(),
+        [gw_edge(AP1, "lan2")],
+        [switch(snap, port_map={AP1: 5})],
+        fdb=LAN2,
+    )
     assert by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"] is None
     node = node_of(res)
     assert node["attributes"]["node_status"] == "offline"
@@ -554,8 +569,8 @@ def test_configured_router_on_other_gateway_port_conflict():
         fdb={SW_MAC: "lan2"},
     )
     e2 = by_id(res.edges)[f"{SID}--trunk--{AP2}"]
-    assert e2["attributes"]["conflict"] == [
-        {"reason": "gateway_port_differs", "observed": "lan3", "configured": "lan2"}
+    assert [c["reason"] for c in e2["attributes"]["conflict"]] == [
+        "replaces_observed_uplink"
     ]
     assert f"{GW}--uplink--{AP2}" in res.removed_edge_ids
 
@@ -1144,9 +1159,9 @@ def test_unknown_router_port_ignores_nameless_stats_rows():
     snap = snapshot(ports=[port(5, speed=100)])
     nodes = base_nodes()
     nodes[1]["attributes"]["port_stats"].append({"speed_mbps": 1000})  # no name
-    edge = gw_edge(AP1, "lan2")
-    edge["attributes"]["ap_port"] = None
-    res = run(nodes, [edge], [switch(snap, port_map={AP1: 5})])
+    edge = lldp_edge(AP1, "lan2")
+    edge["attributes"]["to_port"] = None
+    res = run(nodes, [edge], [switch(snap, port_map={AP1: 5})], fdb=LAN2)
     assert by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"] is None
 
 
@@ -1211,3 +1226,185 @@ def test_single_bad_if_index_row_is_dropped(bad):
     rows = [{**port(1), "if_index": bad}, port(4)]
     ports = node_of(run([], [], [switch(snapshot(ports=rows))]))["attributes"]["ports"]
     assert [p["if_index"] for p in ports] == [4]
+
+
+# --- review round of PR #92 (items 7-10) ---------------------------------------------
+
+
+def test_two_switches_both_naming_the_gateway_keep_their_gateway_edges():
+    # Item 7: the gateway may be on several switches (each names its own
+    # gateway-facing port); only other routers are dropped when doubled.
+    other = snapshot("sw2", bridge_mac="c0:4a:00:00:00:99")
+    res = run(
+        base_nodes(),
+        [],
+        [
+            switch(port_map={GW: 1}, gateway_port="lan2"),
+            switch(other, port_map={GW: 3}, gateway_port="lan3"),
+        ],
+    )
+    ups = {
+        e["to"]: (e["attributes"]["switch_port"], e["attributes"]["gateway_port"])
+        for e in res.edges
+        if e["from"] == GW
+    }
+    assert ups == {SID: (1, "lan2"), "switch:managed:sw2": (3, "lan3")}
+    assert node_of(res)["attributes"]["ports"][0]["routers"] == [GW]
+
+
+def test_configured_entry_replacing_lldp_edge_keeps_it_visible_as_conflict():
+    # Item 8: AP1 is LLDP-verified directly on gateway lan3, the owner puts it
+    # on switch port 2, the switch has no anchor. The entry stays, the LLDP
+    # fact is shown in the conflict instead of vanishing silently.
+    lldp = lldp_edge(AP1, "lan3", to_port="lan1")
+    res = run(base_nodes(), [lldp], [switch(port_map={AP1: 2})])
+    edge = by_id(res.edges)[f"{SID}--trunk--{AP1}"]
+    assert edge["attributes"]["provenance"] == "configured"
+    assert edge["attributes"]["switch_port"] == 2
+    assert edge["attributes"]["conflict"] == [
+        {
+            "reason": "replaces_observed_uplink",
+            "edge_id": lldp["id"],
+            "detection_method": "lldp",
+            "gateway_port": "lan3",
+            "anchor_port": None,
+        }
+    ]
+    assert lldp["id"] in res.removed_edge_ids
+
+
+def test_configured_entry_on_other_port_than_anchor_conflicts():
+    res = run(
+        base_nodes(),
+        [gw_edge(AP2, "lan3")],
+        [switch(port_map={AP2: 6})],
+        fdb={SW_MAC: "lan2"},
+    )
+    assert by_id(res.edges)[f"{SID}--trunk--{AP2}"]["attributes"]["conflict"] == [
+        {
+            "reason": "replaces_observed_uplink",
+            "edge_id": f"{GW}--uplink--{AP2}",
+            "detection_method": "arp_port",
+            "gateway_port": "lan3",
+            "anchor_port": "lan2",
+        }
+    ]
+
+
+def test_configured_entry_refining_an_edge_on_the_anchor_port_is_no_conflict():
+    res = run(
+        base_nodes(),
+        [gw_edge(AP1, "LAN2"), lldp_edge(AP2, "lan2")],
+        [switch(port_map={AP1: 5, AP2: 6})],
+        fdb={SW_MAC: "lan2"},
+    )
+    for ap in (AP1, AP2):
+        assert by_id(res.edges)[f"{SID}--trunk--{ap}"]["attributes"]["conflict"] is None
+
+
+def test_configured_entry_replacing_an_inferred_edge_is_no_conflict():
+    inode, iedges = inferred_switch("lan3", [AP1, AP2])
+    res = run([*base_nodes(), inode], iedges, [switch(port_map={AP1: 5})])
+    assert by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"] is None
+
+
+def test_mac_spellings_naming_different_ports_give_no_anchor():
+    # Item 9: two spellings of the switch MAC, two ports: the MAC is dropped.
+    fdb = {"C0:4A:00:11:22:33": "lan2", "c0-4a-00-11-22-33": "lan3"}
+    res = run(base_nodes(), [], [switch()], fdb=fdb)
+    assert switch_edges(res) == []
+    same = {"C0:4A:00:11:22:33": "lan2", "c0-4a-00-11-22-33": "LAN2"}
+    res2 = run(base_nodes(), [], [switch()], fdb=same)  # same port: fine
+    assert len(switch_edges(res2)) == 1
+
+
+def test_switch_mac_equal_to_a_router_id_is_ignored():
+    snap = snapshot(bridge_mac=AP1)
+    res = run(base_nodes(), [], [switch(snap)], fdb={AP1: "lan2"})
+    assert switch_edges(res) == []
+
+
+def test_port_names_keep_their_spelling():
+    inode, iedges = inferred_switch("LAN2", [AP1, AP2])
+    res = run([*base_nodes(), inode], iedges, [switch()], fdb={SW_MAC: "lan2"})
+    assert inode["id"] in res.removed_node_ids  # matched case-insensitively
+    assert node_of(res)["attributes"]["gateway_port"] == "lan2"  # FDB spelling
+    res2 = run(base_nodes(), [gw_edge(AP1, "LAN2")], [switch()], fdb={SW_MAC: "LAN2"})
+    up = by_id(res2.edges)[f"{GW}--switch--{SID}"]
+    assert up["attributes"]["gateway_port"] == "LAN2"
+    assert f"{SID}--trunk--{AP1}" in by_id(res2.edges)
+
+
+def test_mesh_member_edge_is_replaced_without_conflict():
+    mesh = {
+        "id": f"{GW}--mesh--{AP1}",
+        "from": GW,
+        "to": AP1,
+        "relationship": "mesh_member",
+        "inferred": True,
+        "attributes": {"link_type": "unknown", "detection_method": "subnet_fallback"},
+    }
+    res = run(base_nodes(), [mesh], [switch(port_map={AP1: 5})])
+    assert mesh["id"] in res.removed_edge_ids
+    assert by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]["conflict"] is None
+
+
+def test_owner_port_outside_an_ambiguous_observation_conflicts():
+    res = run(
+        base_nodes(),
+        [],
+        [switch(gateway_port="lan4")],
+        fdb={SW_MAC: "lan2"},
+        trunk={SW_HOST: "lan3"},
+    )
+    a = by_id(res.edges)[f"{GW}--switch--{SID}"]["attributes"]
+    assert (a["provenance"], a["gateway_port"]) == ("configured", "lan4")
+    assert a["conflict"] == [
+        {
+            "reason": "gateway_port_differs",
+            "observed": ["lan2", "lan3"],
+            "configured": "lan4",
+        }
+    ]
+    res2 = run(
+        base_nodes(),
+        [],
+        [switch(gateway_port="LAN3")],
+        fdb={SW_MAC: "lan2"},
+        trunk={SW_HOST: "lan3"},
+    )
+    a2 = by_id(res2.edges)[f"{GW}--switch--{SID}"]["attributes"]
+    assert (a2["provenance"], a2["conflict"]) == ("configured", None)
+
+
+def test_assumed_wan_port_is_not_compared_or_copied():
+    # "wan" on DHCP/ARP gateway edges is hard-coded (topology_mesh.py:905).
+    snap = snapshot(ports=[port(5, speed=100)])
+    res = run(
+        base_nodes(),
+        [gw_edge(AP1, "lan2")],
+        [switch(snap, port_map={AP1: 5})],
+        fdb=LAN2,
+    )
+    a = by_id(res.edges)[f"{SID}--trunk--{AP1}"]["attributes"]
+    assert a["ap_port"] is None
+    assert a["conflict"] is None
+
+
+def test_unanchored_switch_never_reroutes_edges_without_gateway_port():
+    # Item 10: anchor without a port (owner named only the switch port), an
+    # inferred lan2 switch present: an edge without gateway_port stays put.
+    inode, iedges = inferred_switch("lan2", [AP1, AP2])
+    loose = gw_edge(AP3, None)
+    res = run([*base_nodes(), inode], [*iedges, loose], [switch(port_map={GW: 1})])
+    assert by_id(res.edges)[loose["id"]] == loose
+    assert inode["id"] in by_id(res.nodes)
+    assert not any(e["from"] == SID for e in res.edges)
+    res2 = run([*base_nodes(), inode], [*iedges, loose], [switch()])
+    assert by_id(res2.edges)[loose["id"]] == loose
+
+
+def test_fdb_rows_without_a_usable_port_are_skipped():
+    res = run(base_nodes(), [], [switch()], fdb={SW_MAC: "  "}, trunk={SW_HOST: "lan3"})
+    a = by_id(res.edges)[f"{GW}--switch--{SID}"]["attributes"]
+    assert (a["detection_method"], a["gateway_port"]) == ("arp_port", "lan3")

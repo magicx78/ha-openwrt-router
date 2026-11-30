@@ -49,6 +49,7 @@ CONFLICT_PORT_DOWN = "port_down_router_online"
 CONFLICT_SPEED = "speed_mismatch"
 CONFLICT_GATEWAY_PORT = "gateway_port_differs"
 CONFLICT_OTHER_UPLINK = "router_has_other_uplink"
+CONFLICT_REPLACES = "replaces_observed_uplink"
 
 INFERENCE_REASON = "behind_managed_switch"
 NODE_ID_PREFIX = "switch:managed:"
@@ -144,8 +145,17 @@ def _mac(value: Any) -> str | None:
 
 
 def _port_name(value: Any) -> str | None:
-    text = _str(value)
-    return text.lower() if text else None
+    """Port name as the source spells it (compare with ``_same_port``)."""
+    return _str(value)
+
+
+def _port_key(port: str | None) -> str | None:
+    return port.casefold() if port is not None else None
+
+
+def _same_port(a: str | None, b: str | None) -> bool:
+    """Case-insensitive port comparison; an unknown port matches nothing."""
+    return a is not None and b is not None and a.casefold() == b.casefold()
 
 
 def _mapping(value: Any) -> Mapping[str, Any]:
@@ -193,11 +203,12 @@ def _edge_gateway_port(edge: Mapping[str, Any]) -> str | None:
 
 
 def _edge_router_port(edge: Mapping[str, Any]) -> str | None:
-    attrs = _attrs(edge)
-    port = _port_name(attrs.get("ap_port"))
-    if port is None and _is_lldp(edge):
-        port = _port_name(attrs.get("to_port"))
-    return port
+    """Router-side port, only from LLDP ``to_port``.
+
+    ``ap_port`` on DHCP/ARP gateway edges is the hard-coded assumption "wan"
+    (topology_mesh.py:905, :948), not a measurement, so it is never used.
+    """
+    return _port_name(_attrs(edge).get("to_port")) if _is_lldp(edge) else None
 
 
 # ---------------------------------------------------------------------------
@@ -280,7 +291,7 @@ def _parse_switch(raw: Any) -> _Switch | None:
     )
 
 
-def _parse_switches(raw: Any) -> list[_Switch]:
+def _parse_switches(raw: Any, gateway_id: str | None) -> list[_Switch]:
     switches: dict[str, _Switch] = {}
     for item in raw if isinstance(raw, (list, tuple)) else []:
         sw = _parse_switch(item)
@@ -288,13 +299,15 @@ def _parse_switches(raw: Any) -> list[_Switch]:
             continue
         switches[sw.entry_id] = sw
     ordered = [switches[k] for k in sorted(switches)]
-    # A router the owner placed on two switches has no known place.
+    # A router the owner placed on two switches has no known place. The
+    # gateway is exempt: it may feed several switches, each naming its own
+    # gateway-facing port (contract 7.2/7.4).
     seen: dict[str, int] = {}
     for sw in ordered:
         for rid in sw.port_map:
             seen[rid] = seen.get(rid, 0) + 1
     for sw in ordered:
-        for rid in [r for r in sw.port_map if seen[r] > 1]:
+        for rid in [r for r in sw.port_map if seen[r] > 1 and r != gateway_id]:
             _LOGGER.debug("Managed switch: %s mapped on several switches", rid)
             del sw.port_map[rid]
     return ordered
@@ -306,11 +319,9 @@ def _parse_switches(raw: Any) -> list[_Switch]:
 
 
 def _router_port_speed(router: Mapping[str, Any], port: str | None) -> int | None:
-    if port is None:
-        return None
     stats = _attrs(router).get("port_stats")
     for row in stats if isinstance(stats, (list, tuple)) else []:
-        if _port_name(_mapping(row).get("name")) == port:
+        if _same_port(_port_name(_mapping(row).get("name")), port):
             return _speed(_mapping(row).get("speed_mbps"))
     return None
 
@@ -402,24 +413,32 @@ class _Anchor:
     conflicts: list[dict[str, Any]]
 
 
-def _observed_port(
-    sw: _Switch, fdb: Mapping[str, str], trunk: Mapping[str, str]
-) -> tuple[str, str] | None:
-    """Gateway port the address tables place the switch on, with the method."""
-    fdb_ports = {fdb[m] for m in sw.macs if m in fdb}
+def _observations(
+    sw: _Switch,
+    fdb: Mapping[str, str],
+    trunk: Mapping[str, str],
+    router_macs: frozenset[str],
+) -> tuple[list[str], str]:
+    """Gateway ports the address tables place the switch on, and the method.
+
+    Ports are compared case-insensitively; the FDB spelling wins. A switch
+    MAC that is also a router's id says nothing about the switch.
+    """
+    ports: dict[str, str] = {}
+    for mac in sorted(sw.macs - router_macs):
+        if mac in fdb:
+            ports.setdefault(fdb[mac].casefold(), fdb[mac])
+    method = METHOD_FDB if ports else METHOD_ARP_PORT
     trunk_port = trunk.get(sw.host) if sw.host else None
-    ports = set(fdb_ports)
     if trunk_port:
-        ports.add(trunk_port)
-    if len(ports) != 1:
-        if len(ports) > 1:
-            _LOGGER.debug(
-                "Managed switch %s: address tables disagree (%s) — no anchor",
-                sw.entry_id,
-                sorted(ports),
-            )
-        return None
-    return next(iter(ports)), METHOD_FDB if fdb_ports else METHOD_ARP_PORT
+        ports.setdefault(trunk_port.casefold(), trunk_port)
+    if len(ports) > 1:
+        _LOGGER.debug(
+            "Managed switch %s: address tables disagree (%s) — no anchor",
+            sw.entry_id,
+            sorted(ports),
+        )
+    return [ports[k] for k in sorted(ports)], method
 
 
 # ---------------------------------------------------------------------------
@@ -452,7 +471,7 @@ def build_switch_topology(
     """
     node_list = list(nodes) if isinstance(nodes, (list, tuple)) else []
     edge_list = list(edges) if isinstance(edges, (list, tuple)) else []
-    parsed = _parse_switches(switches)
+    parsed = _parse_switches(switches, _str(gateway_id))
     if not parsed:
         return SwitchTopologyResult(node_list, edge_list, (), ())
 
@@ -469,11 +488,8 @@ def build_switch_topology(
     gw = _str(gateway_id)
     if gw not in routers:
         gw = None
-    fdb = {
-        m: p
-        for k, v in _mapping(gateway_fdb).items()
-        if (m := _mac(k)) and (p := _port_name(v))
-    }
+    fdb = _parse_fdb(gateway_fdb)
+    router_macs = frozenset(m for rid in routers if (m := _mac(rid)))
     trunk = {
         k: p
         for k, v in _mapping(gateway_trunk_map).items()
@@ -491,11 +507,12 @@ def build_switch_topology(
     # 1. Anchor of every switch on the gateway.
     anchors: dict[str, _Anchor | None] = {}
     for sw in parsed:
-        anchors[sw.entry_id] = _anchor(sw, gw, routers, fdb, trunk)
+        anchors[sw.entry_id] = _anchor(sw, gw, routers, fdb, trunk, router_macs)
     port_claims: dict[str, int] = {}
     for claim in anchors.values():
-        if claim is not None and claim.gateway_port:
-            port_claims[claim.gateway_port] = port_claims.get(claim.gateway_port, 0) + 1
+        key = _port_key(claim.gateway_port) if claim is not None else None
+        if key:
+            port_claims[key] = port_claims.get(key, 0) + 1
 
     removed_nodes: set[str] = set()
     removed_edges: set[str] = set()
@@ -506,7 +523,7 @@ def build_switch_topology(
     for sw in parsed:
         anchor = anchors[sw.entry_id]
         anchor_port = anchor.gateway_port if anchor else None
-        sole_anchor = bool(anchor_port) and port_claims.get(anchor_port, 0) == 1
+        sole_anchor = port_claims.get(_port_key(anchor_port) or "", 0) == 1
         if anchor is not None and gw is not None:
             gw_edge = _edge(
                 f"{gw}--switch--{sw.node_id}",
@@ -523,13 +540,19 @@ def build_switch_topology(
 
         behind: dict[str, tuple[str, Mapping[str, Any] | None]] = {}
         if sole_anchor and gw is not None:
-            inferred_id = f"switch:{gw}:{anchor_port}"
-            inferred_node = node_by_id.get(inferred_id)
-            if (
-                inferred_node is not None
-                and inferred_node.get("type") == "switch"
-                and inferred_node.get("inferred") is True
-            ):
+            prefix = f"switch:{gw}:"
+            inferred_id = next(
+                (
+                    nid
+                    for nid, node in node_by_id.items()
+                    if nid.startswith(prefix)
+                    and _same_port(nid[len(prefix) :], anchor_port)
+                    and node.get("type") == "switch"
+                    and node.get("inferred") is True
+                ),
+                None,
+            )
+            if inferred_id is not None:
                 removed_nodes.add(inferred_id)
                 for edge in edge_list:
                     if not isinstance(edge, Mapping) or not _id(edge):
@@ -545,7 +568,7 @@ def build_switch_topology(
                     if (
                         edge.get("from") == gw
                         and _is_wired_uplink(edge)
-                        and _edge_gateway_port(edge) == anchor_port
+                        and _same_port(_edge_gateway_port(edge), anchor_port)
                     ):
                         method = (
                             METHOD_LLDP_VIA_SWITCH
@@ -563,9 +586,11 @@ def build_switch_topology(
             others: list[Mapping[str, Any]] = []
             for edge in uplinks.get(rid, []):
                 src = edge.get("from")
-                if _is_wired_uplink(edge) and (
-                    src == gw
-                    or (isinstance(src, str) and src.startswith(f"switch:{gw}:"))
+                from_gw = src == gw or (
+                    isinstance(src, str) and src.startswith(f"switch:{gw}:")
+                )
+                if edge.get("relationship") == "mesh_member" or (
+                    from_gw and _is_wired_uplink(edge)
                 ):
                     replaced.append(edge)
                 elif src != sw.node_id:
@@ -576,17 +601,20 @@ def build_switch_topology(
                 removed_edges.add(_id(edge))
                 router_port = router_port or _edge_router_port(edge)
                 seen_port = _edge_gateway_port(edge)
-                if (
-                    edge.get("from") == gw
-                    and seen_port
-                    and anchor_port
-                    and seen_port != anchor_port
+                # The owner's entry wins, but a measured or LLDP edge it
+                # replaces stays visible unless it agrees with the anchor.
+                if edge.get("inferred") is not True and not _same_port(
+                    seen_port, anchor_port
                 ):
                     conflicts.append(
                         {
-                            "reason": CONFLICT_GATEWAY_PORT,
-                            "observed": seen_port,
-                            "configured": anchor_port,
+                            "reason": CONFLICT_REPLACES,
+                            "edge_id": _id(edge),
+                            "detection_method": _str(
+                                _attrs(edge).get("detection_method")
+                            ),
+                            "gateway_port": seen_port,
+                            "anchor_port": anchor_port,
                         }
                     )
             for edge in others:
@@ -647,35 +675,60 @@ def build_switch_topology(
     )
 
 
+def _parse_fdb(raw: Any) -> dict[str, str]:
+    """{mac: port}; a MAC whose spellings name different ports is dropped."""
+    fdb: dict[str, str] = {}
+    bad: set[str] = set()
+    for key, value in _mapping(raw).items():
+        mac, port = _mac(key), _port_name(value)
+        if mac is None or port is None:
+            continue
+        if mac in fdb and not _same_port(fdb[mac], port):
+            bad.add(mac)
+        fdb.setdefault(mac, port)
+    for mac in bad:
+        _LOGGER.debug("Managed switch: %s on several gateway ports — ignored", mac)
+        del fdb[mac]
+    return fdb
+
+
 def _anchor(
     sw: _Switch,
     gw: str | None,
     routers: Mapping[str, Mapping[str, Any]],
     fdb: Mapping[str, str],
     trunk: Mapping[str, str],
+    router_macs: frozenset[str],
 ) -> _Anchor | None:
     """Gateway -> switch link: observed, configured, or None (no edge)."""
     if gw is None:
         return None
-    seen = _observed_port(sw, fdb, trunk)
+    observed, method = _observations(sw, fdb, trunk, router_macs)
     gw_switch_port = sw.port_map.get(gw)
+    owner_port = sw.gateway_port
     conflicts: list[dict[str, Any]] = []
     port: str | None
-    if seen is not None:
-        observed, method = seen
-        port, provenance = observed, PROVENANCE_OBSERVED
-        if sw.gateway_port and sw.gateway_port != observed:
-            conflicts.append(
-                {
-                    "reason": CONFLICT_GATEWAY_PORT,
-                    "observed": observed,
-                    "configured": sw.gateway_port,
-                }
-            )
-    elif gw_switch_port is not None or sw.gateway_port is not None:
-        port, method, provenance = sw.gateway_port, METHOD_MANUAL, PROVENANCE_CONFIGURED
+    if len(observed) == 1:
+        port, provenance = observed[0], PROVENANCE_OBSERVED
+        differs = owner_port is not None and not _same_port(owner_port, port)
+    elif gw_switch_port is not None or owner_port is not None:
+        port, method, provenance = owner_port, METHOD_MANUAL, PROVENANCE_CONFIGURED
+        # Ambiguous observation: flag an owner port that none of them names.
+        differs = (
+            owner_port is not None
+            and bool(observed)  # here: none, or several ports
+            and not any(_same_port(owner_port, o) for o in observed)
+        )
     else:
         return None
+    if differs:
+        conflicts.append(
+            {
+                "reason": CONFLICT_GATEWAY_PORT,
+                "observed": observed,
+                "configured": owner_port,
+            }
+        )
     conflicts.extend(_port_conflicts(sw, gw_switch_port, routers[gw], port, wired=True))
     return _Anchor(port, method, provenance, conflicts)
 
