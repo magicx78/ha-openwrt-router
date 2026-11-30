@@ -74,12 +74,16 @@ function state(keys = {}) {
   if (keys.overview) [s.overview, s.overviewError] = take(keys.overview, M.parseOverview);
   if (keys.list) [s.list, s.listError] = take(keys.list, M.parseActions);
   if (keys.settings) [s.settings, s.settingsError] = take(keys.settings, M.parseSettings);
-  if (keys.detail) [s.detail, s.detailError] = take(keys.detail, M.parseDetail);
+  if (keys.detail) {
+    [s.detail, s.detailError] = take(keys.detail, M.parseDetail);
+    s.detailErrorFor = s.detailError !== null ? keys.selected ?? null : null;
+  }
   if (keys.plan) {
     const [plans, err] = take(keys.plan, M.parsePlans);
     s.plan = plans ? plans.find(p => p.actionId === keys.selected) ?? null : null;
     s.planFor = plans ? keys.selected : null;
     s.planError = err;
+    s.planErrorFor = err !== null ? keys.selected : null;
   }
   return { ...s, ...(keys.extra ?? {}) };
 }
@@ -159,7 +163,7 @@ const REVIEW_STATES = () => [
   ['invalid-list', screen({ ...state(FULL), list: null, listError: broken('actions') })],
   ['partial-list', screen(listState(PARTIAL))],
   ['unreadable-only', screen(listState({ ...F.actions.body, total: 1, actions: [{ action_id: 'x' }] }))],
-  ['invalid-detail', screen({ ...state(FULL), detailError: broken('action') }, { selected: ID_OPEN })],
+  ['invalid-detail', screen({ ...state(FULL), detailError: broken('action'), detailErrorFor: ID_OPEN }, { selected: ID_OPEN })],
   ['no-plan', screen({ ...state({ ...FULL, detail: 'detail_open' }), plan: null, planFor: ID_OPEN }, { selected: ID_OPEN })],
   ['plan-loading', screen(state({ ...FULL, detail: 'detail_open' }), { selected: ID_OPEN })],
   ['admin-no-routers', screen({ ...state(FULL), overview: M.parseOverview(NO_ROUTERS) })],
@@ -259,7 +263,7 @@ test('without a candidate the box says so (the live engine names none in 1.53.0)
 });
 
 test('a failed plan request shows an error, not an empty explanation', () => {
-  const s = state({ ...FULL, detail: 'detail_open', selected: ID_OPEN, extra: { planError: new TypeError('x') } });
+  const s = state({ ...FULL, detail: 'detail_open', selected: ID_OPEN, extra: { planError: new TypeError('x'), planErrorFor: ID_OPEN } });
   const t = text(screen(s, { selected: ID_OPEN }));
   assert.match(t, /Der Datensatz konnte nicht geladen werden/);
   assert.match(t, /Was würde blockieren unbekannt – Plan nicht geladen/);
@@ -484,7 +488,7 @@ test('P3-3: a missing field reads "unbekannt", only an explicit null "keine"', (
 });
 
 test('P3-4: a detail answer without a valid action shows an error, not "loading" forever', () => {
-  const t = text(screen({ ...state(FULL), detailError: broken('action') }, { selected: ID_OPEN }));
+  const t = text(screen({ ...state(FULL), detailError: broken('action'), detailErrorFor: ID_OPEN }, { selected: ID_OPEN }));
   assert.match(t, /Die Antwort zum Datensatz war nicht lesbar \(Status 200, Teil action\)/);
   assert.ok(!t.includes('Datensatz wird geladen'));
 });
@@ -559,4 +563,166 @@ test('P3-10: holds and modes read plainly: nothing ran, nothing runs', () => {
   // the record's hold in the detail too
   const d = text(screen(state({ ...HELD, detail: 'held_detail', plan: 'held_plan', selected: ID_OPEN }), { selected: ID_OPEN }));
   assert.ok(d.includes(`Sperre des Routers ${M.reasonText('outcome_unknown')} – ohne Ende – nur ein Administrator hebt sie auf ${M.HOLD_OUTCOME_NOTE}`));
+});
+
+// ── Follow-up of the second review of PR #84 (P3-a … P3-e) and of PR #86 ──
+
+const ovWith = mutate => {
+  const b = structuredClone(F.overview.body);
+  mutate(b);
+  return { ...state(FULL), overview: M.parseOverview(b) };
+};
+
+test('P3-a: unreadable by_state counts are said; "alle anderen: 0" only when all 17 states were read', () => {
+  // all counts but one unreadable: never "in keinem Zustand ein Datensatz"
+  const t1 = text(screen(ovWith(b => { b.counts.total = 3; b.counts.by_state = { proposed: '3', resolved: 0 }; })));
+  assert.ok(!t1.includes('in keinem Zustand ein Datensatz'), t1);
+  assert.match(t1, /Nach Zustand .*unbekannt: .*Vorgeschlagen/);
+  assert.match(t1, /1 Zahl nach Zustand nicht lesbar/);
+  // one count sent as text: the others are not "0"
+  const t2 = text(screen(ovWith(b => { b.counts.by_state.cancelled = '1'; })));
+  assert.ok(!t2.includes('alle anderen: 0'), t2);
+  assert.match(t2, new RegExp(`Vorgeschlagen: 1 \\(unbekannt: ${M.stateText('cancelled')}\\)`));
+  assert.match(t2, /1 Zahl nach Zustand nicht lesbar/);
+  // a state missing from the answer is unknown too
+  const t3 = text(screen(ovWith(b => { delete b.counts.by_state.failed; })));
+  assert.match(t3, new RegExp(`\\(unbekannt: ${M.stateText('failed')}\\)`));
+  assert.ok(!t3.includes('nicht lesbar'));
+  // the complete answer keeps its line
+  const t4 = text(screen(state(FULL)));
+  assert.match(t4, /\(alle anderen: 0\)/);
+  assert.ok(!t4.includes('nach Zustand nicht lesbar'));
+  assert.ok(text(screen(state({ overview: 'empty_overview', list: 'empty_actions', settings: 'settings' }))).includes('in keinem Zustand ein Datensatz'));
+});
+
+test('P3-b: an error of record A is never shown under record B', () => {
+  const ID_B = ID_CLOSED;
+  const base = M.applyLoad(M.SH_INIT, {
+    overview: ok(M.parseOverview(F.overview.body)), list: ok(M.parseActions(F.actions.body)),
+    settings: ok(M.parseSettings(F.settings.body)), selected: null,
+  });
+  const afterA = M.applyLoad(base, {
+    overview: ok(M.parseOverview(F.overview.body)),
+    detail: bad(new M.ShApiError(404, 'unknown_action')), plan: bad(new TypeError('Failed to fetch')), selected: ID_OPEN,
+  });
+  // A itself shows its error
+  assert.match(text(screen(afterA, { selected: ID_OPEN })), /Diesen Datensatz gibt es nicht mehr/);
+  // B is opened; its answer is not there yet: loading, not A's error
+  const t = text(screen(afterA, { selected: ID_B }));
+  assert.ok(!t.includes('Diesen Datensatz gibt es nicht mehr'), t);
+  assert.ok(!t.includes('Plan nicht geladen'));
+  assert.ok(t.includes('Datensatz wird geladen'));
+  // B's own answer arrives
+  const afterB = M.applyLoad(afterA, {
+    overview: ok(M.parseOverview(F.overview.body)),
+    detail: ok(M.parseDetail(F.detail_closed.body)), plan: ok(M.parsePlans(F.plan_closed.body).find(p => p.actionId === ID_B) ?? null),
+    selected: ID_B,
+  });
+  assert.equal(afterB.detailError, null);
+  assert.ok(!text(screen(afterB, { selected: ID_B })).includes('Diesen Datensatz gibt es nicht mehr'));
+});
+
+test('P3-c: an off answer from before is marked outdated after a failed refresh, the error said once', () => {
+  const first = M.applyLoad(M.SH_INIT, { overview: ok(M.parseOverview(F.disabled_overview.body)), selected: null });
+  const s = M.applyLoad(first, { overview: bad(new M.ShApiError(null, 'timeout')), selected: null });
+  assert.ok(M.isOff(s));
+  const html = screen(s);
+  const t = text(html);
+  assert.ok(t.includes(M.OFF_TITLE));
+  assert.match(body(html), /data-stale="true"/);
+  assert.match(t, /Veraltet Aktualisieren fehlgeschlagen \(keine Antwort in 30 s\)\. Die Werte unten sind vom .* Self-Healing ist ausgeschaltet\./);
+  assert.equal((t.match(/30 s/g) ?? []).length, 1, t);
+  assert.ok(buttons(html).includes('Erneut versuchen'));
+  // off without an answer from before: the box and the reason once, not outdated
+  for (const err of [new M.ShApiError(503, 'not_running'), new M.ShApiError(404, '')]) {
+    const o = screen({ ...M.SH_INIT, overviewError: err });
+    assert.doesNotMatch(body(o), /data-stale/);
+    assert.equal((text(o).match(new RegExp(M.NOT_RUNNING_TEXT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? []).length, 1);
+  }
+  // the fresh off answer: no outdated mark
+  assert.doesNotMatch(body(screen(first)), /data-stale/);
+});
+
+test('P3-d: a missing cause and a missing blocker list read "unbekannt", not "none"', () => {
+  const raw = structuredClone(F.actions.body);
+  delete raw.actions[0].cause_code;
+  const t = text(screen({ ...state(FULL), list: M.parseActions(raw) }));
+  assert.match(t, /Router 111111 · Ursache: unbekannt/);
+  raw.actions[0].cause_code = null;
+  assert.match(text(screen({ ...state(FULL), list: M.parseActions(raw) })), /Router 111111 · Ursache: keine Ursache gemeldet/);
+  // the detail without its cause key, and with an explicit null
+  const d = structuredClone(F.detail_open.body);
+  delete d.action.cause;
+  const sel = { selected: ID_OPEN };
+  const withDetail = det => ({ ...state({ ...FULL, plan: 'plan_open', selected: ID_OPEN }), detail: M.parseDetail(det) });
+  const td = text(screen(withDetail(d), sel));
+  assert.match(td, /Ursache unbekannt – nicht in der Antwort/);
+  assert.ok(!td.includes('keine Ursache gemeldet'));
+  d.action.cause = null;
+  assert.match(text(screen(withDetail(d), sel)), /Ursache keine Ursache gemeldet/);
+  // blockers missing: unknown, never "nothing blocks"
+  const p = structuredClone(F.plan_open.body);
+  delete p.plans[0].blockers;
+  const withPlan = pl => ({ ...state({ ...FULL, detail: 'detail_open' }), plan: M.parsePlans(pl)[0], planFor: ID_OPEN });
+  const tp = text(screen(withPlan(p), sel));
+  assert.ok(!tp.includes('Der Server nennt nichts, das sperrt.'), tp);
+  assert.match(tp, /Was würde blockieren Ausführbar: \S+ unbekannt – nicht in der Antwort/);
+  p.plans[0].blockers = [];
+  assert.ok(text(screen(withPlan(p), sel)).includes('Der Server nennt nichts, das sperrt.'));
+  p.plans[0].blockers = ['no_write_path', 7];
+  assert.match(text(screen(withPlan(p), sel)), /1 Blocker nicht lesbar/);
+});
+
+test('P3-e: negative counts read "unbekannt", a missing routers_held is said, unreadable router rows are counted', () => {
+  const t = text(screen(ovWith(b => { b.counts.open = -1; b.counts.total = -5; delete b.counts.routers_held; b.routers.push({ router_id: 'rtr_kaputt' }); })));
+  assert.match(t, /unbekannt Offene Datensätze Zahl vom Server nicht geliefert/);
+  assert.match(t, /Datensätze gespeichert unbekannt/);
+  assert.match(t, /Router 2, davon gesperrt: unbekannt/);
+  assert.match(t, /1 Router-Zeile nicht lesbar/);
+  assert.ok(!t.includes('-1') && !t.includes('-5'));
+  // only unreadable rows: not "Kein Router in Self-Healing bekannt."
+  const only = text(screen(ovWith(b => { b.routers = [{ router_id: 'x' }, {}]; })));
+  assert.ok(!only.includes('Kein Router in Self-Healing bekannt.'), only);
+  assert.match(only, /2 Router-Zeilen nicht lesbar/);
+  // the recorded answer: none of these notes
+  const fine = text(screen(state(FULL)));
+  assert.ok(!fine.includes('nicht lesbar') && !fine.includes('davon gesperrt: unbekannt'));
+});
+
+/** The candidate as the routes send it while the Security Center gives no answer (recorded from heal_views without a ready center, PR #86). */
+function planWithoutSecurityCenter() {
+  const p = structuredClone(F.plan_candidate.body);
+  const c = p.plans[0].explanation.candidate;
+  c.outcome = 'insufficient_evidence';
+  Object.assign(c.policy, { outcome: 'insufficient_evidence', why: 'outcome_insufficient_evidence', why_not: 'context_missing', next_step: 'diag.refresh' });
+  Object.assign(c.policy.risk, { assessed: false, missing: ['open_security_findings'], reasons: ['clients_affected', 'context_missing'], risk_class: 3 });
+  c.gate.reasons = ['risk_high_never_authorised'];
+  c.facts.known = c.facts.known.filter(f => f !== 'open_security_findings');
+  c.facts.unknown = [...c.facts.unknown, 'open_security_findings'];
+  return p;
+}
+
+test('PR #86: a candidate the missing Security Center answer leaves unassessed says so, without a diagnostics remedy', () => {
+  const sel = { selected: ID_OPEN };
+  const withPlan = pl => ({ ...state({ ...FULL, detail: 'detail_open' }), plan: M.parsePlans(pl)[0], planFor: ID_OPEN });
+  const html = screen(withPlan(planWithoutSecurityCenter()), sel);
+  const t = text(html);
+  assert.ok(t.includes(M.SECURITY_UNKNOWN_TEXT), t);
+  assert.match(body(html), /data-note="security-center"/);
+  // the server's own outcome stays as it is
+  assert.ok(t.includes(M.reasonText('outcome_insufficient_evidence')));
+  // never a claim that the center is off, never "refresh diagnostics" as the way out
+  assert.doesNotMatch(M.SECURITY_UNKNOWN_TEXT, /ist (aus|ausgeschaltet)\b/);
+  assert.ok(!t.includes(M.actionText('diag.refresh')));
+  assert.doesNotMatch(t, /Diagnose erneut/);
+  // with a ready center (the recorded candidate) the old text stays, without the note
+  const ready = text(screen(state({ ...FULL, detail: 'detail_open', plan: 'plan_candidate', selected: ID_OPEN }), sel));
+  assert.ok(!ready.includes(M.SECURITY_UNKNOWN_TEXT));
+  assert.ok(ready.includes(M.CANDIDATE_LABEL));
+  // another missing fact: no Security Center note either
+  const other = planWithoutSecurityCenter();
+  other.plans[0].explanation.candidate.policy.risk.missing = ['severity'];
+  const to = text(screen(withPlan(other), sel));
+  assert.ok(!to.includes(M.SECURITY_UNKNOWN_TEXT));
+  assert.match(to, new RegExp(`Fehlende Angaben: ${M.factText('severity')}`));
 });

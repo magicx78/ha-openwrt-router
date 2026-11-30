@@ -2572,6 +2572,10 @@ def _backup_facts(src: FactSources, router_id: str) -> Fact:
     records, err = _safe_call(lambda: versions.records(router_id), "versions")
     if records is None:
         return unknown(err or "versions_unknown", s)
+    if not isinstance(records, list | tuple):
+        # an answer that is no list is "unknown", never a TypeError of the
+        # collector (security review before 1.53.0, package L1)
+        return unknown("versions_unreadable", s)
     rows = []
     for r in records:
         created = _timestamp(getattr(r, "created_at", None))
