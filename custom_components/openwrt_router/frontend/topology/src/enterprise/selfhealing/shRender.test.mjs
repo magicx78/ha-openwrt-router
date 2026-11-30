@@ -622,6 +622,34 @@ test('P3-b: an error of record A is never shown under record B', () => {
   assert.ok(!text(screen(afterB, { selected: ID_B })).includes('Diesen Datensatz gibt es nicht mehr'));
 });
 
+test('P3-b: a plan error of record A is never shown under record B whose details are there', () => {
+  // A's details arrive, A's plan request fails
+  const base = M.applyLoad(M.SH_INIT, {
+    overview: ok(M.parseOverview(F.overview.body)), list: ok(M.parseActions(F.actions.body)),
+    settings: ok(M.parseSettings(F.settings.body)), selected: null,
+  });
+  const afterA = M.applyLoad(base, {
+    overview: ok(M.parseOverview(F.overview.body)),
+    detail: ok(M.parseDetail(F.detail_open.body)), plan: bad(new TypeError('Failed to fetch')), selected: ID_OPEN,
+  });
+  const tA = text(screen(afterA, { selected: ID_OPEN }));
+  assert.ok(tA.includes('Plan nicht geladen'), tA);
+  // B is opened: its details arrive, its plan is not there yet (A's plan error is still in the state)
+  const afterB = M.applyLoad(afterA, {
+    overview: ok(M.parseOverview(F.overview.body)), detail: ok(M.parseDetail(F.detail_closed.body)), selected: ID_CLOSED,
+  });
+  assert.equal(afterB.detail.action.actionId, ID_CLOSED);
+  assert.equal(afterB.planErrorFor, ID_OPEN);
+  assert.ok(afterB.planError instanceof TypeError);
+  const html = screen(afterB, { selected: ID_CLOSED });
+  const t = text(html);
+  // B's details are shown, its plan is loading, A's plan error is nowhere
+  assert.ok(t.includes('Vorfall und Ursache'), t);
+  assert.ok(!t.includes('Plan nicht geladen'), t);
+  assert.ok(t.includes(M.PLAN_LOADING_TEXT), t);
+  assert.ok(!buttons(html).includes('Erneut versuchen'), t);
+});
+
 test('P3-c: an off answer from before is marked outdated after a failed refresh, the error said once', () => {
   const first = M.applyLoad(M.SH_INIT, { overview: ok(M.parseOverview(F.disabled_overview.body)), selected: null });
   const s = M.applyLoad(first, { overview: bad(new M.ShApiError(null, 'timeout')), selected: null });

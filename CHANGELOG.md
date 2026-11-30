@@ -4,11 +4,68 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Abhängigkeiten
+
+- Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
+
+## [1.53.0] - 2026-11-30
+
+**Self-Healing (Phase 7), nur beobachten.** Self-Healing wertet die Wurzelvorfälle von Network
+Intelligence aus, ordnet die Ursache ein und zeigt, welche Reparatur passen würde. **An keinem
+Router wird etwas geändert:** kein zusätzlicher Router-Aufruf (Test: gleiche Aufrufliste mit dem
+Modul an und aus), keine Reparatur, keine Freigabe, nichts geschieht von selbst. Nach dem Update
+ist das Modul an (Schalter „Self-Healing für alle Router“, `self_healing_enabled`, in den
+Integrationsoptionen), jeder Router steht im Modus „Beobachten“. Entwicklerdoku:
+`docs/self-healing.md`.
+
+Was dazukommt:
+
+- **Tab „Self-Healing“** im Panel unter Enterprise, nur lesend: Übersicht, Router und Modus,
+  Datensätze mit Verlauf, Erklärung der Richtlinie und „Was würde blockieren“. Kein Knopf, der
+  etwas ändert; fehlt ein Wert, steht „unbekannt“. Panel-Version `20261130-selfhealing2`.
+- **13 nur lesende Entitäten bei sechs Routern:** 7 für die ganze Flotte (Modus, aktive,
+  wartende, erfolgreiche und fehlgeschlagene Reparaturen, letztes Ergebnis, Binärsensor
+  „Auto-Heal aktiv“) und je Router ein Diagnose-Sensor „Self-Healing-Modus“. Ausschalten des
+  Moduls entfernt sie. Keine vorhandene unique_id ändert sich.
+- **Bus-Ereignis** `openwrt_router_remediation_event` je neuem Vorschlag (in 1.53.0 nur
+  `proposed`) und Audit-Einträge, höchstens zwei je Vorfall.
+- **Audit jedes Drucks** auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN
+  (`self_healing.manual.action`), auch mit ausgeschaltetem Self-Healing. Sie arbeiten wie
+  bisher; abgelehnt würden sie nur, solange eine Aktion der Engine den Router sperrt, und die
+  Engine führt in 1.53.0 nichts aus.
+- **Audit-Log** hält 1100 statt 1000 Einträge (ein siebter Anteil von 100 für Self-Healing,
+  kein Anteil wird kleiner). Ein vorhandenes Audit-Log wird unverändert gelesen.
+- **WiFi RF:** Nacharbeiten am Speicher des Funkverlaufs aus dem Review von 1.52.3 (unten).
+
+Unverändert: Version des Konfigurationseintrags (keine Migration), `manifest.json` bis auf die
+Versionsnummer, die Speicherdateien der anderen Module. Neu ist nur die Datei
+`.storage/openwrt_router.self_healing`; sie entsteht mit dem ersten Datensatz.
+
+Bekannte Grenzen:
+
+- Noch nicht an echten Routern und nicht in einer echten Home-Assistant-Instanz geprüft.
+- **Kein automatischer Rollback** und keine Reparatur: Reparaturen mit Freigabe kommen
+  frühestens mit 1.54.0.
+- Der Tab zeigt den Block `escalation` der Übersicht (Schutzschalter, abgeleitete
+  Flotten-Pause) noch nicht an, nur die Sperrgründe im Plan eines Datensatzes (geplant 1.54.0).
+  Router heißen im Tab „Router xxxxxx“, die Routen liefern keine Anzeigenamen.
+- Alle Drücke teilen sich im Sicherheitsring des Audit-Logs 100 Plätze; häufige Schaltungen
+  (etwa Gast-WLAN per Automation) verdrängen ältere Einträge nach Wochen. 1.54.0 gibt den
+  Drücken einen eigenen Modulnamen.
+- Die 30-Tage-Zähler können nach einem Neustart zu klein sein, wenn der Speicher Datensätze im
+  Fenster verdrängt hat (dann „unbekannt“, wo erkennbar).
+- Ein Hold ohne Ende (nur nach einem Downgrade aus einer späteren, ausführenden Version) lässt
+  sich in 1.53.0 nicht aufheben; er wirkt nur auf die Anzeige. Ausweg: Abschnitt „Paket L1“.
+
+Die Abschnitte der einzelnen Pakete unten beschreiben den Stand nach dem jeweiligen Paket.
+
+### WiFi RF: Nacharbeiten zu 1.52.3
+
 Nacharbeiten aus dem Review von 1.52.3 am Speicher des WiFi-RF-Verlaufs (`rf_store.py`).
 Kein Datenverlust im normalen Betrieb, kein zusätzlicher Router-Aufruf, keine neue Entität,
 keine geänderte unique_id, Dateiformat unverändert.
 
-### Behoben
+#### Behoben
 
 - **Vergessener Router sofort aus der Datei:** Vergisst WiFi RF einen Router (etwa nach dem
   Entfernen seines Eintrags), wird jetzt sofort geschrieben, nicht erst nach 15 Minuten. Lief
@@ -26,7 +83,7 @@ keine geänderte unique_id, Dateiformat unverändert.
   Grenze kürzen (bei 8 MB und höchstens 32 Radios nicht erreichbar), wird er über der Grenze
   geschrieben, nie leer.
 
-### Korrigiert (Angaben von 1.52.3)
+#### Korrigiert (Angaben von 1.52.3)
 
 - **Größe je Radio:** 1.52.3 rechnete mit gerundeten Werten (etwa 224 KB je Radio, 32 Radios
   7,2 MB). Mit Werten, wie die Quellen sie liefern (Auslastung und Retry-Rate ungerundet, die
@@ -37,7 +94,7 @@ keine geänderte unique_id, Dateiformat unverändert.
   6,5 Tage Stundenverlauf. Die Grenze bleibt 8 MB. Gerundetes Speichern steht als Option in
   TODO.md.
 
-### Bekannte Grenzen
+#### Bekannte Grenzen
 
 - **Fehlgeschlagenes Schreiben:** Der `Store` von Home Assistant fängt einen Schreibfehler ab,
   protokolliert ihn und meldet nichts zurück. WiFi RF hält das Schreiben dann für erledigt
@@ -46,7 +103,7 @@ keine geänderte unique_id, Dateiformat unverändert.
   nur ein Fehler beim letzten Schreiben vor Entladen oder Herunterfahren wird nicht
   wiederholt.
 
-### Tests
+#### Tests
 
 - `tests/test_rf_store_followup.py` (14 Tests): Übergabe zwischen Thread und Event-Loop
   (Ergebnis im Loop angewendet, Payload beim Entladen im Executor gebaut, `dirty` bleibt bei
@@ -113,10 +170,6 @@ geänderte unique_id, Dateiformat unverändert.
   keine überholten Versprechen, gleiche Schlüsselbäume, keine doppelten Schlüssel), keine
   Laufzeit-Einbindung von `heal_preflight`, Versionsliste ohne Liste, Lesegrenze des Speichers
   (über der Grenze nie gelesen, an der Grenze und bei unbekannter Größe gelesen, echte Datei).
-
-### Abhängigkeiten
-
-- Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
 
 ### Self-Healing, Paket B (Grundlage, noch nicht verdrahtet)
 
@@ -1052,6 +1105,21 @@ Speicherformat, nichts wird ausgeführt oder gespeichert.
 - **Tests:** `tests/test_heal_escalation_v1530.py` (99 Tests, Zufallsläufe gegen ein
   Bezugsmodell, Mutationsprüfung 40 von 42, zwei gleichwertig). Doku: Abschnitt 10.4 in
   `docs/self-healing.md`.
+
+### Self-Healing, Paket L2 (Gesamtprüfung vor 1.53.0)
+
+Kein neuer Router-Aufruf, keine neue Entität, keine geänderte unique_id, Bundle und
+`_PANEL_VERSION` unverändert.
+
+- **Test:** neuer Render-Test im Tab (`shRender.test.mjs`, „P3-b: a plan error of record A is
+  never shown under record B whose details are there“): Der Plan von Datensatz A ist
+  gescheitert, die Details von B sind da, sein Plan noch nicht – B zeigt „Plan wird geladen“,
+  nie As Fehler. Der Test scheitert, wenn die Prüfung des Datensatzes (`planErrorFor`)
+  entfernt wird; der bisherige Test öffnete B, solange seine Details noch luden, und sah den
+  Plan-Teil gar nicht. Zusammen 545 Frontend-Tests.
+- **Doku:** Pakettabelle und Kopf von `docs/self-healing.md` auf den Stand von 1.53.0 (jedes
+  Paket „gebaut“ mit PR-Nummer); der Block `escalation` im Tab als offener Punkt für 1.54.0; ein
+  verrutschter Satz zum Tab wieder an seiner Stelle. TODO.md mit einem Abschnitt Self-Healing.
 
 ## [1.52.3] - 2026-11-27
 
