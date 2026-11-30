@@ -23,6 +23,10 @@ gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
   Ansichten), sind jetzt gesetzt.
 - Vorher/Nachher-Bilder: `docs/images/owl-brand/`. Panel-Version `20261130-owl1`.
 
+### Abhängigkeiten
+
+- Neue Abhängigkeit `pysnmp>=7.1.22,<8` (für den kommenden SNMP-Switch, Paket 1; noch nicht verdrahtet, HA installiert sie beim Update).
+
 ## [1.53.0] - 2026-11-30
 
 **Self-Healing (Phase 7), nur beobachten.** Self-Healing wertet die Wurzelvorfälle von Network

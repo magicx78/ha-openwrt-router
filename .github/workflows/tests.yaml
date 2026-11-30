@@ -24,7 +24,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install homeassistant pytest pytest-asyncio aiohttp ruff==0.17.3 asyncssh
+          pip install homeassistant pytest pytest-asyncio aiohttp ruff==0.17.3 asyncssh "pysnmp>=7.1.22,<8"
 
       - name: Lint (ruff)
         run: |
@@ -33,3 +33,23 @@ jobs:
 
       - name: Run tests
         run: pytest tests/ -v --tb=short
+
+  # The manifest allows pysnmp>=7.1.22 (the version HA core pins for its own
+  # snmp integration). This job proves the client works on that floor.
+  snmp-floor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies (pysnmp floor)
+        run: |
+          pip install homeassistant pytest pytest-asyncio aiohttp asyncssh "pysnmp==7.1.22"
+          python -c "import importlib.metadata as m; print('pysnmp', m.version('pysnmp'), 'pyasn1', m.version('pyasn1'))"
+
+      - name: Run SNMP client tests
+        run: pytest tests/test_snmp_api.py -v --tb=short
