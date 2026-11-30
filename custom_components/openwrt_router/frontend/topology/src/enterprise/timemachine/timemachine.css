@@ -53,7 +53,7 @@
 .tm-sources__newest { font-weight: 500; color: var(--text-secondary); }
 .tm-sources { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; min-width: 0; }
 .tm-pill { font-weight: 500; }
-.tm-pill__name { font-weight: 700; }
+.tm-pill__name { font-weight: 600; }
 
 /* Timeline */
 /* One size container around the block before the window and the list, so
@@ -157,7 +157,7 @@
   display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px 12px;
   border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03); font-size: 12.5px;
 }
-.tm-card__title { margin: 0; font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.tm-card__title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .tm-facts { display: flex; flex-direction: column; gap: 4px; margin: 0; min-width: 0; }
 .tm-fact { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 2px 8px; min-width: 0; }
 .tm-fact dt { color: var(--text-secondary); }

@@ -32,7 +32,7 @@
   overflow-wrap: anywhere;
 }
 .cfg-notice > span, .cfg-notice > strong { min-width: 0; }
-.cfg-notice--error { background: var(--red-dim); border-color: rgba(var(--rgb-pink), 0.35); color: var(--pink); }
+.cfg-notice--error { background: var(--pink); border-color: var(--pink); color: var(--on-pink); }
 .cfg-notice--warn { background: var(--amber-dim); border-color: rgba(var(--rgb-warn), 0.35); color: var(--warn); }
 .cfg-notice--info { background: var(--blue-dim); border-color: rgba(var(--rgb-teal), 0.35); color: var(--teal); }
 .cfg-notice--ok { background: var(--green-dim); border-color: rgba(var(--rgb-acid), 0.35); color: var(--acid); }
@@ -63,7 +63,7 @@
 .cfg-badge--ok, .cfg-risk--low { background: var(--green-dim); color: var(--green); }
 .cfg-badge--warn, .cfg-risk--medium { background: var(--amber-dim); color: var(--amber); }
 .cfg-risk--high { background: rgba(var(--rgb-x-high), 0.18); color: var(--x-high); }
-.cfg-badge--critical, .cfg-risk--critical { background: var(--red-dim); color: var(--red); }
+.cfg-badge--critical, .cfg-risk--critical { background: var(--red); color: var(--on-pink); }
 .cfg-badge--info { background: var(--blue-dim); color: var(--teal); }
 .cfg-badge--muted, .cfg-risk--unknown { background: rgba(var(--rgb-ink), 0.06); color: var(--text-muted); }
 
@@ -72,7 +72,7 @@
   display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); min-width: 0;
 }
-.cfg-section__title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.cfg-section__title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
 .cfg-backup { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
 .cfg-backup__note { flex: 1 1 260px; }
 .cfg-backup__note input { width: 100%; }
@@ -145,7 +145,7 @@ button.cfg-rrow:focus-visible { outline: 2px solid var(--border-focus); outline-
 .cfg-change__new { color: var(--acid); overflow-wrap: anywhere; min-width: 0; }
 .cfg-change__arrow { color: var(--text-muted); }
 .cfg-change__secret { color: var(--amber); font-family: inherit; }
-.cfg-op { font-size: 10.5px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: rgba(var(--rgb-ink), 0.07); white-space: nowrap; }
+.cfg-op { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: rgba(var(--rgb-ink), 0.07); white-space: nowrap; }
 .cfg-op--added { color: var(--green); }
 .cfg-op--removed { color: var(--red); }
 .cfg-op--changed { color: var(--amber); }
@@ -180,7 +180,7 @@ button.cfg-rrow:focus-visible { outline: 2px solid var(--border-focus); outline-
 .cfg-stepper__item { display: inline-flex; align-items: center; gap: 5px; }
 .cfg-stepper__num {
   width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--border-strong); font-size: 11px; font-weight: 700;
+  border: 1px solid var(--border-strong); font-size: 11px; font-weight: 600;
 }
 .cfg-stepper__item.active { color: var(--text-primary); }
 .cfg-stepper__item.active .cfg-stepper__num { background: var(--blue-dim); border-color: var(--blue); }

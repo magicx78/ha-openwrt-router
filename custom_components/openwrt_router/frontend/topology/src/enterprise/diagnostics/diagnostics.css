@@ -29,7 +29,7 @@
   font: inherit; font-size: 12.5px; font-weight: 600;
 }
 .dg-nav__btn:hover { color: var(--text-primary); border-color: var(--border-hover); }
-.dg-nav__btn.active { color: var(--text-primary); background: var(--blue-dim); border-color: rgba(var(--rgb-teal), 0.5); }
+.dg-nav__btn.active { color: var(--acid); background: var(--green-dim); border-color: var(--acid); } /* like .wifi-nav__btn.active */
 .dg-nav__btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
 
 .dg-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -41,7 +41,7 @@
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
 }
 .dg-kpi__name { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.dg-kpi__value { font-size: 24px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--text-primary); overflow-wrap: anywhere; }
+.dg-kpi__value { font-size: 24px; font-weight: 600; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--text-primary); overflow-wrap: anywhere; }
 .dg-kpi__value .dg-unknown { font-size: 15px; }
 .dg-kpi__max { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .dg-kpi__sub { font-size: 11.5px; color: var(--text-secondary); overflow-wrap: anywhere; }
@@ -58,7 +58,7 @@
   border: 1px solid var(--border); border-radius: var(--radius-sm); background: rgba(var(--rgb-ink), 0.02);
 }
 .dg-point__head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.dg-point__name { font-size: 13px; font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
+.dg-point__name { font-size: 13px; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
 .dg-point__meta { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11.5px; color: var(--text-secondary); }
 .dg-finding { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; min-width: 0; }
 .dg-finding__rec { flex-basis: 100%; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }

@@ -10,10 +10,24 @@ Hintergrund, Akzentfarbe Acid-Grün, Überschriften in Syncopate, Text in Barlow
 Adressen in JetBrains Mono. **Sonst ändert sich nichts:** gleiche Ansichten, gleiche Texte,
 gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
 
-- **Statusfarben behalten ihre Bedeutung:** OK Acid-Grün, Hinweis Türkis, Warnung Gelb, Fehler
-  Pink; „unbekannt“ ist ein neutrales Grau-Grün und sieht nie wie „OK“ aus.
-- **Lesbar:** jede Textfarbe hat auf jeder Fläche des Panels mindestens 4,5:1 Kontrast (WCAG AA),
-  der Fokusrahmen ist immer sichtbar. Das Panel bleibt dunkel, auch im hellen Home-Assistant-Theme.
+- **Statusfarben behalten ihre Bedeutung:** OK Acid-Grün, Hinweis Türkis, Warnung Gelb, hohe
+  Stufe (z. B. Health-Warnung, Risiko „Hoch“) Orangerot, Fehler Pink; „unbekannt“ ist ein
+  neutrales Grau-Grün und sieht nie wie „OK“ aus. Pink steht nur für Fehler: Upload, 5 GHz,
+  6 GHz, AP-Beschriftungen an Kanten, Vergleich B und die AP-Farben im Roaming-Streifen sind
+  jetzt andere Farben.
+- **Lesbar (WCAG AA), genau das ist geprüft:** jede Textfarbe in den Stylesheets des Panels
+  (`color`, bei SVG-Text `fill`) hat mindestens 4,5:1 Kontrast auf jeder Panel-Fläche (`--bg`,
+  `--bg2`, `--surface`, `--surface-raised`, `--surface-hover`), mit der eigenen getönten
+  Hintergrundfarbe und Deckkraft der Regel; Symbole und Punkte mindestens 3:1. Fehler-Chips
+  sind schwarze Schrift auf vollem Pink (Pink-Tönungen erreichen 4,5:1 nicht auf jeder Fläche).
+  Farben, die Komponenten im Code setzen (Diagrammlinien, Inline-Stile), prüft der Test nur auf
+  Bedeutung, nicht auf Kontrast. Der Fokusrahmen ist immer sichtbar (auch bei den Top-Talkern
+  im Footer, wo er bisher fehlte). Das Panel bleibt dunkel, auch im hellen Home-Assistant-Theme.
+- **Fett ist Barlow 600:** owl-brand liefert Barlow nur bis 600; alle `700`/`800` des Panels
+  sind jetzt `600`, der Browser erfindet keine fettere Schrift (`font-synthesis: none`).
+  Syncopate-Überschriften bleiben 700.
+- **Drei lokale Farben** zusätzlich zu owl-brand 1.0.0 (in `owl-theme.css` markiert):
+  `--x-high` #ff6244, `--x-mint` #55ff55, `--x-lilac` #808099.
 - **Schriften kommen von der Integration selbst** (`frontend/owl-brand/fonts/`, nur lateinische
   Zeichen, rund 122 KB, Lizenzen OFL 1.1 und Apache 2.0 daneben); das Panel lädt nichts aus dem
   Internet.
@@ -21,7 +35,10 @@ gleiche Knöpfe, keine neuen Router-Aufrufe, keine geänderten Entitäten.
   Animationen und Übergänge.
 - Einige Farben, die bisher im Panel fehlten (u. a. Hinweis-, Warn- und Kartenflächen in älteren
   Ansichten), sind jetzt gesetzt.
-- Vorher/Nachher-Bilder: `docs/images/owl-brand/`. Panel-Version `20261130-owl1`.
+- Vorher/Nachher-Bilder: `docs/images/owl-brand/` (Nachher-Bilder aus dem gebauten Bundle).
+  Panel-Version `20261130-owl2`.
+- **Offen:** ein Symbol oder Text neben Statusfarben für farbenblinde Nutzer; `--x-high`,
+  `--x-mint`, `--x-lilac` und die Flächenwerte als Vorschlag für owl-brand 1.1.
 
 ### Abhängigkeiten
 

@@ -51,7 +51,7 @@ function DonutChart({ wired, wifi5, wifi24 }: DonutProps) {
 
   const segments = [
     { value: wired,  color: 'var(--teal)', label: 'Wired' },
-    { value: wifi5,  color: 'var(--pink)', label: '5 GHz' },
+    { value: wifi5,  color: 'var(--text-strong)', label: '5 GHz' },
     { value: wifi24, color: 'var(--acid)', label: '2.4 GHz' },
   ];
 

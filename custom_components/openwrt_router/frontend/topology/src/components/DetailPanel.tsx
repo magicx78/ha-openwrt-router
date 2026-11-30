@@ -201,6 +201,8 @@ function DdnsRow({ svc }: { svc: DdnsService }) {
     : svc.status === 'error'
     ? 'var(--red)'
     : 'var(--slate)';
+  // the dot carries the status colour; "Unbekannt" is muted text (slate is below 4.5:1 as text)
+  const statusTextColor = svc.status === 'ok' || svc.status === 'error' ? statusColor : 'var(--text-muted)';
 
   const lastUpdateStr = svc.last_update
     ? new Date(svc.last_update * 1000).toLocaleString('de-DE', {
@@ -216,7 +218,7 @@ function DdnsRow({ svc }: { svc: DdnsService }) {
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: statusColor, display: 'inline-block' }} />
-          <span style={{ color: statusColor }}>
+          <span style={{ color: statusTextColor }}>
             {svc.status === 'ok' ? 'Aktiv' : svc.status === 'error' ? 'Fehler' : 'Unbekannt'}
           </span>
         </span>

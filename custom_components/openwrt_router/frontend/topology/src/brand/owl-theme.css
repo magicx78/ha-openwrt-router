@@ -36,17 +36,25 @@
   /* Panel additions, NOT in owl-brand 1.0.0 (both are mixes of brand colours):
      --x-high: the step between warning and error (high risk, slow internet,
        traffic up in the older views): midpoint of --warn and --pink.
-     --x-mint: midpoint of --teal and --acid, only as the 7th/8th colour of the
-       category palettes below. Proposed for the template, see CHANGELOG. */
+     --x-mint: midpoint of --teal and --acid: a category colour and the
+       heatmap's "good" (between excellent = acid and fair = warn).
+     --x-lilac: midpoint of --teal and --pink, a category colour that is not
+       error-pink (review of PR #94: no category may look like an error).
+     All three stay local; a proposal for owl-brand 1.1 is an open point. */
   --x-high: #ff6244;
   --rgb-x-high: 255, 98, 68;
   --x-mint: #55ff55;
+  --rgb-x-mint: 85, 255, 85;
+  --x-lilac: #808099;
+  --rgb-x-lilac: 128, 128, 153;
+  /* white (brand --text-strong) as a triplet, for neutral category tints */
+  --rgb-strong: 255, 255, 255;
 
   /* Category colours (VLANs, APs in the roaming strip): brand colours first. */
   --cat-1: var(--teal);
   --cat-2: var(--acid);
   --cat-3: var(--warn);
-  --cat-4: var(--pink);
+  --cat-4: var(--x-lilac);
   --cat-5: var(--x-high);
   --cat-6: var(--text-strong);
   --cat-7: var(--x-mint);
@@ -90,8 +98,8 @@
   --red-dim: rgba(var(--rgb-pink), 0.14);
   --blue: var(--teal);            /* selected / navigation / info */
   --blue-dim: rgba(var(--rgb-teal), 0.12);
-  --cyan: var(--teal);            /* mesh links */
-  --cyan-dim: rgba(var(--rgb-teal), 0.12);
+  --cyan: var(--text);            /* mesh links: brand text colour, not teal (wired) */
+  --cyan-dim: rgba(var(--rgb-ink), 0.12);
   --slate: rgba(var(--rgb-unknown), 0.9); /* neutral / inactive / unknown */
   --success: var(--acid);
   --warning: var(--warn);
@@ -100,11 +108,12 @@
   --accent: var(--teal);
   --accent-blue: var(--teal);
   --traffic-down-color: var(--teal);
-  --traffic-up-color: var(--pink);
+  --traffic-up-color: var(--text-strong); /* upload is not an error: white, not pink */
 
   /* VLAN palette (slot = VLAN id mod 7), slot for slot the nearest brand
      colour of the old one: blue → teal, green → acid, orange → x-high,
-     violet → neutral light, red → pink, yellow → warn, teal → x-mint. */
+     violet → neutral light, red → x-lilac (no category is error-pink),
+     yellow → warn, teal → x-mint. */
   --vlan-c0: var(--cat-1);
   --vlan-c1: var(--cat-2);
   --vlan-c2: var(--cat-5);
@@ -125,7 +134,13 @@
 /* ── Typography ──────────────────────────────────────────────────────────── */
 /* Body: Barlow (400 for the panel's 11–13 px texts; the brand's 300 is for
    16 px body copy). Headings: Syncopate. Numbers, addresses, code: JetBrains Mono. */
+/* Weights: Barlow is shipped in 400, 500 and 600 (owl-brand 1.0.0 has no
+   Barlow 700), so the panel's bold is 600, set explicitly (review of PR #94:
+   65 rules asked for 700/800), also for the elements browsers make bold;
+   no synthetic bold. Syncopate is shipped in 700 only, used by headings. */
+.owl-scope { font-synthesis: none; }
 .owl-scope .topo-app { font-weight: 400; }
+.owl-scope :is(b, strong, th, h1, h2, h3, h4, h5, h6) { font-weight: 600; }
 .owl-scope .view-title,
 .owl-scope .compare-view__title {
   font-family: var(--font-head);
