@@ -8,6 +8,7 @@ import { EdgeLayout, TopologyData } from '../types';
 import { formatBitRate } from '../utils/format';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 import { uplinkTrafficRows } from '../enterprise/traffic/trafficTopology';
+import { PROVENANCE_TEXT, conflictText, switchPortText } from '../switch/switchModel';
 
 interface Props {
   edgeId: string;
@@ -117,6 +118,33 @@ export function EdgeTooltip({ edgeId, x, y, edges, data }: Props) {
     }
     if (ap?.clientCount != null) rows.push({ label: 'Clients', value: String(ap.clientCount) });
     rows.push(...uplinkTrafficRows(ap?.uplinkTraffic)); // only while Traffic Analytics runs
+
+  } else if (edge.kind === 'switch-uplink') {
+    const sw = (data.switchNodes ?? []).find(s => s.id === edge.sourceId || s.id === edge.targetId);
+    const ap = data.accessPoints.find(a => a.id === edge.targetId);
+    const provenance = edge.provenance ?? 'inferred';
+    title    = ap?.name ?? sw?.label ?? 'Switch';
+    badge    = `Switch · ${PROVENANCE_TEXT[provenance]}`;
+    badgeMod = `switch-${provenance}`;
+    if (ap) {
+      if (sw) rows.push({ label: 'Switch', value: sw.label });
+      rows.push({ label: 'Switch-Port', value: switchPortText(edge.switchPort).replace(/^Port /, '') });
+      if (edge.apPort) rows.push({ label: 'AP-Port', value: edge.apPort.toUpperCase() });
+      rows.push({ label: 'Clients', value: String(ap.clientCount ?? 0) });
+      if (ap.ip) rows.push({ label: 'IP', value: ap.ip });
+    } else {
+      // gateway → switch: both observed methods prove "hinter Port P", not a direct cable
+      if (edge.gatewayPort) rows.push({ label: 'GW-Port', value: `hinter ${edge.gatewayPort.toUpperCase()}` });
+      rows.push({ label: 'Switch-Port', value: switchPortText(edge.switchPort).replace(/^Port /, '') });
+      if (sw?.host) rows.push({ label: 'IP', value: sw.host });
+    }
+    rows.push({
+      label: 'Herkunft',
+      value: provenance === 'observed' ? 'gemessen (Adresstabelle des Gateways)'
+        : provenance === 'configured' ? 'von dir eingetragen'
+        : 'vermutet, nicht gemessen',
+    });
+    for (const c of edge.conflict ?? []) rows.push({ label: '⚠ Widerspruch', value: conflictText(c) });
 
   } else {
     // ap-mesh (parent-AP → child-AP edge)

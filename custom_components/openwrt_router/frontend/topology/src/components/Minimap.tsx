@@ -9,7 +9,7 @@ export interface MinimapNode {
   cx: number;
   cy: number;
   status: NodeStatus | 'online'; // internet always passes 'online'
-  kind: 'internet' | 'gateway' | 'ap';
+  kind: 'internet' | 'gateway' | 'ap' | 'switch';
 }
 
 interface Props {

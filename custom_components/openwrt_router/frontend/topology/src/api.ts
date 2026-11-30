@@ -41,9 +41,12 @@ import type {
   StabilitySettingsResponse,
   StabilityTable,
   StabilityWindow,
+  SwitchConflict,
+  SwitchProvenance,
 } from './types';
 import { clientDisplayName, clientVendor } from './utils/clientName';
 import { parseRouterTraffic, parseUplinkTraffic, type UplinkTraffic } from './enterprise/traffic/trafficTopology';
+import { adaptSwitchNodes, switchEdgeInfo, uplinkRank } from './switch/switchModel';
 
 // ── Raw snapshot types ───────────────────────────────────────────────────
 
@@ -84,6 +87,7 @@ interface SnapshotNode {
   id: string;
   type: 'router' | 'interface' | 'client' | 'switch';
   label: string;
+  managed?: boolean; // switch nodes: true = managed switch read over SNMP
   role?: string; // 'gateway' | 'ap' | 'unknown'
   ip?: string;   // WAN IP for routers
   status?: string;
@@ -707,6 +711,12 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
   // AP nodes = all router nodes that are not the gateway
   const apRouterNodes = routerNodes.filter((n) => n.id !== gwNode.id);
 
+  // Switch nodes (inferred and managed); an AP whose parent is one of them
+  // gets a switch line, with the edge's provenance and switch port.
+  const switchNodes: SwitchNode[] = adaptSwitchNodes(snap.nodes, snap.edges, gwNode.id);
+  const switchIds = new Set(switchNodes.map((s) => s.id));
+  const managedSwitchIds = new Set(switchNodes.filter((s) => s.managed).map((s) => s.id));
+
   // Build uplink map: ap_id → uplink info (from inter-router edges)
   const uplinkMap = new Map<string, {
     uplinkTo: string;
@@ -719,10 +729,20 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     lldp?: LldpUplink;
     stale: boolean;
     traffic?: UplinkTraffic;
+    rank: number;
+    provenance?: SwitchProvenance;
+    switchPort?: number | null;
+    conflict?: SwitchConflict[];
   }>();
   for (const edge of interRouterEdges) {
     const apId = edge.to;
     if (apId === gwNode.id) continue;
+    // Several incoming uplinks (contract 7.8): the owner's entry on a managed
+    // switch wins over any other edge; otherwise the last edge wins as before.
+    const rank = uplinkRank(edge, managedSwitchIds);
+    const previous = uplinkMap.get(apId);
+    if (previous && previous.rank > rank) continue;
+    const fromSwitch = switchIds.has(edge.from);
     const isRouterUplink = edge.relationship === 'router_uplink';
     // wifi_uplink  = WiFi backhaul (verified via STA-MAC or repeater override) → "WLAN Repeater"
     // lan_uplink   = ethernet uplink (DHCP / ARP / FDB-confirmed)              → "Kabel"
@@ -764,6 +784,8 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       lldp,
       stale: edge.stale === true,
       traffic: isRouterUplink ? parseUplinkTraffic(edge.attributes) : undefined,
+      rank,
+      ...(fromSwitch ? switchEdgeInfo(edge) : {}),
     });
   }
 
@@ -828,6 +850,9 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       incidents: adaptIncidentCounts(n.attributes?.incidents),
       traffic: parseRouterTraffic(n.attributes),
       uplinkTraffic: uplink?.traffic,
+      uplinkProvenance: uplink?.provenance,
+      switchPort: uplink?.provenance ? uplink.switchPort : undefined,
+      uplinkConflict: uplink?.conflict,
     };
   });
 
@@ -920,16 +945,6 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     const apClients = clients.filter(c => c.apId === ap.id);
     ap.primaryVlanId = primaryVlan(apClients.map(c => c.vlanId ?? null));
   }
-
-  // Extract inferred switch nodes
-  const switchNodes: SwitchNode[] = snap.nodes
-    .filter((n) => n.type === 'switch')
-    .map((n): SwitchNode => ({
-      id: n.id,
-      label: n.label,
-      gatewayPort: (n.attributes?.gateway_port as string | undefined) || undefined,
-      apCount: (n.attributes?.ap_count as number | undefined) ?? 0,
-    }));
 
   return {
     gateway,

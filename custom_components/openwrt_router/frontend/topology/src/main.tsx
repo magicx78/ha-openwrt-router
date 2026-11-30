@@ -12,7 +12,7 @@ import type { Root } from 'react-dom/client';
 import topologyCSS from './topology.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { TopologyView } from './TopologyView';
-import { createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
+import { adaptSnapshot, createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
 import { MOCK_DATA } from './mockData';
 import { registerEnterpriseTab } from './enterprise/registry';
@@ -315,9 +315,21 @@ if (rootEl) {
       installSelfHealingMock(() => m.mockHass(scenario), m.createMockShApi(scenario));
     });
   }
-  createRoot(devContainer).render(
+  const devRoot = createRoot(devContainer);
+  const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <TopologyView data={MOCK_DATA} />
+      <TopologyView data={data} />
     </React.StrictMode>,
   );
+  renderDev(MOCK_DATA);
+  // DEV ONLY — ?switchmock=<scenario> shows a real mesh snapshot with a managed
+  // switch (switch/switchFixture.json: anchored, conflict, unreachable,
+  // unanchored, configured_gateway, inferred_only); dropped from the build.
+  if (import.meta.env.DEV && devParams.has('switchmock')) {
+    void import('./switch/switchFixture.json').then(m => {
+      const fixture = m.default as unknown as Record<string, Parameters<typeof adaptSnapshot>[0]>;
+      const snap = fixture[devParams.get('switchmock') || 'conflict'] ?? fixture.conflict;
+      renderDev(adaptSnapshot(snap));
+    });
+  }
 }

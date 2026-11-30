@@ -1,5 +1,7 @@
-import { TopologyData } from './types';
+import { TopologyData, SwitchPort } from './types';
 import { clientDisplayName } from './utils/clientName';
+
+const MOCK_SWITCH_ID = 'switch:managed:mock_switch';
 
 export const MOCK_DATA: TopologyData = {
   timestamp: new Date().toISOString(),
@@ -112,6 +114,26 @@ export const MOCK_DATA: TopologyData = {
         ],
       },
     },
+    // ── Behind the managed switch (switch package 6): all four line styles ──
+    {
+      // owner entry: solid line + "eingetragen"
+      id: 'ap4', name: 'aP-Keller', model: 'Cudy WR3000', ip: '192.0.2.5',
+      uplinkType: 'wired', uplinkTo: MOCK_SWITCH_ID, clientCount: 0, backhaulSignal: -60,
+      status: 'online', uplinkProvenance: 'configured', switchPort: 2,
+    },
+    {
+      // only "behind the switch's gateway port": dashed "?" line, port unknown
+      id: 'ap5', name: 'aP-Garage', model: 'Cudy WR3000', ip: '192.0.2.6',
+      uplinkType: 'wired', uplinkTo: MOCK_SWITCH_ID, clientCount: 0, backhaulSignal: -60,
+      status: 'online', uplinkProvenance: 'inferred', switchPort: null,
+    },
+    {
+      // owner entry that contradicts the measured speed: "!" marker
+      id: 'ap6', name: 'aP-Büro', model: 'Cudy WR3000', ip: '192.0.2.7',
+      uplinkType: 'wired', uplinkTo: MOCK_SWITCH_ID, clientCount: 0, backhaulSignal: -60,
+      status: 'online', uplinkProvenance: 'configured', switchPort: 3,
+      uplinkConflict: [{ reason: 'speed_mismatch', switch_mbps: 100, router_mbps: 1000, router_port: 'wan' }],
+    },
   ],
   clients: [
     // ap1
@@ -135,5 +157,40 @@ export const MOCK_DATA: TopologyData = {
     { id: 'c15', name: clientDisplayName({ mac: 'dc:e5:5b:6c:8c:fc', hostname: 'dc:e5:5b:6c:8c:fc', manufacturer: 'Google' }), hostname: 'dc:e5:5b:6c:8c:fc', ip: '10.10.10.115', mac: 'dc:e5:5b:6c:8c:fc', apId: 'ap1', category: 'other', signal: -63, band: '2.4 GHz', status: 'online', manufacturer: 'Google', rxBytes: 60_000_000, txBytes: 3_200_000 },
     { id: 'c16', name: clientDisplayName({ mac: '26:a9:9e:ef:f6:34', hostname: '26:a9:9e:ef:f6:34', randomMac: true }), hostname: '26:a9:9e:ef:f6:34', randomMac: true, ip: '10.10.10.116', mac: '26:a9:9e:ef:f6:34', apId: 'ap1', category: 'other', signal: -60, band: '5 GHz', status: 'online', rxBytes: 230_000_000, txBytes: 25_900_000 },
   ],
-  switchNodes: [],
+  switchNodes: [
+    {
+      // managed TL-SG3424 read over SNMP; gateway → switch measured (solid line)
+      id: MOCK_SWITCH_ID,
+      label: 'TL-SG3424',
+      managed: true,
+      entryId: 'mock_switch',
+      host: '192.0.2.10',
+      model: 'TL-SG3424',
+      reachable: true,
+      gatewayPort: 'lan2',
+      apCount: 3,
+      uplink: { gatewayPort: 'lan2', switchPort: 1, provenance: 'observed', detectionMethod: 'fdb', conflict: null },
+      ports: mockSwitchPorts(),
+    },
+  ],
 };
+
+/** 24 ports in every LED state: link 1G/100M, no link, switched off, unknown. */
+function mockSwitchPorts(): SwitchPort[] {
+  const up: Record<number, number> = { 1: 1000, 2: 1000, 3: 100, 4: 1000, 8: 100, 9: 100, 10: 1000, 11: 1000, 14: 100 };
+  return Array.from({ length: 24 }, (_, i) => {
+    const n = i + 1;
+    const speed = up[n];
+    return {
+      ifIndex: n,
+      name: `port ${n}: Gigabit Copper`,
+      alias: n === 11 ? 'NAS' : null,
+      operUp: n === 20 ? null : speed != null,
+      adminUp: n === 17 ? false : n === 20 ? null : true,
+      speedMbps: speed ?? null,
+      rxBps: speed ? (n * 1_700_000) % 40_000_000 : null,
+      txBps: speed ? (n * 900_000) % 9_000_000 : null,
+      routers: n === 1 ? ['gw'] : n === 2 ? ['ap4'] : n === 3 ? ['ap6'] : [],
+    };
+  });
+}
