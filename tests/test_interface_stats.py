@@ -272,6 +272,15 @@ class TestCpuHistoryWindow:
         assert [p["cpu"] for p in data.cpu_history][:1] == [2.0]
         assert all(p["ts"] >= now - CPU_HISTORY_WINDOW_SECONDS for p in data.cpu_history)
 
+    @pytest.mark.asyncio
+    async def test_new_point_carries_the_5min_load(self):
+        """The panel's load line reads load5 (same unit as cpu) from each point."""
+        coord, _ = _make_coordinator()
+        data = await coord._async_update_data()
+        point = data.cpu_history[-1]
+        assert set(point) == {"ts", "cpu", "mem", "load5"}
+        assert point["load5"] == round(data.cpu_load_5min, 1)
+
     def test_cap_covers_window_at_fastest_regular_poll(self):
         from custom_components.openwrt_router.const import (
             CPU_HISTORY_MAX_POINTS,

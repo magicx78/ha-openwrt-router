@@ -7,6 +7,8 @@ import { PortStrip } from './PortStrip';
 import { PortDeviceStrip } from './PortDeviceStrip';
 import { useStatusFlash } from '../useStatusFlash';
 import { vlanColor } from '../utils/vlanColor';
+import { CudyWr3000Face } from '../devices/CudyWr3000Face';
+import { historySeries, isCudyWr3000 } from '../devices/deviceModel';
 
 interface Props {
   gateway: Gateway;
@@ -39,10 +41,10 @@ function trendClass(history: number[], current: number): string {
   return 'metric-ok';
 }
 
-function MiniSparkline({ values, color }: { values: number[]; color: string }) {
+function MiniSparkline({ values, color, max: fixedMax }: { values: number[]; color: string; max?: number }) {
   if (values.length < 2) return null;
   const w = 52, h = 16;
-  const max = Math.max(...values, 1);
+  const max = Math.max(...values, fixedMax ?? 1);
   const step = w / (values.length - 1);
   const coords = values.map((v, i) => `${(i * step).toFixed(1)},${(h - (v / max) * h).toFixed(1)}`);
   return (
@@ -99,6 +101,11 @@ export function GatewayNode({ gateway, selected, dimmed, onSelect, onHover, onCo
     : (gateway.cpuHistory ?? []);
   const cpu = gateway.cpuLoad;
   const mem = gateway.memUsage;
+  // RAM and 5-min load lines come from the router's own backend history.
+  const memHistory = historySeries(gateway.cpuHistoryBackend, 'mem');
+  const loadHistory = historySeries(gateway.cpuHistoryBackend, 'load5');
+  const load5 = loadHistory.length > 0 ? loadHistory[loadHistory.length - 1] : undefined;
+  const device = isCudyWr3000(gateway.model);
 
   const health = healthMode ? computeHealth(cpu, mem) : undefined;
   // Gateway hosts all VLANs — no single "primary", use first VLAN ID for border accent
@@ -138,6 +145,8 @@ export function GatewayNode({ gateway, selected, dimmed, onSelect, onHover, onCo
           )}
         </div>
       </div>
+
+      {device && <CudyWr3000Face gateway={gateway} />}
 
       <div className="gateway-card__sep" />
 
@@ -182,6 +191,29 @@ export function GatewayNode({ gateway, selected, dimmed, onSelect, onHover, onCo
                   {mem.toFixed(0)}%
                 </span>
               </div>
+              {memHistory.length > 1 && (
+                <MiniSparkline
+                  values={memHistory}
+                  max={100}
+                  color={mem > 85 ? 'var(--red)' : mem > 70 ? 'var(--amber)' : 'var(--teal)'}
+                />
+              )}
+            </div>
+          )}
+          {load5 != null && (
+            <div className="gateway-metric">
+              <div className="gateway-metric__row">
+                <span className="gateway-metric__label" title="Systemlast (load average) der letzten 5 Minuten in % der CPU-Kapazität, vom Router selbst">Last 5m</span>
+                <span className={`gateway-metric__value ${load5 > 100 ? 'metric--critical' : trendClass(loadHistory, load5)}`}>
+                  {load5.toFixed(0)}%
+                </span>
+              </div>
+              {loadHistory.length > 1 && (
+                <MiniSparkline
+                  values={loadHistory}
+                  color={load5 > 80 ? 'var(--red)' : load5 > 60 ? 'var(--amber)' : 'var(--acid)'}
+                />
+              )}
             </div>
           )}
           {clientCount != null && clientCount > 0 && (

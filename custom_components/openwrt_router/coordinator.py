@@ -1181,6 +1181,8 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                     "ts": int(_time.time()),
                     "cpu": round(data.cpu_load, 1),
                     "mem": mem_pct,
+                    # 5-min load (same unit as "cpu"), for the panel's load line
+                    "load5": round(data.cpu_load_5min, 1),
                 }
             )
             cutoff = int(_time.time()) - CPU_HISTORY_WINDOW_SECONDS
