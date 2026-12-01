@@ -120,6 +120,27 @@ async def test_no_ifx_switch_has_no_packet_columns() -> None:
 # ---------------------------------------------------------------------------
 
 
+async def test_cut_packet_column_does_not_truncate_the_poll() -> None:
+    """Review 2: a packet column past the row cap costs only the packet rates."""
+    async with running_switch("tl_sg3424_measured") as kit:
+        for i in range(snmp_api.MAX_ROWS_PER_TABLE):  # rows beyond the cap
+            kit.put(f"{IFX_ENTRY}.9.{60000 + i}", v2c.Counter64(1))
+        result = await _client(kit).async_poll()
+    assert result.incomplete_columns == ("ifHCInBroadcastPkts",)
+    assert result.stop_reasons["ifHCInBroadcastPkts"] == "row_cap"
+    assert result.truncated is False
+    assert result.if_x_table["ifHCInOctets"]  # the bit-rate columns are whole
+
+
+async def test_cut_core_column_still_truncates() -> None:
+    async with running_switch("tl_sg3424_measured") as kit:
+        for i in range(snmp_api.MAX_ROWS_PER_TABLE):
+            kit.put(f"{IFX_ENTRY}.6.{60000 + i}", v2c.Counter64(1))
+        result = await _client(kit).async_poll()
+    assert "ifHCInOctets" in result.incomplete_columns
+    assert result.truncated is True
+
+
 async def test_protection_poll_reads_the_measured_values() -> None:
     async with running_switch("tl_sg3424_measured") as kit:
         kit.requests.clear()

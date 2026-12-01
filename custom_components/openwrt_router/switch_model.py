@@ -195,6 +195,7 @@ PACKET_COLUMNS: Final[dict[int, tuple[str, str]]] = {
     32: ("ifInBroadcastPkts", "ifInMulticastPkts"),
 }
 PACKET_KEYS: Final = ("in_broadcast_pkts", "in_multicast_pkts")
+_PACKET_COLUMN_NAMES: Final = frozenset(n for c in PACKET_COLUMNS.values() for n in c)
 ALL_COUNTER_KEYS: Final = (*COUNTER_KEYS, *PACKET_KEYS)
 MIN_FRAME_BITS: Final = 672  # 64-byte frame + preamble + inter-frame gap
 
@@ -306,7 +307,12 @@ def _scalar(system: Any, name: str) -> Any:
 
 
 def _incomplete(result: Any) -> tuple[frozenset[str], bool]:
-    """(incomplete column names, truncated). Unreadable means truncated."""
+    """(incomplete column names, truncated). Unreadable means truncated.
+
+    An incomplete packet column does not truncate the poll: it only makes
+    the packet rates unknown (its values are dropped like any incomplete
+    column's), the bit rates of 1.54.0 stay.
+    """
     raw = getattr(result, "incomplete_columns", None)
     truncated = getattr(result, "truncated", True)
     bad = not isinstance(raw, (tuple, list, set, frozenset))
@@ -315,7 +321,7 @@ def _incomplete(result: Any) -> tuple[frozenset[str], bool]:
     )
     if bad or len(names) != len(raw) or truncated is not False:
         return names, True
-    return names, bool(names)
+    return names, bool(names - _PACKET_COLUMN_NAMES)
 
 
 def _finite(value: Any) -> float | None:

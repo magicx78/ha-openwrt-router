@@ -156,6 +156,7 @@ OCTETS_64: Final = ("ifHCInOctets", "ifHCOutOctets")
 # same flood on every port.
 PKTS_64: Final = ("ifHCInBroadcastPkts", "ifHCInMulticastPkts")
 PKTS_32: Final = ("ifInBroadcastPkts", "ifInMulticastPkts")
+PACKET_COLUMN_NAMES: Final = frozenset((*PKTS_64, *PKTS_32))
 
 
 def poll_budget(columns: int, scalars: int) -> int:
@@ -375,7 +376,9 @@ class SnmpPollResult:
     columns of the poll kind are present; a column that was walked but had no
     rows is an empty dict. ``incomplete_columns`` names every column whose walk
     did not end cleanly (row cap, budget, agent not advancing); ``truncated``
-    is True when that list is not empty or a cap cut anything else.
+    is True when that list names a column other than the packet columns
+    (``PACKET_COLUMN_NAMES``) or a cap cut anything else. An incomplete
+    packet column only costs the packet rates, never the 1.54.0 bit rates.
 
     ``octet_width`` (counter poll only, else empty): ifIndex -> 64 when the
     interface's octets are in ``if_x_table["ifHCInOctets"/"ifHCOutOctets"]``,
@@ -813,7 +816,11 @@ class SnmpSwitchClient:
             _parse_oid(IF_TABLE_COLUMNS.get(name) or IF_X_TABLE_COLUMNS[name])
             for name in names
         ]
+        cut_before = budget.truncated
         columns = await self._async_walk_columns(bases, MAX_ROWS_PER_TABLE, budget)
+        # A column the walk cut off is named in ``incomplete``; whether that
+        # truncates the poll is decided below (packet columns do not).
+        budget.truncated = cut_before
         if_table: dict[str, dict[int, SnmpValue]] = {}
         if_x_table: dict[str, dict[int, SnmpValue]] = {}
         incomplete: list[str] = []
@@ -858,7 +865,8 @@ class SnmpSwitchClient:
             incomplete_columns=tuple(incomplete),
             varbinds=budget.used,
             requests=budget.requests,
-            truncated=budget.truncated or bool(incomplete),
+            truncated=budget.truncated
+            or any(name not in PACKET_COLUMN_NAMES for name in incomplete),
             duration=time.monotonic() - started,
             stop_reasons=stops,
             packet_width=None if static else (64 if has_hc else 32),

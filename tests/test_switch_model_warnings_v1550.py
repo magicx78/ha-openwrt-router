@@ -167,6 +167,40 @@ def test_no_packet_columns_no_rates() -> None:
     assert p1["in_bcast_pps"] is None and p1["storm"]["active"] is None
 
 
+def test_incomplete_packet_column_keeps_the_bit_rates() -> None:
+    """Review 2: only the packet rates go; the 1.54.0 bit rates stay."""
+    model = model_with_static()
+
+    def cut(result: SnmpPollResult) -> SnmpPollResult:
+        return replace(
+            result, incomplete_columns=("ifHCInMulticastPkts",), truncated=False
+        )
+
+    apply(model, 0.0, cut(cpoll(0.0, {1: (0, 0)})))
+    apply(model, 30.0, cut(cpoll(30.0, {1: (600, 300)})))
+    snap = model.snapshot()
+    assert snap["complete"] is True
+    assert "ifHCInMulticastPkts" in snap["incomplete"]
+    p1 = port(snap, 1)
+    assert p1["rx_bps"] is not None and p1["tx_bps"] is not None
+    # only the cut column's rate is unknown (and with it the storm state)
+    assert p1["in_bcast_pps"] == pytest.approx(20.0)
+    assert p1["in_mcast_pps"] is None
+    assert p1["counters"]["in_multicast_pkts"] is None
+    assert p1["storm"]["active"] is None
+    # a cut octet column still truncates the whole poll
+    apply(
+        model,
+        60.0,
+        replace(
+            cpoll(60.0, {1: (900, 450)}),
+            incomplete_columns=("ifHCInOctets",),
+            truncated=False,
+        ),
+    )
+    assert model.snapshot()["complete"] is False
+
+
 # --- storm in the model -------------------------------------------------------------
 
 
