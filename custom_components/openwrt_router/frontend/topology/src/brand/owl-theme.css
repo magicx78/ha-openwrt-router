@@ -259,6 +259,60 @@
 
 .owl-scope ::selection { background: var(--acid); color: var(--on-acid); }
 
+/* ── Device pictures (NOT in owl-brand 1.0.0, panel addition) ────────────────
+   The TL-SG3424 and Cudy WR3000 drawings keep the real device colours (case
+   greys, pins, the green and blue LEDs), so they read as those devices. They
+   are pictures, not text or status colours: status is told by LED on/off and
+   by the words in the card. --dev-c01… are the greys of the two bodies. */
+.owl-scope {
+  --dev-c01: #17181a;
+  --dev-c02: #2a2c30;
+  --dev-c03: #0d0e10;
+  --dev-c04: #1c1d20;
+  --dev-c05: #26282b;
+  --dev-c06: #3a3d42;
+  --dev-c07: #303236;
+  --dev-c08: #2c2e32;
+  --dev-c09: #45484e;
+  --dev-c10: #eef0f2;
+  --dev-c11: #c9ccd1;
+  --dev-c12: #9ea2a8;
+  --dev-c13: #3d4045;
+  --dev-c14: #5c6066;
+  --dev-c15: #2b2d31;
+  --dev-led-green: #39ff5a;
+  --dev-led-rim-green: rgba(255, 255, 255, 0.35);
+  --dev-c16: #8a8e94;
+  --dev-c17: #b9bdc3;
+  --dev-c18: #0b0c0d;
+  --dev-c19: #2a2c2f;
+  --dev-c20: #a7894a;
+  --dev-c21: #8e9298;
+  --dev-c22: #b5b9bf;
+  --dev-c23: #141517;
+  --dev-c24: #5f6368;
+  --dev-c25: #45484d;
+  --dev-c26: #1a1b1d;
+  --dev-c27: #4a4e55;
+  --dev-c28: #1b1c1f;
+  --dev-c29: #3a3d43;
+  --dev-c30: #121315;
+  --dev-c31: #0a0a0b;
+  --dev-c32: #0e0f11;
+  --dev-c33: #e9ecef;
+  --dev-c34: #24272c;
+  --dev-c35: #3b3f46;
+  --dev-led-blue: #2f8bff;
+  --dev-led-rim-blue: rgba(255, 255, 255, 0.4);
+  --dev-white: #ffffff;
+  --dev-c36: #b8bcc3;
+  --dev-c37: #9ea3ab;
+  --dev-led-green-glow: rgba(57, 255, 90, 0.5);
+  --dev-c38: #1a1b1e;
+  --dev-c39: #26282c;
+  --dev-c40: #2a2c31;
+}
+
 /* ── Motion off (brand rule 2) ───────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .owl-scope *, .owl-scope *::before, .owl-scope *::after {

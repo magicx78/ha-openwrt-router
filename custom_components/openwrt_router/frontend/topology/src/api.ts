@@ -682,6 +682,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     wanIp: gwNode.ip ?? '',
     uptime: gwAttr.uptime != null ? formatUptime(gwAttr.uptime as number) : '',
     status: (gwAttr.node_status as NodeStatus | undefined) ?? 'online',
+    wanConnected: typeof gwAttr.wan_connected === 'boolean' ? gwAttr.wan_connected : undefined,
     firmwareVersion: (gwAttr.firmware as string | undefined) || undefined,
     events: ((gwAttr.events as RouterEvent[] | undefined) ?? []).slice(0, 30),
     cpuLoad: gwAttr.cpu_load as number | undefined,

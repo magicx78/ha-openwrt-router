@@ -331,9 +331,12 @@ test('lines render all four styles: solid, "eingetragen", dashed "?", conflict m
 
 // ── Card and wiring view ───────────────────────────────────────────────────
 
+// The port grid is the picture of every model without its own drawing.
+const generic = sw => ({ ...sw, model: 'Test' });
+
 test('card: 24 port buttons, two rows, LED state in class and words, marks for gateway/router', () => {
   const d = adapt('anchored');
-  const out = card(d, managed(d));
+  const out = card(d, generic(managed(d)));
   const buttons = out.match(/<button[^>]*class="sw-port [^"]*"/g);
   assert.equal(buttons.length, 24);
   assert.equal((out.match(/sw-port--up/g) ?? []).length, 4);
@@ -354,7 +357,7 @@ test('card: 24 port buttons, two rows, LED state in class and words, marks for g
 
 test('card: unreachable switch says so and shows no port as "kein Link"', () => {
   const d = adapt('unreachable');
-  const out = card(d, managed(d));
+  const out = card(d, generic(managed(d)));
   assert.match(out, /nicht erreichbar/);
   assert.match(out, /switch-card--offline/);
   assert.equal((out.match(/sw-port--unknown/g) ?? []).length, 24);
@@ -364,11 +367,60 @@ test('card: unreachable switch says so and shows no port as "kein Link"', () => 
 
 test('card: contradictions are shown in words, ports carry the "!" mark', () => {
   const d = adapt('conflict');
-  const out = card(d, managed(d));
+  const out = card(d, generic(managed(d)));
   assert.match(out, /sw-port--conflict/);
   assert.match(out, /4 Widersprüche – Port antippen für Details/);
-  const single = card(adapt('configured_gateway'), managed(adapt('configured_gateway')));
+  const single = card(adapt('configured_gateway'), generic(managed(adapt('configured_gateway'))));
   assert.match(single, /Geschwindigkeit weicht ab: Switch 1000 Mbit\/s, Router 100 Mbit\/s \(lan3\)/);
+});
+
+test('device face: a TL-SG3424 shows its front panel with 24 jack buttons and live LEDs', () => {
+  const d = adapt('anchored');
+  const sw = managed(d);
+  assert.equal(sw.model, 'TL-SG3424');
+  const out = card(d, sw);
+  assert.doesNotMatch(out, /class="sw-port /, 'no grid next to the picture');
+  assert.match(out, /dev-face--sg3424/);
+  const jacks = out.match(/<g class="sg-port[^"]*" role="button"/g);
+  assert.equal(jacks.length, 24);
+  // same words as the grid: state, speed, rates, router and gateway marks
+  assert.match(out, /aria-label="Port 2 · Link · 1 Gbit\/s · RX 1 kbit\/s · TX 2 kbit\/s · Router: [^"]+ \(eingetragen\)"/);
+  assert.match(out, /aria-label="Port 1 · Link · 1 Gbit\/s[^"]*Richtung Gateway"/);
+  assert.match(out, /aria-label="Port 5 · kein Link"/);
+  assert.match(out, /sg-mark--gw/);
+  assert.match(out, /sg-mark--router/);
+  // Power + System + 4 Link/Act + 3 gigabit LEDs lit; System blinks
+  assert.equal((out.match(/class="dev-led[ "]/g) ?? []).length, 2 + 4 + 3);
+  assert.equal((out.match(/dev-led--blink/g) ?? []).length, 1);
+  assert.match(out, /4\/24 Link/);
+  // own load figure: throughput from the switch's counters, never a CPU value
+  assert.match(out, /Last<\/span>/);
+  assert.doesNotMatch(out, /CPU \d/, 'the switch reports no CPU value');
+});
+
+test('device face: unreachable switch lights nothing and marks every jack "?"', () => {
+  const d = adapt('unreachable');
+  const out = card(d, managed(d));
+  assert.match(out, /nicht erreichbar/);
+  assert.doesNotMatch(out, /class="dev-led/);
+  assert.equal((out.match(/class="sg-port__glyph"[^>]*>\?</g) ?? []).length, 24);
+  assert.doesNotMatch(out, /aria-label="[^"]*kein Link/);
+  assert.doesNotMatch(out, /Last<\/span>/, 'no load figure without data');
+});
+
+test('device face: contradictions mark the jack and the "!"', () => {
+  const d = adapt('conflict');
+  const out = card(d, managed(d));
+  assert.match(out, /sg-port--conflict/);
+  assert.match(out, /sg-mark--conflict/);
+  assert.match(out, /4 Widersprüche – Port antippen für Details/);
+});
+
+test('device face: LED animation is CSS only and stops under prefers-reduced-motion', () => {
+  assert.match(CSS, /\.dev-led--act0 \{ animation: dev-led-act/);
+  assert.match(CSS, /\.dev-led--blink \{ animation: dev-led-blink/);
+  const reduced = /@media \(prefers-reduced-motion: reduce\) \{\s*\.dev-led--act0, \.dev-led--act1, \.dev-led--act2, \.dev-led--blink \{ animation: none; opacity: 1; \}/;
+  assert.match(CSS, reduced);
 });
 
 test('card: an inferred switch keeps the small dashed card, worded "vermutet"', () => {

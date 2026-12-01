@@ -62,6 +62,7 @@ export interface CpuHistoryPoint {
   ts: number;   // unix timestamp
   cpu: number;  // 0-100 percent
   mem?: number; // 0-100 percent
+  load5?: number; // 5-min load, same unit as cpu (absent before 1.55)
 }
 
 export interface DdnsService {
@@ -82,6 +83,8 @@ export interface Gateway {
   wanIp: string;
   uptime: string;
   status: NodeStatus;
+  /** WAN interface up (snapshot attribute wan_connected); absent = unknown. */
+  wanConnected?: boolean;
   firmwareVersion?: string; // OpenWrt release version e.g. "23.05.2"
   cpuLoad?: number;     // 0-100 percent
   memUsage?: number;    // 0-100 percent

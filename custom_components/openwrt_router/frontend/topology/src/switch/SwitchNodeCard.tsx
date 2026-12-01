@@ -29,6 +29,9 @@ import {
   uplinkSummary,
   type LedState,
 } from './switchModel';
+import { TlSg3424Face } from '../devices/TlSg3424Face';
+import { isTlSg3424, rateText, switchThroughputBps } from '../devices/deviceModel';
+import { Sparkline, useSeries } from '../devices/Sparkline';
 
 interface Props {
   sw: SwitchNode;
@@ -96,6 +99,11 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
     ? [...new Set((marks.get(selected)?.conflicts ?? []).map(conflictText))]
     : [];
   const meta = [sw.model, sw.host].filter(Boolean).join(' · ');
+  const device = isTlSg3424(sw.model);
+  // The switch reports no CPU/memory over SNMP (firmware 2013): its own load
+  // figure is the throughput summed over all ports, from its counters.
+  const throughput = switchThroughputBps(ports, sw.reachable);
+  const series = useSeries(`switch-throughput:${sw.id}`, throughput, sw);
 
   return (
     <div
@@ -128,6 +136,16 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
 
       {ports.length === 0 ? (
         <div className="switch-card__empty">Keine Ports gemeldet.</div>
+      ) : device ? (
+        <TlSg3424Face
+          ports={ports}
+          reachable={sw.reachable}
+          marks={marks}
+          selected={selected}
+          onSelect={ifIndex => setSelected(s => (s === ifIndex ? null : ifIndex))}
+          describe={describe}
+          label={sw.label}
+        />
       ) : (
         <div className="switch-face" role="group" aria-label="Ports">
           {ports.map((p, i) => {
@@ -174,6 +192,18 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
         </div>
       )}
 
+      {reachable && throughput != null && (
+        <div className="dev-metrics" aria-label="Last des Switches">
+          <div className="dev-metric">
+            <span className="dev-metric__label" title="Summe RX + TX aller Ports, aus den SNMP-Zählern des Switches. CPU-Werte liefert diese Firmware nicht.">
+              Last
+            </span>
+            <span className="dev-metric__value">{rateText(throughput)}</span>
+            <Sparkline values={series} className="dev-spark--load" label={`Durchsatz-Verlauf, zuletzt ${rateText(throughput)}`} />
+          </div>
+        </div>
+      )}
+
       {detail && (
         <div className="switch-card__detail" aria-live="polite">
           {detail}
@@ -193,8 +223,17 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
       )}
 
       <div className="switch-card__legend" aria-hidden="true">
-        <span><i className="sw-legend-icon sw-legend-icon--up" />{LED_TEXT.up}</span>
-        <span><i className="sw-legend-icon sw-legend-icon--down" />{LED_TEXT.down}</span>
+        {device ? (
+          <>
+            <span><i className="dev-legend-led" />Link/Act (flackert bei Verkehr)</span>
+            <span><i className="dev-legend-led" />1000Mbps</span>
+          </>
+        ) : (
+          <>
+            <span><i className="sw-legend-icon sw-legend-icon--up" />{LED_TEXT.up}</span>
+            <span><i className="sw-legend-icon sw-legend-icon--down" />{LED_TEXT.down}</span>
+          </>
+        )}
         <span><i className="sw-legend-icon sw-legend-icon--off">×</i>{LED_TEXT.off}</span>
         <span><i className="sw-legend-icon sw-legend-icon--unknown">?</i>{LED_TEXT.unknown}</span>
         <span><b className="sw-port__mark-icon sw-port__mark-icon--gw">▲</b>Gateway</span>

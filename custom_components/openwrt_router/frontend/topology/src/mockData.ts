@@ -13,6 +13,20 @@ export const MOCK_DATA: TopologyData = {
     wanIp: '93.184.216.34',
     uptime: '12d 4h 32m',
     status: 'online',
+    wanConnected: true,
+    cpuLoad: 23,
+    memUsage: 41,
+    // 1 h backend history: CPU, RAM and 5-min load (device-picture sparklines)
+    cpuHistoryBackend: Array.from({ length: 30 }, (_, i) => ({
+      ts: 1_700_000_000 + i * 120,
+      cpu: Math.round(18 + 9 * Math.sin(i / 3) + (i % 5)),
+      mem: 38 + (i % 7) / 2,
+      load5: Math.round(16 + 5 * Math.sin(i / 5)),
+    })),
+    ssids: [
+      { ssid: 'secure-IoT', band: '2.4 GHz', channel: 1 },
+      { ssid: 'secure-IoT-5G', band: '5 GHz', channel: 36 },
+    ],
     pingMs: 87.2,
     // bit/s, averaged between two polls (backend wan_traffic)
     wanTraffic: { downstream_bps: 28_000_000, upstream_bps: 900_000, interval_s: 60, sampled_at: new Date().toISOString() },

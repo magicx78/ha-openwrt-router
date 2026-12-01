@@ -899,3 +899,37 @@ def pytest_terminal_summary(
     for path in stray:
         terminalreporter.write_line(str(path), red=True)
     terminalreporter.write_line(_stray_message(stray), red=True)
+
+
+_REAL_TIME_KITS = ("tests.snmp_switch_kit", "tests.switch_hass_kit")
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _no_full_gc_during_real_time_tests(request):
+    """Keep a full GC run out of the tests with real UDP timeouts.
+
+    The simulated switch (tests/snmp_switch_kit.py) answers on the same event
+    loop as the client, and the tests use timeouts down to 0.5 s. A full
+    (generation 2) collection over the heap the whole session has built up
+    (about 1.5 million objects) stalls the loop for about 0.5 s on a fast
+    machine and longer on a CI runner, so a request then times out without
+    the switch or the client being at fault. Collecting once before such a
+    module and freezing the survivors keeps later full collections small;
+    the objects return to normal GC tracking after the module.
+    """
+    module = request.module
+    uses_kit = any(
+        getattr(value, "__module__", None) in _REAL_TIME_KITS
+        for value in vars(module).values()
+    )
+    if not uses_kit:
+        yield
+        return
+    import gc
+
+    gc.collect()
+    gc.freeze()
+    try:
+        yield
+    finally:
+        gc.unfreeze()

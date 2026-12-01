@@ -4246,3 +4246,118 @@ button.diag-table__row:hover { background: var(--surface-hover); }
   }
   .topo-sidebar .sidebar-nav::-webkit-scrollbar { display: none; }
 }
+
+/* ── Device pictures (TL-SG3424 switch, Cudy WR3000 gateway) ──────────────
+   Own drawings (ha-switch-tl-sg3424/build.py, cudy-wr3000/build_router.py).
+   The device bodies keep their real colours; the LEDs are the devices' own
+   colours (green switch, blue Cudy). Animation is CSS only and stops under
+   prefers-reduced-motion. */
+.dev-face {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-xs);
+}
+.dev-face__svg { display: block; height: auto; }
+.dev-face--sg3424 .dev-face__svg { width: 720px; max-width: none; }
+.dev-face--cudy { margin: 2px 0 6px; }
+.dev-face--cudy .dev-face__svg { width: 100%; }
+
+/* TL-SG3424 */
+.sg-case { fill: var(--dev-c01); }
+.sg-bezel { fill: var(--dev-c02); stroke: var(--dev-c03); stroke-width: 1; }
+.sg-earshade { fill: var(--dev-c04); }
+.sg-logoplate { fill: var(--dev-c05); stroke: var(--dev-c06); stroke-width: 0.8; }
+.sg-panel { fill: var(--dev-c07); }
+.sg-inset { fill: var(--dev-c08); stroke: var(--dev-c09); stroke-width: 0.6; }
+.sg-brand { font: 900 13.5px 'Arial Black', 'Helvetica Neue', Arial, sans-serif; fill: var(--dev-c10); letter-spacing: 0.3px; }
+.sg-model { font: 500 5.6px Arial, Helvetica, sans-serif; fill: var(--dev-c11); }
+.sg-jsbadge { fill: var(--dev-c10); }
+.sg-jsjet { font: italic 800 6.6px Arial, Helvetica, sans-serif; fill: var(--dev-c05); }
+.sg-js { font: 500 8.4px Arial, Helvetica, sans-serif; fill: var(--dev-c10); }
+.sg-sub { font: 500 6.4px Arial, Helvetica, sans-serif; fill: var(--dev-c10); }
+.sg-lbl, .sg-num { font: 500 3.6px Arial, Helvetica, sans-serif; fill: var(--dev-c11); }
+.sg-num { font-size: 4.4px; }
+.sg-bracket { fill: none; stroke: var(--dev-c12); stroke-width: 0.45; }
+.sg-dash { stroke: var(--dev-c12); stroke-width: 0.4; stroke-dasharray: 1.2 1; }
+.sg-led-off { fill: var(--dev-c13); stroke: var(--dev-c14); stroke-width: 0.5; }
+.sg-led-base { fill: var(--dev-c15); }
+.sg-led-on { fill: var(--dev-led-green); stroke: var(--dev-led-rim-green); stroke-width: 0.4; }
+.sg-led-glow { fill: var(--dev-led-green); opacity: 0.28; }
+.sg-blockframe { fill: var(--dev-c16); stroke: var(--dev-c17); stroke-width: 0.6; }
+.sg-jack { fill: var(--dev-c18); stroke: var(--dev-c19); stroke-width: 0.5; }
+.sg-pin { fill: var(--dev-c20); }
+.sg-sfp { fill: var(--dev-c21); stroke: var(--dev-c22); stroke-width: 0.5; }
+.sg-sfpin { fill: var(--dev-c23); }
+.sg-sfpspring { fill: var(--dev-c24); }
+.sg-screw { fill: var(--dev-c25); stroke: var(--dev-c26); stroke-width: 0.6; }
+.sg-port { cursor: pointer; outline: none; }
+.sg-port--nodata { cursor: default; }
+.sg-port__hit { fill: transparent; stroke: transparent; stroke-width: 1.2; }
+.sg-port:hover .sg-port__hit { stroke: rgba(var(--rgb-teal), 0.7); }
+.sg-port:focus-visible .sg-port__hit { stroke: var(--border-focus); stroke-width: 1.6; }
+.sg-port--selected .sg-port__hit { stroke: var(--teal); fill: rgba(var(--rgb-teal), 0.18); }
+.sg-port--conflict .sg-jack { stroke: var(--x-high); stroke-width: 1.2; }
+.sg-port__glyph { font: 700 9px var(--font-mono); fill: var(--dev-c10); pointer-events: none; }
+.sg-mark { font: 700 7.5px var(--font-mono); pointer-events: none; }
+.sg-mark--gw { fill: var(--dev-c10); }
+.sg-mark--router { fill: var(--teal); }
+.sg-mark--conflict { fill: var(--x-high); }
+
+/* Cudy WR3000 */
+.cd-ant { fill: url(#cd-antg); stroke: var(--dev-c27); stroke-width: 1; }
+.cd-hinge { fill: var(--dev-c28); stroke: var(--dev-c29); stroke-width: 1; }
+.cd-top { fill: url(#cd-topg); stroke: var(--dev-c27); stroke-width: 1.2; }
+.cd-front { fill: var(--dev-c30); stroke: var(--dev-c29); stroke-width: 1.2; }
+.cd-edge { stroke: var(--dev-c29); stroke-width: 1; }
+.cd-foot { fill: var(--dev-c31); }
+.cd-vent { stroke: var(--dev-c32); stroke-width: 2; stroke-linecap: round; }
+.cd-brand { font: 700 26px 'Arial Rounded MT Bold', 'Helvetica Neue', Arial, sans-serif; fill: var(--dev-c33); letter-spacing: 0.5px; }
+.cd-led-off { fill: var(--dev-c34); stroke: var(--dev-c35); stroke-width: 0.8; }
+.cd-led-on { fill: var(--dev-led-blue); stroke: var(--dev-led-rim-blue); stroke-width: 0.6; }
+.cd-led-glow { fill: var(--dev-led-blue); opacity: 0.32; }
+.cd-led-hi { fill: var(--dev-white); opacity: 0.6; }
+.cd-ico { fill: none; stroke: var(--dev-c36); stroke-width: 1.1; stroke-linecap: round; }
+.cd-icofill { fill: var(--dev-c36); }
+.cd-lbl { font: 500 9px Arial, Helvetica, sans-serif; fill: var(--dev-c37); }
+
+/* LED animation: irregular data flicker (three phases) and the System blink */
+.dev-led--act0 { animation: dev-led-act 0.9s linear infinite; }
+.dev-led--act1 { animation: dev-led-act 1.15s linear 0.3s infinite; }
+.dev-led--act2 { animation: dev-led-act 0.75s linear 0.55s infinite; }
+.dev-led--blink { animation: dev-led-blink 1s steps(1, end) infinite; }
+@keyframes dev-led-act {
+  0%, 9% { opacity: 1; }
+  10%, 17% { opacity: 0.1; }
+  18%, 41% { opacity: 1; }
+  42%, 47% { opacity: 0.1; }
+  48%, 63% { opacity: 1; }
+  64%, 71% { opacity: 0.1; }
+  72%, 79% { opacity: 1; }
+  80%, 84% { opacity: 0.1; }
+  85%, 100% { opacity: 1; }
+}
+@keyframes dev-led-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0.08; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dev-led--act0, .dev-led--act1, .dev-led--act2, .dev-led--blink { animation: none; opacity: 1; }
+}
+
+.dev-legend-led {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dev-led-green);
+  box-shadow: 0 0 4px 1px var(--dev-led-green-glow);
+}
+
+/* Load line under a device (switch: throughput from its own counters) */
+.dev-metrics { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.dev-metric { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; }
+.dev-metric__label { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.dev-metric__value { font-family: var(--font-mono); color: var(--text-primary); }
+.dev-spark { display: block; overflow: visible; }
+.dev-spark__line { fill: none; stroke: var(--acid); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.dev-spark__area { fill: rgba(var(--rgb-acid), 0.12); stroke: none; }
