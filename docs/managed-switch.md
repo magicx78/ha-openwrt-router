@@ -59,7 +59,22 @@ anderen Geräten).
 | Empfangsrate, Senderate (bit/s, angezeigt in Mbit/s) | Port | an |
 | Geschwindigkeit, Empfangs-/Sendefehler, verworfene Pakete (ein/aus), Verwaltungsstatus | Port | aus |
 
-Beim TL-SG3424 (24 Ports) sind das 221 Entitäten, 75 davon an. Ports sind die Schnittstellen
+Ab 1.55.0 kommen die Warn-Entitäten dazu (Abschnitt „Warnungen“):
+
+| Entität | Je | Standard |
+|---|---|---|
+| Broadcast-Sturm (Binärsensor, Problem) | Switch | an |
+| Schleife erkannt (Binärsensor, Problem) ¹ | Switch | an |
+| Schleifenschutz (Binärsensor, Diagnose) ¹ | Switch | an |
+| Spanning Tree (Modus), Spanning-Tree-Topologiewechsel (Diagnose) ¹ | Switch | aus |
+| Broadcast-Sturm, Schleife ¹ (Binärsensoren, Problem) | Port | aus |
+| Broadcast eingehend, Multicast eingehend (Pakete/s) | Port | aus |
+
+¹ nur bei einem Switch, dessen private Schutz-Objekte die Integration kennt (bisher der
+TL-SG3424).
+
+Beim TL-SG3424 (24 Ports) sind das 322 Entitäten, 78 davon an (1.54.0: 221 und 75; die
+bisherigen unique_ids bleiben unverändert). Ports sind die Schnittstellen
 vom Typ Ethernet, die nicht „kein Stecker“ melden (`ifType`, `ifConnectorPresent`); AUX,
 Loopback und VLAN-Schnittstellen zählen nicht mit.
 
@@ -73,6 +88,85 @@ und alles andere auf „nicht verfügbar“.
 (ifIndex) einen anderen Portnamen als beim ersten Mal (z. B. nach einem Firmware-Update), sind
 die Entitäten dieser Ports nicht verfügbar. Es werden keine Daten verschoben; der Hinweis
 verschwindet, sobald die Namen wieder passen.
+
+## Warnungen (ab 1.55.0)
+
+Auch die Warnungen lesen nur; die Integration schaltet nichts am Switch ein oder aus.
+
+**Broadcast-Sturm.** Aus den Paketzählern (`ifHCInBroadcastPkts`/`ifHCInMulticastPkts`, bei
+32-Bit-Zählern die kurzen) berechnet die Integration je Port die eingehenden Broadcast- und
+Multicast-Pakete pro Sekunde. Ein Port gilt als „im Sturm“, wenn mindestens 60 s lang
+
+- Broadcast ≥ 1000/s oder Multicast ≥ 5000/s ist, oder
+- eine Art das 20-Fache ihres gewohnten Werts erreicht (gewohnter Wert: gleitender
+  Mittelwert über etwa eine Stunde ruhiger Abfragen, erst nach 10 Abfragen verlässlich; dazu
+  mindestens 200/s Broadcast bzw. 1000/s Multicast).
+
+Der Sturm gilt erst als vorbei, wenn 180 s lang jede Art unter ihrer Aus-Schwelle bleibt (ohne
+verlässlichen gewohnten Wert die Hälfte der festen Schwelle; sonst das 5-Fache des gewohnten
+Werts, mindestens die Hälfte der Untergrenze und höchstens die Hälfte der festen Schwelle).
+Die lange Pause überbrückt das Muster „Loopback Detection sperrt den Port, gibt ihn nach
+einiger Zeit frei, die Schleife ist wieder da“. Die Schwellen stehen fest im Code; es gibt
+keine Optionen dafür. Fehlt eine Rate (Neustart, zu lange Lücke), bleibt der Zustand zwei
+Abfragen lang stehen und wird dann „unbekannt“.
+
+Bei Beginn und Ende feuert die Integration das Ereignis `openwrt_router_switch_storm_event`:
+
+```json
+{"entry_id": "…", "type": "started", "if_index": 2, "port": "2",
+ "kinds": ["broadcast"], "rate_pps": {"broadcast": 2000.0, "multicast": 0.0},
+ "thresholds": {"broadcast": 1000.0, "multicast": 5000.0}}
+```
+
+Es enthält keine MAC, keine Adresse und keine Community. Beispiel-Automation
+„Benachrichtigung bei Sturm“ (`notify.notify` durch den eigenen Benachrichtigungsdienst
+ersetzen):
+
+```yaml
+alias: "Switch: Broadcast-Sturm melden"
+mode: queued
+triggers:
+  - trigger: event
+    event_type: openwrt_router_switch_storm_event
+    event_data:
+      type: started
+actions:
+  - action: notify.notify
+    data:
+      title: "Broadcast-Sturm am Switch"
+      message: >-
+        Port {{ trigger.event.data.port }}:
+        {{ trigger.event.data.kinds | join(', ') }},
+        {{ trigger.event.data.rate_pps.broadcast | float(0) | round(0) }} Broadcasts/s
+```
+
+Wer nur einen Zustand braucht, nimmt den Binärsensor „Broadcast-Sturm“ des Switches.
+
+**Schleifenschutz und Schleifen (TL-SG3424).** Zusätzlich liest die Integration aus dem
+privaten Bereich des Switches (nur GET/GETBULK):
+
+- alle 120 s den Schleifen-Zustand der Ports (Loopback Detection: Loop- und Block-Zustand),
+  und sofort, wenn an einem Port ein Sturm beginnt (höchstens einmal pro Minute);
+- alle 600 s die Schutz-Einstellungen: Loopback Detection (global und je Port, Modus „alert“
+  oder „port based“), Spanning Tree (an/aus, Modus, Topologiewechsel), Storm Control und
+  DoS-Schutz.
+
+Pro Aktualisierung läuft höchstens eine dieser Abfragen, nie bei der ersten nach dem Start.
+Daraus entstehen drei Reparaturhinweise (nicht reparierbar, verschwinden von selbst):
+
+| Hinweis | Wann |
+|---|---|
+| „Switch … hat keinen Schleifenschutz“ (R1) | Loopback Detection global aus oder an keinem Port, **und** Spanning Tree aus. Storm Control zählt nicht als Schleifenschutz. |
+| „Switch … meldet eine Schleife“ (R2) | Ein Port meldet einen Loop- oder Block-Zustand (alles außer leer, `---`, `N/A`). Der Hinweis nennt die Ports und welche davon der Switch sperrt. |
+| „Abfrage der Schutz-Einstellungen abgeschaltet“ (R3) | Der Switch ist direkt nach einer gescheiterten Schutz-Abfrage neu gestartet; diese Abfrage wird bis zum Neuladen des Eintrags nicht mehr gestellt. |
+
+Ein unbekannter Zustand ändert einen Hinweis nicht. Beantwortet ein Switch die privaten
+Objekte nicht, fragt die Integration sie bis zum Neuladen nicht mehr ab; die übrigen Werte
+laufen weiter. Eine gescheiterte Schutz-Abfrage wird mit wachsendem Abstand (bis 1 h) erneut
+versucht und macht den Switch nie „nicht erreichbar“.
+
+**Was nicht dazugehört:** Die Integration schaltet Loopback Detection, Spanning Tree oder
+Storm Control nicht ein und sperrt keine Ports.
 
 ## Topologie und Panel
 
@@ -102,8 +196,10 @@ Blinken bei Verkehr ist reines CSS und aus bei „Bewegung reduzieren“.
 - **Nur SNMP v2c.** Kein SNMP v3; die Community geht unverschlüsselt über das Netz.
 - **Kein LLDP:** der TL-SG3424 beantwortet die LLDP-MIB nicht. Welcher Router an welchem Port
   steckt, kann der Switch nicht melden.
-- **Keine MAC-Tabelle per SNMP:** BRIDGE-MIB und Q-BRIDGE-MIB liefern beim TL-SG3424 keine
-  Adresstabelle. Deshalb ist die **Port-Belegung manuell** in den Optionen einzutragen.
+- **Keine MAC-Tabelle über die Standard-MIBs:** BRIDGE-MIB und Q-BRIDGE-MIB liefern beim
+  TL-SG3424 keine Adresstabelle. Der private Bereich des Switches hat eine (gemessen); ihre
+  Auswertung für eine automatische Port-Belegung folgt später. Bis dahin ist die
+  **Port-Belegung manuell** in den Optionen einzutragen.
 - Der Anschluss Gateway → Switch ist nur „gemessen“, wenn die Adresstabelle des Gateways die
   Switch-MAC an einem Port zeigt; das kann selten oder nie der Fall sein. Dann trägt die
   manuelle Angabe.
@@ -113,9 +209,10 @@ Blinken bei Verkehr ist reines CSS und aus bei „Bewegung reduzieren“.
   echten TL-SG3424) und HA-Core im Test; die Abnahme am echten Switch in einer echten
   Home-Assistant-Instanz steht noch aus (Liste „Real-world check“ im Plan, Abschnitt 5).
 
-## Später (nicht in 1.54.0)
+## Später (nicht in 1.55.0)
 
 - L1: Vorschlag der Port-Belegung durch Vergleich der Verkehrszähler.
 - L2: optionale BRIDGE-/Q-BRIDGE-/LLDP-Abfragen für Switches, die sie beantworten.
-- L3: MAC-Tabelle über die SSH-CLI des Switches (nur lesend).
+- L3: automatische Port-Belegung aus der privaten MAC-Tabelle des Switches (SNMP, nur
+  lesend; geplant als Teil C, siehe `docs/plans/2026-12-01-switch-warnungen.md`).
 - L4: ARP/Ping vom Gateway zum Switch, um die Adresstabelle des Gateways zu füllen.

@@ -4,6 +4,34 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+**Verwalteter Switch: Warnungen bei Broadcast-Sturm und Schleife (nur lesend).** Plan:
+`docs/plans/2026-12-01-switch-warnungen.md`, Anleitung: `docs/managed-switch.md`
+(Abschnitt „Warnungen“). An Routern ändert sich nichts; die 221 unique_ids des Switches aus
+1.54.0 bleiben unverändert.
+
+- **Broadcast-Sturm:** Die Zählerabfrage liest zusätzlich die eingehenden Broadcast- und
+  Multicast-Paketzähler. Neuer Binärsensor „Broadcast-Sturm“ am Switch (an) und je Port
+  (aus), je Port „Broadcast eingehend“ und „Multicast eingehend“ in Paketen/s (aus). Ein Sturm
+  beginnt nach 60 s über 1000 Broadcasts/s, 5000 Multicasts/s oder dem 20-Fachen des
+  gewohnten Werts und endet nach 180 s Ruhe. Beginn und Ende feuern das Ereignis
+  `openwrt_router_switch_storm_event` (ohne MAC, Adresse oder Community); die Anleitung hat
+  eine Beispiel-Automation.
+- **Schleifenschutz (TL-SG3424):** Die Integration liest den privaten Bereich des Switches nur
+  mit GET/GETBULK: alle 120 s den Schleifen-Zustand der Ports (sofort, wenn ein Sturm
+  beginnt), alle 600 s Loopback Detection, Spanning Tree, Storm Control und DoS-Schutz. Neu:
+  „Schleife erkannt“ und „Schleifenschutz“ (an), „Spanning Tree“ und
+  „Spanning-Tree-Topologiewechsel“ (Diagnose, aus), je Port „Schleife“ (aus).
+- **Reparaturhinweise:** „Switch … hat keinen Schleifenschutz“, „Switch … meldet eine
+  Schleife“ (mit Ports und gesperrten Ports) und „Abfrage der Schutz-Einstellungen
+  abgeschaltet“ (wenn der Switch direkt nach einer gescheiterten Schutz-Abfrage neu startet).
+  Sie verschwinden von selbst und beim Entfernen des Eintrags.
+- **Robust:** Eine gescheiterte Schutz-Abfrage macht den Switch nie „nicht erreichbar“, wird
+  mit wachsendem Abstand bis 1 h wiederholt; beantwortet ein Switch die privaten Objekte
+  nicht, fragt die Integration sie bis zum Neuladen nicht mehr ab.
+- **Entitäten:** beim TL-SG3424 101 neue (3 davon an), zusammen 322 (78 an).
+- Geprüft gegen den Switch-Simulator nach Messwerten des echten TL-SG3424 und HA-Core im Test;
+  die Abnahme am echten Switch steht aus.
+
 ## [1.54.0] - 2026-11-30
 
 **Verwalteter Switch (SNMP v2c, nur lesend).** Neben OpenWrt-Routern lässt sich jetzt ein

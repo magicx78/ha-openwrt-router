@@ -4,7 +4,7 @@
 
 ## Status
 
-- **Stand:** 2026-12-01 · **Phase:** freigegeben, in Umsetzung (Branch `feature/switch-warnings`, ein PR für W0–W5)
+- **Stand:** 2026-12-01 · **Phase:** umgesetzt (W0–W5), PR offen (Branch `feature/switch-warnings`, ein PR für W0–W5)
 - **Basis:** `origin/main` @ 810654e (v1.54.0). Alle Zeilenangaben unten beziehen sich auf diesen Stand.
 - **Entscheidungen des Nutzers (2026-12-01):** alle Empfehlungen angenommen. F1 = 2 (Broadcast 1000/s, Multicast 5000/s, zusätzlich 20 × Grundlinie), F2 = 1 (fest im Code), F3 = 1 (Sturm als Binärsensor + Ereignis, Reparaturhinweise nur R1–R3), F4 = 1 (C nicht in 1.55.0), F5 = 1 (Schleifenzustand alle 120 s + sofort bei Sturmbeginn). Version 1.55.0; Manifest-Version und CHANGELOG-Versionsüberschrift macht der Release-PR des Masters.
 - **Erledigt:** siehe Abschnitt 16 (Umsetzungsstand) · **Offen:** C1–C4 (1.56.0), Validierung V1–V4 am echten Gerät
@@ -347,3 +347,9 @@ Jedes Paket ein PR, gestapelt auf `origin/main`; Review (Pflicht, Risikoauslöse
 ## 16. Umsetzungsstand
 
 - **W0** (erledigt): Plan im Repo, Vertrag 7.11 in `docs/plans/2026-11-30-managed-switch.md`, Fixture `tests/fixtures/tl_sg3424_private_v1550.json` (aus den Rohdaten, ohne MAC-Tabelle, ohne Adresse, ohne Community), Simulator `tl_sg3424_measured` antwortet die privaten Objekte und Paketzähler, Test `tests/test_switch_private_fixture_v1550.py`.
+- **W1** (erledigt): `snmp_api.py` liest in der Zählerabfrage die Paketzähler mit (Budget 782 Varbinds), neue Methode `async_poll_private(kind)` (`loop_state`, `protection`; eine Spalte je GETBULK mit Pause, Budgets 66 und 274), Encoder lässt nur GET/GETBULK zu. Tests `tests/test_snmp_api_private_v1550.py`.
+- **W2** (erledigt): `switch_storm.py` (Sturm-Erkennung), `switch_protection.py` (Schutz-Status, Regeln R1/R2), Modell mit Paketraten, `storm_if_indexes`, Block `protection` und `device.private_profile`; Vertrag 7.11 um `thresholds` im Sturm-Block ergänzt. Tests `test_switch_storm.py`, `test_switch_protection.py`, `test_switch_model_warnings_v1550.py`.
+- **W3** (erledigt): `switch_coordinator.py` plant die privaten Abfragen (120/600 s, sofort bei Sturmbeginn, höchstens eine je Aktualisierung, nicht bei der ersten), Rückzug bei Fehlern bis 1 h, „unsupported“ schaltet ab, Absturzschutz (siehe Abweichungen). Tests `test_switch_coordinator_private_v1550.py`.
+- **W4** (erledigt): Entitäten (101 neue, 322 gesamt, 78 an; die 221 aus 1.54.0 unverändert), `switch_alerts.py` mit Ereignis `openwrt_router_switch_storm_event` und Reparaturhinweisen R1–R3, Übersetzungen en/de. Tests `test_switch_alerts.py`, `test_switch_entities.py`, `test_unique_ids_snapshot_switch_v1540.py`.
+- **W5** (erledigt): `docs/managed-switch.md` (Abschnitt „Warnungen“, Beispiel-Automation, Satz zur privaten MAC-Tabelle), README, CLAUDE.md-Modulliste, CHANGELOG „Unreleased“.
+- **Abweichungen vom Plan** (klein, im PR aufgeführt): eine Spalte je GETBULK statt mehrerer (mehr Anfragen, dafür kleine Antworten); Feld `storm_if_indexes` statt `storm_ports`; Absturzschutz: eine Art gilt nach einer gescheiterten Abfrage als verdächtig und wird nur abgeschaltet, wenn die nächste Zählerabfrage einen Neustart findet (ein festes 120-s-Fenster hätte bei jedem fremden Neustart abgeschaltet); ein Fenster gilt als unbekannt, wenn eine der beiden Raten fehlt; `since` ist der Beginn des ersten „an“-Fensters; die gemessenen Loopback-Ports stehen auf „port based“; Profil-Entitäten entstehen auch, wenn der Switch die privaten Objekte später nicht beantwortet (sie bleiben dann unbekannt); `diagnostics.py` unverändert (der Snapshot enthält den neuen Block schon).
