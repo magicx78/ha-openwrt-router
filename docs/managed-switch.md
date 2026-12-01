@@ -161,8 +161,10 @@ Daraus entstehen drei Reparaturhinweise (nicht reparierbar, verschwinden von sel
 | „Abfrage der Schutz-Einstellungen abgeschaltet“ (R3) | Der Switch ist direkt nach einer gescheiterten Schutz-Abfrage neu gestartet; diese Abfrage wird bis zum Neuladen des Eintrags nicht mehr gestellt. |
 
 Ein unbekannter Zustand ändert einen Hinweis nicht. Beantwortet ein Switch die privaten
-Objekte nicht, fragt die Integration sie bis zum Neuladen nicht mehr ab; die übrigen Werte
-laufen weiter. Eine gescheiterte Schutz-Abfrage wird mit wachsendem Abstand (bis 1 h) erneut
+Schutz-Objekte nicht, fragt die Integration sie bis zum Neuladen nicht mehr ab; die übrigen
+Werte laufen weiter. Eine leere Schleifen-Tabelle (etwa bei global ausgeschalteter Loopback
+Detection, nicht gemessen) heißt „keine Daten“: „Schleife erkannt“ ist dann unbekannt, und
+die Tabelle wird weiter alle 120 s gelesen. Eine gescheiterte Schutz-Abfrage wird mit wachsendem Abstand (bis 1 h) erneut
 versucht und macht den Switch nie „nicht erreichbar“.
 
 **Was nicht dazugehört:** Die Integration schaltet Loopback Detection, Spanning Tree oder

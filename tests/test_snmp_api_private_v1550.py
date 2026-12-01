@@ -221,14 +221,19 @@ async def test_private_polls_unsupported_without_the_private_mib() -> None:
         protection = await client.async_poll_private(PRIVATE_PROTECTION)
         assert len(kit.requests) == 1  # the GET only, no column walked
         loop = await client.async_poll_private(PRIVATE_LOOP_STATE)
-        assert len(kit.requests) == 2  # one GETBULK, the second column skipped
+        assert len(kit.requests) == 3  # one GETBULK per (empty) column
     assert protection.supported is False
     assert protection.columns == {}
     # only the public dot1dStpTopChanges is missing as well
     assert set(protection.missing) == set(PRIVATE_SCALARS[PRIVATE_PROTECTION]) - set(
         protection.scalars
     )
-    assert loop.supported is False and not loop.complete
+    # review 3: an empty loop table is "no data", never "unsupported"
+    assert loop.supported is True and loop.complete
+    assert loop.columns == {
+        "loopbackDetectionLoopState": {},
+        "loopbackDetectionBlockState": {},
+    }
 
 
 async def test_missing_private_column_is_empty_not_an_error() -> None:

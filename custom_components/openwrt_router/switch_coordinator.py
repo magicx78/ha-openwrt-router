@@ -69,8 +69,10 @@ refresh, and only while at least ``PRIVATE_MIN_REMAINING_S`` of the
 A failed private poll never makes the switch unreachable and never raises
 ``UpdateFailed``: the kind's values become ``None`` (status "failed") and
 it backs off (2 x its interval, doubling, at most 60 min); one INFO line on
-the first failure, one on recovery. A switch without the private objects
-turns the kind "unsupported" until the entry is reloaded.
+the first failure, one on recovery. A switch without the private
+protection scalars turns ``protection`` "unsupported" until the entry is
+reloaded; ``loop_state`` has no scalars and is never "unsupported" (an
+empty loop table is "no data" and is read again in 120 s).
 
 Crash guard (old firmware may restart on an unusual walk): a kind whose
 private poll FAILED is a suspect until the next counter poll reaches the

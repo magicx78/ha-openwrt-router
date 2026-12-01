@@ -98,6 +98,8 @@ async def test_schedule_loop_state_first_then_protection() -> None:
 
 
 async def test_switch_without_private_mib_is_asked_once_per_kind() -> None:
+    """Protection: off after one GET. loop_state (no scalars): an empty table
+    is "no data" and stays scheduled every 120 s (review 3)."""
     async with running_switch("tl_sg3424") as kit:
         clock = FakeClock()
         coord = make(kit, clock)
@@ -106,15 +108,44 @@ async def test_switch_without_private_mib_is_asked_once_per_kind() -> None:
             advance(kit, clock, 30)
         assert data["protection"]["kinds"] == {
             "protection": "unsupported",
-            "loop_state": "unsupported",
+            "loop_state": "ok",
         }
-        seen = len(private_requests(kit))
-        assert seen == 2  # one GETBULK of loop_state, one GET of protection
-        for _ in range(30):
-            await refresh(coord)
+        assert data["protection"]["loop_detected"] is None  # no data
+        assert protection_polls(kit) == 1 and loop_polls(kit) == 1
+        for _ in range(30):  # 900 s
+            data = await refresh(coord)
             advance(kit, clock, 30)
-        assert len(private_requests(kit)) == seen
+        assert protection_polls(kit) == 1
+        assert loop_polls(kit) == 8  # every 120 s
+        assert data["protection"]["loop_detected"] is None
         assert data["reachable"] is True
+
+
+async def test_empty_loop_table_then_rows_is_read_again() -> None:
+    """Review 3: an empty loop table (LD off?) never switches loop_state off."""
+    async with running_switch("tl_sg3424_measured") as kit:
+        saved = {
+            key: value
+            for key, value in kit.table.items()
+            if ".".join(map(str, key)).startswith(f"{LD_PORT_ENTRY}.5.")
+            or ".".join(map(str, key)).startswith(f"{LD_PORT_ENTRY}.6.")
+        }
+        for key in saved:
+            kit.remove(key)
+        clock = FakeClock()
+        coord = make(kit, clock)
+        for _ in range(2):
+            data = await refresh(coord)
+            advance(kit, clock, 30)
+        assert data["protection"]["kinds"]["loop_state"] == "ok"
+        assert data["protection"]["loop_detected"] is None
+        for key, value in saved.items():
+            kit.put(key, value)
+        kit.put(f"{LD_PORT_ENTRY}.5.14", v2c.OctetString(b"Loop"))
+        for _ in range(5):
+            data = await refresh(coord)
+            advance(kit, clock, 30)
+        assert data["protection"]["loop_detected"] is True
 
 
 async def test_no_profile_no_private_polls() -> None:

@@ -26,8 +26,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
   abgeschaltet“ (wenn der Switch direkt nach einer gescheiterten Schutz-Abfrage neu startet).
   Sie verschwinden von selbst und beim Entfernen des Eintrags.
 - **Robust:** Eine gescheiterte Schutz-Abfrage macht den Switch nie „nicht erreichbar“, wird
-  mit wachsendem Abstand bis 1 h wiederholt; beantwortet ein Switch die privaten Objekte
-  nicht, fragt die Integration sie bis zum Neuladen nicht mehr ab.
+  mit wachsendem Abstand bis 1 h wiederholt; beantwortet ein Switch die privaten
+  Schutz-Objekte nicht, fragt die Integration sie bis zum Neuladen nicht mehr ab. Eine leere
+  Schleifen-Tabelle heißt „keine Daten“ und schaltet nichts ab.
 - **Entitäten:** beim TL-SG3424 101 neue (3 davon an), zusammen 322 (78 an).
 - Geprüft gegen den Switch-Simulator nach Messwerten des echten TL-SG3424 und HA-Core im Test;
   die Abnahme am echten Switch steht aus.

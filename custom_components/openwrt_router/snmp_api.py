@@ -215,7 +215,8 @@ PRIVATE_SCALARS: Final[dict[str, dict[str, str]]] = {
 }
 PRIVATE_COLUMNS: Final[dict[str, dict[str, str]]] = {
     PRIVATE_LOOP_STATE: {
-        # The first column decides "supported": empty -> not supported.
+        # No scalars: always "supported"; empty columns mean "no data"
+        # (unmeasured how the firmware answers with LD off globally).
         "loopbackDetectionLoopState": f"{_TP}.2.1.5.4.1.5",
         "loopbackDetectionBlockState": f"{_TP}.2.1.5.4.1.6",
     },
@@ -419,7 +420,9 @@ class SnmpPrivateResult:
     port number, or the DoS type number); a column that was not read
     (``supported`` False) is absent. ``supported`` is False when the switch
     has none of the kind's private objects: no private scalar answered
-    (protection) or an empty first column (loop_state).
+    (protection). ``loop_state`` has no scalars and is always supported:
+    empty columns mean "no data", never "switch it off" (unmeasured how the
+    firmware answers with loopback detection off globally).
     """
 
     kind: str
@@ -916,20 +919,15 @@ class SnmpSwitchClient:
         columns: dict[str, dict[int, SnmpValue]] = {}
         incomplete: list[str] = []
         if supported:
-            for position, (name, oid) in enumerate(PRIVATE_COLUMNS[kind].items()):
+            for name, oid in PRIVATE_COLUMNS[kind].items():
                 col = (
                     await self._async_walk_columns(
                         [_parse_oid(oid)], PRIVATE_MAX_ROWS, budget
                     )
                 )[0]
-                rows = _rows_by_index(col)
                 if col.stop != STOP_END:
                     incomplete.append(name)
-                if not scalar_oids and position == 0 and not rows:
-                    supported = col.stop != STOP_END  # empty and complete: none
-                    if not supported:
-                        break
-                columns[name] = rows
+                columns[name] = _rows_by_index(col)
         result = SnmpPrivateResult(
             kind=kind,
             supported=supported,
