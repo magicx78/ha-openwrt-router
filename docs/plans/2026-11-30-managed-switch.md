@@ -532,3 +532,81 @@ build_switch_topology(
 - Bundle rebuilt, `_PANEL_VERSION = "20261130-switch6"`, pinned in `tests/test_panel_brand_bundle.py`.
 - Known: in the `unanchored` scenario the badge of the inferred switch's line to an AP can sit partly under the managed switch card (cards are drawn above lines).
 
+### 7.11 Switch warnings (1.55.0, plan `docs/plans/2026-12-01-switch-warnungen.md`)
+
+Everything here is **additive**: no field of 7.3 changes its meaning, no unique_id of 7.5 changes. Topology (7.4/7.6) and panel (7.10) are untouched.
+
+#### Poll kinds
+
+| Poll | Interval | Reads | Failure |
+|---|---|---|---|
+| counter (7.3) | `scan_interval` | plus the in-broadcast/-multicast packet columns: `ifHCInBroadcastPkts` `.31.1.1.1.9` / `ifHCInMulticastPkts` `.8` on a 64-bit switch, else `ifInBroadcastPkts` `.3` / `ifInMulticastPkts` `.2` (`PKTS_64` / `PKTS_32`); budget 12 × 65 + 2 = **782** | as before (`reachable: False`) |
+| private `loop_state` | 120 s, and at once when a storm starts (at most once per 60 s) | LoopState `.2.1.5.4.1.5`, BlockState `.6` | own path, see below |
+| private `protection` | 600 s | one GET: LD global/interval/recovery `.2.1.5.1–3.0`, `stpEnable`/`rstpEnable`/`mstpEnable` `.4.1.1.1–3.0`, `stpEnableStatus` `.4.1.3.1.0`, `stpMode` `.4.1.3.2.0`, DoS global `.8.4.1.1.0`, `dot1dStpTopChanges` `1.3.6.1.2.1.17.2.4.0`; columns LD State/ProcessMode/RecoverMode `.2.1.5.4.1.2–4`, storm control `.6.2.2.1.1.2–4`, DoS type name/enable `.8.4.2.1.1.2–3` | own path |
+
+Private OIDs are below `1.3.6.1.4.1.11863.1.1.3` and are only read when `sys_object_id` is in `switch_model.PRIVATE_PROFILES` (today only the TL-SG3424). Rules of a private poll (`snmp_api.SnmpSwitchClient.async_poll_private`): only the named scalars and columns, never a subtree; one column per GETBULK with max-repetitions ≤ 10; 0.1 s pause before every private request; at most 32 rows per column; GET/GETBULK only (no SET is encodable at all); a whole private poll ≤ 10 s. A protection GET without any of its objects, or a `loop_state` poll whose LoopState column is empty, means "not supported" (kind off until the entry is reloaded).
+
+Schedule: a refresh runs the static/counter part exactly as in 7.3; then, only when that part succeeded, at least 15 s of the 45 s deadline are left and this is not the first refresh, **at most one** due private kind (`loop_state` before `protection`). A failed private poll never sets `reachable: False` and never raises `UpdateFailed`: the values of that kind become `None`, the kind backs off (2 × its interval, doubling, at most 60 min; one INFO line on the first failure and one on recovery). Crash guard: when a counter poll finds a restart (7.3) and a private poll of a kind **started** at most 120 s before, that kind is suspended until the entry is reloaded (Repairs issue R3).
+
+#### Snapshot additions
+
+```python
+{
+    # ... 7.3 ...
+    "storm_if_indexes": list[int] | None,   # ports (ifIndex) whose storm state is active; None while no port has a known state
+    "device": {
+        # ... 7.3 ...
+        "private_profile": str | None,   # "tplink_sg3424" or None
+    },
+    "protection": {
+        "supported": bool,               # private_profile is not None
+        "polled_at": str | None,         # ISO end of the last good protection poll
+        "loop_polled_at": str | None,    # ISO end of the last good loop_state poll
+        "complete": bool,                # the last protection poll read every scalar and column in full
+        "kinds": {"protection": str, "loop_state": str},  # "pending" | "ok" | "failed" | "unsupported" | "suspended" | "off"
+        "loop_detection": {"enabled": bool | None, "interval_s": int | None, "recovery_intervals": int | None},
+        "stp": {"enabled": bool | None, "mode": "off" | "stp" | "rstp" | "mstp" | None, "topology_changes": int | None},
+        "dos_prevention": {"enabled": bool | None, "types": [{"name": str, "enabled": bool | None}]},
+        "ld_if_indexes": list[int] | None,                # ports with loopback detection on
+        "storm_control_if_indexes": list[int] | None,     # ports with any storm control level set
+        "unprotected_if_indexes_with_link": list[int] | None,  # link up, loopback detection off
+        "loop_if_indexes": list[int] | None,              # looped or blocked (R2)
+        "loop_detected": bool | None,                     # R2
+        "no_loop_protection": bool | None,                # R1
+    },
+    "ports": [
+        {
+            # ... 7.3 ...
+            "counters": {..., "in_broadcast_pkts": int | None, "in_multicast_pkts": int | None},
+            "in_bcast_pps": float | None,   # packets/s, rules of the bit rates (below)
+            "in_mcast_pps": float | None,
+            "storm": {"active": bool | None, "kinds": list[str], "since": str | None, "peak_pps": float | None},
+            "protection": None | {          # None without a private profile
+                "ld_enabled": bool | None, "ld_mode": "alert" | "port_based" | None, "ld_recover": "auto" | "manual" | None,
+                "loop_state": str | None, "block_state": str | None,   # raw text, at most 32 characters
+                "looped": bool | None, "blocked": bool | None,
+                "storm_control": {"broadcast": int | None, "multicast": int | None, "unknown_unicast": int | None},  # kbit/s, None = off or unknown
+            },
+        },
+    ],
+}
+```
+
+Value rules:
+
+- Packet rates follow the bit-rate rules of 7.3 (same two counter polls, same uptime/restart/window/renumbering/`complete`/`reachable` rules); the counter kind must match the poll's packet width (Counter64 / Counter32); 64-bit going back → `None`; 32-bit only with the link up in both polls and with at most one provable wrap (`elapsed × max(speed, 1 Gbit/s) / 672 bit < 2³²`); a rate above 1.5 × the line rate in minimal frames (`speed_bps / 672`, unknown speed: 1 Gbit/s) is `None`.
+- Storm (`switch_storm.py`): per kind, on when `rate ≥ absolute` or (`baseline` reliable and `rate ≥ 20 × baseline` and `rate ≥ floor`); broadcast absolute 1000/s floor 200/s, multicast 5000/s floor 1000/s. Active after the on condition held over consecutive windows of together ≥ 60 s; inactive after both kinds stayed below `min(absolute / 2, max(5 × baseline, floor / 2))` (just `absolute / 2` without a reliable baseline) over consecutive windows of together ≥ 180 s (5 s slack for the window length). Baseline: exponential average (time constant 1 h) of non-storm windows, reliable after 10 windows. An unknown rate keeps the state for two windows, then `None`; a restart or an unreachable switch makes it `None` (baseline kept). Fixed in code (owner decision F2).
+- Port number → ifIndex: the number in a port name `port N: …` (static poll); a number that more than one interface claims is dropped. A private row of an unmapped port is ignored.
+- `looped`/`blocked`: text empty, `---` or `N/A` (case-insensitive, trimmed) → `False`; any other text → `True` (assumption A-2 of the plan); unread → `None`. INTEGER only from INTEGER, text only from OCTET STRING, everything else `None`.
+- R1 `no_loop_protection` = (`loop_detection.enabled is False` or no port with `ld_enabled is True`) and `stp.enabled is False`, from the last complete protection poll; `None` when a value it needs is unknown. Storm control does not count as loop protection.
+- R2 `loop_detected` = any port `looped` or `blocked` is `True`; `False` when at least one port is known and none is `True`; else `None`.
+
+#### Entities (7.5 additions)
+
+Port: `in_bcast_rate`, `in_mcast_rate` (sensor, `p/s`, off), `storm` (binary_sensor problem, off); with a private profile also `loop` (binary_sensor problem, off). Device: `storm` (binary_sensor problem, **on**); with a private profile also `loop_detected` (binary_sensor problem, **on**), `loop_protection` (binary_sensor, diagnostic, **on**, on = R1 does not hold), `stp_mode` (enum, diagnostic, off), `stp_topology_changes` (diagnostic, off). Entities with a private profile are created from the profile (sys_object_id), not from a first successful read, so the set of unique_ids is stable. The TL-SG3424 gets 101 new ids (322 in all, 78 enabled); `tests/test_unique_ids_snapshot_switch_v1540.py` keeps the 221 of 1.54.0 frozen and lists the new ones apart.
+
+#### Alerts (`switch_alerts.py`)
+
+- Event `openwrt_router_switch_storm_event`: `{"entry_id", "type": "started" | "ended", "if_index", "port", "kinds", "rate_pps", "thresholds"}` on the change of a port's storm state between `True` and `False` (`None` in between changes nothing). No MAC, no community, no address.
+- Repairs (not fixable, not persistent, `issues.async_raise_issue`): R1 `switch_no_loop_protection_<entry>`, R2 `switch_loop_detected_<entry>`, R3 `switch_private_poll_suspended_<entry>`. Unknown data (`None`) changes nothing; all three are cleared on unload.
+
