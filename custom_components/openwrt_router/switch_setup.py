@@ -31,6 +31,9 @@ unload (Home Assistant runs the entry's unload callbacks). Nothing is moved:
 the values stay at their ifIndex and the port entities of those indexes are
 unavailable meanwhile.
 
+1.55.0: ``switch_alerts.SwitchAlerts`` listens as well; it fires the storm
+event and syncs the issues R1-R3, and clears them on unload.
+
 Options
 -------
 No update listener: ``SwitchOptionsFlow`` is an ``OptionsFlowWithReload``,
@@ -56,6 +59,7 @@ from .issues import (
     async_sync_switch_renumbered_issue,
     switch_ports_renumbered_issue_id,
 )
+from .switch_alerts import SwitchAlerts
 from .switch_coordinator import RUNTIME_ATTR, SwitchCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -116,6 +120,16 @@ async def async_setup_switch_entry(hass: HomeAssistant, entry: ConfigEntry) -> b
     _sync_renumbered_issue()
     entry.async_on_unload(coordinator.async_add_listener(_sync_renumbered_issue))
     entry.async_on_unload(_clear_renumbered_issue)
+
+    alerts = SwitchAlerts(hass, entry.entry_id, entry.title)
+
+    @callback
+    def _sync_alerts() -> None:
+        alerts.async_update(coordinator.data)
+
+    _sync_alerts()
+    entry.async_on_unload(coordinator.async_add_listener(_sync_alerts))
+    entry.async_on_unload(alerts.async_clear)
     await hass.config_entries.async_forward_entry_setups(entry, SWITCH_PLATFORMS)
     return True
 

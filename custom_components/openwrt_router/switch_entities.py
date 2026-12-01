@@ -34,6 +34,21 @@ Per device (unique_id ``{entry_id}_switch_{metric}``): ``reachable``
 exactly the metrics of contract section 7.5 and the defaults of plan section
 3 (link and RX/TX rate per port on, every other port value off).
 
+Switch warnings (1.55.0, contract 7.11), all read from the snapshot:
+
+* per port: ``in_bcast_rate`` / ``in_mcast_rate`` (sensor, ``p/s``, off),
+  ``storm`` (binary_sensor problem, off) and, with a private profile,
+  ``loop`` (binary_sensor problem, off);
+* per device: ``storm`` (binary_sensor problem, ON; attribute ``ports``)
+  and, with a private profile, ``loop_detected`` (problem, ON),
+  ``loop_protection`` (diagnostic, ON; on = R1 does not hold), ``stp_mode``
+  (enum, diagnostic, off) and ``stp_topology_changes`` (diagnostic, off).
+
+Entities of a private profile are created from the profile the static poll
+found (``device.private_profile``), not from a first successful private
+read, so the set of unique_ids does not depend on luck at start-up; without
+data they are unknown.
+
 Unknown versus unavailable
 --------------------------
 * ``reachable`` is always available: it is OFF while the last poll failed.
@@ -99,6 +114,10 @@ _LIST_COLUMNS: Final = frozenset({"ifType", "ifConnectorPresent", "ifOperStatus"
 # "port 2: Gigabit Copper" -> "2"; other short names are used as they are.
 _PORT_NUMBER: Final = re.compile(r"^\s*port\s*(\d{1,5})\b", re.IGNORECASE)
 _MAX_LABEL: Final = 32
+STP_OPTIONS: Final = ["off", "stp", "rstp", "mstp"]
+# Home Assistant has no unit constant for packets; "p/s" as in other
+# integrations (assumption A-4 of the 1.55.0 plan).
+PACKETS_PER_SECOND: Final = "p/s"
 
 
 # --- pure helpers (snapshot -> value) --------------------------------------------
@@ -200,6 +219,144 @@ def _device(key: str) -> Callable[[Mapping[str, Any]], Any]:
     return read
 
 
+# --- 1.55.0: storm and protection (snapshot -> value) ------------------------------
+
+
+def _map(value: Any) -> Mapping[str, Any]:
+    return value if isinstance(value, Mapping) else {}
+
+
+def _flag(value: Any) -> bool | None:
+    return value if isinstance(value, bool) else None
+
+
+def private_profile(data: Any) -> str | None:
+    """The private MIB profile the static poll found (or None)."""
+    profile = _map(_map(data).get("device")).get("private_profile")
+    return profile if isinstance(profile, str) and profile else None
+
+
+def port_storm(port: Mapping[str, Any]) -> bool | None:
+    return _flag(_map(port.get("storm")).get("active"))
+
+
+def port_loop(port: Mapping[str, Any]) -> bool | None:
+    """Looped or blocked: on if either is on, off if both are off."""
+    prot = _map(port.get("protection"))
+    flags = (_flag(prot.get("looped")), _flag(prot.get("blocked")))
+    if True in flags:
+        return True
+    if flags == (False, False):
+        return False
+    return None
+
+
+def _pps(field: str) -> Callable[[Mapping[str, Any]], Any]:
+    def read(port: Mapping[str, Any]) -> Any:
+        value = _number(port.get(field))
+        return value if value is None or value >= 0 else None
+
+    return read
+
+
+def _indexes(value: Any) -> list[int] | None:
+    if not isinstance(value, list):
+        return None
+    return [i for i in value if type(i) is int]
+
+
+def port_labels(data: Mapping[str, Any], indexes: list[int] | None) -> list[str]:
+    """Labels of the listed ifIndexes (ifIndex when the port is not listed)."""
+    ports = {
+        p.get("if_index"): p for p in data.get("ports") or [] if isinstance(p, Mapping)
+    }
+    return [port_label(ports[i]) if i in ports else str(i) for i in (indexes or [])]
+
+
+def device_storm(data: Mapping[str, Any]) -> bool | None:
+    indexes = _indexes(data.get("storm_if_indexes"))
+    return None if indexes is None else bool(indexes)
+
+
+def _protection(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    return _map(data.get("protection"))
+
+
+def loop_detected(data: Mapping[str, Any]) -> bool | None:
+    return _flag(_protection(data).get("loop_detected"))
+
+
+def loop_protected(data: Mapping[str, Any]) -> bool | None:
+    """On while R1 ("no loop protection") does not hold."""
+    flag = _flag(_protection(data).get("no_loop_protection"))
+    return None if flag is None else not flag
+
+
+def stp_mode(data: Mapping[str, Any]) -> str | None:
+    mode = _map(_protection(data).get("stp")).get("mode")
+    return mode if mode in STP_OPTIONS else None
+
+
+def stp_topology_changes(data: Mapping[str, Any]) -> int | None:
+    value = _map(_protection(data).get("stp")).get("topology_changes")
+    return value if type(value) is int and value >= 0 else None
+
+
+def _storm_attrs(port: Mapping[str, Any]) -> dict[str, Any]:
+    storm = _map(port.get("storm"))
+    return {
+        "if_index": port.get("if_index"),
+        "kinds": list(storm.get("kinds") or []),
+        "since": storm.get("since"),
+        "peak_pps": storm.get("peak_pps"),
+        "thresholds_pps": dict(_map(storm.get("thresholds"))),
+        "in_bcast_pps": port.get("in_bcast_pps"),
+        "in_mcast_pps": port.get("in_mcast_pps"),
+    }
+
+
+def _loop_attrs(port: Mapping[str, Any]) -> dict[str, Any]:
+    prot = _map(port.get("protection"))
+    return {
+        "if_index": port.get("if_index"),
+        "loop_detection": prot.get("ld_enabled"),
+        "mode": prot.get("ld_mode"),
+        "recover": prot.get("ld_recover"),
+        "loop_state": prot.get("loop_state"),
+        "block_state": prot.get("block_state"),
+        "storm_control_kbps": dict(_map(prot.get("storm_control"))),
+    }
+
+
+def _device_storm_attrs(data: Mapping[str, Any]) -> dict[str, Any]:
+    return {"ports": port_labels(data, _indexes(data.get("storm_if_indexes")))}
+
+
+def _loop_detected_attrs(data: Mapping[str, Any]) -> dict[str, Any]:
+    prot = _protection(data)
+    return {
+        "ports": port_labels(data, _indexes(prot.get("loop_if_indexes"))),
+        "polled_at": prot.get("loop_polled_at"),
+    }
+
+
+def _loop_protection_attrs(data: Mapping[str, Any]) -> dict[str, Any]:
+    prot = _protection(data)
+    ld = _map(prot.get("loop_detection"))
+    return {
+        "loop_detection": ld.get("enabled"),
+        "loop_detection_ports": port_labels(data, _indexes(prot.get("ld_if_indexes"))),
+        "stp_mode": _map(prot.get("stp")).get("mode"),
+        "storm_control_ports": port_labels(
+            data, _indexes(prot.get("storm_control_if_indexes"))
+        ),
+        "unprotected_ports_with_link": port_labels(
+            data, _indexes(prot.get("unprotected_if_indexes_with_link"))
+        ),
+        "polled_at": prot.get("polled_at"),
+    }
+
+
 # --- descriptions ------------------------------------------------------------------
 
 
@@ -208,13 +365,19 @@ class SwitchPortSensorDescription(SensorEntityDescription):
     """A per-port sensor; ``value_fn`` reads one port dict of the snapshot."""
 
     value_fn: Callable[[Mapping[str, Any]], Any]
+    private: bool = False  # only with a private MIB profile
 
 
 @dataclass(frozen=True, kw_only=True)
 class SwitchPortBinaryDescription(BinarySensorEntityDescription):
-    """A per-port binary sensor; ``value_fn`` reads one port dict."""
+    """A per-port binary sensor; ``value_fn`` reads one port dict.
+
+    ``attrs_fn`` gives the attributes; None keeps the link attributes.
+    """
 
     value_fn: Callable[[Mapping[str, Any]], bool | None]
+    attrs_fn: Callable[[Mapping[str, Any]], dict[str, Any]] | None = None
+    private: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -222,6 +385,7 @@ class SwitchDeviceSensorDescription(SensorEntityDescription):
     """A per-switch sensor; ``value_fn`` reads the whole snapshot."""
 
     value_fn: Callable[[Mapping[str, Any]], Any]
+    private: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -230,6 +394,8 @@ class SwitchDeviceBinaryDescription(BinarySensorEntityDescription):
 
     value_fn: Callable[[Mapping[str, Any]], bool | None]
     always_available: bool = False
+    attrs_fn: Callable[[Mapping[str, Any]], dict[str, Any]] | None = None
+    private: bool = False
 
 
 def _rate(key: str, field: str) -> SwitchPortSensorDescription:
@@ -262,7 +428,38 @@ PORT_BINARY_SENSORS: Final[tuple[SwitchPortBinaryDescription, ...]] = (
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         value_fn=link_state,
     ),
+    # 1.55.0
+    SwitchPortBinaryDescription(
+        key="storm",
+        translation_key="switch_port_storm",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_registry_enabled_default=False,
+        value_fn=port_storm,
+        attrs_fn=_storm_attrs,
+    ),
+    SwitchPortBinaryDescription(
+        key="loop",
+        translation_key="switch_port_loop",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_registry_enabled_default=False,
+        value_fn=port_loop,
+        attrs_fn=_loop_attrs,
+        private=True,
+    ),
 )
+
+
+def _pps_sensor(key: str, field: str) -> SwitchPortSensorDescription:
+    return SwitchPortSensorDescription(
+        key=key,
+        translation_key=f"switch_port_{key}",
+        native_unit_of_measurement=PACKETS_PER_SECOND,
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_registry_enabled_default=False,
+        value_fn=_pps(field),
+    )
+
 
 PORT_SENSORS: Final[tuple[SwitchPortSensorDescription, ...]] = (
     _rate("rx_rate", "rx_bps"),
@@ -288,6 +485,9 @@ PORT_SENSORS: Final[tuple[SwitchPortSensorDescription, ...]] = (
         entity_registry_enabled_default=False,
         value_fn=_admin,
     ),
+    # 1.55.0
+    _pps_sensor("in_bcast_rate", "in_bcast_pps"),
+    _pps_sensor("in_mcast_rate", "in_mcast_pps"),
 )
 
 DEVICE_BINARY_SENSORS: Final[tuple[SwitchDeviceBinaryDescription, ...]] = (
@@ -297,6 +497,30 @@ DEVICE_BINARY_SENSORS: Final[tuple[SwitchDeviceBinaryDescription, ...]] = (
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         always_available=True,
         value_fn=lambda data: data.get("reachable") is True,
+    ),
+    # 1.55.0
+    SwitchDeviceBinaryDescription(
+        key="storm",
+        translation_key="switch_storm",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=device_storm,
+        attrs_fn=_device_storm_attrs,
+    ),
+    SwitchDeviceBinaryDescription(
+        key="loop_detected",
+        translation_key="switch_loop_detected",
+        device_class=BinarySensorDeviceClass.PROBLEM,
+        value_fn=loop_detected,
+        attrs_fn=_loop_detected_attrs,
+        private=True,
+    ),
+    SwitchDeviceBinaryDescription(
+        key="loop_protection",
+        translation_key="switch_loop_protection",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=loop_protected,
+        attrs_fn=_loop_protection_attrs,
+        private=True,
     ),
 )
 
@@ -335,6 +559,26 @@ DEVICE_SENSORS: Final[tuple[SwitchDeviceSensorDescription, ...]] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         value_fn=_device("poll_duration_s"),
+    ),
+    # 1.55.0
+    SwitchDeviceSensorDescription(
+        key="stp_mode",
+        translation_key="switch_stp_mode",
+        device_class=SensorDeviceClass.ENUM,
+        options=STP_OPTIONS,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=stp_mode,
+        private=True,
+    ),
+    SwitchDeviceSensorDescription(
+        key="stp_topology_changes",
+        translation_key="switch_stp_topology_changes",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False,
+        value_fn=stp_topology_changes,
+        private=True,
     ),
 )
 
@@ -475,8 +719,10 @@ class SwitchPortBinarySensor(_PortEntity, BinarySensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """ifIndex, name, alias (when set), speed, counter width. No MAC."""
+        """Link: ifIndex, name, alias (when set), speed, counter width. No MAC."""
         port = self._port or {}
+        if self.entity_description.attrs_fn is not None:
+            return self.entity_description.attrs_fn(port)
         attrs: dict[str, Any] = {
             "if_index": self._if_index,
             "name": port.get("name"),
@@ -539,6 +785,11 @@ class SwitchDeviceBinarySensor(_SwitchEntity, BinarySensorEntity):
             return False if self.entity_description.always_available else None
         return self.entity_description.value_fn(self._data)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        attrs_fn = self.entity_description.attrs_fn
+        return attrs_fn(self._data) if attrs_fn is not None else None
+
 
 # --- setup -------------------------------------------------------------------------
 
@@ -587,6 +838,11 @@ def _setup(
     entry.async_on_unload(coordinator.async_add_listener(_on_update))
 
 
+def _wanted(description: Any, coordinator: SwitchCoordinator) -> bool:
+    """A private description only with a private MIB profile."""
+    return not description.private or private_profile(coordinator.data) is not None
+
+
 async def async_setup_switch_sensors(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -594,9 +850,13 @@ async def async_setup_switch_sensors(
     _setup(
         entry,
         async_add_entities,
-        lambda c: [SwitchDeviceSensor(c, entry, d) for d in DEVICE_SENSORS],
+        lambda c: [
+            SwitchDeviceSensor(c, entry, d) for d in DEVICE_SENSORS if _wanted(d, c)
+        ],
         lambda c, index, label: [
-            SwitchPortSensor(c, entry, index, label, d) for d in PORT_SENSORS
+            SwitchPortSensor(c, entry, index, label, d)
+            for d in PORT_SENSORS
+            if _wanted(d, c)
         ],
     )
 
@@ -609,10 +869,13 @@ async def async_setup_switch_binary_sensors(
         entry,
         async_add_entities,
         lambda c: [
-            SwitchDeviceBinarySensor(c, entry, d) for d in DEVICE_BINARY_SENSORS
+            SwitchDeviceBinarySensor(c, entry, d)
+            for d in DEVICE_BINARY_SENSORS
+            if _wanted(d, c)
         ],
         lambda c, index, label: [
             SwitchPortBinarySensor(c, entry, index, label, d)
             for d in PORT_BINARY_SENSORS
+            if _wanted(d, c)
         ],
     )

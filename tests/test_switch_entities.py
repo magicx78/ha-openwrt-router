@@ -70,6 +70,11 @@ DISABLED_PORT_METRICS = {
 }
 ENABLED_DEVICE_METRICS = {"reachable", "uptime", "ports_up"}
 DISABLED_DEVICE_METRICS = {"counter_width", "poll_duration"}
+# 1.55.0 (contract 7.11); the measured switch has the private profile
+DISABLED_PORT_METRICS |= {"in_bcast_rate", "in_mcast_rate", "storm", "loop"}
+ENABLED_DEVICE_METRICS |= {"storm", "loop_detected", "loop_protection"}
+DISABLED_DEVICE_METRICS |= {"stp_mode", "stp_topology_changes"}
+PER_PORT = len(ENABLED_PORT_METRICS | DISABLED_PORT_METRICS)  # 13
 
 
 def _value(h: SwitchHass, uid: str) -> str:
@@ -262,7 +267,7 @@ async def test_port_added_later_and_vanished_port(tmp_path) -> None:
         h.advance(30)
         await h.refresh()  # counter poll sees a new interface: static poll at once
         assert h.entity_id(h.port_uid(25, "link")) is not None
-        assert len(h.entities.entities) == before + 9  # no reload needed
+        assert len(h.entities.entities) == before + PER_PORT  # no reload needed
         assert _value(h, h.port_uid(25, "link")) == "on"
         assert _value(h, h.port_uid(25, "rx_rate")) == STATE_UNKNOWN  # no baseline
         speed25 = h.entities.async_get(h.entity_id(h.port_uid(25, "speed")))
@@ -277,7 +282,7 @@ async def test_port_added_later_and_vanished_port(tmp_path) -> None:
         await h.refresh()
         assert 24 not in {p["if_index"] for p in h.coordinator.data["ports"]}
         # nothing is deleted; the vanished port is unavailable
-        assert len(h.entities.entities) == before + 9
+        assert len(h.entities.entities) == before + PER_PORT
         assert _value(h, h.port_uid(24, "link")) == STATE_UNAVAILABLE
         assert _value(h, h.port_uid(24, "rx_rate")) == STATE_UNAVAILABLE
         assert _value(h, h.port_uid(2, "link")) == "on"
@@ -339,12 +344,12 @@ async def test_disabled_by_default_set_and_no_non_ports(tmp_path) -> None:
         assert disabled == {
             h.port_uid(i, m) for i in PORTS for m in DISABLED_PORT_METRICS
         } | {h.device_uid(m) for m in DISABLED_DEVICE_METRICS}
-        assert (len(enabled), len(mine)) == (75, 221)
+        assert (len(enabled), len(mine)) == (78, 322)
         for index in (52800, 52801, 52804):
             assert not [e for e in mine if f"_swport_{index}_" in e.unique_id]
         diagnostic = {e.unique_id for e in mine if e.entity_category is not None}
         assert diagnostic == {h.port_uid(i, "admin_state") for i in PORTS} | {
-            h.device_uid(m) for m in DISABLED_DEVICE_METRICS
+            h.device_uid(m) for m in DISABLED_DEVICE_METRICS | {"loop_protection"}
         }
 
 
@@ -519,12 +524,13 @@ async def test_entities_never_call_the_client(tmp_path) -> None:
 
         targets = {
             "async_poll": forbid("async_poll"),
+            "async_poll_private": forbid("async_poll_private"),
             "async_get": forbid("async_get"),
             "async_bulk_walk": forbid("async_bulk_walk"),
             "async_test_connection": forbid("async_test_connection"),
         }
         entities = [e for p in h.platforms.values() for e in p.entities.values()]
-        assert len(entities) == 221
+        assert len(entities) == 322
         with (
             patch.multiple(snmp_api.SnmpSwitchClient, **targets),
             patch.object(h.hass.loop, "create_datagram_endpoint", forbid("datagram")),
@@ -641,7 +647,8 @@ def test_counter_and_admin_values() -> None:
     assert device["uptime"].value_fn({"device": None}) is None
     assert device["poll_duration"].value_fn({"device": {"poll_duration_s": 0.5}}) == 0.5
     binary = {d.key: d for d in DEVICE_BINARY_SENSORS}
-    assert set(binary) == {"reachable"}  # contract 7.5: no other device binary
+    # contract 7.5 + 7.11 (1.55.0)
+    assert set(binary) == {"reachable", "storm", "loop_detected", "loop_protection"}
     assert binary["reachable"].value_fn({"reachable": True}) is True
     assert binary["reachable"].value_fn({"reachable": False}) is False
     assert binary["reachable"].value_fn({}) is False
