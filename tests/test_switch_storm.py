@@ -154,7 +154,7 @@ def test_unknown_window_length_counts_as_unknown() -> None:
 def test_unknown_breaks_the_on_streak() -> None:
     det = StormDetector()
     assert feed(det, [STORM, (None, None), STORM]) == []
-    assert active(det) is False
+    assert active(det) is None  # on, but only 30 s in a row: not decided
 
 
 def test_invalidate_makes_unknown_and_keeps_baseline() -> None:
@@ -168,7 +168,38 @@ def test_invalidate_makes_unknown_and_keeps_baseline() -> None:
     assert det.state(3)["thresholds"] == before
     # after a restart a storm needs its full 60 s again
     assert feed(det, [STORM]) == []
+    assert active(det) is None
     assert feed(det, [STORM]) == [(0, True)]
+
+
+def test_storm_through_a_restart_never_reads_as_over() -> None:
+    """Review 1: on -> invalidate -> two storm windows: never False."""
+    det = StormDetector()
+    assert feed(det, [STORM, STORM]) == [(1, True)]
+    det.invalidate()
+    seen = []
+    for _ in range(2):
+        feed(det, [STORM])
+        seen.append(active(det))
+    assert seen == [None, True]  # unknown, then decided again; never False
+    det.invalidate()
+    assert not det.undecided(3)  # unknown, no on streak
+    feed(det, [STORM])
+    assert det.undecided(3) and not det.undecided(99)
+    # the same with unknown windows instead of invalidate()
+    det = StormDetector()
+    feed(det, [STORM, STORM])
+    feed(det, [(None, None)] * 3)
+    assert active(det) is None
+    assert feed(det, [STORM]) == [] and active(det) is None
+    assert feed(det, [STORM]) == [(0, True)]
+
+
+def test_from_unknown_a_calm_or_middle_window_is_false() -> None:
+    for window in (QUIET, (700.0, 5.0)):
+        det = StormDetector()
+        assert feed(det, [window]) == []
+        assert active(det) is False
 
 
 def test_relative_rule_on_a_quiet_port() -> None:

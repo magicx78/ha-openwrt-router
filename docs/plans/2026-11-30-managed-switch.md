@@ -553,7 +553,7 @@ Schedule: a refresh runs the static/counter part exactly as in 7.3; then, only w
 ```python
 {
     # ... 7.3 ...
-    "storm_if_indexes": list[int] | None,   # ports (ifIndex) whose storm state is active; None while no port has a known state
+    "storm_if_indexes": list[int] | None,   # ports (ifIndex) whose storm state is active; None while no port is active and either no port has a known state or a port with an unknown state has an on streak running (a storm through a restart)
     "device": {
         # ... 7.3 ...
         "private_profile": str | None,   # "tplink_sg3424" or None

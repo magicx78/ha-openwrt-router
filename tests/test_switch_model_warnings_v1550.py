@@ -200,6 +200,30 @@ def test_storm_starts_reports_and_ends() -> None:
     assert port(snap, 2)["storm"]["active"] is None
 
 
+def test_device_storm_list_is_none_while_a_port_is_undecided() -> None:
+    """Review 1: one port on but not yet decided -> None, not []."""
+    model = model_with_static()
+    storm_series(model, [0, 5_000, 5_000])
+    assert model.snapshot()["storm_if_indexes"] == [2]
+    # the switch restarts (uptime 5 s); then the storm goes on
+    assert apply(model, 90.0, cpoll(90.0, {1: (0, 0), 2: (0, 0)}, uptime=5.0)).reboot
+    assert model.snapshot()["storm_if_indexes"] is None
+    out = apply(model, 120.0, cpoll(120.0, {1: (0, 0), 2: (150_000, 0)}, uptime=35.0))
+    assert not out.storm_started
+    snap = model.snapshot()
+    assert port(snap, 1)["storm"]["active"] is False
+    assert port(snap, 2)["storm"]["active"] is None  # on for 30 s: undecided
+    assert snap["storm_if_indexes"] is None  # not [] ("no storm")
+    out = apply(model, 150.0, cpoll(150.0, {1: (0, 0), 2: (300_000, 0)}, uptime=65.0))
+    assert out.storm_started
+    assert model.snapshot()["storm_if_indexes"] == [2]
+    # from a known "no storm", an undecided port keeps the list at []
+    model = model_with_static()
+    storm_series(model, [0, 0, 5_000])
+    assert port(model.snapshot(), 2)["storm"]["active"] is False
+    assert model.snapshot()["storm_if_indexes"] == []
+
+
 def test_storm_unknown_while_not_complete() -> None:
     model = model_with_static()
     storm_series(model, [0, 5])

@@ -25,6 +25,9 @@ decision F2: fixed in code, no options):
   reliable after 10 such windows.
 - A window with an unknown rate (either kind, or no window length) keeps
   the state for two windows; the third makes it ``None``.
+- From ``None`` (start-up, after ``invalidate()`` or unknown rates) a calm
+  or in-between window makes the state ``False``; an "on" window keeps it
+  ``None`` until the on streak decides (``True`` after 60 s).
 - ``invalidate()`` (switch restarted or unreachable) makes every state
   ``None`` and drops the streaks; the baselines stay.
 """
@@ -213,9 +216,9 @@ class StormDetector:
                 change = StormChange(
                     if_index, True, tuple(sorted(on_kinds)), dict(values), thresholds
                 )
-            elif state.active is None:
-                # Known again but not yet decided: no storm so far.
-                state.active = False
+            # Otherwise an unknown state stays unknown: the on condition holds
+            # but is not decided yet (a storm that ran on through a restart
+            # must not read as "over" for a window and then start again).
         else:
             state.on_s = 0.0
             state.on_since = None
@@ -239,6 +242,11 @@ class StormDetector:
         """Drop ports that are gone (their baseline too)."""
         for index in if_indexes:
             self._ports.pop(index, None)
+
+    def undecided(self, if_index: int) -> bool:
+        """Unknown state with an on streak running (a storm may be going on)."""
+        state = self._ports.get(if_index)
+        return state is not None and state.active is None and state.on_s > 0.0
 
     def state(self, if_index: int) -> dict[str, Any]:
         """The ``storm`` dict of a port in the snapshot (contract 7.11)."""

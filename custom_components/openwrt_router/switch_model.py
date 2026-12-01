@@ -781,12 +781,19 @@ class SwitchModel:
             if t is not None
         ]
         uptime = counter.uptime_ticks if counter is not None else None
+        # A port in a storm makes the list. Without one the list is None
+        # while no port has a known state, or while a port with an unknown
+        # state has an on streak running: a storm that runs on through a
+        # restart must not read as "no storm" for a window (review 1).
         storm_states = [p["storm"]["active"] for p in ports]
-        storm_if_indexes = (
-            [p["if_index"] for p in ports if p["storm"]["active"] is True]
-            if any(s is not None for s in storm_states)
-            else None
-        )
+        storm_if_indexes: list[int] | None = [
+            p["if_index"] for p in ports if p["storm"]["active"] is True
+        ]
+        if not storm_if_indexes and (
+            all(s is None for s in storm_states)
+            or any(self._storm.undecided(p["if_index"]) for p in ports)
+        ):
+            storm_if_indexes = None
         return {
             "entry_id": self._entry_id,
             "host": self._host,

@@ -134,6 +134,26 @@ async def test_storm_event_started_and_ended(tmp_path) -> None:
         assert _value(h, h.device_uid("storm")) == "off"
 
 
+async def test_storm_through_a_switch_restart_is_one_storm(tmp_path) -> None:
+    """Review 1: on -> restart -> storm windows: no "ended", no 2nd "started"."""
+    async with switch_hass(tmp_path) as h:
+        events = _events(h.hass)
+        seen: list[str] = []
+        for _ in range(3):
+            await _window(h, bcast=2000 * 30)
+        assert [e["type"] for e in events] == ["started"]
+        h.uptime = 100 * 60  # the switch restarted a minute ago
+        await _window(h, bcast=2000 * 30)
+        seen.append(_value(h, h.device_uid("storm")))
+        for _ in range(3):
+            await _window(h, bcast=2000 * 30)
+            seen.append(_value(h, h.device_uid("storm")))
+        assert [e["type"] for e in events] == ["started"]
+        assert "off" not in seen
+        assert seen[0] == "unknown"  # the restart was seen
+        assert seen[-1] == "on"
+
+
 async def test_storm_start_reads_the_loop_state_at_once(tmp_path) -> None:
     loop_col = f"{LD_PORT_ENTRY}.5"
     async with switch_hass(tmp_path) as h:
