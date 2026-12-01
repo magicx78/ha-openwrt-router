@@ -55,6 +55,31 @@ gap is a true average (unless the window exceeds 900 s), a 32-bit delta only
 when the gap is provably below one wrap, and a reboot during the gap is
 caught by the sysUpTime check.
 
+Private polls (1.55.0, contract 7.11)
+-------------------------------------
+Only for a switch with a private profile (``SwitchModel.private_profile``).
+Two kinds: ``loop_state`` every 120 s (and at once when a storm starts, at
+most once per 60 s, unless the kind is backing off) and ``protection``
+every 600 s. A refresh runs at most ONE due kind (``loop_state`` first),
+only after its public part succeeded, never in the first successful
+refresh, and only while at least ``PRIVATE_MIN_REMAINING_S`` of the
+``POLL_DEADLINE_S`` are left; a private poll has its own deadline of
+``PRIVATE_DEADLINE_S``.
+
+A failed private poll never makes the switch unreachable and never raises
+``UpdateFailed``: the kind's values become ``None`` (status "failed") and
+it backs off (2 x its interval, doubling, at most 60 min); one INFO line on
+the first failure, one on recovery. A switch without the private objects
+turns the kind "unsupported" until the entry is reloaded.
+
+Crash guard (old firmware may restart on an unusual walk): a kind whose
+private poll FAILED is a suspect until the next counter poll reaches the
+switch. When that counter poll finds a restart, the kind is "suspended"
+until the entry is reloaded (Repairs issue R3, ``switch_alerts``); any
+other answer clears the suspicion. A time window after the poll's start
+would not do: ``loop_state`` runs every 120 s, so nearly every unrelated
+restart (power cut) would fall inside such a window.
+
 The runtime data of a switch entry will carry this coordinator under the
 attribute ``switch_coordinator`` (``RUNTIME_ATTR``), never ``coordinator``,
 so the routers' fleet loops skip switch entries (contract 7.5). Wiring it
@@ -76,7 +101,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .snmp_api import SnmpError, SnmpSwitchClient, SnmpTimeoutError
+from .snmp_api import (
+    PRIVATE_LOOP_STATE,
+    PRIVATE_PAUSE_S,
+    PRIVATE_PROTECTION,
+    SnmpError,
+    SnmpSwitchClient,
+    SnmpTimeoutError,
+)
 from .switch_model import SwitchModel
 
 _LOGGER = logging.getLogger(__name__)
@@ -100,6 +132,17 @@ STATIC_INTERVAL_S: Final = 600.0
 EXTRA_STATIC_MIN_GAP_S: Final = STATIC_INTERVAL_S
 POLL_DEADLINE_S: Final = 45.0
 _MASK: Final = "***"
+
+# Private polls (1.55.0): order = priority within one refresh.
+PRIVATE_ORDER: Final = (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION)
+PRIVATE_INTERVALS_S: Final[dict[str, float]] = {
+    PRIVATE_LOOP_STATE: 120.0,
+    PRIVATE_PROTECTION: 600.0,
+}
+PRIVATE_DEADLINE_S: Final = 10.0
+PRIVATE_MIN_REMAINING_S: Final = 15.0
+PRIVATE_MAX_BACKOFF_S: Final = 3600.0
+STORM_LOOP_MIN_GAP_S: Final = 60.0
 
 
 class _Masked:
@@ -138,6 +181,7 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         retries: int = 1,
         monotonic: Callable[[], float] = time.monotonic,
         utcnow: Callable[[], datetime] = dt_util.utcnow,
+        private_pause: float = PRIVATE_PAUSE_S,
     ) -> None:
         """Build from a config entry, or from explicit values (tests).
 
@@ -157,7 +201,12 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         # Raises ValueError/TypeError for a bad host, port or community.
         self._client = SnmpSwitchClient(
-            host, port, secret, timeout=timeout, retries=retries
+            host,
+            port,
+            secret,
+            timeout=timeout,
+            retries=retries,
+            private_pause=private_pause,
         )
         self.__community = _Masked(secret)  # only used to mask error texts
         self._target = f"{host}:{port}"
@@ -177,6 +226,13 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._poll_lock = asyncio.Lock()
         self._last_error: str | None = None
         self._cap_logged = False
+        # private polls
+        self._good_refreshes = 0
+        self._private_next: dict[str, float | None] = dict.fromkeys(PRIVATE_ORDER)
+        self._private_backoff: dict[str, float] = dict.fromkeys(PRIVATE_ORDER, 0.0)
+        self._crash_suspect: dict[str, bool] = dict.fromkeys(PRIVATE_ORDER, False)
+        self._private_off: dict[str, str | None] = dict.fromkeys(PRIVATE_ORDER)
+        self._storm_loop_at: float | None = None
 
     def __repr__(self) -> str:
         return f"SwitchCoordinator({self._target})"
@@ -217,11 +273,15 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_poll_cycle(self) -> str | None:
         """Run the polls of one refresh; return an error text or None."""
         error: str | None = None
+        cycle_start = self._monotonic()
+        storm_started = False
         try:
             async with asyncio.timeout(POLL_DEADLINE_S):
                 if self._static_due():
                     await self._async_static_poll()
                 outcome = await self._async_counter_poll()
+                storm_started = bool(getattr(outcome, "storm_started", False))
+                self._crash_guard(reboot=outcome.reboot)
                 if outcome.reboot:
                     _LOGGER.debug("Switch %s: restarted, static poll now", self._target)
                     self._next_static_at = None  # stays due if this one fails
@@ -256,7 +316,115 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return error
         self._last_error = None
         self._apply_interval_cap()
+        self._good_refreshes += 1
+        await self._async_private_step(cycle_start, storm_started=storm_started)
         return None
+
+    # -- private polls -------------------------------------------------------
+
+    def _private_kind_due(self, kind: str, now: float) -> bool:
+        if self._private_off[kind] is not None:
+            return False
+        due = self._private_next[kind]
+        return due is None or now >= due
+
+    async def _async_private_step(
+        self, cycle_start: float, *, storm_started: bool
+    ) -> None:
+        """Run at most one due private kind (see module docstring)."""
+        if self._model.private_profile is None or self._good_refreshes < 2:
+            return
+        now = self._monotonic()
+        if (
+            storm_started
+            and self._private_off[PRIVATE_LOOP_STATE] is None
+            and self._private_backoff[PRIVATE_LOOP_STATE] == 0.0
+            and (
+                self._storm_loop_at is None
+                or now - self._storm_loop_at >= STORM_LOOP_MIN_GAP_S
+            )
+        ):
+            _LOGGER.debug("Switch %s: storm started, loop state now", self._target)
+            self._storm_loop_at = now
+            self._private_next[PRIVATE_LOOP_STATE] = now
+        if POLL_DEADLINE_S - (now - cycle_start) < PRIVATE_MIN_REMAINING_S:
+            _LOGGER.debug("Switch %s: no time left for a private poll", self._target)
+            return
+        for kind in PRIVATE_ORDER:
+            if self._private_kind_due(kind, now):
+                await self._async_private_poll(kind)
+                return
+
+    async def _async_private_poll(self, kind: str) -> None:
+        error: str | None = None
+        result: Any = None
+        try:
+            async with asyncio.timeout(PRIVATE_DEADLINE_S):
+                result = await self._client.async_poll_private(kind)
+        except SnmpError as err:
+            error = f"{type(err).__name__}: {self._mask(str(err))}"
+        except TimeoutError:
+            error = f"took longer than {PRIVATE_DEADLINE_S:g} s"
+        except Exception as err:  # noqa: BLE001 - never leak a library text
+            error = f"unexpected {type(err).__name__}"
+        now = self._monotonic()
+        if error is None:
+            try:
+                self._model.apply_private(kind, result, mono=now, wall=self._utcnow())
+            except Exception:  # the pure model never sees the community
+                _LOGGER.debug("Switch %s: model failed", self._target, exc_info=True)
+                self._private_failed(kind, now, "unexpected model error")
+                self._crash_suspect[kind] = False  # the switch did answer
+                return
+        if error is not None:
+            self._private_failed(kind, now, error)
+            return
+        if getattr(result, "supported", None) is not True:
+            self._private_off[kind] = "unsupported"
+            _LOGGER.info(
+                "Switch %s does not answer the private %s objects; "
+                "not asked again until the entry is reloaded",
+                self._target,
+                kind,
+            )
+            return
+        if self._private_backoff[kind]:
+            _LOGGER.info("Switch %s: private %s poll works again", self._target, kind)
+        self._private_backoff[kind] = 0.0
+        self._private_next[kind] = now + PRIVATE_INTERVALS_S[kind]
+
+    def _private_failed(self, kind: str, now: float, error: str) -> None:
+        backoff = self._private_backoff[kind]
+        if backoff == 0.0:
+            _LOGGER.info(
+                "Switch %s: private %s poll failed (%s); trying again later",
+                self._target,
+                kind,
+                error,
+            )
+            backoff = 2 * PRIVATE_INTERVALS_S[kind]
+        else:
+            backoff = min(2 * backoff, PRIVATE_MAX_BACKOFF_S)
+        self._private_backoff[kind] = backoff
+        self._private_next[kind] = now + backoff
+        self._crash_suspect[kind] = True
+        self._model.set_private_status(kind, "failed")
+
+    def _crash_guard(self, *, reboot: bool) -> None:
+        """A counter poll reached the switch: judge the suspects (docstring)."""
+        for kind in PRIVATE_ORDER:
+            suspect = self._crash_suspect[kind]
+            self._crash_suspect[kind] = False
+            if not (reboot and suspect) or self._private_off[kind] is not None:
+                continue
+            self._private_off[kind] = "suspended"
+            self._model.set_private_status(kind, "suspended")
+            _LOGGER.warning(
+                "Switch %s restarted after a failed private %s poll; that poll "
+                "is off until the entry is reloaded",
+                self._target,
+                kind,
+            )
 
     def _static_due(self) -> bool:
         return self._next_static_at is None or self._monotonic() >= self._next_static_at

@@ -232,7 +232,9 @@ async def switch_hass(
     harness = SwitchHass(hass=hass, entry=entry, kit=kit, clock=clock)
 
     def make_coordinator(h: Any, e: Any) -> sc.SwitchCoordinator:
-        return sc.SwitchCoordinator(h, e, timeout=0.3, retries=0, monotonic=clock)
+        return sc.SwitchCoordinator(
+            h, e, timeout=0.3, retries=0, monotonic=clock, private_pause=0.0
+        )
 
     async def forward(target: ConfigEntry, platforms: list[Any]) -> None:
         for platform in platforms:
