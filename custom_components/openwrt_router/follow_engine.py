@@ -669,6 +669,56 @@ class FollowController:
         if self._issues.pop(master_id, None) is not None:
             async_clear_issue(self.hass, follow_issue_id(master_id))
 
+    def diagnostics(self, entry_id: str) -> dict[str, Any]:
+        """Counts for the diagnostics download (P4).
+
+        Role, the stored choice as counts, results and catch-ups as counts.
+        No SSID, no router title and no other entry_id.
+        """
+        cfg = self._config_of(entry_id)
+        groups = self.groups()
+        if groups.is_master(entry_id):
+            role = "master"
+        elif entry_id in groups.master_of:
+            role = "follower"
+        else:
+            role = "none"
+        out: dict[str, Any] = {
+            "loaded": True,
+            "registered": entry_id in self._routers,
+            "role": role,
+            "option_enabled": cfg.enabled,
+            "catch_up": cfg.catch_up,
+            "followers_chosen": len(cfg.followers),
+            "networks_chosen": len(cfg.networks),
+        }
+        if role == "master":
+            out |= {
+                "followers_effective": len(groups.followers[entry_id]),
+                "followers_dropped": dict(
+                    Counter(why for mid, _, why in groups.dropped if mid == entry_id)
+                ),
+                "networks_effective": len(self._networks(entry_id, cfg)),
+                "results": dict(
+                    Counter(
+                        r.value for k, r in self._results.items() if k[0] == entry_id
+                    )
+                ),
+                "pending_catch_up": sum(1 for k in self._pending if k[0] == entry_id),
+                "queued": len(self._queues.get(entry_id, {})),
+                "issue_open": entry_id in self._issues,
+            }
+        elif role == "follower":
+            out |= {
+                "results": dict(
+                    Counter(
+                        r.value for k, r in self._results.items() if k[1] == entry_id
+                    )
+                ),
+                "pending_catch_up": sum(1 for k in self._pending if k[1] == entry_id),
+            }
+        return out
+
     def attributes(
         self, entry_id: str, ssid: str, band: str, enabled: bool | None
     ) -> dict[str, Any]:

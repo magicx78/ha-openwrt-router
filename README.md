@@ -42,6 +42,7 @@
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients (nur als Pseudonym), Verlauf und Auffälligkeiten. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
+| 👑 **Master-Router** | Optional schalten gewählte Router ein WLAN-Netz (etwa das Gast-WLAN) mit, wenn du es am Master schaltest (ab 1.55.0). |
 
 Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigungen und der Einrichtung ab.
 
@@ -137,6 +138,18 @@ Bindet einen verwalteten Switch ein, der SNMP v2c beantwortet (entwickelt am TP-
 - **Grenzen:** nur lesend und nur SNMP v2c (kein v3). Der TL-SG3424 kennt **kein LLDP** und liefert über die Standard-MIBs **keine MAC-Tabelle** (seine private Tabelle wird noch nicht ausgewertet); welcher Router an welchem Port steckt, kann er nicht melden, deshalb wird die **Port-Belegung manuell in den Optionen** eingetragen. Noch nicht am echten Switch in einer echten Home-Assistant-Instanz abgenommen.
 
 ➡️ [Zum verwalteten Switch](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/managed-switch.md)
+
+### 👑 Master-Router (ab 1.55.0)
+
+Ein Router wird zum **Master**: Schaltest du an ihm ein ausgewähltes WLAN-Netz (zum Beispiel das Gast-WLAN) ein oder aus, schalten die gewählten anderen Router dasselbe Netz mit. Du bedienst weiter den gewohnten WLAN-Schalter am Master; es entsteht keine neue Entität.
+
+- **Einschalten** in den Optionen des Routers: „Master für andere Router“ (`follow_master_enabled`, standardmäßig aus). Ein zweiter Schritt fragt die **folgenden Router** und die **Netze** (Gastnetze vorausgewählt), ob offline gewesene Router **nachgezogen** werden und ob die Folger **jetzt einmal angeglichen** werden sollen.
+- **Welches Netz:** erkannt an der SSID, bandgenau, wo der Master das Band auch hat, sonst auf allen Bändern des Folgers. Geschaltet werden nur Access-Point-Netze. Ein Netz, das irgendein Router als **Uplink** nutzt, ist nicht wählbar, damit sich kein Router selbst aussperrt.
+- **Wie geschaltet wird:** nacheinander mit etwa 5 s Pause, über denselben Weg wie ein Klick am Schalter des Folgers (mit Sperre bei laufender Reparatur und Audit-Eintrag). Auch eine Änderung direkt am Master (zum Beispiel in LuCI) wird beim nächsten Abruf weitergegeben.
+- **Wenn etwas nicht klappt:** Das Attribut `follow` am WLAN-Schalter des Masters zeigt je Folger den Stand (`in_sync`, `differs`, `not_present`, `offline`, `not_switchable`, `refused_busy`, `failed`). Ist ein Folger offline, gesperrt oder fehlgeschlagen, erscheint ein Reparaturhinweis, der von selbst verschwindet. Ein Folger, der offline war, wird bei seiner Rückkehr nachgezogen (Änderungen bis 24 h alt). Schaltest du einen Folger von Hand, bleibt das so (`differs`), ohne Hinweis.
+- **Regeln:** Jeder Router folgt höchstens einem Master, ein Master folgt nie einem anderen (keine Ketten); mehrere Master in einer Flotte sind möglich.
+- **Ohne dieses Feature:** Eine HA-**Schaltergruppe** (Helfer „Gruppe“ → „Schalter“) aus den Gast-WLAN-Schaltern aller Router schaltet ebenfalls alle gemeinsam. Sie musst du aber bei neuen Routern selbst pflegen, sie gibt Änderungen direkt am Router nicht weiter, zieht keine Router nach, die offline waren, und zeigt nicht, welcher Router gescheitert ist.
+- **Grenzen:** noch nicht an echten Routern und nicht in einer echten Home-Assistant-Instanz geprüft. Jedes Schalten startet das Netz des Folgers neu, seine Clients verlieren kurz die Verbindung.
 
 ## `03 /` Installation
 

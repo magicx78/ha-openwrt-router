@@ -2,11 +2,11 @@
 
 ## Status
 
-- **Stand:** 2026-12-01 · **Phase:** Entwurf (zur Freigabe, offene Fragen siehe unten)
-- **Branch/PR:** `docs/master-router-plan` (nur Plan, nicht committet) · Umsetzung später in `feature/master-router-*` · Basis: v1.54.0 (`origin/main` @ 810654e)
-- **Erledigt:** — · **Offen:** P1–P5
-- **Blocker:** Umsetzung erst, wenn das parallel laufende Paket „Switch-Warnungen" gemergt ist (teilt sich `strings.json`, `translations/*.json`, evtl. `issues.py`). Offene Fragen F1–F8 brauchen eine Antwort.
-- **Nächster Schritt:** Nutzer beantwortet F1–F8 → Plan freigeben → P1 auf aktuellem `origin/main`.
+- **Stand:** 2026-12-01 · **Phase:** P1–P4 erledigt, PR offen
+- **Branch/PR:** `feature/master-router` (ein PR für P1–P4) · Basis: `origin/main` @ 6193430 (mit „Switch-Warnungen", PR #101)
+- **Erledigt:** P1 (reine Logik), P2 (Engine, Hook, Verdrahtung), P3 (Options-Dialog, Texte en/de), P4 (Diagnose, README, CHANGELOG unter „Unreleased") · **Offen:** P5 (Hardware-Probe, nur mit Freigabe) und die Versionsnummer 1.55.0 (Release-PR macht der Master)
+- **Blocker:** keine. F1–F10 entschieden (Nutzer); zwei Folgefragen am 2026-12-01 vom Master entschieden: Abweichung von Hand am Folger nur als Attribut `differs`, kein Reparaturhinweis; Bestätigungsfenster bleibt 300 s, Prüfung in P5.
+- **Nächster Schritt:** Review und Merge des PR; danach P5 nur mit ausdrücklicher Freigabe der Schaltprobe.
 
 ## Wunsch des Nutzers (wörtlich)
 
@@ -441,3 +441,5 @@ Begründung: siehe Bewertungstabelle; (c) macht „Gast aus" überall aus und sc
 ## Prüfprotokoll
 
 - 2026-12-01 `docs/master-router-plan` @ 810654e – nur Code gelesen; keine Tests, keine Hardware, kein HA.
+- 2026-12-01 `feature/master-router` (P1+P2 @ 810654e) – ruff grün; volle Suite py3.13 und py3.14: 12900 passed, 2 skipped, 2 xfailed (vorher 12834); v1492/v1494 unverändert grün. Keine Hardware, kein HA.
+- 2026-12-01 `feature/master-router` (P1–P4, rebased auf 6193430) – Tests 1–6 vorhanden (`test_follow_model`, `test_follow_engine`, `test_follow_options`, `test_follow_ids_v155`, `test_follow_calls_v155`, `test_follow_diagnostics`); Ergebnisse der vollen Suite im PR. Keine Hardware, kein HA.

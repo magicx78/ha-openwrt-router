@@ -812,3 +812,41 @@ def _switch_diagnostics(entry: Any) -> dict[str, Any]:
 
 
 # --- end managed SNMP switch
+
+
+# --- Master router (plan 2026-12-01, package P4) ---
+# One more block ("follow") for a router entry: its role (master, follower,
+# none) and counts only: chosen and effective followers and networks, results
+# and catch-ups by kind, the repair issue. No SSID, no router title, no other
+# entry_id; redacted like the other blocks. Without a controller (no router
+# loaded) only {"loaded": False}. A failure here never fails the download.
+_async_get_config_entry_diagnostics_heal = async_get_config_entry_diagnostics
+
+
+def _follow_summary(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
+    """Master router counts of one router entry; never fails."""
+    try:
+        from .follow_engine import async_get_follow_controller
+
+        controller = async_get_follow_controller(hass)
+        if controller is None:
+            return {"loaded": False}
+        return _redact(controller.diagnostics(entry_id))
+    except Exception as err:  # noqa: BLE001 - the download must not fail
+        _LOGGER.debug("Master router diagnostics failed: %s", type(err).__name__)
+        return {"loaded": False, "error": True}
+
+
+@_sec_wraps(_async_get_config_entry_diagnostics_heal)
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant,
+    entry: OpenWrtConfigEntry,
+) -> dict[str, Any]:
+    """Diagnostics of the entry plus the master router block (routers only)."""
+    diagnostics = await _async_get_config_entry_diagnostics_heal(hass, entry)
+    if not is_switch_entry(entry):
+        diagnostics["follow"] = _follow_summary(hass, entry.entry_id)
+    return diagnostics
+
+
+# --- end master router

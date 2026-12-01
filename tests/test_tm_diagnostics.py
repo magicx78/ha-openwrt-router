@@ -234,7 +234,8 @@ async def test_a_failure_never_fails_the_download_and_logs_the_type_only(
 
 def test_self_healing_wraps_the_time_machine_block_of_the_download() -> None:
     # 1.53.0: the Self-Healing block wraps the Time Machine block once more
-    wrapped = diagnostics.async_get_config_entry_diagnostics
+    # (1.55.0: the master router block wraps the Self-Healing one in turn)
+    wrapped = diagnostics._async_get_config_entry_diagnostics_heal
     time_machine = diagnostics._async_get_config_entry_diagnostics_tm
     assert wrapped.__wrapped__ is time_machine
     assert (
