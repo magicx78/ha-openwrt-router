@@ -1158,5 +1158,10 @@ FOLLOW_FOLLOWER_TIMEOUT_S = 45.0
 # A follower that was offline is caught up on its first good poll, but only
 # with a command at most this old (F3).
 FOLLOW_CATCH_UP_MAX_AGE_S = 24 * 3600
+# After HA switched a master network, master polls that still show the old
+# state (read before the write) are ignored this long; a poll with the new
+# state confirms the command. Never confirmed: the poll state becomes the
+# new base, nothing is passed on.
+FOLLOW_CONFIRM_WINDOW_S = 300.0
 ISSUE_FOLLOW_OUT_OF_SYNC = "follow_out_of_sync"
 # --- end master router ---
