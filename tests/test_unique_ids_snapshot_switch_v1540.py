@@ -25,10 +25,20 @@ section 3 (``docs/plans/2026-11-30-managed-switch.md``):
 
 Not covered: switches whose ifIndexes differ (their ids differ by design),
 ports added later (``test_switch_entities``).
+
+1.55.0 (switch warnings, contract 7.11): ``EXPECTED`` stays frozen (its
+sha256 is pinned); ``ADDED_V1550`` lists the 101 new ids beside it (3
+enabled): per device the binary_sensors ``storm``, ``loop_detected``,
+``loop_protection`` (on) and the sensors ``stp_mode``,
+``stp_topology_changes`` (off); per port the binary_sensors ``storm``,
+``loop`` and the sensors ``in_bcast_rate``, ``in_mcast_rate`` (off). 322 in
+all, 78 enabled. The old ids keep their order of creation.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -272,6 +282,121 @@ EXPECTED: dict[str, dict[str, bool]] = {
 }
 
 
+# sha256 of json.dumps(EXPECTED) as released in 1.54.0 (do not regenerate)
+EXPECTED_V1540_SHA256 = (
+    "c00bc109be60b000724a5f68ec599f031cc78ec886d5c423866df201254931fa"
+)
+
+# 1.55.0 (contract 7.11): added next to the frozen 221, never instead.
+ADDED_V1550: dict[str, dict[str, bool]] = {
+    "binary_sensor": {
+        "{entry}_switch_storm": True,
+        "{entry}_switch_loop_detected": True,
+        "{entry}_switch_loop_protection": True,
+        "{entry}_swport_1_storm": False,
+        "{entry}_swport_1_loop": False,
+        "{entry}_swport_2_storm": False,
+        "{entry}_swport_2_loop": False,
+        "{entry}_swport_3_storm": False,
+        "{entry}_swport_3_loop": False,
+        "{entry}_swport_4_storm": False,
+        "{entry}_swport_4_loop": False,
+        "{entry}_swport_5_storm": False,
+        "{entry}_swport_5_loop": False,
+        "{entry}_swport_6_storm": False,
+        "{entry}_swport_6_loop": False,
+        "{entry}_swport_7_storm": False,
+        "{entry}_swport_7_loop": False,
+        "{entry}_swport_8_storm": False,
+        "{entry}_swport_8_loop": False,
+        "{entry}_swport_9_storm": False,
+        "{entry}_swport_9_loop": False,
+        "{entry}_swport_10_storm": False,
+        "{entry}_swport_10_loop": False,
+        "{entry}_swport_11_storm": False,
+        "{entry}_swport_11_loop": False,
+        "{entry}_swport_12_storm": False,
+        "{entry}_swport_12_loop": False,
+        "{entry}_swport_13_storm": False,
+        "{entry}_swport_13_loop": False,
+        "{entry}_swport_14_storm": False,
+        "{entry}_swport_14_loop": False,
+        "{entry}_swport_15_storm": False,
+        "{entry}_swport_15_loop": False,
+        "{entry}_swport_16_storm": False,
+        "{entry}_swport_16_loop": False,
+        "{entry}_swport_17_storm": False,
+        "{entry}_swport_17_loop": False,
+        "{entry}_swport_18_storm": False,
+        "{entry}_swport_18_loop": False,
+        "{entry}_swport_19_storm": False,
+        "{entry}_swport_19_loop": False,
+        "{entry}_swport_20_storm": False,
+        "{entry}_swport_20_loop": False,
+        "{entry}_swport_21_storm": False,
+        "{entry}_swport_21_loop": False,
+        "{entry}_swport_22_storm": False,
+        "{entry}_swport_22_loop": False,
+        "{entry}_swport_23_storm": False,
+        "{entry}_swport_23_loop": False,
+        "{entry}_swport_24_storm": False,
+        "{entry}_swport_24_loop": False,
+    },
+    "sensor": {
+        "{entry}_switch_stp_mode": False,
+        "{entry}_switch_stp_topology_changes": False,
+        "{entry}_swport_1_in_bcast_rate": False,
+        "{entry}_swport_1_in_mcast_rate": False,
+        "{entry}_swport_2_in_bcast_rate": False,
+        "{entry}_swport_2_in_mcast_rate": False,
+        "{entry}_swport_3_in_bcast_rate": False,
+        "{entry}_swport_3_in_mcast_rate": False,
+        "{entry}_swport_4_in_bcast_rate": False,
+        "{entry}_swport_4_in_mcast_rate": False,
+        "{entry}_swport_5_in_bcast_rate": False,
+        "{entry}_swport_5_in_mcast_rate": False,
+        "{entry}_swport_6_in_bcast_rate": False,
+        "{entry}_swport_6_in_mcast_rate": False,
+        "{entry}_swport_7_in_bcast_rate": False,
+        "{entry}_swport_7_in_mcast_rate": False,
+        "{entry}_swport_8_in_bcast_rate": False,
+        "{entry}_swport_8_in_mcast_rate": False,
+        "{entry}_swport_9_in_bcast_rate": False,
+        "{entry}_swport_9_in_mcast_rate": False,
+        "{entry}_swport_10_in_bcast_rate": False,
+        "{entry}_swport_10_in_mcast_rate": False,
+        "{entry}_swport_11_in_bcast_rate": False,
+        "{entry}_swport_11_in_mcast_rate": False,
+        "{entry}_swport_12_in_bcast_rate": False,
+        "{entry}_swport_12_in_mcast_rate": False,
+        "{entry}_swport_13_in_bcast_rate": False,
+        "{entry}_swport_13_in_mcast_rate": False,
+        "{entry}_swport_14_in_bcast_rate": False,
+        "{entry}_swport_14_in_mcast_rate": False,
+        "{entry}_swport_15_in_bcast_rate": False,
+        "{entry}_swport_15_in_mcast_rate": False,
+        "{entry}_swport_16_in_bcast_rate": False,
+        "{entry}_swport_16_in_mcast_rate": False,
+        "{entry}_swport_17_in_bcast_rate": False,
+        "{entry}_swport_17_in_mcast_rate": False,
+        "{entry}_swport_18_in_bcast_rate": False,
+        "{entry}_swport_18_in_mcast_rate": False,
+        "{entry}_swport_19_in_bcast_rate": False,
+        "{entry}_swport_19_in_mcast_rate": False,
+        "{entry}_swport_20_in_bcast_rate": False,
+        "{entry}_swport_20_in_mcast_rate": False,
+        "{entry}_swport_21_in_bcast_rate": False,
+        "{entry}_swport_21_in_mcast_rate": False,
+        "{entry}_swport_22_in_bcast_rate": False,
+        "{entry}_swport_22_in_mcast_rate": False,
+        "{entry}_swport_23_in_bcast_rate": False,
+        "{entry}_swport_23_in_mcast_rate": False,
+        "{entry}_swport_24_in_bcast_rate": False,
+        "{entry}_swport_24_in_mcast_rate": False,
+    },
+}
+
+
 def _found(h: Any) -> dict[str, dict[str, bool]]:
     found: dict[str, dict[str, bool]] = {}
     for reg in h.entities.entities.values():
@@ -283,16 +408,52 @@ def _found(h: Any) -> dict[str, dict[str, bool]]:
     return found
 
 
+def _union() -> dict[str, dict[str, bool]]:
+    return {
+        p: {**EXPECTED.get(p, {}), **ADDED_V1550.get(p, {})}
+        for p in {*EXPECTED, *ADDED_V1550}
+    }
+
+
+def test_frozen_v1540_list_is_byte_identical() -> None:
+    """EXPECTED is the 1.54.0 list as released; 1.55.0 only adds beside it."""
+    digest = hashlib.sha256(json.dumps(EXPECTED).encode()).hexdigest()
+    assert digest == EXPECTED_V1540_SHA256
+    assert not {u for v in EXPECTED.values() for u in v} & {
+        u for v in ADDED_V1550.values() for u in v
+    }
+    added = [uid for ids in ADDED_V1550.values() for uid in ids]
+    assert len(added) == len(set(added)) == 101
+    assert sum(on for ids in ADDED_V1550.values() for on in ids.values()) == 3
+
+
 async def test_switch_unique_ids_and_defaults_are_unchanged(tmp_path) -> None:
     async with switch_hass(tmp_path) as h:
         found = _found(h)
-        # same ids, same defaults, same order of creation
-        assert {p: list(v.items()) for p, v in found.items()} == {
-            p: list(v.items()) for p, v in EXPECTED.items()
-        }
+    # every id of 1.54.0 with its default, in the same order of creation ...
+    for platform, old in EXPECTED.items():
+        new_order = [u for u in found.get(platform, {}) if u in old]
+        assert new_order == list(old), platform
+        assert {u: found[platform][u] for u in old} == old
+    # ... and exactly the ids of 1.55.0 beside them
+    assert found == _union()
     ids = [uid for ids in EXPECTED.values() for uid in ids]
     assert len(ids) == len(set(ids)) == 221
     assert sum(on for ids in EXPECTED.values() for on in ids.values()) == 75
+    assert sum(len(v) for v in found.values()) == 322
+    assert sum(on for ids in found.values() for on in ids.values()) == 78
+
+
+async def test_switch_without_private_mib_has_no_profile_entities(tmp_path) -> None:
+    """Profile entities come from sysObjectID, not from a first private read:
+    the same 322 ids also when the switch does not answer the private MIB."""
+    async with switch_hass(tmp_path, variant="tl_sg3424") as h:
+        found = _found(h)
+    assert {u for v in found.values() for u in v} >= {
+        "{entry}_switch_storm",
+        "{entry}_switch_loop_detected",
+        "{entry}_swport_1_loop",
+    }
 
 
 async def test_router_unique_ids_unchanged_with_a_loaded_switch(tmp_path) -> None:
@@ -324,4 +485,4 @@ async def test_router_unique_ids_unchanged_with_a_loaded_switch(tmp_path) -> Non
         assert found == ROUTER_EXPECTED
         assert sum(len(v) for v in found.values()) == 109
         # and the switch's own ids are untouched by the router setup
-        assert _found(h) == EXPECTED
+        assert _found(h) == _union()

@@ -71,6 +71,7 @@ def make(
         entry_id="switch-entry",
         timeout=kwargs.pop("timeout", 0.5),
         retries=kwargs.pop("retries", 0),
+        private_pause=kwargs.pop("private_pause", 0.0),
         monotonic=clock or FakeClock(),
         utcnow=lambda: datetime(2026, 11, 30, 12, 0, tzinfo=UTC),
         **kwargs,

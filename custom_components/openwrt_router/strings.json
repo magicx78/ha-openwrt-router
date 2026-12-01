@@ -250,6 +250,21 @@
       },
       "switch_port_link": {
         "name": "Port {port} link"
+      },
+      "switch_port_storm": {
+        "name": "Port {port} broadcast storm"
+      },
+      "switch_port_loop": {
+        "name": "Port {port} loop"
+      },
+      "switch_storm": {
+        "name": "Broadcast storm"
+      },
+      "switch_loop_detected": {
+        "name": "Loop detected"
+      },
+      "switch_loop_protection": {
+        "name": "Loop protection"
       }
     },
     "sensor": {
@@ -620,6 +635,24 @@
           "down": "Disabled",
           "testing": "Testing"
         }
+      },
+      "switch_port_in_bcast_rate": {
+        "name": "Port {port} broadcast in"
+      },
+      "switch_port_in_mcast_rate": {
+        "name": "Port {port} multicast in"
+      },
+      "switch_stp_mode": {
+        "name": "Spanning tree",
+        "state": {
+          "off": "Off",
+          "stp": "STP",
+          "rstp": "RSTP",
+          "mstp": "MSTP"
+        }
+      },
+      "switch_stp_topology_changes": {
+        "name": "Spanning tree topology changes"
       }
     },
     "switch": {
@@ -718,6 +751,18 @@
     "switch_ports_renumbered": {
       "title": "Switch {switch}: ports report other names",
       "description": "The switch {switch} reports other port names for the interface numbers (ifIndex) {if_indexes} than when they were first seen. This can happen after a firmware update or a module change.\n\nThe integration does not move any data: the values stay at their interface number, and the entities of these ports are unavailable for now, because their data may now belong to another port.\n\nCheck the port names on the switch. This message disappears automatically when the names match again. If the new numbering stays, remove the switch entry and add it again."
+    },
+    "switch_no_loop_protection": {
+      "title": "Switch {switch} has no loop protection",
+      "description": "The switch {switch} reports neither loopback detection on any port nor spanning tree. A cable plugged in at both ends of the same network (a loop) would then flood the whole network with broadcasts until it is pulled.\n\nTurn on loopback detection on the ports where devices or other switches are plugged in, or turn on spanning tree. Storm control limits the damage in addition, but it does not stop a loop.\n\nThis message disappears automatically when the switch reports a loop protection."
+    },
+    "switch_loop_detected": {
+      "title": "Switch {switch} reports a loop",
+      "description": "The loopback detection of the switch {switch} reports a loop on port(s) {ports}. Blocked by the switch (port based): {blocked_ports}. The other ports are only reported (alert mode).\n\nLook for a cable that connects two sockets of the same network, or a device that bridges two ports. This message disappears automatically when the switch no longer reports a loop."
+    },
+    "switch_private_poll_suspended": {
+      "title": "Switch {switch}: protection query switched off",
+      "description": "The switch {switch} restarted right after a query of its protection settings ({kinds}) had failed. To be safe, the integration does not send this query again.\n\nPort values, traffic and storm detection keep working. To try the query again, reload the switch entry. If the switch restarts again, leave it off and tell the maintainers the switch model and firmware."
     }
   },
   "selector": {

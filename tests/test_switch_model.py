@@ -614,6 +614,9 @@ def test_error_counters_passed_through() -> None:
         "out_errors": 3,
         "in_discards": 1,
         "out_discards": 2,
+        # 1.55.0 (contract 7.11): this poll has no packet columns
+        "in_broadcast_pkts": None,
+        "in_multicast_pkts": None,
     }
     # Before any counter poll everything is None.
     c = port(model_with_static().snapshot(), 1)["counters"]
@@ -658,8 +661,12 @@ def test_snapshot_shape_and_json() -> None:
         "renumbered_if_indexes",
         "device",
         "ports",
+        # 1.55.0 (contract 7.11, additive)
+        "storm_if_indexes",
+        "protection",
     }
     assert set(snap["device"]) == {
+        "private_profile",  # 1.55.0
         "sys_name",
         "sys_descr",
         "sys_object_id",
@@ -685,6 +692,11 @@ def test_snapshot_shape_and_json() -> None:
         "counters",
         "rx_bps",
         "tx_bps",
+        # 1.55.0 (contract 7.11, additive)
+        "in_bcast_pps",
+        "in_mcast_pps",
+        "storm",
+        "protection",
     }
     assert snap["device"]["poll_duration_s"] == pytest.approx(0.3)
     # The snapshot is a copy: changing it does not change the model.

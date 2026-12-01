@@ -34,6 +34,11 @@ Variants:
     (ifXTable .17) is 1 on ports 1-24 and 2 on the three non-ports; every
     interface has Counter64 ifHCIn/OutOctets, 0 on the non-ports; ifAlias is
     empty. MODELLED: counters of the ports, MACs, which non-port is up.
+    Added in 1.55.0 (fixture ``tests/fixtures/tl_sg3424_private_v1550.json``,
+    measured read-only): the private TP-Link objects the integration reads
+    (loopback detection, spanning tree state, storm control, DoS prevention),
+    ``dot1dStpTopChanges`` and the in-broadcast/-multicast packet counters
+    (64-bit ``ifHCIn*Pkts`` and 32-bit ``ifIn*Pkts``) of the first sample.
 ``no_ifx``
     Same, but without ifXTable: only 32-bit counters.
 ``slow``
@@ -48,6 +53,11 @@ Variants:
     Normal data, but inside the ifTable / ifXTable the successor of row 5 is
     row 2 again: a walk that does not advance, inside its subtree.
 
+Every variant with ifXTable has in-broadcast/-multicast packet counters
+(MODELLED values except in ``tl_sg3424_measured``); only
+``tl_sg3424_measured`` answers the private TP-Link objects, the other variants
+answer them with noSuchObject like a switch without that MIB.
+
 Options: ``interfaces`` (number of interfaces), ``hc_missing`` (ifIndexes
 without ifHCIn/OutOctets rows, like a VLAN interface on some firmware),
 ``too_big_over`` (GETBULK with more max-repetitions than this gets tooBig).
@@ -59,9 +69,12 @@ loop time of arrival and of the answer) so tests can assert sequence and count.
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 from pyasn1.codec.ber import decoder, encoder
@@ -123,6 +136,44 @@ MEASURED_NON_PORT_ROWS = (
     (52801, "Loopback", 24, 0),
     (52804, "Vlan-interface10", 6, 10_000_000),
 )
+
+
+# 1.55.0: measured private objects and packet counters (see the fixture's
+# "_source"). TPLINK is the private subtree of the TL-SG3424.
+TPLINK = "1.3.6.1.4.1.11863.1.1.3"
+LD_PORT_ENTRY = f"{TPLINK}.2.1.5.4.1"  # loopbackDetectionPortConfigEntry
+STORM_ENTRY = f"{TPLINK}.6.2.2.1.1"  # stormControlEntry
+PRIVATE_FIXTURE = (
+    Path(__file__).resolve().parent / "fixtures" / "tl_sg3424_private_v1550.json"
+)
+# ifXTable packet columns: 64-bit (.9 broadcast, .8 multicast), 32-bit (.3, .2)
+PKT_COLUMNS = {
+    "ifHCInBroadcastPkts": 9,
+    "ifHCInMulticastPkts": 8,
+    "ifInBroadcastPkts": 3,
+    "ifInMulticastPkts": 2,
+}
+_KINDS: dict[str, Any] = {
+    "integer": v2c.Integer,
+    "octets": lambda value: v2c.OctetString(value.encode()),
+    "counter32": v2c.Counter32,
+    "counter64": v2c.Counter64,
+}
+
+
+@cache
+def _fixture_text() -> str:
+    return PRIVATE_FIXTURE.read_text(encoding="utf-8")
+
+
+def load_private_fixture() -> dict[str, Any]:
+    """The measured private objects and packet counter samples (a new dict)."""
+    return json.loads(_fixture_text())
+
+
+def snmp_value(kind: str, value: Any) -> Any:
+    """A pysnmp value from a fixture pair [kind, value]."""
+    return _KINDS[kind](value)
 
 
 def _oid_tuple(oid: str) -> tuple[int, ...]:
@@ -201,6 +252,23 @@ def build_oid_table(
             if measured:  # ifConnectorPresent: true(1) / false(2)
                 put(f"{IFX_ENTRY}.17.{idx}", v2c.Integer(2 if non_port else 1))
             put(f"{IFX_ENTRY}.18.{idx}", v2c.OctetString(b""))
+
+    if variant != "no_ifx":
+        fixture = load_private_fixture() if measured else None
+        sample = fixture["packet_counters"]["a"] if fixture else {}
+        for idx, *_ in rows:
+            for name, column in PKT_COLUMNS.items():
+                pair = sample.get(name, {}).get(str(idx))
+                if pair is not None:
+                    value = snmp_value(*pair)
+                elif name.startswith("ifHC"):  # modelled
+                    value = v2c.Counter64(1000 * idx * (column - 7))
+                else:
+                    value = v2c.Counter32(1000 * idx * (column - 1))
+                put(f"{IFX_ENTRY}.{column}.{idx}", value)
+    if measured:
+        for oid, (kind, value) in load_private_fixture()["objects"].items():
+            put(oid, snmp_value(kind, value))
 
     put(DOT1D_BASE_BRIDGE_ADDRESS, v2c.OctetString(BRIDGE_MAC))
     return dict(sorted(table.items()))

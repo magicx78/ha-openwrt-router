@@ -18,7 +18,7 @@ ha-openwrt-router/
 │   ├── const.py                # DOMAIN, Defaults, Konfig-Keys
 │   ├── api.py                  # ALLE HTTP/SSH-Aufrufe — OpenWrtAPI Klasse + SSH-Fallback
 │   ├── snmp_api.py             # ALLE SNMP-Aufrufe — SNMP v2c Client (nur lesend) für den Managed Switch
-│   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator)
+│   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator), ab 1.55.0 Sturm-Erkennung (switch_storm), Schutz-Status (switch_protection), Ereignis + Reparaturhinweise R1–R3 (switch_alerts)
 │   ├── topology_switch.py      # Switch-Knoten + Kanten mit provenance/conflict (reine Logik, von topology_mesh aufgerufen)
 │   ├── coordinator.py          # OpenWrtCoordinator (DataUpdateCoordinator)
 │   ├── config_flow.py          # UI Setup Wizard

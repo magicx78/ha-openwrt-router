@@ -250,6 +250,21 @@
       },
       "switch_port_link": {
         "name": "Port {port} Link"
+      },
+      "switch_port_storm": {
+        "name": "Port {port} Broadcast-Sturm"
+      },
+      "switch_port_loop": {
+        "name": "Port {port} Schleife"
+      },
+      "switch_storm": {
+        "name": "Broadcast-Sturm"
+      },
+      "switch_loop_detected": {
+        "name": "Schleife erkannt"
+      },
+      "switch_loop_protection": {
+        "name": "Schleifenschutz"
       }
     },
     "sensor": {
@@ -620,6 +635,24 @@
           "down": "Ausgeschaltet",
           "testing": "Test"
         }
+      },
+      "switch_port_in_bcast_rate": {
+        "name": "Port {port} Broadcast eingehend"
+      },
+      "switch_port_in_mcast_rate": {
+        "name": "Port {port} Multicast eingehend"
+      },
+      "switch_stp_mode": {
+        "name": "Spanning Tree",
+        "state": {
+          "off": "Aus",
+          "stp": "STP",
+          "rstp": "RSTP",
+          "mstp": "MSTP"
+        }
+      },
+      "switch_stp_topology_changes": {
+        "name": "Spanning-Tree-Topologiewechsel"
       }
     },
     "switch": {
@@ -718,6 +751,18 @@
     "switch_ports_renumbered": {
       "title": "Switch {switch}: Ports melden andere Namen",
       "description": "Der Switch {switch} meldet für die Schnittstellennummern (ifIndex) {if_indexes} andere Portnamen als beim ersten Mal. Das kann nach einem Firmware-Update oder einem Modulwechsel passieren.\n\nDie Integration verschiebt keine Daten: Die Werte bleiben bei ihrer Schnittstellennummer, und die Entitäten dieser Ports sind vorerst nicht verfügbar, weil ihre Daten jetzt zu einem anderen Port gehören könnten.\n\nPrüfe die Portnamen am Switch. Dieser Hinweis verschwindet automatisch, sobald die Namen wieder passen. Bleibt die neue Nummerierung, entferne den Switch-Eintrag und lege ihn neu an."
+    },
+    "switch_no_loop_protection": {
+      "title": "Switch {switch} hat keinen Schleifenschutz",
+      "description": "Der Switch {switch} meldet weder Loopback Detection an einem Port noch Spanning Tree. Ein Kabel, das an beiden Enden im selben Netz steckt (eine Schleife), würde dann das ganze Netz mit Broadcasts fluten, bis es gezogen wird.\n\nSchalte Loopback Detection an den Ports ein, an denen Geräte oder weitere Switches hängen, oder schalte Spanning Tree ein. Storm Control begrenzt zusätzlich den Schaden, verhindert aber keine Schleife.\n\nDieser Hinweis verschwindet automatisch, sobald der Switch einen Schleifenschutz meldet."
+    },
+    "switch_loop_detected": {
+      "title": "Switch {switch} meldet eine Schleife",
+      "description": "Die Loopback Detection des Switches {switch} meldet eine Schleife an Port(s) {ports}. Vom Switch gesperrt (port based): {blocked_ports}. Die übrigen Ports werden nur gemeldet (Modus alert).\n\nSuche ein Kabel, das zwei Dosen desselben Netzes verbindet, oder ein Gerät, das zwei Ports überbrückt. Dieser Hinweis verschwindet automatisch, sobald der Switch keine Schleife mehr meldet."
+    },
+    "switch_private_poll_suspended": {
+      "title": "Switch {switch}: Abfrage der Schutz-Einstellungen abgeschaltet",
+      "description": "Der Switch {switch} ist neu gestartet, direkt nachdem eine Abfrage seiner Schutz-Einstellungen ({kinds}) gescheitert war. Zur Sicherheit stellt die Integration diese Abfrage nicht mehr.\n\nPortwerte, Datenverkehr und Sturm-Erkennung laufen weiter. Um die Abfrage erneut zu versuchen, lade den Switch-Eintrag neu. Startet der Switch dann wieder neu, lass sie aus und melde den Entwicklern Switch-Modell und Firmware."
     }
   },
   "selector": {
