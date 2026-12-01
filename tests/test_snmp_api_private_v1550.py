@@ -182,7 +182,8 @@ async def test_protection_poll_reads_the_measured_values() -> None:
     # every named column was started at its base (no subtree walk)
     starts = {req.oids[0] for req in requests[1:]}
     assert set(PRIVATE_COLUMNS[PRIVATE_PROTECTION].values()) <= starts
-    assert result.varbinds <= snmp_api.private_budget(PRIVATE_PROTECTION) == 274
+    # 6 port columns x 25 + 2 DoS columns x 9 + 10 scalars
+    assert result.varbinds <= snmp_api.private_budget(PRIVATE_PROTECTION) == 178
 
 
 async def test_loop_state_poll_reads_the_raw_texts() -> None:
@@ -199,7 +200,7 @@ async def test_loop_state_poll_reads_the_raw_texts() -> None:
     assert set(result.columns["loopbackDetectionBlockState"]) == set(range(1, 25))
     assert all(req.pdu == "getbulk" for req in requests)
     assert all(_inside(oid, PRIVATE_LOOP_STATE) for r in requests for oid in r.oids)
-    assert snmp_api.private_budget(PRIVATE_LOOP_STATE) == 66
+    assert snmp_api.private_budget(PRIVATE_LOOP_STATE) == 50
 
 
 async def test_private_pause_before_every_request() -> None:
@@ -254,8 +255,36 @@ async def test_private_row_cap_marks_the_column_incomplete() -> None:
         result = await _client(kit).async_poll_private(PRIVATE_LOOP_STATE)
     assert result.supported
     assert result.incomplete_columns == ("loopbackDetectionLoopState",)
-    assert len(result.columns["loopbackDetectionLoopState"]) == 32
+    assert len(result.columns["loopbackDetectionLoopState"]) == 24
     assert not result.complete
+
+
+async def test_private_walks_read_at_most_one_object_past_a_column() -> None:
+    """Review 4: the cap is the table size, max-repetitions stays <= 10."""
+    async with running_switch("tl_sg3424_measured") as kit:
+        client = _client(kit)
+        for kind in (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION):
+            before = len(kit.requests)
+            result = await client.async_poll_private(kind)
+            assert result.complete
+            per_column: dict[str, int] = {}
+            for req in kit.requests[before:]:
+                if req.pdu != "getbulk":
+                    continue
+                assert 1 <= req.max_repetitions <= PRIVATE_MAX_REPETITIONS
+                (oid,) = req.oids
+                name = next(
+                    n
+                    for n, base in PRIVATE_COLUMNS[kind].items()
+                    if oid == base or oid.startswith(f"{base}.")
+                )
+                per_column[name] = per_column.get(name, 0) + req.answer_varbinds
+            for name, answered in per_column.items():
+                rows = len(result.columns[name])
+                assert rows == snmp_api.private_rows(name)
+                assert answered == rows + 1, name  # one object past the end
+    assert snmp_api.private_rows("dosDefendListType") == 8
+    assert snmp_api.private_rows("loopbackDetectionLoopState") == 24
 
 
 async def test_private_timeout_and_broken_reply_raise() -> None:

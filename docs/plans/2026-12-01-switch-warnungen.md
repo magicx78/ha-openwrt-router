@@ -157,7 +157,7 @@ Nur wenn sysObjectID im Profil `PRIVATE_TPLINK_SG3424` steht (`switch_model.MODE
 
 DoS-Spalten verifiziert (MIB v150713 `dosPrevention.mib`: `dosDefendListType` = Eintrag 2, `dosDefendListEntryEnable` = Eintrag 3, disable(0)/enable(1); gemessen: 8 Typen, alle 0).
 
-Abfrageregeln (Firmware von 2013, Walk-Absturz-Bug, siehe 8): nur genau benannte Spalten, nie ein Teilbaum; max-repetitions höchstens 10; 0,1 s Pause zwischen zwei privaten Anfragen (genau die Bedingungen der erfolgreichen Messung); eigene Kappe 32 Zeilen je Port-Spalte; Zeitlimit 2 s, 1 Wiederholung (wie der Client heute); Gesamtzeit einer privaten Abfrage ≤ 10 s.
+Abfrageregeln (Firmware von 2013, Walk-Absturz-Bug, siehe 8): nur genau benannte Spalten, nie ein Teilbaum; max-repetitions höchstens 10; 0,1 s Pause zwischen zwei privaten Anfragen (genau die Bedingungen der erfolgreichen Messung); eigene Kappe je Spalte = gemessene Tabellengröße (24 Port-Zeilen, 8 DoS-Typen; Nachtrag Review, vorher 32), so liest keine GETBULK mehr als ein Objekt hinter dem Spaltenende; Zeitlimit 2 s, 1 Wiederholung (wie der Client heute); Gesamtzeit einer privaten Abfrage ≤ 10 s.
 
 ### 6.2 Werte (reines Modul `switch_protection.py`)
 
@@ -250,7 +250,7 @@ Die volle Tabelle enthält Client-MACs. Snapshot hält sie nur im Speicher (`fdb
 | `loop_state` | — | ≈ 3 GETBULK | 120 s |
 | `fdb` (C) | — | ≈ 8 GETBULK | 5 min |
 
-Mittel: ≈ 0,37 statt 0,27 Anfragen/s; alle Anfragen einer Switch-Instanz strikt nacheinander (bestehendes Lock). Budgets: `COUNTER_POLL_BUDGET` 12 × 65 + 2 = 782 (Test `test_snmp_api.py:804–807` anpassen); privates Budget je Art aus der Spaltenliste (`protection` 8 Spalten × 33 + 10 Skalare = 274 mit Kappe 32 Zeilen; `loop_state` 2 × 33 = 66).
+Mittel: ≈ 0,37 statt 0,27 Anfragen/s; alle Anfragen einer Switch-Instanz strikt nacheinander (bestehendes Lock). Budgets: `COUNTER_POLL_BUDGET` 12 × 65 + 2 = 782 (Test `test_snmp_api.py:804–807` anpassen); privates Budget je Art aus der Spaltenliste (`protection` 8 Spalten × 33 + 10 Skalare = 274 mit Kappe 32 Zeilen; `loop_state` 2 × 33 = 66). Nach dem Review: Kappe = Tabellengröße, `protection` 6 × 25 + 2 × 9 + 10 = 178, `loop_state` 2 × 25 = 50.
 
 Zeitplan im Coordinator (eine Aktualisierung = ein Lock):
 1. statischer Poll (fällig?) → Zählerpoll (wie heute; Fehler → `reachable: False`, wie heute).

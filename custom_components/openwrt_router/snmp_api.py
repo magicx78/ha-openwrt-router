@@ -196,7 +196,12 @@ PRIVATE_PROTECTION: Final = "protection"
 PRIVATE_KINDS: Final = (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION)
 PRIVATE_MAX_REPETITIONS: Final = 10
 PRIVATE_PAUSE_S: Final = 0.1
-PRIVATE_MAX_ROWS: Final = 32  # per column; 24 ports, 8 DoS types
+# Rows per private column: the measured table sizes (24 ports, 8 DoS
+# types). A walk asks for one row more than its cap, so no GETBULK reads
+# more than one object past the end of a column; more rows than the cap
+# mark the column incomplete (its values are not used).
+PRIVATE_PORT_ROWS: Final = 24
+PRIVATE_DOS_ROWS: Final = 8
 PRIVATE_SCALARS: Final[dict[str, dict[str, str]]] = {
     PRIVATE_LOOP_STATE: {},
     PRIVATE_PROTECTION: {
@@ -233,9 +238,20 @@ PRIVATE_COLUMNS: Final[dict[str, dict[str, str]]] = {
 }
 
 
+PRIVATE_COLUMN_ROWS: Final[dict[str, int]] = {
+    "dosDefendListType": PRIVATE_DOS_ROWS,
+    "dosDefendListEntryEnable": PRIVATE_DOS_ROWS,
+}
+
+
+def private_rows(name: str) -> int:
+    """Row cap of one private column (``PRIVATE_PORT_ROWS`` by default)."""
+    return PRIVATE_COLUMN_ROWS.get(name, PRIVATE_PORT_ROWS)
+
+
 def private_budget(kind: str) -> int:
     """Varbinds one private poll of ``kind`` may receive."""
-    return len(PRIVATE_COLUMNS[kind]) * (PRIVATE_MAX_ROWS + 1) + len(
+    return sum(private_rows(name) + 1 for name in PRIVATE_COLUMNS[kind]) + len(
         PRIVATE_SCALARS[kind]
     )
 
@@ -891,7 +907,8 @@ class SnmpSwitchClient:
         Reads only the named scalars (one GET) and columns of the kind, one
         column per GETBULK with max-repetitions <= ``PRIVATE_MAX_REPETITIONS``
         and the client's private pause before every request; at most
-        ``PRIVATE_MAX_ROWS`` rows per column (see the section comment).
+        ``private_rows(name)`` rows per column, so no request reads more than
+        one object past a column's end (see the section comment).
         Which switch may be asked is the caller's decision (profile by
         sysObjectID). Errors are those of every request (``SnmpError``); the
         caller bounds the poll's total time.
@@ -922,7 +939,7 @@ class SnmpSwitchClient:
             for name, oid in PRIVATE_COLUMNS[kind].items():
                 col = (
                     await self._async_walk_columns(
-                        [_parse_oid(oid)], PRIVATE_MAX_ROWS, budget
+                        [_parse_oid(oid)], private_rows(name), budget
                     )
                 )[0]
                 if col.stop != STOP_END:
