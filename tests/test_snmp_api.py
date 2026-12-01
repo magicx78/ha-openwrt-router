@@ -608,7 +608,13 @@ async def test_poll_shapes() -> None:
         "ifOutDiscards",
         "ifOutErrors",
     }
-    assert set(counters.if_x_table) == {"ifHCInOctets", "ifHCOutOctets"}
+    assert set(counters.if_x_table) == {
+        "ifHCInOctets",
+        "ifHCOutOctets",
+        # 1.55.0: packet counters for the storm warning
+        "ifHCInBroadcastPkts",
+        "ifHCInMulticastPkts",
+    }
     assert counters.if_table["ifOperStatus"][1].value == 1
     assert counters.octet_width == dict.fromkeys(range(1, 28), 64)
     assert counters.duration >= 0
@@ -803,7 +809,8 @@ def test_module_constants() -> None:
     n_static = len(snmp_api.STATIC_IF_COLUMNS) + len(snmp_api.STATIC_IF_X_COLUMNS)
     assert snmp_api.STATIC_POLL_BUDGET == n_static * 65 + len(snmp_api.STATIC_SCALARS)
     assert snmp_api.STATIC_POLL_BUDGET == 8 * 65 + 6
-    assert snmp_api.COUNTER_POLL_BUDGET == 10 * 65 + 2
+    # 1.55.0: + the in-broadcast/-multicast packet pair (12 columns)
+    assert snmp_api.COUNTER_POLL_BUDGET == 12 * 65 + 2 == 782
     assert snmp_api.MAX_VARBINDS_PER_POLL == snmp_api.COUNTER_POLL_BUDGET
     assert snmp_api.MAX_VARBINDS_PER_REQUEST == 32
     assert "ifConnectorPresent" in snmp_api.STATIC_IF_X_COLUMNS

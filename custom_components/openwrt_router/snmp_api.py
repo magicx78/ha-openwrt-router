@@ -114,7 +114,11 @@ IF_TABLE_COLUMNS: Final[dict[str, str]] = {
 }
 IF_X_TABLE_COLUMNS: Final[dict[str, str]] = {
     "ifName": "1.3.6.1.2.1.31.1.1.1.1",
+    "ifInMulticastPkts": "1.3.6.1.2.1.31.1.1.1.2",
+    "ifInBroadcastPkts": "1.3.6.1.2.1.31.1.1.1.3",
     "ifHCInOctets": "1.3.6.1.2.1.31.1.1.1.6",
+    "ifHCInMulticastPkts": "1.3.6.1.2.1.31.1.1.1.8",
+    "ifHCInBroadcastPkts": "1.3.6.1.2.1.31.1.1.1.9",
     "ifHCOutOctets": "1.3.6.1.2.1.31.1.1.1.10",
     "ifHighSpeed": "1.3.6.1.2.1.31.1.1.1.15",
     "ifConnectorPresent": "1.3.6.1.2.1.31.1.1.1.17",
@@ -146,6 +150,12 @@ COUNTER_IF_COLUMNS: Final = (
 )
 OCTETS_32: Final = ("ifInOctets", "ifOutOctets")
 OCTETS_64: Final = ("ifHCInOctets", "ifHCOutOctets")
+# In-broadcast/-multicast packets (1.55.0, storm detection): the 64-bit pair
+# on a switch with 64-bit counters, else the 32-bit pair. Only the incoming
+# direction: a storm shows at the port it enters; outgoing broadcast is the
+# same flood on every port.
+PKTS_64: Final = ("ifHCInBroadcastPkts", "ifHCInMulticastPkts")
+PKTS_32: Final = ("ifInBroadcastPkts", "ifInMulticastPkts")
 
 
 def poll_budget(columns: int, scalars: int) -> int:
@@ -159,13 +169,77 @@ STATIC_POLL_BUDGET: Final = poll_budget(
 )
 # Counter: 6 state/error columns plus the 64-bit AND the 32-bit octet pair
 # (walked on a 32-bit switch, or fetched per interface by GET when a 64-bit
-# switch lacks them on some interfaces), sysUpTime and the one-row probe for
-# 64-bit counters -> 10 columns, 2 scalars -> 652.
+# switch lacks them on some interfaces), one packet pair (1.55.0), sysUpTime
+# and the one-row probe for 64-bit counters -> 12 columns, 2 scalars -> 782.
 COUNTER_POLL_BUDGET: Final = poll_budget(
-    len(COUNTER_IF_COLUMNS) + len(OCTETS_64) + len(OCTETS_32),
+    len(COUNTER_IF_COLUMNS) + len(OCTETS_64) + len(OCTETS_32) + len(PKTS_64),
     len(COUNTER_SCALARS) + 1,
 )
 MAX_VARBINDS_PER_POLL: Final = max(STATIC_POLL_BUDGET, COUNTER_POLL_BUDGET)
+
+# --- private polls (1.55.0) ---------------------------------------------------
+# Read-only objects of the TL-SG3424's private MIB (TP-Link, v150713 MIBs;
+# values verified against read-only dumps of the owner's switch). The
+# firmware of 2013 is known to crash on a walk over some subtrees, so a
+# private poll reads ONLY these named scalars and columns, one column per
+# GETBULK with max-repetitions <= PRIVATE_MAX_REPETITIONS, with a pause of
+# PRIVATE_PAUSE_S before every request: exactly the conditions of a read of
+# the whole private tree that ran without a crash. Several of these objects
+# are read-write on the switch (loopbackDetectionState, ...): this client can
+# only encode GET and GETBULK, so reading them never changes anything.
+
+TPLINK_SG3424_BASE: Final = "1.3.6.1.4.1.11863.1.1.3"
+_TP: Final = TPLINK_SG3424_BASE
+PRIVATE_LOOP_STATE: Final = "loop_state"
+PRIVATE_PROTECTION: Final = "protection"
+PRIVATE_KINDS: Final = (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION)
+PRIVATE_MAX_REPETITIONS: Final = 10
+PRIVATE_PAUSE_S: Final = 0.1
+PRIVATE_MAX_ROWS: Final = 32  # per column; 24 ports, 8 DoS types
+PRIVATE_SCALARS: Final[dict[str, dict[str, str]]] = {
+    PRIVATE_LOOP_STATE: {},
+    PRIVATE_PROTECTION: {
+        "loopbackDetectionEnable": f"{_TP}.2.1.5.1.0",
+        "loopbackDetectionInterval": f"{_TP}.2.1.5.2.0",
+        "loopbackDetectionRecoveryTime": f"{_TP}.2.1.5.3.0",
+        "stpEnable": f"{_TP}.4.1.1.1.0",
+        "rstpEnable": f"{_TP}.4.1.1.2.0",
+        "mstpEnable": f"{_TP}.4.1.1.3.0",
+        "stpEnableStatus": f"{_TP}.4.1.3.1.0",
+        "stpMode": f"{_TP}.4.1.3.2.0",
+        "dosDefendGlobalEnable": f"{_TP}.8.4.1.1.0",
+        # public BRIDGE-MIB, read with the private scalars (one GET)
+        "dot1dStpTopChanges": "1.3.6.1.2.1.17.2.4.0",
+    },
+}
+PRIVATE_COLUMNS: Final[dict[str, dict[str, str]]] = {
+    PRIVATE_LOOP_STATE: {
+        # The first column decides "supported": empty -> not supported.
+        "loopbackDetectionLoopState": f"{_TP}.2.1.5.4.1.5",
+        "loopbackDetectionBlockState": f"{_TP}.2.1.5.4.1.6",
+    },
+    PRIVATE_PROTECTION: {
+        "loopbackDetectionState": f"{_TP}.2.1.5.4.1.2",
+        "loopbackDetectionProcessMode": f"{_TP}.2.1.5.4.1.3",
+        "loopbackDetectionRecoverMode": f"{_TP}.2.1.5.4.1.4",
+        "stormControlBroadCastRate": f"{_TP}.6.2.2.1.1.2",
+        "stormControlMultiCastRate": f"{_TP}.6.2.2.1.1.3",
+        "stormControlULRate": f"{_TP}.6.2.2.1.1.4",
+        "dosDefendListType": f"{_TP}.8.4.2.1.1.2",
+        "dosDefendListEntryEnable": f"{_TP}.8.4.2.1.1.3",
+    },
+}
+
+
+def private_budget(kind: str) -> int:
+    """Varbinds one private poll of ``kind`` may receive."""
+    return len(PRIVATE_COLUMNS[kind]) * (PRIVATE_MAX_ROWS + 1) + len(
+        PRIVATE_SCALARS[kind]
+    )
+
+
+# Only these PDUs can be encoded at all: the client never writes.
+_ENCODABLE_PDUS: Final = frozenset({"get", "getbulk"})
 
 # --- errors -------------------------------------------------------------------
 
@@ -326,6 +400,44 @@ class SnmpPollResult:
     # column name -> walk stop reason ("end", "row_cap", "not_advancing",
     # "budget"); added in package 2, every walked column is present.
     stop_reasons: dict[str, str] = field(default_factory=dict)
+    # 1.55.0, counter poll only: 64 when the packet columns are PKTS_64
+    # (Counter64), 32 when they are PKTS_32 (Counter32); None for a static
+    # poll. The packet columns are in ``if_x_table`` (absent rows: unknown).
+    packet_width: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SnmpPrivateResult:
+    """Raw result of one ``async_poll_private`` (1.55.0).
+
+    ``scalars``: name of ``PRIVATE_SCALARS[kind]`` -> value; objects the
+    switch does not have are left out and named in ``missing``. ``columns``:
+    name of ``PRIVATE_COLUMNS[kind]`` -> {index: value} (the index is the
+    port number, or the DoS type number); a column that was not read
+    (``supported`` False) is absent. ``supported`` is False when the switch
+    has none of the kind's private objects: no private scalar answered
+    (protection) or an empty first column (loop_state).
+    """
+
+    kind: str
+    supported: bool
+    scalars: dict[str, SnmpValue]
+    columns: dict[str, dict[int, SnmpValue]]
+    missing: tuple[str, ...]
+    incomplete_columns: tuple[str, ...]
+    varbinds: int
+    requests: int
+    duration: float
+
+    @property
+    def complete(self) -> bool:
+        """Every scalar answered and every column read to its end."""
+        return (
+            self.supported
+            and not self.missing
+            and not self.incomplete_columns
+            and set(self.columns) == set(PRIVATE_COLUMNS[self.kind])
+        )
 
 
 @dataclass(slots=True)
@@ -335,6 +447,7 @@ class _Budget:
     requests: int = 0
     truncated: bool = False
     max_reps: int = MAX_VARBINDS_PER_REQUEST  # lowered after tooBig
+    pause: float = 0.0  # seconds before every request (private polls)
 
     @property
     def remaining(self) -> int:
@@ -538,6 +651,7 @@ class SnmpSwitchClient:
         *,
         timeout: float = 2.0,
         retries: int = 1,
+        private_pause: float = PRIVATE_PAUSE_S,
     ) -> None:
         if not isinstance(host, str) or not host or len(host) > 253:
             raise ValueError("bad host")
@@ -552,6 +666,9 @@ class SnmpSwitchClient:
             raise ValueError("bad timeout")
         if not 0 <= retries <= 5:
             raise ValueError("bad retries")
+        if not 0 <= private_pause <= 1:
+            raise ValueError("bad private pause")
+        self._private_pause = float(private_pause)
         self._host = host
         self._port = port
         self._target = f"{host}:{port}"
@@ -662,7 +779,9 @@ class SnmpSwitchClient:
 
         ``static=False`` (every ~30 s): sysUpTime, admin/oper state, error and
         discard counters, octet counters (64-bit when the switch has them,
-        detected once and remembered, with a per-interface 32-bit fallback).
+        detected once and remembered, with a per-interface 32-bit fallback),
+        in-broadcast/-multicast packet counters (``PKTS_64`` with 64-bit
+        counters, else ``PKTS_32``; ``packet_width`` says which).
         ``static=True`` (every ~10 min): system group, ifNumber,
         dot1dBaseBridgeAddress, ifDescr/ifType/ifSpeed/ifPhysAddress,
         ifName/ifHighSpeed/ifConnectorPresent/ifAlias.
@@ -684,9 +803,10 @@ class SnmpSwitchClient:
             if has_hc is None:
                 has_hc = await self._async_probe_hc(budget)
             if has_hc:
-                ifx_cols = OCTETS_64
+                ifx_cols = (*OCTETS_64, *PKTS_64)
             else:
                 if_cols = (*if_cols, *OCTETS_32)
+                ifx_cols = PKTS_32
 
         names = [*if_cols, *ifx_cols]
         bases = [
@@ -714,7 +834,13 @@ class SnmpSwitchClient:
                     if_table, if_x_table, budget
                 )
             else:
-                if_x_table = {}
+                # Without 64-bit counters only the 32-bit packet pair is
+                # kept, and only when the switch has it (no ifXTable: {}).
+                if_x_table = {
+                    name: rows
+                    for name, rows in if_x_table.items()
+                    if name in PKTS_32 and rows
+                }
                 octet_width = _widths(if_table, OCTETS_32, 32)
 
         system = {
@@ -735,11 +861,84 @@ class SnmpSwitchClient:
             truncated=budget.truncated or bool(incomplete),
             duration=time.monotonic() - started,
             stop_reasons=stops,
+            packet_width=None if static else (64 if has_hc else 32),
         )
         _LOGGER.debug(
             "SNMP %s: %s poll, %d requests, %d varbinds, incomplete=%s, %.3f s",
             self._target,
             "static" if static else "counter",
+            result.requests,
+            result.varbinds,
+            ",".join(incomplete) or "-",
+            result.duration,
+        )
+        return result
+
+    async def async_poll_private(self, kind: str) -> SnmpPrivateResult:
+        """One private poll of ``kind`` (``PRIVATE_KINDS``), read-only.
+
+        Reads only the named scalars (one GET) and columns of the kind, one
+        column per GETBULK with max-repetitions <= ``PRIVATE_MAX_REPETITIONS``
+        and the client's private pause before every request; at most
+        ``PRIVATE_MAX_ROWS`` rows per column (see the section comment).
+        Which switch may be asked is the caller's decision (profile by
+        sysObjectID). Errors are those of every request (``SnmpError``); the
+        caller bounds the poll's total time.
+        """
+        if kind not in PRIVATE_KINDS:
+            raise ValueError("unknown private poll kind")
+        started = time.monotonic()
+        budget = _Budget(
+            private_budget(kind),
+            max_reps=PRIVATE_MAX_REPETITIONS,
+            pause=self._private_pause,
+        )
+        scalar_oids = PRIVATE_SCALARS[kind]
+        scalars: dict[str, SnmpValue] = {}
+        supported = True
+        if scalar_oids:
+            got = await self._async_get(list(scalar_oids.values()), True, budget)
+            scalars = {
+                name: got[oid] for name, oid in scalar_oids.items() if oid in got
+            }
+            supported = any(
+                scalar_oids[name].startswith(f"{TPLINK_SG3424_BASE}.")
+                for name in scalars
+            )
+        columns: dict[str, dict[int, SnmpValue]] = {}
+        incomplete: list[str] = []
+        if supported:
+            for position, (name, oid) in enumerate(PRIVATE_COLUMNS[kind].items()):
+                col = (
+                    await self._async_walk_columns(
+                        [_parse_oid(oid)], PRIVATE_MAX_ROWS, budget
+                    )
+                )[0]
+                rows = _rows_by_index(col)
+                if col.stop != STOP_END:
+                    incomplete.append(name)
+                if not scalar_oids and position == 0 and not rows:
+                    supported = col.stop != STOP_END  # empty and complete: none
+                    if not supported:
+                        break
+                columns[name] = rows
+        result = SnmpPrivateResult(
+            kind=kind,
+            supported=supported,
+            scalars=scalars,
+            columns=columns,
+            missing=tuple(name for name in scalar_oids if name not in scalars),
+            incomplete_columns=tuple(incomplete),
+            varbinds=budget.used,
+            requests=budget.requests,
+            duration=time.monotonic() - started,
+        )
+        _LOGGER.debug(
+            "SNMP %s: private %s poll, supported=%s, %d requests, %d varbinds, "
+            "incomplete=%s, %.3f s",
+            self._target,
+            kind,
+            supported,
             result.requests,
             result.varbinds,
             ",".join(incomplete) or "-",
@@ -918,6 +1117,10 @@ class SnmpSwitchClient:
         data = self._encode_or_fail(kind, request_id, oids, reps)
         expected = len(oids) * reps if kind == "getbulk" else len(oids)
         async with self._lock:
+            if budget.pause > 0:
+                # Private polls: a gap before every request, also after the
+                # last request of another poll (the lock keeps the order).
+                await asyncio.sleep(budget.pause)
             budget.requests += 1
             varbinds = await self._async_exchange(kind, request_id, data, expected)
         budget.used += len(varbinds)
@@ -940,6 +1143,9 @@ class SnmpSwitchClient:
     def _encode(
         self, kind: str, request_id: int, oids: list[tuple[int, ...]], reps: int
     ) -> bytes:
+        if kind not in _ENCODABLE_PDUS:
+            # Read-only client: a SET (or anything else) cannot be encoded.
+            raise ValueError("only GET and GETBULK can be encoded")
         if kind == "get":
             pdu = v2c.GetRequestPDU()
             v2c.apiPDU.set_defaults(pdu)
