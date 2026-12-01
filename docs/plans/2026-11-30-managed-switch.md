@@ -580,7 +580,8 @@ Schedule: a refresh runs the static/counter part exactly as in 7.3; then, only w
             "counters": {..., "in_broadcast_pkts": int | None, "in_multicast_pkts": int | None},
             "in_bcast_pps": float | None,   # packets/s, rules of the bit rates (below)
             "in_mcast_pps": float | None,
-            "storm": {"active": bool | None, "kinds": list[str], "since": str | None, "peak_pps": float | None},
+            "storm": {"active": bool | None, "kinds": list[str], "since": str | None, "peak_pps": float | None,
+                      "thresholds": {"broadcast": float, "multicast": float}},  # on thresholds in force (packets/s)
             "protection": None | {          # None without a private profile
                 "ld_enabled": bool | None, "ld_mode": "alert" | "port_based" | None, "ld_recover": "auto" | "manual" | None,
                 "loop_state": str | None, "block_state": str | None,   # raw text, at most 32 characters

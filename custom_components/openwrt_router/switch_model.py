@@ -78,6 +78,26 @@ ifIndex stability: the first static poll that names a port fixes its identity
 same ifIndex sets ``ports_renumbered`` and lists the index in
 ``renumbered_if_indexes``; the data stays at its ifIndex and the counter
 baseline of that index is dropped. Raising a Repairs issue is package 4's job.
+
+Switch warnings (1.55.0, contract 7.11)
+---------------------------------------
+Packet rates (``in_bcast_pps`` / ``in_mcast_pps``, packets/s) follow the
+rules of the bit rates above, from the same two counter polls. The value
+kind must match the poll's ``packet_width``. 32-bit: link up in both polls,
+not "too fast for 32-bit", and at most one provable wrap
+(``elapsed * max(speed, 1 Gbit/s) / 672 bit < 2**32``). A rate above
+1.5 x the line rate in minimal frames (``speed_bps / 672``; unknown speed:
+1 Gbit/s) is ``None``. The packet rates of every port feed the storm
+detection of ``switch_storm`` (unknown while the snapshot would not be
+``complete``); a restart or an unreachable switch makes every storm state
+``None``.
+
+The private protection data (``switch_protection``) is only taken for a
+switch whose sysObjectID is in ``PRIVATE_PROFILES``. ``apply_private`` takes
+one private poll; the coordinator reports failures and suspensions with
+``set_private_status``. A failed, suspended or unsupported kind shows
+``None`` values. R1 (``no_loop_protection``) comes from the last complete
+protection poll.
 """
 
 from __future__ import annotations
@@ -88,6 +108,19 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
+
+from .switch_protection import (
+    PROFILE_TPLINK_SG3424,
+    LoopState,
+    ProtectionState,
+    loop_detected,
+    no_loop_protection,
+    parse_loop_state,
+    parse_protection,
+    port_map,
+    port_number,
+)
+from .switch_storm import BROADCAST, MULTICAST, StormDetector
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -111,6 +144,15 @@ ENTERPRISES: Final = (1, 3, 6, 1, 4, 1)
 # Model by exact sysObjectID. Data, not code: add a line per verified model.
 # sysName is NOT the model: the owner can rename the switch.
 MODELS: Final[dict[str, str]] = {"1.3.6.1.4.1.11863.1.1.3": "TL-SG3424"}
+# Private MIB profile by exact sysObjectID (1.55.0). Only a switch listed here
+# is asked for its private objects; the profile names the OID set.
+PRIVATE_PROFILES: Final[dict[str, str]] = {
+    "1.3.6.1.4.1.11863.1.1.3": PROFILE_TPLINK_SG3424
+}
+PRIVATE_KIND_NAMES: Final = ("protection", "loop_state")
+PRIVATE_STATUSES: Final = frozenset(
+    {"pending", "ok", "failed", "unsupported", "suspended", "off"}
+)
 
 SPEED_SENTINEL: Final = 4_294_967_295  # ifSpeed "too fast for this column"
 COUNTER32_MOD: Final = 2**32
@@ -147,6 +189,14 @@ COUNTER_KEYS: Final = (
     "in_discards",
     "out_discards",
 )
+# 1.55.0: in-broadcast / in-multicast packets (``PKTS_64`` / ``PKTS_32``)
+PACKET_COLUMNS: Final[dict[int, tuple[str, str]]] = {
+    64: ("ifHCInBroadcastPkts", "ifHCInMulticastPkts"),
+    32: ("ifInBroadcastPkts", "ifInMulticastPkts"),
+}
+PACKET_KEYS: Final = ("in_broadcast_pkts", "in_multicast_pkts")
+ALL_COUNTER_KEYS: Final = (*COUNTER_KEYS, *PACKET_KEYS)
+MIN_FRAME_BITS: Final = 672  # 64-byte frame + preamble + inter-frame gap
 
 
 # --- value helpers ------------------------------------------------------------
@@ -326,6 +376,7 @@ class _PortCounters:
     oper: str | None
     width: int | None
     counters: dict[str, int | None]
+    pkt_width: int | None = None
 
 
 @dataclass(slots=True)
@@ -340,6 +391,8 @@ class _Counter:
     incomplete: frozenset[str]
     truncated: bool
     rates: dict[int, tuple[float | None, float | None]] = field(default_factory=dict)
+    pps: dict[int, tuple[float | None, float | None]] = field(default_factory=dict)
+    elapsed: float | None = None  # window of the rates; None: no rates
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,10 +411,13 @@ class CounterOutcome:
     set of interfaces than the previous counter poll's complete column (a
     lasting difference to the static poll's list is not reported again).
     The coordinator answers both with a static poll (see its rate limit).
+    ``storm_started``: at least one port's storm state became active (the
+    coordinator then reads the loop state early).
     """
 
     reboot: bool = False
     interfaces_changed: bool = False
+    storm_started: bool = False
 
 
 # --- model ----------------------------------------------------------------------
@@ -380,6 +436,13 @@ class SwitchModel:
         self._renumbered: tuple[int, ...] = ()
         self._no_baseline: set[int] = set()  # renumbered since the last counter poll
         self._last_names: dict[int, str] = {}  # ifIndex -> name at the last static
+        self._storm = StormDetector()
+        self._kinds: dict[str, str] = dict.fromkeys(PRIVATE_KIND_NAMES, "pending")
+        self._protection: ProtectionState | None = None
+        self._protection_at: str | None = None
+        self._r1: bool | None = None  # from the last complete protection poll
+        self._loop: LoopState | None = None
+        self._loop_at: str | None = None
 
     # -- input -----------------------------------------------------------------
 
@@ -509,13 +572,23 @@ class SwitchModel:
             for width, (in_name, out_name) in OCTET_COLUMNS.items()
         }
 
+        pkt_raw = getattr(result, "packet_width", None)
+        pkt_width = (
+            pkt_raw if type(pkt_raw) is int and pkt_raw in PACKET_COLUMNS else None
+        )
+        pkt_cols: tuple[dict[int, Any], ...] = (
+            tuple(col(if_x_table, name) for name in PACKET_COLUMNS[pkt_width])
+            if pkt_width is not None
+            else ({}, {})
+        )
+
         indexes = set(admin) | set(oper) | set(widths)
         for values in errors.values():
             indexes |= set(values)
         ports: dict[int, _PortCounters] = {}
         for index in indexes:
             width = widths.get(index)
-            counters: dict[str, int | None] = dict.fromkeys(COUNTER_KEYS)
+            counters: dict[str, int | None] = dict.fromkeys(ALL_COUNTER_KEYS)
             if width is not None:
                 kind = _OCTET_KIND[width]
                 in_col, out_col = octet_cols[width]
@@ -526,6 +599,11 @@ class SwitchModel:
                 counters[key] = _int(
                     values.get(index), ("counter32", "counter64"), 0, COUNTER64_MOD - 1
                 )
+            if pkt_width is not None:
+                kind = _OCTET_KIND[pkt_width]
+                top = (COUNTER64_MOD if pkt_width == 64 else COUNTER32_MOD) - 1
+                for key, values in zip(PACKET_KEYS, pkt_cols, strict=True):
+                    counters[key] = _int(values.get(index), (kind,), 0, top)
             admin_raw = _int(admin.get(index), ("integer",), -(2**31), 2**31 - 1)
             oper_raw = _int(oper.get(index), ("integer",), -(2**31), 2**31 - 1)
             ports[index] = _PortCounters(
@@ -533,6 +611,7 @@ class SwitchModel:
                 oper=OPER_STATES.get(oper_raw) if oper_raw is not None else None,
                 width=width,
                 counters=counters,
+                pkt_width=pkt_width,
             )
 
         hc = getattr(result, "has_hc_counters", None)
@@ -565,15 +644,62 @@ class SwitchModel:
         self._no_baseline.clear()
         self._counter = current
         self._reachable = True
+        storm_started = self._feed_storm(current, reboot=reboot)
         if changed:
             _LOGGER.info("Switch %s: the set of interfaces changed", self._host)
         if reboot:
             _LOGGER.info("Switch %s: sysUpTime says it restarted", self._host)
-        return CounterOutcome(reboot=reboot, interfaces_changed=changed)
+        return CounterOutcome(
+            reboot=reboot, interfaces_changed=changed, storm_started=storm_started
+        )
 
     def mark_unreachable(self) -> None:
         """The last poll got no (usable) answer. Values stay, rates show None."""
         self._reachable = False
+        self._storm.invalidate()
+
+    def apply_private(self, kind: str, result: Any, *, mono: Any, wall: Any) -> None:
+        """Take one finished private poll (``SnmpPrivateResult``) of ``kind``.
+
+        ``supported`` False marks the kind "unsupported". ``mono`` is unused.
+        """
+        del mono
+        if kind not in PRIVATE_KIND_NAMES:
+            raise ValueError(f"unknown private kind {kind!r}")
+        if getattr(result, "supported", None) is not True:
+            self.set_private_status(kind, "unsupported")
+            return
+        ports = self._port_numbers()
+        if kind == "protection":
+            state = parse_protection(result, ports)
+            self._protection = state
+            self._protection_at = _iso(wall)
+            if state.complete:
+                self._r1 = no_loop_protection(state)
+        else:
+            self._loop = parse_loop_state(result, ports)
+            self._loop_at = _iso(wall)
+        self._kinds[kind] = "ok"
+
+    def set_private_status(self, kind: str, status: str) -> None:
+        """Report the state of a private kind; any but "ok"/"pending" clears it."""
+        if kind not in PRIVATE_KIND_NAMES or status not in PRIVATE_STATUSES:
+            raise ValueError(f"bad private status {kind!r}/{status!r}")
+        self._kinds[kind] = status
+        if status in ("ok", "pending"):
+            return
+        if kind == "protection":
+            self._protection = None
+            self._r1 = None
+        else:
+            self._loop = None
+
+    @property
+    def private_profile(self) -> str | None:
+        """The private MIB profile of the switch, from the static poll."""
+        if self._static is None or self._static.sys_object_id is None:
+            return None
+        return PRIVATE_PROFILES.get(self._static.sys_object_id)
 
     # -- output ----------------------------------------------------------------
 
@@ -597,6 +723,8 @@ class SwitchModel:
                 incomplete |= part.incomplete
         show_rates = complete and self._reachable
 
+        profile = self.private_profile
+        prot, loop = self._protection, self._loop
         ports: list[dict[str, Any]] = []
         interfaces = static.interfaces if static is not None else {}
         for index in sorted(interfaces):
@@ -606,6 +734,11 @@ class SwitchModel:
             pc = counter.ports.get(index) if counter is not None else None
             rx, tx = (
                 counter.rates.get(index, (None, None))
+                if counter is not None and show_rates
+                else (None, None)
+            )
+            bcast, mcast = (
+                counter.pps.get(index, (None, None))
                 if counter is not None and show_rates
                 else (None, None)
             )
@@ -623,9 +756,15 @@ class SwitchModel:
                     "counter_width": pc.width if pc else None,
                     "counters": dict(pc.counters)
                     if pc
-                    else dict.fromkeys(COUNTER_KEYS),
+                    else dict.fromkeys(ALL_COUNTER_KEYS),
                     "rx_bps": rx,
                     "tx_bps": tx,
+                    "in_bcast_pps": bcast,
+                    "in_mcast_pps": mcast,
+                    "storm": self._storm.state(index),
+                    "protection": _port_protection(index, prot, loop)
+                    if profile is not None
+                    else None,
                 }
             )
 
@@ -642,6 +781,12 @@ class SwitchModel:
             if t is not None
         ]
         uptime = counter.uptime_ticks if counter is not None else None
+        storm_states = [p["storm"]["active"] for p in ports]
+        storm_if_indexes = (
+            [p["if_index"] for p in ports if p["storm"]["active"] is True]
+            if any(s is not None for s in storm_states)
+            else None
+        )
         return {
             "entry_id": self._entry_id,
             "host": self._host,
@@ -653,6 +798,7 @@ class SwitchModel:
             "counter_polled_at": counter.polled_at if counter else None,
             "ports_renumbered": bool(self._renumbered),
             "renumbered_if_indexes": list(self._renumbered),
+            "storm_if_indexes": storm_if_indexes,
             "device": {
                 "sys_name": static.sys_name if static else None,
                 "sys_descr": static.sys_descr if static else None,
@@ -666,11 +812,118 @@ class SwitchModel:
                 "bridge_mac": bridge,
                 "counter_width": counter.counter_width if counter else None,
                 "poll_duration_s": counter.duration if counter else None,
+                "private_profile": profile,
             },
+            "protection": self._protection_snapshot(profile, ports),
             "ports": ports,
         }
 
     # -- internals ---------------------------------------------------------------
+
+    def _port_numbers(self) -> dict[int, int]:
+        """{port number: ifIndex} of the ports of the last static poll."""
+        if self._static is None:
+            return {}
+        pairs: list[tuple[int, str | None]] = []
+        for index, info in self._static.interfaces.items():
+            if not info.is_port:
+                continue
+            name = info.name if port_number(info.name) is not None else info.descr
+            pairs.append((index, name))
+        return port_map(pairs)
+
+    def _protection_snapshot(
+        self, profile: str | None, ports: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """The ``protection`` block of contract 7.11."""
+        prot = self._protection if profile is not None else None
+        loop = self._loop if profile is not None else None
+        kinds = (
+            dict(self._kinds)
+            if profile is not None
+            else dict.fromkeys(PRIVATE_KIND_NAMES, "off")
+        )
+        ld_ports: list[int] | None = None
+        storm_ports: list[int] | None = None
+        unprotected: list[int] | None = None
+        if prot is not None:
+            if prot.ld_known:
+                ld_ports = sorted(i for i, p in prot.ports.items() if p.ld_enabled)
+                oper = {p["if_index"]: p["oper_state"] for p in ports}
+                if self._counter is not None:
+                    unprotected = sorted(
+                        i
+                        for i, p in prot.ports.items()
+                        if p.ld_enabled is False and oper.get(i) == "up"
+                    )
+            if any(p.storm_control_known for p in prot.ports.values()):
+                storm_ports = sorted(
+                    i
+                    for i, p in prot.ports.items()
+                    if any(v is not None for v in p.storm_control.values())
+                )
+        loop_ports = (
+            sorted(
+                i
+                for i, p in loop.ports.items()
+                if p.looped is True or p.blocked is True
+            )
+            if loop is not None
+            else None
+        )
+        return {
+            "supported": profile is not None,
+            "polled_at": self._protection_at if prot is not None else None,
+            "loop_polled_at": self._loop_at if loop is not None else None,
+            "complete": prot is not None and prot.complete,
+            "kinds": kinds,
+            "loop_detection": {
+                "enabled": prot.ld_enabled if prot else None,
+                "interval_s": prot.ld_interval_s if prot else None,
+                "recovery_intervals": prot.ld_recovery_intervals if prot else None,
+            },
+            "stp": {
+                "enabled": prot.stp_enabled if prot else None,
+                "mode": prot.stp_mode if prot else None,
+                "topology_changes": prot.topology_changes if prot else None,
+            },
+            "dos_prevention": {
+                "enabled": prot.dos_enabled if prot else None,
+                "types": [dict(t) for t in prot.dos_types] if prot else [],
+            },
+            "ld_if_indexes": ld_ports,
+            "storm_control_if_indexes": storm_ports,
+            "unprotected_if_indexes_with_link": unprotected,
+            "loop_if_indexes": loop_ports,
+            "loop_detected": loop_detected(loop),
+            "no_loop_protection": self._r1 if profile is not None else None,
+        }
+
+    def _feed_storm(self, current: _Counter, *, reboot: bool) -> bool:
+        """Give every port's packet rates to the storm detection."""
+        if reboot:
+            self._storm.invalidate()
+            return False
+        static = self._static
+        if static is None:
+            return False
+        usable = not static.truncated and not current.truncated
+        started = False
+        for index, info in static.interfaces.items():
+            if not info.is_port:
+                continue
+            bcast, mcast = (
+                current.pps.get(index, (None, None)) if usable else (None, None)
+            )
+            change = self._storm.update(
+                index,
+                {BROADCAST: bcast, MULTICAST: mcast},
+                current.elapsed if usable else None,
+                wall=current.polled_at,
+            )
+            if change is not None and change.started:
+                started = True
+        return started
 
     @staticmethod
     def _widths(raw: Any) -> dict[int, int]:
@@ -710,9 +963,11 @@ class SwitchModel:
         # No rate across a renumbering: drop the shown rate and the baseline
         # of every index whose name changed since the previous static poll.
         self._no_baseline.update(moved)
+        self._storm.forget(set(moved))
         if self._counter is not None:
             for index in moved:
                 self._counter.rates.pop(index, None)
+                self._counter.pps.pop(index, None)
         if renumbered != self._renumbered:
             if renumbered:
                 _LOGGER.warning(
@@ -768,6 +1023,9 @@ class SwitchModel:
         ):
             return reboot
         interfaces = self._static.interfaces if self._static is not None else {}
+        cur.elapsed = elapsed
+        for index in cur.ports:
+            self._packet_rates(prev, cur, index, elapsed, interfaces.get(index))
         for index, now in cur.ports.items():
             before = prev.ports.get(index)
             if (
@@ -805,6 +1063,93 @@ class SwitchModel:
                 ),
             )
         return False
+
+    def _packet_rates(
+        self,
+        prev: _Counter,
+        cur: _Counter,
+        index: int,
+        elapsed: float,
+        info: _Interface | None,
+    ) -> None:
+        """Fill ``cur.pps[index]`` (same gates as the bit rates)."""
+        now = cur.ports[index]
+        before = prev.ports.get(index)
+        if (
+            index in self._no_baseline
+            or before is None
+            or now.pkt_width is None
+            or before.pkt_width != now.pkt_width
+        ):
+            return
+        if now.pkt_width == 32 and (
+            before.oper != "up"
+            or now.oper != "up"
+            or (info is not None and info.too_fast_32)
+        ):
+            cur.pps[index] = (None, None)
+            return
+        speed = info.speed_mbps if info is not None else None
+        cur.pps[index] = (
+            _pps(
+                before.counters["in_broadcast_pkts"],
+                now.counters["in_broadcast_pkts"],
+                now.pkt_width,
+                elapsed,
+                speed,
+            ),
+            _pps(
+                before.counters["in_multicast_pkts"],
+                now.counters["in_multicast_pkts"],
+                now.pkt_width,
+                elapsed,
+                speed,
+            ),
+        )
+
+
+def _port_protection(
+    index: int, prot: ProtectionState | None, loop: LoopState | None
+) -> dict[str, Any]:
+    """``ports[].protection`` of contract 7.11 (unknown: None)."""
+    pp = prot.ports.get(index) if prot is not None else None
+    lp = loop.ports.get(index) if loop is not None else None
+    return {
+        "ld_enabled": pp.ld_enabled if pp else None,
+        "ld_mode": pp.ld_mode if pp else None,
+        "ld_recover": pp.ld_recover if pp else None,
+        "loop_state": lp.loop_state if lp else None,
+        "block_state": lp.block_state if lp else None,
+        "looped": lp.looped if lp else None,
+        "blocked": lp.blocked if lp else None,
+        "storm_control": dict(pp.storm_control)
+        if pp
+        else {"broadcast": None, "multicast": None, "unknown_unicast": None},
+    }
+
+
+def _pps(
+    before: int | None,
+    now: int | None,
+    width: int,
+    elapsed: float,
+    speed_mbps: int | None,
+) -> float | None:
+    """Packets/s between two packet counter readings, or None (module doc)."""
+    if before is None or now is None:
+        return None
+    line_bps = speed_mbps * 1_000_000 if speed_mbps else UNKNOWN_SPEED_BPS
+    if width == 64:
+        if now < before:
+            return None
+        delta = now - before
+    else:
+        wrap_bps = max(line_bps, UNKNOWN_SPEED_BPS)
+        if elapsed * wrap_bps / MIN_FRAME_BITS >= COUNTER32_MOD:
+            return None
+        delta = (now - before) % COUNTER32_MOD
+    pps = delta / elapsed
+    return pps if pps <= ABSURD_SPEED_FACTOR * line_bps / MIN_FRAME_BITS else None
 
 
 def _rate(
