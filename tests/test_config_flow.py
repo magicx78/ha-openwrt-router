@@ -423,6 +423,8 @@ class TestNoSwitchOrFritzboxSteps:
             "time_machine_enabled",
             # Self-Healing (Phase 7, C1): one fleet switch, on by default.
             "self_healing_enabled",
+            # Master router (1.55.0): one box, off by default.
+            "follow_master_enabled",
         }
         assert not any("fritzbox" in k for k in keys)
 

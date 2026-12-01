@@ -1164,4 +1164,7 @@ FOLLOW_CATCH_UP_MAX_AGE_S = 24 * 3600
 # new base, nothing is passed on.
 FOLLOW_CONFIRM_WINDOW_S = 300.0
 ISSUE_FOLLOW_OUT_OF_SYNC = "follow_out_of_sync"
+# Options dialog (P3): "align the followers once now" (F6). A field of the
+# step follow_master only, never stored in the options.
+OPTION_FOLLOW_ALIGN_NOW = "follow_align_now"
 # --- end master router ---

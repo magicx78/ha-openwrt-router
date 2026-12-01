@@ -24,7 +24,8 @@
           "traffic_history_profile": "Tiefe des Traffic-Verlaufs (traffic_history_profile)",
           "time_machine_enabled": "Network Time Machine für alle Router (time_machine_enabled)",
           "time_machine_clients": "Client-Verläufe in der Time Machine (time_machine_clients)",
-          "self_healing_enabled": "Self-Healing für alle Router (self_healing_enabled)"
+          "self_healing_enabled": "Self-Healing für alle Router (self_healing_enabled)",
+          "follow_master_enabled": "Master für andere Router: WLAN-Netze folgen diesem Router (follow_master_enabled)"
         },
         "data_description": {
           "extended_wifi_sensors": "Schaltet alle Sensoren pro Funkmodul, pro SSID (AP) und pro Port dieses Routers auf einmal ein statt einzeln. Ausschalten deaktiviert nur die Sensoren, die dieser Schalter eingeschaltet hat; selbst deaktivierte Sensoren bleiben unberührt. Wirksam nach etwa 30 Sekunden.",
@@ -47,7 +48,8 @@
           "traffic_history_profile": "Kompakt (Standard): 5-Minuten-Werte für 6 Stunden, stündlich für 14 Tage, täglich für 31 Tage, kein Client-Verlauf auf der Platte. Standard: 5-Minuten-Werte für 1 Tag, stündlich für 14 Tage, täglich für 90 Tage, Client-Verlauf bleibt (täglich für 30 Tage); braucht mehr Speicher. Es gilt das tiefste Profil unter den Routern mit eingeschalteter Traffic-Analyse, für die ganze Flotte.",
           "time_machine_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Zeigt vergangene Ereignisse auf einer Zeitleiste im Panel: die der vorhandenen Module (Audit-Protokoll, Konfigurationsversionen, Netzwerk-Intelligenz, Security Center) und einen eigenen Verlauf von Ausfällen, Lücken, Funk-, Uplink- und Konfigurationsänderungen, 14 Tage lang in einem eigenen Speicher (höchstens 15000 Marken, 2,5 MB). Standardmäßig aus. Keine zusätzliche Router-Abfrage. MAC-Adressen, IP-Adressen, Hostnamen und SSIDs werden nie gespeichert; MAC-Adressen, IP-Adressen und SSIDs werden nie angezeigt. Einen Hostnamen sehen nur Administratoren, nur bei eingeschalteten Client-Verläufen und nur, solange Client-Stabilität den Client noch kennt. Benutzer ohne Administratorrechte sehen nur Infrastruktur und Störungen, und nur solange das Panel für alle Benutzer geöffnet ist. Ausschalten beendet die Aufzeichnung und löscht sofort alle gespeicherten Client-Verläufe, auch wenn der Schalter für Client-Verläufe an bleibt. Der Verlauf von Ausfällen, Lücken und Änderungen bleibt gespeichert; solange die Time Machine aus ist, wird er nicht gekürzt, erst nach dem nächsten Einschalten wieder auf 14 Tage.",
           "time_machine_clients": "Eigener Schalter, einer für die ganze Flotte, standardmäßig aus; wirkt nur, solange die Time Machine an ist und Client-Stabilität läuft. Zeichnet 14 Tage lang auf, welcher Client wann mit welchem Router und Band verbunden war, Roaming und Trennungen. Clients werden nur als Pseudonym (tmc_…) gespeichert, nie mit MAC, IP-Adresse, Hostname oder SSID; höchstens 200 Marken je Client und Tag. Nur Administratoren sehen Client-Verläufe; der aktuelle Hostname wird ihnen gezeigt, solange Client-Stabilität den Client noch kennt. Ausschalten löscht alle gespeicherten Client-Verläufe.",
-          "self_healing_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Standardmäßig an. Nur beobachten: Zeichnet die Wurzelvorfälle der Netzwerk-Intelligenz auf, analysiert sie und zeigt Empfehlungen. Diese Version ändert nie etwas an einem Router: keine eigene Router-Abfrage, keine Reparatur, nichts geschieht von selbst. Dazu kommen ein nur lesender Tab „Self-Healing“ im Panel (seine Daten auch über die Schnittstelle des Panels lesbar), nur lesende Entitäten (sieben für die ganze Flotte und je Router ein Modus-Sensor) und ein Ereignis für jede neue Empfehlung. Gespeichert werden nur Router-Kennungen, Vorfall-Kennungen und Ursachen-Codes, nie MAC-Adressen, IP-Adressen, Hostnamen oder Client-Namen, in einem eigenen Speicher (höchstens 500 Einträge, 1 MB). Nur Administratoren sehen die Einträge; andere Benutzer sehen nur Zahlen, und nur solange das Panel für alle Benutzer geöffnet ist. Drücke auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN werden im Audit-Log festgehalten, auch mit diesem Schalter aus; während einer Reparatur würden sie abgelehnt, diese Version startet aber keine. Ausschalten beendet das Modul und entfernt seine Entitäten; die gespeicherten Einträge bleiben."
+          "self_healing_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Standardmäßig an. Nur beobachten: Zeichnet die Wurzelvorfälle der Netzwerk-Intelligenz auf, analysiert sie und zeigt Empfehlungen. Diese Version ändert nie etwas an einem Router: keine eigene Router-Abfrage, keine Reparatur, nichts geschieht von selbst. Dazu kommen ein nur lesender Tab „Self-Healing“ im Panel (seine Daten auch über die Schnittstelle des Panels lesbar), nur lesende Entitäten (sieben für die ganze Flotte und je Router ein Modus-Sensor) und ein Ereignis für jede neue Empfehlung. Gespeichert werden nur Router-Kennungen, Vorfall-Kennungen und Ursachen-Codes, nie MAC-Adressen, IP-Adressen, Hostnamen oder Client-Namen, in einem eigenen Speicher (höchstens 500 Einträge, 1 MB). Nur Administratoren sehen die Einträge; andere Benutzer sehen nur Zahlen, und nur solange das Panel für alle Benutzer geöffnet ist. Drücke auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN werden im Audit-Log festgehalten, auch mit diesem Schalter aus; während einer Reparatur würden sie abgelehnt, diese Version startet aber keine. Ausschalten beendet das Modul und entfernt seine Entitäten; die gespeicherten Einträge bleiben.",
+          "follow_master_enabled": "Standardmäßig aus. An: Nach dem Speichern fragt ein zweiter Schritt, welche Router diesem folgen und welche WLAN-Netze. Wird ein solches Netz hier geschaltet (in Home Assistant oder direkt am Router), schaltet dasselbe Netz auf jedem Folger nacheinander mit. Wieder aus: Nichts folgt mehr; die gewählten Router und Netze bleiben gespeichert. Keine neuen Entitäten."
         }
       },
       "switch": {
@@ -89,6 +91,22 @@
         "data_description": {
           "switch_gateway_port": "Portname, wie das Gateway ihn zeigt (zum Beispiel lan2). Gilt nur, solange die Adresstabelle des Gateways den Switch nicht eindeutig an einem Port zeigt."
         }
+      },
+      "follow_master": {
+        "title": "Master-Router: Wer folgt {master}",
+        "description": "Wähle die Router, die {master} folgen, und die WLAN-Netze, die sie übernehmen. Ein Netz wird an seiner SSID erkannt: auf demselben Band, wo auch der Master dieses Band hat, sonst auf allen Bändern des Folgers. Geschaltet werden nur Access-Point-Netze, nie ein Uplink. Nicht angeboten: {not_offered} (andere Master, Folger eines anderen Masters, nicht geladene Router).",
+        "data": {
+          "follow_followers": "Folgende Router",
+          "follow_networks": "Netze, die folgen",
+          "follow_catch_up": "Router nachziehen, die offline waren",
+          "follow_align_now": "Folger jetzt einmal an den Master angleichen"
+        },
+        "data_description": {
+          "follow_followers": "Jeder Router folgt höchstens einem Master, und ein Master folgt nie einem anderen.",
+          "follow_networks": "Gastnetze sind vorausgewählt. Ein Netz, das irgendein Router als Uplink nutzt (Client-Modus), ist nicht wählbar: Es abzuschalten würde diesen Router abhängen.",
+          "follow_catch_up": "Ein Folger, der offline oder gesperrt war (Reparatur läuft), wird beim ersten erfolgreichen Abruf auf den letzten Zustand gesetzt, wenn diese Änderung höchstens 24 Stunden alt ist. Schaltest du einen Folger von Hand, entfällt das Nachziehen für dieses Netz.",
+          "follow_align_now": "Setzt nach dem Speichern jedes gewählte Netz auf den Folgern einmal auf den aktuellen Zustand des Masters. Standardmäßig aus; wird nicht gespeichert."
+        }
       }
     },
     "error": {
@@ -97,7 +115,12 @@
       "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",
       "invalid_host": "Ungültige Host-Adresse. Verwende eine gültige IP-Adresse oder einen gültigen Hostnamen.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Log.",
-      "invalid_gateway_port": "Kein Portname: erlaubt sind Buchstaben, Ziffern und . _ @ : - (höchstens 32 Zeichen), oder wähle „unbekannt“."
+      "invalid_gateway_port": "Kein Portname: erlaubt sind Buchstaben, Ziffern und . _ @ : - (höchstens 32 Zeichen), oder wähle „unbekannt“.",
+      "follow_no_followers": "Wähle mindestens einen folgenden Router.",
+      "follow_no_networks": "Wähle mindestens ein Netz.",
+      "follow_uplink_network": "Ein gewähltes Netz nutzt ein Router als Uplink; es kann nicht folgen.",
+      "follow_master_is_follower": "Dieser Router folgt bereits einem anderen Master. Schalte das zuerst dort aus.",
+      "follow_follower_not_selectable": "Ein gewählter Router kann nicht mehr folgen (er ist Master, folgt einem anderen Master oder ist nicht geladen)."
     },
     "abort": {
       "switch_already_configured": "Dieser Switch ist bereits eingerichtet (dieselbe Adresse oder dasselbe Gerät unter einer anderen Adresse).",
@@ -763,6 +786,10 @@
     "switch_private_poll_suspended": {
       "title": "Switch {switch}: Abfrage der Schutz-Einstellungen abgeschaltet",
       "description": "Der Switch {switch} ist neu gestartet, direkt nachdem eine Abfrage seiner Schutz-Einstellungen ({kinds}) gescheitert war. Zur Sicherheit stellt die Integration diese Abfrage nicht mehr.\n\nPortwerte, Datenverkehr und Sturm-Erkennung laufen weiter. Um die Abfrage erneut zu versuchen, lade den Switch-Eintrag neu. Startet der Switch dann wieder neu, lass sie aus und melde den Entwicklern Switch-Modell und Firmware."
+    },
+    "follow_out_of_sync": {
+      "title": "Router folgen {master} nicht",
+      "description": "{count} Router haben eine Änderung des Master-Routers {master} nicht übernommen: {followers}. Den Grund je Router zeigt das Attribut follow am WLAN-Schalter des Masters (offline, not_switchable, refused_busy, failed). Ein Router, der offline war, wird nach seiner Rückkehr nachgezogen, wenn das Nachziehen an ist.\n\nDieser Hinweis verschwindet von selbst, sobald alle Folger wieder mit dem Master übereinstimmen."
     }
   },
   "selector": {
