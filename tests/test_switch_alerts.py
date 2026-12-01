@@ -255,10 +255,13 @@ async def test_values_of_the_new_entities(tmp_path) -> None:
 
 async def test_diagnostics_show_protection_without_secrets(tmp_path) -> None:
     async with switch_hass(tmp_path) as h:
-        h.kit.put(f"{LD_PORT_ENTRY}.5.14", v2c.OctetString(b"Loop"))
+        # a stand-in MAC in the raw text (review 5): masked before output
+        h.kit.put(f"{LD_PORT_ENTRY}.5.14", v2c.OctetString(b"Loop 02:11:22:33:44:55"))
         await _window(h)
         await _window(h)
+        attrs = dict(h.state(h.device_uid("loop_detected")).attributes)
         dump = await diagnostics.async_get_config_entry_diagnostics(h.hass, h.entry)
+    _private_text(attrs, h)
     snapshot = dump["snapshot"]
     assert snapshot["device"]["private_profile"] == "tplink_sg3424"
     assert snapshot["protection"]["loop_detected"] is True

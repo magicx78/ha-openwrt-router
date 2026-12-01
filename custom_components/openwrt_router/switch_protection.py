@@ -26,6 +26,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
+from .core_masking import MASK, mask_macs
+
 _LOGGER = logging.getLogger(__name__)
 
 PROFILE_TPLINK_SG3424: Final = "tplink_sg3424"
@@ -34,6 +36,12 @@ _PORT_NUMBER: Final = re.compile(r"^\s*port\s*(\d{1,5})\b", re.IGNORECASE)
 MAX_STATE_TEXT: Final = 32
 _MAX_TEXT_READ: Final = 255
 _NO_LOOP_TEXTS: Final = frozenset({"", "---", "n/a"})
+# In a state text every 12-hex-digit run counts as a MAC, digits-only too
+# (``mask_macs`` keeps those, since they may be numbers in free text).
+_HEX12_IN_STATE: Final = re.compile(
+    r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}"
+    r"|[0-9A-Fa-f]{12})(?![0-9A-Fa-f])"
+)
 
 # stormControl*Rate: level 0 = off, 1..11 = kbit/s (TP-Link MIB v150713)
 STORM_CONTROL_KBPS: Final[dict[int, int]] = {
@@ -280,6 +288,15 @@ def parse_protection(result: Any, ports: Mapping[int, int]) -> ProtectionState:
     )
 
 
+def _state_text(text: str | None) -> str | None:
+    """A raw loop/block text for attributes and diagnostics: MAC patterns
+    masked first (a firmware may name the looping host), then cut to
+    ``MAX_STATE_TEXT``."""
+    if text is None:
+        return None
+    return _HEX12_IN_STATE.sub(MASK, mask_macs(text))[:MAX_STATE_TEXT]
+
+
 def parse_loop_state(result: Any, ports: Mapping[int, int]) -> LoopState:
     """The ``loop_state`` poll by ifIndex (``ports``: number -> ifIndex)."""
     cols = _columns(result)
@@ -290,8 +307,8 @@ def parse_loop_state(result: Any, ports: Mapping[int, int]) -> LoopState:
         loop_text = _text(loop_col.get(if_index)) if loop_col is not None else None
         block_text = _text(block_col.get(if_index)) if block_col is not None else None
         per_port[if_index] = PortLoop(
-            loop_state=loop_text[:MAX_STATE_TEXT] if loop_text is not None else None,
-            block_state=block_text[:MAX_STATE_TEXT] if block_text is not None else None,
+            loop_state=_state_text(loop_text),
+            block_state=_state_text(block_text),
             looped=is_loop_text(loop_text),
             blocked=is_loop_text(block_text),
         )

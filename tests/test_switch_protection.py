@@ -6,6 +6,7 @@ the edge cases from hand-made results.
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 from typing import Any
 
@@ -159,6 +160,34 @@ def test_loop_state_texts_and_truncation() -> None:
     assert loop.ports[3].loop_state == "x" * 32
     assert loop.ports[3].blocked is None  # INTEGER where text is expected
     assert loop_detected(loop) is True
+
+
+def test_loop_state_texts_mask_mac_patterns() -> None:
+    """Review 5: a MAC in a raw state text never reaches attributes/diagnostics.
+
+    Stand-in MACs only (locally administered 02:...), no real device.
+    """
+    texts = {
+        1: "Loop 02:11:22:33:44:55",
+        2: "Block 02-aa-bb-cc-dd-ee",
+        3: "host 0211.2233.4455",
+        4: "Loop 021122334455",
+        5: "Loop from port 3 by 02:11:22:33:44:55",  # MAC crosses the cut
+    }
+    raw = result(
+        columns={
+            "loopbackDetectionLoopState": {n: T(s) for n, s in texts.items()},
+            "loopbackDetectionBlockState": {n: T("---") for n in texts},
+        }
+    )
+    loop = parse_loop_state(raw, {n: n for n in texts})
+    for n in texts:
+        state = loop.ports[n].loop_state
+        assert state is not None and len(state) <= 32
+        assert not re.search(r"02[:.-]?11|02[:.-]?aa|0211", state.lower()), state
+        assert loop.ports[n].looped is True  # the rule sees the raw text
+    assert loop.ports[1].loop_state.startswith("Loop ")
+    assert loop.ports[1].loop_state != texts[1]
 
 
 def test_cut_off_or_missing_column_is_unknown() -> None:
