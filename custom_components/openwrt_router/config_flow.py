@@ -372,6 +372,12 @@ class OpenWrtOptionsFlow(OptionsFlow):
         """
         entry = self.config_entry
         opts = entry.options
+        try:
+            from .follow_engine import async_prepare_follow
+
+            await async_prepare_follow(self.hass)
+        except Exception:  # noqa: BLE001 - the live uplinks still apply
+            _LOGGER.debug("Uplink memory not loaded")
         fleet = _follow_fleet(self.hass)
         master_nets = networks_of(_entry_data(entry))
         errors: dict[str, str] = {}
@@ -1309,6 +1315,13 @@ def _follow_fleet(hass: Any) -> _FollowFleet:
                 uplinks |= uplinks_of(_entry_data(entry))
             except Exception:  # noqa: BLE001 - odd data never breaks the form
                 _LOGGER.debug("Uplinks of %s unreadable", entry.entry_id)
+    # and every uplink a router ever reported, loaded now or not (review 2)
+    try:
+        from .follow_engine import known_uplinks
+
+        uplinks |= known_uplinks(hass)
+    except Exception:  # noqa: BLE001 - the live uplinks still apply
+        _LOGGER.debug("Uplink memory unreadable")
     return _FollowFleet(views, titles, uplinks)
 
 

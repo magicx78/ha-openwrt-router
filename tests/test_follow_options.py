@@ -18,10 +18,11 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
-from core_testkit import FakeEntry, make_hass
+from core_testkit import FakeEntry, MemoryStore, make_hass
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.openwrt_router import config_flow
+from custom_components.openwrt_router import follow_engine as fe
 from custom_components.openwrt_router import follow_model as fm
 from custom_components.openwrt_router.config_flow import OpenWrtOptionsFlow
 from custom_components.openwrt_router.const import (
@@ -91,6 +92,7 @@ def switch_entry(entry_id: str) -> FakeEntry:
 
 def fleet(*entries: FakeEntry) -> Any:
     hass = make_hass(list(entries))
+    hass.data[fe.DATA_FOLLOW_STORE] = fe._UplinkMemory(MemoryStore())
 
     def update(entry: Any, *, options: dict[str, Any]) -> bool:
         entry.options = options

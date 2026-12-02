@@ -50,6 +50,7 @@ from typing import Any
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.storage import Store
 
 from .const import (
     DATA_FOLLOW_CONTROLLER,
@@ -92,6 +93,124 @@ _NO_GROUPS = FollowGroups(followers={}, master_of={})
 type _NetKey = tuple[str, str, str]
 # (master, follower, ssid, band)
 type _FollowKey = tuple[str, str, str, str]
+
+# Uplink SSIDs ever seen per router entry (review 2026-12-02, finding 2): a
+# router that is not loaded (setup retry, disabled for a moment) keeps its
+# uplink protected. Kept until the entry is deleted; one small store.
+FOLLOW_STORE_KEY = f"{DOMAIN}.follow_uplinks"
+FOLLOW_STORE_VERSION = 1
+_SAVE_DELAY_S = 10.0
+DATA_FOLLOW_STORE = f"{DOMAIN}_follow_store"
+
+
+@dataclass
+class _UplinkMemory:
+    """The uplink SSIDs each router entry ever reported (only ever grows).
+
+    One per instance in ``hass.data``, shared by every controller: one that
+    goes (last router unloaded) and a new one see the same memory, and a
+    delayed save not written yet is never lost.
+    """
+
+    store: Any
+    seen: dict[str, frozenset[str]] = field(default_factory=dict)
+    loaded: bool = False
+    load: asyncio.Task[None] | None = None
+
+
+def _uplink_memory(hass: HomeAssistant) -> _UplinkMemory:
+    memory = hass.data.get(DATA_FOLLOW_STORE)
+    if not isinstance(memory, _UplinkMemory):
+        memory = _UplinkMemory(Store(hass, FOLLOW_STORE_VERSION, FOLLOW_STORE_KEY))
+        hass.data[DATA_FOLLOW_STORE] = memory
+    return memory
+
+
+def _stored_uplinks(memory: _UplinkMemory) -> dict[str, Any]:
+    return {"uplinks": {eid: sorted(s) for eid, s in sorted(memory.seen.items())}}
+
+
+def _save_uplinks(memory: _UplinkMemory) -> None:
+    """Save later; never before the stored memory is loaded (no overwrite)."""
+    if not memory.loaded:
+        return
+    try:
+        memory.store.async_delay_save(partial(_stored_uplinks, memory), _SAVE_DELAY_S)
+    except Exception:  # the memory in RAM still protects
+        _LOGGER.debug("Master router: uplink memory not saved", exc_info=True)
+
+
+async def _async_load_uplinks(memory: _UplinkMemory) -> None:
+    fresh = bool(memory.seen)
+    try:
+        raw = await memory.store.async_load()
+    except Exception:  # noqa: BLE001 - start with what the polls report
+        _LOGGER.warning("Master router: uplink memory unreadable, starting empty")
+        raw = None
+    stored = raw.get("uplinks") if isinstance(raw, dict) else None
+    if isinstance(stored, dict):
+        for entry_id, ssids in stored.items():
+            if not isinstance(entry_id, str) or not isinstance(ssids, list):
+                continue
+            known = {x for x in ssids if isinstance(x, str) and x}
+            memory.seen[entry_id] = memory.seen.get(entry_id, frozenset()) | known
+    memory.loaded = True
+    if fresh:  # seen by polls while loading: keep them too
+        _save_uplinks(memory)
+
+
+async def async_prepare_follow(hass: HomeAssistant) -> None:
+    """Load the uplink memory once (``__init__`` and the options dialog)."""
+    memory = _uplink_memory(hass)
+    if memory.loaded:
+        return
+    if memory.load is None:
+        # one load for every caller (several entries set up at once); the
+        # callers await it at once, so a plain loop task is enough
+        memory.load = asyncio.get_running_loop().create_task(
+            _async_load_uplinks(memory), name=f"{DOMAIN} follow uplink memory"
+        )
+    await memory.load
+
+
+def known_uplinks(hass: HomeAssistant) -> set[str]:
+    """Every uplink SSID any existing router entry ever reported.
+
+    A router that is not loaded (setup retry, disabled) still protects its
+    uplink; the memory of a deleted entry goes. Never fails.
+    """
+    try:
+        memory = _uplink_memory(hass)
+        ids = {
+            e.entry_id
+            for e in hass.config_entries.async_entries(DOMAIN)
+            if not is_switch_entry(e)
+        }
+        gone = [eid for eid in memory.seen if eid not in ids]
+        for eid in gone:
+            del memory.seen[eid]
+        if gone:
+            _save_uplinks(memory)
+        out: set[str] = set()
+        for eid in ids:
+            out |= memory.seen.get(eid, frozenset())
+        return out
+    except Exception:  # the live uplinks still apply
+        _LOGGER.debug("Master router: uplink memory unreadable", exc_info=True)
+        return set()
+
+
+def _remember_uplinks(hass: HomeAssistant, entry_id: str, data: Any) -> None:
+    """Add what a router reports as its uplink now; nothing is ever removed."""
+    seen = frozenset(uplinks_of(data))
+    if not seen:
+        return
+    memory = _uplink_memory(hass)
+    old = memory.seen.get(entry_id, frozenset())
+    if seen <= old:
+        return
+    memory.seen[entry_id] = old | seen
+    _save_uplinks(memory)
 
 
 async def _async_pause(seconds: float) -> None:
@@ -253,7 +372,8 @@ class FollowController:
         return groups
 
     def _uplinks(self) -> set[str]:
-        out: set[str] = set()
+        """Uplinks of the loaded routers now plus every one ever seen."""
+        out = known_uplinks(self.hass)
         for router in self._routers.values():
             out |= uplinks_of(getattr(router.coordinator, "data", None))
         return out
@@ -350,6 +470,9 @@ class FollowController:
     def _on_poll(self, entry_id: str) -> None:
         """A router finished a poll (good or bad)."""
         try:
+            router = self._routers.get(entry_id)
+            if router is not None and router.online:
+                _remember_uplinks(self.hass, entry_id, router.coordinator.data)
             groups = self.groups()
             if groups.is_master(entry_id):
                 self._master_polled(entry_id)

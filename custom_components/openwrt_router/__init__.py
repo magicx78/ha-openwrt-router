@@ -1205,6 +1205,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     ok = await _async_setup_entry_heal(hass, entry)
     if ok is not False and _follow_engine is not None:
         try:
+            await _follow_engine.async_prepare_follow(hass)
             _follow_engine.async_setup_follow(hass, entry)
         except Exception as err:  # noqa: BLE001 - by type only; the router works on
             _LOGGER.warning(

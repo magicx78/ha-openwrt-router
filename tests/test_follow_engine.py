@@ -30,7 +30,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from core_testkit import FakeCoordinator, FakeEntry, drain, make_hass
+from core_testkit import FakeCoordinator, FakeEntry, MemoryStore, drain, make_hass
 from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 
@@ -91,6 +91,9 @@ class Fleet:
         self.hass = make_hass()
         self.hass.async_create_background_task = MagicMock(side_effect=self._background)
         self.t = 1_000.0
+        # the uplink memory, loaded and empty (a store in memory)
+        self.store = MemoryStore()
+        self.hass.data[fe.DATA_FOLLOW_STORE] = fe._UplinkMemory(self.store, loaded=True)
         self.controller = fe.FollowController(self.hass, now=lambda: self.t)
         self.hass.data[DATA_FOLLOW_CONTROLLER] = self.controller
         self.writes: list[tuple[str, str, bool]] = []

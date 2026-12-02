@@ -691,7 +691,7 @@ async def test_switch_options_interval() -> None:
 # (1.55.0, plan 2026-12-01 P3): the box follow_master_enabled in init and
 # the step follow_master.
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "e5a5ae995728d7de75517c6be9b0301157c12f32b1e7d397a685cb61ead3e3f6"
+    "c33544af2030085fc74ce2aa71c54b6bc44014d2f0ea18e9e5379c32ee212838"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",
