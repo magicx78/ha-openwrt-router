@@ -6,18 +6,19 @@ import asyncio
 import ipaddress
 import logging
 import re
-from typing import Any, ClassVar
+from typing import Any, ClassVar, NamedTuple
 
 import voluptuous as vol
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
     OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
-from homeassistant.core import callback
+from homeassistant.core import Context, callback
 from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -58,6 +59,7 @@ from .const import (
     DEFAULT_CONFIG_BACKUP_TIME,
     DEFAULT_CONFIG_DRIFT_CHECK,
     DEFAULT_EXTENDED_WIFI_SENSORS,
+    DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
     DEFAULT_PROTOCOL,
     DEFAULT_SNMP_PORT,
@@ -87,6 +89,11 @@ from .const import (
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
+    OPTION_FOLLOW_ALIGN_NOW,
+    OPTION_FOLLOW_CATCH_UP,
+    OPTION_FOLLOW_FOLLOWERS,
+    OPTION_FOLLOW_MASTER_ENABLED,
+    OPTION_FOLLOW_NETWORKS,
     OPTION_SELF_HEALING_ENABLED,
     OPTION_SWITCH_GATEWAY_PORT,
     OPTION_SWITCH_PORT_MAP,
@@ -107,6 +114,17 @@ from .const import (
 )
 from .core_models import DEFAULT_CONFIG_BACKUP_ENABLED, OPTION_CONFIG_BACKUP_ENABLED
 from .extended_sensors import async_apply_extended_wifi_sensors
+from .follow_model import (
+    RouterView,
+    WifiNet,
+    default_networks,
+    master_config,
+    networks_of,
+    offered_networks,
+    selectable_followers,
+    uplinks_of,
+    validate_master_setup,
+)
 from .snmp_api import (
     DOT1D_BASE_BRIDGE_ADDRESS_OID,
     SnmpDeviceInfo,
@@ -168,10 +186,23 @@ def _validate_host(host: str) -> str | None:
 class OpenWrtOptionsFlow(OptionsFlow):
     """Options flow — extended Wi-Fi sensors, topology debug and panel audience."""
 
+    # Master router (P3): the init input, kept while the step follow_master
+    # is open; nothing is applied or saved before that step is done.
+    _follow_init_input: dict[str, Any] | None = None
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         opts = self.config_entry.options
+        # --- Master router (plan 2026-12-01, P3): box on -> a second step
+        if (
+            user_input is not None
+            and user_input.get(OPTION_FOLLOW_MASTER_ENABLED) is True
+            and self._follow_init_input is None
+        ):
+            self._follow_init_input = dict(user_input)
+            return await self.async_step_follow_master()
+        # --- end master router
         if user_input is not None:
             # Merge: async_create_entry replaces all options, internal keys too.
             new_opts = {**opts, **user_input}
@@ -317,7 +348,125 @@ class OpenWrtOptionsFlow(OptionsFlow):
         # form shows the fleet state (off while any router has it off).
         schema = schema.extend(_self_healing_option_fields(self.hass, opts))
         # --- end Self-Healing
+        # --- Master router (plan 2026-12-01, P3): one box, off by default;
+        # on, the step follow_master asks for the followers and networks.
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_FOLLOW_MASTER_ENABLED,
+                    default=opts.get(OPTION_FOLLOW_MASTER_ENABLED) is True,
+                ): bool
+            }
+        )
+        # --- end master router
         return self.async_show_form(step_id="init", data_schema=schema)
+
+    async def async_step_follow_master(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Master router: followers, networks, catch-up, align once (P3).
+
+        Saving runs the init step with its kept input plus these fields, so
+        every other option is applied exactly as without this step. Leaving
+        this step unfinished saves nothing.
+        """
+        entry = self.config_entry
+        opts = entry.options
+        try:
+            from .follow_engine import async_prepare_follow
+
+            await async_prepare_follow(self.hass)
+        except Exception:  # noqa: BLE001 - the live uplinks still apply
+            _LOGGER.debug("Uplink memory not loaded")
+        fleet = _follow_fleet(self.hass)
+        master_nets = networks_of(_entry_data(entry))
+        stored = master_config(opts)
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            followers = [str(f) for f in user_input.get(OPTION_FOLLOW_FOLLOWERS) or []]
+            networks = [str(n) for n in user_input.get(OPTION_FOLLOW_NETWORKS) or []]
+            errors = validate_master_setup(
+                entry.entry_id,
+                followers,
+                networks,
+                fleet.views,
+                fleet.uplinks,
+                keep=stored.followers,
+            )
+            if not errors:
+                data = {
+                    **(self._follow_init_input or {}),
+                    OPTION_FOLLOW_MASTER_ENABLED: True,
+                    OPTION_FOLLOW_FOLLOWERS: followers,
+                    OPTION_FOLLOW_NETWORKS: networks,
+                    OPTION_FOLLOW_CATCH_UP: user_input.get(
+                        OPTION_FOLLOW_CATCH_UP, DEFAULT_FOLLOW_CATCH_UP
+                    )
+                    is True,
+                }
+                if self._follow_init_input is None:
+                    self._follow_init_input = {}
+                result = await self.async_step_init(data)
+                if user_input.get(OPTION_FOLLOW_ALIGN_NOW) is True:
+                    _follow_align_now(
+                        self.hass, entry, result.get("data"), self.context
+                    )
+                return result
+        # a stored follower not loaded now (setup retry) stays chosen
+        selectable = selectable_followers(
+            entry.entry_id, fleet.views, keep=stored.followers
+        )
+        if user_input is not None:
+            chosen = [str(f) for f in user_input.get(OPTION_FOLLOW_FOLLOWERS) or []]
+            nets = [str(n) for n in user_input.get(OPTION_FOLLOW_NETWORKS) or []]
+            catch_up = user_input.get(OPTION_FOLLOW_CATCH_UP) is True
+        else:
+            # deleted or taken followers drop out here and on the next save
+            chosen = [f for f in stored.followers if f in selectable]
+            nets = list(stored.networks) or default_networks(master_nets)
+            catch_up = stored.catch_up
+        offered = offered_networks(master_nets)
+        network_options = [
+            {"value": ssid, "label": _follow_network_label(ssid, master_nets)}
+            for ssid in [*offered, *(n for n in nets if n not in offered)]
+        ]
+        schema = vol.Schema(
+            {
+                vol.Optional(OPTION_FOLLOW_FOLLOWERS, default=chosen): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            {"value": eid, "label": fleet.titles.get(eid, eid)}
+                            for eid in selectable
+                        ],
+                        multiple=True,
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
+                vol.Optional(OPTION_FOLLOW_NETWORKS, default=nets): SelectSelector(
+                    SelectSelectorConfig(
+                        options=network_options,
+                        multiple=True,
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
+                vol.Optional(OPTION_FOLLOW_CATCH_UP, default=catch_up): bool,
+                vol.Optional(OPTION_FOLLOW_ALIGN_NOW, default=False): bool,
+            }
+        )
+        not_offered = [
+            fleet.titles[eid]
+            for eid in fleet.titles
+            if eid != entry.entry_id and eid not in selectable
+        ]
+        return self.async_show_form(
+            step_id="follow_master",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={
+                "master": _plain(entry.title),
+                "not_offered": ", ".join(not_offered) or "-",
+            },
+        )
 
 
 # --- Managed SNMP switch (1.54.0, package 3) ---
@@ -1130,6 +1279,96 @@ def _apply_config_backup_option(
         _LOGGER.warning(
             "Could not apply the configuration backup option", exc_info=True
         )
+
+
+# --- Master router (plan 2026-12-01, P3): the step follow_master ---
+# Band labels of the network choice (dynamic options have no translation).
+_BAND_LABELS = {"2.4g": "2.4 GHz", "5g": "5 GHz", "6g": "6 GHz", "60g": "60 GHz"}
+
+
+class _FollowFleet(NamedTuple):
+    """What the step follow_master needs to know about the fleet."""
+
+    views: list[RouterView]
+    titles: dict[str, str]  # router entry_id -> plain title, switches left out
+    uplinks: set[str]  # SSIDs a loaded router uses as its uplink (AK6)
+
+
+def _entry_data(entry: Any) -> Any:
+    """The coordinator data of a loaded router entry, else None."""
+    coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+    return getattr(coordinator, "data", None)
+
+
+def _follow_fleet(hass: Any) -> _FollowFleet:
+    """Every entry of the domain as the follow rules see it (never fails)."""
+    views: list[RouterView] = []
+    titles: dict[str, str] = {}
+    uplinks: set[str] = set()
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if is_switch_entry(entry):
+            views.append(RouterView(entry.entry_id, is_router=False, loaded=False))
+            continue
+        loaded = getattr(entry, "state", None) is ConfigEntryState.LOADED
+        views.append(
+            RouterView(
+                entry.entry_id,
+                loaded=loaded,
+                config=master_config(getattr(entry, "options", None)),
+            )
+        )
+        titles[entry.entry_id] = _plain(entry.title) or entry.entry_id
+        if loaded:
+            try:
+                uplinks |= uplinks_of(_entry_data(entry))
+            except Exception:  # noqa: BLE001 - odd data never breaks the form
+                _LOGGER.debug("Uplinks of %s unreadable", entry.entry_id)
+    # and every uplink a router ever reported, loaded now or not (review 2)
+    try:
+        from .follow_engine import known_uplinks
+
+        uplinks |= known_uplinks(hass)
+    except Exception:  # noqa: BLE001 - the live uplinks still apply
+        _LOGGER.debug("Uplink memory unreadable")
+    return _FollowFleet(views, titles, uplinks)
+
+
+def _follow_network_label(ssid: str, master_nets: list[WifiNet]) -> str:
+    """``SSID (2.4 GHz, 5 GHz)`` for a network of the master, else the SSID."""
+    bands = sorted({n.band for n in master_nets if n.ssid == ssid and n.band})
+    if not bands:
+        return ssid
+    return f"{ssid} ({', '.join(_BAND_LABELS.get(b, b) for b in bands)})"
+
+
+def _follow_align_now(hass: Any, entry: Any, options: Any, flow_context: Any) -> None:
+    """F6: store the new options at once, then align the followers once.
+
+    The flow manager stores the same options again right after this step
+    (no change then). Only queues commands; the writes run in the
+    background like any other pass-on. Never raises.
+    """
+    try:
+        from .follow_engine import async_get_follow_controller
+
+        controller = async_get_follow_controller(hass)
+        if controller is None or not isinstance(options, dict):
+            return
+        hass.config_entries.async_update_entry(entry, options=dict(options))
+        user_id = (
+            flow_context.get("user_id") if isinstance(flow_context, dict) else None
+        )
+        queued = controller.align_now(entry.entry_id, Context(user_id=user_id))
+        _LOGGER.info(
+            "Master router %s: aligning the followers once (%d network(s))",
+            entry.entry_id,
+            queued,
+        )
+    except Exception:  # the options are saved either way
+        _LOGGER.warning("Master router: aligning the followers failed", exc_info=True)
+
+
+# --- end master router
 
 
 class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):

@@ -33,6 +33,36 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - Geprüft gegen den Switch-Simulator nach Messwerten des echten TL-SG3424 und HA-Core im Test;
   die Abnahme am echten Switch steht aus.
 
+**Master-Router: WLAN-Netze folgen einem Router.** Plan:
+`docs/plans/2026-12-01-master-router.md`. Standardmäßig aus; ohne die neuen Optionen ändert
+sich nichts: keine neue Entität, keine geänderte unique_id, keine zusätzlichen Router-Aufrufe
+beim Abruf, der Master-Schalter macht dieselben Router-Aufrufe wie in 1.54.0.
+
+- **Optionen:** neues Häkchen „Master für andere Router“ (`follow_master_enabled`). An, folgt
+  ein zweiter Schritt: folgende Router (nur Router, die folgen dürfen: nicht er selbst, kein
+  Switch, kein anderer Master und keiner seiner Folger, nur geladene), Netze (die SSIDs des
+  Masters mit ihren Bändern, Gastnetze vorausgewählt), „Router nachziehen, die offline waren“
+  (an) und „Folger jetzt einmal an den Master angleichen“ (aus, wird nicht gespeichert).
+  Ein Netz, das ein Router der Flotte als Uplink nutzt, wird abgelehnt.
+- **Weitergabe:** Ein erfolgreicher Schaltvorgang an einem gewählten Netz des Masters schaltet
+  dasselbe Netz auf den Folgern, nacheinander mit 5 s Pause, über den vorhandenen
+  `set_wifi_state` hinter der Self-Healing-Sperre (ein Audit-Eintrag je Router). Zuordnung per
+  SSID, bandgenau, wo der Master das Band auch hat, sonst auf allen Bändern des Folgers; nur
+  Access-Point-Netze, nie STA oder Mesh. Eine Änderung direkt am Master wird beim nächsten
+  Abruf erkannt und weitergegeben; ein Abruf, der noch vor dem eigenen Schaltvorgang gelesen
+  hat, wird bis 300 s lang nicht als Änderung gewertet. Der Schaltvorgang eines Folgers gibt
+  nie weiter (keine Schleife).
+- **Nachziehen:** Ein Folger, der offline, gesperrt (Reparatur läuft) oder fehlgeschlagen war,
+  wird beim ersten erfolgreichen Abruf auf den letzten Zustand gesetzt, wenn dieser höchstens
+  24 h alt ist; ein Fehlschlag wird einmal wiederholt. Ein Folger, den du von Hand schaltest,
+  bleibt so.
+- **Status:** Attribut `follow` an den WLAN-Schaltern des Masters (je Folger), `follows` an
+  denen des Folgers; Reparaturhinweis „Router folgen … nicht“, der von selbst verschwindet.
+  Neuer Abschnitt `follow` in der Diagnose (nur Rolle und Zahlen, keine SSID, kein Name).
+- Geprüft mit Tests gegen rpcd-getreue Test-Router (Aufruflisten beim Abruf und Schalten,
+  unique_ids auf UCI- und iwinfo-Weg); an echten Routern und in einer echten Instanz noch
+  nicht geprüft.
+
 ## [1.54.0] - 2026-11-30
 
 **Verwalteter Switch (SNMP v2c, nur lesend).** Neben OpenWrt-Routern lässt sich jetzt ein

@@ -687,9 +687,11 @@ async def test_switch_options_interval() -> None:
 
 # sha256 of the source of the router options flow and its helpers on main
 # (6c8d292). Package 3 leaves the router options untouched; a later change
-# to them updates this value on purpose.
+# to them updates this value on purpose. Updated for the master router
+# (1.55.0, plan 2026-12-01 P3): the box follow_master_enabled in init and
+# the step follow_master.
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "7f07ac4cc959d79ca00c7b55f7606470ce9ac58b3d4aef236ca6af91ff7dcf7d"
+    "baa3782148160ca7fbd526a3127add070a3964fc64488d4d403d36f5d5c2f30e"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

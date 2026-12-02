@@ -24,7 +24,8 @@
           "traffic_history_profile": "Traffic history depth (traffic_history_profile)",
           "time_machine_enabled": "Network Time Machine for all routers (time_machine_enabled)",
           "time_machine_clients": "Client histories in the Time Machine (time_machine_clients)",
-          "self_healing_enabled": "Self-Healing for all routers (self_healing_enabled)"
+          "self_healing_enabled": "Self-Healing for all routers (self_healing_enabled)",
+          "follow_master_enabled": "Master for other routers: Wi-Fi networks follow this router (follow_master_enabled)"
         },
         "data_description": {
           "extended_wifi_sensors": "Enables all per-radio, per-SSID (AP) and per-port sensors of this router at once instead of one by one. Turning it off disables only the sensors this switch enabled; sensors you disabled yourself are never touched. Takes effect after about 30 seconds.",
@@ -47,7 +48,8 @@
           "traffic_history_profile": "Compact (default): 5-minute values for 6 hours, hourly for 14 days, daily for 31 days, no client history on disk. Standard: 5-minute values for 1 day, hourly for 14 days, daily for 90 days, client history kept (daily for 30 days); needs more storage. The deepest profile among the routers with traffic on applies to the whole fleet.",
           "time_machine_enabled": "One switch for the whole fleet: switching it here switches it for every router. Shows past events on one timeline in the panel: those the existing modules keep (audit log, configuration versions, network intelligence, Security Center) and its own history of outages, gaps, radio, uplink and configuration changes, kept for 14 days in a store of its own (at most 15000 marks, 2.5 MB). Off by default. No extra router call. MAC addresses, IP addresses, host names and SSIDs are never stored; MAC addresses, IP addresses and SSIDs are never shown. A host name is shown only to administrators, only with client histories on, and only while Client Stability still knows the client. Users who are not administrators see infrastructure and disruptions only, and only while the panel is open to all users. Switching it off stops recording and deletes all stored client histories at once, even if the client history switch stays on. The history of outages, gaps and changes stays stored; while the Time Machine is off it is not trimmed, only after the next switch-on again to 14 days.",
           "time_machine_clients": "Separate switch, one for the whole fleet, off by default; only works while the Time Machine is on and Client Stability runs. Records which client was connected when, to which router and band, roaming and disconnects, for 14 days. Clients are stored only as pseudonyms (tmc_…), never with MAC, IP address, host name or SSID; at most 200 marks per client and day. Only administrators see client histories; the current host name is shown to them while Client Stability still knows the client. Switching this off deletes all stored client histories.",
-          "self_healing_enabled": "One switch for the whole fleet: switching it here switches it for every router. On by default. Observes only. Records and analyses the root incidents of Network Intelligence and shows recommendations. This version never changes a router: no router call of its own, no repair, nothing happens by itself. It adds a read-only Self-Healing tab in the panel (its data also readable through the panel's API), read-only entities (seven for the whole fleet and one mode sensor per router) and an event for each new recommendation. Records keep router ids, incident ids and cause codes only, never MAC addresses, IP addresses, host names or client names, in a store of their own (at most 500 records, 1 MB). Only administrators see the records; other users see counts only, and only while the panel is open to all users. Presses of the existing buttons and switches for reboot, services and Wi-Fi are written to the audit log, also with this switch off; while a repair runs they would be refused, but this version never starts one. Switching it off stops the module and removes its entities; the stored records stay."
+          "self_healing_enabled": "One switch for the whole fleet: switching it here switches it for every router. On by default. Observes only. Records and analyses the root incidents of Network Intelligence and shows recommendations. This version never changes a router: no router call of its own, no repair, nothing happens by itself. It adds a read-only Self-Healing tab in the panel (its data also readable through the panel's API), read-only entities (seven for the whole fleet and one mode sensor per router) and an event for each new recommendation. Records keep router ids, incident ids and cause codes only, never MAC addresses, IP addresses, host names or client names, in a store of their own (at most 500 records, 1 MB). Only administrators see the records; other users see counts only, and only while the panel is open to all users. Presses of the existing buttons and switches for reboot, services and Wi-Fi are written to the audit log, also with this switch off; while a repair runs they would be refused, but this version never starts one. Switching it off stops the module and removes its entities; the stored records stay.",
+          "follow_master_enabled": "Off by default. On: after saving, a second step asks which routers follow this one and which Wi-Fi networks. Switching such a network here (in Home Assistant or on the router itself) then switches the same network on every follower, one after the other. Off again: nothing follows any more; the chosen routers and networks stay stored. No new entities."
         }
       },
       "switch": {
@@ -89,6 +91,22 @@
         "data_description": {
           "switch_gateway_port": "Port name as the gateway shows it (for example lan2). Used only while the gateway’s address table does not show the switch on one port."
         }
+      },
+      "follow_master": {
+        "title": "Master router: who follows {master}",
+        "description": "Choose the routers that follow {master} and the Wi-Fi networks they follow. A network is matched by its SSID: on the same band where the master has that band too, otherwise on every band of the follower. Only access point networks are switched, never an uplink. Not offered: {not_offered} (other masters, followers of another master, routers that are not loaded).",
+        "data": {
+          "follow_followers": "Following routers",
+          "follow_networks": "Networks that follow",
+          "follow_catch_up": "Catch up routers that were offline",
+          "follow_align_now": "Align the followers once now"
+        },
+        "data_description": {
+          "follow_followers": "Each router can follow only one master, and a master never follows another one.",
+          "follow_networks": "Guest networks are preselected. A network that any router uses as its uplink (client mode) cannot be chosen: switching it off would cut that router off.",
+          "follow_catch_up": "A follower that was offline or busy (repair running) is set to the last state on its first good poll, if that change is at most 24 hours old. Switching a follower by hand cancels the catch-up for that network.",
+          "follow_align_now": "Sets every chosen network on the followers to the master's current state once, after saving. Off by default; not stored."
+        }
       }
     },
     "error": {
@@ -97,7 +115,12 @@
       "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
       "invalid_host": "Invalid host address. Use a valid IP or hostname.",
       "unknown": "An unexpected error occurred. Check the Home Assistant logs for details.",
-      "invalid_gateway_port": "Not a port name: use letters, digits and . _ @ : - (at most 32 characters), or choose “unknown”."
+      "invalid_gateway_port": "Not a port name: use letters, digits and . _ @ : - (at most 32 characters), or choose “unknown”.",
+      "follow_no_followers": "Choose at least one following router.",
+      "follow_no_networks": "Choose at least one network.",
+      "follow_uplink_network": "A chosen network is used by a router as its uplink and cannot follow.",
+      "follow_master_is_follower": "This router already follows another master. Turn that off there first.",
+      "follow_follower_not_selectable": "A chosen router can no longer follow (it is a master, follows another master or is not loaded)."
     },
     "abort": {
       "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
@@ -763,6 +786,10 @@
     "switch_private_poll_suspended": {
       "title": "Switch {switch}: protection query switched off",
       "description": "The switch {switch} restarted right after a query of its protection settings ({kinds}) had failed. To be safe, the integration does not send this query again.\n\nPort values, traffic and storm detection keep working. To try the query again, reload the switch entry. If the switch restarts again, leave it off and tell the maintainers the switch model and firmware."
+    },
+    "follow_out_of_sync": {
+      "title": "Routers do not follow {master}",
+      "description": "{count} router(s) did not take over a change of the master router {master}: {followers}. The cause is shown per router in the attribute follow of the master's Wi-Fi switch (offline, not_switchable, refused_busy, failed). An offline router is caught up when it is back, if catch-up is on.\n\nThis notice disappears by itself once every follower matches the master again."
     }
   },
   "selector": {

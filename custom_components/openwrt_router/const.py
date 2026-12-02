@@ -1136,3 +1136,35 @@ DEFAULT_SELF_HEALING_ENABLED = True
 DATA_SELF_HEALING_ENGINE = f"{DOMAIN}_self_healing_engine"
 DATA_SELF_HEALING_VIEWS_BOUND = f"{DOMAIN}_self_healing_views_bound"
 # --- end Self-Healing ---
+
+
+# --- Master router (plan 2026-12-01-master-router, P1/P2) ---
+# Wi-Fi networks of follower routers follow one master router. Stored only
+# in the options of the master entry (no write-through to the followers, no
+# config entry version change); without these options nothing happens. The
+# runtime controller (follow_engine.py) keeps no store.
+OPTION_FOLLOW_MASTER_ENABLED = "follow_master_enabled"  # bool, default False
+OPTION_FOLLOW_FOLLOWERS = "follow_followers"  # list of follower entry_ids
+OPTION_FOLLOW_NETWORKS = "follow_networks"  # list of SSIDs that follow
+OPTION_FOLLOW_CATCH_UP = "follow_catch_up"  # bool, default True (F3)
+DEFAULT_FOLLOW_MASTER_ENABLED = False
+DEFAULT_FOLLOW_CATCH_UP = True
+DATA_FOLLOW_CONTROLLER = f"{DOMAIN}_follow_controller"
+# Followers are switched one after the other with this pause between two
+# router writes (F8): every write reloads the follower's Wi-Fi.
+FOLLOW_STEP_PAUSE_S = 5.0
+# One follower's write may take this long (uci set, commit, network reload).
+FOLLOW_FOLLOWER_TIMEOUT_S = 45.0
+# A follower that was offline is caught up on its first good poll, but only
+# with a command at most this old (F3).
+FOLLOW_CATCH_UP_MAX_AGE_S = 24 * 3600
+# After HA switched a master network, master polls that still show the old
+# state (read before the write) are ignored this long; a poll with the new
+# state confirms the command. Never confirmed: the poll state becomes the
+# new base, nothing is passed on.
+FOLLOW_CONFIRM_WINDOW_S = 300.0
+ISSUE_FOLLOW_OUT_OF_SYNC = "follow_out_of_sync"
+# Options dialog (P3): "align the followers once now" (F6). A field of the
+# step follow_master only, never stored in the options.
+OPTION_FOLLOW_ALIGN_NOW = "follow_align_now"
+# --- end master router ---

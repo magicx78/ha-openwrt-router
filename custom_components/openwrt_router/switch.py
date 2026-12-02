@@ -7,6 +7,10 @@ Turning a WiFi or service switch on or off runs through
 ``heal_guard.async_manual_action`` (Self-Healing, package K2): refused while
 a Self-Healing repair holds the router's lock, otherwise unchanged, with
 the lock held for the call and one Core audit entry.
+
+Master router (follow_engine.py): a successful Wi-Fi write tells the
+follow controller, which passes it on to follower routers when this router
+is an active master; without master options that is a no-op.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ from .const import (
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator
+from .follow_engine import async_after_manual_switch, follow_attributes
 from .heal_guard import TARGET_WIFI, ManualAction, async_manual_action
 from .net_entities import async_setup_switches as async_setup_intel_switches
 
@@ -121,6 +126,8 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
     _attr_has_entity_name = False
     _attr_device_class = SwitchDeviceClass.SWITCH
     # Client list carries signal and DHCP remaining time, new on every poll.
+    # The master router attributes ("follow"/"follows") stay recorded: they
+    # change only when a follower's result changes.
     _unrecorded_attributes = frozenset({"clients"})
 
     def __init__(
@@ -209,7 +216,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         ssid = radio.get(RADIO_KEY_SSID, "")
         clients = self._get_clients_for_ssid(ssid) if ssid else []
 
-        return {
+        attrs: dict[str, Any] = {
             "ssid": ssid,
             "band": radio.get(RADIO_KEY_BAND, ""),
             "ifname": radio.get(RADIO_KEY_IFNAME, ""),
@@ -218,6 +225,17 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             "connected_clients": len(clients),
             "clients": clients,
         }
+        # Master router: {} unless this network follows or is followed.
+        attrs.update(
+            follow_attributes(
+                self.hass,
+                self._entry.entry_id,
+                ssid,
+                radio.get(RADIO_KEY_BAND, ""),
+                radio.get(RADIO_KEY_ENABLED),
+            )
+        )
+        return attrs
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable the SSID."""
@@ -236,9 +254,10 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             TARGET_WIFI,
             self._context,
         ) as outcome:
-            outcome.report(
-                await self._api.set_wifi_state(self._uci_section, enabled=True)
-            )
+            ok = await self._api.set_wifi_state(self._uci_section, enabled=True)
+            outcome.report(ok)
+            if ok:
+                self._follow_after_switch(enabled=True)
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
@@ -258,14 +277,34 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             TARGET_WIFI,
             self._context,
         ) as outcome:
-            outcome.report(
-                await self._api.set_wifi_state(self._uci_section, enabled=False)
-            )
+            ok = await self._api.set_wifi_state(self._uci_section, enabled=False)
+            outcome.report(ok)
+            if ok:
+                self._follow_after_switch(enabled=False)
         await self.coordinator.async_request_refresh()
 
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _follow_after_switch(self, *, enabled: bool) -> None:
+        """Master router hook: pass a successful write on (feature off: no-op).
+
+        Called inside the guard, before the lock is released and the audit
+        looks the user up, so the poll after this write never mistakes it for
+        a change made on the router. Never raises.
+        """
+        if self.hass is None:
+            return
+        try:
+            radio = self._get_current_radio()
+        except Exception:  # noqa: BLE001 - the write is done; never fail it here
+            radio = None
+        ssid = (radio.get(RADIO_KEY_SSID, "") if radio else "") or self._ssid
+        band = (radio.get(RADIO_KEY_BAND, "") if radio else "") or self._band
+        async_after_manual_switch(
+            self.hass, self._entry.entry_id, ssid, band, enabled, self._context
+        )
 
     def _get_current_radio(self) -> dict[str, Any] | None:
         """Find the current radio data in coordinator by UCI section or ifname."""

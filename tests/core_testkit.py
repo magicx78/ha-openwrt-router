@@ -545,3 +545,21 @@ def fake_device_registry(mapping: dict[str, str]) -> Any:
     return SimpleNamespace(
         async_get_device=get_device, async_get_device_by_identifier=get_by_identifier
     )
+
+
+class MemoryStore:
+    """An HA ``Store`` in memory: a delayed save is written at once."""
+
+    def __init__(self, data: Any = None) -> None:
+        self.data = copy.deepcopy(data)
+        self.loads = 0
+        self.saved: list[Any] = []
+
+    async def async_load(self) -> Any:
+        self.loads += 1
+        await asyncio.sleep(0)  # a real load yields to the loop
+        return copy.deepcopy(self.data)
+
+    def async_delay_save(self, data_func: Callable[[], Any], delay: float = 0) -> None:
+        self.data = copy.deepcopy(data_func())
+        self.saved.append(self.data)

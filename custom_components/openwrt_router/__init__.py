@@ -1184,6 +1184,40 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
 # --- end Self-Healing ---
 
 
+# --- Master router (plan 2026-12-01-master-router, package P2) ---
+# One fleet-wide follow controller per HA instance (follow_engine.py), wired
+# like the modules above: the setup function is wrapped once more, so no
+# existing code changes. Every loaded router registers (its poll listener
+# reads coordinator data only, no router call); the entry's on-unload
+# callback releases it. Without master options in any entry it passes
+# nothing on and creates no entity. Errors stay here, logged by type only.
+try:
+    from . import follow_engine as _follow_engine
+except Exception:  # noqa: BLE001 - the routers work without it
+    _follow_engine = None  # type: ignore[assignment]
+
+_async_setup_entry_heal = async_setup_entry
+
+
+@wraps(_async_setup_entry_heal)
+async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
+    """Set up a config entry, then register it with the follow controller."""
+    ok = await _async_setup_entry_heal(hass, entry)
+    if ok is not False and _follow_engine is not None:
+        try:
+            await _follow_engine.async_prepare_follow(hass)
+            _follow_engine.async_setup_follow(hass, entry)
+        except Exception as err:  # noqa: BLE001 - by type only; the router works on
+            _LOGGER.warning(
+                "Master router setup failed (%s); the router works without it",
+                type(err).__name__,
+            )
+    return ok
+
+
+# --- end master router ---
+
+
 # --- Managed SNMP switch (1.54.0, package 3) ---
 # The outermost wrappers: a switch entry (data["device_kind"] ==
 # "snmp_switch", const.is_switch_entry) goes to switch_setup.py and never

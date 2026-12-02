@@ -5749,6 +5749,10 @@ class OpenWrtAPI:
                         RADIO_KEY_ENABLED: enabled,
                         RADIO_KEY_IS_GUEST: self._is_guest_ssid(ssid),
                         RADIO_KEY_UCI_SECTION: section_name,
+                        # The configured mode (UCI default "ap"), from the
+                        # same answer: no extra call. The master router
+                        # never switches sta/mesh/... sections (1.55.0).
+                        RADIO_KEY_MODE: section_data.get("mode", "ap"),
                     },
                 )
             )
