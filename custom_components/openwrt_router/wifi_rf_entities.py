@@ -65,6 +65,7 @@ from .const import (
     WIFI_RF_RADIO_ENTITIES_MAX,
     WIFI_RF_UID_INFIX,
 )
+from .device_lookup import device_for_entry
 from .rf_client_link import history_of, roaming_problems
 from .rf_models import CapabilityState
 
@@ -480,13 +481,8 @@ def _sensor_platforms(hass: HomeAssistant) -> dict[str, Any]:
 
 def _device_exists(hass: HomeAssistant, entry_id: str) -> bool:
     """The router's own device ``(DOMAIN, entry_id)`` exists (read only)."""
-    identifier = (DOMAIN, entry_id)
     try:
-        devices = dr.async_get(hass)
-        by_identifier = getattr(devices, "async_get_device_by_identifier", None)
-        if by_identifier is not None:
-            return by_identifier(identifier, entry_id) is not None
-        return devices.async_get_device(identifiers={identifier}) is not None
+        return device_for_entry(dr.async_get(hass), entry_id) is not None
     except Exception:  # noqa: BLE001 - no registry: create nothing
         return False
 
