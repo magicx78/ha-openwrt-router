@@ -129,6 +129,7 @@
     }
   },
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Gerät hinzufügen",
@@ -200,6 +201,22 @@
         "data": {
           "password": "Passwort"
         }
+      },
+      "discovery_confirm": {
+        "title": "OpenWrt-Router gefunden",
+        "description": "Home Assistant hat einen OpenWrt-Router **{name}** unter **{host}** gefunden. Er hat die Prüfung ohne Passwort beantwortet. Gib die Zugangsdaten ein, um ihn hinzuzufügen. Die Adresse ist fest, Port und Protokoll sind aus der Prüfung vorausgefüllt.",
+        "data": {
+          "port": "Port",
+          "protocol": "Protokoll",
+          "username": "Benutzername",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "port": "Port – 443 für HTTPS, 80 für HTTP",
+          "protocol": "Verbindungsprotokoll (für die meisten OpenWrt-Router HTTPS Self-Signed)",
+          "username": "rpcd-Benutzer, meist 'root'",
+          "password": "Router-Passwort"
+        }
       }
     },
     "error": {
@@ -222,7 +239,11 @@
       "already_configured": "Dieser Router ist bereits konfiguriert.",
       "reauth_successful": "Die Neuanmeldung war erfolgreich.",
       "switch_already_configured": "Dieser Switch ist bereits eingerichtet (dieselbe Adresse oder dasselbe Gerät unter einer anderen Adresse).",
-      "switch_reauth_not_supported": "Ein Switch hat keine Neuanmeldung. Ändere seine Community in den Switch-Optionen („Verbindung ändern“)."
+      "switch_reauth_not_supported": "Ein Switch hat keine Neuanmeldung. Ändere seine Community in den Switch-Optionen („Verbindung ändern“).",
+      "already_in_progress": "Dieses Gerät wird bereits eingerichtet.",
+      "cannot_connect": "Das Gerät hat nicht rechtzeitig geantwortet.",
+      "not_openwrt_router": "Das Gerät antwortet nicht wie ein OpenWrt-Router (kein ubus über HTTP).",
+      "discovery_address_not_supported": "Die Erkennung behandelt nur private IPv4-Adressen."
     }
   },
   "entity": {
