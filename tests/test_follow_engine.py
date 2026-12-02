@@ -671,10 +671,64 @@ async def test_a_failed_write_is_retried_once(fleet: Fleet) -> None:
     assert fleet.writes == [("ap", "a", False)] * 2
     assert fleet.result("gw", "ap", "Gast", "2.4g") is R.FAILED
     assert fleet.controller._pending == {}
-    assert "follow_out_of_sync_gw" in fleet.issues  # until the next change
-    fleet.fail.pop("ap")
-    fleet.switch("gw", "Gast", "2.4g", True)
+    # still on while the master is off: the issue stays over further polls
+    fleet.coords["ap"].poll()
     await drain(fleet.hass)
+    assert "follow_out_of_sync_gw" in fleet.issues
+    assert fleet.controller.attributes("gw", "Gast", "2.4g", False) == {
+        "follow": {"T-ap": "failed"}
+    }
+    # switched off by hand: the next follower poll clears issue and attribute
+    fleet.set_state("ap", "Gast", "2.4g", False)
+    fleet.coords["ap"].poll()
+    await drain(fleet.hass)
+    assert fleet.result("gw", "ap", "Gast", "2.4g") is None
+    assert fleet.issues == {}
+    assert fleet.controller.attributes("gw", "Gast", "2.4g", False) == {
+        "follow": {"T-ap": "in_sync"}
+    }
+    assert fleet.writes == [("ap", "a", False)] * 2  # nothing written for it
+
+
+async def test_an_offline_result_goes_only_once_the_follower_answers(
+    fleet: Fleet,
+) -> None:
+    # review finding 3: an offline result is reassessed by the next good poll
+    fleet.router("gw", GW_GAST, options=master_opts("ap", catch_up=False))
+    fleet.router("ap", radio("a", "Gast", "2.4g"), online=False)
+    fleet.switch("gw", "Gast", "2.4g", False)
+    await drain(fleet.hass)
+    assert fleet.result("gw", "ap", "Gast", "2.4g") is R.OFFLINE
+    fleet.coords["ap"].poll(success=False)  # still offline: nothing changes
+    await drain(fleet.hass)
+    assert fleet.result("gw", "ap", "Gast", "2.4g") is R.OFFLINE
+    assert "follow_out_of_sync_gw" in fleet.issues
+    # back, but still on: now it simply differs (no catch-up chosen)
+    fleet.coords["ap"].poll()
+    await drain(fleet.hass)
+    assert fleet.result("gw", "ap", "Gast", "2.4g") is R.OFFLINE
+    # back and off (switched by hand): the result and the issue go
+    fleet.set_state("ap", "Gast", "2.4g", False)
+    fleet.coords["ap"].poll()
+    await drain(fleet.hass)
+    assert fleet.result("gw", "ap", "Gast", "2.4g") is None
+    assert fleet.issues == {}
+    assert fleet.writes == []
+
+
+async def test_a_follower_whose_network_is_gone_drops_its_result(
+    fleet: Fleet,
+) -> None:
+    fleet.router("gw", GW_GAST, options=master_opts("ap", catch_up=False))
+    fleet.router("ap", radio("a", "Gast", "2.4g"))
+    fleet.fail["ap"] = lambda: False
+    fleet.switch("gw", "Gast", "2.4g", False)
+    await drain(fleet.hass)
+    assert "follow_out_of_sync_gw" in fleet.issues
+    fleet.coords["ap"].data.wifi_radios = [radio("b", "Home", "5g")]
+    fleet.coords["ap"].poll()
+    await drain(fleet.hass)
+    assert fleet.result("gw", "ap", "Gast", "2.4g") is None
     assert fleet.issues == {}
 
 

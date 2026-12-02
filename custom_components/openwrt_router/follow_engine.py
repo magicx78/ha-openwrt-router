@@ -68,6 +68,7 @@ from .follow_model import (
     FollowGroups,
     FollowResult,
     MasterConfig,
+    SyncState,
     follow_groups,
     has_any_section,
     master_bands,
@@ -479,6 +480,7 @@ class FollowController:
             else:
                 self._forget_states(entry_id)
             if entry_id in groups.master_of:
+                self._reassess(entry_id, groups.master_of[entry_id])
                 self._follower_polled(entry_id)
             for master_id in {*groups.followers, *self._issues}:
                 self._sync_issue(master_id, groups)
@@ -520,6 +522,57 @@ class FollowController:
         """HA commanded ``enabled``: no master poll may read it as an edge."""
         self._expect[key] = (enabled, self.now())
         self._last_seen[key] = enabled
+
+    def _master_state(self, master_id: str, ssid: str, band: str) -> bool | None:
+        """What the master has now: HA's last command or its last poll."""
+        seen = self._last_seen.get((master_id, ssid, band))
+        if seen is not None:
+            return seen
+        router = self._routers.get(master_id)
+        if router is None or not router.online:
+            return None
+        for net in networks_of(router.coordinator.data):
+            if net.ssid == ssid and net.band == band:
+                return net.enabled
+        return None
+
+    def _reassess(self, follower_id: str, master_id: str) -> None:
+        """F4: a follower that matches again drops its old bad result.
+
+        Read-only, from the follower's poll: in step (by hand, a later
+        command or a catch-up) or the network is gone -> the result goes, so
+        the issue and the attribute show what is true now. An offline
+        result goes only once the follower answers again (offline reads as
+        offline). No router call.
+        """
+        keys = [
+            k
+            for k, r in self._results.items()
+            if k[0] == master_id and k[1] == follower_id and r in ISSUE_RESULTS
+        ]
+        if not keys:
+            return
+        router = self._routers.get(follower_id)
+        data = router.coordinator.data if router and router.online else None
+        master = self._routers.get(master_id)
+        master_nets = (
+            networks_of(getattr(master.coordinator, "data", None)) if master else []
+        )
+        for key in keys:
+            _, _, ssid, band = key
+            enabled = self._master_state(master_id, ssid, band)
+            if enabled is None:
+                continue  # the master's state is not known: keep it
+            state = sync_state(
+                ssid,
+                band,
+                enabled,
+                master_bands(master_nets, ssid) | {band},
+                networks_of(data) if data is not None else None,
+                has_any_section=has_any_section(data),
+            )
+            if state in (SyncState.IN_SYNC, SyncState.NOT_PRESENT):
+                del self._results[key]
 
     def _follower_polled(self, follower_id: str) -> None:
         """F3: a good poll of a follower that still owes a command."""
