@@ -54,6 +54,7 @@ from .const import (
     HOSTAPD_REDISCOVER_INTERVAL,
     LLDP_CLI_NEIGHBORS_CMD,
     LLDP_KEY_CAPABILITIES,
+    LLDP_KEY_CHASSIS_DESCR,
     LLDP_KEY_CHASSIS_ID,
     LLDP_KEY_CHASSIS_NAME,
     LLDP_KEY_LOCAL_INTERFACE,
@@ -691,8 +692,8 @@ def _parse_lldpcli_json(raw: str) -> list[dict[str, Any]]:
     Robust against both the ``json`` and ``json0`` shapes, missing management
     IP, chassis without a SysName, and invalid JSON (returns ``[]``, never
     raises). Each returned neighbor uses the ``LLDP_KEY_*`` field names:
-    local_interface, chassis_id, chassis_name, management_ip, port_id,
-    port_descr, capabilities.
+    local_interface, chassis_id, chassis_name, chassis_descr (1.56.0),
+    management_ip, port_id, port_descr, capabilities.
     """
     try:
         data = json.loads(raw)
@@ -730,6 +731,11 @@ def _parse_lldpcli_json(raw: str) -> list[dict[str, Any]]:
         if isinstance(cid, dict):
             chassis_id = str(cid.get("value") or "")
 
+        descr = _lldp_first(chassis_obj.get("descr"))
+        if isinstance(descr, dict):
+            descr = descr.get("value")
+        chassis_descr = str(descr) if isinstance(descr, str) else ""
+
         mgmt_ip: str | None = None
         mgmt = chassis_obj.get("mgmt-ip")
         mgmt_val = _lldp_first(mgmt)
@@ -762,6 +768,7 @@ def _parse_lldpcli_json(raw: str) -> list[dict[str, Any]]:
                 LLDP_KEY_LOCAL_INTERFACE: str(ifname),
                 LLDP_KEY_CHASSIS_ID: chassis_id,
                 LLDP_KEY_CHASSIS_NAME: chassis_name,
+                LLDP_KEY_CHASSIS_DESCR: chassis_descr,
                 LLDP_KEY_MGMT_IP: mgmt_ip,
                 LLDP_KEY_PORT_ID: port_id,
                 LLDP_KEY_PORT_DESCR: port_descr,

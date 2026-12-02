@@ -147,6 +147,8 @@ class TestOptionsFlow:
             "self_healing_enabled",
             # Master router (1.55.0): one box, off by default.
             "follow_master_enabled",
+            # Discovery way 2 (1.56.0): per router, on by default.
+            "discovery_suggest",
         }
 
     @pytest.mark.asyncio

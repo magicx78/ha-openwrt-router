@@ -61,6 +61,7 @@ from .const import (
     DEFAULT_CONFIG_BACKUP_SCHEDULE,
     DEFAULT_CONFIG_BACKUP_TIME,
     DEFAULT_CONFIG_DRIFT_CHECK,
+    DEFAULT_DISCOVERY_SUGGEST,
     DEFAULT_EXTENDED_WIFI_SENSORS,
     DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
@@ -92,6 +93,7 @@ from .const import (
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
+    OPTION_DISCOVERY_SUGGEST,
     OPTION_FOLLOW_ALIGN_NOW,
     OPTION_FOLLOW_CATCH_UP,
     OPTION_FOLLOW_FOLLOWERS,
@@ -361,6 +363,20 @@ class OpenWrtOptionsFlow(OptionsFlow):
         # form shows the fleet state (off while any router has it off).
         schema = schema.extend(_self_healing_option_fields(self.hass, opts))
         # --- end Self-Healing
+        # --- Discovery way 2 (1.56.0, P3): per router, on by default; read
+        # by the discovery scout after every poll, no listener, no reload.
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_DISCOVERY_SUGGEST,
+                    default=opts.get(
+                        OPTION_DISCOVERY_SUGGEST, DEFAULT_DISCOVERY_SUGGEST
+                    )
+                    is not False,
+                ): bool
+            }
+        )
+        # --- end discovery
         # --- Master router (plan 2026-12-01, P3): one box, off by default;
         # on, the step follow_master asks for the followers and networks.
         schema = schema.extend(
@@ -1390,7 +1406,8 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     Steps:
         user (router or switch) → router → checklist → create entry
         user → snmp_switch → snmp_switch_confirm → create entry (1.54.0)
-        dhcp / zeroconf → discovery_confirm → checklist → create entry (1.56.0)
+        dhcp / zeroconf / integration_discovery → discovery_confirm →
+        checklist → create entry (1.56.0)
 
     No ``reconfigure`` step on purpose: Home Assistant would offer it on
     every entry of the domain, routers included. A switch changes its
@@ -1657,6 +1674,19 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         ip = next((a for a in map(discoverable_ipv4, addresses) if a), None)
         name = (discovery_info.hostname or "").rstrip(".").removesuffix(".local")
         return await self._async_discovered(ip, None, name)
+
+    async def async_step_integration_discovery(
+        self, discovery_info: dict[str, Any]
+    ) -> ConfigFlowResult:
+        """A candidate from the routers' own leases, ARP and LLDP (way 2, P3).
+
+        Sent by :mod:`discovery_scout` with ``host``, ``mac`` and ``name``;
+        the same checks and the same probe as for DHCP and zeroconf follow.
+        """
+        info = discovery_info if isinstance(discovery_info, dict) else {}
+        return await self._async_discovered(
+            info.get("host"), info.get("mac"), info.get("name")
+        )
 
     async def _async_discovered(
         self, ip_raw: Any, mac_raw: Any, name_raw: Any

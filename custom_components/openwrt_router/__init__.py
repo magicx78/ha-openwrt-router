@@ -608,6 +608,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         )
     # --- end configuration manager
 
+    # Discovery way 2 (1.56.0, P3): after every poll, look for OpenWrt
+    # devices among the LAN clients the routers know (no router call; the
+    # config flow probes each new candidate once). Never fails setup.
+    try:
+        from .discovery_scout import async_get_discovery_scout
+
+        scout = async_get_discovery_scout(hass)
+        entry.async_on_unload(coordinator.async_add_listener(scout.async_scan))
+    except Exception:
+        _LOGGER.warning(
+            "Discovery scout setup failed for '%s'", entry.title, exc_info=True
+        )
+
     # Channel conflicts are judged across all routers after every poll.
     channel_plan = async_get_channel_plan_monitor(hass)
     entry.async_on_unload(

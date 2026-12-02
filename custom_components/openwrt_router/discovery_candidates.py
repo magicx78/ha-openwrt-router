@@ -1,0 +1,141 @@
+"""Discovery, way 2: OpenWrt candidates among the LAN clients our routers know.
+
+Pure logic (plan 2026-12-01-discovery, package P3). The routers already poll
+their DHCP leases, ARP table and LLDP neighbours; this module picks from that
+data the devices that carry a *passive* OpenWrt signal and are not set up yet:
+
+(a) the lease hostname (or the LLDP system name) starts with ``openwrt``;
+(b) the LLDP chassis description contains ``OpenWrt`` (lldpd on OpenWrt
+    announces ``OpenWrt <release> @ <hostname>``).
+
+Nothing else is a candidate: no ARP entry without a signal, no vendor OUI
+(decision F3 a). The config flow probes each candidate once, anonymously,
+before a card appears. No network call happens here.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from .const import (
+    LLDP_KEY_CHASSIS_DESCR,
+    LLDP_KEY_CHASSIS_ID,
+    LLDP_KEY_CHASSIS_NAME,
+    LLDP_KEY_MGMT_IP,
+)
+from .discovery_model import KnownFleet, discoverable_ipv4, normalize_mac
+
+_LOGGER = logging.getLogger(__name__)
+
+SIGNAL_HOSTNAME = "hostname"
+SIGNAL_LLDP = "lldp"
+
+_HOSTNAME_PREFIX = "openwrt"
+_LLDP_MARK = "openwrt"
+_NAME_MAX = 63
+
+
+@dataclass(frozen=True)
+class Candidate:
+    """A device that looks like OpenWrt and is not covered by any entry."""
+
+    ip: str
+    mac: str | None
+    name: str
+    signal: str
+
+    @property
+    def key(self) -> str:
+        """Identity for "reported once per runtime": the MAC, else the IP."""
+        return self.mac or self.ip
+
+
+def _hostname_signal(name: Any) -> bool:
+    return isinstance(name, str) and name.strip().lower().startswith(_HOSTNAME_PREFIX)
+
+
+def _lldp_signal(descr: Any) -> bool:
+    return isinstance(descr, str) and _LLDP_MARK in descr.lower()
+
+
+def _name(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    return "".join(ch for ch in value.strip() if ch.isprintable())[:_NAME_MAX]
+
+
+def _arp_mac_for(arp: Mapping[str, str], ip: str) -> str | None:
+    macs = {normalize_mac(mac) for mac, addr in arp.items() if addr == ip}
+    macs.discard(None)
+    return next(iter(macs)) if len(macs) == 1 else None
+
+
+def candidates_of_router(data: Any) -> list[Candidate]:
+    """Raw candidates from one router's poll data (before the fleet check)."""
+    found: list[Candidate] = []
+    arp = getattr(data, "arp_table", None)
+    arp = arp if isinstance(arp, Mapping) else {}
+
+    leases = getattr(data, "dhcp_leases", None)
+    if isinstance(leases, Mapping):
+        for raw_mac, lease in leases.items():
+            if not isinstance(lease, Mapping):
+                continue
+            hostname = lease.get("hostname")
+            if not _hostname_signal(hostname):
+                continue
+            mac = normalize_mac(raw_mac)
+            ip = discoverable_ipv4(lease.get("ip"))
+            if ip is None and mac is not None:
+                ip = discoverable_ipv4(
+                    next(
+                        (a for m, a in arp.items() if normalize_mac(m) == mac),
+                        None,
+                    )
+                )
+            if ip is None:
+                continue
+            found.append(Candidate(ip, mac, _name(hostname), SIGNAL_HOSTNAME))
+
+    for neighbor in getattr(data, "lldp_neighbors", None) or []:
+        if not isinstance(neighbor, Mapping):
+            continue
+        name = neighbor.get(LLDP_KEY_CHASSIS_NAME)
+        descr = neighbor.get(LLDP_KEY_CHASSIS_DESCR)
+        if _lldp_signal(descr):
+            signal = SIGNAL_LLDP
+        elif _hostname_signal(name):
+            signal = SIGNAL_HOSTNAME
+        else:
+            continue
+        ip = discoverable_ipv4(neighbor.get(LLDP_KEY_MGMT_IP))
+        if ip is None:
+            continue
+        mac = normalize_mac(neighbor.get(LLDP_KEY_CHASSIS_ID)) or _arp_mac_for(arp, ip)
+        found.append(Candidate(ip, mac, _name(name), signal))
+    return found
+
+
+def find_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candidate]:
+    """Candidates across the given routers' poll data, minus known devices.
+
+    ``routers`` are the coordinator data objects of the routers whose
+    option "suggest further OpenWrt devices" is on. A device covered by
+    ``fleet`` (host, interface IP, own MAC, switch bridge MAC, discovery
+    key) is never a candidate. Each device appears once (by MAC, else IP);
+    the first router that reports it gives its name and signal.
+    """
+    result: dict[str, Candidate] = {}
+    seen_ips: set[str] = set()
+    for data in routers:
+        for cand in candidates_of_router(data):
+            if fleet.entry_for(cand.ip, cand.mac) is not None:
+                continue
+            if cand.key in result or cand.ip in seen_ips:
+                continue
+            result[cand.key] = cand
+            seen_ips.add(cand.ip)
+    return list(result.values())

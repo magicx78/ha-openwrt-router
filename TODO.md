@@ -6,6 +6,16 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Automatische Erkennung (Plan `docs/plans/2026-12-01-discovery.md`, 1.56.0)
+
+- [x] Weg 1: Manifest-Matcher DHCP/Zeroconf, anonyme ubus-Probe, Bestätigungsschritt.
+- [x] Weg 2: Kandidaten aus Leases und LLDP, Optionsschalter `discovery_suggest`.
+- [ ] **Nach dem Release an der echten Instanz prüfen (AK8):** nach Neustart und 60 min keine
+      Karte für die eigenen Router und den Switch; Debug-Log `homeassistant.components.dhcp`.
+- [ ] DHCP-Browser in HA ansehen (Nutzer): Stehen die Router dort mit Hostname?
+- [ ] Optional später (F2 b/c): IP-Wechsel eines Routers erkennen (MAC in `entry.data`,
+      Minor-Migration) – vom Nutzer vorerst abgelehnt.
+
 ### Self-Healing (Phase 7, Entwicklerdoku `docs/self-healing.md`, 1.53.0 nur Observe)
 
 - [ ] **Nach dem Update auf 1.53.0 an der echten Instanz prüfen** (Checkliste im Release-PR):
