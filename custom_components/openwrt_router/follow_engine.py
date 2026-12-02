@@ -282,6 +282,8 @@ class FollowController:
     _queues: dict[str, dict[tuple[str, str], _Command]] = field(default_factory=dict)
     # the command a master's worker passes on now, and the followers done
     _running: dict[str, tuple[_Command, set[str]]] = field(default_factory=dict)
+    # when a master's chain last wrote to a follower (F8 across commands)
+    _last_write: dict[str, float] = field(default_factory=dict)
     _workers: dict[str, asyncio.Task[None]] = field(default_factory=dict)
     _catch_ups: dict[str, asyncio.Task[None]] = field(default_factory=dict)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
@@ -695,7 +697,6 @@ class FollowController:
         ) | {command.band}
         queue = self._queues.get(master_id, {})
         results: Counter[str] = Counter()
-        wrote = False
         done: set[str] = set()
         self._running[master_id] = (command, done)
         try:
@@ -704,10 +705,16 @@ class FollowController:
                     break  # a newer command for this network follows (last wins)
                 async with self._lock(follower_id):
                     outcome = await self._async_apply(
-                        master_id, follower_id, command, bands, pause=wrote, cfg=cfg
+                        master_id,
+                        follower_id,
+                        command,
+                        bands,
+                        pause=self._pause_for(master_id),
+                        cfg=cfg,
                     )
                 done.add(follower_id)
-                wrote = wrote or outcome.wrote
+                if outcome.wrote:
+                    self._last_write[master_id] = self.now()
                 results[outcome.result.value] += 1
         finally:
             if self._running.get(master_id, (None,))[0] is command:
@@ -721,6 +728,17 @@ class FollowController:
         else:
             _LOGGER.info("Master router %s: change passed on (%s)", master_id, summary)
 
+    def _pause_for(self, master_id: str) -> float:
+        """F8: at least the step pause since this master's last follower write.
+
+        Also between two commands (review finding 6): a second change right
+        after the first does not start with a write.
+        """
+        last = self._last_write.get(master_id)
+        if last is None:
+            return 0.0
+        return max(0.0, FOLLOW_STEP_PAUSE_S - (self.now() - last))
+
     async def _async_apply(
         self,
         master_id: str,
@@ -728,7 +746,7 @@ class FollowController:
         command: _Command,
         bands: set[str],
         *,
-        pause: bool,
+        pause: float,
         cfg: MasterConfig,
     ) -> _Outcome:
         """Switch one follower (lock held); record the result and catch-up."""
@@ -742,7 +760,7 @@ class FollowController:
         return outcome
 
     async def _async_write(
-        self, follower_id: str, command: _Command, bands: set[str], *, pause: bool
+        self, follower_id: str, command: _Command, bands: set[str], *, pause: float
     ) -> _Outcome:
         router = self._routers.get(follower_id)
         if router is None or not router.online:
@@ -758,8 +776,8 @@ class FollowController:
         )
         if plan.result is not FollowResult.PENDING:
             return _Outcome(plan.result)
-        if pause:
-            await _async_pause(FOLLOW_STEP_PAUSE_S)  # F8
+        if pause > 0:
+            await _async_pause(pause)  # F8
         action = (
             ManualAction.WIFI_ENABLE if command.enabled else ManualAction.WIFI_DISABLE
         )
@@ -823,7 +841,7 @@ class FollowController:
                         follower_id,
                         _Command(ssid, band, pending.enabled, pending.context),
                         bands,
-                        pause=False,
+                        pause=0.0,
                     )
                     self._results[key] = outcome.result
                     if outcome.result in (

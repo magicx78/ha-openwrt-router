@@ -348,6 +348,30 @@ async def test_followers_one_after_the_other_with_a_pause(fleet: Fleet) -> None:
     assert fleet.pauses == [fe.FOLLOW_STEP_PAUSE_S] * 2 == [5.0, 5.0]
 
 
+async def test_the_pause_also_holds_between_two_commands(fleet: Fleet) -> None:
+    # review finding 6: F8 counts from the master's last follower write
+    fleet.router(
+        "gw",
+        GW_GAST,
+        radio("h", "Home", "5g"),
+        options=master_opts("a", networks=("Gast", "Home")),
+    )
+    fleet.router("a", radio("a", "Gast", "2.4g"), radio("ah", "Home", "5g"))
+    fleet.switch("gw", "Gast", "2.4g", False)
+    fleet.switch("gw", "Home", "5g", False)  # right after: a second command
+    await drain(fleet.hass)
+    assert fleet.writes == [("a", "a", False), ("a", "ah", False)]
+    assert fleet.pauses == [5.0]
+    fleet.t += 2  # only the rest of the pause
+    fleet.switch("gw", "Gast", "2.4g", True)
+    await drain(fleet.hass)
+    fleet.t += 10  # long enough ago: no pause
+    fleet.switch("gw", "Home", "5g", True)
+    await drain(fleet.hass)
+    assert fleet.pauses == [5.0, 3.0]
+    assert len(fleet.writes) == 4
+
+
 async def test_last_command_wins(fleet: Fleet) -> None:
     fleet.router("gw", GW_GAST, options=master_opts("a", "b"))
     fleet.router("a", radio("a", "Gast", "2.4g"))
