@@ -65,6 +65,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .const import DOMAIN
+from .device_lookup import device_for_entry
 from .heal_model import TERMINAL_STATES, ActionState, HistoryEntry, RemediationAction
 
 _LOGGER = logging.getLogger(__name__)
@@ -549,7 +550,7 @@ def device_id_for_entry(hass: HomeAssistant, entry_id: str | None) -> str | None
     if not entry_id:
         return None
     try:
-        device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry_id)})
+        device = device_for_entry(dr.async_get(hass), entry_id)
     except Exception:  # noqa: BLE001 - no registry (tests, shutdown)
         return None
     found = getattr(device, "id", None)
