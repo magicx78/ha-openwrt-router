@@ -113,6 +113,7 @@ from .const import (
     SIGNAL_NET_INTEL,
 )
 from .coordinator import LogBatch
+from .device_lookup import device_for_entry
 from .fleet import async_get_outage_tracker, dhcp_context
 from .log_parser import (
     CATEGORY_DFS,
@@ -1920,9 +1921,7 @@ class NetIntelligence:
         device_id: str | None = None
         if len(entry_ids) == 1:
             try:
-                device = dr.async_get(self.hass).async_get_device(
-                    identifiers={(DOMAIN, entry_ids[0])}
-                )
+                device = device_for_entry(dr.async_get(self.hass), entry_ids[0])
                 device_id = device.id if device is not None else None
             except Exception:  # no registry (tests) or a broken one
                 _LOGGER.debug(
