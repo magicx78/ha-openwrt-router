@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Stand:** 2026-12-02 · **Phase:** Umsetzung (PR 1 offen, PR 2 folgt)
-- **Branch/PR:** `feature/discovery` (PR 1 = P1+P2), `feature/discovery-scout` (PR 2 = P3+P5) · Basis: v1.55.0 (`origin/main` @ 49c0ef4)
-- **Erledigt:** P0 (lesend, Ergebnisse unten), P1, P2 · **Offen:** P3, P5 · **Entfällt:** P4 (Entscheidung F2 a)
+- **Stand:** 2026-12-02 · **Phase:** Umsetzung fertig, PRs offen (Review/Merge durch den Master)
+- **Branch/PR:** `feature/discovery` (PR 1 = P1+P2, magicx78/ha-openwrt-router#106), `feature/discovery-scout` (PR 2 = P3+P5, baut auf PR 1 auf) · Basis: v1.55.0 (`origin/main` @ 49c0ef4)
+- **Erledigt:** P0 (lesend, Ergebnisse unten), P1, P2, P3, P5 · **Offen:** Release (Master), Negativtest AK8 nach dem Release · **Entfällt:** P4 (Entscheidung F2 a)
 - **Grundsatzentscheidung des Nutzers (2026-12-01):** „1&2“, also die eigene Erkennung von Home Assistant
   nutzen (Matcher im Manifest) **und** zusätzlich die LAN-Clients abgleichen, die unsere
   Router schon kennen. Einen eigenen Scanner gibt es nicht.
@@ -317,6 +317,14 @@ Router-Zugriffe nacheinander, nur lesend, über die SSH-Profile der sechs Router
 - c) Bei einem AP testweise umdns installieren (Paketinstallation, Freigabe nötig), für den Zeroconf-Weg.
 
 **Zusatz (Annahme, in P0 zu klären, keine Entscheidung nötig):** Ob umdns auf den Routern läuft, ist unbekannt. Der Zeroconf-Matcher wird trotzdem eingebaut (für andere HACS-Nutzer). Auf den eigenen Routern wird umdns nur mit ausdrücklicher Freigabe installiert.
+
+## Abweichungen und Lücken der Umsetzung
+
+- **AK6:** „höchstens eine HTTP-Anfrage pro Kandidat“ heißt in der Umsetzung: eine Prüfung pro Kandidat und HA-Lauf, mit bis zu zwei Versuchen (HTTPS/443, dann HTTP/80). Einer davon reicht, wenn der erste antwortet.
+- **Weg 2 nutzt Leases und LLDP, nicht die ARP-Tabelle als Signal.** ARP dient nur dazu, die MAC eines LLDP-Nachbarn ohne MAC-Chassis-ID nachzuschlagen. Ein ARP-Eintrag ohne Hostname- oder LLDP-Signal wird nie geprüft (sonst wäre es ein Scanner).
+- **Optionsschalter je Router:** Nur Router mit `discovery_suggest` an (Standard) liefern Kandidaten. Alle aus heißt: Weg 2 ist aus.
+- **Lücke:** Ein eingerichteter Router, der gerade nicht geladen ist und dessen LLDP-Management-IP nicht sein `host` ist, könnte eine überflüssige Karte erzeugen (dann „Ignorieren“). Gleiches gilt für Einträge, deren `host` ein Name statt einer IP ist.
+- **Lücke:** Zeroconf nur per Unit-Test belegt (kein umdns im Netz des Nutzers), kein Positivtest an echter Hardware (F5 a).
 
 ## Prüfprotokoll
 

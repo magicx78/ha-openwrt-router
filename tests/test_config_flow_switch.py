@@ -689,9 +689,10 @@ async def test_switch_options_interval() -> None:
 # (6c8d292). Package 3 leaves the router options untouched; a later change
 # to them updates this value on purpose. Updated for the master router
 # (1.55.0, plan 2026-12-01 P3): the box follow_master_enabled in init and
-# the step follow_master.
+# the step follow_master. Updated for discovery (1.56.0, plan 2026-12-01
+# discovery P3): the box discovery_suggest in init.
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "baa3782148160ca7fbd526a3127add070a3964fc64488d4d403d36f5d5c2f30e"
+    "92b1d08df277745c395d6b393d7291cb0c29210a9ade6c85ec74c5818b9a1b79"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

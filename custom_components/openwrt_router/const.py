@@ -457,6 +457,10 @@ ABORT_SWITCH_REAUTH = "switch_reauth_not_supported"
 # is no private IPv4 unicast address.
 ABORT_NOT_OPENWRT = "not_openwrt_router"
 ABORT_DISCOVERY_ADDRESS = "discovery_address_not_supported"
+# Discovery way 2 (1.56.0, P3): this router's leases, ARP and LLDP neighbours
+# may suggest further OpenWrt devices (decision F4 a: on by default).
+OPTION_DISCOVERY_SUGGEST = "discovery_suggest"
+DEFAULT_DISCOVERY_SUGGEST = True
 # Port dialog of a switch (package 5b): no port list while the switch entry
 # is not loaded; a typed gateway port name that is no port name.
 ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"
@@ -560,6 +564,8 @@ KEY_LLDP_STATUS = "lldp_status"
 LLDP_KEY_LOCAL_INTERFACE = "local_interface"
 LLDP_KEY_CHASSIS_ID = "chassis_id"
 LLDP_KEY_CHASSIS_NAME = "chassis_name"
+# lldpd system description, on OpenWrt "OpenWrt <release> @ <host>" (1.56.0)
+LLDP_KEY_CHASSIS_DESCR = "chassis_descr"
 LLDP_KEY_MGMT_IP = "management_ip"
 LLDP_KEY_PORT_ID = "port_id"
 LLDP_KEY_PORT_DESCR = "port_descr"

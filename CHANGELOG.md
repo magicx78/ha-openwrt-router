@@ -4,6 +4,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+**Automatische Erkennung von OpenWrt-Routern.** Plan: `docs/plans/2026-12-01-discovery.md`.
+Ein OpenWrt-Gerät ohne Eintrag erscheint unter „Entdeckt“; Benutzer und Passwort gibt der
+Nutzer selbst ein. Bestehende Einträge, ihre unique_ids und die Router-Aufrufe beim Abruf
+bleiben unverändert.
+
+- **Weg 1, Home Assistant:** Manifest-Matcher `dhcp` (Hostname `openwrt*`) und `zeroconf`
+  (`_ssh._tcp.local.` mit `daemon=dropbear`). Kein Hersteller-Matcher, kein SSDP.
+- **Weg 2, eigene Router:** Nach jedem Abruf werden DHCP-Leases und LLDP-Nachbarn (die
+  LLDP-Abfrage behält jetzt die Chassis-Beschreibung) nach Hostname `openwrt…` oder
+  „OpenWrt“ in der LLDP-Beschreibung durchsucht. Neue Option je Router „Weitere
+  OpenWrt-Geräte im LAN vorschlagen“ (`discovery_suggest`, an).
+- **Prüfung:** ein anonymer `session access`-Aufruf an `/ubus` (HTTPS/443, dann HTTP/80),
+  ohne Passwort und ohne rpcd-Sitzung, höchstens einmal pro Kandidat und HA-Lauf.
+- **Keine Doppelten:** Host jedes Router- und Switch-Eintrags, Interface-IPs und eigene MACs
+  geladener Router, Bridge-MAC des Switches. Der Discovery-Flow läuft unter der MAC
+  („Ignorieren“ pro Gerät), der Eintrag behält `<host>_<port>`.
+- **Nicht geprüft:** kein echtes, nicht eingerichtetes OpenWrt-Gerät im Test; bei einem
+  IP-Wechsel passiert nichts automatisch.
+
 - **Fix:** Der Incident-Event und das Self-Healing-Journal suchen das Router-Gerät mit `async_get_device_by_identifier` statt mit dem veralteten `async_get_device` (fällt in HA 2027.8 weg). Ältere Kerne (ab 2026.2) nutzen weiter den alten Aufruf. Keine Änderung an unique_ids oder Router-Aufrufen.
 
 ## [1.55.0] - 2026-12-02
