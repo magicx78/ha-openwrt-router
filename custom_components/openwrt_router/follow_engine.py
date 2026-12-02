@@ -556,14 +556,17 @@ class FollowController:
                 state, at = expected
                 if net.enabled != state and self.now() - at < FOLLOW_CONFIRM_WINDOW_S:
                     continue  # a poll that read the router before our write
-                # confirmed (or never: then this is the new base, no edge)
                 del self._expect[key]
                 self._last_seen[key] = net.enabled
-                continue
-            before = self._last_seen.get(key)
-            self._last_seen[key] = net.enabled
-            if before is None or before == net.enabled:
-                continue
+                if net.enabled == state:
+                    continue  # confirmed
+                # still different after the window: switched on the router
+                # meanwhile (review finding 5) - an edge like any other
+            else:
+                before = self._last_seen.get(key)
+                self._last_seen[key] = net.enabled
+                if before is None or before == net.enabled:
+                    continue
             _LOGGER.info(
                 "Master router %s: a follow network changed on the router; "
                 "passing it on",

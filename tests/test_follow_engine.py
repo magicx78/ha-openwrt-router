@@ -511,20 +511,28 @@ async def test_a_poll_that_read_before_the_own_command_is_no_edge(
     assert fleet.writes == [("ap", "a", False), ("ap", "a", True)]
 
 
-async def test_a_command_never_confirmed_becomes_the_base(fleet: Fleet) -> None:
+async def test_a_router_change_inside_the_window_is_passed_on_after_it(
+    fleet: Fleet,
+) -> None:
+    # review finding 5: switched back on the router within the 300 s window
     fleet.router("gw", GW_GAST, options=master_opts("ap"))
     fleet.router("ap", radio("a", "Gast", "2.4g"))
     fleet.coords["gw"].poll()
     fleet.switch("gw", "Gast", "2.4g", False)
     await drain(fleet.hass)
-    fleet.set_state("gw", "Gast", "2.4g", True)  # the router kept it on
-    fleet.t += fe.FOLLOW_CONFIRM_WINDOW_S + 1
-    fleet.coords["gw"].poll()
+    fleet.set_state("gw", "Gast", "2.4g", True)  # on again, on the router
+    fleet.t += 60
+    fleet.coords["gw"].poll()  # inside the window: could be a stale answer
+    await drain(fleet.hass)
+    assert fleet.writes == [("ap", "a", False)]
+    fleet.t += fe.FOLLOW_CONFIRM_WINDOW_S
+    fleet.coords["gw"].poll()  # after it and still on: an edge
     fleet.coords["gw"].poll()
     await drain(fleet.hass)
-    # no flapping: the old state is the new base, nothing passed on again
-    assert fleet.writes == [("ap", "a", False)]
+    # passed on once, no flapping
+    assert fleet.writes == [("ap", "a", False), ("ap", "a", True)]
     assert fleet.controller._expect == {}
+    assert fleet.coords["ap"].data.wifi_radios[0]["enabled"] is True
 
 
 async def test_the_first_poll_after_a_start_only_sets_the_base(fleet: Fleet) -> None:
