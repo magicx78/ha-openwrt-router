@@ -51,7 +51,6 @@ from .const import (
     CONF_HOST,
     CONF_PORT,
     CONF_PROTOCOL,
-    DOMAIN,
     ROUTER_REGISTRY_SAVE_DELAY_SECONDS,
     ROUTER_REGISTRY_STORE_MINOR_VERSION,
 )
@@ -104,6 +103,7 @@ from .core_models import (
     normalize_mac,
     utcnow,
 )
+from .device_lookup import device_for_entry
 from .router_identity import (
     alternate_router_id,
     assess,
@@ -936,19 +936,11 @@ class RouterRegistry:
     def _update_device_id(self, rid: str, entry_id: str) -> None:
         """device_id of the entry's device ``(DOMAIN, entry_id)``; read only.
 
-        Same lookup as the coordinator: ``async_get_device_by_identifier``
-        (HA 2026.8+) in the entry's own devices; older cores (floor 2026.2)
-        only have ``async_get_device`` (deprecated, removed in 2027.8).
+        Same lookup as the coordinator, see ``device_lookup``.
         """
         self.stats["device_lookups"] += 1
-        identifier = (DOMAIN, entry_id)
         try:
-            dev_reg = dr.async_get(self.hass)
-            get_by_identifier = getattr(dev_reg, "async_get_device_by_identifier", None)
-            if get_by_identifier is not None:
-                device = get_by_identifier(identifier, entry_id)
-            else:
-                device = dev_reg.async_get_device(identifiers={identifier})
+            device = device_for_entry(dr.async_get(self.hass), entry_id)
         except Exception:
             self.stats["device_lookup_errors"] += 1
             _LOGGER.debug(

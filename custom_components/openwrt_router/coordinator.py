@@ -119,6 +119,7 @@ from .const import (
     USTEER_STATUS_PENDING,
     USTEER_STATUS_UNAVAILABLE,
 )
+from .device_lookup import device_for_entry
 from .dhcp_health import Pool, parse_dhcp_config, pool_usage
 from .issues import (
     ISSUE_RAM_HIGH,
@@ -1690,22 +1691,11 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     def _router_device_id(self) -> str | None:
         """Device registry id of this router (logbook filters by device_id).
 
-        Looked up in this entry's own devices via
-        ``async_get_device_by_identifier`` (HA 2026.8+). Older cores (floor
-        2026.2) only have ``async_get_device``, deprecated since 2026.9 and
-        removed in 2027.8.
+        Looked up in this entry's own devices via ``device_lookup``.
         """
         if self._device_id is None and self._entry is not None:
-            identifier = (DOMAIN, self._entry.entry_id)
             try:
-                dev_reg = dr.async_get(self.hass)
-                get_by_identifier = getattr(
-                    dev_reg, "async_get_device_by_identifier", None
-                )
-                if get_by_identifier is not None:
-                    device = get_by_identifier(identifier, self._entry.entry_id)
-                else:
-                    device = dev_reg.async_get_device(identifiers={identifier})
+                device = device_for_entry(dr.async_get(self.hass), self._entry.entry_id)
             except Exception:
                 _LOGGER.debug(
                     "%s: router device lookup failed", self.name, exc_info=True
