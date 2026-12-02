@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import attr
 import pytest
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -280,10 +281,15 @@ async def _registry() -> tuple[MagicMock, er.EntityRegistry, str]:
     hass.data[dr.DATA_REGISTRY] = devices
     registry = er.EntityRegistry(hass)
     hass.data[er.DATA_REGISTRY] = registry
-    for item in (devices, registry):
+    # HA 2026.12 validates area_id on entity updates, so the area registry
+    # must be loaded (not half built) and know the area the tests assign.
+    areas = ar.AreaRegistry(hass)
+    hass.data[ar.DATA_REGISTRY] = areas
+    for item in (devices, registry, areas):
         with patch.object(item._store, "async_load", AsyncMock(return_value=None)):
             await item.async_load()
         item.async_schedule_save = lambda: None
+    areas.async_create("buero")
     config_entry = MagicMock()
     config_entry.entry_id = ENTRY
     config_entry.domain = DOMAIN
