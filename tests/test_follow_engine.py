@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from collections.abc import Iterator
 from functools import partial
 from types import SimpleNamespace
 from typing import Any
@@ -161,8 +162,9 @@ class Fleet:
         return self.controller._results.get((master, follower, ssid, band))
 
 
-@pytest.fixture
-def fleet() -> Any:
+@contextlib.contextmanager
+def fleet_world() -> Iterator[Fleet]:
+    """A fleet with the guard, the issues and the pause patched (shared)."""
     world = Fleet()
 
     @contextlib.asynccontextmanager
@@ -193,6 +195,12 @@ def fleet() -> Any:
         patch.object(fe, "async_clear_issue", clear_issue),
         patch.object(fe, "_async_pause", pause),
     ):
+        yield world
+
+
+@pytest.fixture
+def fleet() -> Iterator[Fleet]:
+    with fleet_world() as world:
         yield world
 
 

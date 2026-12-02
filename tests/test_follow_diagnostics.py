@@ -12,22 +12,26 @@ around one real controller).
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from core_testkit import FakeEntry, drain, make_hass
-from test_follow_engine import (  # noqa: F401 - the fixture is used by name
-    Fleet,
-    fleet,
-    master_opts,
-    radio,
-)
+from test_follow_engine import Fleet, fleet_world, master_opts, radio
 
 from custom_components.openwrt_router import diagnostics as diag
 from custom_components.openwrt_router.const import (
     CONF_DEVICE_KIND,
     DEVICE_KIND_SNMP_SWITCH,
 )
+
+
+@pytest.fixture
+def fleet() -> Iterator[Fleet]:
+    with fleet_world() as world:
+        yield world
+
 
 SECRETS = ("Gast", "Home", "T-gw", "T-ap1", "T-ap2", "T-ap3", "192.168.1.1")
 
