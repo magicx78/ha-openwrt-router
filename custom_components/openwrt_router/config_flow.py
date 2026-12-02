@@ -380,12 +380,18 @@ class OpenWrtOptionsFlow(OptionsFlow):
             _LOGGER.debug("Uplink memory not loaded")
         fleet = _follow_fleet(self.hass)
         master_nets = networks_of(_entry_data(entry))
+        stored = master_config(opts)
         errors: dict[str, str] = {}
         if user_input is not None:
             followers = [str(f) for f in user_input.get(OPTION_FOLLOW_FOLLOWERS) or []]
             networks = [str(n) for n in user_input.get(OPTION_FOLLOW_NETWORKS) or []]
             errors = validate_master_setup(
-                entry.entry_id, followers, networks, fleet.views, fleet.uplinks
+                entry.entry_id,
+                followers,
+                networks,
+                fleet.views,
+                fleet.uplinks,
+                keep=stored.followers,
             )
             if not errors:
                 data = {
@@ -406,14 +412,16 @@ class OpenWrtOptionsFlow(OptionsFlow):
                         self.hass, entry, result.get("data"), self.context
                     )
                 return result
-        selectable = selectable_followers(entry.entry_id, fleet.views)
-        stored = master_config(opts)
+        # a stored follower not loaded now (setup retry) stays chosen
+        selectable = selectable_followers(
+            entry.entry_id, fleet.views, keep=stored.followers
+        )
         if user_input is not None:
             chosen = [str(f) for f in user_input.get(OPTION_FOLLOW_FOLLOWERS) or []]
             nets = [str(n) for n in user_input.get(OPTION_FOLLOW_NETWORKS) or []]
             catch_up = user_input.get(OPTION_FOLLOW_CATCH_UP) is True
         else:
-            # gone or taken followers drop out here and on the next save
+            # deleted or taken followers drop out here and on the next save
             chosen = [f for f in stored.followers if f in selectable]
             nets = list(stored.networks) or default_networks(master_nets)
             catch_up = stored.catch_up

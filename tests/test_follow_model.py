@@ -384,6 +384,19 @@ def test_selectable_followers_leave_out_what_ak1_names() -> None:
     assert fm.selectable_followers("gw", views()) == ["ap1", "ap2"]
     # m2's own view: its follower ap3 stays selectable for it
     assert fm.selectable_followers("m2", views()) == ["gw", "ap1", "ap2", "ap3"]
+    # a stored follower that is not loaded stays (review finding 7)
+    assert fm.selectable_followers("gw", views(), keep=["dead", "switch", "m2"]) == [
+        "ap1",
+        "ap2",
+        "dead",
+    ]
+    assert fm.validate_master_setup("gw", ["dead"], ["G"], views(), set()) == {
+        OPTION_FOLLOW_FOLLOWERS: fm.ERROR_FOLLOWER_NOT_SELECTABLE
+    }
+    assert (
+        fm.validate_master_setup("gw", ["dead"], ["G"], views(), set(), keep=["dead"])
+        == {}
+    )
 
 
 def test_validation_errors() -> None:

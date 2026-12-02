@@ -446,12 +446,18 @@ class RouterView:
     config: MasterConfig = MasterConfig()
 
 
-def selectable_followers(master_id: str, entries: Iterable[RouterView]) -> list[str]:
+def selectable_followers(
+    master_id: str, entries: Iterable[RouterView], keep: Iterable[str] = ()
+) -> list[str]:
     """Entries the master may choose as followers (AK1), in the given order.
 
     Not offered: the master itself, managed switches, entries that are not
     loaded, other active masters and followers of another active master.
+    ``keep`` (the stored followers) stay offered while not loaded: a router
+    in setup retry is not dropped from the choice without a word (review
+    2026-12-02, finding 7). A deleted entry is gone either way.
     """
+    kept = set(keep)
     views = list(entries)
     configs = {v.entry_id: v.config for v in views if v.is_router}
     others = {mid: cfg for mid, cfg in configs.items() if mid != master_id}
@@ -460,7 +466,7 @@ def selectable_followers(master_id: str, entries: Iterable[RouterView]) -> list[
         v.entry_id
         for v in views
         if v.is_router
-        and v.loaded
+        and (v.loaded or v.entry_id in kept)
         and v.entry_id != master_id
         and not v.config.active
         and v.entry_id not in taken
@@ -499,10 +505,12 @@ def validate_master_setup(
     networks: Sequence[str],
     entries: Iterable[RouterView],
     uplinks: set[str],
+    keep: Iterable[str] = (),
 ) -> dict[str, str]:
     """Check a master setup; ``{field: error_key}`` (empty = fine).
 
-    ``uplinks`` is the union of :func:`uplink_ssids` over the fleet (AK6).
+    ``uplinks`` is the union of :func:`uplink_ssids` over the fleet (AK6);
+    ``keep`` the stored followers (see :func:`selectable_followers`).
     """
     views = list(entries)
     errors: dict[str, str] = {}
@@ -512,7 +520,7 @@ def validate_master_setup(
         errors["base"] = ERROR_MASTER_IS_FOLLOWER
     if not followers:
         errors[OPTION_FOLLOW_FOLLOWERS] = ERROR_NO_FOLLOWERS
-    elif not set(followers) <= set(selectable_followers(master_id, views)):
+    elif not set(followers) <= set(selectable_followers(master_id, views, keep)):
         errors[OPTION_FOLLOW_FOLLOWERS] = ERROR_FOLLOWER_NOT_SELECTABLE
     if not networks:
         errors[OPTION_FOLLOW_NETWORKS] = ERROR_NO_NETWORKS

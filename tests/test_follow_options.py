@@ -255,6 +255,38 @@ async def test_the_stored_setup_is_shown_and_gone_followers_drop_out() -> None:
     assert default(form, OPTION_FOLLOW_CATCH_UP) is False
 
 
+async def test_a_stored_follower_not_loaded_stays_chosen() -> None:
+    # review finding 7: "off" is in setup retry; it stays chosen and offered
+    stored = master_options(**{OPTION_FOLLOW_FOLLOWERS: ["ap1", "off"]})
+    hass, gw = std_fleet(**stored)
+    flow = Flow(hass, gw)
+    form = await flow.step("follow_master", None)
+    assert default(form, OPTION_FOLLOW_FOLLOWERS) == ["ap1", "off"]
+    assert {"value": "off", "label": "OFF"} in choices(form, OPTION_FOLLOW_FOLLOWERS)
+    assert "OFF" not in form["description_placeholders"]["not_offered"]
+    # saving unchanged keeps it
+    await flow.step("init", {OPTION_FOLLOW_MASTER_ENABLED: True})
+    result = await flow.step(
+        "follow_master",
+        {OPTION_FOLLOW_FOLLOWERS: ["ap1", "off"], OPTION_FOLLOW_NETWORKS: ["Gast"]},
+    )
+    assert result["type"] == "create_entry"
+    assert gw.options[OPTION_FOLLOW_FOLLOWERS] == ["ap1", "off"]
+
+
+async def test_a_router_not_loaded_and_not_stored_is_still_not_offered() -> None:
+    hass, gw = std_fleet(**master_options())
+    flow = Flow(hass, gw)
+    await flow.step("init", {OPTION_FOLLOW_MASTER_ENABLED: True})
+    result = await flow.step(
+        "follow_master",
+        {OPTION_FOLLOW_FOLLOWERS: ["ap1", "off"], OPTION_FOLLOW_NETWORKS: ["Gast"]},
+    )
+    assert result["errors"] == {
+        OPTION_FOLLOW_FOLLOWERS: fm.ERROR_FOLLOWER_NOT_SELECTABLE
+    }
+
+
 async def test_saving_merges_both_steps_into_the_options() -> None:
     hass, gw = std_fleet(**{CONF_TOPOLOGY_PORT_DEBUG: True, "kept": 1})
     flow = Flow(hass, gw)
