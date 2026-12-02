@@ -120,7 +120,7 @@ def _flow(
     in_progress: list[dict[str, Any]] | None = None,
 ) -> OpenWrtConfigFlow:
     """A flow on a mock hass whose entry lookups follow ``entries``."""
-    entries = entries or []
+    entries = [] if entries is None else entries
     flow = OpenWrtConfigFlow()
     flow.hass = MagicMock()
     flow.handler = DOMAIN
@@ -322,6 +322,19 @@ class TestDhcpDiscovery:
         assert exc.value.reason == "already_in_progress"
         probe.assert_not_awaited()
 
+    async def test_second_flow_same_ip_other_unique_id_already_in_progress(self):
+        """Zeroconf (``discovered_<ip>``) while a DHCP card (MAC) is open."""
+        other = {
+            "flow_id": "other",
+            "context": {"source": "dhcp", "unique_id": NEW_MAC, "host": NEW_IP},
+        }
+        flow = _flow(in_progress=[other], source="zeroconf")
+        probe = _probe()
+        result = await _run(flow, "async_step_zeroconf", _zeroconf(NEW_IP), probe)
+        assert result["type"] == "abort"
+        assert result["reason"] == "already_in_progress"
+        probe.assert_not_awaited()
+
     async def test_discovery_key_mac_on_entry_aborts(self):
         entry = _router_entry("r1", "192.168.50.7")
         entry.discovery_keys = {"dhcp": (SimpleNamespace(key=NEW_MAC_RAW),)}
@@ -456,6 +469,21 @@ class TestDiscoveryConfirm:
             NEW_IP, 443, "root", "pw", PROTOCOL_HTTPS_INSECURE
         )
         assert flow._user_data["host"] == NEW_IP
+
+    async def test_stale_card_after_manual_setup_on_other_port_aborts(self):
+        """The user set the router up by hand (HTTP/80) while the card waited."""
+        entries: list[Any] = []
+        flow = _flow(entries)
+        await _run(flow, "async_step_dhcp", _dhcp(), _probe())
+        entries.append(_router_entry("manual", NEW_IP, 80))
+        validate = AsyncMock(return_value={"hostname": "OpenWrt"})
+        with patch.object(flow, "_validate_input", validate):
+            shown = await flow.async_step_discovery_confirm(None)
+            submitted = await flow.async_step_discovery_confirm(_CONFIRM)
+        assert shown["type"] == "abort"
+        assert shown["reason"] == "already_configured"
+        assert submitted["reason"] == "already_configured"
+        validate.assert_not_awaited()
 
     async def test_success_on_configured_host_port_aborts(self):
         flow = await self._discovered()

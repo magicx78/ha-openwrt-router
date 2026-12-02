@@ -1215,7 +1215,14 @@ async def _probe_ubus_once(
     ) as resp:
         if resp.status != 200:
             return False
-        raw = await resp.content.read(_PROBE_MAX_BYTES)
+        # read() returns what is buffered, not the whole body: collect
+        # chunks up to the limit (a reply split across packets stays valid)
+        raw = b""
+        while len(raw) < _PROBE_MAX_BYTES:
+            chunk = await resp.content.read(_PROBE_MAX_BYTES - len(raw))
+            if not chunk:
+                break
+            raw += chunk
     try:
         data = json.loads(raw)
     except (ValueError, TypeError):

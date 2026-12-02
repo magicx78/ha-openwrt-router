@@ -55,7 +55,7 @@ def _resp(status: int = 200, body: Any = RPCD_ANON_RESULT) -> MagicMock:
     raw = body if isinstance(body, bytes) else json.dumps(body).encode()
     resp = MagicMock()
     resp.status = status
-    resp.content.read = AsyncMock(return_value=raw)
+    resp.content.read = AsyncMock(side_effect=[raw, b""])
     cm = MagicMock()
     cm.__aenter__ = AsyncMock(return_value=resp)
     cm.__aexit__ = AsyncMock(return_value=False)
@@ -162,6 +162,23 @@ class TestProbe:
         session = _session(TimeoutError(), _resp())
         result = await async_probe_ubus(session, "192.168.50.20")
         assert result == UbusProbeResult(PROTOCOL_HTTP, 80)
+
+    async def test_reply_split_across_reads_is_joined(self):
+        """read() returns what is buffered; a split reply must still parse."""
+        raw = json.dumps(RPCD_ANON_RESULT).encode()
+        cm = _resp()
+        resp = await cm.__aenter__()
+        resp.content.read = AsyncMock(side_effect=[raw[:10], raw[10:], b""])
+        result = await async_probe_ubus(_session(cm), "192.168.50.20")
+        assert result == UbusProbeResult(PROTOCOL_HTTPS_INSECURE, 443)
+
+    async def test_endless_body_stops_at_limit(self):
+        cm = _resp()
+        resp = await cm.__aenter__()
+        resp.content.read = AsyncMock(side_effect=lambda n: b"x" * n)
+        assert await async_probe_ubus(_session(cm, cm), "192.168.50.20") is None
+        total = sum(c.args[0] for c in resp.content.read.await_args_list)
+        assert total == 2 * 8192  # two attempts, each capped
 
     async def test_body_read_is_bounded(self):
         cm = _resp()

@@ -1689,6 +1689,15 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
 
         await self.async_set_unique_id(mac or f"{DISCOVERED_IP_PREFIX}{ip}")
         self._abort_if_unique_id_configured()
+        # The same device may come in under its MAC (DHCP, scout) and under
+        # ``discovered_<ip>`` (zeroconf without ARP hit): one card per address.
+        self.context["host"] = ip
+        if any(
+            flow["context"].get("host") == ip
+            for flow in self._async_in_progress(include_uninitialized=True)
+            if flow["flow_id"] != self.flow_id
+        ):
+            return self.async_abort(reason="already_in_progress")
 
         try:
             probe = await async_probe_ubus(async_get_clientsession(self.hass), ip)
@@ -1718,6 +1727,10 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         user name and password; discovery never sends or guesses one.
         """
         host: str = self._discovery[CONF_HOST]
+        # The card may be older than an entry the user set up by hand for
+        # the same address (maybe with another port): never a second entry.
+        if known_fleet(self.hass).entry_for(host, None) is not None:
+            return self.async_abort(reason="already_configured")
         errors: dict[str, str] = {}
         if user_input is not None:
             port: int = user_input[CONF_PORT]
