@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.54.0 (2026-11-30)
+Stand: Version 1.55.0 (2026-12-02)
 
 ## Projektstruktur
 
@@ -44,6 +44,7 @@ ha-openwrt-router/
 │   ├── net_*.py                # Network Intelligence (net_engine, net_rules, net_query)
 │   ├── tm_*.py                 # Network Time Machine: Phase A (tm_sources, tm_query, tm_views), eigener Verlauf B/C (tm_marks, tm_store, tm_engine, tm_clients); Tab „Zeitreise“ in frontend/…/enterprise/timemachine
 │   ├── heal_*.py               # Self-Healing (Phase 7, docs/self-healing.md): Modell + Speicher (heal_model, heal_store), Engine nur Observe + lesende Routen (heal_engine, heal_views; Schalter self_healing_enabled)
+│   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── strings.json            # UI Strings
 │   ├── translations/en.json
 │   ├── brand/                  # icon.png + icon.svg (für HACS Validation)
@@ -66,7 +67,7 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 130 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   └── …                       # 12 838 Tests (1.54.0)
+│   └── …                       # 13 061 Tests (1.55.0)
 ├── scripts/                    # mock_router.py, dev_start.py, _dev_rss_sample.sh, …
 ├── .github/workflows/
 │   ├── hassfest.yaml           # HA manifest validation

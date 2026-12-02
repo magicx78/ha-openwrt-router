@@ -2,11 +2,11 @@
 
 ## Status
 
-- **Stand:** 2026-12-01 · **Phase:** P1–P4 erledigt, PR offen
+- **Stand:** 2026-12-02 · **Phase:** P1–P4 erledigt, gemergt mit PR #103, ausgeliefert in 1.55.0
 - **Branch/PR:** `feature/master-router` (ein PR für P1–P4) · Basis: `origin/main` @ 6193430 (mit „Switch-Warnungen", PR #101)
-- **Erledigt:** P1 (reine Logik), P2 (Engine, Hook, Verdrahtung), P3 (Options-Dialog, Texte en/de), P4 (Diagnose, README, CHANGELOG unter „Unreleased") · **Offen:** P5 (Hardware-Probe, nur mit Freigabe) und die Versionsnummer 1.55.0 (Release-PR macht der Master)
+- **Erledigt:** P1 (reine Logik), P2 (Engine, Hook, Verdrahtung), P3 (Options-Dialog, Texte en/de), P4 (Diagnose, README, CHANGELOG unter „Unreleased") · **Offen:** P5 (Hardware-Probe, nur mit Freigabe)
 - **Blocker:** keine. F1–F10 entschieden (Nutzer); zwei Folgefragen am 2026-12-01 vom Master entschieden: Abweichung von Hand am Folger nur als Attribut `differs`, kein Reparaturhinweis; Bestätigungsfenster bleibt 300 s, Prüfung in P5.
-- **Nächster Schritt:** Review und Merge des PR; danach P5 nur mit ausdrücklicher Freigabe der Schaltprobe.
+- **Nächster Schritt:** P5 nur mit ausdrücklicher Freigabe der Schaltprobe.
 
 ## Wunsch des Nutzers (wörtlich)
 

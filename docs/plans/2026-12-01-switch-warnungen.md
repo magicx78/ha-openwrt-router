@@ -4,12 +4,12 @@
 
 ## Status
 
-- **Stand:** 2026-12-01 · **Phase:** umgesetzt (W0–W5), PR offen (Branch `feature/switch-warnings`, ein PR für W0–W5)
+- **Stand:** 2026-12-02 · **Phase:** umgesetzt (W0–W5), gemergt mit PR #101, ausgeliefert in 1.55.0
 - **Basis:** `origin/main` @ 810654e (v1.54.0). Alle Zeilenangaben unten beziehen sich auf diesen Stand.
 - **Entscheidungen des Nutzers (2026-12-01):** alle Empfehlungen angenommen. F1 = 2 (Broadcast 1000/s, Multicast 5000/s, zusätzlich 20 × Grundlinie), F2 = 1 (fest im Code), F3 = 1 (Sturm als Binärsensor + Ereignis, Reparaturhinweise nur R1–R3), F4 = 1 (C nicht in 1.55.0), F5 = 1 (Schleifenzustand alle 120 s + sofort bei Sturmbeginn). Version 1.55.0; Manifest-Version und CHANGELOG-Versionsüberschrift macht der Release-PR des Masters.
 - **Erledigt:** siehe Abschnitt 16 (Umsetzungsstand) · **Offen:** C1–C4 (1.56.0), Validierung V1–V4 am echten Gerät
 - **Blocker:** keine
-- **Nächster Schritt:** Review des PR, danach Release-PR 1.55.0 (Master)
+- **Nächster Schritt:** Validierung V1–V4 am echten Switch (nur lesend), danach C1–C4 (1.56.0)
 
 Kennzeichnung: **verifiziert** = im Code von main oder in den Rohdaten/MIBs gesehen; **Annahme** = noch nicht belegt; **Vorschlag** = Entwurf zur Entscheidung.
 

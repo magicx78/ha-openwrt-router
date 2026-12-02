@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-02
+
+**Panel: Gerätebilder.** Das Topologie-Panel zeigt den TP-Link TL-SG3424 als Frontplatte mit
+Port-LEDs aus denselben Port-Daten wie das Port-Raster und den Cudy WR3000 als Gerät mit seinen
+LEDs (Status, WAN, WLAN-Bänder, LAN-Ports) und Verlaufslinien für CPU, RAM und Last. Andere
+Modelle behalten die bisherige Darstellung. Die LED-Animation ist reines CSS und ruht bei
+„Bewegung reduzieren“. Nach dem Update lädt der Browser das Panel einmal neu.
+
 **Verwalteter Switch: Warnungen bei Broadcast-Sturm und Schleife (nur lesend).** Plan:
 `docs/plans/2026-12-01-switch-warnungen.md`, Anleitung: `docs/managed-switch.md`
 (Abschnitt „Warnungen“). An Routern ändert sich nichts; die 221 unique_ids des Switches aus
