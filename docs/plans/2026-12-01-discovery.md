@@ -2,16 +2,16 @@
 
 ## Status
 
-- **Stand:** 2026-12-02 · **Phase:** Umsetzung fertig, PRs offen (Review/Merge durch den Master)
+- **Stand:** 2026-12-02 · **Phase:** Umsetzung fertig, gemergt mit PR #106 und #107, ausgeliefert in 1.56.0
 - **Branch/PR:** `feature/discovery` (PR 1 = P1+P2, magicx78/ha-openwrt-router#106), `feature/discovery-scout` (PR 2 = P3+P5, baut auf PR 1 auf) · Basis: v1.55.0 (`origin/main` @ 49c0ef4)
-- **Erledigt:** P0 (lesend, Ergebnisse unten), P1, P2, P3, P5 · **Offen:** Release (Master), Negativtest AK8 nach dem Release · **Entfällt:** P4 (Entscheidung F2 a)
+- **Erledigt:** P0 (lesend, Ergebnisse unten), P1, P2, P3, P5 · **Offen:** Negativtest AK8 nach dem Release · **Entfällt:** P4 (Entscheidung F2 a)
 - **Grundsatzentscheidung des Nutzers (2026-12-01):** „1&2“, also die eigene Erkennung von Home Assistant
   nutzen (Matcher im Manifest) **und** zusätzlich die LAN-Clients abgleichen, die unsere
   Router schon kennen. Einen eigenen Scanner gibt es nicht.
 - **Entscheidungen F1–F5 (2026-12-01):** alle Empfehlungen angenommen: F1 a, F2 a, F3 a, F4 a, F5 a, unique_id Variante A.
 - **Blocker:** keiner.
 - **Offen beim Nutzer:** den DHCP-Browser in HA ansehen (Einstellungen → System → Netzwerk → Netzwerkerkennung).
-- **Release:** Version, `manifest.json`-Version und CHANGELOG-Release hebt der Master an (Ziel 1.56.0).
+- **Release:** 1.56.0 (Release-PR vom Master).
 
 ## Wunsch und Zielverhalten
 

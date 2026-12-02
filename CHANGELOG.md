@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.56.0] - 2026-12-02
+
 **Automatische Erkennung von OpenWrt-Routern.** Plan: `docs/plans/2026-12-01-discovery.md`.
 Ein OpenWrt-Gerät ohne Eintrag erscheint unter „Entdeckt“; Benutzer und Passwort gibt der
 Nutzer selbst ein. Bestehende Einträge, ihre unique_ids und die Router-Aufrufe beim Abruf
@@ -23,7 +25,13 @@ bleiben unverändert.
 - **Nicht geprüft:** kein echtes, nicht eingerichtetes OpenWrt-Gerät im Test; bei einem
   IP-Wechsel passiert nichts automatisch.
 
-- **Fix:** Der Incident-Event und das Self-Healing-Journal suchen das Router-Gerät mit `async_get_device_by_identifier` statt mit dem veralteten `async_get_device` (fällt in HA 2027.8 weg). Ältere Kerne (ab 2026.2) nutzen weiter den alten Aufruf. Keine Änderung an unique_ids oder Router-Aufrufen.
+**Fix: veralteter Registry-Aufruf.** Der Incident-Event und das Self-Healing-Journal suchen das
+Router-Gerät mit `async_get_device_by_identifier` statt mit dem veralteten `async_get_device`
+(fällt in HA 2027.8 weg). Ältere Kerne (ab 2026.2) nutzen weiter den alten Aufruf. Keine
+Änderung an unique_ids oder Router-Aufrufen.
+
+**Intern: `device_lookup`.** Die Geräteabfragen für Router-Geräte laufen jetzt über den
+gemeinsamen Helfer `device_lookup.py`. Reiner Umbau, kein Verhaltenswechsel (PR #108).
 
 ## [1.55.0] - 2026-12-02
 
