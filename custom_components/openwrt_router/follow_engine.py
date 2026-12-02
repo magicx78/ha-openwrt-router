@@ -280,6 +280,8 @@ class FollowController:
     _pending: dict[_FollowKey, _Pending] = field(default_factory=dict)
     _results: dict[_FollowKey, FollowResult] = field(default_factory=dict)
     _queues: dict[str, dict[tuple[str, str], _Command]] = field(default_factory=dict)
+    # the command a master's worker passes on now, and the followers done
+    _running: dict[str, tuple[_Command, set[str]]] = field(default_factory=dict)
     _workers: dict[str, asyncio.Task[None]] = field(default_factory=dict)
     _catch_ups: dict[str, asyncio.Task[None]] = field(default_factory=dict)
     _locks: dict[str, asyncio.Lock] = field(default_factory=dict)
@@ -310,13 +312,64 @@ class FollowController:
                 router.remove_listener()
             except Exception:  # noqa: BLE001 - a listener HA already dropped
                 _LOGGER.debug("Follow listener of %s already removed", entry_id)
+        self._hand_over(entry_id)
         for tasks in (self._workers, self._catch_ups):
             task = tasks.pop(entry_id, None)
             if task is not None and not task.done():
                 task.cancel()
         self._queues.pop(entry_id, None)
+        self._running.pop(entry_id, None)
         self._clear_issue(entry_id)
         self._forget_states(entry_id)
+
+    def _hand_over(self, master_id: str) -> None:
+        """A master unloads mid-chain: what its followers did not get is owed.
+
+        Review finding 4: a reload of the master (options saved, setup
+        retry) cancels its worker. The running command (for the followers
+        not done yet) and the queued ones become catch-ups (F3, same age
+        limit), so each follower gets them on its next good poll instead of
+        losing them without a word.
+        """
+        commands: list[tuple[_Command, set[str]]] = []
+        running = self._running.get(master_id)
+        if running is not None:
+            commands.append(running)
+        commands += [(c, set()) for c in self._queues.get(master_id, {}).values()]
+        if not commands:
+            return
+        cfg = self._config_of(master_id)
+        followers = self.groups().followers.get(master_id, ())
+        networks = self._networks(master_id, cfg) if followers else ()
+        owed = 0
+        for command, done in commands:
+            if command.ssid not in networks:
+                continue
+            for follower_id in followers:
+                if follower_id in done:
+                    continue
+                key = (master_id, follower_id, command.ssid, command.band)
+                if cfg.catch_up:
+                    self._pending[key] = _Pending(
+                        command.enabled, self.now(), command.context
+                    )
+                owed += 1
+        if not owed:
+            return
+        if cfg.catch_up:
+            _LOGGER.info(
+                "Master router %s unloaded while passing a change on: %d "
+                "follower write(s) are caught up on the next poll",
+                master_id,
+                owed,
+            )
+        else:
+            _LOGGER.warning(
+                "Master router %s unloaded while passing a change on: %d "
+                "follower write(s) are not applied (catch-up is off)",
+                master_id,
+                owed,
+            )
 
     def _forget_states(self, master_id: str, keep: tuple[str, ...] = ()) -> None:
         """Drop the seen and expected states of a master (but ``keep``'s)."""
@@ -640,15 +693,22 @@ class FollowController:
         queue = self._queues.get(master_id, {})
         results: Counter[str] = Counter()
         wrote = False
-        for follower_id in followers:
-            if (command.ssid, command.band) in queue:
-                break  # a newer command for this network follows (last wins)
-            async with self._lock(follower_id):
-                outcome = await self._async_apply(
-                    master_id, follower_id, command, bands, pause=wrote, cfg=cfg
-                )
-            wrote = wrote or outcome.wrote
-            results[outcome.result.value] += 1
+        done: set[str] = set()
+        self._running[master_id] = (command, done)
+        try:
+            for follower_id in followers:
+                if (command.ssid, command.band) in queue:
+                    break  # a newer command for this network follows (last wins)
+                async with self._lock(follower_id):
+                    outcome = await self._async_apply(
+                        master_id, follower_id, command, bands, pause=wrote, cfg=cfg
+                    )
+                done.add(follower_id)
+                wrote = wrote or outcome.wrote
+                results[outcome.result.value] += 1
+        finally:
+            if self._running.get(master_id, (None,))[0] is command:
+                del self._running[master_id]
         self._sync_issue(master_id, self.groups())
         summary = ", ".join(f"{k}={v}" for k, v in sorted(results.items()))
         if any(FollowResult(k) in ISSUE_RESULTS for k in results):

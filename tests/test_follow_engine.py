@@ -796,6 +796,77 @@ async def test_unload_cancels_a_running_pass_on(fleet: Fleet) -> None:
     assert [w[0] for w in fleet.writes] == ["a"]
 
 
+async def test_a_master_reload_mid_chain_leaves_the_rest_owed(fleet: Fleet) -> None:
+    # review finding 4 (chosen: hand over to the catch-up, F3 age limit)
+    fleet.router(
+        "gw",
+        GW_GAST,
+        radio("h", "Home", "5g"),
+        options=master_opts("a", "b", networks=("Gast", "Home")),
+    )
+    fleet.router("a", radio("a", "Gast", "2.4g"), radio("ah", "Home", "5g"))
+    fleet.router("b", radio("b", "Gast", "2.4g"), radio("bh", "Home", "5g"))
+    entered = asyncio.Event()
+
+    async def hang() -> bool:
+        entered.set()
+        await asyncio.Event().wait()
+        return True
+
+    fleet.fail["a"] = hang
+    fleet.switch("gw", "Gast", "2.4g", False)
+    await entered.wait()
+    fleet.switch("gw", "Home", "5g", False)  # queued behind the running one
+    gw = fleet.entry("gw")
+    fe.async_release_follow(fleet.hass, "gw")  # options saved: reload
+    with contextlib.suppress(asyncio.CancelledError):
+        await drain(fleet.hass)
+    assert sorted(fleet.controller._pending) == [
+        ("gw", "a", "Gast", "2.4g"),
+        ("gw", "a", "Home", "5g"),
+        ("gw", "b", "Gast", "2.4g"),
+        ("gw", "b", "Home", "5g"),
+    ]
+    assert all(p.context is USER for p in fleet.controller._pending.values())
+    # the master is back; each follower catches up on its next poll
+    fleet.fail.pop("a")
+    fleet.controller.register(gw, fleet.apis["gw"], fleet.coords["gw"])
+    fleet.coords["a"].poll()
+    fleet.coords["b"].poll()
+    await drain(fleet.hass)
+    assert sorted(fleet.writes) == [
+        ("a", "a", False),  # the hung write, cancelled
+        ("a", "a", False),
+        ("a", "ah", False),
+        ("b", "b", False),
+        ("b", "bh", False),
+    ]
+    assert fleet.controller._pending == {}
+
+
+async def test_a_master_reload_without_catch_up_logs_what_is_lost(
+    fleet: Fleet, caplog: pytest.LogCaptureFixture
+) -> None:
+    fleet.router("gw", GW_GAST, options=master_opts("a", "b", catch_up=False))
+    fleet.router("a", radio("a", "Gast", "2.4g"))
+    fleet.router("b", radio("b", "Gast", "2.4g"))
+    entered = asyncio.Event()
+
+    async def hang() -> bool:
+        entered.set()
+        await asyncio.Event().wait()
+        return True
+
+    fleet.fail["a"] = hang
+    fleet.switch("gw", "Gast", "2.4g", False)
+    await entered.wait()
+    fe.async_release_follow(fleet.hass, "gw")
+    with contextlib.suppress(asyncio.CancelledError):
+        await drain(fleet.hass)
+    assert fleet.controller._pending == {}
+    assert "2 follower write(s) are not applied" in caplog.text
+
+
 async def test_align_now_passes_the_current_state_on(fleet: Fleet) -> None:
     fleet.router(
         "gw",
