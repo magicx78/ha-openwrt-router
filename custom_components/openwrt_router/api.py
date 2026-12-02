@@ -15,6 +15,7 @@ import ssl
 import struct
 import time
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator
+from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
@@ -1146,6 +1147,111 @@ def _fs_row_from_system_info(
     if total <= 0:
         return None
     return (mount, total, used, avail)
+
+
+# ---------------------------------------------------------------------------
+# Discovery probe (1.56.0, docs/plans/2026-12-01-discovery.md)
+# ---------------------------------------------------------------------------
+
+# One short budget per attempt: a discovered address that does not answer
+# within it gets no card.
+PROBE_TIMEOUT_S = 5.0
+# Upper bound for the probe answer; rpcd's reply is a few hundred bytes.
+_PROBE_MAX_BYTES = 8192
+# HTTPS first (the more secure suggestion), then plain HTTP.
+_PROBE_ATTEMPTS: tuple[tuple[str, int], ...] = (
+    (PROTOCOL_HTTPS_INSECURE, 443),
+    (PROTOCOL_HTTP, 80),
+)
+
+
+@dataclass(frozen=True)
+class UbusProbeResult:
+    """How a discovered device answered the anonymous ubus probe."""
+
+    protocol: str
+    port: int
+
+
+def is_ubus_jsonrpc_reply(data: Any) -> bool:
+    """True for a JSON-RPC 2.0 answer as rpcd/uhttpd-mod-ubus sends it.
+
+    rpcd answers the anonymous ``session access`` call with a ``result``
+    (the rights of the unauthenticated session) or, on a router whose ACL
+    refuses it, with an ``error`` such as -32002 "Access denied". Both prove
+    an OpenWrt ubus endpoint. An HTML page, a 404 or any other JSON does not.
+    """
+    if not isinstance(data, dict) or data.get("jsonrpc") != "2.0":
+        return False
+    if "result" in data:
+        return True
+    error = data.get("error")
+    return isinstance(error, dict) and isinstance(error.get("code"), int)
+
+
+async def _probe_ubus_once(
+    session: aiohttp.ClientSession, host: str, protocol: str, port: int
+) -> bool:
+    """One anonymous POST to ``/ubus``; True when it answers as rpcd."""
+    scheme = "http" if protocol == PROTOCOL_HTTP else "https"
+    url = f"{scheme}://{host}:{port}/ubus"
+    payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "call",
+        # The anonymous session (all zeros): no login, no password, and rpcd
+        # creates no session for it.
+        "params": [DEFAULT_SESSION_ID, "session", "access", {}],
+    }
+    async with session.post(
+        url,
+        json=payload,
+        timeout=aiohttp.ClientTimeout(total=PROBE_TIMEOUT_S),
+        # No credentials travel with the probe, so the certificate of a
+        # self-signed router is not checked here; the user picks the
+        # protocol (and with it the check) in the confirm step.
+        ssl=False if scheme == "https" else None,
+        allow_redirects=False,
+    ) as resp:
+        if resp.status != 200:
+            return False
+        raw = await resp.content.read(_PROBE_MAX_BYTES)
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        return False
+    return is_ubus_jsonrpc_reply(data)
+
+
+async def async_probe_ubus(
+    session: aiohttp.ClientSession, host: str
+) -> UbusProbeResult | None:
+    """Check without credentials whether ``host`` runs OpenWrt's ubus over HTTP.
+
+    Used by discovery only: one anonymous ``session access`` call per
+    attempt (HTTPS on 443, then HTTP on 80), nothing else. No login, no
+    password, no rpcd session is created.
+
+    Returns:
+        The protocol and port that answered, or None when neither answered
+        as rpcd (no OpenWrt, or ubus not reachable over HTTP).
+
+    Raises:
+        OpenWrtTimeoutError: No attempt answered as rpcd and at least one
+            ran into the time limit (the device may be busy or filtered).
+    """
+    timed_out = False
+    for protocol, port in _PROBE_ATTEMPTS:
+        try:
+            if await _probe_ubus_once(session, host, protocol, port):
+                return UbusProbeResult(protocol, port)
+        except TimeoutError:
+            timed_out = True
+        except aiohttp.ClientError as err:
+            _LOGGER.debug("ubus probe %s:%s: %s", host, port, type(err).__name__)
+    if timed_out:
+        raise OpenWrtTimeoutError(f"ubus probe of {host} timed out")
+    return None
 
 
 class OpenWrtAPI:

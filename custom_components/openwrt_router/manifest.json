@@ -10,6 +10,11 @@
     "http",
     "panel_custom"
   ],
+  "dhcp": [
+    {
+      "hostname": "openwrt*"
+    }
+  ],
   "documentation": "https://github.com/magicx78/ha-openwrt-router",
   "integration_type": "hub",
   "iot_class": "local_polling",
@@ -24,5 +29,13 @@
     "asyncssh>=2.22.0",
     "pysnmp>=7.1.22,<8"
   ],
-  "version": "1.55.0"
+  "version": "1.55.0",
+  "zeroconf": [
+    {
+      "type": "_ssh._tcp.local.",
+      "properties": {
+        "daemon": "dropbear"
+      }
+    }
+  ]
 }

@@ -6,7 +6,7 @@ import asyncio
 import ipaddress
 import logging
 import re
-from typing import Any, ClassVar, NamedTuple
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
 
 import voluptuous as vol
 from homeassistant.config_entries import (
@@ -40,8 +40,11 @@ from .api import (
     OpenWrtResponseError,
     OpenWrtRpcdSetupError,
     OpenWrtTimeoutError,
+    async_probe_ubus,
 )
 from .const import (
+    ABORT_DISCOVERY_ADDRESS,
+    ABORT_NOT_OPENWRT,
     ABORT_SWITCH_ALREADY_CONFIGURED,
     ABORT_SWITCH_PORTS_UNKNOWN,
     ABORT_SWITCH_REAUTH,
@@ -113,6 +116,12 @@ from .const import (
     switch_unique_id,
 )
 from .core_models import DEFAULT_CONFIG_BACKUP_ENABLED, OPTION_CONFIG_BACKUP_ENABLED
+from .discovery_model import (
+    DISCOVERED_IP_PREFIX,
+    discoverable_ipv4,
+    known_fleet,
+    normalize_mac,
+)
 from .extended_sensors import async_apply_extended_wifi_sensors
 from .follow_model import (
     RouterView,
@@ -134,6 +143,10 @@ from .snmp_api import (
 from .ssl_util import ssl_context_for_protocol
 from .switch_model import MODELS as SWITCH_MODELS
 from .topology_panel import async_update_topology_panel_access
+
+if TYPE_CHECKING:
+    from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+    from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1377,6 +1390,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     Steps:
         user (router or switch) → router → checklist → create entry
         user → snmp_switch → snmp_switch_confirm → create entry (1.54.0)
+        dhcp / zeroconf → discovery_confirm → checklist → create entry (1.56.0)
 
     No ``reconfigure`` step on purpose: Home Assistant would offer it on
     every entry of the domain, routers included. A switch changes its
@@ -1439,6 +1453,8 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         self._user_data: dict[str, Any] = {}
         self._switch_data: dict[str, Any] = {}
         self._switch_info: SnmpDeviceInfo | None = None
+        # discovered address, probe result and card name (1.56.0)
+        self._discovery: dict[str, Any] = {}
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -1511,65 +1527,230 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             if host_error:
                 errors["host"] = host_error
             else:
-                try:
-                    board_info = await self._validate_input(
-                        host, port, username, password, protocol
+                board_info, errors = await self._async_try_router(
+                    host, port, protocol, username, password
+                )
+                if board_info is not None:
+                    return await self._async_router_accepted(
+                        board_info, host, port, protocol, username, password
                     )
-
-                except OpenWrtAuthError:
-                    _LOGGER.debug("Config flow: authentication failed for %s", host)
-                    errors["base"] = ERROR_INVALID_AUTH
-
-                except OpenWrtTimeoutError:
-                    _LOGGER.debug("Config flow: timeout connecting to %s", host)
-                    errors["base"] = ERROR_TIMEOUT
-
-                except OpenWrtConnectionError:
-                    _LOGGER.debug("Config flow: cannot connect to %s", host)
-                    errors["base"] = ERROR_CANNOT_CONNECT
-
-                except OpenWrtResponseError:
-                    _LOGGER.debug("Config flow: unexpected response from %s", host)
-                    errors["base"] = ERROR_CANNOT_CONNECT
-
-                except Exception:
-                    _LOGGER.exception("Config flow: unexpected error for %s", host)
-                    errors["base"] = ERROR_UNKNOWN
-
-                else:
-                    unique_id = self._compute_unique_id(board_info, host, port)
-
-                    await self.async_set_unique_id(unique_id)
-                    self._abort_if_unique_id_configured(
-                        updates={
-                            CONF_HOST: host,
-                            CONF_PORT: port,
-                        }
-                    )
-
-                    title = board_info.get("hostname") or host
-                    _LOGGER.info(
-                        "Config flow: connected to %s (model: %s, unique_id: %s)",
-                        title,
-                        board_info.get("model", "unknown"),
-                        unique_id,
-                    )
-
-                    self._board_info = board_info
-                    self._user_data = {
-                        CONF_HOST: host,
-                        CONF_PORT: port,
-                        CONF_PROTOCOL: protocol,
-                        CONF_USERNAME: username,
-                        CONF_PASSWORD: password,
-                    }
-                    return await self.async_step_checklist()
 
         schema = self._build_user_schema(user_input)
         return self.async_show_form(
             step_id="router",
             data_schema=schema,
             errors=errors,
+        )
+
+    async def _async_try_router(
+        self,
+        host: str,
+        port: int,
+        protocol: str,
+        username: str,
+        password: str,
+    ) -> tuple[dict[str, Any] | None, dict[str, str]]:
+        """Log in once; board info on success, else the form errors.
+
+        Shared by the ``router`` and the ``discovery_confirm`` step (1.56.0);
+        the error mapping is the one the router step always had.
+        """
+        errors: dict[str, str] = {}
+        try:
+            board_info = await self._validate_input(
+                host, port, username, password, protocol
+            )
+
+        except OpenWrtAuthError:
+            _LOGGER.debug("Config flow: authentication failed for %s", host)
+            errors["base"] = ERROR_INVALID_AUTH
+
+        except OpenWrtTimeoutError:
+            _LOGGER.debug("Config flow: timeout connecting to %s", host)
+            errors["base"] = ERROR_TIMEOUT
+
+        except OpenWrtConnectionError:
+            _LOGGER.debug("Config flow: cannot connect to %s", host)
+            errors["base"] = ERROR_CANNOT_CONNECT
+
+        except OpenWrtResponseError:
+            _LOGGER.debug("Config flow: unexpected response from %s", host)
+            errors["base"] = ERROR_CANNOT_CONNECT
+
+        except Exception:
+            _LOGGER.exception("Config flow: unexpected error for %s", host)
+            errors["base"] = ERROR_UNKNOWN
+
+        else:
+            return board_info, errors
+        return None, errors
+
+    async def _async_router_accepted(
+        self,
+        board_info: dict[str, Any],
+        host: str,
+        port: int,
+        protocol: str,
+        username: str,
+        password: str,
+        *,
+        raise_on_progress: bool = True,
+    ) -> ConfigFlowResult:
+        """Set the entry unique_id ``<host>_<port>`` and go on to the checklist.
+
+        A discovery flow ran under the device MAC as its unique_id until
+        here; it switches to the entry's own ``<host>_<port>`` without
+        aborting on itself (``raise_on_progress=False``).
+        """
+        unique_id = self._compute_unique_id(board_info, host, port)
+
+        if raise_on_progress:
+            await self.async_set_unique_id(unique_id)
+        else:
+            await self.async_set_unique_id(unique_id, raise_on_progress=False)
+        self._abort_if_unique_id_configured(
+            updates={
+                CONF_HOST: host,
+                CONF_PORT: port,
+            }
+        )
+
+        title = board_info.get("hostname") or host
+        _LOGGER.info(
+            "Config flow: connected to %s (model: %s, unique_id: %s)",
+            title,
+            board_info.get("model", "unknown"),
+            unique_id,
+        )
+
+        self._board_info = board_info
+        self._user_data = {
+            CONF_HOST: host,
+            CONF_PORT: port,
+            CONF_PROTOCOL: protocol,
+            CONF_USERNAME: username,
+            CONF_PASSWORD: password,
+        }
+        return await self.async_step_checklist()
+
+    # ------------------------------------------------------------------
+    # Discovery (1.56.0, docs/plans/2026-12-01-discovery.md)
+    # ------------------------------------------------------------------
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
+        """Home Assistant saw a host named ``openwrt*`` (manifest matcher)."""
+        return await self._async_discovered(
+            discovery_info.ip, discovery_info.macaddress, discovery_info.hostname
+        )
+
+    async def async_step_zeroconf(
+        self, discovery_info: ZeroconfServiceInfo
+    ) -> ConfigFlowResult:
+        """Home Assistant saw dropbear's ``_ssh._tcp`` (umdns) announcement.
+
+        Zeroconf carries no MAC; the ARP tables of the loaded routers give
+        it when one of them knows the address (no network call).
+        """
+        addresses = [discovery_info.ip_address, *discovery_info.ip_addresses]
+        ip = next((a for a in map(discoverable_ipv4, addresses) if a), None)
+        name = (discovery_info.hostname or "").rstrip(".").removesuffix(".local")
+        return await self._async_discovered(ip, None, name)
+
+    async def _async_discovered(
+        self, ip_raw: Any, mac_raw: Any, name_raw: Any
+    ) -> ConfigFlowResult:
+        """Common path of every discovery source; never creates an entry.
+
+        1. Only private IPv4 unicast addresses.
+        2. A device this integration already covers (host of any router or
+           switch entry, interface IP or own MAC of a loaded router, switch
+           bridge MAC, a stored discovery key) aborts silently; an entry
+           waiting in setup retry is reloaded instead.
+        3. The flow runs under the MAC (or ``discovered_<ip>``) as its
+           unique_id: parallel flows abort, "ignore" sticks per device.
+        4. An anonymous ubus probe (no credentials) decides whether it is
+           OpenWrt at all; only then a card appears.
+        """
+        ip = discoverable_ipv4(ip_raw)
+        if ip is None:
+            return self.async_abort(reason=ABORT_DISCOVERY_ADDRESS)
+
+        fleet = known_fleet(self.hass)
+        mac = normalize_mac(mac_raw) or fleet.mac_for_ip(ip)
+        entry_id = fleet.entry_for(ip, mac)
+        if entry_id is not None:
+            entry = self.hass.config_entries.async_get_entry(entry_id)
+            if entry is not None and entry.state is ConfigEntryState.SETUP_RETRY:
+                # the device is evidently online again
+                self.hass.config_entries.async_schedule_reload(entry_id)
+            return self.async_abort(reason="already_configured")
+
+        await self.async_set_unique_id(mac or f"{DISCOVERED_IP_PREFIX}{ip}")
+        self._abort_if_unique_id_configured()
+
+        try:
+            probe = await async_probe_ubus(async_get_clientsession(self.hass), ip)
+        except OpenWrtTimeoutError:
+            _LOGGER.debug("Discovery: ubus probe of %s timed out", ip)
+            return self.async_abort(reason=ERROR_CANNOT_CONNECT)
+        if probe is None:
+            _LOGGER.debug("Discovery: %s does not answer as OpenWrt ubus", ip)
+            return self.async_abort(reason=ABORT_NOT_OPENWRT)
+
+        name = _clean(name_raw, 63) or ip
+        self._discovery = {
+            CONF_HOST: ip,
+            CONF_PORT: probe.port,
+            CONF_PROTOCOL: probe.protocol,
+            "name": name,
+        }
+        self.context["title_placeholders"] = {"name": name, "host": ip}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Credentials for a discovered router; the address is fixed.
+
+        Port and protocol come preset from the probe. The user always types
+        user name and password; discovery never sends or guesses one.
+        """
+        host: str = self._discovery[CONF_HOST]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            port: int = user_input[CONF_PORT]
+            protocol: str = user_input[CONF_PROTOCOL]
+            username: str = user_input[CONF_USERNAME].strip()
+            password: str = user_input[CONF_PASSWORD]
+            board_info, errors = await self._async_try_router(
+                host, port, protocol, username, password
+            )
+            if board_info is not None:
+                return await self._async_router_accepted(
+                    board_info,
+                    host,
+                    port,
+                    protocol,
+                    username,
+                    password,
+                    raise_on_progress=False,
+                )
+
+        defaults = {
+            CONF_PORT: self._discovery[CONF_PORT],
+            CONF_PROTOCOL: self._discovery[CONF_PROTOCOL],
+            **(user_input or {}),
+        }
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            data_schema=self._build_user_schema(defaults, with_host=False),
+            errors=errors,
+            description_placeholders={
+                "host": host,
+                "name": self._discovery["name"],
+            },
         )
 
     # ------------------------------------------------------------------
@@ -2060,15 +2241,23 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     def _build_user_schema(
         user_input: dict[str, Any] | None,
+        *,
+        with_host: bool = True,
     ) -> vol.Schema:
-        """Build the data entry schema for the user step (includes protocol)."""
+        """Build the data entry schema for the user step (includes protocol).
+
+        ``with_host=False`` (discovery confirm): the same fields without the
+        host, which discovery fixed.
+        """
         defaults = user_input or {}
+        host_field: dict[Any, Any] = (
+            {vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str}
+            if with_host
+            else {}
+        )
         return vol.Schema(
             {
-                vol.Required(
-                    CONF_HOST,
-                    default=defaults.get(CONF_HOST, ""),
-                ): str,
+                **host_field,
                 vol.Required(
                     CONF_PORT,
                     default=defaults.get(CONF_PORT, DEFAULT_PORT),

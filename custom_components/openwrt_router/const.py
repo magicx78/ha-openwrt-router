@@ -453,6 +453,10 @@ ERROR_SNMP_OTHER_DEVICE = "snmp_other_device"
 # Own abort reasons, so no switch text says "router".
 ABORT_SWITCH_ALREADY_CONFIGURED = "switch_already_configured"
 ABORT_SWITCH_REAUTH = "switch_reauth_not_supported"
+# Discovery (1.56.0): the address answers, but not as OpenWrt's ubus, or it
+# is no private IPv4 unicast address.
+ABORT_NOT_OPENWRT = "not_openwrt_router"
+ABORT_DISCOVERY_ADDRESS = "discovery_address_not_supported"
 # Port dialog of a switch (package 5b): no port list while the switch entry
 # is not loaded; a typed gateway port name that is no port name.
 ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"

@@ -129,6 +129,7 @@
     }
   },
   "config": {
+    "flow_title": "{name} ({host})",
     "step": {
       "user": {
         "title": "Add a device",
@@ -200,6 +201,22 @@
         "data": {
           "password": "Password"
         }
+      },
+      "discovery_confirm": {
+        "title": "Discovered OpenWrt router",
+        "description": "Home Assistant found an OpenWrt router named **{name}** at **{host}**. It answered the check without a password. Enter the login to add it. The address stays fixed; port and protocol are preset from the check.",
+        "data": {
+          "port": "Port",
+          "protocol": "Protocol",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "port": "Port — 443 for HTTPS, 80 for HTTP",
+          "protocol": "Connection protocol (HTTPS Self-Signed recommended for most OpenWrt routers)",
+          "username": "rpcd username, usually 'root'",
+          "password": "Router password"
+        }
       }
     },
     "error": {
@@ -222,7 +239,11 @@
       "already_configured": "This router is already configured.",
       "reauth_successful": "Re-authentication was successful.",
       "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
-      "switch_reauth_not_supported": "A switch has no re-authentication. Change its community in the switch options (\"Change connection\")."
+      "switch_reauth_not_supported": "A switch has no re-authentication. Change its community in the switch options (\"Change connection\").",
+      "already_in_progress": "This device is already being set up.",
+      "cannot_connect": "The device did not answer in time.",
+      "not_openwrt_router": "The device does not answer like an OpenWrt router (no ubus over HTTP).",
+      "discovery_address_not_supported": "Discovery only handles private IPv4 addresses."
     }
   },
   "entity": {
