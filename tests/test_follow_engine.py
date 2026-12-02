@@ -59,6 +59,7 @@ def radio(section: str, ssid: str, band: str, enabled: bool = True) -> dict:
         "band": band,
         "enabled": enabled,
         "is_guest": ssid == "Gast",
+        "mode": "ap",  # the UCI path reports the mode (1.55.0)
     }
 
 

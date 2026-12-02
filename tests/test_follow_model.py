@@ -38,7 +38,7 @@ def radio(
     *,
     enabled: bool = True,
     ifname: str = "",
-    mode: str | None = None,
+    mode: str | None = "ap",  # what the UCI path reports (1.55.0); None: no key
     guest: bool = False,
 ) -> dict[str, Any]:
     out: dict[str, Any] = {
@@ -151,22 +151,123 @@ def test_sync_state_reads_without_switching() -> None:
 
 
 def test_a_sta_uplink_with_the_same_ssid_is_never_a_target() -> None:
-    # UCI path: the radios carry no mode; the AP list (uci get) does.
-    radios = [radio("ap_gast", "Gast", "5g"), radio("uplink", "Gast", "5g")]
+    # UCI path: each radio carries its configured mode (1.55.0)
+    radios = [radio("ap_gast", "Gast", "5g"), radio("uplink", "Gast", "5g", mode="sta")]
+    got = fm.ap_networks(radios, [], [])
+    assert [n.uci_section for n in got] == ["ap_gast"]
+    # a radio without a mode key: the AP list (uci get) decides for its section
+    radios = [
+        radio("ap_gast", "Gast", "5g", mode=None),
+        radio("uplink", "Gast", "5g", mode=None),
+    ]
     ap = [
         {"uci_section": "ap_gast", "mode": "ap"},
         {"uci_section": "uplink", "mode": "sta"},
     ]
-    got = fm.ap_networks(radios, ap, [])
-    assert [n.uci_section for n in got] == ["ap_gast"]
-    # without the AP list, the UCI STA fallback (section as ifname) is enough
-    got = fm.ap_networks(radios, [], [{"ifname": "uplink", "ssid": "Gast"}])
-    assert [n.uci_section for n in got] == ["ap_gast"]
+    assert [n.uci_section for n in fm.ap_networks(radios, ap, [])] == ["ap_gast"]
     # iwinfo / network.wireless paths: the mode on the radio itself
-    for mode in ("Client", "sta", "mesh", "wds-sta", "Monitor"):
+    for mode in ("Client", "sta", "mesh", "wds-sta", "Monitor", "adhoc", "Mesh Point"):
         assert fm.ap_networks([radio("", "Gast", "5g", ifname="x", mode=mode)]) == []
-    for mode in ("Master", "ap", ""):
+    for mode in ("Master", "ap", "AP"):
         assert len(fm.ap_networks([radio("s", "G", "5g", mode=mode)])) == 1
+
+
+def test_no_known_ap_mode_means_never_switched() -> None:
+    # in doubt the network is left out (review 2026-12-02, finding 1b)
+    for mode in (None, "", "  "):
+        assert fm.ap_networks([radio("s", "G", "5g", mode=mode)]) == []
+    # an AP list entry without a mode proves nothing either
+    assert (
+        fm.ap_networks([radio("s", "G", "5g", mode=None)], [{"uci_section": "s"}]) == []
+    )
+
+
+# The four ways a STA or mesh section slipped through before (review finding
+# 1): each time the STA list does not name the section, its own mode does.
+_UPLINK_RADIOS = (
+    radio("guest", "Gast", "2.4g"),
+    radio("sta_up", "Gast", "5g", mode="sta"),
+    radio("mesh_laden", "", "5g", mode="mesh"),
+)
+
+
+def test_wifi_rf_on_kernel_names_in_the_sta_list() -> None:
+    sta = [{"ifname": "phy1-sta0", "ssid": "Gast"}]  # per-device iwinfo names
+    got = fm.ap_networks(_UPLINK_RADIOS, [], sta)
+    assert [n.uci_section for n in got] == ["guest"]
+
+
+def test_a_disabled_sta_section_is_never_a_target() -> None:
+    radios = (
+        radio("guest", "Gast", "2.4g"),
+        radio("sta_up", "Gast", "5g", mode="sta", enabled=False),
+    )
+    # the UCI STA fallback skips disabled sections: the STA list is empty
+    got = fm.ap_networks(radios, [], [])
+    assert [n.uci_section for n in got] == ["guest"]
+    assert fm.uplink_ssids(radios) == {"Gast"}
+
+
+def test_a_disabled_mesh_section_is_never_a_target() -> None:
+    radios = (
+        radio("guest", "Gast", "2.4g"),
+        radio("mesh_laden", "", "5g", mode="mesh", enabled=False),
+    )
+    assert [n.uci_section for n in fm.ap_networks(radios, [], [])] == ["guest"]
+
+
+def test_an_empty_sta_read_lets_no_uplink_through() -> None:
+    # coordinator: a failed STA read sets sta_interfaces = []
+    got = fm.ap_networks(_UPLINK_RADIOS, [], [])
+    assert [n.uci_section for n in got] == ["guest"]
+
+
+def test_the_uci_parser_reports_the_mode_without_any_extra_call() -> None:
+    # one "uci get wireless" answer like ap4/ap6: an AP, a disabled STA and a
+    # mesh section without ssid (mode mesh, mesh_id)
+    api = kit.make_api([])
+    values = {
+        "radio0": {".type": "wifi-device", ".index": 0, "band": "2g"},
+        "radio1": {".type": "wifi-device", ".index": 1, "band": "5g"},
+        "guest": {
+            ".type": "wifi-iface",
+            ".index": 2,
+            "device": "radio0",
+            "mode": "ap",
+            "ssid": "Gast",
+        },
+        "default_radio1": {
+            ".type": "wifi-iface",
+            ".index": 3,
+            "device": "radio1",
+            "ssid": "Home",
+        },
+        "sta_up": {
+            ".type": "wifi-iface",
+            ".index": 4,
+            "device": "radio1",
+            "mode": "sta",
+            "ssid": "Home",
+            "disabled": "1",
+        },
+        "mesh_laden": {
+            ".type": "wifi-iface",
+            ".index": 5,
+            "device": "radio1",
+            "mode": "mesh",
+            "mesh_id": "laden",
+        },
+    }
+    radios = api._parse_uci_wireless(values)
+    assert [(r["uci_section"], r["mode"]) for r in radios] == [
+        ("guest", "ap"),
+        ("default_radio1", "ap"),  # no mode option: the UCI default
+        ("sta_up", "sta"),
+        ("mesh_laden", "mesh"),
+    ]
+    got = fm.ap_networks(radios, [], [])
+    assert [n.uci_section for n in got] == ["guest", "default_radio1"]
+    assert fm.uplink_ssids(radios) == {"Home"}
 
 
 def test_radios_without_section_and_ifname_are_skipped_like_the_switches() -> None:
@@ -175,7 +276,11 @@ def test_radios_without_section_and_ifname_are_skipped_like_the_switches() -> No
 
 def test_uplink_ssids_come_from_sta_and_non_ap_modes() -> None:
     assert fm.uplink_ssids(
-        [radio("u", "Up2", "5g", mode="sta"), radio("a", "Home", "5g")],
+        [
+            radio("u", "Up2", "5g", mode="sta"),
+            radio("a", "Home", "5g"),
+            radio("n", "NoMode", "5g", mode=None),  # unknown: no uplink proof
+        ],
         [{"uci_section": "x", "mode": "mesh", "ssid": "Mesh"}],
         [{"ifname": "phy1-sta0", "ssid": "Up1"}, {"ifname": "y"}],
     ) == {"Up1", "Up2", "Mesh"}

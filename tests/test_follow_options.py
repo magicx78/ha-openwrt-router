@@ -49,6 +49,7 @@ def radio(section: str, ssid: str, band: str, guest: bool = False) -> dict:
         "band": band,
         "enabled": True,
         "is_guest": guest,
+        "mode": "ap",
     }
 
 

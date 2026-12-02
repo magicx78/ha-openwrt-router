@@ -50,10 +50,12 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
-# Interface modes that serve clients. Everything else (sta, client, wds-sta,
-# mesh, monitor, ...) is never switched by the master: switching a router's
-# own uplink would cut it off from Home Assistant.
-AP_MODES = frozenset({"", "master", "ap"})
+# Interface modes that serve clients. A network follows only when one of
+# these is positively known (UCI "ap", netifd "ap", iwinfo "Master"); no
+# mode at all or anything else (sta, client, wds-sta, mesh, adhoc, monitor,
+# ...) is never switched: switching a router's own uplink would cut it off
+# from Home Assistant. In doubt, a network is left out (review 2026-12-02).
+AP_MODES = frozenset({"master", "ap"})
 
 
 class FollowResult(StrEnum):
@@ -240,9 +242,11 @@ def ap_networks(
     source first, from the radio itself (``network.wireless`` and iwinfo
     paths), from the AP interface with the same UCI section (``uci get
     wireless``, polled anyway) or from the STA list (UCI fallback: the
-    section name). STA, mesh and other non-AP interfaces are left out, so
-    the master never switches a router's uplink. Without any mode the
-    network counts as AP (the UCI default ``mode`` is ``ap``).
+    section name). Only a positively known AP mode counts: STA, mesh and
+    other non-AP interfaces and networks without any known mode are left
+    out, so the master never switches a router's uplink - also with WiFi RF
+    on (kernel names in the STA list), with a disabled STA or mesh section
+    (the UCI fallback skips it) or after a failed STA read (an empty list).
     """
     mode_of_section: dict[str, str] = {}
     for iface in ap_interfaces or ():
@@ -263,14 +267,11 @@ def ap_networks(
         ifname = str(radio.get(RADIO_KEY_IFNAME) or "")
         if not section and not ifname:
             continue  # no switch either
-        if radio.get(RADIO_KEY_MODE) is not None:
-            mode = _mode(radio.get(RADIO_KEY_MODE))
-        elif section in mode_of_section:
-            mode = mode_of_section[section]
-        else:
-            mode = ""
+        mode = _mode(radio.get(RADIO_KEY_MODE))
+        if not mode and section:
+            mode = mode_of_section.get(section, "")
         if mode not in AP_MODES:
-            continue
+            continue  # sta, mesh, ... or unknown: never switched
         if (section and section in sta_names) or (ifname and ifname in sta_names):
             continue
         nets.append(
@@ -303,9 +304,10 @@ def uplink_ssids(
     for item in (*(wifi_radios or ()), *(ap_interfaces or ())):
         if not isinstance(item, Mapping) or RADIO_KEY_MODE not in item:
             continue
-        if item.get(RADIO_KEY_MODE) is None:
-            continue
-        if _mode(item.get(RADIO_KEY_MODE)) not in AP_MODES and item.get(RADIO_KEY_SSID):
+        mode = _mode(item.get(RADIO_KEY_MODE))
+        if not mode:
+            continue  # unknown is no uplink proof (it is not followed either)
+        if mode not in AP_MODES and item.get(RADIO_KEY_SSID):
             out.add(str(item.get(RADIO_KEY_SSID)))
     return out
 
