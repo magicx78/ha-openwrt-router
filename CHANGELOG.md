@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+- **Fix:** Der Incident-Event und das Self-Healing-Journal suchen das Router-Gerät mit `async_get_device_by_identifier` statt mit dem veralteten `async_get_device` (fällt in HA 2027.8 weg). Ältere Kerne (ab 2026.2) nutzen weiter den alten Aufruf. Keine Änderung an unique_ids oder Router-Aufrufen.
+
 ## [1.55.0] - 2026-12-02
 
 **Panel: Gerätebilder.** Das Topologie-Panel zeigt den TP-Link TL-SG3424 als Frontplatte mit
