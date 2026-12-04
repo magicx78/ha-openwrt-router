@@ -19,6 +19,7 @@ import pytest
 from pysnmp.proto.api import v2c
 
 from custom_components.openwrt_router import switch_coordinator as sc
+from custom_components.openwrt_router import switch_fdb
 from custom_components.openwrt_router.snmp_api import FDB_PORT_COLUMN, SnmpTimeoutError
 from custom_components.openwrt_router.switch_fdb import KIND_FDB
 from tests.snmp_switch_kit import (
@@ -227,6 +228,36 @@ async def test_backoff_doubles_up_to_one_hour() -> None:
             if backoff and (not seen or seen[-1] != backoff):
                 seen.append(backoff)
     assert seen == [600.0, 1200.0, 2400.0, 3600.0]
+
+
+@pytest.mark.parametrize(
+    ("constant", "value", "status"),
+    [("FDB_MAX_PAGES", 1, "too_large"), ("FDB_MAX_ROUND_S", 10.0, "too_slow")],
+)
+async def test_too_large_or_too_slow_backs_off(
+    monkeypatch: pytest.MonkeyPatch, constant: str, value: float, status: str
+) -> None:
+    """Review P2-1: no new round every 300 s when it never fits."""
+    monkeypatch.setattr(switch_fdb, constant, value)
+    async with running_switch("tl_sg3424_measured") as kit:
+        clock = FakeClock()
+        coord = make(kit, clock)
+        await refresh(coord)
+        seen: list[float] = []
+        data: dict[str, Any] = {}
+        for _ in range(500):  # a bit over four hours
+            advance(kit, clock, 30)
+            data = await refresh(coord)
+            assert coord._crash_suspect[KIND_FDB] is False  # the switch answered
+            backoff = coord._private_backoff[KIND_FDB]
+            if backoff and (not seen or seen[-1] != backoff):
+                seen.append(backoff)
+        starts = round_starts(kit)
+    assert seen == [600.0, 1200.0, 2400.0, 3600.0]
+    assert data["fdb"]["status"] == status
+    assert data["reachable"] is True
+    # without the backoff a round would start about every 300 s (about 50)
+    assert starts <= 8, starts
 
 
 async def test_restart_after_a_failed_page_suspends_fdb(

@@ -90,7 +90,9 @@ first refresh, the remaining-time rule, backoff and crash guard). It reads
 the MAC table one page (at most 32 rows) per refresh: a round starts every
 ``FDB_ROUND_INTERVAL_S`` (300 s, the switch's aging time) and its next page
 is due in the next refresh. A failed page drops the running round (the last
-complete one stays valid for its hold time). The option
+complete one stays valid for its hold time). A round that ends too large or
+too slow backs off like a failure (doubling, at most 1 h), but is no crash
+suspect: the switch did answer. The option
 ``switch_fdb_enabled`` (default on) switches the kind off; it is read when
 the coordinator is built (the options flow reloads the entry). The MAC table
 never enters ``data``: ``fdb_table()`` hands it to the topology.
@@ -437,15 +439,16 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if outcome == PAGE_RUNNING:
             self._private_next[KIND_FDB] = now  # the next page in the next refresh
             return
-        # The round is over: complete (ok), too large or too slow.
-        if self._private_backoff[KIND_FDB] and outcome == PAGE_DONE:
-            _LOGGER.info("Switch %s: private fdb poll works again", self._target)
         if outcome == PAGE_DONE:
+            if self._private_backoff[KIND_FDB]:
+                _LOGGER.info("Switch %s: private fdb poll works again", self._target)
             self._private_backoff[KIND_FDB] = 0.0
-        else:
-            _LOGGER.debug("Switch %s: MAC table round %s", self._target, outcome)
-        base = started if outcome == PAGE_DONE and started is not None else now
-        self._private_next[KIND_FDB] = base + FDB_ROUND_INTERVAL_S
+            base = started if started is not None else now
+            self._private_next[KIND_FDB] = base + FDB_ROUND_INTERVAL_S
+            return
+        # Too large or too slow: the same table will not fit next time either,
+        # so back off like a failure; the switch did answer (no crash suspect).
+        self._private_backoff_step(KIND_FDB, now, f"MAC table round {outcome}")
 
     async def _async_private_poll(self, kind: str) -> None:
         error: str | None = None
@@ -486,21 +489,25 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._private_next[kind] = now + PRIVATE_INTERVALS_S[kind]
 
     def _private_failed(self, kind: str, now: float, error: str) -> None:
+        self._private_backoff_step(kind, now, error)
+        self._crash_suspect[kind] = True
+        self._set_private_status(kind, "failed")
+
+    def _private_backoff_step(self, kind: str, now: float, reason: str) -> None:
+        """Double the kind's backoff (first: twice its interval, at most 1 h)."""
         backoff = self._private_backoff[kind]
         if backoff == 0.0:
             _LOGGER.info(
                 "Switch %s: private %s poll failed (%s); trying again later",
                 self._target,
                 kind,
-                error,
+                reason,
             )
             backoff = 2 * PRIVATE_INTERVALS_S[kind]
         else:
             backoff = min(2 * backoff, PRIVATE_MAX_BACKOFF_S)
         self._private_backoff[kind] = backoff
         self._private_next[kind] = now + backoff
-        self._crash_suspect[kind] = True
-        self._set_private_status(kind, "failed")
 
     def _set_private_status(self, kind: str, status: str) -> None:
         if kind == KIND_FDB:
