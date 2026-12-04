@@ -23,6 +23,18 @@ Entität, keine neuen Router-Aufrufe.
 - **Diagnose:** Block `fdb` nur mit Anzahlen, keine MAC.
 - **Nicht geprüft:** am echten Switch in einer echten Home-Assistant-Instanz (V1–V4 im Plan).
 
+### Fixed
+
+- **WLAN-Schalter zeigt „aus“, obwohl der Router sendet (ältere rpcd-ACL ohne uci-Schreibrecht).**
+  Dort lehnt der Router `uci commit` mit „method not permitted“ ab. `set_wifi_state` erkannte
+  nur „access denied“/„permission“, warf den Fehler und ließ das schon gesendete `uci set` in
+  der rpcd-Sitzung vorgemerkt; `uci get` las danach den vorgemerkten Wert. Jetzt gilt „not
+  permitted“ (auch „rpcd ACL blocks …“ aus dem ACL-Cache) wie „access denied“: `uci apply`,
+  dann SSH. Nach jedem fehlgeschlagenen Commit nimmt `uci revert wireless` die Vormerkung
+  zurück; scheitert das Zurücknehmen, wird es geloggt, nicht geworfen. Der Fehler erreicht den
+  Aufrufer wie bisher (Master-Router-Folger: `failed`). Router-Aufrufe im Erfolgsfall
+  unverändert.
+
 ## [1.56.0] - 2026-12-02
 
 **Automatische Erkennung von OpenWrt-Routern.** Plan: `docs/plans/2026-12-01-discovery.md`.
