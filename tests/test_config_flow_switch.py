@@ -669,7 +669,11 @@ async def test_switch_options_interval() -> None:
     key = _schema_keys(form)["scan_interval"]
     assert key.default() == 30
     schema = form["data_schema"]
-    assert schema({"scan_interval": "45"}) == {"scan_interval": 45}
+    # 1.57.0: the MAC table switch is part of the form (default on).
+    assert schema({"scan_interval": "45"}) == {
+        "scan_interval": 45,
+        "switch_fdb_enabled": True,
+    }
     for bad in (14, 301):
         with pytest.raises(vol.Invalid):
             schema({"scan_interval": bad})
@@ -683,6 +687,37 @@ async def test_switch_options_interval() -> None:
     saved = await _options(switch, {"scan_interval": 45})
     assert saved["type"] == "create_entry"
     assert saved["data"] == {"scan_interval": 45}
+
+
+async def test_fdb_toggle_default_on() -> None:
+    """1.57.0: the automatic port assignment is on unless switched off."""
+    switch = _switch_entry()
+    switch.options = {}
+    form = await _options(switch)
+    assert _schema_keys(form)["switch_fdb_enabled"].default() is True
+    switch.options = {"switch_fdb_enabled": "yes"}  # odd stored value: on
+    assert _schema_keys(await _options(switch))["switch_fdb_enabled"].default() is True
+    switch.options = {"switch_fdb_enabled": False}
+    key = _schema_keys(await _options(switch))["switch_fdb_enabled"]
+    assert key.default() is False
+    with pytest.raises(vol.Invalid):
+        form["data_schema"]({"scan_interval": 30, "switch_fdb_enabled": "maybe"})
+
+
+async def test_fdb_toggle_saved() -> None:
+    switch = _switch_entry()
+    switch.options = {"scan_interval": 60, "switch_port_map": {"entry_ap1": 5}}
+    saved = await _options(switch, {"scan_interval": 60, "switch_fdb_enabled": False})
+    assert saved["type"] == "create_entry"
+    assert saved["data"] == {
+        "scan_interval": 60,
+        "switch_port_map": {"entry_ap1": 5},
+        "switch_fdb_enabled": False,
+    }
+    # The coordinator reads the same key: off means no MAC table poll.
+    from custom_components.openwrt_router import switch_coordinator as sc
+
+    assert sc.KEY_FDB_ENABLED == "switch_fdb_enabled"
 
 
 # sha256 of the source of the router options flow and its helpers on main

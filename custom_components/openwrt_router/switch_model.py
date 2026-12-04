@@ -98,6 +98,15 @@ one private poll; the coordinator reports failures and suspensions with
 ``set_private_status``. A failed, suspended or unsupported kind shows
 ``None`` values. R1 (``no_loop_protection``) comes from the last complete
 protection poll.
+
+MAC table (1.57.0, contract 7.12)
+---------------------------------
+Pages of the private MAC table go to ``apply_fdb_page``; the rounds are
+assembled by ``switch_fdb.FdbAssembler`` with the port numbers of the last
+static poll (``PORTn`` -> ifIndex). The snapshot's ``fdb`` block holds
+counts only; the MAC -> ifIndex table leaves the model only through
+``fdb_table(mono)``. ``valid`` in the block is judged against the newest
+monotonic time the model was given (the last poll).
 """
 
 from __future__ import annotations
@@ -109,6 +118,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from .switch_fdb import FdbAssembler
 from .switch_protection import (
     PROFILE_TPLINK_SG3424,
     LoopState,
@@ -449,16 +459,18 @@ class SwitchModel:
         self._r1: bool | None = None  # from the last complete protection poll
         self._loop: LoopState | None = None
         self._loop_at: str | None = None
+        self._fdb = FdbAssembler()
+        self._now: float | None = None  # newest monotonic time seen
 
     # -- input -----------------------------------------------------------------
 
     def apply_static(self, result: Any, *, mono: Any, wall: Any) -> StaticOutcome:
         """Take one successful static poll (``SnmpPollResult``, static=True).
 
-        ``mono`` is accepted for symmetry with ``apply_counter`` (unused).
+        ``mono`` only advances the model's clock (validity of the MAC table).
         Anything that is not a poll result is ignored.
         """
-        del mono
+        self._tick(mono)
         if not _is_poll(result):
             _LOGGER.debug("Switch %s: static poll result unusable, ignored", self._host)
             return StaticOutcome()
@@ -554,6 +566,7 @@ class SwitchModel:
 
     def apply_counter(self, result: Any, *, mono: Any, wall: Any) -> CounterOutcome:
         """Take one successful counter poll and compute the rates (see module doc)."""
+        self._tick(mono)
         if not _is_poll(result):
             _LOGGER.debug(
                 "Switch %s: counter poll result unusable, ignored", self._host
@@ -655,6 +668,10 @@ class SwitchModel:
             _LOGGER.info("Switch %s: the set of interfaces changed", self._host)
         if reboot:
             _LOGGER.info("Switch %s: sysUpTime says it restarted", self._host)
+            # A MAC table round across the restart mixes two tables: drop it,
+            # keep the last complete round (it ages out with its hold time).
+            if self._fdb.discard_running():
+                _LOGGER.debug("Switch %s: running MAC table round dropped", self._host)
         return CounterOutcome(
             reboot=reboot, interfaces_changed=changed, storm_started=storm_started
         )
@@ -667,9 +684,10 @@ class SwitchModel:
     def apply_private(self, kind: str, result: Any, *, mono: Any, wall: Any) -> None:
         """Take one finished private poll (``SnmpPrivateResult``) of ``kind``.
 
-        ``supported`` False marks the kind "unsupported". ``mono`` is unused.
+        ``supported`` False marks the kind "unsupported". ``mono`` only
+        advances the model's clock.
         """
-        del mono
+        self._tick(mono)
         if kind not in PRIVATE_KIND_NAMES:
             raise ValueError(f"unknown private kind {kind!r}")
         if getattr(result, "supported", None) is not True:
@@ -699,6 +717,40 @@ class SwitchModel:
             self._r1 = None
         else:
             self._loop = None
+
+    # -- MAC table (1.57.0) ----------------------------------------------------
+
+    @property
+    def fdb(self) -> FdbAssembler:
+        """Round state of the MAC table (cursor, running round, status)."""
+        return self._fdb
+
+    def apply_fdb_page(self, page: Any, *, mono: Any, wall: Any) -> str:
+        """Take one page of the MAC table; return the page outcome.
+
+        Outcomes: ``switch_fdb.PAGE_RUNNING`` / ``PAGE_DONE`` /
+        ``PAGE_TOO_LARGE`` / ``PAGE_TOO_SLOW`` / ``PAGE_FAILED``.
+        """
+        self._tick(mono)
+        now = _finite(mono)
+        if now is None:
+            raise ValueError("MAC table page without a time")
+        return self._fdb.add_page(page, self._port_numbers(), mono=now, wall=wall)
+
+    def set_fdb_status(self, status: str) -> None:
+        """Report a failed, suspended or switched-off MAC table poll."""
+        self._fdb.drop(status)
+
+    def fdb_table(self, mono: Any) -> Mapping[str, int] | None:
+        """MAC -> ifIndex of the valid round (``None``: no valid round)."""
+        if self.private_profile is None:
+            return None
+        return self._fdb.table(_finite(mono))
+
+    def _tick(self, mono: Any) -> None:
+        now = _finite(mono)
+        if now is not None and (self._now is None or now > self._now):
+            self._now = now
 
     @property
     def private_profile(self) -> str | None:
@@ -828,6 +880,7 @@ class SwitchModel:
                 "private_profile": profile,
             },
             "protection": self._protection_snapshot(profile, ports),
+            "fdb": self._fdb.snapshot(supported=profile is not None, mono=self._now),
             "ports": ports,
         }
 

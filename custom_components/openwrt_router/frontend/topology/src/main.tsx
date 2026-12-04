@@ -324,7 +324,8 @@ if (rootEl) {
   renderDev(MOCK_DATA);
   // DEV ONLY — ?switchmock=<scenario> shows a real mesh snapshot with a managed
   // switch (switch/switchFixture.json: anchored, conflict, unreachable,
-  // unanchored, configured_gateway, inferred_only); dropped from the build.
+  // unanchored, configured_gateway, inferred_only, and since 1.57.0 the MAC
+  // table cases fdb_direct, fdb_uplink_only, fdb_conflict); dropped from the build.
   if (import.meta.env.DEV && devParams.has('switchmock')) {
     void import('./switch/switchFixture.json').then(m => {
       const fixture = m.default as unknown as Record<string, Parameters<typeof adaptSnapshot>[0]>;

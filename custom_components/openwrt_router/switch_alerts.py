@@ -96,6 +96,8 @@ class SwitchAlerts:
         )
         kinds = _map(protection.get("kinds"))
         suspended = sorted(k for k, v in kinds.items() if v == "suspended")
+        if kinds and _map(data.get("fdb")).get("status") == "suspended":
+            suspended.append("fdb")  # 1.57.0: MAC table (contract 7.12)
         self._sync(
             ISSUE_PRIVATE_SUSPENDED,
             bool(suspended) if kinds else None,

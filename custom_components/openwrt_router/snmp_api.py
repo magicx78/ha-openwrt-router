@@ -197,9 +197,13 @@ PRIVATE_KINDS: Final = (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION)
 PRIVATE_MAX_REPETITIONS: Final = 10
 PRIVATE_PAUSE_S: Final = 0.1
 # Rows per private column: the measured table sizes (24 ports, 8 DoS
-# types). A walk asks for one row more than its cap, so no GETBULK reads
-# more than one object past the end of a column; more rows than the cap
-# mark the column incomplete (its values are not used).
+# types). A walk asks for one row more than its cap, so no GETBULK of these
+# polls reads more than one object past the end of a column; more rows than
+# the cap mark the column incomplete (its values are not used). The MAC table
+# pages below are the exception: their size is not known in advance, so a
+# page reads up to PRIVATE_MAX_REPETITIONS (10, one whole request) objects
+# past the end of the port column, at most PRIVATE_FDB_PAGE_ROWS (32) objects
+# per page in all; those objects end the page and are never kept.
 PRIVATE_PORT_ROWS: Final = 24
 PRIVATE_DOS_ROWS: Final = 8
 PRIVATE_SCALARS: Final[dict[str, dict[str, str]]] = {
@@ -255,6 +259,22 @@ def private_budget(kind: str) -> int:
         PRIVATE_SCALARS[kind]
     )
 
+
+# --- MAC address table (1.57.0) -----------------------------------------------
+# The TL-SG3424's private MAC table (tpl2BridgeManageDynAddrCtrlEntry, index:
+# six MAC bytes + VLAN id; measured read-only 2026-12-04, plan
+# docs/plans/2026-12-04-switch-port-assignment.md). Only the port column is
+# read (MAC and VLAN are in the index), in pages of at most
+# PRIVATE_FDB_PAGE_ROWS objects with the rules of the private polls (one
+# column per GETBULK, max-repetitions <= 10, the private pause before every
+# request). The status column (.5) is writable on the switch; this client
+# cannot encode a SET, so nothing is ever written.
+FDB_TABLE_BASE: Final = f"{_TP}.2.3.2.2.1"
+FDB_PORT_COLUMN: Final = f"{FDB_TABLE_BASE}.3"
+PRIVATE_FDB_PAGE_ROWS: Final = 32
+FDB_INDEX_PARTS: Final = 7  # six MAC bytes + VLAN id
+_FDB_PORT_BASE: Final = tuple(int(p) for p in FDB_PORT_COLUMN.split("."))
+STOP_PAGE: Final = "page"  # the page is full; more rows may follow
 
 # Only these PDUs can be encoded at all: the client never writes.
 _ENCODABLE_PDUS: Final = frozenset({"get", "getbulk"})
@@ -460,6 +480,31 @@ class SnmpPrivateResult:
             and not self.incomplete_columns
             and set(self.columns) == set(PRIVATE_COLUMNS[self.kind])
         )
+
+
+@dataclass(frozen=True, slots=True)
+class SnmpFdbPage:
+    """Result of ``async_read_fdb_page`` (1.57.0): one page of the MAC table.
+
+    ``rows``: ``(mac, vlan, port value)`` per row with a valid 7-part index,
+    in walk order (``mac`` as ``aa:bb:cc:dd:ee:ff``). The MACs are client
+    data: never log them, never put them into a snapshot (hence no repr).
+    ``dropped`` counts rows of the column with another index shape.
+    ``next_cursor`` is the OID of the last row read (inside the column),
+    ``None`` when the page read nothing. ``stop``: ``"end"`` (the column
+    ended, ``done``), ``"page"`` (the page is full, more rows may follow) or
+    ``"not_advancing"`` (the switch went back or repeated: the round is
+    unusable).
+    """
+
+    rows: tuple[tuple[str, int, SnmpValue], ...] = field(repr=False)
+    next_cursor: str | None = field(repr=False)
+    done: bool
+    stop: str
+    dropped: int
+    requests: int
+    varbinds: int
+    duration: float
 
 
 @dataclass(slots=True)
@@ -969,6 +1014,91 @@ class SnmpSwitchClient:
         )
         return result
 
+    async def async_read_fdb_page(self, cursor: str | None) -> SnmpFdbPage:
+        """Read one page of the MAC table's port column (1.57.0), read-only.
+
+        ``cursor`` is ``None`` for the start of the column, else the OID of
+        the last row of the previous page; a cursor outside the port column
+        raises ``ValueError`` (a caller's bug can never start a walk
+        elsewhere). At most ``PRIVATE_FDB_PAGE_ROWS`` objects per page: one
+        column per GETBULK with max-repetitions <= ``PRIVATE_MAX_REPETITIONS``
+        (10, 10, 10, 2) and the private pause before every request. The last
+        request may read up to 10 objects past the end of the port column
+        (one whole request when the column ends at a request boundary; still
+        at most 32 in all); they end the page and are not kept. Which
+        switch may be asked is the caller's decision. Errors are those of
+        every request (``SnmpError``); the caller bounds the page's time.
+        """
+        if cursor is None:
+            start = _FDB_PORT_BASE
+        else:
+            start = _parse_oid(cursor)
+            if (
+                len(start) <= len(_FDB_PORT_BASE)
+                or start[: len(_FDB_PORT_BASE)] != _FDB_PORT_BASE
+            ):
+                raise ValueError("cursor outside the MAC table's port column")
+        started = time.monotonic()
+        budget = _Budget(
+            PRIVATE_FDB_PAGE_ROWS,
+            max_reps=PRIVATE_MAX_REPETITIONS,
+            pause=self._private_pause,
+        )
+        read: list[tuple[tuple[int, ...], SnmpValue]] = []
+        current = start
+        stop: str | None = None
+        while stop is None:
+            want = PRIVATE_FDB_PAGE_ROWS - budget.used
+            if want < 1:
+                stop = STOP_PAGE
+                break
+            reps = min(budget.max_reps, want)
+            varbinds = await self._async_bulk([current], reps, budget)
+            if not varbinds:
+                stop = STOP_NOT_ADVANCING
+                break
+            for oid, val in varbinds:
+                if val.kind == "endofmibview" or (
+                    oid[: len(_FDB_PORT_BASE)] != _FDB_PORT_BASE
+                    or len(oid) <= len(_FDB_PORT_BASE)
+                ):
+                    if oid > current or val.kind == "endofmibview":
+                        stop = STOP_END
+                    else:
+                        stop = STOP_NOT_ADVANCING
+                    break
+                if oid <= current:
+                    stop = STOP_NOT_ADVANCING
+                    break
+                read.append((oid, val))
+                current = oid
+        rows: list[tuple[str, int, SnmpValue]] = []
+        for oid, val in read:
+            parsed = _fdb_index(oid[len(_FDB_PORT_BASE) :])
+            if parsed is not None:
+                rows.append((parsed[0], parsed[1], val))
+        page = SnmpFdbPage(
+            rows=tuple(rows),
+            next_cursor=_oid_str(read[-1][0]) if read else None,
+            done=stop == STOP_END,
+            stop=stop,
+            dropped=len(read) - len(rows),
+            requests=budget.requests,
+            varbinds=budget.used,
+            duration=time.monotonic() - started,
+        )
+        _LOGGER.debug(
+            "SNMP %s: MAC table page, %d rows, %d dropped, stop=%s, %d requests, "
+            "%.3f s",
+            self._target,
+            len(rows),
+            page.dropped,
+            stop,
+            page.requests,
+            page.duration,
+        )
+        return page
+
     # -- internals -----------------------------------------------------------
 
     async def _async_octet_fallback(
@@ -1347,6 +1477,16 @@ def _rows_by_index(col: _Column) -> dict[int, SnmpValue]:
         if len(suffix) == 1 and 1 <= suffix[0] <= 2**31 - 1:
             rows[suffix[0]] = val
     return rows
+
+
+def _fdb_index(suffix: tuple[int, ...]) -> tuple[str, int] | None:
+    """(mac, vlan) of a 7-part MAC table index, else None."""
+    if len(suffix) != FDB_INDEX_PARTS:
+        return None
+    octets, vlan = suffix[:6], suffix[6]
+    if any(o > 255 for o in octets) or not 1 <= vlan <= 4094:
+        return None
+    return ":".join(f"{o:02x}" for o in octets), vlan
 
 
 def _widths(

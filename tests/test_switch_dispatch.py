@@ -92,6 +92,8 @@ def test_constants_match_the_switch_coordinator() -> None:
     assert const.OPTION_SWITCH_SCAN_INTERVAL == sc.KEY_SCAN_INTERVAL
     assert const.DEFAULT_SNMP_PORT == sc.DEFAULT_PORT
     assert const.DEFAULT_SWITCH_SCAN_INTERVAL == sc.DEFAULT_SCAN_INTERVAL_S
+    assert const.OPTION_SWITCH_FDB_ENABLED == sc.KEY_FDB_ENABLED
+    assert const.DEFAULT_SWITCH_FDB_ENABLED == sc.DEFAULT_FDB_ENABLED
     assert const.SWITCH_SCAN_INTERVAL_MIN == sc.MIN_SCAN_INTERVAL_S
     assert const.SWITCH_SCAN_INTERVAL_MAX == sc.MAX_SCAN_INTERVAL_S
     assert [f.name for f in fields(SwitchRuntimeData)] == [sc.RUNTIME_ATTR]

@@ -213,6 +213,8 @@ export interface AccessPoint {
   switchPort?: number | null;
   /** Contradictions on the switch edge (contract 7.4); absent = none. */
   uplinkConflict?: SwitchConflict[];
+  /** 1.57.0: the switch's MAC table confirms the owner's entry (configured_matches). */
+  uplinkConfirmed?: boolean;
 }
 
 export interface Client {
@@ -274,6 +276,11 @@ export interface SwitchPort {
   rxBps: number | null;
   txBps: number | null;
   routers: string[];        // router node ids the owner put on this port
+  // 1.57.0, only while the switch's MAC table is valid (contract 7.12):
+  uplink?: boolean;          // the port faces the gateway
+  routersObserved?: string[]; // routers the MAC table places behind the port
+  clients?: string[];        // known client node ids behind the port
+  unknownMacCount?: number | null; // other MACs; null = not judged (uplink / unclear)
 }
 
 /** The switch's connection towards the gateway; absent = "Anschluss unbekannt". */
@@ -283,6 +290,8 @@ export interface SwitchUplink {
   provenance: SwitchProvenance;
   detectionMethod?: string;   // fdb / arp_port / manual / fdb_multi_ap
   conflict: SwitchConflict[] | null;
+  /** 1.57.0: how the switch port is known (entered or from the MAC table). */
+  switchPortProvenance?: SwitchProvenance | null;
 }
 
 export interface SwitchNode {
@@ -299,6 +308,10 @@ export interface SwitchNode {
   reachable?: boolean;
   uplink?: SwitchUplink;
   ports?: SwitchPort[];
+  /** 1.57.0 (contract 7.12): status of the MAC table read; absent without a valid round. */
+  fdbStatus?: string | null;
+  /** Hints of the MAC table evaluation (no contradiction): reason plus fields. */
+  hints?: SwitchConflict[];
 }
 
 export interface TopologyData {
@@ -347,6 +360,7 @@ export interface EdgeLayout {
   provenance?: SwitchProvenance;
   switchPort?: number | null; // switch-side port (ifIndex); null = unknown
   conflict?: SwitchConflict[];
+  configuredMatches?: boolean; // 1.57.0: measured and entered agree
 }
 
 export interface TopologyLayout {

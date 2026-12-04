@@ -10,6 +10,12 @@
  * port and ! for a contradiction. Tapping a port shows its details below the
  * panel (works on touch screens, where tooltips do not).
  *
+ * 1.57.0: with the switch's MAC table (contract 7.12) ▲ also marks the
+ * measured uplink port, ▼ a router measured behind the port, and the port
+ * details name measured routers and the number of known devices; hints of
+ * the evaluation (unclear uplink or router) are listed under the panel.
+ * Devices are only listed, never moved in the picture.
+ *
  * Inferred switch (no SNMP, only guessed from the gateway's address table):
  * the small dashed card it always had, worded "vermutet".
  */
@@ -20,6 +26,8 @@ import {
   LED_GLYPH,
   LED_TEXT,
   conflictText,
+  fdbStatusText,
+  hintText,
   ledState,
   portMarks,
   portNumber,
@@ -82,6 +90,8 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
   const ports = sw.ports ?? [];
   const marks = useMemo(() => portMarks(sw, gatewayId, accessPoints), [sw, gatewayId, accessPoints]);
   const conflicts = useMemo(() => switchConflictTexts(sw, accessPoints), [sw, accessPoints]);
+  const hints = useMemo(() => [...new Set((sw.hints ?? []).map(h => hintText(h, routerName)))], [sw, routerName]);
+  const fdbState = fdbStatusText(sw);
   const reachable = sw.reachable !== false;
   const up = ports.filter(p => ledState(p, sw.reachable) === 'up').length;
 
@@ -92,7 +102,9 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
     const extras: string[] = [];
     if (m?.gateway) extras.push('Richtung Gateway');
     if (m && m.conflicts.length > 0) extras.push(`${m.conflicts.length} Widerspruch`);
-    return portSummary({ ...p, routers: m?.routers ?? [] }, ledState(p, sw.reachable), routerName, extras);
+    // entered routers only: measured ones are named by the MAC table part
+    const entered = p.routers.filter(r => r !== gatewayId);
+    return portSummary({ ...p, routers: entered }, ledState(p, sw.reachable), routerName, extras);
   };
   const detail = selected != null ? describe(selected) : null;
   const selectedConflicts = selected != null
@@ -213,6 +225,13 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
             </ul>
           )}
         </div>
+      )}
+
+      {(hints.length > 0 || fdbState) && selected == null && (
+        <ul className="switch-card__hints" role="note" aria-label="Hinweise zur MAC-Tabelle">
+          {fdbState && <li>{fdbState}</li>}
+          {hints.map(t => <li key={t}>{t}</li>)}
+        </ul>
       )}
 
       {conflicts.length > 0 && selected == null && (

@@ -330,6 +330,19 @@ def test_r3_suspended_private_poll(alerts) -> None:
     assert r3 not in issues
 
 
+def test_r3_suspended_mac_table_poll(alerts) -> None:
+    """1.57.0: a suspended MAC table kind raises R3 as well."""
+    sa, _, issues = alerts
+    r3 = alert_issue_id(ISSUE_PRIVATE_SUSPENDED, "E1")
+    snap = _snap(kinds={"loop_state": "ok", "protection": "ok"})
+    snap["fdb"] = {"status": "suspended"}
+    sa.async_update(snap)
+    assert issues[r3]["kinds"] == "fdb"
+    snap["fdb"] = {"status": "ok"}
+    sa.async_update(snap)
+    assert r3 not in issues
+
+
 def test_unknown_changes_nothing_and_clear_closes_all(alerts) -> None:
     sa, _, issues = alerts
     sa.async_update(_snap(no_loop_protection=True, loop_detected=True))

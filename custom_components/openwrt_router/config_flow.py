@@ -100,6 +100,7 @@ from .const import (
     OPTION_FOLLOW_MASTER_ENABLED,
     OPTION_FOLLOW_NETWORKS,
     OPTION_SELF_HEALING_ENABLED,
+    OPTION_SWITCH_FDB_ENABLED,
     OPTION_SWITCH_GATEWAY_PORT,
     OPTION_SWITCH_PORT_MAP,
     OPTION_SWITCH_SCAN_INTERVAL,
@@ -816,7 +817,8 @@ def _gateway_port_suggestions(hass: Any) -> list[str]:
 class SwitchOptionsFlow(OptionsFlowWithReload):
     """Options of a managed-switch entry: a small menu.
 
-    * ``switch``: the poll interval (15-300 s, default 30). New values are
+    * ``switch``: the poll interval (15-300 s, default 30) and, since
+      1.57.0, ``switch_fdb_enabled`` (MAC table read, default on). New values are
       merged into the existing options: a write-through key stays, and a
       write-through never removes a switch key (it copies the other entry's
       options before setting its own key). ``OptionsFlowWithReload`` reloads
@@ -946,7 +948,12 @@ class SwitchOptionsFlow(OptionsFlowWithReload):
     async def async_step_switch(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Poll interval (15-300 s, default 30)."""
+        """Poll interval (15-300 s, default 30) and the MAC table switch.
+
+        ``switch_fdb_enabled`` (1.57.0, default on): read the switch's MAC
+        table for the automatic port assignment. The coordinator reads it at
+        setup; the switch entry reloads after the options are saved.
+        """
         opts = self.config_entry.options
         if user_input is not None:
             new_opts = {**opts, **user_input}
@@ -962,6 +969,10 @@ class SwitchOptionsFlow(OptionsFlowWithReload):
                         min=SWITCH_SCAN_INTERVAL_MIN, max=SWITCH_SCAN_INTERVAL_MAX
                     ),
                 ),
+                vol.Required(
+                    OPTION_SWITCH_FDB_ENABLED,
+                    default=opts.get(OPTION_SWITCH_FDB_ENABLED) is not False,
+                ): bool,
             }
         )
         return self.async_show_form(step_id="switch", data_schema=schema)

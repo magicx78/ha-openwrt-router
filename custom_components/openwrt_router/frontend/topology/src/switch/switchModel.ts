@@ -70,11 +70,9 @@ function adaptPort(raw: unknown, reachable: boolean): SwitchPort | null {
   const ifIndex = posInt(p.if_index);
   if (ifIndex == null) return null;
   const speed = finite(p.speed_mbps);
-  const routers = Array.isArray(p.routers)
-    ? p.routers.filter((r): r is string => typeof r === 'string' && r !== '').sort()
-    : [];
+  const routers = ids(p.routers);
   // An unreachable switch: its last port values are not trusted (contract 7.4).
-  return {
+  const port: SwitchPort = {
     ifIndex,
     name: str(p.name),
     alias: str(p.alias),
@@ -85,17 +83,36 @@ function adaptPort(raw: unknown, reachable: boolean): SwitchPort | null {
     txBps: reachable ? finite(p.tx_bps) : null,
     routers,
   };
+  // 1.57.0 (contract 7.12): only present while the MAC table round is valid.
+  if (typeof p.uplink === 'boolean') {
+    port.uplink = p.uplink;
+    port.routersObserved = ids(p.routers_observed);
+    port.clients = ids(p.clients);
+    const unknown = p.unknown_mac_count;
+    port.unknownMacCount = typeof unknown === 'number' && Number.isInteger(unknown) && unknown >= 0 ? unknown : null;
+  }
+  return port;
 }
+
+/** Sorted non-empty strings of a list; anything else → []. */
+function ids(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((r): r is string => typeof r === 'string' && r !== '').sort() : [];
+}
+
+const asProvenance = (v: unknown): SwitchProvenance | null =>
+  typeof v === 'string' && (PROVENANCES as readonly string[]).includes(v) ? (v as SwitchProvenance) : null;
 
 function uplinkFromEdge(edge: RawSwitchEdge, fallbackPort: string | null): SwitchUplink {
   const a = edge.attributes ?? {};
-  return {
+  const uplink: SwitchUplink = {
     gatewayPort: str(a.gateway_port) ?? fallbackPort,
     switchPort: posInt(a.switch_port),
     provenance: edgeProvenance(edge),
     detectionMethod: str(a.detection_method) ?? undefined,
     conflict: adaptConflicts(a.conflict) ?? null,
   };
+  if ('switch_port_provenance' in a) uplink.switchPortProvenance = asProvenance(a.switch_port_provenance);
+  return uplink;
 }
 
 function uplinkFromNode(raw: unknown): SwitchUplink | undefined {
@@ -146,7 +163,7 @@ export function adaptSwitchNodes(
         for (const p of all) count.set(p.ifIndex, (count.get(p.ifIndex) ?? 0) + 1);
         ports = all.filter((p) => count.get(p.ifIndex) === 1).sort((a, b) => a.ifIndex - b.ifIndex);
       }
-      return {
+      const node: SwitchNode = {
         id: n.id,
         label: n.label || str(attr.host) || n.id,
         gatewayPort: gatewayPort ?? undefined,
@@ -159,6 +176,12 @@ export function adaptSwitchNodes(
         uplink,
         ports,
       };
+      // 1.57.0 (contract 7.12): present only with a valid MAC table round.
+      if (managed && 'hints' in attr) {
+        node.fdbStatus = str(attr.fdb_status);
+        node.hints = adaptConflicts(attr.hints) ?? [];
+      }
+      return node;
     });
 }
 
@@ -167,22 +190,27 @@ export function switchEdgeInfo(edge: RawSwitchEdge): {
   provenance: SwitchProvenance;
   switchPort: number | null;
   conflict: SwitchConflict[] | undefined;
+  configuredMatches: boolean;
 } {
   return {
     provenance: edgeProvenance(edge),
     switchPort: posInt(edge.attributes?.switch_port),
     conflict: adaptConflicts(edge.attributes?.conflict),
+    configuredMatches: edge.attributes?.configured_matches === true,
   };
 }
 
 /**
  * Rank of an incoming router uplink edge when a router has several (contract
- * 7.8, `router_has_other_uplink`): the owner's entry on a managed switch wins,
- * so the result does not depend on edge order; equal ranks keep the old
- * "last edge wins" rule.
+ * 7.8, `router_has_other_uplink`): on a managed switch the owner's entry wins
+ * (2), then a line measured from the switch's MAC table (1, 1.57.0), then
+ * everything else (0), so the result does not depend on edge order; equal
+ * ranks keep the old "last edge wins" rule.
  */
 export function uplinkRank(edge: RawSwitchEdge, managedSwitchIds: ReadonlySet<string>): number {
-  return managedSwitchIds.has(edge.from) && edge.attributes?.provenance === 'configured' ? 1 : 0;
+  if (!managedSwitchIds.has(edge.from)) return 0;
+  const p = edge.attributes?.provenance;
+  return p === 'configured' ? 2 : p === 'observed' ? 1 : 0;
 }
 
 // ── Port LEDs ───────────────────────────────────────────────────────────────
@@ -251,8 +279,27 @@ export function portSummary(
   }
   if (port.alias) parts.push(port.alias);
   if (port.routers.length > 0) parts.push(`Router: ${port.routers.map(routerName).join(', ')} (eingetragen)`);
+  parts.push(...fdbPortTexts(port, routerName));
   parts.push(...extras);
   return parts.join(' · ');
+}
+
+/**
+ * What the switch's MAC table says about one port (1.57.0), e.g.
+ * ["Uplink (gemessen)"], ["gemessen: Router aP2", "Geräte: 2", "weitere MACs: 1"].
+ * Empty without a valid MAC table round. Routers are worded "hinter Port n"
+ * elsewhere (contract 7.4): a MAC behind a port says nothing about the cable.
+ */
+export function fdbPortTexts(port: SwitchPort, routerName: (id: string) => string): string[] {
+  if (port.uplink === undefined) return [];
+  if (port.uplink) return ['Uplink (Richtung Gateway)'];
+  const out: string[] = [];
+  const observed = port.routersObserved ?? [];
+  if (observed.length > 0) out.push(`gemessen: Router ${observed.map(routerName).join(', ')}`);
+  const clients = port.clients?.length ?? 0;
+  if (clients > 0) out.push(`Geräte: ${clients}`);
+  if (port.unknownMacCount != null && port.unknownMacCount > 0) out.push(`weitere MACs: ${port.unknownMacCount}`);
+  return out;
 }
 
 // ── Provenance, uplink and conflict texts ───────────────────────────────────
@@ -263,6 +310,14 @@ export const PROVENANCE_TEXT: Record<SwitchProvenance, string> = {
   inferred: 'vermutet',
 };
 
+/** 1.57.0: the switch's MAC table measured what the owner entered (configured_matches). */
+export const CONFIRMED_TEXT = 'gemessen, bestätigt Eintragung';
+
+/** Provenance word of a switch line, with the confirmed entry worded as such. */
+export function provenanceText(provenance: SwitchProvenance, configuredMatches?: boolean): string {
+  return provenance === 'observed' && configuredMatches ? CONFIRMED_TEXT : PROVENANCE_TEXT[provenance];
+}
+
 const portUpper = (name: string): string => name.toUpperCase();
 
 /** One line under the switch name: where it hangs and how that is known. */
@@ -270,7 +325,11 @@ export function uplinkSummary(sw: SwitchNode): string {
   const u = sw.uplink;
   if (!u || !u.gatewayPort) return 'Anschluss unbekannt';
   const parts = [`hinter ${portUpper(u.gatewayPort)}`, PROVENANCE_TEXT[u.provenance]];
-  if (u.switchPort != null) parts.push(`Switch-Port ${u.switchPort}`);
+  if (u.switchPort != null) {
+    // 1.57.0: a switch port taken from the MAC table says so.
+    const how = u.switchPortProvenance === 'observed' ? ' (gemessen)' : '';
+    parts.push(`Switch-Port ${u.switchPort}${how}`);
+  }
   return parts.join(' · ');
 }
 
@@ -290,8 +349,55 @@ export function conflictText(c: SwitchConflict): string {
       return `Der Eintrag ersetzt eine gemessene Verbindung (${n(c.detection_method)} an ${n(c.gateway_port)})`;
     case 'router_has_other_uplink':
       return 'Der Router hat zusätzlich eine andere Verbindung';
+    // 1.57.0: the switch's MAC table contradicts the entry (contract 7.12)
+    case 'uplink_port_differs':
+      return `Uplink-Port eingetragen ${n(c.configured)}, laut MAC-Tabelle ${n(c.observed)}`;
+    case 'fdb_port_differs':
+      return `Eingetragen Port ${n(c.configured)}, laut MAC-Tabelle hinter Port ${n(c.observed)}`;
+    case 'fdb_seen_at_uplink':
+      return `Laut MAC-Tabelle steht der Router am Uplink-Port ${n(c.uplink)}, also vor dem Switch`;
     default:
       return `Widerspruch: ${c.reason}`;
+  }
+}
+
+/** German text of a MAC table hint (no contradiction, contract 7.12). */
+export function hintText(h: SwitchConflict, routerName: (id: string) => string = (id) => id): string {
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String).join(', ') : '?');
+  switch (h.reason) {
+    case 'uplink_ambiguous':
+      return `Gateway an mehreren Ports gesehen (${list(h.if_indexes)}): Uplink unklar, keine Zuordnung`;
+    case 'router_ambiguous': {
+      const who = typeof h.router === 'string' ? routerName(h.router) : 'Ein Router';
+      return Array.isArray(h.if_indexes)
+        ? `${who} an mehreren Ports gesehen (${list(h.if_indexes)}): nicht zugeordnet`
+        : `${who} an zwei Switches gesehen: nicht zugeordnet`;
+    }
+    case 'shared_port': {
+      const who = Array.isArray(h.routers) ? h.routers.map((r) => routerName(String(r))).join(', ') : '?';
+      return `Mehrere Router hinter Port ${typeof h.if_index === 'number' ? h.if_index : '?'} (${who}), keiner eindeutig zuerst: nicht zugeordnet`;
+    }
+    default:
+      return `Hinweis: ${h.reason}`;
+  }
+}
+
+/** One line for the MAC table state of a switch, or null when it reads fine. */
+export function fdbStatusText(sw: SwitchNode): string | null {
+  if (sw.hints === undefined) return null;
+  switch (sw.fdbStatus) {
+    case 'ok':
+    case null:
+    case undefined:
+      return null;
+    case 'failed':
+      return 'MAC-Tabelle: letzte Abfrage fehlgeschlagen, ältere Runde gilt noch';
+    case 'too_large':
+      return 'MAC-Tabelle: zu groß, nicht ausgewertet';
+    case 'too_slow':
+      return 'MAC-Tabelle: Runde zu langsam, nicht ausgewertet';
+    default:
+      return `MAC-Tabelle: ${sw.fdbStatus}`;
   }
 }
 
@@ -306,12 +412,16 @@ export interface SwitchEdgeStyle {
 export function switchEdgeStyle(
   provenance: SwitchProvenance | undefined,
   conflict: readonly SwitchConflict[] | null | undefined,
+  configuredMatches?: boolean,
 ): SwitchEdgeStyle {
   const p = provenance ?? 'inferred';
   return {
     provenance: p,
     dashed: p === 'inferred',
-    badge: p === 'configured' ? 'eingetragen' : p === 'inferred' ? '?' : null,
+    badge:
+      p === 'configured' ? 'eingetragen'
+        : p === 'inferred' ? '?'
+          : configuredMatches ? CONFIRMED_TEXT : null,
     conflict: (conflict?.length ?? 0) > 0,
   };
 }
@@ -327,7 +437,7 @@ export function switchPortText(port: number | null | undefined): string {
 export interface PortMarks {
   /** The port faces the gateway (uplink switch port, or the gateway is entered on it). */
   gateway: boolean;
-  /** Router node ids entered on the port (owner entry, "eingetragen"), gateway excluded. */
+  /** Router node ids entered on the port (owner entry) or, since 1.57.0, measured behind it; gateway excluded. */
   routers: string[];
   /** Contradictions of the edges that use this switch port. */
   conflicts: SwitchConflict[];
@@ -345,9 +455,10 @@ export interface PortMarkAp {
 export function portMarks(sw: SwitchNode, gatewayId: string, aps: readonly PortMarkAp[]): Map<number, PortMarks> {
   const marks = new Map<number, PortMarks>();
   for (const p of sw.ports ?? []) {
+    const routers = [...new Set([...p.routers, ...(p.routersObserved ?? [])])].sort();
     marks.set(p.ifIndex, {
-      gateway: p.routers.includes(gatewayId) || sw.uplink?.switchPort === p.ifIndex,
-      routers: p.routers.filter((r) => r !== gatewayId),
+      gateway: p.routers.includes(gatewayId) || sw.uplink?.switchPort === p.ifIndex || p.uplink === true,
+      routers: routers.filter((r) => r !== gatewayId),
       conflicts: [],
     });
   }

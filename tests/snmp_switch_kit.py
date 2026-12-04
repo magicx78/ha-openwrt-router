@@ -39,6 +39,10 @@ Variants:
     (loopback detection, spanning tree state, storm control, DoS prevention),
     ``dot1dStpTopChanges`` and the in-broadcast/-multicast packet counters
     (64-bit ``ifHCIn*Pkts`` and 32-bit ``ifIn*Pkts``) of the first sample.
+    Added in 1.57.0 (fixture ``tests/fixtures/tl_sg3424_fdb_v1570.json``):
+    the private MAC address table (aging time ``.2.3.2.1.0`` and the five
+    columns ``.2.3.2.2.1.1-5`` with the 7-part index MAC + VLAN) in the shape
+    measured on 2026-12-04; every MAC is a locally administered replacement.
 ``no_ifx``
     Same, but without ifXTable: only 32-bit counters.
 ``slow``
@@ -146,6 +150,11 @@ STORM_ENTRY = f"{TPLINK}.6.2.2.1.1"  # stormControlEntry
 PRIVATE_FIXTURE = (
     Path(__file__).resolve().parent / "fixtures" / "tl_sg3424_private_v1550.json"
 )
+# 1.57.0: private MAC address table (tpl2BridgeManageDynAddrCtrlEntry).
+FDB_AGING = f"{TPLINK}.2.3.2.1.0"
+FDB_ENTRY = f"{TPLINK}.2.3.2.2.1"
+FDB_PORT_COLUMN = f"{FDB_ENTRY}.3"
+FDB_FIXTURE = Path(__file__).resolve().parent / "fixtures" / "tl_sg3424_fdb_v1570.json"
 # ifXTable packet columns: 64-bit (.9 broadcast, .8 multicast), 32-bit (.3, .2)
 PKT_COLUMNS = {
     "ifHCInBroadcastPkts": 9,
@@ -169,6 +178,35 @@ def _fixture_text() -> str:
 def load_private_fixture() -> dict[str, Any]:
     """The measured private objects and packet counter samples (a new dict)."""
     return json.loads(_fixture_text())
+
+
+@cache
+def _fdb_text() -> str:
+    return FDB_FIXTURE.read_text(encoding="utf-8")
+
+
+def load_fdb_fixture() -> dict[str, Any]:
+    """The MAC address table in the measured shape (a new dict)."""
+    return json.loads(_fdb_text())
+
+
+def fdb_index(mac: str, vlan: int) -> str:
+    """The 7-part index of a MAC table row: six MAC bytes and the VLAN."""
+    return ".".join([*(str(int(part, 16)) for part in mac.split(":")), str(vlan)])
+
+
+def put_fdb_rows(
+    table: dict[tuple[int, ...], Any], rows: list[list[Any]] | list[tuple[Any, ...]]
+) -> None:
+    """Put MAC table rows ``[mac, vlan, port text]`` into an OID table."""
+    for mac, vlan, port in rows:
+        index = fdb_index(mac, vlan)
+        raw = bytes(int(part, 16) for part in mac.split(":"))
+        table[_oid_tuple(f"{FDB_ENTRY}.1.{index}")] = v2c.OctetString(raw)
+        table[_oid_tuple(f"{FDB_ENTRY}.2.{index}")] = v2c.Integer(vlan)
+        table[_oid_tuple(f"{FDB_ENTRY}.3.{index}")] = v2c.OctetString(port.encode())
+        table[_oid_tuple(f"{FDB_ENTRY}.4.{index}")] = v2c.Integer(1)
+        table[_oid_tuple(f"{FDB_ENTRY}.5.{index}")] = v2c.Integer(1)
 
 
 def snmp_value(kind: str, value: Any) -> Any:
@@ -269,6 +307,9 @@ def build_oid_table(
     if measured:
         for oid, (kind, value) in load_private_fixture()["objects"].items():
             put(oid, snmp_value(kind, value))
+        fdb = load_fdb_fixture()
+        put(FDB_AGING, v2c.Integer(fdb["aging_s"]))
+        put_fdb_rows(table, fdb["rows"])
 
     put(DOT1D_BASE_BRIDGE_ADDRESS, v2c.OctetString(BRIDGE_MAC))
     return dict(sorted(table.items()))

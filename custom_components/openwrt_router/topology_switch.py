@@ -15,6 +15,13 @@ gateway's address table places the switch on a port) or configured by the
 owner; every produced edge says which (``attributes.provenance``). A router
 the gateway table only places behind the switch's gateway port gets an
 ``inferred`` edge without a switch port. Ambiguous input yields no edge.
+
+1.57.0 (contract 7.12): a switch item may carry ``fdb`` (MAC -> ifIndex of
+the switch's own MAC table, the last valid round). With it the switch's
+uplink port, the routers directly behind a port (``observed``, method
+``switch_fdb``) and the known end devices per port are measured; the
+owner's entry keeps precedence and every contradiction is a conflict.
+Without ``fdb`` the output is exactly the one of 1.56.0.
 """
 
 from __future__ import annotations
@@ -44,12 +51,20 @@ METHOD_ARP_PORT = "arp_port"
 METHOD_MANUAL = "manual"
 METHOD_GATEWAY_PORT_SHARED = "gateway_port_shared"
 METHOD_LLDP_VIA_SWITCH = "lldp_via_switch"
+METHOD_SWITCH_FDB = "switch_fdb"  # 1.57.0: the switch's own MAC table
 
 CONFLICT_PORT_DOWN = "port_down_router_online"
 CONFLICT_SPEED = "speed_mismatch"
 CONFLICT_GATEWAY_PORT = "gateway_port_differs"
 CONFLICT_OTHER_UPLINK = "router_has_other_uplink"
 CONFLICT_REPLACES = "replaces_observed_uplink"
+# 1.57.0 (contract 7.12)
+CONFLICT_UPLINK_PORT = "uplink_port_differs"
+CONFLICT_FDB_PORT = "fdb_port_differs"
+CONFLICT_FDB_AT_UPLINK = "fdb_seen_at_uplink"
+HINT_UPLINK_AMBIGUOUS = "uplink_ambiguous"
+HINT_ROUTER_AMBIGUOUS = "router_ambiguous"
+HINT_SHARED_PORT = "shared_port"
 
 INFERENCE_REASON = "behind_managed_switch"
 NODE_ID_PREFIX = "switch:managed:"
@@ -91,6 +106,8 @@ class _Switch:
     macs: frozenset[str]
     port_map: dict[str, int]
     gateway_port: str | None
+    fdb: dict[str, int] | None = None  # 1.57.0: MAC -> ifIndex, None = no round
+    fdb_status: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -266,6 +283,28 @@ def _parse_port_map(raw: Any, ports: Mapping[int, _Port]) -> dict[str, int]:
     return result
 
 
+def _parse_fdb_table(raw: Any, ports: Mapping[int, _Port]) -> dict[str, int] | None:
+    """MAC -> ifIndex of a switch's MAC table; None when there is none.
+
+    Rows with an unknown MAC spelling or a port the switch does not report
+    are dropped; a MAC whose spellings name two ports is dropped too.
+    """
+    if not isinstance(raw, Mapping):
+        return None
+    table: dict[str, int] = {}
+    bad: set[str] = set()
+    for key, value in raw.items():
+        mac, idx = _mac(key), _pos_int(value)
+        if mac is None or idx is None or idx not in ports:
+            continue
+        if mac in table and table[mac] != idx:
+            bad.add(mac)
+        table.setdefault(mac, idx)
+    for mac in bad:
+        del table[mac]
+    return table
+
+
 def _parse_switch(raw: Any) -> _Switch | None:
     item = _mapping(raw)
     snap = _mapping(item.get("snapshot"))
@@ -288,6 +327,8 @@ def _parse_switch(raw: Any) -> _Switch | None:
         macs=frozenset(macs),
         port_map=_parse_port_map(item.get("port_map"), ports),
         gateway_port=_port_name(item.get("gateway_port")),
+        fdb=_parse_fdb_table(item.get("fdb"), ports),
+        fdb_status=_str(_mapping(snap.get("fdb")).get("status")),
     )
 
 
@@ -456,6 +497,236 @@ def _observations(
 
 
 # ---------------------------------------------------------------------------
+# Measured placement from the switch's own MAC table (1.57.0, plan 6.3-6.7)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _Measured:
+    """What one switch's MAC table says; only built when ``fdb`` is valid."""
+
+    uplink: int | None  # configured before observed
+    uplink_provenance: str | None
+    uplink_observed: int | None
+    uplink_conflict: dict[str, Any] | None
+    # configured and observed uplink port: both stay uplinks when they differ
+    uplink_ports: frozenset[int]
+    hints: list[dict[str, Any]]
+    at_port: dict[str, int]  # router -> non-uplink port (unambiguous)
+    at_uplink: set[str]  # routers whose MACs stand only at the uplink
+    edges: dict[str, int]  # routers that get a measured port edge
+    clients: dict[int, list[str]]
+    unknown: dict[int, int | None]
+
+
+def _router_mac_sets(
+    routers: Mapping[str, Mapping[str, Any]], raw: Any
+) -> dict[str, frozenset[str]]:
+    """Router id -> its MACs (the id itself when it is a MAC, plus the index)."""
+    given = _mapping(raw)
+    out: dict[str, frozenset[str]] = {}
+    for rid in routers:
+        macs: set[str] = set()
+        if own := _mac(rid):
+            macs.add(own)
+        extra = given.get(rid)
+        if isinstance(extra, (set, frozenset, list, tuple)):
+            macs.update(m for v in extra if (m := _mac(v)))
+        out[rid] = frozenset(macs)
+    return out
+
+
+def _client_parents(raw: Any) -> dict[str, tuple[str, str | None]]:
+    """MAC -> (client node id, parent router id) for ``client:<mac>`` ids."""
+    out: dict[str, tuple[str, str | None]] = {}
+    for cid, parent in sorted(_mapping(raw).items()):
+        if not isinstance(cid, str) or not cid.startswith("client:"):
+            continue
+        mac = _mac(cid[len("client:") :])
+        if mac is not None and mac not in out:
+            out[mac] = (cid, _str(parent))
+    return out
+
+
+def _measure(
+    sw: _Switch,
+    gw: str | None,
+    router_macs: Mapping[str, frozenset[str]],
+) -> _Measured | None:
+    """Uplink and router ports of one switch (plan 6.3 and the first table)."""
+    table = sw.fdb
+    if table is None:
+        return None
+    hints: list[dict[str, Any]] = []
+    configured = sw.port_map.get(gw) if gw is not None else None
+    observed: int | None = None
+    if gw is not None:
+        gw_ports = sorted({table[m] for m in router_macs.get(gw, ()) if m in table})
+        if len(gw_ports) == 1:
+            observed = gw_ports[0]
+        elif gw_ports:
+            hints.append({"reason": HINT_UPLINK_AMBIGUOUS, "if_indexes": gw_ports})
+    uplink = configured if configured is not None else observed
+    provenance = (
+        PROVENANCE_CONFIGURED
+        if configured is not None
+        else PROVENANCE_OBSERVED
+        if observed is not None
+        else None
+    )
+    conflict = None
+    if configured is not None and observed is not None and configured != observed:
+        conflict = {
+            "reason": CONFLICT_UPLINK_PORT,
+            "observed": observed,
+            "configured": configured,
+        }
+    # On a conflict the observed port still carries the gateway's MACs, so a
+    # router seen there stands behind the uplink, not on a port of its own.
+    uplink_ports = frozenset(p for p in (configured, observed) if p is not None)
+    at_port: dict[str, int] = {}
+    at_uplink: set[str] = set()
+    if uplink is not None:
+        for rid in sorted(router_macs):
+            if rid == gw:
+                continue
+            seen = sorted({table[m] for m in router_macs[rid] if m in table})
+            if not seen:
+                continue
+            if set(seen) <= uplink_ports:
+                at_uplink.add(rid)
+            elif len(seen) == 1:
+                at_port[rid] = seen[0]
+            else:
+                hints.append(
+                    {"reason": HINT_ROUTER_AMBIGUOUS, "router": rid, "if_indexes": seen}
+                )
+    return _Measured(
+        uplink=uplink,
+        uplink_provenance=provenance,
+        uplink_observed=observed,
+        uplink_conflict=conflict,
+        uplink_ports=uplink_ports,
+        hints=hints,
+        at_port=at_port,
+        at_uplink=at_uplink,
+        edges={},
+        clients={},
+        unknown={},
+    )
+
+
+def _measured_edges(
+    sw: _Switch,
+    meas: _Measured,
+    gw: str | None,
+    uplinks: Mapping[str, Sequence[Mapping[str, Any]]],
+    configured_anywhere: set[str],
+) -> None:
+    """Pick the routers that get a measured port edge (topmost rule, 6.5)."""
+    by_port: dict[int, set[str]] = {}
+    for rid, idx in meas.at_port.items():
+        by_port.setdefault(idx, set()).add(rid)
+    for rid, idx in sw.port_map.items():
+        if rid != gw and idx in by_port:
+            by_port[idx].add(rid)
+    for idx, members in sorted(by_port.items()):
+        top = sorted(
+            rid
+            for rid in members
+            if not any(e.get("from") in members for e in uplinks.get(rid, ()))
+        )
+        if len(top) != 1:
+            meas.hints.append(
+                {
+                    "reason": HINT_SHARED_PORT,
+                    "if_index": idx,
+                    "routers": sorted(members),
+                }
+            )
+            continue
+        rid = top[0]
+        if meas.at_port.get(rid) == idx and rid not in configured_anywhere:
+            meas.edges[rid] = idx
+
+
+def _measured_clients(
+    sw: _Switch,
+    meas: _Measured,
+    gw: str | None,
+    all_router_macs: frozenset[str],
+    clients: Mapping[str, tuple[str, str | None]],
+) -> None:
+    """Known end devices and unknown MAC counts per port (6.5, second part)."""
+    table = sw.fdb or {}
+    per_port: dict[int, int] = {}
+    for idx in table.values():
+        per_port[idx] = per_port.get(idx, 0) + 1
+    owners: dict[int, set[str]] = {}
+    for rid, idx in meas.at_port.items():
+        owners.setdefault(idx, set()).add(rid)
+    for rid, idx in sw.port_map.items():
+        if rid != gw:
+            owners.setdefault(idx, set()).add(rid)
+    for idx in sw.ports:
+        if idx in meas.uplink_ports or (meas.uplink is None and per_port.get(idx) != 1):
+            meas.unknown[idx] = None
+            continue
+        meas.clients[idx] = []
+        meas.unknown[idx] = 0
+    for mac, idx in sorted(table.items()):
+        if meas.unknown.get(idx) is None or mac in all_router_macs or mac in sw.macs:
+            continue
+        known = clients.get(mac)
+        if known is None:
+            meas.unknown[idx] = (meas.unknown[idx] or 0) + 1
+            continue
+        cid, parent = known
+        if parent is not None and parent in owners.get(idx, ()):
+            continue  # a client of the router on this port
+        meas.clients[idx].append(cid)
+    for ids in meas.clients.values():
+        ids.sort()
+
+
+def _measure_all(
+    parsed: Sequence[_Switch],
+    gw: str | None,
+    routers: Mapping[str, Mapping[str, Any]],
+    router_macs_raw: Any,
+    client_parents_raw: Any,
+    uplinks: Mapping[str, Sequence[Mapping[str, Any]]],
+    configured_anywhere: set[str],
+) -> dict[str, _Measured]:
+    if all(sw.fdb is None for sw in parsed):
+        return {}
+    router_macs = _router_mac_sets(routers, router_macs_raw)
+    all_router_macs = frozenset(m for macs in router_macs.values() for m in macs)
+    clients = _client_parents(client_parents_raw)
+    out: dict[str, _Measured] = {}
+    for sw in parsed:
+        meas = _measure(sw, gw, router_macs)
+        if meas is not None:
+            out[sw.entry_id] = meas
+    # 6.6: a router measured on non-uplink ports of two switches is unclear.
+    count: dict[str, int] = {}
+    for meas in out.values():
+        for rid in meas.at_port:
+            count[rid] = count.get(rid, 0) + 1
+    for meas in out.values():
+        for rid in [r for r in meas.at_port if count[r] > 1]:
+            del meas.at_port[rid]
+            meas.hints.append({"reason": HINT_ROUTER_AMBIGUOUS, "router": rid})
+    for sw in parsed:
+        meas = out.get(sw.entry_id)
+        if meas is None:
+            continue
+        _measured_edges(sw, meas, gw, uplinks, configured_anywhere)
+        _measured_clients(sw, meas, gw, all_router_macs, clients)
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
 
@@ -468,6 +739,8 @@ def build_switch_topology(
     gateway_fdb: Mapping[str, Any] | None,
     gateway_trunk_map: Mapping[str, Any] | None,
     switches: Sequence[Any],
+    router_macs: Mapping[str, Any] | None = None,
+    client_parents: Mapping[str, Any] | None = None,
 ) -> SwitchTopologyResult:
     """Add managed switch nodes and their edges to a mesh snapshot.
 
@@ -481,7 +754,11 @@ def build_switch_topology(
       puts the router behind the switch's anchored gateway port;
     - the managed switch replaces the inferred ``switch:{gw}:{port}`` node
       only when anchored on that port;
-    - contradictions keep the edge and set ``attributes.conflict``.
+    - contradictions keep the edge and set ``attributes.conflict``;
+    - 1.57.0: with a switch item's ``fdb`` (contract 7.12) the uplink port,
+      routers measured behind a port (method ``switch_fdb``) and known end
+      devices per port are added; ``router_macs`` (router id -> MACs) and
+      ``client_parents`` (``client:<mac>`` -> router id) feed that step.
     """
     node_list = list(nodes) if isinstance(nodes, (list, tuple)) else []
     edge_list = list(edges) if isinstance(edges, (list, tuple)) else []
@@ -503,7 +780,7 @@ def build_switch_topology(
     if gw not in routers:
         gw = None
     fdb = _parse_fdb(gateway_fdb)
-    router_macs = frozenset(m for rid in routers if (m := _mac(rid)))
+    router_id_macs = frozenset(m for rid in routers if (m := _mac(rid)))
     trunk = {
         k: p
         for k, v in _mapping(gateway_trunk_map).items()
@@ -521,7 +798,7 @@ def build_switch_topology(
     # 1. Anchor of every switch on the gateway.
     anchors: dict[str, _Anchor | None] = {}
     for sw in parsed:
-        anchors[sw.entry_id] = _anchor(sw, gw, routers, fdb, trunk, router_macs)
+        anchors[sw.entry_id] = _anchor(sw, gw, routers, fdb, trunk, router_id_macs)
     port_claims: dict[str, int] = {}
     for claim in anchors.values():
         key = _port_key(claim.gateway_port) if claim is not None else None
@@ -533,9 +810,24 @@ def build_switch_topology(
     new_nodes: dict[str, dict[str, Any]] = {}
     new_edges: dict[str, dict[str, Any]] = {}
     configured_anywhere = {rid for sw in parsed for rid in sw.port_map}
+    measured = _measure_all(
+        parsed, gw, routers, router_macs, client_parents, uplinks, configured_anywhere
+    )
+    measured_anywhere = {rid for m in measured.values() for rid in m.edges}
 
     for sw in parsed:
         anchor = anchors[sw.entry_id]
+        meas = measured.get(sw.entry_id)
+        if meas is not None and meas.uplink_conflict is not None:
+            if anchor is not None:
+                anchor = _Anchor(
+                    anchor.gateway_port,
+                    anchor.method,
+                    anchor.provenance,
+                    [*anchor.conflicts, meas.uplink_conflict],
+                )
+            else:
+                meas.hints.append(meas.uplink_conflict)
         anchor_port = anchor.gateway_port if anchor else None
         sole_anchor = port_claims.get(_port_key(anchor_port) or "", 0) == 1
         if anchor is not None and gw is not None:
@@ -545,11 +837,13 @@ def build_switch_topology(
                 sw.node_id,
                 method=anchor.method,
                 provenance=anchor.provenance,
-                switch_port=sw.port_map.get(gw),
+                switch_port=meas.uplink if meas else sw.port_map.get(gw),
                 gateway_port=anchor_port,
                 ap_port=None,
                 conflicts=anchor.conflicts,
             )
+            if meas is not None:
+                gw_edge["attributes"]["switch_port_provenance"] = meas.uplink_provenance
             new_edges[gw_edge["id"]] = gw_edge
 
         behind: dict[str, tuple[str, Mapping[str, Any] | None]] = {}
@@ -591,10 +885,16 @@ def build_switch_topology(
                         )
                         behind.setdefault(rid, (method, edge))
 
-        # 2. Routers the owner put on a port of this switch.
-        for rid, if_index in sorted(sw.port_map.items()):
-            if rid == gw or rid not in routers:
-                continue
+        def _port_edge(
+            rid: str,
+            if_index: int,
+            method: str,
+            provenance: str,
+            extra: list[dict[str, Any]],
+            sw: _Switch = sw,
+            anchor_port: str | None = anchor_port,
+        ) -> dict[str, Any]:
+            """Switch -> router edge on a port; replaces gateway-side edges."""
             router = routers[rid]
             replaced: list[Mapping[str, Any]] = []
             others: list[Mapping[str, Any]] = []
@@ -639,23 +939,58 @@ def build_switch_topology(
             conflicts.extend(
                 _port_conflicts(sw, if_index, router, router_port, wired=wired)
             )
-            edge = _edge(
+            return _edge(
                 f"{sw.node_id}--trunk--{rid}",
                 sw.node_id,
                 rid,
-                method=METHOD_MANUAL,
-                provenance=PROVENANCE_CONFIGURED,
+                method=method,
+                provenance=provenance,
                 switch_port=if_index,
                 gateway_port=None,
                 ap_port=router_port,
-                conflicts=conflicts,
+                conflicts=conflicts + extra,
             )
+
+        # 2. Routers the owner put on a port of this switch.
+        for rid, if_index in sorted(sw.port_map.items()):
+            if rid == gw or rid not in routers:
+                continue
+            method, provenance = METHOD_MANUAL, PROVENANCE_CONFIGURED
+            extra: list[dict[str, Any]] = []
+            matches = False
+            if meas is not None:
+                seen = meas.at_port.get(rid)
+                if seen == if_index:
+                    method, provenance = METHOD_SWITCH_FDB, PROVENANCE_OBSERVED
+                    matches = True
+                elif seen is not None:
+                    extra.append(
+                        {
+                            "reason": CONFLICT_FDB_PORT,
+                            "observed": seen,
+                            "configured": if_index,
+                        }
+                    )
+                elif rid in meas.at_uplink:
+                    extra.append(
+                        {"reason": CONFLICT_FDB_AT_UPLINK, "uplink": meas.uplink}
+                    )
+            edge = _port_edge(rid, if_index, method, provenance, extra)
+            if matches:
+                edge["attributes"]["configured_matches"] = True
+            new_edges[edge["id"]] = edge
+
+        # 2b. Routers the switch's MAC table measures behind a port (1.57.0).
+        for rid, if_index in sorted(meas.edges.items() if meas else ()):
+            if rid not in routers:
+                continue
+            edge = _port_edge(rid, if_index, METHOD_SWITCH_FDB, PROVENANCE_OBSERVED, [])
             new_edges[edge["id"]] = edge
 
         # 3. Routers only the gateway table / LLDP places behind the anchor.
         for rid in sorted(behind):
             method, source_edge = behind[rid]
-            if rid in configured_anywhere:
+            if rid in configured_anywhere or rid in measured_anywhere:
                 continue
             removed_edges.add(_id(source_edge))
             edge = _edge(
@@ -667,11 +1002,15 @@ def build_switch_topology(
                 switch_port=None,
                 gateway_port=None,
                 ap_port=_edge_router_port(source_edge) if source_edge else None,
-                conflicts=[],
+                conflicts=(
+                    [{"reason": CONFLICT_FDB_AT_UPLINK, "uplink": meas.uplink}]
+                    if meas is not None and rid in meas.at_uplink
+                    else []
+                ),
             )
             new_edges[edge["id"]] = edge
 
-        new_nodes[sw.node_id] = _node(sw, anchor, gw, new_edges)
+        new_nodes[sw.node_id] = _node(sw, anchor, gw, new_edges, meas)
 
     out_nodes = [
         n for n in node_list if _id(n) not in removed_nodes and _id(n) not in new_nodes
@@ -752,6 +1091,7 @@ def _node(
     anchor: _Anchor | None,
     gw: str | None,
     edges: Mapping[str, Mapping[str, Any]],
+    meas: _Measured | None = None,
 ) -> dict[str, Any]:
     on_port: dict[int, list[str]] = {}
     for rid, idx in sw.port_map.items():
@@ -782,16 +1122,27 @@ def _node(
         }
         for p in sw.ports.values()
     ]
+    if meas is not None:
+        observed_on: dict[int, list[str]] = {}
+        for rid, idx in meas.at_port.items():
+            observed_on.setdefault(idx, []).append(rid)
+        for port in ports:
+            idx = port["if_index"]
+            port["uplink"] = idx == meas.uplink
+            port["clients"] = list(meas.clients.get(idx, []))
+            port["unknown_mac_count"] = meas.unknown.get(idx)
+            port["routers_observed"] = sorted(observed_on.get(idx, []))
     uplink = None
     if anchor is not None:
+        switch_port = sw.port_map.get(gw) if gw else None
         uplink = {
             "gateway_port": anchor.gateway_port,
-            "switch_port": sw.port_map.get(gw) if gw else None,
+            "switch_port": meas.uplink if meas else switch_port,
             "provenance": anchor.provenance,
             "conflict": _sorted_conflicts(list(anchor.conflicts)),
         }
     sys_name = _str(sw.device.get("sys_name"))
-    return {
+    node: dict[str, Any] = {
         "id": sw.node_id,
         "type": "switch",
         "label": sys_name or sw.host or sw.entry_id,
@@ -815,3 +1166,15 @@ def _node(
             "ports": ports,
         },
     }
+    if meas is not None:
+        node["attributes"].update(
+            {
+                "uplink_if_index": meas.uplink,
+                "uplink_provenance": meas.uplink_provenance,
+                "fdb_status": sw.fdb_status,
+                "hints": sorted(
+                    meas.hints, key=lambda h: (h["reason"], repr(sorted(h.items())))
+                ),
+            }
+        )
+    return node

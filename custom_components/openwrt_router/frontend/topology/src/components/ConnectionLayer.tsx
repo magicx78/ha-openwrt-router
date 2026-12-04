@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { EdgeLayout } from '../types';
-import { conflictText, switchEdgeStyle, switchPortText } from '../switch/switchModel';
+import { PROVENANCE_TEXT, conflictText, switchEdgeStyle, switchPortText } from '../switch/switchModel';
 
 function speedLabel(mbps: number | null | undefined): string {
   if (!mbps) return '';
@@ -239,7 +239,9 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
     // Line style tells how the link is known (contract 7.4):
     //   solid = gemessen · solid + "eingetragen" = owner entry ·
     //   dashed + "?" = vermutet · "!" marker = contradiction (text in <title>).
-    const st = switchEdgeStyle(edge.provenance, edge.conflict);
+    // 1.57.0: a line the switch's MAC table measured says "gemessen", and one
+    // that confirms the owner's entry "gemessen, bestätigt Eintragung".
+    const st = switchEdgeStyle(edge.provenance, edge.conflict, edge.configuredMatches);
     const ends = pathEnds(edge.path);
     const mid = cubicMid(edge.path) ?? (ends ? lerp(ends.start, ends.end, 0.5) : null);
     const fromGateway = edge.id.startsWith('edge-gw-');
@@ -249,7 +251,8 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
     const gwPos = ends && fromGateway && edge.gatewayPort ? lerp(ends.start, ends.end, 0.14) : null;
     const swPos = ends && fromGateway ? lerp(ends.start, ends.end, 0.86) : null;
     const swText = switchPortText(edge.switchPort).toUpperCase();
-    const badge = fromGateway ? st.badge : [swText, st.badge].filter(Boolean).join(' · ');
+    const apBadge = st.badge ?? (st.provenance === 'observed' ? PROVENANCE_TEXT.observed : null);
+    const badge = fromGateway ? st.badge : [swText, apBadge].filter(Boolean).join(' · ');
     const badgeW = badge ? Math.max(16, Math.round(badge.length * 5.6) + 12) : 0;
     const conflictTitle = (edge.conflict ?? []).map(conflictText).join('\n');
     return (
