@@ -611,3 +611,59 @@ Port: `in_bcast_rate`, `in_mcast_rate` (sensor, `p/s`, off), `storm` (binary_sen
 - Event `openwrt_router_switch_storm_event`: `{"entry_id", "type": "started" | "ended", "if_index", "port", "kinds", "rate_pps", "thresholds"}` on the change of a port's storm state between `True` and `False` (`None` in between changes nothing). No MAC, no community, no address.
 - Repairs (not fixable, not persistent, `issues.async_raise_issue`): R1 `switch_no_loop_protection_<entry>`, R2 `switch_loop_detected_<entry>`, R3 `switch_private_poll_suspended_<entry>`. Unknown data (`None`) changes nothing; all three are cleared on unload.
 
+
+### 7.12 Port assignment from the switch's MAC table (1.57.0, plan `docs/plans/2026-12-04-switch-port-assignment.md`)
+
+Everything here is **additive**: no field of 7.3–7.11 changes its meaning, no unique_id of 7.5 changes, no new entity.
+
+#### Poll kind `fdb`
+
+| Poll | Interval | Reads | Failure |
+|---|---|---|---|
+| private `fdb` | a round every 300 s (aging time of the switch); one page per refresh | only the port column `tpl2BridgeManageDynPort` `1.3.6.1.4.1.11863.1.1.3.2.3.2.2.1.3` (index: six MAC bytes + VLAN); one GETBULK per request, max-repetitions 10, 10, 10, 2 (at most 32 objects per page), 0.1 s pause before every request, a page ≤ 10 s | as the other private kinds; the running round is dropped |
+
+Only with the private profile `tplink_sg3424` and only while the option `switch_fdb_enabled` (switch options, default **on**) is on. The cursor of a page is the OID of the last row read; the client rejects a cursor outside the port column (`ValueError`). Order of the private kinds within one refresh: `loop_state` → `protection` → `fdb`, at most one per refresh (rule of 7.11). A round is complete when its last page reached the end of the column, it took at most 8 pages (256 rows) and at most 600 s from start to end; otherwise it is dropped (`too_large` / `too_slow`). The last complete round is valid for 600 s after its end. An empty column is a complete round with 0 rows (status `ok`), never `unsupported`. No SET is encodable (7.11).
+
+#### Snapshot additions (`coordinator.data`)
+
+```python
+"fdb": {
+    "supported": bool,            # private_profile is not None
+    "status": "pending" | "ok" | "failed" | "too_large" | "too_slow" | "suspended" | "off",
+    "polled_at": str | None,      # ISO end of the last complete round
+    "valid": bool,                # a complete round younger than 600 s
+    "rows": int | None,           # rows of that round
+    "macs": int | None,           # distinct MACs
+    "unmapped": int | None,       # rows without a valid port (not PORTn, or no ifIndex)
+    "ambiguous": int | None,      # MACs on two ports within the round (left out)
+    "pages": int | None,
+    "per_port": {str(if_index): int} | None,  # MACs per port (keys as text for JSON)
+    "busiest_if_index": int | None,           # hint only, never the uplink
+}
+```
+
+`status` is `off` without a private profile or with the option off. The table itself (MAC → ifIndex) is **never** in `data`: the coordinator hands it out through `SwitchCoordinator.fdb_table() -> Mapping[str, int] | None` (`None` = no valid round), so diagnostics, entities and fixtures never see a client MAC.
+
+#### Topology (7.4 / 7.6 additions)
+
+`build_switch_topology` takes per switch item an optional `"fdb": Mapping[str, int] | None` (MAC → ifIndex of the valid round) and on top level `router_macs: Mapping[str, frozenset[str]]` (router node id → its MACs, from `topology_mesh._build_known_router_index`) and `client_parents: Mapping[str, str | None]` (client node id → router node id of its `has_client` edge; `None` when unknown or not unique). **Without a `fdb` mapping the output is exactly the 1.56.0 output** (no new key).
+
+With a `fdb` mapping:
+
+- Uplink port: entered (`port_map[<gateway>]`) before measured (the one port where MACs of the gateway are, over all VLANs). Entered ≠ measured → conflict `uplink_port_differs` {`observed`, `configured`} on the gateway → switch edge; the entry wins. Several ports → no measured uplink, hint `uplink_ambiguous`. The port with the most MACs is a hint (`busiest_if_index` in 7.3), never the uplink.
+- Router R: all MACs of R that are in the table on exactly one port n ≠ uplink → R measured behind port n. Only at the uplink → behind the gateway, no switch edge. On n and the uplink, or on two non-uplink ports → hint `router_ambiguous`. Uplink unknown → nothing measured. Several routers on one port: only the topmost (no uplink from another router of that port) gets the port edge; no unique topmost → hint `shared_port`. A router measured on non-uplink ports of two switches is ambiguous on both.
+- Merge with the entry: entry n, measured n → edge `observed`, method `switch_fdb`, `configured_matches: true`. Entry n, measured m ≠ n → edge stays `configured`, conflict `fdb_port_differs` {`observed`: m, `configured`: n}. Entry n, measured only at the uplink → stays `configured`, conflict `fdb_seen_at_uplink` {`uplink`}. No entry, measured m → new `observed` edge (method `switch_fdb`, `switch_port: m`) that replaces gateway and inferred edges like an entry, with the same conflicts (`replaces_observed_uplink`, `router_has_other_uplink`, `port_down_router_online`, `speed_mismatch`). A measured edge never replaces an entered one.
+- End devices: a client node `client:<mac>` whose MAC is on port n ≠ uplink is listed in that port's `clients`, unless its `has_client` router is measured or entered on the same port. Other MACs on port n (no router, no known client) only count in `unknown_mac_count`. Without a known uplink, end devices are only listed on ports with exactly one MAC.
+
+Output additions (only with a `fdb` mapping):
+
+- switch node `attributes.uplink_if_index: int | None`, `attributes.uplink_provenance: "observed" | "configured" | None`, `attributes.fdb_status` (from `snapshot["fdb"]["status"]`, `None` without the block), `attributes.hints: list[{"reason", ...}]` (sorted, no MAC);
+- every port: `uplink: bool`, `clients: list[str]` (sorted node ids), `unknown_mac_count: int | None` (`None` on the uplink), `routers_observed: list[str]`;
+- gateway → switch edge: `switch_port_provenance: "observed" | "configured" | None`; when nothing is entered and the uplink is measured, its `switch_port` is the measured uplink;
+- switch → router edge with method `switch_fdb`, provenance `observed`, optional `configured_matches: true`.
+
+New conflict reasons: `uplink_port_differs`, `fdb_port_differs`, `fdb_seen_at_uplink`. Hints (no conflict): `uplink_ambiguous`, `router_ambiguous` {`router`}, `shared_port` {`if_index`}.
+
+#### Privacy
+
+No client MAC in `coordinator.data`, diagnostics, logs or events; logs name only counts, pages, duration and status. The topology output only carries router node ids and client node ids that the topology already has.
