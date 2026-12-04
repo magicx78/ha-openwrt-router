@@ -587,6 +587,25 @@ def _uci_bool(value: Any) -> bool:
     return isinstance(value, str | int) and str(value).strip().lower() in _UCI_TRUE
 
 
+# How a refused call reads after _call: rpcd's "Access denied", ubus
+# PERMISSION_DENIED, "... method not permitted" after the re-login retry and
+# "rpcd ACL blocks ... (cached this session)" from the ACL cache.
+_PERMISSION_DENIED_WORDS = (
+    "access denied",
+    "permission",
+    "not permitted",
+    "acl blocks",
+)
+
+
+def _is_permission_denied(err: Exception) -> bool:
+    """Return True when the router refused a call for lack of rights."""
+    if isinstance(err, OpenWrtAuthError):
+        return True
+    text = str(err).lower()
+    return any(word in text for word in _PERMISSION_DENIED_WORDS)
+
+
 def _channel_number(value: Any) -> int | None:
     """Return a Wi-Fi channel as int; None for "auto", 0, empty or missing.
 
@@ -3184,12 +3203,7 @@ class OpenWrtAPI:
                 OpenWrtTimeoutError,
                 OpenWrtConnectionError,
             ) as commit_err:
-                err_str = str(commit_err).lower()
-                if (
-                    isinstance(commit_err, OpenWrtAuthError)
-                    or "access denied" in err_str
-                    or "permission" in err_str
-                ):
+                if _is_permission_denied(commit_err):
                     _LOGGER.warning(
                         "uci/commit blocked — trying uci/apply fallback for %s: %s",
                         uci_section,
@@ -3215,20 +3229,13 @@ class OpenWrtAPI:
                     ):
                         _LOGGER.debug("uci/apply also blocked")
 
-                    # Revert the staged-but-uncommitted change to keep router clean
-                    try:
-                        await self._call(
-                            UBUS_UCI_OBJECT, "revert", {"config": "wireless"}
-                        )
-                        _LOGGER.debug("Reverted staged UCI change for wireless")
-                    except Exception:  # noqa: BLE001, S110
-                        pass
-
+                    await self._revert_staged_wireless()
                     set_err = commit_err  # surface commit error in final message
                 else:
                     _LOGGER.error(
                         "UCI commit failed for %s: %s", uci_section, commit_err
                     )
+                    await self._revert_staged_wireless()
                     raise OpenWrtResponseError(
                         f"Failed to {action} WiFi section {uci_section}: {commit_err}"
                     ) from commit_err
@@ -3268,6 +3275,23 @@ class OpenWrtAPI:
             f"and SSH fallback is unavailable. "
             f"Fix: add 'uci commit wireless' permission to the rpcd ACL for this user."
         ) from root_err
+
+    async def _revert_staged_wireless(self) -> None:
+        """Drop the wireless changes staged in this rpcd session; never raise.
+
+        After a refused or failed commit the ``uci set`` stays staged, and
+        every ``uci get`` of the session returns the staged value: HA would
+        show the Wi-Fi switch in the state that was never applied.
+        """
+        try:
+            await self._call(UBUS_UCI_OBJECT, "revert", {"config": "wireless"})
+            _LOGGER.debug("Reverted staged UCI change for wireless")
+        except Exception as err:  # noqa: BLE001 - the commit error is the one to raise
+            _LOGGER.warning(
+                "uci revert of the staged wireless change on %s failed: %s",
+                self._host,
+                err,
+            )
 
     async def _asyncssh_get_connection(
         self, password: str | None
