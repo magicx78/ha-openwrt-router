@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.56.0 (2026-12-02)
+Stand: Version 1.57.0 (2026-12-04)
 
 ## Projektstruktur
 
@@ -18,7 +18,7 @@ ha-openwrt-router/
 │   ├── const.py                # DOMAIN, Defaults, Konfig-Keys
 │   ├── api.py                  # ALLE HTTP/SSH-Aufrufe — OpenWrtAPI Klasse + SSH-Fallback
 │   ├── snmp_api.py             # ALLE SNMP-Aufrufe — SNMP v2c Client (nur lesend) für den Managed Switch
-│   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator), ab 1.55.0 Sturm-Erkennung (switch_storm), Schutz-Status (switch_protection), Ereignis + Reparaturhinweise R1–R3 (switch_alerts)
+│   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator), ab 1.55.0 Sturm-Erkennung (switch_storm), Schutz-Status (switch_protection), Ereignis + Reparaturhinweise R1–R3 (switch_alerts), ab 1.57.0 Port-Belegung aus der privaten MAC-Tabelle (switch_fdb)
 │   ├── topology_switch.py      # Switch-Knoten + Kanten mit provenance/conflict (reine Logik, von topology_mesh aufgerufen)
 │   ├── coordinator.py          # OpenWrtCoordinator (DataUpdateCoordinator)
 │   ├── config_flow.py          # UI Setup Wizard
@@ -69,7 +69,7 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 130 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   └── …                       # 13 061 Tests (1.55.0)
+│   └── …                       # 13 212 Tests (1.57.0)
 ├── scripts/                    # mock_router.py, dev_start.py, _dev_rss_sample.sh, …
 ├── .github/workflows/
 │   ├── hassfest.yaml           # HA manifest validation

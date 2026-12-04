@@ -4,10 +4,10 @@
 
 ## Status
 
-- **Stand:** 2026-12-04 · **Phase:** umgesetzt (P0–P7), PR offen, nicht gemergt
+- **Stand:** 2026-12-04 · **Phase:** ausgeliefert in 1.57.0 (P0–P7); Hardware-Abnahme V1–V4 am echten Switch weiterhin offen
 - **Branch/PR:** `feature/switch-port-assignment` (ein PR mit allen Paketen) · Basis: `origin/main` @ df865a5 (v1.56.0). Alle Zeilenangaben beziehen sich auf diesen Stand.
 - **Erledigt:** Messung (Abschnitt 3); F1–F6 entschieden (F1 Seiten ≤ 32 Zeilen, F2 Schalter an, F3 nur Info, F4 keine neuen Entitäten, F5 „gemessen, bestätigt Eintragung“); P0–P7 mit Tests
-- **Offen:** Hardware-Abnahme V1–V4 (Abschnitt 12), Release 1.57.0 als eigener Schritt
+- **Offen:** Hardware-Abnahme V1–V4 (Abschnitt 12), Release 1.57.0 ausgeliefert
 - **Abweichungen:** siehe PR-Text (bekannte Geräte = vorhandene Client-Knoten, also WLAN-Clients); 5.2 nennt jetzt die tatsächliche Grenze am Spaltenende (bis zu 10 Objekte, ≤ 32 je Seite)
 
 Kennzeichnung: **verifiziert** = im Code von main, in einer Messung oder in den Rohdaten gesehen; **Annahme** = noch nicht belegt; **Vorschlag** = Entwurf zur Entscheidung; **entschieden (Planer)** = kleine Entscheidung dieses Plans, im Review änderbar.
