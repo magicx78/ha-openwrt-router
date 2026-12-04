@@ -123,6 +123,11 @@ SWITCH_SCAN_INTERVAL_MAX = 300
 # and the gateway port name the switch hangs on (absent = unknown).
 OPTION_SWITCH_PORT_MAP = "switch_port_map"
 OPTION_SWITCH_GATEWAY_PORT = "switch_gateway_port"
+# 1.57.0 (contract 7.12): read the switch's MAC table for the automatic port
+# assignment; on by default (equals switch_coordinator.KEY_FDB_ENABLED and
+# DEFAULT_FDB_ENABLED; a test pins that).
+OPTION_SWITCH_FDB_ENABLED = "switch_fdb_enabled"
+DEFAULT_SWITCH_FDB_ENABLED = True
 # Choice value "unknown" in the port dialog; never stored.
 SWITCH_PORT_UNKNOWN = "unknown"
 # Attribute of a switch entry's runtime data that holds its coordinator

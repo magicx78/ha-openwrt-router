@@ -57,7 +57,11 @@
       "switch": {
         "title": "Poll interval",
         "data": {
-          "scan_interval": "Poll interval (seconds)"
+          "scan_interval": "Poll interval (seconds)",
+          "switch_fdb_enabled": "Assign ports automatically"
+        },
+        "data_description": {
+          "switch_fdb_enabled": "Reads the switch's MAC table (TP-Link TL-SG3424 only, read-only, a few small requests every 5 minutes) and shows which router or known device sits behind which port. Your own port assignment always wins; a difference is shown as a conflict."
         },
         "description": "15 to 300 seconds, default 30. While the switch has only 32-bit traffic counters it is polled at least every 25 seconds, so rates stay provable."
       },
@@ -79,7 +83,7 @@
         "title": "Switch options",
         "description": "What do you want to change?",
         "menu_options": {
-          "switch": "Poll interval",
+          "switch": "Poll interval and port detection",
           "connection": "Change connection",
           "ports": "Port assignment"
         }

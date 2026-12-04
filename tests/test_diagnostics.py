@@ -439,3 +439,58 @@ class TestConfigManagerBlock:
         assert _config_manager_summary(env.hass, "unknown")["backup"] is None
         assert env.provider.calls == []
         await stop(env)
+
+
+# --- managed switch: MAC table block (1.57.0, contract 7.12) ----------------
+
+
+async def test_switch_diagnostics_no_mac_in_fdb_block() -> None:
+    """The fdb block holds counts only; the table itself never reaches the dump."""
+    import re
+    from types import SimpleNamespace
+
+    from custom_components.openwrt_router import diagnostics
+    from custom_components.openwrt_router.snmp_api import SnmpFdbPage
+    from tests.snmp_switch_kit import load_fdb_fixture
+    from tests.test_switch_model import (
+        T0,
+        counter_poll,
+        model_with_static,
+        octets,
+        poll,
+    )
+
+    rows = load_fdb_fixture()["rows"]
+    model = model_with_static(n=24)
+    poll(model, 0.0, counter_poll(100.0, {1: (0, 0)}))
+    model.fdb.start(10.0)
+    page = SnmpFdbPage(
+        rows=tuple((mac, vlan, octets(port)) for mac, vlan, port in rows),
+        next_cursor=None,
+        done=True,
+        stop="end",
+        dropped=0,
+        requests=10,
+        varbinds=len(rows),
+        duration=1.0,
+    )
+    assert model.apply_fdb_page(page, mono=10.0, wall=T0) == "ok"
+    assert model.fdb_table(10.0)  # the table exists, outside the snapshot
+    coordinator = SimpleNamespace(
+        data=model.snapshot(), fdb_table=lambda: model.fdb_table(10.0)
+    )
+    entry = SimpleNamespace(
+        entry_id="switch_1",
+        data={"device_kind": "snmp_switch", "host": "192.0.2.10", "port": 161},
+        options={},
+        title="TL-SG3424",
+        runtime_data=SimpleNamespace(switch_coordinator=coordinator),
+    )
+    dump = await diagnostics.async_get_config_entry_diagnostics(None, entry)
+    block = dump["snapshot"]["fdb"]
+    assert block["status"] == "ok" and block["rows"] == 78
+    assert block["per_port"]["2"] == 63
+    text = json.dumps(dump).lower()
+    assert not re.search(r"([0-9a-f]{2}[:-]){5}[0-9a-f]{2}", text)
+    for mac, _vlan, _port in rows:
+        assert mac not in text

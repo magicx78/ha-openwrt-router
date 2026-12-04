@@ -57,7 +57,11 @@
       "switch": {
         "title": "Abfrage-Intervall",
         "data": {
-          "scan_interval": "Abfrageintervall (Sekunden)"
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "switch_fdb_enabled": "Ports automatisch zuordnen"
+        },
+        "data_description": {
+          "switch_fdb_enabled": "Liest die MAC-Tabelle des Switches (nur TP-Link TL-SG3424, nur lesend, wenige kleine Abfragen alle 5 Minuten) und zeigt, welcher Router oder welches bekannte Gerät hinter welchem Port steckt. Deine eigene Port-Belegung hat immer Vorrang; eine Abweichung erscheint als Konflikt."
         },
         "description": "15 bis 300 Sekunden, Standard 30. Hat der Switch nur 32-Bit-Verkehrszähler, wird er spätestens alle 25 Sekunden abgefragt, damit die Raten belegbar bleiben."
       },
@@ -79,7 +83,7 @@
         "title": "Switch-Optionen",
         "description": "Was möchtest du ändern?",
         "menu_options": {
-          "switch": "Abfrage-Intervall",
+          "switch": "Abfrage-Intervall und Port-Erkennung",
           "connection": "Verbindung ändern",
           "ports": "Port-Belegung"
         }
