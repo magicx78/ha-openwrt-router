@@ -202,7 +202,8 @@ Plan: `docs/plans/2026-12-04-switch-port-assignment.md`, Vertrag 7.12 in
   Runde alle 300 s, höchstens 8 Seiten und 600 s je Runde. Eine Runde gilt bis 600 s nach
   ihrem Ende. Fehler und zu große oder zu langsame Runden stellen die Abfrage zurück (doppeltes
   Intervall, bis 1 h); startet der Switch nach einer gescheiterten Abfrage neu, bleibt sie bis
-  zum Neuladen aus (Reparaturhinweis).
+  zum Neuladen aus (Reparaturhinweis). Ein Neustart mitten in einer Runde verwirft nur diese
+  Runde; die letzte vollständige bleibt bis zum Ende ihrer Gültigkeit.
 - **Uplink-Port:** eingetragen (Port des Gateways in der Port-Belegung) vor gemessen (der eine
   Port, an dem MACs des Gateways stehen). Der Port mit den meisten MACs ist nie der Uplink.
 - **Router:** stehen alle MACs eines Routers an genau einem Port, der nicht der Uplink ist, wird

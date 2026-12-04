@@ -306,6 +306,40 @@ async def test_a_good_answer_clears_the_suspicion() -> None:
     assert data["fdb"]["status"] == "failed"
 
 
+async def test_restart_mid_round_drops_only_the_running_round() -> None:
+    """Review P2-2: a restart between two pages never completes that round."""
+    async with running_switch("tl_sg3424_measured") as kit:
+        clock = FakeClock()
+        coord = make(kit, clock)
+        data: dict[str, Any] = {}
+        while round_starts(kit) < 2:  # round 1 complete, round 2 has begun
+            data = await refresh(coord)
+            advance(kit, clock, 30)
+        assert data["fdb"]["status"] == "ok"
+        assert coord._model.fdb.running
+        last = coord._model.fdb.last_round(None)
+        assert last is not None
+        pages = len(fdb_requests(kit))
+        clock.now += 30
+        kit.table[SYS_UPTIME] = v2c.TimeTicks(500)  # the switch restarted
+        data = await refresh(coord)
+        # the last complete round stays, with its status
+        assert coord._model.fdb.last_round(None) is last
+        assert data["fdb"]["status"] == "ok" and data["fdb"]["valid"] is True
+        assert coord.fdb_table() is not None
+        # the next page starts a new round at the top of the column
+        while len(fdb_requests(kit)) == pages:
+            advance(kit, clock, 30)
+            data = await refresh(coord)
+        assert fdb_requests(kit)[pages].oids == (FDB_PORT_COLUMN,)
+        assert round_starts(kit) == 3
+        # that new round completes normally
+        while coord._model.fdb.last_round(None) is last:
+            advance(kit, clock, 30)
+            data = await refresh(coord)
+        assert data["fdb"]["status"] == "ok" and data["fdb"]["pages"] == 3
+
+
 async def test_page_deadline_and_the_45_s_rule(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sc, "PRIVATE_DEADLINE_S", 0.05)
     async with running_switch("tl_sg3424_measured") as kit:

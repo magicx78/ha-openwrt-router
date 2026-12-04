@@ -668,6 +668,10 @@ class SwitchModel:
             _LOGGER.info("Switch %s: the set of interfaces changed", self._host)
         if reboot:
             _LOGGER.info("Switch %s: sysUpTime says it restarted", self._host)
+            # A MAC table round across the restart mixes two tables: drop it,
+            # keep the last complete round (it ages out with its hold time).
+            if self._fdb.discard_running():
+                _LOGGER.debug("Switch %s: running MAC table round dropped", self._host)
         return CounterOutcome(
             reboot=reboot, interfaces_changed=changed, storm_started=storm_started
         )

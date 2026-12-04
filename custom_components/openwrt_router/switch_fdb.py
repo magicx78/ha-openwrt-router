@@ -232,6 +232,16 @@ class FdbAssembler:
         )
         return PAGE_DONE
 
+    def discard_running(self) -> bool:
+        """Forget the running round only; status and last round stay.
+
+        For a switch restart: its pages before and after the restart are
+        not one table. Returns True when a round was running.
+        """
+        running = self._running is not None
+        self._running = None
+        return running
+
     def drop(self, status: str) -> None:
         """Drop the running round and report ``status``; keep the last round.
 

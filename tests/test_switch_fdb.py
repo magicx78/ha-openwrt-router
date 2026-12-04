@@ -130,6 +130,23 @@ def test_error_drops_the_running_round() -> None:
     assert asm.status == "failed" and not asm.running
 
 
+def test_discard_running_keeps_status_and_last_round() -> None:
+    """Review P2-2: a switch restart drops only the running round."""
+    asm = FdbAssembler()
+    assert asm.discard_running() is False  # nothing running
+    assert _round(asm, _measured_pages()) == PAGE_DONE
+    first = asm.last_round(None)
+    pages = _measured_pages()
+    asm.start(300.0)
+    assert asm.add_page(pages[0], PORTS, mono=300.0, wall=T0) == PAGE_RUNNING
+    assert asm.discard_running() is True
+    assert not asm.running and asm.cursor is None
+    assert asm.status == "ok" and asm.last_round(None) is first
+    # the next page starts a fresh round; the old page 1 is not in it
+    assert asm.add_page(pages[2], PORTS, mono=330.0, wall=T0) == PAGE_DONE
+    assert asm.snapshot(supported=True, mono=330.0)["pages"] == 1
+
+
 def test_more_than_eight_pages_too_large() -> None:
     asm = FdbAssembler()
     asm.start(0.0)
