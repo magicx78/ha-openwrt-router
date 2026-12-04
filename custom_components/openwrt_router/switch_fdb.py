@@ -91,7 +91,7 @@ class FdbRound:
 @dataclass
 class _Running:
     started: float
-    cursor: str | None = None
+    cursor: str | None = field(default=None, repr=False)  # holds a MAC
     pages: int = 0
     rows: list[tuple[str, int, Any]] = field(default_factory=list, repr=False)
 

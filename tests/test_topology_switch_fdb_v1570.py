@@ -340,7 +340,7 @@ def test_shared_port_topmost_only() -> None:
 
 def test_router_on_two_switches_ignored() -> None:
     sid2 = "switch:managed:sw2"
-    second = switch(snapshot("sw2", bridge_mac="c0:4a:00:11:22:99", host="10.10.10.11"))
+    second = switch(snapshot("sw2", bridge_mac="c0:4a:00:11:22:99", host="192.0.2.11"))
     second["fdb"] = {GW: 1, AP1: 3}
     result = measured_run({GW: 2, AP1: 5}, extra_switches=[second])
     for sid in (SID, sid2):

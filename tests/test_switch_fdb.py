@@ -302,3 +302,16 @@ def test_no_mac_in_block_or_repr() -> None:
     last = asm.last_round(60.0)
     assert last is not None
     assert not MAC_RE.search(repr(last))
+
+
+def test_running_round_repr_holds_no_cursor() -> None:
+    """Review P2-4: the cursor is a row OID, so it carries a MAC (decimal)."""
+    asm = FdbAssembler()
+    page = _measured_pages()[0]
+    asm.start(0.0)
+    assert asm.add_page(page, PORTS, mono=0.0, wall=T0) == PAGE_RUNNING
+    run = asm._running
+    assert run is not None and run.cursor == page.next_cursor
+    text = repr(run)
+    assert page.next_cursor is not None and page.next_cursor not in text
+    assert "cursor" not in text and not MAC_RE.search(text)
