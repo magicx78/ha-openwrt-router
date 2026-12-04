@@ -4,11 +4,11 @@
 
 ## Status
 
-- **Stand:** 2026-12-04 · **Phase:** Entwurf, zur Freigabe
-- **Branch/PR:** `docs/switch-port-assignment-plan` (nur dieser Plan) · Basis: `origin/main` @ df865a5 (v1.56.0). Alle Zeilenangaben beziehen sich auf diesen Stand.
-- **Erledigt:** Messung der MAC-Tabelle am echten Switch (nur lesend, Abschnitt 3) · **Offen:** F1–F6 (Abschnitt 13), danach P0–P7
-- **Blocker:** keine; F1 entscheidet, ob die Abfrage-Regeln unverändert bleiben
-- **Nächster Schritt:** Nutzer beantwortet F1–F6; dann P0 (Vertrag 7.12, Simulator, Fixture)
+- **Stand:** 2026-12-04 · **Phase:** umgesetzt (P0–P7), PR offen, nicht gemergt
+- **Branch/PR:** `feature/switch-port-assignment` (ein PR mit allen Paketen) · Basis: `origin/main` @ df865a5 (v1.56.0). Alle Zeilenangaben beziehen sich auf diesen Stand.
+- **Erledigt:** Messung (Abschnitt 3); F1–F6 entschieden (F1 Seiten ≤ 32 Zeilen, F2 Schalter an, F3 nur Info, F4 keine neuen Entitäten, F5 „gemessen, bestätigt Eintragung“); P0–P7 mit Tests
+- **Offen:** Hardware-Abnahme V1–V4 (Abschnitt 12), Release 1.57.0 als eigener Schritt
+- **Abweichungen:** siehe PR-Text (u. a. bis zu 9 Objekte hinter dem Spaltenende je Seite; bekannte Geräte = vorhandene Client-Knoten, also WLAN-Clients)
 
 Kennzeichnung: **verifiziert** = im Code von main, in einer Messung oder in den Rohdaten gesehen; **Annahme** = noch nicht belegt; **Vorschlag** = Entwurf zur Entscheidung; **entschieden (Planer)** = kleine Entscheidung dieses Plans, im Review änderbar.
 

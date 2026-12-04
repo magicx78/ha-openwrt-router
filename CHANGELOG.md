@@ -4,6 +4,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+**Automatische Port-Belegung des verwalteten Switches (TL-SG3424).** Plan:
+`docs/plans/2026-12-04-switch-port-assignment.md`, Vertrag 7.12. Nur lesend, keine neue
+Entität, keine neuen Router-Aufrufe.
+
+- **Abfrage:** neue private Abfrageart `fdb` liest die Port-Spalte der privaten MAC-Tabelle in
+  Seiten zu höchstens 32 Zeilen (eine Seite je Aktualisierung, eine Runde alle 300 s, höchstens
+  8 Seiten und 600 s). Fehler, Rückzug und Absturzschutz wie bei den anderen privaten Abfragen;
+  Reparaturhinweis R3 nennt auch die MAC-Tabelle.
+- **Topologie:** Uplink-Port (eingetragen vor gemessen), Router „gemessen hinter Port n“
+  (Methode `switch_fdb`), bekannte Geräte je Port als Liste, andere MACs als Anzahl. Die
+  Eintragung hat Vorrang; Widersprüche `uplink_port_differs`, `fdb_port_differs`,
+  `fdb_seen_at_uplink`; Hinweise `uplink_ambiguous`, `router_ambiguous`, `shared_port`. Ohne
+  gültige Runde ist die Topologie unverändert.
+- **Panel:** „gemessen, bestätigt Eintragung“, Uplink-Port markiert, Port-Details mit gemessenen
+  Routern und Geräten, Hinweisliste; `_PANEL_VERSION` 20261204-fdb1.
+- **Optionen:** „Ports automatisch zuordnen“ (`switch_fdb_enabled`, Standard an).
+- **Diagnose:** Block `fdb` nur mit Anzahlen, keine MAC.
+- **Nicht geprüft:** am echten Switch in einer echten Home-Assistant-Instanz (V1–V4 im Plan).
+
 ## [1.56.0] - 2026-12-02
 
 **Automatische Erkennung von OpenWrt-Routern.** Plan: `docs/plans/2026-12-01-discovery.md`.

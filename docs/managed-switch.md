@@ -189,8 +189,34 @@ Im Panel ist der Switch eine Karte mit Name, Modell, Adresse, „x/24 Link“ (o
 erreichbar“) und einer Frontplatte: je Port eine LED in zwei Reihen wie am Gerät (ungerade
 oben, gerade unten). Die LED sagt den Zustand auch ohne Farbe: gefüllt = Link, hohl = kein
 Link, × = abgeschaltet, gestrichelt mit ? = unbekannt; ▲ markiert den Port zum Gateway, ▼ einen
-eingetragenen Router, ! einen Widerspruch. Antippen eines Ports zeigt seine Details. Das
-Blinken bei Verkehr ist reines CSS und aus bei „Bewegung reduzieren“.
+eingetragenen oder gemessenen Router, ! einen Widerspruch. Antippen eines Ports zeigt seine
+Details. Das Blinken bei Verkehr ist reines CSS und aus bei „Bewegung reduzieren“.
+
+## Port-Belegung aus der MAC-Tabelle (ab 1.57.0, nur TL-SG3424)
+
+Plan: `docs/plans/2026-12-04-switch-port-assignment.md`, Vertrag 7.12 in
+`docs/plans/2026-11-30-managed-switch.md`.
+
+- **Abfrage:** nur die Port-Spalte der privaten MAC-Tabelle, nur GETBULK, höchstens 32 Zeilen
+  je Abfrage, eine Abfrage je Aktualisierung (nach Schleifenstatus und Schleifenschutz), eine
+  Runde alle 300 s, höchstens 8 Seiten und 600 s je Runde. Eine Runde gilt bis 600 s nach
+  ihrem Ende. Fehler stellen die Abfrage zurück (doppeltes Intervall, bis 1 h); startet der
+  Switch nach einer gescheiterten Abfrage neu, bleibt sie bis zum Neuladen aus (Reparaturhinweis).
+- **Uplink-Port:** eingetragen (Port des Gateways in der Port-Belegung) vor gemessen (der eine
+  Port, an dem MACs des Gateways stehen). Der Port mit den meisten MACs ist nie der Uplink.
+- **Router:** stehen alle MACs eines Routers an genau einem Port, der nicht der Uplink ist, wird
+  er „gemessen hinter Port n“ gezeichnet. Mehrere Router hinter einem Port: nur der oberste
+  bekommt die Linie. Ein Router, der an zwei Switches gemessen wird, bleibt unklar.
+- **Eintragung hat Vorrang:** gleich → „gemessen, bestätigt Eintragung“; anderer Port →
+  Widerspruch `fdb_port_differs`; nur am Uplink gesehen → Widerspruch `fdb_seen_at_uplink`;
+  anderer Uplink-Port → Widerspruch `uplink_port_differs`. Eine gemessene Linie ersetzt nie eine
+  eingetragene.
+- **Geräte:** bekannte Client-Knoten (heute WLAN-Clients der Router) hinter einem Nicht-Uplink-Port
+  stehen als Liste am Port, nicht als eigene Linie; andere MACs nur als Anzahl. Ohne bekannten
+  Uplink nur an Ports mit genau einer MAC.
+- **Datenschutz:** die Tabelle bleibt im Coordinator (`fdb_table()`), `data` und Diagnose
+  enthalten nur Anzahlen je Port und den Status.
+- **Abschalten:** Optionen des Switches → „Ports automatisch zuordnen“.
 
 ## Grenzen
 
@@ -199,9 +225,10 @@ Blinken bei Verkehr ist reines CSS und aus bei „Bewegung reduzieren“.
 - **Kein LLDP:** der TL-SG3424 beantwortet die LLDP-MIB nicht. Welcher Router an welchem Port
   steckt, kann der Switch nicht melden.
 - **Keine MAC-Tabelle über die Standard-MIBs:** BRIDGE-MIB und Q-BRIDGE-MIB liefern beim
-  TL-SG3424 keine Adresstabelle. Der private Bereich des Switches hat eine (gemessen); ihre
-  Auswertung für eine automatische Port-Belegung folgt später. Bis dahin ist die
-  **Port-Belegung manuell** in den Optionen einzutragen.
+  TL-SG3424 keine Adresstabelle. Seit 1.57.0 wird die private Tabelle des Switches für die
+  automatische Port-Belegung gelesen (oben); andere Modelle brauchen weiter die
+  **Port-Belegung manuell** in den Optionen. Kabelgebundene Geräte, die nur aus DHCP-Leases
+  bekannt sind, haben keinen Client-Knoten und erscheinen am Port nur als Anzahl.
 - Der Anschluss Gateway → Switch ist nur „gemessen“, wenn die Adresstabelle des Gateways die
   Switch-MAC an einem Port zeigt; das kann selten oder nie der Fall sein. Dann trägt die
   manuelle Angabe.
@@ -215,6 +242,6 @@ Blinken bei Verkehr ist reines CSS und aus bei „Bewegung reduzieren“.
 
 - L1: Vorschlag der Port-Belegung durch Vergleich der Verkehrszähler.
 - L2: optionale BRIDGE-/Q-BRIDGE-/LLDP-Abfragen für Switches, die sie beantworten.
-- L3: automatische Port-Belegung aus der privaten MAC-Tabelle des Switches (SNMP, nur
-  lesend; geplant als Teil C, siehe `docs/plans/2026-12-01-switch-warnungen.md`).
+- ~~L3: automatische Port-Belegung aus der privaten MAC-Tabelle des Switches~~ — ab 1.57.0
+  (Abschnitt „Port-Belegung aus der MAC-Tabelle“).
 - L4: ARP/Ping vom Gateway zum Switch, um die Adresstabelle des Gateways zu füllen.
