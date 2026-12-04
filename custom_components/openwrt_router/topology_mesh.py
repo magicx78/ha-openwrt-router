@@ -1375,6 +1375,10 @@ def _switch_inputs(
     that is not loaded, or a key that is no router, is left out: no node,
     no fact. Values are passed on unchecked; the pure module ignores
     anything that is not a port the switch reports.
+
+    1.57.0 (contract 7.12): ``fdb`` carries the coordinator's
+    ``fdb_table()`` (MAC -> ifIndex of the last valid round) and is only
+    present while such a round exists; the table never enters ``data``.
     """
     inputs: list[dict[str, Any]] = []
     for entry in entries:
@@ -1394,15 +1398,66 @@ def _switch_inputs(
             if isinstance(key, str) and key in router_ids
         }
         gateway_port = options.get(OPTION_SWITCH_GATEWAY_PORT)
-        inputs.append(
-            {
-                "snapshot": snapshot,
-                "port_map": port_map,
-                "gateway_port": gateway_port if isinstance(gateway_port, str) else None,
-            }
-        )
+        item: dict[str, Any] = {
+            "snapshot": snapshot,
+            "port_map": port_map,
+            "gateway_port": gateway_port if isinstance(gateway_port, str) else None,
+        }
+        fdb_table = getattr(coordinator, "fdb_table", None)
+        table = fdb_table() if callable(fdb_table) else None
+        if isinstance(table, Mapping):
+            item["fdb"] = table
+        inputs.append(item)
     inputs.sort(key=lambda item: str(item["snapshot"].get("entry_id") or ""))
     return inputs
+
+
+def _switch_client_parents(
+    nodes: list[dict[str, Any]],
+    edges: list[dict[str, Any]],
+    clients: list[dict[str, Any]],
+    router_ids: set[str],
+) -> dict[str, str | None]:
+    """``client:<mac>`` -> router id the client hangs on (``has_client``).
+
+    Only client nodes that survive the client dedupe are listed. With several
+    ``has_client`` owners the dedupe winner is the parent; without a clear
+    one the parent is None (contract 7.12).
+    """
+    winners = {
+        c["mac"]: c.get("ap_mac") or None
+        for c in _deduplicate_clients(clients)
+        if c.get("mac")
+    }
+    owner: dict[str, str] = {rid: rid for rid in router_ids}
+    for node in nodes:
+        if node.get("type") == "interface":
+            ap_mac = (node.get("attributes") or {}).get("ap_mac")
+            if ap_mac:
+                owner[str(node.get("id"))] = ap_mac
+    found: dict[str, set[str]] = {}
+    for edge in edges:
+        if edge.get("relationship") != "has_client":
+            continue
+        target = str(edge.get("to") or "")
+        src = owner.get(str(edge.get("from") or ""))
+        if target.startswith("client:") and src:
+            found.setdefault(target, set()).add(src)
+    parents: dict[str, str | None] = {}
+    for node in nodes:
+        cid = str(node.get("id") or "")
+        if node.get("type") != "client" or not cid.startswith("client:"):
+            continue
+        mac = cid.removeprefix("client:")
+        if mac not in winners:
+            continue
+        owners = found.get(cid, set())
+        winner = winners[mac]
+        if winner in owners:
+            parents[cid] = winner
+        else:
+            parents[cid] = next(iter(owners)) if len(owners) == 1 else None
+    return parents
 
 
 def _enrich_gateway_ports(
@@ -1785,6 +1840,21 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
     if switch_inputs:
         gw = next(iter(_ordered_gateways(router_data, roles)), None)
         gw_data = gw[2] if gw is not None else None
+        # 1.57.0: router MACs and client parents only when a switch holds a
+        # valid MAC table round; without one nothing new is computed.
+        fdb_router_macs: dict[str, frozenset[str]] | None = None
+        fdb_client_parents: dict[str, str | None] | None = None
+        if any("fdb" in item for item in switch_inputs):
+            fdb_router_macs = {
+                rid: frozenset(meta.get("macs") or ())
+                for rid, meta in _build_known_router_index(router_data)[1].items()
+            }
+            fdb_client_parents = _switch_client_parents(
+                all_nodes,
+                all_edges,
+                all_clients,
+                {rid for rid, _hip, _data in router_data},
+            )
         result = build_switch_topology(
             all_nodes,
             all_edges,
@@ -1792,6 +1862,8 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
             gateway_fdb=getattr(gw_data, "port_fdb_map", None),
             gateway_trunk_map=getattr(gw_data, "trunk_port_map", None),
             switches=switch_inputs,
+            router_macs=fdb_router_macs,
+            client_parents=fdb_client_parents,
         )
         all_nodes, all_edges = result.nodes, result.edges
         for item in switch_inputs:
