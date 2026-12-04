@@ -734,6 +734,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     provenance?: SwitchProvenance;
     switchPort?: number | null;
     conflict?: SwitchConflict[];
+    configuredMatches?: boolean;
   }>();
   for (const edge of interRouterEdges) {
     const apId = edge.to;
@@ -854,6 +855,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       uplinkProvenance: uplink?.provenance,
       switchPort: uplink?.provenance ? uplink.switchPort : undefined,
       uplinkConflict: uplink?.conflict,
+      uplinkConfirmed: uplink?.configuredMatches || undefined,
     };
   });
 

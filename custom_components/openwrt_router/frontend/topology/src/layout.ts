@@ -108,6 +108,7 @@ export function computeEdgesFromBounds(
         provenance: ap.uplinkProvenance ?? 'inferred',
         switchPort: ap.switchPort ?? null,
         conflict:   ap.uplinkConflict,
+        configuredMatches: ap.uplinkConfirmed,
         stale:      ap.uplinkStale,
       });
       return;

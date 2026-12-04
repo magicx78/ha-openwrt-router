@@ -3582,6 +3582,15 @@
   overflow-wrap: anywhere;
 }
 .switch-card__conflicts { margin: 3px 0 0; padding-left: 14px; color: var(--x-high); }
+/* 1.57.0: hints of the MAC table evaluation (no contradiction, no motion) */
+.switch-card__hints {
+  margin: 0;
+  padding-left: 14px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
 .switch-card__warn {
   display: flex;
   align-items: flex-start;

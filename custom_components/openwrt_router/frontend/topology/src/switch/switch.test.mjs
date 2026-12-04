@@ -13,11 +13,15 @@ import { build } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
+  CONFIRMED_TEXT,
   LED_GLYPH,
   LED_TEXT,
   PROVENANCE_TEXT,
   adaptConflicts,
   conflictText,
+  fdbPortTexts,
+  hintText,
+  provenanceText,
   edgeProvenance,
   ledState,
   portMarks,
@@ -157,12 +161,128 @@ test('line styles: solid = gemessen, badge = eingetragen, dashed "?" = vermutet,
   assert.equal(switchEdgeStyle(undefined, undefined).dashed, true);
 });
 
-test('uplink rank: only the owner entry on a managed switch outranks other edges', () => {
+test('uplink rank: on a managed switch entered > measured > everything else', () => {
   const ids = new Set([SW]);
-  assert.equal(uplinkRank({ from: SW, attributes: { provenance: 'configured' } }, ids), 1);
+  assert.equal(uplinkRank({ from: SW, attributes: { provenance: 'configured' } }, ids), 2);
+  assert.equal(uplinkRank({ from: SW, attributes: { provenance: 'observed' } }, ids), 1);
   assert.equal(uplinkRank({ from: SW, attributes: { provenance: 'inferred' } }, ids), 0);
   assert.equal(uplinkRank({ from: INFERRED, attributes: { provenance: 'configured' } }, ids), 0);
+  assert.equal(uplinkRank({ from: INFERRED, attributes: { provenance: 'observed' } }, ids), 0);
   assert.equal(uplinkRank({ from: GW, attributes: {} }, ids), 0);
+});
+
+// ── 1.57.0: port assignment from the switch's MAC table ─────────────────────
+
+test('MAC table: every new conflict and hint has its own German text', () => {
+  for (const c of [
+    { reason: 'uplink_port_differs', observed: 1, configured: 2 },
+    { reason: 'fdb_port_differs', observed: 4, configured: 3 },
+    { reason: 'fdb_seen_at_uplink', uplink: 2 },
+  ]) {
+    const t = conflictText(c);
+    assert.doesNotMatch(t, /^Widerspruch:/, c.reason);
+    assert.doesNotMatch(t, /\?/, `${c.reason}: no unknown field`);
+  }
+  assert.equal(conflictText({ reason: 'fdb_port_differs', observed: 4, configured: 3 }),
+    'Eingetragen Port 3, laut MAC-Tabelle hinter Port 4');
+  const name = id => (id === AP1 ? 'aP1' : id);
+  for (const h of [
+    { reason: 'uplink_ambiguous', if_indexes: [2, 6] },
+    { reason: 'router_ambiguous', router: AP1, if_indexes: [2, 7] },
+    { reason: 'router_ambiguous', router: AP1 },
+    { reason: 'shared_port', if_index: 6, routers: [AP1, AP3] },
+  ]) {
+    const t = hintText(h, name);
+    assert.doesNotMatch(t, /^Hinweis:/, h.reason);
+    assert.doesNotMatch(t, /\?/, `${h.reason}: no unknown field`);
+  }
+  assert.match(hintText({ reason: 'router_ambiguous', router: AP1 }, name), /^aP1 an zwei Switches/);
+});
+
+test('MAC table: a confirmed entry is worded "gemessen, bestätigt Eintragung"', () => {
+  assert.equal(CONFIRMED_TEXT, 'gemessen, bestätigt Eintragung');
+  assert.equal(provenanceText('observed', true), CONFIRMED_TEXT);
+  assert.equal(provenanceText('observed', false), 'gemessen');
+  assert.equal(provenanceText('configured', true), 'eingetragen', 'only a measured line confirms');
+  assert.deepEqual(switchEdgeStyle('observed', null, true),
+    { provenance: 'observed', dashed: false, badge: CONFIRMED_TEXT, conflict: false });
+  assert.equal(switchEdgeStyle('configured', null, true).badge, 'eingetragen');
+});
+
+test('MAC table: older snapshots carry no new port fields', () => {
+  for (const name of ['anchored', 'conflict', 'unreachable', 'unanchored', 'configured_gateway']) {
+    const sw = managed(adapt(name));
+    assert.equal(sw.hints, undefined, name);
+    assert.ok(sw.ports.every(p => !('uplink' in p) && fdbPortTexts(p, x => x).length === 0), name);
+    assert.ok(!('switchPortProvenance' in (sw.uplink ?? {})), name);
+  }
+});
+
+test('fdb_direct: AP1 confirmed, AP2 measured on port 4, devices listed at their port', () => {
+  const d = adapt('fdb_direct');
+  const sw = managed(d);
+  assert.equal(sw.fdbStatus, 'ok');
+  assert.deepEqual(sw.hints, []);
+  assert.equal(sw.uplink.switchPortProvenance, 'configured');
+  const a1 = ap(d, AP1), a2 = ap(d, AP2);
+  assert.equal(a1.uplinkTo, SW);
+  assert.equal(a1.uplinkProvenance, 'observed');
+  assert.equal(a1.uplinkConfirmed, true);
+  assert.equal(a1.switchPort, 2);
+  assert.equal(a2.uplinkTo, SW);
+  assert.equal(a2.uplinkProvenance, 'observed');
+  assert.equal(a2.uplinkConfirmed, undefined);
+  assert.equal(a2.switchPort, 4);
+  const ports = new Map(sw.ports.map(p => [p.ifIndex, p]));
+  assert.equal(ports.get(1).uplink, true);
+  assert.deepEqual(ports.get(4).routersObserved, [AP2]);
+  assert.deepEqual(ports.get(3).clients, ['client:02:00:00:00:aa:01']);
+  assert.equal(ports.get(3).unknownMacCount, 2);
+  assert.equal(ports.get(1).unknownMacCount, null);
+  const marks = portMarks(sw, GW, d.accessPoints);
+  assert.equal(marks.get(1).gateway, true);
+  assert.deepEqual(marks.get(4).routers, [AP2], 'a measured router is marked ▼ too');
+
+  const out = html(React.createElement('svg', null, React.createElement(M.ConnectionLayer, {
+    edges: edgesOf(d), highlightedEdges: new Set(), dimmedEdges: new Set(),
+  })));
+  assert.match(out, />PORT 2 · gemessen, bestätigt Eintragung</);
+  assert.match(out, />PORT 4 · gemessen</);
+  const c = card(d, generic(sw));
+  assert.match(c, /aria-label="Port 4 · Link[^"]*gemessen: Router [^"]+"/);
+  assert.match(c, /aria-label="Port 3 · Link[^"]*Geräte: 1 · weitere MACs: 2"/);
+  assert.match(c, /aria-label="Port 1 · Link[^"]*Uplink \(Richtung Gateway\)/);
+  assert.doesNotMatch(c, /switch-card__hints/, 'nothing to hint');
+});
+
+test('fdb_uplink_only: the owner\'s case — no measured router line, guessed lines contradicted', () => {
+  const d = adapt('fdb_uplink_only');
+  const sw = managed(d);
+  assert.equal(uplinkSummary(sw), 'hinter LAN2 · gemessen · Switch-Port 1 (gemessen)');
+  for (const a of d.accessPoints) assert.notEqual(a.uplinkProvenance, 'observed', a.id);
+  assert.deepEqual(ap(d, AP1).uplinkConflict.map(c => c.reason), ['fdb_seen_at_uplink']);
+  const marks = portMarks(sw, GW, d.accessPoints);
+  assert.equal(marks.get(1).gateway, true);
+  assert.deepEqual(marks.get(1).routers, []);
+  const c = card(d, generic(sw));
+  assert.match(c, /Laut MAC-Tabelle steht der Router am Uplink-Port 1, also vor dem Switch/);
+});
+
+test('fdb_conflict: entered uplink and ports stay, the MAC table contradicts in words', () => {
+  const d = adapt('fdb_conflict');
+  const sw = managed(d);
+  assert.equal(sw.uplink.switchPort, 2);
+  assert.equal(sw.uplink.switchPortProvenance, 'configured');
+  assert.ok(sw.uplink.conflict.some(c => c.reason === 'uplink_port_differs'));
+  assert.equal(ap(d, AP1).uplinkProvenance, 'configured');
+  assert.equal(ap(d, AP1).switchPort, 3);
+  assert.ok(ap(d, AP1).uplinkConflict.some(c => c.reason === 'fdb_port_differs'));
+  assert.ok(ap(d, AP3).uplinkConflict.some(c => c.reason === 'fdb_seen_at_uplink'));
+  const texts = card(d, generic(sw));
+  assert.match(texts, /Widersprüche – Port antippen für Details/);
+  const all = [...(sw.uplink.conflict ?? []), ...d.accessPoints.flatMap(a => a.uplinkConflict ?? [])].map(conflictText);
+  assert.ok(all.includes('Uplink-Port eingetragen 2, laut MAC-Tabelle 1'), all.join('\n'));
+  assert.ok(all.includes('Eingetragen Port 3, laut MAC-Tabelle hinter Port 4'), all.join('\n'));
 });
 
 // ── Adapter on real snapshots ──────────────────────────────────────────────
@@ -474,6 +594,16 @@ test('LED and mark colours are at least 3:1 on the front panel and in the jack',
   }
   // up and the unlit states never share a colour
   assert.ok(!['down', 'off', 'unknown'].some(k => leds[k] === leds.up));
+});
+
+test('MAC table hints: readable text token, at least 3:1 on the card, no motion', () => {
+  const body = css('.switch-card__hints');
+  const color = varOf(body, 'color');
+  assert.equal(color, '--text-secondary');
+  const surface = varOf(css('.node-card'), 'background');
+  assert.equal(surface, '--surface');
+  assert.ok(contrast(color, surface) >= 3, `${color} on ${surface}: ${contrast(color, surface).toFixed(2)}`);
+  assert.doesNotMatch(body, /animation|transition/);
 });
 
 test('LED states differ by shape too: fill, solid outline, outline + ×, dashed outline + ?', () => {

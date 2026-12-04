@@ -38,6 +38,8 @@ BUNDLE_VERSIONS = {
     "5c8fcb2aa459e2e5b26b2bff9aed683852916dd6f1b9ca175d309f305bca7959": "20261130-owl3",
     "7b1e8dcad17d2b905dd63a78db328c639b502a5bb0b0691505087fa3806e88c7": "20261130-switch6",
     "dd815e2576ce31bff762f27b0577648abdad9f381f88dfcc15a3926e23c603aa": "20261201-devsvg1",
+    # 1.57.0: port assignment from the switch's MAC table (plan 2026-12-04 P6)
+    "c7dd5be961e173e2e03cdbe2e83af69401b2bc610b72fb1e2fd80cc6146aebf2": "20261204-fdb1",
 }
 
 CDN_HOSTS = (

@@ -12,7 +12,7 @@
 import React, { useMemo } from 'react';
 import type { TopologyData, AccessPoint } from '../types';
 import { vlanColor } from '../utils/vlanColor';
-import { PROVENANCE_TEXT, conflictText, switchPortText } from '../switch/switchModel';
+import { PROVENANCE_TEXT, conflictText, provenanceText, switchPortText } from '../switch/switchModel';
 
 interface Props {
   data: TopologyData;
@@ -116,8 +116,8 @@ export function WiringView({ data, onSelectAP }: Props) {
             medium: 'wired' as const,
             vlans: ap.vlanTags ?? [],
             speedLabel: '',
-            statusLabel: `${PROVENANCE_TEXT[provenance]}${conflicts.length ? ' ⚠' : ''}`,
-            detail: [`Über ${nameById.get(ap.uplinkTo) ?? 'Switch'}, ${switchPortText(ap.switchPort)} (${PROVENANCE_TEXT[provenance]})`, ...conflicts].join('\n'),
+            statusLabel: `${provenanceText(provenance, ap.uplinkConfirmed)}${conflicts.length ? ' ⚠' : ''}`,
+            detail: [`Über ${nameById.get(ap.uplinkTo) ?? 'Switch'}, ${switchPortText(ap.switchPort)} (${provenanceText(provenance, ap.uplinkConfirmed)})`, ...conflicts].join('\n'),
             isUnconfigured: isDefaultHostname(ap.name),
           };
         }
