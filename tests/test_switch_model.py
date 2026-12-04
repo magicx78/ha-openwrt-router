@@ -664,6 +664,8 @@ def test_snapshot_shape_and_json() -> None:
         # 1.55.0 (contract 7.11, additive)
         "storm_if_indexes",
         "protection",
+        # 1.57.0 (contract 7.12, additive)
+        "fdb",
     }
     assert set(snap["device"]) == {
         "private_profile",  # 1.55.0
@@ -1486,3 +1488,89 @@ def test_random_true_traffic_matches_rates(seed: int) -> None:
             if rx is not None:
                 truth = sent[i] * 8 / true_step
                 assert rx == pytest.approx(truth, rel=0.02, abs=1e-6), (seed, i)
+
+
+# --- MAC table block (1.57.0, contract 7.12) ----------------------------------
+
+
+def _fdb_page(rows: list[list[Any]], *, done: bool) -> Any:
+    from custom_components.openwrt_router.snmp_api import SnmpFdbPage
+
+    return SnmpFdbPage(
+        rows=tuple((mac, vlan, octets(port)) for mac, vlan, port in rows),
+        next_cursor="1.3.6.1.4.1.11863.1.1.3.2.3.2.2.1.3.2.0.0.0.0.9.10",
+        done=done,
+        stop="end" if done else "page",
+        dropped=0,
+        requests=4,
+        varbinds=len(rows),
+        duration=0.4,
+    )
+
+
+def test_fdb_block_without_mac() -> None:
+    import re
+
+    from tests.snmp_switch_kit import load_fdb_fixture
+
+    rows = load_fdb_fixture()["rows"]
+    model = model_with_static(n=24)
+    poll(model, 0.0, counter_poll(100.0, {1: (0, 0)}))
+    assert model.snapshot()["fdb"]["status"] == "pending"
+    assert model.fdb_table(0.0) is None
+    model.fdb.start(10.0)
+    assert model.apply_fdb_page(_fdb_page(rows[:32], done=False), mono=10.0, wall=T0)
+    model.apply_fdb_page(_fdb_page(rows[32:64], done=False), mono=40.0, wall=T0)
+    assert (
+        model.apply_fdb_page(_fdb_page(rows[64:], done=True), mono=70.0, wall=T0)
+        == "ok"
+    )
+    snap = model.snapshot()
+    block = snap["fdb"]
+    assert block["supported"] is True and block["status"] == "ok"
+    assert block["valid"] is True
+    assert block["rows"] == 78 and block["macs"] == 75
+    assert block["per_port"]["2"] == 63
+    text = json.dumps(snap, allow_nan=False)
+    for mac, _vlan, _port in rows:
+        assert mac not in text
+    assert not re.search(r"\b02:fd:b0", text)
+    table = model.fdb_table(70.0)
+    assert table is not None and table[rows[0][0]] == 2
+    # the model's clock moves with the polls: the round runs out of hold time
+    poll(model, 700.0, counter_poll(100.0, {1: (0, 0)}))
+    assert model.snapshot()["fdb"]["valid"] is False
+    assert model.fdb_table(700.0) is None
+
+
+def test_fdb_block_off_without_private_profile() -> None:
+    model = model_with_static(sys_object_id="1.3.6.1.4.1.9.1.1")
+    block = model.snapshot()["fdb"]
+    assert block == {
+        "supported": False,
+        "status": "off",
+        "polled_at": None,
+        "valid": False,
+        "rows": None,
+        "macs": None,
+        "unmapped": None,
+        "ambiguous": None,
+        "pages": None,
+        "per_port": None,
+        "busiest_if_index": None,
+    }
+    assert model.fdb_table(0.0) is None
+
+
+def test_fdb_port_numbers_follow_the_port_names() -> None:
+    names = {i: f"port {i}: Gigabit Copper" for i in range(1, 5)}
+    names[3] = "port 9: Gigabit Copper"  # ifIndex 3 is front port 9
+    model = model_with_static(names=names)
+    model.fdb.start(0.0)
+    model.apply_fdb_page(
+        _fdb_page([["02:00:00:00:00:51", 10, "PORT9"]], done=True), mono=0.0, wall=T0
+    )
+    assert model.fdb_table(0.0) == {"02:00:00:00:00:51": 3}
+    model.set_fdb_status("off")
+    assert model.snapshot()["fdb"]["status"] == "off"
+    assert model.fdb_table(0.0) is None
