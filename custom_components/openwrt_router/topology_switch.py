@@ -509,6 +509,8 @@ class _Measured:
     uplink_provenance: str | None
     uplink_observed: int | None
     uplink_conflict: dict[str, Any] | None
+    # configured and observed uplink port: both stay uplinks when they differ
+    uplink_ports: frozenset[int]
     hints: list[dict[str, Any]]
     at_port: dict[str, int]  # router -> non-uplink port (unambiguous)
     at_uplink: set[str]  # routers whose MACs stand only at the uplink
@@ -579,6 +581,9 @@ def _measure(
             "observed": observed,
             "configured": configured,
         }
+    # On a conflict the observed port still carries the gateway's MACs, so a
+    # router seen there stands behind the uplink, not on a port of its own.
+    uplink_ports = frozenset(p for p in (configured, observed) if p is not None)
     at_port: dict[str, int] = {}
     at_uplink: set[str] = set()
     if uplink is not None:
@@ -588,7 +593,7 @@ def _measure(
             seen = sorted({table[m] for m in router_macs[rid] if m in table})
             if not seen:
                 continue
-            if seen == [uplink]:
+            if set(seen) <= uplink_ports:
                 at_uplink.add(rid)
             elif len(seen) == 1:
                 at_port[rid] = seen[0]
@@ -601,6 +606,7 @@ def _measure(
         uplink_provenance=provenance,
         uplink_observed=observed,
         uplink_conflict=conflict,
+        uplink_ports=uplink_ports,
         hints=hints,
         at_port=at_port,
         at_uplink=at_uplink,
@@ -663,7 +669,7 @@ def _measured_clients(
         if rid != gw:
             owners.setdefault(idx, set()).add(rid)
     for idx in sw.ports:
-        if idx == meas.uplink or (meas.uplink is None and per_port.get(idx) != 1):
+        if idx in meas.uplink_ports or (meas.uplink is None and per_port.get(idx) != 1):
             meas.unknown[idx] = None
             continue
         meas.clients[idx] = []

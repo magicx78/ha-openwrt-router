@@ -3390,7 +3390,7 @@
        "rx_bps": 1000.0,
        "speed_mbps": 1000,
        "tx_bps": 2000.0,
-       "unknown_mac_count": 0,
+       "unknown_mac_count": null,
        "uplink": false
       },
       {

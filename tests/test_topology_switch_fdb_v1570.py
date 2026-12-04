@@ -227,6 +227,30 @@ def test_uplink_configured_wins_conflict() -> None:
     assert ports[3]["uplink"] is True and ports[2]["uplink"] is False
 
 
+def test_uplink_conflict_observed_port_is_no_router_port() -> None:
+    """Review P1-1: the observed uplink stays an uplink on a conflict.
+
+    GW and AP1 both stand at port 2, the owner entered port 3 for the gateway.
+    Port 2 carries the gateway's MACs, so AP1 is behind the uplink there and
+    must not get a measured edge on port 2.
+    """
+    result = measured_run({GW: 2, AP1: 2, C_WIRED: 2}, port_map={GW: 3})
+    edge = trunk(result, AP1)
+    assert not_measured(edge)
+    assert all(
+        e["attributes"].get("detection_method") != "switch_fdb" for e in result.edges
+    )
+    assert "fdb_seen_at_uplink" in reasons(edge)
+    ports = ports_of(result)
+    assert ports[2]["routers_observed"] == []
+    # Both uplink ports report no devices and no MAC count.
+    for idx in (2, 3):
+        assert ports[idx]["clients"] == [] and ports[idx]["unknown_mac_count"] is None
+    attrs = sw_node(result)["attributes"]
+    assert attrs["uplink_if_index"] == 3
+    assert attrs["uplink_provenance"] == "configured"
+
+
 def test_uplink_ambiguous_no_assignment() -> None:
     result = measured_run({GW: 2, GW_LAN: 6, AP1: 5, C_WIRED: 4})
     attrs = sw_node(result)["attributes"]
