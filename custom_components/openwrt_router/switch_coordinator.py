@@ -82,6 +82,19 @@ other answer clears the suspicion. A time window after the poll's start
 would not do: ``loop_state`` runs every 120 s, so nearly every unrelated
 restart (power cut) would fall inside such a window.
 
+MAC table (1.57.0, contract 7.12)
+---------------------------------
+A third private kind, ``fdb``, after ``loop_state`` and ``protection`` and
+under the same rules (at most one private kind per refresh, never in the
+first refresh, the remaining-time rule, backoff and crash guard). It reads
+the MAC table one page (at most 32 rows) per refresh: a round starts every
+``FDB_ROUND_INTERVAL_S`` (300 s, the switch's aging time) and its next page
+is due in the next refresh. A failed page drops the running round (the last
+complete one stays valid for its hold time). The option
+``switch_fdb_enabled`` (default on) switches the kind off; it is read when
+the coordinator is built (the options flow reloads the entry). The MAC table
+never enters ``data``: ``fdb_table()`` hands it to the topology.
+
 The runtime data of a switch entry will carry this coordinator under the
 attribute ``switch_coordinator`` (``RUNTIME_ATTR``), never ``coordinator``,
 so the routers' fleet loops skip switch entries (contract 7.5). Wiring it
@@ -111,6 +124,13 @@ from .snmp_api import (
     SnmpSwitchClient,
     SnmpTimeoutError,
 )
+from .switch_fdb import (
+    FDB_ROUND_INTERVAL_S,
+    KIND_FDB,
+    PAGE_DONE,
+    PAGE_FAILED,
+    PAGE_RUNNING,
+)
 from .switch_model import SwitchModel
 
 _LOGGER = logging.getLogger(__name__)
@@ -122,6 +142,8 @@ KEY_HOST: Final = "host"
 KEY_PORT: Final = "port"
 KEY_COMMUNITY: Final = "community"
 KEY_SCAN_INTERVAL: Final = "scan_interval"
+KEY_FDB_ENABLED: Final = "switch_fdb_enabled"  # 1.57.0, option
+DEFAULT_FDB_ENABLED: Final = True
 
 DEFAULT_PORT: Final = 161
 DEFAULT_SCAN_INTERVAL_S: Final = 30
@@ -135,11 +157,13 @@ EXTRA_STATIC_MIN_GAP_S: Final = STATIC_INTERVAL_S
 POLL_DEADLINE_S: Final = 45.0
 _MASK: Final = "***"
 
-# Private polls (1.55.0): order = priority within one refresh.
-PRIVATE_ORDER: Final = (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION)
+# Private polls (1.55.0): order = priority within one refresh. ``fdb``
+# (1.57.0): the interval is the start of one MAC table round to the next.
+PRIVATE_ORDER: Final = (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION, KIND_FDB)
 PRIVATE_INTERVALS_S: Final[dict[str, float]] = {
     PRIVATE_LOOP_STATE: 120.0,
     PRIVATE_PROTECTION: 600.0,
+    KIND_FDB: FDB_ROUND_INTERVAL_S,
 }
 PRIVATE_DEADLINE_S: Final = 10.0
 PRIVATE_MIN_REMAINING_S: Final = 15.0
@@ -184,6 +208,7 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         monotonic: Callable[[], float] = time.monotonic,
         utcnow: Callable[[], datetime] = dt_util.utcnow,
         private_pause: float = PRIVATE_PAUSE_S,
+        fdb_enabled: bool | None = None,
     ) -> None:
         """Build from a config entry, or from explicit values (tests).
 
@@ -198,6 +223,8 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             scan_interval = options.get(KEY_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_S)
         if entry_id is None:
             entry_id = entry.entry_id if entry is not None else ""
+        if fdb_enabled is None:
+            fdb_enabled = options.get(KEY_FDB_ENABLED, DEFAULT_FDB_ENABLED) is not False
         if not isinstance(host, str) or not isinstance(secret, str):
             raise TypeError("switch host and community must be strings")
 
@@ -235,6 +262,9 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._crash_suspect: dict[str, bool] = dict.fromkeys(PRIVATE_ORDER, False)
         self._private_off: dict[str, str | None] = dict.fromkeys(PRIVATE_ORDER)
         self._storm_loop_at: float | None = None
+        if not fdb_enabled:
+            self._private_off[KIND_FDB] = "off"
+            self._model.set_fdb_status("off")
 
     def __repr__(self) -> str:
         return f"SwitchCoordinator({self._target})"
@@ -250,6 +280,15 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def configured_interval(self) -> int:
         """The interval the owner chose (s), before the 32-bit cap."""
         return self._configured_s
+
+    def fdb_table(self) -> Mapping[str, int] | None:
+        """MAC -> ifIndex of the valid MAC table round (contract 7.12).
+
+        ``None`` without a valid round, without a private profile or with
+        the option off. Client data: never log it, never put it into
+        ``data`` or the diagnostics.
+        """
+        return self._model.fdb_table(self._monotonic())
 
     # -- DataUpdateCoordinator -----------------------------------------------
 
@@ -354,8 +393,59 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         for kind in PRIVATE_ORDER:
             if self._private_kind_due(kind, now):
-                await self._async_private_poll(kind)
+                if kind == KIND_FDB:
+                    await self._async_fdb_page()
+                else:
+                    await self._async_private_poll(kind)
                 return
+
+    async def _async_fdb_page(self) -> None:
+        """One page of the MAC table (see module docstring)."""
+        fdb = self._model.fdb
+        if not fdb.running:
+            fdb.start(self._monotonic())
+        started = fdb.round_started
+        error: str | None = None
+        page: Any = None
+        try:
+            async with asyncio.timeout(PRIVATE_DEADLINE_S):
+                page = await self._client.async_read_fdb_page(fdb.cursor)
+        except SnmpError as err:
+            error = f"{type(err).__name__}: {self._mask(str(err))}"
+        except TimeoutError:
+            error = f"took longer than {PRIVATE_DEADLINE_S:g} s"
+        except Exception as err:  # noqa: BLE001 - never leak a library text
+            error = f"unexpected {type(err).__name__}"
+        now = self._monotonic()
+        if error is not None:
+            self._private_failed(KIND_FDB, now, error)
+            return
+        try:
+            outcome = self._model.apply_fdb_page(page, mono=now, wall=self._utcnow())
+        except Exception:  # the pure model never sees the community
+            _LOGGER.debug("Switch %s: model failed", self._target, exc_info=True)
+            outcome = None
+        if outcome is None or outcome == PAGE_FAILED:
+            reason = (
+                "unexpected model error"
+                if outcome is None
+                else "the switch did not advance in its MAC table"
+            )
+            self._private_failed(KIND_FDB, now, reason)
+            self._crash_suspect[KIND_FDB] = False  # the switch did answer
+            return
+        if outcome == PAGE_RUNNING:
+            self._private_next[KIND_FDB] = now  # the next page in the next refresh
+            return
+        # The round is over: complete (ok), too large or too slow.
+        if self._private_backoff[KIND_FDB] and outcome == PAGE_DONE:
+            _LOGGER.info("Switch %s: private fdb poll works again", self._target)
+        if outcome == PAGE_DONE:
+            self._private_backoff[KIND_FDB] = 0.0
+        else:
+            _LOGGER.debug("Switch %s: MAC table round %s", self._target, outcome)
+        base = started if outcome == PAGE_DONE and started is not None else now
+        self._private_next[KIND_FDB] = base + FDB_ROUND_INTERVAL_S
 
     async def _async_private_poll(self, kind: str) -> None:
         error: str | None = None
@@ -410,7 +500,13 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._private_backoff[kind] = backoff
         self._private_next[kind] = now + backoff
         self._crash_suspect[kind] = True
-        self._model.set_private_status(kind, "failed")
+        self._set_private_status(kind, "failed")
+
+    def _set_private_status(self, kind: str, status: str) -> None:
+        if kind == KIND_FDB:
+            self._model.set_fdb_status(status)
+        else:
+            self._model.set_private_status(kind, status)
 
     def _crash_guard(self, *, reboot: bool) -> None:
         """A counter poll reached the switch: judge the suspects (docstring)."""
@@ -420,7 +516,7 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if not (reboot and suspect) or self._private_off[kind] is not None:
                 continue
             self._private_off[kind] = "suspended"
-            self._model.set_private_status(kind, "suspended")
+            self._set_private_status(kind, "suspended")
             _LOGGER.warning(
                 "Switch %s restarted after a failed private %s poll; that poll "
                 "is off until the entry is reloaded",
