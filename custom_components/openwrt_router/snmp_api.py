@@ -197,9 +197,13 @@ PRIVATE_KINDS: Final = (PRIVATE_LOOP_STATE, PRIVATE_PROTECTION)
 PRIVATE_MAX_REPETITIONS: Final = 10
 PRIVATE_PAUSE_S: Final = 0.1
 # Rows per private column: the measured table sizes (24 ports, 8 DoS
-# types). A walk asks for one row more than its cap, so no GETBULK reads
-# more than one object past the end of a column; more rows than the cap
-# mark the column incomplete (its values are not used).
+# types). A walk asks for one row more than its cap, so no GETBULK of these
+# polls reads more than one object past the end of a column; more rows than
+# the cap mark the column incomplete (its values are not used). The MAC table
+# pages below are the exception: their size is not known in advance, so a
+# page reads up to PRIVATE_MAX_REPETITIONS (10, one whole request) objects
+# past the end of the port column, at most PRIVATE_FDB_PAGE_ROWS (32) objects
+# per page in all; those objects end the page and are never kept.
 PRIVATE_PORT_ROWS: Final = 24
 PRIVATE_DOS_ROWS: Final = 8
 PRIVATE_SCALARS: Final[dict[str, dict[str, str]]] = {
@@ -1018,7 +1022,10 @@ class SnmpSwitchClient:
         raises ``ValueError`` (a caller's bug can never start a walk
         elsewhere). At most ``PRIVATE_FDB_PAGE_ROWS`` objects per page: one
         column per GETBULK with max-repetitions <= ``PRIVATE_MAX_REPETITIONS``
-        (10, 10, 10, 2) and the private pause before every request. Which
+        (10, 10, 10, 2) and the private pause before every request. The last
+        request may read up to 10 objects past the end of the port column
+        (one whole request when the column ends at a request boundary; still
+        at most 32 in all); they end the page and are not kept. Which
         switch may be asked is the caller's decision. Errors are those of
         every request (``SnmpError``); the caller bounds the page's time.
         """

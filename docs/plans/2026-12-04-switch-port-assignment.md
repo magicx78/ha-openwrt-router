@@ -8,7 +8,7 @@
 - **Branch/PR:** `feature/switch-port-assignment` (ein PR mit allen Paketen) · Basis: `origin/main` @ df865a5 (v1.56.0). Alle Zeilenangaben beziehen sich auf diesen Stand.
 - **Erledigt:** Messung (Abschnitt 3); F1–F6 entschieden (F1 Seiten ≤ 32 Zeilen, F2 Schalter an, F3 nur Info, F4 keine neuen Entitäten, F5 „gemessen, bestätigt Eintragung“); P0–P7 mit Tests
 - **Offen:** Hardware-Abnahme V1–V4 (Abschnitt 12), Release 1.57.0 als eigener Schritt
-- **Abweichungen:** siehe PR-Text (u. a. bis zu 9 Objekte hinter dem Spaltenende je Seite; bekannte Geräte = vorhandene Client-Knoten, also WLAN-Clients)
+- **Abweichungen:** siehe PR-Text (bekannte Geräte = vorhandene Client-Knoten, also WLAN-Clients); 5.2 nennt jetzt die tatsächliche Grenze am Spaltenende (bis zu 10 Objekte, ≤ 32 je Seite)
 
 Kennzeichnung: **verifiziert** = im Code von main, in einer Messung oder in den Rohdaten gesehen; **Annahme** = noch nicht belegt; **Vorschlag** = Entwurf zur Entscheidung; **entschieden (Planer)** = kleine Entscheidung dieses Plans, im Review änderbar.
 
@@ -129,7 +129,7 @@ Zwei vollständige Runden über Spalte `.3`, 60 s auseinander, jeweils in Seiten
 ### 5.2 Regeln der Abfrageart `fdb` (Option A)
 
 - Neue Abfrageart `fdb` neben `loop_state` und `protection`, nur mit Profil `tplink_sg3424`.
-- Eine Seite = eine Abfrage: GETBULK nur auf Spalte `.3`, max-repetitions 10, 10, 10, 2 (≤ 32 Objekte), 0,1 s Pause vor jeder Anfrage, Frist 10 s (`PRIVATE_DEADLINE_S`). Eine Seite liest höchstens ein Objekt hinter dem Spaltenende (wie alle privaten Walks).
+- Eine Seite = eine Abfrage: GETBULK nur auf Spalte `.3`, max-repetitions 10, 10, 10, 2 (≤ 32 Objekte), 0,1 s Pause vor jeder Anfrage, Frist 10 s (`PRIVATE_DEADLINE_S`). Eine Seite liest bis zu 10 Objekte hinter dem Spaltenende (eine ganze Anfrage, wenn die Spalte genau an einer Anfragegrenze endet), insgesamt ≤ 32 je Seite; diese Objekte beenden die Seite und werden nicht übernommen. (Die anderen privaten Walks lesen höchstens ein Objekt hinter dem Spaltenende, weil ihre Zeilenzahl bekannt ist; die Größe der MAC-Tabelle ist es nicht.)
 - Cursor: die OID der letzten gelesenen Zeile. Der Client prüft, dass der Cursor in Spalte `.3` liegt (sonst `ValueError`): ein Fehler im Aufrufer kann keinen Walk woanders starten. **entschieden (Planer)**
 - Runde: beginnt alle **300 s** (= Aging-Zeit) mit Cursor = Spaltenanfang. Die Folgeseiten laufen in den nächsten Aktualisierungen; die Reihenfolge der Arten wird `loop_state` → `protection` → `fdb`, höchstens eine je Aktualisierung (bestehende Regel).
 - Grenzen einer Runde: höchstens **8 Seiten (256 Zeilen)** und **600 s** vom Beginn bis zum Ende. Darüber: Runde verworfen, Status `too_large` bzw. `too_slow`, keine gemessene Zuordnung. **entschieden (Planer)**: 256 = mehr als das Dreifache der gemessenen 78; die Kapazität des Switches ist größer, aber ein Heimnetz mit > 256 gelernten MACs ist nicht der Fall dieses Besitzers.

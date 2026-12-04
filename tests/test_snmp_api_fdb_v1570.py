@@ -153,6 +153,31 @@ async def test_end_of_column_done() -> None:
     assert page.next_cursor is None
 
 
+async def test_objects_past_the_column_end_are_bounded() -> None:
+    """Review P2-3: at most one whole request (10) past the column end.
+
+    The column ends exactly at a request boundary when the cursor is its last
+    row: the next request's 10 objects all lie past it. Every page reads at
+    most 32 objects in all, and none past the column becomes a row.
+    """
+    data = load_fdb_fixture()
+    mac, vlan, _port = data["rows"][-1]
+    async with running_switch("tl_sg3424_measured") as kit:
+        client = _client(kit)
+        page = await client.async_read_fdb_page(
+            f"{FDB_PORT_COLUMN}.{fdb_index(mac, vlan)}"
+        )
+        last = kit.requests[-1]
+        assert last.max_repetitions == PRIVATE_MAX_REPETITIONS == 10
+        assert last.answer_varbinds == 10
+        assert page.rows == () and page.varbinds == 10 and page.dropped == 0
+        pages = await _read_round(client)
+    for p in pages:
+        assert p.varbinds <= PRIVATE_FDB_PAGE_ROWS
+        assert p.varbinds - len(p.rows) - p.dropped <= PRIVATE_MAX_REPETITIONS
+    assert sum(len(p.rows) for p in pages) == len(data["rows"])
+
+
 async def test_empty_column_is_done_at_once() -> None:
     async with running_switch("tl_sg3424") as kit:  # no private MIB at all
         page = await _client(kit).async_read_fdb_page(None)
