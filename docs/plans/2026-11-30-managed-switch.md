@@ -639,10 +639,16 @@ Only with the private profile `tplink_sg3424` and only while the option `switch_
     "pages": int | None,
     "per_port": {str(if_index): int} | None,  # MACs per port (keys as text for JSON)
     "busiest_if_index": int | None,           # hint only, never the uplink
+    # 1.57.1, additive: reason of the last failed round, text without a MAC;
+    # None until a round fails, kept after a later good round
+    "last_failure": "not_advancing" | "timeout" | "snmp_error" | "bad_page"
+                    | "unexpected" | "too_large" | "too_slow" | None,
 }
 ```
 
-`status` is `off` without a private profile or with the option off. The table itself (MAC → ifIndex) is **never** in `data`: the coordinator hands it out through `SwitchCoordinator.fdb_table() -> Mapping[str, int] | None` (`None` = no valid round), so diagnostics, entities and fixtures never see a client MAC.
+`status` is `off` without a private profile or with the option off.
+
+**Walk order (1.57.1).** The TL-SG3424 walks the port column in its own order, not in lexicographic OID order (78 rows, about 40 steps back, measured 2026-12-01; acceptance 2026-12-05). A row is progress when its OID was not read before in the running round (a set of read OIDs per round, across its pages, outside `coordinator.data`, no repr: it holds MAC bytes). An OID read before, or the OID asked for, ends the round without a result (`status: failed`, `last_failure: "not_advancing"`, backoff, no crash suspect: the switch answered); the last complete round stays for its hold time. The end of the column is the first object outside it or `endOfMibView`, whatever its place in OID order. The cursor is always an OID inside the port column; a page that hands back another one fails the round (`bad_page`). Every limit above is unchanged. The table itself (MAC → ifIndex) is **never** in `data`: the coordinator hands it out through `SwitchCoordinator.fdb_table() -> Mapping[str, int] | None` (`None` = no valid round), so diagnostics, entities and fixtures never see a client MAC.
 
 #### Topology (7.4 / 7.6 additions)
 

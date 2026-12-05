@@ -20,6 +20,22 @@ value, or a number without an ifIndex, is ``unmapped``. A MAC in several
 VLANs on one port is one MAC; a MAC on two ports within one round is left
 out (``ambiguous``).
 
+Walk order (1.57.1): the real switch does not hand out the port column in
+OID order. A round therefore keeps the set of OIDs it has read (``seen``,
+across its pages; it holds MAC bytes, so it has no repr and never enters
+``coordinator.data``) and hands it to the client: a row is progress when its
+OID is not in that set. A page that repeats an OID (``not_advancing``) ends
+the round cleanly: it is dropped, nothing of it is used, the last complete
+round stays (hold time) and the status is ``failed`` with
+``last_failure: "not_advancing"``. The switch did answer, so that is no crash
+suspect (the coordinator's rule). The cursor of the next page is always an
+OID inside the port column; a page that hands back anything else fails the
+round (``bad_page``) before the client is asked again.
+
+``last_failure`` (1.57.1, contract 7.12): the reason of the last failed
+round as text without a MAC, one of ``FDB_FAILURES``; ``None`` until a round
+fails. It stays after a later good round (it is the *last* failure).
+
 Privacy: the MAC -> ifIndex table is only handed out by ``table()``; the
 ``snapshot()`` block holds counts only. Nothing here logs a MAC.
 """
@@ -43,12 +59,33 @@ FDB_HOLD_S: Final = 600.0
 FDB_STATUSES: Final = frozenset(
     {"pending", "ok", "failed", "too_large", "too_slow", "suspended", "off"}
 )
+# Port column of the MAC table (= snmp_api.FDB_PORT_COLUMN; kept here so the
+# pure module needs no client import); a cursor must lie below it.
+FDB_PORT_COLUMN: Final = "1.3.6.1.4.1.11863.1.1.3.2.3.2.2.1.3"
+_COLUMN_PREFIX: Final = f"{FDB_PORT_COLUMN}."
+# Reasons of a failed round (``last_failure``, 1.57.1): never a MAC.
+FAIL_NOT_ADVANCING: Final = "not_advancing"  # repeat, loop or empty answer
+FAIL_TIMEOUT: Final = "timeout"  # no answer in time (client or page deadline)
+FAIL_SNMP_ERROR: Final = "snmp_error"  # a broken or refused answer
+FAIL_BAD_PAGE: Final = "bad_page"  # a page the round cannot use (cursor, shape)
+FAIL_UNEXPECTED: Final = "unexpected"  # any other error
+FDB_FAILURES: Final = frozenset(
+    {
+        FAIL_NOT_ADVANCING,
+        FAIL_TIMEOUT,
+        FAIL_SNMP_ERROR,
+        FAIL_BAD_PAGE,
+        FAIL_UNEXPECTED,
+        "too_large",
+        "too_slow",
+    }
+)
 # Outcome of one page for the coordinator.
 PAGE_RUNNING: Final = "running"  # more pages follow
 PAGE_DONE: Final = "ok"  # the round is complete
 PAGE_TOO_LARGE: Final = "too_large"
 PAGE_TOO_SLOW: Final = "too_slow"
-PAGE_FAILED: Final = "failed"  # the switch did not advance: unusable
+PAGE_FAILED: Final = "failed"  # a repeat, a loop or an unusable page
 
 _PORT_TEXT: Final = re.compile(r"^PORT(\d{1,2})$", re.IGNORECASE)
 _STOPS_OK: Final = frozenset({"end", "page"})
@@ -94,6 +131,17 @@ class _Running:
     cursor: str | None = field(default=None, repr=False)  # holds a MAC
     pages: int = 0
     rows: list[tuple[str, int, Any]] = field(default_factory=list, repr=False)
+    # OIDs read in this round, over all its pages (1.57.1); hold MAC bytes
+    seen: set[str] = field(default_factory=set, repr=False)
+
+
+def in_port_column(oid: Any) -> bool:
+    """True for a text OID strictly below the MAC table's port column."""
+    return (
+        isinstance(oid, str)
+        and oid.startswith(_COLUMN_PREFIX)
+        and len(oid) > len(_COLUMN_PREFIX)
+    )
 
 
 def _iso(wall: Any) -> str | None:
@@ -137,6 +185,7 @@ class FdbAssembler:
         self._status = "pending"
         self._running: _Running | None = None
         self._last: FdbRound | None = None
+        self._last_failure: str | None = None
 
     # -- round -----------------------------------------------------------
 
@@ -149,6 +198,17 @@ class FdbAssembler:
     def cursor(self) -> str | None:
         """Cursor of the next page (None = start of the column)."""
         return self._running.cursor if self._running is not None else None
+
+    @property
+    def seen(self) -> frozenset[str]:
+        """OIDs the running round has read (empty without a round)."""
+        run = self._running
+        return frozenset(run.seen) if run is not None else frozenset()
+
+    @property
+    def last_failure(self) -> str | None:
+        """Reason of the last failed round (``FDB_FAILURES``), else None."""
+        return self._last_failure
 
     @property
     def round_started(self) -> float | None:
@@ -178,28 +238,51 @@ class FdbAssembler:
         assert run is not None
         stop = getattr(page, "stop", None)
         rows = getattr(page, "rows", None)
+        if stop == FAIL_NOT_ADVANCING:
+            # the switch repeated an OID or looped: end the round cleanly
+            self.drop(PAGE_FAILED, failure=FAIL_NOT_ADVANCING)
+            _LOGGER.debug(
+                "MAC table round dropped: the switch repeated a row (page %d)",
+                run.pages + 1,
+            )
+            return PAGE_FAILED
         if stop not in _STOPS_OK or not isinstance(rows, (list, tuple)):
-            self.drop(PAGE_FAILED)
+            self.drop(PAGE_FAILED, failure=FAIL_BAD_PAGE)
+            return PAGE_FAILED
+        oids = getattr(page, "read_oids", ())
+        if not isinstance(oids, (list, tuple)) or not all(
+            in_port_column(oid) for oid in oids
+        ):
+            self.drop(PAGE_FAILED, failure=FAIL_BAD_PAGE)
+            return PAGE_FAILED
+        if len(set(oids)) != len(oids) or not run.seen.isdisjoint(oids):
+            # the client checks this already; a second line of defence
+            self.drop(PAGE_FAILED, failure=FAIL_NOT_ADVANCING)
+            return PAGE_FAILED
+        cursor = getattr(page, "next_cursor", None)
+        if cursor is not None and not in_port_column(cursor):
+            # the next page must start inside the port column, always
+            self.drop(PAGE_FAILED, failure=FAIL_BAD_PAGE)
             return PAGE_FAILED
         run.pages += 1
         run.rows.extend(rows)
-        cursor = getattr(page, "next_cursor", None)
-        if isinstance(cursor, str):
+        run.seen.update(oids)
+        if cursor is not None:
             run.cursor = cursor
         if float(mono) - run.started > FDB_MAX_ROUND_S:
-            self.drop(PAGE_TOO_SLOW)
+            self.drop(PAGE_TOO_SLOW, failure=PAGE_TOO_SLOW)
             _LOGGER.debug("MAC table round too slow (%d pages), dropped", run.pages)
             return PAGE_TOO_SLOW
         if getattr(page, "done", False) is not True:
             if run.pages >= FDB_MAX_PAGES or len(run.rows) >= FDB_MAX_PAGES * 32:
-                self.drop(PAGE_TOO_LARGE)
+                self.drop(PAGE_TOO_LARGE, failure=PAGE_TOO_LARGE)
                 _LOGGER.debug(
                     "MAC table round too large (%d pages), dropped", run.pages
                 )
                 return PAGE_TOO_LARGE
-            if not isinstance(cursor, str):
+            if cursor is None:
                 # a full page without a cursor cannot go on
-                self.drop(PAGE_FAILED)
+                self.drop(PAGE_FAILED, failure=FAIL_BAD_PAGE)
                 return PAGE_FAILED
             return PAGE_RUNNING
         table, counts = assemble(run.rows, ports)
@@ -242,15 +325,21 @@ class FdbAssembler:
         self._running = None
         return running
 
-    def drop(self, status: str) -> None:
+    def drop(self, status: str, *, failure: str | None = None) -> None:
         """Drop the running round and report ``status``; keep the last round.
 
-        ``suspended`` and ``off`` also forget the last round.
+        ``suspended`` and ``off`` also forget the last round. ``failure``
+        (one of ``FDB_FAILURES``) becomes ``last_failure``; without it the
+        last failure stays.
         """
         if status not in FDB_STATUSES:
             raise ValueError(f"bad fdb status {status!r}")
+        if failure is not None and failure not in FDB_FAILURES:
+            raise ValueError(f"bad fdb failure {failure!r}")
         self._running = None
         self._status = status
+        if failure is not None:
+            self._last_failure = failure
         if status in ("suspended", "off"):
             self._last = None
 
@@ -277,7 +366,9 @@ class FdbAssembler:
         last = self._last
         valid = self.last_round(mono)
         if last is None:
-            return empty_block(supported=True, status=self._status)
+            block = empty_block(supported=True, status=self._status)
+            block["last_failure"] = self._last_failure
+            return block
         busiest: int | None = None
         if last.per_port:
             top = max(last.per_port.values())
@@ -295,6 +386,7 @@ class FdbAssembler:
             "pages": last.pages,
             "per_port": {str(i): n for i, n in last.per_port.items()},
             "busiest_if_index": busiest,
+            "last_failure": self._last_failure,
         }
 
 
@@ -312,4 +404,5 @@ def empty_block(*, supported: bool, status: str) -> dict[str, Any]:
         "pages": None,
         "per_port": None,
         "busiest_if_index": None,
+        "last_failure": None,
     }

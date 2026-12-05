@@ -54,6 +54,7 @@ import secrets
 import socket
 import time
 from collections.abc import Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -269,6 +270,13 @@ def private_budget(kind: str) -> int:
 # column per GETBULK, max-repetitions <= 10, the private pause before every
 # request). The status column (.5) is writable on the switch; this client
 # cannot encode a SET, so nothing is ever written.
+# 1.57.1: the real TL-SG3424 does NOT walk this column in lexicographic OID
+# order (raw walk of 2026-12-01: 78 rows, no duplicate, the end is reached,
+# about 40 steps back, the first between rows 2 and 3). GETNEXT/GETBULK from
+# the last OID read goes on in the switch's own order. So a page never
+# compares OIDs: progress is an OID not read before in this round (the
+# caller hands in the round's OIDs, ``seen``), the end is the first object
+# outside the port column or endOfMibView.
 FDB_TABLE_BASE: Final = f"{_TP}.2.3.2.2.1"
 FDB_PORT_COLUMN: Final = f"{FDB_TABLE_BASE}.3"
 PRIVATE_FDB_PAGE_ROWS: Final = 32
@@ -493,8 +501,10 @@ class SnmpFdbPage:
     ``next_cursor`` is the OID of the last row read (inside the column),
     ``None`` when the page read nothing. ``stop``: ``"end"`` (the column
     ended, ``done``), ``"page"`` (the page is full, more rows may follow) or
-    ``"not_advancing"`` (the switch went back or repeated: the round is
-    unusable).
+    ``"not_advancing"`` (the switch answered nothing, the OID asked for, or
+    an OID already read in this round: a repeat or a loop, the round is
+    unusable). ``read_oids`` (1.57.1): the OIDs of every row read, in walk
+    order, for the round's set of read OIDs (they hold MAC bytes: no repr).
     """
 
     rows: tuple[tuple[str, int, SnmpValue], ...] = field(repr=False)
@@ -505,6 +515,7 @@ class SnmpFdbPage:
     requests: int
     varbinds: int
     duration: float
+    read_oids: tuple[str, ...] = field(default=(), repr=False)
 
 
 @dataclass(slots=True)
@@ -1014,13 +1025,22 @@ class SnmpSwitchClient:
         )
         return result
 
-    async def async_read_fdb_page(self, cursor: str | None) -> SnmpFdbPage:
+    async def async_read_fdb_page(
+        self, cursor: str | None, seen: AbstractSet[str] = frozenset()
+    ) -> SnmpFdbPage:
         """Read one page of the MAC table's port column (1.57.0), read-only.
 
         ``cursor`` is ``None`` for the start of the column, else the OID of
         the last row of the previous page; a cursor outside the port column
         raises ``ValueError`` (a caller's bug can never start a walk
-        elsewhere). At most ``PRIVATE_FDB_PAGE_ROWS`` objects per page: one
+        elsewhere). ``seen`` (1.57.1) holds the OIDs the round has read on
+        its earlier pages; it is only read. The switch walks the column in
+        its own order, not in OID order (see the module notes above
+        ``FDB_TABLE_BASE``): a row counts when its OID was not read before in
+        this round, the OID asked for or an OID read before ends the page as
+        ``not_advancing``; the first object outside the column or
+        endOfMibView ends it as ``end``, whatever its position in OID order.
+        At most ``PRIVATE_FDB_PAGE_ROWS`` objects per page: one
         column per GETBULK with max-repetitions <= ``PRIVATE_MAX_REPETITIONS``
         (10, 10, 10, 2) and the private pause before every request. The last
         request may read up to 10 objects past the end of the port column
@@ -1045,6 +1065,10 @@ class SnmpSwitchClient:
             pause=self._private_pause,
         )
         read: list[tuple[tuple[int, ...], SnmpValue]] = []
+        read_oids: list[str] = []
+        # The start never counts as progress: neither the column itself
+        # (the first page) nor the cursor (already read on the last page).
+        page_seen: set[str] = {_oid_str(start)}
         current = start
         stop: str | None = None
         while stop is None:
@@ -1058,19 +1082,23 @@ class SnmpSwitchClient:
                 stop = STOP_NOT_ADVANCING
                 break
             for oid, val in varbinds:
-                if val.kind == "endofmibview" or (
-                    oid[: len(_FDB_PORT_BASE)] != _FDB_PORT_BASE
-                    or len(oid) <= len(_FDB_PORT_BASE)
-                ):
-                    if oid > current or val.kind == "endofmibview":
-                        stop = STOP_END
-                    else:
-                        stop = STOP_NOT_ADVANCING
+                if val.kind == "endofmibview":
+                    stop = STOP_END  # carries the OID asked for: no repeat
                     break
-                if oid <= current:
+                text = _oid_str(oid)
+                if text in page_seen or text in seen:
+                    # the OID asked for, or one read before: a repeat or a
+                    # loop of the switch, never progress (checked before the
+                    # column test, so a loop on the column itself is caught)
                     stop = STOP_NOT_ADVANCING
                     break
+                size = len(_FDB_PORT_BASE)
+                if len(oid) <= size or oid[:size] != _FDB_PORT_BASE:
+                    stop = STOP_END  # left the column: in any order
+                    break
                 read.append((oid, val))
+                read_oids.append(text)
+                page_seen.add(text)
                 current = oid
         rows: list[tuple[str, int, SnmpValue]] = []
         for oid, val in read:
@@ -1079,13 +1107,14 @@ class SnmpSwitchClient:
                 rows.append((parsed[0], parsed[1], val))
         page = SnmpFdbPage(
             rows=tuple(rows),
-            next_cursor=_oid_str(read[-1][0]) if read else None,
+            next_cursor=read_oids[-1] if read_oids else None,
             done=stop == STOP_END,
             stop=stop,
             dropped=len(read) - len(rows),
             requests=budget.requests,
             varbinds=budget.used,
             duration=time.monotonic() - started,
+            read_oids=tuple(read_oids),
         )
         _LOGGER.debug(
             "SNMP %s: MAC table page, %d rows, %d dropped, stop=%s, %d requests, "

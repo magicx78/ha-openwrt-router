@@ -8,6 +8,7 @@
 - **Branch/PR:** `feature/switch-port-assignment` (ein PR mit allen Paketen) · Basis: `origin/main` @ df865a5 (v1.56.0). Alle Zeilenangaben beziehen sich auf diesen Stand.
 - **Erledigt:** Messung (Abschnitt 3); F1–F6 entschieden (F1 Seiten ≤ 32 Zeilen, F2 Schalter an, F3 nur Info, F4 keine neuen Entitäten, F5 „gemessen, bestätigt Eintragung“); P0–P7 mit Tests
 - **Offen:** Hardware-Abnahme V1–V4 (Abschnitt 12), Release 1.57.0 ausgeliefert
+- **1.57.1 (Bugfix, Branch `fix/fdb-unordered-walk`):** Abnahme am echten Switch 2026-12-05 ergab `fdb` dauerhaft `failed`, weil der Switch die Spalte nicht in OID-Reihenfolge liefert (Nachtrag in 3.2). Fortschritt = OID in dieser Runde noch nicht gelesen; neues Diagnosefeld `last_failure` (Vertrag in Abschnitt 8 und in 7.12 von `docs/plans/2026-11-30-managed-switch.md`). Grenzen aus 5.2 unverändert. Erneute Abnahme am echten Switch offen.
 - **Abweichungen:** siehe PR-Text (bekannte Geräte = vorhandene Client-Knoten, also WLAN-Clients); 5.2 nennt jetzt die tatsächliche Grenze am Spaltenende (bis zu 10 Objekte, ≤ 32 je Seite)
 
 Kennzeichnung: **verifiziert** = im Code von main, in einer Messung oder in den Rohdaten gesehen; **Annahme** = noch nicht belegt; **Vorschlag** = Entwurf zur Entscheidung; **entschieden (Planer)** = kleine Entscheidung dieses Plans, im Review änderbar.
@@ -73,6 +74,7 @@ Index: **7 Teile** = 6 MAC-Bytes + VLAN-ID. Die Spaltennamen stammen aus `TPLINK
 | `.4.<mac6>.<vlan>` | `DynAgeStatus` | INTEGER, überall 1 |
 | `.5.<mac6>.<vlan>` | `DynStatus` | INTEGER, überall 1; in der MIB **schreibbar**, wird nie geschrieben |
 
+- **Reihenfolge (Nachtrag 1.57.1, verifiziert am echten Switch 2026-12-05):** Der Switch gibt die Zeilen der Spalte `.3` **nicht** in lexikografisch aufsteigender OID-Reihenfolge aus. Ein echter Walk vom 2026-12-01 hat 78 Zeilen, keine doppelt, und erreicht das Spaltenende, springt aber rund 40-mal zurück, das erste Mal schon zwischen Zeile 2 und 3. GETNEXT/GETBULK ab der zuletzt gelieferten OID liefert die nächste Zeile in der internen Reihenfolge des Switches. 1.57.0 hat jeden Rücksprung als „kommt nicht voran“ gewertet, deshalb stand der Block `fdb` dauerhaft auf `failed`. Seit 1.57.1 zählt eine Zeile als Fortschritt, wenn ihre OID in dieser Runde noch nicht gelesen wurde; eine schon gelesene OID beendet die Runde ohne Ergebnis (`last_failure: "not_advancing"`); das Spaltenende ist die erste OID außerhalb der Spalte oder `endOfMibView`, egal an welcher Stelle der OID-Ordnung. Simulator: Varianten `unordered` und `unordered_loop`.
 - Keine Spalte `.6`: GETNEXT auf `<Basis>.6` liefert `1.3.6.1.4.1.11863.1.1.3.3.1.1.1.1.1.1`, also den nächsten Zweig.
 - Unter `.2.3` gibt es laut Rohdaten vom 2026-12-01 nur Aging und diese Tabelle (keine statische Tabelle mit Einträgen).
 - Gebraucht wird **nur Spalte `.3`**: MAC und VLAN stehen im Index. **entschieden (Planer)**
@@ -247,6 +249,10 @@ Alles additiv; kein Feld aus 7.3–7.11 ändert seine Bedeutung.
     "pages": int | None,
     "per_port": {str(if_index): int} | None,  # MACs je Port (Schlüssel als Text, JSON)
     "busiest_if_index": int | None,           # nur Hinweis, nie Uplink
+    # 1.57.1, additiv: Grund des letzten Fehlschlags, Text ohne MAC; None bis zum ersten Fehlschlag,
+    # bleibt nach einer späteren gültigen Runde stehen (es ist der *letzte* Fehlschlag)
+    "last_failure": "not_advancing" | "timeout" | "snmp_error" | "bad_page" | "unexpected"
+                    | "too_large" | "too_slow" | None,
 }
 # coordinator.fdb_table() -> Mapping[str, int] | None   (mac -> ifIndex; None = keine gültige Runde)
 ```

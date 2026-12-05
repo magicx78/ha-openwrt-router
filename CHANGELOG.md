@@ -4,6 +4,31 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.57.1] - 2026-12-05
+
+### Fixed
+
+- **Automatische Port-Belegung scheiterte am echten TL-SG3424 bei jeder Runde.** Der Block
+  `fdb` der Diagnose stand dauerhaft auf `status: failed`, `polled_at: null`. Ursache: Der
+  Switch gibt die Port-Spalte seiner MAC-Tabelle nicht in aufsteigender OID-Reihenfolge aus
+  (78 Zeilen, rund 40 Rücksprünge, der erste schon zwischen Zeile 2 und 3); 1.57.0 wertete
+  jeden Rücksprung als „kommt nicht voran“. Jetzt ist die Reihenfolge egal: Eine Zeile zählt,
+  wenn ihre OID in dieser Runde noch nicht gelesen wurde (Menge der gelesenen OIDs je Runde
+  über alle Seiten, nicht in `coordinator.data`, ohne repr). Eine schon gelesene OID
+  (Wiederholung oder Schleife des Switches) beendet die Runde ohne Ergebnis: Status `failed`,
+  Rückzug, kein Absturzverdacht, die letzte gültige Runde bleibt für ihre Haltezeit. Das
+  Spaltenende ist die erste OID außerhalb der Spalte oder `endOfMibView`, unabhängig von der
+  Reihenfolge. Der Cursor liegt immer in der Port-Spalte. Alle Grenzen bleiben: nur
+  GET/GETBULK, eine Spalte, max-repetitions ≤ 10, ≤ 32 Objekte je Seite, 0,1 s Pause,
+  ≤ 8 Seiten und ≤ 600 s je Runde.
+- **Diagnose:** Der Block `fdb` hat das neue Feld `last_failure` mit dem Grund des letzten
+  Fehlschlags als Text ohne MAC (`not_advancing`, `timeout`, `snmp_error`, `bad_page`,
+  `unexpected`, `too_large`, `too_slow`; `null` bis zum ersten Fehlschlag). Additiv, Vertrag
+  7.12 ergänzt.
+- **Tests:** Simulator-Varianten `unordered` (die gemessene Tabelle in fester, nicht
+  sortierter Reihenfolge, nur Ersatz-MACs `02:…`) und `unordered_loop` (eine OID kommt wieder).
+- **Nicht geprüft:** am echten Switch in einer echten Home-Assistant-Instanz.
+
 ## [1.57.0] - 2026-12-04
 
 ### Added

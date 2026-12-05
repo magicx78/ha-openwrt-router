@@ -56,6 +56,19 @@ Variants:
 ``backwards``
     Normal data, but inside the ifTable / ifXTable the successor of row 5 is
     row 2 again: a walk that does not advance, inside its subtree.
+``unordered`` (added in 1.57.1)
+    The data of ``tl_sg3424_measured``, but GETNEXT / GETBULK walk the MAC
+    table's port column in a fixed order that is NOT the lexicographic OID
+    order, like the real TL-SG3424 (raw walk of 2026-12-01: 78 rows, no
+    duplicate, the end of the column is reached, about 40 steps back, the
+    first one between rows 2 and 3). Resuming from the last OID read goes on
+    in that order. The order is a CRC-32 bucket order of the index
+    (``fdb_walk_order``): 40 steps back, the first between rows 2 and 3.
+    After the last row of that order comes the first object past the column.
+``unordered_loop`` (added in 1.57.1)
+    Like ``unordered``, but the successor of row ``UNORDERED_LOOP_FROM`` (40,
+    on the second page) is row ``UNORDERED_LOOP_TO`` (5, on the first page)
+    again: a real loop; a walk sees an OID a second time.
 
 Every variant with ifXTable has in-broadcast/-multicast packet counters
 (MODELLED values except in ``tl_sg3424_measured``); only
@@ -74,6 +87,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import zlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -96,7 +110,15 @@ VARIANTS = (
     "garbage",
     "loop",
     "backwards",
+    "unordered",
+    "unordered_loop",
 )
+# Variants with the data of tl_sg3424_measured (1.57.1: the unordered ones).
+MEASURED_VARIANTS = ("tl_sg3424_measured", "unordered", "unordered_loop")
+UNORDERED_VARIANTS = ("unordered", "unordered_loop")
+UNORDERED_SALT = 50  # picks the order; pinned by test_switch_fdb_unordered_v1571
+UNORDERED_LOOP_FROM = 40  # 0-based positions in the walk order
+UNORDERED_LOOP_TO = 5
 
 GARBAGE_MODES = (
     "malformed",  # bytes that are no BER at all
@@ -209,6 +231,23 @@ def put_fdb_rows(
         table[_oid_tuple(f"{FDB_ENTRY}.5.{index}")] = v2c.Integer(1)
 
 
+def fdb_walk_order(oids: list[tuple[int, ...]]) -> list[tuple[int, ...]]:
+    """Rows of the port column in the order of the ``unordered`` variants.
+
+    A fixed bucket order (CRC-32 of the 7-part index and a salt), not the
+    lexicographic one; the same on every Python version.
+    """
+    size = len(_oid_tuple(FDB_PORT_COLUMN))
+
+    def bucket(oid: tuple[int, ...]) -> tuple[int, tuple[int, ...]]:
+        index = oid[size:]
+        raw = bytes(min(part, 255) for part in index[:6])
+        raw += (index[6] if len(index) > 6 else 0).to_bytes(2, "big")
+        return zlib.crc32(raw + bytes([UNORDERED_SALT])), oid
+
+    return sorted(oids, key=bucket)
+
+
 def snmp_value(kind: str, value: Any) -> Any:
     """A pysnmp value from a fixture pair [kind, value]."""
     return _KINDS[kind](value)
@@ -235,12 +274,12 @@ def build_oid_table(
     put(f"{SYS}.4.0", v2c.OctetString(b"www.tp-link.com"))
     put(f"{SYS}.5.0", v2c.OctetString(b"TL-SG3424"))
     put(f"{SYS}.6.0", v2c.OctetString(b"SHENZHEN"))
-    count = 27 if variant == "tl_sg3424_measured" else interfaces
+    count = 27 if variant in MEASURED_VARIANTS else interfaces
     put(IF_NUMBER, v2c.Integer(count))
 
     # (ifIndex, name, ifType, up, ifSpeed bit/s, ifHighSpeed Mbit/s)
     rows: list[tuple[int, str, int, bool, int, int]] = []
-    if variant == "tl_sg3424_measured":
+    if variant in MEASURED_VARIANTS:
         for idx in range(1, 25):
             mbps = MEASURED_UP_SPEEDS.get(idx, 0)
             rows.append(
@@ -258,7 +297,7 @@ def build_oid_table(
                 name, if_type = "Vlan-interface1", 136
             rows.append((idx, name, if_type, idx in UP_PORTS, 0, 0))
 
-    measured = variant == "tl_sg3424_measured"
+    measured = variant in MEASURED_VARIANTS
     for idx, name, if_type, up, if_speed, high_speed in rows:
         hc_in = 5_000_000_000 + idx * 1_234_567 if up else idx
         hc_out = 7_000_000_000 + idx * 7_654_321 if up else 2 * idx
@@ -367,6 +406,7 @@ class SimulatedSwitch:
             raise ValueError(f"unknown variant {self.variant!r}")
         self.table = build_oid_table(self.variant, self.interfaces, self.hc_missing)
         self._keys = list(self.table)
+        self._reorder()
         self._proto: _AgentProtocol | None = None
         self._other: asyncio.DatagramTransport | None = None
         self._pending: set[asyncio.TimerHandle] = set()
@@ -409,16 +449,62 @@ class SimulatedSwitch:
         self.table[key] = value
         self.table = dict(sorted(self.table.items()))
         self._keys = list(self.table)
+        self._reorder()
 
     def remove(self, oid: str | tuple[int, ...]) -> None:
         """Drop one object if present. Added in the fix round of PR #95."""
         key = _oid_tuple(oid) if isinstance(oid, str) else tuple(oid)
         self.table.pop(key, None)
         self._keys = list(self.table)
+        self._reorder()
 
     def answered_varbinds(self) -> int:
         """Total number of varbinds the kit put into answers."""
         return sum(req.answer_varbinds for req in self.requests)
+
+    def fdb_walk(self) -> list[tuple[int, ...]]:
+        """Rows of the port column in the order this kit walks them."""
+        return list(self._fdb_order)
+
+    def _reorder(self) -> None:
+        base = _oid_tuple(FDB_PORT_COLUMN)
+        column = [
+            k for k in self._keys if len(k) > len(base) and k[: len(base)] == base
+        ]
+        if self.variant in UNORDERED_VARIANTS:
+            self._fdb_order = fdb_walk_order(column)
+        else:
+            self._fdb_order = column
+        self._fdb_next: dict[tuple[int, ...], tuple[int, ...] | None] = {}
+        for i, oid in enumerate(self._fdb_order):
+            after = self._fdb_order[i + 1] if i + 1 < len(self._fdb_order) else None
+            self._fdb_next[oid] = after
+        if (
+            self.variant == "unordered_loop"
+            and len(self._fdb_order) > UNORDERED_LOOP_FROM
+        ):
+            self._fdb_next[self._fdb_order[UNORDERED_LOOP_FROM]] = self._fdb_order[
+                UNORDERED_LOOP_TO
+            ]
+
+    def _next_unordered(
+        self, oid: tuple[int, ...]
+    ) -> tuple[tuple[int, ...], Any] | None:
+        """Successor in the unordered port column; None: use the sorted walk."""
+        base = _oid_tuple(FDB_PORT_COLUMN)
+        if oid == base and self._fdb_order:
+            first = self._fdb_order[0]
+            return first, self.table[first]
+        if oid not in self._fdb_next:
+            return None
+        after = self._fdb_next[oid]
+        if after is not None:
+            return after, self.table[after]
+        last = max(self._fdb_order)  # the first object past the column
+        for key in self._keys:
+            if key > last and key[: len(base)] != base:
+                return key, self.table[key]
+        return oid, rfc1905.endOfMibView
 
     # -- MIB access ----------------------------------------------------------
 
@@ -433,6 +519,10 @@ class SimulatedSwitch:
     def _next(self, oid: tuple[int, ...]) -> tuple[tuple[int, ...], Any]:
         if self.variant == "loop":
             return oid, v2c.Integer(1)
+        if self.variant in UNORDERED_VARIANTS:
+            found = self._next_unordered(oid)
+            if found is not None:
+                return found
         table_prefixes = (_oid_tuple(IF_ENTRY), _oid_tuple(IFX_ENTRY))
         if self.variant == "backwards" and oid[:-2] in table_prefixes and oid[-1] == 5:
             back = oid[:-1] + (2,)

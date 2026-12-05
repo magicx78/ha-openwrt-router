@@ -166,11 +166,11 @@ def failing_pages(
 ) -> Any:
     original = coord.client.async_read_fdb_page
 
-    async def page(cursor: str | None) -> Any:
+    async def page(cursor: str | None, seen: Any = frozenset()) -> Any:
         calls.append(cursor)
         if len(calls) > after:
             raise SnmpTimeoutError("no answer")
-        return await original(cursor)
+        return await original(cursor, seen=seen)
 
     coord.client.async_read_fdb_page = page  # type: ignore[method-assign]
     return original
@@ -349,7 +349,7 @@ async def test_page_deadline_and_the_45_s_rule(monkeypatch: pytest.MonkeyPatch) 
             await refresh(coord)
             advance(kit, clock, 30)
 
-        async def hang(cursor: str | None) -> Any:
+        async def hang(cursor: str | None, seen: Any = frozenset()) -> Any:
             await asyncio.sleep(5)
 
         original = coord.client.async_read_fdb_page
