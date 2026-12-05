@@ -1558,6 +1558,7 @@ def test_fdb_block_off_without_private_profile() -> None:
         "pages": None,
         "per_port": None,
         "busiest_if_index": None,
+        "last_failure": None,
     }
     assert model.fdb_table(0.0) is None
 
