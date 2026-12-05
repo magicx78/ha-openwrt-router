@@ -4,6 +4,22 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Panel wechselte auf großen Handys nicht in die Handy-Ansicht.** Die Tab-Leiste unten
+  und das einspaltige Layout griffen erst bis 420 px Breite. Handys mit 428–430 px
+  (iPhone Plus/Pro Max) bekamen die Desktop-Seitenleiste, die Seite lief seitlich über und
+  die Switch-Karte war abgeschnitten. Alle Handy-Regeln gelten jetzt bis 480 px.
+- **Switch-Karte zeigte keine Port-Belegung.** Die MAC-Tabelle war gültig, aber Geräte am
+  Kabel werden nie Client-Knoten (Clients sind WLAN-Stationen), deshalb stand an jedem
+  Endgeräte-Port nur eine Zahl im Tooltip. Ports tragen jetzt `devices`: Endgeräte hinter
+  dem Port mit Name und IP aus DHCP-Leases und ARP-Tabellen der Flotte, nie mit MAC
+  (höchstens 64 je Port, benannte zuerst). Die Karte zeigt darunter die Liste
+  „Port-Belegung“ (Uplink, Router, Geräte, Anzahl unbenannter MACs). Ein Tipp auf die
+  Port-Nummer wählt den Port wie auf der Frontplatte. Additiv zu Vertrag 7.12; ohne
+  MAC-Tabelle fehlt das Feld.
+- **Nicht geprüft:** auf einem echten Handy und in der Companion-App.
+
 ## [1.57.1] - 2026-12-05
 
 ### Fixed

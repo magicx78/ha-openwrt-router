@@ -665,6 +665,7 @@ Output additions (only with a `fdb` mapping):
 
 - switch node `attributes.uplink_if_index: int | None`, `attributes.uplink_provenance: "observed" | "configured" | None`, `attributes.fdb_status` (from `snapshot["fdb"]["status"]`, `None` without the block), `attributes.hints: list[{"reason", ...}]` (sorted, no MAC);
 - every port: `uplink: bool`, `clients: list[str]` (sorted node ids), `unknown_mac_count: int | None` (`None` on the uplink), `routers_observed: list[str]`;
+- every port (1.57.2): `devices: list[{"name": str | None, "ip": str | None, "client"?: str}]`: the end devices of `clients` and `unknown_mac_count` that the fleet's DHCP leases or ARP tables name (name and/or IP, `client` = node id when it is a client node). Never a MAC; named first, then by name, then by IP; at most 64 per port; `[]` on the uplink. `build_switch_topology` takes the names as `device_names: Mapping[mac, {"name", "ip"}]` (from `topology_mesh._switch_device_names`); without it every list is empty;
 - gateway → switch edge: `switch_port_provenance: "observed" | "configured" | None`; when nothing is entered and the uplink is measured, its `switch_port` is the measured uplink;
 - switch → router edge with method `switch_fdb`, provenance `observed`, optional `configured_matches: true`.
 

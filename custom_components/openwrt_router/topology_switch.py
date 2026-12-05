@@ -29,7 +29,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,6 +65,8 @@ CONFLICT_FDB_AT_UPLINK = "fdb_seen_at_uplink"
 HINT_UPLINK_AMBIGUOUS = "uplink_ambiguous"
 HINT_ROUTER_AMBIGUOUS = "router_ambiguous"
 HINT_SHARED_PORT = "shared_port"
+# 1.57.2: at most this many named end devices per switch port in the snapshot
+MAX_PORT_DEVICES = 64
 
 INFERENCE_REASON = "behind_managed_switch"
 NODE_ID_PREFIX = "switch:managed:"
@@ -517,6 +519,8 @@ class _Measured:
     edges: dict[str, int]  # routers that get a measured port edge
     clients: dict[int, list[str]]
     unknown: dict[int, int | None]
+    # 1.57.2: end devices per judged port with a name or IP (DHCP lease, ARP)
+    devices: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
 
 
 def _router_mac_sets(
@@ -534,6 +538,27 @@ def _router_mac_sets(
             macs.update(m for v in extra if (m := _mac(v)))
         out[rid] = frozenset(macs)
     return out
+
+
+def _device_names(raw: Any) -> dict[str, tuple[str | None, str | None]]:
+    """MAC -> (name, ip) of the naming input (1.57.2); odd rows are dropped."""
+    out: dict[str, tuple[str | None, str | None]] = {}
+    for key, value in sorted(_mapping(raw).items(), key=lambda kv: str(kv[0])):
+        mac = _mac(key)
+        info = _mapping(value)
+        name, ip = _str(info.get("name")), _str(info.get("ip"))
+        if mac is None or (name is None and ip is None) or mac in out:
+            continue
+        out[mac] = (name, ip)
+    return out
+
+
+def _ip_sort_key(ip: str | None) -> tuple[int, ...]:
+    """Numeric order for IPv4 text; anything else after it."""
+    parts = (ip or "").split(".")
+    if len(parts) == 4 and all(p.isdigit() for p in parts):
+        return (0, *(int(p) for p in parts))
+    return (1,)
 
 
 def _client_parents(raw: Any) -> dict[str, tuple[str, str | None]]:
@@ -656,6 +681,7 @@ def _measured_clients(
     gw: str | None,
     all_router_macs: frozenset[str],
     clients: Mapping[str, tuple[str, str | None]],
+    names: Mapping[str, tuple[str | None, str | None]],
 ) -> None:
     """Known end devices and unknown MAC counts per port (6.5, second part)."""
     table = sw.fdb or {}
@@ -678,15 +704,33 @@ def _measured_clients(
         if meas.unknown.get(idx) is None or mac in all_router_macs or mac in sw.macs:
             continue
         known = clients.get(mac)
+        cid: str | None = None
         if known is None:
             meas.unknown[idx] = (meas.unknown[idx] or 0) + 1
+        else:
+            cid, parent = known
+            if parent is not None and parent in owners.get(idx, ()):
+                continue  # a client of the router on this port
+            meas.clients[idx].append(cid)
+        name, ip = names.get(mac, (None, None))
+        if name is None and ip is None:
             continue
-        cid, parent = known
-        if parent is not None and parent in owners.get(idx, ()):
-            continue  # a client of the router on this port
-        meas.clients[idx].append(cid)
+        # never the MAC itself: the switch node adds no MAC (contract 7.12)
+        device: dict[str, Any] = {"name": name, "ip": ip}
+        if cid is not None:
+            device["client"] = cid
+        meas.devices.setdefault(idx, []).append(device)
     for ids in meas.clients.values():
         ids.sort()
+    for found in meas.devices.values():
+        found.sort(
+            key=lambda d: (
+                d["name"] is None,
+                str(d["name"] or "").casefold(),
+                _ip_sort_key(d["ip"]),
+            )
+        )
+        del found[MAX_PORT_DEVICES:]
 
 
 def _measure_all(
@@ -697,12 +741,14 @@ def _measure_all(
     client_parents_raw: Any,
     uplinks: Mapping[str, Sequence[Mapping[str, Any]]],
     configured_anywhere: set[str],
+    device_names_raw: Any = None,
 ) -> dict[str, _Measured]:
     if all(sw.fdb is None for sw in parsed):
         return {}
     router_macs = _router_mac_sets(routers, router_macs_raw)
     all_router_macs = frozenset(m for macs in router_macs.values() for m in macs)
     clients = _client_parents(client_parents_raw)
+    names = _device_names(device_names_raw)
     out: dict[str, _Measured] = {}
     for sw in parsed:
         meas = _measure(sw, gw, router_macs)
@@ -722,7 +768,7 @@ def _measure_all(
         if meas is None:
             continue
         _measured_edges(sw, meas, gw, uplinks, configured_anywhere)
-        _measured_clients(sw, meas, gw, all_router_macs, clients)
+        _measured_clients(sw, meas, gw, all_router_macs, clients, names)
     return out
 
 
@@ -741,6 +787,7 @@ def build_switch_topology(
     switches: Sequence[Any],
     router_macs: Mapping[str, Any] | None = None,
     client_parents: Mapping[str, Any] | None = None,
+    device_names: Mapping[str, Any] | None = None,
 ) -> SwitchTopologyResult:
     """Add managed switch nodes and their edges to a mesh snapshot.
 
@@ -758,7 +805,10 @@ def build_switch_topology(
     - 1.57.0: with a switch item's ``fdb`` (contract 7.12) the uplink port,
       routers measured behind a port (method ``switch_fdb``) and known end
       devices per port are added; ``router_macs`` (router id -> MACs) and
-      ``client_parents`` (``client:<mac>`` -> router id) feed that step.
+      ``client_parents`` (``client:<mac>`` -> router id) feed that step;
+    - 1.57.2: ``device_names`` (MAC -> ``{"name", "ip"}``, from the fleet's
+      DHCP leases and ARP tables) names the end devices of a judged port in
+      ``devices``, so the switch card can show which device sits where.
     """
     node_list = list(nodes) if isinstance(nodes, (list, tuple)) else []
     edge_list = list(edges) if isinstance(edges, (list, tuple)) else []
@@ -811,7 +861,14 @@ def build_switch_topology(
     new_edges: dict[str, dict[str, Any]] = {}
     configured_anywhere = {rid for sw in parsed for rid in sw.port_map}
     measured = _measure_all(
-        parsed, gw, routers, router_macs, client_parents, uplinks, configured_anywhere
+        parsed,
+        gw,
+        routers,
+        router_macs,
+        client_parents,
+        uplinks,
+        configured_anywhere,
+        device_names,
     )
     measured_anywhere = {rid for m in measured.values() for rid in m.edges}
 
@@ -1132,6 +1189,7 @@ def _node(
             port["clients"] = list(meas.clients.get(idx, []))
             port["unknown_mac_count"] = meas.unknown.get(idx)
             port["routers_observed"] = sorted(observed_on.get(idx, []))
+            port["devices"] = [dict(d) for d in meas.devices.get(idx, [])]
     uplink = None
     if anchor is not None:
         switch_port = sw.port_map.get(gw) if gw else None

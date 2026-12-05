@@ -16,6 +16,7 @@ import type {
   SwitchConflict,
   SwitchNode,
   SwitchPort,
+  SwitchPortDevice,
   SwitchProvenance,
   SwitchUplink,
 } from '../types';
@@ -90,8 +91,25 @@ function adaptPort(raw: unknown, reachable: boolean): SwitchPort | null {
     port.clients = ids(p.clients);
     const unknown = p.unknown_mac_count;
     port.unknownMacCount = typeof unknown === 'number' && Number.isInteger(unknown) && unknown >= 0 ? unknown : null;
+    port.devices = adaptDevices(p.devices);
   }
   return port;
+}
+
+/** 1.57.2: `devices` of a port; entries without name and IP are dropped. */
+function adaptDevices(raw: unknown): SwitchPortDevice[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SwitchPortDevice[] = [];
+  for (const d of raw) {
+    if (!d || typeof d !== 'object') continue;
+    const r = d as Record<string, unknown>;
+    const device: SwitchPortDevice = { name: str(r.name), ip: str(r.ip) };
+    if (device.name == null && device.ip == null) continue;
+    const client = str(r.client);
+    if (client) device.client = client;
+    out.push(device);
+  }
+  return out;
 }
 
 /** Sorted non-empty strings of a list; anything else → []. */
@@ -296,10 +314,70 @@ export function fdbPortTexts(port: SwitchPort, routerName: (id: string) => strin
   const out: string[] = [];
   const observed = port.routersObserved ?? [];
   if (observed.length > 0) out.push(`gemessen: Router ${observed.map(routerName).join(', ')}`);
-  const clients = port.clients?.length ?? 0;
-  if (clients > 0) out.push(`Geräte: ${clients}`);
-  if (port.unknownMacCount != null && port.unknownMacCount > 0) out.push(`weitere MACs: ${port.unknownMacCount}`);
+  const { named, otherClients, otherMacs } = portDeviceParts(port);
+  if (named.length > 0) out.push(`Geräte: ${named.join(', ')}`);
+  if (otherClients > 0) out.push(named.length > 0 ? `weitere Geräte: ${otherClients}` : `Geräte: ${otherClients}`);
+  if (otherMacs > 0) out.push(`weitere MACs: ${otherMacs}`);
   return out;
+}
+
+/** "nas (192.0.2.20)", "nas" or "192.0.2.9" for one end device. */
+export function deviceLabel(d: SwitchPortDevice): string {
+  if (d.name && d.ip) return `${d.name} (${d.ip})`;
+  return d.name ?? d.ip ?? '?';
+}
+
+/**
+ * Named devices of a port and what is left over (1.57.2): `devices` is a
+ * part of `clients` (with `client`) plus the unknown MACs (without), so the
+ * rest are known clients without a lease name and MACs nobody names.
+ */
+export function portDeviceParts(port: SwitchPort): { named: string[]; otherClients: number; otherMacs: number } {
+  const devices = port.devices ?? [];
+  const namedClients = new Set(devices.map(d => d.client).filter((c): c is string => !!c));
+  const otherClients = (port.clients ?? []).filter(c => !namedClients.has(c)).length;
+  const namedUnknown = devices.filter(d => !d.client).length;
+  const otherMacs = Math.max(0, (port.unknownMacCount ?? 0) - namedUnknown);
+  return { named: devices.map(deviceLabel), otherClients, otherMacs };
+}
+
+/** One row of the visible port list under the switch face (1.57.2). */
+export interface PortAssignment {
+  ifIndex: number;
+  port: number;
+  uplink: boolean;
+  /** Words for the row: routers, named devices, counts. */
+  items: string[];
+}
+
+/**
+ * What sits on which port, for the always visible list under the face
+ * (1.57.2: the face only carried it in tooltips, which phones lack). Lists
+ * the uplink and every port with a router (entered or measured), a named
+ * device or a count; empty ports are left out. Port order.
+ */
+export function portAssignments(
+  sw: SwitchNode,
+  gatewayId: string,
+  routerName: (id: string) => string,
+): PortAssignment[] {
+  const rows: PortAssignment[] = [];
+  for (const p of sw.ports ?? []) {
+    const uplink = p.uplink === true || sw.uplink?.switchPort === p.ifIndex || p.routers.includes(gatewayId);
+    const items: string[] = [];
+    const entered = p.routers.filter(r => r !== gatewayId);
+    const observed = (p.routersObserved ?? []).filter(r => r !== gatewayId && !entered.includes(r));
+    if (entered.length > 0) items.push(`Router ${entered.map(routerName).join(', ')} (eingetragen)`);
+    if (observed.length > 0) items.push(`Router ${observed.map(routerName).join(', ')} (gemessen)`);
+    if (!uplink) {
+      const { named, otherClients, otherMacs } = portDeviceParts(p);
+      items.push(...named);
+      if (otherClients > 0) items.push(`${otherClients} ${otherClients === 1 ? 'Gerät' : 'Geräte'} ohne Namen`);
+      if (otherMacs > 0) items.push(`${otherMacs} ${otherMacs === 1 ? 'MAC' : 'MACs'} ohne Namen`);
+    }
+    if (uplink || items.length > 0) rows.push({ ifIndex: p.ifIndex, port: portNumber(p), uplink, items });
+  }
+  return rows;
 }
 
 // ── Provenance, uplink and conflict texts ───────────────────────────────────

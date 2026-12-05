@@ -1107,10 +1107,13 @@
   .status-bar__stats { display: none; }  /* hide on tablet, keep filters + search */
 }
 
-/* Mobile ≤ 420px: the sidebar becomes a tab bar under the main column (in
+/* Mobile ≤ 480px: the sidebar becomes a tab bar under the main column (in
    flow, never position: fixed — see .global-footer), icons only, so every
-   view including Diagnose stays reachable. */
-@media (max-width: 420px) {
+   view including Diagnose stays reachable. 1.57.2: was 420 px, which left
+   phones of 428–440 px (iPhone Plus/Pro Max, several Android sizes) in the
+   desktop layout with a side bar and a cut-off switch card. Every phone
+   block below uses the same 480 px. */
+@media (max-width: 480px) {
   .topo-app { flex-direction: column-reverse; }
   .topo-main { min-height: 0; }
   .topo-sidebar, .topo-sidebar.open {
@@ -1168,11 +1171,11 @@
 
 .detail-panel__handle { display: none; }
 
-/* Phone tab bar (≤ 420 px): the drawer lives in .topo-main, which ends at the
+/* Phone tab bar (≤ 480 px): the drawer lives in .topo-main, which ends at the
    top of the bar, so the open sheet already sits above the bar. Closed, it
    also moves past the bar's height, fully below the panel; the dimmer stops
    at the sheet. */
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .detail-panel:not(.open) { transform: translateY(calc(100% + var(--statusbar-h))); }
   .topo-app:has(.detail-panel.open)::after { bottom: calc(72vh + var(--statusbar-h)); }
 }
@@ -3582,6 +3585,51 @@
   overflow-wrap: anywhere;
 }
 .switch-card__conflicts { margin: 3px 0 0; padding-left: 14px; color: var(--x-high); }
+/* 1.57.2: port assignment, always visible under the face (no tooltip needed) */
+.switch-card__assign { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.switch-card__assign-title {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.switch-card__assign-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+.sw-assign {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-primary);
+  min-width: 0;
+}
+.sw-assign__port {
+  flex: 0 0 auto;
+  min-width: 26px;
+  min-height: 22px;
+  padding: 0 4px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-primary);
+  background: rgba(var(--rgb-teal), 0.06);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.sw-assign__port:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.sw-assign--uplink .sw-assign__port { border-color: var(--teal); }
+.sw-assign--selected .sw-assign__port { background: rgba(var(--rgb-teal), 0.2); border-color: var(--teal); }
+.sw-assign__text { min-width: 0; overflow-wrap: anywhere; }
 /* 1.57.0: hints of the MAC table evaluation (no contradiction, no motion) */
 .switch-card__hints {
   margin: 0;
@@ -3679,7 +3727,7 @@
 @media (prefers-reduced-motion: reduce) {
   .sw-port__led--active { animation: none; }
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .switch-card { padding: 6px 8px; }
   .sw-port--block { margin-left: 4px; }
 }
@@ -4241,7 +4289,7 @@ button.diag-table__row:hover { background: var(--surface-hover); }
   .ent-tab { min-height: 40px; }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .ent.topo-view { padding: 12px 10px; }
   /* More items than fit (10 x 40 px > narrow phones): the bar scrolls and
      shows a shadow on the side that has more items (pure CSS scroll shadows). */
