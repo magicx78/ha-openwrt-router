@@ -4,6 +4,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.57.0] - 2026-12-04
+
+### Added
+
 **Automatische Port-Belegung des verwalteten Switches (TL-SG3424).** Plan:
 `docs/plans/2026-12-04-switch-port-assignment.md`, Vertrag 7.12. Nur lesend, keine neue
 Entität, keine neuen Router-Aufrufe.
