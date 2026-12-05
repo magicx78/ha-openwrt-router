@@ -19,7 +19,10 @@ import {
   PROVENANCE_TEXT,
   adaptConflicts,
   conflictText,
+  deviceLabel,
   fdbPortTexts,
+  portAssignments,
+  portDeviceParts,
   hintText,
   provenanceText,
   edgeProvenance,
@@ -250,9 +253,57 @@ test('fdb_direct: AP1 confirmed, AP2 measured on port 4, devices listed at their
   assert.match(out, />PORT 4 · gemessen</);
   const c = card(d, generic(sw));
   assert.match(c, /aria-label="Port 4 · Link[^"]*gemessen: Router [^"]+"/);
-  assert.match(c, /aria-label="Port 3 · Link[^"]*Geräte: 1 · weitere MACs: 2"/);
+  // 1.57.2: the wired NAS (DHCP lease) and the phone by name, one MAC left.
+  assert.match(c, /aria-label="Port 3 · Link[^"]*Geräte: nas \(192\.0\.2\.50\), phone \(192\.0\.2\.51\) · weitere MACs: 1"/);
   assert.match(c, /aria-label="Port 1 · Link[^"]*Uplink \(Richtung Gateway\)/);
   assert.doesNotMatch(c, /switch-card__hints/, 'nothing to hint');
+});
+
+test('port assignment (1.57.2): devices by name, rest counted, uplink first', () => {
+  const d = adapt('fdb_direct');
+  const sw = managed(d);
+  const ports = new Map(sw.ports.map(p => [p.ifIndex, p]));
+  assert.deepEqual(ports.get(3).devices, [
+    { name: 'nas', ip: '192.0.2.50' },
+    { name: 'phone', ip: '192.0.2.51', client: 'client:02:00:00:00:aa:01' },
+  ]);
+  assert.deepEqual(ports.get(1).devices, []);
+  assert.deepEqual(portDeviceParts(ports.get(3)), {
+    named: ['nas (192.0.2.50)', 'phone (192.0.2.51)'], otherClients: 0, otherMacs: 1,
+  });
+  const name = id => (id === d.gateway.id ? d.gateway.name : ap(d, id)?.name ?? id);
+  const rows = portAssignments(sw, d.gateway.id, name);
+  assert.deepEqual(rows.map(r => r.port), [1, 2, 3, 4], 'empty ports are left out');
+  assert.equal(rows[0].uplink, true);
+  assert.deepEqual(rows[0].items, []);
+  assert.match(rows[1].items[0], /^Router .+ \(eingetragen\)$/);
+  assert.deepEqual(rows[2].items, ['nas (192.0.2.50)', 'phone (192.0.2.51)', '1 MAC ohne Namen']);
+  assert.match(rows[3].items[0], /^Router .+ \(gemessen\)$/);
+  const c = card(d, sw);
+  assert.match(c, /Port-Belegung/);
+  assert.match(c, /class="sw-assign sw-assign--uplink"/);
+  assert.match(c, />nas \(192\.0\.2\.50\) · phone \(192\.0\.2\.51\) · 1 MAC ohne Namen</);
+  assert.match(c, />Uplink \(Richtung Gateway\)</);
+});
+
+test('port assignment: labels, odd rows and older snapshots', () => {
+  assert.equal(deviceLabel({ name: 'nas', ip: '10.0.0.2' }), 'nas (10.0.0.2)');
+  assert.equal(deviceLabel({ name: 'nas', ip: null }), 'nas');
+  assert.equal(deviceLabel({ name: null, ip: '10.0.0.9' }), '10.0.0.9');
+  const raw = structuredClone(F.fdb_direct);
+  const node = raw.nodes.find(n => n.managed);
+  const p3 = node.attributes.ports.find(p => p.if_index === 3);
+  p3.devices = [{ name: '', ip: null }, 'x', { name: 'tv', ip: 7 }, null];
+  const sw = M.adaptSnapshot(raw).switchNodes.find(s => s.managed);
+  assert.deepEqual(sw.ports.find(p => p.ifIndex === 3).devices, [{ name: 'tv', ip: null }]);
+  // 1.57.0/1.57.1 snapshots have no `devices`: counts as before.
+  delete p3.devices;
+  const old = M.adaptSnapshot(raw).switchNodes.find(s => s.managed).ports.find(p => p.ifIndex === 3);
+  assert.deepEqual(fdbPortTexts(old, x => x), ['Geräte: 1', 'weitere MACs: 2']);
+  // No MAC table at all: only entered routers and the uplink are listed.
+  const anchored = managed(adapt('anchored'));
+  const rows = portAssignments(anchored, GW, x => x);
+  assert.ok(rows.every(r => r.uplink || r.items.every(t => t.includes('eingetragen'))));
 });
 
 test('fdb_uplink_only: the owner\'s case — no measured router line, guessed lines contradicted', () => {
@@ -639,4 +690,28 @@ test('phone width: a 24-port card fits 375 px minus the 16 px gutters, the face 
   // touch target: 22 px wide + 2 px gap = 24 px pitch (WCAG 2.5.8 spacing)
   assert.ok(port + gap >= 24);
   assert.ok(px(css('.sw-port'), 'min-height') >= 24);
+});
+
+test('phone layout (1.57.2): the tab bar starts at 480 px, so 430 px phones get it', () => {
+  // Every max-width block that turns the side bar into the phone tab bar.
+  const blocks = [...CSS.matchAll(/@media \(max-width: (\d+)px\) \{([\s\S]*?)\n\}/g)];
+  const phone = blocks.filter(([, , body]) => /\.topo-app \{ flex-direction: column-reverse; \}/.test(body));
+  assert.equal(phone.length, 1);
+  assert.equal(Number(phone[0][1]), 480);
+  // No phone rule is left on the old 420 px edge.
+  assert.doesNotMatch(CSS, /@media \(max-width: 420px\)/);
+});
+
+test('port assignment list: readable text, touch-sized port buttons, no motion', () => {
+  const surface = varOf(css('.node-card'), 'background');
+  for (const sel of ['.sw-assign', '.sw-assign__port']) {
+    const color = varOf(css(sel), 'color');
+    assert.ok(contrast(color, surface) >= 4.5, `${sel} ${color} on ${surface}`);
+  }
+  const title = varOf(css('.switch-card__assign-title'), 'color');
+  assert.ok(contrast(title, surface) >= 3, `title ${title}`);
+  assert.match(css('.sw-assign__port'), /min-height: 22px/);
+  for (const sel of ['.sw-assign', '.sw-assign__port', '.switch-card__assign-list']) {
+    assert.doesNotMatch(css(sel), /animation|transition/, sel);
+  }
 });

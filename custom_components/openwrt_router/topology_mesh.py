@@ -1412,6 +1412,34 @@ def _switch_inputs(
     return inputs
 
 
+def _switch_device_names(
+    leases: Mapping[str, Mapping[str, Any]], arp: Mapping[str, str]
+) -> dict[str, dict[str, str | None]]:
+    """MAC -> ``{"name", "ip"}`` for the switch port devices (1.57.2).
+
+    Naming source only: the DHCP lease gives hostname and IP, the ARP table
+    the IP of a static device. A lease hostname of ``*`` (dnsmasq: none) is
+    no name. MAC keys are passed on as given; ``topology_switch`` normalises.
+    """
+    out: dict[str, dict[str, str | None]] = {}
+    for mac, lease in leases.items():
+        if not isinstance(mac, str) or not isinstance(lease, Mapping):
+            continue
+        name = str(lease.get("hostname") or "").strip()
+        ip = str(lease.get("ip") or "").strip()
+        out[mac.lower()] = {
+            "name": name if name and name != "*" else None,
+            "ip": ip or None,
+        }
+    for mac, ip in arp.items():
+        if not isinstance(mac, str) or not isinstance(ip, str) or not ip.strip():
+            continue
+        entry = out.setdefault(mac.lower(), {"name": None, "ip": None})
+        if entry["ip"] is None:
+            entry["ip"] = ip.strip()
+    return out
+
+
 def _switch_client_parents(
     nodes: list[dict[str, Any]],
     edges: list[dict[str, Any]],
@@ -1844,6 +1872,7 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
         # valid MAC table round; without one nothing new is computed.
         fdb_router_macs: dict[str, frozenset[str]] | None = None
         fdb_client_parents: dict[str, str | None] | None = None
+        fdb_device_names: dict[str, dict[str, str | None]] | None = None
         if any("fdb" in item for item in switch_inputs):
             fdb_router_macs = {
                 rid: frozenset(meta.get("macs") or ())
@@ -1855,6 +1884,9 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
                 all_clients,
                 {rid for rid, _hip, _data in router_data},
             )
+            # 1.57.2: names the wired end devices per switch port; wired
+            # devices never become client nodes (clients are WiFi stations).
+            fdb_device_names = _switch_device_names(fleet_leases, fleet_arp)
         result = build_switch_topology(
             all_nodes,
             all_edges,
@@ -1864,6 +1896,7 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
             switches=switch_inputs,
             router_macs=fdb_router_macs,
             client_parents=fdb_client_parents,
+            device_names=fdb_device_names,
         )
         all_nodes, all_edges = result.nodes, result.edges
         for item in switch_inputs:

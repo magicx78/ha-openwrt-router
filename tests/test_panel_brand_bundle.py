@@ -40,6 +40,8 @@ BUNDLE_VERSIONS = {
     "dd815e2576ce31bff762f27b0577648abdad9f381f88dfcc15a3926e23c603aa": "20261201-devsvg1",
     # 1.57.0: port assignment from the switch's MAC table (plan 2026-12-04 P6)
     "c7dd5be961e173e2e03cdbe2e83af69401b2bc610b72fb1e2fd80cc6146aebf2": "20261204-fdb1",
+    # 1.57.2: phone layout up to 480 px, port assignment list on the switch card
+    "82e578a6acbea9350b40e598521ce07f9869ab683a9f0f3b905792e34c5fe56b": "20261205-mobile-ports1",
 }
 
 CDN_HOSTS = (

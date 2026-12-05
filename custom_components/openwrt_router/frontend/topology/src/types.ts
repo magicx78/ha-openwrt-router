@@ -281,6 +281,15 @@ export interface SwitchPort {
   routersObserved?: string[]; // routers the MAC table places behind the port
   clients?: string[];        // known client node ids behind the port
   unknownMacCount?: number | null; // other MACs; null = not judged (uplink / unclear)
+  /** 1.57.2: end devices behind the port named from DHCP lease / ARP (no MAC). */
+  devices?: SwitchPortDevice[];
+}
+
+/** 1.57.2: one end device behind a switch port; `client` when it is a client node. */
+export interface SwitchPortDevice {
+  name: string | null;
+  ip: string | null;
+  client?: string;
 }
 
 /** The switch's connection towards the gateway; absent = "Anschluss unbekannt". */

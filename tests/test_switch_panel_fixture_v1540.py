@@ -287,6 +287,12 @@ def test_scenarios_cover_every_line_style_and_state() -> None:
     assert ports[3]["clients"] == [f"client:{kit.GW_WIFI_CLIENT}"]
     assert ports[3]["unknown_mac_count"] == 2
     assert ports[2]["clients"] == []  # AP1's own WiFi client
+    # 1.57.2: the wired NAS is named from the gateway's DHCP lease.
+    assert ports[3]["devices"] == [
+        {"name": "nas", "ip": "192.0.2.50"},
+        {"name": "phone", "ip": "192.0.2.51", "client": f"client:{kit.GW_WIFI_CLIENT}"},
+    ]
+    assert ports[1]["devices"] == []
     assert switch_node("fdb_direct")["attributes"]["fdb_status"] == "ok"
 
     assert not any(
