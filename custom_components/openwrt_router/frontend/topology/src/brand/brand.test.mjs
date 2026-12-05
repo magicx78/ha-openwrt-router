@@ -116,8 +116,12 @@ test('no hard-coded colour outside the token file and the theme layer', () => {
   assert.deepEqual(offenders, []);
 });
 
+// Set by Home Assistant itself (main.globals.ts, since 2025.6) and read with a
+// 0 px fallback: the device safe areas the panel container is padded by.
+const HOST_VARS = ['--safe-area-inset-top', '--safe-area-inset-bottom'];
+
 test('every CSS variable the panel reads is defined (theme, tokens, or set by the panel itself)', () => {
-  const defined = new Set(VARS.keys());
+  const defined = new Set([...VARS.keys(), ...HOST_VARS]);
   const used = new Map();
   for (const f of FILES) {
     if (!/\.(css|tsx?)$/.test(f) || f.endsWith('.test.mjs')) continue;

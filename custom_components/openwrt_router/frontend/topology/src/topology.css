@@ -20,12 +20,17 @@
 
   /* ── 3-zone layout ── */
   /* Exactly one viewport tall: the canvas and secondary views scroll inside,
-     the footer stays on screen even when the host gives no definite height. */
+     the footer stays on screen even when the host gives no definite height.
+     1.58.1: minus the device safe areas. Since 2026.8 Home Assistant pads the
+     custom-panel container with --safe-area-inset-top/-bottom (status bar,
+     notch, home indicator; Companion app). A full 100dvh then ran past the
+     screen by both insets and pushed the phone tab bar, the last row of the
+     panel, out of sight. Outside HA the variables are unset (0 px). */
   height: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  max-height: 100vh;
-  max-height: 100dvh;
+  min-height: calc(100vh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+  min-height: calc(100dvh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+  max-height: calc(100vh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: row;   /* sidebar | main */
   background: var(--bg);
@@ -1131,6 +1136,11 @@
   .ap-card       { width: clamp(148px, 90vw, 320px); }
   .client-strip  { width: clamp(128px, 90vw, 320px); }
   .status-bar__search input { width: 100px; }
+  /* 1.58.1: the 160 px overview box sat over the right edge of the cards
+     (they are 90–94 vw wide here); the phone layout is one column that is
+     scrolled by touch, so the overview is left out. Two classes: the base
+     .minimap rule comes later in this file and would win otherwise. */
+  .topo-app .minimap { display: none; }
 }
 
 /* Detail panel: bottom sheet on mobile */

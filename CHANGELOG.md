@@ -4,6 +4,26 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.58.1] - 2026-12-05
+
+### Fixed
+
+- **Handy: das Menü unten fehlte.** Seit Home Assistant 2026.8 rückt HA den Inhalt eines
+  eigenen Panels um die Sicherheitsränder des Geräts ein (Statusleiste, Notch,
+  Home-Indikator; `--safe-area-inset-top`/`-bottom`). Das Panel war trotzdem genau
+  `100dvh` hoch und lief deshalb um beide Ränder über den Bildschirm hinaus. Seit 1.57.2
+  gilt die Handy-Ansicht bis 480 px, und ihre letzte Zeile ist die Tab-Leiste: Sie lag
+  komplett unter dem Bildschirmrand (nachgestellt bei 430 × 932 px mit 59/34 px Rand:
+  Leiste bei 943–991 px). Die Panelhöhe zieht jetzt beide Ränder ab; außerhalb von HA sind
+  die Variablen leer (0 px), am Desktop ändert sich nichts.
+- **Handy: „Übersicht“ ragte über die Karten.** Die 160 px breite Minikarte lag unten rechts
+  über den fast bildschirmbreiten Karten. In der Handy-Ansicht (bis 480 px) ist sie jetzt
+  ausgeblendet; am Desktop bleibt sie.
+- Entwicklung: `?safearea=<oben>,<unten>` im Vite-Dev-Server stellt den Rand von HA nach
+  (nur Dev, nicht im Bundle). Bundle neu gebaut, `_PANEL_VERSION` `20261205-safearea1`.
+- **Nicht geprüft:** auf einem echten Handy und in der Companion-App; geprüft im Browser bei
+  375, 430, 462 und 1280 px mit nachgebildetem Rand.
+
 ## [1.58.0] - 2026-12-05
 
 ### Fixed
