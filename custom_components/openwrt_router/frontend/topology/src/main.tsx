@@ -294,6 +294,16 @@ if (rootEl) {
   // the in-memory mock backend. The import sits behind import.meta.env.DEV,
   // so the production build drops it (and the mock) completely.
   const devParams = new URLSearchParams(location.search);
+  // DEV ONLY — ?safearea=<top>,<bottom> (px, e.g. 59,34 for an iPhone Pro
+  // Max) mimics Home Assistant >= 2026.8: the --safe-area-inset-* variables
+  // and the custom-panel container (here #root) padded by them, box-sizing
+  // border-box, one viewport tall and clipping. <html>/<body> stay untouched.
+  if (import.meta.env.DEV && devParams.has('safearea')) {
+    const [top = 0, bottom = 0] = (devParams.get('safearea') || '').split(',').map(v => Number(v) || 0);
+    rootEl.style.cssText = `--safe-area-inset-top:${top}px;--safe-area-inset-bottom:${bottom}px;`
+      + 'display:block;box-sizing:border-box;height:100vh;height:100dvh;overflow:hidden;'
+      + 'padding-top:var(--safe-area-inset-top);padding-bottom:var(--safe-area-inset-bottom)';
+  }
   if (import.meta.env.DEV && devParams.has('configmock')) {
     void import('./enterprise/config/configMock').then(m => {
       installConfigMock(() => m.MOCK_HASS, m.createMockConfigApi(devParams.get('configmock') || 'default'));

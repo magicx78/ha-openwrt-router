@@ -42,6 +42,8 @@ BUNDLE_VERSIONS = {
     "c7dd5be961e173e2e03cdbe2e83af69401b2bc610b72fb1e2fd80cc6146aebf2": "20261204-fdb1",
     # 1.57.2: phone layout up to 480 px, port assignment list on the switch card
     "82e578a6acbea9350b40e598521ce07f9869ab683a9f0f3b905792e34c5fe56b": "20261205-mobile-ports1",
+    # 1.58.1: panel height minus HA's safe-area insets (phone tab bar), no minimap on phones
+    "caa47162b843fde33063e583608a3612cbf40ccbd866bba1d8e71cf12c0d9672": "20261205-safearea1",
 }
 
 CDN_HOSTS = (
