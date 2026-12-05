@@ -60,6 +60,8 @@ LIST_LIMIT_MAX = 500
 NAME_MAX = 64
 ZONES_MAX = 64
 THRESHOLDS_MAX = 32
+RESOLVERS_MAX = 16  # = security_rules.DNS_MAX_RESOLVERS
+RESOLVER_TEXT_MAX = 45  # longest IPv6 text form
 NO_STORE = {"Cache-Control": "no-store"}
 _TOKEN = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 _INCIDENT_ID = re.compile(r"sec_[A-Za-z0-9_-]{1,60}")
@@ -269,12 +271,23 @@ def _zones(value: Any) -> dict[str, str]:
     return out
 
 
+def _resolvers(value: Any) -> list[str]:
+    """Shape only; the center checks that each entry is an IP address."""
+    if not isinstance(value, list) or len(value) > RESOLVERS_MAX:
+        raise _bad("dns_resolvers")
+    for item in value:
+        if not isinstance(item, str) or not 0 < len(item) <= RESOLVER_TEXT_MAX:
+            raise _bad("dns_resolvers", "value")
+    return list(value)
+
+
 SETTINGS_FIELDS: Mapping[str, Callable[[Any], Any]] = {
     "enabled": _bool("enabled"),
     "log_path": _choice("log_path", _LOG_PATHS),
     "syslog_port": _port,
     "thresholds": _thresholds,
     "subnet_zones": _zones,
+    "dns_resolvers": _resolvers,
 }
 
 

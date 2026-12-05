@@ -586,8 +586,9 @@ def test_case06_dns_anomalies() -> None:
     assert len(events) == 1 and events[0].category is SecCategory.DNS
     assert not any("example" in e for e in events[0].evidence)  # names not kept
     many = DnsManyDomainsDetector()
+    # 1.58.0: registrable domains count, not full names (one per site here)
     items = [
-        dns(R1, T0 + i * 0.5, "192.168.1.31", f"site{i}.example.org")
+        dns(R1, T0 + i * 0.5, "192.168.1.31", f"www.site{i}.example")
         for i in range(250)
     ]
     assert len(run(many, items, T0 + 130, statuses(R1))) == 1

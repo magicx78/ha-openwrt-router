@@ -38,6 +38,7 @@ import hashlib
 import ipaddress
 import logging
 import math
+import re
 from collections import OrderedDict, deque
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -602,6 +603,10 @@ class _Slot:
         for win in self.windows():
             win.see_now(now)
 
+    def is_empty(self, now: float) -> bool:
+        """True if no window holds anything at ``now`` (nothing to lose)."""
+        return all(win.count(now) == 0 for win in self.windows())
+
     def size(self) -> int:
         return (
             1
@@ -708,9 +713,10 @@ class _BaseDetector:
             lru = self._lru[router] = OrderedDict()
         if len(lru) >= self.max_keys:
             old, _ = lru.popitem(last=False)
-            del self._slots[old]
+            gone = self._slots.pop(old)
             self._reported.pop(old, None)
-            self._note_loss(router, LIMIT_CAPACITY, self._cur_ts)
+            if not gone.is_empty(self._cur_ts):  # an empty window loses nothing
+                self._note_loss(router, LIMIT_CAPACITY, self._cur_ts)
         slot = self._new_slot()
         slot.see_now(self._ref)
         self._slots[key] = slot
@@ -1787,18 +1793,217 @@ def label_entropy(label: str) -> float:
     return -sum(c / size * math.log2(c / size) for c in counts.values())
 
 
+# --- DNS context (1.58.0): resolvers, local names, registrable domains ------
+#
+# Behind a local resolver (AdGuard Home, Pi-hole) the gateway's dnsmasq log
+# sees the resolver, the router itself and rarely a device with hardcoded
+# DNS. Per-device rules must not judge that traffic like one device's.
+
+# Local domains always treated as the router's own (plus the configured
+# dnsmasq ``domain``): ``lan`` is OpenWrt's default, ``local`` is mDNS,
+# ``home.arpa`` is RFC 8375.
+DNS_LOCAL_DOMAINS_DEFAULT: Final = ("lan", "local", "home.arpa")
+# Domains whose services use random labels by design. No tunnel is possible
+# through them: the queries go to the operator's own name servers, never to
+# a server an attacker controls. nabu.casa: Home Assistant Cloud remote UI
+# (``<32 random>.ui.nabu.casa``, live 2026-12-05); a2z.com: Amazon device
+# endpoints (Echo); amazonaws.com: AWS service and load balancer names.
+DNS_RANDOM_LABEL_DOMAINS: Final = frozenset({"nabu.casa", "a2z.com", "amazonaws.com"})
+DNS_MAX_RESOLVERS: Final = 16  # configured resolver addresses
+# Tunnel rule: per client, distinct odd names over ALL registrable domains
+# may reach this multiple of the per-domain threshold (a tunnel spread over
+# several domains); 3 x 10 = 30 by default.
+DNS_TUNNEL_SPREAD_FACTOR: Final = 3
+# resolvers of one policy: the setting plus what DHCP hands out fleet-wide
+DNS_MAX_POLICY_RESOLVERS: Final = 64
+DNS_MAX_LOCAL_DOMAINS: Final = 8  # configured local domains (plus defaults)
+_DNS_LABEL_RE: Final = re.compile(r"[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?")
+_WPAD_LABEL: Final = "wpad"
+
+
+def _canonical_ip(value: Any) -> str | None:
+    """Compressed IP text, IPv4-mapped IPv6 as IPv4; None for anything else."""
+    if not isinstance(value, str) or not value or len(value) > 45:
+        return None
+    try:
+        addr = ipaddress.ip_address(value.strip().strip("[]"))
+    except ValueError:
+        return None
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.scope_id:  # fe80::1%br-lan never matches a log address
+            return None
+        if addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
+    return addr.compressed
+
+
+def is_loopback_client(client: Any) -> bool:
+    """True for 127.0.0.0/8 and ::1 (also IPv4-mapped): the router itself."""
+    text = _canonical_ip(client)
+    return text is not None and ipaddress.ip_address(text).is_loopback
+
+
+def _domain_name(value: Any) -> str | None:
+    """Lower-case domain without trailing dot; None if no valid name."""
+    if not isinstance(value, str):
+        return None
+    name = value.strip().rstrip(".").lower()
+    labels = name.split(".")
+    if (
+        not name
+        or len(name) > 253
+        or not all(_DNS_LABEL_RE.fullmatch(p) for p in labels)
+    ):
+        return None
+    return name
+
+
+@dataclass(frozen=True, slots=True)
+class DnsPolicy:
+    """What the DNS rules know about the network (no identities logged).
+
+    ``resolvers``: addresses of known resolvers/forwarders (DHCP option 6
+    and the setting ``dns_resolvers``); ``local_domains``: the router's own
+    domains; ``random_label_domains``: allowlist of the tunnel rule.
+    """
+
+    resolvers: frozenset[str] = field(default=frozenset(), repr=False)
+    local_domains: tuple[str, ...] = DNS_LOCAL_DOMAINS_DEFAULT
+    random_label_domains: frozenset[str] = DNS_RANDOM_LABEL_DOMAINS
+
+    def is_resolver(self, client: str) -> bool:
+        """True if ``client`` is a known resolver/forwarder."""
+        return _canonical_ip(client) in self.resolvers
+
+
+def make_dns_policy(
+    resolvers: Iterable[Any] = (), local_domains: Iterable[Any] = ()
+) -> DnsPolicy:
+    """Policy from raw addresses and domains; invalid values are dropped.
+
+    ``resolvers`` in priority order: the first ones are kept when the list
+    is capped (the caller puts the manual setting before auto-detection).
+    """
+    found = dict.fromkeys(
+        ip for ip in (_canonical_ip(v) for v in resolvers) if ip is not None
+    )
+    domains = [d for d in (_domain_name(v) for v in local_domains) if d is not None]
+    extra = [d for d in dict.fromkeys(domains) if d not in DNS_LOCAL_DOMAINS_DEFAULT]
+    return DnsPolicy(
+        resolvers=frozenset(list(found)[:DNS_MAX_POLICY_RESOLVERS]),
+        local_domains=(*DNS_LOCAL_DOMAINS_DEFAULT, *extra[:DNS_MAX_LOCAL_DOMAINS]),
+    )
+
+
+def registrable_domain(name: str) -> str:
+    """eTLD+1 by heuristic: the last two labels.
+
+    No public suffix list is bundled (no extra dependency), so names below a
+    multi-label suffix (``example.co.uk``) all map to ``co.uk``. That makes
+    the many-domains rule quieter (such sites count as one domain) but the
+    tunnel rule's per-domain count LOUDER: odd names of different sites
+    under ``co.uk`` add up as if they were one domain.
+    """
+    labels = name.strip().rstrip(".").lower().split(".")
+    return ".".join(labels[-2:])
+
+
+def _in_domain(name: str, domain: str) -> bool:
+    return name == domain or name.endswith("." + domain)
+
+
+def _reverse_network(
+    name: str,
+) -> ipaddress.IPv4Network | ipaddress.IPv6Network | None:
+    """Network named by a reverse name (``*.in-addr.arpa``/``*.ip6.arpa``)."""
+    for suffix, version in (("in-addr.arpa", 4), ("ip6.arpa", 6)):
+        if not name.endswith("." + suffix):
+            continue
+        parts = list(reversed(name[: -len(suffix) - 1].split(".")))
+        if version == 4:
+            if len(parts) > 4 or not all(
+                p.isascii() and p.isdigit() and int(p) <= 255 for p in parts
+            ):
+                return None
+            octets = bytes([int(p) for p in parts] + [0] * (4 - len(parts)))
+            return ipaddress.IPv4Network(
+                (int.from_bytes(octets, "big"), 8 * len(parts))
+            )
+        nibbles = "0123456789abcdef"
+        if len(parts) > 32 or not all(len(p) == 1 and p in nibbles for p in parts):
+            return None
+        value = int("".join(parts).ljust(32, "0"), 16)
+        return ipaddress.IPv6Network((value, 4 * len(parts)))
+    return None
+
+
+def _is_private_reverse(name: str) -> bool:
+    """True for a reverse name inside a private range (``_PRIVATE_NETS``)."""
+    net = _reverse_network(name)
+    return net is not None and any(
+        net.version == priv.version and net.subnet_of(priv)  # type: ignore[arg-type]
+        for priv in _PRIVATE_NETS
+    )
+
+
+def is_dns_noise(name: str, local_domains: Iterable[str]) -> bool:
+    """A name the NXDOMAIN and many-domains rules do not count.
+
+    ``wpad.*`` (proxy auto-discovery), reverse PTR of private ranges and
+    names in the router's own local domains: normal background of a LAN.
+    """
+    text = name.strip().rstrip(".").lower()
+    if text.split(".", 1)[0] == _WPAD_LABEL:
+        return True
+    if _is_private_reverse(text):
+        return True
+    return any(_in_domain(text, d) for d in local_domains)
+
+
+def strip_local_suffix(name: str, local_domains: Iterable[str]) -> str | None:
+    """``name`` without a trailing local search domain.
+
+    ``x.ui.nabu.casa.lan`` → ``x.ui.nabu.casa``. None for a name that is
+    local itself (``printer.lan``): it never leaves the router.
+    """
+    text = name.strip().rstrip(".").lower()
+    for domain in local_domains:
+        if _in_domain(text, domain):
+            rest = text[: -len(domain)].rstrip(".")
+            return rest if "." in rest else None
+    return text
+
+
 class _DnsDetector(_LogDetector):
     category = SecCategory.DNS
     sources = frozenset({DataSource.DNS_QUERY_LOG})
     data_source = DataSource.DNS_QUERY_LOG
     kinds = frozenset({DNS_QUERY_KIND})
 
-    def __init__(self, *, keep_names: bool = False, **kw: Any) -> None:
+    def __init__(
+        self,
+        *,
+        keep_names: bool = False,
+        policy: DnsPolicy | None = None,
+        **kw: Any,
+    ) -> None:
         super().__init__(**kw)
         self.keep_names = bool(keep_names)  # plain-text names only on request
+        self.policy = policy if policy is not None else DnsPolicy()
 
     def _client(self, record: Any) -> str:
         return _text(_field(record, "client"))
+
+    def _skips_client(self, client: str) -> bool:
+        """Per-device rules skip the router itself and known resolvers.
+
+        Only NXDOMAIN and many-domains use it: the tunnel rule and the rate
+        baseline still judge both (a tunnel from the router stays visible).
+        """
+        return is_loopback_client(client) or self.policy.is_resolver(client)
+
+    def _is_noise(self, name: str) -> bool:
+        return is_dns_noise(name, self.policy.local_domains)
 
     def _remember(self, slot: _Slot, name: str) -> None:
         if (
@@ -1918,14 +2123,16 @@ class DnsNxdomainDetector(_DnsDetector):
 
     def _feed(self, router: str, ts: float, record: Any) -> None:
         client = self._client(record)
-        if not client:
+        name = _text(_field(record, "name"), 255)
+        # A resolver answers for many devices: no per-device threshold.
+        if not client or self._skips_client(client) or self._is_noise(name):
             return
         slot = self._slot((router, client))
         if _get(record, "kind") == DNS_QUERY_KIND:
             slot.count.add(ts)  # type: ignore[union-attr]
         if _text(_field(record, "rcode"), 16).lower() in NXDOMAIN_CODES:
             slot.extra.add(ts)  # type: ignore[union-attr]
-            self._remember(slot, _text(_field(record, "name"), 255))
+            self._remember(slot, name)
 
     def _check(
         self, key: tuple[str, ...], slot: _Slot, now: float
@@ -1945,7 +2152,13 @@ class DnsNxdomainDetector(_DnsDetector):
 
 
 class DnsManyDomainsDetector(_DnsDetector):
-    """Many different domains queried by one client (names kept as digests)."""
+    """Many different registrable domains queried by one client.
+
+    Counts eTLD+1 (:func:`registrable_domain`), not full names: one CDN or
+    one service with many host names is one domain. Known resolvers, the
+    router itself and LAN background (:func:`is_dns_noise`) are not judged.
+    Domains are kept as digests only.
+    """
 
     id = "dns_many_domains"
     name = "Many different domains queried by one client"
@@ -1967,10 +2180,11 @@ class DnsManyDomainsDetector(_DnsDetector):
     def _feed(self, router: str, ts: float, record: Any) -> None:
         client = self._client(record)
         name = _text(_field(record, "name"), 255)
-        if not client or not name:
+        if not client or not name or self._skips_client(client) or self._is_noise(name):
             return
         slot = self._slot((router, client))
-        slot.distinct.add(name_digest(name), ts)  # type: ignore[union-attr]
+        domain = registrable_domain(name)
+        slot.distinct.add(name_digest(domain), ts)  # type: ignore[union-attr]
         self._remember(slot, name)
 
     def _check(
@@ -1989,7 +2203,21 @@ class DnsManyDomainsDetector(_DnsDetector):
 
 
 class DnsTunnelHintDetector(_DnsDetector):
-    """Long or high-entropy labels from one client (hint, never confirmed)."""
+    """Long or high-entropy labels from one client (hint, never confirmed).
+
+    Counts DISTINCT odd names per client and registrable domain: a tunnel
+    needs many different names under one domain whose name server the
+    sender controls; one name asked again and again (a device reconnecting)
+    counts once. A trailing local search domain is stripped first
+    (``x.ui.nabu.casa.lan`` is ``x.ui.nabu.casa``); domains with random
+    labels by design (:data:`DNS_RANDOM_LABEL_DOMAINS`) are not judged.
+    A second limit per client counts distinct odd names over ALL domains
+    (:attr:`spread_threshold`, a tunnel spread over several domains); it is
+    not reported for a client that already has a per-domain hit. Empty
+    windows are dropped at every evaluation, so the per-domain keys stay
+    bounded by what lies inside the window. Names and domains are kept as
+    digests only.
+    """
 
     id = "dns_tunnel_hint"
     name = "Long/high-entropy DNS labels (tunnelling hint, never confirmed)"
@@ -2009,6 +2237,20 @@ class DnsTunnelHintDetector(_DnsDetector):
         self.entropy_min_len = int(entropy_min_len)
         self.entropy_bits = float(entropy_bits)
 
+    def _new_slot(self) -> _Slot:
+        slot = _Slot()
+        slot.distinct = DistinctWindow(
+            self.window_s,
+            max_items=max(64, 2 * int(self.spread_threshold)),
+            max_ahead_s=self.max_ahead_s,
+        )
+        return slot
+
+    @property
+    def spread_threshold(self) -> float:
+        """Distinct odd names of one client over all registrable domains."""
+        return DNS_TUNNEL_SPREAD_FACTOR * self.threshold
+
     def is_odd(self, name: str) -> bool:
         """True for a name with a long or high-entropy label."""
         for label in name.split("."):
@@ -2023,24 +2265,69 @@ class DnsTunnelHintDetector(_DnsDetector):
 
     def _feed(self, router: str, ts: float, record: Any) -> None:
         client = self._client(record)
-        name = _text(_field(record, "name"), 255)
-        if client and name and self.is_odd(name):
-            slot = self._slot((router, client))
-            slot.count.add(ts)  # type: ignore[union-attr]
+        raw = _text(_field(record, "name"), 255)
+        if not client or not raw:
+            return
+        name = strip_local_suffix(raw, self.policy.local_domains)
+        if name is None or not self.is_odd(name):
+            return
+        if any(_in_domain(name, d) for d in self.policy.random_label_domains):
+            return
+        digest = name_digest(name)
+        domain = name_digest(registrable_domain(name))
+        # (router, client, domain): one domain; (router, client): all domains
+        for key in ((router, client, domain), (router, client)):
+            slot = self._slot(key)
+            slot.distinct.add(digest, ts)  # type: ignore[union-attr]
             self._remember(slot, name)
+
+    def _evaluate_router(
+        self, router: str, now: float
+    ) -> tuple[list[SecurityEvent], bool]:
+        live: list[tuple[tuple[str, ...], _Slot]] = []
+        for key, slot in self._router_slots(router):
+            if slot.distinct.count(now) == 0:  # type: ignore[union-attr]
+                self._drop_slot(key)  # nothing in the window: no state kept
+            else:
+                live.append((key, slot))
+        per_domain = {
+            key[1]
+            for key, slot in live
+            if len(key) == 3 and slot.distinct.count(now) >= self.threshold  # type: ignore[union-attr]
+        }
+        events = []
+        for key, slot in live:
+            if len(key) == 2 and key[1] in per_domain:
+                continue  # the per-domain hint already names this client
+            event = self._check(key, slot, now)
+            if event is not None and self._may_report(key, now):
+                events.append(event)
+        return events, False
+
+    def _drop_slot(self, key: tuple[str, ...]) -> None:
+        self._slots.pop(key, None)
+        lru = self._lru.get(key[0])
+        if lru is not None:
+            lru.pop(key, None)
 
     def _check(
         self, key: tuple[str, ...], slot: _Slot, now: float
     ) -> SecurityEvent | None:
-        odd = slot.count.count(now)  # type: ignore[union-attr]
-        if odd < self.threshold:
+        odd = slot.distinct.count(now)  # type: ignore[union-attr]
+        spread = len(key) == 2
+        if odd < (self.spread_threshold if spread else self.threshold):
             return None
         return self._event(
             router_id=key[0],
             now=now,
             key=key,
             client=key[1],
-            evidence=(f"odd_names={odd:g}", "tunnelling=hint", *self._names(slot)),
+            evidence=(
+                f"odd_names={odd}",
+                f"scope={'all_domains' if spread else 'one_domain'}",
+                "tunnelling=hint",
+                *self._names(slot),
+            ),
             confidence=0.3,
         )
 
@@ -2118,6 +2405,12 @@ class DetectorSet:
             for det in logs:
                 det.feed(record)
 
+    def set_dns_policy(self, policy: DnsPolicy) -> None:
+        """Hand the DNS rules a new :class:`DnsPolicy` (windows stay)."""
+        for det in self.detectors:
+            if isinstance(det, _DnsDetector):
+                det.policy = policy
+
     def feed_drift(self, records: Iterable[Any]) -> None:
         """Feed drift records (:data:`DRIFT_KIND`, built by the Security
         Center from the core's ``configuration.drift_detected`` events)."""
@@ -2186,14 +2479,16 @@ def default_detectors(
     max_keys: int = DEFAULT_MAX_KEYS,
     baseline: BaselineBook | None = None,
     zone_book: ZoneBook | None = None,
+    dns_policy: DnsPolicy | None = None,
 ) -> DetectorSet:
     """All stage-2 detectors with their documented default thresholds.
 
     Exactly one ``BaselineBook`` (``baseline`` or a new one) is shared by
     every baseline detector; ``zone_book`` (or a new one) goes to
-    ``fw_inter_vlan``.
+    ``fw_inter_vlan``; ``dns_policy`` (or the default) to the DNS rules.
     """
     kw: dict[str, Any] = {"max_keys": max_keys}
+    dns_kw: dict[str, Any] = {"keep_names": keep_names, "policy": dns_policy, **kw}
     book = baseline if baseline is not None else BaselineBook()
     return DetectorSet(
         [
@@ -2214,10 +2509,10 @@ def default_detectors(
                 dest_subnets=dest_subnets, zone_book=zone_book, **kw
             ),
             VlanDriftDetector(**kw),
-            DnsRateDetector(keep_names=keep_names, baseline=book, **kw),
-            DnsNxdomainDetector(keep_names=keep_names, **kw),
-            DnsManyDomainsDetector(keep_names=keep_names, **kw),
-            DnsTunnelHintDetector(keep_names=keep_names, **kw),
+            DnsRateDetector(baseline=book, **dns_kw),
+            DnsNxdomainDetector(**dns_kw),
+            DnsManyDomainsDetector(**dns_kw),
+            DnsTunnelHintDetector(**dns_kw),
         ],
         baseline=book,
     )

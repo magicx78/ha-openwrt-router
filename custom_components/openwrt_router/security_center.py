@@ -137,13 +137,16 @@ from .security_model import (
 )
 from .security_rules import (
     AUTH_FAIL_KINDS,
+    DNS_MAX_RESOLVERS,
     DRIFT_KIND,
     DetectorResult,
     DetectorSet,
+    DnsPolicy,
     IncidentRef,
     check_sources,
     correlate,
     default_detectors,
+    make_dns_policy,
     results_events,
 )
 from .security_score import (
@@ -473,6 +476,9 @@ def default_settings() -> dict[str, Any]:
         "syslog_port": SEC_DEFAULT_SYSLOG_PORT,
         "thresholds": {},
         "subnet_zones": {},
+        # Known DNS resolvers/forwarders besides those DHCP hands out
+        # (option 6, found automatically); 1.58.0
+        "dns_resolvers": [],
     }
 
 
@@ -517,6 +523,24 @@ def _zone_map(value: Any) -> dict[str, str]:
     return out
 
 
+def _resolver_list(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > DNS_MAX_RESOLVERS:
+        raise vol.Invalid(
+            f"dns_resolvers must be a list of at most {DNS_MAX_RESOLVERS}"
+        )
+    out: list[str] = []
+    for item in value:
+        try:
+            addr = ipaddress.ip_address(item.strip() if isinstance(item, str) else "")
+        except ValueError as err:
+            raise vol.Invalid("dns_resolvers: not an IP address") from err
+        if isinstance(addr, ipaddress.IPv6Address) and addr.scope_id:
+            # a zone (fe80::53%br-lan) never matches a log line's address
+            raise vol.Invalid("dns_resolvers: no IPv6 zone allowed")
+        out.append(addr.compressed)
+    return list(dict.fromkeys(out))
+
+
 SETTINGS_SCHEMA = vol.Schema(
     {
         vol.Required("enabled"): bool,
@@ -526,6 +550,7 @@ SETTINGS_SCHEMA = vol.Schema(
         ),
         vol.Required("thresholds"): _threshold_map,
         vol.Required("subnet_zones"): _zone_map,
+        vol.Required("dns_resolvers"): _resolver_list,
     },
     extra=vol.PREVENT_EXTRA,
 )
@@ -558,6 +583,20 @@ def settings_from_store(raw: Any) -> dict[str, Any]:
 
 
 # --- small helpers -----------------------------------------------------------------------
+
+
+def _client_ip(value: Any) -> str | None:
+    """Plain IP of a log finding's client; None for a MAC or no address.
+
+    Firewall and DNS findings name their client by IP (the log line has no
+    MAC); the MAC pseudonym ``client_ref`` cannot hold it (1.58.0).
+    """
+    if not isinstance(value, str) or len(value) > 45 or normalize_mac(value):
+        return None
+    try:
+        return ipaddress.ip_address(value.strip()).compressed
+    except ValueError:
+        return None
 
 
 def _num(value: Any) -> float | None:
@@ -1947,6 +1986,7 @@ class SecurityCenter:
         self._stage("trust", self._observe_clients, rid, facts, now)
         self._stage("ni incidents", self._read_ni, now)
         self._stage("log senders", self._refresh_senders)
+        self._stage("dns policy", self._apply_dns_policy)
         self._stage("log drain", self._drain_logs)
         self._stage("syslog retry", self._maybe_retry_syslog)
         self._stage("core retry", self._maybe_retry_core)
@@ -2511,6 +2551,9 @@ class SecurityCenter:
             "resolved_at": None,
             "seen_again_at": None,
         }
+        ip = _client_ip(event.client)
+        if ip is not None:
+            inc["client_ip"] = ip  # admins only (_incident_view)
         self.incidents[inc_id] = inc
         self._by_scope[scope] = inc_id
         return inc
@@ -2526,6 +2569,9 @@ class SecurityCenter:
     @staticmethod
     def _merge(inc: dict[str, Any], event: SecurityEvent) -> None:
         inc["last_seen"] = max(inc["last_seen"], event.last_ts or event.ts)
+        ip = _client_ip(event.client)
+        if ip is not None:
+            inc["client_ip"] = ip  # seen again: the address is current again
         inc["count"] = int(inc.get("count", 1)) + event.count
         if event.severity.rank > _severity(inc["severity"]).rank:
             inc["severity"] = event.severity.value
@@ -2740,6 +2786,11 @@ class SecurityCenter:
                 )
         cut = now - SEC_TIMELINE_DAYS * _DAY
         self.timeline = _trim_timeline([t for t in self.timeline if t["ts"] >= cut])
+        # The plain client IP of a hint lives as long as the timeline: gone
+        # once the hint was last seen before the timeline's cut (1.58.0).
+        for inc in self.incidents.values():
+            if "client_ip" in inc and inc["last_seen"] < cut:
+                del inc["client_ip"]
         for key in [k for k, n in self.drifts.items() if now - n.ts > 2 * _DAY]:
             del self.drifts[key]
 
@@ -2796,6 +2847,9 @@ class SecurityCenter:
         }
         if evidence_ref is not None:
             entry["evidence_ref"] = evidence_ref
+        ip = _client_ip(client)
+        if ip is not None:
+            entry["client_ip"] = ip  # admins only (_timeline_view)
         self.timeline.append(entry)
         if kind == KIND_TRAFFIC_NOTE or len(self.timeline) > SEC_TIMELINE_MAX:
             self.timeline = _trim_timeline(self.timeline)
@@ -2943,6 +2997,7 @@ class SecurityCenter:
             dest_subnets=dest,
             baseline=self.baseline,
             zone_book=self.zones,
+            dns_policy=self._dns_policy(),
         )
         for det in detectors.detectors:
             value = self.settings.get("thresholds", {}).get(det.id)
@@ -2952,6 +3007,34 @@ class SecurityCenter:
                 )
         self.detectors = detectors
         self._results.clear()
+
+    def _dhcp_dns(self) -> tuple[list[str], list[str]]:
+        """DNS servers handed out by DHCP and local domains of every router
+        (read from the coordinators' last ``uci get dhcp``; no router call)."""
+        servers: set[str] = set()
+        domains: list[str] = []
+        for coordinator in self._entries.values():
+            data = getattr(coordinator, "data", None)
+            found = getattr(data, "dhcp_dns_servers", None)
+            if isinstance(found, frozenset | set | tuple | list):
+                servers.update(x for x in found if isinstance(x, str))
+            local = getattr(data, "dhcp_local_domains", None)
+            if isinstance(local, tuple | list):
+                domains.extend(x for x in local if isinstance(x, str))
+        return sorted(servers), domains
+
+    def _dns_policy(self) -> DnsPolicy:
+        """Resolvers = the setting + DHCP option 6 of any router (1.58.0).
+
+        The setting comes first, so it survives the policy's cap.
+        """
+        servers, domains = self._dhcp_dns()
+        configured = self.settings.get("dns_resolvers") or []
+        return make_dns_policy([*configured, *servers], domains)
+
+    def _apply_dns_policy(self) -> None:
+        """Hand the DNS rules the current policy (their windows stay)."""
+        self.detectors.set_dns_policy(self._dns_policy())
 
     # -- manual actions -----------------------------------------------------------------
 
@@ -3146,6 +3229,8 @@ class SecurityCenter:
         changed = sorted(k for k in new if new[k] != old.get(k))
         if any(k in changed for k in ("thresholds", "subnet_zones")):
             self._rebuild_detectors()
+        elif "dns_resolvers" in changed:
+            self._apply_dns_policy()
         if new["enabled"] and not self.active:
             await self.async_activate()
         if new["enabled"] or old.get("enabled"):
@@ -3219,13 +3304,14 @@ class SecurityCenter:
     def _incident_view(
         self, inc: Mapping[str, Any], *, admin: bool, macs: Mapping[str, str] | None
     ) -> dict[str, Any]:
-        view = {k: v for k, v in inc.items() if k != "scope"}
+        view = {k: v for k, v in inc.items() if k not in ("scope", "client_ip")}
         view["linked_incident_ids"] = list(inc.get("linked_incident_ids", []))
         view["drift_refs"] = list(inc.get("drift_refs", []))
         view["evidence"] = list(inc.get("evidence", []))
         if admin and macs is not None:
             mac = macs.get(inc.get("client_ref") or "")
-            view["client"] = mac
+            # a MAC from the trust book, else the IP of a log finding
+            view["client"] = mac or _client_ip(inc.get("client_ip"))
             record = self.trust.get(mac) if mac else None
             view["client_name"] = record.name if record else None
         elif inc.get("has_client") and not inc.get("client_ref"):
@@ -3362,10 +3448,12 @@ class SecurityCenter:
     def _timeline_view(
         self, entry: Mapping[str, Any], *, admin: bool, macs: Mapping[str, str] | None
     ) -> dict[str, Any]:
-        view = dict(entry)
+        view = {k: v for k, v in entry.items() if k != "client_ip"}
         view["linked"] = list(entry.get("linked", []))
         if admin and macs is not None:
-            view["client"] = macs.get(entry.get("client_ref") or "")
+            view["client"] = macs.get(entry.get("client_ref") or "") or _client_ip(
+                entry.get("client_ip")
+            )
         elif entry.get("has_client") and not entry.get("client_ref"):
             view["client_ref"] = MASK
         return view
@@ -3611,15 +3699,22 @@ class SecurityCenter:
         }
 
     def settings_view(self, *, admin: bool) -> dict[str, Any]:
-        """Settings; for non-admins the subnet map only as a count."""
+        """Settings; for non-admins the subnet map and resolvers only as counts."""
         settings = dict(self.settings)
         settings["thresholds"] = dict(settings.get("thresholds") or {})
         zones = dict(settings.get("subnet_zones") or {})
         settings["subnet_zones"] = zones if admin else {}
+        # resolver addresses only for admins, otherwise as a count
+        settings["dns_resolvers"] = (
+            list(settings.get("dns_resolvers") or []) if admin else []
+        )
+        detected = self._dhcp_dns()[0]
         receiver = self.syslog
         return {
             "settings": settings,
             "subnet_zone_count": len(zones),
+            "dns_resolvers_detected": detected if admin else [],
+            "dns_resolver_count": len(self._dns_policy().resolvers),
             "active": self.active,
             "can_edit": admin,
             "receiver": receiver.status() if receiver is not None else None,
@@ -3852,6 +3947,9 @@ def _incident_from_store(item: Any) -> dict[str, Any] | None:
         # have none.
         "seen_again_at": _num(item.get("seen_again_at")),
     }
+    ip = _client_ip(item.get("client_ip"))
+    if ip is not None:
+        inc["client_ip"] = ip
     return inc
 
 

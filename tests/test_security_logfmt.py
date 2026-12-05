@@ -547,8 +547,9 @@ class TestDetectorHandOver:
         assigner = KeyAssigner()
         records = [
             _parse(
+                # 1.58.0: registrable domains count, so one domain per name
                 HEAD + f"dnsmasq[1]: {i} 192.0.2.10/5{i:04d} query[A] "
-                f"host{i}.example.org from 192.0.2.10",
+                f"host.site{i}.example from 192.0.2.10",
                 assigner=assigner,
                 router=DET_ROUTER,
             ).record
