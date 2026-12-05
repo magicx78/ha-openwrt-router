@@ -92,7 +92,11 @@ the MAC table one page (at most 32 rows) per refresh: a round starts every
 is due in the next refresh. A failed page drops the running round (the last
 complete one stays valid for its hold time). A round that ends too large or
 too slow backs off like a failure (doubling, at most 1 h), but is no crash
-suspect: the switch did answer. The option
+suspect: the switch did answer. The real switch walks the column in its own
+order, not in OID order (1.57.1): every page gets the OIDs its round has
+read, and a page that repeats one (a loop) ends the round cleanly like a
+failed page, with ``last_failure: "not_advancing"`` and no crash suspect.
+Every other failure records its reason in ``last_failure`` too. The option
 ``switch_fdb_enabled`` (default on) switches the kind off; it is read when
 the coordinator is built (the options flow reloads the entry). The MAC table
 never enters ``data``: ``fdb_table()`` hands it to the topology.
@@ -127,6 +131,10 @@ from .snmp_api import (
     SnmpTimeoutError,
 )
 from .switch_fdb import (
+    FAIL_NOT_ADVANCING,
+    FAIL_SNMP_ERROR,
+    FAIL_TIMEOUT,
+    FAIL_UNEXPECTED,
     FDB_ROUND_INTERVAL_S,
     KIND_FDB,
     PAGE_DONE,
@@ -408,19 +416,27 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             fdb.start(self._monotonic())
         started = fdb.round_started
         error: str | None = None
+        failure = FAIL_UNEXPECTED
         page: Any = None
         try:
             async with asyncio.timeout(PRIVATE_DEADLINE_S):
-                page = await self._client.async_read_fdb_page(fdb.cursor)
+                # 1.57.1: the switch walks the column in its own order; the
+                # round's read OIDs tell the client what progress is
+                page = await self._client.async_read_fdb_page(fdb.cursor, seen=fdb.seen)
+        except SnmpTimeoutError as err:
+            error = f"{type(err).__name__}: {self._mask(str(err))}"
+            failure = FAIL_TIMEOUT
         except SnmpError as err:
             error = f"{type(err).__name__}: {self._mask(str(err))}"
+            failure = FAIL_SNMP_ERROR
         except TimeoutError:
             error = f"took longer than {PRIVATE_DEADLINE_S:g} s"
+            failure = FAIL_TIMEOUT
         except Exception as err:  # noqa: BLE001 - never leak a library text
             error = f"unexpected {type(err).__name__}"
         now = self._monotonic()
         if error is not None:
-            self._private_failed(KIND_FDB, now, error)
+            self._private_failed(KIND_FDB, now, error, failure=failure)
             return
         try:
             outcome = self._model.apply_fdb_page(page, mono=now, wall=self._utcnow())
@@ -428,12 +444,20 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.debug("Switch %s: model failed", self._target, exc_info=True)
             outcome = None
         if outcome is None or outcome == PAGE_FAILED:
-            reason = (
-                "unexpected model error"
-                if outcome is None
-                else "the switch did not advance in its MAC table"
-            )
-            self._private_failed(KIND_FDB, now, reason)
+            # A repeated OID (a loop of the switch) or an unusable page: the
+            # round ends cleanly and is dropped; the assembler has recorded
+            # its reason. The switch did answer: no crash suspect.
+            if outcome is None:
+                reason = "unexpected model error"
+                self._private_failed(KIND_FDB, now, reason, failure=FAIL_UNEXPECTED)
+            else:
+                last = fdb.last_failure
+                reason = (
+                    "the switch repeated a row of its MAC table"
+                    if last == FAIL_NOT_ADVANCING
+                    else f"unusable MAC table page ({last})"
+                )
+                self._private_failed(KIND_FDB, now, reason)
             self._crash_suspect[KIND_FDB] = False  # the switch did answer
             return
         if outcome == PAGE_RUNNING:
@@ -488,10 +512,20 @@ class SwitchCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._private_backoff[kind] = 0.0
         self._private_next[kind] = now + PRIVATE_INTERVALS_S[kind]
 
-    def _private_failed(self, kind: str, now: float, error: str) -> None:
+    def _private_failed(
+        self, kind: str, now: float, error: str, *, failure: str | None = None
+    ) -> None:
+        """Back off, suspect a crash, report ``failed``.
+
+        ``failure`` (fdb only, ``switch_fdb.FDB_FAILURES``) becomes the
+        block's ``last_failure``; without it the recorded reason stays.
+        """
         self._private_backoff_step(kind, now, error)
         self._crash_suspect[kind] = True
-        self._set_private_status(kind, "failed")
+        if kind == KIND_FDB:
+            self._model.set_fdb_status("failed", failure=failure)
+        else:
+            self._set_private_status(kind, "failed")
 
     def _private_backoff_step(self, kind: str, now: float, reason: str) -> None:
         """Double the kind's backoff (first: twice its interval, at most 1 h)."""

@@ -737,9 +737,13 @@ class SwitchModel:
             raise ValueError("MAC table page without a time")
         return self._fdb.add_page(page, self._port_numbers(), mono=now, wall=wall)
 
-    def set_fdb_status(self, status: str) -> None:
-        """Report a failed, suspended or switched-off MAC table poll."""
-        self._fdb.drop(status)
+    def set_fdb_status(self, status: str, *, failure: str | None = None) -> None:
+        """Report a failed, suspended or switched-off MAC table poll.
+
+        ``failure`` (1.57.1, ``switch_fdb.FDB_FAILURES``) is the reason of a
+        failed poll; it becomes the block's ``last_failure``.
+        """
+        self._fdb.drop(status, failure=failure)
 
     def fdb_table(self, mono: Any) -> Mapping[str, int] | None:
         """MAC -> ifIndex of the valid round (``None``: no valid round)."""
