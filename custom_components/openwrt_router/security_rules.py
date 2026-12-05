@@ -603,6 +603,10 @@ class _Slot:
         for win in self.windows():
             win.see_now(now)
 
+    def is_empty(self, now: float) -> bool:
+        """True if no window holds anything at ``now`` (nothing to lose)."""
+        return all(win.count(now) == 0 for win in self.windows())
+
     def size(self) -> int:
         return (
             1
@@ -709,9 +713,10 @@ class _BaseDetector:
             lru = self._lru[router] = OrderedDict()
         if len(lru) >= self.max_keys:
             old, _ = lru.popitem(last=False)
-            del self._slots[old]
+            gone = self._slots.pop(old)
             self._reported.pop(old, None)
-            self._note_loss(router, LIMIT_CAPACITY, self._cur_ts)
+            if not gone.is_empty(self._cur_ts):  # an empty window loses nothing
+                self._note_loss(router, LIMIT_CAPACITY, self._cur_ts)
         slot = self._new_slot()
         slot.see_now(self._ref)
         self._slots[key] = slot
@@ -1805,6 +1810,10 @@ DNS_LOCAL_DOMAINS_DEFAULT: Final = ("lan", "local", "home.arpa")
 # endpoints (Echo); amazonaws.com: AWS service and load balancer names.
 DNS_RANDOM_LABEL_DOMAINS: Final = frozenset({"nabu.casa", "a2z.com", "amazonaws.com"})
 DNS_MAX_RESOLVERS: Final = 16  # configured resolver addresses
+# Tunnel rule: per client, distinct odd names over ALL registrable domains
+# may reach this multiple of the per-domain threshold (a tunnel spread over
+# several domains); 3 x 10 = 30 by default.
+DNS_TUNNEL_SPREAD_FACTOR: Final = 3
 # resolvers of one policy: the setting plus what DHCP hands out fleet-wide
 DNS_MAX_POLICY_RESOLVERS: Final = 64
 DNS_MAX_LOCAL_DOMAINS: Final = 8  # configured local domains (plus defaults)
@@ -1820,8 +1829,11 @@ def _canonical_ip(value: Any) -> str | None:
         addr = ipaddress.ip_address(value.strip().strip("[]"))
     except ValueError:
         return None
-    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
-        addr = addr.ipv4_mapped
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.scope_id:  # fe80::1%br-lan never matches a log address
+            return None
+        if addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
     return addr.compressed
 
 
@@ -1867,12 +1879,18 @@ class DnsPolicy:
 def make_dns_policy(
     resolvers: Iterable[Any] = (), local_domains: Iterable[Any] = ()
 ) -> DnsPolicy:
-    """Policy from raw addresses and domains; invalid values are dropped."""
-    found = {ip for ip in (_canonical_ip(v) for v in resolvers) if ip is not None}
+    """Policy from raw addresses and domains; invalid values are dropped.
+
+    ``resolvers`` in priority order: the first ones are kept when the list
+    is capped (the caller puts the manual setting before auto-detection).
+    """
+    found = dict.fromkeys(
+        ip for ip in (_canonical_ip(v) for v in resolvers) if ip is not None
+    )
     domains = [d for d in (_domain_name(v) for v in local_domains) if d is not None]
     extra = [d for d in dict.fromkeys(domains) if d not in DNS_LOCAL_DOMAINS_DEFAULT]
     return DnsPolicy(
-        resolvers=frozenset(sorted(found)[:DNS_MAX_POLICY_RESOLVERS]),
+        resolvers=frozenset(list(found)[:DNS_MAX_POLICY_RESOLVERS]),
         local_domains=(*DNS_LOCAL_DOMAINS_DEFAULT, *extra[:DNS_MAX_LOCAL_DOMAINS]),
     )
 
@@ -1881,8 +1899,10 @@ def registrable_domain(name: str) -> str:
     """eTLD+1 by heuristic: the last two labels.
 
     No public suffix list is bundled (no extra dependency), so names below a
-    multi-label suffix (``example.co.uk``) all map to ``co.uk``. That only
-    makes the tunnel and many-domains rules quieter, never louder.
+    multi-label suffix (``example.co.uk``) all map to ``co.uk``. That makes
+    the many-domains rule quieter (such sites count as one domain) but the
+    tunnel rule's per-domain count LOUDER: odd names of different sites
+    under ``co.uk`` add up as if they were one domain.
     """
     labels = name.strip().rstrip(".").lower().split(".")
     return ".".join(labels[-2:])
@@ -1972,9 +1992,15 @@ class _DnsDetector(_LogDetector):
         self.policy = policy if policy is not None else DnsPolicy()
 
     def _client(self, record: Any) -> str:
-        """The querying client; "" (not judged) for the router itself."""
-        client = _text(_field(record, "client"))
-        return "" if is_loopback_client(client) else client
+        return _text(_field(record, "client"))
+
+    def _skips_client(self, client: str) -> bool:
+        """Per-device rules skip the router itself and known resolvers.
+
+        Only NXDOMAIN and many-domains use it: the tunnel rule and the rate
+        baseline still judge both (a tunnel from the router stays visible).
+        """
+        return is_loopback_client(client) or self.policy.is_resolver(client)
 
     def _is_noise(self, name: str) -> bool:
         return is_dns_noise(name, self.policy.local_domains)
@@ -2099,7 +2125,7 @@ class DnsNxdomainDetector(_DnsDetector):
         client = self._client(record)
         name = _text(_field(record, "name"), 255)
         # A resolver answers for many devices: no per-device threshold.
-        if not client or self.policy.is_resolver(client) or self._is_noise(name):
+        if not client or self._skips_client(client) or self._is_noise(name):
             return
         slot = self._slot((router, client))
         if _get(record, "kind") == DNS_QUERY_KIND:
@@ -2154,12 +2180,7 @@ class DnsManyDomainsDetector(_DnsDetector):
     def _feed(self, router: str, ts: float, record: Any) -> None:
         client = self._client(record)
         name = _text(_field(record, "name"), 255)
-        if (
-            not client
-            or not name
-            or self.policy.is_resolver(client)
-            or self._is_noise(name)
-        ):
+        if not client or not name or self._skips_client(client) or self._is_noise(name):
             return
         slot = self._slot((router, client))
         domain = registrable_domain(name)
@@ -2190,7 +2211,12 @@ class DnsTunnelHintDetector(_DnsDetector):
     counts once. A trailing local search domain is stripped first
     (``x.ui.nabu.casa.lan`` is ``x.ui.nabu.casa``); domains with random
     labels by design (:data:`DNS_RANDOM_LABEL_DOMAINS`) are not judged.
-    Names and domains are kept as digests only.
+    A second limit per client counts distinct odd names over ALL domains
+    (:attr:`spread_threshold`, a tunnel spread over several domains); it is
+    not reported for a client that already has a per-domain hit. Empty
+    windows are dropped at every evaluation, so the per-domain keys stay
+    bounded by what lies inside the window. Names and domains are kept as
+    digests only.
     """
 
     id = "dns_tunnel_hint"
@@ -2215,10 +2241,15 @@ class DnsTunnelHintDetector(_DnsDetector):
         slot = _Slot()
         slot.distinct = DistinctWindow(
             self.window_s,
-            max_items=max(64, 2 * int(self.threshold)),
+            max_items=max(64, 2 * int(self.spread_threshold)),
             max_ahead_s=self.max_ahead_s,
         )
         return slot
+
+    @property
+    def spread_threshold(self) -> float:
+        """Distinct odd names of one client over all registrable domains."""
+        return DNS_TUNNEL_SPREAD_FACTOR * self.threshold
 
     def is_odd(self, name: str) -> bool:
         """True for a name with a long or high-entropy label."""
@@ -2242,23 +2273,61 @@ class DnsTunnelHintDetector(_DnsDetector):
             return
         if any(_in_domain(name, d) for d in self.policy.random_label_domains):
             return
+        digest = name_digest(name)
         domain = name_digest(registrable_domain(name))
-        slot = self._slot((router, client, domain))
-        slot.distinct.add(name_digest(name), ts)  # type: ignore[union-attr]
-        self._remember(slot, name)
+        # (router, client, domain): one domain; (router, client): all domains
+        for key in ((router, client, domain), (router, client)):
+            slot = self._slot(key)
+            slot.distinct.add(digest, ts)  # type: ignore[union-attr]
+            self._remember(slot, name)
+
+    def _evaluate_router(
+        self, router: str, now: float
+    ) -> tuple[list[SecurityEvent], bool]:
+        live: list[tuple[tuple[str, ...], _Slot]] = []
+        for key, slot in self._router_slots(router):
+            if slot.distinct.count(now) == 0:  # type: ignore[union-attr]
+                self._drop_slot(key)  # nothing in the window: no state kept
+            else:
+                live.append((key, slot))
+        per_domain = {
+            key[1]
+            for key, slot in live
+            if len(key) == 3 and slot.distinct.count(now) >= self.threshold  # type: ignore[union-attr]
+        }
+        events = []
+        for key, slot in live:
+            if len(key) == 2 and key[1] in per_domain:
+                continue  # the per-domain hint already names this client
+            event = self._check(key, slot, now)
+            if event is not None and self._may_report(key, now):
+                events.append(event)
+        return events, False
+
+    def _drop_slot(self, key: tuple[str, ...]) -> None:
+        self._slots.pop(key, None)
+        lru = self._lru.get(key[0])
+        if lru is not None:
+            lru.pop(key, None)
 
     def _check(
         self, key: tuple[str, ...], slot: _Slot, now: float
     ) -> SecurityEvent | None:
         odd = slot.distinct.count(now)  # type: ignore[union-attr]
-        if odd < self.threshold:
+        spread = len(key) == 2
+        if odd < (self.spread_threshold if spread else self.threshold):
             return None
         return self._event(
             router_id=key[0],
             now=now,
             key=key,
             client=key[1],
-            evidence=(f"odd_names={odd}", "tunnelling=hint", *self._names(slot)),
+            evidence=(
+                f"odd_names={odd}",
+                f"scope={'all_domains' if spread else 'one_domain'}",
+                "tunnelling=hint",
+                *self._names(slot),
+            ),
             confidence=0.3,
         )
 

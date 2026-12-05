@@ -534,6 +534,9 @@ def _resolver_list(value: Any) -> list[str]:
             addr = ipaddress.ip_address(item.strip() if isinstance(item, str) else "")
         except ValueError as err:
             raise vol.Invalid("dns_resolvers: not an IP address") from err
+        if isinstance(addr, ipaddress.IPv6Address) and addr.scope_id:
+            # a zone (fe80::53%br-lan) never matches a log line's address
+            raise vol.Invalid("dns_resolvers: no IPv6 zone allowed")
         out.append(addr.compressed)
     return list(dict.fromkeys(out))
 
@@ -2566,6 +2569,9 @@ class SecurityCenter:
     @staticmethod
     def _merge(inc: dict[str, Any], event: SecurityEvent) -> None:
         inc["last_seen"] = max(inc["last_seen"], event.last_ts or event.ts)
+        ip = _client_ip(event.client)
+        if ip is not None:
+            inc["client_ip"] = ip  # seen again: the address is current again
         inc["count"] = int(inc.get("count", 1)) + event.count
         if event.severity.rank > _severity(inc["severity"]).rank:
             inc["severity"] = event.severity.value
@@ -2780,6 +2786,11 @@ class SecurityCenter:
                 )
         cut = now - SEC_TIMELINE_DAYS * _DAY
         self.timeline = _trim_timeline([t for t in self.timeline if t["ts"] >= cut])
+        # The plain client IP of a hint lives as long as the timeline: gone
+        # once the hint was last seen before the timeline's cut (1.58.0).
+        for inc in self.incidents.values():
+            if "client_ip" in inc and inc["last_seen"] < cut:
+                del inc["client_ip"]
         for key in [k for k, n in self.drifts.items() if now - n.ts > 2 * _DAY]:
             del self.drifts[key]
 
@@ -3013,10 +3024,13 @@ class SecurityCenter:
         return sorted(servers), domains
 
     def _dns_policy(self) -> DnsPolicy:
-        """Resolvers = DHCP option 6 of any router + the setting (1.58.0)."""
+        """Resolvers = the setting + DHCP option 6 of any router (1.58.0).
+
+        The setting comes first, so it survives the policy's cap.
+        """
         servers, domains = self._dhcp_dns()
         configured = self.settings.get("dns_resolvers") or []
-        return make_dns_policy([*servers, *configured], domains)
+        return make_dns_policy([*configured, *servers], domains)
 
     def _apply_dns_policy(self) -> None:
         """Hand the DNS rules the current policy (their windows stay)."""

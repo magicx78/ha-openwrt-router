@@ -157,8 +157,10 @@ anlernen; eine spätere echte Zeile macht die Schnittstelle mehrdeutig.
 Pi-hole), sieht das dnsmasq-Log des Gateways vor allem diesen Resolver, den Router selbst und
 selten ein Gerät mit fest eingestelltem DNS. Die Regeln berücksichtigen das:
 
-- **Router selbst:** Anfragen von `127.0.0.0/8` und `::1` bewertet keine DNS-Erkennung (zum
-  Beispiel die PTR-Abfragen, die `luci-rpc getHostHints` auslöst).
+- **Router selbst:** Anfragen von `127.0.0.0/8` und `::1` zählen nicht für
+  `dns_nxdomain_cluster` und `dns_many_domains` (zum Beispiel die PTR-Abfragen, die
+  `luci-rpc getHostHints` auslöst). `dns_rate` und `dns_tunnel_hint` bewerten den Router
+  weiter: ein Tunnel vom Router selbst bleibt sichtbar.
 - **Bekannte Resolver** (DHCP-Option 6 aller Router plus Einstellung `dns_resolvers`): für sie
   gelten `dns_nxdomain_cluster` und `dns_many_domains` nicht, weil ein Resolver für viele
   Geräte fragt. `dns_rate` (eigene Grundlinie) und `dns_tunnel_hint` bleiben.
@@ -172,12 +174,19 @@ selten ein Gerät mit fest eingestelltem DNS. Die Regeln berücksichtigen das:
   Domain (Vorgabe: 10 in 5 Minuten; ein Label ab 50 Zeichen oder ab 24 Zeichen mit
   mindestens 4,0 bit Entropie). Wiederholte Abfragen desselben Namens zählen einmal. Eine
   angehängte lokale Suchdomain wird vorher entfernt (`x.ui.nabu.casa.lan` ist
-  `x.ui.nabu.casa`). Nicht bewertet werden Domains, deren Dienste absichtlich Zufallslabels
+  `x.ui.nabu.casa`). Ein **zweites Limit je Client über alle Domains** fängt einen Tunnel, der
+  sich auf mehrere Domains verteilt: verschiedene auffällige Namen insgesamt ab dem
+  Dreifachen der Schwelle je Domain (Vorgabe 30 in 5 Minuten; folgt einer geänderten
+  Schwelle). Hat derselbe Client schon einen Treffer je Domain, gibt es keinen zweiten
+  Hinweis. Leere Fenster verwirft die Regel bei jeder Auswertung, sie belegen also keine
+  Speicherplätze. Nicht bewertet werden Domains, deren Dienste absichtlich Zufallslabels
   nutzen: `nabu.casa`, `a2z.com`, `amazonaws.com` (fest im Code). Über sie ist kein Tunnel
   möglich, weil die Anfragen nur bei den Nameservern des Betreibers ankommen.
 - **eTLD+1 per Faustregel:** die letzten zwei Labels, ohne Public-Suffix-Liste. Namen unter
-  mehrteiligen Endungen (`example.co.uk`) fallen dadurch auf `co.uk` zusammen; das macht die
-  Regeln nur leiser, nie lauter.
+  mehrteiligen Endungen (`example.co.uk`) fallen dadurch auf `co.uk` zusammen. Das macht
+  `dns_many_domains` leiser (solche Seiten zählen als eine Domain), die Zählung je Domain von
+  `dns_tunnel_hint` aber **lauter**: auffällige Namen verschiedener Seiten unter `co.uk`
+  zählen zusammen, als wären sie eine Domain.
 - **Client im Hinweis:** DNS-Hinweise nennen ihren Client per IP (1.58.0). Administratoren
   sehen sie im Feld `client`, alle anderen nur die Maske in `client_ref`.
 
@@ -480,7 +489,9 @@ oder unbekannt, wird nichts gelöscht.
   Vertrauensbuch, Grundlinien, maskierte Hinweise, Zeitleiste (höchstens 2000 Einträge und 14
   Tage), Dedup-Marken. Ein DNS-Hinweis und seine Zeitleisten-Einträge halten die Client-IP
   (`client_ip`, wie das Vertrauensbuch die letzte IP eines Geräts); ausgegeben wird sie nur an
-  Administratoren (1.58.0). Beschädigte Abschnitte starten leer, ein unlesbarer Speicher bleibt als
+  Administratoren (1.58.0). Sie bleibt so lange wie die Zeitleiste: Wurde ein Hinweis seit 14
+  Tagen nicht mehr gesehen, löscht die Aufräumrunde des Polls seine `client_ip`; sieht das
+  Center ihn wieder, steht die aktuelle IP wieder da. Beschädigte Abschnitte starten leer, ein unlesbarer Speicher bleibt als
   `.bak`. Nichts geht an externe Dienste.
 
 ## 10. Zusatzlast

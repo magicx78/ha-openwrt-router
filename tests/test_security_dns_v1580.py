@@ -63,7 +63,6 @@ from custom_components.openwrt_router.security_rules import (
     DnsManyDomainsDetector,
     DnsNxdomainDetector,
     DnsPolicy,
-    DnsRateDetector,
     DnsTunnelHintDetector,
     default_detectors,
     is_dns_noise,
@@ -103,16 +102,16 @@ def feed(det: Any, records: list[Any]) -> None:
 @pytest.mark.parametrize(
     "client", ["127.0.0.1", "127.0.1.1", "::1", "::ffff:127.0.0.1"]
 )
-def test_a_loopback_queries_are_not_judged(client: str) -> None:
+def test_a_loopback_skips_the_per_device_rules(client: str) -> None:
+    """Only NXDOMAIN and many-domains skip the router itself (review of
+    #117: the tunnel and rate rules keep judging it)."""
     nx = DnsNxdomainDetector()
     many = DnsManyDomainsDetector()
-    tunnel = DnsTunnelHintDetector()
-    rate = DnsRateDetector()
     records = [
         dns(R1, T0 + i * 0.5, client, f"{odd(i)}.site{i}.example", "NXDOMAIN")
         for i in range(300)
     ]
-    for det in (nx, many, tunnel, rate):
+    for det in (nx, many):
         feed(det, records)
         assert evaluate(det, T0 + 200) == [], det.id
         assert det._slots == {}, det.id  # nothing stored for the router itself
@@ -290,10 +289,11 @@ def test_d_distinct_names_under_one_domain_still_hint() -> None:
 
 
 def test_d_distinct_names_spread_over_domains_do_not_add_up() -> None:
+    """Below the per-client limit over all domains (3 x 10, review of #117)."""
     tunnel = DnsTunnelHintDetector()
     feed(
         tunnel,
-        [dns(R1, T0 + i, DEVICE, f"{odd(i)}.cdn{i}.example") for i in range(30)],
+        [dns(R1, T0 + i, DEVICE, f"{odd(i)}.cdn{i}.example") for i in range(29)],
     )
     assert evaluate(tunnel, T0 + 40) == []
 

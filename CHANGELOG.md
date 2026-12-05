@@ -15,7 +15,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Windows-Workstation, PTR-Abfragen einer CCU), `dns_many_domains` einen (die ~100
   PTR-Abfragen pro Minute des Routers selbst) und `dns_tunnel_hint` einen (190 Abfragen
   EINES Namens `<32 Zeichen>.ui.nabu.casa` samt `.lan`-Anhang von einem Echo Show).
-  - Anfragen von Loopback (`127.0.0.0/8`, `::1`) bewertet keine DNS-Erkennung mehr.
+  - Anfragen von Loopback (`127.0.0.0/8`, `::1`) zählen nicht mehr für
+    `dns_nxdomain_cluster` und `dns_many_domains`; `dns_rate` und `dns_tunnel_hint`
+    bewerten den Router selbst weiter.
   - Bekannte Resolver bewerten `dns_nxdomain_cluster` und `dns_many_domains` nicht mehr:
     automatisch jede Adresse, die ein Router per DHCP als DNS-Server verteilt
     (`dhcp_option` 6, aus dem ohnehin gelesenen `uci get dhcp`, kein neuer Router-Aufruf),
@@ -27,13 +29,20 @@ All notable changes to the OpenWrt Router integration will be documented in this
     statt voller Namen.
   - `dns_tunnel_hint` zählt verschiedene auffällige Namen je Client und registrierbarer
     Domain; derselbe Name zählt einmal, eine angehängte lokale Suchdomain wird entfernt, und
-    `nabu.casa`, `a2z.com`, `amazonaws.com` werden nicht bewertet.
+    `nabu.casa`, `a2z.com`, `amazonaws.com` werden nicht bewertet. Ein zweites Limit je
+    Client über alle Domains (`DNS_TUNNEL_SPREAD_FACTOR` = 3 × Schwelle je Domain, Vorgabe
+    30) fängt einen Tunnel, der sich auf mehrere Domains verteilt. Leere Fenster werden bei
+    jeder Auswertung verworfen; eine verdrängte leere Fensterzeile zählt in keiner Erkennung
+    mehr als Verlust (`capacity`).
+  - `dns_resolvers` lehnt IPv6-Adressen mit Zone (`fe80::53%br-lan`) ab; eingetragene
+    Resolver haben Vorrang vor automatisch erkannten, wenn die Obergrenze von 64 greift.
 - **DNS-Hinweise nannten keinen Client** (`has_client: true`, aber `client: null`, auch für
   Administratoren). Ursache: Der Hinweis speicherte den Client nur als MAC-Pseudonym
   `client_ref`; DNS-Befunde nennen aber eine IP, aus der `client_ref()` kein Pseudonym bildet,
   und die Admin-Sicht suchte die MAC über genau dieses Pseudonym. Hinweise und
   Zeitleisten-Einträge halten die IP jetzt in `client_ip`; Administratoren bekommen sie in
-  `client`, alle anderen weiter nur die Maske.
+  `client`, alle anderen weiter nur die Maske. Die IP bleibt so lange wie die Zeitleiste
+  (14 Tage nach dem letzten Sehen des Hinweises).
 
 ## [1.57.2] - 2026-12-05
 
