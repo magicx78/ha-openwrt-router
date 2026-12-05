@@ -27,6 +27,7 @@ import {
   LED_TEXT,
   conflictText,
   fdbStatusText,
+  portAssignments,
   hintText,
   ledState,
   portMarks,
@@ -92,6 +93,7 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
   const conflicts = useMemo(() => switchConflictTexts(sw, accessPoints), [sw, accessPoints]);
   const hints = useMemo(() => [...new Set((sw.hints ?? []).map(h => hintText(h, routerName)))], [sw, routerName]);
   const fdbState = fdbStatusText(sw);
+  const assignments = useMemo(() => portAssignments(sw, gatewayId, routerName), [sw, gatewayId, routerName]);
   const reachable = sw.reachable !== false;
   const up = ports.filter(p => ledState(p, sw.reachable) === 'up').length;
 
@@ -224,6 +226,41 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
               {selectedConflicts.map(t => <li key={t}>{t}</li>)}
             </ul>
           )}
+        </div>
+      )}
+
+      {/* 1.57.2: what sits on which port, always visible (phones have no tooltips) */}
+      {assignments.length > 0 && (
+        <div className="switch-card__assign">
+          <div className="switch-card__assign-title">Port-Belegung</div>
+          <ul className="switch-card__assign-list" aria-label="Port-Belegung">
+            {assignments.map(row => (
+              <li
+                key={row.ifIndex}
+                className={[
+                  'sw-assign',
+                  row.uplink ? 'sw-assign--uplink' : '',
+                  selected === row.ifIndex ? 'sw-assign--selected' : '',
+                ].filter(Boolean).join(' ')}
+              >
+                <button
+                  type="button"
+                  className="sw-assign__port"
+                  aria-pressed={selected === row.ifIndex}
+                  aria-label={`Port ${row.port} auswählen`}
+                  onClick={e => {
+                    e.stopPropagation();
+                    setSelected(s => (s === row.ifIndex ? null : row.ifIndex));
+                  }}
+                >
+                  {row.port}
+                </button>
+                <span className="sw-assign__text">
+                  {[...(row.uplink ? ['Uplink (Richtung Gateway)'] : []), ...row.items].join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

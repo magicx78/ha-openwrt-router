@@ -1,5 +1,14 @@
-import { TopologyData, SwitchPort } from './types';
+import { TopologyData, SwitchPort, SwitchPortDevice } from './types';
 import { clientDisplayName } from './utils/clientName';
+
+const MOCK_PORT_DEVICES: Record<number, SwitchPortDevice[]> = {
+  4: [{ name: 'nas', ip: '192.0.2.20' }],
+  8: [{ name: 'drucker', ip: '192.0.2.30' }],
+  9: [{ name: null, ip: '192.0.2.40' }],
+  10: [{ name: 'kamera-hof', ip: '192.0.2.50' }, { name: 'kamera-tor', ip: '192.0.2.51' }],
+  11: [{ name: 'homeassistant', ip: '192.0.2.60' }],
+  14: [{ name: 'shelly-keller', ip: '192.0.2.70' }],
+};
 
 const MOCK_SWITCH_ID = 'switch:managed:mock_switch';
 
@@ -205,6 +214,13 @@ function mockSwitchPorts(): SwitchPort[] {
       rxBps: speed ? (n * 1_700_000) % 40_000_000 : null,
       txBps: speed ? (n * 900_000) % 9_000_000 : null,
       routers: n === 1 ? ['gw'] : n === 2 ? ['ap4'] : n === 3 ? ['ap6'] : [],
+      // 1.57.2: MAC-table view (invented names, documentation IPs): the
+      // switch card lists these under "Port-Belegung".
+      uplink: n === 1,
+      routersObserved: [],
+      clients: [],
+      unknownMacCount: n === 1 ? null : (MOCK_PORT_DEVICES[n]?.length ?? 0) + (n === 10 ? 2 : 0),
+      devices: MOCK_PORT_DEVICES[n] ?? [],
     };
   });
 }
