@@ -74,6 +74,7 @@ ausgeschaltet“ und erklärt, was es tut.
 | `syslog_port` | 1024 bis 65535 | 5514 | UDP-Port des Syslog-Empfängers. |
 | `thresholds` | je Erkennung ein Schwellwert | leer (Vorgaben der Erkennung) | Schwellwerte einzelner Erkennungen (höchstens 32 Einträge, nur bekannte Erkennungs-IDs). |
 | `subnet_zones` | Zuordnung Subnetz → Zonenname | leer | Hilft `fw_inter_vlan`, das Zielsegment einer Verbindung zu erkennen, wenn die Schnittstellen-Zuordnung es nicht kennt ([Abschnitt 3](#3-erkennungen)). |
+| `dns_resolvers` | Liste von IP-Adressen (höchstens 16) | leer | Weitere bekannte DNS-Resolver/-Weiterleiter (1.58.0), zusätzlich zu den automatisch erkannten: jede Adresse, die ein Router per DHCP als DNS-Server verteilt (`dhcp_option` 6). Für sie gelten `dns_nxdomain_cluster` und `dns_many_domains` nicht ([Abschnitt 3](#3-erkennungen)). Nur über die API (`POST /settings`), das Panel hat dafür kein Feld. |
 
 ## 3. Erkennungen
 
@@ -151,6 +152,34 @@ anlernen; eine spätere echte Zeile macht die Schnittstelle mehrdeutig.
 | `dns_nxdomain_cluster` | gehäufte Anfragen an nicht vorhandene Namen |
 | `dns_many_domains` | auffällig viele verschiedene Namen |
 | `dns_tunnel_hint` | Hinweis auf ungewöhnliche Namen (Länge, Aufbau); nur ein Indikator, kein Beleg für Tunneling |
+
+**Netze mit eigenem Resolver (1.58.0).** Verteilt DHCP einen eigenen Resolver (AdGuard Home,
+Pi-hole), sieht das dnsmasq-Log des Gateways vor allem diesen Resolver, den Router selbst und
+selten ein Gerät mit fest eingestelltem DNS. Die Regeln berücksichtigen das:
+
+- **Router selbst:** Anfragen von `127.0.0.0/8` und `::1` bewertet keine DNS-Erkennung (zum
+  Beispiel die PTR-Abfragen, die `luci-rpc getHostHints` auslöst).
+- **Bekannte Resolver** (DHCP-Option 6 aller Router plus Einstellung `dns_resolvers`): für sie
+  gelten `dns_nxdomain_cluster` und `dns_many_domains` nicht, weil ein Resolver für viele
+  Geräte fragt. `dns_rate` (eigene Grundlinie) und `dns_tunnel_hint` bleiben.
+- **Hintergrund eines LANs** zählt weder für `dns_nxdomain_cluster` noch für
+  `dns_many_domains`: `wpad.*`, Rückwärtsabfragen privater Bereiche (`*.in-addr.arpa` für
+  RFC 1918, CGNAT, Link-Local, Loopback; `*.ip6.arpa` für ULA, Link-Local, `::1`) und Namen in
+  den lokalen Domains des Routers (`lan`, `local`, `home.arpa` und die `domain` aus
+  `dhcp.@dnsmasq[…]`).
+- **`dns_many_domains`** zählt verschiedene registrierbare Domains (eTLD+1), nicht volle Namen.
+- **`dns_tunnel_hint`** zählt **verschiedene** auffällige Namen je Client und registrierbarer
+  Domain (Vorgabe: 10 in 5 Minuten; ein Label ab 50 Zeichen oder ab 24 Zeichen mit
+  mindestens 4,0 bit Entropie). Wiederholte Abfragen desselben Namens zählen einmal. Eine
+  angehängte lokale Suchdomain wird vorher entfernt (`x.ui.nabu.casa.lan` ist
+  `x.ui.nabu.casa`). Nicht bewertet werden Domains, deren Dienste absichtlich Zufallslabels
+  nutzen: `nabu.casa`, `a2z.com`, `amazonaws.com` (fest im Code). Über sie ist kein Tunnel
+  möglich, weil die Anfragen nur bei den Nameservern des Betreibers ankommen.
+- **eTLD+1 per Faustregel:** die letzten zwei Labels, ohne Public-Suffix-Liste. Namen unter
+  mehrteiligen Endungen (`example.co.uk`) fallen dadurch auf `co.uk` zusammen; das macht die
+  Regeln nur leiser, nie lauter.
+- **Client im Hinweis:** DNS-Hinweise nennen ihren Client per IP (1.58.0). Administratoren
+  sehen sie im Feld `client`, alle anderen nur die Maske in `client_ref`.
 
 ### Geräte (Vertrauensbuch, Quelle: Clients aus dem Poll und Client-Stabilität)
 
@@ -329,7 +358,7 @@ antworten mit `Cache-Control: no-store`. Keine Route ruft einen Router.
 | `/incidents/{id}` | GET | lesen | ein Hinweis (`sec_…`) mit seinen Zeitleisten-Einträgen |
 | `/incidents/{id}/status` | POST | **Administrator** | Status setzen: `open`, `resolved`, `confirmed` |
 | `/detections` | GET | lesen | Verfügbarkeit je Erkennung, Zustand je Router und Quelle, Log-Weg |
-| `/settings` | GET | lesen | Einstellungen (Subnetz-Zuordnung für Nicht-Administratoren nur als Anzahl) |
+| `/settings` | GET | lesen | Einstellungen (Subnetz-Zuordnung und DNS-Resolver für Nicht-Administratoren nur als Anzahl; Administratoren sehen zusätzlich `dns_resolvers_detected`, die per DHCP erkannten Resolver) |
 | `/settings` | POST | **Administrator** | Einstellungen ändern; hier wird das Center eingeschaltet |
 | `/devices/confirm` | POST | **Administrator** | Gerät als bekannt bestätigen. Body: `{"mac": "…", "name": "…"}` (`name` optional) |
 | `/devices/name` | POST | **Administrator** | Anzeigenamen setzen oder mit `null` löschen. Body: `{"mac": "…", "name": "…" \| null}` |
@@ -449,7 +478,9 @@ oder unbekannt, wird nichts gelöscht.
   Adresse, Hostname, Benutzer-ID oder Schlüssel.
 - **Speicher:** `.storage/openwrt_router.security_center`, höchstens 512 KB; Einstellungen,
   Vertrauensbuch, Grundlinien, maskierte Hinweise, Zeitleiste (höchstens 2000 Einträge und 14
-  Tage), Dedup-Marken. Beschädigte Abschnitte starten leer, ein unlesbarer Speicher bleibt als
+  Tage), Dedup-Marken. Ein DNS-Hinweis und seine Zeitleisten-Einträge halten die Client-IP
+  (`client_ip`, wie das Vertrauensbuch die letzte IP eines Geräts); ausgegeben wird sie nur an
+  Administratoren (1.58.0). Beschädigte Abschnitte starten leer, ein unlesbarer Speicher bleibt als
   `.bak`. Nichts geht an externe Dienste.
 
 ## 10. Zusatzlast

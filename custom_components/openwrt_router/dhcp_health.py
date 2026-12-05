@@ -79,6 +79,64 @@ def parse_dhcp_config(values: Any) -> tuple[list[Pool], frozenset[str]]:
     return pools, frozenset(static)
 
 
+# dnsmasq names of the DNS-server option (DHCPv4 option 6, DHCPv6 option 23)
+_DNS_OPTION_NAMES = frozenset(
+    {"6", "option:6", "option:dns-server", "option6:23", "option6:dns-server"}
+)
+# leading dnsmasq qualifiers of a ``dhcp-option`` before the option itself
+_OPTION_QUALIFIERS = ("tag:", "net:", "encap:", "vi-encap:", "vendor:")
+MAX_DHCP_DNS_SERVERS = 32
+
+
+def _dns_servers_of(option: Any) -> list[str]:
+    """Addresses of one ``dhcp_option`` value if it is the DNS-server option."""
+    if not isinstance(option, str):
+        return []
+    tokens = [t.strip() for t in option.split(",")]
+    while tokens and tokens[0].lower().startswith(_OPTION_QUALIFIERS):
+        tokens.pop(0)
+    if not tokens or tokens[0].lower() not in _DNS_OPTION_NAMES:
+        return []
+    found = []
+    for token in tokens[1:]:
+        try:
+            addr = ipaddress.ip_address(token.strip("[]"))
+        except ValueError:
+            continue
+        if not addr.is_unspecified:  # 0.0.0.0 = "the router itself"
+            found.append(addr.compressed)
+    return found
+
+
+def parse_dhcp_dns(values: Any) -> tuple[frozenset[str], tuple[str, ...]]:
+    """Return (DNS servers handed out by DHCP, local domains) from ``uci get dhcp``.
+
+    DNS servers come from ``dhcp_option``/``dhcp_option_force`` (option 6 /
+    ``option:dns-server``, also the DHCPv6 forms) of every DHCP section that
+    is not ``ignore``d; the local domains from the ``domain`` option of the
+    ``dnsmasq`` sections (lower case). Broken values are skipped.
+    """
+    servers: set[str] = set()
+    domains: list[str] = []
+    if not isinstance(values, dict):
+        return frozenset(), ()
+    for section in values.values():
+        if not isinstance(section, dict):
+            continue
+        kind = section.get(".type")
+        if kind == "dhcp" and not _truthy(section.get("ignore")):
+            for key in ("dhcp_option", "dhcp_option_force"):
+                options = section.get(key)
+                for option in [options] if isinstance(options, str) else options or ():
+                    servers.update(_dns_servers_of(option))
+        elif kind == "dnsmasq":
+            domain = section.get("domain")
+            if isinstance(domain, str) and domain.strip():
+                domains.append(domain.strip().rstrip(".").lower())
+    limited = frozenset(sorted(servers)[:MAX_DHCP_DNS_SERVERS])
+    return limited, tuple(dict.fromkeys(domains))
+
+
 def pool_usage(
     pools: list[Pool],
     network_interfaces: list[dict[str, Any]],

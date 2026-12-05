@@ -4,6 +4,37 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.58.0] - 2026-12-05
+
+### Fixed
+
+- **Security Center: DNS-Erkennungen schlugen hinter einem eigenen Resolver falsch an.**
+  Im Netz verteilt DHCP AdGuard Home als DNS-Server; AdGuard reicht nur `.lan`-Namen,
+  private PTR-Abfragen und den Nabu-Casa-Namen an das dnsmasq des Gateways weiter. Live
+  (2026-12-05) meldete `dns_nxdomain_cluster` 14 Hinweise (weitergereichtes `wpad.lan` einer
+  Windows-Workstation, PTR-Abfragen einer CCU), `dns_many_domains` einen (die ~100
+  PTR-Abfragen pro Minute des Routers selbst) und `dns_tunnel_hint` einen (190 Abfragen
+  EINES Namens `<32 Zeichen>.ui.nabu.casa` samt `.lan`-Anhang von einem Echo Show).
+  - Anfragen von Loopback (`127.0.0.0/8`, `::1`) bewertet keine DNS-Erkennung mehr.
+  - Bekannte Resolver bewerten `dns_nxdomain_cluster` und `dns_many_domains` nicht mehr:
+    automatisch jede Adresse, die ein Router per DHCP als DNS-Server verteilt
+    (`dhcp_option` 6, aus dem ohnehin gelesenen `uci get dhcp`, kein neuer Router-Aufruf),
+    dazu die neue Einstellung `dns_resolvers` (höchstens 16 IP-Adressen, nur per API).
+  - `wpad.*`, Rückwärtsabfragen privater Bereiche und Namen der lokalen Domains (`lan`,
+    `local`, `home.arpa` und die dnsmasq-`domain`) zählen weder für NXDOMAIN noch für
+    „viele Domains“.
+  - `dns_many_domains` zählt registrierbare Domains (eTLD+1, Faustregel: letzte zwei Labels)
+    statt voller Namen.
+  - `dns_tunnel_hint` zählt verschiedene auffällige Namen je Client und registrierbarer
+    Domain; derselbe Name zählt einmal, eine angehängte lokale Suchdomain wird entfernt, und
+    `nabu.casa`, `a2z.com`, `amazonaws.com` werden nicht bewertet.
+- **DNS-Hinweise nannten keinen Client** (`has_client: true`, aber `client: null`, auch für
+  Administratoren). Ursache: Der Hinweis speicherte den Client nur als MAC-Pseudonym
+  `client_ref`; DNS-Befunde nennen aber eine IP, aus der `client_ref()` kein Pseudonym bildet,
+  und die Admin-Sicht suchte die MAC über genau dieses Pseudonym. Hinweise und
+  Zeitleisten-Einträge halten die IP jetzt in `client_ip`; Administratoren bekommen sie in
+  `client`, alle anderen weiter nur die Maske.
+
 ## [1.57.2] - 2026-12-05
 
 ### Fixed
