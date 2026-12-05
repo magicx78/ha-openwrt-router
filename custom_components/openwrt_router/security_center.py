@@ -886,6 +886,8 @@ class SecurityCenter:
         self.syslog: SyslogReceiver | None = None
         self._syslog_port: int | None = None
         self._syslog_tried: float | None = None  # monotonic
+        # one start/stop of the receiver at a time (1.57.2: startup race)
+        self._syslog_lock = asyncio.Lock()
         self._key_tried: float | None = None  # monotonic, module key retry
         self._key_warned = False  # one WARNING per "not ready" state
         self._core_tried: float | None = None  # monotonic, core binding retry
@@ -1281,25 +1283,31 @@ class SecurityCenter:
             and self.settings.get("log_path") == LogPath.SYSLOG.value
         )
 
-    async def async_sync_log_source(self) -> None:
+    async def async_sync_log_source(self, *, retry: bool = False) -> None:
         """Start, keep, restart or stop the receiver to match the settings.
 
         Binds only while the center is on and ``log_path`` is ``syslog``;
         otherwise no socket exists. Never raises: a bind error leaves a
-        receiver that is not listening and says why.
+        receiver that is not listening and says why. ``retry`` (the timed
+        retry only) also rebinds a receiver whose bind failed.
         """
         try:
-            await self._async_sync_log_source()
+            await self._async_sync_log_source(retry=retry)
         except Exception as err:  # noqa: BLE001 - never fails a setup
             self._fail("syslog receiver", err)
 
-    async def _async_sync_log_source(self) -> None:
+    async def _async_sync_log_source(self, *, retry: bool = False) -> None:
+        # One caller at a time (1.57.2): every router entry activates the
+        # shared center at startup; a second caller must wait until the first
+        # bind is done and then find the listening receiver. Never nested.
+        async with self._syslog_lock:
+            await self._async_sync_log_source_locked(retry)
+
+    async def _async_sync_log_source_locked(self, retry: bool) -> None:
         want = self._wants_syslog()
         port = self.settings.get("syslog_port", SEC_DEFAULT_SYSLOG_PORT)
         receiver = self.syslog
-        if receiver is not None and (
-            not want or self._syslog_port != port or not receiver.listening
-        ):
+        if receiver is not None and self._syslog_stale(receiver, want, port, retry):
             self._stop_syslog()
             receiver = None
         if not want:
@@ -1316,6 +1324,22 @@ class SecurityCenter:
         await receiver.async_start()
         if self.syslog is not receiver:  # stopped while binding
             receiver.close()
+
+    def _syslog_stale(
+        self, receiver: SyslogReceiver, want: bool, port: int, retry: bool
+    ) -> bool:
+        """Does the running receiver have to be closed (and maybe remade)?
+
+        A port change or a path/switch change always does. A receiver that
+        lost its socket after it worked does too. One whose bind FAILED is
+        left to the timed retry, so a foreign port holder is one warning
+        per retry, not one per router entry.
+        """
+        if not want or self._syslog_port != port:
+            return True
+        if receiver.listening:
+            return False
+        return retry or not receiver.bind_failed
 
     def _stop_syslog(self) -> None:
         """Take what is buffered, then close the socket (no socket stays)."""
@@ -1374,7 +1398,8 @@ class SecurityCenter:
             return
         self._syslog_tried = time.monotonic()
         self.hass.async_create_task(
-            self.async_sync_log_source(), name="openwrt_router security syslog"
+            self.async_sync_log_source(retry=True),
+            name="openwrt_router security syslog",
         )
 
     async def _async_bind_core(self) -> None:
