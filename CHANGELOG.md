@@ -4,6 +4,24 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.57.2] - 2026-12-05
+
+### Fixed
+
+- **Syslog-Empfänger: Startrennen beim HA-Start, eine Warnung statt mehrerer, keine
+  5-Minuten-Lücke.** Alle Router-Einträge teilen ein Security Center, und jeder ruft beim
+  Start `async_activate()` auf. Solange der Empfänger des ersten Eintrags noch band, galt er
+  als „hört nicht zu“; der zweite Eintrag schloss ihn und band neu, bekam `port_in_use` und
+  schrieb die Warnung „the syslog receiver cannot listen on UDP port 5514 (port_in_use)“
+  (live auf 1.57.1: zwei Warnungen beim Start). Im ungünstigen Fall hörte danach niemand
+  zu, bis der Wiederholversuch (mindestens 5 Minuten) lief. Jetzt läuft Start, Neustart und
+  Stopp des Empfängers unter einem `asyncio.Lock` je Center: Wer wartet, findet danach den
+  hörenden Empfänger. Ein Empfänger, dessen Bindung scheiterte, wird nicht mehr bei jedem
+  Aufruf sofort neu gebunden, sondern nur bei Portwechsel, bei Änderung von „Syslog
+  gewünscht“ oder durch den zeitgesteuerten Wiederholversuch; hält ein fremder Prozess den
+  Port, gibt es eine Warnung statt sechs. Unverändert: Portwechsel, Syslog ausschalten und
+  ein Empfänger, der nach erfolgreichem Betrieb sein Socket verlor, wirken sofort.
+
 ## [1.57.1] - 2026-12-05
 
 ### Fixed

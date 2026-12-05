@@ -229,6 +229,16 @@ class SyslogReceiver:
         return self._transport is not None and not self._closed
 
     @property
+    def bind_failed(self) -> bool:
+        """True after a bind that failed (not: not started, closed, lost)."""
+        return (
+            self._started
+            and not self._closed
+            and self._transport is None
+            and self.reason not in (REASON_NOT_STARTED, REASON_STOPPED)
+        )
+
+    @property
     def bound_port(self) -> int | None:
         """The port the socket is bound to (differs from ``port`` only for 0)."""
         if self._transport is None:
