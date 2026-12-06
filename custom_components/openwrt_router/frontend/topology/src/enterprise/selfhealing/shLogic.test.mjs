@@ -44,6 +44,8 @@ function backendCodes() {
   const policy = py('heal_policy.py');
   const out = new Set();
   for (const m of engine.matchAll(/^BLOCK_[A-Z_]+: Final = "([a-z_]+)"/gm)) out.add(m[1]);
+  // why a plan's preflight is unknown (PREFLIGHT_UNKNOWN is the verdict, not a reason)
+  for (const m of engine.matchAll(/^PREFLIGHT_(?!UNKNOWN:)[A-Z_]+: Final = "([a-z_]+)"/gm)) out.add(m[1]);
   for (const m of engine.matchAll(/reason="([a-z_]+)"(?: if \w+ else "([a-z_]+)")?/g)) { out.add(m[1]); if (m[2]) out.add(m[2]); }
   for (const m of engine.matchAll(/self\._close\(action, "([a-z_]+)"\)/g)) out.add(m[1]);
   const closed = /_CLOSED_STATUS: Final\[Mapping\[str, str\]\] = \{([\s\S]*?)\}/.exec(engine);
@@ -66,7 +68,8 @@ test('every blocker, history, hold and pause code of the backend has a German te
   const codes = backendCodes();
   assert.ok(codes.size >= 35, `${codes.size} codes read`);
   for (const c of ['no_write_path', 'mode_observe', 'incident_opened', 'incident_cleared', 'decision_recommended',
-    'outcome_unknown', 'store_lost', 'fleet_failures', 'interrupted_by_restart', 'released_by_admin']) {
+    'outcome_unknown', 'store_lost', 'fleet_failures', 'interrupted_by_restart', 'released_by_admin',
+    'no_facts_source', 'facts_failed', 'source_error']) {
     assert.ok(codes.has(c), `${c} read from the backend`);
   }
   const missing = [...codes].filter(c => !(c in T.REASON_TEXT));

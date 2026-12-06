@@ -53,3 +53,30 @@ jobs:
 
       - name: Run SNMP client tests
         run: pytest tests/test_snmp_api.py -v --tb=short
+
+  # Topology panel (React/TS): type check and the node:test suites. Not a
+  # release gate: release.yaml runs its own test + hassfest jobs only.
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: custom_components/openwrt_router/frontend/topology
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 24: the tests import .ts files directly (type stripping, Node >= 22.18)
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: custom_components/openwrt_router/frontend/topology/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Type check (tsc)
+        run: npx --no-install tsc --noEmit -p .
+
+      - name: Run tests
+        run: npm test
