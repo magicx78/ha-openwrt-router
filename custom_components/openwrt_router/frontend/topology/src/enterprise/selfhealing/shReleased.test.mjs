@@ -456,3 +456,50 @@ test('review of C2-H, P3-4: a breaker part follows the model token rule', () => 
   for (const good of ['dnsmasq', 'eth0.1@br-lan', 'Radio0', 'wan:6']) assert.ok(M.BREAKER_PART_RE.test(good), good);
   for (const bad of ['', 'A B', '-x', 'x'.repeat(65), 'a/b']) assert.ok(!M.BREAKER_PART_RE.test(bad), bad);
 });
+
+// ── Disabled neighbours (docs 18.10): one confirmation per router ──
+
+const NB = [{ token: `n${'0'.repeat(15)}1`, name: 'AP Garten' }, { token: `n${'a'.repeat(16)}`, name: null }];
+function neighbourDialog(neighbours, flow) {
+  const d = structuredClone(R.detail_waiting.body);
+  d.neighbours_to_confirm = neighbours;
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: CLEAR });
+  s.detail = M.parseDetail(d);
+  return screen(s, { selected: WAITING.action_id, ctl: controls({ dialog: TICKET, ...flow }).c });
+}
+const boxes = html => [...body(html).matchAll(/<input type="checkbox"([^>]*)>/g)].map(m => m[1]);
+
+test('neighbours: each router has its own box naming it; the button waits for every box', () => {
+  const key = NB.map(n => n.token).join(',');
+  const none = neighbourDialog(NB, { ack: true });
+  assert.equal(boxes(none).length, 3, 'saved config + two routers');
+  const t = text(none);
+  assert.ok(t.includes(M.neighbourAckText(NB[0])), 'named router');
+  assert.ok(t.includes('Router „AP Garten“ ist abgeschaltet'));
+  assert.ok(t.includes(M.neighbourAckText(NB[1])), 'router without a name');
+  assert.match(t, /ohne anzeigbaren Namen \(Kennung n00000…\)|ohne anzeigbaren Namen \(Kennung naaaaa…\)/);
+  assert.match(confirmOf(none).attrs, /disabled=""/, 'saved config ticked, routers not');
+  const one = neighbourDialog(NB, { ack: true, neighbourKey: key, neighbourAcks: [NB[0].token] });
+  assert.match(confirmOf(one).attrs, /disabled=""/, 'one of two');
+  const both = neighbourDialog(NB, { ack: true, neighbourKey: key, neighbourAcks: NB.map(n => n.token) });
+  assert.doesNotMatch(confirmOf(both).attrs, /disabled/);
+  assert.equal(boxes(both).filter(a => /checked=""/.test(a)).length, 3);
+  const noSaved = neighbourDialog(NB, { ack: false, neighbourKey: key, neighbourAcks: NB.map(n => n.token) });
+  assert.match(confirmOf(noSaved).attrs, /disabled=""/, 'routers ticked, saved config not');
+  // ticks of another list are not shown as ticked
+  const stale = neighbourDialog(NB, { ack: true, neighbourKey: 'nzzz', neighbourAcks: NB.map(n => n.token) });
+  assert.equal(boxes(stale).filter(a => /checked=""/.test(a)).length, 1);
+  assert.match(confirmOf(stale).attrs, /disabled=""/);
+});
+
+test('neighbours: an empty list adds no box; an unreadable list blocks the approval with a note', () => {
+  const empty = neighbourDialog([], { ack: true });
+  assert.equal(boxes(empty).length, 1);
+  assert.doesNotMatch(confirmOf(empty).attrs, /disabled/);
+  for (const bad of [null, [{ token: 'x', name: null }]]) {
+    const html = neighbourDialog(bad, { ack: true });
+    assert.ok(text(html).includes(M.NEIGHBOURS_UNKNOWN_TEXT), JSON.stringify(bad));
+    assert.match(body(html), /data-neighbours-unknown=""/);
+    assert.match(confirmOf(html).attrs, /disabled=""/, JSON.stringify(bad));
+  }
+});

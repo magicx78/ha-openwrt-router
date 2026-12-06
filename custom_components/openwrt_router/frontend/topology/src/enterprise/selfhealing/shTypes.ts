@@ -252,11 +252,21 @@ export interface RecordDetail extends ActionRow {
   playbookVersion: number | null;
 }
 
+/** A router entry Home Assistant holds no data of (disabled, not loaded): confirmed one by one before a DNS restart (docs 18.10). */
+export interface Neighbour {
+  /** "n" and 16 hex digits (never an entry id, an address or a name). */
+  token: string;
+  /** A name to show; null: none. */
+  name: string | null;
+}
+
 export interface Detail {
   generatedAt: number | null;
   action: RecordDetail;
   routerHold: Opt<Hold>;
   effectiveMode: string | null;
+  /** The routers to confirm for an approval ([]: none); null: not readable (or missing, or broken), the approval is refused. */
+  neighboursToConfirm: Neighbour[] | null;
 }
 
 export interface Gate {
@@ -408,6 +418,8 @@ export interface ApproveInput {
   fingerprint: string;
   /** "The stored configuration is the running one": must be literally true, else nothing is sent. */
   savedConfigIsRunning: boolean;
+  /** The tokens of the ticked router boxes (docs 18.10); missing or empty: none. Invalid tokens: nothing is sent. */
+  neighboursConfirmed?: readonly string[];
 }
 
 /**

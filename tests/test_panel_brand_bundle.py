@@ -74,6 +74,8 @@ BUNDLE_VERSIONS = {
     # C2-H review: no approval without a plan, breaker parts as model tokens
     "25eac8de91b82728351afe49f44378a3c325d1a4be781fbab2558e0012999087": "20261206-c2h-tab3",
     "80311fdf60e42d42d5d64f41767f0247d87c78a2590b431ff19797d4a5b0e0b4": "20261206-compare-sleep",
+    # Self-Healing: one confirmation per disabled neighbour (docs 18.10)
+    "ac571a205b45cab149b3fdaa988241d8ffde6fecc074fc6b0f2358d8267df79c": "20261206-heal-neighbours",
 }
 
 CDN_HOSTS = (

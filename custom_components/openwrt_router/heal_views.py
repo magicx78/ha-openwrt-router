@@ -71,6 +71,7 @@ from .heal_engine import (
     count_by_state,
     open_count,
     self_healing_enabled,
+    unconfirmed_neighbour_names,
 )
 from .heal_model import (
     _TOKEN_RE,
@@ -80,6 +81,7 @@ from .heal_model import (
     RemediationAction,
     RouterHold,
 )
+from .heal_preflight import NEIGHBOUR_TOKEN_RE, NEIGHBOURS_MAX
 from .heal_store import (
     MAX_ACTIONS,
     MAX_OPEN_PER_ROUTER,
@@ -578,6 +580,9 @@ class SelfHealingActionView(_View):
                     engine.store.loop.hold_on(action.router_id, safe), safe
                 ),
                 "effective_mode": engine.effective_mode(action.router_id).value,
+                # docs 18.10: named in the approval dialog, one confirmation
+                # each (None: not readable, an approval is refused)
+                "neighbours_to_confirm": neighbours_to_confirm(hass, engine, action),
             }
         except RequestError as err:
             return error_response(err)
@@ -690,6 +695,57 @@ def _acknowledged(value: Any) -> frozenset[str]:
         # the route, also not for an approval that is already given
         raise _bad("acknowledged", "missing")
     return frozenset(value)
+
+
+def _neighbours(value: Any) -> frozenset[str]:
+    """The neighbour tokens the admin confirmed (docs 18.10): a list of
+    tokens, each once; the engine compares them with the live set."""
+    if not isinstance(value, list) or len(value) > NEIGHBOURS_MAX:
+        raise _bad("neighbours_confirmed")
+    if any(
+        not isinstance(v, str) or NEIGHBOUR_TOKEN_RE.fullmatch(v) is None for v in value
+    ):
+        raise _bad("neighbours_confirmed", "unknown_value")
+    if len(set(value)) != len(value):
+        raise _bad("neighbours_confirmed", "repeated")
+    return frozenset(value)
+
+
+def neighbours_to_confirm(
+    hass: HomeAssistant, engine: HealEngine, action: RemediationAction
+) -> list[dict[str, Any]] | None:
+    """The router entries the admin must confirm for ``action`` now, as
+    ``{"token", "name"}`` (a plain display name or None, never an address;
+    sorted by token). None: not readable (the approval is then refused)."""
+    expected = engine.neighbours_to_confirm(action)
+    if expected is None:
+        return None
+    if not expected:
+        return []
+    entry_id = engine.entry_for_router(action.router_id)
+    pairs = (
+        unconfirmed_neighbour_names(hass, entry_id)
+        if isinstance(entry_id, str)
+        else None
+    )
+    if pairs is None:
+        return None
+    out: list[dict[str, Any]] = []
+    for token, entry in pairs:
+        if token not in expected:
+            continue
+        data = getattr(entry, "data", None)
+        raw_host = data.get(CONF_HOST) if isinstance(data, Mapping) else None
+        host = raw_host if isinstance(raw_host, str) else None
+        name = _plain_name(
+            getattr(entry, "title", None),
+            host,
+            (str(getattr(entry, "entry_id", "")), action.router_id),
+        )
+        out.append({"token": token, "name": name})
+    if {n["token"] for n in out} != expected:
+        return None
+    return out
 
 
 def _router_field(value: Any) -> str:
@@ -940,7 +996,9 @@ class SelfHealingApproveView(_WriteView):
 
     Body ``{"binding_hash", "preflight_fingerprint", "acknowledged"}``:
     the binding and fingerprint the admin saw, and the confirmation
-    ``saved_config_is_running`` (E3). A repeated approval with the same
+    ``saved_config_is_running`` (E3). Optional ``neighbours_confirmed``:
+    the neighbour tokens the admin confirmed by name (docs 18.10; the
+    action view lists them as ``neighbours_to_confirm``). A repeated approval with the same
     binding answers the same and never calls the router a second time.
     """
 
@@ -950,6 +1008,7 @@ class SelfHealingApproveView(_WriteView):
         "binding_hash": _digest("binding_hash"),
         "preflight_fingerprint": _digest("preflight_fingerprint"),
         "acknowledged": _acknowledged,
+        "neighbours_confirmed": _neighbours,
     }
     required = ("binding_hash", "preflight_fingerprint", "acknowledged")
 
@@ -972,6 +1031,7 @@ class SelfHealingApproveView(_WriteView):
             fingerprint=body["preflight_fingerprint"],
             token_type=token_type,
             config_acknowledged=ACK_SAVED_CONFIG_IS_RUNNING in body["acknowledged"],
+            neighbours_confirmed=body.get("neighbours_confirmed", frozenset()),
         )
 
 

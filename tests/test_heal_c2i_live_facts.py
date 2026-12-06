@@ -437,7 +437,8 @@ async def test_c2i_a_gateway_with_pools_stays_blocked(live: Live) -> None:
         "unknown",
         "dhcp_config_unread",
         "odd_handed_out_address",
-        "entry_disabled",
+        # a disabled entry is confirmed by name since the fix of the
+        # disabled neighbour (tests/test_heal_disabled_neighbour.py)
         "no_runtime_data",
     ],
 )
@@ -509,9 +510,6 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
         other.dhcp_dns_dependency = parse_dns_dependency(
             _with_dnsmasq(lan={".type": "dhcp", "dhcp_option": ["6,not-an-address"]})
         )
-    elif case == "entry_disabled":
-        # review P0-1: nothing is known of a disabled router: unknown
-        live.world.hass.config_entries.async_get_entry(E2).disabled_by = "user"
     elif case == "no_runtime_data":
         live.world.hass.config_entries.async_get_entry(E2).runtime_data = None
     else:

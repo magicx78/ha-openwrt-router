@@ -21,7 +21,7 @@ import {
 } from './shTexts.ts';
 import type {
   ActionList, ActionRow, BreakerKey, Candidate, Cause, Change, Check, Contribution, Counts, Decision, Detail, Escalation,
-  EscalationItem, Explanation, Facts, Factor, Flags, Gate, HistoryEntry, Hold, Impact, Opt, Overview, Plan, PlanCheck,
+  EscalationItem, Explanation, Facts, Factor, Flags, Gate, HistoryEntry, Hold, Impact, Neighbour, Opt, Overview, Plan, PlanCheck,
   PlanPreflight, Policy, RecordDetail, Risk, RouterRow, RouterSetting, Rule, Settings,
 } from './shTypes';
 
@@ -251,6 +251,9 @@ function codes(v: unknown): string[] {
 /** A hash the server binds an approval to (64 hex). */
 export const HASH_RE = /^[0-9a-f]{64}$/;
 /** One part of a breaker key as heal_views accepts it (action type, component): the model's token rule (heal_model._TOKEN_RE). */
+/** A neighbour token (heal_preflight.NEIGHBOUR_TOKEN_RE) and the most the routes take (NEIGHBOURS_MAX). */
+export const NEIGHBOUR_TOKEN_RE = /^n[0-9a-f]{16}$/;
+export const NEIGHBOURS_MAX = 16;
 export const BREAKER_PART_RE = /^[A-Za-z0-9][A-Za-z0-9_.:@-]{0,63}$/;
 function breakerPart(v: unknown): string | null {
   return typeof v === 'string' && BREAKER_PART_RE.test(v) ? v : null;
@@ -575,7 +578,29 @@ export function parseDetail(body: unknown): Detail {
     playbookId: opt(a, 'playbook_id', code),
     playbookVersion: int(a.playbook_version),
   };
-  return { generatedAt: num(b.generated_at), action, routerHold: opt(b, 'router_hold', parseHold), effectiveMode: code(b.effective_mode) };
+  return {
+    generatedAt: num(b.generated_at), action, routerHold: opt(b, 'router_hold', parseHold), effectiveMode: code(b.effective_mode),
+    neighboursToConfirm: parseNeighbours(b.neighbours_to_confirm),
+  };
+}
+
+/**
+ * `neighbours_to_confirm` of the detail route (docs 18.10): the list as sent,
+ * or null when it is null, missing or broken in any entry (never a partial
+ * list: the approval needs exactly the server's set). A name that is no plain
+ * name (an address, an id) is shown as none.
+ */
+export function parseNeighbours(v: unknown): Neighbour[] | null {
+  if (!Array.isArray(v) || v.length > NEIGHBOURS_MAX) return null;
+  const out: Neighbour[] = [];
+  for (const x of v) {
+    const n = obj(x);
+    if (!n || typeof n.token !== 'string' || !NEIGHBOUR_TOKEN_RE.test(n.token)) return null;
+    if (!Object.prototype.hasOwnProperty.call(n, 'name') || (n.name !== null && typeof n.name !== 'string')) return null;
+    if (out.some(o => o.token === n.token)) return null;
+    out.push({ token: n.token, name: nameOf(n.name) });
+  }
+  return out;
 }
 
 function parseGate(v: unknown): Gate | null {
@@ -904,6 +929,17 @@ export const NO_ROLLBACK_TEXT =
 export const ACK_LABEL = 'Die gespeicherte Konfiguration ist die laufende';
 export const ACK_HINT =
   'Ein Neustart lädt die gespeicherte Konfiguration. Wurde am Router etwas geändert und nicht gespeichert, geht es verloren – deshalb diese Bestätigung.';
+
+/** The text of one router box in the approval dialog (docs 18.10). */
+export function neighbourAckText(n: Neighbour): string {
+  const who = n.name !== null ? `Router „${n.name}“` : `Ein Router ohne anzeigbaren Namen (Kennung ${n.token.slice(0, 6)}…)`;
+  return `${who} ist abgeschaltet oder nutzt die Adresse dieses Routers weder selbst als DNS noch verteilt er sie an seine Geräte.`;
+}
+export const NEIGHBOURS_TITLE = 'Router ohne Daten in Home Assistant – bitte jeden einzeln bestätigen:';
+export const NEIGHBOURS_HINT =
+  'Home Assistant kennt von diesen Routern gerade nichts (abgeschaltet oder nicht geladen). Nutzt einer davon das DNS dieses Routers, wäre er während des Neustarts ohne Namensauflösung.';
+export const NEIGHBOURS_UNKNOWN_TEXT =
+  'Welche Router abgeschaltet sind, ist gerade nicht lesbar. Freigeben ist erst möglich, wenn die Liste wieder lesbar ist: bitte den Dialog schließen und neu laden.';
 
 export const MANUAL_TITLE = 'Wiederherstellung von Hand nötig';
 export function manualText(n: number): string {
