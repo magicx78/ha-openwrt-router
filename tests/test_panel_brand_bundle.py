@@ -46,7 +46,7 @@ BUNDLE_VERSIONS = {
     "caa47162b843fde33063e583608a3612cbf40ccbd866bba1d8e71cf12c0d9672": "20261205-safearea1",
     # panel fixes of the browser check 2026-12-06 (status bar wraps, wiring table
     # scrolls, ten phone tabs fit, device rows wrap, Self-Healing texts)
-    "886eab9b66bd50e6549134cfff2a357aeb46a4af485cff5a93b096f41602e603": "20261206-mobilefix1",
+    "c3dac14ecb41f46a37718d6423c4a5451273f03acddbe6411974dd1178b0a464": "20261206-mobilefix1",
 }
 
 CDN_HOSTS = (

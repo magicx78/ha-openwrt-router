@@ -3233,9 +3233,17 @@
 }
 
 /* ── Heatmap Legend Panel ─────────────────────────────────────────────── */
+/* Zero-height anchor in .topo-main right below the status bar: the legend
+   starts 4 px under the bar whatever its height (it wraps on narrow panels).
+   Was position: fixed at top: 52px, which covered the bar's second line. */
+.heatmap-legend-anchor {
+  position: relative;
+  height: 0;
+  z-index: 25;
+}
 .heatmap-legend {
-  position: fixed;
-  top: 52px;
+  position: absolute;
+  top: 4px;
   right: 16px;
   width: 200px;
   background: rgba(var(--rgb-bg), 0.95);

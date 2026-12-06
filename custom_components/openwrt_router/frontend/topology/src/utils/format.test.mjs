@@ -109,3 +109,15 @@ test('css: detail value rules hit direct children only', () => {
 test('css: phone tab bar items shrink to fit', () => {
   assert.match(CSS, /\.topo-sidebar \.sidebar-item \{ flex: 1 1 0; min-width: 32px;/);
 });
+
+test('css: phone device rows wrap (scoped so the later base rules do not win)', () => {
+  assert.match(CSS, /\.device-list \.device-row \{ flex-wrap: wrap;/);
+  assert.match(CSS, /\.device-list \.device-row__info \{ flex: 1 1 calc\(100% - 46px\); \}/);
+});
+
+test('css: heatmap legend hangs below the status bar, not at a fixed window offset', () => {
+  assert.match(rule('.heatmap-legend-anchor'), /position: relative;[\s\S]*height: 0;/);
+  const legend = rule('.heatmap-legend');
+  assert.match(legend, /position: absolute;/);
+  assert.doesNotMatch(legend, /position: fixed/);
+});
