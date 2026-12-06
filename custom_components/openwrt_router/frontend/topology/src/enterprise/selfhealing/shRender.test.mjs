@@ -248,7 +248,7 @@ test('a selected record: history, explanation, candidate "nicht ausgeführt", wh
   assert.ok(t.includes(M.CANDIDATE_LABEL));
   assert.ok(t.includes(M.CANDIDATE_NOTE));
   assert.ok(t.includes('Geplante Änderung (nicht ausgeführt)'));
-  for (const b of ['no_write_path', 'mode_observe', 'nothing_executable']) assert.ok(t.includes(M.reasonText(b)), b);
+  for (const b of ['mode_observe', 'nothing_executable']) assert.ok(t.includes(M.reasonText(b)), b);
   assert.ok(t.includes(M.reasonText('incident_opened')) && t.includes(M.reasonText('decision_recommended')));
   assert.match(t, /Ausführbar: nein/);
   assert.match(t, /Keine Vorabprüfung gespeichert/);

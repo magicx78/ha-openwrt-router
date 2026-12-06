@@ -193,13 +193,27 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   facts_failed: 'Die Fakten für die Vorabprüfung waren nicht zu sammeln: die Vorabprüfung ist unbekannt.',
   // ── a fact whose source could not be read (heal_engine, heal_preflight) ──
   source_error: 'Die Quelle war nicht lesbar: der Wert ist unbekannt.',
-  // ── execution path, switched off in this release (heal_engine C2-D1) ──
+  // ── execution path (heal_engine C2-D1) ──
   session_access_unknown: 'Die Rechte der Router-Sitzung waren nicht zu prüfen: der Wert ist unbekannt.',
   candidate_of_record: 'Aus dem beobachteten Vorfall wurde ein eigener Reparatur-Kandidat.',
   superseded_by_candidate: 'Abgelöst durch einen eigenen Reparatur-Kandidaten.',
   preflight_requested: 'Vorabprüfung vom Admin angefordert.',
   intent_written: 'Die Absicht ist dauerhaft gespeichert: der Router-Aufruf folgt.',
   not_durable: 'Die Absicht war nicht dauerhaft zu speichern: kein Router-Aufruf.',
+  // ── approval and verification after the call (heal_engine C2-D2) ──
+  config_not_acknowledged: 'Freigabe abgelehnt: die Bestätigung „gespeicherte Konfiguration ist die laufende“ fehlt.',
+  approved_config_acknowledged: 'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist.',
+  failed_no_rollback: 'Fehlgeschlagen und eskaliert: für diese Aktion gibt es keinen Rollback.',
+  verify_overdue: 'Die Nachprüfung kam zu keinem Ergebnis: Zustand muss von Hand geprüft werden.',
+  verified_repaired_by_action: 'Nachprüfung: durch die Aktion behoben.',
+  verified_repaired_execution_unconfirmed: 'Nachprüfung: behoben, aber ob der Aufruf wirkte, ist unbestätigt – kein Erfolg der Aktion.',
+  verified_partially_repaired: 'Nachprüfung: nur teilweise behoben.',
+  verified_action_did_not_help: 'Nachprüfung: die Aktion hat nicht geholfen.',
+  verified_cleared_by_itself: 'Nachprüfung: von selbst behoben, nicht durch die Aktion.',
+  verified_not_cleared: 'Nachprüfung: nicht behoben.',
+  verified_worse_after_action: 'Nachprüfung: nach der Aktion schlechter – eskaliert, Router gesperrt.',
+  verified_worse_without_action: 'Nachprüfung: schlechter, ohne dass die Aktion lief – eskaliert.',
+  verified_cannot_tell: 'Nachprüfung: Ergebnis unbekannt – nie ein Erfolg, Zustand muss geprüft werden.',
 };
 
 /** The 17 states of a record (heal_model.ActionState). */

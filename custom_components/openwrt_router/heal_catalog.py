@@ -28,9 +28,9 @@ dnsmasq and odhcpd is the only write intended for the first write release
 up/down are modelled but disabled. Client actions (deauth, block, forced
 roaming), firewall, VLAN, management IP, routing and firmware changes,
 ``network reload``, a ``wpad`` restart and deleting DHCP leases are not in
-the catalog at all. Release 1.53.0 is Observe only (owner decision):
-:data:`EXECUTABLE_IN_RELEASE` names the only action that may "run", and it
-makes no router call.
+the catalog at all. :data:`EXECUTABLE_IN_RELEASE` names what may run:
+``observe.evaluate`` (no router call) and, since package C2-D2,
+``service.restart`` (of dnsmasq only, with an admin's approval each time).
 """
 
 from __future__ import annotations
@@ -415,9 +415,10 @@ CATALOG: Final[Mapping[str, CatalogEntry]] = MappingProxyType(
     {e.action_type: e for e in _ENTRIES}
 )
 
-# Release 1.53.0 is Observe only: no action that calls a router may run.
-# The write package (C2, 1.54.0) adds ``service.restart`` here.
-EXECUTABLE_IN_RELEASE: Final = frozenset({"observe.evaluate"})
+# Package C2-D2 opens the write path for ``service.restart`` (E4: of
+# dnsmasq only, heal_executor.EXECUTABLE_SERVICES; one approval per
+# execution, never Auto-Heal: its Risk 2 is outside the allowlist).
+EXECUTABLE_IN_RELEASE: Final = frozenset({"observe.evaluate", "service.restart"})
 
 # Families that are never in the catalog, with their own reason (only for
 # the explanation; such an id is refused like every unknown one).

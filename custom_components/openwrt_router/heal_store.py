@@ -1118,7 +1118,7 @@ class SelfHealingStore:
         executed or a read-only action), its terminal stamp, the hold its
         end places, and ``verify.outcome_at`` = the safety time of the write,
         so a record read back in an end state always carries its outcome.
-        Nothing in this release calls it.
+        The engine's verification end (C2-D2) calls it.
         """
         return await self._async_durable(
             action_id,

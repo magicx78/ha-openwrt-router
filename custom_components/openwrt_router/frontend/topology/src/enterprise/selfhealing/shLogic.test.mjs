@@ -132,7 +132,7 @@ test('overview: modes, hold, fleet pause and counts as the route sends them', ()
   const ov = L.parseOverview(F.held_overview.body);
   assert.equal(ov.status, 'on');
   assert.equal(ov.releaseMode, 'observe_only');
-  assert.equal(ov.writePath, false);
+  assert.equal(ov.writePath, true); // C2-D2: open, reachable only with the C2-E routes
   assert.equal(ov.automaticRollback, 'not_available');
   assert.equal(ov.fleet.paused, true);
   assert.equal(ov.fleet.pauseReason, 'store_lost');
@@ -174,7 +174,7 @@ test('list and detail: one row per record, the decision and the history', () => 
 test('plans: blockers and the explanation; a candidate only when the server labels one', () => {
   const [p] = L.parsePlans(F.plan_open.body);
   assert.equal(p.executable, false);
-  assert.ok(p.blockers.includes('no_write_path') && p.blockers.includes('mode_observe'));
+  assert.ok(p.blockers.includes('mode_observe') && !p.blockers.includes('no_write_path'));
   assert.equal(p.explanation.candidate, null);
   const [c] = L.parsePlans(F.plan_candidate.body);
   const cand = c.explanation.candidate;

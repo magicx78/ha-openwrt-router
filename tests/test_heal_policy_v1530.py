@@ -761,8 +761,8 @@ def test_observe_mode_only_recommends() -> None:
 def test_approval_mode_requires_an_explicit_approval() -> None:
     v = gate(dinput(), mode=M.APPROVAL)
     assert v.permission is P.NEEDS_APPROVAL
-    assert not v.executable_now  # 1.53.0: no write path
-    assert not v.in_release
+    assert not v.executable_now  # only with the admin's approval
+    assert v.in_release  # C2-D2: service.restart is executable
     v = gate(dinput("diag.refresh", {}), mode=M.APPROVAL)
     assert v.permission is P.NEEDS_APPROVAL
 

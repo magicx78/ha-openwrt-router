@@ -215,7 +215,7 @@ async def test_overview_for_an_admin(world: World, http: Http) -> None:
     assert status == 200
     assert body["v"] == 1 and body["status"] == "on"
     assert body["release_mode"] == "observe_only"
-    assert body["write_path"] is False
+    assert body["write_path"] is True  # C2-D2; routes still only read
     assert body["automatic_rollback"] == "not_available"
     assert body["counts"]["by_state"]["proposed"] == 1
     assert body["last_activity"] is not None
@@ -399,7 +399,7 @@ async def test_settings_route(world: World, http: Http) -> None:
     status, body = await http.get(URLS["settings"])
     assert status == 200
     assert body["module_switch"] is True
-    assert body["release_mode"] == "observe_only" and body["write_path"] is False
+    assert body["release_mode"] == "observe_only" and body["write_path"] is True
     assert body["settings"] == world.engine.store.settings.to_dict()
     assert body["settings"]["enabled"] is True
     assert body["limits"]["max_open_per_router"] >= 1
@@ -419,11 +419,11 @@ async def test_plans_are_read_only(world: World, http: Http, disks: FakeDisks) -
         dict(store.loop.idempotency),
     )
     status, body = await http.get(URLS["plans"])
-    assert status == 200 and body["write_path"] is False
+    assert status == 200 and body["write_path"] is True
     assert len(body["plans"]) == 2
     for plan in body["plans"]:
         assert plan["executable"] is False
-        assert "no_write_path" in plan["blockers"]
+        assert "no_write_path" not in plan["blockers"]  # C2-D2
         assert plan["decision"]["outcome"] == "insufficient_evidence"
     _, body = await http.get(URLS["plans"], params={"router_id": R2})
     assert [p["incident_id"] for p in body["plans"]] == ["inc-2"]

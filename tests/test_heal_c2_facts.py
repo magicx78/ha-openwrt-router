@@ -58,6 +58,7 @@ from custom_components.openwrt_router import heal_engine as he
 from custom_components.openwrt_router import heal_model as hm
 from custom_components.openwrt_router import heal_playbooks as hb
 from custom_components.openwrt_router import heal_preflight as hpf
+from custom_components.openwrt_router import heal_verify as hv
 
 __all__ = ["disks", "measured", "quiet_security"]  # fixtures used here
 
@@ -306,7 +307,8 @@ async def test_plans_name_the_real_preflight_reasons(env: Env) -> None:
     assert record.state is S.PROPOSED
     body = engine.plan_for(record).to_dict()
     assert body["executable"] is False
-    assert {"no_write_path", "mode_observe"} <= set(body["blockers"])
+    assert "mode_observe" in body["blockers"]  # C2-D2: the write path is open
+    assert "no_write_path" not in body["blockers"]
     pre = body["preflight"]
     assert pre["source"] == "playbook"
     assert pre["playbook_id"] == "dns_recovery"
@@ -399,7 +401,7 @@ async def test_the_plans_route_shows_the_preflight_and_no_address(
     [plan] = json.loads(text)["plans"]
     assert plan["action_id"] == record.action_id
     assert plan["executable"] is False
-    assert "no_write_path" in plan["blockers"]
+    assert "mode_observe" in plan["blockers"]  # C2-D2: the write path is open
     assert "config_captured" in plan["preflight"]["blocking"]
     for needle in ("192.0.2.1", kit.CLIENT_MAC, "pw", '"e1"', '"e2"'):
         assert needle not in text, needle
@@ -800,3 +802,43 @@ async def test_the_kept_index_holds_only_the_engines_routers(
     versions.rows.append(version(3))
     engine.plan_for(record)
     assert set(provider._index) == {R1}
+
+
+# ---------------------------------------------------------------------------
+# C2-D2: the production execution source on real playbook data
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.usefixtures("quiet_security", "measured")
+async def test_the_memory_execution_source_reads_the_playbook_without_a_router_call(
+    env: Env,
+) -> None:
+    """``MemoryExecutionSource`` (the source the running engine uses):
+    candidate from the real dnsmasq playbook, preflight facts and the
+    verification snapshot, all from memory, with no router call and nothing
+    on the api but its memory reads."""
+    engine = await start(env, Diagnosed(env.world.hass))
+    env.dnsmasq_down()
+    record = env.open_dns()
+    assert record.state is S.PROPOSED
+    recorded = list(env.calls)
+    source = he.MemoryExecutionSource()
+    candidate = source.candidate(engine, record)
+    assert candidate is not None
+    assert candidate.action.action_type == "service.restart"
+    assert dict(candidate.action.params) == {"service": "dnsmasq"}
+    assert candidate.proposal.playbook_id
+    facts = source.preflight_facts(engine, record)
+    assert isinstance(facts, hpf.PreflightFacts)
+    snap = source.verify_snapshot(
+        engine, record, safe_now=engine.store.now(), wall_now=engine.clock()
+    )
+    assert type(snap) is hv.VerifySnapshot
+    assert snap.router_id == record.router_id
+    assert snap.incident_id == record.incident_id
+    assert snap.services.value is not None  # the poll's services are known
+    # memory only: no router call, only the memory reads on the api
+    assert env.calls == recorded
+    assert set(env.api.seen) <= MEMORY_READS
+    # the record itself is untouched (still a planning observe record)
+    assert record.state in PLANNING

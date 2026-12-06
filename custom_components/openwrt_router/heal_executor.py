@@ -21,11 +21,10 @@ section 2). A static test holds that no other ``heal_*`` module calls
   fails too the record stays in EXECUTING and the restart rule makes it
   VERIFYING ``interrupted`` - never a second call.
 
-The write path stays OFF in this release: ``heal_engine.WRITE_PATH_AVAILABLE``
-is False and ``heal_catalog.EXECUTABLE_IN_RELEASE`` holds no writing action,
-so the engine never builds a ticket and :func:`async_execute` refuses one
-(:func:`write_path_open`). Package C2-D2 opens it; a test opens it by
-patching both constants (the switch of the test environment).
+Since package C2-D2 the write path is open for ``service.restart`` of
+dnsmasq only: ``heal_engine.WRITE_PATH_AVAILABLE`` and
+``heal_catalog.EXECUTABLE_IN_RELEASE`` both say so (:func:`write_path_open`
+reads them at call time). Only the engine's approval path builds a ticket.
 
 Nothing here logs or stores an address, a host name or a token: only codes.
 """
@@ -95,7 +94,7 @@ def write_path_open(action_type: str) -> bool:
     Both switches must be on: ``heal_engine.WRITE_PATH_AVAILABLE`` and the
     action in ``heal_catalog.EXECUTABLE_IN_RELEASE``; and the action must be
     in the fixed table. Read at call time (C2-D2 sets them; a test patches
-    them). In this release: always False.
+    them). Since C2-D2: True for ``service.restart`` only.
     """
     from . import heal_engine as he
 
@@ -271,11 +270,18 @@ async def async_execute(
         call_result=result,
     )
     reason = f"call_{result.value}_{code}"[:96]
+    changes: dict[str, Any] = {"execution": execution}
+    if to_state is ActionState.VERIFYING:
+        # the verification's window starts at the call's end (safety clock)
+        try:
+            changes["verify"] = replace(record.verify, started_at=store.now())
+        except Exception as err:  # noqa: BLE001 - the engine starts it later
+            _LOGGER.debug("Self-Healing: no verify start (%s)", type(err).__name__)
     kw: dict[str, Any] = {
         "actor": Actor.ENGINE,
         "ts": finished,
         "reason": reason,
-        "changes": {"execution": execution},
+        "changes": changes,
     }
     written = durable = False
     action: RemediationAction | None = None
@@ -290,6 +296,8 @@ async def async_execute(
         written = durable = True
         action = res.action
     else:
+        if res is not None:
+            _LOGGER.warning("Self-Healing: call result not durable (%s)", res.reason)
         # memory now, file after the delay; else the record stays EXECUTING
         # and the restart rule makes it VERIFYING interrupted (no new call)
         try:
