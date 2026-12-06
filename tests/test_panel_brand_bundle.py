@@ -54,6 +54,9 @@ BUNDLE_VERSIONS = {
     "69084c8151da88f0117546f8884fff3c909c6725b7e811070881fdf41ce732c3": "20261206-shtexts1",
     # Time Machine title for the presses' own audit module (self_healing_manual)
     "746b259911c2d51a56f769022bcb3501a56e438f664478edb1f407c0a41e9bbf": "20261206-c2f-audit1",
+    # router card: only sockets as ports (no Wi-Fi, tunnel, DSA conduit), short VLAN line
+    # … plus port byte counters through the adapter (activity LED)
+    "73f870d4a34a0ab20ab15e3aae1db487ffe6b3d64b45703ec895aa5982b3557f": "20261206-routerports2",
 }
 
 CDN_HOSTS = (

@@ -503,7 +503,7 @@ function adaptPortDevice(d: any): PortDevice {
 /** Map one backend port_stats entry → PortStat.
  *  Every v1.21 field is optional; old snapshots yield undefined and the UI
  *  renders exactly the legacy view. */
-function adaptPortStat(p: any): PortStat {
+export function adaptPortStat(p: any): PortStat {
   const devices = Array.isArray(p.connected_devices)
     ? p.connected_devices.map(adaptPortDevice)
     : undefined;
@@ -513,6 +513,10 @@ function adaptPortStat(p: any): PortStat {
     up: p.up,
     speed_mbps: p.speed_mbps,
     duplex: p.duplex,
+    jack: typeof p.jack === 'boolean' ? p.jack : undefined,
+    // byte counters (network.device statistics): the activity LED compares two snapshots
+    rxBytes: typeof p.rx_bytes === 'number' && Number.isFinite(p.rx_bytes) ? p.rx_bytes : null,
+    txBytes: typeof p.tx_bytes === 'number' && Number.isFinite(p.tx_bytes) ? p.tx_bytes : null,
     vlanIds: p.vlan_ids ?? [],
     connectedDevice: p.connected_device ?? undefined,
     role: p.role === 'wan' || p.role === 'lan' ? p.role : undefined,
