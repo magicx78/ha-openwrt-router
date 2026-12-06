@@ -69,8 +69,8 @@ test('gateway card: uptime without a value shows the dash', () => {
     gateway: { id: 'gw', name: 'Gateway', model: 'Test', ip: '192.0.2.1', wanIp: '', uptime, status: 'online' },
     selected: false, onSelect: noop,
   }));
-  assert.match(gw(''), /<span>Uptime<\/span><span>—<\/span>/);
-  assert.match(gw('1d 2h'), /<span>Uptime<\/span><span>1d 2h<\/span>/);
+  assert.match(gw(''), /<span class="rc-label">Uptime<\/span><span class="rc-value">—<\/span>/);
+  assert.match(gw('1d 2h'), /<span class="rc-label">Uptime<\/span><span class="rc-value">1d 2h<\/span>/);
 });
 
 test('Zeitreise: every Self-Healing audit type has a German title', () => {

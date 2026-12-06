@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Topologie – Variante A</title>
+<link rel="stylesheet" href="../../../../custom_components/openwrt_router/frontend/owl-brand/fonts/fonts.css">
+<link rel="stylesheet" href="../../../../custom_components/openwrt_router/frontend/owl-brand/tokens/owl-tokens.css">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="a.css">
+</head>
+<body>
+<div class="toolbar">
+  <h1>Topologie<small>Variante A · Karte nah am Entwurf</small></h1>
+  <span class="hint">Karten am Kopf ziehen · Kabel oder Buchse antippen</span>
+  <span class="spacer"></span>
+  <button class="tb-btn reset" type="button" data-action="reset">Anordnung zurücksetzen</button>
+  <span class="zoom">
+    <button class="tb-btn" type="button" data-action="zoom-out" aria-label="Verkleinern">−</button>
+    <span data-zoom-label>100 %</span>
+    <button class="tb-btn" type="button" data-action="zoom-in" aria-label="Vergrößern">+</button>
+    <button class="tb-btn" type="button" data-action="fit">Einpassen</button>
+  </span>
+  <button class="tb-btn" type="button" data-action="motion" aria-pressed="true">Bewegung</button>
+  <button class="tb-btn" type="button" data-action="plain" aria-pressed="true">Design</button>
+  <a class="tb-link" href="../variante-b/index.html">→ Variante B</a>
+</div>
+<main class="stage"><div class="sizer"><div class="world"></div></div></main>
+<div class="infobar" role="status" aria-live="polite" hidden></div>
+<script src="../shared/mock.js"></script>
+<script src="../shared/engine.js"></script>
+<script src="a.js"></script>
+</body>
+</html>

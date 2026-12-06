@@ -31,6 +31,64 @@ export interface NodeBounds {
   h: number;  // height in logical coordinates
 }
 
+// ── Port anchors (drawn jacks) ────────────────────────────────────────────
+
+/**
+ * Logical x of every drawn jack, keyed `${nodeId}|${portKey}`: router ports
+ * by lower-case name ("wan", "lan1"), switch ports as "if:<ifIndex>".
+ */
+export type PortAnchors = ReadonlyMap<string, number>;
+
+export function portAnchorKey(nodeId: string, port: string): string {
+  return `${nodeId}|${port}`;
+}
+
+/** Router port name → anchor key ("LAN1" → "lan1"); empty → undefined. */
+export function routerPortKey(port: string | null | undefined): string | undefined {
+  const k = (port ?? '').trim().toLowerCase();
+  return k ? k : undefined;
+}
+
+export function switchPortKey(ifIndex: number | null | undefined): string | undefined {
+  return typeof ifIndex === 'number' && Number.isFinite(ifIndex) ? `if:${ifIndex}` : undefined;
+}
+
+interface End { x: number; y: number; anchor?: string }
+
+/**
+ * Where a cable meets a card: under the jack of `port` when the card draws
+ * it, else the card centre; on the edge that faces the other card.
+ */
+function cardEnd(nodeId: string, b: NodeBounds, port: string | undefined, faceDown: boolean, ports?: PortAnchors): End {
+  const x = port != null ? ports?.get(portAnchorKey(nodeId, port)) : undefined;
+  const y = faceDown ? b.cy + b.h / 2 : b.cy - b.h / 2;
+  return x != null ? { x, y, anchor: port } : { x: b.cx, y };
+}
+
+/** Cubic cable between two cards, leaving each on the side facing the other. */
+function cable(
+  aId: string, a: NodeBounds, aPort: string | undefined,
+  bId: string, b: NodeBounds, bPort: string | undefined,
+  ports?: PortAnchors,
+): { path: string; sourceAnchor?: string; targetAnchor?: string } {
+  const down = b.cy >= a.cy;
+  const s = cardEnd(aId, a, aPort, down, ports);
+  const e = cardEnd(bId, b, bPort, !down, ports);
+  const midY = (s.y + e.y) / 2;
+  return {
+    path: `M ${s.x} ${s.y} C ${s.x} ${midY}, ${e.x} ${midY}, ${e.x} ${e.y}`,
+    sourceAnchor: s.anchor,
+    targetAnchor: e.anchor,
+  };
+}
+
+/** The gateway's WAN port (role "wan", else a port named wan…). */
+export function wanPortKey(data: TopologyData): string | undefined {
+  const ports = data.gateway.portStats ?? [];
+  const p = ports.find(x => x.role === 'wan') ?? ports.find(x => /^wan/i.test(x.name ?? ''));
+  return routerPortKey(p?.name);
+}
+
 // ── Edge computation from DOM bounds ──────────────────────────────────────
 
 /**
@@ -42,6 +100,7 @@ export interface NodeBounds {
 export function computeEdgesFromBounds(
   data: TopologyData,
   bounds: Map<string, NodeBounds>,
+  ports?: PortAnchors,
 ): EdgeLayout[] {
   const edges: EdgeLayout[] = [];
 
@@ -50,13 +109,18 @@ export function computeEdgesFromBounds(
 
   // Internet → Gateway
   if (internet && gateway) {
+    // Straight line from the Internet node into the WAN jack (or the card centre)
+    const down = gateway.cy >= internet.cy;
+    const e = cardEnd(data.gateway.id, gateway, wanPortKey(data), !down, ports);
+    const sy = down ? internet.cy + internet.h / 2 : internet.cy - internet.h / 2;
     edges.push({
       id:       'edge-internet-gw',
       sourceId: 'internet',
       targetId: data.gateway.id,
       kind:     'internet',
-      path:     `M ${internet.cx} ${internet.cy + internet.h / 2} L ${gateway.cx} ${gateway.cy - gateway.h / 2}`,
+      path:     `M ${internet.cx} ${sy} L ${e.x} ${e.y}`,
       status:   'online',
+      targetAnchor: e.anchor,
     });
   }
 
@@ -67,15 +131,18 @@ export function computeEdgesFromBounds(
   for (const sw of switches) {
     const swB = bounds.get(sw.id);
     if (!sw.uplink || !swB || !gateway) continue;
-    const sx = gateway.cx, sy = gateway.cy + gateway.h / 2;
-    const ex = swB.cx,     ey = swB.cy - swB.h / 2;
-    const midY = (sy + ey) / 2;
+    const c = cable(
+      data.gateway.id, gateway, routerPortKey(sw.uplink.gatewayPort),
+      sw.id, swB, switchPortKey(sw.uplink.switchPort), ports,
+    );
     edges.push({
       id:          `edge-gw-${sw.id}`,
       sourceId:    data.gateway.id,
       targetId:    sw.id,
       kind:        'switch-uplink',
-      path:        `M ${sx} ${sy} C ${sx} ${midY}, ${ex} ${midY}, ${ex} ${ey}`,
+      path:        c.path,
+      sourceAnchor: c.sourceAnchor,
+      targetAnchor: c.targetAnchor,
       status:      sw.reachable === false ? 'offline' : 'online',
       gatewayPort: sw.uplink.gatewayPort ?? undefined,
       provenance:  sw.uplink.provenance,
@@ -93,15 +160,18 @@ export function computeEdgesFromBounds(
     if (switchIds.has(ap.uplinkTo)) {
       const swB = bounds.get(ap.uplinkTo);
       if (!swB) return;
-      const sx = swB.cx, sy = swB.cy + swB.h / 2;
-      const ex = apB.cx, ey = apB.cy - apB.h / 2;
-      const midY = (sy + ey) / 2;
+      const c = cable(
+        ap.uplinkTo, swB, switchPortKey(ap.switchPort),
+        ap.id, apB, routerPortKey(ap.apPort), ports,
+      );
       edges.push({
         id:         `edge-${ap.uplinkTo}-${ap.id}`,
         sourceId:   ap.uplinkTo,
         targetId:   ap.id,
         kind:       'switch-uplink',
-        path:       `M ${sx} ${sy} C ${sx} ${midY}, ${ex} ${midY}, ${ex} ${ey}`,
+        path:       c.path,
+        sourceAnchor: c.sourceAnchor,
+        targetAnchor: c.targetAnchor,
         status:     ap.status,
         vlanId:     ap.primaryVlanId,
         apPort:     ap.apPort,
@@ -120,16 +190,21 @@ export function computeEdgesFromBounds(
     const isLldp = ap.uplinkType === 'router_uplink';
 
     if (ap.uplinkTo === data.gateway.id && gateway) {
-      // Cubic S-curve: gateway bottom → AP top
-      const sx = gateway.cx, sy = gateway.cy + gateway.h / 2;
-      const ex = apB.cx,     ey = apB.cy - apB.h / 2;
-      const midY = (sy + ey) / 2;
+      // Cubic S-curve: gateway jack → AP jack (card centres when the port is unknown)
+      // only a port the snapshot names; no guessed WAN jack
+      const apPort = ap.apPort;
+      const c = cable(
+        data.gateway.id, gateway, routerPortKey(isLldp ? (ap.lldpUplink?.fromPort ?? ap.gatewayPort) : ap.gatewayPort),
+        ap.id, apB, routerPortKey(isLldp ? (ap.lldpUplink?.toPort ?? ap.apPort) : apPort), ports,
+      );
       edges.push({
         id:              `edge-gw-${ap.id}`,
         sourceId:        data.gateway.id,
         targetId:        ap.id,
         kind:            (isLldp ? 'router-uplink' : 'gateway-wired') as EdgeKind,
-        path:            `M ${sx} ${sy} C ${sx} ${midY}, ${ex} ${midY}, ${ex} ${ey}`,
+        path:            c.path,
+        sourceAnchor:    c.sourceAnchor,
+        targetAnchor:    c.targetAnchor,
         status:          ap.status,
         vlanId:          ap.primaryVlanId,
         gatewayPort:     ap.gatewayPort,
@@ -145,16 +220,19 @@ export function computeEdgesFromBounds(
       // Peer / mesh: quadratic arc between AP tops (also used for AP↔AP LLDP links)
       const parentB = bounds.get(ap.uplinkTo);
       if (parentB) {
-        const sx = parentB.cx, sy = parentB.cy - parentB.h / 2;
-        const ex = apB.cx,     ey = apB.cy - apB.h / 2;
-        const midX    = (sx + ex) / 2;
-        const arcPeakY = Math.min(sy, ey) - 48;
+        // a cable (LLDP) ends at its jacks; a mesh link has none
+        const s = cardEnd(ap.uplinkTo, parentB, isLldp ? routerPortKey(ap.lldpUplink?.fromPort) : undefined, false, ports);
+        const e = cardEnd(ap.id, apB, isLldp ? routerPortKey(ap.lldpUplink?.toPort) : undefined, false, ports);
+        const midX    = (s.x + e.x) / 2;
+        const arcPeakY = Math.min(s.y, e.y) - 48;
         edges.push({
           id:       `edge-${ap.uplinkTo}-${ap.id}`,
           sourceId: ap.uplinkTo,
           targetId: ap.id,
           kind:     (isLldp ? 'router-uplink' : 'ap-mesh') as EdgeKind,
-          path:     `M ${sx} ${sy} Q ${midX} ${arcPeakY} ${ex} ${ey}`,
+          path:     `M ${s.x} ${s.y} Q ${midX} ${arcPeakY} ${e.x} ${e.y}`,
+          sourceAnchor: s.anchor,
+          targetAnchor: e.anchor,
           status:   ap.status,
           vlanId:   ap.primaryVlanId,
           fromPort: isLldp ? ap.lldpUplink?.fromPort : undefined,

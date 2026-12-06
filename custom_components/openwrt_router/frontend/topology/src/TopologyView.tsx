@@ -13,7 +13,11 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { TopologyData, FilterType, AccessPoint, Client, Gateway, EdgeLayout, PortStat } from './types';
 import { useAlerts } from './useAlerts';
 import { useGhostDevices, formatLastSeen } from './useGhostDevices';
-import { computeEdgesFromBounds, computeHoverContext, NodeBounds } from './layout';
+import { computeEdgesFromBounds, computeHoverContext, NodeBounds, portAnchorKey } from './layout';
+import {
+  Offsets, dragTo, hasOffsets, keyStep, loadMotionOff, loadOffsets, offsetsKey, passedThreshold,
+  saveMotionOff, saveOffsets, withOffset,
+} from './routercard/nodeOffsets';
 import { ConnectionLayer } from './components/ConnectionLayer';
 import { InternetNode, internetState } from './components/InternetNode';
 import { GatewayNode } from './components/GatewayNode';
@@ -132,6 +136,110 @@ export function TopologyView({ data, intel }: Props) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   // Map of node-id → anchor <div> element for bounds measurement
   const nodeRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
+
+  // ── Moved router cards (routercard/nodeOffsets.ts) ───────────────────────
+  // The flex layout still places every card; a moved card keeps an offset on
+  // top of its place, remembered in this browser.
+  const [offsets, setOffsets] = useState<Offsets>(() => loadOffsets());
+  const offsetsRef = useRef(offsets);
+  offsetsRef.current = offsets;
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [motionOff, setMotionOff] = useState(() => loadMotionOff());
+  // A tapped cable stays highlighted until the next tap elsewhere or Escape.
+  const [pinnedEdgeId, setPinnedEdgeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!movingId) saveOffsets(offsets);
+  }, [offsets, movingId]);
+
+  // a move still running when the panel goes away must not leave window listeners behind
+  const nodeDragEnd = useRef<(() => void) | null>(null);
+  useEffect(() => () => { nodeDragEnd.current?.(); }, []);
+
+  /** Pointer down on a card head: after a few pixels the card follows the pointer. */
+  const startNodeDrag = useCallback((id: string) => (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest('button, a, input, select')) return;
+    const sx = e.clientX, sy = e.clientY;
+    const base = offsetsRef.current[id] ?? { x: 0, y: 0 };
+    let moved = false;
+    let frame = 0;
+    let last = { x: sx, y: sy };
+    const apply = () => {
+      frame = 0;
+      const o = dragTo(base, last.x - sx, last.y - sy, zoomRef.current);
+      setOffsets(cur => withOffset(cur, id, o.x, o.y));
+    };
+    const onMove = (ev: PointerEvent) => {
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!moved) {
+        if (!passedThreshold(last.x - sx, last.y - sy)) return;
+        moved = true;
+        setMovingId(id);
+        setHoveredNodeId(null);
+      }
+      ev.preventDefault();
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    const onUp = () => {
+      nodeDragEnd.current = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (!moved) return;
+      if (frame) cancelAnimationFrame(frame);
+      apply();
+      setMovingId(null);
+      // the click that ends a move must not also select the card
+      const swallow = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+    };
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    nodeDragEnd.current = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  /** Arrow keys on a focused card head move the card (Shift: further). */
+  const nudgeNode = useCallback((id: string) => (e: React.KeyboardEvent<HTMLElement>) => {
+    const step = keyStep(e.key, e.shiftKey);
+    if (!step || e.target !== e.currentTarget) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOffsets(cur => {
+      const o = cur[id] ?? { x: 0, y: 0 };
+      return withOffset(cur, id, o.x + step.x, o.y + step.y);
+    });
+  }, []);
+
+  const resetLayout = useCallback(() => setOffsets({}), []);
+  const toggleMotion = useCallback(() => {
+    setMotionOff(m => !m);
+  }, []);
+  useEffect(() => { saveMotionOff(motionOff); }, [motionOff]);
+
+  const onEdgeClick = useCallback((edgeId: string) => {
+    setPinnedEdgeId(cur => (cur === edgeId ? null : edgeId));
+  }, []);
+  useEffect(() => {
+    if (!pinnedEdgeId) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPinnedEdgeId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pinnedEdgeId]);
+
+  const moveStyle = (id: string): React.CSSProperties | undefined => {
+    const o = offsets[id];
+    return o ? { transform: `translate(${o.x}px, ${o.y}px)` } : undefined;
+  };
+  const moveClass = (id: string): string =>
+    offsets[id] ? (movingId === id ? ' is-moved is-moving' : ' is-moved') : '';
 
   // ── Dynamic SVG state ────────────────────────────────────────────────────
   const [edges,   setEdges]   = useState<EdgeLayout[]>([]);
@@ -278,6 +386,11 @@ export function TopologyView({ data, intel }: Props) {
     ...data.accessPoints.map(a => `${a.id}>${a.uplinkTo}`),
     ...(data.switchNodes ?? []).map(s => `${s.id}${s.uplink ? '^' : ''}`),
   ].join(',');
+  // Cables end at drawn jacks: re-measure when a card moves or its ports change.
+  const offKey = offsetsKey(offsets);
+  const portLayoutKey = [data.gateway, ...data.accessPoints]
+    .map(r => `${r.id}:${(r.portStats ?? []).map(p => p.name).join('/')}`)
+    .join(',');
 
   // ── Recompute edge paths from DOM bounding boxes ─────────────────────────
   const recomputeEdges = useCallback(() => {
@@ -299,8 +412,21 @@ export function TopologyView({ data, intel }: Props) {
       });
     });
 
+    // Drawn jacks (router cards, switch face): logical x of each port
+    const ports = new Map<string, number>();
+    nodeRefs.current.forEach((el, id) => {
+      if (!el) return;
+      el.querySelectorAll('[data-port-anchor]').forEach(a => {
+        const key = a.getAttribute('data-port-anchor');
+        if (!key) return;
+        const r = a.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        ports.set(portAnchorKey(id, key), (r.left - wr.left) / z + (r.width / z) / 2);
+      });
+    });
+
     setSvgSize({ w: wrapperEl.offsetWidth, h: wrapperEl.offsetHeight });
-    setEdges(computeEdgesFromBounds(d, bounds));
+    setEdges(computeEdgesFromBounds(d, bounds, ports));
 
     const mmNodes: MinimapNode[] = [];
     const ib = bounds.get('internet');
@@ -320,7 +446,7 @@ export function TopologyView({ data, intel }: Props) {
     const sc = scrollRef.current;
     if (sc) setContainerSize({ w: sc.clientWidth, h: sc.clientHeight });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoom, apIdKey]); // data-only updates do NOT rebuild this fn
+  }, [zoom, apIdKey, offKey, portLayoutKey]); // data-only updates do NOT rebuild this fn
 
   // Run after every render where deps changed (before paint = no flash)
   useLayoutEffect(() => {
@@ -328,26 +454,56 @@ export function TopologyView({ data, intel }: Props) {
   }, [recomputeEdges]);
 
   // Also recompute on container resize (e.g. panel open/close, window resize)
+  // one observer per card set: offsets change every frame while moving, the
+  // layout effect above already covers that, so the observer calls the latest fn
+  const recomputeRef = useRef(recomputeEdges);
+  recomputeRef.current = recomputeEdges;
   useEffect(() => {
-    const ro = new ResizeObserver(recomputeEdges);
+    const ro = new ResizeObserver(() => recomputeRef.current());
     if (wrapperRef.current) ro.observe(wrapperRef.current);
     if (scrollRef.current)  ro.observe(scrollRef.current);
+    // a card that grows or shrinks (VLAN row wraps, client list) moves its jacks
+    nodeRefs.current.forEach(el => { if (el) ro.observe(el); });
     return () => ro.disconnect();
-  }, [recomputeEdges]);
+  }, [apIdKey, portLayoutKey]);
 
   // ── Hover context ────────────────────────────────────────────────────────
-  const hoverCtx  = computeHoverContext(hoveredNodeId, data, edges);
+  // A tapped cable wins over hover: it and its two ends stay lit, the rest steps back.
+  const pinnedEdge = pinnedEdgeId ? edges.find(e => e.id === pinnedEdgeId) ?? null : null;
+  const hoverCtx = pinnedEdge
+    ? {
+        highlightedEdges: new Set([pinnedEdge.id]),
+        dimmedNodes: new Set(
+          ['internet', data.gateway.id, ...(data.switchNodes ?? []).map(s => s.id), ...data.accessPoints.map(a => a.id)]
+            .filter(id => id !== pinnedEdge.sourceId && id !== pinnedEdge.targetId),
+        ),
+      }
+    : computeHoverContext(movingId ? null : hoveredNodeId, data, edges);
+  const focusActive = pinnedEdge !== null || (hoveredNodeId !== null && !movingId);
   const dimmedEdges = new Set(
     edges
-      .filter(e => !hoverCtx.highlightedEdges.has(e.id) && hoveredNodeId !== null)
+      .filter(e => !hoverCtx.highlightedEdges.has(e.id) && focusActive)
       .map(e => e.id),
   );
+  // Jacks at the ends of highlighted cables light up on their cards
+  const litPorts = new Map<string, Set<string>>();
+  const lightPort = (node: string, port?: string) => {
+    if (!port) return;
+    const set = litPorts.get(node) ?? new Set<string>();
+    set.add(port);
+    litPorts.set(node, set);
+  };
+  for (const e of edges) {
+    if (!hoverCtx.highlightedEdges.has(e.id)) continue;
+    lightPort(e.sourceId, e.sourceAnchor);
+    lightPort(e.targetId, e.targetAnchor);
+  }
 
   // ── Pointer drag to pan ──────────────────────────────────────────────────
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     // Don't start pan when clicking on interactive elements
-    if ((e.target as HTMLElement).closest('.node-card, .client-strip, .status-bar, .topo-sidebar, .minimap, button, input')) return;
+    if ((e.target as HTMLElement).closest('.node-card, .edge-hit, .client-strip, .status-bar, .topo-sidebar, .minimap, button, input')) return;
     lastPos.current = { x: e.clientX, y: e.clientY };
     setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -485,13 +641,15 @@ export function TopologyView({ data, intel }: Props) {
 
   // ── Render ───────────────────────────────────────────────────────────────
   // ── Focus mode class — applied when any node is hovered ─────────────────
-  const hasActiveFocus = hoveredNodeId !== null;
+  const hasActiveFocus = focusActive;
 
   const appClass = [
     'topo-app',
     trafficMode ? 'traffic-mode'  : '',
     vlanMode    ? 'vlan-mode'     : '',
     healthMode  ? 'health-mode'   : '',
+    motionOff   ? 'owl-no-motion' : '',
+    movingId    ? 'is-moving-node' : '',
     `inet-${internetState(data.gateway.pingMs)}`,  // colours the Internet edge
   ].filter(Boolean).join(' ');
 
@@ -535,6 +693,10 @@ export function TopologyView({ data, intel }: Props) {
           onToggleVlan={() => setVlanMode(m => !m)}
           onToggleHealth={() => setHealthMode(m => !m)}
           onGroupByChange={setGroupBy}
+          layoutMoved={hasOffsets(offsets)}
+          onResetLayout={resetLayout}
+          motionOff={motionOff}
+          onToggleMotion={toggleMotion}
         />
 
         {/* Heatmap legend: hangs from a zero-height anchor right below the
@@ -620,7 +782,10 @@ export function TopologyView({ data, intel }: Props) {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
-          onClick={e => { if (e.currentTarget === e.target) setSelectedEntity(null); }}
+          onClick={e => {
+            if (pinnedEdgeId) setPinnedEdgeId(null);
+            if (e.currentTarget === e.target) setSelectedEntity(null);
+          }}
         >
           {/* Zoom wrapper — transform applied here */}
           <div
@@ -638,7 +803,8 @@ export function TopologyView({ data, intel }: Props) {
                 edges={edges}
                 highlightedEdges={hoverCtx.highlightedEdges}
                 dimmedEdges={dimmedEdges}
-                onEdgeHover={!dragging ? onEdgeHover : undefined}
+                onEdgeHover={!dragging && !movingId ? onEdgeHover : undefined}
+                onEdgeClick={!dragging && !movingId ? onEdgeClick : undefined}
                 vlanMode={vlanMode}
               />
             </svg>
@@ -655,7 +821,7 @@ export function TopologyView({ data, intel }: Props) {
 
               {/* Row 2: Gateway (+ optional gateway client strip below) */}
               <div className="topo-row topo-row--gateway">
-                <div className="topo-col-gateway">
+                <div className={`topo-col-gateway${moveClass(data.gateway.id)}`} style={moveStyle(data.gateway.id)}>
                   <div ref={setNodeRef(data.gateway.id)} style={{ width: 'fit-content' }}>
                     <GatewayNode
                       gateway={{ ...data.gateway, cpuHistory: cpuHistoryRef.current }}
@@ -665,11 +831,15 @@ export function TopologyView({ data, intel }: Props) {
                       onHover={setHoveredNodeId}
                       onContextMenu={(x, y) => setContextMenu({ nodeId: data.gateway.id, kind: 'gateway', x, y })}
                       onDoubleClick={() => zoomToNode(data.gateway.id)}
-                      clientCount={gwClients.length > 0 ? gwClients.length : undefined}
+                      clientCount={gwClients.length}
                       vlanMode={vlanMode}
                       healthMode={healthMode}
                       onSelectPort={selectGatewayPort}
                       onOpenDiagnose={intel ? () => openDiagnose(data.gateway.entryId) : undefined}
+                      highlightedPorts={litPorts.get(data.gateway.id)}
+                      onTopology={() => zoomToNode(data.gateway.id)}
+                      onDragStart={startNodeDrag(data.gateway.id)}
+                      onDragKey={nudgeNode(data.gateway.id)}
                     />
                   </div>
                   {clientsForAP(data.gateway.id).length > 0 && (
@@ -714,7 +884,7 @@ export function TopologyView({ data, intel }: Props) {
                   const isExiting = exitingApIds.has(ap.id);
                   if (isHidden && !isExiting) return null;
                   return (
-                    <div key={ap.id} className={`topo-col-ap${isExiting ? ' ap-exiting' : ''}`}>
+                    <div key={ap.id} className={`topo-col-ap${isExiting ? ' ap-exiting' : ''}${moveClass(ap.id)}`} style={moveStyle(ap.id)}>
                       <div ref={setNodeRef(ap.id)} style={{ width: 'fit-content' }}>
                         <APNode
                           ap={ap}
@@ -732,6 +902,10 @@ export function TopologyView({ data, intel }: Props) {
                           healthMode={healthMode}
                           onSelectPort={selectAPPort(ap)}
                           onOpenDiagnose={intel ? () => openDiagnose(ap.entryId) : undefined}
+                          highlightedPorts={litPorts.get(ap.id)}
+                          onTopology={() => zoomToNode(ap.id)}
+                          onDragStart={startNodeDrag(ap.id)}
+                          onDragKey={nudgeNode(ap.id)}
                         />
                       </div>
                       {expandedApId === ap.id ? (

@@ -191,6 +191,7 @@ export function TlSg3424Face({ ports, reachable, marks, selected, onSelect, desc
               tabIndex={p ? 0 : -1}
               aria-label={text}
               aria-pressed={isSel}
+              data-port-anchor={p ? `if:${p.ifIndex}` : undefined}
               onClick={e => { e.stopPropagation(); select(); }}
               onKeyDown={e => {
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); select(); }

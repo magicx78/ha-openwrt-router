@@ -311,6 +311,37 @@
   --dev-c38: #1a1b1e;
   --dev-c39: #26282c;
   --dev-c40: #2a2c31;
+  /* Router card (gateway + access points), drawn after the owner's picture
+     (docs/plans/2026-12-06-topology-router-card.md) */
+  --rc-card-top: #0d1210;
+  --rc-card-bottom: #090c0b;
+  --rc-edge: #2c312e;
+  --rc-line: #232825;
+  --rc-green: #3cf03c;
+  --rgb-rc-green: 60, 240, 60;
+  --rc-icon-top: #18763a;
+  --rc-icon-bottom: #0b3a1d;
+  --rc-tile: #0f1311;
+  --rc-tile-edge: #3a3f3c;
+  --rc-wan-top: #0e4a22;
+  --rc-wan-bottom: #0a3318;
+  --rc-rear-top: #33363a;
+  --rc-rear: #1d1f22;
+  --rc-rear-bottom: #111214;
+  --rc-recess: #121315;
+  --rc-recess-edge: #2e3034;
+  --rc-vent: #070808;
+  --rc-metal-top: #e1e4e7;
+  --rc-metal-bottom: #9a9fa5;
+  --rc-hole: #0b0c0d;
+  --rc-pin: #b8963f;
+  --rc-led-link: #47ff3a;
+  --rc-led-act: #ffd21a;
+  --rc-led-off: #1b231b;
+  --rc-plug: rgba(214, 232, 240, 0.30);
+  --rc-plug-edge: rgba(214, 232, 240, 0.55);
+  --rc-dc: #0b0c0d;
+  --rc-dc-ring: #e8eaec;
 }
 
 /* ── Motion off (brand rule 2) ───────────────────────────────────────────── */
