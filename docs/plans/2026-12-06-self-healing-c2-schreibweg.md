@@ -359,6 +359,13 @@
   `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
   `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
   sobald der Tab den Block `preflight` anzeigt.
+- **C2-I (Nachtrag 2026-12-06, in Arbeit auf `feature/self-healing-c2-i`):** Die
+  Vorbereitung der Hardware-Abnahme hat gezeigt, dass die Engine im Betrieb nie einen Vorschlag
+  `service.restart dnsmasq` bildet. Der Grund: Die Faktenquelle füllt weder DNS- noch Ketten- noch
+  WAN-Fakten, und `temporal_only` bleibt unbekannt. Außerdem hat kein AP einen aktiven DHCP-Pool.
+  Der Nutzer hat entschieden: „Erst Code-Paket“, und auf die Frage, ob ein dnsmasq-Neustart auch
+  an APs ohne eigenen DHCP-Pool erlaubt sein darf: „Ja, auch ohne Pool“. Umfang und
+  Akzeptanzkriterien stehen im Abschnitt „Paket C2-I“. Der Riegel bleibt zu.
 - **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
 - **Nächster Schritt:** C2-H prüfen und mergen (Master). Danach mit dem Nutzer die Abnahme über
@@ -372,6 +379,93 @@ relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scrip
 Zielversion: Der Plan nennt **keine feste Version**. Die Doku und Code-Texte sagen „1.54.0“, das
 ist inzwischen der Managed Switch (`const.py:99`, **verifiziert**). C2-H ersetzt alle
 „ab 1.54.0“-Stellen durch die tatsächliche Version beim Release (Fundstellen unten, R9).
+
+## Paket C2-I – Fakten im Betrieb (Nachtrag 2026-12-06)
+
+**Anlass (verifiziert auf `origin/main` 543a51d):** `MemoryFactsProvider.evidence`
+(`heal_engine.py`) liest keine DNS-Messung, keine Diagnosekette und kein WAN. `incident_input`
+lässt `temporal_only` offen. Damit kann `heal_playbooks.dns_cause_outside` nie `False` werden,
+und `_may_restart` verlangt genau das. Ein Vorschlag „dnsmasq neu starten“ entsteht im Betrieb
+also nie; die Tests erreichen ihn nur mit von Hand gesetzten Fakten (`Diagnosed` in
+`tests/test_heal_c2_facts.py`). Dazu sperrt die Vorabprüfung seit C2-H jeden dnsmasq-Neustart an
+einem Router ohne aktiven DHCP-Pool, und das betrifft alle APs.
+
+**Entscheidungen des Nutzers (2026-12-06, über den Master):** „Erst Code-Paket“. Auf die Frage
+nach APs ohne eigenen Pool: „Ja, auch ohne Pool“.
+
+**Umfang:**
+
+1. **Kette aus der Netzwerkdiagnose (vorhandene Daten, kein Router-Aufruf).** Neu ist
+   `NetDiagnostics.heal_chain(router_id, wall)` in `diag_runtime.py`. Die Methode liest nur
+   Speicher, löst nie eine Ausnahme aus und liefert je Kettenstufe den IPv4-Zustand:
+   - `router`, `gateway`, `wan` aus dem passiven Befund des Routers (Poll-Daten, nur solange
+     der Poll frisch ist, wie in `_router_view`);
+   - `internet` (und `gateway`/`wan` der HA-Kette) aus dem frischen HA-seitigen Befund
+     (`_ha_current`, Messungen der periodischen Runden);
+   - ist eine Stufe in beiden Ketten bekannt, gilt der schlechtere Zustand (`failed` vor
+     `degraded` vor `healthy`);
+   - Modul aus, Router unbekannt, Daten zu alt: leer, also unbekannt.
+
+   `MemoryFactsProvider.evidence` setzt daraus `Evidence.chain`.
+2. **WAN aus dem Poll.** `Evidence.wan_up` = `wan_status.connected`, nur wenn der Router ein
+   WAN hat (`wan_found` True) und der Poll frisch ist (`heal_preflight._poll_fresh`). Sonst
+   bleibt es unbekannt. Ein WAN, das „an“ ist, zählt weiter nicht als Messung der Außenwelt
+   (Regel aus Playbook A); ein WAN, das „aus“ ist, ist ein Signal nach außen.
+3. **„Mehr als nur zeitlich“.** `incident_input` setzt `temporal_only = False` nur, wenn alle
+   diese Bedingungen gelten:
+   - der Vorfall ist ein `system_service_restart`;
+   - der Vorfall nennt den Dienst selbst als Gegenstand;
+   - es ist ein Wurzelvorfall;
+   - Network Intelligence hat mindestens eine eigene Quellfamilie außer `correlation`.
+
+   Dann ist der Dienst selbst beobachtet, nicht nur über die Zeit verknüpft. In allen anderen
+   Fällen bleibt der Wert unbekannt.
+4. **Vorabprüfung ohne Pool.** `DHCP_POOL_SERVICES` wird leer, damit sperren weder
+   `no_active_dhcp_pool` noch `dhcp_pool_unknown`. Der Fakt `dhcp_pools_active` bleibt als
+   Auskunft erhalten. Die Sicherheitsbedingung dafür gilt bereits für jeden Dienst-Neustart:
+   - Der Dienst muss im frischen Poll stehen, sonst `service_not_in_poll` (unbekannt sperrt).
+   - `enabled` muss bekannt sein, sonst `service_enabled_unknown` (sperrt).
+   - `enabled` muss True sein. Ein absichtlich abgeschalteter dnsmasq (wie am kleinsten AP)
+     scheitert mit `service_disabled_on_purpose`, und Playbook A schlägt dort ohnehin nichts
+     vor (`never_restart_disabled_service`).
+5. **Erkennung bleibt, wie sie ist.** Erkannt wird ein Dienst, der in `service list` bleibt und
+   `running=false` meldet, typisch nach procd „crash loop“ (respawn aufgegeben). Ein mit
+   `/etc/init.d/dnsmasq stop` bewusst gestoppter Dienst verschwindet aus der Liste und wird
+   weiterhin **nicht** gemeldet (`net_rules.detect_services`). Für die Abnahme an einem AP
+   genügt das: Wiederholtes `kill -9` des dnsmasq-Prozesses, bis procd aufgibt, erzeugt genau
+   diesen Zustand. Es fällt nur das DNS des APs selbst aus, nicht das Haus.
+
+**Voraussetzung im Betrieb (neu, ehrlich benannt):** Ohne eine gemessene, gesunde Außenwelt
+entsteht kein Vorschlag. Das heißt:
+- Die Netzwerkdiagnose ist an.
+- Periodische HA-Runden laufen.
+- Mindestens ein bestätigtes Ziel im Internet antwortet; daraus wird die Stufe `internet`
+  `healthy`.
+
+Ist das nicht erfüllt, bleibt es bei „nur Empfehlung“ wie bisher. Diese Messung ersetzt nicht
+die Regel „Ursache auf dem Router“: dnsmasq muss zusätzlich `enabled` sein und `running=false`
+melden, und keine Stufe `gateway`/`wan`/`internet` darf `failed` oder `degraded` sein.
+
+**Nicht in C2-I (TODO):** Die 24-h-Sperre `drift_in_service_area` greift im Betrieb nie, weil
+die Engine den Config-Link ohne gelesenen Vergleich baut (`diff_not_read`, `diff_proven` nie
+True). Das ist ein anderer Faktenweg (gespeicherter Vergleich des Configuration Managers) und
+wird ein eigenes Paket.
+
+**Akzeptanzkriterien C2-I:**
+- I1: Ein Test zeigt den Weg von Poll-Daten bis zum Vorschlag `service.restart dnsmasq` ohne
+  von Hand gesetzte Fakten. Die Bausteine sind:
+  - Poll-Daten aus dem Router-Modell `tests/full_router_kit.py` (dnsmasq `running=false`);
+  - echte Network Intelligence (`net_engine` mit `detect_services`);
+  - echte Netzwerkdiagnose (Kette aus dem Poll, HA-Runde mit gemessenem Internet);
+  - echte `MemoryFactsProvider` und `PolicyDecider`.
+- I2: Ohne HA-Messung, mit `internet` `failed`/`degraded`, mit WAN aus oder mit einer
+  Verknüpfung nur über die Zeit entsteht kein Vorschlag.
+- I3: Ein AP ohne aktiven Pool, aber mit `enabled` dnsmasq, besteht die Prüfung
+  `component_known`. Ein AP mit abgeschaltetem dnsmasq scheitert weiter
+  (`service_disabled_on_purpose`); unbekanntes `enabled` sperrt.
+- I4: Null Router-Aufrufe durch das Sammeln der Fakten (aufzeichnendes api). Aufrufliste v1492
+  und unique_id-Snapshot unverändert.
+- I5: `WRITE_PATH_RELEASED` bleibt `False`; keine Änderung an `manifest.json` und `CHANGELOG.md`.
 
 ## Problem und Zielverhalten
 

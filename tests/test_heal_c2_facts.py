@@ -534,6 +534,8 @@ _FACTS_SOURCE = (
     "_service_of",
     "MemoryFactsProvider",
     "_preflight_block",
+    "_wan_up",  # C2-I
+    "_diag_chain",  # C2-I
 )
 
 

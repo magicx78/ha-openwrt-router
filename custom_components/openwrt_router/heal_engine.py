@@ -1014,6 +1014,40 @@ def _service_of(inc: Any) -> str | None:
     return name if sep and head and name in hb.WATCHED_SERVICES else None
 
 
+def _wan_up(hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts) -> Any:
+    """The router's own WAN from its last poll (C2-I): ``connected`` when
+    the router has a WAN (``wan_found`` True) and the poll is fresh; else
+    None (an AP, an old poll, no coordinator). Memory only, never raises."""
+    if hpf._poll_fresh(pf)[0] is not True:
+        return None
+    try:
+        _engine, src = hpf.fact_sources_for(hass, router_id)
+        wan = getattr(getattr(src.coordinator, "data", None), "wan_status", None)
+    except Exception as err:  # noqa: BLE001 - unknown, never "up"
+        _LOGGER.debug("Self-Healing: WAN not readable (%s)", type(err).__name__)
+        return None
+    if not isinstance(wan, Mapping) or wan.get("wan_found") is not True:
+        return None
+    connected = wan.get("connected")
+    return connected if isinstance(connected, bool) else None
+
+
+def _diag_chain(hass: HomeAssistant, router_id: str, wall: float) -> dict[str, str]:
+    """Network diagnostics' stage states for ``router_id`` (C2-I); empty
+    (unknown) without the running module. Memory only, never raises."""
+    try:
+        from .diag_runtime import async_get_net_diagnostics
+
+        diag = async_get_net_diagnostics(hass)
+        if diag is None:
+            return {}
+        chain = diag.heal_chain(router_id, wall)
+    except Exception as err:  # noqa: BLE001 - unknown, never healthy
+        _LOGGER.debug("Self-Healing: chain not readable (%s)", type(err).__name__)
+        return {}
+    return dict(chain) if isinstance(chain, Mapping) else {}
+
+
 def _core_versions(hass: HomeAssistant) -> Any:
     """The running core's version store (None: no core; never raises)."""
     try:
@@ -1226,14 +1260,18 @@ class MemoryFactsProvider:
 
         Role, reachability (a fresh poll), the core's capabilities, the
         polled services (only from a fresh poll) and the Configuration
-        Manager's fact. DNS probes, the diagnostics chain, the WAN, radios,
-        interfaces and clients are not read here: unknown."""
-        del context
+        Manager's fact. C2-I: the network diagnostics chain
+        (:meth:`NetDiagnostics.heal_chain`: the router's passive stages and
+        Home Assistant's measured internet) and the router's own WAN state
+        from a fresh poll. DNS probes, radios, interfaces and clients are
+        not read here: unknown."""
         caps = pf.capabilities.value
         services = pf.services.value
         return hb.Evidence(
             role=pf.role.value,
             reachable=base.reachable,
+            wan_up=_wan_up(self.hass, context.router_id, pf),
+            chain=_diag_chain(self.hass, context.router_id, pf.wall_at),
             capabilities=(
                 None
                 if caps is None
@@ -1256,16 +1294,32 @@ class MemoryFactsProvider:
         """The record's incident as the playbooks read it (normalised there:
         anything outside their closed sets is None).
 
-        ``temporal_only`` is not set: nothing in memory says the link to the
-        target is more than time (the playbooks then treat it as unknown,
-        and a service restart is never proposed). Affected clients,
-        occurrences and reopens are left unknown too."""
+        ``temporal_only`` (C2-I): False only for a root
+        ``system_service_restart`` incident of Network Intelligence that
+        names its watched service and has at least one source family other
+        than the link to a root: the service itself was observed, the link
+        to the target is more than time. Otherwise unknown (the playbooks
+        then never propose a service restart). Affected clients,
+        occurrences and reopens are left unknown."""
         action, cause = context.action, context.cause
         inc, families = self._ni_view(context)
+        service = _service_of(inc)
+        observed = bool(frozenset(families) - hb.LINK_FAMILIES)
+        temporal_only = (
+            False
+            if (
+                action.incident_type == "system_service_restart"
+                and service is not None
+                and context.incident_is_root is True
+                and observed
+            )
+            else None
+        )
         return hb.IncidentInput(
             incident_type=action.incident_type,
             scope=_value(getattr(inc, "scope", None)),
-            service=_service_of(inc),
+            service=service,
+            temporal_only=temporal_only,
             cause=None if cause is None else cause.code,
             cause_status=None if cause is None else cause.status,
             cause_level=None if cause is None else cause.level,

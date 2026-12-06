@@ -1999,6 +1999,43 @@ class NetDiagnostics:
             view["score"] = None
         return view
 
+    def heal_chain(self, rid: str, wall: float) -> dict[str, str]:
+        """IPv4 stage states for Self-Healing's evidence (C2-I); memory only.
+
+        ``router``/``gateway``/``wan`` from the router's passive finding
+        while its poll is fresh (the rule of :meth:`_router_view`),
+        ``internet`` (and ``gateway``/``wan`` of the Home Assistant chain)
+        from the fresh HA finding. A stage known in both chains takes the
+        worse state. Inactive module, unknown router or stale data: no
+        stage (unknown, never healthy). Never raises.
+        """
+        try:
+            return self._heal_chain(rid, wall)
+        except Exception as err:  # noqa: BLE001 - unknown, never healthy
+            self._fail("heal chain", err)
+            return {}
+
+    def _heal_chain(self, rid: str, wall: float) -> dict[str, str]:
+        if not self.active or self._closed:
+            return {}
+        out: dict[str, str] = {}
+        state = self._routers.get(rid)
+        if state is not None and state.finding is not None:
+            last = state.last_poll
+            limit = max(STALE_MIN_SECONDS, STALE_INTERVALS * (state.interval or 0.0))
+            if (
+                last is not None
+                and 0 <= wall - last <= limit
+                and not self._poll_failed(rid)
+            ):
+                _merge_stages(
+                    out, state.finding, (Stage.ROUTER, Stage.GATEWAY, Stage.WAN)
+                )
+        ha = self._ha_current(wall)
+        if ha is not None:
+            _merge_stages(out, ha, (Stage.GATEWAY, Stage.WAN, Stage.INTERNET))
+        return out
+
     def _ha_view(self, wall: float) -> dict[str, Any]:
         history = self.store.history
         series = []
@@ -2816,6 +2853,37 @@ _INTERNET_KINDS: Final = frozenset({ProbeKind.TCP.value, ProbeKind.HTTP.value})
 _DNS_KINDS: Final = frozenset({ProbeKind.DNS.value})
 # a DNS answer "no such name" is still an answer with a round trip
 _ANSWERED: Final = frozenset({ProbeOutcome.OK.value, ProbeOutcome.NXDOMAIN.value})
+
+
+# worse first: a stage known in two chains keeps the worse state (C2-I)
+_HEAL_STAGE_RANK: Final = {
+    StageState.FAILED: 0,
+    StageState.DEGRADED: 1,
+    StageState.HEALTHY: 2,
+}
+
+
+def _merge_stages(
+    out: dict[str, str], finding: Finding, stages: tuple[Stage, ...]
+) -> None:
+    """Put the measured IPv4 states of ``stages`` of ``finding`` into
+    ``out`` (worse wins); unmeasured or missing stages add nothing."""
+    chain = finding.chain
+    if chain is None:
+        return
+    for stage in stages:
+        try:
+            result = chain.stage(stage, AddressFamily.IPV4)
+        except KeyError:
+            continue
+        if result.state not in _HEAL_STAGE_RANK:
+            continue
+        kept = out.get(stage.value)
+        if (
+            kept is None
+            or _HEAL_STAGE_RANK[result.state] < _HEAL_STAGE_RANK[StageState(kept)]
+        ):
+            out[stage.value] = result.state.value
 
 
 def _event_ts(value: Any) -> float | None:
