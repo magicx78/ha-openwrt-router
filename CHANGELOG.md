@@ -4,6 +4,73 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.4] - 2026-12-06
+
+### Fixed
+
+- **Topologie, Vorher/Nachher: falsche „weg“-Einträge.** Beim Vergleich eines gespeicherten
+  Snapshots mit „Jetzt“ erschien jeder gespeicherte Client mit rosa Minus als entfernt.
+  - **Ursache:** Gespeicherte Snapshots enthielten die WLAN-Clients des Gateways, die
+    Live-Seite die Access Points.
+  - **Jetzt** vergleichen beide Seiten dieselbe Menge, die WLAN-Clients des Gateways. Neue
+    Snapshots speichern sie unter `clients`; ältere Snapshots (Schlüssel `routers`) werden
+    unverändert gelesen. Der WAN-Zustand kommt aus `wanConnected` statt aus der
+    Erreichbarkeit.
+- **Client-Stabilität: Ereignis-Sensoren galten als instabil.** Ein Batteriesensor, der je
+  Ereignis nur Sekunden wach ist, bekam Abbruchraten in den Tausenden, auch wenn er von Hand
+  als schlafend markiert war.
+  - Ein Gerät gilt jetzt automatisch als schlafend, wenn alles zutrifft: mindestens 6 h
+    beobachtet, höchstens 10 % der Zeit online, mindestens 3 kurze Sitzungen (Median höchstens
+    10 min), kein Abbruch mit Fehler, im Router-Log mindestens so oft `inactivity`/`leave` wie
+    `unknown`, gutes Signal (mindestens 10 Messwerte, Mittel mindestens −75 dBm). Ein Gerät am
+    Rand der Reichweite wird damit nicht entschuldigt.
+  - Bei schlafenden Geräten zählt `inactivity` nicht; übrige Abbrüche, Wiederverbindungen und
+    AP-Wechsel zählen je beobachtete Stunde. Abbrüche mit Fehler und fehlgeschlagene
+    Anmeldungen zählen weiter je Online-Stunde.
+  - Die API liefert `score.sleep` und `sleepy_auto`; das Panel zeigt „· schläft“ in der
+    Tabelle und einen Hinweis in der Detailansicht.
+- **Client-Stabilität: Lücken in der Zeitleiste hießen „gap“.** Sie wurden schon vorher
+  schraffiert gezeichnet und nicht als Abbruch gezählt; Tooltip, Legende und Kennzahlen sagen
+  jetzt „nicht beobachtet“.
+
+### Changed
+
+- **Self-Healing: Belege aus dem laufenden Betrieb (C2-I). Self-Healing beobachtet weiter nur;
+  Reparaturen sind in diesem Release nicht freigeschaltet.**
+  - **Der Auslieferungs-Riegel `heal_engine.WRITE_PATH_RELEASED` bleibt `False`**
+    (`tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default`). Jede schreibende
+    Route lehnt mit 403 `write_path_not_released` ab, jeder Router bleibt bei „Beobachten“,
+    der Tab zeigt keine Bedienelemente.
+  - Bisher entstand ein Vorschlag für Playbook A (dnsmasq neu starten) nur in Tests mit von Hand
+    gesetzten Belegen. Jetzt füllt die Engine die Belege aus den vorhandenen Poll-Daten
+    (Router-Befund der Netzwerkdiagnose, procd-Meldung „dnsmasq eingeschaltet, läuft aber
+    nicht“, abhängige Router und Clients aus der schon gelesenen DHCP-Konfiguration).
+  - **Ein dnsmasq-Neustart darf jetzt auch an einem Access Point ohne eigenen DHCP-Pool Ziel
+    sein** (Entscheidung des Nutzers); 1.59.3 verlangte einen aktiven Pool. Ein solcher
+    Vorschlag wartet auf Freigabe und ist wegen des Riegels nicht ausführbar. Am Gateway mit
+    Pool bleibt er gesperrt, ebenso bei abgeschaltetem dnsmasq, bewusstem Stopp, einem
+    Nachbar-Router, der die AP-Adresse als DNS nutzt oder verteilt, und bei jeder
+    unvollständig gelesenen Konfiguration („unbekannt“ sperrt).
+  - Bei der Freigabe ist das Häkchen „Die gespeicherte Konfiguration ist die laufende“
+    Pflicht (`config_not_acknowledged`); eine belegt nicht angewendete Konfiguration sperrt.
+  - Kein neuer ubus- oder SSH-Aufruf; gelesen wird dieselbe `uci get dhcp`-Antwort, die der
+    Poll schon holt. Doku: `docs/self-healing.md` Abschnitte 8.4, 18.8 und 18.9.
+
+### Hinweise
+
+- Bundle seit #144 neu gebaut, `_PANEL_VERSION` `20261206-compare-sleep`. unique_ids
+  unverändert, keine neue Entität.
+- **Bekannte Grenzen:**
+  - Ein Client, der die AP-Adresse fest als DNS eingetragen hat, ist für die Herleitung
+    unsichtbar; ein Hinweis im Freigabe-Dialog fehlt noch.
+  - Die procd-Ursache kann bis zu 6 h, die DHCP-Konfiguration bis etwa 1 h alt sein.
+    Weiterleitungen nur in `confdir` oder `/etc/dnsmasq.conf` werden nicht gesehen.
+  - Schlaf-Erkennung ohne Hysterese; ein Client, der vom Gateway zu einem AP roamt, steht im
+    Vorher/Nachher als „weg“.
+- **Nicht geprüft:** an der echten Instanz bis zum Update (Vorher/Nachher, schlafende Geräte,
+  Self-Healing-Vorschlag am AP), an echten Routern (procd-Ausfall, odhcpd-Verhalten). Das neue
+  Bundle wurde nur mit Tests geprüft, nicht im echten Panel.
+
 ## [1.59.3] - 2026-12-06
 
 ### Fixed

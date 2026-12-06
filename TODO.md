@@ -6,7 +6,13 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
-### Offen aus Self-Healing C2-I (PR #143)
+### Offen aus 1.59.4 (Vorher/Nachher und Schlaf-Erkennung #144, Self-Healing C2-I #143)
+
+- [ ] **Nach dem Update auf 1.59.4 an der echten Instanz prüfen** (Checkliste im Release-PR):
+  Vorher/Nachher ohne falsche „weg“-Einträge, Ereignis-Sensoren „· schläft“, Lücken „nicht
+  beobachtet“, Self-Healing weiter überall „Beobachten“, Schreib-Routen 403.
+
+#### Self-Healing C2-I (PR #143)
 
 - [ ] Hinweis für den Menschen im Freigabe-Dialog bzw. in der Vorabprüfung: Am Access Point
       ohne Pool gilt `service_dependant_clients = 0` (Master-Entscheidung). Ein Client, der die
@@ -23,7 +29,7 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] Drift-Zweig `drift_in_service_area` → `service_config_unapplied=True` in
       `MemoryFactsProvider.collect` ohne eigenen Test (nur `to_decision_input` getestet).
 
-### Offen aus fix/compare-sleepy-gaps (Vorher/Nachher, schlafende Geräte, nicht beobachtet)
+#### Vorher/Nachher, schlafende Geräte, nicht beobachtet (PR #144)
 
 - [ ] **Hysterese für die automatische Schlaf-Erkennung** (`client_analysis.detect_sleep`):
   liegt ein Gerät knapp an einer Schwelle (10 % online, Median 600 s, −75 dBm), kann die
