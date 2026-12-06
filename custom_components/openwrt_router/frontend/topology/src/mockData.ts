@@ -42,13 +42,13 @@ export const MOCK_DATA: TopologyData = {
     // v1.21 port-device model — exercises every badge/tooltip/popup branch
     portStats: [
       {
-        name: 'wan', up: true, speed_mbps: 1000, duplex: 'full',
+        name: 'wan', up: true, speed_mbps: 1000, duplex: 'full', jack: true,
         role: 'wan', connectedDevices: [], deviceCount: 0,
         mappingConfidence: 'none',
       },
       {
         // single device, full identity → high confidence + name badge
-        name: 'lan1', up: true, speed_mbps: 100, duplex: 'full', vlanIds: [10],
+        name: 'lan1', up: true, speed_mbps: 100, duplex: 'full', vlanIds: [10], jack: true,
         role: 'lan',
         connectedDevices: [
           { mac: 'de:ad:be:ef:00:01', ip: '10.10.10.23', name: 'reolink-cam', source: 'fdb+dhcp+arp', confidence: 'high', webUrl: 'http://10.10.10.23' },
@@ -59,7 +59,7 @@ export const MOCK_DATA: TopologyData = {
       },
       {
         // AP + extra device behind an unmanaged switch → "Switch/AP" badge
-        name: 'lan2', up: true, speed_mbps: 1000, duplex: 'full', vlanIds: [10, 20],
+        name: 'lan2', up: true, speed_mbps: 1000, duplex: 'full', vlanIds: [10, 20], jack: true,
         role: 'lan', connectedDevice: 'aPclient1',
         connectedDevices: [
           { mac: 'de:ad:be:ef:00:02', ip: '10.10.10.2', name: 'aPclient1', source: 'trunk_map', confidence: 'high', webUrl: 'http://10.10.10.2', isRouter: true, routerNodeId: 'ap1' },
@@ -71,11 +71,19 @@ export const MOCK_DATA: TopologyData = {
         webUrl: 'http://10.10.10.2', mappingConfidence: 'high',
       },
       {
-        // link up, no FDB entries → "Unbekannt"
-        name: 'lan3', up: true, speed_mbps: 1000, duplex: 'full',
+        // link up, no FDB entries → "Unbekannt"; trunk with four VLANs
+        name: 'lan3', up: true, speed_mbps: 1000, duplex: 'full', vlanIds: [10, 20, 30, 40], jack: true,
         role: 'lan', connectedDevices: [], deviceCount: 0,
         mappingConfidence: 'none',
       },
+      // What network.device also reports on a real Cudy WR3000 (2026-12-06):
+      // the DSA conduit, Wi-Fi interfaces and the WireGuard tunnel. The
+      // backend sends them with jack: false; none of them is a socket.
+      { name: 'eth0', up: true, speed_mbps: 2500, duplex: 'full', jack: false, role: 'lan' },
+      { name: 'phy0-ap0', up: true, speed_mbps: null, jack: false, role: 'lan' },
+      { name: 'phy0-ap1', up: true, speed_mbps: null, jack: false, role: 'lan', vlanIds: [20] },
+      { name: 'phy1-ap0', up: true, speed_mbps: null, jack: false, role: 'lan' },
+      { name: 'wg0', up: true, speed_mbps: null, jack: false, role: 'lan' },
     ],
   },
   accessPoints: [
@@ -146,9 +154,15 @@ export const MOCK_DATA: TopologyData = {
     },
     {
       // only "behind the switch's gateway port": dashed "?" line, port unknown
-      id: 'ap5', name: 'aP-Garage', model: 'Cudy WR3000', ip: '192.0.2.6',
+      id: 'ap5', name: 'aP-Garage', model: 'FRITZ!WLAN Repeater 1750E', ip: '192.0.2.6',
       uplinkType: 'wired', uplinkTo: MOCK_SWITCH_ID, clientCount: 0, backhaulSignal: -60,
       status: 'online', uplinkProvenance: 'inferred', switchPort: null,
+      // one socket only: eth0 is the jack here (no DSA), Wi-Fi is not
+      portStats: [
+        { name: 'eth0', up: true, speed_mbps: 1000, duplex: 'full', jack: true },
+        { name: 'phy0-ap0', up: true, speed_mbps: null, jack: false },
+        { name: 'phy1-ap0', up: true, speed_mbps: null, jack: false },
+      ],
     },
     {
       // owner entry that contradicts the measured speed: "!" marker

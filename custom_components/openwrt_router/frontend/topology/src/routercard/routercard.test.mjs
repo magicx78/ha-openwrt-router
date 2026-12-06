@@ -25,6 +25,8 @@ before(async () => {
         "export { computeEdgesFromBounds, portAnchorKey, wanPortKey } from '../layout';",
         "export { GatewayNode } from '../components/GatewayNode';",
         "export { APNode } from '../components/APNode';",
+        "export { MOCK_DATA as mockData } from '../mockData';",
+        "export { adaptPortStat } from '../api';",
       ].join('\n'),
       resolveDir: here,
       loader: 'ts',
@@ -287,4 +289,55 @@ test('CSS: the card layer lets the pointer through to the cables, cards still ta
   assert.match(CSS, /\.topo-layout \{ pointer-events: none; \}/);
   assert.match(CSS, /\.topo-layout \* \{ pointer-events: auto; \}/);
   assert.match(CSS, /\.topo-layout :is\([^)]*\.topo-col-ap[^)]*\) \{\s*pointer-events: none;/);
+});
+
+// ── Only real sockets (2026-12-06: the real gateway showed twelve "ports") ──
+
+const anchorsOf = html => [...html.matchAll(/data-port-anchor="([^"]+)"/g)].map(m => m[1]);
+const tilesOf = html => [...html.matchAll(/class="rc-tile rc-tile--[^"]*"[^>]*>.*?<b>([^<]+)<\/b>/g)].map(m => m[1]);
+
+test('real gateway: Wi-Fi, WireGuard and the DSA conduit are no ports, WAN then LAN1..3', () => {
+  const gwMock = M.mockData.gateway;
+  const names = gwMock.portStats.map(p => p.name);
+  for (const n of ['eth0', 'phy0-ap0', 'phy1-ap0', 'wg0']) assert.ok(names.includes(n), `mock carries ${n}`);
+  assert.deepEqual(M.cardPorts(gwMock.portStats).map(p => p.key), ['wan', 'lan1', 'lan2', 'lan3']);
+  const html = renderToStaticMarkup(React.createElement(M.GatewayNode, {
+    gateway: gwMock, selected: false, dimmed: false, onSelect() {}, onHover() {},
+  }));
+  assert.deepEqual(anchorsOf(html), ['wan', 'lan1', 'lan2', 'lan3']);
+  assert.deepEqual(tilesOf(html), ['WAN', 'LAN1', 'LAN2', 'LAN3']);
+  assert.doesNotMatch(html, /PHY|WG0|ETH0/);
+});
+
+test('access point with one socket: exactly one tile and one jack', () => {
+  const one = M.mockData.accessPoints.find(a => a.id === 'ap5');
+  assert.deepEqual(M.cardPorts(one.portStats).map(p => p.key), ['eth0']);
+  const html = renderToStaticMarkup(React.createElement(M.APNode, {
+    ap: one, selected: false, dimmed: false, onSelect() {}, onHover() {}, clients: [],
+  }));
+  assert.deepEqual(anchorsOf(html), ['eth0']);
+});
+
+test('jack flag survives the adapter; missing flag stays unknown', () => {
+  assert.equal(M.adaptPortStat({ name: 'wg0', up: true, jack: false }).jack, false);
+  assert.equal(M.adaptPortStat({ name: 'lan1', up: true, jack: true }).jack, true);
+  assert.equal(M.adaptPortStat({ name: 'lan1', up: true }).jack, undefined);
+});
+
+test('older snapshot without the flag: names decide, eth0 beside switch ports is the CPU port', () => {
+  const p = (name) => ({ name, up: true, speed_mbps: 1000 });
+  const gwOld = ['eth0', 'lan1', 'lan2', 'phy0-ap0', 'phy1-ap1', 'wg0', 'wlan0', 'tun0', 'br-lan', 'lan1.10', 'wan'].map(p);
+  assert.deepEqual(M.cardPorts(gwOld).map(x => x.key), ['wan', 'lan1', 'lan2']);
+  // a repeater whose only socket is eth0
+  assert.deepEqual(M.cardPorts([p('eth0'), p('phy0-ap0')]).map(x => x.key), ['eth0']);
+  // once one port carries the flag, an unflagged one is not trusted
+  assert.deepEqual(M.cardPorts([{ ...p('wan'), jack: true }, p('lan9')]).map(x => x.key), ['wan']);
+});
+
+test('tile VLAN line: two VLANs and a count, the tooltip names all', () => {
+  const [port] = M.cardPorts([{ name: 'lan3', up: true, speed_mbps: 1000, vlanIds: [40, 10, 30, 20], jack: true }]);
+  assert.equal(port.vlan, '10 · 20 +2');
+  assert.equal(port.vlanTitle, 'VLAN 10, 20, 30, 40');
+  const [two] = M.cardPorts([{ name: 'lan2', up: true, speed_mbps: 1000, vlanIds: [20, 10], jack: true }]);
+  assert.equal(two.vlan, '10 · 20');
 });

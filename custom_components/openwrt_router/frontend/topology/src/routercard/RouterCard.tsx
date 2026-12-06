@@ -225,7 +225,7 @@ export function RouterCard({
               <span className="rc-tile__head"><b>{p.label}</b><i className="rc-tile__dot" aria-hidden="true" /></span>
               <span>Link: <em>{p.up ? 'Up' : 'Down'}</em></span>
               <span>Speed: <em>{p.speed}</em></span>
-              <span className="rc-tile__vlan">VLAN: {p.vlan}</span>
+              <span className="rc-tile__vlan" title={p.vlanTitle || undefined}>VLAN: {p.vlan}</span>
             </button>
           ))}
         </div>
