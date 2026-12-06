@@ -191,7 +191,8 @@ export function computeEdgesFromBounds(
 
     if (ap.uplinkTo === data.gateway.id && gateway) {
       // Cubic S-curve: gateway jack → AP jack (card centres when the port is unknown)
-      const apPort = ap.apPort ?? (ap.uplinkType === 'wired' ? 'wan' : undefined);
+      // only a port the snapshot names; no guessed WAN jack
+      const apPort = ap.apPort;
       const c = cable(
         data.gateway.id, gateway, routerPortKey(isLldp ? (ap.lldpUplink?.fromPort ?? ap.gatewayPort) : ap.gatewayPort),
         ap.id, apB, routerPortKey(isLldp ? (ap.lldpUplink?.toPort ?? ap.apPort) : apPort), ports,

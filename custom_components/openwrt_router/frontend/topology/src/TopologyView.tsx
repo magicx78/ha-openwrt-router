@@ -152,6 +152,10 @@ export function TopologyView({ data, intel }: Props) {
     if (!movingId) saveOffsets(offsets);
   }, [offsets, movingId]);
 
+  // a move still running when the panel goes away must not leave window listeners behind
+  const nodeDragEnd = useRef<(() => void) | null>(null);
+  useEffect(() => () => { nodeDragEnd.current?.(); }, []);
+
   /** Pointer down on a card head: after a few pixels the card follows the pointer. */
   const startNodeDrag = useCallback((id: string) => (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
@@ -178,6 +182,7 @@ export function TopologyView({ data, intel }: Props) {
       if (!frame) frame = requestAnimationFrame(apply);
     };
     const onUp = () => {
+      nodeDragEnd.current = null;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
@@ -193,6 +198,12 @@ export function TopologyView({ data, intel }: Props) {
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
+    nodeDragEnd.current = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, []);
 
   /** Arrow keys on a focused card head move the card (Shift: further). */
@@ -443,14 +454,18 @@ export function TopologyView({ data, intel }: Props) {
   }, [recomputeEdges]);
 
   // Also recompute on container resize (e.g. panel open/close, window resize)
+  // one observer per card set: offsets change every frame while moving, the
+  // layout effect above already covers that, so the observer calls the latest fn
+  const recomputeRef = useRef(recomputeEdges);
+  recomputeRef.current = recomputeEdges;
   useEffect(() => {
-    const ro = new ResizeObserver(recomputeEdges);
+    const ro = new ResizeObserver(() => recomputeRef.current());
     if (wrapperRef.current) ro.observe(wrapperRef.current);
     if (scrollRef.current)  ro.observe(scrollRef.current);
     // a card that grows or shrinks (VLAN row wraps, client list) moves its jacks
     nodeRefs.current.forEach(el => { if (el) ro.observe(el); });
     return () => ro.disconnect();
-  }, [recomputeEdges]);
+  }, [apIdKey, portLayoutKey]);
 
   // ── Hover context ────────────────────────────────────────────────────────
   // A tapped cable wins over hover: it and its two ends stay lit, the rest steps back.
@@ -488,7 +503,7 @@ export function TopologyView({ data, intel }: Props) {
   const onPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     // Don't start pan when clicking on interactive elements
-    if ((e.target as HTMLElement).closest('.node-card, .client-strip, .status-bar, .topo-sidebar, .minimap, button, input')) return;
+    if ((e.target as HTMLElement).closest('.node-card, .edge-hit, .client-strip, .status-bar, .topo-sidebar, .minimap, button, input')) return;
     lastPos.current = { x: e.clientX, y: e.clientY };
     setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);

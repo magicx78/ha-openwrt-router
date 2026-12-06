@@ -117,6 +117,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, onEdgeCl
   // pointer-events: none so only these explicit hit paths receive mouse events.
   const hitPath = onEdgeHover ? (
     <path
+      className="edge-hit"
       d={edge.path}
       fill="none"
       stroke="transparent"

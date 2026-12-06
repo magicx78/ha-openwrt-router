@@ -17,6 +17,9 @@ import {
   blinkSeconds, counterSample, percentText, portBytes, portLeds, portRates, sparkPoints,
 } from './routerCardModel';
 
+/** Rates older than the slowest poll (300 s with SSH fallback) plus slack are dropped. */
+export const RATES_STALE_MS = 330_000;
+
 /** Bytes/s per port from the change of the counters between two polls. */
 export function usePortRates(ports: readonly RouterCardPort[]): Record<string, number> {
   const prev = useRef<CounterSample | null>(null);
@@ -30,6 +33,9 @@ export function usePortRates(ports: readonly RouterCardPort[]): Record<string, n
     if (Object.keys(cur.bytes).length === 0) { prev.current = null; setRates({}); return; }
     setRates(portRates(prev.current, cur));
     prev.current = cur;
+    // counters that stop changing (router unreachable, cached snapshot) end the blinking
+    const t = setTimeout(() => setRates({}), RATES_STALE_MS);
+    return () => clearTimeout(t);
   }, [key]);
   return rates;
 }

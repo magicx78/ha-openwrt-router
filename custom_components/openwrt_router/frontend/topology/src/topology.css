@@ -4632,8 +4632,11 @@ button.diag-table__row:hover { background: var(--surface-hover); }
 .rc-vents--right { background: repeating-linear-gradient(70deg, transparent 0 5px, var(--rc-vent) 5px 8px); }
 .rc-jacks {
   display: flex;
-  gap: 24px;
-  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 24px;
+  flex: 0 1 auto;
+  min-width: 0;
   padding: 4px 18px 2px;
   border: 1px solid var(--rc-recess-edge);
   border-radius: 6px;
@@ -4825,4 +4828,13 @@ button.diag-table__row:hover { background: var(--surface-hover); }
   .rc-foot { margin: 8px 10px 0; }
   .rc-clients { font-size: 14px; }
   .rc-topo-btn { font-size: 12.5px; padding: 4px 10px; min-height: 36px; }
+}
+
+/* The card layer lies above the cables (z-index 1). Its empty rows and columns
+   let the pointer through, so a cable can be hovered and tapped; cards, strips
+   and badges inside still take the pointer. */
+.topo-layout { pointer-events: none; }
+.topo-layout * { pointer-events: auto; }
+.topo-layout :is(.topo-row, .topo-col-gateway, .topo-col-ap, .topo-col-switch, .topo-switch-anchor, .topo-groups) {
+  pointer-events: none;
 }

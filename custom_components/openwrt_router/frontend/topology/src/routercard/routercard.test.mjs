@@ -21,7 +21,7 @@ before(async () => {
       contents: [
         "export * from './routerCardModel';",
         "export * from './nodeOffsets';",
-        "export { RouterCard } from './RouterCard';",
+        "export { RouterCard, RATES_STALE_MS } from './RouterCard';",
         "export { computeEdgesFromBounds, portAnchorKey, wanPortKey } from '../layout';",
         "export { GatewayNode } from '../components/GatewayNode';",
         "export { APNode } from '../components/APNode';",
@@ -253,4 +253,38 @@ test('CSS: LED blink and cable trail stop with reduced motion or the motion swit
   assert.match(phone, /\.rc-tiles \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   // PR #121: the phone tab bar and the hidden minimap stay
   assert.match(CSS, /\.topo-app \.minimap \{ display: none; \}/);
+});
+
+// ── Review fixes ────────────────────────────────────────────────────────────
+
+test('cable: a wired AP without a named port is not guessed onto its WAN jack', () => {
+  const bounds = new Map([['gw', B(500, 400)], ['ap1', B(300, 900)]]);
+  const ports = new Map([[M.portAnchorKey('ap1', 'wan'), 260]]);
+  const d = data({ accessPoints: [ap({ apPort: undefined, uplinkType: 'wired' })] });
+  const e = M.computeEdgesFromBounds(d, bounds, ports).find(x => x.id === 'edge-gw-ap1');
+  assert.equal(e.targetAnchor, undefined);
+  assert.match(e.path, /, 300 750$/, 'ends at the AP card centre');
+});
+
+test('activity: rates are dropped when the counters stop changing for longer than the slowest poll', () => {
+  assert.ok(M.RATES_STALE_MS > 300_000 && M.RATES_STALE_MS < 600_000);
+});
+
+test('cable tap: the hit path does not start a pan (it is in the pan exclusion list)', () => {
+  const layer = readFileSync(join(here, '../components/ConnectionLayer.tsx'), 'utf8');
+  const view = readFileSync(join(here, '../TopologyView.tsx'), 'utf8');
+  assert.match(layer, /className="edge-hit"/);
+  assert.match(view, /closest\('[^']*\.edge-hit[^']*'\)\) return;/);
+});
+
+test('CSS: many jacks wrap inside the rear panel instead of running out of the card', () => {
+  const rule = /\.rc-jacks \{([^}]*)\}/.exec(CSS)[1];
+  assert.match(rule, /flex-wrap: wrap/);
+  assert.match(rule, /min-width: 0/);
+});
+
+test('CSS: the card layer lets the pointer through to the cables, cards still take it', () => {
+  assert.match(CSS, /\.topo-layout \{ pointer-events: none; \}/);
+  assert.match(CSS, /\.topo-layout \* \{ pointer-events: auto; \}/);
+  assert.match(CSS, /\.topo-layout :is\([^)]*\.topo-col-ap[^)]*\) \{\s*pointer-events: none;/);
 });
