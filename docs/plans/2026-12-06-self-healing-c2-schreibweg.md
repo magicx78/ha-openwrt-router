@@ -6,7 +6,8 @@
 ## Status
 
 - **Stand:** 2026-12-06 · **Phase:** freigegeben (Nutzer, 2026-12-06), in Umsetzung · Welle 1
-  in Release 1.59.0
+  in Release 1.59.0, C2-F in 1.59.1, C2-D1/D2/E und Riegel (#131, #133, #134, #135) in 1.59.2
+  mit Riegel AUS
 - **Freigabe:** Der Master hat dem Nutzer die Frage „Gibst du den C2-Plan mit den fünf
   Empfehlungen frei?“ vorgelegt. Antwort des Nutzers wörtlich am 2026-12-06: „Ja, so freigeben“.
   Damit sind E1–E5 nach der jeweiligen Empfehlung entschieden (Abschnitt „Entscheidungen E1–E5“).
@@ -18,7 +19,7 @@
 - **Erledigt (gemergt, Release 1.59.1):** C2-F (#129): eigener Audit-Modulname
   `self_healing_manual` (K1-7), Ringe 1200 bzw. 500 + 800, Security-Veto ab `warning` (K1-6,
   aus C2-C hierher verschoben). K1-4 nicht umgesetzt, wandert nach C2-H.
-- **Erledigt (gemergt, nach 1.59.1):** C2-D1 auf `feature/self-healing-c2-d1` (PR #131). Darin:
+- **Erledigt (gemergt, Release 1.59.2):** C2-D1 auf `feature/self-healing-c2-d1` (PR #131). Darin:
   - P2-2 aus dem Review von #125 gelöst: Bei `in_maintenance`, `breaker_open` und
     `concurrent_repair` gilt der strengere Wert aus Engine und Quelle (`heal_engine._stricter`).
   - `heal_executor.py` ist der einzige Ort, der `restart_service_typed` aufruft. Das prüft ein
@@ -65,7 +66,7 @@
     `approve` mit der Route, und die Bestätigung festhalten.
   - P3-6: `write_seq` im Ticket.
   - P3-8: `set_mode` nur für geladene Router.
-- **Erledigt (gemergt, nach 1.59.1):** C2-D2 auf `feature/self-healing-c2-d2` (PR #133). Darin:
+- **Erledigt (gemergt, Release 1.59.2):** C2-D2 auf `feature/self-healing-c2-d2` (PR #133). Darin:
   - **Nachprüfung:** VERIFYING wird auf dem Engine-Takt (300 s) mit `heal_verify` beurteilt,
     frühestens nach 600 s, spätestens bis 3600 s (+480 s bei später Klärung). Weil der Takt
     das Fensterende nicht trifft, plant die Engine dann zwei Prüfungen (60 s vor und 30 s nach
@@ -95,7 +96,7 @@
   - Test der Produktiv-Quelle `MemoryExecutionSource` mit dem echten Playbook
     `dns_recovery` (`tests/test_heal_c2_facts.py`).
 - **Auslieferungs-Riegel (C2-Riegel):** Branch `feature/self-healing-c2-release-gate` (PR
-  folgt). `heal_engine.WRITE_PATH_RELEASED: Final = False` ist eine Code-Konstante, keine
+  #135, gemergt, Release 1.59.2 mit Riegel AUS). `heal_engine.WRITE_PATH_RELEASED: Final = False` ist eine Code-Konstante, keine
   Option, und keine Route und kein Nutzer kann sie zur Laufzeit umlegen. Solange sie aus ist:
   - Jede schreibende Route lehnt jeden Aufruf mit 403 `write_path_not_released` ab, bevor
     Body, Rechte oder Audit angefasst werden.
@@ -113,7 +114,7 @@
       Das trifft nur Entwicklerinstallationen, weil #134 nie ausgeliefert wurde.
     - Der Executor prüft den Riegel nicht selbst. Heute sperrt das Gatter, das ihm übergeben
       wird.
-- **Erledigt (gemergt, nach 1.59.1):** C2-E auf `feature/self-healing-c2-e` (PR #134). Darin:
+- **Erledigt (gemergt, Release 1.59.2):** C2-E auf `feature/self-healing-c2-e` (PR #134). Darin:
   - **Schreibrouten nur für Admins** unter `/api/openwrt_router/self_healing/`: `POST settings`
     (`router_id`, `mode` observe|approval; E1: Standard bleibt Observe), `POST
     actions/{id}/preflight|approve|reject|cancel|escalate`, `POST holds/release`. Prüffolge:
@@ -162,8 +163,8 @@
   sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** Riegel prüfen und mergen (Master), damit `main` releasebar bleibt;
-  danach C2-G (Tab). Den Riegel öffnet erst die Hardware-Abnahme mit dem Nutzer.
+- **Nächster Schritt:** C2-G (Tab). Der Riegel ist gemergt und in Release 1.59.2 aus; ihn
+  öffnet erst die Hardware-Abnahme mit dem Nutzer.
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);

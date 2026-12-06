@@ -105,6 +105,15 @@ The **Internet** node takes the colour of the Internet latency Home Assistant me
 
 ### Router-to-router wiring (LLDP)
 
+**One uplink per router (since 1.59.2).** Ranking: LLDP, cable via DHCP/ARP, seen as a Wi-Fi
+client by the parent, derived from the router's own mesh/STA interface, subnet guess. Only a
+proven direction (WAN/uplink port side, reachability from the gateway, hop depth, switch
+FDB) makes an uplink; an LLDP link without one is shown as "↔ Richtung unbekannt" in the
+wiring view and never displaces a proven uplink. An edge that would close a loop is dropped,
+an edge never names a port the device does not have, and an LLDP port ID in MAC form is
+replaced by the port description. Socket link state follows the port carrier, so empty
+sockets stay dark.
+
 Which AP hangs on which router — and on which physical port — is read from
 **LLDP** when the routers run `lldpd`. LLDP reports real link-layer neighbours
 plus the local and remote port, so the panel no longer has to infer the

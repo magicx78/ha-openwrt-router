@@ -4,6 +4,97 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.2] - 2026-12-06
+
+### Fixed
+
+- **Topologie: falsche Uplinks, ein Kreis und ein erfundener WAN-Port.** An der echten
+  Instanz (1.59.1) zeigte das Panel:
+  - einen per Kabel am Gateway-Port LAN2 angeschlossenen AP (aP4) als „WiFi Mesh“ bzw.
+    „WLAN Repeater“;
+  - in der Verkabelung aP6 → aP4 und aP4 → aP6, also einen Kreis zwischen den beiden
+    Mesh-Partnern;
+  - einen FRITZ!Repeater 3000 (aP5, hat keinen WAN-Port) als „Gateway LAN1 → aP5 WAN“, obwohl
+    LLDP ihn an LAN2 von aPclient1 meldet.
+
+  **Ursachen:** lldpd auf aPclient1 sendet als Port-ID seine MAC und „lan2“ nur in der
+  Port-Beschreibung; ohne belegte Richtung wurde das LLDP-Paar nach Router-ID sortiert, aP5
+  galt nicht als angebunden, und die ARP-Kante des Gateways setzte fest „wan“ als AP-Port.
+  Über das 802.11s-Mesh führt jeder Router den anderen als WLAN-Client, daraus entstanden
+  Uplinks in beide Richtungen. Das Panel nahm bei mehreren Uplinks die zuletzt gelesene Kante.
+
+  **Jetzt hat jeder Router genau einen Uplink**, in dieser Rangfolge: LLDP, Kabel per
+  DHCP/ARP, vom Eltern-Router als WLAN-Client gesehen, aus der eigenen Mesh-/STA-Schnittstelle
+  abgeleitet, Subnetz-Vermutung. Nur eine belegte Richtung (WAN-/Uplink-Port, Erreichbarkeit
+  vom Gateway, Hop-Tiefe, Switch-FDB) macht einen Uplink; eine LLDP-Verbindung ohne Beleg
+  steht in der Verkabelung als „↔ Richtung unbekannt“ und verdrängt keinen belegten Uplink.
+  Eine Kante, die einen Kreis schließen würde, entfällt; eine Kante nennt nie einen Port, den
+  das Gerät nicht hat; eine LLDP-Port-ID in MAC-Form wird durch die Port-Beschreibung ersetzt.
+  Backend und Panel nutzen dieselbe Rangfolge.
+- **Topologie: Leere Buchsen leuchteten grün („Link: Up“).** netifd hält eine leere DSA-Buchse
+  „up“; die Anzeige folgt jetzt dem Carrier der Buchse aus derselben `network.device`-Abfrage
+  (kein neuer Router-Aufruf). Leere Buchsen bleiben dunkel.
+- **Topologie: AP-Karten zeigten bei der Uptime immer „—“.** Die Uptime der APs kommt jetzt
+  auf der Karte an.
+- **Geräte-Tab: „-60 dBm“ bei Kabel-APs.** Der Platzhalter für das Signal entfällt.
+
+### Changed
+
+- **Topologie, kleinere Korrekturen:**
+  - Der Filter „Warnungen“ zeigt APs mit offenen Hinweisen.
+  - Deutsche Texte auf der Router-Karte („Verbindung“, „Tempo“, „Topologie“), Signalqualität
+    „sehr gut/gut/mäßig/schlecht“.
+  - Der Topologie-Knopf zoomt nur so weit, wie die Karte in die Ansicht passt (am Handy lief
+    sie über den Bildschirm hinaus).
+  - Die Router-Karte ist per Tastatur fokussierbar und öffnet mit Enter die Details;
+    `aria-pressed` an den Overlay- und Filter-Schaltern; Status im AP-Detail mit Text;
+    Touch-Ziele der Tab-Leiste mindestens 44 px.
+  - Zeitachse des CPU-Verlaufs nicht mehr abgeschnitten, Uhrzeit in der Zeitreise ohne
+    Leerzeichen („08:27:30“).
+  - Switch-Kopf nennt den erkannten Uplink-Port statt „Anschluss unbekannt“; „Richtung
+    Gateway“ steht nicht mehr doppelt.
+  - Traffic-Block ohne `lo` und WLAN-Schnittstellen.
+  - Die Suche hebt Treffer in der Topologie hervor.
+- **Self-Healing: Ausführungsweg vorbereitet, in diesem Release gesperrt. Self-Healing ändert
+  weiter nichts an einem Router.**
+  - Im Code vollständig gebaut ist der Weg für einen von einem Administrator freigegebenen
+    Neustart von dnsmasq (nur dieser Dienst, nur ein Aufruf je Freigabe, nie SSH, nie eine
+    Wiederholung): Ausführung über das neue Modul `heal_executor.py` (C2-D1), Nachprüfung
+    nach dem Aufruf, bei der „unbekannt“ nie als Erfolg zählt (C2-D2), und schreibende
+    Admin-Routen für Modus, Vorabprüfung, Freigabe, Ablehnen, Abbrechen, Eskalieren und
+    Hold-Freigabe, nur für Administratoren in der Browser-Sitzung, nicht mit Long-Lived-Token
+    (C2-E).
+  - **Der Auslieferungs-Riegel `heal_engine.WRITE_PATH_RELEASED` ist in 1.59.2 aus**
+    (Code-Konstante, keine Option; der Test
+    `tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default` hält den Standard
+    fest). Damit lehnt jede schreibende Route jeden Aufruf mit 403 `write_path_not_released`
+    ab, kein Router kann auf „Freigabe“ gestellt werden, und die Prüfung direkt vor einem
+    Router-Aufruf sperrt ebenfalls. Lesende Routen, Beobachten, Entitäten und Speicher sind
+    unverändert; jeder Router bleibt bei „Beobachten“.
+  - Geöffnet wird der Riegel erst nach einer Abnahme an echter Hardware und nur mit
+    ausdrücklicher Freigabe des Nutzers.
+  - Deutsche Texte für die neuen Gründe im Self-Healing-Tab.
+
+### Hinweise
+
+- Bundle neu gebaut, `_PANEL_VERSION` `20261206-uplinks2`. Keine neuen ubus- oder
+  SSH-Aufrufe im Poll; unique_ids unverändert.
+- **Bekannte Grenzen:**
+  - Lesende Self-Healing-Antworten melden weiter `write_path: true`, und `plans` nennt den
+    Riegel nicht als Sperrgrund; der Tab zeigt dazu teils veraltete Texte (C2-G).
+  - Zwei Mesh-Router, die nur übers Mesh angebunden sind und sich gegenseitig sehen: einer
+    bekommt keinen Eltern-Router (kein Kreis, aber auch keine Vermutung).
+  - swconfig-Geräte zeigen weiter nur `eth0` als Buchse.
+- **Offen aus der UI-Prüfung** (siehe `TODO.md`): Der Restore-Dialog des Configuration
+  Managers löst beim Öffnen einen Serverlauf aus; der Zeitplan „Täglich ab 03:30“ ist gegen
+  die tatsächlichen Läufe zu prüfen; das Security Center zeigt rohe Indizien und die
+  Router-Kennung statt des Namens; das Panel fragt den Snapshot beim Laden mehrfach ab
+  (an der Instanz nicht nachgestellt); veraltete Self-Healing-Texte im Tab.
+- **Nicht geprüft:** an der echten Instanz bis zum Update (Uplinks, leere Buchsen,
+  AP-Uptime, Geräte-Tab), am echten Handy, an echten Routern. Der Self-Healing-Ausführungsweg
+  ist nur mit Tests geprüft, mit geöffnetem Riegel ausschließlich in Testumgebungen. Geprüft
+  mit Tests und im Vite-Dev-Server mit Mock-Daten bei 375, 430, 976 und 1280 px.
+
 ## [1.59.1] - 2026-12-06
 
 ### Fixed

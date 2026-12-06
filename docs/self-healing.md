@@ -1,4 +1,23 @@
-# Self-Healing (Phase 7, Stand 1.59.1: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1, L2 und aus dem Schreibweg C2-A, C2-B, C2-C, C2-F gebaut; Ausführung folgt mit C2-D1/D2)
+# Self-Healing (Phase 7, Stand 1.59.2: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1, L2 und aus dem Schreibweg C2-A bis C2-F gebaut; Schreibweg durch den Auslieferungs-Riegel gesperrt)
+
+> **Stand 1.59.2 (C2-D1, C2-D2, C2-E, Riegel):** Der Schreibweg für einen vom Administrator
+> freigegebenen dnsmasq-Neustart ist im Code vollständig: `heal_executor.py` ist der einzige
+> Aufrufer von `api.restart_service_typed` (C2-D1), die Engine prüft danach mit `heal_verify`
+> und schreibt den Endzustand dauerhaft (C2-D2), und `heal_views.py` hat die schreibenden
+> Admin-Routen unter `/api/openwrt_router/self_healing/` (`POST settings`,
+> `actions/{id}/preflight|approve|reject|cancel|escalate`, `holds/release`; C2-E).
+> **In 1.59.2 ist er nicht erreichbar:** Der Auslieferungs-Riegel
+> `heal_engine.WRITE_PATH_RELEASED: Final = False` (Code-Konstante, keine Option; Standard
+> festgehalten in `tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default`)
+> lässt jede schreibende Route mit 403 `write_path_not_released` ablehnen, bevor Rechte, Body
+> oder Audit geprüft werden; jeder Engine-Einstieg und die Prüfung direkt vor dem
+> Router-Aufruf (`_call_gate`) lehnen ebenfalls ab. Kein Router kann auf „Freigabe“ gestellt
+> werden, Self-Healing ändert nichts an einem Router. Geöffnet wird der Riegel erst nach der
+> Hardware-Abnahme und nur mit ausdrücklicher Freigabe des Nutzers. Einzelheiten stehen im
+> Status-Kopf von `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`; die Abschnitte
+> unten werden mit C2-H nachgezogen.
+
+> **Stand 1.59.1 (C2-F):** Knopf- und Schalterdrücke schreibt `heal_guard` als
 
 > **Stand 1.59.1 (C2-F):** Knopf- und Schalterdrücke schreibt `heal_guard` als
 > `self_healing_manual.action` unter dem eigenen Modul `self_healing_manual` (K1-7); die
