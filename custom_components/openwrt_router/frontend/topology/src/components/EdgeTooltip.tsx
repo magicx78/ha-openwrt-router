@@ -8,7 +8,7 @@ import { EdgeLayout, TopologyData } from '../types';
 import { formatBitRate } from '../utils/format';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 import { uplinkTrafficRows } from '../enterprise/traffic/trafficTopology';
-import { PROVENANCE_TEXT, conflictText, switchPortText } from '../switch/switchModel';
+import { PROVENANCE_TEXT, conflictText, switchPortText, uplinkProvenanceText } from '../switch/switchModel';
 
 interface Props {
   edgeId: string;
@@ -124,7 +124,7 @@ export function EdgeTooltip({ edgeId, x, y, edges, data }: Props) {
     const ap = data.accessPoints.find(a => a.id === edge.targetId);
     const provenance = edge.provenance ?? 'inferred';
     title    = ap?.name ?? sw?.label ?? 'Switch';
-    badge    = `Switch · ${PROVENANCE_TEXT[provenance]}`;
+    badge    = `Switch · ${!ap && sw?.uplink ? uplinkProvenanceText(sw.uplink) : PROVENANCE_TEXT[provenance]}`;
     badgeMod = `switch-${provenance}`;
     if (ap) {
       if (sw) rows.push({ label: 'Switch', value: sw.label });

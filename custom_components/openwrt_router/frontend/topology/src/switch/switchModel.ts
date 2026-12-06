@@ -400,6 +400,15 @@ const portUpper = (name: string): string => name.toUpperCase();
 
 export const UPLINK_UNKNOWN = 'Anschluss unbekannt';
 
+/** 1.59.3: gateway port derived from both MAC tables (devices behind the switch). */
+export const DERIVED_METHOD = 'switch_fdb_devices';
+export const DERIVED_TEXT = 'abgeleitet';
+
+/** Provenance word of a switch uplink; a gateway port from both MAC tables is "abgeleitet", not "vermutet". */
+export function uplinkProvenanceText(u: Pick<SwitchUplink, 'provenance' | 'detectionMethod'>): string {
+  return u.provenance === 'inferred' && u.detectionMethod === DERIVED_METHOD ? DERIVED_TEXT : PROVENANCE_TEXT[u.provenance];
+}
+
 /** One line under the switch name: where it hangs and how that is known. */
 export function uplinkSummary(sw: SwitchNode): string {
   const u = sw.uplink;
@@ -411,7 +420,7 @@ export function uplinkSummary(sw: SwitchNode): string {
     const how = up.uplink === true || u?.switchPortProvenance === 'observed' ? ' (gemessen)' : '';
     return `Uplink an Switch-Port ${portNumber(up)}${how} · Gateway-Port unbekannt`;
   }
-  const parts = [`hinter ${portUpper(u.gatewayPort)}`, PROVENANCE_TEXT[u.provenance]];
+  const parts = [`hinter ${portUpper(u.gatewayPort)}`, uplinkProvenanceText(u)];
   if (u.switchPort != null) {
     // 1.57.0: a switch port taken from the MAC table says so.
     const how = u.switchPortProvenance === 'observed' ? ' (gemessen)' : '';
@@ -443,6 +452,9 @@ export function conflictText(c: SwitchConflict): string {
       return `Eingetragen Port ${n(c.configured)}, laut MAC-Tabelle hinter Port ${n(c.observed)}`;
     case 'fdb_seen_at_uplink':
       return `Laut MAC-Tabelle steht der Router am Uplink-Port ${n(c.uplink)}, also vor dem Switch`;
+    // 1.59.3: the owner's entry and the port derived from both MAC tables differ
+    case 'derived_gateway_port_differs':
+      return `Gateway-Port eingetragen ${n(c.configured)}, laut MAC-Tabellen ${n(c.derived)}`;
     default:
       return `Widerspruch: ${c.reason}`;
   }
@@ -460,6 +472,15 @@ export function hintText(h: SwitchConflict, routerName: (id: string) => string =
         ? `${who} an mehreren Ports gesehen (${list(h.if_indexes)}): nicht zugeordnet`
         : `${who} an zwei Switches gesehen: nicht zugeordnet`;
     }
+    // 1.59.3: why the switch has no line to the gateway
+    case 'gateway_port_unknown': {
+      const found = typeof h.mac_count === 'number' && h.mac_count > 0
+        ? `nur ${h.mac_count} Gerät hinter dem Switch am Gateway gefunden, zu wenig als Beleg`
+        : 'weder der Switch noch Geräte dahinter stehen in den Tabellen des Gateways';
+      return `Gateway-Port unbekannt: ${found}. Keine Linie; Port in den Switch-Optionen eintragen`;
+    }
+    case 'gateway_port_ambiguous':
+      return `Geräte hinter dem Switch stehen am Gateway an mehreren Ports (${Array.isArray(h.gateway_ports) ? h.gateway_ports.map((p) => String(p).toUpperCase()).join(', ') : '?'}): Gateway-Port unklar, keine Linie`;
     case 'shared_port': {
       const who = Array.isArray(h.routers) ? h.routers.map((r) => routerName(String(r))).join(', ') : '?';
       return `Mehrere Router hinter Port ${typeof h.if_index === 'number' ? h.if_index : '?'} (${who}), keiner eindeutig zuerst: nicht zugeordnet`;

@@ -180,9 +180,12 @@ zum Switch und vom Switch trägt ihre Herkunft:
 | gemessen (`observed`) | durchgezogen | Die Adresstabelle des Gateways zeigt die Switch-MAC eindeutig an einem Gateway-Port. |
 | eingetragen (`configured`) | durchgezogen mit „eingetragen“ | Deine Angabe unter „Port-Belegung“. |
 | vermutet (`inferred`) | gestrichelt mit „?“ | Ein AP hängt hinter dem Gateway-Port des Switches, aber ohne eingetragenen Switch-Port. |
+| abgeleitet (`inferred`, ab 1.59.3) | gestrichelt mit „?“ | Nur Gateway → Switch: Der Switch selbst steht nicht in den Tabellen des Gateways, aber mindestens zwei Geräte, die der Switch an anderen Ports als seinem Uplink lernt, stehen am Gateway alle an demselben Port. Dahinter wird nichts umgehängt. |
 | Widerspruch (`conflict`) | „!“ an der Linie | Port aus, andere Geschwindigkeit, anderer Gateway-Port oder anderer Uplink des Routers. Deine Angabe bleibt stehen und wird nur markiert. |
 
-Ohne Beleg gibt es keine Linie, der Anschluss bleibt „unbekannt“. Der Switch erscheint nicht
+Ohne Beleg gibt es keine Linie, der Anschluss bleibt „unbekannt“. Mit MAC-Tabelle nennt die
+Switch-Karte dann den Grund (Gateway-Port unbekannt oder unklar) und dass der Port unter
+„Port-Belegung“ eingetragen werden kann. Der Switch erscheint nicht
 mehr als Client des Gateways.
 
 Im Panel ist der Switch eine Karte mit Name, Modell, Adresse, „x/24 Link“ (oder „nicht

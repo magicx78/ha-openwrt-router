@@ -22,6 +22,14 @@ uplink port, the routers directly behind a port (``observed``, method
 ``switch_fdb``) and the known end devices per port are measured; the
 owner's entry keeps precedence and every contradiction is a conflict.
 Without ``fdb`` the output is exactly the one of 1.56.0.
+
+1.59.3: a switch that never talks to the gateway itself (its MAC and IP
+absent from the gateway's tables) still gets its gateway edge when both MAC
+tables agree: the end devices the switch learns on its non-uplink ports all
+stand on one gateway port. That edge is ``inferred`` (method
+``switch_fdb_devices``) and moves nothing behind the switch; the owner's entry
+keeps precedence. Without such agreement there is no edge, and the switch
+node says why (hint ``gateway_port_unknown`` / ``gateway_port_ambiguous``).
 """
 
 from __future__ import annotations
@@ -52,6 +60,8 @@ METHOD_MANUAL = "manual"
 METHOD_GATEWAY_PORT_SHARED = "gateway_port_shared"
 METHOD_LLDP_VIA_SWITCH = "lldp_via_switch"
 METHOD_SWITCH_FDB = "switch_fdb"  # 1.57.0: the switch's own MAC table
+# 1.59.3: gateway port derived from both MAC tables (devices behind the switch)
+METHOD_SWITCH_FDB_DEVICES = "switch_fdb_devices"
 
 CONFLICT_PORT_DOWN = "port_down_router_online"
 CONFLICT_SPEED = "speed_mismatch"
@@ -65,6 +75,14 @@ CONFLICT_FDB_AT_UPLINK = "fdb_seen_at_uplink"
 HINT_UPLINK_AMBIGUOUS = "uplink_ambiguous"
 HINT_ROUTER_AMBIGUOUS = "router_ambiguous"
 HINT_SHARED_PORT = "shared_port"
+# 1.59.3: why a switch has no gateway edge, and a derived port the owner's
+# entry contradicts
+HINT_GATEWAY_PORT_UNKNOWN = "gateway_port_unknown"
+HINT_GATEWAY_PORT_AMBIGUOUS = "gateway_port_ambiguous"
+CONFLICT_DERIVED_GATEWAY_PORT = "derived_gateway_port_differs"
+# 1.59.3: at least this many devices behind the switch must name one gateway
+# port before it counts (a single stale FDB entry is no evidence)
+MIN_DERIVED_MACS = 2
 # 1.57.2: at most this many named end devices per switch port in the snapshot
 MAX_PORT_DEVICES = 64
 
@@ -390,6 +408,21 @@ def _router_port_speed(router: Mapping[str, Any], port: str | None) -> int | Non
 
 def _is_online(router: Mapping[str, Any]) -> bool:
     return _attrs(router).get("node_status") == "online"
+
+
+def _no_anchor_hint(meas: _Measured, derived: _Derived | None) -> dict[str, Any]:
+    """Why a switch with a MAC table has no gateway edge (1.59.3)."""
+    if derived is not None and len(derived.ports) > 1:
+        return {
+            "reason": HINT_GATEWAY_PORT_AMBIGUOUS,
+            "gateway_ports": list(derived.ports),
+            "uplink": meas.uplink,
+        }
+    return {
+        "reason": HINT_GATEWAY_PORT_UNKNOWN,
+        "uplink": meas.uplink,
+        "mac_count": derived.mac_count if derived is not None else 0,
+    }
 
 
 def _sorted_conflicts(conflicts: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
@@ -850,16 +883,6 @@ def build_switch_topology(
             if isinstance(dst, str) and dst in routers:
                 uplinks.setdefault(dst, []).append(edge)
 
-    # 1. Anchor of every switch on the gateway.
-    anchors: dict[str, _Anchor | None] = {}
-    for sw in parsed:
-        anchors[sw.entry_id] = _anchor(sw, gw, routers, fdb, trunk, router_id_macs)
-    port_claims: dict[str, int] = {}
-    for claim in anchors.values():
-        key = _port_key(claim.gateway_port) if claim is not None else None
-        if key:
-            port_claims[key] = port_claims.get(key, 0) + 1
-
     removed_nodes: set[str] = set()
     removed_edges: set[str] = set()
     new_nodes: dict[str, dict[str, Any]] = {}
@@ -877,6 +900,30 @@ def build_switch_topology(
     )
     measured_anywhere = {rid for m in measured.values() for rid in m.edges}
 
+    # 1. Anchor of every switch on the gateway (1.59.3: after the MAC tables,
+    # which may derive the gateway port from the devices behind the switch).
+    gateway_macs = (
+        _router_mac_sets(routers, router_macs).get(gw, frozenset())
+        if gw is not None
+        else frozenset()
+    )
+    derived: dict[str, _Derived | None] = {
+        sw.entry_id: _derive_gateway_port(
+            sw, measured.get(sw.entry_id), fdb, gateway_macs
+        )
+        for sw in parsed
+    }
+    anchors: dict[str, _Anchor | None] = {}
+    for sw in parsed:
+        anchors[sw.entry_id] = _anchor(
+            sw, gw, routers, fdb, trunk, router_id_macs, derived[sw.entry_id]
+        )
+    port_claims: dict[str, int] = {}
+    for claim in anchors.values():
+        key = _port_key(claim.gateway_port) if claim is not None else None
+        if key:
+            port_claims[key] = port_claims.get(key, 0) + 1
+
     for sw in parsed:
         anchor = anchors[sw.entry_id]
         meas = measured.get(sw.entry_id)
@@ -891,7 +938,15 @@ def build_switch_topology(
             else:
                 meas.hints.append(meas.uplink_conflict)
         anchor_port = anchor.gateway_port if anchor else None
-        sole_anchor = port_claims.get(_port_key(anchor_port) or "", 0) == 1
+        # A derived anchor (1.59.3) draws the gateway edge only: nothing on
+        # that gateway port is moved behind the switch on its strength.
+        sole_anchor = (
+            port_claims.get(_port_key(anchor_port) or "", 0) == 1
+            and anchor is not None
+            and anchor.provenance != PROVENANCE_INFERRED
+        )
+        if anchor is None and meas is not None:
+            meas.hints.append(_no_anchor_hint(meas, derived[sw.entry_id]))
         if anchor is not None and gw is not None:
             gw_edge = _edge(
                 f"{gw}--switch--{sw.node_id}",
@@ -906,6 +961,11 @@ def build_switch_topology(
             )
             if meas is not None:
                 gw_edge["attributes"]["switch_port_provenance"] = meas.uplink_provenance
+            if anchor.method == METHOD_SWITCH_FDB_DEVICES and derived[sw.entry_id]:
+                # how many devices behind the switch name this gateway port
+                gw_edge["attributes"]["evidence_mac_count"] = derived[
+                    sw.entry_id
+                ].mac_count
             new_edges[gw_edge["id"]] = gw_edge
 
         behind: dict[str, tuple[str, Mapping[str, Any] | None]] = {}
@@ -1107,6 +1167,46 @@ def _parse_fdb(raw: Any) -> dict[str, str]:
     return fdb
 
 
+@dataclass(frozen=True)
+class _Derived:
+    """Gateway port of a switch from both MAC tables (1.59.3)."""
+
+    port: str | None  # None: no agreement
+    mac_count: int  # devices behind the switch found on the gateway
+    ports: tuple[str, ...]  # every gateway port they stand on
+
+
+def _derive_gateway_port(
+    sw: _Switch,
+    meas: _Measured | None,
+    fdb: Mapping[str, str],
+    gateway_macs: frozenset[str],
+) -> _Derived | None:
+    """Gateway port the devices behind the switch's non-uplink ports stand on.
+
+    Needs a valid switch MAC table with a known uplink port: a MAC the switch
+    learns on another port is behind the switch, so wherever the gateway's
+    FDB places it is the gateway port facing the switch. Only an agreement of
+    at least ``MIN_DERIVED_MACS`` devices on a single gateway port counts;
+    the gateway's own MACs say nothing. None: nothing to compare.
+    """
+    if sw.fdb is None or meas is None or meas.uplink is None:
+        return None
+    ports: dict[str, str] = {}
+    count = 0
+    for mac, idx in sorted(sw.fdb.items()):
+        if idx in meas.uplink_ports or mac in gateway_macs or mac in sw.macs:
+            continue
+        gw_port = fdb.get(mac)
+        if gw_port is None:
+            continue
+        count += 1
+        ports.setdefault(gw_port.casefold(), gw_port)
+    names = tuple(ports[k] for k in sorted(ports))
+    port = names[0] if len(names) == 1 and count >= MIN_DERIVED_MACS else None
+    return _Derived(port, count, names)
+
+
 def _anchor(
     sw: _Switch,
     gw: str | None,
@@ -1114,13 +1214,20 @@ def _anchor(
     fdb: Mapping[str, str],
     trunk: Mapping[str, str],
     router_macs: frozenset[str],
+    derived: _Derived | None = None,
 ) -> _Anchor | None:
-    """Gateway -> switch link: observed, configured, or None (no edge)."""
+    """Gateway -> switch link: observed, configured, derived or None (no edge).
+
+    Order: the switch itself in the gateway's tables (observed), the owner's
+    entry (configured), then the gateway port both MAC tables agree on for
+    the devices behind the switch (inferred, 1.59.3).
+    """
     if gw is None:
         return None
     observed, method = _observations(sw, fdb, trunk, router_macs)
     gw_switch_port = sw.port_map.get(gw)
     owner_port = sw.gateway_port
+    derived_port = derived.port if derived is not None else None
     conflicts: list[dict[str, Any]] = []
     port: str | None
     if len(observed) == 1:
@@ -1134,6 +1241,22 @@ def _anchor(
             and bool(observed)  # here: none, or several ports
             and not any(_same_port(owner_port, o) for o in observed)
         )
+        if (
+            not observed
+            and owner_port is not None
+            and derived_port is not None
+            and not _same_port(owner_port, derived_port)
+        ):
+            conflicts.append(
+                {
+                    "reason": CONFLICT_DERIVED_GATEWAY_PORT,
+                    "derived": derived_port,
+                    "configured": owner_port,
+                }
+            )
+    elif not observed and derived_port is not None:
+        port, method = derived_port, METHOD_SWITCH_FDB_DEVICES
+        provenance, differs = PROVENANCE_INFERRED, False
     else:
         return None
     if differs:
