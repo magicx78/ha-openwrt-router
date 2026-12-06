@@ -479,6 +479,11 @@ export function hintText(h: SwitchConflict, routerName: (id: string) => string =
         : 'weder der Switch noch Geräte dahinter stehen in den Tabellen des Gateways';
       return `Gateway-Port unbekannt: ${found}. Keine Linie; Port in den Switch-Optionen eintragen`;
     }
+    case 'gateway_not_direct': {
+      const via = h.via === 'router' ? 'einem Router' : h.via === 'switch' ? 'einem anderen Switch' : 'einem anderen Gerät';
+      const where = typeof h.gateway_port === 'string' ? ` an ${h.gateway_port.toUpperCase()}` : '';
+      return `Der Switch hängt hinter ${via}${where}, nicht direkt am Gateway: keine Linie zum Gateway`;
+    }
     case 'gateway_port_ambiguous':
       return `Geräte hinter dem Switch stehen am Gateway an mehreren Ports (${Array.isArray(h.gateway_ports) ? h.gateway_ports.map((p) => String(p).toUpperCase()).join(', ') : '?'}): Gateway-Port unklar, keine Linie`;
     case 'shared_port': {

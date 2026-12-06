@@ -173,3 +173,99 @@ def test_result_does_not_depend_on_table_order() -> None:
     sw["fdb"] = dict(reversed(list(sw["fdb"].items())))
     result = ts.build_switch_topology(case.nodes(), case.edges(), **kw)
     assert result == run()
+
+
+# --- review 1.59.3: cascades, a router between, ambiguous observation ---------------
+
+SW2_MAC = "02:5a:00:00:00:02"
+SID2 = "switch:managed:sw2"
+DEV2 = ("02:00:00:00:d2:01", "02:00:00:00:d2:02")
+EXTRA = "aa:00:00:00:07:01"
+
+
+def _second_switch() -> dict[str, Any]:
+    """A switch behind port 5 of the first one, its devices on ports 3/4."""
+    item = case.switch_item()
+    snap = item["snapshot"]
+    snap["entry_id"], snap["host"] = "sw2", "192.0.2.11"
+    snap["device"] = {**snap["device"], "bridge_mac": SW2_MAC}
+    item["fdb"] = {
+        **{m: 1 for m in (case.GW, case.GW_LAN, *case.ROUTERS[1:])},
+        DEV2[0]: 3,
+        DEV2[1]: 4,
+    }
+    return item
+
+
+def _cascade(extra_router: bool = True) -> Any:
+    kw = case.kwargs()
+    first = kw["switches"][0]
+    first["fdb"] |= {SW2_MAC: 5, DEV2[0]: 5, DEV2[1]: 5}
+    kw["switches"].append(_second_switch())
+    kw["gateway_fdb"] |= {case.SW_MAC: "lan3", DEV2[0]: "lan3", DEV2[1]: "lan3"}
+    nodes, edges = case.nodes(), case.edges()
+    if extra_router:
+        nodes.append(case.router(EXTRA, "ap", {"wan": 1000}))
+        edges.append(
+            case._edge(
+                case.GW,
+                EXTRA,
+                "lan_uplink",
+                {"link_type": "lan", "detection_method": "arp_port"}
+                | {"gateway_port": "lan3", "ap_port": "wan"},
+            )
+        )
+    return ts.build_switch_topology(nodes, edges, **kw)
+
+
+def test_cascade_second_switch_gets_no_direct_gateway_edge() -> None:
+    result = _cascade()
+    ids = by_id(result.edges)
+    assert ids[GW_EDGE]["attributes"]["provenance"] == "observed"
+    assert f"{case.GW}--switch--{SID2}" not in ids
+    hints = by_id(result.nodes)[SID2]["attributes"]["hints"]
+    assert hints == [
+        {
+            "reason": "gateway_not_direct",
+            "via": "switch",
+            "gateway_port": "lan3",
+            "uplink": 1,
+        }
+    ]
+
+
+def test_derived_switch_does_not_take_the_seen_switchs_port() -> None:
+    """The switch seen on lan3 still takes the router the gateway puts there."""
+    ids = by_id(_cascade().edges)
+    assert f"{case.SID}--trunk--{EXTRA}" in ids
+    assert f"{case.GW}--uplink--{EXTRA}" not in ids
+
+
+def test_switch_behind_a_router_is_not_hung_on_the_gateway() -> None:
+    """Devices on gateway lan1, where AP_C (at the switch's uplink) stands too."""
+    fdb = case.gateway_fdb() | dict.fromkeys(case.DEVICES, "lan1")
+    result = run_with(fdb=fdb)
+    assert GW_EDGE not in by_id(result.edges)
+    assert sw_attrs(result)["hints"] == [
+        {
+            "reason": "gateway_not_direct",
+            "via": "router",
+            "gateway_port": "lan1",
+            "uplink": case.SWITCH_UPLINK,
+        }
+    ]
+
+
+def test_switch_seen_on_two_ports_names_those_ports() -> None:
+    kw = case.kwargs()
+    kw["gateway_fdb"] |= {case.SW_MAC: "lan1"}
+    kw["gateway_trunk_map"] |= {case.SW_HOST: "lan3"}
+    result = ts.build_switch_topology(case.nodes(), case.edges(), **kw)
+    assert GW_EDGE not in by_id(result.edges)
+    assert sw_attrs(result)["hints"] == [
+        {
+            "reason": "gateway_port_ambiguous",
+            "gateway_ports": ["lan1", "lan3"],
+            "uplink": case.SWITCH_UPLINK,
+        }
+    ]
