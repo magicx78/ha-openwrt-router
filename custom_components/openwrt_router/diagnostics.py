@@ -687,6 +687,7 @@ def _self_healing_summary(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
             async_get_self_healing,
             count_by_state,
             self_healing_enabled,
+            write_path_released,
         )
         from .heal_model import FLEET_HOLD_KEY, HealMode
         from .heal_store import (
@@ -726,7 +727,10 @@ def _self_healing_summary(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
                 "enabled": True,
                 "running": True,
                 "release_mode": "observe_only",
-                "write_path": WRITE_PATH_AVAILABLE,
+                # the same meaning as the panel's read routes (C2-G): the
+                # write path counts only while the delivery latch is open
+                "write_path": WRITE_PATH_AVAILABLE and write_path_released(),
+                "write_path_released": write_path_released(),
                 "module_enabled_in_store": engine.module_enabled(),
                 "this_router_held": own is not None
                 and store.loop.hold_on(own, safe) is not None,

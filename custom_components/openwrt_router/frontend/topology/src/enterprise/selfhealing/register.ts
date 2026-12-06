@@ -10,7 +10,10 @@
  * is open to all users, else 403). Non-administrators request the overview
  * only (the other routes answer them 403).
  *
- * The tab only reads (GET): there is no write path in 1.53.0.
+ * The tab reads through shApi.ts (GET). Changes (mode, preflight, approve,
+ * reject) go through shWriteApi.ts, and the tab offers them only when the
+ * server reports the delivery latch open and an administrator with a login
+ * session reads (shLogic.controlsAllowed).
  *
  * installSelfHealingMock is the dev-mode hook for ?selfhealingmock; main.tsx
  * calls it only behind import.meta.env.DEV, so a production build never takes
@@ -20,28 +23,33 @@
 import React from 'react';
 import { registerEnterpriseTab } from '../registry';
 import { createShApi } from './shApi.ts';
+import { createShWriteApi } from './shWriteApi.ts';
 import { TAB_ID, TAB_ORDER, TAB_TITLE } from './shLogic.ts';
-import type { ShApi, ShHass } from './shTypes';
+import type { ShApi, ShHass, ShWriteApi } from './shTypes';
 import { SelfHealingView } from './SelfHealingView';
 
 let getHass: () => ShHass | null = () => null;
 let client: ShApi | null = null;
+let writer: ShWriteApi | null = null;
 
 /** Called once by the panel with a getter of its current hass object. */
 export function bindSelfHealingHass(getter: () => ShHass | null): void {
   getHass = getter;
   client = createShApi(getter);
+  writer = createShWriteApi(getter);
 }
 
 /** Dev only: replace hass and client by the mock (see shMock.ts). */
-export function installSelfHealingMock(getter: () => ShHass | null, api: ShApi): void {
+export function installSelfHealingMock(getter: () => ShHass | null, api: ShApi, writeApi: ShWriteApi | null = null): void {
   getHass = getter;
   client = api;
+  writer = writeApi;
 }
 
 function SelfHealingTab() {
   if (!client) client = createShApi(getHass);
-  return React.createElement(SelfHealingView, { api: client, isAdmin: getHass()?.user?.is_admin === true });
+  if (!writer) writer = createShWriteApi(getHass);
+  return React.createElement(SelfHealingView, { api: client, writeApi: writer, isAdmin: getHass()?.user?.is_admin === true });
 }
 
 registerEnterpriseTab({

@@ -2,9 +2,10 @@
 // committed): the Self-Healing tab adds no HTTP method other than GET.
 // The counts are pinned against main's bundle at 06da693 (before the tab):
 // "POST" 12, "PUT"/"DELETE"/"PATCH" 0, "GET" 29. The tab adds exactly two
-// "GET" (fetch's method and hass.callApi('GET', …) in shApi.ts) and nothing
-// else; when another tab changes these numbers on main, the pins move with
-// that change, never with this tab.
+// "GET" (fetch's method and hass.callApi('GET', …) in shApi.ts) and, since
+// C2-G, exactly one "POST" (the method of shWriteApi.ts, the tab's only
+// writing file); when another tab changes these numbers on main, the pins
+// move with that change.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,11 +21,21 @@ test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2, POST: 12, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 2, POST: 12 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 
 test('the dev mock and its fixture are not in the bundle', () => {
   assert.ok(!bundle.includes('mock: request failed'));
   assert.ok(!bundle.includes('rem_00000000000000000000000000000002'));
+  // C2-G: the released fixture (dev mock only) stays out too
+  const R = JSON.parse(readFileSync(join(here, 'shFixtureReleased.json'), 'utf8'));
+  for (const id of [R.detail_waiting.body.action.action_id, R.detail_manual.body.action.action_id, R.detail_waiting.body.action.router_id]) {
+    assert.ok(!bundle.includes(id), id);
+  }
+});
+
+test('C2-G: the write routes are in the bundle only as shWriteApi.ts builds them', () => {
+  assert.ok(bundle.includes('saved_config_is_running'));
+  assert.doesNotMatch(bundle, /selfhealing\/v1\/(holds|fleet|actions\/[^"'`]*\/(cancel|escalate|execute))/);
 });

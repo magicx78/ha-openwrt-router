@@ -132,7 +132,9 @@ test('overview: modes, hold, fleet pause and counts as the route sends them', ()
   const ov = L.parseOverview(F.held_overview.body);
   assert.equal(ov.status, 'on');
   assert.equal(ov.releaseMode, 'observe_only');
-  assert.equal(ov.writePath, true); // C2-D2: open, reachable only with the C2-E routes
+  assert.equal(ov.writePath, false); // C2-G: the shipped latch is shut, so no write path
+  assert.equal(ov.writePathReleased, false);
+  assert.deepEqual(ov.viewer, { admin: true, session: false });
   assert.equal(ov.automaticRollback, 'not_available');
   assert.equal(ov.fleet.paused, true);
   assert.equal(ov.fleet.pauseReason, 'store_lost');
@@ -399,7 +401,7 @@ test('P3-6 / P3-10: an unknown overview status and any mode other than observe a
   assert.equal(L.needsModeNote('observe'), false);
   assert.equal(L.needsModeNote(null), false);
   for (const m of ['approval', 'auto_heal', 'brand_new_mode']) assert.equal(L.needsModeNote(m), true, m);
-  assert.equal(L.MODE_NOTE, 'In dieser Version wird trotzdem nichts ausgeführt.');
+  assert.equal(L.MODE_NOTE, 'Solange Reparaturen nicht freigeschaltet sind, wird trotzdem nichts ausgeführt.');
   assert.deepEqual(L.OUTCOME_HOLDS, ['outcome_unknown', 'outcome_escalated']);
   assert.equal(L.REQUEST_TIMEOUT_MS, 30_000);
 });

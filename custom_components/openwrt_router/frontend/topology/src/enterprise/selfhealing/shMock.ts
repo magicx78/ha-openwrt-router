@@ -12,17 +12,27 @@
  * invalid (the overview answers 200 without JSON), partial (the list has an
  * unreadable row and a total that does not match), stale (the answers of the
  * first half second arrive, every later request fails: press "Aktualisieren").
+ *
+ * released (C2-G): the delivery latch OPEN, from shFixtureReleased.json
+ * (tests/test_sh_panel_fixture_released_c2g.py): a repair waiting for
+ * approval, one that ended in MANUAL_RECOVERY_REQUIRED, an open breaker,
+ * router holds and a fleet pause; the controls are shown. The writing mock
+ * answers like the recorded routes (approval with the ticket: 200; mode:
+ * 200; reject: 200) after 600 ms and changes nothing in the fixture.
+ * released-user: the same with a non-administrator (no controls).
  */
 
 import fixture from './shFixture.json';
+import releasedFixture from './shFixtureReleased.json';
 import { ShApiError, invalidBody, parseActions, parseDetail, parseOverview, parsePlans, parseSettings } from './shLogic.ts';
-import type { ShApi, ShHass } from './shTypes';
+import type { ShApi, ShHass, ShWriteApi, WriteResult } from './shTypes';
 
 type Answer = { status: number; body: unknown };
 const F = fixture as unknown as Record<string, Answer>;
+const FR = releasedFixture as unknown as Record<string, Answer>;
 
 export function mockHass(scenario: string): ShHass {
-  const admin = scenario !== 'user' && scenario !== 'forbidden';
+  const admin = scenario !== 'user' && scenario !== 'forbidden' && scenario !== 'released-user';
   return {
     callApi: () => Promise.reject(new Error('mock')),
     user: { is_admin: admin },
@@ -81,7 +91,77 @@ function answersThenFail(api: ShApi, windowMs = 500): ShApi {
   };
 }
 
+/** Time fields of the recorded answers (seconds since the epoch). */
+const TIME_KEY = /(_at|^ts|^since|^until|^paused_until|^last_activity)$/;
+/** How long the mock's waiting approval stays valid. */
+export const MOCK_APPROVAL_VALID_S = 600;
+
+/**
+ * The released answers moved to NOW (dev mock only; shFixtureReleased.json
+ * stays the recorded route answer): every time field moves by the same
+ * offset so the newest one lies a minute ago, generated_at is now and the
+ * waiting approval stays valid for another ten minutes from this call.
+ */
+export function shiftReleased(a: Answer, nowS: number = Date.now() / 1000): Answer {
+  let newest = 0;
+  const scan = (v: unknown, k: string | null): void => {
+    if (Array.isArray(v)) v.forEach(x => scan(x, k));
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([kk, vv]) => scan(vv, kk));
+    else if (k && k !== 'expires_at' && TIME_KEY.test(k) && typeof v === 'number' && v > 1e9) newest = Math.max(newest, v);
+  };
+  Object.values(FR).forEach(x => scan(x.body, null));
+  const offset = newest > 0 ? nowS - 60 - newest : 0;
+  const move = (v: unknown, k: string | null): unknown => {
+    if (Array.isArray(v)) return v.map(x => move(x, k));
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, vv]) => [kk, move(vv, kk)]));
+    if (k === 'expires_at' && typeof v === 'number') return nowS + MOCK_APPROVAL_VALID_S;
+    if (k === 'generated_at' && typeof v === 'number') return nowS;
+    if (k && TIME_KEY.test(k) && typeof v === 'number' && v > 1e9) return v + offset;
+    return v;
+  };
+  return { status: a.status, body: move(a.body, null) };
+}
+
+const fresh = (key: string): Answer => shiftReleased(FR[key]);
+
+function releasedApi(user: boolean): ShApi {
+  const byId = (id: string) => ['detail_waiting', 'detail_manual'].find(
+    k => (FR[k]?.body as { action?: { action_id?: string } } | undefined)?.action?.action_id === id,
+  );
+  return {
+    overview: () => answer(fresh(user ? 'user_overview' : 'overview'), parseOverview),
+    actions: () => answer(fresh('actions'), parseActions),
+    action: (id: string) => {
+      const key = byId(id);
+      return key ? answer(fresh(key), parseDetail) : answer(F.unknown_action, parseDetail);
+    },
+    plan: (id: string) => answer(fresh('plans'), parsePlans).then(all => all.find(p => p.actionId === id) ?? null),
+    settings: () => answer(fresh('settings'), parseSettings),
+  };
+}
+
+/** The writing mock: answers like the recorded routes, changes nothing. */
+export function createMockShWriteApi(scenario: string): ShWriteApi {
+  const ok = (code: string, actionId: string | null = null): Promise<WriteResult> =>
+    new Promise(resolve => setTimeout(() => resolve({ ok: true, code, actionId }), 600));
+  const fail = (status: number, code: string, reason?: string): Promise<WriteResult> =>
+    new Promise((_, reject) => setTimeout(() => reject(new ShApiError(status, code, { reason })), 600));
+  if (scenario === 'error') {
+    const down = () => Promise.reject(new Error('mock: request failed'));
+    return { setMode: down, preflight: down, approve: down, reject: down };
+  }
+  return {
+    setMode: (_rid, mode) => ok(`mode_${mode}`),
+    preflight: id => ok('preflight_started', id),
+    approve: (id, input) => (input.savedConfigIsRunning === true ? ok('approved', id) : fail(400, 'invalid_request', 'missing')),
+    // the recorded refusal of a stale ticket, for an id the fixture does not know
+    reject: id => (FR.detail_waiting && (FR.detail_waiting.body as { action: { action_id: string } }).action.action_id === id
+      ? ok('rejected_by_admin', id) : fail(409, 'refused', 'not_waiting_approval')),
+  };
+}
+
 export function createMockShApi(scenario: string): ShApi {
+  if (scenario === 'released' || scenario === 'released-user') return releasedApi(scenario === 'released-user');
   const fail = () => Promise.reject(new Error('mock: request failed'));
   if (scenario === 'error') {
     return { overview: fail, actions: fail, action: fail, plan: fail, settings: fail };

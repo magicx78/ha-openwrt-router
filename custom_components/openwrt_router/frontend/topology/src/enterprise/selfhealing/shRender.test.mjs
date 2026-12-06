@@ -34,7 +34,7 @@ before(async () => {
     stdin: {
       contents: [
         "export * from './shLogic.ts';",
-        "export { PLAN_LOADING_TEXT, PLAN_MISSING_TEXT, SelfHealingScreen, SelfHealingView, SH_INIT, applyLoad, isOff } from './SelfHealingView';",
+        "export { LATCH_UNKNOWN_TEXT, LATCH_UNKNOWN_TITLE, PLAN_LOADING_TEXT, PLAN_MISSING_TEXT, SelfHealingScreen, SelfHealingView, SH_INIT, applyLoad, isOff } from './SelfHealingView';",
         "export { createMockShApi, mockHass } from './shMock.ts';",
         "export { getEnterpriseTabs } from '../registry';",
         "export { bindDiagnosticsHass } from '../diagnostics/register';",
@@ -187,11 +187,20 @@ test('the tab hangs under Enterprise at order 35, between Network Diagnostics an
   assert.ok(ids.indexOf('selfhealing') < ids.indexOf('wifi'));
 });
 
-test('the "observe only" notice stands at the top in every state', () => {
+test('the latch notice stands at the top in every state; without an answer it says "unknown" (C2-G review P3-6)', () => {
+  const unknown = [];
   for (const [name, html] of ALL_STATES()) {
     const t = text(html);
-    assert.ok(t.startsWith(`Self-Healing Aktualisieren ${M.OBSERVE_TITLE} ${M.OBSERVE_TEXT}`), name);
+    if (/data-latch="unknown"/.test(html)) {
+      unknown.push(name);
+      assert.ok(t.startsWith(`Self-Healing Aktualisieren ${M.LATCH_UNKNOWN_TITLE} ${M.LATCH_UNKNOWN_TEXT}`), name);
+      assert.ok(!t.includes(M.OBSERVE_TITLE), `${name}: never "not released" without an answer`);
+    } else {
+      assert.ok(t.startsWith(`Self-Healing Aktualisieren ${M.OBSERVE_TITLE} ${M.OBSERVE_TEXT}`), name);
+    }
   }
+  // exactly the states without an overview answer
+  assert.deepEqual(unknown, ['loading', 'forbidden', 'notrunning', 'error']);
 });
 
 test('no state has a control that changes anything, and nothing reads as OK', () => {
@@ -291,7 +300,7 @@ test('410 (integration unloaded): an error without retry, no off box, no tiles',
   const s = { ...M.SH_INIT, overviewError: new M.ShApiError(410, 'integration_not_loaded') };
   const html = screen(s);
   const t = text(html);
-  assert.ok(t.startsWith(`Self-Healing Aktualisieren ${M.OBSERVE_TITLE}`));
+  assert.ok(t.startsWith(`Self-Healing Aktualisieren ${M.LATCH_UNKNOWN_TITLE}`));
   assert.match(t, /Die Integration wurde entladen\./);
   assert.match(body(html), /cfg-notice--error/);
   assert.deepEqual(buttons(html), ['Aktualisieren']);
@@ -337,7 +346,7 @@ test('non-admins: counts only, no routers, records or ids', () => {
   const t = text(html);
   assert.ok(t.includes(M.MASKED_TEXT));
   assert.ok(t.includes('Übersicht'));
-  for (const no of ['Router und Modus', 'Einstellungen', 'Router 111111', 'Wartende Vorfälle']) assert.ok(!t.includes(no), no);
+  for (const no of ['Router und Modus', 'Einstellungen', 'Router 111111', 'Router e1', 'Wartende Vorfälle']) assert.ok(!t.includes(no), no);
   assert.doesNotMatch(body(html), /id="sh-(routers|records|settings)"/);
   assert.doesNotMatch(body(html), /rtr_|rem_/);
   const forbidden = text(screen(state({ overview: 'user_overview_closed_panel' }), { isAdmin: false }));
@@ -381,7 +390,7 @@ test('the container renders the loading state first (no request during render)',
   let calls = 0;
   const api = { overview: () => { calls++; return new Promise(noop); }, actions: noop, action: noop, plan: noop, settings: noop };
   const t = text(renderToStaticMarkup(h(M.SelfHealingView, { api, isAdmin: true })));
-  assert.ok(t.includes(M.OBSERVE_TITLE));
+  assert.ok(t.includes(M.LATCH_UNKNOWN_TITLE));
   assert.ok(t.includes(M.LOADING_TEXT));
   assert.equal(calls, 0);
 });

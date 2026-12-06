@@ -1,0 +1,204 @@
+// The confirmation flow of the Self-Healing tab (node:test), driven with a
+// fake ShWriteApi that counts calls: no request without an open dialog, no
+// approval without the ticked confirmation, one request per confirmation
+// (a double click sends one POST), and the dialog stays shut while busy.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FLOW_INIT, canConfirm, createShFlow, failureText, targetComplete, ticketMatches } from './shFlow.ts';
+import { ShApiError } from './shLogic.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const R = JSON.parse(readFileSync(join(here, 'shFixtureReleased.json'), 'utf8'));
+const W = R.detail_waiting.body.action;
+const APPROVE = { kind: 'approve', actionId: W.action_id, bindingHash: W.approval.binding_hash, fingerprint: W.state_fingerprint };
+/** The record as the tab holds it now (RecordDetail's fields the ticket is checked against). */
+const CURRENT = { actionId: W.action_id, state: 'waiting_approval', approvalBindingHash: W.approval.binding_hash, stateFingerprint: W.state_fingerprint };
+
+function fakeWrite({ fail = null, hold = false } = {}) {
+  const calls = [];
+  let release;
+  const gate = hold ? new Promise(r => { release = r; }) : null;
+  const answer = async (name, args) => {
+    calls.push([name, ...args]);
+    if (gate) await gate;
+    if (fail) throw fail;
+    return { ok: true, code: name === 'setMode' ? `mode_${args[1]}` : 'ok', actionId: null };
+  };
+  return {
+    calls,
+    release: () => release?.(),
+    write: {
+      setMode: (...a) => answer('setMode', a),
+      preflight: (...a) => answer('preflight', a),
+      approve: (...a) => answer('approve', a),
+      reject: (...a) => answer('reject', a),
+    },
+  };
+}
+
+function flowWith(fake) {
+  const states = [];
+  let done = 0;
+  const dones = [];
+  const flow = createShFlow({ write: fake.write, onChange: s => states.push(s), onDone: (t, r) => { done += 1; dones.push([t, r]); } });
+  return { flow, states, done: () => done, dones };
+}
+
+test('confirm without an open dialog sends nothing', async () => {
+  const fake = fakeWrite();
+  const { flow, done } = flowWith(fake);
+  await flow.confirm();
+  flow.setAck(true); // no dialog: ignored
+  assert.equal(flow.state.ack, false);
+  await flow.confirm();
+  assert.equal(fake.calls.length, 0);
+  assert.equal(done(), 0);
+  assert.equal(canConfirm(FLOW_INIT), false);
+});
+
+test('an approval needs the ticked confirmation; the dialog resets it every time', async () => {
+  const fake = fakeWrite();
+  const { flow } = flowWith(fake);
+  flow.open(APPROVE);
+  assert.equal(canConfirm(flow.state, CURRENT), false);
+  await flow.confirm(CURRENT);
+  assert.equal(fake.calls.length, 0, 'unticked: no POST');
+  flow.setAck(true);
+  flow.close();
+  flow.open(APPROVE);
+  assert.equal(flow.state.ack, false, 'a new dialog starts unticked');
+  await flow.confirm(CURRENT);
+  assert.equal(fake.calls.length, 0);
+  flow.setAck(true);
+  assert.equal(canConfirm(flow.state, CURRENT), true);
+  await flow.confirm(CURRENT);
+  assert.deepEqual(fake.calls, [['approve', W.action_id, { bindingHash: APPROVE.bindingHash, fingerprint: APPROVE.fingerprint, savedConfigIsRunning: true }]]);
+  assert.equal(flow.state.dialog, null);
+  assert.equal(flow.state.ack, false);
+  assert.equal(flow.state.result.ok, true);
+});
+
+test('an approval without its ticket cannot be confirmed', async () => {
+  const fake = fakeWrite();
+  const { flow } = flowWith(fake);
+  for (const t of [{ ...APPROVE, bindingHash: null }, { ...APPROVE, fingerprint: '' }, { ...APPROVE, actionId: 'rem_x' }]) {
+    flow.open(t);
+    flow.setAck(true);
+    assert.equal(targetComplete(t), false);
+    await flow.confirm();
+    flow.close();
+  }
+  assert.equal(fake.calls.length, 0);
+});
+
+test('a double click sends one request; while busy nothing opens, closes or ticks', async () => {
+  const fake = fakeWrite({ hold: true });
+  const { flow, done } = flowWith(fake);
+  flow.open({ kind: 'reject', actionId: W.action_id });
+  const first = flow.confirm();
+  const second = flow.confirm();
+  assert.equal(flow.state.busy, true);
+  assert.equal(canConfirm(flow.state), false);
+  flow.close();
+  flow.open({ kind: 'preflight', actionId: W.action_id });
+  assert.equal(flow.state.dialog.kind, 'reject', 'busy: the dialog stays');
+  fake.release();
+  await Promise.all([first, second]);
+  assert.deepEqual(fake.calls, [['reject', W.action_id]]);
+  assert.equal(flow.state.busy, false);
+  assert.equal(flow.state.dialog, null);
+  assert.equal(done(), 1);
+});
+
+test('mode and preflight go through the same dialog', async () => {
+  const fake = fakeWrite();
+  const { flow } = flowWith(fake);
+  flow.open({ kind: 'mode', routerId: W.router_id, mode: 'approval' });
+  await flow.confirm();
+  assert.equal(flow.state.result.text, 'Modus gesetzt: Freigabe.');
+  flow.open({ kind: 'preflight', actionId: W.action_id });
+  assert.equal(flow.state.result, null, 'a new dialog clears the last result');
+  await flow.confirm();
+  assert.deepEqual(fake.calls, [['setMode', W.router_id, 'approval'], ['preflight', W.action_id]]);
+  // a mode the tab does not offer is not complete
+  assert.equal(targetComplete({ kind: 'mode', routerId: W.router_id, mode: 'auto_heal' }), false);
+});
+
+test('a refused request closes the dialog, says why in words and reloads', async () => {
+  const fake = fakeWrite({ fail: new ShApiError(409, 'refused', { reason: 'binding_changed' }) });
+  const { flow, done } = flowWith(fake);
+  flow.open(APPROVE);
+  flow.setAck(true);
+  await flow.confirm(CURRENT);
+  assert.equal(flow.state.result.ok, false);
+  assert.match(flow.state.result.text, /^Abgelehnt: /);
+  assert.doesNotMatch(flow.state.result.text, /binding_changed/);
+  assert.equal(done(), 1);
+});
+
+test('failure texts never show a server message and never claim success', () => {
+  assert.match(failureText(new ShApiError(404, 'unknown_action')), /gibt es nicht \(mehr\)/);
+  assert.match(failureText(new ShApiError(400, 'invalid_request', { field: 'acknowledged', reason: 'missing' })), /acknowledged: fehlt/);
+  assert.match(failureText(new ShApiError(null, 'timeout')), /unklar/);
+  assert.match(failureText(new TypeError('Failed to fetch')), /unklar/);
+  assert.match(failureText(new ShApiError(null, 'not_sent', { reason: 'not_acknowledged' })), /^Nicht gesendet/);
+});
+
+test('P2-2: an approval is sent only while the record is still the one the dialog shows', async () => {
+  const fake = fakeWrite();
+  const { flow } = flowWith(fake);
+  flow.open(APPROVE);
+  flow.setAck(true);
+  const other = '1'.repeat(64);
+  for (const [why, current] of [
+    ['no record', null],
+    ['another record', { ...CURRENT, actionId: `rem_${'e'.repeat(32)}` }],
+    ['no longer waiting', { ...CURRENT, state: 'approved' }],
+    ['cancelled', { ...CURRENT, state: 'cancelled' }],
+    ['new ticket', { ...CURRENT, approvalBindingHash: other }],
+    ['new preflight', { ...CURRENT, stateFingerprint: other }],
+    ['ticket gone', { ...CURRENT, approvalBindingHash: null }],
+  ]) {
+    assert.equal(ticketMatches(flow.state.dialog, current), false, why);
+    assert.equal(canConfirm(flow.state, current), false, why);
+    await flow.confirm(current);
+    assert.equal(fake.calls.length, 0, why);
+    assert.ok(flow.state.dialog, `${why}: the dialog stays open (it says the data changed)`);
+  }
+  assert.equal(canConfirm(flow.state, CURRENT), true);
+  // mode, preflight and reject are not tied to a ticket
+  assert.equal(ticketMatches({ kind: 'reject', actionId: W.action_id }, null), true);
+});
+
+test('P3-3: the approval sends the real checkbox state, and shWriteApi would refuse anything else', async () => {
+  const fake = fakeWrite();
+  const { flow } = flowWith(fake);
+  flow.open(APPROVE);
+  flow.setAck(true);
+  await flow.confirm(CURRENT);
+  assert.equal(fake.calls[0][2].savedConfigIsRunning, true);
+  // the source passes the state through, it does not write a literal true
+  const src = readFileSync(join(here, 'shFlow.ts'), 'utf8');
+  assert.doesNotMatch(src, /savedConfigIsRunning:\s*true/);
+  assert.match(src, /savedConfigIsRunning: ack/);
+});
+
+test('P3-8: onDone hands over the target and the answer (a preflight names its new record)', async () => {
+  const fake = fakeWrite();
+  fake.write.preflight = async id => { fake.calls.push(['preflight', id]); return { ok: true, code: 'preflight_started', actionId: `rem_${'b'.repeat(32)}` }; };
+  const { flow, dones } = flowWith(fake);
+  flow.open({ kind: 'preflight', actionId: W.action_id });
+  await flow.confirm();
+  assert.equal(dones.length, 1);
+  assert.equal(dones[0][0].kind, 'preflight');
+  assert.equal(dones[0][1].actionId, `rem_${'b'.repeat(32)}`);
+  // a failure hands over null
+  const bad = fakeWrite({ fail: new ShApiError(409, 'refused', { reason: 'x' }) });
+  const f2 = flowWith(bad);
+  f2.flow.open({ kind: 'reject', actionId: W.action_id });
+  await f2.flow.confirm();
+  assert.equal(f2.dones[0][1], null);
+});
