@@ -6,6 +6,19 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C)
+
+- [ ] **Nach dem Update auf 1.59.0 an der echten Instanz prüfen** (Checkliste im Release-PR):
+  Speicher-Migration von Self-Healing ohne Fehler im Log, weiter Observe, Router-Karte für
+  Gateway und jeden AP, Kabel antippen, Ziehen am Handy, Switch-Karte unverändert.
+- [ ] **Router-Karte: Verkehr je Port als Rate aus dem Backend** (heute blinkt die
+  Aktivitäts-LED nur nach Byte-Zählern zwischen zwei Abfragen).
+- [ ] **Router-Karte: RAM-Verlauf im Backend** (heute nur aus `cpuHistoryBackend.mem`, fehlt
+  sonst).
+- [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
+- [ ] **Self-Healing-Tab: deutsche Texte für `source_error` und `no_facts_source`** (aus C2-C;
+  `shLogic.test.mjs` ist deshalb auf `main` rot, 2 von 665 Frontend-Tests). Spätestens mit C2-G.
+
 ### Offen aus 1.58.2 (WLAN-Schalter #120, Panel #121)
 
 - [ ] **Nach dem Update auf 1.58.2 an der echten Instanz prüfen** (Checkliste im Release-PR):

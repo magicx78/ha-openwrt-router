@@ -53,6 +53,8 @@ Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigu
 
 Die Netzwerkansicht zeigt Router und Access Points, ihre Verbindungen und Clients. Suche, Filter und Detailansichten helfen dabei, einzelne Geräte näher zu betrachten. Unterstützt werden unter anderem Ansichten für Status, VLANs und Datenverkehr.
 
+Seit 1.59.0 haben Gateway und alle Access Points dieselbe **Router-Karte**: Status, LAN/WAN/Uptime, CPU und RAM mit Verlauf, VLANs, eine Kachel je Port und eine gezeichnete Rückseite mit Buchsen und LEDs. **Kabel laufen von Buchse zu Buchse** und lassen sich antippen. **Router lassen sich verschieben** (Maus, Finger, Pfeiltasten); die Anordnung merkt sich nur der jeweilige Browser. Animationen lassen sich in der Statusleiste abschalten. Die Switch-Karte bleibt, wie sie ist.
+
 Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetBrains Mono); die Schriften liefert die Integration selbst mit, das Panel lädt nichts aus dem Internet. Vorher/Nachher-Bilder: [`docs/images/owl-brand/`](docs/images/owl-brand/). Noch offen: ein Symbol oder Text neben den Statusfarben für farbenblinde Nutzer.
 
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.
@@ -116,7 +118,7 @@ Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zei
 
 ### 🩹 Self-Healing (ab 1.53.0, nur beobachten)
 
-Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **In 1.53.0 ändert Self-Healing nie etwas an einem Router**: kein eigener Router-Aufruf, keine Reparatur, keine Freigabe, nichts geschieht von selbst.
+Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **Bis einschließlich 1.59.0 ändert Self-Healing nie etwas an einem Router**: kein eigener Router-Aufruf, keine Reparatur, keine Freigabe, nichts geschieht von selbst. Seit 1.59.0 zeigt die Route `plans` im Block `preflight` die echten Sperrgründe der Vorabprüfung, und der Speicher nutzt Format 1.3.
 
 - **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Self-Healing für alle Router“, `self_healing_enabled`, standardmäßig an); jeder Router steht im Modus „Beobachten“.
 - **Panel-Tab „Self-Healing“** unter Enterprise, nur lesend: Übersicht, Router und Modus (mit Sperren), Datensätze mit Verlauf, Erklärung und „Was würde blockieren“, Einstellungen zur Anzeige. Kein Knopf, der etwas ändert; fehlt ein Wert, steht „unbekannt“.
