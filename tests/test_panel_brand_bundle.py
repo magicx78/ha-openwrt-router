@@ -66,8 +66,11 @@ BUNDLE_VERSIONS = {
     "70f3336e79ed2cb6884c0772975b7948afe419f7658695fad30ea695aa55da4f": "20261206-uplinks2",
     # C2-G: Self-Healing tab with mode, approval and confirmation dialog (behind the latch)
     "fd4ee9d4b5f363f5fc7f1054f11b477f944d04b149ccb307d4257943357d65cc": "20261206-c2g-tab1",
-    # C2-H: admin steps (breaker, holds, cancel, escalate, stuck) and the approval blocked anyway
-    "03d5c7da2c922b041a571c8b39d5d10c88c6337dcc930e886cf06328cea4ddd9": "20261206-c2h-tab1",
+    # 1.59.3: switch gateway edge from both MAC tables ("abgeleitet", hints)
+    "124d38b40dc0ba92198d37264177cdad79fe36ec39fd2fc534191f264b1ee78f": "20261206-swedge1",
+    "23ff709e08c50d5c767d7edf8057984de9caeb3395a37c78240ea6db6952b080": "20261206-swedge2",
+    # C2-H: admin steps (breaker, holds, cancel, escalate, stuck), approval blocked anyway
+    "68b5c7825707208a6d16f369b04bec9775166c1c1b625905df38a0341f67d75f": "20261206-c2h-tab2",
 }
 
 CDN_HOSTS = (
