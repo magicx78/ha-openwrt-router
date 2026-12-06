@@ -6,6 +6,17 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus fix/compare-sleepy-gaps (Vorher/Nachher, schlafende Geräte, nicht beobachtet)
+
+- [ ] **Hysterese für die automatische Schlaf-Erkennung** (`client_analysis.detect_sleep`):
+  liegt ein Gerät knapp an einer Schwelle (10 % online, Median 600 s, −75 dBm), kann die
+  Klasse von Fenster zu Fenster wechseln. Ein- und Ausschaltschwelle trennen.
+- [ ] **Vorher/Nachher nach Roaming:** wechselt ein Client vom Gateway zu einem AP, steht er
+  im Vergleich als „weg“, obwohl er nur den Router gewechselt hat. Vergleich auf alle Router
+  ausweiten, wenn die Snapshots das hergeben.
+- [ ] **CompareView-Verdrahtung ohne Test:** `utils/compare.ts` ist getestet, die Auswahl der
+  Snapshots in `CompareView.tsx` nicht.
+
 ### Offen aus 1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140)
 
 - [ ] **Nach dem Update auf 1.59.3 an der echten Instanz prüfen** (Checkliste im Release-PR):

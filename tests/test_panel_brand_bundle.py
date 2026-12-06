@@ -73,6 +73,7 @@ BUNDLE_VERSIONS = {
     "68b5c7825707208a6d16f369b04bec9775166c1c1b625905df38a0341f67d75f": "20261206-c2h-tab2",
     # C2-H review: no approval without a plan, breaker parts as model tokens
     "25eac8de91b82728351afe49f44378a3c325d1a4be781fbab2558e0012999087": "20261206-c2h-tab3",
+    "80311fdf60e42d42d5d64f41767f0247d87c78a2590b431ff19797d4a5b0e0b4": "20261206-compare-sleep",
 }
 
 CDN_HOSTS = (
