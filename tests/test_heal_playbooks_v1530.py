@@ -2914,13 +2914,18 @@ def test_approval_only_with_every_fact_known_and_favourable() -> None:
         {"breaker_open": None},
         {"in_maintenance": None},
         {"open_security_findings": None},
-        {"service_config_unapplied": None},
+        {"service_config_unapplied": True},  # known unapplied: never approvable
         {"service_dependant_routers": None},
     ):
         v = gate(f, M.APPROVAL, context=ctx(**over))
         assert v is not None
         assert v.permission is not P.NEEDS_APPROVAL, over
         assert v.executable_now is False
+    # C2-I (master's decision): an unknown saved configuration is confirmed
+    # with the mandatory tick in the approval dialog, so it may need approval
+    v = gate(f, M.APPROVAL, context=ctx(service_config_unapplied=None))
+    assert v is not None and v.permission is P.NEEDS_APPROVAL
+    assert v.executable_now is False
     # reachability: unknown in both the context and the playbook's evidence
     f = finding_of(ev=evidence(reachable=None))
     v = gate(f, M.APPROVAL, context=ctx(reachable=None))

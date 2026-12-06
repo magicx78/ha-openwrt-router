@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import logging
 import math
 import re
@@ -71,7 +72,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, fields, replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from types import MappingProxyType
 from typing import Any, Final, Protocol, runtime_checkable
@@ -89,6 +90,7 @@ from . import heal_policy as hp
 from . import heal_preflight as hpf
 from . import heal_verify as hv
 from .const import (
+    CONF_HOST,
     DATA_SELF_HEALING_ENGINE,
     DOMAIN,
     EVENT_INCIDENT,
@@ -536,6 +538,9 @@ class HealFacts:
     config_change_24h: bool | None = None
     playbook_id: str | None = None
     playbook_version: int | None = None
+    # C2-I: the fresh poll says the candidate's service is enabled and not
+    # running (procd gave up); False: it runs; None: unknown or no service
+    service_fault: bool | None = None
 
     def __post_init__(self) -> None:
         """Validate; ``context`` and ``incident`` are checked again."""
@@ -568,6 +573,8 @@ class HealFacts:
             and type(self.config_change_24h) is not bool
         ):
             raise _facts_fail("config_change_24h")
+        if self.service_fault is not None and type(self.service_fault) is not bool:
+            raise _facts_fail("service_fault")
         if self.playbook_id is not None and (
             not isinstance(self.playbook_id, str)
             or _PLAYBOOK_RE.fullmatch(self.playbook_id) is None
@@ -836,6 +843,17 @@ class PolicyDecider:
                     context.severity if context.severity in hp.SEVERITIES else None
                 ),
             )
+            if cause is None and _procd_cause(action_type, params, facts, incident):
+                # C2-I, user's decision of 2026-12-06 ("Ja"): the router's
+                # own report "enabled, not running" is the confirmed cause
+                # when NI names none; the families NI observed count
+                observed = facts.incident.source_families if facts.incident else 0
+                incident = replace(
+                    incident,
+                    cause_level=CauseLevel.CONFIRMED,
+                    cause_status=CauseStatus.CONFIRMED,
+                    source_families=min(max(observed, 0), 64),
+                )
         return hp.DecisionInput(
             action_type=action_type,
             params=params,
@@ -1019,6 +1037,135 @@ def _service_of(inc: Any) -> str | None:
     return name if sep and head and name in hb.WATCHED_SERVICES else None
 
 
+def _procd_cause(
+    action_type: Any,
+    params: Mapping[str, Any],
+    facts: HealFacts,
+    incident: hp.IncidentFacts,
+) -> bool:
+    """Whether the router's own report is the confirmed cause (C2-I).
+
+    Only for ``service.restart`` of a service in
+    :data:`OBSERVED_RESTART_SERVICES` whose fresh poll says enabled and
+    not running (``HealFacts.service_fault``), with the playbook's evidence
+    complete: more than a link in time, the cause on this router, a direct
+    target fact, a root incident and at least one observed source family.
+    """
+    if action_type != SERVICE_RESTART:
+        return False
+    if params.get("service") not in OBSERVED_RESTART_SERVICES:
+        return False
+    own = facts.incident
+    return (
+        facts.service_fault is True
+        and own is not None
+        and own.temporal_only is False
+        and own.cause_outside_router is False
+        and own.target_fact is hp.TargetFact.DIRECT
+        and own.source_families >= 1
+        and incident.is_root is True
+    )
+
+
+def _service_fault(pf: hpf.PreflightFacts, service: Any) -> bool | None:
+    """Enabled and not running in a fresh poll: True; running: False;
+    anything else (stale poll, unknown row or flag): None."""
+    if not isinstance(service, str) or hpf._poll_fresh(pf)[0] is not True:
+        return None
+    row = hpf._service_row(pf, service)
+    if row is None:
+        return None
+    running, enabled = row[1], row[2]
+    if running is True:
+        return False
+    if running is False and enabled is True:
+        return True
+    return None
+
+
+# C2-I: another router's resolvers count only from a poll this young
+# (three default polls); older or missing is unknown.
+DNS_DEPENDANTS_POLL_MAX_AGE_S: Final = 600.0
+
+
+def _dns_dependant_routers(
+    hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts
+) -> int | None:
+    """Other routers that use this router for DNS (C2-I, master's
+    decision): 0 when this router surely has no active DHCP pool and every
+    other enabled router entry has a fresh poll with a known resolver list
+    that does not name this router's address (neither as its own resolver
+    nor as the DNS option of its DHCP pools). Everything else is None
+    (unknown: blocks): a router with pools (a gateway always), a stale or
+    unknown neighbour, and also a neighbour that does use this router -
+    only "no dependants" is derived, nothing is loosened. Memory only,
+    never raises. Limit: only the address Home Assistant uses for the
+    router is compared."""
+    try:
+        pools = pf.dhcp_pools_active.value
+        if type(pools) is not int or pools != 0:
+            return None
+        if hpf._poll_fresh(pf)[0] is not True:
+            return None
+        _engine, src = hpf.fact_sources_for(hass, router_id)
+        own_entry = (
+            hass.config_entries.async_get_entry(src.entry_id)
+            if isinstance(src.entry_id, str)
+            else None
+        )
+        own = _ip_of(getattr(own_entry, "data", {}).get(CONF_HOST))
+        if own is None:
+            return None
+        for entry in hass.config_entries.async_entries(DOMAIN):
+            if entry.entry_id == src.entry_id or getattr(entry, "disabled_by", None):
+                continue
+            used = _resolvers_of(entry, pf.wall_at)
+            if used is None or own in used:
+                return None
+        return 0
+    except Exception as err:  # noqa: BLE001 - unknown, never "none"
+        _LOGGER.debug(
+            "Self-Healing: DNS dependants not readable (%s)", type(err).__name__
+        )
+        return None
+
+
+def _ip_of(raw: Any) -> str | None:
+    try:
+        return str(ipaddress.ip_address(str(raw).strip().strip("[]")))
+    except ValueError:
+        return None
+
+
+def _resolvers_of(entry: Any, wall: float | None) -> frozenset[str] | None:
+    """The addresses one router uses or hands out for DNS, from its fresh
+    poll (None: unknown)."""
+    coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+    data = getattr(coordinator, "data", None)
+    seen = getattr(data, "last_seen", None)
+    if data is None or wall is None or not isinstance(seen, datetime):
+        return None
+    age = wall - seen.timestamp()
+    if not 0 <= age <= DNS_DEPENDANTS_POLL_MAX_AGE_S:
+        return None
+    wan = getattr(data, "wan_status", None)
+    diag = wan.get("diag_facts") if isinstance(wan, Mapping) else None
+    servers = diag.get("dns_servers") if isinstance(diag, Mapping) else None
+    if not isinstance(servers, list):
+        return None
+    out: set[str] = set()
+    for row in servers:
+        ip = _ip_of(row.get("address")) if isinstance(row, Mapping) else None
+        if ip is None:
+            return None
+        out.add(ip)
+    for raw in getattr(data, "dhcp_dns_servers", None) or ():
+        ip = _ip_of(raw)
+        if ip is not None:
+            out.add(ip)
+    return frozenset(out)
+
+
 def _wan_up(hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts) -> Any:
     """The router's own WAN from its last poll (C2-I): ``connected`` when
     the router has a WAN (``wan_found`` True) and the poll is fresh; else
@@ -1189,6 +1336,19 @@ class MemoryFactsProvider:
             if "drift_in_service_area" in finding.reasons:
                 # an unreviewed saved change: never "applied" (playbooks)
                 risk = replace(risk, service_config_unapplied=None)
+        service_fault: bool | None = None
+        if proposal is not None and action_type == SERVICE_RESTART:
+            service = params.get("service")
+            service_fault = _service_fault(pf, service)
+            if service in OBSERVED_RESTART_SERVICES:
+                # C2-I, master's decision: derived where the data allows,
+                # else unknown (blocks); replaces the lease lower bound
+                risk = replace(
+                    risk,
+                    service_dependant_routers=_dns_dependant_routers(
+                        self.hass, rid, pf
+                    ),
+                )
         facts = HealFacts(
             candidate_action=None if proposal is None else action_type,
             candidate_params=None if proposal is None else params,
@@ -1205,6 +1365,7 @@ class MemoryFactsProvider:
             ),
             playbook_id=None if finding is None else finding.playbook_id,
             playbook_version=None if finding is None else finding.playbook_version,
+            service_fault=service_fault,
         )
         return FactsSnapshot(
             action_id=action.action_id,

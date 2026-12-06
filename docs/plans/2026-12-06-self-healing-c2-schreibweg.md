@@ -366,10 +366,8 @@
   Der Nutzer hat entschieden: „Erst Code-Paket“, und auf die Frage, ob ein dnsmasq-Neustart auch
   an APs ohne eigenen DHCP-Pool erlaubt sein darf: „Ja, auch ohne Pool“. Umfang und
   Akzeptanzkriterien stehen im Abschnitt „Paket C2-I“. Der Riegel bleibt zu.
-- **Blocker (seit C2-I):** Die Richtlinie aus Paket D entscheidet für einen Dienst-Vorfall
-  `insufficient_evidence`. NI nennt keine Ursache, und zwei Kontext-Fakten fehlen (Abschnitt
-  „Paket C2-I“, Ergebnis). Bis zu einer Entscheidung über die Richtlinie entsteht im Betrieb kein
-  freigabefähiger Vorschlag. Sonst gibt es keinen Blocker. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
+- **Blocker:** keiner. Die Lücke der Richtlinie aus dem ersten C2-I-Stand ist entschieden und
+  wird in C2-I geschlossen (Abschnitt „Paket C2-I“, Erweiterung). Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
 - **Nächster Schritt:** C2-H prüfen und mergen (Master). Danach mit dem Nutzer die Abnahme über
   das Panel planen (Weg A, Abnahme-Build). Den Riegel öffnet erst die Freigabe des Nutzers
@@ -459,18 +457,58 @@ liefert im Betrieb den Kandidaten. Die Richtlinie (Paket D) entscheidet aber wei
 `insufficient_evidence`. Grund sind `context_missing` (`service_config_unapplied`,
 `service_dependant_routers`), `hypothesis_single_source` (NI nennt keine Ursache) und
 `score_below_threshold` (10 < 60). Ein freigabefähiger Vorschlag entsteht also noch nicht. Das
-Anlass-Ziel ist nur zum Teil erreicht. Der nächste Schritt braucht eine Entscheidung über die
-Richtlinie und ist an den Master gemeldet. Aus dem Review umgesetzt:
+Anlass-Ziel war damit nur zum Teil erreicht; die Entscheidung kam am selben Abend und ist
+unten als Erweiterung umgesetzt (freigabefähig am AP). Aus dem ersten Review umgesetzt:
 - Kette leer ohne eigenen Router-Befund (P1-1).
 - HA-Messung höchstens 900 s (P2-1).
 - Neuentscheidung vor dem Aufruf (P2-2).
 - `temporal_only` nur für dnsmasq (P3-6).
 - Grenze zum Gateway mit eigenem Anschluss dokumentiert (P2-3).
 
+**Erweiterung nach der Entscheidung (2026-12-06 abends, über den Master):**
+
+- **Entscheidung des Nutzers:** Der Master fragte: „Darf die Meldung des Routers ‚dnsmasq
+  eingeschaltet, läuft aber nicht' als bestätigte Ursache gelten?“ Antwort: „Ja“.
+  - Umsetzung in der Engine (`decision_input`): Nennt NI keine Ursache, gilt der procd-Befund
+    als bestätigte Ursache. Dann gelten `cause_level` und `cause_status` `confirmed`, und die
+    Zahl der beobachteten Familien kommt aus NI. Der Befund zählt nur, wenn alle diese
+    Bedingungen gelten:
+    - frischer Poll, dnsmasq `enabled` True und `running` False;
+    - Kandidat `service.restart` mit diesem Dienst;
+    - `temporal_only` False, Ursache auf dem Router (`cause_outside_router` False);
+    - direkter Fakt zum Ziel.
+  - Die Schwelle 60 bleibt. Geändert wird nur, was der procd-Beleg zum Score beiträgt.
+  - Eine Ursache, die NI selbst nennt, hat immer Vorrang.
+- **Master-Entscheidung `service_config_unapplied`:** „unbekannt“ ist für einen Neustart auf dem
+  Freigabeweg zulässig, weil der Administrator das Pflicht-Häkchen „Die gespeicherte
+  Konfiguration ist die laufende“ setzen muss. Ohne Häkchen gibt es keine Ausführung
+  (`config_not_acknowledged`); das bleibt erzwungen und getestet. Ein belegtes „ja,
+  unangewendet“ sperrt weiter (Risiko HIGH, Vorabprüfung `saved_config_not_running`). Die
+  Vorabprüfung behandelt das schon seit C2 so (E3, `CONFIG_UNKNOWN_CONFIRMABLE`). Neu ist, dass
+  die Richtlinie diesen einen Fakt für `service.restart` nicht mehr als fehlend zählt.
+  Für alle anderen Aktionen bleibt er Pflicht.
+- **Master-Entscheidung `service_dependant_routers`:** Der Fakt wird für einen dnsmasq-Neustart
+  aus vorhandenen Daten abgeleitet. Er ist 0, wenn alle diese Bedingungen gelten:
+  - Der Router hat sicher keinen aktiven DHCP-Pool.
+  - Jeder andere eingeschaltete Router-Eintrag hat einen frischen Poll mit bekannter
+    Resolver-Liste (`wan_status.diag_facts.dns_servers`).
+  - Kein anderer Router nennt die Adresse dieses Routers als Resolver oder als DHCP-DNS-Option
+    (`dhcp_dns_servers`).
+
+  Sonst bleibt er **unbekannt und sperrt**: am Gateway mit Pools immer, und auch dann, wenn ein
+  anderer Router diesen Router als Resolver nutzt. Abgeleitet wird nur „keine Abhängigen“. Das
+  ist gewollt.
+- Nicht gelockert werden:
+  - die Schwelle;
+  - die Belegprüfungen;
+  - die Vorabprüfung;
+  - der Modus (Standard bleibt „Beobachten“, Ausführung nur nach Freigabe im Panel);
+  - der Riegel (`False`).
+
 **Akzeptanzkriterien C2-I:**
 - I1: Ein Test zeigt den Weg von Poll-Daten bis zum Vorschlag `service.restart dnsmasq` ohne
-  von Hand gesetzte Fakten. **Erreicht bis zum Kandidaten des Playbooks.** Die Entscheidung der
-  Richtlinie bleibt `insufficient_evidence`; der Test hält die offenen Treffer fest. Die Bausteine sind:
+  von Hand gesetzte Fakten. **Erreicht** (mit der Erweiterung bis `requires_approval`, I6). Die
+  Bausteine sind:
   - Poll-Daten aus dem Router-Modell `tests/full_router_kit.py` (dnsmasq `running=false`);
   - echte Network Intelligence (`net_engine` mit `detect_services`);
   - echte Netzwerkdiagnose (Kette aus dem Poll, HA-Runde mit gemessenem Internet);
@@ -483,6 +521,21 @@ Richtlinie und ist an den Master gemeldet. Aus dem Review umgesetzt:
 - I4: Null Router-Aufrufe durch das Sammeln der Fakten (aufzeichnendes api). Aufrufliste v1492
   und unique_id-Snapshot unverändert.
 - I5: `WRITE_PATH_RELEASED` bleibt `False`; keine Änderung an `manifest.json` und `CHANGELOG.md`.
+- I6 (Erweiterung): Aus Poll-Daten eines APs entsteht ein **freigabefähiger** Vorschlag. Die
+  Richtlinie entscheidet `requires_approval`, der Kandidaten-Datensatz steht auf PROPOSED, und
+  die Vorabprüfung auf dem Freigabeweg sperrt die unbekannte Konfiguration nicht. Bei
+  geschlossenem Riegel ist er nicht ausführbar. **Erreicht**
+  (`test_c2i_an_ap_gets_an_approvable_proposal`). Den Schritt „Prüfen“ → WAITING_APPROVAL mit
+  Admin-Sitzung prüfen die Flow-Tests von C2-G/H mit gesetzten Fakten
+  (`tests/test_heal_c2_verify_flow.py`), nicht dieser Weg aus Poll-Daten.
+- I7: Gegen-Tests ohne Vorschlag bzw. ohne Ausführung:
+  - bewusstes `stop` (Dienst verschwindet aus `service list`) erzeugt keinen Vorfall und keinen
+    Vorschlag;
+  - abgeschalteter dnsmasq sperrt;
+  - Gateway mit aktivem Pool sperrt (`service_dependant_routers` unbekannt);
+  - ein anderer Router mit diesem AP als Resolver sperrt;
+  - belegte unangewendete Konfiguration sperrt;
+  - fehlendes Häkchen sperrt die Freigabe (`config_not_acknowledged`).
 
 ## Problem und Zielverhalten
 

@@ -35,8 +35,10 @@ Router names are roles; addresses are documentation values.
 
 from __future__ import annotations
 
+import copy
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -64,7 +66,7 @@ from custom_components.openwrt_router import heal_engine as he
 from custom_components.openwrt_router import heal_model as hm
 from custom_components.openwrt_router import heal_policy as hp
 from custom_components.openwrt_router import heal_preflight as hpf
-from custom_components.openwrt_router.const import DATA_NET_DIAGNOSTICS
+from custom_components.openwrt_router.const import CONF_HOST, DATA_NET_DIAGNOSTICS
 from custom_components.openwrt_router.diag_model import (
     AddressFamily,
     MeasurementPoint,
@@ -78,6 +80,9 @@ __all__ = ["core", "disk", "disks", "ni_disks", "quiet_security"]
 
 S = hm.ActionState
 STOPPED = {"dnsmasq": {"instances": {"cfg01411c": {"running": False}}}}
+# documentation addresses (RFC 5737): the AP and the gateway
+AP_ADDR = "192.0.2.3"
+GW_ADDR = "192.0.2.1"
 DISABLED = {"dnsmasq": {"start": 19, "enabled": False}}
 
 
@@ -91,6 +96,41 @@ class Live:
         self.ni: net_engine.NetIntelligence = world.ni
         self.diag: diag_runtime.NetDiagnostics | None = None
         self.now = time.time()
+        self.ap = False
+        self.other: Any = None
+
+    def as_ap(self) -> Any:
+        """Router 1 becomes an AP (no WAN, no active DHCP pool); router 2
+        is a neighbour whose poll names only the gateway as resolver.
+        Returns the neighbour's poll data (to change its resolvers)."""
+        hass = self.world.hass
+        hass.config_entries.async_get_entry(E1).data[CONF_HOST] = AP_ADDR
+        other = hass.config_entries.async_get_entry(E2)
+        other.data[CONF_HOST] = GW_ADDR
+        self.other = SimpleNamespace(
+            last_seen=datetime.fromtimestamp(self.now, UTC),
+            wan_status={"diag_facts": {"dns_servers": [{"address": GW_ADDR}]}},
+            dhcp_dns_servers=frozenset(),
+        )
+        other.runtime_data = SimpleNamespace(
+            coordinator=SimpleNamespace(data=self.other), api=None
+        )
+        self.ni.register(E2)
+        self.ap = True
+        return self.other
+
+    def _ap_poll(self, data: Any) -> None:
+        """Router 1's poll as an AP. The first time, the neighbour's poll
+        (the gateway model as it is, WAN up, dnsmasq running) goes to NI
+        once, so NI's own router tree has the gateway; the AP's LLDP names
+        it. ``dependants`` (routers behind the AP) then comes from NI's
+        topology, as in operation - nothing is set by hand."""
+        if E2 not in self.ni._last_data:
+            self.ni.ingest(E2, copy.copy(data), self.now, host=GW_ADDR, interval=60.0)
+        data.wan_status = dict(data.wan_status, wan_found=False, connected=False)
+        data.lldp_neighbors = [{"management_ip": GW_ADDR, "local_interface": "lan1"}]
+        self.coordinator._dhcp_pools = []
+        self.other.last_seen = data.last_seen
 
     @property
     def engine(self) -> he.HealEngine:
@@ -110,10 +150,14 @@ class Live:
             self.now += 60.0
             # one time for all: the poll's stamp, NI, diagnostics, engine
             data.last_seen = datetime.fromtimestamp(self.now, UTC)
+            if self.ap:
+                self._ap_poll(data)
             if adjust is not None:
                 adjust(data)
             self.coordinator.data = data
-            self.ni.ingest(E1, data, self.now, interval=60.0)
+            self.ni.ingest(
+                E1, data, self.now, host=AP_ADDR if self.ap else None, interval=60.0
+            )
             if self.diag is not None:
                 self.diag.on_poll(
                     SimpleNamespace(router=E1, now=self.now, interval=60.0)
@@ -222,20 +266,34 @@ async def dnsmasq_fails(live: Live, **kw: Any) -> None:
     await live.polls(services=STOPPED, **kw)
 
 
-@pytest.mark.usefixtures("quiet_security")
-async def test_c2i_polls_lead_to_the_playbook_candidate(live: Live) -> None:
-    """I1: router model -> coordinator -> NI and diagnostics -> the
-    production decider; no fact is set by hand, no router call is made.
+def _verdict(live: Live, record: Any) -> Any:
+    """The production decider's gate verdict on ``record``'s candidate."""
+    provider = live.engine.decider.provider
+    context = live.engine.context_for(record)
+    snap = provider.collect(context)
+    inp = live.engine.decider.decision_input(context, snap.facts)
+    return snap, inp, live.engine.decider._gate(inp, context)
 
-    What C2-I reaches: Playbook A proposes ``service.restart dnsmasq`` and
-    the evidence gates of the policy it fills now pass (root, cause on the
-    router, more than time, fresh, direct target fact). What it does NOT
-    reach (pinned here on purpose, see ``docs/self-healing.md`` 18.9): the
-    policy still decides ``insufficient_evidence``, because Network
-    Intelligence names no cause for a service incident (hypothesis, no
-    source family, score below 60) and two context facts of
-    ``service.restart`` are unknown in operation. Such a candidate record
-    is cancelled; nothing can be approved yet."""
+
+def _blocking(verdict: Any) -> set[str]:
+    return {
+        h.code
+        for h in verdict.decision.hits
+        if h.outcome
+        in (hp.DecisionOutcome.INSUFFICIENT_EVIDENCE, hp.DecisionOutcome.NOT_SAFE)
+    }
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_an_ap_gets_an_approvable_proposal(live: Live) -> None:
+    """I1/I6: router model -> coordinator -> NI and diagnostics -> the
+    production decider, no fact set by hand, no router call. An AP (no
+    WAN, no pool, no router using it for DNS) whose dnsmasq procd gave up
+    gets a proposal the policy decides ``requires_approval``: the router's
+    report is the confirmed cause (user's decision), the saved
+    configuration is confirmed in the approval dialog (master's decision),
+    "no dependant routers" is derived. Executable it is not: the latch."""
+    live.as_ap()
     await live.diagnostics()
     await dnsmasq_fails(live)
     live.internet()
@@ -247,43 +305,121 @@ async def test_c2i_polls_lead_to_the_playbook_candidate(live: Live) -> None:
     assert candidate.action.action_type == "service.restart"
     assert dict(candidate.action.params) == {"service": "dnsmasq"}
     assert candidate.proposal.playbook_id == "dns_recovery"
+    decision = candidate.proposal.decision
+    snap, inp, verdict = _verdict(live, record)
+    assert verdict.decision.risk.missing == ()
+    assert decision.outcome is hm.DecisionOutcome.REQUIRES_APPROVAL
     assert live.calls == before  # I4: the facts are memory only
-    provider = live.engine.decider.provider
-    facts = provider.facts(live.engine.context_for(record))
-    assert facts.candidate_action == "service.restart"
-    assert facts.incident is not None
-    assert facts.incident.cause_outside_router is False
-    assert facts.incident.temporal_only is False
-    ctx = live.engine.context_for(record)
-    snap = provider.collect(ctx)
-    decision_input = live.engine.decider.decision_input(ctx, snap.facts)
-    verdict = live.engine.decider._gate(decision_input, ctx)
-    assert verdict.decision is not None
-    assert verdict.decision.outcome is hp.DecisionOutcome.INSUFFICIENT_EVIDENCE
-    blocking = {
-        h.code
-        for h in verdict.decision.hits
-        if h.outcome is hp.DecisionOutcome.INSUFFICIENT_EVIDENCE
-    }
-    # C2-I's evidence is in place ...
-    assert not blocking & {
-        "root_unknown",
-        "cause_location_unknown",
-        "temporal_correlation_only",
-        "evidence_stale",
-        "no_direct_target_fact",
-    }
-    # ... and exactly this is still open (a later package or a policy
-    # decision, never a silent loosening)
-    assert blocking == {
-        "context_missing",
-        "hypothesis_single_source",
-        "score_below_threshold",
-    }
-    assert set(verdict.decision.risk.missing) == {
-        "service_config_unapplied",
-        "service_dependant_routers",
-    }
+    assert snap.facts.service_fault is True
+    assert inp.incident.cause_level is hp.CauseLevel.CONFIRMED
+    assert inp.incident.cause_status is hp.CauseStatus.CONFIRMED
+    assert inp.incident.source_families >= 1
+    assert inp.incident.cause_outside_router is False
+    assert inp.context.service_dependant_routers == 0
+    assert inp.context.service_config_unapplied is None  # confirmed at approval
+    assert verdict.decision.risk.missing == ()
+    assert verdict.decision.score.total >= 60  # the threshold is unchanged
+    assert verdict.executable_now is False
+    assert he.WRITE_PATH_RELEASED is False
+    # the candidate's own record is proposed, not cancelled
+    assert live.engine._close(record, he.SUPERSEDED)
+    own = live.engine._candidate_record(record, candidate)
+    assert own is not None
+    assert own.state is S.PROPOSED
+    assert own.decision.outcome is hm.DecisionOutcome.REQUIRES_APPROVAL
+    # the preflight on the approval path: the unknown saved configuration
+    # is not critical there (confirmed in the dialog), a known drift is
+    pf = replace(snap.preflight_facts, run_path=hpf.known("approval", "test"))
+    check = hpf.run_preflight(pf, "service.restart", {"service": "dnsmasq"}).check(
+        "config_captured"
+    )
+    assert check.blocks is False
+    drift = replace(pf, service_config_unapplied=hpf.known(True, "test"))
+    check = hpf.run_preflight(drift, "service.restart", {"service": "dnsmasq"}).check(
+        "config_captured"
+    )
+    assert check.blocks is True
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_a_known_unapplied_config_stays_blocked(live: Live) -> None:
+    """Only UNKNOWN is confirmed at approval; a known unapplied saved
+    configuration still makes the restart HIGH risk, never approvable."""
+    live.as_ap()
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    [record] = live.dns_records()
+    inp = _verdict(live, record)[1]
+    drift = replace(inp, context=replace(inp.context, service_config_unapplied=True))
+    verdict = live.engine.decider._gate(drift, live.engine.context_for(record))
+    assert verdict.decision.outcome is not hm.DecisionOutcome.REQUIRES_APPROVAL
+    assert "service_config_unapplied" in verdict.decision.risk.reasons
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_a_gateway_with_pools_stays_blocked(live: Live) -> None:
+    """The router model is a gateway with active pools: who depends on its
+    dnsmasq is not derivable, so the fact stays unknown and blocks (the
+    master's decision). The rest of the evidence is in place."""
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    [record] = live.dns_records()
+    assert live.coordinator.active_dhcp_pool_count > 0
+    candidate = live.candidate()
+    assert candidate is not None  # the playbook proposes ...
+    _snap, inp, verdict = _verdict(live, record)
+    # ... the cause is confirmed, but the policy says: context missing
+    assert inp.incident.cause_status is hp.CauseStatus.CONFIRMED
+    assert verdict.decision.outcome is hm.DecisionOutcome.INSUFFICIENT_EVIDENCE
+    assert _blocking(verdict) == {"context_missing"}
+    assert verdict.decision.risk.missing == ("service_dependant_routers",)
+
+
+@pytest.mark.usefixtures("quiet_security")
+@pytest.mark.parametrize("case", ["uses_the_ap", "hands_it_out", "stale", "unknown"])
+async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
+    live: Live, case: str
+) -> None:
+    """Another router that names the AP as its resolver or as its DHCP DNS
+    option, or whose resolvers are not known from a fresh poll: the
+    dependants stay unknown and block."""
+    other = live.as_ap()
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    if case == "uses_the_ap":
+        other.wan_status = {"diag_facts": {"dns_servers": [{"address": AP_ADDR}]}}
+    elif case == "hands_it_out":
+        other.dhcp_dns_servers = frozenset({AP_ADDR})
+    elif case == "stale":
+        other.last_seen = datetime.fromtimestamp(
+            live.now - he.DNS_DEPENDANTS_POLL_MAX_AGE_S - 120, UTC
+        )
+    else:
+        other.wan_status = {}
+    [record] = live.dns_records()
+    _snap, inp, verdict = _verdict(live, record)
+    assert inp.context.service_dependant_routers is None
+    assert verdict.decision.outcome is hm.DecisionOutcome.INSUFFICIENT_EVIDENCE
+    assert verdict.decision.risk.missing == ("service_dependant_routers",)
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_a_deliberate_stop_creates_nothing(live: Live) -> None:
+    """``/etc/init.d/dnsmasq stop``: procd drops the service from its list.
+    Network Intelligence does not report that on purpose; no incident, no
+    record, no proposal (the detection is not loosened)."""
+    live.as_ap()
+    await live.diagnostics()
+    await live.polls()
+    gone = {k: v for k, v in kit.SERVICE_LIST.items() if k != "dnsmasq"}
+    with patch.dict(kit.SERVICE_LIST, gone, clear=True):
+        await live.polls()
+        await live.polls()
+    live.internet()
+    assert live.dns_records() == []
 
 
 @pytest.mark.usefixtures("quiet_security")
@@ -402,35 +538,15 @@ async def test_c2i_the_candidate_is_decided_again_before_the_call(
 
 
 @pytest.mark.usefixtures("quiet_security")
-async def test_c2i_an_ap_without_pool_or_wan_gets_the_proposal(live: Live) -> None:
-    """User's decision "Ja, auch ohne Pool": an AP (no WAN, no active
-    pool) with an enabled dnsmasq gets the proposal; its WAN is unknown,
-    the internet is measured from Home Assistant."""
-
-    def ap(data: Any) -> None:
-        data.wan_status = dict(data.wan_status, wan_found=False, connected=False)
-
-    await live.diagnostics()
-    await live.polls(ap)
-    await live.polls(ap, services=STOPPED)
-    await live.polls(ap, services=STOPPED)
-    live.coordinator._dhcp_pools = []
-    assert live.coordinator.active_dhcp_pool_count == 0
-    live.internet()
-    [record] = live.dns_records()
-    snap = live.engine.decider.provider.collect(live.engine.context_for(record))
-    assert he._wan_up(live.world.hass, R1, snap.preflight_facts) is None
-    candidate = live.candidate()
-    assert candidate is not None
-    assert dict(candidate.action.params) == {"service": "dnsmasq"}
-    check = snap.preflight.check("components_known")
-    assert check.reason == "service_known_enabled"
-
-
-@pytest.mark.usefixtures("quiet_security")
+@pytest.mark.parametrize("ap", [False, True], ids=["gateway", "ap"])
 async def test_c2i_a_dnsmasq_switched_off_on_purpose_is_never_proposed(
-    live: Live,
+    live: Live, ap: bool
 ) -> None:
+    """Switched off (``rc`` enabled false) and stopped: no candidate, also
+    on the AP where a crashed dnsmasq would be approvable; the procd cause
+    needs enabled and not running."""
+    if ap:
+        live.as_ap()
     await live.diagnostics()
     await dnsmasq_fails(live, rc=DISABLED)
     live.internet()
@@ -446,6 +562,7 @@ async def test_c2i_a_dnsmasq_switched_off_on_purpose_is_never_proposed(
         snap.preflight_facts, "service.restart", {"service": "dnsmasq"}
     ).check("components_known")
     assert (check.reason, check.blocks) == ("service_disabled_on_purpose", True)
+    assert snap.facts.service_fault is not True
 
 
 # ---------------------------------------------------------------------------
@@ -555,3 +672,102 @@ def test_c2i_temporal_only_only_for_an_observed_service(
             None,  # type: ignore[arg-type]
         )
     assert got.temporal_only is expected
+
+
+# ---------------------------------------------------------------------------
+# The procd cause on its own (C2-I extension)
+# ---------------------------------------------------------------------------
+
+_OWN = hp.IncidentFacts(
+    incident_type="system_service_restart",
+    source_families=1,
+    is_root=True,
+    temporal_only=False,
+    target_fact=hp.TargetFact.DIRECT,
+    cause_outside_router=False,
+)
+_ROOT = hp.IncidentFacts(incident_type="system_service_restart", is_root=True)
+
+
+def _facts(**kw: Any) -> he.HealFacts:
+    base: dict[str, Any] = {"incident": _OWN, "service_fault": True}
+    base.update(kw)
+    return he.HealFacts(**base)
+
+
+def test_c2i_procd_cause_holds_with_complete_evidence() -> None:
+    assert he._procd_cause("service.restart", {"service": "dnsmasq"}, _facts(), _ROOT)
+
+
+@pytest.mark.parametrize(
+    ("action", "params", "facts", "root"),
+    [
+        ("service.restart", {"service": "odhcpd"}, _facts(), _ROOT),
+        ("network.reload", {"service": "dnsmasq"}, _facts(), _ROOT),
+        ("service.restart", {"service": "dnsmasq"}, _facts(service_fault=None), _ROOT),
+        ("service.restart", {"service": "dnsmasq"}, _facts(service_fault=False), _ROOT),
+        ("service.restart", {"service": "dnsmasq"}, _facts(incident=None), _ROOT),
+        (
+            "service.restart",
+            {"service": "dnsmasq"},
+            _facts(incident=replace(_OWN, temporal_only=True)),
+            _ROOT,
+        ),
+        (
+            "service.restart",
+            {"service": "dnsmasq"},
+            _facts(incident=replace(_OWN, cause_outside_router=True)),
+            _ROOT,
+        ),
+        (
+            "service.restart",
+            {"service": "dnsmasq"},
+            _facts(incident=replace(_OWN, cause_outside_router=None)),
+            _ROOT,
+        ),
+        (
+            "service.restart",
+            {"service": "dnsmasq"},
+            _facts(incident=replace(_OWN, target_fact=hp.TargetFact.LOG_ONLY)),
+            _ROOT,
+        ),
+        (
+            "service.restart",
+            {"service": "dnsmasq"},
+            _facts(incident=replace(_OWN, source_families=0)),
+            _ROOT,
+        ),
+        (
+            "service.restart",
+            {"service": "dnsmasq"},
+            _facts(),
+            replace(_ROOT, is_root=False),
+        ),
+    ],
+    ids=[
+        "other_service",
+        "other_action",
+        "fault_unknown",
+        "it_runs",
+        "no_evidence",
+        "only_time",
+        "cause_outside",
+        "outside_unknown",
+        "target_log_only",
+        "no_family",
+        "not_root",
+    ],
+)
+def test_c2i_procd_cause_needs_every_piece(
+    action: str, params: dict[str, str], facts: he.HealFacts, root: Any
+) -> None:
+    assert not he._procd_cause(action, params, facts, root)
+
+
+def test_c2i_only_the_saved_config_is_confirmed_at_approval() -> None:
+    """Master's decision: only ``service_config_unapplied`` of a service
+    restart is left to the approval dialog; nothing else."""
+    assert dict(hp.CONFIRMED_AT_APPROVAL) == {
+        "service.restart": frozenset({"service_config_unapplied"})
+    }
+
