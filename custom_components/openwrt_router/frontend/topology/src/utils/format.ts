@@ -35,3 +35,16 @@ export function formatBytes(bytes: number | null | undefined): string {
   if (bytes >= 1e3) return `${num(bytes / 1e3)} KB`;
   return `${num(bytes)} B`;
 }
+
+/** "1 Problem" / "3 Probleme": count with the German singular or plural. */
+export function countLabel(count: number, singular: string, plural: string): string {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
+/** Placeholder for a detail value the backend did not send (e.g. no uptime yet). */
+export const NO_VALUE = '—';
+
+/** The value, or NO_VALUE when it is missing or an empty string. */
+export function valueOrDash<T>(value: T | null | undefined): T | typeof NO_VALUE {
+  return value == null || value === '' ? NO_VALUE : value;
+}

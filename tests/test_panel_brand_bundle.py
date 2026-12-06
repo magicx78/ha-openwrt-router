@@ -44,6 +44,9 @@ BUNDLE_VERSIONS = {
     "82e578a6acbea9350b40e598521ce07f9869ab683a9f0f3b905792e34c5fe56b": "20261205-mobile-ports1",
     # 1.58.1: panel height minus HA's safe-area insets (phone tab bar), no minimap on phones
     "caa47162b843fde33063e583608a3612cbf40ccbd866bba1d8e71cf12c0d9672": "20261205-safearea1",
+    # panel fixes of the browser check 2026-12-06 (status bar wraps, wiring table
+    # scrolls, ten phone tabs fit, device rows wrap, Self-Healing texts)
+    "886eab9b66bd50e6549134cfff2a357aeb46a4af485cff5a93b096f41602e603": "20261206-mobilefix1",
 }
 
 CDN_HOSTS = (

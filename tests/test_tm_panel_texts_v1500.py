@@ -8,7 +8,8 @@ keys from the backend itself, per source of ``tm_sources.py``:
 * ``core_audit.<event type>``: the core types (``CoreEventType``) and the
   module types of every module that registers an event prefix (WiFi RF,
   network diagnostics, Configuration Manager, Traffic Analytics, Security
-  Center: rule ids of its detectors, trust actions, status and settings).
+  Center: rule ids of its detectors, trust actions, status and settings;
+  Self-Healing: one type per action state and the manual router action).
 * ``config_versions.<reason>.<status>``: ``BackupReason`` x ``VersionStatus``.
 * ``ni_events.<kind>``: the log kinds of ``log_parser`` that the engine
   stores (``<category>.<kind>`` minus ``COUNT_ONLY_KINDS``), the ``*_KIND``
@@ -34,6 +35,8 @@ from pathlib import Path
 from custom_components.openwrt_router import (
     config_manager,
     diag_core,
+    heal_guard,
+    heal_journal,
     log_parser,
     net_engine,
     net_rules,
@@ -87,6 +90,8 @@ def audit_types() -> set[str]:
         security_center.EVENT_SETTINGS,
     }
     types |= set(security_model.AUDIT_MANDATORY_TYPES)
+    # Self-Healing audit types were shown as "Code core_audit.…" (2026-12-06).
+    types |= set(heal_journal.AUDIT_TYPES.values()) | {heal_guard.EVENT_MANUAL_ACTION}
     types |= {security_model.event_type(rule) for rule in _security_rule_ids()}
     return types
 

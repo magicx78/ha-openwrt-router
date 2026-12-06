@@ -14,7 +14,7 @@ import { SpeedChart } from './SpeedChart';
 import { signalQuality } from '../layout';
 import { formatConnectedSince, formatLeaseExpiry, safeHttpUrl } from '../api';
 import { shortName, deviceLabel, CONFIDENCE_LABEL, isWanPort } from './PortStrip';
-import { formatBitRate, formatBytes } from '../utils/format';
+import { formatBitRate, formatBytes, valueOrDash } from '../utils/format';
 import { vlanColor } from '../utils/vlanColor';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 import { routerTrafficRows, uplinkTrafficRows, type RouterTraffic, type UplinkTraffic } from '../enterprise/traffic/trafficTopology';
@@ -864,7 +864,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="detail-row">
       <span>{label}</span>
-      <span>{value}</span>
+      <span>{valueOrDash(value)}</span>
     </div>
   );
 }

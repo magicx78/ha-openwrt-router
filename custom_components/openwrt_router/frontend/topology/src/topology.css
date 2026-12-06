@@ -187,15 +187,20 @@
 
 /* ── Status bar (top header) ─────────────────────────────────────────── */
 .status-bar {
-  height: var(--statusbar-h);
+  /* Wraps instead of clipping (was a fixed height that hid the overflow):
+     on a phone, and at about 976 px panel width next to the HA sidebar,
+     search, overlay toggles, grouping and "fit view" were cut off. Wrapping
+     keeps every control visible in place, without a menu or a hidden
+     scroll area; a bar that fits stays one 48 px line as before. */
+  min-height: var(--statusbar-h);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 0 16px;
+  gap: 8px 12px;
+  padding: 8px 16px;
   background: rgba(var(--rgb-bg), 0.92);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  overflow: hidden;
 }
 
 .status-bar__title {
@@ -1020,13 +1025,17 @@
   font-size: 12px;
   padding: 2px 0;
 }
-.detail-row span:first-child { color: var(--text-secondary); }
-.detail-row span:last-child  {
+/* Direct children only: a value with inner spans (the status badge: dot +
+   "Online") got the 60 % cap and break-all a second time and broke "Online"
+   letter by letter. overflow-wrap: anywhere still breaks long MACs/IPs but
+   prefers spaces. */
+.detail-row > span:first-child { color: var(--text-secondary); }
+.detail-row > span:last-child  {
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
   text-align: right;
   max-width: 60%;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .detail-client-list { display: flex; flex-direction: column; gap: 4px; }
@@ -1127,7 +1136,10 @@
   }
   .topo-sidebar .sidebar-toggle { display: none; }
   .topo-sidebar .sidebar-nav { flex-direction: row; padding: 0; gap: 0; overflow-x: auto; }
-  .topo-sidebar .sidebar-item { flex: 1 0 40px; width: auto; height: 100%; padding: 0; justify-content: center; }
+  /* Shrinks to fit: ten tabs (with Diagnose) at 40 px each needed 400 px
+     and pushed "Einst." half off a 375 px screen. 32 px still fits eleven
+     tabs on a 360 px phone; beyond that the bar scrolls as before. */
+  .topo-sidebar .sidebar-item { flex: 1 1 0; min-width: 32px; width: auto; height: 100%; padding: 0; justify-content: center; }
   .topo-sidebar .sidebar-item__label, .topo-sidebar .sidebar-badge { display: none; }
   .topo-layout   { gap: 14px; padding: 14px 8px 28px; }
   .topo-row--aps { gap: 8px; }
@@ -1135,7 +1147,21 @@
   .gateway-card  { width: clamp(160px, 94vw, 340px); }
   .ap-card       { width: clamp(148px, 90vw, 320px); }
   .client-strip  { width: clamp(128px, 90vw, 320px); }
-  .status-bar__search input { width: 100px; }
+  /* Wrapped bar in three short lines: health + filters, search (takes the
+     rest of its line) + toggles, grouping + fit view. */
+  .status-bar { gap: 6px 8px; padding: 6px 8px; }
+  .status-bar__divider, .status-bar__gap { display: none; }
+  .status-bar .filter-btn { padding: 4px 8px; }
+  .status-bar__search { flex: 1 1 120px; min-width: 0; }
+  .status-bar__search input { width: 100%; min-width: 0; }
+  /* Device list: one line per device was 495 px wide on a 375 px phone.
+     Name on the first line, badge/signal/clients below, load bar last.
+     Scoped by .device-list: the base .device-row rules come later in this
+     file and would win otherwise. */
+  .device-list .device-row { flex-wrap: wrap; row-gap: 6px; padding: 10px; }
+  .device-list .device-row__info { flex: 1 1 calc(100% - 46px); }
+  .device-list .device-row__right { margin-left: auto; }
+  .device-list .device-row__distribution { flex-basis: 100%; padding-left: 0; }
   /* 1.58.1: the 160 px overview box sat over the right edge of the cards
      (they are 90–94 vw wide here); the phone layout is one column that is
      scrolled by touch, so the overview is left out. Two classes: the base
@@ -1389,7 +1415,10 @@
   background: rgba(var(--rgb-ink), 0.04);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  overflow: hidden;
+  /* Scrolls sideways when narrower than one row (phone, narrow panel);
+     overflow: hidden made Ziel-Port, Medium and VLANs unreachable. */
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 .wiring-row {
   display: grid;
@@ -1402,6 +1431,9 @@
     78px                   /* Medium */
     minmax(120px, 1.4fr)   /* VLANs */
     minmax(70px, 0.9fr);   /* Status */
+  /* The track minimums (716 px) + 7 gaps + padding: every row keeps the same
+     width, so the columns stay aligned while the table scrolls. */
+  min-width: calc(716px + 7 * 10px + 2 * 12px);
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
