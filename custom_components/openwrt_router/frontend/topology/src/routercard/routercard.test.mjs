@@ -330,6 +330,10 @@ test('older snapshot without the flag: names decide, eth0 beside switch ports is
   assert.deepEqual(M.cardPorts(gwOld).map(x => x.key), ['wan', 'lan1', 'lan2']);
   // a repeater whose only socket is eth0
   assert.deepEqual(M.cardPorts([p('eth0'), p('phy0-ap0')]).map(x => x.key), ['eth0']);
+  // DSA LAN with its WAN on eth1 (no "wan" port): eth1 is the WAN socket
+  assert.ok(M.cardPorts(['eth1', 'lan1', 'lan2'].map(p)).map(x => x.key).includes('eth1'));
+  // two plain ethernet sockets, no switch
+  assert.deepEqual(M.cardPorts([p('eth0'), p('eth1')]).map(x => x.key), ['eth0', 'eth1']);
   // once one port carries the flag, an unflagged one is not trusted
   assert.deepEqual(M.cardPorts([{ ...p('wan'), jack: true }, p('lan9')]).map(x => x.key), ['wan']);
 });

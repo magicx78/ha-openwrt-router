@@ -96,3 +96,25 @@ def test_snapshot_carries_the_flag_and_none_for_old_data():
         "wg0": False,
         "lan1": None,
     }
+
+
+@pytest.mark.asyncio
+async def test_reply_without_any_devtype_leaves_the_decision_to_the_panel(mock_api):
+    devices = {"eth0": _dev(None, "1000F"), "phy0-ap0": _dev(None)}
+    assert await _ports(mock_api, devices) == {"eth0": None, "phy0-ap0": None}
+
+
+@pytest.mark.asyncio
+async def test_virtual_ethernet_netdevs_are_no_sockets(mock_api):
+    devices = {
+        "eth0": _dev("ethernet", "1000F"),
+        "eth1": _dev("ethernet", "1000F"),
+        "ifb-eth0": _dev("ethernet"),
+        "veth0": _dev("ethernet"),
+    }
+    assert await _ports(mock_api, devices) == {
+        "eth0": True,
+        "eth1": True,
+        "ifb-eth0": False,
+        "veth0": False,
+    }

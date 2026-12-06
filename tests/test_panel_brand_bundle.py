@@ -55,7 +55,7 @@ BUNDLE_VERSIONS = {
     # Time Machine title for the presses' own audit module (self_healing_manual)
     "746b259911c2d51a56f769022bcb3501a56e438f664478edb1f407c0a41e9bbf": "20261206-c2f-audit1",
     # router card: only sockets as ports (no Wi-Fi, tunnel, DSA conduit), short VLAN line
-    "d52e31ba25a2c533cc3475696061ad6d70e18468caccb5630aa26f33d75a914b": "20261206-routerports1",
+    "f259bf69dc88f11bfc7ba2238171c97cc32dd8df07de5d0e3b669610e6afe7b0": "20261206-routerports1",
 }
 
 CDN_HOSTS = (

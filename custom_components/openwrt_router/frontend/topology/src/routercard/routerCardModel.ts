@@ -113,14 +113,15 @@ const NOT_A_JACK = /^(phy\d|wlan|wl\d|wds|mesh|ath|ra\d|rai\d|sta\d|radio|wg|tun
  * Is this port a socket on the device? The backend's flag decides (DSA port,
  * or ethernet that is no DSA conduit). Older snapshots without the flag: drop
  * Wi-Fi/tunnel/bridge names and VLAN sub-interfaces, and an "eth" interface
- * when the router also reports wan/lan switch ports (then it is the CPU port).
+ * when the router also reports a "wan" switch port (then eth is the DSA CPU
+ * port; without one, eth may well be the WAN socket and stays).
  */
 export function isJackPort(p: PortStat, all: readonly PortStat[]): boolean {
   if (typeof p.jack === 'boolean') return p.jack;
   if (all.some(o => typeof o.jack === 'boolean')) return false;
   const name = p.name.trim();
   if (NOT_A_JACK.test(name) || name.includes('.') || name.includes('@')) return false;
-  if (/^eth\d+$/i.test(name) && all.some(o => /^(wan|lan)\d*$/i.test(o.name.trim()))) return false;
+  if (/^eth\d+$/i.test(name) && all.some(o => /^wan\d*$/i.test(o.name.trim()))) return false;
   return true;
 }
 

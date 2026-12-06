@@ -704,17 +704,39 @@ def _channel_number(value: Any) -> int | None:
     return channel if channel > 0 else None
 
 
-def _is_jack(name: str, devtype: Any, conduits: set[str]) -> bool:
-    """Return True for a network.device entry that is a socket on the device.
+# Virtual netdevs netifd may still report as "ethernet" (no DEVTYPE in sysfs).
+_NOT_A_JACK_PREFIXES: Final = (
+    "tap",
+    "veth",
+    "ifb",
+    "dummy",
+    "docker",
+    "gretap",
+    "teql",
+    "bond",
+)
+
+
+def _is_jack(
+    name: str, devtype: Any, conduits: set[str], devtypes_known: bool
+) -> bool | None:
+    """Return whether a network.device entry is a socket on the device.
 
     netifd reports ``devtype`` "dsa" for DSA switch ports and "ethernet" for
     plain ethernet interfaces; Wi-Fi interfaces, WireGuard and other tunnels
     come without one. The DSA conduit (CPU port, e.g. "eth0" behind lan1-3)
-    is ethernet too but has no socket of its own.
+    is ethernet too but has no socket of its own. None when the reply has no
+    devtype at all (older netifd): the panel then decides by name.
     """
+    if not devtypes_known:
+        return None
     if devtype == "dsa":
         return True
-    return devtype == "ethernet" and name not in conduits
+    return (
+        devtype == "ethernet"
+        and name not in conduits
+        and not name.startswith(_NOT_A_JACK_PREFIXES)
+    )
 
 
 def _parse_port_speed(raw: Any) -> tuple[int | None, str | None]:
@@ -4716,7 +4738,7 @@ class OpenWrtAPI:
             [
                 {
                     "name": str,          # "lan1", "wan", "eth0", etc.
-                    "jack": bool,         # a socket on the device (see above)
+                    "jack": bool | None,  # a socket on the device (see above)
                     "up": bool,
                     "speed_mbps": int | None,  # Mbps or None if no link / unknown
                     "duplex": str | None,      # "full" | "half" | None
@@ -4752,6 +4774,12 @@ class OpenWrtAPI:
             if isinstance(dev.get(key), str) and dev.get(key)
         }
 
+        # An older netifd sends no devtype at all; then no entry is judged.
+        devtypes_known = any(
+            isinstance(dev, dict) and isinstance(dev.get("devtype"), str)
+            for dev in result.values()
+        )
+
         ports: list[dict[str, Any]] = []
         for name, dev in result.items():
             if not isinstance(dev, dict):
@@ -4778,7 +4806,7 @@ class OpenWrtAPI:
                 "rx_packets": int(stats.get("rx_packets", 0)),
                 "tx_packets": int(stats.get("tx_packets", 0)),
                 "carrier": carrier if isinstance(carrier, bool) else None,
-                "jack": _is_jack(name, dev.get("devtype"), conduits),
+                "jack": _is_jack(name, dev.get("devtype"), conduits, devtypes_known),
             }
             # Kept from the same reply for the network intelligence engine
             # (error ratio, link flaps); None when the field is missing.
