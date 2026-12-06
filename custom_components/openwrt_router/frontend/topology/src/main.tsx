@@ -14,7 +14,7 @@ import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { TopologyView } from './TopologyView';
 import { adaptSnapshot, createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
-import { MOCK_DATA } from './mockData';
+import { MOCK_DATA, mockPoll } from './mockData';
 import { registerEnterpriseTab } from './enterprise/registry';
 import { bindConfigHass, installConfigMock } from './enterprise/config/register';
 import { bindSecurityHass, installSecurityMock } from './enterprise/security/register';
@@ -336,6 +336,12 @@ if (rootEl) {
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
+  // DEV ONLY — a "poll" every 10 s moves the mock's byte counters on wan,
+  // lan1 and lan2 (lan3 stays put), so the activity LEDs can be watched.
+  if (import.meta.env.DEV && !devParams.has('switchmock')) {
+    let poll = 0;
+    setInterval(() => renderDev(mockPoll(++poll)), 10_000);
+  }
   // DEV ONLY — ?switchmock=<scenario> shows a real mesh snapshot with a managed
   // switch (switch/switchFixture.json: anchored, conflict, unreachable,
   // unanchored, configured_gateway, inferred_only, and since 1.57.0 the MAC

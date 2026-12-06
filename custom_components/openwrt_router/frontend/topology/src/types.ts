@@ -151,6 +151,9 @@ export interface PortStat {
   connectedDevice?: string;   // hostname or MAC of device connected to this port
   rxBytes?: number | null;
   txBytes?: number | null;
+  /** A socket on the device (backend: DSA port or ethernet that is no DSA
+   *  conduit). false = Wi-Fi, tunnel, CPU port …; undefined = older backend. */
+  jack?: boolean;
   // ── v1.21 port-device model — all optional so old snapshots keep working ──
   role?: 'lan' | 'wan';
   connectedDevices?: PortDevice[];  // devices mapped to this port (sorted, capped)

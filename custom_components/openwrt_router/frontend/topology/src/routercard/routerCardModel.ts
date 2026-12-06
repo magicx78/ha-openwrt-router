@@ -24,6 +24,8 @@ export interface RouterCardPort {
   up: boolean;
   speed: string;
   vlan: string;
+  /** All VLANs of the port ("VLAN 10, 20, 30"), '' without. */
+  vlanTitle: string;
   stat: PortStat;
 }
 
@@ -81,11 +83,46 @@ function portRole(p: PortStat): 'wan' | 'lan' {
   return /^wan/i.test(p.name) ? 'wan' : 'lan';
 }
 
+function portVlanIds(p: PortStat): number[] {
+  return [...new Set((p.vlanIds ?? []).filter(n => Number.isFinite(n)))].sort((a, b) => a - b);
+}
+
+/** VLANs shown in a tile before the rest is counted ("10 · 20 +2"). */
+export const TILE_VLANS = 2;
+
 /** VLAN line of a port tile: its VLAN ids, "Internet" for a WAN port without VLANs, else "–". */
 export function portVlanText(p: PortStat): string {
-  const ids = [...new Set((p.vlanIds ?? []).filter(n => Number.isFinite(n)))].sort((a, b) => a - b);
+  const ids = portVlanIds(p);
+  if (ids.length > TILE_VLANS) return `${ids.slice(0, TILE_VLANS).join(' · ')} +${ids.length - TILE_VLANS}`;
   if (ids.length > 0) return ids.join(' · ');
   return portRole(p) === 'wan' ? 'Internet' : DASH;
+}
+
+/** Every VLAN of a port, for the tile's tooltip. */
+export function portVlanTitle(p: PortStat): string {
+  const ids = portVlanIds(p);
+  return ids.length > 0 ? `VLAN ${ids.join(', ')}` : '';
+}
+
+// Interfaces that are never a socket, by name — only used for snapshots from
+// backends before the "jack" flag (Wi-Fi, tunnels, bridges, loopback, VLAN
+// sub-interfaces). The DSA conduit cannot be told by name alone; see isJackPort.
+const NOT_A_JACK = /^(phy\d|wlan|wl\d|wds|mesh|ath|ra\d|rai\d|sta\d|radio|wg|tun|tap|gre|gretap|ip6|sit|vti|xfrm|ppp|pppoe|l2tp|ifb|veth|lo$|br-|bond|teql|dummy|docker|zt)/i;
+
+/**
+ * Is this port a socket on the device? The backend's flag decides (DSA port,
+ * or ethernet that is no DSA conduit). Older snapshots without the flag: drop
+ * Wi-Fi/tunnel/bridge names and VLAN sub-interfaces, and an "eth" interface
+ * when the router also reports a "wan" switch port (then eth is the DSA CPU
+ * port; without one, eth may well be the WAN socket and stays).
+ */
+export function isJackPort(p: PortStat, all: readonly PortStat[]): boolean {
+  if (typeof p.jack === 'boolean') return p.jack;
+  if (all.some(o => typeof o.jack === 'boolean')) return false;
+  const name = p.name.trim();
+  if (NOT_A_JACK.test(name) || name.includes('.') || name.includes('@')) return false;
+  if (/^eth\d+$/i.test(name) && all.some(o => /^wan\d*$/i.test(o.name.trim()))) return false;
+  return true;
 }
 
 /** WAN ports first, then by the number in the name (lan1, lan2 … lan10), then by name. */
@@ -104,13 +141,15 @@ export function orderPorts(ports: readonly PortStat[]): PortStat[] {
 }
 
 export function cardPorts(ports: readonly PortStat[] | undefined): RouterCardPort[] {
-  return orderPorts(ports ?? []).map(p => ({
+  const all = ports ?? [];
+  return orderPorts(all.filter(p => p && typeof p.name === 'string' && isJackPort(p, all))).map(p => ({
     key: p.name.trim().toLowerCase(),
     label: portLabel(p.name),
     role: portRole(p),
     up: p.up === true,
     speed: p.up === true ? portSpeedText(p.speed_mbps) : DASH,
     vlan: portVlanText(p),
+    vlanTitle: portVlanTitle(p),
     stat: p,
   }));
 }
@@ -224,6 +263,18 @@ export function portRates(prev: CounterSample | null, cur: CounterSample): Recor
     out[k] = (b - a) / dt;
   }
   return out;
+}
+
+/**
+ * How long a measured rate stays valid when the counters stop changing. The
+ * panel fetches every 30 s, the router is polled every 60 s (300 s with the
+ * SSH fallback), so equal counters in two snapshots are normal; after 2.5
+ * change intervals without a change the LED goes quiet (150 s … 660 s, so
+ * a 30 s fetch never races the 60 s poll).
+ */
+export function ratesStaleMs(changeIntervalMs: number): number {
+  const v = Number.isFinite(changeIntervalMs) ? changeIntervalMs * 2.5 : 0;
+  return Math.round(Math.min(660_000, Math.max(150_000, v)));
 }
 
 /** Below this rate (bytes/s) the activity LED stays steady. */

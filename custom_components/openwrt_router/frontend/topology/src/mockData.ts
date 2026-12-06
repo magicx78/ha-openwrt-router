@@ -1,5 +1,6 @@
 import { TopologyData, SwitchPort, SwitchPortDevice } from './types';
 import { clientDisplayName } from './utils/clientName';
+import { adaptPortStat } from './api';
 
 const MOCK_PORT_DEVICES: Record<number, SwitchPortDevice[]> = {
   4: [{ name: 'nas', ip: '192.0.2.20' }],
@@ -11,6 +12,70 @@ const MOCK_PORT_DEVICES: Record<number, SwitchPortDevice[]> = {
 };
 
 const MOCK_SWITCH_ID = 'switch:managed:mock_switch';
+
+const device = (mac: string, ip: string | null, name: string | null, source: string, confidence: string, extra: Record<string, unknown> = {}) =>
+  ({ mac, ip, name, source, confidence, ...extra });
+const CAM = device('de:ad:be:ef:00:01', '10.10.10.23', 'reolink-cam', 'fdb+dhcp+arp', 'high');
+const AP1 = device('de:ad:be:ef:00:02', '10.10.10.2', 'aPclient1', 'trunk_map', 'high', { is_router: true, router_node_id: 'ap1' });
+
+/**
+ * Gateway port_stats as topology_diagnostic._slim_port_stats sends them for a
+ * Cudy WR3000 (2026-12-06): DSA ports wan/lan1-3, and what network.device also
+ * reports — the DSA conduit eth0, Wi-Fi interfaces, WireGuard (jack: false).
+ */
+export const MOCK_GATEWAY_PORT_STATS = [
+  {
+    name: 'wan', up: true, speed_mbps: 1000, duplex: 'full', vlan_ids: [], jack: true,
+    rx_bytes: 9_400_000_000, tx_bytes: 1_200_000_000,
+    role: 'wan', connected_devices: [], device_count: 0, mapping_confidence: 'none',
+  },
+  {
+    // single device, full identity → high confidence + name badge
+    name: 'lan1', up: true, speed_mbps: 100, duplex: 'full', vlan_ids: [10], jack: true,
+    rx_bytes: 310_000_000, tx_bytes: 42_000_000,
+    role: 'lan', connected_device: 'reolink-cam', connected_devices: [CAM], primary_device: CAM,
+    device_count: 1, has_downstream_switch: false, mapping_confidence: 'high',
+  },
+  {
+    // AP + extra device behind an unmanaged switch → "Switch/AP" badge
+    name: 'lan2', up: true, speed_mbps: 1000, duplex: 'full', vlan_ids: [10, 20], jack: true,
+    rx_bytes: 7_800_000_000, tx_bytes: 6_100_000_000,
+    role: 'lan', connected_device: 'aPclient1',
+    connected_devices: [
+      AP1,
+      device('de:ad:be:ef:00:03', '10.10.10.40', null, 'fdb+arp', 'medium'),
+      device('de:ad:be:ef:00:04', null, null, 'fdb', 'medium'),
+    ],
+    primary_device: AP1, device_count: 3, has_downstream_switch: true, mapping_confidence: 'high',
+  },
+  {
+    // link up, no FDB entries → "Unbekannt"; trunk with four VLANs; quiet (counters never move)
+    name: 'lan3', up: true, speed_mbps: 1000, duplex: 'full', vlan_ids: [10, 20, 30, 40], jack: true,
+    rx_bytes: 1_000, tx_bytes: 2_000,
+    role: 'lan', connected_devices: [], device_count: 0, mapping_confidence: 'none',
+  },
+  { name: 'eth0', up: true, speed_mbps: 2500, duplex: 'full', vlan_ids: [], jack: false, rx_bytes: 18_000_000_000, tx_bytes: 7_400_000_000, role: 'lan' },
+  { name: 'phy0-ap0', up: true, speed_mbps: null, duplex: null, vlan_ids: [], jack: false, rx_bytes: 4_000_000, tx_bytes: 9_000_000, role: 'lan' },
+  { name: 'phy0-ap1', up: true, speed_mbps: null, duplex: null, vlan_ids: [20], jack: false, rx_bytes: 1_000_000, tx_bytes: 2_000_000, role: 'lan' },
+  { name: 'phy1-ap0', up: true, speed_mbps: null, duplex: null, vlan_ids: [], jack: false, rx_bytes: 6_000_000, tx_bytes: 8_000_000, role: 'lan' },
+  { name: 'wg0', up: true, speed_mbps: null, duplex: null, vlan_ids: [], jack: false, rx_bytes: 500_000, tx_bytes: 700_000, role: 'lan' },
+];
+
+/** Ports whose counters move between two mock polls (the LED blinks there). */
+const MOCK_BUSY_PORTS: Record<string, number> = { wan: 3_500_000, lan1: 40_000, lan2: 2_600_000 };
+
+/**
+ * The mock as the n-th poll (every 10 s) sees it: busy ports have moved on
+ * by n × their rate × 10 s, lan3 and the AP ports stay put. Dev mode re-renders with it so
+ * the activity LEDs can be watched.
+ */
+export function mockPoll(n: number): TopologyData {
+  const ports = MOCK_GATEWAY_PORT_STATS.map(p => {
+    const bps = MOCK_BUSY_PORTS[p.name];
+    return bps ? { ...p, rx_bytes: p.rx_bytes + n * bps * 10, tx_bytes: p.tx_bytes + n * Math.round(bps / 6) * 10 } : p;
+  });
+  return { ...MOCK_DATA, gateway: { ...MOCK_DATA.gateway, portStats: ports.map(adaptPortStat) } };
+}
 
 export const MOCK_DATA: TopologyData = {
   timestamp: new Date().toISOString(),
@@ -40,43 +105,11 @@ export const MOCK_DATA: TopologyData = {
     // bit/s, averaged between two polls (backend wan_traffic)
     wanTraffic: { downstream_bps: 28_000_000, upstream_bps: 900_000, interval_s: 60, sampled_at: new Date().toISOString() },
     // v1.21 port-device model — exercises every badge/tooltip/popup branch
-    portStats: [
-      {
-        name: 'wan', up: true, speed_mbps: 1000, duplex: 'full',
-        role: 'wan', connectedDevices: [], deviceCount: 0,
-        mappingConfidence: 'none',
-      },
-      {
-        // single device, full identity → high confidence + name badge
-        name: 'lan1', up: true, speed_mbps: 100, duplex: 'full', vlanIds: [10],
-        role: 'lan',
-        connectedDevices: [
-          { mac: 'de:ad:be:ef:00:01', ip: '10.10.10.23', name: 'reolink-cam', source: 'fdb+dhcp+arp', confidence: 'high', webUrl: 'http://10.10.10.23' },
-        ],
-        primaryDevice: { mac: 'de:ad:be:ef:00:01', ip: '10.10.10.23', name: 'reolink-cam', source: 'fdb+dhcp+arp', confidence: 'high', webUrl: 'http://10.10.10.23' },
-        deviceCount: 1, hasDownstreamSwitch: false,
-        webUrl: 'http://10.10.10.23', mappingConfidence: 'high',
-      },
-      {
-        // AP + extra device behind an unmanaged switch → "Switch/AP" badge
-        name: 'lan2', up: true, speed_mbps: 1000, duplex: 'full', vlanIds: [10, 20],
-        role: 'lan', connectedDevice: 'aPclient1',
-        connectedDevices: [
-          { mac: 'de:ad:be:ef:00:02', ip: '10.10.10.2', name: 'aPclient1', source: 'trunk_map', confidence: 'high', webUrl: 'http://10.10.10.2', isRouter: true, routerNodeId: 'ap1' },
-          { mac: 'de:ad:be:ef:00:03', ip: '10.10.10.40', name: undefined, source: 'fdb+arp', confidence: 'medium', webUrl: 'http://10.10.10.40' },
-          { mac: 'de:ad:be:ef:00:04', ip: undefined, name: undefined, source: 'fdb', confidence: 'medium' },
-        ],
-        primaryDevice: { mac: 'de:ad:be:ef:00:02', ip: '10.10.10.2', name: 'aPclient1', source: 'trunk_map', confidence: 'high', webUrl: 'http://10.10.10.2', isRouter: true, routerNodeId: 'ap1' },
-        deviceCount: 3, hasDownstreamSwitch: true,
-        webUrl: 'http://10.10.10.2', mappingConfidence: 'high',
-      },
-      {
-        // link up, no FDB entries → "Unbekannt"
-        name: 'lan3', up: true, speed_mbps: 1000, duplex: 'full',
-        role: 'lan', connectedDevices: [], deviceCount: 0,
-        mappingConfidence: 'none',
-      },
-    ],
+    // Gateway ports in the backend's port_stats format (snake_case, byte
+    // counters, jack flag) through the same adapter as a real snapshot, so
+    // mock and live data cannot drift apart again. v1.21 port-device model
+    // exercises every badge/tooltip/popup branch.
+    portStats: MOCK_GATEWAY_PORT_STATS.map(adaptPortStat),
   },
   accessPoints: [
     {
@@ -93,9 +126,9 @@ export const MOCK_DATA: TopologyData = {
       // proves old snapshots render exactly like before (no badges/dots).
       portStats: [
         { name: 'wan', up: true, speed_mbps: 1000, duplex: 'full' },
-        { name: 'lan1', up: true, speed_mbps: 100, duplex: 'full', connectedDevice: 'printer-og' },
+        { name: 'lan1', up: true, speed_mbps: 100, duplex: 'full', connected_device: 'printer-og' },
         { name: 'lan2', up: false, speed_mbps: null },
-      ],
+      ].map(adaptPortStat),
     },
     {
       id: 'ap2',
@@ -146,9 +179,15 @@ export const MOCK_DATA: TopologyData = {
     },
     {
       // only "behind the switch's gateway port": dashed "?" line, port unknown
-      id: 'ap5', name: 'aP-Garage', model: 'Cudy WR3000', ip: '192.0.2.6',
+      id: 'ap5', name: 'aP-Garage', model: 'FRITZ!WLAN Repeater 1750E', ip: '192.0.2.6',
       uplinkType: 'wired', uplinkTo: MOCK_SWITCH_ID, clientCount: 0, backhaulSignal: -60,
       status: 'online', uplinkProvenance: 'inferred', switchPort: null,
+      // one socket only: eth0 is the jack here (no DSA), Wi-Fi is not
+      portStats: [
+        { name: 'eth0', up: true, speed_mbps: 1000, duplex: 'full', jack: true, rx_bytes: 52_000_000, tx_bytes: 8_000_000 },
+        { name: 'phy0-ap0', up: true, speed_mbps: null, jack: false, rx_bytes: 9_000_000, tx_bytes: 4_000_000 },
+        { name: 'phy1-ap0', up: true, speed_mbps: null, jack: false, rx_bytes: 0, tx_bytes: 0 },
+      ].map(adaptPortStat),
     },
     {
       // owner entry that contradicts the measured speed: "!" marker
