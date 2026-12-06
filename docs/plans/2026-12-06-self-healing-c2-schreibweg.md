@@ -1,18 +1,22 @@
 # Plan: Self-Healing Paket C2 – der Schreibweg
 
-<!-- Ablage: docs/plans/2026-12-06-self-healing-c2-schreibweg.md · wird mit dem ersten
-     Umsetzungs-PR committet. Keine IPs, MACs, Hostnamen echter Geräte, Passwörter oder Tokens. -->
+<!-- Ablage: docs/plans/2026-12-06-self-healing-c2-schreibweg.md · eigener Doku-PR nach der
+     Freigabe; spätere Paket-PRs aktualisieren den Status-Kopf. Keine IPs, MACs, Hostnamen echter Geräte, Passwörter oder Tokens. -->
 
 ## Status
 
-- **Stand:** 2026-12-06 · **Phase:** zur Freigabe
-- **Branch/PR:** Plan auf `claude/self-healing-c2-plan-1d5ff5` (nicht gepusht) · Umsetzung je Paket
-  auf `feature/self-healing-c2-<paket>` von `origin/main` · Basis: v1.58.1
-- **Erledigt:** – · **Offen:** C2-A, C2-B, C2-C, C2-F, C2-D1, C2-D2, C2-E, C2-G, C2-H
+- **Stand:** 2026-12-06 · **Phase:** freigegeben (Nutzer, 2026-12-06), in Umsetzung
+- **Freigabe:** Der Master hat dem Nutzer die Frage „Gibst du den C2-Plan mit den fünf
+  Empfehlungen frei?“ vorgelegt. Antwort des Nutzers wörtlich am 2026-12-06: „Ja, so freigeben“.
+  Damit sind E1–E5 nach der jeweiligen Empfehlung entschieden (Abschnitt „Entscheidungen E1–E5“).
+- **Branch/PR:** Plan auf `claude/self-healing-c2-plan-1d5ff5` (Doku-PR, siehe Prüfprotokoll) ·
+  Umsetzung je Paket auf `feature/self-healing-c2-<paket>` von `origin/main` · Basis: v1.58.1
+- **Erledigt:** Plan · **Offen:** C2-A, C2-B, C2-C, C2-F, C2-D1, C2-D2, C2-E, C2-G, C2-H
   (Abschnitt „Arbeitspakete“)
-- **Blocker:** Freigabe des Plans und Antworten auf die fünf Entscheidungen E1–E5
-- **Nächster Schritt:** Nutzer entscheidet E1–E5. Danach startet Welle 1: C2-A (typisierter
-  Router-Aufruf), C2-B (Speicher), C2-C (Faktenquelle) und C2-F (Audit-Modulname), parallel.
+- **Blocker:** C2-F und C2-G warten auf den Merge der parallel laufenden Fixes an `switch.py` /
+  `follow_*.py` bzw. am Frontend (Abschnitt „Sperren wegen paralleler Arbeit“).
+- **Nächster Schritt:** Welle 1 starten: C2-A (typisierter Router-Aufruf), C2-B (Speicher) und
+  C2-C (Faktenquelle), parallel. C2-F erst nach dem Merge des `switch.py`/`follow_*`-Fixes.
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);
@@ -625,8 +629,36 @@ grüner CI und ausdrücklicher Freigabe. Keine Versionsnummer, kein CHANGELOG-Ei
   C2-E.
 - **Welle 5:** C2-H, dann Hardware-Probe (unten), dann Release-Freigabe.
 
-**Tests je Paket:** siehe Definition of Done. Dazu in jedem Paket: `tests/test_heal_*_v1530.py`
-bleiben grün. Neue Testdateien heißen `test_heal_c2_<paket>.py`.
+**Sperren wegen paralleler Arbeit (Stand 2026-12-06):** Parallel laufen ein Fix an `switch.py`
+und `follow_*.py` (PR folgt) und ein Fix am Frontend.
+- **C2-F startet erst nach dem Merge des `switch.py`/`follow_*`-Fixes.** C2-F ändert diese Dateien
+  zwar nicht selbst. Es ändert aber `heal_guard.py`, und dessen `async_manual_action` wird aus
+  `switch.py:250,273,479,491` und `follow_engine.py:786` aufgerufen. Außerdem passt es Tests der
+  Knopfdrücke an. Auf dem gemergten Stand prüfen, ob sich dort Aufrufstellen geändert haben.
+- **C2-G startet erst nach dem Merge des Frontend-Fixes.** Es baut das Bundle neu
+  (`dist/topology-bundle.js`) und setzt `_PANEL_VERSION` (`topology_panel.py`). Beides
+  überschneidet sich zwangsläufig mit jedem anderen Frontend-PR.
+- **C2-A, C2-B, C2-C, C2-D1, C2-D2, C2-E** berühren weder `switch.py`, `follow_*.py` noch das
+  Frontend. Vor dem Start von C2-A trotzdem prüfen, ob der `switch.py`/`follow_*`-Fix `api.py`
+  ändert. Wenn ja, startet C2-A erst nach dessen Merge.
+- **C2-H** ändert `heal_*.py`-Texte und Doku und läuft als letztes Paket ohnehin allein.
+
+**Je Paket: Dateien, Akzeptanzkriterien, Tests, nicht parallel zu**
+
+| Paket | Dateien (abschließend; neue Dateien markiert) | AK | Tests (neue Dateien, dazu immer alle `tests/test_heal_*_v1530.py`) | Nicht parallel zu |
+|---|---|---|---|---|
+| C2-A | `api.py`, `tests/full_router_kit.py`, neu `tests/test_api_service_typed_c2.py` | AK11 (Aufrufliste/unique_ids), Vorstufe zu AK3/AK6 | `test_api_service_typed_c2.py`; unverändert grün: `test_wifi_switch_ids_v1492.py`, `test_unique_ids_snapshot_v1494.py`, `test_api.py` | jedem PR, der `api.py` oder `tests/full_router_kit.py` ändert |
+| C2-B | `heal_model.py`, `heal_store.py`, neu `tests/test_heal_c2_store.py` | Vorstufe zu AK5/AK7 (Felder, dauerhafter Endzustand) | `test_heal_c2_store.py` (Rundreise, Migration 1.2 → 1.3 mit echtem Store, Downgrade, `evicted_terminal`); unverändert grün: `test_heal_model_v1530.py`, `test_heal_store_v1530.py` | C2-D1 und C2-D2 (lesen das neue Modell) |
+| C2-C | `heal_engine.py`, `heal_preflight.py`, `heal_policy.py`, neu `tests/test_heal_c2_facts.py` | AK1 (null Router-Aufrufe, weiter Observe) | `test_heal_c2_facts.py` (echte Sperrgründe in `plans`, Veto ab `warning`, aufzeichnendes api ohne Aufruf, stabiler Fingerabdruck bei zweimal Sammeln) | C2-D1, C2-D2 (gleiche Dateien) |
+| C2-F | `heal_guard.py`, `core_models.py`, `tm_sources.py`, ggf. `core_audit.py`, `tests/test_heal_guard_buttons_v1530.py`, `tests/test_heal_events_audit_v1530.py`, neu `tests/test_heal_c2_audit_module.py` | AK9 (eigener Modulname, Präfixe) | `test_heal_c2_audit_module.py` (Quoten beider Ringe, Verdrängung, alte Präfixe in der Time Machine) | Fix an `switch.py`/`follow_*.py` (erst nach dessen Merge); jedem PR an `core_models.py`/`tm_sources.py` |
+| C2-D1 | neu `heal_executor.py`, `heal_engine.py`, `heal_preflight.py`, `heal_journal.py`, neu `tests/test_heal_c2_executor.py` | AK3, AK4 (Engine), AK6, AK8, AK9 (`call_result`) | `test_heal_c2_executor.py` (jede Bedingung aus AK3 einzeln, Sicherung an, Erlaubnis abgelaufen, Abbruch/Moduswechsel dazwischen, `rejected`/`inconclusive`, statischer Test „nur Executor schreibt“) | C2-C, C2-D2 |
+| C2-D2 | `heal_engine.py`, `heal_catalog.py`, `diagnostics.py`, neu `tests/test_heal_c2_verify_flow.py` | AK5, AK7, AK1 (Standard bleibt Observe) | `test_heal_c2_verify_flow.py` (HA-Neustart in jeder Phase und zweimal in VERIFYING mit echtem Store, Router offline, `apply_outcome` im selben Schreiben); `test_diagnostics.py` | C2-C, C2-D1 |
+| C2-E | `heal_views.py`, neu `tests/test_heal_c2_write_routes.py` | AK2, AK4 (Route) | `test_heal_c2_write_routes.py` (Rechte-Reihenfolge, Long-Lived-Token 403, 8 KiB, Idempotenz, keine Dienste/Knöpfe statisch); `test_heal_views_v1530.py` | jedem PR an `heal_views.py` |
+| C2-G | `frontend/topology/src/enterprise/selfhealing/*` (neu `shWriteApi.ts`), `shApi.test.mjs`, `shBundle.test.mjs`, `dist/topology-bundle.js`, `topology_panel.py` | AK10 | `node --test` der Tab-Tests mit gezielter Lockerung (POST nur in `shWriteApi.ts`), Render-Test Freigabe-Dialog und `escalation` | Frontend-Fix (erst nach dessen Merge); jedem anderen PR, der das Bundle baut |
+| C2-H | `docs/self-healing.md`, `README.md`, `CHANGELOG.md`, `TODO.md`, Texte in `heal_*.py`, `manifest.json` | G5, alle AK als Gesamtlauf | voller `pytest`-Lauf, `scripts/checks.py --frontend`, Upgrade-Pfad | allen anderen C2-Paketen (läuft zuletzt) |
+
+Alle Pakete brauchen ein unabhängiges Review ohne offene P0/P1-Befunde und grüne CI vor dem
+Merge. C2-D1, C2-D2 und C2-E brauchen zusätzlich ein Sicherheits-Review.
 
 ## Validierungsplan
 
@@ -660,7 +692,21 @@ bleiben grün. Neue Testdateien heißen `test_heal_c2_<paket>.py`.
 - **Review:** je PR unabhängig (frischer Agent bzw. `/code-review` nur mit Diff und den AKs
   dieses Plans). C2-D1, C2-D2 und C2-E zusätzlich ein Sicherheits-Review (`/security-review`).
 
-## Offene Entscheidungen für den Nutzer (E1–E5)
+## Entscheidungen E1–E5 (entschieden 2026-12-06)
+
+**Entschieden durch den Nutzer am 2026-12-06**, jeweils nach der Empfehlung. Vorgelegt hat der
+Master die Frage „Gibst du den C2-Plan mit den fünf Empfehlungen frei?“, die Antwort des Nutzers
+lautet wörtlich: „Ja, so freigeben“.
+
+| # | Entscheidung |
+|---|---|
+| E1 | Nach dem Update bleibt jeder Router in Observe. Den Modus „Freigabe“ schaltet ein Admin je Router selbst ein. |
+| E2 | Keine ACL-Änderung, `ACL_VERSION` bleibt 8. Der Aufruf läuft über die root-Anmeldung, das Recht wird vor jeder Ausführung per `session access` geprüft. |
+| E3 | Ein unbekannter Fakt „gespeicherte Konfiguration läuft“ ist auf dem Freigabeweg nicht kritisch. Dafür gibt es ein Pflicht-Häkchen im Dialog und eine Sicherung vorher, wenn die Option an ist. Für Auto-Heal bleibt er kritisch. |
+| E4 | Ausführbar ist zuerst nur `service.restart` für `dnsmasq`. Freigegeben wird je Aktion (Datensatz), höchstens 15 min und einmal. |
+| E5 | Schreibende Routen nur aus einer Browser-Sitzung. Long-Lived-Tokens werden abgelehnt, auch die von Admins. |
+
+Die Begründungen stehen unten bei den ursprünglichen Fragen.
 
 1. **E1 – Standard nach dem Update:** Bleibt jeder Router in Observe, und schaltet ein Admin den
    Modus „Freigabe“ je Router selbst ein?
@@ -731,3 +777,6 @@ bleiben grün. Neue Testdateien heißen `test_heal_c2_<paket>.py`.
   - `heal_journal.py` zugeordnet;
   - C2-C in Welle 1;
   - AK5 präzisiert.
+- 2026-12-06 – Plan vom Nutzer freigegeben („Ja, so freigeben“, über den Master). E1–E5
+  eingetragen, Tabelle „Je Paket“ und Sperren wegen paralleler Arbeit ergänzt. Doku-PR gegen
+  `main`, nicht gemergt.
