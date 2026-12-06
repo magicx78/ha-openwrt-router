@@ -2003,7 +2003,7 @@ _TARGET = {"service.restart": "dnsmasq", "interface.cycle": "wan"}
 # The outage each writing action announces (heal_catalog est_outage_s,
 # literal).
 _OUTAGE = {
-    "service.restart": 5,
+    "service.restart": 2,  # C2-H: measured below 1 s
     "wifi.radio_restart": 30,
     "router.reboot": 120,
     "config.restore": 120,
@@ -3762,7 +3762,7 @@ def test_new2_a_single_failed_poll_is_unknown() -> None:
 def test_new2_the_announced_outage_is_no_early_loss() -> None:
     """NEW-2b: no early loss before call end + est_outage_s + 120 s."""
     assert {a: e.est_outage_s for a, e in hc.CATALOG.items() if e.writes} == {
-        "service.restart": 5,
+        "service.restart": 2,  # C2-H: measured below 1 s
         "wifi.radio_restart": 30,
         "router.reboot": 120,
         "config.restore": 120,

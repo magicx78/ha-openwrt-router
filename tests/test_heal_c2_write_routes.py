@@ -53,6 +53,7 @@ ACK = [hv.ACK_SAVED_CONFIG_IS_RUNNING]
 FORBIDDEN = (SECRET, "192.168.1.1", "192.0.2.")
 SETTINGS = f"{hv.BASE_URL}/settings"
 RELEASE = f"{hv.BASE_URL}/holds/release"
+BREAKER_ACK = f"{hv.BASE_URL}/breakers/acknowledge"
 
 
 def url(action_id: str, step: str) -> str:
@@ -195,6 +196,13 @@ def _all_routes(record_id: str, rid: str) -> list[tuple[str, Any]]:
         (url(record_id, "cancel"), {}),
         (url(record_id, "escalate"), {}),
         (RELEASE, {"router_id": rid}),
+        # C2-H
+        (RELEASE, {"fleet": True}),
+        (
+            BREAKER_ACK,
+            {"router_id": rid, "action_type": "service.restart", "component": "dns"},
+        ),
+        (url(record_id, "release-stuck"), {}),
     ]
 
 
@@ -207,6 +215,9 @@ def test_the_writing_routes_are_the_seven_of_the_plan() -> None:
         RELEASE,
         *(url("{action_id}", s) for s in ("preflight", "approve")),
         *(url("{action_id}", s) for s in ("reject", "cancel", "escalate")),
+        # C2-H: breaker acknowledgement and the release of a stuck record
+        BREAKER_ACK,
+        url("{action_id}", "release-stuck"),
     }
     for view in hv.SELF_HEALING_VIEWS:
         assert view.requires_auth is True

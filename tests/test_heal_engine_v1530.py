@@ -795,8 +795,8 @@ async def test_engine_starts_with_the_first_router_and_stops_with_the_last(
     assert receiver.__name__ != "<lambda>"
     assert len(world.ticks.calls) == 1
     # routes registered once, all of them
-    assert hass.http.register_view.call_count == 11  # 5 reading, 6 writing (C2-E)
-    assert len(hass.data[DATA_SELF_HEALING_VIEWS_BOUND]) == 11
+    assert hass.http.register_view.call_count == 13  # 5 reading, 8 writing (C2-E, C2-H)
+    assert len(hass.data[DATA_SELF_HEALING_VIEWS_BOUND]) == 13
     await he.async_release_self_healing(hass, E1)
     assert he.async_get_self_healing(hass) is engine
     await he.async_release_self_healing(hass, E2)
@@ -807,7 +807,7 @@ async def test_engine_starts_with_the_first_router_and_stops_with_the_last(
     # a new start (reload) does not register the routes again
     await he.async_setup_self_healing(hass, e1)
     assert he.async_get_self_healing(hass) is not engine
-    assert hass.http.register_view.call_count == 11  # 5 reading, 6 writing (C2-E)
+    assert hass.http.register_view.call_count == 13  # 5 reading, 8 writing (C2-E, C2-H)
     await he.async_release_self_healing(hass, E1)
     # a stopped engine ignores late events and ticks
     world.bus.fire(EVENT_INCIDENT, payload("inc-1"))
@@ -859,7 +859,7 @@ async def test_the_option_switches_the_running_engine(world: World) -> None:
     await he.async_apply_self_healing_option(hass, on=True)
     again = he.async_get_self_healing(hass)
     assert again is not None and again.entries == {E1, E2}
-    assert hass.http.register_view.call_count == 11  # 5 reading, 6 writing (C2-E)
+    assert hass.http.register_view.call_count == 13  # 5 reading, 8 writing (C2-E, C2-H)
     # never raises
     with patch.object(he, "_async_engine", AsyncMock(side_effect=RuntimeError)):
         await he.async_apply_self_healing_option(hass, on=True)

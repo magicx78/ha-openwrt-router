@@ -68,6 +68,30 @@ test('the four requests: POST, JSON body, bearer, to the C2-E routes', async () 
   assert.equal(ACK_SAVED_CONFIG, 'saved_config_is_running');
 });
 
+test('C2-H: the admin steps: POST, exact bodies, to the C2-H routes; bad ids or keys never leave the browser', async () => {
+  const w = world();
+  await w.api.cancel(ID);
+  await w.api.escalate(ID);
+  await w.api.releaseStuck(ID);
+  await w.api.releaseHold(ROUTER);
+  await w.api.releaseHold(null);
+  await w.api.acknowledgeBreaker(ROUTER, 'service.restart', 'router:router');
+  assert.deepEqual(w.calls.map(c => [c.method, c.url.slice(SH_WRITE_BASE.length + 1), c.body]), [
+    ['POST', `actions/${ID}/cancel`, {}],
+    ['POST', `actions/${ID}/escalate`, {}],
+    ['POST', `actions/${ID}/release-stuck`, {}],
+    ['POST', 'holds/release', { router_id: ROUTER }],
+    ['POST', 'holds/release', { fleet: true }],
+    ['POST', 'breakers/acknowledge', { router_id: ROUTER, action_type: 'service.restart', component: 'router:router' }],
+  ]);
+  const n = w.calls.length;
+  await assert.rejects(w.api.cancel('rem_1'), notSent('invalid_action_id'));
+  await assert.rejects(w.api.releaseHold('rtr_x'), notSent('invalid_router_id'));
+  await assert.rejects(w.api.acknowledgeBreaker(ROUTER, 'Service Restart', 'router:router'), notSent('invalid_breaker_key'));
+  await assert.rejects(w.api.acknowledgeBreaker(ROUTER, 'service.restart', ''), notSent('invalid_breaker_key'));
+  assert.equal(w.calls.length, n);
+});
+
 test('an approval without the ticked confirmation sends nothing', async () => {
   const w = world();
   for (const ack of [false, undefined, null, 'true', 1]) {

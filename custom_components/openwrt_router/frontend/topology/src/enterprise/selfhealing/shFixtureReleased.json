@@ -3,11 +3,11 @@
   "body": {
    "actions": [
     {
-     "action_id": "rem_190dee1e64dd4030adda707a1f706aec",
+     "action_id": "rem_02c8a5d23e8a44f2ba46b5db9ac7a37a",
      "action_type": "observe.evaluate",
      "cause_code": null,
      "cause_level": null,
-     "created_at": 1796562423.433,
+     "created_at": 1796568418.024,
      "decision": null,
      "flags": {
       "acknowledged_by_admin": false,
@@ -22,14 +22,14 @@
      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
      "state": "cancelled",
      "terminal": true,
-     "updated_at": 1796562423.433
+     "updated_at": 1796568418.024
     },
     {
-     "action_id": "rem_2a6ac120f4c841f995181b7dea1277bd",
+     "action_id": "rem_6358bfb947954e74b7710f0f878016e0",
      "action_type": "service.restart",
      "cause_code": null,
      "cause_level": null,
-     "created_at": 1796562423.433,
+     "created_at": 1796568418.024,
      "decision": "requires_approval",
      "flags": {
       "acknowledged_by_admin": false,
@@ -44,14 +44,14 @@
      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
      "state": "waiting_approval",
      "terminal": false,
-     "updated_at": 1796562423.433
+     "updated_at": 1796568418.024
     },
     {
-     "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+     "action_id": "rem_2315e1f954194948b69d74a07b367c61",
      "action_type": "service.restart",
      "cause_code": null,
      "cause_level": null,
-     "created_at": 1796558823.433,
+     "created_at": 1796564818.024,
      "decision": "requires_approval",
      "flags": {
       "acknowledged_by_admin": false,
@@ -66,14 +66,14 @@
      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
      "state": "manual_recovery_required",
      "terminal": true,
-     "updated_at": 1796562423.433
+     "updated_at": 1796568418.024
     },
     {
-     "action_id": "rem_a45642a70fd8419ebaf1462916f2c038",
+     "action_id": "rem_da70b1ba755c43bcb98be984cc20ab65",
      "action_type": "observe.evaluate",
      "cause_code": null,
      "cause_level": null,
-     "created_at": 1796558823.433,
+     "created_at": 1796564818.024,
      "decision": null,
      "flags": {
       "acknowledged_by_admin": false,
@@ -88,10 +88,10 @@
      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
      "state": "cancelled",
      "terminal": true,
-     "updated_at": 1796558823.433
+     "updated_at": 1796564818.024
     }
    ],
-   "generated_at": 1796558818.4861538,
+   "generated_at": 1796564813.0889063,
    "limit": 200,
    "offset": 0,
    "total": 4,
@@ -123,13 +123,13 @@
  "detail_manual": {
   "body": {
    "action": {
-    "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+    "action_id": "rem_2315e1f954194948b69d74a07b367c61",
     "action_type": "service.restart",
     "approval": {
-     "binding_hash": "35297fc17da197944df920a228bd1805672d024264ee24f3352f29faa389e1f5",
+     "binding_hash": "57b65c1879258fd1a6c53dcbc59f4afc586676e0038a1e7fee31537dba13676b",
      "decided_by": "admin",
-     "expires_at": 1796559718.467,
-     "guard_approval_id": "apr_700cf8e743c642519302043dd1659c5e",
+     "expires_at": 1796565713.067,
+     "guard_approval_id": "apr_c0fe2d62eaa84569b1e3ca54678e4fe0",
      "requested_by": "engine",
      "status": "approved"
     },
@@ -140,7 +140,7 @@
     },
     "cause": null,
     "components": [],
-    "created_at": 1796558823.433,
+    "created_at": 1796564818.024,
     "decision": {
      "factors": [
       {
@@ -156,10 +156,10 @@
     },
     "execution": {
      "attempt_no": 1,
-     "call_finished_at": 1796558823.433,
+     "call_finished_at": 1796564818.024,
      "call_result": "ok",
-     "call_started_at": 1796558823.433,
-     "intent_written_at": 1796558823.433
+     "call_started_at": 1796564818.024,
+     "intent_written_at": 1796564818.024
     },
     "expected_impact": {
      "clients_on_component": null,
@@ -179,63 +179,63 @@
       "from_state": null,
       "reason": "candidate_of_record",
       "to_state": "detected",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "engine",
       "from_state": "detected",
       "reason": "cause_from_record",
       "to_state": "analyzed",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "engine",
       "from_state": "analyzed",
       "reason": "decision_requires_approval",
       "to_state": "proposed",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "admin",
       "from_state": "proposed",
       "reason": "preflight_requested",
       "to_state": "preflight",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "engine",
       "from_state": "preflight",
       "reason": "preflight_clear",
       "to_state": "waiting_approval",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "admin",
       "from_state": "waiting_approval",
       "reason": "approved_config_acknowledged",
       "to_state": "approved",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "engine",
       "from_state": "approved",
       "reason": "intent_written",
       "to_state": "executing",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "engine",
       "from_state": "executing",
       "reason": "call_ok_ok",
       "to_state": "verifying",
-      "ts": 1796558823.433
+      "ts": 1796564818.024
      },
      {
       "actor": "engine",
       "from_state": "verifying",
       "reason": "verified_cannot_tell",
       "to_state": "manual_recovery_required",
-      "ts": 1796562423.433
+      "ts": 1796568418.024
      }
     ],
     "idempotency_id": null,
@@ -324,8 +324,8 @@
     },
     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
     "state": "manual_recovery_required",
-    "state_fingerprint": "1359d366af29bd7672e2b2b41f49bd80a5ab604e9769ad8a16783e7a97ee23e0",
-    "updated_at": 1796562423.433,
+    "state_fingerprint": "bb38fcff62afae5df6fb66b8b1699e305e00d6c657fb4eece1c12e91a649cced",
+    "updated_at": 1796568418.024,
     "verification": {
      "after": {},
      "before": {},
@@ -483,9 +483,9 @@
       "incident_id": "inc-1",
       "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
       "taken_at": 1790000000.0,
-      "wall_at": 1796558823.433
+      "wall_at": 1796564818.024
      },
-     "binding_hash": "e771ff6e615d61bd22c787ef407d7353bb2fdaa71dc5fea5a5d58487fea9cb95",
+     "binding_hash": "c32cfe697966373f2b4a6c9f11395b6c4099124cf7a7760fba7697504cbae242",
      "credited_to_action": false,
      "escalate": false,
      "final": true,
@@ -496,9 +496,9 @@
     }
    },
    "effective_mode": "observe",
-   "generated_at": 1796558818.4870286,
+   "generated_at": 1796564813.0897655,
    "router_hold": {
-    "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+    "action_id": "rem_2315e1f954194948b69d74a07b367c61",
     "fleet": false,
     "no_end": true,
     "reason": "outcome_unknown",
@@ -511,13 +511,13 @@
  "detail_waiting": {
   "body": {
    "action": {
-    "action_id": "rem_2a6ac120f4c841f995181b7dea1277bd",
+    "action_id": "rem_6358bfb947954e74b7710f0f878016e0",
     "action_type": "service.restart",
     "approval": {
-     "binding_hash": "4d12cb55c3aebbfbb057cbfeb234cd3a71c28c8c04e109c4151fce08a3e38708",
+     "binding_hash": "faa58fbae09a1e9a1e9ef0ec1b60784ad6e787ae2395fcf7bd38072fcf36f08f",
      "decided_by": null,
-     "expires_at": 1796559718.485,
-     "guard_approval_id": "apr_3dfdd745738244409db2e22cd7bb26dc",
+     "expires_at": 1796565713.087,
+     "guard_approval_id": "apr_3e5b400f03a74def9c9c503ddedf3383",
      "requested_by": "engine",
      "status": "pending"
     },
@@ -528,7 +528,7 @@
     },
     "cause": null,
     "components": [],
-    "created_at": 1796562423.433,
+    "created_at": 1796568418.024,
     "decision": {
      "factors": [
       {
@@ -567,35 +567,35 @@
       "from_state": null,
       "reason": "candidate_of_record",
       "to_state": "detected",
-      "ts": 1796562423.433
+      "ts": 1796568418.024
      },
      {
       "actor": "engine",
       "from_state": "detected",
       "reason": "cause_from_record",
       "to_state": "analyzed",
-      "ts": 1796562423.433
+      "ts": 1796568418.024
      },
      {
       "actor": "engine",
       "from_state": "analyzed",
       "reason": "decision_requires_approval",
       "to_state": "proposed",
-      "ts": 1796562423.433
+      "ts": 1796568418.024
      },
      {
       "actor": "admin",
       "from_state": "proposed",
       "reason": "preflight_requested",
       "to_state": "preflight",
-      "ts": 1796562423.433
+      "ts": 1796568418.024
      },
      {
       "actor": "engine",
       "from_state": "preflight",
       "reason": "preflight_clear",
       "to_state": "waiting_approval",
-      "ts": 1796562423.433
+      "ts": 1796568418.024
      }
     ],
     "idempotency_id": null,
@@ -684,8 +684,8 @@
     },
     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
     "state": "waiting_approval",
-    "state_fingerprint": "1359d366af29bd7672e2b2b41f49bd80a5ab604e9769ad8a16783e7a97ee23e0",
-    "updated_at": 1796562423.433,
+    "state_fingerprint": "bb38fcff62afae5df6fb66b8b1699e305e00d6c657fb4eece1c12e91a649cced",
+    "updated_at": 1796568418.024,
     "verification": {
      "after": {},
      "before": {},
@@ -694,9 +694,9 @@
     }
    },
    "effective_mode": "observe",
-   "generated_at": 1796558818.4865172,
+   "generated_at": 1796564813.0892606,
    "router_hold": {
-    "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+    "action_id": "rem_2315e1f954194948b69d74a07b367c61",
     "fleet": false,
     "no_end": true,
     "reason": "outcome_unknown",
@@ -754,7 +754,7 @@
     },
     "items": [
      {
-      "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+      "action_id": "rem_2315e1f954194948b69d74a07b367c61",
       "action_type": "service.restart",
       "admin_only": true,
       "cause": "outcome_unknown",
@@ -765,7 +765,7 @@
       "since_s_ago": 0
      },
      {
-      "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+      "action_id": "rem_2315e1f954194948b69d74a07b367c61",
       "action_type": null,
       "admin_only": true,
       "cause": "outcome_unknown",
@@ -817,8 +817,8 @@
     "pause_remaining_s": 3600,
     "paused": true
    },
-   "generated_at": 1796558818.485565,
-   "last_activity": 1796562423.433,
+   "generated_at": 1796564813.0882618,
+   "last_activity": 1796568418.024,
    "pending_incidents": 0,
    "release_mode": "approval_only",
    "routers": [
@@ -827,7 +827,7 @@
      "effective_mode": "observe",
      "held": true,
      "hold": {
-      "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+      "action_id": "rem_2315e1f954194948b69d74a07b367c61",
       "fleet": false,
       "no_end": true,
       "reason": "outcome_unknown",
@@ -852,7 +852,7 @@
  },
  "plans": {
   "body": {
-   "generated_at": 1796558818.4876058,
+   "generated_at": 1796564813.0903862,
    "plans": [],
    "release_mode": "approval_only",
    "v": 1,
@@ -864,11 +864,11 @@
  "preflight_started": {
   "body": {
    "action": {
-    "action_id": "rem_2a6ac120f4c841f995181b7dea1277bd",
+    "action_id": "rem_6358bfb947954e74b7710f0f878016e0",
     "action_type": "service.restart",
     "cause_code": null,
     "cause_level": null,
-    "created_at": 1796562423.433,
+    "created_at": 1796568418.024,
     "decision": "requires_approval",
     "flags": {
      "acknowledged_by_admin": false,
@@ -883,7 +883,7 @@
     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
     "state": "preflight",
     "terminal": false,
-    "updated_at": 1796562423.433
+    "updated_at": 1796568418.024
    },
    "code": "preflight_started",
    "ok": true,
@@ -893,7 +893,7 @@
  },
  "settings": {
   "body": {
-   "generated_at": 1796558818.4880419,
+   "generated_at": 1796564813.0905998,
    "limits": {
     "max_actions": 500,
     "max_open_per_router": 20,
@@ -975,8 +975,8 @@
     "held": false,
     "paused": true
    },
-   "generated_at": 1796558818.4883413,
-   "last_activity": 1796562420.0,
+   "generated_at": 1796564813.090895,
+   "last_activity": 1796568360.0,
    "release_mode": "approval_only",
    "status": "on",
    "v": 1,

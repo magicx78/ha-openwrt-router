@@ -35,6 +35,11 @@ function fakeWrite({ fail = null, hold = false } = {}) {
       preflight: (...a) => answer('preflight', a),
       approve: (...a) => answer('approve', a),
       reject: (...a) => answer('reject', a),
+      cancel: (...a) => answer('cancel', a),
+      escalate: (...a) => answer('escalate', a),
+      releaseStuck: (...a) => answer('releaseStuck', a),
+      releaseHold: (...a) => answer('releaseHold', a),
+      acknowledgeBreaker: (...a) => answer('acknowledgeBreaker', a),
     },
   };
 }
@@ -201,4 +206,41 @@ test('P3-8: onDone hands over the target and the answer (a preflight names its n
   f2.flow.open({ kind: 'reject', actionId: W.action_id });
   await f2.flow.confirm();
   assert.equal(f2.dones[0][1], null);
+});
+
+test('C2-H: every admin step goes through the dialog and sends exactly its one request', async () => {
+  const fake = fakeWrite();
+  const { flow } = flowWith(fake);
+  const R0 = W.router_id;
+  const targets = [
+    [{ kind: 'cancel', actionId: W.action_id }, ['cancel', W.action_id]],
+    [{ kind: 'escalate', actionId: W.action_id }, ['escalate', W.action_id]],
+    [{ kind: 'release_stuck', actionId: W.action_id }, ['releaseStuck', W.action_id]],
+    [{ kind: 'hold_release', routerId: R0 }, ['releaseHold', R0]],
+    [{ kind: 'fleet_release' }, ['releaseHold', null]],
+    [{ kind: 'breaker_ack', routerId: R0, actionType: 'service.restart', component: 'router:router' }, ['acknowledgeBreaker', R0, 'service.restart', 'router:router']],
+  ];
+  for (const [t, call] of targets) {
+    await flow.confirm();
+    assert.equal(fake.calls.length, targets.indexOf(targets.find(x => x[0] === t)), 'nothing without a dialog');
+    flow.open(t);
+    assert.equal(canConfirm(flow.state), true, t.kind);
+    await flow.confirm();
+    assert.deepEqual(fake.calls.at(-1), call);
+  }
+  assert.equal(fake.calls.length, targets.length);
+  // an incomplete target can never be confirmed
+  for (const bad of [
+    { kind: 'hold_release', routerId: 'x' }, { kind: 'breaker_ack', routerId: R0, actionType: 'Service Restart', component: 'router:router' },
+    { kind: 'breaker_ack', routerId: R0, actionType: 'service.restart' }, { kind: 'cancel', actionId: 'rem_1' },
+  ]) {
+    flow.open(bad);
+    assert.equal(canConfirm(flow.state), false, JSON.stringify(bad));
+    flow.close();
+  }
+});
+
+test('C2-H: a 429 of the preflight is said in words', () => {
+  assert.match(failureText(new ShApiError(429, 'rate_limited', { reason: 'preflight_rate_limited' })), /30 Sekunden/);
+  assert.match(failureText(new ShApiError(429, 'rate_limited', {})), /kurz warten/);
 });

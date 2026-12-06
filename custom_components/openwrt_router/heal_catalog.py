@@ -311,7 +311,12 @@ _ENTRIES: Final = (
         # a restart loads the SAVED configuration: if it differs from the
         # running one, the restart puts that change into effect; no undo
         rollback_statement="applies_saved_config_no_undo_manual_if_not_back",
-        est_outage_s=5,
+        # C2-H, hardware acceptance of 2026-12-06: stop and start in the
+        # same second on an access point (measured below 1 s). 2 s keeps a
+        # margin of twice the measurement (a gateway with more leases and
+        # DNS load was not measured); the verification does not shorten
+        # with it (heal_verify windows, two polls).
+        est_outage_s=2,
     ),
     _entry(
         action_type="wifi.radio_restart",

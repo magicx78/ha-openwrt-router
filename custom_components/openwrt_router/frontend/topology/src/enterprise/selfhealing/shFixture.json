@@ -909,6 +909,11 @@
     {
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
+     "blocked_by": [
+      "write_path_not_released",
+      "router_held",
+      "fleet_paused"
+     ],
      "blockers": [
       "write_path_not_released",
       "mode_observe",
@@ -1302,6 +1307,9 @@
     {
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
+     "blocked_by": [
+      "write_path_not_released"
+     ],
      "blockers": [
       "write_path_not_released",
       "mode_observe",
@@ -1431,7 +1439,7 @@
          "clients_on_target": null,
          "dependants": 0,
          "disruption": "service",
-         "est_outage_s": 5,
+         "est_outage_s": 2,
          "service_dependant_clients": 3,
          "service_dependant_routers": 0
         },
@@ -1459,7 +1467,7 @@
            "clients_on_target": null,
            "dependants": 0,
            "disruption": "service",
-           "est_outage_s": 5,
+           "est_outage_s": 2,
            "service_dependant_clients": 3,
            "service_dependant_routers": 0
           },
@@ -1775,6 +1783,9 @@
     {
      "action_id": "rem_00000000000000000000000000000001",
      "action_type": "observe.evaluate",
+     "blocked_by": [
+      "write_path_not_released"
+     ],
      "blockers": [
       "write_path_not_released",
       "not_in_planning",
@@ -2062,6 +2073,9 @@
     {
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
+     "blocked_by": [
+      "write_path_not_released"
+     ],
      "blockers": [
       "write_path_not_released",
       "mode_observe",
@@ -2348,6 +2362,9 @@
     {
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
+     "blocked_by": [
+      "write_path_not_released"
+     ],
      "blockers": [
       "write_path_not_released",
       "mode_observe",

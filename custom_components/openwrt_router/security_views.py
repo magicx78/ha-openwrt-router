@@ -162,6 +162,20 @@ def _depth(value: Any, limit: int, level: int = 0) -> bool:
     return True
 
 
+class _DuplicateKeyError(ValueError):
+    """A JSON object names a key twice."""
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """``json.loads`` hook: an object with a repeated key is refused."""
+    out: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in out:
+            raise _DuplicateKeyError(key)
+        out[key] = value
+    return out
+
+
 async def read_body(
     request: web.Request,
     fields: Mapping[str, Callable[[Any], Any]],
@@ -184,7 +198,11 @@ async def read_body(
         data: Any = {}
     else:
         try:
-            data = json.loads(raw)
+            data = json.loads(raw, object_pairs_hook=_unique_keys)
+        except _DuplicateKeyError:
+            # Self-Healing C2-H (review of C2-E P3-5): a repeated key would
+            # be taken silently (the last one wins); never guess
+            raise _bad("body", "duplicate_key") from None
         except (ValueError, UnicodeDecodeError):
             raise _bad("body", "not_json") from None
         except RecursionError:

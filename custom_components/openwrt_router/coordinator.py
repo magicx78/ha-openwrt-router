@@ -705,6 +705,10 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._last_dfs_event: dict[str, Any] | None = None
         # DHCP health (F5): parsed `uci get dhcp`, see _fetch_dhcp_config()
         self._dhcp_config_fetched = False
+        # the pools were read and parsed at least once (Self-Healing C2-H:
+        # "no pool" is only a fact after a successful read, never after an
+        # unreadable config or before the first read)
+        self._dhcp_config_known = False
         self._dhcp_pools: list[Pool] = []
         self._dhcp_static_macs: frozenset[str] = frozenset()
         self._dhcp_dns_servers: frozenset[str] = frozenset()
@@ -1877,11 +1881,15 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         except OpenWrtMethodNotFoundError as err:
             _LOGGER.debug("%s: uci dhcp not readable: %s", self.name, err)
             self._dhcp_config_fetched = True
+            # no longer readable: the pools kept from an earlier read are
+            # not known any more (Self-Healing C2-H review, P3-5)
+            self._dhcp_config_known = False
             return
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("%s: uci dhcp fetch failed: %s", self.name, err)
             return
         self._dhcp_config_fetched = True
+        self._dhcp_config_known = True
         self._dhcp_pools, self._dhcp_static_macs = parse_dhcp_config(values)
         self._dhcp_dns_servers, self._dhcp_local_domains = parse_dhcp_dns(values)
 
@@ -2188,6 +2196,20 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     # ------------------------------------------------------------------
     # Convenience accessors (used by entities)
     # ------------------------------------------------------------------
+
+    @property
+    def active_dhcp_pool_count(self) -> int | None:
+        """Configured IPv4 DHCP pools that are not ignored (None: unknown).
+
+        From the last ``uci get dhcp`` the poll already reads (no extra
+        router call); None before the first successful read or while the
+        config is not readable. Counted whether dnsmasq runs right now or
+        not (Self-Healing C2-H: a stopped dnsmasq on a router that serves a
+        pool is exactly the case a restart is for).
+        """
+        if not self._dhcp_config_known:
+            return None
+        return len(self._dhcp_pools)
 
     @property
     def router_info(self) -> dict[str, Any]:

@@ -626,6 +626,8 @@ async def test_no_candidate_no_record(disks: Any, opened: None) -> None:
     assert result.code == he.BLOCK_NOT_EXECUTABLE  # E4: dnsmasq only
     assert flow.store.get(source_id).state is S.PROPOSED
     flow.source.candidate_action = None
+    # C2-H: one preflight per router and 30 s; a new window for the next ask
+    flow.w.api.guard._guard._calls.clear()
     result = await flow.engine.async_request_preflight(
         source_id, ADMIN, token_type=SESSION
     )

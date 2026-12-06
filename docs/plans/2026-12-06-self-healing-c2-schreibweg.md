@@ -5,9 +5,10 @@
 
 ## Status
 
-- **Stand:** 2026-12-06 · **Phase:** freigegeben (Nutzer, 2026-12-06), in Umsetzung · Welle 1
-  in Release 1.59.0, C2-F in 1.59.1, C2-D1/D2/E und Riegel (#131, #133, #134, #135) in 1.59.2
-  mit Riegel AUS
+- **Stand:** 2026-12-06 · **Phase:** freigegeben (Nutzer, 2026-12-06), alle Pakete gebaut,
+  Abschluss C2-H in Arbeit · Welle 1 in Release 1.59.0, C2-F in 1.59.1, C2-D1/D2/E und Riegel
+  (#131, #133, #134, #135) in 1.59.2 mit Riegel AUS, C2-G (#138) gemergt, noch in keinem
+  Release. **Der Riegel bleibt zu.**
 - **Freigabe:** Der Master hat dem Nutzer die Frage „Gibst du den C2-Plan mit den fünf
   Empfehlungen frei?“ vorgelegt. Antwort des Nutzers wörtlich am 2026-12-06: „Ja, so freigeben“.
   Damit sind E1–E5 nach der jeweiligen Empfehlung entschieden (Abschnitt „Entscheidungen E1–E5“).
@@ -156,8 +157,8 @@
   veraltet; Schutzschalter-Bestätigung, Freigabe des Flotten-Holds über Hängenbleiber,
   Ratenbegrenzung der Vorabprüfung, `loop_verdict`-Doppelprüfung, `consumed_unused` als
   Audit-Eintrag (C2-H).
-- **In Arbeit:** C2-G auf `feature/self-healing-c2-g` (PR folgt, nicht gemergt, erst nach
-  1.59.2). Darin:
+- **Erledigt (gemergt, noch in keinem Release):** C2-G auf `feature/self-healing-c2-g` (PR
+  #138, nach 1.59.2 gemergt). Darin:
   - **Lesende Routen:** Sie melden den Riegel (`write_path_released`; `write_path` nur bei
     eingebautem und freigegebenem Schreibweg), den Betrachter (`viewer {admin, session}`) und
     Router-Namen. Die Namen kommen aus Gerät oder Eintrag, gehen nur an Admins, und Werte,
@@ -183,7 +184,7 @@
     `shCodes.json` wird aus dem Python-Quelltext gezogen und vom Test abgeglichen.
   - **Mocks:** `?selfhealingmock` (Riegel zu), `=released`, `=released-user`, `=error`,
     `=empty`.
-- **Offen für C2-H (nach C2-G):**
+- **Offen für C2-H nach C2-G (abgearbeitet in C2-H, siehe unten):**
   - Knöpfe für Hold-Freigabe, Abbrechen, Eskalieren und Schutzschalter-Bestätigung im Tab.
   - Den Freigabe-Knopf ausblenden oder mit Hinweis versehen, solange Schutzschalter, Hold oder
     Flottenpause die Ausführung ohnehin sperren. Heute kommt dann eine Ablehnung vom Server.
@@ -200,15 +201,169 @@
       oder DNS für Clients macht. Heute prüft die Vorabprüfung keinen aktiven DHCP-Pool.
     - `enabled=false` sperrt laut Code (`service_disabled_on_purpose`), unbekannt sperrt
       ebenfalls (`service_enabled_unknown`). An echten Poll-Daten ist das nicht geprüft.
-- **Offen:** C2-H (Abschnitt „Arbeitspakete“).
+- **In Arbeit:** C2-H auf `feature/self-healing-c2-h` (PR folgt, nicht gemergt; Riegel bleibt
+  zu, keine neue Entität und keine neue unique_id). Darin:
+  - **Neue Admin-Schritte** (Route, Engine-Einstieg, Guard `self_healing.decide`, Audit
+    `self_healing.admin_step_done`):
+    - Schutzschalter bestätigen: `POST breakers/acknowledge` mit `router_id`, `action_type`
+      und `component`.
+    - Flottenhalt lösen: `POST holds/release` mit `{fleet: true}`. Genau eins von
+      `router_id` und `fleet` muss im Body stehen.
+    - Hängenden Datensatz lösen: `POST actions/{id}/release-stuck`. Erlaubt nur in
+      EXECUTING, VERIFYING und ROLLING_BACK, und nur wenn der Schritt in dieser Engine
+      nicht mehr läuft. Danach steht der Datensatz auf MANUAL_RECOVERY_REQUIRED, und der
+      Router bleibt gehalten.
+  - **Ratenbegrenzung der Vorabprüfung:** eine je Router und 30 s (Guard-Aktion
+    `self_healing.preflight`). Darüber antwortet die Route mit 429 `rate_limited`, Grund
+    `preflight_rate_limited`.
+  - **`loop_verdict` doppelt:** Die Engine fragt die Schleifenansicht vor dem Einlösen der
+    Freigabe selbst. Ist sie unbekannt, bricht sie mit `loop_view_unknown` ab. Dabei wird
+    nichts eingelöst und nichts verbraucht.
+  - **Audit:** `self_healing.approval_consumed_unused` ist ein eigener Pflichteintrag, der
+    Zähler bleibt. Ein wiederholtes `approve` wird als `self_healing.approval_repeated`
+    auditiert (P3-1 aus dem Review von C2-E).
+  - **K1-4:** `self_healing.` steht in `core_models.MODULE_EVENT_PREFIXES`. Die Drücke laufen
+    seit C2-F unter `self_healing_manual.`.
+  - **Weitere P3:**
+    - Der Executor prüft den Riegel selbst (`ExecutionRefused.NOT_RELEASED`).
+    - Eine Executor-Ablehnung nach dem dauerhaften EXECUTING endet als FAILED
+      `call_not_sent_<code>` und dann ESCALATED, ohne Hold und ohne dass der Schutzschalter
+      zählt (P3-3 aus dem Review von C2-E).
+    - Doppelte JSON-Schlüssel geben 400 `duplicate_key` (P3-5). Das sitzt in
+      `security_views.read_body` und gilt damit auch für die RF-, Zeitreise- und
+      Traffic-Routen.
+    - Der Token-Typ wurde schon in der Engine geprüft (P3-4, bestätigt). `release_mode` ist
+      seit C2-G bereinigt.
+  - **Neues Lesefeld `plans[].blocked_by`:** die Blocker, die eine Ausführung ohnehin
+    stoppen. Damit kann der Tab den Freigabe-Knopf ausblenden.
+  - **Hardware-Abnahme:**
+    - Neue Vorabprüfung DHCP-Pool, Fakt `dhcp_pools_active` aus dem vorhandenen
+      `uci get dhcp` des Polls (kein neuer Router-Aufruf). 0 → `no_active_dhcp_pool`,
+      unbekannt → `dhcp_pool_unknown`. Beides sperrt.
+    - Ein Vorschlag entsteht nur bei mindestens einem sicher bekannten Pool.
+    - Die Schätzung der Unterbrechung sinkt von 5 s auf 2 s.
+  - **Texte und Doku:** „ab 1.54.0“ ist aus `heal_*.py` und `docs/self-healing.md` entfernt.
+    `docs/self-healing.md` hat den neuen Abschnitt 18 „Der Schreibweg C2 im Überblick“.
+- **Entscheidungen in C2-H:**
+  - **Schätzung 2 s statt 5 s:** Gemessen wurde am AP unter 1 s (Stopp und Start in derselben
+    Sekunde). 2 s lassen doppelten Puffer, weil das Gateway nicht gemessen ist. Die Schätzung
+    ist nur Anzeige und Risikoeinstufung, die Nachprüfung wird dadurch nicht kürzer.
+  - **Das Nachprüffenster bleibt** (`VERIFY_SETTLE_S` 600, `VERIFY_CLEAR_HOLD_S` 300,
+    `VERIFY_MAX_WAIT_S` 3600):
+    - „Stabil über zwei Polls“ ist erfüllt. Settle deckt bei 60, 120 und 300 s mindestens
+      zwei Polls ab, Clear-Hold bei 60 und 120 s. Ein Invariantentest hält das fest.
+    - Ein kürzeres Fenster würde nichts gewinnen und nur die Sicherheit senken.
+    - Grenze: Im SSH-Fallback (300 s) deckt Clear-Hold nur einen Poll ab. Das wird bei der
+      Abnahme beobachtet und nicht vorab geändert.
+  - **Gespeichertes APPROVAL bei zuem Riegel bleibt:** Ein Rücksetzweg wäre eine schreibende
+    Route trotz Riegel. Keine ausgelieferte Installation hat diesen Zustand, weil #134 nie
+    mit offenem Riegel ausgeliefert wurde.
+  - **Die zeitlich begrenzte Flottenpause hat keinen Admin-Schritt.** Sie endet von selbst
+    über die Sicherheitsuhr. Lösen lässt sich nur der Flottenhalt (Hold).
+  - **DHCP-Pool zählt eingerichtete Pools,** nicht „dnsmasq bedient gerade“. Ein gestoppter
+    dnsmasq auf einem Router mit Pool ist genau der Reparaturfall. Ein AP, auf dem dnsmasq nur
+    DNS ohne eigenen Pool macht, bekommt keinen Vorschlag. Das ist konservativ.
+- **Was ist gebaut (C2 gesamt):**
+  - Typisierter Aufruf (`rc init` mit fester Dienstliste).
+  - Executor als einziger Aufrufer.
+  - Engine mit Kandidat, Backup, Vorabprüfung, Freigabe (E3, E4), Gatter, Nachprüfung und
+    dauerhaftem Endzustand.
+  - Schleifenschutz und Eskalation.
+  - Schreibende Admin-Routen mit Prüffolge und Audit.
+  - Tab mit Modus, Vorabprüfung, Eskalation, wartender Freigabe und Bestätigungsdialog.
+  - Riegel mit fünf Sperrstellen: Routen, Engine-Einstiege, `plan_for`-Blocker, Gatter und
+    Executor.
+  - Überblick in `docs/self-healing.md` Abschnitt 18.
+- **Was fehlt bis zum Öffnen des Riegels:**
+  1. die Abnahme über das Panel an der echten Instanz (unten);
+  2. die ausdrückliche Freigabe des Nutzers, den Riegel zu öffnen;
+  3. danach ein eigener PR „Riegel öffnen“ und ein Release (siehe „Was sich beim Öffnen
+     ändert“).
+- **Abnahme über das Panel (Schrittliste, Vorschlag):**
+  - **Voraussetzungen an der echten Instanz:**
+    - Ein Build mit offenem Riegel nur für die Abnahme: ein Entwicklungsstand mit
+      `WRITE_PATH_RELEASED = True`, per HACS oder Dev-Kopie eingespielt, mit Freigabe des
+      Nutzers. Ohne offenen Riegel ist kein Schritt bedienbar.
+    - Ein HA-Backup und eine Sicherung der Druckerkonfiguration vor dem Einspielen.
+    - Module Self-Healing, Network Intelligence und Configuration Manager an. Das Backup vor
+      der Vorabprüfung braucht den Configuration Manager.
+    - Ein Admin-Nutzer im Browser, kein Long-Lived-Token.
+    - Ziel ist ein Router (zuerst ein AP) mit:
+      - mindestens einem aktiven DHCP-Pool;
+      - `data.services` aktiv;
+      - dnsmasq eingeschaltet;
+      - keiner ungeprüften Konfigurationsänderung im DHCP/DNS-Bereich;
+      - keiner Wartung;
+      - keinem offenen Security-Fund ab `warning`.
+    - Diesen Router im Tab von Observe auf „Freigabe“ stellen.
+  - **Einen passenden Vorschlag bekommen:**
+    - **Verifiziert im Code: Es gibt keinen sicheren Testweg ohne echten Ausfall.** Ein
+      Kandidat entsteht nur, wenn alles zusammenkommt:
+      - Network Intelligence meldet `system_service_restart` für dnsmasq;
+      - der Dienst läuft nicht oder ist in einer Neustart-Schleife (`ServiceFact.faulty`);
+      - die Ursache liegt auf dem Router (WAN und Upstream gesund);
+      - mindestens eine Quellfamilie hat beobachtet;
+      - ein Pool ist bekannt.
+    - Eine Einspeisung von Vorfällen gibt es im Produktivcode nicht, nur in Tests über
+      `HealEngine.execution_source`.
+    - **Weg A (empfohlen, ohne Neubau):** ein kontrollierter, kurzer Ausfall.
+      - Mit Freigabe des Nutzers auf dem Ziel-AP `/etc/init.d/dnsmasq stop` ausführen.
+        `enabled` bleibt dabei an.
+      - Folge: Die Clients dieses AP bekommen bis zum Neustart kein neues DHCP-Lease und
+        kein DNS vom AP. Bestehende Leases laufen weiter.
+      - Warten, bis der Poll „läuft nicht“ meldet und Network Intelligence den Vorfall
+        öffnet. Das dauert etwa 1–2 Polls; die Regel `system_service_restart` hat ein
+        Fenster.
+      - Dann erscheint im Tab ein Vorschlag `service.restart dnsmasq`.
+      - Rückweg jederzeit: `/etc/init.d/dnsmasq start` von Hand.
+    - **Weg B (müsste gebaut werden):** ein Prüf-Einstieg nur für Admins, der für genau einen
+      Router einen Kandidaten ohne Vorfall anlegt. Er wäre eine neue schreibende Route und ein
+      neuer Missbrauchsweg und braucht ein eigenes Review. Er wird **nicht** empfohlen.
+  - **Durchlauf im Panel:**
+    1. Den Vorschlag öffnen und „Vorabprüfung“ wählen. Erwartet: 202, dann PREFLIGHT →
+       WAITING_APPROVAL, Backup angelegt, Block `preflight` ohne Blocker, `blocked_by` leer.
+    2. Die Freigabe prüfen: Router, Aktion, Anlass, Sicherung, „was passiert“, kein Rollback.
+       Das Häkchen setzen und im Dialog bestätigen.
+    3. Erwartet: EXECUTING, ein Aufruf mit Rückgabe 0, dnsmasq läuft wieder (Poll).
+    4. Erwartet: VERIFYING und frühestens nach 600 s RESOLVED. Dabei prüfen:
+       - Entitäten;
+       - Audit (Zustandswechsel, EXECUTING im Sicherheitsring);
+       - Zeitreise;
+       - dass kein weiterer Vorschlag entsteht.
+    5. Gegenproben:
+       - Long-Lived-Token → 403.
+       - Nicht-Admin → keine Bedienelemente und 403.
+       - Zweite Vorabprüfung innerhalb von 30 s → 429.
+       - Router in Wartung → gesperrt.
+    6. Danach den Router zurück auf Observe stellen und den Abnahme-Build gegen den
+       ausgelieferten Stand mit geschlossenem Riegel tauschen.
+    7. Erst danach entscheidet der Nutzer über das Öffnen. Das Gateway wird getrennt
+       abgenommen oder bleibt bis dahin auf Observe.
+- **Was sich beim Öffnen im Code ändert (verifiziert):**
+  - `heal_engine.WRITE_PATH_RELEASED: Final = True`. Das ist die einzige Zuweisung; ein
+    AST-Test lässt nur `heal_engine.py` zu.
+  - Bewusst angepasste Tests, im PR begründet:
+    - `tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default` und
+      `…::test_the_latch_is_a_code_constant_nothing_assigns` (prüft den Quelltext `= False`);
+    - die Asserts `write_path_released is False` in `tests/test_heal_engine_v1530.py`
+      (Diagnose), `tests/test_heal_views_v1530.py`, `tests/test_heal_c2g_read_fields.py` und
+      `tests/test_sh_panel_fixture_v1530.py`.
+  - Das Frontend liest den Riegel zur Laufzeit (`shLogic.ts`, `write_path_released`) und
+    braucht keinen Umbau. `_PANEL_VERSION` bleibt, solange das Bundle gleich bleibt.
+  - Wird `shFixture.json` (Mock „Riegel zu“) aus den echten Routen neu erzeugt, muss der
+    Generator den Riegel dafür ausdrücklich auf zu patchen. Sonst ändert sich das Bundle, und
+    dann ist ein neuer `_PANEL_VERSION` nötig.
+  - Dazu CHANGELOG, `docs/self-healing.md` (Kopf und Abschnitt 18.4), Versionsnummer und ein
+    Release mit Freigabe des Nutzers.
 - **Aus dem Release-Check 1.59.0:** Die Gründe `no_facts_source`, `source_error` und
   `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
   `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
   sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** C2-G prüfen und nach 1.59.2 mergen (Master); danach C2-H. Den Riegel
-  öffnet erst die Hardware-Abnahme mit dem Nutzer.
+- **Nächster Schritt:** C2-H prüfen und mergen (Master). Danach mit dem Nutzer die Abnahme über
+  das Panel planen (Weg A, Abnahme-Build). Den Riegel öffnet erst die Freigabe des Nutzers
+  nach dieser Abnahme.
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);

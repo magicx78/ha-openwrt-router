@@ -429,6 +429,10 @@ class PreflightFacts:
     clients_on_router: Fact = field(default_factory=_nc)
     lease_routers: Fact = field(default_factory=_nc)
     lease_clients: Fact = field(default_factory=_nc)
+    # IPv4 DHCP pools the router serves (configured, not ignored), from the
+    # ``uci get dhcp`` the poll reads (C2-H, hardware acceptance): a dnsmasq
+    # restart is only for a router that serves clients
+    dhcp_pools_active: Fact = field(default_factory=_nc)
     # Configuration Manager: ((backup_id, created_wall, status, validation,
     # has_checksum), ...), newest first
     backups: Fact = field(default_factory=_nc)
@@ -524,6 +528,7 @@ _SHAPES: Final[Mapping[str, str]] = MappingProxyType(
         "clients_on_router": _COUNT,
         "lease_routers": _COUNT,
         "lease_clients": _COUNT,
+        "dhcp_pools_active": _COUNT,
         "backups": _BACKUPS,
         "diag_enabled": _BOOL,
         "incident_type": _CODE,
@@ -1228,6 +1233,13 @@ def _c_components_known(ctx: _Ctx) -> CheckResult:
             elif row[2] is False:
                 # "not running" is the intended state there: not broken
                 t.fail("service_disabled_on_purpose")
+        if name in DHCP_POOL_SERVICES:
+            t.use("dhcp_pools_active")
+            pool = dhcp_pool_blocker(name, f.dhcp_pools_active)
+            if pool == REASON_DHCP_POOL_UNKNOWN:
+                t.unk(REASON_DHCP_POOL_UNKNOWN)
+            elif pool is not None:
+                t.fail(REASON_NO_DHCP_POOL)
         return t.result(cid, critical, "service_known_enabled")
     if kind is ComponentKind.RADIO:
         t.use("radios")
@@ -2602,6 +2614,38 @@ def _lease_facts(
     }
 
 
+DHCP_POOL_SOURCE: Final = "coordinator.dhcp_config"
+# dnsmasq is restarted only where it serves clients (C2-H, hardware
+# acceptance of 2026-12-06): no active pool blocks, an unknown one too
+DHCP_POOL_SERVICES: Final = frozenset({"dnsmasq"})
+REASON_NO_DHCP_POOL: Final = "no_active_dhcp_pool"
+REASON_DHCP_POOL_UNKNOWN: Final = "dhcp_pool_unknown"
+
+
+def dhcp_pool_fact(coordinator: Any) -> Fact:
+    """The router's active IPv4 DHCP pools (memory only, never a call).
+
+    From the coordinator's last read of the DHCP config; unknown without a
+    coordinator or before a successful read.
+    """
+    count = getattr(coordinator, "active_dhcp_pool_count", None)
+    if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+        return unknown(REASON_DHCP_POOL_UNKNOWN, DHCP_POOL_SOURCE)
+    return known(count, DHCP_POOL_SOURCE)
+
+
+def dhcp_pool_blocker(service: Any, fact: Fact) -> str | None:
+    """Why a restart of ``service`` is not for this router (None: it may
+    be): only a dnsmasq restart needs an active pool."""
+    if service not in DHCP_POOL_SERVICES:
+        return None
+    if fact.value is None:
+        return REASON_DHCP_POOL_UNKNOWN
+    if fact.value == 0:
+        return REASON_NO_DHCP_POOL
+    return None
+
+
 def _backup_facts(src: FactSources, router_id: str) -> Fact:
     s = "core.versions"
     versions = src.versions
@@ -2852,6 +2896,11 @@ def facts_from_sources(
         "coordinator.data.dhcp_leases",
         lambda: (_lease_facts(src, fresh, age, records, router_id), None),
     )
+    part(
+        ("dhcp_pools_active",),
+        DHCP_POOL_SOURCE,
+        lambda: ({"dhcp_pools_active": dhcp_pool_fact(src.coordinator)}, None),
+    )
     part(("login_is_root", "acl_blocked"), "api", lambda: (_rights_facts(src), None))
 
     def rid_of(entry_id: str) -> str | None:
@@ -3035,8 +3084,12 @@ __all__ = [
     "ACTION_CAPABILITIES",
     "CONFIG_CHANGING",
     "DEFAULT_PREFLIGHT_LIMITS",
+    "DHCP_POOL_SERVICES",
+    "DHCP_POOL_SOURCE",
     "FINGERPRINT_FACTS",
     "PREFLIGHT_CHECK_IDS",
+    "REASON_DHCP_POOL_UNKNOWN",
+    "REASON_NO_DHCP_POOL",
     "VOLATILE_FACTS",
     "CheckResult",
     "CheckStatus",
@@ -3049,6 +3102,8 @@ __all__ = [
     "Validity",
     "Verdict",
     "collect_preflight_facts",
+    "dhcp_pool_blocker",
+    "dhcp_pool_fact",
     "expected_binding",
     "fact_sources_for",
     "facts_from_sources",

@@ -69,6 +69,10 @@ BUNDLE_VERSIONS = {
     # 1.59.3: switch gateway edge from both MAC tables ("abgeleitet", hints)
     "124d38b40dc0ba92198d37264177cdad79fe36ec39fd2fc534191f264b1ee78f": "20261206-swedge1",
     "23ff709e08c50d5c767d7edf8057984de9caeb3395a37c78240ea6db6952b080": "20261206-swedge2",
+    # C2-H: admin steps (breaker, holds, cancel, escalate, stuck), approval blocked anyway
+    "68b5c7825707208a6d16f369b04bec9775166c1c1b625905df38a0341f67d75f": "20261206-c2h-tab2",
+    # C2-H review: no approval without a plan, breaker parts as model tokens
+    "25eac8de91b82728351afe49f44378a3c325d1a4be781fbab2558e0012999087": "20261206-c2h-tab3",
 }
 
 CDN_HOSTS = (
