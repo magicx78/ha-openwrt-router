@@ -228,27 +228,33 @@ FLEET_BACKUP_CONCURRENCY: Final = 1
 FAILURE_EVENT_COOLDOWN: Final = timedelta(hours=24)
 # 1100 since 1.53.0 (Self-Healing, package K1): a seventh module share of
 # 100, so no owner's guaranteed share got smaller (before: 1000, six modules).
-AUDIT_MAX_EVENTS: Final = 1100
+# 1200 since Self-Healing C2-F (K1-7): the manual presses write under their
+# own module ``self_healing_manual``, an eighth share of 100.
+AUDIT_MAX_EVENTS: Final = 1200
 # Core entries of the security ring (only core entries evict them).
 SECURITY_AUDIT_MAX_EVENTS: Final = 500
 # Security-relevant module entries (review M2 of PR #56): a separate quota,
 # per module and for all modules together, so a module never pushes a core
 # entry out and one module cannot push out another beyond its own quota.
+# All modules together: one quota per module that writes security entries
+# (eight since C2-F: AUDIT_SHARED_MODULES x SECURITY_MODULE_QUOTA; 500 before),
+# so no module is cut below its own quota by the total.
 SECURITY_MODULE_QUOTA: Final = 100
-SECURITY_MODULE_MAX_EVENTS: Final = 500
+SECURITY_MODULE_MAX_EVENTS: Final = 800
 AUDIT_RETENTION_DAYS: Final = 90
 # General ring: a guaranteed share per owner (core or module). It is a floor,
 # not a cap: while the ring has room anyone may write more. Only when it is
 # full does the oldest entry of an owner above its share go, so a loud module
 # never pushes out entries of an owner below its share. 100 per module equals
-# SECURITY_MODULE_QUOTA and covers seven modules (config_manager,
-# net_diagnostics, security_center, wifi_rf, traffic_analytics, time_machine
-# and, since 1.53.0, self_healing); the core keeps the rest (400): its
+# SECURITY_MODULE_QUOTA and covers eight modules (config_manager,
+# net_diagnostics, security_center, wifi_rf, traffic_analytics, time_machine,
+# since 1.53.0 self_healing and, since C2-F, self_healing_manual); the core
+# keeps the rest (400): its
 # fleet-wide entries (routers, backups, approvals, configuration) are the
 # trail diagnostics rely on. The shares add up to AUDIT_MAX_EVENTS, which
 # stays the hard limit of the ring.
 AUDIT_MODULE_SHARE: Final = 100
-AUDIT_SHARED_MODULES: Final = 7
+AUDIT_SHARED_MODULES: Final = 8
 AUDIT_CORE_SHARE: Final = AUDIT_MAX_EVENTS - AUDIT_SHARED_MODULES * AUDIT_MODULE_SHARE
 DEFAULT_LIST_LIMIT: Final = 50
 MAX_LIST_LIMIT: Final = 500
@@ -1174,7 +1180,7 @@ class AuditRing(StrEnum):
     """Which audit ring an event is kept in."""
 
     GENERAL = "general"  # AUDIT_MAX_EVENTS
-    SECURITY = "security"  # SECURITY_AUDIT_MAX_EVENTS
+    SECURITY = "security"  # SECURITY_AUDIT_MAX_EVENTS + SECURITY_MODULE_MAX_EVENTS
 
 
 class CoreEventType(StrEnum):

@@ -2288,9 +2288,10 @@ class HealEngine:
         """Open Security Center findings on ``router_id`` plus fleet-wide
         ones (package K1, memory only; never raises).
 
-        Open means status ``open`` or ``confirmed``, any severity (the same
-        count as ``heal_preflight``: the engine's fact is never laxer than
-        a provider's). None, never 0, when the center is not running, not
+        Open means status ``open`` or ``confirmed``; counted from severity
+        ``warning`` on, a missing or unknown severity counts too (K1-6,
+        ``heal_policy.finding_vetoes``; the same count as ``heal_preflight``:
+        the engine's fact is never laxer than a provider's). None, never 0, when the center is not running, not
         loaded, off or not ready, or when any finding cannot be read: a
         module that is off does not say "nothing found".
         """
@@ -2312,7 +2313,11 @@ class HealEngine:
                 rid = inc.get("router_id")
                 if rid is not None and not isinstance(rid, str):
                     return None
-                if rid in (router_id, None) and inc.get("status") in _SC_OPEN:
+                if (
+                    rid in (router_id, None)
+                    and inc.get("status") in _SC_OPEN
+                    and hp.finding_vetoes(inc.get("severity"))
+                ):
                     count += 1
             return count
         except Exception as err:  # noqa: BLE001 - unknown, never "no findings"

@@ -77,7 +77,8 @@ test('Zeitreise: every Self-Healing audit type has a German title', () => {
   const states = ['detected', 'analyzed', 'proposed', 'preflight', 'waiting_approval', 'approved', 'executing',
     'verifying', 'resolved', 'rejected', 'cancelled', 'failed', 'rollback_pending', 'rolling_back', 'rolled_back',
     'escalated', 'manual_recovery_required'];
-  const keys = [...states.map(s => `core_audit.self_healing.action_${s}`), 'core_audit.self_healing.manual.action'];
+  const keys = [...states.map(s => `core_audit.self_healing.action_${s}`), 'core_audit.self_healing.manual.action',
+    'core_audit.self_healing_manual.action'];
   for (const key of keys) {
     assert.equal(M.isFallbackTitle(key), false, key);
     const title = M.titleOf({ titleKey: key, text: null, source: 'core_audit', kind: 'audit_event' });

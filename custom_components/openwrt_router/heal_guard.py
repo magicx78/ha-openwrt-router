@@ -23,8 +23,9 @@ docs/self-healing.md §10.3):
    its own lock (only its ``lock_id`` can match).
 4. Every press writes **one** Core audit entry (who, router, action,
    target, result, hold) on the Core's **security ring**
-   (``security_relevant``), so the engine's own entries of module
-   ``self_healing`` on the general ring can never push it out. Never an
+   (``security_relevant``), under its own module ``self_healing_manual``
+   (C2-F, K1-7) with its own quota there, so the engine's own entries of
+   module ``self_healing`` can never push it out. Never an
    address, a hostname, a client or SSID name, a UCI section or a secret.
 5. With the module off (no running engine, engine not loaded or its
    settings switch off) a press works exactly as before: no lock, no
@@ -61,13 +62,19 @@ from .const import DEFAULT_SERVICES, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
-# Audit source and type. The source is the Self-Healing module name
-# (heal_engine.MODULE). The prefix is registered here, lazily, because the
-# module prefix of package K lives in core_models.py (not touched by K2):
-# the master reconciles the two.
-AUDIT_MODULE: Final = "self_healing"
-AUDIT_PREFIX: Final = "self_healing.manual."
-EVENT_MANUAL_ACTION: Final = "self_healing.manual.action"
+# Audit source and type. Since C2-F (K1-7) the presses have their own module
+# name, not the engine's (heal_engine.MODULE): they get their own quota on the
+# security ring and their own share of the general ring, so the engine's
+# entries never push out who pressed reboot, nor the presses the engine's.
+# The prefix is not below the engine's ``self_healing.`` (K1-4: that prefix
+# can become the engine's fixed one in core_models without making the presses
+# throw). It is registered here, lazily, on the first press of a Core.
+AUDIT_MODULE: Final = "self_healing_manual"
+AUDIT_PREFIX: Final = "self_healing_manual."
+EVENT_MANUAL_ACTION: Final = "self_healing_manual.action"
+# Type of the presses written before C2-F (module ``self_healing``). Never
+# written again; kept so readers (Time Machine, tests) still file old entries.
+LEGACY_EVENT_MANUAL_ACTION: Final = "self_healing.manual.action"
 
 # Translation key of the "busy" error (strings.json "exceptions").
 TRANSLATION_REPAIR_RUNNING: Final = "repair_running"
@@ -398,9 +405,9 @@ def _emit(press: _Press, api: Any, actor: Any, result: ManualResult) -> str | No
         "result": _EVENT_RESULT[result],
         "actor": actor,
         "data": audit_data(press, result),
-        # on the security ring: the module's general share fills up with the
-        # engine's own entries (K1 Observe) and would push out who pressed
-        # reboot. The flag only picks the ring; no listener (Security
+        # on the security ring, under the presses' own module (C2-F): there
+        # each module has its own quota, so the engine's entries never push
+        # out who pressed reboot. The flag only picks the ring; no listener (Security
         # Center, Time Machine, logbook) turns it into a finding or alarm.
         "security_relevant": True,
     }
@@ -540,6 +547,7 @@ __all__ = [
     "AUDIT_MODULE",
     "AUDIT_PREFIX",
     "EVENT_MANUAL_ACTION",
+    "LEGACY_EVENT_MANUAL_ACTION",
     "LOCK_SOURCES",
     "TARGETS",
     "TARGET_OTHER",

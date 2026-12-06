@@ -115,6 +115,7 @@ export const TITLE_TEXT: Record<string, string> = {
   'core_audit.self_healing.action_verifying': 'Selbstheilung: Wirkung wird geprüft',
   'core_audit.self_healing.action_waiting_approval': 'Selbstheilung: Maßnahme wartet auf Freigabe',
   'core_audit.self_healing.manual.action': 'Router-Aktion von Hand ausgelöst',
+  'core_audit.self_healing_manual.action': 'Router-Aktion von Hand ausgelöst',
   'core_audit.traffic_analytics.anomaly_ended': 'Auffälligkeit im Verkehr beendet',
   'core_audit.traffic_analytics.anomaly_started': 'Auffälligkeit im Verkehr begonnen',
   'core_audit.traffic_analytics.collector_rejected': 'Verkehrsdaten des Sammlers abgelehnt',
