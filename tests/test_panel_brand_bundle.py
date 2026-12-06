@@ -76,6 +76,8 @@ BUNDLE_VERSIONS = {
     "80311fdf60e42d42d5d64f41767f0247d87c78a2590b431ff19797d4a5b0e0b4": "20261206-compare-sleep",
     # Self-Healing: one confirmation per disabled neighbour (docs 18.10)
     "ac571a205b45cab149b3fdaa988241d8ffde6fecc074fc6b0f2358d8267df79c": "20261206-heal-neighbours",
+    # review of that fix: unreachable routers, the stop when the set changed
+    "4c66271881da1c520a43be2f7173ed8cb5f6114e6d170b531117497c66b65386": "20261206-heal-neighbours-2",
 }
 
 CDN_HOSTS = (

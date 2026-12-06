@@ -280,6 +280,7 @@
   "mode_not_approval",
   "mode_observe",
   "module_disabled",
+  "neighbours_changed",
   "neighbours_not_acknowledged",
   "neighbours_unknown",
   "no_fleet_hold",

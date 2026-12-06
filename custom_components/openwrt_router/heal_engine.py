@@ -273,6 +273,10 @@ BLOCK_NOT_EXECUTABLE: Final = "nothing_executable"
 BLOCK_NOT_PLANNING: Final = "not_in_planning"
 # package I: the loop state cannot be read (never "nothing blocks")
 BLOCK_HISTORY_UNKNOWN: Final = "history_unknown"
+# review P2-1 of the disabled-neighbour fix (docs 18.10): the neighbours to
+# confirm are no longer exactly the set the admin confirmed (in the last
+# preflight facts, unknown there, or live right before the call)
+NEIGHBOURS_CHANGED: Final = "neighbours_changed"
 
 _COUNTERS: Final = (
     "incidents_seen",
@@ -1100,6 +1104,34 @@ def _service_fault(pf: hpf.PreflightFacts, service: Any) -> bool | None:
 DNS_DEPENDANTS_POLL_MAX_AGE_S: Final = 600.0
 
 
+# Fix of the disabled neighbour, review P1-2 (docs 18.10): a LOADED router
+# entry without a successful poll for this long (thirty polls of 60 s, six
+# of the 300 s SSH fallback) counts as unreachable. Its last data, still in
+# ``coordinator.data``, decide: readable and not naming the router - it is
+# confirmed by name like a disabled one; naming the router - a known
+# dependant (blocks); not readable - blocks. A shorter gap (above
+# ``DNS_DEPENDANTS_POLL_MAX_AGE_S``) is temporary and blocks.
+NEIGHBOUR_UNREACHABLE_AFTER_S: Final = 1800.0
+
+# How one neighbour counts for a DNS restart (:func:`neighbour_kind`)
+NEIGHBOUR_CLEAR: Final = "clear"
+NEIGHBOUR_UNCONFIRMED: Final = "unconfirmed"
+NEIGHBOUR_BLOCKS: Final = "blocks"
+
+# Review P2-2: the states of an entry Home Assistant holds no data of for
+# a lasting reason (setup failed or retrying, not loaded, migration
+# failed). Passing states (setup or unload in progress), a failed unload
+# and anything unknown are no lasting fact: they block.
+CONFIRMABLE_ENTRY_STATES: Final = frozenset(
+    {
+        ConfigEntryState.NOT_LOADED,
+        ConfigEntryState.SETUP_ERROR,
+        ConfigEntryState.SETUP_RETRY,
+        ConfigEntryState.MIGRATION_ERROR,
+    }
+)
+
+
 def _neighbour_entries(hass: HomeAssistant, own_entry_id: str) -> list[Any]:
     """The other router entries of this integration: managed-switch entries
     are no routers and ignored discoveries are not managed (like any router
@@ -1115,62 +1147,120 @@ def _neighbour_entries(hass: HomeAssistant, own_entry_id: str) -> list[Any]:
 
 
 def is_unconfirmed_neighbour(entry: Any) -> bool:
-    """Home Assistant holds no data of this router entry: disabled, or in a
-    known state other than LOADED (setup failed, retrying, not loaded). A
-    LOADED entry with a stale or missing poll is not one: its gap is
-    temporary and still blocks (docs 18.10)."""
+    """Home Assistant holds no data of this router entry for a lasting
+    reason: disabled, or in a state of :data:`CONFIRMABLE_ENTRY_STATES`
+    (review P2-2). A LOADED entry is judged by its poll
+    (:func:`neighbour_kind`); any other state is no lasting fact and
+    blocks (docs 18.10)."""
     if getattr(entry, "disabled_by", None):
         return True
-    state = getattr(entry, "state", None)
-    return isinstance(state, ConfigEntryState) and state is not ConfigEntryState.LOADED
+    return getattr(entry, "state", None) in CONFIRMABLE_ENTRY_STATES
+
+
+def neighbour_kind(entry: Any, own: str | None, wall: float | None) -> str:
+    """How one neighbour counts for a DNS restart of the router with the
+    address ``own`` at wall time ``wall`` (docs 18.10).
+
+    :data:`NEIGHBOUR_UNCONFIRMED`: no data for a lasting reason
+    (:func:`is_unconfirmed_neighbour`), or LOADED without a successful poll
+    for :data:`NEIGHBOUR_UNREACHABLE_AFTER_S` whose last data are readable
+    and do not name ``own`` (review P1-2). :data:`NEIGHBOUR_CLEAR`: LOADED
+    with a fresh poll (:data:`DNS_DEPENDANTS_POLL_MAX_AGE_S`) whose data do
+    not name ``own``. Everything else :data:`NEIGHBOUR_BLOCKS`: a passing
+    or unknown state, a short gap, data that name ``own`` or cannot be
+    read, an unknown address or wall time. Memory only."""
+    if is_unconfirmed_neighbour(entry):
+        return NEIGHBOUR_UNCONFIRMED
+    if getattr(entry, "state", None) is not ConfigEntryState.LOADED:
+        return NEIGHBOUR_BLOCKS
+    if own is None:
+        return NEIGHBOUR_BLOCKS
+    age = _poll_age_of(entry, wall)
+    if age is None or age < 0:
+        return NEIGHBOUR_BLOCKS
+    used = _resolvers_in(entry)
+    if used is None or own in used:
+        return NEIGHBOUR_BLOCKS
+    if age <= DNS_DEPENDANTS_POLL_MAX_AGE_S:
+        return NEIGHBOUR_CLEAR
+    if age >= NEIGHBOUR_UNREACHABLE_AFTER_S:
+        return NEIGHBOUR_UNCONFIRMED
+    return NEIGHBOUR_BLOCKS
+
+
+def _own_address(hass: HomeAssistant, own_entry_id: str) -> str | None:
+    """The address Home Assistant uses for the router of ``own_entry_id``
+    (None: not readable, then no loaded neighbour is clear or
+    confirmable)."""
+    try:
+        entry = hass.config_entries.async_get_entry(own_entry_id)
+        data = getattr(entry, "data", None)
+        return _ip_of(data.get(CONF_HOST)) if isinstance(data, Mapping) else None
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug("Self-Healing: own address not readable (%s)", type(err).__name__)
+        return None
+
+
+def classified_neighbours(
+    hass: HomeAssistant, own_entry_id: str, *, wall: float | None
+) -> list[tuple[str, Any, str]] | None:
+    """(token, entry, kind) of every neighbour of ``own_entry_id``, sorted
+    by token (:func:`neighbour_kind` at wall time ``wall``) - the one place
+    that decides which neighbours the admin confirms: the preflight fact,
+    the derivation, the approval and the action view all read it. None
+    when the entries cannot be read, two tokens collide or more than
+    ``heal_preflight.NEIGHBOURS_MAX`` are to be confirmed. Memory only,
+    never raises."""
+    try:
+        own = _own_address(hass, own_entry_id)
+        rows = sorted(
+            (
+                (
+                    hpf.neighbour_token(entry.entry_id),
+                    entry,
+                    neighbour_kind(entry, own, wall),
+                )
+                for entry in _neighbour_entries(hass, own_entry_id)
+            ),
+            key=lambda row: row[0],
+        )
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug(
+            "Self-Healing: router entries not readable (%s)", type(err).__name__
+        )
+        return None
+    tokens = [row[0] for row in rows]
+    if len(set(tokens)) != len(tokens):
+        return None
+    if sum(row[2] == NEIGHBOUR_UNCONFIRMED for row in rows) > hpf.NEIGHBOURS_MAX:
+        return None
+    return rows
 
 
 def unconfirmed_neighbour_tokens(
-    hass: HomeAssistant, own_entry_id: str
+    hass: HomeAssistant, own_entry_id: str, *, wall: float | None
 ) -> tuple[str, ...] | None:
-    """The sorted neighbour tokens of the router entries without data
-    (:func:`is_unconfirmed_neighbour`) beside ``own_entry_id``; None when
-    the entries cannot be read or there are more than
-    ``heal_preflight.NEIGHBOURS_MAX``. Memory only, never raises."""
-    try:
-        tokens = sorted(
-            hpf.neighbour_token(entry.entry_id)
-            for entry in _neighbour_entries(hass, own_entry_id)
-            if is_unconfirmed_neighbour(entry)
-        )
-    except Exception as err:  # noqa: BLE001 - unknown
-        _LOGGER.debug(
-            "Self-Healing: router entries not readable (%s)", type(err).__name__
-        )
+    """The sorted tokens of the neighbours the admin has to confirm
+    (:data:`NEIGHBOUR_UNCONFIRMED` in :func:`classified_neighbours`); None
+    like there. Memory only, never raises."""
+    rows = classified_neighbours(hass, own_entry_id, wall=wall)
+    if rows is None:
         return None
-    if len(tokens) > hpf.NEIGHBOURS_MAX or len(set(tokens)) != len(tokens):
-        return None
-    return tuple(tokens)
+    return tuple(token for token, _entry, kind in rows if kind == NEIGHBOUR_UNCONFIRMED)
 
 
 def unconfirmed_neighbour_names(
-    hass: HomeAssistant, own_entry_id: str
+    hass: HomeAssistant, own_entry_id: str, *, wall: float | None
 ) -> list[tuple[str, Any]] | None:
-    """(token, entry) of the router entries without data, sorted by token
-    (the approval dialog names them); None like
-    :func:`unconfirmed_neighbour_tokens`."""
-    try:
-        pairs = sorted(
-            (
-                (hpf.neighbour_token(entry.entry_id), entry)
-                for entry in _neighbour_entries(hass, own_entry_id)
-                if is_unconfirmed_neighbour(entry)
-            ),
-            key=lambda pair: pair[0],
-        )
-    except Exception as err:  # noqa: BLE001 - unknown
-        _LOGGER.debug(
-            "Self-Healing: router entries not readable (%s)", type(err).__name__
-        )
+    """(token, entry) of the same neighbours as
+    :func:`unconfirmed_neighbour_tokens`, sorted by token (the approval
+    dialog names them); None like there."""
+    rows = classified_neighbours(hass, own_entry_id, wall=wall)
+    if rows is None:
         return None
-    if len(pairs) > hpf.NEIGHBOURS_MAX:
-        return None
-    return pairs
+    return [
+        (token, entry) for token, entry, kind in rows if kind == NEIGHBOUR_UNCONFIRMED
+    ]
 
 
 def _dns_dependant_routers(
@@ -1180,21 +1270,22 @@ def _dns_dependant_routers(
     decision), and how many of them the admin has to confirm.
 
     (0, n) when this router surely has no active DHCP pool and every other
-    router entry is either LOADED with a fresh poll whose resolvers, DHCP
-    DNS options and dnsmasq forwards (config read completely) do not name
-    this router's address, or one Home Assistant holds no data of
-    (:func:`is_unconfirmed_neighbour`: disabled, setup failed): those ``n``
-    are confirmed by name in the approval dialog, never by an automatic
-    path (fix of the disabled neighbour, docs 18.10; the policy raises the
-    risk, the engine refuses an approval without the confirmation). Such a
-    neighbour counts only when the preflight facts list it (the fingerprint
-    binds that set). Everything else is (None, None): unknown, blocks - a
-    router with pools (a gateway always), a loaded neighbour with a stale
-    or unknown poll (its gap is temporary), a neighbour that does use this
-    router (only "no dependants" is derived, nothing is loosened), an
-    unreadable neighbour list. Managed-switch entries and ignored
-    discoveries are no neighbours. Memory only, never raises. Limit: only
-    the address Home Assistant uses for the router is compared."""
+    router entry is either clear (LOADED with a fresh poll whose resolvers,
+    DHCP DNS options and dnsmasq forwards - config read completely - do not
+    name this router's address) or one of the ``n`` the admin confirms by
+    name in the approval dialog (:func:`neighbour_kind`: disabled, setup
+    failed, or loaded but unreachable for
+    :data:`NEIGHBOUR_UNREACHABLE_AFTER_S` with clean last data), never by
+    an automatic path (docs 18.10; the policy raises the risk, the engine
+    refuses an approval without the confirmation). Such a neighbour counts
+    only when the preflight facts list it (the fingerprint binds that set).
+    Everything else is (None, None): unknown, blocks - a router with pools
+    (a gateway always), a neighbour with a short poll gap, unreadable data
+    or a passing state, a neighbour that does use this router (only "no
+    dependants" is derived, nothing is loosened), an unreadable neighbour
+    list. Managed-switch entries and ignored discoveries are no
+    neighbours. Memory only, never raises. Limit: only the address Home
+    Assistant uses for the router is compared."""
     try:
         pools = pf.dhcp_pools_active.value
         if type(pools) is not int or pools != 0:
@@ -1202,29 +1293,24 @@ def _dns_dependant_routers(
         if hpf._poll_fresh(pf)[0] is not True:
             return None, None
         _engine, src = hpf.fact_sources_for(hass, router_id)
-        own_entry = (
-            hass.config_entries.async_get_entry(src.entry_id)
-            if isinstance(src.entry_id, str)
-            else None
-        )
-        own = _ip_of(getattr(own_entry, "data", {}).get(CONF_HOST))
-        if own is None or not isinstance(src.entry_id, str):
+        if not isinstance(src.entry_id, str):
+            return None, None
+        if _own_address(hass, src.entry_id) is None:
+            return None, None
+        rows = classified_neighbours(hass, src.entry_id, wall=pf.wall_at)
+        if rows is None:
             return None, None
         listed = pf.dns_neighbours_unconfirmed.value
         unconfirmed = 0
-        for entry in _neighbour_entries(hass, src.entry_id):
-            if is_unconfirmed_neighbour(entry):
-                # review P0-1 stays: nothing is known of it - only the
-                # admin's confirmation by name lets it pass (approval path)
-                if not isinstance(listed, tuple) or (
-                    hpf.neighbour_token(entry.entry_id) not in listed
-                ):
+        for token, _entry, kind in rows:
+            if kind == NEIGHBOUR_BLOCKS:
+                return None, None
+            if kind == NEIGHBOUR_UNCONFIRMED:
+                # review P0-1 stays: nothing current is known of it - only
+                # the admin's confirmation by name lets it pass
+                if not isinstance(listed, tuple) or token not in listed:
                     return None, None
                 unconfirmed += 1
-                continue
-            used = _resolvers_of(entry, pf.wall_at)
-            if used is None or own in used:
-                return None, None
         return 0, unconfirmed
     except Exception as err:  # noqa: BLE001 - unknown, never "none"
         _LOGGER.debug(
@@ -1240,16 +1326,23 @@ def _ip_of(raw: Any) -> str | None:
         return None
 
 
-def _resolvers_of(entry: Any, wall: float | None) -> frozenset[str] | None:
-    """The addresses one router uses or hands out for DNS, from its fresh
-    poll (None: unknown)."""
+def _poll_age_of(entry: Any, wall: float | None) -> float | None:
+    """Seconds since the last successful poll of a router entry (the
+    coordinator's ``data.last_seen``); None when unknown."""
+    coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+    seen = getattr(getattr(coordinator, "data", None), "last_seen", None)
+    if wall is None or not isinstance(seen, datetime):
+        return None
+    return wall - seen.timestamp()
+
+
+def _resolvers_in(entry: Any) -> frozenset[str] | None:
+    """The addresses one router uses or hands out for DNS, from the data
+    of its last successful poll whatever its age (None: not readable; the
+    caller judges the age, :func:`neighbour_kind`)."""
     coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
     data = getattr(coordinator, "data", None)
-    seen = getattr(data, "last_seen", None)
-    if data is None or wall is None or not isinstance(seen, datetime):
-        return None
-    age = wall - seen.timestamp()
-    if not 0 <= age <= DNS_DEPENDANTS_POLL_MAX_AGE_S:
+    if data is None:
         return None
     # the DNS it hands out or forwards to only counts when its DHCP config
     # was read completely (review P0-2, follow-up P2-1/P2-2/P3-1): every
@@ -2142,6 +2235,17 @@ class MemoryExecutionSource:
             safe_now=safe_now,
             wall_now=wall_now,
         )
+
+
+def _asks_neighbours(record: Any) -> bool:
+    """A restart of an observed DNS service: the only action the admin
+    confirms the neighbours for (docs 18.10)."""
+    params = getattr(record, "params", None)
+    return (
+        getattr(record, "action_type", None) == SERVICE_RESTART
+        and isinstance(params, Mapping)
+        and params.get("service") in OBSERVED_RESTART_SERVICES
+    )
 
 
 def _executable(action: Any) -> bool:
@@ -3973,11 +4077,14 @@ class HealEngine:
         (E3): the admin confirmed that the saved configuration is the
         running one; without it nothing is approved (the history keeps the
         confirmation as the reason ``approved_config_acknowledged``).
-        ``neighbours_confirmed`` (docs 18.10): the neighbour tokens of the
-        router entries without data the admin confirmed by name; a DNS
-        restart is approved only when they are exactly the ones Home
-        Assistant holds no data of now (``neighbours_not_acknowledged``;
-        the reason is then ``approved_neighbours_acknowledged``).
+        ``neighbours_confirmed`` (docs 18.10): the neighbour tokens the
+        admin confirmed by name; a DNS restart is approved only when they
+        are exactly the neighbours to confirm now
+        (:meth:`neighbours_to_confirm`, ``neighbours_not_acknowledged``;
+        the reason is then ``approved_neighbours_acknowledged``). The set
+        is stored with the approval (``Approval.neighbours_confirmed``);
+        the call runs only while it is still exactly that set
+        (``neighbours_changed``, review P2-1).
         """
         if not write_path_released():
             return self._flow_refused(BLOCK_NOT_RELEASED)
@@ -4044,6 +4151,8 @@ class HealEngine:
                     record.approval,
                     status=ApprovalStatus.APPROVED,
                     decided_by=Actor.ADMIN,
+                    # review P2-1: the set confirmed, bound to the call
+                    neighbours_confirmed=tuple(sorted(confirmed)),
                 )
             },
         )
@@ -4055,27 +4164,48 @@ class HealEngine:
 
     def neighbours_to_confirm(self, record: RemediationAction) -> frozenset[str] | None:
         """The neighbour tokens the admin must confirm for ``record`` now
-        (docs 18.10): for a restart of an observed DNS service the router
-        entries Home Assistant holds no data of, else none; None when they
-        cannot be read. Memory only, never raises."""
-        if record.action_type != SERVICE_RESTART or (
-            record.params.get("service") not in OBSERVED_RESTART_SERVICES
-        ):
+        (docs 18.10): for a restart of an observed DNS service the
+        neighbours :func:`classified_neighbours` marks unconfirmed (no data
+        for a lasting reason, or unreachable with clean last data), else
+        none; None when they cannot be read. Memory only, never raises."""
+        if not _asks_neighbours(record):
             return frozenset()
         try:
             entry_id = self.entry_for_router(record.router_id)
+            wall = float(self.clock())
         except Exception:  # noqa: BLE001 - unknown
             return None
         if not isinstance(entry_id, str):
             return None
-        tokens = unconfirmed_neighbour_tokens(self.hass, entry_id)
+        tokens = unconfirmed_neighbour_tokens(self.hass, entry_id, wall=wall)
         return None if tokens is None else frozenset(tokens)
+
+    def _neighbours_changed(
+        self, record: RemediationAction, facts: hpf.PreflightFacts | None = None
+    ) -> bool:
+        """Whether the neighbours to confirm are no longer exactly the set
+        the admin confirmed with the approval (review P2-1, docs 18.10):
+        in ``facts`` (the last preflight; unknown counts as changed) and
+        live now. False for an action that asks for no neighbours.
+        Memory only, never raises."""
+        if not _asks_neighbours(record):
+            return False
+        confirmed = frozenset(record.approval.neighbours_confirmed)
+        if facts is not None:
+            listed = facts.dns_neighbours_unconfirmed.value
+            if not isinstance(listed, tuple) or frozenset(listed) != confirmed:
+                return True
+        return self.neighbours_to_confirm(record) != confirmed
 
     def _still_proposed_now(self, record: RemediationAction) -> bool:
         """Whether the facts source proposes ``record``'s action again now.
 
         Same type and parameters, decided by the policy gate on the
-        current evidence; any error or difference is no (C2-I)."""
+        current evidence, and that decision still ``requires_approval``
+        (review of the disabled-neighbour fix, P1-1: an insufficient or
+        unsafe decision - a neighbour found to depend on the router, a
+        situation no longer readable - stops the call); any error or
+        difference is no (C2-I)."""
         source = self.execution_source or MemoryExecutionSource()
         try:
             candidate = source.candidate(self, record)
@@ -4086,6 +4216,7 @@ class HealEngine:
             isinstance(candidate, Candidate)
             and candidate.action.action_type == record.action_type
             and dict(candidate.action.params) == dict(record.params)
+            and candidate.proposal.decision.outcome is DecisionOutcome.REQUIRES_APPROVAL
         )
 
     async def _async_execute(self, action_id: str) -> None:
@@ -4124,6 +4255,11 @@ class HealEngine:
             # outside cause found since the approval stops the call
             _LOGGER.debug("Self-Healing: last preflight blocked (no candidate)")
             self._cancel(action_id, "last_preflight_blocked")
+            return
+        if self._neighbours_changed(record, facts):
+            # review P2-1: the call runs only over exactly the neighbours
+            # the admin confirmed (another set or an unknown one stops it)
+            self._cancel(action_id, NEIGHBOURS_CHANGED)
             return
         verified = await self._verified(CoreActor.for_module(MODULE))
         record = self._still(action_id, ActionState.APPROVED)
@@ -4583,7 +4719,9 @@ class HealEngine:
 
         Synchronous and from memory only, asked right before the call with
         nothing awaited in between (C2-E, P3-4): the engine runs, the router
-        is in Approval (no hold, no fleet pause), no maintenance is known,
+        is in Approval (no hold, no fleet pause), the neighbours to confirm
+        are still exactly the confirmed set (review P2-1, docs 18.10), no
+        maintenance is known,
         no breaker of the record's keys is open (stored or derived; an
         unknown loop view blocks) and no Security Center finding vetoes.
         Unknown maintenance or findings stop it too (fail closed, review of
@@ -4602,6 +4740,8 @@ class HealEngine:
             return "record_gone"
         if record.flags.in_maintenance:
             return BLOCK_IN_MAINTENANCE
+        if self._neighbours_changed(record):
+            return NEIGHBOURS_CHANGED
         maintenance = self._ni_maintenance(router_id)
         if maintenance is None:
             return "maintenance_unknown"

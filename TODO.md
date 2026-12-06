@@ -35,9 +35,12 @@ Stand: 2026-11-30 · Version: v1.53.0
       Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
       letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
       nachweislich hinter dem Ziel hing oder dessen Adresse nutzte, weiter hart sperren, statt
-      nur per Häkchen bestätigt zu werden (docs/self-healing.md 18.10).
+      nur per Häkchen bestätigt zu werden (docs/self-healing.md 18.10). Für einen geladenen, seit
+      30 Minuten nicht erreichbaren Router liest die Herleitung schon seine letzten Daten im
+      Speicher (Review P1-2); nach einem HA-Neustart oder für deaktivierte Einträge fehlen sie.
 - [ ] An echter Hardware und im Browser prüfen: Dialog mit Häkchen je abgeschaltetem Router,
-      Freigabe nur mit allen Häkchen.
+      Freigabe nur mit allen Häkchen; ein geladener Router, der 30 Minuten nicht antwortet,
+      erscheint im Dialog; gleichnamige Router tragen ihre Kurzkennung.
 
 #### Vorher/Nachher, schlafende Geräte, nicht beobachtet (PR #144)
 

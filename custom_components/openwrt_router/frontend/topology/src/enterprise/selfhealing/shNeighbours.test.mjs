@@ -237,8 +237,14 @@ test('the new codes have their German texts', () => {
   assert.equal(L.reasonText('approved_neighbours_acknowledged'),
     'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist und dass die abgeschalteten Router das DNS dieses Routers nicht nutzen.');
   assert.equal(L.reasonText('service_neighbours_unconfirmed'),
-    'Router ohne Daten in Home Assistant (abgeschaltet oder nicht geladen) – vor der Freigabe einzeln bestätigen');
-  assert.equal(T.IMPACT_TEXT.service_neighbours_unconfirmed, 'Abgeschaltete Router, einzeln zu bestätigen');
+    'Router ohne aktuelle Daten in Home Assistant (abgeschaltet, nicht geladen oder seit 30 Minuten nicht erreichbar) – vor der Freigabe einzeln bestätigen');
+  assert.equal(T.IMPACT_TEXT.service_neighbours_unconfirmed, 'Router ohne aktuelle Daten, einzeln zu bestätigen');
+  // review P1-2/P2-1 of the fix: the unreachable routers and the stop before the call
+  assert.match(L.NEIGHBOURS_HINT, /30 Minuten nicht erreichbar/);
+  assert.equal(L.reasonText('neighbours_changed'),
+    'Abgebrochen: die zu bestätigenden Router sind nicht mehr genau die, die der Admin bestätigt hat (oder nicht lesbar). Kein Router-Aufruf.');
+  assert.equal(L.reasonText('call_not_sent_neighbours_changed'),
+    'Nicht gesendet: die zu bestätigenden Router haben sich seit der Freigabe geändert.');
   assert.ok(T.FACT_TEXT.service_neighbours_unconfirmed, 'the fact name');
   assert.match(L.NEIGHBOURS_UNKNOWN_TEXT, /nicht lesbar/);
   // a 409 of the approval says it in words, never the code

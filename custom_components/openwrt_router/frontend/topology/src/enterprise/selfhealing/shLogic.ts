@@ -935,9 +935,9 @@ export function neighbourAckText(n: Neighbour): string {
   const who = n.name !== null ? `Router „${n.name}“` : `Ein Router ohne anzeigbaren Namen (Kennung ${n.token.slice(0, 6)}…)`;
   return `${who} ist abgeschaltet oder nutzt die Adresse dieses Routers weder selbst als DNS noch verteilt er sie an seine Geräte.`;
 }
-export const NEIGHBOURS_TITLE = 'Router ohne Daten in Home Assistant – bitte jeden einzeln bestätigen:';
+export const NEIGHBOURS_TITLE = 'Router ohne aktuelle Daten in Home Assistant – bitte jeden einzeln bestätigen:';
 export const NEIGHBOURS_HINT =
-  'Home Assistant kennt von diesen Routern gerade nichts (abgeschaltet oder nicht geladen). Nutzt einer davon das DNS dieses Routers, wäre er während des Neustarts ohne Namensauflösung.';
+  'Home Assistant kennt von diesen Routern gerade nichts Aktuelles (abgeschaltet, nicht geladen oder seit mindestens 30 Minuten nicht erreichbar; dann zeigten ihre letzten Daten keine Nutzung). Nutzt einer davon das DNS dieses Routers, wäre er während des Neustarts ohne Namensauflösung.';
 export const NEIGHBOURS_UNKNOWN_TEXT =
   'Welche Router abgeschaltet sind, ist gerade nicht lesbar. Freigeben ist erst möglich, wenn die Liste wieder lesbar ist: bitte den Dialog schließen und neu laden.';
 

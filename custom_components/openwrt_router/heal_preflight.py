@@ -76,6 +76,8 @@ from .heal_model import (
     CLOCK_BACK_TOLERANCE_S,
     FLEET_CONCURRENCY_DEFAULT,
     LOCKING_STATES,
+    NEIGHBOUR_TOKEN_RE,
+    NEIGHBOURS_MAX,
     PLANNING_STATES,
     ROUTER_COMPONENT,
     TERMINAL_STATES,
@@ -434,11 +436,13 @@ class PreflightFacts:
     # ``uci get dhcp`` the poll reads (C2-H, hardware acceptance); since C2-I
     # information only, no restart needs a pool (DHCP_POOL_SERVICES is empty)
     dhcp_pools_active: Fact = field(default_factory=_nc)
-    # other router entries Home Assistant holds no data of (disabled, or
-    # not loaded): their sorted neighbour tokens (:func:`neighbour_token`,
-    # never an entry id or an address). A DNS restart is approvable over
-    # them only with the admin's confirmation per router (fix of the
-    # disabled neighbour, docs 18.10); the fingerprint binds the set
+    # other router entries the admin has to confirm (disabled, not loaded
+    # for a lasting reason, or loaded but unreachable for 30 minutes with
+    # clean last data): their sorted neighbour tokens
+    # (:func:`neighbour_token`, never an entry id or an address). A DNS
+    # restart is approvable over them only with the admin's confirmation
+    # per router (fix of the disabled neighbour, docs 18.10); the
+    # fingerprint binds the set
     dns_neighbours_unconfirmed: Fact = field(default_factory=_nc)
     # Configuration Manager: ((backup_id, created_wall, status, validation,
     # has_checksum), ...), newest first
@@ -576,8 +580,8 @@ VOLATILE_FACTS: Final = frozenset(
         "session_access",
     }
 )
-# Facts that enter the fingerprint only when set (a non-empty tuple): an
-# empty or unknown value keeps every earlier fingerprint (docs 18.10)
+# Facts left out of the fingerprint when empty (an empty tuple keeps every
+# earlier fingerprint); a set or an unknown value enters it (docs 18.10)
 FINGERPRINT_IF_SET: Final = frozenset({"dns_neighbours_unconfirmed"})
 FINGERPRINT_FACTS: Final = tuple(
     n for n in _SHAPES if n not in VOLATILE_FACTS and n not in FINGERPRINT_IF_SET
@@ -1542,11 +1546,14 @@ def _fingerprint_view(f: PreflightFacts, limits: PreflightLimits) -> dict[str, A
     view: dict[str, Any] = {"router_id": f.router_id}
     for name in FINGERPRINT_FACTS:
         view[name] = getattr(f, name).value
-    # only a set the admin has to confirm enters: another set is another
-    # state, an empty or unknown one changes nothing
+    # an empty set is left out (the fingerprints of before stay); a set to
+    # confirm is another state, and so is an unknown one (its own mark,
+    # review P3 of the disabled-neighbour fix)
     for name in sorted(FINGERPRINT_IF_SET):
         value = getattr(f, name).value
-        if isinstance(value, tuple) and value:
+        if not isinstance(value, tuple):
+            view[name] = None
+        elif value:
             view[name] = sorted(value)
     fresh, _reason = _poll_fresh(f)
     view["poll_fresh"] = fresh
@@ -2033,16 +2040,16 @@ class FactSources:
     ni: Any = None
     security: Any = None
     diag: Any = None
-    # the neighbour tokens of the other router entries without data
+    # the neighbour tokens the admin has to confirm: entries without data
+    # for a lasting reason, loaded ones unreachable with clean last data
     # (``heal_engine.unconfirmed_neighbour_tokens``; None: not read)
     unconfirmed_neighbours: tuple[str, ...] | None = None
 
 
-# A neighbour token: "n" and 16 hex digits of a sha256 over the config
-# entry id - a code, never the entry id, an address or a name.
-NEIGHBOUR_TOKEN_RE: Final = re.compile(r"n[0-9a-f]{16}")
-# at most this many unconfirmed neighbours (the route's list limit)
-NEIGHBOURS_MAX: Final = 16
+# A neighbour token (``NEIGHBOUR_TOKEN_RE``, at most ``NEIGHBOURS_MAX``,
+# both from ``heal_model``, which validates the stored set): "n" and 16 hex
+# digits of a sha256 over the config entry id - a code, never the entry
+# id, an address or a name.
 
 
 def neighbour_token(entry_id: str) -> str:
@@ -3091,7 +3098,7 @@ def fact_sources_for(hass: Any, router_id: str) -> tuple[Any, FactSources]:
         security=async_get_security_center(hass),
         diag=async_get_net_diagnostics(hass),
         unconfirmed_neighbours=(
-            unconfirmed_neighbour_tokens(hass, entry_id)
+            unconfirmed_neighbour_tokens(hass, entry_id, wall=engine.clock())
             if isinstance(entry_id, str)
             else None
         ),

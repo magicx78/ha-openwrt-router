@@ -75,13 +75,14 @@ from .heal_engine import (
 )
 from .heal_model import (
     _TOKEN_RE,
+    NEIGHBOUR_TOKEN_RE,
+    NEIGHBOURS_MAX,
     TERMINAL_STATES,
     ActionState,
     HealMode,
     RemediationAction,
     RouterHold,
 )
-from .heal_preflight import NEIGHBOUR_TOKEN_RE, NEIGHBOURS_MAX
 from .heal_store import (
     MAX_ACTIONS,
     MAX_OPEN_PER_ROUTER,
@@ -319,6 +320,19 @@ def router_name(hass: HomeAssistant, engine: HealEngine, router_id: str) -> str 
         entry = hass.config_entries.async_get_entry(entry_id)
     except Exception:  # noqa: BLE001
         entry = None
+    return entry_name(hass, entry, entry_id, (entry_id, router_id))
+
+
+def entry_name(
+    hass: HomeAssistant, entry: Any, entry_id: str, ids: tuple[str, ...]
+) -> str | None:
+    """A router entry's display name (memory only, never an address).
+
+    Sources, best first: the name the user gave the device, the device's
+    name, the entry's title, each through :func:`_plain_name` (``ids``: the
+    ids a name must not merely carry). None when no source has a plain
+    name or the device registry is missing.
+    """
     data = getattr(entry, "data", None)
     raw_host = data.get(CONF_HOST) if isinstance(data, Mapping) else None
     host = raw_host if isinstance(raw_host, str) else None
@@ -332,7 +346,7 @@ def router_name(hass: HomeAssistant, engine: HealEngine, router_id: str) -> str 
         getattr(device, "name", None),
         getattr(entry, "title", None),
     ):
-        name = _plain_name(value, host, (entry_id, router_id))
+        name = _plain_name(value, host, ids)
         if name is not None:
             return name
     return None
@@ -724,27 +738,54 @@ def neighbours_to_confirm(
         return []
     entry_id = engine.entry_for_router(action.router_id)
     pairs = (
-        unconfirmed_neighbour_names(hass, entry_id)
+        unconfirmed_neighbour_names(hass, entry_id, wall=engine.clock())
         if isinstance(entry_id, str)
         else None
     )
     if pairs is None:
         return None
-    out: list[dict[str, Any]] = []
+    rows: list[tuple[str, str | None]] = []
     for token, entry in pairs:
         if token not in expected:
             continue
-        data = getattr(entry, "data", None)
-        raw_host = data.get(CONF_HOST) if isinstance(data, Mapping) else None
-        host = raw_host if isinstance(raw_host, str) else None
-        name = _plain_name(
-            getattr(entry, "title", None),
-            host,
-            (str(getattr(entry, "entry_id", "")), action.router_id),
+        own_id = str(getattr(entry, "entry_id", ""))
+        # review P2-3: the same sources as the router's own name
+        rows.append(
+            (token, entry_name(hass, entry, own_id, (own_id, action.router_id)))
         )
-        out.append({"token": token, "name": name})
-    if {n["token"] for n in out} != expected:
+    if {token for token, _name in rows} != expected:
         return None
+    names = _unique_names(rows)
+    return [
+        {"token": token, "name": name}
+        for (token, _plain), name in zip(rows, names, strict=True)
+    ]
+
+
+def _unique_names(rows: list[tuple[str, str | None]]) -> list[str | None]:
+    """The names of ``(token, name)`` rows, each name that occurs more than
+    once (case-insensitive) followed by the start of its token in brackets
+    - six characters, more if those are equal too - within
+    :data:`ROUTER_NAME_MAX` (review P2-3: the dialog tells two routers of
+    the same name apart). None stays None (the tab shows the token)."""
+    counts: dict[str, int] = {}
+    for _token, name in rows:
+        if name is not None:
+            counts[name.casefold()] = counts.get(name.casefold(), 0) + 1
+    out: list[str | None] = []
+    for token, name in rows:
+        if name is None or counts[name.casefold()] < 2:
+            out.append(name)
+            continue
+        same = [t for t, n in rows if n is not None and n.casefold() == name.casefold()]
+        size = 6
+        while size < len(token) and any(
+            t != token and t[:size] == token[:size] for t in same
+        ):
+            size += 1
+        suffix = f" ({token[:size]})"
+        head = name[: ROUTER_NAME_MAX - len(suffix)].rstrip()
+        out.append(f"{head}{suffix}")
     return out
 
 

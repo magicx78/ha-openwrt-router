@@ -52,7 +52,7 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   service_serves_other_routers: 'Andere Router und ihre Clients nutzen DNS/DHCP dieses Routers.',
   service_config_unapplied: 'Die gespeicherte Konfiguration des Dienstes ist nicht angewendet; ein Neustart würde sie in Kraft setzen (Drift-Playbook statt Neustart).',
   // the disabled neighbours of a DNS restart (docs 18.10)
-  service_neighbours_unconfirmed: 'Router ohne Daten in Home Assistant (abgeschaltet oder nicht geladen) – vor der Freigabe einzeln bestätigen',
+  service_neighbours_unconfirmed: 'Router ohne aktuelle Daten in Home Assistant (abgeschaltet, nicht geladen oder seit 30 Minuten nicht erreichbar) – vor der Freigabe einzeln bestätigen',
   context_missing: 'Nötige Angaben zum Router fehlen; das Risiko gilt als hoch.',
   not_in_catalog: 'Nicht im Katalog: das Risiko gilt als hoch.',
   action_disabled: 'Die Aktion ist modelliert, aber gesperrt.',
@@ -209,6 +209,8 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   neighbours_not_acknowledged: 'Freigabe abgelehnt: nicht jeder abgeschaltete Router ist bestätigt, oder die Liste hat sich geändert.',
   neighbours_unknown: 'Welche Router abgeschaltet sind (ohne Daten in Home Assistant), ist gerade nicht lesbar.',
   approved_neighbours_acknowledged: 'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist und dass die abgeschalteten Router das DNS dieses Routers nicht nutzen.',
+  // review P2-1 of the fix: the confirmed set no longer matches before the call
+  neighbours_changed: 'Abgebrochen: die zu bestätigenden Router sind nicht mehr genau die, die der Admin bestätigt hat (oder nicht lesbar). Kein Router-Aufruf.',
   failed_no_rollback: 'Fehlgeschlagen und eskaliert: für diese Aktion gibt es keinen Rollback.',
   verify_overdue: 'Die Nachprüfung kam zu keinem Ergebnis: Zustand muss von Hand geprüft werden.',
   verified_repaired_by_action: 'Nachprüfung: durch die Aktion behoben.',
@@ -236,6 +238,7 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   call_not_sent_maintenance_unknown: 'Nicht gesendet: ob für den Router Wartung aktiv ist, war nicht zu bestimmen.',
   call_not_sent_security_unknown: 'Nicht gesendet: der Stand des Security Centers war nicht zu bestimmen.',
   call_not_sent_security_veto: 'Nicht gesendet: ein offener Befund des Security Centers sperrt.',
+  call_not_sent_neighbours_changed: 'Nicht gesendet: die zu bestätigenden Router haben sich seit der Freigabe geändert.',
   call_not_sent_api_unavailable: 'Nicht gesendet: keine Verbindung zum Router geladen.',
   call_not_sent_api_closing: 'Nicht gesendet: die Router-Verbindung wird gerade beendet.',
   call_not_sent_busy: 'Nicht gesendet: die Router-Verbindung war belegt.',
@@ -619,7 +622,7 @@ export const FACT_TEXT: Readonly<Record<string, string>> = {
   service_dependant_routers: 'Router, die den Dienst nutzen',
   service_dependant_clients: 'Clients, die den Dienst nutzen',
   service_config_unapplied: 'gespeicherte Dienst-Konfiguration nicht angewendet',
-  service_neighbours_unconfirmed: 'Router ohne Daten in Home Assistant (abgeschaltet oder nicht geladen)',
+  service_neighbours_unconfirmed: 'Router ohne aktuelle Daten in Home Assistant (abgeschaltet, nicht geladen oder seit 30 Minuten nicht erreichbar)',
   clients_on_router: 'Clients am Router',
   clients_on_target: 'Clients am Ziel',
   open_security_findings: 'offene Sicherheitserkennungen',
@@ -662,7 +665,7 @@ export const IMPACT_TEXT: Readonly<Record<string, string>> = {
   est_outage_s: 'geschätzte Unterbrechung',
   service_dependant_clients: 'Clients, die den Dienst nutzen',
   service_dependant_routers: 'Router, die den Dienst nutzen',
-  service_neighbours_unconfirmed: 'Abgeschaltete Router, einzeln zu bestätigen',
+  service_neighbours_unconfirmed: 'Router ohne aktuelle Daten, einzeln zu bestätigen',
   disruption: 'Unterbrechung',
 };
 
