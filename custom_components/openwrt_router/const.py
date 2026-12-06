@@ -427,6 +427,26 @@ RADIO_KEY_CENTER_CHAN1 = "center_chan1"
 # option: RADIO_KEY_IFNAME then holds the UCI section name, not the kernel
 # interface name that clients and usteer report, so clients per AP are unknown.
 RADIO_KEY_IFNAME_IS_SECTION = "ifname_is_section"
+# 802.11s mesh ID of a ``mode mesh`` wifi-iface (it has no SSID); set only
+# on such interfaces, from the UCI / network.wireless answer of the poll.
+RADIO_KEY_MESH_ID = "mesh_id"
+# Radio modes that are NOT an access point, in the vocabularies of netifd
+# ("sta", "mesh", "adhoc", "monitor") and iwinfo ("Client", "Mesh Point",
+# "Ad-Hoc", "Monitor"); compared lower-cased. Everything else ("ap",
+# "Master", unknown or missing) counts as an AP interface.
+NON_AP_RADIO_MODES = frozenset(
+    {
+        "sta",
+        "client",
+        "managed",
+        "mesh",
+        "mesh point",
+        "adhoc",
+        "ad-hoc",
+        "ibss",
+        "monitor",
+    }
+)
 
 # Client data keys
 CLIENT_KEY_MAC = "mac"

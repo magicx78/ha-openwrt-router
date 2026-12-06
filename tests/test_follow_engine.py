@@ -482,7 +482,7 @@ async def test_the_switch_attributes_carry_the_follow_status(fleet: Fleet) -> No
     master = _entity(fleet, "gw", "g24", [True])
     follower = _entity(fleet, "ap", "a", [True])
     other = _entity(fleet, "ap", "h", [True])
-    base = {"ssid", "band", "ifname", "uci_section", "is_guest"}
+    base = {"ssid", "band", "ifname", "uci_section", "is_guest", "mode"}
     assert master.extra_state_attributes["follow"] == {
         "T-ap": "in_sync",
         "T-gone": "offline",

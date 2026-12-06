@@ -67,6 +67,7 @@ from .const import (
     LLDP_STATUS_OK,
     LLDP_STATUS_UNAVAILABLE,
     LLDP_UNAVAILABLE_RETRY_INTERVAL,
+    NON_AP_RADIO_MODES,
     PROTOCOL_HTTP,
     PROTOCOL_HTTPS_INSECURE,
     RADIO_BAND_5GHZ_KEYWORDS,
@@ -84,6 +85,7 @@ from .const import (
     RADIO_KEY_IFNAME,
     RADIO_KEY_IFNAME_IS_SECTION,
     RADIO_KEY_IS_GUEST,
+    RADIO_KEY_MESH_ID,
     RADIO_KEY_MODE,
     RADIO_KEY_NAME,
     RADIO_KEY_PHY,
@@ -163,23 +165,8 @@ CPU_CORES_TRANSIENT_RETRY_INTERVAL = 300.0  # timeout / connection error
 # system/info encodes load averages as fixed point (load * 65536)
 _LOAD_SCALE = 65536
 
-# Radio modes that are NOT an access point, in the vocabularies of netifd
-# ("sta", "mesh", "adhoc", "monitor") and iwinfo ("Client", "Mesh Point",
-# "Ad-Hoc", "Monitor"); compared lower-cased. Everything else ("ap",
-# "Master", unknown or missing) counts as an AP interface.
-_NON_AP_MODES = frozenset(
-    {
-        "sta",
-        "client",
-        "managed",
-        "mesh",
-        "mesh point",
-        "adhoc",
-        "ad-hoc",
-        "ibss",
-        "monitor",
-    }
-)
+# Radio modes that are NOT an access point (shared with the Wi-Fi switches).
+_NON_AP_MODES = NON_AP_RADIO_MODES
 
 # ubus RPC error codes
 UBUS_STATUS_OK = 0
@@ -4009,6 +3996,12 @@ class OpenWrtAPI:
                         RADIO_KEY_IS_GUEST: is_guest,
                     }
                 )
+                # Same `uci show` answer, no extra call: a non-AP mode marks
+                # the Wi-Fi switch as an uplink (1.58.2). AP sections stay
+                # without a mode, so the master router behaves as before.
+                mode = str(attrs.get("mode") or "").strip()
+                if mode and mode.lower() != "ap":
+                    radios[-1][RADIO_KEY_MODE] = mode
 
         _LOGGER.debug("SSH WiFi status via uci: %d SSIDs found", len(radios))
         return radios
@@ -5794,6 +5787,8 @@ class OpenWrtAPI:
                         RADIO_KEY_HTMODE: htmode,
                     }
                 )
+                if config.get("mesh_id"):
+                    radios[-1][RADIO_KEY_MESH_ID] = str(config["mesh_id"])
 
         return radios
 
@@ -5900,6 +5895,9 @@ class OpenWrtAPI:
                     },
                 )
             )
+            if section_data.get("mesh_id"):
+                # Same answer, no extra call; only on mesh sections.
+                radios[-1][1][RADIO_KEY_MESH_ID] = str(section_data["mesh_id"])
 
         radios.sort(key=lambda t: t[0])
         return [r for _, r in radios]

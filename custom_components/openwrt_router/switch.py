@@ -11,6 +11,18 @@ the lock held for the call and one Core audit entry.
 Master router (follow_engine.py): a successful Wi-Fi write tells the
 follow controller, which passes it on to follower routers when this router
 is an active master; without master options that is a no-op.
+
+Non-AP interfaces (1.58.2): a mesh, STA, ad-hoc or monitor wifi-iface keeps
+its switch and unique_id, but is named after its role ("Mesh <mesh_id>",
+"Uplink <ssid>"), sits in the config category, shows its mode and never
+reaches the master router. Switching such an interface off can cut off a
+router that hangs on it.
+
+Client list: matched by the kernel interface when the radio knows it,
+otherwise by SSID and the band of the client's interface. With the same
+SSID on two interfaces of the same band and no kernel interface, the
+poll data cannot tell them apart: the list stays empty and
+``connected_clients`` is None instead of showing the clients twice.
 """
 
 from __future__ import annotations
@@ -20,6 +32,7 @@ import time
 from typing import Any, ClassVar
 
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -33,16 +46,21 @@ from .const import (
     CLIENT_KEY_HOSTNAME,
     CLIENT_KEY_IP,
     CLIENT_KEY_MAC,
+    CLIENT_KEY_RADIO,
     CLIENT_KEY_SIGNAL,
     CLIENT_KEY_SSID,
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DEFAULT_SERVICES,
     DOMAIN,
+    NON_AP_RADIO_MODES,
     RADIO_KEY_BAND,
     RADIO_KEY_ENABLED,
     RADIO_KEY_IFNAME,
+    RADIO_KEY_IFNAME_IS_SECTION,
     RADIO_KEY_IS_GUEST,
+    RADIO_KEY_MESH_ID,
+    RADIO_KEY_MODE,
     RADIO_KEY_SSID,
     RADIO_KEY_UCI_SECTION,
     url_scheme_for,
@@ -60,6 +78,36 @@ _LOGGER = logging.getLogger(__name__)
 # before, async entities had no limit). State updates come from the
 # coordinator or the engine (push), so this limits only the actions.
 PARALLEL_UPDATES = 1
+
+# Name prefix of a non-AP interface, by lower-cased mode (netifd and iwinfo
+# vocabularies, see NON_AP_RADIO_MODES).
+_ROLE_LABELS = {
+    "sta": "Uplink",
+    "client": "Uplink",
+    "managed": "Uplink",
+    "mesh": "Mesh",
+    "mesh point": "Mesh",
+    "adhoc": "Ad-hoc",
+    "ad-hoc": "Ad-hoc",
+    "ibss": "Ad-hoc",
+    "monitor": "Monitor",
+}
+
+
+def _mode_of(radio: dict[str, Any], ap_interfaces: Any) -> str:
+    """Lower-cased mode of a radio, else of its AP interface (same section).
+
+    The SSH fallback's radios carry no mode; its AP list (built from the
+    same ``uci show wireless``) does. Unknown stays "".
+    """
+    mode = str(radio.get(RADIO_KEY_MODE) or "").strip().lower()
+    section = radio.get(RADIO_KEY_UCI_SECTION)
+    if mode or not section or not isinstance(ap_interfaces, list):
+        return mode
+    for iface in ap_interfaces:
+        if isinstance(iface, dict) and iface.get(RADIO_KEY_UCI_SECTION) == section:
+            return str(iface.get(RADIO_KEY_MODE) or "").strip().lower()
+    return ""
 
 
 async def async_setup_entry(
@@ -160,11 +208,23 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         uid_key = self._uci_section or self._ifname
         self._attr_unique_id = f"{entry.entry_id}_wifi_ssid_{uid_key}"
 
+        # Role at setup (1.58.2): a non-AP interface (mesh, sta, ...) is
+        # a configuration item, not an everyday Wi-Fi network. The
+        # unique_id above stays as it was.
+        data = coordinator.data
+        self._mode: str = _mode_of(radio, getattr(data, "ap_interfaces", None))
+        self._is_ap: bool = self._mode not in NON_AP_RADIO_MODES
+        if not self._is_ap:
+            self._attr_entity_category = EntityCategory.CONFIG
+
         # Entity name is computed dynamically via the name property so that
         # SSIDs fetched after setup (e.g. via luci-rpc fallback) are reflected.
 
-        # Icon: star for guest networks
-        self._attr_icon = "mdi:wifi-star" if self._is_guest else "mdi:wifi"
+        # Icon: star for guest networks, network for non-AP interfaces
+        if not self._is_ap:
+            self._attr_icon = "mdi:access-point-network"
+        else:
+            self._attr_icon = "mdi:wifi-star" if self._is_guest else "mdi:wifi"
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -183,6 +243,17 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             ),
         )
 
+    def _current_mode(self, radio: dict[str, Any] | None) -> str:
+        """Mode from the current poll, else the one seen at setup.
+
+        Attribute, name, client list and the master-router block follow a
+        mode changed on the router at once; the entity category only on the
+        next reload.
+        """
+        data = self.coordinator.data
+        mode = _mode_of(radio, getattr(data, "ap_interfaces", None)) if radio else ""
+        return mode or self._mode
+
     @property
     def name(self) -> str:
         """Return entity name as 'SSID (Band)', updated whenever coordinator data changes."""
@@ -191,6 +262,16 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         # Read band from current coordinator data; fall back to value captured at init
         band = (radio.get(RADIO_KEY_BAND, "") if radio else "") or self._band
         band_display = self._format_band(band)
+        mode = self._current_mode(radio)
+        if mode in NON_AP_RADIO_MODES:
+            label = _ROLE_LABELS.get(mode, mode.capitalize())
+            ident = (
+                (radio.get(RADIO_KEY_MESH_ID, "") if radio else "")
+                or (radio.get(RADIO_KEY_SSID, "") if radio else "")
+                or self._uci_section
+                or self._ifname
+            )
+            ssid = f"{label} {ident}".strip()
         return f"{ssid} ({band_display})" if band_display else ssid
 
     @property
@@ -214,7 +295,10 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             return {}
 
         ssid = radio.get(RADIO_KEY_SSID, "")
-        clients = self._get_clients_for_ssid(ssid) if ssid else []
+        mode = self._current_mode(radio)
+        is_ap = mode not in NON_AP_RADIO_MODES
+        # Non-AP interfaces serve no clients of their own.
+        clients = self._get_clients_for_radio(radio) if ssid and is_ap else []
 
         attrs: dict[str, Any] = {
             "ssid": ssid,
@@ -222,9 +306,15 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             "ifname": radio.get(RADIO_KEY_IFNAME, ""),
             "uci_section": radio.get(RADIO_KEY_UCI_SECTION, ""),
             "is_guest": radio.get(RADIO_KEY_IS_GUEST, False),
-            "connected_clients": len(clients),
-            "clients": clients,
+            "mode": mode,
+            "connected_clients": None if clients is None else len(clients),
+            "clients": clients or [],
         }
+        if radio.get(RADIO_KEY_MESH_ID):
+            attrs["mesh_id"] = radio[RADIO_KEY_MESH_ID]
+        if not is_ap:
+            # Mesh / uplink: never a network that follows (no follow status).
+            return attrs
         # Master router: {} unless this network follows or is followed.
         attrs.update(
             follow_attributes(
@@ -298,8 +388,13 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             return
         try:
             radio = self._get_current_radio()
+            mode = self._current_mode(radio)
         except Exception:  # noqa: BLE001 - the write is done; never fail it here
             radio = None
+            mode = self._mode
+        if mode in NON_AP_RADIO_MODES:
+            # Non-AP (mesh, uplink): never a network that follows.
+            return
         ssid = (radio.get(RADIO_KEY_SSID, "") if radio else "") or self._ssid
         band = (radio.get(RADIO_KEY_BAND, "") if radio else "") or self._band
         async_after_manual_switch(
@@ -341,24 +436,68 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         }
         return band_map.get(band, "")
 
-    def _get_clients_for_ssid(self, ssid: str) -> list[dict[str, Any]]:
-        """Return enriched client list for this SSID.
+    def _get_clients_for_radio(
+        self, radio: dict[str, Any]
+    ) -> list[dict[str, Any]] | None:
+        """Return the enriched client list of this interface, None if unknown.
+
+        Clients carry the kernel interface they are associated with
+        (``radio``, from hostapd). Matching, from the poll data only:
+
+        1. The radio knows its kernel interface (network.wireless, iwinfo
+           paths): exactly the clients on that interface.
+        2. Otherwise (UCI path, ifname empty or a section name): SSID, and
+           the band of the client's interface from ``ap_interfaces`` must
+           not differ from this radio's band. Without per-device iwinfo
+           data (UCI fallback, e.g. Cudy) that band is unknown and the
+           SSID alone decides, as before 1.58.2.
+        3. Another AP interface of this router has the same SSID on the same
+           band and neither has a kernel interface: nothing in the poll ties
+           a client to one of them, so None (no list) instead of a wrong one.
 
         Each entry contains name (hostname or MAC), mac, ip, signal,
-        connected_since, and dhcp_expires (as ISO-8601 datetime string or
-        empty string when unknown).
-
-        Args:
-            ssid: SSID name to match.
-
-        Returns:
-            List of dicts, one per connected client.
+        connected_since, and dhcp_expires (remaining time or empty string
+        when unknown).
         """
-        if not self.coordinator.data or not ssid:
+        data = self.coordinator.data
+        ssid = radio.get(RADIO_KEY_SSID, "")
+        if not data or not ssid or radio.get(RADIO_KEY_ENABLED) is False:
+            # A disabled interface serves nobody (its SSID twin may).
             return []
+        band = radio.get(RADIO_KEY_BAND, "")
+        known_band = band in ("2.4g", "5g", "6g")
+        own_if = (
+            ""
+            if radio.get(RADIO_KEY_IFNAME_IS_SECTION)
+            else str(radio.get(RADIO_KEY_IFNAME) or "")
+        )
+        band_of_if: dict[str, str] = {}
+        ap_interfaces = getattr(data, "ap_interfaces", None)
+        if not own_if:
+            if self._shares_ssid_and_band(radio, data, ssid, band):
+                return None
+            if isinstance(ap_interfaces, list):
+                for iface in ap_interfaces:
+                    if not isinstance(iface, dict) or iface.get(
+                        RADIO_KEY_IFNAME_IS_SECTION
+                    ):
+                        continue
+                    name = iface.get(RADIO_KEY_IFNAME)
+                    if name:
+                        band_of_if[str(name)] = str(iface.get(RADIO_KEY_BAND) or "")
         result = []
-        for client in self.coordinator.data.clients:
+        for client in data.clients:
             if client.get(CLIENT_KEY_SSID) != ssid:
+                continue
+            client_if = str(client.get(CLIENT_KEY_RADIO) or "")
+            if own_if:
+                if client_if != own_if:
+                    continue
+            elif known_band and band_of_if.get(client_if, band) not in (
+                band,
+                "",
+                "unknown",
+            ):
                 continue
             mac: str = client.get(CLIENT_KEY_MAC, "")
             ip: str = client.get(CLIENT_KEY_IP, "")
@@ -378,6 +517,28 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 }
             )
         return result
+
+    def _shares_ssid_and_band(
+        self, radio: dict[str, Any], data: Any, ssid: str, band: str
+    ) -> bool:
+        """True if another AP interface of this router has this SSID and band."""
+        ap_interfaces = getattr(data, "ap_interfaces", None)
+        section = radio.get(RADIO_KEY_UCI_SECTION)
+        for other in data.wifi_radios:
+            if other is radio or (
+                section and other.get(RADIO_KEY_UCI_SECTION) == section
+            ):
+                continue
+            if other.get(RADIO_KEY_SSID) != ssid:
+                continue
+            if other.get(RADIO_KEY_ENABLED) is False:
+                continue  # a disabled twin has no clients to confuse
+            if _mode_of(other, ap_interfaces) in NON_AP_RADIO_MODES:
+                continue
+            other_band = other.get(RADIO_KEY_BAND, "")
+            if band in ("", "unknown") or other_band in ("", "unknown", band):
+                return True
+        return False
 
     @staticmethod
     def _format_dhcp_expires(expires_ts: int) -> str:
