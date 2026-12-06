@@ -1,9 +1,14 @@
-"""Self-Healing (Phase 7), package C1: the read-only HTTP routes.
+"""Self-Healing (Phase 7): the HTTP routes (C1 reading, C2-E writing).
 
 Base ``/api/openwrt_router/enterprise/selfhealing/v1`` (versioned, design
-§11). GET only; there is no route that writes, approves, executes, releases
-a hold or changes a setting in this package (those come with C2, admin
-only). Registered once per HA instance when the engine first starts, so
+§11). The GET routes of package C1 read only. Since C2-E the writing
+routes (``WRITE_ROUTES``, all POST, see ``_WriteView``) set a router's mode
+(Observe/Approval), ask for a preflight, approve one execution (with the
+confirmation ``saved_config_is_running``), reject, cancel, escalate and
+release a router's hold: administrators with a login session only, never
+a long-lived access token, whatever the panel's setting; every call leaves
+an audit entry. No service and no entity writes. Registered once per HA
+instance when the engine first starts, so
 with the module off from the start no route exists; switched off later the
 routes answer 503 ``not_running`` and read nothing.
 
@@ -42,13 +47,22 @@ from collections.abc import Mapping
 from typing import Any, Final
 
 from aiohttp import web
-from homeassistant.components.http import KEY_HASS, KEY_HASS_USER, HomeAssistantView
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.components.http import (
+    KEY_HASS,
+    KEY_HASS_REFRESH_TOKEN_ID,
+    KEY_HASS_USER,
+    HomeAssistantView,
+)
+from homeassistant.core import Context, HomeAssistant, callback
 
 from .const import DATA_SELF_HEALING_VIEWS_BOUND
+from .core_models import async_actor_from_context, is_sha256
 from .heal_engine import (
     OBSERVE_ACTION,
+    TOKEN_TYPE_NOT_ALLOWED,
+    TOKEN_TYPE_SESSION,
     WRITE_PATH_AVAILABLE,
+    FlowResult,
     HealEngine,
     async_get_self_healing,
     count_by_state,
@@ -58,6 +72,7 @@ from .heal_engine import (
 from .heal_model import (
     TERMINAL_STATES,
     ActionState,
+    HealMode,
     RemediationAction,
     RouterHold,
 )
@@ -96,6 +111,9 @@ _MESSAGES: Final[Mapping[str, str]] = {
     "integration_not_loaded": "OpenWrt Router integration not loaded",
     "not_running": "Self-Healing is not running",
     "unknown_action": "Unknown action",
+    "unknown_router": "Unknown router",
+    "token_type_not_allowed": "This needs a login session, not a long-lived token",
+    "refused": "The request was refused",
     "internal": "The request failed",
 }
 
@@ -424,40 +442,6 @@ class SelfHealingActionView(_View):
         return self.json(body, headers=dict(NO_STORE))
 
 
-class SelfHealingSettingsView(_View):
-    """The settings as stored, the module switch and the fixed limits."""
-
-    url = f"{BASE_URL}/settings"
-    name = f"{VIEW_NAME_PREFIX}settings"
-
-    async def get(self, request: web.Request) -> web.StreamResponse:
-        """Read (no body, no query)."""
-        try:
-            hass = _admin(request)
-            engine = _engine(hass)
-            await read_body(request, {})
-            _query(request, frozenset())
-            body = {
-                "v": API_VERSION,
-                "generated_at": time.time(),
-                "module_switch": self_healing_enabled(hass),
-                "release_mode": "observe_only",
-                "write_path": WRITE_PATH_AVAILABLE,
-                "settings": engine.store.settings.to_dict(),
-                "limits": {
-                    "max_actions": MAX_ACTIONS,
-                    "max_open_per_router": MAX_OPEN_PER_ROUTER,
-                    "store_max_bytes": STORE_MAX_BYTES,
-                    "terminal_retention_s": TERMINAL_RETENTION_S,
-                },
-            }
-        except RequestError as err:
-            return error_response(err)
-        except Exception as err:  # noqa: BLE001 - logged by type, a 500
-            return _failed(self.name, err)
-        return self.json(body, headers=dict(NO_STORE))
-
-
 class SelfHealingPlansView(_View):
     """What would be proposed and what would block (read only, admins)."""
 
@@ -501,12 +485,399 @@ class SelfHealingPlansView(_View):
         return self.json(body, headers=dict(NO_STORE))
 
 
+# --- the writing routes (C2-E) -----------------------------------------------------------
+
+# The one confirmation an approval needs (E3): the admin checked that the
+# saved configuration is the running one ("gespeicherte Konfiguration ist
+# die laufende"); without it the engine approves nothing.
+ACK_SAVED_CONFIG_IS_RUNNING: Final = "saved_config_is_running"
+ACKNOWLEDGEMENTS: Final = frozenset({ACK_SAVED_CONFIG_IS_RUNNING})
+# The modes a route may set (E1: Observe stays the default; Auto-Heal is
+# refused in C2): a closed list.
+SETTABLE_MODES: Final[Mapping[str, HealMode]] = {
+    HealMode.OBSERVE.value: HealMode.OBSERVE,
+    HealMode.APPROVAL.value: HealMode.APPROVAL,
+}
+_DENIED: Final = frozenset({"actor_not_admin", "actor_not_verified"})
+_NOT_FOUND: Final[Mapping[str, str]] = {
+    "unknown_action": "unknown_action",
+    "unknown_router": "unknown_router",
+}
+
+
+def _token_type(hass: HomeAssistant, request: web.Request, user: Any) -> str | None:
+    """The type of the refresh token the request came with (None: none or
+    not the user's). A browser or app login is ``normal``; a long-lived
+    access token, the Supervisor and a signed path never decide (E5)."""
+    token_id = request.get(KEY_HASS_REFRESH_TOKEN_ID)
+    if not isinstance(token_id, str) or not token_id:
+        return None
+    try:
+        token = hass.auth.async_get_refresh_token(token_id)
+    except Exception:  # noqa: BLE001 - unknown: refused
+        return None
+    if token is None or getattr(getattr(token, "user", None), "id", None) != getattr(
+        user, "id", object()
+    ):
+        return None
+    token_type = getattr(token, "token_type", None)
+    return token_type if isinstance(token_type, str) else None
+
+
+def _digest(field: str) -> Any:
+    def check(value: Any) -> str:
+        if not is_sha256(value):
+            raise _bad(field)
+        return str(value)
+
+    return check
+
+
+def _acknowledged(value: Any) -> frozenset[str]:
+    """A list of known confirmations, each once (a closed list)."""
+    if not isinstance(value, list) or len(value) > len(ACKNOWLEDGEMENTS):
+        raise _bad("acknowledged")
+    if any(not isinstance(v, str) or v not in ACKNOWLEDGEMENTS for v in value):
+        raise _bad("acknowledged", "unknown_value")
+    if len(set(value)) != len(value):
+        raise _bad("acknowledged", "repeated")
+    if frozenset(value) != ACKNOWLEDGEMENTS:
+        # every confirmation is mandatory (E3): an empty list never passes
+        # the route, also not for an approval that is already given
+        raise _bad("acknowledged", "missing")
+    return frozenset(value)
+
+
+def _router_field(value: Any) -> str:
+    if not isinstance(value, str) or _ROUTER_ID.fullmatch(value) is None:
+        raise _bad("router_id")
+    return value
+
+
+def _mode_field(value: Any) -> HealMode:
+    if not isinstance(value, str) or value not in SETTABLE_MODES:
+        raise _bad("mode", "not_allowed")
+    return SETTABLE_MODES[value]
+
+
+class _WriteView(_View):
+    """Rights, body, audit and answer of every writing route.
+
+    Order: 403 for every non-admin (also while the panel is open to all),
+    403 ``token_type_not_allowed`` for anything but a login session (a
+    long-lived access token never decides, E5), 410 while the panel view
+    is disabled, 503 while no engine runs, then the body (a JSON object of
+    at most 4 KiB with known keys only, each checked; 400/413) and the ids
+    of the path (exact pattern, then looked up in the store by the engine).
+    The engine checks the caller again (admin user, token type, core
+    guard). Every call leaves an audit entry: a step that went through is
+    audited by the core guard (authorize/consume/approve), a refusal by
+    :meth:`HealEngine.audit_refusal` (while no engine runs there is no
+    audit to write to: 410/503 are not audited). Home Assistant takes the
+    user from the ``Authorization`` bearer header only (no cookie), so a
+    cross-site request cannot carry it (no CSRF token needed). Answers
+    carry codes and ids only, never an address, a hostname or the input.
+    """
+
+    fields: Mapping[str, Any] = {}
+    required: tuple[str, ...] = ()
+    accepted_status = 200
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        raise NotImplementedError
+
+    def router_of(
+        self, engine: HealEngine, body: dict[str, Any], **match: str
+    ) -> str | None:
+        """The router the call is about (for the audit; None: unknown)."""
+        action_id = match.get("action_id")
+        if action_id is not None:
+            record = engine.store.get(action_id)
+            return None if record is None else record.router_id
+        rid = body.get("router_id")
+        return rid if isinstance(rid, str) else None
+
+    async def _respond(self, request: web.Request, **match: str) -> web.StreamResponse:
+        hass: HomeAssistant = request.app[KEY_HASS]
+        user = request.get(KEY_HASS_USER)
+        engine: HealEngine | None = None
+        actor: Any = None
+        body: dict[str, Any] = {}
+        try:
+            running = async_get_self_healing(hass)
+            if running is not None and running.loaded and user is not None:
+                user_id = getattr(user, "id", None)
+                actor = await async_actor_from_context(
+                    hass,
+                    Context(user_id=user_id if isinstance(user_id, str) else None),
+                )
+            if not _is_admin(user):
+                self._audit(running, actor, None, "actor_not_admin")
+                raise RequestError(403, "authorization_denied")
+            token_type = _token_type(hass, request, user)
+            if token_type != TOKEN_TYPE_SESSION:
+                self._audit(running, actor, None, TOKEN_TYPE_NOT_ALLOWED)
+                raise RequestError(403, TOKEN_TYPE_NOT_ALLOWED)
+            if hass.data.get(_PANEL_VIEW_DISABLED_KEY):
+                raise RequestError(410, "integration_not_loaded")
+            engine = _engine(hass)
+            if actor is None:
+                raise RequestError(503, "not_running")
+            try:
+                _query(request, frozenset())
+                body = await read_body(request, self.fields, required=self.required)
+                action_id = match.get("action_id")
+                if action_id is not None and _ACTION_ID.fullmatch(action_id) is None:
+                    raise _bad("action_id")
+            except RequestError as err:
+                self._audit(engine, actor, None, err.code)
+                raise
+            result = await self.act(engine, actor, token_type, body, **match)
+            if not result.ok:
+                self._audit(
+                    engine, actor, self.router_of(engine, body, **match), result.code
+                )
+                raise _refusal(result.code)
+            answer = {
+                "v": API_VERSION,
+                "ok": True,
+                "code": result.code,
+                "action": None if result.action is None else _summary(result.action),
+            }
+        except RequestError as err:
+            return error_response(err)
+        except Exception as err:  # noqa: BLE001 - logged by type, a 500
+            self._audit(engine, actor, None, "internal")
+            return _failed(self.name, err)
+        return self.json(answer, self.accepted_status, headers=dict(NO_STORE))
+
+    @staticmethod
+    def _audit(engine: Any, actor: Any, router_id: str | None, code: str) -> None:
+        if engine is None or actor is None:
+            return
+        try:
+            engine.audit_refusal(router_id, actor, code)
+        except Exception as err:  # noqa: BLE001 - never the answer's problem
+            _LOGGER.debug("Self-Healing: route audit failed (%s)", type(err).__name__)
+
+
+def _refusal(code: str) -> RequestError:
+    """The answer to an engine refusal: 403, 404 or 409 with the code."""
+    if code in _DENIED:
+        return RequestError(403, "authorization_denied")
+    if code == TOKEN_TYPE_NOT_ALLOWED:
+        return RequestError(403, TOKEN_TYPE_NOT_ALLOWED)
+    if code in _NOT_FOUND:
+        return RequestError(404, _NOT_FOUND[code])
+    return RequestError(409, "refused", reason=code)
+
+
+class SelfHealingSettingsView(_WriteView):
+    """GET: the settings as stored, the module switch and the fixed limits.
+    POST (C2-E): set one router's mode, ``observe`` or ``approval``."""
+
+    url = f"{BASE_URL}/settings"
+    name = f"{VIEW_NAME_PREFIX}settings"
+    fields: Mapping[str, Any] = {"router_id": _router_field, "mode": _mode_field}
+    required = ("router_id", "mode")
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        """Read (no body, no query)."""
+        try:
+            hass = _admin(request)
+            engine = _engine(hass)
+            await read_body(request, {})
+            _query(request, frozenset())
+            body = {
+                "v": API_VERSION,
+                "generated_at": time.time(),
+                "module_switch": self_healing_enabled(hass),
+                "release_mode": "observe_only",
+                "write_path": WRITE_PATH_AVAILABLE,
+                "settings": engine.store.settings.to_dict(),
+                "limits": {
+                    "max_actions": MAX_ACTIONS,
+                    "max_open_per_router": MAX_OPEN_PER_ROUTER,
+                    "store_max_bytes": STORE_MAX_BYTES,
+                    "terminal_retention_s": TERMINAL_RETENTION_S,
+                },
+            }
+        except RequestError as err:
+            return error_response(err)
+        except Exception as err:  # noqa: BLE001 - logged by type, a 500
+            return _failed(self.name, err)
+        return self.json(body, headers=dict(NO_STORE))
+
+    async def post(self, request: web.Request) -> web.StreamResponse:
+        """Change the mode (body ``{"router_id", "mode"}``)."""
+        return await self._respond(request)
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        return await engine.async_set_mode(
+            body["router_id"], body["mode"], actor, token_type=token_type
+        )
+
+
+class SelfHealingPreflightView(_WriteView):
+    """Ask for the preflight of a proposed record (admins; 202)."""
+
+    url = f"{BASE_URL}/actions/{{action_id}}/preflight"
+    name = f"{VIEW_NAME_PREFIX}action:preflight"
+    accepted_status = 202
+
+    async def post(self, request: web.Request, action_id: str) -> web.StreamResponse:
+        """Start it (empty body)."""
+        return await self._respond(request, action_id=action_id)
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        return await engine.async_request_preflight(
+            match["action_id"], actor, token_type=token_type
+        )
+
+
+class SelfHealingApproveView(_WriteView):
+    """Approve one execution of a waiting record (admins, E4).
+
+    Body ``{"binding_hash", "preflight_fingerprint", "acknowledged"}``:
+    the binding and fingerprint the admin saw, and the confirmation
+    ``saved_config_is_running`` (E3). A repeated approval with the same
+    binding answers the same and never calls the router a second time.
+    """
+
+    url = f"{BASE_URL}/actions/{{action_id}}/approve"
+    name = f"{VIEW_NAME_PREFIX}action:approve"
+    fields: Mapping[str, Any] = {
+        "binding_hash": _digest("binding_hash"),
+        "preflight_fingerprint": _digest("preflight_fingerprint"),
+        "acknowledged": _acknowledged,
+    }
+    required = ("binding_hash", "preflight_fingerprint", "acknowledged")
+
+    async def post(self, request: web.Request, action_id: str) -> web.StreamResponse:
+        """Approve."""
+        return await self._respond(request, action_id=action_id)
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        return await engine.async_approve(
+            match["action_id"],
+            actor,
+            binding_hash=body["binding_hash"],
+            fingerprint=body["preflight_fingerprint"],
+            token_type=token_type,
+            config_acknowledged=ACK_SAVED_CONFIG_IS_RUNNING in body["acknowledged"],
+        )
+
+
+class _EndView(_WriteView):
+    """Reject, cancel or escalate a record (admins, empty body)."""
+
+    method_name = ""
+
+    async def post(self, request: web.Request, action_id: str) -> web.StreamResponse:
+        """End it."""
+        return await self._respond(request, action_id=action_id)
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        call = getattr(engine, self.method_name)
+        return await call(match["action_id"], actor, token_type=token_type)
+
+
+class SelfHealingRejectView(_EndView):
+    """Reject a waiting record."""
+
+    url = f"{BASE_URL}/actions/{{action_id}}/reject"
+    name = f"{VIEW_NAME_PREFIX}action:reject"
+    method_name = "async_reject"
+
+
+class SelfHealingCancelView(_EndView):
+    """Cancel a record before its call."""
+
+    url = f"{BASE_URL}/actions/{{action_id}}/cancel"
+    name = f"{VIEW_NAME_PREFIX}action:cancel"
+    method_name = "async_cancel"
+
+
+class SelfHealingEscalateView(_EndView):
+    """Hand a record to manual handling."""
+
+    url = f"{BASE_URL}/actions/{{action_id}}/escalate"
+    name = f"{VIEW_NAME_PREFIX}action:escalate"
+    method_name = "async_escalate"
+
+
+class SelfHealingReleaseHoldView(_WriteView):
+    """Release one router's hold (admins; the fleet's hold: C2-H)."""
+
+    url = f"{BASE_URL}/holds/release"
+    name = f"{VIEW_NAME_PREFIX}holds:release"
+    fields: Mapping[str, Any] = {"router_id": _router_field}
+    required = ("router_id",)
+
+    async def post(self, request: web.Request) -> web.StreamResponse:
+        """Release (body ``{"router_id"}``)."""
+        return await self._respond(request)
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        return await engine.async_release_hold(
+            body["router_id"], actor, token_type=token_type
+        )
+
+
 SELF_HEALING_VIEWS: Final[tuple[type[HomeAssistantView], ...]] = (
     SelfHealingOverviewView,
     SelfHealingActionsView,
     SelfHealingActionView,
     SelfHealingSettingsView,
     SelfHealingPlansView,
+    SelfHealingPreflightView,
+    SelfHealingApproveView,
+    SelfHealingRejectView,
+    SelfHealingCancelView,
+    SelfHealingEscalateView,
+    SelfHealingReleaseHoldView,
 )
 # The route table with the right each route needs ("reader": admins, and
 # other users while the panel is open to all; "admin": admins only).
@@ -517,6 +888,19 @@ ROUTE_ACCESS: Final[Mapping[str, str]] = {
     SelfHealingSettingsView.url: "admin",
     SelfHealingPlansView.url: "admin",
 }
+# The writing routes (C2-E): admins with a login session only (never a
+# long-lived access token), whatever the panel's setting.
+WRITE_ROUTES: Final[frozenset[str]] = frozenset(
+    {
+        SelfHealingSettingsView.url,
+        SelfHealingPreflightView.url,
+        SelfHealingApproveView.url,
+        SelfHealingRejectView.url,
+        SelfHealingCancelView.url,
+        SelfHealingEscalateView.url,
+        SelfHealingReleaseHoldView.url,
+    }
+)
 
 
 @callback
@@ -536,6 +920,7 @@ __all__ = [
     "BASE_URL",
     "ROUTE_ACCESS",
     "SELF_HEALING_VIEWS",
+    "WRITE_ROUTES",
     "async_register_self_healing_views",
     "overview_body",
 ]

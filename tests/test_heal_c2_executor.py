@@ -34,6 +34,7 @@ from unittest.mock import AsyncMock
 import full_router_kit as kit
 import pytest
 from core_testkit import ADMIN_ID, SECRET, USER_ID, add_user
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
 from test_heal_engine_v1530 import World, world
 from test_heal_guard_buttons_v1530 import TITLE, _no_ssh
@@ -131,6 +132,8 @@ async def test_a_source_block_is_not_overwritten_by_the_engine(
 RESTART = ("rc", "init", {"name": "dnsmasq", "action": "restart"})
 ADMIN = CoreActor(kind=ActorKind.USER, user_id=ADMIN_ID)
 PLAIN = CoreActor(kind=ActorKind.USER, user_id=USER_ID)
+# the token type of a browser login (C2-E, E5: a long-lived token never decides)
+SESSION = he.TOKEN_TYPE_SESSION
 S = hm.ActionState
 
 
@@ -212,8 +215,24 @@ class Flow:
         engine._register_guard_actions()
         engine.execution_source = self.source
         engine.router_api = lambda _rid: self.gw.api if self.api_present else None
+        # the gate right before the call fails closed on unknown maintenance
+        # or findings (review of C2-E, P3-2): a quiet NI and Security Center
+        engine._ni_maintenance = lambda _rid: False
+        engine.open_security_findings = lambda _rid: 0
+        self.load_router()
         self.set_mode(mode)
         return self
+
+    def load_router(self, loaded: bool = True) -> None:
+        """The router's entry is (not) LOADED in HA and in the engine."""
+        entry_id = self.engine.entry_for_router(self.rid)
+        assert entry_id is not None
+        entry = self.engine.hass.config_entries.async_get_entry(entry_id)
+        entry.state = ConfigEntryState.LOADED if loaded else ConfigEntryState.NOT_LOADED
+        if loaded:
+            self.engine.add_entry(entry_id)
+        else:
+            self.engine.remove_entry(entry_id)
 
     @property
     def engine(self) -> he.HealEngine:
@@ -265,7 +284,9 @@ class Flow:
     async def waiting(self) -> hm.RemediationAction:
         """Observe record -> candidate in WAITING_APPROVAL."""
         source_id = self.proposed()
-        result = await self.engine.async_request_preflight(source_id, ADMIN)
+        result = await self.engine.async_request_preflight(
+            source_id, ADMIN, token_type=SESSION
+        )
         assert result.ok, result.code
         await self.idle()
         record = self.store.get(result.action.action_id)
@@ -278,6 +299,7 @@ class Flow:
             ADMIN,
             binding_hash=record.approval.binding_hash,
             fingerprint=record.state_fingerprint,
+            token_type=SESSION,
             config_acknowledged=True,
         )
 
@@ -330,19 +352,22 @@ async def test_either_closed_switch_closes_the_write_path(
     engine = flow.engine
     with _no_ssh():
         results = [
-            await engine.async_request_preflight(source_id, ADMIN),
+            await engine.async_request_preflight(source_id, ADMIN, token_type=SESSION),
             await engine.async_approve(
                 source_id,
                 ADMIN,
                 binding_hash="0" * 64,
                 fingerprint="0" * 64,
+                token_type=SESSION,
                 config_acknowledged=True,
             ),
-            await engine.async_reject(source_id, ADMIN),
-            await engine.async_cancel(source_id, ADMIN),
-            await engine.async_escalate(source_id, ADMIN),
-            await engine.async_set_mode(flow.rid, hm.HealMode.APPROVAL, ADMIN),
-            await engine.async_release_hold(flow.rid, ADMIN),
+            await engine.async_reject(source_id, ADMIN, token_type=SESSION),
+            await engine.async_cancel(source_id, ADMIN, token_type=SESSION),
+            await engine.async_escalate(source_id, ADMIN, token_type=SESSION),
+            await engine.async_set_mode(
+                flow.rid, hm.HealMode.APPROVAL, ADMIN, token_type=SESSION
+            ),
+            await engine.async_release_hold(flow.rid, ADMIN, token_type=SESSION),
         ]
         await flow.idle()
     assert {r.code for r in results} == {he.BLOCK_NO_WRITE_PATH}
@@ -515,6 +540,7 @@ async def test_a_restart_during_the_call_makes_no_second_call(
         ADMIN,
         binding_hash=record.approval.binding_hash,
         fingerprint=record.state_fingerprint,
+        token_type=SESSION,
         config_acknowledged=True,
     )
     await engine.async_flow_idle()
@@ -544,7 +570,9 @@ async def test_a_repeated_approval_never_calls_twice(disks: Any, opened: None) -
 async def test_the_preflight_needs_the_approval_mode(disks: Any, opened: None) -> None:
     flow = await _flow(mode=hm.HealMode.OBSERVE)
     source_id = flow.proposed()
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     assert result.code == "mode_not_approval"
     assert flow.store.get(source_id).state is S.PROPOSED
     assert flow.writes() == []
@@ -557,7 +585,9 @@ async def test_only_a_verified_admin_starts_the_preflight(
     add_user(flow.engine.hass, USER_ID, admin=False)
     source_id = flow.proposed()
     for actor in (PLAIN, CoreActor.for_module("self_healing"), None):
-        result = await flow.engine.async_request_preflight(source_id, actor)
+        result = await flow.engine.async_request_preflight(
+            source_id, actor, token_type=SESSION
+        )
         assert not result.ok
     assert flow.store.get(source_id).state is S.PROPOSED
     assert len(flow.store.actions) == 1
@@ -569,7 +599,9 @@ async def test_a_blocked_first_preflight_cancels_without_a_request(
     flow = await _flow()
     flow.source.over = {"poll_ok": False}
     source_id = flow.proposed()
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     await flow.idle()
     record = flow.store.get(result.action.action_id)
     assert record.state is S.CANCELLED
@@ -583,11 +615,15 @@ async def test_no_candidate_no_record(disks: Any, opened: None) -> None:
     flow = await _flow()
     flow.source.candidate_action = hc.validate("service.restart", {"service": "odhcpd"})
     source_id = flow.proposed()
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     assert result.code == he.BLOCK_NOT_EXECUTABLE  # E4: dnsmasq only
     assert flow.store.get(source_id).state is S.PROPOSED
     flow.source.candidate_action = None
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     assert result.code == he.BLOCK_NOT_EXECUTABLE
     assert len(flow.store.actions) == 1
 
@@ -606,6 +642,7 @@ async def test_the_approval_is_bound_to_what_the_admin_saw(
             ADMIN,
             binding_hash=binding,
             fingerprint=fingerprint,
+            token_type=SESSION,
             config_acknowledged=True,
         )
         assert result.code == "binding_changed"
@@ -615,6 +652,7 @@ async def test_the_approval_is_bound_to_what_the_admin_saw(
         PLAIN,
         binding_hash=record.approval.binding_hash,
         fingerprint=record.state_fingerprint,
+        token_type=SESSION,
     )
     assert result.code == "actor_not_admin"  # checked before the guard
     await flow.idle()
@@ -669,7 +707,9 @@ async def test_an_admin_cancel_during_the_last_preflight_wins(
     real = flow.gw.api.async_session_access
 
     async def cancel_meanwhile(*args: Any) -> Any:
-        result = await flow.engine.async_cancel(record.action_id, ADMIN)
+        result = await flow.engine.async_cancel(
+            record.action_id, ADMIN, token_type=SESSION
+        )
         assert result.ok
         return await real(*args)
 
@@ -691,7 +731,9 @@ async def test_observe_between_approval_and_call_stops_it(
     real = flow.gw.api.async_session_access
 
     async def observe_meanwhile(*args: Any) -> Any:
-        result = await flow.engine.async_set_mode(flow.rid, hm.HealMode.OBSERVE, ADMIN)
+        result = await flow.engine.async_set_mode(
+            flow.rid, hm.HealMode.OBSERVE, ADMIN, token_type=SESSION
+        )
         assert result.ok
         return await real(*args)
 
@@ -756,7 +798,9 @@ async def test_a_failed_backup_cancels(
         type(api), "async_create_backup", AsyncMock(side_effect=TimeoutError)
     )
     source_id = flow.proposed()
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     await flow.idle()
     assert flow.store.get(result.action.action_id).state is S.CANCELLED
     assert flow.last_reason(result.action.action_id) == hm.BACKUP_FAILED
@@ -890,7 +934,7 @@ async def test_reject_and_escalate_end_a_waiting_record(
 ) -> None:
     flow = await _flow()
     record = await flow.waiting()
-    result = await flow.engine.async_reject(record.action_id, ADMIN)
+    result = await flow.engine.async_reject(record.action_id, ADMIN, token_type=SESSION)
     assert result.ok
     after = flow.store.get(record.action_id)
     assert after.state is S.REJECTED
@@ -903,9 +947,13 @@ async def test_reject_and_escalate_end_a_waiting_record(
 
 async def test_set_mode_refuses_auto_heal(disks: Any, opened: None) -> None:
     flow = await _flow()
-    result = await flow.engine.async_set_mode(flow.rid, hm.HealMode.AUTO_HEAL, ADMIN)
+    result = await flow.engine.async_set_mode(
+        flow.rid, hm.HealMode.AUTO_HEAL, ADMIN, token_type=SESSION
+    )
     assert result.code == "mode_not_allowed"
-    result = await flow.engine.async_set_mode(flow.rid, hm.HealMode.OBSERVE, ADMIN)
+    result = await flow.engine.async_set_mode(
+        flow.rid, hm.HealMode.OBSERVE, ADMIN, token_type=SESSION
+    )
     assert result.ok
     assert flow.store.settings.router(flow.rid).mode is hm.HealMode.OBSERVE
 
@@ -914,9 +962,11 @@ async def test_release_hold_needs_an_admin(disks: Any, opened: None) -> None:
     flow = await _flow()
     flow.w.hold()
     add_user(flow.engine.hass, USER_ID, admin=False)
-    assert not (await flow.engine.async_release_hold(flow.rid, PLAIN)).ok
+    assert not (
+        await flow.engine.async_release_hold(flow.rid, PLAIN, token_type=SESSION)
+    ).ok
     assert flow.store.loop.hold_on(flow.rid, flow.store.now()) is not None
-    result = await flow.engine.async_release_hold(flow.rid, ADMIN)
+    result = await flow.engine.async_release_hold(flow.rid, ADMIN, token_type=SESSION)
     assert result.ok and result.code == "hold_released"
 
 
@@ -1044,7 +1094,9 @@ async def test_observe_or_a_hold_during_the_durable_step_stops_the_call(
         result = await real(*args, **kw)
         if change == "observe":
             assert (
-                await flow.engine.async_set_mode(flow.rid, hm.HealMode.OBSERVE, ADMIN)
+                await flow.engine.async_set_mode(
+                    flow.rid, hm.HealMode.OBSERVE, ADMIN, token_type=SESSION
+                )
             ).ok
         else:
             flow.w.hold()
@@ -1058,8 +1110,10 @@ async def test_observe_or_a_hold_during_the_durable_step_stops_the_call(
     assert flow.writes() == []
     assert after.state is S.ESCALATED  # C2-D2: FAILED, then escalated
     assert after.execution.call_result is hm.CallResult.REJECTED
-    assert _call_reason(after) == "call_rejected_mode_changed"
-    assert flow.last_reason(record.action_id) == "failed_no_rollback"
+    assert _call_reason(after) == "call_not_sent_mode_changed"
+    # never sent (C2-E, P3-2): its own end reason, no call times
+    assert flow.last_reason(record.action_id) == "call_not_sent"
+    assert after.execution.call_started_at is None
 
 
 async def test_a_repeated_approval_tells_nothing_to_a_non_admin(
@@ -1077,10 +1131,13 @@ async def test_a_repeated_approval_tells_nothing_to_a_non_admin(
             actor,
             binding_hash=record.approval.binding_hash,
             fingerprint=record.state_fingerprint,
+            token_type=SESSION,
         )
         assert result == he.FlowResult(ok=False, code="actor_not_admin")
         for call in (flow.engine.async_cancel, flow.engine.async_reject):
-            assert (await call(record.action_id, actor)).code == "actor_not_admin"
+            assert (
+                await call(record.action_id, actor, token_type=SESSION)
+            ).code == "actor_not_admin"
     assert flow.writes() == [RESTART]
 
 
@@ -1105,11 +1162,11 @@ async def test_a_gate_that_fails_never_lets_the_call_through(
     flow = await _flow()
     record = await flow.waiting()
 
-    def broken(_rid: str) -> str | None:
+    def broken(*_args: Any) -> str | None:
         raise RuntimeError
 
     flow.engine._call_gate = broken
     await flow.approve(record)
     await flow.idle()
     assert flow.writes() == []
-    assert _call_reason(flow.store.get(record.action_id)) == "call_rejected_gate_failed"
+    assert _call_reason(flow.store.get(record.action_id)) == "call_not_sent_gate_failed"

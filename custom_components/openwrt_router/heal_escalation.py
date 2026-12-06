@@ -78,6 +78,7 @@ from .heal_model import (
     RemediationAction,
     VerificationResult,
     hold_reason_for,
+    never_sent,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -180,7 +181,8 @@ def outcome_of(
 
     ``counts_as_failure``: the record reached EXECUTING, ended, its action
     writes and its event (``heal_policy.outcome_event_for``) is not RESOLVED
-    - an interrupted record is UNKNOWN whatever its end. A read-only action
+    - an interrupted record is UNKNOWN whatever its end; a call that was
+    never sent (``heal_model.never_sent``, C2-E P3-2) counts never. A read-only action
     never counts, whatever the incident did (docs §7.3, review 2 NEW-4).
     ``credited``: RESOLVED, not interrupted, a write the catalog knows, the
     call OK and the verification ``resolved`` (``repaired_by_action``, the
@@ -195,6 +197,7 @@ def outcome_of(
         event is not None
         and writes(action.action_type)
         and event is not hp.OutcomeEvent.RESOLVED
+        and not never_sent(action)
     )
     credited = (
         event is hp.OutcomeEvent.RESOLVED

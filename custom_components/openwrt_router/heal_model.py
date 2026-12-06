@@ -2126,6 +2126,27 @@ def hold_reason_for(action: RemediationAction) -> HoldReason | None:
     return None if clean_refusal else HoldReason.OUTCOME_ESCALATED
 
 
+def never_sent(action: RemediationAction) -> bool:
+    """The record's one router call was never sent (C2-E, P3-2).
+
+    EXECUTING -> FAILED with ``call_result`` REJECTED and no call start, not
+    interrupted: the executor stopped before the request left Home Assistant
+    (the gate before the call, no api, or an api refusal "never sent"). Such
+    an end is no failure for the loop protection; a sent call with an
+    unclear outcome keeps counting.
+    """
+    return (
+        action.entered_executing
+        and not action.flags.interrupted
+        and action.execution.call_result is CallResult.REJECTED
+        and action.execution.call_started_at is None
+        and any(
+            h.from_state is ActionState.EXECUTING and h.to_state is ActionState.FAILED
+            for h in action.history
+        )
+    )
+
+
 # ---------------------------------------------------------------------------
 # Loop protection state (data only; packages D/I decide with it)
 # ---------------------------------------------------------------------------
@@ -2884,6 +2905,7 @@ __all__ = [
     "component_dedupe_id",
     "hold_reason_for",
     "incident_dedupe_id",
+    "never_sent",
     "restart_recovery",
     "transition",
 ]

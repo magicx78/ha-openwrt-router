@@ -65,7 +65,7 @@
     `approve` mit der Route, und die Bestätigung festhalten.
   - P3-6: `write_seq` im Ticket.
   - P3-8: `set_mode` nur für geladene Router.
-- **In Arbeit:** C2-D2 auf `feature/self-healing-c2-d2` (PR folgt, nicht gemergt). Darin:
+- **Erledigt (gemergt, nach 1.59.1):** C2-D2 auf `feature/self-healing-c2-d2` (PR #133). Darin:
   - **Nachprüfung:** VERIFYING wird auf dem Engine-Takt (300 s) mit `heal_verify` beurteilt,
     frühestens nach 600 s, spätestens bis 3600 s (+480 s bei später Klärung). Weil der Takt
     das Fensterende nicht trifft, plant die Engine dann zwei Prüfungen (60 s vor und 30 s nach
@@ -94,19 +94,58 @@
     §6, Bedingung des Masters).
   - Test der Produktiv-Quelle `MemoryExecutionSource` mit dem echten Playbook
     `dns_recovery` (`tests/test_heal_c2_facts.py`).
-- **Offen für C2-E/G/H nach C2-D2:** Routen mit Long-Lived-Token-Sperre (E5) und das
-  E3-Häkchen als Feld der Route; Schutzschalter-Bestätigung, Freigabe des Flotten-Holds,
+- **In Arbeit:** C2-E auf `feature/self-healing-c2-e` (PR folgt, nicht gemergt, kein
+  Release). Darin:
+  - **Schreibrouten nur für Admins** unter `/api/openwrt_router/self_healing/`: `POST settings`
+    (`router_id`, `mode` observe|approval; E1: Standard bleibt Observe), `POST
+    actions/{id}/preflight|approve|reject|cancel|escalate`, `POST holds/release`. Prüffolge:
+    403 Nicht-Admin (auch wenn das Panel allen offen steht) → 403 `token_type_not_allowed`
+    → 410 Modul aus → 503 Engine fehlt → Body höchstens 4 KiB, nur bekannte Schlüssel.
+  - **E5/P3-1:** Jeder Engine-Einstieg verlangt `token_type`; nur `normal` (Browser-Sitzung)
+    gilt, ein Long-Lived-Token wird abgelehnt. Die Route liest den Typ aus dem Refresh-Token
+    der Anfrage und prüft, dass er zum Nutzer gehört.
+  - **E3:** `approve` verlangt `binding_hash`, `preflight_fingerprint` und
+    `acknowledged: ["saved_config_is_running"]`, sonst 400.
+  - **E4:** Eine Freigabe gilt für genau eine Ausführung. Doppelte oder parallele Freigaben
+    führen zu genau einem Aufruf.
+  - **P3-6:** Das Ticket trägt `write_seq` und `attempt_no` des dauerhaften EXECUTING. Der
+    Executor ruft nur, wenn beide zum gespeicherten Stand passen (`ticket_not_bound`).
+  - **P3-8:** `set_mode`, Vorabprüfung und Freigabe nur für geladene Router
+    (`router_not_loaded`).
+  - **P3-4:** Unmittelbar vor dem Aufruf prüft die Engine synchron Wartung (Datensatz und
+    Network Intelligence), Schutzschalter (gespeichert und Schleifenansicht) und
+    Security-Veto. Ein unbekannter Stand sperrt ebenfalls (`maintenance_unknown`,
+    `loop_view_unknown`, `security_unknown`; Review P3-2).
+  - **P3-2 (Entscheidung des Masters):** Ein nie gesendeter Aufruf (Sperre, kein API-Objekt,
+    `api_closing`, `busy`, `auth_backoff`, `login_failed`) bekommt den Grund
+    `call_not_sent_<code>`, endet als ESCALATED `call_not_sent` und zählt **nicht** für den
+    Schutzschalter. Ein gesendeter Aufruf mit unklarem Ausgang zählt weiter streng.
+  - **Audit:** Jede abgelehnte Admin-Anfrage wird als `self_healing.admin_step_refused`
+    (Pflichttyp, nie dedupliziert) festgehalten; Erfolge auditiert der Guard. 410 und 503
+    werden nicht auditiert (Modul aus bzw. nicht bereit). Keine MAC, IP oder Hostnamen.
+  - **Abweichungen vom Plan:** kein `Idempotency-Key`-Header (die Engine ist selbst
+    idempotent), Body-Grenze 4 KiB statt 8 KiB, Schutzschalter- und Hängenbleiber-Bestätigung
+    erst mit C2-H.
+- **Aus dem Sicherheitsreview von C2-E** (keine P0–P2): behoben P3-2 (Gatter sperrt bei
+  unbekanntem Stand) und P3-6 (die Route verlangt das Häkchen selbst, `acknowledged: []` → 400).
+  Offen für C2-H: P3-1 ein wiederholtes `approve` (`already_approved`) wird nicht auditiert;
+  P3-3 eine Executor-Ablehnung nach dem dauerhaften EXECUTING (z. B. `ticket_not_bound`) lässt
+  den Datensatz in EXECUTING (praktisch kaum erreichbar); P3-4 die Engine prüft den Token-Typ
+  nicht selbst nach (nur die Route); P3-5 doppelte JSON-Schlüssel nimmt `read_body` still an.
+- **Offen für C2-G/H nach C2-E:** Tab-Anzeige und Bedienung der Routen (C2-G), deutscher Text
+  für `unknown_action` passt nur zur Katalog-Bedeutung, `release_mode` in `GET settings`
+  veraltet; Schutzschalter-Bestätigung, Freigabe des Flotten-Holds über Hängenbleiber,
   Ratenbegrenzung der Vorabprüfung, `loop_verdict`-Doppelprüfung, `consumed_unused` als
-  Audit-Eintrag, P3-6 `write_seq` im Ticket, P3-8 `set_mode` nur für geladene Router;
-  Tab-Anzeige (C2-G).
-- **Offen:** C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“).
+  Audit-Eintrag (C2-H).
+- **Offen:** C2-G, C2-H (Abschnitt „Arbeitspakete“).
 - **Aus dem Release-Check 1.59.0:** Die Gründe `no_facts_source`, `source_error` und
   `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
   `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
   sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** C2-D2 prüfen und mergen (Master), danach C2-E (Routen).
+- **Nächster Schritt:** C2-E prüfen und mergen (Master). Ein Release, das den Schreibweg
+  erreichbar macht, erst nach der Hardware-Abnahme mit dem Nutzer; danach C2-G (Tab).
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);

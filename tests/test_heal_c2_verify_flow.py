@@ -11,7 +11,7 @@ conditions of opening the write path:
     never Auto-Heal for a write (E4);
 (c) dnsmasq only (E4);
 (d) the confirmation "the saved configuration is the running one" (E3);
-(e) no reachable way to an approval without C2-E (E5 comes with the routes);
+(e) the only way to an approval: the admin routes of C2-E (E5);
 (f) exactly one call, never SSH, never a retry; maintenance, an open
     breaker, another repair and a security finding of ``warning`` block.
 
@@ -28,7 +28,14 @@ from typing import Any
 
 import full_router_kit as kit
 import pytest
-from test_heal_c2_executor import ADMIN, RESTART, Flow, Source, _call_reason
+from test_heal_c2_executor import (
+    ADMIN,
+    RESTART,
+    SESSION,
+    Flow,
+    Source,
+    _call_reason,
+)
 from test_heal_guard_buttons_v1530 import _no_ssh
 from test_heal_policy_v1530 import M, P, allow, dinput
 from test_heal_policy_v1530 import gate as policy_gate
@@ -44,6 +51,7 @@ from custom_components.openwrt_router import heal_policy as hp
 from custom_components.openwrt_router import heal_preflight as hpf
 from custom_components.openwrt_router import heal_store as hs
 from custom_components.openwrt_router import heal_verify as hv
+from custom_components.openwrt_router import heal_views as hviews
 
 __all__ = ["disks"]  # fixture used here
 
@@ -485,7 +493,9 @@ async def test_a_after_the_update_every_router_stays_in_observe(disks: Any) -> N
     assert flow.engine.effective_mode(flow.rid) is hm.HealMode.OBSERVE
     source_id = flow.proposed()
     with _no_ssh():
-        result = await flow.engine.async_request_preflight(source_id, ADMIN)
+        result = await flow.engine.async_request_preflight(
+            source_id, ADMIN, token_type=SESSION
+        )
         flow.engine.tick()
         await flow.idle()
     assert result.code == "mode_not_approval"
@@ -503,10 +513,14 @@ async def test_a_after_the_update_every_router_stays_in_observe(disks: Any) -> N
 async def test_b_auto_heal_never_runs_a_write(disks: Any) -> None:
     flow, _source = await _vflow(mode=hm.HealMode.AUTO_HEAL)  # a hand-edited file
     source_id = flow.proposed()
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     assert result.code == "mode_not_approval"
     assert (
-        await flow.engine.async_set_mode(flow.rid, hm.HealMode.AUTO_HEAL, ADMIN)
+        await flow.engine.async_set_mode(
+            flow.rid, hm.HealMode.AUTO_HEAL, ADMIN, token_type=SESSION
+        )
     ).code == "mode_not_allowed"
     flow.engine.tick()
     await flow.idle()
@@ -567,7 +581,9 @@ async def test_c_only_dnsmasq_is_executable(disks: Any) -> None:
     flow, source = await _vflow()
     source.candidate_action = hc.validate("service.restart", {"service": "odhcpd"})
     source_id = flow.proposed()
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     assert result.code == he.BLOCK_NOT_EXECUTABLE
     assert flow.writes() == []
 
@@ -584,6 +600,7 @@ async def test_d_the_approval_needs_the_config_confirmation(disks: Any) -> None:
             ADMIN,
             binding_hash=record.approval.binding_hash,
             fingerprint=record.state_fingerprint,
+            token_type=SESSION,
             config_acknowledged=ack,
         )
         assert result.code == "config_not_acknowledged"
@@ -598,7 +615,7 @@ async def test_d_the_approval_needs_the_config_confirmation(disks: Any) -> None:
     assert flow.writes() == [RESTART]
 
 
-# --- (e) no reachable way to an approval in this build ---------------------------------
+# --- (e) the only way to an approval: the admin routes (C2-E) --------------------------
 
 _ENTRY_POINTS = (
     "async_request_preflight",
@@ -616,15 +633,15 @@ _ENTRY_POINTS = (
 _CORE_APPROVALS = {("config_views.py", "ctx.api"), ("config_api.py", "self._m")}
 
 
-def test_e_nothing_outside_the_engine_reaches_its_entry_points() -> None:
-    """No route, service, entity or other module calls the engine's entry
-    points of the approval path; the routes (with the long-lived token
-    refusal, E5) come with C2-E. The Configuration Manager's own approve
-    and reject act on the core API (``ctx.api``) and only on its own
-    actions (``PANEL_ACTIONS``), never on a Self-Healing approval."""
+def test_e_only_the_admin_routes_reach_its_entry_points() -> None:
+    """Since C2-E the writing routes of ``heal_views`` call the engine's
+    entry points (admins with a login session only; E5); no service, entity
+    or other module does. The Configuration Manager's own approve and
+    reject act on the core API (``ctx.api``) and only on its own actions
+    (``PANEL_ACTIONS``), never on a Self-Healing approval."""
     found: list[str] = []
     for path in sorted(PKG.glob("*.py")):
-        if path.name == "heal_engine.py":
+        if path.name in ("heal_engine.py", "heal_views.py"):
             continue
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Attribute) and node.attr in _ENTRY_POINTS:
@@ -632,23 +649,42 @@ def test_e_nothing_outside_the_engine_reaches_its_entry_points() -> None:
                 if (path.name, owner) in _CORE_APPROVALS:
                     continue
                 found.append(f"{path.name}:{node.lineno}:{owner}.{node.attr}")
+            if isinstance(node, ast.Constant) and node.value in _ENTRY_POINTS:
+                found.append(f"{path.name}:{node.lineno}:{node.value}")
     assert found == []
     assert not any(str(a).startswith("self_healing") for a in cv.PANEL_ACTIONS)
+    # in heal_views only the ``act`` of a writing route calls one
+    tree = ast.parse((PKG / "heal_views.py").read_text())
+    for cls in ast.walk(tree):
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        for fn in cls.body:
+            if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            names = {
+                n.attr if isinstance(n, ast.Attribute) else n.value
+                for n in ast.walk(fn)
+                if isinstance(n, ast.Attribute | ast.Constant)
+            }
+            if names & set(_ENTRY_POINTS):
+                assert fn.name == "act", f"{cls.name}.{fn.name}"
+            if fn.name == "act" and cls.name != "_WriteView":  # abstract there
+                assert cls.name.startswith("Self") or cls.name == "_EndView"
 
 
-def test_e_self_healing_registers_no_service_and_no_writing_route() -> None:
+def test_e_self_healing_registers_no_service_and_writes_through_admin_routes() -> None:
+    """No service; the only POST routes are the writing routes of C2-E (all
+    of ``_WriteView``: admins with a login session), no PUT/PATCH/DELETE."""
     for path in sorted(PKG.glob("heal_*.py")):
         text = path.read_text()
         assert "services.async_register" not in text, path.name
-    tree = ast.parse((PKG / "heal_views.py").read_text())
-    methods = {
-        fn.name
-        for cls in ast.walk(tree)
-        if isinstance(cls, ast.ClassDef)
-        for fn in cls.body
-        if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef)
-    }
-    assert not methods & {"post", "put", "patch", "delete"}
+    posts = {v.url for v in hviews.SELF_HEALING_VIEWS if hasattr(v, "post")}
+    assert posts == set(hviews.WRITE_ROUTES)
+    for view in hviews.SELF_HEALING_VIEWS:
+        for method in ("put", "patch", "delete"):
+            assert not hasattr(view, method), (view.__name__, method)
+        if hasattr(view, "post"):
+            assert issubclass(view, hviews._WriteView), view.__name__
 
 
 # --- (f) one call; maintenance, breaker, another repair, security veto ------------------
@@ -674,7 +710,9 @@ async def test_f_a_blocking_fact_stops_the_path_before_any_call(
     flow, source = await _vflow()
     source.over = over
     source_id = flow.proposed()
-    result = await flow.engine.async_request_preflight(source_id, ADMIN)
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
     await flow.idle()
     if result.ok:
         record = flow.store.get(result.action.action_id)
