@@ -46,8 +46,9 @@ The panel and its snapshot API contain DHCP leases, ARP/switch tables, the WAN I
 ### Router card (since 1.59.0)
 
 The gateway and every access point use the same card: header with status pill, LAN | WAN |
-Uptime, CPU and RAM with history, VLAN pills, one tile per port (link, speed, VLAN; click for
-the port details) and a drawn back panel with RJ45 jacks (link LED, activity LED that only
+Uptime, CPU and RAM with history, VLAN pills, one tile per physical socket (link, speed, VLAN; click for
+the port details; since 1.59.1 only ports flagged `jack` – Wi-Fi, tunnel and the DSA CPU
+conduit are left out, swconfig devices show only `eth0`) and a drawn back panel with RJ45 jacks (link LED, activity LED that only
 blinks when bytes flowed between two polls), POWER and RESET. A missing value shows "—"; on
 access points WAN and Uptime are "—" because the snapshot does not carry them, and the RAM
 history needs `cpuHistoryBackend.mem`. Up to 5 tiles per row (2 on phones ≤ 480 px). The

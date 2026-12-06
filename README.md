@@ -53,7 +53,7 @@ Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigu
 
 Die Netzwerkansicht zeigt Router und Access Points, ihre Verbindungen und Clients. Suche, Filter und Detailansichten helfen dabei, einzelne Geräte näher zu betrachten. Unterstützt werden unter anderem Ansichten für Status, VLANs und Datenverkehr.
 
-Seit 1.59.0 haben Gateway und alle Access Points dieselbe **Router-Karte**: Status, LAN/WAN/Uptime, CPU und RAM mit Verlauf, VLANs, eine Kachel je Port und eine gezeichnete Rückseite mit Buchsen und LEDs. **Kabel laufen von Buchse zu Buchse** und lassen sich antippen. **Router lassen sich verschieben** (Maus, Finger, Pfeiltasten); die Anordnung merkt sich nur der jeweilige Browser. Animationen lassen sich in der Statusleiste abschalten. Die Switch-Karte bleibt, wie sie ist.
+Seit 1.59.0 haben Gateway und alle Access Points dieselbe **Router-Karte**: Status, LAN/WAN/Uptime, CPU und RAM mit Verlauf, VLANs, eine Kachel je echter Buchse (WLAN-, Tunnel- und interne Schnittstellen zählen seit 1.59.1 nicht mehr) und eine gezeichnete Rückseite mit Buchsen und LEDs. **Kabel laufen von Buchse zu Buchse** und lassen sich antippen. **Router lassen sich verschieben** (Maus, Finger, Pfeiltasten); die Anordnung merkt sich nur der jeweilige Browser. Animationen lassen sich in der Statusleiste abschalten. Die Switch-Karte bleibt, wie sie ist.
 
 Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetBrains Mono); die Schriften liefert die Integration selbst mit, das Panel lädt nichts aus dem Internet. Vorher/Nachher-Bilder: [`docs/images/owl-brand/`](docs/images/owl-brand/). Noch offen: ein Symbol oder Text neben den Statusfarben für farbenblinde Nutzer.
 

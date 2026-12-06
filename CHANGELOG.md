@@ -4,6 +4,61 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.1] - 2026-12-06
+
+### Fixed
+
+- **Topologie: Die Router-Karte zeigte Schnittstellen, die keine Buchsen sind.** In 1.59.0
+  zeigte die Gateway-Karte an der echten Instanz (Cudy WR3000, real vier Buchsen) zwölf Ports
+  und zeichnete dafür Buchsen in einer zweiten Reihe: neben WAN und LAN1–LAN3 auch die
+  WLAN-Schnittstellen (`phy0-ap0`, `phy1-ap0` …), den WireGuard-Tunnel `wg0` und die interne
+  `eth0`.
+  - **Ursache:** `get_port_stats` ließ jeden Eintrag von `network.device status` mit
+    `devtype` „ethernet“, „dsa“ oder ganz ohne `devtype` durch. netifd liefert für
+    WLAN-Schnittstellen und `wg0` kein `devtype`, und `eth0` ist `ethernet`, aber der
+    CPU-Anschluss (DSA-Conduit) von wan/lan1–3. Die Karte zeichnete jeden Eintrag als Port;
+    die Mock-Daten der Entwicklung hatten nur wan/lan1–3, deshalb fiel es dort nicht auf.
+  - **Fix:** Jeder Port trägt jetzt das Kennzeichen `jack` aus derselben Antwort (kein neuer
+    ubus- oder SSH-Aufruf): DSA-Ports sind Buchsen; `ethernet` ist eine Buchse, außer es ist
+    der Conduit eines DSA-Ports oder ein virtuelles Gerät (tap, veth, ifb, dummy …); WLAN,
+    Tunnel, Bridge, VLAN und Loopback nie. Liefert ein älteres netifd gar kein `devtype`,
+    entscheidet im Panel eine Namensregel (ebenso für ältere Snapshots). Ein Cudy WR3000
+    zeigt wieder WAN, LAN1, LAN2, LAN3, ein Repeater mit einer Buchse genau eine.
+  - `port_stats`, die Port-Sensoren und ihre unique_ids bleiben unverändert.
+- **Topologie: Die Aktivitäts-LED blieb an der echten Instanz immer aus.** Der Adapter des
+  Panels übernahm die Byte-Zähler der Ports nicht. Jetzt blinkt die LED, wenn sich die Zähler
+  zwischen zwei Abfragen ändern; bei eingefrorenen oder fehlenden Zählern wird sie nach
+  2,5 Abfrage-Abständen ruhig (150–660 s).
+- **Topologie: VLAN-Zeile der Port-Kachel war abgeschnitten.** Bei mehr als zwei VLANs steht
+  jetzt „10 · 20 +2“; der Tooltip nennt alle.
+
+### Changed
+
+- **Self-Healing bleibt beim Beobachten: Es wird nichts an einem Router geändert.**
+- **Self-Healing: eigener Audit-Modulname für Knopf- und Schalterdrücke (K1-7).** Drücke der
+  vorhandenen Router-Knöpfe und -Schalter stehen im Audit als `self_healing_manual.action`
+  unter dem Modul `self_healing_manual` (vorher `self_healing.manual.action` unter
+  `self_healing`) und haben eine eigene Quote. Dafür wachsen die Audit-Ringe: allgemein 1100 →
+  1200 Einträge, Modul-Einträge im Sicherheitsring 500 → 800 (Core-Einträge weiter 500). Ältere
+  Einträge bleiben lesbar, zählen weiter für `self_healing` und erscheinen in der Zeitreise
+  mit deutschem Titel.
+- **Self-Healing: Security-Veto erst ab Schwere `warning` (K1-6).** Ein offener Fund des
+  Security Centers sperrt eine Reparatur erst ab „Warnung“; reine Hinweise (`info`) sperren
+  nicht mehr, eine fehlende oder unbekannte Schwere weiter. Engine und Vorabprüfung nutzen
+  dieselbe Regel. Wirkt erst, wenn Self-Healing etwas ausführen darf.
+
+### Hinweise
+
+- Bundle neu gebaut, `_PANEL_VERSION` `20261206-routerports2`.
+- **Downgrade:** Ein älterer Stand kürzt die Audit-Ringe beim Laden wieder auf 1100/500 (die
+  ältesten Einträge fallen weg) und zeigt neue Drücke in der Zeitreise mit Ersatztitel.
+- **Bekannte Grenze:** Geräte mit swconfig-Switch (ohne DSA) zeigen weiter nur `eth0` als
+  Buchse, weil ihre Switch-Ports keine eigenen Netzwerkgeräte haben.
+- **Nicht geprüft:** an der echten Instanz und am Handy bis zum Update (Buchsen je Router,
+  LED bei Verkehr, Andocken der Kabel), an echten Routern. Geprüft mit Tests (darunter ein
+  Abbild der `network.device`-Antwort des echten Gateways) und im Vite-Dev-Server mit
+  Mock-Daten bei 375 und 1280 px.
+
 ## [1.59.0] - 2026-12-06
 
 ### Added
