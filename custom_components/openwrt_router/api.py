@@ -16,7 +16,8 @@ import struct
 import time
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator
 from dataclasses import dataclass
-from typing import Any
+from enum import StrEnum
+from typing import Any, Final
 
 import aiohttp
 import asyncssh
@@ -180,6 +181,100 @@ UBUS_STATUS_TIMEOUT = 7
 UBUS_STATUS_NOT_SUPPORTED = 8
 UBUS_STATUS_UNKNOWN_ERROR = 9
 UBUS_STATUS_CONNECTION_FAILED = 10
+
+
+# -----------------------------------------------------------------------------
+# Typed service call for self-healing (Phase 7, package C2-A)
+# -----------------------------------------------------------------------------
+# The closed set the self-healing executor may restart. Mirrors
+# heal_catalog.SERVICE_NAMES (a test keeps both equal); kept here so api.py
+# does not import the heal_* modules.
+HEAL_SERVICE_NAMES: Final = frozenset({"dnsmasq", "odhcpd"})
+HEAL_SERVICE_ACTIONS: Final = frozenset({"restart"})
+# Short, fixed budget for the one write call (no retry follows).
+SERVICE_CALL_TIMEOUT_SECONDS: Final = 15
+
+
+class ServiceCallOutcome(StrEnum):
+    """What one typed service call did on the router."""
+
+    # ubus status 0: procd accepted the restart.
+    OK = "ok"
+    # Refused before any effect (or never sent): nothing happened.
+    REJECTED = "rejected"
+    # The call may have arrived; the router state is unknown.
+    INCONCLUSIVE = "inconclusive"
+
+
+class ServiceCallCode(StrEnum):
+    """Fixed reason code of a :class:`ServiceCallResult`."""
+
+    OK = "ok"
+    # rejected: never sent
+    API_CLOSING = "api_closing"
+    BUSY = "busy"
+    AUTH_BACKOFF = "auth_backoff"
+    LOGIN_FAILED = "login_failed"
+    # rejected: refused by rpcd/ubus before dispatch
+    INVALID_ARGUMENT = "invalid_argument"
+    METHOD_NOT_FOUND = "method_not_found"
+    NOT_FOUND = "not_found"
+    PERMISSION_DENIED = "permission_denied"
+    ACCESS_DENIED = "access_denied"
+    HTTP_FORBIDDEN = "http_forbidden"
+    # inconclusive: the call may have arrived
+    TIMEOUT = "timeout"
+    CONNECT_FAILED = "connect_failed"
+    CONNECTION_LOST = "connection_lost"
+    UBUS_TIMEOUT = "ubus_timeout"
+    UNKNOWN_STATUS = "unknown_status"
+    RPC_ERROR = "rpc_error"
+    HTTP_ERROR = "http_error"
+    MALFORMED_RESPONSE = "malformed_response"
+    UNEXPECTED_ERROR = "unexpected_error"
+
+
+@dataclass(frozen=True, slots=True)
+class ServiceCallResult:
+    """Result of :meth:`OpenWrtAPI.restart_service_typed`.
+
+    Carries no address, token or router text, only fixed values.
+    """
+
+    outcome: ServiceCallOutcome
+    code: ServiceCallCode
+    service: str
+    action: str
+    ubus_status: int | None = None
+
+    @property
+    def succeeded(self) -> bool:
+        """True only for ubus status 0."""
+        return self.outcome is ServiceCallOutcome.OK
+
+
+# ubus status -> code for a refusal before any effect (plan C2, section 1).
+_SERVICE_CALL_REJECTED_STATUS: Final = {
+    UBUS_STATUS_INVALID_ARGUMENT: ServiceCallCode.INVALID_ARGUMENT,
+    UBUS_STATUS_METHOD_NOT_FOUND: ServiceCallCode.METHOD_NOT_FOUND,
+    UBUS_STATUS_NOT_FOUND: ServiceCallCode.NOT_FOUND,
+    UBUS_STATUS_PERMISSION_DENIED: ServiceCallCode.PERMISSION_DENIED,
+}
+# rpcd: session invalid or object/method not in the session's ACL. rpcd
+# checks this before dispatching to ubus, so nothing ran.
+_RPC_ACCESS_DENIED = -32002
+
+
+def _validate_heal_service_call(name: object, action: object) -> None:
+    """Raise ValueError unless name/action are exact members of the closed set.
+
+    ``type(x) is str`` rejects str subclasses (which may override ``__eq__``
+    or ``__hash__``). The message never echoes the value.
+    """
+    if type(name) is not str or name not in HEAL_SERVICE_NAMES:
+        raise ValueError("service name is not in the self-healing set")
+    if type(action) is not str or action not in HEAL_SERVICE_ACTIONS:
+        raise ValueError("service action is not in the self-healing set")
 
 
 # -----------------------------------------------------------------------------
@@ -1468,6 +1563,9 @@ class OpenWrtAPI:
         # time.time() of our own last start/stop/restart per service (HA
         # button): the engine does not report the PID change that follows.
         self.service_actions: dict[str, float] = {}
+        # Self-healing services with a typed call in flight (C2-A): a second
+        # concurrent call for the same service is rejected, never sent.
+        self._heal_calls_in_flight: set[str] = set()
         # time.time() of our own last Wi-Fi change ("reload_wifi",
         # "set_wifi_state"): the clients it drops are no mass disconnect.
         self.wifi_actions: dict[str, float] = {}
@@ -5458,6 +5556,196 @@ class OpenWrtAPI:
         except (OpenWrtMethodNotFoundError, OpenWrtResponseError) as err:
             _LOGGER.error("Failed to %s service %s: %s", action, name, err)
             return False
+
+    # ------------------------------------------------------------------
+    # Self-healing write path (Phase 7, package C2-A) – no caller yet
+    # ------------------------------------------------------------------
+
+    async def restart_service_typed(self, name: str) -> ServiceCallResult:
+        """Restart one service of the self-healing set with exactly one call.
+
+        The only router write of self-healing (plan
+        docs/plans/2026-12-06-self-healing-c2-schreibweg.md, section 1).
+        Unlike :meth:`control_service` it accepts only
+        :data:`HEAL_SERVICE_NAMES`, never retries, never re-logs in after
+        sending, never falls back to SSH and tells a refusal (``rejected``)
+        apart from an unknown router state (``inconclusive``).
+
+        Raises:
+            ValueError: ``name`` is not in the closed set (before any
+                network access).
+        """
+        return await self._service_call_typed(name, "restart")
+
+    async def _service_call_typed(self, name: str, action: str) -> ServiceCallResult:
+        """Validate, prepare the session, then send one ``rc init``."""
+        _validate_heal_service_call(name, action)
+
+        def rejected(code: ServiceCallCode) -> ServiceCallResult:
+            _LOGGER.warning(
+                "Self-healing service call %s %s not sent: %s", action, name, code
+            )
+            return ServiceCallResult(ServiceCallOutcome.REJECTED, code, name, action)
+
+        if self._closing:
+            return rejected(ServiceCallCode.API_CLOSING)
+        # Checked and claimed before the first await: no second rc init for
+        # the same service while one is under way.
+        if name in self._heal_calls_in_flight:
+            return rejected(ServiceCallCode.BUSY)
+        self._heal_calls_in_flight.add(name)
+        try:
+            return await self._service_call_typed_locked(name, action, rejected)
+        finally:
+            self._heal_calls_in_flight.discard(name)
+
+    async def _service_call_typed_locked(
+        self,
+        name: str,
+        action: str,
+        rejected: Callable[[ServiceCallCode], ServiceCallResult],
+    ) -> ServiceCallResult:
+        """Session preparation and the one send, under the in-flight claim."""
+        if self._auth_failure_count >= _MAX_AUTH_FAILURES:
+            if time.monotonic() < self._auth_backoff_until:
+                return rejected(ServiceCallCode.AUTH_BACKOFF)
+            # Backoff expired: reset as _call does.
+            self._auth_failure_count = 0
+        # An expiring or missing session is renewed BEFORE sending; after the
+        # call nothing is renewed or repeated (a second call could restart
+        # the service twice).
+        try:
+            if self._token == DEFAULT_SESSION_ID:
+                await self.login()
+            else:
+                await self._ensure_fresh_token()
+        except OpenWrtAuthError:
+            self._note_login_failure()
+            return rejected(ServiceCallCode.LOGIN_FAILED)
+        except Exception as err:  # noqa: BLE001 - nothing was sent yet
+            _LOGGER.debug("Self-healing login failed: %s", type(err).__name__)
+            return rejected(ServiceCallCode.LOGIN_FAILED)
+
+        # Before the call, as control_service: the process changes while it
+        # runs, and the service sensors must see a restart that may have run.
+        self.service_actions[name] = time.time()
+        result = await self._send_service_call(name, action)
+        log = _LOGGER.info if result.succeeded else _LOGGER.warning
+        log(
+            "Self-healing service call %s %s: %s (%s)",
+            action,
+            name,
+            result.outcome,
+            result.code,
+        )
+        return result
+
+    async def _send_service_call(self, name: str, action: str) -> ServiceCallResult:
+        """POST one ``rc init`` and map the answer; never raises, never retries.
+
+        Exceptions are reduced to fixed codes: their text can carry the
+        router URL, so it is not logged.
+        """
+
+        def done(
+            outcome: ServiceCallOutcome,
+            code: ServiceCallCode,
+            status: int | None = None,
+        ) -> ServiceCallResult:
+            return ServiceCallResult(outcome, code, name, action, status)
+
+        inconclusive = ServiceCallOutcome.INCONCLUSIVE
+        payload = self._build_call("rc", "init", {"name": name, "action": action})
+        timeout = aiohttp.ClientTimeout(
+            total=SERVICE_CALL_TIMEOUT_SECONDS,
+            connect=min(5, SERVICE_CALL_TIMEOUT_SECONDS),
+            sock_connect=min(5, SERVICE_CALL_TIMEOUT_SECONDS),
+            sock_read=SERVICE_CALL_TIMEOUT_SECONDS,
+        )
+        try:
+            async with self._session.post(
+                self._ubus_url,
+                json=payload,
+                timeout=timeout,
+                ssl=self._ssl_context,
+                # A redirect would carry the token to another address.
+                allow_redirects=False,
+            ) as resp:
+                if resp.status == 403:
+                    return done(
+                        ServiceCallOutcome.REJECTED, ServiceCallCode.HTTP_FORBIDDEN
+                    )
+                if resp.status != 200:
+                    return done(inconclusive, ServiceCallCode.HTTP_ERROR)
+                try:
+                    data = await resp.json(content_type=None)
+                except Exception:  # noqa: BLE001 - any parse failure
+                    return done(inconclusive, ServiceCallCode.MALFORMED_RESPONSE)
+        except aiohttp.ClientConnectorError:
+            # Connect failed, so nothing was sent; still reported as
+            # inconclusive (conservative, plan C2: connection errors).
+            return done(inconclusive, ServiceCallCode.CONNECT_FAILED)
+        except TimeoutError:
+            return done(inconclusive, ServiceCallCode.TIMEOUT)
+        except aiohttp.ClientError:
+            return done(inconclusive, ServiceCallCode.CONNECTION_LOST)
+        except Exception as err:  # noqa: BLE001 - never raise from a write
+            _LOGGER.debug("Self-healing service call failed: %s", type(err).__name__)
+            return done(inconclusive, ServiceCallCode.UNEXPECTED_ERROR)
+
+        if not isinstance(data, dict):
+            return done(inconclusive, ServiceCallCode.MALFORMED_RESPONSE)
+        if "error" in data:
+            error = data["error"]
+            code = error.get("code") if isinstance(error, dict) else None
+            if code == _RPC_ACCESS_DENIED:
+                return done(ServiceCallOutcome.REJECTED, ServiceCallCode.ACCESS_DENIED)
+            return done(inconclusive, ServiceCallCode.RPC_ERROR)
+        envelope = data.get("result")
+        if not isinstance(envelope, list) or not envelope:
+            return done(inconclusive, ServiceCallCode.MALFORMED_RESPONSE)
+        status = envelope[0]
+        if type(status) is not int:
+            return done(inconclusive, ServiceCallCode.MALFORMED_RESPONSE)
+        if status == UBUS_STATUS_OK:
+            return done(ServiceCallOutcome.OK, ServiceCallCode.OK, status)
+        rejected_code = _SERVICE_CALL_REJECTED_STATUS.get(status)
+        if rejected_code is not None:
+            return done(ServiceCallOutcome.REJECTED, rejected_code, status)
+        if status == UBUS_STATUS_TIMEOUT:
+            return done(inconclusive, ServiceCallCode.UBUS_TIMEOUT, status)
+        return done(inconclusive, ServiceCallCode.UNKNOWN_STATUS, status)
+
+    async def async_session_access(
+        self, scope: str, ubus_object: str, function: str
+    ) -> bool | None:
+        """Ask rpcd whether this session may call ``ubus_object``/``function``.
+
+        Read-only (``session access``); for the self-healing preflight only,
+        never in the poll. Returns True/False as rpcd answers, None when the
+        answer is unknown (error, timeout, unexpected reply).
+
+        Raises:
+            ValueError: an argument is not a non-empty exact ``str``.
+        """
+        for value in (scope, ubus_object, function):
+            if type(value) is not str or not value:
+                raise ValueError("session access needs non-empty str arguments")
+        try:
+            result = await self._call(
+                "session",
+                "access",
+                {"scope": scope, "object": ubus_object, "function": function},
+            )
+        except Exception as err:  # noqa: BLE001 - unknown is None, never raise
+            _LOGGER.debug("session access unknown: %s", type(err).__name__)
+            return None
+        access = result.get("access") if isinstance(result, dict) else None
+        if type(access) is not bool:
+            _LOGGER.debug("session access unknown: no boolean answer")
+            return None
+        _LOGGER.debug("session access %s/%s: %s", ubus_object, function, access)
+        return access
 
     # ------------------------------------------------------------------
     # Internal helpers – ubus call machinery
