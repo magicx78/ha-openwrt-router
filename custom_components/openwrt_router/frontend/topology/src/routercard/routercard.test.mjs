@@ -268,11 +268,11 @@ test('cable: a wired AP without a named port is not guessed onto its WAN jack', 
   assert.match(e.path, /, 300 750$/, 'ends at the AP card centre');
 });
 
-test('activity: rates are dropped after 2.5 change intervals without a change (90 s … 660 s)', () => {
-  assert.equal(M.ratesStaleMs(60_000), 150_000);
-  assert.equal(M.ratesStaleMs(1_000), 90_000);
+test('activity: rates are dropped after 2.5 change intervals without a change (150 s … 660 s)', () => {
+  assert.equal(M.ratesStaleMs(80_000), 200_000);
+  assert.equal(M.ratesStaleMs(30_000), 150_000, 'a 30 s fetch interval does not race the 60 s poll');
   assert.equal(M.ratesStaleMs(300_000), 660_000);
-  assert.equal(M.ratesStaleMs(NaN), 90_000);
+  assert.equal(M.ratesStaleMs(NaN), 150_000);
 });
 
 test('cable tap: the hit path does not start a pan (it is in the pan exclusion list)', () => {

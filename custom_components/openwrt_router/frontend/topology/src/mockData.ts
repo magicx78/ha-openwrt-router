@@ -65,14 +65,14 @@ export const MOCK_GATEWAY_PORT_STATS = [
 const MOCK_BUSY_PORTS: Record<string, number> = { wan: 3_500_000, lan1: 40_000, lan2: 2_600_000 };
 
 /**
- * The mock as the n-th poll sees it: busy ports have moved on by n × their
- * rate × 60 s, lan3 and the AP ports stay put. Dev mode re-renders with it so
+ * The mock as the n-th poll (every 10 s) sees it: busy ports have moved on
+ * by n × their rate × 10 s, lan3 and the AP ports stay put. Dev mode re-renders with it so
  * the activity LEDs can be watched.
  */
 export function mockPoll(n: number): TopologyData {
   const ports = MOCK_GATEWAY_PORT_STATS.map(p => {
     const bps = MOCK_BUSY_PORTS[p.name];
-    return bps ? { ...p, rx_bytes: p.rx_bytes + n * bps * 60, tx_bytes: p.tx_bytes + n * Math.round(bps / 6) * 60 } : p;
+    return bps ? { ...p, rx_bytes: p.rx_bytes + n * bps * 10, tx_bytes: p.tx_bytes + n * Math.round(bps / 6) * 10 } : p;
   });
   return { ...MOCK_DATA, gateway: { ...MOCK_DATA.gateway, portStats: ports.map(adaptPortStat) } };
 }
