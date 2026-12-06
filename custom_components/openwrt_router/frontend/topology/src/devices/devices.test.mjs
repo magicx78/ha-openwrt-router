@@ -81,20 +81,19 @@ test('history series skip points without the value (history before load5)', () =
   assert.deepEqual(M.historySeries(undefined, 'cpu'), []);
 });
 
-test('gateway card: Cudy picture, CPU + RAM + 5-min load lines', () => {
+test('gateway card: the router card of the owner\'s picture (no device face), CPU + RAM lines', () => {
   const out = renderToStaticMarkup(React.createElement(M.GatewayNode, {
     gateway: gw(), selected: false, dimmed: false, onSelect() {}, onHover() {},
   }));
-  assert.match(out, /dev-face--cudy/);
-  assert.equal((out.match(/class="cd-led-on"/g) ?? []).length, 6);
-  assert.match(out, /aria-label="Cudy WR3000 v1 – LEDs: System: an · Internet: an · WAN: an · WLAN 2,4 GHz: an, Aktivität/);
-  assert.match(out, /Last 5m/);
-  assert.equal((out.match(/<polyline/g) ?? []).length, 3, 'CPU, RAM and load sparklines');
-  const other = renderToStaticMarkup(React.createElement(M.GatewayNode, {
-    gateway: gw({ model: 'GL.iNet MT6000' }), selected: false, dimmed: false, onSelect() {}, onHover() {},
-  }));
-  assert.doesNotMatch(other, /dev-face/);
-});
+  // 2026-12-06: every router uses the same drawn card; the Cudy front face is gone
+  assert.match(out, /router-card router-card--gateway/);
+  assert.doesNotMatch(out, /dev-face/);
+  assert.equal((out.match(/<polyline/g) ?? []).length, 2, 'CPU and RAM sparklines');
+  assert.match(out, /class="rc-spark__fill"/, 'RAM as an area');
+  assert.equal((out.match(/data-port-anchor=/g) ?? []).length, 3, 'one jack per reported port');
+}
+
+);
 
 test('Cudy gradients use tokens through style (a var() in an SVG attribute would not resolve)', () => {
   const src = readFileSync(join(here, 'CudyWr3000Face.tsx'), 'utf8');

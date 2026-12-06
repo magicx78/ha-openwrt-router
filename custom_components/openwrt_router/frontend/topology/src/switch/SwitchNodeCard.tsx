@@ -182,6 +182,7 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
                 title={label}
                 aria-label={label}
                 aria-pressed={selected === p.ifIndex}
+                data-port-anchor={`if:${p.ifIndex}`}
                 onClick={e => {
                   e.stopPropagation();
                   setSelected(s => (s === p.ifIndex ? null : p.ifIndex));

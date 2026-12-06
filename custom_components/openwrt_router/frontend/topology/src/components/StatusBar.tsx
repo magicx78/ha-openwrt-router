@@ -39,6 +39,23 @@ interface Props {
   onToggleVlan: () => void;
   onToggleHealth: () => void;
   onGroupByChange: (g: GroupBy) => void;
+  /** A router card was moved: offer "Anordnung zurücksetzen". */
+  layoutMoved?: boolean;
+  onResetLayout?: () => void;
+  /** Animations switched off by the owner (prefers-reduced-motion always wins). */
+  motionOff?: boolean;
+  onToggleMotion?: () => void;
+}
+
+// Motion icon (a dot with speed lines); struck through while motion is off
+function IconMotion({ size = 15, off }: { size?: number; off?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="10.5" cy="8" r="2.5" />
+      <path d="M1.5 5.5h4M1 8h4.5M1.5 10.5h4" />
+      {off && <path d="M2 14L14 2" />}
+    </svg>
+  );
 }
 
 const FILTERS: { key: FilterType; label: string }[] = [
@@ -72,6 +89,10 @@ export function StatusBar({
   onToggleVlan,
   onToggleHealth,
   onGroupByChange,
+  layoutMoved = false,
+  onResetLayout,
+  motionOff = false,
+  onToggleMotion,
 }: Props) {
   const allOnline = onlineNodes === totalNodes;
   const healthClass = warningCount === 0 ? 'health-ok' : warningCount <= 2 ? 'health-warn' : 'health-crit';
@@ -192,6 +213,30 @@ export function StatusBar({
             <option value="vlan">Nach VLAN</option>
             <option value="status">Nach Status</option>
           </select>
+
+          {/* ── Motion on/off (router LEDs, cable trails …) ───────── */}
+          {onToggleMotion && (
+            <button
+              className={`status-bar__action${motionOff ? ' active' : ''}`}
+              onClick={onToggleMotion}
+              aria-pressed={motionOff}
+              title={motionOff ? 'Bewegung einschalten' : 'Bewegung ausschalten'}
+              aria-label={motionOff ? 'Bewegung einschalten' : 'Bewegung ausschalten'}
+            >
+              <IconMotion size={15} off={motionOff} />
+            </button>
+          )}
+
+          {/* ── Reset moved router cards ─────────────────────────── */}
+          {layoutMoved && onResetLayout && (
+            <button
+              className="status-bar__action status-bar__reset"
+              onClick={onResetLayout}
+              title="Verschobene Router wieder an ihren Platz stellen"
+            >
+              Anordnung zurücksetzen
+            </button>
+          )}
 
           {/* ── Fit-view button ──────────────────────────────────── */}
           <button

@@ -47,6 +47,8 @@ BUNDLE_VERSIONS = {
     # panel fixes of the browser check 2026-12-06 (status bar wraps, wiring table
     # scrolls, ten phone tabs fit, device rows wrap, Self-Healing texts)
     "c3dac14ecb41f46a37718d6423c4a5451273f03acddbe6411974dd1178b0a464": "20261206-mobilefix1",
+    # router card after the owner's picture, cables jack to jack, draggable routers
+    "446ed2e787c9569a8069604a45636b965f548a8004643b78e80f0ff1ae9c5a34": "20261206-routercard1",
 }
 
 CDN_HOSTS = (

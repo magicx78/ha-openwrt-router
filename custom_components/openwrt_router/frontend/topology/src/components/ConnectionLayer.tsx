@@ -61,10 +61,12 @@ interface Props {
   highlightedEdges: Set<string>;
   dimmedEdges: Set<string>;
   onEdgeHover?: (edgeId: string | null, x: number, y: number) => void;
+  /** Tap / click on a cable: highlight it, the rest steps back (TopologyView). */
+  onEdgeClick?: (edgeId: string) => void;
   vlanMode?: boolean;
 }
 
-export function ConnectionLayer({ edges, highlightedEdges, dimmedEdges, onEdgeHover, vlanMode }: Props) {
+export function ConnectionLayer({ edges, highlightedEdges, dimmedEdges, onEdgeHover, onEdgeClick, vlanMode }: Props) {
   return (
     <>
       {edges.map((edge, idx) => (
@@ -75,6 +77,7 @@ export function ConnectionLayer({ edges, highlightedEdges, dimmedEdges, onEdgeHo
           dimmed={dimmedEdges.has(edge.id)}
           animIndex={idx}
           onEdgeHover={onEdgeHover}
+          onEdgeClick={onEdgeClick}
           vlanMode={vlanMode}
         />
       ))}
@@ -90,10 +93,11 @@ interface EdgeGroupProps {
   dimmed: boolean;
   animIndex: number;
   onEdgeHover?: (edgeId: string | null, x: number, y: number) => void;
+  onEdgeClick?: (edgeId: string) => void;
   vlanMode?: boolean;
 }
 
-function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode }: EdgeGroupProps) {
+function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, onEdgeClick, vlanMode }: EdgeGroupProps) {
   const cls = [
     'edge-group',
     `edge-group--${edge.kind}`,
@@ -119,15 +123,23 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
       strokeWidth={18}
       style={{ pointerEvents: 'all', cursor: 'crosshair' }}
       onMouseMove={(e) => onEdgeHover(edge.id, e.clientX, e.clientY)}
+      onClick={(e) => { e.stopPropagation(); onEdgeClick?.(edge.id); }}
       onMouseLeave={() => onEdgeHover(null, 0, 0)}
     />
   ) : null;
 
+  // B-style cable: a soft glow under the line and a light trail running along
+  // it (pathLength 1: the same pace on every length). A mesh link is no cable.
+  const glow = <path className="edge-glow" d={edge.path} />;
+  const trail = edge.kind === 'ap-mesh' ? null : <path className="edge-trail" d={edge.path} pathLength={1} />;
+
   if (edge.kind === 'internet') {
     return (
       <g className={cls} style={style}>
+        {glow}
         <path className="edge-internet-bg"   d={edge.path} />
         <path className="edge-internet-flow" d={edge.path} />
+        {trail}
         {hitPath}
       </g>
     );
@@ -154,6 +166,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
 
     return (
       <g className={cls} style={style} data-vlan={vlanAttr}>
+        {glow}
         <path className="edge-wired-bg"   d={edge.path} />
         <path className="edge-wired-flow" d={edge.path} />
         {mid && gwLabel && (
@@ -182,6 +195,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
             )}
           </>
         )}
+        {trail}
         {hitPath}
       </g>
     );
@@ -199,6 +213,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
 
     return (
       <g className={`${cls}${oneWay ? ' edge-oneway' : ''}`} style={style} data-vlan={vlanAttr}>
+        {glow}
         <path className="edge-router-bg"   d={edge.path} />
         <path className={flowCls} d={edge.path} />
         {mid && (
@@ -230,6 +245,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
             <title>LLDP-Port weicht von Bridge-FDB ab</title>
           </g>
         )}
+        {trail}
         {hitPath}
       </g>
     );
@@ -261,6 +277,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
         style={style}
         data-vlan={vlanAttr}
       >
+        {glow}
         <path className="edge-switch-bg" d={edge.path} />
         <path className={`edge-switch-line${st.dashed ? ' edge-switch-line--dashed' : ''}`} d={edge.path} />
         {gwPos && edge.gatewayPort && (
@@ -286,6 +303,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
             <title>{conflictTitle}</title>
           </g>
         )}
+        {trail}
         {hitPath}
       </g>
     );
@@ -294,9 +312,11 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, vlanMode
   // ap-mesh
   return (
     <g className={cls} style={style} data-vlan={vlanAttr}>
+      {glow}
       <path className="edge-mesh-bg"   d={edge.path} />
       <path className="edge-mesh-flow" d={edge.path} />
-      {hitPath}
+      {trail}
+        {hitPath}
     </g>
   );
 }

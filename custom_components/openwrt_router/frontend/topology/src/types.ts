@@ -370,6 +370,9 @@ export interface EdgeLayout {
   switchPort?: number | null; // switch-side port (ifIndex); null = unknown
   conflict?: SwitchConflict[];
   configuredMatches?: boolean; // 1.57.0: measured and entered agree
+  // ── cable ends on a drawn jack (router card / switch face) ──
+  sourceAnchor?: string;      // port key the cable leaves from ("lan1", "if:5"); absent = card centre
+  targetAnchor?: string;      // port key the cable ends at
 }
 
 export interface TopologyLayout {
