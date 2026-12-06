@@ -222,6 +222,7 @@ def test_the_audit_types_are_one_per_state() -> None:
         "action_type",
         "actor",
         "at",
+        "call_result",  # C2-D1: the router call's result, a code
         "delayed",
         "from_state",
         "incident_id",
@@ -373,6 +374,7 @@ async def test_one_audit_entry_per_transition_and_none_per_tick(world: World) ->
             "action_type": "observe.evaluate",
             "actor": "engine",
             "at": T0,
+            "call_result": None,
             "delayed": False,
             "from_state": "analyzed",
             "incident_id": "inc-1",

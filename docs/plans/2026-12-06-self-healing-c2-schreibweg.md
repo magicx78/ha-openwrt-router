@@ -14,21 +14,61 @@
   Umsetzung je Paket auf `feature/self-healing-c2-<paket>` von `origin/main` · Basis: v1.58.1
 - **Erledigt (gemergt, Release 1.59.0):** Plan (#119) · C2-A typisierter Router-Aufruf (#124,
   noch ohne Aufrufer) · C2-B Speicher Minor 3 (#122) · C2-C Faktenquelle, `plans` mit Block
-  `preflight` (#125). Weiter nur Observe.
-- **Offen:** C2-F, C2-D1, C2-D2, C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“)
-- **Verschoben:** K1-6 (Security-Veto erst ab `warning`) aus C2-C nach **C2-F**, weil
-  `test_heal_events_audit_v1530.py` „jede Schwere zählt“ festlegt.
-- **Vor C2-D1 zu lösen (Merge-Bedingung aus dem Review von #125):** P2-2 – bei
-  `concurrent_repair`, `in_maintenance` und `breaker_open` muss der strengste Wert aus Engine
-  und Quelle gelten (heute gewinnt die Engine). Dazu P3-2 (unbekannter Laufzustand ≠ „läuft
-  nicht“) und P3-3 (`clear` heißt nicht „würde ausgeführt“, Anzeige in C2-G).
+  `preflight` (#125). Danach gemergt: C2-F mit K1-6 (#129). Weiter nur Observe.
+- **In Arbeit:** C2-D1 auf `feature/self-healing-c2-d1` (PR siehe unten). Darin:
+  - P2-2 aus dem Review von #125 gelöst: Bei `in_maintenance`, `breaker_open` und
+    `concurrent_repair` gilt der strengere Wert aus Engine und Quelle (`heal_engine._stricter`).
+  - `heal_executor.py` ist der einzige Ort, der `restart_service_typed` aufruft. Das prüft ein
+    statischer Test.
+  - Die Engine-Einstiege sind preflight, approve, reject, cancel, escalate, set_mode und
+    release_hold.
+  - Der Ablauf bis zum einen Aufruf: Backup → erste Vorabprüfung → Guard-Anfrage → Freigabe →
+    letzte Vorabprüfung → `authorize`+`consume` → dauerhaft EXECUTING → Aufruf.
+  - E3 auf dem Freigabeweg nur für `service.restart`. Fakt `session_access` (E2, flüchtig).
+  - `call_result` steht im Audit, nicht im Bus-Ereignis.
+  - Der Schreibweg bleibt **abgeschaltet**: `WRITE_PATH_AVAILABLE` und `EXECUTABLE_IN_RELEASE`
+    sind unverändert, jeder Einstieg lehnt mit `no_write_path` ab. Nur Tests öffnen ihn durch
+    Patchen beider Konstanten.
+- **Entscheidungen in C2-D1:**
+  - **Der Kandidat wird ein eigener Datensatz.** `action_type` ist ein festes Feld, ein
+    `observe.evaluate`-Datensatz kann also kein `service.restart` werden. Der Observe-Datensatz
+    schließt mit `superseded_by_candidate`. Solange der Kandidat offen ist, verhindert die
+    Dublettensperre des Speichers einen neuen Observe-Datensatz. Danach entsteht für die
+    Periode wieder einer.
+  - **Die erste Vorabprüfung gilt als `clear`,** wenn nur `approval_valid`/`no_approval`
+    blockiert (die Freigabe gibt es da noch nicht).
+  - **Backup:** Ist die Fähigkeit `config.backup` `unavailable` (Option aus), wird
+    `backup: not_available` gesetzt. Sonst gibt es ein Backup mit 420 s Gesamtfrist. Ein
+    Fehlschlag führt zu CANCELLED `backup_failed`.
+  - **Admin-Schritte** laufen über die Guard-Aktion `self_healing.decide` (MUTATING, nur
+    Admin-Nutzer). Die Freigabe läuft über `self_healing.service.restart` (CRITICAL, Prüfsumme
+    = `binding_hash`).
+- **Offen für C2-D2:** Nachprüfung planen (VERIFYING → Endzustand mit `apply_outcome`),
+  Wiederanlauf-Prüfung nach HA-Neustart, Schutzschalter-Bestätigung durch einen Admin
+  (`hx.acknowledge` ohne Store-Funktion), Freigabe des Flotten-Holds, Ratenbegrenzung der
+  Vorabprüfung, Doppelprüfung `loop_verdict` vor dem dauerhaften Schritt in der Engine (heute
+  prüft der Speicher allein) und `consumed_unused` als eigener Audit-Eintrag (heute Zähler und
+  Log).
+- **Aus dem Review von C2-D1 behoben:**
+  - **P1-1:** Ein Umschalten auf Observe oder ein Hold während des dauerhaften Schritts stoppt
+    den Aufruf jetzt. Eine Prüfung direkt vor dem Aufruf ergibt dann FAILED `rejected`
+    `mode_changed`.
+  - **P2-2:** In jedem Einstieg wird zuerst der Aufrufer als Admin-Benutzer geprüft.
+  - **P2-4:** Kein Datensatz bleibt in APPROVED hängen.
+  - **P3-5:** Das Ticket wird vor dem dauerhaften Schritt gebaut.
+  - **P3-7:** Der Executor fängt jeden Schreibfehler ab.
+- **Offen für C2-E/C2-D2:**
+  - P2-3: Das Häkchen „gespeicherte Konfiguration ungeprüft“ (E3) als `acknowledged` an
+    `approve` mit der Route, und die Bestätigung festhalten.
+  - P3-6: `write_seq` im Ticket.
+  - P3-8: `set_mode` nur für geladene Router.
+- **Offen:** C2-D2, C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“).
 - **Aus dem Release-Check 1.59.0:** Die Gründe `no_facts_source`, `source_error` und
   `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
   `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
   sobald der Tab den Block `preflight` anzeigt.
-- **Blocker:** keiner mehr. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
-  der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** C2-F und C2-D1 (Executor; vorher P2-2 klären).
+- **Blocker:** keiner.
+- **Nächster Schritt:** C2-D1 mergen (Master), danach C2-D2 (Nachprüfung) und C2-E (Routen).
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);

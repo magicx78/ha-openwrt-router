@@ -79,6 +79,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from . import heal_catalog as hc
 from . import heal_config_link as hcl
 from . import heal_escalation as hx
+from . import heal_executor as hexe
 from . import heal_playbooks as hb
 from . import heal_policy as hp
 from . import heal_preflight as hpf
@@ -88,9 +89,20 @@ from .const import (
     EVENT_INCIDENT,
     OPTION_SELF_HEALING_ENABLED,
 )
-from .core_models import ROUTER_ID_PREFIX, is_valid_id
+from .core_models import (
+    ROUTER_ID_PREFIX,
+    ActionClass,
+    ActorKind,
+    BackupReason,
+    CapabilityState,
+    DecisionState,
+    is_valid_id,
+)
+from .core_models import Actor as CoreActor
 from .heal_journal import HealJournal, device_id_for_entry
 from .heal_model import (
+    BACKUP_FAILED,
+    BACKUP_NOT_AVAILABLE,
     IN_FLIGHT_STATES,
     LOCKING_STATES,
     ROUTER_COMPONENT,
@@ -99,7 +111,10 @@ from .heal_model import (
     ActionState,
     Actor,
     AllowEntry,
+    Approval,
+    ApprovalStatus,
     AttemptRecord,
+    BackupRef,
     BreakerRecord,
     BreakerState,
     Cause,
@@ -230,6 +245,11 @@ _COUNTERS: Final = (
     "ticks",
     "errors",
     "escalation_failed",
+    # C2-D1: the approval path
+    "flow_refused",
+    "flow_cancelled",
+    "consumed_unused",
+    "router_calls",
 )
 
 
@@ -1449,6 +1469,184 @@ def _read_only(proposal: Proposal, context: DecisionContext) -> bool:
 # --- the engine -------------------------------------------------------------------------
 
 
+# --- C2-D1: the approval path (plan 2026-12-06-self-healing-c2-schreibweg) -------------
+
+SERVICE_RESTART: Final = "service.restart"
+# guard actions of the approval path (registered when the engine binds the core)
+GUARD_DECIDE: Final = f"{MODULE}.decide"  # every admin step (MUTATING, admin only)
+GUARD_SERVICE_RESTART: Final = f"{MODULE}.{SERVICE_RESTART}"  # CRITICAL
+GUARD_ACTIONS: Final = (
+    (GUARD_DECIDE, ActionClass.MUTATING, True),
+    (GUARD_SERVICE_RESTART, ActionClass.CRITICAL, False),
+)
+# whole time of the backup before the change (queue, router lock, collect)
+BACKUP_TIMEOUT_S: Final = 420.0
+# the right the restart needs, asked read only (``session access``; E2)
+SESSION_ACCESS: Final = ("ubus", "rc", "init")
+# reason of an observe record whose candidate became its own record
+SUPERSEDED: Final = "superseded_by_candidate"
+_FLOW_CANCELLABLE: Final = frozenset(
+    {
+        ActionState.PROPOSED,
+        ActionState.PREFLIGHT,
+        ActionState.WAITING_APPROVAL,
+        ActionState.APPROVED,
+    }
+)
+_CODE_RE: Final = re.compile(r"[a-z][a-z0-9_]{0,63}")
+
+
+def _superseded(action: RemediationAction) -> bool:
+    """An observe record closed because its candidate became a record: its
+    period gets a new observe record once the candidate is closed (the
+    store's dedupe keeps a second one out while the candidate is open)."""
+    last = action.history[-1] if action.history else None
+    return (
+        action.state is ActionState.CANCELLED
+        and last is not None
+        and last.reason == SUPERSEDED
+    )
+
+
+def _code(value: Any, default: str) -> str:
+    """``value`` if it is a plain code, else ``default`` (logs and reasons)."""
+    return value if isinstance(value, str) and _CODE_RE.fullmatch(value) else default
+
+
+@dataclass(frozen=True, slots=True)
+class FlowResult:
+    """The answer of an entry point of the approval path (a code only)."""
+
+    ok: bool
+    code: str
+    action: RemediationAction | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    """A catalog action the facts source proposes for a record, decided."""
+
+    action: hc.ValidatedAction
+    proposal: Proposal
+
+
+class ExecutionSource(Protocol):
+    """Where the approval path takes its candidate and preflight facts.
+
+    The engine's own is :class:`MemoryExecutionSource` (memory only); a test
+    injects another (``HealEngine.execution_source``)."""
+
+    def candidate(
+        self, engine: HealEngine, record: RemediationAction
+    ) -> Candidate | None:
+        """The candidate of ``record`` (None: none)."""
+
+    def preflight_facts(
+        self, engine: HealEngine, record: RemediationAction
+    ) -> hpf.PreflightFacts:
+        """The facts of a preflight of ``record`` (without the session check)."""
+
+
+class MemoryExecutionSource:
+    """Candidate and facts from the engine's memory facts source (C2-C)."""
+
+    def candidate(
+        self, engine: HealEngine, record: RemediationAction
+    ) -> Candidate | None:
+        """The playbook's candidate, decided by the policy gate."""
+        provider = engine._memory_provider()
+        decider = engine.decider
+        if provider is None or not isinstance(decider, PolicyDecider):
+            return None
+        context = engine.context_for(record)
+        snap = provider.collect(context)
+        if not snap.from_playbook or snap.action_type is None:
+            return None
+        action = hc.validate(snap.action_type, dict(snap.params))
+        verdict = decider._gate(decider.decision_input(context, snap.facts), context)
+        decision = verdict.decision
+        if decision is None or decision.action_type != action.action_type:
+            return None
+        return Candidate(
+            action=action,
+            proposal=Proposal(
+                decision=decision.to_model(),
+                risk=decision.risk.to_model(),
+                planned_changes=_changes_of(decision),
+                expected_impact=decision.to_impact() if decision.writes else None,
+                playbook_id=snap.playbook_id,
+                playbook_version=snap.playbook_version,
+                action_type=decision.action_type,
+            ),
+        )
+
+    def preflight_facts(
+        self, engine: HealEngine, record: RemediationAction
+    ) -> hpf.PreflightFacts:
+        """Collected from memory, with the configuration link."""
+        rid = record.router_id
+        pf = hpf.collect_preflight_facts(
+            engine.hass,
+            rid,
+            exclude_action_id=record.action_id,
+            incident_id=record.incident_id,
+        )
+        provider = engine._memory_provider()
+        if provider is not None:
+            link = hcl.ConfigLink(
+                knowledge=provider.knowledge(rid),
+                wall_at=pf.wall_at,
+                before=_incident_start(record),
+            )
+            pf = replace(pf, **link.preflight_overrides())
+        return pf
+
+
+def _executable(action: Any) -> bool:
+    """A candidate the executor of this build may call (E4: dnsmasq only)."""
+    return (
+        type(action) is hc.ValidatedAction
+        and action.action_type == SERVICE_RESTART
+        and action.params.get("service") in hexe.EXECUTABLE_SERVICES
+        and hexe.write_path_open(action.action_type)
+    )
+
+
+async def _after(previous: asyncio.Task[Any], coro: Any) -> Any:
+    """Run ``coro`` once ``previous`` has ended (in any way)."""
+    await asyncio.wait({previous})
+    return await coro
+
+
+def _blocking(result: hpf.PreflightResult) -> str:
+    """``check:reason`` of the blocking checks (codes only; for the log)."""
+    return ",".join(f"{c}:{result.check(c).reason}" for c in result.blocking)
+
+
+def _first_clear(result: hpf.PreflightResult) -> bool:
+    """The first preflight passes: clear but for the approval that does not
+    exist yet (``approval_valid`` / ``no_approval``)."""
+    if result.clear:
+        return True
+    if tuple(result.blocking) != ("approval_valid",):
+        return False
+    return result.check("approval_valid").reason == "no_approval"
+
+
+def _already_approved(
+    record: RemediationAction, binding_hash: Any
+) -> FlowResult | None:
+    """A repeated approval of the same binding: the record as it is (AK4)."""
+    ap = record.approval
+    if (
+        ap.status is ApprovalStatus.APPROVED
+        and ap.binding_hash is not None
+        and ap.binding_hash == binding_hash
+    ):
+        return FlowResult(ok=True, code="already_approved", action=record)
+    return None
+
+
 class HealEngine:
     """The running Self-Healing engine of one HA instance (Observe only)."""
 
@@ -1498,6 +1696,12 @@ class HealEngine:
         )
         # incident ids unknown to NI, counted once (review of PR #81)
         self._unknown_seen: OrderedDict[str, None] = OrderedDict()
+        # C2-D1: candidate and preflight facts (None: from memory) and the
+        # router api lookup (None: the loaded entry's api); tests inject them
+        self.execution_source: ExecutionSource | None = None
+        self.router_api: Callable[[str], Any] | None = None
+        # action id -> the running background step of the approval path
+        self._flow_tasks: dict[str, asyncio.Task[Any]] = {}
 
     # -- start / stop ------------------------------------------------------------------
 
@@ -1543,6 +1747,14 @@ class HealEngine:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
+        tasks = list(self._flow_tasks.values())
+        self._flow_tasks.clear()
+        for flow in tasks:
+            if not flow.done():
+                flow.cancel()
+        for flow in tasks:
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await flow
         self._pending.clear()
         self._skip_memo.clear()
         self._dedupe_seen.clear()
@@ -1565,6 +1777,8 @@ class HealEngine:
             self._api = None
         if self._api is not None and self.journal is not None and not self.closed:
             self._guard("journal bind", self.journal.bind, self._api)
+        if self._api is not None and not self.closed:
+            self._guard("guard actions", self._register_guard_actions)
 
     def add_entry(self, entry_id: str) -> None:
         """A router entry is loaded."""
@@ -1861,7 +2075,9 @@ class HealEngine:
         found = (index if index is not None else self._periods()).get(inc.id, ())
         reopen = _reopen(inc)
         return any(
-            a.incident_reopen == reopen and self._matches(a, inc, router_id)
+            a.incident_reopen == reopen
+            and self._matches(a, inc, router_id)
+            and not _superseded(a)
             for a in found
         )
 
@@ -2546,6 +2762,763 @@ class HealEngine:
             "router_phase": view.router_phase(action.router_id).value,
             "fleet_paused": view.fleet.paused,
         }
+
+    # -- C2-D1: the approval path up to the one router call -----------------------------
+    #
+    # Every entry point refuses first when the write path is closed
+    # (``heal_executor.write_path_open``): in this release it always is, so
+    # none of them changes a record, asks the guard or reaches a router.
+
+    def _flow_refused(
+        self, code: str, action: RemediationAction | None = None
+    ) -> FlowResult:
+        self.counters["flow_refused"] += 1
+        _LOGGER.debug("Self-Healing: approval path refused (%s)", code)
+        return FlowResult(ok=False, code=code, action=action)
+
+    def _guard_api(self) -> Any:
+        """The core's guard, or None (no core: nothing on this path runs)."""
+        api = self._api
+        return None if api is None else getattr(api, "guard", None)
+
+    def _register_guard_actions(self) -> None:
+        """The guard actions of the approval path (idempotent)."""
+        guard = self._guard_api()
+        if guard is None:
+            return
+        for name, action_class, admin_only in GUARD_ACTIONS:
+            guard.register_action(
+                name, action_class, module=MODULE, admin_user_only=admin_only
+            )
+
+    async def _verified(self, actor: Any) -> Any:
+        """``actor`` re-checked by the core (None: refused or no core)."""
+        guard = self._guard_api()
+        if guard is None or not isinstance(actor, CoreActor):
+            return None
+        try:
+            return await guard.async_verify_actor(actor)
+        except Exception as err:  # noqa: BLE001 - an unverified actor acts never
+            _LOGGER.debug("Self-Healing: actor not verified (%s)", type(err).__name__)
+            return None
+
+    async def _admin(
+        self, actor: Any, router_id: str, subject: str
+    ) -> tuple[Any, str | None]:
+        """(verified admin, None) or (None, refusal code): the guard action
+        ``self_healing.decide`` (MUTATING, admin users only) is authorized
+        and consumed, so every admin step is audited by the core."""
+        verified = await self._verified(actor)
+        if verified is None:
+            return None, "actor_not_verified"
+        guard = self._guard_api()
+        try:
+            decision = guard.authorize(
+                GUARD_DECIDE, router_id, verified, subject_id=subject
+            )
+            if not decision.approved:
+                return None, _code(decision.reason, "guard_denied")
+            guard.consume(
+                decision.authorization, action=GUARD_DECIDE, router_id=router_id
+            )
+        except Exception as err:  # noqa: BLE001 - refused, never acted
+            _LOGGER.debug("Self-Healing: admin step refused (%s)", type(err).__name__)
+            return None, "guard_failed"
+        return verified, None
+
+    async def _admin_user(self, actor: Any) -> Any:
+        """``actor`` verified as an admin user, else None. Checked first in
+        every entry point, so nothing is told about a record to anyone
+        else (review of C2-D1, P2-2)."""
+        verified = await self._verified(actor)
+        if verified is None or verified.is_admin is not True:
+            return None
+        if verified.actor.kind is not ActorKind.USER:
+            return None
+        return verified
+
+    def _approval_mode(self, router_id: str) -> bool:
+        """The router is in Approval now (module on, not held, no pause)."""
+        return self.effective_mode(router_id) is HealMode.APPROVAL
+
+    def _transition(
+        self,
+        action_id: str,
+        to_state: ActionState,
+        actor: Actor,
+        reason: str,
+        changes: Mapping[str, Any] | None = None,
+    ) -> RemediationAction | None:
+        """A normal-path transition; None when the store refuses it."""
+        try:
+            return self.store.apply(
+                action_id,
+                to_state,
+                actor=actor,
+                ts=self.clock(),
+                reason=reason,
+                changes=changes,
+            )
+        except (HealStoreError, HealModelError) as err:
+            _LOGGER.debug(
+                "Self-Healing: %s refused (%s)", to_state.value, type(err).__name__
+            )
+            return None
+
+    def _update(self, action_id: str, **changes: Any) -> RemediationAction | None:
+        """Planning fields of a record; None when the model refuses them."""
+        try:
+            return self.store.update(action_id, **changes)
+        except (HealStoreError, HealModelError) as err:
+            _LOGGER.debug("Self-Healing: record not updated (%s)", type(err).__name__)
+            return None
+
+    def _cancel(self, action_id: str, reason: str, actor: Actor = Actor.ENGINE) -> None:
+        record = self.store.get(action_id)
+        if record is None or record.state not in _FLOW_CANCELLABLE:
+            return
+        changes: dict[str, Any] | None = None
+        if record.approval.status in (ApprovalStatus.PENDING, ApprovalStatus.APPROVED):
+            changes = {
+                "approval": replace(record.approval, status=ApprovalStatus.INVALIDATED)
+            }
+        if self._transition(action_id, ActionState.CANCELLED, actor, reason, changes):
+            self.counters["flow_cancelled"] += 1
+        self._journal_signal_unless_swept()
+
+    def _spawn(self, action_id: str, coro: Any) -> None:
+        """One background step per record at a time: a step that comes
+        while the previous one still runs waits for it (never dropped, so no
+        record is left in APPROVED; never run twice in parallel)."""
+        running = self._flow_tasks.get(action_id)
+        if running is not None and not running.done():
+            coro = _after(running, coro)
+        task = self.hass.async_create_background_task(
+            coro, f"{DOMAIN} self-healing {action_id}"
+        )
+        self._flow_tasks[action_id] = task
+        task.add_done_callback(self._flow_done)
+
+    @callback
+    def _flow_done(self, task: asyncio.Task[Any]) -> None:
+        """Forget a finished step (a newer one of the record stays)."""
+        for action_id, running in list(self._flow_tasks.items()):
+            if running is task:
+                del self._flow_tasks[action_id]
+        if not task.cancelled() and task.exception() is not None:
+            self.counters["errors"] += 1
+            _LOGGER.warning(
+                "Self-Healing: approval step failed (%s)",
+                type(task.exception()).__name__,
+            )
+
+    async def async_flow_idle(self) -> None:
+        """Wait until no step of the approval path runs (tests, unload)."""
+        while self._flow_tasks:
+            await asyncio.gather(*self._flow_tasks.values(), return_exceptions=True)
+
+    def _router_api(self, router_id: str) -> Any:
+        """The router entry's api object (None: not loaded)."""
+        if self.router_api is not None:
+            return self.router_api(router_id)
+        entry_id = self.entry_for_router(router_id)
+        entry = (
+            None
+            if entry_id is None
+            else self.hass.config_entries.async_get_entry(entry_id)
+        )
+        data = getattr(entry, "runtime_data", None)
+        return getattr(data, "api", None)
+
+    async def _preflight_facts(self, record: RemediationAction) -> hpf.PreflightFacts:
+        """The facts of a preflight of ``record`` with the session check
+        (``session access`` on ``rc``/``init``, read only; E2)."""
+        source = self.execution_source or MemoryExecutionSource()
+        facts = source.preflight_facts(self, record)
+        api = self._router_api(record.router_id)
+        access: bool | None = None
+        if api is not None and hasattr(api, "async_session_access"):
+            try:
+                access = await api.async_session_access(*SESSION_ACCESS)
+            except Exception as err:  # noqa: BLE001 - unknown, never granted
+                _LOGGER.debug(
+                    "Self-Healing: session access unknown (%s)", type(err).__name__
+                )
+                access = None
+        fact = (
+            hpf.known(access, "rpcd.session_access")
+            if type(access) is bool
+            else hpf.Fact(source="rpcd.session_access", reason="session_access_unknown")
+        )
+        return replace(facts, session_access=fact)
+
+    async def async_request_preflight(self, action_id: str, actor: Any) -> FlowResult:
+        """An admin asks for the preflight of a proposed record (route C2-E).
+
+        The record's candidate (a catalog action of the facts source) becomes
+        its own record; the observe record closes as superseded. The backup,
+        the facts and the first preflight run in the background; a clear
+        result requests the guard approval and waits for the admin.
+        """
+        if not hexe.write_path_open(SERVICE_RESTART):
+            return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        if await self._admin_user(actor) is None:
+            return self._flow_refused("actor_not_admin")
+        record = self.store.get(action_id) if self.loaded and not self.closed else None
+        if record is None:
+            return self._flow_refused("unknown_action")
+        if (
+            record.action_type != OBSERVE_ACTION
+            or record.state is not ActionState.PROPOSED
+        ):
+            return self._flow_refused(BLOCK_NOT_PLANNING, record)
+        rid = record.router_id
+        if not self._approval_mode(rid):
+            return self._flow_refused("mode_not_approval", record)
+        _verified, refused = await self._admin(actor, rid, action_id)
+        if refused is not None:
+            return self._flow_refused(refused, record)
+        source = self.execution_source or MemoryExecutionSource()
+        try:
+            candidate = source.candidate(self, record)
+        except Exception as err:  # noqa: BLE001 - no candidate
+            _LOGGER.debug("Self-Healing: no candidate (%s)", type(err).__name__)
+            candidate = None
+        if not isinstance(candidate, Candidate) or not _executable(candidate.action):
+            return self._flow_refused(BLOCK_NOT_EXECUTABLE, record)
+        record = self.store.get(action_id)  # after the awaits
+        if (
+            record is None
+            or record.state is not ActionState.PROPOSED
+            or not self._approval_mode(rid)
+        ):
+            return self._flow_refused(BLOCK_NOT_PLANNING, record)
+        if not self._close(record, SUPERSEDED):
+            return self._flow_refused(BLOCK_NOT_PLANNING, record)
+        new = self._candidate_record(record, candidate)
+        if new is None:
+            return self._flow_refused("candidate_refused")
+        if (
+            self._transition(
+                new.action_id, ActionState.PREFLIGHT, Actor.ADMIN, "preflight_requested"
+            )
+            is None
+        ):
+            self._cancel(new.action_id, "preflight_refused")
+            return self._flow_refused(
+                "preflight_refused", self.store.get(new.action_id)
+            )
+        self._journal_signal_unless_swept()
+        self._spawn(new.action_id, self._async_first_preflight(new.action_id))
+        return FlowResult(
+            ok=True, code="preflight_started", action=self.store.get(new.action_id)
+        )
+
+    def _candidate_record(
+        self, source: RemediationAction, candidate: Candidate
+    ) -> RemediationAction | None:
+        """The candidate as its own record, analysed and proposed (or None)."""
+        va, proposal = candidate.action, candidate.proposal
+        try:
+            action = RemediationAction.new(
+                router_id=source.router_id,
+                action_type=va.action_type,
+                ts=self.clock(),
+                actor=Actor.ENGINE,
+                reason="candidate_of_record",
+                params=dict(va.params),
+                incident_id=source.incident_id,
+                incident_type=source.incident_type,
+                incident_reopen=source.incident_reopen,
+            )
+            result = self.store.add(action)
+        except (HealStoreError, HealModelError) as err:
+            _LOGGER.debug("Self-Healing: candidate refused (%s)", type(err).__name__)
+            return None
+        if not result.created:
+            return None
+        aid = action.action_id
+        if (
+            self._transition(
+                aid,
+                ActionState.ANALYZED,
+                Actor.ENGINE,
+                "cause_from_record",
+                {"cause": source.cause},
+            )
+            is None
+        ):
+            return None
+        changes: dict[str, Any] = {
+            "decision": proposal.decision,
+            "risk": proposal.risk,
+            "playbook_id": proposal.playbook_id,
+            "playbook_version": proposal.playbook_version,
+            "prerequisites": proposal.prerequisites,
+            "planned_changes": proposal.planned_changes,
+        }
+        if proposal.expected_impact is not None:
+            changes["expected_impact"] = proposal.expected_impact
+        outcome = proposal.decision.outcome
+        if (
+            self._transition(
+                aid,
+                ActionState.PROPOSED,
+                Actor.ENGINE,
+                f"decision_{outcome.value}",
+                changes,
+            )
+            is None
+        ):
+            self._cancel(aid, "candidate_refused")
+            return None
+        if outcome is not DecisionOutcome.REQUIRES_APPROVAL:
+            self._cancel(aid, f"decision_{outcome.value}")
+            return None
+        return self.store.get(aid)
+
+    async def _async_backup(self, record: RemediationAction) -> BackupRef | None:
+        """The backup before the change (None: it failed)."""
+        api = self._api
+        rid = record.router_id
+        try:
+            status = api.capability(rid, "config.backup")
+            # option off (default) or not supported: no backup, the record
+            # says so; unknown until the first use: try it
+            off = status.state is CapabilityState.UNAVAILABLE
+        except Exception:  # noqa: BLE001 - unknown: try, a failure cancels
+            off = False
+        if off:
+            return BackupRef(reason=BACKUP_NOT_AVAILABLE)
+        try:
+            async with asyncio.timeout(BACKUP_TIMEOUT_S):
+                result = await api.async_create_backup(
+                    rid,
+                    reason=BackupReason.PRE_CHANGE,
+                    actor=CoreActor.for_module(MODULE),
+                )
+            return BackupRef(version_id=result.record.backup_id)
+        except Exception as err:  # noqa: BLE001 - CANCELLED backup_failed
+            _LOGGER.warning(
+                "Self-Healing: backup before the change failed (%s)", type(err).__name__
+            )
+            return None
+
+    def _still(self, action_id: str, state: ActionState) -> RemediationAction | None:
+        """The record if it is still in ``state`` and its router in Approval."""
+        record = self.store.get(action_id)
+        if (
+            record is None
+            or record.state is not state
+            or self.closed
+            or not self._approval_mode(record.router_id)
+        ):
+            return None
+        return record
+
+    async def _async_first_preflight(self, action_id: str) -> None:
+        """PREFLIGHT: backup, facts, first preflight, guard request, wait."""
+        record = self.store.get(action_id)
+        if record is None:
+            return
+        backup = await self._async_backup(record)
+        if self._still(action_id, ActionState.PREFLIGHT) is None:
+            self._cancel(action_id, "mode_changed")
+            return
+        if backup is None:
+            self._cancel(action_id, BACKUP_FAILED)
+            return
+        if self._update(action_id, backup_ref=backup) is None:
+            self._cancel(action_id, BACKUP_FAILED)
+            return
+        try:
+            facts = await self._preflight_facts(self.store.get(action_id))
+        except Exception as err:  # noqa: BLE001 - nothing known: blocked
+            _LOGGER.debug(
+                "Self-Healing: preflight facts failed (%s)", type(err).__name__
+            )
+            self._cancel(action_id, PREFLIGHT_FACTS_FAILED)
+            return
+        record = self._still(action_id, ActionState.PREFLIGHT)
+        if record is None:
+            self._cancel(action_id, "mode_changed")
+            return
+        result = hpf.run_preflight(facts, record.action_type, dict(record.params))
+        if not _first_clear(result):
+            _LOGGER.debug(
+                "Self-Healing: first preflight blocked (%s)", _blocking(result)
+            )
+            self._cancel(action_id, "preflight_blocked")
+            return
+        record = self._update(action_id, state_fingerprint=result.fingerprint)
+        if record is None:
+            self._cancel(action_id, "preflight_refused")
+            return
+        binding = hpf.expected_binding(record, result.fingerprint)
+        verified = await self._verified(CoreActor.for_module(MODULE))
+        record = self._still(action_id, ActionState.PREFLIGHT)
+        if record is None or verified is None:
+            self._cancel(
+                action_id, "mode_changed" if verified else "engine_not_verified"
+            )
+            return
+        try:
+            decision = self._guard_api().authorize(
+                GUARD_SERVICE_RESTART,
+                record.router_id,
+                verified,
+                subject_id=action_id,
+                checksum=binding,
+            )
+            request = decision.approval_request
+            if decision.state is not DecisionState.PENDING or request is None:
+                self._cancel(action_id, _code(decision.reason, "guard_denied"))
+                return
+        except Exception as err:  # noqa: BLE001 - no approval request
+            _LOGGER.debug(
+                "Self-Healing: approval not requested (%s)", type(err).__name__
+            )
+            self._cancel(action_id, "guard_failed")
+            return
+        approval = Approval(
+            status=ApprovalStatus.PENDING,
+            guard_approval_id=request.approval_id,
+            binding_hash=binding,
+            requested_by=Actor.ENGINE,
+            expires_at=request.expires_at.timestamp(),
+        )
+        if (
+            self._transition(
+                action_id,
+                ActionState.WAITING_APPROVAL,
+                Actor.ENGINE,
+                "preflight_clear",
+                {"preflight": result.to_model_checks(), "approval": approval},
+            )
+            is None
+        ):
+            self._cancel(action_id, "preflight_refused")
+        self._journal_signal_unless_swept()
+
+    async def async_approve(
+        self,
+        action_id: str,
+        actor: Any,
+        *,
+        binding_hash: str,
+        fingerprint: str,
+    ) -> FlowResult:
+        """An admin approves a waiting record (route C2-E).
+
+        Bound to the binding and fingerprint the admin saw. Approving a
+        record that is already approved with the same binding returns it
+        unchanged: never a second execution (AK4). The engine redeems the
+        approval and executes in the background.
+        """
+        if not hexe.write_path_open(SERVICE_RESTART):
+            return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        verified = await self._admin_user(actor)
+        if verified is None:
+            return self._flow_refused("actor_not_admin")
+        record = self.store.get(action_id) if self.loaded and not self.closed else None
+        if record is None:
+            return self._flow_refused("unknown_action")
+        again = _already_approved(record, binding_hash)
+        if again is not None:
+            return again
+        if record.state is not ActionState.WAITING_APPROVAL:
+            return self._flow_refused("not_waiting_approval", record)
+        if (
+            binding_hash != record.approval.binding_hash
+            or fingerprint != record.state_fingerprint
+        ):
+            return self._flow_refused("binding_changed", record)
+        if not self._approval_mode(record.router_id):
+            return self._flow_refused("mode_not_approval", record)
+        try:
+            self._guard_api().approve(record.approval.guard_approval_id, actor=verified)
+        except Exception as err:  # noqa: BLE001 - not approved
+            _LOGGER.debug(
+                "Self-Healing: guard approval refused (%s)", type(err).__name__
+            )
+            return self._flow_refused("guard_refused", record)
+        approved = self._transition(
+            action_id,
+            ActionState.APPROVED,
+            Actor.ADMIN,
+            "approved",
+            {
+                "approval": replace(
+                    record.approval,
+                    status=ApprovalStatus.APPROVED,
+                    decided_by=Actor.ADMIN,
+                )
+            },
+        )
+        if approved is None:
+            return self._flow_refused("approval_refused", self.store.get(action_id))
+        self._journal_signal_unless_swept()
+        self._spawn(action_id, self._async_execute(action_id))
+        return FlowResult(ok=True, code="approved", action=approved)
+
+    async def _async_execute(self, action_id: str) -> None:
+        """APPROVED: last preflight, redeem, durable EXECUTING, one call."""
+        record = self._still(action_id, ActionState.APPROVED)
+        if record is None:
+            self._cancel(action_id, "mode_changed")
+            return
+        try:
+            facts = await self._preflight_facts(record)
+        except Exception as err:  # noqa: BLE001 - nothing known: no call
+            _LOGGER.debug(
+                "Self-Healing: last preflight facts failed (%s)", type(err).__name__
+            )
+            self._cancel(action_id, PREFLIGHT_FACTS_FAILED)
+            return
+        record = self._still(action_id, ActionState.APPROVED)
+        if record is None:
+            self._cancel(action_id, "mode_changed")
+            return
+        result = hpf.run_preflight(
+            facts, record.action_type, dict(record.params), approval=record
+        )
+        if result.fingerprint != record.state_fingerprint:
+            self._cancel(action_id, "binding_changed")
+            return
+        if not result.clear:
+            _LOGGER.debug(
+                "Self-Healing: last preflight blocked (%s)", _blocking(result)
+            )
+            self._cancel(action_id, "last_preflight_blocked")
+            return
+        verified = await self._verified(CoreActor.for_module(MODULE))
+        record = self._still(action_id, ActionState.APPROVED)
+        if record is None or verified is None:
+            self._cancel(
+                action_id, "mode_changed" if verified else "engine_not_verified"
+            )
+            return
+        binding = record.approval.binding_hash
+        guard = self._guard_api()
+        try:
+            decision = guard.authorize(
+                GUARD_SERVICE_RESTART,
+                record.router_id,
+                verified,
+                subject_id=action_id,
+                checksum=binding,
+                approval_id=record.approval.guard_approval_id,
+            )
+            if not decision.approved or decision.authorization is None:
+                self._cancel(action_id, _code(decision.reason, "guard_denied"))
+                return
+            authorization = decision.authorization
+            guard.consume(
+                authorization,
+                action=GUARD_SERVICE_RESTART,
+                router_id=record.router_id,
+                checksum=binding,
+            )
+        except Exception as err:  # noqa: BLE001 - not redeemed: no call
+            _LOGGER.debug(
+                "Self-Healing: approval not redeemed (%s)", type(err).__name__
+            )
+            self._cancel(action_id, "guard_failed")
+            return
+        try:
+            ticket = hexe.ExecutionTicket(
+                key=hexe._ENGINE_KEY,
+                action_id=action_id,
+                router_id=record.router_id,
+                action=hc.validate(record.action_type, dict(record.params)),
+                binding_hash=binding,
+                fingerprint=record.state_fingerprint,
+                authorization_id=str(authorization.authorization_id),
+            )
+        except Exception as err:  # noqa: BLE001 - no ticket: no durable step
+            _LOGGER.warning(
+                "Self-Healing: no execution ticket (%s)", type(err).__name__
+            )
+            self.counters["consumed_unused"] += 1
+            self._cancel(action_id, "no_ticket")
+            return
+        try:
+            durable = await self.store.async_apply_durable(
+                action_id,
+                ActionState.EXECUTING,
+                actor=Actor.ENGINE,
+                ts=self.clock(),
+                reason="intent_written",
+                changes={"preflight": result.to_model_checks()},
+            )
+        except (HealStoreError, HealModelError) as err:
+            # an admin cancelled meanwhile: the consumed authorization
+            # expires unused, no call
+            self.counters["consumed_unused"] += 1
+            _LOGGER.warning(
+                "Self-Healing: approval consumed unused (%s)", type(err).__name__
+            )
+            # nothing happens if an admin already ended the record
+            self._cancel(action_id, "not_durable")
+            return
+        if not durable.ok:
+            self.counters["consumed_unused"] += 1
+            _LOGGER.warning(
+                "Self-Healing: approval consumed unused (%s)", durable.reason
+            )
+            self._cancel(action_id, _code(durable.reason, "not_durable"))
+            return
+        record = durable.action
+        rid = record.router_id
+        outcome = await hexe.async_execute(
+            ticket,
+            self.store,
+            self._router_api(rid),
+            clock=self.clock,
+            # asked right before the call: the durable step awaited the
+            # disk, and an admin may have set Observe or a hold meanwhile
+            # (review of C2-D1, P1-1)
+            gate=lambda: self._call_gate(rid),
+        )
+        self.counters["router_calls"] += int(outcome.called)
+        self._journal_signal_unless_swept()
+
+    def _call_gate(self, router_id: str) -> str | None:
+        """Why the router must not be called now (None: it may)."""
+        if self.closed:
+            return "engine_stopped"
+        if not self._approval_mode(router_id):
+            return "mode_changed"
+        return None
+
+    async def async_reject(self, action_id: str, actor: Any) -> FlowResult:
+        """An admin rejects a waiting record (route C2-E)."""
+        return await self._async_admin_end(
+            action_id,
+            actor,
+            ActionState.REJECTED,
+            (ActionState.WAITING_APPROVAL,),
+            "rejected_by_admin",
+        )
+
+    async def async_cancel(self, action_id: str, actor: Any) -> FlowResult:
+        """An admin cancels a record before its call (route C2-E)."""
+        return await self._async_admin_end(
+            action_id,
+            actor,
+            ActionState.CANCELLED,
+            tuple(_FLOW_CANCELLABLE),
+            "cancelled_by_admin",
+        )
+
+    async def async_escalate(self, action_id: str, actor: Any) -> FlowResult:
+        """An admin hands a record to manual handling (route C2-E)."""
+        return await self._async_admin_end(
+            action_id,
+            actor,
+            ActionState.ESCALATED,
+            (ActionState.PROPOSED, ActionState.WAITING_APPROVAL, ActionState.FAILED),
+            "escalated_by_admin",
+        )
+
+    async def _async_admin_end(
+        self,
+        action_id: str,
+        actor: Any,
+        to_state: ActionState,
+        allowed: tuple[ActionState, ...],
+        reason: str,
+    ) -> FlowResult:
+        if not hexe.write_path_open(SERVICE_RESTART):
+            return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        if await self._admin_user(actor) is None:
+            return self._flow_refused("actor_not_admin")
+        record = self.store.get(action_id) if self.loaded and not self.closed else None
+        if record is None:
+            return self._flow_refused("unknown_action")
+        if record.state not in allowed:
+            return self._flow_refused("state_not_allowed", record)
+        verified, refused = await self._admin(actor, record.router_id, action_id)
+        if refused is not None:
+            return self._flow_refused(refused, record)
+        record = self.store.get(action_id)
+        if record is None or record.state not in allowed:
+            return self._flow_refused("state_not_allowed", record)
+        changes: dict[str, Any] | None = None
+        ap = record.approval
+        if ap.status is ApprovalStatus.PENDING and ap.guard_approval_id is not None:
+            if to_state is ActionState.REJECTED:
+                with contextlib.suppress(Exception):
+                    self._guard_api().reject(ap.guard_approval_id, actor=verified)
+            changes = {
+                "approval": replace(
+                    ap,
+                    status=(
+                        ApprovalStatus.REJECTED
+                        if to_state is ActionState.REJECTED
+                        else ApprovalStatus.INVALIDATED
+                    ),
+                    decided_by=Actor.ADMIN,
+                )
+            }
+        elif ap.status is ApprovalStatus.APPROVED:
+            changes = {"approval": replace(ap, status=ApprovalStatus.INVALIDATED)}
+        done = self._transition(action_id, to_state, Actor.ADMIN, reason, changes)
+        if done is None:
+            return self._flow_refused("transition_refused", self.store.get(action_id))
+        self._journal_signal_unless_swept()
+        return FlowResult(ok=True, code=reason, action=done)
+
+    async def async_set_mode(
+        self, router_id: str, mode: HealMode, actor: Any
+    ) -> FlowResult:
+        """An admin sets a router's mode: Observe or Approval (route C2-E);
+        Auto-Heal is refused in C2."""
+        if not hexe.write_path_open(SERVICE_RESTART):
+            return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        if mode not in (HealMode.OBSERVE, HealMode.APPROVAL):
+            return self._flow_refused("mode_not_allowed")
+        if (
+            not is_valid_id(router_id, ROUTER_ID_PREFIX)
+            or not self.loaded
+            or self.closed
+        ):
+            return self._flow_refused("unknown_router")
+        _verified, refused = await self._admin(actor, router_id, router_id)
+        if refused is not None:
+            return self._flow_refused(refused)
+        settings = self.store.settings
+        routers = dict(settings.routers)
+        routers[router_id] = replace(settings.router(router_id), mode=mode)
+        try:
+            self.store.set_settings(replace(settings, routers=routers))
+        except (HealStoreError, HealModelError):
+            return self._flow_refused("settings_refused")
+        self._journal_signal_unless_swept()
+        return FlowResult(ok=True, code=f"mode_{mode.value}")
+
+    async def async_release_hold(self, router_id: str, actor: Any) -> FlowResult:
+        """An admin releases a router's hold (route C2-E; the fleet's hold
+        stays with ``admin_release_stuck`` and the store until C2-E)."""
+        if not hexe.write_path_open(SERVICE_RESTART):
+            return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        if (
+            not self.loaded
+            or self.closed
+            or not is_valid_id(router_id, ROUTER_ID_PREFIX)
+        ):
+            return self._flow_refused("unknown_router")
+        _verified, refused = await self._admin(actor, router_id, router_id)
+        if refused is not None:
+            return self._flow_refused(refused)
+        try:
+            released = self.store.release_hold(
+                router_id, actor=Actor.ADMIN, ts=self.clock()
+            )
+        except (HealStoreError, HealModelError):
+            return self._flow_refused("release_refused")
+        self._journal_signal_unless_swept()
+        return FlowResult(ok=released, code="hold_released" if released else "no_hold")
 
     # -- close and reconcile -----------------------------------------------------------
 
