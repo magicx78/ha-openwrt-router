@@ -57,6 +57,8 @@ BUNDLE_VERSIONS = {
     # router card: only sockets as ports (no Wi-Fi, tunnel, DSA conduit), short VLAN line
     # … plus port byte counters through the adapter (activity LED)
     "73f870d4a34a0ab20ab15e3aae1db487ffe6b3d64b45703ec895aa5982b3557f": "20261206-routerports2",
+    # German texts for the C2-D1 reason codes (execution path, switched off)
+    "ed981edf1cafe5f4f65d11ec063edfbeb8484f0fd5d3250feef3955d163314d6": "20261206-c2d1-texts1",
 }
 
 CDN_HOSTS = (
