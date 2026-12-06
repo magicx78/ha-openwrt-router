@@ -77,8 +77,11 @@ from homeassistant.core import Event, EventOrigin, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
 from . import heal_catalog as hc
+from . import heal_config_link as hcl
 from . import heal_escalation as hx
+from . import heal_playbooks as hb
 from . import heal_policy as hp
+from . import heal_preflight as hpf
 from .const import (
     DATA_SELF_HEALING_ENGINE,
     DOMAIN,
@@ -657,13 +660,21 @@ class PolicyDecider:
             return UNKNOWN_FACTS
         if type(raw) is not HealFacts:
             self.counters["facts_invalid"] += 1
+            self._forget()
             return UNKNOWN_FACTS
         try:
             return replace(raw)  # validated again: a later change is refused
         except Exception as err:  # noqa: BLE001 - nothing known instead
             self.counters["facts_invalid"] += 1
             _LOGGER.debug("Self-Healing facts invalid (%s)", type(err).__name__)
+            self._forget()
             return UNKNOWN_FACTS
+
+    def _forget(self) -> None:
+        """Drop what the memory source kept: the decision did not use it
+        (review of C2-C, P3-1), so no plan may show it."""
+        if isinstance(self.provider, MemoryFactsProvider):
+            self.provider.forget()
 
     def decision_input(
         self, context: DecisionContext, facts: HealFacts
@@ -785,6 +796,16 @@ class PolicyDecider:
             playbook_id=None,
             playbook_version=None,
         )
+        try:
+            return self._propose(context, facts, own)
+        except Exception:
+            self._forget()  # the engine falls back; these facts were not used
+            raise
+
+    def _propose(
+        self, context: DecisionContext, facts: HealFacts, own: HealFacts
+    ) -> Proposal:
+        """The body of :meth:`propose`; any error in it drops the snapshot."""
         inp = self.decision_input(context, own)
         verdict = self._gate(inp, context)
         explanation = _explanation(verdict, inp)
@@ -818,6 +839,379 @@ def _changes_of(decision: hp.PolicyDecision) -> tuple[Change, ...]:
         Change(kind=c.kind.value, target=c.name, effect=va.action_type)
         for c in (tuple(va.components) or (ROUTER_COMPONENT,))
     )
+
+
+# --- the facts from memory (package C2-C) -----------------------------------------------
+
+# Why a plan's preflight is unknown (codes of the plan's ``preflight`` block).
+PREFLIGHT_NO_SOURCE: Final = "no_facts_source"
+PREFLIGHT_FACTS_FAILED: Final = "facts_failed"
+PREFLIGHT_UNKNOWN: Final = "unknown"
+# Core capability states as the playbooks read them (anything else: None).
+_CAPABILITY_STATE: Final[Mapping[str, bool]] = MappingProxyType(
+    {"available": True, "unavailable": False}
+)
+# A record's ``first_seen`` is rounded to the millisecond: one step back
+# keeps "strictly before the incident" strict (docs §7.2, rule 9).
+_FIRST_SEEN_STEP_S: Final = 0.001
+
+
+@dataclass(frozen=True, slots=True)
+class FactsSnapshot:
+    """One collection of :class:`MemoryFactsProvider` for one record.
+
+    ``action_type`` / ``params``: the action the preflight ran for (the
+    playbook's proposal when ``from_playbook``, else the record's own)."""
+
+    action_id: str
+    facts: HealFacts
+    preflight_facts: hpf.PreflightFacts
+    preflight: hpf.PreflightResult
+    action_type: str
+    params: Mapping[str, Any]
+    from_playbook: bool
+    playbook_id: str | None
+    playbook_version: int | None
+
+
+def _incident_start(action: RemediationAction) -> float | None:
+    """The incident's start (NI's ``first_seen`` on the record), one rounding
+    step back; None when the record does not carry it."""
+    raw = action.params.get("first_seen")
+    if isinstance(raw, bool) or not isinstance(raw, int | float):
+        return None
+    if not math.isfinite(raw) or raw <= _FIRST_SEEN_STEP_S:
+        return None
+    return float(raw) - _FIRST_SEEN_STEP_S
+
+
+def _service_of(inc: Any) -> str | None:
+    """The watched service of NI's incident from its scope key
+    (``net_rules.service_key``: ``<router>:service:<name>``); else None."""
+    key = getattr(inc, "scope_key", None)
+    if not isinstance(key, str):
+        return None
+    head, sep, name = key.rpartition(":service:")
+    return name if sep and head and name in hb.WATCHED_SERVICES else None
+
+
+def _core_versions(hass: HomeAssistant) -> Any:
+    """The running core's version store (None: no core; never raises)."""
+    try:
+        from .enterprise_core import async_get_core
+
+        core = async_get_core(hass)
+        if core is None or not getattr(core, "loaded", False) or core.closed:
+            return None
+        return core.versions
+    except Exception as err:  # noqa: BLE001 - a broken core is "not running"
+        _LOGGER.debug("Self-Healing: core not readable (%s)", type(err).__name__)
+        return None
+
+
+class _ReadRecords:
+    """A version store that answers with records read once (memory)."""
+
+    loaded = True
+
+    def __init__(self, rows: tuple[Any, ...]) -> None:
+        self._rows = rows
+
+    def records(self, router_id: str) -> tuple[Any, ...]:
+        """The records read before (whatever ``router_id``)."""
+        del router_id
+        return self._rows
+
+
+@dataclass(frozen=True, slots=True)
+class _KeptIndex:
+    """The normalised version index of one router and what it was read from.
+
+    The core's records are frozen and every change of the index puts a new
+    record object in (``version_store``: add, validation, protection, prune,
+    rollback), so the same store answering with the very same objects in the
+    same order is the same index. The objects are held here, so their
+    identity cannot be reused for another record."""
+
+    versions: Any
+    rows: tuple[Any, ...]
+    knowledge: hcl.ConfigKnowledge
+
+    def matches(self, versions: Any, rows: tuple[Any, ...]) -> bool:
+        """The store answers with exactly the records kept."""
+        return (
+            self.versions is versions
+            and len(self.rows) == len(rows)
+            and all(a is b for a, b in zip(self.rows, rows, strict=True))
+        )
+
+
+class MemoryFactsProvider:
+    """The facts of package C2-C from memory only (a :class:`HealFactsProvider`).
+
+    Per call: the router's preflight snapshot (``heal_preflight``'s
+    collector, the record itself excluded), the Configuration Manager's
+    facts put into it (``heal_config_link.config_link_for``; the stored
+    comparison is NOT read, so a change stays ``diff_not_read``) and the
+    playbook's assessment (``heal_playbooks.assess``) over evidence filled
+    from that snapshot. The candidate is the playbook's proposal, if any;
+    the preflight runs for it, else for the record's own action.
+
+    Synchronous, no I/O, no router call, no store change, nothing written.
+    Any exception propagates: :class:`PolicyDecider` counts it
+    (``facts_failed``) and knows nothing. What cannot be read stays None
+    (unknown), never harmless. The last collection is kept (one), so
+    :meth:`HealEngine.plan_for` shows the preflight of the very facts the
+    decision used.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Nothing is read before the first call."""
+        self.hass = hass
+        self._last: FactsSnapshot | None = None
+        # router id -> its normalised version index (docs §7.2, rule 10:
+        # rebuilt only when the index changes; at most one per router of
+        # the engine)
+        self._index: dict[str, _KeptIndex] = {}
+
+    def forget(self) -> None:
+        """Drop the kept collection."""
+        self._last = None
+
+    def last_for(self, action_id: str) -> FactsSnapshot | None:
+        """The kept collection if it is of ``action_id`` (else None)."""
+        last = self._last
+        return last if last is not None and last.action_id == action_id else None
+
+    def facts(self, context: DecisionContext) -> HealFacts:
+        """The facts for ``context.action`` (kept for the plan)."""
+        self._last = None
+        snap = self.collect(context)
+        self._last = snap
+        return snap.facts
+
+    def collect(self, context: DecisionContext) -> FactsSnapshot:
+        """Collect, link, assess and run the preflight (memory only)."""
+        action = context.action
+        rid = context.router_id
+        pf = hpf.collect_preflight_facts(
+            self.hass,
+            rid,
+            exclude_action_id=action.action_id,
+            incident_id=action.incident_id,
+        )
+        start = _incident_start(action)
+        # what ``heal_config_link.config_link_for`` builds, with the version
+        # index normalised once per change of the index (rule 10)
+        link = hcl.ConfigLink(
+            knowledge=self.knowledge(rid), wall_at=pf.wall_at, before=start
+        )
+        pf = replace(pf, **link.preflight_overrides())
+        own_type, own_params = action.action_type, _catalog_params(action)
+        base = hpf.risk_context_for(pf, own_type, own_params)
+        incident = (
+            None
+            if action.incident_id is None
+            else self.incident_input(context, pf, start)
+        )
+        finding = (
+            None
+            if incident is None
+            else hb.assess(incident, self.evidence(context, pf, link, base)).finding
+        )
+        proposal = finding.proposal if finding is not None else None
+        if proposal is not None:
+            action_type = proposal.action_type
+            params: Mapping[str, Any] = MappingProxyType(dict(proposal.params))
+            risk = hpf.risk_context_for(pf, action_type, params)
+        else:
+            action_type, params, risk = own_type, own_params, base
+        if finding is not None:
+            risk = hb.merge_context(risk, finding.context_facts)
+            if "drift_in_service_area" in finding.reasons:
+                # an unreviewed saved change: never "applied" (playbooks)
+                risk = replace(risk, service_config_unapplied=None)
+        facts = HealFacts(
+            candidate_action=None if proposal is None else action_type,
+            candidate_params=None if proposal is None else params,
+            context=risk,
+            incident=(
+                finding.incident_facts
+                if finding is not None
+                else hpf.incident_facts_for(pf, action_type, params)
+            ),
+            config_change_24h=(
+                None
+                if incident is None
+                else link.config_change_24h(hb._areas_of(incident))
+            ),
+            playbook_id=None if finding is None else finding.playbook_id,
+            playbook_version=None if finding is None else finding.playbook_version,
+        )
+        return FactsSnapshot(
+            action_id=action.action_id,
+            facts=facts,
+            preflight_facts=pf,
+            # no approval exists in Observe: the approval check says so
+            preflight=hpf.run_preflight(pf, action_type, params),
+            action_type=action_type,
+            params=params,
+            from_playbook=proposal is not None,
+            playbook_id=facts.playbook_id,
+            playbook_version=facts.playbook_version,
+        )
+
+    def knowledge(self, router_id: str) -> hcl.ConfigKnowledge:
+        """The router's version index from the core's memory.
+
+        The records are read on every call (a tuple of objects in memory);
+        they are normalised again only when the store answers with other
+        objects. No store, an index not loaded or a read that fails: what
+        ``heal_config_link`` says then (unknown), and nothing is kept."""
+        versions = _core_versions(self.hass)
+        if versions is None or getattr(versions, "loaded", True) is not True:
+            self._index.pop(router_id, None)
+            return hcl.knowledge_from_versions(versions, router_id)
+        try:
+            rows = tuple(versions.records(router_id))
+        except Exception as err:  # noqa: BLE001 - an unreadable index is unknown
+            _LOGGER.debug(
+                "Self-Healing: version index not readable (%s)", type(err).__name__
+            )
+            self._index.pop(router_id, None)
+            return hcl.ConfigKnowledge(router_id=router_id, reason="source_error")
+        kept = self._index.get(router_id)
+        if kept is not None and kept.matches(versions, rows):
+            return kept.knowledge
+        knowledge = hcl.knowledge_from_versions(_ReadRecords(rows), router_id)
+        self._index[router_id] = _KeptIndex(versions, rows, knowledge)
+        self._prune(router_id)
+        return knowledge
+
+    def _prune(self, keep: str) -> None:
+        """Keep the index of the engine's routers only (``keep`` too)."""
+        engine = async_get_self_healing(self.hass)
+        wanted = set(engine.router_ids()) if engine is not None else set()
+        wanted.add(keep)
+        for rid in [r for r in self._index if r not in wanted]:
+            del self._index[rid]
+
+    def evidence(
+        self,
+        context: DecisionContext,
+        pf: hpf.PreflightFacts,
+        link: hcl.ConfigLink,
+        base: hp.RiskContext,
+    ) -> hb.Evidence:
+        """The playbooks' evidence from the snapshot (None: unknown).
+
+        Role, reachability (a fresh poll), the core's capabilities, the
+        polled services (only from a fresh poll) and the Configuration
+        Manager's fact. DNS probes, the diagnostics chain, the WAN, radios,
+        interfaces and clients are not read here: unknown."""
+        del context
+        caps = pf.capabilities.value
+        services = pf.services.value
+        return hb.Evidence(
+            role=pf.role.value,
+            reachable=base.reachable,
+            capabilities=(
+                None
+                if caps is None
+                else {name: _CAPABILITY_STATE.get(state) for name, state in caps}
+            ),
+            services=(
+                None
+                if services is None
+                else {
+                    name: hb.ServiceFact(running=running, enabled=enabled)
+                    for name, running, enabled in services
+                }
+            ),
+            config=link.config_fact,
+        )
+
+    def incident_input(
+        self, context: DecisionContext, pf: hpf.PreflightFacts, start: float | None
+    ) -> hb.IncidentInput:
+        """The record's incident as the playbooks read it (normalised there:
+        anything outside their closed sets is None).
+
+        ``temporal_only`` is not set: nothing in memory says the link to the
+        target is more than time (the playbooks then treat it as unknown,
+        and a service restart is never proposed). Affected clients,
+        occurrences and reopens are left unknown too."""
+        action, cause = context.action, context.cause
+        inc, families = self._ni_view(context)
+        return hb.IncidentInput(
+            incident_type=action.incident_type,
+            scope=_value(getattr(inc, "scope", None)),
+            service=_service_of(inc),
+            cause=None if cause is None else cause.code,
+            cause_status=None if cause is None else cause.status,
+            cause_level=None if cause is None else cause.level,
+            confidence=None if cause is None else cause.confidence,
+            severity=context.severity,
+            source_families=families,
+            is_root=context.incident_is_root,
+            evidence_fresh=pf.incident_fresh.value,
+            started_at=start,
+        )
+
+    def _ni_view(self, context: DecisionContext) -> tuple[Any, tuple[str, ...]]:
+        """NI's incident of the record and its source families now (memory);
+        without them the families the record carries."""
+        kept = tuple(context.source_families)
+        engine = async_get_self_healing(self.hass)
+        if engine is None:
+            return None, kept
+        ni = engine._ni()
+        inc, _known = engine._ni_incident(ni, context.action)
+        if inc is None:
+            return None, kept
+        _cause, families = engine._cause(ni, inc)
+        return inc, families or kept
+
+
+def _preflight_block(snap: FactsSnapshot | None, reason: str) -> dict[str, Any]:
+    """A plan's ``preflight``: the checks for the action that would run, or
+    ``unknown`` with ``reason`` (never an empty "clear")."""
+    if snap is None:
+        return {
+            "source": None,
+            "action_type": None,
+            "params": {},
+            "playbook_id": None,
+            "playbook_version": None,
+            "verdict": PREFLIGHT_UNKNOWN,
+            "reason": reason,
+            "blocking": [],
+            "checks": [],
+            "fingerprint": None,
+        }
+    res = snap.preflight
+    return {
+        "source": "playbook" if snap.from_playbook else "record",
+        "action_type": snap.action_type,
+        "params": dict(res.params) if res.catalog_refusal is None else {},
+        "playbook_id": snap.playbook_id,
+        "playbook_version": snap.playbook_version,
+        "verdict": res.verdict.value,
+        "reason": None,
+        "blocking": list(res.blocking),
+        "checks": [
+            {
+                "check": c.check,
+                "status": c.status.value,
+                "critical": c.critical,
+                "blocks": c.blocks,
+                "reason": c.reason,
+                "detail": list(c.detail),
+            }
+            for c in res.checks
+        ],
+        "fingerprint": res.fingerprint,
+    }
 
 
 def _plain(value: Any, depth: int = 0) -> Any:
@@ -857,6 +1251,9 @@ class Plan:
     blockers: tuple[str, ...]
     # package I: what the loop protection would block (None: unknown)
     loop: Mapping[str, Any] | None = None
+    # package C2-C: the preflight of the action that would run, from the
+    # facts the decision used (``verdict`` unknown when none were collected)
+    preflight: Mapping[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """JSON form: codes, counts and ids only."""
@@ -885,6 +1282,7 @@ class Plan:
             # package I, beside the explanation: a plan without one keeps
             # ``explanation: null`` (the tab: "keine Erklärung vom Server")
             "loop": dict(self.loop) if self.loop is not None else None,
+            "preflight": dict(self.preflight) if self.preflight is not None else None,
         }
 
 
@@ -2040,9 +2438,15 @@ class HealEngine:
 
         Calls the decider on the current facts; creates nothing, changes no
         record, no approval. Executable is always False in 1.53.0.
+        ``preflight`` (package C2-C): the checks of the action that would
+        run, from the facts the decision used (memory only); ``unknown``
+        when the decider has no memory source or it failed.
         """
         view = self.escalation()  # once per plan (review of PR #91, P3-4)
         context = self._context(action, view)
+        provider = self._memory_provider()
+        if provider is not None:
+            provider.forget()  # the plan shows only what this decision used
         proposal, clamped = self._decide(context)
         loop = self._loop_of(action, view)
         blockers: list[str] = []
@@ -2078,7 +2482,19 @@ class HealEngine:
             executable=False,
             blockers=tuple(dict.fromkeys(blockers)),
             loop=loop,
+            preflight=(
+                _preflight_block(None, PREFLIGHT_NO_SOURCE)
+                if provider is None
+                else _preflight_block(
+                    provider.last_for(action.action_id), PREFLIGHT_FACTS_FAILED
+                )
+            ),
         )
+
+    def _memory_provider(self) -> MemoryFactsProvider | None:
+        """The decider's facts source of package C2-C, if it has that one."""
+        provider = getattr(self.decider, "provider", None)
+        return provider if isinstance(provider, MemoryFactsProvider) else None
 
     def _loop_of(
         self, action: RemediationAction, view: hx.EscalationView | None
@@ -2367,9 +2783,13 @@ async def _async_engine(hass: HomeAssistant) -> HealEngine | None:
     if engine is None:
         if not _config_dir_usable(hass):
             return None
-        # the policy of package D decides (package X); the C1 default stays
-        # the fallback when it fails
-        engine = HealEngine(hass, decider=PolicyDecider(), journal=HealJournal(hass))
+        # the policy of package D decides (package X) on the facts in memory
+        # (package C2-C); the C1 default stays the fallback when it fails
+        engine = HealEngine(
+            hass,
+            decider=PolicyDecider(MemoryFactsProvider(hass)),
+            journal=HealJournal(hass),
+        )
         hass.data[DATA_SELF_HEALING_ENGINE] = engine
         try:
             await engine.async_start()
@@ -2487,16 +2907,20 @@ __all__ = [
     "DEFAULT_DECIDER",
     "MODULE",
     "OBSERVE_ACTION",
+    "PREFLIGHT_FACTS_FAILED",
+    "PREFLIGHT_NO_SOURCE",
     "SKIP_MEMO_MAX",
     "TICK_S",
     "UNKNOWN_FACTS",
     "WRITE_PATH_AVAILABLE",
     "DecisionContext",
+    "FactsSnapshot",
     "HealDecider",
     "HealEngine",
     "HealFacts",
     "HealFactsError",
     "HealFactsProvider",
+    "MemoryFactsProvider",
     "ObserveOnlyDecider",
     "Plan",
     "PolicyDecider",
