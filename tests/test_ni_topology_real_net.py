@@ -440,7 +440,7 @@ async def test_ap3_gets_an_approvable_proposal_and_a_clear_preflight(
         f"{c.check}:{c.reason}" for c in result.checks if c.blocks
     ]
     assert result.check("approval_valid").reason == "no_approval"
-    assert he.WRITE_PATH_RELEASED is False
+    assert he.WRITE_PATH_RELEASED is True  # acceptance build: latch open
 
 
 def _tokens(*routers: str) -> tuple[str, ...]:

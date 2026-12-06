@@ -41,6 +41,7 @@ from test_heal_engine_v1530 import (
 )
 from test_heal_store_v1530 import disks
 
+from custom_components.openwrt_router import heal_engine as he
 from custom_components.openwrt_router import heal_model as hm
 from custom_components.openwrt_router import heal_views as hv
 from custom_components.openwrt_router.const import CONF_HOST, DATA_SELF_HEALING_ENGINE
@@ -218,7 +219,10 @@ async def test_overview_for_a_non_admin_only_while_open_and_masked(
         assert needle not in text
 
 
-async def test_overview_for_an_admin(world: World, http: Http) -> None:
+async def test_overview_for_an_admin(
+    world: World, http: Http, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     world.open("inc-1")
     status, body = await http.get(URLS["overview"])
     assert status == 200
@@ -405,7 +409,10 @@ async def test_action_detail_with_history(world: World, http: Http) -> None:
     assert status == 400
 
 
-async def test_settings_route(world: World, http: Http) -> None:
+async def test_settings_route(
+    world: World, http: Http, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     status, body = await http.get(URLS["settings"])
     assert status == 200
     assert body["module_switch"] is True
@@ -415,8 +422,11 @@ async def test_settings_route(world: World, http: Http) -> None:
     assert body["limits"]["max_open_per_router"] >= 1
 
 
-async def test_plans_are_read_only(world: World, http: Http, disks: FakeDisks) -> None:
+async def test_plans_are_read_only(
+    world: World, http: Http, disks: FakeDisks, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """``plans`` asks the decision interface and changes nothing."""
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     world.open("inc-1", router=E1)
     world.open("inc-2", router=E2)
     store = world.engine.store

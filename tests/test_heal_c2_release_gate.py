@@ -41,16 +41,14 @@ PKG = Path(__file__).resolve().parents[1] / "custom_components" / "openwrt_route
 CODE = "write_path_not_released"
 
 
-def test_the_latch_is_off_by_default() -> None:
-    """The shipped default: the write path is NOT released.
-
-    Switched to True only after the hardware acceptance and only with the
-    user's explicit approval (plan 2026-12-06 C2, status header). Do not
-    change this test to make another test pass: switch the latch on in a
-    fixture instead.
+def test_the_latch_is_open_in_the_acceptance_build() -> None:
+    """ACCEPTANCE BUILD ONLY (branch test/self-healing-abnahme): the latch is
+    open for the hardware acceptance at the real instance. Never merged; the
+    shipped default on main stays False (test_the_latch_is_off_by_default
+    there). Plan 2026-12-06 C2, "Abnahme über das Panel".
     """
-    assert he.WRITE_PATH_RELEASED is False
-    assert he.write_path_released() is False
+    assert he.WRITE_PATH_RELEASED is True
+    assert he.write_path_released() is True
     assert he.BLOCK_NOT_RELEASED == CODE
 
 
@@ -83,7 +81,7 @@ def test_the_latch_is_a_code_constant_nothing_assigns() -> None:
                 definitions.append((path.name, node.lineno))  # setattr & co
     assert [d[0] for d in definitions] == ["heal_engine.py"], definitions
     source = (PKG / "heal_engine.py").read_text(encoding="utf-8")
-    assert "\nWRITE_PATH_RELEASED: Final = False\n" in source
+    assert "\nWRITE_PATH_RELEASED: Final = True\n" in source  # acceptance build
 
 
 async def test_no_engine_entry_point_writes_while_the_latch_is_off(

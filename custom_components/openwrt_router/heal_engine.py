@@ -185,7 +185,7 @@ WRITE_PATH_AVAILABLE: Final = True
 # A code constant on purpose: no option, route or user can flip it at
 # runtime. It is switched on only after the hardware acceptance and only
 # with the user's explicit approval (plan 2026-12-06 C2, status header).
-WRITE_PATH_RELEASED: Final = False
+WRITE_PATH_RELEASED: Final = True
 
 # C2-I: the services whose own observed restart incident counts as more than
 # a link in time (``temporal_only = False``). Only Playbook A's dnsmasq; a

@@ -135,9 +135,10 @@ async def _get(
 
 
 async def test_a_shut_latch_is_reported_as_no_write_path(
-    world: World, client: TestClient
+    world: World, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert he.WRITE_PATH_RELEASED is False  # the shipped default
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
+    assert he.WRITE_PATH_RELEASED is False  # shut above
     for url in (OVERVIEW, SETTINGS, PLANS):
         status, body = await _get(client, url)
         assert status == 200, url
@@ -170,8 +171,9 @@ async def test_open_latch_without_a_built_write_path_is_no_write_path(
 
 
 async def test_a_non_admin_reads_the_latch_too(
-    world: World, client: TestClient
+    world: World, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     world.hass.data[_PANEL_ACCESS_KEY] = {E1: True}
     status, body = await _get(client, OVERVIEW, user=USER_ID, token="t-user")
     assert status == 200
@@ -355,6 +357,7 @@ async def test_names_are_admin_only(world: World, client: TestClient) -> None:
 async def test_the_plan_names_the_shut_latch(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     world.open("inc-1")
     engine = world.engine
     record = world.of("inc-1")
@@ -367,8 +370,9 @@ async def test_the_plan_names_the_shut_latch(
 
 
 async def test_the_plans_route_names_the_shut_latch(
-    world: World, client: TestClient
+    world: World, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     world.open("inc-1")
     _, body = await _get(client, PLANS)
     assert body["plans"]

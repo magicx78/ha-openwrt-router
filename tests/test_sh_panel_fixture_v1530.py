@@ -99,6 +99,10 @@ async def build() -> dict[str, Any]:
         patch("uuid.uuid4", side_effect=lambda: uuid.UUID(int=next(seq))),
         patched(w.ni, w.registry, w.ticks),
         patch.object(hv, "time", fake_time),
+        # shFixture.json is the "latch shut" mock: keep it shut whatever the
+        # shipped constant says (docs/self-healing.md 18.4), so the bundle
+        # stays the same when the latch is opened
+        patch.object(he, "WRITE_PATH_RELEASED", False),
         # NI's own reading of the incident: two source families, cause likely
         patch.object(
             net_rules, "cause_families", lambda inc, events: frozenset({"log", "poll"})

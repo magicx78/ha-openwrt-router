@@ -341,7 +341,7 @@ async def test_ap_b_gets_an_approvable_proposal_and_a_clear_preflight(
     ]
     assert result.check("approval_valid").reason == "no_approval"
     assert he._first_clear(result)
-    assert he.WRITE_PATH_RELEASED is False
+    assert he.WRITE_PATH_RELEASED is True  # acceptance build: latch open
 
 
 @pytest.mark.usefixtures("quiet_security")

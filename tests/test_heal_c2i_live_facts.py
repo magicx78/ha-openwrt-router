@@ -362,7 +362,9 @@ async def test_c2i_an_ap_gets_an_approvable_proposal(live: Live) -> None:
     assert verdict.decision.risk.missing == ()
     assert verdict.decision.score.total >= 60  # the threshold is unchanged
     assert verdict.executable_now is False
-    assert he.WRITE_PATH_RELEASED is False
+    # acceptance build: the latch is open, the proposal is still not
+    # executable (the router stays in Observe until an admin changes it)
+    assert he.WRITE_PATH_RELEASED is True
     # the candidate's own record is proposed, not cancelled
     assert live.engine._close(record, he.SUPERSEDED)
     own = live.engine._candidate_record(record, candidate)

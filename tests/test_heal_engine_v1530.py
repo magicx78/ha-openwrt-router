@@ -1043,7 +1043,10 @@ async def test_zero_extra_router_calls(world: World) -> None:
 # --- diagnostics ------------------------------------------------------------------------
 
 
-async def test_diagnostics_block_has_counts_and_no_ids(world: World) -> None:
+async def test_diagnostics_block_has_counts_and_no_ids(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     from custom_components.openwrt_router.diagnostics import _self_healing_summary
 
     engine = await world.start()

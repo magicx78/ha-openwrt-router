@@ -323,8 +323,11 @@ async def test_only_an_admin_session_acknowledges(disks: Any, opened: None) -> N
     assert engine.escalation().phase(key) is hx.BreakerPhase.OPEN
 
 
-async def test_the_latch_refuses_every_admin_step(disks: Any) -> None:
+async def test_the_latch_refuses_every_admin_step(
+    disks: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Latch closed (production): every C2-H step is refused unchanged."""
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", False)  # the shut latch
     flow = await _flow()
     engine = flow.engine
     key = (flow.rid, "service.restart", "dns")
