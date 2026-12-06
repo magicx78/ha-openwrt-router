@@ -1067,9 +1067,11 @@ def _c_maintenance_window_ok(ctx: _Ctx) -> CheckResult:
     if _risk(ctx) < RiskClass.LOW and not _writes(ctx):
         return _na(cid, "read_only_risk_0")
     path = f.run_path.value
-    # a window blocks Auto-Heal; for an approval (and in Observe, where
-    # nothing runs) it is reported, not blocking. Unknown path: blocking.
-    critical = path not in ("approval", "observe")
+    # a window blocks Auto-Heal and, since the write path opened (C2-D2),
+    # an approval too (stricter than plan section 6: a maintenance must
+    # never meet a write); in Observe, where nothing runs, it is reported.
+    # Unknown path: blocking.
+    critical = path != "observe"
     t = _Tally()
     t.use("ni_maintenance", "component_windows", "run_path")
     if f.ni_maintenance.value is True:
@@ -2929,18 +2931,12 @@ def facts_from_sources(
     )
 
 
-def collect_preflight_facts(
-    hass: Any,
-    router_id: str,
-    *,
-    exclude_action_id: str | None = None,
-    incident_id: str | None = None,
-) -> PreflightFacts:
-    """The snapshot of ``router_id`` from what Home Assistant holds in memory.
+def fact_sources_for(hass: Any, router_id: str) -> tuple[Any, FactSources]:
+    """The running engine and the in-memory sources of ``router_id``.
 
-    Needs the running self-healing engine (its store has the safety clock,
-    holds, locks and maintenance windows); raises :class:`PreflightError`
-    without it. Everything else that is missing becomes unknown facts.
+    Shared by the preflight facts and the verification snapshot (C2-D2):
+    memory only, never a router call. Raises :class:`PreflightError`
+    without the running self-healing engine.
     """
     from .diag_runtime import async_get_net_diagnostics
     from .enterprise_core import async_get_core
@@ -2974,7 +2970,6 @@ def collect_preflight_facts(
         runtime = getattr(entry, "runtime_data", None) if entry is not None else None
         coordinator = getattr(runtime, "coordinator", None)
         api = getattr(runtime, "api", None)
-    ni = async_get_engine(hass)
     src = FactSources(
         store=engine.store,
         entry_id=entry_id if isinstance(entry_id, str) else None,
@@ -2983,10 +2978,27 @@ def collect_preflight_facts(
         registry=registry,
         versions=versions,
         config_locked=config_locked,
-        ni=ni,
+        ni=async_get_engine(hass),
         security=async_get_security_center(hass),
         diag=async_get_net_diagnostics(hass),
     )
+    return engine, src
+
+
+def collect_preflight_facts(
+    hass: Any,
+    router_id: str,
+    *,
+    exclude_action_id: str | None = None,
+    incident_id: str | None = None,
+) -> PreflightFacts:
+    """The snapshot of ``router_id`` from what Home Assistant holds in memory.
+
+    Needs the running self-healing engine (its store has the safety clock,
+    holds, locks and maintenance windows); raises :class:`PreflightError`
+    without it. Everything else that is missing becomes unknown facts.
+    """
+    engine, src = fact_sources_for(hass, router_id)
     return facts_from_sources(
         src,
         router_id,
@@ -3038,6 +3050,7 @@ __all__ = [
     "Verdict",
     "collect_preflight_facts",
     "expected_binding",
+    "fact_sources_for",
     "facts_from_sources",
     "incident_facts_for",
     "known",

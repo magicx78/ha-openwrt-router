@@ -18,7 +18,7 @@
 - **Erledigt (gemergt, Release 1.59.1):** C2-F (#129): eigener Audit-Modulname
   `self_healing_manual` (K1-7), Ringe 1200 bzw. 500 + 800, Security-Veto ab `warning` (K1-6,
   aus C2-C hierher verschoben). K1-4 nicht umgesetzt, wandert nach C2-H.
-- **In Arbeit:** C2-D1 auf `feature/self-healing-c2-d1` (PR #131, nicht in 1.59.1, Merge nach dem Release). Darin:
+- **Erledigt (gemergt, nach 1.59.1):** C2-D1 auf `feature/self-healing-c2-d1` (PR #131). Darin:
   - P2-2 aus dem Review von #125 gelöst: Bei `in_maintenance`, `breaker_open` und
     `concurrent_repair` gilt der strengere Wert aus Engine und Quelle (`heal_engine._stricter`).
   - `heal_executor.py` ist der einzige Ort, der `restart_service_typed` aufruft. Das prüft ein
@@ -65,14 +65,48 @@
     `approve` mit der Route, und die Bestätigung festhalten.
   - P3-6: `write_seq` im Ticket.
   - P3-8: `set_mode` nur für geladene Router.
-- **Offen:** C2-D2, C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“).
+- **In Arbeit:** C2-D2 auf `feature/self-healing-c2-d2` (PR folgt, nicht gemergt). Darin:
+  - **Nachprüfung:** VERIFYING wird auf dem Engine-Takt (300 s) mit `heal_verify` beurteilt,
+    frühestens nach 600 s, spätestens bis 3600 s (+480 s bei später Klärung). Weil der Takt
+    das Fensterende nicht trifft, plant die Engine dann zwei Prüfungen (60 s vor und 30 s nach
+    dem Ende) und beurteilt den letzten Schnappschuss aus dem Fenster
+    (`VERIFY_END_LEAD_S`/`VERIFY_END_LAG_S`, nur im Speicher).
+  - **Vorher-Schnappschuss** mit dem dauerhaften Schritt nach EXECUTING (`verify.before`).
+  - **Endzustand und `apply_outcome` in einem dauerhaften Schreiben**
+    (`async_apply_durable_end`). Schlägt das Schreiben fehl, bleibt der Datensatz in
+    VERIFYING und wird beim nächsten Takt erneut beendet.
+  - FAILED ist kein Endzustand: FAILED wird dauerhaft geschrieben, dann
+    FAILED → ESCALATED `failed_no_rollback` (es gibt keinen Rollback).
+  - **„Unbekannt“ ist nie Erfolg:** `cannot_tell` und „nicht rechtzeitig beurteilt“
+    (`verify_overdue`) enden in MANUAL_RECOVERY_REQUIRED. Ein unbekanntes `call_result`
+    zählt als `inconclusive`. Ein unterbrochener Datensatz (HA-Neustart) endet nur in MANUAL
+    oder ESCALATED und wird nie der Aktion gutgeschrieben.
+  - **Neustart:** Beim Start und bei jedem Takt beurteilt die Engine VERIFYING neu, ohne
+    erneuten Aufruf. Ohne gespeicherte Startzeit beginnt das Fenster beim ersten Blick nach
+    dem Neustart.
+  - **E3:** `async_approve(..., config_acknowledged=True)` ist Pflicht (sonst
+    `config_not_acknowledged`). Die Bestätigung steht als Grund `approved_config_acknowledged`
+    in der Historie (P2-3 aus dem Review von C2-D1).
+  - **Schreibweg offen:** `WRITE_PATH_AVAILABLE = True`, `EXECUTABLE_IN_RELEASE` =
+    `observe.evaluate` + `service.restart` (nur dnsmasq). Erreichbar ist er nur über die
+    Engine-Einstiege. Route, Dienst oder Entität dafür gibt es erst mit C2-E.
+  - **Wartung ist auf dem Freigabeweg kritisch** (`_c_maintenance_window_ok`, strenger als
+    §6, Bedingung des Masters).
+  - Test der Produktiv-Quelle `MemoryExecutionSource` mit dem echten Playbook
+    `dns_recovery` (`tests/test_heal_c2_facts.py`).
+- **Offen für C2-E/G/H nach C2-D2:** Routen mit Long-Lived-Token-Sperre (E5) und das
+  E3-Häkchen als Feld der Route; Schutzschalter-Bestätigung, Freigabe des Flotten-Holds,
+  Ratenbegrenzung der Vorabprüfung, `loop_verdict`-Doppelprüfung, `consumed_unused` als
+  Audit-Eintrag, P3-6 `write_seq` im Ticket, P3-8 `set_mode` nur für geladene Router;
+  Tab-Anzeige (C2-G).
+- **Offen:** C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“).
 - **Aus dem Release-Check 1.59.0:** Die Gründe `no_facts_source`, `source_error` und
   `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
   `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
   sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** C2-D1 mergen (Master, nach dem Release 1.59.1), danach C2-D2 (Nachprüfung) und C2-E (Routen).
+- **Nächster Schritt:** C2-D2 prüfen und mergen (Master), danach C2-E (Routen).
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);

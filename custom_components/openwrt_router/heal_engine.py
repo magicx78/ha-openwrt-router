@@ -41,11 +41,14 @@ through the read-only part of the state machine only:
   proposes nothing executable: ``insufficient_evidence`` with an
   unassessed risk. The engine clamps any decider: an incident whose cause
   is neither confirmed nor backed by two source families (time or a single
-  indicator only) is ``insufficient_evidence``, and in this release nothing
-  is executable (``no_write_path``).
+  indicator only) is ``insufficient_evidence``; with the write path closed
+  nothing is executable (``no_write_path``). C2-D2 opens it for the
+  dnsmasq restart on the admin approval path only.
 
-The engine never goes past PROPOSED: no PREFLIGHT, no approval, no
-execution, no router call, no HA service, no entity, no bus event. A record
+On its own the engine never goes past PROPOSED: PREFLIGHT, approval and
+the one router call happen only through the admin entry points of the
+approval path (C2-D1/D2), never automatically; no HA service, no entity,
+no bus event. A record
 whose incident resolves (NI shows it resolved, ignored, gone or
 re-parented as a child) is closed DETECTED /
 ANALYZED / PROPOSED -> CANCELLED by the engine with the wall time at which
@@ -69,12 +72,13 @@ from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, fields, replace
 from datetime import timedelta
+from functools import partial
 from types import MappingProxyType
 from typing import Any, Final, Protocol, runtime_checkable
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event, EventOrigin, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
 from . import heal_catalog as hc
 from . import heal_config_link as hcl
@@ -83,6 +87,7 @@ from . import heal_executor as hexe
 from . import heal_playbooks as hb
 from . import heal_policy as hp
 from . import heal_preflight as hpf
+from . import heal_verify as hv
 from .const import (
     DATA_SELF_HEALING_ENGINE,
     DOMAIN,
@@ -117,6 +122,7 @@ from .heal_model import (
     BackupRef,
     BreakerRecord,
     BreakerState,
+    CallResult,
     Cause,
     CauseLevel,
     CauseStatus,
@@ -133,6 +139,7 @@ from .heal_model import (
     Risk,
     RiskClass,
     RouterHold,
+    VerifyState,
     component_dedupe_id,
     component_ref,
     incident_dedupe_id,
@@ -149,8 +156,24 @@ TICK_S: Final = 300.0
 # row ``observe.evaluate``, design §7: no router call, Risk 0 by nature;
 # the record still carries the decider's risk, unassessed by default).
 OBSERVE_ACTION: Final = "observe.evaluate"
-# 1.53.0 is Observe only: no write path exists at all (owner decision).
-WRITE_PATH_AVAILABLE: Final = False
+# C2-D2 opens the write path (plan 2026-12-06 C2): only ``service.restart``
+# of dnsmasq, only for a router an admin set to Approval, only with one
+# approval per execution. Every router stays in Observe after the update
+# (E1), and in this build nothing outside Python code in HA's own process
+# reaches the entry points (the routes come with C2-E).
+WRITE_PATH_AVAILABLE: Final = True
+# The verification after a call (C2-D2): judged on the tick; a record that
+# has no final result this long after its start ends as "needs a person".
+VERIFY_OVERDUE_S: Final = (
+    hv.VERIFY_MAX_WAIT_S + hv.VERIFY_LATE_CLEAR_EXTRA_S + 2 * TICK_S
+)
+# The tick does not meet the end of the window: a result that can still
+# change becomes final only on evidence taken by the end and judged at or
+# after it (heal_verify, AFTER_MAX_AGE_S 180 s). So when the end falls
+# before the next tick, one judgement is planned this long before the end
+# (its snapshot is kept in memory) and one this long after it.
+VERIFY_END_LEAD_S: Final = 60
+VERIFY_END_LAG_S: Final = 30
 # Deferred root incidents (the store returned the router's open record):
 # retried when that record closes or on the tick; the oldest drop first.
 PENDING_MAX: Final = 200
@@ -250,6 +273,11 @@ _COUNTERS: Final = (
     "flow_cancelled",
     "consumed_unused",
     "router_calls",
+    # C2-D2: the verification after a call
+    "verify_runs",
+    "verify_ended",
+    "verify_end_failed",
+    "verify_errors",
 )
 
 
@@ -1546,6 +1574,16 @@ class ExecutionSource(Protocol):
     ) -> hpf.PreflightFacts:
         """The facts of a preflight of ``record`` (without the session check)."""
 
+    def verify_snapshot(
+        self,
+        engine: HealEngine,
+        record: RemediationAction,
+        *,
+        safe_now: float,
+        wall_now: float,
+    ) -> hv.VerifySnapshot | None:
+        """The verification snapshot of ``record``'s router (None: none)."""
+
 
 class MemoryExecutionSource:
     """Candidate and facts from the engine's memory facts source (C2-C)."""
@@ -1601,6 +1639,26 @@ class MemoryExecutionSource:
             pf = replace(pf, **link.preflight_overrides())
         return pf
 
+    def verify_snapshot(
+        self,
+        engine: HealEngine,
+        record: RemediationAction,
+        *,
+        safe_now: float,
+        wall_now: float,
+    ) -> hv.VerifySnapshot | None:
+        """From memory only (``heal_verify.snapshot_from_sources``)."""
+        if record.incident_id is None:
+            return None
+        _engine, src = hpf.fact_sources_for(engine.hass, record.router_id)
+        return hv.snapshot_from_sources(
+            src,
+            record.router_id,
+            record.incident_id,
+            safe_now=safe_now,
+            wall_now=wall_now,
+        )
+
 
 def _executable(action: Any) -> bool:
     """A candidate the executor of this build may call (E4: dnsmasq only)."""
@@ -1648,7 +1706,8 @@ def _already_approved(
 
 
 class HealEngine:
-    """The running Self-Healing engine of one HA instance (Observe only)."""
+    """The running Self-Healing engine of one HA instance (Observe by default;
+    writes only on the admin approval path)."""
 
     def __init__(
         self,
@@ -1702,6 +1761,13 @@ class HealEngine:
         self.router_api: Callable[[str], Any] | None = None
         # action id -> the running background step of the approval path
         self._flow_tasks: dict[str, asyncio.Task[Any]] = {}
+        # C2-D2, action id -> the last verification snapshot taken inside the
+        # window (memory only), the planned extra judgements (safety-clock
+        # times) and their timers
+        self._verify_kept: dict[str, hv.VerifySnapshot] = {}
+        self._verify_started: dict[str, float] = {}
+        self._verify_wakes: dict[str, list[float]] = {}
+        self._verify_timers: dict[str, list[Callable[[], None]]] = {}
 
     # -- start / stop ------------------------------------------------------------------
 
@@ -1733,6 +1799,8 @@ class HealEngine:
         await self.async_bind_core()
         self.last_tick_mono = self._mono()
         self._guard("start reconcile", self.reconcile)
+        # records a restart left in VERIFYING are judged again, never run
+        self._guard("start verification", self._verify_due)
         self._journal_sweep()
 
     async def async_stop(self) -> None:
@@ -1742,6 +1810,8 @@ class HealEngine:
             with contextlib.suppress(Exception):
                 unsub()
         self._unsubs.clear()
+        for action_id in list(self._verify_timers):
+            self._verify_forget(action_id)
         task, self._bind_task = self._bind_task, None
         if task is not None and not task.done():
             task.cancel()
@@ -1997,6 +2067,7 @@ class HealEngine:
                 self.async_bind_core(), name="openwrt_router self-healing core"
             )
         self.reconcile()
+        self._verify_due()
 
     # -- detect, analyse, propose ------------------------------------------------------
 
@@ -2689,7 +2760,7 @@ class HealEngine:
         proposal, clamped = self._decide(context)
         loop = self._loop_of(action, view)
         blockers: list[str] = []
-        if not WRITE_PATH_AVAILABLE:
+        if not hexe.write_path_open(SERVICE_RESTART):
             blockers.append(BLOCK_NO_WRITE_PATH)
         if action.state not in _CLOSABLE:
             blockers.append(BLOCK_NOT_PLANNING)
@@ -2766,8 +2837,9 @@ class HealEngine:
     # -- C2-D1: the approval path up to the one router call -----------------------------
     #
     # Every entry point refuses first when the write path is closed
-    # (``heal_executor.write_path_open``): in this release it always is, so
-    # none of them changes a record, asks the guard or reaches a router.
+    # (``heal_executor.write_path_open``). C2-D2 opened it for the dnsmasq
+    # restart only; no route, service or entity calls these entry points
+    # before C2-E.
 
     def _flow_refused(
         self, code: str, action: RemediationAction | None = None
@@ -3207,13 +3279,17 @@ class HealEngine:
         *,
         binding_hash: str,
         fingerprint: str,
+        config_acknowledged: bool = False,
     ) -> FlowResult:
         """An admin approves a waiting record (route C2-E).
 
         Bound to the binding and fingerprint the admin saw. Approving a
         record that is already approved with the same binding returns it
         unchanged: never a second execution (AK4). The engine redeems the
-        approval and executes in the background.
+        approval and executes in the background. ``config_acknowledged``
+        (E3): the admin confirmed that the saved configuration is the
+        running one; without it nothing is approved (the history keeps the
+        confirmation as the reason ``approved_config_acknowledged``).
         """
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
@@ -3235,6 +3311,8 @@ class HealEngine:
             return self._flow_refused("binding_changed", record)
         if not self._approval_mode(record.router_id):
             return self._flow_refused("mode_not_approval", record)
+        if config_acknowledged is not True:
+            return self._flow_refused("config_not_acknowledged", record)
         try:
             self._guard_api().approve(record.approval.guard_approval_id, actor=verified)
         except Exception as err:  # noqa: BLE001 - not approved
@@ -3246,7 +3324,7 @@ class HealEngine:
             action_id,
             ActionState.APPROVED,
             Actor.ADMIN,
-            "approved",
+            "approved_config_acknowledged",
             {
                 "approval": replace(
                     record.approval,
@@ -3342,6 +3420,9 @@ class HealEngine:
             self.counters["consumed_unused"] += 1
             self._cancel(action_id, "no_ticket")
             return
+        # the measurement before the call (C2-D2), kept with the intent; a
+        # missing one makes the verification "cannot tell", never a success
+        before = self._verify_snapshot(record)
         try:
             durable = await self.store.async_apply_durable(
                 action_id,
@@ -3349,7 +3430,12 @@ class HealEngine:
                 actor=Actor.ENGINE,
                 ts=self.clock(),
                 reason="intent_written",
-                changes={"preflight": result.to_model_checks()},
+                changes={
+                    "preflight": result.to_model_checks(),
+                    "verify": VerifyState(
+                        before=None if before is None else before.to_storable()
+                    ),
+                },
             )
         except (HealStoreError, HealModelError) as err:
             # an admin cancelled meanwhile: the consumed authorization
@@ -3381,6 +3467,326 @@ class HealEngine:
             gate=lambda: self._call_gate(rid),
         )
         self.counters["router_calls"] += int(outcome.called)
+        self._journal_signal_unless_swept()
+        after = self.store.get(action_id)
+        if after is not None and after.state is ActionState.FAILED:
+            await self._async_escalate_failed(action_id)
+
+    # -- the verification after a call (C2-D2) ------------------------------------------
+
+    def _verify_snapshot(self, record: RemediationAction) -> hv.VerifySnapshot | None:
+        """The verification snapshot of ``record``'s router (memory only);
+        None when the source has none or fails (never raises)."""
+        source = self.execution_source or MemoryExecutionSource()
+        take = getattr(source, "verify_snapshot", None)
+        if take is None:
+            return None
+        try:
+            snap = take(self, record, safe_now=self.store.now(), wall_now=self.clock())
+        except Exception as err:  # noqa: BLE001 - no snapshot: "cannot tell"
+            _LOGGER.debug(
+                "Self-Healing: no verification snapshot (%s)", type(err).__name__
+            )
+            return None
+        return snap if type(snap) is hv.VerifySnapshot else None
+
+    def _verify_due(self) -> None:
+        """Judge every record in VERIFYING (on start and every tick).
+
+        Only judges: never a router call, never a new attempt. A record
+        whose own step still runs (the call) waits for the next tick.
+        """
+        if not self.loaded or self.closed:
+            return
+        for action in list(self.store.actions.values()):
+            if action.state is ActionState.VERIFYING:
+                step = self._async_judge
+            elif action.state is ActionState.FAILED:
+                step = self._async_escalate_failed
+            else:
+                continue
+            running = self._flow_tasks.get(action.action_id)
+            if running is not None and not running.done():
+                continue
+            self._spawn(action.action_id, step(action.action_id))
+
+    def _verify_inputs(
+        self, record: RemediationAction, safe: float
+    ) -> tuple[hv.VerifySnapshot | None, hv.VerifySnapshot | None, CallResult | None]:
+        """(before, after, call result) for one judgement."""
+        before: hv.VerifySnapshot | None = None
+        if record.verify.before is not None:
+            try:
+                before = hv.VerifySnapshot.from_storable(dict(record.verify.before))
+            except (hv.VerifyError, TypeError, ValueError):
+                before = None  # a damaged measurement: "cannot tell"
+        live = self._verify_snapshot(record)
+        after = None if live is None else live.hashed()
+        call = record.execution.call_result
+        if call is None and hc.CATALOG[record.action_type].writes:
+            # the call's result is not known (a restart): it may have run
+            call = CallResult.INCONCLUSIVE
+        return before, after, call
+
+    def _verify_plan_end(self, action_id: str, safe: float, end: float) -> None:
+        """Plan the judgements around the end of the window when the next
+        tick would miss it (memory only; a restart judges on the tick and
+        ends "cannot tell" at worst, never a success)."""
+        left = end - safe
+        if not 0 < left < TICK_S:
+            return
+        wakes = []
+        if left > VERIFY_END_LEAD_S:
+            wakes.append(end - VERIFY_END_LEAD_S)
+        wakes.append(end + VERIFY_END_LAG_S)
+        if self._verify_wakes.get(action_id) == wakes:
+            return
+        self._verify_forget(action_id, keep_snapshot=True)
+        self._verify_wakes[action_id] = wakes
+        self._verify_timers[action_id] = [
+            async_call_later(
+                self.hass,
+                max(0.0, at - safe),
+                partial(self._on_verify_wake, action_id),
+            )
+            for at in wakes
+        ]
+
+    @callback
+    def _on_verify_wake(self, action_id: str, _now: Any = None) -> None:
+        """A planned judgement around the end of the window."""
+        self._guard("verification wake", self._verify_wake, action_id)
+
+    def _verify_wake(self, action_id: str) -> None:
+        """Judge ``action_id`` now unless its own step still runs."""
+        if not self.loaded or self.closed:
+            return
+        record = self.store.get(action_id)
+        if record is None or record.state is not ActionState.VERIFYING:
+            self._verify_forget(action_id)
+            return
+        running = self._flow_tasks.get(action_id)
+        if running is not None and not running.done():
+            return
+        self._spawn(action_id, self._async_judge(action_id))
+
+    def _verify_forget(self, action_id: str, *, keep_snapshot: bool = False) -> None:
+        """Drop the planned judgements (and the kept snapshot) of a record."""
+        for unsub in self._verify_timers.pop(action_id, []):
+            with contextlib.suppress(Exception):
+                unsub()
+        self._verify_wakes.pop(action_id, None)
+        if not keep_snapshot:
+            self._verify_kept.pop(action_id, None)
+            self._verify_started.pop(action_id, None)
+
+    async def _async_judge(self, action_id: str) -> None:
+        """One judgement of a record in VERIFYING; a final one ends it.
+
+        The end and its outcome (``heal_escalation.apply_outcome``) are one
+        durable write (AK7). An interrupted record (a restart) is never
+        credited and never resolved or failed: it ends needing a person or
+        escalated, both with a hold (AK5). Unknown is never a success.
+        """
+        record = self.store.get(action_id)
+        if record is None or record.state is not ActionState.VERIFYING or self.closed:
+            self._verify_forget(action_id)
+            return
+        self.counters["verify_runs"] += 1
+        safe = self.store.now()
+        started = record.verify.started_at
+        if started is None:
+            # interrupted before the call's end was written: the window
+            # starts at the first look after the restart (memory only; the
+            # model changes ``verify`` with a transition only, so the start is
+            # written with the end). Never credited: the result is unknown.
+            started = self._verify_started.setdefault(action_id, safe)
+            record = replace(record, verify=replace(record.verify, started_at=started))
+            intent = record.execution.intent_written_at
+            if intent is not None and self.clock() - intent > VERIFY_OVERDUE_S:
+                # restarts kept moving the window (review C2-D2 P3-3): the
+                # wall time since the intent bounds it; ends needing a person
+                await self._async_end(
+                    record,
+                    ActionState.MANUAL_RECOVERY_REQUIRED,
+                    "verify_overdue",
+                    None,
+                )
+                return
+        result: hv.VerifyResult | None
+        try:
+            before, after, call = self._verify_inputs(record, safe)
+
+            def judged(snap: hv.VerifySnapshot | None) -> hv.VerifyResult:
+                return hv.verify(
+                    action_id=action_id,
+                    action_type=record.action_type,
+                    params=dict(record.params),
+                    call_result=call,
+                    before=before,
+                    after=snap,
+                    started_at=started,
+                    judged_at=max(safe, started),
+                )
+
+            result = judged(after)
+            kept = self._verify_kept.get(action_id)
+            if (
+                result.reasons == ("after_snapshot_beyond_max_wait",)
+                and kept is not None
+            ):
+                # the end of the window passed between two looks: judge the
+                # last evidence taken inside it (heal_verify checks its age)
+                result = judged(kept)
+            elif after is not None and after.taken_at <= result.max_wait_until:
+                self._verify_kept[action_id] = after
+        except Exception as err:  # noqa: BLE001 - judged as overdue below
+            self.counters["verify_errors"] += 1
+            _LOGGER.warning(
+                "Self-Healing: verification failed (%s)", type(err).__name__
+            )
+            result = None
+        if result is not None and not result.final:
+            # not final yet: nothing is written (``verify`` changes only with
+            # a transition); the next look judges again
+            if safe - started <= VERIFY_OVERDUE_S:
+                self._verify_plan_end(action_id, safe, result.max_wait_until)
+                return
+            result = None
+        if result is None:
+            if safe - started <= VERIFY_OVERDUE_S:
+                return
+            await self._async_end(
+                record, ActionState.MANUAL_RECOVERY_REQUIRED, "verify_overdue", None
+            )
+            return
+        planned = hv.planned_end(
+            result,
+            from_state=ActionState.VERIFYING,
+            interrupted=record.flags.interrupted,
+        )
+        state = ActionState.MANUAL_RECOVERY_REQUIRED
+        if planned is not None and planned.state is not None:
+            state = planned.state
+        if record.flags.interrupted and state is not ActionState.ESCALATED:
+            # unclear whether the call ran: never resolved, never failed
+            state = ActionState.MANUAL_RECOVERY_REQUIRED
+        reason = f"verified_{result.verdict_key}"[:96]
+        if state is ActionState.FAILED:
+            # FAILED is no end: it is written, then escalated (no rollback
+            # mechanism exists) together with the outcome
+            failed = await self._async_failed(record, reason, result)
+            if failed is not None:
+                await self._async_escalate_failed(failed.action_id)
+            return
+        await self._async_end(record, state, reason, result)
+
+    def _verified_changes(
+        self,
+        record: RemediationAction,
+        result: hv.VerifyResult | None,
+        *,
+        credited: bool,
+    ) -> dict[str, Any]:
+        """The verification fields a final judgement writes."""
+        verify = replace(
+            record.verify,
+            final=True,
+            credited_to_action=credited,
+            judged_at=self.store.now(),
+        )
+        changes: dict[str, Any] = {}
+        if result is not None:
+            verify = replace(
+                verify,
+                attribution=result.attribution.value,
+                escalate=result.escalate,
+                verdict=result.verdict_key,
+                binding_hash=result.binding,
+            )
+            changes["verification"] = result.to_verification()
+        changes["verify"] = verify
+        return changes
+
+    async def _async_failed(
+        self, record: RemediationAction, reason: str, result: hv.VerifyResult
+    ) -> RemediationAction | None:
+        """VERIFYING -> FAILED with the verdict (durable; None: not written)."""
+        try:
+            durable = await self.store.async_apply_durable(
+                record.action_id,
+                ActionState.FAILED,
+                actor=Actor.ENGINE,
+                ts=self.clock(),
+                reason=reason,
+                changes=self._verified_changes(record, result, credited=False),
+            )
+        except (HealStoreError, HealModelError) as err:
+            self.counters["verify_end_failed"] += 1
+            _LOGGER.warning(
+                "Self-Healing: verification end not written (%s)", type(err).__name__
+            )
+            return None
+        if not durable.ok:
+            self.counters["verify_end_failed"] += 1
+            _LOGGER.warning(
+                "Self-Healing: verification end not written (%s)", durable.reason
+            )
+            return None
+        self._verify_forget(record.action_id)
+        return durable.action
+
+    async def _async_escalate_failed(self, action_id: str) -> None:
+        """FAILED -> ESCALATED with the outcome in one durable write: there
+        is no rollback mechanism (Phase 7); the router is held unless the
+        router refused the call cleanly (``hold_reason_for``)."""
+        record = self.store.get(action_id)
+        if record is None or record.state is not ActionState.FAILED or self.closed:
+            return
+        await self._async_end(record, ActionState.ESCALATED, "failed_no_rollback", None)
+
+    async def _async_end(
+        self,
+        record: RemediationAction,
+        state: ActionState,
+        reason: str,
+        result: hv.VerifyResult | None,
+    ) -> None:
+        """Write the end and its outcome in one durable write (I-2)."""
+        credited = (
+            result is not None
+            and result.credited_to_action
+            and state is ActionState.RESOLVED
+            and not record.flags.interrupted
+        )
+        if result is None and record.verify.final:
+            changes: dict[str, Any] = {}  # the verdict is already written
+        else:
+            changes = self._verified_changes(record, result, credited=credited)
+        try:
+            durable = await self.store.async_apply_durable_end(
+                record.action_id,
+                state,
+                actor=Actor.ENGINE,
+                ts=self.clock(),
+                reason=reason,
+                changes=changes,
+            )
+        except (HealStoreError, HealModelError) as err:
+            self.counters["verify_end_failed"] += 1
+            _LOGGER.warning(
+                "Self-Healing: verification end not written (%s)", type(err).__name__
+            )
+            return
+        if not durable.ok:
+            # stays in VERIFYING: judged again on the next tick
+            self.counters["verify_end_failed"] += 1
+            _LOGGER.warning(
+                "Self-Healing: verification end not written (%s)", durable.reason
+            )
+            return
+        self._verify_forget(record.action_id)
+        self.counters["verify_ended"] += 1
         self._journal_signal_unless_swept()
 
     def _call_gate(self, router_id: str) -> str | None:

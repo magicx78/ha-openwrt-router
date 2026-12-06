@@ -238,13 +238,12 @@ def test_facts_source_modules_are_loaded_at_runtime_since_c2c(module: str) -> No
     assert module in seen
 
 
-@pytest.mark.parametrize("module", ["heal_verify"])
-def test_unwired_heal_modules_are_not_loaded_at_runtime(module: str) -> None:
-    """Review of PR #91 (P3-6): the pure modules that nothing calls yet are
-    not loaded; heal_escalation is loaded."""
+def test_the_verification_is_loaded_at_runtime_since_c2_d2() -> None:
+    """Review of PR #91 (P3-6) kept pure modules nobody called unloaded;
+    C2-D2 wires heal_verify into the engine's verification."""
     seen = _runtime_modules()
     assert "heal_escalation" in seen
-    assert module not in seen
+    assert "heal_verify" in seen
 
 
 # --- item 6: size check before the store file is parsed -------------------------------

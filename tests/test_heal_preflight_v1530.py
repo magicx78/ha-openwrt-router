@@ -575,7 +575,9 @@ def test_no_concurrent_repair_for_reads_and_evaluations() -> None:
 @pytest.mark.parametrize(
     ("action", "params", "over", "status", "critical", "reason"),
     [
-        ("service.restart", DNSMASQ, {}, CS.PASS, False, "no_maintenance"),
+        # C2-D2: on the approval path maintenance blocks too (stricter than
+        # plan section 6, condition (f) of the package)
+        ("service.restart", DNSMASQ, {}, CS.PASS, True, "no_maintenance"),
         (
             "service.restart",
             DNSMASQ,
@@ -589,7 +591,7 @@ def test_no_concurrent_repair_for_reads_and_evaluations() -> None:
             DNSMASQ,
             {"ni_maintenance": True},
             CS.FAIL,
-            False,
+            True,
             "in_maintenance",
         ),
         (
@@ -1781,14 +1783,14 @@ async def test_order_27_maintenance() -> None:
     assert (
         "maintenance_window_ok" in hp.run_preflight(auto, "diag.refresh", {}).blocking
     )
-    # with a person deciding, maintenance is shown, not blocking
+    # with a person deciding, maintenance blocks too (C2-D2, condition f)
     appr = _with(
         f, "ni_maintenance", "component_windows", base=facts(run_path="approval")
     )
     c = hp.run_preflight(appr, "service.restart", DNSMASQ).check(
         "maintenance_window_ok"
     )
-    assert c.status is CS.FAIL and not c.critical and not c.blocks
+    assert c.status is CS.FAIL and c.critical and c.blocks
     # a service window of the store, wall clock or safety clock
     safe = store.now()
     store.add_maintenance(

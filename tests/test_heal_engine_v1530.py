@@ -369,7 +369,9 @@ async def test_observe_mode_records_and_never_writes(world: World) -> None:
     assert engine.store.get(record.action_id).state is S.PROPOSED
     plan = engine.plan_for(engine.store.get(record.action_id))
     assert plan.executable is False
-    assert {"no_write_path", "mode_observe", "nothing_executable"} <= set(plan.blockers)
+    # C2-D2 opened the write path: Observe alone keeps it from executing
+    assert {"mode_observe", "nothing_executable"} <= set(plan.blockers)
+    assert "no_write_path" not in plan.blockers
     # no HA service, no bus event, no router lock
     world.hass.services.async_call.assert_not_called()
     assert world.hass.fired == []
@@ -385,7 +387,8 @@ async def test_an_acting_decider_still_writes_nothing(
     world: World, outcome: hm.DecisionOutcome
 ) -> None:
     """Order test 1: even a confirmed cause and an acting decider stop at
-    PROPOSED with no executable plan (no write path in 1.53.0)."""
+    PROPOSED with no executable plan (Observe; since C2-D2 the write path
+    is open, but only the admin approval path uses it)."""
     decider = ActingDecider(outcome)
     engine = await world.start(decider=decider)
     world.open("inc-1", cause="dns_upstream", cause_status="confirmed")
@@ -396,11 +399,11 @@ async def test_an_acting_decider_still_writes_nothing(
     assert engine.counters["decision_clamped"] == 0
     [context] = decider.contexts
     assert context.evidence_sufficient is True
-    assert context.write_path_available is False
+    assert context.write_path_available is True
     assert context.effective_mode is hm.HealMode.OBSERVE
     plan = engine.plan_for(record)
     assert plan.executable is False and plan.proposal.executable is True
-    assert "no_write_path" in plan.blockers and "mode_observe" in plan.blockers
+    assert "mode_observe" in plan.blockers
     for _ in range(3):
         world.tick()
     assert engine.store.get(record.action_id).state is S.PROPOSED
@@ -408,11 +411,13 @@ async def test_an_acting_decider_still_writes_nothing(
     world.hass.services.async_call.assert_not_called()
 
 
-def test_no_write_path_and_no_router_access_in_the_modules() -> None:
-    """Order test 1, statically: no router client, no service, no entity."""
+def test_no_router_access_in_the_engine_modules() -> None:
+    """Order test 1, statically: no router client, no service, no entity.
+    Since C2-D2 the write path is open; the one router call stays in
+    ``heal_executor`` (tests/test_api_service_typed_c2.py)."""
     from custom_components.openwrt_router import heal_views
 
-    assert he.WRITE_PATH_AVAILABLE is False
+    assert he.WRITE_PATH_AVAILABLE is True
     for module in (he, heal_views):
         source = inspect.getsource(module)
         for needle in (
@@ -1051,7 +1056,7 @@ async def test_diagnostics_block_has_counts_and_no_ids(world: World) -> None:
     )
     block = _self_healing_summary(world.hass, E1)
     assert block["enabled"] is True and block["running"] is True
-    assert block["release_mode"] == "observe_only" and block["write_path"] is False
+    assert block["release_mode"] == "observe_only" and block["write_path"] is True
     assert block["this_router_held"] is True
     assert block["records_by_state"]["proposed"] == 1
     assert block["effective_modes"]["observe"] == 2

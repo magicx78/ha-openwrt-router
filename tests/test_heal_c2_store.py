@@ -883,17 +883,21 @@ def _hass() -> Any:
     return make_hass()
 
 
-# --- nothing in production uses the new write path yet --------------------------------
+# --- only the engine ends a verification (C2-D2) ---------------------------------------
 
 _PKG = (
     pathlib.Path(__file__).resolve().parents[1] / "custom_components" / "openwrt_router"
 )
 
 
-def test_nothing_in_production_calls_the_end_step_or_sets_verify() -> None:
+def test_only_the_engine_and_executor_call_the_end_step_or_set_verify() -> None:
+    """C2-D2: the engine ends a verification (``async_apply_durable_end``)
+    and the engine/executor write ``verify``; nothing else in production."""
     for path in sorted(_PKG.glob("*.py")):
         text = path.read_text(encoding="utf-8")
         if path.name in ("heal_store.py", "heal_model.py"):
+            continue
+        if path.name in ("heal_engine.py", "heal_executor.py"):
             continue
         assert "async_apply_durable_end" not in text, path.name
         assert "verify=" not in text and ".verify." not in text, path.name

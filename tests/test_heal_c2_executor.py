@@ -278,6 +278,7 @@ class Flow:
             ADMIN,
             binding_hash=record.approval.binding_hash,
             fingerprint=record.state_fingerprint,
+            config_acknowledged=True,
         )
 
     def last_reason(self, action_id: str) -> str:
@@ -292,19 +293,35 @@ def _states(record: hm.RemediationAction) -> list[str]:
     return [h.to_state.value for h in record.history]
 
 
+def _call_reason(record: hm.RemediationAction) -> str:
+    """The reason of the step out of EXECUTING (the call's result)."""
+    [step] = [h for h in record.history if h.from_state is S.EXECUTING]
+    return step.reason
+
+
 # --- the write path stays closed in this release ---------------------------------------
 
 
-async def test_the_write_path_stays_closed_in_this_release(disks: Any) -> None:
-    """No route, service, option or entry point reaches a router write.
+@pytest.fixture(params=["engine_switch", "catalog_switch"])
+def closed(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Either switch alone closes the write path (C2-D2 opened both)."""
+    if request.param == "engine_switch":
+        monkeypatch.setattr(he, "WRITE_PATH_AVAILABLE", False)
+    else:
+        monkeypatch.setattr(
+            hc, "EXECUTABLE_IN_RELEASE", frozenset({"observe.evaluate"})
+        )
 
-    The constants are those of the release; every entry point of the
-    approval path refuses before it touches a record, the guard or a router;
-    the executor refuses even a ticket the engine built.
+
+async def test_either_closed_switch_closes_the_write_path(
+    disks: Any, closed: None
+) -> None:
+    """With one switch off no entry point reaches a router write.
+
+    Every entry point of the approval path refuses before it touches a
+    record, the guard or a router; the executor refuses even a ticket the
+    engine built.
     """
-    assert he.WRITE_PATH_AVAILABLE is False
-    assert "service.restart" not in hc.EXECUTABLE_IN_RELEASE
-    assert all(not a.writes for a in map(hc.entry, hc.EXECUTABLE_IN_RELEASE))
     assert hexe.write_path_open("service.restart") is False
     flow = await _flow()
     source_id = flow.proposed()
@@ -315,7 +332,11 @@ async def test_the_write_path_stays_closed_in_this_release(disks: Any) -> None:
         results = [
             await engine.async_request_preflight(source_id, ADMIN),
             await engine.async_approve(
-                source_id, ADMIN, binding_hash="0" * 64, fingerprint="0" * 64
+                source_id,
+                ADMIN,
+                binding_hash="0" * 64,
+                fingerprint="0" * 64,
+                config_acknowledged=True,
             ),
             await engine.async_reject(source_id, ADMIN),
             await engine.async_cancel(source_id, ADMIN),
@@ -494,6 +515,7 @@ async def test_a_restart_during_the_call_makes_no_second_call(
         ADMIN,
         binding_hash=record.approval.binding_hash,
         fingerprint=record.state_fingerprint,
+        config_acknowledged=True,
     )
     await engine.async_flow_idle()
     assert again.code in ("already_approved", he.BLOCK_NO_WRITE_PATH)
@@ -580,7 +602,11 @@ async def test_the_approval_is_bound_to_what_the_admin_saw(
         (record.approval.binding_hash, "0" * 64),
     ):
         result = await flow.engine.async_approve(
-            record.action_id, ADMIN, binding_hash=binding, fingerprint=fingerprint
+            record.action_id,
+            ADMIN,
+            binding_hash=binding,
+            fingerprint=fingerprint,
+            config_acknowledged=True,
         )
         assert result.code == "binding_changed"
     add_user(flow.engine.hass, USER_ID, admin=False)
@@ -764,9 +790,11 @@ async def test_the_call_result_decides_the_next_state(
         await flow.approve(record)
         await flow.idle()
     after = flow.store.get(record.action_id)
-    assert after.state is state
+    # C2-D2: FAILED is no end; with no rollback the engine escalates at once
+    assert after.state is (S.ESCALATED if state is S.FAILED else state)
+    assert _states(after)[-1 - (state is S.FAILED)] == state.value
     assert after.execution.call_result is result
-    assert flow.last_reason(record.action_id).startswith(reason)
+    assert _call_reason(after).startswith(reason)
     assert len(flow.writes()) <= 1  # never a retry
 
 
@@ -1028,9 +1056,10 @@ async def test_observe_or_a_hold_during_the_durable_step_stops_the_call(
         await flow.idle()
     after = store.get(record.action_id)
     assert flow.writes() == []
-    assert after.state is S.FAILED
+    assert after.state is S.ESCALATED  # C2-D2: FAILED, then escalated
     assert after.execution.call_result is hm.CallResult.REJECTED
-    assert flow.last_reason(record.action_id) == "call_rejected_mode_changed"
+    assert _call_reason(after) == "call_rejected_mode_changed"
+    assert flow.last_reason(record.action_id) == "failed_no_rollback"
 
 
 async def test_a_repeated_approval_tells_nothing_to_a_non_admin(
@@ -1083,4 +1112,4 @@ async def test_a_gate_that_fails_never_lets_the_call_through(
     await flow.approve(record)
     await flow.idle()
     assert flow.writes() == []
-    assert flow.last_reason(record.action_id) == "call_rejected_gate_failed"
+    assert _call_reason(flow.store.get(record.action_id)) == "call_rejected_gate_failed"

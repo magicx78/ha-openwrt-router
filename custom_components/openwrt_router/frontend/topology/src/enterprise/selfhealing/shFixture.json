@@ -476,7 +476,7 @@
    ],
    "status": "module_disabled",
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -577,7 +577,7 @@
    ],
    "status": "on",
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -586,7 +586,7 @@
    "generated_at": 1790000000.0,
    "plans": [],
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -875,7 +875,7 @@
    ],
    "status": "on",
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -887,7 +887,6 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
-      "no_write_path",
       "mode_observe",
       "router_held",
       "fleet_paused",
@@ -1161,7 +1160,7 @@
     }
    ],
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -1259,7 +1258,7 @@
    ],
    "status": "on",
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -1271,7 +1270,6 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
-      "no_write_path",
       "mode_observe",
       "nothing_executable"
      ],
@@ -1373,7 +1371,7 @@
         "allowlisted": false,
         "effective_mode": "observe",
         "executable_now": false,
-        "in_release": false,
+        "in_release": true,
         "permission": "recommend",
         "reasons": [
          "observe_mode"
@@ -1730,7 +1728,7 @@
     }
    ],
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -1742,7 +1740,6 @@
      "action_id": "rem_00000000000000000000000000000001",
      "action_type": "observe.evaluate",
      "blockers": [
-      "no_write_path",
       "not_in_planning",
       "mode_observe",
       "nothing_executable"
@@ -2015,7 +2012,7 @@
     }
    ],
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -2027,7 +2024,6 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
-      "no_write_path",
       "mode_observe",
       "nothing_executable"
      ],
@@ -2299,7 +2295,7 @@
     }
    ],
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -2311,7 +2307,6 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
-      "no_write_path",
       "mode_observe",
       "nothing_executable"
      ],
@@ -2583,7 +2578,7 @@
     }
    ],
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -2612,7 +2607,7 @@
     "routers": {}
    },
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },
@@ -2669,7 +2664,7 @@
    "release_mode": "observe_only",
    "status": "on",
    "v": 1,
-   "write_path": false
+   "write_path": true
   },
   "status": 200
  },

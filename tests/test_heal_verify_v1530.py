@@ -771,11 +771,12 @@ def test_a_read_only_action_is_never_credited(action: str, call: Any) -> None:
     assert r.credited_to_action is False
 
 
-def test_in_release_1_53_nothing_can_be_credited() -> None:
-    """1.53.0 runs only ``observe.evaluate`` (no router call): whatever the
-    call result, a clearing is "cleared by itself"."""
-    assert hc.EXECUTABLE_IN_RELEASE == frozenset({"observe.evaluate"})
-    for action in hc.EXECUTABLE_IN_RELEASE:
+def test_the_read_only_action_of_the_release_is_never_credited() -> None:
+    """``observe.evaluate`` (no router call): whatever the call result, a
+    clearing is "cleared by itself". C2-D2 adds ``service.restart``, the
+    only writing action, judged by the write rules."""
+    assert hc.EXECUTABLE_IN_RELEASE == frozenset({"observe.evaluate", "service.restart"})
+    for action in ("observe.evaluate",):
         for call in (None, CallResult.OK, CallResult.REJECTED, CallResult.INCONCLUSIVE):
             r = run(action, call=call)
             assert (r.result, r.verdict_key, r.credited_to_action) == (

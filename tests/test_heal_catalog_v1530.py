@@ -169,12 +169,19 @@ def test_service_restart_is_the_only_write_meant_for_the_first_write_release() -
     assert hc.CATALOG["service.restart"].base_risk > hm.AUTO_HEAL_MAX_RISK
 
 
-def test_release_1_53_0_executes_nothing_that_calls_a_router() -> None:
+def test_the_only_executable_write_is_the_service_restart() -> None:
+    """C2-D2: besides the read-only evaluation only ``service.restart`` is
+    executable (the executor narrows it to dnsmasq), and it needs approval."""
+    assert hc.EXECUTABLE_IN_RELEASE == frozenset({"observe.evaluate", "service.restart"})
     for action_type in hc.EXECUTABLE_IN_RELEASE:
         entry = hc.CATALOG[action_type]
-        assert entry.router_call is None
-        assert entry.base_risk is hm.RiskClass.READ_ONLY
-        assert not entry.writes
+        if action_type == "observe.evaluate":
+            assert entry.router_call is None
+            assert entry.base_risk is hm.RiskClass.READ_ONLY
+            assert not entry.writes
+        else:
+            assert entry.writes
+            assert entry.base_risk > hm.AUTO_HEAL_MAX_RISK
 
 
 def test_the_catalog_cannot_be_changed_at_run_time() -> None:
