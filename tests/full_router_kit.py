@@ -26,6 +26,13 @@ Added on top: one associated Wi-Fi client, the procd service and init
 lists, and the stock ``uci get dhcp`` (a ``lan`` pool, ``wan`` ignored) so
 device trackers, service switches and DHCP pool sensors exist. Every call
 is answered over ubus; SSH raises, so a poll that falls back fails the test.
+
+Self-healing C2-A (write path, never called by a poll): procd's ``rc init``
+answers like on a router whose root login holds rpcd's default ``write
+'*'`` (status 0 for an installed init script, 4 for a missing one, 2 without
+name/action), and ``session access`` answers ``{"access": bool}`` from
+:data:`SESSION_ACCESS`. :data:`RPC_FAULTS` turns one object/method into a
+transport fault (timeout, dropped connection) or a JSON-RPC error.
 """
 
 from __future__ import annotations
@@ -35,6 +42,7 @@ from collections.abc import Callable
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import aiohttp
 import test_poll_no_ssh as poll_model
 import test_wifi_switch_ids_v1492 as wifi_model
 from test_traffic_wan_device import CUDY_DUMP, _wan_device
@@ -57,6 +65,19 @@ RC_LIST = {
     "dropbear": {"start": 19, "stop": 50, "enabled": True},
     "firewall": {"start": 19, "enabled": True},
 }
+# Init scripts present under /etc/init.d for ``rc init`` (procd answers
+# NOT_FOUND for any other name). odhcpd is absent, as on a dnsmasq-only
+# router; the poll's RC_LIST above is not changed.
+INIT_SCRIPTS = frozenset(RC_LIST)
+RC_INIT_ACTIONS = frozenset(("start", "stop", "restart", "reload", "enable", "disable"))
+# ``session access`` answers per "<object>/<function>" in scope "ubus";
+# anything not listed is denied (rpcd answers false, never an error).
+SESSION_ACCESS: dict[str, bool] = {"rc/init": True, "rc/list": True}
+# (object, method) -> "timeout" | "disconnect" | "connect" | int (JSON-RPC
+# error code) | ("status", n) (a fixed ubus status). Empty by default.
+RPC_FAULTS: dict[tuple[str, str], Any] = {}
+UBUS_INVALID_ARGUMENT = 2
+
 # /etc/config/dhcp as shipped (named sections, wan pool ignored).
 DHCP_UCI = {
     "lan": {
@@ -156,6 +177,20 @@ def answer(
         return [0, SERVICE_LIST]
     if (obj, method) == ("rc", "list"):
         return [0, RC_LIST]
+    if (obj, method) == ("rc", "init"):
+        name, action = args.get("name"), args.get("action")
+        if not isinstance(name, str) or not isinstance(action, str):
+            return [UBUS_INVALID_ARGUMENT]
+        if name not in INIT_SCRIPTS:
+            return [poll_model.UBUS_NOT_FOUND]
+        if action not in RC_INIT_ACTIONS:
+            return [UBUS_INVALID_ARGUMENT]
+        return [0]
+    if (obj, method) == ("session", "access"):
+        if args.get("scope") != "ubus":
+            return [0, {"access": False}]
+        key = f"{args.get('object')}/{args.get('function')}"
+        return [0, {"access": SESSION_ACCESS.get(key, False)}]
     if (obj, method) == ("network.interface", "dump"):
         return [0, CUDY_DUMP]
     handler = poll_model.RESPONSES.get((obj, method))
@@ -176,16 +211,31 @@ def session(
         args = params[3] if len(params) > 3 and isinstance(params[3], dict) else {}
         if calls is not None:
             calls.append((obj, method, dict(args)))
+        fault = RPC_FAULTS.get((obj, method))
+        cm = AsyncMock()
+        if fault == "timeout":
+            cm.__aenter__ = AsyncMock(side_effect=TimeoutError())
+            return cm
+        if fault == "disconnect":
+            cm.__aenter__ = AsyncMock(side_effect=aiohttp.ServerDisconnectedError())
+            return cm
+        if fault == "connect":
+            cm.__aenter__ = AsyncMock(
+                side_effect=aiohttp.ClientConnectorError(
+                    MagicMock(), OSError("connection refused")
+                )
+            )
+            return cm
+        envelope: dict[str, Any] = {"jsonrpc": "2.0", "id": (json or {}).get("id", 1)}
+        if isinstance(fault, int):
+            envelope["error"] = {"code": fault, "message": "Access denied"}
+        elif isinstance(fault, tuple):
+            envelope["result"] = [fault[1]]
+        else:
+            envelope["result"] = answer(obj, method, args, iwinfo_flat=iwinfo_flat)
         resp = AsyncMock()
         resp.status = 200
-        resp.json = AsyncMock(
-            return_value={
-                "jsonrpc": "2.0",
-                "id": (json or {}).get("id", 1),
-                "result": answer(obj, method, args, iwinfo_flat=iwinfo_flat),
-            }
-        )
-        cm = AsyncMock()
+        resp.json = AsyncMock(return_value=envelope)
         cm.__aenter__ = AsyncMock(return_value=resp)
         cm.__aexit__ = AsyncMock(return_value=False)
         return cm
