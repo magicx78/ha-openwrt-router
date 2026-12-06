@@ -607,6 +607,23 @@ async def test_a_failing_gate_drops_the_kept_facts(env: Env) -> None:
     assert engine.plan_for(record).to_dict()["preflight"]["verdict"] == "blocked"
 
 
+@pytest.mark.usefixtures("quiet_security", "measured")
+async def test_an_error_after_the_gate_drops_the_kept_facts(env: Env) -> None:
+    """Review follow-up of P3-1: an error while building the proposal after
+    the gate (here the planned changes) drops the kept facts too."""
+    engine = await start(env, Diagnosed(env.world.hass))
+    env.dnsmasq_down()
+    record = env.open_dns()
+    with patch.object(he, "_explanation", MagicMock(side_effect=RuntimeError("x"))):
+        before = engine.counters["decider_failed"]
+        body = engine.plan_for(record).to_dict()
+        assert engine.counters["decider_failed"] == before + 1
+    assert provider_of(engine).last_for(record.action_id) is None
+    pre = body["preflight"]
+    assert pre["verdict"] == "unknown" and pre["reason"] == "facts_failed"
+    assert body["executable"] is False
+
+
 class Invalid(he.MemoryFactsProvider):
     """Collects (and keeps), then hands back something that is no HealFacts."""
 

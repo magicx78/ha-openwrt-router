@@ -797,11 +797,17 @@ class PolicyDecider:
             playbook_version=None,
         )
         try:
-            inp = self.decision_input(context, own)
-            verdict = self._gate(inp, context)
+            return self._propose(context, facts, own)
         except Exception:
             self._forget()  # the engine falls back; these facts were not used
             raise
+
+    def _propose(
+        self, context: DecisionContext, facts: HealFacts, own: HealFacts
+    ) -> Proposal:
+        """The body of :meth:`propose`; any error in it drops the snapshot."""
+        inp = self.decision_input(context, own)
+        verdict = self._gate(inp, context)
         explanation = _explanation(verdict, inp)
         if facts.candidate_action is not None:
             explanation["candidate"] = self._candidate(context, facts)
