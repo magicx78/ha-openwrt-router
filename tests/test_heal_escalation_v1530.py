@@ -101,8 +101,12 @@ ENDS = (
 def ended(end: str, **kw: Any) -> hm.RemediationAction:
     """A record that reached EXECUTING and ended as ``end``."""
     a = _executing(**kw)
-    if end == "rejected":
+    if end in ("rejected", "not_sent"):
+        # a sent call the router refused carries its call times; one that
+        # was never sent has none (C2-E, P3-2)
         ex = dataclasses.replace(a.execution, call_result=hm.CallResult.REJECTED)
+        if end == "rejected":
+            ex = dataclasses.replace(ex, call_started_at=T0, call_finished_at=T0)
         a = hm.transition(
             a, S.FAILED, actor=E, ts=T0, reason="s", changes={"execution": ex}
         )
@@ -224,6 +228,8 @@ def test_worst_phase() -> None:
         ("escalated", EV.ESCALATED, True, False),
         ("failed_escalated", EV.ESCALATED, True, False),
         ("rejected", EV.REJECTED, True, False),
+        # C2-E, P3-2: a call that never left HA is no failure for the breaker
+        ("not_sent", EV.REJECTED, False, False),
         ("rolled_back", EV.ROLLED_BACK, True, False),
         ("interrupted_resolved", EV.UNKNOWN, True, False),
     ],
