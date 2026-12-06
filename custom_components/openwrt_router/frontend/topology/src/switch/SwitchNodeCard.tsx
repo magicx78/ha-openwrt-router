@@ -36,6 +36,8 @@ import {
   speedShort,
   switchConflictTexts,
   uplinkSummary,
+  portExtras,
+  UPLINK_UNKNOWN,
   type LedState,
 } from './switchModel';
 import { TlSg3424Face } from '../devices/TlSg3424Face';
@@ -100,10 +102,7 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
   const describe = (ifIndex: number): string | null => {
     const p = ports.find(x => x.ifIndex === ifIndex);
     if (!p) return null;
-    const m = marks.get(ifIndex);
-    const extras: string[] = [];
-    if (m?.gateway) extras.push('Richtung Gateway');
-    if (m && m.conflicts.length > 0) extras.push(`${m.conflicts.length} Widerspruch`);
+    const extras = portExtras(p, marks.get(ifIndex));
     // entered routers only: measured ones are named by the MAC table part
     const entered = p.routers.filter(r => r !== gatewayId);
     return portSummary({ ...p, routers: entered }, ledState(p, sw.reachable), routerName, extras);
@@ -113,6 +112,7 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
     ? [...new Set((marks.get(selected)?.conflicts ?? []).map(conflictText))]
     : [];
   const meta = [sw.model, sw.host].filter(Boolean).join(' · ');
+  const uplinkText = uplinkSummary(sw);
   const device = isTlSg3424(sw.model);
   // The switch reports no CPU/memory over SNMP (firmware 2013): its own load
   // figure is the throughput summed over all ports, from its counters.
@@ -144,8 +144,8 @@ function ManagedSwitchCard({ sw, gatewayId, accessPoints, routerName, dimmed, on
         </span>
       </div>
 
-      <div className={`switch-card__uplink${sw.uplink ? '' : ' switch-card__uplink--unknown'}`}>
-        {uplinkSummary(sw)}
+      <div className={`switch-card__uplink${uplinkText === UPLINK_UNKNOWN ? ' switch-card__uplink--unknown' : ''}`}>
+        {uplinkText}
       </div>
 
       {ports.length === 0 ? (

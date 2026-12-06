@@ -106,8 +106,12 @@ function portText(r: TopoRate): string {
 
 export interface Row { label: string; value: string }
 
-/** Rows of the detail panel for one router. */
-export function routerTrafficRows(t: RouterTraffic | undefined): Row[] {
+/**
+ * Rows of the detail panel for one router. `keepPort` drops port rows that
+ * are no socket (lo, phy0-ap0 …; routercard/trafficJacks.ts); without it
+ * every measured port is listed.
+ */
+export function routerTrafficRows(t: RouterTraffic | undefined, keepPort?: (name: string) => boolean): Row[] {
   if (!t) return [];
   if (t.state !== 'available') return [{ label: 'Traffic', value: `${DASH} ${reason(t.reason)}` }];
   const rows: Row[] = [];
@@ -116,7 +120,10 @@ export function routerTrafficRows(t: RouterTraffic | undefined): Row[] {
     value: t.wan ? `${rateText(t.wan)}${t.wan.coverage ? ` (Abdeckung ${COVERAGE[t.wan.coverage] ?? t.wan.coverage})` : ''}`
       : t.wanPoints > 1 ? `${t.wanPoints} WAN-Messpunkte (siehe Traffic Analytics)` : `${DASH} kein WAN-Messpunkt`,
   });
-  for (const [name, r] of Object.entries(t.ports)) rows.push({ label: name.toUpperCase(), value: portText(r) });
+  for (const [name, r] of Object.entries(t.ports)) {
+    if (keepPort && !keepPort(name)) continue;
+    rows.push({ label: name.toUpperCase(), value: portText(r) });
+  }
   return rows;
 }
 

@@ -1136,10 +1136,11 @@
   }
   .topo-sidebar .sidebar-toggle { display: none; }
   .topo-sidebar .sidebar-nav { flex-direction: row; padding: 0; gap: 0; overflow-x: auto; }
-  /* Shrinks to fit: ten tabs (with Diagnose) at 40 px each needed 400 px
-     and pushed "Einst." half off a 375 px screen. 32 px still fits eleven
-     tabs on a 360 px phone; beyond that the bar scrolls as before. */
-  .topo-sidebar .sidebar-item { flex: 1 1 0; min-width: 32px; width: auto; height: 100%; padding: 0; justify-content: center; }
+  /* Shares the width, but never below a 44 px touch target (1.59.2: at
+     32 px the ten tabs were 38 px wide on a 375 px phone). Ten tabs need
+     440 px: on narrower phones the bar scrolls sideways and the scroll
+     shadows (below) show that more tabs follow. */
+  .topo-sidebar .sidebar-item { flex: 1 1 0; min-width: 44px; width: auto; height: 100%; padding: 0; justify-content: center; }
   .topo-sidebar .sidebar-item__label, .topo-sidebar .sidebar-badge { display: none; }
   .topo-layout   { gap: 14px; padding: 14px 8px 28px; }
   .topo-row--aps { gap: 8px; }
@@ -4508,6 +4509,7 @@ button.diag-table__row:hover { background: var(--surface-hover); }
   -webkit-user-select: none;
 }
 .is-moving .rc-head, .is-moving-node .rc-head { cursor: grabbing; }
+.rc-head:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 .rc-icon {
   width: 42px;
   height: 42px;
@@ -4838,3 +4840,7 @@ button.diag-table__row:hover { background: var(--surface-hover); }
 .topo-layout :is(.topo-row, .topo-col-gateway, .topo-col-ap, .topo-col-switch, .topo-switch-anchor, .topo-groups) {
   pointer-events: none;
 }
+
+/* Search (1.59.2): while a search runs, the clients left on the cards are
+   the hits; a ring marks them so they stand out from the router cards. */
+.client-dot.client-dot--hit { outline: 2px solid var(--acid); outline-offset: 2px; }

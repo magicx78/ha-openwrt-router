@@ -398,10 +398,19 @@ export function provenanceText(provenance: SwitchProvenance, configuredMatches?:
 
 const portUpper = (name: string): string => name.toUpperCase();
 
+export const UPLINK_UNKNOWN = 'Anschluss unbekannt';
+
 /** One line under the switch name: where it hangs and how that is known. */
 export function uplinkSummary(sw: SwitchNode): string {
   const u = sw.uplink;
-  if (!u || !u.gatewayPort) return 'Anschluss unbekannt';
+  if (!u || !u.gatewayPort) {
+    // 1.59.2: the MAC table may know the uplink port even when the
+    // gateway's own port is unknown; then say that instead of "unknown".
+    const up = (sw.ports ?? []).find(p => p.uplink === true || (u?.switchPort != null && p.ifIndex === u.switchPort));
+    if (!up) return UPLINK_UNKNOWN;
+    const how = up.uplink === true || u?.switchPortProvenance === 'observed' ? ' (gemessen)' : '';
+    return `Uplink an Switch-Port ${portNumber(up)}${how} · Gateway-Port unbekannt`;
+  }
   const parts = [`hinter ${portUpper(u.gatewayPort)}`, PROVENANCE_TEXT[u.provenance]];
   if (u.switchPort != null) {
     // 1.57.0: a switch port taken from the MAC table says so.
@@ -548,6 +557,18 @@ export function portMarks(sw: SwitchNode, gatewayId: string, aps: readonly PortM
   add(sw.uplink?.switchPort, sw.uplink?.conflict);
   for (const ap of aps) if (ap.uplinkTo === sw.id) add(ap.switchPort, ap.uplinkConflict);
   return marks;
+}
+
+/**
+ * Extra words of one port in its tooltip: "Richtung Gateway" and the
+ * conflict count. "Richtung Gateway" is left out when the MAC table part
+ * already says "Uplink (Richtung Gateway)" (it stood there twice).
+ */
+export function portExtras(port: SwitchPort, mark: PortMarks | undefined): string[] {
+  const extras: string[] = [];
+  if (mark?.gateway && port.uplink !== true) extras.push('Richtung Gateway');
+  if (mark && mark.conflicts.length > 0) extras.push(`${mark.conflicts.length} Widerspruch`);
+  return extras;
 }
 
 /** All conflict texts that belong to the switch (its uplink and its AP lines), de-duplicated. */

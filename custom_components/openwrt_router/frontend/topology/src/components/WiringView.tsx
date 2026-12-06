@@ -32,6 +32,7 @@ interface WiringRow {
   statusLabel: string;
   detail?: string;
   isUnconfigured?: boolean;  // target uses default OpenWrt hostname (likely fresh device)
+  undirected?: boolean;      // measured link, direction unknown: no source/target
 }
 
 function formatSpeed(mbps: number | null | undefined): string {
@@ -183,6 +184,19 @@ export function WiringView({ data, onSelectAP }: Props) {
           isUnconfigured: targetIsDefault,
         };
       })
+      .concat((data.unknownDirectionLinks ?? []).map((l): WiringRow => ({
+        key: `undirected-${l.id}`,
+        fromName: nameById.get(l.a) ?? l.a,
+        fromPort: shortPort(l.aPort),
+        toName: nameById.get(l.b) ?? l.b,
+        toPort: shortPort(l.bPort),
+        medium: l.wireless ? 'wifi' : 'wired',
+        vlans: l.vlanTags ?? [],
+        speedLabel: '',
+        statusLabel: 'Richtung unbekannt',
+        detail: 'Verbindung gemessen (LLDP), Richtung nicht belegt',
+        undirected: true,
+      })))
       .sort((a, b) => {
         // Wired first, then wifi, then mesh; within each, source-port order
         const mediumRank = (m: WiringRow['medium']) => (m === 'wired' ? 0 : m === 'wifi' ? 1 : 2);
@@ -230,7 +244,7 @@ export function WiringView({ data, onSelectAP }: Props) {
             >
               <div className="wiring-cell wiring-cell--src">{r.fromName}</div>
               <div className="wiring-cell wiring-cell--port">{r.fromPort}</div>
-              <div className="wiring-cell wiring-cell--arrow">→</div>
+              <div className="wiring-cell wiring-cell--arrow">{r.undirected ? '↔' : '→'}</div>
               <div className="wiring-cell wiring-cell--dst">{r.toName}</div>
               <div className="wiring-cell wiring-cell--port">{r.toPort}</div>
               <div className={`wiring-cell wiring-cell--medium wiring-medium--${r.medium}`}>

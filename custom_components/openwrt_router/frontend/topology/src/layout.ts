@@ -337,3 +337,29 @@ export function signalQuality(dbm: number): 'excellent' | 'good' | 'fair' | 'poo
   if (dbm >= -75) return 'fair';
   return 'poor';
 }
+
+/** German word for a signal quality (detail panel, client tooltip). */
+export const SIGNAL_QUALITY_TEXT: Record<ReturnType<typeof signalQuality>, string> = {
+  excellent: 'sehr gut',
+  good: 'gut',
+  fair: 'mäßig',
+  poor: 'schlecht',
+};
+
+export function signalQualityText(dbm: number): string {
+  return SIGNAL_QUALITY_TEXT[signalQuality(dbm)];
+}
+
+// ── Zoom onto one card ("Topologie" button, double click) ─────────────────
+
+/**
+ * Zoom for bringing one card into view: 2× at most, but the card (its width
+ * at zoom 1, `nodeWidth`) keeps a margin of `pad` px on each side of the
+ * view. On a phone this is about 1×: at 2× a 359 px card was 718 px wide
+ * and half of it lay outside the screen.
+ */
+export function nodeZoomTarget(nodeWidth: number, viewWidth: number, minZoom = 0.25, maxZoom = 2, pad = 8): number {
+  if (!(nodeWidth > 0) || !(viewWidth > 0)) return 1;
+  const fit = (viewWidth - 2 * pad) / nodeWidth;
+  return Math.max(minZoom, Math.min(maxZoom, fit));
+}

@@ -107,8 +107,9 @@ test('css: detail value rules hit direct children only', () => {
   assert.match(CSS, /\.detail-row > span:last-child/);
 });
 
-test('css: phone tab bar items shrink to fit', () => {
-  assert.match(CSS, /\.topo-sidebar \.sidebar-item \{ flex: 1 1 0; min-width: 32px;/);
+test('css: phone tab bar items share the width, never below a 44 px touch target', () => {
+  assert.match(CSS, /\.topo-sidebar \.sidebar-item \{ flex: 1 1 0; min-width: 44px;/);
+  assert.match(CSS, /\.topo-sidebar \.sidebar-nav \{[^}]*overflow-x: auto/);
 });
 
 test('css: phone device rows wrap (scoped so the later base rules do not win)', () => {

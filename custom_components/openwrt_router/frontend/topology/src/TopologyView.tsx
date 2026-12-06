@@ -13,7 +13,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { TopologyData, FilterType, AccessPoint, Client, Gateway, EdgeLayout, PortStat } from './types';
 import { useAlerts } from './useAlerts';
 import { useGhostDevices, formatLastSeen } from './useGhostDevices';
-import { computeEdgesFromBounds, computeHoverContext, NodeBounds, portAnchorKey } from './layout';
+import { computeEdgesFromBounds, computeHoverContext, NodeBounds, nodeZoomTarget, portAnchorKey } from './layout';
+import { apHiddenByFilter } from './utils/topologyFilter';
 import {
   Offsets, dragTo, hasOffsets, keyStep, loadMotionOff, loadOffsets, offsetsKey, passedThreshold,
   saveMotionOff, saveOffsets, withOffset,
@@ -326,14 +327,15 @@ export function TopologyView({ data, intel }: Props) {
     const sc = scrollRef.current;
     if (!el || !sc) return;
 
-    if (zoomRef.current >= 1.75) {
+    const er = el.getBoundingClientRect();
+    const sr = sc.getBoundingClientRect();
+    // 2× at most, but never wider than the view (a phone card was 718 px at 2×)
+    const TARGET = nodeZoomTarget(er.width / zoomRef.current, sr.width, MIN_ZOOM);
+    if (TARGET > 1.05 && zoomRef.current >= TARGET - 0.05) {
       setZoomFlying(true);
       setZoom(1.0);
       setPan({ x: 0, y: 0 });
     } else {
-      const er = el.getBoundingClientRect();
-      const sr = sc.getBoundingClientRect();
-      const TARGET = 2.0;
       const logX = (er.left + er.width  / 2 - sr.left - panRef.current.x) / zoomRef.current;
       const logY = (er.top  + er.height / 2 - sr.top  - panRef.current.y) / zoomRef.current;
       setZoomFlying(true);
@@ -550,11 +552,7 @@ export function TopologyView({ data, intel }: Props) {
   useEffect(() => {
     const currentlyHidden = new Set(
       data.accessPoints
-        .filter(ap => {
-          const apC = clientsForAP(ap.id);
-          return filter === 'clients' ||
-            (filter === 'warnings' && ap.status === 'online' && apC.length === 0);
-        })
+        .filter(ap => apHiddenByFilter(filter, ap, clientsForAP(ap.id).length))
         .map(ap => ap.id),
     );
     const newlyHidden = new Set<string>();
@@ -848,6 +846,7 @@ export function TopologyView({ data, intel }: Props) {
                       dimmed={hoverCtx.dimmedNodes.has(data.gateway.id)}
                       onSelectClient={selectClient}
                       vlanMode={vlanMode}
+                      searchHits={searchQuery.trim() !== ''}
                     />
                   )}
                 </div>
@@ -878,9 +877,7 @@ export function TopologyView({ data, intel }: Props) {
               {(() => {
                 const renderAPCol = (ap: AccessPoint) => {
                   const apClients = clientsForAP(ap.id);
-                  const isHidden =
-                    filter === 'clients' ||
-                    (filter === 'warnings' && ap.status === 'online' && apClients.length === 0);
+                  const isHidden = apHiddenByFilter(filter, ap, apClients.length);
                   const isExiting = exitingApIds.has(ap.id);
                   if (isHidden && !isExiting) return null;
                   return (
@@ -916,6 +913,7 @@ export function TopologyView({ data, intel }: Props) {
                           dimmed={hoverCtx.dimmedNodes.has(ap.id)}
                           onSelectClient={selectClient}
                           vlanMode={vlanMode}
+                          searchHits={searchQuery.trim() !== ''}
                         />
                       )}
                     </div>

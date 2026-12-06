@@ -275,9 +275,51 @@ def _has_wan_carrier(data: OpenWrtCoordinatorData) -> bool:
     """
     for port in getattr(data, "port_stats", None) or []:
         name = (port.get("name") or "").lower()
-        if name.startswith("wan") and port.get("up") is True:
+        if name.startswith("wan") and _port_has_link(port):
             return True
     return False
+
+
+def _port_has_link(port: dict[str, Any]) -> bool:
+    """Return True if a port_stats entry has a physical link.
+
+    netifd keeps an unplugged DSA port ``up`` (it is a bridge member), so
+    ``up`` alone lights every empty socket. ``carrier`` is the link itself;
+    only data without it (older api / SSH fallback) falls back to ``up``.
+    """
+    carrier = port.get("carrier")
+    if isinstance(carrier, bool):
+        return carrier
+    return port.get("up") is True
+
+
+def _ap_uplink_port(data: OpenWrtCoordinatorData) -> str | None:
+    """Name of the socket an AP reaches its upstream router through.
+
+    OpenWrt wires a downstream router through ``wan``; a device without a
+    WAN port (repeater, one-socket AP) has none, and an edge must never name
+    a port the device does not have. Unknown port data keeps the legacy
+    ``wan`` so old snapshots render unchanged; a single socket is that one.
+    """
+    ports = [p for p in getattr(data, "port_stats", None) or [] if isinstance(p, dict)]
+    if not ports:
+        return "wan"
+    wans = [p for p in ports if str(p.get("name") or "").lower().startswith("wan")]
+    linked_wan = next((p for p in wans if _port_has_link(p)), None)
+    if linked_wan is not None:
+        return str(linked_wan.get("name"))
+    # a socket with link (jack True, or unknown: no Wi-Fi/tunnel name rule
+    # here, so only ports the api marked as sockets or left undecided)
+    linked = [
+        str(p.get("name") or "")
+        for p in ports
+        if p.get("jack") is not False and _port_has_link(p)
+    ]
+    if len(linked) == 1:
+        return linked[0]
+    if wans and not linked:
+        return str(wans[0].get("name"))  # WAN known, link state not reported
+    return None
 
 
 # Interface-name prefixes that identify a wireless netdev on OpenWrt. lldpd
@@ -328,6 +370,22 @@ def _is_wired_uplink_edge(edge: dict[str, Any]) -> bool:
 def _normalize_lldp_port(iface: str) -> str:
     """Reduce an LLDP local interface to a physical port name (strip VLAN)."""
     return (iface or "").split(".")[0].strip().lower()
+
+
+def _lldp_peer_port(neigh: dict[str, Any]) -> str:
+    """The peer's port as named on the peer, from one LLDP neighbor entry.
+
+    lldpd on OpenWrt may send the port's MAC as port ID (``ifname`` subtype
+    not configured); the port description then carries the interface name.
+    A MAC is never used as a port name.
+    """
+    port_id = str(neigh.get(LLDP_KEY_PORT_ID) or "")
+    descr = str(neigh.get(LLDP_KEY_PORT_DESCR) or "")
+    if port_id and not _mac_norm(port_id):
+        return port_id
+    if descr and not _mac_norm(descr):
+        return _normalize_lldp_port(descr)
+    return ""
 
 
 def _lldp_neighbor_sort_key(neigh: dict[str, Any]) -> tuple[str, ...]:
@@ -503,6 +561,41 @@ def _lldp_wan_side(a_iface: str, b_iface: str) -> int | None:
     return None
 
 
+def _lldp_upstream_by_wan_link(
+    rid_a: str,
+    rid_b: str,
+    router_data: list[tuple[str, str, OpenWrtCoordinatorData]],
+    a_iface: str,
+    b_iface: str,
+) -> int | None:
+    """Return which side (0 = a, 1 = b) is upstream on a LAN-to-LAN link.
+
+    A router whose own WAN port has a link reaches its parent through it, so
+    a link it sees on one of its LAN ports leads downstream. Decides only when
+    exactly one side is such a router (a repeater without WAN port, linked
+    lan1 to an AP's lan2, hangs below that AP).
+    """
+    by_rid = {rid: data for rid, _hip, data in router_data}
+
+    def _feeds_down(rid: str, iface: str) -> bool:
+        data = by_rid.get(rid)
+        name = _normalize_lldp_port(iface)
+        return (
+            data is not None
+            and bool(name)
+            and not name.startswith("wan")
+            and not _lldp_link_is_wireless(name)
+            and _has_wan_carrier(data)
+        )
+
+    a_up, b_up = _feeds_down(rid_a, a_iface), _feeds_down(rid_b, b_iface)
+    if a_up and not b_up:
+        return 0
+    if b_up and not a_up:
+        return 1
+    return None
+
+
 def _orient_lldp_pair(
     rid_a: str,
     rid_b: str,
@@ -547,6 +640,11 @@ def _orient_lldp_pair(
         return rid_b, rid_a, True  # a is wired through its WAN port → downstream
     if wan_side == 1:
         return rid_a, rid_b, True
+    upstream = _lldp_upstream_by_wan_link(rid_a, rid_b, router_data, a_iface, b_iface)
+    if upstream == 0:
+        return rid_a, rid_b, True
+    if upstream == 1:
+        return rid_b, rid_a, True
     return ((rid_a, rid_b) if rid_a <= rid_b else (rid_b, rid_a)) + (False,)
 
 
@@ -617,6 +715,7 @@ def _detect_lldp_edges(
                     neigh.get(LLDP_KEY_LOCAL_INTERFACE, "")
                 ),
                 "neighbor_port_id": neigh.get(LLDP_KEY_PORT_ID, ""),
+                "neighbor_port": _lldp_peer_port(neigh),
                 "neighbor_port_descr": neigh.get(LLDP_KEY_PORT_DESCR, ""),
                 "neighbor_chassis_id": neigh.get(LLDP_KEY_CHASSIS_ID, ""),
                 "neighbor_name": neigh.get(LLDP_KEY_CHASSIS_NAME)
@@ -646,12 +745,8 @@ def _detect_lldp_edges(
 
         # Each side's own local interface on the link; when only one side
         # reported, the observer's view of the peer port stands in.
-        a_iface = (
-            fwd.get("local_interface") or (rev or {}).get("neighbor_port_id") or ""
-        )
-        b_iface = (
-            (rev or {}).get("local_interface") or fwd.get("neighbor_port_id") or ""
-        )
+        a_iface = fwd.get("local_interface") or (rev or {}).get("neighbor_port") or ""
+        b_iface = (rev or {}).get("local_interface") or fwd.get("neighbor_port") or ""
         from_rid, to_rid, anchored = _orient_lldp_pair(
             a_rid, b_rid, router_data, depths, a_iface, b_iface, roles
         )
@@ -661,15 +756,20 @@ def _detect_lldp_edges(
         else:
             from_obs, to_obs = rev, fwd
 
-        from_port = (from_obs or {}).get("local_port") or ""
-        from_iface = (from_obs or {}).get("local_interface") or ""
-        # Prefer the peer's OWN self-report for the to-side port; otherwise fall
-        # back to what the from-side saw as the neighbor's port.
+        # Each side's OWN self-report wins; when only one side runs lldpd, the
+        # other side's port is what the observer saw as the neighbor's port
+        # (never a MAC, see _lldp_peer_port).
+        if from_obs:
+            from_port = from_obs.get("local_port") or ""
+            from_iface = from_obs.get("local_interface") or ""
+        else:
+            from_port = _normalize_lldp_port((to_obs or {}).get("neighbor_port", ""))
+            from_iface = from_port
         if to_obs:
             to_port = to_obs.get("local_port") or ""
             to_iface = to_obs.get("local_interface") or ""
         else:
-            to_port = (from_obs or {}).get("neighbor_port_id") or ""
+            to_port = _normalize_lldp_port((from_obs or {}).get("neighbor_port", ""))
             to_iface = to_port
 
         # Conflict check: does the from-router's bridge FDB place the peer on a
@@ -748,6 +848,10 @@ def _detect_lldp_edges(
                     "management_ip": observed.get("management_ip"),
                     "capabilities": observed.get("capabilities", []),
                     "conflicts": conflicts,
+                    # The link is measured, its direction is not: no gateway,
+                    # hop depth or WAN port anchors it, so from/to is only a
+                    # stable order and must not be read as parent -> child.
+                    **({} if anchored else {"direction_known": False}),
                     # Optional: further observations of the same router pair
                     # (parallel links); only present when there are any.
                     **(
@@ -907,7 +1011,9 @@ def _detect_inter_router_edges(
                             "detection_method": found_via,
                             "ap_host_ip": ap_hip,
                             "gateway_port": gateway_port,
-                            "ap_port": "wan",  # inter-router LAN-uplink → AP-WAN
+                            # the AP's own socket toward the gateway, never
+                            # one it does not have (repeater: no WAN port)
+                            "ap_port": _ap_uplink_port(ap_data),
                             "vlan_tags": vlan_tags,
                         },
                     }
@@ -950,7 +1056,7 @@ def _detect_inter_router_edges(
                             "detection_method": "arp_port",
                             "ap_host_ip": ap_hip,
                             "gateway_port": gateway_port,
-                            "ap_port": "wan",
+                            "ap_port": _ap_uplink_port(ap_data),
                             "vlan_tags": vlan_tags,
                         },
                     }
@@ -1061,7 +1167,9 @@ def _detect_inter_router_edges(
         attrs.pop("gateway_port", None)
 
     # Method 3: Subnet fallback for routers with no detected uplink
-    connected_aps = {e["to"] for e in edges} | {e["from"] for e in edges}
+    # a link of unknown direction is no uplink: both ends keep the fallback
+    directed = [e for e in edges if not _direction_unknown(e)]
+    connected_aps = {e["to"] for e in directed} | {e["from"] for e in directed}
 
     unconnected = [
         (rid, hip, data)
@@ -1147,7 +1255,112 @@ def _detect_inter_router_edges(
                 )
                 seen_edges.add(edge_id)
 
-    return edges
+    return _one_uplink_per_router(edges, router_roles)
+
+
+_ROUTER_LINK_RELATIONSHIPS = frozenset(
+    {"lan_uplink", "wifi_uplink", "mesh_member", CONNECTION_TYPE_ROUTER_UPLINK}
+)
+
+
+def _uplink_rank(edge: dict[str, Any]) -> int:
+    """How strong the evidence behind one router uplink edge is.
+
+    Measured beats derived: LLDP (both ends report the link) over a cabled
+    DHCP/ARP uplink (the repeater override already turned those without a
+    WAN link into WLAN), over a router seen as WLAN client of its parent,
+    over a WLAN uplink only derived from the router's own mesh/STA interface,
+    over the subnet guess.
+    """
+    rel = edge.get("relationship")
+    method = str((edge.get("attributes") or {}).get("detection_method") or "")
+    if rel == CONNECTION_TYPE_ROUTER_UPLINK:
+        return 5
+    if method.startswith(f"repeater_override({SOURCE_LLDP}"):
+        return 4
+    if rel == "lan_uplink":
+        return 3
+    if rel == "wifi_uplink" and method == "wifi_client_mac":
+        return 2
+    if rel == "wifi_uplink":
+        return 1
+    return 0
+
+
+def _one_uplink_per_router(
+    edges: list[dict[str, Any]], roles: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Keep exactly one uplink per router and never a loop.
+
+    Several methods can each find an uplink for the same router: the gateway's
+    ARP table sees an AP that hangs behind another AP on the same port, and
+    the two ends of an 802.11s mesh list each other as clients (an edge in
+    both directions). The strongest edge per router wins (``_uplink_rank``,
+    then detection order); an edge that would close a loop is skipped for the
+    router's next candidate. Gateways keep no uplink here.
+    """
+    candidates: dict[str, list[tuple[int, int, dict[str, Any]]]] = {}
+    for idx, edge in enumerate(edges):
+        if not _is_uplink_candidate(edge):
+            continue
+        child = edge.get("to")
+        if roles.get(child) == "gateway":
+            continue
+        candidates.setdefault(child, []).append((-_uplink_rank(edge), idx, edge))
+    parent: dict[str, str] = {}
+    chosen: set[int] = set()
+
+    def _closes_loop(frm: str, child: str) -> bool:
+        node, steps = frm, 0
+        while node in parent and steps <= len(parent):
+            if node == child:
+                return True
+            node, steps = parent[node], steps + 1
+        return node == child
+
+    order = sorted(candidates, key=lambda c: min(candidates[c])[:2])
+    for child in order:
+        for _rank, idx, edge in sorted(candidates[child], key=lambda t: t[:2]):
+            if _closes_loop(edge["from"], child):
+                continue
+            parent[child] = edge["from"]
+            chosen.add(idx)
+            break
+
+    dropped = [
+        e["id"]
+        for i, e in enumerate(edges)
+        if _is_uplink_candidate(e)
+        and roles.get(e.get("to")) != "gateway"
+        and i not in chosen
+    ]
+    if dropped:
+        _LOGGER.debug("Uplinks: dropped competing/looping edge(s) %s", dropped)
+    return [
+        e
+        for i, e in enumerate(edges)
+        if i in chosen
+        or not _is_uplink_candidate(e)
+        or roles.get(e.get("to")) == "gateway"
+    ]
+
+
+def _direction_unknown(edge: dict[str, Any]) -> bool:
+    """True for a measured link whose parent/child direction has no evidence."""
+    return (edge.get("attributes") or {}).get("direction_known") is False
+
+
+def _is_uplink_candidate(edge: dict[str, Any]) -> bool:
+    """True for a router link whose direction is known (parent -> child).
+
+    An LLDP link without an anchored orientation (``direction_known`` False)
+    is a measured connection of unknown direction: it stays in the snapshot,
+    but it never competes with, or replaces, an uplink whose direction is
+    backed by evidence. Directions are never taken from the order of ids.
+    """
+    if edge.get("relationship") not in _ROUTER_LINK_RELATIONSHIPS:
+        return False
+    return not _direction_unknown(edge)
 
 
 def _deduplicate_clients(
@@ -1228,7 +1441,14 @@ def _detect_switch_nodes(
         for edge in inter_router_edges
         if edge.get("relationship") == CONNECTION_TYPE_ROUTER_UPLINK
         and edge.get("from") not in gateway_rids
+        and not _direction_unknown(edge)
     }
+    # Two APs cabled to each other with no known direction: one hangs behind
+    # the other, which one is unknown. That is no switch either, so both keep
+    # their direct edges (independent of the id order).
+    for edge in inter_router_edges:
+        if _direction_unknown(edge):
+            chained_aps.update((edge.get("from"), edge.get("to")))
 
     # Group APs by gateway port, remembering whether each edge is LLDP-verified.
     port_members: dict[str, list[tuple[str, bool]]] = {}

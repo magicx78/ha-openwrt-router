@@ -238,6 +238,8 @@ def _slim_port_stats(
     for p in port_stats or []:
         name = p.get("name", "")
         conn = ports_map.get(name, {})
+        carrier = p.get("carrier")
+        link = carrier if isinstance(carrier, bool) else bool(p.get("up", False))
         primary: dict[str, Any] | None = conn.get("primary_device")
         # Legacy single-string field: deterministic name > ip > mac
         connected_device: str | None = None
@@ -249,7 +251,9 @@ def _slim_port_stats(
         result.append(
             {
                 "name": name,
-                "up": bool(p.get("up", False)),
+                # link, not interface state: netifd keeps an unplugged DSA
+                # port "up"; carrier (same network.device reply) is the link
+                "up": link,
                 "speed_mbps": p.get("speed_mbps"),
                 "duplex": p.get("duplex"),
                 "vlan_ids": (port_vlan_map or {}).get(name, []),
@@ -263,7 +267,7 @@ def _slim_port_stats(
                 "logical_name": name,
                 "role": conn.get("role")
                 or ("wan" if name.startswith("wan") else "lan"),
-                "link_up": bool(p.get("up", False)),
+                "link_up": link,
                 "connected_devices": conn.get("connected_devices", []),
                 "primary_device": primary,
                 "device_count": conn.get("device_count", 0),

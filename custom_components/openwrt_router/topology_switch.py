@@ -198,11 +198,16 @@ def _is_wired_uplink(edge: Mapping[str, Any]) -> bool:
 
 
 def _is_uplink(edge: Mapping[str, Any]) -> bool:
-    return edge.get("relationship") in (
-        REL_LAN_UPLINK,
-        REL_ROUTER_UPLINK,
-        "wifi_uplink",
-        "mesh_member",
+    # an LLDP link of unknown direction (direction_known False) names no parent
+    return (
+        edge.get("relationship")
+        in (
+            REL_LAN_UPLINK,
+            REL_ROUTER_UPLINK,
+            "wifi_uplink",
+            "mesh_member",
+        )
+        and _attrs(edge).get("direction_known") is not False
     )
 
 
