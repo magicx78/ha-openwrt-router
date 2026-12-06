@@ -235,6 +235,8 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   call_not_sent_busy: 'Nicht gesendet: die Router-Verbindung war belegt.',
   call_not_sent_auth_backoff: 'Nicht gesendet: die Anmeldung am Router pausiert nach Fehlversuchen.',
   call_not_sent_login_failed: 'Nicht gesendet: die Anmeldung am Router schlug fehl.',
+  write_path_not_released: 'In dieser Version sind Self-Healing-Eingriffe noch nicht freigegeben: Self-Healing beobachtet nur.',
+  call_not_sent_write_path_not_released: 'Nicht gesendet: Self-Healing-Eingriffe sind in dieser Version nicht freigegeben.',
   token_type_not_allowed: 'Abgelehnt: nur mit einer Anmelde-Sitzung möglich, nie mit einem langlebigen Zugriffstoken.',
   actor_not_admin: 'Abgelehnt: nur für Administratoren.',
   actor_not_verified: 'Abgelehnt: der Benutzer war nicht zu prüfen.',

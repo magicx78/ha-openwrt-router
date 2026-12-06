@@ -165,6 +165,14 @@ OBSERVE_ACTION: Final = "observe.evaluate"
 # (E1), and in this build nothing outside Python code in HA's own process
 # reaches the entry points (the routes come with C2-E).
 WRITE_PATH_AVAILABLE: Final = True
+# The delivery latch of the write path (C2 release gate): while False, every
+# admin entry point (mode, preflight, approve, reject/cancel/escalate, hold
+# release) refuses with ``write_path_not_released`` before it reads or
+# writes anything, and the gate right before a router call stops it too.
+# A code constant on purpose: no option, route or user can flip it at
+# runtime. It is switched on only after the hardware acceptance and only
+# with the user's explicit approval (plan 2026-12-06 C2, status header).
+WRITE_PATH_RELEASED: Final = False
 # The verification after a call (C2-D2): judged on the tick; a record that
 # has no final result this long after its start ends as "needs a person".
 VERIFY_OVERDUE_S: Final = (
@@ -230,6 +238,7 @@ _CLOSED_STATUS: Final[Mapping[str, str]] = {
 
 # Engine-side blocker codes of a plan (``plan_for``), always codes.
 BLOCK_NO_WRITE_PATH: Final = "no_write_path"
+BLOCK_NOT_RELEASED: Final = "write_path_not_released"
 BLOCK_MODE_OBSERVE: Final = "mode_observe"
 BLOCK_ROUTER_HELD: Final = "router_held"
 BLOCK_FLEET_PAUSED: Final = "fleet_paused"
@@ -290,6 +299,12 @@ _COUNTERS: Final = (
 
 
 # --- the decision interface (package D plugs in here) ---------------------------------
+
+
+def write_path_released() -> bool:
+    """The delivery latch (:data:`WRITE_PATH_RELEASED`), read at call time;
+    anything but ``True`` keeps the write path shut."""
+    return WRITE_PATH_RELEASED is True
 
 
 @dataclass(frozen=True, slots=True)
@@ -3100,6 +3115,8 @@ class HealEngine:
         the facts and the first preflight run in the background; a clear
         result requests the guard approval and waits for the admin.
         """
+        if not write_path_released():
+            return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
         _admin, refused = await self._admin_session(actor, token_type)
@@ -3363,6 +3380,8 @@ class HealEngine:
         running one; without it nothing is approved (the history keeps the
         confirmation as the reason ``approved_config_acknowledged``).
         """
+        if not write_path_released():
+            return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
         verified, refused = await self._admin_session(actor, token_type)
@@ -3889,6 +3908,8 @@ class HealEngine:
         Unknown maintenance or findings stop it too (fail closed, review of
         C2-E P3-2): the state may have changed since the last preflight.
         """
+        if not write_path_released():
+            return BLOCK_NOT_RELEASED
         if self.closed:
             return "engine_stopped"
         if not self._approval_mode(router_id):
@@ -3972,6 +3993,8 @@ class HealEngine:
         allowed: tuple[ActionState, ...],
         reason: str,
     ) -> FlowResult:
+        if not write_path_released():
+            return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
         _admin, refused = await self._admin_session(actor, token_type)
@@ -4019,6 +4042,8 @@ class HealEngine:
         """An admin sets a router's mode: Observe or Approval (route C2-E);
         Auto-Heal is refused in C2. Only for a router the core knows and
         whose entry is loaded now (P3-8)."""
+        if not write_path_released():
+            return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
         _admin, refused = await self._admin_session(actor, token_type)
@@ -4054,6 +4079,8 @@ class HealEngine:
         stays with ``admin_release_stuck`` and the store until C2-H). A
         router that is no longer loaded can be released too (its hold must
         not outlive it)."""
+        if not write_path_released():
+            return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
         _admin, refused = await self._admin_session(actor, token_type)
@@ -4466,6 +4493,7 @@ __all__ = [
     "TICK_S",
     "UNKNOWN_FACTS",
     "WRITE_PATH_AVAILABLE",
+    "WRITE_PATH_RELEASED",
     "DecisionContext",
     "FactsSnapshot",
     "HealDecider",
