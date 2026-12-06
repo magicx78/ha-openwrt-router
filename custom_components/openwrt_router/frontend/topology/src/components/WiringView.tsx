@@ -12,7 +12,7 @@
 import React, { useMemo } from 'react';
 import type { TopologyData, AccessPoint } from '../types';
 import { vlanColor } from '../utils/vlanColor';
-import { PROVENANCE_TEXT, conflictText, provenanceText, switchPortText } from '../switch/switchModel';
+import { conflictText, provenanceText, switchPortText, uplinkProvenanceText } from '../switch/switchModel';
 
 interface Props {
   data: TopologyData;
@@ -93,9 +93,9 @@ export function WiringView({ data, onSelectAP }: Props) {
           medium: 'wired' as const,
           vlans: [],
           speedLabel: '',
-          statusLabel: u ? `${PROVENANCE_TEXT[u.provenance]}${conflicts.length ? ' ⚠' : ''}` : 'Anschluss unbekannt',
+          statusLabel: u ? `${uplinkProvenanceText(u)}${conflicts.length ? ' ⚠' : ''}` : 'Anschluss unbekannt',
           detail: [
-            u?.gatewayPort ? `${sw.label} hinter ${shortPort(u.gatewayPort)} (${PROVENANCE_TEXT[u.provenance]})` : `${sw.label}: Anschluss unbekannt`,
+            u?.gatewayPort ? `${sw.label} hinter ${shortPort(u.gatewayPort)} (${uplinkProvenanceText(u)})` : `${sw.label}: Anschluss unbekannt`,
             ...conflicts,
           ].join('\n'),
         };
