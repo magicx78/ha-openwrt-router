@@ -156,14 +156,58 @@
   veraltet; Schutzschalter-Bestätigung, Freigabe des Flotten-Holds über Hängenbleiber,
   Ratenbegrenzung der Vorabprüfung, `loop_verdict`-Doppelprüfung, `consumed_unused` als
   Audit-Eintrag (C2-H).
-- **Offen:** C2-G, C2-H (Abschnitt „Arbeitspakete“).
+- **In Arbeit:** C2-G auf `feature/self-healing-c2-g` (PR folgt, nicht gemergt, erst nach
+  1.59.2). Darin:
+  - **Lesende Routen:** Sie melden den Riegel (`write_path_released`; `write_path` nur bei
+    eingebautem und freigegebenem Schreibweg), den Betrachter (`viewer {admin, session}`) und
+    Router-Namen. Die Namen kommen aus Gerät oder Eintrag, gehen nur an Admins, und Werte,
+    die wie Adressen, Hostnamen oder IDs aussehen, werden verworfen.
+  - Die Diagnose meldet den Riegel genauso. `plan_for` zeigt `write_path_not_released` als
+    Blocker.
+  - **Tab:**
+    - Der Hinweis oben ist ehrlich und ohne Versionsversprechen.
+    - Router erscheinen mit Namen.
+    - Modus je Router.
+    - Blöcke Vorabprüfung und Eskalation.
+    - Die wartende Freigabe zeigt alle Entscheidungsdaten: Router, Aktion, Anlass,
+      Vorabprüfung, Sicherung, was passiert, kein Rollback.
+    - Pflicht-Häkchen und Bestätigungsdialog: Fokusfalle, Esc, erster Fokus auf
+      „Abbrechen“. Gesendet wird nur, wenn Datensatz, Zustand, Hash und Fingerprint noch
+      passen.
+    - „Wiederherstellung von Hand nötig“ erscheint als Alarm. Unbekannt ist nie grün, und
+      Status ist nie nur Farbe.
+  - **Riegel zu oder kein Admin:** keine Bedienelemente, nur der Hinweis „Reparaturen sind in
+    dieser Version noch nicht freigeschaltet“.
+  - POST gibt es nur in `shWriteApi.ts`.
+  - **Texte:** Jeder Code aus Vorabprüfung, Eskalation und Routen hat einen deutschen Text.
+    `shCodes.json` wird aus dem Python-Quelltext gezogen und vom Test abgeglichen.
+  - **Mocks:** `?selfhealingmock` (Riegel zu), `=released`, `=released-user`, `=error`,
+    `=empty`.
+- **Offen für C2-H (nach C2-G):**
+  - Knöpfe für Hold-Freigabe, Abbrechen, Eskalieren und Schutzschalter-Bestätigung im Tab.
+  - Den Freigabe-Knopf ausblenden oder mit Hinweis versehen, solange Schutzschalter, Hold oder
+    Flottenpause die Ausführung ohnehin sperren. Heute kommt dann eine Ablehnung vom Server.
+  - Der Executor prüft den Riegel nicht selbst (siehe Review des Riegels).
+  - Gespeichertes APPROVAL bei zugem Riegel zurückstellen (nur Entwicklerinstallationen).
+  - **Aus der Hardware-Abnahme vom 2026-12-06** (Neustart lief auf einem AP, Rückgabe 0,
+    Unterbrechung unter 1 s, danach stabil; nicht belegt: Reaktion der Integration und
+    Gateway):
+    - Die Dauerschätzung im Katalog (5 s) an den Messwert anpassen.
+    - `acl_granted=False` heißt „nicht durch die ACL-Datei der Integration erlaubt“. Das
+      stimmt; die Berechtigung kommt über den rpcd-Login (Fakt `session_access`, E2, keine
+      ACL-Änderung).
+    - Die Aktion soll nur auf Routern vorgeschlagen werden, auf denen dnsmasq wirklich DHCP
+      oder DNS für Clients macht. Heute prüft die Vorabprüfung keinen aktiven DHCP-Pool.
+    - `enabled=false` sperrt laut Code (`service_disabled_on_purpose`), unbekannt sperrt
+      ebenfalls (`service_enabled_unknown`). An echten Poll-Daten ist das nicht geprüft.
+- **Offen:** C2-H (Abschnitt „Arbeitspakete“).
 - **Aus dem Release-Check 1.59.0:** Die Gründe `no_facts_source`, `source_error` und
   `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
   `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
   sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** C2-G (Tab). Der Riegel ist gemergt und in Release 1.59.2 aus; ihn
+- **Nächster Schritt:** C2-G prüfen und nach 1.59.2 mergen (Master); danach C2-H. Den Riegel
   öffnet erst die Hardware-Abnahme mit dem Nutzer.
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
