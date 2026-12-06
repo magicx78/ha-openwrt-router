@@ -6,15 +6,40 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140)
+
+- [ ] **Nach dem Update auf 1.59.3 an der echten Instanz prüfen** (Checkliste im Release-PR):
+  Switch-Kante Gateway → Switch abgeleitet, Self-Healing-Tab ohne Bedienelemente, alle Router
+  „Beobachten“, Schreib-Routen 403.
+- [ ] **HACS bietet neue Versionen nicht rechtzeitig an.** Installation bisher nur mit
+  ausdrücklicher Versionsangabe; Ursache klären (Release-Erkennung, Cache, `hacs.json`).
+- [ ] **Vorprüfung vor dem Update: „Drucker unavailable“ wird als „kein Druck“ gewertet.**
+  Klären, ob ein nicht erreichbarer Drucker als sicher gelten darf oder als unbekannt sperren
+  muss.
+- [ ] **Abnahme des Self-Healing-Schreibwegs über das Panel** an der echten Instanz und am
+  Gateway steht aus (Schritte in `docs/self-healing.md` Abschnitt 18). Erst danach und nur mit
+  Freigabe des Nutzers `WRITE_PATH_RELEASED` öffnen.
+- [ ] **Test mit Zeitgrenze:** `tests/test_core_masking.py::TestHostileNesting::test_wide_dict`
+  prüft auf unter 2 s und fällt unter hoher Last aus (z. B. mehrere Sitzungen testen
+  gleichzeitig).
+- [ ] **Self-Healing: Ein gespeichertes APPROVAL lässt sich bei geschlossenem Riegel nicht
+  zurücksetzen** (ginge nur über eine Schreibroute trotz Riegel; betrifft nur
+  Entwicklerinstallationen).
+- [ ] **Self-Healing: `VERIFY_CLEAR_HOLD_S` (300 s) deckt beim SSH-Fallback** (Poll alle
+  300 s) nur einen Poll ab; bei der Panel-Abnahme beobachten.
+- [ ] **Switch-Kante, P3 aus dem Review von #139:** eigene Linienart für „abgeleitet“;
+  abgeleiteten Gateway-Port ergänzen, wenn nur der Switch-Port eingetragen ist; Hinweis
+  „Reihenfolge unklar“ bei Gleichstand zweier Switches.
+
 ### Offen aus 1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel)
 
 - [ ] **Nach dem Update auf 1.59.2 an der echten Instanz prüfen** (Checkliste im Release-PR):
   Uplinks, keine doppelten Kanten in der Verkabelung, leere Buchsen dunkel, AP-Uptime,
   Geräte-Tab ohne Platzhalter-Signal, Self-Healing überall „Beobachten“, Schreib-Routen 403.
-- [ ] **Hardware-Abnahme des Self-Healing-Schreibwegs** (dnsmasq-Neustart mit Freigabe), erst
-  danach und nur mit Freigabe des Nutzers `WRITE_PATH_RELEASED` öffnen.
-- [ ] **Self-Healing-Tab (C2-G):** veraltete Texte; lesende Antworten melden `write_path: true`,
-  `plans` nennt den Riegel nicht als Sperrgrund.
+- [x] **Hardware-Abnahme des Self-Healing-Schreibwegs:** erster Teil am AP belegt (1.59.3,
+  `docs/self-healing.md` Abschnitt 18); Panel-Abnahme siehe „Offen aus 1.59.3“.
+- [x] **Self-Healing-Tab (C2-G):** Texte, `write_path` und Riegel als Sperrgrund in 1.59.3
+  (#138).
 - [ ] **Configuration Manager: Restore-Dialog löst beim Öffnen einen Serverlauf aus** (sollte
   erst auf Knopfdruck laufen).
 - [ ] **Configuration Manager: Zeitplan „Täglich ab 03:30“** gegen die tatsächlichen Läufe

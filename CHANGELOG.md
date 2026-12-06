@@ -4,6 +4,87 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.3] - 2026-12-06
+
+### Fixed
+
+- **Topologie: Der Managed Switch hängt wieder am Gateway.** An der echten Instanz (1.59.2)
+  war der Switch-Knoten online, hatte aber keine einzige Kante; der Switch-Kopf nannte nur
+  „Gateway-Port unbekannt“.
+  - **Ursache:** Die Kante Gateway → Switch entstand nur, wenn der Switch selbst in den
+    Tabellen des Gateways steht (Bridge-FDB oder ARP). Ein Switch, der nie mit dem Gateway
+    spricht, steht dort nicht. Den Uplink-Port auf Switch-Seite kannte die eigene MAC-Tabelle
+    des Switches schon, es fehlte nur der Schritt, der beide Tabellen verbindet. Der Fehler ist
+    alt (1.57.0 bis 1.59.2), keine Regression.
+  - **Jetzt** wird der Gateway-Port aus beiden MAC-Tabellen abgeleitet: Stehen mindestens zwei
+    Geräte, die der Switch hinter seinen anderen Ports lernt, am Gateway alle an einem Port,
+    verbindet eine gestrichelte Linie „abgeleitet“ diesen Gateway-Port mit dem Uplink-Port des
+    Switches (Methode `switch_fdb_devices`, nur die Anzahl der Geräte, keine MACs).
+  - Rangfolge: gemessen (der Switch selbst in FDB/ARP des Gateways) vor der eingetragenen
+    Port-Belegung vor der Ableitung. Widerspricht die Ableitung der Eintragung, bleibt die
+    Eintragung stehen und die Kante wird als Widerspruch markiert.
+  - Keine Kante, wenn ein Router oder ein anderer Switch davor steht; bei einer Kaskade behält
+    der obere Switch die Kante, bei Gleichstand bekommt keiner eine. Geräte hinter dem Switch
+    werden nicht umgehängt.
+  - Ohne Beleg nennt die Switch-Karte den Grund (Gateway-Port unbekannt, mehrdeutig, nicht
+    direkt) und den Weg über die Port-Belegung in den Switch-Optionen.
+  - Kein neuer ubus-, SSH- oder SNMP-Aufruf; die Daten kommen aus der vorhandenen FDB des
+    Gateways und der Switch-FDB-Runde.
+
+### Changed
+
+- **Self-Healing: Der Reparaturweg ist fertig gebaut, bleibt in diesem Release aber gesperrt.
+  Self-Healing beobachtet nur und ändert nichts an einem Router.**
+  - **Der Auslieferungs-Riegel `heal_engine.WRITE_PATH_RELEASED` bleibt `False`**
+    (Code-Konstante, keine Option; `tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default`
+    hält den Standard fest). Jede schreibende Route, auch die neuen Admin-Schritte, lehnt mit
+    403 `write_path_not_released` ab; jeder Router bleibt bei „Beobachten“.
+  - **Tab Self-Healing (C2-G, C2-H):** Bei geschlossenem Riegel zeigt der Tab keine
+    Bedienelemente, nur den Hinweis „Reparaturen sind in dieser Version noch nicht
+    freigeschaltet; Self-Healing beobachtet nur.“ Er zeigt Router mit Namen (nur für Admins),
+    den Modus je Router, die Sperrgründe der Vorabprüfung, Schutzschalter, Holds und
+    Flottenpause, Verlauf und Nachprüfung. Unbekannt ist nie grün, Status nie nur über Farbe.
+    Jeder Code hat einen deutschen Text; das alte Versionsversprechen ist entfernt.
+  - Für einen späteren, freigegebenen Betrieb gebaut (heute durch den Riegel gesperrt):
+    Freigabe und Ablehnung mit Bestätigungsdialog und Pflicht-Häkchen, Admin-Schritte
+    (Schutzschalter bestätigen, Router- und Flotten-Hold lösen, hängenden Vorgang beenden),
+    Vorabprüfung höchstens alle 30 s je Router (429 `preflight_rate_limited`).
+  - Lesende Antworten melden jetzt `write_path_released` und `write_path` ehrlich (nur wahr,
+    wenn der Schreibweg auch freigegeben ist), `plans` nennt `write_path_not_released` als
+    Sperrgrund, neues Lesefeld `blocked_by` je wartendem Datensatz. Die Diagnose meldet den
+    Riegel ebenso.
+  - Aus der ersten Hardware-Abnahme: Ein dnsmasq-Neustart wird nur noch auf Routern mit
+    aktivem DHCP-Pool vorgeschlagen (aus vorhandenen Poll-Daten, kein neuer Router-Aufruf);
+    die geschätzte Unterbrechung sinkt von 5 s auf 2 s.
+  - Doku: `docs/self-healing.md` Abschnitt 18 beschreibt den Schreibweg C2 im Überblick und
+    die Schritte der noch ausstehenden Abnahme über das Panel.
+- **Enterprise-Routen:** Ein JSON-Body mit doppeltem Schlüssel wird jetzt mit 400
+  `duplicate_key` abgelehnt statt still den letzten Wert zu nehmen (gemeinsamer
+  `read_body` für Config Manager, Diagnose, Self-Healing, Zeitreise, WiFi RF, Security
+  Center, Traffic).
+
+### Hinweise
+
+- Bundle neu gebaut, `_PANEL_VERSION` `20261206-c2h-tab3`. Keine neuen ubus-, SSH- oder
+  SNMP-Aufrufe im Poll; unique_ids unverändert, keine neue Entität.
+- Entwicklung: gemeinsame Testumgebung für alle Worktrees (`scripts/test.sh`,
+  `scripts/test-env.sh`); ohne Wirkung auf die Integration.
+- **Bekannte Grenzen:**
+  - Eine `inferred`-Linie hat nur die Darstellung „gestrichelt mit ?“, keine eigene Linienart
+    für „abgeleitet“.
+  - Ist nur der Switch-Port zum Gateway eingetragen und kein Gateway-Port, bleibt der
+    Gateway-Port der Kante leer.
+  - Bei Gleichstand zweier abgeleiteter Switches sagt der Hinweis auch dem oberen „hinter
+    einem anderen Switch“.
+  - Ein Gerät, das gerade vom Switch ins WLAN des Gateways wechselt, kann die Ableitung bis zu
+    etwa 300 s auf „unklar“ setzen.
+  - Ein gespeichertes APPROVAL lässt sich bei geschlossenem Riegel nicht zurücksetzen (nur
+    Entwicklerinstallationen betroffen).
+  - `VERIFY_CLEAR_HOLD_S` (300 s) deckt beim SSH-Fallback (Poll alle 300 s) nur einen Poll ab.
+- **Nicht geprüft:** an der echten Instanz bis zum Update (Switch-Kante, Self-Healing-Tab),
+  die Abnahme des Schreibwegs über das Panel und am Gateway, echte Router. Geprüft mit Tests
+  und im Browser am Mock bei 1280, 976, 430 und 375 px.
+
 ## [1.59.2] - 2026-12-06
 
 ### Fixed
