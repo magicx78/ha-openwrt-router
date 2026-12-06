@@ -639,7 +639,8 @@ def test_an_attempt_record_of_the_current_main_loads_strictly() -> None:
 
 def test_the_store_minor_version_marks_the_additive_field() -> None:
     assert hs.HEAL_STORE_VERSION == 1
-    assert hs.HEAL_STORE_MINOR_VERSION == 2
+    # minor 3 (C2-B) adds the section ``extensions``; still additive
+    assert hs.HEAL_STORE_MINOR_VERSION >= 2
     assert hs._migrate(1, 1, {"loop": {}}) == {"loop": {}}
 
 

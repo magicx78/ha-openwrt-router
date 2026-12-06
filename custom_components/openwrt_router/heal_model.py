@@ -995,6 +995,13 @@ class Approval(_Record):
         _set(self, "expires_at", _opt_ts(self.expires_at, "approval.expires_at"))
 
 
+# ``BackupRef.reason`` when no backup was taken (C2 plan §4): the option
+# ``config_backup_enabled`` is off, or the backup failed or timed out (the
+# action is then cancelled with the same code).
+BACKUP_NOT_AVAILABLE: Final = "not_available"
+BACKUP_FAILED: Final = "backup_failed"
+
+
 @dataclass(frozen=True, kw_only=True, slots=True)
 class BackupRef(_Record):
     """Configuration backup reference (or why there is none)."""
@@ -1011,6 +1018,11 @@ class BackupRef(_Record):
             _opt_id(self.version_id, BACKUP_ID_PREFIX, "backup_ref.version_id"),
         )
         _set(self, "reason", _opt_code(self.reason, "backup_ref.reason"))
+
+    @property
+    def available(self) -> bool:
+        """A backup was taken (its version id is known)."""
+        return self.version_id is not None
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -1088,6 +1100,269 @@ class Verification(_Record):
             _mapping(self.after, "verification.after", MEASUREMENTS_MAX),
         )
         _set(self, "checks", _checks(self.checks, "verification.checks"))
+
+
+# ``heal_verify.Attribution`` values (pinned by a test; heal_verify imports
+# this module, so the set is spelled out here).
+VERIFY_ATTRIBUTIONS: Final = frozenset({"action", "action_unconfirmed", "no_write"})
+
+
+def _frozen_json(value: Any) -> Any:
+    """A read-only copy of plain JSON (mappings and tuples)."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({k: _frozen_json(v) for k, v in value.items()})
+    if isinstance(value, list | tuple):
+        return tuple(_frozen_json(v) for v in value)
+    return value
+
+
+# The stored form of a ``heal_verify.VerifySnapshot`` (``to_storable``),
+# checked here without importing heal_verify (it loads the preflight module,
+# which the integration does not load at runtime; test_heal_l1). A test pins
+# these against heal_verify.
+VERIFY_SNAPSHOT_FORM: Final = "verify_snapshot_storable_v1"
+_SNAP_KEYS: Final = frozenset(
+    {"form", "router_id", "incident_id", "taken_at", "wall_at", "facts"}
+)
+_SNAP_FACT_KEYS: Final = frozenset({"value", "source", "age_s", "reason"})
+# heal_verify.SNAPSHOT_FACTS by shape (pinned by a test): only these facts,
+# text only where heal_verify allows it, rows only in the row facts
+_SNAP_BOOL_FACTS: Final = frozenset({"management_path", "log_ok"})
+_SNAP_NUMBER_FACTS: Final = frozenset(
+    {
+        "clients",
+        "wan_down_s",
+        "ap_interfaces",
+        "uptime_s",
+        "dependants_degraded",
+        "incident_reopen_count",
+        "incident_resolved_age_s",
+    }
+)
+_SNAP_TEXT_FACTS: Final = frozenset({"incident_status", "incident_resolve_reason"})
+_SNAP_WAN_STATES: Final = frozenset({"up", "down", "absent"})
+# row facts: (first column is a router name?, kind of the second column)
+_SNAP_ROW_FACTS: Final[Mapping[str, tuple[bool, str]]] = MappingProxyType(
+    {
+        "services": (True, "bool"),
+        "interfaces": (True, "bool"),
+        "radio_clients": (True, "number"),
+        "service_pids": (True, "number"),
+        "other_incidents": (False, "severity"),
+    }
+)
+_SNAP_SEVERITIES: Final = frozenset({"warning", "critical"})
+VERIFY_SNAPSHOT_FACTS: Final = (
+    _SNAP_BOOL_FACTS
+    | _SNAP_NUMBER_FACTS
+    | _SNAP_TEXT_FACTS
+    | frozenset({"wan"})
+    | frozenset(_SNAP_ROW_FACTS)
+)
+_SNAP_ROWS_MAX: Final = 64
+_HEX12_RE: Final = re.compile(r"[0-9a-f]{12}")
+# a router name outside the catalog's closed sets is stored as this token
+_NAME_TOKEN_RE: Final = re.compile(r"h_[0-9a-f]{16}")
+_SNAP_TEXT_RE: Final = re.compile(r"[a-z0-9][a-z0-9_.:|/-]{0,95}")
+_IPV4_RE: Final = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")
+_MAC_RE: Final = re.compile(
+    r"[0-9a-fA-F]{2}(?:[:-][0-9a-fA-F]{2}){5}|[0-9a-fA-F]{4}(?:\.[0-9a-fA-F]{4}){2}"
+)
+
+
+def _snapshot_closed_names() -> Mapping[str, tuple[str, ...]]:
+    """Facts whose rows start with a router name, and the names kept in
+    clear (``heal_verify._CLOSED_NAMES``; every other name is a token)."""
+    # heal_catalog imports this module: import at call time (both loaded)
+    from .heal_catalog import INTERFACE_NAMES, RADIO_NAMES, SERVICE_NAMES
+
+    return {
+        "radio_clients": RADIO_NAMES,
+        "services": SERVICE_NAMES,
+        "service_pids": SERVICE_NAMES,
+        "interfaces": INTERFACE_NAMES,
+    }
+
+
+def _snap_text(value: Any, what: str) -> str:
+    """A short code; never an address or a MAC."""
+    if (
+        not isinstance(value, str)
+        or _SNAP_TEXT_RE.fullmatch(value) is None
+        or _IPV4_RE.search(value) is not None
+        or _MAC_RE.search(value) is not None
+        or "::" in value
+        or value.count(":") > 2
+        or _HEX12_RE.search(value) is not None
+        or looks_like_key_material(value)
+    ):
+        _fail(what)
+    return value
+
+
+def _snap_number(value: Any, what: str) -> Any:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or abs(value) > 2**53
+    ):
+        _fail(what)
+    return value
+
+
+def _snap_value(value: Any, fact: str, names: Mapping[str, tuple[str, ...]]) -> Any:
+    """A known fact value in the shape of its fact (heal_verify._shape_ok,
+    looser in ranges): text only in the text facts, ``wan`` and the first
+    column of a row; in a fact of router names each row starts with a
+    closed name or a token."""
+    what = f"verify.before.{fact}"
+    if fact in _SNAP_BOOL_FACTS:
+        return _bool(value, what)
+    if fact in _SNAP_NUMBER_FACTS:
+        return _snap_number(value, what)
+    if fact in _SNAP_TEXT_FACTS:
+        # status and resolve-reason codes carry no dot; a dotted value
+        # would be a host or domain name
+        if isinstance(value, str) and "." in value:
+            _fail(what)
+        return _snap_text(value, what)
+    if fact == "wan":
+        if not isinstance(value, str) or value not in _SNAP_WAN_STATES:
+            _fail(what)
+        return value
+    named, kind = _SNAP_ROW_FACTS[fact]
+    if not isinstance(value, list | tuple) or len(value) > _SNAP_ROWS_MAX:
+        _fail(what)
+    rows = []
+    for row in value:
+        if not isinstance(row, list | tuple) or len(row) != 2:
+            _fail(what)
+        first, second = row
+        if named:
+            if not isinstance(first, str) or not (
+                first in names[fact] or _NAME_TOKEN_RE.fullmatch(first)
+            ):
+                _fail(what)
+        else:
+            _snap_text(first, what)
+        if kind == "bool":
+            _bool(second, what)
+        elif kind == "number":
+            _snap_number(second, what)
+        elif not isinstance(second, str) or second not in _SNAP_SEVERITIES:
+            _fail(what)
+        rows.append((first, second))
+    return tuple(rows)
+
+
+def _storable_snapshot(value: Any, what: str) -> Mapping[str, Any] | None:
+    """The before snapshot in ``heal_verify.VerifySnapshot.to_storable`` form.
+
+    Every router-supplied service, interface or AP interface name must be
+    one of the catalog's closed names or a key-less hash token, and no text
+    may be an address or a MAC, so nothing identifying comes in. The full
+    check (``VerifySnapshot.from_storable``) runs where it is used (C2-D2).
+    Kept read-only.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, Mapping) or set(value) != _SNAP_KEYS:
+        _fail(what)
+    if value["form"] != VERIFY_SNAPSHOT_FORM:
+        _fail(what)
+    facts = value["facts"]
+    if not isinstance(facts, Mapping) or set(facts) != VERIFY_SNAPSHOT_FACTS:
+        _fail(what)
+    names = _snapshot_closed_names()
+    out_facts: dict[str, Any] = {}
+    for name in sorted(facts, key=str):
+        raw = facts[name]
+        fact = _code(name, what)
+        if not isinstance(raw, Mapping) or set(raw) != _SNAP_FACT_KEYS:
+            _fail(what)
+        age = raw["age_s"]
+        if age is not None and (
+            isinstance(age, bool)
+            or not isinstance(age, int | float)
+            or not math.isfinite(age)
+        ):
+            _fail(what)
+        known = raw["value"]
+        out_facts[fact] = {
+            "value": None if known is None else _snap_value(known, fact, names),
+            "source": _snap_text(raw["source"], what),
+            "age_s": age,
+            "reason": None
+            if raw["reason"] is None
+            else _snap_text(raw["reason"], what),
+        }
+    return _frozen_json(
+        {
+            "form": VERIFY_SNAPSHOT_FORM,
+            "router_id": _id(value["router_id"], ROUTER_ID_PREFIX, what),
+            "incident_id": _token(value["incident_id"], what),
+            "taken_at": _ts(value["taken_at"], what),
+            "wall_at": _opt_ts(value["wall_at"], what),
+            "facts": out_facts,
+        }
+    )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class VerifyState(_Record):
+    """The values of the verification after a write (store minor 3, C2).
+
+    Package H (``heal_verify``) computes them; the record keeps them so a
+    verification can go on after a restart and an end can be judged:
+    ``before`` (the snapshot before the call, storable form only),
+    ``attribution``, ``final``, ``escalate``, ``credited_to_action``,
+    ``verdict`` (``VerifyResult.verdict_key``; a field name with "key" would
+    be masked as a secret) and ``binding_hash`` (``VerifyResult.binding``;
+    the suffix keeps the digest readable for the masking) of the last
+    ``VerifyResult``, the
+    safety-clock times ``started_at`` (the call finished) and ``judged_at``
+    (last verdict), and ``outcome_at``: the safety time the end state was
+    written together with its outcome (``heal_escalation.apply_outcome``,
+    I-2). The store keeps this part outside the record's own fields
+    (``heal_store``, section ``extensions``), so an older release that
+    refuses unknown record keys still loads the record.
+    """
+
+    _what = "verify"
+    before: Mapping[str, Any] | None = None
+    attribution: str | None = None
+    final: bool = False
+    escalate: bool = False
+    credited_to_action: bool = False
+    verdict: str | None = None
+    binding_hash: str | None = None
+    started_at: float | None = None
+    judged_at: float | None = None
+    outcome_at: float | None = None
+
+    def __post_init__(self) -> None:
+        """Validate."""
+        _set(self, "before", _storable_snapshot(self.before, "verify.before"))
+        if self.attribution is not None and (
+            not isinstance(self.attribution, str)
+            or self.attribution not in VERIFY_ATTRIBUTIONS
+        ):
+            _fail("verify.attribution")
+        for name in ("final", "escalate", "credited_to_action"):
+            _bool(getattr(self, name), f"verify.{name}")
+        _set(self, "verdict", _opt_code(self.verdict, "verify.verdict"))
+        _set(self, "binding_hash", _digest(self.binding_hash, "verify.binding_hash"))
+        for name in ("started_at", "judged_at", "outcome_at"):
+            _set(self, name, _opt_ts(getattr(self, name), f"verify.{name}"))
+
+    @property
+    def is_empty(self) -> bool:
+        """Nothing set (the store writes no extension for it)."""
+        return self == _EMPTY_VERIFY
+
+
+_EMPTY_VERIFY: Final = VerifyState()
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -1281,6 +1556,9 @@ _STEP_FIELD_SOURCES: Final[Mapping[str, frozenset[ActionState]]] = MappingProxyT
                 ActionState.ROLLING_BACK,
             }
         ),
+        # the verification values (C2): set on any step of an open record,
+        # including the one into its end state (``outcome_at``)
+        "verify": frozenset(ActionState) - TERMINAL_STATES,
         "rollback": PLANNING_STATES
         | {
             ActionState.FAILED,
@@ -1293,7 +1571,7 @@ _STEP_FIELD_SOURCES: Final[Mapping[str, frozenset[ActionState]]] = MappingProxyT
 _PLANNED_STEP_FIELDS: Final = frozenset({"preflight", "rollback"})
 # A new record starts with these at their defaults.
 _NEW_REFUSED: Final = _IDENTITY_FIELDS | frozenset(
-    {"flags", "approval", "execution", "verification"}
+    {"flags", "approval", "execution", "verification", "verify"}
 )
 
 
@@ -1331,6 +1609,7 @@ class RemediationAction(_Record):
     backup_ref: BackupRef = field(default_factory=BackupRef)
     execution: Execution = field(default_factory=Execution)
     verification: Verification = field(default_factory=Verification)
+    verify: VerifyState = field(default_factory=VerifyState)
     rollback: Rollback = field(default_factory=Rollback)
     audit_refs: tuple[str, ...] = ()
     state_fingerprint: str | None = None
@@ -1399,6 +1678,7 @@ class RemediationAction(_Record):
             ("backup_ref", BackupRef),
             ("execution", Execution),
             ("verification", Verification),
+            ("verify", VerifyState),
             ("rollback", Rollback),
             ("flags", Flags),
         ):
@@ -1444,6 +1724,14 @@ class RemediationAction(_Record):
             "idempotency_id",
             _opt_id(self.idempotency_id, IDEMPOTENCY_PREFIX, "idempotency_id"),
         )
+
+    def to_dict(self) -> dict[str, Any]:
+        """JSON form; an empty ``verify`` part is left out, so a record
+        without one serialises exactly as in store minor 2."""
+        data = _to_dict(self)
+        if self.verify.is_empty:
+            del data["verify"]
+        return data
 
     # -- construction ------------------------------------------------------------------
 
