@@ -111,6 +111,7 @@ from .core_models import (
     is_valid_id,
 )
 from .core_models import Actor as CoreActor
+from .dhcp_health import DnsDependency
 from .heal_journal import (
     AUDIT_ADMIN_REFUSED,
     AUDIT_ADMIN_STEP,
@@ -849,7 +850,7 @@ class PolicyDecider:
             )
             if (
                 cause is None
-                and isinstance(self.provider, MemoryFactsProvider)
+                and type(self.provider) is MemoryFactsProvider
                 and _procd_cause(action_type, params, facts, incident)
             ):
                 # C2-I, user's decision of 2026-12-06 ("Ja"): the router's
@@ -1166,30 +1167,57 @@ def _resolvers_of(entry: Any, wall: float | None) -> frozenset[str] | None:
     age = wall - seen.timestamp()
     if not 0 <= age <= DNS_DEPENDANTS_POLL_MAX_AGE_S:
         return None
-    # the DNS option of its pools only counts when its DHCP config was read
-    # (an unread config leaves an empty set: unknown, review P0-2)
+    # the DNS it hands out or forwards to only counts when its DHCP config
+    # was read completely (review P0-2, follow-up P2-1/P2-2/P3-1): every
+    # section's DNS option, the dnsmasq ``server`` forwards, no value
+    # dropped or unreadable
     if getattr(coordinator, "active_dhcp_pool_count", None) is None:
         return None
-    handed = getattr(data, "dhcp_dns_servers", None)
-    if not isinstance(handed, frozenset | set):
+    dep = getattr(data, "dhcp_dns_dependency", None)
+    if not isinstance(dep, DnsDependency) or dep.complete is not True:
         return None
     wan = getattr(data, "wan_status", None)
     diag = wan.get("diag_facts") if isinstance(wan, Mapping) else None
     servers = diag.get("dns_servers") if isinstance(diag, Mapping) else None
-    if not isinstance(servers, list):
-        return None
+    if not isinstance(servers, list) or len(servers) >= DIAG_DNS_SERVERS_LIMIT:
+        return None  # not read, or possibly cut at the limit
     out: set[str] = set()
     for row in servers:
         ip = _ip_of(row.get("address")) if isinstance(row, Mapping) else None
         if ip is None:
             return None
         out.add(ip)
-    for raw in handed:
+    for raw in dep.uses:
         ip = _ip_of(raw)
         if ip is None:
             return None
         out.add(ip)
     return frozenset(out)
+
+
+# the most resolvers api.py keeps in ``diag_facts`` (DIAG_MAX_DNS_SERVERS;
+# not imported: the engine never imports api.py); a list this long may be
+# cut, so it is unknown
+DIAG_DNS_SERVERS_LIMIT: Final = 8
+
+
+def _hands_out_no_dns_itself(hass: HomeAssistant, router_id: str) -> bool:
+    """True only when this router's own DHCP config was read completely
+    and no section runs odhcpd as RA/DHCPv6 server (which announces the
+    router's own address as DNS to IPv6 clients; follow-up review P2-3).
+    Memory only, never raises; anything unknown is False."""
+    try:
+        _engine, src = hpf.fact_sources_for(hass, router_id)
+        data = getattr(src.coordinator, "data", None)
+        dep = getattr(data, "dhcp_dns_dependency", None)
+        return (
+            isinstance(dep, DnsDependency)
+            and dep.complete is True
+            and dep.serves_dns_v6 is False
+        )
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug("Self-Healing: own DNS role unknown (%s)", type(err).__name__)
+        return False
 
 
 def _wan_up(hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts) -> Any:
@@ -1372,7 +1400,11 @@ class MemoryFactsProvider:
                 # else unknown (blocks); replaces the lease lower bound
                 routers = _dns_dependant_routers(self.hass, rid, pf)
                 risk = replace(risk, service_dependant_routers=routers)
-                if routers == 0 and risk.service_dependant_clients is None:
+                if (
+                    routers == 0
+                    and risk.service_dependant_clients is None
+                    and _hands_out_no_dns_itself(self.hass, rid)
+                ):
                     # C2-I, master's decision (from the user's "Ja, auch ohne
                     # Pool"): no active pool (config read), a fresh poll and
                     # no other router hands out this router's address as

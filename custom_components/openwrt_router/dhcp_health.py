@@ -137,6 +137,110 @@ def parse_dhcp_dns(values: Any) -> tuple[frozenset[str], tuple[str, ...]]:
     return limited, tuple(dict.fromkeys(domains))
 
 
+@dataclass(frozen=True)
+class DnsDependency:
+    """Who may use another router's DNS, from one ``uci get dhcp`` (C2-I).
+
+    ``uses``: addresses this router hands out as DNS (option 6/23 of any
+    section with ``dhcp_option``/``dhcp_option_force``, also ``tag``,
+    ``mac``, ``vendorclass`` sections) or forwards to (``server`` of the
+    ``dnsmasq`` sections, forms ``addr``, ``addr#port``, ``/dom/addr``).
+    ``serves_dns_v6``: a ``dhcp`` section runs odhcpd as router
+    advertisement or DHCPv6 server/hybrid, which announces this router's
+    own address as DNS. ``complete``: every value was read; anything not
+    readable makes it False (the caller treats it as unknown). No limit on
+    the number of addresses (Self-Healing must not drop one).
+    """
+
+    uses: frozenset[str]
+    serves_dns_v6: bool
+    complete: bool
+
+
+_ODHCPD_SERVING = frozenset({"server", "hybrid"})
+
+
+def _server_target(value: Any) -> tuple[str | None, bool]:
+    """(address, readable) of one dnsmasq ``server`` value."""
+    if not isinstance(value, str) or not value.strip():
+        return None, False
+    raw = value.strip()
+    if raw.startswith("/"):
+        # /domain/[addr]: a domain-only (local) rule has no address
+        raw = raw.rsplit("/", 1)[1]
+        if raw in ("", "#"):
+            return None, True
+    raw = raw.split("#", 1)[0].split("@", 1)[0].strip()
+    try:
+        return ipaddress.ip_address(raw.strip("[]")).compressed, True
+    except ValueError:
+        return None, False
+
+
+def _dns_option_complete(option: Any) -> tuple[list[str], bool]:
+    """Addresses of a DNS-server ``dhcp_option`` and whether all of its
+    address tokens were readable (other options: nothing, readable)."""
+    if not isinstance(option, str):
+        return [], False
+    tokens = [t.strip() for t in option.split(",")]
+    while tokens and tokens[0].lower().startswith(_OPTION_QUALIFIERS):
+        tokens.pop(0)
+    if not tokens or tokens[0].lower() not in _DNS_OPTION_NAMES:
+        return [], True
+    found: list[str] = []
+    for token in tokens[1:]:
+        try:
+            addr = ipaddress.ip_address(token.strip("[]"))
+        except ValueError:
+            return found, False
+        if not addr.is_unspecified:
+            found.append(addr.compressed)
+    return found, True
+
+
+def _values(raw: Any) -> list[Any]:
+    if raw is None:
+        return []
+    return (
+        [raw] if isinstance(raw, str) else list(raw) if isinstance(raw, list) else [raw]
+    )
+
+
+def parse_dns_dependency(values: Any) -> DnsDependency | None:
+    """The :class:`DnsDependency` of one ``uci get dhcp`` (None: unreadable)."""
+    if not isinstance(values, dict):
+        return None
+    uses: set[str] = set()
+    complete = True
+    serves_v6 = False
+    for section in values.values():
+        if not isinstance(section, dict):
+            complete = False
+            continue
+        kind = section.get(".type")
+        for key in ("dhcp_option", "dhcp_option_force"):
+            for option in _values(section.get(key)):
+                found, ok = _dns_option_complete(option)
+                uses.update(found)
+                complete = complete and ok
+        if kind == "dnsmasq":
+            for server in _values(section.get("server")):
+                addr, ok = _server_target(server)
+                complete = complete and ok
+                if addr is not None:
+                    uses.add(addr)
+        elif kind == "dhcp":
+            for key in ("ra", "dhcpv6"):
+                mode = section.get(key)
+                if mode is None:
+                    continue
+                if not isinstance(mode, str):
+                    complete = False
+                elif mode.strip().lower() in _ODHCPD_SERVING:
+                    serves_v6 = True
+    return DnsDependency(frozenset(uses), serves_v6, complete)
+
+
 def pool_usage(
     pools: list[Pool],
     network_interfaces: list[dict[str, Any]],

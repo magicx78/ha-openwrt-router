@@ -120,7 +120,14 @@ from .const import (
     USTEER_STATUS_UNAVAILABLE,
 )
 from .device_lookup import device_for_entry
-from .dhcp_health import Pool, parse_dhcp_config, parse_dhcp_dns, pool_usage
+from .dhcp_health import (
+    DnsDependency,
+    Pool,
+    parse_dhcp_config,
+    parse_dhcp_dns,
+    parse_dns_dependency,
+    pool_usage,
+)
 from .issues import (
     ISSUE_RAM_HIGH,
     async_clear_issue,
@@ -565,6 +572,10 @@ class OpenWrtCoordinatorData:
         # as_dict (addresses).
         self.dhcp_dns_servers: frozenset[str] = frozenset()
         self.dhcp_local_domains: tuple[str, ...] = ()
+        # Self-Healing C2-I: who may use another router's DNS (all DNS
+        # options, dnsmasq forwards, odhcpd DNS); None: not read. Never in
+        # as_dict (addresses).
+        self.dhcp_dns_dependency: DnsDependency | None = None
         # Client stability (F4), see _client_stability_snapshot()
         self.client_stability: dict[str, Any] = {}
         # usteer's fleet view of this poll's usteer fetch for the network
@@ -747,6 +758,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._dhcp_static_macs: frozenset[str] = frozenset()
         self._dhcp_dns_servers: frozenset[str] = frozenset()
         self._dhcp_local_domains: tuple[str, ...] = ()
+        self._dhcp_dns_dependency: DnsDependency | None = None
         # Client stability (F4): associations/reconnects from the log,
         # sticky (usteer) and weak-signal timers.
         self._assoc = AssociationTracker()
@@ -1196,6 +1208,9 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             data.dhcp_static_macs = self._dhcp_static_macs
             data.dhcp_dns_servers = self._dhcp_dns_servers
             data.dhcp_local_domains = self._dhcp_local_domains
+            data.dhcp_dns_dependency = (
+                self._dhcp_dns_dependency if self._dhcp_config_known else None
+            )
 
             # Client stability (F4): usteer every USTEER_READ_INTERVAL_CYCLES
             # polls from poll 3 on, with its own rhythm: the log is read on
@@ -1917,6 +1932,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._dhcp_config_known = True
         self._dhcp_pools, self._dhcp_static_macs = parse_dhcp_config(values)
         self._dhcp_dns_servers, self._dhcp_local_domains = parse_dhcp_dns(values)
+        self._dhcp_dns_dependency = parse_dns_dependency(values)
 
     def _detect_channel_changes(
         self, data: OpenWrtCoordinatorData

@@ -67,6 +67,10 @@ from custom_components.openwrt_router import heal_model as hm
 from custom_components.openwrt_router import heal_policy as hp
 from custom_components.openwrt_router import heal_preflight as hpf
 from custom_components.openwrt_router.const import CONF_HOST, DATA_NET_DIAGNOSTICS
+from custom_components.openwrt_router.dhcp_health import (
+    DnsDependency,
+    parse_dns_dependency,
+)
 from custom_components.openwrt_router.diag_model import (
     AddressFamily,
     MeasurementPoint,
@@ -83,6 +87,29 @@ STOPPED = {"dnsmasq": {"instances": {"cfg01411c": {"running": False}}}}
 # documentation addresses (RFC 5737): the AP and the gateway
 AP_ADDR = "192.0.2.3"
 GW_ADDR = "192.0.2.1"
+# ``uci get dhcp`` of a dumb AP (pool ignored, odhcpd off) and of the
+# gateway neighbour (a pool handing out itself as DNS), through the real
+# parser of the coordinator
+AP_UCI_DHCP: dict[str, Any] = {
+    "cfg01411c": {".type": "dnsmasq", "domain": "lan"},
+    "lan": {
+        ".type": "dhcp",
+        "interface": "lan",
+        "ignore": "1",
+        "ra": "disabled",
+        "dhcpv6": "disabled",
+    },
+}
+GW_UCI_DHCP: dict[str, Any] = {
+    "cfg01411c": {".type": "dnsmasq", "domain": "lan"},
+    "lan": {
+        ".type": "dhcp",
+        "interface": "lan",
+        "start": "100",
+        "limit": "150",
+        "dhcp_option": ["6," + GW_ADDR],
+    },
+}
 DISABLED = {"dnsmasq": {"start": 19, "enabled": False}}
 
 
@@ -111,6 +138,7 @@ class Live:
             last_seen=datetime.fromtimestamp(self.now, UTC),
             wan_status={"diag_facts": {"dns_servers": [{"address": GW_ADDR}]}},
             dhcp_dns_servers=frozenset(),
+            dhcp_dns_dependency=parse_dns_dependency(GW_UCI_DHCP),
         )
         other.runtime_data = SimpleNamespace(
             coordinator=SimpleNamespace(data=self.other, active_dhcp_pool_count=0),
@@ -133,6 +161,7 @@ class Live:
         # an AP without a pool hands out no leases (review P1-2: the model
         # must not keep the gateway's leases)
         data.dhcp_leases = {}
+        data.dhcp_dns_dependency = parse_dns_dependency(AP_UCI_DHCP)
         self.coordinator._dhcp_pools = []
         self.other.last_seen = data.last_seen
 
@@ -389,6 +418,11 @@ async def test_c2i_a_gateway_with_pools_stays_blocked(live: Live) -> None:
     [
         "uses_the_ap",
         "hands_it_out",
+        "hands_it_out_by_tag",
+        "forwards_to_it",
+        "dependency_incomplete",
+        "dependency_unread",
+        "resolvers_at_the_limit",
         "stale",
         "unknown",
         "dhcp_config_unread",
@@ -410,7 +444,29 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
     if case == "uses_the_ap":
         other.wan_status = {"diag_facts": {"dns_servers": [{"address": AP_ADDR}]}}
     elif case == "hands_it_out":
-        other.dhcp_dns_servers = frozenset({AP_ADDR})
+        other.dhcp_dns_dependency = parse_dns_dependency(
+            {"lan": {".type": "dhcp", "dhcp_option": ["6," + AP_ADDR]}}
+        )
+    elif case == "hands_it_out_by_tag":
+        # review follow-up P2-2: a tag section (e.g. kids' devices)
+        other.dhcp_dns_dependency = parse_dns_dependency(
+            {"kids": {".type": "tag", "dhcp_option": ["6," + AP_ADDR]}}
+        )
+    elif case == "forwards_to_it":
+        # review follow-up P2-1: a dnsmasq ``server`` forward
+        other.dhcp_dns_dependency = parse_dns_dependency(
+            {"d": {".type": "dnsmasq", "server": ["/lan/" + AP_ADDR + "#53"]}}
+        )
+    elif case == "dependency_incomplete":
+        other.dhcp_dns_dependency = DnsDependency(frozenset(), False, False)
+    elif case == "dependency_unread":
+        other.dhcp_dns_dependency = None
+    elif case == "resolvers_at_the_limit":
+        other.wan_status = {
+            "diag_facts": {
+                "dns_servers": [{"address": f"192.0.2.{20 + i}"} for i in range(8)]
+            }
+        }
     elif case == "stale":
         other.last_seen = datetime.fromtimestamp(
             live.now - he.DNS_DEPENDANTS_POLL_MAX_AGE_S - 120, UTC
@@ -420,7 +476,9 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
         neighbour = live.world.hass.config_entries.async_get_entry(E2)
         neighbour.runtime_data.coordinator.active_dhcp_pool_count = None
     elif case == "odd_handed_out_address":
-        other.dhcp_dns_servers = frozenset({"not-an-address"})
+        other.dhcp_dns_dependency = parse_dns_dependency(
+            {"lan": {".type": "dhcp", "dhcp_option": ["6,not-an-address"]}}
+        )
     elif case == "entry_disabled":
         # review P0-1: nothing is known of a disabled router: unknown
         live.world.hass.config_entries.async_get_entry(E2).disabled_by = "user"
@@ -861,3 +919,121 @@ async def test_c2i_the_ap_clients_stay_unknown_without_the_proof(
         assert "service_dependant_clients" in verdict.decision.risk.missing
     else:  # a stale poll: the playbook proposes nothing at all
         assert verdict.decision.action_type == he.OBSERVE_ACTION
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_an_ap_announcing_itself_over_ipv6_keeps_clients_unknown(
+    live: Live,
+) -> None:
+    """Review follow-up P2-3: odhcpd as RA/DHCPv6 server on the AP announces
+    its own address as DNS to IPv6 clients although no IPv4 pool is active;
+    the clients stay unknown (the routers may still be 0)."""
+    live.as_ap()
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    own = dict(AP_UCI_DHCP)
+    own["lan"] = dict(own["lan"], ra="server", dhcpv6="server")
+    live.coordinator.data.dhcp_dns_dependency = parse_dns_dependency(own)
+    [record] = live.dns_records()
+    _snap, inp, verdict = _verdict(live, record)
+    assert inp.context.service_dependant_routers == 0
+    assert inp.context.service_dependant_clients is None
+    assert verdict.decision.risk.missing == ("service_dependant_clients",)
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_a_foreign_provider_never_gets_the_procd_cause(live: Live) -> None:
+    """Review follow-up P3-2: with the same facts, a provider handed in (here
+    a subclass of the memory provider) does not lift the cause; only the
+    engine's own MemoryFactsProvider does."""
+
+    class Foreign(he.MemoryFactsProvider):
+        pass
+
+    live.as_ap()
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    [record] = live.dns_records()
+    snap, own, _v = _verdict(live, record)
+    assert own.incident.cause_status is hp.CauseStatus.CONFIRMED
+    context = live.engine.context_for(record)
+    foreign = he.PolicyDecider(Foreign(live.world.hass))
+    inp = foreign.decision_input(context, snap.facts)
+    assert inp.incident.cause_status is not hp.CauseStatus.CONFIRMED
+    assert inp.incident.cause_level is not hp.CauseLevel.CONFIRMED
+
+
+# ---------------------------------------------------------------------------
+# The strict DNS-dependency parser (dhcp_health.parse_dns_dependency)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("server", "address"),
+    [
+        ("192.0.2.3", "192.0.2.3"),
+        ("192.0.2.3#5353", "192.0.2.3"),
+        ("/lan/192.0.2.3", "192.0.2.3"),
+        ("/example.org/192.0.2.3#53", "192.0.2.3"),
+        ("2001:db8::3", "2001:db8::3"),
+        ("192.0.2.3@lan", "192.0.2.3"),
+    ],
+)
+def test_c2i_dnsmasq_forwards_are_read(server: str, address: str) -> None:
+    dep = parse_dns_dependency({"d": {".type": "dnsmasq", "server": [server]}})
+    assert dep is not None and dep.complete
+    assert dep.uses == frozenset({address})
+
+
+@pytest.mark.parametrize("server", ["/lan/", "/lan/#"])
+def test_c2i_a_local_domain_rule_is_no_forward(server: str) -> None:
+    dep = parse_dns_dependency({"d": {".type": "dnsmasq", "server": server}})
+    assert dep is not None and dep.complete and dep.uses == frozenset()
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"d": {".type": "dnsmasq", "server": ["upstream.example"]}},
+        {"d": {".type": "dnsmasq", "server": [""]}},
+        {"l": {".type": "dhcp", "dhcp_option": ["6,192.0.2.1,bad"]}},
+        {"l": {".type": "dhcp", "dhcp_option": [7]}},
+        {"l": {".type": "dhcp", "ra": ["server"]}},
+        {"x": "not a section"},
+    ],
+)
+def test_c2i_anything_unreadable_is_incomplete(values: dict[str, Any]) -> None:
+    dep = parse_dns_dependency(values)
+    assert dep is not None and dep.complete is False
+
+
+@pytest.mark.parametrize(
+    ("section", "serves"),
+    [
+        ({"ra": "server"}, True),
+        ({"dhcpv6": "hybrid"}, True),
+        ({"ignore": "1", "ra": "server"}, True),
+        ({"ra": "relay", "dhcpv6": "relay"}, False),
+        ({"ra": "disabled", "dhcpv6": "disabled"}, False),
+        ({"ignore": "1"}, False),
+    ],
+)
+def test_c2i_odhcpd_serving_dns_is_seen(section: dict[str, str], serves: bool) -> None:
+    dep = parse_dns_dependency({"lan": {".type": "dhcp", **section}})
+    assert dep is not None and dep.serves_dns_v6 is serves
+
+
+def test_c2i_no_dns_option_is_dropped() -> None:
+    """Unlike the Security Center's set (32 at most), nothing is cut."""
+    opts = [f"tag:t{i},6,198.51.100.{i}" for i in range(1, 60)]
+    dep = parse_dns_dependency({"m": {".type": "mac", "dhcp_option": opts}})
+    assert dep is not None and dep.complete and len(dep.uses) == 59
+    assert parse_dns_dependency(None) is None
+
+
+def test_c2i_the_resolver_limit_matches_the_api() -> None:
+    from custom_components.openwrt_router.api import DIAG_MAX_DNS_SERVERS
+
+    assert he.DIAG_DNS_SERVERS_LIMIT == DIAG_MAX_DNS_SERVERS

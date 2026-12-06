@@ -4397,12 +4397,20 @@ Router-Aufruf brauchen dürfen):
 - Verglichen wird nur die Adresse, über die Home Assistant den Router erreicht. Eine zweite
   Adresse dieses Routers als DNS eines anderen sieht die Herleitung nicht. In der Flotte sind die
   AP-Adressen statisch und die Router nutzen das Gateway als DNS.
-- Weiterleitungen per `server` in der dnsmasq-Sektion eines Nachbarn werden nicht gelesen;
-  ebenso Router, die nicht in Home Assistant eingetragen sind. Je Nachbar zählen höchstens 8
-  Resolver (`DIAG_MAX_DNS_SERVERS`).
+- Router, die nicht in Home Assistant eingetragen sind, sieht die Herleitung nicht.
+- Was ein Nachbar verteilt oder wohin er weiterleitet, liest `dhcp_health.parse_dns_dependency`
+  aus derselben `uci get dhcp`-Abfrage, die der Poll schon macht (kein neuer Aufruf): die
+  DNS-Option jeder Sektion (`dhcp`, `tag`, `mac`, `vendorclass` …) und die `server`-Weiterleitungen
+  der dnsmasq-Sektionen. Ohne Kürzung; ist ein Wert nicht lesbar, gilt der Nachbar als
+  unbekannt. Zeigt ein Nachbar 8 oder mehr eigene Resolver (Grenze `DIAG_MAX_DNS_SERVERS`, die
+  Liste kann gekürzt sein), gilt er ebenfalls als unbekannt.
+- `service_dependant_clients` am AP verlangt zusätzlich, dass dort kein odhcpd als RA- oder
+  DHCPv6-Server läuft (`ra`/`dhcpv6` = `server` oder `hybrid`): Dann kündigt der AP sich selbst
+  als DNS für IPv6-Clients an. Das odhcpd-Verhalten ist aus der Doku, nicht an Hardware geprüft.
 - Die DHCP-Konfiguration eines APs ohne Pool liest der Poll etwa einmal pro Stunde
   (`DHCP_CONFIG_RETRY_CYCLES` = 60 Polls). Ein Pool, der in dieser Stunde am AP eingeschaltet
-  wurde, ist noch nicht bekannt.
+  wurde, ist noch nicht bekannt. Scheitert ein späteres Lesen mit einem allgemeinen Fehler,
+  gilt beim Nachbarn wie beim AP der letzte gelesene Stand weiter (TODO).
 - `enabled` eines Dienstes stammt aus `rc list`, das höchstens alle 6 h neu gelesen wird
   (`RC_LIST_REFRESH_INTERVAL`; Schalten über HA leert den Zwischenspeicher). Wird dnsmasq per
   SSH oder LuCI mit `disable` abgeschaltet und stürzt danach ab, kann es bis zu 6 h als
