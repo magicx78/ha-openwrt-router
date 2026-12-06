@@ -184,8 +184,8 @@ zum Switch und vom Switch trägt ihre Herkunft:
 | Widerspruch (`conflict`) | „!“ an der Linie | Port aus, andere Geschwindigkeit, anderer Gateway-Port oder anderer Uplink des Routers. Deine Angabe bleibt stehen und wird nur markiert. |
 
 Ohne Beleg gibt es keine Linie, der Anschluss bleibt „unbekannt“. Mit MAC-Tabelle nennt die
-Switch-Karte dann den Grund (Gateway-Port unbekannt, unklar oder der Switch hängt hinter einem
-Router bzw. einem anderen Switch) und dass der Port unter
+Switch-Karte dann den Grund (Gateway-Port unbekannt, unklar, am selben Gateway-Port steht ein
+Router, oder der Switch hängt hinter einem anderen Switch) und dass der Port unter
 „Port-Belegung“ eingetragen werden kann. Der Switch erscheint nicht
 mehr als Client des Gateways.
 

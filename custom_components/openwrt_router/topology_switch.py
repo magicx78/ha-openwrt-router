@@ -923,24 +923,24 @@ def build_switch_topology(
     mac_sets = _router_mac_sets(routers, router_macs)
     gateway_macs = mac_sets.get(gw, frozenset()) if gw is not None else frozenset()
 
-    def _downstream(own: _Switch) -> frozenset[str]:
-        """MACs other switches learn on their non-uplink ports."""
-        out: set[str] = set()
-        for other in parsed:
-            m = measured.get(other.entry_id)
-            if other is own or other.fdb is None or m is None or m.uplink is None:
-                continue
-            out.update(mac for mac, i in other.fdb.items() if i not in m.uplink_ports)
-        return frozenset(out)
-
+    downs = {sw.entry_id: _down_macs(sw, measured.get(sw.entry_id)) for sw in parsed}
+    evidences = {
+        sw.entry_id: _evidence(sw, downs[sw.entry_id], fdb, gateway_macs)
+        for sw in parsed
+    }
     derived: dict[str, _Derived | None] = {
         sw.entry_id: _derive_gateway_port(
             sw,
             measured.get(sw.entry_id),
             fdb,
-            gateway_macs,
+            evidences[sw.entry_id],
+            downs[sw.entry_id],
             mac_sets,
-            _downstream(sw),
+            [
+                (other_down, evidences[o.entry_id])
+                for o in parsed
+                if o is not sw and (other_down := downs[o.entry_id]) is not None
+            ],
         )
         for sw in parsed
     }
@@ -1215,48 +1215,71 @@ class _Derived:
     via: str | None = None  # "router" / "switch": something stands between
 
 
+def _down_macs(sw: _Switch, meas: _Measured | None) -> frozenset[str] | None:
+    """MACs the switch learns on its non-uplink ports; None without a table."""
+    if sw.fdb is None or meas is None or meas.uplink is None:
+        return None
+    return frozenset(m for m, i in sw.fdb.items() if i not in meas.uplink_ports)
+
+
+def _evidence(
+    sw: _Switch,
+    down: frozenset[str] | None,
+    fdb: Mapping[str, str],
+    gateway_macs: frozenset[str],
+) -> frozenset[str]:
+    """Devices behind the switch that the gateway's FDB also places."""
+    if down is None:
+        return frozenset()
+    return frozenset(
+        m for m in down if m in fdb and m not in gateway_macs and m not in sw.macs
+    )
+
+
+def _cover(macs: frozenset[str], down: frozenset[str]) -> float:
+    return len(macs & down) / len(macs) if macs else 0.0
+
+
 def _derive_gateway_port(
     sw: _Switch,
     meas: _Measured | None,
     fdb: Mapping[str, str],
-    gateway_macs: frozenset[str],
+    evidence: frozenset[str],
+    down: frozenset[str] | None,
     router_macs: Mapping[str, frozenset[str]],
-    downstream_macs: frozenset[str],
+    others: Sequence[tuple[frozenset[str], frozenset[str]]],
 ) -> _Derived | None:
     """Gateway port the devices behind the switch's non-uplink ports stand on.
 
     Needs a valid switch MAC table with a known uplink port: a MAC the switch
     learns on another port is behind the switch, so wherever the gateway's
     FDB places it is the gateway port facing the switch. Only an agreement of
-    at least ``MIN_DERIVED_MACS`` devices on a single gateway port counts;
-    the gateway's own MACs say nothing. None: nothing to compare.
+    at least ``MIN_DERIVED_MACS`` devices (``evidence``) on a single gateway
+    port counts. None: nothing to compare.
 
     The derived port only says "behind that gateway port". It is no direct
     link when a router the switch learns at its uplink stands on the same
-    gateway port (the switch hangs behind that router), or when another
-    switch learns this switch's MACs or its devices on one of its non-uplink
-    ports (a cascade, this switch behind the other): then ``port`` stays
-    None and ``via`` says why.
+    gateway port, or when the switch hangs behind another switch: that one
+    learns this switch's own MACs on a non-uplink port, or covers a larger
+    share of this switch's devices than this switch covers of its own (the
+    upper switch of a cascade sees the lower one's devices, not the other
+    way round). ``others``: (down MACs, evidence) of every other switch with
+    a table. Then ``port`` stays None and ``via`` says why.
     """
-    if sw.fdb is None or meas is None or meas.uplink is None:
+    if down is None or meas is None:
         return None
     ports: dict[str, str] = {}
-    evidence: set[str] = set()
-    for mac, idx in sorted(sw.fdb.items()):
-        if idx in meas.uplink_ports or mac in gateway_macs or mac in sw.macs:
-            continue
-        gw_port = fdb.get(mac)
-        if gw_port is None:
-            continue
-        evidence.add(mac)
-        ports.setdefault(gw_port.casefold(), gw_port)
+    for mac in sorted(evidence):
+        ports.setdefault(fdb[mac].casefold(), fdb[mac])
     count = len(evidence)
     names = tuple(ports[k] for k in sorted(ports))
     port = names[0] if len(names) == 1 and count >= MIN_DERIVED_MACS else None
     if port is None:
         return _Derived(None, count, names)
-    if (sw.macs | evidence) & downstream_macs:
-        return _Derived(None, count, names, via="switch")
+    for other_down, other_evidence in others:
+        mine = _cover(evidence, other_down)
+        if sw.macs & other_down or (mine > 0 and mine > _cover(other_evidence, down)):
+            return _Derived(None, count, names, via="switch")
     for rid in sorted(meas.at_uplink):
         if any(m in fdb and _same_port(fdb[m], port) for m in router_macs.get(rid, ())):
             return _Derived(None, count, names, via="router")

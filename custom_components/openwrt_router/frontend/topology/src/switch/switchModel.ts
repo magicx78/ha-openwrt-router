@@ -480,9 +480,9 @@ export function hintText(h: SwitchConflict, routerName: (id: string) => string =
       return `Gateway-Port unbekannt: ${found}. Keine Linie; Port in den Switch-Optionen eintragen`;
     }
     case 'gateway_not_direct': {
-      const via = h.via === 'router' ? 'einem Router' : h.via === 'switch' ? 'einem anderen Switch' : 'einem anderen Gerät';
-      const where = typeof h.gateway_port === 'string' ? ` an ${h.gateway_port.toUpperCase()}` : '';
-      return `Der Switch hängt hinter ${via}${where}, nicht direkt am Gateway: keine Linie zum Gateway`;
+      const where = typeof h.gateway_port === 'string' ? `An Gateway-Port ${h.gateway_port.toUpperCase()}` : 'Am Gateway';
+      if (h.via === 'router') return `${where} steht auch ein Router, den der Switch am Uplink sieht: keine direkte Linie zum Gateway`;
+      return `Der Switch hängt hinter einem anderen Switch (${where.replace(/^An /, '').replace(/^Am /, '')}): keine direkte Linie zum Gateway`;
     }
     case 'gateway_port_ambiguous':
       return `Geräte hinter dem Switch stehen am Gateway an mehreren Ports (${Array.isArray(h.gateway_ports) ? h.gateway_ports.map((p) => String(p).toUpperCase()).join(', ') : '?'}): Gateway-Port unklar, keine Linie`;

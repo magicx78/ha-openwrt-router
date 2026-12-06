@@ -269,3 +269,30 @@ def test_switch_seen_on_two_ports_names_those_ports() -> None:
             "uplink": case.SWITCH_UPLINK,
         }
     ]
+
+
+def test_cascade_of_two_derived_switches_keeps_the_upper_edge() -> None:
+    """Neither switch talks to the gateway: the upper one keeps its edge."""
+    kw = case.kwargs()
+    first = kw["switches"][0]
+    # the upper switch learns the lower one's devices at port 5, not its MAC
+    first["fdb"] |= {DEV2[0]: 5, DEV2[1]: 5}
+    kw["switches"].append(_second_switch())
+    kw["gateway_fdb"] |= {DEV2[0]: "lan3", DEV2[1]: "lan3"}
+    result = ts.build_switch_topology(case.nodes(), case.edges(), **kw)
+    ids = by_id(result.edges)
+    upper = ids[GW_EDGE]["attributes"]
+    assert (upper["provenance"], upper["gateway_port"]) == ("inferred", "lan3")
+    assert f"{case.GW}--switch--{SID2}" not in ids
+    assert by_id(result.nodes)[SID2]["attributes"]["hints"] == [
+        {
+            "reason": "gateway_not_direct",
+            "via": "switch",
+            "gateway_port": "lan3",
+            "uplink": 1,
+        }
+    ]
+    assert sw_attrs(result)["hints"] == []
+    # same result whatever order the switches come in
+    kw["switches"].reverse()
+    assert ts.build_switch_topology(case.nodes(), case.edges(), **kw) == result

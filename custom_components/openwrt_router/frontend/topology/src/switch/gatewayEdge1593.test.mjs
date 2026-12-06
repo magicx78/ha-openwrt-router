@@ -127,7 +127,10 @@ test('ambiguous gateway port and a contradicting entry are named', () => {
 test('a switch behind a router or another switch says so', () => {
   assert.equal(
     hintText({ reason: 'gateway_not_direct', via: 'router', gateway_port: 'lan1', uplink: 2 }),
-    'Der Switch hängt hinter einem Router an LAN1, nicht direkt am Gateway: keine Linie zum Gateway',
+    'An Gateway-Port LAN1 steht auch ein Router, den der Switch am Uplink sieht: keine direkte Linie zum Gateway',
   );
-  assert.match(hintText({ reason: 'gateway_not_direct', via: 'switch', gateway_port: 'lan3' }), /hinter einem anderen Switch an LAN3/);
+  assert.equal(
+    hintText({ reason: 'gateway_not_direct', via: 'switch', gateway_port: 'lan3' }),
+    'Der Switch hängt hinter einem anderen Switch (Gateway-Port LAN3): keine direkte Linie zum Gateway',
+  );
 });
