@@ -14,8 +14,11 @@
   Umsetzung je Paket auf `feature/self-healing-c2-<paket>` von `origin/main` · Basis: v1.58.1
 - **Erledigt (gemergt, Release 1.59.0):** Plan (#119) · C2-A typisierter Router-Aufruf (#124,
   noch ohne Aufrufer) · C2-B Speicher Minor 3 (#122) · C2-C Faktenquelle, `plans` mit Block
-  `preflight` (#125). Danach gemergt: C2-F mit K1-6 (#129). Weiter nur Observe.
-- **In Arbeit:** C2-D1 auf `feature/self-healing-c2-d1` (PR siehe unten). Darin:
+  `preflight` (#125). Weiter nur Observe.
+- **Erledigt (gemergt, Release 1.59.1):** C2-F (#129): eigener Audit-Modulname
+  `self_healing_manual` (K1-7), Ringe 1200 bzw. 500 + 800, Security-Veto ab `warning` (K1-6,
+  aus C2-C hierher verschoben). K1-4 nicht umgesetzt, wandert nach C2-H.
+- **In Arbeit:** C2-D1 auf `feature/self-healing-c2-d1` (PR #131, nicht in 1.59.1, Merge nach dem Release). Darin:
   - P2-2 aus dem Review von #125 gelöst: Bei `in_maintenance`, `breaker_open` und
     `concurrent_repair` gilt der strengere Wert aus Engine und Quelle (`heal_engine._stricter`).
   - `heal_executor.py` ist der einzige Ort, der `restart_service_typed` aufruft. Das prüft ein
@@ -67,8 +70,9 @@
   `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
   `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
   sobald der Tab den Block `preflight` anzeigt.
-- **Blocker:** keiner.
-- **Nächster Schritt:** C2-D1 mergen (Master), danach C2-D2 (Nachprüfung) und C2-E (Routen).
+- **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
+  der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
+- **Nächster Schritt:** C2-D1 mergen (Master, nach dem Release 1.59.1), danach C2-D2 (Nachprüfung) und C2-E (Routen).
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);

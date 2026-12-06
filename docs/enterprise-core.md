@@ -129,9 +129,10 @@ Für das Backup und das ACL-Schreiben per SSH merkt sich der Core je Router den 
 
 ## Audit-Log
 
-Zwei Ringe im Store `openwrt_router.audit`: allgemein (höchstens 1100 Einträge seit 1.53.0,
-`AUDIT_MAX_EVENTS`; davor 1000) und Sicherheit (500 Core-Einträge, alles mit `security.`, dazu
-höchstens 500 sicherheitsrelevante Modul-Einträge, 100 je Modul), je höchstens 90 Tage. Jeder Eintrag geht
+Zwei Ringe im Store `openwrt_router.audit`: allgemein (höchstens 1200 Einträge seit 1.59.1,
+`AUDIT_MAX_EVENTS`; 1100 seit 1.53.0, davor 1000) und Sicherheit (500 Core-Einträge, alles mit
+`security.`, dazu höchstens 800 sicherheitsrelevante Modul-Einträge seit 1.59.1, vorher 500;
+100 je Modul), je höchstens 90 Tage. Jeder Eintrag geht
 auch als HA-Event auf den Bus. Einträge enthalten nur IDs, Zähler und Fingerprints, keine
 IP-Adressen, Hostnamen oder Geheimnisse. Wiederholte Fehler werden 24 Stunden lang nur
 gezählt, nicht erneut gemeldet; Pflicht-Einträge (Freigaben, Export, Löschen, ACL,
