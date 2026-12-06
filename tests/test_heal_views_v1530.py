@@ -148,9 +148,9 @@ def test_the_reading_routes_stay_get_only() -> None:
     reading routes of C1 take GET only. Since C2-E the writing routes
     (``WRITE_ROUTES``, ``tests/test_heal_c2_write_routes.py``) add POST."""
     writers = ("post", "put", "patch", "delete")
-    assert len(hv.SELF_HEALING_VIEWS) == 13  # C2-H: breaker acknowledgement, stuck release
+    assert len(hv.SELF_HEALING_VIEWS) == 14  # C2-H: breaker, stuck release; facts
     readers = [v for v in hv.SELF_HEALING_VIEWS if hasattr(v, "get")]
-    assert len(readers) == 5
+    assert len(readers) == 6  # facts (read only, admins)
     for view_class in hv.SELF_HEALING_VIEWS:
         assert view_class.requires_auth is True
         assert view_class.url.startswith(hv.BASE_URL + "/")

@@ -1379,6 +1379,10 @@ class NetIntelligence:
         """True while ``router`` (or the whole fleet) is in maintenance."""
         return router in self._maintenance or self._fleet_maintenance()
 
+    def fleet_in_maintenance(self) -> bool:
+        """True while the whole fleet is in maintenance (memory only)."""
+        return self._fleet_maintenance()
+
     def announced_reopen_count(self, incident_id: str) -> int | None:
         """The reopen count with which ``incident_id`` was announced on the
         bus (``opened``/``reopened``) and is still open, else None.
@@ -1767,6 +1771,61 @@ class NetIntelligence:
             "maintenance": entry_id in self._maintenance,
             "incidents_announced_fleet": len(self._announced),
             "wifi_coverage": self._wifi.coverage(entry_id),
+            "topology": self._topology_diagnostics(entry_id),
+        }
+
+    def topology_rows(self) -> dict[str, dict[str, Any]]:
+        """Per loaded router its place in the tree (memory only; entry ids).
+
+        ``in_topology`` (a gateway or a router with an edge), ``role``
+        (``gateway`` / ``child`` / None), ``parent`` (entry id), ``edge``
+        (``observed`` / ``inferred`` / ``remembered``), ``depth`` (hops up
+        to its root) and ``behind`` (routers downstream of it).
+        """
+        topo = self._topology
+        rows: dict[str, dict[str, Any]] = {}
+        for router in sorted(self._routers):
+            up = topo.uplinks.get(router)
+            gateway = router in topo.gateways
+            placed = gateway or up is not None
+            edge = None
+            if up is not None:
+                edge = (
+                    "observed"
+                    if up.observed
+                    else "remembered"
+                    if up.remembered
+                    else "inferred"
+                )
+            rows[router] = {
+                "in_topology": placed,
+                "role": "gateway" if gateway else "child" if up is not None else None,
+                "parent": None if up is None else up.parent,
+                "edge": edge,
+                "depth": topo.depth(router) if placed else None,
+                "behind": len(topo.behind(router)),
+            }
+        return rows
+
+    def _topology_diagnostics(self, entry_id: str) -> dict[str, Any]:
+        """The tree for the diagnostics download: rows by index (the order
+        of the entry ids), never an entry id, a name or an address."""
+        rows = self.topology_rows()
+        index = {router: i for i, router in enumerate(rows)}
+        return {
+            "routers": [
+                {
+                    "index": index[router],
+                    "this_router": router == entry_id,
+                    **row,
+                    "parent": index.get(row["parent"]),
+                }
+                for router, row in rows.items()
+            ],
+            "routers_without_place": sum(
+                1 for row in rows.values() if not row["in_topology"]
+            ),
+            "gateways": sum(1 for row in rows.values() if row["role"] == "gateway"),
         }
 
     # -- score, entities and bus events (P6) --------------------------------------

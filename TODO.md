@@ -6,6 +6,26 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus der NI-Topologie (LLDP hinter abgeleiteter Kante, nach 1.59.4)
+
+- [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
+      Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
+      `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
+      (z. B. am `lan2` des APs) per Ableitung am Gateway, weil dessen FDB ihn am Switch-Port
+      zeigt (docs/network-intelligence.md, „How the router tree is built“).
+- [ ] **Ableitung aus der FDB auch ohne ARP:** heute braucht die Ableitung die Adresse des
+      anderen Routers in der ARP-Tabelle neben dem FDB-Eintrag (`trunk_port_map`). Über die
+      eigenen MACs der Router (`collect_own_macs`) ließe sich ein Router auch ohne ARP-Eintrag
+      einem Port zuordnen.
+- [ ] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
+      `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt keinen Eintrag ins
+      Audit (`core_audit`). Nachrüsten (wer, wann, Router oder Flotte, Dauer).
+- [ ] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt nur die Wartung
+      des Routers (`maintenance`), nicht die der Flotte (`settings.maintenance.fleet_until`).
+- [ ] Der erste LLDP-Lauf ab den Gateways setzt den eigenen Port eines Kindes nur aus dessen
+      LLDP; fehlt dort der Eintrag des Elternteils, bleibt `local_port` leer (der neue Lauf ab
+      den übrigen Routern nimmt dann die Trunk-Map). Angleichen, wenn es stört.
+
 ### Offen aus 1.59.4 (Vorher/Nachher und Schlaf-Erkennung #144, Self-Healing C2-I #143)
 
 - [ ] **Nach dem Update auf 1.59.4 an der echten Instanz prüfen** (Checkliste im Release-PR):

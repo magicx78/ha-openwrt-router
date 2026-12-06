@@ -1116,12 +1116,25 @@ def _dns_dependant_routers(
     Assistant): both are skipped. Memory only, never raises. Limits: only
     the address Home Assistant uses for the router is compared; dnsmasq
     ``server`` forwards of a neighbour are not read."""
+    return dns_dependant_routers(hass, router_id, pf)[0]
+
+
+def dns_dependant_routers(
+    hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts
+) -> tuple[int | None, str | None]:
+    """:func:`_dns_dependant_routers` with the reason code of an unknown
+    (None when known): ``dhcp_pool_active``, ``dhcp_pools_unknown``,
+    ``poll_not_fresh``, ``own_address_unknown``, ``router_entry_disabled``,
+    ``router_resolvers_unknown``, ``router_uses_this_router`` or
+    ``source_error``. Memory only, never raises."""
     try:
         pools = pf.dhcp_pools_active.value
-        if type(pools) is not int or pools != 0:
-            return None
+        if type(pools) is not int:
+            return None, "dhcp_pools_unknown"
+        if pools != 0:
+            return None, "dhcp_pool_active"
         if hpf._poll_fresh(pf)[0] is not True:
-            return None
+            return None, "poll_not_fresh"
         _engine, src = hpf.fact_sources_for(hass, router_id)
         own_entry = (
             hass.config_entries.async_get_entry(src.entry_id)
@@ -1130,23 +1143,48 @@ def _dns_dependant_routers(
         )
         own = _ip_of(getattr(own_entry, "data", {}).get(CONF_HOST))
         if own is None:
-            return None
+            return None, "own_address_unknown"
         for entry in hass.config_entries.async_entries(DOMAIN):
             if entry.entry_id == src.entry_id or is_switch_entry(entry):
                 continue
             if getattr(entry, "source", None) == SOURCE_IGNORE:
                 continue
             if getattr(entry, "disabled_by", None):
-                return None  # review P0-1: unknown, not "none"
+                return None, "router_entry_disabled"  # review P0-1
             used = _resolvers_of(entry, pf.wall_at)
-            if used is None or own in used:
-                return None
-        return 0
+            if used is None:
+                return None, "router_resolvers_unknown"
+            if own in used:
+                return None, "router_uses_this_router"
+        return 0, None
     except Exception as err:  # noqa: BLE001 - unknown, never "none"
         _LOGGER.debug(
             "Self-Healing: DNS dependants not readable (%s)", type(err).__name__
         )
-        return None
+        return None, "source_error"
+
+
+def service_dependants(
+    hass: HomeAssistant,
+    router_id: str,
+    pf: hpf.PreflightFacts,
+    clients: int | None,
+) -> tuple[int | None, int | None]:
+    """The DNS dependants of a dnsmasq restart (C2-I): the routers
+    (:func:`_dns_dependant_routers`) and the clients - ``clients`` (the
+    lease lower bound or None), 0 when no router depends and the router
+    hands out no DNS itself.
+
+    C2-I, master's decision (from the user's "Ja, auch ohne Pool"): no
+    active pool (config read), a fresh poll and no other router hands out
+    this router's address as DNS - no client gets it from DHCP. The same
+    strict derivation as for the routers; else unknown (blocks). Limit: a
+    client with this address typed in as its DNS is not visible (docs
+    18.9). Memory only, never raises."""
+    routers = _dns_dependant_routers(hass, router_id, pf)
+    if routers == 0 and clients is None and _hands_out_no_dns_itself(hass, router_id):
+        clients = 0
+    return routers, clients
 
 
 def _ip_of(raw: Any) -> str | None:
@@ -1398,21 +1436,14 @@ class MemoryFactsProvider:
             if service in OBSERVED_RESTART_SERVICES:
                 # C2-I, master's decision: derived where the data allows,
                 # else unknown (blocks); replaces the lease lower bound
-                routers = _dns_dependant_routers(self.hass, rid, pf)
-                risk = replace(risk, service_dependant_routers=routers)
-                if (
-                    routers == 0
-                    and risk.service_dependant_clients is None
-                    and _hands_out_no_dns_itself(self.hass, rid)
-                ):
-                    # C2-I, master's decision (from the user's "Ja, auch ohne
-                    # Pool"): no active pool (config read), a fresh poll and
-                    # no other router hands out this router's address as
-                    # DNS - no client gets it from DHCP. The same strict
-                    # derivation as for the routers; else unknown (blocks).
-                    # Limit: a client with this address typed in as its DNS
-                    # is not visible (docs 18.9).
-                    risk = replace(risk, service_dependant_clients=0)
+                routers, clients = service_dependants(
+                    self.hass, rid, pf, risk.service_dependant_clients
+                )
+                risk = replace(
+                    risk,
+                    service_dependant_routers=routers,
+                    service_dependant_clients=clients,
+                )
         facts = HealFacts(
             candidate_action=None if proposal is None else action_type,
             candidate_params=None if proposal is None else params,

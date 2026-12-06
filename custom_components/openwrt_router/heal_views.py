@@ -80,6 +80,7 @@ from .heal_model import (
     RemediationAction,
     RouterHold,
 )
+from .heal_preview import facts_preview
 from .heal_store import (
     MAX_ACTIONS,
     MAX_OPEN_PER_ROUTER,
@@ -119,6 +120,7 @@ _HOST_NAME: Final = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.IGNORECASE)
 
 ACTIONS_QUERY_KEYS: Final = frozenset({"router_id", "state", "open", "limit", "offset"})
 PLANS_QUERY_KEYS: Final = frozenset({"router_id", "action_id"})
+FACTS_QUERY_KEYS: Final = frozenset({"router_id"})
 
 _MESSAGES: Final[Mapping[str, str]] = {
     "invalid_request": "The request is not valid",
@@ -629,6 +631,38 @@ class SelfHealingPlansView(_View):
         return self.json(body, headers=dict(NO_STORE))
 
 
+class SelfHealingFactsView(_View):
+    """Per router its place in Network Intelligence's tree and the facts
+    Self-Healing derives for a dnsmasq restart (read only, admins;
+    ``heal_preview``). No router call, nothing created or changed."""
+
+    url = f"{BASE_URL}/facts"
+    name = f"{VIEW_NAME_PREFIX}facts"
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        """Read (no body, strict query: ``router_id``)."""
+        try:
+            hass = _admin(request)
+            engine = _engine(hass)
+            await read_body(request, {})
+            router_id = _router_id(_query(request, FACTS_QUERY_KEYS))
+            known = engine.router_ids()
+            if router_id is not None and router_id not in known:
+                raise RequestError(404, "unknown_router")
+            names = {rid: router_name(hass, engine, rid) for rid in known}
+            chosen = [rid for rid in known if router_id in (None, rid)]
+            body = {
+                "v": API_VERSION,
+                "generated_at": time.time(),
+                **facts_preview(hass, engine, chosen, names),
+            }
+        except RequestError as err:
+            return error_response(err)
+        except Exception as err:  # noqa: BLE001 - logged by type, a 500
+            return _failed(self.name, err)
+        return self.json(body, headers=dict(NO_STORE))
+
+
 # --- the writing routes (C2-E) -----------------------------------------------------------
 
 # The one confirmation an approval needs (E3): the admin checked that the
@@ -1101,6 +1135,7 @@ SELF_HEALING_VIEWS: Final[tuple[type[HomeAssistantView], ...]] = (
     SelfHealingActionView,
     SelfHealingSettingsView,
     SelfHealingPlansView,
+    SelfHealingFactsView,
     SelfHealingPreflightView,
     SelfHealingApproveView,
     SelfHealingRejectView,
@@ -1118,6 +1153,7 @@ ROUTE_ACCESS: Final[Mapping[str, str]] = {
     SelfHealingActionView.url: "admin",
     SelfHealingSettingsView.url: "admin",
     SelfHealingPlansView.url: "admin",
+    SelfHealingFactsView.url: "admin",
 }
 # The writing routes (C2-E): admins with a login session only (never a
 # long-lived access token), whatever the panel's setting.
