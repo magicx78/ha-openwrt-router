@@ -4086,8 +4086,8 @@ Vorfall (Network Intelligence) → Observe-Datensatz (observe.evaluate)
   - Riegel und Modus;
   - Hold;
   - Wartung (Datensatz und Network Intelligence);
-  - bei einem DNS-Neustart die zu bestätigenden Nachbarn: live genau die bestätigte Menge
-    (`neighbours_changed`, 18.10);
+  - bei einem DNS-Neustart die Nachbarn: keiner sperrt (`neighbour_blocks`), und die zu
+    bestätigenden sind live genau die bestätigte Menge (`neighbours_changed`, 18.10);
   - Schutzschalter (gespeichert und aus der Schleifenansicht);
   - Security-Veto ab `warning`.
 
@@ -4461,7 +4461,7 @@ Freigabeweg, mit einem eigenen Pflicht-Häkchen je Router, das ihn beim Namen ne
 
 | Teil | Regel |
 |---|---|
-| Wer zählt | Eine Stelle entscheidet: `heal_engine.classified_neighbours` teilt jeden Nachbarn über `neighbour_kind` ein (bestätigen, frei, sperrt). Fakt, Herleitung, Freigabe und Route lesen dieselbe Einteilung. **Zu bestätigen** sind (1) `is_unconfirmed_neighbour`: Eintrag deaktiviert (`disabled_by` gesetzt) oder im Zustand `NOT_LOADED`, `SETUP_ERROR`, `SETUP_RETRY` oder `MIGRATION_ERROR` (`CONFIRMABLE_ENTRY_STATES`), und (2) ein `LOADED`-Eintrag ohne erfolgreichen Poll seit mindestens `NEIGHBOUR_UNREACHABLE_AFTER_S` = 1800 s (30 min, gemessen an `data.last_seen`), dessen letzte Daten in `coordinator.data` noch lesbar sind (dieselbe Lese-Logik wie für frische Nachbarn) und die Adresse des Ziels nicht nennen. Switch-Einträge und ignorierte Erkennungen zählen wie bisher nicht |
+| Wer zählt | Eine Stelle entscheidet: `heal_engine.classified_neighbours` teilt jeden Nachbarn über `neighbour_kind` ein (bestätigen, frei, sperrt). Fakt, Herleitung, Freigabe und Route lesen dieselbe Einteilung. **Zu bestätigen** sind (1) `is_unconfirmed_neighbour`: Eintrag deaktiviert (`disabled_by` gesetzt) oder im Zustand `NOT_LOADED`, `SETUP_ERROR`, `SETUP_RETRY` oder `MIGRATION_ERROR` (`CONFIRMABLE_ENTRY_STATES`), und (2) ein `LOADED`-Eintrag ohne erfolgreichen Poll seit mindestens `NEIGHBOUR_UNREACHABLE_AFTER_S` = 1800 s (30 min, gemessen von `data.last_seen` bis zur Wall-Zeit, aber nie unter der Höchstmarke der Sicherheitsuhr `SafetyClock.high`, siehe „Uhr zurückgestellt“), dessen letzte Daten in `coordinator.data` noch lesbar sind (dieselbe Lese-Logik wie für frische Nachbarn) und die Adresse des Ziels nicht nennen. Switch-Einträge und ignorierte Erkennungen zählen wie bisher nicht |
 | Was weiter hart sperrt | ein Eintrag im Zustand `SETUP_IN_PROGRESS`, `UNLOAD_IN_PROGRESS`, `FAILED_UNLOAD` oder einem unbekannten Zustand (kein dauerhafter Befund); ein **geladener** Nachbar mit einer Poll-Lücke unter 30 Minuten (vorübergehend: abwarten) oder ohne lesbare letzte Daten; jeder Nachbar, dessen Daten – frisch oder die letzten bekannten – zeigen, dass er die Adresse nutzt, verteilt oder dorthin weiterleitet; eine nicht lesbare Eintragsliste; mehr als `NEIGHBOURS_MAX` = 16 zu bestätigende Einträge |
 | Fakt | `PreflightFacts.dns_neighbours_unconfirmed`: die sortierten Nachbar-Kennungen (`heal_preflight.neighbour_token`: „n“ und 16 Hex-Zeichen eines sha256 über die Entry-ID; nie Entry-ID, Adresse oder Name). Die Herleitung zählt einen solchen Nachbarn nur, wenn dieser Fakt ihn nennt |
 | Herleitung | `_dns_dependant_routers` liefert (0, n): 0 abhängige Router, n zu bestätigen. Die Kontext-Fakten heißen `service_dependant_routers` = 0 und `service_neighbours_unconfirmed` = n |
@@ -4473,6 +4473,8 @@ Freigabeweg, mit einem eigenen Pflicht-Häkchen je Router, das ihn beim Namen ne
 | Name | Dieselben Quellen wie der Router-Name im Tab, beste zuerst: Name, den der Nutzer dem Gerät gab, Gerätename, Titel des Eintrags – jeweils durch `_plain_name` (keine Adresse, kein Hostname mit Punkt, keine reine Kennung). Tragen mehrere Router der Liste denselben Namen, hängt die Route den Anfang ihrer Kennung an („AP (n1a2b3)“, länger, falls nötig; höchstens 64 Zeichen) |
 | Dialog | Je Router ein Häkchen: „Router „X“ ist abgeschaltet oder nutzt die Adresse dieses Routers weder selbst als DNS noch verteilt er sie an seine Geräte.“ Der Knopf ist erst frei, wenn alle Häkchen gesetzt sind |
 | Prüfung beim Aufruf | `_still_proposed_now` verlangt zusätzlich, dass die neue Entscheidung `requires_approval` ist (18.9). Ein Nachbar, der seit der Freigabe belegt dahinter hängt oder dessen Lage unlesbar wurde, stoppt den Aufruf so auch dann, wenn der Fingerabdruck gleich blieb |
+| Harte Sperre am Gate | `_call_gate` liest unmittelbar vor dem Aufruf (nichts dazwischen abgewartet) die Einteilung `classified_neighbours` erneut (`_neighbour_gate`). Sperrt dort irgendein Nachbar (frischer Poll nennt das Ziel, Übergangszustand, geladen ohne Daten, kurze Lücke …), endet der Datensatz als FAILED `call_not_sent_neighbour_blocks`, auch wenn die zu bestätigende Menge gleich blieb. Ist die Einteilung nicht lesbar oder die Menge eine andere, `call_not_sent_neighbours_changed` |
+| Uhr zurückgestellt | Die Poll-Alter der Nachbarn misst `classified_neighbours` gegen `max(Wall-Zeit, SafetyClock.high)` (`_neighbour_now`), so wie das Alter des eigenen Polls über `wall_clock_lag_s` an derselben, nie gesenkten Marke gemessen wird. Wird die Uhr des HA-Hosts zurückgestellt, wirkt ein seit 40 Minuten stummer Nachbar damit nicht wie 5 Minuten alt (sonst wäre er „frei“, ohne Häkchen). Ohne laufende Engine oder ohne Marke ist kein geladener Nachbar frei oder bestätigbar (er sperrt) |
 
 **Abweichung vom Vorschlag des Masters.** Der Vorschlag nannte als harte Sperre ein belegtes
 „hängt hinter dem Ziel“, z. B. aus der letzten bekannten Topologie. Eine solche Erinnerung gibt es
@@ -4490,9 +4492,10 @@ statt bestätigt zu werden.
 Router, der doch läuft und das Ziel als DNS nutzt, verliert für die Dauer des Neustarts (wenige
 Sekunden) die Namensauflösung. Bei einem nicht erreichbaren, geladenen Router zeigen die letzten
 Daten den Stand von vor mindestens 30 Minuten; eine Änderung danach sieht die Herleitung nicht.
-Die Schwelle misst Wall-Zeit gegen `last_seen`: Springt die Uhr vor, kann ein Router früher als
-„nicht erreichbar“ gelten – er wird dann nur zur Bestätigung angeboten, nie automatisch
-übergangen. Eine gespeicherte „letzte bekannte Topologie“ je Eintrag fehlt
+Die Schwelle misst gegen die Höchstmarke der Sicherheitsuhr: Springt die Uhr vor, kann ein Router
+früher als „nicht erreichbar“ gelten, und nach einer Rückstellung gilt ein frisch gepollter Nachbar
+bis zum Aufholen der Marke als älter – er wird dann nur zur Bestätigung angeboten oder sperrt, nie
+automatisch übergangen. Eine gespeicherte „letzte bekannte Topologie“ je Eintrag fehlt
 (TODO).
 
 **Geprüft:** `tests/test_heal_disabled_neighbour.py`: Herleitung auf dem Live-Weg (deaktiviert,
@@ -4502,7 +4505,9 @@ Nachbar, der die Adresse nutzt – auch in seinen letzten Daten –, sperren wei
 Minuten nicht erreichbarer mit sauberen Daten wird bestätigt, Fakt, Kennungen, Namen und Route
 gleich), Fingerabdruck (leer, gesetzt, unbekannt), Richtlinie, Freigabe in der Engine (genau die
 Menge, gespeicherte Menge, „B wieder an, nur A bestätigt, B wieder aus“ bricht mit
-`neighbours_changed` ab, unbekannte Menge bricht ab, Gate vergleicht live), Namen aus der
+`neighbours_changed` ab, unbekannte Menge bricht ab, Gate vergleicht live und sperrt bei einem
+Nachbarn, der kurz vor dem Aufruf auf „sperrt“ wechselt), zurückgestellte Uhr (ein stummer
+Nachbar wird nie „frei“), Namen aus der
 Geräteverwaltung und eindeutige Namen, beide Routen. `tests/test_heal_c2i_live_facts.py` prüft,
 dass ein nicht mehr freigabefähiger Kandidat (Gateway mit unbekannten Abhängigen) beim Aufruf
 nicht zählt. An echter Hardware ist das nicht geprüft.

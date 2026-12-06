@@ -245,6 +245,9 @@ test('the new codes have their German texts', () => {
     'Abgebrochen: die zu bestätigenden Router sind nicht mehr genau die, die der Admin bestätigt hat (oder nicht lesbar). Kein Router-Aufruf.');
   assert.equal(L.reasonText('call_not_sent_neighbours_changed'),
     'Nicht gesendet: die zu bestätigenden Router haben sich seit der Freigabe geändert.');
+  // second review P2-2: a neighbour that blocks at the gate
+  assert.equal(L.reasonText('call_not_sent_neighbour_blocks'),
+    'Nicht gesendet: ein anderer Router hängt jetzt belegt am DNS dieses Routers oder sein Zustand ist nicht lesbar.');
   assert.ok(T.FACT_TEXT.service_neighbours_unconfirmed, 'the fact name');
   assert.match(L.NEIGHBOURS_UNKNOWN_TEXT, /nicht lesbar/);
   // a 409 of the approval says it in words, never the code

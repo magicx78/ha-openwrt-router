@@ -239,6 +239,7 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   call_not_sent_security_unknown: 'Nicht gesendet: der Stand des Security Centers war nicht zu bestimmen.',
   call_not_sent_security_veto: 'Nicht gesendet: ein offener Befund des Security Centers sperrt.',
   call_not_sent_neighbours_changed: 'Nicht gesendet: die zu bestätigenden Router haben sich seit der Freigabe geändert.',
+  call_not_sent_neighbour_blocks: 'Nicht gesendet: ein anderer Router hängt jetzt belegt am DNS dieses Routers oder sein Zustand ist nicht lesbar.',
   call_not_sent_api_unavailable: 'Nicht gesendet: keine Verbindung zum Router geladen.',
   call_not_sent_api_closing: 'Nicht gesendet: die Router-Verbindung wird gerade beendet.',
   call_not_sent_busy: 'Nicht gesendet: die Router-Verbindung war belegt.',

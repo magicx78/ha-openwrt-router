@@ -277,6 +277,10 @@ BLOCK_HISTORY_UNKNOWN: Final = "history_unknown"
 # confirm are no longer exactly the set the admin confirmed (in the last
 # preflight facts, unknown there, or live right before the call)
 NEIGHBOURS_CHANGED: Final = "neighbours_changed"
+# second review P2-2: right before the call a neighbour blocks (a fresh
+# poll names the router, a passing state, loaded without data, ...); the
+# record ends ``call_not_sent_neighbour_blocks``
+NEIGHBOUR_BLOCKS_CALL: Final = "neighbour_blocks"
 
 _COUNTERS: Final = (
     "incidents_seen",
@@ -1201,24 +1205,53 @@ def _own_address(hass: HomeAssistant, own_entry_id: str) -> str | None:
         return None
 
 
+def _neighbour_now(hass: HomeAssistant, wall: float | None) -> float | None:
+    """The time the neighbours' polls are aged against: ``wall``, raised to
+    the highest wall time the safety clock ever observed
+    (``SafetyClock.high``, never lowered; it also grows with the run time
+    while the engine runs). The router's own poll is aged the same way
+    (``heal_preflight._clock_fact`` / ``_poll_fresh``). None without the
+    running engine or its mark: no loaded neighbour is then clear or
+    confirmable (second review P2-1)."""
+    if wall is None:
+        return None
+    try:
+        engine = async_get_self_healing(hass)
+        high = engine.store.loop.clock.high if engine is not None else None
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug(
+            "Self-Healing: safety clock not readable (%s)", type(err).__name__
+        )
+        return None
+    if isinstance(high, bool) or not isinstance(high, int | float):
+        return None
+    now = max(float(wall), float(high))
+    return now if math.isfinite(now) else None
+
+
 def classified_neighbours(
     hass: HomeAssistant, own_entry_id: str, *, wall: float | None
 ) -> list[tuple[str, Any, str]] | None:
     """(token, entry, kind) of every neighbour of ``own_entry_id``, sorted
-    by token (:func:`neighbour_kind` at wall time ``wall``) - the one place
-    that decides which neighbours the admin confirms: the preflight fact,
-    the derivation, the approval and the action view all read it. None
-    when the entries cannot be read, two tokens collide or more than
+    by token (:func:`neighbour_kind`) - the one place that decides which
+    neighbours the admin confirms: the preflight fact, the derivation, the
+    approval, the action view and the gate before the call all read it.
+
+    The polls are aged against :func:`_neighbour_now`: ``wall``, but never
+    below the safety clock's mark, so a wall clock set back cannot make a
+    silent neighbour look fresh (second review P2-1). None when the
+    entries cannot be read, two tokens collide or more than
     ``heal_preflight.NEIGHBOURS_MAX`` are to be confirmed. Memory only,
     never raises."""
     try:
         own = _own_address(hass, own_entry_id)
+        now = _neighbour_now(hass, wall)
         rows = sorted(
             (
                 (
                     hpf.neighbour_token(entry.entry_id),
                     entry,
-                    neighbour_kind(entry, own, wall),
+                    neighbour_kind(entry, own, now),
                 )
                 for entry in _neighbour_entries(hass, own_entry_id)
             ),
@@ -4197,6 +4230,35 @@ class HealEngine:
                 return True
         return self.neighbours_to_confirm(record) != confirmed
 
+    def _neighbour_gate(self, record: RemediationAction) -> str | None:
+        """The neighbours right before the call (second review P2-2): none
+        may block (:data:`NEIGHBOUR_BLOCKS_CALL`), and the ones to confirm
+        must still be exactly the confirmed set (:data:`NEIGHBOURS_CHANGED`,
+        also when they cannot be read). None: the call may go on; always
+        None for an action that asks for no neighbours. Memory only."""
+        if not _asks_neighbours(record):
+            return None
+        try:
+            entry_id = self.entry_for_router(record.router_id)
+            wall = float(self.clock())
+        except Exception:  # noqa: BLE001 - unknown
+            return NEIGHBOURS_CHANGED
+        rows = (
+            classified_neighbours(self.hass, entry_id, wall=wall)
+            if isinstance(entry_id, str)
+            else None
+        )
+        if rows is None:
+            return NEIGHBOURS_CHANGED
+        if any(kind == NEIGHBOUR_BLOCKS for _token, _entry, kind in rows):
+            return NEIGHBOUR_BLOCKS_CALL
+        live = frozenset(
+            token for token, _entry, kind in rows if kind == NEIGHBOUR_UNCONFIRMED
+        )
+        if live != frozenset(record.approval.neighbours_confirmed):
+            return NEIGHBOURS_CHANGED
+        return None
+
     def _still_proposed_now(self, record: RemediationAction) -> bool:
         """Whether the facts source proposes ``record``'s action again now.
 
@@ -4719,9 +4781,9 @@ class HealEngine:
 
         Synchronous and from memory only, asked right before the call with
         nothing awaited in between (C2-E, P3-4): the engine runs, the router
-        is in Approval (no hold, no fleet pause), the neighbours to confirm
-        are still exactly the confirmed set (review P2-1, docs 18.10), no
-        maintenance is known,
+        is in Approval (no hold, no fleet pause), no neighbour blocks and
+        the neighbours to confirm are still exactly the confirmed set
+        (:meth:`_neighbour_gate`, docs 18.10), no maintenance is known,
         no breaker of the record's keys is open (stored or derived; an
         unknown loop view blocks) and no Security Center finding vetoes.
         Unknown maintenance or findings stop it too (fail closed, review of
@@ -4740,8 +4802,9 @@ class HealEngine:
             return "record_gone"
         if record.flags.in_maintenance:
             return BLOCK_IN_MAINTENANCE
-        if self._neighbours_changed(record):
-            return NEIGHBOURS_CHANGED
+        neighbours = self._neighbour_gate(record)
+        if neighbours is not None:
+            return neighbours
         maintenance = self._ni_maintenance(router_id)
         if maintenance is None:
             return "maintenance_unknown"

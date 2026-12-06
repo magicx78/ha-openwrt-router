@@ -169,12 +169,13 @@ async def test_a_neighbour_the_facts_do_not_list_still_blocks(
 
 
 @pytest.mark.usefixtures("quiet_security")
-@pytest.mark.parametrize("case", ["stale", "no_runtime_data", "loaded_stale"])
+@pytest.mark.parametrize("case", ["stale", "no_runtime_data"])
 async def test_a_loaded_neighbour_with_a_gap_still_blocks(
     live: Live, case: str
 ) -> None:
-    """A LOADED neighbour whose poll is old or missing is a temporary gap:
-    it blocks as before (no confirmation is offered)."""
+    """A LOADED neighbour (the live world's entries are LOADED) whose poll
+    is old or missing is a temporary gap: it blocks as before (no
+    confirmation is offered)."""
     other = live.as_ap()
     neighbour = live.world.hass.config_entries.async_get_entry(E2)
     await live.diagnostics()
@@ -183,8 +184,7 @@ async def test_a_loaded_neighbour_with_a_gap_still_blocks(
     if case == "no_runtime_data":
         neighbour.runtime_data = None
     else:
-        if case == "loaded_stale":
-            neighbour.state = ConfigEntryState.LOADED
+        assert neighbour.state is ConfigEntryState.LOADED
         other.last_seen = datetime.fromtimestamp(
             live.now - he.DNS_DEPENDANTS_POLL_MAX_AGE_S - 120, UTC
         )
@@ -390,6 +390,50 @@ async def test_an_unreachable_neighbour_without_readable_last_data_blocks(
     assert snap.preflight_facts.dns_neighbours_unconfirmed.value == ()
     assert inp.context.service_dependant_routers is None
     assert verdict.decision.outcome is hp.DecisionOutcome.INSUFFICIENT_EVIDENCE
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_a_clock_set_back_never_makes_a_silent_neighbour_clear(
+    live: Live,
+) -> None:
+    """Second review P2-1: the neighbour has been silent for 40 minutes;
+    then the host's wall clock is set back by 35 minutes. Measured against
+    the wall clock alone its last poll looks 5 minutes old ("clear", no
+    confirmation); measured against the safety clock's mark (never
+    lowered, as for the router's own poll) it stays unreachable."""
+    await _ap_ready(live)
+    _unreachable(live, age=40 * 60)
+    engine, hass = live.engine, live.world.hass
+    engine.store.now()  # the mark sees the wall time before the step
+    token = hpf.neighbour_token(E2)
+    live.world.clock.now -= 35 * 60
+    wall = engine.clock()
+    rows = he.classified_neighbours(hass, E1, wall=wall)
+    assert rows is not None
+    [(row_token, _entry, kind)] = rows
+    assert row_token == token
+    assert kind != he.NEIGHBOUR_CLEAR
+    assert kind == he.NEIGHBOUR_UNCONFIRMED
+    restart: Any = SimpleNamespace(
+        router_id=R1, action_type="service.restart", params={"service": "dnsmasq"}
+    )
+    assert engine.neighbours_to_confirm(restart) == frozenset({token})
+
+
+def test_without_the_safety_clock_a_loaded_neighbour_blocks() -> None:
+    """No running engine, no mark: a loaded neighbour is never clear or
+    confirmable; a disabled one stays confirmable."""
+    loaded = FakeEntry("e-loaded")
+    loaded.state = ConfigEntryState.LOADED
+    off = FakeEntry("e-off")
+    off.disabled_by = "user"
+    hass: Any = _Hass([loaded, off])
+    rows = he.classified_neighbours(hass, "own", wall=1_800_000_000.0)
+    kinds = {token: kind for token, _entry, kind in rows or ()}
+    assert kinds == {
+        hpf.neighbour_token("e-loaded"): he.NEIGHBOUR_BLOCKS,
+        hpf.neighbour_token("e-off"): he.NEIGHBOUR_UNCONFIRMED,
+    }
 
 
 @pytest.mark.usefixtures("quiet_security")
@@ -776,9 +820,44 @@ async def test_the_gate_right_before_the_call_compares_the_live_set(
     assert engine._call_gate(flow.rid, record.action_id) == "neighbours_changed"
     later.disabled_by = None
     later.state = ConfigEntryState.LOADED  # loaded, no data: blocks, not listed
-    assert engine._call_gate(flow.rid, record.action_id) is None
-    with patch.object(he, "unconfirmed_neighbour_tokens", return_value=None):
+    assert engine._call_gate(flow.rid, record.action_id) == "neighbour_blocks"
+    with patch.object(he, "classified_neighbours", return_value=None):
         assert engine._call_gate(flow.rid, record.action_id) == "neighbours_changed"
+
+
+@pytest.mark.usefixtures("opened")
+@pytest.mark.parametrize("turn", ["setup_in_progress", "loaded_without_data"])
+async def test_a_neighbour_that_blocks_at_the_gate_stops_the_call(
+    disks: Any, turn: str
+) -> None:
+    """Second review P2-2: a neighbour that turns from "clear" or
+    "confirmed" to "blocks" after the last preflight stops the call at the
+    gate, even though the set to confirm stayed the same; the record ends
+    as ``call_not_sent_neighbour_blocks`` without a router call."""
+    flow = await Flow().start()
+    a = _neighbour(flow, entry_id="e-neighbour-a", host="192.0.2.71")
+    record = await flow.waiting()
+    entry = _entry(flow, "e-neighbour-a")
+    real_gate = he.HealEngine._call_gate
+
+    def gate(self: Any, router_id: str, action_id: str | None = None) -> Any:
+        # the turn happens after every await, right before the call
+        entry.disabled_by = None
+        entry.state = (
+            ConfigEntryState.SETUP_IN_PROGRESS
+            if turn == "setup_in_progress"
+            else ConfigEntryState.LOADED
+        )
+        return real_gate(self, router_id, action_id)
+
+    with _no_ssh(), patch.object(he.HealEngine, "_call_gate", gate):
+        result = await _approve(flow, record, frozenset({a}))
+        assert result.ok, result.code
+        await flow.idle()
+    done = flow.store.get(record.action_id)
+    reasons = [h.reason for h in done.history]
+    assert "call_not_sent_neighbour_blocks" in reasons, reasons
+    assert flow.writes() == []
 
 
 def test_only_an_observed_dns_restart_asks_for_neighbours() -> None:
