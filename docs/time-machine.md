@@ -92,7 +92,7 @@ beendet ihn, schreibt ihn ein letztes Mal und **löscht dabei die Client-Marken*
 
 | `id` | liest | Lesegrenze je Anfrage (Speicher fasst) | Admin-only | Hinweise |
 |---|---|---|---|---|
-| `core_audit` | Audit-Log beider Ringe (`general`, `security`) über `ConfigurationApi.events(since, ring, limit)` | 1101 je Ring (`AUDIT_READ_LIMIT` = größerer Ring + 1; allgemein 1100 seit 1.53.0, Sicherheit 500 Core- plus bis zu 500 Modul-Einträge) | ja | `events` kennt kein `until`; jeder Ring wird ganz gelesen und vom Adapter auf das Fenster zugeschnitten |
+| `core_audit` | Audit-Log beider Ringe (`general`, `security`) über `ConfigurationApi.events(since, ring, limit)` | 1301 je Ring (`AUDIT_READ_LIMIT` = größerer Ring + 1; seit 1.59.1 allgemein 1200, Sicherheit 500 Core- plus bis zu 800 Modul-Einträge) | ja | `events` kennt kein `until`; jeder Ring wird ganz gelesen und vom Adapter auf das Fenster zugeschnitten |
 | `config_versions` | Konfigurationsversionen über `ConfigurationApi.async_list_backups(since, limit)` | 500 (unbegrenzt) | ja | `off/module_off`, wenn kein Router die Konfigurationssicherung eingeschaltet hat; kein `until` (Abschnitt 13) |
 | `ni_events` | Ereignisse von Network Intelligence über `net_query.events_page` | 3001 (3000) | nein | Ereignis-ID trägt die `entry_id` und wird nicht ausgegeben |
 | `ni_incidents` | Vorfälle von Network Intelligence über `net_query.incidents_page` | Zahl der gespeicherten Vorfälle + 1, mindestens 501 (500 behobene; aktive und bestätigte werden nie gekürzt, der Speicher kann mehr halten) | nein | je Vorfall bis zu drei Marken: eröffnet, wieder eröffnet, behoben; `incidents_page` sortiert nach Status und Schwere ohne Zeitfilter, deshalb liest der Adapter alle Vorfälle und filtert selbst nach Zeit |

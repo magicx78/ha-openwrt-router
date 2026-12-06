@@ -6,6 +6,22 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.1 (Router-Karte #130, Self-Healing C2-F #129)
+
+- [ ] **Nach dem Update auf 1.59.1 an der echten Instanz prüfen** (Checkliste im Release-PR):
+  Gateway zeigt genau WAN, LAN1–LAN3, jeder AP nur seine Buchsen, LED blinkt bei Verkehr,
+  Kabel docken an die richtigen Buchsen.
+- [ ] **swconfig-Geräte (ohne DSA) zeigen nur `eth0` als Buchse**, weil ihre Switch-Ports keine
+  eigenen Netdevs haben; Ports dort aus `swconfig`/`switch_vlan` ableiten (neue Datenquelle,
+  eigener Plan).
+- [ ] **Mock und echtes Datenformat abgleichen:** Der Mock hatte nur wan/lan1–3 (keine WLAN-,
+  Tunnel- und Conduit-Einträge) und Ports nicht im Backend-Format `port_stats`, der Adapter
+  verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
+  umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
+  prüfen bzw. aus aufgezeichneten Antworten erzeugen.
+- [ ] **K1-4:** `self_healing.`/`self_healing_manual.` in `core_models.MODULE_EVENT_PREFIXES`
+  (braucht Einträge in `docs/dev/configuration-api-v1.md`), mit C2-H.
+
 ### Offen aus 1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C)
 
 - [ ] **Nach dem Update auf 1.59.0 an der echten Instanz prüfen** (Checkliste im Release-PR):

@@ -1,4 +1,12 @@
-# Self-Healing (Phase 7, Stand 1.59.0: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1, L2 und aus dem Schreibweg C2-A, C2-B, C2-C gebaut; Ausführung folgt mit C2-D1/D2)
+# Self-Healing (Phase 7, Stand 1.59.1: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1, L2 und aus dem Schreibweg C2-A, C2-B, C2-C, C2-F gebaut; Ausführung folgt mit C2-D1/D2)
+
+> **Stand 1.59.1 (C2-F):** Knopf- und Schalterdrücke schreibt `heal_guard` als
+> `self_healing_manual.action` unter dem eigenen Modul `self_healing_manual` (K1-7); die
+> Audit-Ringe fassen 1200 (allgemein, acht Modulanteile) bzw. 500 + 800 (Sicherheit). Das
+> Security-Veto zählt Funde erst ab Schwere `warning`, fehlende oder unbekannte Schwere zählt
+> weiter (K1-6, `heal_policy.finding_vetoes`). Abschnitte, die noch `self_healing.manual.`,
+> 1100/500 oder „jede Schwere“ nennen, beschreiben den Stand bis 1.59.0 und werden mit C2-H
+> nachgezogen; K1-4 (`MODULE_EVENT_PREFIXES`) ist weiter offen.
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
      Release 1.53.0 (2026-11-30): alle Pakete von 1.53.0 sind auf main gemergt (B, C1, D, E,

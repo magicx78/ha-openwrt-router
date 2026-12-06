@@ -15,9 +15,10 @@
 - **Erledigt (gemergt, Release 1.59.0):** Plan (#119) · C2-A typisierter Router-Aufruf (#124,
   noch ohne Aufrufer) · C2-B Speicher Minor 3 (#122) · C2-C Faktenquelle, `plans` mit Block
   `preflight` (#125). Weiter nur Observe.
-- **Offen:** C2-F, C2-D1, C2-D2, C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“)
-- **Verschoben:** K1-6 (Security-Veto erst ab `warning`) aus C2-C nach **C2-F**, weil
-  `test_heal_events_audit_v1530.py` „jede Schwere zählt“ festlegt.
+- **Erledigt (gemergt, Release 1.59.1):** C2-F (#129): eigener Audit-Modulname
+  `self_healing_manual` (K1-7), Ringe 1200 bzw. 500 + 800, Security-Veto ab `warning` (K1-6,
+  aus C2-C hierher verschoben). K1-4 nicht umgesetzt, wandert nach C2-H.
+- **Offen:** C2-D1 (PR #131, nicht in 1.59.1), C2-D2, C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“)
 - **Vor C2-D1 zu lösen (Merge-Bedingung aus dem Review von #125):** P2-2 – bei
   `concurrent_repair`, `in_maintenance` und `breaker_open` muss der strengste Wert aus Engine
   und Quelle gelten (heute gewinnt die Engine). Dazu P3-2 (unbekannter Laufzustand ≠ „läuft
@@ -28,7 +29,7 @@
   sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner mehr. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** C2-F und C2-D1 (Executor; vorher P2-2 klären).
+- **Nächster Schritt:** C2-D1 (Executor, PR #131; P2-2 klären) nach dem Release 1.59.1.
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);
