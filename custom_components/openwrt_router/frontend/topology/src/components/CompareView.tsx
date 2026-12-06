@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { TopologyData, TopologySnapshot } from '../types';
+import { diffSnapshots, liveSnapshot as buildLiveSnapshot } from '../utils/compare';
 
 interface Props {
   data: TopologyData;
@@ -18,74 +19,17 @@ function formatAgo(ts: number): string {
   return `vor ${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m`;
 }
 
-interface DiffEntry {
-  id: string;
-  label: string;
-  change: 'added' | 'removed' | 'changed';
-  detail?: string;
-}
-
-function diffSnapshots(a: TopologySnapshot, b: TopologySnapshot): DiffEntry[] {
-  const diffs: DiffEntry[] = [];
-
-  const aIds = new Map(a.routers.map(r => [r.id, r]));
-  const bIds = new Map(b.routers.map(r => [r.id, r]));
-
-  // Removed routers (in A but not B)
-  for (const [id, r] of aIds) {
-    if (!bIds.has(id)) {
-      diffs.push({ id, label: r.hostname || r.ip, change: 'removed', detail: r.ip });
-    }
-  }
-  // Added routers (in B but not A)
-  for (const [id, r] of bIds) {
-    if (!aIds.has(id)) {
-      diffs.push({ id, label: r.hostname || r.ip, change: 'added', detail: r.ip });
-    }
-  }
-
-  // Client count change
-  const clientDelta = b.client_count - a.client_count;
-  if (clientDelta !== 0) {
-    diffs.push({
-      id: '__clients__',
-      label: 'Client-Anzahl',
-      change: 'changed',
-      detail: `${a.client_count} → ${b.client_count} (${clientDelta > 0 ? '+' : ''}${clientDelta})`,
-    });
-  }
-
-  // WAN connectivity change
-  if (a.wan_connected !== b.wan_connected) {
-    diffs.push({
-      id: '__wan__',
-      label: 'WAN-Verbindung',
-      change: b.wan_connected ? 'added' : 'removed',
-      detail: b.wan_connected ? 'Online' : 'Offline',
-    });
-  }
-
-  return diffs;
-}
-
 export function CompareView({ data }: Props) {
   const snapshots = data.gateway.topologySnapshots ?? [];
 
   const [idxA, setIdxA] = useState<number>(0);
   const [idxB, setIdxB] = useState<number | 'live'>('live');
 
-  // Live snapshot built from current data
-  const liveSnapshot: TopologySnapshot = useMemo(() => ({
-    ts: Math.floor(Date.now() / 1000),
-    routers: data.accessPoints.map(ap => ({
-      id: ap.id,
-      hostname: ap.name,
-      ip: ap.ip,
-      status: ap.status,
-    })),
-    client_count: data.clients.length,
-    wan_connected: data.gateway.status !== 'offline',
-  }), [data]);
+  // Live state in the same form as the stored snapshots: the gateway's WLAN clients.
+  const liveSnapshot: TopologySnapshot = useMemo(
+    () => buildLiveSnapshot(data, Math.floor(Date.now() / 1000)),
+    [data],
+  );
 
   const snapshotA = snapshots[idxA];
   const snapshotB = idxB === 'live' ? liveSnapshot : snapshots[idxB];
@@ -112,7 +56,7 @@ export function CompareView({ data }: Props) {
     <div className="compare-view">
       <div className="compare-view__header">
         <h2 className="compare-view__title">Vorher / Nachher Vergleich</h2>
-        <p className="compare-view__sub">Wähle zwei Zeitpunkte und sieh was sich geändert hat.</p>
+        <p className="compare-view__sub">Wähle zwei Zeitpunkte und sieh, welche WLAN-Clients am Gateway dazugekommen oder weg sind.</p>
       </div>
 
       {/* Selector Row */}
@@ -132,7 +76,7 @@ export function CompareView({ data }: Props) {
           </select>
           {snapshotA && (
             <div className="compare-selector__meta">
-              {snapshotA.client_count} Clients · WAN {snapshotA.wan_connected ? '✓' : '✗'}
+              {snapshotA.client_count} WLAN-Clients am Gateway · WAN {snapshotA.wan_connected ? '✓' : '✗'}
             </div>
           )}
         </div>
@@ -154,7 +98,7 @@ export function CompareView({ data }: Props) {
             ))}
           </select>
           <div className="compare-selector__meta">
-            {snapshotB.client_count} Clients · WAN {snapshotB.wan_connected ? '✓' : '✗'}
+            {snapshotB.client_count} WLAN-Clients am Gateway · WAN {snapshotB.wan_connected ? '✓' : '✗'}
           </div>
         </div>
       </div>

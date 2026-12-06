@@ -73,7 +73,7 @@ export function TimelineBar({
             <rect key={`${s.start}-${s.state}`} x={x} y={4} width={w} height={16}
               className={`stab-seg stab-seg--${s.state}`}
               fill={s.state === 'gap' ? 'url(#stab-hatch)' : undefined}>
-              <title>{`${s.state} · ${timeLabel(s.start, false)}–${timeLabel(s.end, false)}`}</title>
+              <title>{`${SHARE_LABEL[s.state] ?? s.state} · ${timeLabel(s.start, false)}–${timeLabel(s.end, false)}`}</title>
             </rect>
           );
         })}
@@ -267,7 +267,7 @@ export function CountBars({
   );
 }
 
-const SHARE_LABEL = { online: 'online', offline: 'offline', gap: 'Messlücke', unknown: 'unbekannt' } as const;
+const SHARE_LABEL = { online: 'online', offline: 'offline', gap: 'nicht beobachtet', unknown: 'unbekannt' } as const;
 
 /** Coarse 7 d / 30 d strip: per hour or day the stacked state shares. */
 export function StripBar({ cells, start, end }: { cells: StabilityStripCell[]; start: number; end: number }) {

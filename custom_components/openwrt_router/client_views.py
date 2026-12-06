@@ -254,6 +254,7 @@ def _score(result: ScoreResult) -> dict[str, Any]:
         "class": result.cls,
         "coverage": _round(result.coverage, 2),
         "parts": {part: plain(value) for part, value in result.parts.items()},
+        "sleep": result.sleep,
     }
 
 
@@ -399,6 +400,8 @@ def _base_row(
         "last_problem": _last_problem(live),
         "entity": live.mac in entity,
         "sleepy": live.mac in sleepy,
+        # detected from the 24 h window (client_analysis.detect_sleep)
+        "sleepy_auto": result.sleep == "auto",
     }
 
 

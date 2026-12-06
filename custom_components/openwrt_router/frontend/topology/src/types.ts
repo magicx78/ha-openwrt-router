@@ -115,9 +115,20 @@ export interface WanTraffic {
   sampled_at?: string;     // ISO timestamp of the newer sample
 }
 
+/** One WLAN client of the gateway in a stored snapshot (id = MAC). */
+export interface SnapshotClient {
+  id: string;
+  hostname: string;
+  ip: string;
+  status?: string;
+}
+
 export interface TopologySnapshot {
   ts: number;           // unix timestamp
-  routers: Array<{ id: string; hostname: string; ip: string; status: string }>;
+  /** WLAN clients of the gateway (since the compare fix). */
+  clients?: SnapshotClient[];
+  /** Older snapshots: the same clients under their former key. */
+  routers?: SnapshotClient[];
   client_count: number;
   wan_connected: boolean;
 }
@@ -611,6 +622,8 @@ export interface StabilityRow {
   last_disconnect: ClientLastDisconnect | null;
   entity: boolean;
   sleepy: boolean;
+  /** Detected as sleeping from the 24 h window (event sensor); not a setting. */
+  sleepy_auto?: boolean;
   score_7d: number | null;
   availability_7d: number | null;
   trend: 'up' | 'down' | 'flat' | null;
@@ -729,6 +742,8 @@ export interface ClientStabilityDetail {
     class: StabilityClass;
     coverage: number | null;
     parts: Record<string, StabilityPart>;
+    /** 'manual' (marked), 'auto' (detected) or null: rates per observed time. */
+    sleep?: 'auto' | 'manual' | null;
   };
   stats: {
     coverage: number | null;
