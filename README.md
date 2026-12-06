@@ -53,7 +53,7 @@ Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigu
 
 Die Netzwerkansicht zeigt Router und Access Points, ihre Verbindungen und Clients. Suche, Filter und Detailansichten helfen dabei, einzelne Geräte näher zu betrachten. Unterstützt werden unter anderem Ansichten für Status, VLANs und Datenverkehr.
 
-Seit 1.59.0 haben Gateway und alle Access Points dieselbe **Router-Karte**: Status, LAN/WAN/Uptime, CPU und RAM mit Verlauf, VLANs, eine Kachel je echter Buchse (WLAN-, Tunnel- und interne Schnittstellen zählen seit 1.59.1 nicht mehr) und eine gezeichnete Rückseite mit Buchsen und LEDs. **Kabel laufen von Buchse zu Buchse** und lassen sich antippen. **Router lassen sich verschieben** (Maus, Finger, Pfeiltasten); die Anordnung merkt sich nur der jeweilige Browser. Animationen lassen sich in der Statusleiste abschalten. Die Switch-Karte bleibt, wie sie ist.
+Seit 1.59.0 haben Gateway und alle Access Points dieselbe **Router-Karte**: Status, LAN/WAN/Uptime, CPU und RAM mit Verlauf, VLANs, eine Kachel je echter Buchse (WLAN-, Tunnel- und interne Schnittstellen zählen seit 1.59.1 nicht mehr) und eine gezeichnete Rückseite mit Buchsen und LEDs (leere Buchsen bleiben dunkel). Jeder Router hat genau einen Uplink, gemessen geht vor abgeleitet; eine Verbindung ohne belegte Richtung steht als „Richtung unbekannt“ in der Verkabelung. **Kabel laufen von Buchse zu Buchse** und lassen sich antippen. **Router lassen sich verschieben** (Maus, Finger, Pfeiltasten); die Anordnung merkt sich nur der jeweilige Browser. Animationen lassen sich in der Statusleiste abschalten. Die Switch-Karte bleibt, wie sie ist.
 
 Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetBrains Mono); die Schriften liefert die Integration selbst mit, das Panel lädt nichts aus dem Internet. Vorher/Nachher-Bilder: [`docs/images/owl-brand/`](docs/images/owl-brand/). Noch offen: ein Symbol oder Text neben den Statusfarben für farbenblinde Nutzer.
 
@@ -118,7 +118,7 @@ Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zei
 
 ### 🩹 Self-Healing (ab 1.53.0, nur beobachten)
 
-Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **Bis einschließlich 1.59.0 ändert Self-Healing nie etwas an einem Router**: kein eigener Router-Aufruf, keine Reparatur, keine Freigabe, nichts geschieht von selbst. Seit 1.59.0 zeigt die Route `plans` im Block `preflight` die echten Sperrgründe der Vorabprüfung, und der Speicher nutzt Format 1.3.
+Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **Self-Healing ändert nichts an einem Router**: kein eigener Router-Aufruf, keine Reparatur, keine Freigabe, nichts geschieht von selbst. Seit 1.59.2 ist ein Weg für einen vom Administrator freigegebenen dnsmasq-Neustart im Code vorbereitet, aber durch einen Auslieferungs-Riegel gesperrt: Die schreibenden Routen lehnen jeden Aufruf ab, und kein Router lässt sich auf „Freigabe“ stellen. Geöffnet wird er erst nach einer Abnahme an echter Hardware. Seit 1.59.0 zeigt die Route `plans` im Block `preflight` die echten Sperrgründe der Vorabprüfung, und der Speicher nutzt Format 1.3.
 
 - **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Self-Healing für alle Router“, `self_healing_enabled`, standardmäßig an); jeder Router steht im Modus „Beobachten“.
 - **Panel-Tab „Self-Healing“** unter Enterprise, nur lesend: Übersicht, Router und Modus (mit Sperren), Datensätze mit Verlauf, Erklärung und „Was würde blockieren“, Einstellungen zur Anzeige. Kein Knopf, der etwas ändert; fehlt ein Wert, steht „unbekannt“.
@@ -126,7 +126,7 @@ Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Repara
 - **Ereignis** `openwrt_router_remediation_event` für jeden neuen Vorschlag, dazu Einträge im Audit-Log.
 - **Vorhandene Knöpfe und Schalter** (Neustart, Dienste, WLAN) arbeiten wie bisher; jeder Druck wird im Audit-Log festgehalten, auch mit ausgeschaltetem Self-Healing.
 - **Datenschutz**: gespeichert werden nur Kennungen und Ursachen-Codes, keine MAC, keine IP, kein Hostname; die Einträge sehen nur Administratoren.
-- **Grenzen**: noch nicht an echten Routern und nicht in einer echten Instanz geprüft. Reparaturen mit Freigabe sind für eine spätere Version geplant.
+- **Grenzen**: noch nicht an echten Routern und nicht in einer echten Instanz geprüft. Reparaturen mit Freigabe sind gebaut, aber bis zur Hardware-Abnahme gesperrt.
 
 ➡️ [Zu Self-Healing](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/self-healing.md)
 
