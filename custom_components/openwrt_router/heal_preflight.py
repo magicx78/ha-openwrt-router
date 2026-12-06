@@ -94,7 +94,14 @@ from .heal_model import (
     canonical_sha256,
     component_ref,
 )
-from .heal_policy import ROLES, SEVERITIES, IncidentFacts, RiskContext, TargetFact
+from .heal_policy import (
+    ROLES,
+    SEVERITIES,
+    IncidentFacts,
+    RiskContext,
+    TargetFact,
+    finding_vetoes,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -2503,13 +2510,15 @@ def _security_fact(src: FactSources, router_id: str) -> Fact:
     if not isinstance(incidents, Mapping):
         return unknown("findings_unknown", s)
     # a fleet-wide incident (no router id) counts for every router (review
-    # of PR #80)
+    # of PR #80); from severity warning on, a missing or unknown severity
+    # counts too (K1-6, ``heal_policy.finding_vetoes``)
     n = sum(
         1
         for inc in incidents.values()
         if isinstance(inc, Mapping)
         and inc.get("router_id") in (router_id, None)
         and inc.get("status") in ("open", "confirmed")
+        and finding_vetoes(inc.get("severity"))
     )
     return known(n, f"{s}.incidents")
 

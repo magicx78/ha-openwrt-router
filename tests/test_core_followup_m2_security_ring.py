@@ -5,7 +5,8 @@
   (500); only a core entry evicts a core entry.
 * Security-relevant MODULE entries share a separate quota:
   ``SECURITY_MODULE_QUOTA`` (100) per module, ``SECURITY_MODULE_MAX_EVENTS``
-  (500) for all modules. A module over its quota evicts its own oldest
+  (500; 800 since Self-Healing C2-F, one quota per module of eight) for all
+  modules. A module over its quota evicts its own oldest
   entry; when all modules together are full, the module with the most
   entries loses its oldest one (never a module below the new entry's).
 * Every dropped module entry is counted (``module_security_evicted``, per
@@ -83,7 +84,9 @@ def _security_ids(log: AuditLog, source: str | None = None) -> set[str]:
 def test_constants():
     assert SECURITY_AUDIT_MAX_EVENTS == 500
     assert SECURITY_MODULE_QUOTA == 100
-    assert SECURITY_MODULE_MAX_EVENTS == 500
+    # 500 before Self-Healing C2-F (K1-7): the manual presses became an
+    # eighth module, so every module keeps its full quota (8 x 100)
+    assert SECURITY_MODULE_MAX_EVENTS == 800
 
 
 async def test_module_flood_keeps_every_core_entry(disks, caplog):
@@ -162,7 +165,17 @@ async def test_one_flooding_module_does_not_evict_another(disks):
 
 async def test_total_module_cap_hits_the_largest_module(disks):
     log = await _log(make_hass())
-    modules = ["security_center", "net_diagnostics", "wifi_rf", "mod_d", "mod_e"]
+    modules = [
+        "security_center",
+        "net_diagnostics",
+        "wifi_rf",
+        "mod_d",
+        "mod_e",
+        "mod_g",
+        "mod_h",
+        "mod_i",
+    ]
+    assert len(modules) * SECURITY_MODULE_QUOTA == SECURITY_MODULE_MAX_EVENTS
     types = {m: _register(log, m) for m in modules}
     for m in modules:
         for i in range(SECURITY_MODULE_QUOTA):

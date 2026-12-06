@@ -91,6 +91,7 @@ from .core_models import (
     MAX_LIST_LIMIT,
     OPTION_CONFIG_BACKUP_ENABLED,
     SECURITY_AUDIT_MAX_EVENTS,
+    SECURITY_MODULE_MAX_EVENTS,
     AuditRing,
     BackupRecord,
     CoreEvent,
@@ -230,7 +231,11 @@ NON_ADMIN_GROUPS: Final = frozenset(
 # review S1-S3), so a read is whole and client entries or another ring can
 # never use it up; a read that still hits its limit is cut (``truncated``,
 # ``edge``). Only the configuration versions keep the core's list maximum.
-AUDIT_READ_LIMIT: Final = max(AUDIT_MAX_EVENTS, SECURITY_AUDIT_MAX_EVENTS) + 1
+# The security ring holds core entries plus module entries (800 module
+# entries since Self-Healing C2-F: 500 + 800 > the general ring's 1200).
+AUDIT_READ_LIMIT: Final = (
+    max(AUDIT_MAX_EVENTS, SECURITY_AUDIT_MAX_EVENTS + SECURITY_MODULE_MAX_EVENTS) + 1
+)
 VERSIONS_READ_LIMIT: Final = MAX_LIST_LIMIT
 NI_EVENTS_READ_LIMIT: Final = NI_MAX_EVENTS + 1
 NI_INCIDENTS_READ_LIMIT: Final = NI_MAX_INCIDENTS + 1
@@ -648,9 +653,12 @@ _MODULE_KINDS: Final = (
     ("core.", "core_event"),
     # Self-Healing (Phase 7): the records' transitions
     # (``self_healing.action_<state>``, package K1) and the manual button
-    # and switch presses (``self_healing.manual.action``, package K2) are
-    # audit entries of the administration group, at their audit time.
+    # and switch presses are audit entries of the administration group, at
+    # their audit time. The presses have their own module since C2-F
+    # (``self_healing_manual.action``); older presses
+    # (``self_healing.manual.action``, package K2) stay filed by the first line.
     ("self_healing.", "audit_event"),
+    ("self_healing_manual.", "audit_event"),
 )
 _AUDIT_PARAMS: Final = (
     "changes",

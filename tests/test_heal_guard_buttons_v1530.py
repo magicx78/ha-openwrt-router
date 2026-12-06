@@ -740,7 +740,7 @@ async def test_the_audit_names_the_user_and_the_router_and_nothing_else(
     assert len(events) == 3
     for event in events:
         assert event.type == hg.EVENT_MANUAL_ACTION
-        assert event.source == "self_healing"
+        assert event.source == hg.AUDIT_MODULE == "self_healing_manual"
         # kept on the security ring; the same closed codes, masked alike
         assert event.audit_ring is AuditRing.SECURITY
         assert event.actor.user_id == ADMIN_ID

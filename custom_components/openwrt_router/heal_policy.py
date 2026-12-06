@@ -96,6 +96,20 @@ AUTO_FAILURES_BOUNDS: Final = (1, 1)
 
 ROLES: Final = ("gateway", "access_point", "unknown")
 SEVERITIES: Final = ("info", "warning", "critical")
+# K1-6 (C2 plan, section 7): an open Security Center finding vetoes a repair
+# (``not_safe``) from this severity on. Below it there is only ``info``.
+SECURITY_VETO_MIN_SEVERITY: Final = "warning"
+_BELOW_SECURITY_VETO: Final = frozenset(
+    SEVERITIES[: SEVERITIES.index(SECURITY_VETO_MIN_SEVERITY)]
+)
+
+
+def finding_vetoes(severity: Any) -> bool:
+    """Whether an open Security Center finding of ``severity`` counts for
+    the veto (K1-6). Only a known severity below ``warning`` (``info``) does
+    not; a missing or unknown severity still counts: what cannot be read may
+    be serious (the strict side)."""
+    return not (isinstance(severity, str) and severity in _BELOW_SECURITY_VETO)
 
 
 class PolicyError(ValueError):
@@ -2022,6 +2036,7 @@ __all__ = [
     "DEFAULT_POLICY_LIMITS",
     "REASON_TEXT_DE",
     "RULE_CODES",
+    "SECURITY_VETO_MIN_SEVERITY",
     "AllowlistVerdict",
     "Contribution",
     "DecisionInput",
@@ -2049,6 +2064,7 @@ __all__ = [
     "decide",
     "dedupe_verdict",
     "effective_mode",
+    "finding_vetoes",
     "gate",
     "gate_for_router",
     "interval_verdict",

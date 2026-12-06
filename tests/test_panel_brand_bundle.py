@@ -52,6 +52,8 @@ BUNDLE_VERSIONS = {
     # German texts for why a plan's preflight is unknown (no_facts_source,
     # facts_failed, source_error)
     "69084c8151da88f0117546f8884fff3c909c6725b7e811070881fdf41ce732c3": "20261206-shtexts1",
+    # Time Machine title for the presses' own audit module (self_healing_manual)
+    "746b259911c2d51a56f769022bcb3501a56e438f664478edb1f407c0a41e9bbf": "20261206-c2f-audit1",
 }
 
 CDN_HOSTS = (

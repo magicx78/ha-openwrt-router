@@ -1156,26 +1156,30 @@ async def test_the_real_core_keeps_the_entries_and_the_time_machine_shows_them(
     await drain(env.hass)
 
 
-def test_the_ring_fits_seven_module_shares_and_the_core() -> None:
-    """With Self-Healing seven modules write to the general ring. The ring
-    grew by one module share, so no owner's guaranteed share got smaller
-    (before 1.53.0: 1000 entries, six modules, core 400, module 100)."""
+def test_the_ring_fits_eight_module_shares_and_the_core() -> None:
+    """With Self-Healing seven modules wrote to the general ring (1.53.0:
+    1100 entries); since C2-F (K1-7) the manual presses are an eighth module
+    (``self_healing_manual``). Each time the ring grew by one module share,
+    so no owner's guaranteed share got smaller (before 1.53.0: 1000 entries,
+    six modules, core 400, module 100). The module entries of the security
+    ring grew the same way (500 -> 800, one quota of 100 per module)."""
     from custom_components.openwrt_router import core_models as cm
 
-    assert cm.AUDIT_MAX_EVENTS == 1100
-    assert cm.AUDIT_SHARED_MODULES == 7
+    assert cm.AUDIT_MAX_EVENTS == 1200
+    assert cm.AUDIT_SHARED_MODULES == 8
     assert cm.AUDIT_MODULE_SHARE == 100
     assert cm.AUDIT_CORE_SHARE == 400
     assert cm.AUDIT_CORE_SHARE + cm.AUDIT_SHARED_MODULES * cm.AUDIT_MODULE_SHARE == (
         cm.AUDIT_MAX_EVENTS
     )
-    assert cm.SECURITY_AUDIT_MAX_EVENTS == 500  # the security ring is unchanged
+    assert cm.SECURITY_AUDIT_MAX_EVENTS == 500  # the core's entries: unchanged
     assert cm.SECURITY_MODULE_QUOTA == 100
-    assert cm.SECURITY_MODULE_MAX_EVENTS == 500
+    assert cm.SECURITY_MODULE_MAX_EVENTS == 800
 
 
-# The six modules that wrote to the general ring before 1.53.0, with the
-# prefixes they register (``register_event_prefix`` in each module).
+# The six modules that wrote to the general ring before 1.53.0 and, since
+# C2-F, the manual presses (``heal_guard``), with the prefixes they register
+# (``register_event_prefix`` in each module).
 OTHER_MODULES = (
     ("config_manager", "config_manager."),
     ("net_diagnostics", "net_diagnostics."),
@@ -1183,13 +1187,14 @@ OTHER_MODULES = (
     ("time_machine", "time_machine."),
     ("traffic_analytics", "traffic_analytics."),
     ("wifi_rf", "wifi_rf."),
+    ("self_healing_manual", "self_healing_manual."),
 )
 
 
 async def test_every_owner_keeps_its_full_share_with_self_healing(
     core_disks: FakeDisks, tmp_path: Any
 ) -> None:
-    """All seven modules and the core at their share fill the ring exactly;
+    """All eight modules and the core at their share fill the ring exactly;
     more Self-Healing entries then cost only Self-Healing's own oldest."""
     from custom_components.openwrt_router import core_audit
     from custom_components.openwrt_router.core_models import (
@@ -1251,7 +1256,8 @@ async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
     core_disks: FakeDisks, tmp_path: Any
 ) -> None:
     """Review of PR #86 (P2-1 c, the reviewer's probe q6): package K2 writes
-    ``self_healing.manual.action`` (a real router write) as security-relevant,
+    the manual press (a real router write; ``self_healing_manual.action``
+    since C2-F) as security-relevant,
     so it lives on the security ring. 5000 Observe entries of this journal
     on a full general ring cost only Self-Healing's own oldest general
     entries: the manual entry, the core's 400 and every other module's 100
@@ -1307,7 +1313,7 @@ async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
         }
         assert set(summary["general_evicted"]) == {"self_healing"}
     secure = env.api.events(ring=AuditRing.SECURITY, limit=5000)
-    assert [e for e in secure if str(e.type).startswith("self_healing.")] == [pressed]
+    assert [e for e in secure if str(e.type).startswith("self_healing")] == [pressed]
     assert pressed.security_relevant is True
     assert pressed.data["action"] == "router.reboot"
     proposed = env.api.events(types=["self_healing.action_proposed"], limit=None)
@@ -1317,54 +1323,63 @@ async def test_a_flood_keeps_every_share_and_the_security_relevant_manual_entry(
     await drain(env.hass)
 
 
-async def test_k2_manual_actions_share_the_module_and_coexist(
+async def test_c2f_manual_actions_have_their_own_module_and_coexist(
     core_disks: FakeDisks, tmp_path: Any
 ) -> None:
-    """Package K2 (``heal_guard``, PR #85) registers
-    ``self_healing.manual.`` for the same module ``self_healing`` and writes
-    ``self_healing.manual.action``. The journal's broader prefix
-    ``self_healing.`` coexists with it in either order, neither remover
-    takes the other's away, both count as one module, and the Time Machine
-    shows both as audit marks at their audit time (administrators only)."""
+    """Changed on purpose in C2-F (K1-7, plan section 7). Before, package K2
+    (``heal_guard``, PR #85) registered ``self_healing.manual.`` for the
+    engine's module ``self_healing``, so presses and the journal shared one
+    module quota. Now the presses write ``self_healing_manual.action`` under
+    their own module ``self_healing_manual``: the two prefixes coexist in
+    either order, neither remover takes the other's away, each module is
+    counted on its own, and the Time Machine shows the new presses, an old
+    ``self_healing.manual.action`` entry and the journal's entries as audit
+    marks at their audit time (administrators only)."""
     from custom_components.openwrt_router import core_audit
     from custom_components.openwrt_router import heal_guard as hg
     from custom_components.openwrt_router import tm_sources as src
     from custom_components.openwrt_router.core_models import AuditRing
 
-    # K2 asked package K to take over or match its constants (docs 10.3)
-    assert hg.AUDIT_MODULE == hj.MODULE
-    assert hg.AUDIT_PREFIX.startswith(hj.EVENT_PREFIX)
-    assert hg.AUDIT_PREFIX != hj.EVENT_PREFIX
+    assert hg.AUDIT_MODULE == "self_healing_manual" != hj.MODULE
+    assert not hg.AUDIT_PREFIX.startswith(hj.EVENT_PREFIX)
     manual = hg.EVENT_MANUAL_ACTION
+    legacy = hg.LEGACY_EVENT_MANUAL_ACTION
     assert manual.startswith(hg.AUDIT_PREFIX)
     assert manual not in hj.AUDIT_TYPES.values()
-    assert not any(
-        t.startswith("self_healing.manual.") for t in hj.AUDIT_TYPES.values()
-    )
-    assert not any(t.startswith("self_healing.manual.") for t in hj.MANDATORY_TYPES)
+    assert legacy not in hj.AUDIT_TYPES.values()
+    assert not any(t.startswith(hg.AUDIT_PREFIX) for t in hj.MANDATORY_TYPES)
     env = await cm_env(core_disks, tmp_path, routers=1, options={})
     now = env.clock.utc().timestamp()
     audit = env.core.audit
     with patch.object(core_audit, "utcnow", env.clock.utc):
-        # K2 first (its first manual entry on this core), then the journal
+        # an entry as K2 wrote it before C2-F (module self_healing)
+        old_remove = env.api.register_event_prefix(
+            "self_healing.manual.", module=hj.MODULE
+        )
+        env.api.emit(legacy, source=hj.MODULE, router_id=env.rid)
+        old_remove()
+        # the presses first (their first entry on this core), then the journal
         k2_remove = env.api.register_event_prefix(
-            "self_healing.manual.", module="self_healing"
+            hg.AUDIT_PREFIX, module=hg.AUDIT_MODULE
         )
         journal = hj.HealJournal(env.hass, clock=lambda: now)
         journal.start({})
         journal.bind(env.api)
         assert journal.audit_bound is True
-        env.api.emit(manual, source="self_healing", router_id=env.rid)
+        env.api.emit(manual, source=hg.AUDIT_MODULE, router_id=env.rid)
         rec = record([S.PROPOSED, S.CANCELLED], ts0=now - 2, router_id=env.rid)
         journal.sweep({rec.action_id: rec})
-        # the journal stops: K2's prefix stays
+        # the journal stops: the presses' prefix stays
         journal.close()
-        env.api.emit(manual, source="self_healing", router_id=env.rid)
+        env.api.emit(manual, source=hg.AUDIT_MODULE, router_id=env.rid)
         with pytest.raises(ValueError):
             env.api.emit(
-                "self_healing.action_detected", source="self_healing", router_id=env.rid
+                "self_healing.action_detected", source=hj.MODULE, router_id=env.rid
             )
-        # the other order: the journal binds again, K2 goes away first
+        # a press never writes as the engine's module, nor the engine as it
+        with pytest.raises(ValueError):
+            env.api.emit(manual, source=hj.MODULE, router_id=env.rid)
+        # the other order: the journal binds again, the presses go away first
         again = hj.HealJournal(env.hass, clock=lambda: now)
         again.start({})
         again.bind(env.api)
@@ -1373,34 +1388,43 @@ async def test_k2_manual_actions_share_the_module_and_coexist(
         again.sweep({other.action_id: other})
         assert again.counters["audit_written"] == 2
         assert again.counters["audit_failed"] == 0
-        # below the journal's prefix a manual entry is still accepted
-        env.api.emit(manual, source="self_healing", router_id=env.rid)
+        # the presses' prefix is gone: a press is not accepted below the
+        # journal's prefix any more (it registers its own again lazily)
+        with pytest.raises(ValueError):
+            env.api.emit(manual, source=hg.AUDIT_MODULE, router_id=env.rid)
     stored = env.api.events(ring=AuditRing.GENERAL, limit=5000)
-    mine = [str(e.type) for e in stored if str(e.type).startswith("self_healing.")]
+    mine = [str(e.type) for e in stored if str(e.type).startswith("self_healing")]
     assert mine == [
+        legacy,
         manual,
         "self_healing.action_proposed",
         "self_healing.action_cancelled",
         manual,
         "self_healing.action_proposed",
         "self_healing.action_cancelled",
-        manual,
     ]
-    assert audit.summary()["general_module_entries"]["self_healing"] == 7
-    # named on purpose, not by the fallback: a later catch-all keeps it
+    modules = audit.summary()["general_module_entries"]
+    assert modules[hj.MODULE] == 5  # four journal entries and the old press
+    assert modules[hg.AUDIT_MODULE] == 2
+    # named on purpose, not by the fallback: a later catch-all keeps them
     assert ("self_healing.", "audit_event") in src._MODULE_KINDS
+    assert ("self_healing_manual.", "audit_event") in src._MODULE_KINDS
     assert src.audit_kind(manual) == "audit_event"
+    assert src.audit_kind(legacy) == "audit_event"
     assert src.audit_kind("self_healing.action_proposed") == "audit_event"
     req = src.ReadRequest(now - 3600, now + 1, True, now + 1)
     result = await src.async_read_source(
         env.hass, "core_audit", req, src.build_router_map(env.hass)
     )
-    marks = [m for m in result.marks if m["title_key"] == f"core_audit.{manual}"]
-    assert len(marks) == 3
-    for mark in marks:
-        assert mark["kind"] == "audit_event"
-        assert mark["router_id"] == env.rid
-        assert mark["ts"] == pytest.approx(now, abs=1.0)
+    for event_type, count in ((manual, 2), (legacy, 1)):
+        marks = [
+            m for m in result.marks if m["title_key"] == f"core_audit.{event_type}"
+        ]
+        assert len(marks) == count, event_type
+        for mark in marks:
+            assert mark["kind"] == "audit_event"
+            assert mark["router_id"] == env.rid
+            assert mark["ts"] == pytest.approx(now, abs=1.0)
     plain = await src.async_read_source(
         env.hass,
         "core_audit",
@@ -1429,7 +1453,9 @@ def center(**over: Any) -> Any:
     return SimpleNamespace(**base)
 
 
-def finding(router_id: str | None, status: str = "open", severity: str = "critical"):
+def finding(
+    router_id: str | None, status: str = "open", severity: str | None = "critical"
+):
     return {"router_id": router_id, "status": status, "severity": severity}
 
 
@@ -1525,8 +1551,16 @@ async def test_a_provider_cannot_hide_or_invent_findings(
         ({"a": finding(R1), "b": finding(None), "c": finding(R2)}, 2, 2),
         ({"a": finding(R1, status="confirmed")}, 1, 0),
         ({"a": finding(R1, status="resolved")}, 0, 0),
-        ({"a": finding(R1, severity="info")}, 1, 0),
+        # K1-6 (C2-F, changed on purpose): an ``info`` finding no longer
+        # vetoes; from ``warning`` on it does, and a missing or unknown
+        # severity still does (what cannot be read may be serious)
+        ({"a": finding(R1, severity="info")}, 0, 0),
+        ({"a": finding(None, severity="info")}, 0, 0),
         ({"a": finding(R1, severity="warning")}, 1, 0),
+        ({"a": {"router_id": R1, "status": "open"}}, 1, 0),
+        ({"a": finding(R1, severity=None)}, 1, 0),
+        ({"a": finding(R1, severity="bogus")}, 1, 0),
+        ({"a": finding(R1, severity="info"), "b": finding(R1)}, 1, 0),
         ({"a": {"router_id": R1, "severity": "critical"}}, 0, 0),
     ],
     ids=[
@@ -1537,7 +1571,12 @@ async def test_a_provider_cannot_hide_or_invent_findings(
         "confirmed",
         "resolved",
         "info",
+        "info_fleet",
         "warning",
+        "no_severity",
+        "none_severity",
+        "unknown_severity",
+        "info_and_critical",
         "no_status",
     ],
 )

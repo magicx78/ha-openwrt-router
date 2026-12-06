@@ -10,6 +10,7 @@ from core_testkit import SECRET, FakeDisks, bus_events, make_hass
 from custom_components.openwrt_router.core_audit import AuditLog, migrate_audit_store
 from custom_components.openwrt_router.core_masking import MASK, mask_for_output
 from custom_components.openwrt_router.core_models import (
+    AUDIT_MAX_EVENTS,
     AUDIT_STORE_KEY,
     EVENT_CORE,
     AuditRing,
@@ -40,11 +41,12 @@ async def _log(hass=None) -> AuditLog:
 
 async def test_case14_rings_are_separate_and_bounded(disks: FakeDisks) -> None:
     log = await _log()
-    for i in range(1105):
+    for i in range(AUDIT_MAX_EVENTS + 5):
         log.emit(REGISTERED, router_id=R1, now=T0 + timedelta(seconds=i))
     for i in range(505):
         log.emit(ADOPTED, router_id=R1, now=T0 + timedelta(seconds=i))
-    assert log.ring_size(AuditRing.GENERAL) == 1100  # 1000 before 1.53.0
+    # 1000 before 1.53.0, 1100 before Self-Healing C2-F, 1200 since
+    assert log.ring_size(AuditRing.GENERAL) == AUDIT_MAX_EVENTS == 1200
     assert log.ring_size(AuditRing.SECURITY) == 500
     assert log.stats["evicted_general"] == 5
     assert log.stats["evicted_security"] == 5

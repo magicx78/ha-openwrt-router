@@ -370,6 +370,10 @@ async def test_core_audit_reads_the_ring_whole_and_omits_client_entries(
     # the ring is read whole (the read limit is above its capacity, 1.50.0
     # review S2): nothing cut, client entries counted, not shown
     assert src.AUDIT_READ_LIMIT > core_audit.AUDIT_MAX_EVENTS
+    # the security ring too: core entries plus every module's (C2-F: 500 + 800)
+    assert src.AUDIT_READ_LIMIT > (
+        core_audit.SECURITY_AUDIT_MAX_EVENTS + core_audit.SECURITY_MODULE_MAX_EVENTS
+    )
     assert result.truncated is False and result.unreachable is False
     assert result.omitted_client == 3
     assert "cli_" not in json.dumps(result.marks)

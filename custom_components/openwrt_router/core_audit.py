@@ -1,8 +1,9 @@
 """Audit log and event bus of the enterprise core (contract §12).
 
 One fleet-wide :class:`AuditLog` keeps every :class:`CoreEvent` in one of
-two rings (``general`` 1100 entries since 1.53.0; ``security`` 500 core
-entries plus at most 500 module entries; 90 days each),
+two rings (``general`` 1200 entries since Self-Healing C2-F, 1100 since
+1.53.0; ``security`` 500 core entries plus at most 800 module entries, 500
+before C2-F; 90 days each),
 persists them in the store ``openwrt_router.audit`` and publishes each new
 entry once on the HA bus as ``openwrt_router_core_event`` (payload masked by
 ``core_masking.mask_for_output``).

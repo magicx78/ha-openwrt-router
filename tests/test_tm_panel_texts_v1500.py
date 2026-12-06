@@ -91,7 +91,11 @@ def audit_types() -> set[str]:
     }
     types |= set(security_model.AUDIT_MANDATORY_TYPES)
     # Self-Healing audit types were shown as "Code core_audit.…" (2026-12-06).
-    types |= set(heal_journal.AUDIT_TYPES.values()) | {heal_guard.EVENT_MANUAL_ACTION}
+    # Presses: their own module since C2-F, the older type stays readable.
+    types |= set(heal_journal.AUDIT_TYPES.values()) | {
+        heal_guard.EVENT_MANUAL_ACTION,
+        heal_guard.LEGACY_EVENT_MANUAL_ACTION,
+    }
     types |= {security_model.event_type(rule) for rule in _security_rule_ids()}
     return types
 
