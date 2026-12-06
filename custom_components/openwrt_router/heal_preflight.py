@@ -2641,7 +2641,8 @@ def dhcp_pool_fact(coordinator: Any) -> Fact:
 
 def dhcp_pool_blocker(service: Any, fact: Fact) -> str | None:
     """Why a restart of ``service`` is not for this router (None: it may
-    be): only a dnsmasq restart needs an active pool."""
+    be): only a service in :data:`DHCP_POOL_SERVICES` needs an active
+    pool; since C2-I that set is empty, so this never blocks."""
     if service not in DHCP_POOL_SERVICES:
         return None
     if fact.value is None:

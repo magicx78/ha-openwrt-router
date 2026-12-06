@@ -182,6 +182,11 @@ WRITE_PATH_AVAILABLE: Final = True
 # runtime. It is switched on only after the hardware acceptance and only
 # with the user's explicit approval (plan 2026-12-06 C2, status header).
 WRITE_PATH_RELEASED: Final = False
+
+# C2-I: the services whose own observed restart incident counts as more than
+# a link in time (``temporal_only = False``). Only Playbook A's dnsmasq; a
+# later playbook adds its service here on purpose.
+OBSERVED_RESTART_SERVICES: Final[frozenset[str]] = frozenset({"dnsmasq"})
 # The verification after a call (C2-D2): judged on the tick; a record that
 # has no final result this long after its start ends as "needs a person".
 VERIFY_OVERDUE_S: Final = (
@@ -1296,7 +1301,8 @@ class MemoryFactsProvider:
 
         ``temporal_only`` (C2-I): False only for a root
         ``system_service_restart`` incident of Network Intelligence that
-        names its watched service and has at least one source family other
+        names dnsmasq (:data:`OBSERVED_RESTART_SERVICES`, review P3-6: no
+        other service gets this by accident) and has at least one source family other
         than the link to a root: the service itself was observed, the link
         to the target is more than time. Otherwise unknown (the playbooks
         then never propose a service restart). Affected clients,
@@ -1309,7 +1315,7 @@ class MemoryFactsProvider:
             False
             if (
                 action.incident_type == "system_service_restart"
-                and service is not None
+                and service in OBSERVED_RESTART_SERVICES
                 and context.incident_is_root is True
                 and observed
             )
@@ -1741,8 +1747,8 @@ class MemoryExecutionSource:
             return None
         action = hc.validate(snap.action_type, dict(snap.params))
         if _pool_refusal(engine, record.router_id, action) is not None:
-            # C2-H (hardware acceptance): a dnsmasq restart is proposed only
-            # for a router that serves a DHCP pool; unknown is no proposal
+            # C2-H pool rule; since C2-I (DHCP_POOL_SERVICES empty) it
+            # refuses nothing, the hook stays for the codes
             return None
         verdict = decider._gate(decider.decision_input(context, snap.facts), context)
         decision = verdict.decision
@@ -1764,8 +1770,9 @@ class MemoryExecutionSource:
     def refusal(self, engine: HealEngine, record: RemediationAction) -> str | None:
         """Why :meth:`candidate` has none for a playbook action, or why a
         restart record would not run (review of C2-H, P3-2):
-        ``no_active_dhcp_pool`` / ``dhcp_pool_unknown``, else None (the
-        generic ``nothing_executable`` then)."""
+        ``no_active_dhcp_pool`` / ``dhcp_pool_unknown`` (since C2-I never,
+        the pool set is empty), else None (the generic
+        ``nothing_executable`` then)."""
         if record.action_type == SERVICE_RESTART:
             # the record is the candidate already (it waits or runs)
             action = hc.validate(record.action_type, dict(record.params))
@@ -3713,6 +3720,23 @@ class HealEngine:
         self._spawn(action_id, self._async_execute(action_id))
         return FlowResult(ok=True, code="approved", action=approved)
 
+    def _still_proposed_now(self, record: RemediationAction) -> bool:
+        """Whether the facts source proposes ``record``'s action again now.
+
+        Same type and parameters, decided by the policy gate on the
+        current evidence; any error or difference is no (C2-I)."""
+        source = self.execution_source or MemoryExecutionSource()
+        try:
+            candidate = source.candidate(self, record)
+        except Exception as err:  # noqa: BLE001 - no candidate, no call
+            _LOGGER.debug("Self-Healing: no candidate (%s)", type(err).__name__)
+            return False
+        return (
+            isinstance(candidate, Candidate)
+            and candidate.action.action_type == record.action_type
+            and dict(candidate.action.params) == dict(record.params)
+        )
+
     async def _async_execute(self, action_id: str) -> None:
         """APPROVED: last preflight, redeem, durable EXECUTING, one call."""
         record = self._still(action_id, ActionState.APPROVED)
@@ -3741,6 +3765,13 @@ class HealEngine:
             _LOGGER.debug(
                 "Self-Healing: last preflight blocked (%s)", _blocking(result)
             )
+            self._cancel(action_id, "last_preflight_blocked")
+            return
+        if not self._still_proposed_now(record):
+            # C2-I review P2-2: the evidence (chain, WAN, the incident) is
+            # not in the preflight facts; decide the candidate again so an
+            # outside cause found since the approval stops the call
+            _LOGGER.debug("Self-Healing: last preflight blocked (no candidate)")
             self._cancel(action_id, "last_preflight_blocked")
             return
         verified = await self._verified(CoreActor.for_module(MODULE))

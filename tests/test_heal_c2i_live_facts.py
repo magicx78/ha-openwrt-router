@@ -18,8 +18,17 @@ from where it comes from in Home Assistant:
 Covered (plan ``docs/plans/2026-12-06-self-healing-c2-schreibweg.md``,
 C2-I, I1-I4): the proposal ``service.restart dnsmasq`` from those sources
 alone; no proposal without the measurement, with the internet failed, with
-the WAN down or with a dnsmasq switched off on purpose; zero router calls by
-the facts; the chain helper of the diagnostics module.
+the WAN down, with only IPv6 measured or with a dnsmasq switched off on
+purpose; zero router calls by the facts; the chain helper of the diagnostics
+module; the candidate decided again before a call (review P2-2).
+
+Limits of this path (review P3-4): the Home Assistant round is applied
+directly (``_apply_ha_round``) with an unregistered target id, so the rule
+"only confirmed targets run periodically" is not exercised here (it is in
+``test_diag_runtime``); the poll observer that feeds the diagnostics module
+(``add_poll_observer``) is rebuilt by hand in the ``ingest`` hook; the
+capability registry and the Security Center are the stubs of the engine
+tests (``core``, ``quiet_security``).
 
 Router names are roles; addresses are documentation values.
 """
@@ -53,9 +62,11 @@ from test_heal_x_engine_v1530 import quiet_security
 from custom_components.openwrt_router import diag_runtime, net_engine
 from custom_components.openwrt_router import heal_engine as he
 from custom_components.openwrt_router import heal_model as hm
+from custom_components.openwrt_router import heal_policy as hp
 from custom_components.openwrt_router import heal_preflight as hpf
 from custom_components.openwrt_router.const import DATA_NET_DIAGNOSTICS
 from custom_components.openwrt_router.diag_model import (
+    AddressFamily,
     MeasurementPoint,
     ProbeKind,
     ProbeOutcome,
@@ -133,15 +144,22 @@ class Live:
         self.diag = diag
         return diag
 
-    def internet(self, outcome: ProbeOutcome = ProbeOutcome.OK) -> None:
-        """One Home Assistant round to a confirmed internet target."""
+    def internet(
+        self,
+        outcome: ProbeOutcome = ProbeOutcome.OK,
+        *,
+        stage: Stage = Stage.INTERNET,
+        family: AddressFamily = AddressFamily.IPV4,
+    ) -> None:
+        """One Home Assistant round to a confirmed target (internet stage,
+        IPv4 by default, as ``api._diag_family`` always sets one)."""
         assert self.diag is not None
         probe = ProbeResult(
             point=MeasurementPoint.ha(),
             target_id="t1",
             kind=ProbeKind.TCP,
-            stage=Stage.INTERNET,
-            family=None,
+            stage=stage,
+            family=family,
             outcome=outcome,
             timestamp=self.now,
             rtt_ms=12.0 if outcome is ProbeOutcome.OK else None,
@@ -205,9 +223,19 @@ async def dnsmasq_fails(live: Live, **kw: Any) -> None:
 
 
 @pytest.mark.usefixtures("quiet_security")
-async def test_c2i_polls_lead_to_a_dnsmasq_restart_proposal(live: Live) -> None:
+async def test_c2i_polls_lead_to_the_playbook_candidate(live: Live) -> None:
     """I1: router model -> coordinator -> NI and diagnostics -> the
-    production decider; no fact is set by hand, no router call is made."""
+    production decider; no fact is set by hand, no router call is made.
+
+    What C2-I reaches: Playbook A proposes ``service.restart dnsmasq`` and
+    the evidence gates of the policy it fills now pass (root, cause on the
+    router, more than time, fresh, direct target fact). What it does NOT
+    reach (pinned here on purpose, see ``docs/self-healing.md`` 18.9): the
+    policy still decides ``insufficient_evidence``, because Network
+    Intelligence names no cause for a service incident (hypothesis, no
+    source family, score below 60) and two context facts of
+    ``service.restart`` are unknown in operation. Such a candidate record
+    is cancelled; nothing can be approved yet."""
     await live.diagnostics()
     await dnsmasq_fails(live)
     live.internet()
@@ -225,6 +253,37 @@ async def test_c2i_polls_lead_to_a_dnsmasq_restart_proposal(live: Live) -> None:
     assert facts.candidate_action == "service.restart"
     assert facts.incident is not None
     assert facts.incident.cause_outside_router is False
+    assert facts.incident.temporal_only is False
+    ctx = live.engine.context_for(record)
+    snap = provider.collect(ctx)
+    decision_input = live.engine.decider.decision_input(ctx, snap.facts)
+    verdict = live.engine.decider._gate(decision_input, ctx)
+    assert verdict.decision is not None
+    assert verdict.decision.outcome is hp.DecisionOutcome.INSUFFICIENT_EVIDENCE
+    blocking = {
+        h.code
+        for h in verdict.decision.hits
+        if h.outcome is hp.DecisionOutcome.INSUFFICIENT_EVIDENCE
+    }
+    # C2-I's evidence is in place ...
+    assert not blocking & {
+        "root_unknown",
+        "cause_location_unknown",
+        "temporal_correlation_only",
+        "evidence_stale",
+        "no_direct_target_fact",
+    }
+    # ... and exactly this is still open (a later package or a policy
+    # decision, never a silent loosening)
+    assert blocking == {
+        "context_missing",
+        "hypothesis_single_source",
+        "score_below_threshold",
+    }
+    assert set(verdict.decision.risk.missing) == {
+        "service_config_unapplied",
+        "service_dependant_routers",
+    }
 
 
 @pytest.mark.usefixtures("quiet_security")
@@ -276,6 +335,70 @@ async def test_c2i_a_wan_that_is_down_is_no_proposal(live: Live) -> None:
     )
     assert pf_wan is False
     assert live.candidate() is None
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_only_ipv6_measured_is_no_proposal(live: Live) -> None:
+    """Review P3-3: the chain is IPv4; an IPv6-only internet measurement
+    leaves the outside unknown."""
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet(family=AddressFamily.IPV6)
+    assert "internet" not in live.diag.heal_chain(R1, live.now)
+    assert live.candidate() is None
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_the_wan_fact_alone_stops_a_proposal(live: Live) -> None:
+    """Review P3-2: even if the chain said the outside is healthy, a WAN
+    that the poll reports down is an outside signal of its own."""
+
+    def wan_down(data: Any) -> None:
+        data.wan_status = dict(data.wan_status, connected=False)
+
+    healthy = {"router": "healthy", "wan": "healthy", "internet": "healthy"}
+    await dnsmasq_fails(live)
+    with patch.object(he, "_diag_chain", lambda *_a: dict(healthy)):
+        assert live.candidate() is not None  # the chain alone would do
+        await live.polls(wan_down, services=STOPPED)
+        assert live.candidate() is None
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_the_candidate_is_decided_again_before_the_call(
+    live: Live,
+) -> None:
+    """Review P2-2: the evidence is not in the preflight facts, so the
+    engine decides the candidate again right before a call; an outside
+    cause measured after the approval stops it."""
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    [record] = live.dns_records()
+    candidate = live.candidate()
+    assert candidate is not None
+    # the candidate's own record, as the preflight route adds it (without
+    # its decision transitions: they cancel an insufficient decision); the
+    # observe record makes way first, as there
+    assert live.engine._close(record, he.SUPERSEDED)
+    restart = hm.RemediationAction.new(
+        router_id=record.router_id,
+        action_type=candidate.action.action_type,
+        ts=live.engine.clock(),
+        actor=hm.Actor.ENGINE,
+        reason="candidate_of_record",
+        params=dict(candidate.action.params),
+        incident_id=record.incident_id,
+        incident_type=record.incident_type,
+        incident_reopen=record.incident_reopen,
+    )
+    assert live.engine.store.add(restart).created
+    assert live.engine._still_proposed_now(restart) is True
+    live.internet(ProbeOutcome.TIMEOUT)
+    assert live.engine._still_proposed_now(restart) is False
+    # the observe record itself is never "the same action"
+    live.internet()
+    assert live.engine._still_proposed_now(record) is False
 
 
 @pytest.mark.usefixtures("quiet_security")
@@ -339,12 +462,18 @@ async def test_c2i_heal_chain_is_unknown_when_stale_or_off(live: Live) -> None:
     chain = diag.heal_chain(R1, live.now)
     assert chain["internet"] == "healthy"
     assert chain["router"] == "healthy"
-    assert diag.heal_chain(R2, live.now) == {"internet": "healthy"}
-    # the router's poll goes stale: only the HA measurement stays
-    later = live.now + 3600.0
-    assert "router" not in diag.heal_chain(R1, later)
-    # the HA finding goes stale too
-    assert diag.heal_chain(R1, live.now + 10 * 86400.0) == {}
+    # review P1-1: a router without its own chain gets no HA stage either
+    assert diag.heal_chain(R2, live.now) == {}
+    # the router's poll goes stale: nothing at all, not the HA measurement
+    assert diag.heal_chain(R1, live.now + 3600.0) == {}
+    # review P2-1: an HA measurement older than the Self-Healing window
+    # (tighter than the display's hour) no longer counts
+    diag._ha_last = dict(
+        diag._ha_last, ts=live.now - diag_runtime.HEAL_HA_MAX_AGE_SECONDS - 1
+    )
+    chain = diag.heal_chain(R1, live.now)
+    assert "internet" not in chain
+    assert chain["router"] == "healthy"
     diag.active = False
     assert diag.heal_chain(R1, live.now) == {}
 
@@ -360,6 +489,10 @@ async def test_c2i_heal_chain_keeps_the_worse_state(live: Live) -> None:
         data.wan_status = dict(data.wan_status, connected=False)
 
     await live.polls(wan_down)
+    # review P3-1: the same stage in both chains, HA says healthy, the
+    # router's own chain says the WAN is down: the worse state wins
+    live.internet(stage=Stage.WAN)
+    assert diag._ha_current(live.now) is not None
     assert diag.heal_chain(R1, live.now)["wan"] in ("failed", "degraded")
 
 
@@ -397,6 +530,8 @@ def _context(incident_type: str, *, root: Any) -> Any:
         ("system_service_restart", "gw:service:dnsmasq", None, ("log",), None),
         # no watched service named, or another incident type
         ("system_service_restart", "gw:service:uhttpd", True, ("log",), None),
+        # review P3-6: a watched service other than dnsmasq stays unknown
+        ("system_service_restart", "gw:service:odhcpd", True, ("log",), None),
         ("system_service_restart", None, True, ("log",), None),
         ("dns_failure", "gw:service:dnsmasq", True, ("log",), None),
     ],

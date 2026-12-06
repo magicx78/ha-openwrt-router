@@ -366,7 +366,10 @@
   Der Nutzer hat entschieden: „Erst Code-Paket“, und auf die Frage, ob ein dnsmasq-Neustart auch
   an APs ohne eigenen DHCP-Pool erlaubt sein darf: „Ja, auch ohne Pool“. Umfang und
   Akzeptanzkriterien stehen im Abschnitt „Paket C2-I“. Der Riegel bleibt zu.
-- **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
+- **Blocker (seit C2-I):** Die Richtlinie aus Paket D entscheidet für einen Dienst-Vorfall
+  `insufficient_evidence`. NI nennt keine Ursache, und zwei Kontext-Fakten fehlen (Abschnitt
+  „Paket C2-I“, Ergebnis). Bis zu einer Entscheidung über die Richtlinie entsteht im Betrieb kein
+  freigabefähiger Vorschlag. Sonst gibt es keinen Blocker. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
 - **Nächster Schritt:** C2-H prüfen und mergen (Master). Danach mit dem Nutzer die Abnahme über
   das Panel planen (Weg A, Abnahme-Build). Den Riegel öffnet erst die Freigabe des Nutzers
@@ -451,9 +454,23 @@ die Engine den Config-Link ohne gelesenen Vergleich baut (`diff_not_read`, `diff
 True). Das ist ein anderer Faktenweg (gespeicherter Vergleich des Configuration Managers) und
 wird ein eigenes Paket.
 
+**Ergebnis nach Umsetzung und Review (2026-12-06):** Die Belege aus 1–3 sind gefüllt, und Playbook A
+liefert im Betrieb den Kandidaten. Die Richtlinie (Paket D) entscheidet aber weiter
+`insufficient_evidence`. Grund sind `context_missing` (`service_config_unapplied`,
+`service_dependant_routers`), `hypothesis_single_source` (NI nennt keine Ursache) und
+`score_below_threshold` (10 < 60). Ein freigabefähiger Vorschlag entsteht also noch nicht. Das
+Anlass-Ziel ist nur zum Teil erreicht. Der nächste Schritt braucht eine Entscheidung über die
+Richtlinie und ist an den Master gemeldet. Aus dem Review umgesetzt:
+- Kette leer ohne eigenen Router-Befund (P1-1).
+- HA-Messung höchstens 900 s (P2-1).
+- Neuentscheidung vor dem Aufruf (P2-2).
+- `temporal_only` nur für dnsmasq (P3-6).
+- Grenze zum Gateway mit eigenem Anschluss dokumentiert (P2-3).
+
 **Akzeptanzkriterien C2-I:**
 - I1: Ein Test zeigt den Weg von Poll-Daten bis zum Vorschlag `service.restart dnsmasq` ohne
-  von Hand gesetzte Fakten. Die Bausteine sind:
+  von Hand gesetzte Fakten. **Erreicht bis zum Kandidaten des Playbooks.** Die Entscheidung der
+  Richtlinie bleibt `insufficient_evidence`; der Test hält die offenen Treffer fest. Die Bausteine sind:
   - Poll-Daten aus dem Router-Modell `tests/full_router_kit.py` (dnsmasq `running=false`);
   - echte Network Intelligence (`net_engine` mit `detect_services`);
   - echte Netzwerkdiagnose (Kette aus dem Poll, HA-Runde mit gemessenem Internet);

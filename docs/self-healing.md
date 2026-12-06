@@ -26,7 +26,9 @@
 >
 > Seit C2-I füllt die Engine die Belege für Playbook A im Betrieb selbst: Diagnosekette, WAN
 > und „mehr als nur zeitlich“ kommen aus vorhandenen Poll- und Moduldaten, ohne neuen
-> Router-Aufruf. Die DHCP-Pool-Sperre entfällt. Einzelheiten in Abschnitt 18.9.
+> Router-Aufruf. Die DHCP-Pool-Sperre entfällt. **Ein freigabefähiger Vorschlag entsteht
+> trotzdem noch nicht:** Die Richtlinie entscheidet „zu wenig Beleg“, weil Network Intelligence
+> für einen Dienst-Vorfall keine Ursache nennt und zwei Kontext-Fakten fehlen (18.9).
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
      Release 1.53.0 (2026-11-30): alle Pakete von 1.53.0 sind auf main gemergt (B, C1, D, E,
@@ -4331,9 +4333,18 @@ SSH-Aufruf.**
 |---|---|---|
 | `chain` (Stufen `router`, `gateway`, `wan`, `internet`, nur IPv4) | `NetDiagnostics.heal_chain`: passive Router-Kette aus dem Poll plus der frische Befund der HA-Runden. Ist eine Stufe doppelt bekannt, gilt der schlechtere Zustand | Diagnose aus, Router unbekannt, Poll veraltet oder gescheitert, keine frische HA-Runde |
 | `wan_up` | `wan_status.connected` aus dem Poll | Poll nicht frisch, Router ohne WAN (`wan_found` nicht True) |
-| `temporal_only = False` | Wurzelvorfall `system_service_restart`, der den Dienst selbst nennt, mit mindestens einer eigenen Quellfamilie außer `correlation` | in jedem anderen Fall |
+| `temporal_only = False` | Wurzelvorfall `system_service_restart` für dnsmasq (`OBSERVED_RESTART_SERVICES`), mit mindestens einer eigenen Quellfamilie außer `correlation` | in jedem anderen Fall, auch bei anderen Diensten |
 
-**Was ein Vorschlag im Betrieb voraussetzt:**
+Die Kette ist leer, solange der Router selbst keinen frischen passiven Befund hat: Eine
+HA-Messung sagt ohne eigene Kette nichts über die Außenwelt dieses Routers. Die HA-Messung zählt
+für Self-Healing höchstens `HEAL_HA_MAX_AGE_SECONDS` = 900 s (drei Standard-Runden), enger als die
+Stunde der Anzeige. Bei einem längeren Intervall entsteht kein Kandidat.
+
+Direkt vor dem Router-Aufruf entscheidet die Engine den Kandidaten noch einmal auf den aktuellen
+Belegen (`_still_proposed_now`). Ist die Ursache seit der Freigabe nach außen gewandert oder fehlt
+der Kandidat, bricht sie mit `last_preflight_blocked` ab.
+
+**Was ein Kandidat im Betrieb voraussetzt:**
 
 1. dnsmasq ist `enabled` und meldet `running=false` (procd hat nach einer Neustart-Schleife
    aufgegeben). Ein mit `/etc/init.d/dnsmasq stop` gestoppter Dienst wird bewusst nicht
@@ -4343,10 +4354,30 @@ SSH-Aufruf.**
    Internet antwortet. Keine Stufe `gateway`, `wan` oder `internet` ist `failed` oder
    `degraded`, und das WAN ist nicht aus.
 
-„WAN an“ allein ist keine Messung. Ein Access Point ohne WAN bekommt den Vorschlag, wenn die
+„WAN an“ allein ist keine Messung. Ein Access Point ohne WAN bekommt den Kandidaten, wenn die
 HA-Runde das Internet gesund misst.
+
+**Grenze:** Die HA-Messung gilt für jeden Router mit eigener Kette, auch für ein Gateway mit
+eigenem Anschluss, über das HA gar nicht ins Internet geht. Ist dort das WAN-Interface „up“, der
+Anbieter aber gestört, sieht C2-I das nicht. Eine Zuordnung über die Topologie fehlt noch.
+
+**Was weiter fehlt (offen, Stand C2-I):** Der Kandidat besteht die Belegprüfungen, die C2-I füllt
+(Wurzel, Ursache auf dem Router, mehr als zeitlich, frisch, direkter Fakt zum Ziel). Die
+Richtlinie (`heal_policy.decide`) entscheidet aber `insufficient_evidence` wegen:
+
+- `context_missing`: `service_config_unapplied` und `service_dependant_routers` sind im Betrieb
+  unbekannt;
+- `hypothesis_single_source`: Network Intelligence nennt für einen Dienst-Vorfall keine Ursache,
+  also Status „Hypothese“ und null Quellfamilien;
+- `score_below_threshold`: Score 10 statt mindestens 60, weil Ursachen-Stufe und Konfidenz fehlen
+  und die Konfigurationsänderung unbekannt ist (−20).
+
+Ein solcher Kandidaten-Datensatz wird verworfen. Es gibt also noch nichts freizugeben. Ob ein von
+procd gemeldeter Ausfall (eingeschaltet, läuft nicht) als bestätigte Ursache zählen darf, ist eine
+Entscheidung über die Richtlinie und wird nicht still getroffen.
 
 **Geprüft:** `tests/test_heal_c2i_live_facts.py` geht vom Router-Modell über echte Network
 Intelligence, echte Netzwerkdiagnose, `MemoryFactsProvider` und `PolicyDecider` bis zum
-Vorschlag, ohne von Hand gesetzte Fakten und ohne zusätzlichen Router-Aufruf. Die Fälle ohne
-Vorschlag sind dort ebenfalls belegt. An echter Hardware ist das nicht geprüft.
+Kandidaten `service.restart dnsmasq`, ohne von Hand gesetzte Fakten und ohne zusätzlichen
+Router-Aufruf. Der Test hält auch die offenen Treffer der Richtlinie fest. Die Fälle ohne
+Kandidat sind dort ebenfalls belegt. An echter Hardware ist das nicht geprüft.

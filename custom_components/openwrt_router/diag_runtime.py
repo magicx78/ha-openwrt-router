@@ -209,6 +209,10 @@ RUN_TIMEOUT_SECONDS: Final = float(
 )
 # HA findings older than this are unknown (also the HA sensors), review M1.
 HA_STALE_MIN_SECONDS: Final = 3600.0
+# Self-Healing (C2-I) trusts an HA measurement of the outside for at most
+# three default rounds; a slower interval means no proposal, never a stale
+# "healthy".
+HEAL_HA_MAX_AGE_SECONDS: Final = 900.0
 # A router poll older than this many intervals (at least 10 min) is stale.
 STALE_INTERVALS: Final = 3
 STALE_MIN_SECONDS: Final = 600.0
@@ -2003,11 +2007,13 @@ class NetDiagnostics:
         """IPv4 stage states for Self-Healing's evidence (C2-I); memory only.
 
         ``router``/``gateway``/``wan`` from the router's passive finding
-        while its poll is fresh (the rule of :meth:`_router_view`),
-        ``internet`` (and ``gateway``/``wan`` of the Home Assistant chain)
-        from the fresh HA finding. A stage known in both chains takes the
-        worse state. Inactive module, unknown router or stale data: no
-        stage (unknown, never healthy). Never raises.
+        while its poll is fresh (the rule of :meth:`_router_view`). Only
+        then ``internet`` (and ``gateway``/``wan`` of the Home Assistant
+        chain) from the HA finding, and only while it is at most
+        :data:`HEAL_HA_MAX_AGE_SECONDS` old (tighter than the display's
+        hour). A stage known in both chains takes the worse state.
+        Inactive module, unknown router, no passive finding or stale data:
+        no stage at all (unknown, never healthy). Never raises.
         """
         try:
             return self._heal_chain(rid, wall)
@@ -2018,21 +2024,24 @@ class NetDiagnostics:
     def _heal_chain(self, rid: str, wall: float) -> dict[str, str]:
         if not self.active or self._closed:
             return {}
-        out: dict[str, str] = {}
         state = self._routers.get(rid)
-        if state is not None and state.finding is not None:
-            last = state.last_poll
-            limit = max(STALE_MIN_SECONDS, STALE_INTERVALS * (state.interval or 0.0))
-            if (
-                last is not None
-                and 0 <= wall - last <= limit
-                and not self._poll_failed(rid)
-            ):
-                _merge_stages(
-                    out, state.finding, (Stage.ROUTER, Stage.GATEWAY, Stage.WAN)
-                )
+        if state is None or state.finding is None:
+            # C2-I review P1-1: without this router's own chain an HA
+            # measurement says nothing about its outside
+            return {}
+        last = state.last_poll
+        limit = max(STALE_MIN_SECONDS, STALE_INTERVALS * (state.interval or 0.0))
+        if last is None or not 0 <= wall - last <= limit or self._poll_failed(rid):
+            return {}
+        out: dict[str, str] = {}
+        _merge_stages(out, state.finding, (Stage.ROUTER, Stage.GATEWAY, Stage.WAN))
         ha = self._ha_current(wall)
-        if ha is not None:
+        ha_last = self._ha_last
+        if (
+            ha is not None
+            and ha_last
+            and 0 <= wall - float(ha_last["ts"]) <= HEAL_HA_MAX_AGE_SECONDS
+        ):
             _merge_stages(out, ha, (Stage.GATEWAY, Stage.WAN, Stage.INTERNET))
         return out
 
