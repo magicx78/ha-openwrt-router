@@ -60,7 +60,9 @@ URLS = {
 ADMIN_ONLY = ("actions", "settings", "plans")
 # entry ids are short and appear inside hex ids: looked for as JSON strings
 HOST = make_entries(E1)[0].data[CONF_HOST]  # the test entry's address
-FORBIDDEN = (SECRET, HOST, "Router e1", "Router e2", f'"{E1}"', f'"{E2}"')
+# C2-G: the administrators' overview names each router (entry title "Router
+# e1"), by design; non-admins never see it (test_heal_c2g_read_fields)
+FORBIDDEN = (SECRET, HOST, f'"{E1}"', f'"{E2}"')
 
 
 def _auth_middleware(hass: Any) -> Any:
@@ -222,7 +224,8 @@ async def test_overview_for_an_admin(world: World, http: Http) -> None:
     assert status == 200
     assert body["v"] == 1 and body["status"] == "on"
     assert body["release_mode"] == "observe_only"
-    assert body["write_path"] is True  # C2-D2; routes still only read
+    assert body["write_path"] is False  # C2-G: the delivery latch is shut
+    assert body["write_path_released"] is False
     assert body["automatic_rollback"] == "not_available"
     assert body["counts"]["by_state"]["proposed"] == 1
     assert body["last_activity"] is not None
@@ -406,7 +409,7 @@ async def test_settings_route(world: World, http: Http) -> None:
     status, body = await http.get(URLS["settings"])
     assert status == 200
     assert body["module_switch"] is True
-    assert body["release_mode"] == "observe_only" and body["write_path"] is True
+    assert body["release_mode"] == "observe_only" and body["write_path"] is False
     assert body["settings"] == world.engine.store.settings.to_dict()
     assert body["settings"]["enabled"] is True
     assert body["limits"]["max_open_per_router"] >= 1
@@ -426,7 +429,7 @@ async def test_plans_are_read_only(world: World, http: Http, disks: FakeDisks) -
         dict(store.loop.idempotency),
     )
     status, body = await http.get(URLS["plans"])
-    assert status == 200 and body["write_path"] is True
+    assert status == 200 and body["write_path"] is False  # C2-G: latch shut
     assert len(body["plans"]) == 2
     for plan in body["plans"]:
         assert plan["executable"] is False

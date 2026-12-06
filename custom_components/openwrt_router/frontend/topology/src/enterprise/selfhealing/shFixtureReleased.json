@@ -1,0 +1,992 @@
+{
+ "actions": {
+  "body": {
+   "actions": [
+    {
+     "action_id": "rem_190dee1e64dd4030adda707a1f706aec",
+     "action_type": "observe.evaluate",
+     "cause_code": null,
+     "cause_level": null,
+     "created_at": 1796562423.433,
+     "decision": null,
+     "flags": {
+      "acknowledged_by_admin": false,
+      "hold_released": false,
+      "in_maintenance": false,
+      "interrupted": false
+     },
+     "incident_id": "inc-2",
+     "incident_reopen": 0,
+     "incident_type": "system_service_restart",
+     "risk_class": 3,
+     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+     "state": "cancelled",
+     "terminal": true,
+     "updated_at": 1796562423.433
+    },
+    {
+     "action_id": "rem_2a6ac120f4c841f995181b7dea1277bd",
+     "action_type": "service.restart",
+     "cause_code": null,
+     "cause_level": null,
+     "created_at": 1796562423.433,
+     "decision": "requires_approval",
+     "flags": {
+      "acknowledged_by_admin": false,
+      "hold_released": false,
+      "in_maintenance": false,
+      "interrupted": false
+     },
+     "incident_id": "inc-2",
+     "incident_reopen": 0,
+     "incident_type": "system_service_restart",
+     "risk_class": 2,
+     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+     "state": "waiting_approval",
+     "terminal": false,
+     "updated_at": 1796562423.433
+    },
+    {
+     "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+     "action_type": "service.restart",
+     "cause_code": null,
+     "cause_level": null,
+     "created_at": 1796558823.433,
+     "decision": "requires_approval",
+     "flags": {
+      "acknowledged_by_admin": false,
+      "hold_released": true,
+      "in_maintenance": false,
+      "interrupted": false
+     },
+     "incident_id": "inc-1",
+     "incident_reopen": 0,
+     "incident_type": "system_service_restart",
+     "risk_class": 2,
+     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+     "state": "manual_recovery_required",
+     "terminal": true,
+     "updated_at": 1796562423.433
+    },
+    {
+     "action_id": "rem_a45642a70fd8419ebaf1462916f2c038",
+     "action_type": "observe.evaluate",
+     "cause_code": null,
+     "cause_level": null,
+     "created_at": 1796558823.433,
+     "decision": null,
+     "flags": {
+      "acknowledged_by_admin": false,
+      "hold_released": false,
+      "in_maintenance": false,
+      "interrupted": false
+     },
+     "incident_id": "inc-1",
+     "incident_reopen": 0,
+     "incident_type": "system_service_restart",
+     "risk_class": 3,
+     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+     "state": "cancelled",
+     "terminal": true,
+     "updated_at": 1796558823.433
+    }
+   ],
+   "generated_at": 1796558818.4861538,
+   "limit": 200,
+   "offset": 0,
+   "total": 4,
+   "v": 1
+  },
+  "status": 200
+ },
+ "approve_no_ack": {
+  "body": {
+   "code": "invalid_request",
+   "details": {
+    "field": "acknowledged",
+    "reason": "missing"
+   },
+   "message": "The request is not valid"
+  },
+  "status": 400
+ },
+ "approve_stale": {
+  "body": {
+   "code": "refused",
+   "details": {
+    "reason": "binding_changed"
+   },
+   "message": "The request was refused"
+  },
+  "status": 409
+ },
+ "detail_manual": {
+  "body": {
+   "action": {
+    "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+    "action_type": "service.restart",
+    "approval": {
+     "binding_hash": "35297fc17da197944df920a228bd1805672d024264ee24f3352f29faa389e1f5",
+     "decided_by": "admin",
+     "expires_at": 1796559718.467,
+     "guard_approval_id": "apr_700cf8e743c642519302043dd1659c5e",
+     "requested_by": "engine",
+     "status": "approved"
+    },
+    "audit_refs": [],
+    "backup_ref": {
+     "reason": "not_available",
+     "version_id": null
+    },
+    "cause": null,
+    "components": [],
+    "created_at": 1796558823.433,
+    "decision": {
+     "factors": [
+      {
+       "factor": "policy",
+       "reason": "test",
+       "value": 0.8
+      }
+     ],
+     "outcome": "requires_approval",
+     "score": 0.8,
+     "why": "risk_requires_approval",
+     "why_not": null
+    },
+    "execution": {
+     "attempt_no": 1,
+     "call_finished_at": 1796558823.433,
+     "call_result": "ok",
+     "call_started_at": 1796558823.433,
+     "intent_written_at": 1796558823.433
+    },
+    "expected_impact": {
+     "clients_on_component": null,
+     "clients_on_router": null,
+     "dependants": [],
+     "est_outage_s": null
+    },
+    "flags": {
+     "acknowledged_by_admin": false,
+     "hold_released": true,
+     "in_maintenance": false,
+     "interrupted": false
+    },
+    "history": [
+     {
+      "actor": "engine",
+      "from_state": null,
+      "reason": "candidate_of_record",
+      "to_state": "detected",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "detected",
+      "reason": "cause_from_record",
+      "to_state": "analyzed",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "analyzed",
+      "reason": "decision_requires_approval",
+      "to_state": "proposed",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "admin",
+      "from_state": "proposed",
+      "reason": "preflight_requested",
+      "to_state": "preflight",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "preflight",
+      "reason": "preflight_clear",
+      "to_state": "waiting_approval",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "admin",
+      "from_state": "waiting_approval",
+      "reason": "approved_config_acknowledged",
+      "to_state": "approved",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "approved",
+      "reason": "intent_written",
+      "to_state": "executing",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "executing",
+      "reason": "call_ok_ok",
+      "to_state": "verifying",
+      "ts": 1796558823.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "verifying",
+      "reason": "verified_cannot_tell",
+      "to_state": "manual_recovery_required",
+      "ts": 1796562423.433
+     }
+    ],
+    "idempotency_id": null,
+    "incident_id": "inc-1",
+    "incident_reopen": 0,
+    "incident_type": "system_service_restart",
+    "params": {
+     "service": "dnsmasq"
+    },
+    "planned_changes": [],
+    "playbook_id": null,
+    "playbook_version": null,
+    "preflight": [
+     {
+      "check": "router_reachable",
+      "outcome": "pass",
+      "reason": "last_poll_ok"
+     },
+     {
+      "check": "identity_unique",
+      "outcome": "pass",
+      "reason": "identity_confirmed_unique"
+     },
+     {
+      "check": "action_supported",
+      "outcome": "pass",
+      "reason": "catalog_ready_capabilities_present"
+     },
+     {
+      "check": "permissions_present",
+      "outcome": "pass",
+      "reason": "rights_verified"
+     },
+     {
+      "check": "no_concurrent_repair",
+      "outcome": "pass",
+      "reason": "no_other_repair"
+     },
+     {
+      "check": "maintenance_window_ok",
+      "outcome": "pass",
+      "reason": "no_maintenance"
+     },
+     {
+      "check": "no_critical_state",
+      "outcome": "pass",
+      "reason": "no_dangerous_state"
+     },
+     {
+      "check": "management_path_available",
+      "outcome": "pass",
+      "reason": "service_restart_keeps_paths"
+     },
+     {
+      "check": "components_known",
+      "outcome": "pass",
+      "reason": "service_known_enabled"
+     },
+     {
+      "check": "config_captured",
+      "outcome": "pass",
+      "reason": "saved_config_is_running"
+     },
+     {
+      "check": "recovery_path_checked",
+      "outcome": "pass",
+      "reason": "manual_recovery_statement"
+     },
+     {
+      "check": "approval_valid",
+      "outcome": "pass",
+      "reason": "approval_bound_and_current"
+     }
+    ],
+    "prerequisites": [],
+    "risk": {
+     "reasons": [
+      "test"
+     ],
+     "risk_class": 2
+    },
+    "rollback": {
+     "mechanism": "none",
+     "statement": null,
+     "status": "not_available"
+    },
+    "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+    "state": "manual_recovery_required",
+    "state_fingerprint": "1359d366af29bd7672e2b2b41f49bd80a5ab604e9769ad8a16783e7a97ee23e0",
+    "updated_at": 1796562423.433,
+    "verification": {
+     "after": {},
+     "before": {},
+     "checks": [],
+     "result": "unknown"
+    },
+    "verify": {
+     "attribution": "action",
+     "before": {
+      "facts": {
+       "ap_interfaces": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": 2
+       },
+       "clients": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": 10
+       },
+       "dependants_degraded": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": 0
+       },
+       "incident_reopen_count": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": 0
+       },
+       "incident_resolve_reason": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": "open"
+       },
+       "incident_resolved_age_s": {
+        "age_s": null,
+        "reason": "incident_not_resolved",
+        "source": "test",
+        "value": null
+       },
+       "incident_status": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": "active"
+       },
+       "interfaces": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": [
+         [
+          "lan",
+          true
+         ],
+         [
+          "wan",
+          true
+         ]
+        ]
+       },
+       "log_ok": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": true
+       },
+       "management_path": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": true
+       },
+       "other_incidents": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": []
+       },
+       "radio_clients": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": [
+         [
+          "h_096a29982645f071",
+          4
+         ],
+         [
+          "h_1a2b15b08e5535b4",
+          6
+         ]
+        ]
+       },
+       "service_pids": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": [
+         [
+          "dnsmasq",
+          100
+         ],
+         [
+          "h_17d1edd22e2221c5",
+          1
+         ]
+        ]
+       },
+       "services": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": [
+         [
+          "dnsmasq",
+          true
+         ],
+         [
+          "h_17d1edd22e2221c5",
+          true
+         ],
+         [
+          "h_a3863c5d7ce546d2",
+          false
+         ]
+        ]
+       },
+       "uptime_s": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": 5000
+       },
+       "wan": {
+        "age_s": 0.0,
+        "reason": null,
+        "source": "test",
+        "value": "up"
+       },
+       "wan_down_s": {
+        "age_s": null,
+        "reason": "wan_down_time_not_in_memory",
+        "source": "test",
+        "value": null
+       }
+      },
+      "form": "verify_snapshot_storable_v1",
+      "incident_id": "inc-1",
+      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+      "taken_at": 1790000000.0,
+      "wall_at": 1796558823.433
+     },
+     "binding_hash": "e771ff6e615d61bd22c787ef407d7353bb2fdaa71dc5fea5a5d58487fea9cb95",
+     "credited_to_action": false,
+     "escalate": false,
+     "final": true,
+     "judged_at": 1790003600.0,
+     "outcome_at": 1790003600.0,
+     "started_at": 1790000000.0,
+     "verdict": "cannot_tell"
+    }
+   },
+   "effective_mode": "observe",
+   "generated_at": 1796558818.4870286,
+   "router_hold": {
+    "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+    "fleet": false,
+    "no_end": true,
+    "reason": "outcome_unknown",
+    "remaining_s": null
+   },
+   "v": 1
+  },
+  "status": 200
+ },
+ "detail_waiting": {
+  "body": {
+   "action": {
+    "action_id": "rem_2a6ac120f4c841f995181b7dea1277bd",
+    "action_type": "service.restart",
+    "approval": {
+     "binding_hash": "4d12cb55c3aebbfbb057cbfeb234cd3a71c28c8c04e109c4151fce08a3e38708",
+     "decided_by": null,
+     "expires_at": 1796559718.485,
+     "guard_approval_id": "apr_3dfdd745738244409db2e22cd7bb26dc",
+     "requested_by": "engine",
+     "status": "pending"
+    },
+    "audit_refs": [],
+    "backup_ref": {
+     "reason": "not_available",
+     "version_id": null
+    },
+    "cause": null,
+    "components": [],
+    "created_at": 1796562423.433,
+    "decision": {
+     "factors": [
+      {
+       "factor": "policy",
+       "reason": "test",
+       "value": 0.8
+      }
+     ],
+     "outcome": "requires_approval",
+     "score": 0.8,
+     "why": "risk_requires_approval",
+     "why_not": null
+    },
+    "execution": {
+     "attempt_no": 0,
+     "call_finished_at": null,
+     "call_result": null,
+     "call_started_at": null,
+     "intent_written_at": null
+    },
+    "expected_impact": {
+     "clients_on_component": null,
+     "clients_on_router": null,
+     "dependants": [],
+     "est_outage_s": null
+    },
+    "flags": {
+     "acknowledged_by_admin": false,
+     "hold_released": false,
+     "in_maintenance": false,
+     "interrupted": false
+    },
+    "history": [
+     {
+      "actor": "engine",
+      "from_state": null,
+      "reason": "candidate_of_record",
+      "to_state": "detected",
+      "ts": 1796562423.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "detected",
+      "reason": "cause_from_record",
+      "to_state": "analyzed",
+      "ts": 1796562423.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "analyzed",
+      "reason": "decision_requires_approval",
+      "to_state": "proposed",
+      "ts": 1796562423.433
+     },
+     {
+      "actor": "admin",
+      "from_state": "proposed",
+      "reason": "preflight_requested",
+      "to_state": "preflight",
+      "ts": 1796562423.433
+     },
+     {
+      "actor": "engine",
+      "from_state": "preflight",
+      "reason": "preflight_clear",
+      "to_state": "waiting_approval",
+      "ts": 1796562423.433
+     }
+    ],
+    "idempotency_id": null,
+    "incident_id": "inc-2",
+    "incident_reopen": 0,
+    "incident_type": "system_service_restart",
+    "params": {
+     "service": "dnsmasq"
+    },
+    "planned_changes": [],
+    "playbook_id": null,
+    "playbook_version": null,
+    "preflight": [
+     {
+      "check": "router_reachable",
+      "outcome": "pass",
+      "reason": "last_poll_ok"
+     },
+     {
+      "check": "identity_unique",
+      "outcome": "pass",
+      "reason": "identity_confirmed_unique"
+     },
+     {
+      "check": "action_supported",
+      "outcome": "pass",
+      "reason": "catalog_ready_capabilities_present"
+     },
+     {
+      "check": "permissions_present",
+      "outcome": "pass",
+      "reason": "rights_verified"
+     },
+     {
+      "check": "no_concurrent_repair",
+      "outcome": "pass",
+      "reason": "no_other_repair"
+     },
+     {
+      "check": "maintenance_window_ok",
+      "outcome": "pass",
+      "reason": "no_maintenance"
+     },
+     {
+      "check": "no_critical_state",
+      "outcome": "pass",
+      "reason": "no_dangerous_state"
+     },
+     {
+      "check": "management_path_available",
+      "outcome": "pass",
+      "reason": "service_restart_keeps_paths"
+     },
+     {
+      "check": "components_known",
+      "outcome": "pass",
+      "reason": "service_known_enabled"
+     },
+     {
+      "check": "config_captured",
+      "outcome": "pass",
+      "reason": "saved_config_is_running"
+     },
+     {
+      "check": "recovery_path_checked",
+      "outcome": "pass",
+      "reason": "manual_recovery_statement"
+     },
+     {
+      "check": "approval_valid",
+      "outcome": "fail",
+      "reason": "no_approval"
+     }
+    ],
+    "prerequisites": [],
+    "risk": {
+     "reasons": [
+      "test"
+     ],
+     "risk_class": 2
+    },
+    "rollback": {
+     "mechanism": "none",
+     "statement": null,
+     "status": "not_available"
+    },
+    "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+    "state": "waiting_approval",
+    "state_fingerprint": "1359d366af29bd7672e2b2b41f49bd80a5ab604e9769ad8a16783e7a97ee23e0",
+    "updated_at": 1796562423.433,
+    "verification": {
+     "after": {},
+     "before": {},
+     "checks": [],
+     "result": null
+    }
+   },
+   "effective_mode": "observe",
+   "generated_at": 1796558818.4865172,
+   "router_hold": {
+    "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+    "fleet": false,
+    "no_end": true,
+    "reason": "outcome_unknown",
+    "remaining_s": null
+   },
+   "v": 1
+  },
+  "status": 200
+ },
+ "overview": {
+  "body": {
+   "automatic_rollback": "not_available",
+   "counts": {
+    "by_state": {
+     "analyzed": 0,
+     "approved": 0,
+     "cancelled": 2,
+     "detected": 0,
+     "escalated": 0,
+     "executing": 0,
+     "failed": 0,
+     "manual_recovery_required": 1,
+     "preflight": 0,
+     "proposed": 0,
+     "rejected": 0,
+     "resolved": 0,
+     "rollback_pending": 0,
+     "rolled_back": 0,
+     "rolling_back": 0,
+     "verifying": 0,
+     "waiting_approval": 1
+    },
+    "open": 1,
+    "routers": 1,
+    "routers_held": 1,
+    "total": 4
+   },
+   "escalation": {
+    "counts": {
+     "admin_only": 2,
+     "breakers_half_open": 0,
+     "breakers_open": 1,
+     "fleet_failures_24h": 1,
+     "items": 3,
+     "keys_cooling_down": 0
+    },
+    "fleet": {
+     "cause": "fleet_failures",
+     "derived_from_records": false,
+     "end_unknown": false,
+     "failures_24h": 1,
+     "paused": true,
+     "remaining_s": 3600,
+     "threshold": 3
+    },
+    "items": [
+     {
+      "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+      "action_type": "service.restart",
+      "admin_only": true,
+      "cause": "outcome_unknown",
+      "component": "router:router",
+      "kind": "breaker_open",
+      "remaining_s": null,
+      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+      "since_s_ago": 0
+     },
+     {
+      "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+      "action_type": null,
+      "admin_only": true,
+      "cause": "outcome_unknown",
+      "component": null,
+      "kind": "router_held",
+      "remaining_s": null,
+      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+      "since_s_ago": 0
+     },
+     {
+      "action_id": null,
+      "action_type": null,
+      "admin_only": false,
+      "cause": "fleet_failures",
+      "component": null,
+      "kind": "fleet_paused",
+      "remaining_s": 3600,
+      "router_id": null,
+      "since_s_ago": 0
+     }
+    ],
+    "items_dropped": 0,
+    "keys": [
+     {
+      "acknowledged": false,
+      "action_type": "service.restart",
+      "attempts_24h": 1,
+      "attempts_free_in_s": null,
+      "cause": "outcome_unknown",
+      "component": "router:router",
+      "cooldown_remaining_s": null,
+      "derived_from_records": false,
+      "end_unknown": false,
+      "failures": 1,
+      "phase": "open",
+      "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9"
+     }
+    ],
+    "playbooks": [],
+    "routers": {
+     "rtr_1dbb160e89d65c0390ec6e92386d71a9": "open"
+    },
+    "v": 1
+   },
+   "fleet": {
+    "held": false,
+    "hold": null,
+    "pause_reason": "fleet_failures",
+    "pause_remaining_s": 3600,
+    "paused": true
+   },
+   "generated_at": 1796558818.485565,
+   "last_activity": 1796562423.433,
+   "pending_incidents": 0,
+   "release_mode": "approval_only",
+   "routers": [
+    {
+     "configured_mode": "approval",
+     "effective_mode": "observe",
+     "held": true,
+     "hold": {
+      "action_id": "rem_70abaf94a61649829c36d07ee2b109e4",
+      "fleet": false,
+      "no_end": true,
+      "reason": "outcome_unknown",
+      "remaining_s": null
+     },
+     "loaded": true,
+     "name": "AP Wohnzimmer",
+     "open": 1,
+     "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9"
+    }
+   ],
+   "status": "on",
+   "v": 1,
+   "viewer": {
+    "admin": true,
+    "session": true
+   },
+   "write_path": true,
+   "write_path_released": true
+  },
+  "status": 200
+ },
+ "plans": {
+  "body": {
+   "generated_at": 1796558818.4876058,
+   "plans": [],
+   "release_mode": "approval_only",
+   "v": 1,
+   "write_path": true,
+   "write_path_released": true
+  },
+  "status": 200
+ },
+ "preflight_started": {
+  "body": {
+   "action": {
+    "action_id": "rem_2a6ac120f4c841f995181b7dea1277bd",
+    "action_type": "service.restart",
+    "cause_code": null,
+    "cause_level": null,
+    "created_at": 1796562423.433,
+    "decision": "requires_approval",
+    "flags": {
+     "acknowledged_by_admin": false,
+     "hold_released": false,
+     "in_maintenance": false,
+     "interrupted": false
+    },
+    "incident_id": "inc-2",
+    "incident_reopen": 0,
+    "incident_type": "system_service_restart",
+    "risk_class": 2,
+    "router_id": "rtr_1dbb160e89d65c0390ec6e92386d71a9",
+    "state": "preflight",
+    "terminal": false,
+    "updated_at": 1796562423.433
+   },
+   "code": "preflight_started",
+   "ok": true,
+   "v": 1
+  },
+  "status": 202
+ },
+ "settings": {
+  "body": {
+   "generated_at": 1796558818.4880419,
+   "limits": {
+    "max_actions": 500,
+    "max_open_per_router": 20,
+    "store_max_bytes": 1000000,
+    "terminal_retention_s": 7776000
+   },
+   "module_switch": true,
+   "release_mode": "approval_only",
+   "settings": {
+    "enabled": true,
+    "limits": {
+     "backoff_base_s": 1800,
+     "backoff_cap_s": 86400,
+     "cooldown_s": 1800,
+     "fleet_concurrency": 1,
+     "fleet_failure_threshold": 3,
+     "fleet_pause_s": 86400,
+     "max_attempts_24h": 2
+    },
+    "routers": {
+     "rtr_1dbb160e89d65c0390ec6e92386d71a9": {
+      "allowlist": [],
+      "mode": "approval"
+     }
+    }
+   },
+   "v": 1,
+   "write_path": true,
+   "write_path_released": true
+  },
+  "status": 200
+ },
+ "settings_saved": {
+  "body": {
+   "action": null,
+   "code": "mode_approval",
+   "ok": true,
+   "v": 1
+  },
+  "status": 200
+ },
+ "unknown_action": {
+  "body": {
+   "code": "unknown_action",
+   "details": {},
+   "message": "Unknown action"
+  },
+  "status": 404
+ },
+ "user_overview": {
+  "body": {
+   "automatic_rollback": "not_available",
+   "counts": {
+    "by_state": {
+     "analyzed": 0,
+     "approved": 0,
+     "cancelled": 2,
+     "detected": 0,
+     "escalated": 0,
+     "executing": 0,
+     "failed": 0,
+     "manual_recovery_required": 1,
+     "preflight": 0,
+     "proposed": 0,
+     "rejected": 0,
+     "resolved": 0,
+     "rollback_pending": 0,
+     "rolled_back": 0,
+     "rolling_back": 0,
+     "verifying": 0,
+     "waiting_approval": 1
+    },
+    "open": 1,
+    "routers": 1,
+    "routers_held": 1,
+    "total": 4
+   },
+   "fleet": {
+    "held": false,
+    "paused": true
+   },
+   "generated_at": 1796558818.4883413,
+   "last_activity": 1796562420.0,
+   "release_mode": "approval_only",
+   "status": "on",
+   "v": 1,
+   "viewer": {
+    "admin": false,
+    "session": false
+   },
+   "write_path": true,
+   "write_path_released": true
+  },
+  "status": 200
+ }
+}

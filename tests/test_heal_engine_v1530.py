@@ -1056,7 +1056,9 @@ async def test_diagnostics_block_has_counts_and_no_ids(world: World) -> None:
     )
     block = _self_healing_summary(world.hass, E1)
     assert block["enabled"] is True and block["running"] is True
-    assert block["release_mode"] == "observe_only" and block["write_path"] is True
+    assert block["release_mode"] == "observe_only"
+    # the delivery latch is closed by default: no write path in diagnostics
+    assert block["write_path"] is False and block["write_path_released"] is False
     assert block["this_router_held"] is True
     assert block["records_by_state"]["proposed"] == 1
     assert block["effective_modes"]["observe"] == 2

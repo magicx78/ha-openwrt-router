@@ -461,6 +461,7 @@
      "held": false,
      "hold": null,
      "loaded": true,
+     "name": null,
      "open": 1,
      "router_id": "rtr_11111111111111111111111111111111"
     },
@@ -470,13 +471,19 @@
      "held": false,
      "hold": null,
      "loaded": true,
+     "name": null,
      "open": 0,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "module_disabled",
    "v": 1,
-   "write_path": true
+   "viewer": {
+    "admin": true,
+    "session": false
+   },
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -562,6 +569,7 @@
      "held": false,
      "hold": null,
      "loaded": true,
+     "name": null,
      "open": 0,
      "router_id": "rtr_11111111111111111111111111111111"
     },
@@ -571,13 +579,19 @@
      "held": false,
      "hold": null,
      "loaded": true,
+     "name": null,
      "open": 0,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "on",
    "v": 1,
-   "write_path": true
+   "viewer": {
+    "admin": true,
+    "session": false
+   },
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -585,8 +599,10 @@
   "body": {
    "generated_at": 1790000000.0,
    "plans": [],
+   "release_mode": "observe_only",
    "v": 1,
-   "write_path": true
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -860,6 +876,7 @@
       "remaining_s": null
      },
      "loaded": true,
+     "name": null,
      "open": 1,
      "router_id": "rtr_11111111111111111111111111111111"
     },
@@ -869,13 +886,19 @@
      "held": false,
      "hold": null,
      "loaded": true,
+     "name": null,
      "open": 0,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "on",
    "v": 1,
-   "write_path": true
+   "viewer": {
+    "admin": true,
+    "session": false
+   },
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -887,6 +910,7 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
+      "write_path_not_released",
       "mode_observe",
       "router_held",
       "fleet_paused",
@@ -1159,8 +1183,10 @@
      "state": "proposed"
     }
    ],
+   "release_mode": "observe_only",
    "v": 1,
-   "write_path": true
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -1243,6 +1269,7 @@
      "held": false,
      "hold": null,
      "loaded": true,
+     "name": null,
      "open": 1,
      "router_id": "rtr_11111111111111111111111111111111"
     },
@@ -1252,13 +1279,19 @@
      "held": false,
      "hold": null,
      "loaded": true,
+     "name": null,
      "open": 0,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "on",
    "v": 1,
-   "write_path": true
+   "viewer": {
+    "admin": true,
+    "session": false
+   },
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -1270,6 +1303,7 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
+      "write_path_not_released",
       "mode_observe",
       "nothing_executable"
      ],
@@ -1727,8 +1761,10 @@
      "state": "proposed"
     }
    ],
+   "release_mode": "observe_only",
    "v": 1,
-   "write_path": true
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -1740,6 +1776,7 @@
      "action_id": "rem_00000000000000000000000000000001",
      "action_type": "observe.evaluate",
      "blockers": [
+      "write_path_not_released",
       "not_in_planning",
       "mode_observe",
       "nothing_executable"
@@ -2011,8 +2048,10 @@
      "state": "cancelled"
     }
    ],
+   "release_mode": "observe_only",
    "v": 1,
-   "write_path": true
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -2024,6 +2063,7 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
+      "write_path_not_released",
       "mode_observe",
       "nothing_executable"
      ],
@@ -2294,8 +2334,10 @@
      "state": "proposed"
     }
    ],
+   "release_mode": "observe_only",
    "v": 1,
-   "write_path": true
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -2307,6 +2349,7 @@
      "action_id": "rem_00000000000000000000000000000002",
      "action_type": "observe.evaluate",
      "blockers": [
+      "write_path_not_released",
       "mode_observe",
       "nothing_executable"
      ],
@@ -2577,8 +2620,10 @@
      "state": "proposed"
     }
    ],
+   "release_mode": "observe_only",
    "v": 1,
-   "write_path": true
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -2607,7 +2652,8 @@
     "routers": {}
    },
    "v": 1,
-   "write_path": true
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
@@ -2664,7 +2710,12 @@
    "release_mode": "observe_only",
    "status": "on",
    "v": 1,
-   "write_path": true
+   "viewer": {
+    "admin": false,
+    "session": false
+   },
+   "write_path": false,
+   "write_path_released": false
   },
   "status": 200
  },
