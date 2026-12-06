@@ -55,6 +55,7 @@ from homeassistant.components.http import (
 )
 from homeassistant.core import Context, HomeAssistant, callback
 
+from . import heal_engine
 from .const import DATA_SELF_HEALING_VIEWS_BOUND
 from .core_models import async_actor_from_context, is_sha256
 from .heal_engine import (
@@ -113,6 +114,7 @@ _MESSAGES: Final[Mapping[str, str]] = {
     "unknown_action": "Unknown action",
     "unknown_router": "Unknown router",
     "token_type_not_allowed": "This needs a login session, not a long-lived token",
+    "write_path_not_released": "Self-Healing actions are not released in this version",
     "refused": "The request was refused",
     "internal": "The request failed",
 }
@@ -563,7 +565,10 @@ def _mode_field(value: Any) -> HealMode:
 class _WriteView(_View):
     """Rights, body, audit and answer of every writing route.
 
-    Order: 403 for every non-admin (also while the panel is open to all),
+    Order: 403 ``write_path_not_released`` for everyone while the
+    delivery latch (:data:`heal_engine.WRITE_PATH_RELEASED`) is off,
+    before anything is read, written or audited; then 403 for every
+    non-admin (also while the panel is open to all),
     403 ``token_type_not_allowed`` for anything but a login session (a
     long-lived access token never decides, E5), 410 while the panel view
     is disabled, 503 while no engine runs, then the body (a JSON object of
@@ -611,6 +616,9 @@ class _WriteView(_View):
         actor: Any = None
         body: dict[str, Any] = {}
         try:
+            # the delivery latch first: read at call time from the module
+            if not heal_engine.write_path_released():
+                raise RequestError(403, heal_engine.BLOCK_NOT_RELEASED)
             running = async_get_self_healing(hass)
             if running is not None and running.loaded and user is not None:
                 user_id = getattr(user, "id", None)

@@ -56,6 +56,15 @@ from custom_components.openwrt_router import heal_views as hviews
 __all__ = ["disks"]  # fixture used here
 
 S = hm.ActionState
+
+
+@pytest.fixture(autouse=True)
+def released(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The delivery latch on for these flows (its default stays off, see
+    ``test_heal_c2_release_gate.py``)."""
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", True)
+
+
 PKG = Path(__file__).resolve().parents[1] / "custom_components" / "openwrt_router"
 
 
