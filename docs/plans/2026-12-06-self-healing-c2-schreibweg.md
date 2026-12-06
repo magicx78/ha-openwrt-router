@@ -94,8 +94,26 @@
     §6, Bedingung des Masters).
   - Test der Produktiv-Quelle `MemoryExecutionSource` mit dem echten Playbook
     `dns_recovery` (`tests/test_heal_c2_facts.py`).
-- **In Arbeit:** C2-E auf `feature/self-healing-c2-e` (PR folgt, nicht gemergt, kein
-  Release). Darin:
+- **Auslieferungs-Riegel (C2-Riegel):** Branch `feature/self-healing-c2-release-gate` (PR
+  folgt). `heal_engine.WRITE_PATH_RELEASED: Final = False` ist eine Code-Konstante, keine
+  Option, und keine Route und kein Nutzer kann sie zur Laufzeit umlegen. Solange sie aus ist:
+  - Jede schreibende Route lehnt jeden Aufruf mit 403 `write_path_not_released` ab, bevor
+    Body, Rechte oder Audit angefasst werden.
+  - Jeder Engine-Einstieg (Modus, Vorabprüfung, Freigabe, Ablehnen/Abbrechen/Eskalieren,
+    Hold-Freigabe) lehnt mit demselben Code ab.
+  - Die Prüfung direkt vor dem Router-Aufruf sperrt ebenfalls.
+  - Lesende Routen, Beobachten, Entitäten und Speicher bleiben unverändert.
+  - **Bedingung zum Öffnen:** erst nach der Hardware-Abnahme mit dem Nutzer und nur mit seiner
+    ausdrücklichen Freigabe auf `True` setzen. Der Test `test_the_latch_is_off_by_default`
+    hält den Standard fest.
+  - **Review des Riegels:** kein Umgehungsweg, keine P0–P2. Offen für C2-G:
+    - Lesende Antworten melden weiter `write_path: true`, obwohl der Riegel zu ist.
+    - `plan_for` zeigt `write_path_not_released` nicht als Blocker.
+    - Ein gespeichertes APPROVAL lässt sich bei zugem Riegel nicht auf Observe zurückstellen.
+      Das trifft nur Entwicklerinstallationen, weil #134 nie ausgeliefert wurde.
+    - Der Executor prüft den Riegel nicht selbst. Heute sperrt das Gatter, das ihm übergeben
+      wird.
+- **Erledigt (gemergt, nach 1.59.1):** C2-E auf `feature/self-healing-c2-e` (PR #134). Darin:
   - **Schreibrouten nur für Admins** unter `/api/openwrt_router/self_healing/`: `POST settings`
     (`router_id`, `mode` observe|approval; E1: Standard bleibt Observe), `POST
     actions/{id}/preflight|approve|reject|cancel|escalate`, `POST holds/release`. Prüffolge:
@@ -144,8 +162,8 @@
   sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
-- **Nächster Schritt:** C2-E prüfen und mergen (Master). Ein Release, das den Schreibweg
-  erreichbar macht, erst nach der Hardware-Abnahme mit dem Nutzer; danach C2-G (Tab).
+- **Nächster Schritt:** Riegel prüfen und mergen (Master), damit `main` releasebar bleibt;
+  danach C2-G (Tab). Den Riegel öffnet erst die Hardware-Abnahme mit dem Nutzer.
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);

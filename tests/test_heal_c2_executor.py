@@ -139,8 +139,11 @@ S = hm.ActionState
 
 @pytest.fixture
 def opened(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The switch of the test environment: both constants on."""
+    """The switch of the test environment: both constants and the delivery
+    latch on (the latch's default stays off, see
+    ``test_heal_c2_release_gate.py``)."""
     monkeypatch.setattr(he, "WRITE_PATH_AVAILABLE", True)
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", True)
     monkeypatch.setattr(
         hc,
         "EXECUTABLE_IN_RELEASE",
@@ -326,7 +329,9 @@ def _call_reason(record: hm.RemediationAction) -> str:
 
 @pytest.fixture(params=["engine_switch", "catalog_switch"])
 def closed(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Either switch alone closes the write path (C2-D2 opened both)."""
+    """Either switch alone closes the write path (C2-D2 opened both); the
+    delivery latch is on, so the switch under test is the one that shuts."""
+    monkeypatch.setattr(he, "WRITE_PATH_RELEASED", True)
     if request.param == "engine_switch":
         monkeypatch.setattr(he, "WRITE_PATH_AVAILABLE", False)
     else:
