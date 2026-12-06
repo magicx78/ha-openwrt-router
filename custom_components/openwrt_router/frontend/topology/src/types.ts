@@ -184,6 +184,8 @@ export interface AccessPoint {
   /** True when backhaulSignal is a real RSSI from the backend (wifi_uplink edges).
    *  False for mesh_member subnet-fallback edges where -60 is just a placeholder. */
   backhaulSignalKnown?: boolean;
+  /** Uptime as printed ("12d 4h"), from the AP's own snapshot attributes. */
+  uptime?: string;
   status: NodeStatus;
   firmwareVersion?: string; // OpenWrt release version e.g. "23.05.2"
   events?: RouterEvent[]; // recent status-change events (newest first)
@@ -326,6 +328,21 @@ export interface SwitchNode {
   hints?: SwitchConflict[];
 }
 
+/**
+ * A measured router-to-router link whose direction has no evidence (LLDP
+ * between two APs, no WAN side, no gateway anchor). Shown as such; it is
+ * never turned into a guessed parent -> child uplink.
+ */
+export interface UnknownDirectionLink {
+  id: string;
+  a: string;            // router ids in snapshot order (no meaning)
+  b: string;
+  aPort?: string;
+  bPort?: string;
+  vlanTags?: number[];
+  wireless?: boolean;   // link_type wifi (e.g. LLDP over a WDS/mesh backhaul)
+}
+
 export interface TopologyData {
   gateway: Gateway;
   accessPoints: AccessPoint[];
@@ -335,6 +352,8 @@ export interface TopologyData {
   // true = the snapshot listed no router at all; `gateway` is then only a
   // placeholder and must not raise "WAN offline" style alerts.
   noRouters?: boolean;
+  /** Measured links of unknown direction (backend `direction_known: false`). */
+  unknownDirectionLinks?: UnknownDirectionLink[];
   /** Fleet health score from the network intelligence (P7); absent = engine not running. */
   intelligence?: { fleetScore: number | null; coverage: number };
 }

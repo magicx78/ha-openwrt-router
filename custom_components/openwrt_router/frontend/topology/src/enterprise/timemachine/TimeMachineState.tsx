@@ -259,7 +259,7 @@ export function StateScreen({
     );
     const head = (
       <div className="tm-at">
-        <span className="tm-at__text">Zustand am {a.at !== null ? startText(a.at) : UNKNOWN}{a.at !== null && `:${String(new Date(a.at * 1000).getSeconds()).padStart(2, '0')}`}</span>
+        <span className="tm-at__text">{`Zustand am ${a.at !== null ? `${startText(a.at)}:${String(new Date(a.at * 1000).getSeconds()).padStart(2, '0')}` : UNKNOWN}`}</span>
         {show}
       </div>
     );

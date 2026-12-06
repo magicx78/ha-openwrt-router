@@ -999,6 +999,8 @@ test('state: router cards in words, unknown muted with its reason, never green o
   const html = stateHtml(stView('state'));
   const t = text(html);
   assert.match(t, /Zustand am 15\.01\.2027,? 09:09:59/);
+  // one text node: the seconds were a second node, read as "09:09 :59" (P3-12)
+  assert.match(html, /<span class="tm-at__text">Zustand am [^<]*09:09:59<\/span>/);
   assert.equal(count(html, 'class="tm-card"'), 2);
   for (const k of ['Erreichbar', 'Rolle', 'Uplink', 'Funk']) assert.equal(count(html, `<dt>${k}</dt>`), 2, k);
   assert.ok(t.includes('erreichbar abgeleitet'));

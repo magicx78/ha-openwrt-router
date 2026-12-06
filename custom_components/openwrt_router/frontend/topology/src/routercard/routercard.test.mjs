@@ -21,7 +21,10 @@ before(async () => {
       contents: [
         "export * from './routerCardModel';",
         "export * from './nodeOffsets';",
-        "export { RouterCard } from './RouterCard';",
+        "export { RouterCard, headLabel } from './RouterCard';",
+        "export { trafficJackFilter } from './trafficJacks';",
+        "export { routerTrafficRows } from '../enterprise/traffic/trafficTopology';",
+        "export { nodeZoomTarget } from '../layout';",
         "export { computeEdgesFromBounds, portAnchorKey, wanPortKey } from '../layout';",
         "export { GatewayNode } from '../components/GatewayNode';",
         "export { APNode } from '../components/APNode';",
@@ -128,7 +131,14 @@ test('gateway card: the parts of the picture, a jack per port with the anchor, P
   assert.match(out, /POWER/);
   assert.match(out, /RESET/);
   assert.match(out, /<b>12<\/b> Clients/);
-  assert.match(out, />Topology</);
+  // 1.59.2 (P3-7): German words on the card
+  assert.match(out, />Topologie</);
+  assert.doesNotMatch(out, /Link:|Speed:|>Topology<|>Up<|>Down</);
+  assert.match(out, /<span>Verbindung: <em>aktiv<\/em><\/span><span title="Geschwindigkeit">Tempo: <em>1 Gbit\/s<\/em><\/span>/);
+  assert.match(out, /Verbindung: <em>getrennt<\/em>/);
+  assert.match(out, /title="LAN1: keine Verbindung"/);
+  // P3-9: the head is reachable by keyboard and says what Enter does
+  assert.match(out, /<header class="rc-head" tabindex="0" aria-keyshortcuts="Enter" aria-label="Gateway: Enter öffnet die Details">/);
   const anchors = [...out.matchAll(/data-port-anchor="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(anchors, ['wan', 'lan1', 'lan2', 'lan10']);
   assert.match(out, /class="rc-jack rc-jack--down" data-port-anchor="lan1"/, 'no link: dark jack');
@@ -387,4 +397,40 @@ test('mock gateway ports are written in the backend format and pass the adapter'
   const byName = n => next.find(p => p.name === n);
   assert.ok(byName('wan').rxBytes > raw.find(p => p.name === 'wan').rx_bytes);
   assert.equal(byName('lan3').rxBytes, raw.find(p => p.name === 'lan3').rx_bytes);
+});
+
+// ── 1.59.2: browser check fixes (P3-8, P3-9, P3-14) ─────────────────────────
+
+test('P3-8: the Topologie zoom keeps the card inside the view (phone ≈ 1×, desktop 2×)', () => {
+  // 359 px card on a 375 px phone: 2× made it 718 px
+  const phone = M.nodeZoomTarget(359, 375);
+  assert.ok(phone * 359 <= 375 - 16 + 0.001, `card ${phone * 359} px wider than the view`);
+  assert.ok(phone > 0.9 && phone <= 1);
+  assert.equal(M.nodeZoomTarget(340, 1280), 2, 'room enough: 2× as before');
+  assert.equal(M.nodeZoomTarget(340, 430), (430 - 16) / 340);
+  assert.equal(M.nodeZoomTarget(5000, 375), 0.25, 'never below the minimum zoom');
+  assert.equal(M.nodeZoomTarget(0, 375), 1, 'no width measured: 1×');
+});
+
+test('P3-9: AP head is focusable, names the arrow keys when movable', () => {
+  assert.equal(M.headLabel('AP 1', true), 'AP 1: Enter öffnet die Details, Pfeiltasten verschieben die Karte');
+  const out = render(React.createElement(M.APNode, {
+    ap: ap(), clients: [], selected: true, dimmed: false, onSelect() {}, onHover() {}, onDragStart() {}, onDragKey() {},
+  }));
+  assert.match(out, /<header class="rc-head" tabindex="0" aria-keyshortcuts="Enter" aria-label="AP 1: Enter öffnet die Details, Pfeiltasten verschieben die Karte">/);
+});
+
+test('P3-14: traffic rows list the sockets only, not lo or phy*-ap*', () => {
+  const rate = { rxBps: 1000, txBps: 2000, downBps: null, upBps: null, coverage: null, utilizationPct: null, utilizationReason: 'link_speed_unknown', linkMbps: null };
+  const t = { state: 'available', reason: null, wan: null, wanPoints: 0, ports: { lan1: rate, lo: rate, 'phy0-ap0': rate, 'phy1-ap0': rate, wan: rate } };
+  const labels = rows => rows.map(r => r.label);
+  // without a filter (old callers): every measured port
+  assert.deepEqual(labels(M.routerTrafficRows(t)), ['WAN', 'LAN1', 'LO', 'PHY0-AP0', 'PHY1-AP0', 'WAN']);
+  // snapshot without jack flags: by name
+  assert.deepEqual(labels(M.routerTrafficRows(t, M.trafficJackFilter([port('lan1'), port('wan')]))), ['WAN', 'LAN1', 'WAN']);
+  // with jack flags: the backend decides, unknown names are no socket
+  const flagged = [port('lan1', { jack: true }), port('wan', { jack: false })];
+  assert.deepEqual(labels(M.routerTrafficRows(t, M.trafficJackFilter(flagged))), ['WAN', 'LAN1']);
+  // no port list at all: still no lo / Wi-Fi rows
+  assert.deepEqual(labels(M.routerTrafficRows(t, M.trafficJackFilter(undefined))), ['WAN', 'LAN1', 'WAN']);
 });

@@ -31,6 +31,20 @@ function themeColors(canvas: HTMLCanvasElement) {
   };
 }
 
+/**
+ * Alignment of the time label i of 0..count under the plot: the last one
+ * sits at the right edge of the plot, 8 px from the canvas edge, so centred
+ * it was cut off ("08:3"); it ends at its tick instead.
+ */
+export function timeLabelAlign(i: number, count: number): CanvasTextAlign {
+  return i === count ? 'right' : 'center';
+}
+
+/** Number of time steps: one per hour, at most 6, and at least 48 px apart so "HH:MM" labels never touch. */
+export function timeLabelCount(hours: number, plotWidth: number): number {
+  return Math.max(1, Math.min(hours, 6, Math.floor(plotWidth / 48)));
+}
+
 function drawChart(canvas: HTMLCanvasElement, history: CpuHistoryPoint[]): void {
   const ctx = canvas.getContext('2d')!;
   if (!ctx) return;
@@ -98,11 +112,11 @@ function drawChart(canvas: HTMLCanvasElement, history: CpuHistoryPoint[]): void 
   const hours = Math.round(tsRange / 3600);
   ctx.fillStyle = COLOR_LABEL;
   ctx.font = `9px ${FAMILY}`;
-  ctx.textAlign = 'center';
-  const labelCount = Math.max(1, Math.min(hours, 6));
+  const labelCount = timeLabelCount(hours, plotW);
   for (let i = 0; i <= labelCount; i++) {
     const ts = minTs + (tsRange / labelCount) * i;
     const x = xOf(ts);
+    ctx.textAlign = timeLabelAlign(i, labelCount);
     const d = new Date(ts * 1000);
     const label = `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
     ctx.fillText(label, x, H - 4);
@@ -169,7 +183,7 @@ export function SpeedChart({ history, width = 320, height = 120 }: Props) {
         ref={ref}
         width={width}
         height={height}
-        style={{ display: 'block', borderRadius: 6, background: 'rgba(var(--rgb-ink), 0.03)' }}
+        style={{ display: 'block', maxWidth: '100%', borderRadius: 6, background: 'rgba(var(--rgb-ink), 0.03)' }}
       />
       <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
         {legend.map(l => (

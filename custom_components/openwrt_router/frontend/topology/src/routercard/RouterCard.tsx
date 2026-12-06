@@ -88,7 +88,7 @@ function Jack({ port, rate, online, highlighted }: { port: RouterCardPort; rate?
     <span
       className={`rc-jack rc-jack--${led.link === 'on' ? 'up' : 'down'}${highlighted ? ' rc-jack--hi' : ''}`}
       data-port-anchor={port.key}
-      title={`${port.label}: ${port.up ? `Link ${port.speed}` : 'kein Link'}`}
+      title={`${port.label}: ${port.up ? `Verbindung ${port.speed}` : 'keine Verbindung'}`}
     >
       <span className="rc-jack__socket" style={style}>
         <i className={`rc-led rc-led--link rc-led--${led.link}`} />
@@ -99,6 +99,11 @@ function Jack({ port, rate, online, highlighted }: { port: RouterCardPort; rate?
       <span className="rc-jack__label">{port.label}</span>
     </span>
   );
+}
+
+/** Screen reader name of the focusable card head: what Enter and the arrow keys do. */
+export function headLabel(name: string, movable: boolean): string {
+  return `${name}: Enter öffnet die Details${movable ? ', Pfeiltasten verschieben die Karte' : ''}`;
 }
 
 export interface RouterCardProps {
@@ -118,7 +123,7 @@ export interface RouterCardProps {
   onDoubleClick?: () => void;
   onSelectPort?: (port: PortStat) => void;
   onOpenDiagnose?: () => void;
-  /** "Topology" button: bring this router into view. */
+  /** "Topologie" button: bring this router into view. */
   onTopology?: () => void;
   /** Access points: the client count opens the client list. */
   onToggleClients?: () => void;
@@ -163,9 +168,21 @@ export function RouterCard({
       <header
         className="rc-head"
         onPointerDown={onDragStart}
-        onKeyDown={onDragKey}
-        tabIndex={onDragStart ? 0 : undefined}
-        aria-label={onDragStart ? `${card.name} verschieben (ziehen oder Pfeiltasten)` : undefined}
+        onKeyDown={e => {
+          // Enter / Space on the focused head open the details like a click;
+          // arrow keys still move the card (onDragKey).
+          if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+            e.preventDefault();
+            onSelect();
+            return;
+          }
+          onDragKey?.(e);
+        }}
+        tabIndex={0}
+        // not role="button": the head can hold the problem button, and a
+        // button must not contain another one; Enter is announced instead
+        aria-keyshortcuts="Enter"
+        aria-label={headLabel(card.name, !!onDragStart)}
       >
         <span className="rc-icon"><RouterGlyph /></span>
         <span className="rc-head__rule" aria-hidden="true" />
@@ -222,8 +239,8 @@ export function RouterCard({
               title={`${p.label} · Details`}
             >
               <span className="rc-tile__head"><b>{p.label}</b><i className="rc-tile__dot" aria-hidden="true" /></span>
-              <span>Link: <em>{p.up ? 'Up' : 'Down'}</em></span>
-              <span>Speed: <em>{p.speed}</em></span>
+              <span>Verbindung: <em>{p.up ? 'aktiv' : 'getrennt'}</em></span>
+              <span title="Geschwindigkeit">Tempo: <em>{p.speed}</em></span>
               <span className="rc-tile__vlan" title={p.vlanTitle || undefined}>VLAN: {p.vlan}</span>
             </button>
           ))}
@@ -265,7 +282,7 @@ export function RouterCard({
             onClick={e => { e.stopPropagation(); onTopology(); }}
             title="In der Topologie heranholen"
           >
-            <TopologyGlyph />Topology
+            <TopologyGlyph />Topologie
           </button>
         )}
       </footer>

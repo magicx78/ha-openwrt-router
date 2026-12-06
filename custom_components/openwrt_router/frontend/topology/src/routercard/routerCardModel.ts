@@ -197,7 +197,7 @@ export function apCardModel(ap: AccessPoint): RouterCardModel {
     statusText: STATUS_TEXT[ap.status] ?? DASH,
     lan: text(ap.ip),
     wan: DASH,      // the snapshot has no WAN address for access points
-    uptime: DASH,   // nor an uptime
+    uptime: text(ap.uptime),
     cpu: finite(ap.cpuLoad),
     cpuHistory: historySeries(ap.cpuHistoryBackend, 'cpu'),
     mem: finite(ap.memUsage),

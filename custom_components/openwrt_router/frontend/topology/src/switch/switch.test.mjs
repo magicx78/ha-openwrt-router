@@ -35,6 +35,8 @@ import {
   switchPortText,
   uplinkRank,
   uplinkSummary,
+  portExtras,
+  UPLINK_UNKNOWN,
 } from './switchModel.ts';
 import { contrast, rgba, ratio, over } from '../brand/brandColors.mjs';
 import { rules } from '../brand/textContrast.mjs';
@@ -714,4 +716,27 @@ test('port assignment list: readable text, touch-sized port buttons, no motion',
   for (const sel of ['.sw-assign', '.sw-assign__port', '.switch-card__assign-list']) {
     assert.doesNotMatch(css(sel), /animation|transition/, sel);
   }
+});
+
+// ── 1.59.2 (P3-13): head and port text with a measured uplink port ──────────
+
+test('P3-13: head names the measured uplink port when the gateway port is unknown', () => {
+  const port = (ifIndex, o = {}) => ({ ifIndex, name: `port ${ifIndex}: Gigabit Copper`, routers: [], ...o });
+  const sw = { id: 'sw', label: 'Switch', managed: true, ports: [port(1), port(2, { uplink: true }), port(3, { uplink: false })] };
+  assert.equal(uplinkSummary(sw), 'Uplink an Switch-Port 2 (gemessen) · Gateway-Port unbekannt');
+  assert.equal(uplinkSummary({ ...sw, ports: [port(1), port(2)] }), UPLINK_UNKNOWN);
+  assert.equal(UPLINK_UNKNOWN, 'Anschluss unbekannt');
+  // an uplink edge without gateway port but with the switch port entered
+  assert.equal(
+    uplinkSummary({ ...sw, ports: [port(1), port(2)], uplink: { gatewayPort: null, provenance: 'configured', switchPort: 1 } }),
+    'Uplink an Switch-Port 1 · Gateway-Port unbekannt',
+  );
+});
+
+test('P3-13: "Richtung Gateway" only once in a port text', () => {
+  const mark = { gateway: true, routers: [], conflicts: [] };
+  assert.deepEqual(portExtras({ ifIndex: 2, routers: [], uplink: true }, mark), [], 'MAC table already says "Uplink (Richtung Gateway)"');
+  assert.deepEqual(portExtras({ ifIndex: 2, routers: [] }, mark), ['Richtung Gateway']);
+  assert.deepEqual(portExtras({ ifIndex: 2, routers: [] }, { ...mark, gateway: false, conflicts: [{}, {}] }), ['2 Widerspruch']);
+  assert.deepEqual(portExtras({ ifIndex: 2, routers: [] }, undefined), []);
 });

@@ -133,6 +133,7 @@ export function StatusBar({
               <button
                 key={f.key}
                 className={`filter-btn ${filter === f.key ? 'active' : ''}`}
+                aria-pressed={filter === f.key}
                 onClick={() => onFilterChange(f.key)}
               >
                 {f.label}
@@ -159,6 +160,8 @@ export function StatusBar({
           {/* ── Health mode toggle ───────────────────────────────── */}
           <button
             className={`status-bar__action${healthMode ? ' active' : ''}`}
+            aria-pressed={healthMode}
+            aria-label="Health-Modus"
             onClick={onToggleHealth}
             title={healthMode ? 'Health-Modus ausschalten' : 'Health-Modus einschalten'}
           >
@@ -168,6 +171,8 @@ export function StatusBar({
           {/* ── Heatmap toggle ───────────────────────────────────── */}
           <button
             className={`status-bar__action${heatmapMode ? ' active' : ''}`}
+            aria-pressed={heatmapMode}
+            aria-label="WLAN-Heatmap"
             onClick={onToggleHeatmap}
             title={heatmapMode ? 'Heatmap ausschalten' : 'WLAN Heatmap einschalten'}
           >
@@ -177,6 +182,8 @@ export function StatusBar({
           {/* ── Ghost toggle ─────────────────────────────────────── */}
           <button
             className={`status-bar__action${ghostMode ? ' active' : ''}`}
+            aria-pressed={ghostMode}
+            aria-label="Ghost-Modus (verschwundene Geräte)"
             onClick={onToggleGhost}
             title={ghostMode ? 'Ghost-Modus ausschalten' : 'Verschwundene Geräte anzeigen'}
           >
@@ -186,6 +193,8 @@ export function StatusBar({
           {/* ── VLAN toggle ──────────────────────────────────────── */}
           <button
             className={`status-bar__action${vlanMode ? ' active' : ''}`}
+            aria-pressed={vlanMode}
+            aria-label="VLAN-Overlay"
             onClick={onToggleVlan}
             title={vlanMode ? 'VLAN-Overlay ausschalten' : 'VLAN-Overlay einschalten'}
           >
@@ -195,6 +204,8 @@ export function StatusBar({
           {/* ── Traffic toggle ───────────────────────────────────── */}
           <button
             className={`status-bar__action${trafficMode ? ' active' : ''}`}
+            aria-pressed={trafficMode}
+            aria-label="Traffic-Overlay"
             onClick={onToggleTraffic}
             title={trafficMode ? 'Traffic-Overlay ausschalten' : 'Traffic-Overlay einschalten'}
           >
@@ -243,6 +254,7 @@ export function StatusBar({
             className="status-bar__action"
             onClick={onFitView}
             title="Ansicht anpassen"
+            aria-label="Ansicht anpassen"
           >
             <IconFitView size={15} />
           </button>

@@ -15,7 +15,7 @@ import {
   IconGuest,
   IconOther,
 } from './Icons';
-import { signalQuality } from '../layout';
+import { signalQualityText } from '../layout';
 import { STALE_HINT } from '../utils/hints';
 
 const MAX_VISIBLE = 8;
@@ -25,9 +25,11 @@ interface Props {
   dimmed: boolean;
   onSelectClient: (client: Client) => void;
   vlanMode?: boolean;
+  /** A search is running: every client shown is a hit and gets a ring. */
+  searchHits?: boolean;
 }
 
-export function ClientStrip({ clients, dimmed, onSelectClient, vlanMode }: Props) {
+export function ClientStrip({ clients, dimmed, onSelectClient, vlanMode, searchHits }: Props) {
   const visible  = clients.slice(0, MAX_VISIBLE);
   const overflow = clients.length - MAX_VISIBLE;
 
@@ -45,6 +47,7 @@ export function ClientStrip({ clients, dimmed, onSelectClient, vlanMode }: Props
           client={client}
           onSelect={() => onSelectClient(client)}
           vlanMode={vlanMode}
+          hit={searchHits}
         />
       ))}
       {overflow > 0 && (
@@ -60,15 +63,16 @@ interface DotProps {
   client: Client;
   onSelect: () => void;
   vlanMode?: boolean;
+  hit?: boolean;
 }
 
-function ClientDot({ client, onSelect, vlanMode }: DotProps) {
+function ClientDot({ client, onSelect, vlanMode, hit }: DotProps) {
   const [showTooltip, setShowTooltip] = useState(false);
-  const q = signalQuality(client.signal);
+  const q = signalQualityText(client.signal);
 
   return (
     <div
-      className={`client-dot ${client.status}${client.stale ? ' client-dot--stale' : ''}`}
+      className={`client-dot ${client.status}${client.stale ? ' client-dot--stale' : ''}${hit ? ' client-dot--hit' : ''}`}
       data-vlan={vlanMode && client.vlanId != null ? client.vlanId : undefined}
       onClick={e => { e.stopPropagation(); onSelect(); }}
       onMouseEnter={() => setShowTooltip(true)}

@@ -118,3 +118,21 @@ async def test_virtual_ethernet_netdevs_are_no_sockets(mock_api):
         "ifb-eth0": False,
         "veth0": False,
     }
+
+
+def test_snapshot_link_follows_carrier_not_interface_state():
+    # aP3 (2026-12-06): unplugged lan2/lan3 report up=True, carrier=False
+    rows = _slim_port_stats(
+        [
+            {"name": "wan", "up": True, "carrier": True, "speed_mbps": 1000},
+            {"name": "lan2", "up": True, "carrier": False, "speed_mbps": None},
+            {"name": "lan3", "up": True},
+        ]
+    )
+    by_name = {r["name"]: (r["up"], r["link_up"]) for r in rows}
+    assert by_name == {
+        "wan": (True, True),
+        "lan2": (False, False),
+        # no carrier field (older data): interface state is all there is
+        "lan3": (True, True),
+    }

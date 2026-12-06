@@ -98,7 +98,8 @@ export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
                 :                                     'WiFi Mesh'
                 }
                 badgeMod={ap.uplinkType}
-                signal={ap.status !== 'offline' ? ap.backhaulSignal : undefined}
+                // only a measured WLAN backhaul has a signal; a cable has none
+                signal={ap.status !== 'offline' && ap.backhaulSignalKnown ? ap.backhaulSignal : undefined}
                 detail={`${ap.clientCount} Clients`}
                 onClick={() => onSelectAP(ap)}
                 clientDistribution={ap.status !== 'offline' ? { avg, loadPct } : undefined}

@@ -43,6 +43,7 @@ import type {
   StabilityWindow,
   SwitchConflict,
   SwitchProvenance,
+  UnknownDirectionLink,
 } from './types';
 import { clientDisplayName, clientVendor } from './utils/clientName';
 import { parseRouterTraffic, parseUplinkTraffic, type UplinkTraffic } from './enterprise/traffic/trafficTopology';
@@ -639,6 +640,20 @@ export function pickGatewayNode<T extends GatewayCandidate>(routerNodes: readonl
 
 // ── Core adapter ─────────────────────────────────────────────────────────
 
+/** Evidence behind one router uplink edge, same order as the backend
+ *  (topology_mesh._uplink_rank): LLDP, cable (DHCP/ARP), the router seen as
+ *  WLAN client of its parent, a WLAN uplink derived from its own mesh/STA
+ *  interface, the subnet guess. */
+export function edgeStrength(edge: { relationship: string; attributes?: Record<string, any> }): number {
+  const method = String(edge.attributes?.detection_method ?? '');
+  if (edge.relationship === 'router_uplink') return 5;
+  if (method.startsWith('repeater_override(lldp')) return 4;
+  if (edge.relationship === 'lan_uplink') return 3;
+  if (edge.relationship === 'wifi_uplink' && method === 'wifi_client_mac') return 2;
+  if (edge.relationship === 'wifi_uplink') return 1;
+  return 0;
+}
+
 export function adaptSnapshot(snap: Snapshot): TopologyData {
   const routerNodes = snap.nodes.filter((n) => n.type === 'router');
   const clientNodes = snap.nodes.filter((n) => n.type === 'client');
@@ -740,14 +755,43 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     conflict?: SwitchConflict[];
     configuredMatches?: boolean;
   }>();
-  for (const edge of interRouterEdges) {
+  // Several incoming uplinks (contract 7.8): the owner's entry on a managed
+  // switch wins over any other edge; then measured before derived
+  // (edgeStrength); on a tie the first edge in the snapshot. The strongest
+  // edges are placed first, so the result does not depend on the edge order,
+  // and an edge that would close a loop is skipped (mesh peers list each
+  // other as clients; the router keeps its next candidate).
+  // A measured link without evidence for its direction (backend
+  // `direction_known: false`) is no uplink candidate: it must not push aside a
+  // backed uplink, and its from/to is only an order, never parent -> child.
+  const unknownDirectionLinks: UnknownDirectionLink[] = interRouterEdges
+    .filter((e) => e.attributes?.direction_known === false)
+    .map((e) => ({
+      id: e.id,
+      a: e.from,
+      b: e.to,
+      aPort: (e.attributes?.from_port as string | undefined) || undefined,
+      bPort: (e.attributes?.to_port as string | undefined) || undefined,
+      vlanTags: Array.isArray(e.attributes?.vlan_tags) && e.attributes.vlan_tags.length
+        ? (e.attributes.vlan_tags as number[]) : undefined,
+      wireless: e.attributes?.link_type === 'wifi',
+    }));
+  const rankedEdges = interRouterEdges
+    .filter((e) => e.attributes?.direction_known !== false)
+    .map((edge, idx) => ({ edge, idx, rank: uplinkRank(edge, managedSwitchIds) * 10 + edgeStrength(edge) }))
+    .sort((a, b) => b.rank - a.rank || a.idx - b.idx);
+  const closesLoop = (from: string, apId: string): boolean => {
+    let node: string | undefined = from;
+    for (let steps = 0; node !== undefined && steps <= uplinkMap.size; steps++) {
+      if (node === apId) return true;
+      node = uplinkMap.get(node)?.uplinkTo;
+    }
+    return false;
+  };
+  for (const { edge, rank } of rankedEdges) {
     const apId = edge.to;
     if (apId === gwNode.id) continue;
-    // Several incoming uplinks (contract 7.8): the owner's entry on a managed
-    // switch wins over any other edge; otherwise the last edge wins as before.
-    const rank = uplinkRank(edge, managedSwitchIds);
-    const previous = uplinkMap.get(apId);
-    if (previous && previous.rank > rank) continue;
+    if (uplinkMap.has(apId) || closesLoop(edge.from, apId)) continue;
     const fromSwitch = switchIds.has(edge.from);
     const isRouterUplink = edge.relationship === 'router_uplink';
     // wifi_uplink  = WiFi backhaul (verified via STA-MAC or repeater override) → "WLAN Repeater"
@@ -837,6 +881,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       clientCount: clientCountMap.get(n.id) ?? 0,
       backhaulSignal: uplink?.backhaulSignal ?? -60,
       backhaulSignalKnown: uplink?.backhaulSignalKnown ?? false,
+      uptime: n.attributes?.uptime != null ? formatUptime(n.attributes.uptime as number) : undefined,
       status: (n.attributes?.node_status as NodeStatus | undefined) ?? 'online',
       firmwareVersion: (n.attributes?.firmware as string | undefined) || undefined,
       events: ((n.attributes?.events as RouterEvent[] | undefined) ?? []).slice(0, 30),
@@ -959,6 +1004,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     clients,
     switchNodes,
     timestamp: snap.generated_at,
+    ...(unknownDirectionLinks.length ? { unknownDirectionLinks } : {}),
     intelligence: adaptIntelligenceMeta(snap.meta?.intelligence),
   };
 }

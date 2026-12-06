@@ -11,7 +11,8 @@ import { IconX } from './Icons';
 import { StatusDot, statusLabel } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { SpeedChart } from './SpeedChart';
-import { signalQuality } from '../layout';
+import { signalQualityText } from '../layout';
+import { trafficJackFilter } from '../routercard/trafficJacks';
 import { formatConnectedSince, formatLeaseExpiry, safeHttpUrl } from '../api';
 import { shortName, deviceLabel, CONFIDENCE_LABEL, isWanPort } from './PortStrip';
 import { formatBitRate, formatBytes, valueOrDash } from '../utils/format';
@@ -69,8 +70,9 @@ export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Pro
 
 // ── Traffic Analytics (only while the module runs) ────────────────────────
 
-function TrafficSection({ traffic, uplink }: { traffic?: RouterTraffic; uplink?: UplinkTraffic }) {
-  const rows = [...routerTrafficRows(traffic), ...uplinkTrafficRows(uplink)];
+function TrafficSection({ traffic, uplink, portStats }: { traffic?: RouterTraffic; uplink?: UplinkTraffic; portStats?: PortStat[] }) {
+  // sockets only: lo and the Wi-Fi interfaces have no link speed (P3-14)
+  const rows = [...routerTrafficRows(traffic, trafficJackFilter(portStats)), ...uplinkTrafficRows(uplink)];
   if (rows.length === 0) return null;
   return (
     <div className="detail-section">
@@ -150,7 +152,7 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
         </div>
       )}
 
-      <TrafficSection traffic={data.traffic} />
+      <TrafficSection traffic={data.traffic} portStats={data.portStats} />
 
       {(data.portStats ?? []).length > 0 && (
         <div className="detail-section">
@@ -284,7 +286,7 @@ function uplinkTypeLabel(t: UplinkType): string {
 }
 
 function APDetail({ data, clients, actions }: { data: AccessPoint; clients: Client[]; actions?: DetailPanelActions }) {
-  const q = signalQuality(data.backhaulSignal);
+  const q = signalQualityText(data.backhaulSignal);
   const isWirelessUplink = data.uplinkType === 'mesh' || data.uplinkType === 'repeater';
   return (
     <>
@@ -293,7 +295,7 @@ function APDetail({ data, clients, actions }: { data: AccessPoint; clients: Clie
         <Row label="Name"    value={data.name} />
         <Row label="Modell"  value={data.model} />
         <Row label="IP"      value={data.ip} />
-        <Row label="Status"  value={<StatusDot status={data.status} />} />
+        <Row label="Status"  value={<StatusBadge status={data.status} />} />
         {data.firmwareVersion && <Row label="Firmware" value={data.firmwareVersion} />}
       </div>
       <div className="detail-section">
@@ -317,7 +319,7 @@ function APDetail({ data, clients, actions }: { data: AccessPoint; clients: Clie
       {data.lldpUplink && (
         <LldpSection lldp={data.lldpUplink} />
       )}
-      <TrafficSection traffic={data.traffic} uplink={data.uplinkTraffic} />
+      <TrafficSection traffic={data.traffic} uplink={data.uplinkTraffic} portStats={data.portStats} />
       {(data.ssids ?? []).length > 0 && (
         <div className="detail-section">
           <div className="detail-section__heading">WLAN-Netze</div>
@@ -348,7 +350,7 @@ function APDetail({ data, clients, actions }: { data: AccessPoint; clients: Clie
         <div className="detail-client-list">
           {clients.map(c => (
             <div className="detail-client-item" key={c.id}>
-              <StatusDot status={c.status} />
+              <span role="img" aria-label={statusLabel(c.status)} title={statusLabel(c.status)} style={{ display: 'inline-flex' }}><StatusDot status={c.status} /></span>
               <span className="detail-client-item__name">{c.name}</span>
               <span className="detail-client-item__meta">{c.band}</span>
             </div>
@@ -474,7 +476,7 @@ function formatLastSeenIso(iso: string): string {
 }
 
 function ClientDetail({ data, apName, actions }: { data: Client; apName: string; actions?: DetailPanelActions }) {
-  const q = signalQuality(data.signal);
+  const q = signalQualityText(data.signal);
   const entityId = haEntityId(data.mac, data.hostname);
   const connectedStr = data.connectedSince ? formatConnectedSince(data.connectedSince) : '';
   const leaseStr = data.dhcpExpires ? formatLeaseExpiry(data.dhcpExpires) : '';

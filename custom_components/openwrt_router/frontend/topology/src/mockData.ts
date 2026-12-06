@@ -127,7 +127,8 @@ export const MOCK_DATA: TopologyData = {
       portStats: [
         { name: 'wan', up: true, speed_mbps: 1000, duplex: 'full' },
         { name: 'lan1', up: true, speed_mbps: 100, duplex: 'full', connected_device: 'printer-og' },
-        { name: 'lan2', up: false, speed_mbps: null },
+        // feeds the repeater "aP-Eingang" below (LLDP lan2 -> its lan1)
+        { name: 'lan2', up: true, speed_mbps: 1000 },
       ].map(adaptPortStat),
     },
     {
@@ -169,6 +170,34 @@ export const MOCK_DATA: TopologyData = {
           { observer: 'gw', localInterface: 'lan4', localPort: 'lan4', neighborPortId: 'lan1' },
         ],
       },
+    },
+    // ── Real cases of the 1.59.1 browser check (2026-12-06) ──
+    {
+      // shop AP: hangs on aP4 over the 802.11s mesh, its only socket is empty
+      id: 'ap7', name: 'aP-Laden', model: 'FRITZ!WLAN Repeater 1750E', ip: '10.10.10.6',
+      uplinkType: 'repeater', uplinkTo: 'ap3', clientCount: 2,
+      backhaulSignal: -65, backhaulSignalKnown: true, uptime: '3d 2h',
+      status: 'online',
+      portStats: [
+        { name: 'eth0', up: false, speed_mbps: null, jack: true, rx_bytes: 0, tx_bytes: 0 },
+        { name: 'mesh-laden', up: true, speed_mbps: null, jack: false, rx_bytes: 7_000_000, tx_bytes: 3_000_000 },
+      ].map(adaptPortStat),
+    },
+    {
+      // repeater without WAN port: cabled lan1 -> aPclient1 lan2 (LLDP), lan2 empty
+      id: 'ap8', name: 'aP-Eingang', model: 'FRITZ!Repeater 3000', ip: '10.10.10.5',
+      uplinkType: 'router_uplink', uplinkTo: 'ap1', clientCount: 1,
+      backhaulSignal: -60, backhaulSignalKnown: false, uptime: '31d 8h',
+      status: 'online', apPort: 'lan1', vlanTags: [10, 20, 30, 40],
+      lldpUplink: {
+        linkType: 'lan', detectionMethod: 'lldp', confidence: 'high', direction: 'one_way',
+        fromPort: 'lan2', toPort: 'lan1', neighborName: 'aPclient1', neighborPortId: 'lan2',
+      },
+      portStats: [
+        { name: 'lan1', up: true, speed_mbps: 1000, duplex: 'full', jack: true, rx_bytes: 40_000_000, tx_bytes: 9_000_000 },
+        { name: 'lan2', up: false, speed_mbps: null, jack: true, rx_bytes: 0, tx_bytes: 0 },
+        { name: 'phy1-ap0', up: true, speed_mbps: null, jack: false, rx_bytes: 2_000_000, tx_bytes: 1_000_000 },
+      ].map(adaptPortStat),
     },
     // ── Behind the managed switch (switch package 6): all four line styles ──
     {
