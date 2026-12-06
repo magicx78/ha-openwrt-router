@@ -2275,7 +2275,9 @@ Ausgang ist das Grundrisiko des Katalogs (Abschnitt 7). Regeln **heben nur an**,
 Für `service.restart` sind seit dem Review von PR #77 zusätzlich nötig: `service_enabled`,
 `service_config_unapplied`, `clients_on_router`, `dependants` (hinter dem Router hängende
 Router), `service_dependant_routers` und `service_dependant_clients` (Router und Clients, die
-DNS/DHCP dieses Routers nutzen); fehlt einer, ist das Risiko HOCH und nicht bewertet. Die Rolle
+DNS/DHCP dieses Routers nutzen); fehlt einer, ist das Risiko HOCH und nicht bewertet. Einzige
+Ausnahme seit C2-I: ein unbekanntes `service_config_unapplied` zählt bei `service.restart` nicht
+als fehlend (`CONFIRMED_AT_APPROVAL`, Pflicht-Häkchen bei der Freigabe, 18.9). Die Rolle
 ist für jede schreibende Aktion nötig. `classify_risk` nimmt nur eine echte `ValidatedAction`
 und genau `RiskContext`, sonst `PolicyError`.
 
@@ -4376,7 +4378,7 @@ und alle übrigen Regeln bleiben:
 |---|---|---|
 | Ursache | `PolicyDecider.decision_input` setzt Ursache und Status auf `confirmed`, wenn `_procd_cause` gilt: `service.restart` eines Dienstes aus `OBSERVED_RESTART_SERVICES`, der frische Poll sagt `enabled` und nicht `running` (`HealFacts.service_fault`), Wurzelvorfall, nicht nur zeitlich, Ursache auf dem Router, direkter Fakt zum Ziel, mindestens eine Quellfamilie. Nennt NI selbst eine Ursache, bleibt deren. Score dann 40 + 10 + 5 + 30 − 20 = 65 | Nutzer: „Ja“ auf die Frage, ob die Meldung des Routers als bestätigte Ursache gelten darf |
 | `service_config_unapplied` | Unbekannt zählt nicht als fehlend (`heal_policy.CONFIRMED_AT_APPROVAL`, nur für `service.restart`). Der Mensch muss beim Freigeben „Die gespeicherte Konfiguration ist die laufende“ ankreuzen; ohne Häkchen verweigert `async_approve` mit `config_not_acknowledged`. Ein belegtes „ja, unangewendet“ macht das Risiko weiter HIGH, die Vorabprüfung sperrt mit `saved_config_not_running` | Master |
-| `service_dependant_routers` | `_dns_dependant_routers` leitet nur „0“ ab: frischer Poll mit `dhcp_pools_active` = 0, die eigene Adresse ist eine IP, und jeder andere eingeschaltete Router hat einen frischen Poll (höchstens `DNS_DEPENDANTS_POLL_MAX_AGE_S` = 600 s), dessen Resolver (`wan_status.diag_facts.dns_servers`) und verteilte DNS-Server (`dhcp_dns_servers`) bekannt sind und diese Adresse nicht enthalten. Sonst bleibt der Fakt unbekannt und sperrt, auch wenn ein Router diesen nachweislich nutzt | Master |
+| `service_dependant_routers` | `_dns_dependant_routers` leitet nur „0“ ab: frischer Poll mit `dhcp_pools_active` = 0, die eigene Adresse ist eine IP, und jeder andere Router-Eintrag hat einen frischen Poll (höchstens `DNS_DEPENDANTS_POLL_MAX_AGE_S` = 600 s) mit gelesener DHCP-Konfiguration, dessen Resolver (`wan_status.diag_facts.dns_servers`) und verteilte DNS-Server (`dhcp_dns_servers`) lesbar sind und diese Adresse nicht enthalten. Ein deaktivierter Router-Eintrag, ein Eintrag ohne Laufzeitdaten oder eine nicht lesbare Adresse macht den Fakt unbekannt. Übersprungen werden nur Switch-Einträge (kein Router) und in HA ignorierte Erkennungen (nicht verwaltet, wie jeder Router außerhalb von HA). Sonst bleibt der Fakt unbekannt und sperrt, auch wenn ein Router diesen nachweislich nutzt | Master |
 
 Die übrigen Kontext-Fakten kommen wie bisher aus dem Betrieb, `dependants` (Router hinter
 diesem) aus der Topologie von Network Intelligence. Fehlt der Router dort, sperrt auch das.
@@ -4387,9 +4389,27 @@ Beobachten bleibt er ein Vorschlag; im Modus Freigabe erscheint er im Panel. Aus
 er nur bei offenem Riegel (`WRITE_PATH_RELEASED`, heute `False`). Am Gateway mit Pool bleibt
 `service_dependant_routers` unbekannt, die Richtlinie sagt `insufficient_evidence`.
 
-**Grenze:** Verglichen wird nur die Adresse, über die Home Assistant den Router erreicht. Nutzt
-ein anderer Router eine zweite Adresse dieses Routers als DNS, sieht die Herleitung das nicht.
-In der Flotte sind die AP-Adressen statisch und die Router nutzen das Gateway als DNS.
+**Grenzen der Herleitung** (aus dem Review, bewusst so gelassen, weil sie keinen neuen
+Router-Aufruf brauchen dürfen):
+
+- Verglichen wird nur die Adresse, über die Home Assistant den Router erreicht. Eine zweite
+  Adresse dieses Routers als DNS eines anderen sieht die Herleitung nicht. In der Flotte sind die
+  AP-Adressen statisch und die Router nutzen das Gateway als DNS.
+- Weiterleitungen per `server` in der dnsmasq-Sektion eines Nachbarn werden nicht gelesen;
+  ebenso Router, die nicht in Home Assistant eingetragen sind. Je Nachbar zählen höchstens 8
+  Resolver (`DIAG_MAX_DNS_SERVERS`).
+- Die DHCP-Konfiguration eines APs ohne Pool liest der Poll etwa einmal pro Stunde
+  (`DHCP_CONFIG_RETRY_CYCLES` = 60 Polls). Ein Pool, der in dieser Stunde am AP eingeschaltet
+  wurde, ist noch nicht bekannt.
+- `enabled` eines Dienstes stammt aus `rc list`, das höchstens alle 6 h neu gelesen wird
+  (`RC_LIST_REFRESH_INTERVAL`; Schalten über HA leert den Zwischenspeicher). Wird dnsmasq per
+  SSH oder LuCI mit `disable` abgeschaltet und stürzt danach ab, kann es bis zu 6 h als
+  „eingeschaltet“ gelten. Freigeben muss in jedem Fall ein Mensch.
+
+Die procd-Ursache gilt nur mit dem eigenen `MemoryFactsProvider` der Engine, nie mit einem von
+außen gegebenen Faktenlieferanten. Steht wegen einer gespeicherten, ungeprüften Änderung
+`drift_in_service_area` im Befund, setzt die Engine `service_config_unapplied` auf `True`
+(nicht sicher), nicht auf unbekannt.
 
 **Geprüft:** `tests/test_heal_c2i_live_facts.py` geht vom Router-Modell über echte Network
 Intelligence, echte Netzwerkdiagnose, `MemoryFactsProvider` und `PolicyDecider` bis zum

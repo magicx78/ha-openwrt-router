@@ -77,7 +77,7 @@ from functools import partial
 from types import MappingProxyType
 from typing import Any, Final, Protocol, runtime_checkable
 
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntryState
 from homeassistant.core import Event, EventOrigin, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
@@ -95,6 +95,7 @@ from .const import (
     DOMAIN,
     EVENT_INCIDENT,
     OPTION_SELF_HEALING_ENABLED,
+    is_switch_entry,
 )
 from .core_models import (
     FLEET_ROUTER_ID,
@@ -726,6 +727,9 @@ class PolicyDecider:
     both: a provider's ``True`` adds a block (:func:`_stricter`). Mode, hold, fleet
     pause and the module switch go to the gate. Everything else comes from
     the facts provider (:class:`HealFactsProvider`) or stays unknown.
+    One exception (C2-I, user's decision): with the engine's own
+    :class:`MemoryFactsProvider`, a procd-reported service fault is the
+    confirmed cause when NI names none (:func:`_procd_cause`).
 
     The proposal (what the record stores) is the decision of the record's
     own action. A provider's candidate is decided too, but only shown in
@@ -843,10 +847,16 @@ class PolicyDecider:
                     context.severity if context.severity in hp.SEVERITIES else None
                 ),
             )
-            if cause is None and _procd_cause(action_type, params, facts, incident):
+            if (
+                cause is None
+                and isinstance(self.provider, MemoryFactsProvider)
+                and _procd_cause(action_type, params, facts, incident)
+            ):
                 # C2-I, user's decision of 2026-12-06 ("Ja"): the router's
                 # own report "enabled, not running" is the confirmed cause
-                # when NI names none; the families NI observed count
+                # when NI names none; the families NI observed count. Only
+                # the engine's own memory provider (review P3-1), never a
+                # provider handed in
                 observed = facts.incident.source_families if facts.incident else 0
                 incident = replace(
                     incident,
@@ -1084,7 +1094,8 @@ def _service_fault(pf: hpf.PreflightFacts, service: Any) -> bool | None:
 
 
 # C2-I: another router's resolvers count only from a poll this young
-# (three default polls); older or missing is unknown.
+# (ten polls of 60 s, two of the 300 s SSH fallback); older or missing is
+# unknown.
 DNS_DEPENDANTS_POLL_MAX_AGE_S: Final = 600.0
 
 
@@ -1097,10 +1108,13 @@ def _dns_dependant_routers(
     that does not name this router's address (neither as its own resolver
     nor as the DNS option of its DHCP pools). Everything else is None
     (unknown: blocks): a router with pools (a gateway always), a stale or
-    unknown neighbour, and also a neighbour that does use this router -
-    only "no dependants" is derived, nothing is loosened. Memory only,
-    never raises. Limit: only the address Home Assistant uses for the
-    router is compared."""
+    unknown neighbour, a disabled router entry (nothing is known of it),
+    and also a neighbour that does use this router - only "no dependants"
+    is derived, nothing is loosened. Managed-switch entries are no routers
+    and ignored discoveries are not managed (like any router outside Home
+    Assistant): both are skipped. Memory only, never raises. Limits: only
+    the address Home Assistant uses for the router is compared; dnsmasq
+    ``server`` forwards of a neighbour are not read."""
     try:
         pools = pf.dhcp_pools_active.value
         if type(pools) is not int or pools != 0:
@@ -1117,8 +1131,12 @@ def _dns_dependant_routers(
         if own is None:
             return None
         for entry in hass.config_entries.async_entries(DOMAIN):
-            if entry.entry_id == src.entry_id or getattr(entry, "disabled_by", None):
+            if entry.entry_id == src.entry_id or is_switch_entry(entry):
                 continue
+            if getattr(entry, "source", None) == SOURCE_IGNORE:
+                continue
+            if getattr(entry, "disabled_by", None):
+                return None  # review P0-1: unknown, not "none"
             used = _resolvers_of(entry, pf.wall_at)
             if used is None or own in used:
                 return None
@@ -1148,6 +1166,13 @@ def _resolvers_of(entry: Any, wall: float | None) -> frozenset[str] | None:
     age = wall - seen.timestamp()
     if not 0 <= age <= DNS_DEPENDANTS_POLL_MAX_AGE_S:
         return None
+    # the DNS option of its pools only counts when its DHCP config was read
+    # (an unread config leaves an empty set: unknown, review P0-2)
+    if getattr(coordinator, "active_dhcp_pool_count", None) is None:
+        return None
+    handed = getattr(data, "dhcp_dns_servers", None)
+    if not isinstance(handed, frozenset | set):
+        return None
     wan = getattr(data, "wan_status", None)
     diag = wan.get("diag_facts") if isinstance(wan, Mapping) else None
     servers = diag.get("dns_servers") if isinstance(diag, Mapping) else None
@@ -1159,10 +1184,11 @@ def _resolvers_of(entry: Any, wall: float | None) -> frozenset[str] | None:
         if ip is None:
             return None
         out.add(ip)
-    for raw in getattr(data, "dhcp_dns_servers", None) or ():
+    for raw in handed:
         ip = _ip_of(raw)
-        if ip is not None:
-            out.add(ip)
+        if ip is None:
+            return None
+        out.add(ip)
     return frozenset(out)
 
 
@@ -1334,8 +1360,9 @@ class MemoryFactsProvider:
         if finding is not None:
             risk = hb.merge_context(risk, finding.context_facts)
             if "drift_in_service_area" in finding.reasons:
-                # an unreviewed saved change: never "applied" (playbooks)
-                risk = replace(risk, service_config_unapplied=None)
+                # an unreviewed saved change: not applied - True, not None,
+                # since an unknown is confirmed at approval (C2-I review P2-3)
+                risk = replace(risk, service_config_unapplied=True)
         service_fault: bool | None = None
         if proposal is not None and action_type == SERVICE_RESTART:
             service = params.get("service")

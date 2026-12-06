@@ -113,7 +113,8 @@ class Live:
             dhcp_dns_servers=frozenset(),
         )
         other.runtime_data = SimpleNamespace(
-            coordinator=SimpleNamespace(data=self.other), api=None
+            coordinator=SimpleNamespace(data=self.other, active_dhcp_pool_count=0),
+            api=None,
         )
         self.ni.register(E2)
         self.ap = True
@@ -378,7 +379,19 @@ async def test_c2i_a_gateway_with_pools_stays_blocked(live: Live) -> None:
 
 
 @pytest.mark.usefixtures("quiet_security")
-@pytest.mark.parametrize("case", ["uses_the_ap", "hands_it_out", "stale", "unknown"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        "uses_the_ap",
+        "hands_it_out",
+        "stale",
+        "unknown",
+        "dhcp_config_unread",
+        "odd_handed_out_address",
+        "entry_disabled",
+        "no_runtime_data",
+    ],
+)
 async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
     live: Live, case: str
 ) -> None:
@@ -397,6 +410,17 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
         other.last_seen = datetime.fromtimestamp(
             live.now - he.DNS_DEPENDANTS_POLL_MAX_AGE_S - 120, UTC
         )
+    elif case == "dhcp_config_unread":
+        # review P0-2: an unread config leaves an empty set, not "none"
+        neighbour = live.world.hass.config_entries.async_get_entry(E2)
+        neighbour.runtime_data.coordinator.active_dhcp_pool_count = None
+    elif case == "odd_handed_out_address":
+        other.dhcp_dns_servers = frozenset({"not-an-address"})
+    elif case == "entry_disabled":
+        # review P0-1: nothing is known of a disabled router: unknown
+        live.world.hass.config_entries.async_get_entry(E2).disabled_by = "user"
+    elif case == "no_runtime_data":
+        live.world.hass.config_entries.async_get_entry(E2).runtime_data = None
     else:
         other.wan_status = {}
     [record] = live.dns_records()
@@ -771,3 +795,33 @@ def test_c2i_only_the_saved_config_is_confirmed_at_approval() -> None:
         "service.restart": frozenset({"service_config_unapplied"})
     }
 
+
+@pytest.mark.usefixtures("quiet_security")
+@pytest.mark.parametrize("kind", ["switch", "ignored"])
+async def test_c2i_a_switch_or_ignored_entry_is_no_neighbour(
+    live: Live, kind: str
+) -> None:
+    """Review P1-1: a managed-switch entry is no router (it has no router
+    coordinator) and an ignored discovery is not managed; neither keeps the
+    dependants unknown."""
+    from core_testkit import FakeEntry
+
+    from custom_components.openwrt_router.const import (
+        CONF_DEVICE_KIND,
+        DEVICE_KIND_SNMP_SWITCH,
+    )
+
+    live.as_ap()
+    extra = FakeEntry("e-extra", host="192.0.2.10")
+    if kind == "switch":
+        extra.data[CONF_DEVICE_KIND] = DEVICE_KIND_SNMP_SWITCH
+        extra.runtime_data = SimpleNamespace(switch_coordinator=object())
+    else:
+        extra.source = "ignore"
+    live.world.hass.entries.append(extra)
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    [record] = live.dns_records()
+    _snap, inp, _v = _verdict(live, record)
+    assert inp.context.service_dependant_routers == 0

@@ -2750,12 +2750,13 @@ def test_drift_hint_in_the_services_area_never_proposes(
 
 def test_unreviewed_change_never_reaches_the_policy_as_applied() -> None:
     """NEW-3, second layer: a (forged) proposal with the drift reason never
-    passes service_config_unapplied=False."""
+    passes service_config_unapplied=False; it goes as True (known
+    unapplied), since an unknown is confirmed at approval since C2-I."""
     f = finding_of()
     assert f.proposal is not None
     forged = dataclasses.replace(f, reasons=(*f.reasons, "drift_in_service_area"))
     di = pb.to_decision_input(forged, context=ctx(service_config_unapplied=False))
-    assert di is not None and di.context.service_config_unapplied is None
+    assert di is not None and di.context.service_config_unapplied is True
     di = pb.to_decision_input(f, context=ctx(service_config_unapplied=False))
     assert di is not None and di.context.service_config_unapplied is False
 
