@@ -442,7 +442,8 @@ def classify_risk(va: hc.ValidatedAction, context: RiskContext) -> RiskAssessmen
       depends on it);
     * a service restart while the saved configuration of the service is
       not applied (the restart would put it into effect): HIGH;
-    * a needed fact not known: HIGH and unassessed (``context_missing``).
+    * a needed fact not known: HIGH and unassessed (``context_missing``),
+      except a fact in :data:`CONFIRMED_AT_APPROVAL` for its action (C2-I).
 
     Unknown (None) facts never count as harmless: every rule below that
     tests a fact only for a known value relies on the fact being in the
@@ -500,7 +501,12 @@ def classify_risk(va: hc.ValidatedAction, context: RiskContext) -> RiskAssessmen
     clients = c.clients_on_target if d is hc.Disruption.RADIO else c.clients_on_router
     if d is not hc.Disruption.NONE and clients is not None and clients > 0:
         raise_to(RiskClass.MEDIUM, "clients_affected")
-    missing = tuple(name for name in e.needs_facts if getattr(c, name) is None)
+    confirmable = CONFIRMED_AT_APPROVAL.get(e.action_type, frozenset())
+    missing = tuple(
+        name
+        for name in e.needs_facts
+        if getattr(c, name) is None and name not in confirmable
+    )
     if missing:
         raise_to(RiskClass.HIGH, "context_missing")
     return RiskAssessment(
@@ -515,6 +521,18 @@ def classify_risk(va: hc.ValidatedAction, context: RiskContext) -> RiskAssessmen
 # ---------------------------------------------------------------------------
 # Remediation Confidence Score (rule table in whole points)
 # ---------------------------------------------------------------------------
+
+# C2-I (master's decision of 2026-12-06): facts an admin confirms in the
+# approval dialog instead of the router reporting them. Unknown does not
+# count as missing for the decision; a KNOWN value still counts (a
+# ``service_config_unapplied`` True raises the risk to HIGH above). The
+# preflight keeps the matching rule on its own (``heal_preflight.
+# CONFIG_UNKNOWN_CONFIRMABLE``: not critical only on the approval path) and
+# the engine refuses an approval without the confirmation
+# (``config_not_acknowledged``).
+CONFIRMED_AT_APPROVAL: Final[Mapping[str, frozenset[str]]] = MappingProxyType(
+    {"service.restart": frozenset({"service_config_unapplied"})}
+)
 
 CAUSE_LEVEL_POINTS: Final[Mapping[CauseLevel, int]] = MappingProxyType(
     {

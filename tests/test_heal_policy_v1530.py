@@ -301,12 +301,36 @@ def test_each_context_rule_raises_and_names_itself() -> None:
 
 
 def test_missing_context_is_high_and_unassessed_never_a_guess() -> None:
+    confirmed = hp.CONFIRMED_AT_APPROVAL["service.restart"]
     for name in hc.CATALOG["service.restart"].needs_facts:
+        if name in confirmed:
+            continue  # C2-I: confirmed in the approval dialog (test below)
         got = risk("service.restart", DNSMASQ, **{name: None})
         assert got.risk_class is RC.HIGH, name
         assert not got.assessed
         assert name in got.missing
         assert "context_missing" in got.reasons
+
+
+def test_an_unknown_saved_config_is_left_to_the_approval_dialog() -> None:
+    """C2-I, master's decision: an unknown ``service_config_unapplied`` of a
+    service restart is not missing (the admin confirms it with the
+    mandatory tick, enforced by ``async_approve``); a known unapplied saved
+    configuration still makes it HIGH. Every other action still needs it."""
+    got = risk("service.restart", DNSMASQ, service_config_unapplied=None)
+    assert "service_config_unapplied" not in got.missing
+    assert got.assessed
+    drift = risk("service.restart", DNSMASQ, service_config_unapplied=True)
+    assert drift.risk_class is RC.HIGH
+    assert "service_config_unapplied" in drift.reasons
+    for action, entry in hc.CATALOG.items():
+        if action == "service.restart" or "service_config_unapplied" not in (
+            entry.needs_facts
+        ):
+            continue
+        assert "service_config_unapplied" not in hp.CONFIRMED_AT_APPROVAL.get(
+            action, frozenset()
+        )
 
 
 def test_every_needed_fact_is_a_context_field() -> None:

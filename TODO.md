@@ -6,6 +6,23 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus Self-Healing C2-I (PR #143)
+
+- [ ] Hinweis für den Menschen im Freigabe-Dialog bzw. in der Vorabprüfung: Am Access Point
+      ohne Pool gilt `service_dependant_clients = 0` (Master-Entscheidung). Ein Client, der die
+      AP-Adresse fest als DNS eingetragen hat, ist dabei unsichtbar. Braucht einen neuen
+      Prüf-/Hinweiscode, Frontend-Text (`shTexts.ts`) und einen Bundle-Neubau mit neuem
+      `_PANEL_VERSION`; deshalb nicht in C2-I (docs/self-healing.md 18.9).
+- [ ] `enabled` für die procd-Ursache nur aus frischem `rc list` (heute bis 6 h alt,
+      Review P2-1) und Alter der DHCP-Konfiguration begrenzen (bis ~1 h, P2-2) – ohne neue
+      Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar. (Nach einem
+      Lesefehler ist die DNS-Abhängigkeit seit Review 4 unbekannt; die Pool-Zählung behält
+      weiter den alten Stand.)
+- [ ] Weiterleitungen, die nur in `confdir` oder `/etc/dnsmasq.conf` stehen, sieht die
+      Herleitung der abhängigen Router nicht (nicht Teil von `uci get dhcp`).
+- [ ] Drift-Zweig `drift_in_service_area` → `service_config_unapplied=True` in
+      `MemoryFactsProvider.collect` ohne eigenen Test (nur `to_decision_input` getestet).
+
 ### Offen aus fix/compare-sleepy-gaps (Vorher/Nachher, schlafende Geräte, nicht beobachtet)
 
 - [ ] **Hysterese für die automatische Schlaf-Erkennung** (`client_analysis.detect_sleep`):

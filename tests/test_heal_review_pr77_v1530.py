@@ -292,7 +292,15 @@ def test_an_unknown_severity_counts_like_info() -> None:
     assert line.points == hp.SEVERITY_POINTS["info"]
 
 
-@pytest.mark.parametrize("fact", hc.CATALOG["service.restart"].needs_facts)
+@pytest.mark.parametrize(
+    "fact",
+    [
+        f
+        for f in hc.CATALOG["service.restart"].needs_facts
+        # C2-I (master's decision): confirmed in the approval dialog instead
+        if f not in hp.CONFIRMED_AT_APPROVAL["service.restart"]
+    ],
+)
 def test_each_unknown_fact_of_a_restart_blocks_it(fact: str) -> None:
     d = hp.decide(dinput(context=dataclasses.replace(ctx(), **{fact: None})))
     assert d.outcome in (O.INSUFFICIENT_EVIDENCE, O.NOT_SAFE), fact
@@ -692,8 +700,12 @@ def test_an_unapplied_configuration_makes_the_restart_not_safe() -> None:
     d = hp.decide(dinput(context=ctx(service_config_unapplied=True)))
     assert d.outcome is O.NOT_SAFE
     assert d.why_not == "service_config_unapplied"
+    # C2-I (master's decision): unknown is left to the mandatory tick in
+    # the approval dialog (async_approve refuses without it); a known
+    # unapplied configuration stays NOT_SAFE above
     unknown = hp.decide(dinput(context=ctx(service_config_unapplied=None)))
-    assert unknown.outcome is O.INSUFFICIENT_EVIDENCE
+    assert unknown.outcome is O.REQUIRES_APPROVAL
+    assert "service_config_unapplied" not in unknown.risk.missing
     ok = hp.decide(dinput(context=ctx(service_config_unapplied=False)))
     assert ok.outcome is O.REQUIRES_APPROVAL
 

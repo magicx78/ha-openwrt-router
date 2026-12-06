@@ -1,6 +1,6 @@
 # Self-Healing (Phase 7, Stand C2: Schreibweg für einen freigegebenen dnsmasq-Neustart gebaut, durch den Auslieferungs-Riegel gesperrt; ausgeliefert wird nur Observe)
 
-> **Stand C2 (C2-A bis C2-H, Plan `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`):**
+> **Stand C2 (C2-A bis C2-I, Plan `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`):**
 > Der Schreibweg für **einen** vom Administrator freigegebenen dnsmasq-Neustart ist im Code
 > vollständig:
 >
@@ -23,6 +23,16 @@
 > unter dem eigenen Modul `self_healing_manual` (K1-7). Die Ringe fassen 1200 bzw. 500 + 800.
 > Das Security-Veto zählt Funde erst ab Schwere `warning` (K1-6). Seit C2-H steht
 > `self_healing.` in `core_models.MODULE_EVENT_PREFIXES` (K1-4).
+>
+> Seit C2-I füllt die Engine die Belege für Playbook A im Betrieb selbst: Diagnosekette, WAN
+> und „mehr als nur zeitlich“ kommen aus vorhandenen Poll- und Moduldaten, ohne neuen
+> Router-Aufruf. Die DHCP-Pool-Sperre entfällt. Die Meldung des Routers „dnsmasq
+> eingeschaltet, läuft aber nicht“ gilt als bestätigte Ursache (Entscheidung des Nutzers), die
+> gespeicherte Konfiguration bestätigt der Mensch mit dem Pflicht-Häkchen, und „keine abhängigen
+> Router“ und „keine abhängigen Clients“ werden abgeleitet. **An einem Access Point ohne Pool
+> entsteht so ein freigabefähiger Vorschlag**
+> (`requires_approval`); am Gateway mit DHCP-Pool bleibt er gesperrt. Ausführbar ist er erst,
+> wenn der Riegel offen ist (18.9).
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
      Release 1.53.0 (2026-11-30): alle Pakete von 1.53.0 sind auf main gemergt (B, C1, D, E,
@@ -2131,7 +2141,7 @@ Paketen); kein Text setzt Werte ein, Router-Texte erscheinen nie darin.
 
 | | |
 |---|---|
-| Erkennung heute | **teilweise**: `system_service_restart` mit Dienst `dnsmasq`. Es fehlt eine Prüfung „DNS-Auflösung scheitert bei funktionierender IP-Verbindung“ (`dns_resolution_probe`); die dnsmasq-Zeilen „keine Server“ und „Anfragegrenze“ sind nur Ereignisse, kein Vorfall |
+| Erkennung heute | **teilweise**: `system_service_restart` mit Dienst `dnsmasq` (procd meldet `running=false`, typisch nach einer Neustart-Schleife; ein mit dem Init-Skript gestoppter Dienst verschwindet aus `service list` und wird nicht gemeldet). Seit C2-I kommen Kette, WAN und `temporal_only` aus dem Betrieb, und die Meldung des Routers gilt als bestätigte Ursache; freigabefähig wird der Vorschlag an einem Access Point, am Gateway mit Pool nicht (18.9). Es fehlt eine Prüfung „DNS-Auflösung scheitert bei funktionierender IP-Verbindung“ (`dns_resolution_probe`); die dnsmasq-Zeilen „keine Server“ und „Anfragegrenze“ sind nur Ereignisse, kein Vorfall |
 | Rollen, Fähigkeit | Gateway, Access Point; `data.services` |
 | Schritte | Dienstzustand (Poll `rc list`/`service list`; nicht bekannt: warum er stoppte) · lokaler Resolver (Probe der Diagnose von HA aus; keine Prüfung auf dem Router) · Upstream (Diagnosekette, WAN) · Konfiguration und Logs (Ereignisse, Configuration Manager; nicht bekannt: ob gespeicherte und laufende Konfiguration abweichen) · betroffene Clients · Vorschlag · kontrollierter Neustart (C2) · DNS erneut prüfen (H) · dokumentieren (K) |
 | Darf vorschlagen | `service.restart` mit `dnsmasq`, nur mit Freigabe (Risiko 2) |
@@ -2266,7 +2276,9 @@ Ausgang ist das Grundrisiko des Katalogs (Abschnitt 7). Regeln **heben nur an**,
 Für `service.restart` sind seit dem Review von PR #77 zusätzlich nötig: `service_enabled`,
 `service_config_unapplied`, `clients_on_router`, `dependants` (hinter dem Router hängende
 Router), `service_dependant_routers` und `service_dependant_clients` (Router und Clients, die
-DNS/DHCP dieses Routers nutzen); fehlt einer, ist das Risiko HOCH und nicht bewertet. Die Rolle
+DNS/DHCP dieses Routers nutzen); fehlt einer, ist das Risiko HOCH und nicht bewertet. Einzige
+Ausnahme seit C2-I: ein unbekanntes `service_config_unapplied` zählt bei `service.restart` nicht
+als fehlend (`CONFIRMED_AT_APPROVAL`, Pflicht-Häkchen bei der Freigabe, 18.9). Die Rolle
 ist für jede schreibende Aktion nötig. `classify_risk` nimmt nur eine echte `ValidatedAction`
 und genau `RiskContext`, sonst `PolicyError`.
 
@@ -4046,7 +4058,9 @@ Es gibt genau eine Aktion: `service.restart` mit `service = dnsmasq`.
     Quellfamilie hat ihn beobachtet.
   - Die Fähigkeit `data.services` ist ausdrücklich vorhanden.
   - Es gibt keine ungeprüfte gespeicherte Änderung im DHCP/DNS-Bereich.
-  - **Seit C2-H** hat der Router mindestens einen aktiven DHCP-Pool (18.5).
+  - Außen ist **gemessen** gesund: Die Stufe `internet` der Diagnosekette antwortet (seit
+    C2-I aus den periodischen HA-Runden, 18.9).
+  - Die DHCP-Pool-Bedingung aus C2-H ist **seit C2-I entfallen** (18.5).
 
 ### 18.2 Ablauf und Zustände
 
@@ -4122,7 +4136,8 @@ Was die lesenden Antworten melden:
   `blocked_by`**. Das ist die Teilmenge, die eine Ausführung ohnehin stoppt:
   `write_path_not_released`, `breaker_open`, `router_held`, `fleet_paused`, `in_maintenance`,
   `cooling_down`, `max_attempts`, `history_unknown` (Schleifenansicht unbekannt) sowie
-  `no_active_dhcp_pool` und `dhcp_pool_unknown` (dnsmasq-Neustart ohne aktiven DHCP-Pool).
+  `no_active_dhcp_pool` und `dhcp_pool_unknown` (dnsmasq-Neustart ohne aktiven DHCP-Pool;
+  seit C2-I nicht mehr ausgelöst, die Codes bleiben gültig).
   Fehlt der Plan, bietet der Tab keine Freigabe an (`plan_unknown`).
 
 **Schreibende Routen (POST):** nur für Admins mit Login-Sitzung (`token_type` normal), ganz
@@ -4156,7 +4171,7 @@ gleich, wie das Panel eingestellt ist.
 
 | Status | Fall |
 |---|---|
-| 409 `refused` mit `details.reason` | z. B. `breaker_not_open`, `no_hold`, `no_fleet_hold`, `state_not_allowed`, `action_busy`, `loop_view_unknown`, bei der Vorabprüfung `no_active_dhcp_pool` / `dhcp_pool_unknown` |
+| 409 `refused` mit `details.reason` | z. B. `breaker_not_open`, `no_hold`, `no_fleet_hold`, `state_not_allowed`, `action_busy`, `loop_view_unknown`, bei der Vorabprüfung `service_disabled_on_purpose` / `service_enabled_unknown` (`no_active_dhcp_pool` / `dhcp_pool_unknown` nur bis C2-H) |
 | 404 | Datensatz oder Router unbekannt |
 | 429 `rate_limited`, `details.reason = preflight_rate_limited` | seit C2-H: höchstens eine Vorabprüfung je Router in 30 s (Guard-Aktion `self_healing.preflight`). Vor den Admin-Prüfungen nur gelesen; gebucht wird erst, wenn ein Kandidat da ist |
 
@@ -4219,7 +4234,12 @@ es gibt keinen zusätzlichen Router-Aufruf.
 Die erste Vorabprüfung gilt als `clear`, wenn allein `approval_valid`/`no_approval` sperrt; die
 Freigabe gibt es da noch nicht.
 
-**Neu in C2-H: DHCP-Pool.**
+**DHCP-Pool (C2-H, seit C2-I nur noch Auskunft).**
+
+Entscheidung des Nutzers vom 2026-12-06: „Ja, auch ohne Pool“. Seit C2-I ist
+`heal_preflight.DHCP_POOL_SERVICES` leer. Ein dnsmasq-Neustart braucht keinen aktiven Pool
+mehr; auch ein Access Point, auf dem dnsmasq nur DNS macht, kann einen Vorschlag bekommen. Der
+Fakt bleibt im Fingerprint, die Gründe bleiben als Codes gültig. So sah die Regel in C2-H aus:
 
 - Der Fakt `dhcp_pools_active` ist die Zahl der eingerichteten, nicht ignorierten
   IPv4-DHCP-Pools. Er kommt aus dem `uci get dhcp`, das der Poll ohnehin liest
@@ -4231,15 +4251,18 @@ Freigabe gibt es da noch nicht.
 - Auch der Vorschlag entsteht nur bei mindestens einem sicher bekannten Pool.
 - Grenze: Ein Pool zählt, wenn er eingerichtet ist, ob dnsmasq gerade läuft oder nicht.
   Genau das ist der Fall für einen Neustart. Ob dnsmasq an einem AP ohne eigenen Pool nur DNS
-  für Clients macht, wird nicht erkannt. Ein solcher Router bekommt keinen Vorschlag
-  (konservativ).
+  für Clients macht, wurde nicht erkannt; ein solcher Router bekam keinen Vorschlag.
 
-Ein eingeschalteter Dienst ist Pflicht:
+**Die Sicherheitsbedingung seit C2-I** ist dieselbe wie für jeden Dienst-Neustart
+(`components_known`):
 
-- `enabled = false` sperrt mit `service_disabled_on_purpose`.
-- Unbekannt sperrt mit `service_enabled_unknown`.
+- Der Dienst steht im frischen Poll, sonst `service_not_in_poll` (UNKNOWN, sperrt).
+- `enabled` ist bekannt, sonst `service_enabled_unknown` (UNKNOWN, sperrt).
+- `enabled = false` sperrt mit `service_disabled_on_purpose`. Ein absichtlich abgeschalteter
+  dnsmasq (kleinster AP) bekommt also weder Vorschlag noch Ausführung.
 
-An echten Poll-Daten ist beides nicht geprüft.
+Seit C2-I ist beides an Poll-Daten aus dem Router-Modell geprüft
+(`tests/test_heal_c2i_live_facts.py`), nicht an echter Hardware.
 
 ### 18.6 Hardware-Abnahme vom 2026-12-06
 
@@ -4291,6 +4314,15 @@ es in `core_models.MODULE_EVENT_PREFIXES` (K1-4). Drücke laufen unter `self_hea
 - **Kein sicherer Testweg für einen Vorschlag.** Ohne echten Ausfall von dnsmasq entsteht kein
   Kandidat. Es gibt keine Einspeisung eines Vorfalls im Produktivcode. Für die Abnahme siehe
   den Plan.
+- **Am Gateway kein freigabefähiger Vorschlag (C2-I).** Wer den dnsmasq eines Routers mit
+  aktivem DHCP-Pool nutzt, lässt sich aus den vorhandenen Daten nicht ableiten. Der Fakt bleibt
+  unbekannt und sperrt (Entscheidung des Masters).
+- **Ohne gemessene Außenwelt kein Vorschlag (C2-I).** Laufen keine periodischen HA-Runden
+  der Netzwerkdiagnose mit einem bestätigten Internet-Ziel, bleibt die Ursache „unbekannt“ und
+  es gibt nur eine Empfehlung (18.9).
+- **Die 24-h-Sperre `drift_in_service_area` greift im Betrieb nie.** Die Engine baut den
+  Config-Link ohne gelesenen Vergleich (`diff_not_read`). Das braucht einen eigenen Faktenweg
+  über den Configuration Manager und ist ein eigenes Paket (TODO).
 - **Gespeichertes APPROVAL bei geschlossenem Riegel** lässt sich nicht auf Observe
   zurückstellen. Dafür wäre eine schreibende Route trotz Riegel nötig. Keine ausgelieferte
   Installation hat diesen Zustand.
@@ -4298,3 +4330,113 @@ es in `core_models.MODULE_EVENT_PREFIXES` (K1-4). Drücke laufen unter `self_hea
   die Sicherheitsuhr.
 - **Gateway, Reaktion der Integration und Panel-Durchlauf** sind nicht an echter Hardware
   geprüft (18.6).
+
+### 18.9 Fakten im Betrieb (C2-I)
+
+Bis C2-H konnte Playbook A im Betrieb nie einen Neustart vorschlagen: Die Engine las keine
+Diagnosekette, kein WAN und ließ `temporal_only` offen. `dns_cause_outside` blieb damit
+unbekannt. C2-I füllt diese Belege aus Daten, die ohnehin da sind. **Kein neuer ubus- oder
+SSH-Aufruf.**
+
+| Beleg | Quelle | Unbekannt, wenn |
+|---|---|---|
+| `chain` (Stufen `router`, `gateway`, `wan`, `internet`, nur IPv4) | `NetDiagnostics.heal_chain`: passive Router-Kette aus dem Poll plus der frische Befund der HA-Runden. Ist eine Stufe doppelt bekannt, gilt der schlechtere Zustand | Diagnose aus, Router unbekannt, Poll veraltet oder gescheitert, keine frische HA-Runde |
+| `wan_up` | `wan_status.connected` aus dem Poll | Poll nicht frisch, Router ohne WAN (`wan_found` nicht True) |
+| `temporal_only = False` | Wurzelvorfall `system_service_restart` für dnsmasq (`OBSERVED_RESTART_SERVICES`), mit mindestens einer eigenen Quellfamilie außer `correlation` | in jedem anderen Fall, auch bei anderen Diensten |
+
+Die Kette ist leer, solange der Router selbst keinen frischen passiven Befund hat: Eine
+HA-Messung sagt ohne eigene Kette nichts über die Außenwelt dieses Routers. Die HA-Messung zählt
+für Self-Healing höchstens `HEAL_HA_MAX_AGE_SECONDS` = 900 s (drei Standard-Runden), enger als die
+Stunde der Anzeige. Bei einem längeren Intervall entsteht kein Kandidat.
+
+Direkt vor dem Router-Aufruf entscheidet die Engine den Kandidaten noch einmal auf den aktuellen
+Belegen (`_still_proposed_now`). Ist die Ursache seit der Freigabe nach außen gewandert oder fehlt
+der Kandidat, bricht sie mit `last_preflight_blocked` ab.
+
+**Was ein Kandidat im Betrieb voraussetzt:**
+
+1. dnsmasq ist `enabled` und meldet `running=false` (procd hat nach einer Neustart-Schleife
+   aufgegeben). Ein mit `/etc/init.d/dnsmasq stop` gestoppter Dienst wird bewusst nicht
+   erkannt.
+2. Network Intelligence hat den Vorfall nach der Settle-Zeit angekündigt.
+3. Die Netzwerkdiagnose ist an, periodische HA-Runden laufen, und ein bestätigtes Ziel im
+   Internet antwortet. Keine Stufe `gateway`, `wan` oder `internet` ist `failed` oder
+   `degraded`, und das WAN ist nicht aus.
+
+„WAN an“ allein ist keine Messung. Ein Access Point ohne WAN bekommt den Kandidaten, wenn die
+HA-Runde das Internet gesund misst.
+
+**Grenze:** Die HA-Messung gilt für jeden Router mit eigener Kette, auch für ein Gateway mit
+eigenem Anschluss, über das HA gar nicht ins Internet geht. Ist dort das WAN-Interface „up“, der
+Anbieter aber gestört, sieht C2-I das nicht. Eine Zuordnung über die Topologie fehlt noch.
+
+**Wann die Richtlinie zustimmt (Erweiterung C2-I, 2026-12-06).** Ohne diese Erweiterung
+entschied die Richtlinie für jeden Kandidaten `insufficient_evidence` (`context_missing`,
+`hypothesis_single_source`, Score 10). Drei Entscheidungen schließen die Lücke; die Schwelle 60
+und alle übrigen Regeln bleiben:
+
+| Punkt | Regel | Quelle |
+|---|---|---|
+| Ursache | `PolicyDecider.decision_input` setzt Ursache und Status auf `confirmed`, wenn `_procd_cause` gilt: `service.restart` eines Dienstes aus `OBSERVED_RESTART_SERVICES`, der frische Poll sagt `enabled` und nicht `running` (`HealFacts.service_fault`), Wurzelvorfall, nicht nur zeitlich, Ursache auf dem Router, direkter Fakt zum Ziel, mindestens eine Quellfamilie. Nennt NI selbst eine Ursache, bleibt deren. Score dann 40 + 10 + 5 + 30 − 20 = 65 | Nutzer: „Ja“ auf die Frage, ob die Meldung des Routers als bestätigte Ursache gelten darf |
+| `service_config_unapplied` | Unbekannt zählt nicht als fehlend (`heal_policy.CONFIRMED_AT_APPROVAL`, nur für `service.restart`). Der Mensch muss beim Freigeben „Die gespeicherte Konfiguration ist die laufende“ ankreuzen; ohne Häkchen verweigert `async_approve` mit `config_not_acknowledged`. Ein belegtes „ja, unangewendet“ macht das Risiko weiter HIGH, die Vorabprüfung sperrt mit `saved_config_not_running` | Master |
+| `service_dependant_clients` | Nur wenn `service_dependant_routers` als 0 hergeleitet ist (dieselbe strenge Herleitung: frischer Poll, Pools sicher 0 bei gelesener DHCP-Konfiguration, kein anderer Router verteilt diese Adresse als DHCP-DNS-Option) und der Fakt aus den eigenen Leases nicht bekannt ist, gilt er als 0. Sonst bleibt er unbekannt und sperrt. **Grenze:** Ein Client mit dieser Adresse fest als DNS eingetragen ist unsichtbar; ein Hinweis im Freigabe-Dialog fehlt noch (TODO) | Master, auf Grundlage der Nutzer-Entscheidung „Ja, auch ohne Pool“ |
+| `service_dependant_routers` | `_dns_dependant_routers` leitet nur „0“ ab: frischer Poll mit `dhcp_pools_active` = 0, die eigene Adresse ist eine IP, und jeder andere Router-Eintrag hat einen frischen Poll (höchstens `DNS_DEPENDANTS_POLL_MAX_AGE_S` = 600 s) mit gelesener DHCP-Konfiguration, dessen Resolver (`wan_status.diag_facts.dns_servers`) und verteilte DNS-Server (`dhcp_dns_servers`) lesbar sind und diese Adresse nicht enthalten. Ein deaktivierter Router-Eintrag, ein Eintrag ohne Laufzeitdaten oder eine nicht lesbare Adresse macht den Fakt unbekannt. Übersprungen werden nur Switch-Einträge (kein Router) und in HA ignorierte Erkennungen (nicht verwaltet, wie jeder Router außerhalb von HA). Sonst bleibt der Fakt unbekannt und sperrt, auch wenn ein Router diesen nachweislich nutzt | Master |
+
+Die übrigen Kontext-Fakten kommen wie bisher aus dem Betrieb, `dependants` (Router hinter
+diesem) aus der Topologie von Network Intelligence. Fehlt der Router dort, sperrt auch das.
+
+**Ergebnis:** Ein Access Point ohne DHCP-Pool, den kein anderer Router als DNS nutzt, bekommt
+bei einem procd-gemeldeten dnsmasq-Ausfall einen Vorschlag mit `requires_approval`. Im Modus
+Beobachten bleibt er ein Vorschlag; im Modus Freigabe erscheint er im Panel. Ausgeführt wird
+er nur bei offenem Riegel (`WRITE_PATH_RELEASED`, heute `False`). Am Gateway mit Pool bleibt
+`service_dependant_routers` unbekannt, die Richtlinie sagt `insufficient_evidence`.
+
+**Grenzen der Herleitung** (aus dem Review, bewusst so gelassen, weil sie keinen neuen
+Router-Aufruf brauchen dürfen):
+
+- Verglichen wird nur die Adresse, über die Home Assistant den Router erreicht. Eine zweite
+  Adresse dieses Routers als DNS eines anderen sieht die Herleitung nicht. In der Flotte sind die
+  AP-Adressen statisch und die Router nutzen das Gateway als DNS.
+- Router, die nicht in Home Assistant eingetragen sind, sieht die Herleitung nicht.
+- Was ein Nachbar verteilt oder wohin er weiterleitet, liest `dhcp_health.parse_dns_dependency`
+  aus derselben `uci get dhcp`-Abfrage, die der Poll schon macht (kein neuer Aufruf): die
+  DNS-Option jeder Sektion (`dhcp`, `tag`, `mac`, `vendorclass` …, auch mehrere Optionen in einem
+  Text wie `'3,… 6,…'`), die odhcpd-Liste `dns` der `dhcp`-Sektionen und die `server`- und
+  `local`-Regeln der dnsmasq-Sektionen. Ohne Kürzung. Als unbekannt gilt der Nachbar, wenn ein
+  Wert nicht lesbar ist (auch ein Optionsfeld, das weder Zahl noch `option:`/`option6:` ist),
+  wenn eine `serversfile`, ein `rev_server`, ein odhcpd-`dnr` oder eine andere als die übliche
+  `resolvfile` gesetzt ist oder wenn die
+  Antwort keine dnsmasq-Sektion enthält. **Nicht gelesen** werden `confdir` und
+  `/etc/dnsmasq.conf` (gehören nicht zu `uci get dhcp`): Eine Weiterleitung, die nur dort steht,
+  sieht die Herleitung nicht. Zeigt ein Nachbar 8 oder mehr eigene Resolver (Grenze
+  `DIAG_MAX_DNS_SERVERS`, die Liste kann gekürzt sein), gilt er ebenfalls als unbekannt.
+- `service_dependant_clients` am AP verlangt zusätzlich, dass dort kein odhcpd als RA- oder
+  DHCPv6-Server läuft (`ra`/`dhcpv6` = `server` oder `hybrid`, ebenso odhcpd als
+  DHCPv4-Server per `dhcpv4`): Dann kündigt der AP sich selbst
+  als DNS für die Clients an. Das odhcpd-Verhalten ist aus der Doku, nicht an Hardware geprüft.
+- Die DHCP-Konfiguration eines APs ohne Pool liest der Poll etwa einmal pro Stunde
+  (`DHCP_CONFIG_RETRY_CYCLES` = 60 Polls). Ein Pool, der in dieser Stunde am AP eingeschaltet
+  wurde, ist noch nicht bekannt. Scheitert ein späteres Lesen, ist die DNS-Abhängigkeit bis zum
+  nächsten erfolgreichen Lesen unbekannt und sperrt (bei einem allgemeinen Fehler behält die
+  Pool-Zählung wie bisher den letzten Stand; ist das Lesen nicht mehr erlaubt, ist auch sie
+  unbekannt).
+- `enabled` eines Dienstes stammt aus `rc list`, das höchstens alle 6 h neu gelesen wird
+  (`RC_LIST_REFRESH_INTERVAL`; Schalten über HA leert den Zwischenspeicher). Wird dnsmasq per
+  SSH oder LuCI mit `disable` abgeschaltet und stürzt danach ab, kann es bis zu 6 h als
+  „eingeschaltet“ gelten. Freigeben muss in jedem Fall ein Mensch.
+
+Die procd-Ursache gilt nur mit dem eigenen `MemoryFactsProvider` der Engine, nie mit einem von
+außen gegebenen Faktenlieferanten. Steht wegen einer gespeicherten, ungeprüften Änderung
+`drift_in_service_area` im Befund, setzt die Engine `service_config_unapplied` auf `True`
+(nicht sicher), nicht auf unbekannt.
+
+**Geprüft:** `tests/test_heal_c2i_live_facts.py` geht vom Router-Modell über echte Network
+Intelligence, echte Netzwerkdiagnose, `MemoryFactsProvider` und `PolicyDecider` bis zum
+Kandidaten `service.restart dnsmasq`, ohne von Hand gesetzte Fakten und ohne zusätzlichen
+Router-Aufruf. Am Access Point endet er bei `requires_approval` und einem Datensatz im Zustand
+„vorgeschlagen“; am Gateway mit Pool fehlt nur `service_dependant_routers`. Gegen-Tests: ein
+bewusst gestopptes dnsmasq erzeugt nichts, ein abgeschaltetes sperrt (auch am AP), ein Nachbar,
+der den AP als DNS nutzt oder verteilt oder dessen Poll veraltet ist, sperrt, eine belegte
+unangewendete Konfiguration sperrt. Das fehlende Häkchen prüft
+`tests/test_heal_c2_verify_flow.py::test_d_the_approval_needs_the_config_confirmation`. An
+echter Hardware ist das nicht geprüft.

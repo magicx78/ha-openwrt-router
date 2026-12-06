@@ -2750,12 +2750,13 @@ def test_drift_hint_in_the_services_area_never_proposes(
 
 def test_unreviewed_change_never_reaches_the_policy_as_applied() -> None:
     """NEW-3, second layer: a (forged) proposal with the drift reason never
-    passes service_config_unapplied=False."""
+    passes service_config_unapplied=False; it goes as True (known
+    unapplied), since an unknown is confirmed at approval since C2-I."""
     f = finding_of()
     assert f.proposal is not None
     forged = dataclasses.replace(f, reasons=(*f.reasons, "drift_in_service_area"))
     di = pb.to_decision_input(forged, context=ctx(service_config_unapplied=False))
-    assert di is not None and di.context.service_config_unapplied is None
+    assert di is not None and di.context.service_config_unapplied is True
     di = pb.to_decision_input(f, context=ctx(service_config_unapplied=False))
     assert di is not None and di.context.service_config_unapplied is False
 
@@ -2914,13 +2915,18 @@ def test_approval_only_with_every_fact_known_and_favourable() -> None:
         {"breaker_open": None},
         {"in_maintenance": None},
         {"open_security_findings": None},
-        {"service_config_unapplied": None},
+        {"service_config_unapplied": True},  # known unapplied: never approvable
         {"service_dependant_routers": None},
     ):
         v = gate(f, M.APPROVAL, context=ctx(**over))
         assert v is not None
         assert v.permission is not P.NEEDS_APPROVAL, over
         assert v.executable_now is False
+    # C2-I (master's decision): an unknown saved configuration is confirmed
+    # with the mandatory tick in the approval dialog, so it may need approval
+    v = gate(f, M.APPROVAL, context=ctx(service_config_unapplied=None))
+    assert v is not None and v.permission is P.NEEDS_APPROVAL
+    assert v.executable_now is False
     # reachability: unknown in both the context and the playbook's evidence
     f = finding_of(ev=evidence(reachable=None))
     v = gate(f, M.APPROVAL, context=ctx(reachable=None))

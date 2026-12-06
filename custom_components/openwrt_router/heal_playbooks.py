@@ -3504,8 +3504,9 @@ def to_decision_input(
         return None
     merged = merge_context(context, finding.context_facts)
     if "drift_in_service_area" in finding.reasons:
-        # an unreviewed change of the service is saved: never "applied"
-        merged = dataclasses.replace(merged, service_config_unapplied=None)
+        # an unreviewed change of the service is saved: not applied - True,
+        # not None, since an unknown is confirmed at approval (C2-I, P2-3)
+        merged = dataclasses.replace(merged, service_config_unapplied=True)
     return hp.DecisionInput(
         action_type=finding.proposal.action_type,
         params=dict(finding.proposal.params),

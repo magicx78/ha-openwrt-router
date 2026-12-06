@@ -15,8 +15,9 @@ Covered here:
   EXECUTING step never leaves the record stuck;
 * a JSON body with a repeated key is refused;
 * ``blocked_by`` in the plans;
-* the DHCP pool check (preflight, candidate, coordinator) and the
-  conservative outage estimate and verification window.
+* the DHCP pool fact (preflight, candidate, coordinator; since C2-I it no
+  longer blocks a restart) and the conservative outage estimate and
+  verification window.
 
 Router names are roles; no address, hostname or client name.
 """
@@ -57,6 +58,7 @@ from custom_components.openwrt_router import heal_verify as hvf
 from custom_components.openwrt_router import heal_views as hviews
 from custom_components.openwrt_router.api import OpenWrtMethodNotFoundError
 from custom_components.openwrt_router.core_models import MODULE_EVENT_PREFIXES
+from custom_components.openwrt_router.dhcp_health import DnsDependency
 
 __all__ = [  # fixtures used here
     "core",
@@ -146,40 +148,52 @@ def test_the_dhcp_pool_fact_comes_from_the_coordinator(
     assert hpf.dhcp_pool_fact(None).value is None
 
 
-def test_the_dhcp_pool_blocks_only_a_dnsmasq_restart() -> None:
+def test_c2i_no_restart_needs_a_dhcp_pool() -> None:
+    """C2-I (user's decision "Ja, auch ohne Pool"): the pool count blocks
+    no restart any more, known, zero or unknown."""
+    assert hpf.DHCP_POOL_SERVICES == frozenset()
     unknown = hpf.dhcp_pool_fact(None)
     none = hpf.dhcp_pool_fact(type("C", (), {"active_dhcp_pool_count": 0})())
     one = hpf.dhcp_pool_fact(type("C", (), {"active_dhcp_pool_count": 1})())
-    assert hpf.dhcp_pool_blocker("dnsmasq", unknown) == "dhcp_pool_unknown"
-    assert hpf.dhcp_pool_blocker("dnsmasq", none) == "no_active_dhcp_pool"
-    assert hpf.dhcp_pool_blocker("dnsmasq", one) is None
-    for other in ("odhcpd", "firewall", None):
-        assert hpf.dhcp_pool_blocker(other, none) is None
+    for service in ("dnsmasq", "odhcpd", "firewall", None):
+        for fact in (unknown, none, one):
+            assert hpf.dhcp_pool_blocker(service, fact) is None
 
 
 @pytest.mark.parametrize(
-    ("pools", "status", "reason"),
-    [
-        (1, CS.PASS, "service_known_enabled"),
-        (3, CS.PASS, "service_known_enabled"),
-        (0, CS.FAIL, "no_active_dhcp_pool"),
-        (
-            hpf.unknown(hpf.REASON_DHCP_POOL_UNKNOWN, hpf.DHCP_POOL_SOURCE),
-            CS.UNKNOWN,
-            "dhcp_pool_unknown",
-        ),
-    ],
+    "pools",
+    [1, 3, 0, hpf.unknown(hpf.REASON_DHCP_POOL_UNKNOWN, hpf.DHCP_POOL_SOURCE)],
 )
-def test_the_preflight_needs_an_active_dhcp_pool(
-    pools: Any, status: CS, reason: str
-) -> None:
+def test_c2i_the_preflight_passes_without_a_pool(pools: Any) -> None:
     c = run("service.restart", DNSMASQ, dhcp_pools_active=pools).check(
         "components_known"
     )
+    assert (c.status, c.reason) == (CS.PASS, "service_known_enabled")
+    assert "dhcp_pools_active" not in c.facts_used
+
+
+@pytest.mark.parametrize(
+    ("row", "status", "reason"),
+    [
+        (("dnsmasq", False, False), CS.FAIL, "service_disabled_on_purpose"),
+        (("dnsmasq", False, None), CS.UNKNOWN, "service_enabled_unknown"),
+        (("odhcpd", True, True), CS.UNKNOWN, "service_not_in_poll"),
+    ],
+)
+def test_c2i_what_guards_a_restart_without_a_pool(
+    row: tuple[str, bool, Any], status: CS, reason: str
+) -> None:
+    """The safety condition instead of the pool (C2-I): dnsmasq in the
+    fresh poll, ``enabled`` known and True. A dnsmasq switched off on
+    purpose (the smallest AP) fails, an unknown one blocks."""
+    c = run(
+        "service.restart",
+        DNSMASQ,
+        dhcp_pools_active=0,
+        services=hpf.known((row,), "coordinator.data.services"),
+    ).check("components_known")
     assert (c.status, c.reason) == (status, reason)
-    assert "dhcp_pools_active" in c.facts_used
-    if status is not CS.PASS:
-        assert c.blocks
+    assert c.blocks
 
 
 def test_the_pool_count_is_part_of_the_fingerprint() -> None:
@@ -187,9 +201,9 @@ def test_the_pool_count_is_part_of_the_fingerprint() -> None:
 
 
 @pytest.mark.usefixtures("quiet_security", "measured")
-async def test_a_dnsmasq_restart_is_proposed_only_with_a_pool(env: Any) -> None:
-    """The coordinator's last DHCP read (no extra router call) decides
-    whether the production source proposes a dnsmasq restart at all."""
+async def test_c2i_a_dnsmasq_restart_is_proposed_without_a_pool(env: Any) -> None:
+    """C2-I: the production source proposes the dnsmasq restart with any
+    pool count, also none or unknown (an AP)."""
     engine = await start(env, Diagnosed(env.world.hass))
     env.dnsmasq_down()
     record = env.open_dns()
@@ -198,14 +212,12 @@ async def test_a_dnsmasq_restart_is_proposed_only_with_a_pool(env: Any) -> None:
     source = he.MemoryExecutionSource()
     recorded = list(env.calls)
     assert source.candidate(engine, record) is not None
-    pools = coordinator._dhcp_pools
     coordinator._dhcp_pools = []
     assert coordinator.active_dhcp_pool_count == 0
-    assert source.candidate(engine, record) is None
-    coordinator._dhcp_pools = pools
+    assert source.candidate(engine, record) is not None
     coordinator._dhcp_config_known = False
     assert coordinator.active_dhcp_pool_count is None
-    assert source.candidate(engine, record) is None
+    assert source.candidate(engine, record) is not None
     assert env.calls == recorded  # memory only
 
 
@@ -735,22 +747,14 @@ async def test_p3_2_the_pool_refusal_reaches_the_route(
 
 
 @pytest.mark.usefixtures("quiet_security", "measured")
-async def test_p3_2_the_plan_names_the_missing_pool(env: Any) -> None:
+async def test_c2i_the_plan_names_no_pool_blocker(env: Any) -> None:
+    """C2-I: neither a missing nor an unknown pool is a blocker of the
+    plan or a refusal of the source."""
     engine = await start(env, Diagnosed(env.world.hass))
     env.dnsmasq_down()
     record = env.open_dns()
     source = he.MemoryExecutionSource()
     coordinator = env.coordinator
-    plan = engine.plan_for(record)
-    assert "no_active_dhcp_pool" not in plan.blockers
-    assert source.refusal(engine, record) is None
-    coordinator._dhcp_pools = []
-    plan = engine.plan_for(record)
-    assert "no_active_dhcp_pool" in plan.blockers
-    assert "no_active_dhcp_pool" in plan.to_dict()["blocked_by"]
-    assert source.refusal(engine, record) == "no_active_dhcp_pool"
-    assert engine._no_candidate_reason(source, record) == "no_active_dhcp_pool"
-    # a restart record (waiting or running) is judged by its own params
     restart = hm.RemediationAction.new(
         router_id=record.router_id,
         action_type="service.restart",
@@ -759,19 +763,16 @@ async def test_p3_2_the_plan_names_the_missing_pool(env: Any) -> None:
         reason="t",
         params={"service": "dnsmasq"},
     )
-    assert source.refusal(engine, restart) == "no_active_dhcp_pool"
-    other = hm.RemediationAction.new(
-        router_id=record.router_id,
-        action_type="service.restart",
-        ts=engine.clock(),
-        actor=hm.Actor.ENGINE,
-        reason="t",
-        params={"service": "odhcpd"},
-    )
-    assert source.refusal(engine, other) is None
-    coordinator._dhcp_config_known = False
-    assert "dhcp_pool_unknown" in engine.plan_for(record).blockers
-    assert source.refusal(engine, record) == "dhcp_pool_unknown"
+    for setup in ("pools", "none", "unknown"):
+        if setup == "none":
+            coordinator._dhcp_pools = []
+        if setup == "unknown":
+            coordinator._dhcp_config_known = False
+        plan = engine.plan_for(record)
+        assert "no_active_dhcp_pool" not in plan.blockers
+        assert "dhcp_pool_unknown" not in plan.blockers
+        assert source.refusal(engine, record) is None
+        assert source.refusal(engine, restart) is None
 
 
 def test_p3_3_an_unknown_loop_view_stops_the_execution() -> None:
@@ -818,3 +819,35 @@ async def test_p3_5_an_unreadable_dhcp_config_is_unknown(env: Any) -> None:
     coordinator.api.get_dhcp_config = AsyncMock(side_effect=RuntimeError("x"))
     await coordinator._fetch_dhcp_config()
     assert coordinator.active_dhcp_pool_count is not None
+
+
+@pytest.mark.usefixtures("quiet_security", "measured")
+async def test_c2i_the_dns_dependency_does_not_outlive_a_failed_read(
+    env: Any,
+) -> None:
+    """C2-I review 4 P3-1/P3-4: the DNS dependency is proof for
+    Self-Healing; after any failed read it is unknown (the pools are kept
+    as before)."""
+    coordinator = env.coordinator
+    good = {
+        "d": {".type": "dnsmasq"},
+        "lan": {".type": "dhcp", "interface": "lan", "ignore": "1"},
+    }
+    coordinator.api.get_dhcp_config = AsyncMock(return_value=good)
+    await coordinator._fetch_dhcp_config()
+    assert coordinator._dhcp_dns_dependency == DnsDependency(
+        frozenset(), False, True
+    )
+    coordinator.api.get_dhcp_config = AsyncMock(side_effect=RuntimeError("x"))
+    await coordinator._fetch_dhcp_config()
+    assert coordinator._dhcp_dns_dependency is None
+    assert coordinator._dhcp_config_known is True  # pools kept
+    coordinator.api.get_dhcp_config = AsyncMock(return_value=good)
+    await coordinator._fetch_dhcp_config()
+    coordinator.api.get_dhcp_config = AsyncMock(
+        side_effect=OpenWrtMethodNotFoundError("uci")
+    )
+    await coordinator._fetch_dhcp_config()
+    # not readable any more: the poll publishes no dependency
+    # (data.dhcp_dns_dependency is gated on _dhcp_config_known)
+    assert coordinator._dhcp_config_known is False

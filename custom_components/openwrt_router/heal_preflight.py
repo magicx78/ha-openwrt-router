@@ -430,8 +430,8 @@ class PreflightFacts:
     lease_routers: Fact = field(default_factory=_nc)
     lease_clients: Fact = field(default_factory=_nc)
     # IPv4 DHCP pools the router serves (configured, not ignored), from the
-    # ``uci get dhcp`` the poll reads (C2-H, hardware acceptance): a dnsmasq
-    # restart is only for a router that serves clients
+    # ``uci get dhcp`` the poll reads (C2-H, hardware acceptance); since C2-I
+    # information only, no restart needs a pool (DHCP_POOL_SERVICES is empty)
     dhcp_pools_active: Fact = field(default_factory=_nc)
     # Configuration Manager: ((backup_id, created_wall, status, validation,
     # has_checksum), ...), newest first
@@ -2615,9 +2615,14 @@ def _lease_facts(
 
 
 DHCP_POOL_SOURCE: Final = "coordinator.dhcp_config"
-# dnsmasq is restarted only where it serves clients (C2-H, hardware
-# acceptance of 2026-12-06): no active pool blocks, an unknown one too
-DHCP_POOL_SERVICES: Final = frozenset({"dnsmasq"})
+# Services whose restart needs an active DHCP pool on the router. C2-H made
+# this {"dnsmasq"}; C2-I empties it (user's decision of 2026-12-06: "Ja,
+# auch ohne Pool"): a dnsmasq restart is allowed on a router without a
+# pool too. What still guards it is the service check of every restart:
+# in the fresh poll, ``enabled`` known and True (a dnsmasq switched off on
+# purpose fails with ``service_disabled_on_purpose``). The pool count stays
+# a fact (``dhcp_pools_active``) and the reasons stay for older records.
+DHCP_POOL_SERVICES: Final[frozenset[str]] = frozenset()
 REASON_NO_DHCP_POOL: Final = "no_active_dhcp_pool"
 REASON_DHCP_POOL_UNKNOWN: Final = "dhcp_pool_unknown"
 
@@ -2636,7 +2641,8 @@ def dhcp_pool_fact(coordinator: Any) -> Fact:
 
 def dhcp_pool_blocker(service: Any, fact: Fact) -> str | None:
     """Why a restart of ``service`` is not for this router (None: it may
-    be): only a dnsmasq restart needs an active pool."""
+    be): only a service in :data:`DHCP_POOL_SERVICES` needs an active
+    pool; since C2-I that set is empty, so this never blocks."""
     if service not in DHCP_POOL_SERVICES:
         return None
     if fact.value is None:
