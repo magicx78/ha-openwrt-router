@@ -221,20 +221,27 @@ def _runtime_modules() -> set[str]:
     return seen
 
 
-def test_heal_preflight_is_still_not_loaded_at_runtime() -> None:
-    """No module reachable from the integration's entry points or platforms
-    imports the preflight module (1.53.0 does not load it)."""
+def test_heal_preflight_is_loaded_at_runtime_since_c2c() -> None:
+    """Package C2-C wires the read-only facts source: the engine loads the
+    preflight module (1.53.0 did not load it)."""
     seen = _runtime_modules()
     assert "heal_engine" in seen  # the walk does reach Self-Healing
-    assert "heal_preflight" not in seen
+    assert "heal_preflight" in seen
 
 
-@pytest.mark.parametrize(
-    "module", ["heal_verify", "heal_playbooks", "heal_config_link"]
-)
+@pytest.mark.parametrize("module", ["heal_playbooks", "heal_config_link"])
+def test_facts_source_modules_are_loaded_at_runtime_since_c2c(module: str) -> None:
+    """Package C2-C: the facts source reads the playbooks and the
+    configuration link (memory only)."""
+    seen = _runtime_modules()
+    assert "heal_escalation" in seen
+    assert module in seen
+
+
+@pytest.mark.parametrize("module", ["heal_verify"])
 def test_unwired_heal_modules_are_not_loaded_at_runtime(module: str) -> None:
-    """Review of PR #91 (P3-6): like heal_preflight, 1.53.0 does not load
-    the pure modules that nothing calls yet; heal_escalation is loaded."""
+    """Review of PR #91 (P3-6): the pure modules that nothing calls yet are
+    not loaded; heal_escalation is loaded."""
     seen = _runtime_modules()
     assert "heal_escalation" in seen
     assert module not in seen
