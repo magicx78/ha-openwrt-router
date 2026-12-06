@@ -248,6 +248,11 @@ export const MOCK_DATA: TopologyData = {
     { id: 'c15', name: clientDisplayName({ mac: 'dc:e5:5b:6c:8c:fc', hostname: 'dc:e5:5b:6c:8c:fc', manufacturer: 'Google' }), hostname: 'dc:e5:5b:6c:8c:fc', ip: '10.10.10.115', mac: 'dc:e5:5b:6c:8c:fc', apId: 'ap1', category: 'other', signal: -63, band: '2.4 GHz', status: 'online', manufacturer: 'Google', rxBytes: 60_000_000, txBytes: 3_200_000 },
     { id: 'c16', name: clientDisplayName({ mac: '26:a9:9e:ef:f6:34', hostname: '26:a9:9e:ef:f6:34', randomMac: true }), hostname: '26:a9:9e:ef:f6:34', randomMac: true, ip: '10.10.10.116', mac: '26:a9:9e:ef:f6:34', apId: 'ap1', category: 'other', signal: -60, band: '5 GHz', status: 'online', rxBytes: 230_000_000, txBytes: 25_900_000 },
   ],
+  // LLDP sees aP-Keller and aP-Büro cabled LAN to LAN, but nothing says which
+  // one is upstream: shown as "Richtung unbekannt", never as a guessed uplink.
+  unknownDirectionLinks: [
+    { id: 'ap4--lldp--ap6', a: 'ap4', b: 'ap6', aPort: 'lan2', bPort: 'lan2', vlanTags: [10, 20] },
+  ],
   switchNodes: [
     {
       // managed TL-SG3424 read over SNMP; gateway → switch measured (solid line)
