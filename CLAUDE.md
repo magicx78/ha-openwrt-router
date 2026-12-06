@@ -136,6 +136,31 @@ Wichtige ubus-Calls:
 - Empfänger an `async_dispatcher_connect` sind `@callback`-Funktionen oder
   Coroutinen, nie ein Lambda.
 
+## So testest du (Sitzungen und Worktrees)
+
+Eine gemeinsame Testumgebung für alle Worktrees, gebaut von `scripts/test-env.sh`
+unter `~/.cache/ha-openwrt-router/` (außerhalb der Worktrees, nicht in `.claude/`).
+Keine eigene venv, kein `pip install` und kein `npm ci` im Worktree.
+
+```bash
+scripts/test.sh                        # ruff check + ruff format --check + volle pytest-Suite (-n auto)
+scripts/test.sh tests/test_api.py -k x # gezielt, Argumente gehen an pytest
+scripts/test.sh lint                   # nur ruff (wie CI)
+scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink)
+scripts/test.sh info                   # Pfade, Versionen, Alter der Umgebung
+HA_OPENWRT_TEST_PY=3.14 scripts/test.sh  # gegen Python 3.14 (CI prüft 3.13 und 3.14)
+HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere Sitzungen testen
+```
+
+- Versionen kommen aus derselben Zeile wie in der CI (`pip install homeassistant …` in
+  `.github/workflows/tests.yaml`) plus `pytest-xdist`. Ändert sich die Zeile, baut das
+  Skript automatisch eine neue Umgebung daneben; ein Neubau ist mit `flock` gesperrt.
+- Getestet wird immer der Code des Worktrees, in dem `scripts/test.sh` liegt
+  (`tests/test_worktree_isolation.py` prüft das). `.pytest_cache` bleibt je Worktree.
+- Die CI installiert die neuesten Versionen; lokal hinterher → `scripts/test-env.sh rebuild`.
+  Alte Umgebungen entfernt `scripts/test-env.sh prune`.
+- **Maßgeblich bleibt die GitHub-CI.** Der lokale Lauf ersetzt sie nicht.
+
 ## Lehren aus 1.49.x
 
 - Änderungen an Router-Aufrufen in `api.py` oder an unique_ids brauchen einen
