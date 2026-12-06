@@ -6,6 +6,17 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus Self-Healing C2-I (PR #143)
+
+- [ ] Hinweis für den Menschen im Freigabe-Dialog bzw. in der Vorabprüfung: Am Access Point
+      ohne Pool gilt `service_dependant_clients = 0` (Master-Entscheidung). Ein Client, der die
+      AP-Adresse fest als DNS eingetragen hat, ist dabei unsichtbar. Braucht einen neuen
+      Prüf-/Hinweiscode, Frontend-Text (`shTexts.ts`) und einen Bundle-Neubau mit neuem
+      `_PANEL_VERSION`; deshalb nicht in C2-I (docs/self-healing.md 18.9).
+- [ ] `enabled` für die procd-Ursache nur aus frischem `rc list` (heute bis 6 h alt,
+      Review P2-1) und Alter der DHCP-Konfiguration begrenzen (bis ~1 h, P2-2) – ohne neue
+      Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar.
+
 ### Offen aus 1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140)
 
 - [ ] **Nach dem Update auf 1.59.3 an der echten Instanz prüfen** (Checkliste im Release-PR):

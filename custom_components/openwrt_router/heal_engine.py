@@ -1370,12 +1370,17 @@ class MemoryFactsProvider:
             if service in OBSERVED_RESTART_SERVICES:
                 # C2-I, master's decision: derived where the data allows,
                 # else unknown (blocks); replaces the lease lower bound
-                risk = replace(
-                    risk,
-                    service_dependant_routers=_dns_dependant_routers(
-                        self.hass, rid, pf
-                    ),
-                )
+                routers = _dns_dependant_routers(self.hass, rid, pf)
+                risk = replace(risk, service_dependant_routers=routers)
+                if routers == 0 and risk.service_dependant_clients is None:
+                    # C2-I, master's decision (from the user's "Ja, auch ohne
+                    # Pool"): no active pool (config read), a fresh poll and
+                    # no other router hands out this router's address as
+                    # DNS - no client gets it from DHCP. The same strict
+                    # derivation as for the routers; else unknown (blocks).
+                    # Limit: a client with this address typed in as its DNS
+                    # is not visible (docs 18.9).
+                    risk = replace(risk, service_dependant_clients=0)
         facts = HealFacts(
             candidate_action=None if proposal is None else action_type,
             candidate_params=None if proposal is None else params,

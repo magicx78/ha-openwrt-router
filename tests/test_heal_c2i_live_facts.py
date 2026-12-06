@@ -130,6 +130,9 @@ class Live:
             self.ni.ingest(E2, copy.copy(data), self.now, host=GW_ADDR, interval=60.0)
         data.wan_status = dict(data.wan_status, wan_found=False, connected=False)
         data.lldp_neighbors = [{"management_ip": GW_ADDR, "local_interface": "lan1"}]
+        # an AP without a pool hands out no leases (review P1-2: the model
+        # must not keep the gateway's leases)
+        data.dhcp_leases = {}
         self.coordinator._dhcp_pools = []
         self.other.last_seen = data.last_seen
 
@@ -317,6 +320,8 @@ async def test_c2i_an_ap_gets_an_approvable_proposal(live: Live) -> None:
     assert inp.incident.source_families >= 1
     assert inp.incident.cause_outside_router is False
     assert inp.context.service_dependant_routers == 0
+    assert live.coordinator.data.dhcp_leases == {}  # a real AP: no leases
+    assert inp.context.service_dependant_clients == 0  # derived (master)
     assert inp.context.service_config_unapplied is None  # confirmed at approval
     assert verdict.decision.risk.missing == ()
     assert verdict.decision.score.total >= 60  # the threshold is unchanged
@@ -426,8 +431,12 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
     [record] = live.dns_records()
     _snap, inp, verdict = _verdict(live, record)
     assert inp.context.service_dependant_routers is None
+    assert inp.context.service_dependant_clients is None  # not derived either
     assert verdict.decision.outcome is hm.DecisionOutcome.INSUFFICIENT_EVIDENCE
-    assert verdict.decision.risk.missing == ("service_dependant_routers",)
+    assert set(verdict.decision.risk.missing) == {
+        "service_dependant_routers",
+        "service_dependant_clients",
+    }
 
 
 @pytest.mark.usefixtures("quiet_security")
@@ -825,3 +834,30 @@ async def test_c2i_a_switch_or_ignored_entry_is_no_neighbour(
     [record] = live.dns_records()
     _snap, inp, _v = _verdict(live, record)
     assert inp.context.service_dependant_routers == 0
+
+
+@pytest.mark.usefixtures("quiet_security")
+@pytest.mark.parametrize("case", ["own_config_unread", "stale_poll"])
+async def test_c2i_the_ap_clients_stay_unknown_without_the_proof(
+    live: Live, case: str
+) -> None:
+    """Master's decision, the other direction: without a read DHCP config of
+    the AP itself or with a stale own poll, ``service_dependant_clients``
+    (and the routers) stay unknown and block."""
+    live.as_ap()
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    if case == "own_config_unread":
+        live.coordinator._dhcp_config_known = False
+    else:
+        live.world.clock.now = live.now + 3600
+    [record] = live.dns_records()
+    _snap, inp, verdict = _verdict(live, record)
+    assert inp.context.service_dependant_clients is None
+    assert inp.context.service_dependant_routers is None
+    assert verdict.decision.outcome is not hm.DecisionOutcome.REQUIRES_APPROVAL
+    if case == "own_config_unread":
+        assert "service_dependant_clients" in verdict.decision.risk.missing
+    else:  # a stale poll: the playbook proposes nothing at all
+        assert verdict.decision.action_type == he.OBSERVE_ACTION

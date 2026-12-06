@@ -29,7 +29,8 @@
 > Router-Aufruf. Die DHCP-Pool-Sperre entfällt. Die Meldung des Routers „dnsmasq
 > eingeschaltet, läuft aber nicht“ gilt als bestätigte Ursache (Entscheidung des Nutzers), die
 > gespeicherte Konfiguration bestätigt der Mensch mit dem Pflicht-Häkchen, und „keine abhängigen
-> Router“ wird abgeleitet. **An einem Access Point entsteht so ein freigabefähiger Vorschlag**
+> Router“ und „keine abhängigen Clients“ werden abgeleitet. **An einem Access Point ohne Pool
+> entsteht so ein freigabefähiger Vorschlag**
 > (`requires_approval`); am Gateway mit DHCP-Pool bleibt er gesperrt. Ausführbar ist er erst,
 > wenn der Riegel offen ist (18.9).
 
@@ -4378,6 +4379,7 @@ und alle übrigen Regeln bleiben:
 |---|---|---|
 | Ursache | `PolicyDecider.decision_input` setzt Ursache und Status auf `confirmed`, wenn `_procd_cause` gilt: `service.restart` eines Dienstes aus `OBSERVED_RESTART_SERVICES`, der frische Poll sagt `enabled` und nicht `running` (`HealFacts.service_fault`), Wurzelvorfall, nicht nur zeitlich, Ursache auf dem Router, direkter Fakt zum Ziel, mindestens eine Quellfamilie. Nennt NI selbst eine Ursache, bleibt deren. Score dann 40 + 10 + 5 + 30 − 20 = 65 | Nutzer: „Ja“ auf die Frage, ob die Meldung des Routers als bestätigte Ursache gelten darf |
 | `service_config_unapplied` | Unbekannt zählt nicht als fehlend (`heal_policy.CONFIRMED_AT_APPROVAL`, nur für `service.restart`). Der Mensch muss beim Freigeben „Die gespeicherte Konfiguration ist die laufende“ ankreuzen; ohne Häkchen verweigert `async_approve` mit `config_not_acknowledged`. Ein belegtes „ja, unangewendet“ macht das Risiko weiter HIGH, die Vorabprüfung sperrt mit `saved_config_not_running` | Master |
+| `service_dependant_clients` | Nur wenn `service_dependant_routers` als 0 hergeleitet ist (dieselbe strenge Herleitung: frischer Poll, Pools sicher 0 bei gelesener DHCP-Konfiguration, kein anderer Router verteilt diese Adresse als DHCP-DNS-Option) und der Fakt aus den eigenen Leases nicht bekannt ist, gilt er als 0. Sonst bleibt er unbekannt und sperrt. **Grenze:** Ein Client mit dieser Adresse fest als DNS eingetragen ist unsichtbar; ein Hinweis im Freigabe-Dialog fehlt noch (TODO) | Master, auf Grundlage der Nutzer-Entscheidung „Ja, auch ohne Pool“ |
 | `service_dependant_routers` | `_dns_dependant_routers` leitet nur „0“ ab: frischer Poll mit `dhcp_pools_active` = 0, die eigene Adresse ist eine IP, und jeder andere Router-Eintrag hat einen frischen Poll (höchstens `DNS_DEPENDANTS_POLL_MAX_AGE_S` = 600 s) mit gelesener DHCP-Konfiguration, dessen Resolver (`wan_status.diag_facts.dns_servers`) und verteilte DNS-Server (`dhcp_dns_servers`) lesbar sind und diese Adresse nicht enthalten. Ein deaktivierter Router-Eintrag, ein Eintrag ohne Laufzeitdaten oder eine nicht lesbare Adresse macht den Fakt unbekannt. Übersprungen werden nur Switch-Einträge (kein Router) und in HA ignorierte Erkennungen (nicht verwaltet, wie jeder Router außerhalb von HA). Sonst bleibt der Fakt unbekannt und sperrt, auch wenn ein Router diesen nachweislich nutzt | Master |
 
 Die übrigen Kontext-Fakten kommen wie bisher aus dem Betrieb, `dependants` (Router hinter

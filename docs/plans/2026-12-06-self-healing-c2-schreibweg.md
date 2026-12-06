@@ -498,6 +498,14 @@ unten als Erweiterung umgesetzt (freigabefähig am AP). Aus dem ersten Review um
   Sonst bleibt er **unbekannt und sperrt**: am Gateway mit Pools immer, und auch dann, wenn ein
   anderer Router diesen Router als Resolver nutzt. Abgeleitet wird nur „keine Abhängigen“. Das
   ist gewollt.
+- **Master-Entscheidung `service_dependant_clients`** (nach dem Review, auf Grundlage der
+  Nutzer-Entscheidung „Ja, auch ohne Pool“): Ein AP ohne Pool hat keine Leases, der Fakt war
+  dort immer unbekannt und machte jeden AP-Vorschlag unmöglich (das Testmodell hatte dem AP die
+  Gateway-Leases gelassen). Er gilt jetzt als 0, wenn `service_dependant_routers` als 0
+  hergeleitet ist (frischer Poll, Pools sicher 0 bei gelesener DHCP-Konfiguration, kein Nachbar
+  verteilt die AP-Adresse als DHCP-DNS-Option) und die eigenen Leases nichts sagen. In jedem
+  anderen Fall unbekannt, sperrt. Grenze: Ein Client mit der AP-Adresse als fest eingetragenem
+  DNS ist unsichtbar; der Hinweis im Freigabe-Dialog ist TODO (Frontend-Umbau).
 - Nicht gelockert werden:
   - die Schwelle;
   - die Belegprüfungen;
@@ -533,7 +541,9 @@ unten als Erweiterung umgesetzt (freigabefähig am AP). Aus dem ersten Review um
     Vorschlag;
   - abgeschalteter dnsmasq sperrt;
   - Gateway mit aktivem Pool sperrt (`service_dependant_routers` unbekannt);
-  - ein anderer Router mit diesem AP als Resolver sperrt;
+  - ein anderer Router mit diesem AP als Resolver sperrt, ebenso ein deaktivierter
+    Router-Eintrag, ein veralteter Nachbar-Poll und eine ungelesene DHCP-Konfiguration;
+  - ohne gelesene eigene DHCP-Konfiguration bleiben die abhängigen Clients unbekannt;
   - belegte unangewendete Konfiguration sperrt;
   - fehlendes Häkchen sperrt die Freigabe (`config_not_acknowledged`).
 
