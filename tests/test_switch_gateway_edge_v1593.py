@@ -296,3 +296,33 @@ def test_cascade_of_two_derived_switches_keeps_the_upper_edge() -> None:
     # same result whatever order the switches come in
     kw["switches"].reverse()
     assert ts.build_switch_topology(case.nodes(), case.edges(), **kw) == result
+
+
+def test_tie_of_two_derived_switches_gives_neither_a_direct_edge() -> None:
+    """The upper switch has no devices of its own: which one is on top is unknown."""
+    kw = case.kwargs()
+    first = kw["switches"][0]
+    first["fdb"] = {
+        m: i for m, i in first["fdb"].items() if i == case.SWITCH_UPLINK
+    } | {DEV2[0]: 5, DEV2[1]: 5}
+    kw["switches"].append(_second_switch())
+    kw["gateway_fdb"] |= {DEV2[0]: "lan3", DEV2[1]: "lan3"}
+    result = ts.build_switch_topology(case.nodes(), case.edges(), **kw)
+    ids = by_id(result.edges)
+    assert GW_EDGE not in ids and f"{case.GW}--switch--{SID2}" not in ids
+    for sid in (case.SID, SID2):
+        hints = by_id(result.nodes)[sid]["attributes"]["hints"]
+        assert [(h["reason"], h["via"]) for h in hints] == [
+            ("gateway_not_direct", "switch")
+        ]
+
+
+def test_one_stale_shared_device_does_not_block() -> None:
+    """A single device a neighbour learned downstream is no cascade evidence."""
+    kw = case.kwargs()
+    other = _second_switch()
+    other["fdb"] |= {case.DEVICES[0]: 3}
+    kw["switches"].append(other)
+    kw["gateway_fdb"] |= {DEV2[0]: "lan2", DEV2[1]: "lan2"}
+    result = ts.build_switch_topology(case.nodes(), case.edges(), **kw)
+    assert by_id(result.edges)[GW_EDGE]["attributes"]["gateway_port"] == "lan3"

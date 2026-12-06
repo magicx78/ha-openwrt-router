@@ -1260,10 +1260,11 @@ def _derive_gateway_port(
     The derived port only says "behind that gateway port". It is no direct
     link when a router the switch learns at its uplink stands on the same
     gateway port, or when the switch hangs behind another switch: that one
-    learns this switch's own MACs on a non-uplink port, or covers a larger
-    share of this switch's devices than this switch covers of its own (the
-    upper switch of a cascade sees the lower one's devices, not the other
-    way round). ``others``: (down MACs, evidence) of every other switch with
+    learns this switch's own MACs on a non-uplink port, or shares at least
+    ``MIN_DERIVED_MACS`` devices and covers at least the share of this
+    switch's devices that this switch covers of its own (the upper switch of
+    a cascade sees the lower one's devices, not the other way round; a tie
+    leaves both without a direct edge). ``others``: (down MACs, evidence) of every other switch with
     a table. Then ``port`` stays None and ``via`` says why.
     """
     if down is None or meas is None:
@@ -1277,8 +1278,13 @@ def _derive_gateway_port(
     if port is None:
         return _Derived(None, count, names)
     for other_down, other_evidence in others:
-        mine = _cover(evidence, other_down)
-        if sw.macs & other_down or (mine > 0 and mine > _cover(other_evidence, down)):
+        shared = len(evidence & other_down)
+        # equal shares (an upper switch without devices of its own) cannot
+        # tell which one is on top: neither gets a direct edge
+        if sw.macs & other_down or (
+            shared >= MIN_DERIVED_MACS
+            and _cover(evidence, other_down) >= _cover(other_evidence, down)
+        ):
             return _Derived(None, count, names, via="switch")
     for rid in sorted(meas.at_uplink):
         if any(m in fdb and _same_port(fdb[m], port) for m in router_macs.get(rid, ())):
