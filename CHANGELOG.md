@@ -38,7 +38,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Fingerabdruck der Aktion, die laufen würde. Ohne Faktenquelle lautet das Urteil `unknown`;
   scheitert das Sammeln, gelten die Fakten als unbekannt und sperren – nie stillschweigend
   `clear`. Der Self-Healing-Tab zeigt den Block
-  noch nicht an.
+  noch nicht an. Die Gründe `no_facts_source`, `source_error` und `facts_failed` haben im
+  Tab bereits deutsche Texte.
 
 ### Changed
 
@@ -67,11 +68,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Hinweise
 
-- Bundle neu gebaut, `_PANEL_VERSION` `20261206-routercard1`. Keine neuen ubus- oder
+- Bundle neu gebaut, `_PANEL_VERSION` `20261206-shtexts1`. Keine neuen ubus- oder
   SSH-Aufrufe im Poll.
-- Bekannte Lücke: Die Codes `source_error` und `no_facts_source` aus dem neuen
-  `preflight`-Block haben im Self-Healing-Tab noch keinen deutschen Text (zwei rote
-  Frontend-Tests); sichtbar wird das erst, wenn der Tab den Block anzeigt.
+- Entwicklung: Die GitHub-CI hat den neuen Job `frontend` (`npm ci`, `tsc`, `npm test`); er
+  ist noch kein Gate für das Release. Der Abgleich-Test der Self-Healing-Texte liest jetzt
+  auch die `PREFLIGHT_*`-Codes des Backends.
 - **Nicht geprüft:** an der echten HA-Instanz (Speicher-Migration, Registry), mit Touch auf
   einem echten Handy und in der Companion-App, an echten Routern. Geprüft mit Tests und im
   Vite-Dev-Server mit Seed-Daten bei 375, 430, 976 und 1280 px.

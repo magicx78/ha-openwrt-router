@@ -22,10 +22,10 @@
   `concurrent_repair`, `in_maintenance` und `breaker_open` muss der strengste Wert aus Engine
   und Quelle gelten (heute gewinnt die Engine). Dazu P3-2 (unbekannter Laufzustand ≠ „läuft
   nicht“) und P3-3 (`clear` heißt nicht „würde ausgeführt“, Anzeige in C2-G).
-- **Offen aus dem Release-Check 1.59.0:** Die Frontend-Tests `shLogic.test.mjs` sind auf
-  `main` rot (2 von 665): Die Codes `source_error` und `no_facts_source` aus C2-C haben keinen
-  deutschen Text in `REASON_TEXT`. Der Tab zeigt den Block `preflight` noch nicht an; mit C2-G
-  nachziehen, spätestens dort.
+- **Aus dem Release-Check 1.59.0:** Die Gründe `no_facts_source`, `source_error` und
+  `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
+  `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
+  sobald der Tab den Block `preflight` anzeigt.
 - **Blocker:** keiner mehr. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
   der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
 - **Nächster Schritt:** C2-F und C2-D1 (Executor; vorher P2-2 klären).

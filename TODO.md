@@ -16,8 +16,12 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **Router-Karte: RAM-Verlauf im Backend** (heute nur aus `cpuHistoryBackend.mem`, fehlt
   sonst).
 - [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
-- [ ] **Self-Healing-Tab: deutsche Texte für `source_error` und `no_facts_source`** (aus C2-C;
-  `shLogic.test.mjs` ist deshalb auf `main` rot, 2 von 665 Frontend-Tests). Spätestens mit C2-G.
+- [ ] **Self-Healing-Tab: Texte für die Check- und Grund-Codes aus `heal_preflight.py`**
+  (rund 100 Codes ohne deutschen Text). Gehört in das Paket, das den Block `preflight` im Tab
+  sichtbar macht (C2-G). Die drei Gründe `no_facts_source`, `source_error`, `facts_failed`
+  sind seit 1.59.0 (#128) übersetzt.
+- [ ] **CI-Job `frontend` zum Release-Gate machen** (`release.yaml` wartet heute nur auf
+  tests und hassfest).
 
 ### Offen aus 1.58.2 (WLAN-Schalter #120, Panel #121)
 

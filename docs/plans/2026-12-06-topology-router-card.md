@@ -4,7 +4,7 @@
 
 - **Stand:** 2026-12-06 · **Phase:** abgeschlossen, gemergt (#126), Release 1.59.0
 - **Branch/PR:** `feature/topology-router-card` (#126) · Basis: v1.58.2
-- **Erledigt:** P1, P2, P3, P4 (Bundle `20261206-routercard1`, npm test 665 im PR, Browser 375/430/976/1280)
+- **Erledigt:** P1, P2, P3, P4 (Bundle `20261206-routercard1`, seit #128 `20261206-shtexts1`; npm test 665 im PR, Browser 375/430/976/1280)
 - **Blocker:** —
 - **Offen (später, `TODO.md`):** Verkehr je Port als Rate aus dem Backend, RAM-Verlauf im
   Backend, Positionen pro Installation statt pro Browser
