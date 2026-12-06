@@ -4,6 +4,52 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.58.2] - 2026-12-06
+
+### Fixed
+
+- **WLAN-Schalter: Mesh- und Uplink-Schnittstellen sahen aus wie normale WLANs.** Eine
+  802.11s-Sektion ohne SSID (z. B. `mesh_laden`, UCI `mode mesh`) bekam einen Schalter mit
+  dem Namen „ (2.4 GHz)“; der Modus wurde nie ausgewertet. Mesh-, Uplink- (STA), Ad-hoc- und
+  Monitor-Schnittstellen heißen jetzt „Mesh <Mesh-ID> (Band)“ bzw. „Uplink <SSID> (Band)“,
+  stehen unter **Konfiguration** (Entitätskategorie `config`), zeigen das Attribut `mode`
+  (bei Mesh auch `mesh_id`) und werden nie vom Master-Router mitgeschaltet oder angeboten.
+  - **Für Nutzer:** Name und Kategorie dieser Schalter ändern sich; Entitäts-ID und
+    `unique_id` bleiben gleich, Automationen laufen weiter. Die neue Kategorie greift nach
+    dem Neuladen der Integration bzw. dem HA-Neustart. Ein selbst vergebener Name bleibt.
+  - Mesh-ID und Modus kommen aus denselben Antworten wie bisher (`uci get wireless`,
+    `network.wireless status`, auf dem SSH-Weg `uci show`): **keine neuen ubus- oder
+    SSH-Aufrufe.**
+- **WLAN-Schalter: Client-Liste nur nach SSID.** Zwei Funkmodule mit gleicher SSID
+  (z. B. `lan_5g` und `lan_5g_hi`, oder 2,4 und 5 GHz mit gleichem Namen) zeigten dieselben
+  Clients. Jetzt gilt: bekannte Kernel-Schnittstelle → genau deren Clients; sonst SSID plus
+  Band der Client-Schnittstelle aus demselben Poll.
+  - **Für Nutzer:** Teilen sich zwei eingeschaltete Schnittstellen desselben Bands eine SSID
+    und ist keine Kernel-Schnittstelle bekannt (UCI-Weg), zeigt der Schalter vorerst **keine
+    Client-Liste** (`clients: []`) und `connected_clients` ist **leer (`None`)** statt einer
+    doppelt gezählten Zahl. Vorlagen mit Zahlenvergleich auf `connected_clients` sollten
+    `None` abfangen. Mesh- und Uplink-Schalter haben keine eigenen Clients.
+- **Panel: am Handy und in schmalen Panels war nicht alles erreichbar.**
+  - Die Statusleiste bricht um, statt Suche, Overlay-Schalter, Gruppierung und „Ansicht
+    anpassen“ abzuschneiden (am Handy drei kompakte Zeilen; passt sie, bleibt sie eine
+    48-px-Zeile). Die Heatmap-Legende hängt jetzt darunter und folgt dem Safe-Area-Rand.
+  - Die Verkabelungstabelle scrollt innerhalb der Karte seitlich; alle Spalten sind
+    erreichbar und bleiben ausgerichtet.
+  - Geräteansicht am Handy: Zeilen brechen um, kein seitliches Scrollen mehr. Die untere
+    Tab-Leiste fasst zehn (auch elf) Einträge ab 360 px.
+  - Detailblatt: „Online“ bricht nicht mehr buchstabenweise um (auch am Desktop); fehlende
+    Werte wie die Uptime zeigen „—“.
+  - „1 Problem“ statt „1 Probleme“; in der Router-Ansicht des Configuration Managers nur
+    noch ein „Aktualisieren“.
+- **Zeitreise:** Einträge der Selbstheilung (`core_audit.self_healing.*`) haben deutsche
+  Titel statt „Code core_audit.self_healing…“.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261206-mobilefix1`. Entwicklung: `?diagnosemock`
+  im Vite-Dev-Server zeigt den Diagnose-Tab (nur Dev).
+- **Nicht geprüft:** an echten Routern (Name, Kategorie und Client-Listen der Schalter zu
+  `mesh_laden` und `lan_5g`/`lan_5g_hi`), auf einem echten Handy und in der Companion-App,
+  an der echten HA-Instanz (Übernahme der Kategorie in die bestehende Registry). Geprüft mit
+  Tests und im Vite-Dev-Server mit Mock-Daten bei 375, 430, 976 und 1280 px.
+
 ## [1.58.1] - 2026-12-05
 
 ### Fixed

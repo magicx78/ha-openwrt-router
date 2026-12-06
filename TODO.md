@@ -6,6 +6,27 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.58.2 (WLAN-Schalter #120, Panel #121)
+
+- [ ] **Nach dem Update auf 1.58.2 an der echten Instanz prüfen** (Checkliste im Release-PR):
+  Registry ohne Doppelte/unavailable, Name und Kategorie der Schalter zu `mesh_laden`,
+  Client-Listen auf ap5, Panel am Handy und in der Companion-App.
+- [ ] **Frage: Ausschalten von Mesh/Uplink sperren?** Ein Mesh- oder Uplink-Schalter kann
+  heute ausgeschaltet werden und trennt dann den Router bzw. AP vom Netz.
+- [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
+  desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
+  vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
+- [ ] **Frage: `connected_clients` `None` beibehalten?** Seit 1.58.2 kann das Attribut leer
+  sein, wenn die Zuordnung nicht belegbar ist; Alternative wäre ein eigenes Status-Attribut.
+- [ ] **Security Center: rohe Indizien** wie „login_failures=9 connected_after=False“
+  (Python-Bool) lesbar darstellen (`SecurityIncident.tsx`, `security_rules.py`).
+- [ ] **Security Center: Router als gekürzte ID** („rtr_b5a02d…“) statt mit Namen
+  (`shortId` in `securityLogic.ts`).
+- [ ] **Suche markiert keine Knoten**, sie filtert nur aufgeklappte Client-Listen; der
+  Kartenzähler bleibt gleich (`TopologyView.tsx`).
+- [ ] **Mock-Daten:** aPclient1 zeigt auf der Karte „4 Clients“, im Detail „Clients (6)“
+  (fest verdrahtet in `mockData.ts`, nur Dev).
+
 ### Automatische Erkennung (Plan `docs/plans/2026-12-01-discovery.md`, 1.56.0)
 
 - [x] Weg 1: Manifest-Matcher DHCP/Zeroconf, anonyme ubus-Probe, Bestätigungsschritt.

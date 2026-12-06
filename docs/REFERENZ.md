@@ -477,8 +477,8 @@ nothing is written. Full guide (German): [docs/security-center.md](security-cent
 - **Status**: `ok` / `error` / `unknown` per configured DDNS service
 
 ### WiFi & Clients
-- **WiFi Switches**: Toggle per SSID with correct SSID + Band label (`OpenWrt (2.4 GHz)`, `Guest (5 GHz)`, …)
-- **WiFi Switch Client List**: Each switch exposes a `clients` attribute with all connected clients (name, MAC, IP, signal, online time, DHCP expiry)
+- **WiFi Switches**: Toggle per SSID with correct SSID + Band label (`OpenWrt (2.4 GHz)`, `Guest (5 GHz)`, …). Since 1.58.2 non-AP interfaces (mesh, STA uplink, ad-hoc, monitor) keep their switch and unique_id but are named `Mesh <mesh_id> (Band)` / `Uplink <ssid> (Band)`, sit in the configuration category, expose `mode` (mesh: also `mesh_id`) and are never switched by the master router
+- **WiFi Switch Client List**: Each switch exposes a `clients` attribute with all connected clients (name, MAC, IP, signal, online time, DHCP expiry) and `connected_clients`. Clients are matched per kernel interface, otherwise by SSID + band (1.58.2). If two enabled interfaces of the same band share an SSID and no kernel interface is known, the list stays empty and `connected_clients` is `None`
 - **AP Interface Sensors**: Per-radio channel, frequency, TX power, HT mode, HW mode, client count
 - **Device Tracker**: Track WiFi clients by MAC — `home` / `not_home` with IP, hostname, signal, `connected_since`
 
@@ -599,7 +599,7 @@ service rpcd restart
 | `binary_sensor.{name}_sticky_wi_fi_clients` | Diagnostic: clients stay on this router although another one is better — with usteer: heard >= 8 dB stronger elsewhere for 10 min; without: <= -75 dBm for 10 min and another router offers the band. Attributes `method`, `clients` |
 
 ### Switches
-- **WiFi Switches**: one per SSID — `switch.{ssid}_2_4_ghz`, `switch.{ssid}_5_ghz`, `switch.{ssid}_6_ghz`
+- **WiFi Switches**: one per SSID — `switch.{ssid}_2_4_ghz`, `switch.{ssid}_5_ghz`, `switch.{ssid}_6_ghz`; mesh/uplink interfaces as `Mesh …`/`Uplink …` in the configuration category (entity IDs unchanged)
 - **Service Switches**: `switch.service_{name}` for dnsmasq, dropbear, firewall, network, uhttpd, wpad
 
 ### Buttons
