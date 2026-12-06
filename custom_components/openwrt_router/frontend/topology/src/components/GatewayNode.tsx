@@ -7,6 +7,7 @@ import { PortStrip } from './PortStrip';
 import { PortDeviceStrip } from './PortDeviceStrip';
 import { useStatusFlash } from '../useStatusFlash';
 import { vlanColor } from '../utils/vlanColor';
+import { valueOrDash } from '../utils/format';
 import { CudyWr3000Face } from '../devices/CudyWr3000Face';
 import { historySeries, isCudyWr3000 } from '../devices/deviceModel';
 
@@ -161,7 +162,7 @@ export function GatewayNode({ gateway, selected, dimmed, onSelect, onHover, onCo
             <span>WAN</span><span>{gateway.wanIp || '—'}</span>
           </div>
           <div className="gateway-card__row">
-            <span>Uptime</span><span>{gateway.uptime}</span>
+            <span>Uptime</span><span>{valueOrDash(gateway.uptime)}</span>
           </div>
         </div>
 

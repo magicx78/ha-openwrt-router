@@ -413,10 +413,14 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
         {overview && overview.pendingApprovals > 0 && (
           <Badge tone="warn">{overview.pendingApprovals} offene Freigabe{overview.pendingApprovals === 1 ? '' : 'n'}</Badge>
         )}
-        <button type="button" className="diag-btn cfg-btn cfg-header__refresh" disabled={loading}
-          onClick={() => { setLoading(true); void load(); }}>
-          Aktualisieren
-        </button>
+        {/* The router detail has its own "Aktualisieren" (detail and list);
+            a second one here showed two buttons on top of each other. */}
+        {!(overview && summary) && (
+          <button type="button" className="diag-btn cfg-btn cfg-header__refresh" disabled={loading}
+            onClick={() => { setLoading(true); void load(); }}>
+            Aktualisieren
+          </button>
+        )}
       </div>
 
       {(readOnly || conflict) && (

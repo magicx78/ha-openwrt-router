@@ -325,10 +325,14 @@ if (rootEl) {
       installSelfHealingMock(() => m.mockHass(scenario), m.createMockShApi(scenario));
     });
   }
+  // DEV ONLY — ?diagnosemock shows the Diagnose tab (ten tabs with the mock
+  // Enterprise tab, as in a real instance with network intelligence). There
+  // is no backend: the tab itself shows its load error.
+  const devIntel = import.meta.env.DEV && devParams.has('diagnosemock') ? createIntelApi(() => null) : undefined;
   const devRoot = createRoot(devContainer);
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <TopologyView data={data} />
+      <TopologyView data={data} intel={devIntel} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);

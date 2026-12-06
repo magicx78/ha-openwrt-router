@@ -537,6 +537,40 @@ export function TopologyView({ data, intel }: Props) {
           onGroupByChange={setGroupBy}
         />
 
+        {/* Heatmap legend: hangs from a zero-height anchor right below the
+            status bar, so it never covers the bar when that wraps to
+            several lines (was position: fixed at top: 52px). */}
+        <div className="heatmap-legend-anchor">
+          {heatmapMode && activeTab === 'topology' && (
+            <div className="heatmap-legend">
+              <div className="heatmap-legend__title">WLAN Signal</div>
+              <div className="heatmap-legend__rows">
+                <div className="heatmap-legend__row" data-heatmap="excellent">
+                  <span className="heatmap-legend__swatch" />
+                  <span className="heatmap-legend__label">Ausgezeichnet</span>
+                  <span className="heatmap-legend__dbm">≥ −65 dBm</span>
+                </div>
+                <div className="heatmap-legend__row" data-heatmap="good">
+                  <span className="heatmap-legend__swatch" />
+                  <span className="heatmap-legend__label">Gut</span>
+                  <span className="heatmap-legend__dbm">≥ −75 dBm</span>
+                </div>
+                <div className="heatmap-legend__row" data-heatmap="fair">
+                  <span className="heatmap-legend__swatch" />
+                  <span className="heatmap-legend__label">Schwach</span>
+                  <span className="heatmap-legend__dbm">≥ −80 dBm</span>
+                </div>
+                <div className="heatmap-legend__row" data-heatmap="poor">
+                  <span className="heatmap-legend__swatch" />
+                  <span className="heatmap-legend__label">Kritisch</span>
+                  <span className="heatmap-legend__dbm">&lt; −80 dBm</span>
+                </div>
+              </div>
+              <div className="heatmap-legend__hint">Ø-Signal der verbundenen Clients</div>
+            </div>
+          )}
+        </div>
+
         {/* ── Non-topology views ───────────────────────────────── */}
         {activeTab === 'devices' && (
           <DevicesView
@@ -827,36 +861,6 @@ export function TopologyView({ data, intel }: Props) {
           </div>
         );
       })()}
-
-      {/* Heatmap Legend — floating panel when heatmapMode is active */}
-      {heatmapMode && activeTab === 'topology' && (
-        <div className="heatmap-legend">
-          <div className="heatmap-legend__title">WLAN Signal</div>
-          <div className="heatmap-legend__rows">
-            <div className="heatmap-legend__row" data-heatmap="excellent">
-              <span className="heatmap-legend__swatch" />
-              <span className="heatmap-legend__label">Ausgezeichnet</span>
-              <span className="heatmap-legend__dbm">≥ −65 dBm</span>
-            </div>
-            <div className="heatmap-legend__row" data-heatmap="good">
-              <span className="heatmap-legend__swatch" />
-              <span className="heatmap-legend__label">Gut</span>
-              <span className="heatmap-legend__dbm">≥ −75 dBm</span>
-            </div>
-            <div className="heatmap-legend__row" data-heatmap="fair">
-              <span className="heatmap-legend__swatch" />
-              <span className="heatmap-legend__label">Schwach</span>
-              <span className="heatmap-legend__dbm">≥ −80 dBm</span>
-            </div>
-            <div className="heatmap-legend__row" data-heatmap="poor">
-              <span className="heatmap-legend__swatch" />
-              <span className="heatmap-legend__label">Kritisch</span>
-              <span className="heatmap-legend__dbm">&lt; −80 dBm</span>
-            </div>
-          </div>
-          <div className="heatmap-legend__hint">Ø-Signal der verbundenen Clients</div>
-        </div>
-      )}
 
       {/* Node hover tooltip — appears beside the hovered gateway / AP card */}
       {hoveredNodeId && !dragging && (() => {

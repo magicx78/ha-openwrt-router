@@ -2,6 +2,7 @@ import React from 'react';
 import { FilterType } from '../types';
 import { GroupBy } from '../TopologyView';
 import { IconSearch, IconFitView, IconTraffic, IconVlan } from './Icons';
+import { countLabel } from '../utils/format';
 
 // Simple heatmap icon (signal waves)
 function IconHeatmap({ size = 15 }: { size?: number }) {
@@ -74,7 +75,7 @@ export function StatusBar({
 }: Props) {
   const allOnline = onlineNodes === totalNodes;
   const healthClass = warningCount === 0 ? 'health-ok' : warningCount <= 2 ? 'health-warn' : 'health-crit';
-  const healthLabel = warningCount === 0 ? 'OK' : `${warningCount} Probleme`;
+  const healthLabel = warningCount === 0 ? 'OK' : countLabel(warningCount, 'Problem', 'Probleme');
 
   return (
     <div className="status-bar">
