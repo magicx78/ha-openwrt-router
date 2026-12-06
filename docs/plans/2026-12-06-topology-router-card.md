@@ -2,11 +2,14 @@
 
 ## Status
 
-- **Stand:** 2026-12-06 · **Phase:** Review/PR
-- **Branch/PR:** `feature/topology-router-card` · Basis: v1.58.2
-- **Erledigt:** P1, P2, P3, P4 (Bundle `20261206-routercard1`, npm test 660/660, Browser 375/430/976/1280)
+- **Stand:** 2026-12-06 · **Phase:** abgeschlossen, gemergt (#126), Release 1.59.0
+- **Branch/PR:** `feature/topology-router-card` (#126) · Basis: v1.58.2
+- **Erledigt:** P1, P2, P3, P4 (Bundle `20261206-routercard1`, seit #128 `20261206-shtexts1`; npm test 665 im PR, Browser 375/430/976/1280)
 - **Blocker:** —
-- **Nächster Schritt:** Review des Nutzers, Merge nur nach Freigabe
+- **Offen (später, `TODO.md`):** Verkehr je Port als Rate aus dem Backend, RAM-Verlauf im
+  Backend, Positionen pro Installation statt pro Browser
+- **Nächster Schritt:** nach dem Update an der echten Instanz und am Handy prüfen (Checkliste
+  im Release-PR 1.59.0)
 
 Freigabe: Nutzerentscheid vom 2026-12-06 (über den Master zitiert): „A mit Kabel aus B   Das
 Bild Gateway soll dann auch für die anderen router gelten und bitte auch das gleiche bild und

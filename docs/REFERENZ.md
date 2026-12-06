@@ -43,17 +43,36 @@ The panel and its snapshot API contain DHCP leases, ARP/switch tables, the WAN I
 | **Diagnose** | Network Intelligence: overview, incidents, timeline, Wi-Fi, infrastructure, settings — see [Network Intelligence](#network-intelligence) |
 | **Settings** | HA links, polling interval, GitHub link, about |
 
+### Router card (since 1.59.0)
+
+The gateway and every access point use the same card: header with status pill, LAN | WAN |
+Uptime, CPU and RAM with history, VLAN pills, one tile per port (link, speed, VLAN; click for
+the port details) and a drawn back panel with RJ45 jacks (link LED, activity LED that only
+blinks when bytes flowed between two polls), POWER and RESET. A missing value shows "—"; on
+access points WAN and Uptime are "—" because the snapshot does not carry them, and the RAM
+history needs `cpuHistoryBackend.mem`. Up to 5 tiles per row (2 on phones ≤ 480 px). The
+managed-switch card is unchanged. No longer on the card: SSID badge, signal bar, uplink and
+health badge, the old port strip and the Cudy front.
+
+Cables run as curves from the jack of the port (also from a switch port) and end at the card
+edge when no port is known. Tap or click a cable to highlight it with its jacks; Esc or a tap
+on empty space clears it. Routers can be dragged by their header (mouse, finger, arrow keys);
+the layout is stored **in this browser only**, and "Anordnung zurücksetzen" appears once a
+card was moved. A status-bar toggle stops all animation; `prefers-reduced-motion` always wins.
+
 ### Topology interactions
 
 | Action | Result |
 |--------|--------|
+| **Drag** router header / arrow keys | Move the router card; cables follow; layout kept in this browser |
+| **Click** cable | Highlight the cable and its two jacks; Esc or a click on empty space clears it |
 | **Click** node | Select — dim others, open Inspector panel on the right |
 | **Double-click** node | Zoom to 2× centered on node; double-click again to reset |
 | **Right-click** node | Context menu: Focus, Zoom, Clients, VLAN-Overlay, Alerts |
 | **Hover** node | Quick-info tooltip — IP, uptime, CPU/RAM, firmware, SSIDs, VLANs |
 | **Hover** edge | Link type, signal strength, WAN traffic |
-| **Hover** port chip | Link speed, VLANs, and the devices mapped to that port (with confidence) |
-| **Click** port chip / port device dot | Port detail panel — devices with name, MAC, clickable `http://<ip>` link, mapping source + confidence |
+| **Hover** port tile | Link speed, VLANs, and the devices mapped to that port (with confidence) |
+| **Click** port tile / port device dot | Port detail panel — devices with name, MAC, clickable `http://<ip>` link, mapping source + confidence |
 | **Click** AP client count | Inline client list with signal bars and band |
 | **Minimap** (bottom-right) | Click to pan canvas; shows all nodes as coloured dots |
 

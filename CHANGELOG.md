@@ -4,6 +4,79 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.0] - 2026-12-06
+
+### Added
+
+- **Topologie: eine Router-Karte für alle Router.** Gateway und jeder Access Point nutzen
+  dieselbe Karte: Kopf mit Status, LAN | WAN | Uptime, CPU und RAM mit Verlauf, VLAN-Pillen,
+  eine Kachel je Port (Link, Speed, VLAN; antippen öffnet die Port-Details) und eine
+  gezeichnete Rückseite mit RJ45-Buchsen (Link-LED, Aktivitäts-LED), POWER und RESET.
+  - Die Aktivitäts-LED blinkt nur, wenn zwischen zwei Abfragen Bytes geflossen sind.
+  - Ein fehlender Wert erscheint als „—“. **Bei Access Points stehen WAN und Uptime immer
+    als „—“**, weil der Snapshot diese Werte für APs nicht liefert; der RAM-Verlauf fehlt,
+    wenn das Backend keinen liefert. Ports ohne Daten fehlen, Ports ohne Link bleiben dunkel.
+  - Höchstens 5 Port-Kacheln je Zeile, am Handy (≤ 480 px) 2; die Karte wird mit der
+    Portzahl breiter.
+  - **Weggefallen** sind auf der Karte: SSID-Badge, Signalbalken, Uplink- und Health-Badge,
+    die alte Port-Leiste und die Cudy-Front. Details bleiben über Port-Kachel, Kontextmenü,
+    Detailansicht und Diagnose erreichbar.
+  - Die Karte des Managed Switch bleibt unverändert.
+- **Kabel von Buchse zu Buchse.** Verbindungen laufen als Kurven mit Leuchtspur von der
+  Buchse des Ports, auch vom Switch-Port aus; ohne bekannten Port enden sie wie bisher an der
+  Karte. Antippen hebt ein Kabel samt seinen Buchsen hervor, Esc oder ein Tipp ins Leere hebt
+  das wieder auf.
+- **Router verschieben.** Router lassen sich am Kopf ziehen (Maus, Finger, Pfeiltasten), die
+  Kabel folgen. **Die Anordnung wird nur im jeweiligen Browser gespeichert** (nicht in Home
+  Assistant, nicht für andere Geräte). „Anordnung zurücksetzen“ erscheint, sobald eine Karte
+  verschoben wurde.
+- **Bewegung abschaltbar.** Ein Schalter in der Statusleiste stoppt alle Animationen;
+  `prefers-reduced-motion` wird beachtet.
+- **Self-Healing: echte Sperrgründe.** Die Engine liest ihre Fakten jetzt aus dem Speicher
+  (Vorabprüfungen, Configuration Manager, Playbooks). Die Route `plans` hat den neuen Block
+  `preflight` mit Urteil (`clear`/`blocked`/`unknown`), sperrenden Prüfungen, Prüfliste und
+  Fingerabdruck der Aktion, die laufen würde. Ohne Faktenquelle lautet das Urteil `unknown`;
+  scheitert das Sammeln, gelten die Fakten als unbekannt und sperren – nie stillschweigend
+  `clear`. Der Self-Healing-Tab zeigt den Block
+  noch nicht an. Die Gründe `no_facts_source`, `source_error` und `facts_failed` haben im
+  Tab bereits deutsche Texte.
+
+### Changed
+
+- **Self-Healing bleibt beim Beobachten: Es wird nichts an einem Router geändert.** Kein
+  Router-Aufruf durch Self-Healing, keine Reparatur, keine Freigabe, keine neue Entität und
+  keine neue unique_id.
+- **Self-Healing: neues Speicherformat 1.3** (`openwrt_router.self_healing`, Minor 2 → 3).
+  Die Migration läuft beim ersten Start automatisch, alte Datensätze laden ohne Verlust. Neu
+  ist der Abschnitt `extensions` (Prüfdaten je Aktion, Zähler verdrängter Einträge, der jetzt
+  einen Neustart übersteht). Vorbereitet, aber noch ohne Aufrufer: Endzustand und Eskalation
+  gemeinsam in einem Schreibvorgang mit Rücklesen.
+  - **Downgrade:** Eine Rückkehr auf 1.58.x lädt alle Datensätze weiter (geprüft gegen den
+    Code von 1.58.1); der Abschnitt `extensions` wird dabei ignoriert und beim nächsten
+    Schreiben verworfen. Nach einem erneuten Update steht der Zähler verdrängter Einträge
+    wieder bei 0. Da Self-Healing noch nichts ausführt, enthält dieser Abschnitt heute keine
+    Prüfdaten.
+- Intern (Self-Healing C2-A): typisierter Router-Aufruf `restart_service_typed` (nur
+  `dnsmasq`/`odhcpd`, genau ein Aufruf, Ergebnis ok/rejected/inconclusive) und lesende
+  Rechteprüfung `async_session_access` in `api.py`. **Noch ohne Aufrufer**; keine Änderung an
+  Poll, Entitäten oder rpcd-ACL (kein ACL-Deploy nötig).
+
+### Fixed
+
+- **Topologie: Kabel ließen sich mit der Maus nicht erreichen.** Die Kartenebene lag über
+  ihnen, deshalb erschien der Hover-Tooltip der Kabel nie.
+
+### Hinweise
+
+- Bundle neu gebaut, `_PANEL_VERSION` `20261206-shtexts1`. Keine neuen ubus- oder
+  SSH-Aufrufe im Poll.
+- Entwicklung: Die GitHub-CI hat den neuen Job `frontend` (`npm ci`, `tsc`, `npm test`); er
+  ist noch kein Gate für das Release. Der Abgleich-Test der Self-Healing-Texte liest jetzt
+  auch die `PREFLIGHT_*`-Codes des Backends.
+- **Nicht geprüft:** an der echten HA-Instanz (Speicher-Migration, Registry), mit Touch auf
+  einem echten Handy und in der Companion-App, an echten Routern. Geprüft mit Tests und im
+  Vite-Dev-Server mit Seed-Daten bei 375, 430, 976 und 1280 px.
+
 ## [1.58.2] - 2026-12-06
 
 ### Fixed

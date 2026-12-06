@@ -1,4 +1,4 @@
-# Self-Healing (Phase 7, Stand 1.53.0: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1 und L2 gebaut; Schreibweg C2 ab 1.54.0)
+# Self-Healing (Phase 7, Stand 1.59.0: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1, L2 und aus dem Schreibweg C2-A, C2-B, C2-C gebaut; Ausführung folgt mit C2-D1/D2)
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
      Release 1.53.0 (2026-11-30): alle Pakete von 1.53.0 sind auf main gemergt (B, C1, D, E,
@@ -21,6 +21,13 @@
      als Fakt der Engine, seit Paket I (Branch feature/self-healing-i, 2026-11-30)
      heal_escalation.py (Schutzschalter, Flotten-Pause, Eskalation aus den Datensätzen; die
      Engine liest es nur).
+     Release 1.59.0 (2026-12-06) bringt aus dem Plan docs/plans/2026-12-06-self-healing-c2-schreibweg.md
+     die Pakete C2-A (api.restart_service_typed und async_session_access, noch ohne Aufrufer),
+     C2-B (heal_store Minor 3 mit Abschnitt `extensions`, Downgrade-Verhalten im Docstring
+     von heal_store) und C2-C (MemoryFactsProvider in heal_engine liest Vorabprüfungen,
+     Configuration Manager und Playbooks aus dem Speicher; `plans` hat den Block `preflight`).
+     Weiter nur Observe: kein Router-Aufruf, nichts wird ausgeführt. Die Abschnitte unten sind
+     für C2 noch nicht im Einzelnen nachgezogen; maßgeblich ist der C2-Plan.
      Aussagen zu B, C1, D, E, F, X, G, H, K2 und K1 sind am Code gelesen und mit tests/test_heal_*_v1530.py geprüft
      (FakeDisks, ein Test schreibt eine echte Datei mit HAs Store; die C1-Tests mit dem echten
      Network-Intelligence-Motor der P6-Tests und dem echten api/Coordinator aus
@@ -631,8 +638,11 @@ ANALYZED → PROPOSED und das Schließen aus; alles ab PREFLIGHT fehlt noch (C2,
 
 ## 5. Speicher, Neustart, Grenzen, Versionen
 
-Code: `heal_store.SelfHealingStore`. Store `openwrt_router.self_healing`, Version 1.2 (Minor 2
-seit Paket D: Versuchsdatensätze tragen zusätzlich `recent`, Abschnitt 10.2), über
+Code: `heal_store.SelfHealingStore`. Store `openwrt_router.self_healing`, Version 1.3 (Minor 2
+seit Paket D: Versuchsdatensätze tragen zusätzlich `recent`, Abschnitt 10.2; Minor 3 seit C2-B,
+Release 1.59.0: Abschnitt `extensions` mit dem Teil `verify` je Datensatz und dem
+Verdrängungszähler `evicted_terminal`; ein älterer Stand lädt die Datensätze ohne diesen
+Abschnitt und verwirft ihn beim nächsten Schreiben), über
 `core_store.create_store` (private Datei, atomares Schreiben, Migrationsfunktion ab dem ersten
 Tag). Inhalt:
 
@@ -962,7 +972,7 @@ Core-Speichern.
 
 **Stand heute:** gebaut und getestet. Seit Paket C1 lädt die Engine den Speicher beim Start; die
 Datei entsteht mit dem ersten Datensatz (Abschnitt 1). Paket D hat Minor 2 hinzugefügt
-(`recent`, Abschnitt 10.2).
+(`recent`, Abschnitt 10.2), C2-B Minor 3 (`extensions`, Release 1.59.0).
 
 ## 6. Die eine Sicherheitskette
 

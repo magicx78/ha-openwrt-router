@@ -5,18 +5,30 @@
 
 ## Status
 
-- **Stand:** 2026-12-06 · **Phase:** freigegeben (Nutzer, 2026-12-06), in Umsetzung
+- **Stand:** 2026-12-06 · **Phase:** freigegeben (Nutzer, 2026-12-06), in Umsetzung · Welle 1
+  in Release 1.59.0
 - **Freigabe:** Der Master hat dem Nutzer die Frage „Gibst du den C2-Plan mit den fünf
   Empfehlungen frei?“ vorgelegt. Antwort des Nutzers wörtlich am 2026-12-06: „Ja, so freigeben“.
   Damit sind E1–E5 nach der jeweiligen Empfehlung entschieden (Abschnitt „Entscheidungen E1–E5“).
-- **Branch/PR:** Plan auf `claude/self-healing-c2-plan-1d5ff5` (Doku-PR, siehe Prüfprotokoll) ·
+- **Branch/PR:** Plan auf `claude/self-healing-c2-plan-1d5ff5` (Doku-PR #119) ·
   Umsetzung je Paket auf `feature/self-healing-c2-<paket>` von `origin/main` · Basis: v1.58.1
-- **Erledigt:** Plan · **Offen:** C2-A, C2-B, C2-C, C2-F, C2-D1, C2-D2, C2-E, C2-G, C2-H
-  (Abschnitt „Arbeitspakete“)
-- **Blocker:** C2-F und C2-G warten auf den Merge der parallel laufenden Fixes an `switch.py` /
-  `follow_*.py` bzw. am Frontend (Abschnitt „Sperren wegen paralleler Arbeit“).
-- **Nächster Schritt:** Welle 1 starten: C2-A (typisierter Router-Aufruf), C2-B (Speicher) und
-  C2-C (Faktenquelle), parallel. C2-F erst nach dem Merge des `switch.py`/`follow_*`-Fixes.
+- **Erledigt (gemergt, Release 1.59.0):** Plan (#119) · C2-A typisierter Router-Aufruf (#124,
+  noch ohne Aufrufer) · C2-B Speicher Minor 3 (#122) · C2-C Faktenquelle, `plans` mit Block
+  `preflight` (#125). Weiter nur Observe.
+- **Offen:** C2-F, C2-D1, C2-D2, C2-E, C2-G, C2-H (Abschnitt „Arbeitspakete“)
+- **Verschoben:** K1-6 (Security-Veto erst ab `warning`) aus C2-C nach **C2-F**, weil
+  `test_heal_events_audit_v1530.py` „jede Schwere zählt“ festlegt.
+- **Vor C2-D1 zu lösen (Merge-Bedingung aus dem Review von #125):** P2-2 – bei
+  `concurrent_repair`, `in_maintenance` und `breaker_open` muss der strengste Wert aus Engine
+  und Quelle gelten (heute gewinnt die Engine). Dazu P3-2 (unbekannter Laufzustand ≠ „läuft
+  nicht“) und P3-3 (`clear` heißt nicht „würde ausgeführt“, Anzeige in C2-G).
+- **Aus dem Release-Check 1.59.0:** Die Gründe `no_facts_source`, `source_error` und
+  `facts_failed` haben mit #128 deutsche Texte (Frontend-Tests wieder 665/665, neuer CI-Job
+  `frontend`). Offen für C2-G: rund 100 Check-/Grund-Codes aus `heal_preflight.py` ohne Text,
+  sobald der Tab den Block `preflight` anzeigt.
+- **Blocker:** keiner mehr. Die Sperren aus „Sperren wegen paralleler Arbeit“ sind aufgehoben:
+  der `switch.py`/`follow_*`-Fix ist mit #120 gemergt, die Frontend-Arbeit mit #121 und #126.
+- **Nächster Schritt:** C2-F und C2-D1 (Executor; vorher P2-2 klären).
 
 Kennzeichnung: **verifiziert** = im Code auf Commit `16451f7` gesehen (`datei:zeile`, Pfade
 relativ zu `custom_components/openwrt_router/`, außer `docs/`, `tests/`, `scripts/`);
