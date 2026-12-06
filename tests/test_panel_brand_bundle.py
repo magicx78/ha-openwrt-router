@@ -49,6 +49,9 @@ BUNDLE_VERSIONS = {
     "c3dac14ecb41f46a37718d6423c4a5451273f03acddbe6411974dd1178b0a464": "20261206-mobilefix1",
     # router card after the owner's picture, cables jack to jack, draggable routers
     "6792064b530f21c991663461496ca8dee362e940763bf1a5ba78989ed8c82748": "20261206-routercard1",
+    # German texts for why a plan's preflight is unknown (no_facts_source,
+    # facts_failed, source_error)
+    "69084c8151da88f0117546f8884fff3c909c6725b7e811070881fdf41ce732c3": "20261206-shtexts1",
 }
 
 CDN_HOSTS = (
