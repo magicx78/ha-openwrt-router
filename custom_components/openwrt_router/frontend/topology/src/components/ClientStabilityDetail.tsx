@@ -161,7 +161,7 @@ export function ClientStabilityDetail({ api, mac, tick, nameOf, canEdit, onToggl
               : '–'} />
             <Fact label="Verfügbarkeit" value={pct(st!.availability)} />
             <Fact label="Messabdeckung" value={pct(st!.coverage)} />
-            <Fact label="Beobachtet · Messlücken" value={`${formatDuration(st!.observed_s ?? 0)} · ${formatDuration(st!.gap_s ?? 0)}`} />
+            <Fact label="Beobachtet · nicht beobachtet" value={`${formatDuration(st!.observed_s ?? 0)} · ${formatDuration(st!.gap_s ?? 0)}`} />
             <Fact label="Sitzungen" value={num(st!.sessions)} />
             <Fact label="Ø Sitzungsdauer" value={st!.session_mean_s != null
               ? `${formatDuration(st!.session_mean_s)} (${num(st!.finished_sessions ?? 0)} beendet)`
@@ -212,7 +212,7 @@ export function ClientStabilityDetail({ api, mac, tick, nameOf, canEdit, onToggl
             <div className="stab-legend">
               <span className="stab-key stab-key--online">online</span>
               <span className="stab-key stab-key--offline">offline</span>
-              <span className="stab-key stab-key--gap">Messlücke</span>
+              <span className="stab-key stab-key--gap" title="Keine frische Client-Liste oder Home Assistant lief nicht (z. B. Neustart) – kein Abbruch">nicht beobachtet</span>
               <span className="stab-key stab-key--unknown">unbekannt</span>
               <span>▲ Abbruch</span>
             </div>
@@ -245,6 +245,13 @@ export function ClientStabilityDetail({ api, mac, tick, nameOf, canEdit, onToggl
 
           <div className="settings-card">
             <div className="settings-card__heading">Score-Teile (Datenbasis {pct(d.score.coverage)})</div>
+            {d.score.sleep === 'auto' && (
+              <div className="settings-info">
+                Als schlafendes Gerät erkannt: kurze Wachphasen, sonst bewusst weg, laut Router-Log wegen
+                Inaktivität oder Abmeldung, Signal gut. Pausen zählen nicht; übrige Abbrüche, Wiederverbindungen und AP-Wechsel zählen je 24 beobachtete Stunden,
+                Abbrüche mit Fehler und fehlgeschlagene Anmeldungen wie bisher je 24 Online-Stunden.
+              </div>
+            )}
             <div className="diag-table">
               {Object.entries(d.score.parts).map(([key, part]) => (
                 <div key={key} className={`diag-table__row stab-part${part.included ? '' : ' stab-part--off'}`}>

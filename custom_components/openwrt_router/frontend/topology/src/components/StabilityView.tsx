@@ -133,7 +133,7 @@ function Row({ row, onOpen }: { row: StabilityRow; onOpen: () => void }) {
       <span className={`stab-state stab-state--${row.state}`}>{STATE_LABEL[row.state] ?? row.state}</span>
       <span className="stab-row__score">
         <Score score={row.score} />
-        <span className="diag-table__meta">{CLASS_LABEL[row.class]}</span>
+        <span className="diag-table__meta">{CLASS_LABEL[row.class]}{row.sleepy || row.sleepy_auto ? ' · schläft' : ''}</span>
       </span>
       <span className="stab-row__num" title="Verfügbarkeit 24 h / 7 Tage">
         {pct(row.availability_24h)} / {pct(row.availability_7d)}

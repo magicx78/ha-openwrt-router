@@ -121,6 +121,21 @@ SIGNAL_MIN_SAMPLES = 10
 UPTIME_MIN_SESSION_S = 3600.0
 UPTIME_FULL_H = 6.0  # median session of 6 h gives 100
 RECURRING_MIN_DAYS = 3
+# Event sleepers (battery devices that connect only for an event, e.g. door
+# sensors): detected from the window itself (detect_sleep). Conservative on
+# purpose: every rule must hold, and one error disconnect is enough to stay
+# a normal client.
+SLEEP_MIN_OBSERVED_S = 6 * 3600.0  # judge only with 6 observed hours
+SLEEP_MAX_AVAILABILITY = 0.10  # online at most 10 % of the observed time
+SLEEP_MIN_SESSIONS = 3  # at least 3 finished sessions
+SLEEP_MAX_MEDIAN_SESSION_S = 600.0  # half of them shorter than 10 min
+SLEEP_MAX_ONGOING_H = 1.0  # a running session of more than 1 h is no sleeper
+# A device fading at the edge of range also ends with "inactivity": only a
+# client with a good signal while awake is excused (review P1).
+SLEEP_MIN_RSSI = -75.0  # mean dBm while online
+SLEEP_MAX_WEAK_SHARE = 0.5  # share of online time below the weak threshold
+SLEEP_AUTO = "auto"
+SLEEP_MANUAL = "manual"
 TREND_ARROW_POINTS = 10.0
 
 HYPOTHESIS_MAX_CONFIDENCE = 0.6
@@ -335,6 +350,9 @@ class ScoreResult:
     cls: str
     coverage: float
     parts: Mapping[str, PartResult]
+    # "manual" (sleepy mark), "auto" (detect_sleep) or None: rates of a
+    # sleeping client are per observed instead of per online time
+    sleep: str | None = None
 
 
 def weighted_median(items: Iterable[tuple[float, int]]) -> float:
@@ -358,6 +376,46 @@ def _per_day(count: float, online_s: float) -> float:
     return count * _DAY / online_s
 
 
+def detect_sleep(stats: WindowStats) -> bool:
+    """True for a client that sleeps on purpose between short wakes.
+
+    All of: at least 6 observed hours; online at most 10 % of them; at least
+    3 finished sessions with a median below 10 min; no running session over
+    1 h; no ``error`` disconnect; and the router log says the client went
+    idle or left on its own (``inactivity`` + ``leave`` >= 1 and at least as
+    many as ``unknown``). Without that log evidence a client that keeps
+    dropping is not excused. And a good signal while awake (at least 10
+    samples, mean >= -75 dBm, weak less than half of the online time): a
+    device fading at the edge of range also ends with ``inactivity``.
+    """
+    b = stats.bucket
+    observed = float(b.observed_s)
+    if observed < SLEEP_MIN_OBSERVED_S:
+        return False
+    if b.rssi_n < SIGNAL_MIN_SAMPLES or b.rssi_sum / b.rssi_n < SLEEP_MIN_RSSI:
+        return False
+    if b.online_s <= 0 or b.weak_s >= SLEEP_MAX_WEAK_SHARE * b.online_s:
+        return False
+    if b.online_s > SLEEP_MAX_AVAILABILITY * observed:
+        return False
+    if b.dc_error > 0:
+        return False
+    evidence = b.dc_inactivity + b.dc_leave
+    if evidence < 1 or evidence < b.dc_unknown:
+        return False
+    if stats.ongoing_h is not None and stats.ongoing_h > SLEEP_MAX_ONGOING_H:
+        return False
+    lengths: list[tuple[float, int]] = [(h, 1) for h in stats.sessions_h if h >= 0]
+    lengths += [
+        (SESSION_BIN_HOURS[i], int(n))
+        for i, n in enumerate(stats.session_hist[: len(SESSION_BIN_HOURS)])
+        if n > 0
+    ]
+    if sum(n for _h, n in lengths) < SLEEP_MIN_SESSIONS:
+        return False
+    return weighted_median(lengths) * _HOUR <= SLEEP_MAX_MEDIAN_SESSION_S
+
+
 def score_window(
     stats: WindowStats, settings: ScoreSettings | None = None
 ) -> ScoreResult:
@@ -365,6 +423,15 @@ def score_window(
     settings = settings or ScoreSettings()
     b = stats.bucket
     online = float(b.online_s)
+    sleep = (
+        SLEEP_MANUAL if settings.sleepy else SLEEP_AUTO if detect_sleep(stats) else None
+    )
+    # A sleeping client is away on purpose: its planned-looking rates
+    # (unknown/leave disconnects, reconnects, roam flaps) are per 24 observed
+    # hours, otherwise a few wakes in minutes of online time explode them.
+    # Errors (error disconnects, failed logins) stay per online time, so real
+    # drops weigh as before (review P2).
+    base = max(online, float(b.observed_s)) if sleep else online
     log_c = (
         max(0.0, min(1.0, float(stats.log_coverage)))
         if stats.log_coverage is not None and _valid_number(stats.log_coverage)
@@ -375,22 +442,23 @@ def score_window(
     # D: disconnects
     if online > 0:
         weights = dict(DC_WEIGHTS)
-        if settings.sleepy:
+        if sleep:
             weights["dc_inactivity"] = 0.0
+        errors = b.dc_error * weights.pop("dc_error")
         weighted = sum(getattr(b, name) * w for name, w in weights.items())
-        x = _per_day(weighted, online)
+        x = _per_day(errors, online) + _per_day(weighted, base)
         raw[PART_D] = (score_disconnects(x), stats.coverage, x)
     else:
         raw[PART_D] = (None, 0.0, None)
 
     # R, A, M: log based, rates per 24 online hours
-    for part, count, fn in (
-        (PART_R, b.reconnects, score_reconnects),
-        (PART_A, b.auth_fail + b.assoc_fail, score_auth),
-        (PART_M, b.roam_flaps, score_roaming),
+    for part, count, fn, per in (
+        (PART_R, b.reconnects, score_reconnects, base),
+        (PART_A, b.auth_fail + b.assoc_fail, score_auth, online),
+        (PART_M, b.roam_flaps, score_roaming, base),
     ):
         if online > 0 and log_c > 0:
-            x = _per_day(count, online)
+            x = _per_day(count, per)
             raw[part] = (fn(x), log_c, x)
         else:
             raw[part] = (None, 0.0, None)
@@ -446,9 +514,11 @@ def score_window(
     # [CS-Entscheidung] Parts left out (c < 0.3) add nothing to the coverage.
     coverage = den / total_w if total_w > 0 else 0.0
     if den <= 0 or coverage < SCORE_MIN_COVERAGE:
-        return ScoreResult(None, CLASS_UNKNOWN, coverage, parts)
+        return ScoreResult(None, CLASS_UNKNOWN, coverage, parts, sleep)
     score = num / den
-    return ScoreResult(score, classify_score(score, settings.classes), coverage, parts)
+    return ScoreResult(
+        score, classify_score(score, settings.classes), coverage, parts, sleep
+    )
 
 
 def score_trend(current: float | None, previous: float | None) -> str | None:
