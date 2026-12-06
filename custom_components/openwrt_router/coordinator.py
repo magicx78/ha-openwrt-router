@@ -1927,6 +1927,10 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             return
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("%s: uci dhcp fetch failed: %s", self.name, err)
+            # pools and hosts stay as read before; the DNS dependency is
+            # proof for Self-Healing and must not outlive a failed read
+            # (C2-I review 4, P3-1)
+            self._dhcp_dns_dependency = None
             return
         self._dhcp_config_fetched = True
         self._dhcp_config_known = True

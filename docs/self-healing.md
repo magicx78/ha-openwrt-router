@@ -4400,17 +4400,26 @@ Router-Aufruf brauchen dürfen):
 - Router, die nicht in Home Assistant eingetragen sind, sieht die Herleitung nicht.
 - Was ein Nachbar verteilt oder wohin er weiterleitet, liest `dhcp_health.parse_dns_dependency`
   aus derselben `uci get dhcp`-Abfrage, die der Poll schon macht (kein neuer Aufruf): die
-  DNS-Option jeder Sektion (`dhcp`, `tag`, `mac`, `vendorclass` …) und die `server`-Weiterleitungen
-  der dnsmasq-Sektionen. Ohne Kürzung; ist ein Wert nicht lesbar, gilt der Nachbar als
-  unbekannt. Zeigt ein Nachbar 8 oder mehr eigene Resolver (Grenze `DIAG_MAX_DNS_SERVERS`, die
-  Liste kann gekürzt sein), gilt er ebenfalls als unbekannt.
+  DNS-Option jeder Sektion (`dhcp`, `tag`, `mac`, `vendorclass` …, auch mehrere Optionen in einem
+  Text wie `'3,… 6,…'`), die odhcpd-Liste `dns` der `dhcp`-Sektionen und die `server`- und
+  `local`-Regeln der dnsmasq-Sektionen. Ohne Kürzung. Als unbekannt gilt der Nachbar, wenn ein
+  Wert nicht lesbar ist (auch ein Optionsfeld, das weder Zahl noch `option:`/`option6:` ist),
+  wenn eine `serversfile`, ein `rev_server`, ein odhcpd-`dnr` oder eine andere als die übliche
+  `resolvfile` gesetzt ist oder wenn die
+  Antwort keine dnsmasq-Sektion enthält. **Nicht gelesen** werden `confdir` und
+  `/etc/dnsmasq.conf` (gehören nicht zu `uci get dhcp`): Eine Weiterleitung, die nur dort steht,
+  sieht die Herleitung nicht. Zeigt ein Nachbar 8 oder mehr eigene Resolver (Grenze
+  `DIAG_MAX_DNS_SERVERS`, die Liste kann gekürzt sein), gilt er ebenfalls als unbekannt.
 - `service_dependant_clients` am AP verlangt zusätzlich, dass dort kein odhcpd als RA- oder
-  DHCPv6-Server läuft (`ra`/`dhcpv6` = `server` oder `hybrid`): Dann kündigt der AP sich selbst
-  als DNS für IPv6-Clients an. Das odhcpd-Verhalten ist aus der Doku, nicht an Hardware geprüft.
+  DHCPv6-Server läuft (`ra`/`dhcpv6` = `server` oder `hybrid`, ebenso odhcpd als
+  DHCPv4-Server per `dhcpv4`): Dann kündigt der AP sich selbst
+  als DNS für die Clients an. Das odhcpd-Verhalten ist aus der Doku, nicht an Hardware geprüft.
 - Die DHCP-Konfiguration eines APs ohne Pool liest der Poll etwa einmal pro Stunde
   (`DHCP_CONFIG_RETRY_CYCLES` = 60 Polls). Ein Pool, der in dieser Stunde am AP eingeschaltet
-  wurde, ist noch nicht bekannt. Scheitert ein späteres Lesen mit einem allgemeinen Fehler,
-  gilt beim Nachbarn wie beim AP der letzte gelesene Stand weiter (TODO).
+  wurde, ist noch nicht bekannt. Scheitert ein späteres Lesen, ist die DNS-Abhängigkeit bis zum
+  nächsten erfolgreichen Lesen unbekannt und sperrt (bei einem allgemeinen Fehler behält die
+  Pool-Zählung wie bisher den letzten Stand; ist das Lesen nicht mehr erlaubt, ist auch sie
+  unbekannt).
 - `enabled` eines Dienstes stammt aus `rc list`, das höchstens alle 6 h neu gelesen wird
   (`RC_LIST_REFRESH_INTERVAL`; Schalten über HA leert den Zwischenspeicher). Wird dnsmasq per
   SSH oder LuCI mit `disable` abgeschaltet und stürzt danach ab, kann es bis zu 6 h als

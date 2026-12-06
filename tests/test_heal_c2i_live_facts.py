@@ -111,6 +111,13 @@ GW_UCI_DHCP: dict[str, Any] = {
     },
 }
 DISABLED = {"dnsmasq": {"start": 19, "enabled": False}}
+DNSMASQ_SECTION: dict[str, Any] = {".type": "dnsmasq", "domain": "lan"}
+
+
+def _with_dnsmasq(**sections: dict[str, Any]) -> dict[str, Any]:
+    """A ``uci get dhcp`` with the dnsmasq section a real one always has
+    (without it the dependency is incomplete, review 4 P3-2)."""
+    return {"cfg01411c": DNSMASQ_SECTION, **sections}
 
 
 class Live:
@@ -419,6 +426,9 @@ async def test_c2i_a_gateway_with_pools_stays_blocked(live: Live) -> None:
         "uses_the_ap",
         "hands_it_out",
         "hands_it_out_by_tag",
+        "hands_it_out_in_one_text",
+        "hands_it_out_over_odhcpd",
+        "local_rule_to_it",
         "forwards_to_it",
         "dependency_incomplete",
         "dependency_unread",
@@ -445,12 +455,32 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
         other.wan_status = {"diag_facts": {"dns_servers": [{"address": AP_ADDR}]}}
     elif case == "hands_it_out":
         other.dhcp_dns_dependency = parse_dns_dependency(
-            {"lan": {".type": "dhcp", "dhcp_option": ["6," + AP_ADDR]}}
+            _with_dnsmasq(lan={".type": "dhcp", "dhcp_option": ["6," + AP_ADDR]})
         )
     elif case == "hands_it_out_by_tag":
         # review follow-up P2-2: a tag section (e.g. kids' devices)
         other.dhcp_dns_dependency = parse_dns_dependency(
-            {"kids": {".type": "tag", "dhcp_option": ["6," + AP_ADDR]}}
+            _with_dnsmasq(kids={".type": "tag", "dhcp_option": ["6," + AP_ADDR]})
+        )
+    elif case == "hands_it_out_in_one_text":
+        # review 4 P2-a: several options in one value, split by whitespace
+        other.dhcp_dns_dependency = parse_dns_dependency(
+            _with_dnsmasq(
+                lan={
+                    ".type": "dhcp",
+                    "dhcp_option": "3," + GW_ADDR + " 6," + AP_ADDR,
+                }
+            )
+        )
+    elif case == "hands_it_out_over_odhcpd":
+        # review 4 P2-d: odhcpd ``dns`` list of a dhcp section
+        other.dhcp_dns_dependency = parse_dns_dependency(
+            _with_dnsmasq(lan={".type": "dhcp", "dns": [AP_ADDR]})
+        )
+    elif case == "local_rule_to_it":
+        # review 4 P2-b: dnsmasq ``local`` takes the same forms as ``server``
+        other.dhcp_dns_dependency = parse_dns_dependency(
+            {"d": {".type": "dnsmasq", "local": ["/lan/" + AP_ADDR]}}
         )
     elif case == "forwards_to_it":
         # review follow-up P2-1: a dnsmasq ``server`` forward
@@ -477,7 +507,7 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
         neighbour.runtime_data.coordinator.active_dhcp_pool_count = None
     elif case == "odd_handed_out_address":
         other.dhcp_dns_dependency = parse_dns_dependency(
-            {"lan": {".type": "dhcp", "dhcp_option": ["6,not-an-address"]}}
+            _with_dnsmasq(lan={".type": "dhcp", "dhcp_option": ["6,not-an-address"]})
         )
     elif case == "entry_disabled":
         # review P0-1: nothing is known of a disabled router: unknown
@@ -998,9 +1028,11 @@ def test_c2i_a_local_domain_rule_is_no_forward(server: str) -> None:
     [
         {"d": {".type": "dnsmasq", "server": ["upstream.example"]}},
         {"d": {".type": "dnsmasq", "server": [""]}},
-        {"l": {".type": "dhcp", "dhcp_option": ["6,192.0.2.1,bad"]}},
-        {"l": {".type": "dhcp", "dhcp_option": [7]}},
-        {"l": {".type": "dhcp", "ra": ["server"]}},
+        _with_dnsmasq(l={".type": "dhcp", "dhcp_option": ["6,192.0.2.1,bad"]}),
+        _with_dnsmasq(l={".type": "dhcp", "dhcp_option": [7]}),
+        _with_dnsmasq(l={".type": "dhcp", "ra": ["server"]}),
+        _with_dnsmasq(l={".type": "dhcp", "dnr": ["100 dns.example 192.0.2.3"]}),
+        {"d": {".type": "dnsmasq", "rev_server": ["10.0.0.0/8,192.0.2.3"]}},
         {"x": "not a section"},
     ],
 )
@@ -1018,6 +1050,8 @@ def test_c2i_anything_unreadable_is_incomplete(values: dict[str, Any]) -> None:
         ({"ra": "relay", "dhcpv6": "relay"}, False),
         ({"ra": "disabled", "dhcpv6": "disabled"}, False),
         ({"ignore": "1"}, False),
+        ({"dhcpv4": "server"}, True),
+        ({"dhcpv4": "disabled"}, False),
     ],
 )
 def test_c2i_odhcpd_serving_dns_is_seen(section: dict[str, str], serves: bool) -> None:
@@ -1028,7 +1062,7 @@ def test_c2i_odhcpd_serving_dns_is_seen(section: dict[str, str], serves: bool) -
 def test_c2i_no_dns_option_is_dropped() -> None:
     """Unlike the Security Center's set (32 at most), nothing is cut."""
     opts = [f"tag:t{i},6,198.51.100.{i}" for i in range(1, 60)]
-    dep = parse_dns_dependency({"m": {".type": "mac", "dhcp_option": opts}})
+    dep = parse_dns_dependency(_with_dnsmasq(m={".type": "mac", "dhcp_option": opts}))
     assert dep is not None and dep.complete and len(dep.uses) == 59
     assert parse_dns_dependency(None) is None
 
@@ -1037,3 +1071,101 @@ def test_c2i_the_resolver_limit_matches_the_api() -> None:
     from custom_components.openwrt_router.api import DIAG_MAX_DNS_SERVERS
 
     assert he.DIAG_DNS_SERVERS_LIMIT == DIAG_MAX_DNS_SERVERS
+
+
+# review 4: the parser reads every place that may point at another address
+
+
+@pytest.mark.parametrize(
+    ("option", "uses"),
+    [
+        ("3,192.0.2.254 6,192.0.2.5", {"192.0.2.5"}),
+        ("6,192.0.2.5\t6,192.0.2.6", {"192.0.2.5", "192.0.2.6"}),
+        ("06,192.0.2.5", {"192.0.2.5"}),
+        ("option:dns-server,192.0.2.5", {"192.0.2.5"}),
+        ("option:6,192.0.2.5", {"192.0.2.5"}),
+        ("option6:dns-server,[2001:db8::5]", {"2001:db8::5"}),
+        ("option6:23,[2001:db8::5]", {"2001:db8::5"}),
+        ("tag:a,tag:b,6,192.0.2.5", {"192.0.2.5"}),
+        ("3,192.0.2.254", set()),
+        ("option:router,192.0.2.254", set()),
+        ("option6:24,example.org", set()),
+        ("6,0.0.0.0", set()),
+    ],
+)
+def test_c2i_dns_option_forms_are_read(option: str, uses: set[str]) -> None:
+    dep = parse_dns_dependency(
+        _with_dnsmasq(lan={".type": "dhcp", "dhcp_option": [option]})
+    )
+    assert dep is not None and dep.complete
+    assert dep.uses == frozenset(uses)
+
+
+@pytest.mark.parametrize(
+    "option",
+    ["lan,6,192.0.2.5", "option:,192.0.2.5", "", "   ", "tag:x", "dns,192.0.2.5"],
+)
+def test_c2i_an_unknown_option_field_is_incomplete(option: str) -> None:
+    """Review 4 P3-3: an identifier without ``tag:`` or a typo is not read
+    as "no DNS option" but as unreadable."""
+    dep = parse_dns_dependency(
+        _with_dnsmasq(lan={".type": "dhcp", "dhcp_option": [option]})
+    )
+    assert dep is not None and dep.complete is False
+
+
+@pytest.mark.parametrize(
+    ("local", "uses"),
+    [("/lan/192.0.2.3", {"192.0.2.3"}), ("/lan/", set())],
+)
+def test_c2i_dnsmasq_local_is_read_like_server(local: str, uses: set[str]) -> None:
+    dep = parse_dns_dependency({"d": {".type": "dnsmasq", "local": local}})
+    assert dep is not None and dep.complete and dep.uses == frozenset(uses)
+
+
+@pytest.mark.parametrize(
+    ("extra", "complete"),
+    [
+        ({"serversfile": "/etc/dnsmasq.servers"}, False),
+        ({"resolvfile": "/etc/my-resolv.conf"}, False),
+        ({"resolvfile": ["/tmp/resolv.conf.auto"]}, False),
+        ({"resolvfile": "/tmp/resolv.conf.d/resolv.conf.auto"}, True),
+        ({"resolvfile": "/tmp/resolv.conf.auto"}, True),
+        ({"serversfile": ""}, True),
+    ],
+)
+def test_c2i_an_unseen_upstream_file_is_incomplete(
+    extra: dict[str, Any], complete: bool
+) -> None:
+    """Review 4 P2-c: forwards from a file the poll does not read."""
+    dep = parse_dns_dependency({"d": {".type": "dnsmasq", **extra}})
+    assert dep is not None and dep.complete is complete
+
+
+@pytest.mark.parametrize(
+    ("dns", "uses", "complete"),
+    [
+        (["2001:db8::5"], {"2001:db8::5"}, True),
+        ("192.0.2.5 2001:db8::6", {"192.0.2.5", "2001:db8::6"}, True),
+        (["not-an-address"], set(), False),
+        ([5], set(), False),
+    ],
+)
+def test_c2i_odhcpd_dns_list_is_read(
+    dns: Any, uses: set[str], complete: bool
+) -> None:
+    dep = parse_dns_dependency(_with_dnsmasq(lan={".type": "dhcp", "dns": dns}))
+    assert dep is not None and dep.complete is complete
+    assert dep.uses == frozenset(uses)
+
+
+@pytest.mark.parametrize(
+    "values",
+    [{}, {"lan": {".type": "dhcp", "interface": "lan", "ignore": "1"}}],
+)
+def test_c2i_without_a_dnsmasq_section_it_is_incomplete(
+    values: dict[str, Any],
+) -> None:
+    """Review 4 P3-2: an empty answer is no proof of "hands out nothing"."""
+    dep = parse_dns_dependency(values)
+    assert dep is not None and dep.complete is False

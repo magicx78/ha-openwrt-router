@@ -143,8 +143,10 @@ class DnsDependency:
 
     ``uses``: addresses this router hands out as DNS (option 6/23 of any
     section with ``dhcp_option``/``dhcp_option_force``, also ``tag``,
-    ``mac``, ``vendorclass`` sections) or forwards to (``server`` of the
-    ``dnsmasq`` sections, forms ``addr``, ``addr#port``, ``/dom/addr``).
+    ``mac``, ``vendorclass`` sections, several options in one value), hands
+    out by odhcpd (``dns`` of a ``dhcp`` section) or forwards to
+    (``server``/``local`` of the ``dnsmasq`` sections, forms ``addr``,
+    ``addr#port``, ``/dom/addr``).
     ``serves_dns_v6``: a ``dhcp`` section runs odhcpd as router
     advertisement or DHCPv6 server/hybrid, which announces this router's
     own address as DNS. ``complete``: every value was read; anything not
@@ -177,24 +179,55 @@ def _server_target(value: Any) -> tuple[str | None, bool]:
         return None, False
 
 
-def _dns_option_complete(option: Any) -> tuple[list[str], bool]:
-    """Addresses of a DNS-server ``dhcp_option`` and whether all of its
-    address tokens were readable (other options: nothing, readable)."""
-    if not isinstance(option, str):
-        return [], False
-    tokens = [t.strip() for t in option.split(",")]
-    while tokens and tokens[0].lower().startswith(_OPTION_QUALIFIERS):
-        tokens.pop(0)
-    if not tokens or tokens[0].lower() not in _DNS_OPTION_NAMES:
-        return [], True
-    found: list[str] = []
-    for token in tokens[1:]:
+def _is_dns_option(name: str) -> bool | None:
+    """Whether a ``dhcp_option`` option field is the DNS-server option
+    (4: ``6``, ``option:6``, ``option:dns-server``; 6: ``option6:23``,
+    ``option6:dns-server``); None: not a readable option field."""
+    low = name.strip().lower()
+    for prefix, number in (("option6:", 23), ("option:", 6), ("", 6)):
+        if prefix and not low.startswith(prefix):
+            continue
+        rest = low[len(prefix) :]
+        if prefix and rest == "dns-server":
+            return True
         try:
-            addr = ipaddress.ip_address(token.strip("[]"))
+            return int(rest) == number
         except ValueError:
+            # a named option other than dns-server is readable
+            return False if prefix and rest else None
+    return None
+
+
+def _dns_option_complete(option: Any) -> tuple[list[str], bool]:
+    """Addresses of the DNS-server options in one ``dhcp_option`` value and
+    whether every part was readable (other options: nothing, readable).
+
+    A value may hold several options separated by whitespace (the init
+    script splits it, e.g. ``'3,192.0.2.1 6,192.0.2.5'``). An option field
+    that is neither a number nor ``option:``/``option6:`` makes it
+    unreadable (unknown qualifier, typo), and so does an unreadable address.
+    """
+    if not isinstance(option, str) or not option.strip():
+        return [], False
+    found: list[str] = []
+    for part in option.split():
+        tokens = [t.strip() for t in part.split(",")]
+        while tokens and tokens[0].lower().startswith(_OPTION_QUALIFIERS):
+            tokens.pop(0)
+        if not tokens:
             return found, False
-        if not addr.is_unspecified:
-            found.append(addr.compressed)
+        is_dns = _is_dns_option(tokens[0])
+        if is_dns is None:
+            return found, False
+        if not is_dns:
+            continue
+        for token in tokens[1:]:
+            try:
+                addr = ipaddress.ip_address(token.strip("[]"))
+            except ValueError:
+                return found, False
+            if not addr.is_unspecified:
+                found.append(addr.compressed)
     return found, True
 
 
@@ -206,13 +239,47 @@ def _values(raw: Any) -> list[Any]:
     )
 
 
+# resolv files dnsmasq reads by default on OpenWrt (current, older)
+_DEFAULT_RESOLVFILES = frozenset(
+    {"/tmp/resolv.conf.d/resolv.conf.auto", "/tmp/resolv.conf.auto"}
+)
+
+
+def _address_list(raw: Any, uses: set[str]) -> bool:
+    """Add the addresses of an odhcpd ``dns`` list; False if unreadable."""
+    ok = True
+    for value in _values(raw):
+        if not isinstance(value, str):
+            ok = False
+            continue
+        for token in value.split():
+            try:
+                addr = ipaddress.ip_address(token.strip("[]"))
+            except ValueError:
+                ok = False
+                continue
+            if not addr.is_unspecified:
+                uses.add(addr.compressed)
+    return ok
+
+
 def parse_dns_dependency(values: Any) -> DnsDependency | None:
-    """The :class:`DnsDependency` of one ``uci get dhcp`` (None: unreadable)."""
+    """The :class:`DnsDependency` of one ``uci get dhcp`` (None: unreadable).
+
+    Incomplete (``complete=False``) when anything that may point a client
+    or a resolver at another address cannot be read: an unreadable
+    ``dhcp_option``, ``server``/``local`` or odhcpd ``dns`` value, a
+    ``serversfile``, ``rev_server`` or odhcpd ``dnr``, a ``resolvfile``
+    other than the default, no
+    ``dnsmasq`` section at all. Not covered: ``confdir`` and
+    ``/etc/dnsmasq.conf`` (not part of ``uci get dhcp``).
+    """
     if not isinstance(values, dict):
         return None
     uses: set[str] = set()
     complete = True
     serves_v6 = False
+    seen_dnsmasq = False
     for section in values.values():
         if not isinstance(section, dict):
             complete = False
@@ -224,13 +291,27 @@ def parse_dns_dependency(values: Any) -> DnsDependency | None:
                 uses.update(found)
                 complete = complete and ok
         if kind == "dnsmasq":
-            for server in _values(section.get("server")):
-                addr, ok = _server_target(server)
-                complete = complete and ok
-                if addr is not None:
-                    uses.add(addr)
+            seen_dnsmasq = True
+            for key in ("server", "local"):
+                for server in _values(section.get(key)):
+                    addr, ok = _server_target(server)
+                    complete = complete and ok
+                    if addr is not None:
+                        uses.add(addr)
+            # forwards the parser does not read (file, reverse zones)
+            for key in ("serversfile", "rev_server"):
+                if section.get(key) not in (None, "", []):
+                    complete = False
+            resolvfile = section.get("resolvfile")
+            if resolvfile not in (None, "") and (
+                not isinstance(resolvfile, str)
+                or resolvfile.strip() not in _DEFAULT_RESOLVFILES
+            ):
+                complete = False
         elif kind == "dhcp":
-            for key in ("ra", "dhcpv6"):
+            # odhcpd as server announces this router's own address as DNS
+            # (RA, DHCPv6 and its own DHCPv4 server)
+            for key in ("ra", "dhcpv6", "dhcpv4"):
                 mode = section.get(key)
                 if mode is None:
                     continue
@@ -238,6 +319,12 @@ def parse_dns_dependency(values: Any) -> DnsDependency | None:
                     complete = False
                 elif mode.strip().lower() in _ODHCPD_SERVING:
                     serves_v6 = True
+            complete = _address_list(section.get("dns"), uses) and complete
+            if section.get("dnr") not in (None, "", []):
+                # RFC 9463 DNR entries of newer odhcpd: not read
+                complete = False
+    if not seen_dnsmasq:
+        complete = False
     return DnsDependency(frozenset(uses), serves_v6, complete)
 
 

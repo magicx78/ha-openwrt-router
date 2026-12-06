@@ -543,6 +543,11 @@ unten als Erweiterung umgesetzt (freigabefähig am AP). Aus dem ersten Review um
   - Gateway mit aktivem Pool sperrt (`service_dependant_routers` unbekannt);
   - ein anderer Router mit diesem AP als Resolver sperrt, ebenso ein deaktivierter
     Router-Eintrag, ein veralteter Nachbar-Poll und eine ungelesene DHCP-Konfiguration;
+    ebenso ein Nachbar, der die AP-Adresse per DNS-Option (auch per `tag` oder mehrere Optionen
+    in einem Text), per odhcpd-`dns` oder per dnsmasq-`server`/`local` verteilt bzw.
+    weiterleitet, eine `serversfile`, eine abweichende `resolvfile`, ein unbekanntes
+    Optionsfeld und eine Antwort ohne dnsmasq-Sektion (Review 4); nach einem Lesefehler ist die
+    DNS-Abhängigkeit unbekannt;
   - ohne gelesene eigene DHCP-Konfiguration bleiben die abhängigen Clients unbekannt;
   - belegte unangewendete Konfiguration sperrt;
   - fehlendes Häkchen sperrt die Freigabe (`config_not_acknowledged`).

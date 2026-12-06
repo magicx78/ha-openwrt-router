@@ -58,6 +58,7 @@ from custom_components.openwrt_router import heal_verify as hvf
 from custom_components.openwrt_router import heal_views as hviews
 from custom_components.openwrt_router.api import OpenWrtMethodNotFoundError
 from custom_components.openwrt_router.core_models import MODULE_EVENT_PREFIXES
+from custom_components.openwrt_router.dhcp_health import DnsDependency
 
 __all__ = [  # fixtures used here
     "core",
@@ -818,3 +819,35 @@ async def test_p3_5_an_unreadable_dhcp_config_is_unknown(env: Any) -> None:
     coordinator.api.get_dhcp_config = AsyncMock(side_effect=RuntimeError("x"))
     await coordinator._fetch_dhcp_config()
     assert coordinator.active_dhcp_pool_count is not None
+
+
+@pytest.mark.usefixtures("quiet_security", "measured")
+async def test_c2i_the_dns_dependency_does_not_outlive_a_failed_read(
+    env: Any,
+) -> None:
+    """C2-I review 4 P3-1/P3-4: the DNS dependency is proof for
+    Self-Healing; after any failed read it is unknown (the pools are kept
+    as before)."""
+    coordinator = env.coordinator
+    good = {
+        "d": {".type": "dnsmasq"},
+        "lan": {".type": "dhcp", "interface": "lan", "ignore": "1"},
+    }
+    coordinator.api.get_dhcp_config = AsyncMock(return_value=good)
+    await coordinator._fetch_dhcp_config()
+    assert coordinator._dhcp_dns_dependency == DnsDependency(
+        frozenset(), False, True
+    )
+    coordinator.api.get_dhcp_config = AsyncMock(side_effect=RuntimeError("x"))
+    await coordinator._fetch_dhcp_config()
+    assert coordinator._dhcp_dns_dependency is None
+    assert coordinator._dhcp_config_known is True  # pools kept
+    coordinator.api.get_dhcp_config = AsyncMock(return_value=good)
+    await coordinator._fetch_dhcp_config()
+    coordinator.api.get_dhcp_config = AsyncMock(
+        side_effect=OpenWrtMethodNotFoundError("uci")
+    )
+    await coordinator._fetch_dhcp_config()
+    # not readable any more: the poll publishes no dependency
+    # (data.dhcp_dns_dependency is gated on _dhcp_config_known)
+    assert coordinator._dhcp_config_known is False

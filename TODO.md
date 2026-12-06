@@ -15,8 +15,11 @@ Stand: 2026-11-30 · Version: v1.53.0
       `_PANEL_VERSION`; deshalb nicht in C2-I (docs/self-healing.md 18.9).
 - [ ] `enabled` für die procd-Ursache nur aus frischem `rc list` (heute bis 6 h alt,
       Review P2-1) und Alter der DHCP-Konfiguration begrenzen (bis ~1 h, P2-2) – ohne neue
-      Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar. Dazu: nach einem
-      allgemeinen Lesefehler bleibt der alte DHCP-Stand „gelesen“ (Nach-Review P3-3).
+      Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar. (Nach einem
+      Lesefehler ist die DNS-Abhängigkeit seit Review 4 unbekannt; die Pool-Zählung behält
+      weiter den alten Stand.)
+- [ ] Weiterleitungen, die nur in `confdir` oder `/etc/dnsmasq.conf` stehen, sieht die
+      Herleitung der abhängigen Router nicht (nicht Teil von `uci get dhcp`).
 - [ ] Drift-Zweig `drift_in_service_area` → `service_config_unapplied=True` in
       `MemoryFactsProvider.collect` ohne eigenen Test (nur `to_decision_input` getestet).
 
