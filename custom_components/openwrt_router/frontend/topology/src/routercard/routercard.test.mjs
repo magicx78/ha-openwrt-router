@@ -21,11 +21,11 @@ before(async () => {
       contents: [
         "export * from './routerCardModel';",
         "export * from './nodeOffsets';",
-        "export { RouterCard, RATES_STALE_MS } from './RouterCard';",
+        "export { RouterCard } from './RouterCard';",
         "export { computeEdgesFromBounds, portAnchorKey, wanPortKey } from '../layout';",
         "export { GatewayNode } from '../components/GatewayNode';",
         "export { APNode } from '../components/APNode';",
-        "export { MOCK_DATA as mockData } from '../mockData';",
+        "export { MOCK_DATA as mockData, MOCK_GATEWAY_PORT_STATS, mockPoll } from '../mockData';",
         "export { adaptPortStat } from '../api';",
       ].join('\n'),
       resolveDir: here,
@@ -268,8 +268,11 @@ test('cable: a wired AP without a named port is not guessed onto its WAN jack', 
   assert.match(e.path, /, 300 750$/, 'ends at the AP card centre');
 });
 
-test('activity: rates are dropped when the counters stop changing for longer than the slowest poll', () => {
-  assert.ok(M.RATES_STALE_MS > 300_000 && M.RATES_STALE_MS < 600_000);
+test('activity: rates are dropped after 2.5 change intervals without a change (90 s … 660 s)', () => {
+  assert.equal(M.ratesStaleMs(60_000), 150_000);
+  assert.equal(M.ratesStaleMs(1_000), 90_000);
+  assert.equal(M.ratesStaleMs(300_000), 660_000);
+  assert.equal(M.ratesStaleMs(NaN), 90_000);
 });
 
 test('cable tap: the hit path does not start a pan (it is in the pan exclusion list)', () => {
@@ -344,4 +347,44 @@ test('tile VLAN line: two VLANs and a count, the tooltip names all', () => {
   assert.equal(port.vlanTitle, 'VLAN 10, 20, 30, 40');
   const [two] = M.cardPorts([{ name: 'lan2', up: true, speed_mbps: 1000, vlanIds: [20, 10], jack: true }]);
   assert.equal(two.vlan, '10 · 20');
+});
+
+// ── Activity from real snapshots (byte counters through the adapter) ────────
+
+test('adapter keeps the byte counters; missing or broken ones are null', () => {
+  const a = M.adaptPortStat({ name: 'wan', up: true, rx_bytes: 1000, tx_bytes: 500 });
+  assert.equal(a.rxBytes, 1000);
+  assert.equal(a.txBytes, 500);
+  const b = M.adaptPortStat({ name: 'wan', up: true, rx_bytes: 'x' });
+  assert.equal(b.rxBytes, null);
+  assert.equal(b.txBytes, null);
+});
+
+test('two real snapshots: the LED blinks where the counters moved, quiet where they froze', () => {
+  const snap = (rx) => [
+    { name: 'wan', up: true, speed_mbps: 1000, jack: true, rx_bytes: rx, tx_bytes: 0 },
+    { name: 'lan3', up: true, speed_mbps: 1000, jack: true, rx_bytes: 5, tx_bytes: 5 },
+  ].map(M.adaptPortStat);
+  const s1 = M.counterSample(snap(1_000_000), 0);
+  const s2 = M.counterSample(snap(4_000_000), 60_000);
+  const rates = M.portRates(s1, s2);
+  const [wan, lan3] = M.cardPorts(snap(4_000_000));
+  assert.equal(M.portLeds(wan, rates.wan, true).act, 'act');
+  assert.equal(M.portLeds(lan3, rates.lan3, true).act, 'off');
+  // a snapshot without counters gives no rate at all
+  assert.deepEqual(M.counterSample([{ name: 'wan', up: true, speed_mbps: 1000 }].map(M.adaptPortStat), 0).bytes, {});
+});
+
+test('mock gateway ports are written in the backend format and pass the adapter', () => {
+  const raw = M.MOCK_GATEWAY_PORT_STATS;
+  for (const p of raw) {
+    assert.equal(typeof p.rx_bytes, 'number', `${p.name} has counters`);
+    assert.ok(!('rxBytes' in p) && !('vlanIds' in p) && !('connectedDevices' in p), `${p.name} is snake_case`);
+  }
+  assert.deepEqual(M.mockData.gateway.portStats, raw.map(M.adaptPortStat));
+  // the dev poll moves wan, leaves lan3
+  const next = M.mockPoll(1).gateway.portStats;
+  const byName = n => next.find(p => p.name === n);
+  assert.ok(byName('wan').rxBytes > raw.find(p => p.name === 'wan').rx_bytes);
+  assert.equal(byName('lan3').rxBytes, raw.find(p => p.name === 'lan3').rx_bytes);
 });

@@ -265,6 +265,17 @@ export function portRates(prev: CounterSample | null, cur: CounterSample): Recor
   return out;
 }
 
+/**
+ * How long a measured rate stays valid when the counters stop changing. The
+ * panel fetches every 30 s, the router is polled every 60 s (300 s with the
+ * SSH fallback), so equal counters in two snapshots are normal; after 2.5
+ * change intervals without a change the LED goes quiet (90 s … 660 s).
+ */
+export function ratesStaleMs(changeIntervalMs: number): number {
+  const v = Number.isFinite(changeIntervalMs) ? changeIntervalMs * 2.5 : 0;
+  return Math.round(Math.min(660_000, Math.max(90_000, v)));
+}
+
 /** Below this rate (bytes/s) the activity LED stays steady. */
 export const ACTIVITY_MIN_BPS = 64;
 

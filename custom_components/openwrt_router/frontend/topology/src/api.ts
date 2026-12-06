@@ -514,6 +514,9 @@ export function adaptPortStat(p: any): PortStat {
     speed_mbps: p.speed_mbps,
     duplex: p.duplex,
     jack: typeof p.jack === 'boolean' ? p.jack : undefined,
+    // byte counters (network.device statistics): the activity LED compares two snapshots
+    rxBytes: typeof p.rx_bytes === 'number' && Number.isFinite(p.rx_bytes) ? p.rx_bytes : null,
+    txBytes: typeof p.tx_bytes === 'number' && Number.isFinite(p.tx_bytes) ? p.tx_bytes : null,
     vlanIds: p.vlan_ids ?? [],
     connectedDevice: p.connected_device ?? undefined,
     role: p.role === 'wan' || p.role === 'lan' ? p.role : undefined,
