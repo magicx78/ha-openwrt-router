@@ -158,7 +158,8 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
 - Getestet wird immer der Code des Worktrees, in dem `scripts/test.sh` liegt
   (`tests/test_worktree_isolation.py` prüft das). `.pytest_cache` bleibt je Worktree.
 - Die CI installiert die neuesten Versionen; lokal hinterher → `scripts/test-env.sh rebuild`.
-  Alte Umgebungen entfernt `scripts/test-env.sh prune`.
+  Builds, auf die kein Worktree mehr zeigt und die kein Prozess nutzt, entfernt
+  `scripts/test-env.sh prune`.
 - **Maßgeblich bleibt die GitHub-CI.** Der lokale Lauf ersetzt sie nicht.
 
 ## Lehren aus 1.49.x

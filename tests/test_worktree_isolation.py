@@ -7,8 +7,8 @@ main checkout or an installed copy in site-packages).
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import custom_components.openwrt_router as integration
 
