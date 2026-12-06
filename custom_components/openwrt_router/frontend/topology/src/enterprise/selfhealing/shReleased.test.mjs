@@ -1,0 +1,376 @@
+// Render tests of the Self-Healing tab with an OPEN delivery latch (C2-G,
+// node:test). The answers are real route answers from shFixtureReleased.json
+// (tests/test_sh_panel_fixture_released_c2g.py: a waiting approval, a MANUAL
+// record, an open breaker, a held router and a paused fleet). Rendered with
+// react-dom/server like shRender.test.mjs, into its own bundle file.
+//
+// The rule under test: a control that changes something appears only with
+// an open latch AND an administrator (Home Assistant's user and the server's
+// viewer) with a login session AND a write client; every changing button
+// only opens the confirmation dialog, whose confirm button stays disabled
+// without the ticked confirmation of an approval.
+process.env.TZ = 'Europe/Berlin';
+
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '../../..');
+const outFile = join(root, 'node_modules/.cache/sh-released-test/bundle.mjs');
+const R = JSON.parse(readFileSync(join(here, 'shFixtureReleased.json'), 'utf8'));
+const F = JSON.parse(readFileSync(join(here, 'shFixture.json'), 'utf8'));
+
+const inlineCss = {
+  name: 'inline-css',
+  setup(b) {
+    b.onResolve({ filter: /\.css\?inline$/ }, a => ({ path: join(a.resolveDir, a.path.replace(/\?inline$/, '')), namespace: 'css-inline' }));
+    b.onLoad({ filter: /.*/, namespace: 'css-inline' }, a => ({ contents: readFileSync(a.path, 'utf8'), loader: 'text' }));
+  },
+};
+
+let M;
+before(async () => {
+  mkdirSync(dirname(outFile), { recursive: true });
+  await build({
+    stdin: {
+      contents: [
+        "export * from './shLogic.ts';",
+        "export { DIALOG_CHANGED_TEXT, MANUAL_UNKNOWN_TEXT, SelfHealingScreen, SH_INIT, dialogKey } from './SelfHealingView';",
+        "export { FLOW_INIT, mustCloseDialog } from './shFlow.ts';",
+        "export { MOCK_APPROVAL_VALID_S, createMockShApi, shiftReleased } from './shMock.ts';",
+      ].join('\n'),
+      resolveDir: here,
+      loader: 'ts',
+    },
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    outfile: outFile,
+    external: ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client', 'react-dom/server'],
+    define: { 'import.meta.env.DEV': 'false' },
+    plugins: [inlineCss],
+    logLevel: 'silent',
+  });
+  M = await import(pathToFileURL(outFile).href);
+});
+
+const h = React.createElement;
+const noop = () => {};
+const WAITING = R.detail_waiting.body.action;
+const MANUAL = R.detail_manual.body.action;
+
+function state({ src = R, overview = 'overview', mutate = null, detail = null, selected = null } = {}) {
+  const s = { ...M.SH_INIT };
+  const ovBody = structuredClone(src[overview].body);
+  if (mutate) mutate(ovBody);
+  s.overview = M.parseOverview(ovBody);
+  s.list = M.parseActions(src === R ? R.actions.body : F.actions.body);
+  s.settings = M.parseSettings(src.settings.body);
+  if (detail) {
+    s.detail = M.parseDetail(R[detail].body);
+    s.plan = null;
+    s.planFor = selected;
+  }
+  return s;
+}
+
+function controls(flow = {}) {
+  const opened = [];
+  return {
+    opened,
+    c: {
+      flow: { ...M.FLOW_INIT, ...flow },
+      onOpen: t => opened.push(t),
+      onClose: noop,
+      onAck: noop,
+      onConfirm: noop,
+    },
+  };
+}
+
+function screen(s, { isAdmin = true, ctl = controls().c, selected = null } = {}) {
+  return renderToStaticMarkup(h(M.SelfHealingScreen, {
+    state: s, isAdmin, controls: ctl, filters: M.DEFAULT_LIST_FILTERS, selected, onRefresh: noop, onFilters: noop, onSelect: noop,
+  }));
+}
+
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', '#x27': "'", '#39': "'", nbsp: ' ' };
+function text(html) {
+  return html.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ')
+    .replace(/&(amp|lt|gt|quot|#x27|#39|nbsp);/g, (_, e) => ENT[e]).replace(/\s+/g, ' ').trim();
+}
+const body = html => html.replace(/<style>[\s\S]*?<\/style>/g, '');
+const buttons = html => [...body(html).matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(m => ({ attrs: m[1], label: text(m[2]) }));
+const CHANGING = /^(Beobachten|Freigabe|Freigeben …|Ablehnen …|Vorabprüfung starten …|Modus setzen|Prüfung starten|Freigeben und ausführen|Ablehnen|Wird gesendet …|Abbrechen)$/;
+const changing = html => buttons(html).filter(b => CHANGING.test(b.label)).map(b => b.label);
+
+const waitingDetail = (opts = {}) => {
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id });
+  return screen(s, { selected: WAITING.action_id, ...opts });
+};
+const manualDetail = (opts = {}) => {
+  const s = state({ detail: 'detail_manual', selected: MANUAL.action_id });
+  return screen(s, { selected: MANUAL.action_id, ...opts });
+};
+
+test('the fixture is what the tests need: open latch, admin with a session, waiting and MANUAL records', () => {
+  const ov = M.parseOverview(R.overview.body);
+  assert.equal(M.isReleased(ov), true);
+  assert.deepEqual(ov.viewer, { admin: true, session: true });
+  assert.equal(WAITING.state, 'waiting_approval');
+  assert.equal(MANUAL.state, 'manual_recovery_required');
+  assert.equal(M.controlsAllowed(ov, true, true), true);
+  assert.equal(M.controlsAllowed(ov, false, true), false);
+  assert.equal(M.controlsAllowed(ov, true, false), false);
+});
+
+test('released, admin with a session: mode buttons per router and the approval buttons', () => {
+  const html = waitingDetail();
+  const labels = changing(html);
+  assert.ok(labels.includes('Beobachten') && labels.includes('Freigabe'), labels.join(','));
+  assert.ok(labels.includes('Freigeben …') && labels.includes('Ablehnen …'), labels.join(','));
+  const t = text(html);
+  assert.ok(!t.includes(M.OBSERVE_TITLE), 'the latch notice is not shown when open');
+  assert.ok(t.includes('AP Wohnzimmer'), 'the router name, not its id');
+  // the current mode is pressed and disabled (nothing to change)
+  const approval = buttons(html).find(b => b.label === 'Freigabe');
+  assert.match(approval.attrs, /aria-pressed="true"/);
+  assert.match(approval.attrs, /disabled/);
+});
+
+test('a router name that only carries an id is not shown as a name (short label instead)', () => {
+  const rid = WAITING.router_id;
+  for (const bad of [`Router ${rid}`, rid.slice(0, 12), 'Router 01JABCDEFGHJKMNPQRSTVWXYZ0', `rem_${'a'.repeat(32)}`]) {
+    const s = state({ mutate: b => { b.routers[0].name = bad; } });
+    const t = text(screen(s));
+    assert.ok(!t.includes(bad), bad);
+    assert.ok(t.includes(M.routerText(rid)), `${bad}: falls back to ${M.routerText(rid)}`);
+  }
+  assert.equal(M.nameOf('AP Wohnzimmer', rid), 'AP Wohnzimmer');
+  assert.equal(M.nameOf('Keller 2', rid), 'Keller 2');
+});
+
+test('latch closed: no control at all, and the notice says why', () => {
+  for (const mutate of [
+    b => { b.write_path_released = false; b.write_path = false; b.release_mode = 'observe_only'; },
+    b => { b.write_path_released = false; },
+    b => { delete b.write_path_released; },
+    b => { b.write_path = false; },
+  ]) {
+    const s = state({ mutate, detail: 'detail_waiting', selected: WAITING.action_id });
+    const html = screen(s, { selected: WAITING.action_id });
+    assert.deepEqual(changing(html), []);
+    assert.doesNotMatch(body(html), /<input\b|role="dialog"/);
+  }
+  // the shipped fixture (latch shut) shows the notice word for word
+  const t = text(screen(state({ src: F })));
+  assert.ok(t.includes('Reparaturen sind in dieser Version noch nicht freigeschaltet; Self-Healing beobachtet nur.'), t.slice(0, 300));
+  assert.deepEqual(changing(screen(state({ src: F }))), []);
+});
+
+test('a non-admin never sees a control (by Home Assistant, by the server or without a session)', () => {
+  // Home Assistant says: no admin
+  assert.deepEqual(changing(waitingDetail({ isAdmin: false })), []);
+  // the server says: no admin, or no login session (long-lived token)
+  for (const viewer of [{ admin: false, session: true }, { admin: true, session: false }, undefined]) {
+    const s = state({ mutate: b => { if (viewer) b.viewer = viewer; else delete b.viewer; }, detail: 'detail_waiting', selected: WAITING.action_id });
+    assert.deepEqual(changing(screen(s, { selected: WAITING.action_id })), [], JSON.stringify(viewer));
+  }
+  // the real non-admin answer
+  const user = screen(state({ overview: 'user_overview' }), { isAdmin: false });
+  assert.deepEqual(changing(user), []);
+  assert.ok(!text(user).includes('AP Wohnzimmer'), 'no names for non-admins');
+  // without a write client (controls null) nothing either
+  assert.deepEqual(changing(screen(state({ detail: 'detail_waiting', selected: WAITING.action_id }), { ctl: null, selected: WAITING.action_id })), []);
+});
+
+test('the waiting approval names router, action, reason, preflight, backup, what happens and no rollback', () => {
+  const t = text(waitingDetail());
+  assert.ok(t.includes('AP Wohnzimmer'));
+  assert.ok(t.includes(M.NO_ROLLBACK_TEXT), 'no rollback is said');
+  assert.ok(t.includes(M.whatHappensText(WAITING.action_type, WAITING.params ?? {}).slice(0, 40)), 'what happens');
+  assert.match(t, /Sicherung|Backup/);
+  assert.match(t, /Vorabprüfung/);
+  // every preflight check is a mark AND a word
+  const html = body(waitingDetail());
+  const marks = [...html.matchAll(/class="sh-check__mark sh-check__mark--(\w+)"[^>]*>([^<]*)</g)];
+  assert.ok(marks.length >= 5, `${marks.length} checks`);
+  for (const [, tone, mark] of marks) assert.ok(['✓', '✗', '–', '?'].includes(mark), `${tone} ${mark}`);
+});
+
+test('approve opens the dialog; without the ticked confirmation the confirm button is disabled', () => {
+  const ticket = { kind: 'approve', actionId: WAITING.action_id, bindingHash: WAITING.approval.binding_hash, fingerprint: WAITING.state_fingerprint };
+  const unticked = waitingDetail({ ctl: controls({ dialog: ticket, ack: false }).c });
+  const b = body(unticked);
+  assert.match(b, /role="dialog"/);
+  assert.match(b, /aria-modal="true"/);
+  assert.match(b, /aria-labelledby="sh-dialog-title"/);
+  assert.match(b, /<input type="checkbox"/);
+  assert.ok(text(unticked).includes(M.ACK_LABEL));
+  assert.equal(M.ACK_LABEL, 'Die gespeicherte Konfiguration ist die laufende');
+  const confirm = buttons(unticked).find(x => x.label === 'Freigeben und ausführen');
+  assert.ok(confirm, 'the confirm button');
+  assert.match(confirm.attrs, /disabled=""/);
+  // ticked: enabled
+  const ticked = waitingDetail({ ctl: controls({ dialog: ticket, ack: true }).c });
+  assert.doesNotMatch(buttons(ticked).find(x => x.label === 'Freigeben und ausführen').attrs, /disabled/);
+  // busy: the confirm button says so and every changing button is disabled
+  const busy = waitingDetail({ ctl: controls({ dialog: ticket, ack: true, busy: true }).c });
+  const sending = buttons(busy).find(x => x.label === 'Wird gesendet …');
+  assert.match(sending.attrs, /disabled=""/);
+  assert.match(sending.attrs, /aria-busy="true"/);
+  for (const x of buttons(busy).filter(y => CHANGING.test(y.label))) assert.match(x.attrs, /disabled/, x.label);
+});
+
+test('the dialog of a reject or a mode change has no checkbox, and is confirmable', () => {
+  const rej = waitingDetail({ ctl: controls({ dialog: { kind: 'reject', actionId: WAITING.action_id } }).c });
+  assert.doesNotMatch(body(rej), /<input\b/);
+  assert.doesNotMatch(buttons(rej).find(x => x.label === 'Ablehnen').attrs, /disabled/);
+  const mode = screen(state(), { ctl: controls({ dialog: { kind: 'mode', routerId: WAITING.router_id, mode: 'observe' } }).c });
+  assert.match(body(mode), /role="dialog"/);
+  assert.ok(buttons(mode).some(x => x.label === 'Modus setzen'));
+});
+
+test('MANUAL_RECOVERY_REQUIRED is unmistakable: an alert with a sign and words, in the overview and the detail', () => {
+  const html = body(manualDetail());
+  assert.match(html, /role="alert"/);
+  const t = text(html);
+  assert.ok(t.includes(M.MANUAL_TITLE), t.slice(0, 400));
+  assert.ok(t.includes('⚠'));
+  assert.ok(t.includes(M.stateText('manual_recovery_required')));
+  // the closed latch shows it too
+  const shut = state({ mutate: b => { b.write_path_released = false; b.write_path = false; } });
+  assert.ok(text(screen(shut)).includes(M.MANUAL_TITLE));
+});
+
+test('escalation: open breaker, held router and paused fleet are listed in words', () => {
+  const t = text(screen(state()));
+  assert.ok(t.includes(M.escalationText('breaker_open')), 'breaker');
+  assert.ok(t.includes(M.escalationText('router_held')), 'hold');
+  assert.match(t, /Flotte/);
+  assert.ok(t.includes(M.reasonText('fleet_failures')));
+});
+
+test('unknown is never green in the rendered tab', () => {
+  // a check whose status is unknown gets the warn mark "?", never the ok tone
+  const d = structuredClone(R.detail_waiting.body);
+  const checks = d.action.preflight;
+  assert.ok(Array.isArray(checks) && checks.length > 0);
+  assert.ok(body(waitingDetail()).includes('sh-check__mark--ok'), 'the passed checks are green as they come');
+  for (const [i, c] of checks.entries()) c.outcome = ['unknown', 'zz_new', null][i % 3];
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id });
+  s.detail = M.parseDetail(d);
+  const html = body(screen(s, { selected: WAITING.action_id }));
+  assert.doesNotMatch(html, /sh-check__mark--ok|sh-tone--ok/);
+  assert.match(html, /sh-check__mark--warn/);
+});
+
+test('the result of a change is read out (aria-live) and never only a colour', () => {
+  const html = body(screen(state(), { ctl: controls({ result: { ok: false, text: 'Abgelehnt: Die Lage hat sich geändert.' } }).c }));
+  assert.match(html, /class="sh-live"[^>]*aria-live="polite"|aria-live="polite"[^>]*class="sh-live"/);
+  assert.ok(text(html).includes('Abgelehnt: Die Lage hat sich geändert.'));
+});
+
+test('dev mock: the released answers are moved to now, the approval stays valid ten minutes; the fixture is untouched', async () => {
+  const before = JSON.stringify(R);
+  const now = 2_000_000_000;
+  const moved = M.shiftReleased(R.detail_waiting, now).body.action;
+  assert.equal(moved.approval.expires_at, now + M.MOCK_APPROVAL_VALID_S);
+  assert.equal(M.MOCK_APPROVAL_VALID_S, 600);
+  assert.ok(moved.created_at <= now - 60 && moved.created_at > now - 7 * 86400, String(moved.created_at));
+  assert.ok(moved.history.every(h => h.ts <= now - 60), 'history in the past');
+  assert.equal(M.shiftReleased(R.overview, now).body.generated_at, now);
+  // ids, hashes and states stay as recorded
+  assert.equal(moved.action_id, WAITING.action_id);
+  assert.equal(moved.approval.binding_hash, WAITING.approval.binding_hash);
+  assert.equal(JSON.stringify(R), before);
+  // the mock api answers with the moved times (real clock)
+  const d = await M.createMockShApi('released').action(WAITING.action_id);
+  assert.ok(d.action.approvalExpiresAt > Date.now() / 1000 + 500);
+});
+
+// ── Review of C2-G (P2-2, P3-4/5/7/12) ──
+
+const TICKET = { kind: 'approve', actionId: WAITING.action_id, bindingHash: WAITING.approval.binding_hash, fingerprint: WAITING.state_fingerprint };
+const confirmOf = html => buttons(html).find(x => x.label === 'Freigeben und ausführen');
+
+test('P2-2: the record changed while the dialog is open: the dialog says so and cannot be confirmed', () => {
+  const other = '1'.repeat(64);
+  const variants = [
+    ['new ticket', d => { d.action.approval.binding_hash = other; }],
+    ['new preflight', d => { d.action.state_fingerprint = other; }],
+    ['no longer waiting', d => { d.action.state = 'approved'; }],
+  ];
+  for (const [why, change] of variants) {
+    const d = structuredClone(R.detail_waiting.body);
+    change(d);
+    const s = state({ detail: 'detail_waiting', selected: WAITING.action_id });
+    s.detail = M.parseDetail(d);
+    const html = screen(s, { selected: WAITING.action_id, ctl: controls({ dialog: TICKET, ack: true }).c });
+    assert.ok(text(html).includes(M.DIALOG_CHANGED_TEXT), why);
+    assert.match(body(html), /data-changed=""/, why);
+    assert.match(confirmOf(html).attrs, /disabled=""/, why);
+  }
+  // the record is gone (another one selected): changed too
+  const gone = state({ detail: 'detail_manual', selected: MANUAL.action_id });
+  const html = screen(gone, { selected: MANUAL.action_id, ctl: controls({ dialog: TICKET, ack: true }).c });
+  assert.ok(text(html).includes(M.DIALOG_CHANGED_TEXT));
+  assert.match(confirmOf(html).attrs, /disabled=""/);
+  // unchanged: no notice, confirmable
+  const same = waitingDetail({ ctl: controls({ dialog: TICKET, ack: true }).c });
+  assert.ok(!text(same).includes(M.DIALOG_CHANGED_TEXT));
+  assert.doesNotMatch(confirmOf(same).attrs, /disabled/);
+});
+
+test('P3-4: the first focus of the dialog is "Abbrechen", never the confirm button', () => {
+  const tsx = readFileSync(join(here, 'SelfHealingView.tsx'), 'utf8');
+  assert.match(tsx, /\(cancel\.current \?\? el\)\?\.focus\(\);/);
+  assert.match(tsx, /<button type="button" ref=\{cancel\}[^\n]*\n\s*Abbrechen\n/);
+  assert.doesNotMatch(tsx, /autoFocus/);
+});
+
+test('P3-12: dialog keys: Esc closes (not while sending), Tab and Shift+Tab wrap, from outside Tab goes in', () => {
+  assert.deepEqual(M.dialogKey('Escape', false, 3, 1, false), { kind: 'close' });
+  assert.deepEqual(M.dialogKey('Escape', false, 3, 1, true), { kind: 'block' });
+  assert.deepEqual(M.dialogKey('Tab', false, 3, 2, false), { kind: 'focus', index: 0 });
+  assert.deepEqual(M.dialogKey('Tab', true, 3, 0, false), { kind: 'focus', index: 2 });
+  assert.equal(M.dialogKey('Tab', false, 3, 0, false), null, 'inside: the browser moves on');
+  assert.equal(M.dialogKey('Tab', true, 3, 2, false), null);
+  assert.deepEqual(M.dialogKey('Tab', false, 3, -1, false), { kind: 'focus', index: 0 });
+  assert.deepEqual(M.dialogKey('Tab', true, 3, -1, false), { kind: 'focus', index: 2 });
+  assert.deepEqual(M.dialogKey('Tab', false, 0, -1, false), { kind: 'block' });
+  assert.equal(M.dialogKey('Enter', false, 3, 0, false), null);
+  // the listener uses it, and the focus goes back to the opener on close
+  const tsx = readFileSync(join(here, 'SelfHealingView.tsx'), 'utf8');
+  assert.match(tsx, /const act = dialogKey\(e\.key, e\.shiftKey,/);
+  assert.match(tsx, /if \(opener && opener\.isConnected\) opener\.focus\(\);/);
+});
+
+test('P3-5: when the rights go away, an open dialog closes', () => {
+  const open = { ...M.FLOW_INIT, dialog: TICKET };
+  assert.equal(M.mustCloseDialog(open, false), true);
+  assert.equal(M.mustCloseDialog(open, true), false);
+  assert.equal(M.mustCloseDialog(M.FLOW_INIT, false), false);
+  // and the screen never shows a dialog without the rights
+  const shut = state({ mutate: b => { b.write_path_released = false; }, detail: 'detail_waiting', selected: WAITING.action_id });
+  assert.doesNotMatch(body(screen(shut, { selected: WAITING.action_id, ctl: controls({ dialog: TICKET, ack: true }).c })), /role="dialog"/);
+});
+
+test('P3-7: an unknown MANUAL count is not silent', () => {
+  const s = state({ mutate: b => { delete b.counts.by_state.manual_recovery_required; } });
+  const html = body(screen(s));
+  assert.match(html, /data-manual="unknown"/);
+  const t = text(html);
+  assert.ok(t.includes(`${M.MANUAL_TITLE}: Anzahl unbekannt`));
+  assert.ok(t.includes(M.MANUAL_UNKNOWN_TEXT));
+  // zero: nothing
+  const zero = state({ mutate: b => { b.counts.by_state.manual_recovery_required = 0; } });
+  assert.doesNotMatch(body(screen(zero)), /data-manual=/);
+});

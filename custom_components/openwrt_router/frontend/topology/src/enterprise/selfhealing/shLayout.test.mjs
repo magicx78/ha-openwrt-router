@@ -64,11 +64,11 @@ test('below the width a record row needs, the row becomes a wrapping card', () =
   assert.match(b, /\.sh-history__item \{[^}]*flex-wrap: wrap;/);
 });
 
-test('on phones every control is at least 40 px tall and facts are one column', () => {
+test('on phones every control is at least 44 px tall and facts are one column', () => {
   const b = block('@media (max-width: 600px)');
-  assert.match(b, /\.sh-chip \{[^}]*min-height: 40px;/);
-  assert.match(b, /\.sh-field select \{[^}]*min-height: 40px;/);
-  assert.match(b, /\.sh \.cfg-btn \{[^}]*min-height: 40px;/);
+  assert.match(b, /\.sh-chip \{[^}]*min-height: 44px;/);
+  assert.match(b, /\.sh-field select \{[^}]*min-height: 44px;/);
+  assert.match(b, /\.sh \.cfg-btn \{[^}]*min-height: 44px;/);
   assert.match(b, /\.sh-fact, \.sh-card \.sh-fact \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
 });
 
@@ -83,7 +83,23 @@ test('a flex-basis sits only on items of a row flex box (never a height in the .
 test('unknown is muted text, never a status colour', () => {
   assert.match(rule('.sh-unknown'), /color: var\(--text-muted\);/);
   assert.doesNotMatch(rule('.sh-unknown'), /green|--ok/);
-  assert.doesNotMatch(css, /--green/);
+  // green only on a passed check and the ok tone, never on unknown, warn or muted (C2-G)
+  const greens = [...css.matchAll(/\n([^{}\n]+)\{[^}]*--green[^}]*\}/g)].map(m => m[1].trim());
+  assert.deepEqual(greens, ['.sh-check__mark--ok, .sh-tone--ok']);
+  for (const sel of ['.sh-check__mark--warn, .sh-tone--warn', '.sh-check__mark--muted, .sh-tone--muted']) {
+    assert.doesNotMatch(rule(sel), /green|--ok|--acid/, sel);
+  }
+});
+
+test('C2-G: every action, the confirmation box and the dialog buttons are at least 44 px', () => {
+  assert.match(rule('.sh .sh-action'), /min-height: 44px;/);
+  assert.match(css, /\.sh-ack \{[^}]*min-height: 44px;/);
+});
+
+test('C2-G: the dialog animation is CSS only and stops for reduced motion', () => {
+  assert.match(css, /@keyframes sh-dialog-in/);
+  const b = block('@media (prefers-reduced-motion: reduce)');
+  assert.match(b, /animation: none/);
 });
 
 test('focus is visible on every control of the tab', () => {
@@ -109,4 +125,16 @@ test('P3-2: an outdated block is visibly framed and labelled', () => {
   assert.doesNotMatch(rule('.sh-stale'), /flex:\s*\d/);
   assert.match(rule('.sh-stale__label'), /color: var\(--amber\);/);
   assert.match(tsx, /<strong className="sh-stale__label">\{STALE_LABEL\}<\/strong>/);
+});
+
+test('C2-G review P3-10: on a touch screen of any width every control is at least 44 px', () => {
+  const b = block('@media (pointer: coarse)');
+  assert.match(b, /\.sh-chip, \.sh-field select, \.sh \.cfg-btn \{ min-height: 44px; \}/);
+});
+
+test('C2-G review P3-11: the dialog height follows the visible viewport (dvh, vh only as fallback)', () => {
+  for (const m of css.matchAll(/max-height: calc\(100vh - (\d+)px\);/g)) {
+    assert.ok(css.includes(`max-height: calc(100vh - ${m[1]}px); max-height: calc(100dvh - ${m[1]}px);`), m[0]);
+  }
+  assert.equal((css.match(/100dvh/g) ?? []).length, 2);
 });

@@ -6,8 +6,10 @@
    Narrow layout down to 360 px: tiles, cards and filters wrap (never scroll
    sideways); below the width a record row needs, the row becomes a card
    (container query, the Time Machine pattern). Long codes without spaces
-   break between letters (.sh overflow-wrap). Controls are 40 px tall at
-   phone width. In the wide row a pill never wraps inside itself: its
+   break between letters (.sh overflow-wrap). Controls are 44 px tall at
+   phone width (touch targets); the buttons that change something
+   (.sh-action) and the confirmation box are 44 px everywhere. The dialog
+   fades in with CSS only, and not at all with prefers-reduced-motion. In the wide row a pill never wraps inside itself: its
    column fits the longest label (measured in Chrome at 12.5 px: state
    17.45em "Wiederherstellung von Hand nötig", risk 10.87em "Risiko 0 – nur
    lesend"); below the row's width the row is a card and pills wrap between
@@ -137,14 +139,76 @@
   .sh-history__reason { flex: 1 1 100%; }
 }
 
+/* Results of a change, read out by screen readers (visually hidden, always present) */
+.sh-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+/* MANUAL_RECOVERY_REQUIRED: unmistakable (pink notice, icon and words, never colour alone) */
+.sh-manual { flex-direction: column; align-items: flex-start; }
+.sh-manual strong { font-size: 13px; }
+/* Status of a check: a mark and a word, the colour only on top */
+.sh-checks { list-style: none; display: flex; flex-direction: column; gap: 3px; padding: 0; margin: 2px 0 0; min-width: 0; }
+.sh-check { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); gap: 4px; min-width: 0; }
+.sh-check__mark { font-weight: 600; text-align: center; }
+.sh-check__mark--ok, .sh-tone--ok { color: var(--green); }
+.sh-check__mark--critical, .sh-tone--critical { color: var(--red); }
+.sh-check__mark--warn, .sh-tone--warn { color: var(--amber); }
+.sh-check__mark--muted, .sh-tone--muted { color: var(--text-muted); }
+.sh-tone--info { color: var(--teal); }
+.sh-preflight { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Escalation */
+.sh-escalation { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 8px 0 0; min-width: 0; }
+.sh-escalation__item {
+  display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; padding: 6px 10px; font-size: 12.5px;
+  border-left: 3px solid var(--amber); border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03);
+}
+.sh-escalation__item strong { color: var(--amber); }
+/* Buttons that change something, the mode switch and the approval */
+.sh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.sh-modeswitch { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.sh .sh-action { min-height: 44px; padding: 8px 14px; white-space: normal; }
+.sh .sh-action.active { color: var(--acid); border-color: var(--acid); }
+.sh .sh-action--primary { color: var(--on-pink); background: var(--pink); border-color: var(--pink); }
+.sh .sh-action:disabled { opacity: 0.5; cursor: not-allowed; }
+.sh .sh-action:focus-visible, .sh .sh-ack input:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+.sh-approval { padding: 8px 10px; border: 1px solid rgba(var(--rgb-warn), 0.6); border-radius: var(--radius-xs); }
+/* The confirmation box: a 44 px row, the box itself 22 px */
+.sh-ack { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; color: var(--text-primary); cursor: pointer; }
+.sh-ack input { width: 22px; height: 22px; margin: 0; accent-color: var(--acid); flex: none; }
+/* The modal dialog */
+.sh-modal {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgba(var(--rgb-bg), 0.78);
+}
+.sh-dialog {
+  display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 560px;
+  max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); /* dvh: the phone's toolbars; vh only as fallback */
+  overflow-y: auto; padding: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs);
+  background: var(--surface-raised); color: var(--text-primary); font-size: 13px;
+  animation: sh-dialog-in 160ms ease-out;
+}
+.sh-dialog:focus { outline: none; }
+.sh-dialog__title { margin: 0; font-size: 15px; font-weight: 600; }
+.sh-dialog__text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@keyframes sh-dialog-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sh-dialog { animation: none; }
+}
+
+/* Touch screens of any width (tablets, a phone in landscape): every control at least 44 px */
+@media (pointer: coarse) {
+  .sh-chip, .sh-field select, .sh .cfg-btn { min-height: 44px; }
+}
+
 @media (max-width: 600px) {
   .sh-fact, .sh-card .sh-fact { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .sh-fact { padding: 2px 0; }
-  .sh-chip { min-height: 40px; flex: 1 1 auto; text-align: center; }
+  .sh-chip { min-height: 44px; flex: 1 1 auto; text-align: center; }
   .sh-chips { flex: 1 1 100%; }
   .sh-field { flex: 1 1 100%; }
-  .sh-field select { min-height: 40px; width: 100%; }
-  .sh .cfg-btn { min-height: 40px; }
+  .sh-field select { min-height: 44px; width: 100%; }
+  .sh .cfg-btn { min-height: 44px; }
+  .sh-actions .sh-action, .sh-modeswitch .sh-action { flex: 1 1 100%; }
+  .sh-modal { padding: 8px; align-items: flex-end; }
+  .sh-dialog { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
   .sh-toggle { width: 100%; }
   .sh-score li { grid-template-columns: minmax(0, 1fr) 3.5em; }
   .sh-score__reason { grid-column: 1 / -1; }

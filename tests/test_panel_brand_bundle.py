@@ -64,6 +64,8 @@ BUNDLE_VERSIONS = {
     "4d51e0057785a5ffe6dac5c6e3b02e1dfe3142d85078f915b725bc1933a31cf0": "20261206-c2e-routes1",
     "a97945e19e5550bb48cf25ccb983b107112a42bc255c8eb3add0d717f0bf2a11": "20261206-c2-gate1",
     "70f3336e79ed2cb6884c0772975b7948afe419f7658695fad30ea695aa55da4f": "20261206-uplinks2",
+    # C2-G: Self-Healing tab with mode, approval and confirmation dialog (behind the latch)
+    "fd4ee9d4b5f363f5fc7f1054f11b477f944d04b149ccb307d4257943357d65cc": "20261206-c2g-tab1",
 }
 
 CDN_HOSTS = (

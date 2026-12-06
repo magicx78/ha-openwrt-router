@@ -36,6 +36,8 @@ export interface Hold {
 
 export interface RouterRow {
   routerId: string;
+  /** The router's name (device or entry title, never an address; admins only); null: none sent. */
+  name: string | null;
   loaded: boolean | null;
   configuredMode: string | null;
   effectiveMode: string | null;
@@ -60,7 +62,14 @@ export interface Overview {
   status: string | null;
   generatedAt: number | null;
   releaseMode: string | null;
+  /** A repair can be approved in this build right now (write path built in AND delivery latch open). */
   writePath: boolean | null;
+  /** The delivery latch alone (C2-G); anything but true counts as shut. */
+  writePathReleased: boolean | null;
+  /** Who reads: an administrator, and with a login session (the only token the writing routes accept). */
+  viewer: { admin: boolean | null; session: boolean | null } | null;
+  /** Breakers, holds and the fleet pause (admins only; null: not in the answer). */
+  escalation: Escalation | null;
   automaticRollback: string | null;
   fleet: {
     paused: boolean | null;
@@ -76,6 +85,44 @@ export interface Overview {
   /** Router rows of the answer without a valid id or form (not shown, but counted). */
   routersUnreadable: number;
   pendingIncidents: number | null;
+}
+
+/** One thing that waits for a person or for time (heal_escalation.EscalationItem). */
+export interface EscalationItem {
+  kind: string | null;
+  cause: string | null;
+  routerId: string | null;
+  actionId: string | null;
+  actionType: string | null;
+  sinceSAgo: number | null;
+  remainingS: number | null;
+}
+
+/** One breaker key (router, action, component) of heal_escalation. */
+export interface BreakerKey {
+  routerId: string | null;
+  actionType: string | null;
+  phase: string | null;
+  failures: number | null;
+  cause: string | null;
+  cooldownRemainingS: number | null;
+}
+
+/** heal_escalation.EscalationView as the overview sends it to administrators. */
+export interface Escalation {
+  breakersOpen: number | null;
+  breakersHalfOpen: number | null;
+  fleet: {
+    paused: boolean | null;
+    cause: string | null;
+    remainingS: number | null;
+    endUnknown: boolean | null;
+    failures24h: number | null;
+    threshold: number | null;
+  };
+  keys: BreakerKey[];
+  items: EscalationItem[];
+  itemsDropped: number | null;
 }
 
 export interface Flags {
@@ -177,6 +224,13 @@ export interface RecordDetail extends ActionRow {
   history: HistoryEntry[];
   preflight: Check[] | null;
   approvalStatus: string | null;
+  /** The approval ticket's binding (sent back with an approval; never shown). */
+  approvalBindingHash: string | null;
+  approvalExpiresAt: number | null;
+  /** The preflight's fingerprint (sent back with an approval; never shown). */
+  stateFingerprint: string | null;
+  /** Parameters of the action (codes only, e.g. the service of a restart). */
+  params: Readonly<Record<string, string>>;
   backupVersionId: Opt<string>;
   backupReason: Opt<string>;
   expectedImpact: Impact | null;
@@ -269,6 +323,25 @@ export interface Explanation {
   candidate: Candidate | null;
 }
 
+/** One check of a plan's preflight (heal_preflight.CheckResult). */
+export interface PlanCheck {
+  check: string | null;
+  /** pass, fail, unknown, not_applicable (or what else the server says). */
+  status: string | null;
+  critical: boolean | null;
+  blocks: boolean | null;
+  reason: string | null;
+}
+
+/** The plan's preflight block (heal_engine.Plan.preflight). */
+export interface PlanPreflight {
+  verdict: string | null;
+  reason: string | null;
+  actionType: string | null;
+  blocking: string[];
+  checks: PlanCheck[];
+}
+
 /** One entry of GET …/plans (what would be proposed and what would block). */
 export interface Plan {
   actionId: string | null;
@@ -283,6 +356,8 @@ export interface Plan {
   proposedActionType: string | null;
   plannedChanges: Change[] | undefined;
   explanation: Explanation | null;
+  /** undefined: not in the answer (unknown); null: the server sent none. */
+  preflight: Opt<PlanPreflight>;
 }
 
 export interface RouterSetting {
@@ -312,4 +387,33 @@ export interface ShApi {
   /** The plan of one record (null: the server listed none for it). */
   plan(actionId: string, signal?: AbortSignal): Promise<Plan | null>;
   settings(signal?: AbortSignal): Promise<Settings>;
+}
+
+/** The answer of a writing route (heal_views, C2-E). */
+export interface WriteResult {
+  ok: boolean;
+  /** The flow's code (approved, preflight_started, mode_observe …). */
+  code: string;
+  /** The record the step is about, when the server names one. */
+  actionId: string | null;
+}
+
+/** What an approval sends back: the ticket and the preflight it was made for, and the confirmation. */
+export interface ApproveInput {
+  bindingHash: string;
+  fingerprint: string;
+  /** "The stored configuration is the running one": must be literally true, else nothing is sent. */
+  savedConfigIsRunning: boolean;
+}
+
+/**
+ * The tab's ONLY writing access (shWriteApi.ts): POST requests to the
+ * writing routes of heal_views.py. Errors are ShApiError(status, code,
+ * {field, reason}).
+ */
+export interface ShWriteApi {
+  setMode(routerId: string, mode: 'observe' | 'approval'): Promise<WriteResult>;
+  preflight(actionId: string): Promise<WriteResult>;
+  approve(actionId: string, input: ApproveInput): Promise<WriteResult>;
+  reject(actionId: string): Promise<WriteResult>;
 }

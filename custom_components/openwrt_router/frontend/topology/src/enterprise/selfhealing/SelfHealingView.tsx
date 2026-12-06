@@ -1,38 +1,40 @@
 /**
  * SelfHealingView — Enterprise sub-tab "Self-Healing" (Self-Healing Center,
- * package J of Phase 7). READ ONLY: 1.53.0 observes and proposes; it never
- * calls a router, never executes and never changes a configuration. This
- * tab therefore has no control that changes anything: the only buttons are
- * "Aktualisieren", "Details anzeigen/schließen", "Erneut versuchen" and the
- * list filters, all of which only read (GET, shApi.ts).
+ * Phase 7). It shows what Self-Healing observes and proposes and, only when
+ * the server says repairs are released (delivery latch, C2-G), lets an
+ * administrator with a login session set a router's mode (Observe or
+ * Approval), start a preflight and approve or reject a waiting repair.
  *
- * From top to bottom: the observe-only notice (in every state), the
- * overview (counts, last activity, the rollback line), routers and modes
- * (configured and effective mode, holds, fleet pause), the records (open
- * and closed, newest first) with the detail of one record opened in place
- * (history, explanation, the candidate labelled "Kandidat – nicht
- * ausgeführt", what would block), and the settings as stored (display only).
- * Non-administrators get the counts only (the server masks everything else).
+ * While the latch is shut (the shipped default) or its state is unknown,
+ * the tab shows no control that changes anything; non-administrators never
+ * see one. Every change goes through a confirmation dialog (shFlow.ts) and
+ * the one writing client (shWriteApi.ts); an approval additionally needs
+ * the ticked confirmation "Die gespeicherte Konfiguration ist die laufende".
  *
- * Truth or unknown: a missing value reads "unbekannt" (with the reason
- * where one is known), never 0, "nein" or green; a failed request shows an
- * error, never an empty "all fine"; "no records yet" is a state of its own.
- * Everything the server sends is rendered as React text, never as HTML;
- * the tab adds no address, host name or client name.
+ * From top to bottom: the notice (latch shut or open), the alert for
+ * records that need manual recovery, the overview, routers and modes,
+ * breakers/holds/fleet pause (escalation), the records with the detail of
+ * one record (history, preflight, approval, verification), the settings.
  *
- * Polling: when opened, on "Aktualisieren", and then at most every 60 s
- * while the page is visible (the other tabs' rule); EnterpriseView mounts
- * only the active tab, so a hidden tab sends nothing.
+ * Truth or unknown: a missing value reads "unbekannt", never 0, "nein" or
+ * green; a status is never shown by colour alone. Everything the server
+ * sends is rendered as React text, never as HTML.
+ *
+ * Polling: when opened, on "Aktualisieren", after every change, and then at
+ * most every 60 s while the page is visible.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import configCSS from '../config/config.css?inline';
 import wifiCSS from '../wifi/wifi.css?inline';
 import shCSS from './selfhealing.css?inline';
 import {
-  ALL_STATES, CANDIDATE_LABEL, CANDIDATE_NOTE, DEFAULT_LIST_FILTERS, EMPTY_TEXT, EMPTY_TITLE, HOLD_OUTCOME_NOTE, LOADING_TEXT,
-  MASKED_TEXT, MODE_NOTE, NO_CANDIDATE_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS,
-  ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
+  ACK_HINT, ACK_LABEL, ALL_STATES, CANDIDATE_LABEL, CANDIDATE_NOTE, DEFAULT_LIST_FILTERS, EMPTY_TEXT, EMPTY_TITLE,
+  HOLD_OUTCOME_NOTE, LOADING_TEXT, MANUAL_TITLE, MASKED_TEXT, MODE_NOTE, NO_CANDIDATE_TEXT, NO_ROLLBACK_TEXT,
+  NO_SESSION_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS, RELEASED_TEXT,
+  RELEASED_TITLE, ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
+  backupText, checkIdText, checkStatusView, controlsAllowed, escalationText, isReleased, manualCount, manualText,
+  routerName, verificationView, whatHappensText,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
   isEmptyList, isoUtc, listNotes, modeText, modeWhy, needsModeNote, outcomeView, permissionText, playbookText,
@@ -42,10 +44,28 @@ import {
   type ListFilter, type ListFilters, type Tone,
 } from './shLogic.ts';
 import { createShLoader, type LoadHow, type LoadResult, type ShLoader } from './shLoader.ts';
+import { FLOW_INIT, canConfirm, createShFlow, mustCloseDialog, ticketMatches, type DialogTarget, type FlowState } from './shFlow.ts';
 import type {
-  ActionList, ActionRow, Candidate, Change, Detail, Explanation, Gate, Hold, Opt, Overview, Plan, Policy, RouterRow,
-  Settings, ShApi,
+  ActionList, ActionRow, Candidate, Change, Detail, Escalation, Explanation, Gate, Hold, Opt, Overview, Plan, Policy,
+  PlanPreflight, RecordDetail, RouterRow, Settings, ShApi, ShWriteApi,
 } from './shTypes';
+
+/** What the screen may offer: given only when controlsAllowed() says yes (latch open, admin, session, writer). */
+export interface Controls {
+  flow: FlowState;
+  onOpen: (t: DialogTarget) => void;
+  onClose: () => void;
+  onAck: (v: boolean) => void;
+  onConfirm: () => void;
+}
+
+/** What every part of the screen needs to know: the latch, the overview (router names) and the controls (null: none). */
+interface ShCtxValue {
+  released: boolean;
+  ov: Overview | null;
+  controls: Controls | null;
+}
+const ShCtx = React.createContext<ShCtxValue>({ released: false, ov: null, controls: null });
 
 const CHECK_MS = Math.min(15_000, POLL_MIN_MS);
 
@@ -122,11 +142,12 @@ function Stale({ error, ts, onRetry, children }: {
 
 /** A mode; any other than "observe" says next to it that nothing runs anyway. */
 function ModeValue({ mode, strong }: { mode: string | null | undefined; strong?: boolean }) {
+  const { released } = useContext(ShCtx);
   if (!mode) return <Unknown />;
   return (
     <>
       {strong ? <strong>{modeText(mode)}</strong> : modeText(mode)}
-      {needsModeNote(mode) && <span className="sh-note" data-note="mode"> – {MODE_NOTE}</span>}
+      {needsModeNote(mode) && !released && <span className="sh-note" data-note="mode"> – {MODE_NOTE}</span>}
     </>
   );
 }
@@ -169,24 +190,34 @@ function Fact({ name, children }: { name: string; children: React.ReactNode }) {
 // ── The notice at the top (every state) ──────────────────────────────────
 
 export function ObserveNotice({ overview }: { overview: Overview | null }) {
-  // the server's own word on the release; anything else than "observe only" is said, never hidden
-  const other = overview !== null && (overview.releaseMode !== 'observe_only' || overview.writePath !== false);
+  // no answer yet (loading, error): the latch is UNKNOWN, neither "shut" nor "open" (nothing is offered either way)
+  if (overview === null) {
+    return (
+      <div className="cfg-notice cfg-notice--info sh-observe" role="note" data-latch="unknown">
+        <strong>{LATCH_UNKNOWN_TITLE}</strong>
+        <span>{LATCH_UNKNOWN_TEXT}</span>
+      </div>
+    );
+  }
+  // the server's word on the latch decides; a missing or odd value counts as shut
+  const released = isReleased(overview);
+  const mixed = overview !== null && !released && (overview.writePathReleased === true || overview.writePath === true);
   return (
-    <div className="cfg-notice cfg-notice--info sh-observe" role="note">
-      <strong>{OBSERVE_TITLE}</strong>
-      <span>{OBSERVE_TEXT}</span>
-      {other && (
+    <div className={`cfg-notice cfg-notice--${released ? 'warn' : 'info'} sh-observe`} role="note" data-latch={released ? 'open' : 'shut'}>
+      <strong>{released ? RELEASED_TITLE : OBSERVE_TITLE}</strong>
+      <span>{released ? RELEASED_TEXT : OBSERVE_TEXT}</span>
+      {mixed && (
         <span className="sh-observe__other">
-          Der Server meldet einen anderen Stand (Betriebsart {overview.releaseMode ?? UNKNOWN}, Schreibweg {yesNo(overview.writePath)}).
-          Dieser Tab zeigt trotzdem nur an.
+          Der Server meldet einen gemischten Stand (freigeschaltet {yesNo(overview.writePathReleased)}, Schreibweg {yesNo(overview.writePath)}).
+          Dieser Tab zeigt deshalb nur an.
         </span>
       )}
     </div>
   );
 }
 
-export function Frame({ loading, onRefresh, overview, children }: {
-  loading: boolean; onRefresh: () => void; overview: Overview | null; children: React.ReactNode;
+export function Frame({ loading, onRefresh, overview, live, children }: {
+  loading: boolean; onRefresh: () => void; overview: Overview | null; live?: string | null; children: React.ReactNode;
 }) {
   return (
     <div className="cfg wifi sh">
@@ -200,6 +231,8 @@ export function Frame({ loading, onRefresh, overview, children }: {
         </button>
       </div>
       <ObserveNotice overview={overview} />
+      {/* results of a change are read out (polite); the region is always there so a new text is announced */}
+      <div className="sh-live" role="status" aria-live="polite" aria-atomic="true">{live ?? ''}</div>
       {overview?.generatedAt != null && <div className="cfg-hint sh-stand">{standText(overview.generatedAt)}</div>}
       {children}
     </div>
@@ -211,6 +244,29 @@ export function OffBox() {
     <div className="cfg-notice cfg-notice--info sh-off" role="status">
       <strong>{OFF_TITLE}</strong>
       <span>{OFF_HOW}</span>
+    </div>
+  );
+}
+
+// ── Records that need a person (MANUAL_RECOVERY_REQUIRED) ────────────────
+
+/** Unmistakable, above everything else: a record ended without a sure result. */
+export function ManualAlert({ ov }: { ov: Overview }) {
+  const n = manualCount(ov);
+  if (n === null) {
+    // the count is missing or unreadable: never silent, it may be one or more
+    return (
+      <div className="cfg-notice cfg-notice--warn sh-manual" role="note" data-manual="unknown">
+        <strong><span aria-hidden="true">⚠ </span>{MANUAL_TITLE}: Anzahl unbekannt</strong>
+        <span>{MANUAL_UNKNOWN_TEXT}</span>
+      </div>
+    );
+  }
+  if (n === 0) return null;
+  return (
+    <div className="cfg-notice cfg-notice--error sh-manual" role="alert" data-manual={n}>
+      <strong><span aria-hidden="true">⚠ </span>{MANUAL_TITLE}</strong>
+      <span>{manualText(n)}</span>
     </div>
   );
 }
@@ -284,12 +340,41 @@ export function OverviewSection({ ov, masked }: { ov: Overview; masked: boolean 
 
 // ── Routers and modes ────────────────────────────────────────────────────
 
+const SWITCHABLE: { mode: 'observe' | 'approval'; label: string }[] = [
+  { mode: 'observe', label: 'Beobachten' },
+  { mode: 'approval', label: 'Freigabe' },
+];
+
+/** The mode of one router: two buttons, each opens the confirmation dialog (nothing is sent before it). */
+function ModeSwitch({ r, name }: { r: RouterRow; name: string }) {
+  const { controls } = useContext(ShCtx);
+  if (!controls) return null;
+  // only a running request disables: the modal dialog covers the buttons anyway, and the
+  // button that opened it keeps its focus, so the focus can return to it (ConfirmDialog)
+  const busy = controls.flow.busy;
+  return (
+    <div className="sh-modeswitch" role="group" aria-label={`Modus von ${name} ändern`}>
+      {SWITCHABLE.map(m => {
+        const current = r.configuredMode === m.mode;
+        return (
+          <button key={m.mode} type="button" className={`diag-btn cfg-btn sh-action${current ? ' active' : ''}`}
+            aria-pressed={current} disabled={busy || current}
+            onClick={() => controls.onOpen({ kind: 'mode', routerId: r.routerId, mode: m.mode })}>
+            {m.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function RouterCard({ r, ov, settings }: { r: RouterRow; ov: Overview; settings: Settings | null }) {
   const why = modeWhy(r, ov);
   const allow = settings?.routers[r.routerId]?.allowlist ?? null;
+  const name = routerName(r.routerId, ov);
   return (
     <li className="sh-card" data-router={r.routerId}>
-      <h4 className="sh-card__title" title={r.routerId}>{routerText(r.routerId)}</h4>
+      <h4 className="sh-card__title" title={r.routerId}>{name}</h4>
       <dl className="sh-facts">
         <Fact name="Eingestellt"><ModeValue mode={r.configuredMode} /></Fact>
         <Fact name="Gilt jetzt">
@@ -307,6 +392,7 @@ function RouterCard({ r, ov, settings }: { r: RouterRow; ov: Overview; settings:
           <Fact name="Allowlist">{allow.map(a => `${actionText(a.actionType)} bis ${riskView(a.maxRisk).label}`).join(' · ')}</Fact>
         )}
       </dl>
+      <ModeSwitch r={r} name={name} />
     </li>
   );
 }
@@ -347,6 +433,49 @@ export function RoutersSection({ ov, settings }: { ov: Overview; settings: Setti
   );
 }
 
+// ── Breakers, holds, fleet pause (heal_escalation) ───────────────────────
+
+export function EscalationSection({ esc }: { esc: Escalation }) {
+  const { ov } = useContext(ShCtx);
+  const f = esc.fleet;
+  return (
+    <section className="cfg-section sh-section" aria-labelledby="sh-escalation">
+      <h3 className="cfg-section__title" id="sh-escalation">Schutzschalter und Sperren</h3>
+      <dl className="sh-facts">
+        <Fact name="Schutzschalter offen">
+          {esc.breakersOpen === null ? <Unknown /> : esc.breakersOpen > 0
+            ? <span className="sh-warn">{esc.breakersOpen} – nur ein Administrator schließt sie</span> : '0'}
+          {esc.breakersHalfOpen !== null && esc.breakersHalfOpen > 0 && <span className="sh-muted"> · halb offen (auf Probe): {esc.breakersHalfOpen}</span>}
+        </Fact>
+        <Fact name="Flottenpause">
+          {f.paused === null ? <Unknown /> : f.paused
+            ? <span className="sh-warn">ja – {reasonText(f.cause)}{f.endUnknown ? ' – Ende unbekannt' : f.remainingS !== null ? ` – endet in ${durationText(f.remainingS)}` : ''}</span>
+            : 'nein'}
+        </Fact>
+        <Fact name="Fehlschläge der Flotte (24 h)">
+          {f.failures24h === null ? <Unknown /> : `${f.failures24h}${f.threshold !== null ? ` von ${f.threshold} bis zur Pause` : ''}`}
+        </Fact>
+      </dl>
+      {esc.items.length === 0
+        ? <div className="cfg-hint">Nichts wartet auf einen Administrator.</div>
+        : (
+          <ul className="sh-escalation">
+            {esc.items.map((i, n) => (
+              <li key={`${i.kind}-${i.routerId}-${i.actionId}-${n}`} className="sh-escalation__item" data-kind={i.kind ?? 'unknown'}>
+                <strong>{escalationText(i.kind)}</strong>
+                <span>{i.routerId ? routerName(i.routerId, ov) : 'Flotte'}{i.actionType ? ` · ${actionText(i.actionType)}` : ''}</span>
+                <span className="sh-muted">{reasonText(i.cause)}{i.remainingS !== null ? ` · endet in ${durationText(i.remainingS)}` : ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      {esc.itemsDropped !== null && esc.itemsDropped > 0 && (
+        <div className="cfg-hint sh-warn" role="note">{esc.itemsDropped} weitere Einträge nicht angezeigt (Obergrenze der Antwort).</div>
+      )}
+    </section>
+  );
+}
+
 // ── Records ──────────────────────────────────────────────────────────────
 
 const SHOW: { id: ListFilter; label: string }[] = [
@@ -358,6 +487,7 @@ const SHOW: { id: ListFilter; label: string }[] = [
 function RecordRow({ row, open, onToggle, children }: {
   row: ActionRow; open: boolean; onToggle: () => void; children?: React.ReactNode;
 }) {
+  const { ov } = useContext(ShCtx);
   const st = stateView(row.state);
   const risk = riskView(row.riskClass);
   const dec = outcomeView(row.decision);
@@ -369,7 +499,7 @@ function RecordRow({ row, open, onToggle, children }: {
         <span className="sh-row__main">
           <span className="sh-row__title">{incidentText(row.incidentType)}</span>
           <span className="sh-row__meta">
-            {routerText(row.routerId)} · Ursache: {causeText(row.causeCode)}
+            {routerName(row.routerId, ov)} · Ursache: {causeText(row.causeCode)}
             {row.causeLevel ? ` (${causeLevelText(row.causeLevel)})` : ''}
           </span>
         </span>
@@ -455,7 +585,10 @@ export function RecordsSection({ list, listError, ov, filters, selected, onFilte
   return (
     <section className="cfg-section sh-section" aria-labelledby="sh-records">
       <h3 className="cfg-section__title" id="sh-records">Datensätze</h3>
-      <div className="cfg-hint">Ein Datensatz je Wurzelvorfall und Router, neueste zuerst. Offene stehen bei „Vorgeschlagen“ und gehen in dieser Version nie weiter.</div>
+      <div className="cfg-hint">
+        Ein Datensatz je Wurzelvorfall und Router, neueste zuerst.
+        {isReleased(ov) ? '' : ' Solange Reparaturen nicht freigeschaltet sind, bleiben offene Datensätze bei „Vorgeschlagen“.'}
+      </div>
       {/* the filters and the rows are one block: marked as outdated together after a failed refresh */}
       <Stale error={list !== null ? listError : null} ts={list?.generatedAt} onRetry={onRetry}>
         {list !== null && list.actions.length > 0 && (
@@ -468,7 +601,7 @@ export function RecordsSection({ list, listError, ov, filters, selected, onFilte
                 <span className="sh-field__name">Router</span>
                 <select value={filters.routerId ?? ''} onChange={e => onFilters({ ...filters, routerId: e.target.value || null })}>
                   <option value="">Alle Router</option>
-                  {routers.map(id => <option key={id} value={id}>{routerText(id)}</option>)}
+                  {routers.map(id => <option key={id} value={id}>{routerName(id, ov)}</option>)}
                 </select>
               </label>
             )}
@@ -629,6 +762,102 @@ function ExplanationBlock({ explanation }: { explanation: Explanation | null }) 
   );
 }
 
+/** One check of a preflight: name, status as text and mark (never colour alone), reason. */
+function CheckLine({ check, status, reason, blocks }: { check: string | null; status: string | null; reason: string | null; blocks?: boolean | null }) {
+  const v = checkStatusView(status);
+  return (
+    <li className="sh-check" data-status={status ?? 'unknown'}>
+      <span className={`sh-check__mark sh-check__mark--${v.tone}`} aria-hidden="true">{v.mark}</span>
+      <span>
+        {checkIdText(check)}: <strong className={`sh-tone--${v.tone}`}>{v.label}</strong>
+        {reason ? ` – ${reasonText(reason)}` : ''}
+        {blocks === true && <span className="sh-warn"> (sperrt)</span>}
+      </span>
+    </li>
+  );
+}
+
+/** The plan's preflight (what the 13 checks would say now). */
+function PlanPreflightBlock({ pre }: { pre: Opt<PlanPreflight> }) {
+  if (pre === undefined) return <Unknown why="nicht in der Antwort" />;
+  if (pre === null) return <span className="sh-muted">Der Plan enthält keine Vorabprüfung.</span>;
+  const verdict = checkStatusView(pre.verdict);
+  return (
+    <div className="sh-preflight" data-verdict={pre.verdict ?? 'unknown'}>
+      <p className="sh-p">
+        Ergebnis: <strong className={`sh-tone--${verdict.tone}`}><span aria-hidden="true">{verdict.mark} </span>{verdict.label}</strong>
+        {pre.reason ? ` – ${reasonText(pre.reason)}` : ''}
+      </p>
+      {pre.blocking.length > 0 && (
+        <>
+          <h6 className="sh-sub">Sperrende Gründe</h6>
+          <Reasons codes={pre.blocking} empty="keine" />
+        </>
+      )}
+      {pre.checks.length > 0 && (
+        <ul className="sh-checks">
+          {pre.checks.map((c, i) => <CheckLine key={`${c.check}-${i}`} check={c.check} status={c.status} reason={c.reason} blocks={c.blocks} />)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A repair that waits for an administrator: everything the decision needs
+ * (router, action, why, preflight, backup, what happens, no rollback). The
+ * buttons only open the confirmation dialog.
+ */
+export function ApprovalPanel({ a, controls }: { a: RecordDetail; controls: Controls | null }) {
+  const { ov } = useContext(ShCtx);
+  const ticket = a.approvalBindingHash !== null && a.stateFingerprint !== null;
+  const busy = controls ? controls.flow.busy : true;
+  return (
+    <div className="sh-block sh-approval" data-approval={a.actionId}>
+      <h4 className="sh-block__title">Wartet auf Ihre Freigabe</h4>
+      <ApprovalFacts a={a} ov={ov} />
+      {controls && (
+        <div className="sh-actions">
+          <button type="button" className="diag-btn cfg-btn sh-action sh-action--primary" disabled={busy || !ticket}
+            onClick={() => controls.onOpen({ kind: 'approve', actionId: a.actionId, bindingHash: a.approvalBindingHash, fingerprint: a.stateFingerprint })}>
+            Freigeben …
+          </button>
+          <button type="button" className="diag-btn cfg-btn sh-action" disabled={busy}
+            onClick={() => controls.onOpen({ kind: 'reject', actionId: a.actionId })}>
+            Ablehnen …
+          </button>
+          {!ticket && <span className="sh-warn">Die Freigabe-Daten fehlen in der Antwort: Freigeben ist nicht möglich.</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ApprovalFacts({ a, ov }: { a: RecordDetail; ov: Overview | null }) {
+  const failed = (a.preflight ?? []).filter(c => c.outcome !== 'pass' && c.outcome !== 'not_applicable' && c.check !== 'approval_valid');
+  return (
+    <dl className="sh-facts">
+      <Fact name="Router">{routerName(a.routerId, ov)}</Fact>
+      <Fact name="Aktion">{actionText(a.actionType)}</Fact>
+      <Fact name="Anlass">
+        {incidentText(a.incidentType)} <span className="sh-muted">({a.incidentId ?? UNKNOWN})</span>
+        {a.cause ? <span> · Ursache: {causeText(a.cause.code)}</span> : null}
+      </Fact>
+      <Fact name="Vorabprüfung">
+        {a.preflight === null ? <Unknown why="vom Server nicht geliefert" />
+          : a.preflight.length === 0 ? <Unknown why="keine Prüfung gespeichert" />
+          : failed.length === 0
+            ? <span><span aria-hidden="true">✓ </span>alle Prüfungen bestanden (bis auf die Freigabe selbst)</span>
+            : <span className="sh-warn"><span aria-hidden="true">? </span>{failed.length} Prüfung(en) nicht bestanden oder unbekannt – siehe unten</span>}
+      </Fact>
+      <Fact name="Sicherung">{backupText(a.backupVersionId, a.backupReason)}</Fact>
+      <Fact name="Was passiert">{whatHappensText(a.actionType, a.params)}</Fact>
+      <Fact name="Rollback"><span className="sh-warn">{NO_ROLLBACK_TEXT}</span></Fact>
+      <Fact name="Freigabe gültig bis">{a.approvalExpiresAt !== null ? <Time ts={a.approvalExpiresAt} /> : <Unknown />}</Fact>
+    </dl>
+  );
+}
+
 export const PLAN_MISSING_TEXT = 'kein Plan in der Antwort – Erklärung, Kandidat und Blocker sind nicht verfügbar';
 export const PLAN_LOADING_TEXT = 'Plan wird geladen …';
 
@@ -643,6 +872,8 @@ export interface DetailProps {
 }
 
 export function DetailPanel({ detail, detailError, plan, planError, loading, onRetry }: DetailProps) {
+  // hooks first, before any early return (rules of hooks)
+  const { ov, controls } = useContext(ShCtx);
   if (detail === null) {
     return (
       <div className="sh-detail">
@@ -652,6 +883,8 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
   }
   const a = detail.action;
   const d = a.decisionDetail;
+  const ended = a.terminal === true;
+  const verified = verificationView(typeof a.verificationResult === 'string' ? a.verificationResult : null);
   const risk = riskView(a.risk?.riskClass ?? null);
   const explanation = plan?.explanation ?? null;
   // what the plan blocks show: an error, loading, no plan, no explanation, or the plan
@@ -663,11 +896,42 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
     <div className="sh-detail" aria-busy={loading || undefined}>
       <Stale error={detailError} ts={detail.generatedAt} onRetry={onRetry}>
 
+      {a.state === 'manual_recovery_required' && (
+        <div className="cfg-notice cfg-notice--error sh-manual" role="alert" data-manual-record={a.actionId}>
+          <strong><span aria-hidden="true">⚠ </span>{MANUAL_TITLE}</strong>
+          <span>{manualText(1)}</span>
+        </div>
+      )}
+      {a.state === 'waiting_approval' && <ApprovalPanel a={a} controls={controls} />}
+      {a.state === 'proposed' && a.actionType === 'observe.evaluate' && controls && detail.effectiveMode === 'approval' && (
+        <div className="sh-block sh-actions">
+          <button type="button" className="diag-btn cfg-btn sh-action" disabled={controls.flow.busy}
+            onClick={() => controls.onOpen({ kind: 'preflight', actionId: a.actionId })}>
+            Vorabprüfung starten …
+          </button>
+          <span className="sh-muted">Prüft den Router und fordert danach Ihre Freigabe an; am Router ändert sich dabei nichts.</span>
+        </div>
+      )}
+      {ended && (
+        <div className="sh-block" data-end={a.state ?? 'unknown'}>
+          <h4 className="sh-block__title">Ergebnis</h4>
+          <dl className="sh-facts">
+            <Fact name="Endzustand"><Badge tone={stateView(a.state).tone}>{stateText(a.state)}</Badge></Fact>
+            <Fact name="Nachprüfung">
+              {a.verificationResult === undefined ? <Unknown why="nicht in der Antwort" />
+                : a.verificationResult === null ? 'keine Nachprüfung'
+                : <Badge tone={verified.tone}>{verified.label}</Badge>}
+            </Fact>
+            <Fact name="Letzter Schritt">{reasonText(a.history[a.history.length - 1]?.reason ?? null)}</Fact>
+          </dl>
+        </div>
+      )}
+
       <div className="sh-block">
         <h4 className="sh-block__title">Vorfall und Ursache</h4>
         <dl className="sh-facts">
           <Fact name="Vorfall">{incidentText(a.incidentType)} <span className="sh-muted">({a.incidentId ?? UNKNOWN}{a.incidentReopen ? `, ${a.incidentReopen}-mal wieder geöffnet` : ''})</span></Fact>
-          <Fact name="Router">{routerText(a.routerId)}</Fact>
+          <Fact name="Router">{routerName(a.routerId, ov)}</Fact>
           <Fact name="Ursache">
             {a.cause === undefined ? <Unknown why="nicht in der Antwort" /> : a.cause ? (
               <span>
@@ -735,19 +999,20 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
         {planGap !== null ? <Unknown why={planGap} />
           : plan === undefined || plan === null ? <Spinner text={PLAN_LOADING_TEXT} />
           : <Blockers plan={plan} />}
+        {plan !== undefined && plan !== null && (
+          <>
+            <h5 className="sh-sub">Vorabprüfung des Plans (mit den Fakten von jetzt)</h5>
+            <PlanPreflightBlock pre={plan.preflight} />
+          </>
+        )}
         <h5 className="sh-sub">Vorabprüfungen des Datensatzes</h5>
         {a.preflight === null
           ? <Unknown why="vom Server nicht geliefert" />
           : a.preflight.length === 0
-            ? <span className="sh-muted">Keine Vorabprüfung gespeichert (in 1.53.0 laufen keine).</span>
+            ? <span className="sh-muted">Keine Vorabprüfung gespeichert.</span>
             : (
-              <ul className="sh-reasons">
-                {a.preflight.map((c, i) => (
-                  <li key={i} data-outcome={c.outcome ?? 'unknown'}>
-                    {reasonText(c.check)}: <strong className={c.outcome === 'fail' ? 'sh-warn' : undefined}>{checkText(c.outcome)}</strong>
-                    {c.reason ? ` – ${reasonText(c.reason)}` : ''}
-                  </li>
-                ))}
+              <ul className="sh-checks">
+                {a.preflight.map((c, i) => <CheckLine key={i} check={c.check} status={c.outcome} reason={c.reason} />)}
               </ul>
             )}
       </div>
@@ -796,7 +1061,11 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
               : <Unknown why="nicht in der Antwort" />}
           </Fact>
           <Fact name="Ausführung">{a.executionAttempt === 0 ? 'nie ausgeführt' : a.executionAttempt === null ? <Unknown /> : `Versuch ${a.executionAttempt}`}</Fact>
-          <Fact name="Nachprüfung"><OptText value={a.verificationResult} none="keine Nachprüfung" text={verificationText} /></Fact>
+          <Fact name="Nachprüfung">
+            {typeof a.verificationResult === 'string'
+              ? <Badge tone={verified.tone}>{verified.label}</Badge>
+              : <OptText value={a.verificationResult} none="keine Nachprüfung" text={verificationText} />}
+          </Fact>
           <Fact name="Rollback">
             {rollbackStatusText(a.rollbackStatus)} <span className="sh-muted">(Mechanismus: {rollbackMechanismText(a.rollbackMechanism)}{a.rollbackStatement ? `; ${reasonText(a.rollbackStatement)}` : ''})</span>
           </Fact>
@@ -842,6 +1111,143 @@ export function SettingsSection({ settings, error }: { settings: Settings | null
   );
 }
 
+// ── The confirmation dialog ──────────────────────────────────────────────
+
+const DIALOG_TITLE: Record<DialogTarget['kind'], string> = {
+  mode: 'Modus ändern',
+  preflight: 'Vorabprüfung starten',
+  approve: 'Reparatur freigeben',
+  reject: 'Reparatur ablehnen',
+};
+/** The approval dialog when the record changed under it (gone, no longer waiting, new ticket or preflight). */
+/** The latch before the first answer (or after a failed one). */
+export const LATCH_UNKNOWN_TITLE = 'Stand unbekannt: ob Reparaturen freigeschaltet sind, ist noch nicht geladen.';
+export const LATCH_UNKNOWN_TEXT = 'Bis der Server antwortet, zeigt dieser Tab nur an und bietet nichts zum Ändern an.';
+/** MANUAL_RECOVERY_REQUIRED when the overview does not say how many. */
+export const MANUAL_UNKNOWN_TEXT = 'Die Übersicht nennt nicht, wie viele Vorgänge eine Wiederherstellung von Hand brauchen. Bitte die Datensätze unten prüfen.';
+
+export const DIALOG_CHANGED_TEXT = 'Die Daten haben sich geändert. Bitte den Dialog schließen und neu öffnen.';
+
+const DIALOG_CONFIRM: Record<DialogTarget['kind'], string> = {
+  mode: 'Modus setzen',
+  preflight: 'Prüfung starten',
+  approve: 'Freigeben und ausführen',
+  reject: 'Ablehnen',
+};
+
+/** The root (document or the panel's shadow root) whose active element is the focus. */
+function activeIn(el: HTMLElement | null): Element | null {
+  const root = el?.getRootNode() as Document | ShadowRoot | undefined;
+  return root && 'activeElement' in root ? root.activeElement : null;
+}
+
+/**
+ * What a key does in the dialog (pure, tested in shDialog.test.mjs): Esc
+ * closes (not while a request runs), Tab and Shift+Tab wrap around the
+ * focusable elements, and from outside the dialog Tab goes to the first.
+ * `index`: the focused element among `count` (-1: outside).
+ */
+export type DialogKeyAction = { kind: 'close' } | { kind: 'focus'; index: number } | { kind: 'block' } | null;
+export function dialogKey(key: string, shift: boolean, count: number, index: number, busy: boolean): DialogKeyAction {
+  if (key === 'Escape') return busy ? { kind: 'block' } : { kind: 'close' };
+  if (key !== 'Tab') return null;
+  if (count === 0) return { kind: 'block' };
+  if (index < 0) return { kind: 'focus', index: shift ? count - 1 : 0 };
+  if (shift && index === 0) return { kind: 'focus', index: count - 1 };
+  if (!shift && index === count - 1) return { kind: 'focus', index: 0 };
+  return null; // the browser moves inside the dialog
+}
+
+/**
+ * A modal dialog (role=dialog, aria-modal): focus moves in, onto "Abbrechen"
+ * (a held Enter never sends), Tab stays in, Esc closes (not while the
+ * request runs), the focus returns to the button that opened it. The
+ * confirm button is disabled until canConfirm(): for an approval the ticked
+ * confirmation AND the record still as the dialog shows it (waiting, same
+ * ticket and preflight); else the dialog says the data changed.
+ */
+export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; detail: Detail | null; ov: Overview | null }) {
+  const t = controls.flow.dialog;
+  const box = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const live = useRef(controls);
+  live.current = controls;
+  useEffect(() => {
+    const el = box.current;
+    const opener = activeIn(el) as HTMLElement | null;
+    const focusables = () => (el ? [...el.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])')] : []);
+    (cancel.current ?? el)?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      const f = focusables();
+      const now = activeIn(el);
+      const act = dialogKey(e.key, e.shiftKey, f.length, el?.contains(now) ? f.indexOf(now as HTMLElement) : -1, live.current.flow.busy);
+      if (!act) return;
+      e.preventDefault();
+      if (act.kind === 'close') live.current.onClose();
+      else if (act.kind === 'focus') f[act.index]?.focus();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      if (opener && opener.isConnected) opener.focus();
+    };
+  }, []);
+  if (!t) return null;
+  const flow = controls.flow;
+  const record = detail && detail.action.actionId === t.actionId ? detail.action : null;
+  const name = t.routerId ? routerName(t.routerId, ov) : routerName(record?.routerId, ov);
+  const changed = t.kind === 'approve' && !ticketMatches(t, record);
+  return (
+    <div className="sh-modal">
+      <div className="sh-dialog" ref={box} role="dialog" aria-modal="true" aria-labelledby="sh-dialog-title"
+        aria-describedby="sh-dialog-text" tabIndex={-1} data-dialog={t.kind}>
+        <h3 className="sh-dialog__title" id="sh-dialog-title">{DIALOG_TITLE[t.kind]}</h3>
+        <div id="sh-dialog-text" className="sh-dialog__text">
+          {t.kind === 'mode' && (
+            <p className="sh-p">
+              {name}: Modus auf <strong>{modeText(t.mode)}</strong> setzen.{' '}
+              {t.mode === 'approval'
+                ? 'Self-Healing schlägt dann Reparaturen vor; jede läuft erst nach Ihrer ausdrücklichen Freigabe.'
+                : 'Self-Healing beobachtet dann nur; wartende Freigaben dieses Routers laufen nicht weiter.'}
+            </p>
+          )}
+          {t.kind === 'preflight' && (
+            <p className="sh-p">{name}: Self-Healing prüft den Router und fordert danach Ihre Freigabe an. Am Router ändert sich dabei nichts.</p>
+          )}
+          {t.kind === 'reject' && (
+            <p className="sh-p">{name}: Die Reparatur wird nicht ausgeführt; der Vorgang endet als abgelehnt.</p>
+          )}
+          {t.kind === 'approve' && (
+            <>
+              {changed && (
+                <div className="cfg-notice cfg-notice--warn sh-error" role="alert" data-changed="">
+                  <strong>{DIALOG_CHANGED_TEXT}</strong>
+                </div>
+              )}
+              {record ? <ApprovalFacts a={record} ov={ov} /> : <Unknown why="der Vorgang ist nicht mehr geladen" />}
+              <label className="sh-ack">
+                <input type="checkbox" checked={flow.ack} disabled={flow.busy}
+                  onChange={e => controls.onAck(e.target.checked)} />
+                <span>{ACK_LABEL}</span>
+              </label>
+              <p className="sh-p sh-muted">{ACK_HINT}</p>
+            </>
+          )}
+        </div>
+        <div className="sh-actions">
+          <button type="button" className="diag-btn cfg-btn sh-action sh-action--primary" disabled={!canConfirm(flow, record)}
+            aria-busy={flow.busy || undefined} onClick={() => controls.onConfirm()}>
+            {flow.busy ? 'Wird gesendet …' : DIALOG_CONFIRM[t.kind]}
+          </button>
+          <button type="button" ref={cancel} className="diag-btn cfg-btn sh-action" disabled={flow.busy} onClick={() => controls.onClose()}>
+            Abbrechen
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── The screen (pure: everything from props) ─────────────────────────────
 
 export interface ShState {
@@ -873,6 +1279,8 @@ export const SH_INIT: ShState = {
 export interface ScreenProps {
   state: ShState;
   isAdmin: boolean;
+  /** The confirmation flow; shown only when controlsAllowed() (latch open, admin, session). */
+  controls?: Controls | null;
   filters: ListFilters;
   selected: string | null;
   onRefresh: () => void;
@@ -886,8 +1294,12 @@ export function isOff(state: ShState): boolean {
   return state.overview === null && state.overviewError !== null && errorInfo(state.overviewError).kind === 'off';
 }
 
-export function SelfHealingScreen({ state, isAdmin, filters, selected, onRefresh, onFilters, onSelect }: ScreenProps) {
+export function SelfHealingScreen({ state, isAdmin, controls = null, filters, selected, onRefresh, onFilters, onSelect }: ScreenProps) {
   const ov = state.overview;
+  const released = isReleased(ov);
+  // the one place that decides: no control unless the latch is open and an admin with a session reads
+  const allowed = controls !== null && controlsAllowed(ov, isAdmin, true) ? controls : null;
+  const ctx: ShCtxValue = { released, ov, controls: allowed };
   const body = (() => {
     if (isOff(state)) {
       // an "off" answer from before and a failed refresh: the box stays, marked as outdated (the reason once, in the note)
@@ -913,8 +1325,9 @@ export function SelfHealingScreen({ state, isAdmin, filters, selected, onRefresh
     );
     // the server decides what a reader sees; the tab hides the rest from non-admins (an admin is never told otherwise)
     if (!isAdmin) {
-      return <>{status}<Stale error={state.overviewError} ts={ov.generatedAt} onRetry={onRefresh}><OverviewSection ov={ov} masked /></Stale></>;
+      return <>{status}<ManualAlert ov={ov} /><Stale error={state.overviewError} ts={ov.generatedAt} onRetry={onRefresh}><OverviewSection ov={ov} masked /></Stale></>;
     }
+    const noSession = released && ov.viewer?.session !== true;
     const detail = selected ? (
       <DetailPanel detail={state.detail?.action.actionId === selected ? state.detail : null}
         detailError={state.detailErrorFor === selected ? state.detailError : null}
@@ -924,9 +1337,12 @@ export function SelfHealingScreen({ state, isAdmin, filters, selected, onRefresh
     return (
       <>
         {status}
+        <ManualAlert ov={ov} />
+        {noSession && <div className="cfg-notice cfg-notice--info sh-observe" role="note" data-note="no-session">{NO_SESSION_TEXT}</div>}
         <Stale error={state.overviewError} ts={ov.generatedAt} onRetry={onRefresh}>
           <OverviewSection ov={ov} masked={false} />
           <RoutersSection ov={ov} settings={state.settings} />
+          {ov.escalation && <EscalationSection esc={ov.escalation} />}
         </Stale>
         <RecordsSection list={state.list} listError={state.listError} ov={ov} filters={filters} selected={selected}
           onFilters={onFilters} onSelect={onSelect} onRetry={onRefresh} detail={detail} />
@@ -935,10 +1351,13 @@ export function SelfHealingScreen({ state, isAdmin, filters, selected, onRefresh
     );
   })();
   return (
-    <Frame loading={state.loading} onRefresh={onRefresh} overview={ov}>
-      {state.loading && ov !== null && <Spinner text="Aktualisiere …" />}
-      {body}
-    </Frame>
+    <ShCtx.Provider value={ctx}>
+      <Frame loading={state.loading} onRefresh={onRefresh} overview={ov} live={controls?.flow.result?.text ?? null}>
+        {state.loading && ov !== null && <Spinner text="Aktualisiere …" />}
+        {body}
+        {allowed && allowed.flow.dialog && <ConfirmDialog controls={allowed} detail={state.detail} ov={ov} />}
+      </Frame>
+    </ShCtx.Provider>
   );
 }
 
@@ -977,8 +1396,9 @@ export function applyLoad(prev: ShState, r: LoadResult): ShState {
   return next;
 }
 
-export function SelfHealingView({ api, isAdmin = false }: { api: ShApi; isAdmin?: boolean }) {
+export function SelfHealingView({ api, writeApi = null, isAdmin = false }: { api: ShApi; writeApi?: ShWriteApi | null; isAdmin?: boolean }) {
   const [state, setState] = useState<ShState>(SH_INIT);
+  const [flowState, setFlowState] = useState<FlowState>(FLOW_INIT);
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_LIST_FILTERS);
   const [selected, setSelected] = useState<string | null>(null);
   const stateRef = useRef(state);
@@ -1029,9 +1449,39 @@ export function SelfHealingView({ api, isAdmin = false }: { api: ShApi; isAdmin?
     };
   }, [load]);
 
+  // the confirmation flow: the only way to the writing client; after every answer the tab reloads,
+  // and a started preflight selects its new record (its id comes with the answer)
+  const flow = useMemo(
+    () => (writeApi ? createShFlow({
+      write: writeApi,
+      onChange: setFlowState,
+      onDone: (target, result) => {
+        if (target.kind === 'preflight' && result?.ok && result.actionId && result.actionId !== selectedRef.current) {
+          setSelected(result.actionId); // the selection effect loads it
+        } else {
+          load('now');
+        }
+      },
+    }) : null),
+    [writeApi, load],
+  );
+  const controls = useMemo<Controls | null>(() => (flow ? {
+    flow: flowState,
+    onOpen: t => flow.open(t),
+    onClose: () => flow.close(),
+    onAck: v => flow.setAck(v),
+    // the record as the tab holds it NOW: an approval is sent only if it still matches the dialog
+    onConfirm: () => { void flow.confirm(stateRef.current.detail?.action ?? null); },
+  } : null), [flow, flowState]);
+  // the rights went away (latch shut, session gone, no admin): an open dialog closes
+  const allowedNow = controlsAllowed(state.overview, isAdmin, writeApi !== null);
+  useEffect(() => {
+    if (flow && mustCloseDialog(flowState, allowedNow)) flow.close();
+  }, [flow, flowState, allowedNow]);
+
   const onSelect = useCallback((id: string | null) => setSelected(id), []);
   return (
-    <SelfHealingScreen state={state} isAdmin={isAdmin} filters={filters} selected={selected}
+    <SelfHealingScreen state={state} isAdmin={isAdmin} controls={controls} filters={filters} selected={selected}
       onRefresh={refresh} onFilters={setFilters} onSelect={onSelect} />
   );
 }

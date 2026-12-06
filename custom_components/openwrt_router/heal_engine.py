@@ -2794,6 +2794,9 @@ class HealEngine:
         blockers: list[str] = []
         if not hexe.write_path_open(SERVICE_RESTART):
             blockers.append(BLOCK_NO_WRITE_PATH)
+        if not write_path_released():
+            # C2-G: the delivery latch is shut, so nothing runs in this build
+            blockers.append(BLOCK_NOT_RELEASED)
         if action.state not in _CLOSABLE:
             blockers.append(BLOCK_NOT_PLANNING)
         if not context.module_enabled:

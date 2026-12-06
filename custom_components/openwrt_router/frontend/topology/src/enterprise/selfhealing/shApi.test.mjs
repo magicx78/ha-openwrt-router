@@ -150,9 +150,13 @@ const src = Object.fromEntries(SOURCES.map(f => [f, readFileSync(join(here, f), 
 // comments may explain what the tab does NOT do; the scan looks at the code
 const code = text => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
 
-test('no file of the tab names a writing HTTP method', () => {
-  assert.ok(SOURCES.includes('shApi.ts') && SOURCES.includes('SelfHealingView.tsx') && SOURCES.length >= 7, SOURCES.join(','));
+// C2-G: shWriteApi.ts is the ONE file that writes (pinned below); every other file only reads
+const WRITER = 'shWriteApi.ts';
+
+test('no file of the tab but shWriteApi.ts names a writing HTTP method', () => {
+  assert.ok(SOURCES.includes('shApi.ts') && SOURCES.includes('SelfHealingView.tsx') && SOURCES.includes(WRITER) && SOURCES.length >= 7, SOURCES.join(','));
   for (const [f, text] of Object.entries(src)) {
+    if (f === WRITER) continue;
     assert.doesNotMatch(code(text), /\b(POST|PUT|DELETE|PATCH)\b/, f);
     assert.doesNotMatch(code(text), /method:\s*['"](?!GET['"])/i, f);
     assert.doesNotMatch(code(text), /callApi(<[^>]*>)?\(\s*['"](?!GET['"])/, f);
@@ -161,15 +165,27 @@ test('no file of the tab names a writing HTTP method', () => {
   }
 });
 
-test('only shApi.ts talks to the network, and only to the read routes', () => {
+test('only shApi.ts (read routes) and shWriteApi.ts (four write routes) talk to the network', () => {
   for (const [f, text] of Object.entries(src)) {
-    if (f === 'shApi.ts') continue;
+    if (f === 'shApi.ts' || f === WRITER) continue;
     assert.doesNotMatch(code(text), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|callApi\(|callService|callWS/, f);
   }
   const api = code(src['shApi.ts']);
   const paths = [...api.matchAll(/get\(\s*[`'"]([^`'"]+)[`'"]/g)].map(m => m[1]);
   assert.deepEqual(paths, ['overview', 'actions?limit=${LIST_LIMIT}', 'actions/${checkedId(id)}', 'plans?action_id=${checkedId(id)}', 'settings']);
   assert.doesNotMatch(api, /approve|execute|release|pause|resume|\/mode|reject|acknowledge/i);
+});
+
+test('C2-G: shWriteApi.ts sends POST only, and only to the four write routes of C2-E', () => {
+  const w = code(src[WRITER]);
+  assert.deepEqual([...w.matchAll(/\b(GET|POST|PUT|DELETE|PATCH)\b/g)].map(m => m[1]), ['POST']);
+  assert.equal((w.match(/doFetch\(/g) ?? []).length, 1, 'one fetch call');
+  const posts = [...w.matchAll(/\bpost\((?!path: )(actionPath\(id, '\w+'\)|'\w+'|path),/g)].map(m => m[1]);
+  assert.deepEqual(posts, ["'settings'", "actionPath(id, 'preflight')", 'path', "actionPath(id, 'reject')"]);
+  assert.equal((w.match(/\bpost\(/g) ?? []).length, 5, 'the definition and four calls');
+  assert.match(w, /const path = actionPath\(id, 'approve'\);/);
+  // no other route: no release, cancel, escalate, pause, resume, execute
+  assert.doesNotMatch(w, /release|cancel|escalat|pause|resume|execute|holds/i);
 });
 
 // P3-9: the shared modules the tab imports (transitively, outside its folder) only read too
@@ -203,14 +219,56 @@ test('P3-9: the shared modules the tab imports name no writing method and no net
   }
 });
 
-test('the markup has no control that changes anything', () => {
+/** Each <button>…</button> of a source: its inner markup (the opening tag ends at the first '>' outside braces). */
+function buttonsOf(source) {
+  const out = [];
+  for (const m of source.matchAll(/<button\b[\s\S]*?<\/button>/g)) {
+    const seg = m[0];
+    let depth = 0;
+    let end = -1;
+    for (let i = 7; i < seg.length; i++) {
+      const c = seg[i];
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '>' && depth === 0 && seg[i - 1] !== '=') { end = i; break; }
+    }
+    out.push({ open: seg.slice(0, end + 1), inner: seg.slice(end + 1, -'</button>'.length).trim().replace(/\s+/g, ' ') });
+  }
+  return out;
+}
+
+test('the markup has only the pinned buttons; every changing one only opens the dialog', () => {
   const tsx = code(src['SelfHealingView.tsx']);
-  // every button label in the source: refresh, details, retry and the list filters only
-  const labels = [...tsx.matchAll(/<button[^>]*>\s*([^<{]*?)\s*(?:<|\{)/g)].map(m => m[1]).filter(Boolean);
-  for (const l of labels) assert.ok(['Aktualisieren', 'Erneut versuchen'].includes(l), `button "${l}"`);
-  assert.doesNotMatch(tsx, /<(form|input)\b/);
-  assert.doesNotMatch(tsx, /onSubmit|type="submit"/);
-  assert.doesNotMatch(tsx, /(Freigeben|Ausführen|Genehmigen|Ablehnen|Pausieren|Fortsetzen|Sperre aufheben|Modus ändern|Rollback starten)<\/button>/);
+  const inner = buttonsOf(tsx).map(b => b.inner).sort();
+  assert.deepEqual(inner, [
+    "{flow.busy ? 'Wird gesendet …' : DIALOG_CONFIRM[t.kind]}",
+    "{m.label}",
+    "{open ? 'Details schließen' : 'Details anzeigen'}",
+    '{children}',
+    'Ablehnen …',
+    'Abbrechen',
+    'Aktualisieren',
+    'Erneut versuchen',
+    'Erneut versuchen',
+    'Freigeben …',
+    'Vorabprüfung starten …',
+  ].sort());
+  // the buttons that lead to a change call controls.onOpen and nothing else; the confirm button only controls.onConfirm
+  for (const b of buttonsOf(tsx)) {
+    if (/Freigeben …|Ablehnen …|Vorabprüfung starten …|\{m\.label\}/.test(b.inner)) {
+      assert.match(b.open, /onClick=\{\(\) => controls\.onOpen\(\{ kind: '(mode|approve|reject|preflight)'/, b.inner);
+    }
+    if (/DIALOG_CONFIRM/.test(b.inner)) assert.match(b.open, /disabled=\{!canConfirm\(flow, record\)\}[\s\S]*onClick=\{\(\) => controls\.onConfirm\(\)\}/);
+  }
+  // the one input is the confirmation checkbox of the dialog; no form, no submit
+  assert.deepEqual([...tsx.matchAll(/<input\b[^>]*/g)].map(m => /type="checkbox"/.test(m[0])), [true]);
+  assert.doesNotMatch(tsx, /<form\b|onSubmit|type="submit"/);
+  // the view never calls the write client itself: shFlow does, after a confirmed dialog
+  assert.doesNotMatch(tsx, /\b(writeApi|write)\.(setMode|preflight|approve|reject)\(/);
+  assert.doesNotMatch(tsx, /\bfetch\(|callApi/);
+  assert.match(tsx, /createShFlow\(\{\s+write: writeApi,/);
+  // the actions the tab does not offer stay out of it
+  assert.doesNotMatch(tsx, /(Ausführen|Genehmigen|Pausieren|Fortsetzen|Sperre aufheben|Rollback starten)/);
 });
 
 // P3-f (second review of PR #84): the rendered-page scan sees buttons, links
@@ -218,7 +276,8 @@ test('the markup has no control that changes anything', () => {
 // every DOM event handler of the tab sits on a button, a Chip (a button) or
 // the router select.
 const HANDLER = /\bon(Click|DoubleClick|MouseDown|MouseUp|PointerDown|PointerUp|KeyDown|KeyUp|KeyPress|TouchStart|TouchEnd|ContextMenu|Change|Input|Submit)=/g;
-const HANDLER_TAGS = ['button', 'Chip', 'select'];
+// C2-G: plus the one confirmation checkbox of the dialog (<input type="checkbox">, pinned above)
+const HANDLER_TAGS = ['button', 'Chip', 'select', 'input'];
 
 /** Each DOM handler of a source with the JSX tag it is written on. */
 function handlerTags(source) {
@@ -236,7 +295,7 @@ test('P3-f: the handler check finds a handler on a span, li or div', () => {
   assert.deepEqual(handlerTags('<Stale onRetry={r}><RecordRow onToggle={t} />'), []);
 });
 
-test('P3-f: every DOM event handler of the tab sits on a button, a Chip or the select', () => {
+test('P3-f: every DOM event handler of the tab sits on a button, a Chip, the select or the checkbox', () => {
   let n = 0;
   for (const [f, text] of Object.entries(src)) {
     if (/\.test\./.test(f)) continue;

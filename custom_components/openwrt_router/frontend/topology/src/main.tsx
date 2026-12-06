@@ -318,11 +318,12 @@ if (rootEl) {
     });
   }
   // DEV ONLY — ?selfhealingmock[=scenario] runs the Self-Healing tab on
-  // recorded route answers (shFixture.json); dropped from the production build.
+  // recorded route answers (shFixture.json; =released: shFixtureReleased.json
+  // with the delivery latch open); dropped from the production build.
   if (import.meta.env.DEV && devParams.has('selfhealingmock')) {
     void import('./enterprise/selfhealing/shMock').then(m => {
       const scenario = devParams.get('selfhealingmock') || 'default';
-      installSelfHealingMock(() => m.mockHass(scenario), m.createMockShApi(scenario));
+      installSelfHealingMock(() => m.mockHass(scenario), m.createMockShApi(scenario), m.createMockShWriteApi(scenario));
     });
   }
   // DEV ONLY — ?diagnosemock shows the Diagnose tab (ten tabs with the mock

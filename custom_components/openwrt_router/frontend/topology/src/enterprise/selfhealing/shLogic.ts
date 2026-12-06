@@ -1,7 +1,8 @@
 /**
- * shLogic.ts — pure logic of the "Self-Healing" tab (read only, 1.53.0):
- * parsers of the five GET routes of heal_views.py, the error mapping, the
- * texts of codes and the small view helpers. No React, no network.
+ * shLogic.ts — pure logic of the "Self-Healing" tab: parsers of the five
+ * GET routes of heal_views.py, the error mapping, the texts of codes, the
+ * rule when a control may be shown (controlsAllowed) and the small view
+ * helpers. No React, no network.
  *
  * Rule "truth or unknown": a value the server did not send, or sent in an
  * unexpected form, is null and shown as "unbekannt" (with the reason where
@@ -13,14 +14,15 @@
 
 import { DASH, POLL_MIN_MS, routerLabel, shouldFetch } from '../wifi/wifiLogic.ts';
 import {
-  ACTION_TEXT, ACTOR_TEXT, APPROVAL_TEXT, CAUSE_LEVEL_TEXT, CAUSE_STATUS_TEXT, CAUSE_TEXT, CHECK_TEXT, COMPONENT_TEXT,
-  DISRUPTION_TEXT, FACT_TEXT, FAMILY_TEXT, IMPACT_TEXT, INCIDENT_TEXT, MODE_TEXT, OUTCOME_TEXT, PERMISSION_TEXT,
-  PLAYBOOK_TEXT, REASON_TEXT, ROLLBACK_MECHANISM_TEXT, ROLLBACK_STATUS_TEXT, STATE_TEXT, VERIFICATION_TEXT,
+  ACTION_TEXT, ACTOR_TEXT, APPROVAL_TEXT, CAUSE_LEVEL_TEXT, CAUSE_STATUS_TEXT, CAUSE_TEXT, CHECK_ID_TEXT, CHECK_STATUS_TEXT,
+  CHECK_TEXT, COMPONENT_TEXT, DISRUPTION_TEXT, ESCALATION_TEXT, FACT_TEXT, FAMILY_TEXT, IMPACT_TEXT, INCIDENT_TEXT,
+  MODE_TEXT, OUTCOME_TEXT, PERMISSION_TEXT, PLAYBOOK_TEXT, REASON_PATTERNS, REASON_TEXT, ROLLBACK_MECHANISM_TEXT,
+  ROLLBACK_STATUS_TEXT, ROUTE_TEXT, STATE_TEXT, VERIFICATION_TEXT,
 } from './shTexts.ts';
 import type {
-  ActionList, ActionRow, Candidate, Cause, Change, Check, Contribution, Counts, Decision, Detail, Explanation, Facts,
-  Factor, Flags, Gate, HistoryEntry, Hold, Impact, Opt, Overview, Plan, Policy, RecordDetail, Risk, RouterRow,
-  RouterSetting, Rule, Settings,
+  ActionList, ActionRow, BreakerKey, Candidate, Cause, Change, Check, Contribution, Counts, Decision, Detail, Escalation,
+  EscalationItem, Explanation, Facts, Factor, Flags, Gate, HistoryEntry, Hold, Impact, Opt, Overview, Plan, PlanCheck,
+  PlanPreflight, Policy, RecordDetail, Risk, RouterRow, RouterSetting, Rule, Settings,
 } from './shTypes';
 
 export { DASH, POLL_MIN_MS };
@@ -34,12 +36,24 @@ export const TAB_ORDER = 35;
 
 export const UNKNOWN = 'unbekannt';
 
-/** The line at the top of the tab, in every state (also loading, error and off). */
-export const OBSERVE_TITLE = 'Nur beobachten – diese Version ändert nie etwas an einem Router.';
+/**
+ * The line at the top of the tab, in every state (also loading, error and
+ * off). The delivery latch decides which one: shut (the shipped default, or
+ * unknown) says "observes only"; open says "only with an approval". No
+ * version or date is promised.
+ */
+export const OBSERVE_TITLE = 'Reparaturen sind in dieser Version noch nicht freigeschaltet; Self-Healing beobachtet nur.';
 export const OBSERVE_TEXT =
-  'Self-Healing zeichnet in 1.53.0 Vorfälle auf, analysiert sie und zeigt, was es vorschlagen würde und warum. '
-  + 'Es führt nichts aus, ruft keinen Router auf und ändert keine Konfiguration. Freigeben und Ausführen kommen frühestens mit 1.54.0; '
-  + 'dieser Tab hat deshalb keine Knöpfe, die etwas ändern.';
+  'Self-Healing zeichnet Vorfälle auf, analysiert sie und zeigt, was es vorschlagen würde und warum. '
+  + 'Es führt nichts aus, ruft keinen Router auf und ändert keine Konfiguration. Ob und wann Reparaturen freigeschaltet werden, '
+  + 'entscheidet ein späteres Update; bis dahin hat dieser Tab keine Knöpfe, die etwas ändern.';
+export const RELEASED_TITLE = 'Reparaturen nur mit ausdrücklicher Freigabe eines Administrators.';
+export const RELEASED_TEXT =
+  'Self-Healing schlägt Reparaturen vor. Eine Reparatur läuft erst, wenn ein Administrator nach der Vorabprüfung ausdrücklich freigibt; '
+  + 'automatisch läuft nichts. Einen automatischen Rollback gibt es nicht.';
+/** Administrators with an open latch but without a login session (a long-lived token): they read, they do not change. */
+export const NO_SESSION_TEXT =
+  'Ändern geht nur mit einer Anmelde-Sitzung im Browser, nicht mit einem langlebigen Zugriffstoken. Hier wird nur angezeigt.';
 export const ROLLBACK_LINE = 'Automatischer Rollback: auf dieser Plattform nicht verfügbar.';
 export const OFF_TITLE = 'Self-Healing ist ausgeschaltet.';
 export const OFF_HOW =
@@ -52,17 +66,17 @@ export const EMPTY_TEXT =
 export const MASKED_TEXT =
   'Router, Vorfälle, Datensätze und Erklärungen sehen nur Administratoren. Hier stehen nur die Zahlen.';
 export const NO_CANDIDATE_TEXT =
-  'Der Server nennt keinen Kandidaten: Der Datensatz bewertet nur (nur lesend), eine Reparaturaktion schlägt in dieser Version keine Quelle vor.';
+  'Der Server nennt keinen Kandidaten: Der Datensatz bewertet nur (nur lesend); für ihn schlägt keine Quelle eine Reparaturaktion vor.';
 export const CANDIDATE_LABEL = 'Kandidat – nicht ausgeführt';
 export const CANDIDATE_NOTE =
-  'Nur zur Erklärung: So würde die Richtlinie über diese Aktion entscheiden. Sie ist nicht die Entscheidung des Datensatzes und wird in dieser Version nie ausgeführt.';
+  'Nur zur Erklärung: So würde die Richtlinie über diese Aktion entscheiden. Sie ist nicht die Entscheidung des Datensatzes und läuft nie von selbst.';
 /** The line under a hold whose reason speaks of an action's outcome (the tab never ran one). */
 export const HOLD_OUTCOME_NOTE =
-  'Diese Version hat keine Aktion ausgeführt und führt keine aus; die Sperre steht so im gespeicherten Zustand von Self-Healing und bleibt, bis ein Administrator sie aufhebt.';
+  'Die Sperre steht so im gespeicherten Zustand von Self-Healing und bleibt, bis ein Administrator sie aufhebt.';
 /** Hold reasons that speak of an action's outcome (heal_model.HoldReason). */
 export const OUTCOME_HOLDS: readonly string[] = ['outcome_unknown', 'outcome_escalated'];
-/** Next to every mode other than "observe". */
-export const MODE_NOTE = 'In dieser Version wird trotzdem nichts ausgeführt.';
+/** Next to every mode other than "observe", while the latch is shut. */
+export const MODE_NOTE = 'Solange Reparaturen nicht freigeschaltet sind, wird trotzdem nichts ausgeführt.';
 export const ROUTERS_MISSING_TEXT =
   'Die Router-Liste fehlt in der Antwort des Servers – welche Router Self-Healing kennt und in welchem Modus, ist unbekannt.';
 export const STALE_LABEL = 'Veraltet';
@@ -81,8 +95,7 @@ export const SECURITY_UNKNOWN_TEXT =
   'Vom Security Center liegt keine Antwort vor (ausgeschaltet, noch nicht bereit oder seine Erkennungen sind nicht lesbar). '
   + 'Ohne die Zahl offener Sicherheitserkennungen gilt das Risiko als hoch, deshalb lässt sich dieser Kandidat nicht bewerten. '
   + 'Eine neue Netzwerkdiagnose ändert daran nichts; erst eine Antwort des Security Centers.';
-export const BLOCKED_RISKY_UNKNOWN =
-  'Keine der lesenden Routen liefert diese Zahl in 1.53.0 (Vorabprüfungen sind nicht angebunden).';
+export const BLOCKED_RISKY_UNKNOWN = 'Keine der lesenden Routen liefert diese Zahl.';
 
 export const RISK_TEXT: Readonly<Record<number, string>> = {
   0: 'Risiko 0 – nur lesend',
@@ -235,6 +248,37 @@ function code(v: unknown): string | null {
 function codes(v: unknown): string[] {
   return arr(v).map(code).filter((c): c is string => c !== null);
 }
+/** A hash the server binds an approval to (64 hex). */
+export const HASH_RE = /^[0-9a-f]{64}$/;
+function hash(v: unknown): string | null {
+  return typeof v === 'string' && HASH_RE.test(v) ? v : null;
+}
+/** Looks like an address (IPv4, MAC, IPv6): never shown as a name, whatever the server sends. */
+const ADDRESS_LIKE = /\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|[0-9a-f]{0,4}:[0-9a-f]{0,4}:[0-9a-f:]*/i;
+/** A router name: 1..64 printable characters, no address; anything else is no name (null). */
+export function nameOf(v: unknown, routerId: string | null = null): string | null {
+  if (typeof v !== 'string') return null;
+  const t = v.replace(/\s+/g, ' ').trim();
+  // eslint-disable-next-line no-control-regex
+  if (!t || t.length > 64 || /[\u0000-\u001f\u007f]/.test(t) || ADDRESS_LIKE.test(t)) return null;
+  if (idDerived(t, routerId)) return null;
+  return t;
+}
+
+/**
+ * A "name" that only carries an id is none (the server drops these too,
+ * heal_views._plain_name): an internal id (rtr_…, rem_…, a 26-char entry
+ * ULID), the router's own id, or a piece of it of six or more characters.
+ */
+export function idDerived(name: string, routerId: string | null = null): boolean {
+  const f = name.toLowerCase();
+  if (/\b(rtr|rem)_[0-9a-f]{6,}/.test(f) || /\b[0-9a-hjkmnp-tv-z]{26}\b/.test(f)) return true;
+  if (routerId) {
+    const id = routerId.toLowerCase();
+    if (f.includes(id) || (f.length >= 6 && id.includes(f.replace(/^router\s+/, '')))) return true;
+  }
+  return false;
+}
 function routerId(v: unknown): string | null {
   return typeof v === 'string' && ROUTER_ID_RE.test(v) ? v : null;
 }
@@ -275,6 +319,7 @@ function parseRouter(v: unknown): RouterRow | null {
   if (!r || !id) return null;
   return {
     routerId: id,
+    name: nameOf(r.name, id),
     loaded: bool(r.loaded),
     configuredMode: code(r.configured_mode),
     effectiveMode: code(r.effective_mode),
@@ -300,6 +345,36 @@ function parseCounts(v: unknown): Counts {
   };
 }
 
+function parseEscalation(v: unknown): Escalation | null {
+  const e = obj(v);
+  if (!e) return null;
+  const c = obj(e.counts) ?? {};
+  const f = obj(e.fleet) ?? {};
+  return {
+    breakersOpen: count(c.breakers_open),
+    breakersHalfOpen: count(c.breakers_half_open),
+    fleet: {
+      paused: bool(f.paused), cause: code(f.cause), remainingS: num(f.remaining_s), endUnknown: bool(f.end_unknown),
+      failures24h: count(f.failures_24h), threshold: count(f.threshold),
+    },
+    keys: arr(e.keys).map((x): BreakerKey => {
+      const k = obj(x) ?? {};
+      return {
+        routerId: routerId(k.router_id), actionType: code(k.action_type), phase: code(k.phase), failures: count(k.failures),
+        cause: code(k.cause), cooldownRemainingS: num(k.cooldown_remaining_s),
+      };
+    }),
+    items: arr(e.items).map((x): EscalationItem => {
+      const i = obj(x) ?? {};
+      return {
+        kind: code(i.kind), cause: code(i.cause), routerId: routerId(i.router_id), actionId: actionId(i.action_id),
+        actionType: code(i.action_type), sinceSAgo: num(i.since_s_ago), remainingS: num(i.remaining_s),
+      };
+    }),
+    itemsDropped: count(e.items_dropped),
+  };
+}
+
 export function parseOverview(body: unknown): Overview {
   const b = obj(body);
   if (!b) throw invalidBody('body');
@@ -316,6 +391,9 @@ export function parseOverview(body: unknown): Overview {
     generatedAt: num(b.generated_at),
     releaseMode: code(b.release_mode),
     writePath: bool(b.write_path),
+    writePathReleased: bool(b.write_path_released),
+    viewer: obj(b.viewer) ? { admin: bool(obj(b.viewer)!.admin), session: bool(obj(b.viewer)!.session) } : null,
+    escalation: parseEscalation(b.escalation),
     automaticRollback: code(b.automatic_rollback),
     fleet: {
       paused: bool(f.paused),
@@ -469,6 +547,10 @@ export function parseDetail(body: unknown): Detail {
     }),
     preflight: parseChecks(a.preflight),
     approvalStatus: code(obj(a.approval)?.status),
+    approvalBindingHash: hash(obj(a.approval)?.binding_hash),
+    approvalExpiresAt: num(obj(a.approval)?.expires_at),
+    stateFingerprint: hash(a.state_fingerprint),
+    params: Object.fromEntries(Object.entries(obj(a.params) ?? {}).filter(([k, v]) => code(k) && code(v)).map(([k, v]) => [k, v as string])),
     backupVersionId: backup ? opt(backup, 'version_id', code) : backup,
     backupReason: backup ? opt(backup, 'reason', code) : backup,
     expectedImpact: parseImpact(a.expected_impact),
@@ -559,6 +641,21 @@ function parseExplanation(v: unknown): Explanation | null {
   return { policy: parsePolicy(e.policy), gate: parseGate(e.gate), facts: parseFacts(e.facts), candidate: parseCandidate(e.candidate) };
 }
 
+function parsePlanPreflight(v: unknown): PlanPreflight | null {
+  const p = obj(v);
+  if (!p) return null;
+  return {
+    verdict: code(p.verdict),
+    reason: code(p.reason),
+    actionType: code(p.action_type),
+    blocking: codes(p.blocking),
+    checks: arr(p.checks).map((x): PlanCheck => {
+      const c = obj(x) ?? {};
+      return { check: code(c.check), status: code(c.status), critical: bool(c.critical), blocks: bool(c.blocks), reason: code(c.reason) };
+    }),
+  };
+}
+
 export function parsePlans(body: unknown): Plan[] {
   const b = obj(body);
   if (!b) throw invalidBody('body');
@@ -578,6 +675,7 @@ export function parsePlans(body: unknown): Plan[] {
       proposedActionType: code(p.proposed_action_type),
       plannedChanges: optList(p, 'planned_changes', parseChange),
       explanation: parseExplanation(p.explanation),
+      preflight: opt(p, 'preflight', parsePlanPreflight),
     };
   });
 }
@@ -618,11 +716,37 @@ export function parseSettings(body: unknown): Settings {
 
 // ── Texts of codes ───────────────────────────────────────────────────────
 
+/** A code with a value (`capability_unavailable:ubus`, `identity_shared` …) by the pattern rules; null: no rule. */
+export function patternText(c: string): string | null {
+  for (const p of REASON_PATTERNS) {
+    if (c.length > p.prefix.length + p.suffix.length && c.startsWith(p.prefix) && c.endsWith(p.suffix)) {
+      const middle = c.slice(p.prefix.length, c.length - p.suffix.length);
+      return p.text(FACT_TEXT[middle] ?? MODE_TEXT[middle] ?? middle);
+    }
+  }
+  return null;
+}
+
 /** The German text of a reason code; an unknown code is shown raw, never hidden. */
 export function reasonText(c: string | null | undefined): string {
   if (!c) return UNKNOWN;
-  return REASON_TEXT[c] ?? c;
+  return REASON_TEXT[c] ?? patternText(c) ?? c;
 }
+
+/**
+ * A code in a ROUTE ANSWER (error code, 400 reason, write result): the
+ * route's own meaning first (``unknown_action`` there is "this record does
+ * not exist any more", not "not in the catalog"), then the reason table.
+ */
+export function routeText(c: string | null | undefined): string {
+  if (!c) return UNKNOWN;
+  return ROUTE_TEXT[c] ?? reasonText(c);
+}
+
+/** The name of a preflight check (heal_preflight.PREFLIGHT_CHECK_IDS). */
+export const checkIdText = (c: string | null | undefined) => (c ? CHECK_ID_TEXT[c] ?? reasonText(c) : UNKNOWN);
+/** Escalation kinds and breaker phases. */
+export const escalationText = (c: string | null | undefined) => (c ? ESCALATION_TEXT[c] ?? reasonText(c) : UNKNOWN);
 
 function label(table: Readonly<Record<string, string>>, c: string | null | undefined): string {
   if (!c) return UNKNOWN;
@@ -641,6 +765,7 @@ export const factText = (c: string | null | undefined) => label(FACT_TEXT, c);
 export const familyText = (c: string | null | undefined) => label(FAMILY_TEXT, c);
 export const componentText = (c: string | null | undefined) => label(COMPONENT_TEXT, c);
 export const checkText = (c: string | null | undefined) => label(CHECK_TEXT, c);
+export const checkStatusText = (c: string | null | undefined) => label(CHECK_STATUS_TEXT, c);
 export const approvalText = (c: string | null | undefined) => label(APPROVAL_TEXT, c);
 export const verificationText = (c: string | null | undefined) => label(VERIFICATION_TEXT, c);
 export const rollbackStatusText = (c: string | null | undefined) => label(ROLLBACK_STATUS_TEXT, c);
@@ -655,9 +780,15 @@ export function causeText(c: Opt<string>): string {
   return CAUSE_TEXT[c] ?? c;
 }
 
-/** A router by the panel's label for Core router ids ("Router 111111"; the routes send no names). */
+/** A router by the panel's label for Core router ids ("Router 111111"), when no name is known. */
 export function routerText(id: string | null | undefined): string {
   return id ? routerLabel(id) : 'Router unbekannt';
+}
+
+/** A router by its name from the overview (device or entry title), else by its short label. */
+export function routerName(id: string | null | undefined, ov: Overview | null | undefined): string {
+  const row = id ? ov?.routers?.find(r => r.routerId === id) : undefined;
+  return row?.name ?? routerText(id);
 }
 
 export type Tone = 'info' | 'warn' | 'critical' | 'muted' | 'ok';
@@ -688,6 +819,91 @@ export function outcomeView(outcome: string | null | undefined): { label: string
     case 'not_safe': return { label: text, tone: 'critical' };
     default: return { label: text, tone: 'muted' };
   }
+}
+
+/** The status of a preflight check: never only a colour, and "unknown" is never green. */
+export function checkStatusView(status: string | null | undefined): { label: string; tone: Tone; mark: string } {
+  const text = checkStatusText(status);
+  switch (status) {
+    case 'pass': return { label: text, tone: 'ok', mark: '✓' };
+    case 'fail': return { label: text, tone: 'critical', mark: '✗' };
+    case 'not_applicable': return { label: text, tone: 'muted', mark: '–' };
+    default: return { label: status ? text : UNKNOWN, tone: 'warn', mark: '?' };
+  }
+}
+
+/** The result of a verification: only "resolved" is green; unknown is a warning, never calm. */
+export function verificationView(result: string | null | undefined): { label: string; tone: Tone } {
+  const text = verificationText(result);
+  switch (result) {
+    case 'resolved': return { label: text, tone: 'ok' };
+    case 'partial': case 'not_resolved': case 'new_fault': return { label: text, tone: 'critical' };
+    default: return { label: result ? text : UNKNOWN, tone: 'warn' };
+  }
+}
+
+// ── The delivery latch and who may change something ──────────────────────
+
+/** The latch is open AND the write path is built in: only then is anything offered (a missing value is shut). */
+export function isReleased(ov: Overview | null | undefined): boolean {
+  return ov?.writePathReleased === true && ov.writePath === true;
+}
+
+/**
+ * May this reader see a control that changes something? Only with an open
+ * latch, as an administrator (Home Assistant's user AND the server's
+ * viewer), with a login session, and with a writing client at hand. Every
+ * missing piece says no.
+ */
+export function controlsAllowed(ov: Overview | null | undefined, isAdmin: boolean, hasWriter: boolean): boolean {
+  return hasWriter && isAdmin && isReleased(ov) && ov?.viewer?.admin === true && ov.viewer.session === true;
+}
+
+/** Records that need a person: MANUAL_RECOVERY_REQUIRED (count from the overview; null: unknown). */
+export function manualCount(ov: Overview | null | undefined): number | null {
+  if (!ov) return null;
+  const n = ov.counts.byState.manual_recovery_required;
+  return n === undefined ? null : n;
+}
+
+/** What an approved action does on the router, in words (for the approval dialog). */
+export function whatHappensText(actionType: string | null | undefined, params: Readonly<Record<string, string>>): string {
+  switch (actionType) {
+    case 'service.restart':
+      return params.service
+        ? `Der Dienst „${params.service}“ wird auf dem Router neu gestartet. Er lädt dabei seine gespeicherte Konfiguration; Clients können für einige Sekunden ohne diesen Dienst sein.`
+        : 'Ein Dienst wird auf dem Router neu gestartet (welcher, nennt der Server nicht).';
+    case 'wifi.radio_restart':
+      return 'Ein Funkmodul wird neu gestartet; WLAN-Clients darauf werden kurz getrennt.';
+    case 'interface.cycle':
+      return 'Eine Schnittstelle wird ab- und wieder angeschaltet; Verbindungen darüber werden kurz getrennt.';
+    case 'router.reboot':
+      return 'Der Router wird neu gestartet; alles an ihm ist für einige Minuten getrennt.';
+    default:
+      return `${actionText(actionType)} wird auf dem Router ausgeführt.`;
+  }
+}
+
+/** The backup line of a record: a version, the server's reason why there is none, or unknown. */
+export function backupText(versionId: Opt<string>, reason: Opt<string>): string {
+  if (typeof versionId === 'string') return `Sicherung ${versionId}`;
+  if (reason === 'not_available') return 'Keine Sicherung verfügbar.';
+  if (typeof reason === 'string') return reasonText(reason);
+  if (versionId === null && reason === null) return 'Keine Sicherung verknüpft.';
+  return `${UNKNOWN} (nicht in der Antwort)`;
+}
+
+export const NO_ROLLBACK_TEXT =
+  'Es gibt keinen Rollback: Geht etwas schief, hilft nur Handarbeit am Router. Self-Healing prüft danach nach und sperrt den Router, wenn das Ergebnis unklar ist.';
+export const ACK_LABEL = 'Die gespeicherte Konfiguration ist die laufende';
+export const ACK_HINT =
+  'Ein Neustart lädt die gespeicherte Konfiguration. Wurde am Router etwas geändert und nicht gespeichert, geht es verloren – deshalb diese Bestätigung.';
+
+export const MANUAL_TITLE = 'Wiederherstellung von Hand nötig';
+export function manualText(n: number): string {
+  return n === 1
+    ? '1 Vorgang endete ohne sicheres Ergebnis. Self-Healing weiß nicht, ob der Router wieder in Ordnung ist: bitte den Router selbst prüfen. Er bleibt gesperrt, bis ein Administrator die Sperre aufhebt.'
+    : `${n} Vorgänge endeten ohne sicheres Ergebnis. Self-Healing weiß nicht, ob die Router wieder in Ordnung sind: bitte die Router selbst prüfen. Sie bleiben gesperrt, bis ein Administrator die Sperre aufhebt.`;
 }
 
 /** Yes, no, or unknown (never "no" for a missing value). */

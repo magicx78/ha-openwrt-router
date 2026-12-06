@@ -224,7 +224,10 @@ async def test_the_tab_fixture_is_the_real_route_answer(disks: FakeDisks) -> Non
     assert doc["empty_actions"]["body"]["actions"] == []
     assert doc["overview"]["body"]["status"] == "on"
     assert doc["overview"]["body"]["release_mode"] == "observe_only"
-    assert doc["overview"]["body"]["write_path"] is True  # C2-D2
+    # C2-G: the delivery latch is shut, so no write path is offered
+    assert doc["overview"]["body"]["write_path"] is False
+    assert doc["overview"]["body"]["write_path_released"] is False
+    assert doc["overview"]["body"]["viewer"] == {"admin": True, "session": False}
     assert doc["overview"]["body"]["pending_incidents"] == 1
     states = sorted(a["state"] for a in doc["actions"]["body"]["actions"])
     assert states == ["cancelled", "proposed"]

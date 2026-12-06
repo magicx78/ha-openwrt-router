@@ -53,16 +53,18 @@ from homeassistant.components.http import (
     KEY_HASS_USER,
     HomeAssistantView,
 )
+from homeassistant.const import CONF_HOST
 from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 
 from . import heal_engine
 from .const import DATA_SELF_HEALING_VIEWS_BOUND
 from .core_models import async_actor_from_context, is_sha256
+from .device_lookup import device_for_entry
 from .heal_engine import (
     OBSERVE_ACTION,
     TOKEN_TYPE_NOT_ALLOWED,
     TOKEN_TYPE_SESSION,
-    WRITE_PATH_AVAILABLE,
     FlowResult,
     HealEngine,
     async_get_self_healing,
@@ -101,6 +103,18 @@ _ACTION_ID: Final = re.compile(r"rem_[0-9a-f]{32}")
 _INT: Final = re.compile(r"[0-9]{1,6}")
 _STATES: Final = frozenset(s.value for s in ActionState)
 _ERROR_TOKEN: Final = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
+# A router's display name (C2-G): the device's name or the entry title, at
+# most this long, never something that looks like an address (IPv4, IPv6,
+# MAC), a dotted host name or the host the entry connects to; such a name
+# is left out (the tab then shows its short id).
+ROUTER_NAME_MAX: Final = 64
+_ADDRESS_LIKE: Final = re.compile(
+    r"\d{1,3}(?:\.\d{1,3}){3}"  # IPv4
+    r"|(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}"  # MAC
+    r"|[0-9a-f]{0,4}:[0-9a-f]{0,4}:[0-9a-f:.]*",  # IPv6
+    re.IGNORECASE,
+)
+_HOST_NAME: Final = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.IGNORECASE)
 
 ACTIONS_QUERY_KEYS: Final = frozenset({"router_id", "state", "open", "limit", "offset"})
 PLANS_QUERY_KEYS: Final = frozenset({"router_id", "action_id"})
@@ -222,6 +236,117 @@ def _engine(hass: HomeAssistant) -> HealEngine:
     return engine
 
 
+def write_path_fields() -> dict[str, Any]:
+    """What the reading answers say about the write path (C2-G).
+
+    ``write_path``: a repair can be approved in this build right now (the
+    write path is built in, :data:`heal_engine.WRITE_PATH_AVAILABLE`, AND
+    the delivery latch is open, :func:`heal_engine.write_path_released`).
+    ``write_path_released``: the latch alone. ``release_mode`` follows
+    ``write_path``. Read at call time, so the answer is never more open
+    than the writing routes.
+    """
+    released = heal_engine.write_path_released()
+    usable = released and heal_engine.WRITE_PATH_AVAILABLE is True
+    return {
+        "release_mode": "approval_only" if usable else "observe_only",
+        "write_path": usable,
+        "write_path_released": released,
+    }
+
+
+_NAME_TOKEN = re.compile(r"[\s_\-.:/()]+")
+
+
+def _id_derived(name: str, ids: tuple[str, ...]) -> bool:
+    """The name only carries an id (``Router <entry_id>``, ``rtr_…``): no name.
+
+    An id of three or more characters counts anywhere in the name, a
+    shorter one as a whole word; a name of six or more characters that is
+    a piece of an id (a shortened ``rtr_…``) is an id too.
+    """
+    folded = name.casefold()
+    words = set(_NAME_TOKEN.split(folded))
+    for raw in ids:
+        ident = raw.strip().casefold() if isinstance(raw, str) else ""
+        if not ident:
+            continue
+        if ident in words or (len(ident) >= 3 and ident in folded):
+            return True
+        if len(folded) >= 6 and folded in ident:
+            return True
+    return False
+
+
+def _plain_name(
+    value: Any, host: str | None = None, ids: tuple[str, ...] = ()
+) -> str | None:
+    """A display name, or None for an empty, too long or address-like one,
+    one that is the entry's own host, or one that only carries an id of
+    the entry or the router (``Router 01J…``)."""
+    if not isinstance(value, str):
+        return None
+    name = " ".join(value.split())
+    if not name or len(name) > ROUTER_NAME_MAX or not name.isprintable():
+        return None
+    if _ADDRESS_LIKE.search(name) is not None or _HOST_NAME.fullmatch(name):
+        return None
+    if host is not None and name.casefold() == host.strip().casefold():
+        return None
+    if _id_derived(name, ids):
+        return None
+    return name
+
+
+def router_name(hass: HomeAssistant, engine: HealEngine, router_id: str) -> str | None:
+    """The router's name for the tab (memory only, never an address).
+
+    Sources, best first: the name the user gave the device, the device's
+    name, the title of the config entry. None when the router has no
+    loaded entry, no source has a plain name, or a registry is missing.
+    """
+    try:
+        entry_id = engine.entry_for_router(router_id)
+    except Exception:  # noqa: BLE001 - unknown: no name
+        return None
+    if not entry_id:
+        return None
+    try:
+        entry = hass.config_entries.async_get_entry(entry_id)
+    except Exception:  # noqa: BLE001
+        entry = None
+    data = getattr(entry, "data", None)
+    raw_host = data.get(CONF_HOST) if isinstance(data, Mapping) else None
+    host = raw_host if isinstance(raw_host, str) else None
+    device: Any = None
+    try:
+        device = device_for_entry(dr.async_get(hass), entry_id)
+    except Exception:  # noqa: BLE001 - no registry (tests, shutdown)
+        device = None
+    for value in (
+        getattr(device, "name_by_user", None),
+        getattr(device, "name", None),
+        getattr(entry, "title", None),
+    ):
+        name = _plain_name(value, host, (entry_id, router_id))
+        if name is not None:
+            return name
+    return None
+
+
+def viewer_fields(
+    hass: HomeAssistant, request: web.Request, *, admin: bool
+) -> dict[str, Any]:
+    """Who reads (C2-G): an administrator, and with a login session (the
+    only token type the writing routes accept, E5). The tab shows a
+    control only when both are true; the routes check again."""
+    session = (
+        admin
+        and _token_type(hass, request, request.get(KEY_HASS_USER)) == TOKEN_TYPE_SESSION
+    )
+    return {"admin": admin, "session": session}
+
+
 def _hold(hold: RouterHold | None, safe: float) -> dict[str, Any] | None:
     """A hold without wall times: reason, scope and seconds left (safety
     clock; None: only an administrator ends it)."""
@@ -259,8 +384,17 @@ def _summary(action: RemediationAction) -> dict[str, Any]:
     }
 
 
-def overview_body(engine: HealEngine, *, admin: bool, now: float) -> dict[str, Any]:
-    """The overview; for a non-admin only counts (no ids, no hold detail)."""
+def overview_body(
+    engine: HealEngine,
+    *,
+    admin: bool,
+    now: float,
+    names: Mapping[str, str | None] | None = None,
+) -> dict[str, Any]:
+    """The overview; for a non-admin only counts (no ids, no hold detail).
+
+    ``names``: router id -> display name (admins only; a router missing
+    there has ``name: null``)."""
     store = engine.store
     safe = store.now()
     actions = list(store.actions.values())
@@ -280,6 +414,7 @@ def overview_body(engine: HealEngine, *, admin: bool, now: float) -> dict[str, A
         routers.append(
             {
                 "router_id": rid,
+                "name": None if names is None else names.get(rid),
                 "loaded": engine.router_loaded(rid),
                 "configured_mode": store.settings.router(rid).mode.value,
                 "effective_mode": engine.effective_mode(rid).value,
@@ -301,8 +436,7 @@ def overview_body(engine: HealEngine, *, admin: bool, now: float) -> dict[str, A
         "v": API_VERSION,
         "status": "on" if engine.module_enabled() else "module_disabled",
         "generated_at": now,
-        "release_mode": "observe_only",
-        "write_path": WRITE_PATH_AVAILABLE,
+        **write_path_fields(),
         "automatic_rollback": "not_available",
         "fleet": {
             "paused": paused,
@@ -352,7 +486,13 @@ class SelfHealingOverviewView(_View):
             engine = _engine(hass)
             await read_body(request, {})
             _query(request, frozenset())
-            body = overview_body(engine, admin=admin, now=time.time())
+            names = (
+                {rid: router_name(hass, engine, rid) for rid in engine.router_ids()}
+                if admin
+                else None
+            )
+            body = overview_body(engine, admin=admin, now=time.time(), names=names)
+            body["viewer"] = viewer_fields(hass, request, admin=admin)
         except RequestError as err:
             return error_response(err)
         except Exception as err:  # noqa: BLE001 - logged by type, a 500
@@ -477,7 +617,7 @@ class SelfHealingPlansView(_View):
             body = {
                 "v": API_VERSION,
                 "generated_at": time.time(),
-                "write_path": WRITE_PATH_AVAILABLE,
+                **write_path_fields(),
                 "plans": [engine.plan_for(a).to_dict() for a in candidates],
             }
         except RequestError as err:
@@ -707,8 +847,7 @@ class SelfHealingSettingsView(_WriteView):
                 "v": API_VERSION,
                 "generated_at": time.time(),
                 "module_switch": self_healing_enabled(hass),
-                "release_mode": "observe_only",
-                "write_path": WRITE_PATH_AVAILABLE,
+                **write_path_fields(),
                 "settings": engine.store.settings.to_dict(),
                 "limits": {
                     "max_actions": MAX_ACTIONS,
@@ -931,4 +1070,7 @@ __all__ = [
     "WRITE_ROUTES",
     "async_register_self_healing_views",
     "overview_body",
+    "router_name",
+    "viewer_fields",
+    "write_path_fields",
 ]
