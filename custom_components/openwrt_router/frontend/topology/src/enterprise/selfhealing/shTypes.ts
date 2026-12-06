@@ -94,6 +94,8 @@ export interface EscalationItem {
   routerId: string | null;
   actionId: string | null;
   actionType: string | null;
+  /** The breaker key's component (``kind:name``); null: none. */
+  component: string | null;
   sinceSAgo: number | null;
   remainingS: number | null;
 }
@@ -351,6 +353,8 @@ export interface Plan {
   blockers: string[] | undefined;
   /** Blocker entries that are not a code (not shown, but counted). */
   blockersUnreadable: number;
+  /** C2-H: the blockers that stop an execution anyway (breaker, hold, fleet pause …); undefined: not in the answer. */
+  blockedBy: string[] | undefined;
   decision: Decision | null;
   risk: Risk | null;
   proposedActionType: string | null;
@@ -416,4 +420,14 @@ export interface ShWriteApi {
   preflight(actionId: string): Promise<WriteResult>;
   approve(actionId: string, input: ApproveInput): Promise<WriteResult>;
   reject(actionId: string): Promise<WriteResult>;
+  /** C2-H: end a record before its call (proposed … approved). */
+  cancel(actionId: string): Promise<WriteResult>;
+  /** C2-H: hand a record to manual handling (proposed, waiting_approval, failed). */
+  escalate(actionId: string): Promise<WriteResult>;
+  /** C2-H: end a record that hangs in executing/verifying/rolling_back (ends as manual recovery). */
+  releaseStuck(actionId: string): Promise<WriteResult>;
+  /** C2-H: release the hold of a router (routerId) or of the fleet (null). */
+  releaseHold(routerId: string | null): Promise<WriteResult>;
+  /** C2-H: acknowledge an open breaker (router, action, component). */
+  acknowledgeBreaker(routerId: string, actionType: string, component: string): Promise<WriteResult>;
 }

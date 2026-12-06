@@ -43,7 +43,8 @@ before(async () => {
         "export * from './shLogic.ts';",
         "export { DIALOG_CHANGED_TEXT, MANUAL_UNKNOWN_TEXT, SelfHealingScreen, SH_INIT, dialogKey } from './SelfHealingView';",
         "export { FLOW_INIT, mustCloseDialog } from './shFlow.ts';",
-        "export { MOCK_APPROVAL_VALID_S, createMockShApi, shiftReleased } from './shMock.ts';",
+        "export { MOCK_APPROVAL_VALID_S, createMockShApi, createMockShWriteApi, releasedOverview, shiftReleased } from './shMock.ts';",
+        "export { STOPPED_TITLE, STUCK_HINT } from './SelfHealingView';",
       ].join('\n'),
       resolveDir: here,
       loader: 'ts',
@@ -111,8 +112,11 @@ const buttons = html => [...body(html).matchAll(/<button([^>]*)>([\s\S]*?)<\/but
 const CHANGING = /^(Beobachten|Freigabe|Freigeben …|Ablehnen …|Vorabprüfung starten …|Modus setzen|Prüfung starten|Freigeben und ausführen|Ablehnen|Wird gesendet …|Abbrechen)$/;
 const changing = html => buttons(html).filter(b => CHANGING.test(b.label)).map(b => b.label);
 
+/** C2-H: the released overview without hold, pause and breaker (nothing stops the approval). */
+const CLEAR = b => Object.assign(b, M.releasedOverview({ status: 200, body: structuredClone(b) }, 'clear').body);
+
 const waitingDetail = (opts = {}) => {
-  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id });
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: CLEAR });
   return screen(s, { selected: WAITING.action_id, ...opts });
 };
 const manualDetail = (opts = {}) => {
@@ -373,4 +377,56 @@ test('P3-7: an unknown MANUAL count is not silent', () => {
   // zero: nothing
   const zero = state({ mutate: b => { b.counts.by_state.manual_recovery_required = 0; } });
   assert.doesNotMatch(body(screen(zero)), /data-manual=/);
+});
+
+// ── C2-H: admin steps and the approval blocked anyway ─────────────────────
+
+const ADMIN_STEPS = ['Schutzschalter bestätigen …', 'Sperre aufheben …', 'Sperre der Flotte aufheben …',
+  'Vorgang abbrechen …', 'An Handbearbeitung übergeben …', 'Hängenden Vorgang beenden …'];
+const steps = html => buttons(html).map(b => b.label).filter(l => ADMIN_STEPS.includes(l));
+const FLEET_HOLD = b => Object.assign(b, M.releasedOverview({ status: 200, body: structuredClone(b) }, 'fleet_hold').body);
+
+test('C2-H: an approval that would be stopped anyway has no approve button, and says why in words', () => {
+  // the recorded overview: the record's router is held, the fleet paused, the action's breaker open
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id });
+  const html = screen(s, { selected: WAITING.action_id });
+  const labels = buttons(html).map(b => b.label);
+  assert.ok(!labels.includes('Freigeben …'), labels.join(','));
+  assert.ok(labels.includes('Ablehnen …'), 'reject stays possible');
+  const t = text(html);
+  assert.ok(t.includes(M.STOPPED_TITLE));
+  for (const c of ['router_held', 'fleet_paused', 'breaker_open']) assert.ok(t.includes(M.reasonText(c)), c);
+  assert.match(body(html), /data-stoppers="[^"]*router_held/);
+  // the plan's blocked_by counts too, even when the overview knows nothing
+  assert.deepEqual(M.executionStoppers({ blockedBy: ['cooling_down'] }, { routerId: null, actionType: null }, null), ['cooling_down']);
+  assert.deepEqual(M.executionStoppers(null, { routerId: null, actionType: null }, null), []);
+  // nothing blocks: the approve button is back
+  assert.ok(changing(waitingDetail()).includes('Freigeben …'));
+});
+
+test('C2-H: breaker, router hold, fleet hold, cancel and escalate each have a button that only opens the dialog', () => {
+  const ctl = controls();
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: FLEET_HOLD });
+  const html = screen(s, { selected: WAITING.action_id, ctl: ctl.c });
+  const got = steps(html);
+  for (const l of ['Schutzschalter bestätigen …', 'Sperre aufheben …', 'Sperre der Flotte aufheben …', 'Vorgang abbrechen …', 'An Handbearbeitung übergeben …']) {
+    assert.ok(got.includes(l), `${l}: ${got.join(',')}`);
+  }
+  assert.ok(!got.includes('Hängenden Vorgang beenden …'), 'a waiting record is not in flight');
+  assert.equal(ctl.opened.length, 0, 'rendering opens nothing');
+});
+
+test('C2-H: without controls (latch shut or no admin) no admin step is offered', () => {
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: b => { FLEET_HOLD(b); b.write_path_released = false; } });
+  assert.deepEqual(steps(screen(s, { selected: WAITING.action_id })), []);
+  const u = state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: FLEET_HOLD });
+  assert.deepEqual(steps(screen(u, { selected: WAITING.action_id, isAdmin: false })), []);
+});
+
+test('C2-H: the mock answers the new steps like the routes', async () => {
+  const w = M.createMockShWriteApi('released');
+  assert.equal((await w.releaseHold(null)).code, 'fleet_hold_released');
+  assert.equal((await w.releaseHold(WAITING.router_id)).code, 'hold_released');
+  assert.equal((await w.acknowledgeBreaker(WAITING.router_id, 'service.restart', 'router:router')).code, 'breaker_acknowledged');
+  await assert.rejects(w.releaseStuck(WAITING.action_id), e => e.details.reason === 'action_busy');
 });

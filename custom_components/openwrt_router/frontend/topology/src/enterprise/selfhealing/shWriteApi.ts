@@ -1,12 +1,17 @@
 /**
  * shWriteApi.ts — the ONLY file of the Self-Healing tab that changes
- * something: POST requests to four writing routes of heal_views.py (C2-E)
- * under /api/openwrt_router/enterprise/selfhealing/v1:
+ * something: POST requests to the writing routes of heal_views.py (C2-E,
+ * C2-H) under /api/openwrt_router/enterprise/selfhealing/v1:
  *
- *   settings                 {router_id, mode: observe|approval}
- *   actions/{id}/preflight   {}
- *   actions/{id}/approve     {binding_hash, preflight_fingerprint, acknowledged: ["saved_config_is_running"]}
- *   actions/{id}/reject      {}
+ *   settings                     {router_id, mode: observe|approval}
+ *   actions/{id}/preflight       {}
+ *   actions/{id}/approve         {binding_hash, preflight_fingerprint, acknowledged: ["saved_config_is_running"]}
+ *   actions/{id}/reject          {}
+ *   actions/{id}/cancel          {}
+ *   actions/{id}/escalate        {}
+ *   actions/{id}/release-stuck   {}
+ *   holds/release                {router_id} | {fleet: true}
+ *   breakers/acknowledge         {router_id, action_type, component}
  *
  * The server decides (latch, admin, login session, ticket, preflight); this
  * client only refuses to send what can never be right: an id that is not a
@@ -20,7 +25,7 @@
  * confirmed dialog (and, for an approval, the ticked confirmation).
  */
 
-import { ACTION_ID_RE, HASH_RE, REQUEST_TIMEOUT_MS, ROUTER_ID_RE, ShApiError, invalidBody } from './shLogic.ts';
+import { ACTION_ID_RE, BREAKER_PART_RE, HASH_RE, REQUEST_TIMEOUT_MS, ROUTER_ID_RE, ShApiError, invalidBody } from './shLogic.ts';
 import type { ApproveInput, ShHass, ShWriteApi, WriteResult } from './shTypes';
 
 export const SH_WRITE_BASE = '/api/openwrt_router/enterprise/selfhealing/v1';
@@ -40,7 +45,9 @@ function refused(reason: string): ShApiError {
   return new ShApiError(null, 'not_sent', { reason });
 }
 
-function actionPath(id: string, step: 'preflight' | 'approve' | 'reject'): string {
+type ActionStep = 'preflight' | 'approve' | 'reject' | 'cancel' | 'escalate' | 'release-stuck';
+
+function actionPath(id: string, step: ActionStep): string {
   if (!ACTION_ID_RE.test(id)) throw refused('invalid_action_id');
   return `actions/${id}/${step}`;
 }
@@ -106,6 +113,14 @@ export function createShWriteApi(getHass: () => ShHass | null, deps: ShWriteDeps
     }
   }
 
+  function step(id: string, s: ActionStep): Promise<WriteResult> {
+    try {
+      return post(actionPath(id, s), {});
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
   return {
     setMode: (routerId, mode) => {
       if (!ROUTER_ID_RE.test(routerId)) return Promise.reject(refused('invalid_router_id'));
@@ -134,12 +149,21 @@ export function createShWriteApi(getHass: () => ShHass | null, deps: ShWriteDeps
         return Promise.reject(err);
       }
     },
-    reject: id => {
-      try {
-        return post(actionPath(id, 'reject'), {});
-      } catch (err) {
-        return Promise.reject(err);
-      }
+    reject: id => step(id, 'reject'),
+    cancel: id => step(id, 'cancel'),
+    escalate: id => step(id, 'escalate'),
+    releaseStuck: id => step(id, 'release-stuck'),
+    releaseHold: routerId => {
+      // exactly one of a router or the fleet (null); a bad router id never leaves the browser
+      if (routerId === null) return post('holds/release', { fleet: true });
+      if (!ROUTER_ID_RE.test(routerId)) return Promise.reject(refused('invalid_router_id'));
+      return post('holds/release', { router_id: routerId });
+    },
+    acknowledgeBreaker: (routerId, actionType, component) => {
+      if (!ROUTER_ID_RE.test(routerId)) return Promise.reject(refused('invalid_router_id'));
+      if (!BREAKER_PART_RE.test(actionType) || !BREAKER_PART_RE.test(component)) return Promise.reject(refused('invalid_breaker_key'));
+      return post('breakers/acknowledge', { router_id: routerId, action_type: actionType, component });
     },
   };
+
 }

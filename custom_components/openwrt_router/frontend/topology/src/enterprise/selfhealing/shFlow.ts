@@ -16,17 +16,23 @@
  * ShWriteApi.
  */
 
-import { ACTION_ID_RE, HASH_RE, ROUTER_ID_RE, ShApiError, routeText } from './shLogic.ts';
+import { ACTION_ID_RE, BREAKER_PART_RE, HASH_RE, ROUTER_ID_RE, ShApiError, routeText } from './shLogic.ts';
 import type { ShWriteApi, WriteResult } from './shTypes';
 
-export type DialogKind = 'mode' | 'preflight' | 'approve' | 'reject';
+export type DialogKind =
+  | 'mode' | 'preflight' | 'approve' | 'reject'
+  // C2-H: admin steps
+  | 'cancel' | 'escalate' | 'release_stuck' | 'hold_release' | 'fleet_release' | 'breaker_ack';
 
 export interface DialogTarget {
   kind: DialogKind;
   /** The record (preflight, approve, reject). */
   actionId?: string;
-  /** The router (mode). */
+  /** The router (mode, hold_release, breaker_ack). */
   routerId?: string;
+  /** The breaker key (breaker_ack). */
+  actionType?: string;
+  component?: string;
   mode?: 'observe' | 'approval';
   /** The approval ticket and the preflight it was made for (approve). */
   bindingHash?: string | null;
@@ -56,6 +62,14 @@ export function targetComplete(t: DialogTarget | null): boolean {
   switch (t.kind) {
     case 'mode':
       return !!t.routerId && ROUTER_ID_RE.test(t.routerId) && (t.mode === 'observe' || t.mode === 'approval');
+    case 'hold_release':
+      return !!t.routerId && ROUTER_ID_RE.test(t.routerId);
+    case 'fleet_release':
+      return true;
+    case 'breaker_ack':
+      return !!t.routerId && ROUTER_ID_RE.test(t.routerId)
+        && typeof t.actionType === 'string' && BREAKER_PART_RE.test(t.actionType)
+        && typeof t.component === 'string' && BREAKER_PART_RE.test(t.component);
     case 'approve':
       return !!t.actionId && ACTION_ID_RE.test(t.actionId)
         && typeof t.bindingHash === 'string' && HASH_RE.test(t.bindingHash)
@@ -112,6 +126,7 @@ export function failureText(err: unknown): string {
   if (err.code === 'not_connected') return 'Nicht gesendet: keine Anmeldung bei Home Assistant.';
   if (err.code === 'timeout') return 'Keine Antwort in 30 s. Ob der Schritt ausgeführt wurde, ist unklar; die Anzeige wird neu geladen.';
   if (err.status === 409 && err.details.reason) return `Abgelehnt: ${routeText(err.details.reason)}`;
+  if (err.status === 429) return routeText(err.details.reason ?? (err.code || 'rate_limited'));
   if (err.status === 400) {
     const what = [err.details.field, err.details.reason ? routeText(err.details.reason) : null].filter(Boolean).join(': ');
     return `Die Anfrage war nicht gültig${what ? ` (${what})` : ''}.`;
@@ -153,6 +168,12 @@ export function createShFlow(o: {
       case 'mode': return o.write.setMode(t.routerId as string, t.mode as 'observe' | 'approval');
       case 'preflight': return o.write.preflight(t.actionId as string);
       case 'reject': return o.write.reject(t.actionId as string);
+      case 'cancel': return o.write.cancel(t.actionId as string);
+      case 'escalate': return o.write.escalate(t.actionId as string);
+      case 'release_stuck': return o.write.releaseStuck(t.actionId as string);
+      case 'hold_release': return o.write.releaseHold(t.routerId as string);
+      case 'fleet_release': return o.write.releaseHold(null);
+      case 'breaker_ack': return o.write.acknowledgeBreaker(t.routerId as string, t.actionType as string, t.component as string);
       case 'approve':
         return o.write.approve(t.actionId as string, {
           // the real state of the checkbox: shWriteApi refuses anything but true (E3)

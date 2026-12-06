@@ -20,6 +20,11 @@
  * answers like the recorded routes (approval with the ticket: 200; mode:
  * 200; reject: 200) after 600 ms and changes nothing in the fixture.
  * released-user: the same with a non-administrator (no controls).
+ * C2-H: released also shows a fleet hold (no end), so every admin step has
+ * a button (breaker, router hold, fleet hold, cancel, escalate); the waiting
+ * approval is then blocked anyway (no "Freigeben …", the reasons instead).
+ * released-clear: the same answers without holds, pause and breaker, so the
+ * approval can be given (dialog up to just before sending).
  */
 
 import fixture from './shFixture.json';
@@ -124,12 +129,35 @@ export function shiftReleased(a: Answer, nowS: number = Date.now() / 1000): Answ
 
 const fresh = (key: string): Answer => shiftReleased(FR[key]);
 
-function releasedApi(user: boolean): ShApi {
+type Obj = Record<string, unknown>;
+/** C2-H: the released overview with a fleet hold (released) or with nothing that blocks (released-clear). */
+export function releasedOverview(a: Answer, how: 'fleet_hold' | 'clear'): Answer {
+  const b = structuredClone(a.body) as Obj;
+  const fleet = (b.fleet ?? {}) as Obj;
+  const esc = b.escalation as Obj | undefined;
+  if (how === 'fleet_hold') {
+    b.fleet = { ...fleet, held: true, hold: { action_id: null, fleet: true, no_end: true, reason: 'store_damaged', remaining_s: null } };
+    return { status: a.status, body: b };
+  }
+  b.fleet = { ...fleet, held: false, hold: null, paused: false, pause_reason: null, pause_remaining_s: null };
+  b.routers = ((b.routers ?? []) as Obj[]).map(r => ({ ...r, held: false, hold: null, effective_mode: r.configured_mode }));
+  if (esc) {
+    b.escalation = {
+      ...esc,
+      counts: { ...(esc.counts as Obj), breakers_open: 0, admin_only: 0, items: 0 },
+      fleet: { ...(esc.fleet as Obj), paused: false, cause: null, remaining_s: null },
+      items: [], keys: [], routers: {},
+    };
+  }
+  return { status: a.status, body: b };
+}
+
+function releasedApi(user: boolean, clear = false): ShApi {
   const byId = (id: string) => ['detail_waiting', 'detail_manual'].find(
     k => (FR[k]?.body as { action?: { action_id?: string } } | undefined)?.action?.action_id === id,
   );
   return {
-    overview: () => answer(fresh(user ? 'user_overview' : 'overview'), parseOverview),
+    overview: () => answer(user ? fresh('user_overview') : releasedOverview(fresh('overview'), clear ? 'clear' : 'fleet_hold'), parseOverview),
     actions: () => answer(fresh('actions'), parseActions),
     action: (id: string) => {
       const key = byId(id);
@@ -148,7 +176,10 @@ export function createMockShWriteApi(scenario: string): ShWriteApi {
     new Promise((_, reject) => setTimeout(() => reject(new ShApiError(status, code, { reason })), 600));
   if (scenario === 'error') {
     const down = () => Promise.reject(new Error('mock: request failed'));
-    return { setMode: down, preflight: down, approve: down, reject: down };
+    return {
+      setMode: down, preflight: down, approve: down, reject: down,
+      cancel: down, escalate: down, releaseStuck: down, releaseHold: down, acknowledgeBreaker: down,
+    };
   }
   return {
     setMode: (_rid, mode) => ok(`mode_${mode}`),
@@ -157,11 +188,19 @@ export function createMockShWriteApi(scenario: string): ShWriteApi {
     // the recorded refusal of a stale ticket, for an id the fixture does not know
     reject: id => (FR.detail_waiting && (FR.detail_waiting.body as { action: { action_id: string } }).action.action_id === id
       ? ok('rejected_by_admin', id) : fail(409, 'refused', 'not_waiting_approval')),
+    cancel: id => ok('cancelled_by_admin', id),
+    escalate: id => ok('escalated_by_admin', id),
+    // the recorded answer while the step still runs in the engine
+    releaseStuck: () => fail(409, 'refused', 'action_busy'),
+    releaseHold: routerId => ok(routerId === null ? 'fleet_hold_released' : 'hold_released'),
+    acknowledgeBreaker: () => ok('breaker_acknowledged'),
   };
 }
 
 export function createMockShApi(scenario: string): ShApi {
-  if (scenario === 'released' || scenario === 'released-user') return releasedApi(scenario === 'released-user');
+  if (scenario === 'released' || scenario === 'released-user' || scenario === 'released-clear') {
+    return releasedApi(scenario === 'released-user', scenario === 'released-clear');
+  }
   const fail = () => Promise.reject(new Error('mock: request failed'));
   if (scenario === 'error') {
     return { overview: fail, actions: fail, action: fail, plan: fail, settings: fail };

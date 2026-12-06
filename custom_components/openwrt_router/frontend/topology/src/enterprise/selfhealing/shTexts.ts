@@ -35,7 +35,7 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   never_dhcp_lease_delete: 'DHCP-Leases werden nie gelöscht.',
   entry_not_in_catalog: 'Der Katalogeintrag ist nicht der des Katalogs.',
   components_invalid: 'Die Bauteile passen nicht zu den Parametern.',
-  first_write_release_approval_only: 'Erste schreibende Aktion: nur mit Freigabe, ab 1.54.0.',
+  first_write_release_approval_only: 'Erste schreibende Aktion: nur mit Freigabe.',
   call_unverified_on_fleet: 'Der Router-Aufruf ist auf dieser Flotte nicht geprüft.',
   modelled_blocked_no_out_of_band: 'Modelliert und gesperrt: kein zweiter Zugangsweg zum Router.',
   restore_dry_run_only: 'Wiederherstellen ist nur ein Probelauf.',
@@ -254,6 +254,19 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   hold_released: 'Sperre aufgehoben.',
   no_hold: 'Für den Router besteht keine Sperre.',
   ticket_not_bound: 'Kein Router-Aufruf: die Ausführungserlaubnis passte nicht zum gespeicherten Schritt.',
+  // ── admin steps of C2-H (heal_engine, heal_views) ──
+  breaker_acknowledged: 'Schutzschalter bestätigt: die Aktion darf wieder vorgeschlagen werden.',
+  breaker_not_open: 'Der Schutzschalter dieser Aktion ist nicht offen.',
+  acknowledge_refused: 'Die Bestätigung des Schutzschalters war nicht zu speichern.',
+  fleet_hold_released: 'Sperre der Flotte aufgehoben.',
+  no_fleet_hold: 'Für die Flotte besteht keine Sperre.',
+  action_busy: 'Abgelehnt: dieser Schritt läuft noch – bitte warten und neu laden.',
+  loop_view_unknown: 'Der Stand des Schleifenschutzes war nicht zu bestimmen: gesperrt.',
+  preflight_rate_limited: 'Abgelehnt: eine Vorabprüfung je Router und 30 Sekunden – bitte kurz warten.',
+  rate_limited: 'Zu viele Anfragen: bitte kurz warten.',
+  // ── DHCP pool check of a dnsmasq restart (heal_preflight C2-H) ──
+  no_active_dhcp_pool: 'Auf diesem Router verteilt dnsmasq keine Adressen (kein aktiver DHCP-Pool): ein Neustart wäre keine Reparatur.',
+  dhcp_pool_unknown: 'Ob dnsmasq auf diesem Router Adressen verteilt, ist unbekannt: gesperrt.',
   // ── preflight reasons (heal_preflight; list in shCodes.json) ──
   acl_cache_unknown: 'Ob die Router-Rechte die Methode sperren, ist unbekannt.',
   acl_does_not_grant: 'Die Rechte am Router erlauben diesen Aufruf nicht.',
@@ -783,6 +796,9 @@ export const ROUTE_TEXT: Readonly<Record<string, string>> = {
   repeated: 'doppelt angegeben',
   too_long: 'zu lang',
   unknown: 'unbekannt',
+  duplicate_key: 'ein Feld steht doppelt in der Anfrage',
+  router_id_or_fleet: 'genau eines von Router oder Flotte angeben',
+  stuck_released: 'Hängender Vorgang beendet: Wiederherstellung von Hand nötig, der Router bleibt gesperrt.',
 };
 
 /** Escalation kinds and breaker phases (heal_escalation). */

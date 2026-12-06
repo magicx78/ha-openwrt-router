@@ -33,7 +33,7 @@ import {
   HOLD_OUTCOME_NOTE, LOADING_TEXT, MANUAL_TITLE, MASKED_TEXT, MODE_NOTE, NO_CANDIDATE_TEXT, NO_ROLLBACK_TEXT,
   NO_SESSION_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS, RELEASED_TEXT,
   RELEASED_TITLE, ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
-  backupText, checkIdText, checkStatusView, controlsAllowed, escalationText, isReleased, manualCount, manualText,
+  backupText, checkIdText, checkStatusView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
   routerName, verificationView, whatHappensText,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
@@ -368,6 +368,24 @@ function ModeSwitch({ r, name }: { r: RouterRow; name: string }) {
   );
 }
 
+/**
+ * One admin step (C2-H): a button that only opens the confirmation dialog,
+ * shown only with controls (latch open, admin, login session).
+ */
+function StepButton({ target, children, hint }: { target: DialogTarget; children: React.ReactNode; hint?: string }) {
+  const { controls } = useContext(ShCtx);
+  if (!controls) return null;
+  return (
+    <div className="sh-actions" data-step={target.kind}>
+      <button type="button" className="diag-btn cfg-btn sh-action" disabled={controls.flow.busy}
+        onClick={() => controls.onOpen(target)}>
+        {children}
+      </button>
+      {hint && <span className="sh-muted">{hint}</span>}
+    </div>
+  );
+}
+
 function RouterCard({ r, ov, settings }: { r: RouterRow; ov: Overview; settings: Settings | null }) {
   const why = modeWhy(r, ov);
   const allow = settings?.routers[r.routerId]?.allowlist ?? null;
@@ -393,6 +411,9 @@ function RouterCard({ r, ov, settings }: { r: RouterRow; ov: Overview; settings:
         )}
       </dl>
       <ModeSwitch r={r} name={name} />
+      {r.held === true && r.hold && r.hold.fleet !== true && (
+        <StepButton target={{ kind: 'hold_release', routerId: r.routerId }}>Sperre aufheben …</StepButton>
+      )}
     </li>
   );
 }
@@ -417,6 +438,7 @@ export function RoutersSection({ ov, settings }: { ov: Overview; settings: Setti
             : 'nein'}
         </Fact>
       </dl>
+      {f.held === true && <StepButton target={{ kind: 'fleet_release' }}>Sperre der Flotte aufheben …</StepButton>}
       {ov.routersUnreadable > 0 && (
         <div className="cfg-notice cfg-notice--warn sh-error" role="alert" data-notes="routers">
           {ov.routersUnreadable === 1
@@ -465,6 +487,11 @@ export function EscalationSection({ esc }: { esc: Escalation }) {
                 <strong>{escalationText(i.kind)}</strong>
                 <span>{i.routerId ? routerName(i.routerId, ov) : 'Flotte'}{i.actionType ? ` · ${actionText(i.actionType)}` : ''}</span>
                 <span className="sh-muted">{reasonText(i.cause)}{i.remainingS !== null ? ` · endet in ${durationText(i.remainingS)}` : ''}</span>
+                {i.kind === 'breaker_open' && i.routerId && i.actionType && i.component && (
+                  <StepButton target={{ kind: 'breaker_ack', routerId: i.routerId, actionType: i.actionType, component: i.component }}>
+                    Schutzschalter bestätigen …
+                  </StepButton>
+                )}
               </li>
             ))}
           </ul>
@@ -808,25 +835,36 @@ function PlanPreflightBlock({ pre }: { pre: Opt<PlanPreflight> }) {
  * (router, action, why, preflight, backup, what happens, no rollback). The
  * buttons only open the confirmation dialog.
  */
-export function ApprovalPanel({ a, controls }: { a: RecordDetail; controls: Controls | null }) {
+export function ApprovalPanel({ a, controls, plan = null }: { a: RecordDetail; controls: Controls | null; plan?: Plan | null }) {
   const { ov } = useContext(ShCtx);
   const ticket = a.approvalBindingHash !== null && a.stateFingerprint !== null;
   const busy = controls ? controls.flow.busy : true;
+  // C2-H: what stops the execution anyway (breaker, hold, fleet pause …): no approve button, the reason as text
+  const stoppers = executionStoppers(plan, a, ov);
   return (
     <div className="sh-block sh-approval" data-approval={a.actionId}>
       <h4 className="sh-block__title">Wartet auf Ihre Freigabe</h4>
       <ApprovalFacts a={a} ov={ov} />
       {controls && (
         <div className="sh-actions">
-          <button type="button" className="diag-btn cfg-btn sh-action sh-action--primary" disabled={busy || !ticket}
-            onClick={() => controls.onOpen({ kind: 'approve', actionId: a.actionId, bindingHash: a.approvalBindingHash, fingerprint: a.stateFingerprint })}>
-            Freigeben …
-          </button>
+          {stoppers.length === 0 && (
+            <button type="button" className="diag-btn cfg-btn sh-action sh-action--primary" disabled={busy || !ticket}
+              onClick={() => controls.onOpen({ kind: 'approve', actionId: a.actionId, bindingHash: a.approvalBindingHash, fingerprint: a.stateFingerprint })}>
+              Freigeben …
+            </button>
+          )}
           <button type="button" className="diag-btn cfg-btn sh-action" disabled={busy}
             onClick={() => controls.onOpen({ kind: 'reject', actionId: a.actionId })}>
             Ablehnen …
           </button>
-          {!ticket && <span className="sh-warn">Die Freigabe-Daten fehlen in der Antwort: Freigeben ist nicht möglich.</span>}
+          {!ticket && stoppers.length === 0 && <span className="sh-warn">Die Freigabe-Daten fehlen in der Antwort: Freigeben ist nicht möglich.</span>}
+        </div>
+      )}
+      {controls && stoppers.length > 0 && (
+        <div className="cfg-notice cfg-notice--warn sh-error" role="note" data-stoppers={stoppers.join(' ')}>
+          <strong><span aria-hidden="true">⚠ </span>{STOPPED_TITLE}</strong>
+          <ul className="sh-reasons">{stoppers.map(c => <li key={c}>{reasonText(c)}</li>)}</ul>
+          <span className="sh-muted">{STOPPED_HINT}</span>
         </div>
       )}
     </div>
@@ -902,7 +940,16 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
           <span>{manualText(1)}</span>
         </div>
       )}
-      {a.state === 'waiting_approval' && <ApprovalPanel a={a} controls={controls} />}
+      {a.state === 'waiting_approval' && <ApprovalPanel a={a} controls={controls} plan={plan ?? null} />}
+      {a.state !== null && CANCELLABLE.has(a.state) && (
+        <StepButton target={{ kind: 'cancel', actionId: a.actionId }}>Vorgang abbrechen …</StepButton>
+      )}
+      {a.state !== null && ESCALATABLE.has(a.state) && (
+        <StepButton target={{ kind: 'escalate', actionId: a.actionId }}>An Handbearbeitung übergeben …</StepButton>
+      )}
+      {a.state !== null && IN_FLIGHT.has(a.state) && (
+        <StepButton target={{ kind: 'release_stuck', actionId: a.actionId }} hint={STUCK_HINT}>Hängenden Vorgang beenden …</StepButton>
+      )}
       {a.state === 'proposed' && a.actionType === 'observe.evaluate' && controls && detail.effectiveMode === 'approval' && (
         <div className="sh-block sh-actions">
           <button type="button" className="diag-btn cfg-btn sh-action" disabled={controls.flow.busy}
@@ -1118,7 +1165,21 @@ const DIALOG_TITLE: Record<DialogTarget['kind'], string> = {
   preflight: 'Vorabprüfung starten',
   approve: 'Reparatur freigeben',
   reject: 'Reparatur ablehnen',
+  cancel: 'Vorgang abbrechen',
+  escalate: 'An Handbearbeitung übergeben',
+  release_stuck: 'Hängenden Vorgang beenden',
+  hold_release: 'Sperre des Routers aufheben',
+  fleet_release: 'Sperre der Flotte aufheben',
+  breaker_ack: 'Schutzschalter bestätigen',
 };
+
+/** C2-H: states of the admin steps (heal_engine _FLOW_CANCELLABLE, async_escalate, IN_FLIGHT_STATES). */
+const CANCELLABLE: ReadonlySet<string> = new Set(['proposed', 'preflight', 'waiting_approval', 'approved']);
+const ESCALATABLE: ReadonlySet<string> = new Set(['proposed', 'waiting_approval', 'failed']);
+const IN_FLIGHT: ReadonlySet<string> = new Set(['executing', 'verifying', 'rolling_back']);
+export const STOPPED_TITLE = 'Freigeben ist im Moment nicht möglich: die Ausführung wäre ohnehin gesperrt.';
+export const STOPPED_HINT = 'Erst den Grund beheben (Schutzschalter bestätigen, Sperre aufheben oder das Ende der Pause abwarten), dann erscheint „Freigeben …“ wieder.';
+export const STUCK_HINT = 'Nur verwenden, wenn der Vorgang hängt: er endet als „Wiederherstellung von Hand nötig“.';
 /** The approval dialog when the record changed under it (gone, no longer waiting, new ticket or preflight). */
 /** The latch before the first answer (or after a failed one). */
 export const LATCH_UNKNOWN_TITLE = 'Stand unbekannt: ob Reparaturen freigeschaltet sind, ist noch nicht geladen.';
@@ -1133,6 +1194,12 @@ const DIALOG_CONFIRM: Record<DialogTarget['kind'], string> = {
   preflight: 'Prüfung starten',
   approve: 'Freigeben und ausführen',
   reject: 'Ablehnen',
+  cancel: 'Vorgang abbrechen',
+  escalate: 'Übergeben',
+  release_stuck: 'Vorgang beenden',
+  hold_release: 'Sperre aufheben',
+  fleet_release: 'Sperre aufheben',
+  breaker_ack: 'Bestätigen',
 };
 
 /** The root (document or the panel's shadow root) whose active element is the focus. */
@@ -1216,6 +1283,30 @@ export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; de
           )}
           {t.kind === 'reject' && (
             <p className="sh-p">{name}: Die Reparatur wird nicht ausgeführt; der Vorgang endet als abgelehnt.</p>
+          )}
+          {t.kind === 'cancel' && (
+            <p className="sh-p">{name}: Der Vorgang endet als abgebrochen, bevor der Router angesprochen wird. Am Router ändert sich nichts.</p>
+          )}
+          {t.kind === 'escalate' && (
+            <p className="sh-p">{name}: Der Vorgang endet als eskaliert und wird von Hand weiterbearbeitet. Self-Healing führt ihn nicht mehr aus; am Router ändert sich nichts.</p>
+          )}
+          {t.kind === 'release_stuck' && (
+            <p className="sh-p">
+              {name}: Der Vorgang wird beendet und als <strong>„Wiederherstellung von Hand nötig“</strong> markiert. Der Router bleibt gesperrt.
+              Ob der Router-Aufruf gewirkt hat, bleibt unbekannt: bitte den Dienst am Router von Hand prüfen. Läuft der Schritt noch, lehnt der Server ab.
+            </p>
+          )}
+          {t.kind === 'hold_release' && (
+            <p className="sh-p">{name}: Die Sperre wird aufgehoben. Self-Healing darf für diesen Router danach wieder Reparaturen vorschlagen; jede braucht weiter Ihre Freigabe. Bitte vorher prüfen, dass der Grund der Sperre behoben ist.</p>
+          )}
+          {t.kind === 'fleet_release' && (
+            <p className="sh-p">Flotte: Die Sperre aller Router wird aufgehoben. Sperren einzelner Router bleiben bestehen. Bitte vorher prüfen, dass der Grund der Sperre behoben ist.</p>
+          )}
+          {t.kind === 'breaker_ack' && (
+            <p className="sh-p">
+              {name} · {actionText(t.actionType ?? null)}: Der Schutzschalter wird bestätigt und geht auf Probe (halb offen). Self-Healing darf diese Aktion danach
+              einmal wieder vorschlagen; schlägt sie wieder fehl, öffnet er erneut. Bitte vorher prüfen, warum sie fehlschlug.
+            </p>
           )}
           {t.kind === 'approve' && (
             <>

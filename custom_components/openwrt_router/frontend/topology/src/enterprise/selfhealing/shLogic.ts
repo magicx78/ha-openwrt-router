@@ -250,6 +250,11 @@ function codes(v: unknown): string[] {
 }
 /** A hash the server binds an approval to (64 hex). */
 export const HASH_RE = /^[0-9a-f]{64}$/;
+/** One part of a breaker key as heal_views accepts it (action type, component). */
+export const BREAKER_PART_RE = /^[a-z0-9_.:-]{1,64}$/;
+function breakerPart(v: unknown): string | null {
+  return typeof v === 'string' && BREAKER_PART_RE.test(v) ? v : null;
+}
 function hash(v: unknown): string | null {
   return typeof v === 'string' && HASH_RE.test(v) ? v : null;
 }
@@ -368,7 +373,7 @@ function parseEscalation(v: unknown): Escalation | null {
       const i = obj(x) ?? {};
       return {
         kind: code(i.kind), cause: code(i.cause), routerId: routerId(i.router_id), actionId: actionId(i.action_id),
-        actionType: code(i.action_type), sinceSAgo: num(i.since_s_ago), remainingS: num(i.remaining_s),
+        actionType: code(i.action_type), component: breakerPart(i.component), sinceSAgo: num(i.since_s_ago), remainingS: num(i.remaining_s),
       };
     }),
     itemsDropped: count(e.items_dropped),
@@ -670,6 +675,7 @@ export function parsePlans(body: unknown): Plan[] {
       executable: bool(p.executable),
       blockers,
       blockersUnreadable: rawBlockers && blockers ? rawBlockers.length - blockers.length : 0,
+      blockedBy: optList(p, 'blocked_by', code)?.filter((c): c is string => c !== null),
       decision: parseDecision(p.decision),
       risk: parseRisk(p.risk),
       proposedActionType: code(p.proposed_action_type),
@@ -1154,4 +1160,28 @@ export function whyCodes(d: { why: string | null; whyNot: string | null; refusal
 export function shouldPoll(a: { visible: boolean; lastMs: number | null; nowMs: number; stopped: boolean }): boolean {
   if (a.stopped) return false;
   return shouldFetch({ visible: a.visible, lastMs: a.lastMs, nowMs: a.nowMs, intervalMs: POLL_MIN_MS });
+}
+
+/**
+ * What stops the execution of a waiting approval anyway (C2-H): the plan's
+ * ``blocked_by`` plus what the overview says about the record's router
+ * (its hold, the fleet's hold and pause, an open breaker of the action).
+ * Unique codes in a fixed order; [] only when nothing is known to stop it.
+ * The server decides in the end; this only keeps the tab from offering a
+ * button that is refused anyway.
+ */
+export function executionStoppers(
+  plan: { blockedBy?: string[] } | null | undefined,
+  record: { routerId: string | null; actionType: string | null },
+  ov: Overview | null,
+): string[] {
+  const out = new Set<string>(plan?.blockedBy ?? []);
+  const row = ov?.routers?.find(r => r.routerId === record.routerId) ?? null;
+  if (row?.held === true) out.add('router_held');
+  if (ov?.fleet.held === true) out.add('fleet_held');
+  if (ov?.fleet.paused === true || ov?.escalation?.fleet.paused === true) out.add('fleet_paused');
+  for (const i of ov?.escalation?.items ?? []) {
+    if (i.kind === 'breaker_open' && i.routerId === record.routerId && i.actionType === record.actionType) out.add('breaker_open');
+  }
+  return [...out];
 }

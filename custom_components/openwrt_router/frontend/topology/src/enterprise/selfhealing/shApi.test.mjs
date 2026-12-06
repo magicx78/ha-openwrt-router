@@ -176,16 +176,22 @@ test('only shApi.ts (read routes) and shWriteApi.ts (four write routes) talk to 
   assert.doesNotMatch(api, /approve|execute|release|pause|resume|\/mode|reject|acknowledge/i);
 });
 
-test('C2-G: shWriteApi.ts sends POST only, and only to the four write routes of C2-E', () => {
+test('C2-G/C2-H: shWriteApi.ts sends POST only, and only to the write routes of C2-E and C2-H', () => {
   const w = code(src[WRITER]);
   assert.deepEqual([...w.matchAll(/\b(GET|POST|PUT|DELETE|PATCH)\b/g)].map(m => m[1]), ['POST']);
   assert.equal((w.match(/doFetch\(/g) ?? []).length, 1, 'one fetch call');
-  const posts = [...w.matchAll(/\bpost\((?!path: )(actionPath\(id, '\w+'\)|'\w+'|path),/g)].map(m => m[1]);
-  assert.deepEqual(posts, ["'settings'", "actionPath(id, 'preflight')", 'path', "actionPath(id, 'reject')"]);
-  assert.equal((w.match(/\bpost\(/g) ?? []).length, 5, 'the definition and four calls');
+  // every call of post(): its first argument, in source order (C2-H added holds, breakers and three record steps)
+  const posts = [...w.matchAll(/\bpost\((?!path: )(actionPath\(id, (?:'[\w-]+'|s)\)|'[\w/]+'|path),/g)].map(m => m[1]);
+  assert.deepEqual(posts, [
+    'actionPath(id, s)', "'settings'", "actionPath(id, 'preflight')", 'path',
+    "'holds/release'", "'holds/release'", "'breakers/acknowledge'",
+  ]);
+  assert.equal((w.match(/\bpost\(/g) ?? []).length, 8, 'the definition and seven calls');
   assert.match(w, /const path = actionPath\(id, 'approve'\);/);
-  // no other route: no release, cancel, escalate, pause, resume, execute
-  assert.doesNotMatch(w, /release|cancel|escalat|pause|resume|execute|holds/i);
+  // the record steps are exactly these (the ActionStep union)
+  assert.match(w, /type ActionStep = 'preflight' \| 'approve' \| 'reject' \| 'cancel' \| 'escalate' \| 'release-stuck';/);
+  // no other route: no pause, resume or execute
+  assert.doesNotMatch(w, /pause|resume|execute/i);
 });
 
 // P3-9: the shared modules the tab imports (transitively, outside its folder) only read too
@@ -245,6 +251,7 @@ test('the markup has only the pinned buttons; every changing one only opens the 
     "{m.label}",
     "{open ? 'Details schließen' : 'Details anzeigen'}",
     '{children}',
+    '{children}',
     'Ablehnen …',
     'Abbrechen',
     'Aktualisieren',
@@ -254,6 +261,8 @@ test('the markup has only the pinned buttons; every changing one only opens the 
     'Vorabprüfung starten …',
   ].sort());
   // the buttons that lead to a change call controls.onOpen and nothing else; the confirm button only controls.onConfirm
+  // C2-H: the admin steps share one button (StepButton): it only opens the dialog with its target
+  assert.match(tsx, /onClick=\{\(\) => controls\.onOpen\(target\)\}/);
   for (const b of buttonsOf(tsx)) {
     if (/Freigeben …|Ablehnen …|Vorabprüfung starten …|\{m\.label\}/.test(b.inner)) {
       assert.match(b.open, /onClick=\{\(\) => controls\.onOpen\(\{ kind: '(mode|approve|reject|preflight)'/, b.inner);
@@ -268,7 +277,7 @@ test('the markup has only the pinned buttons; every changing one only opens the 
   assert.doesNotMatch(tsx, /\bfetch\(|callApi/);
   assert.match(tsx, /createShFlow\(\{\s+write: writeApi,/);
   // the actions the tab does not offer stay out of it
-  assert.doesNotMatch(tsx, /(Ausführen|Genehmigen|Pausieren|Fortsetzen|Sperre aufheben|Rollback starten)/);
+  assert.doesNotMatch(tsx, /(Ausführen|Genehmigen|Pausieren|Fortsetzen|Rollback starten)/);
 });
 
 // P3-f (second review of PR #84): the rendered-page scan sees buttons, links
