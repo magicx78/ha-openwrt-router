@@ -390,6 +390,88 @@ async def test_odd_http_answers_are_inconclusive(
     assert api._session.post.call_count == 1
 
 
+async def test_concurrent_call_for_same_service_is_rejected_busy() -> None:
+    """While one rc init is under way, a second one is never sent."""
+    calls: list[tuple[str, str, dict]] = []
+    api = await _logged_in(calls)
+    api._heal_calls_in_flight.add("dnsmasq")
+    result = await api.restart_service_typed("dnsmasq")
+    assert (result.outcome, result.code) == (
+        ServiceCallOutcome.REJECTED,
+        ServiceCallCode.BUSY,
+    )
+    assert calls == []
+    api._heal_calls_in_flight.clear()
+    ok = await api.restart_service_typed("dnsmasq")
+    assert ok.succeeded
+    assert api._heal_calls_in_flight == set()
+
+
+async def test_two_parallel_calls_send_one_rc_init() -> None:
+    import asyncio
+
+    calls: list[tuple[str, str, dict]] = []
+    api = await _logged_in(calls)
+    send = api._send_service_call
+
+    async def slow_send(name: str, action: str) -> ServiceCallResult:
+        await asyncio.sleep(0)  # the router answers after the second call
+        return await send(name, action)
+
+    api._send_service_call = slow_send
+    first, second = await asyncio.gather(
+        api.restart_service_typed("dnsmasq"), api.restart_service_typed("dnsmasq")
+    )
+    assert sorted([first.code, second.code]) == sorted(
+        [ServiceCallCode.OK, ServiceCallCode.BUSY]
+    )
+    assert calls == [RC_INIT]
+
+
+async def test_claim_released_after_failure() -> None:
+    api = await _logged_in([])
+    kit.RPC_FAULTS[("rc", "init")] = "timeout"
+    await api.restart_service_typed("dnsmasq")
+    assert api._heal_calls_in_flight == set()
+
+
+async def test_redirects_are_not_followed() -> None:
+    api = await _logged_in([])
+    await api.restart_service_typed("dnsmasq")
+    assert api._session.post.call_args.kwargs["allow_redirects"] is False
+
+
+async def test_expired_backoff_resets_the_counter() -> None:
+    calls: list[tuple[str, str, dict]] = []
+    api = await _logged_in(calls)
+    api._auth_failure_count = api_module._MAX_AUTH_FAILURES
+    api._auth_backoff_until = time.monotonic() - 1
+    result = await api.restart_service_typed("dnsmasq")
+    assert result.succeeded
+    assert api._auth_failure_count == 0
+
+
+@pytest.mark.parametrize(
+    "login_body", [{"jsonrpc": "2.0", "error": "text"}, ValueError("x")]
+)
+async def test_odd_login_answer_is_rejected_not_raised(login_body: Any) -> None:
+    """Whatever login raises, the typed call returns a result (no rc init)."""
+    api = _api([])
+    api._session = _http_session(status=200, body=login_body)
+    result = await api.restart_service_typed("dnsmasq")
+    assert (result.outcome, result.code) == (
+        ServiceCallOutcome.REJECTED,
+        ServiceCallCode.LOGIN_FAILED,
+    )
+    assert api._session.post.call_count == 1  # the login only
+
+
+async def test_session_access_odd_answer_is_none_not_raised() -> None:
+    api = _api([])
+    api._session = _http_session(status=200, body={"jsonrpc": "2.0", "error": "x"})
+    assert await api.async_session_access("ubus", "rc", "init") is None
+
+
 async def test_unexpected_exception_is_inconclusive() -> None:
     api = await _logged_in([])
     session = MagicMock()
@@ -420,7 +502,12 @@ async def test_ssh_fallback_mode_still_never_uses_ssh() -> None:
 def test_restart_path_has_no_ssh_and_no_retry_in_source() -> None:
     """Static guard: the typed path never touches SSH or the retrying _call."""
     tree = ast.parse((PACKAGE / "api.py").read_text(encoding="utf-8"))
-    names = {"restart_service_typed", "_service_call_typed", "_send_service_call"}
+    names = {
+        "restart_service_typed",
+        "_service_call_typed",
+        "_service_call_typed_locked",
+        "_send_service_call",
+    }
     found: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.AsyncFunctionDef) and node.name in names:
@@ -457,6 +544,29 @@ async def test_log_carries_no_secret_and_no_address(
     assert caplog.records, "the call should leave a trace in the log"
     for secret in (HOST, PASSWORD, MOCK_SESSION_TOKEN):
         assert secret not in text
+
+
+async def test_new_log_lines_carry_no_address_on_a_fresh_api(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Login included: the lines this path adds carry no address or secret.
+
+    The existing ``login()`` lines (shared with every poll) are not part of
+    C2-A; they are filtered out here by their own wording.
+    """
+    api = _api([])
+    kit.RPC_FAULTS[("rc", "init")] = "connect"
+    with caplog.at_level(logging.DEBUG, logger="custom_components.openwrt_router"):
+        await api.restart_service_typed("dnsmasq")
+    new = [
+        r.getMessage()
+        for r in caplog.records
+        if r.getMessage().startswith(("Self-healing", "session access"))
+    ]
+    assert new
+    for line in new:
+        for secret in (HOST, PASSWORD, MOCK_SESSION_TOKEN):
+            assert secret not in line
 
 
 async def test_result_repr_carries_no_secret() -> None:

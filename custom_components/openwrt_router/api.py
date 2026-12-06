@@ -212,6 +212,7 @@ class ServiceCallCode(StrEnum):
     OK = "ok"
     # rejected: never sent
     API_CLOSING = "api_closing"
+    BUSY = "busy"
     AUTH_BACKOFF = "auth_backoff"
     LOGIN_FAILED = "login_failed"
     # rejected: refused by rpcd/ubus before dispatch
@@ -1562,6 +1563,9 @@ class OpenWrtAPI:
         # time.time() of our own last start/stop/restart per service (HA
         # button): the engine does not report the PID change that follows.
         self.service_actions: dict[str, float] = {}
+        # Self-healing services with a typed call in flight (C2-A): a second
+        # concurrent call for the same service is rejected, never sent.
+        self._heal_calls_in_flight: set[str] = set()
         # time.time() of our own last Wi-Fi change ("reload_wifi",
         # "set_wifi_state"): the clients it drops are no mass disconnect.
         self.wifi_actions: dict[str, float] = {}
@@ -5585,11 +5589,28 @@ class OpenWrtAPI:
 
         if self._closing:
             return rejected(ServiceCallCode.API_CLOSING)
-        if (
-            self._auth_failure_count >= _MAX_AUTH_FAILURES
-            and time.monotonic() < self._auth_backoff_until
-        ):
-            return rejected(ServiceCallCode.AUTH_BACKOFF)
+        # Checked and claimed before the first await: no second rc init for
+        # the same service while one is under way.
+        if name in self._heal_calls_in_flight:
+            return rejected(ServiceCallCode.BUSY)
+        self._heal_calls_in_flight.add(name)
+        try:
+            return await self._service_call_typed_locked(name, action, rejected)
+        finally:
+            self._heal_calls_in_flight.discard(name)
+
+    async def _service_call_typed_locked(
+        self,
+        name: str,
+        action: str,
+        rejected: Callable[[ServiceCallCode], ServiceCallResult],
+    ) -> ServiceCallResult:
+        """Session preparation and the one send, under the in-flight claim."""
+        if self._auth_failure_count >= _MAX_AUTH_FAILURES:
+            if time.monotonic() < self._auth_backoff_until:
+                return rejected(ServiceCallCode.AUTH_BACKOFF)
+            # Backoff expired: reset as _call does.
+            self._auth_failure_count = 0
         # An expiring or missing session is renewed BEFORE sending; after the
         # call nothing is renewed or repeated (a second call could restart
         # the service twice).
@@ -5601,12 +5622,8 @@ class OpenWrtAPI:
         except OpenWrtAuthError:
             self._note_login_failure()
             return rejected(ServiceCallCode.LOGIN_FAILED)
-        except (
-            OpenWrtResponseError,
-            OpenWrtConnectionError,
-            OpenWrtTimeoutError,
-            OpenWrtMethodNotFoundError,
-        ):
+        except Exception as err:  # noqa: BLE001 - nothing was sent yet
+            _LOGGER.debug("Self-healing login failed: %s", type(err).__name__)
             return rejected(ServiceCallCode.LOGIN_FAILED)
 
         # Before the call, as control_service: the process changes while it
@@ -5647,7 +5664,12 @@ class OpenWrtAPI:
         )
         try:
             async with self._session.post(
-                self._ubus_url, json=payload, timeout=timeout, ssl=self._ssl_context
+                self._ubus_url,
+                json=payload,
+                timeout=timeout,
+                ssl=self._ssl_context,
+                # A redirect would carry the token to another address.
+                allow_redirects=False,
             ) as resp:
                 if resp.status == 403:
                     return done(
@@ -5715,13 +5737,7 @@ class OpenWrtAPI:
                 "access",
                 {"scope": scope, "object": ubus_object, "function": function},
             )
-        except (
-            OpenWrtAuthError,
-            OpenWrtMethodNotFoundError,
-            OpenWrtResponseError,
-            OpenWrtConnectionError,
-            OpenWrtTimeoutError,
-        ) as err:
+        except Exception as err:  # noqa: BLE001 - unknown is None, never raise
             _LOGGER.debug("session access unknown: %s", type(err).__name__)
             return None
         access = result.get("access") if isinstance(result, dict) else None
