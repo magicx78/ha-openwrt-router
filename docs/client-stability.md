@@ -133,7 +133,7 @@ end-to-end reachability; the panel says so under the figures.
 
 Charts in the detail: connection timeline (1 h and 24 h, exact times) or a coarse strip per
 hour (7 d) or day (30 d) with the online, offline, gap and unknown share of each bucket
-(gaps hatched, unknown faint, never shown as offline; disconnect marks per bucket, the panel
+(gaps hatched and labelled *nicht beobachtet*, unknown faint, never shown as offline; disconnect marks per bucket, the panel
 says *genaue Zeitpunkte nur für 24 h*); online share; disconnects and reconnects as bars (per
 5 min in 1 h, where reconnects are only a total; per hour or day else); signal; score; and
 *AP-Wechsel/Roaming*: a strip coloured by access point and band (1 h per sample, else the AP
@@ -161,6 +161,20 @@ a weight `w`:
 - Normal roaming costs nothing; one roam flap lowers the score less than one `error`
   disconnect.
 - Clients marked **sleepy** (planned sleep, e.g. IoT devices) pay nothing for `inactivity`.
+- **Event sleepers are detected automatically** (`detect_sleep`, score field `sleep: "auto"`,
+  table field `sleepy_auto`, *· schläft* in the table): battery devices that wake only for an
+  event (door/window sensor). All rules of the window must hold: at least 6 observed hours,
+  online at most 10 % of them, at least 3 finished sessions with a median of at most 10 min, no
+  running session over 1 h, **no** `error` disconnect, the router log names `inactivity`
+  or `leave` at least once and at least as often as `unknown`, and the signal while awake is
+  good (at least 10 samples, mean ≥ −75 dBm, weak less than half of the online time; a
+  device fading at the edge of range also ends with `inactivity`). Without that evidence a
+  client that keeps dropping is not excused.
+- For a sleeping client (marked or detected) `inactivity` costs nothing, and `unknown` and
+  `leave` disconnects, reconnects and roam flaps are counted per 24 **observed** hours
+  instead of per 24 online hours (a few wakes in minutes of online time would otherwise give
+  rates in the thousands). `error` disconnects and failed logins stay per 24 online hours,
+  so real drops weigh as before.
 - Classes (default `[90, 75, 50, 25]`): 90–100 *very stable*, 75–89 *stable*, 50–74
   *noticeable*, 25–49 *unstable*, 0–24 *critical*, otherwise *unknown*.
 - The table and the entities show the 24 h score; the 7 d score is an attribute. The trend

@@ -243,6 +243,10 @@ async def test_table_filters(cs: ClientStability) -> None:
     assert macs(body(await table(cs, q="192.0.2.10"))) == [M1]
     assert macs(body(await table(cs, q=M3.lower()))) == [M3]
     first = body(await table(cs))["clients"][0]
+    # detected sleep is part of every row (a bool, not a setting)
+    assert all(
+        isinstance(row["sleepy_auto"], bool) for row in body(await table(cs))["clients"]
+    )
     same = body(await table(cs, **{"class": first["class"]}))
     assert same["clients"]
     assert {row["class"] for row in same["clients"]} == {first["class"]}
@@ -330,6 +334,7 @@ async def test_detail_24h_has_score_series_and_live_state(
     assert data["attribution"]["attribution"] == "none"
     assert data["entity"] is False
     assert data["sleepy"] is False
+    assert data["score"]["sleep"] is None  # always-on client: not sleeping
 
 
 async def test_detail_1h_uses_the_raw_ring(cs: ClientStability) -> None:
