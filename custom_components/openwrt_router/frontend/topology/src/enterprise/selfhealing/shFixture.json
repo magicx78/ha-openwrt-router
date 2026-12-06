@@ -1139,6 +1139,18 @@
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
+     "preflight": {
+      "action_type": null,
+      "blocking": [],
+      "checks": [],
+      "fingerprint": null,
+      "params": {},
+      "playbook_id": null,
+      "playbook_version": null,
+      "reason": "no_facts_source",
+      "source": null,
+      "verdict": "unknown"
+     },
      "proposed_action_type": "observe.evaluate",
      "risk": {
       "reasons": [],
@@ -1696,6 +1708,18 @@
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
+     "preflight": {
+      "action_type": null,
+      "blocking": [],
+      "checks": [],
+      "fingerprint": null,
+      "params": {},
+      "playbook_id": null,
+      "playbook_version": null,
+      "reason": "no_facts_source",
+      "source": null,
+      "verdict": "unknown"
+     },
      "proposed_action_type": "observe.evaluate",
      "risk": {
       "reasons": [],
@@ -1969,6 +1993,18 @@
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
+     "preflight": {
+      "action_type": null,
+      "blocking": [],
+      "checks": [],
+      "fingerprint": null,
+      "params": {},
+      "playbook_id": null,
+      "playbook_version": null,
+      "reason": "no_facts_source",
+      "source": null,
+      "verdict": "unknown"
+     },
      "proposed_action_type": "observe.evaluate",
      "risk": {
       "reasons": [],
@@ -2241,6 +2277,18 @@
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
+     "preflight": {
+      "action_type": null,
+      "blocking": [],
+      "checks": [],
+      "fingerprint": null,
+      "params": {},
+      "playbook_id": null,
+      "playbook_version": null,
+      "reason": "no_facts_source",
+      "source": null,
+      "verdict": "unknown"
+     },
      "proposed_action_type": "observe.evaluate",
      "risk": {
       "reasons": [],
@@ -2513,6 +2561,18 @@
      "planned_changes": [],
      "playbook_id": null,
      "playbook_version": null,
+     "preflight": {
+      "action_type": null,
+      "blocking": [],
+      "checks": [],
+      "fingerprint": null,
+      "params": {},
+      "playbook_id": null,
+      "playbook_version": null,
+      "reason": "no_facts_source",
+      "source": null,
+      "verdict": "unknown"
+     },
      "proposed_action_type": "observe.evaluate",
      "risk": {
       "reasons": [],
