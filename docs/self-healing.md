@@ -4086,6 +4086,8 @@ Vorfall (Network Intelligence) → Observe-Datensatz (observe.evaluate)
   - Riegel und Modus;
   - Hold;
   - Wartung (Datensatz und Network Intelligence);
+  - bei einem DNS-Neustart die Nachbarn: keiner sperrt (`neighbour_blocks`), und die zu
+    bestätigenden sind live genau die bestätigte Menge (`neighbours_changed`, 18.10);
   - Schutzschalter (gespeichert und aus der Schleifenansicht);
   - Security-Veto ab `warning`.
 
@@ -4350,8 +4352,12 @@ für Self-Healing höchstens `HEAL_HA_MAX_AGE_SECONDS` = 900 s (drei Standard-Ru
 Stunde der Anzeige. Bei einem längeren Intervall entsteht kein Kandidat.
 
 Direkt vor dem Router-Aufruf entscheidet die Engine den Kandidaten noch einmal auf den aktuellen
-Belegen (`_still_proposed_now`). Ist die Ursache seit der Freigabe nach außen gewandert oder fehlt
-der Kandidat, bricht sie mit `last_preflight_blocked` ab.
+Belegen (`_still_proposed_now`). Dabei zählt nicht nur dieselbe Aktion mit denselben Parametern,
+sondern auch das Ergebnis der Entscheidung: Es muss weiter `requires_approval` sein. Ist die
+Ursache seit der Freigabe nach außen gewandert, fehlt der Kandidat oder sagt die Richtlinie jetzt
+`insufficient_evidence` oder `not_safe` (z. B. weil ein Nachbar das Ziel inzwischen belegt als
+DNS nutzt oder seine Lage nicht mehr lesbar ist), bricht sie mit `last_preflight_blocked` ab
+(Review des Fixes in 18.10, P1-1).
 
 **Was ein Kandidat im Betrieb voraussetzt:**
 
@@ -4379,8 +4385,8 @@ und alle übrigen Regeln bleiben:
 |---|---|---|
 | Ursache | `PolicyDecider.decision_input` setzt Ursache und Status auf `confirmed`, wenn `_procd_cause` gilt: `service.restart` eines Dienstes aus `OBSERVED_RESTART_SERVICES`, der frische Poll sagt `enabled` und nicht `running` (`HealFacts.service_fault`), Wurzelvorfall, nicht nur zeitlich, Ursache auf dem Router, direkter Fakt zum Ziel, mindestens eine Quellfamilie. Nennt NI selbst eine Ursache, bleibt deren. Score dann 40 + 10 + 5 + 30 − 20 = 65 | Nutzer: „Ja“ auf die Frage, ob die Meldung des Routers als bestätigte Ursache gelten darf |
 | `service_config_unapplied` | Unbekannt zählt nicht als fehlend (`heal_policy.CONFIRMED_AT_APPROVAL`, nur für `service.restart`). Der Mensch muss beim Freigeben „Die gespeicherte Konfiguration ist die laufende“ ankreuzen; ohne Häkchen verweigert `async_approve` mit `config_not_acknowledged`. Ein belegtes „ja, unangewendet“ macht das Risiko weiter HIGH, die Vorabprüfung sperrt mit `saved_config_not_running` | Master |
-| `service_dependant_clients` | Nur wenn `service_dependant_routers` als 0 hergeleitet ist (dieselbe strenge Herleitung: frischer Poll, Pools sicher 0 bei gelesener DHCP-Konfiguration, kein anderer Router verteilt diese Adresse als DHCP-DNS-Option) und der Fakt aus den eigenen Leases nicht bekannt ist, gilt er als 0. Sonst bleibt er unbekannt und sperrt. **Grenze:** Ein Client mit dieser Adresse fest als DNS eingetragen ist unsichtbar; ein Hinweis im Freigabe-Dialog fehlt noch (TODO) | Master, auf Grundlage der Nutzer-Entscheidung „Ja, auch ohne Pool“ |
-| `service_dependant_routers` | `_dns_dependant_routers` leitet nur „0“ ab: frischer Poll mit `dhcp_pools_active` = 0, die eigene Adresse ist eine IP, und jeder andere Router-Eintrag hat einen frischen Poll (höchstens `DNS_DEPENDANTS_POLL_MAX_AGE_S` = 600 s) mit gelesener DHCP-Konfiguration, dessen Resolver (`wan_status.diag_facts.dns_servers`) und verteilte DNS-Server (`dhcp_dns_servers`) lesbar sind und diese Adresse nicht enthalten. Ein deaktivierter Router-Eintrag, ein Eintrag ohne Laufzeitdaten oder eine nicht lesbare Adresse macht den Fakt unbekannt. Übersprungen werden nur Switch-Einträge (kein Router) und in HA ignorierte Erkennungen (nicht verwaltet, wie jeder Router außerhalb von HA). Sonst bleibt der Fakt unbekannt und sperrt, auch wenn ein Router diesen nachweislich nutzt | Master |
+| `service_dependant_clients` | Nur wenn `service_dependant_routers` als 0 hergeleitet ist (dieselbe strenge Herleitung: frischer Poll, Pools sicher 0 bei gelesener DHCP-Konfiguration, kein anderer Router verteilt diese Adresse als DHCP-DNS-Option; Nachbarn, die der Admin nach 18.10 bestätigt, zählen dabei als „nutzt nicht“, die Bestätigung deckt auch ihre Clients) und der Fakt aus den eigenen Leases nicht bekannt ist, gilt er als 0. Sonst bleibt er unbekannt und sperrt. **Grenze:** Ein Client mit dieser Adresse fest als DNS eingetragen ist unsichtbar; ein Hinweis im Freigabe-Dialog fehlt noch (TODO) | Master, auf Grundlage der Nutzer-Entscheidung „Ja, auch ohne Pool“ |
+| `service_dependant_routers` | `_dns_dependant_routers` leitet nur „0“ ab: frischer Poll mit `dhcp_pools_active` = 0, die eigene Adresse ist eine IP, und jeder andere Router-Eintrag hat einen frischen Poll (höchstens `DNS_DEPENDANTS_POLL_MAX_AGE_S` = 600 s) mit gelesener DHCP-Konfiguration, dessen Resolver (`wan_status.diag_facts.dns_servers`) und verteilte DNS-Server (`dhcp_dns_servers`) lesbar sind und diese Adresse nicht enthalten. Ein geladener Eintrag ohne Laufzeitdaten oder mit kurzer Poll-Lücke (unter `NEIGHBOUR_UNREACHABLE_AFTER_S` = 30 min), ein Eintrag in einem Übergangszustand oder eine nicht lesbare Adresse macht den Fakt unbekannt. Ein Eintrag, von dem HA dauerhaft keine Daten hat (deaktiviert oder nicht geladen), und ein geladener, seit 30 Minuten nicht erreichbarer Eintrag mit lesbaren, sauberen letzten Daten sperren seit dem Fix in 18.10 nicht mehr hart, sondern werden im Freigabe-Dialog einzeln bestätigt. Übersprungen werden nur Switch-Einträge (kein Router) und in HA ignorierte Erkennungen (nicht verwaltet, wie jeder Router außerhalb von HA). Sonst bleibt der Fakt unbekannt und sperrt, auch wenn ein Router diesen nachweislich nutzt | Master |
 
 Die übrigen Kontext-Fakten kommen wie bisher aus dem Betrieb, `dependants` (Router hinter
 diesem) aus der Topologie von Network Intelligence. Fehlt der Router dort, sperrt auch das.
@@ -4440,3 +4446,68 @@ der den AP als DNS nutzt oder verteilt oder dessen Poll veraltet ist, sperrt, ei
 unangewendete Konfiguration sperrt. Das fehlende Häkchen prüft
 `tests/test_heal_c2_verify_flow.py::test_d_the_approval_needs_the_config_confirmation`. An
 echter Hardware ist das nicht geprüft.
+
+### 18.10 Abgeschaltete Router-Einträge (Fix nach C2-I)
+
+**Problem.** Nach dem Review von C2-I (P0-1) machte jeder deaktivierte Router-Eintrag
+`service_dependant_routers` aller anderen Router unbekannt. Ein einziger Router, der dauerhaft
+abgeschaltet ist, legte Self-Healing damit für die ganze Flotte lahm. Der Grund für P0-1 bleibt
+richtig: Von einem abgeschalteten Eintrag weiß HA nichts. Der Router kann trotzdem laufen und
+das Ziel als DNS nutzen oder verteilen.
+
+**Lösung.** Ein Nachbar, von dem HA keine Daten hat, bleibt unbekannt. Er sperrt aber nicht
+mehr hart, sondern wird wie die unbekannte gespeicherte Konfiguration behandelt: nur auf dem
+Freigabeweg, mit einem eigenen Pflicht-Häkchen je Router, das ihn beim Namen nennt.
+
+| Teil | Regel |
+|---|---|
+| Wer zählt | Eine Stelle entscheidet: `heal_engine.classified_neighbours` teilt jeden Nachbarn über `neighbour_kind` ein (bestätigen, frei, sperrt). Fakt, Herleitung, Freigabe und Route lesen dieselbe Einteilung. **Zu bestätigen** sind (1) `is_unconfirmed_neighbour`: Eintrag deaktiviert (`disabled_by` gesetzt) oder im Zustand `NOT_LOADED`, `SETUP_ERROR`, `SETUP_RETRY` oder `MIGRATION_ERROR` (`CONFIRMABLE_ENTRY_STATES`), und (2) ein `LOADED`-Eintrag ohne erfolgreichen Poll seit mindestens `NEIGHBOUR_UNREACHABLE_AFTER_S` = 1800 s (30 min, gemessen von `data.last_seen` bis zur Wall-Zeit, aber nie unter der Höchstmarke der Sicherheitsuhr `SafetyClock.high`, siehe „Uhr zurückgestellt“), dessen letzte Daten in `coordinator.data` noch lesbar sind (dieselbe Lese-Logik wie für frische Nachbarn) und die Adresse des Ziels nicht nennen. Switch-Einträge und ignorierte Erkennungen zählen wie bisher nicht |
+| Was weiter hart sperrt | ein Eintrag im Zustand `SETUP_IN_PROGRESS`, `UNLOAD_IN_PROGRESS`, `FAILED_UNLOAD` oder einem unbekannten Zustand (kein dauerhafter Befund); ein **geladener** Nachbar mit einer Poll-Lücke unter 30 Minuten (vorübergehend: abwarten) oder ohne lesbare letzte Daten; jeder Nachbar, dessen Daten – frisch oder die letzten bekannten – zeigen, dass er die Adresse nutzt, verteilt oder dorthin weiterleitet; eine nicht lesbare Eintragsliste; mehr als `NEIGHBOURS_MAX` = 16 zu bestätigende Einträge |
+| Fakt | `PreflightFacts.dns_neighbours_unconfirmed`: die sortierten Nachbar-Kennungen (`heal_preflight.neighbour_token`: „n“ und 16 Hex-Zeichen eines sha256 über die Entry-ID; nie Entry-ID, Adresse oder Name). Die Herleitung zählt einen solchen Nachbarn nur, wenn dieser Fakt ihn nennt |
+| Herleitung | `_dns_dependant_routers` liefert (0, n): 0 abhängige Router, n zu bestätigen. Die Kontext-Fakten heißen `service_dependant_routers` = 0 und `service_neighbours_unconfirmed` = n |
+| Richtlinie | `service_neighbours_unconfirmed` > 0 hebt einen Dienst-Neustart auf mindestens MEDIUM, Grund `service_neighbours_unconfirmed`. `service.restart` ist ohnehin MEDIUM, Auto-Heal ist höchstens LOW: Ohne Mensch läuft nichts |
+| Fingerabdruck | Eine leere Menge bleibt draußen (`_fingerprint_view`), damit bleiben ältere Fingerabdrücke gleich. Eine nicht leere Menge geht sortiert ein, eine unbekannte mit eigener Markierung (`null`). Ändert sich die Menge zwischen Vorabprüfung und Aufruf, bricht die letzte Vorabprüfung in der Regel schon mit `binding_changed` ab |
+| Freigabe | `async_approve(…, neighbours_confirmed=…)` gibt einen Neustart eines beobachteten DNS-Dienstes nur frei, wenn die bestätigten Kennungen **genau** die Menge der zu bestätigenden Nachbarn in diesem Moment sind. Sonst `neighbours_not_acknowledged`, nicht lesbar `neighbours_unknown`. Grund im Verlauf: `approved_neighbours_acknowledged` (ohne Nachbarn wie bisher `approved_config_acknowledged`) |
+| Bindung an die bestätigte Menge | Die bestätigte Menge steht am Eintrag: `Approval.neighbours_confirmed` (nur Kennungen, sortiert; im Speicher nur geschrieben, wenn nicht leer – ein Eintrag ohne das Feld hat keine bestätigten Nachbarn). Ausgeführt wird nur, wenn (1) die letzte Vorabprüfung die Menge kennt und sie **genau** der bestätigten entspricht und (2) die Prüfung unmittelbar vor dem Aufruf (`_call_gate`, nichts dazwischen abgewartet) live dieselbe Menge findet. Sonst Abbruch mit `neighbours_changed` (vor dem Aufruf; am Gate als `call_not_sent_neighbours_changed`). Unbekannt zählt als ungleich. Damit läuft kein Neustart über einen Router, den der Admin nicht abgehakt hat, auch wenn er zwischen Vorabprüfung und Freigabe kurz wieder da war |
+| Routen | `GET …/actions/{id}` liefert `neighbours_to_confirm`: `[{"token", "name"}]` (`name` nur als Anzeigename nach denselben Regeln wie der Router-Name, nie eine Adresse; sonst `null`) oder `null`, wenn nicht lesbar. `POST …/approve` nimmt optional `neighbours_confirmed` (Liste von Kennungen, jede einmal, höchstens 16) |
+| Name | Dieselben Quellen wie der Router-Name im Tab, beste zuerst: Name, den der Nutzer dem Gerät gab, Gerätename, Titel des Eintrags – jeweils durch `_plain_name` (keine Adresse, kein Hostname mit Punkt, keine reine Kennung). Tragen mehrere Router der Liste denselben Namen, hängt die Route den Anfang ihrer Kennung an („AP (n1a2b3)“, länger, falls nötig; höchstens 64 Zeichen) |
+| Dialog | Je Router ein Häkchen: „Router „X“ ist abgeschaltet oder nutzt die Adresse dieses Routers weder selbst als DNS noch verteilt er sie an seine Geräte.“ Der Knopf ist erst frei, wenn alle Häkchen gesetzt sind |
+| Prüfung beim Aufruf | `_still_proposed_now` verlangt zusätzlich, dass die neue Entscheidung `requires_approval` ist (18.9). Ein Nachbar, der seit der Freigabe belegt dahinter hängt oder dessen Lage unlesbar wurde, stoppt den Aufruf so auch dann, wenn der Fingerabdruck gleich blieb |
+| Harte Sperre am Gate | `_call_gate` liest unmittelbar vor dem Aufruf (nichts dazwischen abgewartet) die Einteilung `classified_neighbours` erneut (`_neighbour_gate`). Sperrt dort irgendein Nachbar (frischer Poll nennt das Ziel, Übergangszustand, geladen ohne Daten, kurze Lücke …), endet der Datensatz als FAILED `call_not_sent_neighbour_blocks`, auch wenn die zu bestätigende Menge gleich blieb. Ist die Einteilung nicht lesbar oder die Menge eine andere, `call_not_sent_neighbours_changed` |
+| Uhr zurückgestellt | Die Poll-Alter der Nachbarn misst `classified_neighbours` gegen `max(Wall-Zeit, SafetyClock.high)` (`_neighbour_now`), so wie das Alter des eigenen Polls über `wall_clock_lag_s` an derselben, nie gesenkten Marke gemessen wird. Wird die Uhr des HA-Hosts zurückgestellt, wirkt ein seit 40 Minuten stummer Nachbar damit nicht wie 5 Minuten alt (sonst wäre er „frei“, ohne Häkchen). Ohne laufende Engine oder ohne Marke ist kein geladener Nachbar frei oder bestätigbar (er sperrt) |
+
+**Abweichung vom Vorschlag des Masters.** Der Vorschlag nannte als harte Sperre ein belegtes
+„hängt hinter dem Ziel“, z. B. aus der letzten bekannten Topologie. Eine solche Erinnerung gibt es
+nicht: Network Intelligence vergisst die Uplinks eines Eintrags, sobald er entladen wird
+(`net_engine`, `_uplinks.pop`), und speichert sie nicht über einen Neustart. Für einen Router, der
+seit Wochen aus ist, liegt also nichts vor. Hart sperrt deshalb nur, was die Daten der geladenen
+Router zeigen (oben). Der Text des Häkchens fragt nach der DNS-Nutzung, nicht nach der Lage im
+Netz, weil nur die für den dnsmasq-Neustart zählt. Außerdem gilt die Bestätigung nur für Einträge
+ohne Daten und für geladene Router, die seit mindestens 30 Minuten nicht erreichbar sind und deren
+letzte Daten sauber sind (Review P1-2, damit ein dauerhaft ausgefallener, aber geladener Router
+nicht ohne Zeitgrenze die Flotte sperrt); ein geladener Router mit kurzer Poll-Lücke sperrt weiter,
+statt bestätigt zu werden.
+
+**Grenzen.** Die Bestätigung verlässt sich auf das Wissen des Admins. Ein abgeschalteter
+Router, der doch läuft und das Ziel als DNS nutzt, verliert für die Dauer des Neustarts (wenige
+Sekunden) die Namensauflösung. Bei einem nicht erreichbaren, geladenen Router zeigen die letzten
+Daten den Stand von vor mindestens 30 Minuten; eine Änderung danach sieht die Herleitung nicht.
+Die Schwelle misst gegen die Höchstmarke der Sicherheitsuhr: Springt die Uhr vor, kann ein Router
+früher als „nicht erreichbar“ gelten, und nach einer Rückstellung gilt ein frisch gepollter Nachbar
+bis zum Aufholen der Marke als älter – er wird dann nur zur Bestätigung angeboten oder sperrt, nie
+automatisch übergangen. Eine gespeicherte „letzte bekannte Topologie“ je Eintrag fehlt
+(TODO).
+
+**Geprüft:** `tests/test_heal_disabled_neighbour.py`: Herleitung auf dem Live-Weg (deaktiviert,
+`setup_retry`, `not_loaded`, `setup_error`, `migration_error` werden bestätigt; Übergangszustände,
+ein geladener Nachbar mit kurzer Lücke oder unlesbaren letzten Daten, ein nicht gelisteter und ein
+Nachbar, der die Adresse nutzt – auch in seinen letzten Daten –, sperren weiter; ein seit 30
+Minuten nicht erreichbarer mit sauberen Daten wird bestätigt, Fakt, Kennungen, Namen und Route
+gleich), Fingerabdruck (leer, gesetzt, unbekannt), Richtlinie, Freigabe in der Engine (genau die
+Menge, gespeicherte Menge, „B wieder an, nur A bestätigt, B wieder aus“ bricht mit
+`neighbours_changed` ab, unbekannte Menge bricht ab, Gate vergleicht live und sperrt bei einem
+Nachbarn, der kurz vor dem Aufruf auf „sperrt“ wechselt), zurückgestellte Uhr (ein stummer
+Nachbar wird nie „frei“), Namen aus der
+Geräteverwaltung und eindeutige Namen, beide Routen. `tests/test_heal_c2i_live_facts.py` prüft,
+dass ein nicht mehr freigabefähiger Kandidat (Gateway mit unbekannten Abhängigen) beim Aufruf
+nicht zählt. An echter Hardware ist das nicht geprüft.

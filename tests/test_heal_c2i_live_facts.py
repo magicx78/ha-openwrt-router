@@ -437,7 +437,8 @@ async def test_c2i_a_gateway_with_pools_stays_blocked(live: Live) -> None:
         "unknown",
         "dhcp_config_unread",
         "odd_handed_out_address",
-        "entry_disabled",
+        # a disabled entry is confirmed by name since the fix of the
+        # disabled neighbour (tests/test_heal_disabled_neighbour.py)
         "no_runtime_data",
     ],
 )
@@ -509,9 +510,6 @@ async def test_c2i_a_neighbour_that_may_use_the_ap_blocks(
         other.dhcp_dns_dependency = parse_dns_dependency(
             _with_dnsmasq(lan={".type": "dhcp", "dhcp_option": ["6,not-an-address"]})
         )
-    elif case == "entry_disabled":
-        # review P0-1: nothing is known of a disabled router: unknown
-        live.world.hass.config_entries.async_get_entry(E2).disabled_by = "user"
     elif case == "no_runtime_data":
         live.world.hass.config_entries.async_get_entry(E2).runtime_data = None
     else:
@@ -621,22 +619,10 @@ async def test_c2i_the_wan_fact_alone_stops_a_proposal(live: Live) -> None:
         assert live.candidate() is None
 
 
-@pytest.mark.usefixtures("quiet_security")
-async def test_c2i_the_candidate_is_decided_again_before_the_call(
-    live: Live,
-) -> None:
-    """Review P2-2: the evidence is not in the preflight facts, so the
-    engine decides the candidate again right before a call; an outside
-    cause measured after the approval stops it."""
-    await live.diagnostics()
-    await dnsmasq_fails(live)
-    live.internet()
-    [record] = live.dns_records()
-    candidate = live.candidate()
-    assert candidate is not None
-    # the candidate's own record, as the preflight route adds it (without
-    # its decision transitions: they cancel an insufficient decision); the
-    # observe record makes way first, as there
+def _restart_record(live: Live, record: Any, candidate: Any) -> Any:
+    """The candidate's own record, as the preflight route adds it (without
+    its decision transitions: they cancel an insufficient decision); the
+    observe record makes way first, as there."""
     assert live.engine._close(record, he.SUPERSEDED)
     restart = hm.RemediationAction.new(
         router_id=record.router_id,
@@ -650,12 +636,56 @@ async def test_c2i_the_candidate_is_decided_again_before_the_call(
         incident_reopen=record.incident_reopen,
     )
     assert live.engine.store.add(restart).created
+    return restart
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_the_candidate_is_decided_again_before_the_call(
+    live: Live,
+) -> None:
+    """Review P2-2: the evidence is not in the preflight facts, so the
+    engine decides the candidate again right before a call; an outside
+    cause measured after the approval stops it. The AP (no pool, no
+    router using it) is approvable, so the candidate counts."""
+    live.as_ap()
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    [record] = live.dns_records()
+    candidate = live.candidate()
+    assert candidate is not None
+    restart = _restart_record(live, record, candidate)
     assert live.engine._still_proposed_now(restart) is True
     live.internet(ProbeOutcome.TIMEOUT)
     assert live.engine._still_proposed_now(restart) is False
     # the observe record itself is never "the same action"
     live.internet()
     assert live.engine._still_proposed_now(record) is False
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_c2i_a_candidate_that_is_not_approvable_now_stops_the_call(
+    live: Live,
+) -> None:
+    """Review of the disabled-neighbour fix, P1-1: the check right before
+    the call also needs the decision to be ``requires_approval``. At the
+    gateway with pools the playbook still proposes the same restart, but
+    who depends on its DNS is unknown (``insufficient_evidence``): the
+    hard stops of the decision hold at the last check too."""
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    live.internet()
+    [record] = live.dns_records()
+    candidate = live.candidate()
+    assert candidate is not None  # same type and parameters ...
+    assert candidate.action.action_type == "service.restart"
+    assert (
+        candidate.proposal.decision.outcome
+        is hm.DecisionOutcome.INSUFFICIENT_EVIDENCE
+    )
+    restart = _restart_record(live, record, candidate)
+    # ... but not approvable now: no call
+    assert live.engine._still_proposed_now(restart) is False
 
 
 @pytest.mark.usefixtures("quiet_security")

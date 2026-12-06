@@ -118,6 +118,8 @@ GREEN: dict[str, Any] = {
     "lease_routers": 2,
     "lease_clients": 9,
     "dhcp_pools_active": 1,
+    # no neighbour to confirm (docs 18.10); the collector always reads it
+    "dns_neighbours_unconfirmed": (),
     "backups": ((BKP, int(T0) - 3600, "ok", "valid", True),),
     "diag_enabled": True,
 }

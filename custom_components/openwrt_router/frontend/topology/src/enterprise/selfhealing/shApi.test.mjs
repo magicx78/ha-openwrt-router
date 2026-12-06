@@ -267,10 +267,11 @@ test('the markup has only the pinned buttons; every changing one only opens the 
     if (/Freigeben …|Ablehnen …|Vorabprüfung starten …|\{m\.label\}/.test(b.inner)) {
       assert.match(b.open, /onClick=\{\(\) => controls\.onOpen\(\{ kind: '(mode|approve|reject|preflight)'/, b.inner);
     }
-    if (/DIALOG_CONFIRM/.test(b.inner)) assert.match(b.open, /disabled=\{!canConfirm\(flow, record\)\}[\s\S]*onClick=\{\(\) => controls\.onConfirm\(\)\}/);
+    // the ticket: the record as it is now, with its routers to confirm (docs 18.10)
+    if (/DIALOG_CONFIRM/.test(b.inner)) assert.match(b.open, /disabled=\{!canConfirm\(flow, ticket\)\}[\s\S]*onClick=\{\(\) => controls\.onConfirm\(\)\}/);
   }
-  // the one input is the confirmation checkbox of the dialog; no form, no submit
-  assert.deepEqual([...tsx.matchAll(/<input\b[^>]*/g)].map(m => /type="checkbox"/.test(m[0])), [true]);
+  // the inputs are the checkboxes of the approval dialog (saved config, one per router without data); no form, no submit
+  assert.deepEqual([...tsx.matchAll(/<input\b[^>]*/g)].map(m => /type="checkbox"/.test(m[0])), [true, true]);
   assert.doesNotMatch(tsx, /<form\b|onSubmit|type="submit"/);
   // the view never calls the write client itself: shFlow does, after a confirmed dialog
   assert.doesNotMatch(tsx, /\b(writeApi|write)\.(setMode|preflight|approve|reject)\(/);
@@ -285,7 +286,7 @@ test('the markup has only the pinned buttons; every changing one only opens the 
 // every DOM event handler of the tab sits on a button, a Chip (a button) or
 // the router select.
 const HANDLER = /\bon(Click|DoubleClick|MouseDown|MouseUp|PointerDown|PointerUp|KeyDown|KeyUp|KeyPress|TouchStart|TouchEnd|ContextMenu|Change|Input|Submit)=/g;
-// C2-G: plus the one confirmation checkbox of the dialog (<input type="checkbox">, pinned above)
+// C2-G: plus the confirmation checkboxes of the dialog (<input type="checkbox">, pinned above)
 const HANDLER_TAGS = ['button', 'Chip', 'select', 'input'];
 
 /** Each DOM handler of a source with the JSX tag it is written on. */

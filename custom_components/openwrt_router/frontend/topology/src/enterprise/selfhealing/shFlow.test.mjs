@@ -15,7 +15,8 @@ const R = JSON.parse(readFileSync(join(here, 'shFixtureReleased.json'), 'utf8'))
 const W = R.detail_waiting.body.action;
 const APPROVE = { kind: 'approve', actionId: W.action_id, bindingHash: W.approval.binding_hash, fingerprint: W.state_fingerprint };
 /** The record as the tab holds it now (RecordDetail's fields the ticket is checked against). */
-const CURRENT = { actionId: W.action_id, state: 'waiting_approval', approvalBindingHash: W.approval.binding_hash, stateFingerprint: W.state_fingerprint };
+// docs 18.10: with its routers to confirm (none here; shNeighbours.test.mjs has the rest)
+const CURRENT = { actionId: W.action_id, state: 'waiting_approval', approvalBindingHash: W.approval.binding_hash, stateFingerprint: W.state_fingerprint, neighboursToConfirm: [] };
 
 function fakeWrite({ fail = null, hold = false } = {}) {
   const calls = [];
@@ -80,7 +81,7 @@ test('an approval needs the ticked confirmation; the dialog resets it every time
   flow.setAck(true);
   assert.equal(canConfirm(flow.state, CURRENT), true);
   await flow.confirm(CURRENT);
-  assert.deepEqual(fake.calls, [['approve', W.action_id, { bindingHash: APPROVE.bindingHash, fingerprint: APPROVE.fingerprint, savedConfigIsRunning: true }]]);
+  assert.deepEqual(fake.calls, [['approve', W.action_id, { bindingHash: APPROVE.bindingHash, fingerprint: APPROVE.fingerprint, savedConfigIsRunning: true, neighboursConfirmed: [] }]]);
   assert.equal(flow.state.dialog, null);
   assert.equal(flow.state.ack, false);
   assert.equal(flow.state.result.ok, true);

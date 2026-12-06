@@ -5,7 +5,8 @@
  *
  *   settings                     {router_id, mode: observe|approval}
  *   actions/{id}/preflight       {}
- *   actions/{id}/approve         {binding_hash, preflight_fingerprint, acknowledged: ["saved_config_is_running"]}
+ *   actions/{id}/approve         {binding_hash, preflight_fingerprint, acknowledged: ["saved_config_is_running"]
+ *                                 [, neighbours_confirmed: [token, …]]}   (only when routers were ticked, docs 18.10)
  *   actions/{id}/reject          {}
  *   actions/{id}/cancel          {}
  *   actions/{id}/escalate        {}
@@ -25,7 +26,7 @@
  * confirmed dialog (and, for an approval, the ticked confirmation).
  */
 
-import { ACTION_ID_RE, BREAKER_PART_RE, HASH_RE, REQUEST_TIMEOUT_MS, ROUTER_ID_RE, ShApiError, invalidBody } from './shLogic.ts';
+import { ACTION_ID_RE, BREAKER_PART_RE, HASH_RE, NEIGHBOURS_MAX, NEIGHBOUR_TOKEN_RE, REQUEST_TIMEOUT_MS, ROUTER_ID_RE, ShApiError, invalidBody } from './shLogic.ts';
 import type { ApproveInput, ShHass, ShWriteApi, WriteResult } from './shTypes';
 
 export const SH_WRITE_BASE = '/api/openwrt_router/enterprise/selfhealing/v1';
@@ -43,6 +44,14 @@ const CODE_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
 
 function refused(reason: string): ShApiError {
   return new ShApiError(null, 'not_sent', { reason });
+}
+
+/** The ticked router tokens as the route takes them (each once, at most 16, the token form); else null. */
+function neighbourTokens(v: unknown): string[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > NEIGHBOURS_MAX) return null;
+  if (!v.every(t => typeof t === 'string' && NEIGHBOUR_TOKEN_RE.test(t))) return null;
+  return new Set(v).size === v.length ? [...v] : null;
 }
 
 type ActionStep = 'preflight' | 'approve' | 'reject' | 'cancel' | 'escalate' | 'release-stuck';
@@ -140,10 +149,14 @@ export function createShWriteApi(getHass: () => ShHass | null, deps: ShWriteDeps
         // the confirmation must be literally true; anything else sends nothing (E3)
         if (input?.savedConfigIsRunning !== true) throw refused('not_acknowledged');
         if (!HASH_RE.test(input.bindingHash) || !HASH_RE.test(input.fingerprint)) throw refused('invalid_ticket');
+        const neighbours = neighbourTokens(input.neighboursConfirmed);
+        if (neighbours === null) throw refused('invalid_neighbours');
         return post(path, {
           binding_hash: input.bindingHash,
           preflight_fingerprint: input.fingerprint,
           acknowledged: [ACK_SAVED_CONFIG],
+          // without ticked routers the body stays as before (the route takes the field as optional)
+          ...(neighbours.length > 0 ? { neighbours_confirmed: neighbours } : {}),
         });
       } catch (err) {
         return Promise.reject(err);

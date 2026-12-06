@@ -221,6 +221,7 @@
    },
    "effective_mode": "observe",
    "generated_at": 1790001920.0,
+   "neighbours_to_confirm": [],
    "router_hold": null,
    "v": 1
   },
@@ -385,6 +386,7 @@
    },
    "effective_mode": "observe",
    "generated_at": 1790001920.0,
+   "neighbours_to_confirm": [],
    "router_hold": null,
    "v": 1
   },
@@ -765,6 +767,7 @@
    },
    "effective_mode": "observe",
    "generated_at": 1790001920.0,
+   "neighbours_to_confirm": [],
    "router_hold": {
     "action_id": null,
     "fleet": false,
@@ -1001,6 +1004,7 @@
         "service_enabled",
         "service_dependant_routers",
         "service_dependant_clients",
+        "service_neighbours_unconfirmed",
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
@@ -1031,7 +1035,8 @@
         "disruption": "none",
         "est_outage_s": 0,
         "service_dependant_clients": null,
-        "service_dependant_routers": null
+        "service_dependant_routers": null,
+        "service_neighbours_unconfirmed": null
        },
        "next_step": null,
        "outcome": "recommended",
@@ -1061,7 +1066,8 @@
           "disruption": "none",
           "est_outage_s": 0,
           "service_dependant_clients": null,
-          "service_dependant_routers": null
+          "service_dependant_routers": null,
+          "service_neighbours_unconfirmed": null
          },
          "outcome": null
         },
@@ -1404,6 +1410,7 @@
          "target_on_mgmt_path",
          "target_is_wireless_uplink",
          "target_carries_dependants",
+         "service_neighbours_unconfirmed",
          "clients_on_target",
          "diag_enabled",
          "severity"
@@ -1441,7 +1448,8 @@
          "disruption": "service",
          "est_outage_s": 2,
          "service_dependant_clients": 3,
-         "service_dependant_routers": 0
+         "service_dependant_routers": 0,
+         "service_neighbours_unconfirmed": null
         },
         "next_step": null,
         "outcome": "requires_approval",
@@ -1469,7 +1477,8 @@
            "disruption": "service",
            "est_outage_s": 2,
            "service_dependant_clients": 3,
-           "service_dependant_routers": 0
+           "service_dependant_routers": 0,
+           "service_neighbours_unconfirmed": null
           },
           "outcome": null
          },
@@ -1596,6 +1605,7 @@
         "target_on_mgmt_path",
         "target_is_wireless_uplink",
         "target_carries_dependants",
+        "service_neighbours_unconfirmed",
         "clients_on_target",
         "diag_enabled",
         "severity"
@@ -1619,7 +1629,8 @@
         "disruption": "none",
         "est_outage_s": 0,
         "service_dependant_clients": 3,
-        "service_dependant_routers": 0
+        "service_dependant_routers": 0,
+        "service_neighbours_unconfirmed": null
        },
        "next_step": null,
        "outcome": "recommended",
@@ -1643,7 +1654,8 @@
           "disruption": "none",
           "est_outage_s": 0,
           "service_dependant_clients": 3,
-          "service_dependant_routers": 0
+          "service_dependant_routers": 0,
+          "service_neighbours_unconfirmed": null
          },
          "outcome": null
         },
@@ -1872,6 +1884,7 @@
         "service_enabled",
         "service_dependant_routers",
         "service_dependant_clients",
+        "service_neighbours_unconfirmed",
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
@@ -1902,7 +1915,8 @@
         "disruption": "none",
         "est_outage_s": 0,
         "service_dependant_clients": null,
-        "service_dependant_routers": null
+        "service_dependant_routers": null,
+        "service_neighbours_unconfirmed": null
        },
        "next_step": null,
        "outcome": "recommended",
@@ -1932,7 +1946,8 @@
           "disruption": "none",
           "est_outage_s": 0,
           "service_dependant_clients": null,
-          "service_dependant_routers": null
+          "service_dependant_routers": null,
+          "service_neighbours_unconfirmed": null
          },
          "outcome": null
         },
@@ -2161,6 +2176,7 @@
         "service_enabled",
         "service_dependant_routers",
         "service_dependant_clients",
+        "service_neighbours_unconfirmed",
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
@@ -2191,7 +2207,8 @@
         "disruption": "none",
         "est_outage_s": 0,
         "service_dependant_clients": null,
-        "service_dependant_routers": null
+        "service_dependant_routers": null,
+        "service_neighbours_unconfirmed": null
        },
        "next_step": null,
        "outcome": "recommended",
@@ -2221,7 +2238,8 @@
           "disruption": "none",
           "est_outage_s": 0,
           "service_dependant_clients": null,
-          "service_dependant_routers": null
+          "service_dependant_routers": null,
+          "service_neighbours_unconfirmed": null
          },
          "outcome": null
         },
@@ -2450,6 +2468,7 @@
         "service_enabled",
         "service_dependant_routers",
         "service_dependant_clients",
+        "service_neighbours_unconfirmed",
         "service_config_unapplied",
         "clients_on_router",
         "clients_on_target",
@@ -2480,7 +2499,8 @@
         "disruption": "none",
         "est_outage_s": 0,
         "service_dependant_clients": null,
-        "service_dependant_routers": null
+        "service_dependant_routers": null,
+        "service_neighbours_unconfirmed": null
        },
        "next_step": null,
        "outcome": "recommended",
@@ -2510,7 +2530,8 @@
           "disruption": "none",
           "est_outage_s": 0,
           "service_dependant_clients": null,
-          "service_dependant_routers": null
+          "service_dependant_routers": null,
+          "service_neighbours_unconfirmed": null
          },
          "outcome": null
         },

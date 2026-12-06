@@ -4,6 +4,7 @@
  *
  *   open(target)  -> a dialog is open (nothing sent)
  *   setAck(true)  -> for an approval: "Die gespeicherte Konfiguration ist die laufende" ticked
+ *   setNeighbourAck(token, true, list) -> for an approval: one box per router without data (docs 18.10)
  *   confirm()     -> ONE request through ShWriteApi, then the dialog closes
  *
  * confirm() sends nothing without an open dialog, while a request runs (no
@@ -17,7 +18,7 @@
  */
 
 import { ACTION_ID_RE, BREAKER_PART_RE, HASH_RE, ROUTER_ID_RE, ShApiError, routeText } from './shLogic.ts';
-import type { ShWriteApi, WriteResult } from './shTypes';
+import type { Detail, Neighbour, ShWriteApi, WriteResult } from './shTypes';
 
 export type DialogKind =
   | 'mode' | 'preflight' | 'approve' | 'reject'
@@ -48,13 +49,38 @@ export interface FlowState {
   dialog: DialogTarget | null;
   /** The confirmation of an approval (reset with every dialog). */
   ack: boolean;
+  /**
+   * The ticked router boxes of an approval (docs 18.10) and the list they were
+   * ticked in (neighbourListKey). Ticks of another list count as none: a
+   * reloaded, changed list starts unticked. Reset with every dialog.
+   */
+  neighbourKey: string | null;
+  neighbourAcks: readonly string[];
   /** A request runs: every button that sends is disabled. */
   busy: boolean;
   /** The last result, for the live region (aria-live). */
   result: FlowMessage | null;
 }
 
-export const FLOW_INIT: FlowState = { dialog: null, ack: false, busy: false, result: null };
+export const FLOW_INIT: FlowState = { dialog: null, ack: false, neighbourKey: null, neighbourAcks: [], busy: false, result: null };
+
+type Neighbours = readonly Neighbour[] | null | undefined;
+
+/** One list of routers to confirm, as a key (null: no readable list). */
+export function neighbourListKey(list: Neighbours): string | null {
+  return Array.isArray(list) ? list.map(n => n.token).join(',') : null;
+}
+
+/** The tokens of `list` that are ticked in this very list, in its order. */
+export function ackedNeighbours(s: FlowState, list: Neighbours): string[] {
+  if (!Array.isArray(list) || s.neighbourKey !== neighbourListKey(list)) return [];
+  return list.map(n => n.token).filter(t => s.neighbourAcks.includes(t));
+}
+
+/** Every router of a readable list is ticked ([]: nothing to tick); an unreadable list never is. */
+export function neighboursAcknowledged(s: FlowState, list: Neighbours): boolean {
+  return Array.isArray(list) && ackedNeighbours(s, list).length === list.length;
+}
 
 /** The target can be sent at all (ids and, for an approval, the ticket in their exact form). */
 export function targetComplete(t: DialogTarget | null): boolean {
@@ -85,6 +111,18 @@ export interface TicketRecord {
   state: string | null;
   approvalBindingHash: string | null;
   stateFingerprint: string | null;
+  /** The routers to confirm (Detail.neighboursToConfirm); null or missing: not readable, no approval. */
+  neighboursToConfirm?: readonly Neighbour[] | null;
+}
+
+/** The record of a detail answer with its list of routers to confirm. */
+export function ticketOf(d: Detail | null | undefined): TicketRecord | null {
+  if (!d) return null;
+  const a = d.action;
+  return {
+    actionId: a.actionId, state: a.state, approvalBindingHash: a.approvalBindingHash, stateFingerprint: a.stateFingerprint,
+    neighboursToConfirm: d.neighboursToConfirm,
+  };
 }
 
 /**
@@ -105,7 +143,7 @@ export function ticketMatches(t: DialogTarget | null, current: TicketRecord | nu
 export function canConfirm(s: FlowState, current: TicketRecord | null = null): boolean {
   if (!s.dialog || s.busy || !targetComplete(s.dialog)) return false;
   if (s.dialog.kind !== 'approve') return true;
-  return s.ack === true && ticketMatches(s.dialog, current);
+  return s.ack === true && ticketMatches(s.dialog, current) && neighboursAcknowledged(s, current?.neighboursToConfirm);
 }
 
 /**
@@ -144,6 +182,8 @@ export interface ShFlow {
   open(target: DialogTarget): void;
   close(): void;
   setAck(value: boolean): void;
+  /** Ticks or unticks the box of one router of `list` (the list the dialog shows now). */
+  setNeighbourAck(token: string, value: boolean, list: readonly Neighbour[]): void;
   /**
    * Sends the one request of the open dialog; resolves when it ended (or at
    * once when nothing may be sent). `current`: the record as the tab holds
@@ -163,7 +203,7 @@ export function createShFlow(o: {
     state = { ...state, ...patch };
     o.onChange(state);
   };
-  function send(t: DialogTarget, ack: boolean): Promise<WriteResult> {
+  function send(t: DialogTarget, ack: boolean, neighbours: string[]): Promise<WriteResult> {
     switch (t.kind) {
       case 'mode': return o.write.setMode(t.routerId as string, t.mode as 'observe' | 'approval');
       case 'preflight': return o.write.preflight(t.actionId as string);
@@ -178,6 +218,7 @@ export function createShFlow(o: {
         return o.write.approve(t.actionId as string, {
           // the real state of the checkbox: shWriteApi refuses anything but true (E3)
           bindingHash: t.bindingHash as string, fingerprint: t.fingerprint as string, savedConfigIsRunning: ack,
+          neighboursConfirmed: neighbours,
         });
     }
   }
@@ -187,30 +228,38 @@ export function createShFlow(o: {
     },
     open(target) {
       if (state.busy) return;
-      set({ dialog: { ...target }, ack: false, result: null });
+      set({ dialog: { ...target }, ack: false, neighbourKey: null, neighbourAcks: [], result: null });
     },
     close() {
       if (state.busy) return;
-      set({ dialog: null, ack: false });
+      set({ dialog: null, ack: false, neighbourKey: null, neighbourAcks: [] });
     },
     setAck(value) {
       if (state.busy || !state.dialog) return;
       set({ ack: value === true });
     },
+    setNeighbourAck(token, value, list) {
+      if (state.busy || state.dialog?.kind !== 'approve' || !list.some(n => n.token === token)) return;
+      const key = neighbourListKey(list);
+      // ticks of another list are dropped: a changed list starts unticked
+      const base = state.neighbourKey === key ? state.neighbourAcks.filter(t => t !== token) : [];
+      set({ neighbourKey: key, neighbourAcks: value === true ? [...base, token] : base });
+    },
     async confirm(current = null) {
       if (!canConfirm(state, current)) return;
       const target = state.dialog as DialogTarget;
       const ack = state.ack;
+      const neighbours = ackedNeighbours(state, current?.neighboursToConfirm);
       set({ busy: true, result: null });
       let result: FlowMessage;
       let answer: WriteResult | null = null;
       try {
-        answer = await send(target, ack);
+        answer = await send(target, ack, neighbours);
         result = successText(answer);
       } catch (err) {
         result = { ok: false, text: failureText(err) };
       }
-      set({ busy: false, dialog: null, ack: false, result });
+      set({ busy: false, dialog: null, ack: false, neighbourKey: null, neighbourAcks: [], result });
       o.onDone?.(target, answer);
     },
   };
