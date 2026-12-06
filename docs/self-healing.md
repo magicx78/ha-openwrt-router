@@ -4121,7 +4121,9 @@ Was die lesenden Antworten melden:
 - `plans[]` hat die Blöcke `preflight` und `escalation`, die Liste `blockers` und **seit C2-H
   `blocked_by`**. Das ist die Teilmenge, die eine Ausführung ohnehin stoppt:
   `write_path_not_released`, `breaker_open`, `router_held`, `fleet_paused`, `in_maintenance`,
-  `cooling_down` und `max_attempts`.
+  `cooling_down`, `max_attempts`, `history_unknown` (Schleifenansicht unbekannt) sowie
+  `no_active_dhcp_pool` und `dhcp_pool_unknown` (dnsmasq-Neustart ohne aktiven DHCP-Pool).
+  Fehlt der Plan, bietet der Tab keine Freigabe an (`plan_unknown`).
 
 **Schreibende Routen (POST):** nur für Admins mit Login-Sitzung (`token_type` normal), ganz
 gleich, wie das Panel eingestellt ist.
@@ -4154,14 +4156,19 @@ gleich, wie das Panel eingestellt ist.
 
 | Status | Fall |
 |---|---|
-| 409 `refused` mit `details.reason` | z. B. `breaker_not_open`, `no_hold`, `no_fleet_hold`, `state_not_allowed`, `action_busy`, `loop_view_unknown` |
+| 409 `refused` mit `details.reason` | z. B. `breaker_not_open`, `no_hold`, `no_fleet_hold`, `state_not_allowed`, `action_busy`, `loop_view_unknown`, bei der Vorabprüfung `no_active_dhcp_pool` / `dhcp_pool_unknown` |
 | 404 | Datensatz oder Router unbekannt |
-| 429 `rate_limited`, `details.reason = preflight_rate_limited` | seit C2-H: höchstens eine Vorabprüfung je Router in 30 s (Guard-Aktion `self_healing.preflight`) |
+| 429 `rate_limited`, `details.reason = preflight_rate_limited` | seit C2-H: höchstens eine Vorabprüfung je Router in 30 s (Guard-Aktion `self_healing.preflight`). Vor den Admin-Prüfungen nur gelesen; gebucht wird erst, wenn ein Kandidat da ist |
 
 **Rechte in der Engine:**
 
-- Jeder Engine-Einstieg prüft den Riegel, den Schreibweg, die Admin-Sitzung mit `token_type`
-  und den geladenen Router selbst.
+- Jeder Engine-Einstieg prüft den Riegel, den Schreibweg und die Admin-Sitzung mit
+  `token_type` selbst.
+- Den geladenen Router prüfen nur die Einstiege, die eine Aktion anstoßen oder freigeben
+  (Modus, Vorabprüfung, Freigabe). **Ausnahmen:** Schutzschalter bestätigen, Halt eines Routers
+  lösen, Flottenhalt lösen und einen Hängenbleiber lösen prüfen „geladener Router“ nicht. Ein
+  Halt, ein offener Schutzschalter oder ein hängender Datensatz darf einen entladenen Router
+  nicht überdauern; keiner dieser Schritte ruft den Router.
 - Admin-Schritte laufen über die Guard-Aktion `self_healing.decide` (MUTATING, nur
   Admin-Nutzer).
 - Die Freigabe läuft über `self_healing.service.restart` (CRITICAL, Prüfsumme =

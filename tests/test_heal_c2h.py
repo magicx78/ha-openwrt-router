@@ -54,6 +54,8 @@ from custom_components.openwrt_router import heal_journal as hj
 from custom_components.openwrt_router import heal_model as hm
 from custom_components.openwrt_router import heal_preflight as hpf
 from custom_components.openwrt_router import heal_verify as hvf
+from custom_components.openwrt_router import heal_views as hviews
+from custom_components.openwrt_router.api import OpenWrtMethodNotFoundError
 from custom_components.openwrt_router.core_models import MODULE_EVENT_PREFIXES
 
 __all__ = [  # fixtures used here
@@ -617,3 +619,202 @@ async def test_the_plan_names_what_stops_the_execution(
         "breaker_open",
         he.BLOCK_ROUTER_HELD,
     }
+
+
+# --- review of C2-H ---------------------------------------------------------------------
+
+
+async def test_p2_1_the_call_is_journaled_without_a_tick(
+    disks: Any, opened: None
+) -> None:
+    """After the router call the journal writes the steps at once (not with
+    the next tick, which is up to 300 s away)."""
+    flow = await Flow().start()
+    engine = flow.engine
+    journal = hj.HealJournal(
+        engine.hass, clock=flow.w.clock, monotonic=flow.w.clock.mono
+    )
+    journal.start(flow.store.actions, [])
+    journal.bind(flow.w.api)
+    engine.journal = journal
+    record = await flow.waiting()
+    with _no_ssh():
+        await flow.approve(record)
+        await flow.idle()
+    assert flow.writes()
+    kinds = [str(e.type) for e in flow.w.api.events(limit=500)]
+    assert "self_healing.action_executing" in kinds
+    assert "self_healing.action_verifying" in kinds
+
+
+def _granted(flow: Flow) -> int:
+    """Grants of the preflight's guard action (its rate window)."""
+    calls = flow.w.api.guard._guard._calls.get((he.GUARD_PREFLIGHT, flow.rid))
+    return 0 if calls is None else len(calls)
+
+
+async def test_p3_1_a_rate_refusal_books_nothing(disks: Any, opened: None) -> None:
+    flow = await _flow()
+    first = await flow.waiting()
+    granted = _granted(flow)
+    assert granted == 1
+    guard = flow.w.api.guard
+    assert guard.rate_retry_after(he.GUARD_PREFLIGHT, flow.rid) is not None
+    await flow.engine.async_reject(first.action_id, ADMIN, token_type=SESSION)
+    second = flow.proposed("inc-2")
+    stats = dict(flow.w.api.guard._guard.stats)
+    events = len(list(flow.w.api.events(limit=5000)))
+    for _ in range(3):
+        result = await flow.engine.async_request_preflight(
+            second, ADMIN, token_type=SESSION
+        )
+        assert result.code == "preflight_rate_limited"
+    # asked before the admin check: no decision, no grant, no audit entry
+    assert _granted(flow) == granted
+    assert dict(flow.w.api.guard._guard.stats) == stats
+    assert len(list(flow.w.api.events(limit=5000))) == events
+    assert flow.store.get(second).state is S.PROPOSED
+
+
+async def test_p3_1_no_candidate_uses_no_window(disks: Any, opened: None) -> None:
+    """``nothing_executable`` and ``not_in_planning`` leave the 30 s free."""
+    flow = await _flow()
+    engine = flow.engine
+    source_id = flow.proposed()
+    flow.source.candidate_action = None
+    result = await engine.async_request_preflight(source_id, ADMIN, token_type=SESSION)
+    assert result.code == he.BLOCK_NOT_EXECUTABLE
+    assert flow.w.api.guard.rate_retry_after(he.GUARD_PREFLIGHT, flow.rid) is None
+    assert _granted(flow) == 0
+    flow.source.candidate_action = hc.validate(
+        "service.restart", {"service": "dnsmasq"}
+    )
+    # the same record right away: the window was left free
+    result = await engine.async_request_preflight(source_id, ADMIN, token_type=SESSION)
+    assert result.ok, result.code
+    await flow.idle()
+    assert _granted(flow) == 1
+    # the superseded observe record: not in planning, nothing booked
+    _rate_reset(flow)
+    result = await engine.async_request_preflight(source_id, ADMIN, token_type=SESSION)
+    assert result.code == he.BLOCK_NOT_PLANNING
+    assert _granted(flow) == 0
+
+
+async def test_p3_1_racing_requests_get_one_grant(disks: Any, opened: None) -> None:
+    """The peek is read only; the grant still enforces the limit."""
+    flow = await _flow()
+    engine = flow.engine
+    engine._preflight_rate_peek = lambda _rid: False  # both pass the peek
+    first = await flow.waiting()
+    verified = await engine._verified(ADMIN)
+    assert (
+        engine._preflight_rate(verified, flow.rid, first.action_id)
+        == "preflight_rate_limited"
+    )
+
+
+@pytest.mark.parametrize("code", ["no_active_dhcp_pool", "dhcp_pool_unknown"])
+async def test_p3_2_the_pool_refusal_reaches_the_route(
+    disks: Any, opened: None, code: str
+) -> None:
+    flow = await _flow()
+    flow.source.candidate_action = None
+    flow.source.refusal = lambda _engine, _record: code
+    source_id = flow.proposed()
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
+    assert (result.ok, result.code) == (False, code)
+    # any other answer of the source stays the generic code
+    flow.source.refusal = lambda _engine, _record: "192.168.1.1"
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
+    assert result.code == he.BLOCK_NOT_EXECUTABLE
+
+
+@pytest.mark.usefixtures("quiet_security", "measured")
+async def test_p3_2_the_plan_names_the_missing_pool(env: Any) -> None:
+    engine = await start(env, Diagnosed(env.world.hass))
+    env.dnsmasq_down()
+    record = env.open_dns()
+    source = he.MemoryExecutionSource()
+    coordinator = env.coordinator
+    plan = engine.plan_for(record)
+    assert "no_active_dhcp_pool" not in plan.blockers
+    assert source.refusal(engine, record) is None
+    coordinator._dhcp_pools = []
+    plan = engine.plan_for(record)
+    assert "no_active_dhcp_pool" in plan.blockers
+    assert "no_active_dhcp_pool" in plan.to_dict()["blocked_by"]
+    assert source.refusal(engine, record) == "no_active_dhcp_pool"
+    assert engine._no_candidate_reason(source, record) == "no_active_dhcp_pool"
+    # a restart record (waiting or running) is judged by its own params
+    restart = hm.RemediationAction.new(
+        router_id=record.router_id,
+        action_type="service.restart",
+        ts=engine.clock(),
+        actor=hm.Actor.ENGINE,
+        reason="t",
+        params={"service": "dnsmasq"},
+    )
+    assert source.refusal(engine, restart) == "no_active_dhcp_pool"
+    other = hm.RemediationAction.new(
+        router_id=record.router_id,
+        action_type="service.restart",
+        ts=engine.clock(),
+        actor=hm.Actor.ENGINE,
+        reason="t",
+        params={"service": "odhcpd"},
+    )
+    assert source.refusal(engine, other) is None
+    coordinator._dhcp_config_known = False
+    assert "dhcp_pool_unknown" in engine.plan_for(record).blockers
+    assert source.refusal(engine, record) == "dhcp_pool_unknown"
+
+
+def test_p3_3_an_unknown_loop_view_stops_the_execution() -> None:
+    for code in (
+        he.BLOCK_HISTORY_UNKNOWN,
+        hpf.REASON_NO_DHCP_POOL,
+        hpf.REASON_DHCP_POOL_UNKNOWN,
+    ):
+        assert code in he.EXECUTION_STOPPERS
+
+
+def test_p3_4_breaker_parts_follow_the_model_tokens() -> None:
+    assert hviews._KEY_PART.pattern == hm._TOKEN_RE.pattern
+    check = hviews._key_part("component")
+    for good in ("dnsmasq", "eth0.1@br-lan", "Radio0", "wan:6"):
+        assert check(good) == good
+    for bad in ("", "A B", "-x", "x" * 65, 1, None, "a/b"):
+        with pytest.raises(hviews.RequestError):
+            check(bad)
+
+
+async def test_p3_4_the_route_takes_a_token_component(http: Any) -> None:
+    flow = http.flow
+    body = {
+        "router_id": flow.rid,
+        "action_type": "service.restart",
+        "component": "eth0.1@br-lan",
+    }
+    status, answer = await http.post(BREAKER_ACK, body)
+    assert (status, answer["details"]["reason"]) == (409, "breaker_not_open")
+
+
+@pytest.mark.usefixtures("quiet_security", "measured")
+async def test_p3_5_an_unreadable_dhcp_config_is_unknown(env: Any) -> None:
+    coordinator = env.coordinator
+    assert coordinator.active_dhcp_pool_count is not None
+    coordinator.api.get_dhcp_config = AsyncMock(
+        side_effect=OpenWrtMethodNotFoundError("uci")
+    )
+    await coordinator._fetch_dhcp_config()
+    assert coordinator.active_dhcp_pool_count is None
+    # an ordinary failure keeps the last known pools (as before)
+    coordinator._dhcp_config_known = True
+    coordinator.api.get_dhcp_config = AsyncMock(side_effect=RuntimeError("x"))
+    await coordinator._fetch_dhcp_config()
+    assert coordinator.active_dhcp_pool_count is not None

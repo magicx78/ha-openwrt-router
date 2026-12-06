@@ -924,6 +924,27 @@ class PolicyDecider:
         )
 
 
+def _pool_block(hass: Any, router_id: str, service: Any) -> str | None:
+    """The DHCP pool blocker of restarting ``service`` (C2-H): memory
+    only; a router without sources counts as unknown."""
+    if service not in hpf.DHCP_POOL_SERVICES:
+        return None
+    try:
+        _engine, src = hpf.fact_sources_for(hass, router_id)
+        coordinator = src.coordinator
+    except Exception as err:  # noqa: BLE001 - unknown, never "clear"
+        _LOGGER.debug("Self-Healing: DHCP pool unknown (%s)", type(err).__name__)
+        coordinator = None
+    return hpf.dhcp_pool_blocker(service, hpf.dhcp_pool_fact(coordinator))
+
+
+def _pool_refusal(engine: Any, router_id: str, action: Any) -> str | None:
+    """The DHCP pool blocker of a validated catalog action (None: none)."""
+    if action.action_type != SERVICE_RESTART:
+        return None
+    return _pool_block(engine.hass, router_id, action.params.get("service"))
+
+
 def _changes_of(decision: hp.PolicyDecision) -> tuple[Change, ...]:
     """What a decision plans to change: only a writing decision that acts."""
     if (
@@ -1552,7 +1573,9 @@ GUARD_RATE_LIMITS: Final = MappingProxyType({GUARD_PREFLIGHT: PREFLIGHT_RATE_LIM
 # C2-H: the blockers of a plan that stop an approval from running whatever
 # the admin decides (the tab hides "approve" while one of them holds): an
 # open breaker, a hold, the fleet pause, maintenance, a cooldown, the
-# attempts of the last 24 h, the delivery latch
+# attempts of the last 24 h, the delivery latch; an unknown loop view
+# (the engine refuses then, review of C2-H P3-3) and a router without an
+# active DHCP pool for a dnsmasq restart (P3-2)
 EXECUTION_STOPPERS: Final = (
     BLOCK_NOT_RELEASED,
     "breaker_open",
@@ -1561,6 +1584,13 @@ EXECUTION_STOPPERS: Final = (
     BLOCK_IN_MAINTENANCE,
     "cooling_down",
     "max_attempts",
+    BLOCK_HISTORY_UNKNOWN,
+    hpf.REASON_NO_DHCP_POOL,
+    hpf.REASON_DHCP_POOL_UNKNOWN,
+)
+# the codes a source may give for "no candidate" (else nothing_executable)
+_CANDIDATE_REFUSALS: Final = frozenset(
+    {hpf.REASON_NO_DHCP_POOL, hpf.REASON_DHCP_POOL_UNKNOWN}
 )
 # whole time of the backup before the change (queue, router lock, collect)
 BACKUP_TIMEOUT_S: Final = 420.0
@@ -1656,17 +1686,10 @@ class MemoryExecutionSource:
         if not snap.from_playbook or snap.action_type is None:
             return None
         action = hc.validate(snap.action_type, dict(snap.params))
-        if action.action_type == SERVICE_RESTART:
+        if _pool_refusal(engine, record.router_id, action) is not None:
             # C2-H (hardware acceptance): a dnsmasq restart is proposed only
             # for a router that serves a DHCP pool; unknown is no proposal
-            _engine, src = hpf.fact_sources_for(engine.hass, record.router_id)
-            if (
-                hpf.dhcp_pool_blocker(
-                    action.params.get("service"), hpf.dhcp_pool_fact(src.coordinator)
-                )
-                is not None
-            ):
-                return None
+            return None
         verdict = decider._gate(decider.decision_input(context, snap.facts), context)
         decision = verdict.decision
         if decision is None or decision.action_type != action.action_type:
@@ -1683,6 +1706,27 @@ class MemoryExecutionSource:
                 action_type=decision.action_type,
             ),
         )
+
+    def refusal(self, engine: HealEngine, record: RemediationAction) -> str | None:
+        """Why :meth:`candidate` has none for a playbook action, or why a
+        restart record would not run (review of C2-H, P3-2):
+        ``no_active_dhcp_pool`` / ``dhcp_pool_unknown``, else None (the
+        generic ``nothing_executable`` then)."""
+        if record.action_type == SERVICE_RESTART:
+            # the record is the candidate already (it waits or runs)
+            action = hc.validate(record.action_type, dict(record.params))
+            return _pool_refusal(engine, record.router_id, action)
+        provider = engine._memory_provider()
+        if provider is None:
+            return None
+        # a plan's decision just collected the facts: read them, not again
+        snap = provider.last_for(record.action_id) or provider.collect(
+            engine.context_for(record)
+        )
+        if not snap.from_playbook or snap.action_type is None:
+            return None
+        action = hc.validate(snap.action_type, dict(snap.params))
+        return _pool_refusal(engine, record.router_id, action)
 
     def preflight_facts(
         self, engine: HealEngine, record: RemediationAction
@@ -2864,6 +2908,7 @@ class HealEngine:
             blockers.append(BLOCK_HISTORY_UNKNOWN)
         elif loop["blocked_by"] is not None:
             blockers.append(loop["blocked_by"])
+        blockers.extend(self._plan_pool_blockers(action))
         return Plan(
             action=action,
             proposal=proposal,
@@ -2878,6 +2923,18 @@ class HealEngine:
                 )
             ),
         )
+
+    def _plan_pool_blockers(self, action: RemediationAction) -> list[str]:
+        """A dnsmasq restart on a router without an active DHCP pool (review
+        of C2-H, P3-2), as the execution source says it for the record (its
+        own restart or the candidate of an observe record). Memory only."""
+        if action.action_type not in (SERVICE_RESTART, OBSERVE_ACTION):
+            return []
+        if action.action_type == OBSERVE_ACTION and action.state not in _CLOSABLE:
+            return []
+        source = self.execution_source or MemoryExecutionSource()
+        code = self._no_candidate_reason(source, action)
+        return [] if code is None else [code]
 
     def _memory_provider(self) -> MemoryFactsProvider | None:
         """The decider's facts source of package C2-C, if it has that one."""
@@ -3236,10 +3293,11 @@ class HealEngine:
             return self._flow_refused("mode_not_approval", record)
         if not self._router_loaded(rid):
             return self._flow_refused("router_not_loaded", record)
+        # the rate limit asked first, read only (review of C2-H, P3-1): a
+        # refusal books no grant and leaves no window behind
+        if self._preflight_rate_peek(rid):
+            return self._flow_refused(BLOCK_PREFLIGHT_RATE_LIMITED, record)
         verified, refused = await self._admin(actor, rid, action_id)
-        if refused is not None:
-            return self._flow_refused(refused, record)
-        refused = self._preflight_rate(verified, rid, action_id)
         if refused is not None:
             return self._flow_refused(refused, record)
         source = self.execution_source or MemoryExecutionSource()
@@ -3249,7 +3307,8 @@ class HealEngine:
             _LOGGER.debug("Self-Healing: no candidate (%s)", type(err).__name__)
             candidate = None
         if not isinstance(candidate, Candidate) or not _executable(candidate.action):
-            return self._flow_refused(BLOCK_NOT_EXECUTABLE, record)
+            why = self._no_candidate_reason(source, record)
+            return self._flow_refused(why or BLOCK_NOT_EXECUTABLE, record)
         record = self.store.get(action_id)  # after the awaits
         if (
             record is None
@@ -3257,6 +3316,11 @@ class HealEngine:
             or not self._approval_mode(rid)
         ):
             return self._flow_refused(BLOCK_NOT_PLANNING, record)
+        # booked only now that a candidate exists (the guard enforces the
+        # limit again: two requests racing here get one grant)
+        refused = self._preflight_rate(verified, rid, action_id)
+        if refused is not None:
+            return self._flow_refused(refused, record)
         if not self._close(record, SUPERSEDED):
             return self._flow_refused(BLOCK_NOT_PLANNING, record)
         new = self._candidate_record(record, candidate)
@@ -3277,6 +3341,32 @@ class HealEngine:
         return FlowResult(
             ok=True, code="preflight_started", action=self.store.get(new.action_id)
         )
+
+    def _no_candidate_reason(
+        self, source: Any, record: RemediationAction
+    ) -> str | None:
+        """Why the source has no candidate, when it says (P3-2)."""
+        ask = getattr(source, "refusal", None)
+        if ask is None:
+            return None
+        try:
+            code = ask(self, record)
+        except Exception as err:  # noqa: BLE001 - the generic code then
+            _LOGGER.debug("Self-Healing: no refusal (%s)", type(err).__name__)
+            return None
+        return code if code in _CANDIDATE_REFUSALS else None
+
+    def _preflight_rate_peek(self, router_id: str) -> bool:
+        """The preflight's rate limit would refuse now (read only; a guard
+        without the read answers "not limited": the grant still checks)."""
+        peek = getattr(self._guard_api(), "rate_retry_after", None)
+        if peek is None:
+            return False
+        try:
+            return peek(GUARD_PREFLIGHT, router_id) is not None
+        except Exception as err:  # noqa: BLE001 - the grant decides then
+            _LOGGER.debug("Self-Healing: rate not read (%s)", type(err).__name__)
+            return False
 
     def _preflight_rate(
         self, verified: Any, router_id: str, subject: str
@@ -3725,6 +3815,9 @@ class HealEngine:
             await hexe.async_settle_unsent(
                 ticket, self.store, outcome.refused, clock=self.clock
             )
+        # the call's result (and a settled refusal) into the journal now,
+        # not with the next tick (review of C2-H, P2-1)
+        self._journal_signal_unless_swept()
         after = self.store.get(action_id)
         if after is not None and after.state is ActionState.FAILED:
             await self._async_escalate_failed(action_id)

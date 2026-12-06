@@ -324,6 +324,10 @@ class GuardView:
             authorization, action=action, router_id=router_id, checksum=checksum
         )
 
+    def rate_retry_after(self, action: str, router_id: str) -> float | None:
+        """Seconds until ``action`` is within its rate limit (read only)."""
+        return self._guard.rate_retry_after(action, router_id)
+
     def approve(self, approval_id: str, *, actor: VerifiedActor) -> ApprovalRequest:
         """A verified admin user approves."""
         return self._guard.approve(approval_id, actor=actor)

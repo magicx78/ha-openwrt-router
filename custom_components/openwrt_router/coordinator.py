@@ -1881,6 +1881,9 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         except OpenWrtMethodNotFoundError as err:
             _LOGGER.debug("%s: uci dhcp not readable: %s", self.name, err)
             self._dhcp_config_fetched = True
+            # no longer readable: the pools kept from an earlier read are
+            # not known any more (Self-Healing C2-H review, P3-5)
+            self._dhcp_config_known = False
             return
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("%s: uci dhcp fetch failed: %s", self.name, err)

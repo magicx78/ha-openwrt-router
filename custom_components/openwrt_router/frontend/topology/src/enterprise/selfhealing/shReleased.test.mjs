@@ -67,7 +67,13 @@ const noop = () => {};
 const WAITING = R.detail_waiting.body.action;
 const MANUAL = R.detail_manual.body.action;
 
-function state({ src = R, overview = 'overview', mutate = null, detail = null, selected = null } = {}) {
+/** A plan of the selected record whose blocked_by is ``blockedBy`` (null: no plan loaded). */
+function planOf(selected, blockedBy) {
+  if (blockedBy === null) return null;
+  return M.parsePlans({ plans: [{ action_id: selected, state: 'waiting_approval', blockers: blockedBy, blocked_by: blockedBy }] })[0];
+}
+
+function state({ src = R, overview = 'overview', mutate = null, detail = null, selected = null, blockedBy = [] } = {}) {
   const s = { ...M.SH_INIT };
   const ovBody = structuredClone(src[overview].body);
   if (mutate) mutate(ovBody);
@@ -76,7 +82,7 @@ function state({ src = R, overview = 'overview', mutate = null, detail = null, s
   s.settings = M.parseSettings(src.settings.body);
   if (detail) {
     s.detail = M.parseDetail(R[detail].body);
-    s.plan = null;
+    s.plan = planOf(selected, blockedBy);
     s.planFor = selected;
   }
   return s;
@@ -399,7 +405,10 @@ test('C2-H: an approval that would be stopped anyway has no approve button, and 
   assert.match(body(html), /data-stoppers="[^"]*router_held/);
   // the plan's blocked_by counts too, even when the overview knows nothing
   assert.deepEqual(M.executionStoppers({ blockedBy: ['cooling_down'] }, { routerId: null, actionType: null }, null), ['cooling_down']);
-  assert.deepEqual(M.executionStoppers(null, { routerId: null, actionType: null }, null), []);
+  // review of C2-H, P3-3: without the plan nothing is known, so no approval
+  assert.deepEqual(M.executionStoppers(null, { routerId: null, actionType: null }, null), ['plan_unknown']);
+  assert.deepEqual(M.executionStoppers(undefined, { routerId: null, actionType: null }, null), ['plan_unknown']);
+  assert.deepEqual(M.executionStoppers({ blockedBy: [] }, { routerId: null, actionType: null }, null), []);
   // nothing blocks: the approve button is back
   assert.ok(changing(waitingDetail()).includes('Freigeben …'));
 });
@@ -429,4 +438,21 @@ test('C2-H: the mock answers the new steps like the routes', async () => {
   assert.equal((await w.releaseHold(WAITING.router_id)).code, 'hold_released');
   assert.equal((await w.acknowledgeBreaker(WAITING.router_id, 'service.restart', 'router:router')).code, 'breaker_acknowledged');
   await assert.rejects(w.releaseStuck(WAITING.action_id), e => e.details.reason === 'action_busy');
+});
+
+test('review of C2-H: without a loaded plan there is no approve button, and the stoppers of the plan count', () => {
+  const none = screen(state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: CLEAR, blockedBy: null }), { selected: WAITING.action_id });
+  assert.ok(!changing(none).includes('Freigeben …'));
+  assert.ok(changing(none).includes('Ablehnen …'));
+  assert.ok(text(none).includes(M.reasonText('plan_unknown')));
+  for (const c of ['history_unknown', 'no_active_dhcp_pool', 'dhcp_pool_unknown']) {
+    const html = screen(state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: CLEAR, blockedBy: [c] }), { selected: WAITING.action_id });
+    assert.ok(!changing(html).includes('Freigeben …'), c);
+    assert.ok(text(html).includes(M.reasonText(c)), c);
+  }
+});
+
+test('review of C2-H, P3-4: a breaker part follows the model token rule', () => {
+  for (const good of ['dnsmasq', 'eth0.1@br-lan', 'Radio0', 'wan:6']) assert.ok(M.BREAKER_PART_RE.test(good), good);
+  for (const bad of ['', 'A B', '-x', 'x'.repeat(65), 'a/b']) assert.ok(!M.BREAKER_PART_RE.test(bad), bad);
 });

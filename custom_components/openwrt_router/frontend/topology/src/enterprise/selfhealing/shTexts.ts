@@ -267,6 +267,7 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   // ── DHCP pool check of a dnsmasq restart (heal_preflight C2-H) ──
   no_active_dhcp_pool: 'Auf diesem Router verteilt dnsmasq keine Adressen (kein aktiver DHCP-Pool): ein Neustart wäre keine Reparatur.',
   dhcp_pool_unknown: 'Ob dnsmasq auf diesem Router Adressen verteilt, ist unbekannt: gesperrt.',
+  plan_unknown: 'Der Plan dieses Eintrags ist noch nicht geladen: Freigeben ist erst danach möglich.',
   // ── preflight reasons (heal_preflight; list in shCodes.json) ──
   acl_cache_unknown: 'Ob die Router-Rechte die Methode sperren, ist unbekannt.',
   acl_does_not_grant: 'Die Rechte am Router erlauben diesen Aufruf nicht.',

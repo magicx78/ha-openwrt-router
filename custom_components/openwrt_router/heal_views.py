@@ -73,6 +73,7 @@ from .heal_engine import (
     self_healing_enabled,
 )
 from .heal_model import (
+    _TOKEN_RE,
     TERMINAL_STATES,
     ActionState,
     HealMode,
@@ -697,7 +698,9 @@ def _router_field(value: Any) -> str:
     return value
 
 
-_KEY_PART: Final = re.compile(r"[a-z0-9_.:-]{1,64}")
+# the token rule of the model (``heal_model._TOKEN_RE``; review of C2-H,
+# P3-4): a component may be any token the loop keys carry
+_KEY_PART: Final = _TOKEN_RE
 
 
 def _key_part(field: str) -> Callable[[Any], str]:

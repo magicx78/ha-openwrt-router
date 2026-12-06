@@ -467,6 +467,16 @@ class ActionGuard:
             _LOGGER.debug("Guard: router lookup failed", exc_info=True)
             return False
 
+    def rate_retry_after(self, action: str, router_id: str) -> float | None:
+        """Seconds until ``action`` on ``router_id`` is within its rate
+        limit again; None when a grant would not be rate limited now.
+
+        Read only: nothing is booked or audited (Self-Healing C2-H asks
+        before its admin checks; the grant itself still goes through
+        :meth:`authorize`, which enforces the limit).
+        """
+        return self._rate_check(str(action), str(router_id), self.now())
+
     def _rate_check(self, action: str, router_id: str, now: datetime) -> float | None:
         """Seconds until the next grant is allowed; None if allowed now."""
         limit = self._rate_limits.get(action)
