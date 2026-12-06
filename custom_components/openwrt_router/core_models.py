@@ -211,6 +211,10 @@ MODULE_EVENT_PREFIXES: Final[Mapping[str, str]] = MappingProxyType(
         "security_center": "security_center.",
         "net_diagnostics": "net_diagnostics.",
         "wifi_rf": "wifi_rf.",
+        # Self-Healing (K1-4, C2-H): the engine's audit and bus events. The
+        # manual presses write below ``self_healing_manual.`` (their own
+        # module, K1-7), which this prefix does not cover.
+        "self_healing": "self_healing.",
     }
 )
 

@@ -1756,6 +1756,24 @@ class SelfHealingStore:
         self.schedule()
         return True
 
+    def acknowledge_breaker(
+        self, key: LoopKey, *, actor: Actor | str, ts: float
+    ) -> None:
+        """An admin acknowledges (closes) the breaker of ``key`` (C2-H).
+
+        ``heal_escalation.acknowledge``: a stored open record closes with
+        ``acknowledged_at``; a key only the records show open gets a closed
+        record whose stamp makes the view ignore every failure that ended
+        before it. Kept in memory at once, on disk with the next write (a
+        lost acknowledgement leaves the breaker open: the safe side).
+        ``ts`` is the admin's wall time (for the caller's audit entry).
+        """
+        _require_admin(actor, ts)
+        self.loop.breakers = he.acknowledge(
+            self.loop.breakers, key, actor=Actor.ADMIN, safe_now=self.now()
+        )
+        self.schedule()
+
     def admin_release_stuck(
         self, action_id: str, *, actor: Actor | str, ts: float
     ) -> RemediationAction:

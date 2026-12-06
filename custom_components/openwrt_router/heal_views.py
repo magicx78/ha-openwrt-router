@@ -43,7 +43,7 @@ import logging
 import math
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from aiohttp import web
@@ -129,6 +129,7 @@ _MESSAGES: Final[Mapping[str, str]] = {
     "unknown_router": "Unknown router",
     "token_type_not_allowed": "This needs a login session, not a long-lived token",
     "write_path_not_released": "Self-Healing actions are not released in this version",
+    "rate_limited": "Too many requests, try again shortly",
     "refused": "The request was refused",
     "internal": "The request failed",
 }
@@ -696,6 +697,27 @@ def _router_field(value: Any) -> str:
     return value
 
 
+_KEY_PART: Final = re.compile(r"[a-z0-9_.:-]{1,64}")
+
+
+def _key_part(field: str) -> Callable[[Any], str]:
+    """One part of a breaker key: a code as ``escalation.keys`` lists it."""
+
+    def check(value: Any) -> str:
+        if not isinstance(value, str) or _KEY_PART.fullmatch(value) is None:
+            raise _bad(field)
+        return value
+
+    return check
+
+
+def _fleet_field(value: Any) -> bool:
+    """``fleet: true`` (the only value; C2-H)."""
+    if value is not True:
+        raise _bad("fleet")
+    return True
+
+
 def _mode_field(value: Any) -> HealMode:
     if not isinstance(value, str) or value not in SETTABLE_MODES:
         raise _bad("mode", "not_allowed")
@@ -737,6 +759,9 @@ class _WriteView(_View):
         **match: str,
     ) -> FlowResult:
         raise NotImplementedError
+
+    def check_body(self, body: dict[str, Any]) -> None:
+        """Checks across the fields of a valid body (400; audited)."""
 
     def router_of(
         self, engine: HealEngine, body: dict[str, Any], **match: str
@@ -781,6 +806,7 @@ class _WriteView(_View):
             try:
                 _query(request, frozenset())
                 body = await read_body(request, self.fields, required=self.required)
+                self.check_body(body)
                 action_id = match.get("action_id")
                 if action_id is not None and _ACTION_ID.fullmatch(action_id) is None:
                     raise _bad("action_id")
@@ -817,7 +843,10 @@ class _WriteView(_View):
 
 
 def _refusal(code: str) -> RequestError:
-    """The answer to an engine refusal: 403, 404 or 409 with the code."""
+    """The answer to an engine refusal: 403, 404, 429 or 409 with the code."""
+    if code == heal_engine.BLOCK_PREFLIGHT_RATE_LIMITED:
+        # C2-H: one preflight per router and 30 s (the guard's rate limit)
+        return RequestError(429, "rate_limited", reason=code)
     if code in _DENIED:
         return RequestError(403, "authorization_denied")
     if code == TOKEN_TYPE_NOT_ALLOWED:
@@ -989,15 +1018,52 @@ class SelfHealingEscalateView(_EndView):
 
 
 class SelfHealingReleaseHoldView(_WriteView):
-    """Release one router's hold (admins; the fleet's hold: C2-H)."""
+    """Release one router's hold, body ``{"router_id"}``, or the fleet's
+    hold, body ``{"fleet": true}`` (C2-H); exactly one of the two."""
 
     url = f"{BASE_URL}/holds/release"
     name = f"{VIEW_NAME_PREFIX}holds:release"
-    fields: Mapping[str, Any] = {"router_id": _router_field}
-    required = ("router_id",)
+    fields: Mapping[str, Any] = {"router_id": _router_field, "fleet": _fleet_field}
 
     async def post(self, request: web.Request) -> web.StreamResponse:
-        """Release (body ``{"router_id"}``)."""
+        """Release."""
+        return await self._respond(request)
+
+    def check_body(self, body: dict[str, Any]) -> None:
+        """Exactly one target; the engine never guesses."""
+        if ("router_id" in body) == ("fleet" in body):
+            raise _bad("body", "router_id_or_fleet")
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        if "fleet" in body:
+            return await engine.async_release_fleet_hold(actor, token_type=token_type)
+        return await engine.async_release_hold(
+            body["router_id"], actor, token_type=token_type
+        )
+
+
+class SelfHealingAcknowledgeBreakerView(_WriteView):
+    """Acknowledge an open breaker (admins; C2-H). Body ``{"router_id",
+    "action_type", "component"}``: the key as ``escalation.keys`` lists it."""
+
+    url = f"{BASE_URL}/breakers/acknowledge"
+    name = f"{VIEW_NAME_PREFIX}breakers:acknowledge"
+    fields: Mapping[str, Any] = {
+        "router_id": _router_field,
+        "action_type": _key_part("action_type"),
+        "component": _key_part("component"),
+    }
+    required = ("router_id", "action_type", "component")
+
+    async def post(self, request: web.Request) -> web.StreamResponse:
+        """Acknowledge."""
         return await self._respond(request)
 
     async def act(
@@ -1008,9 +1074,22 @@ class SelfHealingReleaseHoldView(_WriteView):
         body: dict[str, Any],
         **match: str,
     ) -> FlowResult:
-        return await engine.async_release_hold(
-            body["router_id"], actor, token_type=token_type
+        return await engine.async_acknowledge_breaker(
+            body["router_id"],
+            body["action_type"],
+            body["component"],
+            actor,
+            token_type=token_type,
         )
+
+
+class SelfHealingReleaseStuckView(_EndView):
+    """End a record that hangs in a running state (admins; C2-H): it becomes
+    "manual recovery required" and its router stays held."""
+
+    url = f"{BASE_URL}/actions/{{action_id}}/release-stuck"
+    name = f"{VIEW_NAME_PREFIX}action:release_stuck"
+    method_name = "async_release_stuck"
 
 
 SELF_HEALING_VIEWS: Final[tuple[type[HomeAssistantView], ...]] = (
@@ -1025,6 +1104,8 @@ SELF_HEALING_VIEWS: Final[tuple[type[HomeAssistantView], ...]] = (
     SelfHealingCancelView,
     SelfHealingEscalateView,
     SelfHealingReleaseHoldView,
+    SelfHealingAcknowledgeBreakerView,
+    SelfHealingReleaseStuckView,
 )
 # The route table with the right each route needs ("reader": admins, and
 # other users while the panel is open to all; "admin": admins only).
@@ -1046,6 +1127,8 @@ WRITE_ROUTES: Final[frozenset[str]] = frozenset(
         SelfHealingCancelView.url,
         SelfHealingEscalateView.url,
         SelfHealingReleaseHoldView.url,
+        SelfHealingAcknowledgeBreakerView.url,
+        SelfHealingReleaseStuckView.url,
     }
 )
 

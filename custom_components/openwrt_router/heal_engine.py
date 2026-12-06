@@ -95,6 +95,7 @@ from .const import (
     OPTION_SELF_HEALING_ENABLED,
 )
 from .core_models import (
+    FLEET_ROUTER_ID,
     ROUTER_ID_PREFIX,
     ActionClass,
     ActorKind,
@@ -102,11 +103,19 @@ from .core_models import (
     CapabilityState,
     DecisionState,
     EventResult,
+    RateLimit,
     Severity,
     is_valid_id,
 )
 from .core_models import Actor as CoreActor
-from .heal_journal import AUDIT_ADMIN_REFUSED, HealJournal, device_id_for_entry
+from .heal_journal import (
+    AUDIT_ADMIN_REFUSED,
+    AUDIT_ADMIN_STEP,
+    AUDIT_APPROVAL_REPEATED,
+    AUDIT_CONSUMED_UNUSED,
+    HealJournal,
+    device_id_for_entry,
+)
 from .heal_model import (
     BACKUP_FAILED,
     BACKUP_NOT_AVAILABLE,
@@ -1367,6 +1376,9 @@ class Plan:
             "planned_changes": [c.to_dict() for c in self.proposal.planned_changes],
             "executable": self.executable,
             "blockers": list(self.blockers),
+            # C2-H: what stops an approval from running anyway (a subset of
+            # ``blockers``, in that order; empty: nothing of that kind)
+            "blocked_by": [b for b in self.blockers if b in EXECUTION_STOPPERS],
             "explanation": explanation if isinstance(explanation, dict) else None,
             # package I, beside the explanation: a plan without one keeps
             # ``explanation: null`` (the tab: "keine Erklärung vom Server")
@@ -1526,9 +1538,29 @@ SERVICE_RESTART: Final = "service.restart"
 # guard actions of the approval path (registered when the engine binds the core)
 GUARD_DECIDE: Final = f"{MODULE}.decide"  # every admin step (MUTATING, admin only)
 GUARD_SERVICE_RESTART: Final = f"{MODULE}.{SERVICE_RESTART}"  # CRITICAL
+# C2-H (plan §7): asking for a preflight is an active step with its own
+# rate limit, one per router and 30 s (only grants count)
+GUARD_PREFLIGHT: Final = f"{MODULE}.preflight"
+PREFLIGHT_RATE_LIMIT: Final = RateLimit(max_calls=1, per=timedelta(seconds=30))
+BLOCK_PREFLIGHT_RATE_LIMITED: Final = "preflight_rate_limited"
 GUARD_ACTIONS: Final = (
     (GUARD_DECIDE, ActionClass.MUTATING, True),
     (GUARD_SERVICE_RESTART, ActionClass.CRITICAL, False),
+    (GUARD_PREFLIGHT, ActionClass.ACTIVE, True),
+)
+GUARD_RATE_LIMITS: Final = MappingProxyType({GUARD_PREFLIGHT: PREFLIGHT_RATE_LIMIT})
+# C2-H: the blockers of a plan that stop an approval from running whatever
+# the admin decides (the tab hides "approve" while one of them holds): an
+# open breaker, a hold, the fleet pause, maintenance, a cooldown, the
+# attempts of the last 24 h, the delivery latch
+EXECUTION_STOPPERS: Final = (
+    BLOCK_NOT_RELEASED,
+    "breaker_open",
+    BLOCK_ROUTER_HELD,
+    BLOCK_FLEET_PAUSED,
+    BLOCK_IN_MAINTENANCE,
+    "cooling_down",
+    "max_attempts",
 )
 # whole time of the backup before the change (queue, router lock, collect)
 BACKUP_TIMEOUT_S: Final = 420.0
@@ -1624,6 +1656,17 @@ class MemoryExecutionSource:
         if not snap.from_playbook or snap.action_type is None:
             return None
         action = hc.validate(snap.action_type, dict(snap.params))
+        if action.action_type == SERVICE_RESTART:
+            # C2-H (hardware acceptance): a dnsmasq restart is proposed only
+            # for a router that serves a DHCP pool; unknown is no proposal
+            _engine, src = hpf.fact_sources_for(engine.hass, record.router_id)
+            if (
+                hpf.dhcp_pool_blocker(
+                    action.params.get("service"), hpf.dhcp_pool_fact(src.coordinator)
+                )
+                is not None
+            ):
+                return None
         verdict = decider._gate(decider.decision_input(context, snap.facts), context)
         decision = verdict.decision
         if decision is None or decision.action_type != action.action_type:
@@ -2911,6 +2954,57 @@ class HealEngine:
             self.counters["audit_refusal_failed"] += 1
             _LOGGER.debug("Self-Healing: refusal not audited (%s)", type(err).__name__)
 
+    def _audit_step(
+        self,
+        event_type: str,
+        router_id: str | None,
+        actor: Any,
+        data: Mapping[str, Any],
+        *,
+        result: EventResult = EventResult.SUCCESS,
+        severity: Severity = Severity.INFO,
+    ) -> None:
+        """An audit entry of the approval path (C2-H): an admin step that
+        went through, a repeated approval, a redeemed approval that never
+        reached the router. Audit-mandatory types (never deduplicated);
+        codes and ids only; never raises."""
+        api = self._api
+        if api is None:
+            return
+        rid = router_id if is_valid_id(router_id, ROUTER_ID_PREFIX) else None
+        who = getattr(actor, "actor", actor)
+        if isinstance(who, CoreActor) and who.kind is ActorKind.USER:
+            who = CoreActor(kind=ActorKind.USER, user_id=who.user_id)
+        elif not isinstance(who, CoreActor):
+            who = None
+        try:
+            api.emit(
+                event_type,
+                source=MODULE,
+                router_id=rid,
+                severity=severity,
+                result=result,
+                actor=who,
+                data=dict(data),
+                security_relevant=True,
+            )
+        except Exception as err:  # noqa: BLE001 - counted, never the step's problem
+            self.counters["audit_refusal_failed"] += 1
+            _LOGGER.debug("Self-Healing: step not audited (%s)", type(err).__name__)
+
+    def _consumed_unused(self, record: RemediationAction, code: str) -> None:
+        """A redeemed approval that never reached the router: counted and
+        audited as its own entry (C2-H; before: a counter and a log)."""
+        self.counters["consumed_unused"] += 1
+        self._audit_step(
+            AUDIT_CONSUMED_UNUSED,
+            record.router_id,
+            CoreActor.for_module(MODULE),
+            {"action_id": record.action_id, "code": _code(code, "not_durable")},
+            result=EventResult.FAILURE,
+            severity=Severity.WARNING,
+        )
+
     def _guard_api(self) -> Any:
         """The core's guard, or None (no core: nothing on this path runs)."""
         api = self._api
@@ -2923,7 +3017,11 @@ class HealEngine:
             return
         for name, action_class, admin_only in GUARD_ACTIONS:
             guard.register_action(
-                name, action_class, module=MODULE, admin_user_only=admin_only
+                name,
+                action_class,
+                module=MODULE,
+                admin_user_only=admin_only,
+                rate_limit=GUARD_RATE_LIMITS.get(name),
             )
 
     async def _verified(self, actor: Any) -> Any:
@@ -3138,7 +3236,10 @@ class HealEngine:
             return self._flow_refused("mode_not_approval", record)
         if not self._router_loaded(rid):
             return self._flow_refused("router_not_loaded", record)
-        _verified, refused = await self._admin(actor, rid, action_id)
+        verified, refused = await self._admin(actor, rid, action_id)
+        if refused is not None:
+            return self._flow_refused(refused, record)
+        refused = self._preflight_rate(verified, rid, action_id)
         if refused is not None:
             return self._flow_refused(refused, record)
         source = self.execution_source or MemoryExecutionSource()
@@ -3176,6 +3277,31 @@ class HealEngine:
         return FlowResult(
             ok=True, code="preflight_started", action=self.store.get(new.action_id)
         )
+
+    def _preflight_rate(
+        self, verified: Any, router_id: str, subject: str
+    ) -> str | None:
+        """The guard's rate limit of a preflight request (C2-H, plan §7):
+        one per router and 30 s; None when granted (and redeemed)."""
+        guard = self._guard_api()
+        try:
+            decision = guard.authorize(
+                GUARD_PREFLIGHT, router_id, verified, subject_id=subject
+            )
+            if not decision.approved:
+                if decision.reason == "rate_limited":
+                    return BLOCK_PREFLIGHT_RATE_LIMITED
+                return _code(decision.reason, "guard_denied")
+            if decision.authorization is not None:
+                guard.consume(
+                    decision.authorization, action=GUARD_PREFLIGHT, router_id=router_id
+                )
+        except Exception as err:  # noqa: BLE001 - refused, never acted
+            _LOGGER.debug(
+                "Self-Healing: preflight not granted (%s)", type(err).__name__
+            )
+            return "guard_failed"
+        return None
 
     def _candidate_record(
         self, source: RemediationAction, candidate: Candidate
@@ -3395,6 +3521,14 @@ class HealEngine:
             return self._flow_refused("unknown_action")
         again = _already_approved(record, binding_hash)
         if again is not None:
+            # review of C2-E P3-1: the repeat is audited too
+            self._audit_step(
+                AUDIT_APPROVAL_REPEATED,
+                record.router_id,
+                verified,
+                {"action_id": record.action_id, "code": again.code},
+                result=EventResult.INFO,
+            )
             return again
         if record.state is not ActionState.WAITING_APPROVAL:
             return self._flow_refused("not_waiting_approval", record)
@@ -3472,6 +3606,15 @@ class HealEngine:
                 action_id, "mode_changed" if verified else "engine_not_verified"
             )
             return
+        # C2-H: the loop protection asked by the engine too, before the
+        # approval is redeemed (the store asks again in the durable step)
+        loop = self._loop_of(record, self.escalation())
+        if loop is None:
+            self._cancel(action_id, "loop_view_unknown")
+            return
+        if loop["blocked_by"] is not None:
+            self._cancel(action_id, _code(loop["blocked_by"], "loop_blocked"))
+            return
         binding = record.approval.binding_hash
         guard = self._guard_api()
         try:
@@ -3513,7 +3656,7 @@ class HealEngine:
             _LOGGER.warning(
                 "Self-Healing: no execution ticket (%s)", type(err).__name__
             )
-            self.counters["consumed_unused"] += 1
+            self._consumed_unused(record, "no_ticket")
             self._cancel(action_id, "no_ticket")
             return
         # the measurement before the call (C2-D2), kept with the intent; a
@@ -3536,7 +3679,7 @@ class HealEngine:
         except (HealStoreError, HealModelError) as err:
             # an admin cancelled meanwhile: the consumed authorization
             # expires unused, no call
-            self.counters["consumed_unused"] += 1
+            self._consumed_unused(record, "not_durable")
             _LOGGER.warning(
                 "Self-Healing: approval consumed unused (%s)", type(err).__name__
             )
@@ -3544,7 +3687,7 @@ class HealEngine:
             self._cancel(action_id, "not_durable")
             return
         if not durable.ok:
-            self.counters["consumed_unused"] += 1
+            self._consumed_unused(record, _code(durable.reason, "not_durable"))
             _LOGGER.warning(
                 "Self-Healing: approval consumed unused (%s)", durable.reason
             )
@@ -3575,7 +3718,13 @@ class HealEngine:
             gate=lambda: self._call_gate(rid, action_id),
         )
         self.counters["router_calls"] += int(outcome.called)
-        self._journal_signal_unless_swept()
+        if not outcome.called and outcome.refused in hexe.SETTLED_REFUSALS:
+            # C2-H (review of C2-E P3-3): the executor refused this engine's
+            # own ticket after the durable step: FAILED call_not_sent, never
+            # left in EXECUTING
+            await hexe.async_settle_unsent(
+                ticket, self.store, outcome.refused, clock=self.clock
+            )
         after = self.store.get(action_id)
         if after is not None and after.state is ActionState.FAILED:
             await self._async_escalate_failed(action_id)
@@ -4104,8 +4253,145 @@ class HealEngine:
             )
         except (HealStoreError, HealModelError):
             return self._flow_refused("release_refused")
+        if released:
+            self._audit_step(
+                AUDIT_ADMIN_STEP, router_id, _verified, {"code": "hold_released"}
+            )
         self._journal_signal_unless_swept()
         return FlowResult(ok=released, code="hold_released" if released else "no_hold")
+
+    async def _admin_loop_step(self, actor: Any, token_type: Any) -> str | None:
+        """The common start of an admin step on the loop protection (C2-H):
+        latch, write path, admin user with a login session, engine loaded."""
+        if not write_path_released():
+            return BLOCK_NOT_RELEASED
+        if not hexe.write_path_open(SERVICE_RESTART):
+            return BLOCK_NO_WRITE_PATH
+        _admin, refused = await self._admin_session(actor, token_type)
+        if refused is not None:
+            return refused
+        if not self.loaded or self.closed:
+            return "not_running"
+        return None
+
+    async def async_release_fleet_hold(
+        self, actor: Any, *, token_type: str
+    ) -> FlowResult:
+        """An admin releases the fleet-wide hold (C2-H; a damaged or lost
+        store holds the fleet). The fleet pause of Auto-Heal ends on the
+        safety clock by itself and is not released here."""
+        refused = await self._admin_loop_step(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
+        verified, refused = await self._admin(actor, FLEET_ROUTER_ID, FLEET_ROUTER_ID)
+        if refused is not None:
+            return self._flow_refused(refused)
+        try:
+            released = self.store.release_hold(None, actor=Actor.ADMIN, ts=self.clock())
+        except (HealStoreError, HealModelError):
+            return self._flow_refused("release_refused")
+        if not released:
+            return FlowResult(ok=False, code="no_fleet_hold")
+        self._audit_step(
+            AUDIT_ADMIN_STEP, None, verified, {"code": "fleet_hold_released"}
+        )
+        self._journal_signal_unless_swept()
+        return FlowResult(ok=True, code="fleet_hold_released")
+
+    async def async_acknowledge_breaker(
+        self,
+        router_id: str,
+        action_type: str,
+        component: str,
+        actor: Any,
+        *,
+        token_type: str,
+    ) -> FlowResult:
+        """An admin acknowledges an open breaker (C2-H; the only way a
+        breaker closes). The key is (router, action, component) as the
+        reading answers list it under ``escalation.keys``; only an open
+        one (stored or derived from the records) is acknowledged. A router
+        that is no longer loaded can be acknowledged too."""
+        refused = await self._admin_loop_step(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
+        if not is_valid_id(router_id, ROUTER_ID_PREFIX):
+            return self._flow_refused("unknown_router")
+        key = (router_id, action_type, component)
+        view = self.escalation()
+        if view is None:
+            return self._flow_refused("loop_view_unknown")
+        if view.phase(key) is not hx.BreakerPhase.OPEN:
+            return self._flow_refused("breaker_not_open")
+        verified, refused = await self._admin(actor, router_id, router_id)
+        if refused is not None:
+            return self._flow_refused(refused)
+        view = self.escalation()  # after the awaits
+        if view is None or view.phase(key) is not hx.BreakerPhase.OPEN:
+            return self._flow_refused("breaker_not_open")
+        try:
+            self.store.acknowledge_breaker(key, actor=Actor.ADMIN, ts=self.clock())
+        except (HealStoreError, HealModelError, hx.EscalationError, ValueError):
+            return self._flow_refused("acknowledge_refused")
+        self._audit_step(
+            AUDIT_ADMIN_STEP,
+            router_id,
+            verified,
+            {
+                "code": "breaker_acknowledged",
+                "action_type": _code(action_type, "unknown"),
+                "component": _code(component, "unknown"),
+            },
+        )
+        self._journal_signal_unless_swept()
+        return FlowResult(ok=True, code="breaker_acknowledged")
+
+    async def async_release_stuck(
+        self, action_id: str, actor: Any, *, token_type: str
+    ) -> FlowResult:
+        """An admin ends a record that hangs in EXECUTING, VERIFYING or
+        ROLLING_BACK (C2-H): it becomes MANUAL_RECOVERY_REQUIRED (outcome
+        unknown, never a success, never a new call) and the router stays
+        held until an admin releases it. Refused while a step of the record
+        still runs in this engine (``action_busy``)."""
+        refused = await self._admin_loop_step(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
+        record = self.store.get(action_id)
+        if record is None:
+            return self._flow_refused("unknown_action")
+        if record.state not in IN_FLIGHT_STATES:
+            return self._flow_refused("state_not_allowed", record)
+        if self._flow_busy(action_id):
+            return self._flow_refused("action_busy", record)
+        verified, refused = await self._admin(actor, record.router_id, action_id)
+        if refused is not None:
+            return self._flow_refused(refused, record)
+        record = self.store.get(action_id)  # after the awaits
+        if record is None or record.state not in IN_FLIGHT_STATES:
+            return self._flow_refused("state_not_allowed", record)
+        if self._flow_busy(action_id):
+            return self._flow_refused("action_busy", record)
+        try:
+            done = self.store.admin_release_stuck(
+                action_id, actor=Actor.ADMIN, ts=self.clock()
+            )
+        except (HealStoreError, HealModelError):
+            return self._flow_refused("release_refused", self.store.get(action_id))
+        self._verify_forget(action_id)
+        self._audit_step(
+            AUDIT_ADMIN_STEP,
+            done.router_id,
+            verified,
+            {"code": "stuck_released", "action_id": action_id},
+        )
+        self._journal_signal_unless_swept()
+        return FlowResult(ok=True, code="stuck_released", action=done)
+
+    def _flow_busy(self, action_id: str) -> bool:
+        """A background step of the record runs in this engine now."""
+        running = self._flow_tasks.get(action_id)
+        return running is not None and not running.done()
 
     # -- close and reconcile -----------------------------------------------------------
 

@@ -109,8 +109,26 @@ MANDATORY_STATES: Final = frozenset(
 )
 # An admin step a writing route refused (C2-E): one audit entry per call.
 AUDIT_ADMIN_REFUSED: Final = f"{EVENT_PREFIX}admin_step_refused"
+# C2-H: an admin step on the loop protection that went through (breaker
+# acknowledged, a router's or the fleet's hold released, a stuck record
+# released): the guard audits the decision, this entry what it changed.
+AUDIT_ADMIN_STEP: Final = f"{EVENT_PREFIX}admin_step_done"
+# C2-H: a redeemed approval that never reached the router (no ticket, the
+# durable step failed or was refused): its own entry, not only a counter.
+AUDIT_CONSUMED_UNUSED: Final = f"{EVENT_PREFIX}approval_consumed_unused"
+# C2-H (review of C2-E P3-1): the same approval sent again; answered with
+# the record as it is, never a second call.
+AUDIT_APPROVAL_REPEATED: Final = f"{EVENT_PREFIX}approval_repeated"
 MANDATORY_TYPES: Final = tuple(
-    sorted([*(AUDIT_TYPES[state] for state in MANDATORY_STATES), AUDIT_ADMIN_REFUSED])
+    sorted(
+        [
+            *(AUDIT_TYPES[state] for state in MANDATORY_STATES),
+            AUDIT_ADMIN_REFUSED,
+            AUDIT_ADMIN_STEP,
+            AUDIT_APPROVAL_REPEATED,
+            AUDIT_CONSUMED_UNUSED,
+        ]
+    )
 )
 # Audited (review of PR #86, P2-1): what an owner needs to trace a record -
 # the transition into PROPOSED, the approval request and every mandatory
@@ -575,6 +593,9 @@ def device_id_for_entry(hass: HomeAssistant, entry_id: str | None) -> str | None
 __all__ = [
     "AUDITED_STATES",
     "AUDIT_ADMIN_REFUSED",
+    "AUDIT_ADMIN_STEP",
+    "AUDIT_APPROVAL_REPEATED",
+    "AUDIT_CONSUMED_UNUSED",
     "AUDIT_DATA_KEYS",
     "AUDIT_LEVEL",
     "AUDIT_QUEUE_MAX",

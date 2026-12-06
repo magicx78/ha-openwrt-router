@@ -129,7 +129,9 @@ async def build() -> dict[str, Any]:
         released = await call("POST", f"{B}/holds/release", {"router_id": flow.rid})
         assert released["status"] == 200, released
 
-        # 2. a record waiting for approval, over the preflight route
+        # 2. a record waiting for approval, over the preflight route (the
+        # guard's 30 s rate limit of the first preflight has passed)
+        flow.w.api.guard._guard._calls.clear()
         origin = flow.proposed("inc-2")
         pre = await call("POST", f"{B}/actions/{origin}/preflight", {})
         assert pre["status"] == 202, pre

@@ -87,6 +87,27 @@ class ExecutionRefused(StrEnum):
     BINDING_CHANGED = "binding_changed"
     OTHER_ACTION = "ticket_for_other_action"
     NOT_BOUND = "ticket_not_bound"
+    # C2-H: the executor reads the delivery latch itself, not only through
+    # the gate the engine hands in
+    NOT_RELEASED = "write_path_not_released"
+
+
+# Refusals that can meet a record of this ticket that is durably in
+# EXECUTING with no call made (C2-H, review of C2-E P3-3): the engine
+# settles its own record with :func:`async_settle_unsent` as FAILED
+# ``call_not_sent_<code>`` (then ESCALATED ``call_not_sent``) instead of
+# leaving it in EXECUTING. Never for a refusal that says the record is not
+# this ticket's or was called; never for a ticket the engine did not hand
+# in itself (a refused stray ticket changes nothing).
+SETTLED_REFUSALS: Final = frozenset(
+    {
+        ExecutionRefused.WRITE_PATH_CLOSED,
+        ExecutionRefused.NOT_RELEASED,
+        ExecutionRefused.NOT_EXECUTABLE,
+        ExecutionRefused.BINDING_CHANGED,
+        ExecutionRefused.NOT_BOUND,
+    }
+)
 
 
 # api codes of a call that was never sent (``ServiceCallCode``, "rejected:
@@ -186,6 +207,10 @@ def _check(
     if type(ticket) is not ExecutionTicket:
         return None, ExecutionRefused.NOT_A_TICKET
     action_type = ticket.action.action_type
+    from . import heal_engine as he
+
+    if not he.write_path_released():
+        return None, ExecutionRefused.NOT_RELEASED
     if not write_path_open(action_type):
         return None, ExecutionRefused.WRITE_PATH_CLOSED
     if (
@@ -354,13 +379,68 @@ async def async_execute(
     )
 
 
+async def async_settle_unsent(
+    ticket: ExecutionTicket,
+    store: Any,
+    refused: ExecutionRefused,
+    *,
+    clock: Callable[[], float] = time.time,
+) -> tuple[RemediationAction, bool] | None:
+    """FAILED ``call_not_sent_<code>`` for this ticket's record when it is
+    durably in EXECUTING and no call was made (C2-H, review of C2-E P3-3);
+    None when the record is not in that state (nothing is written). The
+    loop protection does not count it (``heal_model.never_sent``). Only
+    for the refusals in :data:`SETTLED_REFUSALS`."""
+    if type(ticket) is not ExecutionTicket or refused not in SETTLED_REFUSALS:
+        return None
+    record = store.get(ticket.action_id)
+    if (
+        record is None
+        or record.state is not ActionState.EXECUTING
+        or record.router_id != ticket.router_id
+        or record.action_type != ticket.action.action_type
+        or dict(record.params) != dict(ticket.action.params)
+        or record.execution.intent_written_at is None
+        or record.execution.call_result is not None
+        or record.execution.call_started_at is not None
+        or record.flags.interrupted
+    ):
+        return None
+    kw: dict[str, Any] = {
+        "actor": Actor.ENGINE,
+        "ts": clock(),
+        "reason": f"call_not_sent_{refused.value}"[:96],
+        "changes": {
+            "execution": replace(record.execution, call_result=CallResult.REJECTED)
+        },
+    }
+    try:
+        res = await store.async_apply_durable(
+            ticket.action_id, ActionState.FAILED, **kw
+        )
+    except Exception as err:  # noqa: BLE001 - the fallback below writes it
+        _LOGGER.warning("Self-Healing: refusal not written (%s)", type(err).__name__)
+        res = None
+    if res is not None and res.ok:
+        return res.action, True
+    try:
+        return store.apply(ticket.action_id, ActionState.FAILED, **kw), False
+    except Exception as err:  # noqa: BLE001 - the restart rule takes over
+        _LOGGER.warning(
+            "Self-Healing: refusal kept in EXECUTING (%s)", type(err).__name__
+        )
+        return None
+
+
 __all__ = [
     "EXECUTABLE_SERVICES",
     "NOT_SENT_CODES",
     "ROUTER_CALLS",
+    "SETTLED_REFUSALS",
     "ExecutionRefused",
     "ExecutionResult",
     "ExecutionTicket",
     "async_execute",
+    "async_settle_unsent",
     "write_path_open",
 ]

@@ -117,6 +117,7 @@ GREEN: dict[str, Any] = {
     "clients_on_router": 12,
     "lease_routers": 2,
     "lease_clients": 9,
+    "dhcp_pools_active": 1,
     "backups": ((BKP, int(T0) - 3600, "ok", "valid", True),),
     "diag_enabled": True,
 }
@@ -1328,6 +1329,8 @@ EXPECTED_FINGERPRINT_FACTS = (
     "radios",
     "interfaces",
     "lease_routers",
+    # C2-H: a pool that appears or goes away is another state
+    "dhcp_pools_active",
     "backups",
     "diag_enabled",
     "incident_type",

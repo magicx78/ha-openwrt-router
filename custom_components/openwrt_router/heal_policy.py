@@ -1913,7 +1913,7 @@ REASON_TEXT_DE: Final[Mapping[str, str]] = MappingProxyType(
         "entry_not_in_catalog": "Der Katalogeintrag ist nicht der des Katalogs.",
         "components_invalid": "Die Bauteile passen nicht zu den Parametern.",
         # catalog status reasons
-        "first_write_release_approval_only": "Erste schreibende Aktion: nur mit Freigabe, ab 1.54.0.",
+        "first_write_release_approval_only": "Erste schreibende Aktion: nur mit Freigabe.",
         "call_unverified_on_fleet": "Der Router-Aufruf ist auf dieser Flotte nicht geprüft.",
         "modelled_blocked_no_out_of_band": "Modelliert und gesperrt: kein zweiter Zugangsweg zum Router.",
         "restore_dry_run_only": "Wiederherstellen ist nur ein Probelauf.",
