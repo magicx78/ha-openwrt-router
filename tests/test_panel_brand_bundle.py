@@ -61,6 +61,7 @@ BUNDLE_VERSIONS = {
     "ed981edf1cafe5f4f65d11ec063edfbeb8484f0fd5d3250feef3955d163314d6": "20261206-c2d1-texts1",
     # German texts for the C2-D2 reason codes (approval confirmation, verification)
     "1b3b4094d80d0a107073a2171d1eb1ee1ffbf2412fb7289717dc6b61f2d5904f": "20261206-c2d2-verify1",
+    "4d51e0057785a5ffe6dac5c6e3b02e1dfe3142d85078f915b725bc1933a31cf0": "20261206-c2e-routes1",
 }
 
 CDN_HOSTS = (

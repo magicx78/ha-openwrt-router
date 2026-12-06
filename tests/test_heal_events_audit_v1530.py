@@ -196,6 +196,8 @@ def test_the_audit_types_are_one_per_state() -> None:
         "self_healing.action_rolled_back",
         "self_healing.action_rolling_back",
         "self_healing.action_verifying",
+        # C2-E: an admin step a writing route refused
+        "self_healing.admin_step_refused",
     )
     assert hj.SECURITY_STATES == frozenset({S.EXECUTING, S.ROLLING_BACK})
     assert dict(hj.AUDIT_LEVEL) == {

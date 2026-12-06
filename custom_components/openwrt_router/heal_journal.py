@@ -107,7 +107,11 @@ MANDATORY_STATES: Final = frozenset(
         S.MANUAL_RECOVERY_REQUIRED,
     }
 )
-MANDATORY_TYPES: Final = tuple(sorted(AUDIT_TYPES[state] for state in MANDATORY_STATES))
+# An admin step a writing route refused (C2-E): one audit entry per call.
+AUDIT_ADMIN_REFUSED: Final = f"{EVENT_PREFIX}admin_step_refused"
+MANDATORY_TYPES: Final = tuple(
+    sorted([*(AUDIT_TYPES[state] for state in MANDATORY_STATES), AUDIT_ADMIN_REFUSED])
+)
 # Audited (review of PR #86, P2-1): what an owner needs to trace a record -
 # the transition into PROPOSED, the approval request and every mandatory
 # state, and every end state. DETECTED, ANALYZED and PREFLIGHT are kept in
@@ -570,6 +574,7 @@ def device_id_for_entry(hass: HomeAssistant, entry_id: str | None) -> str | None
 
 __all__ = [
     "AUDITED_STATES",
+    "AUDIT_ADMIN_REFUSED",
     "AUDIT_DATA_KEYS",
     "AUDIT_LEVEL",
     "AUDIT_QUEUE_MAX",

@@ -86,6 +86,16 @@ class ExecutionRefused(StrEnum):
     ALREADY_CALLED = "already_called"
     BINDING_CHANGED = "binding_changed"
     OTHER_ACTION = "ticket_for_other_action"
+    NOT_BOUND = "ticket_not_bound"
+
+
+# api codes of a call that was never sent (``ServiceCallCode``, "rejected:
+# never sent"); with the gate's codes and a missing api they make a record
+# FAILED ``call_not_sent_<code>`` without a call start, which the loop
+# protection does not count as a failure (C2-E, P3-2)
+NOT_SENT_CODES: Final = frozenset(
+    {"api_closing", "busy", "auth_backoff", "login_failed"}
+)
 
 
 def write_path_open(action_type: str) -> bool:
@@ -125,6 +135,11 @@ class ExecutionTicket:
     binding_hash: str
     fingerprint: str
     authorization_id: str
+    # the durable EXECUTING step the ticket is bound to (C2-E, P3-6): its
+    # write sequence number and the attempt it booked; 0 = not bound yet
+    # (the engine builds the ticket before the step and binds it after)
+    write_seq: int = 0
+    attempt_no: int = 0
 
     def __post_init__(self) -> None:
         """Refuse a ticket that the engine did not build."""
@@ -140,6 +155,9 @@ class ExecutionTicket:
             "authorization_id",
         ):
             if type(getattr(self, name)) is not str or not getattr(self, name):
+                raise TypeError(f"ticket {name} invalid")
+        for name in ("write_seq", "attempt_no"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 0:
                 raise TypeError(f"ticket {name} invalid")
 
 
@@ -200,6 +218,15 @@ def _check(
         or record.state_fingerprint != ticket.fingerprint
     ):
         return None, ExecutionRefused.BINDING_CHANGED
+    durable_seq = getattr(store, "durable_seq_of", None)
+    if (
+        ticket.write_seq < 1
+        or ticket.attempt_no < 1
+        or durable_seq is None
+        or durable_seq(ticket.action_id) != ticket.write_seq
+        or execution.attempt_no != ticket.attempt_no
+    ):
+        return None, ExecutionRefused.NOT_BOUND
     return record, None
 
 
@@ -228,8 +255,12 @@ async def async_execute(
     ``api``: the router entry's api object (None: no call, ``rejected``
     with code ``api_unavailable`` - nothing was sent). ``gate``: asked
     right before the call, nothing awaited in between; a code means "not
-    now" (the mode left Approval, a hold, the engine stopped): no call,
-    ``rejected`` with that code.
+    now" (the mode left Approval, a hold, maintenance, an open breaker,
+    the engine stopped): no call, ``rejected`` with that code.
+
+    A call that was never sent (gate, no api, ``NOT_SENT_CODES``) is
+    written without call times and with the reason ``call_not_sent_<code>``;
+    a sent call keeps its times (C2-E, P3-2).
     """
     record, refused = _check(ticket, store)
     if record is None:
@@ -263,13 +294,18 @@ async def async_execute(
     to_state = (
         ActionState.FAILED if result is CallResult.REJECTED else ActionState.VERIFYING
     )
-    execution = replace(
-        record.execution,
-        call_started_at=started,
-        call_finished_at=max(finished, started),
-        call_result=result,
-    )
-    reason = f"call_{result.value}_{code}"[:96]
+    not_sent = result is CallResult.REJECTED and (not called or code in NOT_SENT_CODES)
+    if not_sent:
+        execution = replace(record.execution, call_result=result)
+        reason = f"call_not_sent_{code}"[:96]
+    else:
+        execution = replace(
+            record.execution,
+            call_started_at=started,
+            call_finished_at=max(finished, started),
+            call_result=result,
+        )
+        reason = f"call_{result.value}_{code}"[:96]
     changes: dict[str, Any] = {"execution": execution}
     if to_state is ActionState.VERIFYING:
         # the verification's window starts at the call's end (safety clock)
@@ -320,6 +356,7 @@ async def async_execute(
 
 __all__ = [
     "EXECUTABLE_SERVICES",
+    "NOT_SENT_CODES",
     "ROUTER_CALLS",
     "ExecutionRefused",
     "ExecutionResult",

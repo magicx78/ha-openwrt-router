@@ -141,30 +141,37 @@ def detail_url(action_id: str) -> str:
 # --- order test 31: the route table and the rights --------------------------------------
 
 
-def test_the_route_table_has_no_writing_route() -> None:
-    """Order test 31: GET only, every route versioned, each with its right."""
+def test_the_reading_routes_stay_get_only() -> None:
+    """Order test 31: every route versioned, each with its right; the
+    reading routes of C1 take GET only. Since C2-E the writing routes
+    (``WRITE_ROUTES``, ``tests/test_heal_c2_write_routes.py``) add POST."""
     writers = ("post", "put", "patch", "delete")
-    assert len(hv.SELF_HEALING_VIEWS) == 5
+    assert len(hv.SELF_HEALING_VIEWS) == 11
+    readers = [v for v in hv.SELF_HEALING_VIEWS if hasattr(v, "get")]
+    assert len(readers) == 5
     for view_class in hv.SELF_HEALING_VIEWS:
         assert view_class.requires_auth is True
         assert view_class.url.startswith(hv.BASE_URL + "/")
         assert hv.BASE_URL.endswith("/selfhealing/v1")
         assert view_class.name.startswith(hv.VIEW_NAME_PREFIX)
-        assert callable(getattr(view_class, "get", None))
         for method in writers:
+            if method == "post" and view_class.url in hv.WRITE_ROUTES:
+                continue
             assert not hasattr(view_class, method), (view_class.url, method)
-    assert set(hv.ROUTE_ACCESS) == {v.url for v in hv.SELF_HEALING_VIEWS}
+    assert set(hv.ROUTE_ACCESS) == {v.url for v in readers}
     assert {k for k, v in hv.ROUTE_ACCESS.items() if v == "reader"} == {
         URLS["overview"]
     }
     assert set(hv.ROUTE_ACCESS.values()) == {"reader", "admin"}
 
 
-async def test_the_registered_routes_are_get_only(http: Http) -> None:
+async def test_the_reading_routes_take_no_other_method(http: Http) -> None:
     methods = {route.method for route in http.app.router.routes()}  # type: ignore[attr-defined]
-    assert methods <= {"GET", "HEAD"} and "GET" in methods
+    assert methods <= {"GET", "HEAD", "POST"} and "GET" in methods
     for url in (*URLS.values(), detail_url("rem_" + "0" * 32)):
         for method in ("POST", "PUT", "PATCH", "DELETE"):
+            if method == "POST" and url in hv.WRITE_ROUTES:
+                continue  # the mode route (C2-E)
             status, _ = await http.request(method, url, data="{}")
             assert status == 405, (method, url)
 

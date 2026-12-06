@@ -101,10 +101,12 @@ from .core_models import (
     BackupReason,
     CapabilityState,
     DecisionState,
+    EventResult,
+    Severity,
     is_valid_id,
 )
 from .core_models import Actor as CoreActor
-from .heal_journal import HealJournal, device_id_for_entry
+from .heal_journal import AUDIT_ADMIN_REFUSED, HealJournal, device_id_for_entry
 from .heal_model import (
     BACKUP_FAILED,
     BACKUP_NOT_AVAILABLE,
@@ -143,6 +145,7 @@ from .heal_model import (
     component_dedupe_id,
     component_ref,
     incident_dedupe_id,
+    never_sent,
 )
 from .heal_store import HealStoreError, LoadResult, SelfHealingStore
 
@@ -232,6 +235,10 @@ BLOCK_ROUTER_HELD: Final = "router_held"
 BLOCK_FLEET_PAUSED: Final = "fleet_paused"
 BLOCK_MODULE_DISABLED: Final = "module_disabled"
 BLOCK_IN_MAINTENANCE: Final = "in_maintenance"
+# the only token type an admin step accepts (C2-E, E5): a refresh token of a
+# browser or app login; a long-lived access token never approves or decides
+TOKEN_TYPE_SESSION: Final = "normal"
+TOKEN_TYPE_NOT_ALLOWED: Final = "token_type_not_allowed"
 BLOCK_IDENTITY: Final = "identity_not_confirmed"
 BLOCK_ROUTER_NOT_LOADED: Final = "router_not_loaded"
 BLOCK_EVIDENCE: Final = "insufficient_evidence_sources"
@@ -270,6 +277,7 @@ _COUNTERS: Final = (
     "escalation_failed",
     # C2-D1: the approval path
     "flow_refused",
+    "audit_refusal_failed",
     "flow_cancelled",
     "consumed_unused",
     "router_calls",
@@ -1886,6 +1894,15 @@ class HealEngine:
         engine = async_get_engine(self.hass)
         return engine if engine is not None and engine.loaded else None
 
+    def _ni_maintenance(self, router_id: str) -> bool | None:
+        """NI's maintenance answer for ``router_id`` (None: unknown, also
+        without NI or a loaded entry; never raises)."""
+        ni = self._ni()
+        entry_id = self.entry_for_router(router_id)
+        if ni is None or entry_id is None:
+            return None
+        return self._in_maintenance(ni, entry_id)
+
     def _incidents(self, ni: Any) -> dict[str, Any]:
         return {inc.id: inc for inc in ni.machine.peek()}
 
@@ -2848,6 +2865,34 @@ class HealEngine:
         _LOGGER.debug("Self-Healing: approval path refused (%s)", code)
         return FlowResult(ok=False, code=code, action=action)
 
+    def audit_refusal(self, router_id: str | None, actor: Any, code: str) -> None:
+        """An audit entry for an admin step a route refused (C2-E): every
+        call of a writing route leaves one; a step that went through is
+        audited by the guard itself (authorize, consume, approve). The type
+        is audit-mandatory (never deduplicated); codes and ids only, the
+        caller as a user without a claimed admin right; never raises."""
+        api = self._api
+        if api is None:
+            return
+        rid = router_id if is_valid_id(router_id, ROUTER_ID_PREFIX) else None
+        who: CoreActor | None = None
+        if isinstance(actor, CoreActor) and actor.kind is ActorKind.USER:
+            who = CoreActor(kind=ActorKind.USER, user_id=actor.user_id)
+        try:
+            api.emit(
+                AUDIT_ADMIN_REFUSED,
+                source=MODULE,
+                router_id=rid,
+                severity=Severity.WARNING,
+                result=EventResult.DENIED,
+                actor=who,
+                data={"code": _code(code, "refused")},
+                security_relevant=True,
+            )
+        except Exception as err:  # noqa: BLE001 - counted, never the answer's problem
+            self.counters["audit_refusal_failed"] += 1
+            _LOGGER.debug("Self-Healing: refusal not audited (%s)", type(err).__name__)
+
     def _guard_api(self) -> Any:
         """The core's guard, or None (no core: nothing on this path runs)."""
         api = self._api
@@ -2908,6 +2953,27 @@ class HealEngine:
         if verified.actor.kind is not ActorKind.USER:
             return None
         return verified
+
+    async def _admin_session(
+        self, actor: Any, token_type: Any
+    ) -> tuple[Any, str | None]:
+        """(verified admin user, None) or (None, refusal code), first in
+        every admin entry point: an admin user (``actor_not_admin``) whose
+        request came with a session token, never a long-lived access token
+        (``token_type_not_allowed``; C2-E, E5/P3-1). ``token_type`` is the
+        refresh token's type as the route read it from Home Assistant; it
+        is a mandatory parameter of every admin entry point."""
+        verified = await self._admin_user(actor)
+        if verified is None:
+            return None, "actor_not_admin"
+        if type(token_type) is not str or token_type != TOKEN_TYPE_SESSION:
+            return None, TOKEN_TYPE_NOT_ALLOWED
+        return verified, None
+
+    def _router_loaded(self, router_id: str) -> bool:
+        """The core knows ``router_id`` and its entry is loaded now."""
+        entry_id = self.entry_for_router(router_id)
+        return entry_id is not None and self._entry_usable(entry_id) is None
 
     def _approval_mode(self, router_id: str) -> bool:
         """The router is in Approval now (module on, not held, no pause)."""
@@ -3024,7 +3090,9 @@ class HealEngine:
         )
         return replace(facts, session_access=fact)
 
-    async def async_request_preflight(self, action_id: str, actor: Any) -> FlowResult:
+    async def async_request_preflight(
+        self, action_id: str, actor: Any, *, token_type: str
+    ) -> FlowResult:
         """An admin asks for the preflight of a proposed record (route C2-E).
 
         The record's candidate (a catalog action of the facts source) becomes
@@ -3034,8 +3102,9 @@ class HealEngine:
         """
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
-        if await self._admin_user(actor) is None:
-            return self._flow_refused("actor_not_admin")
+        _admin, refused = await self._admin_session(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
         record = self.store.get(action_id) if self.loaded and not self.closed else None
         if record is None:
             return self._flow_refused("unknown_action")
@@ -3047,6 +3116,8 @@ class HealEngine:
         rid = record.router_id
         if not self._approval_mode(rid):
             return self._flow_refused("mode_not_approval", record)
+        if not self._router_loaded(rid):
+            return self._flow_refused("router_not_loaded", record)
         _verified, refused = await self._admin(actor, rid, action_id)
         if refused is not None:
             return self._flow_refused(refused, record)
@@ -3279,6 +3350,7 @@ class HealEngine:
         *,
         binding_hash: str,
         fingerprint: str,
+        token_type: str,
         config_acknowledged: bool = False,
     ) -> FlowResult:
         """An admin approves a waiting record (route C2-E).
@@ -3293,9 +3365,9 @@ class HealEngine:
         """
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
-        verified = await self._admin_user(actor)
-        if verified is None:
-            return self._flow_refused("actor_not_admin")
+        verified, refused = await self._admin_session(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
         record = self.store.get(action_id) if self.loaded and not self.closed else None
         if record is None:
             return self._flow_refused("unknown_action")
@@ -3311,6 +3383,8 @@ class HealEngine:
             return self._flow_refused("binding_changed", record)
         if not self._approval_mode(record.router_id):
             return self._flow_refused("mode_not_approval", record)
+        if not self._router_loaded(record.router_id):
+            return self._flow_refused("router_not_loaded", record)
         if config_acknowledged is not True:
             return self._flow_refused("config_not_acknowledged", record)
         try:
@@ -3456,6 +3530,18 @@ class HealEngine:
             return
         record = durable.action
         rid = record.router_id
+        # bound to this durable step (C2-E, P3-6): its write sequence number
+        # and the attempt it booked; the executor checks both on the store
+        try:
+            ticket = replace(
+                ticket,
+                write_seq=durable.seq if type(durable.seq) is int else 0,
+                attempt_no=record.execution.attempt_no,
+            )
+        except Exception as err:  # noqa: BLE001 - unbound: the executor refuses
+            _LOGGER.warning(
+                "Self-Healing: execution ticket not bound (%s)", type(err).__name__
+            )
         outcome = await hexe.async_execute(
             ticket,
             self.store,
@@ -3464,7 +3550,7 @@ class HealEngine:
             # asked right before the call: the durable step awaited the
             # disk, and an admin may have set Observe or a hold meanwhile
             # (review of C2-D1, P1-1)
-            gate=lambda: self._call_gate(rid),
+            gate=lambda: self._call_gate(rid, action_id),
         )
         self.counters["router_calls"] += int(outcome.called)
         self._journal_signal_unless_swept()
@@ -3743,7 +3829,10 @@ class HealEngine:
         record = self.store.get(action_id)
         if record is None or record.state is not ActionState.FAILED or self.closed:
             return
-        await self._async_end(record, ActionState.ESCALATED, "failed_no_rollback", None)
+        # a call that was never sent ends with its own reason and is no
+        # failure for the loop protection (C2-E, P3-2)
+        reason = "call_not_sent" if never_sent(record) else "failed_no_rollback"
+        await self._async_end(record, ActionState.ESCALATED, reason, None)
 
     async def _async_end(
         self,
@@ -3789,39 +3878,86 @@ class HealEngine:
         self.counters["verify_ended"] += 1
         self._journal_signal_unless_swept()
 
-    def _call_gate(self, router_id: str) -> str | None:
-        """Why the router must not be called now (None: it may)."""
+    def _call_gate(self, router_id: str, action_id: str | None = None) -> str | None:
+        """Why the router must not be called now (None: it may).
+
+        Synchronous and from memory only, asked right before the call with
+        nothing awaited in between (C2-E, P3-4): the engine runs, the router
+        is in Approval (no hold, no fleet pause), no maintenance is known,
+        no breaker of the record's keys is open (stored or derived; an
+        unknown loop view blocks) and no Security Center finding vetoes.
+        Unknown maintenance or findings stop it too (fail closed, review of
+        C2-E P3-2): the state may have changed since the last preflight.
+        """
         if self.closed:
             return "engine_stopped"
         if not self._approval_mode(router_id):
             return "mode_changed"
+        if action_id is None:
+            return None
+        record = self.store.get(action_id)
+        if record is None or record.router_id != router_id:
+            return "record_gone"
+        if record.flags.in_maintenance:
+            return BLOCK_IN_MAINTENANCE
+        maintenance = self._ni_maintenance(router_id)
+        if maintenance is None:
+            return "maintenance_unknown"
+        if maintenance:
+            return BLOCK_IN_MAINTENANCE
+        keys = tuple(record.loop_keys)
+        stored = self.store.loop.breakers
+        if any(
+            (br := stored.get(k)) is not None and br.state is BreakerState.OPEN
+            for k in keys
+        ):
+            return "breaker_open"
+        view = self.escalation()
+        if view is None:
+            return "loop_view_unknown"
+        if any(view.phase(k) is hx.BreakerPhase.OPEN for k in keys):
+            return "breaker_open"
+        findings = self.open_security_findings(router_id)
+        if findings is None:
+            return "security_unknown"
+        if findings > 0:
+            return "security_veto"
         return None
 
-    async def async_reject(self, action_id: str, actor: Any) -> FlowResult:
+    async def async_reject(
+        self, action_id: str, actor: Any, *, token_type: str
+    ) -> FlowResult:
         """An admin rejects a waiting record (route C2-E)."""
         return await self._async_admin_end(
             action_id,
             actor,
+            token_type,
             ActionState.REJECTED,
             (ActionState.WAITING_APPROVAL,),
             "rejected_by_admin",
         )
 
-    async def async_cancel(self, action_id: str, actor: Any) -> FlowResult:
+    async def async_cancel(
+        self, action_id: str, actor: Any, *, token_type: str
+    ) -> FlowResult:
         """An admin cancels a record before its call (route C2-E)."""
         return await self._async_admin_end(
             action_id,
             actor,
+            token_type,
             ActionState.CANCELLED,
             tuple(_FLOW_CANCELLABLE),
             "cancelled_by_admin",
         )
 
-    async def async_escalate(self, action_id: str, actor: Any) -> FlowResult:
+    async def async_escalate(
+        self, action_id: str, actor: Any, *, token_type: str
+    ) -> FlowResult:
         """An admin hands a record to manual handling (route C2-E)."""
         return await self._async_admin_end(
             action_id,
             actor,
+            token_type,
             ActionState.ESCALATED,
             (ActionState.PROPOSED, ActionState.WAITING_APPROVAL, ActionState.FAILED),
             "escalated_by_admin",
@@ -3831,14 +3967,16 @@ class HealEngine:
         self,
         action_id: str,
         actor: Any,
+        token_type: str,
         to_state: ActionState,
         allowed: tuple[ActionState, ...],
         reason: str,
     ) -> FlowResult:
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
-        if await self._admin_user(actor) is None:
-            return self._flow_refused("actor_not_admin")
+        _admin, refused = await self._admin_session(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
         record = self.store.get(action_id) if self.loaded and not self.closed else None
         if record is None:
             return self._flow_refused("unknown_action")
@@ -3876,12 +4014,16 @@ class HealEngine:
         return FlowResult(ok=True, code=reason, action=done)
 
     async def async_set_mode(
-        self, router_id: str, mode: HealMode, actor: Any
+        self, router_id: str, mode: HealMode, actor: Any, *, token_type: str
     ) -> FlowResult:
         """An admin sets a router's mode: Observe or Approval (route C2-E);
-        Auto-Heal is refused in C2."""
+        Auto-Heal is refused in C2. Only for a router the core knows and
+        whose entry is loaded now (P3-8)."""
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        _admin, refused = await self._admin_session(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
         if mode not in (HealMode.OBSERVE, HealMode.APPROVAL):
             return self._flow_refused("mode_not_allowed")
         if (
@@ -3890,6 +4032,8 @@ class HealEngine:
             or self.closed
         ):
             return self._flow_refused("unknown_router")
+        if not self._router_loaded(router_id):
+            return self._flow_refused("router_not_loaded")
         _verified, refused = await self._admin(actor, router_id, router_id)
         if refused is not None:
             return self._flow_refused(refused)
@@ -3903,11 +4047,18 @@ class HealEngine:
         self._journal_signal_unless_swept()
         return FlowResult(ok=True, code=f"mode_{mode.value}")
 
-    async def async_release_hold(self, router_id: str, actor: Any) -> FlowResult:
+    async def async_release_hold(
+        self, router_id: str, actor: Any, *, token_type: str
+    ) -> FlowResult:
         """An admin releases a router's hold (route C2-E; the fleet's hold
-        stays with ``admin_release_stuck`` and the store until C2-E)."""
+        stays with ``admin_release_stuck`` and the store until C2-H). A
+        router that is no longer loaded can be released too (its hold must
+        not outlive it)."""
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        _admin, refused = await self._admin_session(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
         if (
             not self.loaded
             or self.closed

@@ -410,6 +410,9 @@ class DurableResult:
     ok: bool
     action: RemediationAction
     reason: str | None = None
+    # the write sequence number of a successful step (C2-E, P3-6): the
+    # execution ticket is bound to it
+    seq: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -558,6 +561,9 @@ class SelfHealingStore:
         self.closed = False
         self._store: Any = None
         self._seq = 0
+        # write sequence number of each record's latest durable step (memory
+        # only; the execution ticket is bound to it, C2-E P3-6)
+        self._durable_seq: dict[str, int] = {}
         self._pending = False
         self._last_good: dict[str, Any] | None = None
         self._durable_lock = asyncio.Lock()
@@ -902,6 +908,11 @@ class SelfHealingStore:
             ),
             key=lambda a: (a.created_at, a.action_id),
         )
+
+    def durable_seq_of(self, action_id: str) -> int | None:
+        """The write sequence number of ``action_id``'s latest durable step
+        in this run (None: none since the start)."""
+        return self._durable_seq.get(action_id)
 
     def now(self) -> float:
         """Safety-clock time after observing the wall clock (docs §5.2).
@@ -1248,7 +1259,8 @@ class SelfHealingStore:
             self._last_good = payload
             self.counters["durable_writes"] += 1
             self.counters["writes"] += 1
-            return DurableResult(True, new)
+            self._durable_seq[action_id] = seq
+            return DurableResult(True, new, seq=seq)
 
     def _attempt_refusal(self, action: RemediationAction, safe: float) -> str | None:
         """Why the loop protection refuses running ``action`` now (or None).
@@ -1516,6 +1528,7 @@ class SelfHealingStore:
         """Drop a record with its size and terminal stamp."""
         self.actions.pop(action_id, None)
         self._sizes.pop(action_id, None)
+        self._durable_seq.pop(action_id, None)
         self.loop.terminal_at.pop(action_id, None)
 
     def _view(self) -> tuple[dict[str, RemediationAction], LoopState]:
