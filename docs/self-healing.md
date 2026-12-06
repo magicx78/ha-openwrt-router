@@ -1,37 +1,34 @@
-# Self-Healing (Phase 7, Stand 1.59.2: nur Observe; Pakete B, C1, D, E, F, X, G, H, J, K2, K1, I, L1, L2 und aus dem Schreibweg C2-A bis C2-F gebaut; Schreibweg durch den Auslieferungs-Riegel gesperrt)
+# Self-Healing (Phase 7, Stand C2: Schreibweg für einen freigegebenen dnsmasq-Neustart gebaut, durch den Auslieferungs-Riegel gesperrt; ausgeliefert wird nur Observe)
 
-> **Stand 1.59.2 (C2-D1, C2-D2, C2-E, Riegel):** Der Schreibweg für einen vom Administrator
-> freigegebenen dnsmasq-Neustart ist im Code vollständig: `heal_executor.py` ist der einzige
-> Aufrufer von `api.restart_service_typed` (C2-D1), die Engine prüft danach mit `heal_verify`
-> und schreibt den Endzustand dauerhaft (C2-D2), und `heal_views.py` hat die schreibenden
-> Admin-Routen unter `/api/openwrt_router/self_healing/` (`POST settings`,
-> `actions/{id}/preflight|approve|reject|cancel|escalate`, `holds/release`; C2-E).
-> **In 1.59.2 ist er nicht erreichbar:** Der Auslieferungs-Riegel
-> `heal_engine.WRITE_PATH_RELEASED: Final = False` (Code-Konstante, keine Option; Standard
-> festgehalten in `tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default`)
-> lässt jede schreibende Route mit 403 `write_path_not_released` ablehnen, bevor Rechte, Body
-> oder Audit geprüft werden; jeder Engine-Einstieg und die Prüfung direkt vor dem
-> Router-Aufruf (`_call_gate`) lehnen ebenfalls ab. Kein Router kann auf „Freigabe“ gestellt
-> werden, Self-Healing ändert nichts an einem Router. Geöffnet wird der Riegel erst nach der
-> Hardware-Abnahme und nur mit ausdrücklicher Freigabe des Nutzers. Einzelheiten stehen im
-> Status-Kopf von `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`; die Abschnitte
-> unten werden mit C2-H nachgezogen.
-
-> **Stand 1.59.1 (C2-F):** Knopf- und Schalterdrücke schreibt `heal_guard` als
-
-> **Stand 1.59.1 (C2-F):** Knopf- und Schalterdrücke schreibt `heal_guard` als
-> `self_healing_manual.action` unter dem eigenen Modul `self_healing_manual` (K1-7); die
-> Audit-Ringe fassen 1200 (allgemein, acht Modulanteile) bzw. 500 + 800 (Sicherheit). Das
-> Security-Veto zählt Funde erst ab Schwere `warning`, fehlende oder unbekannte Schwere zählt
-> weiter (K1-6, `heal_policy.finding_vetoes`). Abschnitte, die noch `self_healing.manual.`,
-> 1100/500 oder „jede Schwere“ nennen, beschreiben den Stand bis 1.59.0 und werden mit C2-H
-> nachgezogen; K1-4 (`MODULE_EVENT_PREFIXES`) ist weiter offen.
+> **Stand C2 (C2-A bis C2-H, Plan `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`):**
+> Der Schreibweg für **einen** vom Administrator freigegebenen dnsmasq-Neustart ist im Code
+> vollständig:
+>
+> - `heal_executor.py` ist der einzige Aufrufer von `api.restart_service_typed`.
+> - Die Engine prüft vorab, lässt freigeben, führt aus, prüft nach und schreibt den Endzustand
+>   dauerhaft.
+> - `heal_views.py` hat die schreibenden Admin-Routen.
+> - Der Tab „Self-Healing“ zeigt Modus, Vorabprüfung, Eskalation und die wartende Freigabe.
+>
+> **Ausgeliefert wird er nicht:** Der Auslieferungs-Riegel `heal_engine.WRITE_PATH_RELEASED:
+> Final = False` (Code-Konstante, keine Option) sperrt jede schreibende Route, jeden
+> Engine-Einstieg, das Gatter vor dem Router-Aufruf und den Executor selbst. Self-Healing ändert
+> in diesem Stand nichts an einem Router.
+>
+> Den Gesamtüberblick über den Schreibweg gibt **Abschnitt 18**: Ablauf, Zustände, Routen,
+> Rechte, Riegel, Hardware-Abnahme und Grenzen. Die Abschnitte 1–17 beschreiben die Bausteine
+> der Pakete B bis L2. Wo sie noch „Plan (C2)“ sagen, gilt Abschnitt 18.
+>
+> Seit C2-F schreibt `heal_guard` Knopf- und Schalterdrücke als `self_healing_manual.action`
+> unter dem eigenen Modul `self_healing_manual` (K1-7). Die Ringe fassen 1200 bzw. 500 + 800.
+> Das Security-Veto zählt Funde erst ab Schwere `warning` (K1-6). Seit C2-H steht
+> `self_healing.` in `core_models.MODULE_EVENT_PREFIXES` (K1-4).
 
 <!-- Entwicklerdoku zu Phase 7 „Enterprise Self-Healing & Automated Remediation“, Stand
      Release 1.53.0 (2026-11-30): alle Pakete von 1.53.0 sind auf main gemergt (B, C1, D, E,
      F, X, G, H, J, K2, K1, I, L1, Nacharbeit des Tabs; Tabelle in Abschnitt 15). Die Zeilen
      „Stand heute“ der einzelnen Abschnitte beschreiben, was das jeweilige Paket brachte; was
-     nicht in 1.53.0 ist, steht dort als Plan oder „1.54.0“. Gebaut sind heal_model.py
+     nicht in 1.53.0 ist, steht dort als Plan (der Schreibweg C2: Abschnitt 18). Gebaut sind heal_model.py
      und heal_store.py (Paket B), die Kennung `rem_` in core_models.py, seit Paket C1
      heal_engine.py, heal_views.py, der Modulschalter `self_healing_enabled` und die
      Verdrahtung in __init__.py, config_flow.py und diagnostics.py, seit Paket D
@@ -83,6 +80,7 @@
 15. [Arbeitspakete und Releases](#15-arbeitspakete-und-releases)
 16. [Entscheidungen des Eigentümers und offene Fragen](#16-entscheidungen-des-eigentümers-und-offene-fragen)
 17. [Tests und was nicht geprüft ist](#17-tests-und-was-nicht-geprüft-ist)
+18. [Der Schreibweg C2 im Überblick](#18-der-schreibweg-c2-im-überblick)
 
 ---
 
@@ -104,7 +102,7 @@ einen größeren Ausfall verursachen als die Störung selbst.
   kann eine Wiederherstellung planen und prüfen (`async_prepare_restore`), aber nicht
   ausführen; Self-Healing ändert daran nichts.
 - Ausführen soll Self-Healing deshalb nur Aktionen, deren Fehlschlag **begrenzt** bleibt: einen
-  einzelnen Dienst-Neustart, der keine Konfiguration ändert (ab 1.54.0, Abschnitt 15). Alles,
+  einzelnen Dienst-Neustart, der keine Konfiguration ändert (Schreibweg C2, Abschnitt 18). Alles,
   was Konfiguration, Schnittstellen oder Firmware ändert oder den Router neu startet, bleibt
   eine Empfehlung oder ist modelliert und gesperrt.
 
@@ -197,12 +195,12 @@ frei).
 | `heal_playbooks.py` | rein | Playbooks A–G als versionierte Daten, Matcher (Vorfall → höchstens ein Playbook), Analyse je Playbook, `cause_outside_router`, deutsche Texte | **gebaut** (Paket F, Abschnitt 8); die Engine ruft es noch nicht auf; seit Paket G nennt der F-Plan alle geänderten Bereiche und `restore_executable: false` und wird bei jeder Änderung neu geprüft |
 | `heal_config_link.py` | rein + Sammler | Versionsindex und Vergleich zweier gespeicherter Versionen → `ConfigFact` für Playbook F, Sicherungsfakten und `service_config_unapplied` für die Vorabprüfungen, `config_change_24h`; **kein Router-Aufruf** | **gebaut** (Paket G, Abschnitt 7.2); nicht an die Engine angebunden |
 | `heal_verify.py` | rein + Sammler | Prüfung nach einer Reparatur: die fünf Ergebnisklassen aus zwei Momentaufnahmen, Zuordnung zur Aktion, Wartezeiten auf der Sicherheitsuhr, Bindung; Sammler nur aus dem Speicher, **kein Router-Aufruf** | **gebaut** (Paket H, Abschnitt 7.3); die Engine ruft es noch nicht auf (Anbindung I/C2) |
-| `heal_engine.py` | async | Ablauf, Sperren, Warteschlange, Zeitgeber, Neustart | **gebaut** bis PROPOSED (C1, Abschnitt 2.1); Ausführen, Sperren, Warteschlange Plan (C2, I) |
-| `heal_views.py` | HTTP | Routen (Abschnitt 11) | **gebaut**: fünf lesende Routen (C1); schreibende Plan (C2) |
+| `heal_engine.py` | async | Ablauf, Sperren, Warteschlange, Zeitgeber, Neustart | **gebaut** (C1 bis PROPOSED, Abschnitt 2.1; Vorabprüfung, Freigabe, Ausführen, Nachprüfung und Admin-Schritte seit C2, Abschnitt 18) |
+| `heal_views.py` | HTTP | Routen (Abschnitt 11) | **gebaut**: lesende Routen (C1), schreibende Admin-Routen (C2-E, C2-H; Abschnitt 18.3) |
 | `heal_journal.py` | HA | Audit-Eintrag je Zustandswechsel, Bus-Ereignis, Signal an die Entitäten; kein Router-Aufruf | **gebaut** (Paket K1, Abschnitte 11 und 12) |
 | `heal_entities.py` | HA | nur lesende Entitäten (Sensoren, Binärsensor) aus dem Speicher der Engine | **gebaut** (Paket K1, Abschnitt 11) |
-| `heal_executor.py` | async | **das einzige Modul, das schreibend einen Router aufruft** | Plan (C2, 1.54.0) |
-| `api.py` (Ergänzung) | – | `restart_service_typed(name)` mit fester Dienstliste | Plan (C2, 1.54.0) |
+| `heal_executor.py` | async | **das einzige Modul, das schreibend einen Router aufruft** | **gebaut** (C2-D1; prüft seit C2-H den Riegel selbst) |
+| `api.py` (Ergänzung) | – | `restart_service_typed(name)` mit fester Dienstliste | **gebaut** (C2-A) |
 | `frontend/…/enterprise/selfhealing/` | TS | Tab „Self-Healing“ | Plan (J) |
 
 Namen (aus dem Entwurf übernommen): Modul `self_healing`, Dateien `heal_*.py`, Store-Schlüssel
@@ -608,7 +606,7 @@ und Akteur. E = Engine, A = Administrator, R = Wiederherstellung nach einem Neus
 | PROPOSED | CANCELLED | E, A | |
 | PROPOSED | ESCALATED | A | |
 | PREFLIGHT | WAITING_APPROVAL | E | |
-| PREFLIGHT | APPROVED | E | (Auto-Heal; ab 1.54.0) |
+| PREFLIGHT | APPROVED | E | (Auto-Heal; nicht im Katalog des Schreibwegs) |
 | PREFLIGHT | CANCELLED | E, A, R | |
 | WAITING_APPROVAL | APPROVED | A | |
 | WAITING_APPROVAL | REJECTED | A | |
@@ -661,7 +659,7 @@ eine Aktion aus, 48 Ausführungen insgesamt, keine doppelt. Der Test verlangt mi
 Läufe und 40 Ausführungen. (Vor dem Review lief dort keine einzige Ausführung.)
 
 **Stand heute:** gebaut und getestet. Seit Paket C1 löst die Engine die Übergänge DETECTED →
-ANALYZED → PROPOSED und das Schließen aus; alles ab PREFLIGHT fehlt noch (C2, E, H, I).
+ANALYZED → PROPOSED und das Schließen aus; die Übergänge ab PREFLIGHT baut C2 (Abschnitt 18.2).
 
 ## 5. Speicher, Neustart, Grenzen, Versionen
 
@@ -902,7 +900,7 @@ ROLLING_BACK zeigt (`_restore`, Hold `record_unreadable` ohne Ende), und für ei
 Datensatz, der eine manuelle Wiederherstellung brauchte oder eskaliert ist (`_rebuild_loop`,
 `outcome_unknown` bzw. `outcome_escalated`). 1.53.0 selbst führt nie aus, solche Datensätze
 entstehen also nur aus einer Datei einer späteren, ausführenden Version – realistisch nach
-einem **Downgrade** von 1.54.0 oder später auf 1.53.0. Die Wirkung ist **nur Anzeige**: der
+einem **Downgrade** von einer Version mit geöffnetem Riegel auf 1.53.0. Die Wirkung ist **nur Anzeige**: der
 Tab und der Modus-Sensor (Attribut `held`) zeigen den Router als gesperrt (wirksamer Modus Observe, der in 1.53.0
 ohnehin gilt); Holds blockieren nie die vorhandenen Knöpfe und Schalter (Abschnitt 10.3).
 **Ausweg:** Home Assistant stoppen, `.storage/openwrt_router.self_healing` löschen, Home
@@ -1093,7 +1091,7 @@ Neustart wegen eines Konfigurationsfehlers nicht hoch, scheitert auch procd. Die
 sind gesperrt, und eine feste Liste lässt sich nicht einschleusen.
 
 **1.53.0 führt nichts aus, was einen Router aufruft:** `EXECUTABLE_IN_RELEASE` enthält nur
-`observe.evaluate` (kein Router-Aufruf). Paket C2 (1.54.0) nimmt `service.restart` auf.
+`observe.evaluate` (kein Router-Aufruf). Paket C2 nimmt `service.restart` (nur dnsmasq) auf (Abschnitt 18).
 
 Gemeinsame Vorabprüfungen (jede `pass`, `fail` oder `unknown`; `fail` oder `unknown` einer
 kritischen sperrt): Router erreichbar, Identität eindeutig, Aktion unterstützt, Rechte
@@ -2743,13 +2741,13 @@ Quelltext von HA 2026.2 und 2026.11 gelesen), auf Routern.
   hält, laufen Drücke während dieser Prüfung durch.
 - Im Sicherheitsring teilen sich die Einträge der Drücke die 100 Plätze des Moduls
   `self_healing` mit den Einträgen von K1 für EXECUTING und ROLLING_BACK, sobald die Engine
-  ausführt (ab 1.54.0). **Entscheidung des Eigentümers (K1-7):** in 1.54.0 bekommen die
-  Drücke einen eigenen Modulnamen im Audit; bis dahin bleibt es wie gebaut.
+  ausführt. **Entscheidung des Eigentümers (K1-7), umgesetzt mit C2-F:** die Drücke haben einen
+  eigenen Modulnamen im Audit (`self_healing_manual`).
 - **Schon in 1.53.0 (Paket L1):** alle Drücke zusammen haben im Sicherheitsring nur die 100
   Plätze des Moduls `self_healing` (`SECURITY_MODULE_QUOTA`); der Ring verdrängt den ältesten
   Eintrag des Moduls, nicht nach Art. Häufige Drücke verdrängen deshalb ältere: schaltet eine
   Automation das Gast-WLAN zweimal am Tag, ist der Eintrag, wer „Neustart“ gedrückt hat, nach
-  etwa 50 Tagen weg, lange vor den 90 Tagen Aufbewahrung. Für den eigenen Modulnamen in 1.54.0
+  etwa 50 Tagen weg, lange vor den 90 Tagen Aufbewahrung. Für den eigenen Modulnamen (C2-F)
   gilt dann: Neustart und Dienste (Neustart, Start, Stopp) von den WLAN-Schaltern trennen
   (eigene Typen oder Anteile), oder WLAN-Schaltungen zusammenfassen (etwa ein Eintrag je
   Schalter und Tag mit Anzahl), damit ein WLAN-Schalter in einer Automation den Eintrag eines
@@ -2819,7 +2817,7 @@ Review PR #91, P3-3). `plan_for` baut die Sicht einmal je Plan. Die Übersicht t
 Administratoren den Block `escalation` (Zähler, Flotte, Router, Playbooks, Schlüssel, Einträge;
 ohne Wanduhr). Neue Codes gibt es nicht, der Tab „Self-Healing“ braucht deshalb keinen neuen
 Text und kein neues Bundle. Den Block `escalation` selbst zeigt der Tab in 1.53.0 **nicht** an
-(nur die Sperrgründe der Pläne); das ist für 1.54.0 offen (unten).
+(nur die Sperrgründe der Pläne); das hat C2-G nachgezogen (der Tab zeigt den Block `preflight`).
 
 **Endzeiten (Review PR #91, P3-1, P3-5):** der Speicher stempelt jeden beendeten Datensatz
 mit seiner Endzeit auf der Sicherheitsuhr (`terminal_at`). Fehlt sie, ist sie kaputt oder liegt
@@ -2857,7 +2855,7 @@ ausgeführt, kein neuer Schreibweg, keine neue Entität, keine Route, die etwas 
   höchstens die Grenze des Speichers): einmal je Plan, die Route `plans` baut sie also bis zu
   einmal je offenem Datensatz, dazu einmal je Router für `effective_mode` in der Übersicht
   (Review PR #91, P3-4). **C2** baut sie einmal je Anfrage und gibt sie weiter.
-- **Für 1.54.0:** der Tab „Self-Healing“ zeigt den Block `escalation` der Übersicht noch nicht
+- **Seit C2-G erledigt:** der Tab „Self-Healing“ zeigt den Block `escalation` der Übersicht; früher zeigte er ihn nicht
   an (Schutzschalter je Schlüssel, abgeleitete Flotten-Pause, was auf einen Administrator
   wartet). In 1.53.0 sieht ein Administrator davon nur die Sperrgründe im Plan eines
   Datensatzes; der Block steht in der Antwort der Route `overview`. Braucht Texte, einen
@@ -3079,7 +3077,7 @@ KI-Berater nicht. In `core_models.py` ändern sich nur `AUDIT_MAX_EVENTS` und
   dann 5000 Einträge von K1 auf vollem Ring – der manuelle Eintrag, die 400 des Core und die 100
   jedes anderen Moduls bleiben. **Grenze:** ab dem Schreib-Release schreibt auch K1
   sicherheitsrelevante Einträge (EXECUTING, ROLLING_BACK) unter demselben Modul; sie teilen sich
-  dann im Sicherheitsring dessen Quote von 100 mit K2 (K1-7: entschieden, in 1.54.0 bekommen
+  dann im Sicherheitsring dessen Quote von 100 mit K2 (K1-7: entschieden und mit C2-F umgesetzt, seitdem haben
   die Drücke einen eigenen Modulnamen). Seit dem Merge von K2 läuft der Druck in diesem Test
   über K2s echten Weg (`heal_guard.async_manual_action`), die Flut über echte Einträge des
   Journals (`self_healing.action_proposed`, `…_cancelled`).
@@ -3108,7 +3106,7 @@ weder verstecken noch erfinden.
 - Gezählt werden Erkennungen mit Status `open` oder `confirmed`, jede Schwere, am Router **und
   alle ohne Router** (Flotte); dieselbe Zählung wie `heal_preflight`, nie lockerer.
   **K1-6:** der Eigentümer hat die Wahl der Wartungssitzung überlassen; sie hat entschieden:
-  in 1.54.0 sperrt das Veto Schreiben erst ab Schwere `warning` (eine nur informative
+  seit C2-F sperrt das Veto Schreiben erst ab Schwere `warning` (eine nur informative
   Erkennung sperrt dann nicht mehr); bis dahin sperrt jede Erkennung jeder Schwere, wie gebaut.
 - Mehr als 0 → **Not Safe**; der Datensatz bleibt eine Empfehlung (RECOMMENDED, READ_ONLY).
 - **Security Center aus**, nicht geladen, nicht bereit, keine lesbare Liste, eine unlesbare
@@ -3226,7 +3224,7 @@ und fragt nichts. Das Panel ist nur dunkel; ein helles Design gibt es nicht.
 geplant für ein späteres Paket): Anzeigenamen der Router, Zahl blockierter riskanter
 Aktionen, Versuche je Router in 24 h, Restzeit der Abklingzeit, ein Verlauf mit eigenen
 Filtern über alle Datensätze. Den Block `escalation` der Übersicht (Paket I) liefert die Route
-schon, der Tab zeigt ihn in 1.53.0 nicht an (offen für 1.54.0, Abschnitt 10.4).
+schon, der Tab zeigt ihn in 1.53.0 nicht an (seit C2-G angezeigt, Abschnitt 10.4).
 
 Nur lesend ist vierfach geprüft: jede Anfrage ist GET ohne Rumpf; jedes anklickbare Element
 aller gerenderten Zustände steht auf einer festen Liste (Aktualisieren, Erneut versuchen,
@@ -3247,7 +3245,7 @@ abweichen – der Tab beschriftet beides so.
 
 | Bedrohung | Gegenmaßnahme | Stand heute |
 |---|---|---|
-| Nicht-Administrator oder Automation löst ein Schreiben aus | Guard, schreibende Routen nur für Administratoren, keine Dienste, nur lesende Entitäten | **teilweise**: seit K1 nur Sensoren und ein Binärsensor, kein Knopf, kein Schalter, kein Dienst (statischer Test); schreibende Routen und Guard Plan (C2) |
+| Nicht-Administrator oder Automation löst ein Schreiben aus | Guard, schreibende Routen nur für Administratoren, keine Dienste, nur lesende Entitäten | **teilweise**: seit K1 nur Sensoren und ein Binärsensor, kein Knopf, kein Schalter, kein Dienst (statischer Test); schreibende Routen nur für Administratoren mit Login-Sitzung, durch den Riegel gesperrt (C2, Abschnitt 18.3) |
 | Freigabe wiederholt, doppelt ausgeführt | einmalige Schreiberlaubnis, Idempotenz, Prüfsumme | **teilweise**: das Modell lässt EXECUTING nur einmal zu; der Speicher gibt bei gleicher Idempotenz-, Aktions-, Vorfall- oder Bauteilkennung die vorhandene Aktion zurück, lehnt eine Idempotenz-Kennung ohne Datensatz ab, und die Eingaben dieser Prüfung sind eingefroren |
 | Zustand ändert sich zwischen Freigabe und Ausführung | `binding_hash` mit Fingerabdruck, letzte Vorabprüfung | Funktion `binding_hash()` vorhanden; Bindung und Fingerabdruck sind nach der Planung unveränderlich |
 | Engine repariert eigene Nebenwirkungen | Kennzeichnung eigener Aktionen, Schutzschalter, Versuche, Pause, eine Aktion gleichzeitig | **teilweise**: der Speicher hält Abklingzeit, Versuche und offene Schutzschalter beim Ausführen ein; die Logik, die Schutzschalter öffnet und die Flotte pausiert, ist gebaut (`heal_policy.record_outcome`, Paket D), aber noch nicht aufgerufen (Ausgänge mit I); seit Paket X lehnt der dauerhafte Schritt in der Flotten-Pause ab |
@@ -3285,14 +3283,14 @@ abweichen – der Tab beschriftet beides so.
 | **G** | Anbindung Configuration Manager (`heal_config_link.py`, Abschnitt 7.2): Versionsindex und Vergleich gespeicherter Versionen → Fakten für Playbook F (Sicherungsverweis, Drift-Plan) und Vorabprüfungen; kein Probelauf (er spricht mit dem Router), keine Verdrahtung in die Engine | **gebaut** (PR #82) |
 | **H** | Prüfung nach der Reparatur (`heal_verify.py`, Abschnitt 7.3): die fünf Klassen aus zwei Momentaufnahmen, Kriterien je Aktion, zehn Wächter (Clients auch je Funkschnittstelle), „von selbst behoben“, Alter jedes Fakts, 300 s Haltezeit der Lösung, früher Verlust von Verwaltungsweg und WAN, Zielzustand nach `verdict_key` (`planned_end`), Wartezeit 600 s und Höchstwartezeit 3600 s auf der Sicherheitsuhr, Bindung, Sammler nur aus dem Speicher. Reine Logik, nicht angebunden: **I/C2 muss** die Momentaufnahme davor, `attribution`, `final`, `escalate`, `credited_to_action`, `verdict_key`, `binding` und die Sicherheitszeiten `started_at`/`judged_at` speichern (das Modell hat dafür keine Felder), die Sicherheitszeit des Aufrufendes mitgeben und die Prüfung in VERIFYING aufrufen (Ablauf in 7.3) | **gebaut** (PR #83) |
 | **I** | Eskalation, Schutzschalter, Flotten-Pause, Rollback-Zustände (nur Modell); die Entscheidungen dazu liefert Paket D (`record_outcome`, `outcome_event_for`), I muss sie nach jedem Ausgang aufrufen und das Ergebnis speichern; **der Schutzschalter muss bei ROLLED_BACK öffnen** – die Kante ROLLED_BACK → ESCALATED des Entwurfs gibt es nicht mehr (Abschnitt 4), über sie geht es also nicht; **der Schutzschalter muss auch öffnen, wenn ein Ausgang unbekannt ist** (`outcome_unknown`, `outcome_escalated`, `stuck_released`): hebt ein Administrator heute den Hold auf (`release_hold`), kann dieselbe Aktion noch einmal laufen, sobald ihre Abklingzeit vorbei ist (Review 2, im Test des Reviewers belegt). **Umgesetzt** in `heal_escalation.py` (Abschnitt 10.4): der Schalter wird aus den Datensätzen abgeleitet (strenger als gespeichert), so öffnet er bei ROLLED_BACK und jedem unbekannten Ausgang ohne Speicheränderung; gespeichert wird erst mit C2 (`apply_outcome`) | **gebaut** (PR #91) |
-| **J** | Tab „Self-Healing“ im Panel (Abschnitt 13): nur lesend, nur die fünf GET-Routen, kein Knopf, der etwas ändert; Freigabe-Ablauf erst mit C2 | **gebaut** (PR #84) |
+| **J** | Tab „Self-Healing“ im Panel (Abschnitt 13): nur lesend, nur die fünf GET-Routen, kein Knopf, der etwas ändert; Freigabe-Ablauf mit C2-G (Abschnitt 18) | **gebaut** (PR #84; C2-G PR #138) |
 | **K2** | vorhandene Knöpfe und Schalter beachten die Router-Sperre und schreiben ein Audit (`heal_guard.py`, Abschnitt 10.3) | **gebaut** (PR #85); K1 ist darauf abgestimmt (Abschnitt 12.1) |
 | **K1** | Entitäten, Ereignis, Audit-Präfix und Pflichttypen, Time Machine über das Audit, Security-Veto, unique_id-Snapshot (Abschnitte 11.1, 11.2, 12) | **gebaut** (PR #86) |
 | **J, Nacharbeit** | Tab „Self-Healing“: Nacharbeiten aus dem zweiten Review von PR #84 und PR #86 (unbekannt statt vollständig, Handler nur an Knöpfen, Chips und Auswahl, Fehler nur beim eigenen Datensatz), Bundle neu, `_PANEL_VERSION` `20261130-selfhealing2` (Abschnitt 13) | **gebaut** (PR #87) |
 | **L1** | Sicherheits-Review vor 1.53.0: ehrlicher Optionstext, bekannte Grenzen, README-Abschnitt, Versionsliste ohne Liste in der Vorabprüfung, Lesegrenze 10 MB des Speichers | **gebaut** (PR #89) |
 | **L2** | Gesamtprüfung und Release 1.53.0: volle Testläufe, Laufzeitprobe, Upgrade-Pfad, Doku, Render-Test für den Plan-Fehler eines anderen Datensatzes, Version, CHANGELOG | **gebaut** (Release-PR 1.53.0) |
-| C2 | Schreibweg (`restart_service_typed`, Executor, Freigabe-Routen, Ausführen mit Idempotenz) | **1.54.0**, nicht in 1.53.0 |
-| Tab, Eskalation | Block `escalation` der Übersicht im Tab anzeigen (Abschnitt 10.4) | **1.54.0**, nicht in 1.53.0 |
+| C2 | Schreibweg (`restart_service_typed`, Executor, Freigabe-Routen, Ausführen mit Idempotenz) | **gebaut** (C2-A bis C2-H), durch den Riegel gesperrt (Abschnitt 18) |
+| Tab, Eskalation | Block `escalation` der Übersicht im Tab anzeigen (Abschnitt 10.4) | **gebaut** (C2-G) |
 
 **Auflage aus Review PR #77, erledigt mit Paket X:** der dauerhafte Schritt des Speichers nach
 EXECUTING (`heal_store._attempt_refusal`) prüft jetzt Hold, Schutzschalter, **Flotten-Pause**,
@@ -3302,7 +3300,7 @@ lockerer als die Richtlinie.
 Entscheidungen des Eigentümers:
 
 - **1.53.0 ist nur Observe**: kein Router-Schreibweg, keine ACL-Änderung, kein zusätzlicher
-  Router-Aufruf. Die erste schreibende Aktion kommt mit **1.54.0** (Paket C2).
+  Router-Aufruf. Die erste schreibende Aktion ist mit Paket C2 gebaut und bleibt bis zur Freigabe des Nutzers durch den Riegel gesperrt (Abschnitt 18.4).
 - Das Modul ist nach dem Update für jeden Router **an, im Modus Observe**.
 - Gemergt wird erst nach einer unabhängigen Prüfung.
 
@@ -3317,7 +3315,7 @@ Hold.
 
 | # | Frage | Stand |
 |---|---|---|
-| Q1 | Schreibweg in Phase 7? | **entschieden:** 1.53.0 nur Observe, schreiben ab 1.54.0 |
+| Q1 | Schreibweg in Phase 7? | **entschieden:** 1.53.0 nur Observe; der Schreibweg (C2) ist gebaut und wird erst nach der Abnahme über das Panel und der Freigabe des Nutzers geöffnet (Abschnitt 18.4) |
 | Q2 | Standard nach dem Update | **entschieden:** an, jeder Router in Observe; Auto-Heal nie voreingestellt, Allowlist leer |
 | Q3 | Router-Rechte für `rc init` | offen (Empfehlung des Entwurfs: Root-Anmeldung dokumentieren, später ein eigener rpcd-Benutzer) |
 | Q4 | vorhandene Knöpfe und Schalter | **entschieden (b), gebaut mit K2:** „Sperre und Audit“ (Abschnitt 10.3); ob sie nur für Administratoren werden (c), ist offen |
@@ -3329,10 +3327,10 @@ Hold.
 | K1-1 | Eigene Time-Machine-Quelle bzw. Art `remediation_event` | offen (Empfehlung: mit Paket J, weil Frontend-Texte und -Tabellen nötig sind; bis dahin über `core_audit`) |
 | K1-2 | Anteil eines siebten Moduls im allgemeinen Ring | **entschieden (Koordinator):** Ring auf 1100, sieben Anteile zu 100, Core 400; kein Anteil kleiner (Abschnitt 12.1) |
 | K1-3 | Audit-Präfix: `self_healing.` oder `rem_` | **entschieden (Koordinator):** Modulname `self_healing`, Präfix `self_healing.`; `rem_` ist nur die Kennung der Datensätze und nirgends ein Audit-Präfix; `self_healing.manual.` gehört K2 |
-| K1-4 | `self_healing` in `core_models.MODULE_EVENT_PREFIXES` aufnehmen | offen (Empfehlung: nach dem Merge von K1 und K2 mit `self_healing.`; K2s `self_healing.manual.` liegt darunter und bliebe erlaubt; heute registriert die Engine das Präfix beim Binden wie die Time Machine) |
+| K1-4 | `self_healing` in `core_models.MODULE_EVENT_PREFIXES` aufnehmen | **erledigt (C2-H):** `self_healing` → `self_healing.` steht in `core_models.MODULE_EVENT_PREFIXES`; die Drücke laufen seit C2-F unter `self_healing_manual.`, alte Einträge mit `self_healing.manual.` bleiben in der Time Machine zugeordnet |
 | K1-5 | Zähler `evicted_terminal` speichern, damit die 30-Tage-Zähler nach einem Neustart eine Verdrängung erkennen (Review PR #86, P3-7) | offen, **bewusst verschoben** (der Speicher darf sich in K1 nicht ändern; Empfehlung: im nächsten Paket, das `heal_store.py` ändern darf) |
-| K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | **entschieden für 1.54.0** (der Eigentümer hat die Wahl der Wartungssitzung überlassen, sie hat gewählt): das Veto sperrt Schreiben ab Schwere `warning`; bis dahin sperrt jede Erkennung, wie gebaut (in 1.53.0 sperrt es nichts, weil nichts schreibt). Nur Text, kein Code in K1 |
-| K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK, ab 1.54.0) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | **entschieden (Eigentümer), für 1.54.0:** die manuellen Drücke bekommen einen eigenen Modulnamen im Audit (eigene Quote von 100 im Sicherheitsring und eigener Anteil im allgemeinen Ring); bis dahin wie gebaut. Nur Text, kein Code in K1. Verdrängung durch häufige Drücke schon in 1.53.0 und was der eigene Modulname dann trennen soll: Abschnitt 10.3 (Paket L1) |
+| K1-6 | Security-Veto: sperrt eine offene Erkennung **jeder Schwere** jedes Schreiben, auch eine nur informative? | **entschieden, umgesetzt mit C2-F** (der Eigentümer hat die Wahl der Wartungssitzung überlassen, sie hat gewählt): das Veto sperrt Schreiben ab Schwere `warning`; bis dahin sperrt jede Erkennung, wie gebaut (in 1.53.0 sperrt es nichts, weil nichts schreibt). Nur Text, kein Code in K1 |
+| K1-7 | Sicherheitsrelevante Einträge von K1 (EXECUTING, ROLLING_BACK) und K2s manuelle Einträge teilen im Sicherheitsring die Quote von 100 des Moduls `self_healing` | **entschieden (Eigentümer), umgesetzt mit C2-F:** die manuellen Drücke bekommen einen eigenen Modulnamen im Audit (eigene Quote von 100 im Sicherheitsring und eigener Anteil im allgemeinen Ring); bis dahin wie gebaut. Nur Text, kein Code in K1. Verdrängung durch häufige Drücke schon in 1.53.0 und was der eigene Modulname dann trennen soll: Abschnitt 10.3 (Paket L1) |
 | I-1 | Soll ein Schutzschalter nach einer Zeit von selbst halb offen werden (Erholung nach Zeit)? | offen, **vorläufig streng** (Paket I): nein – Abschnitt 10.2 sagt „schließt nur durch einen Administrator“; halb offen gibt es nur als Probe nach dessen Bestätigung (Abschnitt 10.4). Empfehlung: so lassen |
 | I-2 | Wer speichert den Schleifenschutz nach einem Ausgang? | **entschieden (Review PR #91, P2-1):** C2 speichert `heal_escalation.apply_outcome` im selben dauerhaften Schritt wie den Endzustand; zusätzlich darf es vor dem Schritt nach EXECUTING `verdict` der Sicht prüfen. Bis dahin leitet die Sicht ab |
 | I-3 | Zählen für die Flotten-Pause auch Ausgänge lesender Aktionen? | **entschieden (Paket I, streng gegen Fehlalarm):** nein, nur zählende Fehlschläge schreibender Aktionen (Auftrag: „ein Fehlalarm, eine lesende Aktion zählt nie“); `record_outcome` selbst zählt jeden Ausgang außer `resolved`; `apply_outcome` ruft es nur für zählende Fehlschläge und Gutschriften auf |
@@ -4015,3 +4013,281 @@ Felder bis an ihre Grenzen füllen (gemessen ist nur der Datensatz der Tests).
   Sprung der Wanduhr zurück eine Freigabe ebenfalls nicht verlängern.
 - Ob ein Administrator wirklich ein HA-Administrator ist, prüfen die Routen (C2); der Speicher
   sieht nur die Akteursart. Das Audit dieser Eingriffe kommt mit Paket F/K.
+
+---
+
+## 18. Der Schreibweg C2 im Überblick
+
+Stand: Paket C2-H (Plan `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`, Status-Kopf).
+Alles in diesem Abschnitt ist im Code gebaut und mit Tests geprüft. An einem Router ist es
+**nicht** geprüft, außer dem einen Aufruf aus der Hardware-Abnahme (18.6). Ausgeliefert wird es
+mit geschlossenem Riegel (18.4).
+
+### 18.1 Was ausgeführt werden kann
+
+Es gibt genau eine Aktion: `service.restart` mit `service = dnsmasq`.
+`heal_catalog.EXECUTABLE_IN_RELEASE` enthält dafür `observe.evaluate` und `service.restart`.
+
+- Sie ändert keine Konfiguration. Ausgeführt wird sie über
+  `api.restart_service_typed("dnsmasq")`, also über den ubus-Aufruf `rc init` mit fester
+  Dienstliste.
+- Einziger Aufrufer ist `heal_executor.py`. Das hält ein statischer Test fest.
+- Die Unterbrechung schätzt der Katalog auf 2 s (`est_outage_s`). Gemessen wurde an einem AP
+  unter 1 s, die Schätzung ist also konservativ.
+- Es gibt keinen Rollback: Ein Fehlschlag endet in ESCALATED oder in
+  MANUAL_RECOVERY_REQUIRED.
+- Vorgeschlagen wird die Aktion nur vom Playbook A `dns_recovery`. Dafür müssen alle diese
+  Bedingungen gelten:
+  - Network Intelligence meldet den Vorfall `system_service_restart` für dnsmasq.
+  - Der Dienst ist eingeschaltet und läuft nicht oder ist in einer beobachteten
+    Neustart-Schleife (`ServiceFact.faulty`).
+  - Die Ursache liegt auf diesem Router, nicht an WAN oder Upstream.
+  - Der Vorfall hängt nicht nur zeitlich mit etwas zusammen, und mindestens eine
+    Quellfamilie hat ihn beobachtet.
+  - Die Fähigkeit `data.services` ist ausdrücklich vorhanden.
+  - Es gibt keine ungeprüfte gespeicherte Änderung im DHCP/DNS-Bereich.
+  - **Seit C2-H** hat der Router mindestens einen aktiven DHCP-Pool (18.5).
+
+### 18.2 Ablauf und Zustände
+
+```
+Vorfall (Network Intelligence) → Observe-Datensatz (observe.evaluate)
+  → Kandidat als eigener Datensatz (service.restart), der Observe-Datensatz schließt
+    mit superseded_by_candidate
+  → PROPOSED → [Admin: Vorabprüfung] → PREFLIGHT → WAITING_APPROVAL
+  → [Admin: Freigabe mit Häkchen „gespeicherte Konfiguration ist die laufende“]
+  → APPROVED → letzte Vorabprüfung, Schleifenprüfung der Engine, authorize+consume
+  → EXECUTING (dauerhaft geschrieben, mit Vorher-Schnappschuss) → Gatter → ein Aufruf
+  → VERIFYING → RESOLVED | MANUAL_RECOVERY_REQUIRED | FAILED → ESCALATED
+```
+
+- **Nur im Modus „Freigabe“.** Ein Router steht standardmäßig auf Observe (E1). Den Modus
+  stellt ein Admin je Router um. Auto-Heal ist nicht Teil von C2.
+- **Backup:** Vor der ersten Vorabprüfung wird ein Backup über den Configuration Manager
+  angelegt, mit einer Gesamtfrist von 420 s. Ist das Modul aus, gilt `backup: not_available`.
+  Ein Fehlschlag führt zu CANCELLED `backup_failed`.
+- **Eine Freigabe gilt für genau eine Ausführung** (E4). Sie ist an `binding_hash` und
+  `preflight_fingerprint` gebunden, und das Ticket an `write_seq` und `attempt_no`.
+- **Unmittelbar vor dem Aufruf** prüft das Gatter `_call_gate` diese Punkte:
+  - Riegel und Modus;
+  - Hold;
+  - Wartung (Datensatz und Network Intelligence);
+  - Schutzschalter (gespeichert und aus der Schleifenansicht);
+  - Security-Veto ab `warning`.
+
+  Ein unbekannter Stand sperrt ebenfalls.
+- **Nie gesendet:** Wird der Aufruf nicht gesendet (Sperre, kein API-Objekt, Executor lehnt
+  ab), endet der Datensatz als FAILED `call_not_sent_<code>` und danach ESCALATED
+  `call_not_sent`. Das zählt nicht für den Schutzschalter. Seit C2-H gilt das auch für eine
+  Ablehnung des Executors nach dem dauerhaften EXECUTING. Der Datensatz bleibt nicht in
+  EXECUTING hängen.
+- **Schleifenprüfung zweimal (C2-H):**
+  - Vor dem Einlösen der Freigabe fragt die Engine die Schleifenansicht selbst, zusätzlich
+    zum Speicher. Bei unbekannter Ansicht bricht sie mit `loop_view_unknown` ab, bei einer
+    Sperre mit deren Grund.
+  - Dabei wird nichts eingelöst und nichts verbraucht.
+- **Nachprüfung** (`heal_verify`, auf dem Engine-Takt von 300 s):
+  - Ein Urteil gibt es frühestens nach `VERIFY_SETTLE_S` = 600 s und spätestens nach
+    `VERIFY_MAX_WAIT_S` = 3600 s.
+  - Eine Klärung zählt erst, wenn sie `VERIFY_CLEAR_HOLD_S` = 300 s gehalten hat. Bei später
+    Klärung kommen einmal 480 s dazu.
+  - Am Fensterende plant die Engine zwei Prüfungen, 60 s davor und 30 s danach.
+  - Endzustand und `apply_outcome` stehen in einem dauerhaften Schreiben.
+- **„Unbekannt“ ist nie Erfolg:**
+  - `cannot_tell` und `verify_overdue` enden in MANUAL_RECOVERY_REQUIRED.
+  - Ein unbekanntes `call_result` zählt als `inconclusive`.
+  - Ein Datensatz, den ein Neustart von HA unterbrochen hat, endet nur in MANUAL oder
+    ESCALATED und wird nie der Aktion gutgeschrieben.
+
+### 18.3 Routen und Rechte
+
+Basis: `/api/openwrt_router/enterprise/selfhealing/v1`. Für jede Route ist ein angemeldeter
+Nutzer Pflicht; ohne Anmeldung antwortet HA selbst mit 401.
+
+**Lesende Routen (GET):**
+
+| Route | Wer |
+|---|---|
+| `overview` | Admins. Andere Nutzer nur, solange ein Eintrag das Panel für alle öffnet, und dann nur Zahlen |
+| `actions`, `actions/{action_id}`, `settings`, `plans` | nur Admins |
+
+Was die lesenden Antworten melden:
+
+- `write_path_released` ist der Riegel allein.
+- `write_path` heißt eingebaut **und** freigegeben.
+- `viewer {admin, session}`.
+- Router-Namen nur für Admins. Werte, die wie Adressen, Hostnamen oder IDs aussehen, werden
+  verworfen.
+- `plans[]` hat die Blöcke `preflight` und `escalation`, die Liste `blockers` und **seit C2-H
+  `blocked_by`**. Das ist die Teilmenge, die eine Ausführung ohnehin stoppt:
+  `write_path_not_released`, `breaker_open`, `router_held`, `fleet_paused`, `in_maintenance`,
+  `cooling_down` und `max_attempts`.
+
+**Schreibende Routen (POST):** nur für Admins mit Login-Sitzung (`token_type` normal), ganz
+gleich, wie das Panel eingestellt ist.
+
+| Route | Body | Erfolg |
+|---|---|---|
+| `settings` | `router_id`, `mode` (`observe`/`approval`) | 200 |
+| `actions/{id}/preflight` | `{}` | 202 |
+| `actions/{id}/approve` | `binding_hash`, `preflight_fingerprint`, `acknowledged: ["saved_config_is_running"]` | 200 |
+| `actions/{id}/reject`, `…/cancel`, `…/escalate` | `{}` | 200 |
+| `holds/release` | genau eins von `{router_id}` oder `{fleet: true}` (Flottenhalt, C2-H) | 200 `hold_released` / `fleet_hold_released` |
+| `breakers/acknowledge` (C2-H) | `router_id`, `action_type`, `component` | 200 `breaker_acknowledged` |
+| `actions/{id}/release-stuck` (C2-H) | `{}` | 200 `stuck_released`: Datensatz → MANUAL_RECOVERY_REQUIRED, der Router bleibt gehalten |
+
+**Prüffolge jeder schreibenden Route:**
+
+1. 403 `write_path_not_released`, solange der Riegel zu ist. Das gilt für jeden Aufrufer und
+   kommt, bevor Body, Rechte oder Audit angefasst werden.
+2. 403 für Nicht-Admins.
+3. 403 `token_type_not_allowed`, zum Beispiel für ein Long-Lived-Token.
+4. 410, wenn das Modul aus ist.
+5. 503, wenn keine Engine läuft.
+6. Prüfung des Bodys:
+   - höchstens 4 KiB;
+   - nur bekannte Schlüssel;
+   - seit C2-H ist ein doppelter Schlüssel ein Fehler: 400 `duplicate_key`;
+   - Fehler geben 400 oder 413.
+
+**Antworten, wenn die Engine ablehnt:**
+
+| Status | Fall |
+|---|---|
+| 409 `refused` mit `details.reason` | z. B. `breaker_not_open`, `no_hold`, `no_fleet_hold`, `state_not_allowed`, `action_busy`, `loop_view_unknown` |
+| 404 | Datensatz oder Router unbekannt |
+| 429 `rate_limited`, `details.reason = preflight_rate_limited` | seit C2-H: höchstens eine Vorabprüfung je Router in 30 s (Guard-Aktion `self_healing.preflight`) |
+
+**Rechte in der Engine:**
+
+- Jeder Engine-Einstieg prüft den Riegel, den Schreibweg, die Admin-Sitzung mit `token_type`
+  und den geladenen Router selbst.
+- Admin-Schritte laufen über die Guard-Aktion `self_healing.decide` (MUTATING, nur
+  Admin-Nutzer).
+- Die Freigabe läuft über `self_healing.service.restart` (CRITICAL, Prüfsumme =
+  `binding_hash`).
+- Es gibt keinen Dienst, keine Entität und keinen Knopf, der schreibt.
+
+### 18.4 Der Auslieferungs-Riegel
+
+`heal_engine.WRITE_PATH_RELEASED: Final = False` ist eine Code-Konstante. Keine Option, keine
+Route und kein Speicherwert kann sie ändern. Das prüft ein AST-Test: Nur `heal_engine.py`
+weist sie zu.
+
+Solange sie aus ist, sperren:
+
+- jede schreibende Route (18.3, Schritt 1);
+- jeder Engine-Einstieg mit demselben Code;
+- das Gatter vor dem Aufruf;
+- seit C2-H der Executor selbst (`ExecutionRefused.NOT_RELEASED`).
+
+Lesen, Beobachten, Entitäten und Speicher bleiben unverändert. Der Tab zeigt dann keine
+Bedienelemente, sondern nur den Hinweis, dass Reparaturen noch nicht freigeschaltet sind.
+
+**Bedingung zum Öffnen:**
+
+- Eine Abnahme über das Panel an der echten Instanz. Die Schritte stehen im Plan unter
+  „Was fehlt bis zum Öffnen des Riegels“.
+- Danach die ausdrückliche Freigabe des Nutzers.
+
+**Was sich beim Öffnen im Code ändert:**
+
+- `WRITE_PATH_RELEASED: Final = True`.
+- Die Tests, die den ausgelieferten Standard festhalten, werden bewusst angepasst und im PR
+  begründet: `test_the_latch_is_off_by_default` und `…_nothing_assigns` (Quelltext
+  `= False`) sowie die Asserts auf `write_path_released is False` in den Tests für Diagnose,
+  lesende Routen und Fixtures.
+- Das Frontend liest den Riegel zur Laufzeit (`write_path_released`) und braucht keinen
+  Umbau.
+- `_PANEL_VERSION` bleibt, solange das Bundle gleich bleibt. Ausnahme: Wird die Fixture
+  `shFixture.json` (Mock „Riegel zu“) aus den echten Routen neu erzeugt, muss der Generator
+  den Riegel für sie ausdrücklich auf zu setzen. Sonst ändert sich das Bundle, und dann ist
+  ein neuer `_PANEL_VERSION` nötig.
+
+### 18.5 Vorabprüfungen
+
+`heal_preflight.py` (Abschnitt 7.1) prüft 13 Punkte. Die Fakten kommen nur aus dem Speicher,
+es gibt keinen zusätzlichen Router-Aufruf.
+
+Die erste Vorabprüfung gilt als `clear`, wenn allein `approval_valid`/`no_approval` sperrt; die
+Freigabe gibt es da noch nicht.
+
+**Neu in C2-H: DHCP-Pool.**
+
+- Der Fakt `dhcp_pools_active` ist die Zahl der eingerichteten, nicht ignorierten
+  IPv4-DHCP-Pools. Er kommt aus dem `uci get dhcp`, das der Poll ohnehin liest
+  (`coordinator.active_dhcp_pool_count`), und geht in den Fingerprint ein.
+- Die Prüfung `components_known` bewertet ihn nur für einen dnsmasq-Neustart:
+  - 0 Pools: FAIL `no_active_dhcp_pool`;
+  - unbekannt, zum Beispiel vor dem ersten erfolgreichen Lesen: UNKNOWN `dhcp_pool_unknown`.
+    Das sperrt ebenfalls.
+- Auch der Vorschlag entsteht nur bei mindestens einem sicher bekannten Pool.
+- Grenze: Ein Pool zählt, wenn er eingerichtet ist, ob dnsmasq gerade läuft oder nicht.
+  Genau das ist der Fall für einen Neustart. Ob dnsmasq an einem AP ohne eigenen Pool nur DNS
+  für Clients macht, wird nicht erkannt. Ein solcher Router bekommt keinen Vorschlag
+  (konservativ).
+
+Ein eingeschalteter Dienst ist Pflicht:
+
+- `enabled = false` sperrt mit `service_disabled_on_purpose`.
+- Unbekannt sperrt mit `service_enabled_unknown`.
+
+An echten Poll-Daten ist beides nicht geprüft.
+
+### 18.6 Hardware-Abnahme vom 2026-12-06
+
+**Belegt:**
+
+- Ein dnsmasq-Neustart an einem Access Point über **denselben ubus-Aufruf**, den der
+  Executor sendet. Rückgabe 0.
+- Stopp und Start lagen in derselben Sekunde (unter 1 s), danach lief der Dienst stabil.
+- Die Rechte kommen über den rpcd-Login (Fakt `session_access`, E2). `acl_granted=False` im
+  Katalog heißt „nicht durch die ACL-Datei der Integration erlaubt“. Eine ACL-Änderung ist
+  nicht nötig.
+
+**Nicht belegt:**
+
+- die Reaktion der Integration: Nachprüfung, Endzustand, Entitäten, Audit an der echten
+  Instanz;
+- ein Neustart am Gateway;
+- ein Durchlauf über das Panel: Vorabprüfung, Freigabe, Ausführung.
+
+**Folgen in C2-H:**
+
+- Schätzung 5 s → 2 s.
+- Neue DHCP-Pool-Prüfung.
+- Das Nachprüffenster bleibt. 600 s Settle decken bei jeder Pollrate (60, 120 oder 300 s)
+  mindestens zwei Polls ab, und 300 s Clear-Hold decken zwei Polls bei 60 s und 120 s ab.
+  Grenze: Im SSH-Fallback (300 s) deckt der Clear-Hold nur einen Poll ab. Das wird bei der
+  Abnahme beobachtet.
+
+### 18.7 Audit
+
+Alle Einträge haben das Modul `self_healing` mit dem Präfix `self_healing.`. Seit C2-H steht
+es in `core_models.MODULE_EVENT_PREFIXES` (K1-4). Drücke laufen unter `self_healing_manual.`
+(K1-7). Kein Eintrag enthält MAC, IP oder Hostname.
+
+- Jeder Zustandswechsel wird festgehalten (K1). EXECUTING steht im Sicherheitsring.
+- Eine abgelehnte Admin-Anfrage wird zu `self_healing.admin_step_refused`. Ausgenommen sind
+  410 und 503.
+- Neu in C2-H, jeweils Pflichttyp und nie dedupliziert:
+  - `self_healing.admin_step_done` mit `data.code` `hold_released`, `fleet_hold_released`,
+    `breaker_acknowledged` oder `stuck_released`;
+  - `self_healing.approval_consumed_unused` (Ergebnis failure, WARNING; der Zähler bleibt);
+  - `self_healing.approval_repeated` für ein wiederholtes `approve`.
+
+### 18.8 Grenzen und bewusst offen
+
+- **Kein Rollback.** Kommt dnsmasq nicht wieder, wird der Router gehalten. Den Handgriff macht
+  der Nutzer: gespeicherte Konfiguration prüfen, dann `/etc/init.d/dnsmasq restart` oder eine
+  Wiederherstellung über den Configuration Manager.
+- **Kein sicherer Testweg für einen Vorschlag.** Ohne echten Ausfall von dnsmasq entsteht kein
+  Kandidat. Es gibt keine Einspeisung eines Vorfalls im Produktivcode. Für die Abnahme siehe
+  den Plan.
+- **Gespeichertes APPROVAL bei geschlossenem Riegel** lässt sich nicht auf Observe
+  zurückstellen. Dafür wäre eine schreibende Route trotz Riegel nötig. Keine ausgelieferte
+  Installation hat diesen Zustand.
+- **Die zeitlich begrenzte Flottenpause** hat keinen Admin-Schritt. Sie endet von selbst über
+  die Sicherheitsuhr.
+- **Gateway, Reaktion der Integration und Panel-Durchlauf** sind nicht an echter Hardware
+  geprüft (18.6).
