@@ -153,6 +153,40 @@ _WAN_RATE_MIN_INTERVAL_S = 5.0
 _WAN_RATE_MAX_INTERVAL_S = 900.0
 
 
+def build_topology_snapshot(
+    clients: Any, *, wan_connected: bool, ts: int
+) -> dict[str, Any]:
+    """One stored snapshot for the panel's "Vorher / Nachher" comparison.
+
+    Holds the router's own WLAN clients under ``clients`` (id = MAC). The
+    panel compares them by MAC with the same set of the live state. Before
+    this, the list was stored as ``routers``, and the panel compared it with
+    the access points, so every client looked removed; the panel still reads
+    ``routers`` of snapshots taken before (memory only, gone after a restart).
+    Entries without a MAC cannot be compared and are left out.
+    """
+    entries: list[dict[str, str]] = []
+    for c in clients if isinstance(clients, list) else ():
+        if not isinstance(c, dict):
+            continue
+        mac = c.get("mac")
+        if not isinstance(mac, str) or not mac.strip():
+            continue
+        entries.append(
+            {
+                "id": mac,
+                "hostname": str(c.get("hostname") or ""),
+                "ip": str(c.get("ip") or ""),
+            }
+        )
+    return {
+        "ts": ts,
+        "clients": entries,
+        "client_count": len(entries),
+        "wan_connected": bool(wan_connected),
+    }
+
+
 def _as_counter(value: Any) -> int | None:
     """Return a byte counter as a non-negative int, else None.
 
@@ -1209,20 +1243,11 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             if self._snapshot_cycle_count >= TOPOLOGY_SNAPSHOT_INTERVAL_CYCLES:
                 self._snapshot_cycle_count = 0
                 self._topology_snapshots.append(
-                    {
-                        "ts": int(_time.time()),
-                        "routers": [
-                            {
-                                "id": c.get("mac", ""),
-                                "hostname": c.get("hostname", ""),
-                                "ip": c.get("ip", ""),
-                                "status": "online",
-                            }
-                            for c in data.clients
-                        ],
-                        "client_count": data.client_count,
-                        "wan_connected": data.wan_connected,
-                    }
+                    build_topology_snapshot(
+                        data.clients,
+                        wan_connected=data.wan_connected,
+                        ts=int(_time.time()),
+                    )
                 )
             data.topology_snapshots = list(self._topology_snapshots)
 
