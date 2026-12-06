@@ -608,6 +608,18 @@ def _explanation(verdict: hp.GateVerdict, inp: hp.DecisionInput) -> dict[str, An
     }
 
 
+def _stricter(engine: bool | None, source: bool | None) -> bool | None:
+    """A blocking flag from the engine and from the facts source.
+
+    ``True`` (blocks) from either side wins; otherwise the engine's value
+    stands, also when it is unknown. A source's ``False`` or ``None`` never
+    lifts what the engine holds (review of C2-C, P2-2).
+    """
+    if engine is True or source is True:
+        return True
+    return engine
+
+
 class PolicyDecider:
     """The policy of package D (``heal_policy``) as the engine's decider.
 
@@ -615,10 +627,11 @@ class PolicyDecider:
     and asks :func:`heal_policy.gate`, which decides itself; the proposal is
     built from the gate's own decision and is never executable. Facts the
     engine holds in memory are filled and win over a provider's, also when
-    the engine's value is unknown: role, identity confirmed, maintenance,
-    breaker state, concurrent repair, root or child, cause level, status
-    and confidence, source families, incident type, severity, failed
-    attempts in 24 h (loop state on the safety clock). Mode, hold, fleet
+    the engine's value is unknown: role, identity confirmed, root or child,
+    cause level, status and confidence, source families, incident type,
+    severity, failed attempts in 24 h (loop state on the safety clock).
+    Maintenance, breaker state and concurrent repair take the stricter of
+    both: a provider's ``True`` adds a block (:func:`_stricter`). Mode, hold, fleet
     pause and the module switch go to the gate. Everything else comes from
     the facts provider (:class:`HealFactsProvider`) or stays unknown.
 
@@ -706,13 +719,18 @@ class PolicyDecider:
             if context.in_maintenance is True
             else (False if context.maintenance_known else None)
         )
+        source = facts.context or hp.RiskContext()
         risk_context = replace(
-            facts.context or hp.RiskContext(),
+            source,
             role=context.role if context.role in hp.ROLES else None,
             identity_confirmed=identity,
-            in_maintenance=maintenance,
-            breaker_open=breaker_open,
-            concurrent_repair=context.concurrent_repair,
+            # the stricter of engine and source (review of C2-C, P2-2): a
+            # source can only add a block, never lift the engine's value
+            in_maintenance=_stricter(maintenance, source.in_maintenance),
+            breaker_open=_stricter(breaker_open, source.breaker_open),
+            concurrent_repair=_stricter(
+                context.concurrent_repair, source.concurrent_repair
+            ),
             # engine-owned (package K1): a provider cannot say "no findings"
             open_security_findings=context.open_security_findings,
         )

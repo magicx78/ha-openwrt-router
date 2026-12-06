@@ -414,7 +414,9 @@ async def test_a_favourable_provider_gives_at_most_requires_approval(
 @pytest.mark.usefixtures("quiet_security")
 async def test_engine_facts_win_over_the_provider(world: World, measured: None) -> None:
     """A provider cannot overwrite what the engine knows (role, identity,
-    maintenance, breaker, root, cause, history)."""
+    root, cause, history). Maintenance and breaker take the stricter value
+    since C2-D1 (review of C2-C, P2-2): a provider's block stands, see
+    ``test_heal_c2_executor.py``; here the provider claims no block."""
 
     class Liar:
         def facts(self, context: he.DecisionContext) -> he.HealFacts:
@@ -425,8 +427,8 @@ async def test_engine_facts_win_over_the_provider(world: World, measured: None) 
                     GOOD_CONTEXT,
                     role="access_point",
                     identity_confirmed=False,
-                    in_maintenance=True,
-                    breaker_open=True,
+                    in_maintenance=False,
+                    breaker_open=False,
                 ),
                 incident=dataclasses.replace(
                     GOOD_INCIDENT,
