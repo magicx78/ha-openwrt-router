@@ -1054,6 +1054,18 @@ def test_unknown_never_passes_a_critical_check() -> None:
                 r = hp.run_preflight(g, action, params, approval=rec)
                 after = r.check(c.check)
                 assert after.status in (CS.UNKNOWN, CS.FAIL), (action, c.check, name)
+                if (
+                    c.check == "config_captured"
+                    and name == "service_config_unapplied"
+                    and action in hp.CONFIG_UNKNOWN_CONFIRMABLE
+                    and f.run_path.value == "approval"
+                ):
+                    # E3 (plan C2, decided 2026-12-06): on the approval path
+                    # the admin confirms an unknown drift in the dialog; it
+                    # stays critical everywhere else (test_heal_c2_executor)
+                    assert after.status is CS.UNKNOWN and not after.critical
+                    tried += 1
+                    continue
                 assert after.blocks and r.verdict is hp.Verdict.BLOCKED
                 tried += 1
     assert tried > 60
@@ -2804,9 +2816,10 @@ def test_review_9_not_applicable_is_never_stored_as_a_pass() -> None:
 def test_review_10_a_service_restart_needs_the_saved_config_running(
     value: Any, status: CS, reason: str
 ) -> None:
-    c = run("service.restart", DNSMASQ, service_config_unapplied=value).check(
-        "config_captured"
-    )
+    # strict off the approval path (E3, plan C2: test_heal_c2_executor)
+    c = run(
+        "service.restart", DNSMASQ, service_config_unapplied=value, run_path="auto"
+    ).check("config_captured")
     assert (c.status, c.reason, c.critical) == (status, reason, True)
     assert c.blocks is (status is not CS.PASS)
 
@@ -2815,10 +2828,16 @@ def test_review_10_the_collector_reports_the_drift_unknown() -> None:
     f = hp.facts_from_sources(hp.FactSources(store=_mini_store()), R1, wall_now=T0)
     assert f.service_config_unapplied.value is None
     assert f.service_config_unapplied.reason == "config_drift_not_tracked"
+    g = _with(f, "service_config_unapplied")
     r = hp.run_preflight(
-        _with(f, "service_config_unapplied"), "service.restart", DNSMASQ
+        dataclasses.replace(g, run_path=k("auto")), "service.restart", DNSMASQ
     )
     assert "config_captured" in r.blocking
+    # E3 (plan C2): on the approval path the admin confirms it
+    r = hp.run_preflight(
+        dataclasses.replace(g, run_path=k("approval")), "service.restart", DNSMASQ
+    )
+    assert "config_captured" not in r.blocking
 
 
 def test_review_11_fleet_wide_security_incidents_count() -> None:

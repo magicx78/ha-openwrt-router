@@ -153,6 +153,9 @@ CONFIG_CHANGING: Final = frozenset({"config.restore"})
 # configuration (it is also blocked by ``no_recovery_mechanism`` in catalog
 # v1; this keeps the preflight strict on its own).
 CONFIG_APPLYING: Final = frozenset({"service.restart", "router.reboot"})
+# E3 (plan C2): of those, the actions whose UNKNOWN drift an admin may
+# confirm on the approval path (a reboot stays strict)
+CONFIG_UNKNOWN_CONFIRMABLE: Final = frozenset({"service.restart"})
 
 # The one state a record is in when its execution starts (APPROVED ->
 # EXECUTING): an approval counts only on a record in that state.
@@ -385,6 +388,10 @@ class PreflightFacts:
     # rights
     login_is_root: Fact = field(default_factory=_nc)
     acl_blocked: Fact = field(default_factory=_nc)
+    # rpcd's answer to ``session access`` for the action's router method
+    # (package C2-D1): asked by the engine right before a preflight of a
+    # write, never in the poll; not collected from memory (unknown)
+    session_access: Fact = field(default_factory=_nc)
     # concurrency (self-healing store, core lock)
     lock_holder: Fact = field(default_factory=_nc)
     router_repairs: Fact = field(default_factory=_nc)
@@ -488,6 +495,7 @@ _SHAPES: Final[Mapping[str, str]] = MappingProxyType(
         "capabilities": "pairs",
         "login_is_root": _BOOL,
         "acl_blocked": _CODES,
+        "session_access": _BOOL,
         "lock_holder": _CODE,
         "router_repairs": _COUNT,
         "fleet_repairs": _COUNT,
@@ -550,6 +558,9 @@ VOLATILE_FACTS: Final = frozenset(
         "incident_confidence",
         "incident_families",
         "incident_fresh",
+        # a live answer of rpcd, asked again for the last preflight: a
+        # timeout there blocks the check, it is not another state
+        "session_access",
     }
 )
 FINGERPRINT_FACTS: Final = tuple(n for n in _SHAPES if n not in VOLATILE_FACTS)
@@ -959,9 +970,16 @@ def _c_permissions_present(ctx: _Ctx) -> CheckResult:
     root = f.login_is_root.value
     if not e.acl_granted:
         # the integration's ACL file does not grant it: only a root login
-        # (rpcd's default root ACL, assumed, never verified here) has it
-        if root is False:
+        # (rpcd's default root ACL) has it. rpcd's own ``session access``
+        # answer for this session verifies it (package C2-D1, E2 = A).
+        t.use("session_access")
+        access = f.session_access.value
+        if access is False:
+            t.fail("session_access_denied")
+        elif root is False:
             t.fail("acl_does_not_grant")
+        elif root is True and access is True:
+            pass
         elif root is True:
             t.unk("root_rights_not_verified")
         else:
@@ -1264,7 +1282,18 @@ def _c_config_captured(ctx: _Ctx) -> CheckResult:
             t.fail("saved_config_not_running")
         elif drift is None:
             t.unk(f.service_config_unapplied.reason or "config_drift_unknown")
-        return t.result(cid, True, "saved_config_is_running")
+        # E3 (plan C2): on the approval path an UNKNOWN drift of a service
+        # restart is not critical - the admin confirms it in the dialog, a
+        # backup is taken first when the option is on. A known drift, a
+        # reboot and every other path (Auto-Heal, Observe) stay critical.
+        critical = not (
+            drift is None
+            and e.action_type in CONFIG_UNKNOWN_CONFIRMABLE
+            and f.run_path.value == "approval"
+        )
+        if not critical:
+            t.use("run_path")
+        return t.result(cid, critical, "saved_config_is_running")
     if e is not None and e.action_type not in CONFIG_CHANGING:
         return _na(cid, "action_changes_no_config")
     t = _Tally()

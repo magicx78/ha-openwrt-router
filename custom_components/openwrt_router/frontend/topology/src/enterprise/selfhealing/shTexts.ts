@@ -193,6 +193,13 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   facts_failed: 'Die Fakten für die Vorabprüfung waren nicht zu sammeln: die Vorabprüfung ist unbekannt.',
   // ── a fact whose source could not be read (heal_engine, heal_preflight) ──
   source_error: 'Die Quelle war nicht lesbar: der Wert ist unbekannt.',
+  // ── execution path, switched off in this release (heal_engine C2-D1) ──
+  session_access_unknown: 'Die Rechte der Router-Sitzung waren nicht zu prüfen: der Wert ist unbekannt.',
+  candidate_of_record: 'Aus dem beobachteten Vorfall wurde ein eigener Reparatur-Kandidat.',
+  superseded_by_candidate: 'Abgelöst durch einen eigenen Reparatur-Kandidaten.',
+  preflight_requested: 'Vorabprüfung vom Admin angefordert.',
+  intent_written: 'Die Absicht ist dauerhaft gespeichert: der Router-Aufruf folgt.',
+  not_durable: 'Die Absicht war nicht dauerhaft zu speichern: kein Router-Aufruf.',
 };
 
 /** The 17 states of a record (heal_model.ActionState). */

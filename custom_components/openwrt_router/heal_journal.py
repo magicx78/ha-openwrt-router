@@ -145,6 +145,7 @@ AUDIT_DATA_KEYS: Final = (
     "action_type",
     "actor",
     "at",
+    "call_result",
     "delayed",
     "from_state",
     "incident_id",
@@ -291,10 +292,17 @@ def _facts(
     """Codes of one transition. The record's decision and risk belong to its
     newest entry only: an earlier step had another (or none)."""
     decision = action.decision
+    call = action.execution.call_result
     return {
         "action_id": action.action_id,
         "action_type": action.action_type,
         "actor": entry.actor.value,
+        # the router call's result on the step that left EXECUTING (C2-D1)
+        "call_result": (
+            call.value
+            if call is not None and entry.from_state is ActionState.EXECUTING
+            else None
+        ),
         "from_state": None if entry.from_state is None else entry.from_state.value,
         "incident_id": _token(action.incident_id),
         "incident_type": incident_type_code(action.incident_type),
@@ -512,6 +520,9 @@ class HealJournal:
             except Exception:  # noqa: BLE001 - unknown device
                 device_id = None
         payload = _facts(action, entry, latest)
+        # the event's keys stay as they are (EVENT_PAYLOAD_KEYS); the call
+        # result is in the audit entry only
+        payload.pop("call_result", None)
         payload.update(
             state=state,
             router_id=action.router_id,

@@ -634,18 +634,21 @@ async def test_session_access_bad_arguments_raise_before_network(
 # ---------------------------------------------------------------------------
 
 
-def test_no_production_caller_yet() -> None:
-    """C2-A only adds the path; only the C2-D1 executor may call it later."""
+def test_only_the_c2_d1_callers_use_the_typed_path() -> None:
+    """C2-A added the path; since C2-D1 only the executor restarts and only
+    the engine asks ``session access`` (the preflight's right check)."""
+    allowed = {
+        "restart_service_typed": {"heal_executor.py"},
+        "_service_call_typed": set(),
+        "async_session_access": {"heal_engine.py"},
+    }
     for path in PACKAGE.glob("*.py"):
         if path.name == "api.py":
             continue
         text = path.read_text(encoding="utf-8")
-        for name in (
-            "restart_service_typed",
-            "_service_call_typed",
-            "async_session_access",
-        ):
-            assert name not in text, f"{path.name} uses {name}"
+        for name, files in allowed.items():
+            if path.name not in files:
+                assert name not in text, f"{path.name} uses {name}"
 
 
 # ---------------------------------------------------------------------------
