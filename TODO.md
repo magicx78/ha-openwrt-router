@@ -6,6 +6,28 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel)
+
+- [ ] **Nach dem Update auf 1.59.2 an der echten Instanz prüfen** (Checkliste im Release-PR):
+  Uplinks, keine doppelten Kanten in der Verkabelung, leere Buchsen dunkel, AP-Uptime,
+  Geräte-Tab ohne Platzhalter-Signal, Self-Healing überall „Beobachten“, Schreib-Routen 403.
+- [ ] **Hardware-Abnahme des Self-Healing-Schreibwegs** (dnsmasq-Neustart mit Freigabe), erst
+  danach und nur mit Freigabe des Nutzers `WRITE_PATH_RELEASED` öffnen.
+- [ ] **Self-Healing-Tab (C2-G):** veraltete Texte; lesende Antworten melden `write_path: true`,
+  `plans` nennt den Riegel nicht als Sperrgrund.
+- [ ] **Configuration Manager: Restore-Dialog löst beim Öffnen einen Serverlauf aus** (sollte
+  erst auf Knopfdruck laufen).
+- [ ] **Configuration Manager: Zeitplan „Täglich ab 03:30“** gegen die tatsächlichen Läufe
+  prüfen.
+- [ ] **Panel fragt den Snapshot mehrfach ab** (in der Browser-Prüfung dreifach beim Laden; an
+  der Instanz nicht nachgestellt: eine Abfrage beim Laden, eine beim Wiederbetreten, dann
+  alle 30 s).
+- [ ] **Security Center: Router-Namen** brauchen im Backend ein Feld `router_name` (wie
+  `tm_state.py`); rohe Indizien siehe 1.58.2.
+- [ ] **Topologie: zwei nur per Mesh angebundene Router, die sich gegenseitig sehen** – einer
+  bekommt keinen Eltern-Router. Panel arbeitet in Kreisfällen global nach Rang, das Backend
+  pro Router (P3 aus dem Review von #136).
+
 ### Offen aus 1.59.1 (Router-Karte #130, Self-Healing C2-F #129)
 
 - [ ] **Nach dem Update auf 1.59.1 an der echten Instanz prüfen** (Checkliste im Release-PR):
