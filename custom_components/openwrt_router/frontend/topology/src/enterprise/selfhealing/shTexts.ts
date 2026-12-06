@@ -4,8 +4,9 @@
  * REASON_TEXT is the ONE table for every reason code the routes of
  * heal_views.py can return (decision rules, risk reasons, score lines, gate
  * reasons, blockers of the plan, history reasons, hold and pause reasons,
- * recovery statements). The policy part is a copy of
- * heal_policy.REASON_TEXT_DE (shLogic.test.mjs compares both, key by key).
+ * recovery statements, why a plan's preflight is unknown). The policy part
+ * is a copy of heal_policy.REASON_TEXT_DE (shLogic.test.mjs compares both,
+ * key by key).
  * A code that is not in the table is shown as the raw code, never hidden
  * (shLogic.reasonText).
  *
@@ -187,6 +188,11 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   manual_recovery: 'Kein Rollback: Wiederherstellung von Hand.',
   // ── risk without an assessment (heal_engine ObserveOnlyDecider) ──
   not_assessed: 'Nicht bewertet: das Risiko gilt als das höchste.',
+  // ── why a plan's preflight is unknown (heal_engine PREFLIGHT_*) ──
+  no_facts_source: 'Keine Faktenquelle angebunden: die Vorabprüfung des Plans ist unbekannt.',
+  facts_failed: 'Die Fakten für die Vorabprüfung waren nicht zu sammeln: die Vorabprüfung ist unbekannt.',
+  // ── a fact whose source could not be read (heal_engine, heal_preflight) ──
+  source_error: 'Die Quelle war nicht lesbar: der Wert ist unbekannt.',
 };
 
 /** The 17 states of a record (heal_model.ActionState). */
