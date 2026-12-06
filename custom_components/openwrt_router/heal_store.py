@@ -8,7 +8,7 @@ unreadable, foreign or newer-major file is kept as ``.bak`` / HA's
 delayed save armed at most once, an explicit flush, and HA's own final
 write at shutdown. Developer document: ``docs/self-healing.md`` §5.
 
-Store ``openwrt_router.self_healing`` (version 1.1), data:
+Store ``openwrt_router.self_healing`` (version 1.3), data:
 
 * ``saved_at`` (wall time of the write) and ``write_seq`` (counts every
   payload; the write-before-act check reads it back);
@@ -17,7 +17,23 @@ Store ``openwrt_router.self_healing`` (version 1.1), data:
   no allowlist);
 * ``actions``: one record per remediation action (``RemediationAction``);
 * ``loop``: the loop-protection state (``heal_model.LoopState``);
-* ``maintenance``: interface and service maintenance windows.
+* ``maintenance``: interface and service maintenance windows;
+* ``extensions`` (minor 3, C2): the part ``verify`` of each record that has
+  one (``actions``: action id -> ``{"verify": ...}``) and the number of
+  terminal records ever evicted (``evicted_terminal``, K1-5).
+
+**Minor 3 and downgrade.** A record on disk carries only the fields of
+minor 2; whatever minor 3 adds to a record lives in ``extensions``. Release
+1.58.x (minor 2) refuses a record with an unknown key but reads only the
+top-level sections it knows, so after a downgrade it loads every record
+(without its ``verify`` part) and no record counts as damaged; Home
+Assistant's ``Store`` hands a newer minor to the migrate function, which
+keeps the data. When that release writes, the section is gone: back on
+this release the records load with an empty ``verify`` (unknown before
+snapshot, never credited) and an eviction count of 0. A damaged section or
+entry never drops a record: the record loads without its ``verify`` part,
+counts as a damaged part and holds its router (the fleet, if the section
+itself is unreadable); an unreadable eviction count counts as "evicted".
 
 **Write before act.** :meth:`SelfHealingStore.async_apply_durable` writes
 the new state and reads the file back before it reports success; only then
@@ -32,6 +48,11 @@ the in-flight record, so no later write can put the old state back. After
 :meth:`async_close` no durable step reports success. The durable step into
 EXECUTING also enforces the loop guards (hold, open breaker, cooldown,
 attempts in 24 h) and books the attempt in the same write.
+:meth:`SelfHealingStore.async_apply_durable_end` writes an end state
+together with its outcome (``heal_escalation.apply_outcome``: attempts,
+breakers, fleet pause) and stamps ``verify.outcome_at`` in the same write
+(I-2), so no read-back shows the end without its outcome. Nothing in this
+release calls it (package C2-D2 does).
 
 **Restart.** At load every record goes through
 ``heal_model.apply_restart_recovery``: in-flight actions become "unknown,
@@ -97,6 +118,7 @@ from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.json import prepare_save_json
 
 from . import core_store
+from . import heal_escalation as he
 from .const import DOMAIN
 from .core_models import ROUTER_ID_PREFIX, is_valid_id
 from .heal_model import (
@@ -113,6 +135,7 @@ from .heal_model import (
     ActionState,
     Actor,
     AttemptRecord,
+    BreakerRecord,
     BreakerState,
     ExternalWrite,
     FleetPause,
@@ -130,6 +153,7 @@ from .heal_model import (
     RiskClass,
     RollbackStatus,
     RouterHold,
+    VerifyState,
     apply_restart_recovery,
     hold_reason_for,
     transition,
@@ -141,7 +165,14 @@ HEAL_STORE_KEY: Final = f"{DOMAIN}.self_healing"
 HEAL_STORE_VERSION: Final = 1
 # minor 2 (review of PR #77): attempt records carry ``recent`` (additive;
 # records of minor 1 load with their attempts at ``last_at``)
-HEAL_STORE_MINOR_VERSION: Final = 2
+# minor 3 (C2-B): section ``extensions`` (the part ``verify`` per record, the
+# eviction count); records of minor 1 and 2 load with an empty ``verify``
+HEAL_STORE_MINOR_VERSION: Final = 3
+EXTENSIONS_KEY: Final = "extensions"
+# record fields stored in ``extensions`` instead of the record (minor 3)
+_EXT_FIELDS: Final = ("verify",)
+# an eviction count above this is not believed (unreadable: "evicted")
+_EVICTED_MAX: Final = 1_000_000_000
 
 STORE_MAX_BYTES: Final = 1_000_000
 # A file larger than this is never parsed (a hand-edited huge file would be
@@ -238,8 +269,11 @@ class NotAdminError(HealStoreError):
 
 
 def _migrate(old_major: int, old_minor: int, data: Any) -> dict[str, Any]:
-    """Version 1.x: additive minors. A newer or foreign major raises, so the
-    loader keeps a ``.bak`` copy and the module starts empty."""
+    """Version 1.x: additive minors, the data is kept as it is (1.2 -> 1.3
+    adds the section ``extensions``; a file without it loads with empty
+    ``verify`` parts). A newer minor (downgrade) is kept too: its unknown
+    sections are ignored. A newer or foreign major raises, so the loader
+    keeps a ``.bak`` copy and the module starts empty."""
     if old_major != HEAL_STORE_VERSION or not isinstance(data, dict):
         raise NotImplementedError(f"self-healing store version {old_major} unknown")
     return dict(data)
@@ -288,9 +322,42 @@ def _shows_in_flight(item: Any) -> bool:
     return False
 
 
+def _split(action: RemediationAction) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """The record as stored: its minor 2 fields, and its extension (None
+    when every extension field is empty, then nothing is written)."""
+    data = action.to_dict()
+    ext = {name: data.pop(name) for name in _EXT_FIELDS if name in data}
+    return data, (ext or None)
+
+
+_EMPTY_EXT_BYTES: Final = store_bytes({EXTENSIONS_KEY: {"actions": {}}})
+
+
+def _stored_extension(stored: Mapping[str, Any], action_id: str) -> Any:
+    """The extension entry of ``action_id`` in a read-back payload (None:
+    none; a damaged section never matches an expected entry)."""
+    section = stored.get(EXTENSIONS_KEY)
+    entries = section.get("actions") if isinstance(section, dict) else None
+    if not isinstance(entries, dict):
+        return _DAMAGED
+    return entries.get(action_id)
+
+
+_DAMAGED: Final = object()
+
+
 def _record_bytes(action: RemediationAction) -> int:
-    """Bytes one record adds to the file (at its nesting depth)."""
-    return store_bytes({"actions": [action.to_dict()]}) - _EMPTY_ACTIONS_BYTES
+    """Bytes one record adds to the file (at its nesting depth), with its
+    extension and that entry's separator."""
+    data, ext = _split(action)
+    size = store_bytes({"actions": [data]}) - _EMPTY_ACTIONS_BYTES
+    if ext is not None:
+        size += (
+            store_bytes({EXTENSIONS_KEY: {"actions": {action.action_id: ext}}})
+            - _EMPTY_EXT_BYTES
+            + _SEPARATOR_BYTES
+        )
+    return size
 
 
 def _file_size(path: Any) -> int | None:
@@ -353,6 +420,32 @@ class AddResult:
     created: bool  # False: an existing action was returned (deduplicated)
     # "idempotency", "action", "incident" or "component"
     dedupe: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _LoopPatch:
+    """What a durable step changes in the loop state: attempt and breaker
+    records by key, and the fleet pause (None: unchanged). Applied to memory
+    only after the write is read back; every payload built while the step
+    is in flight carries it."""
+
+    attempts: dict[LoopKey, AttemptRecord] = field(default_factory=dict)
+    breakers: dict[LoopKey, BreakerRecord] = field(default_factory=dict)
+    fleet: FleetPause | None = None
+
+    def apply(self, loop: LoopState) -> None:
+        loop.attempts.update(self.attempts)
+        loop.breakers.update(self.breakers)
+        if self.fleet is not None:
+            loop.fleet = self.fleet
+
+
+def _changed(
+    old: Mapping[LoopKey, Any], new: Mapping[LoopKey, Any]
+) -> dict[LoopKey, Any]:
+    """Entries of ``new`` that differ from ``old`` (an outcome never drops a
+    key, so the change is the patch)."""
+    return {key: rec for key, rec in new.items() if old.get(key) != rec}
 
 
 def _copy_loop(loop: LoopState) -> LoopState:
@@ -471,9 +564,7 @@ class SelfHealingStore:
         self._busy: set[str] = set()
         # (record, evicted ids, attempts) of the durable step in flight: every
         # payload built meanwhile carries it (no write puts the old state back)
-        self._inflight: (
-            tuple[RemediationAction, list[str], dict[LoopKey, AttemptRecord]] | None
-        ) = None
+        self._inflight: tuple[RemediationAction, list[str], _LoopPatch] | None = None
         # action id -> (record, its bytes in the file): the size estimate
         self._sizes: dict[str, tuple[RemediationAction, int]] = {}
 
@@ -653,6 +744,7 @@ class SelfHealingStore:
                 damaged(item)
                 continue
             self.actions[action.action_id] = action
+        self._restore_extensions(data, damaged)
         try:
             self.loop = LoopState.from_dict(data.get("loop", {}))
         except HealModelError:
@@ -668,6 +760,54 @@ class SelfHealingStore:
                 damaged(item)
         self._last_good = dict(data)
         return bad, timed, no_end
+
+    def _restore_extensions(
+        self, data: Mapping[str, Any], damaged: Callable[[Any], None]
+    ) -> None:
+        """The section ``extensions`` (minor 3) onto the loaded records.
+
+        Absent (a file of minor 1 or 2, or written by an older release):
+        nothing to do. Unreadable: a damaged part (the fleet is held, as for
+        a damaged loop section), every record keeps loading without its
+        ``verify`` part. A damaged entry: its record loads without it, counts
+        as damaged and holds its router. An entry of a record that is not
+        there is dropped. An unreadable eviction count counts as "evicted"
+        (the 30-day counters then say unknown, K1-5).
+        """
+        raw = data.get(EXTENSIONS_KEY)
+        if raw is None:
+            return
+        entries = raw.get("actions") if isinstance(raw, Mapping) else None
+        if not isinstance(entries, Mapping):
+            damaged(None)
+            self.counters["evicted_terminal"] = max(
+                self.counters["evicted_terminal"], 1
+            )
+            return
+        count = raw.get("evicted_terminal")
+        if (
+            isinstance(count, int)
+            and not isinstance(count, bool)
+            and 0 <= count <= _EVICTED_MAX
+        ):
+            self.counters["evicted_terminal"] = max(
+                self.counters["evicted_terminal"], count
+            )
+        else:
+            self.counters["evicted_terminal"] = max(
+                self.counters["evicted_terminal"], 1
+            )
+        for action_id, entry in entries.items():
+            action = self.actions.get(action_id) if isinstance(action_id, str) else None
+            if action is None:
+                continue
+            try:
+                if not isinstance(entry, Mapping) or set(entry) - set(_EXT_FIELDS):
+                    raise HealModelError("invalid extension")
+                verify = VerifyState.from_dict(entry.get("verify", {}))
+                self.actions[action_id] = replace(action, verify=verify)
+            except HealModelError:
+                damaged(action.to_dict())
 
     def _recover(self, wall: float, result: LoadResult) -> None:
         """The restart rule for every record (actor ``recovery``); the holds
@@ -948,11 +1088,68 @@ class SelfHealingStore:
         breaker, fleet pause, cooldown, attempts in 24 h) and the attempt is
         booked in the same write (``execution.attempt_no``).
         """
+        return await self._async_durable(
+            action_id,
+            to_state,
+            actor=actor,
+            ts=ts,
+            reason=reason,
+            changes=changes,
+            end=False,
+        )
+
+    async def async_apply_durable_end(
+        self,
+        action_id: str,
+        to_state: ActionState | str,
+        *,
+        actor: Actor | str,
+        ts: float,
+        reason: str,
+        changes: Mapping[str, Any] | None = None,
+    ) -> DurableResult:
+        """Write an end state and its outcome in one durable write (I-2).
+
+        Like :meth:`async_apply_durable` (written and read back before
+        ``ok``; nothing changes in memory otherwise), for a transition into
+        a terminal state only (else ``not_terminal``, nothing written). In
+        the same write: ``heal_escalation.apply_outcome`` of the ended record
+        (attempts, breakers, fleet pause; nothing for a record that never
+        executed or a read-only action), its terminal stamp, the hold its
+        end places, and ``verify.outcome_at`` = the safety time of the write,
+        so a record read back in an end state always carries its outcome.
+        Nothing in this release calls it.
+        """
+        return await self._async_durable(
+            action_id,
+            to_state,
+            actor=actor,
+            ts=ts,
+            reason=reason,
+            changes=changes,
+            end=True,
+        )
+
+    async def _async_durable(
+        self,
+        action_id: str,
+        to_state: ActionState | str,
+        *,
+        actor: Actor | str,
+        ts: float,
+        reason: str,
+        changes: Mapping[str, Any] | None,
+        end: bool,
+    ) -> DurableResult:
+        """The durable step of :meth:`async_apply_durable` (``end`` False)
+        and :meth:`async_apply_durable_end` (``end`` True)."""
         async with self._durable_lock:
             current = self._current(action_id)
             new = transition(
                 current, to_state, actor=actor, ts=ts, reason=reason, changes=changes
             )
+            if end and new.state not in TERMINAL_STATES:
+                return DurableResult(False, current, "not_terminal")
             if self._store is None:
                 return DurableResult(False, current, "not_loaded")
             if self.closed:
@@ -963,15 +1160,46 @@ class SelfHealingStore:
             if self._held(current, new.state):
                 return DurableResult(False, current, "router_held")
             loop = _copy_loop(self.loop)
-            attempts: dict[LoopKey, AttemptRecord] = {}
-            if new.state is ActionState.EXECUTING:
+            patch = _LoopPatch()
+            if end:
+                base = (changes or {}).get("verify", current.verify)
+                if not isinstance(base, VerifyState):
+                    base = VerifyState.from_dict(base)
+                new = transition(
+                    current,
+                    to_state,
+                    actor=actor,
+                    ts=ts,
+                    reason=reason,
+                    changes={
+                        **(changes or {}),
+                        "verify": replace(base, outcome_at=safe),
+                    },
+                )
+                others = [a for a in self.actions.values() if a.action_id != action_id]
+                update = he.apply_outcome(
+                    new,
+                    actions=others,
+                    loop=loop,
+                    limits=self.settings.limits,
+                    safe_now=safe,
+                )
+                if update is not None:
+                    patch = _LoopPatch(
+                        attempts=_changed(loop.attempts, update.attempts),
+                        breakers=_changed(loop.breakers, update.breakers),
+                        fleet=None if update.fleet == loop.fleet else update.fleet,
+                    )
+                    patch.apply(loop)
+            elif new.state is ActionState.EXECUTING:
                 if safe > TIME_MAX - CLOCK_HEADROOM_S:
                     return DurableResult(False, current, "clock_invalid")
                 refused = self._attempt_refusal(new, safe)
                 if refused is not None:
                     return DurableResult(False, current, refused)
                 attempts, attempt_no = self._next_attempts(new, safe)
-                loop.attempts.update(attempts)
+                patch = _LoopPatch(attempts=attempts)
+                patch.apply(loop)
                 new = transition(
                     current,
                     to_state,
@@ -989,7 +1217,7 @@ class SelfHealingStore:
             actions[action_id] = new
             seq = self._seq + 1
             self._seq = seq  # reserved: a payload built meanwhile counts on
-            payload, evicted, over = self._fit(actions, loop, seq)
+            payload, evicted, over = self._fit(actions, loop, seq, keep=action_id)
             if over:
                 self.counters["durable_failed"] += 1
                 return DurableResult(False, current, "over_size")
@@ -999,7 +1227,7 @@ class SelfHealingStore:
                 self.loop.locks[new.router_id] = loop.locks[new.router_id]
                 reserved = True
             self._busy.add(action_id)
-            self._inflight = (new, evicted, attempts)
+            self._inflight = (new, evicted, patch)
             try:
                 reason_failed = await self._async_write_and_verify(payload, new, seq)
             finally:
@@ -1015,7 +1243,7 @@ class SelfHealingStore:
             for gone in evicted:
                 self._forget(gone)
             self.counters["evicted_terminal"] += len(evicted)
-            self.loop.attempts.update(attempts)
+            patch.apply(self.loop)
             _book(self.loop, current, new, safe)
             self._last_good = payload
             self.counters["durable_writes"] += 1
@@ -1118,7 +1346,9 @@ class SelfHealingStore:
                 "Self-healing store: read-back failed (%s)", type(err).__name__
             )
             return "not_durable"
-        expected = json.loads(json.dumps(new.to_dict()))
+        core, ext = _split(new)
+        expected = json.loads(json.dumps(core))
+        expected_ext = None if ext is None else json.loads(json.dumps(ext))
         stored_seq = stored.get("write_seq") if isinstance(stored, dict) else None
         if not (
             isinstance(stored, dict)
@@ -1130,6 +1360,7 @@ class SelfHealingStore:
                 for rec in stored.get("actions") or []
                 if isinstance(rec, dict) and rec.get("action_id") == new.action_id
             )
+            and _stored_extension(stored, new.action_id) == expected_ext
         ):
             _LOGGER.warning(
                 "Self-healing store: the durable write is not on disk; the "
@@ -1157,19 +1388,35 @@ class SelfHealingStore:
         actions: Mapping[str, RemediationAction],
         loop: LoopState,
         seq: int,
+        evicted_now: int = 0,
     ) -> dict[str, Any]:
+        """The file's data; ``evicted_now``: evictions of this write not yet
+        in the counter."""
+        records: list[dict[str, Any]] = []
+        extensions: dict[str, Any] = {}
+        for action in sorted(
+            actions.values(), key=lambda a: (a.created_at, a.action_id)
+        ):
+            core, ext = _split(action)
+            records.append(core)
+            if ext is not None:
+                extensions[action.action_id] = ext
+        evicted = self.counters["evicted_terminal"] + evicted_now
+        if self._inflight is not None:
+            # evictions of the durable step in flight (counted on success;
+            # an overcount on disk only means "evicted", the safe side)
+            evicted += len(self._inflight[1])
         return {
             "saved_at": round(self.clock(), 3),
             "write_seq": seq,
             "settings": self.settings.to_dict(),
-            "actions": [
-                a.to_dict()
-                for a in sorted(
-                    actions.values(), key=lambda a: (a.created_at, a.action_id)
-                )
-            ],
+            "actions": records,
             "loop": loop.to_dict(),
             "maintenance": [w.to_dict() for w in self.maintenance],
+            EXTENSIONS_KEY: {
+                "actions": extensions,
+                "evicted_terminal": min(evicted, _EVICTED_MAX),
+            },
         }
 
     def _size_of(self, action: RemediationAction) -> int:
@@ -1182,7 +1429,11 @@ class SelfHealingStore:
         return size
 
     def _fit(
-        self, actions: dict[str, RemediationAction], loop: LoopState, seq: int
+        self,
+        actions: dict[str, RemediationAction],
+        loop: LoopState,
+        seq: int,
+        keep: str | None = None,
     ) -> tuple[dict[str, Any], list[str], bool]:
         """The payload of ``actions`` (a copy) and ``loop``, kept under
         ``max_bytes`` by dropping terminal records of ``actions`` oldest
@@ -1192,7 +1443,8 @@ class SelfHealingStore:
         each record is measured at its depth in the file, with room for its
         separator); only the part outside the records is serialised. If the
         non-terminal records alone are over the limit nothing is dropped,
-        because dropping could not bring the file under it.
+        because dropping could not bring the file under it. ``keep`` (the
+        record of a durable step about to be written) is never dropped.
         """
         base = store_bytes(self._payload_of({}, loop, seq)) + _SAVED_AT_SLACK
         sizes = {aid: self._size_of(a) for aid, a in actions.items()}
@@ -1200,6 +1452,12 @@ class SelfHealingStore:
         evicted: list[str] = []
         if total > self.max_bytes:
             held = self._held_ids(loop)
+            if self._inflight is not None:
+                # the record of the durable step in flight: an end step's
+                # record is terminal, its hold is not in memory yet
+                held.add(self._inflight[0].action_id)
+            if keep is not None:
+                held.add(keep)
 
             def kept(action: RemediationAction) -> bool:
                 return not action.is_terminal or action.action_id in held
@@ -1220,7 +1478,11 @@ class SelfHealingStore:
         if len(self._sizes) > 2 * MAX_ACTIONS:
             self._sizes = {k: v for k, v in self._sizes.items() if k in self.actions}
         self.last_bytes = total
-        return self._payload_of(actions, loop, seq), evicted, total > self.max_bytes
+        return (
+            self._payload_of(actions, loop, seq, len(evicted)),
+            evicted,
+            total > self.max_bytes,
+        )
 
     @staticmethod
     def _held_ids(loop: LoopState) -> set[str]:
@@ -1258,17 +1520,17 @@ class SelfHealingStore:
 
     def _view(self) -> tuple[dict[str, RemediationAction], LoopState]:
         """Records and loop state to write now: memory, plus the durable step
-        in flight (its record, evictions and attempts; its lock is already
+        in flight (its record, evictions and loop patch; its lock is already
         reserved in memory)."""
         actions = dict(self.actions)
         if self._inflight is None:
             return actions, self.loop
-        new, evicted, attempts = self._inflight
+        new, evicted, patch = self._inflight
         for gone in evicted:
             actions.pop(gone, None)
         actions[new.action_id] = new
         loop = _copy_loop(self.loop)
-        loop.attempts.update(attempts)
+        patch.apply(loop)
         return actions, loop
 
     def payload(self) -> dict[str, Any]:
