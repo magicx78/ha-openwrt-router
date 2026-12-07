@@ -486,7 +486,7 @@ test('P3-d: a missing cause or blocker list is unknown, only an explicit null is
   assert.equal(L.parsePlans(F.plan_open.body)[0].blockersUnreadable, 0);
 });
 
-// ── After "Vorabprüfung starten" (1.59.7) ───────────────────────────────
+// ── After "Vorabprüfung starten" (after 1.59.7) ───────────────────────────────
 
 test('the tab follows a record in the preflight for at most two minutes', () => {
   assert.equal(L.followPreflight({ state: 'preflight', sinceMs: 1000, nowMs: 1000 }), true);

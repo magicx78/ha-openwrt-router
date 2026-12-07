@@ -1272,7 +1272,7 @@ export function followPreflight(a: { state: string | null; sinceMs: number | nul
 /**
  * The record ended because its first preflight blocked (cancelled,
  * ``preflight_blocked``): the checks that did not pass, as stored by the
- * server (from 1.59.7; older records keep none: ``checks`` empty). null:
+ * server (from the release after 1.59.7; older records keep none: ``checks`` empty). null:
  * not that case.
  */
 export function preflightBlockedView(
