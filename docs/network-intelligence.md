@@ -142,8 +142,10 @@ last data of the loaded routers:
 4. **LLDP again, from every placed router (after 1.59.4).** The LLDP walk starts again at
    every router placed so far (by depth, then name). A router reached that has no edge, or
    only an inferred or remembered one, hangs on the router that sees it: **an observed edge
-   always beats an inferred or remembered one, never the other way round**, and is never
-   moved again. Rules of this step:
+   replaces an inferred or remembered one only when it hangs the router deeper in its own
+   chain** (the walking router is the old parent or lies below it), never sideways into
+   another branch; an inferred edge never replaces an observed one, and an observed edge is
+   never moved again. Rules of this step:
    - **No edge without a proof of the direction.** The walking router sees the other one on
      a port that is not its own way up; for a router without any edge it is also enough that
      the other one sees the walking router on its own way up. Without a proof the router keeps
@@ -152,14 +154,23 @@ last data of the loaded routers:
    - **The nearer parent stays.** If a router's inferred parent lies below the walking router
      (a router in between passes LLDP on, so the walking router sees both), the inferred
      edge stays.
+   - **The nearest router on a port.** The walking router skips a router it sees on a port
+     where another LLDP neighbour also sees that router, unless that neighbour sees it on its
+     own way up: the neighbour may be nearer (it passes LLDP on). The nearer router places it
+     when its own turn comes; without a proof it stays without a place rather than one level
+     too high.
+   - **VLAN subinterfaces.** Ports compare by their base name: LLDP may name the way up
+     `eth0` while the FDB names it `eth0.1`.
    - Nothing goes below a router that sees it on its way up, a gateway never gets a parent and
      no edge closes a cycle. Without its own LLDP record of the parent, the child's port comes
      from its trunk map.
    - **A gap in the LLDP data moves no router up.** A remembered edge that came from LLDP
      (`by_lldp`) beats a fresh inferred edge that only names an ancestor of its old parent,
      for `TOPOLOGY_LLDP_GRACE` = 30 minutes after it was last seen (three LLDP refreshes; a
-     failed LLDP read leaves the list empty until the next refresh 10 minutes later). A fresh
-     inference into another branch wins at once; after the grace the inference wins.
+     failed LLDP read leaves the list empty until the next refresh 10 minutes later). The old
+     parent's chain counts after the remembered edges filled in, so the grace also holds when
+     the old parent itself has only a remembered edge in that poll. A fresh inference into
+     another branch wins at once; after the grace the inference wins.
 
 Steps 2-4 repeat with the new observed edges until step 4 adds none (a fixpoint; finite,
 since every round adds an observed edge and there is at most one per router).
@@ -178,6 +189,9 @@ that moves this way (*C*) changes its uplink once; the Time Machine records one
   not used for this tree yet; a router behind *A* without LLDP (for example *D* on *A*'s
   `lan2`) still hangs on the gateway by inference when the gateway's FDB shows it on the
   switch port.
+- A router without a place counts as a dependant of no router. For its real parent and every
+  router above, `behind` (and Self-Healing's `dependants`) is then **too low, not unknown**.
+  Only the router without a place itself has unknown dependants.
 - Inference needs the other router's address in the ARP table next to the FDB entry; a
   router whose MAC is in the FDB but not in ARP is not placed by inference (no lookup by the
   router's own MACs yet).

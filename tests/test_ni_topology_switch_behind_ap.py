@@ -142,6 +142,26 @@ def test_a_poll_without_ap_a_lldp_keeps_the_tree() -> None:
     assert _edges(tree) == case.EXPECTED
 
 
+def test_the_grace_holds_while_ap_a_itself_is_only_remembered() -> None:
+    """Review P3a (round 3): in the same poll ap-a's LLDP list is empty and
+    ap-a aged out of the gateway's FDB (only its remembered edge is left).
+    ap-c still stays on ap-a: the grace looks at ap-a's place after the
+    remembered edges filled in."""
+    links = case.router_links()
+    tree = _tree(links, None, T0)
+    quiet = _quiet(links)
+    trunk = dict(case.TRUNK[case.GW])
+    trunk.pop(case.HOST[case.AP_A])
+    quiet[case.GW] = dataclasses.replace(links[case.GW], trunk=trunk)
+    tree = _tree(quiet, tree.uplinks, T0 + 60)
+    assert tree.uplinks[case.AP_A].parent == case.GW
+    assert tree.uplinks[case.AP_A].remembered
+    for child in (case.AP_B, case.AP_C):
+        assert tree.uplinks[child].parent == case.AP_A
+        assert tree.uplinks[child].remembered
+    assert tree.behind(case.AP_A) == [case.AP_B, case.AP_C]
+
+
 def test_a_remembered_lldp_edge_yields_after_its_grace() -> None:
     """After ``TOPOLOGY_LLDP_GRACE`` without LLDP the fresh inference wins
     again (ap-c moved to the gateway for real); ap-b, with no fresh edge,
@@ -560,6 +580,47 @@ async def test_the_facts_route_shows_place_and_derived_facts(
     text = json.dumps(body)
     for secret in _secrets():
         assert secret not in text, secret
+
+
+@pytest.mark.usefixtures("quiet_security")
+@pytest.mark.parametrize(
+    "why", ["neighbour_blocks", "dhcp_pool_active", "own_address_unknown"]
+)
+async def test_the_facts_route_names_why_the_dns_dependants_are_unknown(
+    fleet: Fleet, facts_http: Any, why: str
+) -> None:
+    """Review P3d (round 3): ap-b's DNS dependants turn unknown with the
+    reason of ``heal_engine._dns_dependants``, shown by the route: a loaded
+    neighbour (ap-a) uses ap-b's address as DNS, ap-b serves a DHCP pool,
+    or ap-b's own address is not readable."""
+    from core_testkit import ADMIN_ID
+    from homeassistant.const import CONF_HOST
+
+    await _fleet_with_incident(fleet)
+    if why == "neighbour_blocks":
+        fleet.extra[ENTRY[case.AP_A]].wan_status = {
+            "diag_facts": {"dns_servers": [{"address": AP_ADDR}]}
+        }
+    elif why == "dhcp_pool_active":
+        fleet.coordinator._dhcp_pools = [{"section": "lan"}]
+    else:
+        entry = fleet.world.hass.config_entries.async_get_entry(E1)
+        entry.data = {**entry.data, CONF_HOST: "not-an-address"}
+    status, body = await facts_http.get(
+        FACTS_URL, user=ADMIN_ID, params={"router_id": R1}
+    )
+    assert status == 200, body
+    [row] = body["routers"]
+    facts = row["facts"]
+    assert facts["service_dependant_routers"] == {"value": "unknown", "reason": why}
+    assert facts["service_neighbours_unconfirmed"] == {
+        "value": "unknown",
+        "reason": why,
+    }
+    assert facts["service_dependant_clients"] == {
+        "value": "unknown",
+        "reason": "dependant_routers_unknown",
+    }
 
 
 @pytest.mark.usefixtures("quiet_security")

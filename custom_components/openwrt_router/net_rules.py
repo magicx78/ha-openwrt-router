@@ -4932,21 +4932,27 @@ def build_topology(
     4. The LLDP walk starts again at every router placed so far (by depth,
        then name): a router reached that has no edge, or only an inferred or
        remembered one, hangs on the router that sees it (observed). An
-       observed edge always beats an inferred or remembered one, never the
-       other way round; it is never moved again. Every edge of this step
+       observed edge replaces an inferred or remembered one only when it
+       hangs the router deeper in its own chain (the walking router is the
+       old parent or lies below it), never sideways into another branch;
+       an observed edge is never moved again. Every edge of this step
        needs a proof of the direction: the walking router sees the other
        one on a port that is not its own way up, or (only for a router
        without an edge) the other one sees it on its own way up; without a
        proof the router keeps its place or stays without one. An edge whose
        parent lies below the walking router stays (that parent is nearer;
-       LLDP passed on through it). Nothing goes below a router that sees it
-       on its way up or that it sees on a downstream port of its own; a
-       gateway never gets a parent and no edge closes a cycle. Without its
-       own LLDP record of the parent, the child's port comes from its trunk
-       map (as in step 2).
+       LLDP passed on through it). The walking router also skips a router
+       that another LLDP neighbour on the same port sees, unless that one
+       sees it on its own way up (it may be nearer). Nothing goes below a
+       router that sees it on its way up or that it sees on a downstream
+       port of its own; a gateway never gets a parent and no edge closes a
+       cycle. Ports compare by their base name (``eth0.1`` is ``eth0``).
+       Without its own LLDP record of the parent, the child's port comes
+       from its trunk map (as in step 2).
     A remembered LLDP edge (``by_lldp``, up to TOPOLOGY_LLDP_GRACE after it
     was last seen) beats a fresh inferred edge that only names an ancestor
-    of its parent (a gap in the LLDP data moves no router up). Steps 2-4
+    of its parent (a gap in the LLDP data moves no router up); the parent's
+    chain is taken after the remembered edges filled in. Steps 2-4
     repeat with the new observed edges until step 4 adds none (finite:
     every round adds an observed edge, and there is at most one per
     router).
@@ -4979,8 +4985,8 @@ def build_topology(
     while True:
         uplinks = dict(observed)
         _infer_uplinks(links, gateways, hosts, uplinks, now)
-        _keep_lldp_uplinks(links, previous, observed, uplinks, now)
         _remember_uplinks(links, gateways, previous, uplinks, now)
+        _keep_lldp_uplinks(links, previous, observed, uplinks, now)
         if not walk.run(uplinks, observed):
             return Topology(uplinks, gateways)
 
@@ -5178,7 +5184,8 @@ class _LldpWalk:
 
     def _below(self, node: str, other: str, uplinks: Mapping[str, Uplink]) -> bool:
         """``other`` may hang on ``node`` (observed): only with a proof of
-        the direction, never above a nearer parent."""
+        the direction, never above a nearer parent, never into another
+        branch."""
         current = uplinks.get(other)
         tree = Topology(uplinks)
         if (
@@ -5192,21 +5199,61 @@ class _LldpWalk:
             return False
         mine = _up_port(node, self.links, self.gateways, self.hosts, uplinks)
         seen_at = self.ports.get((node, other))
-        if seen_at is not None and seen_at == mine:
+        if seen_at is not None and _same_port(seen_at, mine):
             return False  # other is on node's way up (or beside it)
         theirs = _up_port(other, self.links, self.gateways, self.hosts, uplinks)
         sees_node = self.ports.get((other, node))
-        if sees_node is not None and theirs is not None and sees_node != theirs:
+        if (
+            sees_node is not None
+            and theirs is not None
+            and not _same_port(sees_node, theirs)
+        ):
             return False  # node is downstream of other
         # node sees other on a downstream port of its own
-        down = seen_at is not None and mine is not None and seen_at != mine
+        down = (
+            seen_at is not None and mine is not None and not _same_port(seen_at, mine)
+        )
+        if down and self._nearer_on_port(node, other, seen_at, uplinks):
+            return False
         if current is None:
             # review P1-2: no place without a proof of the direction; other
             # seeing node on its own way up proves it too
-            up = sees_node is not None and theirs is not None and sees_node == theirs
+            up = sees_node is not None and _same_port(sees_node, theirs)
             return down or up
-        # replacing an inferred / remembered edge needs node's own view
-        return down
+        # replacing an inferred / remembered edge needs node's own view and
+        # only moves other deeper in its own chain (round 3, P1-2)
+        return down and (current.parent == node or current.parent in tree.chain(node))
+
+    def _nearer_on_port(
+        self, node: str, other: str, port: str, uplinks: Mapping[str, Uplink]
+    ) -> bool:
+        """Another LLDP neighbour of ``node`` on that same ``port`` may be
+        nearer to ``other`` (LLDP passed on through it, round 3 P1-1): it
+        sees ``other`` and nothing proves ``other`` is on its own way up."""
+        tree = Topology(uplinks)
+        for mid in sorted(self.neighbours.get(node, ())):
+            if (
+                mid in (node, other)
+                or mid in self.gateways
+                or mid in tree.chain(node)
+                or other not in self.neighbours.get(mid, ())
+                or not _same_port(self.ports.get((node, mid)), port)
+            ):
+                continue
+            at = self.ports.get((mid, other))
+            up = _up_port(mid, self.links, self.gateways, self.hosts, uplinks)
+            if not _same_port(at, up):
+                return True
+        return False
+
+
+def _same_port(one: str | None, two: str | None) -> bool:
+    """The same port, a VLAN subinterface counting as its base port
+    (``eth0.1`` is ``eth0``: LLDP and the FDB may name it either way,
+    round 3 P2-2); unknown (None) is never the same."""
+    if one is None or two is None:
+        return False
+    return one.split(".", 1)[0] == two.split(".", 1)[0]
 
 
 def _lldp_owner(item: Any, owners: Mapping[str, str | None]) -> str | None:

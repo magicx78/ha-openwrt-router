@@ -4551,6 +4551,19 @@ Herleitung je Router über `heal_engine.service_dependants`):
 oder `source_error`. `service_neighbours_unconfirmed` zeigt, wie viele Router ohne Daten der Admin
 bei der Freigabe einzeln bestätigen müsste (18.10).
 
+**Grenzen der Vorschau.**
+
+- Die Vorschau wendet weder die Konfig-Überschreibungen der Engine an
+  (`heal_config_link.ConfigLink.preflight_overrides`: `backups`, `service_config_unapplied`) noch
+  den Kontext eines Befunds (`drift_in_service_area`, Fakten des Playbooks). `preflight_blocking`
+  kann deshalb von der Vorabprüfung der Engine zu einem echten Vorfall abweichen; maßgeblich
+  bleibt die Engine.
+- Ein Router ohne Platz im Baum (`routers_without_place`) zählt bei keinem Elternteil als
+  Abhängiger. `dependants` seines echten Elternteils und aller Router darüber ist dann **zu
+  niedrig, nicht unbekannt** (bekannte Grenze, siehe
+  [network-intelligence.md](network-intelligence.md#how-the-router-tree-is-built)). Unbekannt
+  sind nur die Abhängigen des Routers ohne Platz selbst.
+
 **Diagnose-Download** jedes Routers: Block `intelligence.topology` (ohne Kennungen, siehe
 [network-intelligence.md](network-intelligence.md#privacy)): je Router `index`,
 `this_router`, `in_topology`, `role`, `parent` (Index), `edge`, `depth`, `behind`, dazu

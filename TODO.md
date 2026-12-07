@@ -22,6 +22,15 @@ Stand: 2026-11-30 · Version: v1.53.0
       Audit (`core_audit`). Nachrüsten (wer, wann, Router oder Flotte, Dauer).
 - [ ] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt nur die Wartung
       des Routers (`maintenance`), nicht die der Flotte (`settings.maintenance.fleet_until`).
+- [ ] **Router ohne Platz zählt bei keinem Elternteil:** `behind` bzw. `dependants` des echten
+      Elternteils und aller Router darüber ist dann zu niedrig, nicht unbekannt (Self-Healing
+      sieht eine zu kleine Zahl statt „unbekannt“). Lösung offen: z. B. alle Router über einem
+      möglichen Platz als „unvollständig“ kennzeichnen, solange `routers_without_place` nicht
+      leer ist (docs/network-intelligence.md „Limits“, docs/self-healing.md 18.11).
+- [ ] **Mehrdeutigkeit durch neue beobachtete Kanten (Review P2-1):** echt G–A–B–C; nach einer
+      neuen beobachteten Kante kann die Regel „genau ein nächster Kandidat“ der Ableitung (Schritt
+      2) für C mehrdeutig werden, C bleibt dann ohne Platz. Für C selbst sicher (unbekannt), die
+      Zahlen der Elternteile sind aber zu niedrig (siehe Eintrag davor). Bewusst nicht geändert.
 - [ ] Der erste LLDP-Lauf ab den Gateways setzt den eigenen Port eines Kindes nur aus dessen
       LLDP; fehlt dort der Eintrag des Elternteils, bleibt `local_port` leer (der neue Lauf ab
       den übrigen Routern nimmt dann die Trunk-Map). Angleichen, wenn es stört.
