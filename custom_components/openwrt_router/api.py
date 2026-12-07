@@ -68,6 +68,9 @@ from .const import (
     LLDP_STATUS_OK,
     LLDP_STATUS_UNAVAILABLE,
     LLDP_UNAVAILABLE_RETRY_INTERVAL,
+    MESH_DEVICE_NAME_RE,
+    MESH_IFACE_MODES,
+    MESH_PEERS_REFRESH_INTERVAL,
     NON_AP_RADIO_MODES,
     PROTOCOL_HTTP,
     PROTOCOL_HTTPS_INSECURE,
@@ -1528,6 +1531,9 @@ class OpenWrtAPI:
         self._lldp_last_fetch: float = 0.0
         self._lldp_cache: list[dict[str, Any]] = []
         self._lldp_cache_status: str = LLDP_STATUS_UNAVAILABLE
+        # 802.11s mesh peers (get_mesh_peers): last answer and its time.
+        self._mesh_peers_at: float | None = None
+        self._mesh_peers_cache: list[dict[str, Any]] = []
 
         # init.d script name -> enabled, from rpcd rc/list. Refreshed only every
         # RC_LIST_REFRESH_INTERVAL seconds because rc/list leaks rpcd memory on
@@ -1672,6 +1678,7 @@ class OpenWrtAPI:
         # fresh attempt instead of waiting out the retry interval.
         self._lldp_ubus_unavailable = False
         self._lldp_checked = False
+        self._mesh_peers_at = None
         # /proc/cpuinfo is readable from ACL v7 on: probe the core count again
         # on the next poll instead of waiting out the retry interval. A known
         # count is kept — it cannot change while the router runs.
@@ -2892,22 +2899,123 @@ class OpenWrtAPI:
             # in topology_mesh's repeater override.
             if str(section_data.get("disabled", "0")).lower() in ("1", "true"):
                 continue
-            result.append(
-                {
-                    "ifname": section_name,
-                    "mode": mode_uci,
-                    "ssid": section_data.get("ssid", ""),
-                    "bssid": (section_data.get("bssid") or "").upper(),
-                    "mac": "",
-                    "signal": None,
-                }
-            )
+            entry = {
+                "ifname": section_name,
+                "mode": mode_uci,
+                "ssid": section_data.get("ssid", ""),
+                "bssid": (section_data.get("bssid") or "").upper(),
+                "mac": "",
+                "signal": None,
+            }
+            if mode_uci in MESH_IFACE_MODES:
+                # the kernel name of a mesh interface (UCI ``ifname``; empty:
+                # OpenWrt names it, see get_mesh_peers)
+                device = section_data.get("ifname")
+                entry["device"] = device if isinstance(device, str) else ""
+            result.append(entry)
         if result:
             _LOGGER.debug(
                 "STA interfaces (UCI fallback): %s",
                 [(r["ifname"], r["mode"]) for r in result],
             )
         return result
+
+    async def get_mesh_peers(
+        self, sta_interfaces: list[dict[str, Any]] | None
+    ) -> list[dict[str, Any]]:
+        """Established 802.11s mesh peers of the router's mesh interfaces.
+
+        Only routers with a mesh interface in ``sta_interfaces`` (from
+        :meth:`get_sta_interface_details`) are asked, at most every
+        MESH_PEERS_REFRESH_INTERVAL seconds (the last answer in between).
+        Per mesh interface ``iwinfo assoclist`` (peers whose ``mesh plink``
+        is ``ESTAB``) and, when the STA details carry no MAC,
+        ``network.device status`` (the interface's own MAC, what the peer
+        sees). The kernel name comes from iwinfo or the UCI ``ifname``
+        option; without one, ``iwinfo devices`` once and the names
+        OpenWrt gives a mesh interface (``phyN-meshM``). A failing
+        interface is skipped. All read only, rights of ACL v1.
+
+        Returns:
+            ``[{"ifname": kernel name, "mac": own MAC or "", "peers":
+            [peer MAC, ...]}]`` (MACs lower case); ``[]`` without a mesh
+            interface.
+        """
+        mesh = [
+            sta
+            for sta in sta_interfaces or []
+            if isinstance(sta, dict)
+            and str(sta.get("mode") or "").strip().lower() in MESH_IFACE_MODES
+        ]
+        if not mesh:
+            self._mesh_peers_at = None
+            self._mesh_peers_cache = []
+            return []
+        now = time.monotonic()
+        if (
+            self._mesh_peers_at is not None
+            and now - self._mesh_peers_at < MESH_PEERS_REFRESH_INTERVAL
+        ):
+            return [{**i, "peers": list(i["peers"])} for i in self._mesh_peers_cache]
+        self._mesh_peers_at = now
+        names: dict[str, str] = {}  # kernel name -> own MAC from the details
+        unnamed = False
+        for sta in mesh:
+            name = sta.get("device") if "device" in sta else sta.get("ifname")
+            if isinstance(name, str) and name:
+                mac = sta.get("mac")
+                names[name] = mac.strip().lower() if isinstance(mac, str) else ""
+            else:
+                unnamed = True
+        if unnamed:
+            try:
+                listing = await self._call(UBUS_IWINFO_OBJECT, "devices", {})
+            except (
+                OpenWrtMethodNotFoundError,
+                OpenWrtResponseError,
+                OpenWrtTimeoutError,
+            ) as err:
+                _LOGGER.debug("iwinfo devices unavailable for mesh peers: %s", err)
+                listing = None
+            devices = listing.get("devices") if isinstance(listing, dict) else None
+            for device in devices if isinstance(devices, list) else []:
+                if isinstance(device, str) and re.match(MESH_DEVICE_NAME_RE, device):
+                    names.setdefault(device, "")
+        result: list[dict[str, Any]] = []
+        for name, own in sorted(names.items()):
+            try:
+                answer = await self._call(
+                    UBUS_IWINFO_OBJECT, UBUS_IWINFO_ASSOCLIST, {"device": name}
+                )
+                if not own:
+                    dev = await self._call(
+                        UBUS_DEVICE_OBJECT, UBUS_DEVICE_STATUS, {"name": name}
+                    )
+                    mac = dev.get("macaddr") if isinstance(dev, dict) else None
+                    own = mac.strip().lower() if isinstance(mac, str) else ""
+            except (
+                OpenWrtMethodNotFoundError,
+                OpenWrtResponseError,
+                OpenWrtTimeoutError,
+            ) as err:
+                _LOGGER.debug("Mesh peers of %s unavailable: %s", name, err)
+                continue
+            rows = answer.get("results") if isinstance(answer, dict) else None
+            peers = sorted(
+                {
+                    row["mac"].strip().lower()
+                    for row in (rows if isinstance(rows, list) else [])
+                    if isinstance(row, dict)
+                    and isinstance(row.get("mac"), str)
+                    and str(row.get("mesh plink") or "").upper() == "ESTAB"
+                }
+            )
+            result.append({"ifname": name, "mac": own, "peers": peers})
+        self._mesh_peers_cache = result
+        _LOGGER.debug(
+            "Mesh peers: %s", [(i["ifname"], len(i["peers"])) for i in result]
+        )
+        return [{**i, "peers": list(i["peers"])} for i in result]
 
     async def _iwinfo_info_by_device(self) -> dict[str, Any]:
         """``iwinfo info`` of every wireless device, keyed by device name.

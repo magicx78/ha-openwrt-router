@@ -407,6 +407,7 @@ def test_ni_diagnostics_show_the_tree_without_ids() -> None:
             "role": "child",
             "parent": index[case.AP_A],
             "edge": "observed",
+            "link": None,
             "depth": 2,
             "behind": 0,
         }
@@ -419,6 +420,7 @@ def test_ni_diagnostics_show_the_tree_without_ids() -> None:
         "role": "gateway",
         "parent": None,
         "edge": None,
+        "link": None,
         "depth": 0,
         "behind": 5,
     }
@@ -431,6 +433,7 @@ def test_ni_diagnostics_show_the_tree_without_ids() -> None:
         "role": None,
         "parent": None,
         "edge": None,
+        "link": None,
         "depth": None,
         "behind": 0,
     }
@@ -538,6 +541,7 @@ async def test_the_facts_route_shows_place_and_derived_facts(
         "role": "child",
         "parent": {"router_id": RID[ENTRY[case.AP_A]], "name": case.AP_A},
         "edge": "observed",
+        "link": None,
         "depth": 2,
         "behind": 0,
     }
