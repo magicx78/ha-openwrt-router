@@ -34,6 +34,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
     DATA_LLM_CONNECTOR,
@@ -64,6 +65,7 @@ class _Connector:
     audit: Any = None
     cancel_flush: Callable[[], None] | None = None
     cancel_stop: Callable[[], None] | None = None
+    cancel_entries: Callable[[], None] | None = None
     mcp_warned: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -139,6 +141,20 @@ def _track_stop(hass: HomeAssistant, audit: Any) -> Callable[[], None]:
     return hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _on_stop)
 
 
+def _track_mcp_entries(hass: HomeAssistant, state: _Connector) -> Callable[[], None]:
+    """An MCP Server entry is added, changed or removed: check the issue again."""
+    from homeassistant.config_entries import SIGNAL_CONFIG_ENTRY_CHANGED
+
+    @callback
+    def _on_entry_changed(_change: Any, entry: Any) -> None:
+        if getattr(entry, "domain", None) == _MCP_DOMAIN:
+            _sync_mcp_issue(hass, state)
+
+    return async_dispatcher_connect(
+        hass, SIGNAL_CONFIG_ENTRY_CHANGED, _on_entry_changed
+    )
+
+
 def mcp_exposes_other_tools(hass: HomeAssistant) -> bool:
     """True if an enabled MCP Server entry serves this API next to others
     without "read only". Unknown keys or no MCP Server: False; never raises."""
@@ -156,8 +172,8 @@ def _mcp_entry_exposes(entry: Any) -> bool:
     data = getattr(entry, "data", None)
     if getattr(entry, "disabled_by", None) or not isinstance(data, Mapping):
         return False
-    if data.get(_MCP_READ_ONLY) is not False:
-        return False  # read only, or a key this version does not know
+    if data.get(_MCP_READ_ONLY) is True:
+        return False  # a missing key counts as off: the riskier reading
     if data.get(_MCP_ALL_APIS) is True:
         return True
     apis = data.get(_MCP_APIS)
@@ -239,11 +255,20 @@ async def _async_register(hass: HomeAssistant, state: _Connector) -> None:
         state.cancel_stop = _track_stop(hass, audit)
     except Exception as err:  # noqa: BLE001 - the hour is then written on unload
         _LOGGER.debug("LLM connector: no stop listener (%s)", type(err).__name__)
+    try:
+        state.cancel_entries = _track_mcp_entries(hass, state)
+    except Exception as err:  # noqa: BLE001 - the issue is then checked on sync
+        _LOGGER.debug("LLM connector: MCP entries not watched (%s)", type(err).__name__)
     _LOGGER.info("LLM connector registered (read only, admins only)")
 
 
 def _unregister(state: _Connector) -> None:
-    for remove in (state.cancel_flush, state.cancel_stop, state.unregister):
+    for remove in (
+        state.cancel_entries,
+        state.cancel_flush,
+        state.cancel_stop,
+        state.unregister,
+    ):
         if remove is not None:
             with contextlib.suppress(Exception):  # gone already
                 remove()
@@ -251,6 +276,7 @@ def _unregister(state: _Connector) -> None:
         with contextlib.suppress(Exception):
             state.audit.close()
     state.unregister = state.audit = state.cancel_flush = state.cancel_stop = None
+    state.cancel_entries = None
     _LOGGER.info("LLM connector removed")
 
 

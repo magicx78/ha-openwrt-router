@@ -1267,20 +1267,34 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
 
     The connector is released BEFORE the inner unload: with the last router
     that unload closes the enterprise core, and the audit's last hourly
-    summary must reach it first. A failed unload offers the connector again.
+    summary must reach it first. A failed or raising unload offers the
+    connector again (the exception is passed on).
     """
     if _llm_setup is not None:
         try:
             await _llm_setup.async_release_llm_connector(hass, entry.entry_id)
         except Exception as err:  # noqa: BLE001 - by type only; the unload goes on
             _LOGGER.warning("LLM connector release failed (%s)", type(err).__name__)
-    unload_ok = await _async_unload_entry_follow(hass, entry)
-    if unload_ok is False and _llm_setup is not None:
-        try:
-            await _llm_setup.async_setup_llm_connector(hass, entry)
-        except Exception as err:  # noqa: BLE001 - by type only
-            _LOGGER.warning("LLM connector not offered again (%s)", type(err).__name__)
+    try:
+        unload_ok = await _async_unload_entry_follow(hass, entry)
+    except Exception:
+        await _async_offer_llm_again(hass, entry)
+        raise
+    if unload_ok is False:
+        await _async_offer_llm_again(hass, entry)
     return unload_ok
+
+
+async def _async_offer_llm_again(
+    hass: HomeAssistant, entry: OpenWrtConfigEntry
+) -> None:
+    """The router stays loaded: offer the LLM connector again; never raises."""
+    if _llm_setup is None:
+        return
+    try:
+        await _llm_setup.async_setup_llm_connector(hass, entry)
+    except Exception as err:  # noqa: BLE001 - by type only
+        _LOGGER.warning("LLM connector not offered again (%s)", type(err).__name__)
 
 
 # --- end LLM connector ---
