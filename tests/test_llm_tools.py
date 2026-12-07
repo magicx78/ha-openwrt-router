@@ -651,21 +651,71 @@ async def test_no_tool_makes_a_router_call_or_a_refresh(world) -> None:
     assert world.router_calls() == []
 
 
+# review P1-1: MAC spellings glued to names (example MACs only)
+MAC_NEEDLES = ("02000a0b0c", "0200.0a0b", "0a1b2c3d4e5f", "02:00:00", "02-00-00")
+
+
 async def test_no_mac_in_any_answer(world) -> None:
-    world.ap().clients[0]["hostname"] = "02:00:00:00:0b:01"
-    world.ap().router_info["hostname"] = "02-00-00-00-0b-00"
+    ap = world.ap()
+    ap.clients[0]["hostname"] = "02:00:00:00:0b:01"
+    ap.clients[1]["hostname"] = "shellyplus1pm-02000a0b0c01"
+    ap.clients[2]["hostname"] = "ShellyPlus-02000A0B0C02"
+    ap.clients[1]["ssid"] = "Shelly1PM-02000A0B0C07"
+    ap.dhcp_leases = {
+        "02:00:00:00:0c:01": {"hostname": "dev-0200.0a0b.0c03", "ip": "10.0.0.31"},
+        "02:00:00:00:0c:02": {"hostname": "android-0a1b2c3d4e5f", "ip": "10.0.0.32"},
+        "02:00:00:00:0c:03": {"hostname": "esp_02000a0b0c05", "ip": "10.0.0.33"},
+    }
+    ap.router_info["hostname"] = "OpenWrt-02000a0b0c06"
+    ap.router_info["model"] = "02-00-00-00-0b-00"
+    ap.ap_interfaces[0]["ssid"] = "Shelly1PM-02000A0B0C08"
+    world.entries[1].title = "esp_02000a0b0c09"
     ni, sec, diag = modules_on([ni_incident()])
     with ni, sec, diag:
         for name, args in (
             *ALL_TOOLS,
+            ("router_detail", {"router": R2}),
             ("find_device", {"query": "02:00:00:00:0b:01"}),
             ("find_device", {"query": "10.0.0.21"}),
+            ("find_device", {"query": "shelly"}),
+            ("find_device", {"query": "android"}),
+            ("find_device", {"query": "esp_"}),
+            ("list_clients", {"router": R2}),
         ):
             data, error = await call(world, name, args)
-            assert error is False, name
+            assert error is False, (name, data)
             text = json.dumps(data, ensure_ascii=False)
             assert MAC_IN_TEXT_RE.search(text) is None, name
-            assert "02:00:00" not in text.lower() and "02-00-00" not in text.lower()
+            for needle in MAC_NEEDLES:
+                assert needle not in text.lower(), (name, needle)
+
+
+async def test_a_guest_with_a_mac_host_name_does_not_stop_list_clients(world) -> None:
+    world.ap().clients[0]["hostname"] = "esp_02000a0b0c05"
+    data, error = await call(world, "list_clients", {"router": R2})
+    assert error is False
+    names = [i["untrusted"].get("hostname") for i in data["items"]]
+    assert "esp_[mac]" in names and data["summary"]["total"] == 3
+
+
+@pytest.mark.parametrize(
+    "query", ["02000a0b", "0a0b.0c", "0a:0b:0c:0d", "a0b0", "0A0B 0C0D", "dead"]
+)
+async def test_find_device_refuses_a_hex_only_search(world, query) -> None:
+    assert await call(world, "find_device", {"query": query}) == (
+        {"error": "bad_argument"},
+        True,
+    )
+
+
+async def test_find_device_searches_the_masked_host_name(world) -> None:
+    world.ap().clients[1]["hostname"] = "shellyplus1pm-02000a0b0c01"
+    data, _ = await call(world, "find_device", {"query": "shellyplus"})
+    assert data["summary"]["matches"] == 1
+    assert data["items"][0]["untrusted"]["hostname"] == "shellyplus1pm-[mac]"
+    # a piece of the MAC inside the name finds nothing
+    data, _ = await call(world, "find_device", {"query": "pm-02000a"})
+    assert data["summary"]["matches"] == 0
 
 
 async def test_foreign_text_is_cut_and_only_under_untrusted(world) -> None:

@@ -72,6 +72,9 @@ _MAC_RE: Final = re.compile(
 )
 # looks like the start of a MAC: never a partial MAC search (concept 4.2)
 _PARTIAL_MAC_RE: Final = re.compile(r"[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{0,2}){1,5}")
+# a search of hex digits only (4 or more, separators allowed) could find a
+# device by a piece of the MAC inside its host name: refused
+_HEX_SEARCH_RE: Final = re.compile(r"(?:[0-9A-Fa-f][:\-. ]?){3,}[0-9A-Fa-f]")
 _MAX_PORTS: Final = 24
 _MAX_SERVICES: Final = 40
 _MAX_RADIOS: Final = 16
@@ -223,7 +226,7 @@ def _num(value: Any, digits: int = 1) -> float | None:
 
 def _code(value: Any) -> str | None:
     """A short machine code (state, type, version); anything else is None."""
-    if not isinstance(value, str):
+    if not isinstance(value, str) or out.has_mac_shape(value):
         return None
     return value if _CODE_RE.fullmatch(value) else None
 
@@ -810,7 +813,7 @@ def _query(text: str) -> tuple[str, str]:
     ip = _ip(text)
     if ip is not None:
         return "ip", ip
-    if _PARTIAL_MAC_RE.fullmatch(text):
+    if _PARTIAL_MAC_RE.fullmatch(text) or _HEX_SEARCH_RE.fullmatch(text):
         raise ToolError(ERROR_BAD_ARGUMENT)
     return "name", text.casefold()
 
@@ -820,8 +823,13 @@ def _matches(dev: _Device, kind: str, needle: str) -> bool:
         return dev.mac == needle
     if kind == "ip":
         return dev.ip == needle
+    # against the cleaned name: a MAC inside it is "[mac]" and never found
     names = [dev.hostname, *(c.get("hostname") for _r, c, _a in dev.wifi)]
-    return any(isinstance(n, str) and needle in n.casefold() for n in names)
+    return any(
+        (clean := out.clean_text(n)) is not None and needle in clean.casefold()
+        for n in names
+        if isinstance(n, str)
+    )
 
 
 async def list_clients(

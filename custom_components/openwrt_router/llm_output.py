@@ -9,12 +9,15 @@ sections 4.1 and 5):
 * ``device_ref``: a client named by its MAC becomes ``cli_<16 hex>`` under
   the connector's OWN module key, so it never links to the Time Machine's
   ``tmc_`` pseudonym;
-* foreign text (host names, SSIDs, router names and model texts) is cut to
-  64 characters, loses control and format characters and line breaks, and
-  is only ever placed in the ``untrusted`` sub-object of an item;
+* foreign text (host names, SSIDs, router names and model texts) is
+  NFKC-normalised, loses control, format and other invisible characters and
+  line breaks, has every MAC-shaped part replaced by ``[mac]`` (also glued
+  to a name, as in ``shellyplus1pm-a8032ab12345``) and is then cut to 64
+  characters; it is only ever placed in the ``untrusted`` sub-object;
 * :func:`finalize` is the last barrier: ``mask_for_output(..., macs=True)``,
-  the 6 KB limit (items are cut, ``truncated`` set) and a final check that
-  no MAC address shape is left anywhere in the JSON.
+  at most 16 gaps, the 6 KB limit (items, then the lists of ``summary`` are
+  cut, ``truncated`` set) and a final check that no MAC address shape is
+  left anywhere in the JSON.
 """
 
 from __future__ import annotations
@@ -35,6 +38,9 @@ _LOGGER = logging.getLogger(__name__)
 MAX_RESPONSE_BYTES: Final = 6144
 MAX_TEXT_CHARS: Final = 64
 MAX_UNTRUSTED_LIST: Final = 8
+MAX_GAPS: Final = 16
+MORE_GAPS: Final = "more_gaps"
+MAC_PLACEHOLDER: Final = "[mac]"
 TRUNCATED_HINT: Final = (
     "The list was cut to fit the size limit; a narrower filter or a smaller "
     "limit returns the rest."
@@ -48,6 +54,37 @@ ERROR_OUTPUT_REJECTED: Final = "output_rejected"
 # is dropped
 _BREAKS: Final = frozenset("\n\r\t\x0b\x0c\x1c\x1d\x1e\x85  ")
 _SPACES_RE: Final = re.compile(r"\s+")
+# invisible characters that are no C* category: Unicode Default_Ignorable_Code_Point
+# (variation selectors, Hangul fillers, the combining grapheme joiner, tags, ...)
+# plus the braille blank U+2800
+_HIDDEN_RANGES: Final = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x2800, 0x2800),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+# a MAC in any spelling, also glued to a name ("esp_a8032ab12345"): six hex
+# pairs with or without ":", "-", "." or " " between them, or the Cisco form;
+# longer hex runs (ids, pseudonyms) are no MAC
+MAC_LIKE_RE: Final = re.compile(
+    r"(?<![0-9a-f])(?:(?:[0-9a-f]{2}[:\-. ]?){5}[0-9a-f]{2}"
+    r"|[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})(?![0-9a-f])",
+    re.IGNORECASE,
+)
 
 
 class OutputError(Exception):
@@ -61,20 +98,35 @@ class OutputError(Exception):
 def clean_text(value: Any) -> str | None:
     """Foreign text for the ``untrusted`` block, or None.
 
-    Strings and numbers only (no bool, no container); line breaks become a
-    space, other control/format characters are dropped, whitespace runs
-    collapse, the result is cut to MAX_TEXT_CHARS. Empty -> None.
+    Strings and numbers only (no bool, no container). NFKC first; line
+    breaks become a space, control, format and other invisible characters
+    are dropped, whitespace runs collapse, every MAC-shaped part becomes
+    ``[mac]`` (before the cut, so no half MAC is left), then the result is
+    cut to MAX_TEXT_CHARS. Empty -> None.
     """
     if isinstance(value, bool) or not isinstance(value, str | int | float):
         return None
     chars: list[str] = []
-    for char in str(value):
+    for char in unicodedata.normalize("NFKC", str(value)):
         if char in _BREAKS:
             chars.append(" ")
-        elif not unicodedata.category(char).startswith("C"):
+        elif not _hidden(char):
             chars.append(char)
     text = _SPACES_RE.sub(" ", "".join(chars)).strip()
+    text = MAC_LIKE_RE.sub(MAC_PLACEHOLDER, text)
     return text[:MAX_TEXT_CHARS].strip() or None
+
+
+def _hidden(char: str) -> bool:
+    if unicodedata.category(char).startswith("C"):
+        return True
+    point = ord(char)
+    return any(low <= point <= high for low, high in _HIDDEN_RANGES)
+
+
+def has_mac_shape(text: str) -> bool:
+    """True if ``text`` holds a MAC in any spelling (see MAC_LIKE_RE)."""
+    return MAC_LIKE_RE.search(text) is not None
 
 
 def untrusted(**values: Any) -> dict[str, Any]:
@@ -165,6 +217,9 @@ def finalize(payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
     (e.g. as a mapping key). The input is never changed.
     """
     data = dict(mask_for_output(payload, macs=True))
+    gaps = data.get("gaps")
+    if isinstance(gaps, list) and len(gaps) > MAX_GAPS:
+        data["gaps"] = [*gaps[:MAX_GAPS], MORE_GAPS]
     size = encoded_size(data)
     if size > MAX_RESPONSE_BYTES:
         data = _cut(data)
@@ -193,12 +248,30 @@ def _cut(data: dict[str, Any]) -> dict[str, Any]:
     data["items"] = kept
     while kept and encoded_size(data) > MAX_RESPONSE_BYTES:
         kept.pop()
+    return _cut_summary(data)
+
+
+def _cut_summary(data: dict[str, Any]) -> dict[str, Any]:
+    """Still too large without items: shorten the lists of ``summary``."""
+    summary = data.get("summary")
+    if encoded_size(data) <= MAX_RESPONSE_BYTES or not isinstance(summary, Mapping):
+        return data
+    summary = dict(summary)
+    data["summary"] = summary
+    for key in [k for k, v in summary.items() if isinstance(v, list)]:
+        values = list(summary[key])
+        while values and encoded_size(data) > MAX_RESPONSE_BYTES:
+            values.pop()
+            summary[key] = values
     return data
 
 
 __all__ = [
     "ERROR_OUTPUT_REJECTED",
     "ERROR_OUTPUT_TOO_LARGE",
+    "MAC_LIKE_RE",
+    "MAC_PLACEHOLDER",
+    "MAX_GAPS",
     "MAX_RESPONSE_BYTES",
     "MAX_TEXT_CHARS",
     "OutputError",
@@ -207,6 +280,7 @@ __all__ = [
     "encoded_size",
     "envelope",
     "finalize",
+    "has_mac_shape",
     "iso_time",
     "untrusted",
 ]
