@@ -4126,6 +4126,7 @@ Nutzer Pflicht; ohne Anmeldung antwortet HA selbst mit 401.
 |---|---|
 | `overview` | Admins. Andere Nutzer nur, solange ein Eintrag das Panel für alle öffnet, und dann nur Zahlen |
 | `actions`, `actions/{action_id}`, `settings`, `plans` | nur Admins |
+| `facts` (nach 1.59.4, Abschnitt 18.10) | nur Admins |
 
 Was die lesenden Antworten melden:
 
@@ -4511,3 +4512,65 @@ Nachbar wird nie „frei“), Namen aus der
 Geräteverwaltung und eindeutige Namen, beide Routen. `tests/test_heal_c2i_live_facts.py` prüft,
 dass ein nicht mehr freigabefähiger Kandidat (Gateway mit unbekannten Abhängigen) beim Aufruf
 nicht zählt. An echter Hardware ist das nicht geprüft.
+
+### 18.11 Fakten vorab sehen (Route `facts`, Diagnose-Block)
+
+Ob ein Router in der Topologie von Network Intelligence steht und welche Fakten Self-Healing für
+einen dnsmasq-Neustart daraus ableitet, lässt sich vor einem Vorfall prüfen. **Kein
+Router-Aufruf**, kein Datensatz, keine Änderung.
+
+**Route** `GET /api/openwrt_router/enterprise/selfhealing/v1/facts` (View
+`SelfHealingFactsView`, Name `api:openwrt_router:enterprise:selfhealing:v1:facts`, Inhalt aus
+`heal_preview.facts_preview`). Nur Admins (403 für alle anderen, auch bei offenem Panel; 401
+ohne Anmeldung; 410 `integration_not_loaded`, solange die Panel-Ansicht aus ist, weil der letzte
+Eintrag entladen wurde; 503 ohne laufende Engine). Abfrage nur `router_id` (optional; unbekannt → 404
+`unknown_router`). Antwort:
+
+- `action`: `{"type": "service.restart", "service": "dnsmasq"}`.
+- `topology`: `loaded`; bei geladener NI dazu `routers`, `routers_without_place`, `gateways`,
+  `routers_without_id`.
+- `fleet`: `ni_fleet_maintenance` (Flottenwartung von NI, `"unknown"` ohne NI),
+  `self_healing_fleet_paused`.
+- `routers[]`: `router_id`, `name` (dieselben Filter wie der Tab, nie eine Adresse),
+  `topology` (`known_to_ni`, `in_topology`, `role` gateway/child, `parent` als
+  `{router_id, name}`, `edge` observed/inferred/remembered, `depth`, `behind`; `null` ohne
+  geladene NI), `facts` und `preflight_blocking` (`check:reason` der Vorabprüfung für
+  `service.restart dnsmasq`, Codes).
+- `facts`: `dependants`, `upstream_hops`, `related_repairs`, `uplink_incidents`,
+  `degraded_dependants`, `ni_maintenance` (Router- oder Flottenwartung), `component_windows`,
+  `held`, `fleet_paused`, `service_dependant_routers`, `service_neighbours_unconfirmed`,
+  `service_dependant_clients`, `management_path_available`. Jeder Eintrag ist `{"value": …, "reason": null}` oder
+  `{"value": "unknown", "reason": <Code>}`; `management_path_available` trägt den Status der
+  Prüfung (`pass`/`fail`/`unknown`) und ihren Grund.
+
+Gründe für ein unbekanntes `service_dependant_routers` (`heal_engine._dns_dependants`, eine
+Herleitung je Router über `heal_engine.service_dependants`):
+`dhcp_pools_unknown`, `dhcp_pool_active`, `poll_not_fresh`, `own_address_unknown`,
+`neighbours_unreadable`, `neighbour_blocks` (ein Nachbar sperrt hart, siehe 18.10),
+`neighbour_not_listed` (ein zu bestätigender Nachbar fehlt im Fakt `dns_neighbours_unconfirmed`)
+oder `source_error`. `service_neighbours_unconfirmed` zeigt, wie viele Router ohne Daten der Admin
+bei der Freigabe einzeln bestätigen müsste (18.10).
+
+**Grenzen der Vorschau.**
+
+- Die Vorschau wendet weder die Konfig-Überschreibungen der Engine an
+  (`heal_config_link.ConfigLink.preflight_overrides`: `backups`, `service_config_unapplied`) noch
+  den Kontext eines Befunds (`drift_in_service_area`, Fakten des Playbooks). `preflight_blocking`
+  kann deshalb von der Vorabprüfung der Engine zu einem echten Vorfall abweichen; maßgeblich
+  bleibt die Engine.
+- Ein Router ohne Platz im Baum (`routers_without_place`) zählt bei keinem Elternteil als
+  Abhängiger. `dependants` seines echten Elternteils und aller Router darüber ist dann **zu
+  niedrig, nicht unbekannt** (bekannte Grenze, siehe
+  [network-intelligence.md](network-intelligence.md#how-the-router-tree-is-built)). Unbekannt
+  sind nur die Abhängigen des Routers ohne Platz selbst.
+
+**Diagnose-Download** jedes Routers: Block `intelligence.topology` (ohne Kennungen, siehe
+[network-intelligence.md](network-intelligence.md#privacy)): je Router `index`,
+`this_router`, `in_topology`, `role`, `parent` (Index), `edge`, `depth`, `behind`, dazu
+`routers_without_place` und `gateways`.
+
+**Geprüft:** `tests/test_ni_topology_switch_behind_ap.py` mit dem Modell
+`tests/fleet_switch_behind_ap_case.py` (sieben Router, ein Managed Switch verdeckt das LLDP des
+Gateways): Baum, Diagnose-Block, Route (Admin, Nicht-Admin, keine Adresse, kein Router-Aufruf)
+und der Weg eines APs hinter einer abgeleiteten Kante bis `requires_approval` und einer
+Vorabprüfung, die nur noch die fehlende Freigabe sperrt.

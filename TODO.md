@@ -6,6 +6,49 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus der NI-Topologie (LLDP hinter abgeleiteter Kante, nach 1.59.4)
+
+- [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
+      Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
+      `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
+      (z. B. am `lan2` des APs) per Ableitung am Gateway, weil dessen FDB ihn am Switch-Port
+      zeigt (docs/network-intelligence.md, „How the router tree is built“).
+- [ ] **Ableitung aus der FDB auch ohne ARP:** heute braucht die Ableitung die Adresse des
+      anderen Routers in der ARP-Tabelle neben dem FDB-Eintrag (`trunk_port_map`). Über die
+      eigenen MACs der Router (`collect_own_macs`) ließe sich ein Router auch ohne ARP-Eintrag
+      einem Port zuordnen.
+- [ ] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
+      `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt keinen Eintrag ins
+      Audit (`core_audit`). Nachrüsten (wer, wann, Router oder Flotte, Dauer).
+- [ ] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt nur die Wartung
+      des Routers (`maintenance`), nicht die der Flotte (`settings.maintenance.fleet_until`).
+- [ ] **Router ohne Platz zählt bei keinem Elternteil:** `behind` bzw. `dependants` des echten
+      Elternteils und aller Router darüber ist dann zu niedrig, nicht unbekannt (Self-Healing
+      sieht eine zu kleine Zahl statt „unbekannt“). Lösung offen: z. B. alle Router über einem
+      möglichen Platz als „unvollständig“ kennzeichnen, solange `routers_without_place` nicht
+      leer ist (docs/network-intelligence.md „Limits“, docs/self-healing.md 18.11).
+- [ ] **Portnamen LLDP gegen FDB (`eth0` vs. `eth0.1`):** nennt ein Router seinen Weg nach oben
+      in LLDP anders als in der FDB, hält der LLDP-Lauf den Port für einen nach unten und kann
+      den Elternteil unter ihn hängen (umgedrehte Kante, wie in 12822fb). Die
+      Basisnamen-Gleichsetzung aus 3416c1c ist zurückgenommen: sie hängte einen Router mit
+      `local_port='wan.1'` ein, der dann Kandidat für Router über ihm wurde (Gateway 0 statt 3
+      Abhängige), und hielt `eth0.1` und `eth0.2` für gleich (richtige Kante abgelehnt).
+      Lösung bräuchte `local_port` aus der Trunk-Map und nur Basis↔Unterschnittstelle
+      gleichsetzen, nie `.1`↔`.2`. Ein LLDP-Portname wirkt als `local_port` auch in der
+      Ableitung und kann dort einen Router falsch einhängen.
+- [ ] **Router ohne lldpd, der LLDP durchreicht (Review #147 Runde 4, P2):** echt G–A–X–B, X
+      per Ableitung unter A, A sieht B durch X hindurch per LLDP → B hängt beobachtet unter A
+      (eine Ebene zu hoch), X zählt 0 Abhängige. Abhilfe: in `_LldpWalk._below` keinen Platz
+      geben, wenn `node` am selben Port schon ein Kind ohne eigene LLDP-Daten hat. Vorher an
+      echter Hardware prüfen, ob so etwas vorkommt (Linux-Bridge reicht LLDP nicht weiter).
+- [ ] **Mehrdeutigkeit durch neue beobachtete Kanten (Review P2-1):** echt G–A–B–C; nach einer
+      neuen beobachteten Kante kann die Regel „genau ein nächster Kandidat“ der Ableitung (Schritt
+      2) für C mehrdeutig werden, C bleibt dann ohne Platz. Für C selbst sicher (unbekannt), die
+      Zahlen der Elternteile sind aber zu niedrig (siehe Eintrag davor). Bewusst nicht geändert.
+- [ ] Der erste LLDP-Lauf ab den Gateways setzt den eigenen Port eines Kindes nur aus dessen
+      LLDP; fehlt dort der Eintrag des Elternteils, bleibt `local_port` leer (der neue Lauf ab
+      den übrigen Routern nimmt dann die Trunk-Map). Angleichen, wenn es stört.
+
 ### Offen aus 1.59.4 (Vorher/Nachher und Schlaf-Erkennung #144, Self-Healing C2-I #143)
 
 - [ ] **Nach dem Update auf 1.59.4 an der echten Instanz prüfen** (Checkliste im Release-PR):

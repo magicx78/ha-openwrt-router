@@ -125,6 +125,95 @@ Examples: when an access point goes down, the disconnects of its clients just be
 children of its `router_unreachable`. When all routers are away, the single router outages
 become children of `lan_unreachable`.
 
+### How the router tree is built
+
+`net_rules.build_topology` (no I/O, deterministic) builds the tree after every poll from the
+last data of the loaded routers:
+
+1. **Observed (LLDP).** An LLDP neighbour belongs to another router when its chassis ID or
+   management IP is one of that router's identities (own MACs and the address Home
+   Assistant uses). A record with only a chassis MAC that no router claims identifies
+   nobody. A breadth-first walk from the gateways gives every reached router its parent.
+2. **Inferred (ARP + bridge FDB).** A router whose trunk map shows another router's address on
+   a port that is not its own way to the gateway is a candidate parent; the nearest
+   candidate wins (exactly one, else no edge).
+3. **Remembered.** An edge of the previous tree fills in a router without a fresh edge for up
+   to 24 hours (never `observed`).
+4. **LLDP again, from every placed router (after 1.59.4).** The LLDP walk starts again at
+   every router placed so far (by depth, then name). A router reached that has no edge, or
+   only an inferred or remembered one, hangs on the router that sees it: **an observed edge
+   replaces an inferred or remembered one only when it hangs the router deeper in its own
+   chain** (the walking router is the old parent or lies below it), never sideways into
+   another branch; an inferred edge never replaces an observed one, and an observed edge is
+   never moved again. Rules of this step:
+   - **No edge without a proof of the direction.** The walking router sees the other one on
+     a port that is not its own way up; for a router without any edge it is also enough that
+     the other one sees the walking router on its own way up, unless it sees another router
+     outside the walking router's chain on that same port (LLDP passed on: that one may be
+     nearer). Without a proof the router keeps
+     its place (an inferred edge stays) or stays without one; its dependants then stay
+     unknown, which blocks Self-Healing instead of guessing.
+   - **The nearer parent stays.** If a router's inferred parent lies below the walking router
+     (a router in between passes LLDP on, so the walking router sees both), the inferred
+     edge stays.
+   - **The nearest router on a port.** The walking router skips a router it sees on a port
+     where another LLDP neighbour also sees that router, unless that neighbour sees it on its
+     own way up: the neighbour may be nearer (it passes LLDP on). The nearer router places it
+     when its own turn comes; without a proof it stays without a place rather than one level
+     too high.
+   - **Port names compare exactly.** `eth0.1` is not `eth0`, and `eth0.1` is not `eth0.2`
+     (a swconfig router has its way up and its LAN on two VLANs of one port). When LLDP and
+     the FDB name the same port differently, the walk may take it for a downstream port:
+     see the limits below.
+   - Nothing goes below a router that sees it on its way up, a gateway never gets a parent and
+     no edge closes a cycle. Without its own LLDP record of the parent, the child's port comes
+     from its trunk map.
+   - **A gap in the LLDP data moves no router up.** A remembered edge that came from LLDP
+     (`by_lldp`) beats a fresh inferred edge that only names an ancestor of its old parent,
+     for `TOPOLOGY_LLDP_GRACE` = 30 minutes after it was last seen (three LLDP refreshes; a
+     failed LLDP read leaves the list empty until the next refresh 10 minutes later). The old
+     parent's chain counts after the remembered edges filled in, so the grace also holds when
+     the old parent itself has only a remembered edge in that poll. A fresh inference into
+     another branch wins at once; after the grace the inference wins.
+
+Steps 2-4 repeat with the new observed edges until step 4 adds none (a fixpoint; finite,
+since every round adds an observed edge and there is at most one per router).
+
+Example: a managed switch between the gateway and an access point *A* hides the gateway's
+LLDP. *A* hangs on the gateway by inference; *A* sees *B* and *C* by LLDP on its LAN ports.
+Up to 1.59.4 the walk ran only from the gateways: *B* (aged out of the gateway's FDB) had no
+place and *C* hung directly on the gateway. Now *B* and *C* hang on *A* (observed). A router
+that moves this way (*C*) changes its uplink once; the Time Machine records one
+`uplink_changed` after its two-poll debounce. If *A*'s LLDP list is empty for a while, *B* and
+*C* keep their remembered edges (*C* for up to 30 minutes, see above).
+
+**Limits.**
+
+- The managed switch's own data (its port assignment, `switch_fdb` / `topology_switch`) is
+  not used for this tree yet; a router behind *A* without LLDP (for example *D* on *A*'s
+  `lan2`) still hangs on the gateway by inference when the gateway's FDB shows it on the
+  switch port.
+- LLDP and the FDB may name the same port differently (`eth0` against `eth0.1`). If the
+  router that names it so sees its parent there by LLDP, the walk takes that port for a
+  downstream one and can hang the parent below it (inverted edge). Treating a subinterface as
+  its base port is no fix: it hangs a router on its own LLDP port name and makes `eth0.1`
+  and `eth0.2` equal (see TODO.md). A port name taken from LLDP also acts in the inference
+  step (`local_port` becomes the router's way up), so a mismatch can misplace a router there
+  as well.
+- A router **without lldpd that still passes LLDP frames on** (e.g. a plain switch chip) is
+  invisible to the walk: in gateway - A - X - B with X placed below A by inference and A
+  seeing B through X, B hangs on A, one level too high, and X counts no dependant. A Linux
+  bridge does not forward LLDP by default; not checked on hardware (see TODO.md).
+- A router without a place counts as a dependant of no router. For its real parent and every
+  router above, `behind` (and Self-Healing's `dependants`) is then **too low, not unknown**.
+  Only the router without a place itself has unknown dependants.
+- Inference needs the other router's address in the ARP table next to the FDB entry; a
+  router whose MAC is in the FDB but not in ARP is not placed by inference (no lookup by the
+  router's own MACs yet).
+- See the tree as Network Intelligence has it: the diagnostics download of a router has the
+  block `intelligence.topology` (see [Privacy](#privacy)); the Self-Healing route `facts`
+  shows it with router ids and names ([self-healing.md](self-healing.md)).
+
 **Observed vs. inferred.** Every cause carries `cause_status`:
 
 - `confirmed` only when the link rests on measured data: the same router, or a path seen by
@@ -384,7 +473,12 @@ score; an excluded SSID excludes its clients. Open incidents of a newly excluded
 - The bus event carries router names, entry IDs and, for client incidents, the MAC address.
   Automations and the logbook can see it.
 - The diagnostics download contains only counts, types, times, score and coverage from the
-  engine; no MAC, IP, hostname, SSID or router name.
+  engine; no MAC, IP, hostname, SSID or router name. After 1.59.4 it has the block
+  `intelligence.topology`: `routers` (one row per loaded router, numbered by `index` in the
+  order of the entry ids: `this_router`, `in_topology`, `role` = `gateway` / `child` / null,
+  `parent` = index or null, `edge` = `observed` / `inferred` / `remembered` / null, `depth`,
+  `behind` = number of routers downstream), `routers_without_place` and `gateways`. No entry
+  id, name or address; the row with `this_router: true` is the router of the download.
 
 ---
 
