@@ -1203,3 +1203,17 @@ ISSUE_FOLLOW_OUT_OF_SYNC = "follow_out_of_sync"
 # step follow_master only, never stored in the options.
 OPTION_FOLLOW_ALIGN_NOW = "follow_align_now"
 # --- end master router ---
+
+
+# --- LLM connector (v1, read only; plan 2026-12-07-llm-connector-v1) ---
+# ONE fleet-wide switch, OFF by default: on, the integration registers a
+# Home Assistant LLM API (id ``openwrt_router``, admins only) with seven
+# read-only tools that answer from memory (coordinator data and the running
+# modules), never from a router call. Written through to every router entry
+# by the options flow and applied without a reload; the field is only shown
+# when Home Assistant has the LLM classes it needs (llm_setup.llm_capable).
+OPTION_LLM_CONNECTOR_ENABLED = "llm_connector_enabled"
+DEFAULT_LLM_CONNECTOR_ENABLED = False
+DATA_LLM_CONNECTOR = f"{DOMAIN}_llm_connector"
+LLM_API_ID = "openwrt_router"
+# --- end LLM connector ---

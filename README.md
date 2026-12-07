@@ -168,6 +168,21 @@ Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home As
 - **Damit die Erkennung greift:** Werks-Hostname `OpenWrt` lassen, `lldpd` installieren (empfohlen ohnehin für die Topologie) oder `umdns` installieren.
 - **Grenzen:** Zieht ein eingerichteter Router auf eine neue IP um, erscheint er als neue Karte; der alte Eintrag bleibt und versucht es weiter. Noch nicht mit einem echten, nicht eingerichteten OpenWrt-Gerät geprüft.
 
+### Read-only LLM connector (MCP, English section)
+
+Lets a language model answer questions about your network ("Which router has the most clients?", "Where is the device with IP 192.0.2.40?") through **seven read-only tools**: `network_overview`, `router_detail`, `find_device`, `list_clients`, `radio_plan`, `incidents` and `self_healing_status`. The tools only read what the integration already has; **they never contact a router and never change anything**.
+
+- **Requirements:** Home Assistant 2026.11 or newer (older versions do not show the option) and an administrator user; a dedicated administrator just for the language model is recommended.
+- **Switching it on:** in the integration options of any router, "Read-only LLM access for all routers" (`llm_connector_enabled`, off by default). One switch for the whole fleet, applied at once without a restart.
+- **Connecting:** add Home Assistant's "Model Context Protocol Server" integration, then connect the client (e.g. Claude Desktop or Claude Code) to `https://<your-ha>/api/mcp/openwrt_router` only, signing in with OAuth. Do not use the general `/api/mcp` endpoint.
+- **If a client already uses `/api/mcp`:** by default the Model Context Protocol Server exposes all AI tools there, so after switching the connector on these tools sit next to Assist tools that switch devices. In its options either switch off "Expose all AI tools" and choose only the tool sets that belong there, without OpenWrt Router, or switch on "Read-only". A repair issue says so while it is not fixed. Do not combine Assist and OpenWrt Router in a conversation agent either.
+- **Privacy:** every answer goes to the provider of the language model, and it is personal data. Host names (often "iPhone-of-…") and IPv4 addresses are sent in plain text; MAC addresses never, only as a pseudonymous `device_ref`. That pseudonym stays the same, so the provider can build a long-term profile of a device. A local language model is the strongest protection.
+- **Protection:** administrators only (no system users), checked by Home Assistant and again by every tool; at most 30 calls per minute and user (`rate_limited`); answers at most 6 KB (`output_too_large` if even a cut answer does not fit); a final check for anything shaped like a MAC address (`output_rejected`); errors as fixed codes only; usage counted per hour in the audit log.
+- **Residual risk:** host names, SSIDs and device names come from the network and may contain text that tries to steer the model. They are cut to 64 characters and placed under `untrusted`, and the model is told they are data, not instructions, but this cannot be ruled out completely. **Do not combine this API with tools that can change things in the same client.**
+- **Limits:** data is as old as the last poll; not yet tested in a real Home Assistant instance or with a real MCP client.
+
+➡️ [LLM connector (German)](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/llm-connector.md)
+
 ## `03 /` Installation
 
 **Voraussetzungen**

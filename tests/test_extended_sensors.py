@@ -123,7 +123,12 @@ class TestOptionsFlow:
             mock_entry.return_value = entry
             result = await flow.async_step_init(user_input=None)
         keys = {str(k) for k in result["data_schema"].schema}
-        assert keys == {
+        # LLM connector (plan 2026-12-07): one fleet switch, off by default,
+        # offered only when Home Assistant has the LLM classes (>= 2026.11).
+        from custom_components.openwrt_router.llm_setup import llm_capable
+
+        llm_keys = {"llm_connector_enabled"} if llm_capable() else set()
+        assert keys - llm_keys == {
             CONF_EXTENDED_WIFI_SENSORS,
             CONF_TOPOLOGY_PORT_DEBUG,
             CONF_TOPOLOGY_PANEL_ALL_USERS,
@@ -150,6 +155,7 @@ class TestOptionsFlow:
             # Discovery way 2 (1.56.0): per router, on by default.
             "discovery_suggest",
         }
+        assert llm_keys <= keys
 
     @pytest.mark.asyncio
     async def test_switching_on_applies_and_stores_preexisting(self):

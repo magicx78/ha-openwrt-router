@@ -854,3 +854,36 @@ async def async_get_config_entry_diagnostics(
 
 
 # --- end master router
+
+
+# --- LLM connector (v1, read only; plan 2026-12-07) ---
+# One more block ("llm_connector") for a router entry: flags (enabled,
+# capable, registered) and counters only. No user, no tool argument, no
+# router id. A failure here never fails the download.
+_async_get_config_entry_diagnostics_follow = async_get_config_entry_diagnostics
+
+
+def _llm_connector_summary(hass: HomeAssistant) -> dict[str, Any]:
+    """Flags and counters of the LLM connector; never fails."""
+    try:
+        from .llm_setup import diagnostics_summary
+
+        return diagnostics_summary(hass)
+    except Exception as err:  # noqa: BLE001 - the download must not fail
+        _LOGGER.debug("LLM connector diagnostics failed: %s", type(err).__name__)
+        return {"error": True}
+
+
+@_sec_wraps(_async_get_config_entry_diagnostics_follow)
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant,
+    entry: OpenWrtConfigEntry,
+) -> dict[str, Any]:
+    """Diagnostics of the entry plus the LLM connector block (routers only)."""
+    diagnostics = await _async_get_config_entry_diagnostics_follow(hass, entry)
+    if not is_switch_entry(entry):
+        diagnostics["llm_connector"] = _llm_connector_summary(hass)
+    return diagnostics
+
+
+# --- end LLM connector
