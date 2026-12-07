@@ -66,7 +66,7 @@ def router_facts(hass: HomeAssistant, router_id: str) -> dict[str, Any]:
     try:
         risk = hpf.risk_context_for(pf, PREVIEW_ACTION, params)
         routers, why = dns_dependant_routers(hass, router_id, pf)
-        _routers, clients = service_dependants(
+        _routers, unconfirmed, clients = service_dependants(
             hass, router_id, pf, risk.service_dependant_clients
         )
         result = hpf.run_preflight(pf, PREVIEW_ACTION, params)
@@ -74,6 +74,7 @@ def router_facts(hass: HomeAssistant, router_id: str) -> dict[str, Any]:
         _LOGGER.debug("Self-Healing preview: %s", type(err).__name__)
         return {**out, "error": "derivation_failed"}
     out["service_dependant_routers"] = _shown(routers, why)
+    out["service_neighbours_unconfirmed"] = _shown(unconfirmed, why)
     out["service_dependant_clients"] = _shown(
         clients,
         "dependant_routers_unknown" if routers is None else "own_dns_role_unknown",

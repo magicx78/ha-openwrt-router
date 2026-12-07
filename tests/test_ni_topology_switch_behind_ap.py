@@ -32,6 +32,7 @@ from unittest.mock import AsyncMock
 import fleet_switch_behind_ap_case as case
 import pytest
 from core_testkit import FakeEntry
+from homeassistant.config_entries import ConfigEntryState
 from test_heal_c2i_live_facts import (
     AP_ADDR,
     AP_UCI_DHCP,
@@ -149,6 +150,9 @@ class Fleet(Live):
         for r in OTHERS:
             eid = ENTRY[r]
             entry = FakeEntry(eid, host=case.HOST[r])
+            # a real router entry is LOADED; one without a state blocks
+            # Self-Healing (docs 18.10)
+            entry.state = ConfigEntryState.LOADED
             data = SimpleNamespace(
                 last_seen=other.last_seen,
                 wan_status={"diag_facts": {"dns_servers": [{"address": GW_ADDR}]}},

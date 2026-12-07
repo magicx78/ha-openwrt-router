@@ -94,6 +94,12 @@ MEASUREMENTS_MAX: Final = 32  # keys of ``before`` / ``after``
 CHECKS_MAX: Final = 32
 FACTORS_MAX: Final = 16
 REASONS_MAX: Final = 16
+# A neighbour token (fix of the disabled neighbour, docs 18.10): "n" and 16
+# hex digits of a sha256 over a config entry id - a code, never the entry
+# id, an address or a name (``heal_preflight.neighbour_token``).
+NEIGHBOUR_TOKEN_RE: Final = re.compile(r"n[0-9a-f]{16}")
+# at most this many neighbours to confirm (the routes' list limit)
+NEIGHBOURS_MAX: Final = 16
 AUDIT_REFS_MAX: Final = 64
 RECENT_FAILURES_MAX: Final = 10
 EXTERNAL_WRITES_MAX: Final = 200
@@ -972,10 +978,21 @@ class Approval(_Record):
     requested_by: Actor | None = None
     decided_by: Actor | None = None
     expires_at: float | None = None
+    # the neighbour tokens the admin confirmed with the approval, sorted
+    # (review P2-1 of the disabled-neighbour fix, docs 18.10): the call
+    # runs only while the neighbours to confirm are exactly these. Written
+    # only when not empty, so a record without neighbours is stored as
+    # before and a file without the key loads with none.
+    neighbours_confirmed: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Validate."""
         _set(self, "status", _enum(ApprovalStatus, self.status, "approval.status"))
+        _set(
+            self,
+            "neighbours_confirmed",
+            _neighbour_tokens(self.neighbours_confirmed, "approval.neighbours"),
+        )
         _set(
             self,
             "guard_approval_id",
@@ -993,6 +1010,28 @@ class Approval(_Record):
             _opt_enum(Actor, self.decided_by, "approval.decided_by"),
         )
         _set(self, "expires_at", _opt_ts(self.expires_at, "approval.expires_at"))
+
+    def to_dict(self) -> dict[str, Any]:
+        """JSON form; without ``neighbours_confirmed`` when it is empty."""
+        data = _to_dict(self)
+        if not self.neighbours_confirmed:
+            del data["neighbours_confirmed"]
+        return data
+
+
+def _neighbour_tokens(value: Any, what: str) -> tuple[str, ...]:
+    """Sorted, distinct neighbour tokens (at most :data:`NEIGHBOURS_MAX`)."""
+    out = _tuple(
+        value,
+        what,
+        NEIGHBOURS_MAX,
+        lambda v: (
+            v if isinstance(v, str) and NEIGHBOUR_TOKEN_RE.fullmatch(v) else _fail(what)
+        ),
+    )
+    if list(out) != sorted(set(out)):
+        _fail(what)
+    return out
 
 
 # ``BackupRef.reason`` when no backup was taken (C2 plan §4): the option

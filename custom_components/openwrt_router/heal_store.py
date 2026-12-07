@@ -35,6 +35,14 @@ entry never drops a record: the record loads without its ``verify`` part,
 counts as a damaged part and holds its router (the fleet, if the section
 itself is unreadable); an unreadable eviction count counts as "evicted".
 
+**The confirmed neighbours** (docs 18.10, review P2-1): ``approval`` may
+carry ``neighbours_confirmed`` (sorted neighbour tokens). It is written only
+when not empty, so every record without confirmed neighbours is stored
+byte for byte as before, and a file without the key loads with none (no
+minor step). Only an approval given while the write path is released has
+the key; release 1.59.4 and older refuse such a record as damaged and hold
+its router (the safe side).
+
 **Write before act.** :meth:`SelfHealingStore.async_apply_durable` writes
 the new state and reads the file back before it reports success; only then
 does the record change in memory. Home Assistant's ``Store.async_save``

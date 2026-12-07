@@ -220,6 +220,10 @@ class RiskContext:
     target service is enabled in ``rc list`` (False: disabled on purpose).
     ``service_dependant_routers`` / ``service_dependant_clients``: other
     routers and clients that use this router's target service (DNS/DHCP).
+    ``service_neighbours_unconfirmed``: of those routers, how many Home
+    Assistant holds no current data of (disabled, not loaded, or loaded but
+    unreachable for 30 minutes with clean last data); the admin confirms
+    each by name in the approval dialog (docs 18.10).
     ``service_config_unapplied``: the saved configuration of the target
     service differs from the running one or changed recently, so a restart
     would put a change into effect (review of PR #77).
@@ -235,6 +239,7 @@ class RiskContext:
     service_enabled: bool | None = None
     service_dependant_routers: int | None = None
     service_dependant_clients: int | None = None
+    service_neighbours_unconfirmed: int | None = None
     service_config_unapplied: bool | None = None
     clients_on_router: int | None = None
     clients_on_target: int | None = None
@@ -256,6 +261,7 @@ class RiskContext:
                 "dependants",
                 "service_dependant_routers",
                 "service_dependant_clients",
+                "service_neighbours_unconfirmed",
                 "clients_on_router",
                 "clients_on_target",
                 "open_security_findings",
@@ -442,6 +448,11 @@ def classify_risk(va: hc.ValidatedAction, context: RiskContext) -> RiskAssessmen
       depends on it);
     * a service restart while the saved configuration of the service is
       not applied (the restart would put it into effect): HIGH;
+    * a service restart beside router entries Home Assistant holds no current data
+      of (``service_neighbours_unconfirmed``): at least MEDIUM, named
+      ``service_neighbours_unconfirmed`` - never without a person, the
+      admin confirms each by name (the engine refuses the approval
+      otherwise);
     * a needed fact not known: HIGH and unassessed (``context_missing``),
       except a fact in :data:`CONFIRMED_AT_APPROVAL` for its action (C2-I).
 
@@ -484,6 +495,12 @@ def classify_risk(va: hc.ValidatedAction, context: RiskContext) -> RiskAssessmen
         and c.service_dependant_routers > 0
     ):
         raise_to(RiskClass.MEDIUM, "service_serves_other_routers")
+    if (
+        d is hc.Disruption.SERVICE
+        and c.service_neighbours_unconfirmed is not None
+        and c.service_neighbours_unconfirmed > 0
+    ):
+        raise_to(RiskClass.MEDIUM, "service_neighbours_unconfirmed")
     if d is hc.Disruption.ROUTER or (
         d in (hc.Disruption.RADIO, hc.Disruption.INTERFACE)
         and c.target_on_mgmt_path is True
@@ -1058,6 +1075,7 @@ def decide(
         "dependants": c.dependants,
         "service_dependant_routers": c.service_dependant_routers,
         "service_dependant_clients": c.service_dependant_clients,
+        "service_neighbours_unconfirmed": c.service_neighbours_unconfirmed,
         "est_outage_s": e.est_outage_s,
     }
     _hit(hits, "impact_summary", None, **impact)
@@ -1947,6 +1965,7 @@ REASON_TEXT_DE: Final[Mapping[str, str]] = MappingProxyType(
         "uplink_for_other_routers": "Hinter diesem Ziel hängen weitere Router.",
         "clients_affected": "Verbundene Clients wären betroffen.",
         "service_serves_other_routers": "Andere Router und ihre Clients nutzen DNS/DHCP dieses Routers.",
+        "service_neighbours_unconfirmed": "Router ohne aktuelle Daten in Home Assistant (abgeschaltet, nicht geladen oder seit 30 Minuten nicht erreichbar) – vor der Freigabe einzeln bestätigen",
         "service_config_unapplied": "Die gespeicherte Konfiguration des Dienstes ist nicht angewendet; ein Neustart würde sie in Kraft setzen (Drift-Playbook statt Neustart).",
         "context_missing": "Nötige Angaben zum Router fehlen; das Risiko gilt als hoch.",
         "not_in_catalog": "Nicht im Katalog: das Risiko gilt als hoch.",

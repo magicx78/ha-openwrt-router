@@ -30,11 +30,12 @@ import wifiCSS from '../wifi/wifi.css?inline';
 import shCSS from './selfhealing.css?inline';
 import {
   ACK_HINT, ACK_LABEL, ALL_STATES, CANDIDATE_LABEL, CANDIDATE_NOTE, DEFAULT_LIST_FILTERS, EMPTY_TEXT, EMPTY_TITLE,
-  HOLD_OUTCOME_NOTE, LOADING_TEXT, MANUAL_TITLE, MASKED_TEXT, MODE_NOTE, NO_CANDIDATE_TEXT, NO_ROLLBACK_TEXT,
+  HOLD_OUTCOME_NOTE, LOADING_TEXT, MANUAL_TITLE, MASKED_TEXT, MODE_NOTE, NEIGHBOURS_HINT, NEIGHBOURS_TITLE, NEIGHBOURS_UNKNOWN_TEXT,
+  NO_CANDIDATE_TEXT, NO_ROLLBACK_TEXT,
   NO_SESSION_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS, RELEASED_TEXT,
   RELEASED_TITLE, ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
   backupText, checkIdText, checkStatusView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
-  routerName, verificationView, whatHappensText,
+  neighbourAckText, routerName, verificationView, whatHappensText,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
   isEmptyList, isoUtc, listNotes, modeText, modeWhy, needsModeNote, outcomeView, permissionText, playbookText,
@@ -44,9 +45,11 @@ import {
   type ListFilter, type ListFilters, type Tone,
 } from './shLogic.ts';
 import { createShLoader, type LoadHow, type LoadResult, type ShLoader } from './shLoader.ts';
-import { FLOW_INIT, canConfirm, createShFlow, mustCloseDialog, ticketMatches, type DialogTarget, type FlowState } from './shFlow.ts';
+import {
+  FLOW_INIT, ackedNeighbours, canConfirm, createShFlow, mustCloseDialog, ticketMatches, ticketOf, type DialogTarget, type FlowState,
+} from './shFlow.ts';
 import type {
-  ActionList, ActionRow, Candidate, Change, Detail, Escalation, Explanation, Gate, Hold, Opt, Overview, Plan, Policy,
+  ActionList, ActionRow, Candidate, Change, Detail, Escalation, Explanation, Gate, Hold, Neighbour, Opt, Overview, Plan, Policy,
   PlanPreflight, RecordDetail, RouterRow, Settings, ShApi, ShWriteApi,
 } from './shTypes';
 
@@ -56,6 +59,8 @@ export interface Controls {
   onOpen: (t: DialogTarget) => void;
   onClose: () => void;
   onAck: (v: boolean) => void;
+  /** Ticks a router box of an approval (docs 18.10) in the list the dialog shows. */
+  onNeighbourAck: (token: string, v: boolean, list: readonly Neighbour[]) => void;
   onConfirm: () => void;
 }
 
@@ -1230,8 +1235,10 @@ export function dialogKey(key: string, shift: boolean, count: number, index: num
  * (a held Enter never sends), Tab stays in, Esc closes (not while the
  * request runs), the focus returns to the button that opened it. The
  * confirm button is disabled until canConfirm(): for an approval the ticked
- * confirmation AND the record still as the dialog shows it (waiting, same
- * ticket and preflight); else the dialog says the data changed.
+ * confirmation, every router box ticked (docs 18.10: one per router Home
+ * Assistant holds no data of; an unreadable list blocks) AND the record still
+ * as the dialog shows it (waiting, same ticket and preflight); else the
+ * dialog says the data changed.
  */
 export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; detail: Detail | null; ov: Overview | null }) {
   const t = controls.flow.dialog;
@@ -1262,6 +1269,7 @@ export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; de
   if (!t) return null;
   const flow = controls.flow;
   const record = detail && detail.action.actionId === t.actionId ? detail.action : null;
+  const ticket = record ? ticketOf(detail) : null;
   const name = t.routerId ? routerName(t.routerId, ov) : routerName(record?.routerId, ov);
   const changed = t.kind === 'approve' && !ticketMatches(t, record);
   return (
@@ -1322,11 +1330,12 @@ export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; de
                 <span>{ACK_LABEL}</span>
               </label>
               <p className="sh-p sh-muted">{ACK_HINT}</p>
+              {ticket && <NeighbourBoxes list={ticket.neighboursToConfirm ?? null} controls={controls} />}
             </>
           )}
         </div>
         <div className="sh-actions">
-          <button type="button" className="diag-btn cfg-btn sh-action sh-action--primary" disabled={!canConfirm(flow, record)}
+          <button type="button" className="diag-btn cfg-btn sh-action sh-action--primary" disabled={!canConfirm(flow, ticket)}
             aria-busy={flow.busy || undefined} onClick={() => controls.onConfirm()}>
             {flow.busy ? 'Wird gesendet …' : DIALOG_CONFIRM[t.kind]}
           </button>
@@ -1336,6 +1345,32 @@ export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; de
         </div>
       </div>
     </div>
+  );
+}
+
+/** One box per router without data in Home Assistant (docs 18.10); an unreadable list: a note, no approval. */
+function NeighbourBoxes({ list, controls }: { list: readonly Neighbour[] | null; controls: Controls }) {
+  if (list === null) {
+    return (
+      <div className="cfg-notice cfg-notice--warn sh-error" role="alert" data-neighbours-unknown="">
+        <strong><span aria-hidden="true">⚠ </span>{NEIGHBOURS_UNKNOWN_TEXT}</strong>
+      </div>
+    );
+  }
+  if (list.length === 0) return null;
+  const acked = ackedNeighbours(controls.flow, list);
+  return (
+    <fieldset className="sh-neighbours" data-neighbours={list.length}>
+      <legend className="sh-neighbours__title">{NEIGHBOURS_TITLE}</legend>
+      {list.map(n => (
+        <label key={n.token} className="sh-ack">
+          <input type="checkbox" checked={acked.includes(n.token)} disabled={controls.flow.busy}
+            onChange={e => controls.onNeighbourAck(n.token, e.target.checked, list)} />
+          <span>{neighbourAckText(n)}</span>
+        </label>
+      ))}
+      <p className="sh-p sh-muted">{NEIGHBOURS_HINT}</p>
+    </fieldset>
   );
 }
 
@@ -1561,8 +1596,9 @@ export function SelfHealingView({ api, writeApi = null, isAdmin = false }: { api
     onOpen: t => flow.open(t),
     onClose: () => flow.close(),
     onAck: v => flow.setAck(v),
-    // the record as the tab holds it NOW: an approval is sent only if it still matches the dialog
-    onConfirm: () => { void flow.confirm(stateRef.current.detail?.action ?? null); },
+    onNeighbourAck: (token, v, list) => flow.setNeighbourAck(token, v, list),
+    // the record as the tab holds it NOW (with its routers to confirm): an approval is sent only if it still matches the dialog
+    onConfirm: () => { void flow.confirm(ticketOf(stateRef.current.detail)); },
   } : null), [flow, flowState]);
   // the rights went away (latch shut, session gone, no admin): an open dialog closes
   const allowedNow = controlsAllowed(state.overview, isAdmin, writeApi !== null);
