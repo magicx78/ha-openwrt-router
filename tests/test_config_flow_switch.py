@@ -725,9 +725,10 @@ async def test_fdb_toggle_saved() -> None:
 # to them updates this value on purpose. Updated for the master router
 # (1.55.0, plan 2026-12-01 P3): the box follow_master_enabled in init and
 # the step follow_master. Updated for discovery (1.56.0, plan 2026-12-01
-# discovery P3): the box discovery_suggest in init.
+# discovery P3): the box discovery_suggest in init. Updated for the LLM
+# connector (plan 2026-12-07): the box llm_connector_enabled in init.
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "92b1d08df277745c395d6b393d7291cb0c29210a9ade6c85ec74c5818b9a1b79"
+    "781e253a0aea2c7cfada9a24572994d41f87d1f056275c01dee9ab650ec57598"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",
@@ -742,6 +743,9 @@ ROUTER_OPTIONS_PARTS = (
     "_traffic_option_fields",
     "_offer_config_backup_option",
     "_apply_config_backup_option",
+    "_llm_connector_option_fields",
+    "_apply_llm_connector_option",
+    "_write_llm_connector_through",
 )
 
 
