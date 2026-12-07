@@ -5249,10 +5249,11 @@ class _LldpWalk:
 
     def _passed_on(self, other: str, node: str, port: str, tree: Topology) -> bool:
         """``other`` sees on ``port`` (its way up) a router outside ``node``
-        and its chain: ``node`` need not be its parent."""
+        and its chain: ``node`` need not be its parent. A neighbour whose
+        LLDP entry names no port may sit on that port as well."""
         chain = {node, *tree.chain(node)}
         return any(
-            mid not in chain and self.ports.get((other, mid)) == port
+            mid not in chain and self.ports.get((other, mid)) in (port, None)
             for mid in self.neighbours.get(other, ())
         )
 

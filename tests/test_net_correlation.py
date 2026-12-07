@@ -628,6 +628,34 @@ def test_topology_no_upward_proof_past_a_passed_on_neighbour() -> None:
     assert topo.chain(X) == [B, A, G] and topo.behind(B) == [X]
 
 
+def test_topology_no_upward_proof_past_a_neighbour_without_port() -> None:
+    """Review of round 4, P3: as above, but X's LLDP entry for B names no
+    port. A neighbour on an unknown port may sit on X's way up as well, so
+    X seeing A there proves nothing either: X hangs on B, not on A."""
+    X = D
+    links = {
+        G: xlink(G, gateway=True, trunk={HOST_X[A]: "lan1", HOST_X[B]: "lan1"}),
+        A: xlink(A, trunk={HOST_X[G]: "wan", HOST_X[B]: "lan1"}),
+        B: xlink(
+            B,
+            trunk={HOST_X[G]: "wan", HOST_X[A]: "wan"},
+            lldp=(lldp("wan", management_ip=HOST_X[A]), lldp("lan2", management_ip=HOST_X[X])),
+        ),
+        X: xlink(
+            X,
+            trunk={HOST_X[G]: "wan"},
+            lldp=(
+                {"capabilities": ["Bridge"], "management_ip": HOST_X[B]},
+                lldp("wan", management_ip=HOST_X[A]),
+            ),
+        ),
+    }
+    topo = build_topology(links, None, T0)
+    assert topo.uplinks[B].parent == A
+    assert topo.uplinks[X].parent == B
+    assert topo.chain(X) == [B, A, G] and topo.behind(B) == [X]
+
+
 # --- correlation per root type ------------------------------------------------------
 
 

@@ -34,7 +34,13 @@ Stand: 2026-11-30 · Version: v1.53.0
       `local_port='wan.1'` ein, der dann Kandidat für Router über ihm wurde (Gateway 0 statt 3
       Abhängige), und hielt `eth0.1` und `eth0.2` für gleich (richtige Kante abgelehnt).
       Lösung bräuchte `local_port` aus der Trunk-Map und nur Basis↔Unterschnittstelle
-      gleichsetzen, nie `.1`↔`.2`.
+      gleichsetzen, nie `.1`↔`.2`. Ein LLDP-Portname wirkt als `local_port` auch in der
+      Ableitung und kann dort einen Router falsch einhängen.
+- [ ] **Router ohne lldpd, der LLDP durchreicht (Review #147 Runde 4, P2):** echt G–A–X–B, X
+      per Ableitung unter A, A sieht B durch X hindurch per LLDP → B hängt beobachtet unter A
+      (eine Ebene zu hoch), X zählt 0 Abhängige. Abhilfe: in `_LldpWalk._below` keinen Platz
+      geben, wenn `node` am selben Port schon ein Kind ohne eigene LLDP-Daten hat. Vorher an
+      echter Hardware prüfen, ob so etwas vorkommt (Linux-Bridge reicht LLDP nicht weiter).
 - [ ] **Mehrdeutigkeit durch neue beobachtete Kanten (Review P2-1):** echt G–A–B–C; nach einer
       neuen beobachteten Kante kann die Regel „genau ein nächster Kandidat“ der Ableitung (Schritt
       2) für C mehrdeutig werden, C bleibt dann ohne Platz. Für C selbst sicher (unbekannt), die

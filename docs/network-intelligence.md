@@ -197,7 +197,13 @@ that moves this way (*C*) changes its uplink once; the Time Machine records one
   router that names it so sees its parent there by LLDP, the walk takes that port for a
   downstream one and can hang the parent below it (inverted edge). Treating a subinterface as
   its base port is no fix: it hangs a router on its own LLDP port name and makes `eth0.1`
-  and `eth0.2` equal (see TODO.md).
+  and `eth0.2` equal (see TODO.md). A port name taken from LLDP also acts in the inference
+  step (`local_port` becomes the router's way up), so a mismatch can misplace a router there
+  as well.
+- A router **without lldpd that still passes LLDP frames on** (e.g. a plain switch chip) is
+  invisible to the walk: in gateway - A - X - B with X placed below A by inference and A
+  seeing B through X, B hangs on A, one level too high, and X counts no dependant. A Linux
+  bridge does not forward LLDP by default; not checked on hardware (see TODO.md).
 - A router without a place counts as a dependant of no router. For its real parent and every
   router above, `behind` (and Self-Healing's `dependants`) is then **too low, not unknown**.
   Only the router without a place itself has unknown dependants.
