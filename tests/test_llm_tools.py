@@ -792,3 +792,135 @@ def test_connector_modules_reach_no_write_function(module) -> None:
             for alias in node.names
         }
         assert "homeassistant.helpers.llm" not in imported
+
+
+# --- review P2-5: a router that is offline ------------------------------------------------
+
+
+async def test_clients_of_an_offline_router_are_left_out(world) -> None:
+    world.coordinators[E2].last_update_success = False
+    gap = f"router_offline:{R2}"
+    data, error = await call(world, "list_clients")
+    assert error is False and gap in data["gaps"]
+    assert {i["router_id"] for i in data["items"]} == {R1}
+    assert data["summary"]["total"] == 1
+    assert data["as_of"] == "2026-12-07T09:30:00+00:00"
+    data, _ = await call(world, "list_clients", {"router": R2})
+    assert data["items"] == [] and gap in data["gaps"]
+    data, _ = await call(world, "find_device", {"query": "tablet"})
+    assert data["summary"]["matches"] == 0 and gap in data["gaps"]
+    data, _ = await call(world, "find_device", {"query": "10.0.0.21"})
+    assert data["summary"]["matches"] == 0
+
+
+async def test_router_detail_marks_old_data(world) -> None:
+    world.coordinators[E2].last_update_success = False
+    data, error = await call(world, "router_detail", {"router": R2})
+    assert error is False
+    assert data["items"][0]["stale"] is True
+    assert f"router_offline:{R2}" in data["gaps"]
+    data, _ = await call(world, "router_detail", {"router": R1})
+    assert data["items"][0]["stale"] is False and data["gaps"] == []
+
+
+# --- review P2-6: radio_plan stays below 6 KB ---------------------------------------------
+
+
+async def test_radio_plan_keeps_at_most_eight_findings(world) -> None:
+    from custom_components.openwrt_router import channel_plan
+
+    finding = {
+        "type": "same_channel",
+        "band": "5g",
+        "radios": [
+            {"router": R1, "radio": "phy1", "channel": 36, "width_mhz": 80},
+            {"router": R2, "radio": "phy1", "channel": 36, "width_mhz": 80},
+        ],
+        "rf_status": {"status": "measured", "downgraded": False, "reason": "x"},
+    }
+    with patch.object(channel_plan, "analyze", lambda *_a, **_kw: [finding] * 30):
+        data, error = await call(world, "radio_plan")
+    assert error is False
+    assert data["summary"]["findings_total"] == 30
+    assert len(data["summary"]["findings"]) == 8
+    assert len(json.dumps(data, ensure_ascii=False).encode("utf-8")) <= 6144
+
+
+# --- review P3-9: system users ------------------------------------------------------------
+
+
+async def test_a_system_user_is_refused(world) -> None:
+    from core_testkit import add_user
+
+    add_user(world.hass, "user-system", admin=True, system_generated=True)
+    assert await call(world, "network_overview", user="user-system") == (
+        {"error": "not_authorized"},
+        True,
+    )
+
+
+# --- review P3-10: IPv4 only --------------------------------------------------------------
+
+
+async def test_ipv6_addresses_never_leave(world) -> None:
+    world.ap().clients[0]["ip"] = "fd00::200:ff:fe00:b01"
+    world.ap().arp_table = {}
+    for name, args in (("list_clients", {}), ("find_device", {"query": "tablet"})):
+        data, error = await call(world, name, args)
+        assert error is False
+        assert "fd00" not in json.dumps(data), name
+    assert await call(world, "find_device", {"query": "fd00::1"}) == (
+        {"error": "bad_argument"},
+        True,
+    )
+
+
+# --- review P3-11 and P3-12: positive lists of Network Intelligence ------------------------
+
+
+async def test_router_badges_pass_known_counters_only(world) -> None:
+    from custom_components.openwrt_router import net_query
+
+    badges = {E2: {"warning": 2, "secret": 7, "info": "x", "critical": True}}
+    ni, sec, diag = modules_on([ni_incident()])
+    with ni, sec, diag, patch.object(net_query, "router_badges", lambda *_a: badges):
+        data, _ = await call(world, "network_overview")
+    ap = next(i for i in data["items"] if i["router_id"] == R2)
+    assert ap["incidents"] == {"info": 0, "warning": 2, "critical": 0}
+
+
+async def test_child_incidents_are_left_out(world) -> None:
+    from custom_components.openwrt_router import net_query
+
+    page = {
+        "incidents": [
+            {"id": "inc_0001", "severity": "warning", "routers": [E2]},
+            {"id": "inc_0002", "severity": "warning", "routers": [E2], "child": True},
+        ]
+    }
+    ni, sec, diag = modules_on([ni_incident()])
+    with ni, sec, diag, patch.object(net_query, "incidents_page", lambda *_a: page):
+        data, _ = await call(world, "incidents", {"source": "network"})
+    assert [i["id"] for i in data["items"]] == ["inc_0001"]
+
+
+# --- review P3-13: the Security Center limit ------------------------------------------------
+
+
+async def test_security_incidents_beyond_the_limit_name_a_gap(world) -> None:
+    many = [
+        {**SEC_INCIDENT, "id": f"sec_{i:08d}", "status": "resolved"} for i in range(200)
+    ]
+    with patch.object(
+        security_center, "async_get_security_center", lambda _h: security_fake(many)
+    ):
+        data, error = await call(world, "incidents", {"source": "security"})
+    assert error is False and data["items"] == []
+    assert "security_incidents_limited" in data["gaps"]
+    with patch.object(
+        security_center,
+        "async_get_security_center",
+        lambda _h: security_fake([SEC_INCIDENT]),
+    ):
+        data, _ = await call(world, "incidents", {"source": "security"})
+    assert "security_incidents_limited" not in data["gaps"]

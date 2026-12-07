@@ -74,11 +74,11 @@ _MAC_RE: Final = re.compile(
 _PARTIAL_MAC_RE: Final = re.compile(r"[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{0,2}){1,5}")
 # a search of hex digits only (4 or more, separators allowed) could find a
 # device by a piece of the MAC inside its host name: refused
-_HEX_SEARCH_RE: Final = re.compile(r"(?:[0-9A-Fa-f][:\-. ]?){3,}[0-9A-Fa-f]")
+_HEX_SEARCH_RE: Final = re.compile(r"(?:[0-9A-Fa-f][:\-. ]*){3,}[0-9A-Fa-f]")
 _MAX_PORTS: Final = 24
 _MAX_SERVICES: Final = 40
 _MAX_RADIOS: Final = 16
-_MAX_FINDINGS: Final = 20
+_MAX_FINDINGS: Final = 8
 _SOURCE_SCAN_LIMIT: Final = 200
 
 
@@ -196,6 +196,18 @@ def _fleet(hass: HomeAssistant) -> tuple[list[_Router], set[str]]:
     return routers, gaps
 
 
+def _online(routers: Iterable[_Router]) -> list[_Router]:
+    """Routers whose last poll succeeded; their client data is current."""
+    return [r for r in routers if r.online]
+
+
+def _mark_offline(routers: Iterable[_Router], answer: _Answer) -> None:
+    """Gap ``router_offline:<router_id>`` for every router with old data."""
+    for router in routers:
+        if router.data is not None and not router.online:
+            answer.gaps.add(f"router_offline:{router.router_id}")
+
+
 def _find_router(routers: list[_Router], wanted: str) -> _Router:
     """By router id, else by the exact entry title (case-insensitive)."""
     for router in routers:
@@ -236,10 +248,11 @@ def _flag(value: Any) -> bool:
 
 
 def _ip(value: Any) -> str | None:
+    """IPv4 only: an IPv6 address may carry the MAC (EUI-64)."""
     if not isinstance(value, str) or not value:
         return None
     try:
-        return ipaddress.ip_address(value.strip()).compressed
+        return ipaddress.IPv4Address(value.strip()).compressed
     except ValueError:
         return None
 
@@ -378,9 +391,13 @@ def _security(hass: HomeAssistant, answer: _Answer) -> list[Mapping[str, Any]] |
     if view.get("ready") is False:
         answer.gaps.add("security_center_not_ready")
     answer.sources.add("security_center")
+    found = view.get("incidents") or []
+    if len(found) >= _SOURCE_SCAN_LIMIT:
+        # the overview cuts before any status filter: open ones may be missing
+        answer.gaps.add("security_incidents_limited")
     return [
         inc
-        for inc in view.get("incidents") or []
+        for inc in found
         if isinstance(inc, Mapping) and inc.get("status") != "resolved"
     ]
 
@@ -450,12 +467,7 @@ async def network_overview(
             )
         item["uplink"] = uplinks.get(router.router_id)
         item["incidents"] = (
-            None
-            if badges is None
-            else {
-                **dict.fromkeys(SEVERITIES, 0),
-                **badges.get(router.entry.entry_id, {}),
-            }
+            None if badges is None else _badge(badges.get(router.entry.entry_id))
         )
         item["untrusted"] = _router_names(router)
         items.append(item)
@@ -482,6 +494,17 @@ async def network_overview(
         },
     }
     return _finish(items, answer, routers, ctx, summary)
+
+
+def _badge(counts: Any) -> dict[str, int]:
+    """Counts per severity from a badge, known keys and numbers only."""
+    badge = dict.fromkeys(SEVERITIES, 0)
+    if isinstance(counts, Mapping):
+        for severity in SEVERITIES:
+            value = _int(counts.get(severity))
+            if value is not None:
+                badge[severity] = value
+    return badge
 
 
 def _ni_counts(
@@ -591,8 +614,10 @@ async def router_detail(
         "router_id": router.router_id,
         "role": _role(router),
         "online": router.online,
+        "stale": not router.online,
         "firmware": _firmware(router),
     }
+    _mark_offline([router], answer)
     if data is None:
         answer.gaps.add("router_data_missing")
     else:
@@ -776,7 +801,12 @@ async def find_device(
     kind, needle = _query(args["query"])
     routers, gaps = _fleet(hass)
     answer = _Answer(gaps=gaps)
-    matched = [dev for dev in _devices(routers).values() if _matches(dev, kind, needle)]
+    _mark_offline(routers, answer)
+    matched = [
+        dev
+        for dev in _devices(_online(routers)).values()
+        if _matches(dev, kind, needle)
+    ]
     matched.sort(key=lambda d: (not d.wifi, (d.hostname or "").casefold(), d.ip or ""))
     items = []
     for dev in matched[: args["limit"]]:
@@ -842,9 +872,10 @@ async def list_clients(
     chosen = (
         routers if args["router"] is None else [_find_router(routers, args["router"])]
     )
-    names = {mac: dev.hostname for mac, dev in _devices(routers).items()}
+    _mark_offline(chosen, answer)
+    names = {mac: dev.hostname for mac, dev in _devices(_online(routers)).items()}
     rows = []
-    for router in chosen:
+    for router in _online(chosen):
         aps = _aps(router.data)
         for client in _clients(router.data):
             mac = _mac(client.get("mac"))
@@ -1019,6 +1050,8 @@ def _network_rows(
     )
     rows = []
     for inc in page.get("incidents") or []:
+        if not isinstance(inc, Mapping) or inc.get("child") is True:
+            continue  # a silent child counts with its root (as in the overview)
         item = {
             "source": "network",
             "id": _code(inc.get("id")),
@@ -1323,7 +1356,8 @@ def _check(param: Param, value: Any) -> Any:
 
 
 async def async_user_is_admin(hass: HomeAssistant, user_id: Any) -> bool:
-    """The second check after HA's: the user exists, is active and admin."""
+    """The second check after HA's: the user exists, is active and admin and
+    is no system user (e.g. the Supervisor)."""
     if not isinstance(user_id, str) or not user_id:
         return False
     try:
@@ -1335,6 +1369,7 @@ async def async_user_is_admin(hass: HomeAssistant, user_id: Any) -> bool:
         user is not None
         and getattr(user, "is_active", False) is True
         and getattr(user, "is_admin", False) is True
+        and getattr(user, "system_generated", False) is not True
     )
 
 
