@@ -6,7 +6,14 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
-### Offen aus der NI-Topologie (LLDP hinter abgeleiteter Kante, nach 1.59.4)
+### Offen aus 1.59.5 (Self-Healing-Nachbarn #146, NI-Topologie #147)
+
+- [ ] **Nach dem Update auf 1.59.5 an der echten Instanz prüfen** (Checkliste im Release-PR):
+  Router-Baum in der Diagnose (`intelligence.topology`), APs hinter einem AP mit Platz,
+  Route `selfhealing/v1/facts` als Admin, Self-Healing weiter überall „Beobachten“,
+  Schreib-Routen 403.
+
+#### NI-Topologie: LLDP hinter abgeleiteter Kante (PR #147)
 
 - [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
       Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
@@ -49,6 +56,19 @@ Stand: 2026-11-30 · Version: v1.53.0
       LLDP; fehlt dort der Eintrag des Elternteils, bleibt `local_port` leer (der neue Lauf ab
       den übrigen Routern nimmt dann die Trunk-Map). Angleichen, wenn es stört.
 
+#### Self-Healing: abgeschaltete oder stumme Router-Einträge (PR #146)
+
+- [ ] **Letzte bekannte Lage je Router-Eintrag speichern:** Network Intelligence vergisst die
+      Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
+      letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
+      nachweislich hinter dem Ziel hing oder dessen Adresse nutzte, weiter hart sperren, statt
+      nur per Häkchen bestätigt zu werden (docs/self-healing.md 18.10). Für einen geladenen, seit
+      30 Minuten nicht erreichbaren Router liest die Herleitung schon seine letzten Daten im
+      Speicher (Review P1-2); nach einem HA-Neustart oder für deaktivierte Einträge fehlen sie.
+- [ ] An echter Hardware und im Browser prüfen: Dialog mit Häkchen je abgeschaltetem Router,
+      Freigabe nur mit allen Häkchen; ein geladener Router, der 30 Minuten nicht antwortet,
+      erscheint im Dialog; gleichnamige Router tragen ihre Kurzkennung.
+
 ### Offen aus 1.59.4 (Vorher/Nachher und Schlaf-Erkennung #144, Self-Healing C2-I #143)
 
 - [ ] **Nach dem Update auf 1.59.4 an der echten Instanz prüfen** (Checkliste im Release-PR):
@@ -71,19 +91,6 @@ Stand: 2026-11-30 · Version: v1.53.0
       Herleitung der abhängigen Router nicht (nicht Teil von `uci get dhcp`).
 - [ ] Drift-Zweig `drift_in_service_area` → `service_config_unapplied=True` in
       `MemoryFactsProvider.collect` ohne eigenen Test (nur `to_decision_input` getestet).
-
-#### Self-Healing: abgeschaltete Router-Einträge (fix/heal-disabled-neighbour)
-
-- [ ] **Letzte bekannte Lage je Router-Eintrag speichern:** Network Intelligence vergisst die
-      Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
-      letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
-      nachweislich hinter dem Ziel hing oder dessen Adresse nutzte, weiter hart sperren, statt
-      nur per Häkchen bestätigt zu werden (docs/self-healing.md 18.10). Für einen geladenen, seit
-      30 Minuten nicht erreichbaren Router liest die Herleitung schon seine letzten Daten im
-      Speicher (Review P1-2); nach einem HA-Neustart oder für deaktivierte Einträge fehlen sie.
-- [ ] An echter Hardware und im Browser prüfen: Dialog mit Häkchen je abgeschaltetem Router,
-      Freigabe nur mit allen Häkchen; ein geladener Router, der 30 Minuten nicht antwortet,
-      erscheint im Dialog; gleichnamige Router tragen ihre Kurzkennung.
 
 #### Vorher/Nachher, schlafende Geräte, nicht beobachtet (PR #144)
 
