@@ -416,7 +416,11 @@ class PreflightFacts:
     # other modules
     security_findings: Fact = field(default_factory=_nc)
     uplink_incidents: Fact = field(default_factory=_nc)
+    # info incidents above the router that do not block (``type|router_id``)
+    uplink_incidents_ignored: Fact = field(default_factory=_nc)
     degraded_dependants: Fact = field(default_factory=_nc)
+    # info incidents on routers behind it that do not count (``type|router_id``)
+    degraded_dependants_ignored: Fact = field(default_factory=_nc)
     # topology (Network Intelligence's router tree)
     dependants: Fact = field(default_factory=_nc)
     upstream_hops: Fact = field(default_factory=_nc)
@@ -536,7 +540,9 @@ _SHAPES: Final[Mapping[str, str]] = MappingProxyType(
         "uptime_s": _COUNT,
         "security_findings": _COUNT,
         "uplink_incidents": _COUNT,
+        "uplink_incidents_ignored": _CODES,
         "degraded_dependants": _COUNT,
+        "degraded_dependants_ignored": _CODES,
         "dependants": _COUNT,
         "upstream_hops": _COUNT,
         "wireless_uplink": _BOOL,
@@ -584,6 +590,11 @@ VOLATILE_FACTS: Final = frozenset(
         "incident_confidence",
         "incident_families",
         "incident_fresh",
+        # info incidents on the uplink come and go all the time; what blocks
+        # stays bound through ``uplink_incidents`` (a count that grows when an
+        # ignored incident is raised to warning)
+        "uplink_incidents_ignored",
+        "degraded_dependants_ignored",
         # a live answer of rpcd, asked again for the last preflight: a
         # timeout there blocks the check, it is not another state
         "session_access",
@@ -1164,7 +1175,11 @@ def _c_no_critical_state(ctx: _Ctx) -> CheckResult:
             t.unk(getattr(f, name).reason or f"{name}_unknown")
         elif value > 0:
             t.fail(code)
-    return t.result(cid, True, "no_dangerous_state")
+    # shown, never blocking and so not among the facts used (docs 18.13)
+    ignored = f.uplink_incidents_ignored.value or f.degraded_dependants_ignored.value
+    return t.result(
+        cid, True, "uplink_info_ignored" if ignored else "no_dangerous_state"
+    )
 
 
 def _c_management_path(ctx: _Ctx) -> CheckResult:
@@ -2543,6 +2558,92 @@ def _run_path(store: Any, router_id: str) -> Fact:
     )
 
 
+# Network Intelligence's incident types on a router above the target
+# (docs 18.13). Every NI type is in exactly one set
+# (``tests/test_heal_info_uplink.py`` fails on a new one).
+# The management path: the way from Home Assistant to the target, the
+# uplink router itself, its LAN/WAN and backhaul. They block whatever their
+# severity (an info radio change can take a wireless backhaul down).
+UPLINK_PATH_INCIDENT_TYPES: Final = frozenset(
+    {
+        "router_unreachable",
+        "lan_unreachable",
+        "lan_uplink_down",
+        "lan_port_flap",
+        "lan_port_speed_drop",
+        "lan_port_errors",
+        "lan_port_load",
+        "lan_lldp_change",
+        "wan_down",
+        "wan_unstable",
+        "wan_ip_changed",
+        "wan_gateway_changed",
+        "dns_server_changed",
+        "wifi_radio_change",
+        # a busy channel on the router above a target on a wireless backhaul
+        # is the path itself (``wireless_uplink`` is never sure False)
+        "wifi_channel_busy",
+        "wifi_mass_disconnect",
+        "wifi_reconnect_storm",
+        "wifi_auth_wave",
+        "wifi_auth_failures",  # holds backhaul_auth_failed too
+        "system_reboot",
+        "system_cpu_high",
+        "system_ram_high",
+        "system_service_restart",
+        "system_conntrack_jump",
+    }
+)
+# About the clients of the uplink router, not about the path: with
+# severity info they do not block (shown as ignored); raised to warning or
+# critical (by NI or by the user's settings) they block.
+UPLINK_INFO_IGNORABLE_TYPES: Final = frozenset(
+    {
+        "wifi_weak_clients",
+        "wifi_band_flapping",
+        "wifi_roam_flapping",
+        "wifi_no_ip",
+        "wifi_dhcp_after_connect",
+        "dhcp_conflict",
+        "dhcp_pool_full",
+        "system_clock_skew",
+    }
+)
+
+
+# Behind the target a narrower set (review of PR #154): a dnsmasq or odhcpd
+# restart on the target can leave clients of a router behind it without an
+# address (``wifi_no_ip``, info below 3 clients) or hit the DHCP types; those
+# keep counting as degraded, before and after the repair (``heal_verify``).
+DEPENDANT_INFO_IGNORABLE_TYPES: Final = frozenset(
+    {
+        "wifi_weak_clients",
+        "wifi_band_flapping",
+        "wifi_roam_flapping",
+        "system_clock_skew",
+    }
+)
+
+
+def uplink_incident_blocks(
+    type_: Any,
+    severity: Any,
+    ignorable: frozenset[str] = UPLINK_INFO_IGNORABLE_TYPES,
+) -> bool:
+    """An active root incident on a router above the target blocks (and
+    one on a router behind it counts as degraded, ``degraded_dependants``;
+    the after-check of ``heal_verify`` uses the same rule).
+
+    Only a type of ``ignorable`` (above the target
+    :data:`UPLINK_INFO_IGNORABLE_TYPES`, behind it
+    :data:`DEPENDANT_INFO_IGNORABLE_TYPES`) with severity
+    exactly ``info`` does not; an unknown type or a missing or unknown
+    severity blocks (fail-closed)."""
+    return not (
+        isinstance(type_, str) and type_ in ignorable and _value_of(severity) == "info"
+    )
+
+
 def _ni_facts(
     src: FactSources, router_id: str, wall: float, rid_of: Callable[[str], str | None]
 ) -> tuple[dict[str, Fact], list[str] | None]:
@@ -2553,7 +2654,9 @@ def _ni_facts(
         "dependants_unconfirmed",
         "upstream_hops",
         "uplink_incidents",
+        "uplink_incidents_ignored",
         "degraded_dependants",
+        "degraded_dependants_ignored",
     )
     ni, entry_id = src.ni, src.entry_id
     s = "network_intelligence"
@@ -2587,7 +2690,9 @@ def _ni_facts(
             "dependants_unconfirmed",
             "upstream_hops",
             "uplink_incidents",
+            "uplink_incidents_ignored",
             "degraded_dependants",
+            "degraded_dependants_ignored",
         ):
             out[n] = unknown(reason, f"{s}.topology")
         return out, None
@@ -2602,7 +2707,9 @@ def _ni_facts(
             "dependants_unconfirmed",
             "upstream_hops",
             "uplink_incidents",
+            "uplink_incidents_ignored",
             "degraded_dependants",
+            "degraded_dependants_ignored",
         ):
             out[n] = unknown(reason, f"{s}.topology")
         return out, None
@@ -2617,7 +2724,9 @@ def _ni_facts(
     incidents, err = _safe_call(lambda: list(ni.machine.peek()), "ni.incidents")
     if incidents is None:
         out["uplink_incidents"] = unknown(err or "incidents_unknown", s)
+        out["uplink_incidents_ignored"] = unknown(err or "incidents_unknown", s)
         out["degraded_dependants"] = unknown(err or "incidents_unknown", s)
+        out["degraded_dependants_ignored"] = unknown(err or "incidents_unknown", s)
     else:
         active = [
             i
@@ -2625,17 +2734,20 @@ def _ni_facts(
             if _value_of(getattr(i, "status", None)) == "active"
             and getattr(i, "parent_id", None) is None
         ]
-        up = set(chain)
-        out["uplink_incidents"] = known(
-            sum(1 for i in active if up.intersection(getattr(i, "routers", ()) or ())),
-            f"{s}.incidents",
-            age,
-        )
+        blocking, ignored = _sort_incidents(active, set(chain), rid_of)
+        out["uplink_incidents"] = known(len(blocking), f"{s}.incidents", age)
+        out["uplink_incidents_ignored"] = _ignored_fact(ignored, s, age)
+        # a router behind it counts when one of its incidents counts (the
+        # same rule; docs 18.13)
         down = set(behind)
+        counting, ignored = _sort_incidents(
+            active, down, rid_of, DEPENDANT_INFO_IGNORABLE_TYPES
+        )
         degraded = {
-            r for i in active for r in (getattr(i, "routers", ()) or ()) if r in down
+            r for i in counting for r in (getattr(i, "routers", ()) or ()) if r in down
         }
         out["degraded_dependants"] = known(len(degraded), f"{s}.incidents", age)
+        out["degraded_dependants_ignored"] = _ignored_fact(ignored, s, age)
     related = []
     for e in (*behind, *chain):
         rid = rid_of(e)
@@ -2643,6 +2755,40 @@ def _ni_facts(
             return out, None  # a related router without id: unknown
         related.append(rid)
     return out, related
+
+
+def _sort_incidents(
+    active: Iterable[Any],
+    routers: set[str],
+    rid_of: Callable[[str], str | None],
+    ignorable: frozenset[str] = UPLINK_INFO_IGNORABLE_TYPES,
+) -> tuple[list[Any], set[str] | None]:
+    """The incidents on ``routers`` that count (:func:`uplink_incident_blocks`)
+    and the codes ``type|router_id`` of those that do not (None: a router
+    without id, the set is unknown)."""
+    counting: list[Any] = []
+    ignored: set[str] | None = set()
+    for i in active:
+        on = routers.intersection(getattr(i, "routers", ()) or ())
+        if not on:
+            continue
+        type_ = getattr(i, "type", None)
+        if uplink_incident_blocks(type_, getattr(i, "severity", None), ignorable):
+            counting.append(i)
+            continue
+        for e in on:
+            rid = rid_of(e)
+            if rid is None or ignored is None:
+                ignored = None  # shown as unknown, still not counted
+                break
+            ignored.add(f"{type_}|{rid}")
+    return counting, ignored
+
+
+def _ignored_fact(ignored: set[str] | None, s: str, age: float | None) -> Fact:
+    if ignored is None:
+        return unknown("router_id_unknown", f"{s}.incidents")
+    return known(tuple(sorted(ignored))[:_TUPLE_MAX], f"{s}.incidents", age)
 
 
 def _entry_ids(values: Any) -> list[str] | None:
@@ -3040,7 +3186,9 @@ def facts_from_sources(
             "dependants_unconfirmed",
             "upstream_hops",
             "uplink_incidents",
+            "uplink_incidents_ignored",
             "degraded_dependants",
+            "degraded_dependants_ignored",
         ),
         "network_intelligence",
         lambda: _ni_facts(src, router_id, wall, rid_of),
@@ -3220,6 +3368,7 @@ __all__ = [
     "ACTION_CAPABILITIES",
     "CONFIG_CHANGING",
     "DEFAULT_PREFLIGHT_LIMITS",
+    "DEPENDANT_INFO_IGNORABLE_TYPES",
     "DHCP_POOL_SERVICES",
     "DHCP_POOL_SOURCE",
     "FINGERPRINT_FACTS",
@@ -3228,6 +3377,8 @@ __all__ = [
     "PREFLIGHT_CHECK_IDS",
     "REASON_DHCP_POOL_UNKNOWN",
     "REASON_NO_DHCP_POOL",
+    "UPLINK_INFO_IGNORABLE_TYPES",
+    "UPLINK_PATH_INCIDENT_TYPES",
     "VOLATILE_FACTS",
     "CheckResult",
     "CheckStatus",
@@ -3253,4 +3404,5 @@ __all__ = [
     "run_preflight",
     "state_fingerprint",
     "unknown",
+    "uplink_incident_blocks",
 ]

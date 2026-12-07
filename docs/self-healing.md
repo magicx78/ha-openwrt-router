@@ -4617,3 +4617,47 @@ waren es bei ap3 und ap2 ap4, ap5 und ap6, beim Gateway ap6.
 `requires_approval` mit Grund `dependants_lower_bound`, Häkchen ap4/ap6, Bindung und Gate,
 facts-Route), `tests/test_heal_disabled_neighbour.py` (gemeinsame Liste mit 18.10),
 `shNeighbours.test.mjs` (Gründe, Häkchentext).
+
+### 18.13 Vorfälle an Routern der Zuleitung (Fix nach der Abnahme vom 2026-12-07)
+
+**Anlass.** Im zweiten Abnahmelauf kam der dnsmasq-Neustart an ap3 nie bis zur Freigabe: Etwa
+fünf Sekunden vor der ersten Vorabprüfung öffnete Network Intelligence an ap2 wieder
+`wifi_weak_clients` (Schwere info), und `no_critical_state` sperrte mit `incident_on_uplink`.
+Solche Hinweise entstehen im echten Netz ständig neu; Self-Healing hätte im Alltag fast nie
+ausgeführt.
+
+| Punkt | Regel |
+|---|---|
+| Was zählt | Aktive Vorfälle ohne `parent_id` an einem Router oberhalb des Ziels (`topology.chain`), wie bisher |
+| Ignoriert | Eine Art aus `heal_preflight.UPLINK_INFO_IGNORABLE_TYPES` mit der Schwere genau `info`: `wifi_weak_clients`, `wifi_band_flapping`, `wifi_roam_flapping`, `wifi_no_ip`, `wifi_dhcp_after_connect`, `dhcp_conflict`, `dhcp_pool_full`, `system_clock_skew`. Sie betreffen die Clients des Routers, nicht den Weg zum Ziel |
+| Sperrt immer | Die Verwaltungsstrecke (`UPLINK_PATH_INCIDENT_TYPES`), egal welche Schwere: Erreichbarkeit (`router_unreachable`, `lan_unreachable`, `lan_uplink_down`), Ports (`lan_port_*`, `lan_lldp_change`), WAN und Gateway (`wan_*`, `dns_server_changed`), Funk und Backhaul (`wifi_radio_change`, `wifi_channel_busy`, `wifi_mass_disconnect`, `wifi_reconnect_storm`, `wifi_auth_wave`, `wifi_auth_failures` mit `backhaul_auth_failed`) und der Zustand des Routers selbst (`system_reboot`, `system_cpu_high`, `system_ram_high`, `system_service_restart`, `system_conntrack_jump`) |
+| Sperrt weiter | Jede ignorierbare Art mit warning oder critical (von Network Intelligence hochgestuft oder in ihren Einstellungen höher gesetzt) |
+| Unbekannt | Eine unbekannte Art, eine fehlende oder unbekannte Schwere sperrt (`uplink_incident_blocks`, fail-closed). Jede Art von Network Intelligence steht in genau einer der beiden Mengen; `tests/test_heal_info_uplink.py` schlägt bei einer neuen Art an |
+| Sichtbar | Route `facts`: `uplink_incidents` (Zahl der sperrenden) und `uplink_incidents_ignored` (`art|rtr_…` je ignoriertem Vorfall und Router; nie Eintrags-ID, Adresse oder Name). Plan und gespeicherte Vorabprüfung: `no_critical_state` besteht mit dem Grund `uplink_info_ignored` statt `no_dangerous_state` |
+| Fingerabdruck | `uplink_incidents_ignored` ist flüchtig (`VOLATILE_FACTS`): Kommende und gehende Hinweise machen eine Freigabe nicht ungültig. Was sperrt, bleibt über `uplink_incidents` gebunden; wird ein ignorierter Vorfall auf warning hochgestuft, steigt die Zahl, und die Freigabe passt nicht mehr |
+| Router dahinter | Dieselbe Regel für `degraded_dependants`, mit der engeren Menge `DEPENDANT_INFO_IGNORABLE_TYPES` (`wifi_weak_clients`, `wifi_band_flapping`, `wifi_roam_flapping`, `system_clock_skew`): DHCP-Arten wie `wifi_no_ip` zählen hinter dem Ziel weiter, weil ein Neustart von dnsmasq/odhcpd am Ziel genau dort Clients ohne Adresse lassen kann. Ein Router hinter dem Ziel gilt nur als beeinträchtigt, wenn einer seiner Vorfälle zählt. Ignorierte stehen in `degraded_dependants_ignored` (flüchtig, Route `facts`). Die Nachprüfung (`heal_verify`, `dependants_degraded` vorher/nachher) zählt genauso |
+| Unverändert | Sicherheitsfunde wie bisher; ein Fund ohne Router (etwa zu einem einzelnen Client) zählt weiter für jeden Router (TODO.md) |
+
+**Sperrgrund im Eintrag.** Blockiert die erste Vorabprüfung, endet der Eintrag wie bisher mit
+`cancelled`/`preflight_blocked`; jetzt stehen die Prüfungen mit Ergebnis und Grund im Feld
+`preflight` des Eintrags (Route `…/actions/{id}`). Der Tab zeigt dann einen roten Hinweis
+„Die Vorabprüfung hat blockiert …“ mit den Prüfungen, die nicht bestanden haben (ohne die bei der
+ersten Prüfung immer fehlende Freigabe). Ein Grund mit Doppelpunkt (`capability_unavailable:…`)
+hat im Eintrag keine Form; die Prüfung steht dann ohne Grund da. Ältere Einträge
+ohne gespeicherte Prüfungen sagen, dass der Grund nicht gespeichert wurde.
+
+**Tab nach „Vorabprüfung starten“.** Steht der Eintrag in `preflight`, lädt der Tab ihn alle 2 s
+neu, höchstens 2 min lang, bis er auf die Freigabe wartet oder beendet ist. „Freigeben und
+ausführen“ gibt es weiterhin nur bei `waiting_approval`; ein offener Dialog sperrt, sobald sich
+der Eintrag ändert.
+
+**Wartehinweis nach einem Neustart von Home Assistant.** Direkt nach dem Start ist
+`service_dependant_routers` einige Minuten `unknown` (`dhcp_pools_unknown`, danach
+`neighbour_blocks`), bis jeder Router seine DNS- und DHCP-Daten neu gelesen hat (im Lauf etwa
+3–5 min). Vor einer Vorabprüfung abwarten.
+
+**Geprüft:** `tests/test_heal_info_uplink.py` (Einordnung aller Arten, echter Fall
+`wifi_weak_clients`/info an ap2 vor der Vorabprüfung an ap3, Gegenproben warning, Strecke mit
+info, unbekannte Art und Schwere, Fingerabdruck, facts-Route, Router dahinter in Vorab- und
+Nachprüfung), `tests/test_heal_c2_executor.py`
+(Prüfungen im abgebrochenen Eintrag), `shLogic.test.mjs` (Nachladen, Hinweis).

@@ -13,6 +13,26 @@ Stand: 2026-11-30 · Version: v1.53.0
   Mesh-Kante (`link` = `mesh`); Häkchen-Liste bei ap3 ohne ap5. Log ohne Fehler der neuen
   Mesh-Abfrage, Self-Healing weiter „Beobachten“.
 
+### Offen aus dem Fix „Info-Vorfälle am Uplink“ (Self-Healing, PR #154)
+
+- [ ] **Sicherheitsfunde zu einem einzelnen Client nur am Router des Clients zählen.**
+  Heute zählt ein offener Fund ohne `router_id` (z. B. `trust_suspicious`, `wifi_multi_ap_auth`:
+  der Client wandert, deshalb kein Router) für jeden Router (`heal_preflight._security_fact`)
+  und hebt dort über `open_security_finding` das Risiko auf HIGH (`heal_policy`). Im
+  Abnahmelauf sperrten zwei warning-Funde zu EINEM Client die Reparatur an ap3. Vorschlag:
+  echte Flottenfunde (Verwaltung, ACL, Konfiguration) weiter flottenweit; Client-Funde nur am
+  Router, an dem der Client gerade hängt (oder nur anzeigen); unbekannte Fundarten weiter
+  flottenweit (fail-closed). Vorab- und Richtlinienseite gemeinsam ändern, mit Test je Fundart.
+  Info-Funde zählen schon heute nicht (`finding_vetoes`).
+- [ ] **Stiller Klick auf „Freigeben und ausführen“ nachstellen.** Im Lauf vom 2026-12-07 war
+  der Eintrag 2,4 s nach „Vorabprüfung starten“ schon `cancelled`/`preflight_blocked`; der
+  Nutzer konnte danach noch „Freigeben und ausführen“ drücken, beim Server kam laut Audit
+  nichts an, eine Rückmeldung gab es nicht. Der Code gibt das Freigeben nur bei
+  `waiting_approval` frei und sperrt den Dialog bei Änderung (`shFlow.ticketMatches`); wie der
+  Klick möglich war, folgt daraus nicht. Mit dem neuen Nachladen (alle 2 s während
+  `preflight`) und dem Hinweis bei `preflight_blocked` im Browser nachstellen; falls der Knopf
+  noch erreichbar ist: Ursache finden und einen Test im Tab ergänzen.
+
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
 
 - [x] **Nach dem Update auf 1.59.6 an der echten Instanz prüfen** (erledigt 2026-12-07, Baum wie erwartet, keine neuen Vorfälle): Route
