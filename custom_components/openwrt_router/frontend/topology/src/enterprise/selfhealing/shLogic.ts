@@ -1256,3 +1256,30 @@ export function executionStoppers(
   }
   return [...out];
 }
+
+// ── After "Vorabprüfung starten" ─────────────────────────────────────────
+
+/** The record is checked in the background (state ``preflight``): the tab asks again this often … */
+export const PREFLIGHT_FOLLOW_MS = 2_000;
+/** … for at most this long after the record was first seen in that state. */
+export const PREFLIGHT_FOLLOW_MAX_MS = 120_000;
+
+/** Load the record again soon: it is still in the preflight and the follow time is not over. */
+export function followPreflight(a: { state: string | null; sinceMs: number | null; nowMs: number }): boolean {
+  return a.state === 'preflight' && a.sinceMs !== null && a.nowMs - a.sinceMs < PREFLIGHT_FOLLOW_MAX_MS;
+}
+
+/**
+ * The record ended because its first preflight blocked (cancelled,
+ * ``preflight_blocked``): the checks that did not pass, as stored by the
+ * server (from 1.59.7; older records keep none: ``checks`` empty). null:
+ * not that case.
+ */
+export function preflightBlockedView(
+  a: { state: string | null; history: HistoryEntry[]; preflight: Check[] | null },
+): { checks: Check[] } | null {
+  if (a.state !== 'cancelled') return null;
+  const last = a.history.length ? a.history[a.history.length - 1] : null;
+  if (!last || last.reason !== 'preflight_blocked') return null;
+  return { checks: (a.preflight ?? []).filter(c => c.outcome !== 'pass') };
+}

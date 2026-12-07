@@ -611,6 +611,10 @@ async def test_a_blocked_first_preflight_cancels_without_a_request(
     record = flow.store.get(result.action.action_id)
     assert record.state is S.CANCELLED
     assert flow.last_reason(record.action_id) == "preflight_blocked"
+    # the checks stay in the record: the tab says why it was cancelled
+    assert record.preflight
+    assert any(c.outcome is not hm.CheckOutcome.PASS for c in record.preflight)
+    assert all(c.reason for c in record.preflight)
     assert record.approval.guard_approval_id is None
     assert flow.w.api.guard.pending_approvals() == ()
     assert flow.writes() == []

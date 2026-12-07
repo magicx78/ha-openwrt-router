@@ -40,7 +40,7 @@ import {
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
   isEmptyList, isoUtc, listNotes, modeText, modeWhy, needsModeNote, outcomeView, permissionText, playbookText,
   pointsText, reasonText, riskView, rollbackMechanismText, rollbackStatusText, routerIdsOf, routerText, scoreText,
-  shouldPoll, standText, staleText, stateSummary, stateText, stateView, tiles, timeText, unknownStates, unknownStatus,
+  shouldPoll, standText, staleText, followPreflight, preflightBlockedView, PREFLIGHT_FOLLOW_MS, stateSummary, stateText, stateView, tiles, timeText, unknownStates, unknownStatus,
   verificationText, whyCodes, yesNo,
   type ListFilter, type ListFilters, type Tone,
 } from './shLogic.ts';
@@ -52,6 +52,10 @@ import type {
   ActionList, ActionRow, Candidate, Change, Detail, Escalation, Explanation, Gate, Hold, Neighbour, Opt, Overview, Plan, Policy,
   PlanPreflight, RecordDetail, RouterRow, Settings, ShApi, ShWriteApi,
 } from './shTypes';
+
+const PREFLIGHT_BLOCKED_TITLE = 'Die Vorabprüfung hat blockiert – der Vorgang ist beendet, nichts wurde ausgeführt.';
+const PREFLIGHT_BLOCKED_NO_REASON = 'Der Grund wurde für diesen Eintrag nicht gespeichert.';
+const PREFLIGHT_RUNNING_TEXT = 'Die Vorabprüfung läuft … die Anzeige lädt sich alle 2 s neu.';
 
 /** What the screen may offer: given only when controlsAllowed() says yes (latch open, admin, session, writer). */
 export interface Controls {
@@ -928,6 +932,7 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
   const d = a.decisionDetail;
   const ended = a.terminal === true;
   const verified = verificationView(typeof a.verificationResult === 'string' ? a.verificationResult : null);
+  const blocked = preflightBlockedView(a);
   const risk = riskView(a.risk?.riskClass ?? null);
   const explanation = plan?.explanation ?? null;
   // what the plan blocks show: an error, loading, no plan, no explanation, or the plan
@@ -944,6 +949,21 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
           <strong><span aria-hidden="true">⚠ </span>{MANUAL_TITLE}</strong>
           <span>{manualText(1)}</span>
         </div>
+      )}
+      {blocked !== null && (
+        <div className="cfg-notice cfg-notice--error" role="alert" data-preflight-blocked={a.actionId}>
+          <strong><span aria-hidden="true">⚠ </span>{PREFLIGHT_BLOCKED_TITLE}</strong>
+          {blocked.checks.length === 0
+            ? <span>{PREFLIGHT_BLOCKED_NO_REASON}</span>
+            : (
+              <ul className="sh-checks">
+                {blocked.checks.map((c, i) => <CheckLine key={i} check={c.check} status={c.outcome} reason={c.reason} blocks />)}
+              </ul>
+            )}
+        </div>
+      )}
+      {a.state === 'preflight' && (
+        <p className="sh-p sh-muted" role="status" data-preflight-running={a.actionId}>{PREFLIGHT_RUNNING_TEXT}</p>
       )}
       {a.state === 'waiting_approval' && <ApprovalPanel a={a} controls={controls} plan={plan ?? null} />}
       {a.state !== null && CANCELLABLE.has(a.state) && (
@@ -1575,6 +1595,21 @@ export function SelfHealingView({ api, writeApi = null, isAdmin = false }: { api
       document.removeEventListener('visibilitychange', check);
     };
   }, [load]);
+
+  // a record in the preflight (just started): ask again every 2 s until it waits for the approval
+  // or ended, at most 2 min; so a blocked preflight shows at once and never an old approval button
+  const followSince = useRef<{ id: string; ms: number } | null>(null);
+  const shown = state.detail?.action ?? null;
+  useEffect(() => {
+    if (shown === null || shown.state !== 'preflight') {
+      followSince.current = null;
+      return undefined;
+    }
+    if (followSince.current?.id !== shown.actionId) followSince.current = { id: shown.actionId, ms: Date.now() };
+    if (!followPreflight({ state: shown.state, sinceMs: followSince.current.ms, nowMs: Date.now() })) return undefined;
+    const id = setTimeout(() => load('now'), PREFLIGHT_FOLLOW_MS);
+    return () => clearTimeout(id);
+  }, [shown, load]);
 
   // the confirmation flow: the only way to the writing client; after every answer the tab reloads,
   // and a started preflight selects its new record (its id comes with the answer)

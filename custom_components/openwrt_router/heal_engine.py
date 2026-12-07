@@ -3848,16 +3848,36 @@ class HealEngine:
             _LOGGER.debug("Self-Healing: record not updated (%s)", type(err).__name__)
             return None
 
-    def _cancel(self, action_id: str, reason: str, actor: Actor = Actor.ENGINE) -> None:
+    def _cancel(
+        self,
+        action_id: str,
+        reason: str,
+        actor: Actor = Actor.ENGINE,
+        extra: Mapping[str, Any] | None = None,
+    ) -> None:
+        """End a record; ``extra``: further fields of the transition (the
+        checks of a blocked preflight, so the tab can say why)."""
         record = self.store.get(action_id)
         if record is None or record.state not in _FLOW_CANCELLABLE:
             return
-        changes: dict[str, Any] | None = None
+        changes: dict[str, Any] = {}
         if record.approval.status in (ApprovalStatus.PENDING, ApprovalStatus.APPROVED):
-            changes = {
-                "approval": replace(record.approval, status=ApprovalStatus.INVALIDATED)
-            }
-        if self._transition(action_id, ActionState.CANCELLED, actor, reason, changes):
+            changes["approval"] = replace(
+                record.approval, status=ApprovalStatus.INVALIDATED
+            )
+        done = self._transition(
+            action_id,
+            ActionState.CANCELLED,
+            actor,
+            reason,
+            {**changes, **extra} if extra else changes or None,
+        )
+        if done is None and extra:
+            # the extra fields refused: the record still ends, without them
+            done = self._transition(
+                action_id, ActionState.CANCELLED, actor, reason, changes or None
+            )
+        if done:
             self.counters["flow_cancelled"] += 1
         self._journal_signal_unless_swept()
 
@@ -4191,7 +4211,11 @@ class HealEngine:
             _LOGGER.debug(
                 "Self-Healing: first preflight blocked (%s)", _blocking(result)
             )
-            self._cancel(action_id, "preflight_blocked")
+            self._cancel(
+                action_id,
+                "preflight_blocked",
+                extra={"preflight": result.to_model_checks()},
+            )
             return
         record = self._update(action_id, state_fingerprint=result.fingerprint)
         if record is None:

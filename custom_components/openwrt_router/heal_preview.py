@@ -34,6 +34,7 @@ FACT_NAMES: Final = (
     "upstream_hops",
     "related_repairs",
     "uplink_incidents",
+    "uplink_incidents_ignored",
     "degraded_dependants",
     "ni_maintenance",
     "component_windows",

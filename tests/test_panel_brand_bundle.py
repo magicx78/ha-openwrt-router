@@ -82,6 +82,8 @@ BUNDLE_VERSIONS = {
     "d9482d79c098b49c90da5bfcbf806e343422f83aa281f701c4d4198cfccad098": "20261206-heal-neighbours-3",
     # routers that might hang behind the target, confirmed by name (docs 18.12)
     "2880375d2b9c81bd23f6723fcc0b838f3fd972645d85ea74c9b75feee83b3d72": "20261207-heal-placement-1",
+    # Self-Healing: why the first preflight blocked, the tab follows the preflight
+    "3b1549095a16fb8ff084d0e519fc2fac55c2e2e5ef59e58c0959ec1d2c4c050f": "20261207-heal-info-uplink-1",
 }
 
 CDN_HOSTS = (
