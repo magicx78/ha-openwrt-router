@@ -4522,7 +4522,8 @@ Router-Aufruf**, kein Datensatz, keine Änderung.
 **Route** `GET /api/openwrt_router/enterprise/selfhealing/v1/facts` (View
 `SelfHealingFactsView`, Name `api:openwrt_router:enterprise:selfhealing:v1:facts`, Inhalt aus
 `heal_preview.facts_preview`). Nur Admins (403 für alle anderen, auch bei offenem Panel; 401
-ohne Anmeldung; 503 ohne laufende Engine). Abfrage nur `router_id` (optional; unbekannt → 404
+ohne Anmeldung; 410 `integration_not_loaded`, solange die Panel-Ansicht aus ist, weil der letzte
+Eintrag entladen wurde; 503 ohne laufende Engine). Abfrage nur `router_id` (optional; unbekannt → 404
 `unknown_router`). Antwort:
 
 - `action`: `{"type": "service.restart", "service": "dnsmasq"}`.
@@ -4537,12 +4538,13 @@ ohne Anmeldung; 503 ohne laufende Engine). Abfrage nur `router_id` (optional; un
   `service.restart dnsmasq`, Codes).
 - `facts`: `dependants`, `upstream_hops`, `related_repairs`, `uplink_incidents`,
   `degraded_dependants`, `ni_maintenance` (Router- oder Flottenwartung), `component_windows`,
-  `held`, `fleet_paused`, `service_dependant_routers`, `service_neighbours_unconfirmed`, `service_dependant_clients`,
-  `management_path_available`. Jeder Eintrag ist `{"value": …, "reason": null}` oder
+  `held`, `fleet_paused`, `service_dependant_routers`, `service_neighbours_unconfirmed`,
+  `service_dependant_clients`, `management_path_available`. Jeder Eintrag ist `{"value": …, "reason": null}` oder
   `{"value": "unknown", "reason": <Code>}`; `management_path_available` trägt den Status der
   Prüfung (`pass`/`fail`/`unknown`) und ihren Grund.
 
-Gründe für ein unbekanntes `service_dependant_routers` (`heal_engine.dns_dependant_routers`):
+Gründe für ein unbekanntes `service_dependant_routers` (`heal_engine._dns_dependants`, eine
+Herleitung je Router über `heal_engine.service_dependants`):
 `dhcp_pools_unknown`, `dhcp_pool_active`, `poll_not_fresh`, `own_address_unknown`,
 `neighbours_unreadable`, `neighbour_blocks` (ein Nachbar sperrt hart, siehe 18.10),
 `neighbour_not_listed` (ein zu bestätigender Nachbar fehlt im Fakt `dns_neighbours_unconfirmed`)

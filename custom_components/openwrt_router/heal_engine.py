@@ -1323,24 +1323,14 @@ def _dns_dependant_routers(
     return routers, unconfirmed
 
 
-def dns_dependant_routers(
-    hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts
-) -> tuple[int | None, str | None]:
-    """The routers of :func:`_dns_dependant_routers` with the reason code
-    of an unknown (None when known): ``dhcp_pools_unknown``,
-    ``dhcp_pool_active``, ``poll_not_fresh``, ``own_address_unknown``,
-    ``neighbours_unreadable``, ``neighbour_blocks``,
-    ``neighbour_not_listed`` or ``source_error``. Memory only, never
-    raises."""
-    routers, _unconfirmed, why = _dns_dependants(hass, router_id, pf)
-    return routers, why
-
-
 def _dns_dependants(
     hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts
 ) -> tuple[int | None, int | None, str | None]:
     """(routers, unconfirmed, reason of an unknown) - the one derivation
-    behind :func:`_dns_dependant_routers` and :func:`dns_dependant_routers`."""
+    behind :func:`_dns_dependant_routers` and :func:`service_dependants`.
+    Reasons: ``dhcp_pools_unknown``, ``dhcp_pool_active``,
+    ``poll_not_fresh``, ``own_address_unknown``, ``neighbours_unreadable``,
+    ``neighbour_blocks``, ``neighbour_not_listed``, ``source_error``."""
     try:
         pools = pf.dhcp_pools_active.value
         if type(pools) is not int:
@@ -1381,11 +1371,12 @@ def service_dependants(
     router_id: str,
     pf: hpf.PreflightFacts,
     clients: int | None,
-) -> tuple[int | None, int | None, int | None]:
+) -> tuple[int | None, int | None, int | None, str | None]:
     """The DNS dependants of a dnsmasq restart (C2-I): the routers and the
-    routers the admin confirms (:func:`_dns_dependant_routers`) and the
+    routers the admin confirms (:func:`_dns_dependant_routers`), the
     clients - ``clients`` (the lease lower bound or None), 0 when no router
-    depends and the router hands out no DNS itself.
+    depends and the router hands out no DNS itself - and the reason code
+    of unknown routers (:func:`_dns_dependants`; one derivation).
 
     C2-I, master's decision (from the user's "Ja, auch ohne Pool"): no
     active pool (config read), a fresh poll and no other router hands out
@@ -1393,10 +1384,10 @@ def service_dependants(
     strict derivation as for the routers; else unknown (blocks). Limit: a
     client with this address typed in as its DNS is not visible (docs
     18.9). Memory only, never raises."""
-    routers, unconfirmed = _dns_dependant_routers(hass, router_id, pf)
+    routers, unconfirmed, why = _dns_dependants(hass, router_id, pf)
     if routers == 0 and clients is None and _hands_out_no_dns_itself(hass, router_id):
         clients = 0
-    return routers, unconfirmed, clients
+    return routers, unconfirmed, clients, why
 
 
 def _ip_of(raw: Any) -> str | None:
@@ -1655,7 +1646,7 @@ class MemoryFactsProvider:
             if service in OBSERVED_RESTART_SERVICES:
                 # C2-I, master's decision: derived where the data allows,
                 # else unknown (blocks); replaces the lease lower bound
-                routers, unconfirmed, clients = service_dependants(
+                routers, unconfirmed, clients, _why = service_dependants(
                     self.hass, rid, pf, risk.service_dependant_clients
                 )
                 risk = replace(

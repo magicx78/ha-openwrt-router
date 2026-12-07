@@ -143,10 +143,23 @@ last data of the loaded routers:
    every router placed so far (by depth, then name). A router reached that has no edge, or
    only an inferred or remembered one, hangs on the router that sees it: **an observed edge
    always beats an inferred or remembered one, never the other way round**, and is never
-   moved again. Replacing an edge needs the direction (the walking router sees the other one
-   on a port that is not its own way up); nothing goes below a router that sees it on its way
-   up, a gateway never gets a parent and no edge closes a cycle. Without its own LLDP record
-   of the parent, the child's port comes from its trunk map.
+   moved again. Rules of this step:
+   - **No edge without a proof of the direction.** The walking router sees the other one on
+     a port that is not its own way up; for a router without any edge it is also enough that
+     the other one sees the walking router on its own way up. Without a proof the router keeps
+     its place (an inferred edge stays) or stays without one; its dependants then stay
+     unknown, which blocks Self-Healing instead of guessing.
+   - **The nearer parent stays.** If a router's inferred parent lies below the walking router
+     (a router in between passes LLDP on, so the walking router sees both), the inferred
+     edge stays.
+   - Nothing goes below a router that sees it on its way up, a gateway never gets a parent and
+     no edge closes a cycle. Without its own LLDP record of the parent, the child's port comes
+     from its trunk map.
+   - **A gap in the LLDP data moves no router up.** A remembered edge that came from LLDP
+     (`by_lldp`) beats a fresh inferred edge that only names an ancestor of its old parent,
+     for `TOPOLOGY_LLDP_GRACE` = 30 minutes after it was last seen (three LLDP refreshes; a
+     failed LLDP read leaves the list empty until the next refresh 10 minutes later). A fresh
+     inference into another branch wins at once; after the grace the inference wins.
 
 Steps 2-4 repeat with the new observed edges until step 4 adds none (a fixpoint; finite,
 since every round adds an observed edge and there is at most one per router).
@@ -156,9 +169,8 @@ LLDP. *A* hangs on the gateway by inference; *A* sees *B* and *C* by LLDP on its
 Up to 1.59.4 the walk ran only from the gateways: *B* (aged out of the gateway's FDB) had no
 place and *C* hung directly on the gateway. Now *B* and *C* hang on *A* (observed). A router
 that moves this way (*C*) changes its uplink once; the Time Machine records one
-`uplink_changed` after its two-poll debounce. If *A*'s LLDP record of *C* is missing in a poll,
-*C* falls back to the fresh inference (the gateway) until the record is back; *B* keeps its
-remembered edge.
+`uplink_changed` after its two-poll debounce. If *A*'s LLDP list is empty for a while, *B* and
+*C* keep their remembered edges (*C* for up to 30 minutes, see above).
 
 **Limits.**
 

@@ -4810,6 +4810,12 @@ _ROOT_OWN_KINDS: dict[str, frozenset[str]] = {
 _INHERITED_CAUSES = frozenset(ROOT_CAUSES.values())
 # A remembered topology edge goes this long after it was last derived.
 TOPOLOGY_MEMORY = 86400.0
+# A remembered LLDP edge beats a fresh inference that only names an
+# ancestor of its parent this long after it was last seen: three LLDP
+# refreshes (``const.LLDP_REFRESH_INTERVAL`` = 600 s; a failed read leaves
+# the list empty until the next one), so a gap in the LLDP data does not
+# move a router up for those polls (review P2).
+TOPOLOGY_LLDP_GRACE = 1800.0
 # An open child is released this long after its root's window ended (P5
 # review E6); the root is then no candidate any more.
 CHILD_RELEASE_AFTER = 3600.0
@@ -4839,7 +4845,9 @@ class Uplink:
 
     ``seen``: when the edge was last derived from fresh data; ``remembered``:
     taken over from an earlier topology (then never ``observed``, P5 review
-    M3)."""
+    M3). ``by_lldp``: the edge comes from LLDP (kept while remembered; not
+    part of the equality, it only decides the grace of a remembered
+    edge, :data:`TOPOLOGY_LLDP_GRACE`)."""
 
     parent: str
     port: str | None = None
@@ -4847,6 +4855,7 @@ class Uplink:
     observed: bool = False
     seen: float | None = None
     remembered: bool = False
+    by_lldp: bool = field(default=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -4924,16 +4933,23 @@ def build_topology(
        then name): a router reached that has no edge, or only an inferred or
        remembered one, hangs on the router that sees it (observed). An
        observed edge always beats an inferred or remembered one, never the
-       other way round; it is never moved again. Replacing an edge needs
-       the direction: the walking router sees the other one on a port that
-       is not its own way up. Nothing goes below a router that sees it on
-       its way up or that it sees on a downstream port of its own; a
+       other way round; it is never moved again. Every edge of this step
+       needs a proof of the direction: the walking router sees the other
+       one on a port that is not its own way up, or (only for a router
+       without an edge) the other one sees it on its own way up; without a
+       proof the router keeps its place or stays without one. An edge whose
+       parent lies below the walking router stays (that parent is nearer;
+       LLDP passed on through it). Nothing goes below a router that sees it
+       on its way up or that it sees on a downstream port of its own; a
        gateway never gets a parent and no edge closes a cycle. Without its
        own LLDP record of the parent, the child's port comes from its trunk
-       map (as in step 2). Steps 2-4
-       repeat with the new observed edges until step 4 adds none (finite:
-       every round adds an observed edge, and there is at most one per
-       router).
+       map (as in step 2).
+    A remembered LLDP edge (``by_lldp``, up to TOPOLOGY_LLDP_GRACE after it
+    was last seen) beats a fresh inferred edge that only names an ancestor
+    of its parent (a gap in the LLDP data moves no router up). Steps 2-4
+    repeat with the new observed edges until step 4 adds none (finite:
+    every round adds an observed edge, and there is at most one per
+    router).
     Without any gateway the topology is empty.
     """
     gateways = frozenset(r for r, link in links.items() if link.gateway)
@@ -4951,13 +4967,19 @@ def build_topology(
                 continue
             placed.add(other)
             observed[other] = Uplink(
-                node, ports.get((node, other)), ports.get((other, node)), True, now
+                node,
+                ports.get((node, other)),
+                ports.get((other, node)),
+                True,
+                now,
+                by_lldp=True,
             )
             queue.append(other)
     walk = _LldpWalk(links, gateways, hosts, ports, neighbours, now)
     while True:
         uplinks = dict(observed)
         _infer_uplinks(links, gateways, hosts, uplinks, now)
+        _keep_lldp_uplinks(links, previous, observed, uplinks, now)
         _remember_uplinks(links, gateways, previous, uplinks, now)
         if not walk.run(uplinks, observed):
             return Topology(uplinks, gateways)
@@ -5054,6 +5076,35 @@ def _infer_uplinks(
         )
 
 
+def _keep_lldp_uplinks(
+    links: Mapping[str, RouterLinks],
+    previous: Mapping[str, Uplink] | None,
+    observed: Mapping[str, Uplink],
+    uplinks: dict[str, Uplink],
+    now: float | None,
+) -> None:
+    """A remembered LLDP edge (up to :data:`TOPOLOGY_LLDP_GRACE` after it
+    was last seen) replaces a fresh inferred edge that only names an
+    ancestor of its parent (review P2): the inference knows less, not
+    something else. A fresh inference into another branch wins."""
+    if now is None:
+        return
+    for child, up in sorted((previous or {}).items()):
+        fresh = uplinks.get(child)
+        if (
+            fresh is None
+            or child in observed
+            or not up.by_lldp
+            or up.parent not in links
+            or up.seen is None
+            or now - up.seen > TOPOLOGY_LLDP_GRACE
+        ):
+            continue
+        above = Topology(uplinks).chain(up.parent)
+        if fresh.parent in above and child not in above:
+            uplinks[child] = replace(up, observed=False, remembered=True)
+
+
 def _remember_uplinks(
     links: Mapping[str, RouterLinks],
     gateways: frozenset[str],
@@ -5110,6 +5161,7 @@ class _LldpWalk:
                     self.ports.get((other, node)) or self._trunk_port(other, node),
                     True,
                     self.now,
+                    by_lldp=True,
                 )
                 uplinks[other] = observed[other] = edge
                 queue.append(other)
@@ -5125,12 +5177,17 @@ class _LldpWalk:
         return port or _up_port(child, self.links, self.gateways, self.hosts, {})
 
     def _below(self, node: str, other: str, uplinks: Mapping[str, Uplink]) -> bool:
-        """``other`` may hang on ``node`` (observed)."""
+        """``other`` may hang on ``node`` (observed): only with a proof of
+        the direction, never above a nearer parent."""
         current = uplinks.get(other)
+        tree = Topology(uplinks)
         if (
             other in self.gateways
             or (current is not None and current.observed)
-            or other in Topology(uplinks).chain(node)
+            or other in tree.chain(node)
+            # review P1-1: its parent lies below node (LLDP passed on by a
+            # router in between): the nearer parent stays
+            or (current is not None and node in tree.chain(current.parent))
         ):
             return False
         mine = _up_port(node, self.links, self.gateways, self.hosts, uplinks)
@@ -5141,10 +5198,15 @@ class _LldpWalk:
         sees_node = self.ports.get((other, node))
         if sees_node is not None and theirs is not None and sees_node != theirs:
             return False  # node is downstream of other
+        # node sees other on a downstream port of its own
+        down = seen_at is not None and mine is not None and seen_at != mine
         if current is None:
-            return True
-        # replacing an inferred / remembered edge needs the direction
-        return seen_at is not None and mine is not None and seen_at != mine
+            # review P1-2: no place without a proof of the direction; other
+            # seeing node on its own way up proves it too
+            up = sees_node is not None and theirs is not None and sees_node == theirs
+            return down or up
+        # replacing an inferred / remembered edge needs node's own view
+        return down
 
 
 def _lldp_owner(item: Any, owners: Mapping[str, str | None]) -> str | None:

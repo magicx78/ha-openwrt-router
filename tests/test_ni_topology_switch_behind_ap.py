@@ -114,15 +114,73 @@ def test_the_old_tree_remembered_changes_ap_c_once() -> None:
     for i in range(1, 4):
         later = _tree(links, later.uplinks, T0 + 60 * i)
         assert _edges(later) == case.EXPECTED
-    # ap-a's LLDP missing in one poll: ap-b keeps its remembered edge, ap-c
-    # falls back to the fresh inference (the gateway), as before the fix
-    quiet = dict(links)
-    quiet[case.AP_A] = dataclasses.replace(links[case.AP_A], lldp=())
-    gap = _tree(quiet, later.uplinks, T0 + 300)
-    assert gap.uplinks[case.AP_B].parent == case.AP_A
-    assert gap.uplinks[case.AP_B].remembered
-    assert gap.uplinks[case.AP_C].parent == case.GW
-    assert not gap.uplinks[case.AP_C].remembered
+
+
+def _quiet(links: dict[str, Any]) -> dict[str, Any]:
+    """ap-a's LLDP list empty (a failed read is cached for one refresh)."""
+    out = dict(links)
+    out[case.AP_A] = dataclasses.replace(links[case.AP_A], lldp=())
+    return out
+
+
+def test_a_poll_without_ap_a_lldp_keeps_the_tree() -> None:
+    """Review P2: ap-a's LLDP list is empty for a while. ap-b keeps its
+    remembered edge; ap-c too, although the fresh inference names the
+    gateway - an ancestor of its observed parent - so ``behind(ap-a)``
+    and Self-Healing's dependants do not drop for those polls."""
+    links = case.router_links()
+    tree = _tree(links, None, T0)
+    quiet = _quiet(links)
+    for i in range(1, 11):  # ten polls, one LLDP refresh with an error
+        tree = _tree(quiet, tree.uplinks, T0 + 60 * i)
+        for child in (case.AP_B, case.AP_C):
+            assert tree.uplinks[child].parent == case.AP_A
+            assert tree.uplinks[child].remembered
+        assert tree.behind(case.AP_A) == [case.AP_B, case.AP_C]
+    # LLDP back: observed again
+    tree = _tree(links, tree.uplinks, T0 + 660)
+    assert _edges(tree) == case.EXPECTED
+
+
+def test_a_remembered_lldp_edge_yields_after_its_grace() -> None:
+    """After ``TOPOLOGY_LLDP_GRACE`` without LLDP the fresh inference wins
+    again (ap-c moved to the gateway for real); ap-b, with no fresh edge,
+    keeps its memory up to ``TOPOLOGY_MEMORY``."""
+    from custom_components.openwrt_router.const import LLDP_REFRESH_INTERVAL
+    from custom_components.openwrt_router.net_rules import TOPOLOGY_LLDP_GRACE
+
+    assert TOPOLOGY_LLDP_GRACE >= 2 * LLDP_REFRESH_INTERVAL
+    links = case.router_links()
+    tree = _tree(links, None, T0)
+    quiet = _quiet(links)
+    tree = _tree(quiet, tree.uplinks, T0 + TOPOLOGY_LLDP_GRACE)
+    assert tree.uplinks[case.AP_C].parent == case.AP_A
+    tree = _tree(quiet, tree.uplinks, T0 + TOPOLOGY_LLDP_GRACE + 60)
+    assert tree.uplinks[case.AP_C] == Uplink(
+        case.GW, "lan1", "wan", False, T0 + TOPOLOGY_LLDP_GRACE + 60
+    )
+    assert tree.uplinks[case.AP_B].parent == case.AP_A
+
+
+def test_a_remembered_lldp_edge_never_beats_another_branch() -> None:
+    """A fresh inference that is no ancestor of the remembered parent (ap-c
+    now on the gateway's ``lan2``, behind ap-e) wins at once; an inferred
+    edge from memory never beats a fresh one either."""
+    links = case.router_links()
+    tree = _tree(links, None, T0)
+    moved = _quiet(links)
+    moved[case.GW] = dataclasses.replace(
+        links[case.GW], trunk={**case.TRUNK[case.GW], case.HOST[case.AP_C]: "lan2"}
+    )
+    moved[case.AP_E] = dataclasses.replace(
+        links[case.AP_E],
+        trunk={**case.TRUNK[case.AP_E], case.HOST[case.AP_C]: "lan1"},
+    )
+    tree = _tree(moved, tree.uplinks, T0 + 60)
+    assert tree.uplinks[case.AP_C] == Uplink(case.AP_E, "lan1", "wan", False, T0 + 60)
+    # ap-d (inferred on the gateway) is not kept on a remembered parent
+    old = {case.AP_D: Uplink(case.AP_A, "lan2", "wan", False, T0)}
+    assert _tree(links, old, T0 + 60).uplinks[case.AP_D].parent == case.GW
 
 
 # --- the Self-Healing path of ap-b --------------------------------------------------
@@ -555,3 +613,24 @@ async def test_the_facts_route_without_network_intelligence(
     row = next(r for r in body["routers"] if r["router_id"] == R1)
     assert row["topology"] is None
     assert row["facts"]["dependants"] == {"value": "unknown", "reason": "ni_not_loaded"}
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_the_preview_derives_the_dns_dependants_once(fleet: Fleet) -> None:
+    """Review P3: one derivation per router (value and reason together)."""
+    from unittest.mock import patch
+
+    from custom_components.openwrt_router import heal_preview
+
+    await _fleet_with_incident(fleet)
+    real = he._dns_dependants
+    calls: list[str] = []
+
+    def counted(hass: Any, rid: str, pf: Any) -> Any:
+        calls.append(rid)
+        return real(hass, rid, pf)
+
+    with patch.object(he, "_dns_dependants", counted):
+        out = heal_preview.router_facts(fleet.world.hass, R1)
+    assert calls == [R1]
+    assert out["facts"]["service_dependant_routers"] == {"value": 0, "reason": None}

@@ -21,7 +21,7 @@ from typing import Any, Final
 from homeassistant.core import HomeAssistant
 
 from . import heal_preflight as hpf
-from .heal_engine import HealEngine, dns_dependant_routers, service_dependants
+from .heal_engine import HealEngine, service_dependants
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,8 +65,7 @@ def router_facts(hass: HomeAssistant, router_id: str) -> dict[str, Any]:
     params = {"service": PREVIEW_SERVICE}
     try:
         risk = hpf.risk_context_for(pf, PREVIEW_ACTION, params)
-        routers, why = dns_dependant_routers(hass, router_id, pf)
-        _routers, unconfirmed, clients = service_dependants(
+        routers, unconfirmed, clients, why = service_dependants(
             hass, router_id, pf, risk.service_dependant_clients
         )
         result = hpf.run_preflight(pf, PREVIEW_ACTION, params)
