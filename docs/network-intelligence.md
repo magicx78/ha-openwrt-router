@@ -133,7 +133,9 @@ last data of the loaded routers:
 1. **Observed (LLDP).** An LLDP neighbour belongs to another router when its chassis ID or
    management IP is one of that router's identities (own MACs and the address Home
    Assistant uses). A record with only a chassis MAC that no router claims identifies
-   nobody. A breadth-first walk from the gateways gives every reached router its parent.
+   nobody. The address comes from the config entry's data (a read-only mapping); up to
+   1.59.5 it never reached Network Intelligence, so with empty board MACs (common on
+   OpenWrt) only the gateway had a place in the tree. A breadth-first walk from the gateways gives every reached router its parent.
 2. **Inferred (ARP + bridge FDB).** A router whose trunk map shows another router's address on
    a port that is not its own way to the gateway is a candidate parent; the nearest
    candidate wins (exactly one, else no edge).

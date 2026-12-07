@@ -4574,3 +4574,11 @@ bei der Freigabe einzeln bestätigen müsste (18.10).
 Gateways): Baum, Diagnose-Block, Route (Admin, Nicht-Admin, keine Adresse, kein Router-Aufruf)
 und der Weg eines APs hinter einer abgeleiteten Kante bis `requires_approval` und einer
 Vorabprüfung, die nur noch die fehlende Freigabe sperrt.
+
+**Nachtrag 1.59.6:** Am echten Netz stand nach 1.59.5 nur das Gateway im Baum. Ursache: der
+Listener von Network Intelligence las die Router-Adresse nur aus einem `dict`, die Daten eines
+Config-Eintrags sind aber ein `MappingProxyType`; ohne Adresse nennt weder eine Trunk-Map noch
+eine LLDP-Management-IP einen Router (die Board-MACs sind leer). Geprüft mit
+`tests/test_ni_topology_real_net.py` und dem Modell `tests/fleet_real_net_case.py` (aus den
+gelesenen Rohdaten der Flotte, Werte erfunden): Weg über den echten Listener, Baum, `ap3`
+bis `requires_approval` und die facts-Route.
