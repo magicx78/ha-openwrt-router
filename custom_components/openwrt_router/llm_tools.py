@@ -74,7 +74,9 @@ _MAC_RE: Final = re.compile(
 _PARTIAL_MAC_RE: Final = re.compile(r"[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{0,2}){1,5}")
 # a search of hex digits only (4 or more, separators allowed) could find a
 # device by a piece of the MAC inside its host name: refused
-_HEX_SEARCH_RE: Final = re.compile(r"(?:[0-9A-Fa-f][:\-. ]*){3,}[0-9A-Fa-f]")
+_HEX_SEARCH_RE: Final = re.compile(r"(?:[0-9A-Fa-f][:\-._ ]*){3,}[0-9A-Fa-f]")
+# digits and dots with at least one dot, up to three octets: an IPv4 prefix
+_IPV4_PREFIX_RE: Final = re.compile(r"\d{1,3}(?:\.\d{1,3}){0,2}\.?")
 _MAX_PORTS: Final = 24
 _MAX_SERVICES: Final = 40
 _MAX_RADIOS: Final = 16
@@ -836,13 +838,16 @@ async def find_device(
 
 
 def _query(text: str) -> tuple[str, str]:
-    """(kind, needle): a full MAC, an IP, or a host name part."""
+    """(kind, needle): a full MAC, an IP, an IPv4 prefix ("10.0.0", matched
+    octet by octet) or a host name part."""
     mac = _mac(text)
     if mac is not None:
         return "mac", mac
     ip = _ip(text)
     if ip is not None:
         return "ip", ip
+    if "." in text and _IPV4_PREFIX_RE.fullmatch(text):
+        return "ip_prefix", text.rstrip(".") + "."
     if _PARTIAL_MAC_RE.fullmatch(text) or _HEX_SEARCH_RE.fullmatch(text):
         raise ToolError(ERROR_BAD_ARGUMENT)
     return "name", text.casefold()
@@ -853,6 +858,8 @@ def _matches(dev: _Device, kind: str, needle: str) -> bool:
         return dev.mac == needle
     if kind == "ip":
         return dev.ip == needle
+    if kind == "ip_prefix":
+        return dev.ip is not None and dev.ip.startswith(needle)
     # against the cleaned name: a MAC inside it is "[mac]" and never found
     names = [dev.hostname, *(c.get("hostname") for _r, c, _a in dev.wifi)]
     return any(
@@ -1237,14 +1244,16 @@ TOOLS: Final[dict[str, ToolSpec]] = {
             "find_device",
             "Find device",
             "Read-only search for a network device by part of its host name, its "
-            "exact IP address or its complete MAC address. Devices are returned "
-            "with a pseudonymous device_ref, the IP address and their current "
-            "Wi-Fi location when known. Partial MAC addresses are not accepted.",
+            "exact IPv4 address, an IPv4 prefix such as 10.0.0, or its complete "
+            "MAC address. Devices are returned with a pseudonymous device_ref, "
+            "the IP address and their current Wi-Fi location when known. Partial "
+            "MAC addresses and queries made only of hex digits are refused.",
             (
                 Param(
                     "query",
                     "text",
-                    "Host name part, exact IP address, or complete MAC address.",
+                    "Host name part, exact IPv4 address, IPv4 prefix, or complete "
+                    "MAC address.",
                     required=True,
                 ),
                 Param("limit", "int", _LIMIT, default=5, maximum=5),

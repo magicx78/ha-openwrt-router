@@ -257,3 +257,51 @@ def test_finalize_never_changes_its_input() -> None:
     env = out.envelope(items, as_of=NOW, sources=[], gaps=[])
     out.finalize(env)
     assert items == [{"untrusted": {"hostname": MAC}}]
+
+
+# --- last round: second pass, "_" as separator, short MAC suffixes, inner lists ------------
+
+
+def test_clean_text_checks_again_after_the_cut() -> None:
+    # 13 hex digits are no MAC; the cut leaves 12, which are one
+    text = "x" * 52 + "02000a0b0c0d1"
+    cleaned = out.clean_text(text)
+    assert cleaned == "x" * 52 + "[mac]"
+
+
+def test_clean_text_knows_the_underscore_as_separator() -> None:
+    assert out.clean_text("cam_02_00_0a_0b_0c_0d") == "cam_[mac]"
+
+
+@pytest.mark.parametrize(
+    ("raw", "cleaned"),
+    [
+        ("shelly1-A1B2C3", "shelly1-[mac]"),
+        ("esphome-a1b2c3", "esphome-[mac]"),
+        ("tasmota-0A0B1C-1234", "tasmota-[mac]-1234"),
+        ("sensor_0a0b1c", "sensor_[mac]"),
+        ("cam-facade", "cam-facade"),  # no digit: a word
+        ("cam-decade", "cam-decade"),
+        ("cam-a1b2c3d", "cam-a1b2c3d"),  # seven characters: no suffix
+        ("a1b2c3-cam", "a1b2c3-cam"),  # not after - or _
+        ("cam-a1b2c3x", "cam-a1b2c3x"),  # the word goes on
+    ],
+)
+def test_clean_text_masks_short_mac_suffixes(raw, cleaned) -> None:
+    assert out.clean_text(raw) == cleaned
+
+
+def test_finalize_shortens_the_lists_of_one_large_item() -> None:
+    wide = "€" * 64
+    item = {
+        "router_id": "rtr_" + "1" * 32,
+        "radios": [{"n": i, "untrusted": {"ssid": wide}} for i in range(30)],
+        "services": [{"name": f"svc{i}"} for i in range(40)],
+    }
+    data, size = out.finalize(out.envelope([item], as_of=NOW, sources=[], gaps=[]))
+    assert size <= out.MAX_RESPONSE_BYTES
+    assert data["truncated"] is True and data["hint"]
+    [kept] = data["items"]
+    assert kept["router_id"] == item["router_id"]
+    assert 0 < len(kept["radios"]) < 30
+    assert [r["n"] for r in kept["radios"]] == list(range(len(kept["radios"])))

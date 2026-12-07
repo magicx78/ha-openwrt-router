@@ -924,3 +924,46 @@ async def test_security_incidents_beyond_the_limit_name_a_gap(world) -> None:
     ):
         data, _ = await call(world, "incidents", {"source": "security"})
     assert "security_incidents_limited" not in data["gaps"]
+
+
+# --- last round: router_detail lists, IPv4 prefix, "_" in hex searches -----------------
+
+
+async def test_router_detail_cuts_its_lists_instead_of_the_router(world) -> None:
+    ap = world.ap()
+    ap.ap_interfaces = [
+        {**ap.ap_interfaces[1], "ifname": f"phy1-ap{i}", "ssid": "\u20ac" * 64}
+        for i in range(16)
+    ]
+    ap.services = [
+        {"name": f"service-{i:02d}", "running": True, "enabled": True}
+        for i in range(40)
+    ]
+    data, error = await call(world, "router_detail", {"router": R2})
+    assert error is False
+    assert len(json.dumps(data, ensure_ascii=False).encode("utf-8")) <= 6144
+    assert data["truncated"] is True and data["hint"]
+    [item] = data["items"]
+    assert item["router_id"] == R2 and item["firmware"]["version"] == "24.10.1"
+    assert 0 < len(item["radios"]) + len(item["services"]) < 56
+
+
+async def test_find_device_by_ipv4_prefix(world) -> None:
+    data, error = await call(world, "find_device", {"query": "10.0.0"})
+    assert error is False and data["summary"]["query_kind"] == "ip_prefix"
+    assert data["summary"]["matches"] == 3
+    data, _ = await call(world, "find_device", {"query": "10.0.0.2"})
+    assert data["summary"]["query_kind"] == "ip" and data["summary"]["matches"] == 0
+    data, _ = await call(world, "find_device", {"query": "10.0.1"})
+    assert data["summary"]["matches"] == 0  # never 10.0.10.x or 10.0.1x
+    for bad in ("cafe", "1234", "0a_0b_0c", "10.0.0.0.1"):
+        assert await call(world, "find_device", {"query": bad}) == (
+            {"error": "bad_argument"},
+            True,
+        ), bad
+
+
+def test_find_device_says_hex_searches_are_refused() -> None:
+    spec = llm_tools.TOOLS["find_device"]
+    assert "hex digits are refused" in spec.description
+    assert "IPv4 prefix" in spec.description

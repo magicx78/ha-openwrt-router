@@ -12,11 +12,12 @@ sections 4.1 and 5):
 * foreign text (host names, SSIDs, router names and model texts) is
   NFKC-normalised, loses control, format and other invisible characters and
   line breaks, has every MAC-shaped part replaced by ``[mac]`` (also glued
-  to a name, as in ``shellyplus1pm-a8032ab12345``) and is then cut to 64
-  characters; it is only ever placed in the ``untrusted`` sub-object;
+  to a name, as in ``shellyplus1pm-<12 hex>``, and a six-character MAC
+  suffix such as ``shelly1-<6 hex>``) and is then cut to 64 characters;
+  it is only ever placed in the ``untrusted`` sub-object;
 * :func:`finalize` is the last barrier: ``mask_for_output(..., macs=True)``,
-  at most 16 gaps, the 6 KB limit (items, then the lists of ``summary`` are
-  cut, ``truncated`` set) and a final check that no MAC address shape is
+  at most 16 gaps, the 6 KB limit (items, the lists of one large item, then
+  the lists of ``summary`` are cut, ``truncated`` set) and a final check that no MAC address shape is
   left anywhere in the JSON.
 """
 
@@ -77,13 +78,19 @@ _HIDDEN_RANGES: Final = (
     (0x1D173, 0x1D17A),
     (0xE0000, 0xE0FFF),
 )
-# a MAC in any spelling, also glued to a name ("esp_a8032ab12345"): six hex
-# pairs with or without ":", "-", "." or " " between them, or the Cisco form;
-# longer hex runs (ids, pseudonyms) are no MAC
+# a MAC in any spelling, also glued to a name ("esp_<12 hex>"): six hex
+# pairs with or without ":", "-", ".", "_" or " " between them, or the Cisco
+# form; longer hex runs (ids, pseudonyms) are no MAC
 MAC_LIKE_RE: Final = re.compile(
-    r"(?<![0-9a-f])(?:(?:[0-9a-f]{2}[:\-. ]?){5}[0-9a-f]{2}"
+    r"(?<![0-9a-f])(?:(?:[0-9a-f]{2}[:\-._ ]?){5}[0-9a-f]{2}"
     r"|[0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4})(?![0-9a-f])",
     re.IGNORECASE,
+)
+# the last three bytes of a MAC as a name suffix ("shelly1-A1B2C3",
+# "tasmota-<6 hex>-1234"): exactly six hex characters after "-" or "_" at the
+# end of a word, with at least one digit (so "-facade" stays a word)
+MAC_SUFFIX_RE: Final = re.compile(
+    r"(?<=[-_])(?=[0-9a-f]{0,5}[0-9])[0-9a-f]{6}(?![^\W_])", re.IGNORECASE
 )
 
 
@@ -100,9 +107,10 @@ def clean_text(value: Any) -> str | None:
 
     Strings and numbers only (no bool, no container). NFKC first; line
     breaks become a space, control, format and other invisible characters
-    are dropped, whitespace runs collapse, every MAC-shaped part becomes
-    ``[mac]`` (before the cut, so no half MAC is left), then the result is
-    cut to MAX_TEXT_CHARS. Empty -> None.
+    are dropped, whitespace runs collapse, every MAC-shaped part and short
+    MAC suffix becomes ``[mac]`` (before the cut, so no half MAC is left),
+    then the result is cut to MAX_TEXT_CHARS and checked once more. Empty ->
+    None.
     """
     if isinstance(value, bool) or not isinstance(value, str | int | float):
         return None
@@ -112,9 +120,14 @@ def clean_text(value: Any) -> str | None:
             chars.append(" ")
         elif not _hidden(char):
             chars.append(char)
-    text = _SPACES_RE.sub(" ", "".join(chars)).strip()
+    text = _mask_macs(_SPACES_RE.sub(" ", "".join(chars)).strip())
+    # once more after the cut: cutting a longer hex run can leave a MAC
+    return _mask_macs(text[:MAX_TEXT_CHARS]).strip() or None
+
+
+def _mask_macs(text: str) -> str:
     text = MAC_LIKE_RE.sub(MAC_PLACEHOLDER, text)
-    return text[:MAX_TEXT_CHARS].strip() or None
+    return MAC_SUFFIX_RE.sub(MAC_PLACEHOLDER, text)
 
 
 def _hidden(char: str) -> bool:
@@ -242,6 +255,8 @@ def _cut(data: dict[str, Any]) -> dict[str, Any]:
         # ", " between two items, nothing before the first
         cost = encoded_size(item) + (2 if kept else 0)
         if cost > budget:
+            if not kept and (shrunk := _shrink(item, budget)) is not None:
+                kept.append(shrunk)  # one large item: its lists are cut
             break
         kept.append(item)
         budget -= cost
@@ -249,6 +264,24 @@ def _cut(data: dict[str, Any]) -> dict[str, Any]:
     while kept and encoded_size(data) > MAX_RESPONSE_BYTES:
         kept.pop()
     return _cut_summary(data)
+
+
+def _shrink(item: Any, budget: int) -> dict[str, Any] | None:
+    """``item`` with its longest lists cut from the end until it fits; None
+    if it has no list left to cut."""
+    if not isinstance(item, Mapping):
+        return None
+    shrunk = dict(item)
+    while encoded_size(shrunk) > budget:
+        longest = max(
+            (k for k, v in shrunk.items() if isinstance(v, list) and v),
+            key=lambda k: encoded_size(shrunk[k]),
+            default=None,
+        )
+        if longest is None:
+            return None
+        shrunk[longest] = shrunk[longest][:-1]
+    return shrunk
 
 
 def _cut_summary(data: dict[str, Any]) -> dict[str, Any]:
@@ -271,6 +304,7 @@ __all__ = [
     "ERROR_OUTPUT_TOO_LARGE",
     "MAC_LIKE_RE",
     "MAC_PLACEHOLDER",
+    "MAC_SUFFIX_RE",
     "MAX_GAPS",
     "MAX_RESPONSE_BYTES",
     "MAX_TEXT_CHARS",
