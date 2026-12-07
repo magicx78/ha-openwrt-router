@@ -4,6 +4,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Network Intelligence: ap5 und ap6 hängen richtig im Router-Baum.**
+  - Die Trunk-Maps werden flottenweit ergänzt: Steht die MAC eines Routers in der Bridge-FDB
+    eines anderen, kennt dessen Trunk-Map ihn jetzt auch ohne eigenen ARP-Eintrag. Welche MAC
+    zu welchem Router gehört, kommt aus den ARP-Tabellen der ganzen Flotte und den eigenen MACs
+    der Router; widersprüchliche Einträge ergänzen nichts.
+  - Sieht ein Router den anderen nicht per LLDP, aber der andere sieht ihn per LLDP auf seinem
+    Weg nach oben, zählt die eigene FDB als Richtungsbeleg. Damit hängt ein Router wie ap5 (ein
+    FRITZ!Repeater mit OpenWrt) beobachtet hinter dem AP, an dem er wirklich steckt, statt eine
+    Ebene zu hoch am Gateway.
+  - 802.11s-Mesh-Peers sind eine eigene, beobachtete Kantenart. Ein per Mesh angebundener AP
+    (ap6) bekommt so einen Platz unter seinem Mesh-Partner. Gelesen wird nur auf Routern mit
+    Mesh-Interface, höchstens alle 10 Minuten (`iwinfo assoclist`, `network.device status`;
+    Rechte schon in ACL v1). Router ohne Mesh machen keinen neuen Aufruf.
+  - Self-Healing: Die Häkchen-Listen werden kürzer. Am Modell des echten Netzes fällt ap5 weg;
+    ap6 bleibt, solange sein Mesh-Partner ap4 nur abgeleitet hängt. Die Zeilen des Baums
+    (Diagnose, Route `facts`) haben das neue Feld `link` (`mesh` oder leer).
+
 ## [1.59.6] - 2026-12-07
 
 ### Fixed

@@ -15,10 +15,12 @@ structure and the same gaps as the real data:
   their management IP and a chassis MAC no router claims.
 * ``ap3``: trunk map ``gw -> wan``; LLDP: ``ap2`` on ``wan``.
 * ``ap4``: trunk map ``gw -> wan``; no LLDP neighbour (``ap6`` hangs on it by
-  802.11s mesh, which neither side shows).
+  802.11s mesh, which neither LLDP nor the FDB shows; ``iwinfo assoclist`` of
+  the mesh interface does, on both sides).
 * ``ap5``: trunk map ``gw -> lan1``; LLDP: ``ap2`` on ``lan1`` (``ap2`` has no
   record of ``ap5``).
-* ``ap6``: empty bridge FDB, no LLDP neighbour: no trace at all.
+* ``ap6``: empty bridge FDB, no LLDP neighbour; its mesh interface has
+  ``ap4``'s mesh interface as an established peer.
 * ``ap7``: trunk map ``gw -> lan1``; LLDP: ``ap2`` on ``lan1``.
 
 Every router's board MAC is empty; its own MACs (what ``collect_own_macs``
@@ -29,17 +31,20 @@ keyed by that address too. In 1.59.5 and earlier that address never reached Netw
 Intelligence (the listener read it only from a ``dict``, a config entry's
 data is a ``MappingProxyType``): the tree had the gateway only.
 
+The trunk maps (``TRUNK``) are what each router's own ARP table and bridge
+FDB give (``FDB``, ``ARP``; each router's LAN MAC is ``LAN_MAC``). ``ap2``'s
+bridge FDB shows ``ap5``'s MAC on ``lan2``, but ``ap2``'s own map lacks
+``ap5`` (not in ``ap2``'s ARP table); the gateway's ARP table names that MAC.
+Network Intelligence joins the fleet's ARP tables and own MACs
+(``fleet_trunk_maps``, after 1.59.6): ``ap2``'s map then shows ``ap5`` on ``lan2``.
+
 Expected tree: ``ap2 -> gw`` and ``ap4 -> gw`` (inferred), ``ap3 -> ap2`` and
-``ap7 -> ap2`` (observed, ``ap2``'s LLDP ports), ``ap6`` without a place.
-``ap5 -> gw`` (inferred) is the known limit, one level too high: really it
-hangs on ``ap2``'s ``lan2``, but only ``ap5``'s own LLDP says so, and that
-is no proof of the direction (``ap2`` and ``ap5`` could sit side by side
-behind the switch on the gateway's ``lan1``, which may pass LLDP on; review
-P1-2 of 1.59.5). ``ap2``'s bridge FDB does show ``ap5``'s MAC on ``lan2``,
-but its trunk map lacks ``ap5`` (not in ``ap2``'s ARP table), so ``ap2``'s
-dependants count ``ap3`` and ``ap7`` only. That count is therefore a lower
-bound (docs/self-healing.md 18.12): for ``ap3`` and ``ap2`` the routers
-``ap4``, ``ap5`` (inferred) and ``ap6`` (no place) are confirmed by name.
+``ap7 -> ap2`` (observed, ``ap2``'s LLDP ports), ``ap5 -> ap2`` on ``lan2``
+(observed: ``ap5``'s LLDP names ``ap2`` on its own way up, ``ap2``'s FDB sees
+``ap5`` on a port off its own way up - the direction), ``ap6 -> ap4``
+(observed mesh peer: ``ap4`` sees ``ap6`` on its mesh interface, which is not
+its own way up). No router is without a place. Until 1.59.6 ``ap5`` hung
+inferred on the gateway (one level too high) and ``ap6`` had no place.
 """
 
 from __future__ import annotations
@@ -47,7 +52,7 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import Any
 
-from custom_components.openwrt_router.net_rules import RouterLinks
+from custom_components.openwrt_router.net_rules import RouterLinks, fleet_trunk_maps
 
 GW, AP2, AP3, AP4, AP5, AP6, AP7 = "gw", "ap2", "ap3", "ap4", "ap5", "ap6", "ap7"
 ROUTERS = (GW, AP2, AP3, AP4, AP5, AP6, AP7)
@@ -62,6 +67,12 @@ BSSIDS = {
 UPSTREAM_BOX = "198.51.100.1"  # the box on the gateway's wan, no router
 UPSTREAM_CHASSIS = "02:00:00:00:f0:01"
 NAMELESS = ("02:00:00:00:f1:01", "02:00:00:00:f2:01")
+# the MAC each router's LAN address answers with (in ARP tables and FDBs);
+# no router claims it as its own (board MAC empty)
+LAN_MAC = {r: f"02:00:00:00:{i + 1:02x}:10" for i, r in enumerate(ROUTERS)}
+# the own MAC of a mesh interface (``network.device status``)
+MESH_MAC = {AP4: "02:00:00:00:05:e0", AP6: "02:00:00:00:07:e0"}
+MESH_IF = "mesh0"
 
 
 def _lldp(port: str, of: str) -> dict[str, Any]:
@@ -126,13 +137,42 @@ TRUNK: dict[str, dict[str, str]] = {
     AP6: {},
     AP7: {HOST[GW]: "lan1"},
 }
+# ARP tables (MAC -> IP): the gateway knows every router, the others the
+# gateway only (the clients of the trunk maps are left out)
+ARP: dict[str, dict[str, str]] = {
+    GW: {LAN_MAC[r]: HOST[r] for r in ROUTERS if r != GW},
+    **{r: {LAN_MAC[GW]: HOST[GW]} for r in ROUTERS if r != GW},
+}
+# bridge FDBs (MAC -> port): what the trunk maps were made of, plus ap5's
+# MAC on ap2's lan2 (in no ARP table of ap2)
+FDB: dict[str, dict[str, str]] = {
+    r: {
+        LAN_MAC[o]: port for o in ROUTERS if (port := TRUNK[r].get(HOST[o])) is not None
+    }
+    for r in ROUTERS
+}
+FDB[AP2][LAN_MAC[AP5]] = "lan2"
+# 802.11s mesh peers as ``api.get_mesh_peers`` returns them
+MESH: dict[str, list[dict[str, Any]]] = {
+    AP4: [{"ifname": MESH_IF, "mac": MESH_MAC[AP4], "peers": [MESH_MAC[AP6]]}],
+    AP6: [{"ifname": MESH_IF, "mac": MESH_MAC[AP6], "peers": [MESH_MAC[AP4]]}],
+}
 
 # child -> (parent, parent's port, child's port, observed)
 EXPECTED: dict[str, tuple[str, str | None, str | None, bool]] = {
     AP2: (GW, "lan1", "wan", False),
     AP3: (AP2, "lan3", "wan", True),
     AP4: (GW, "lan2", "wan", False),
-    AP5: (GW, "lan1", "lan1", False),  # the known limit, see above
+    AP5: (AP2, "lan2", "lan1", True),
+    AP6: (AP4, MESH_IF, MESH_IF, True),
+    AP7: (AP2, "lan1", "lan1", True),
+}
+# the tree of 1.59.6, without the fleet's ARP / FDB join and the mesh peers
+EXPECTED_1_59_6: dict[str, tuple[str, str | None, str | None, bool]] = {
+    AP2: (GW, "lan1", "wan", False),
+    AP3: (AP2, "lan3", "wan", True),
+    AP4: (GW, "lan2", "wan", False),
+    AP5: (GW, "lan1", "lan1", False),
     AP7: (AP2, "lan1", "lan1", True),
 }
 
@@ -152,17 +192,32 @@ def entry_data(router: str) -> MappingProxyType[str, Any]:
     )
 
 
-def router_links(ids: dict[str, str] | None = None) -> dict[str, RouterLinks]:
+def own_ids(router: str) -> frozenset[str]:
+    """What NI knows as the router's own: BSSIDs, mesh MAC, address."""
+    mesh = {MESH_MAC[router]} if router in MESH_MAC else set()
+    return frozenset({*BSSIDS[router], *mesh, HOST[router]})
+
+
+def router_links(
+    ids: dict[str, str] | None = None, *, fleet: bool = True
+) -> dict[str, RouterLinks]:
     """The ``build_topology`` input with the address known; ``ids`` maps a
-    role to the key used (an entry id), default the role itself."""
+    role to the key used (an entry id), default the role itself. Without
+    ``fleet`` the input of 1.59.6: own trunk maps only, no mesh peers."""
     key = ids or {r: r for r in ROUTERS}
+    trunks = (
+        fleet_trunk_maps(TRUNK, FDB, ARP, {r: own_ids(r) for r in ROUTERS}, HOST)
+        if fleet
+        else {r: dict(TRUNK[r]) for r in ROUTERS}
+    )
     return {
         key[r]: RouterLinks(
-            ids=frozenset({*BSSIDS[r], HOST[r]}),
+            ids=own_ids(r) if fleet else frozenset({*BSSIDS[r], HOST[r]}),
             host=HOST[r],
             lldp=tuple(LLDP[r]),
-            trunk=dict(TRUNK[r]),
+            trunk=trunks[r],
             gateway=r == GW,
+            mesh=tuple(MESH.get(r, ())) if fleet else (),
         )
         for r in ROUTERS
     }

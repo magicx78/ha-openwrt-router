@@ -175,6 +175,7 @@ from .net_rules import (
     events_by_id,
     finding_evidence,
     fleet_score,
+    fleet_trunk_maps,
     incident_cause_level,
     log_event_evidence,
     merge_settings,
@@ -1135,25 +1136,37 @@ class NetIntelligence:
 
     def _build_topology(self, now: float) -> Topology:
         """Router tree from the last data of the loaded routers."""
+        trunks: dict[str, dict[str, str]] = {}
+        fdbs: dict[str, dict[str, str]] = {}
+        arps: dict[str, dict[str, str]] = {}
+        for router in self._routers:
+            data = self._last_data.get(router)
+            trunks[router] = _str_map(getattr(data, "trunk_port_map", None))
+            fdbs[router] = _str_map(getattr(data, "port_fdb_map", None))
+            arps[router] = _str_map(getattr(data, "arp_table", None))
+        trunks = fleet_trunk_maps(
+            trunks,
+            fdbs,
+            arps,
+            {r: self._identity.get(r, frozenset()) for r in self._routers},
+            {r: self._hosts.get(r) for r in self._routers},
+        )
         links: dict[str, RouterLinks] = {}
         for router in self._routers:
             data = self._last_data.get(router)
             lldp = getattr(data, "lldp_neighbors", None)
-            trunk = getattr(data, "trunk_port_map", None)
+            mesh = getattr(data, "mesh_peers", None)
             links[router] = RouterLinks(
                 ids=self._identity.get(router, frozenset()),
                 host=self._hosts.get(router),
                 lldp=tuple(n for n in lldp if isinstance(n, dict))
                 if isinstance(lldp, list)
                 else (),
-                trunk={
-                    ip: port
-                    for ip, port in trunk.items()
-                    if isinstance(ip, str) and isinstance(port, str)
-                }
-                if isinstance(trunk, dict)
-                else {},
+                trunk=trunks.get(router, {}),
                 gateway=router in self._wan_gateways,
+                mesh=tuple(m for m in mesh if isinstance(m, dict))
+                if isinstance(mesh, list)
+                else (),
             )
         topology = build_topology(links, self._uplinks, now)
         self._uplinks = dict(topology.uplinks)
@@ -1566,6 +1579,14 @@ class NetIntelligence:
         except (AttributeError, TypeError):
             macs = set()
         ids = set(macs) if macs else set(self._identity.get(entry_id, ()))
+        # own 802.11s mesh interfaces: the MAC a mesh peer of the fleet sees
+        # (after the fallback: alone it must not replace the identity, review
+        # P2-2)
+        mesh = getattr(data, "mesh_peers", None)
+        for item in mesh if isinstance(mesh, list) else []:
+            mac = item.get("mac") if isinstance(item, dict) else None
+            if isinstance(mac, str) and mac.strip():
+                ids.add(mac.strip().lower())
         if host:
             ids.add(host.strip().lower())
             self._hosts[entry_id] = host.strip().lower()
@@ -1784,8 +1805,9 @@ class NetIntelligence:
 
         ``in_topology`` (a gateway or a router with an edge), ``role``
         (``gateway`` / ``child`` / None), ``parent`` (entry id), ``edge``
-        (``observed`` / ``inferred`` / ``remembered``), ``depth`` (hops up
-        to its root) and ``behind`` (routers downstream of it).
+        (``observed`` / ``inferred`` / ``remembered``), ``link`` (``mesh``
+        for an 802.11s mesh peer edge, else None), ``depth`` (hops up to
+        its root) and ``behind`` (routers downstream of it).
         """
         topo = self._topology
         rows: dict[str, dict[str, Any]] = {}
@@ -1807,6 +1829,7 @@ class NetIntelligence:
                 "role": "gateway" if gateway else "child" if up is not None else None,
                 "parent": None if up is None else up.parent,
                 "edge": edge,
+                "link": "mesh" if up is not None and up.mesh else None,
                 "depth": topo.depth(router) if placed else None,
                 "behind": len(topo.behind(router)),
             }
@@ -2679,3 +2702,10 @@ def _diag_source_findings(
 
 
 # --- end Network Diagnostics
+
+
+def _str_map(value: Any) -> dict[str, str]:
+    """The ``str -> str`` items of a poll's map (anything else: empty)."""
+    if not isinstance(value, dict):
+        return {}
+    return {k: v for k, v in value.items() if isinstance(k, str) and isinstance(v, str)}
