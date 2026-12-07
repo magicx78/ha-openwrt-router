@@ -27,6 +27,14 @@ Stand: 2026-11-30 · Version: v1.53.0
       sieht eine zu kleine Zahl statt „unbekannt“). Lösung offen: z. B. alle Router über einem
       möglichen Platz als „unvollständig“ kennzeichnen, solange `routers_without_place` nicht
       leer ist (docs/network-intelligence.md „Limits“, docs/self-healing.md 18.11).
+- [ ] **Portnamen LLDP gegen FDB (`eth0` vs. `eth0.1`):** nennt ein Router seinen Weg nach oben
+      in LLDP anders als in der FDB, hält der LLDP-Lauf den Port für einen nach unten und kann
+      den Elternteil unter ihn hängen (umgedrehte Kante, wie in 12822fb). Die
+      Basisnamen-Gleichsetzung aus 3416c1c ist zurückgenommen: sie hängte einen Router mit
+      `local_port='wan.1'` ein, der dann Kandidat für Router über ihm wurde (Gateway 0 statt 3
+      Abhängige), und hielt `eth0.1` und `eth0.2` für gleich (richtige Kante abgelehnt).
+      Lösung bräuchte `local_port` aus der Trunk-Map und nur Basis↔Unterschnittstelle
+      gleichsetzen, nie `.1`↔`.2`.
 - [ ] **Mehrdeutigkeit durch neue beobachtete Kanten (Review P2-1):** echt G–A–B–C; nach einer
       neuen beobachteten Kante kann die Regel „genau ein nächster Kandidat“ der Ableitung (Schritt
       2) für C mehrdeutig werden, C bleibt dann ohne Platz. Für C selbst sicher (unbekannt), die

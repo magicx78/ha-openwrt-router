@@ -544,19 +544,88 @@ def test_topology_lldp_passed_on_goes_to_the_nearest_router() -> None:
     assert X not in topo.uplinks
 
 
-@pytest.mark.parametrize(("seen", "fdb"), [("eth0", "eth0.1"), ("eth0.1", "eth0")])
-def test_topology_a_vlan_subinterface_is_its_base_port(seen: str, fdb: str) -> None:
-    """Review P2-2 (round 3), really gateway - A - B: B names its way up
-    ``eth0`` in LLDP but ``eth0.1`` in its FDB (or the other way round).
-    The same port: A is on B's way up, not below B."""
+def test_topology_port_names_compare_exactly() -> None:
+    """Review of round 3, P1-A: X names its way up ``wan.1`` in LLDP but
+    ``wan`` in its FDB. Unequal names are no proof of the direction: A
+    seeing X downstream does not move X (it keeps its inferred edge on the
+    gateway), and X never becomes a candidate for routers above it (the
+    gateway keeps its three dependants). Z has no traces: no place."""
+    X, Y, Z = B, C, D
     links = {
-        G: xlink(G, gateway=True, trunk={HOST_X[A]: "lan1", HOST_X[B]: "lan1"}),
-        A: xlink(A, trunk={HOST_X[G]: "wan"}),
-        B: xlink(B, trunk={HOST_X[G]: fdb}, lldp=(lldp(seen, management_ip=HOST_X[A]),)),
+        G: xlink(G, gateway=True, trunk={HOST_X[A]: "lan1", HOST_X[X]: "lan1", HOST_X[Y]: "lan1"}),
+        A: xlink(A, trunk={HOST_X[G]: "wan", HOST_X[Z]: "wan"}, lldp=(lldp("lan3", management_ip=HOST_X[X]),)),
+        X: xlink(
+            X,
+            trunk={HOST_X[G]: "wan", HOST_X[A]: "wan", HOST_X[Z]: "wan", HOST_X[Y]: "wan"},
+            lldp=(lldp("wan.1", management_ip=HOST_X[A]),),
+        ),
+        Y: xlink(Y, trunk={HOST_X[G]: "wan", HOST_X[A]: "wan", HOST_X[X]: "wan"}),
+        Z: xlink(Z),
     }
     topo = build_topology(links, None, T0)
-    assert topo.uplinks[A] == Uplink(G, "lan1", "wan", False, T0)
-    assert topo.uplinks[B] == Uplink(G, "lan1", fdb, False, T0)
+    for router in (A, X, Y):
+        assert topo.uplinks[router] == Uplink(G, "lan1", "wan", False, T0)
+    assert Z not in topo.uplinks
+    assert topo.behind(G) == sorted([A, X, Y]) and topo.behind(X) == []
+
+
+def test_topology_vlan_subinterfaces_are_different_ports() -> None:
+    """Review of round 3, P1-B: a swconfig router S has its way up on
+    ``eth0.2`` and its LAN on ``eth0.1``. Different ports: B (seen on
+    ``eth0.1``) hangs on S, really gateway - A - S - B - C."""
+    S, BB, CC = B, C, D
+    links = {
+        G: xlink(G, gateway=True, trunk={HOST_X[A]: "eth0.1", HOST_X[CC]: "eth0.1"}),
+        A: xlink(
+            A,
+            trunk={HOST_X[G]: "wan", HOST_X[BB]: "lan2", HOST_X[CC]: "lan2"},
+            lldp=(lldp("lan2", management_ip=HOST_X[S]),),
+        ),
+        S: xlink(
+            S,
+            trunk={HOST_X[A]: "eth0.2", HOST_X[BB]: "eth0.1", HOST_X[CC]: "eth0.1"},
+            lldp=(lldp("eth0.2", management_ip=HOST_X[A]), lldp("eth0.1", management_ip=HOST_X[BB])),
+        ),
+        BB: xlink(
+            BB,
+            trunk={HOST_X[A]: "wan", HOST_X[G]: "wan", HOST_X[CC]: "lan2", HOST_X[S]: "wan"},
+            lldp=(lldp("lan2", management_ip=HOST_X[CC]), lldp("wan", management_ip=HOST_X[S])),
+        ),
+        CC: xlink(CC, trunk={HOST_X[G]: "wan"}, lldp=(lldp("wan", management_ip=HOST_X[BB]),)),
+    }
+    topo = build_topology(links, None, T0)
+    assert topo.uplinks[A].parent == G and not topo.uplinks[A].observed
+    assert topo.uplinks[S] == Uplink(A, "lan2", "eth0.2", True, T0)
+    assert topo.uplinks[BB] == Uplink(S, "eth0.1", "wan", True, T0)
+    assert topo.uplinks[CC] == Uplink(BB, "lan2", "wan", True, T0)
+    assert topo.chain(CC) == [BB, S, A, G] and len(topo.behind(G)) == 4
+
+
+def test_topology_no_upward_proof_past_a_passed_on_neighbour() -> None:
+    """Review of round 3, P2: gateway - A - B - X; B passes LLDP on, so X
+    sees A and B on its way up; A's LLDP read failed, X has no inferred
+    edge. X seeing A on its way up proves nothing about A being its parent
+    (B, outside A's chain, is on that port too): X hangs on B, which sees
+    it downstream."""
+    X = D
+    links = {
+        G: xlink(G, gateway=True, trunk={HOST_X[A]: "lan1", HOST_X[B]: "lan1"}),
+        A: xlink(A, trunk={HOST_X[G]: "wan", HOST_X[B]: "lan1"}),
+        B: xlink(
+            B,
+            trunk={HOST_X[G]: "wan", HOST_X[A]: "wan"},
+            lldp=(lldp("wan", management_ip=HOST_X[A]), lldp("lan2", management_ip=HOST_X[X])),
+        ),
+        X: xlink(
+            X,
+            trunk={HOST_X[G]: "wan"},
+            lldp=(lldp("wan", management_ip=HOST_X[B]), lldp("wan", management_ip=HOST_X[A])),
+        ),
+    }
+    topo = build_topology(links, None, T0)
+    assert topo.uplinks[B].parent == A
+    assert topo.uplinks[X] == Uplink(B, "lan2", "wan", True, T0)
+    assert topo.chain(X) == [B, A, G] and topo.behind(B) == [X]
 
 
 # --- correlation per root type ------------------------------------------------------

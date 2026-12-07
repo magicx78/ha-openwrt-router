@@ -148,7 +148,9 @@ last data of the loaded routers:
    never moved again. Rules of this step:
    - **No edge without a proof of the direction.** The walking router sees the other one on
      a port that is not its own way up; for a router without any edge it is also enough that
-     the other one sees the walking router on its own way up. Without a proof the router keeps
+     the other one sees the walking router on its own way up, unless it sees another router
+     outside the walking router's chain on that same port (LLDP passed on: that one may be
+     nearer). Without a proof the router keeps
      its place (an inferred edge stays) or stays without one; its dependants then stay
      unknown, which blocks Self-Healing instead of guessing.
    - **The nearer parent stays.** If a router's inferred parent lies below the walking router
@@ -159,8 +161,10 @@ last data of the loaded routers:
      own way up: the neighbour may be nearer (it passes LLDP on). The nearer router places it
      when its own turn comes; without a proof it stays without a place rather than one level
      too high.
-   - **VLAN subinterfaces.** Ports compare by their base name: LLDP may name the way up
-     `eth0` while the FDB names it `eth0.1`.
+   - **Port names compare exactly.** `eth0.1` is not `eth0`, and `eth0.1` is not `eth0.2`
+     (a swconfig router has its way up and its LAN on two VLANs of one port). When LLDP and
+     the FDB name the same port differently, the walk may take it for a downstream port:
+     see the limits below.
    - Nothing goes below a router that sees it on its way up, a gateway never gets a parent and
      no edge closes a cycle. Without its own LLDP record of the parent, the child's port comes
      from its trunk map.
@@ -189,6 +193,11 @@ that moves this way (*C*) changes its uplink once; the Time Machine records one
   not used for this tree yet; a router behind *A* without LLDP (for example *D* on *A*'s
   `lan2`) still hangs on the gateway by inference when the gateway's FDB shows it on the
   switch port.
+- LLDP and the FDB may name the same port differently (`eth0` against `eth0.1`). If the
+  router that names it so sees its parent there by LLDP, the walk takes that port for a
+  downstream one and can hang the parent below it (inverted edge). Treating a subinterface as
+  its base port is no fix: it hangs a router on its own LLDP port name and makes `eth0.1`
+  and `eth0.2` equal (see TODO.md).
 - A router without a place counts as a dependant of no router. For its real parent and every
   router above, `behind` (and Self-Healing's `dependants`) is then **too low, not unknown**.
   Only the router without a place itself has unknown dependants.
