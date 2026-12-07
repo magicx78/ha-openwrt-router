@@ -135,11 +135,24 @@ last data of the loaded routers:
    Assistant uses). A record with only a chassis MAC that no router claims identifies
    nobody. The address comes from the config entry's data (a read-only mapping); in 1.59.5
    and earlier it never reached Network Intelligence, so with empty board MACs (common on
-   OpenWrt) only the gateway had a place in the tree. A breadth-first walk from the gateways
-   gives every reached router its parent.
+   OpenWrt) only the gateway had a place in the tree. **802.11s mesh peers** (after 1.59.6)
+   are neighbours too: a router with a mesh interface reports its established peers
+   (`iwinfo assoclist`, `mesh plink` = `ESTAB`), a peer's MAC is the other router's own mesh
+   interface (part of its identities); the port is the mesh interface. An LLDP record of the
+   same pair wins over the mesh peer. Such an edge is observed and marked `mesh`
+   (`topology_rows` field `link` = `mesh`). A breadth-first walk from the gateways gives every
+   router reached by LLDP its parent; mesh peers are placed only in step 4, with a proof of
+   the direction.
 2. **Inferred (ARP + bridge FDB).** A router whose trunk map shows another router's address on
    a port that is not its own way to the gateway is a candidate parent; the nearest
-   candidate wins (exactly one, else no edge).
+   candidate wins (exactly one, else no edge). **The trunk maps are joined across the fleet
+   (after 1.59.6, `fleet_trunk_maps`):** a router's own map comes from its own ARP table, so a
+   router it never talked to by IP was missing although its bridge learned that router's MAC
+   on a port. Each map now also gets the routers whose MAC is in its own bridge FDB; which MAC
+   is which router comes from the ARP tables of the whole fleet (an entry for a router's
+   address) and the routers' own MACs. A MAC two addresses claim, an address on two ports of
+   one FDB and the router's own address add nothing; an entry of the router's own map is never
+   replaced, and clients are never added.
 3. **Remembered.** An edge of the previous tree fills in a router without a fresh edge for up
    to 24 hours (never `observed`).
 4. **LLDP again, from every placed router (after 1.59.4).** The LLDP walk starts again at
@@ -153,7 +166,17 @@ last data of the loaded routers:
      a port that is not its own way up; for a router without any edge it is also enough that
      the other one sees the walking router on its own way up, unless it sees another router
      outside the walking router's chain on that same port (LLDP passed on: that one may be
-     nearer). Without a proof the router keeps
+     nearer). Without an LLDP record of its own the walking router's trunk map counts as its
+     view (the other one's MAC in its bridge FDB, step 2) when the other one sees it by LLDP on
+     its own way up; then another router on that same port whose trunk map shows the other
+     one on a downstream port of its own may be nearer, and the walk skips it. **A mesh peer
+     needs the walking router's own view** (the mesh interface is not its own way up; every
+     port of a gateway counts): all peers share one mesh interface, so the other one seeing
+     it there proves nothing. **Nothing may show another way up for the peer:** its known
+     way up must be its mesh interface (or unknown), and its trunk map must show no router
+     above it (the walking router, its chain, a gateway) on another port; its own children
+     on other ports do not count. Mesh as a backup next to a cable therefore hangs nothing. Without
+     a proof the router keeps
      its place (an inferred edge stays) or stays without one; its dependants then stay
      unknown, which blocks Self-Healing instead of guessing.
    - **The nearer parent stays.** If a router's inferred parent lies below the walking router
@@ -203,13 +226,25 @@ that moves this way (*C*) changes its uplink once; the Time Machine records one
   and `eth0.2` equal (see TODO.md). A port name taken from LLDP also acts in the inference
   step (`local_port` becomes the router's way up), so a mismatch can misplace a router there
   as well.
+- **Mesh peers are read every 10 minutes** (like LLDP), only on routers with a mesh interface
+  (2 ubus calls per mesh interface: `iwinfo assoclist`, `network.device status`; one
+  `iwinfo devices` more when the UCI section names no `ifname`). A router that reaches the
+  gateway over its mesh interface hangs nothing below it through that interface (no proof of
+  the direction); in a mesh with several routers on one interface only the walking router's
+  own view counts. Rights: ACL v1 already has them, no deploy.
+- A cabled router **without any FDB / trunk data** (empty bridge FDB, failed read) that is
+  also a mesh peer of a placed router looks like a pure mesh node and hangs on that peer.
+  Its own LLDP of another router would stop it (its way up then known); without any data
+  it cannot be told apart.
+- A meshed router behind an AP that hangs only inferred stays a lower bound for Self-Healing:
+  its observed mesh edge leads to an unsure router (on the real fleet ap6 behind ap4).
 - A router **without lldpd that still passes LLDP frames on** (e.g. a plain switch chip) is
   invisible to the walk: in gateway - A - X - B with X placed below A by inference and A
   seeing B through X, B hangs on A, one level too high, and X counts no dependant. A Linux
   bridge does not forward LLDP by default; not checked on hardware (see TODO.md).
 - A router without a place counts as a dependant of no router, and a router that hangs only
-  inferred may really hang deeper (one level too high, as the FRITZ!Repeater of the real
-  fleet). `behind` is then too low. `Topology.unsure_of(target, fleet)` names every router of
+  inferred may really hang deeper (one level too high; until 1.59.6 the FRITZ!Repeater of the
+  real fleet, now observed through the fleet's FDB join and its own LLDP). `behind` is then too low. `Topology.unsure_of(target, fleet)` names every router of
   the fleet that might hang behind `target` although the tree does not put it there: one
   without a place, another gateway than the root of `target`'s chain, or one whose way up to
   that root (or to an observed ancestor of `target`) has an inferred edge. Self-Healing reads `dependants` as a **lower bound** while that list

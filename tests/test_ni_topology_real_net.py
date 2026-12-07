@@ -13,11 +13,11 @@ Covered:
 * the listener takes the address from a read-only mapping;
 * the tree of the case through the real listener (every router as Home
   Assistant hands it over), and the observed picture without addresses;
-* ``ap5`` (1.59.7): its own LLDP names ``ap2`` on its way up and ``ap2``'s
+* ``ap5`` (after 1.59.6): its own LLDP names ``ap2`` on its way up and ``ap2``'s
   bridge FDB sees its MAC on ``lan2`` (named by the gateway's ARP table,
   ``fleet_trunk_maps``): observed on ``ap2``; without that FDB entry it
   stays inferred on the gateway (no proof of the direction);
-* ``ap6`` (1.59.7): an observed 802.11s mesh peer edge on ``ap4``;
+* ``ap6`` (after 1.59.6): an observed 802.11s mesh peer edge on ``ap4``;
 * the Self-Healing path of ``ap3`` (dnsmasq stopped) with the real Network
   Intelligence, diagnostics module and production decider up to
   ``requires_approval`` and an admin preflight that blocks only on the
@@ -205,7 +205,7 @@ def test_the_case_tree_does_not_depend_on_the_names() -> None:
     } == case.EXPECTED
 
 
-# --- ap5 and ap6 (1.59.7) ------------------------------------------------------------
+# --- ap5 and ap6 (after 1.59.6) -------------------------------------------------------
 
 
 def test_until_1_59_6_ap5_hung_too_high_and_ap6_had_no_place() -> None:
@@ -306,6 +306,112 @@ def test_a_mesh_peer_on_the_walking_routers_way_up_is_no_child() -> None:
     assert case.AP6 not in tree.uplinks
 
 
+def _mesh(links: dict, a: str, b: str) -> None:
+    """Make ``a`` and ``b`` established mesh peers (both sides report)."""
+    mac = {r: f"02:00:00:00:{i + 1:02x}:e1" for i, r in enumerate(case.ROUTERS)}
+    for x, y in ((a, b), (b, a)):
+        links[x] = dataclasses.replace(
+            links[x],
+            ids=links[x].ids | {mac[x]},
+            mesh=(
+                *links[x].mesh,
+                {"ifname": "mesh1", "mac": mac[x], "peers": [mac[y]]},
+            ),
+        )
+
+
+def test_mesh_as_a_backup_next_to_a_cable_moves_nobody() -> None:
+    """Review P1: ``ap3`` hangs by cable on ``ap2`` and is also a mesh peer
+    of ``ap4``; its trunk map shows the gateway on ``wan``. It keeps its
+    place under ``ap2``, and ``ap2``'s list stays as it was."""
+    links = dict(case.router_links())
+    _mesh(links, case.AP3, case.AP4)
+    tree = build_topology(links, None, T0)
+    assert _edges(tree) == case.EXPECTED
+    assert not tree.uplinks[case.AP3].mesh
+    fleet = [r for r in case.ROUTERS if r != case.AP4]
+    assert case.AP3 not in tree.behind(case.AP4)
+    assert tree.unsure_of(case.AP4, fleet) == [
+        case.AP2,
+        case.AP3,
+        case.AP5,
+        case.AP7,
+    ]
+
+
+def test_a_gateways_mesh_peer_with_a_cable_stays_where_its_cable_is() -> None:
+    """Review P1: the first walk from the gateways took every neighbour;
+    ``ap7`` (cable on ``ap2``, way up ``lan1``) as a mesh peer of the
+    gateway must not hang on the gateway."""
+    links = dict(case.router_links())
+    _mesh(links, case.GW, case.AP7)
+    tree = build_topology(links, None, T0)
+    assert _edges(tree) == case.EXPECTED
+
+
+def test_a_pure_mesh_node_hangs_on_the_gateway_it_meshes_with() -> None:
+    """``ap6`` meshed with the gateway itself: every port of a gateway is
+    downstream, ``ap6`` has no other way up."""
+    links = dict(case.router_links())
+    for r in (case.AP4, case.AP6):
+        links[r] = dataclasses.replace(links[r], mesh=())
+    _mesh(links, case.GW, case.AP6)
+    edge = build_topology(links, None, T0).uplinks[case.AP6]
+    assert (edge.parent, edge.port, edge.observed, edge.mesh) == (
+        case.GW,
+        "mesh1",
+        True,
+        True,
+    )
+
+
+def test_a_mesh_peer_with_a_router_off_its_mesh_port_is_not_placed() -> None:
+    """Review P2: ``ap6``'s trunk map shows the gateway on a cable port:
+    it has another way up, the mesh proves no direction."""
+    links = dict(case.router_links())
+    links[case.AP6] = dataclasses.replace(
+        links[case.AP6], trunk={case.HOST[case.GW]: "lan1"}
+    )
+    tree = build_topology(links, None, T0)
+    assert case.AP6 not in tree.uplinks or not tree.uplinks[case.AP6].mesh
+
+
+def test_a_mesh_node_with_a_child_on_a_cable_still_hangs_on_its_peer() -> None:
+    """Re-review P2: ``ap6``'s trunk map shows a router below it on
+    ``lan1`` (its own child): that is no other way up, ``ap6`` keeps its
+    observed mesh edge on ``ap4``."""
+    links = dict(case.router_links())
+    links[case.AP6] = dataclasses.replace(
+        links[case.AP6], trunk={case.HOST[case.AP7]: "lan1"}
+    )
+    edge = build_topology(links, None, T0).uplinks[case.AP6]
+    assert (edge.parent, edge.observed, edge.mesh) == (case.AP4, True, True)
+
+
+def test_another_router_on_the_fdb_port_without_word_of_ap5_blocks() -> None:
+    """Review P3-2: a router with FDB data on ``ap2``'s ``lan2`` that has
+    no entry for ``ap5`` may be nearer: ``ap5`` is not observed on ``ap2``."""
+    links = dict(case.router_links())
+    links[case.AP2] = dataclasses.replace(
+        links[case.AP2], trunk={**links[case.AP2].trunk, case.HOST[case.AP4]: "lan2"}
+    )
+    edge = build_topology(links, None, T0).uplinks.get(case.AP5)
+    assert edge is None or not edge.observed
+
+
+def test_the_mesh_mac_alone_keeps_the_known_identity() -> None:
+    """Review P2-2: a poll without own MACs (AP read failed) keeps the
+    known ones; the mesh MAC comes on top."""
+    intel = _intel()
+    intel.async_ingest_coordinator(case.AP4, _coordinator(case.AP4, _poll(case.AP4)))
+    known = intel._identity[case.AP4]
+    poll = _poll(case.AP4)
+    poll.ap_interfaces = []
+    intel.async_ingest_coordinator(case.AP4, _coordinator(case.AP4, poll))
+    assert intel._identity[case.AP4] == known
+    assert case.MESH_MAC[case.AP4] in known
+
+
 def test_a_mesh_mac_two_routers_claim_names_nobody() -> None:
     links = dict(case.router_links())
     links[case.AP7] = dataclasses.replace(
@@ -348,7 +454,7 @@ def test_the_count_behind_ap3_is_a_lower_bound_because_of_ap4_ap6() -> None:
     outside ``ap3``'s subtree). ``ap4`` hangs only inferred on the gateway,
     so it might hang behind ``ap3``; ``ap6`` hangs observed on ``ap4``, but
     if ``ap4`` were behind ``ap3`` so would ``ap6`` be: unsure as long as
-    ``ap4``'s edge is (1.59.7: ``ap5`` and the missing place of ``ap6`` are
+    ``ap4``'s edge is (after 1.59.6: ``ap5`` and the missing place of ``ap6`` are
     gone from the list, ``ap4``'s inferred edge keeps ``ap6`` on it)."""
     topo = _case_topology()
     fleet = [r for r in case.ROUTERS if r != case.AP3]
@@ -368,7 +474,7 @@ def test_the_count_behind_ap2_is_a_lower_bound_too() -> None:
 
 def test_the_gateway_count_is_sure() -> None:
     """Every router has a place and is behind the gateway (counted): the
-    gateway's count is no lower bound any more (1.59.7; ``ap6`` was)."""
+    gateway's count is no lower bound any more (after 1.59.6; ``ap6`` was)."""
     topo = _case_topology()
     fleet = [r for r in case.ROUTERS if r != case.GW]
     assert topo.unsure_of(case.GW, fleet) == []
@@ -552,7 +658,7 @@ async def test_ap3_gets_an_approvable_proposal_and_a_clear_preflight(
     snap, inp, verdict = _verdict(fleet, record)
     pf = snap.preflight_facts
     assert pf.dependants.value == 0 and pf.dependants.known
-    # master's decision after 1.59.5: a lower bound; 1.59.7: ap5 is sure
+    # master's decision after 1.59.5: a lower bound; after 1.59.6: ap5 is sure
     # (observed on ap2), ap6 hangs on ap4, whose edge is only inferred
     unsure = _tokens(case.AP4, case.AP6)
     assert pf.dependants_unconfirmed.value == unsure
@@ -649,7 +755,7 @@ async def test_the_confirmed_set_binds_the_call_to_the_tree(fleet: Fleet) -> Non
 @pytest.mark.usefixtures("quiet_security")
 async def test_ap2_counts_ap3_and_ap7_behind_it(fleet: Fleet) -> None:
     """``ap2``'s dependants in the live world: ``ap3``, ``ap5`` and ``ap7``
-    (1.59.7: ``ap5`` on ``ap2``'s ``lan2``, see the case)."""
+    (after 1.59.6: ``ap5`` on ``ap2``'s ``lan2``, see the case)."""
     fleet.as_ap()
     await fleet.diagnostics()
     await dnsmasq_fails(fleet)

@@ -186,6 +186,25 @@ async def test_a_failing_interface_is_skipped() -> None:
     assert await api.get_mesh_peers(sta) == []
 
 
+async def test_when_every_interface_fails_the_last_answer_stays() -> None:
+    """Review P3-1: a failed read does not wipe the peers for 10 minutes;
+    the next read comes after the interval, not every poll."""
+    calls: list = []
+    api = _api(calls)
+    sta = [{"ifname": "mesh-x", "mode": "mesh", "mac": OWN}]
+    now = 1_000.0
+    with patch.object(api_module.time, "monotonic", lambda: now):
+        good = await api.get_mesh_peers(sta)
+        api_fail = _api(calls, fail={("iwinfo", "assoclist")})
+        api._session = api_fail._session
+        now += MESH_PEERS_REFRESH_INTERVAL
+        assert await api.get_mesh_peers(sta) == good
+        n = len(calls)
+        now += 1
+        assert await api.get_mesh_peers(sta) == good
+        assert len(calls) == n
+
+
 # --- the recorded poll of the gateway model ---------------------------------------
 
 

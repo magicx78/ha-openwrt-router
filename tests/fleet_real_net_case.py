@@ -36,7 +36,7 @@ FDB give (``FDB``, ``ARP``; each router's LAN MAC is ``LAN_MAC``). ``ap2``'s
 bridge FDB shows ``ap5``'s MAC on ``lan2``, but ``ap2``'s own map lacks
 ``ap5`` (not in ``ap2``'s ARP table); the gateway's ARP table names that MAC.
 Network Intelligence joins the fleet's ARP tables and own MACs
-(``fleet_trunk_maps``, 1.59.7): ``ap2``'s map then shows ``ap5`` on ``lan2``.
+(``fleet_trunk_maps``, after 1.59.6): ``ap2``'s map then shows ``ap5`` on ``lan2``.
 
 Expected tree: ``ap2 -> gw`` and ``ap4 -> gw`` (inferred), ``ap3 -> ap2`` and
 ``ap7 -> ap2`` (observed, ``ap2``'s LLDP ports), ``ap5 -> ap2`` on ``lan2``

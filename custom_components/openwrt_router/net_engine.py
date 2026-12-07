@@ -1578,13 +1578,15 @@ class NetIntelligence:
             )
         except (AttributeError, TypeError):
             macs = set()
+        ids = set(macs) if macs else set(self._identity.get(entry_id, ()))
         # own 802.11s mesh interfaces: the MAC a mesh peer of the fleet sees
+        # (after the fallback: alone it must not replace the identity, review
+        # P2-2)
         mesh = getattr(data, "mesh_peers", None)
         for item in mesh if isinstance(mesh, list) else []:
             mac = item.get("mac") if isinstance(item, dict) else None
             if isinstance(mac, str) and mac.strip():
-                macs.add(mac.strip().lower())
-        ids = set(macs) if macs else set(self._identity.get(entry_id, ()))
+                ids.add(mac.strip().lower())
         if host:
             ids.add(host.strip().lower())
             self._hosts[entry_id] = host.strip().lower()

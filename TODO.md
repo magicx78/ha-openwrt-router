@@ -48,18 +48,24 @@ Stand: 2026-11-30 · Version: v1.53.0
       `Topology.unsure_of` nennt jeden Router ohne Platz oder mit abgeleiteter Kante auf dem Weg
       nach oben; Self-Healing liest `dependants` dann als Mindestwert, Risiko mindestens MEDIUM,
       Häkchen je Router beim Namen (docs/self-healing.md 18.12).
-- [ ] **ap5 (FRITZ!Repeater) richtig einhängen über flottenweiten ARP/FDB-Abgleich:** ap5 hängt
+- [x] **ap5 (FRITZ!Repeater) richtig einhängen über flottenweiten ARP/FDB-Abgleich:** ap5 hängt
       abgeleitet unter dem Gateway, eine Ebene zu hoch. Beleg am echten Netz: die Bridge-FDB von
       ap2 zeigt ap5s MAC (aus der ARP-Tabelle des Gateways) an ap2 `lan2`; ap2s Trunk-Map kennt
       ap5 nur nicht, weil ap5 nicht in ap2s ARP steht. Idee: Trunk-Maps aus der eigenen FDB und
       den ARP-Tabellen der ganzen Flotte ergänzen (MAC → Router), dann greift die vorhandene
       Ableitung. Danach fällt ap5 bei ap3/ap2 aus der Häkchen-Liste (18.12), sofern die Kante
       beobachtet oder sonst gesichert ist. Modell: `tests/fleet_real_net_case.py`.
-- [ ] **ap6 (802.11s-Mesh) einhängen:** ap6 hängt per Mesh an ap4, keine Seite zeigt das in LLDP
+      Erledigt (nach 1.59.6, `fleet_trunk_maps`): ap2s Trunk-Map kennt ap5 an `lan2`; mit ap5s
+      LLDP von ap2 auf seinem Weg nach oben ist die Kante beobachtet, ap5 fällt bei ap3/ap2 aus
+      der Häkchen-Liste. An der echten Instanz noch nicht geprüft (nach dem Release).
+- [x] **ap6 (802.11s-Mesh) einhängen:** ap6 hängt per Mesh an ap4, keine Seite zeigt das in LLDP
       oder FDB (ap6 hat eine leere Bridge-FDB), daher ohne Platz. Idee: Mesh-Peers aus
       `iwinfo`/`iw dev mesh0 station dump` (MAC des Peers → Router über `collect_own_macs`) als
       eigene beobachtete Kantenart. Bis dahin steht ap6 bei jedem Router auf der Häkchen-Liste
-      (18.12).
+      (18.12). Erledigt (nach 1.59.6, `api.get_mesh_peers`, Kante `mesh`): ap6 hängt beobachtet
+      an ap4, `routers_without_place` = 0. **Rest:** ap6 bleibt bei ap2/ap3 auf der Häkchen-Liste,
+      solange ap4 selbst nur abgeleitet am Gateway hängt (kein LLDP zwischen Gateway und ap4).
+      An der echten Instanz noch nicht geprüft (nach dem Release).
 - [ ] **Portnamen LLDP gegen FDB (`eth0` vs. `eth0.1`):** nennt ein Router seinen Weg nach oben
       in LLDP anders als in der FDB, hält der LLDP-Lauf den Port für einen nach unten und kann
       den Elternteil unter ihn hängen (umgedrehte Kante, wie in 12822fb). Die

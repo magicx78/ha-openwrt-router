@@ -2,11 +2,11 @@
 
 ## Status
 
-- **Stand:** 2026-12-07 · **Phase:** in Umsetzung
+- **Stand:** 2026-12-07 · **Phase:** PR offen
 - **Branch/PR:** `fix/ni-place-ap5-ap6` · PR #— · Basis: v1.59.6
-- **Erledigt:** — · **Offen:** P1, P2, P3, P4
+- **Erledigt:** P1–P4, Review (P1 Mesh in der Breitensuche, P2 Kabel-Backup und Identität, P3 Cache und FDB-Gegenprüfung behoben, Nachprüfung ohne offene P0/P1) · **Offen:** Prüfung an der echten Instanz nach dem Release
 - **Blocker:** —
-- **Nächster Schritt:** P1 (flottenweite Trunk-Maps) mit Test am Modell `tests/fleet_real_net_case.py`
+- **Nächster Schritt:** Release-PR; danach Facts-Route und Diagnose an der echten Instanz prüfen (ap5 unter ap2, ap6 unter ap4, `routers_without_place` = 0)
 
 ## Problem und Zielverhalten
 

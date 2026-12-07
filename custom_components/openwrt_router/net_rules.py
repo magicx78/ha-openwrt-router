@@ -4971,8 +4971,8 @@ def build_topology(
        to another router, and 802.11s mesh peers whose MAC belongs to
        another router (its own mesh interface; a mesh peer is a neighbour
        on the mesh interface, unless an LLDP record of the pair exists); a
-       breadth-first walk from the gateways gives each reached router its
-       parent.
+       breadth-first walk from the gateways gives each router reached by
+       LLDP its parent (mesh peers only in step 4, with a proof).
     2. Inferred: a router N whose ``trunk`` shows router M's host on port p
        is upstream of M if N is a gateway or p is not N's own way to the
        gateway. Of these candidates the nearest one is M's parent: the one
@@ -4998,8 +4998,12 @@ def build_topology(
        LLDP record of its own, the walking router's trunk map counts as its
        view (the other one's MAC in its bridge FDB, :func:`fleet_trunk_maps`)
        when the other one sees it by LLDP on its own way up. A mesh peer
-       needs the walking router's own view: all peers share one mesh
-       interface, so the other one seeing it on its way up proves nothing.
+       needs the walking router's own view (a gateway's every port counts
+       as downstream): all peers share one mesh interface, so the other
+       one seeing it on its way up proves nothing; and nothing may show
+       another way up for the peer (its known way up is not the mesh
+       interface, or its trunk map shows a router off that interface:
+       mesh as a backup next to a cable).
        An edge whose
        parent lies below the walking router stays (that parent is nearer;
        LLDP passed on through it). The walking router also skips a router
@@ -5030,8 +5034,8 @@ def build_topology(
     while queue:
         node = queue.popleft()
         for other in sorted(neighbours.get(node, ())):
-            if other in placed:
-                continue
+            if other in placed or frozenset({node, other}) in mesh:
+                continue  # a mesh peer needs the walk's proof (review P1)
             placed.add(other)
             observed[other] = Uplink(
                 node,
@@ -5040,7 +5044,6 @@ def build_topology(
                 True,
                 now,
                 by_lldp=True,
-                mesh=frozenset({node, other}) in mesh,
             )
             queue.append(other)
     walk = _LldpWalk(links, gateways, hosts, ports, neighbours, now, mesh)
@@ -5376,6 +5379,8 @@ class _LldpWalk:
             and sees_node == theirs
             and not self._passed_on(other, node, sees_node, tree)
         )
+        if mesh and not self._mesh_direction(node, other, sees_node, theirs, tree):
+            return False, seen_at
         by_fdb = False
         if seen_at is None and up:
             # node has no LLDP record of other: its bridge FDB (trunk map)
@@ -5386,8 +5391,11 @@ class _LldpWalk:
             return False, seen_at  # other is on node's way up (or beside it)
         if sees_node is not None and theirs is not None and sees_node != theirs:
             return False, seen_at  # node is downstream of other
-        # node sees other on a downstream port of its own
-        down = seen_at is not None and mine is not None and seen_at != mine
+        # node sees other on a downstream port of its own (a gateway has
+        # no way up: every port of it is downstream, for a mesh peer only)
+        down = seen_at is not None and (
+            (mine is not None and seen_at != mine) or (mesh and node in self.gateways)
+        )
         if down and self._nearer_on_port(node, other, seen_at, uplinks):
             return False, seen_at
         if down and by_fdb and self._nearer_by_fdb(node, other, seen_at, uplinks):
@@ -5401,6 +5409,32 @@ class _LldpWalk:
             down and (current.parent == node or current.parent in tree.chain(node)),
             seen_at,
         )
+
+    def _mesh_direction(
+        self,
+        node: str,
+        other: str,
+        sees_node: str | None,
+        theirs: str | None,
+        tree: Topology,
+    ) -> bool:
+        """``other`` may hang on ``node`` over the mesh only when nothing
+        shows another way up for it (review P1/P2: mesh as a backup next
+        to a cable): its own way up is unknown or its mesh interface, and
+        its trunk map shows no router above it (``node``, ``node``'s
+        chain, a gateway) on a port off that interface. Routers below it
+        on other ports (its own children) do not count."""
+        if theirs is not None and theirs != sees_node:
+            return False
+        trunk = self.links[other].trunk
+        above = {node, *tree.chain(node), *self.gateways}
+        for router, host in self.hosts.items():
+            if router == other or router not in above or not host:
+                continue
+            port = trunk.get(host)
+            if port is not None and port != sees_node:
+                return False
+        return True
 
     def _fdb_port(self, node: str, other: str) -> str | None:
         """``node``'s port of ``other`` in its trunk map (bridge FDB)."""
@@ -5429,6 +5463,8 @@ class _LldpWalk:
                 continue
             at = self.links[mid].trunk.get(host)
             up = _up_port(mid, self.links, self.gateways, self.hosts, uplinks)
+            if at is None and self.links[mid].trunk:
+                return True  # mid has FDB data but no word of other: unsure
             if at is not None and at != up:
                 return True
         return False

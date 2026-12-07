@@ -2958,6 +2958,7 @@ class OpenWrtAPI:
         ):
             return [{**i, "peers": list(i["peers"])} for i in self._mesh_peers_cache]
         self._mesh_peers_at = now
+        previous = self._mesh_peers_cache
         names: dict[str, str] = {}  # kernel name -> own MAC from the details
         unnamed = False
         for sta in mesh:
@@ -3011,6 +3012,10 @@ class OpenWrtAPI:
                 }
             )
             result.append({"ifname": name, "mac": own, "peers": peers})
+        if names and not result:
+            # every interface failed: the last answer stays (review P3-1);
+            # asked again after the interval, not every poll
+            result = previous
         self._mesh_peers_cache = result
         _LOGGER.debug(
             "Mesh peers: %s", [(i["ifname"], len(i["peers"])) for i in result]

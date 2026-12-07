@@ -4588,8 +4588,9 @@ bis `requires_approval` und die facts-Route.
 **Problem.** `dependants` zählt die Router, die der Baum von Network Intelligence hinter dem
 Ziel einhängt. Ein Router ohne Platz im Baum oder ein Router, der nur abgeleitet (ARP + FDB,
 nicht per LLDP beobachtet) eingehängt ist, kann in Wirklichkeit tiefer hängen, also auch
-hinter dem Ziel. Am echten Netz trifft das ap4 und ap5 (nur abgeleitet) und ap6 (Mesh, ohne
-Platz). Ohne Regel wäre die Zahl zu niedrig gewesen, ohne dass es jemand merkt.
+hinter dem Ziel. Am echten Netz traf das bis 1.59.6 ap4 und ap5 (nur abgeleitet) und ap6 (Mesh,
+ohne Platz); seit dem Fix nach 1.59.6 nur noch ap4 (abgeleitet) und ap6 (beobachtet per Mesh, aber hinter
+ap4). Ohne Regel wäre die Zahl zu niedrig gewesen, ohne dass es jemand merkt.
 
 **Regel (Entscheidung des Masters nach 1.59.5).**
 
@@ -4605,12 +4606,14 @@ Platz). Ohne Regel wäre die Zahl zu niedrig gewesen, ohne dass es jemand merkt.
 | Sichtbar | Aktionsansicht: `neighbours_to_confirm` je Router mit `reasons` (`dns`, `placement`). Das Häkchen heißt „Router „X“ hängt nicht hinter diesem Router.“. Route `facts`: `dependants` (Zahl), `dependants_sure` (`true` gesichert, `false` Mindestwert) und `dependants_unconfirmed` (Kennung und Name je Router). Plan/Begründung: `impact.dependants_unconfirmed` und der Grund `dependants_lower_bound` |
 | Bleibt | Ein beobachteter oder abgeleiteter Beleg „hängt hinter dem Ziel“ zählt wie bisher mit und sperrt nach den bestehenden Regeln |
 
-**Am echten Netz (Modell `tests/fleet_real_net_case.py`).** Bei ap3 sind ap2 (beobachteter
-Vorfahr), das Gateway und ap7 (beobachtet unter ap2) gesichert. Abzuhaken sind ap4, ap5 und ap6.
-Bei ap2 sind es ebenfalls ap4, ap5 und ap6 (ap2 hängt selbst nur abgeleitet am Gateway), beim
-Gateway nur ap6.
+**Am echten Netz (Modell `tests/fleet_real_net_case.py`, Stand nach 1.59.6).** Bei ap3 sind ap2
+(beobachteter Vorfahr), das Gateway, ap5 und ap7 (beide beobachtet unter ap2) gesichert.
+Abzuhaken sind ap4 (nur abgeleitet am Gateway) und ap6: ap6 hängt beobachtet per Mesh an ap4,
+hinge ap4 aber hinter ap3, dann auch ap6. Bei ap2 sind es ebenfalls ap4 und ap6 (ap2 hängt selbst
+nur abgeleitet am Gateway), beim Gateway keiner mehr (alle Router haben einen Platz). Bis 1.59.6
+waren es bei ap3 und ap2 ap4, ap5 und ap6, beim Gateway ap6.
 
 **Geprüft:** `tests/test_ni_topology_real_net.py` (Regel am Modell, ap3 bis
-`requires_approval` mit Grund `dependants_lower_bound`, Häkchen ap4/ap5/ap6, Bindung und Gate,
+`requires_approval` mit Grund `dependants_lower_bound`, Häkchen ap4/ap6, Bindung und Gate,
 facts-Route), `tests/test_heal_disabled_neighbour.py` (gemeinsame Liste mit 18.10),
 `shNeighbours.test.mjs` (Gründe, Häkchentext).
