@@ -4,6 +4,78 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.6] - 2026-12-07
+
+### Fixed
+
+- **Network Intelligence bekam nie die Adressen der Router (#150).** Die Daten eines
+  Config-Eintrags liegen in Home Assistant schreibgeschützt vor (`MappingProxyType`), die
+  Übernahme prüfte aber auf ein normales `dict`. Dadurch fehlte jede Router-Adresse, und alle
+  Funktionen, die Router untereinander zuordnen, liefen ohne sie.
+  - Jetzt kommt die Adresse an; der Router-Baum enthält die Access Points, auch die hinter
+    einem anderen AP.
+  - Damit wirkt auch der Fix aus 1.59.5 (LLDP ab jedem eingehängten Router) erst jetzt an
+    einer echten Instanz.
+- **Self-Healing: Zahl der Abhängigen ist bei unsicherer Lage ein Mindestwert (#150).** Hat ein
+  Router keinen Platz im Baum oder hängt er nur abgeleitet auf dem Weg nach oben, war
+  `dependants` des Elternteils und aller Router darüber zu niedrig statt „unsicher“.
+  - `dependants` ist jetzt entweder eine gesicherte Zahl oder ein Mindestwert; neue Fakten
+    `dependants_sure` und `dependants_unconfirmed` (Route `selfhealing/v1/facts`).
+  - Bei einem Mindestwert ist das Risiko mindestens „mittel“; im Freigabe-Dialog muss der Admin
+    jeden unsicher eingeordneten Router einzeln beim Namen abhaken (docs/self-healing.md 18.12).
+
+### Added
+
+- **LLM-Konnektor v1, nur lesend (#149).** Ein Sprachmodell kann über den MCP-Server von
+  Home Assistant Fragen zum Netz beantworten (Doku `docs/llm-connector.md`).
+  - Option `llm_connector_enabled` in den Router-Optionen, gilt für die ganze Flotte,
+    **standardmäßig aus**. Braucht Home Assistant 2026.11 oder neuer; auf älteren Versionen
+    erscheint der Schalter nicht und nichts wird registriert. Die Mindestversion der
+    Integration bleibt unverändert.
+  - Sieben Werkzeuge, alle nur lesend: Netzübersicht, Router-Details, Gerät suchen,
+    Client-Liste, Funkplan, Vorfälle, Self-Healing-Status. Kein Werkzeug ruft einen Router auf
+    oder ändert etwas.
+  - Nur für Administratoren, geprüft beim Verbinden und bei jedem Aufruf; höchstens 30 Aufrufe
+    pro Minute und Benutzer; Audit je Stunde, Werkzeug und Benutzer.
+  - MAC-Adressen gehen nie im Klartext hinaus, sondern als Pseudonym `device_ref`; jede
+    Antwort wird vor dem Senden noch einmal auf MAC-Muster geprüft. Antworten höchstens 6 KB.
+  - Eigene Adresse `/api/mcp/openwrt_router`; Reparaturhinweis, falls der allgemeine
+    MCP-Zugang auch schreibende Werkzeuge anbietet. Diagnose-Block `llm_connector`.
+
+### Changed
+
+- **Self-Healing beobachtet weiter nur; Reparaturen sind in diesem Release nicht
+  freigeschaltet.** Der Auslieferungs-Riegel `heal_engine.WRITE_PATH_RELEASED` bleibt `False`
+  (`tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default`); jede schreibende
+  Route lehnt mit 403 `write_path_not_released` ab, jeder Router bleibt bei „Beobachten“. Die
+  Häkchen-Liste für unsicher eingeordnete Router ist gebaut, erscheint aber erst bei offenem
+  Riegel.
+
+### Hinweise
+
+- **Nach dem Update:** Die Funktionen der Netzwerk-Analyse (Network Intelligence, darauf
+  aufbauend Self-Healing) laufen zum ersten Mal mit den Router-Adressen. Es können deshalb
+  **neue Meldungen und Vorfälle erscheinen**, die vorher mangels Zuordnung fehlten, zum
+  Beispiel zu AP-Wechseln von Clients, Routern als LLDP-Nachbarn, Uplink-Ports oder
+  zusammenhängenden Vorfällen entlang des Router-Baums. Auch Meldungen über eine geänderte
+  Zuordnung (`binding_changed`) können häufiger werden. Das ist erwartet und kein neuer Fehler
+  im Netz.
+- Bundle neu gebaut (#150), `_PANEL_VERSION` `20261207-heal-placement-1`. Keine neuen ubus-,
+  SSH- oder SNMP-Aufrufe; unique_ids unverändert, keine neue Entität. Neue Übersetzungen nur
+  für den Options-Schalter und den Reparaturhinweis des LLM-Konnektors.
+- **LLM-Konnektor, Datenschutz:** Jede Antwort geht an den Anbieter des verwendeten
+  Sprachmodells. Hostnamen und IPv4-Adressen stehen darin im Klartext; das Pseudonym
+  `device_ref` bleibt über alle Aufrufe gleich, ein Anbieter kann ein Gerät also
+  wiedererkennen. Den Zugang nicht im selben Client mit schreibenden Werkzeugen kombinieren
+  (Details in `docs/llm-connector.md`, „Datenschutz“ und „Restrisiko“).
+- **Bekannte Grenzen** (Details in `TODO.md`):
+  - Ein Router, der nur abgeleitet am Gateway hängt, obwohl er hinter einem AP sitzt, steht
+    eine Ebene zu hoch; ein Router per 802.11s-Mesh hat noch keinen Platz im Baum. Beide
+    stehen bis zur Lösung auf der Häkchen-Liste der Router darüber.
+  - Portnamen in LLDP und FDB können verschieden sein (`eth0` gegen `eth0.1`).
+- **Nicht geprüft:** der LLM-Konnektor mit einem echten MCP-Client an der echten Instanz; der
+  neue Router-Baum an der echten Instanz bis zum Update; echte Hardware, echter Browser.
+
 ## [1.59.5] - 2026-12-07
 
 ### Fixed

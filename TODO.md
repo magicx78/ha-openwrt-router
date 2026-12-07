@@ -6,6 +6,20 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
+
+- [ ] **Nach dem Update auf 1.59.6 an der echten Instanz prüfen:** Route
+  `selfhealing/v1/facts` als Admin: `topology.routers_without_place` = 1 (der Mesh-AP); der AP
+  hinter dem ersten Dumb-AP mit `in_topology true`, Elternteil dieser AP, Kante beobachtet,
+  Tiefe 2, `dependants_sure false`, `dependants_unconfirmed` mit den abgeleitet bzw. gar nicht
+  eingehängten Routern. Diagnose-Block `intelligence.topology` mit allen APs. Self-Healing
+  weiter überall „Beobachten“, Schreib-Routen 403. Neue NI-Meldungen und Vorfälle nach dem
+  Update sichten (erwartet, siehe CHANGELOG „Nach dem Update“), `binding_changed`-Häufigkeit
+  beobachten.
+- [ ] **LLM-Konnektor mit einem echten MCP-Client prüfen** (Claude Desktop oder Claude Code an
+  `/api/mcp/openwrt_router`, eigener Admin): alle sieben Werkzeuge, keine MAC in den Antworten,
+  Reparaturhinweis `llm_connector_mcp_exposure` bei offenem `/api/mcp`, Audit-Zähler je Stunde.
+
 ### Offen aus 1.59.5 (Self-Healing-Nachbarn #146, NI-Topologie #147)
 
 - [ ] **Nach dem Update auf 1.59.5 an der echten Instanz prüfen** (Checkliste im Release-PR):
