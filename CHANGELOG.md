@@ -4,9 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.7] - 2026-12-07
+
 ### Fixed
 
-- **Network Intelligence: ap5 und ap6 hängen richtig im Router-Baum.**
+- **Network Intelligence: ap5 und ap6 hängen richtig im Router-Baum (#152).**
   - Die Trunk-Maps werden flottenweit ergänzt: Steht die MAC eines Routers in der Bridge-FDB
     eines anderen, kennt dessen Trunk-Map ihn jetzt auch ohne eigenen ARP-Eintrag. Welche MAC
     zu welchem Router gehört, kommt aus den ARP-Tabellen der ganzen Flotte und den eigenen MACs
@@ -22,6 +24,24 @@ All notable changes to the OpenWrt Router integration will be documented in this
   - Self-Healing: Die Häkchen-Listen werden kürzer. Am Modell des echten Netzes fällt ap5 weg;
     ap6 bleibt, solange sein Mesh-Partner ap4 nur abgeleitet hängt. Die Zeilen des Baums
     (Diagnose, Route `facts`) haben das neue Feld `link` (`mesh` oder leer).
+
+### Changed
+
+- **Self-Healing beobachtet weiter nur.** Der Auslieferungs-Riegel
+  `heal_engine.WRITE_PATH_RELEASED` bleibt `False`; jede schreibende Route lehnt mit 403 ab,
+  jeder Router bleibt bei „Beobachten“.
+
+### Hinweise
+
+- **Neuer Router-Aufruf, nur auf Routern mit 802.11s-Mesh:** höchstens alle 10 Minuten
+  `iwinfo assoclist` und `network.device status` je Mesh-Interface (einmal `iwinfo devices`,
+  wenn die UCI-Sektion keinen `ifname` nennt). Die Rechte stehen schon in der ACL, **kein
+  ACL-Deploy, kein rpcd-Neustart**. Router ohne Mesh machen keinen neuen Aufruf.
+- Kein neues Bundle, `_PANEL_VERSION` bleibt `20261207-heal-placement-1`; unique_ids
+  unverändert, keine neue Entität.
+- **Nach dem Update:** Der Router-Baum ändert sich (ein AP eine Ebene tiefer, ein Mesh-AP neu
+  eingehängt). Zuordnungen von Vorfällen entlang des Baums können sich dadurch verschieben.
+- **Nicht geprüft:** an der echten Instanz bis zum Update; echte Hardware, echter Browser.
 
 ## [1.59.6] - 2026-12-07
 

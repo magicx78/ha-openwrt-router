@@ -6,9 +6,16 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.7 (ap5/ap6 im NI-Baum #152)
+
+- [ ] **Nach dem Update auf 1.59.7 an der echten Instanz prüfen:** Route `selfhealing/v1/facts`:
+  `routers_without_place` = 0; ap5 unter ap2 mit beobachteter Kante; ap6 unter ap4 mit
+  Mesh-Kante (`link` = `mesh`); Häkchen-Liste bei ap3 ohne ap5. Log ohne Fehler der neuen
+  Mesh-Abfrage, Self-Healing weiter „Beobachten“.
+
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
 
-- [ ] **Nach dem Update auf 1.59.6 an der echten Instanz prüfen:** Route
+- [x] **Nach dem Update auf 1.59.6 an der echten Instanz prüfen** (erledigt 2026-12-07, Baum wie erwartet, keine neuen Vorfälle): Route
   `selfhealing/v1/facts` als Admin: `topology.routers_without_place` = 1 (der Mesh-AP); der AP
   hinter dem ersten Dumb-AP mit `in_topology true`, Elternteil dieser AP, Kante beobachtet,
   Tiefe 2, `dependants_sure false`, `dependants_unconfirmed` mit den abgeleitet bzw. gar nicht
