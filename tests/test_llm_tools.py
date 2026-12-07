@@ -164,7 +164,9 @@ def modules_on(ni: list[Incident] | None = None) -> Any:
             lambda _h: security_fake([SEC_INCIDENT]),
         ),
         patch.object(
-            diag_runtime, "async_get_net_diagnostics", lambda _h: diag_fake(DIAG_ROUTERS)
+            diag_runtime,
+            "async_get_net_diagnostics",
+            lambda _h: diag_fake(DIAG_ROUTERS),
         ),
     )
 
@@ -490,7 +492,7 @@ async def test_incidents_from_all_sources_with_positive_lists(world) -> None:
     assert by_source["security"]["title"] == "Neues Gerät"
     assert by_source["diagnostics"]["recommendation_key"] == "rec_wan"
     text = json.dumps(data)
-    for needle in ("scope_key", "evidence\"", "secret_field", "client\"", "laptop"):
+    for needle in ("scope_key", 'evidence"', "secret_field", 'client"', "laptop"):
         assert needle not in text
     assert MAC_IN_TEXT_RE.search(text) is None
 
@@ -581,7 +583,7 @@ async def test_self_healing_status_keeps_the_positive_list(world) -> None:
     }
     assert "escalation_not_included" in data["gaps"]
     text = json.dumps(data)
-    assert "escalation\"" not in text and "new_field" not in text
+    assert 'escalation"' not in text and "new_field" not in text
     assert "pause_reason" not in text
 
 
@@ -707,7 +709,7 @@ FORBIDDEN_NAMES = {
 
 
 @pytest.mark.parametrize(
-    "module", ["llm_tools", "llm_output", "llm_audit"]
+    "module", ["llm_tools", "llm_output", "llm_audit", "llm_api", "llm_setup"]
 )
 def test_connector_modules_reach_no_write_function(module) -> None:
     tree = ast.parse((INTEGRATION / f"{module}.py").read_text(encoding="utf-8"))
@@ -725,7 +727,8 @@ def test_connector_modules_reach_no_write_function(module) -> None:
         assert "llm" not in {
             a.name
             for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom) and node.module == "homeassistant.helpers"
+            if isinstance(node, ast.ImportFrom)
+            and node.module == "homeassistant.helpers"
             for a in node.names
         }
         imported = {
