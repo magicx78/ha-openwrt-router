@@ -99,6 +99,7 @@ def test_every_ni_incident_type_is_classified_exactly_once() -> None:
         ("dhcp_pool_full", "warning", True),
         # the management path blocks whatever its severity
         ("wifi_radio_change", "info", True),
+        ("wifi_channel_busy", "info", True),  # review of PR #154, P2
         ("lan_lldp_change", "info", True),
         ("wan_ip_changed", "info", True),
         ("router_unreachable", "info", True),
@@ -307,3 +308,69 @@ async def test_the_facts_route_shows_the_ignored_incident(
     }
     text = str(body)
     assert AP2 not in text
+
+
+# --- the same rule behind the target (degraded_dependants) -----------------------
+
+
+def _ni_world(*incidents: Any) -> Any:
+    """target ``t`` on gateway ``gw``, router ``d`` behind it."""
+    from types import SimpleNamespace
+
+    from custom_components.openwrt_router.net_rules import Topology, Uplink
+
+    topo = Topology(
+        uplinks={"t": Uplink("gw", observed=True), "d": Uplink("t", observed=True)},
+        gateways=frozenset({"gw"}),
+    )
+    machine = SimpleNamespace(last_now=1000.0, peek=lambda: list(incidents))
+    ni = SimpleNamespace(
+        loaded=True, machine=machine, topology=topo, in_maintenance=lambda e: False
+    )
+    return SimpleNamespace(ni=ni, entry_id="t", fleet=("gw", "d"))
+
+
+class _At(_Inc):
+    def __init__(self, type_: Any, severity: Any, router: str) -> None:
+        super().__init__(type_, severity)
+        self.routers = [router]
+        self.id = f"inc-{router}-{type_}-{severity}"
+
+
+RIDS = {"gw": "rtr_" + "a" * 32, "d": "rtr_" + "d" * 32, "t": "rtr_" + "c" * 32}
+
+
+@pytest.mark.parametrize(
+    ("type_", "severity", "degraded", "ignored"),
+    [
+        ("wifi_weak_clients", "info", 0, ("wifi_weak_clients|" + RIDS["d"],)),
+        ("wifi_weak_clients", "warning", 1, ()),
+        ("wifi_radio_change", "info", 1, ()),
+        ("brand_new_type", "info", 1, ()),
+    ],
+)
+def test_the_rule_holds_for_routers_behind_the_target(
+    type_: str, severity: str, degraded: int, ignored: tuple[str, ...]
+) -> None:
+    src = _ni_world(_At(type_, severity, "d"))
+    out, _related = hpf._ni_facts(src, RIDS["t"], 1000.0, RIDS.get)
+    assert out["degraded_dependants"].value == degraded
+    assert out["degraded_dependants_ignored"].value == ignored
+    assert out["uplink_incidents"].value == 0
+    assert "degraded_dependants_ignored" in hpf.VOLATILE_FACTS
+
+
+def test_the_after_check_uses_the_same_rule() -> None:
+    """``heal_verify`` counts degraded dependants before and after the
+    repair with the preflight's rule: a weak-clients hint behind the
+    target does not make the result worse."""
+    from custom_components.openwrt_router import heal_verify as hv
+
+    for incs, expected in (
+        ((_At("wifi_weak_clients", "info", "d"),), 0),
+        ((_At("wifi_weak_clients", "warning", "d"),), 1),
+        ((_At("router_unreachable", "info", "d"),), 1),
+    ):
+        src = _ni_world(*incs)
+        out = hv._ni(src, "inc-none", 1000.0, 60.0)
+        assert out["dependants_degraded"].value == expected, incs[0].type

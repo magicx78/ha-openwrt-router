@@ -36,6 +36,7 @@ FACT_NAMES: Final = (
     "uplink_incidents",
     "uplink_incidents_ignored",
     "degraded_dependants",
+    "degraded_dependants_ignored",
     "ni_maintenance",
     "component_windows",
     "held",

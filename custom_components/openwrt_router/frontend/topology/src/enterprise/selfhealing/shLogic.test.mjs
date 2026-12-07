@@ -507,7 +507,8 @@ test('a record cancelled by its first preflight names the checks that blocked', 
     { check: 'approval_valid', outcome: 'unknown', reason: 'no_approval' },
   ];
   const v = L.preflightBlockedView({ state: 'cancelled', history: h('preflight_blocked'), preflight });
-  assert.deepEqual(v.checks.map(c => c.reason), ['incident_on_uplink', 'no_approval']);
+  // the missing approval of a first preflight is no reason
+  assert.deepEqual(v.checks.map(c => c.reason), ['incident_on_uplink']);
   // an older record keeps no checks: the case is still named
   assert.deepEqual(L.preflightBlockedView({ state: 'cancelled', history: h('preflight_blocked'), preflight: null }), { checks: [] });
   // another end, another state: not this case

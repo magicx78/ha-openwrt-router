@@ -1281,5 +1281,10 @@ export function preflightBlockedView(
   if (a.state !== 'cancelled') return null;
   const last = a.history.length ? a.history[a.history.length - 1] : null;
   if (!last || last.reason !== 'preflight_blocked') return null;
-  return { checks: (a.preflight ?? []).filter(c => c.outcome !== 'pass') };
+  // the missing approval is expected at the first preflight and never blocks it
+  return {
+    checks: (a.preflight ?? []).filter(
+      c => c.outcome !== 'pass' && !(c.check === 'approval_valid' && c.reason === 'no_approval'),
+    ),
+  };
 }

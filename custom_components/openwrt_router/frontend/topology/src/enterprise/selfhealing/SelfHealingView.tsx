@@ -55,7 +55,7 @@ import type {
 
 const PREFLIGHT_BLOCKED_TITLE = 'Die Vorabprüfung hat blockiert – der Vorgang ist beendet, nichts wurde ausgeführt.';
 const PREFLIGHT_BLOCKED_NO_REASON = 'Der Grund wurde für diesen Eintrag nicht gespeichert.';
-const PREFLIGHT_RUNNING_TEXT = 'Die Vorabprüfung läuft … die Anzeige lädt sich alle 2 s neu.';
+const PREFLIGHT_RUNNING_TEXT = 'Die Vorabprüfung läuft (Sicherung, Fakten, Prüfung; die Sicherung kann einige Minuten dauern). Die Anzeige lädt sich in den ersten 2 Minuten alle 2 s neu, danach mit der normalen Aktualisierung.';
 
 /** What the screen may offer: given only when controlsAllowed() says yes (latch open, admin, session, writer). */
 export interface Controls {
@@ -1607,9 +1607,11 @@ export function SelfHealingView({ api, writeApi = null, isAdmin = false }: { api
     }
     if (followSince.current?.id !== shown.actionId) followSince.current = { id: shown.actionId, ms: Date.now() };
     if (!followPreflight({ state: shown.state, sinceMs: followSince.current.ms, nowMs: Date.now() })) return undefined;
-    const id = setTimeout(() => load('now'), PREFLIGHT_FOLLOW_MS);
+    // hidden page: no follow-up (the 60 s poll takes over when it is visible again)
+    const id = setTimeout(() => { if (pageVisible()) load('now'); }, PREFLIGHT_FOLLOW_MS);
     return () => clearTimeout(id);
-  }, [shown, load]);
+    // a failed load keeps the old record object: its error re-arms the follow-up
+  }, [shown, state.detailError, load]);
 
   // the confirmation flow: the only way to the writing client; after every answer the tab reloads,
   // and a started preflight selects its new record (its id comes with the answer)

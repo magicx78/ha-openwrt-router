@@ -116,7 +116,14 @@ from .heal_model import (
     VerificationResult,
     canonical_sha256,
 )
-from .heal_preflight import STALE_POLLS, Fact, FactSources, known, unknown
+from .heal_preflight import (
+    STALE_POLLS,
+    Fact,
+    FactSources,
+    known,
+    unknown,
+    uplink_incident_blocks,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -2358,9 +2365,14 @@ def _ni(
             out["dependants_degraded"] = unknown("topology_unreadable", st)
         else:
             down = set(behind)
+            # the preflight's rule (docs 18.13): an info incident of a
+            # client type does not count, before as after
             degraded = {
                 r
                 for i in active
+                if uplink_incident_blocks(
+                    getattr(i, "type", None), getattr(i, "severity", None)
+                )
                 for r in (getattr(i, "routers", None) or ())
                 if r in down
             }

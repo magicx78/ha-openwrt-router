@@ -142,6 +142,8 @@ from .heal_model import (
     CauseLevel,
     CauseStatus,
     Change,
+    Check,
+    CheckOutcome,
     Decision,
     DecisionOutcome,
     Factor,
@@ -2455,6 +2457,29 @@ def _blocking(result: hpf.PreflightResult) -> str:
     return ",".join(f"{c}:{result.check(c).reason}" for c in result.blocking)
 
 
+def _stored_checks(result: hpf.PreflightResult) -> dict[str, Any] | None:
+    """The checks of a blocked first preflight for the record (``preflight``).
+
+    A reason the model does not take (``capability_unavailable:<cap>``: no
+    ``:`` in a stored code) is stored without its reason; nothing here may
+    keep the record from ending (review of PR #154, P1)."""
+    try:
+        out: list[Check] = []
+        for c in result.checks:
+            if c.status is hpf.CheckStatus.NOT_APPLICABLE:
+                continue
+            try:
+                out.append(c.to_model())
+            except (HealModelError, hpf.PreflightError):
+                out.append(
+                    Check(check=c.check, outcome=CheckOutcome(c.status.value))
+                )
+        return {"preflight": tuple(out)}
+    except Exception as err:  # noqa: BLE001 - the record ends without them
+        _LOGGER.debug("Self-Healing: checks not kept (%s)", type(err).__name__)
+        return None
+
+
 def _first_clear(result: hpf.PreflightResult) -> bool:
     """The first preflight passes: clear but for the approval that does not
     exist yet (``approval_valid`` / ``no_approval``)."""
@@ -4214,7 +4239,7 @@ class HealEngine:
             self._cancel(
                 action_id,
                 "preflight_blocked",
-                extra={"preflight": result.to_model_checks()},
+                extra=_stored_checks(result),
             )
             return
         record = self._update(action_id, state_fingerprint=result.fingerprint)
