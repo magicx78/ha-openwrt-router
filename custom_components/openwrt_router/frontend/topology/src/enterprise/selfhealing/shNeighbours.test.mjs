@@ -20,7 +20,7 @@ const HASH = W.approval.binding_hash;
 const FP = W.state_fingerprint;
 const N1 = `n${'0'.repeat(15)}1`;
 const N2 = `n${'a'.repeat(16)}`;
-const TWO = [{ token: N1, name: 'AP Garten' }, { token: N2, name: null }];
+const TWO = [{ token: N1, name: 'AP Garten', reasons: ['dns'] }, { token: N2, name: null, reasons: ['dns'] }];
 const APPROVE = { kind: 'approve', actionId: W.action_id, bindingHash: HASH, fingerprint: FP };
 
 function detailWith(neighbours) {
@@ -41,7 +41,7 @@ test('a list of neighbours is read in order, with its names (null: no name to sh
   assert.deepEqual(detailWith(TWO).neighboursToConfirm, TWO);
   assert.deepEqual(L.parseNeighbours(TWO), TWO);
   // an address or an id is never shown as a name: the router stays, without a name
-  assert.deepEqual(L.parseNeighbours([{ token: N1, name: '192.0.2.7' }]), [{ token: N1, name: null }]);
+  assert.deepEqual(L.parseNeighbours([{ token: N1, name: '192.0.2.7' }]), [{ token: N1, name: null, reasons: ['dns'] }]);
 });
 
 test('null, a missing key or a broken list is "not readable" (null), never an empty list', () => {
@@ -66,6 +66,31 @@ test('null, a missing key or a broken list is "not readable" (null), never an em
     assert.equal(detailWith(bad).neighboursToConfirm, null, why);
   }
   assert.equal(L.parseNeighbours(many.slice(0, 16)).length, 16);
+});
+
+test('the reasons of a router are read (docs 18.12): missing is DNS only, a broken list is not readable', () => {
+  assert.deepEqual(L.parseNeighbours([{ token: N1, name: 'ap4', reasons: ['placement'] }]),
+    [{ token: N1, name: 'ap4', reasons: ['placement'] }]);
+  assert.deepEqual(L.parseNeighbours([{ token: N1, name: 'ap6', reasons: ['placement', 'dns'] }]),
+    [{ token: N1, name: 'ap6', reasons: ['dns', 'placement'] }], 'sorted');
+  assert.deepEqual(L.parseNeighbours([{ token: N1, name: 'x' }]), [{ token: N1, name: 'x', reasons: ['dns'] }]);
+  for (const [why, reasons] of [
+    ['empty', []], ['unknown code', ['other']], ['twice', ['dns', 'dns']], ['not a list', 'dns'], ['null', null],
+  ]) {
+    assert.equal(L.parseNeighbours([{ token: N1, name: 'x', reasons }]), null, why);
+  }
+});
+
+test('a router that might hang behind is confirmed as "hängt nicht hinter diesem Router"', () => {
+  const ap4 = { token: N1, name: 'ap4', reasons: ['placement'] };
+  assert.equal(L.neighbourAckText(ap4), 'Router „ap4“ hängt nicht hinter diesem Router.');
+  const both = { token: N2, name: 'ap6', reasons: ['dns', 'placement'] };
+  assert.equal(L.neighbourAckText(both),
+    'Router „ap6“ hängt nicht hinter diesem Router, und er ist abgeschaltet oder nutzt die Adresse dieses Routers weder selbst als DNS noch verteilt er sie an seine Geräte.');
+  assert.equal(L.neighboursTitle([ap4]), L.PLACEMENT_TITLE);
+  assert.equal(L.neighboursTitle(TWO), L.NEIGHBOURS_TITLE);
+  assert.equal(L.neighboursTitle([ap4, TWO[0]]), L.NEIGHBOURS_BOTH_TITLE);
+  assert.match(L.PLACEMENT_HINT, /Mindestwert/);
 });
 
 test('the text of a confirmation names the router, or says it has no name and shows a short token', () => {
@@ -228,14 +253,16 @@ test('the flow passes the real ticks through (no literal list)', () => {
 
 test('the new codes have their German texts', () => {
   assert.equal(L.routeText('neighbours_not_acknowledged'),
-    'Freigabe abgelehnt: nicht jeder abgeschaltete Router ist bestätigt, oder die Liste hat sich geändert.');
+    'Freigabe abgelehnt: nicht jeder zu bestätigende Router ist bestätigt, oder die Liste hat sich geändert.');
   assert.equal(L.routeText('neighbours_unknown'),
-    'Freigabe abgelehnt: welche Router abgeschaltet sind, ist gerade nicht lesbar.');
+    'Freigabe abgelehnt: welche Router zu bestätigen sind, ist gerade nicht lesbar.');
   // as a reason of a preflight check it is no refusal
   assert.doesNotMatch(L.reasonText('neighbours_unknown'), /abgelehnt/i);
-  assert.match(L.reasonText('neighbours_unknown'), /abgeschaltet/);
+  assert.match(L.reasonText('neighbours_unknown'), /ohne Daten in Home Assistant oder mit unsicherer Lage/);
+  assert.match(L.reasonText('placement_unknown'), /hinter diesem Router/);
+  assert.match(L.reasonText('dependants_lower_bound'), /Mindestwert/);
   assert.equal(L.reasonText('approved_neighbours_acknowledged'),
-    'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist und dass die abgeschalteten Router das DNS dieses Routers nicht nutzen.');
+    'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist, und jeden aufgeführten Router einzeln bestätigt.');
   assert.equal(L.reasonText('service_neighbours_unconfirmed'),
     'Router ohne aktuelle Daten in Home Assistant (abgeschaltet, nicht geladen oder seit 30 Minuten nicht erreichbar) – vor der Freigabe einzeln bestätigen');
   assert.equal(T.IMPACT_TEXT.service_neighbours_unconfirmed, 'Router ohne aktuelle Daten, einzeln zu bestätigen');

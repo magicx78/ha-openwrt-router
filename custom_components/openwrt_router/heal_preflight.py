@@ -444,6 +444,14 @@ class PreflightFacts:
     # per router (fix of the disabled neighbour, docs 18.10); the
     # fingerprint binds the set
     dns_neighbours_unconfirmed: Fact = field(default_factory=_nc)
+    # other router entries that might hang behind this router although the
+    # Network Intelligence tree does not put them there (no place, or only
+    # an inferred edge on their way up; ``net_rules.Topology.unsure_of``):
+    # their sorted neighbour tokens. Not empty: ``dependants`` is a lower
+    # bound, no automatic path, and the admin confirms each of them by name
+    # ("hangs not behind the target"; master's decision after 1.59.5, docs
+    # 18.12); the fingerprint binds the set
+    dependants_unconfirmed: Fact = field(default_factory=_nc)
     # Configuration Manager: ((backup_id, created_wall, status, validation,
     # has_checksum), ...), newest first
     backups: Fact = field(default_factory=_nc)
@@ -541,6 +549,7 @@ _SHAPES: Final[Mapping[str, str]] = MappingProxyType(
         "lease_clients": _COUNT,
         "dhcp_pools_active": _COUNT,
         "dns_neighbours_unconfirmed": _CODES,
+        "dependants_unconfirmed": _CODES,
         "backups": _BACKUPS,
         "diag_enabled": _BOOL,
         "incident_type": _CODE,
@@ -582,7 +591,9 @@ VOLATILE_FACTS: Final = frozenset(
 )
 # Facts left out of the fingerprint when empty (an empty tuple keeps every
 # earlier fingerprint); a set or an unknown value enters it (docs 18.10)
-FINGERPRINT_IF_SET: Final = frozenset({"dns_neighbours_unconfirmed"})
+FINGERPRINT_IF_SET: Final = frozenset(
+    {"dns_neighbours_unconfirmed", "dependants_unconfirmed"}
+)
 FINGERPRINT_FACTS: Final = tuple(
     n for n in _SHAPES if n not in VOLATILE_FACTS and n not in FINGERPRINT_IF_SET
 )
@@ -1197,10 +1208,14 @@ def _c_management_path(ctx: _Ctx) -> CheckResult:
             t.fail("own_uplink_wireless")
         elif wl is None:
             t.unk(f.wireless_uplink.reason or "uplink_medium_unknown")
+        t.use("dependants_unconfirmed")
         if deps is None:
             t.unk(f.dependants.reason or "topology_unknown")
         elif deps > 0:
             t.unk("dependant_uplink_medium_unknown")
+        elif f.dependants_unconfirmed.value != ():
+            # a lower bound of 0 is no "carries none"
+            t.unk("dependants_lower_bound")
         return t.result(cid, critical, "radio_carries_no_path")
     # INTERFACE
     name = ctx.va.params.get("interface") if ctx.va is not None else None
@@ -1877,16 +1892,23 @@ def risk_context_for(
     reachable: bool | None = (
         True if fresh is True else (False if fresh is False else None)
     )
-    deps = f.dependants.value
+    # the count of routers behind is a sure number only while no router of
+    # the fleet might hang behind unseen; else a lower bound (master's
+    # decision after 1.59.5): the policy raises the risk, the admin
+    # confirms those routers by name, and nothing reads the bound as "none"
+    unsure = f.dependants_unconfirmed.value
+    deps = f.dependants.value if isinstance(unsure, tuple) else None
+    unsure_n = len(unsure) if isinstance(unsure, tuple) else None
+    sure_none = deps == 0 and unsure_n == 0
     target_on_path = target_wl = target_carries = None
     if e.disruption is hc.Disruption.RADIO:
         wl = f.wireless_uplink.value
-        target_on_path = False if wl is False and deps == 0 else None
+        target_on_path = False if wl is False and sure_none else None
         target_wl = False if wl is False else None
-        target_carries = False if deps == 0 else None
+        target_carries = False if sure_none else None
     elif e.disruption is hc.Disruption.INTERFACE:
         target_on_path = True if va.params.get("interface") == "lan" else None
-        target_carries = False if deps == 0 else None
+        target_carries = False if sure_none else None
     service_enabled = None
     lease_routers = lease_clients = None
     if e.disruption is hc.Disruption.SERVICE and fresh is True:
@@ -1933,6 +1955,7 @@ def risk_context_for(
         identity_confirmed=identity,
         reachable=reachable,
         dependants=deps,
+        dependants_unconfirmed=unsure_n,
         target_on_mgmt_path=target_on_path,
         target_is_wireless_uplink=target_wl,
         target_carries_dependants=target_carries,
@@ -2044,6 +2067,9 @@ class FactSources:
     # for a lasting reason, loaded ones unreachable with clean last data
     # (``heal_engine.unconfirmed_neighbour_tokens``; None: not read)
     unconfirmed_neighbours: tuple[str, ...] | None = None
+    # the entry ids of the other router entries (the fleet the tree is
+    # checked against, ``heal_engine.neighbour_entry_ids``; None: not read)
+    fleet: tuple[str, ...] | None = None
 
 
 # A neighbour token (``NEIGHBOUR_TOKEN_RE``, at most ``NEIGHBOURS_MAX``,
@@ -2056,6 +2082,27 @@ def neighbour_token(entry_id: str) -> str:
     """The neighbour token of a config entry (stable, no entry id)."""
     digest = hashlib.sha256(f"openwrt_router.neighbour:{entry_id}".encode())
     return "n" + digest.hexdigest()[:16]
+
+
+def placement_tokens(topo: Any, entry_id: str, fleet: Any) -> tuple[str, ...] | None:
+    """The sorted neighbour tokens of the routers of ``fleet`` (entry ids)
+    that might hang behind ``entry_id`` although the tree does not put them
+    there (``Topology.unsure_of``). None when the tree or the fleet cannot
+    be read, ``entry_id`` has no place, or more than :data:`NEIGHBOURS_MAX`
+    would be to confirm. Memory only, never raises."""
+    try:
+        if not isinstance(fleet, tuple) or not all(isinstance(e, str) for e in fleet):
+            return None
+        unsure = topo.unsure_of(entry_id, fleet)
+        if unsure is None:
+            return None
+        tokens = tuple(sorted({neighbour_token(e) for e in unsure}))
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug("Self-Healing: placement not readable (%s)", type(err).__name__)
+        return None
+    if len(tokens) > NEIGHBOURS_MAX or len(tokens) != len(set(unsure)):
+        return None
+    return tokens
 
 
 def _neighbours_fact(src: FactSources) -> Fact:
@@ -2503,6 +2550,7 @@ def _ni_facts(
     names = (
         "ni_maintenance",
         "dependants",
+        "dependants_unconfirmed",
         "upstream_hops",
         "uplink_incidents",
         "degraded_dependants",
@@ -2536,6 +2584,7 @@ def _ni_facts(
         reason = err or "router_not_in_topology"
         for n in (
             "dependants",
+            "dependants_unconfirmed",
             "upstream_hops",
             "uplink_incidents",
             "degraded_dependants",
@@ -2550,6 +2599,7 @@ def _ni_facts(
         reason = err_b or err_c or "topology_unreadable"
         for n in (
             "dependants",
+            "dependants_unconfirmed",
             "upstream_hops",
             "uplink_incidents",
             "degraded_dependants",
@@ -2557,6 +2607,12 @@ def _ni_facts(
             out[n] = unknown(reason, f"{s}.topology")
         return out, None
     out["dependants"] = known(len(behind), f"{s}.topology", age)
+    unsure = placement_tokens(topo, entry_id, src.fleet)
+    out["dependants_unconfirmed"] = (
+        unknown("placement_unknown", f"{s}.topology")
+        if unsure is None
+        else known(unsure, f"{s}.topology", age)
+    )
     out["upstream_hops"] = known(len(chain), f"{s}.topology", age)
     incidents, err = _safe_call(lambda: list(ni.machine.peek()), "ni.incidents")
     if incidents is None:
@@ -2981,6 +3037,7 @@ def facts_from_sources(
         (
             "ni_maintenance",
             "dependants",
+            "dependants_unconfirmed",
             "upstream_hops",
             "uplink_incidents",
             "degraded_dependants",
@@ -3056,7 +3113,11 @@ def fact_sources_for(hass: Any, router_id: str) -> tuple[Any, FactSources]:
     """
     from .diag_runtime import async_get_net_diagnostics
     from .enterprise_core import async_get_core
-    from .heal_engine import async_get_self_healing, unconfirmed_neighbour_tokens
+    from .heal_engine import (
+        async_get_self_healing,
+        neighbour_entry_ids,
+        unconfirmed_neighbour_tokens,
+    )
     from .net_engine import async_get_engine
     from .security_center import async_get_security_center
 
@@ -3102,6 +3163,9 @@ def fact_sources_for(hass: Any, router_id: str) -> tuple[Any, FactSources]:
             if isinstance(entry_id, str)
             else None
         ),
+        fleet=neighbour_entry_ids(hass, entry_id)
+        if isinstance(entry_id, str)
+        else None,
     )
     return engine, src
 

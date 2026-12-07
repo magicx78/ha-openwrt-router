@@ -1150,6 +1150,53 @@ def _neighbour_entries(hass: HomeAssistant, own_entry_id: str) -> list[Any]:
     return out
 
 
+def neighbour_entry_ids(
+    hass: HomeAssistant, own_entry_id: str
+) -> tuple[str, ...] | None:
+    """The entry ids of :func:`_neighbour_entries`, sorted: the fleet the
+    tree of Network Intelligence is checked against for the routers behind
+    (``heal_preflight.placement_tokens``). None when not readable. Memory
+    only, never raises."""
+    try:
+        ids = [e.entry_id for e in _neighbour_entries(hass, own_entry_id)]
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug(
+            "Self-Healing: router entries not readable (%s)", type(err).__name__
+        )
+        return None
+    return tuple(sorted(ids)) if all(isinstance(e, str) for e in ids) else None
+
+
+def placement_unsure_tokens(
+    hass: HomeAssistant, own_entry_id: str
+) -> tuple[str, ...] | None:
+    """The sorted tokens of the other routers that might hang behind the
+    router of ``own_entry_id`` although the tree of Network Intelligence
+    does not put them there (no place, or only an inferred edge on their
+    way up; master's decision after 1.59.5, docs 18.12): its count of
+    routers behind is then a lower bound and the admin confirms each of
+    them by name ("hangs not behind the target"). The same derivation as
+    the preflight fact ``dependants_unconfirmed``. None when Network
+    Intelligence, its tree, the router's place or the entries cannot be
+    read. Without other router entries there is nothing to confirm, also
+    without Network Intelligence (the count itself still needs it, the
+    preflight fact ``dependants``). Memory only, never raises."""
+    from .net_engine import async_get_engine
+
+    fleet = neighbour_entry_ids(hass, own_entry_id)
+    if fleet == ():
+        return ()
+    try:
+        ni = async_get_engine(hass)
+        if ni is None or not getattr(ni, "loaded", False):
+            return None
+        topo = ni.topology
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug("Self-Healing: topology not readable (%s)", type(err).__name__)
+        return None
+    return hpf.placement_tokens(topo, own_entry_id, fleet)
+
+
 def is_unconfirmed_neighbour(entry: Any) -> bool:
     """Home Assistant holds no data of this router entry for a lasting
     reason: disabled, or in a state of :data:`CONFIRMABLE_ENTRY_STATES`
@@ -1293,6 +1340,71 @@ def unconfirmed_neighbour_names(
         return None
     return [
         (token, entry) for token, entry, kind in rows if kind == NEIGHBOUR_UNCONFIRMED
+    ]
+
+
+# Why the admin confirms a router (one list, docs 18.12): Home Assistant
+# holds no current data of it for a DNS restart (:func:`neighbour_kind`),
+# or it might hang behind the target (:func:`placement_unsure_tokens`)
+CONFIRM_DNS: Final = "dns"
+CONFIRM_PLACEMENT: Final = "placement"
+
+
+def routers_to_confirm(
+    hass: HomeAssistant,
+    own_entry_id: str,
+    *,
+    wall: float | None,
+    dns: bool,
+    placement: bool,
+    placement_of: Callable[[str], tuple[str, ...] | None] | None = None,
+) -> list[tuple[str, Any, tuple[str, ...]]] | None:
+    """(token, entry, reasons) of every router the admin confirms for an
+    action on the router of ``own_entry_id``, sorted by token: the
+    neighbours without current data when ``dns`` (a restart of an observed
+    DNS service), the routers that might hang behind it when ``placement``
+    (an action that needs the count of routers behind); a router in both
+    is listed once with both reasons (:data:`CONFIRM_DNS`,
+    :data:`CONFIRM_PLACEMENT`; ``placement_of``: the source of the second,
+    default :func:`placement_unsure_tokens`). None when a needed part cannot be read or
+    more than ``heal_preflight.NEIGHBOURS_MAX`` are to be confirmed.
+    Memory only, never raises."""
+    reasons: dict[str, set[str]] = {}
+    if dns:
+        tokens = unconfirmed_neighbour_tokens(hass, own_entry_id, wall=wall)
+        if tokens is None:
+            return None
+        for token in tokens:
+            reasons.setdefault(token, set()).add(CONFIRM_DNS)
+    if placement:
+        tokens = (
+            placement_of(own_entry_id)
+            if placement_of is not None
+            else placement_unsure_tokens(hass, own_entry_id)
+        )
+        if tokens is None:
+            return None
+        for token in tokens:
+            reasons.setdefault(token, set()).add(CONFIRM_PLACEMENT)
+    if len(reasons) > hpf.NEIGHBOURS_MAX:
+        return None
+    if not reasons:
+        return []
+    try:
+        by_token = {
+            hpf.neighbour_token(entry.entry_id): entry
+            for entry in _neighbour_entries(hass, own_entry_id)
+        }
+    except Exception as err:  # noqa: BLE001 - unknown
+        _LOGGER.debug(
+            "Self-Healing: router entries not readable (%s)", type(err).__name__
+        )
+        return None
+    if any(token not in by_token for token in reasons):
+        return None
+    return [
+        (token, by_token[token], tuple(sorted(reasons[token])))
+        for token in sorted(reasons)
     ]
 
 
@@ -2298,9 +2410,22 @@ class MemoryExecutionSource:
         )
 
 
+def _asks_placement(record: Any) -> bool:
+    """An action whose risk needs the count of routers behind the target
+    (``dependants`` in its catalog entry's ``needs_facts``): the admin
+    confirms the routers that might hang behind unseen (docs 18.12)."""
+    entry = hc.CATALOG.get(getattr(record, "action_type", None))
+    return entry is not None and "dependants" in entry.needs_facts
+
+
+def _asks_routers(record: Any) -> bool:
+    """The admin confirms routers for ``record`` (one list, docs 18.12)."""
+    return _asks_neighbours(record) or _asks_placement(record)
+
+
 def _asks_neighbours(record: Any) -> bool:
     """A restart of an observed DNS service: the only action the admin
-    confirms the neighbours for (docs 18.10)."""
+    confirms the neighbours without current data for (docs 18.10)."""
     params = getattr(record, "params", None)
     return (
         getattr(record, "action_type", None) == SERVICE_RESTART
@@ -4224,13 +4349,23 @@ class HealEngine:
         return FlowResult(ok=True, code="approved", action=approved)
 
     def neighbours_to_confirm(self, record: RemediationAction) -> frozenset[str] | None:
-        """The neighbour tokens the admin must confirm for ``record`` now
-        (docs 18.10): for a restart of an observed DNS service the
-        neighbours :func:`classified_neighbours` marks unconfirmed (no data
-        for a lasting reason, or unreachable with clean last data), else
-        none; None when they cannot be read. Memory only, never raises."""
-        if not _asks_neighbours(record):
-            return frozenset()
+        """The router tokens the admin must confirm for ``record`` now, one
+        list (:func:`routers_to_confirm`): for a restart of an observed DNS
+        service the neighbours :func:`classified_neighbours` marks
+        unconfirmed (docs 18.10), for an action that needs the count of
+        routers behind the routers that might hang behind unseen (docs
+        18.12); none for any other action; None when they cannot be read.
+        Memory only, never raises."""
+        rows = self.routers_to_confirm(record)
+        return None if rows is None else frozenset(row[0] for row in rows)
+
+    def routers_to_confirm(
+        self, record: RemediationAction
+    ) -> list[tuple[str, Any, tuple[str, ...]]] | None:
+        """(token, entry, reasons) of :meth:`neighbours_to_confirm` (the
+        action view names them). Memory only, never raises."""
+        if not _asks_routers(record):
+            return []
         try:
             entry_id = self.entry_for_router(record.router_id)
             wall = float(self.clock())
@@ -4238,8 +4373,19 @@ class HealEngine:
             return None
         if not isinstance(entry_id, str):
             return None
-        tokens = unconfirmed_neighbour_tokens(self.hass, entry_id, wall=wall)
-        return None if tokens is None else frozenset(tokens)
+        return routers_to_confirm(
+            self.hass,
+            entry_id,
+            wall=wall,
+            dns=_asks_neighbours(record),
+            placement=_asks_placement(record),
+            placement_of=self._placement_tokens,
+        )
+
+    def _placement_tokens(self, entry_id: str) -> tuple[str, ...] | None:
+        """The routers that might hang behind the router of ``entry_id``
+        (:func:`placement_unsure_tokens`; one place to read them)."""
+        return placement_unsure_tokens(self.hass, entry_id)
 
     def _neighbours_changed(
         self, record: RemediationAction, facts: hpf.PreflightFacts | None = None
@@ -4249,12 +4395,21 @@ class HealEngine:
         in ``facts`` (the last preflight; unknown counts as changed) and
         live now. False for an action that asks for no neighbours.
         Memory only, never raises."""
-        if not _asks_neighbours(record):
+        if not _asks_routers(record):
             return False
         confirmed = frozenset(record.approval.neighbours_confirmed)
         if facts is not None:
-            listed = facts.dns_neighbours_unconfirmed.value
-            if not isinstance(listed, tuple) or frozenset(listed) != confirmed:
+            listed: set[str] = set()
+            for asks, fact in (
+                (_asks_neighbours(record), facts.dns_neighbours_unconfirmed),
+                (_asks_placement(record), facts.dependants_unconfirmed),
+            ):
+                if not asks:
+                    continue
+                if not isinstance(fact.value, tuple):
+                    return True
+                listed.update(fact.value)
+            if frozenset(listed) != confirmed:
                 return True
         return self.neighbours_to_confirm(record) != confirmed
 
@@ -4264,26 +4419,32 @@ class HealEngine:
         must still be exactly the confirmed set (:data:`NEIGHBOURS_CHANGED`,
         also when they cannot be read). None: the call may go on; always
         None for an action that asks for no neighbours. Memory only."""
-        if not _asks_neighbours(record):
+        if not _asks_routers(record):
             return None
         try:
             entry_id = self.entry_for_router(record.router_id)
             wall = float(self.clock())
         except Exception:  # noqa: BLE001 - unknown
             return NEIGHBOURS_CHANGED
-        rows = (
-            classified_neighbours(self.hass, entry_id, wall=wall)
-            if isinstance(entry_id, str)
-            else None
-        )
-        if rows is None:
+        if not isinstance(entry_id, str):
             return NEIGHBOURS_CHANGED
-        if any(kind == NEIGHBOUR_BLOCKS for _token, _entry, kind in rows):
-            return NEIGHBOUR_BLOCKS_CALL
-        live = frozenset(
-            token for token, _entry, kind in rows if kind == NEIGHBOUR_UNCONFIRMED
-        )
-        if live != frozenset(record.approval.neighbours_confirmed):
+        live: set[str] = set()
+        if _asks_neighbours(record):
+            rows = classified_neighbours(self.hass, entry_id, wall=wall)
+            if rows is None:
+                return NEIGHBOURS_CHANGED
+            if any(kind == NEIGHBOUR_BLOCKS for _token, _entry, kind in rows):
+                return NEIGHBOUR_BLOCKS_CALL
+            live.update(
+                token for token, _entry, kind in rows if kind == NEIGHBOUR_UNCONFIRMED
+            )
+        if _asks_placement(record):
+            # docs 18.12: the routers that might hang behind, read again
+            unsure = self._placement_tokens(entry_id)
+            if unsure is None:
+                return NEIGHBOURS_CHANGED
+            live.update(unsure)
+        if frozenset(live) != frozenset(record.approval.neighbours_confirmed):
             return NEIGHBOURS_CHANGED
         return None
 

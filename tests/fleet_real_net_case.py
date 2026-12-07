@@ -25,7 +25,7 @@ Every router's board MAC is empty; its own MACs (what ``collect_own_macs``
 finds) are its Wi-Fi BSSIDs, which no LLDP record carries. So an LLDP record
 names a router only through its management IP, that is the address of the
 router's entry in Home Assistant (``CONF_HOST``), and the trunk maps are
-keyed by that address too. Before 1.59.6 that address never reached Network
+keyed by that address too. In 1.59.5 and earlier that address never reached Network
 Intelligence (the listener read it only from a ``dict``, a config entry's
 data is a ``MappingProxyType``): the tree had the gateway only.
 
@@ -37,7 +37,9 @@ is no proof of the direction (``ap2`` and ``ap5`` could sit side by side
 behind the switch on the gateway's ``lan1``, which may pass LLDP on; review
 P1-2 of 1.59.5). ``ap2``'s bridge FDB does show ``ap5``'s MAC on ``lan2``,
 but its trunk map lacks ``ap5`` (not in ``ap2``'s ARP table), so ``ap2``'s
-dependants count ``ap3`` and ``ap7`` only.
+dependants count ``ap3`` and ``ap7`` only. That count is therefore a lower
+bound (docs/self-healing.md 18.12): for ``ap3`` and ``ap2`` the routers
+``ap4``, ``ap5`` (inferred) and ``ap6`` (no place) are confirmed by name.
 """
 
 from __future__ import annotations

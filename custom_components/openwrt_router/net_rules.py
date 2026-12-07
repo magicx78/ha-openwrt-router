@@ -4896,6 +4896,49 @@ class Topology:
             cur = up.parent
         return True
 
+    def unsure_of(self, target: str, routers: Iterable[str]) -> list[str] | None:
+        """Of ``routers``, those that might hang behind ``target`` although
+        the tree does not put them there (sorted): ``target``'s count of
+        routers behind it is then a lower bound (master's decision after
+        1.59.5).
+
+        A router is sure *not* to be behind ``target`` when it is the gateway
+        at the root of ``target``'s own chain, an ancestor of ``target``
+        reached from it over observed edges only, or when its own chain
+        climbs over observed edges only to such a router without passing
+        ``target``. Any other gateway is unsure: it never gets a parent, so
+        a cascaded router once seen with a WAN might hang behind
+        ``target`` (review P2-1). A router
+        behind ``target`` counts and is sure too. Every other router - no
+        place, or an inferred or remembered edge on its way up - might be
+        behind ``target``. None when ``target`` has no place itself."""
+        if target not in self.gateways and target not in self.uplinks:
+            return None
+        # only the root of the target's own chain is surely not behind it:
+        # another gateway (a cascaded router once seen with a WAN) might
+        # hang behind the target unseen (review P2-1)
+        chain = self.chain(target)
+        root = chain[-1] if chain else target
+        sure_up = {root} if root in self.gateways else set()
+        for ancestor in chain:
+            if not self.observed_path(target, ancestor):
+                break
+            sure_up.add(ancestor)
+        behind = set(self.behind(target))
+        unsure: set[str] = set()
+        for router in routers:
+            if router == target or router in behind or router in sure_up:
+                continue
+            cur, seen = router, {router}
+            while cur not in sure_up:
+                up = self.uplinks.get(cur)
+                if up is None or not up.observed or up.parent in seen:
+                    unsure.add(router)
+                    break
+                seen.add(up.parent)
+                cur = up.parent
+        return sorted(unsure)
+
     def ports_of(self, router: str, *, remembered: bool = True) -> frozenset[str]:
         """Ports of ``router`` that lead to another router; without
         ``remembered`` only those of edges derived from fresh data."""

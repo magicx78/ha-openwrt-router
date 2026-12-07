@@ -53,6 +53,7 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   service_config_unapplied: 'Die gespeicherte Konfiguration des Dienstes ist nicht angewendet; ein Neustart würde sie in Kraft setzen (Drift-Playbook statt Neustart).',
   // the disabled neighbours of a DNS restart (docs 18.10)
   service_neighbours_unconfirmed: 'Router ohne aktuelle Daten in Home Assistant (abgeschaltet, nicht geladen oder seit 30 Minuten nicht erreichbar) – vor der Freigabe einzeln bestätigen',
+  dependants_lower_bound: 'Die Zahl der Router dahinter ist nur ein Mindestwert: Router ohne Platz im Baum oder nur abgeleitet eingehängt könnten auch hinter diesem Router hängen – vor der Freigabe einzeln bestätigen.',
   context_missing: 'Nötige Angaben zum Router fehlen; das Risiko gilt als hoch.',
   not_in_catalog: 'Nicht im Katalog: das Risiko gilt als hoch.',
   action_disabled: 'Die Aktion ist modelliert, aber gesperrt.',
@@ -205,10 +206,11 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   // ── approval and verification after the call (heal_engine C2-D2) ──
   config_not_acknowledged: 'Freigabe abgelehnt: die Bestätigung „gespeicherte Konfiguration ist die laufende“ fehlt.',
   approved_config_acknowledged: 'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist.',
-  // the disabled neighbours (docs 18.10); neighbours_unknown as a route answer: ROUTE_TEXT
-  neighbours_not_acknowledged: 'Freigabe abgelehnt: nicht jeder abgeschaltete Router ist bestätigt, oder die Liste hat sich geändert.',
-  neighbours_unknown: 'Welche Router abgeschaltet sind (ohne Daten in Home Assistant), ist gerade nicht lesbar.',
-  approved_neighbours_acknowledged: 'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist und dass die abgeschalteten Router das DNS dieses Routers nicht nutzen.',
+  // the routers to confirm (docs 18.10, 18.12); neighbours_unknown as a route answer: ROUTE_TEXT
+  neighbours_not_acknowledged: 'Freigabe abgelehnt: nicht jeder zu bestätigende Router ist bestätigt, oder die Liste hat sich geändert.',
+  neighbours_unknown: 'Welche Router zu bestätigen sind (ohne Daten in Home Assistant oder mit unsicherer Lage im Router-Baum), ist gerade nicht lesbar.',
+  approved_neighbours_acknowledged: 'Freigegeben; der Admin hat bestätigt, dass die gespeicherte Konfiguration die laufende ist, und jeden aufgeführten Router einzeln bestätigt.',
+  placement_unknown: 'Welche Router auch hinter diesem Router hängen könnten, ist nicht lesbar: Abhängigkeiten unbekannt.',
   // review P2-1 of the fix: the confirmed set no longer matches before the call
   neighbours_changed: 'Abgebrochen: die zu bestätigenden Router sind nicht mehr genau die, die der Admin bestätigt hat (oder nicht lesbar). Kein Router-Aufruf.',
   failed_no_rollback: 'Fehlgeschlagen und eskaliert: für diese Aktion gibt es keinen Rollback.',
@@ -616,6 +618,7 @@ export const FACT_TEXT: Readonly<Record<string, string>> = {
   identity_confirmed: 'Identität bestätigt',
   reachable: 'Router erreichbar',
   dependants: 'abhängige Router',
+  dependants_unconfirmed: 'Router, die auch dahinter hängen könnten (Zahl ist Mindestwert)',
   target_on_mgmt_path: 'Ziel auf dem Management-Weg',
   target_is_wireless_uplink: 'Ziel ist drahtloser Uplink',
   target_carries_dependants: 'hinter dem Ziel hängen Router',
@@ -667,6 +670,7 @@ export const IMPACT_TEXT: Readonly<Record<string, string>> = {
   service_dependant_clients: 'Clients, die den Dienst nutzen',
   service_dependant_routers: 'Router, die den Dienst nutzen',
   service_neighbours_unconfirmed: 'Router ohne aktuelle Daten, einzeln zu bestätigen',
+  dependants_unconfirmed: 'Router, die auch dahinter hängen könnten, einzeln zu bestätigen',
   disruption: 'Unterbrechung',
 };
 
@@ -811,8 +815,8 @@ export const ROUTE_TEXT: Readonly<Record<string, string>> = {
   unknown: 'unbekannt',
   duplicate_key: 'ein Feld steht doppelt in der Anfrage',
   router_id_or_fleet: 'genau eines von Router oder Flotte angeben',
-  // the approval refused: the list of disabled routers was not readable (docs 18.10)
-  neighbours_unknown: 'Freigabe abgelehnt: welche Router abgeschaltet sind, ist gerade nicht lesbar.',
+  // the approval refused: the list of routers to confirm was not readable (docs 18.10, 18.12)
+  neighbours_unknown: 'Freigabe abgelehnt: welche Router zu bestätigen sind, ist gerade nicht lesbar.',
   stuck_released: 'Hängender Vorgang beendet: Wiederherstellung von Hand nötig, der Router bleibt gesperrt.',
 };
 

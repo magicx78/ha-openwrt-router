@@ -200,10 +200,110 @@ def test_ap5_stays_inferred_on_the_gateway_despite_its_lldp() -> None:
 
 # --- the Self-Healing path of ap3 ---------------------------------------------------
 
+
 # ap3 is the router model of ``full_router_kit`` (entry E1, address of the
 # c2i test), the gateway is E2; the other APs are entries with a poll that
 # carries what NI and the DNS dependants read. Every router but ap3 goes to
 # NI through the real listener with read-only entry data.
+def _case_topology() -> Topology:
+    return build_topology(case.router_links(), None, 1_000.0)
+
+
+def test_the_count_behind_ap3_is_a_lower_bound_because_of_ap4_ap5_ap6() -> None:
+    """Master's decision after 1.59.5: ``ap2`` is an observed ancestor of
+    ``ap3`` (sure), ``ap7`` hangs observed below ``ap2`` (sure, outside
+    ``ap3``'s subtree); ``ap4`` and ``ap5`` hang only inferred, ``ap6`` has
+    no place - each might hang behind ``ap3``."""
+    topo = _case_topology()
+    fleet = [r for r in case.ROUTERS if r != case.AP3]
+    assert topo.behind(case.AP3) == []
+    assert topo.unsure_of(case.AP3, fleet) == [case.AP4, case.AP5, case.AP6]
+
+
+def test_the_count_behind_ap2_is_a_lower_bound_too() -> None:
+    """``ap2`` hangs only inferred on the gateway: its own ancestor is no
+    sure path, so ``ap4``, ``ap5`` and ``ap6`` are unsure; ``ap3`` and
+    ``ap7`` are counted (behind it)."""
+    topo = _case_topology()
+    fleet = [r for r in case.ROUTERS if r != case.AP2]
+    assert sorted(topo.behind(case.AP2)) == [case.AP3, case.AP7]
+    assert topo.unsure_of(case.AP2, fleet) == [case.AP4, case.AP5, case.AP6]
+
+
+def test_the_gateway_count_is_a_lower_bound_only_through_ap6() -> None:
+    """Every placed router is behind the gateway (counted); only ``ap6``
+    without a place keeps the count a lower bound."""
+    topo = _case_topology()
+    fleet = [r for r in case.ROUTERS if r != case.GW]
+    assert topo.unsure_of(case.GW, fleet) == [case.AP6]
+
+
+def test_a_chain_without_a_gateway_root_trusts_no_root() -> None:
+    """Broken data (a cycle, no gateway at the root): only observed
+    ancestors are sure, nothing else."""
+    from custom_components.openwrt_router.net_rules import Uplink
+
+    topo = Topology(
+        uplinks={
+            "a": Uplink("b", observed=True),
+            "b": Uplink("a", observed=True),
+            "c": Uplink("x", observed=False),
+        },
+        gateways=frozenset(),
+    )
+    unsure = topo.unsure_of("a", ["a", "b", "c", "x"])
+    assert unsure is None or {"c", "x"} <= set(unsure)
+
+
+def test_another_gateway_is_never_sure() -> None:
+    """Review P2-1: a gateway never gets a parent, so a second gateway (a
+    cascaded router once seen with a WAN) might hang behind the target;
+    only the root of the target's own chain is sure. Routers that climb
+    only to that other gateway are unsure as well."""
+    from custom_components.openwrt_router.net_rules import Uplink
+
+    topo = Topology(
+        uplinks={
+            "ap2": Uplink("gw", observed=True),
+            "ap3": Uplink("ap2", observed=True),
+            "r": Uplink("gw2", observed=True),
+        },
+        gateways=frozenset({"gw", "gw2"}),
+    )
+    assert topo.unsure_of("ap3", ["gw", "ap2", "gw2", "r"]) == ["gw2", "r"]
+    assert topo.unsure_of("gw", ["ap2", "ap3", "gw2", "r"]) == ["gw2", "r"]
+    assert topo.unsure_of("gw2", ["r", "gw", "ap2"]) == ["ap2", "gw"]
+
+
+def test_a_router_without_a_place_has_no_unsure_list() -> None:
+    topo = _case_topology()
+    assert topo.unsure_of(case.AP6, [case.GW, case.AP3]) is None
+
+
+def test_observed_all_the_way_up_is_sure() -> None:
+    """A router whose whole way up to a gateway (or to an observed ancestor
+    of the target) is observed cannot hang behind the target unseen."""
+    from custom_components.openwrt_router.net_rules import Uplink
+
+    topo = Topology(
+        uplinks={
+            "a": Uplink("gw", observed=True),
+            "b": Uplink("gw", observed=True),
+            "c": Uplink("b", observed=True),
+            "d": Uplink("b", observed=False),
+            "x": Uplink("a", observed=True),
+        },
+        gateways=frozenset({"gw"}),
+    )
+    assert topo.unsure_of("a", ["gw", "b", "c", "x"]) == []
+    # an inferred edge anywhere on the way up makes a router unsure
+    assert topo.unsure_of("a", ["d"]) == ["d"]
+    # a router the tree does not know at all (no place) is unsure
+    assert topo.unsure_of("a", ["nowhere"]) == ["nowhere"]
+    # behind the target: counted, not unsure
+    assert topo.unsure_of("b", ["c", "d"]) == []
+
+
 OTHERS = (case.AP2, case.AP4, case.AP5, case.AP6, case.AP7)
 ENTRY = {case.AP3: E1, case.GW: E2, **{r: f"e-{r}" for r in OTHERS}}
 RID = {
@@ -301,6 +401,14 @@ async def test_ap3_gets_an_approvable_proposal_and_a_clear_preflight(
     snap, inp, verdict = _verdict(fleet, record)
     pf = snap.preflight_facts
     assert pf.dependants.value == 0 and pf.dependants.known
+    # master's decision after 1.59.5: a lower bound, ap4/ap5/ap6 unsure
+    unsure = _tokens(case.AP4, case.AP5, case.AP6)
+    assert pf.dependants_unconfirmed.value == unsure
+    assert inp.context.dependants == 0
+    assert inp.context.dependants_unconfirmed == 3
+    assert "dependants_lower_bound" in verdict.decision.risk.reasons
+    assert verdict.decision.risk.risk_class > hm.AUTO_HEAL_MAX_RISK
+    assert verdict.decision.impact["dependants_unconfirmed"] == 3
     assert pf.upstream_hops.value == 2 and pf.upstream_hops.known
     assert pf.related_repairs.known and pf.related_repairs.value == 0
     assert pf.uplink_incidents.value == 0
@@ -315,6 +423,13 @@ async def test_ap3_gets_an_approvable_proposal_and_a_clear_preflight(
     assert engine._close(record, he.SUPERSEDED)
     own = engine._candidate_record(record, candidate)
     assert own is not None and own.state is hm.ActionState.PROPOSED
+    # the approval dialog: one box per router, by name, "placement" only
+    assert engine.neighbours_to_confirm(own) == frozenset(unsure)
+    rows = engine.routers_to_confirm(own)
+    assert [(t, e.entry_id, r) for t, e, r in rows] == sorted(
+        (hpf.neighbour_token(ENTRY[x]), ENTRY[x], ("placement",))
+        for x in (case.AP4, case.AP5, case.AP6)
+    )
     engine.router_api = lambda rid: SimpleNamespace(
         async_session_access=AsyncMock(return_value=True)
     )
@@ -326,6 +441,57 @@ async def test_ap3_gets_an_approvable_proposal_and_a_clear_preflight(
     ]
     assert result.check("approval_valid").reason == "no_approval"
     assert he.WRITE_PATH_RELEASED is False
+
+
+def _tokens(*routers: str) -> tuple[str, ...]:
+    return tuple(sorted(hpf.neighbour_token(ENTRY[r]) for r in routers))
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_the_confirmed_set_binds_the_call_to_the_tree(fleet: Fleet) -> None:
+    """The set confirmed with the approval holds the call: a router that
+    gets a sure place (or loses it) before the call stops it
+    (``neighbours_changed``), at the gate right before the call as at the
+    last preflight; exactly the set lets it go on."""
+    fleet.as_ap()
+    await fleet.diagnostics()
+    await dnsmasq_fails(fleet)
+    fleet.internet()
+    engine = fleet.engine
+    engine.store.set_settings(
+        hm.HealSettings(routers={R1: hm.RouterSettings(mode=hm.HealMode.APPROVAL)})
+    )
+    [incident_record] = fleet.dns_records()
+    candidate = fleet.candidate()
+    assert candidate is not None
+    assert engine._close(incident_record, he.SUPERSEDED)
+    record = engine._candidate_record(incident_record, candidate)
+    assert record is not None and record.action_type == "service.restart"
+    unsure = _tokens(case.AP4, case.AP5, case.AP6)
+
+    def approved(tokens: tuple[str, ...]) -> Any:
+        return dataclasses.replace(
+            record,
+            approval=dataclasses.replace(
+                record.approval, neighbours_confirmed=tuple(sorted(tokens))
+            ),
+        )
+
+    assert engine._neighbour_gate(approved(unsure)) is None
+    assert not engine._neighbours_changed(approved(unsure))
+    for wrong in ((), unsure[:2], (*unsure, hpf.neighbour_token(ENTRY[case.AP7]))):
+        assert engine._neighbour_gate(approved(wrong)) == he.NEIGHBOURS_CHANGED
+        assert engine._neighbours_changed(approved(wrong))
+    # ap6 gets a sure place after the approval: the set is another one
+    real = engine._placement_tokens
+    engine._placement_tokens = lambda e: tuple(
+        t for t in (real(e) or ()) if t != hpf.neighbour_token(ENTRY[case.AP6])
+    )
+    assert engine._neighbour_gate(approved(unsure)) == he.NEIGHBOURS_CHANGED
+    # the tree not readable: never a call
+    engine._placement_tokens = lambda e: None
+    assert engine._neighbour_gate(approved(unsure)) == he.NEIGHBOURS_CHANGED
+    assert engine.neighbours_to_confirm(record) is None
 
 
 @pytest.mark.usefixtures("quiet_security")
@@ -340,6 +506,11 @@ async def test_ap2_counts_ap3_and_ap7_behind_it(fleet: Fleet) -> None:
         ENTRY[r] for r in (case.AP3, case.AP7)
     )
     assert ENTRY[case.AP6] not in topo.uplinks
+    # a lower bound: ap4, ap5 (inferred) and ap6 (no place) might be behind
+    fleet_ids = he.neighbour_entry_ids(fleet.world.hass, ENTRY[case.AP2])
+    assert hpf.placement_tokens(topo, ENTRY[case.AP2], fleet_ids) == _tokens(
+        case.AP4, case.AP5, case.AP6
+    )
 
 
 def test_the_case_keeps_to_documentation_values() -> None:
@@ -414,6 +585,17 @@ async def test_the_facts_route_shows_ap3_behind_ap2(
     }
     facts = ap3["facts"]
     assert facts["dependants"] == {"value": 0, "reason": None}
+    assert facts["dependants_sure"] == {"value": False, "reason": None}
+    assert facts["dependants_unconfirmed"] == {
+        "value": [
+            {"token": t, "name": n}
+            for t, n in sorted(
+                (hpf.neighbour_token(ENTRY[r]), r)
+                for r in (case.AP4, case.AP5, case.AP6)
+            )
+        ],
+        "reason": None,
+    }
     assert facts["upstream_hops"] == {"value": 2, "reason": None}
     assert facts["related_repairs"] == {"value": 0, "reason": None}
     assert facts["management_path_available"] == {
@@ -423,3 +605,80 @@ async def test_the_facts_route_shows_ap3_behind_ap2(
     text = str(body)
     for secret in (*case.HOST.values(), *case.CHASSIS.values()):
         assert secret not in text
+
+
+# --- the lower bound in the policy and the preflight (docs 18.12) ----------------
+
+
+def test_the_policy_names_a_lower_bound_and_never_lowers_the_risk() -> None:
+    from custom_components.openwrt_router import heal_catalog as hc
+    from custom_components.openwrt_router import heal_policy as hp
+
+    va = hc.validate("service.restart", {"service": "dnsmasq"})
+    base = hp.RiskContext(dependants=0, dependants_unconfirmed=0)
+    plain = hp.classify_risk(va, base)
+    raised = hp.classify_risk(va, dataclasses.replace(base, dependants_unconfirmed=3))
+    assert "dependants_lower_bound" not in plain.reasons
+    assert "dependants_lower_bound" in raised.reasons
+    assert raised.risk_class >= hm.RiskClass.MEDIUM
+    assert raised.risk_class > hm.AUTO_HEAL_MAX_RISK  # never without a person
+    assert hp.REASON_TEXT_DE["dependants_lower_bound"]
+    # an action that does not need the count is not raised by it
+    radio = hc.validate("wifi.radio_restart", {"radio": "radio0"})
+    other = hp.classify_risk(
+        radio, hp.RiskContext(dependants_unconfirmed=3, target_carries_dependants=False)
+    )
+    assert "dependants_lower_bound" not in other.reasons
+
+
+@pytest.mark.parametrize("bad", [-1, True, 1.5, "1"])
+def test_the_lower_bound_count_is_validated(bad: Any) -> None:
+    from custom_components.openwrt_router import heal_policy as hp
+
+    with pytest.raises(hp.PolicyError):
+        hp.RiskContext(dependants_unconfirmed=bad)
+
+
+def test_a_lower_bound_of_zero_is_no_sure_zero() -> None:
+    """The context reads 0 routers behind as "carries none" only while no
+    router might hang behind unseen; an unknown list leaves the count
+    unknown (``context_missing``, never "none")."""
+    from test_heal_preflight_v1530 import facts
+
+    token = hpf.neighbour_token("e-ap6")
+    sure = hpf.risk_context_for(facts(), "wifi.radio_restart", {"radio": "radio0"})
+    assert sure.target_carries_dependants is False
+    bound = hpf.risk_context_for(
+        facts(dependants_unconfirmed=(token,)),
+        "wifi.radio_restart",
+        {"radio": "radio0"},
+    )
+    assert bound.target_carries_dependants is None
+    assert bound.dependants_unconfirmed == 1
+    unknown = hpf.risk_context_for(
+        facts(dependants_unconfirmed=hpf.unknown("placement_unknown", "test")),
+        "service.restart",
+        {"service": "dnsmasq"},
+    )
+    assert unknown.dependants is None and unknown.dependants_unconfirmed is None
+    result = hpf.run_preflight(
+        facts(dependants_unconfirmed=(token,)),
+        "wifi.radio_restart",
+        {"radio": "radio0"},
+    )
+    assert result.check("management_path_available").reason != "radio_carries_no_path"
+
+
+def test_the_fingerprint_binds_the_unsure_routers() -> None:
+    """An empty list keeps every earlier fingerprint; a list or an unknown
+    one is another state."""
+    from test_heal_preflight_v1530 import facts
+
+    def fp(**over: Any) -> str:
+        return hpf.state_fingerprint(facts(**over))
+
+    token = hpf.neighbour_token("e-ap6")
+    without = facts()
+    assert hpf.state_fingerprint(without) == fp(dependants_unconfirmed=())
+    assert fp(dependants_unconfirmed=(token,)) != fp()
+    assert fp(dependants_unconfirmed=hpf.unknown("x", "test")) != fp()

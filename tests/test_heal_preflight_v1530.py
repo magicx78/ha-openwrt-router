@@ -108,6 +108,8 @@ GREEN: dict[str, Any] = {
     "uplink_incidents": 0,
     "degraded_dependants": 0,
     "dependants": 0,
+    # no router that might hang behind unseen: a sure count (docs 18.12)
+    "dependants_unconfirmed": (),
     "upstream_hops": 0,
     "wireless_uplink": False,
     "services": (("dnsmasq", True, True), ("odhcpd", True, True)),

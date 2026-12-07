@@ -227,12 +227,18 @@ class RiskContext:
     ``service_config_unapplied``: the saved configuration of the target
     service differs from the running one or changed recently, so a restart
     would put a change into effect (review of PR #77).
+    ``dependants_unconfirmed``: how many routers of the fleet might hang
+    behind this router although the tree does not put them there (no
+    place, or only inferred on their way up); above 0 ``dependants`` is a
+    lower bound and the admin confirms each of them by name (master's
+    decision after 1.59.5, docs 18.12).
     """
 
     role: str | None = None
     identity_confirmed: bool | None = None
     reachable: bool | None = None
     dependants: int | None = None
+    dependants_unconfirmed: int | None = None
     target_on_mgmt_path: bool | None = None
     target_is_wireless_uplink: bool | None = None
     target_carries_dependants: bool | None = None
@@ -259,6 +265,7 @@ class RiskContext:
                 continue
             if f.name in (
                 "dependants",
+                "dependants_unconfirmed",
                 "service_dependant_routers",
                 "service_dependant_clients",
                 "service_neighbours_unconfirmed",
@@ -453,6 +460,11 @@ def classify_risk(va: hc.ValidatedAction, context: RiskContext) -> RiskAssessmen
       ``service_neighbours_unconfirmed`` - never without a person, the
       admin confirms each by name (the engine refuses the approval
       otherwise);
+    * an action that needs ``dependants`` while that count is a lower
+      bound (``dependants_unconfirmed`` above 0: routers without a place
+      or only inferred might hang behind): at least MEDIUM, named
+      ``dependants_lower_bound``; the admin confirms each such router by
+      name like the neighbours above (one list, docs 18.12);
     * a needed fact not known: HIGH and unassessed (``context_missing``),
       except a fact in :data:`CONFIRMED_AT_APPROVAL` for its action (C2-I).
 
@@ -501,6 +513,13 @@ def classify_risk(va: hc.ValidatedAction, context: RiskContext) -> RiskAssessmen
         and c.service_neighbours_unconfirmed > 0
     ):
         raise_to(RiskClass.MEDIUM, "service_neighbours_unconfirmed")
+    if (
+        "dependants" in e.needs_facts
+        and c.dependants_unconfirmed is not None
+        and c.dependants_unconfirmed > 0
+    ):
+        # the count of routers behind is a lower bound: never automatic
+        raise_to(RiskClass.MEDIUM, "dependants_lower_bound")
     if d is hc.Disruption.ROUTER or (
         d in (hc.Disruption.RADIO, hc.Disruption.INTERFACE)
         and c.target_on_mgmt_path is True
@@ -1073,6 +1092,7 @@ def decide(
         "clients_on_router": c.clients_on_router,
         "clients_on_target": c.clients_on_target,
         "dependants": c.dependants,
+        "dependants_unconfirmed": c.dependants_unconfirmed,
         "service_dependant_routers": c.service_dependant_routers,
         "service_dependant_clients": c.service_dependant_clients,
         "service_neighbours_unconfirmed": c.service_neighbours_unconfirmed,
@@ -1966,6 +1986,7 @@ REASON_TEXT_DE: Final[Mapping[str, str]] = MappingProxyType(
         "clients_affected": "Verbundene Clients wären betroffen.",
         "service_serves_other_routers": "Andere Router und ihre Clients nutzen DNS/DHCP dieses Routers.",
         "service_neighbours_unconfirmed": "Router ohne aktuelle Daten in Home Assistant (abgeschaltet, nicht geladen oder seit 30 Minuten nicht erreichbar) – vor der Freigabe einzeln bestätigen",
+        "dependants_lower_bound": "Die Zahl der Router dahinter ist nur ein Mindestwert: Router ohne Platz im Baum oder nur abgeleitet eingehängt könnten auch hinter diesem Router hängen – vor der Freigabe einzeln bestätigen.",
         "service_config_unapplied": "Die gespeicherte Konfiguration des Dienstes ist nicht angewendet; ein Neustart würde sie in Kraft setzen (Drift-Playbook statt Neustart).",
         "context_missing": "Nötige Angaben zum Router fehlen; das Risiko gilt als hoch.",
         "not_in_catalog": "Nicht im Katalog: das Risiko gilt als hoch.",

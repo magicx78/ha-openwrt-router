@@ -58,7 +58,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
 from . import heal_engine
-from .const import DATA_SELF_HEALING_VIEWS_BOUND
+from .const import DATA_SELF_HEALING_VIEWS_BOUND, DOMAIN
 from .core_models import async_actor_from_context, is_sha256
 from .device_lookup import device_for_entry
 from .heal_engine import (
@@ -71,7 +71,6 @@ from .heal_engine import (
     count_by_state,
     open_count,
     self_healing_enabled,
-    unconfirmed_neighbour_names,
 )
 from .heal_model import (
     _TOKEN_RE,
@@ -83,6 +82,7 @@ from .heal_model import (
     RemediationAction,
     RouterHold,
 )
+from .heal_preflight import neighbour_token
 from .heal_preview import facts_preview
 from .heal_store import (
     MAX_ACTIONS,
@@ -650,6 +650,25 @@ class SelfHealingPlansView(_View):
         return self.json(body, headers=dict(NO_STORE))
 
 
+def _token_names(hass: HomeAssistant, engine: HealEngine) -> dict[str, str | None]:
+    """The display name of each router entry by its neighbour token (docs
+    18.12: the routers that make a count of routers behind a lower bound
+    are named; never an address). Memory only."""
+    out: dict[str, str | None] = {}
+    try:
+        entries = list(hass.config_entries.async_entries(DOMAIN))
+    except Exception:  # noqa: BLE001 - unknown: no names
+        return out
+    for entry in entries:
+        entry_id = getattr(entry, "entry_id", None)
+        if not isinstance(entry_id, str):
+            continue
+        rid = engine.router_id_for_entry(entry_id)
+        ids = (entry_id, rid) if isinstance(rid, str) else (entry_id,)
+        out[neighbour_token(entry_id)] = entry_name(hass, entry, entry_id, ids)
+    return out
+
+
 class SelfHealingFactsView(_View):
     """Per router its place in Network Intelligence's tree and the facts
     Self-Healing derives for a dnsmasq restart (read only, admins;
@@ -673,7 +692,9 @@ class SelfHealingFactsView(_View):
             body = {
                 "v": API_VERSION,
                 "generated_at": time.time(),
-                **facts_preview(hass, engine, chosen, names),
+                **facts_preview(
+                    hass, engine, chosen, names, _token_names(hass, engine)
+                ),
             }
         except RequestError as err:
             return error_response(err)
@@ -763,36 +784,29 @@ def neighbours_to_confirm(
     hass: HomeAssistant, engine: HealEngine, action: RemediationAction
 ) -> list[dict[str, Any]] | None:
     """The router entries the admin must confirm for ``action`` now, as
-    ``{"token", "name"}`` (a plain display name or None, never an address;
-    sorted by token). None: not readable (the approval is then refused)."""
-    expected = engine.neighbours_to_confirm(action)
-    if expected is None:
+    ``{"token", "name", "reasons"}`` (a plain display name or None, never
+    an address; ``reasons``: ``dns`` - no current data for a DNS restart,
+    docs 18.10 - and/or ``placement`` - might hang behind the target, docs
+    18.12; sorted by token). One list for both kinds. None: not readable
+    (the approval is then refused)."""
+    rows_live = engine.routers_to_confirm(action)
+    if rows_live is None:
         return None
-    if not expected:
-        return []
-    entry_id = engine.entry_for_router(action.router_id)
-    pairs = (
-        unconfirmed_neighbour_names(hass, entry_id, wall=engine.clock())
-        if isinstance(entry_id, str)
-        else None
-    )
-    if pairs is None:
-        return None
-    rows: list[tuple[str, str | None]] = []
-    for token, entry in pairs:
-        if token not in expected:
-            continue
+    rows: list[tuple[str, str | None, tuple[str, ...]]] = []
+    for token, entry, reasons in rows_live:
         own_id = str(getattr(entry, "entry_id", ""))
         # review P2-3: the same sources as the router's own name
         rows.append(
-            (token, entry_name(hass, entry, own_id, (own_id, action.router_id)))
+            (
+                token,
+                entry_name(hass, entry, own_id, (own_id, action.router_id)),
+                reasons,
+            )
         )
-    if {token for token, _name in rows} != expected:
-        return None
-    names = _unique_names(rows)
+    names = _unique_names([(token, name) for token, name, _r in rows])
     return [
-        {"token": token, "name": name}
-        for (token, _plain), name in zip(rows, names, strict=True)
+        {"token": token, "name": name, "reasons": list(reasons)}
+        for (token, _plain, reasons), name in zip(rows, names, strict=True)
     ]
 
 

@@ -29,11 +29,23 @@ Stand: 2026-11-30 · Version: v1.53.0
       Audit (`core_audit`). Nachrüsten (wer, wann, Router oder Flotte, Dauer).
 - [ ] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt nur die Wartung
       des Routers (`maintenance`), nicht die der Flotte (`settings.maintenance.fleet_until`).
-- [ ] **Router ohne Platz zählt bei keinem Elternteil:** `behind` bzw. `dependants` des echten
-      Elternteils und aller Router darüber ist dann zu niedrig, nicht unbekannt (Self-Healing
-      sieht eine zu kleine Zahl statt „unbekannt“). Lösung offen: z. B. alle Router über einem
-      möglichen Platz als „unvollständig“ kennzeichnen, solange `routers_without_place` nicht
-      leer ist (docs/network-intelligence.md „Limits“, docs/self-healing.md 18.11).
+- [x] **Router ohne Platz zählt bei keinem Elternteil:** `behind` bzw. `dependants` des echten
+      Elternteils und aller Router darüber wäre dann zu niedrig. Gelöst (Fix nach 1.59.5):
+      `Topology.unsure_of` nennt jeden Router ohne Platz oder mit abgeleiteter Kante auf dem Weg
+      nach oben; Self-Healing liest `dependants` dann als Mindestwert, Risiko mindestens MEDIUM,
+      Häkchen je Router beim Namen (docs/self-healing.md 18.12).
+- [ ] **ap5 (FRITZ!Repeater) richtig einhängen über flottenweiten ARP/FDB-Abgleich:** ap5 hängt
+      abgeleitet unter dem Gateway, eine Ebene zu hoch. Beleg am echten Netz: die Bridge-FDB von
+      ap2 zeigt ap5s MAC (aus der ARP-Tabelle des Gateways) an ap2 `lan2`; ap2s Trunk-Map kennt
+      ap5 nur nicht, weil ap5 nicht in ap2s ARP steht. Idee: Trunk-Maps aus der eigenen FDB und
+      den ARP-Tabellen der ganzen Flotte ergänzen (MAC → Router), dann greift die vorhandene
+      Ableitung. Danach fällt ap5 bei ap3/ap2 aus der Häkchen-Liste (18.12), sofern die Kante
+      beobachtet oder sonst gesichert ist. Modell: `tests/fleet_real_net_case.py`.
+- [ ] **ap6 (802.11s-Mesh) einhängen:** ap6 hängt per Mesh an ap4, keine Seite zeigt das in LLDP
+      oder FDB (ap6 hat eine leere Bridge-FDB), daher ohne Platz. Idee: Mesh-Peers aus
+      `iwinfo`/`iw dev mesh0 station dump` (MAC des Peers → Router über `collect_own_macs`) als
+      eigene beobachtete Kantenart. Bis dahin steht ap6 bei jedem Router auf der Häkchen-Liste
+      (18.12).
 - [ ] **Portnamen LLDP gegen FDB (`eth0` vs. `eth0.1`):** nennt ein Router seinen Weg nach oben
       in LLDP anders als in der FDB, hält der LLDP-Lauf den Port für einen nach unten und kann
       den Elternteil unter ihn hängen (umgedrehte Kante, wie in 12822fb). Die
@@ -51,7 +63,7 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **Mehrdeutigkeit durch neue beobachtete Kanten (Review P2-1):** echt G–A–B–C; nach einer
       neuen beobachteten Kante kann die Regel „genau ein nächster Kandidat“ der Ableitung (Schritt
       2) für C mehrdeutig werden, C bleibt dann ohne Platz. Für C selbst sicher (unbekannt), die
-      Zahlen der Elternteile sind aber zu niedrig (siehe Eintrag davor). Bewusst nicht geändert.
+      Zahlen der Elternteile gelten dann als Mindestwert (18.12). Bewusst nicht geändert.
 - [ ] Der erste LLDP-Lauf ab den Gateways setzt den eigenen Port eines Kindes nur aus dessen
       LLDP; fehlt dort der Eintrag des Elternteils, bleibt `local_port` leer (der neue Lauf ab
       den übrigen Routern nimmt dann die Trunk-Map). Angleichen, wenn es stört.

@@ -80,6 +80,8 @@ BUNDLE_VERSIONS = {
     "4c66271881da1c520a43be2f7173ed8cb5f6114e6d170b531117497c66b65386": "20261206-heal-neighbours-2",
     # second review: a neighbour that blocks stops the call at the gate
     "d9482d79c098b49c90da5bfcbf806e343422f83aa281f701c4d4198cfccad098": "20261206-heal-neighbours-3",
+    # routers that might hang behind the target, confirmed by name (docs 18.12)
+    "2880375d2b9c81bd23f6723fcc0b838f3fd972645d85ea74c9b75feee83b3d72": "20261207-heal-placement-1",
 }
 
 CDN_HOSTS = (
