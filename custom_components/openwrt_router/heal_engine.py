@@ -2471,9 +2471,7 @@ def _stored_checks(result: hpf.PreflightResult) -> dict[str, Any] | None:
             try:
                 out.append(c.to_model())
             except (HealModelError, hpf.PreflightError):
-                out.append(
-                    Check(check=c.check, outcome=CheckOutcome(c.status.value))
-                )
+                out.append(Check(check=c.check, outcome=CheckOutcome(c.status.value)))
         return {"preflight": tuple(out)}
     except Exception as err:  # noqa: BLE001 - the record ends without them
         _LOGGER.debug("Self-Healing: checks not kept (%s)", type(err).__name__)

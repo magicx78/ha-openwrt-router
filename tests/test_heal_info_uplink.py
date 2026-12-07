@@ -74,6 +74,7 @@ def test_every_ni_incident_type_is_classified_exactly_once() -> None:
     ignorable = hpf.UPLINK_INFO_IGNORABLE_TYPES
     assert not path & ignorable
     assert path | ignorable == _ni_types()
+    assert hpf.DEPENDANT_INFO_IGNORABLE_TYPES < ignorable
     assert "wifi_weak_clients" in ignorable
     for t in (
         "router_unreachable",
@@ -347,6 +348,9 @@ RIDS = {"gw": "rtr_" + "a" * 32, "d": "rtr_" + "d" * 32, "t": "rtr_" + "c" * 32}
         ("wifi_weak_clients", "warning", 1, ()),
         ("wifi_radio_change", "info", 1, ()),
         ("brand_new_type", "info", 1, ()),
+        # a broken DHCP on the target shows behind it (review of PR #154, P2)
+        ("wifi_no_ip", "info", 1, ()),
+        ("dhcp_pool_full", "info", 1, ()),
     ],
 )
 def test_the_rule_holds_for_routers_behind_the_target(
@@ -370,6 +374,7 @@ def test_the_after_check_uses_the_same_rule() -> None:
         ((_At("wifi_weak_clients", "info", "d"),), 0),
         ((_At("wifi_weak_clients", "warning", "d"),), 1),
         ((_At("router_unreachable", "info", "d"),), 1),
+        ((_At("wifi_no_ip", "info", "d"),), 1),
     ):
         src = _ni_world(*incs)
         out = hv._ni(src, "inc-none", 1000.0, 60.0)

@@ -2611,18 +2611,36 @@ UPLINK_INFO_IGNORABLE_TYPES: Final = frozenset(
 )
 
 
-def uplink_incident_blocks(type_: Any, severity: Any) -> bool:
+# Behind the target a narrower set (review of PR #154): a dnsmasq or odhcpd
+# restart on the target can leave clients of a router behind it without an
+# address (``wifi_no_ip``, info below 3 clients) or hit the DHCP types; those
+# keep counting as degraded, before and after the repair (``heal_verify``).
+DEPENDANT_INFO_IGNORABLE_TYPES: Final = frozenset(
+    {
+        "wifi_weak_clients",
+        "wifi_band_flapping",
+        "wifi_roam_flapping",
+        "system_clock_skew",
+    }
+)
+
+
+def uplink_incident_blocks(
+    type_: Any,
+    severity: Any,
+    ignorable: frozenset[str] = UPLINK_INFO_IGNORABLE_TYPES,
+) -> bool:
     """An active root incident on a router above the target blocks (and
     one on a router behind it counts as degraded, ``degraded_dependants``;
     the after-check of ``heal_verify`` uses the same rule).
 
-    Only a type of :data:`UPLINK_INFO_IGNORABLE_TYPES` with severity
+    Only a type of ``ignorable`` (above the target
+    :data:`UPLINK_INFO_IGNORABLE_TYPES`, behind it
+    :data:`DEPENDANT_INFO_IGNORABLE_TYPES`) with severity
     exactly ``info`` does not; an unknown type or a missing or unknown
     severity blocks (fail-closed)."""
     return not (
-        isinstance(type_, str)
-        and type_ in UPLINK_INFO_IGNORABLE_TYPES
-        and _value_of(severity) == "info"
+        isinstance(type_, str) and type_ in ignorable and _value_of(severity) == "info"
     )
 
 
@@ -2722,7 +2740,9 @@ def _ni_facts(
         # a router behind it counts when one of its incidents counts (the
         # same rule; docs 18.13)
         down = set(behind)
-        counting, ignored = _sort_incidents(active, down, rid_of)
+        counting, ignored = _sort_incidents(
+            active, down, rid_of, DEPENDANT_INFO_IGNORABLE_TYPES
+        )
         degraded = {
             r for i in counting for r in (getattr(i, "routers", ()) or ()) if r in down
         }
@@ -2738,7 +2758,10 @@ def _ni_facts(
 
 
 def _sort_incidents(
-    active: Iterable[Any], routers: set[str], rid_of: Callable[[str], str | None]
+    active: Iterable[Any],
+    routers: set[str],
+    rid_of: Callable[[str], str | None],
+    ignorable: frozenset[str] = UPLINK_INFO_IGNORABLE_TYPES,
 ) -> tuple[list[Any], set[str] | None]:
     """The incidents on ``routers`` that count (:func:`uplink_incident_blocks`)
     and the codes ``type|router_id`` of those that do not (None: a router
@@ -2750,7 +2773,7 @@ def _sort_incidents(
         if not on:
             continue
         type_ = getattr(i, "type", None)
-        if uplink_incident_blocks(type_, getattr(i, "severity", None)):
+        if uplink_incident_blocks(type_, getattr(i, "severity", None), ignorable):
             counting.append(i)
             continue
         for e in on:
@@ -3345,6 +3368,7 @@ __all__ = [
     "ACTION_CAPABILITIES",
     "CONFIG_CHANGING",
     "DEFAULT_PREFLIGHT_LIMITS",
+    "DEPENDANT_INFO_IGNORABLE_TYPES",
     "DHCP_POOL_SERVICES",
     "DHCP_POOL_SOURCE",
     "FINGERPRINT_FACTS",

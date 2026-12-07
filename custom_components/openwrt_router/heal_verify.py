@@ -117,6 +117,7 @@ from .heal_model import (
     canonical_sha256,
 )
 from .heal_preflight import (
+    DEPENDANT_INFO_IGNORABLE_TYPES,
     STALE_POLLS,
     Fact,
     FactSources,
@@ -2371,7 +2372,9 @@ def _ni(
                 r
                 for i in active
                 if uplink_incident_blocks(
-                    getattr(i, "type", None), getattr(i, "severity", None)
+                    getattr(i, "type", None),
+                    getattr(i, "severity", None),
+                    DEPENDANT_INFO_IGNORABLE_TYPES,
                 )
                 for r in (getattr(i, "routers", None) or ())
                 if r in down
