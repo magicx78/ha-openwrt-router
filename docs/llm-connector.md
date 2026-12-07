@@ -66,8 +66,10 @@ Protocol Server um, eins von beiden:
 Die Adresse `/api/mcp/openwrt_router` ist davon nicht betroffen: Sie liefert immer nur die
 sieben lesenden Werkzeuge. Solange ein Eintrag alle Schnittstellen ohne Nur-Lese-Zugriff
 bereitstellt (oder OpenWrt Router neben einer anderen Schnittstelle), zeigt Home Assistant unter
-**Einstellungen → Reparaturen** den Hinweis „LLM-Werkzeuge neben schaltenden Werkzeugen“. Er
-verschwindet von selbst, sobald das behoben oder der Konnektor aus ist.
+**Einstellungen → Reparaturen** den Hinweis „LLM-Werkzeuge neben schaltenden Werkzeugen“. Fehlt
+in einem Eintrag die Angabe zum Nur-Lese-Zugriff, gilt er als aus. Der Hinweis wird neu geprüft,
+sobald du einen Eintrag des Model Context Protocol Server änderst, und verschwindet von selbst,
+sobald das behoben oder der Konnektor aus ist.
 
 Dasselbe gilt für **Gesprächsagenten in Home Assistant** (zum Beispiel einen Assistenten mit
 einem Cloud-Sprachmodell): dort Assist und OpenWrt Router nicht zusammen auswählen.
@@ -78,7 +80,7 @@ einem Cloud-Sprachmodell): dort Assist und OpenWrt Router nicht zusammen auswäh
 |---|---|
 | `network_overview` | Alle Router: Rolle, online, Laufzeit, CPU und Speicher, Zahl der Clients, WAN-Zustand, Uplink mit Beleg, offene Vorfälle, welche Module an sind |
 | `router_detail` | Ein Router: Firmware, Last, WAN ohne Adressen, Ports, WLAN-Schnittstellen, Dienste |
-| `find_device` | Ein Gerät suchen: nach einem Teil des Hostnamens, der genauen IP oder der **vollständigen** MAC; höchstens 5 Treffer |
+| `find_device` | Ein Gerät suchen: nach einem Teil des Hostnamens, der genauen IP, dem Anfang einer IPv4-Adresse (zum Beispiel `10.0.0`) oder der **vollständigen** MAC; höchstens 5 Treffer |
 | `list_clients` | WLAN-Clients mit Band, Kanal, Signal und Verbindungsdauer, schwächstes Signal zuerst, auf Wunsch nach Router oder Band gefiltert; höchstens 50 |
 | `radio_plan` | Funkplan: je Funkmodul Band, Kanal, Breite, Sendeleistung und Clients, dazu gefundene Konflikte (gleicher Kanal, Überlappung, unübliche 2,4-GHz-Kanäle, DFS) |
 | `incidents` | Offene Vorfälle aus Netzwerk-Intelligenz, Security Center und Netzwerkdiagnose, nach Quelle und Mindestschwere filterbar; höchstens 20 |
@@ -168,6 +170,10 @@ schalten oder ändern können.
 
 - Die Daten sind so alt wie der letzte Abruf der Router (`as_of`). Ein Werkzeug fragt nie
   frisch nach.
+- Kurze MAC-Endungen in Namen werden ebenfalls zu `[mac]`: genau sechs Hex-Zeichen mit
+  mindestens einer Ziffer direkt nach `-` oder `_` am Ende eines Wortes (`shelly1-[mac]`,
+  `tasmota-[mac]-1234`). Ein Name wie `kamera-b0a123` verliert so auch eine Endung, die keine
+  MAC ist; Wörter ganz ohne Ziffer (`-facade`) bleiben stehen.
 - `find_device` sucht MAC-Adressen nur vollständig; Teile einer MAC und Suchen nur aus
   Hex-Ziffern (zum Beispiel `0a0b` oder `dead`) werden abgelehnt. Der Hostname wird in seiner
   bereinigten Form durchsucht, ein Stück MAC darin findet also nichts.
