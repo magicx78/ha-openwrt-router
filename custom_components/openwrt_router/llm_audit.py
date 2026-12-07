@@ -4,7 +4,8 @@ Concept section 5.6: the core's audit ring is too small for one entry per
 call (30 calls a minute would push the connector's own trail out within
 minutes). So calls are summed per tool, user and hour and written as ONE
 ``llm_connector.usage_hourly`` event (calls, errors, bytes) when the hour
-is over (on the next call or when the connector shuts down). Only a refusal
+is over (on the next call, the five-minute tick, when Home Assistant stops
+or when the connector shuts down). Only a refusal
 (``llm_connector.call_refused``) or a failure (``llm_connector.call_failed``)
 is a single entry, deduplicated per tool and reason by the core's cooldown.
 Event data carries tool names, codes and counters only.
@@ -176,6 +177,11 @@ class LlmAudit:
         if not self._closed:
             self._flush(before=self._hour())
 
+    def flush_open(self) -> None:
+        """Write every hour now, the running one too (Home Assistant stops)."""
+        if not self._closed:
+            self._flush(before=None)
+
     def close(self) -> None:
         """Write every open hour, release the prefix; later calls do nothing."""
         if self._closed:
@@ -247,7 +253,8 @@ class LlmAudit:
         dedup_key: str | None = None,
     ) -> bool:
         api = self._api
-        if api is None:
+        if api is None or getattr(self._core, "closed", False):
+            # a closed core keeps the event in memory but never stores it
             self.counters["audit_unavailable"] += 1
             return False
         try:

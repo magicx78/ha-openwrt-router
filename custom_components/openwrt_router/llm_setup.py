@@ -11,16 +11,25 @@ and Home Assistant passes the capability gate (:func:`llm_capable`:
 ``llm.ToolResult``, ``llm.ToolAnnotations``, ``llm.API.requires_admin`` and
 probatio, i.e. HA >= 2026.11). ``llm_api.py`` is imported only after the
 gate. Removed when the switch goes off or the last router entry unloads.
-The state lives in ``hass.data[DATA_LLM_CONNECTOR]``, so a second setup
-never registers twice. Nothing here ever raises to the caller.
+The state lives in ``hass.data[DATA_LLM_CONNECTOR]`` and every change runs
+under its lock, so routers starting at once never register twice. Nothing
+here ever raises to the caller.
+
+While the API is registered, every sync reads the MCP Server entries
+(``mcp_server``, read only): one that serves all LLM APIs (or this one next
+to another) without "read only" puts these tools next to tools that switch
+devices on ``/api/mcp``. That raises a repair issue (warning, not fixable)
+and one log warning; the issue goes when that is fixed or the connector
+goes off.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Final
 
@@ -29,6 +38,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import (
     DATA_LLM_CONNECTOR,
     DOMAIN,
+    LLM_API_ID,
     OPTION_LLM_CONNECTOR_ENABLED,
     is_switch_entry,
 )
@@ -38,6 +48,12 @@ _LOGGER = logging.getLogger(__name__)
 # the hourly usage summary is written by this tick once its hour is over
 FLUSH_INTERVAL: Final = timedelta(minutes=5)
 _DIAGNOSTIC_COUNTERS: Final = ("calls_this_hour", "refused", "failed", "rate_limited")
+ISSUE_MCP_EXPOSURE: Final = "llm_connector_mcp_exposure"
+# keys of the MCP Server entries (homeassistant/components/mcp_server/const.py)
+_MCP_DOMAIN: Final = "mcp_server"
+_MCP_ALL_APIS: Final = "all_llm_apis"
+_MCP_APIS: Final = "llm_hass_api"
+_MCP_READ_ONLY: Final = "read_only"
 
 
 @dataclass
@@ -47,6 +63,9 @@ class _Connector:
     unregister: Callable[[], None] | None = None
     audit: Any = None
     cancel_flush: Callable[[], None] | None = None
+    cancel_stop: Callable[[], None] | None = None
+    mcp_warned: bool = False
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
 def llm_capable() -> bool:
@@ -108,24 +127,93 @@ def _track_flush(hass: HomeAssistant, audit: Any) -> Callable[[], None]:
     return async_track_time_interval(hass, _flush, FLUSH_INTERVAL)
 
 
+def _track_stop(hass: HomeAssistant, audit: Any) -> Callable[[], None]:
+    """Home Assistant stops: write the running hour as well (the core's
+    store writes it with Home Assistant's final write)."""
+    from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+
+    @callback
+    def _on_stop(_event: Any) -> None:
+        audit.flush_open()
+
+    return hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _on_stop)
+
+
+def mcp_exposes_other_tools(hass: HomeAssistant) -> bool:
+    """True if an enabled MCP Server entry serves this API next to others
+    without "read only". Unknown keys or no MCP Server: False; never raises."""
+    try:
+        entries = hass.config_entries.async_entries(_MCP_DOMAIN)
+        if not isinstance(entries, list):
+            return False
+        return any(_mcp_entry_exposes(entry) for entry in entries)
+    except Exception as err:  # noqa: BLE001 - only a hint
+        _LOGGER.debug("LLM connector: MCP Server not read (%s)", type(err).__name__)
+        return False
+
+
+def _mcp_entry_exposes(entry: Any) -> bool:
+    data = getattr(entry, "data", None)
+    if getattr(entry, "disabled_by", None) or not isinstance(data, Mapping):
+        return False
+    if data.get(_MCP_READ_ONLY) is not False:
+        return False  # read only, or a key this version does not know
+    if data.get(_MCP_ALL_APIS) is True:
+        return True
+    apis = data.get(_MCP_APIS)
+    return (
+        isinstance(apis, list) and LLM_API_ID in apis and len(set(map(str, apis))) > 1
+    )
+
+
+def _sync_mcp_issue(hass: HomeAssistant, state: _Connector) -> None:
+    """Raise or clear the repair issue about /api/mcp; never raises."""
+    try:
+        from homeassistant.helpers import issue_registry as ir
+
+        from . import issues
+
+        if state.unregister is not None and mcp_exposes_other_tools(hass):
+            issues.async_raise_issue(
+                hass,
+                ISSUE_MCP_EXPOSURE,
+                ISSUE_MCP_EXPOSURE,
+                ir.IssueSeverity.WARNING,
+                {},
+            )
+            if not state.mcp_warned:
+                _LOGGER.warning(
+                    "LLM connector: an MCP Server entry serves all LLM APIs without "
+                    "read only; use /api/mcp/openwrt_router or make it read only"
+                )
+            state.mcp_warned = True
+            return
+        state.mcp_warned = False
+        issues.async_clear_issue(hass, ISSUE_MCP_EXPOSURE)
+    except Exception as err:  # noqa: BLE001 - only a hint
+        _LOGGER.debug("LLM connector: MCP issue not updated (%s)", type(err).__name__)
+
+
 async def _async_sync(
     hass: HomeAssistant, *, on: bool | None = None, leaving: str | None = None
 ) -> bool:
     """Register or remove the API so it matches the switch; never raises."""
     try:
         state = _state(hass)
-        wanted = llm_connector_enabled(hass) if on is None else on
-        routers = [
-            e
-            for e in _router_entries(hass, loaded=True)
-            if getattr(e, "entry_id", None) != leaving
-        ]
-        if wanted and routers and llm_capable():
-            if state.unregister is None:
-                await _async_register(hass, state)
-        elif state.unregister is not None:
-            _unregister(state)
-        return state.unregister is not None
+        async with state.lock:
+            wanted = llm_connector_enabled(hass) if on is None else on
+            routers = [
+                e
+                for e in _router_entries(hass, loaded=True)
+                if getattr(e, "entry_id", None) != leaving
+            ]
+            if wanted and routers and llm_capable():
+                if state.unregister is None:
+                    await _async_register(hass, state)
+            elif state.unregister is not None:
+                _unregister(state)
+            _sync_mcp_issue(hass, state)
+            return state.unregister is not None
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("LLM connector not updated (%s)", type(err).__name__)
         return False
@@ -147,18 +235,22 @@ async def _async_register(hass: HomeAssistant, state: _Connector) -> None:
         state.cancel_flush = _track_flush(hass, audit)
     except Exception as err:  # noqa: BLE001 - summaries then wait for a call
         _LOGGER.debug("LLM connector: no flush tick (%s)", type(err).__name__)
+    try:
+        state.cancel_stop = _track_stop(hass, audit)
+    except Exception as err:  # noqa: BLE001 - the hour is then written on unload
+        _LOGGER.debug("LLM connector: no stop listener (%s)", type(err).__name__)
     _LOGGER.info("LLM connector registered (read only, admins only)")
 
 
 def _unregister(state: _Connector) -> None:
-    for remove in (state.cancel_flush, state.unregister):
+    for remove in (state.cancel_flush, state.cancel_stop, state.unregister):
         if remove is not None:
             with contextlib.suppress(Exception):  # gone already
                 remove()
     if state.audit is not None:
         with contextlib.suppress(Exception):
             state.audit.close()
-    state.unregister = state.audit = state.cancel_flush = None
+    state.unregister = state.audit = state.cancel_flush = state.cancel_stop = None
     _LOGGER.info("LLM connector removed")
 
 
@@ -200,4 +292,5 @@ __all__ = [
     "diagnostics_summary",
     "llm_capable",
     "llm_connector_enabled",
+    "mcp_exposes_other_tools",
 ]

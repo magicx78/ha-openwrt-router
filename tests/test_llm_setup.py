@@ -11,6 +11,7 @@ counters only) and the ``__init__`` wrapper that never fails a router.
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from types import SimpleNamespace
 from typing import Any
@@ -66,6 +67,7 @@ class Registrations:
 
     async def register(self, hass: Any, audit: Any) -> Any:
         self.calls += 1
+        await asyncio.sleep(0)  # a real registration may wait
         if self.fail:
             raise RuntimeError("already registered")
         self.active += 1
@@ -288,9 +290,7 @@ async def test_options_flow_saves_and_applies_the_switch() -> None:
         patch.object(
             config_flow.OpenWrtOptionsFlow, "config_entry", new_callable=PropertyMock
         ) as mock_entry,
-        patch.object(
-            config_flow, "async_update_topology_panel_access", AsyncMock()
-        ),
+        patch.object(config_flow, "async_update_topology_panel_access", AsyncMock()),
         patch.object(
             llm_setup, "async_apply_llm_option", AsyncMock(return_value=True)
         ) as apply,
@@ -353,3 +353,175 @@ async def test_the_entry_wrapper_never_fails_a_router() -> None:
     ):
         assert await integration.async_setup_entry(hass, entry) is False
         setup.assert_not_awaited()
+
+
+# --- review P3-14: one registration even when two routers start at once ---------------------
+
+
+async def test_parallel_syncs_register_once(regs) -> None:
+    on = {OPTION_LLM_CONNECTOR_ENABLED: True}
+    hass = fleet(router("e1", **on), router("e2", **on))
+    await asyncio.gather(
+        *(llm_setup.async_setup_llm_connector(hass, e) for e in hass.entries),
+        llm_setup.async_apply_llm_option(hass, on=True),
+    )
+    assert (regs.calls, regs.active) == (1, 1)
+
+
+# --- review P2-4: Home Assistant stops -------------------------------------------------------
+
+
+async def test_ha_stop_writes_the_open_hour(regs) -> None:
+    from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+
+    from custom_components.openwrt_router import llm_audit
+
+    hass = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    [listen] = [
+        c
+        for c in hass.bus.async_listen.call_args_list
+        if c.args[0] == EVENT_HOMEASSISTANT_STOP
+    ]
+    with patch.object(llm_audit.LlmAudit, "flush_open") as flush:
+        listen.args[1](SimpleNamespace())
+    flush.assert_called_once_with()
+    remover = hass.bus.async_listen.return_value
+    remover.assert_not_called()
+    await llm_setup.async_apply_llm_option(hass, on=False)
+    remover.assert_called_once_with()
+
+
+# --- review P1-2: /api/mcp serving this API next to tools that switch ------------------------
+
+MCP_ON_ALL = {"all_llm_apis": True, "llm_hass_api": [], "read_only": False}
+
+
+def with_mcp(hass: Any, *data: dict[str, Any], disabled: bool = False) -> Any:
+    mcp = [
+        SimpleNamespace(
+            entry_id=f"m{i}",
+            domain="mcp_server",
+            data=d,
+            disabled_by="user" if disabled else None,
+        )
+        for i, d in enumerate(data)
+    ]
+    hass.config_entries.async_entries = MagicMock(
+        side_effect=lambda domain=None: list(
+            mcp if domain == "mcp_server" else hass.entries
+        )
+    )
+    return hass
+
+
+@pytest.mark.parametrize(
+    ("data", "exposed"),
+    [
+        (MCP_ON_ALL, True),
+        ({**MCP_ON_ALL, "read_only": True}, False),
+        (
+            {
+                "all_llm_apis": False,
+                "llm_hass_api": ["assist", "openwrt_router"],
+                "read_only": False,
+            },
+            True,
+        ),
+        (
+            {
+                "all_llm_apis": False,
+                "llm_hass_api": ["openwrt_router"],
+                "read_only": False,
+            },
+            False,
+        ),
+        (
+            {"all_llm_apis": False, "llm_hass_api": ["assist"], "read_only": False},
+            False,
+        ),
+        ({"all_llm_apis": True}, False),  # keys changed: nothing is claimed
+        ({}, False),
+    ],
+)
+def test_mcp_exposure_is_read_from_the_mcp_server_entries(data, exposed) -> None:
+    hass = with_mcp(fleet(router("e1")), data)
+    assert llm_setup.mcp_exposes_other_tools(hass) is exposed
+
+
+def test_mcp_exposure_ignores_disabled_entries_and_errors() -> None:
+    hass = with_mcp(fleet(router("e1")), MCP_ON_ALL, disabled=True)
+    assert llm_setup.mcp_exposes_other_tools(hass) is False
+    hass.config_entries.async_entries = MagicMock(side_effect=RuntimeError)
+    assert llm_setup.mcp_exposes_other_tools(hass) is False
+    hass.config_entries.async_entries = MagicMock(return_value=[SimpleNamespace()])
+    assert llm_setup.mcp_exposes_other_tools(hass) is False
+
+
+async def test_a_repair_issue_while_mcp_serves_all_apis(regs, caplog) -> None:
+    from homeassistant.helpers import issue_registry as ir
+
+    from custom_components.openwrt_router import issues
+
+    on = {OPTION_LLM_CONNECTOR_ENABLED: True}
+    hass = with_mcp(fleet(router("e1", **on), router("e2", **on)), MCP_ON_ALL)
+    with (
+        patch.object(issues, "async_raise_issue") as raise_issue,
+        patch.object(issues, "async_clear_issue") as clear_issue,
+    ):
+        for entry in hass.entries:
+            await llm_setup.async_setup_llm_connector(hass, entry)
+        raise_issue.assert_called_with(
+            hass,
+            llm_setup.ISSUE_MCP_EXPOSURE,
+            llm_setup.ISSUE_MCP_EXPOSURE,
+            ir.IssueSeverity.WARNING,
+            {},
+        )
+        warnings = [r for r in caplog.records if "all LLM APIs" in r.getMessage()]
+        assert len(warnings) == 1  # once, not per router
+        # the user switches the MCP Server to read only
+        hass.config_entries.async_entries.side_effect = lambda domain=None: (
+            [SimpleNamespace(data={**MCP_ON_ALL, "read_only": True}, disabled_by=None)]
+            if domain == "mcp_server"
+            else list(hass.entries)
+        )
+        await llm_setup.async_apply_llm_option(hass, on=True)
+        clear_issue.assert_called_with(hass, llm_setup.ISSUE_MCP_EXPOSURE)
+        raise_issue.reset_mock()
+        clear_issue.reset_mock()
+        # the connector goes off: the issue goes as well
+        hass.config_entries.async_entries.side_effect = lambda domain=None: (
+            [SimpleNamespace(data=MCP_ON_ALL, disabled_by=None)]
+            if domain == "mcp_server"
+            else list(hass.entries)
+        )
+        await llm_setup.async_apply_llm_option(hass, on=False)
+        raise_issue.assert_not_called()
+        clear_issue.assert_called_with(hass, llm_setup.ISSUE_MCP_EXPOSURE)
+
+
+async def test_a_failing_issue_registry_never_stops_the_connector(regs) -> None:
+    from custom_components.openwrt_router import issues
+
+    hass = with_mcp(
+        fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True})), MCP_ON_ALL
+    )
+    with patch.object(issues, "async_raise_issue", side_effect=RuntimeError):
+        assert await llm_setup.async_apply_llm_option(hass, on=True) is True
+    assert regs.active == 1
+
+
+@pytest.mark.parametrize(
+    "name", ["strings.json", "translations/en.json", "translations/de.json"]
+)
+def test_the_issue_is_translated(name) -> None:
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "custom_components/openwrt_router"
+    issue = json.loads((root / name).read_text(encoding="utf-8"))["issues"][
+        llm_setup.ISSUE_MCP_EXPOSURE
+    ]
+    assert issue["title"]
+    assert "/api/mcp/openwrt_router" in issue["description"]

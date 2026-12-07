@@ -190,3 +190,72 @@ async def test_audit_entries_hold_ids_and_counts_only(disks) -> None:
     )
     for needle in ("02:00:00", "192.0.2.", "hostname", "query"):
         assert needle not in stored
+
+
+# --- review P2-4 / P2-3: the open hour on stop, and a closed core -------------------------
+
+
+async def test_flush_open_writes_the_running_hour(disks) -> None:
+    hass, audit, _clock = await _world(disks)
+    audit.record("radio_plan", ADMIN_ID, size=10)
+    audit.flush_open()
+    [usage] = _events(hass, llm_audit.EVENT_USAGE_HOURLY)
+    assert usage.data["calls"] == 1
+    audit.record("radio_plan", ADMIN_ID, size=10)  # still works afterwards
+    assert audit.summary()["calls_this_hour"] == 1
+
+
+async def test_nothing_is_counted_as_written_into_a_closed_core(disks) -> None:
+    hass, audit, _clock = await _world(disks)
+    audit.record("radio_plan", ADMIN_ID, size=10)
+    core_of(hass).close()
+    audit.close()
+    summary = audit.summary()
+    assert summary["hourly_written"] == 0 and summary["audit_unavailable"] == 1
+
+
+async def test_the_last_hour_reaches_the_store_when_the_last_router_unloads(
+    disks,
+) -> None:
+    """Real order: the LLM wrapper releases the connector BEFORE the inner
+    unload closes the core, so the hourly summary is stored."""
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from homeassistant.config_entries import ConfigEntryState
+
+    import custom_components.openwrt_router as integration
+    from custom_components.openwrt_router import enterprise_core, llm_setup
+    from custom_components.openwrt_router.const import (
+        DATA_LLM_CONNECTOR,
+        OPTION_LLM_CONNECTOR_ENABLED,
+    )
+
+    hass = make_hass()
+    add_users(hass)
+    entry = FakeEntry("e1", options={OPTION_LLM_CONNECTOR_ENABLED: True})
+    entry.state = ConfigEntryState.LOADED
+    await setup_router(hass, entry, router_data())
+    hass.config_entries.async_loaded_entries = MagicMock(
+        side_effect=lambda _d=None: [
+            e for e in hass.entries if e.state is ConfigEntryState.LOADED
+        ]
+    )
+
+    async def inner_unload(h: Any, e: Any) -> bool:
+        await enterprise_core.async_unload_entry_core(h, e)  # closes the core
+        return True
+
+    with (
+        patch.object(llm_setup, "llm_capable", return_value=True),
+        patch.object(llm_setup, "_register_api", AsyncMock(return_value=lambda: None)),
+        patch.object(llm_setup, "_track_flush", return_value=lambda: None),
+        patch.object(integration, "_async_unload_entry_follow", inner_unload),
+    ):
+        assert await llm_setup.async_setup_llm_connector(hass, entry) is True
+        audit = hass.data[DATA_LLM_CONNECTOR].audit
+        audit.record("network_overview", ADMIN_ID, size=10)
+        entry.state = ConfigEntryState.UNLOAD_IN_PROGRESS  # as Home Assistant does
+        assert await integration.async_unload_entry(hass, entry) is True
+    assert audit.summary()["hourly_written"] == 1
+    stored = json.dumps([d.data for d in disks.disks.values()], default=str)
+    assert llm_audit.EVENT_USAGE_HOURLY in stored

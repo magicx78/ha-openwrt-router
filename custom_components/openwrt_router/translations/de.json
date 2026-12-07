@@ -819,6 +819,10 @@
     "follow_out_of_sync": {
       "title": "Router folgen {master} nicht",
       "description": "{count} Router haben eine Änderung des Master-Routers {master} nicht übernommen: {followers}. Den Grund je Router zeigt das Attribut follow am WLAN-Schalter des Masters (offline, not_switchable, refused_busy, failed). Ein Router, der offline war, wird nach seiner Rückkehr nachgezogen, wenn das Nachziehen an ist.\n\nDieser Hinweis verschwindet von selbst, sobald alle Folger wieder mit dem Master übereinstimmen."
+    },
+    "llm_connector_mcp_exposure": {
+      "title": "LLM-Werkzeuge neben schaltenden Werkzeugen",
+      "description": "Ein Eintrag „Model Context Protocol Server“ stellt alle LLM-Schnittstellen bereit (oder die OpenWrt-Router-Schnittstelle neben einer anderen), ohne „Nur-Lese-Zugriff“. Ein Client an /api/mcp bekommt dann die nur lesenden OpenWrt-Router-Werkzeuge neben Werkzeugen, die Geräte schalten können, und Text aus dem Netz könnte das Modell lenken. Verbinde den Client stattdessen mit /api/mcp/openwrt_router (diese Adresse liefert nur diese Werkzeuge) und stelle in den Optionen des Model Context Protocol Server entweder „Alle KI-Tools verfügbar machen“ aus und wähle dort nur die passenden Tool-Sets ohne OpenWrt Router, oder schalte „Nur-Lese-Zugriff“ ein. Kombiniere Assist und OpenWrt Router auch nicht in einem Gesprächsagenten. Der Hinweis verschwindet von selbst, sobald das behoben oder der LLM-Konnektor ausgeschaltet ist."
     }
   },
   "selector": {

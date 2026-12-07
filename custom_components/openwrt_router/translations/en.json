@@ -819,6 +819,10 @@
     "follow_out_of_sync": {
       "title": "Routers do not follow {master}",
       "description": "{count} router(s) did not take over a change of the master router {master}: {followers}. The cause is shown per router in the attribute follow of the master's Wi-Fi switch (offline, not_switchable, refused_busy, failed). An offline router is caught up when it is back, if catch-up is on.\n\nThis notice disappears by itself once every follower matches the master again."
+    },
+    "llm_connector_mcp_exposure": {
+      "title": "LLM tools next to tools that switch devices",
+      "description": "A Model Context Protocol Server entry serves all LLM APIs (or the OpenWrt Router API next to another one) without \"Read-only\". A client connected to /api/mcp then gets the read-only OpenWrt Router tools next to tools that can switch devices, and text from the network could steer the model. Connect the client to /api/mcp/openwrt_router instead (that URL serves only these tools), and in the Model Context Protocol Server options either switch off \"Expose all AI tools\" and choose only the tool sets that belong there, without OpenWrt Router, or switch on \"Read-only\". Do not combine Assist and OpenWrt Router in a conversation agent either. This notice goes away by itself when that is fixed or the LLM connector is switched off."
     }
   },
   "selector": {
