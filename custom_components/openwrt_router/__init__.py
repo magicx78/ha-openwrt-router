@@ -1231,6 +1231,51 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
 # --- end master router ---
 
 
+# --- LLM connector (v1, read only; plan 2026-12-07-llm-connector-v1) ---
+# One fleet-wide LLM API (id "openwrt_router", llm_setup.py), wired like the
+# modules above. Registered after a router setup when the fleet switch
+# ``llm_connector_enabled`` is on and Home Assistant has the LLM classes;
+# removed with the last router. Off by default. It never calls a router.
+# Errors stay here, logged by type only; a router never fails because of it.
+try:
+    from . import llm_setup as _llm_setup
+except Exception:  # noqa: BLE001 - the routers work without it
+    _llm_setup = None  # type: ignore[assignment]
+
+_async_setup_entry_follow = async_setup_entry
+_async_unload_entry_follow = async_unload_entry
+
+
+@wraps(_async_setup_entry_follow)
+async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
+    """Set up a config entry, then offer the LLM connector if it is on."""
+    ok = await _async_setup_entry_follow(hass, entry)
+    if ok is not False and _llm_setup is not None:
+        try:
+            await _llm_setup.async_setup_llm_connector(hass, entry)
+        except Exception as err:  # noqa: BLE001 - by type only; the router works on
+            _LOGGER.warning(
+                "LLM connector setup failed (%s); the router works without it",
+                type(err).__name__,
+            )
+    return ok
+
+
+@wraps(_async_unload_entry_follow)
+async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
+    """Unload a config entry; the last router removes the LLM connector."""
+    unload_ok = await _async_unload_entry_follow(hass, entry)
+    if unload_ok is not False and _llm_setup is not None:
+        try:
+            await _llm_setup.async_release_llm_connector(hass, entry.entry_id)
+        except Exception as err:  # noqa: BLE001 - by type only; the unload goes on
+            _LOGGER.warning("LLM connector release failed (%s)", type(err).__name__)
+    return unload_ok
+
+
+# --- end LLM connector ---
+
+
 # --- Managed SNMP switch (1.54.0, package 3) ---
 # The outermost wrappers: a switch entry (data["device_kind"] ==
 # "snmp_switch", const.is_switch_entry) goes to switch_setup.py and never

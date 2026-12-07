@@ -99,6 +99,7 @@ from .const import (
     OPTION_FOLLOW_FOLLOWERS,
     OPTION_FOLLOW_MASTER_ENABLED,
     OPTION_FOLLOW_NETWORKS,
+    OPTION_LLM_CONNECTOR_ENABLED,
     OPTION_SELF_HEALING_ENABLED,
     OPTION_SWITCH_FDB_ENABLED,
     OPTION_SWITCH_GATEWAY_PORT,
@@ -308,6 +309,15 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 _write_self_healing_through(self.hass, self.config_entry, heal_on)
                 await _apply_self_healing_option(self.hass, heal_on)
             # --- end Self-Healing
+            # --- LLM connector (v1, read only): ONE switch for the fleet, off
+            # by default; written through to every other router entry and
+            # applied directly (no reload, never raises).
+            if OPTION_LLM_CONNECTOR_ENABLED in user_input:
+                llm_on = new_opts.get(OPTION_LLM_CONNECTOR_ENABLED) is True
+                new_opts[OPTION_LLM_CONNECTOR_ENABLED] = llm_on
+                _write_llm_connector_through(self.hass, self.config_entry, llm_on)
+                await _apply_llm_connector_option(self.hass, llm_on)
+            # --- end LLM connector
             return self.async_create_entry(title="", data=new_opts)
 
         schema = vol.Schema(
@@ -389,6 +399,10 @@ class OpenWrtOptionsFlow(OptionsFlow):
             }
         )
         # --- end master router
+        # --- LLM connector (v1): only offered when Home Assistant has the
+        # LLM classes it needs; the form shows the fleet state.
+        schema = schema.extend(_llm_connector_option_fields(self.hass, opts))
+        # --- end LLM connector
         return self.async_show_form(step_id="init", data_schema=schema)
 
     async def async_step_follow_master(
@@ -1161,6 +1175,65 @@ def _write_self_healing_through(hass: Any, entry: Any, on: bool) -> None:
 
 
 # --- end Self-Healing
+
+
+# --- LLM connector (v1, read only; plan 2026-12-07) ---
+def _llm_connector_option_fields(hass: Any, opts: Any) -> dict[Any, Any]:
+    """The fleet-wide switch, only when the capability gate passes; its
+    default is the fleet state (off)."""
+    try:
+        from .llm_setup import llm_capable, llm_connector_enabled
+
+        if not llm_capable():
+            return {}
+        on = llm_connector_enabled(hass) is True
+    except Exception:  # noqa: BLE001 - the form never fails because of it
+        return {}
+    on = on or opts.get(OPTION_LLM_CONNECTOR_ENABLED) is True
+    return {vol.Optional(OPTION_LLM_CONNECTOR_ENABLED, default=on): bool}
+
+
+async def _apply_llm_connector_option(hass: Any, on: bool) -> None:
+    """Register or remove the LLM API now; the options are saved even when
+    ``llm_setup`` cannot be imported (the next setup applies them)."""
+    try:
+        from .llm_setup import async_apply_llm_option
+    except Exception as err:  # noqa: BLE001 - the form never fails because of it
+        _LOGGER.warning("LLM connector option not applied (%s)", type(err).__name__)
+        return
+    await async_apply_llm_option(hass, on=on)
+
+
+def _write_llm_connector_through(hass: Any, entry: Any, on: bool) -> None:
+    """Give every other router entry the same LLM connector switch value.
+
+    Switch entries are skipped. Only entries whose value differs are
+    updated, with all their other options kept. Errors are logged by type
+    only and never stop the form.
+    """
+    try:
+        entries = hass.config_entries.async_entries(DOMAIN)
+    except Exception:  # noqa: BLE001
+        return
+    if not isinstance(entries, list):
+        return
+    for other in entries:
+        if other.entry_id == entry.entry_id or is_switch_entry(other):
+            continue
+        options = dict(getattr(other, "options", None) or {})
+        if (options.get(OPTION_LLM_CONNECTOR_ENABLED) is True) == on:
+            continue
+        options[OPTION_LLM_CONNECTOR_ENABLED] = on
+        try:
+            hass.config_entries.async_update_entry(other, options=options)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning(
+                "LLM connector switch not written to another router (%s)",
+                type(err).__name__,
+            )
+
+
+# --- end LLM connector
 
 
 # --- Configuration manager options (plan 2026-11-18, section 2)

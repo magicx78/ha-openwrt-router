@@ -1,0 +1,203 @@
+"""LLM connector v1: fleet switch, capability gate and registration.
+
+ONE fleet-wide switch (``llm_connector_enabled``), off by default: on when
+at least one router entry says True and none says False (the options flow
+writes the value through to every router entry, so they agree; a router
+added later without the option changes nothing). The API id is fixed
+(``openwrt_router``, one API for the fleet, never one per entry).
+
+Registered only when the switch is on, at least one router entry is loaded
+and Home Assistant passes the capability gate (:func:`llm_capable`:
+``llm.ToolResult``, ``llm.ToolAnnotations``, ``llm.API.requires_admin`` and
+probatio, i.e. HA >= 2026.11). ``llm_api.py`` is imported only after the
+gate. Removed when the switch goes off or the last router entry unloads.
+The state lives in ``hass.data[DATA_LLM_CONNECTOR]``, so a second setup
+never registers twice. Nothing here ever raises to the caller.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any, Final
+
+from homeassistant.core import HomeAssistant, callback
+
+from .const import (
+    DATA_LLM_CONNECTOR,
+    DOMAIN,
+    OPTION_LLM_CONNECTOR_ENABLED,
+    is_switch_entry,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+# the hourly usage summary is written by this tick once its hour is over
+FLUSH_INTERVAL: Final = timedelta(minutes=5)
+_DIAGNOSTIC_COUNTERS: Final = ("calls_this_hour", "refused", "failed", "rate_limited")
+
+
+@dataclass
+class _Connector:
+    """What is registered right now (None: nothing)."""
+
+    unregister: Callable[[], None] | None = None
+    audit: Any = None
+    cancel_flush: Callable[[], None] | None = None
+
+
+def llm_capable() -> bool:
+    """True if Home Assistant has what the connector needs (>= 2026.11)."""
+    try:
+        from homeassistant.helpers import llm
+
+        if not (hasattr(llm, "ToolResult") and hasattr(llm, "ToolAnnotations")):
+            return False
+        if "requires_admin" not in getattr(llm.API, "__dataclass_fields__", {}):
+            return False
+        import probatio  # noqa: F401 - only its presence counts
+    except Exception:  # noqa: BLE001 - anything missing closes the gate
+        return False
+    return True
+
+
+def _router_entries(hass: HomeAssistant, *, loaded: bool) -> list[Any]:
+    entries = (
+        hass.config_entries.async_loaded_entries(DOMAIN)
+        if loaded
+        else hass.config_entries.async_entries(DOMAIN)
+    )
+    return [e for e in entries or [] if not is_switch_entry(e)]
+
+
+def llm_connector_enabled(hass: HomeAssistant) -> bool:
+    """The fleet switch: any router entry True and none explicitly False."""
+    values = [
+        options.get(OPTION_LLM_CONNECTOR_ENABLED)
+        for entry in _router_entries(hass, loaded=False)
+        if isinstance(options := getattr(entry, "options", None), Mapping)
+    ]
+    return True in values and False not in values
+
+
+def _state(hass: HomeAssistant) -> _Connector:
+    state = hass.data.get(DATA_LLM_CONNECTOR)
+    if not isinstance(state, _Connector):
+        state = hass.data[DATA_LLM_CONNECTOR] = _Connector()
+    return state
+
+
+async def _register_api(hass: HomeAssistant, audit: Any) -> Callable[[], None]:
+    """Import the adapter (after the gate) and register the API."""
+    from . import llm_api
+
+    return llm_api.async_register(hass, audit)
+
+
+def _track_flush(hass: HomeAssistant, audit: Any) -> Callable[[], None]:
+    """The periodic tick that writes finished hours of the usage summary."""
+    from homeassistant.helpers.event import async_track_time_interval
+
+    @callback
+    def _flush(_now: datetime) -> None:
+        audit.flush()
+
+    return async_track_time_interval(hass, _flush, FLUSH_INTERVAL)
+
+
+async def _async_sync(
+    hass: HomeAssistant, *, on: bool | None = None, leaving: str | None = None
+) -> bool:
+    """Register or remove the API so it matches the switch; never raises."""
+    try:
+        state = _state(hass)
+        wanted = llm_connector_enabled(hass) if on is None else on
+        routers = [
+            e
+            for e in _router_entries(hass, loaded=True)
+            if getattr(e, "entry_id", None) != leaving
+        ]
+        if wanted and routers and llm_capable():
+            if state.unregister is None:
+                await _async_register(hass, state)
+        elif state.unregister is not None:
+            _unregister(state)
+        return state.unregister is not None
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("LLM connector not updated (%s)", type(err).__name__)
+        return False
+
+
+async def _async_register(hass: HomeAssistant, state: _Connector) -> None:
+    from .llm_audit import LlmAudit
+
+    audit = LlmAudit(hass)
+    await audit.async_bind()
+    try:
+        unregister = await _register_api(hass, audit)
+    except Exception as err:  # noqa: BLE001 - e.g. the id is taken
+        _LOGGER.warning("LLM connector not registered (%s)", type(err).__name__)
+        audit.close()
+        return
+    state.unregister, state.audit = unregister, audit
+    try:
+        state.cancel_flush = _track_flush(hass, audit)
+    except Exception as err:  # noqa: BLE001 - summaries then wait for a call
+        _LOGGER.debug("LLM connector: no flush tick (%s)", type(err).__name__)
+    _LOGGER.info("LLM connector registered (read only, admins only)")
+
+
+def _unregister(state: _Connector) -> None:
+    for remove in (state.cancel_flush, state.unregister):
+        if remove is not None:
+            with contextlib.suppress(Exception):  # gone already
+                remove()
+    if state.audit is not None:
+        with contextlib.suppress(Exception):
+            state.audit.close()
+    state.unregister = state.audit = state.cancel_flush = None
+    _LOGGER.info("LLM connector removed")
+
+
+async def async_setup_llm_connector(hass: HomeAssistant, entry: Any) -> bool:
+    """A router entry finished its setup: register if the switch is on."""
+    return await _async_sync(hass)
+
+
+async def async_release_llm_connector(hass: HomeAssistant, entry_id: str) -> bool:
+    """A router entry unloads: remove the API with the last router."""
+    return await _async_sync(hass, leaving=entry_id)
+
+
+async def async_apply_llm_option(hass: HomeAssistant, *, on: bool) -> bool:
+    """The options flow saved the switch: apply it now (no reload)."""
+    return await _async_sync(hass, on=on)
+
+
+def diagnostics_summary(hass: HomeAssistant) -> dict[str, Any]:
+    """Flags and counters only (no user, no tool argument, no router id)."""
+    state = hass.data.get(DATA_LLM_CONNECTOR)
+    registered = isinstance(state, _Connector) and state.unregister is not None
+    counters = dict.fromkeys(_DIAGNOSTIC_COUNTERS, 0)
+    if registered and state.audit is not None:
+        summary = state.audit.summary()
+        counters.update({k: int(summary.get(k, 0)) for k in _DIAGNOSTIC_COUNTERS})
+    return {
+        "enabled": llm_connector_enabled(hass),
+        "capable": llm_capable(),
+        "registered": registered,
+        **counters,
+    }
+
+
+__all__ = [
+    "async_apply_llm_option",
+    "async_release_llm_connector",
+    "async_setup_llm_connector",
+    "diagnostics_summary",
+    "llm_capable",
+    "llm_connector_enabled",
+]

@@ -98,6 +98,17 @@ async def test_calls_are_summed_per_tool_user_and_hour(disks) -> None:
     assert len(_events(hass, llm_audit.EVENT_USAGE_HOURLY)) == 3
 
 
+async def test_the_tick_writes_a_finished_hour_without_a_new_call(disks) -> None:
+    hass, audit, clock = await _world(disks)
+    audit.record("radio_plan", ADMIN_ID, size=10)
+    audit.flush()
+    assert _events(hass, llm_audit.EVENT_USAGE_HOURLY) == []  # hour still open
+    clock.advance(3600)
+    audit.flush()
+    [usage] = _events(hass, llm_audit.EVENT_USAGE_HOURLY)
+    assert usage.data["calls"] == 1 and audit.summary()["calls_this_hour"] == 0
+
+
 async def test_refusals_and_failures_are_single_entries(disks) -> None:
     hass, audit, _clock = await _world(disks)
     audit.refused("router_detail", USER_ID, "not_authorized")

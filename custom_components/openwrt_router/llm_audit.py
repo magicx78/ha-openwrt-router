@@ -171,6 +171,11 @@ class LlmAudit:
         self.counters["failed"] += 1
         self._emit(EVENT_CALL_FAILED, tool, user_id, reason, severity="warning")
 
+    def flush(self) -> None:
+        """Write the summaries of hours that are over (the periodic tick)."""
+        if not self._closed:
+            self._flush(before=self._hour())
+
     def close(self) -> None:
         """Write every open hour, release the prefix; later calls do nothing."""
         if self._closed:

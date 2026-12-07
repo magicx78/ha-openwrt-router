@@ -1,0 +1,355 @@
+"""LLM connector v1: fleet switch, capability gate, registration (llm_setup.py).
+
+Runs under every HA version of the suite. The HA adapter itself
+(``llm_api.py``) is replaced by a recorder here (``_register_api``), so the
+life cycle is checked on HA 2026.2 as well; ``test_llm_api.py`` covers the
+adapter against the real ``homeassistant.helpers.llm`` (HA >= 2026.11).
+Also here: the options-flow switch (written through to every router entry,
+only offered when the gate passes), the diagnostics block (flags and
+counters only) and the ``__init__`` wrapper that never fails a router.
+"""
+
+from __future__ import annotations
+
+import sys
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
+
+import pytest
+from core_testkit import FakeEntry, make_hass
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import llm
+
+from custom_components.openwrt_router import config_flow, llm_setup
+from custom_components.openwrt_router.const import (
+    DATA_LLM_CONNECTOR,
+    OPTION_LLM_CONNECTOR_ENABLED,
+)
+
+LLM_API_MODULE = "custom_components.openwrt_router.llm_api"
+
+
+def router(entry_id: str, **options: Any) -> FakeEntry:
+    entry = FakeEntry(entry_id, options=options)
+    entry.state = ConfigEntryState.LOADED
+    entry.runtime_data = SimpleNamespace(coordinator=MagicMock(), api=MagicMock())
+    return entry
+
+
+def switch(entry_id: str, **options: Any) -> FakeEntry:
+    entry = router(entry_id, **options)
+    entry.data = {"device_kind": "snmp_switch", "host": "192.0.2.50"}
+    return entry
+
+
+def fleet(*entries: FakeEntry) -> Any:
+    hass = make_hass(list(entries))
+    hass.config_entries.async_entries = MagicMock(
+        side_effect=lambda _domain=None: list(hass.entries)
+    )
+    hass.config_entries.async_loaded_entries = MagicMock(
+        side_effect=lambda _domain=None: [
+            e for e in hass.entries if e.state is ConfigEntryState.LOADED
+        ]
+    )
+    return hass
+
+
+class Registrations:
+    """Stands in for llm_api: counts registrations and removals."""
+
+    def __init__(self) -> None:
+        self.active = 0
+        self.calls = 0
+        self.fail = False
+
+    async def register(self, hass: Any, audit: Any) -> Any:
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("already registered")
+        self.active += 1
+
+        def unregister() -> None:
+            self.active -= 1
+
+        return unregister
+
+
+@pytest.fixture
+def regs() -> Any:
+    recorder = Registrations()
+    with (
+        patch.object(llm_setup, "llm_capable", return_value=True),
+        patch.object(llm_setup, "_register_api", recorder.register),
+        patch.object(llm_setup, "_track_flush", return_value=lambda: None),
+    ):
+        yield recorder
+
+
+# --- the fleet switch -------------------------------------------------------------------
+
+
+def test_fleet_switch_is_off_by_default_and_strict() -> None:
+    on = {OPTION_LLM_CONNECTOR_ENABLED: True}
+    off = {OPTION_LLM_CONNECTOR_ENABLED: False}
+    assert llm_setup.llm_connector_enabled(fleet(router("e1"))) is False
+    assert llm_setup.llm_connector_enabled(fleet(router("e1", **on))) is True
+    # a new router without the option changes nothing; an explicit off wins
+    assert llm_setup.llm_connector_enabled(fleet(router("e1", **on), router("e2")))
+    assert not llm_setup.llm_connector_enabled(
+        fleet(router("e1", **on), router("e2", **off))
+    )
+    # a switch entry is no router
+    assert llm_setup.llm_connector_enabled(
+        fleet(router("e1", **on), switch("s1", **off))
+    )
+    assert not llm_setup.llm_connector_enabled(fleet(switch("s1", **on)))
+
+
+# --- the capability gate ----------------------------------------------------------------
+
+
+def test_capability_gate_matches_the_ha_version() -> None:
+    expected = (
+        hasattr(llm, "ToolResult")
+        and hasattr(llm, "ToolAnnotations")
+        and "requires_admin" in getattr(llm.API, "__dataclass_fields__", {})
+    )
+    try:
+        import probatio  # noqa: F401
+    except ImportError:
+        expected = False
+    assert llm_setup.llm_capable() is expected
+
+
+def test_capability_gate_needs_every_part(monkeypatch) -> None:
+    if not llm_setup.llm_capable():
+        pytest.skip("HA without the LLM classes: the gate is closed anyway")
+    with patch.dict(sys.modules, {"probatio": None}):
+        assert llm_setup.llm_capable() is False
+    with patch.dict(llm.API.__dataclass_fields__, {}, clear=True):
+        assert llm_setup.llm_capable() is False
+    monkeypatch.delattr(llm, "ToolAnnotations")
+    assert llm_setup.llm_capable() is False
+
+
+async def test_nothing_is_registered_without_the_capability() -> None:
+    hass = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+    sys.modules.pop(LLM_API_MODULE, None)
+    with patch.object(llm_setup, "llm_capable", return_value=False):
+        await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+        assert await llm_setup.async_apply_llm_option(hass, on=True) is False
+    assert LLM_API_MODULE not in sys.modules
+    assert llm_setup.diagnostics_summary(hass)["registered"] is False
+
+
+async def test_old_home_assistant_registers_nothing() -> None:
+    if llm_setup.llm_capable():
+        pytest.skip("HA has the LLM classes (covered by test_llm_api)")
+    hass = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+    sys.modules.pop(LLM_API_MODULE, None)
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    assert llm_setup.diagnostics_summary(hass) == {
+        "enabled": True,
+        "capable": False,
+        "registered": False,
+        "calls_this_hour": 0,
+        "refused": 0,
+        "failed": 0,
+        "rate_limited": 0,
+    }
+    assert LLM_API_MODULE not in sys.modules
+
+
+# --- registration life cycle ------------------------------------------------------------
+
+
+async def test_option_off_registers_nothing(regs) -> None:
+    hass = fleet(router("e1"), router("e2"))
+    for entry in hass.entries:
+        await llm_setup.async_setup_llm_connector(hass, entry)
+    assert regs.calls == 0
+
+
+async def test_registered_once_and_released_with_the_last_router(regs) -> None:
+    on = {OPTION_LLM_CONNECTOR_ENABLED: True}
+    hass = fleet(router("e1", **on), router("e2", **on))
+    for entry in hass.entries:
+        await llm_setup.async_setup_llm_connector(hass, entry)
+    assert (regs.calls, regs.active) == (1, 1)
+    await llm_setup.async_release_llm_connector(hass, "e1")
+    hass.entries[0].state = ConfigEntryState.NOT_LOADED
+    assert regs.active == 1  # e2 is still loaded
+    await llm_setup.async_release_llm_connector(hass, "e2")
+    assert regs.active == 0
+    assert llm_setup.diagnostics_summary(hass)["registered"] is False
+
+
+async def test_the_option_switches_without_a_reload(regs) -> None:
+    hass = fleet(router("e1"))
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    assert regs.active == 0
+    assert await llm_setup.async_apply_llm_option(hass, on=True) is True
+    assert await llm_setup.async_apply_llm_option(hass, on=True) is True
+    assert (regs.calls, regs.active) == (1, 1)
+    assert await llm_setup.async_apply_llm_option(hass, on=False) is False
+    assert regs.active == 0
+
+
+async def test_a_failing_registration_never_raises(regs) -> None:
+    regs.fail = True
+    hass = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    assert llm_setup.diagnostics_summary(hass)["registered"] is False
+    regs.fail = False
+    assert await llm_setup.async_apply_llm_option(hass, on=True) is True
+
+
+async def test_a_broken_state_never_raises(regs) -> None:
+    hass = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+    hass.data[DATA_LLM_CONNECTOR] = "garbage"
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    assert regs.active == 1
+    with patch.object(
+        llm_setup, "llm_connector_enabled", side_effect=RuntimeError("x")
+    ):
+        await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+        await llm_setup.async_release_llm_connector(hass, "e1")
+
+
+# --- diagnostics ------------------------------------------------------------------------
+
+
+async def test_diagnostics_block_has_flags_and_counters_only(regs) -> None:
+    from custom_components.openwrt_router.diagnostics import _llm_connector_summary
+
+    hass = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    block = _llm_connector_summary(hass)
+    assert block == {
+        "enabled": True,
+        "capable": True,
+        "registered": True,
+        "calls_this_hour": 0,
+        "refused": 0,
+        "failed": 0,
+        "rate_limited": 0,
+    }
+    with patch.object(llm_setup, "diagnostics_summary", side_effect=RuntimeError):
+        assert _llm_connector_summary(hass) == {"error": True}
+
+
+# --- the options-flow switch ------------------------------------------------------------
+
+
+def test_option_field_only_when_the_gate_passes() -> None:
+    hass = fleet(router("e1"))
+    with patch.object(llm_setup, "llm_capable", return_value=False):
+        assert config_flow._llm_connector_option_fields(hass, {}) == {}
+    with patch.object(llm_setup, "llm_capable", return_value=True):
+        [(key, _type)] = config_flow._llm_connector_option_fields(hass, {}).items()
+        assert str(key) == OPTION_LLM_CONNECTOR_ENABLED and key.default() is False
+        on = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+        [(key, _type)] = config_flow._llm_connector_option_fields(on, {}).items()
+        assert key.default() is True
+
+
+def test_option_is_written_through_to_every_router() -> None:
+    hass = fleet(
+        router("e1"),
+        router("e2"),
+        router("e3", **{OPTION_LLM_CONNECTOR_ENABLED: True}),
+        switch("s1"),
+    )
+    hass.config_entries.async_update_entry = MagicMock()
+    config_flow._write_llm_connector_through(hass, hass.entries[0], True)
+    updated = {
+        c.args[0].entry_id: c.kwargs["options"]
+        for c in hass.config_entries.async_update_entry.call_args_list
+    }
+    assert updated == {"e2": {OPTION_LLM_CONNECTOR_ENABLED: True}}
+    hass.config_entries.async_update_entry.reset_mock()
+    config_flow._write_llm_connector_through(hass, hass.entries[0], False)
+    # e2 has no option, which already means off; only e3 changes
+    assert [
+        c.args[0].entry_id
+        for c in hass.config_entries.async_update_entry.call_args_list
+    ] == ["e3"]
+
+
+async def test_options_flow_saves_and_applies_the_switch() -> None:
+    hass = fleet(router("e1"), router("e2"))
+    hass.config_entries.async_update_entry = MagicMock()
+    flow = config_flow.OpenWrtOptionsFlow()
+    flow.hass = hass
+    flow.context = {}
+    with (
+        patch.object(
+            config_flow.OpenWrtOptionsFlow, "config_entry", new_callable=PropertyMock
+        ) as mock_entry,
+        patch.object(
+            config_flow, "async_update_topology_panel_access", AsyncMock()
+        ),
+        patch.object(
+            llm_setup, "async_apply_llm_option", AsyncMock(return_value=True)
+        ) as apply,
+    ):
+        mock_entry.return_value = hass.entries[0]
+        result = await flow.async_step_init({OPTION_LLM_CONNECTOR_ENABLED: True})
+    assert result["data"][OPTION_LLM_CONNECTOR_ENABLED] is True
+    apply.assert_awaited_once_with(hass, on=True)
+    [call] = hass.config_entries.async_update_entry.call_args_list
+    assert call.args[0].entry_id == "e2"
+
+
+@pytest.mark.parametrize(
+    "name", ["strings.json", "translations/en.json", "translations/de.json"]
+)
+def test_option_translations_exist(name) -> None:
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "custom_components/openwrt_router"
+    init = json.loads((root / name).read_text(encoding="utf-8"))["options"]["step"][
+        "init"
+    ]
+    assert init["data"][OPTION_LLM_CONNECTOR_ENABLED]
+    text = init["data_description"][OPTION_LLM_CONNECTOR_ENABLED]
+    assert "/api/mcp/openwrt_router" in text
+
+
+# --- the __init__ wrapper ---------------------------------------------------------------
+
+
+async def test_the_entry_wrapper_never_fails_a_router() -> None:
+    import custom_components.openwrt_router as integration
+
+    hass = fleet(router("e1"))
+    entry = hass.entries[0]
+    with (
+        patch.object(
+            integration, "_async_setup_entry_follow", AsyncMock(return_value=True)
+        ),
+        patch.object(
+            integration, "_async_unload_entry_follow", AsyncMock(return_value=True)
+        ),
+        patch.object(
+            llm_setup, "async_setup_llm_connector", AsyncMock(side_effect=RuntimeError)
+        ),
+        patch.object(
+            llm_setup,
+            "async_release_llm_connector",
+            AsyncMock(side_effect=RuntimeError),
+        ),
+    ):
+        assert await integration.async_setup_entry(hass, entry) is True
+        assert await integration.async_unload_entry(hass, entry) is True
+    with (
+        patch.object(
+            integration, "_async_setup_entry_follow", AsyncMock(return_value=False)
+        ),
+        patch.object(llm_setup, "async_setup_llm_connector", AsyncMock()) as setup,
+    ):
+        assert await integration.async_setup_entry(hass, entry) is False
+        setup.assert_not_awaited()
