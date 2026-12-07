@@ -4,6 +4,70 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.5] - 2026-12-07
+
+### Fixed
+
+- **Self-Healing: Ein abgeschalteter Router-Eintrag sperrte die ganze Flotte.** War irgendein
+  Router-Eintrag in Home Assistant abgeschaltet, konnte Self-Healing für keinen Router mehr
+  einen dnsmasq-Neustart vorschlagen, weil unklar blieb, ob der abgeschaltete Router den
+  Ziel-Router als DNS nutzt.
+  - Ein Nachbar ohne Daten (Eintrag abgeschaltet, nicht geladen oder im Fehlerzustand, oder
+    geladen und seit 30 min stumm, ohne dass seine letzten Daten das Ziel als DNS nennen)
+    sperrt nicht mehr hart. Er hebt das Risiko auf „mittel“
+    (`service_neighbours_unconfirmed`); die Automatik bleibt damit gesperrt.
+  - Im Freigabe-Dialog muss der Admin jeden dieser Router einzeln beim Namen abhaken. Die
+    bestätigte Menge wird an der Freigabe gespeichert; ändert sie sich, bricht der Vorgang ab
+    (`neighbours_changed`, direkt vor dem Router-Aufruf `call_not_sent_neighbours_changed`).
+  - Weiter hart gesperrt: ein Router, der belegt dahinter hängt, ein geladener Router mit
+    kurzer Datenlücke, Übergangszustände und jede nicht lesbare Lage. **Diese Sperren greifen
+    jetzt auch direkt vor dem Router-Aufruf** (`call_not_sent_neighbour_blocks`); vorher
+    prüfte die letzte Entscheidung vor dem Aufruf sie nicht erneut.
+  - Eine zurückgestellte Uhr macht einen stummen Nachbarn nicht „frei“.
+- **Network Intelligence: APs hinter einem AP fehlten im Router-Baum oder hingen falsch am
+  Gateway.** Die LLDP-Suche lief nur ab den Gateways. Hing ein AP ohne LLDP am Gateway (etwa
+  über den Managed Switch), wurden die LLDP-Kanten unter ihm nie benutzt. Self-Healing blieb
+  für einen solchen Router bei „zu wenig Belege“ (`router_not_in_topology`).
+  - Jetzt sucht der Baum LLDP ab jedem schon eingehängten Router, im Wechsel mit der
+    Ableitung, bis sich nichts mehr ändert.
+  - Eingehängt wird nur mit Richtungsbeleg; eine beobachtete Kante verschiebt einen Router nur
+    tiefer in derselben Kette, nie seitwärts. Eine gemerkte LLDP-Kante hat 30 min Vorrang vor
+    einer gröberen Ableitung, eine einzelne LLDP-Lesepanne schiebt also keinen Router nach
+    oben.
+
+### Changed
+
+- **Self-Healing beobachtet weiter nur; Reparaturen sind in diesem Release nicht
+  freigeschaltet.** Der Auslieferungs-Riegel `heal_engine.WRITE_PATH_RELEASED` bleibt `False`
+  (`tests/test_heal_c2_release_gate.py::test_the_latch_is_off_by_default`); jede schreibende
+  Route lehnt mit 403 `write_path_not_released` ab, jeder Router bleibt bei „Beobachten“, der
+  Tab zeigt keine Bedienelemente. Die Häkchen-Liste je Nachbar-Router ist gebaut, erscheint
+  aber erst bei offenem Riegel.
+- **Neu, nur lesend:**
+  - Diagnose-Block `intelligence.topology`: je Router Platz im Baum (Rolle, Elternteil, Kante,
+    Tiefe, Zahl dahinter) und die Zahl der Router ohne Platz, ohne IDs, Namen oder Adressen.
+  - Admin-Route `GET /api/openwrt_router/enterprise/selfhealing/v1/facts` (optional
+    `?router_id=`): je Router der Platz im Baum und die abgeleiteten Self-Healing-Fakten, jeweils
+    Wert oder „unbekannt“ mit Grund. Kein Router-Aufruf, keine Adressen.
+
+### Hinweise
+
+- Bundle neu gebaut (#146), `_PANEL_VERSION` `20261206-heal-neighbours-3`. Keine neuen
+  ubus-, SSH- oder SNMP-Aufrufe; unique_ids unverändert, keine neue Entität.
+- Ein Downgrade auf 1.59.4 oder älter hält gespeicherte Freigaben mit bestätigten Nachbarn
+  für beschädigt (sichere Seite; betrifft nur Installationen mit offenem Riegel).
+- **Bekannte Grenzen** (Details in `TODO.md`, `docs/network-intelligence.md` „Limits“,
+  `docs/self-healing.md` 18.10 und 18.11):
+  - Ein Router ohne Platz im Baum zählt bei keinem Elternteil; dessen Zahl der Abhängigen ist
+    dann zu niedrig statt „unbekannt“.
+  - Ein Router ohne LLDP hinter einem AP hängt per Ableitung weiter am Gateway.
+  - Portnamen in LLDP und FDB können verschieden sein (`eth0` gegen `eth0.1`).
+  - Für abgeschaltete Einträge und nach einem HA-Neustart gibt es keine gespeicherte letzte
+    Topologie; das Häkchen fragt dann nach der DNS-Nutzung.
+- **Nicht geprüft:** an der echten Instanz bis zum Update (Router-Baum, Diagnose-Block,
+  Facts-Route, Häkchen-Liste nur mit offenem Riegel sichtbar), an echter Hardware, im echten
+  Browser.
+
 ## [1.59.4] - 2026-12-06
 
 ### Fixed
