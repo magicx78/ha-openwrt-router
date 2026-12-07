@@ -252,12 +252,17 @@ export interface RecordDetail extends ActionRow {
   playbookVersion: number | null;
 }
 
-/** A router entry Home Assistant holds no data of (disabled, not loaded): confirmed one by one before a DNS restart (docs 18.10). */
+/** Why a router is confirmed: no current data for a DNS restart (docs 18.10), or it might hang behind the target (docs 18.12). */
+export type NeighbourReason = 'dns' | 'placement';
+
+/** A router the admin confirms one by one before an approval: one list for both reasons. */
 export interface Neighbour {
   /** "n" and 16 hex digits (never an entry id, an address or a name). */
   token: string;
   /** A name to show; null: none. */
   name: string | null;
+  /** Why it is confirmed (sorted, at least one). */
+  reasons: NeighbourReason[];
 }
 
 export interface Detail {

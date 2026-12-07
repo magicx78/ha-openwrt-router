@@ -73,6 +73,7 @@ from custom_components.openwrt_router import heal_model as hm
 from custom_components.openwrt_router import heal_policy as hp
 from custom_components.openwrt_router import heal_preflight as hpf
 from custom_components.openwrt_router import heal_views as hv
+from custom_components.openwrt_router.net_rules import Topology, Uplink
 
 # fixtures used here
 __all__ = [
@@ -577,6 +578,29 @@ def test_the_count_is_validated(bad: Any) -> None:
 NEIGHBOUR = "e-neighbour"
 
 
+def _tree(flow: Flow) -> None:
+    """The tree of Network Intelligence as the flow's engine reads it: the
+    router and every neighbour Home Assistant holds data of hang observed
+    on a gateway outside Home Assistant; a neighbour without data has no
+    place, so it might hang behind the router (docs 18.12) and is to be
+    confirmed for that too - with the same token, one list."""
+    hass = flow.engine.hass
+
+    def placement(own: str) -> tuple[str, ...] | None:
+        placed = [
+            e.entry_id
+            for e in hass.entries
+            if e.entry_id != own and not he.is_unconfirmed_neighbour(e)
+        ]
+        topo = Topology(
+            uplinks={r: Uplink("gw", observed=True) for r in (own, *placed)},
+            gateways=frozenset({"gw"}),
+        )
+        return hpf.placement_tokens(topo, own, he.neighbour_entry_ids(hass, own))
+
+    flow.engine._placement_tokens = placement
+
+
 def _neighbour(
     flow: Flow,
     *,
@@ -590,8 +614,10 @@ def _neighbour(
     entry.disabled_by = "user"
     flow.engine.hass.entries.append(entry)
     token = hpf.neighbour_token(entry_id)
-    listed = flow.source.over.get("dns_neighbours_unconfirmed", ())
-    flow.source.over["dns_neighbours_unconfirmed"] = tuple(sorted({*listed, token}))
+    for fact in ("dns_neighbours_unconfirmed", "dependants_unconfirmed"):
+        listed = flow.source.over.get(fact, ())
+        flow.source.over[fact] = tuple(sorted({*listed, token}))
+    _tree(flow)
     return token
 
 
@@ -861,14 +887,27 @@ async def test_a_neighbour_that_blocks_at_the_gate_stops_the_call(
 
 
 def test_only_an_observed_dns_restart_asks_for_neighbours() -> None:
+    """The neighbours without data are asked for an observed DNS restart
+    only; the routers that might hang behind (docs 18.12) for every action
+    that needs the count of routers behind; any other action asks none."""
     engine: Any = he.HealEngine.__new__(he.HealEngine)
-    record: Any = type(
-        "R", (), {"action_type": "service.restart", "params": {"service": "odhcpd"}}
-    )()
-    assert he.HealEngine.neighbours_to_confirm(engine, record) == frozenset()
-    record.action_type = "router.reboot"
-    record.params = {}
-    assert he.HealEngine.neighbours_to_confirm(engine, record) == frozenset()
+
+    def rec(action_type: str, **params: str) -> Any:
+        return type("R", (), {"action_type": action_type, "params": params})()
+
+    dnsmasq, odhcpd = (
+        rec("service.restart", service="dnsmasq"),
+        rec("service.restart", service="odhcpd"),
+    )
+    assert he._asks_neighbours(dnsmasq)
+    assert not he._asks_neighbours(odhcpd)
+    for record in (dnsmasq, odhcpd, rec("router.reboot")):
+        assert he._asks_placement(record)
+    radio = rec("wifi.radio_restart", radio="radio0")
+    assert not he._asks_neighbours(radio) and not he._asks_placement(radio)
+    assert he.HealEngine.neighbours_to_confirm(engine, radio) == frozenset()
+    # asked, but nothing readable (no hass): unknown, never "none"
+    assert he.HealEngine.neighbours_to_confirm(engine, odhcpd) is None
 
 
 # ---------------------------------------------------------------------------
@@ -881,7 +920,9 @@ async def test_the_action_view_names_the_neighbours(http: Http) -> None:
     record = await _waiting(http)
     status, body = await http.get(f"{hv.BASE_URL}/actions/{record.action_id}")
     assert status == 200
-    assert body["neighbours_to_confirm"] == [{"token": token, "name": "Laden-AP"}]
+    assert body["neighbours_to_confirm"] == [
+        {"token": token, "name": "Laden-AP", "reasons": ["dns", "placement"]}
+    ]
 
 
 @pytest.mark.parametrize("title", ["192.0.2.70", "ap7.lan", "Router e-neighbour"])
@@ -889,7 +930,9 @@ async def test_an_address_like_name_is_left_out(http: Http, title: str) -> None:
     token = _neighbour(http.flow, title=title)
     record = await _waiting(http)
     _status, body = await http.get(f"{hv.BASE_URL}/actions/{record.action_id}")
-    assert body["neighbours_to_confirm"] == [{"token": token, "name": None}]
+    assert body["neighbours_to_confirm"] == [
+        {"token": token, "name": None, "reasons": ["dns", "placement"]}
+    ]
 
 
 async def test_the_device_name_is_the_neighbour_name(http: Http) -> None:
@@ -901,7 +944,10 @@ async def test_the_device_name_is_the_neighbour_name(http: Http) -> None:
     for device, name in (
         (SimpleNamespace(name_by_user="Laden", name="aP6"), "Laden"),
         (SimpleNamespace(name_by_user=None, name="aP6"), "aP6"),
-        (SimpleNamespace(name_by_user="192.0.2.70", name="ap6.example"), "Router-Titel"),
+        (
+            SimpleNamespace(name_by_user="192.0.2.70", name="ap6.example"),
+            "Router-Titel",
+        ),
         (None, "Router-Titel"),
     ):
         with patch.object(
@@ -910,7 +956,9 @@ async def test_the_device_name_is_the_neighbour_name(http: Http) -> None:
             lambda _reg, eid, d=device: d if eid == NEIGHBOUR else None,
         ):
             _status, body = await http.get(path)
-        assert body["neighbours_to_confirm"] == [{"token": token, "name": name}]
+        assert body["neighbours_to_confirm"] == [
+            {"token": token, "name": name, "reasons": ["dns", "placement"]}
+        ]
 
 
 async def test_equal_neighbour_names_get_their_short_code(http: Http) -> None:

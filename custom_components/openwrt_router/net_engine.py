@@ -735,7 +735,12 @@ class NetIntelligence:
         try:
             entry = getattr(coordinator, "config_entry", None)
             entry_data = getattr(entry, "data", None)
-            host = entry_data.get(CONF_HOST) if isinstance(entry_data, dict) else None
+            # a config entry's data is a read-only MappingProxyType, not a
+            # dict: in 1.59.5 and earlier the address never reached NI (only the
+            # gateway had a place in the tree)
+            host = (
+                entry_data.get(CONF_HOST) if isinstance(entry_data, Mapping) else None
+            )
             interval = getattr(coordinator, "update_interval", None)
             self.ingest(
                 entry_id,

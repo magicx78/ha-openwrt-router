@@ -55,13 +55,37 @@ def _fact(fact: hpf.Fact) -> dict[str, Any]:
     return _shown(fact.value, fact.reason)
 
 
-def router_facts(hass: HomeAssistant, router_id: str) -> dict[str, Any]:
-    """The facts of ``router_id`` for a dnsmasq restart (memory only)."""
+def _lower_bound(
+    fact: hpf.Fact, token_names: Mapping[str, str | None]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """``dependants_sure`` (True: a sure count, False: a lower bound) and
+    ``dependants_unconfirmed`` (the routers that make it a lower bound, by
+    name; docs 18.12), each as a value or unknown with its reason."""
+    tokens = fact.value
+    if not isinstance(tokens, tuple):
+        return _shown(None, fact.reason), _shown(None, fact.reason)
+    return (
+        _shown(not tokens, None),
+        _shown([{"token": t, "name": token_names.get(t)} for t in tokens], None),
+    )
+
+
+def router_facts(
+    hass: HomeAssistant,
+    router_id: str,
+    token_names: Mapping[str, str | None] | None = None,
+) -> dict[str, Any]:
+    """The facts of ``router_id`` for a dnsmasq restart (memory only);
+    ``token_names``: the display name of each router token (never an
+    address)."""
     try:
         pf = hpf.collect_preflight_facts(hass, router_id)
     except hpf.PreflightError:
         return {"error": "facts_unavailable"}
     out = {name: _fact(getattr(pf, name)) for name in FACT_NAMES}
+    out["dependants_sure"], out["dependants_unconfirmed"] = _lower_bound(
+        pf.dependants_unconfirmed, token_names or {}
+    )
     params = {"service": PREVIEW_SERVICE}
     try:
         risk = hpf.risk_context_for(pf, PREVIEW_ACTION, params)
@@ -140,6 +164,7 @@ def facts_preview(
     engine: HealEngine,
     router_ids: Iterable[str],
     names: Mapping[str, str | None],
+    token_names: Mapping[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """The route's body (without version and time)."""
     from .net_engine import async_get_engine  # looked up at call time
@@ -157,7 +182,7 @@ def facts_preview(
                 "router_id": rid,
                 "name": names.get(rid),
                 "topology": topology,
-                **router_facts(hass, rid),
+                **router_facts(hass, rid, token_names),
             }
         )
     return {

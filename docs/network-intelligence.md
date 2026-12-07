@@ -133,7 +133,10 @@ last data of the loaded routers:
 1. **Observed (LLDP).** An LLDP neighbour belongs to another router when its chassis ID or
    management IP is one of that router's identities (own MACs and the address Home
    Assistant uses). A record with only a chassis MAC that no router claims identifies
-   nobody. A breadth-first walk from the gateways gives every reached router its parent.
+   nobody. The address comes from the config entry's data (a read-only mapping); in 1.59.5
+   and earlier it never reached Network Intelligence, so with empty board MACs (common on
+   OpenWrt) only the gateway had a place in the tree. A breadth-first walk from the gateways
+   gives every reached router its parent.
 2. **Inferred (ARP + bridge FDB).** A router whose trunk map shows another router's address on
    a port that is not its own way to the gateway is a candidate parent; the nearest
    candidate wins (exactly one, else no edge).
@@ -204,9 +207,14 @@ that moves this way (*C*) changes its uplink once; the Time Machine records one
   invisible to the walk: in gateway - A - X - B with X placed below A by inference and A
   seeing B through X, B hangs on A, one level too high, and X counts no dependant. A Linux
   bridge does not forward LLDP by default; not checked on hardware (see TODO.md).
-- A router without a place counts as a dependant of no router. For its real parent and every
-  router above, `behind` (and Self-Healing's `dependants`) is then **too low, not unknown**.
-  Only the router without a place itself has unknown dependants.
+- A router without a place counts as a dependant of no router, and a router that hangs only
+  inferred may really hang deeper (one level too high, as the FRITZ!Repeater of the real
+  fleet). `behind` is then too low. `Topology.unsure_of(target, fleet)` names every router of
+  the fleet that might hang behind `target` although the tree does not put it there: one
+  without a place, another gateway than the root of `target`'s chain, or one whose way up to
+  that root (or to an observed ancestor of `target`) has an inferred edge. Self-Healing reads `dependants` as a **lower bound** while that list
+  is not empty and asks the admin to confirm each such router by name (docs/self-healing.md
+  18.12). Only the router without a place itself has unknown dependants.
 - Inference needs the other router's address in the ARP table next to the FDB entry; a
   router whose MAC is in the FDB but not in ARP is not placed by inference (no lookup by the
   router's own MACs yet).

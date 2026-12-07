@@ -4559,10 +4559,10 @@ bei der Freigabe einzeln bestätigen müsste (18.10).
   kann deshalb von der Vorabprüfung der Engine zu einem echten Vorfall abweichen; maßgeblich
   bleibt die Engine.
 - Ein Router ohne Platz im Baum (`routers_without_place`) zählt bei keinem Elternteil als
-  Abhängiger. `dependants` seines echten Elternteils und aller Router darüber ist dann **zu
-  niedrig, nicht unbekannt** (bekannte Grenze, siehe
-  [network-intelligence.md](network-intelligence.md#how-the-router-tree-is-built)). Unbekannt
-  sind nur die Abhängigen des Routers ohne Platz selbst.
+  Abhängiger. `dependants` seines echten Elternteils und aller Router darüber wäre dann zu
+  niedrig. Seit 18.12 gilt die Zahl in diesem Fall nur als **Mindestwert**: Ein solcher Router
+  muss vor der Freigabe beim Namen bestätigt werden. Unbekannt sind nur die Abhängigen des
+  Routers ohne Platz selbst.
 
 **Diagnose-Download** jedes Routers: Block `intelligence.topology` (ohne Kennungen, siehe
 [network-intelligence.md](network-intelligence.md#privacy)): je Router `index`,
@@ -4574,3 +4574,43 @@ bei der Freigabe einzeln bestätigen müsste (18.10).
 Gateways): Baum, Diagnose-Block, Route (Admin, Nicht-Admin, keine Adresse, kein Router-Aufruf)
 und der Weg eines APs hinter einer abgeleiteten Kante bis `requires_approval` und einer
 Vorabprüfung, die nur noch die fehlende Freigabe sperrt.
+
+**Nachtrag (Fix nach 1.59.5):** Am echten Netz stand mit 1.59.5 nur das Gateway im Baum. Ursache: der
+Listener von Network Intelligence las die Router-Adresse nur aus einem `dict`, die Daten eines
+Config-Eintrags sind aber ein `MappingProxyType`; ohne Adresse nennt weder eine Trunk-Map noch
+eine LLDP-Management-IP einen Router (die Board-MACs sind leer). Geprüft mit
+`tests/test_ni_topology_real_net.py` und dem Modell `tests/fleet_real_net_case.py` (aus den
+gelesenen Rohdaten der Flotte, Werte erfunden): Weg über den echten Listener, Baum, `ap3`
+bis `requires_approval` und die facts-Route.
+
+### 18.12 Zahl der Router dahinter: gesichert oder Mindestwert
+
+**Problem.** `dependants` zählt die Router, die der Baum von Network Intelligence hinter dem
+Ziel einhängt. Ein Router ohne Platz im Baum oder ein Router, der nur abgeleitet (ARP + FDB,
+nicht per LLDP beobachtet) eingehängt ist, kann in Wirklichkeit tiefer hängen, also auch
+hinter dem Ziel. Am echten Netz trifft das ap4 und ap5 (nur abgeleitet) und ap6 (Mesh, ohne
+Platz). Ohne Regel wäre die Zahl zu niedrig gewesen, ohne dass es jemand merkt.
+
+**Regel (Entscheidung des Masters nach 1.59.5).**
+
+| Teil | Regel |
+|---|---|
+| Gesichert | Jeder andere Router der Flotte (alle Router-Einträge außer Switch-Einträgen und ignorierten Erkennungen, `heal_engine.neighbour_entry_ids`) steht entweder im Teilbaum des Ziels (zählt mit) oder hängt nachweislich außerhalb: sein ganzer Weg nach oben bis zum Gateway an der Wurzel des Ziels oder bis zu einem beobachteten Vorfahren des Ziels besteht aus beobachteten Kanten, oder er ist selbst dieses Gateway bzw. so ein Vorfahr (`net_rules.Topology.unsure_of`). Jedes andere Gateway gilt als unsicher: Ein Gateway bekommt nie einen Elternteil, ein kaskadierter Router mit einmal gesehenem WAN könnte also hinter dem Ziel hängen |
+| Mindestwert | Jeder andere Router ohne Platz oder mit einer abgeleiteten Kante auf seinem Weg nach oben könnte hinter dem Ziel hängen. Dann ist `dependants` nur ein Mindestwert |
+| Fakt | `PreflightFacts.dependants_unconfirmed`: die sortierten Kennungen dieser Router (`neighbour_token`, wie in 18.10). Unbekannt (`placement_unknown`), wenn die Eintragsliste nicht lesbar ist oder der Router selbst keinen Platz hat. Der Fingerabdruck nimmt eine nicht leere oder unbekannte Menge auf, eine leere bleibt draußen (ältere Fingerabdrücke bleiben gleich) |
+| Kontext | `RiskContext.dependants_unconfirmed` = Anzahl. Ist die Menge unbekannt, ist auch `dependants` unbekannt (`context_missing`, Risiko HIGH). Ein Mindestwert 0 gilt nie als „trägt keinen Router“ (`target_carries_dependants`, Funk- und Schnittstellenprüfung) |
+| Richtlinie | Bei jeder Aktion, die `dependants` braucht, hebt `dependants_unconfirmed` > 0 das Risiko auf mindestens MEDIUM, Grund `dependants_lower_bound`. Keine Automatik |
+| Freigabe | Eine gemeinsame Liste „Router, deren Lage oder Zustand ich bestätige“ (`heal_engine.routers_to_confirm`): die Router aus 18.10 (Grund `dns`, nur beim Neustart eines beobachteten DNS-Dienstes) und die Router dieser Regel (Grund `placement`, bei jeder Aktion mit `dependants`). Ein Router mit beiden Gründen steht einmal da. Dieselbe Mechanik wie 18.10: Die Freigabe braucht genau diese Menge (`neighbours_not_acknowledged`), die Menge wird mit der Freigabe gespeichert, die letzte Vorabprüfung und das Gate direkt vor dem Aufruf vergleichen sie neu (`neighbours_changed`). Nicht lesbar: keine Freigabe (`neighbours_unknown`) und kein Aufruf |
+| Ohne andere Router | Gibt es keinen anderen Router-Eintrag, ist nichts zu bestätigen (auch ohne Network Intelligence); die Zahl selbst braucht trotzdem den Baum |
+| Sichtbar | Aktionsansicht: `neighbours_to_confirm` je Router mit `reasons` (`dns`, `placement`). Das Häkchen heißt „Router „X“ hängt nicht hinter diesem Router.“. Route `facts`: `dependants` (Zahl), `dependants_sure` (`true` gesichert, `false` Mindestwert) und `dependants_unconfirmed` (Kennung und Name je Router). Plan/Begründung: `impact.dependants_unconfirmed` und der Grund `dependants_lower_bound` |
+| Bleibt | Ein beobachteter oder abgeleiteter Beleg „hängt hinter dem Ziel“ zählt wie bisher mit und sperrt nach den bestehenden Regeln |
+
+**Am echten Netz (Modell `tests/fleet_real_net_case.py`).** Bei ap3 sind ap2 (beobachteter
+Vorfahr), das Gateway und ap7 (beobachtet unter ap2) gesichert. Abzuhaken sind ap4, ap5 und ap6.
+Bei ap2 sind es ebenfalls ap4, ap5 und ap6 (ap2 hängt selbst nur abgeleitet am Gateway), beim
+Gateway nur ap6.
+
+**Geprüft:** `tests/test_ni_topology_real_net.py` (Regel am Modell, ap3 bis
+`requires_approval` mit Grund `dependants_lower_bound`, Häkchen ap4/ap5/ap6, Bindung und Gate,
+facts-Route), `tests/test_heal_disabled_neighbour.py` (gemeinsame Liste mit 18.10),
+`shNeighbours.test.mjs` (Gründe, Häkchentext).

@@ -30,12 +30,12 @@ import wifiCSS from '../wifi/wifi.css?inline';
 import shCSS from './selfhealing.css?inline';
 import {
   ACK_HINT, ACK_LABEL, ALL_STATES, CANDIDATE_LABEL, CANDIDATE_NOTE, DEFAULT_LIST_FILTERS, EMPTY_TEXT, EMPTY_TITLE,
-  HOLD_OUTCOME_NOTE, LOADING_TEXT, MANUAL_TITLE, MASKED_TEXT, MODE_NOTE, NEIGHBOURS_HINT, NEIGHBOURS_TITLE, NEIGHBOURS_UNKNOWN_TEXT,
+  HOLD_OUTCOME_NOTE, LOADING_TEXT, MANUAL_TITLE, MASKED_TEXT, MODE_NOTE, NEIGHBOURS_HINT, NEIGHBOURS_UNKNOWN_TEXT, PLACEMENT_HINT,
   NO_CANDIDATE_TEXT, NO_ROLLBACK_TEXT,
   NO_SESSION_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS, RELEASED_TEXT,
   RELEASED_TITLE, ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
   backupText, checkIdText, checkStatusView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
-  neighbourAckText, routerName, verificationView, whatHappensText,
+  neighbourAckText, neighboursTitle, routerName, verificationView, whatHappensText,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
   isEmptyList, isoUtc, listNotes, modeText, modeWhy, needsModeNote, outcomeView, permissionText, playbookText,
@@ -1348,7 +1348,7 @@ export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; de
   );
 }
 
-/** One box per router without data in Home Assistant (docs 18.10); an unreadable list: a note, no approval. */
+/** One box per router to confirm (docs 18.10: no data in Home Assistant; 18.12: might hang behind); an unreadable list: a note, no approval. */
 function NeighbourBoxes({ list, controls }: { list: readonly Neighbour[] | null; controls: Controls }) {
   if (list === null) {
     return (
@@ -1361,7 +1361,7 @@ function NeighbourBoxes({ list, controls }: { list: readonly Neighbour[] | null;
   const acked = ackedNeighbours(controls.flow, list);
   return (
     <fieldset className="sh-neighbours" data-neighbours={list.length}>
-      <legend className="sh-neighbours__title">{NEIGHBOURS_TITLE}</legend>
+      <legend className="sh-neighbours__title">{neighboursTitle(list)}</legend>
       {list.map(n => (
         <label key={n.token} className="sh-ack">
           <input type="checkbox" checked={acked.includes(n.token)} disabled={controls.flow.busy}
@@ -1369,7 +1369,8 @@ function NeighbourBoxes({ list, controls }: { list: readonly Neighbour[] | null;
           <span>{neighbourAckText(n)}</span>
         </label>
       ))}
-      <p className="sh-p sh-muted">{NEIGHBOURS_HINT}</p>
+      {list.some(n => n.reasons.includes('dns')) && <p className="sh-p sh-muted">{NEIGHBOURS_HINT}</p>}
+      {list.some(n => n.reasons.includes('placement')) && <p className="sh-p sh-muted" data-placement="">{PLACEMENT_HINT}</p>}
     </fieldset>
   );
 }

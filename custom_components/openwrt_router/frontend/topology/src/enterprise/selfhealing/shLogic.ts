@@ -21,7 +21,7 @@ import {
 } from './shTexts.ts';
 import type {
   ActionList, ActionRow, BreakerKey, Candidate, Cause, Change, Check, Contribution, Counts, Decision, Detail, Escalation,
-  EscalationItem, Explanation, Facts, Factor, Flags, Gate, HistoryEntry, Hold, Impact, Neighbour, Opt, Overview, Plan, PlanCheck,
+  EscalationItem, Explanation, Facts, Factor, Flags, Gate, HistoryEntry, Hold, Impact, Neighbour, NeighbourReason, Opt, Overview, Plan, PlanCheck,
   PlanPreflight, Policy, RecordDetail, Risk, RouterRow, RouterSetting, Rule, Settings,
 } from './shTypes';
 
@@ -598,9 +598,26 @@ export function parseNeighbours(v: unknown): Neighbour[] | null {
     if (!n || typeof n.token !== 'string' || !NEIGHBOUR_TOKEN_RE.test(n.token)) return null;
     if (!Object.prototype.hasOwnProperty.call(n, 'name') || (n.name !== null && typeof n.name !== 'string')) return null;
     if (out.some(o => o.token === n.token)) return null;
-    out.push({ token: n.token, name: nameOf(n.name) });
+    const reasons = neighbourReasons(n);
+    if (reasons === null) return null;
+    out.push({ token: n.token, name: nameOf(n.name), reasons });
   }
   return out;
+}
+
+const NEIGHBOUR_REASONS: readonly NeighbourReason[] = ['dns', 'placement'];
+
+/** `reasons` of one entry (docs 18.12): known codes, each once, sorted; missing (a server before 18.12): DNS only; anything else: null. */
+function neighbourReasons(n: Record<string, unknown>): NeighbourReason[] | null {
+  if (!Object.prototype.hasOwnProperty.call(n, 'reasons')) return ['dns'];
+  const v = n.reasons;
+  if (!Array.isArray(v) || v.length === 0) return null;
+  const out: NeighbourReason[] = [];
+  for (const r of v) {
+    if (!NEIGHBOUR_REASONS.includes(r as NeighbourReason) || out.includes(r as NeighbourReason)) return null;
+    out.push(r as NeighbourReason);
+  }
+  return NEIGHBOUR_REASONS.filter(r => out.includes(r));
 }
 
 function parseGate(v: unknown): Gate | null {
@@ -930,16 +947,33 @@ export const ACK_LABEL = 'Die gespeicherte Konfiguration ist die laufende';
 export const ACK_HINT =
   'Ein Neustart lädt die gespeicherte Konfiguration. Wurde am Router etwas geändert und nicht gespeichert, geht es verloren – deshalb diese Bestätigung.';
 
-/** The text of one router box in the approval dialog (docs 18.10). */
+/** The text of one router box in the approval dialog (docs 18.10, 18.12): one sentence per reason. */
 export function neighbourAckText(n: Neighbour): string {
   const who = n.name !== null ? `Router „${n.name}“` : `Ein Router ohne anzeigbaren Namen (Kennung ${n.token.slice(0, 6)}…)`;
-  return `${who} ist abgeschaltet oder nutzt die Adresse dieses Routers weder selbst als DNS noch verteilt er sie an seine Geräte.`;
+  const reasons = n.reasons ?? ['dns'];
+  const parts: string[] = [];
+  if (reasons.includes('placement')) parts.push('hängt nicht hinter diesem Router');
+  if (reasons.includes('dns')) {
+    parts.push('ist abgeschaltet oder nutzt die Adresse dieses Routers weder selbst als DNS noch verteilt er sie an seine Geräte');
+  }
+  return `${who} ${parts.join(', und er ')}.`;
+}
+/** The legend over the boxes: by the reasons in the list. */
+export function neighboursTitle(list: readonly Neighbour[]): string {
+  const dns = list.some(n => (n.reasons ?? ['dns']).includes('dns'));
+  const placement = list.some(n => (n.reasons ?? []).includes('placement'));
+  if (dns && placement) return NEIGHBOURS_BOTH_TITLE;
+  return placement ? PLACEMENT_TITLE : NEIGHBOURS_TITLE;
 }
 export const NEIGHBOURS_TITLE = 'Router ohne aktuelle Daten in Home Assistant – bitte jeden einzeln bestätigen:';
+export const PLACEMENT_TITLE = 'Router, die auch hinter diesem Router hängen könnten – bitte jeden einzeln bestätigen:';
+export const NEIGHBOURS_BOTH_TITLE = 'Router, deren Lage oder Zustand du vor der Freigabe bestätigst – bitte jeden einzeln:';
+export const PLACEMENT_HINT =
+  'Die Zahl der Router hinter diesem Router ist nur ein Mindestwert: Diese Router haben keinen Platz im Router-Baum oder hängen nur abgeleitet (nicht beobachtet) darin. Hängt einer doch dahinter, verliert er während der Aktion seine Verbindung.';
 export const NEIGHBOURS_HINT =
   'Home Assistant kennt von diesen Routern gerade nichts Aktuelles (abgeschaltet, nicht geladen oder seit mindestens 30 Minuten nicht erreichbar; dann zeigten ihre letzten Daten keine Nutzung). Nutzt einer davon das DNS dieses Routers, wäre er während des Neustarts ohne Namensauflösung.';
 export const NEIGHBOURS_UNKNOWN_TEXT =
-  'Welche Router abgeschaltet sind, ist gerade nicht lesbar. Freigeben ist erst möglich, wenn die Liste wieder lesbar ist: bitte den Dialog schließen und neu laden.';
+  'Welche Router zu bestätigen sind, ist gerade nicht lesbar. Freigeben ist erst möglich, wenn die Liste wieder lesbar ist: bitte den Dialog schließen und neu laden.';
 
 export const MANUAL_TITLE = 'Wiederherstellung von Hand nötig';
 export function manualText(n: number): string {
