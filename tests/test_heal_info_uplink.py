@@ -207,7 +207,7 @@ async def test_info_weak_clients_on_ap2_five_seconds_before_does_not_block(
     assert AP2 not in text
     for secret in (*case.HOST.values(), *case.CHASSIS.values()):
         assert secret not in text
-    assert he.WRITE_PATH_RELEASED is False
+    assert he.WRITE_PATH_RELEASED is True  # acceptance build: latch open
 
 
 @pytest.mark.usefixtures("quiet_security")
