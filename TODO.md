@@ -6,6 +6,12 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.8 (Self-Healing Info-Vorfälle am Uplink #154)
+
+- [ ] **Nach dem Update auf 1.59.8 an der echten Instanz prüfen:** facts-Route für ap3:
+  offene Info-Vorfälle an Gateway/ap2 stehen unter `uplink_incidents_ignored`; Riegel zu;
+  Tab zeigt bei gesperrter Vorabprüfung den roten Hinweis (nur bei offenem Riegel sichtbar).
+
 ### Offen aus 1.59.7 (ap5/ap6 im NI-Baum #152)
 
 - [ ] **Nach dem Update auf 1.59.7 an der echten Instanz prüfen:** Route `selfhealing/v1/facts`:
