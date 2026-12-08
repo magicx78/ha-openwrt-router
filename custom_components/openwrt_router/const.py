@@ -554,6 +554,14 @@ LLDP_STATUS_ERROR = "error"  # unexpected exception (only real failures)
 # the config entry (both in seconds).
 LLDP_REFRESH_INTERVAL = 600.0
 LLDP_UNAVAILABLE_RETRY_INTERVAL = 1800.0
+# 802.11s mesh peers (``iwinfo assoclist`` of a mesh interface) are read only
+# on routers with a mesh interface, and like LLDP at most this often
+# (seconds): a mesh link changes when someone re-plans the mesh.
+MESH_PEERS_REFRESH_INTERVAL = 600.0
+# Modes of a mesh interface in the STA details (iwinfo and UCI spelling).
+MESH_IFACE_MODES = frozenset({"mesh", "mesh point", "mesh_point"})
+# The kernel name OpenWrt gives a mesh interface without an ``ifname`` option.
+MESH_DEVICE_NAME_RE = r"^phy\d+-mesh\d+$"
 
 # Data that only the SSH fallback can supply on some routers (disk and tmpfs
 # usage when ``system info`` has no ``root``/``tmp`` fields, OpenWrt < 21.02)

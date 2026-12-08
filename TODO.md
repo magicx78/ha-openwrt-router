@@ -6,9 +6,42 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.8 (Self-Healing Info-Vorfälle am Uplink #154)
+
+- [ ] **Nach dem Update auf 1.59.8 an der echten Instanz prüfen:** facts-Route für ap3:
+  offene Info-Vorfälle an Gateway/ap2 stehen unter `uplink_incidents_ignored`; Riegel zu;
+  Tab zeigt bei gesperrter Vorabprüfung den roten Hinweis (nur bei offenem Riegel sichtbar).
+
+### Offen aus 1.59.7 (ap5/ap6 im NI-Baum #152)
+
+- [ ] **Nach dem Update auf 1.59.7 an der echten Instanz prüfen:** Route `selfhealing/v1/facts`:
+  `routers_without_place` = 0; ap5 unter ap2 mit beobachteter Kante; ap6 unter ap4 mit
+  Mesh-Kante (`link` = `mesh`); Häkchen-Liste bei ap3 ohne ap5. Log ohne Fehler der neuen
+  Mesh-Abfrage, Self-Healing weiter „Beobachten“.
+
+### Offen aus dem Fix „Info-Vorfälle am Uplink“ (Self-Healing, PR #154)
+
+- [ ] **Sicherheitsfunde zu einem einzelnen Client nur am Router des Clients zählen.**
+  Heute zählt ein offener Fund ohne `router_id` (z. B. `trust_suspicious`, `wifi_multi_ap_auth`:
+  der Client wandert, deshalb kein Router) für jeden Router (`heal_preflight._security_fact`)
+  und hebt dort über `open_security_finding` das Risiko auf HIGH (`heal_policy`). Im
+  Abnahmelauf sperrten zwei warning-Funde zu EINEM Client die Reparatur an ap3. Vorschlag:
+  echte Flottenfunde (Verwaltung, ACL, Konfiguration) weiter flottenweit; Client-Funde nur am
+  Router, an dem der Client gerade hängt (oder nur anzeigen); unbekannte Fundarten weiter
+  flottenweit (fail-closed). Vorab- und Richtlinienseite gemeinsam ändern, mit Test je Fundart.
+  Info-Funde zählen schon heute nicht (`finding_vetoes`).
+- [ ] **Stiller Klick auf „Freigeben und ausführen“ nachstellen.** Im Lauf vom 2026-12-07 war
+  der Eintrag 2,4 s nach „Vorabprüfung starten“ schon `cancelled`/`preflight_blocked`; der
+  Nutzer konnte danach noch „Freigeben und ausführen“ drücken, beim Server kam laut Audit
+  nichts an, eine Rückmeldung gab es nicht. Der Code gibt das Freigeben nur bei
+  `waiting_approval` frei und sperrt den Dialog bei Änderung (`shFlow.ticketMatches`); wie der
+  Klick möglich war, folgt daraus nicht. Mit dem neuen Nachladen (alle 2 s während
+  `preflight`) und dem Hinweis bei `preflight_blocked` im Browser nachstellen; falls der Knopf
+  noch erreichbar ist: Ursache finden und einen Test im Tab ergänzen.
+
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
 
-- [ ] **Nach dem Update auf 1.59.6 an der echten Instanz prüfen:** Route
+- [x] **Nach dem Update auf 1.59.6 an der echten Instanz prüfen** (erledigt 2026-12-07, Baum wie erwartet, keine neuen Vorfälle): Route
   `selfhealing/v1/facts` als Admin: `topology.routers_without_place` = 1 (der Mesh-AP); der AP
   hinter dem ersten Dumb-AP mit `in_topology true`, Elternteil dieser AP, Kante beobachtet,
   Tiefe 2, `dependants_sure false`, `dependants_unconfirmed` mit den abgeleitet bzw. gar nicht
@@ -48,18 +81,24 @@ Stand: 2026-11-30 · Version: v1.53.0
       `Topology.unsure_of` nennt jeden Router ohne Platz oder mit abgeleiteter Kante auf dem Weg
       nach oben; Self-Healing liest `dependants` dann als Mindestwert, Risiko mindestens MEDIUM,
       Häkchen je Router beim Namen (docs/self-healing.md 18.12).
-- [ ] **ap5 (FRITZ!Repeater) richtig einhängen über flottenweiten ARP/FDB-Abgleich:** ap5 hängt
+- [x] **ap5 (FRITZ!Repeater) richtig einhängen über flottenweiten ARP/FDB-Abgleich:** ap5 hängt
       abgeleitet unter dem Gateway, eine Ebene zu hoch. Beleg am echten Netz: die Bridge-FDB von
       ap2 zeigt ap5s MAC (aus der ARP-Tabelle des Gateways) an ap2 `lan2`; ap2s Trunk-Map kennt
       ap5 nur nicht, weil ap5 nicht in ap2s ARP steht. Idee: Trunk-Maps aus der eigenen FDB und
       den ARP-Tabellen der ganzen Flotte ergänzen (MAC → Router), dann greift die vorhandene
       Ableitung. Danach fällt ap5 bei ap3/ap2 aus der Häkchen-Liste (18.12), sofern die Kante
       beobachtet oder sonst gesichert ist. Modell: `tests/fleet_real_net_case.py`.
-- [ ] **ap6 (802.11s-Mesh) einhängen:** ap6 hängt per Mesh an ap4, keine Seite zeigt das in LLDP
+      Erledigt (nach 1.59.6, `fleet_trunk_maps`): ap2s Trunk-Map kennt ap5 an `lan2`; mit ap5s
+      LLDP von ap2 auf seinem Weg nach oben ist die Kante beobachtet, ap5 fällt bei ap3/ap2 aus
+      der Häkchen-Liste. An der echten Instanz noch nicht geprüft (nach dem Release).
+- [x] **ap6 (802.11s-Mesh) einhängen:** ap6 hängt per Mesh an ap4, keine Seite zeigt das in LLDP
       oder FDB (ap6 hat eine leere Bridge-FDB), daher ohne Platz. Idee: Mesh-Peers aus
       `iwinfo`/`iw dev mesh0 station dump` (MAC des Peers → Router über `collect_own_macs`) als
       eigene beobachtete Kantenart. Bis dahin steht ap6 bei jedem Router auf der Häkchen-Liste
-      (18.12).
+      (18.12). Erledigt (nach 1.59.6, `api.get_mesh_peers`, Kante `mesh`): ap6 hängt beobachtet
+      an ap4, `routers_without_place` = 0. **Rest:** ap6 bleibt bei ap2/ap3 auf der Häkchen-Liste,
+      solange ap4 selbst nur abgeleitet am Gateway hängt (kein LLDP zwischen Gateway und ap4).
+      An der echten Instanz noch nicht geprüft (nach dem Release).
 - [ ] **Portnamen LLDP gegen FDB (`eth0` vs. `eth0.1`):** nennt ein Router seinen Weg nach oben
       in LLDP anders als in der FDB, hält der LLDP-Lauf den Port für einen nach unten und kann
       den Elternteil unter ihn hängen (umgedrehte Kante, wie in 12822fb). Die

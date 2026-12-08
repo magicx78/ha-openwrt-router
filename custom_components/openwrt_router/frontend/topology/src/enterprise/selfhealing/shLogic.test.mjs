@@ -485,3 +485,37 @@ test('P3-d: a missing cause or blocker list is unknown, only an explicit null is
   assert.equal(L.parsePlans(p)[0].blockersUnreadable, 2);
   assert.equal(L.parsePlans(F.plan_open.body)[0].blockersUnreadable, 0);
 });
+
+// ── After "Vorabprüfung starten" (after 1.59.7) ───────────────────────────────
+
+test('the tab follows a record in the preflight for at most two minutes', () => {
+  assert.equal(L.followPreflight({ state: 'preflight', sinceMs: 1000, nowMs: 1000 }), true);
+  assert.equal(L.followPreflight({ state: 'preflight', sinceMs: 1000, nowMs: 1000 + L.PREFLIGHT_FOLLOW_MAX_MS - 1 }), true);
+  assert.equal(L.followPreflight({ state: 'preflight', sinceMs: 1000, nowMs: 1000 + L.PREFLIGHT_FOLLOW_MAX_MS }), false);
+  assert.equal(L.followPreflight({ state: 'preflight', sinceMs: null, nowMs: 1000 }), false);
+  for (const state of ['proposed', 'waiting_approval', 'cancelled', null]) {
+    assert.equal(L.followPreflight({ state, sinceMs: 1000, nowMs: 1000 }), false);
+  }
+});
+
+test('a record cancelled by its first preflight names the checks that blocked', () => {
+  const h = (reason) => [{ fromState: 'proposed', toState: 'preflight', ts: 1, actor: 'admin', reason: 'preflight_requested' },
+    { fromState: 'preflight', toState: 'cancelled', ts: 2, actor: 'engine', reason }];
+  const preflight = [
+    { check: 'router_reachable', outcome: 'pass', reason: 'poll_fresh' },
+    { check: 'no_critical_state', outcome: 'fail', reason: 'incident_on_uplink' },
+    { check: 'approval_valid', outcome: 'unknown', reason: 'no_approval' },
+  ];
+  const v = L.preflightBlockedView({ state: 'cancelled', history: h('preflight_blocked'), preflight });
+  // the missing approval of a first preflight is no reason
+  assert.deepEqual(v.checks.map(c => c.reason), ['incident_on_uplink']);
+  // an older record keeps no checks: the case is still named
+  assert.deepEqual(L.preflightBlockedView({ state: 'cancelled', history: h('preflight_blocked'), preflight: null }), { checks: [] });
+  // another end, another state: not this case
+  assert.equal(L.preflightBlockedView({ state: 'cancelled', history: h('rejected'), preflight }), null);
+  assert.equal(L.preflightBlockedView({ state: 'waiting_approval', history: h('preflight_blocked'), preflight }), null);
+  assert.equal(L.preflightBlockedView({ state: 'cancelled', history: [], preflight }), null);
+  // the new reason codes have German texts
+  assert.match(T.REASON_TEXT.uplink_info_ignored, /nicht gewertet/);
+  assert.match(T.REASON_TEXT.incident_on_uplink, /Vorfall/);
+});

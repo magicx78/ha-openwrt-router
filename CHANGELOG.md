@@ -4,6 +4,78 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.8] - 2026-12-07
+
+### Fixed
+
+- **Self-Healing: Ein Info-Vorfall an einem Router oberhalb sperrte jeden Reparaturvorschlag
+  (#154).** Ging an einem Uplink-Router ein harmloser Vorfall wie „schwache WLAN-Clients“ (Schwere
+  info) auf, brach die Vorabprüfung mit `no_critical_state:incident_on_uplink` ab.
+  - Info-Vorfälle bestimmter Client-Arten (feste Positivliste) an Routern oberhalb des Ziels
+    sperren nicht mehr. Warnungen und kritische Vorfälle sperren wie bisher. Vorfälle der
+    Verwaltungsstrecke (z. B. WAN-, DNS-, Funkkanal-Änderungen) sperren unabhängig von der
+    Schwere; eine unbekannte Art oder Schwere sperrt immer.
+  - Für Router hinter dem Ziel (Vorab- und Nachprüfung) gilt dieselbe Regel mit einer engeren
+    Liste; DHCP-Vorfälle wie „Client ohne IP“ zählen dort weiter.
+  - Sichtbar in der Route `selfhealing/v1/facts` als `uplink_incidents_ignored` bzw.
+    `degraded_dependants_ignored`; die Prüfung besteht dann mit Grund `uplink_info_ignored`.
+- **Self-Healing: Der Grund einer gesperrten Vorabprüfung stand nirgends (#154).** Jetzt stehen
+  die sperrenden Prüfungen im abgebrochenen Eintrag (Feld `preflight`), und der Tab zeigt einen
+  roten Hinweis „Die Vorabprüfung hat blockiert …“. Ein Eintrag in der Vorabprüfung wird im Tab
+  alle 2 s neu geladen (höchstens 2 min, nur bei sichtbarer Seite).
+
+### Changed
+
+- **Self-Healing beobachtet weiter nur.** Der Auslieferungs-Riegel
+  `heal_engine.WRITE_PATH_RELEASED` bleibt `False`; jede schreibende Route lehnt mit 403 ab,
+  jeder Router bleibt bei „Beobachten“. Die neue Regel wirkt erst bei offenem Riegel.
+
+### Hinweise
+
+- Bundle neu gebaut (#154), `_PANEL_VERSION` `20261207-heal-info-uplink-1`. Keine neuen
+  ubus-, SSH- oder SNMP-Aufrufe; unique_ids unverändert, keine neue Entität.
+- Details und Liste der Vorfall-Arten: `docs/self-healing.md` 18.13.
+- **Nicht geprüft:** an der echten Instanz bis zum Update; echte Hardware, echter Browser.
+
+## [1.59.7] - 2026-12-07
+
+### Fixed
+
+- **Network Intelligence: ap5 und ap6 hängen richtig im Router-Baum (#152).**
+  - Die Trunk-Maps werden flottenweit ergänzt: Steht die MAC eines Routers in der Bridge-FDB
+    eines anderen, kennt dessen Trunk-Map ihn jetzt auch ohne eigenen ARP-Eintrag. Welche MAC
+    zu welchem Router gehört, kommt aus den ARP-Tabellen der ganzen Flotte und den eigenen MACs
+    der Router; widersprüchliche Einträge ergänzen nichts.
+  - Sieht ein Router den anderen nicht per LLDP, aber der andere sieht ihn per LLDP auf seinem
+    Weg nach oben, zählt die eigene FDB als Richtungsbeleg. Damit hängt ein Router wie ap5 (ein
+    FRITZ!Repeater mit OpenWrt) beobachtet hinter dem AP, an dem er wirklich steckt, statt eine
+    Ebene zu hoch am Gateway.
+  - 802.11s-Mesh-Peers sind eine eigene, beobachtete Kantenart. Ein per Mesh angebundener AP
+    (ap6) bekommt so einen Platz unter seinem Mesh-Partner. Gelesen wird nur auf Routern mit
+    Mesh-Interface, höchstens alle 10 Minuten (`iwinfo assoclist`, `network.device status`;
+    Rechte schon in ACL v1). Router ohne Mesh machen keinen neuen Aufruf.
+  - Self-Healing: Die Häkchen-Listen werden kürzer. Am Modell des echten Netzes fällt ap5 weg;
+    ap6 bleibt, solange sein Mesh-Partner ap4 nur abgeleitet hängt. Die Zeilen des Baums
+    (Diagnose, Route `facts`) haben das neue Feld `link` (`mesh` oder leer).
+
+### Changed
+
+- **Self-Healing beobachtet weiter nur.** Der Auslieferungs-Riegel
+  `heal_engine.WRITE_PATH_RELEASED` bleibt `False`; jede schreibende Route lehnt mit 403 ab,
+  jeder Router bleibt bei „Beobachten“.
+
+### Hinweise
+
+- **Neuer Router-Aufruf, nur auf Routern mit 802.11s-Mesh:** höchstens alle 10 Minuten
+  `iwinfo assoclist` und `network.device status` je Mesh-Interface (einmal `iwinfo devices`,
+  wenn die UCI-Sektion keinen `ifname` nennt). Die Rechte stehen schon in der ACL, **kein
+  ACL-Deploy, kein rpcd-Neustart**. Router ohne Mesh machen keinen neuen Aufruf.
+- Kein neues Bundle, `_PANEL_VERSION` bleibt `20261207-heal-placement-1`; unique_ids
+  unverändert, keine neue Entität.
+- **Nach dem Update:** Der Router-Baum ändert sich (ein AP eine Ebene tiefer, ein Mesh-AP neu
+  eingehängt). Zuordnungen von Vorfällen entlang des Baums können sich dadurch verschieben.
+- **Nicht geprüft:** an der echten Instanz bis zum Update; echte Hardware, echter Browser.
+
 ## [1.59.6] - 2026-12-07
 
 ### Fixed

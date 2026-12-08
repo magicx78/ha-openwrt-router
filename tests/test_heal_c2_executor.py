@@ -611,9 +611,37 @@ async def test_a_blocked_first_preflight_cancels_without_a_request(
     record = flow.store.get(result.action.action_id)
     assert record.state is S.CANCELLED
     assert flow.last_reason(record.action_id) == "preflight_blocked"
+    # the checks stay in the record: the tab says why it was cancelled
+    assert record.preflight
+    assert any(c.outcome is not hm.CheckOutcome.PASS for c in record.preflight)
+    assert all(c.reason for c in record.preflight)
     assert record.approval.guard_approval_id is None
     assert flow.w.api.guard.pending_approvals() == ()
     assert flow.writes() == []
+
+
+async def test_a_reason_with_a_colon_still_ends_the_record(
+    disks: Any, opened: None
+) -> None:
+    """``capability_unavailable:<cap>`` has no stored form (no ``:`` in a
+    model code): the record still ends, the check is kept without its
+    reason (review of PR #154, P1)."""
+    flow = await _flow()
+    caps = {c: "available" for c in hpf.CAPABILITIES_READ}
+    flow.source.over = {
+        "capabilities": tuple(sorted({**caps, "transport.ubus": "unavailable"}.items()))
+    }
+    source_id = flow.proposed()
+    result = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
+    await flow.idle()
+    record = flow.store.get(result.action.action_id)
+    assert record.state is S.CANCELLED
+    assert flow.last_reason(record.action_id) == "preflight_blocked"
+    [check] = [c for c in record.preflight if c.check == "action_supported"]
+    assert check.outcome is hm.CheckOutcome.FAIL and check.reason is None
+    assert flow.engine.counters.get("errors", 0) == 0
 
 
 async def test_no_candidate_no_record(disks: Any, opened: None) -> None:

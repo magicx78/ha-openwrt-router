@@ -551,6 +551,10 @@ class OpenWrtCoordinatorData:
         # absent. Never fails a poll — only lowers topology confidence.
         self.lldp_neighbors: list[dict[str, Any]] = []
         self.lldp_status: str = LLDP_STATUS_UNAVAILABLE
+        # 802.11s mesh peers of the router's mesh interfaces (api
+        # get_mesh_peers; empty without one). Network Intelligence hangs a
+        # meshed router on its peer with it. Never in as_dict (MACs).
+        self.mesh_peers: list[dict[str, Any]] = []
         # Router log ingest (F6): status and counters, see _ingest_log()
         self.log_status: str = LOG_STATUS_PENDING
         self.log_stats: dict[str, Any] = {}
@@ -958,6 +962,14 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Error fetching STA interface details: %s", err)
                 data.sta_interfaces = []
+
+            # --- 802.11s mesh peers (only with a mesh interface, every
+            # MESH_PEERS_REFRESH_INTERVAL s); never fails the poll ---
+            try:
+                data.mesh_peers = await self.api.get_mesh_peers(data.sta_interfaces)
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("Error fetching mesh peers: %s", err)
+                data.mesh_peers = []
 
             # --- Native WAN throughput (bit/s) ---
             # Pure arithmetic on the WAN byte counters already fetched above —
