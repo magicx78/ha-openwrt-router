@@ -28,8 +28,8 @@ Stand: 2026-11-30 · Version: v1.53.0
   `VERIFY_SETTLE_S` (600 s) und mit dem Takt (`TICK_S` 300 s); ein behobener Vorfall zählt erst
   nach `VERIFY_CLEAR_HOLD_S` (300 s). Vorschlag: bei `verifying` „Nachprüfung läuft, Urteil
   frühestens …“ plus `verify.started_at` und „Vorher-Messung vorhanden: ja/nein“ aus
-  `verify.before` statt leerer Messwerte. Am echten System nachlesen: Endzustand des
-  Eintrags aus Lauf 4 (`history[-1].reason`, befülltes `verification`).
+  `verify.before` statt leerer Messwerte. Live bestätigt: Der Eintrag aus Lauf 4 endete nach
+  rund 33 min mit `verified_repaired_by_action`, `before`/`after` danach gefüllt.
 
 ### Offen aus 1.59.8 (Self-Healing Info-Vorfälle am Uplink #154)
 
