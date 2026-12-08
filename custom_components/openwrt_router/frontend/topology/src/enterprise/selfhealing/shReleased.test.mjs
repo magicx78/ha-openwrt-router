@@ -452,6 +452,22 @@ test('review of C2-H: without a loaded plan there is no approve button, and the 
   }
 });
 
+test('1.59.9: with the plan the route gives a waiting restart, the tab offers "Freigeben …" unless a stopper is named', () => {
+  // the real answer of plans?action_id=<id> (not an invented plan), found like shApi.ts does
+  const real = M.parsePlans(R.plan_waiting.body).find(p => p.actionId === WAITING.action_id) ?? null;
+  assert.ok(real, 'the route lists a plan for the waiting restart');
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: CLEAR });
+  s.plan = real;
+  const stopped = screen(s, { selected: WAITING.action_id });
+  assert.ok(!text(stopped).includes(M.reasonText('plan_unknown')));
+  assert.ok(text(stopped).includes(M.reasonText('breaker_open')));
+  assert.ok(!changing(stopped).includes('Freigeben …'));
+  // the breaker acknowledged: the route's blocked_by is empty (tests/test_heal_plans_restart_v1599.py)
+  s.plan = { ...real, blockedBy: [] };
+  const free = screen(s, { selected: WAITING.action_id });
+  assert.ok(changing(free).includes('Freigeben …'), changing(free).join(','));
+});
+
 test('review of C2-H, P3-4: a breaker part follows the model token rule', () => {
   for (const good of ['dnsmasq', 'eth0.1@br-lan', 'Radio0', 'wan:6']) assert.ok(M.BREAKER_PART_RE.test(good), good);
   for (const bad of ['', 'A B', '-x', 'x'.repeat(65), 'a/b']) assert.ok(!M.BREAKER_PART_RE.test(bad), bad);

@@ -4,6 +4,28 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.9] - 2026-12-08
+
+### Fixed
+
+- **Self-Healing: „Freigeben …“ fehlte bei einem Neustart, der auf Freigabe wartet.** Die Route
+  `selfhealing/v1/plans` lieferte nur Pläne für Beobachtungs-Einträge (`observe.evaluate`). Für
+  den daraus entstandenen `service.restart`-Eintrag kam `plans: []`, der Tab meldete „Der Plan
+  dieses Eintrags ist noch nicht geladen“ und bot die Schaltfläche nie an. Eine Freigabe war nur
+  über die API möglich (Abnahme am echten Netz, 2026-12-08).
+  - Die Route plant jetzt die feste Liste `PLANNED_ACTION_TYPES` (`observe.evaluate`,
+    `service.restart`). Der Plan nennt in `blocked_by` weiter alles, was die Ausführung stoppt
+    (Schutzschalter, Sperre, Pause …); dann bleibt die Schaltfläche aus.
+  - Unverändert: Freigabe nur für Administratoren mit Sitzung, nur bei offenem Riegel und im
+    Modus „Freigabe“; der Riegel `heal_engine.WRITE_PATH_RELEASED` bleibt `False`. Das
+    Panel-Bundle ist unverändert.
+
+### Hinweis
+
+- Die leere Nachprüfung während `verifying` (`before {}`, `after {}`, `checks []`) ist kein
+  Messfehler: Die Vorher-Messung steht in `verify.before`, das Ergebnis erst nach dem Urteil in
+  `verification`. Eine verständlichere Anzeige steht in TODO.md.
+
 ## [1.59.8] - 2026-12-07
 
 ### Fixed

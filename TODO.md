@@ -6,6 +6,31 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.9 (Self-Healing „Freigeben …“ für wartende Neustarts)
+
+- [ ] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz
+  offen):** Ein `service.restart`-Eintrag in „wartet auf Freigabe“ zeigt „Freigeben …“, sofern
+  nichts sperrt; `GET selfhealing/v1/plans?action_id=<id>` liefert genau einen Plan mit
+  `action_type: service.restart`. In 1.59.9 nur per Test belegt.
+- [ ] **Tab: „Was würde blockieren“ bei einem wartenden Neustart (Review 1.59.9, P2).** Der Plan
+  eines `service.restart` in „wartet auf Freigabe“ trägt in `blockers` immer `not_in_planning`
+  und `nothing_executable` (Zustand außerhalb `_CLOSABLE`, `plan_for` nie ausführbar), oft auch
+  `insufficient_evidence_sources`. Sie stehen nicht in `blocked_by` und sperren die Freigabe
+  nicht, der Block „Was würde blockieren“ zeigt sie aber neben „Freigeben …“ (dazu
+  „Ausführbar: nein“). Vorschlag: für Datensätze außerhalb der Planung dort nur `blocked_by`
+  zeigen (API bleibt gleich; Bundle und `_PANEL_VERSION` neu).
+- [ ] **Tab: laufende Nachprüfung verständlich anzeigen.** Während `verifying` zeigt der Tab
+  `verification` mit `before {}`, `after {}`, `checks []` – das sieht aus wie „keine Messung“
+  (Abnahme 2026-12-08, Lauf 4, ap5). Kein Logikfehler: Die Vorher-Messung steht in
+  `action.verify.before` (geschrieben vor dem Router-Aufruf, `heal_engine.py` `_async_execute`,
+  Schritt `intent_written`); `verification` wird erst beim Endurteil geschrieben
+  (`_verified_changes`, „not final yet: nothing is written“). Geurteilt wird frühestens nach
+  `VERIFY_SETTLE_S` (600 s) und mit dem Takt (`TICK_S` 300 s); ein behobener Vorfall zählt erst
+  nach `VERIFY_CLEAR_HOLD_S` (300 s). Vorschlag: bei `verifying` „Nachprüfung läuft, Urteil
+  frühestens …“ plus `verify.started_at` und „Vorher-Messung vorhanden: ja/nein“ aus
+  `verify.before` statt leerer Messwerte. Live bestätigt: Der Eintrag aus Lauf 4 endete nach
+  rund 33 min mit `verified_repaired_by_action`, `before`/`after` danach gefüllt.
+
 ### Offen aus 1.59.8 (Self-Healing Info-Vorfälle am Uplink #154)
 
 - [ ] **Nach dem Update auf 1.59.8 an der echten Instanz prüfen:** facts-Route für ap3:
