@@ -4,6 +4,39 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.8] - 2026-12-07
+
+### Fixed
+
+- **Self-Healing: Ein Info-Vorfall an einem Router oberhalb sperrte jeden Reparaturvorschlag
+  (#154).** Ging an einem Uplink-Router ein harmloser Vorfall wie „schwache WLAN-Clients“ (Schwere
+  info) auf, brach die Vorabprüfung mit `no_critical_state:incident_on_uplink` ab.
+  - Info-Vorfälle bestimmter Client-Arten (feste Positivliste) an Routern oberhalb des Ziels
+    sperren nicht mehr. Warnungen und kritische Vorfälle sperren wie bisher. Vorfälle der
+    Verwaltungsstrecke (z. B. WAN-, DNS-, Funkkanal-Änderungen) sperren unabhängig von der
+    Schwere; eine unbekannte Art oder Schwere sperrt immer.
+  - Für Router hinter dem Ziel (Vorab- und Nachprüfung) gilt dieselbe Regel mit einer engeren
+    Liste; DHCP-Vorfälle wie „Client ohne IP“ zählen dort weiter.
+  - Sichtbar in der Route `selfhealing/v1/facts` als `uplink_incidents_ignored` bzw.
+    `degraded_dependants_ignored`; die Prüfung besteht dann mit Grund `uplink_info_ignored`.
+- **Self-Healing: Der Grund einer gesperrten Vorabprüfung stand nirgends (#154).** Jetzt stehen
+  die sperrenden Prüfungen im abgebrochenen Eintrag (Feld `preflight`), und der Tab zeigt einen
+  roten Hinweis „Die Vorabprüfung hat blockiert …“. Ein Eintrag in der Vorabprüfung wird im Tab
+  alle 2 s neu geladen (höchstens 2 min, nur bei sichtbarer Seite).
+
+### Changed
+
+- **Self-Healing beobachtet weiter nur.** Der Auslieferungs-Riegel
+  `heal_engine.WRITE_PATH_RELEASED` bleibt `False`; jede schreibende Route lehnt mit 403 ab,
+  jeder Router bleibt bei „Beobachten“. Die neue Regel wirkt erst bei offenem Riegel.
+
+### Hinweise
+
+- Bundle neu gebaut (#154), `_PANEL_VERSION` `20261207-heal-info-uplink-1`. Keine neuen
+  ubus-, SSH- oder SNMP-Aufrufe; unique_ids unverändert, keine neue Entität.
+- Details und Liste der Vorfall-Arten: `docs/self-healing.md` 18.13.
+- **Nicht geprüft:** an der echten Instanz bis zum Update; echte Hardware, echter Browser.
+
 ## [1.59.7] - 2026-12-07
 
 ### Fixed
