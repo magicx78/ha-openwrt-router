@@ -519,3 +519,18 @@ test('a record cancelled by its first preflight names the checks that blocked', 
   assert.match(T.REASON_TEXT.uplink_info_ignored, /nicht gewertet/);
   assert.match(T.REASON_TEXT.incident_on_uplink, /Vorfall/);
 });
+
+test('1.59.9: the plans answer for a waiting restart (real route, released fixture) is found and counts', () => {
+  const R = JSON.parse(readFileSync(join(here, 'shFixtureReleased.json'), 'utf8'));
+  const waiting = R.detail_waiting.body.action;
+  assert.equal(waiting.action_type, 'service.restart');
+  assert.equal(waiting.state, 'waiting_approval');
+  // what shApi.ts loads for the selected record: plans?action_id=<id>, then the plan of that id
+  const plan = L.parsePlans(R.plan_waiting.body).find(p => p.actionId === waiting.action_id) ?? null;
+  assert.ok(plan, 'the route lists a plan for the waiting restart');
+  const record = { routerId: waiting.router_id, actionType: waiting.action_type };
+  // the fixture's breaker (opened by its MANUAL record) is named, never "plan_unknown"
+  assert.deepEqual(L.executionStoppers(plan, record, null), ['breaker_open']);
+  // once nothing stops it (tests/test_heal_plans_restart_v1599.py), the approval is free
+  assert.deepEqual(L.executionStoppers({ ...plan, blockedBy: [] }, record, null), []);
+});

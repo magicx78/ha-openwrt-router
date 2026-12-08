@@ -63,6 +63,7 @@ from .core_models import async_actor_from_context, is_sha256
 from .device_lookup import device_for_entry
 from .heal_engine import (
     OBSERVE_ACTION,
+    SERVICE_RESTART,
     TOKEN_TYPE_NOT_ALLOWED,
     TOKEN_TYPE_SESSION,
     FlowResult,
@@ -123,6 +124,25 @@ _HOST_NAME: Final = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.IGNORECASE)
 
 ACTIONS_QUERY_KEYS: Final = frozenset({"router_id", "state", "open", "limit", "offset"})
 PLANS_QUERY_KEYS: Final = frozenset({"router_id", "action_id"})
+# The records ``plans`` answers for: an observe record and the restart that
+# waits for its approval (1.59.9: the tab asks the plan of that record and
+# offers "Freigeben ..." only with it). A closed list; reading a plan
+# creates nothing and approves nothing. A record of another type than the
+# observe record is planned only in the states of ``PLANNED_RESTART_STATES``.
+PLANNED_ACTION_TYPES: Final = frozenset({OBSERVE_ACTION, SERVICE_RESTART})
+PLANNED_RESTART_STATES: Final = frozenset({ActionState.WAITING_APPROVAL})
+
+
+def _planned(action: RemediationAction) -> bool:
+    """Whether ``plans`` answers for the record (closed type list; a
+    restart only while it waits for its approval)."""
+    if action.action_type not in PLANNED_ACTION_TYPES:
+        return False
+    return (
+        action.action_type == OBSERVE_ACTION or action.state in PLANNED_RESTART_STATES
+    )
+
+
 FACTS_QUERY_KEYS: Final = frozenset({"router_id"})
 
 _MESSAGES: Final[Mapping[str, str]] = {
@@ -634,8 +654,7 @@ class SelfHealingPlansView(_View):
             candidates = [
                 a
                 for a in candidates
-                if (router_id is None or a.router_id == router_id)
-                and a.action_type == OBSERVE_ACTION
+                if (router_id is None or a.router_id == router_id) and _planned(a)
             ][:PLANS_MAX]
             body = {
                 "v": API_VERSION,

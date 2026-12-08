@@ -2896,7 +2896,7 @@ Paket K1 dazu die lesenden Entitäten und das Bus-Ereignis (Abschnitte 11.1 und 
 | `…/v1/actions` | nur Administratoren | Datensätze, neueste zuerst; Filter `router_id`, `state` (Liste), `open` 0/1; `limit` 1–200 (Standard 50), `offset` bis 10 000 |
 | `…/v1/actions/{action_id}` | nur Administratoren | ein Datensatz mit ganzem Verlauf, Hold des Routers, geltender Modus |
 | `…/v1/settings` | nur Administratoren | Schalter, Einstellungen des Speichers, feste Grenzen |
-| `…/v1/plans` | nur Administratoren | was die Entscheidungsschnittstelle vorschlagen würde und was blockiert (`router_id`, `action_id`); legt nichts an, ändert nichts, keine Freigabe |
+| `…/v1/plans` | nur Administratoren | was die Entscheidungsschnittstelle vorschlagen würde und was blockiert (`router_id`, `action_id`); legt nichts an, ändert nichts, keine Freigabe. Geplant werden nur Datensätze der festen Liste `PLANNED_ACTION_TYPES`: `observe.evaluate` und – ab 1.59.9 – `service.restart` (der Neustart, der auf Freigabe wartet; der Tab zeigt „Freigeben …“ nur mit diesem Plan und seinem `blocked_by`) |
 
 Reihenfolge der Prüfungen wie bei den Schwester-Routen: 401 ohne Anmeldung (HA), 403 für
 fehlende Rechte (vor allem anderen), 410 solange die Panel-Ansicht aus ist, 503

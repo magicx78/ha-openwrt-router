@@ -139,6 +139,11 @@ async def build() -> dict[str, Any]:
         waiting = flow.store.get(pre["body"]["action"]["action_id"])
         assert waiting.state is S.WAITING_APPROVAL, waiting.history[-1].reason
         out["preflight_started"] = pre
+        # what the tab asks for the selected record (1.59.9: a waiting
+        # restart has a plan, so "Freigeben ..." can show); before the hold
+        out["plan_waiting"] = await call(
+            "GET", f"{B}/plans?action_id={waiting.action_id}"
+        )
 
         # 3. a hold and a paused fleet, as the escalation shows them
         now = flow.store.now()
@@ -234,6 +239,9 @@ async def test_the_released_fixture_is_the_real_route_answer(
     assert waiting["approval"]["binding_hash"]
     assert waiting["state_fingerprint"]
     assert waiting["preflight"]
+    (plan,) = doc["plan_waiting"]["body"]["plans"]
+    assert plan["action_id"] == waiting["action_id"]
+    assert plan["action_type"] == "service.restart"
     assert doc["approve_stale"]["status"] == 409
     assert doc["approve_stale"]["body"]["code"] == "refused"
     assert doc["approve_no_ack"]["status"] == 400
