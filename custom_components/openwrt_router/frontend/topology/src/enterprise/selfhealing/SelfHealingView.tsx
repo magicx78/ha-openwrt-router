@@ -46,8 +46,10 @@ import {
 } from './shLogic.ts';
 import { createShLoader, type LoadHow, type LoadResult, type ShLoader } from './shLoader.ts';
 import {
-  FLOW_INIT, ackedNeighbours, canConfirm, createShFlow, mustCloseDialog, ticketMatches, ticketOf, type DialogTarget, type FlowState,
+  FLOW_INIT, ackedNeighbours, canConfirm, createShFlow, mustCloseDialog, noticeInDetail, refusalView, ticketMatches, ticketOf,
+  type DialogTarget, type FlowState,
 } from './shFlow.ts';
+import type { ShLang } from './shTexts.ts';
 import type {
   ActionList, ActionRow, Candidate, Change, Detail, Escalation, Explanation, Gate, Hold, Neighbour, Opt, Overview, Plan, Policy,
   PlanPreflight, RecordDetail, RouterRow, Settings, ShApi, ShWriteApi,
@@ -66,6 +68,32 @@ export interface Controls {
   /** Ticks a router box of an approval (docs 18.10) in the list the dialog shows. */
   onNeighbourAck: (token: string, v: boolean, list: readonly Neighbour[]) => void;
   onConfirm: () => void;
+  /** Closes the visible notice of the last refused step (1.59.10). */
+  onDismiss?: () => void;
+  /** The language of that notice (German unless Home Assistant runs in another one). */
+  lang?: ShLang;
+}
+
+/**
+ * The visible notice of a refused or failed step (1.59.10): before, the
+ * answer went only to the hidden live region and the click looked silent.
+ * Title, reason, what to do; the buttons stay usable (the flow is not busy).
+ */
+export function FlowNotice({ controls, place }: { controls: Controls; place: 'detail' | 'top' }) {
+  const m = controls.flow.result;
+  const v = refusalView(m, controls.lang ?? 'de');
+  if (v === null || m === null) return null;
+  return (
+    <div className="cfg-notice cfg-notice--warn sh-refusal" role="note" data-refusal={m.reason ?? 'unknown'}
+      data-refusal-step={m.step ?? 'unknown'} data-refusal-place={place} lang={controls.lang ?? 'de'}>
+      <strong><span aria-hidden="true">⚠ </span>{v.title}</strong>
+      <span className="sh-refusal__reason">{v.reason}</span>
+      <span className="sh-refusal__hint">{v.hint}</span>
+      {controls.onDismiss && (
+        <button type="button" className="diag-btn cfg-btn sh-refusal__close" onClick={controls.onDismiss}>{v.close}</button>
+      )}
+    </div>
+  );
 }
 
 /** What every part of the screen needs to know: the latch, the overview (router names) and the controls (null: none). */
@@ -225,8 +253,8 @@ export function ObserveNotice({ overview }: { overview: Overview | null }) {
   );
 }
 
-export function Frame({ loading, onRefresh, overview, live, children }: {
-  loading: boolean; onRefresh: () => void; overview: Overview | null; live?: string | null; children: React.ReactNode;
+export function Frame({ loading, onRefresh, overview, live, notice = null, children }: {
+  loading: boolean; onRefresh: () => void; overview: Overview | null; live?: string | null; notice?: React.ReactNode; children: React.ReactNode;
 }) {
   return (
     <div className="cfg wifi sh">
@@ -242,6 +270,7 @@ export function Frame({ loading, onRefresh, overview, live, children }: {
       <ObserveNotice overview={overview} />
       {/* results of a change are read out (polite); the region is always there so a new text is announced */}
       <div className="sh-live" role="status" aria-live="polite" aria-atomic="true">{live ?? ''}</div>
+      {notice}
       {overview?.generatedAt != null && <div className="cfg-hint sh-stand">{standText(overview.generatedAt)}</div>}
       {children}
     </div>
@@ -869,6 +898,9 @@ export function ApprovalPanel({ a, controls, plan = null }: { a: RecordDetail; c
           {!ticket && stoppers.length === 0 && <span className="sh-warn">Die Freigabe-Daten fehlen in der Antwort: Freigeben ist nicht möglich.</span>}
         </div>
       )}
+      {controls && noticeInDetail(controls.flow.result, a.actionId) && controls.flow.result?.step === 'approve' && (
+        <FlowNotice controls={controls} place="detail" />
+      )}
       {controls && stoppers.length > 0 && (
         <div className="cfg-notice cfg-notice--warn sh-error" role="note" data-stoppers={stoppers.join(' ')}>
           <strong><span aria-hidden="true">⚠ </span>{STOPPED_TITLE}</strong>
@@ -983,6 +1015,9 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
           </button>
           <span className="sh-muted">Prüft den Router und fordert danach Ihre Freigabe an; am Router ändert sich dabei nichts.</span>
         </div>
+      )}
+      {controls && a.state === 'proposed' && noticeInDetail(controls.flow.result, a.actionId) && controls.flow.result?.step === 'preflight' && (
+        <FlowNotice controls={controls} place="detail" />
       )}
       {ended && (
         <div className="sh-block" data-end={a.state ?? 'unknown'}>
@@ -1497,9 +1532,16 @@ export function SelfHealingScreen({ state, isAdmin, controls = null, filters, se
       </>
     );
   })();
+  // the notice of a refused step: next to its button when that record is shown (DetailPanel), else here at the top
+  const shownId = selected && state.detail?.action.actionId === selected ? selected : null;
+  const shownStep = state.detail?.action.state ?? null;
+  const inDetail = allowed !== null && noticeInDetail(allowed.flow.result, shownId)
+    && ((allowed.flow.result?.step === 'preflight' && shownStep === 'proposed')
+      || (allowed.flow.result?.step === 'approve' && shownStep === 'waiting_approval'));
+  const topNotice = allowed !== null && !inDetail ? <FlowNotice controls={allowed} place="top" /> : null;
   return (
     <ShCtx.Provider value={ctx}>
-      <Frame loading={state.loading} onRefresh={onRefresh} overview={ov} live={controls?.flow.result?.text ?? null}>
+      <Frame loading={state.loading} onRefresh={onRefresh} overview={ov} live={controls?.flow.result?.text ?? null} notice={topNotice}>
         {state.loading && ov !== null && <Spinner text="Aktualisiere …" />}
         {body}
         {allowed && allowed.flow.dialog && <ConfirmDialog controls={allowed} detail={state.detail} ov={ov} />}
@@ -1543,7 +1585,7 @@ export function applyLoad(prev: ShState, r: LoadResult): ShState {
   return next;
 }
 
-export function SelfHealingView({ api, writeApi = null, isAdmin = false }: { api: ShApi; writeApi?: ShWriteApi | null; isAdmin?: boolean }) {
+export function SelfHealingView({ api, writeApi = null, isAdmin = false, lang = 'de' }: { api: ShApi; writeApi?: ShWriteApi | null; isAdmin?: boolean; lang?: ShLang }) {
   const [state, setState] = useState<ShState>(SH_INIT);
   const [flowState, setFlowState] = useState<FlowState>(FLOW_INIT);
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_LIST_FILTERS);
@@ -1637,7 +1679,9 @@ export function SelfHealingView({ api, writeApi = null, isAdmin = false }: { api
     onNeighbourAck: (token, v, list) => flow.setNeighbourAck(token, v, list),
     // the record as the tab holds it NOW (with its routers to confirm): an approval is sent only if it still matches the dialog
     onConfirm: () => { void flow.confirm(ticketOf(stateRef.current.detail)); },
-  } : null), [flow, flowState]);
+    onDismiss: () => flow.dismiss(),
+    lang,
+  } : null), [flow, flowState, lang]);
   // the rights went away (latch shut, session gone, no admin): an open dialog closes
   const allowedNow = controlsAllowed(state.overview, isAdmin, writeApi !== null);
   useEffect(() => {

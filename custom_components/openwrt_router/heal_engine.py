@@ -272,6 +272,12 @@ BLOCK_IDENTITY: Final = "identity_not_confirmed"
 BLOCK_ROUTER_NOT_LOADED: Final = "router_not_loaded"
 BLOCK_EVIDENCE: Final = "insufficient_evidence_sources"
 BLOCK_NOT_EXECUTABLE: Final = "nothing_executable"
+# 1.59.10: why a playbook has no candidate when the outside of the router is
+# not measured (its cause stays unknown, docs 18.13): network diagnostics run
+# but have no fresh measurement of the internet yet (the first periodic round
+# comes one interval after the start), or the module does not run at all
+BLOCK_NETDIAG_PENDING: Final = "netdiag_not_measured"
+BLOCK_NETDIAG_OFF: Final = "netdiag_not_running"
 BLOCK_NOT_PLANNING: Final = "not_in_planning"
 # package I: the loop state cannot be read (never "nothing blocks")
 BLOCK_HISTORY_UNKNOWN: Final = "history_unknown"
@@ -2231,7 +2237,12 @@ EXECUTION_STOPPERS: Final = (
 )
 # the codes a source may give for "no candidate" (else nothing_executable)
 _CANDIDATE_REFUSALS: Final = frozenset(
-    {hpf.REASON_NO_DHCP_POOL, hpf.REASON_DHCP_POOL_UNKNOWN}
+    {
+        hpf.REASON_NO_DHCP_POOL,
+        hpf.REASON_DHCP_POOL_UNKNOWN,
+        BLOCK_NETDIAG_PENDING,
+        BLOCK_NETDIAG_OFF,
+    }
 )
 # whole time of the backup before the change (queue, router lock, collect)
 BACKUP_TIMEOUT_S: Final = 420.0
@@ -2352,8 +2363,12 @@ class MemoryExecutionSource:
         """Why :meth:`candidate` has none for a playbook action, or why a
         restart record would not run (review of C2-H, P3-2):
         ``no_active_dhcp_pool`` / ``dhcp_pool_unknown`` (since C2-I never,
-        the pool set is empty), else None (the generic
-        ``nothing_executable`` then)."""
+        the pool set is empty); 1.59.10: ``netdiag_not_measured`` /
+        ``netdiag_not_running`` when the playbook left the cause unknown
+        and the internet stage of network diagnostics is missing
+        (:func:`_netdiag_refusal`); else None (the generic
+        ``nothing_executable`` then). Only says why: the candidate stays
+        refused either way."""
         if record.action_type == SERVICE_RESTART:
             # the record is the candidate already (it waits or runs)
             action = hc.validate(record.action_type, dict(record.params))
@@ -2362,11 +2377,16 @@ class MemoryExecutionSource:
         if provider is None:
             return None
         # a plan's decision just collected the facts: read them, not again
-        snap = provider.last_for(record.action_id) or provider.collect(
-            engine.context_for(record)
-        )
+        kept = provider.last_for(record.action_id)
+        snap = kept or provider.collect(engine.context_for(record))
         if not snap.from_playbook or snap.action_type is None:
-            return None
+            if kept is not None:
+                # the kept facts may predate the measurement now in memory:
+                # what is missing is told from a fresh collection only
+                snap = provider.collect(engine.context_for(record))
+                if snap.from_playbook:
+                    return None
+            return _netdiag_refusal(engine.hass, record.router_id, snap)
         action = hc.validate(snap.action_type, dict(snap.params))
         return _pool_refusal(engine, record.router_id, action)
 
@@ -2410,6 +2430,35 @@ class MemoryExecutionSource:
             safe_now=safe_now,
             wall_now=wall_now,
         )
+
+
+def _netdiag_refusal(
+    hass: HomeAssistant, router_id: str, snap: FactsSnapshot
+) -> str | None:
+    """Why a playbook without a proposal could not tell the cause (1.59.10).
+
+    Only when a playbook assessed the record and left the cause unknown
+    (``cause_outside_router`` None) while the chain it reads has no
+    ``internet`` stage: ``netdiag_not_running`` without the running
+    module, else ``netdiag_not_measured`` (the module runs, but has no
+    fresh measurement for this router, e.g. right after a restart).
+    Anything else: None. Memory only, never raises."""
+    try:
+        if snap.playbook_id is None or snap.facts.incident is None:
+            return None
+        if snap.facts.incident.cause_outside_router is not None:
+            return None
+        if "internet" in _diag_chain(hass, router_id, snap.preflight_facts.wall_at):
+            return None
+        from .diag_runtime import async_get_net_diagnostics
+
+        diag = async_get_net_diagnostics(hass)
+    except Exception as err:  # noqa: BLE001 - the generic code then
+        _LOGGER.debug("Self-Healing: netdiag state (%s)", type(err).__name__)
+        return None
+    if diag is None or getattr(diag, "active", False) is not True:
+        return BLOCK_NETDIAG_OFF
+    return BLOCK_NETDIAG_PENDING
 
 
 def _asks_placement(record: Any) -> bool:
@@ -3591,6 +3640,12 @@ class HealEngine:
             blockers.append(BLOCK_EVIDENCE)
         if not proposal.executable or proposal.decision.outcome in _NON_ACTING:
             blockers.append(BLOCK_NOT_EXECUTABLE)
+        snap = None if provider is None else provider.last_for(action.action_id)
+        if snap is not None and not snap.from_playbook:
+            # 1.59.10: the evidence the playbook waits for (read only)
+            missing = _netdiag_refusal(self.hass, action.router_id, snap)
+            if missing is not None:
+                blockers.append(missing)
         if loop is None:
             blockers.append(BLOCK_HISTORY_UNKNOWN)
         elif loop["blocked_by"] is not None:

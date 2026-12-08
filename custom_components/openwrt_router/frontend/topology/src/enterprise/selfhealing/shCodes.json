@@ -287,6 +287,8 @@
   "neighbours_changed",
   "neighbours_not_acknowledged",
   "neighbours_unknown",
+  "netdiag_not_measured",
+  "netdiag_not_running",
   "no_fleet_hold",
   "no_hold",
   "no_ticket",

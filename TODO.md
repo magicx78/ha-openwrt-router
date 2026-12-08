@@ -63,6 +63,10 @@ Stand: 2026-11-30 · Version: v1.53.0
   Klick möglich war, folgt daraus nicht. Mit dem neuen Nachladen (alle 2 s während
   `preflight`) und dem Hinweis bei `preflight_blocked` im Browser nachstellen; falls der Knopf
   noch erreichbar ist: Ursache finden und einen Test im Tab ergänzen.
+  Stand 1.59.10: Nicht dieselbe Stelle wie die stumme 409 der Vorabprüfung (die ist behoben).
+  Der eine stumme Ausstieg im Code (`shFlow.confirm` bei geändertem Eintrag) meldet jetzt
+  „Nicht gesendet: der Vorgang hat sich … geändert“ (`not_sent_changed`), und jede Ablehnung
+  des Servers zeigt einen sichtbaren Hinweis. Die Nachstellung im echten Ablauf fehlt weiter.
 
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
 

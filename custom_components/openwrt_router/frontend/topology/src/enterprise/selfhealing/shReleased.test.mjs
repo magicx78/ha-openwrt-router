@@ -519,3 +519,43 @@ test('neighbours: an empty list adds no box; an unreadable list blocks the appro
     assert.match(confirmOf(html).attrs, /disabled=""/, JSON.stringify(bad));
   }
 });
+
+// ── 1.59.10: the refused step is visible on the screen (before only in the hidden live region) ──
+const PROPOSED_ID = R.detail_proposed.body.action.action_id;
+const REFUSED = { ok: false, text: 'Abgelehnt: Es liegt noch keine aktuelle Messung der Netzwerkdiagnose vor.', reason: 'netdiag_not_measured', step: 'preflight', actionId: PROPOSED_ID };
+
+function proposedScreen(flow, lang) {
+  const s = state({ detail: 'detail_proposed', selected: PROPOSED_ID, mutate: CLEAR });
+  const ctl = controls(flow).c;
+  if (lang) ctl.lang = lang;
+  ctl.onDismiss = noop;
+  return screen(s, { selected: PROPOSED_ID, ctl });
+}
+
+test('run 5: a refused preflight shows a notice next to its button, German and English; the button stays usable', () => {
+  const html = body(proposedScreen({ result: REFUSED }));
+  const notices = [...html.matchAll(/data-refusal-place="(\w+)"/g)].map(m => m[1]);
+  assert.deepEqual(notices, ['detail'], 'one notice, in the record');
+  assert.match(html, /data-refusal="netdiag_not_measured"/);
+  const t = text(html);
+  assert.ok(t.includes('Vorabprüfung abgelehnt'));
+  assert.ok(t.includes('in einigen Minuten'));
+  const start = buttons(html).find(b => b.label === 'Vorabprüfung starten …');
+  assert.ok(start, 'the button is there');
+  assert.doesNotMatch(start.attrs, /disabled/);
+  assert.ok(buttons(html).some(b => b.label === 'Hinweis schließen'));
+  const en = text(body(proposedScreen({ result: REFUSED }, 'en')));
+  assert.ok(en.includes('Preflight refused'));
+  assert.ok(en.includes('Please start the preflight again in a few minutes.'));
+});
+
+test('a refused step of a record not shown gets its notice at the top', () => {
+  const html = body(screen(state(), { ctl: controls({ result: { ...REFUSED, step: 'approve', reason: 'guard_refused' } }).c }));
+  assert.deepEqual([...html.matchAll(/data-refusal-place="(\w+)"/g)].map(m => m[1]), ['top']);
+  assert.ok(text(html).includes('Freigabe abgelehnt'));
+});
+
+test('a success shows no refusal notice', () => {
+  const html = body(proposedScreen({ result: { ok: true, text: 'Vorabprüfung gestartet.', reason: null, step: 'preflight', actionId: PROPOSED_ID } }));
+  assert.doesNotMatch(html, /data-refusal=/);
+});

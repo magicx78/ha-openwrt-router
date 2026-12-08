@@ -22,6 +22,9 @@ export interface ShHass {
     refreshAccessToken?: () => Promise<unknown>;
   };
   user?: { is_admin?: boolean };
+  /** Home Assistant's UI language (the notice of a refused step follows it, 1.59.10). */
+  language?: string;
+  locale?: { language?: string };
 }
 
 /** A hold of a router or of the fleet (no wall times: seconds left on the safety clock). */

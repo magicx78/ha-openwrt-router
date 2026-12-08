@@ -245,3 +245,99 @@ test('C2-H: a 429 of the preflight is said in words', () => {
   assert.match(failureText(new ShApiError(429, 'rate_limited', { reason: 'preflight_rate_limited' })), /30 Sekunden/);
   assert.match(failureText(new ShApiError(429, 'rate_limited', {})), /kurz warten/);
 });
+
+// ── 1.59.10: a refused step is visible, says why and what to do (run 5: the silent click) ──
+import { langOf, noticeInDetail, refusalView } from './shFlow.ts';
+
+const PROPOSED = R.detail_proposed.body.action;
+const NETDIAG = R.preflight_refused_netdiag;
+
+test('run 5 replayed: the refused preflight keeps its reason, step and record, and the button is free again', async () => {
+  const err = new ShApiError(NETDIAG.status, NETDIAG.body.code, { reason: NETDIAG.body.details.reason });
+  const fake = fakeWrite({ fail: err });
+  const { flow, done } = flowWith(fake);
+  flow.open({ kind: 'preflight', actionId: PROPOSED.action_id });
+  await flow.confirm();
+  const m = flow.state.result;
+  assert.equal(m.ok, false);
+  assert.equal(m.reason, 'netdiag_not_measured');
+  assert.equal(m.step, 'preflight');
+  assert.equal(m.actionId, PROPOSED.action_id);
+  assert.equal(flow.state.busy, false, 'the buttons are usable again');
+  assert.equal(flow.state.dialog, null);
+  assert.equal(done(), 1);
+  assert.equal(noticeInDetail(m, PROPOSED.action_id), true);
+  assert.equal(noticeInDetail(m, 'rem_other'), false);
+  const de = refusalView(m, 'de');
+  assert.match(de.title, /Vorabprüfung abgelehnt/);
+  assert.match(de.reason, /noch keine aktuelle Messung der Netzwerkdiagnose/);
+  assert.match(de.hint, /in einigen Minuten/);
+  const en = refusalView(m, 'en');
+  assert.match(en.title, /Preflight refused/);
+  assert.match(en.reason, /no current measurement of network diagnostics/);
+  assert.match(en.hint, /in a few minutes/);
+  // the notice can be closed; a new dialog clears it as well
+  flow.dismiss();
+  assert.equal(flow.state.result, null);
+  // the same click again: one more request (nothing stays blocked)
+  flow.open({ kind: 'preflight', actionId: PROPOSED.action_id });
+  await flow.confirm();
+  assert.equal(fake.calls.filter(c => c[0] === 'preflight').length, 2);
+});
+
+test('every refusal and failure has a visible notice, a success none', () => {
+  assert.equal(refusalView({ ok: true, text: 'x', reason: null }), null);
+  assert.equal(refusalView(null), null);
+  const approve = refusalView({ ok: false, text: 'Abgelehnt: …', reason: 'binding_changed', step: 'approve' }, 'de');
+  assert.match(approve.title, /Freigabe abgelehnt/);
+  assert.match(approve.hint, /erneut freigeben/);
+  // a code without its own hint: the general one; English names the code
+  const odd = refusalView({ ok: false, text: 'Abgelehnt: x', reason: 'some_new_code', step: 'approve' }, 'en');
+  assert.match(odd.reason, /some_new_code/);
+  assert.ok(odd.hint.length > 10);
+  const lost = refusalView({ ok: false, text: 'Keine Antwort', reason: 'network', step: 'preflight' }, 'de');
+  assert.match(lost.title, /nicht ausgeführt/);
+});
+
+test('the notice follows the language of Home Assistant (German unless another one is set)', () => {
+  assert.equal(langOf('de'), 'de');
+  assert.equal(langOf('de-CH'), 'de');
+  assert.equal(langOf(undefined), 'de');
+  assert.equal(langOf(''), 'de');
+  assert.equal(langOf('en'), 'en');
+  assert.equal(langOf('en-GB'), 'en');
+  assert.equal(langOf('fr'), 'en');
+});
+
+test('the approval refused (the silent "Freigeben und ausführen" of the TODO) keeps its step too', async () => {
+  const fake = fakeWrite({ fail: new ShApiError(409, 'refused', { reason: 'guard_refused' }) });
+  const { flow } = flowWith(fake);
+  flow.open(APPROVE);
+  flow.setAck(true);
+  await flow.confirm(CURRENT);
+  assert.equal(flow.state.result.step, 'approve');
+  assert.equal(flow.state.result.reason, 'guard_refused');
+  assert.equal(noticeInDetail(flow.state.result, W.action_id), true);
+});
+
+test('an approval whose record changed is not sent, and the click says so (no silent click)', async () => {
+  const fake = fakeWrite();
+  const { flow, done } = flowWith(fake);
+  flow.open(APPROVE);
+  flow.setAck(true);
+  // the record ended meanwhile (run of 2026-12-07: cancelled 2.4 s after the preflight)
+  await flow.confirm({ ...CURRENT, state: 'cancelled' });
+  assert.equal(fake.calls.length, 0, 'nothing sent');
+  assert.equal(done(), 0);
+  assert.equal(flow.state.result.reason, 'not_sent_changed');
+  assert.match(flow.state.result.text, /^Nicht gesendet: der Vorgang hat sich/);
+  assert.notEqual(flow.state.dialog, null, 'the dialog stays (it shows that the data changed)');
+  const v = refusalView(flow.state.result, 'de');
+  assert.match(v.title, /nicht ausgeführt/);
+  assert.match(refusalView(flow.state.result, 'en').reason, /^Not sent/);
+  // unticked: no message (the box is the reason, the button is disabled)
+  flow.close();
+  flow.open(APPROVE);
+  await flow.confirm({ ...CURRENT, state: 'cancelled' });
+  assert.equal(flow.state.result, null);
+});

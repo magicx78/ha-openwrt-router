@@ -323,7 +323,8 @@ if (rootEl) {
   if (import.meta.env.DEV && devParams.has('selfhealingmock')) {
     void import('./enterprise/selfhealing/shMock').then(m => {
       const scenario = devParams.get('selfhealingmock') || 'default';
-      installSelfHealingMock(() => m.mockHass(scenario), m.createMockShApi(scenario), m.createMockShWriteApi(scenario));
+      const hass = m.mockHass(scenario, devParams.get('shlang'));
+      installSelfHealingMock(() => hass, m.createMockShApi(scenario), m.createMockShWriteApi(scenario));
     });
   }
   // DEV ONLY — ?diagnosemock shows the Diagnose tab (ten tabs with the mock

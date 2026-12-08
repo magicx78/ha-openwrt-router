@@ -4661,3 +4661,38 @@ der Eintrag ändert.
 info, unbekannte Art und Schwere, Fingerabdruck, facts-Route, Router dahinter in Vorab- und
 Nachprüfung), `tests/test_heal_c2_executor.py`
 (Prüfungen im abgebrochenen Eintrag), `shLogic.test.mjs` (Nachladen, Hinweis).
+
+### 18.14 Abgelehnte Vorabprüfung: Grund und Hinweis am Panel (1.59.10)
+
+**Anlass.** Abnahme „Lauf 5“ (2026-12-08): Der erste Klick auf „Vorabprüfung starten“ etwa
+fünf Minuten nach dem Neustart von Home Assistant bekam 409 `nothing_executable`, der zweite
+eine Minute später ging durch. Am Panel war nichts zu sehen.
+
+**Ursache (belegt).** Die Netzwerkdiagnose plant ihre periodische Runde mit
+`first_delay=interval` (`diag_runtime`, 300 s); vorher ist `_ha_last` leer, und
+`NetDiagnostics.heal_chain` liefert keine Stufe `internet`. Playbook A
+(`heal_playbooks.dns_cause_outside`) braucht für „Ursache auf dem Router“ das Außen als gesund
+gemessen (Upstream-DNS oder Stufe `internet`). Ohne Messung bleibt `cause_outside_router`
+unbekannt, `_may_restart` schlägt nichts vor, `MemoryExecutionSource.candidate` liefert keinen
+Kandidaten, und `async_request_preflight` lehnt mit `nothing_executable` ab. Im Panel ging die
+Antwort nur in die unsichtbare Vorlese-Zeile (`.sh-live`).
+
+| Punkt | Regel |
+|---|---|
+| Code der Ablehnung | `netdiag_not_measured`: Die Netzwerkdiagnose läuft, hat für den Router aber keine aktuelle Messung der Stufe `internet` (kurz nach dem Start, alte oder fehlende Messung). `netdiag_not_running`: Die Netzwerkdiagnose läuft nicht. Nur wenn ein Playbook den Eintrag bewertet und die Ursache unbekannt gelassen hat (`heal_engine._netdiag_refusal`) |
+| Antwort der Route | 409 `refused` mit `details.reason` = Code (wie die DHCP-Pool-Codes) |
+| Plan | Der Code steht zusätzlich unter `blockers` (neben `insufficient_evidence_sources` und `nothing_executable`) |
+| Prüfung | Unverändert. Der Code sagt nur, was fehlt; ohne Messung gibt es weiter keinen Kandidaten. Eine gemessene Störung außen (Internet fehlgeschlagen) bleibt beim allgemeinen `nothing_executable` |
+| Frische | Hat der Plan die Fakten kurz vorher gesammelt, wird für den Grund neu gesammelt (nur Speicher, kein Router-Aufruf): Eine inzwischen eingetroffene Messung zählt |
+| Panel | Jede Ablehnung und jeder Fehler eines Schritts erscheint als sichtbarer Hinweis (Titel, Grund, was zu tun ist; schließbar), unter der Schaltfläche des angezeigten Eintrags, sonst oben im Tab. Die Schaltflächen bleiben bedienbar |
+| Sprache | Deutsch; bei einem Home Assistant in einer anderen Sprache Englisch (`hass.locale.language`, nur dieser Hinweis). Ein Code ohne englischen Text wird mit dem Code genannt |
+| Nicht gesendet | Eine Freigabe, deren Eintrag sich seit dem Öffnen des Dialogs geändert hat, wird nicht gesendet und meldet `not_sent_changed` |
+
+**Geprüft:** `tests/test_heal_preflight_refusal_v15910.py` (Lauf 5 nachgestellt mit echtem
+Router-Modell, Network Intelligence und Netzwerkdiagnose: abgelehnt mit
+`netdiag_not_measured`, nach der ersten Messrunde ein Kandidat; Diagnose aus; gemessene
+Störung außen; Code bis zur 409 der Route), `tests/test_sh_panel_fixture_released_c2g.py`
+(aufgezeichnete 409 der echten Route in `shFixtureReleased.json`), `shFlow.test.mjs` und
+`shReleased.test.mjs` (Hinweis deutsch und englisch, Ort, Schaltfläche danach bedienbar).
+Dev-Mock `?selfhealingmock=released-preflight` (mit `&shlang=en` englisch): Der erste Klick
+wird abgelehnt, der zweite startet.

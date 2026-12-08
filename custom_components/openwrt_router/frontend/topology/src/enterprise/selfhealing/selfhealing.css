@@ -216,3 +216,8 @@
   .sh-score li { grid-template-columns: minmax(0, 1fr) 3.5em; }
   .sh-score__reason { grid-column: 1 / -1; }
 }
+/* 1.59.10: the visible notice of a refused step (before: only the hidden live region) */
+.sh-refusal { flex-direction: column; align-items: flex-start; gap: 4px; margin: 6px 0; }
+.sh-refusal strong { font-size: 13px; }
+.sh-refusal__hint { opacity: 0.9; }
+.sh-refusal__close { align-self: flex-end; }
