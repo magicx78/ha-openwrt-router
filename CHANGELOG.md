@@ -22,9 +22,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
     (300 s, `diag_runtime`: `first_delay=interval`). Bis dahin fehlt Playbook A die Stufe
     „Internet“, die Ursache bleibt unbekannt, und es gibt keinen Vorschlag. Die Ablehnung
     nennt das jetzt maschinenlesbar: `netdiag_not_measured` (Diagnose läuft, aber noch ohne
-    aktuelle Messung) oder `netdiag_not_running` (Diagnose aus). Auch der Plan führt den Code
-    unter den Blockern. Die Prüfung selbst ist unverändert: Ohne Messung bleibt es bei der
-    Ablehnung.
+    aktuelle Messung) oder `netdiag_not_running` (Diagnose aus). Der Code steht nur dort,
+    wo Playbook A mit gemessenem Internet tatsächlich einen Vorschlag hätte (Gegenprobe
+    `heal_playbooks.dns_waits_for_internet`); ein absichtlich abgeschalteter Dienst oder ein
+    anderes Playbook behalten den allgemeinen Code. Auch der Plan führt den Code unter den
+    Blockern. Die Prüfung selbst ist unverändert: Ohne Messung bleibt es bei der Ablehnung.
+  - Bleibt eine Antwort aus (Zeitüberschreitung, Netzfehler), heißt der Hinweis „Ergebnis
+    unklar“ statt „nicht ausgeführt“.
   - Ein Klick auf „Freigeben und ausführen“, der nichts sendet, weil sich der Eintrag seit
     dem Öffnen des Dialogs geändert hat, meldet das jetzt ebenfalls (`not_sent_changed`).
     Ob das den stillen Klick vom 2026-12-07 erklärt, ist nicht belegt (TODO.md).

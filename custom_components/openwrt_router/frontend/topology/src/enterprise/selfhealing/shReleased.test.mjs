@@ -539,14 +539,14 @@ test('run 5: a refused preflight shows a notice next to its button, German and E
   assert.match(html, /data-refusal="netdiag_not_measured"/);
   const t = text(html);
   assert.ok(t.includes('Vorabprüfung abgelehnt'));
-  assert.ok(t.includes('in einigen Minuten'));
+  assert.ok(t.includes('ein Messintervall nach dem Start'));
   const start = buttons(html).find(b => b.label === 'Vorabprüfung starten …');
   assert.ok(start, 'the button is there');
   assert.doesNotMatch(start.attrs, /disabled/);
   assert.ok(buttons(html).some(b => b.label === 'Hinweis schließen'));
   const en = text(body(proposedScreen({ result: REFUSED }, 'en')));
   assert.ok(en.includes('Preflight refused'));
-  assert.ok(en.includes('Please start the preflight again in a few minutes.'));
+  assert.ok(en.includes('Then start the preflight again.'));
 });
 
 test('a refused step of a record not shown gets its notice at the top', () => {

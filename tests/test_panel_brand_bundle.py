@@ -84,6 +84,8 @@ BUNDLE_VERSIONS = {
     "2880375d2b9c81bd23f6723fcc0b838f3fd972645d85ea74c9b75feee83b3d72": "20261207-heal-placement-1",
     # Self-Healing: why the first preflight blocked, the tab follows the preflight
     "cadf7cc5446955154bae77a62a67fad84555eb827036852952d6fb9c8a3b9965": "20261207-heal-info-uplink-1",
+    # Self-Healing 1.59.10: a refused preflight shows why (de/en)
+    "efe01472a4429f9c5a0880a53b50c626cee7151288b40d9ef294e15553759fd0": "20261208-heal-refusal-notice-2",
 }
 
 CDN_HOSTS = (

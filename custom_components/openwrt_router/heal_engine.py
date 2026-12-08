@@ -1041,6 +1041,9 @@ class FactsSnapshot:
     from_playbook: bool
     playbook_id: str | None
     playbook_version: int | None
+    # 1.59.10: Playbook A would place the DNS fault on the router once the
+    # internet stage is measured healthy (hb.dns_waits_for_internet)
+    waits_for_internet: bool = False
 
 
 def _incident_start(action: RemediationAction) -> float | None:
@@ -1741,12 +1744,23 @@ class MemoryFactsProvider:
             if action.incident_id is None
             else self.incident_input(context, pf, start)
         )
+        evidence = None if incident is None else self.evidence(context, pf, link, base)
         finding = (
             None
-            if incident is None
-            else hb.assess(incident, self.evidence(context, pf, link, base)).finding
+            if incident is None or evidence is None
+            else hb.assess(incident, evidence).finding
         )
         proposal = finding.proposal if finding is not None else None
+        # 1.59.10: Playbook A has no proposal only because the outside of the
+        # router is not measured yet (the reason of a refusal, nothing more)
+        waits = (
+            proposal is None
+            and finding is not None
+            and finding.playbook_id == "dns_recovery"
+            and incident is not None
+            and evidence is not None
+            and hb.dns_waits_for_internet(incident, evidence)
+        )
         if proposal is not None:
             action_type = proposal.action_type
             params: Mapping[str, Any] = MappingProxyType(dict(proposal.params))
@@ -1804,6 +1818,7 @@ class MemoryFactsProvider:
             from_playbook=proposal is not None,
             playbook_id=facts.playbook_id,
             playbook_version=facts.playbook_version,
+            waits_for_internet=waits,
         )
 
     def knowledge(self, router_id: str) -> hcl.ConfigKnowledge:
@@ -2325,10 +2340,16 @@ class ExecutionSource(Protocol):
 class MemoryExecutionSource:
     """Candidate and facts from the engine's memory facts source (C2-C)."""
 
+    # 1.59.10: the collection of the last :meth:`candidate` that found none,
+    # read once by :meth:`refusal` right after it (the preflight path), so
+    # the reason is told from the very facts the refusal used
+    _refused: FactsSnapshot | None = None
+
     def candidate(
         self, engine: HealEngine, record: RemediationAction
     ) -> Candidate | None:
         """The playbook's candidate, decided by the policy gate."""
+        self._refused = None
         provider = engine._memory_provider()
         decider = engine.decider
         if provider is None or not isinstance(decider, PolicyDecider):
@@ -2336,6 +2357,7 @@ class MemoryExecutionSource:
         context = engine.context_for(record)
         snap = provider.collect(context)
         if not snap.from_playbook or snap.action_type is None:
+            self._refused = snap
             return None
         action = hc.validate(snap.action_type, dict(snap.params))
         if _pool_refusal(engine, record.router_id, action) is not None:
@@ -2364,9 +2386,9 @@ class MemoryExecutionSource:
         restart record would not run (review of C2-H, P3-2):
         ``no_active_dhcp_pool`` / ``dhcp_pool_unknown`` (since C2-I never,
         the pool set is empty); 1.59.10: ``netdiag_not_measured`` /
-        ``netdiag_not_running`` when the playbook left the cause unknown
-        and the internet stage of network diagnostics is missing
-        (:func:`_netdiag_refusal`); else None (the generic
+        ``netdiag_not_running`` when Playbook A would propose once the
+        internet stage of network diagnostics is measured and it is still
+        missing (:func:`_netdiag_refusal`); else None (the generic
         ``nothing_executable`` then). Only says why: the candidate stays
         refused either way."""
         if record.action_type == SERVICE_RESTART:
@@ -2376,17 +2398,18 @@ class MemoryExecutionSource:
         provider = engine._memory_provider()
         if provider is None:
             return None
-        # a plan's decision just collected the facts: read them, not again
-        kept = provider.last_for(record.action_id)
-        snap = kept or provider.collect(engine.context_for(record))
+        # the facts just collected: by :meth:`candidate` (the preflight,
+        # read once) or by a plan's decision; else collected now
+        seen, self._refused = self._refused, None
+        if seen is None or seen.action_id != record.action_id:
+            seen = provider.last_for(record.action_id)
+        snap = seen or provider.collect(engine.context_for(record))
         if not snap.from_playbook or snap.action_type is None:
-            if kept is not None:
-                # the kept facts may predate the measurement now in memory:
-                # what is missing is told from a fresh collection only
-                snap = provider.collect(engine.context_for(record))
-                if snap.from_playbook:
-                    return None
-            return _netdiag_refusal(engine.hass, record.router_id, snap)
+            # the chain is read at the engine's time now, not the kept
+            # facts' time: a measurement that came after them counts
+            return _netdiag_refusal(
+                engine.hass, record.router_id, snap, float(engine.clock())
+            )
         action = hc.validate(snap.action_type, dict(snap.params))
         return _pool_refusal(engine, record.router_id, action)
 
@@ -2433,22 +2456,23 @@ class MemoryExecutionSource:
 
 
 def _netdiag_refusal(
-    hass: HomeAssistant, router_id: str, snap: FactsSnapshot
+    hass: HomeAssistant, router_id: str, snap: FactsSnapshot, wall: float
 ) -> str | None:
     """Why a playbook without a proposal could not tell the cause (1.59.10).
 
-    Only when a playbook assessed the record and left the cause unknown
-    (``cause_outside_router`` None) while the chain it reads has no
+    Only when the collection found that Playbook A would propose once the
+    internet stage is measured healthy (``waits_for_internet``, review P1-1:
+    a disabled service, another playbook or a fault the measurement does not
+    settle keep the generic code) and the chain at ``wall`` still has no
     ``internet`` stage: ``netdiag_not_running`` without the running
     module, else ``netdiag_not_measured`` (the module runs, but has no
-    fresh measurement for this router, e.g. right after a restart).
+    fresh measurement for this router at ``wall``, e.g. right after a
+    restart). The plan shows the code through ``_plan_pool_blockers``.
     Anything else: None. Memory only, never raises."""
     try:
-        if snap.playbook_id is None or snap.facts.incident is None:
+        if not snap.waits_for_internet:
             return None
-        if snap.facts.incident.cause_outside_router is not None:
-            return None
-        if "internet" in _diag_chain(hass, router_id, snap.preflight_facts.wall_at):
+        if "internet" in _diag_chain(hass, router_id, wall):
             return None
         from .diag_runtime import async_get_net_diagnostics
 
@@ -3640,12 +3664,6 @@ class HealEngine:
             blockers.append(BLOCK_EVIDENCE)
         if not proposal.executable or proposal.decision.outcome in _NON_ACTING:
             blockers.append(BLOCK_NOT_EXECUTABLE)
-        snap = None if provider is None else provider.last_for(action.action_id)
-        if snap is not None and not snap.from_playbook:
-            # 1.59.10: the evidence the playbook waits for (read only)
-            missing = _netdiag_refusal(self.hass, action.router_id, snap)
-            if missing is not None:
-                blockers.append(missing)
         if loop is None:
             blockers.append(BLOCK_HISTORY_UNKNOWN)
         elif loop["blocked_by"] is not None:

@@ -2630,6 +2630,24 @@ def dns_cause_outside(inc: IncidentInput, ev: Evidence) -> bool | None:
     return _settle("dns_recovery", inc, ev, raw)
 
 
+def dns_waits_for_internet(inc: IncidentInput, ev: Evidence) -> bool:
+    """Playbook A has no proposal only for want of a measured outside
+    (1.59.10): the internet stage is not known, the DNS location is unknown
+    now, and the very same evidence with the internet stage healthy would
+    give a proposal. A counterfactual for the refusal reason only: its
+    finding is dropped, it never proposes anything."""
+    if ev.stage("internet") is not None or dns_cause_outside(inc, ev) is not None:
+        return False
+    measured = dict(ev.chain)
+    measured["internet"] = "healthy"
+    finding = assess(inc, dataclasses.replace(ev, chain=measured)).finding
+    return (
+        finding is not None
+        and finding.playbook_id == "dns_recovery"
+        and finding.proposal is not None
+    )
+
+
 def _analyze_dns(run: _Run) -> PlaybookFinding:
     ev, inc = run.ev, run.inc
     svc = ev.service("dnsmasq")

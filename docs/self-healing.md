@@ -4679,19 +4679,21 @@ Antwort nur in die unsichtbare Vorlese-Zeile (`.sh-live`).
 
 | Punkt | Regel |
 |---|---|
-| Code der Ablehnung | `netdiag_not_measured`: Die Netzwerkdiagnose läuft, hat für den Router aber keine aktuelle Messung der Stufe `internet` (kurz nach dem Start, alte oder fehlende Messung). `netdiag_not_running`: Die Netzwerkdiagnose läuft nicht. Nur wenn ein Playbook den Eintrag bewertet und die Ursache unbekannt gelassen hat (`heal_engine._netdiag_refusal`) |
+| Code der Ablehnung | `netdiag_not_measured`: Die Netzwerkdiagnose läuft, hat für den Router aber keine aktuelle Messung der Stufe `internet` (kurz nach dem Start, alte oder fehlende Messung). `netdiag_not_running`: Die Netzwerkdiagnose läuft nicht. Nur wenn Playbook A mit gesund gemessener Stufe `internet` einen Vorschlag hätte (Gegenprobe `heal_playbooks.dns_waits_for_internet`, gesammelt in `FactsSnapshot.waits_for_internet`; Review P1-1): Ein absichtlich abgeschalteter Dienst, ein anderes Playbook oder eine Störung, die die Messung nicht klärt, behalten `nothing_executable` (`heal_engine._netdiag_refusal`) |
 | Antwort der Route | 409 `refused` mit `details.reason` = Code (wie die DHCP-Pool-Codes) |
 | Plan | Der Code steht zusätzlich unter `blockers` (neben `insufficient_evidence_sources` und `nothing_executable`) |
 | Prüfung | Unverändert. Der Code sagt nur, was fehlt; ohne Messung gibt es weiter keinen Kandidaten. Eine gemessene Störung außen (Internet fehlgeschlagen) bleibt beim allgemeinen `nothing_executable` |
-| Frische | Hat der Plan die Fakten kurz vorher gesammelt, wird für den Grund neu gesammelt (nur Speicher, kein Router-Aufruf): Eine inzwischen eingetroffene Messung zählt |
+| Frische | Der Grund kommt aus derselben Sammlung, mit der `candidate()` gerade abgelehnt hat (einmal gelesen), im Plan aus den Fakten seiner Entscheidung; es wird nicht zusätzlich gesammelt (P2-1). Die Messkette wird zur aktuellen Zeit der Engine gelesen: Eine inzwischen eingetroffene Messung zählt |
 | Panel | Jede Ablehnung und jeder Fehler eines Schritts erscheint als sichtbarer Hinweis (Titel, Grund, was zu tun ist; schließbar), unter der Schaltfläche des angezeigten Eintrags, sonst oben im Tab. Die Schaltflächen bleiben bedienbar |
 | Sprache | Deutsch; bei einem Home Assistant in einer anderen Sprache Englisch (`hass.locale.language`, nur dieser Hinweis). Ein Code ohne englischen Text wird mit dem Code genannt |
+| Keine Antwort | Bei Zeitüberschreitung oder Netzfehler heißt der Hinweis „Ergebnis unklar“ (ob der Schritt lief, ist nicht bekannt) |
 | Nicht gesendet | Eine Freigabe, deren Eintrag sich seit dem Öffnen des Dialogs geändert hat, wird nicht gesendet und meldet `not_sent_changed` |
 
 **Geprüft:** `tests/test_heal_preflight_refusal_v15910.py` (Lauf 5 nachgestellt mit echtem
 Router-Modell, Network Intelligence und Netzwerkdiagnose: abgelehnt mit
 `netdiag_not_measured`, nach der ersten Messrunde ein Kandidat; Diagnose aus; gemessene
-Störung außen; Code bis zur 409 der Route), `tests/test_sh_panel_fixture_released_c2g.py`
+Störung außen; dnsmasq absichtlich abgeschaltet; Code genau einmal im Plan; Code bis zur 409
+der Route), `tests/test_sh_panel_fixture_released_c2g.py`
 (aufgezeichnete 409 der echten Route in `shFixtureReleased.json`), `shFlow.test.mjs` und
 `shReleased.test.mjs` (Hinweis deutsch und englisch, Ort, Schaltfläche danach bedienbar).
 Dev-Mock `?selfhealingmock=released-preflight` (mit `&shlang=en` englisch): Der erste Klick

@@ -893,6 +893,7 @@ export const NOTICE_TEXT: Readonly<Record<ShLang, Readonly<Record<string, string
     title_approve: 'Freigabe abgelehnt – am Router wurde nichts geändert.',
     title_other: 'Schritt abgelehnt.',
     title_failed: 'Schritt nicht ausgeführt.',
+    title_unclear: 'Ergebnis unklar – den Stand des Eintrags prüfen.',
     close: 'Hinweis schließen',
     hint_default: 'Die Anzeige wurde neu geladen. Den Stand des Eintrags prüfen und den Schritt bei Bedarf erneut auslösen.',
   },
@@ -901,6 +902,7 @@ export const NOTICE_TEXT: Readonly<Record<ShLang, Readonly<Record<string, string
     title_approve: 'Approval refused – nothing was changed on the router.',
     title_other: 'Step refused.',
     title_failed: 'Step not carried out.',
+    title_unclear: 'Outcome unclear – check the state of the entry.',
     close: 'Close notice',
     hint_default: 'The view has been reloaded. Check the state of the entry and start the step again if needed.',
     unknown_reason: 'The server refused the step',
@@ -909,8 +911,8 @@ export const NOTICE_TEXT: Readonly<Record<ShLang, Readonly<Record<string, string
 
 /** What the administrator can do about a refusal (German). */
 export const REFUSAL_HINT: Readonly<Record<string, string>> = {
-  netdiag_not_measured: 'Die Netzwerkdiagnose misst alle 5 Minuten. Bitte in einigen Minuten „Vorabprüfung starten …“ erneut auslösen.',
-  netdiag_not_running: 'Die Netzwerkdiagnose in den Optionen der Integration einschalten, ihre erste Messrunde abwarten (5 Minuten) und die Vorabprüfung erneut starten.',
+  netdiag_not_measured: 'Die erste Messrunde kommt ein Messintervall nach dem Start (Option der Netzwerkdiagnose). Danach „Vorabprüfung starten …“ erneut auslösen.',
+  netdiag_not_running: 'Die Netzwerkdiagnose in den Optionen der Integration einschalten, ihre erste Messrunde abwarten (ein Messintervall) und die Vorabprüfung erneut starten.',
   nothing_executable: 'Was fehlt, steht im Plan dieses Eintrags („Was würde blockieren“). Ändert sich die Lage, die Vorabprüfung erneut starten.',
   insufficient_evidence_sources: 'Was fehlt, steht im Plan dieses Eintrags („Was würde blockieren“). Ändert sich die Lage, die Vorabprüfung erneut starten.',
   preflight_rate_limited: 'In 30 Sekunden erneut versuchen.',
@@ -951,8 +953,8 @@ export const REASON_TEXT_EN: Readonly<Record<string, string>> = {
 
 /** What the administrator can do about a refusal (English). */
 export const REFUSAL_HINT_EN: Readonly<Record<string, string>> = {
-  netdiag_not_measured: 'Network diagnostics measure every 5 minutes. Please start the preflight again in a few minutes.',
-  netdiag_not_running: 'Switch on network diagnostics in the integration options, wait for their first round (5 minutes) and start the preflight again.',
+  netdiag_not_measured: 'The first round comes one measuring interval after the start (an option of network diagnostics). Then start the preflight again.',
+  netdiag_not_running: 'Switch on network diagnostics in the integration options, wait for their first round (one measuring interval) and start the preflight again.',
   nothing_executable: 'What is missing is listed in the plan of this entry ("Was würde blockieren"). When the situation changes, start the preflight again.',
   insufficient_evidence_sources: 'What is missing is listed in the plan of this entry ("Was würde blockieren"). When the situation changes, start the preflight again.',
   preflight_rate_limited: 'Try again in 30 seconds.',

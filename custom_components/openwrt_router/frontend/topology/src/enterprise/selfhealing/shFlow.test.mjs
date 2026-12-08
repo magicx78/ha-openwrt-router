@@ -271,11 +271,11 @@ test('run 5 replayed: the refused preflight keeps its reason, step and record, a
   const de = refusalView(m, 'de');
   assert.match(de.title, /Vorabprüfung abgelehnt/);
   assert.match(de.reason, /noch keine aktuelle Messung der Netzwerkdiagnose/);
-  assert.match(de.hint, /in einigen Minuten/);
+  assert.match(de.hint, /ein Messintervall nach dem Start/);
   const en = refusalView(m, 'en');
   assert.match(en.title, /Preflight refused/);
   assert.match(en.reason, /no current measurement of network diagnostics/);
-  assert.match(en.hint, /in a few minutes/);
+  assert.match(en.hint, /one measuring interval after the start/);
   // the notice can be closed; a new dialog clears it as well
   flow.dismiss();
   assert.equal(flow.state.result, null);
@@ -295,8 +295,11 @@ test('every refusal and failure has a visible notice, a success none', () => {
   const odd = refusalView({ ok: false, text: 'Abgelehnt: x', reason: 'some_new_code', step: 'approve' }, 'en');
   assert.match(odd.reason, /some_new_code/);
   assert.ok(odd.hint.length > 10);
+  // no answer: the outcome is unclear, never "not carried out" (review P2-1)
   const lost = refusalView({ ok: false, text: 'Keine Antwort', reason: 'network', step: 'preflight' }, 'de');
-  assert.match(lost.title, /nicht ausgeführt/);
+  assert.match(lost.title, /Ergebnis unklar/);
+  assert.match(refusalView({ ok: false, text: 'x', reason: 'timeout', step: 'approve' }, 'en').title, /Outcome unclear/);
+  assert.match(refusalView({ ok: false, text: 'x', reason: 'not_sent', step: 'approve' }, 'de').title, /nicht ausgeführt/);
 });
 
 test('the notice follows the language of Home Assistant (German unless another one is set)', () => {

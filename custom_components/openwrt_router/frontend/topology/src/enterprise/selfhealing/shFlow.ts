@@ -214,9 +214,11 @@ export function refusalView(m: FlowMessage | null | undefined, lang: ShLang = 'd
   if (!m || m.ok) return null;
   const t = NOTICE_TEXT[lang];
   const code = m.reason ?? null;
-  // the server refused (a 409, 403 …); not sent, no answer or no login: "not carried out"
+  // the server refused (a 409, 403 …); not sent or no login: "not carried out"
   const refused = code !== null && !['network', 'timeout', 'not_connected', 'not_sent', 'not_sent_changed'].includes(code);
-  const title = !refused ? t.title_failed
+  // no answer: whether the step ran is not known (review P2-1)
+  const title = code === 'network' || code === 'timeout' ? t.title_unclear
+    : !refused ? t.title_failed
     : m.step === 'preflight' ? t.title_preflight
     : m.step === 'approve' ? t.title_approve
     : t.title_other;

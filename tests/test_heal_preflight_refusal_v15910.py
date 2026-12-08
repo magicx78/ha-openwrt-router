@@ -24,6 +24,7 @@ from typing import Any
 import pytest
 from test_heal_c2_executor import ADMIN, SESSION, Flow, opened
 from test_heal_c2i_live_facts import (
+    DISABLED,
     Live,
     core,
     disk,
@@ -71,6 +72,10 @@ async def test_right_after_a_restart_the_refusal_names_the_missing_measurement(
     candidate, why = _reason(live)
     assert candidate is None  # the check is not loosened
     assert why == he.BLOCK_NETDIAG_PENDING == "netdiag_not_measured"
+    # the plan names it once among its blockers (the detail view)
+    [record] = live.dns_records()
+    blockers = live.engine.plan_for(record).to_dict()["blockers"]
+    assert blockers.count(he.BLOCK_NETDIAG_PENDING) == 1
     # the first periodic round of the diagnostics module arrives
     live.internet()
     candidate, why = _reason(live)
@@ -104,6 +109,39 @@ async def test_a_measured_outside_fault_keeps_the_generic_refusal(
     candidate, why = _reason(live)
     assert candidate is None
     assert why is None
+
+
+@pytest.mark.usefixtures("quiet_security")
+@pytest.mark.parametrize("with_diag", [True, False])
+async def test_a_service_disabled_on_purpose_gets_no_netdiag_reason(
+    live: Live, with_diag: bool
+) -> None:
+    """Review P1-1: a measurement would change nothing (dnsmasq is disabled
+    on purpose, nothing to repair): the generic refusal, never "wait for
+    network diagnostics" (it would never help)."""
+    live.as_ap()
+    if with_diag:
+        await live.diagnostics()
+    await dnsmasq_fails(live, rc=DISABLED)
+    candidate, why = _reason(live)
+    assert candidate is None
+    assert why is None
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_the_refusal_reads_the_facts_of_this_preflight(live: Live) -> None:
+    """The reason comes from the collection the refusal itself used, not
+    from facts an earlier decision kept (which may predate the fault)."""
+    live.as_ap()
+    await live.diagnostics()
+    await dnsmasq_fails(live)
+    [record] = live.dns_records()
+    source = he.MemoryExecutionSource()
+    assert source.candidate(live.engine, record) is None
+    assert live.engine._no_candidate_reason(source, record) == "netdiag_not_measured"
+    # read once: a later question without a preflight collects or reads
+    # the plan's facts again (and still answers)
+    assert source._refused is None
 
 
 @pytest.mark.parametrize("code", ["netdiag_not_measured", "netdiag_not_running"])
