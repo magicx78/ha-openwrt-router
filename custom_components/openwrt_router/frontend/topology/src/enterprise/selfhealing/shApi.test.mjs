@@ -259,6 +259,8 @@ test('the markup has only the pinned buttons; every changing one only opens the 
     'Erneut versuchen',
     'Freigeben …',
     'Vorabprüfung starten …',
+    // 1.59.10: closes the notice of a refused step (sends nothing)
+    '{v.close}',
   ].sort());
   // the buttons that lead to a change call controls.onOpen and nothing else; the confirm button only controls.onConfirm
   // C2-H: the admin steps share one button (StepButton): it only opens the dialog with its target

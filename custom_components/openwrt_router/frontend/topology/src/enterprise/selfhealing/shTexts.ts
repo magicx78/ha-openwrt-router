@@ -144,6 +144,9 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   router_not_loaded: 'Der Router ist in Self-Healing nicht geladen.',
   insufficient_evidence_sources: 'Zu wenig unabhängige Belege für eine schreibende Aktion.',
   nothing_executable: 'Es gibt keine ausführbare Aktion.',
+  // 1.59.10: the evidence a playbook waits for (heal_engine BLOCK_NETDIAG_*)
+  netdiag_not_measured: 'Es liegt noch keine aktuelle Messung der Netzwerkdiagnose vor (zum Beispiel kurz nach einem Neustart von Home Assistant). Ohne sie ist nicht belegt, dass die Ursache auf diesem Router liegt.',
+  netdiag_not_running: 'Die Netzwerkdiagnose läuft nicht. Ohne ihre Messung ist nicht belegt, dass die Ursache auf diesem Router liegt.',
   not_in_planning: 'Der Datensatz ist nicht mehr in der Planung.',
   // ── history reasons (heal_engine, heal_store, heal_model) ──
   incident_opened: 'Network Intelligence hat den Vorfall gemeldet.',
@@ -875,3 +878,88 @@ export const REASON_PATTERNS: ReadonlyArray<{
     text: (m) => `Unbekannt: ${m}.`,
   },
 ];
+
+/**
+ * The visible notice of a refused step (1.59.10): title, the reason and what
+ * the administrator can do. German like the rest of the tab; English when
+ * Home Assistant runs in another language (the notice only; shFlow.refusalView
+ * picks). A code without an English text says so with the code.
+ */
+export type ShLang = 'de' | 'en';
+
+export const NOTICE_TEXT: Readonly<Record<ShLang, Readonly<Record<string, string>>>> = {
+  de: {
+    title_preflight: 'Vorabprüfung abgelehnt – am Router wurde nichts geändert.',
+    title_approve: 'Freigabe abgelehnt – am Router wurde nichts geändert.',
+    title_other: 'Schritt abgelehnt.',
+    title_failed: 'Schritt nicht ausgeführt.',
+    title_unclear: 'Ergebnis unklar – den Stand des Eintrags prüfen.',
+    close: 'Hinweis schließen',
+    hint_default: 'Die Anzeige wurde neu geladen. Den Stand des Eintrags prüfen und den Schritt bei Bedarf erneut auslösen.',
+  },
+  en: {
+    title_preflight: 'Preflight refused – nothing was changed on the router.',
+    title_approve: 'Approval refused – nothing was changed on the router.',
+    title_other: 'Step refused.',
+    title_failed: 'Step not carried out.',
+    title_unclear: 'Outcome unclear – check the state of the entry.',
+    close: 'Close notice',
+    hint_default: 'The view has been reloaded. Check the state of the entry and start the step again if needed.',
+    unknown_reason: 'The server refused the step',
+  },
+};
+
+/** What the administrator can do about a refusal (German). */
+export const REFUSAL_HINT: Readonly<Record<string, string>> = {
+  netdiag_not_measured: 'Die erste Messrunde kommt ein Messintervall nach dem Start (Option der Netzwerkdiagnose). Danach „Vorabprüfung starten …“ erneut auslösen.',
+  netdiag_not_running: 'Die Netzwerkdiagnose in den Optionen der Integration einschalten, ihre erste Messrunde abwarten (ein Messintervall) und die Vorabprüfung erneut starten.',
+  nothing_executable: 'Was fehlt, steht im Plan dieses Eintrags („Was würde blockieren“). Ändert sich die Lage, die Vorabprüfung erneut starten.',
+  insufficient_evidence_sources: 'Was fehlt, steht im Plan dieses Eintrags („Was würde blockieren“). Ändert sich die Lage, die Vorabprüfung erneut starten.',
+  preflight_rate_limited: 'In 30 Sekunden erneut versuchen.',
+  mode_not_approval: 'Den Router unter „Router“ in den Modus Freigabe stellen und erneut versuchen.',
+  binding_changed: 'Der Eintrag wurde neu geladen: die Angaben prüfen und erneut freigeben.',
+  not_sent_changed: 'Wartet der Eintrag weiter auf die Freigabe, den Dialog neu öffnen; sonst zeigt der Eintrag, wie er endete.',
+  neighbours_changed: 'Der Eintrag wurde neu geladen: die Router erneut bestätigen und freigeben.',
+};
+
+/** The reasons in English, for the codes a preflight or an approval is refused with. */
+export const REASON_TEXT_EN: Readonly<Record<string, string>> = {
+  netdiag_not_measured: 'There is no current measurement of network diagnostics yet (for example shortly after a Home Assistant restart). Without it, it is not proven that the cause lies on this router.',
+  netdiag_not_running: 'Network diagnostics are not running. Without their measurement, it is not proven that the cause lies on this router.',
+  nothing_executable: 'There is no executable action.',
+  insufficient_evidence_sources: 'Not enough independent evidence for a writing action.',
+  not_in_planning: 'The entry is no longer being planned.',
+  preflight_rate_limited: 'Refused: one preflight per router every 30 seconds – please wait a moment.',
+  rate_limited: 'Too many requests: please wait a moment.',
+  mode_not_approval: 'Refused: the router is not in approval mode.',
+  router_not_loaded: 'The router is not loaded in Self-Healing.',
+  not_waiting_approval: 'Refused: the entry is not waiting for an approval.',
+  binding_changed: 'Refused: the plan has changed since it was shown – please check again.',
+  guard_refused: 'Refused: the approval has expired or is invalid.',
+  neighbours_changed: 'Refused: the routers to confirm have changed.',
+  neighbours_unknown: 'Approval refused: which routers to confirm cannot be read right now.',
+  neighbours_not_acknowledged: 'Refused: not every router to confirm was confirmed.',
+  action_busy: 'Refused: this step is still running – please wait and reload.',
+  unknown_action: 'This entry does not exist (any more). Please reload.',
+  write_path_not_released: 'Self-Healing actions are not released in this version: Self-Healing only observes.',
+  authorization_denied: 'Administrators only.',
+  token_type_not_allowed: 'Refused: only possible with a login session, never with a long-lived access token.',
+  no_active_dhcp_pool: 'dnsmasq hands out no addresses on this router (no active DHCP pool): a restart would not be a repair.',
+  dhcp_pool_unknown: 'Whether dnsmasq hands out addresses on this router is unknown: blocked.',
+  not_sent_changed: 'Not sent: the entry has changed since the dialog was opened. Please close the dialog and check the entry again.',
+  timeout: 'No answer within 30 s. Whether the step was carried out is unclear; the view is reloaded.',
+  network: 'No connection to Home Assistant.',
+};
+
+/** What the administrator can do about a refusal (English). */
+export const REFUSAL_HINT_EN: Readonly<Record<string, string>> = {
+  netdiag_not_measured: 'The first round comes one measuring interval after the start (an option of network diagnostics). Then start the preflight again.',
+  netdiag_not_running: 'Switch on network diagnostics in the integration options, wait for their first round (one measuring interval) and start the preflight again.',
+  nothing_executable: 'What is missing is listed in the plan of this entry ("Was würde blockieren"). When the situation changes, start the preflight again.',
+  insufficient_evidence_sources: 'What is missing is listed in the plan of this entry ("Was würde blockieren"). When the situation changes, start the preflight again.',
+  preflight_rate_limited: 'Try again in 30 seconds.',
+  mode_not_approval: 'Set the router to approval mode and try again.',
+  binding_changed: 'The entry has been reloaded: check the details and approve again.',
+  not_sent_changed: 'If the entry still waits for approval, open the dialog again; otherwise the entry shows how it ended.',
+  neighbours_changed: 'The entry has been reloaded: confirm the routers again and approve.',
+};

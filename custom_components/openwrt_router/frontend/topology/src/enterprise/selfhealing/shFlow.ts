@@ -18,6 +18,7 @@
  */
 
 import { ACTION_ID_RE, BREAKER_PART_RE, HASH_RE, ROUTER_ID_RE, ShApiError, routeText } from './shLogic.ts';
+import { NOTICE_TEXT, REASON_TEXT_EN, REFUSAL_HINT, REFUSAL_HINT_EN, type ShLang } from './shTexts.ts';
 import type { Detail, Neighbour, ShWriteApi, WriteResult } from './shTypes';
 
 export type DialogKind =
@@ -42,7 +43,13 @@ export interface DialogTarget {
 
 export interface FlowMessage {
   ok: boolean;
+  /** The German sentence (the live region reads it out). */
   text: string;
+  /** 1.59.10: which step of which record was answered (the visible notice sits next to its button). */
+  step?: DialogKind;
+  actionId?: string | null;
+  /** The machine-readable reason of a refusal (the 409 reason, else the error code); null: none. */
+  reason?: string | null;
 }
 
 export interface FlowState {
@@ -155,6 +162,9 @@ export function mustCloseDialog(s: FlowState, allowed: boolean): boolean {
   return s.dialog !== null && !allowed;
 }
 
+/** An approval not sent because its record changed (or vanished) since the dialog opened. */
+export const NOT_SENT_CHANGED = 'Nicht gesendet: der Vorgang hat sich seit dem Öffnen des Dialogs geändert. Bitte den Dialog schließen und den Eintrag neu prüfen.';
+
 /** What a failed request means, in a sentence (the server's message is never shown). */
 export function failureText(err: unknown): string {
   if (!(err instanceof ShApiError)) {
@@ -174,13 +184,62 @@ export function failureText(err: unknown): string {
 }
 
 function successText(r: WriteResult): FlowMessage {
-  return { ok: r.ok, text: r.ok ? routeText(r.code) : `Nicht ausgeführt: ${routeText(r.code)}` };
+  return { ok: r.ok, text: r.ok ? routeText(r.code) : `Nicht ausgeführt: ${routeText(r.code)}`, reason: r.ok ? null : r.code };
+}
+
+/** The machine-readable reason of a failed request (null: none to name). */
+export function failureReason(err: unknown): string | null {
+  if (!(err instanceof ShApiError)) return 'network';
+  return err.details.reason ?? (err.code || null);
+}
+
+/** The language of the notice: German for a German Home Assistant (or none known), English otherwise. */
+export function langOf(language: string | null | undefined): ShLang {
+  return typeof language === 'string' && language !== '' && !/^de\b/i.test(language) ? 'en' : 'de';
+}
+
+export interface RefusalView {
+  title: string;
+  reason: string;
+  hint: string;
+  close: string;
+}
+
+/**
+ * What the visible notice of a refused or failed step says (1.59.10): never
+ * shown for a success. German: the sentence of the flow and the hint of the
+ * code; English: the English text of the code, or "refused" with the code.
+ */
+export function refusalView(m: FlowMessage | null | undefined, lang: ShLang = 'de'): RefusalView | null {
+  if (!m || m.ok) return null;
+  const t = NOTICE_TEXT[lang];
+  const code = m.reason ?? null;
+  // the server refused (a 409, 403 …); not sent or no login: "not carried out"
+  const refused = code !== null && !['network', 'timeout', 'not_connected', 'not_sent', 'not_sent_changed'].includes(code);
+  // no answer: whether the step ran is not known (review P2-1)
+  const title = code === 'network' || code === 'timeout' ? t.title_unclear
+    : !refused ? t.title_failed
+    : m.step === 'preflight' ? t.title_preflight
+    : m.step === 'approve' ? t.title_approve
+    : t.title_other;
+  if (lang === 'en') {
+    const reason = code !== null && REASON_TEXT_EN[code] ? REASON_TEXT_EN[code] : `${t.unknown_reason}${code ? ` (${code})` : ''}.`;
+    return { title, reason, hint: (code !== null && REFUSAL_HINT_EN[code]) || t.hint_default, close: t.close };
+  }
+  return { title, reason: m.text, hint: (code !== null && REFUSAL_HINT[code]) || t.hint_default, close: t.close };
+}
+
+/** The notice belongs next to the button of the shown record (else at the top of the tab). */
+export function noticeInDetail(m: FlowMessage | null | undefined, shownActionId: string | null | undefined): boolean {
+  return !!m && !m.ok && !!m.actionId && m.actionId === shownActionId && (m.step === 'preflight' || m.step === 'approve');
 }
 
 export interface ShFlow {
   readonly state: FlowState;
   open(target: DialogTarget): void;
   close(): void;
+  /** Clears the last result (the visible notice); nothing while a request runs. */
+  dismiss(): void;
   setAck(value: boolean): void;
   /** Ticks or unticks the box of one router of `list` (the list the dialog shows now). */
   setNeighbourAck(token: string, value: boolean, list: readonly Neighbour[]): void;
@@ -234,6 +293,10 @@ export function createShFlow(o: {
       if (state.busy) return;
       set({ dialog: null, ack: false, neighbourKey: null, neighbourAcks: [] });
     },
+    dismiss() {
+      if (state.busy || state.result === null) return;
+      set({ result: null });
+    },
     setAck(value) {
       if (state.busy || !state.dialog) return;
       set({ ack: value === true });
@@ -246,7 +309,15 @@ export function createShFlow(o: {
       set({ neighbourKey: key, neighbourAcks: value === true ? [...base, token] : base });
     },
     async confirm(current = null) {
-      if (!canConfirm(state, current)) return;
+      if (!canConfirm(state, current)) {
+        // 1.59.10: a click that sends nothing says so (the silent "Freigeben und ausführen" of
+        // the TODO): an open approval whose record changed since the dialog opened, or is gone
+        const t = state.dialog;
+        if (t && !state.busy && t.kind === 'approve' && targetComplete(t) && state.ack && !ticketMatches(t, current)) {
+          set({ result: { ok: false, text: NOT_SENT_CHANGED, reason: 'not_sent_changed', step: t.kind, actionId: t.actionId ?? null } });
+        }
+        return;
+      }
       const target = state.dialog as DialogTarget;
       const ack = state.ack;
       const neighbours = ackedNeighbours(state, current?.neighboursToConfirm);
@@ -257,8 +328,10 @@ export function createShFlow(o: {
         answer = await send(target, ack, neighbours);
         result = successText(answer);
       } catch (err) {
-        result = { ok: false, text: failureText(err) };
+        result = { ok: false, text: failureText(err), reason: failureReason(err) };
       }
+      // which step of which record: the tab shows the notice next to its button
+      result = { ...result, step: target.kind, actionId: target.actionId ?? null };
       set({ busy: false, dialog: null, ack: false, neighbourKey: null, neighbourAcks: [], result });
       o.onDone?.(target, answer);
     },

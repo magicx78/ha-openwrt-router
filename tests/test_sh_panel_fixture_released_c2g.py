@@ -14,6 +14,8 @@ drives the real engine over the approval path against the
   its preflight result, ticket and backup statement;
 * a router hold and a paused fleet placed in the store, so the escalation
   block shows breaker, holds and the fleet pause;
+* 1.59.10: the proposal before its preflight and the preflight refused
+  with the reason ``netdiag_not_measured`` (409; right after a restart);
 * the answers of the writing routes the tab shows: a mode change (200), an
   approval with a stale ticket (409 ``refused``), a missing confirmation
   (400) and an unknown record (404).
@@ -133,6 +135,20 @@ async def build() -> dict[str, Any]:
         # guard's 30 s rate limit of the first preflight has passed)
         flow.w.api.guard._guard._calls.clear()
         origin = flow.proposed("inc-2")
+        # 1.59.10: the proposal as the tab shows it before the preflight, and
+        # the refusal right after a restart (no measurement of network
+        # diagnostics yet: the source has no candidate and says why)
+        out["detail_proposed"] = await call("GET", f"{B}/actions/{origin}")
+        out["plan_proposed"] = await call("GET", f"{B}/plans?action_id={origin}")
+        kept_candidate = source.candidate_action
+        source.candidate_action = None
+        source.refusal = lambda _engine, _record: "netdiag_not_measured"
+        out["preflight_refused_netdiag"] = await call(
+            "POST", f"{B}/actions/{origin}/preflight", {}
+        )
+        source.candidate_action = kept_candidate
+        del source.refusal
+        # the refusal booked no rate window: the same click right after works
         pre = await call("POST", f"{B}/actions/{origin}/preflight", {})
         assert pre["status"] == 202, pre
         await flow.idle()
@@ -242,6 +258,15 @@ async def test_the_released_fixture_is_the_real_route_answer(
     (plan,) = doc["plan_waiting"]["body"]["plans"]
     assert plan["action_id"] == waiting["action_id"]
     assert plan["action_type"] == "service.restart"
+    proposed = doc["detail_proposed"]["body"]["action"]
+    assert (proposed["state"], proposed["action_type"]) == (
+        "proposed",
+        "observe.evaluate",
+    )
+    refused = doc["preflight_refused_netdiag"]
+    assert refused["status"] == 409
+    assert refused["body"]["code"] == "refused"
+    assert refused["body"]["details"] == {"reason": "netdiag_not_measured"}
     assert doc["approve_stale"]["status"] == 409
     assert doc["approve_stale"]["body"]["code"] == "refused"
     assert doc["approve_no_ack"]["status"] == 400

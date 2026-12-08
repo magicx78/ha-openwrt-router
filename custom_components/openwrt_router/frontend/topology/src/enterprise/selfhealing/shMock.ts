@@ -25,6 +25,12 @@
  * approval is then blocked anyway (no "Freigeben …", the reasons instead).
  * released-clear: the same answers without holds, pause and breaker, so the
  * approval can be given (dialog up to just before sending).
+ * released-preflight (1.59.10): released-clear plus the proposal before its
+ * preflight (detail_proposed, shown as proposed in the list). The first
+ * "Vorabprüfung starten" gets the recorded refusal right after a restart
+ * (409 netdiag_not_measured), the second one the recorded 202: the waiting
+ * repair opens with "Freigeben …". ?shlang=en gives Home Assistant's language
+ * as English (the notice of a refused step follows it).
  */
 
 import fixture from './shFixture.json';
@@ -36,11 +42,12 @@ type Answer = { status: number; body: unknown };
 const F = fixture as unknown as Record<string, Answer>;
 const FR = releasedFixture as unknown as Record<string, Answer>;
 
-export function mockHass(scenario: string): ShHass {
+export function mockHass(scenario: string, language: string | null = null): ShHass {
   const admin = scenario !== 'user' && scenario !== 'forbidden' && scenario !== 'released-user';
   return {
     callApi: () => Promise.reject(new Error('mock')),
     user: { is_admin: admin },
+    ...(language ? { language, locale: { language } } : {}),
   };
 }
 
@@ -152,20 +159,43 @@ export function releasedOverview(a: Answer, how: 'fleet_hold' | 'clear'): Answer
   return { status: a.status, body: b };
 }
 
-function releasedApi(user: boolean, clear = false): ShApi {
-  const byId = (id: string) => ['detail_waiting', 'detail_manual'].find(
+/** The id of the recorded proposal before its preflight (released-preflight). */
+const proposedId = (): string | null =>
+  (FR.detail_proposed?.body as { action?: { action_id?: string } } | undefined)?.action?.action_id ?? null;
+
+/** The list with the recorded proposal still proposed (its preflight has not run in this scenario). */
+function withProposal(a: Answer): Answer {
+  const b = structuredClone(a.body) as { actions: Obj[] };
+  const id = proposedId();
+  b.actions = b.actions.map(r => (r.action_id === id ? { ...r, state: 'proposed', terminal: false } : r));
+  return { status: a.status, body: b };
+}
+
+function releasedApi(user: boolean, clear = false, proposal = false): ShApi {
+  const byId = (id: string) => [...(proposal ? ['detail_proposed'] : []), 'detail_waiting', 'detail_manual'].find(
     k => (FR[k]?.body as { action?: { action_id?: string } } | undefined)?.action?.action_id === id,
   );
   return {
     overview: () => answer(user ? fresh('user_overview') : releasedOverview(fresh('overview'), clear ? 'clear' : 'fleet_hold'), parseOverview),
-    actions: () => answer(fresh('actions'), parseActions),
+    actions: () => answer(proposal ? withProposal(fresh('actions')) : fresh('actions'), parseActions),
     action: (id: string) => {
       const key = byId(id);
       return key ? answer(fresh(key), parseDetail) : answer(F.unknown_action, parseDetail);
     },
-    plan: (id: string) => answer(fresh('plans'), parsePlans).then(all => all.find(p => p.actionId === id) ?? null),
+    plan: (id: string) => (proposal && id === proposedId()
+      ? answer(fresh('plan_proposed'), parsePlans).then(all => all[0] ?? null)
+      : answer(fresh('plans'), parsePlans).then(all => all.find(p => p.actionId === id) ?? null)),
     settings: () => answer(fresh('settings'), parseSettings),
   };
+}
+
+/** A recorded error answer of a writing route, as the real client turns it into an error. */
+function recordedFailure(key: string): Promise<WriteResult> {
+  const a = FR[key];
+  const b = (a?.body ?? {}) as { code?: string; details?: { reason?: string } };
+  return new Promise((_, reject) => setTimeout(
+    () => reject(new ShApiError(a?.status ?? null, b.code ?? '', { reason: b.details?.reason })), 600,
+  ));
 }
 
 /** The writing mock: answers like the recorded routes, changes nothing. */
@@ -181,9 +211,18 @@ export function createMockShWriteApi(scenario: string): ShWriteApi {
       cancel: down, escalate: down, releaseStuck: down, releaseHold: down, acknowledgeBreaker: down,
     };
   }
+  // released-preflight: the first preflight is refused like right after a restart, the next one starts
+  let refusals = scenario === 'released-preflight' ? 1 : 0;
+  const waitingId = (FR.detail_waiting?.body as { action?: { action_id?: string } } | undefined)?.action?.action_id ?? null;
   return {
     setMode: (_rid, mode) => ok(`mode_${mode}`),
-    preflight: id => ok('preflight_started', id),
+    preflight: id => {
+      if (refusals > 0) {
+        refusals -= 1;
+        return recordedFailure('preflight_refused_netdiag');
+      }
+      return scenario === 'released-preflight' ? ok('preflight_started', waitingId) : ok('preflight_started', id);
+    },
     approve: (id, input) => (input.savedConfigIsRunning === true ? ok('approved', id) : fail(400, 'invalid_request', 'missing')),
     // the recorded refusal of a stale ticket, for an id the fixture does not know
     reject: id => (FR.detail_waiting && (FR.detail_waiting.body as { action: { action_id: string } }).action.action_id === id
@@ -198,8 +237,8 @@ export function createMockShWriteApi(scenario: string): ShWriteApi {
 }
 
 export function createMockShApi(scenario: string): ShApi {
-  if (scenario === 'released' || scenario === 'released-user' || scenario === 'released-clear') {
-    return releasedApi(scenario === 'released-user', scenario === 'released-clear');
+  if (scenario === 'released' || scenario === 'released-user' || scenario === 'released-clear' || scenario === 'released-preflight') {
+    return releasedApi(scenario === 'released-user', scenario === 'released-clear' || scenario === 'released-preflight', scenario === 'released-preflight');
   }
   const fail = () => Promise.reject(new Error('mock: request failed'));
   if (scenario === 'error') {
