@@ -7,6 +7,8 @@
  * wrongly typed value is null, never 0.
  */
 
+import type { ChannelPlan } from './channelPlanLogic.ts';
+
 export type RfStatus = 'off' | 'not_ready' | 'ready';
 export type MetricState = 'measured' | 'no_data' | 'unsupported' | 'unreachable' | 'stale';
 export type Tone = 'ok' | 'info' | 'warn' | 'critical' | 'muted';
@@ -46,6 +48,8 @@ export interface RouterRow {
   reads: string[];
   everyNPolls: number | null;
   lastPollAt: number | null;
+  /** 1.59.12: extra reads rest at elevated router load since (null: no rest). */
+  pausedLoadSince: number | null;
   health: Health;
 }
 
@@ -213,6 +217,8 @@ export interface WifiApi {
   overview(): Promise<Overview>;
   radios(): Promise<RadiosView>;
   channelMap(): Promise<ChannelMap>;
+  /** Fleet channel plan of the normal poll (1.59.12), answered with RF off too. */
+  channelPlan(): Promise<ChannelPlan>;
   recommendations(): Promise<Recommendations>;
   timeline(query: TimelineQuery): Promise<Timeline>;
   /** Sensitive for admins: the backend asks the Core guard once per HA login. */

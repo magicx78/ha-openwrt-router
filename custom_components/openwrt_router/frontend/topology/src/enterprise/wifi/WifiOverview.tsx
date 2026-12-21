@@ -69,6 +69,11 @@ function RouterLine({ row, status }: { row: RouterRow; status: Overview['status'
         {row.everyNPolls !== null && row.reads.length > 0 ? `, alle ${fmtNum(row.everyNPolls)} Abfragen` : ''}
       </Fact>
       <Fact name="Letzte Abfrage">{row.lastPollAt === null ? <Unknown text={`${DASH} noch keine`} /> : formatTs(row.lastPollAt)}</Fact>
+      {row.pausedLoadSince !== null && (
+        <Fact name="Pause">
+          <span className="wifi-tone-warn">pausiert wegen Router-Last seit {formatTs(row.pausedLoadSince)}</span>
+        </Fact>
+      )}
     </li>
   );
 }

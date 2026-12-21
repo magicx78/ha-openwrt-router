@@ -166,6 +166,8 @@ def rf_hass() -> Any:
         return asyncio.get_running_loop().create_task(coro, name=name)
 
     hass.async_create_task = create_task
+    # 1.59.12: the RF round runs as a background task
+    hass.async_create_background_task = create_task
     return hass
 
 
@@ -218,6 +220,7 @@ async def new_center(
     center.router_id_of = mapping.get
     center.capability_of = capability or (lambda _rid, _name: (False, "not_detected"))
     center.read = reader
+    center.round_delay_s = 0.0  # 1.59.12: no real wait before a round in tests
     await center.async_load()
     for config_entry, coordinator in entries:
         center.add_entry(config_entry, coordinator)

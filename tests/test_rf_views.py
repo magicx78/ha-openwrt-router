@@ -68,6 +68,7 @@ ROUTES = (
     "/timeline",
     "/roaming",
     "/recommendations",
+    "/channel_plan",  # 1.59.12: fleet channel plan of the normal poll
 )
 # The Core router id is the agreed identity (as in the Security Center routes);
 # MACs, SSIDs and kernel interface names never leave the center.
@@ -361,6 +362,18 @@ SCHEMA: dict[str, set[str]] = {
     "/timeline": BASE_KEYS | {"window", "radios"},
     "/roaming": BASE_KEYS | {"window_s", "per_radio", "events", "events_restricted"},
     "/recommendations": BASE_KEYS | {"recommendations", "load", "distribution"},
+    # 1.59.12: computed from the normal poll, the same with RF off
+    "/channel_plan": BASE_KEYS
+    | {
+        "conflicts",
+        "avoidable",
+        "unavoidable",
+        "bands",
+        "findings",
+        "mesh_pairs",
+        "measured",
+        "neighbours",
+    },
 }
 HEALTH_KEYS = {"score", "grade", "coverage", "capped", "withheld"}
 RADIO_KEYS = {

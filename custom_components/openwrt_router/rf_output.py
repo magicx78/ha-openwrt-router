@@ -39,6 +39,11 @@ def _base(center: Any) -> dict[str, Any]:
     }
 
 
+def base_of(center: Any) -> dict[str, Any]:
+    """The keys every route of the RF base answers with (schema, status …)."""
+    return _base(center)
+
+
 def _health(center: Any, health: Any, *, components: bool = False) -> dict[str, Any]:
     """Score only while ready; otherwise withheld (never an all-clear)."""
     reasons = center.not_ready_reasons()
@@ -91,6 +96,8 @@ def overview(center: Any) -> dict[str, Any]:
                     "reads": sorted(state.options.kinds),
                     "every_n_polls": state.options.every_n_polls,
                     "last_poll_at": state.last_poll_at,
+                    # 1.59.12: extra reads rest at elevated router load since
+                    "paused_load_since": state.load_paused_since,
                     "health": _health(center, fleet.ap_health.get(state.router_id)),
                 }
             )

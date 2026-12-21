@@ -59,7 +59,9 @@ class Router:
         self.assoc_reads = 0
 
     def system_info(self, _params: dict[str, Any]) -> dict[str, Any]:
-        return {**SYSTEM_INFO, "uptime": self.uptime}
+        # 1.59.12: a quiet router (load 0.1). The shared mock reports 1.0 / 2.0
+        # (100 % / 200 % on one core), where RF rests since 1.59.12.
+        return {**SYSTEM_INFO, "uptime": self.uptime, "load": [6554, 6554, 6554]}
 
     @staticmethod
     def iwinfo_info(params: dict[str, Any]) -> Any:
@@ -141,6 +143,7 @@ async def _run(opts: dict[str, Any], polls: int = 3) -> tuple[Any, ...]:
         center.module_key = KEY
         center.router_id_of = {"e1": RID1}.get
         center.capability_of = lambda _rid, _name: (False, "not_detected")
+        center.round_delay_s = 0.0  # 1.59.12: no real wait before a round
         await center.async_load()
         center.add_entry(entry("e1", opts), coordinator)
         connect = AsyncMock(side_effect=AssertionError("SSH must not be used"))

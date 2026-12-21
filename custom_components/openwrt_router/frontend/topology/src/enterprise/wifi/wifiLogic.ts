@@ -76,11 +76,12 @@ export const SERIES_INFO: Record<string, { label: string; kind: ValueKind }> = {
 };
 export const SERIES_IDS: readonly string[] = Object.keys(SERIES_INFO);
 
-export type SectionId = 'overview' | 'radios' | 'channels' | 'timeline' | 'roaming' | 'recommendations';
+export type SectionId = 'overview' | 'radios' | 'channels' | 'plan' | 'timeline' | 'roaming' | 'recommendations';
 export const SECTIONS: readonly { id: SectionId; title: string }[] = [
   { id: 'overview', title: 'Übersicht' },
   { id: 'radios', title: 'Radios' },
   { id: 'channels', title: 'Kanalkarte' },
+  { id: 'plan', title: 'Kanalplan' },
   { id: 'timeline', title: 'RF-Zeitverlauf' },
   { id: 'roaming', title: 'Roaming' },
   { id: 'recommendations', title: 'Empfehlungen' },
@@ -183,6 +184,7 @@ function parseRouter(o: Obj): RouterRow | null {
     reads: strList(o.reads),
     everyNPolls: numOrNull(o.every_n_polls),
     lastPollAt: numOrNull(o.last_poll_at),
+    pausedLoadSince: numOrNull(o.paused_load_since),
     health: parseHealth(o.health),
   };
 }

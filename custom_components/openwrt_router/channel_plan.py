@@ -23,12 +23,19 @@ same_channel/overlap pair; it is added to the finding as ``rf_status``.
 Without the callback (RF off) the findings are exactly the same as before.
 A finding is only taken off the Repairs issue when ``rf_status`` says
 ``downgraded`` (see :func:`rf_downgraded`).
+
+802.11s mesh (1.59.12): two radios linked by a mesh have to share their
+channel. ``analyze(radios, mesh_pairs=...)`` leaves out the same_channel
+pairs that :func:`mesh_pairs` proved from the normal poll (``mesh_peers``
+plus ``wifi_radios``, no extra call). Anything unclear proves nothing: the
+pair stays a conflict, as before.
 """
 
 from __future__ import annotations
 
+import logging
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -41,9 +48,12 @@ from .const import (
     RADIO_KEY_HTMODE,
     RADIO_KEY_IFNAME,
     RADIO_KEY_MODE,
+    RADIO_KEY_NAME,
     RADIO_KEY_PHY,
 )
 from .wifi_band import band_from_frequency
+
+_LOGGER = logging.getLogger(__name__)
 
 FINDING_SAME_CHANNEL = "same_channel"
 FINDING_OVERLAP = "overlap"
@@ -83,6 +93,13 @@ _WIDTH_RE = re.compile(r"(\d+)")
 
 # iwinfo reports "Master", UCI "ap"; anything else is not an AP interface.
 _AP_MODES = frozenset({"", "master", "ap"})
+# iwinfo "Mesh Point", UCI/netifd "mesh" (const.MESH_IFACE_MODES)
+_MESH_MODES = frozenset({"mesh", "mesh point", "mesh_point"})
+
+# One radio of the fleet: (entry_id, phy).
+RadioKey = tuple[str, str]
+# Pairs of radios that share a channel because of a proven mesh link.
+MeshPairs = frozenset[frozenset[RadioKey]]
 
 
 @dataclass(frozen=True)
@@ -112,6 +129,11 @@ class Radio:
         n = self.width // 20
         first = self.center - 2 * (n - 1)
         return [first + 4 * i for i in range(n)]
+
+    @property
+    def key(self) -> RadioKey:
+        """(entry_id, phy): the radio's identity across the fleet."""
+        return (self.entry_id, self.phy)
 
     def as_attr(self) -> dict[str, Any]:
         """Return the radio as a compact attribute dict."""
@@ -250,7 +272,9 @@ def radios_from_ap_interfaces(
 
 
 def analyze(
-    radios: list[Radio], rf: PairEvidence | None = None
+    radios: list[Radio],
+    rf: PairEvidence | None = None,
+    mesh_pairs: MeshPairs | None = None,
 ) -> list[dict[str, Any]]:
     """Return all channel plan findings for the given radios.
 
@@ -258,30 +282,26 @@ def analyze(
     Pairs are only compared within a band and never with themselves; two
     SSIDs on one radio are a single Radio and therefore never a finding.
     ``rf`` (WiFi RF on) adds ``rf_status`` to same_channel/overlap findings
-    for which it returns evidence; nothing else changes.
+    for which it returns evidence; nothing else changes. ``mesh_pairs``
+    (:func:`mesh_pairs`) are left out: a proven mesh link has to share its
+    channel.
     """
     findings: list[dict[str, Any]] = []
     for radio in radios:
         if radio.band == BAND_24 and radio.channel not in STANDARD_24_CHANNELS:
             findings.append(_finding(FINDING_NON_STANDARD_24, [radio]))
-        if radio.band == BAND_5 and any(
-            DFS_FIRST_CHANNEL <= ch <= DFS_LAST_CHANNEL for ch in radio.subchannels()
-        ):
+        if radio.band == BAND_5 and is_dfs(radio.subchannels()):
             findings.append(_finding(FINDING_DFS, [radio]))
 
+    mesh = mesh_pairs or frozenset()
     for i, a in enumerate(radios):
         for b in radios[i + 1 :]:
-            if a.band != b.band or (a.entry_id, a.phy) == (b.entry_id, b.phy):
+            kind = pair_kind(a, b)
+            if kind is None:
                 continue
-            if a.backhaul or b.backhaul:
+            if kind == FINDING_SAME_CHANNEL and frozenset({a.key, b.key}) in mesh:
                 continue
-            if a.channel == b.channel:
-                findings.append(_pair_finding(FINDING_SAME_CHANNEL, a, b, rf))
-                continue
-            a_low, a_high = a.span_mhz()
-            b_low, b_high = b.span_mhz()
-            if max(a_low, b_low) < min(a_high, b_high):
-                findings.append(_pair_finding(FINDING_OVERLAP, a, b, rf))
+            findings.append(_pair_finding(kind, a, b, rf))
 
     findings.sort(
         key=lambda f: (
@@ -291,6 +311,181 @@ def analyze(
         )
     )
     return findings
+
+
+def pair_kind(a: Radio, b: Radio) -> str | None:
+    """same_channel, overlap or None for two radios (backhaul: never)."""
+    if a.band != b.band or a.key == b.key:
+        return None
+    if a.backhaul or b.backhaul:
+        return None
+    if a.channel == b.channel:
+        return FINDING_SAME_CHANNEL
+    a_low, a_high = a.span_mhz()
+    b_low, b_high = b.span_mhz()
+    if max(a_low, b_low) < min(a_high, b_high):
+        return FINDING_OVERLAP
+    return None
+
+
+def is_dfs(subchannels: Iterable[int]) -> bool:
+    """True when one 20 MHz sub-channel is a 5 GHz DFS channel (52–144)."""
+    return any(DFS_FIRST_CHANNEL <= ch <= DFS_LAST_CHANNEL for ch in subchannels)
+
+
+# --- 802.11s mesh pairs (1.59.12) -----------------------------------------------------
+
+
+@dataclass(frozen=True)
+class MeshIface:
+    """One 802.11s mesh interface of a router, from the normal poll.
+
+    ``mac``: its own MAC (lower case, "" unknown); ``peers``: MACs of its
+    established peers; ``radio``: the AP radio that carries it, or None when
+    the poll data does not name it unambiguously.
+    """
+
+    entry_id: str
+    mac: str
+    peers: frozenset[str]
+    radio: RadioKey | None
+
+
+def mesh_ifaces_from_data(
+    entry_id: str,
+    mesh_peers: Any,
+    wifi_radios: Any,
+    radios: Iterable[Radio],
+) -> list[MeshIface]:
+    """The mesh interfaces of one router (no I/O, never raises).
+
+    ``mesh_peers``: ``api.get_mesh_peers`` (``ifname``, own ``mac``,
+    ``peers``); ``wifi_radios``: the poll's radio list, one entry per
+    wifi-iface with the radio's name (UCI ``radio0``, or the phy on the
+    iwinfo path), the configured mode, band and, when known, channel;
+    ``radios``: this router's radios (:func:`radios_from_ap_interfaces`).
+
+    The carrying radio is named only when the mesh section's radio also
+    has an access point (else the mesh radio has no AP radio of its own and
+    an AP radio on the same channel is a real neighbour) and exactly one of
+    the router's radios fits its band (and channel, when known).
+    """
+    if not isinstance(mesh_peers, list):
+        return []
+    entries = (
+        [e for e in wifi_radios if isinstance(e, Mapping)]
+        if isinstance(wifi_radios, list)
+        else []
+    )
+    mesh_entries = [
+        e
+        for e in entries
+        if _mode(e) in _MESH_MODES and e.get(RADIO_KEY_ENABLED, True) is not False
+    ]
+    own = [r for r in radios if r.entry_id == entry_id]
+    items = [i for i in mesh_peers if isinstance(i, Mapping)]
+    out: list[MeshIface] = []
+    for item in items:
+        ifname = item.get("ifname")
+        peers = item.get("peers")
+        if not isinstance(ifname, str) or not isinstance(peers, list):
+            continue
+        mac = item.get("mac")
+        mac = mac.strip().lower() if isinstance(mac, str) else ""
+        entry = _mesh_entry(ifname, mesh_entries, single=len(items) == 1)
+        out.append(
+            MeshIface(
+                entry_id=entry_id,
+                mac=mac,
+                peers=frozenset(
+                    p.strip().lower() for p in peers if isinstance(p, str) and p.strip()
+                ),
+                radio=None if entry is None else _carrying_radio(entry, entries, own),
+            )
+        )
+    return out
+
+
+def mesh_pairs(ifaces: Iterable[MeshIface], radios: Iterable[Radio]) -> MeshPairs:
+    """Radio pairs a proven mesh link ties to one channel (no I/O).
+
+    A link is proven when one side lists the other's own mesh MAC as an
+    established peer; a MAC two routers claim proves nothing for either.
+    Both sides must name their carrying radio, in the same band on the same
+    primary channel. Radios linked through a chain (A–B, B–C) are one mesh
+    and share one channel: every pair inside it is returned.
+    """
+    ifaces = list(ifaces)
+    by_key = {r.key: r for r in radios}
+    owners: dict[str, MeshIface | None] = {}
+    for iface in ifaces:
+        if iface.mac:
+            owners[iface.mac] = iface if iface.mac not in owners else None
+    parent: dict[RadioKey, RadioKey] = {}
+
+    def find(key: RadioKey) -> RadioKey:
+        while parent.setdefault(key, key) != key:
+            key = parent[key]
+        return key
+
+    for iface in ifaces:
+        if iface.radio is None or (iface.mac and owners.get(iface.mac) is None):
+            continue
+        for peer in sorted(iface.peers):
+            other = owners.get(peer)
+            if other is None or other.radio is None or other.entry_id == iface.entry_id:
+                continue
+            a, b = by_key.get(iface.radio), by_key.get(other.radio)
+            if a is None or b is None or (a.band, a.channel) != (b.band, b.channel):
+                continue
+            parent[find(a.key)] = find(b.key)
+    groups: dict[RadioKey, list[RadioKey]] = {}
+    for key in parent:
+        groups.setdefault(find(key), []).append(key)
+    pairs: set[frozenset[RadioKey]] = set()
+    for members in groups.values():
+        for i, a_key in enumerate(sorted(members)):
+            for b_key in sorted(members)[i + 1 :]:
+                pairs.add(frozenset({a_key, b_key}))
+    return frozenset(pairs)
+
+
+def _mode(entry: Mapping[str, Any]) -> str:
+    return str(entry.get(RADIO_KEY_MODE) or "").strip().lower()
+
+
+def _mesh_entry(
+    ifname: str, mesh_entries: list[Mapping[str, Any]], *, single: bool
+) -> Mapping[str, Any] | None:
+    """The wifi_radios entry of a mesh interface, or None (unclear)."""
+    named = [e for e in mesh_entries if e.get(RADIO_KEY_IFNAME) == ifname]
+    if len(named) == 1:
+        return named[0]
+    if not named and single and len(mesh_entries) == 1:
+        return mesh_entries[0]
+    return None
+
+
+def _carrying_radio(
+    entry: Mapping[str, Any], entries: list[Mapping[str, Any]], own: list[Radio]
+) -> RadioKey | None:
+    device = entry.get(RADIO_KEY_NAME)
+    band = entry.get(RADIO_KEY_BAND)
+    if not isinstance(device, str) or not device or band not in _BAND_LABELS:
+        return None
+    if not any(
+        e.get(RADIO_KEY_NAME) == device
+        and _mode(e) in _AP_MODES
+        and e.get(RADIO_KEY_ENABLED, True) is not False
+        for e in entries
+    ):
+        return None  # a mesh-only radio carries no AP radio
+    channel = _as_int(entry.get(RADIO_KEY_CHANNEL))
+    fits = [r for r in own if r.band == band and (channel <= 0 or r.channel == channel)]
+    by_phy = [r for r in fits if r.phy == device]
+    if len(by_phy) == 1:
+        return by_phy[0].key
+    return fits[0].key if len(fits) == 1 else None
 
 
 def format_finding(finding: dict[str, Any]) -> str:

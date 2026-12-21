@@ -1058,6 +1058,23 @@ WIFI_RF_EVERY_N_POLLS_MAX = 60
 WIFI_RF_FLOOR_TOLERANCE_S = 5.0
 # Overall time limit of one round of extra calls of one router.
 WIFI_RF_ROUND_TIMEOUT_S = 20.0
+# 1.59.12 (plan 2026-12-21-wlan-funkanalyse-last, V7): the extra reads rest
+# at elevated router load already, not only when the coordinator throttles
+# above 100 % (cpu_load: load average per core in %). Measured on the fleet
+# 2026-12-21 (24 h, RF off): the weakest boxes peak at 58–65 % (1 min) and
+# 22–28 % (5 min), the gateway at 116 % (1 min) and 46.5 % (5 min) in spikes
+# every 11–13 min. 70 % (1 min) catches such a spike before it reaches the
+# throttle; 50 % (5 min) catches sustained load that no 1-min spike shows.
+# RF only reads again below the lower values (hysteresis: a load hovering
+# around a threshold does not switch the reads on and off every poll).
+RF_PAUSE_LOAD_1MIN_PERCENT = 70.0
+RF_PAUSE_LOAD_5MIN_PERCENT = 50.0
+RF_RESUME_LOAD_1MIN_PERCENT = 50.0
+RF_RESUME_LOAD_5MIN_PERCENT = 35.0
+# 1.59.12 (V6): a round starts this long after the poll, not at once, so the
+# poll's own calls and the extra reads do not reach rpcd together. With the
+# round limit above it still ends 20 s before the next 60 s poll.
+RF_ROUND_START_DELAY_S = 20.0
 # Capability probes after an error back off up to this long.
 WIFI_RF_PROBE_BACKOFF_MAX_S = 3600.0
 DATA_WIFI_RF_CENTER = f"{DOMAIN}_wifi_rf_center"
