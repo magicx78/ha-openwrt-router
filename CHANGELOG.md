@@ -4,6 +4,33 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.11] - 2026-12-21
+
+### Fixed
+
+- **Panel am Handy: Einträge der unteren Tab-Leiste lagen ohne Hinweis außerhalb des
+  Bildschirms.** An der echten Instanz mit 1.59.10 bei 375 px gemessen: Die Leiste ist
+  440 px breit, „Enterprise“ lag halb, „Einst.“ ganz außerhalb, und auch der gewählte
+  Eintrag blieb dort, wo die Leiste gerade stand. Bei den Enterprise-Reitern lag
+  „Self-Healing“ ebenso außerhalb, ohne dass etwas auf weitere Reiter hinwies.
+  - **Klarstellung:** Die Leiste rollt unter 440 px Breite seitlich. Jeder Eintrag bleibt
+    mindestens 44 px breit (Antippfläche, bewusst seit 1.59.2). Die Angabe „zehn Einträge
+    ab 360 px“ aus 1.58.2 gilt seit 1.59.2 nicht mehr.
+  - Der gewählte Eintrag wird jetzt in der unteren Leiste und in den Enterprise-Reitern in
+    den sichtbaren Bereich geholt, beim Laden sofort, beim Wechsel weich gerollt; mit
+    „Bewegung reduzieren“ (`prefers-reduced-motion`) ohne Animation. Gerollt wird nur die
+    Leiste selbst, nie die Seite.
+  - Die Enterprise-Reiter zeigen am Handy wie die untere Leiste einen Schatten auf der Seite,
+    auf der weitere Reiter folgen (Farben der Marke, nur CSS).
+  - Desktop unverändert. Bundle neu gebaut, `_PANEL_VERSION` `20261221-mobile-tabbar-1`.
+- **Vergleich:** Der leere Vergleich sagte „Snapshots werden automatisch alle 5 Minuten
+  gespeichert“. Tatsächlich entsteht ein Snapshot alle 10 Abfragen, bei der üblichen
+  60-Sekunden-Abfrage also etwa alle 10 Minuten (bei gedrosselter Abfrage seltener); der
+  Text sagt das jetzt.
+- **Geprüft:** Tests auf die Layout-Regeln (CSS und Bundle) und auf die Rollrechnung, dazu
+  im Vite-Dev-Server mit Mock-Daten bei 360, 375 und 1280 px nachgemessen. **Nicht
+  geprüft:** auf einem echten Handy, in der Companion-App, an der echten HA-Instanz.
+
 ## [1.59.10] - 2026-12-08
 
 ### Fixed

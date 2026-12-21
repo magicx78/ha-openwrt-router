@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { revealInRow } from '../utils/revealInRow';
 import {
   IconTopology,
   IconDevices,
@@ -53,6 +54,18 @@ export function Sidebar({ open, activeTab, warningCount, diagnoseCount, showDiag
     { id: 'settings', label: 'Einst.',     Icon: IconSettings },
   ];
 
+  // Phone tab bar (up to 480 px) scrolls below 440 px (1.59.11): keep the
+  // active tab on screen, instantly on the first render, smoothly on a
+  // change. A no-op where the bar fits or is the desktop column.
+  const navRef = useRef<HTMLElement | null>(null);
+  const revealed = useRef(false);
+  useEffect(() => {
+    const nav = navRef.current;
+    const item = nav?.querySelector<HTMLElement>('.sidebar-item.active') ?? null;
+    revealInRow(nav, item, revealed.current);
+    revealed.current = true;
+  }, [activeTab, items.length]);
+
   return (
     <div className={`topo-sidebar${open ? ' open' : ''}`}>
       {/* Toggle button */}
@@ -61,7 +74,7 @@ export function Sidebar({ open, activeTab, warningCount, diagnoseCount, showDiag
       </button>
 
       {/* Navigation items */}
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" ref={navRef}>
         {items.map(({ id, label, Icon, badge }) => (
           <button
             key={id}

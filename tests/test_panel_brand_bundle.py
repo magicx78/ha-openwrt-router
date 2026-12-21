@@ -86,6 +86,8 @@ BUNDLE_VERSIONS = {
     "cadf7cc5446955154bae77a62a67fad84555eb827036852952d6fb9c8a3b9965": "20261207-heal-info-uplink-1",
     # Self-Healing 1.59.10: a refused preflight shows why (de/en)
     "efe01472a4429f9c5a0880a53b50c626cee7151288b40d9ef294e15553759fd0": "20261208-heal-refusal-notice-2",
+    # 1.59.11: phone tab bar and Enterprise sub-tabs show they scroll, active tab in view
+    "fc4b4c12e92fa825210f2b6bfa50e89396e202a917cd8050236f72c1852fb752": "20261221-mobile-tabbar-1",
 }
 
 CDN_HOSTS = (

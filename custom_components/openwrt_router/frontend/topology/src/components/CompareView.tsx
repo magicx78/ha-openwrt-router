@@ -45,7 +45,7 @@ export function CompareView({ data }: Props) {
         <div className="compare-view__empty-icon">📷</div>
         <div className="compare-view__empty-title">Noch keine Snapshots vorhanden</div>
         <div className="compare-view__empty-hint">
-          Snapshots werden automatisch alle 5 Minuten gespeichert.<br />
+          Snapshots werden automatisch alle 10 Abfragen gespeichert (bei der üblichen 60-Sekunden-Abfrage etwa alle 10 Minuten).<br />
           Nach dem ersten Snapshot ist der Vergleich verfügbar.
         </div>
       </div>

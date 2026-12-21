@@ -2,11 +2,13 @@
  * EnterpriseView — container for the Enterprise modules. Renders the
  * registered sub-tabs (see enterprise/registry.ts); no data of its own.
  * Another tab may switch it with openEnterpriseTab (1.52.0): it then shows
- * that tab and moves the focus to its button.
+ * that tab and moves the focus to its button. The active tab is scrolled
+ * into view when the row is wider than the screen (1.59.11).
  */
 
 import React, { useEffect, useRef, useState } from 'react';
 import { getEnterpriseTabs, onEnterpriseOpen } from '../enterprise/registry';
+import { revealInRow } from '../utils/revealInRow';
 
 export function EnterpriseView() {
   const tabs = getEnterpriseTabs();
@@ -24,6 +26,17 @@ export function EnterpriseView() {
       refs.current[selected]?.focus();
     }
   }, [selected]);
+
+  const activeId = (tabs.find(t => t.id === selected) ?? tabs[0])?.id;
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const revealed = useRef(false);
+  // On a phone the tab row scrolls (1.59.11): keep the active tab on screen,
+  // instantly on the first render, smoothly on a change (revealInRow).
+  useEffect(() => {
+    if (!activeId) return;
+    revealInRow(rowRef.current, refs.current[activeId] ?? null, revealed.current);
+    revealed.current = true;
+  }, [activeId]);
 
   if (tabs.length === 0) {
     return (
@@ -54,7 +67,7 @@ export function EnterpriseView() {
   return (
     <div className="topo-view ent">
       <div className="view-header"><span className="view-title">Enterprise</span></div>
-      <div className="ent-tabs" role="tablist" aria-label="Enterprise-Module">
+      <div className="ent-tabs" ref={rowRef} role="tablist" aria-label="Enterprise-Module">
         {tabs.map((t, i) => (
           <button
             key={t.id}
