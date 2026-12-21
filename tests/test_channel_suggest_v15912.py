@@ -189,12 +189,14 @@ class TestFleetPlan:
 
     def test_finding_flags_match_the_counts(self):
         plan = fleet_plan(_real(), mesh_pairs=_real_mesh())
-        conflicts = [f for f in plan["findings"] if "unavoidable" in f]
+        conflicts = [f for f in plan["findings"] if "band_at_minimum" in f]
         assert len(conflicts) == plan["conflicts"]
+        # no single pair is called unavoidable (1.59.13): only the band
+        assert not any("unavoidable" in f for f in plan["findings"])
         # 2.4 GHz at its minimum: its findings are information
-        assert all(f["unavoidable"] for f in conflicts if f["band"] == BAND_24)
+        assert all(f["band_at_minimum"] for f in conflicts if f["band"] == BAND_24)
         # 5 GHz has avoidable conflicts: its findings stay on the issue
-        assert not any(f["unavoidable"] for f in conflicts if f["band"] == BAND_5)
+        assert not any(f["band_at_minimum"] for f in conflicts if f["band"] == BAND_5)
 
 
 class TestDisplayOnly:

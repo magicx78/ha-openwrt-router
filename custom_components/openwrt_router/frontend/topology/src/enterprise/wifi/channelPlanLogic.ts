@@ -5,7 +5,9 @@
  * plan the backend computes from the normal poll (with WiFi RF on or off),
  * the same evaluation as the Home Assistant repair "WLAN-Kanalkonflikte".
  * Shows avoidable and unavoidable conflicts, proven mesh pairs and a channel
- * suggestion per band with the width alternative. Display only: there is no
+ * suggestion per band with the width alternative. Since 1.59.13 a single
+ * pair is never called unavoidable: a band is at its minimum or not, and a
+ * pair is resolved by the suggestion or remains in it. Display only: there is no
  * apply button, the integration never changes a channel itself. Everything
  * unknown stays unknown (never 0, never green).
  */
@@ -47,6 +49,10 @@ export interface PlanBand {
   minimum: number | null;
   unavoidable: number | null;
   avoidable: number | null;
+  exact: boolean;
+  /** Pairs of today the suggestion resolves / adds (lines as in the issue). */
+  resolved: string[];
+  added: string[];
   verified: boolean;
   suggestion: PlanSuggestion | null;
   widthVariant: PlanSuggestion | null;
@@ -56,7 +62,9 @@ export interface PlanFinding {
   type: string;
   band: string;
   radios: string[];
-  unavoidable: boolean | null;
+  /** The whole band is at its proven minimum (null: no conflict finding). */
+  bandAtMinimum: boolean | null;
+  inSuggestion: 'resolved' | 'remains' | null;
   rfDowngraded: boolean;
 }
 
@@ -89,6 +97,16 @@ function chan(v: unknown): number | null {
 
 function radioName(o: Obj): string {
   return `${text(o.router)} ${text(o.radio)}`;
+}
+
+function radioLine(r: Obj): string {
+  return `${radioName(r)} Kanal ${fmtNum(chan(r.channel))}/${fmtNum(chan(r.width_mhz))} MHz`;
+}
+
+/** "Gleicher Kanal: a phy1 Kanal 36/80 MHz + b phy1 …" of a plain finding. */
+function findingLine(f: Obj): string {
+  const kind = typeof f.type === 'string' ? (FINDING_TEXT[f.type] ?? scrub(f.type)) : DASH;
+  return `${kind}: ${objList(f.radios).map(radioLine).join(' + ') || DASH}`;
 }
 
 function parseRadio(o: Obj): PlanRadio {
@@ -131,6 +149,9 @@ export function parseChannelPlan(raw: unknown): ChannelPlan {
       minimum: count(b.minimum),
       unavoidable: count(b.unavoidable),
       avoidable: count(b.avoidable),
+      exact: b.exact === true,
+      resolved: objList(b.resolved).map(findingLine),
+      added: objList(b.added).map(findingLine),
       verified: b.verified === true,
       suggestion: parseSuggestion(b.suggestion),
       widthVariant: parseSuggestion(b.width_variant),
@@ -138,8 +159,9 @@ export function parseChannelPlan(raw: unknown): ChannelPlan {
     findings: objList(o?.findings).map(f => ({
       type: typeof f.type === 'string' ? f.type : '',
       band: typeof f.band === 'string' ? f.band : '',
-      radios: objList(f.radios).map(r => `${radioName(r)} Kanal ${fmtNum(chan(r.channel))}/${fmtNum(chan(r.width_mhz))} MHz`),
-      unavoidable: typeof f.unavoidable === 'boolean' ? f.unavoidable : null,
+      radios: objList(f.radios).map(radioLine),
+      bandAtMinimum: typeof f.band_at_minimum === 'boolean' ? f.band_at_minimum : null,
+      inSuggestion: f.in_suggestion === 'resolved' || f.in_suggestion === 'remains' ? f.in_suggestion : null,
       rfDowngraded: f.rf_downgraded === true,
     })),
     meshPairs: (Array.isArray(o?.mesh_pairs) ? o!.mesh_pairs as unknown[] : [])
@@ -170,13 +192,32 @@ export function moveText(r: PlanRadio): string {
   return r.changed ? `Kanal ${now} → ${next} MHz` : `Kanal ${now} MHz (bleibt)`;
 }
 
-/** Notes of one suggested radio: DFS never safe, unverified when unknown. */
-export function radioNotes(r: PlanRadio): string[] {
+/** The rows of a suggestion differ in whether the allowed channels are known. */
+function allowedMixed(s: PlanSuggestion): boolean {
+  return s.radios.some(r => r.allowedKnown) && s.radios.some(r => !r.allowedKnown);
+}
+
+/** Notes shown once under the head of a suggestion (1.59.13: not per row). */
+export function suggestionNotes(s: PlanSuggestion): string[] {
+  const unknown = !s.verified || (s.radios.length > 0 && s.radios.every(r => !r.allowedKnown));
+  return unknown ? [PLAN_UNVERIFIED] : [];
+}
+
+/**
+ * Notes of one suggested radio: DFS never safe; unverified only when the
+ * rows differ (otherwise the head of the suggestion says it once).
+ */
+export function radioNotes(r: PlanRadio, s: PlanSuggestion): string[] {
   const out: string[] = [];
   if (r.dfs) out.push(PLAN_DFS);
-  if (!r.allowedKnown) out.push(PLAN_UNVERIFIED);
+  if (!r.allowedKnown && allowedMixed(s)) out.push(PLAN_UNVERIFIED);
   return out;
 }
+
+export const IN_SUGGESTION_TEXT: Record<'resolved' | 'remains', string> = {
+  resolved: 'im Vorschlag gelöst',
+  remains: 'bleibt im Vorschlag',
+};
 
 /** "Vorschlag: 5 Konflikte bleiben" with the exactness caveat. */
 export function suggestionSummary(s: PlanSuggestion, label: string): string {

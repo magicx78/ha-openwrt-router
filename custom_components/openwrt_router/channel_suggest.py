@@ -34,12 +34,17 @@ Neighbour networks are not part of the input: the numbers are computed from
 the fleet's own radios, not measured.
 
 :func:`fleet_plan` puts it together: the findings of
-:func:`channel_plan.analyze` with each conflict flagged ``unavoidable`` when
-its band is already at its minimum, and per band the counts
+:func:`channel_plan.analyze` and per band the counts
 ``conflicts`` = ``unavoidable`` + ``avoidable``, where ``unavoidable`` is the
 minimum that no choice from the candidate channels avoids at today's widths
 (the usual channel list while the allowed channels of the devices are
-unknown, see above). The Repairs issue counts ``avoidable`` only.
+unknown, see above). These are numbers of a band, not of a pair: "at least
+``unavoidable`` remain, so up to ``avoidable`` can be avoided". Since
+1.59.13 no single conflict is called unavoidable; each carries
+``band_at_minimum`` and ``in_suggestion`` (resolved or remains in the
+suggestion of its band), and each band lists the pairs the suggestion
+resolves and adds. The Repairs issue counts ``avoidable`` and lists every
+pair of a band with avoidable conflicts.
 """
 
 from __future__ import annotations
@@ -51,11 +56,13 @@ from functools import lru_cache
 from typing import Any
 
 from .channel_plan import (
+    _BAND_LABELS,
     _CENTERS_5G,
     BAND_5,
     BAND_6,
     BAND_24,
     CONFLICT_TYPES,
+    FINDING_NON_STANDARD_24,
     FINDING_SAME_CHANNEL,
     RF_STATUS,
     STANDARD_24_CHANNELS,
@@ -64,6 +71,7 @@ from .channel_plan import (
     Radio,
     RadioKey,
     _derive_center,
+    _finding,
     analyze,
     is_dfs,
     pair_kind,
@@ -215,10 +223,24 @@ def fleet_plan(
 ) -> dict[str, Any]:
     """Findings, counts and suggestions of the whole fleet (no I/O).
 
-    ``findings``: :func:`channel_plan.analyze` (with ``entry_ids``); every
-    conflict carries ``unavoidable`` (True when its band is at its minimum).
+    Per band: ``conflicts`` (n), ``minimum`` and ``unavoidable`` (m: at
+    least that many remain with the candidate channels at today's widths,
+    only from a proven minimum), ``avoidable`` (n − m: UP TO that many can be
+    avoided). Which single pairs are avoidable is not defined, so no pair is
+    labelled avoidable or unavoidable (1.59.13; 1.59.12 labelled every pair
+    of a band not at its minimum as avoidable, see CHANGELOG). Instead every
+    conflict carries
+
+    * ``band_at_minimum``: its band cannot do better with these channels;
+    * ``in_suggestion``: ``resolved`` when the pair is no conflict in the
+      band's suggestion, ``remains`` when it still is, None without one;
+
+    and every band ``resolved`` / ``added``: the conflicts the suggestion
+    removes and the ones it creates (with a proven minimum
+    ``avoidable == len(resolved) - len(added)``).
+
+    ``findings``: :func:`channel_plan.analyze` (with ``entry_ids``);
     ``conflicts`` / ``avoidable`` / ``unavoidable``: sums over the bands;
-    ``bands``: per band the counts, the suggestion and the width variant;
     ``mesh_pairs``: the proven mesh pairs as radio dicts.
     """
     mesh = mesh_pairs or frozenset()
@@ -240,6 +262,7 @@ def fleet_plan(
     present = {r.band for r in radios}
     bands: list[dict[str, Any]] = []
     at_minimum: set[str] = set()
+    labels: dict[int, str | None] = {}
     for band in [b for b in BAND_ORDER if b in present]:
         count = sum(1 for f in conflicts if f["band"] == band)
         suggestion: BandSuggestion | None = None
@@ -263,6 +286,11 @@ def fleet_plan(
         unavoidable = min(count, minimum)
         if count and unavoidable == count:
             at_minimum.add(band)
+        resolved: list[dict[str, Any]] = []
+        added: list[dict[str, Any]] = []
+        if suggestion is not None:
+            mine = [f for f in conflicts if f["band"] == band]
+            resolved, added = _compare(radios, mine, suggestion, mesh, harmless, labels)
         bands.append(
             {
                 "band": band,
@@ -270,6 +298,9 @@ def fleet_plan(
                 "minimum": minimum,
                 "unavoidable": unavoidable,
                 "avoidable": count - unavoidable,
+                "exact": bool(suggestion and suggestion.exact),
+                "resolved": resolved,
+                "added": added,
                 "verified": bool(suggestion and suggestion.verified),
                 "suggestion": suggestion.as_attr() if suggestion else None,
                 "width_variant": (
@@ -279,8 +310,15 @@ def fleet_plan(
                 ),
             }
         )
+    counted = {id(f) for f in conflicts}
     flagged = [
-        {**f, "unavoidable": f["band"] in at_minimum} if f in conflicts else f
+        {
+            **f,
+            "band_at_minimum": f["band"] in at_minimum,
+            "in_suggestion": labels.get(id(f)),
+        }
+        if id(f) in counted
+        else f
         for f in findings
     ]
     by_key = {r.key: r for r in radios}
@@ -291,6 +329,92 @@ def fleet_plan(
         "unavoidable": sum(b["unavoidable"] for b in bands),
         "bands": bands,
         "mesh_pairs": _mesh_attr(mesh, by_key),
+    }
+
+
+def format_move(band: str, move: Mapping[str, Any]) -> str:
+    """One suggested change, language-neutral (Repairs issue placeholder)."""
+    label = _BAND_LABELS.get(band, band)
+    line = (
+        f"{label}: {move['router']} {move['radio']} "
+        f"ch {move['channel_now']}/{move['width_now']} MHz -> "
+        f"ch {move['channel']}/{move['width_mhz']} MHz"
+    )
+    return f"{line} (DFS)" if move.get("dfs") else line
+
+
+def _compare(
+    radios: list[Radio],
+    conflicts: list[dict[str, Any]],
+    suggestion: BandSuggestion,
+    mesh: MeshPairs,
+    harmless: HarmlessPairs,
+    labels: dict[int, str | None],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(conflicts the suggestion resolves, conflicts it adds) of one band.
+
+    Fills ``labels`` (``id(finding)`` -> resolved / remains; None when the
+    finding's radios cannot be told apart, e.g. two routers of one title).
+    The same measure as the search: mesh pairs and RF-harmless pairs (while
+    unchanged) are no conflict.
+    """
+    new_of = {a.before.key: a.radio for a in suggestion.assignments}
+    today: set[frozenset[RadioKey]] = set()
+    resolved: list[dict[str, Any]] = []
+    for finding in conflicts:
+        olds = _radios_of(finding, radios)
+        if olds is None:
+            labels[id(finding)] = None
+            continue
+        today.add(frozenset(r.key for r in olds))
+        news = [new_of.get(r.key, r) for r in olds]
+        if len(news) == 1:
+            gone = news[0].channel in STANDARD_24_CHANNELS
+        else:
+            gone = not _conflict(news[0], news[1], mesh, harmless)
+        labels[id(finding)] = "resolved" if gone else "remains"
+        if gone:
+            resolved.append(_plain(finding))
+    added: list[dict[str, Any]] = []
+    new = sorted(new_of.values(), key=_order)
+    for i, a in enumerate(new):
+        if (
+            a.band == BAND_24
+            and a.channel not in STANDARD_24_CHANNELS
+            and frozenset({a.key}) not in today
+        ):
+            added.append(_plain(_finding(FINDING_NON_STANDARD_24, [a])))
+        for b in new[i + 1 :]:
+            if frozenset({a.key, b.key}) in today:
+                continue
+            if _conflict(a, b, mesh, harmless):
+                kind = pair_kind(a, b) or FINDING_SAME_CHANNEL
+                added.append(_plain(_finding(kind, [a, b])))
+    return resolved, added
+
+
+def _radios_of(finding: Mapping[str, Any], radios: list[Radio]) -> list[Radio] | None:
+    """The fleet's Radio objects of a finding; None when not unique."""
+    entry_ids = set(finding.get("entry_ids", ()))
+    out: list[Radio] = []
+    for attr in finding["radios"]:
+        match = [
+            r
+            for r in radios
+            if r.as_attr() == attr and (not entry_ids or r.entry_id in entry_ids)
+        ]
+        if len(match) != 1:
+            return None
+        out.append(match[0])
+    return out
+
+
+def _plain(finding: Mapping[str, Any]) -> dict[str, Any]:
+    """A finding for display: type, band, radios (no entry ids)."""
+    return {
+        "type": finding["type"],
+        "band": finding["band"],
+        "radios": finding["radios"],
     }
 
 

@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  PLAN_DFS, PLAN_UNVERIFIED, bandSummary, moveText, parseChannelPlan, radioNotes, suggestionSummary,
+  PLAN_DFS, PLAN_UNVERIFIED, bandSummary, moveText, parseChannelPlan, radioNotes, suggestionNotes,
+  suggestionSummary,
 } from './channelPlanLogic.ts';
 import { CHANNEL_PLAN_REAL } from './channelPlanSample.mjs';
 
@@ -31,9 +32,11 @@ test('DFS is never shown as safe and unknown allowed channels are unverified', (
   for (const b of p.bands) {
     for (const s of [b.suggestion, b.widthVariant].filter(Boolean)) {
       assert.equal(s.verified, false);
+      // the unverified note once per suggestion, not once per radio (1.59.13)
+      assert.deepEqual(suggestionNotes(s), [PLAN_UNVERIFIED]);
       for (const r of s.radios) {
-        const notes = radioNotes(r);
-        assert.ok(notes.includes(PLAN_UNVERIFIED));
+        const notes = radioNotes(r, s);
+        assert.ok(!notes.includes(PLAN_UNVERIFIED));
         assert.equal(notes.includes(PLAN_DFS), r.dfs);
       }
     }
@@ -65,4 +68,37 @@ test('the section has no apply or write action', () => {
   assert.ok(!/<button/i.test(src));
   assert.ok(!/'(POST|PUT|PATCH|DELETE)'|callService|callWS|fetch\(/.test(src));
   assert.ok(!/Übernehmen|Anwenden/.test(src));
+});
+
+test('1.59.13: a row says unverified only where the rows differ', () => {
+  const raw = { bands: [{ band: '5g', suggestion: { verified: false, radios: [
+    { router: 'a', radio: 'phy1', channel: 36, dfs: false, allowed_known: true },
+    { router: 'b', radio: 'phy1', channel: 44, dfs: false, allowed_known: false },
+  ] } }] };
+  const s = parseChannelPlan(raw).bands[0].suggestion;
+  assert.deepEqual(suggestionNotes(s), [PLAN_UNVERIFIED]);
+  assert.deepEqual(radioNotes(s.radios[0], s), []);
+  assert.deepEqual(radioNotes(s.radios[1], s), [PLAN_UNVERIFIED]);
+  // all known and verified: no note at all
+  const ok = parseChannelPlan({ bands: [{ band: '5g', suggestion: { verified: true, radios: [
+    { router: 'a', radio: 'phy1', channel: 36, dfs: false, allowed_known: true },
+  ] } }] }).bands[0].suggestion;
+  assert.deepEqual(suggestionNotes(ok), []);
+  assert.deepEqual(radioNotes(ok.radios[0], ok), []);
+});
+
+test('1.59.13: no single pair is called unavoidable, only a band at its minimum', () => {
+  const p = parseChannelPlan(SAMPLE);
+  const conflicts = p.findings.filter(f => f.bandAtMinimum !== null);
+  assert.equal(conflicts.length, 11);
+  assert.ok(p.findings.every(f => !('unavoidable' in f)));
+  assert.ok(conflicts.filter(f => f.band === '2.4g').every(f => f.bandAtMinimum === true));
+  assert.ok(conflicts.filter(f => f.band === '5g').every(f => f.bandAtMinimum === false));
+  assert.equal(conflicts.filter(f => f.inSuggestion === 'resolved').length, 4);
+  const b5 = p.bands.find(b => b.band === '5g');
+  assert.equal(b5.exact, true);
+  assert.equal(b5.resolved.length, 4);
+  assert.equal(b5.added.length, 2);
+  assert.equal(b5.avoidable, b5.resolved.length - b5.added.length);
+  assert.ok(b5.added.every(line => line.includes('gateway phy1')));
 });

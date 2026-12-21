@@ -10,8 +10,8 @@
 
 import React from 'react';
 import {
-  CHANNEL_PLAN_TITLE, FINDING_TEXT, PLAN_COMPUTED, PLAN_UNVERIFIED, bandSummary, moveText, radioNotes,
-  suggestionSummary, type ChannelPlan, type PlanSuggestion,
+  CHANNEL_PLAN_TITLE, FINDING_TEXT, IN_SUGGESTION_TEXT, PLAN_COMPUTED, bandSummary, moveText, radioNotes,
+  suggestionNotes, suggestionSummary, type ChannelPlan, type PlanSuggestion,
 } from './channelPlanLogic.ts';
 import { DASH, bandLabel, fmtNum, scrub } from './wifiLogic.ts';
 import { Fact, SectionBox, ToneBadge, Unknown } from './wifiUi';
@@ -21,14 +21,14 @@ function Suggestion({ s, label }: { s: PlanSuggestion; label: string }) {
     <div className="wifi-card">
       <div className="wifi-card__head">
         <span className="wifi-card__title">{suggestionSummary(s, label)}</span>
-        {!s.verified && <ToneBadge tone="muted">{PLAN_UNVERIFIED}</ToneBadge>}
+        {suggestionNotes(s).map(n => <ToneBadge key={n} tone="muted">{n}</ToneBadge>)}
       </div>
       <ul className="wifi-rows">
         {s.radios.map(r => (
           <li key={`${r.router} ${r.radio}`} className="wifi-row">
             <span className="wifi-row__title">{r.router} {r.radio}</span>
             <span className={r.changed ? 'wifi-val' : 'wifi-muted'}>{moveText(r)}</span>
-            {radioNotes(r).map(n => <span key={n} className="wifi-muted">{n}</span>)}
+            {radioNotes(r, s).map(n => <span key={n} className="wifi-muted">{n}</span>)}
           </li>
         ))}
       </ul>
@@ -37,8 +37,8 @@ function Suggestion({ s, label }: { s: PlanSuggestion; label: string }) {
 }
 
 export function WifiChannelPlan({ plan }: { plan: ChannelPlan }) {
-  const info = plan.findings.filter(f => f.unavoidable === true);
-  const onIssue = plan.findings.filter(f => f.unavoidable === false);
+  const info = plan.findings.filter(f => f.bandAtMinimum === true);
+  const onIssue = plan.findings.filter(f => f.bandAtMinimum === false);
   return (
     <div className="cfg-stack">
       <SectionBox title={CHANNEL_PLAN_TITLE} hint={PLAN_COMPUTED}>
@@ -69,12 +69,14 @@ export function WifiChannelPlan({ plan }: { plan: ChannelPlan }) {
           {b.suggestion
             ? <Suggestion s={b.suggestion} label="Vorschlag bei heutigen Breiten" />
             : <Unknown text={`${DASH} kein Vorschlag für dieses Band`} />}
+          {b.resolved.length > 0 && <Fact name="Entfällt im Vorschlag">{b.resolved.join(' · ')}</Fact>}
+          {b.added.length > 0 && <Fact name="Neu im Vorschlag">{b.added.join(' · ')}</Fact>}
           {b.widthVariant && (
             <Suggestion s={b.widthVariant} label={`Variante mit ${fmtNum(b.widthVariant.widthMhz)} MHz statt breiter`} />
           )}
         </SectionBox>
       ))}
-      <SectionBox title="Befunde" hint="„Vermeidbar“ steht in der Reparaturmeldung; „unvermeidbar“ ist nur Information.">
+      <SectionBox title="Befunde" hint="Alle betroffenen Paare der Bänder mit vermeidbaren Konflikten stehen in der Reparaturmeldung; welches einzelne Paar vermeidbar ist, hängt von der Kanalwahl. „Unvermeidbar“ gilt nur für ein Band am Minimum und ist Information.">
         {onIssue.length + info.length === 0
           ? <Unknown text="Keine Kanalkonflikte (nur eigene Radios geprüft)." />
           : (
@@ -84,7 +86,10 @@ export function WifiChannelPlan({ plan }: { plan: ChannelPlan }) {
                   <div className="wifi-card__head">
                     <span className="wifi-card__title">{FINDING_TEXT[f.type] ?? scrub(f.type)}</span>
                     <ToneBadge tone="muted">{bandLabel(f.band)}</ToneBadge>
-                    <ToneBadge tone={f.unavoidable ? 'info' : 'warn'}>{f.unavoidable ? 'unvermeidbar' : 'Band mit vermeidbaren Konflikten'}</ToneBadge>
+                    <ToneBadge tone={f.bandAtMinimum ? 'info' : 'warn'}>{f.bandAtMinimum ? 'unvermeidbar (Band am Minimum)' : 'Band mit vermeidbaren Konflikten'}</ToneBadge>
+                    {!f.bandAtMinimum && f.inSuggestion && (
+                      <ToneBadge tone={f.inSuggestion === 'resolved' ? 'ok' : 'muted'}>{IN_SUGGESTION_TEXT[f.inSuggestion]}</ToneBadge>
+                    )}
                   </div>
                   <Fact name="Radios">{f.radios.join(' + ') || `${DASH} keine`}</Fact>
                 </li>

@@ -302,7 +302,7 @@ class TestSameNumbersEverywhere:
         for mac in case.MESH_MAC.values():
             assert mac not in text
 
-    def test_sensor_shows_no_mesh_pair_and_flags_unavoidable(self, fleet):
+    def test_sensor_shows_no_mesh_pair_and_flags_the_band(self, fleet):
         from custom_components.openwrt_router.sensor import OpenWrtChannelPlanSensor
 
         _real_fleet(fleet)
@@ -313,7 +313,9 @@ class TestSameNumbersEverywhere:
         findings = sensor.extra_state_attributes["findings"]
         pairs = [{r["router"] for r in f["radios"]} for f in findings]
         assert {"ap4", "ap6"} not in pairs
-        by_band = {f["band"]: f["unavoidable"] for f in findings if "unavoidable" in f}
+        by_band = {
+            f["band"]: f["band_at_minimum"] for f in findings if "band_at_minimum" in f
+        }
         # ap4: 2.4 GHz has no conflict left for it (its only one was the mesh
         # pair); 5 GHz overlap with ap2 is in a band with avoidable conflicts
         assert by_band == {"5g": False}

@@ -262,6 +262,17 @@ test('Kanalplan: counts as in the repair, mesh pair, suggestion with DFS and unv
   assert.ok(!/<button/.test(out));
 });
 
+test('Kanalplan 1.59.13: unverified once per suggestion, pairs say what the suggestion does', () => {
+  const plan = M.parseChannelPlan(CHANNEL_PLAN_REAL);
+  const out = html(h(M.WifiChannelPlan, { plan }));
+  const boxes = plan.bands.reduce((n, b) => n + (b.suggestion ? 1 : 0) + (b.widthVariant ? 1 : 0), 0);
+  assert.ok(boxes >= 3);
+  assert.equal((out.match(/ungeprüft, erlaubte Kanäle des Geräts unbekannt/g) ?? []).length, boxes);
+  assert.equal((out.match(/im Vorschlag gelöst/g) ?? []).length, 4);
+  assert.match(out, /Entfällt im Vorschlag/);
+  assert.match(out, /Neu im Vorschlag/);
+});
+
 test('review #160: a router resting at elevated load says so with the time, others do not', () => {
   const ready = S.overviewReady();
   ready.routers[0].paused_load_since = ready.generated_at - 600;
