@@ -34,9 +34,12 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 - [ ] **Panel-Zählung vereinheitlichen:** Oben stehen „4 Probleme“, im Tab „Alarme“ dagegen
   „11 Probleme“. Eine Zahl für beide Stellen festlegen oder den Unterschied benennen.
-- [ ] **Switch-Tests stabil machen:** Tests in `tests/test_switch_entities.py` fallen lokal unter
-  Last sporadisch aus. Ursache vermutlich das SNMP-Zeitlimit von 0,3 s
-  (`tests/switch_hass_kit.py`).
+- [x] **Switch-Tests stabil machen:** Tests in `tests/test_switch_entities.py` fielen lokal unter
+  Last sporadisch aus. Ursache war nicht das Zeitlimit von 0,3 s, sondern eine volle
+  Speicherbereinigung (GC-Generation 2) mitten im Warten auf die Antwort des simulierten
+  Switches: Der GC-Schutz in `tests/conftest.py` erkannte die drei Module, die
+  `switch_hass_kit` ohne `tests.` importieren, nicht. Behoben im Testgerüst, Regressionstest
+  `tests/test_conftest_gc_guard.py`.
 - [ ] **usteer trennt fest stehende Geräte in WLANs ohne 802.11k/v** (Router-Thema, nicht in
   der Integration): am 22.12. weiter beobachten, dann einen Vorschlag machen. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`.

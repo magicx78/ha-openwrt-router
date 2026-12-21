@@ -901,7 +901,19 @@ def pytest_terminal_summary(
     terminalreporter.write_line(_stray_message(stray), red=True)
 
 
-_REAL_TIME_KITS = ("tests.snmp_switch_kit", "tests.switch_hass_kit")
+# Matched on the last part of the module name: pytest puts ``tests/`` on the
+# path, so the same kit is ``tests.switch_hass_kit`` or ``switch_hass_kit``
+# depending on how a test module imports it (tests/test_conftest_gc_guard.py).
+_REAL_TIME_KITS = frozenset({"snmp_switch_kit", "switch_hass_kit"})
+
+
+def uses_real_time_kit(module: Any) -> bool:
+    """True if ``module`` holds anything defined in one of the switch kits."""
+    for value in vars(module).values():
+        name = getattr(value, "__module__", None)
+        if isinstance(name, str) and name.rpartition(".")[2] in _REAL_TIME_KITS:
+            return True
+    return False
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -909,20 +921,18 @@ def _no_full_gc_during_real_time_tests(request):
     """Keep a full GC run out of the tests with real UDP timeouts.
 
     The simulated switch (tests/snmp_switch_kit.py) answers on the same event
-    loop as the client, and the tests use timeouts down to 0.5 s. A full
-    (generation 2) collection over the heap the whole session has built up
-    (about 1.5 million objects) stalls the loop for about 0.5 s on a fast
-    machine and longer on a CI runner, so a request then times out without
-    the switch or the client being at fault. Collecting once before such a
-    module and freezing the survivors keeps later full collections small;
-    the objects return to normal GC tracking after the module.
+    loop as the client, and the tests use timeouts down to 0.2 s (0.3 s in
+    tests/switch_hass_kit.py). A full (generation 2) collection over the heap
+    the whole session has built up (about 1.5 million objects) stalls the
+    loop for about 0.5 s on a fast machine and longer on a busy one or a CI
+    runner, so a request then times out without the switch or the client
+    being at fault. Collecting once before such a module and freezing the
+    survivors keeps later full collections small; the objects return to
+    normal GC tracking after the module. Which modules count is decided by
+    ``uses_real_time_kit`` (pinned by tests/test_conftest_gc_guard.py).
     """
     module = request.module
-    uses_kit = any(
-        getattr(value, "__module__", None) in _REAL_TIME_KITS
-        for value in vars(module).values()
-    )
-    if not uses_kit:
+    if not uses_real_time_kit(module):
         yield
         return
     import gc
