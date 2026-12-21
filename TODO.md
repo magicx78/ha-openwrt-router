@@ -30,6 +30,19 @@ Stand: 2026-11-30 · Version: v1.53.0
   Funks, UCI-Weg ohne Kanal): bleibt bewusst ein Konflikt, bis die Daten den Funk eindeutig
   nennen.
 
+### Offen aus der Feldprüfung 2026-12-21 (1.59.11 bis 1.59.13)
+
+- [ ] **Panel-Zählung vereinheitlichen:** Oben stehen „4 Probleme“, im Tab „Alarme“ dagegen
+  „11 Probleme“. Eine Zahl für beide Stellen festlegen oder den Unterschied benennen.
+- [ ] **Switch-Tests stabil machen:** Tests in `tests/test_switch_entities.py` fallen lokal unter
+  Last sporadisch aus. Ursache vermutlich das SNMP-Zeitlimit von 0,3 s
+  (`tests/switch_hass_kit.py`).
+- [ ] **usteer trennt fest stehende Geräte in WLANs ohne 802.11k/v** (Router-Thema, nicht in
+  der Integration): am 22.12. weiter beobachten, dann einen Vorschlag machen. Befund und
+  Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`.
+- [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
+  `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.
+
 ### Offen aus 1.59.9 (Self-Healing „Freigeben …“ für wartende Neustarts)
 
 - [ ] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz

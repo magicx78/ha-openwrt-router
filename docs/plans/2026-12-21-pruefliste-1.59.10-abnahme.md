@@ -26,6 +26,18 @@
   (Inhaber am 2026-12-21: „Gehört dazu, aufnehmen“), dazu der Managed Switch. Das Werkzeug
   „openwrt-diagnose“ kennt aP7 noch nicht. Das trägt der Inhaber selbst ein.
 
+### Nachtrag: Stand 2026-12-21 abends
+
+- **Anlage:** läuft auf **1.59.13**, Core 2026.12.3. Dazwischen kamen drei Releases:
+  1.59.11 (Handy-Tab-Leiste), 1.59.12 (Kanalplan), 1.59.13 (stimmige Kanalplan-Zahlen).
+  Prüfung je Update: `docs/plans/2026-12-21-update-1.59.11-pruefung.md`,
+  `…-update-1.59.12-pruefung.md` und `…-update-1.59.13-pruefung.md`.
+- **A13a:** durch 1.59.11 behoben. Am echten Handy bestätigt, per Screenshot des Inhabers: Der
+  aktive Eintrag steht im Bild, der Rand-Schatten ist zu sehen.
+- **A13b:** weiter offen (Ziehen am Handy, Companion-App).
+- **Teil B:** Der Abnahme-Build auf 1.59.10 (967b939) ist überholt. Ein neuer Build auf 1.59.13
+  ist **in Arbeit**: Branch `test/self-healing-abnahme-1.59.13`, der Commit steht noch aus.
+
 ## Regeln für jeden Schritt
 
 - Zuerst nur lesen. Lesende Schritte laufen ohne Rückfrage.
