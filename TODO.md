@@ -13,9 +13,19 @@ Stand: 2026-11-30 · Version: v1.53.0
   der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
 - [ ] **Länderregeln.** Ohne `freqlist` nutzt der Vorschlag 36–64/100–140 (ETSI ∩ FCC) plus
   die heutigen Kanäle; 144 und 149–165 nur, wo ein Funk sie schon nutzt.
-- [ ] **Nach dem Update an der echten Instanz prüfen (nur lesend):** Reparaturmeldung zählt
-  2 vermeidbare und nennt 9 unvermeidbare; Sensor „Kanalplan-Befunde“ von ap4/ap6 ohne das
-  Mesh-Paar; Panel-Abschnitt „Kanalplan“ mit denselben Zahlen; Logs ohne Fehler.
+- [x] **Nach dem Update an der echten Instanz geprüft (1.59.12):** Mesh-Paar ap4/ap6 weg, Panel
+  stimmig; Reparaturmeldung (Zahl 2, Liste 7), Sensor-Felder (4/7) und Log („2 conflict(s)“)
+  widersprachen sich – behoben in 1.59.13.
+
+### Offen aus 1.59.13 (Kanalplan: eine Aussage für alle Stellen)
+
+- [ ] **Nach dem Update an der echten Instanz prüfen (nur lesend):** Reparaturmeldung „Bis zu 2
+  von 11 … mindestens 9 …“ mit 7 betroffenen Paaren, 2 Vorschlagszeilen, 4 entfallenden und 2
+  neuen Paaren; Sensor-Attribute ohne `unavoidable` je Befund, `band_at_minimum` wahr nur auf
+  2,4 GHz, `fleet_bands` 11/2/9; Log „2 avoidable of 11 conflict(s)“; Panel „ungeprüft“ einmal
+  je Vorschlag; WiFi-Status „Aus“/„Bereit“.
+- [ ] **ha-compat am nächsten Montag ansehen:** Version von PyPI, Lauf grün oder mit echter
+  Inkompatibilität rot (nicht mehr `homeassistant==null`).
 - [ ] **Mesh auf einem zweiten Funk desselben Bands** (z. B. FRITZ!Repeater mit zwei 5-GHz-
   Funks, UCI-Weg ohne Kanal): bleibt bewusst ein Konflikt, bis die Daten den Funk eindeutig
   nennen.
