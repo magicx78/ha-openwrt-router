@@ -94,7 +94,7 @@ from .const import (
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator, OpenWrtCoordinatorData
-from .fleet import fleet_channel_plan, radios_of
+from .fleet import channel_plan_name, fleet_channel_plan, radios_of
 from .net_entities import async_setup_sensors as async_setup_intel_sensors
 from .switch_entities import async_setup_switch_sensors
 from .topology_entities import setup_topology_entities
@@ -1428,6 +1428,19 @@ class OpenWrtRouterStatusSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnt
         )
 
 
+# Per band numbers of the fleet channel plan in the sensor (1.59.13).
+_FLEET_BAND_KEYS = (
+    "band",
+    "conflicts",
+    "minimum",
+    "avoidable",
+    "unavoidable",
+    "exact",
+    "minimum_unknown",
+    "left",
+)
+
+
 class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEntity):
     """Diagnostic sensor: Wi-Fi channel plan findings involving this router.
 
@@ -1436,14 +1449,21 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
     reachable routers (fleet.fleet_channel_plan, the same evaluation as the
     Repairs issue), not in the poll; the ``findings`` attribute lists them,
     ``radios`` shows this router's radios. Since 1.59.12 a proven 802.11s mesh
-    pair is no finding, and every conflict carries ``unavoidable`` (True when
-    its band is already at its minimum: information, not on the issue).
+    pair is no finding. Since 1.59.13 a conflict carries ``band_at_minimum``
+    and ``in_suggestion`` (resolved / remains) instead of a per-pair
+    ``unavoidable`` label, and ``fleet_bands`` gives the fleet's numbers per
+    band (conflicts, proven minimum, up to ``avoidable``, at least
+    ``unavoidable``): the same numbers as the Repairs issue and the panel.
     """
 
     _attr_has_entity_name = True
     _attr_translation_key = "channel_plan"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:wifi-cog"
+    # The fleet's numbers per band: the same in every router's sensor and
+    # rewritten on every channel change; the recorder keeps them nowhere
+    # (as binary_sensor/switch do with their client lists).
+    _unrecorded_attributes = frozenset({"fleet_bands"})
 
     def __init__(
         self, coordinator: OpenWrtCoordinator, entry: OpenWrtConfigEntry
@@ -1452,11 +1472,13 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
         self._attr_unique_id = f"{entry.entry_id}_{SUFFIX_CHANNEL_PLAN}"
         self._entry = entry
 
-    def _evaluate(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Return (own findings without entry_ids, own radios)."""
+    def _evaluate(
+        self,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+        """Return (own findings without entry_ids, own radios, fleet bands)."""
         hass = getattr(self, "hass", None)
         if hass is None:
-            return [], []
+            return [], [], []
         entry_id = self._entry.entry_id
         # Own radios straight from this coordinator: during setup the entry
         # is not LOADED yet and the fleet's loaded entries would miss it.
@@ -1469,11 +1491,12 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
             for finding in plan["findings"]
             if entry_id in finding["entry_ids"]
         ]
-        own = [
-            r.as_attr()
-            for r in radios_of(entry_id, self._entry.title, self.coordinator)
-        ]
-        return findings, own
+        # the same display name as in the findings ("OpenWrt #0A1B" when two
+        # routers share a title)
+        name = channel_plan_name(hass, (entry_id, self._entry.title, self.coordinator))
+        own = [r.as_attr() for r in radios_of(entry_id, name, self.coordinator)]
+        bands = [{key: band[key] for key in _FLEET_BAND_KEYS} for band in plan["bands"]]
+        return findings, own, bands
 
     @property
     def native_value(self) -> int:
@@ -1481,8 +1504,8 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        findings, radios = self._evaluate()
-        return {"findings": findings, "radios": radios}
+        findings, radios, bands = self._evaluate()
+        return {"findings": findings, "radios": radios, "fleet_bands": bands}
 
     @property
     def device_info(self) -> DeviceInfo:

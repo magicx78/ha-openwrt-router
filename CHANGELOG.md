@@ -4,6 +4,93 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.13] - 2026-12-21
+
+### Fixed
+
+- **Kanalplan: widersprüchliche Zahlen in 1.59.12.** Auf der echten Flotte nannte die
+  Reparaturmeldung „2 vermeidbare“ Konflikte, listete darunter aber 7 Zeilen (alle 5-GHz-
+  Konflikte) und „9 bleiben“; die Sensoren nannten die 4 Paare auf 2,4 GHz
+  `unavoidable: true` und alle 7 auf 5 GHz `false`; das Log schrieb „2 conflict(s)“.
+  Ursache: „vermeidbar“ ist eine Zahl je Band (Konflikte minus bewiesenes Minimum), keine
+  Eigenschaft eines einzelnen Paars. 1.59.12 hat sie trotzdem je Paar vergeben (wahr nur,
+  wenn das ganze Band am Minimum ist) und die Meldung alle Paare solcher Bänder unter der
+  Zahl 2 aufgelistet. Die bisherigen Tests prüften nur die Summen und die Sensor-Felder je
+  für sich, nie Text, Liste, Sensor und Log gemeinsam.
+  - Jetzt gilt an allen vier Stellen (Reparaturmeldung, Sensoren, Route `channel_plan`,
+    Log) eine Aussage: je Band „n Konflikte, davon mindestens m mit der üblichen Kanalliste
+    nicht vermeidbar, also bis zu n−m vermeidbar“. Für die Anlage: 11 Konflikte, bis zu 2
+    vermeidbar, mindestens 9 bleiben (2,4 GHz 4/0/4 am Minimum, 5 GHz 7/2/5).
+  - Die Meldung beginnt mit „Bis zu 2 von 11 Kanalkonflikt(en) … mindestens 9 bleiben …“,
+    listet alle betroffenen Paare der Bänder mit vermeidbaren Konflikten (ausdrücklich nicht
+    nur die vermeidbaren), dann den Vorschlag, die Paare, die damit entfallen (4), und die,
+    die neu hinzukommen (2). 4 − 2 = 2.
+  - Log: „Wi-Fi channel plan: 2 avoidable of 11 conflict(s) across OpenWrt routers (at
+    least 9 remain with the usual channel list)“.
+  - Kein Paar heißt mehr „unvermeidbar“, außer sein Band ist am Minimum.
+- **Kanalplan: zwei Router mit demselben Namen** (OpenWrt heißt ab Werk „OpenWrt“, Review zu
+  PR #161). Bisher fanden Meldung und Panel die Funkmodule nur über den Titel. Bei gleichen
+  Titeln blieb ein Paar unbestimmt: Die Meldung sagte z. B. „Bis zu 3 von 3“, zeigte zweimal
+  „OpenWrt phy0 1→6 / 1→11“, ohne den Router erkennbar zu machen, und „entfallen“/„neu
+  hinzu“ ergaben nicht die Zahl (3 ≠ 2 − 0). Ein unbestimmtes Paar, das im Vorschlag weiter
+  kollidiert, hätte auch als „neu“ gezählt.
+  - Intern zählt jetzt die Kennung des Config-Eintrags, nicht der Titel.
+  - In Meldung, Sensoren und Panel bekommt ein mehrfach vergebener Titel das Ende der
+    Config-Eintrags-ID angehängt, z. B. „OpenWrt #0A1B“ (zufällige ID, keine MAC, keine
+    Adresse). Eindeutige Titel bleiben, wie sie sind. Tipp: Router in HA umbenennen.
+- **Kanalplan ohne bewiesenes Minimum** (Suchbudget erreicht, oder 6 GHz ohne Kanalsuche). Die
+  Meldung sagte bisher „Bis zu 52 von 52 … mindestens 0 bleiben“, obwohl der gezeigte
+  Vorschlag 37 übrig ließ, und das Panel zeigte „52 vermeidbar, 0 unvermeidbar“.
+  - Die Meldung (gleiche `issue_id`, eigener Text `channel_plan_conflict_unproven`) sagt jetzt
+    „Für 5 GHz (search_budget) ist das Minimum nicht berechnet … der beste gefundene Vorschlag
+    lässt 37 davon übrig“; 6 GHz erscheint als „6 GHz (no_search)“, mit dem Hinweis, dass es
+    dafür noch keinen Vorschlag gibt.
+  - Log: „… minimum not computed for … the best suggestion found leaves …“.
+  - Panel: Kacheln „—“ mit „Minimum nicht berechnet“, Band-Zeile mit dem Rest des Vorschlags.
+  - Entscheidung: 6 GHz bleibt in der Meldung (ein echter Konflikt, ausblenden würde
+    untertreiben), statt einer Mindestzahl steht dort der Grund.
+
+### Changed
+
+- **Sensor „Kanalplan-Befunde“ und Route `channel_plan`: Feldnamen geändert.** Das Feld
+  `unavoidable` je Befund (1.59.12) entfällt. Neu je Konflikt-Befund `band_at_minimum`
+  (das ganze Band ist am bewiesenen Minimum) und `in_suggestion` (`resolved` = im Vorschlag
+  gelöst, `remains` = bleibt im Vorschlag). Neu im Sensor `fleet_bands` (je Band `band`,
+  `conflicts`, `minimum`, `avoidable`, `unavoidable`, `exact`). Neu je Band der Route
+  `exact`, `resolved` und `added` (Paare ohne Router-IDs). Wer in Automationen oder
+  Vorlagen `unavoidable` je Befund gelesen hat, muss auf `band_at_minimum` umstellen. Keine
+  neue Entität, keine unique_id geändert, `issue_id` `channel_plan_conflict` unverändert.
+- **Neu je Band (Route und `fleet_bands`)**: `minimum_unknown` (`search_budget`, `no_search`
+  oder `null`) und `left` (Konflikte, die der gezeigte Vorschlag übrig lässt). `fleet_bands`
+  wird nicht im Recorder gespeichert (`_unrecorded_attributes`, wie bei den Client-Listen).
+  Doku `docs/REFERENZ.md`: Jedes Paar steht in den Sensoren beider Router (die Summe über alle
+  Sensoren zählt doppelt, Beispielflotte 26 statt 11); `fleet_bands` ist in jedem Sensor
+  dieselbe Flottenzahl und wird nicht aufsummiert.
+- **Reparaturmeldung: neue Platzhalter** `total`, `suggestion`, `resolved`, `added`
+  (dazu wie bisher `count`, `unavoidable`, `findings`), gleich in `strings.json`, `en.json`
+  und `de.json`.
+- **Panel „Kanalplan“:** je Paar „im Vorschlag gelöst“ oder „bleibt im Vorschlag“, je Band
+  „Entfällt im Vorschlag“ und „Neu im Vorschlag“. Der Vermerk „ungeprüft, erlaubte Kanäle des
+  Geräts unbekannt“ steht einmal je Vorschlag statt unter jeder Funkmodul-Zeile, je Zeile nur
+  noch, wenn er sich von Zeile zu Zeile unterscheidet (am Handy viel Höhe gespart).
+- **Panel, Reste aus dem Review zu PR #158:**
+  - Die Tab-Leiste merkt sich das Ziel eines laufenden Gleitens nur noch, solange die Leiste
+    zwischen Start und Ziel steht, und vergisst es bei Mausrad, einer Wischgeste
+    (`pointercancel`) und am Ende des Rollens (`scrollend`); Uhr `performance.now()`.
+  - Eine Breitenänderung unter 20 px (eine erscheinende Bildlaufleiste) rollt die Leiste
+    nicht mehr.
+  - Der Status in WiFi Intelligence heißt „Aus“, „Bereit“, „Nicht bereit“, „Unbekannt“ wie
+    in Traffic Analytics und Netzwerkdiagnose (bisher kleingeschrieben).
+  - Bundle neu gebaut, `_PANEL_VERSION` `20261221-consistent-1`.
+
+### CI
+
+- **ha-compat:** Die neueste HA-Version kommt von PyPI statt von der GitHub-API. Der Lauf
+  vom 2026-12-21 scheiterte an `homeassistant==null` (GitHub-API ohne `tag_name`, z. B.
+  Ratenlimit), der vom 2026-12-07 daran, dass das GitHub-Release 2026.12.1 noch nicht auf
+  PyPI lag. Eine leere Antwort bricht den Schritt jetzt mit klarer Fehlermeldung ab. Keine
+  HA-Inkompatibilität.
+
 ## [1.59.12] - 2026-12-21
 
 ### Fixed

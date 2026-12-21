@@ -188,4 +188,9 @@ def test_bundle_has_the_reveal() -> None:
     # every bundle since long before 1.59.11
     assert re.search(r"\"\(prefers-reduced-motion: reduce\)\"\)\.matches", bundle), "no reduced-motion check"
     assert re.search(r"\.scrollTo\(\{left:\w+,behavior:", bundle), "bundle not rebuilt"
-    assert ".disconnect()" in bundle
+    # the width observer reads the new width from the ResizeObserver entry;
+    # no bundle before 1.59.11 does (v1.59.10: 0 hits). ".disconnect()" was
+    # checked here until 1.59.13, but older bundles have one as well; the
+    # cleanup itself is proven by the Node test of observeRowWidth
+    # (utils/revealInRow.test.mjs, "disconnects on cleanup").
+    assert ".contentRect.width" in bundle, "no width observer in the bundle"

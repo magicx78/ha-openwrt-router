@@ -616,7 +616,11 @@ class TestChannelPlanSensor:
         sensor = self._sensor(fleet)
         sensor.hass = None
         assert sensor.native_value == 0
-        assert sensor.extra_state_attributes == {"findings": [], "radios": []}
+        assert sensor.extra_state_attributes == {
+            "findings": [],
+            "radios": [],
+            "fleet_bands": [],
+        }
 
 
 # =====================================================================

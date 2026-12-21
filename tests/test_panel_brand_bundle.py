@@ -90,6 +90,8 @@ BUNDLE_VERSIONS = {
     "363b21b89ce4bc885a720bbe66241f5ba6f46e2db892d9ab429f4ee512d64517": "20261221-mobile-tabbar-1",
     # 1.59.12: WiFi Intelligence "Kanalplan" (avoidable/unavoidable, suggestion)
     "9f4352ae0689cc0fbfeb0cdccf22672d03b5c70962d7ddb40e0bd6f55e3a928e": "20261221-channelplan-1",
+    # 1.59.13: Kanalplan pairs resolved/remaining, glide/width rests of #158, "Aus"
+    "5fc1b1317898cb3fff6d5c4efef702819937dd2842f3487d03b91d9bfd441fbd": "20261221-consistent-1",
 }
 
 CDN_HOSTS = (

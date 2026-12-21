@@ -8,14 +8,24 @@
  * scroll shadow at the edge. Smooth only on a change and never under
  * prefers-reduced-motion. observeRowWidth brings the item back after a
  * rotation or resize.
+ *
+ * 1.59.13 (review of PR #158): a stored glide is the base only while the row
+ * is on its way (scrollLeft between start and target) and is dropped on
+ * wheel, pointercancel (the browser took a touch over for panning) and
+ * scrollend; the clock is performance.now(). Not on pointerdown: the tap on
+ * the next tab starts with one and must still be measured against the
+ * running glide. A width
+ * change below ROW_WIDTH_STEP_PX (a scroll bar appearing) moves nothing.
  */
 
 export const REVEAL_MARGIN_PX = 24;
 /** A glide older than this is over (or was taken over by the hand). */
 export const GLIDE_MAX_MS = 1000;
+/** A width change below this is no rotation or resize (e.g. a scroll bar). */
+export const ROW_WIDTH_STEP_PX = 20;
 
 export interface RowBox { scrollLeft: number; clientWidth: number; scrollWidth: number }
-export interface Glide { target: number; at: number }
+export interface Glide { start: number; target: number; at: number }
 
 /**
  * New scrollLeft for the row so that the item (its start and width in the
@@ -44,10 +54,16 @@ export function revealScrollLeft(
   return Math.abs(target - base) < 1 ? null : target;
 }
 
-/** Where the row is heading: a fresh glide's target until it is reached. */
+/**
+ * Where the row is heading: a fresh glide's target while the row is still on
+ * its way there. Once scrollLeft left the stretch between start and target
+ * (the hand took over), the row's own position counts again.
+ */
 export function glideBase(scrollLeft: number, glide: Glide | undefined, now: number): number {
   if (!glide || now - glide.at > GLIDE_MAX_MS) return scrollLeft;
-  return glide.target;
+  const lo = Math.min(glide.start, glide.target) - 1;
+  const hi = Math.max(glide.start, glide.target) + 1;
+  return scrollLeft >= lo && scrollLeft <= hi ? glide.target : scrollLeft;
 }
 
 export function prefersReducedMotion(): boolean {
@@ -56,18 +72,34 @@ export function prefersReducedMotion(): boolean {
 
 // Last smooth target per row; a WeakMap, so a removed row leaves nothing behind.
 const glides = new WeakMap<HTMLElement, Glide>();
+// Rows that already drop their glide on a hand or the end of the scroll.
+const watched = new WeakSet<HTMLElement>();
+const GLIDE_ENDS = ['wheel', 'pointercancel', 'scrollend'] as const;
+
+function watchGlideEnd(row: HTMLElement): void {
+  if (watched.has(row) || typeof row.addEventListener !== 'function') return;
+  watched.add(row);
+  const drop = () => { glides.delete(row); };
+  for (const type of GLIDE_ENDS) row.addEventListener(type, drop, { passive: true });
+}
+
+function clock(): number {
+  return typeof performance !== 'undefined' ? performance.now() : 0;
+}
 
 export function revealInRow(row: HTMLElement | null, item: HTMLElement | null, smooth: boolean): void {
   if (!row || !item) return;
   const rowRect = row.getBoundingClientRect();
   const itemRect = item.getBoundingClientRect();
-  const now = Date.now();
+  const now = clock();
   const base = glideBase(row.scrollLeft, glides.get(row), now);
   const left = revealScrollLeft(row, itemRect.left - rowRect.left + row.scrollLeft, itemRect.width, REVEAL_MARGIN_PX, base);
   if (left === null) return;
   const glide = smooth && !prefersReducedMotion();
-  if (glide) glides.set(row, { target: left, at: now });
-  else glides.delete(row);
+  if (glide) {
+    watchGlideEnd(row);
+    glides.set(row, { start: row.scrollLeft, target: left, at: now });
+  } else glides.delete(row);
   row.scrollTo({ left, behavior: glide ? 'smooth' : 'auto' });
 }
 
@@ -77,9 +109,9 @@ type ROConstructor = new (cb: (entries: { contentRect: { width: number } }[]) =>
 
 /**
  * Calls ``onWidthChange`` when the row's width really changes (rotation,
- * resize, column layout <-> bottom bar); not on the observer's first tick,
- * not on a tick with the same width, and never on a scroll (a scroll does not
- * resize). Returns the cleanup that disconnects the observer. Without
+ * resize, column layout <-> bottom bar) by at least ROW_WIDTH_STEP_PX; not on
+ * the observer's first tick, not on a scroll bar appearing (a few pixels,
+ * the baseline stays), and never on a scroll (a scroll does not resize). Returns the cleanup that disconnects the observer. Without
  * ResizeObserver it quietly does nothing.
  */
 export function observeRowWidth(
@@ -92,7 +124,7 @@ export function observeRowWidth(
   let live = true;
   const ro = new RO(entries => {
     const next = Math.round(entries[entries.length - 1]?.contentRect.width ?? width);
-    if (!live || next === width) return;
+    if (!live || Math.abs(next - width) < ROW_WIDTH_STEP_PX) return;
     width = next;
     onWidthChange();
   });

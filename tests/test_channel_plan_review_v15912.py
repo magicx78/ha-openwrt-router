@@ -75,8 +75,9 @@ class TestHarmlessPairs:
         assert (band["conflicts"], band["minimum"]) == (1, 0)
         assert (band["avoidable"], band["unavoidable"]) == (1, 0)
         assert (plan["avoidable"], plan["unavoidable"]) == (1, 0)
-        [conflict] = [f for f in plan["findings"] if "unavoidable" in f]
-        assert conflict["unavoidable"] is False  # stays on the Repairs issue
+        [conflict] = [f for f in plan["findings"] if "band_at_minimum" in f]
+        assert conflict["band_at_minimum"] is False  # stays on the Repairs issue
+        assert conflict["in_suggestion"] == "resolved"
         assert band["suggestion"]["conflicts"] == 0
         assert _moved(band) and _moved(band) <= {"c", "d"}
 

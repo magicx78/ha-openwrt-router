@@ -58,7 +58,10 @@ GW, AP2 = "gw", "ap2"
 RIDS = {GW: RID1, AP2: RID2}
 STATUS_A = load("hostapd_get_status_mt76_a.json")
 CO_CHANNEL = ap("phy1-ap0", channel=36, htmode="HE20", center=36)
-LOG_LINE = "Wi-Fi channel plan: %d conflict(s) across OpenWrt routers"
+LOG_LINE = (
+    "Wi-Fi channel plan: %d avoidable of %d conflict(s) across OpenWrt routers"
+    " (at least %d remain with the usual channel list)"
+)
 SOURCE = "hostapd.get_status"
 
 
@@ -298,7 +301,7 @@ async def test_q4_rf_off_gives_the_same_findings_issue_and_log(disk, caplog) -> 
     created, messages, findings, _attributes, evidence = after
     assert evidence is None
     assert len(created) == 1
-    assert messages == [LOG_LINE % 1]
+    assert messages == [LOG_LINE % (1, 1, 0)]
     assert findings and all(RF_STATUS not in f for f in findings)
 
 

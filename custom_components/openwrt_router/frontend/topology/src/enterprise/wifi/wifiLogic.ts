@@ -571,10 +571,10 @@ export interface StatusView {
 export function statusView(s: RfStatus | null, reasons: readonly string[]): StatusView {
   const texts = reasons.map(reasonText);
   switch (s) {
-    case 'ready': return { label: 'bereit', tone: 'info', reasons: texts };
-    case 'not_ready': return { label: 'nicht bereit', tone: 'warn', reasons: texts };
-    case 'off': return { label: 'aus', tone: 'muted', reasons: texts };
-    default: return { label: 'unbekannt', tone: 'muted', reasons: texts };
+    case 'ready': return { label: 'Bereit', tone: 'info', reasons: texts };
+    case 'not_ready': return { label: 'Nicht bereit', tone: 'warn', reasons: texts };
+    case 'off': return { label: 'Aus', tone: 'muted', reasons: texts };
+    default: return { label: 'Unbekannt', tone: 'muted', reasons: texts };
   }
 }
 
