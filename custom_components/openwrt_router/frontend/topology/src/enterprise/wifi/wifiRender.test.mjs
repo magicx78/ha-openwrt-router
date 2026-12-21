@@ -286,3 +286,14 @@ test('review #160: a router resting at elevated load says so with the time, othe
   ready.routers[0].paused_load_since = 'gestern';
   assert.equal(M.parseOverview(ready).routers[0].pausedLoadSince, null);
 });
+
+test('Kanalplan PR #161: no "0 unvermeidbar" without a proven minimum', () => {
+  const plan = M.parseChannelPlan({ conflicts: 52, avoidable: 52, unavoidable: 0, bands: [
+    { band: '5g', conflicts: 52, minimum: 0, unavoidable: 0, avoidable: 52, exact: false,
+      minimum_unknown: 'search_budget', left: 37, suggestion: { conflicts: 37, exact: false, radios: [] } }] });
+  const out = html(h(M.WifiChannelPlan, { plan }));
+  assert.match(out, /Minimum nicht berechnet/);
+  assert.match(out, /lässt 37 übrig/);
+  assert.doesNotMatch(out, /Vermeidbar<\/span><span class="wifi-kpi__value">52</);
+  assert.doesNotMatch(out, /Unvermeidbar<\/span><span class="wifi-kpi__value">0</);
+});

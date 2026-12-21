@@ -94,7 +94,7 @@ from .const import (
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator, OpenWrtCoordinatorData
-from .fleet import fleet_channel_plan, radios_of
+from .fleet import channel_plan_name, fleet_channel_plan, radios_of
 from .net_entities import async_setup_sensors as async_setup_intel_sensors
 from .switch_entities import async_setup_switch_sensors
 from .topology_entities import setup_topology_entities
@@ -1436,6 +1436,8 @@ _FLEET_BAND_KEYS = (
     "avoidable",
     "unavoidable",
     "exact",
+    "minimum_unknown",
+    "left",
 )
 
 
@@ -1458,6 +1460,10 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
     _attr_translation_key = "channel_plan"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:wifi-cog"
+    # The fleet's numbers per band: the same in every router's sensor and
+    # rewritten on every channel change; the recorder keeps them nowhere
+    # (as binary_sensor/switch do with their client lists).
+    _unrecorded_attributes = frozenset({"fleet_bands"})
 
     def __init__(
         self, coordinator: OpenWrtCoordinator, entry: OpenWrtConfigEntry
@@ -1485,10 +1491,10 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
             for finding in plan["findings"]
             if entry_id in finding["entry_ids"]
         ]
-        own = [
-            r.as_attr()
-            for r in radios_of(entry_id, self._entry.title, self.coordinator)
-        ]
+        # the same display name as in the findings ("OpenWrt #0A1B" when two
+        # routers share a title)
+        name = channel_plan_name(hass, (entry_id, self._entry.title, self.coordinator))
+        own = [r.as_attr() for r in radios_of(entry_id, name, self.coordinator)]
         bands = [{key: band[key] for key in _FLEET_BAND_KEYS} for band in plan["bands"]]
         return findings, own, bands
 

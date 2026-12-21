@@ -50,6 +50,10 @@ export interface PlanBand {
   unavoidable: number | null;
   avoidable: number | null;
   exact: boolean;
+  /** Why a band with conflicts has no proven minimum (null: proven or none). */
+  minimumUnknown: 'search_budget' | 'no_search' | null;
+  /** Conflicts the shown suggestion leaves (all of them without one). */
+  left: number | null;
   /** Pairs of today the suggestion resolves / adds (lines as in the issue). */
   resolved: string[];
   added: string[];
@@ -150,6 +154,9 @@ export function parseChannelPlan(raw: unknown): ChannelPlan {
       unavoidable: count(b.unavoidable),
       avoidable: count(b.avoidable),
       exact: b.exact === true,
+      minimumUnknown: b.minimum_unknown === 'search_budget' || b.minimum_unknown === 'no_search'
+        ? b.minimum_unknown : null,
+      left: count(b.left),
       resolved: objList(b.resolved).map(findingLine),
       added: objList(b.added).map(findingLine),
       verified: b.verified === true,
@@ -177,12 +184,64 @@ export const FINDING_TEXT: Record<string, string> = {
   dfs: 'DFS-Kanal (Information)',
 };
 
-/** One line of the band summary, e.g. "7 Konflikte: 2 vermeidbar, 5 unvermeidbar". */
+export const PLAN_MIN_UNKNOWN = 'Minimum nicht berechnet';
+const MIN_REASON: Record<'search_budget' | 'no_search', string> = {
+  search_budget: 'Flotte zu groß für die Suche',
+  no_search: 'für dieses Band gibt es noch keinen Vorschlag',
+};
+
+/** A band with conflicts but no proven minimum (search budget, 6 GHz). */
+function unproven(b: PlanBand): boolean {
+  return (b.conflicts ?? 0) > 0 && (b.minimumUnknown !== null || !b.exact);
+}
+
+/**
+ * One line of the band summary, e.g. "7 Konflikte: 2 vermeidbar, 5
+ * unvermeidbar …". Without a proven minimum (review of PR #161) it says so
+ * and what the best suggestion found leaves, never "0 unvermeidbar".
+ */
 export function bandSummary(b: PlanBand): string {
   if (b.conflicts === null) return `${DASH} unbekannt`;
   if (b.conflicts === 0) return 'Keine Konflikte im Kanalplan (nur eigene Radios geprüft).';
   const n = b.conflicts === 1 ? '1 Konflikt' : `${fmtNum(b.conflicts)} Konflikte`;
+  if (unproven(b)) {
+    if (b.minimumUnknown === 'no_search' || !b.suggestion) {
+      return `${n}: ${PLAN_MIN_UNKNOWN} – ${MIN_REASON.no_search}`;
+    }
+    return `${n}: ${PLAN_MIN_UNKNOWN} (${MIN_REASON.search_budget}); der beste gefundene Vorschlag lässt ${fmtNum(b.left)} übrig`;
+  }
   return `${n}: ${fmtNum(b.avoidable)} vermeidbar, ${fmtNum(b.unavoidable)} unvermeidbar bei den heutigen Kanalbreiten und der üblichen Kanalliste`;
+}
+
+export interface PlanKpis {
+  avoidable: string;
+  avoidableSub: string;
+  unavoidable: string;
+  unavoidableSub: string;
+}
+
+/**
+ * The two KPI tiles. With a proven minimum in every band the numbers of the
+ * issue; otherwise "—" with "Minimum nicht berechnet" and what the best
+ * suggestion found leaves (review of PR #161).
+ */
+export function planKpis(plan: ChannelPlan): PlanKpis {
+  if (!plan.bands.some(unproven)) {
+    return {
+      avoidable: fmtNum(plan.avoidable),
+      avoidableSub: 'zählt in der Reparaturmeldung',
+      unavoidable: fmtNum(plan.unavoidable),
+      unavoidableSub: 'Information, bei heutigen Kanalbreiten',
+    };
+  }
+  const lefts = plan.bands.filter(b => (b.conflicts ?? 0) > 0).map(b => b.left);
+  const left = lefts.some(v => v === null) ? null : lefts.reduce<number>((a, v) => a + (v ?? 0), 0);
+  return {
+    avoidable: DASH,
+    avoidableSub: `${PLAN_MIN_UNKNOWN}, offen`,
+    unavoidable: DASH,
+    unavoidableSub: `bester gefundener Vorschlag lässt ${fmtNum(left)} übrig`,
+  };
 }
 
 /** "Kanal 36/160 → 100/160 MHz" or "Kanal 1/20 MHz (bleibt)". */

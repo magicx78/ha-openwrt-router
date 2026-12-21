@@ -81,6 +81,9 @@ from .channel_plan import (
 _LOGGER = logging.getLogger(__name__)
 
 NOTE_ALLOWED_UNKNOWN = "allowed_channels_unknown"
+# Why a band with conflicts has no proven minimum (band ``minimum_unknown``).
+MINIMUM_SEARCH_BUDGET = "search_budget"
+MINIMUM_NO_SEARCH = "no_search"
 # Width of the alternative variant for radios wider than this.
 WIDTH_VARIANT_MHZ = 80
 # Work budget of one search (one band and width, both steps together): each
@@ -288,6 +291,10 @@ def fleet_plan(
             at_minimum.add(band)
         resolved: list[dict[str, Any]] = []
         added: list[dict[str, Any]] = []
+        exact = bool(suggestion and suggestion.exact)
+        unknown: str | None = None
+        if count and not exact:
+            unknown = MINIMUM_NO_SEARCH if suggestion is None else MINIMUM_SEARCH_BUDGET
         if suggestion is not None:
             mine = [f for f in conflicts if f["band"] == band]
             resolved, added = _compare(radios, mine, suggestion, mesh, harmless, labels)
@@ -298,7 +305,9 @@ def fleet_plan(
                 "minimum": minimum,
                 "unavoidable": unavoidable,
                 "avoidable": count - unavoidable,
-                "exact": bool(suggestion and suggestion.exact),
+                "exact": exact,
+                "minimum_unknown": unknown,
+                "left": suggestion.conflicts if suggestion else count,
                 "resolved": resolved,
                 "added": added,
                 "verified": bool(suggestion and suggestion.verified),
@@ -359,12 +368,15 @@ def _compare(
     unchanged) are no conflict.
     """
     new_of = {a.before.key: a.radio for a in suggestion.assignments}
+    old_of = {a.before.key: a.before for a in suggestion.assignments}
     today: set[frozenset[RadioKey]] = set()
+    unknown: set[str] = set()  # today's findings whose radios are not unique
     resolved: list[dict[str, Any]] = []
     for finding in conflicts:
         olds = _radios_of(finding, radios)
         if olds is None:
             labels[id(finding)] = None
+            unknown.add(_attrs_id(finding["radios"]))
             continue
         today.add(frozenset(r.key for r in olds))
         news = [new_of.get(r.key, r) for r in olds]
@@ -387,6 +399,10 @@ def _compare(
         for b in new[i + 1 :]:
             if frozenset({a.key, b.key}) in today:
                 continue
+            # never "new" just because today's pair could not be told apart
+            olds = [old_of.get(r.key, r).as_attr() for r in (a, b)]
+            if unknown and _attrs_id(olds) in unknown:
+                continue
             if _conflict(a, b, mesh, harmless):
                 kind = pair_kind(a, b) or FINDING_SAME_CHANNEL
                 added.append(_plain(_finding(kind, [a, b])))
@@ -394,19 +410,31 @@ def _compare(
 
 
 def _radios_of(finding: Mapping[str, Any], radios: list[Radio]) -> list[Radio] | None:
-    """The fleet's Radio objects of a finding; None when not unique."""
+    """The fleet's Radio objects of a finding; None when not unique.
+
+    Matched through the finding's ``entry_ids`` (the stable identity), not
+    the router title alone: two routers of one title ("OpenWrt" is the
+    factory default) with the same radio give two equal attribute dicts,
+    and each of the two radios of those entries is taken once (review of
+    PR #161). Which equal dict gets which radio does not matter: the pair
+    is the same.
+    """
     entry_ids = set(finding.get("entry_ids", ()))
+    pool = [r for r in radios if not entry_ids or r.entry_id in entry_ids]
+    attrs = list(finding["radios"])
     out: list[Radio] = []
-    for attr in finding["radios"]:
-        match = [
-            r
-            for r in radios
-            if r.as_attr() == attr and (not entry_ids or r.entry_id in entry_ids)
-        ]
-        if len(match) != 1:
+    for attr in attrs:
+        match = [r for r in pool if r.as_attr() == attr]
+        # as many radios as the finding has equal dicts, never more
+        if len(match) != attrs.count(attr):
             return None
-        out.append(match[0])
+        out.append(next(r for r in match if r not in out))
     return out
+
+
+def _attrs_id(attrs: list[dict[str, Any]]) -> str:
+    """Order-free identity of a finding's radio dicts."""
+    return repr(sorted(repr(sorted(a.items())) for a in attrs))
 
 
 def _plain(finding: Mapping[str, Any]) -> dict[str, Any]:
@@ -771,8 +799,8 @@ def _subchannels(radio: Radio) -> list[int]:
     return [radio.channel] if radio.band == BAND_24 else radio.subchannels()
 
 
-def _order(radio: Radio) -> tuple[str, str]:
-    return (radio.router, radio.phy)
+def _order(radio: Radio) -> tuple[str, str, str]:
+    return (radio.router, radio.phy, radio.entry_id)
 
 
 def _mesh_attr(

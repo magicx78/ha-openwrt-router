@@ -10,7 +10,7 @@
 
 import React from 'react';
 import {
-  CHANNEL_PLAN_TITLE, FINDING_TEXT, IN_SUGGESTION_TEXT, PLAN_COMPUTED, bandSummary, moveText, radioNotes,
+  CHANNEL_PLAN_TITLE, FINDING_TEXT, IN_SUGGESTION_TEXT, PLAN_COMPUTED, bandSummary, moveText, planKpis, radioNotes,
   suggestionNotes, suggestionSummary, type ChannelPlan, type PlanSuggestion,
 } from './channelPlanLogic.ts';
 import { DASH, bandLabel, fmtNum, scrub } from './wifiLogic.ts';
@@ -39,19 +39,20 @@ function Suggestion({ s, label }: { s: PlanSuggestion; label: string }) {
 export function WifiChannelPlan({ plan }: { plan: ChannelPlan }) {
   const info = plan.findings.filter(f => f.bandAtMinimum === true);
   const onIssue = plan.findings.filter(f => f.bandAtMinimum === false);
+  const kpis = planKpis(plan);
   return (
     <div className="cfg-stack">
       <SectionBox title={CHANNEL_PLAN_TITLE} hint={PLAN_COMPUTED}>
         <div className="wifi-kpis">
           <div className="wifi-kpi">
             <span className="wifi-kpi__name">Vermeidbar</span>
-            <span className="wifi-kpi__value">{fmtNum(plan.avoidable)}</span>
-            <span className="wifi-kpi__sub">zählt in der Reparaturmeldung</span>
+            <span className="wifi-kpi__value">{kpis.avoidable}</span>
+            <span className="wifi-kpi__sub">{kpis.avoidableSub}</span>
           </div>
           <div className="wifi-kpi">
             <span className="wifi-kpi__name">Unvermeidbar</span>
-            <span className="wifi-kpi__value">{fmtNum(plan.unavoidable)}</span>
-            <span className="wifi-kpi__sub">Information, bei heutigen Kanalbreiten</span>
+            <span className="wifi-kpi__value">{kpis.unavoidable}</span>
+            <span className="wifi-kpi__sub">{kpis.unavoidableSub}</span>
           </div>
           <div className="wifi-kpi">
             <span className="wifi-kpi__name">Mesh-Paare</span>

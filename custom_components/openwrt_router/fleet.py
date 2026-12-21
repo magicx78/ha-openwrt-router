@@ -41,6 +41,7 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .channel_plan import (
+    _BAND_LABELS,
     MeshIface,
     PairEvidence,
     Radio,
@@ -55,6 +56,7 @@ from .client_stability import iface_band
 from .const import DOMAIN, ERROR_TYPE_AUTH, EVENT_OUTAGE
 from .issues import (
     ISSUE_CHANNEL_PLAN_CONFLICT,
+    ISSUE_CHANNEL_PLAN_UNPROVEN,
     ISSUE_LAN_UNREACHABLE,
     ISSUE_ROUTER_UNREACHABLE,
     async_clear_issue,
@@ -440,6 +442,57 @@ def mesh_ifaces_of(
     )
 
 
+# A shared title gets the end of the config entry id (random, not a MAC or an
+# address); a longer end only if two entries still look alike.
+_NAME_SUFFIX_LENGTHS = (4, 6, 8)
+
+
+def channel_plan_names(sources: Iterable[tuple[str, str]]) -> dict[str, str]:
+    """Display name per entry_id for the channel plan: unique across the fleet.
+
+    Two routers of one title ("OpenWrt" is the factory default) would be
+    one name in the issue, the sensors and the panel (review of PR #161);
+    they become e.g. "OpenWrt #0A1B". A unique title stays as it is.
+    """
+    pairs = list(sources)
+    by_title: dict[str, list[str]] = {}
+    for entry_id, title in pairs:
+        by_title.setdefault(title, []).append(entry_id)
+    names = {entry_id: title for entry_id, title in pairs}
+    for title, ids in by_title.items():
+        if len(ids) < 2:
+            continue
+        for n in (*_NAME_SUFFIX_LENGTHS, max(len(i) for i in ids)):
+            tails = {i: i[-n:] for i in ids}
+            if len(set(tails.values())) == len(ids):
+                break
+        for entry_id, tail in tails.items():
+            names[entry_id] = f"{title} #{tail}"
+    return names
+
+
+def _plan_sources(
+    hass: HomeAssistant, own: tuple[str, str, Any] | None = None
+) -> list[tuple[str, str, Any]]:
+    """(entry_id, display name, coordinator) of every loaded router."""
+    sources: list[tuple[str, str, Any]] = []
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        runtime = getattr(entry, "runtime_data", None)
+        sources.append(
+            (entry.entry_id, entry.title, getattr(runtime, "coordinator", None))
+        )
+    if own is not None:
+        sources = [s for s in sources if s[0] != own[0]] + [own]
+    names = channel_plan_names((s[0], s[1]) for s in sources)
+    return [(eid, names[eid], coordinator) for eid, _title, coordinator in sources]
+
+
+@callback
+def channel_plan_name(hass: HomeAssistant, own: tuple[str, str, Any]) -> str:
+    """The display name of one router in the fleet channel plan."""
+    return next(name for eid, name, _c in _plan_sources(hass, own) if eid == own[0])
+
+
 @callback
 def fleet_channel_plan(
     hass: HomeAssistant,
@@ -457,15 +510,7 @@ def fleet_channel_plan(
     """
     radios: list[Radio] = []
     ifaces: list[MeshIface] = []
-    sources: list[tuple[str, str, Any]] = []
-    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
-        runtime = getattr(entry, "runtime_data", None)
-        sources.append(
-            (entry.entry_id, entry.title, getattr(runtime, "coordinator", None))
-        )
-    if own is not None:
-        sources = [s for s in sources if s[0] != own[0]] + [own]
-    for entry_id, title, coordinator in sources:
+    for entry_id, title, coordinator in _plan_sources(hass, own):
         if entry_id == exclude:
             continue
         mine = radios_of(entry_id, title, coordinator)
@@ -694,10 +739,16 @@ class ChannelPlanMonitor:
         avoidable, unavoidable = plan["avoidable"], plan["unavoidable"]
         total = plan["conflicts"]
         bands = [b for b in plan["bands"] if b["avoidable"]]
+        # No proven minimum in a band of the issue (search budget, or 6 GHz
+        # without a search): no "at least 0 remain" (review of PR #161).
+        unproven = ", ".join(
+            f"{_BAND_LABELS.get(b['band'], b['band'])} ({b['minimum_unknown']})"
+            for b in bands
+            if b.get("minimum_unknown")
+        )
+        left = sum(b["left"] for b in bands)
         placeholders = {
-            "count": str(avoidable),
             "total": str(total),
-            "unavoidable": str(unavoidable),
             "findings": _lines(format_finding(f) for f in conflicts),
             "suggestion": _lines(
                 format_move(b["band"], move)
@@ -712,7 +763,15 @@ class ChannelPlanMonitor:
                 format_finding(f) for b in bands for f in b.get("added", [])
             ),
         }
-        summary = "\n".join(f"{k}={v}" for k, v in sorted(placeholders.items()))
+        if unproven:
+            key = ISSUE_CHANNEL_PLAN_UNPROVEN
+            placeholders |= {"unproven": unproven, "left": str(left)}
+        else:
+            key = ISSUE_CHANNEL_PLAN_CONFLICT
+            placeholders |= {"count": str(avoidable), "unavoidable": str(unavoidable)}
+        summary = "\n".join(
+            f"{k}={v}" for k, v in sorted({**placeholders, "key": key}.items())
+        )
         if summary == self._summary:
             return
         first = self._summary is None
@@ -720,11 +779,19 @@ class ChannelPlanMonitor:
         async_raise_issue(
             self.hass,
             ISSUE_CHANNEL_PLAN_CONFLICT,
-            ISSUE_CHANNEL_PLAN_CONFLICT,
+            key,
             ir.IssueSeverity.WARNING,
             placeholders,
         )
-        if first:
+        if first and unproven:
+            _LOGGER.warning(
+                "Wi-Fi channel plan: %d conflict(s) across OpenWrt routers;"
+                " minimum not computed for %s, the best suggestion found leaves %d",
+                total,
+                unproven,
+                left,
+            )
+        elif first:
             # 1.59.13: says what it counts (1.59.12: "2 conflict(s)" for 11)
             _LOGGER.warning(
                 "Wi-Fi channel plan: %d avoidable of %d conflict(s) across"

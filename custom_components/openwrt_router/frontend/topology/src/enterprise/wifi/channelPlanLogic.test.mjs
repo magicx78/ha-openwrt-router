@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  PLAN_DFS, PLAN_UNVERIFIED, bandSummary, moveText, parseChannelPlan, radioNotes, suggestionNotes,
-  suggestionSummary,
+  PLAN_DFS, PLAN_UNVERIFIED, bandSummary, moveText, parseChannelPlan, planKpis, radioNotes,
+  suggestionNotes, suggestionSummary,
 } from './channelPlanLogic.ts';
 import { CHANNEL_PLAN_REAL } from './channelPlanSample.mjs';
 
@@ -101,4 +101,45 @@ test('1.59.13: no single pair is called unavoidable, only a band at its minimum'
   assert.equal(b5.added.length, 2);
   assert.equal(b5.avoidable, b5.resolved.length - b5.added.length);
   assert.ok(b5.added.every(line => line.includes('gateway phy1')));
+});
+
+// Review of PR #161, finding 2: without a proven minimum the panel says so,
+// never "52 vermeidbar, 0 unvermeidbar".
+const UNPROVEN = {
+  conflicts: 52, avoidable: 52, unavoidable: 0,
+  bands: [
+    { band: '5g', conflicts: 52, minimum: 0, unavoidable: 0, avoidable: 52, exact: false,
+      minimum_unknown: 'search_budget', left: 37,
+      suggestion: { conflicts: 37, exact: false, radios: [] } },
+  ],
+};
+
+test('PR #161: an unproven minimum is "nicht berechnet" with what the best suggestion leaves', () => {
+  const p = parseChannelPlan(UNPROVEN);
+  const b = p.bands[0];
+  assert.equal(b.exact, false);
+  assert.equal(b.left, 37);
+  assert.equal(b.minimumUnknown, 'search_budget');
+  assert.equal(bandSummary(b),
+    '52 Konflikte: Minimum nicht berechnet (Flotte zu groß für die Suche); der beste gefundene Vorschlag lässt 37 übrig');
+  const k = planKpis(p);
+  assert.equal(k.avoidable, '—');
+  assert.equal(k.unavoidable, '—');
+  assert.match(k.avoidableSub, /Minimum nicht berechnet/);
+  assert.equal(k.unavoidableSub, 'bester gefundener Vorschlag lässt 37 übrig');
+  assert.doesNotMatch(JSON.stringify(k) + bandSummary(b), /0 unvermeidbar|52 vermeidbar/);
+});
+
+test('PR #161: 6 GHz without a search says there is no suggestion yet', () => {
+  const p = parseChannelPlan({ bands: [{ band: '6g', conflicts: 1, minimum: 0, unavoidable: 0, avoidable: 1,
+    exact: false, minimum_unknown: 'no_search', left: 1, suggestion: null }] });
+  assert.equal(bandSummary(p.bands[0]),
+    '1 Konflikt: Minimum nicht berechnet – für dieses Band gibt es noch keinen Vorschlag');
+});
+
+test('PR #161: with proven minima the KPIs are the numbers of the issue', () => {
+  const k = planKpis(parseChannelPlan(SAMPLE));
+  assert.deepEqual([k.avoidable, k.unavoidable], ['2', '9']);
+  assert.equal(k.avoidableSub, 'zählt in der Reparaturmeldung');
+  assert.equal(k.unavoidableSub, 'Information, bei heutigen Kanalbreiten');
 });

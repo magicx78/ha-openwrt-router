@@ -17,6 +17,8 @@ from .const import DOMAIN
 
 ISSUE_ACL_BASE_RIGHTS_MISSING = "acl_base_rights_missing"
 ISSUE_CHANNEL_PLAN_CONFLICT = "channel_plan_conflict"
+# Translation key of the same issue when a band has no proven minimum (1.59.13).
+ISSUE_CHANNEL_PLAN_UNPROVEN = "channel_plan_conflict_unproven"
 ISSUE_LAN_UNREACHABLE = "lan_unreachable"
 ISSUE_RAM_HIGH = "ram_high"
 ISSUE_ROUTER_UNREACHABLE = "router_unreachable"

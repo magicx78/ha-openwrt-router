@@ -510,13 +510,13 @@ def _pair_finding(
     finding = _finding(kind, [a, b])
     if rf is None:
         return finding
-    first, second = sorted((a, b), key=lambda r: (r.router, r.phy))
+    first, second = sorted((a, b), key=lambda r: (r.router, r.phy, r.entry_id))
     status = rf(first, second)
     return finding if status is None else {**finding, RF_STATUS: dict(status)}
 
 
 def _finding(kind: str, radios: list[Radio]) -> dict[str, Any]:
-    ordered = sorted(radios, key=lambda r: (r.router, r.phy))
+    ordered = sorted(radios, key=lambda r: (r.router, r.phy, r.entry_id))
     return {
         "type": kind,
         "band": ordered[0].band,

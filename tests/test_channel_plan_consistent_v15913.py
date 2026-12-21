@@ -28,11 +28,15 @@ import re
 from pathlib import Path
 from typing import Any
 
+from types import SimpleNamespace
+
 import channel_plan_fleet_case as case
 import pytest
-from test_channel_plan_mesh_v15912 import _Fleet, _real_fleet
+from test_channel_plan_mesh_v15912 import _data, _Fleet, _iface, _real_fleet
 
-from custom_components.openwrt_router.channel_plan import format_finding
+from custom_components.openwrt_router import channel_suggest
+from custom_components.openwrt_router.channel_plan import BAND_24, Radio, format_finding
+from custom_components.openwrt_router.channel_suggest import fleet_plan
 from custom_components.openwrt_router.fleet import channel_plan_output
 from custom_components.openwrt_router.sensor import OpenWrtChannelPlanSensor
 
@@ -80,6 +84,10 @@ def test_issue_sensors_route_and_log_tell_the_same_numbers(fleet, caplog):
         fleet.evaluate_all(2)
     ph = fleet.placeholders
     out = channel_plan_output(fleet.hass)
+    # every band has a proven minimum: the "up to / at least" text
+    issue = fleet.ir.async_create_issue.call_args_list[-1]
+    assert issue.args[2] == "channel_plan_conflict"
+    assert issue.kwargs["translation_key"] == "channel_plan_conflict"
 
     # --- the numbers: 11 conflicts, up to 2 avoidable, at least 9 remain
     assert (out["conflicts"], out["avoidable"], out["unavoidable"]) == (11, 2, 9)
@@ -134,6 +142,8 @@ def test_issue_sensors_route_and_log_tell_the_same_numbers(fleet, caplog):
                     "avoidable",
                     "unavoidable",
                     "exact",
+                    "minimum_unknown",
+                    "left",
                 )
             }
             for b in out["bands"]
@@ -187,3 +197,171 @@ def test_mesh_pair_still_counts_nowhere(fleet):
     out = channel_plan_output(fleet.hass)
     pairs = [{r["router"] for r in f["radios"]} for f in out["findings"]]
     assert set(case.MESH_PAIR) not in pairs
+
+
+# =====================================================================
+# Review of PR #161, finding 1: two routers of one name ("OpenWrt" is the
+# factory default). Radios are told apart by their entry, the display by
+# a short suffix of the config entry id (no MAC, no address).
+# =====================================================================
+
+
+def _named_fleet(fleet, *routers: tuple[str, str, int]) -> None:
+    """routers: (entry_id, title, 2.4 GHz channel); one radio each."""
+    entries = []
+    for entry_id, title, channel in routers:
+        coordinator = SimpleNamespace(
+            last_update_success=True, data=_data([_iface("phy0", "2.4g", channel)])
+        )
+        coordinator.router_info = {}
+        entries.append(
+            SimpleNamespace(
+                entry_id=entry_id,
+                title=title,
+                runtime_data=SimpleNamespace(coordinator=coordinator),
+            )
+        )
+    fleet.entries = entries
+
+
+SAME_NAME = (
+    ("01JF0000000000000000000A1B", "OpenWrt", 1),
+    ("01JF0000000000000000000C2D", "OpenWrt", 1),
+    ("01JF0000000000000000000E3F", "Laden", 1),
+)
+
+
+def test_pure_plan_tells_two_radios_of_one_name_apart():
+    radios = [Radio(eid, title, "phy0", BAND_24, ch, 20, ch) for eid, title, ch in SAME_NAME]
+    plan = fleet_plan(radios)
+    [band] = plan["bands"]
+    assert (band["conflicts"], band["minimum"], band["avoidable"]) == (3, 0, 3)
+    pairs = [f for f in plan["findings"] if "band_at_minimum" in f]
+    assert len(pairs) == 3
+    # every pair is identified, none is unknown
+    assert all(f["in_suggestion"] == "resolved" for f in pairs), pairs
+    # nothing counted as new because a name was ambiguous
+    assert band["added"] == []
+    assert band["avoidable"] == len(band["resolved"]) - len(band["added"])
+
+
+def test_two_routers_of_one_name_in_issue_sensors_route(fleet, caplog):
+    _named_fleet(fleet, *SAME_NAME)
+    with caplog.at_level(logging.WARNING, logger="custom_components.openwrt_router"):
+        fleet.evaluate_all(2)
+    ph = fleet.placeholders
+    out = channel_plan_output(fleet.hass)
+    assert (ph["total"], ph["count"], ph["unavoidable"]) == ("3", "3", "0")
+    moves = _lines(ph["suggestion"])
+    resolved = _lines(ph["resolved"])
+    added = _lines(ph["added"])
+    assert int(ph["count"]) == len(resolved) - len(added) == 3
+    # the two "OpenWrt" are told apart everywhere, by the same name
+    names = {r["router"] for f in out["findings"] for r in f["radios"]}
+    assert names == {"OpenWrt #0A1B", "OpenWrt #0C2D", "Laden"}, names
+    assert len(moves) == len(set(moves)) == 2
+    for line in moves + resolved + _lines(ph["findings"]):
+        assert re.search(r"OpenWrt phy0", line) is None, line  # never bare
+    shown = {SAME_NAME[0][0]: "OpenWrt #0A1B", SAME_NAME[1][0]: "OpenWrt #0C2D"}
+    for entry in fleet.entries:
+        sensor = OpenWrtChannelPlanSensor(entry.runtime_data.coordinator, entry)
+        sensor.hass = fleet.hass
+        attrs = sensor.extra_state_attributes
+        want = shown.get(entry.entry_id, entry.title)
+        assert [r["router"] for r in attrs["radios"]] == [want]
+        assert all(
+            want in {r["router"] for r in f["radios"]} for f in attrs["findings"]
+        )
+    # no entry id in full, no MAC, no address in any text
+    text = json.dumps(out) + json.dumps(ph)
+    for entry_id, _title, _ch in SAME_NAME:
+        assert entry_id not in text
+
+
+# =====================================================================
+# Review of PR #161, finding 2: no proven minimum (search budget, 6 GHz
+# without a search): no "at least 0 remain", no "0 unavoidable".
+# =====================================================================
+
+
+def test_unproven_minimum_says_so_in_issue_and_log(fleet, caplog, monkeypatch):
+    monkeypatch.setattr(channel_suggest, "SEARCH_NODE_LIMIT", 5)
+    channel_suggest._suggest_cached.cache_clear()
+    try:
+        _named_fleet(fleet, *((f"e{i}", f"r{i}", 1) for i in range(5)))
+        with caplog.at_level(
+            logging.WARNING, logger="custom_components.openwrt_router"
+        ):
+            fleet.evaluate_all(2)
+        out = channel_plan_output(fleet.hass)
+        [band] = out["bands"]
+        assert band["exact"] is False
+        left = band["left"]
+        assert left == band["suggestion"]["conflicts"] and left > 0
+        issue = fleet.ir.async_create_issue.call_args_list[-1]
+        assert issue.args[2] == "channel_plan_conflict"  # issue_id unchanged
+        assert issue.kwargs["translation_key"] == "channel_plan_conflict_unproven"
+        ph = issue.kwargs["translation_placeholders"]
+        assert ph["total"] == "10"
+        assert ph["left"] == str(left)
+        assert ph["unproven"] == "2.4 GHz (search_budget)"
+        warnings = [
+            r.getMessage() for r in caplog.records if "channel plan" in r.getMessage()
+        ]
+        assert warnings == [
+            "Wi-Fi channel plan: 10 conflict(s) across OpenWrt routers; minimum"
+            f" not computed for 2.4 GHz (search_budget), the best suggestion found"
+            f" leaves {left}"
+        ]
+    finally:
+        channel_suggest._suggest_cached.cache_clear()
+
+
+def test_6ghz_without_a_search_is_named_not_counted_as_at_least_0(fleet):
+    entries = []
+    for entry_id in ("a", "b"):
+        coordinator = SimpleNamespace(
+            last_update_success=True,
+            data=_data([{**_iface("phy2", "6g", 5), "frequency": 5975}]),
+        )
+        entries.append(
+            SimpleNamespace(
+                entry_id=entry_id,
+                title=entry_id,
+                runtime_data=SimpleNamespace(coordinator=coordinator),
+            )
+        )
+    fleet.entries = entries
+    fleet.evaluate_all(2)
+    issue = fleet.ir.async_create_issue.call_args_list[-1]
+    assert issue.kwargs["translation_key"] == "channel_plan_conflict_unproven"
+    ph = issue.kwargs["translation_placeholders"]
+    assert ph["unproven"] == "6 GHz (no_search)"
+    assert ph["suggestion"] == "–"
+    assert ph["left"] == ph["total"] == "1"
+
+
+def test_unproven_text_has_the_same_placeholders_and_no_at_least_0():
+    texts = {}
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        issues = json.loads((BASE / name).read_text(encoding="utf-8"))["issues"]
+        texts[name] = issues["channel_plan_conflict_unproven"]["description"]
+        assert issues["channel_plan_conflict_unproven"]["title"]
+    holders = {n: sorted(set(re.findall(r"\{\w+\}", t))) for n, t in texts.items()}
+    assert len({tuple(h) for h in holders.values()}) == 1, holders
+    assert holders["strings.json"] == sorted(
+        {"{total}", "{unproven}", "{left}", "{findings}", "{suggestion}", "{resolved}", "{added}"}
+    )
+    for name in ("strings.json", "translations/en.json"):
+        assert "minimum is not computed" in texts[name]
+        assert "search_budget" in texts[name] and "no_search" in texts[name]
+        assert "at least" not in texts[name]
+    de = texts["translations/de.json"]
+    assert "Minimum nicht berechnet" in de
+    assert "mindestens" not in de
+
+
+def test_fleet_bands_are_not_recorded():
+    """Review of PR #161, finding 3: same figure in every sensor, not recorded."""
+    assert "fleet_bands" in OpenWrtChannelPlanSensor._unrecorded_attributes
+    assert "findings" not in OpenWrtChannelPlanSensor._unrecorded_attributes
