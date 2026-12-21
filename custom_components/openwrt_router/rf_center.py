@@ -53,7 +53,7 @@ import logging
 import math
 import time
 from collections import OrderedDict, deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -63,7 +63,16 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
 from . import api as api_module
-from .const import DATA_WIFI_RF_CENTER, SCAN_INTERVAL_SECONDS, SIGNAL_WIFI_RF
+from .const import (
+    DATA_WIFI_RF_CENTER,
+    RF_PAUSE_LOAD_1MIN_PERCENT,
+    RF_PAUSE_LOAD_5MIN_PERCENT,
+    RF_RESUME_LOAD_1MIN_PERCENT,
+    RF_RESUME_LOAD_5MIN_PERCENT,
+    RF_ROUND_START_DELAY_S,
+    SCAN_INTERVAL_SECONDS,
+    SIGNAL_WIFI_RF,
+)
 from .core_models import FLEET_ROUTER_ID, InstallationKeyState
 from .rf_capabilities import RF_MODULE, capability_detector
 from .rf_client_link import client_facts_lookup
@@ -154,6 +163,7 @@ _COUNTERS = (
     "polls",
     "polls_off",
     "polls_skipped_busy",
+    "polls_paused_load",
     "rounds_started",
     "errors",
     "events_emitted",
@@ -245,6 +255,31 @@ class RouterState:
     last_uptime: float | None = None
     restarted: bool = False
     task: asyncio.Task[Any] | None = None
+    # 1.59.12: resting at elevated load (hysteresis, see load_paused)
+    load_paused: bool = False
+
+
+def load_paused(
+    was_paused: bool, load_1min: float | None, load_5min: float | None
+) -> bool:
+    """Whether a router's extra RF reads rest at its current load (pure).
+
+    Rest from ``RF_PAUSE_LOAD_1MIN_PERCENT`` (1 min) or
+    ``RF_PAUSE_LOAD_5MIN_PERCENT`` (5 min) on; once resting, read again only
+    when both values are below their ``RF_RESUME_*`` value. A missing value
+    (no load reported) is never a reason to rest.
+    """
+    one = _number(load_1min)
+    five = _number(load_5min)
+    if one is None and five is None:
+        return False
+    one = one or 0.0
+    five = five or 0.0
+    if one >= RF_PAUSE_LOAD_1MIN_PERCENT or five >= RF_PAUSE_LOAD_5MIN_PERCENT:
+        return True
+    if was_paused:
+        return one >= RF_RESUME_LOAD_1MIN_PERCENT or five >= RF_RESUME_LOAD_5MIN_PERCENT
+    return False
 
 
 @dataclass
@@ -339,6 +374,9 @@ class RfCenter:
             self._core_capability
         )
         self.read: Callable[..., Any] = api_module.async_rf_read
+        # 1.59.12: a round waits this long after the poll (tests set 0).
+        self.round_delay_s: float = RF_ROUND_START_DELAY_S
+        self.sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep
         self.auto_bind = True
         # Part 2: measured RF findings as Network Intelligence events.
         self.incident_feed = RfIncidentFeed(self)
@@ -716,13 +754,21 @@ class RfCenter:
             state.collector.forget_device(gone)
         state.devices = devices
         router_id = state.router_id or ""
+        was = state.load_paused
+        state.load_paused = load_paused(
+            was, getattr(data, "cpu_load", None), getattr(data, "cpu_load_5min", None)
+        )
+        if state.load_paused:
+            self.counters["polls_paused_load"] += 1
+            if not was:
+                _LOGGER.debug("WiFi RF: extra reads rest at elevated router load")
         targets = state.collector.plan(
             options,
             [
                 RadioPlanInput(r.radio_id, r.devices, (r.channel, r.country))
                 for r in radios
             ],
-            paused=self._paused(coordinator),
+            paused=self._paused(coordinator) or state.load_paused,
             capability=lambda name: self.capability_of(router_id, name),
         )
         api = getattr(coordinator, "api", None)
@@ -753,6 +799,12 @@ class RfCenter:
     ) -> None:
         failure = None
         try:
+            # 1.59.12 (V6): not together with the poll's own calls; still
+            # busy meanwhile, so the next poll does not start a second round.
+            if self.round_delay_s > 0:
+                await self.sleep(self.round_delay_s)
+            if self.closed or self.routers.get(state.entry_id) is not state:
+                return
             try:
                 result = await state.collector.async_run(
                     targets,
