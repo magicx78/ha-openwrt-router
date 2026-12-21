@@ -1,8 +1,9 @@
 /**
  * WifiIntelligenceView — Enterprise sub-tab "WiFi Intelligence".
  *
- * Sections: Übersicht, Radios, Kanalkarte, RF-Zeitverlauf, Roaming,
- * Empfehlungen. Each section loads its own route while it is shown, at most
+ * Sections: Übersicht, Radios, Kanalkarte, Kanalplan, RF-Zeitverlauf,
+ * Roaming, Empfehlungen. The Kanalplan (1.59.12) comes from the normal poll
+ * and shows with RF off too, below the off notice. Each section loads its own route while it is shown, at most
  * every 60 s and only while the page is visible; "Aktualisieren" reloads at
  * once. Each section sits in its own error boundary, so one failing view
  * never takes the panel down. Off shows how to switch RF on; the module only
@@ -18,6 +19,7 @@ import { Loaded, Notice, SectionBoundary, ToneBadge, usePolled } from './wifiUi'
 import { OffNotice, WifiOverview } from './WifiOverview';
 import { WifiRadios } from './WifiRadios';
 import { WifiChannelMap } from './WifiChannelMap';
+import { WifiChannelPlan } from './WifiChannelPlan';
 import { WifiTimeline } from './WifiTimeline';
 import { WifiRoaming } from './WifiRoaming';
 import { WifiRecommendations } from './WifiRecommendations';
@@ -31,6 +33,11 @@ function ChannelsSection({ api, rev }: { api: WifiApi; rev: number }) {
   const map = usePolled(() => api.channelMap(), rev);
   const radios = usePolled(() => api.radios(), rev);
   return <Loaded res={map}>{m => <WifiChannelMap map={m} radios={radios.data} />}</Loaded>;
+}
+
+function PlanSection({ api, rev }: { api: WifiApi; rev: number }) {
+  const res = usePolled(() => api.channelPlan(), rev);
+  return <Loaded res={res}>{p => <WifiChannelPlan plan={p} />}</Loaded>;
 }
 
 function RecommendationsSection({ api, rev }: { api: WifiApi; rev: number }) {
@@ -51,11 +58,12 @@ export function WifiIntelligenceView({ api, isAdmin }: { api: WifiApi; isAdmin: 
 
   const body = (() => {
     if (o === null) return <Loaded res={overview}>{() => null}</Loaded>;
-    if (off) return <OffNotice />;
+    if (off) return <><OffNotice /><PlanSection api={api} rev={rev} /></>;
     switch (section) {
       case 'overview': return <WifiOverview overview={o} />;
       case 'radios': return <RadiosSection api={api} rev={rev} />;
       case 'channels': return <ChannelsSection api={api} rev={rev} />;
+      case 'plan': return <PlanSection api={api} rev={rev} />;
       case 'timeline': return <WifiTimeline api={api} rev={rev} />;
       case 'roaming': return <WifiRoaming api={api} admin={admin} rev={rev} />;
       case 'recommendations': return <RecommendationsSection api={api} rev={rev} />;

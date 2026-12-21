@@ -1,0 +1,97 @@
+/**
+ * WifiChannelPlan — the "Kanalplan" section (1.59.12): avoidable and
+ * unavoidable channel conflicts of the fleet, proven mesh pairs and a
+ * computed channel suggestion per band with the width alternative.
+ *
+ * Shown with WiFi RF off too (the plan comes from the normal poll). Display
+ * only: no apply button, the integration never changes a channel. The
+ * numbers are the ones of the Home Assistant repair.
+ */
+
+import React from 'react';
+import {
+  CHANNEL_PLAN_TITLE, FINDING_TEXT, PLAN_COMPUTED, PLAN_UNVERIFIED, bandSummary, moveText, radioNotes,
+  suggestionSummary, type ChannelPlan, type PlanSuggestion,
+} from './channelPlanLogic.ts';
+import { DASH, bandLabel, fmtNum, scrub } from './wifiLogic.ts';
+import { Fact, SectionBox, ToneBadge, Unknown } from './wifiUi';
+
+function Suggestion({ s, label }: { s: PlanSuggestion; label: string }) {
+  return (
+    <div className="wifi-card">
+      <div className="wifi-card__head">
+        <span className="wifi-card__title">{suggestionSummary(s, label)}</span>
+        {!s.verified && <ToneBadge tone="muted">{PLAN_UNVERIFIED}</ToneBadge>}
+      </div>
+      <ul className="wifi-rows">
+        {s.radios.map(r => (
+          <li key={`${r.router} ${r.radio}`} className="wifi-row">
+            <span className="wifi-row__title">{r.router} {r.radio}</span>
+            <span className={r.changed ? 'wifi-val' : 'wifi-muted'}>{moveText(r)}</span>
+            {radioNotes(r).map(n => <span key={n} className="wifi-muted">{n}</span>)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function WifiChannelPlan({ plan }: { plan: ChannelPlan }) {
+  const info = plan.findings.filter(f => f.unavoidable === true);
+  const onIssue = plan.findings.filter(f => f.unavoidable === false);
+  return (
+    <div className="cfg-stack">
+      <SectionBox title={CHANNEL_PLAN_TITLE} hint={PLAN_COMPUTED}>
+        <div className="wifi-kpis">
+          <div className="wifi-kpi">
+            <span className="wifi-kpi__name">Vermeidbar</span>
+            <span className="wifi-kpi__value">{fmtNum(plan.avoidable)}</span>
+            <span className="wifi-kpi__sub">zählt in der Reparaturmeldung</span>
+          </div>
+          <div className="wifi-kpi">
+            <span className="wifi-kpi__name">Unvermeidbar</span>
+            <span className="wifi-kpi__value">{fmtNum(plan.unavoidable)}</span>
+            <span className="wifi-kpi__sub">Information, bei heutigen Kanalbreiten</span>
+          </div>
+          <div className="wifi-kpi">
+            <span className="wifi-kpi__name">Mesh-Paare</span>
+            <span className="wifi-kpi__value">{fmtNum(plan.meshPairs.length)}</span>
+            <span className="wifi-kpi__sub">teilen ihren Kanal, kein Konflikt</span>
+          </div>
+        </div>
+        {plan.meshPairs.length > 0 && (
+          <Fact name="Mesh (802.11s)">{plan.meshPairs.map(p => p.join(' ↔ ')).join(' · ')}</Fact>
+        )}
+      </SectionBox>
+      {plan.bands.length === 0 && <Unknown text={`${DASH} noch kein Funkmodul ausgewertet`} />}
+      {plan.bands.map(b => (
+        <SectionBox key={b.band} title={bandLabel(b.band)} hint={bandSummary(b)}>
+          {b.suggestion
+            ? <Suggestion s={b.suggestion} label="Vorschlag bei heutigen Breiten" />
+            : <Unknown text={`${DASH} kein Vorschlag für dieses Band`} />}
+          {b.widthVariant && (
+            <Suggestion s={b.widthVariant} label={`Variante mit ${fmtNum(b.widthVariant.widthMhz)} MHz statt breiter`} />
+          )}
+        </SectionBox>
+      ))}
+      <SectionBox title="Befunde" hint="„Vermeidbar“ steht in der Reparaturmeldung; „unvermeidbar“ ist nur Information.">
+        {onIssue.length + info.length === 0
+          ? <Unknown text="Keine Kanalkonflikte (nur eigene Radios geprüft)." />
+          : (
+            <ul className="wifi-cards">
+              {[...onIssue, ...info].map((f, i) => (
+                <li key={i} className="wifi-card">
+                  <div className="wifi-card__head">
+                    <span className="wifi-card__title">{FINDING_TEXT[f.type] ?? scrub(f.type)}</span>
+                    <ToneBadge tone="muted">{bandLabel(f.band)}</ToneBadge>
+                    <ToneBadge tone={f.unavoidable ? 'info' : 'warn'}>{f.unavoidable ? 'unvermeidbar' : 'Band mit vermeidbaren Konflikten'}</ToneBadge>
+                  </div>
+                  <Fact name="Radios">{f.radios.join(' + ') || `${DASH} keine`}</Fact>
+                </li>
+              ))}
+            </ul>
+          )}
+      </SectionBox>
+    </div>
+  );
+}

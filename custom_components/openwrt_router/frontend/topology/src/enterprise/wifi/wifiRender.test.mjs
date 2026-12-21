@@ -13,6 +13,7 @@ import { build } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as S from './wifiSamples.mjs';
+import { CHANNEL_PLAN_REAL } from './channelPlanSample.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
@@ -39,6 +40,8 @@ before(async () => {
         "export { WifiTimelineChart } from './WifiTimeline';",
         "export { WifiRoamingView } from './WifiRoaming';",
         "export { WifiRecommendations } from './WifiRecommendations';",
+        "export { WifiChannelPlan } from './WifiChannelPlan';",
+        "export { parseChannelPlan } from './channelPlanLogic.ts';",
         "export { SectionBoundary } from './wifiUi';",
         "export { getEnterpriseTabs } from '../registry';",
         "export { bindConfigHass } from '../config/register';",
@@ -242,4 +245,19 @@ test('timeline: max. sits above the line, min. below it (not next to the highest
   assert.ok(max < svg, 'max. before the chart');
   assert.ok(min > out.indexOf('</svg>'), 'min. after the chart');
   assert.match(out, /class="wifi-chart__axis wifi-chart__axis--min"><span>min\. /);
+});
+
+// ── Kanalplan (1.59.12) ──────────────────────────────────────────────────
+
+test('Kanalplan: counts as in the repair, mesh pair, suggestion with DFS and unverified notes, no button', () => {
+  const out = html(h(M.WifiChannelPlan, { plan: M.parseChannelPlan(CHANNEL_PLAN_REAL) }));
+  assert.match(out, /Vermeidbar<\/span><span class="wifi-kpi__value">2</);
+  assert.match(out, /Unvermeidbar<\/span><span class="wifi-kpi__value">9</);
+  assert.match(out, /ap4 phy0 ↔ ap6 phy1/);
+  assert.match(out, /Kanal 36\/160 → 100\/160 MHz/);
+  assert.match(out, /Variante mit 80 MHz statt breiter: 2 Konflikte bleiben/);
+  assert.match(out, /DFS – kein sicherer Kanal/);
+  assert.match(out, /ungeprüft, erlaubte Kanäle des Geräts unbekannt/);
+  assert.match(out, /nicht gemessen\. Nachbarnetze sind nicht berücksichtigt/);
+  assert.ok(!/<button/.test(out));
 });

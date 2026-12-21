@@ -21,7 +21,7 @@ function jsonResponse(status, body) {
 test('the routes are the six GET routes of the backend, nothing else', () => {
   assert.equal(WIFI_BASE, '/api/openwrt_router/enterprise/wifi');
   assert.deepEqual(Object.values(wifiPaths).sort(),
-    ['channel_map', 'overview', 'radios', 'recommendations', 'roaming', 'timeline']);
+    ['channel_map', 'channel_plan', 'overview', 'radios', 'recommendations', 'roaming', 'timeline']);
   assert.ok(!Object.values(wifiPaths).some(p => /scan/.test(p)));
 });
 

@@ -22,6 +22,7 @@ import {
   parseTimeline,
   timelineQuery,
 } from './wifiLogic.ts';
+import { parseChannelPlan } from './channelPlanLogic.ts';
 import type { TimelineQuery, WifiApi, WifiHass } from './wifiTypes';
 
 export const WIFI_BASE = '/api/openwrt_router/enterprise/wifi';
@@ -32,6 +33,7 @@ export const wifiPaths = {
   overview: 'overview',
   radios: 'radios',
   channelMap: 'channel_map',
+  channelPlan: 'channel_plan',
   recommendations: 'recommendations',
   timeline: 'timeline',
   roaming: 'roaming',
@@ -124,6 +126,7 @@ export function createWifiApi(getHass: () => WifiHass | null, deps: WifiApiDeps 
     overview: async () => parseOverview(await get(wifiPaths.overview)),
     radios: async () => parseRadios(await get(wifiPaths.radios)),
     channelMap: async () => parseChannelMap(await get(wifiPaths.channelMap)),
+    channelPlan: async () => parseChannelPlan(await get(wifiPaths.channelPlan)),
     recommendations: async () => parseRecommendations(await get(wifiPaths.recommendations)),
     roaming: async () => parseRoaming(await get(wifiPaths.roaming)),
     timeline: async (query: TimelineQuery) => {
