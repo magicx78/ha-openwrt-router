@@ -166,6 +166,8 @@ def rf_hass() -> Any:
         return asyncio.get_running_loop().create_task(coro, name=name)
 
     hass.async_create_task = create_task
+    # 1.59.12: the RF round runs as a background task
+    hass.async_create_background_task = create_task
     return hass
 
 

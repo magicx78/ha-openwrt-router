@@ -89,7 +89,7 @@ BUNDLE_VERSIONS = {
     # 1.59.11: phone tab bar and Enterprise sub-tabs show they scroll, active tab in view
     "363b21b89ce4bc885a720bbe66241f5ba6f46e2db892d9ab429f4ee512d64517": "20261221-mobile-tabbar-1",
     # 1.59.12: WiFi Intelligence "Kanalplan" (avoidable/unavoidable, suggestion)
-    "91846e42062cf979ef5e6b6ee19cda3b6200898eb858796b582aaea528d46a33": "20261221-channelplan-1",
+    "9f4352ae0689cc0fbfeb0cdccf22672d03b5c70962d7ddb40e0bd6f55e3a928e": "20261221-channelplan-1",
 }
 
 CDN_HOSTS = (

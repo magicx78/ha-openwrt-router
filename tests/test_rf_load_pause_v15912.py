@@ -18,6 +18,7 @@ Not proven here: how much a real router's load drops.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -134,3 +135,93 @@ class TestCenter:
         await poll(center, coord, _data(1000, 95.0, 95.0))
         assert slept == [] and reader.calls == []
         assert center.counters.get("polls_paused_load", 0) == 0
+
+
+# --- review of PR #160: background task, visible rest -------------------------------
+
+
+def _recording_hass() -> tuple[Any, list[str], list[asyncio.Task[Any]]]:
+    """rf_hass that tells tracked tasks from background tasks.
+
+    Home Assistant waits for tracked tasks (``async_create_task``) at start
+    and stop; background tasks (``async_create_background_task``) it does
+    not wait for and cancels when it stops (homeassistant/core.py, stage 2
+    of ``async_stop``: "Cancel all background tasks").
+    """
+    hass = rf_hass()
+    tracked: list[str] = []
+    background: list[asyncio.Task[Any]] = []
+
+    def create_task(coro: Any, name: str | None = None, **_kw: Any) -> Any:
+        tracked.append(name or "")
+        return asyncio.get_running_loop().create_task(coro, name=name)
+
+    def create_background_task(coro: Any, name: str, **_kw: Any) -> Any:
+        task = asyncio.get_running_loop().create_task(coro, name=name)
+        background.append(task)
+        return task
+
+    hass.async_create_task = create_task
+    hass.async_create_background_task = create_background_task
+    return hass, tracked, background
+
+
+async def _waiting_router() -> Any:
+    """A center whose round waits in its start delay (a real, long wait)."""
+    hass, tracked, background = _recording_hass()
+    coordinator = FakeCoordinator()
+    center, _clock, reader = await new_center(
+        hass, (entry("e1", options("get_status")), coordinator)
+    )
+    reader.answers[("get_status", "phy1-ap0")] = STATUS
+    center.round_delay_s = 3600.0
+    coordinator.poll(_data(1000, 5.0, 5.0))
+    await asyncio.sleep(0)
+    return center, reader, tracked, background
+
+
+class TestRoundTask:
+    async def test_round_runs_as_background_task(self, disk):
+        center, reader, tracked, background = await _waiting_router()
+        assert "openwrt_router wifi rf round" not in tracked
+        assert [t.get_name() for t in background] == ["openwrt_router wifi rf round"]
+        assert not background[0].done() and reader.calls == []
+        center.close()
+        await asyncio.gather(*background, return_exceptions=True)
+
+    async def test_unload_cancels_the_waiting_round(self, disk):
+        center, reader, _tracked, background = await _waiting_router()
+        [task] = background
+        center.remove_entry("e1")  # entry unload
+        await asyncio.gather(task, return_exceptions=True)
+        assert task.cancelled() and reader.calls == []
+
+    async def test_ha_stop_cancels_the_waiting_round(self, disk):
+        center, reader, _tracked, background = await _waiting_router()
+        [task] = background
+        state = center.routers["e1"]
+        for t in background:  # what Home Assistant does with background tasks
+            t.cancel("Home Assistant is stopping")
+        await asyncio.gather(task, return_exceptions=True)
+        assert task.cancelled() and reader.calls == []
+        assert state.collector.busy is False
+
+
+class TestVisibleRest:
+    async def test_route_shows_since_when_a_router_rests(self, disk):
+        from custom_components.openwrt_router.rf_output import overview
+
+        center, clock, reader, coord = await _router(options("get_status"))
+        center.mask = lambda out: out
+        await poll(center, coord, _data(1000, 5.0, 55.0))  # one peak: rests
+        since = clock()
+        [row] = overview(center)["routers"]
+        assert row["paused_load_since"] == since
+        clock.advance(300)
+        await poll(center, coord, _data(1300, 5.0, 40.0))  # between: still rests
+        [row] = overview(center)["routers"]
+        assert row["paused_load_since"] == since  # the start, not the last poll
+        await poll(center, coord, _data(1600, 5.0, 30.0))  # below: reads again
+        [row] = overview(center)["routers"]
+        assert row["paused_load_since"] is None
+        assert reader.calls == [("get_status", "phy1-ap0")]

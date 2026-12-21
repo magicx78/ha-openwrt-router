@@ -22,17 +22,36 @@ All notable changes to the OpenWrt Router integration will be documented in this
 ### Changed
 
 - **Reparaturmeldung „WLAN-Kanalkonflikte“ zählt nur noch vermeidbare Konflikte.** Je Band
-  wird errechnet, wie viele Konflikte sich bei den heutigen Kanalbreiten mit keiner
-  Kanalwahl vermeiden lassen (z. B. sieben Funkmodule auf den drei 2,4-GHz-Kanälen). Diese
+  wird errechnet, wie viele Konflikte sich bei den heutigen Kanalbreiten mit keinem Kanal
+  der üblichen Kanalliste vermeiden lassen (2,4 GHz 1/6/11, 5 GHz 36–64 und 100–140, dazu
+  die heutigen Kanäle jedes Funks; die erlaubten Kanäle der Geräte sind nicht angebunden),
+  z. B. sieben Funkmodule auf den drei 2,4-GHz-Kanälen. Diese
   unvermeidbaren stehen als Information im Sensor „Kanalplan-Befunde“ (Feld `unavoidable`
   je Befund) und im Panel; die Meldung nennt ihre Zahl, zählt sie aber nicht mit. Ein Band,
   das schon am Minimum ist, erscheint nicht mehr in der Meldung.
+  - Ein Paar, das die WLAN-Funkanalyse als harmlos gemessen hat, zählt weder in der Meldung
+    noch im Minimum, solange beide Funks ihren heutigen Kanal und ihre Breite behalten.
+    Zählung und Minimum nutzen damit dasselbe Maß; ein echter, vermeidbarer Konflikt wird
+    nicht mehr als unvermeidbar abgestempelt (Review zu PR #160).
+  - Als unvermeidbar gilt nur ein **bewiesenes** Minimum. Die Suche beweist zuerst die
+    kleinste Konfliktzahl und sucht danach mit dem Rest des Budgets wenige Änderungen und
+    wenig DFS; austauschbare Funks rechnet sie nur einmal. Reicht das Budget nicht, zählen
+    alle Konflikte des Bands als vermeidbar. Eine Rechnung dauert so höchstens etwa 12 ms
+    (Entwicklungsrechner), die Anlage braucht wenige ms, und das Ergebnis wird je Eingabe
+    zwischengespeichert.
 - **WLAN-Funkanalyse ruht früher und startet später.** Die Zusatzabfragen eines Routers
   ruhen ab 70 % Last (1-min-Wert je Kern) oder 50 % (5-min-Wert), nicht erst ab 100 %, und
   laufen erst unter 50 % bzw. 35 % wieder (Konstanten `RF_PAUSE_*`/`RF_RESUME_*` in
   `const.py`, Begründung dort). Eine Runde startet 20 s nach dem Poll statt sofort
   (`RF_ROUND_START_DELAY_S`). Mit ausgeschalteter Funkanalyse ändert sich nichts, die
   Aufrufliste des Polls bleibt gleich.
+  - Die Runde läuft als Hintergrundaufgabe: Home Assistant wartet beim Start und Stopp
+    nicht auf die 20 s und bricht sie beim Stopp ab; das Entladen eines Routers bricht sie
+    ebenfalls ab.
+  - Die Pause ist sichtbar: Die Übersicht der Funkanalyse zeigt je Router „pausiert wegen
+    Router-Last seit …“ (Route-Feld `paused_load_since`, sonst `null`). Liegt die
+    5-min-Last dauerhaft zwischen 35 und 50 %, bleibt die Pause nach einer Spitze bestehen;
+    eine leere Funkanalyse ist dann kein Fehler.
 
 ### Added
 

@@ -184,6 +184,7 @@ function parseRouter(o: Obj): RouterRow | null {
     reads: strList(o.reads),
     everyNPolls: numOrNull(o.every_n_polls),
     lastPollAt: numOrNull(o.last_poll_at),
+    pausedLoadSince: numOrNull(o.paused_load_since),
     health: parseHealth(o.health),
   };
 }

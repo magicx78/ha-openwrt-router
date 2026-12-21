@@ -255,8 +255,10 @@ class RouterState:
     last_uptime: float | None = None
     restarted: bool = False
     task: asyncio.Task[Any] | None = None
-    # 1.59.12: resting at elevated load (hysteresis, see load_paused)
+    # 1.59.12: resting at elevated load (hysteresis, see load_paused) and
+    # since when (wall clock), shown per router in the overview route
     load_paused: bool = False
+    load_paused_since: float | None = None
 
 
 def load_paused(
@@ -742,6 +744,7 @@ class RfCenter:
         self._cancel(state)
         state.radios.clear()
         state.status, state.reason, state.last_poll_at = ROUTER_NO_DATA, None, None
+        state.load_paused, state.load_paused_since = False, None
         self._drop_results(state.router_id)
         self._evaluate(self._now())
 
@@ -761,7 +764,10 @@ class RfCenter:
         if state.load_paused:
             self.counters["polls_paused_load"] += 1
             if not was:
+                state.load_paused_since = self.clock()
                 _LOGGER.debug("WiFi RF: extra reads rest at elevated router load")
+        else:
+            state.load_paused_since = None
         targets = state.collector.plan(
             options,
             [
@@ -775,7 +781,10 @@ class RfCenter:
         if targets and api is not None:
             self.counters["rounds_started"] += 1
             state.collector.busy = True
-            state.task = self.hass.async_create_task(
+            # 1.59.12: a background task. Home Assistant does not wait for it
+            # at start or stop (the round starts with a delay) and cancels it
+            # when it stops; unload cancels it in remove_entry.
+            state.task = self.hass.async_create_background_task(
                 self._async_round(state, api, data, radios, targets),
                 name="openwrt_router wifi rf round",
             )

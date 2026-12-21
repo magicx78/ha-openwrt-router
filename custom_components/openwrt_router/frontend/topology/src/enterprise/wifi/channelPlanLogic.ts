@@ -160,7 +160,7 @@ export function bandSummary(b: PlanBand): string {
   if (b.conflicts === null) return `${DASH} unbekannt`;
   if (b.conflicts === 0) return 'Keine Konflikte im Kanalplan (nur eigene Radios geprüft).';
   const n = b.conflicts === 1 ? '1 Konflikt' : `${fmtNum(b.conflicts)} Konflikte`;
-  return `${n}: ${fmtNum(b.avoidable)} vermeidbar, ${fmtNum(b.unavoidable)} unvermeidbar bei den heutigen Kanalbreiten`;
+  return `${n}: ${fmtNum(b.avoidable)} vermeidbar, ${fmtNum(b.unavoidable)} unvermeidbar bei den heutigen Kanalbreiten und der üblichen Kanalliste`;
 }
 
 /** "Kanal 36/160 → 100/160 MHz" or "Kanal 1/20 MHz (bleibt)". */

@@ -20,7 +20,7 @@ test('parses the real fleet answer', () => {
   assert.equal(p.unavoidable, 9);
   assert.deepEqual(p.meshPairs, [['ap4 phy0', 'ap6 phy1']]);
   const b5 = p.bands.find(b => b.band === '5g');
-  assert.equal(bandSummary(b5), '7 Konflikte: 2 vermeidbar, 5 unvermeidbar bei den heutigen Kanalbreiten');
+  assert.equal(bandSummary(b5), '7 Konflikte: 2 vermeidbar, 5 unvermeidbar bei den heutigen Kanalbreiten und der üblichen Kanalliste');
   assert.equal(suggestionSummary(b5.suggestion, 'Vorschlag'), 'Vorschlag: 5 Konflikte bleiben');
   assert.equal(b5.widthVariant.widthMhz, 80);
   assert.equal(b5.widthVariant.conflicts, 2);

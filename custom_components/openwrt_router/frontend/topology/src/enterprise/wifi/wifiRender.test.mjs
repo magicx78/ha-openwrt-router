@@ -261,3 +261,17 @@ test('Kanalplan: counts as in the repair, mesh pair, suggestion with DFS and unv
   assert.match(out, /nicht gemessen\. Nachbarnetze sind nicht berücksichtigt/);
   assert.ok(!/<button/.test(out));
 });
+
+test('review #160: a router resting at elevated load says so with the time, others do not', () => {
+  const ready = S.overviewReady();
+  ready.routers[0].paused_load_since = ready.generated_at - 600;
+  const p = M.parseOverview(ready);
+  assert.equal(p.routers[0].pausedLoadSince, ready.generated_at - 600);
+  assert.equal(p.routers[1].pausedLoadSince, null);
+  const ov = html(h(M.WifiOverview, { overview: p }));
+  const hits = ov.match(/pausiert wegen Router-Last seit/g) ?? [];
+  assert.equal(hits.length, 1);
+  // a broken value is no pause (never a made-up time)
+  ready.routers[0].paused_load_since = 'gestern';
+  assert.equal(M.parseOverview(ready).routers[0].pausedLoadSince, null);
+});

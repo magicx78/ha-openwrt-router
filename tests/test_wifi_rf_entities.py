@@ -64,6 +64,8 @@ def disk() -> Any:
 @pytest.fixture
 def host() -> Any:
     hass = make_hass()
+    # 1.59.12: the RF round runs as a background task
+    hass.async_create_background_task = hass.async_create_task
     found = Host(hass)
     with patch.object(we, "platforms_of", found):
         yield found

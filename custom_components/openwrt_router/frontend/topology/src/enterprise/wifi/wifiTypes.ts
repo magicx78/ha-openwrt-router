@@ -48,6 +48,8 @@ export interface RouterRow {
   reads: string[];
   everyNPolls: number | null;
   lastPollAt: number | null;
+  /** 1.59.12: extra reads rest at elevated router load since (null: no rest). */
+  pausedLoadSince: number | null;
   health: Health;
 }
 
