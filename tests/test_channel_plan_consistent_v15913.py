@@ -365,3 +365,98 @@ def test_fleet_bands_are_not_recorded():
     """Review of PR #161, finding 3: same figure in every sensor, not recorded."""
     assert "fleet_bands" in OpenWrtChannelPlanSensor._unrecorded_attributes
     assert "findings" not in OpenWrtChannelPlanSensor._unrecorded_attributes
+
+
+# =====================================================================
+# Nach-Review of PR #161: "leaves n of them" refers to {total} of the whole
+# fleet, so n counts every band with conflicts (as the panel's planKpis),
+# not only the bands with avoidable ones.
+# =====================================================================
+
+PANEL_LOGIC = (
+    BASE / "frontend" / "topology" / "src" / "enterprise" / "wifi" / "channelPlanLogic.ts"
+)
+
+
+def _panel_kpis(route: dict[str, Any]) -> dict[str, str] | None:
+    """planKpis of the panel logic on the route answer (node 24 runs .ts)."""
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if node is None:
+        return None
+    script = (
+        f"import {{ parseChannelPlan, planKpis }} from {json.dumps(PANEL_LOGIC.as_uri())};"
+        "let raw = '';"
+        "process.stdin.on('data', c => { raw += c; });"
+        "process.stdin.on('end', () => {"
+        " console.log(JSON.stringify(planKpis(parseChannelPlan(JSON.parse(raw))))); });"
+    )
+    done = subprocess.run(
+        [node, "--input-type=module", "-e", script],
+        input=json.dumps(route),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    if done.returncode != 0:  # node too old to run .ts, no TS support
+        return None
+    return json.loads(done.stdout)
+
+
+def test_unproven_left_counts_the_whole_fleet_in_issue_log_route_panel(fleet, caplog):
+    """Real fleet plus a 6 GHz pair on channel 37 (no search for 6 GHz):
+    12 conflicts; the shown suggestions leave 4 (2.4 GHz, at the minimum)
+    + 5 (5 GHz) + 1 (6 GHz) = 10, not 6."""
+    _real_fleet(fleet)
+    for entry_id in ("six-a", "six-b"):
+        coordinator = SimpleNamespace(
+            last_update_success=True,
+            data=_data([{**_iface("phy3", "6g", 37), "frequency": 6135}]),
+        )
+        coordinator.router_info = {}
+        fleet.entries.append(
+            SimpleNamespace(
+                entry_id=entry_id,
+                title=entry_id,
+                runtime_data=SimpleNamespace(coordinator=coordinator),
+            )
+        )
+    with caplog.at_level(logging.WARNING, logger="custom_components.openwrt_router"):
+        fleet.evaluate_all(2)
+    route = channel_plan_output(fleet.hass)
+    assert route["conflicts"] == 12
+    by_band = {b["band"]: b["left"] for b in route["bands"] if b["conflicts"]}
+    assert by_band == {"2.4g": 4, "5g": 5, "6g": 1}
+    issue = fleet.ir.async_create_issue.call_args_list[-1]
+    assert issue.kwargs["translation_key"] == "channel_plan_conflict_unproven"
+    ph = issue.kwargs["translation_placeholders"]
+    assert (ph["total"], ph["left"], ph["unproven"]) == ("12", "10", "6 GHz (no_search)")
+    warnings = [
+        r.getMessage() for r in caplog.records if "channel plan" in r.getMessage()
+    ]
+    assert warnings == [
+        "Wi-Fi channel plan: 12 conflict(s) across OpenWrt routers; minimum"
+        " not computed for 6 GHz (no_search), the best suggestion found leaves 10"
+    ]
+    kpis = _panel_kpis({"schema": 1, **route})
+    if kpis is not None:
+        assert kpis["unavoidableSub"] == "bester gefundener Vorschlag lässt 10 übrig"
+
+
+def test_a_suffixed_name_never_equals_another_real_title():
+    from custom_components.openwrt_router.fleet import channel_plan_names
+
+    names = channel_plan_names(
+        [
+            ("01JF000000000000000000AB12", "OpenWrt"),
+            ("01JF000000000000000000CD34", "OpenWrt"),
+            ("01JF000000000000000000EF56", "OpenWrt #AB12"),
+        ]
+    )
+    assert len(set(names.values())) == 3, names
+    assert names["01JF000000000000000000EF56"] == "OpenWrt #AB12"
+    assert names["01JF000000000000000000AB12"] != "OpenWrt #AB12"
+    assert names["01JF000000000000000000AB12"].startswith("OpenWrt #")

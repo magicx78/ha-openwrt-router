@@ -459,15 +459,17 @@ def channel_plan_names(sources: Iterable[tuple[str, str]]) -> dict[str, str]:
     for entry_id, title in pairs:
         by_title.setdefault(title, []).append(entry_id)
     names = {entry_id: title for entry_id, title in pairs}
+    # a made-up name must not be any router's real title either
+    taken = set(by_title)
     for title, ids in by_title.items():
         if len(ids) < 2:
             continue
         for n in (*_NAME_SUFFIX_LENGTHS, max(len(i) for i in ids)):
-            tails = {i: i[-n:] for i in ids}
-            if len(set(tails.values())) == len(ids):
+            made = {i: f"{title} #{i[-n:]}" for i in ids}
+            if len(set(made.values())) == len(ids) and not taken & set(made.values()):
                 break
-        for entry_id, tail in tails.items():
-            names[entry_id] = f"{title} #{tail}"
+        names.update(made)
+        taken |= set(made.values())
     return names
 
 
@@ -746,7 +748,9 @@ class ChannelPlanMonitor:
             for b in bands
             if b.get("minimum_unknown")
         )
-        left = sum(b["left"] for b in bands)
+        # "leaves {left} of them" refers to {total} of the whole fleet: every
+        # band with conflicts counts, as in the panel (review of PR #161)
+        left = sum(b["left"] for b in plan["bands"] if b["conflicts"])
         placeholders = {
             "total": str(total),
             "findings": _lines(format_finding(f) for f in conflicts),
