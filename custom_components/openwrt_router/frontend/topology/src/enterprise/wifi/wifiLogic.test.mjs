@@ -196,19 +196,19 @@ test('health: a score is shown only when known; unknown says why, is muted, neve
 
 test('status: off shows how to switch RF on; not_ready is "nicht bereit" with the reason and no all-clear', () => {
   const off = statusView('off', []);
-  assert.equal(off.label, 'aus');
+  assert.equal(off.label, 'Aus');
   assert.notEqual(off.tone, 'ok');
   assert.match(OFF_HINT, /Integrationsoptionen|Optionen/);
   assert.match(OFF_HINT, /wifi_rf_enabled/);
   const nr = statusView('not_ready', ['module_key_missing', 'something_new']);
-  assert.equal(nr.label, 'nicht bereit');
+  assert.equal(nr.label, 'Nicht bereit');
   assert.equal(nr.tone, 'warn');
   assert.equal(nr.reasons.length, 2);
   assert.match(nr.reasons[0], /Schlüssel/);
   assert.equal(nr.reasons[1], 'something_new');
   for (const r of nr.reasons) assert.doesNotMatch(r, /alles in Ordnung|keine Probleme|gesund/i);
-  assert.equal(statusView('ready', []).label, 'bereit');
-  assert.equal(statusView(null, []).label, 'unbekannt');
+  assert.equal(statusView('ready', []).label, 'Bereit');
+  assert.equal(statusView(null, []).label, 'Unbekannt');
   assert.equal(statusView(null, []).tone, 'muted');
 });
 
@@ -404,4 +404,17 @@ test('overview counts: without an evaluated radio the backend zeros are unknown'
   }
   const ok = overviewCounts(parseOverview(S.overviewReady()));
   assert.deepEqual(ok.map(c => c.text), ['3', '12', '1', '0', '2']);
+});
+
+// Review of PR #158, rest D (1.59.13): the module status badge is spelled as
+// in Traffic Analytics and Netzwerkdiagnose ("Aus", "Bereit"), not "aus".
+test('the status badge is spelled like the other modules of the panel', async () => {
+  const traffic = await import('../traffic/trafficLogic.ts');
+  const diag = await import('../diagnostics/diagnosticsLogic.ts');
+  for (const s of ['off', 'ready', null]) {
+    const wifi = statusView(s, []).label;
+    assert.equal(wifi, traffic.statusView(s, []).label, String(s));
+    assert.equal(wifi, diag.moduleView(s ?? undefined, []).label, String(s));
+  }
+  assert.equal(statusView('not_ready', []).label, diag.moduleView('not_ready', []).label);
 });
