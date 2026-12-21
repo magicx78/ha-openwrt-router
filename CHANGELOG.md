@@ -4,6 +4,64 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.12] - 2026-12-21
+
+### Fixed
+
+- **Kanalplan: Mesh-Fehlalarm.** Zwei Funkmodule, die per 802.11s-Mesh verbunden sind
+  (auf der Anlage ap4 und ap6 auf 2,4-GHz-Kanal 11), müssen sich ihren Kanal teilen. Sie
+  galten trotzdem als Konflikt, weil die Mesh-Schnittstelle (eigener Name wie
+  `mesh-laden`) keinem Funkmodul zugeordnet wurde. Jetzt zählt ein Paar nicht mehr, wenn
+  die Daten des normalen Polls die Verbindung belegen: Eine Seite führt die eigene
+  Mesh-MAC der anderen als bestehenden Peer (`mesh_peers`), und auf beiden Seiten ist das
+  Funkmodul eindeutig, das das Mesh trägt (`wifi_radios`: Mesh-Abschnitt auf einem Funk mit
+  Access Point, genau ein Funk dieses Bands). Kein neuer Router-Aufruf. Fehlen die Daten
+  oder sind sie unklar (MAC doppelt, Mesh auf einem Funk ohne AP, zwei Funks im Band),
+  bleibt das Paar ein Konflikt wie bisher.
+
+### Changed
+
+- **Reparaturmeldung „WLAN-Kanalkonflikte“ zählt nur noch vermeidbare Konflikte.** Je Band
+  wird errechnet, wie viele Konflikte sich bei den heutigen Kanalbreiten mit keiner
+  Kanalwahl vermeiden lassen (z. B. sieben Funkmodule auf den drei 2,4-GHz-Kanälen). Diese
+  unvermeidbaren stehen als Information im Sensor „Kanalplan-Befunde“ (Feld `unavoidable`
+  je Befund) und im Panel; die Meldung nennt ihre Zahl, zählt sie aber nicht mit. Ein Band,
+  das schon am Minimum ist, erscheint nicht mehr in der Meldung.
+- **WLAN-Funkanalyse ruht früher und startet später.** Die Zusatzabfragen eines Routers
+  ruhen ab 70 % Last (1-min-Wert je Kern) oder 50 % (5-min-Wert), nicht erst ab 100 %, und
+  laufen erst unter 50 % bzw. 35 % wieder (Konstanten `RF_PAUSE_*`/`RF_RESUME_*` in
+  `const.py`, Begründung dort). Eine Runde startet 20 s nach dem Poll statt sofort
+  (`RF_ROUND_START_DELAY_S`). Mit ausgeschalteter Funkanalyse ändert sich nichts, die
+  Aufrufliste des Polls bleibt gleich.
+
+### Added
+
+- **Flotten-Kanalvorschlag (nur Anzeige).** Panel → Enterprise → WiFi Intelligence →
+  „Kanalplan“, auch bei ausgeschalteter Funkanalyse (unter dem Hinweis „ist aus“). Je Band
+  ein Vorschlag mit möglichst wenigen Konflikten und möglichst wenigen Änderungen,
+  Mesh-Partner bleiben zusammen; dazu die Variante „80 statt 160 MHz“ mit der Zahl der
+  verbleibenden Konflikte. Route `GET /api/openwrt_router/enterprise/wifi/channel_plan`
+  (gleiche Zugriffsregeln wie die anderen WiFi-Routen, nur lesend).
+  - **Ehrlich:** Der Vorschlag ist aus den eigenen Funkmodulen **errechnet, nicht
+    gemessen**. Nachbarnetze sind nicht berücksichtigt (es gibt keinen Scan).
+  - Die erlaubten Kanäle der Geräte sind in diesem Release nicht angebunden: Jeder
+    Vorschlag ist als „ungeprüft, erlaubte Kanäle des Geräts unbekannt“ markiert und nutzt
+    eine übliche Kanalliste (2,4 GHz 1/6/11, 5 GHz 36–64 und 100–140) plus die heutigen
+    Kanäle des Funks.
+  - DFS-Kanäle sind bei jeder Zuordnung als „kein sicherer Kanal“ markiert.
+  - Die Integration stellt nie selbst einen Kanal um; es gibt keinen Knopf zum Übernehmen.
+  - Anlage (Kanaldaten vom 2026-12-21): vorher 12 Konflikte; jetzt 0 Mesh-Fehlalarme,
+    2 vermeidbare und 9 unvermeidbare. 2,4 GHz ist am Minimum (4). 5 GHz: 7 Konflikte,
+    Minimum 5 bei den heutigen Breiten, mit 80 statt 160 MHz 2.
+
+### Tests
+
+- Neue Tests für Mesh-Paare und die Grenze „unklar bleibt Konflikt“, für die
+  vermeidbar/unvermeidbar-Zählung, den Vorschlag (erlaubte Kanäle, DFS, Mesh, Breite), das
+  frühere Ruhen und den späteren Start der Funkanalyse sowie ein Test mit den Kanaldaten der
+  echten Flotte (ohne Adressen, MACs und SSIDs). Panel: Logik- und Render-Tests, Bundle neu,
+  `_PANEL_VERSION` `20261221-channelplan-1`.
+
 ## [1.59.11] - 2026-12-21
 
 ### Fixed

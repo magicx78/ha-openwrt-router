@@ -6,6 +6,20 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
+
+- [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
+  Zuordnung `(entry_id, phy, band) -> Kanäle`; noch nicht verdrahtet ist die `freqlist` aus
+  der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
+- [ ] **Länderregeln.** Ohne `freqlist` nutzt der Vorschlag 36–64/100–140 (ETSI ∩ FCC) plus
+  die heutigen Kanäle; 144 und 149–165 nur, wo ein Funk sie schon nutzt.
+- [ ] **Nach dem Update an der echten Instanz prüfen (nur lesend):** Reparaturmeldung zählt
+  2 vermeidbare und nennt 9 unvermeidbare; Sensor „Kanalplan-Befunde“ von ap4/ap6 ohne das
+  Mesh-Paar; Panel-Abschnitt „Kanalplan“ mit denselben Zahlen; Logs ohne Fehler.
+- [ ] **Mesh auf einem zweiten Funk desselben Bands** (z. B. FRITZ!Repeater mit zwei 5-GHz-
+  Funks, UCI-Weg ohne Kanal): bleibt bewusst ein Konflikt, bis die Daten den Funk eindeutig
+  nennen.
+
 ### Offen aus 1.59.9 (Self-Healing „Freigeben …“ für wartende Neustarts)
 
 - [ ] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz
