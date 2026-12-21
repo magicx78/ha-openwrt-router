@@ -620,7 +620,8 @@ CPU_HISTORY_WINDOW_SECONDS = 3600
 CPU_HISTORY_MAX_POINTS = 120
 KEY_CPU_HISTORY = "cpu_history"
 
-# Topology snapshots: one snapshot every 10 poll cycles (5 min), max 20 = ~100 min history
+# Topology snapshots: one snapshot every 10 poll cycles (10 min at the 60 s poll,
+# longer when the poll slows to 120/300 s), max 20 = ~200 min history at 60 s
 TOPOLOGY_SNAPSHOT_INTERVAL_CYCLES = 10
 TOPOLOGY_SNAPSHOT_MAX = 20
 KEY_TOPOLOGY_SNAPSHOTS = "topology_snapshots"
