@@ -8,7 +8,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { getEnterpriseTabs, onEnterpriseOpen } from '../enterprise/registry';
-import { revealInRow } from '../utils/revealInRow';
+import { observeRowWidth, revealInRow } from '../utils/revealInRow';
 
 export function EnterpriseView() {
   const tabs = getEnterpriseTabs();
@@ -37,6 +37,14 @@ export function EnterpriseView() {
     revealInRow(rowRef.current, refs.current[activeId] ?? null, revealed.current);
     revealed.current = true;
   }, [activeId]);
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
+  // Rotation / resize: back into view, without animation; cleanup disconnects.
+  // tabs.length: the row only exists once a module is registered.
+  useEffect(() => observeRowWidth(
+    rowRef.current,
+    () => revealInRow(rowRef.current, activeRef.current ? refs.current[activeRef.current] ?? null : null, false),
+  ), [tabs.length > 0]);
 
   if (tabs.length === 0) {
     return (

@@ -19,16 +19,22 @@ All notable changes to the OpenWrt Router integration will be documented in this
   - Der gewählte Eintrag wird jetzt in der unteren Leiste und in den Enterprise-Reitern in
     den sichtbaren Bereich geholt, beim Laden sofort, beim Wechsel weich gerollt; mit
     „Bewegung reduzieren“ (`prefers-reduced-motion`) ohne Animation. Gerollt wird nur die
-    Leiste selbst, nie die Seite.
-  - Die Enterprise-Reiter zeigen am Handy wie die untere Leiste einen Schatten auf der Seite,
-    auf der weitere Reiter folgen (Farben der Marke, nur CSS).
-  - Desktop unverändert. Bundle neu gebaut, `_PANEL_VERSION` `20261221-mobile-tabbar-1`.
+    Leiste selbst, nie die Seite. Ein zweiter Wechsel während des Rollens zählt vom Ziel der
+    laufenden Bewegung aus, damit der neue Eintrag nicht halb am Rand landet. Nach Drehen des
+    Handys oder einer Größenänderung (auch beim Wechsel zwischen Seitenleiste und unterer
+    Leiste) wird der gewählte Eintrag ohne Animation wieder ins Bild geholt; von Hand
+    verschobene Leisten bleiben, wo sie sind.
+  - Die Enterprise-Reiter zeigen bei jeder Breite, auf der ihre Zeile überläuft (am Handy und
+    etwa zwischen 481 und 760 px), wie die untere Leiste einen Schatten auf der Seite, auf
+    der weitere Reiter folgen (Farben der Marke, nur CSS).
+  - Zeilen, die ganz passen (also auch ein breiter Desktop), sehen aus wie vorher und rollen
+    nicht. Bundle neu gebaut, `_PANEL_VERSION` `20261221-mobile-tabbar-1`.
 - **Vergleich:** Der leere Vergleich sagte „Snapshots werden automatisch alle 5 Minuten
   gespeichert“. Tatsächlich entsteht ein Snapshot alle 10 Abfragen, bei der üblichen
   60-Sekunden-Abfrage also etwa alle 10 Minuten (bei gedrosselter Abfrage seltener); der
   Text sagt das jetzt.
 - **Geprüft:** Tests auf die Layout-Regeln (CSS und Bundle) und auf die Rollrechnung, dazu
-  im Vite-Dev-Server mit Mock-Daten bei 360, 375 und 1280 px nachgemessen. **Nicht
+  im Vite-Dev-Server mit Mock-Daten bei 360, 375, 700 und 1280 px nachgemessen. **Nicht
   geprüft:** auf einem echten Handy, in der Companion-App, an der echten HA-Instanz.
 
 ## [1.59.10] - 2026-12-08

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { revealInRow } from '../utils/revealInRow';
+import { observeRowWidth, revealInRow } from '../utils/revealInRow';
 import {
   IconTopology,
   IconDevices,
@@ -65,6 +65,12 @@ export function Sidebar({ open, activeTab, warningCount, diagnoseCount, showDiag
     revealInRow(nav, item, revealed.current);
     revealed.current = true;
   }, [activeTab, items.length]);
+  // Rotation / resize (column above 480 px <-> bottom bar): back into view,
+  // without animation. The cleanup disconnects the observer.
+  useEffect(() => observeRowWidth(
+    navRef.current,
+    () => revealInRow(navRef.current, navRef.current?.querySelector<HTMLElement>('.sidebar-item.active') ?? null, false),
+  ), []);
 
   return (
     <div className={`topo-sidebar${open ? ' open' : ''}`}>

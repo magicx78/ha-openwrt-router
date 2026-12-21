@@ -6,14 +6,18 @@ half and "Einst." fully off screen. The bar was meant to scroll, but nothing
 brought the active tab into view. The Enterprise sub-tabs scrolled the same
 way with a hidden scrollbar and no hint that "Self-Healing" followed.
 
-CI runs no ``npm test`` and no browser, so these checks read the committed
-bundle (what ships) and the sources. They prove the layout rules, not a
-measured width:
+No browser runs in CI (its frontend job runs ``npm test``, where
+revealInRow.test.mjs checks the scroll offsets and the width observer), so
+these checks read the committed bundle (what ships) and the sources. They
+prove the layout rules and the wiring, not a measured width:
 
   * the tabs keep their 44 px minimum and the bar still scrolls sideways
-  * both rows (bar and Enterprise sub-tabs) carry the pure-CSS scroll
-    shadows in a phone block only (desktop unchanged)
-  * Sidebar and EnterpriseView call ``revealInRow`` for the active tab, and
+  * the bar carries the pure-CSS scroll shadows in a phone block only; the
+    Enterprise sub-tabs carry them in their base rule, because that row also
+    overflows between 481 and about 760 px (the shadows only show while a
+    row overflows, so a row that fits looks as before)
+  * Sidebar and EnterpriseView call ``revealInRow`` for the active tab and
+    watch the row's width (``observeRowWidth``, disconnected on cleanup);
     revealInRow scrolls only the row, smoothly only without
     ``prefers-reduced-motion`` (the offset rule itself: revealInRow.test.mjs)
 
@@ -105,33 +109,49 @@ def test_tabs_keep_the_44_px_target_and_the_bar_scrolls(source: str) -> None:
     assert _px(item, "min-width") == TOUCH_TARGET_PX, item
 
 
-def _shadow_rows(text: str) -> dict[str, str]:
-    rows: dict[str, str] = {}
+def _without_phone_blocks(text: str) -> str:
+    outside = text
     for body in _phone_blocks(text):
-        for sel in (".topo-sidebar .sidebar-nav", ".ent-tabs"):
-            for m in re.finditer(r"(?:^|[}])" + re.escape(sel) + r"\{([^}]*)\}", body):
-                if "no-repeat local" in m.group(1):
-                    rows[sel] = m.group(1)
-    return rows
+        outside = outside.replace(body, "")
+    return outside
+
+
+def _assert_scroll_shadows(decls: str) -> None:
+    # covers move with the content (local), shadows stay at the edge (scroll)
+    assert decls.count("no-repeat local") == 2, decls
+    assert decls.count("no-repeat scroll") == 2, decls
+    assert "#" not in decls, decls  # brand tokens only, no new colours
 
 
 @pytest.mark.parametrize("source", ["bundle", "topology.css"])
-def test_both_rows_show_that_they_scroll_on_phones(source: str) -> None:
-    rows = _shadow_rows(_sources()[source])
-    assert set(rows) == {".topo-sidebar .sidebar-nav", ".ent-tabs"}, rows
-    for decls in rows.values():
-        # covers move with the content (local), shadows stay at the edge (scroll)
-        assert decls.count("no-repeat local") == 2, decls
-        assert decls.count("no-repeat scroll") == 2, decls
-        assert "#" not in decls, decls  # brand tokens only, no new colours
+def test_the_bar_shows_that_it_scrolls_on_phones(source: str) -> None:
+    body = _tab_bar_block(_sources()[source])
+    rules = [
+        m.group(1)
+        for b in _phone_blocks(_sources()[source])
+        for m in re.finditer(r"(?:^|[}])\.topo-sidebar \.sidebar-nav\{([^}]*)\}", b)
+        if "no-repeat local" in m.group(1)
+    ]
+    assert len(rules) == 1, (rules, body)
+    _assert_scroll_shadows(rules[0])
 
 
-def test_scroll_shadows_only_on_phones() -> None:
-    text = _sources()["topology.css"]
-    outside = text
-    for m in re.finditer(r"@media \(max-width:(\d+)px\)", text):
-        outside = outside.replace(_block_after(text, m.end()), "")
-    assert "no-repeat local" not in outside
+@pytest.mark.parametrize("source", ["bundle", "topology.css"])
+def test_enterprise_tabs_show_that_they_scroll_at_every_width(source: str) -> None:
+    outside = _without_phone_blocks(_sources()[source])
+    rules = [m.group(1) for m in re.finditer(r"(?:^|[}])\.ent-tabs\{([^}]*)\}", outside)]
+    shadowed = [r for r in rules if "no-repeat local" in r]
+    assert len(shadowed) == 1, rules
+    _assert_scroll_shadows(shadowed[0])
+    assert "overflow-x:auto" in shadowed[0], shadowed[0]
+
+
+def test_sidebar_shadows_only_on_phones() -> None:
+    """Outside the phone blocks (<= 480 px) only the Enterprise row has them."""
+    outside = _without_phone_blocks(_sources()["topology.css"])
+    assert outside.count("no-repeat local") == 2, outside.count("no-repeat local")
+    ent = re.search(r"(?:^|[}])\.ent-tabs\{([^}]*no-repeat local[^}]*)\}", outside)
+    assert ent and ent.group(1).count("no-repeat local") == 2
 
 
 def test_both_rows_reveal_the_active_tab() -> None:
@@ -143,10 +163,29 @@ def test_both_rows_reveal_the_active_tab() -> None:
     assert "row.scrollTo(" in reveal
     assert "scrollIntoView" not in reveal  # would also scroll the page around the panel
     assert "prefers-reduced-motion: reduce" in reveal
-    assert "smooth && !prefersReducedMotion() ? 'smooth' : 'auto'" in reveal
+    assert "const glide = smooth && !prefersReducedMotion();" in reveal
+    assert "behavior: glide ? 'smooth' : 'auto'" in reveal
+
+
+def test_both_rows_follow_a_width_change_and_clean_up() -> None:
+    """Rotation / resize: the effect observes the row and returns the
+    disconnecting cleanup (the project had heap regressions); the reveal
+    after a width change is never animated."""
+    for path in (SIDEBAR, ENTERPRISE_VIEW):
+        src = path.read_text(encoding="utf-8")
+        assert re.search(
+            r"useEffect\(\(\) => observeRowWidth\(\s*\w+\.current,\s*\(\) => revealInRow\([^;]*, false\)",
+            src,
+        ), path.name
+    reveal = REVEAL.read_text(encoding="utf-8")
+    assert "ro.disconnect()" in reveal
+    assert "return () => {}" in reveal  # no ResizeObserver: quietly nothing
 
 
 def test_bundle_has_the_reveal() -> None:
     bundle = BUNDLE.read_text(encoding="utf-8")
-    assert "(prefers-reduced-motion: reduce)" in bundle
+    # the matchMedia call of revealInRow; the bare query is in the CSS of
+    # every bundle since long before 1.59.11
+    assert re.search(r"\"\(prefers-reduced-motion: reduce\)\"\)\.matches", bundle), "no reduced-motion check"
     assert re.search(r"\.scrollTo\(\{left:\w+,behavior:", bundle), "bundle not rebuilt"
+    assert ".disconnect()" in bundle

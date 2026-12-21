@@ -4323,6 +4323,16 @@ button.diag-table__row:hover { background: var(--surface-hover); }
 .ent-tabs {
   display: flex; gap: 4px; overflow-x: auto; flex-shrink: 0;
   scrollbar-width: none; border-bottom: 1px solid var(--border);
+  /* 1.59.11: scroll shadows at every width (the row also overflows between
+     481 and about 760 px). Pure CSS: the covers (local, panel background
+     --bg, the one behind the row) hide the shadows (scroll) while the row
+     fits, so a row that fits looks as before; a shadow shows only on the
+     side with more tabs. EnterpriseView scrolls the active tab into view. */
+  background:
+    linear-gradient(to right, var(--bg) 30%, transparent) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 30%, transparent) right center / 24px 100% no-repeat local,
+    linear-gradient(to right, rgba(var(--rgb-ink), 0.3), transparent) left center / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(var(--rgb-ink), 0.3), transparent) right center / 14px 100% no-repeat scroll;
 }
 .ent-tabs::-webkit-scrollbar { display: none; }
 .ent-tab {
@@ -4354,17 +4364,6 @@ button.diag-table__row:hover { background: var(--surface-hover); }
       linear-gradient(to left, rgba(var(--rgb-ink), 0.3), transparent) right center / 14px 100% no-repeat scroll;
   }
   .topo-sidebar .sidebar-nav::-webkit-scrollbar { display: none; }
-  /* The Enterprise sub-tabs stay one scrolling line (1.59.11: "Self-Healing"
-     lay off screen with nothing showing it), now with the same scroll
-     shadows; EnterpriseView scrolls the active tab into view. The covers use
-     the panel background (--bg), the one behind the row. */
-  .ent-tabs {
-    background:
-      linear-gradient(to right, var(--bg) 30%, transparent) left center / 24px 100% no-repeat local,
-      linear-gradient(to left, var(--bg) 30%, transparent) right center / 24px 100% no-repeat local,
-      linear-gradient(to right, rgba(var(--rgb-ink), 0.3), transparent) left center / 14px 100% no-repeat scroll,
-      linear-gradient(to left, rgba(var(--rgb-ink), 0.3), transparent) right center / 14px 100% no-repeat scroll;
-  }
 }
 
 /* ── Device pictures (TL-SG3424 switch, Cudy WR3000 gateway) ──────────────
