@@ -13,10 +13,18 @@ jobs:
 
       - name: Neueste HA-Version ermitteln
         id: ha_version
+        # Von PyPI statt von der GitHub-API: pip installiert nur, was auf PyPI
+        # liegt (ein GitHub-Tag kommt dort mitunter erst später an), und die
+        # unangemeldete GitHub-API lieferte bei Ratenlimit "null".
         run: |
-          VERSION=$(curl -s https://api.github.com/repos/home-assistant/core/releases/latest \
-            | jq -r .tag_name)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          set -euo pipefail
+          VERSION=$(curl -fsS --retry 3 --retry-delay 5 https://pypi.org/pypi/homeassistant/json \
+            | jq -r '.info.version // empty')
+          if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
+            echo "::error::Neueste HA-Version nicht ermittelbar (PyPI-Antwort ohne info.version)"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "HA Latest: $VERSION"
 
       - name: Aktuelle Integration-Version lesen
