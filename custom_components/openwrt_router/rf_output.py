@@ -39,6 +39,11 @@ def _base(center: Any) -> dict[str, Any]:
     }
 
 
+def base_of(center: Any) -> dict[str, Any]:
+    """The keys every route of the RF base answers with (schema, status …)."""
+    return _base(center)
+
+
 def _health(center: Any, health: Any, *, components: bool = False) -> dict[str, Any]:
     """Score only while ready; otherwise withheld (never an all-clear)."""
     reasons = center.not_ready_reasons()

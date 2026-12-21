@@ -16,10 +16,14 @@ Observers (the network intelligence engine) follow every start and end via
 ``add_listener`` and read the state with ``snapshot``; neither changes the
 tracker's behaviour.
 
-Channel plan: ``collect_radios`` gathers the radios of all reachable routers
-for ``channel_plan.analyze``; ``ChannelPlanMonitor`` raises one
-``channel_plan_conflict`` issue once a router saw itself in a conflict on two
-polls in a row.
+Channel plan: ``fleet_channel_plan`` gathers the radios and the 802.11s mesh
+interfaces of all reachable routers from their last poll (no extra call) and
+hands them to ``channel_suggest.fleet_plan``: mesh partners on one channel are
+no conflict, and each conflict is split into avoidable and unavoidable against
+a computed per-band suggestion (display only, nothing is ever applied).
+``ChannelPlanMonitor`` raises one ``channel_plan_conflict`` issue, counting
+only avoidable conflicts, once a router saw itself in one on two polls in a
+row.
 """
 
 from __future__ import annotations
@@ -36,14 +40,16 @@ from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .channel_plan import (
-    CONFLICT_TYPES,
+    MeshIface,
     PairEvidence,
     Radio,
-    analyze,
     format_finding,
+    mesh_ifaces_from_data,
+    mesh_pairs,
     radios_from_ap_interfaces,
     rf_downgraded,
 )
+from .channel_suggest import fleet_plan
 from .client_stability import iface_band
 from .const import DOMAIN, ERROR_TYPE_AUTH, EVENT_OUTAGE
 from .issues import (
@@ -412,6 +418,96 @@ def collect_radios(hass: HomeAssistant) -> list[Radio]:
     return radios
 
 
+def mesh_ifaces_of(
+    entry_id: str, coordinator: Any, radios: list[Radio]
+) -> list[MeshIface]:
+    """The 802.11s mesh interfaces of one router from its last poll.
+
+    Only what the poll already holds (``mesh_peers``, ``wifi_radios``), no
+    extra call; [] if the poll failed or the data is missing.
+    """
+    if coordinator is None or not coordinator.last_update_success:
+        return []
+    data = coordinator.data
+    if data is None:
+        return []
+    return mesh_ifaces_from_data(
+        entry_id,
+        getattr(data, "mesh_peers", None),
+        getattr(data, "wifi_radios", None),
+        radios,
+    )
+
+
+@callback
+def fleet_channel_plan(
+    hass: HomeAssistant,
+    *,
+    own: tuple[str, str, Any] | None = None,
+    exclude: str | None = None,
+) -> dict[str, Any]:
+    """Channel plan of the fleet: findings, counts, suggestions (1.59.12).
+
+    One evaluation for the Repairs issue, the sensors and the panel, so
+    their numbers match. ``own`` = (entry_id, title, coordinator) adds a
+    router that is not LOADED yet (sensor during setup); ``exclude`` leaves
+    a router out (entry unloading). Display only: nothing here talks to a
+    router or changes a channel.
+    """
+    radios: list[Radio] = []
+    ifaces: list[MeshIface] = []
+    sources: list[tuple[str, str, Any]] = []
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        runtime = getattr(entry, "runtime_data", None)
+        sources.append(
+            (entry.entry_id, entry.title, getattr(runtime, "coordinator", None))
+        )
+    if own is not None:
+        sources = [s for s in sources if s[0] != own[0]] + [own]
+    for entry_id, title, coordinator in sources:
+        if entry_id == exclude:
+            continue
+        mine = radios_of(entry_id, title, coordinator)
+        radios.extend(mine)
+        ifaces.extend(mesh_ifaces_of(entry_id, coordinator, mine))
+    return fleet_plan(
+        radios, mesh_pairs=mesh_pairs(ifaces, radios), rf=rf_pair_evidence(hass)
+    )
+
+
+# Keys a finding keeps in the panel answer (no entry ids, no RF evidence).
+_PANEL_FINDING_KEYS = ("type", "band", "radios", "unavoidable")
+
+
+@callback
+def channel_plan_output(hass: HomeAssistant) -> dict[str, Any]:
+    """The panel answer of the fleet channel plan (route ``channel_plan``).
+
+    The numbers are those of the Repairs issue (same evaluation). Router
+    names are the entries' titles, as in the sensor attributes; no MAC, no
+    address, no SSID. ``rf_downgraded`` marks a pair WiFi RF measured
+    harmless (its evidence itself stays in the RF routes).
+    """
+    plan = fleet_channel_plan(hass)
+    findings = [
+        {
+            **{k: f[k] for k in _PANEL_FINDING_KEYS if k in f},
+            "rf_downgraded": rf_downgraded(f),
+        }
+        for f in plan["findings"]
+    ]
+    return {
+        "conflicts": plan["conflicts"],
+        "avoidable": plan["avoidable"],
+        "unavoidable": plan["unavoidable"],
+        "bands": plan["bands"],
+        "findings": findings,
+        "mesh_pairs": plan["mesh_pairs"],
+        "measured": False,
+        "neighbours": False,
+    }
+
+
 @callback
 def rf_pair_evidence(hass: HomeAssistant) -> PairEvidence | None:
     """WiFi RF evidence for channel plan pairs; None while RF is off.
@@ -515,13 +611,17 @@ def async_get_channel_plan_monitor(hass: HomeAssistant) -> ChannelPlanMonitor:
 
 
 class ChannelPlanMonitor:
-    """Raise one Repairs issue for channel conflicts across all routers.
+    """Raise one Repairs issue for avoidable channel conflicts of all routers.
 
     ``evaluate`` runs after every coordinator update of a router (listener
-    wired in __init__). DFS findings never count as a conflict. A failed poll
-    changes nothing; a raised issue is only cleared after
-    CHANNEL_CONFLICT_POLLS conflict-free evaluations in a row, so one partial
-    poll without radio data does not drop (and re-raise) it.
+    wired in __init__). DFS findings never count as a conflict, nor do the
+    pairs of a proven 802.11s mesh link. Since 1.59.12 the issue counts the
+    avoidable conflicts only: a band already at its minimum (for example
+    seven radios on three 2.4 GHz channels) is information, shown in the
+    sensors and the panel (:func:`fleet_channel_plan`). A failed poll changes
+    nothing; a raised issue is only cleared after CHANNEL_CONFLICT_POLLS
+    evaluations without avoidable conflicts in a row, so one partial poll
+    without radio data does not drop (and re-raise) it.
     """
 
     def __init__(self, hass: HomeAssistant) -> None:
@@ -535,7 +635,7 @@ class ChannelPlanMonitor:
         """Re-check the fleet after ``entry_id`` finished a poll."""
         if coordinator is not None and not coordinator.last_update_success:
             return
-        conflicts = self._conflicts()
+        conflicts, plan = self._conflicts()
         if not conflicts:
             self._streak.clear()
             self._clean_streak += 1
@@ -549,7 +649,7 @@ class ChannelPlanMonitor:
             max(self._streak.values(), default=0) < CHANNEL_CONFLICT_POLLS
         ):
             return
-        self._raise(conflicts)
+        self._raise(conflicts, plan)
 
     @callback
     def unregister(self, entry_id: str) -> None:
@@ -558,23 +658,30 @@ class ChannelPlanMonitor:
         self._clean_streak = 0
         if self._summary is None:
             return
-        conflicts = [f for f in self._conflicts() if entry_id not in f["entry_ids"]]
+        conflicts, plan = self._conflicts(exclude=entry_id)
         if conflicts:
-            self._raise(conflicts)
+            self._raise(conflicts, plan)
         else:
             self._clear()
 
-    def _conflicts(self) -> list[dict[str, Any]]:
-        # WiFi RF on: a pair measured harmless on all its radios is info only
-        # (rf_downgraded); RF off, rf_pair_evidence is None: as before.
-        findings = analyze(collect_radios(self.hass), rf=rf_pair_evidence(self.hass))
-        return [
-            f for f in findings if f["type"] in CONFLICT_TYPES and not rf_downgraded(f)
-        ]
+    def _conflicts(
+        self, exclude: str | None = None
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        """(conflicts of the bands with avoidable ones, the whole plan).
+
+        WiFi RF on: a pair measured harmless is info only (rf_downgraded);
+        RF off, rf_pair_evidence is None: as before.
+        """
+        plan = fleet_channel_plan(self.hass, exclude=exclude)
+        if not plan["avoidable"]:
+            return [], plan
+        return [f for f in plan["findings"] if f.get("unavoidable") is False], plan
 
     @callback
-    def _raise(self, conflicts: list[dict[str, Any]]) -> None:
-        summary = "\n".join(f"- {format_finding(f)}" for f in conflicts)
+    def _raise(self, conflicts: list[dict[str, Any]], plan: dict[str, Any]) -> None:
+        lines = "\n".join(f"- {format_finding(f)}" for f in conflicts)
+        avoidable, unavoidable = plan["avoidable"], plan["unavoidable"]
+        summary = f"{avoidable}/{unavoidable}\n{lines}"
         if summary == self._summary:
             return
         first = self._summary is None
@@ -584,12 +691,21 @@ class ChannelPlanMonitor:
             ISSUE_CHANNEL_PLAN_CONFLICT,
             ISSUE_CHANNEL_PLAN_CONFLICT,
             ir.IssueSeverity.WARNING,
-            {"count": str(len(conflicts)), "findings": summary},
+            {
+                "count": str(avoidable),
+                "unavoidable": str(unavoidable),
+                "findings": lines,
+            },
         )
         if first:
+            # Same line as before 1.59.12; the number is the avoidable ones.
             _LOGGER.warning(
                 "Wi-Fi channel plan: %d conflict(s) across OpenWrt routers",
-                len(conflicts),
+                avoidable,
+            )
+            _LOGGER.debug(
+                "Wi-Fi channel plan: %d more unavoidable at today's widths",
+                unavoidable,
             )
 
     @callback

@@ -35,7 +35,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import OpenWrtConfigEntry
 from .api import is_wan_interface
-from .channel_plan import analyze
 from .client_entities import async_setup_client_sensors
 from .config_entities import async_setup_config_sensors  # configuration manager
 from .const import (
@@ -95,7 +94,7 @@ from .const import (
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator, OpenWrtCoordinatorData
-from .fleet import collect_radios, radios_of, rf_pair_evidence
+from .fleet import fleet_channel_plan, radios_of
 from .net_entities import async_setup_sensors as async_setup_intel_sensors
 from .switch_entities import async_setup_switch_sensors
 from .topology_entities import setup_topology_entities
@@ -1434,8 +1433,11 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
 
     State = number of findings (same_channel, overlap, non_standard_24, dfs)
     in which a radio of this router takes part. Computed on read across all
-    reachable routers (fleet.collect_radios), not in the poll; the
-    ``findings`` attribute lists them, ``radios`` shows this router's radios.
+    reachable routers (fleet.fleet_channel_plan, the same evaluation as the
+    Repairs issue), not in the poll; the ``findings`` attribute lists them,
+    ``radios`` shows this router's radios. Since 1.59.12 a proven 802.11s mesh
+    pair is no finding, and every conflict carries ``unavoidable`` (True when
+    its band is already at its minimum: information, not on the issue).
     """
 
     _attr_has_entity_name = True
@@ -1457,16 +1459,20 @@ class OpenWrtChannelPlanSensor(CoordinatorEntity[OpenWrtCoordinator], SensorEnti
             return [], []
         entry_id = self._entry.entry_id
         # Own radios straight from this coordinator: during setup the entry
-        # is not LOADED yet and collect_radios would miss it.
-        radios = [r for r in collect_radios(hass) if r.entry_id != entry_id]
-        radios += radios_of(entry_id, self._entry.title, self.coordinator)
+        # is not LOADED yet and the fleet's loaded entries would miss it.
+        plan = fleet_channel_plan(
+            hass, own=(entry_id, self._entry.title, self.coordinator)
+        )
         findings = [
             {key: value for key, value in finding.items() if key != "entry_ids"}
             # WiFi RF on: pair findings carry ``rf_status`` (1.48.0, part 2)
-            for finding in analyze(radios, rf=rf_pair_evidence(hass))
+            for finding in plan["findings"]
             if entry_id in finding["entry_ids"]
         ]
-        own = [r.as_attr() for r in radios if r.entry_id == entry_id]
+        own = [
+            r.as_attr()
+            for r in radios_of(entry_id, self._entry.title, self.coordinator)
+        ]
         return findings, own
 
     @property

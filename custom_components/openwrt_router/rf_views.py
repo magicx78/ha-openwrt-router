@@ -1,8 +1,10 @@
 """HTTP routes of WiFi RF Intelligence (release 1.48.0 part 1, read only).
 
 Base ``/api/openwrt_router/enterprise/wifi``: ``overview``, ``radios``,
-``channel_map``, ``timeline``, ``roaming``, ``recommendations``. GET only:
-there is no write route and no scan route.
+``channel_map``, ``timeline``, ``roaming``, ``recommendations`` and, since
+1.59.12, ``channel_plan`` (the fleet channel plan of the normal poll: the
+same evaluation as the Repairs issue, answered with RF off too). GET only:
+there is no write route, no scan route and no "apply".
 
 Order of the checks (same plumbing as ``security_views``):
 
@@ -188,6 +190,25 @@ class RfChannelMapView(_PlainView):
     builder = staticmethod(channel_map)
 
 
+class RfChannelPlanView(_RfView):
+    """Fleet channel plan: avoidable and unavoidable conflicts, suggestion.
+
+    Computed from the normal poll (``fleet.channel_plan_output``), with RF
+    on or off; display only. ``status``/``reasons`` are RF's, as on every
+    route of this base; the plan itself does not depend on them.
+    """
+
+    url = f"{BASE_URL}/channel_plan"
+    name = f"{VIEW_NAME_PREFIX}channel_plan"
+
+    async def handle(self, center, request, context):  # type: ignore[override]
+        _query(request, frozenset())
+        from .fleet import channel_plan_output
+        from .rf_output import base_of
+
+        return {**base_of(center), **channel_plan_output(context["hass"])}
+
+
 class RfRecommendationsView(_PlainView):
     """Recommendations, load and distribution."""
 
@@ -260,6 +281,7 @@ RF_VIEWS: tuple[type[HomeAssistantView], ...] = (
     RfTimelineView,
     RfRoamingView,
     RfRecommendationsView,
+    RfChannelPlanView,
 )
 
 
