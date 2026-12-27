@@ -16,6 +16,11 @@ Rules of a run (each one stops the run, nothing is retried):
   answer and the radio must be on the new channel, else the old channel is
   written back (``rolled_back``, or ``rollback_failed``: a person is needed);
 * one step at a time, one router at a time; a failed step ends the run.
+
+A step of kind ``width`` (160 to 80 MHz, same channel) follows the same
+rules with the radio's width in place of its channel, and the channel must
+not move. On a radar channel the radio is silent while it checks for radar
+again, so the run reads up to :func:`width_reads` times before it gives up.
 """
 
 from __future__ import annotations
@@ -26,7 +31,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
-from .wifi_tune import CLASS_AUTO, Step
+from .channel_plan import is_dfs
+from .wifi_tune import CLASS_AUTO, KIND_WIDTH, Step
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +51,21 @@ RESULT_WRITE_REFUSED: Final = "write_refused"
 
 STEP_APPLIED: Final = "applied"
 
+# How often a width step reads back, one ``settle_s`` apart: a radar channel
+# is checked for at least a minute, the weather-radar channels for ten.
+READS_PLAIN: Final = 1
+READS_RADAR: Final = 3
+READS_WEATHER_RADAR: Final = 9
+_WEATHER_RADAR: Final = frozenset({120, 124, 128})
+
+
+def width_reads(step: Step) -> int:
+    """How many reads a width step waits for the radio to come back."""
+    block = set(step.radio.subchannels())
+    if block & _WEATHER_RADAR:
+        return READS_WEATHER_RADAR
+    return READS_RADAR if is_dfs(block) else READS_PLAIN
+
 
 class RadioWriter(Protocol):
     """What a run needs from the routers. ``None``/``False``: no answer."""
@@ -54,6 +75,12 @@ class RadioWriter(Protocol):
 
     async def set_channel(self, entry_id: str, phy: str, channel: int) -> bool:
         """Set the channel; False when the router refused or did not answer."""
+
+    async def read_width(self, entry_id: str, phy: str) -> int | None:
+        """The radio's channel width in MHz now; None: no answer."""
+
+    async def set_width(self, entry_id: str, phy: str, width: int) -> bool:
+        """Set the channel width; False: refused or no answer."""
 
 
 @dataclass(frozen=True)
@@ -74,6 +101,16 @@ class RunResult:
 
 
 def _entry(step: Step, outcome: str) -> dict[str, Any]:
+    if step.kind == KIND_WIDTH:
+        return {
+            "router": step.radio.router,
+            "radio": step.radio.phy,
+            "kind": KIND_WIDTH,
+            "channel": step.radio.channel,
+            "from": step.radio.width,
+            "to": step.target.width,
+            "outcome": outcome,
+        }
     return {
         "router": step.radio.router,
         "radio": step.radio.phy,
@@ -113,6 +150,13 @@ async def async_run(
             return end(RESULT_LOCKED)
         if writer is None:
             return end(RESULT_NO_WRITER)
+        if step.kind == KIND_WIDTH:
+            outcome = await _width_step(writer, step, sleep, settle_s)
+            journal.append(_entry(step, outcome))
+            if outcome != STEP_APPLIED:
+                return end(outcome)
+            applied += 1
+            continue
         entry_id, phy = step.radio.key
         if await writer.read_channel(entry_id, phy) != step.radio.channel:
             journal.append(_entry(step, RESULT_STATE_CHANGED))
@@ -159,3 +203,47 @@ async def _restore(
     if saved and not wrote:
         return RESULT_ROLLBACK_FAILED
     return None
+
+
+async def _width_is(
+    writer: RadioWriter,
+    step: Step,
+    width: int,
+    sleep: Callable[[float], Awaitable[Any]],
+    settle_s: float,
+) -> bool:
+    """Wait for the radio to send on its channel with ``width`` again."""
+    entry_id, phy = step.radio.key
+    for _ in range(width_reads(step)):
+        await sleep(settle_s)
+        if (
+            await writer.read_channel(entry_id, phy) == step.radio.channel
+            and await writer.read_width(entry_id, phy) == width
+        ):
+            return True
+    return False
+
+
+async def _width_step(
+    writer: RadioWriter,
+    step: Step,
+    sleep: Callable[[float], Awaitable[Any]],
+    settle_s: float,
+) -> str:
+    """One step 160 -> 80 MHz: the outcome code (``applied`` or why not)."""
+    entry_id, phy = step.radio.key
+    old, new = step.radio.width, step.target.width
+    if (
+        await writer.read_channel(entry_id, phy) != step.radio.channel
+        or await writer.read_width(entry_id, phy) != old
+    ):
+        return RESULT_STATE_CHANGED
+    saved = await writer.set_width(entry_id, phy, new)
+    if saved and await _width_is(writer, step, new, sleep, settle_s):
+        return STEP_APPLIED
+    # always written back, as for a channel (see _restore)
+    wrote = await writer.set_width(entry_id, phy, old)
+    restored = await _width_is(writer, step, old, sleep, settle_s)
+    if not restored or (saved and not wrote):
+        return RESULT_ROLLBACK_FAILED
+    return RESULT_ROLLED_BACK if saved else RESULT_WRITE_REFUSED

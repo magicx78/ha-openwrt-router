@@ -15,9 +15,13 @@ export interface TuneStep {
   channel_now: number;
   channel: number;
   width_mhz: number;
+  /** 'width': same channel, 160 → 80 MHz. Absent before 1.68.0. */
+  kind?: 'channel' | 'width';
+  width_now?: number;
+  rollback_width?: number;
   class: StepClass;
   reasons: string[];
-  source: 'fleet' | 'neighbours';
+  source: 'fleet' | 'neighbours' | 'width';
   order: number | null;
   conflicts_before: number | null;
   conflicts_after: number | null;
@@ -92,12 +96,22 @@ export interface Advice {
   routers?: string[];
 }
 
+export interface AutoJournal {
+  router: string;
+  radio: string;
+  kind?: string;
+  channel?: number;
+  from: number;
+  to: number;
+  outcome: string;
+}
+
 export interface AutoRun {
   at: number;
   trigger: string;
   result: string;
   applied: number;
-  journal: { router: string; radio: string; from: number; to: number; outcome: string }[];
+  journal: AutoJournal[];
 }
 
 /** The automatic channel choice: 'locked', 'off', 'on', 'paused' or 'running'. */
@@ -208,7 +222,7 @@ export function autoText(d: TuneData): string {
   if (a.state === 'running') return 'Die automatische Kanalwahl prüft gerade einen Kanalwechsel.';
   if (a.state !== 'on') return 'Die automatische Kanalwahl ist ausgeschaltet. Es wird nichts an den Routern verändert, auch nicht nachts.';
   if (d.counts.auto === 0) return 'Die automatische Kanalwahl ist eingeschaltet. Im Moment gibt es keinen Kanalwechsel, den sie sicher selbst machen kann. Sie verändert deshalb nichts.';
-  return `Die automatische Kanalwahl ist eingeschaltet. Sie stellt nachts um ${a.night ?? '03:30'} Uhr höchstens einen Kanal um und nimmt die Änderung zurück, wenn danach etwas nicht stimmt.`;
+  return `Die automatische Kanalwahl ist eingeschaltet. Sie stellt nachts um ${a.night ?? '03:30'} Uhr höchstens ein Funkmodul um und nimmt die Änderung zurück, wenn danach etwas nicht stimmt.`;
 }
 
 const AUTO_STATE: Record<string, string> = {
@@ -221,7 +235,7 @@ const AUTO_STATE: Record<string, string> = {
 export const autoState = (state: string): string => AUTO_STATE[state] ?? 'unbekannt';
 
 const AUTO_RESULT: Record<string, string> = {
-  done: 'Kanal umgestellt',
+  done: 'umgestellt',
   nothing_to_do: 'nichts zu tun',
   fleet_incomplete: 'nichts geändert, weil nicht alle Router erreichbar waren',
   state_changed: 'nichts geändert, der Kanal wurde inzwischen von anderer Stelle umgestellt',
@@ -232,6 +246,20 @@ const AUTO_RESULT: Record<string, string> = {
   write_path_not_released: 'gesperrt',
 };
 export const autoResult = (code: string): string => AUTO_RESULT[code] ?? 'unbekanntes Ergebnis';
+
+/** One line of a run: what was (or should have been) changed where. */
+export function journalText(j: AutoJournal): string {
+  if (j.kind === 'width') return `${j.router} ${j.radio}: Kanal ${j.channel ?? '—'}, Breite ${j.from} → ${j.to} MHz`;
+  return `${j.router} ${j.radio}: Kanal ${j.from} → ${j.to}`;
+}
+
+export const WIDTH_STEP_HINT =
+  'Der Kanal bleibt, nur die Breite halbiert sich. Das nimmt eine Überschneidung mit einer eigenen Station weg, kostet aber Spitzentempo '
+  + 'für Geräte direkt am Router. Auf einem Radarkanal schweigt das Funkmodul danach eine bis zehn Minuten, weil es neu auf Radar achtet.';
+
+export const AUTO_WIDTH_WARNING =
+  'Dazu gehört auch, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung mit einer eigenen Station '
+  + 'wegnimmt. Auf einem Radarkanal ist dieses Funkmodul danach bis zu zehn Minuten still.';
 
 export const AUTO_ON_WARNING =
   'Eingeschaltet stellt die Integration nachts höchstens einen Kanal um, und nur einen Wechsel der Gruppe „Sicher automatisch“. '
@@ -244,6 +272,7 @@ export const RF_OFF_TEXT =
   + '„WLAN-Funkanalyse“, für jeden Router einzeln. Dann sieht man zusätzlich, wie voll die Kanäle wirklich sind.';
 
 export function stepText(s: TuneStep): string {
+  if (s.kind === 'width') return `${s.router}, ${bandName(s.band)}: Kanal ${s.channel} bleibt, Breite ${s.width_now ?? '—'} → ${s.width_mhz} MHz`;
   return `${s.router}, ${bandName(s.band)}: Kanal ${s.channel_now} → ${s.channel}`;
 }
 

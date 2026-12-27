@@ -12,7 +12,7 @@ import { Notice } from '../enterprise/config/configUi';
 import { Fact, SectionBox, ToneBadge } from '../enterprise/wifi/wifiUi';
 import type { Advice, NeighbourChannel, StepClass, TuneApi, TuneData, TuneStep } from './tuneModel';
 import {
-  AREA_EMPTY, AREA_TITLE, CLASS_HINT, CLASS_LABEL, HEARD_LABEL, adviceText, autoResult, autoState, autoText, AUTO_ON_WARNING, measuredLine, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, scanOutcome,
+  AREA_EMPTY, AREA_TITLE, CLASS_HINT, CLASS_LABEL, HEARD_LABEL, adviceText, autoResult, autoState, autoText, AUTO_ON_WARNING, AUTO_WIDTH_WARNING, journalText, WIDTH_STEP_HINT, measuredLine, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, scanOutcome,
   stepText, tuneHeadline,
 } from './tuneModel';
 import { useTune } from './useTune';
@@ -27,6 +27,7 @@ function StepRow({ s }: { s: TuneStep }) {
         <span className="wifi-card__title">{s.order !== null && `${s.order}. `}{stepText(s)}</span>
         <ToneBadge tone="muted">{s.radio} · {s.width_mhz} MHz</ToneBadge>
         {s.source === 'neighbours' && <ToneBadge tone="info">wegen Nachbar-WLANs</ToneBadge>}
+        {s.kind === 'width' && <ToneBadge tone="info">schmalerer Kanal</ToneBadge>}
         {s.reasons.map(r => <ToneBadge key={r} tone={CLASS_TONE[s.class]}>{reasonShort(r)}</ToneBadge>)}
       </div>
       {s.reasons.map(r => <div key={r} className="cfg-hint">{reasonLong(r)}</div>)}
@@ -36,7 +37,10 @@ function StepRow({ s }: { s: TuneStep }) {
       {s.neighbours_now !== null && s.neighbours_target !== null && (
         <Fact name="Belegung durch Nachbarn">{s.neighbours_now} → {s.neighbours_target} Punkte</Fact>
       )}
-      <Fact name="Rückweg">zurück auf Kanal {s.rollback_channel}</Fact>
+      {s.kind === 'width' && <div className="cfg-hint">{WIDTH_STEP_HINT}</div>}
+      {s.kind === 'width'
+        ? <Fact name="Rückweg">zurück auf {s.rollback_width ?? s.width_now} MHz</Fact>
+        : <Fact name="Rückweg">zurück auf Kanal {s.rollback_channel}</Fact>}
     </li>
   );
 }
@@ -215,7 +219,7 @@ function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: bool
                 <span className="wifi-row__title">{new Date(r.at * 1000).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span>
                 <span className="wifi-val">
                   {autoResult(r.result)}
-                  {r.journal.map(j => ` · ${j.router} ${j.radio}: Kanal ${j.from} → ${j.to}`).join('')}
+                  {r.journal.map(j => ` · ${journalText(j)}`).join('')}
                 </span>
               </li>
             ))}
@@ -228,6 +232,7 @@ function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: bool
       {canSwitch && a.enabled !== true && ask && (
         <div className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label="Einschalten bestätigen">
           <span>{AUTO_ON_WARNING}</span>
+          <span>{AUTO_WIDTH_WARNING}</span>
           <span className="tune-actions">
             <button type="button" className="diag-btn cfg-btn" onClick={() => { setAsk(false); onSwitch(true); }}>Einschalten</button>
             <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(false)}>Abbrechen</button>

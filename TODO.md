@@ -70,12 +70,14 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
-- [ ] **Automatische Kanalwahl: erster echter Kanalwechsel.** Die Automatik hat an einem echten Router noch
-  keinen Kanal umgestellt, weil es an der Anlage keinen sicheren Schritt gibt (Stand 2026-12-27). Beim
-  ersten Wechsel Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen. (WLAN-Abstimmung)
-- [ ] **5 GHz: 160 MHz oder 80 MHz?** Vier Funkmodule senden 160 MHz breit und teilen sich zwei Blöcke. Mit
-  80 MHz blieben deutlich weniger Überschneidungen. Das kostet Spitzentempo und ist eine Entscheidung einer
-  Fachperson, die Automatik ändert keine Kanalbreite. (WLAN-Abstimmung)
+- [ ] **Automatische Kanalwahl: erste echte Umstellung.** Die Automatik hat an einem echten Router noch
+  nichts umgestellt (Stand 2026-12-27). An der Anlage stehen vier Schritte von 160 auf 80 MHz an (ap3,
+  Gateway, ap2, ap4). Bei jedem Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen und prüfen, wie
+  lange das Funkmodul auf dem Radarkanal wirklich still ist. (WLAN-Abstimmung)
+- [ ] **Nach den 80 MHz:** Gateway, ap5 und ap7 liegen dann noch gemeinsam auf Kanal 36 bis 48. Besser geht
+  es nur über Radarkanäle; das entscheidet eine Fachperson. (WLAN-Abstimmung)
+- [ ] **Idee: eigener Schalter für die Kanalbreite.** Heute gehört 160 auf 80 MHz fest zur automatischen
+  Kanalwahl. Wer 160 MHz behalten und trotzdem Kanäle wählen lassen will, kann das nicht. (WLAN-Abstimmung)
 - [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
   (WLAN-Abstimmung)
 - [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
@@ -558,6 +560,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   Reparatursperre, Schalter für Administratoren (ab Werk aus), nächtlicher Lauf, Pause nach einem
   Fehlschlag (`tests/test_wifi_auto_channel_v1680.py`, im Browser mit Beispieldaten geprüft). Eigener
   Riegel `WIFI_AUTO_RELEASED`, offen mit Zustimmung des Nutzers (2026-12-27).
+- [x] **Schmalere 5-GHz-Kanäle in der Automatik (Entscheidung des Nutzers, 2026-12-27):** 160 auf 80 MHz auf
+  demselben Kanal, wenn es eine Überschneidung wegnimmt; Schreibweg `htmode`, Warten auf die Radarprüfung,
+  Rückweg (`tests/test_wifi_auto_width_v1680.py`, im Browser mit Beispieldaten geprüft).
 - [x] **Heutige Kanäle neu bewertet (2026-12-27):** elf Überschneidungen, kein sicherer Schritt; 2,4 GHz am
   Minimum, 5 GHz nur über Radarkanäle oder schmalere Kanäle.
 - [x] **Am echten Panel geprüft (1.62.0, 2026-12-27, nur ansehend):** elf Überschneidungen, davon zwei

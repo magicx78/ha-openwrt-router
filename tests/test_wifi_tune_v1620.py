@@ -153,10 +153,11 @@ def test_real_fleet_numbers_match_the_channel_plan():
         fleet.stop()
     assert out["conflicts"] == plan["conflicts"] == 11
     assert out["routers"] == 7
-    assert out["state"] == "improvable_admin"
-    assert out["counts"] == {"auto": 0, "admin": 2, "never": 0}
-    assert {tuple(s["reasons"]) for s in out["steps"]} == {(R_DFS,)}
-    assert out["after_auto"] == 11 and out["after_all"] == 9
+    assert out["state"] == "improvable_auto"
+    assert out["counts"] == {"auto": 4, "admin": 2, "never": 0}
+    assert {tuple(s["reasons"]) for s in out["steps"]} == {(R_DFS,), ()}
+    assert {s["kind"] for s in out["steps"] if s["class"] == "auto"} == {"width"}
+    assert out["after_auto"] == 7 and out["after_all"] == 7
     assert out["automation"]["state"] == "off"  # off until an admin switches it on
     assert out["neighbours"]["known"] is False
     text = json.dumps(out)
