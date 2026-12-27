@@ -498,6 +498,85 @@ const TERMS = {
       text: 'How sure the panel is about this detail. Some things come directly from the router, others are worked out from several clues.',
     },
   },
+  // ── VPN ─────────────────────────────────────────────────────────────────
+  vpn: {
+    labels: ['VPN'],
+    see: ['vpn-peer', 'handshake'],
+    de: {
+      title: 'VPN',
+      text: 'Ein verschlüsselter Tunnel durch das Internet in dein Netz. Damit erreichst du dein Zuhause von unterwegs, als wärst du dort. Das Panel zeigt Tunnel der Art WireGuard.',
+    },
+    en: {
+      title: 'VPN',
+      text: 'An encrypted tunnel through the internet into your network. It lets you reach your home while you are away as if you were there. The panel shows tunnels of the kind WireGuard.',
+    },
+  },
+  'vpn-peer': {
+    labels: ['Gegenstelle'],
+    see: ['vpn', 'endpoint'],
+    de: {
+      title: 'Gegenstelle',
+      text: 'Das andere Ende eines VPN-Tunnels, etwa dein Handy, ein Laptop oder der Router an einem anderen Ort.',
+    },
+    en: {
+      title: 'Peer',
+      text: 'The other end of a VPN tunnel, such as your phone, a laptop or the router at another place.',
+    },
+  },
+  handshake: {
+    labels: ['Letzter Handshake'],
+    see: ['vpn', 'keepalive'],
+    de: {
+      title: 'Handshake',
+      text: 'Beide Enden des Tunnels begrüßen sich und vereinbaren neue Schlüssel. Solange Daten fließen, geschieht das etwa alle zwei Minuten.',
+      tip: 'Bis 3 Minuten her: verbunden. Länger her heißt oft nur, dass das Gerät das VPN gerade nicht benutzt.',
+    },
+    en: {
+      title: 'Handshake',
+      text: 'Both ends of the tunnel greet each other and agree on new keys. While data flows this happens about every two minutes.',
+      tip: 'Up to 3 minutes ago: connected. Longer ago often only means that the device is not using the VPN right now.',
+    },
+  },
+  endpoint: {
+    labels: ['Endpunkt'],
+    see: ['vpn-peer'],
+    de: {
+      title: 'Endpunkt',
+      text: 'Die Internet-Adresse, unter der die Gegenstelle zuletzt zu erreichen war. Bei einem Handy ändert sie sich mit jedem Netz.',
+    },
+    en: {
+      title: 'Endpoint',
+      text: 'The internet address at which the peer was last reached. For a phone it changes with every network.',
+    },
+  },
+  'allowed-ips': {
+    labels: ['Erlaubte Netze'],
+    see: ['vpn-peer'],
+    de: {
+      title: 'Erlaubte Netze',
+      text: 'Die Adressen, die über diese Gegenstelle laufen dürfen. Alles andere geht nicht durch diesen Tunnel.',
+      tip: '0.0.0.0/0 steht für alle Adressen, also den ganzen Internetverkehr.',
+    },
+    en: {
+      title: 'Allowed networks',
+      text: 'The addresses that may travel through this peer. Everything else does not go through this tunnel.',
+      tip: '0.0.0.0/0 stands for all addresses, so for all internet traffic.',
+    },
+  },
+  keepalive: {
+    labels: ['Keepalive'],
+    see: ['handshake'],
+    de: {
+      title: 'Keepalive',
+      text: 'Ein kleines Lebenszeichen in festem Abstand. Es hält die Verbindung offen, auch wenn gerade keine Daten fließen.',
+      tip: 'Üblich sind 25 Sekunden. „Aus“ ist kein Fehler, dann ruht der Tunnel ohne Daten.',
+    },
+    en: {
+      title: 'Keepalive',
+      text: 'A small sign of life at a fixed interval. It keeps the connection open even when no data flows.',
+      tip: '25 seconds is common. “Off” is no fault, the tunnel then rests while there is no data.',
+    },
+  },
   // ── Internet and measurements ───────────────────────────────────────────
   ping: {
     labels: ['Ping', 'Latenz', 'Latenz (Mittel)'],

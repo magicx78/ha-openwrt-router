@@ -22,6 +22,8 @@ import { vlanColor } from '../utils/vlanColor';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 import { routerTrafficRows, uplinkTrafficRows, type RouterTraffic, type UplinkTraffic } from '../enterprise/traffic/trafficTopology';
 import { Term, TermLabel } from '../glossary/Glossary';
+import { RecordEdit } from '../records/RecordForm';
+import { recordFacts } from '../records/recordModel';
 
 type SelectedEntity =
   | { type: 'gateway'; data: Gateway }
@@ -506,11 +508,13 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
       <div className="detail-section">
         <div className="detail-section__heading">Gerät</div>
         <Row label="Name"       value={nameNode} />
+        {recordFacts(data.record).map(([k, v]) => <Row key={k} label={k} value={v} />)}
         <Row label="IP"         value={ipNode} />
         <Row label="Hostname"   value={data.hostname !== data.mac ? data.hostname : '—'} />
         <Row label="Hersteller" value={manufacturerText(data)} />
         {data.haModel && <Row label="Modell" value={data.haModel} />}
         <Row label="Status"     value={<StatusBadge status={data.status} />} />
+        <RecordEdit key={data.id} mac={data.mac} record={data.record} shownName={data.name} />
       </div>
       <div className="detail-section">
         <div className="detail-section__heading">Netzwerk</div>
@@ -868,6 +872,8 @@ function PortDeviceRow({ device: d, actions }: { device: PortDevice; actions?: D
       {d.mac && <Row label="MAC" value={<span className="port-device-row__mac">{d.mac}</span>} />}
       {d.source && <Row label="Quelle" value={d.source} />}
       <Row label="Zuordnung" value={<ConfidenceBadge confidence={d.confidence} />} />
+      {!d.isRouter && recordFacts(d.record).map(([k, v]) => <Row key={k} label={k} value={v} />)}
+      {!d.isRouter && <RecordEdit mac={d.mac} record={d.record} shownName={deviceLabel(d)} />}
       {d.isRouter && d.routerNodeId && actions && (
         <ActionBtn icon="→" label="Zum Access Point" onClick={() => actions.onFocusNode(d.routerNodeId!)} />
       )}

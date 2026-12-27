@@ -123,14 +123,10 @@ BUNDLE_VERSIONS = {
     "3aa0e14b253dcf514077699b0d5e9b41451f4652f61b795b7d716e7e3d6b00b9": "20261227-wifitune-2",
     # 1.62.0: all parts of the release together
     "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
-    # port openings: card in "Einfach", tab "Portfreigaben"
-    "1fa6b67636c00b51800d9b7efb1d2dca8ae33e9af8f2d2d8e0086820ccc92909": "20261227-openings-1",
-    # hints name the new labels of the router options
-    "938b726c52ec58f5d62beeb6e048679094026d3cec91cb53a03ae22f8119c82a": "20261227-options2",
-    # router names instead of ids, readable evidence, alerts for access points, fit view
-    "1ef67c73aca44ad907134fe0aab471593265f66ad6eb11ea41b36073a8592027": "20261227-names1",
+    # 1.63.0: device records, port openings, VPN status, new option labels
+    "0943fc80eb6feaf604e85b3324dcf15cbd5ae898d703e7b5934fc625fcadc9a5": "20261227-bundle163-1",
     # card "Sicherheit" in "Einfach", shield on routers and clients, built-in collector
-    "5c47a5c9ea20c0f85eca2e0d7cbf69ba3fe4226b85743ab9adf04248c9d72fec": "20261227-security-1",
+    "492f590383005413eb993f380e125737d5baf201d430726f373ca1a2e2b43e1f": "20261227-security-2",
 }
 
 CDN_HOSTS = (

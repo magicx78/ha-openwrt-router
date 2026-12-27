@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.62.0
+Stand: 2026-12-27 · Version: v1.63.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -17,8 +17,8 @@ Stand: 2026-12-27 · Version: v1.62.0
   geprüft).
 - [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet; gesperrt, ohne
   Anbindung an echte Router.
-- [ ] **Nach dem Update am echten Panel prüfen:** Karte und Tab mit den echten sieben Routern, gleiche
-  Zahl wie im Kanalplan.
+- [x] **Am echten Panel geprüft (1.62.0, 2026-12-27, nur ansehend):** elf Überschneidungen, davon zwei
+  vermeidbar; keine Suche gestartet.
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel.
@@ -34,6 +34,14 @@ Stand: 2026-12-27 · Version: v1.62.0
   neue lesende Abfrage in `api.py`.
 - [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
 - [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet.
+
+### Installation mit KI-Hilfe (2026-12-27, README)
+
+- [x] **Prompts** für Installation und LLM-Konnektor, Deutsch und Englisch (`tests/test_readme_prompts.py`
+  vergleicht die genannten Knöpfe mit den Übersetzungen).
+- [ ] **Installation über den Marketplace** an einem Home Assistant ab 2026.11 einmal durchspielen
+  (beschrieben nach der Anleitung von Home Assistant, deutsche Beschriftung von „Add from link“ fehlt).
+- [ ] **Prompt zum Verbinden im Panel** anbieten, wo der LLM-Konnektor eingeschaltet wird.
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
@@ -84,8 +92,9 @@ Stand: 2026-12-27 · Version: v1.62.0
   Tests und Beispieldaten im Browser geprüft, auch bei 360 px Breite.
 - [x] **Mengen je Client** in Traffic Analytics kommen jetzt aus dem Verlauf (vorher immer „nicht
   verfügbar“).
-- [ ] **Nach dem Update am echten Panel prüfen:** Tagesmenge und Rate plausibel, nach dem Einschalten
-  erscheinen Geräte mit richtigen Namen, nach fünf ganzen Tagen steht dort „üblich“ statt „wird gelernt“.
+- [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Tagesmenge plausibel, Anzeige „wird gelernt“.
+- [ ] **Noch prüfen:** nach dem Einschalten der Mengen je Gerät richtige Namen, nach fünf ganzen Tagen
+  „üblich“ statt „wird gelernt“.
 - [ ] **Schwellen nach einigen Wochen prüfen** (1,5-fach, 5 GB / 2 GB) und bei Fehlalarmen anpassen.
 - [x] **Ereignis und Blueprint** bei „mehr als sonst“; ohne Automation keine Meldung.
 - [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy.
@@ -94,8 +103,8 @@ Stand: 2026-12-27 · Version: v1.62.0
 
 - [x] **Vollständige IEEE-Liste,** lokal nachgeschlagen, in Panel, Karten, Wochenbericht und Ereignis;
   private Adressen sind gekennzeichnet.
-- [ ] **Nach dem Update am echten Panel prüfen:** Geräte ohne Namen in „Einfach“ und „Experte“, an
-  Router-Ports und am Switch.
+- [x] **Am echten Panel gesehen (1.62.0, 2026-12-27):** Hersteller in der Geräteliste.
+- [ ] **Noch ansehen:** Hersteller an Router-Ports und am Switch.
 - [ ] **Liste ab und zu erneuern** (`scripts/build_oui_table.py`, Stand Juni 2026).
 
 ### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
@@ -103,6 +112,7 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
 - [x] **An der echten Instanz geprüft (1.61.0, 2026-12-27):** sechs Router mit neuerer Version, ein
   Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
+- [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
 - [ ] **Abfrage nur einmal am Tag** an der echten Instanz beobachten (`checked_at` nach einem Tag).
 - [ ] **Geräte mit abweichendem Namen in der offiziellen Liste** (z. B. Raspberry Pi: `rpi-4`) stehen auf
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
@@ -184,7 +194,16 @@ Stand: 2026-12-27 · Version: v1.62.0
   ist. Ein Ziel einzutragen bleibt eine Entscheidung des Nutzers.
 - [ ] **Drei alte Knöpfe „Updates installieren“ in HA löschen.** Seit 1.39.0 entfernt, in der
   Registry noch als „nicht verfügbar“ vorhanden (Eingriff nur mit OK).
-- [ ] **Zeitreise einschalten und prüfen:** Sie ist am 2026-12-27 an keinem Router an.
+- [x] **Zeitreise mit Client-Verläufen eingeschaltet** (1.62.0, 2026-12-27, auf Wunsch des Nutzers, an
+  allen Einträgen); sie zeichnet auf, drei der vier Ansichten am echten Panel angesehen, „Zustand“ noch
+  offen.
+- [x] **Master-Router eingeschaltet** (1.62.0, 2026-12-27, auf Wunsch des Nutzers): fünf Router folgen.
+  Beim Einschalten wurde nichts geschaltet.
+- [ ] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten.** Änderungen aus der Zeit ohne
+  Aufzeichnung (Kanal, Uplink) werden mit dem alten gespeicherten Stand verglichen und auf den
+  Zeitpunkt des Einschaltens datiert (`tm_engine`).
+- [ ] **Topologie-Karte:** „Meiste Daten (WLAN)“ schneidet lange Namen so ab, dass mehrere Geräte gleich
+  aussehen.
 - [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
   überstehen.
 - [ ] **ap6 (Mesh):** Langzeitstabilität und erneutes Anstecken des Kabels prüfen.
@@ -245,11 +264,11 @@ Stand: 2026-12-27 · Version: v1.62.0
 
 - [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
   simulierten Routern und im Browser geprüft, beide Riegel zu.
-- [ ] **Nach dem Update am echten Panel ansehen:** Karte „Selbstheilung“ in „Einfach“, Abschnitt
+- [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt
   „Automatik“ in „Experte“, beide neuen Stufen gesperrt, alle Router auf „Nur zuschauen“.
 - [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
 - [ ] **Beaufsichtigte Abnahme der Automatik** an einem Access Point, erst nach der Entscheidung über
-  den ersten Riegel (B3.4, unten) und den Gegenproben. Danach `AUTO_HEAL_RELEASED` in einem eigenen
+  den ersten Riegel (B3.4, unten). Danach `AUTO_HEAL_RELEASED` in einem eigenen
   Pull-Request; vor der ersten automatischen Änderung den Nutzer fragen.
 - [ ] **Ein durchgehender Test** vom echten Router-Modell bis zum automatischen Neustart; bisher zwei
   getrennte Aufbauten.
@@ -258,16 +277,18 @@ Stand: 2026-12-27 · Version: v1.62.0
 
 Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
 
-- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei folgenden
-  Gegenproben nachgeholt werden. Alle drei brauchen einen neuen Abnahme-Build mit offenem Riegel:
-  Bei geschlossenem Riegel lehnt die Route jeden Aufruf aus demselben Grund ab, das beweist nichts.
-- [ ] **Gegenprobe Long-Lived-Token (B1.6):** nicht durchgeführt, in den Unterlagen steht kein
-  Ergebnis. Ein Token ist laut Nutzer (2026-12-27) schon angelegt, das entfällt als Vorarbeit. Er
-  muss zu einem Administrator gehören, sonst greift schon die Rechteprüfung. Es fehlt der eine
-  Aufruf, erwartet 403 `token_type_not_allowed`. Den Token gibt der Nutzer selbst ein.
-- [ ] **Gegenprobe Nicht-Admin (B1.7):** nicht durchgeführt. Erwartet: keine Bedienelemente, 403.
-- [ ] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** Wartung an und aus ist belegt, die
-  Sperre `in_maintenance` nicht (der Versuch lief im Modus „Beobachten“).
+- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
+  erledigt, der Nutzer muss nichts mehr selbst prüfen.
+- [x] **Gegenprobe Long-Lived-Token (B1.6):** 2026-12-27 in einem echten Home Assistant mit
+  simulierten Routern und offenem Riegel. Alle zehn schreibenden Aufrufe mit dem Token eines
+  Administrators: 403 `token_type_not_allowed`.
+- [x] **Gegenprobe Nicht-Admin (B1.7):** ebenso. Alle zehn Aufrufe: 403 `authorization_denied`, im
+  Browser keine Bedienelemente.
+- [x] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** ebenso. Vorabprüfung abgewiesen mit
+  `in_maintenance`, kein schreibender Aufruf am Router.
+- [ ] **Störung kurz unsichtbar nach abgewiesener Vorabprüfung:** Sie erscheint erst beim nächsten
+  Takt wieder (bis 5 Minuten), obwohl der Dienst noch steht. So lange zeigt die Karte in „Einfach“
+  nichts. Gesehen im Test-Home-Assistant am 2026-12-27; betrifft nur den offenen Riegel.
 - [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Kein Code
   füllt das Feld, es ist nur in `heal_model.py` definiert. Entscheiden: füllen oder entfernen.
 - [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
@@ -563,10 +584,16 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 - [x] Weg 1: Manifest-Matcher DHCP/Zeroconf, anonyme ubus-Probe, Bestätigungsschritt.
 - [x] Weg 2: Kandidaten aus Leases und LLDP, Optionsschalter `discovery_suggest`.
+- [x] **Vollautomatisch** (Wunsch des Nutzers, `docs/discovery.md`): ein Schalter für alle Router
+      (`discovery_auto`, an), altes „aus“ zählt nicht mehr, direkt in den Startassistenten, erneute
+      Versuche, ignorierte Geräte bleiben weg. Mit simulierten Routern und OpenWrt 25.12.7 in einer
+      virtuellen Maschine geprüft.
 - [x] **An der echten Instanz geprüft (AK8; Teil A, A18):** fast 24 h nach dem Neustart keine
       Karte für die eigenen Router und den Switch. Am Gateway war `discovery_suggest` dabei aus.
-- [ ] Rest von AK8: Debug-Log `homeassistant.components.dhcp` ansehen; Prüfung mit
-      eingeschaltetem `discovery_suggest` am Gateway.
+- [ ] Rest von AK8: Debug-Log `homeassistant.components.dhcp` ansehen; nach dem
+      Update an der echten Instanz ansehen, dass keine Karte für eigene Router erscheint (am Gateway
+      war die Suche bisher aus).
+- [ ] Positivprobe mit einem echten neuen Router.
 - [ ] DHCP-Browser in HA ansehen (Nutzer): Stehen die Router dort mit Hostname?
 - [ ] Optional später (F2 b/c): IP-Wechsel eines Routers erkennen (MAC in `entry.data`,
       Minor-Migration) – vom Nutzer vorerst abgelehnt.
@@ -812,6 +839,10 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
       Verkehr, Richtung und Bitbreite der hostapd-Stationszähler, tatsächliche Schreiblast
       der beiden Profile.
 - [ ] **Panel im echten Browser prüfen**, auch bei 360 px Breite, als Admin und Nicht-Admin.
+- [ ] **Externer Collector ohne Token-Handarbeit** (Idee): Das ist die einzige Stelle, an der ein
+      Nutzer ein Token anlegen muss (geprüft 2026-12-27; freiwillig, für fortgeschrittene Nutzer).
+      Ein Knopf könnte Benutzer und Zugang selbst anlegen, einmal zum Kopieren zeigen und auf
+      Knopfdruck wieder sperren.
 - [ ] **Collector-Aggregate** (`client_aggregate`, `interface_aggregate`) annehmen: braucht
       eine eigene Collector-Zeitreihe neben der eigenen Messung; heute `kind_not_supported`.
 - [ ] **W1** NI: öffentliche Schnittstelle für Kandidaten, damit Traffic-Auffälligkeiten
@@ -1140,20 +1171,28 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 
 **Danach:**
 
-- [ ] **4. Geräteakte** (mittel, Laien). Name und „kenne ich“ gibt es bisher nur im Security Center;
-  überall im Panel nutzen, dazu Art, Besitzer und Notiz.
+- [x] **4. Geräteakte** (docs/device-records.md): Name, Art, Besitzer und Notiz, in „Einfach“ und „Experte“,
+  mit simulierten Routern und Beispieldaten im Browser geprüft.
+- [ ] **Geräteakte nach dem Update prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
+  und Wochenbericht ansehen; als normaler Benutzer dürfen Besitzer und Notiz nicht erscheinen.
+- [ ] **„Kenne ich“ außerhalb des Security Centers** anbieten (bestätigen im Geräteformular).
+- [ ] **Geräteakte: Kabel-Erkennung** auf die gemeinsame Regel `wired_presence.py` umstellen, sobald sie in
+  `main` ist (heute eigene Fassung in `device_views.py`).
 - [ ] **5. Gerät aufwecken** (klein, Laien). Wake-on-LAN-Knopf in der Geräteliste, gesendet von HA.
   Reicht meist nur im selben Netz, nicht über VLANs.
-- [ ] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Device Tracker gibt es
-  bisher nur für WLAN-Geräte.
+- [x] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Geräte-Tracker für
+  Kabelgeräte, die in den Router-Optionen ausgewählt sind (`docs/wired-presence.md`). Geprüft mit
+  simulierten Routern, auch im Dialog eines echten Home Assistant (`tests/test_wired_presence.py`).
+  - [ ] An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
 - [x] **7. Übersicht offener Türen** (mittel, Administratoren). Portweiterleitungen, Firewall-Regeln und
   UPnP des Internet-Routers in „Einfach“ und „Experte“, nur lesend ([docs/port-openings.md](docs/port-openings.md)).
   - [ ] Am echten Panel ansehen (nur lesend): stimmen die Einträge mit LuCI überein?
   - [ ] UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
 - [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
   Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
-- [ ] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
-  Verkehr je Gegenstelle. Nur lesend.
+- [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
+  Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
+  - [ ] Nach dem Update am echten Panel prüfen: Tunnel `wg0`, Namen der Gegenstellen, Zeitpunkt.
 
 ---
 

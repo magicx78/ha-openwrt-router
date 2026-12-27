@@ -624,6 +624,17 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
 
   const totalNodes  = data.accessPoints.length + 1; // +1 for gateway
   const onlineNodes = [data.gateway, ...data.accessPoints].filter(n => n.status === 'online').length;
+  // The open client or port as the newest snapshot has it, e.g. right after a device got a name.
+  const shownEntity = useMemo<SelectedEntity>(() => {
+    if (selectedEntity?.type === 'client') {
+      return { ...selectedEntity, data: data.clients.find(c => c.id === selectedEntity.data.id) ?? selectedEntity.data };
+    }
+    if (selectedEntity?.type === 'port') {
+      const router = [data.gateway, ...data.accessPoints].find(r => r.name === selectedEntity.routerName);
+      return { ...selectedEntity, data: router?.portStats?.find(p => p.name === selectedEntity.data.name) ?? selectedEntity.data };
+    }
+    return selectedEntity;
+  }, [selectedEntity, data]);
   // Same count as the "Alarme" tab and the footer.
   const { total: problemCount, criticalCount } = useProblems(data);
   const clientNames = useMemo(
@@ -1035,7 +1046,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
 
         {/* Detail panel (slides in from right / up from bottom on mobile) */}
         <DetailPanel
-          entity={selectedEntity}
+          entity={shownEntity}
           onClose={() => setSelectedEntity(null)}
           accessPoints={data.accessPoints}
           actions={{
