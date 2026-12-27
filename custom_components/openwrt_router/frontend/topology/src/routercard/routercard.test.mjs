@@ -246,8 +246,16 @@ test('offsets: remembered in the browser; a storage that throws remembers nothin
   assert.deepEqual(M.loadOffsets(s), { gw: { x: 40, y: 0 } });
   M.saveOffsets({}, s);
   assert.equal(mem.has(M.OFFSETS_KEY), false, 'reset clears the entry');
+  // with a shared arrangement only what differs from it is this browser's own
+  const shared = { gw: { x: 5, y: 5 } };
+  M.saveOffsets({}, s, shared);
+  assert.equal(M.hasOwnLayout(s), true, 'back at the plain place is a choice of its own');
+  assert.deepEqual(M.loadOffsets(s), {});
+  M.saveOffsets(shared, s, shared);
+  assert.equal(M.hasOwnLayout(s), false);
   const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
   assert.deepEqual(M.loadOffsets(broken), {});
+  assert.equal(M.hasOwnLayout(broken), false);
   assert.doesNotThrow(() => M.saveOffsets({ gw: { x: 1, y: 1 } }, broken));
   M.saveMotionOff(true, s);
   assert.equal(M.loadMotionOff(s), true);

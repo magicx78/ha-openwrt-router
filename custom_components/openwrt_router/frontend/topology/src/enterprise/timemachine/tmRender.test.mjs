@@ -45,9 +45,10 @@ before(async () => {
         "export { StateScreen, CompareScreen, StateContainer, CompareContainer } from './TimeMachineState';",
         "export { JumpContext, MarkRow } from './tmUi';",
         "export * as TS from './tmState.ts';",
-        "export { isEnterpriseTabAvailable, openEnterpriseTab, peekEnterpriseEntry, clearEnterpriseEntry, onEnterpriseOpen } from '../registry';",
+        "export { isEnterpriseTabAvailable, openEnterpriseTab, peekEnterpriseEntry, clearEnterpriseEntry, entrySection, onEnterpriseOpen } from '../registry';",
         "export { SecurityCenterView, entryIncident } from '../security/SecurityCenterView';",
-        "export { ConfigManagerView, entryRouter } from '../config/ConfigManagerView';",
+        "export { ConfigManagerView, entryRouter, entryVersion } from '../config/ConfigManagerView';",
+        "export { ConfigVersionList } from '../config/ConfigVersionList';",
         "export { EnterpriseView } from '../../components/EnterpriseView';",
         "export { getEnterpriseTabs } from '../registry';",
         "export { bindConfigHass } from '../config/register';",
@@ -1283,6 +1284,24 @@ test('registry entries: only for an available tab, read by that tab only, cleare
   assert.equal(M.entryIncident({ tab: 'security', objectType: 'timeline', objectId: 'x', versionId: null, routerId: null }), null);
   assert.equal(M.entryRouter(null), null);
   assert.equal(M.entryRouter({ tab: 'config', objectType: 'version', objectId: BKP, versionId: BKP, routerId: RS1 }), RS1);
+  assert.equal(M.entryVersion(null), null);
+  assert.equal(M.entryVersion({ tab: 'config', objectType: 'version', objectId: BKP, versionId: BKP, routerId: RS1 }), BKP);
+  assert.equal(M.entryVersion({ tab: 'config', objectType: null, objectId: null, versionId: BKP, routerId: null }), null);
+  M.openEnterpriseTab({ tab: 'security', objectType: null, objectId: null, versionId: null, routerId: null });
+  assert.equal(M.entrySection('security', 'history', 'overview'), 'history');
+  assert.equal(M.entrySection('wifi', 'timeline', 'overview'), 'overview');
+  M.clearEnterpriseEntry('security');
+  assert.equal(M.entrySection('security', 'history', 'overview'), 'overview');
+});
+
+test('the version named by the Time Machine is pointed out in the list, once', () => {
+  const v = id => ({ backupId: id, createdAt: '2026-12-01T10:00:00Z', lastSeenAt: null, status: 'ok', backupType: 'uci', reason: 'manual', sizeBytes: 1, sha256: null, routerId: RS1, errorClass: null, protected: false, createdBy: null, openwrtVersion: null, validation: { state: 'valid', checkedAt: null }, warnings: [], note: null, artifacts: [], encrypted: false });
+  const list = marked => renderToStaticMarkup(h(M.ConfigVersionList, {
+    api: {}, versions: [v(BKP), v('bkp_other')], marked, now: Date.parse('2026-12-02T10:00:00Z'), readOnly: false, enabled: true,
+    onChanged: noop, onExport: noop, onRestore: noop, onCompare: noop, onNote: noop, onDelete: noop,
+  }));
+  assert.equal(list(BKP).split('aus der Zeitreise').length, 2);
+  assert.ok(!list(null).includes('aus der Zeitreise'));
 });
 
 test('Security Center and configuration start exactly as before without an entry or with one for another tab', () => {

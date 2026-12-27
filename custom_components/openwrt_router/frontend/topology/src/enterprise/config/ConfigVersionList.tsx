@@ -7,7 +7,7 @@
  * 600 px (config.css).
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ConfigApi, Version } from './configTypes';
 import {
   ACTOR_LABEL,
@@ -48,9 +48,11 @@ function Timeline({ versions, now }: { versions: readonly Version[]; now: number
   );
 }
 
-export function ConfigVersionList({ api, versions, now, readOnly, enabled, onChanged, onExport, onRestore, onCompare, onNote, onDelete }: {
+export function ConfigVersionList({ api, versions, marked = null, now, readOnly, enabled, onChanged, onExport, onRestore, onCompare, onNote, onDelete }: {
   api: ConfigApi;
   versions: readonly Version[];
+  /** Version to scroll to and to point out (opened from the Time Machine). */
+  marked?: string | null;
   now: number;
   readOnly: boolean;
   enabled: boolean;
@@ -61,6 +63,8 @@ export function ConfigVersionList({ api, versions, now, readOnly, enabled, onCha
   onNote: (v: Version) => void;
   onDelete: (v: Version) => void;
 }) {
+  const markedRow = useRef<HTMLDivElement>(null);
+  useEffect(() => { markedRow.current?.scrollIntoView?.({ block: 'center' }); }, [marked]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; error: unknown } | null>(null);
   const restorable = new Set(restorableVersions(versions).map(v => v.backupId));
@@ -98,9 +102,11 @@ export function ConfigVersionList({ api, versions, now, readOnly, enabled, onCha
         {versions.map(v => {
           const working = busy === v.backupId;
           return (
-            <div key={v.backupId} className={`cfg-vrow cfg-vrow--${v.status}`} role="row">
+            <div key={v.backupId} ref={v.backupId === marked ? markedRow : undefined}
+              className={`cfg-vrow cfg-vrow--${v.status}${v.backupId === marked ? ' cfg-vrow--marked' : ''}`} role="row">
               <span role="cell" className="cfg-vrow__time">
                 <b>{formatTime(v.createdAt)}</b>
+                {v.backupId === marked && <Badge tone="info">aus der Zeitreise</Badge>}
                 {v.lastSeenAt && v.lastSeenAt !== v.createdAt && (
                   <span className="diag-table__meta">zuletzt gleich: {formatTime(v.lastSeenAt)}</span>
                 )}

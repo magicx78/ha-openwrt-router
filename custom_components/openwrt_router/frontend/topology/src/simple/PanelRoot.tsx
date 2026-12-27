@@ -22,6 +22,7 @@ import { TopologyView } from '../TopologyView';
 import { SimpleView } from './SimpleView';
 import type { GuestApi } from './guestApi';
 import type { PauseApi } from '../pause/pauseApi';
+import type { LayoutApi } from '../routercard/layoutApi';
 import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
 import type { OpeningsApi } from '../openings/openingsApi';
 import type { SecurityCardApi } from '../enterprise/security/SecurityCard';
@@ -32,6 +33,7 @@ interface Props {
   intel?: IntelApi;
   guest?: GuestApi;
   pause?: PauseApi;
+  layout?: LayoutApi;
   internetLog?: LoadInternetLog;
   weekly?: WeeklyApi;
   vpn?: VpnApi;
@@ -52,7 +54,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, pause, internetLog, weekly, openings, security, vpn, firmware, usage, heal, tune, records, backups, links, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, firmware, usage, heal, tune, records, backups, links, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -69,7 +71,7 @@ export function PanelRoot({ data, intel, guest, pause, internetLog, weekly, open
       {view === 'simple' ? (
         <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
-        <TopologyView data={data} intel={intel} pause={pause} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
+        <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}
       </RecordProvider>
     </GlossaryProvider>

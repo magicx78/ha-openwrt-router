@@ -13,14 +13,11 @@ Stand: 2026-12-27 · Version: v1.65.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (22)
+### Braucht den Nutzer (19)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
-- [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
-  installierten Karte entfernen, dazu ihren Vorläufer `lovelace/network-topology-card.html` im Repo.
-  Beides erst nach Rückfrage. (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
@@ -32,7 +29,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
   antippen, Client-Listen (Teil A, A13b). Am 2026-12-27 alle Tabs von „Experte“ und die ganze Ansicht
   „Einfach“ an der echten Instanz in Handy-Breite (390 px, im Browser) angesehen; die zu engen Zeilen in
-  Clients und Verkabelung sind behoben. Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
+  Clients und Verkabelung sind behoben (mit 1.65.0 an der echten Anlage angesehen). Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
   seit 1.59.11 am Handy bestätigt. (frühere Arbeitssitzungen)
 - [ ] **Switch:** prüfen, ob die Einstellungen einen Stromausfall überstehen. (frühere Arbeitssitzungen)
 - [ ] **WLAN-Bericht vom 2026-12-08 sichern:** Er und das Diagnose-Werkzeug liegen nur lokal. Darin
@@ -59,15 +56,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WAN-Entities auf `ap2`/`ap4`** stehen weiter auf `unknown` (E3: kein
       Registry-Eingriff, `enabled_default` wirkt nur bei neuen Entities) –
       bei Bedarf in HA von Hand deaktivieren. (Fehlerkorrektur nach 1.37)
-- [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
-      (`unavailable`, `restored: true`) – Ursache klären, Registry-Eingriff
-      nur mit OK. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
-      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
-- [ ] **HACS Default Store — Neuanlauf.** PR hacs/default#6421 wurde am 2026-03-21
-      ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
-      prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
-      (Voraussetzung fürs Default-Listing), dann neu einreichen.
-      Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **Router-Updates per Klick:** Der erste echte Router ist seit dem 2026-12-27 freigegeben (`FIRMWARE_TRIAL`,
@@ -245,14 +233,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (25)
+### Machbar ohne echte Hardware (22)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
-  Zuordnung `(entry_id, phy, band) -> Kanäle`; noch nicht verdrahtet ist die `freqlist` aus
-  der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
-  (1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag))
 - [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
       Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
       `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
@@ -288,15 +272,10 @@ Nächste Kandidaten für die Umsetzung.
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
   umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
   prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
-  (1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C))
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
   desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
   (1.58.2 (WLAN-Schalter #120, Panel #121))
-- [ ] **Reste aus Phase F:** aus der Zeitreise in WiFi Intelligence, Netzwerkdiagnose und Traffic Analytics
-      ein Objekt auswählen statt nur den Tab zu öffnen; im Configuration Manager die Version
-      auswählen (bisher der Router). (Network Time Machine)
 - [ ] **Gemeinsamer SSH-Pfad prüft keinen Host-Key:** der SSH-Fallback des Polls und
       die übrigen SSH-Aufrufe außerhalb des gepinnten Wegs verbinden weiter mit
       `known_hosts=None` (`api.py`). Der gepinnte Weg (Backup, ACL-Schreiben) meldet
@@ -388,10 +367,19 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (46)
+### Nur Idee oder bekannte Grenze (48)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
+      (`unavailable`, `restored: true`) – bleibt so (Entscheidung 2026-12-27),
+      stört nicht. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
+      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
+- [ ] **HACS Default Store — Neuanlauf.** Später (Entscheidung 2026-12-27), nach einigen ruhigen Wochen. PR hacs/default#6421 wurde am 2026-03-21
+      ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
+      prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
+      (Voraussetzung fürs Default-Listing), dann neu einreichen.
+      Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **Sprung auf eine neue OpenWrt-Hauptversion per Klick:** bewusst nicht dabei, eigene Prüfung nötig.
   (Router-Updates per Klick)
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
@@ -646,9 +634,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
+- [x] **Router-Positionen für alle:** ein Administrator speichert die Anordnung der Topologie, eine eigene Anordnung
+  im Browser geht vor. Im Browser mit simulierten Daten geprüft.
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
+- [x] **Alte Karte aufgeräumt** (2026-12-27): In Home Assistant ist der Eintrag weg, die Datei bleibt auf Wunsch des
+  Nutzers liegen; der Vorläufer im Repo ist entfernt.
 - [x] **Topologie-Karte an der echten Instanz angesehen** (1.62.0, 2026-12-27, als Bild in Handy- und
   Rechnerbreite; die alte Konfiguration läuft ohne Änderung weiter).
 - [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
@@ -699,6 +691,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] Ablauf für einen oder alle Router, Backup vorher (abwählbar), Hauptrouter zuletzt, Halt beim ersten
   Fehler, Karte in „Einfach“ und Tab „Updates“ in „Experte“. Gesperrt mit `FIRMWARE_RELEASED = False`.
+- [x] Karte „Router-Updates“ mit Sperrhinweis an der echten Anlage angesehen (1.65.0).
 - [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
   auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
 - [x] Riegel für genau einen Router geöffnet (`FIRMWARE_TRIAL`), nur mit Backup, mit simulierten Routern geprüft.
@@ -777,10 +770,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   14 Tagen herausfallen.
 - [x] **Switch:** Belegung von Port 6 geklärt (2026-12-27, nur lesend).
 - [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
-  Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
+  Test-Home-Assistant und mit 1.64.0 an der echten Anlage).
 
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
+- [x] **Erlaubte Kanäle je Funk angebunden:** der Kanalplan nutzt die Kanalliste der WLAN-Funkanalyse, passend zur
+  Kanalbreite; ohne Liste bleibt der Vorschlag „ungeprüft“. Nicht an echten Routern geprüft.
 - [x] **Nach dem Update an der echten Instanz geprüft (1.59.12):** Mesh-Paar ap4/ap6 weg, Panel
   stimmig; Reparaturmeldung (Zahl 2, Liste 7), Sensor-Felder (4/7) und Log („2 conflict(s)“)
   widersprachen sich – behoben in 1.59.13.
@@ -1040,6 +1035,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 Entwicklerdoku: `docs/time-machine.md`.
 
+- [x] **Sprünge aus der Zeitreise treffen die Stelle:** Version im Configuration Manager hervorgehoben, sonst der passende
+  Bereich (RF-Zeitverlauf, Testverlauf, Anomalien). Mehr geht nicht: Audit-Einträge nennen dort kein Objekt.
 - [x] **Phase A** Leseschicht: Route `…/enterprise/timemachine/timeline`, ein Schalter für alle
       Router, Diagnose-Block, Enterprise-Tab „Zeitreise“ (1.50.0).
 - [x] **Phase B** Eigener Index: Marken für Ausfälle, HA-Lücken, Kanal/DFS, Uplink und
@@ -1053,7 +1050,8 @@ Entwicklerdoku: `docs/time-machine.md`.
 - [x] **Phase F** Sprünge in die Fach-Tabs (`ref` → Tab, Security Center wählt den Vorfall,
       Konfiguration den Router) (1.52.0).
 - [x] **Link aus der Topologie in die Zeitreise:** Rechtsklick auf einen Router → „Zeitreise“ (`router_ids` im
-  Snapshot).
+  Snapshot). Mit 1.65.0 an der
+  echten Anlage angesehen: der Filter steht auf dem Router.
 
 ### Enterprise Core (Plan `docs/plans/2026-11-17-enterprise-core.md`, 1.44.0)
 
