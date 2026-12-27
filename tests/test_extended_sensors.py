@@ -124,11 +124,14 @@ class TestOptionsFlow:
             mock_entry.return_value = entry
             result = await flow.async_step_init(user_input=None)
         keys = {str(k) for k in flat_schema(result["data_schema"])}
-        # LLM connector (plan 2026-12-07): one fleet switch, off by default,
+        # LLM connector (plan 2026-12-07): one fleet switch and a second
+        # one for its actions, both off by default,
         # offered only when Home Assistant has the LLM classes (>= 2026.11).
         from custom_components.openwrt_router.llm_setup import llm_capable
 
-        llm_keys = {"llm_connector_enabled"} if llm_capable() else set()
+        llm_keys = (
+            {"llm_connector_enabled", "llm_actions_enabled"} if llm_capable() else set()
+        )
         assert keys - llm_keys == {
             "allow_link_off",
             "away_delay",

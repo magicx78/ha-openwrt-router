@@ -144,10 +144,8 @@ BUNDLE_VERSIONS = {
     # the panel in English too: from here on the hash covers loader, German and
     # English bundle together
     "a1fbde5389e833c63052ee354614b953695d23b26d910ac4548247b9c13b54b3": "20261227-english3",
-    # package 7: switch edges, client history, targets, second admin
-    "42c26471cdcc15ec731c0d1e69dd1adc927c94f62a8d98e844a3bf58d5db01a7": "20261227-paket7-2",
-    # router updates: button that installs owut
-    "0f5b89f8a1d63144b71432d144eb0487a68900b815bdd0f1aced79000006151a": "20261227-owut1",
+    # 1.67.0: package 7, owut button and panel card together
+    "fdfbf29410fea159584c5a87545c59c887efba9513e1bc834c9c7a0ee781d7e6": "20261227-bundle167-1",
 }
 
 CDN_HOSTS = (

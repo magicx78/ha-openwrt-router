@@ -26,6 +26,7 @@ from options_kit import flat_texts
 from custom_components.openwrt_router import config_flow, llm_setup
 from custom_components.openwrt_router.const import (
     DATA_LLM_CONNECTOR,
+    OPTION_LLM_ACTIONS_ENABLED,
     OPTION_LLM_CONNECTOR_ENABLED,
 )
 
@@ -64,9 +65,17 @@ class Registrations:
     def __init__(self) -> None:
         self.active = 0
         self.calls = 0
+        self.control = 0
         self.fail = False
 
-    async def register(self, hass: Any, audit: Any) -> Any:
+    async def register(self, hass: Any, audit: Any, *, control: bool = False) -> Any:
+        if control:
+            self.control += 1
+
+            def drop() -> None:
+                self.control -= 1
+
+            return drop
         self.calls += 1
         await asyncio.sleep(0)  # a real registration may wait
         if self.fail:
@@ -161,6 +170,9 @@ async def test_old_home_assistant_registers_nothing() -> None:
         "refused": 0,
         "failed": 0,
         "rate_limited": 0,
+        "actions": 0,
+        "actions_enabled": False,
+        "actions_registered": False,
     }
     assert LLM_API_MODULE not in sys.modules
 
@@ -187,6 +199,14 @@ async def test_registered_once_and_released_with_the_last_router(regs) -> None:
     await llm_setup.async_release_llm_connector(hass, "e2")
     assert regs.active == 0
     assert llm_setup.diagnostics_summary(hass)["registered"] is False
+
+
+async def test_a_single_router_registers_during_its_own_setup(regs) -> None:
+    """Home Assistant calls the entry loaded only after the setup returned."""
+    hass = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
+    hass.entries[0].state = ConfigEntryState.SETUP_IN_PROGRESS
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    assert regs.active == 1
 
 
 async def test_the_option_switches_without_a_reload(regs) -> None:
@@ -238,6 +258,9 @@ async def test_diagnostics_block_has_flags_and_counters_only(regs) -> None:
         "refused": 0,
         "failed": 0,
         "rate_limited": 0,
+        "actions": 0,
+        "actions_enabled": False,
+        "actions_registered": False,
     }
     with patch.object(llm_setup, "diagnostics_summary", side_effect=RuntimeError):
         assert _llm_connector_summary(hass) == {"error": True}
@@ -251,10 +274,15 @@ def test_option_field_only_when_the_gate_passes() -> None:
     with patch.object(llm_setup, "llm_capable", return_value=False):
         assert config_flow._llm_connector_option_fields(hass, {}) == {}
     with patch.object(llm_setup, "llm_capable", return_value=True):
-        [(key, _type)] = config_flow._llm_connector_option_fields(hass, {}).items()
+        [(key, _type), (acts, _bool)] = config_flow._llm_connector_option_fields(
+            hass, {}
+        ).items()
         assert str(key) == OPTION_LLM_CONNECTOR_ENABLED and key.default() is False
+        assert str(acts) == OPTION_LLM_ACTIONS_ENABLED and acts.default() is False
         on = fleet(router("e1", **{OPTION_LLM_CONNECTOR_ENABLED: True}))
-        [(key, _type)] = config_flow._llm_connector_option_fields(on, {}).items()
+        [(key, _type), (acts, _bool)] = config_flow._llm_connector_option_fields(
+            on, {}
+        ).items()
         assert key.default() is True
 
 
@@ -266,14 +294,18 @@ def test_option_is_written_through_to_every_router() -> None:
         switch("s1"),
     )
     hass.config_entries.async_update_entry = MagicMock()
-    config_flow._write_llm_connector_through(hass, hass.entries[0], True)
+    config_flow._write_llm_connector_through(
+        hass, hass.entries[0], {OPTION_LLM_CONNECTOR_ENABLED: True}
+    )
     updated = {
         c.args[0].entry_id: c.kwargs["options"]
         for c in hass.config_entries.async_update_entry.call_args_list
     }
     assert updated == {"e2": {OPTION_LLM_CONNECTOR_ENABLED: True}}
     hass.config_entries.async_update_entry.reset_mock()
-    config_flow._write_llm_connector_through(hass, hass.entries[0], False)
+    config_flow._write_llm_connector_through(
+        hass, hass.entries[0], {OPTION_LLM_CONNECTOR_ENABLED: False}
+    )
     # e2 has no option, which already means off; only e3 changes
     assert [
         c.args[0].entry_id
@@ -299,7 +331,7 @@ async def test_options_flow_saves_and_applies_the_switch() -> None:
         mock_entry.return_value = hass.entries[0]
         result = await flow.async_step_init({OPTION_LLM_CONNECTOR_ENABLED: True})
     assert result["data"][OPTION_LLM_CONNECTOR_ENABLED] is True
-    apply.assert_awaited_once_with(hass, on=True)
+    apply.assert_awaited_once_with(hass, on=True, actions=False)
     [call] = hass.config_entries.async_update_entry.call_args_list
     assert call.args[0].entry_id == "e2"
 
@@ -320,6 +352,22 @@ def test_option_translations_exist(name) -> None:
     assert ("Anbieter" if "de." in name else "provider") in text
     page = root.parent.parent / "docs/router-options.md"
     assert "/api/mcp/openwrt_router" in page.read_text(encoding="utf-8")
+
+
+async def test_actions_need_both_switches_and_go_with_the_connector(regs) -> None:
+    acts = {OPTION_LLM_ACTIONS_ENABLED: True}
+    hass = fleet(router("e1", **acts))
+    await llm_setup.async_setup_llm_connector(hass, hass.entries[0])
+    assert (regs.active, regs.control) == (0, 0)
+    await llm_setup.async_apply_llm_option(hass, on=True, actions=True)
+    await llm_setup.async_apply_llm_option(hass, on=True, actions=True)
+    assert (regs.active, regs.control) == (1, 1)
+    assert llm_setup.diagnostics_summary(hass)["actions_registered"] is True
+    await llm_setup.async_apply_llm_option(hass, on=True, actions=False)
+    assert (regs.calls, regs.active, regs.control) == (1, 1, 0)
+    await llm_setup.async_apply_llm_option(hass, on=True, actions=True)
+    await llm_setup.async_apply_llm_option(hass, on=False, actions=True)
+    assert (regs.active, regs.control) == (0, 0)
 
 
 # --- the __init__ wrapper ---------------------------------------------------------------
@@ -367,7 +415,7 @@ class NoLock:
     async def __aenter__(self) -> None:
         return None
 
-    async def __aexit__(self, *_exc: Any) -> bool:
+    async def __aexit__(self, *_exc: object) -> bool:
         return False
 
 

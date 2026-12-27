@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.67.0] - 2026-12-27
+
 ### Added
 
 - **OpenWrt-Updates per Klick:** Fehlt auf einem freigegebenen Router das OpenWrt-Programm „owut“ (bei Geräten mit
@@ -12,6 +14,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Sprache des Home-Assistant-Profils, mit Datum, Uhrzeit und Zahlen. Auf Deutsch bleibt alles wie bisher, jede
   andere Sprache sieht Englisch. Das Panel wechselt sofort, die Karten nach dem Neuladen der Seite. Ein Test
   verhindert, dass neue deutsche Texte ohne englische Fassung dazukommen.
+- **KI-Zugang mit Aktionen, ab Werk aus** ([docs/llm-connector.md](docs/llm-connector.md#aktionen)): Neue Option
+  „KI-Assistenten dürfen auch Aktionen ausführen“. Über die eigene Adresse `/api/mcp/openwrt_router_control` kann ein
+  KI-Programm dann Router neu abfragen, die Netzwerkdiagnose starten, Sicherungen anlegen, nach Paket-Updates fragen,
+  Geräte wecken und benennen, WLAN-Netze schalten, Dienste, WLAN und Router neu starten. Was Verbindungen trennt,
+  nennt erst die Folge und braucht eine Bestätigung. `/api/mcp/openwrt_router` bleibt nur lesend.
+- **Karte „OpenWrt Netzwerk-Panel“** (`custom:openwrt-panel-card`): das ganze Panel in einem Dashboard, mit
+  festem Reiter und fester Höhe. Damit können KI-Werkzeuge, die nur Dashboards fotografieren, das Panel sehen.
 - **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
   kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
 - **Backups, Passphrase ändern:** Die Passphrase der Archiv-Verschlüsselung lässt sich in einem Durchgang ändern. Bis zum
@@ -35,9 +44,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Backups, Export:** Neue Option „ein zweiter Admin muss zustimmen“ (ab Werk aus, gilt für alle Router): Wer eine
   Sicherung herunterladen will, kann das dann nicht mehr selbst freigeben.
 - **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-paket7-2`, `_CARDS_VERSION` `20261227-cards15`.
 - **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen
   Geräte, sofern beide fest auf verschiedenen Kanälen stehen. Vorher blieb die Liste leer.
+
+### Changed
+
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle167-1`, `_CARDS_VERSION` `20261227-cards167-1`.
 
 ### Security
 
@@ -51,6 +63,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Vorher hatte einer von ihnen keinen Weg zum Gateway.
 - **Selbstheilung (weiter nur beobachtend):** Ein per SSH abgeschaltetes dnsmasq galt bis zu sechs Stunden als
   „eingeschaltet, läuft aber nicht“. Steht der Dienst, liest die Integration jetzt sofort neu nach.
+- **KI-Zugang:** Nach einem Neustart von Home Assistant fehlte er bei einer Anlage mit nur einem Router, bis die
+  Option neu gespeichert wurde.
 
 ## [1.66.0] - 2026-12-27
 

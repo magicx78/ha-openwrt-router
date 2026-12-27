@@ -33,6 +33,8 @@ class PanelLoader extends HTMLElement {
   set narrow(value: unknown) { this.pass('narrow', value); }
   set route(value: unknown) { this.pass('route', value); }
   set panel(value: unknown) { this.pass('panel', value); }
+  /** Not from Home Assistant: where the dashboard card wants the panel to start. */
+  set start(value: unknown) { this.pass('start', value); }
 
   private pass(name: string, value: unknown): void {
     this.values[name] = value;

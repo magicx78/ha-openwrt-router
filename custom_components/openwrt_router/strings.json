@@ -97,6 +97,7 @@
               "time_machine_clients": "Time machine: also record Wi-Fi devices",
               "self_healing_enabled": "Self-Healing: watch for faults",
               "llm_connector_enabled": "AI assistants may read network data",
+              "llm_actions_enabled": "AI assistants may also carry out actions",
               "export_second_admin": "Download a router backup: a second admin must agree"
             },
             "data_description": {
@@ -105,7 +106,8 @@
               "time_machine_enabled": "Keeps for 14 days when something failed or changed. No additional requests to the router. Recommendation: on, if you want to look up faults later.",
               "time_machine_clients": "Also keeps which device was connected to which router and when. Only administrators see this. Recommendation: off, unless you are looking for a fault. Turning it off deletes these records.",
               "self_healing_enabled": "Detects faults and shows what helps. Nothing on the routers is changed. Recommendation: on.",
-              "llm_connector_enabled": "An AI program that you connect yourself can answer questions about the network but change nothing. Names and addresses of your devices are sent to its provider. Recommendation: off, if you do not use this. [Text for connecting it]({prompturl})",
+              "llm_connector_enabled": "An AI program that you connect can answer questions about the network. It changes nothing. Names and addresses of your devices go to its provider. Recommendation: off, if you do not use this. [Text for connecting it]({prompturl})",
+              "llm_actions_enabled": "On a second address the AI program can also act: switch Wi-Fi networks, wake devices, make backups, restart services and routers. Only works while the option above is on. Recommendation: off, if you do not need this.",
               "export_second_admin": "Whoever wants to download a backup can no longer approve it alone. Another administrator has to agree in the panel. Recommendation: off, unless several people manage your Home Assistant."
             }
           }
@@ -1008,7 +1010,7 @@
     },
     "llm_connector_mcp_exposure": {
       "title": "LLM tools next to tools that switch devices",
-      "description": "A Model Context Protocol Server entry serves all LLM APIs (or the OpenWrt Router API next to another one) without \"Read-only\". A client connected to /api/mcp then gets the read-only OpenWrt Router tools next to tools that can switch devices, and text from the network could steer the model. Connect the client to /api/mcp/openwrt_router instead (that URL serves only these tools), and in the Model Context Protocol Server options either switch off \"Expose all AI tools\" and choose only the tool sets that belong there, without OpenWrt Router, or switch on \"Read-only\". Do not combine Assist and OpenWrt Router in a conversation agent either. This notice goes away by itself when that is fixed or the LLM connector is switched off."
+      "description": "A Model Context Protocol Server entry serves all LLM APIs (or the OpenWrt Router API next to another one) without \"Read-only\". A client connected to /api/mcp then gets the read-only OpenWrt Router tools next to tools that can switch devices, and text from the network could steer the model. Connect the client to /api/mcp/openwrt_router instead (that URL serves only the reading tools), and in the Model Context Protocol Server options either switch off \"Expose all AI tools\" and choose only the tool sets that belong there, without OpenWrt Router, or switch on \"Read-only\". Do not combine Assist and OpenWrt Router in a conversation agent either. This notice goes away by itself when that is fixed or the LLM connector is switched off."
     },
     "openwrt_outdated": {
       "title": "OpenWrt {release} is available",

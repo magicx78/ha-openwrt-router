@@ -2,6 +2,7 @@
 
 import { DEFAULT_MINI_ITEMS, DEFAULT_SECTIONS, MINI_ITEMS, SECTIONS } from './cardModel';
 import { GLOW } from './mapModel';
+import { PANEL_TABS } from './panelView';
 
 interface Field { name: string; selector: Record<string, unknown>; default?: unknown }
 
@@ -22,6 +23,7 @@ const LABELS: Record<string, string> = {
   sections: 'Was soll die Karte zeigen?', items: 'Was soll die Karte zeigen?',
   show_animations: 'Bewegte Linien', show_stats: 'Zahlen unter der Karte', compact: 'Kleine Kästen',
   glow_intensity: 'Leuchten',
+  tab: 'Reiter (nur „Experte“)', height: 'Höhe in Pixeln',
   rows: 'Einträge je Liste', navigation_path: 'Beim Antippen öffnen',
 };
 const HELP: Record<string, string> = {
@@ -29,6 +31,7 @@ const HELP: Record<string, string> = {
   sections: 'Entfernen mit ✕, hinzufügen über das Feld, Reihenfolge durch Ziehen.',
   items: 'Entfernen mit ✕, hinzufügen über das Feld, Reihenfolge durch Ziehen.',
   glow_intensity: 'Wirkt nur im Aussehen „Neon“.',
+  height: 'Leer = so hoch wie der Bildschirm. Für Bilder der ganzen Seite einen großen Wert nehmen.',
   routers: 'Leer = alle Router. Die Suche findet immer Geräte im ganzen Netzwerk.',
 };
 const form = (schema: Field[]) => ({
@@ -52,6 +55,10 @@ export const mapForm = () => form([
   VIEW, { ...DESIGN, default: 'owl' }, TITLE, ROUTERS,
   toggle('show_stats', true), toggle('compact', false), toggle('show_animations', true),
   { ...choice('glow_intensity', GLOW), default: 'normal' },
+]);
+export const panelForm = () => form([
+  VIEW, { ...choice('tab', PANEL_TABS), default: undefined },
+  { name: 'height', selector: { number: { min: 300, max: 8000, mode: 'box', unit_of_measurement: 'px' } } },
 ]);
 export const miniForm = () => form([
   VIEW, ordered('items', MINI_ITEMS, DEFAULT_MINI_ITEMS), TITLE, DESIGN, ROUTERS,

@@ -1,6 +1,6 @@
 # Panel und Dashboard-Karten: Deutsch und Englisch
 
-Das Topologie-Panel und die drei Dashboard-Karten folgen der Sprache des Home-Assistant-Profils:
+Das Topologie-Panel und die vier Dashboard-Karten folgen der Sprache des Home-Assistant-Profils:
 Deutsch bei `de…`, sonst Englisch. Dazu gehören auch Datum, Uhrzeit und Zahlen (`5,0` oder `5.0`).
 
 - **Panel:** Ein Wechsel der Sprache im Profil wirkt sofort.

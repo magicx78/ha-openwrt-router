@@ -97,6 +97,7 @@
               "time_machine_clients": "Zeitreise: auch WLAN-Geräte aufzeichnen",
               "self_healing_enabled": "Selbstheilung: Störungen beobachten",
               "llm_connector_enabled": "KI-Assistenten dürfen Netzwerkdaten lesen",
+              "llm_actions_enabled": "KI-Assistenten dürfen auch Aktionen ausführen",
               "export_second_admin": "Router-Backup herunterladen: ein zweiter Admin muss zustimmen"
             },
             "data_description": {
@@ -106,6 +107,7 @@
               "time_machine_clients": "Hält zusätzlich fest, welches Gerät wann mit welchem Router verbunden war. Nur Administratoren sehen das. Empfehlung: aus, außer du suchst einen Fehler. Ausschalten löscht diese Aufzeichnung.",
               "self_healing_enabled": "Erkennt Störungen und zeigt, was hilft. An den Routern wird nichts geändert. Empfehlung: an.",
               "llm_connector_enabled": "Ein KI-Programm, das du selbst verbindest, kann Fragen zum Netzwerk beantworten, aber nichts ändern. Namen und Adressen deiner Geräte gehen dabei an dessen Anbieter. Empfehlung: aus, wenn du das nicht nutzt. [Text zum Verbinden]({prompturl})",
+              "llm_actions_enabled": "Über eine zweite Adresse kann das KI-Programm dann auch handeln: WLAN-Netze schalten, Geräte aufwecken, Sicherungen anlegen, Dienste und Router neu starten. Wirkt nur, solange die Option darüber an ist. Empfehlung: aus, wenn du das nicht brauchst.",
               "export_second_admin": "Wer eine Sicherung herunterladen will, kann das nicht mehr selbst freigeben. Ein anderer Administrator muss im Panel zustimmen. Empfehlung: aus, außer mehrere Personen verwalten dein Home Assistant."
             }
           }
@@ -1008,7 +1010,7 @@
     },
     "llm_connector_mcp_exposure": {
       "title": "LLM-Werkzeuge neben schaltenden Werkzeugen",
-      "description": "Ein Eintrag „Model Context Protocol Server“ stellt alle LLM-Schnittstellen bereit (oder die OpenWrt-Router-Schnittstelle neben einer anderen), ohne „Nur-Lese-Zugriff“. Ein Client an /api/mcp bekommt dann die nur lesenden OpenWrt-Router-Werkzeuge neben Werkzeugen, die Geräte schalten können, und Text aus dem Netz könnte das Modell lenken. Verbinde den Client stattdessen mit /api/mcp/openwrt_router (diese Adresse liefert nur diese Werkzeuge) und stelle in den Optionen des Model Context Protocol Server entweder „Alle KI-Tools verfügbar machen“ aus und wähle dort nur die passenden Tool-Sets ohne OpenWrt Router, oder schalte „Nur-Lese-Zugriff“ ein. Kombiniere Assist und OpenWrt Router auch nicht in einem Gesprächsagenten. Der Hinweis verschwindet von selbst, sobald das behoben oder der LLM-Konnektor ausgeschaltet ist."
+      "description": "Ein Eintrag „Model Context Protocol Server“ stellt alle LLM-Schnittstellen bereit (oder die OpenWrt-Router-Schnittstelle neben einer anderen), ohne „Nur-Lese-Zugriff“. Ein Client an /api/mcp bekommt dann die nur lesenden OpenWrt-Router-Werkzeuge neben Werkzeugen, die Geräte schalten können, und Text aus dem Netz könnte das Modell lenken. Verbinde den Client stattdessen mit /api/mcp/openwrt_router (diese Adresse liefert nur die lesenden Werkzeuge) und stelle in den Optionen des Model Context Protocol Server entweder „Alle KI-Tools verfügbar machen“ aus und wähle dort nur die passenden Tool-Sets ohne OpenWrt Router, oder schalte „Nur-Lese-Zugriff“ ein. Kombiniere Assist und OpenWrt Router auch nicht in einem Gesprächsagenten. Der Hinweis verschwindet von selbst, sobald das behoben oder der LLM-Konnektor ausgeschaltet ist."
     },
     "openwrt_outdated": {
       "title": "OpenWrt {release} ist verfügbar",

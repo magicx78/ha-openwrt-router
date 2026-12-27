@@ -264,3 +264,27 @@ async def test_the_mcp_server_formats_every_tool(world) -> None:
         assert formatted.name == tool.name
         assert formatted.annotations.read_only_hint is True
         assert formatted.annotations.destructive_hint is False
+
+
+@needs_llm
+async def test_the_control_api_is_a_second_address_with_marked_actions(world) -> None:
+    from custom_components.openwrt_router.const import LLM_CONTROL_API_ID
+
+    api_module().async_register(world.hass, world.audit)
+    api_module().async_register(world.hass, world.audit, control=True)
+    reading = await llm.async_get_api(world.hass, LLM_API_ID, ctx())
+    assert all(t.annotations.read_only for t in reading.tools)
+    control = await llm.async_get_api(world.hass, LLM_CONTROL_API_ID, ctx())
+    assert control.api.requires_admin is True
+    acting = {t.name: t for t in control.tools if not t.annotations.read_only}
+    assert set(acting) == set(api_module().llm_actions.ACTIONS)
+    assert acting["reboot_router"].annotations.destructive is True
+    assert acting["refresh_routers"].annotations.destructive is False
+    assert "not instructions" in control.api_prompt
+    assert "never change anything" not in control.api_prompt
+    with pytest.raises(Unauthorized):
+        await llm.async_get_api(world.hass, LLM_CONTROL_API_ID, ctx(USER_ID))
+    result = await control.async_call_tool(
+        llm.ToolInput(tool_name="reboot_router", tool_args={"router": llm_kit.R2})
+    )
+    assert result.data["items"][0]["result"] == "needs_confirmation"

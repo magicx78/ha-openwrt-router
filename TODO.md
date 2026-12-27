@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.66.0
+Stand: 2026-12-27 · Version: v1.67.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,7 +13,7 @@ Stand: 2026-12-27 · Version: v1.66.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (16)
+### Braucht den Nutzer (17)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -46,6 +46,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   `/api/mcp/openwrt_router`, eigener Admin): alle sieben Werkzeuge, keine MAC in den Antworten,
   Reparaturhinweis `llm_connector_mcp_exposure` bei offenem `/api/mcp`, Audit-Zähler je Stunde.
   (1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150))
+- [ ] **KI-Zugang mit Aktionen verbinden:** Option einschalten, `/api/mcp/openwrt_router_control` im KI-Programm
+  eintragen und sich in Home Assistant anmelden. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
@@ -58,7 +60,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (53)
+### Braucht die echte Anlage (54)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -67,6 +69,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   im Mittel 1,8 %, höchstens 8,4 %.
 - [ ] **1.66.0 im echten Home Assistant zu Ende prüfen:** KI-Link in den Optionen, für alle gespeicherte
   Router-Positionen, und ob nach einem Neustart kein zweites Backup mehr entsteht.
+- [ ] **Panel-Karte mit der Screenshot-App fotografieren:** Dashboard mit `custom:openwrt-panel-card` anlegen und jede
+  Ansicht einmal aufnehmen. Im Test-Home-Assistant geprüft (2026-12-27). (LLM-Konnektor, Bilder)
 - [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
@@ -815,6 +819,13 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 - [x] **Sicherheitsfunde zu einem einzelnen Client** sperren weiter an allen Routern. Entschieden am
   2026-12-27 für die vorsichtigere Variante, Begründung in `docs/self-healing.md` 12.3.
+
+### LLM-Konnektor: Aktionen und Bilder
+
+- [x] **Aktionen über eine zweite Adresse,** eigener Schalter, ab Werk aus (`tests/test_llm_actions.py`; am 2026-12-27 über
+  den echten MCP-Server eines Test-Home-Assistant mit simuliertem Router ausgeführt).
+- [x] **Panel als Dashboard-Karte** für Bildschirmfotos (`custom:openwrt-panel-card`).
+- [x] **Anmeldung nach einem Neustart** bei nur einem Router (im selben Test gefunden und behoben).
 
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
 

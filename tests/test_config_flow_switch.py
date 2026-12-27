@@ -738,9 +738,10 @@ async def test_fdb_toggle_saved() -> None:
 # (wired_presence_devices, wired_presence_away_minutes). Updated for the lock of
 # mesh and uplink switches (allow_link_off) and the link to the connecting text
 # (placeholder prompturl). Updated for the second admin of an export (box
-# export_second_admin).
+# export_second_admin) and for the actions of the LLM connector (box
+# llm_actions_enabled, written through together with llm_connector_enabled).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "e7ba64c8eb6b80856a3469c556e8723e41b2d276c224920c8961e107a9ea396a"
+    "8f48faf4c4cd670612c62de0659bdd38d74c7bd86c332d891e8c72b7e9addc84"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",
