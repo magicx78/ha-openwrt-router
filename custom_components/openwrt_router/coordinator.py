@@ -132,6 +132,7 @@ from .issues import (
     ISSUE_RAM_HIGH,
     async_clear_issue,
     async_raise_issue,
+    async_sync_ssh_fallback_issue,
     ram_high_issue_id,
 )
 from .log_parser import (
@@ -147,6 +148,7 @@ from .log_parser import (
     LogEvent,
     RollingCounter,
 )
+from .retry_gate import RetryGate
 
 if TYPE_CHECKING:
     from .fleet import FleetOutageTracker
@@ -704,10 +706,13 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         # One warning with traceback per streak of unexpected poll errors
         self._unexpected_error_logged = False
         self._throttled = False  # True when interval is doubled due to high CPU load
-        self._ssh_fallback_notified = False  # True after HA notification was fired
+        self._ssh_fallback_notified = False  # True while the repair issue is open
         self._client_first_seen: dict[str, datetime] = {}
-        self._prev_interface_bytes: dict[str, dict[str, int | None]] = {}
-        self._prev_poll_time: datetime | None = None
+        # Last valid sample per (interface, counter): monotonic time of the
+        # read, counter value, rate computed from it
+        self._iface_samples: dict[tuple[str, str], tuple[float, int, float | None]] = {}
+        # Pause before the services are probed again after a failed detection
+        self._services_retry = RetryGate()
         # Last valid WAN counter sample (monotonic time, rx, tx, interface)
         self._wan_sample: tuple[float, int, int, str] | None = None
         self._consecutive_auth_failures: int = 0
@@ -1088,6 +1093,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Error fetching device status: %s", err)
                 device_status = {}
+            interfaces_sampled_at = time.monotonic()
             # --- Traffic Analytics (Phase 5) ---
             # Copy of the raw counters (the reply itself is not kept) and the
             # time of the read, measured here and not in a listener (E4).
@@ -1288,45 +1294,11 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             data.topology_snapshots = list(self._topology_snapshots)
 
             # --- Bandwidth rate calculation (bytes/s) ---
-            # A rate needs two valid samples of the same interface. Without
-            # one (first sample, new interface, unknown counter, counter
-            # reset) the rate is None — unknown, not 0 B/s. A stale cache
-            # (interface fetch failed) keeps the previous baseline.
+            # A stale cache (interface fetch failed) keeps the last samples.
             if not data.vlans_stale:
-                poll_now = datetime.now(UTC)
-                elapsed = (
-                    (poll_now - self._prev_poll_time).total_seconds()
-                    if self._prev_poll_time is not None
-                    else 0.0
+                self._add_interface_rates(
+                    data.network_interfaces, interfaces_sampled_at
                 )
-                for iface in data.network_interfaces:
-                    prev = self._prev_interface_bytes.get(iface.get("interface", ""))
-                    for key, rate_key in (
-                        ("rx_bytes", "rx_rate"),
-                        ("tx_bytes", "tx_rate"),
-                    ):
-                        curr = iface.get(key)
-                        prev_val = prev.get(key) if prev else None
-                        if (
-                            elapsed > 0
-                            and isinstance(curr, int)
-                            and isinstance(prev_val, int)
-                            and curr >= prev_val
-                        ):
-                            iface[rate_key] = round((curr - prev_val) / elapsed, 2)
-                        else:
-                            iface[rate_key] = None
-                self._prev_poll_time = poll_now
-                # Rebuild from current interfaces only — removes stale entries
-                # for interfaces that no longer exist (tunnels, temporary VLANs)
-                self._prev_interface_bytes = {
-                    iface.get("interface", ""): {
-                        "rx_bytes": iface.get("rx_bytes"),
-                        "tx_bytes": iface.get("tx_bytes"),
-                    }
-                    for iface in data.network_interfaces
-                    if iface.get("interface")
-                }
 
             try:
                 data.active_connections = await self.api.get_active_connections()
@@ -1347,23 +1319,30 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             )
 
             # --- Service status (dnsmasq, firewall, etc.) ---
-            if self.data and self.data.features.get(FEATURE_HAS_SERVICES, False):
+            features = data.features or (self.data.features if self.data else {})
+            if data.services:
+                pass  # just read by the feature detection above
+            elif features.get(FEATURE_HAS_SERVICES, False):
                 try:
                     data.services = await self.api.get_services(names=DEFAULT_SERVICES)
                     data.service_instances = self.api.service_instances
                 except Exception as err:  # noqa: BLE001
                     _LOGGER.debug("Error fetching service status: %s", err)
                     data.services = self.data.services if self.data else []
-            elif not self._features_detected:
-                # First poll: try fetching services regardless (feature detection hasn't run yet)
+            elif self._services_retry.is_due(time.monotonic()):
+                # The detection got no services (router still starting, rights
+                # missing): ask again now and then instead of never.
                 try:
                     data.services = await self.api.get_services(names=DEFAULT_SERVICES)
                     data.service_instances = self.api.service_instances
                 except Exception as err:  # noqa: BLE001
-                    _LOGGER.debug(
-                        "Error fetching service status on first poll: %s", err
-                    )
+                    _LOGGER.debug("Services still not available: %s", err)
                     data.services = []
+                if data.services:
+                    self._services_retry.reset()
+                    data.features = {**features, FEATURE_HAS_SERVICES: True}
+                else:
+                    self._services_retry.failed(time.monotonic())
 
             # Carry forward features from the previous cycle.
             # Only applies when detection already ran in a prior cycle –
@@ -1460,36 +1439,8 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._record_events(data)
         self._check_memory_pressure(data, data.last_seen)
 
-        # SSH-Fallback-Erkennung: HA-Warnung + Poll auf 5 min reduzieren
-        if self.api.uses_ssh_fallback and not self._ssh_fallback_notified:
-            self._ssh_fallback_notified = True
-            from homeassistant.components.persistent_notification import async_create
-
-            async_create(
-                self.hass,
-                (
-                    f"**{self.name}** verwendet SSH-Fallback für einige Datenabrufe, "
-                    f"da ubus-Berechtigungen fehlen (z.B. `file/exec`, `file/stat`).\n\n"
-                    f"Das erhöht die Router-Last erheblich.\n\n"
-                    f"**Empfohlen:** Einstellungen → Geräte & Dienste → OpenWrt Router → "
-                    f"**Konfigurieren** — der Berechtigungs-Check kann die rpcd-ACL "
-                    f"automatisch auf den Router schreiben (ubus bzw. SSH-Fallback).\n\n"
-                    f"Alternativ manuell mit `scripts/ha-openwrt-router.json` aus dem "
-                    f"[Repository](https://github.com/magicx78/ha-openwrt-router):\n\n"
-                    f"```\nscp scripts/ha-openwrt-router.json root@{self.api._host}:"
-                    f"/usr/share/rpcd/acl.d/ha-openwrt-router.json\n"
-                    f"ssh root@{self.api._host} /etc/init.d/rpcd restart\n```\n\n"
-                    f"Poll-Intervall wurde auf 5 Minuten reduziert bis das Problem behoben ist."
-                ),
-                title=f"OpenWrt Router: SSH-Fallback aktiv ({self.api._host})",
-                notification_id=f"openwrt_ssh_fallback_{self.api._host}",
-            )
-            _LOGGER.warning(
-                "%s: SSH-Fallback aktiv — Poll auf %ds reduziert. "
-                "ACL auf Router aktualisieren um ubus vollständig zu nutzen.",
-                self.name,
-                SSH_FALLBACK_INTERVAL_SECONDS,
-            )
+        # SSH fallback: repair issue, polling reduced to 5 minutes meanwhile
+        self._sync_ssh_fallback_issue()
 
         # Adaptive polling: double interval when router is overloaded (load > 100%),
         # restore normal interval once load drops back below 80%. cpu_load is
@@ -1536,6 +1487,71 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     # ------------------------------------------------------------------
     # WAN throughput
     # ------------------------------------------------------------------
+
+    def _sync_ssh_fallback_issue(self) -> None:
+        """Open the fixable issue while polls need SSH, clear it afterwards."""
+        active = bool(self.api.uses_ssh_fallback)
+        if active == self._ssh_fallback_notified:
+            return
+        self._ssh_fallback_notified = active
+        if active:
+            _LOGGER.warning(
+                "%s: reading over SSH because rights on the router are missing; "
+                "polling reduced to every %ds",
+                self.name,
+                SSH_FALLBACK_INTERVAL_SECONDS,
+            )
+        if self._entry is not None:
+            async_sync_ssh_fallback_issue(
+                self.hass,
+                self._entry.entry_id,
+                self._entry.title,
+                active=active,
+                minutes=SSH_FALLBACK_INTERVAL_SECONDS // 60,
+            )
+
+    def _add_interface_rates(
+        self, interfaces: list[dict[str, Any]], now: float
+    ) -> None:
+        """Set ``rx_rate``/``tx_rate`` (bytes/s) of every interface in place.
+
+        Same rules as :meth:`_compute_wan_traffic`: divided by the measured
+        time between the two counter reads (``now`` = monotonic time of this
+        read). Without two valid samples (first one, new interface, counter
+        reset, too long a gap) the rate is None: unknown, not 0 B/s. A failed
+        counter read keeps the last sample, a refresh right after a poll the
+        last rate.
+        """
+        samples: dict[tuple[str, str], tuple[float, int, float | None]] = {}
+        for iface in interfaces:
+            name = iface.get("interface", "")
+            for key, rate_key in (("rx_bytes", "rx_rate"), ("tx_bytes", "tx_rate")):
+                curr = iface.get(key)
+                prev = self._iface_samples.get((name, key))
+                iface[rate_key] = None
+                if not name:
+                    continue
+                if not isinstance(curr, int):
+                    if prev is not None:
+                        samples[(name, key)] = prev
+                    continue
+                if prev is None or curr < prev[1]:
+                    samples[(name, key)] = (now, curr, None)
+                    continue
+                elapsed = now - prev[0]
+                if elapsed < _WAN_RATE_MIN_INTERVAL_S:
+                    samples[(name, key)] = prev
+                    iface[rate_key] = prev[2]
+                    continue
+                rate = (
+                    round((curr - prev[1]) / elapsed, 2)
+                    if elapsed <= _WAN_RATE_MAX_INTERVAL_S
+                    else None
+                )
+                samples[(name, key)] = (now, curr, rate)
+                iface[rate_key] = rate
+        # Only current interfaces: tunnels and temporary VLANs come and go.
+        self._iface_samples = samples
 
     def _compute_wan_traffic(
         self, wan_status: dict[str, Any], now: float
@@ -2247,6 +2263,8 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                 data.service_instances = self.api.service_instances
             except Exception:  # noqa: BLE001
                 features[FEATURE_HAS_SERVICES] = False
+            if not features[FEATURE_HAS_SERVICES]:
+                self._services_retry.failed(time.monotonic())
 
             data.features = features
             self._features_detected = True

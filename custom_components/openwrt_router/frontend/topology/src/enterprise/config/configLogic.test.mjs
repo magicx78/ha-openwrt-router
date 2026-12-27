@@ -407,6 +407,9 @@ test('restore wizard: blocked plans stop, confirmation gates the export, nothing
   const ok = parseRestorePlan({ backup_id: 'bkp_1', compatible: true, steps: [{ order: 1, action: 'archive_restore' }] });
   const bad = parseRestorePlan({ backup_id: 'bkp_1', compatible: false, findings: [{ code: 'board_mismatch', level: 'block' }] });
   let s = restoreInit('bkp_1');
+  assert.equal(s.loading, false); // nothing runs until the button is pressed
+  assert.equal(restoreCanProceed(s), false);
+  assert.equal(restoreReduce(s, { type: 'check' }).loading, true);
   assert.equal(s.step, 'compat');
   s = restoreReduce(s, { type: 'checked', plan: bad });
   assert.equal(restoreCanProceed(s), false);

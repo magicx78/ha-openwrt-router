@@ -288,6 +288,11 @@ NOTIFICATION_FAILURE_THRESHOLD = 3
 # NOTIFICATION_FAILURE_THRESHOLD failed polls or this many seconds of failure
 # (whichever comes first; polls can slow down to 120/300 s)
 PRESENCE_STALE_AFTER_S = 300
+# How long a WLAN client that no router lists any more stays "home" (option)
+OPTION_AWAY_DELAY = "away_delay"
+DEFAULT_AWAY_DELAY_S = 120
+AWAY_DELAY_MIN_S = 120
+AWAY_DELAY_MAX_S = 3600
 
 # Fired on outage start/end, payload see fleet.FleetOutageTracker
 EVENT_OUTAGE = f"{DOMAIN}_outage_event"
@@ -518,10 +523,8 @@ CLIENT_KEY_CONFIDENCE = "confidence"  # see CONFIDENCE_*
 CLIENT_KEY_SOURCE = "source"  # detection source, e.g. "iwinfo" | "fdb" | "dhcp"
 CLIENT_KEY_WEB_URL = "web_url"  # "http://<ip>" when an IP is known, else None
 CLIENT_KEY_LAST_SEEN = "last_seen"  # ISO timestamp of most recent observation
-CLIENT_KEY_VLAN_IDS = "vlan_ids"  # list[int] of VLAN memberships (may be empty)
 
 # Connection-type enum (how a device reaches the router)
-CONNECTION_TYPE_WIRED = "wired"
 CONNECTION_TYPE_WIRELESS = "wireless"
 CONNECTION_TYPE_ROUTER_UPLINK = "router_uplink"
 CONNECTION_TYPE_UNKNOWN = "unknown"
@@ -536,10 +539,6 @@ CONFIDENCE_LOW = "low"
 SOURCE_LLDP = "lldp"
 SOURCE_HOSTAPD = "hostapd"
 SOURCE_IWINFO = "iwinfo"
-SOURCE_DHCP = "dhcp"
-SOURCE_ARP = "arp"
-SOURCE_FDB = "fdb"
-SOURCE_OUI = "oui"
 
 # ---------------------------------------------------------------------------
 # LLDP (link-layer discovery) — preferred source for router-to-router wiring
@@ -553,8 +552,6 @@ SOURCE_OUI = "oui"
 # (OpenWrt 25.x) rejects the trailing form `show neighbors -f json` with
 # "unknown command from argument 3: -f". Verified on real hardware.
 LLDP_CLI_NEIGHBORS_CMD = "lldpcli -f json show neighbors"
-LLDP_CLI_CHECK_CMD = "command -v lldpcli"
-LLDP_INIT_ENABLED_CMD = "/etc/init.d/lldpd enabled"
 
 # lldp_status values (coordinator + capability)
 LLDP_STATUS_OK = "ok"  # lldpcli usable, >=0 neighbors returned
@@ -617,9 +614,6 @@ LLDP_KEY_MGMT_IP = "management_ip"
 LLDP_KEY_PORT_ID = "port_id"
 LLDP_KEY_PORT_DESCR = "port_descr"
 LLDP_KEY_CAPABILITIES = "capabilities"  # list[str] e.g. ["Router", "Bridge"]
-
-# Optional capability id (config-flow checklist). NOT in the required set.
-CAP_LLDP_NEIGHBORS = "lldp_neighbors"
 
 # WAN throughput / connectivity coordinator data keys (native OpenWrt)
 KEY_WAN_TRAFFIC = "wan_traffic"
@@ -966,6 +960,9 @@ DATA_SECURITY_CENTER = f"{DOMAIN}_security_center"
 # The receiver listens on all IPv4 addresses (routers send to HA's LAN IP);
 # only senders whose address is a router's management address are taken.
 SEC_SYSLOG_BIND_HOST = "0.0.0.0"
+# Routers entered by host name: their address for the list of log senders
+SEC_SYSLOG_RESOLVE_TIMEOUT_S = 5
+SEC_SYSLOG_RESOLVE_EVERY_S = 600
 # Records waiting for the center; more are dropped (``dropped_buffer``).
 SEC_SYSLOG_BUFFER_MAX = 4000
 # Buffered records that make the center drain before the next poll.
@@ -1284,4 +1281,7 @@ WEEKLY_STORE_KEY = f"{DOMAIN}.weekly_report"
 WEEKLY_STORE_VERSION = 1
 # Fired once per finished week: dates and figures, no name and no address
 EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
+# Fired when the internet use is "more than usual", at most once per day,
+# reason and direction: figures only, no name and no address
+EVENT_UNUSUAL_USAGE = f"{DOMAIN}_unusual_usage_event"
 # --- end weekly report ---

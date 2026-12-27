@@ -15,6 +15,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import full_router_kit as kit
+from options_kit import flat_schema, flat_texts
 import pytest
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntryState
 
@@ -359,7 +360,7 @@ class TestOption:
 
         base = Path(cf_module.__file__).parent
         options = json.loads((base / path).read_text(encoding="utf-8"))["options"]
-        init = options["step"]["init"]
+        init = flat_texts(options["step"]["init"])
         assert OPTION_DISCOVERY_SUGGEST in init["data"]
         assert OPTION_DISCOVERY_SUGGEST in init["data_description"]
 
@@ -384,6 +385,6 @@ class TestOptionDefault:
             mock_entry.return_value = entry
             result = await flow.async_step_init(user_input=None)
         [key] = [
-            k for k in result["data_schema"].schema if str(k) == OPTION_DISCOVERY_SUGGEST
+            k for k in flat_schema(result["data_schema"]) if str(k) == OPTION_DISCOVERY_SUGGEST
         ]
         assert key.default() is expected

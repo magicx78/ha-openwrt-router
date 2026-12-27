@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
+from options_kit import flat_schema, flat_texts
 import pytest
 from core_testkit import FakeEntry, MemoryStore, make_hass
 from homeassistant.config_entries import ConfigEntryState
@@ -134,7 +135,7 @@ class Flow:
 
 
 def keys(result: Any) -> dict[str, Any]:
-    return {str(k): k for k in result["data_schema"].schema}
+    return {str(k): k for k in flat_schema(result["data_schema"])}
 
 
 def default(result: Any, key: str) -> Any:
@@ -143,7 +144,7 @@ def default(result: Any, key: str) -> Any:
 
 
 def choices(result: Any, key: str) -> list[dict[str, str]]:
-    return list(result["data_schema"].schema[keys(result)[key]].config["options"])
+    return list(flat_schema(result["data_schema"])[keys(result)[key]].config["options"])
 
 
 def std_fleet(**gw_options: Any) -> tuple[Any, FakeEntry]:
@@ -441,7 +442,7 @@ def _load(name: str) -> dict[str, Any]:
 @pytest.mark.parametrize("name", FILES)
 def test_every_field_error_and_the_issue_have_a_text(name: str) -> None:
     data = _load(name)
-    init = data["options"]["step"]["init"]
+    init = flat_texts(data["options"]["step"]["init"])
     assert init["data"][OPTION_FOLLOW_MASTER_ENABLED]
     assert init["data_description"][OPTION_FOLLOW_MASTER_ENABLED]
     step = data["options"]["step"]["follow_master"]
@@ -481,6 +482,6 @@ def test_strings_and_the_english_translation_agree() -> None:
     )
     for part in ("data", "data_description"):
         assert (
-            strings["options"]["step"]["init"][part][OPTION_FOLLOW_MASTER_ENABLED]
-            == en["options"]["step"]["init"][part][OPTION_FOLLOW_MASTER_ENABLED]
+            flat_texts(strings["options"]["step"]["init"])[part][OPTION_FOLLOW_MASTER_ENABLED]
+            == flat_texts(en["options"]["step"]["init"])[part][OPTION_FOLLOW_MASTER_ENABLED]
         )

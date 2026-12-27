@@ -203,8 +203,8 @@ ensure_node() {
 				dir=$(new_build_dir "$key")
 				mkdir -p "$dir"
 				cp "$REPO/$FRONTEND_REL/package.json" "$REPO/$FRONTEND_REL/package-lock.json" "$dir/"
-				log "installiere Frontend-Abhängigkeiten nach $(basename "$dir") (npm ci --legacy-peer-deps)"
-				(cd "$dir" && npm ci --legacy-peer-deps --no-audit --no-fund --loglevel=error >&2) || {
+				log "installiere Frontend-Abhängigkeiten nach $(basename "$dir") (npm ci)"
+				(cd "$dir" && npm ci --no-audit --no-fund --loglevel=error >&2) || {
 					rm -rf "$dir"
 					exit 1
 				}

@@ -35,6 +35,7 @@ import errno
 import ipaddress
 import logging
 import math
+import socket
 import time
 from collections import deque
 from collections.abc import Callable, Mapping
@@ -45,6 +46,7 @@ from .const import (
     SEC_SYSLOG_BIND_HOST,
     SEC_SYSLOG_BUFFER_MAX,
     SEC_SYSLOG_DRAIN_AT,
+    SEC_SYSLOG_RESOLVE_TIMEOUT_S,
     SEC_SYSLOG_SENDER_BURST,
     SEC_SYSLOG_SENDER_RATE,
     SEC_SYSLOG_TOTAL_BURST,
@@ -115,6 +117,28 @@ def sender_address(value: Any) -> str | None:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     return str(ip)
+
+
+async def async_resolve_host(host: str) -> str | None:
+    """Address of a router entered by name, from the resolver of the host.
+
+    None when the name is unknown, slow, or has several addresses of one
+    family (which one sends is then open). IPv4 wins, the receiver is IPv4.
+    """
+    if not isinstance(host, str) or not 0 < len(host) <= 253:
+        return None
+    try:
+        async with asyncio.timeout(SEC_SYSLOG_RESOLVE_TIMEOUT_S):
+            infos = await asyncio.get_running_loop().getaddrinfo(
+                host, None, type=socket.SOCK_DGRAM
+            )
+    except (OSError, UnicodeError, TimeoutError):
+        return None
+    for family in (socket.AF_INET, socket.AF_INET6):
+        found = {sender_address(i[4][0]) for i in infos if i[0] == family} - {None}
+        if found:
+            return found.pop() if len(found) == 1 else None
+    return None
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)

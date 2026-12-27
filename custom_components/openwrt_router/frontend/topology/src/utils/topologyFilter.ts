@@ -32,3 +32,25 @@ export type ClientStatusFilter = 'online' | 'warning' | 'offline';
 export function matchesClientStatus(status: NodeStatus, filter: ClientStatusFilter): boolean {
   return filter === 'online' ? status !== 'offline' : status === filter;
 }
+
+/** True when a running search matches this card itself or one of the clients left on it. */
+export function cardMatchesSearch(query: string, texts: readonly (string | undefined)[], clientHits: number): boolean {
+  const q = query.trim().toLowerCase();
+  return q === '' || clientHits > 0 || texts.some(t => (t ?? '').toLowerCase().includes(q));
+}
+
+export interface EvidenceLike { ts: number; kind: string; event: unknown }
+export interface EvidenceGroup { kind: string; stored: boolean; count: number; first: number; last: number }
+
+/** Equal evidence of an incident as one row: number, first and last time; newest first. */
+export function groupEvidence(items: readonly EvidenceLike[]): EvidenceGroup[] {
+  const groups = new Map<string, EvidenceGroup>();
+  for (const e of items) {
+    const stored = Boolean(e.event);
+    const key = `${stored}:${e.kind}`;
+    const g = groups.get(key);
+    if (!g) groups.set(key, { kind: e.kind, stored, count: 1, first: e.ts, last: e.ts });
+    else { g.count += 1; g.first = Math.min(g.first, e.ts); g.last = Math.max(g.last, e.ts); }
+  }
+  return [...groups.values()].sort((a, b) => b.last - a.last);
+}

@@ -113,7 +113,7 @@ export const SCOPE_LABEL: Record<string, string> = {
 export const OFF_HINT =
   'Traffic Analytics ist aus. Das Modul ist standardmäßig ausgeschaltet und fragt dann keinen Router ab und liest '
   + 'keinen Verlauf. Einschalten je Router unter Einstellungen → Geräte & Dienste → OpenWrt Router → Router '
-  + '→ Konfigurieren → „Traffic-Analyse (traffic_enabled)“. Ausschalten entfernt die Traffic-Sensoren, der Verlauf bleibt.';
+  + '→ Konfigurieren → „Datenverkehr messen“. Ausschalten entfernt die Traffic-Sensoren, der Verlauf bleibt.';
 
 export const UNKNOWN_RULE = 'Was nicht gemessen wurde, steht als „—“ mit Grund da, nie als 0. Empfangen (rx) und Gesendet (tx) werden nie addiert.';
 
@@ -1367,4 +1367,11 @@ function sumNamed(rows: readonly RateRow[], which: 'down' | 'up'): number | null
   const vals = rows.map(r => (which === 'down' ? r.downBps : r.upBps));
   if (vals.some(v => v === null)) return null; // a missing part makes the sum unknown, not smaller
   return vals.reduce<number>((a, v) => a + (v as number), 0);
+}
+
+/** Counters of normal housekeeping (condensing, replacing, expiry): no data was lost. */
+const TIDY_DROPS: ReadonlySet<string> = new Set(['rolled_buckets', 'replaced_client_points', 'expired_points']);
+
+export function splitDrops<T extends { code: string }>(drops: readonly T[]): { lost: T[]; tidied: T[] } {
+  return { lost: drops.filter(d => !TIDY_DROPS.has(d.code)), tidied: drops.filter(d => TIDY_DROPS.has(d.code)) };
 }

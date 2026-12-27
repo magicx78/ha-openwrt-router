@@ -15,6 +15,7 @@
  *  - Careful wording: "Hinweis", "Indikator", "Hypothese"; never "Angriff".
  */
 
+import { routerName } from '../../utils/routerNames.ts';
 import type {
   Coverage,
   Detection,
@@ -934,9 +935,11 @@ export function formatRelativeTs(sec: number | null, nowMs: number): string {
   return diff >= 0 ? `vor ${text}` : `in ${text}`;
 }
 
-/** `rtr_0123456789ab…` -> `rtr_012345…`; routers have no name in this API. */
+/** The router's name, else its shortened id: `rtr_0123456789ab…` -> `rtr_012345…`. */
 export function shortId(id: string | null): string {
   if (!id) return '–';
+  const name = routerName(id);
+  if (name) return name;
   return id.length > 12 ? `${id.slice(0, 10)}…` : id;
 }
 
@@ -1037,4 +1040,32 @@ export function buildSettingsUpdate(current: Settings, draft: SettingsDraft): Up
     if (Number(port) !== current.syslogPort) update.syslog_port = Number(port);
   }
   return { update, error: null };
+}
+
+// ── Evidence ─────────────────────────────────────────────────────────────
+
+/** `key=value` indications of the detectors (security_rules.py) in German. */
+const EVIDENCE_LABEL: Record<string, string> = {
+  login_failures: 'Fehlgeschlagene Anmeldungen', connected_after: 'Danach verbunden', clients: 'Beteiligte Geräte',
+  saturated: 'Zähler voll (es können mehr sein)', ni_login_wave: 'Gleichzeitige Anmeldewelle im Netz',
+  attempts: 'Versuche', disconnect_lines: 'Trennungen im Log', reason_codes: 'Grund der Trennung',
+  pattern: 'Muster', tunnelling: 'Mögliche Tarnung in DNS-Anfragen', aps: 'Access Points', routers: 'Router', zone: 'Zone', from_zone: 'Von Zone', to_zone: 'Nach Zone',
+  blocked: 'Blockierte Pakete', baseline: 'Üblich', z: 'Abweichung vom Üblichen', distinct_ports: 'Verschiedene Ports',
+  drift_id: 'Kennung der Änderung', areas: 'Geänderte Bereiche', critical: 'Kritische Änderung', example: 'Beispiel',
+  queries: 'DNS-Anfragen', nxdomain: 'Anfragen ohne Treffer', distinct_domains: 'Verschiedene Domains',
+  odd_names: 'Auffällige Namen', scope: 'Betrifft', window_s: 'Zeitraum',
+};
+const EVIDENCE_VALUE: Record<string, string> = {
+  indicator: 'nur ein Anzeichen', hint: 'nur ein Hinweis', True: 'ja', False: 'nein', unavailable: 'nicht verfügbar', all_domains: 'viele Domains', one_domain: 'eine Domain', '?': 'unbekannt',
+};
+
+/** "login_failures=9" -> "Fehlgeschlagene Anmeldungen: 9"; anything else as is. */
+export function evidenceText(raw: string): string {
+  const m = /^([a-z_]+)=(.*)$/s.exec(raw);
+  const label = m && Object.prototype.hasOwnProperty.call(EVIDENCE_LABEL, m[1]) ? EVIDENCE_LABEL[m[1]] : null;
+  if (!m || !label) return raw;
+  const value = m[2];
+  if (m[1] === 'window_s' && /^\d+(\.\d+)?$/.test(value)) return `${label}: ${Math.round(Number(value) / 60)} min`;
+  if (m[1] === 'z' && /^-?\d+(\.\d+)?$/.test(value)) return `${label}: ${value.replace('.', ',')}-fache Streuung`;
+  return `${label}: ${Object.prototype.hasOwnProperty.call(EVIDENCE_VALUE, value) ? EVIDENCE_VALUE[value] : value}`;
 }

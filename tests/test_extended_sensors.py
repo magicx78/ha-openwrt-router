@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, PropertyMock, patch
 
+from options_kit import flat_schema
 import pytest
 
 from homeassistant.helpers import entity_registry as er
@@ -122,13 +123,14 @@ class TestOptionsFlow:
         ) as mock_entry:
             mock_entry.return_value = entry
             result = await flow.async_step_init(user_input=None)
-        keys = {str(k) for k in result["data_schema"].schema}
+        keys = {str(k) for k in flat_schema(result["data_schema"])}
         # LLM connector (plan 2026-12-07): one fleet switch, off by default,
         # offered only when Home Assistant has the LLM classes (>= 2026.11).
         from custom_components.openwrt_router.llm_setup import llm_capable
 
         llm_keys = {"llm_connector_enabled"} if llm_capable() else set()
         assert keys - llm_keys == {
+            "away_delay",
             CONF_EXTENDED_WIFI_SENSORS,
             CONF_TOPOLOGY_PORT_DEBUG,
             CONF_TOPOLOGY_PANEL_ALL_USERS,

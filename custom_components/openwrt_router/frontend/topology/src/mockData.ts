@@ -297,3 +297,9 @@ function mockSwitchPorts(): SwitchPort[] {
     };
   });
 }
+
+// One source for the number on the card and the list in the detail view.
+for (const [i, c] of MOCK_DATA.clients.entries()) c.vlanId ??= i % 4 === 3 ? 20 : 10;
+for (const ap of MOCK_DATA.accessPoints) {
+  ap.clientCount = MOCK_DATA.clients.filter(c => c.apId === ap.id).length;
+}

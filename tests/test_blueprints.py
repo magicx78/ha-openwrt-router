@@ -25,6 +25,7 @@ from custom_components.openwrt_router.const import (
     ERROR_TYPE_AUTH,
     EVENT_NEW_DEVICE,
     EVENT_OUTAGE,
+    EVENT_UNUSUAL_USAGE,
 )
 
 FOLDER = Path(__file__).parent.parent / "blueprints" / "automation"
@@ -251,3 +252,22 @@ async def test_recovery_follows_a_push_that_failed(
         hass.states.async_set(WAN, "on")
         await hass.async_block_till_done()
     assert [m["title"] for m in sent] == ["Internet wieder da"]
+
+
+async def test_unusual_usage(tmp_path: Path) -> None:
+    async with _run(tmp_path, "openwrt_unusual_usage_notify.yaml") as (hass, sent):
+        base = {"date": "2026-01-02", "down_bytes": 30_500_000_000, "up_bytes": 2e9}
+        for extra in (
+            {"reason": "day", "directions": ["down"]},
+            {"reason": "day", "directions": ["down", "up"]},
+            {"reason": "now", "directions": ["up"], "down_bytes": None},
+        ):
+            hass.bus.async_fire(EVENT_UNUSUAL_USAGE, {**base, **extra})
+        await hass.async_block_till_done()
+    end = "Welches Gerät das ist, zeigt das Panel „OpenWrt“ unter „Internet-Nutzung“."
+    assert [" ".join(m["message"].split()) for m in sent] == [
+        f"Heute wurde mehr als sonst heruntergeladen: 30.5 GB heruntergeladen. {end}",
+        "Heute wurde mehr als sonst heruntergeladen und hochgeladen: "
+        f"30.5 GB heruntergeladen, 2.0 GB hochgeladen. {end}",
+        f"Gerade wird mehr als sonst um diese Zeit hochgeladen. {end}",
+    ]

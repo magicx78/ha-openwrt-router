@@ -287,6 +287,9 @@ async def test_amounts_work_while_the_analysis_is_off(disks: FakeDisks) -> None:
         "directions": ["down"],
     }
     assert out["devices"]["state"] == "off" and out["devices"]["rows"] == []
+    short = uv.current_verdict(hass, dt_util.now())  # the event's short way
+    assert {k: short[k] for k in out["verdict"]} == out["verdict"]
+    assert short["today"]["down"] > short["limits"]["down"]
     assert out["now"]["cause"]["who"] == "unclear"
 
 

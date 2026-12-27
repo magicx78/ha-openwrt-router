@@ -23,6 +23,7 @@ from core_testkit import (
     FakeDisks,
     add_user,
     bus_events,
+    core_of,
     user_actor,
 )
 
@@ -246,3 +247,29 @@ async def test_guard_bypass_module_cannot_emit_as_the_core(disks, tmp_path):
         env.api.emit("configuration.backup_created", source="core")
     with pytest.raises(ValueError):
         env.api.emit(CoreEventType.BACKUP_CREATED.value, source="my_module")
+
+
+async def test_repeated_denials_are_counted_not_written(disks, tmp_path, monkeypatch):
+    """One caller in a loop must not push older entries out of the ring."""
+    env = await start_env(disks, tmp_path)
+    guard = core_of(env.hass).guard
+    verified = await _verified(env)
+    now = guard.now()
+    monkeypatch.setattr(guard, "_clock", lambda: now)
+
+    def denials() -> list:
+        return [e for e in _denied(env) if e["data"]["reason"] == "loop"]
+
+    ids = {guard._deny_audit(env.rid, "x", verified, "loop") for _ in range(50)}
+    assert len(ids) == len(denials()) == 5
+    assert guard.stats["denials_folded"] == 45
+    # another action, or a refusal of one approval, keeps its own entry
+    guard._deny_audit(env.rid, "y", verified, "loop")
+    guard._deny_audit(env.rid, "x", verified, "loop", approval_id="apr_1")
+    assert len(denials()) == 7
+    # after the window the next entry says how many were only counted
+    now += timedelta(minutes=11)
+    last = guard._deny_audit(env.rid, "x", verified, "loop")
+    entry = next(e for e in denials() if e["event_id"] == last)
+    assert entry["data"]["repeated"] == 45
+    await stop_env(env)

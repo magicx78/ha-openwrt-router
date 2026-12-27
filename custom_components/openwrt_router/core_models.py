@@ -197,11 +197,16 @@ CONFIG_CAPABILITY_NAMESPACE: Final = "config."
 # facts about the deployed rpcd ACL, which only the core knows; they are
 # listed in CORE_OWNED_MODULE_CAPABILITIES and refused for module detectors.
 # security. = Security Center, diag. = Network Diagnostics, rf. = WiFi RF,
-# log. = log sources shared by several modules.
-RESERVED_NAMESPACES: Final = ("security.", "diag.", "log.", "rf.")
+# traffic. = Traffic Analytics, log. = log sources shared by several modules.
+RESERVED_NAMESPACES: Final = ("security.", "diag.", "log.", "rf.", "traffic.")
 # Capability namespace of each known module (log. is shared, not owned).
 MODULE_CAPABILITY_NAMESPACES: Final[Mapping[str, str]] = MappingProxyType(
-    {"security_center": "security.", "net_diagnostics": "diag.", "wifi_rf": "rf."}
+    {
+        "security_center": "security.",
+        "net_diagnostics": "diag.",
+        "wifi_rf": "rf.",
+        "traffic_analytics": "traffic.",
+    }
 )
 # Event prefix of each known module. A known module may only register its
 # own prefix; nobody else may register below it. Event prefixes never use a
@@ -211,6 +216,7 @@ MODULE_EVENT_PREFIXES: Final[Mapping[str, str]] = MappingProxyType(
         "security_center": "security_center.",
         "net_diagnostics": "net_diagnostics.",
         "wifi_rf": "wifi_rf.",
+        "traffic_analytics": "traffic_analytics.",
         # Self-Healing (K1-4, C2-H): the engine's audit and bus events. The
         # manual presses write below ``self_healing_manual.`` (their own
         # module, K1-7), which this prefix does not cover.
@@ -2832,8 +2838,9 @@ def plan_retention(
        usable manual or pre_* version (``KeepReason.MANUAL``).
     4. Over the size limit: evict kept versions except protected and newest
        usable: unusable first, then the oldest; manual/pre_* versions only
-       after every other one; no newer version is skipped to keep an older
-       one within a group. Still over: ``over_limit``, nothing forced. Every
+       after every other one, and if that frees more than needed, the newest
+       of the others stay; no newer version is skipped to keep an older one
+       within a group. Still over: ``over_limit``, nothing forced. Every
        eviction is listed in ``limit_deleted`` (manual/pre_* also in
        ``limit_deleted_manual``).
 
@@ -2927,6 +2934,7 @@ def plan_retention(
     by_id = {r.backup_id: r for r in items}
     total = sum(by_id[v].size_bytes for v in reasons)
     limit_deleted: list[str] = []
+    evicted: dict[str, set[KeepReason]] = {}
     if limit is not None and total > limit:
         evictable = [
             r
@@ -2946,9 +2954,21 @@ def plan_retention(
         for record in evictable:
             if total <= limit:
                 break
-            del reasons[record.backup_id]
+            evicted[record.backup_id] = reasons.pop(record.backup_id)
             limit_deleted.append(record.backup_id)
             total -= record.size_bytes
+        # A large manual version went last: give the newest of the others
+        # back while they fit, in order, so no newer one is skipped.
+        for record in reversed(evictable):
+            if not record.usable or record.backup_id not in limit_deleted:
+                continue
+            if record.reason in GFS_KEEP_REASONS and policy.uses_gfs:
+                continue
+            if total + record.size_bytes > limit:
+                break
+            reasons[record.backup_id] = evicted[record.backup_id]
+            limit_deleted.remove(record.backup_id)
+            total += record.size_bytes
     over_limit = limit is not None and total > limit
     limit_manual = [
         v

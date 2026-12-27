@@ -41,12 +41,16 @@ Schritt.
 Nichts, bis du „Rechte einrichten“ wählst. Bis dahin gibt es nur die Prüfung ohne Passwort, die
 Anmeldung und lesende Abfragen.
 
-Die Wahl gilt auch danach. Sie steht als Option **„Rechte-Datei auf dem Router aktuell halten“**
+Die Wahl gilt auch danach. Sie steht als Option **„Zugriffsrechte auf dem Router aktuell halten“**
 (`acl_auto_deploy`) in den Optionen des Routers und wirkt ab dem nächsten Laden des Eintrags:
 
 - **An** (Standard, auch für alle schon eingerichteten Router): Beim Start wird die Datei geprüft
   und bei Bedarf erneuert.
 - **Aus:** Die Datei wird nur gelesen. Neue Funktionen, die mehr Rechte brauchen, können dann fehlen.
+
+Fehlen die Rechte später (zum Beispiel nach einem Firmware-Update), liest die Integration ersatzweise
+über SSH und zeigt unter „Einstellungen → Reparaturen“ den Hinweis „… wird über SSH abgefragt“. Der Knopf dort
+schreibt die Rechte-Datei neu und lädt den Router-Eintrag neu, erst nach deiner Bestätigung.
 
 Ein im Enterprise Core freigegebenes, gestuftes Rechte-Paket wird nie überschrieben.
 

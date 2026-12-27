@@ -109,3 +109,21 @@ test('P3-12: the last time label of the CPU chart ends at its tick (was cut off:
   assert.equal(M.timeLabelCount(30, 600), 6);
   assert.equal(M.timeLabelCount(0, 260), 1);
 });
+
+test('a running search dims the cards without a hit', () => {
+  assert.equal(M.cardMatchesSearch('', ['Flur'], 0), true);
+  assert.equal(M.cardMatchesSearch(' flur ', ['AP Flur', '192.0.2.2'], 0), true);
+  assert.equal(M.cardMatchesSearch('handy', ['AP Flur', undefined], 1), true);
+  assert.equal(M.cardMatchesSearch('handy', ['AP Flur', undefined], 0), false);
+});
+
+test('equal evidence is one row with its number and time span', () => {
+  const rows = M.groupEvidence([
+    { ts: 10, kind: 'cpu', event: null }, { ts: 30, kind: 'cpu', event: null },
+    { ts: 20, kind: 'wan', event: { id: 'e1' } }, { ts: 20, kind: 'cpu', event: null },
+  ]);
+  assert.deepEqual(rows, [
+    { kind: 'cpu', stored: false, count: 3, first: 10, last: 30 },
+    { kind: 'wan', stored: true, count: 1, first: 20, last: 20 },
+  ]);
+});

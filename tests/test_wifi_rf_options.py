@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock, PropertyMock, patch
 
+from options_kit import flat_schema, flat_texts
 import pytest
 import voluptuous as vol
 
@@ -47,14 +48,14 @@ async def _form(options: dict) -> dict:
 
 def _defaults(result: dict) -> dict:
     out = {}
-    for key in result["data_schema"].schema:
+    for key in flat_schema(result["data_schema"]):
         default = key.default
         out[str(key)] = default() if callable(default) else default
     return out
 
 
 def _validator(result: dict, name: str):
-    for key, value in result["data_schema"].schema.items():
+    for key, value in flat_schema(result["data_schema"]).items():
         if str(key) == name:
             return value
     raise AssertionError(name)
@@ -137,7 +138,7 @@ async def test_submitted_values_are_saved_without_a_reload():
 )
 def test_option_translations_exist(name):
     data = json.loads((ROOT / name).read_text(encoding="utf-8"))
-    init = data["options"]["step"]["init"]
+    init = flat_texts(data["options"]["step"]["init"])
     for key in RF_KEYS:
         assert init["data"][key], (name, key)
         assert init["data_description"][key], (name, key)
@@ -146,8 +147,8 @@ def test_option_translations_exist(name):
 def test_strings_and_english_translation_match():
     strings = json.loads((ROOT / "strings.json").read_text(encoding="utf-8"))
     en = json.loads((ROOT / "translations/en.json").read_text(encoding="utf-8"))
-    a = strings["options"]["step"]["init"]
-    b = en["options"]["step"]["init"]
+    a = flat_texts(strings["options"]["step"]["init"])
+    b = flat_texts(en["options"]["step"]["init"])
     for part in ("data", "data_description"):
         for key in RF_KEYS:
             assert a[part][key] == b[part][key]

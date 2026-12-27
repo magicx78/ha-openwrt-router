@@ -633,7 +633,7 @@
   box-shadow: 0 4px 24px rgba(var(--rgb-shade), 0.45);
 }
 .node-card.dimmed {
-  opacity: 0.18;
+  opacity: 0.35;
   pointer-events: none;
 }
 .node-card.selected {
@@ -1228,7 +1228,7 @@
   from { opacity: 0; transform: scale(0.93) translateY(6px); }
   to   { opacity: 1; transform: scale(1)    translateY(0);   }
 }
-.node-card { animation: node-enter 0.18s ease-out both; }
+.node-card { animation: node-enter 0.18s ease-out backwards; /* "both" would hold opacity 1 over .dimmed */ }
 
 /* ── Hover lift effect ───────────────────────────────────────────────────── */
 .node-card:hover:not(.dimmed) {
@@ -1281,7 +1281,7 @@
 /* ── Focus mode — deeper dim for non-path nodes ──────────────────────────── */
 /* Applied when any node is hovered; non-highlighted nodes dim strongly */
 .topo-scroll.has-focus .node-card.dimmed {
-  opacity: 0.10;
+  opacity: 0.35;
   filter: grayscale(0.4);
 }
 .topo-scroll.has-focus .edge-dimmed path {

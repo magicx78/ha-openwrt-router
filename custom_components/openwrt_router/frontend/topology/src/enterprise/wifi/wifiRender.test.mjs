@@ -152,7 +152,7 @@ test('numbers are German; unknown is "—" with its reason, never 0 and never gr
 
 test('off explains how to switch RF on; not_ready says "nicht bereit" with the reason, no score', () => {
   const off = html(h(M.WifiOverview, { overview: M.parseOverview(S.overviewOff()) }));
-  assert.match(off, /wifi_rf_enabled/);
+  assert.match(off, /WLAN-Funkanalyse/);
   assert.match(off, /Integrationsoptionen/);
   assert.doesNotMatch(off, /wifi-tone-ok/);
   const nr = html(h(M.WifiOverview, { overview: M.parseOverview(S.overviewNotReady()) }));

@@ -24,7 +24,7 @@ import logging
 import math
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import voluptuous as vol
@@ -38,6 +38,7 @@ from .client_analysis import (
     DEFAULT_CLASSES,
     DEFAULT_WEIGHTS,
     PARTS,
+    SLEEP_AUTO,
     IncidentRef,
     ScoreResult,
     ScoreSettings,
@@ -103,6 +104,8 @@ _DATA_KEY = f"{DOMAIN}_client_stability"
 _FLUSH_KEY = f"{DOMAIN}_client_stability_flush"
 
 _HOUR = 3600
+# Time one poll may spend on the hourly table values of the clients
+WARM_BUDGET_S = 0.02
 _DAY = 86400
 # Root incidents whose routers' disconnects are infrastructure (plan 5):
 # every NI root except a WAN outage (Wi-Fi clients stay associated).
@@ -532,6 +535,11 @@ class ClientStability:
         self.entity_states: dict[str, ClientEntityState] = {}
         # MAC -> (hour index, active patterns) of the part W cache
         self._patterns: dict[str, tuple[int, int]] = {}
+        # Clients the last 24 h window detected as sleeping (hysteresis)
+        self._asleep: set[str] = set()
+        # Clients whose hourly values are not computed yet (_warm_week_values)
+        self._warm_hour: int | None = None
+        self._warm_todo: list[str] = []
         # MAC -> SSID of the last client list it was in (stored since 1.43)
         self._ssid: dict[str, str] = {}
         # MAC -> 7-day values of the table, cached per hour (1.43)
@@ -742,6 +750,7 @@ class ClientStability:
         if self._memory_from is None:
             self._memory_from = now
         self._remember_ssids(facts)
+        self._warm_week_values(now)
         self.schedule_save()
         if (
             self._last_publish is None
@@ -749,6 +758,23 @@ class ClientStability:
             or now < self._last_publish
         ):
             self._publish(now)
+
+    def _warm_week_values(self, now: float) -> None:
+        """Compute this hour's cached table values a few clients at a time.
+
+        Otherwise the first table request of every hour computes all clients
+        at once in the event loop (up to 1.4 s with 1000 clients).
+        """
+        hour = int(now // _HOUR)
+        if self._warm_hour != hour:
+            # Not in the first hour: values of the first polls would stay
+            # cached until the next hour.
+            if self._warm_hour is not None:
+                self._warm_todo = list(self.history.macs())
+            self._warm_hour = hour
+        until = time.perf_counter() + WARM_BUDGET_S
+        while self._warm_todo and time.perf_counter() < until:
+            self.week_values(self._warm_todo.pop(), now)
 
     def on_clock_shift(self, delta: float) -> None:
         """The engine clock jumped back by ``delta``."""
@@ -883,7 +909,14 @@ class ClientStability:
         )
         if stats is None:
             return None
-        return stats, score_window(stats, self.score_settings(live.mac))
+        result = score_window(stats, self.score_settings(live.mac))
+        if hours == 24 and end is None:
+            # the current window decides; the others follow its hysteresis
+            if result.sleep == SLEEP_AUTO:
+                self._asleep.add(live.mac)
+            else:
+                self._asleep.discard(live.mac)
+        return stats, result
 
     def window_trailing_hour(
         self, mac: str, now: float
@@ -947,10 +980,13 @@ class ClientStability:
 
     def score_settings(self, mac: str) -> ScoreSettings:
         """Weights, classes and the ``sleepy`` option of one client."""
-        return make_settings(
-            self.settings["weights"],
-            self.settings["classes"],
-            mac in self.settings["sleepy_macs"],
+        return replace(
+            make_settings(
+                self.settings["weights"],
+                self.settings["classes"],
+                mac in self.settings["sleepy_macs"],
+            ),
+            was_asleep=mac in self._asleep,
         )
 
     @callback

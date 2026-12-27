@@ -110,7 +110,7 @@ Jede Erkennung hat eine Verfügbarkeit, die das Panel unter **Erkennungen** zeig
 |---|---|---|
 | `fw_blocked` | ungewöhnlich viele blockierte Verbindungen (gegen eine gelernte Grundlinie) | Der Router muss Verwerfen/Ablehnen loggen ([Abschnitt 6](#6-remote-logging-am-router-einschalten-macht-der-nutzer-selbst)). |
 | `fw_port_scan_hint` | Hinweis auf eine Port-Abfrage | Nur ein Indikator. |
-| `fw_mgmt_access` | wiederholt blockierte Zugriffe aus beobachteten Zonen (`guest`, `iot`) auf Verwaltungs-Ports | Prüft Zielports (22, 23, 80, 443, 8080, 8443); Verwaltungsadressen werden vom Center nicht übergeben. |
+| `fw_mgmt_access` | wiederholt blockierte Zugriffe aus beobachteten Zonen (`guest`, `iot`) auf Verwaltungs-Ports | Prüft Zielports (22, 23, 80, 443, 8080, 8443) und zählt nur Zugriffe auf den Router selbst oder auf eine bekannte Verwaltungsadresse der Router. |
 | `fw_inter_vlan` | wiederholt blockierte Verbindungen zwischen Netzsegmenten | fw4-Zeilen nennen die Zielzone nicht, nur die ausgehende Schnittstelle (`OUT=`). Die Zielzone wird in dieser Reihenfolge bestimmt (siehe unten). Ist sie nicht zu bestimmen, ist die Zeile „nicht zuzuordnen“; die Erkennung meldet dann die Einschränkung `dest_zone_unknown`, statt zu raten. |
 
 **Zielzone von `fw_inter_vlan` (1.46.2).** Erste Stufe, die etwas weiß, gewinnt:
@@ -257,7 +257,7 @@ Ein lokaler UDP-Listener, eine Zeile je Datagramm. Er sendet nichts und ruft kei
 |---|---|
 | Wann er bindet | **nur**, wenn das Center an ist **und** `log_path` = `syslog`. Sonst gibt es keinen Socket. |
 | Adresse und Port | `0.0.0.0` (alle IPv4-Adressen), UDP-Port 5514 (einstellbar 1024 bis 65535). Kein IPv6. |
-| Absenderliste | Nur Absender, deren Adresse die Verwaltungsadresse eines Routers aus der Router-Registry ist (IP-Literale, **keine DNS-Auflösung**). Ist eine Adresse zwei Routern zugeordnet, gilt sie für keinen. Alles andere wird verworfen und gezählt. Die Router-Zuordnung kommt von der Liste, nie vom HOST-Feld der Zeile. |
+| Absenderliste | Nur Absender, deren Adresse die Verwaltungsadresse eines Routers aus der Router-Registry ist. Ist ein Router mit Hostnamen eingetragen, löst Home Assistant den Namen alle 10 Minuten auf (höchstens 5 s je Name). Ist eine Adresse zwei Routern zugeordnet, gilt sie für keinen. Alles andere wird verworfen und gezählt. Die Router-Zuordnung kommt von der Liste, nie vom HOST-Feld der Zeile. |
 | Zeilenlänge | höchstens 2048 Byte; länger wird abgeschnitten und gezählt. |
 | Raten | Token-Bucket je Absender (50 Zeilen/s, Spitze 500) und gesamt (200 Zeilen/s, Spitze 2000); mehr wird verworfen und gezählt. Verliert ein Router Zeilen an eine Rate oder den vollen Puffer, gelten seine Firewall- und DNS-Erkennungen 5 Minuten nach der letzten verworfenen Zeile als **eingeschränkt** (`rate_limited`); der Sicherheitswert bekommt dieselbe Einschränkung, und die Abdeckung sinkt, solange die übrigen Quellen des Faktors liefern (Regel in [Abschnitt 8](#8-flotten-sensoren)). |
 | Puffer | höchstens 4000 Zeilen; ein voller Puffer verwirft die neuesten und zählt. Ab 500 gepufferten Zeilen wird vor dem nächsten Poll ausgewertet. |
@@ -575,9 +575,9 @@ ausdrücklicher Einzelfreigabe eines Administrators, wie beim Configuration Mana
 
 - **Syslog-Empfänger:** bindet auf `0.0.0.0` (nur IPv4), und nur, wenn das Center an ist und der
   Log-Weg `syslog` gewählt ist. Er ist im ganzen LAN erreichbar.
-- **Absenderliste:** kommt aus der Router-Registry. **Router, die mit einem Hostnamen statt
-  einer IP eingetragen sind, kommen nicht auf die Liste** (es gibt keinen DNS-Lookup); ihre
-  Firewall- und DNS-Quellen melden `sender_not_allowed`.
+- **Absenderliste:** kommt aus der Router-Registry. Ein Router mit Hostnamen steht erst nach der
+  ersten erfolgreichen Auflösung auf der Liste; bis dahin melden seine Firewall- und DNS-Quellen
+  `sender_not_allowed`.
 - **Logzeit = Empfangszeit.** Der Zeitzonen-Versatz des Routers wird nicht gelernt.
 - **UDP-Absender sind fälschbar;** die Liste authentifiziert keinen Router.
 - **Logformate unbestätigt an echten Geräten:** die dnsmasq-Abfragezeile, der Kopf der

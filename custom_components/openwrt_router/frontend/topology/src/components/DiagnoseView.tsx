@@ -40,6 +40,7 @@ import { countLabel } from '../utils/format';
 import { IntelSettingsView } from './IntelSettingsView';
 import { StabilityView } from './StabilityView';
 import { TermLabel } from '../glossary/Glossary';
+import { groupEvidence } from '../utils/topologyFilter';
 
 type SubTab = 'overview' | 'incidents' | 'timeline' | 'wifi' | 'stability' | 'infra' | 'settings';
 
@@ -401,12 +402,15 @@ function IncidentDetailView({
           <div className="settings-card">
             <div className="settings-card__heading">Belege ({inc.evidence_count})</div>
             <div className="diag-list">
-              {(inc.evidence ?? []).slice().reverse().map((e, i) => (
-                <div key={`${e.id ?? 'm'}-${i}`} className="diag-ev">
-                  <span className="diag-ev__time">{formatTs(e.ts)}</span>
+              {groupEvidence(inc.evidence ?? []).map(e => (
+                <div key={`${e.stored}-${e.kind}`} className="diag-ev">
+                  <span className="diag-ev__time">{formatTs(e.last)}</span>
                   <span className="diag-ev__body">
                     <span className="diag-ev__kind">{kindLabel(e.kind)}</span>
-                    <span className="diag-ev__sub">{e.event ? 'gespeichertes Ereignis' : 'Messwert'}</span>
+                    <span className="diag-ev__sub">
+                      {e.stored ? 'gespeichertes Ereignis' : 'Messwert'}
+                      {e.count > 1 && ` · ${e.count}-mal, zuerst ${formatTs(e.first)}`}
+                    </span>
                   </span>
                 </div>
               ))}

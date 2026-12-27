@@ -591,3 +591,22 @@ test('a detection that lacks a source on some routers does not claim "no data ye
     ['Grund: noch keine Daten empfangen', 'Fehlende Quelle: Firewall-Log (Syslog)']);
   assert.deepEqual(detectionGapLines({ ...d, availability: 'available' }), []);
 });
+
+test('evidence of the detectors reads as German text, unknown text stays', async () => {
+  const { evidenceText } = await import('./securityLogic.ts');
+  assert.equal(evidenceText('login_failures=9'), 'Fehlgeschlagene Anmeldungen: 9');
+  assert.equal(evidenceText('connected_after=False'), 'Danach verbunden: nein');
+  assert.equal(evidenceText('window_s=600'), 'Zeitraum: 10 min');
+  assert.equal(evidenceText('zone=guest'), 'Zone: guest');
+  assert.equal(evidenceText('etwas anderes'), 'etwas anderes');
+  assert.equal(evidenceText('constructor=1'), 'constructor=1');
+});
+
+test('every evidence key of the rules has a German label', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { evidenceText } = await import('./securityLogic.ts');
+  const source = readFileSync(new URL('../../../../../security_rules.py', import.meta.url), 'utf8');
+  const keys = [...source.matchAll(/f?"([a-z_]+)=\{?/g)].map(m => m[1]);
+  assert.ok(keys.length > 15);
+  for (const key of new Set(keys)) assert.notEqual(evidenceText(`${key}=1`), `${key}=1`, key);
+});

@@ -732,9 +732,10 @@ async def test_fdb_toggle_saved() -> None:
 # discovery P3): the box discovery_suggest in init. Updated for the LLM
 # connector (plan 2026-12-07): the box llm_connector_enabled in init.
 # Updated for the hint on new OpenWrt releases (box release_check_enabled) and
-# the setup guide (box acl_auto_deploy).
+# the setup guide (box acl_auto_deploy). Updated for the sections of the form and
+# the field away_delay.
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "ee6d0a988a91052fbabafd08931528b4983eef73dea463bbc791ebbe895bc1e2"
+    "236d90438401458004e7c8e50d54f90dc47b263d951532a2600818983e4e21a0"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

@@ -178,18 +178,34 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_add_new_wifi_switches))
 
     # --- Service switches (one per detected service) ---
-    if coordinator.data:
-        detected_names = {s["name"] for s in coordinator.data.services}
-        for svc_name in DEFAULT_SERVICES:
-            if svc_name in detected_names:
-                entities.append(
-                    OpenWrtServiceSwitch(
-                        coordinator=coordinator,
-                        api=api,
-                        entry=entry,
-                        service_name=svc_name,
-                    )
-                )
+    service_names: set[str] = set()
+
+    @callback
+    def _new_service_switches() -> list[OpenWrtServiceSwitch]:
+        """Services seen for the first time, also in a later poll."""
+        if not coordinator.data:
+            return []
+        detected = {s["name"] for s in coordinator.data.services}
+        new = [
+            name
+            for name in DEFAULT_SERVICES
+            if name in detected and name not in service_names
+        ]
+        service_names.update(new)
+        return [
+            OpenWrtServiceSwitch(
+                coordinator=coordinator, api=api, entry=entry, service_name=name
+            )
+            for name in new
+        ]
+
+    @callback
+    def _add_new_service_switches() -> None:
+        if new := _new_service_switches():
+            async_add_entities(new)
+
+    entities.extend(_new_service_switches())
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_service_switches))
 
     async_add_entities(entities)
     _LOGGER.debug("Added %d OpenWrt switch entities", len(entities))

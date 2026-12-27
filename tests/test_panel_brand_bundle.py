@@ -125,6 +125,10 @@ BUNDLE_VERSIONS = {
     "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
     # port openings: card in "Einfach", tab "Portfreigaben"
     "1fa6b67636c00b51800d9b7efb1d2dca8ae33e9af8f2d2d8e0086820ccc92909": "20261227-openings-1",
+    # hints name the new labels of the router options
+    "938b726c52ec58f5d62beeb6e048679094026d3cec91cb53a03ae22f8119c82a": "20261227-options2",
+    # router names instead of ids, readable evidence, alerts for access points, fit view
+    "1ef67c73aca44ad907134fe0aab471593265f66ad6eb11ea41b36073a8592027": "20261227-names1",
 }
 
 CDN_HOSTS = (

@@ -43,7 +43,9 @@ Die Integration ist (noch) nicht im HACS Default Store — Installation als Cust
 3. HACS → „OpenWrt Router" suchen → **Download**
 4. Home Assistant neu starten
 
-Updates erscheinen danach automatisch in HACS, sobald ein neues Release getaggt ist.
+Updates erscheinen danach in HACS, sobald ein neues Release getaggt ist. Das kann dauern, weil HACS in
+eigenen Abständen prüft. Sofort geht es in HACS beim Eintrag „OpenWrt Router“ über ⋮ →
+**Informationen aktualisieren**.
 
 ## Manuelle Installation
 

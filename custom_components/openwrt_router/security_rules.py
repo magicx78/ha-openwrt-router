@@ -1420,7 +1420,8 @@ class FirewallMgmtAccessDetector(_LogDetector):
     """Repeated blocked attempts from watched zones on management targets.
 
     ``watch_zones`` (default ``guest``, ``iot``) and the management
-    definition (``mgmt_addrs``, ``mgmt_ports``) are parameters.
+    definition are parameters: a port of ``mgmt_ports`` on the router that
+    logged it, or on an address of ``mgmt_addrs`` (the other routers).
     """
 
     id = "fw_mgmt_access"
@@ -1452,8 +1453,11 @@ class FirewallMgmtAccessDetector(_LogDetector):
         dst = _text(_field(record, "dst"))
         port = _port_of(_field(record, "dpt"))
         direction = _text(_field(record, "dir"), 16).lower()
-        to_router = direction in ("in", "input") and port in self.mgmt_ports
-        if not (dst in self.mgmt_addrs or to_router):
+        # A blocked DNS or ping to the router's address is no access to its
+        # management, so an address alone does not count.
+        if port not in self.mgmt_ports:
+            return
+        if direction not in ("in", "input") and dst not in self.mgmt_addrs:
             return
         src = _text(_field(record, "src"))
         self._slot((router, zone, src)).count.add(ts)  # type: ignore[union-attr]

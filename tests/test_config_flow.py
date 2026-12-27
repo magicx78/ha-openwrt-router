@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from options_kit import flat_schema
 import pytest
 
 from custom_components.openwrt_router.api import (
@@ -399,8 +400,9 @@ class TestNoSwitchOrFritzboxSteps:
             result = await options_flow.async_step_init(user_input=None)
 
         assert result["type"] == "form"
-        keys = {str(k) for k in result["data_schema"].schema}
+        keys = {str(k) for k in flat_schema(result["data_schema"])}
         assert keys == {
+            "away_delay",
             "extended_wifi_sensors",
             "topology_port_debug",
             "topology_panel_all_users",

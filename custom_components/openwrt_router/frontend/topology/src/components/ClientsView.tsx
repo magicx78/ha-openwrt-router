@@ -42,6 +42,7 @@ export function ClientsView({ data, onSelectClient }: Props) {
   const [search,     setSearch]     = useState('');
   const [bandFilter, setBandFilter] = useState<BandFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [vlanFilter, setVlanFilter] = useState<number | null>(null);
 
   // Build AP name lookup
   const apNames = useMemo<Map<string, string>>(() => {
@@ -61,6 +62,7 @@ export function ClientsView({ data, onSelectClient }: Props) {
         if (bandFilter === '6'   && !band.includes('6'))  return false;
       }
       if (statusFilter !== 'all' && !matchesClientStatus(c.status, statusFilter)) return false;
+      if (vlanFilter !== null && c.vlanId !== vlanFilter) return false;
       if (q) {
         return (
           c.name.toLowerCase().includes(q) ||
@@ -72,7 +74,7 @@ export function ClientsView({ data, onSelectClient }: Props) {
       }
       return true;
     });
-  }, [data.clients, bandFilter, statusFilter, search]);
+  }, [data.clients, bandFilter, statusFilter, vlanFilter, search]);
 
   const bands = useMemo(() => {
     const set = new Set<string>();
@@ -84,6 +86,13 @@ export function ClientsView({ data, onSelectClient }: Props) {
     });
     return set;
   }, [data.clients]);
+
+  // Offered with two or more VLANs; a chosen one stays selectable when it empties.
+  const vlans = useMemo(() => {
+    const set = new Set<number>(vlanFilter === null ? [] : [vlanFilter]);
+    data.clients.forEach(c => { if (c.vlanId != null) set.add(c.vlanId); });
+    return [...set].sort((a, b) => a - b);
+  }, [data.clients, vlanFilter]);
 
   return (
     <div className="topo-view">
@@ -127,6 +136,13 @@ export function ClientsView({ data, onSelectClient }: Props) {
             {STATUS_FILTER_LABEL[s]}
           </button>
         ))}
+        {(vlans.length > 1 || vlanFilter !== null) && (
+          <select className="status-bar__select" aria-label="VLAN" value={vlanFilter ?? ''}
+            onChange={e => setVlanFilter(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">Alle VLANs</option>
+            {vlans.map(v => <option key={v} value={v}>VLAN {v}</option>)}
+          </select>
+        )}
       </div>
 
       <TermList label="Begriffe:" ids={['dbm', 'band', 'access-point', 'ip', 'mac']} />

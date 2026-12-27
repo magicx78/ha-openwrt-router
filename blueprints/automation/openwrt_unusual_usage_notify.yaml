@@ -1,0 +1,45 @@
+blueprint:
+  name: OpenWrt Internet mehr genutzt als sonst
+  description: >
+    Meldet, wenn heute deutlich mehr herunter- oder hochgeladen wurde als sonst, oder wenn
+    die Leitung gerade ungewöhnlich stark genutzt wird. Höchstens eine Meldung je Tag,
+    Grund und Richtung. Braucht fünf gemessene Tage.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_unusual_usage_notify.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    notify_service:
+      name: Benachrichtigungs-Dienst
+      description: >
+        Für das Handy zum Beispiel notify.mobile_app_meinhandy. Der Standard zeigt
+        die Meldung in Home Assistant an.
+      default: notify.persistent_notification
+      selector:
+        text:
+
+triggers:
+  - trigger: event
+    event_type: openwrt_router_unusual_usage_event
+
+variables:
+  notify_svc: !input notify_service
+
+actions:
+  - action: "{{ notify_svc }}"
+    data:
+      title: Internet mehr genutzt als sonst
+      message: >-
+        {% set d = trigger.event.data %}
+        {% set what = {'down': 'heruntergeladen', 'up': 'hochgeladen'} %}
+        {% if d.reason == 'day' %}
+        Heute wurde mehr als sonst {{ d.directions | map('replace', 'down', 'heruntergeladen') | map('replace', 'up', 'hochgeladen') | join(' und ') }}:
+        {% for x in d.directions %}{{ (d[x ~ '_bytes'] / 1e9) | round(1) }} GB {{ what[x] }}{{ ', ' if not loop.last }}{% endfor %}.
+        {% else %}
+        Gerade wird mehr als sonst um diese Zeit {{ d.directions | map('replace', 'down', 'heruntergeladen') | map('replace', 'up', 'hochgeladen') | join(' und ') }}.
+        {% endif %}
+        Welches Gerät das ist, zeigt das Panel „OpenWrt“ unter „Internet-Nutzung“.
+
+mode: queued
+max: 10

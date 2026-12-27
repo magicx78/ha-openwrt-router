@@ -179,7 +179,7 @@ test('collector flows: rows parse, endpoints are pseudonyms only', () => {
 });
 
 test('the off hint names the switch and where it is', () => {
-  assert.match(OFF_HINT, /traffic_enabled/);
+  assert.match(OFF_HINT, /Datenverkehr messen/);
   assert.match(OFF_HINT, /Konfigurieren/);
   assert.doesNotMatch(OFF_HINT, /noch nicht vorhanden/);
 });
@@ -244,4 +244,11 @@ test('netdevs over the cap: count per router and a German reason (1.49.3)', asyn
   // 1.49.4: the two counters of the review have German texts, never "Code …"
   assert.match(reasonText('dropped_snapshots'), /Router-Abfragen/);
   assert.match(reasonText('stations_dropped'), /WLAN-Stationen/);
+});
+
+test('housekeeping counters are not listed as discarded', async () => {
+  const { splitDrops } = await import('./trafficLogic.ts');
+  const { lost, tidied } = splitDrops([{ code: 'late_rates', count: 3 }, { code: 'rolled_buckets', count: 9 }, { code: 'expired_points', count: 1 }]);
+  assert.deepEqual(lost.map(d => d.code), ['late_rates']);
+  assert.deepEqual(tidied.map(d => d.code), ['rolled_buckets', 'expired_points']);
 });

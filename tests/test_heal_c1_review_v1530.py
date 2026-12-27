@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from options_kit import flat_texts
 import pytest
 from core_testkit import USER_ID, FakeDisks, add_users, make_hass
 from homeassistant.config_entries import ConfigEntryState
@@ -505,15 +506,15 @@ def test_the_option_text_promises_no_repair() -> None:
     texts = []
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         data = json.loads((COMPONENT / name).read_text(encoding="utf-8"))
-        step_ = data["options"]["step"]["init"]
+        step_ = flat_texts(data["options"]["step"]["init"])
         texts.append(step_["data_description"][OPTION_SELF_HEALING_ENABLED])
     en, en2, de = texts
     assert en == en2
     for needle in ("repair proposal", "proposal"):
         assert needle not in en.lower()
     assert "reparaturvorschl" not in de.lower()
-    assert "never changes a router" in en
-    assert "ändert nie" in de
+    assert "Nothing on the routers is changed" in en
+    assert "An den Routern wird nichts geändert" in de
 
 
 def test_the_diagnostics_wrapper_test_is_named_for_what_it_checks() -> None:

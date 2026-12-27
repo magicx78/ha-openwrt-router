@@ -30,6 +30,7 @@ import {
   formatTs,
   isLogSource,
   label,
+  evidenceText,
   shortId,
   sourceName,
   statusStep,
@@ -120,7 +121,7 @@ export function SecurityIncident({ api, id, isAdmin, now, onBack, onChanged }: {
       >
         {inc.evidence.length === 0
           ? <div className="cfg-hint">Keine Belege gespeichert.</div>
-          : <ul className="sec-evidence">{inc.evidence.map((e, i) => <li key={i} className="diag-mono">{e}</li>)}</ul>}
+          : <ul className="sec-evidence">{inc.evidence.map((e, i) => <li key={i}>{evidenceText(e)}</li>)}</ul>}
       </SectionBox>
 
       <SectionBox title="Datenquelle und Einschränkungen">

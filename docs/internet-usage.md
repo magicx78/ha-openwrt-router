@@ -62,6 +62,22 @@ Der Knopf steht für Administratoren da, solange nicht alle Router messen. Er sc
 
 Ausschalten geht je Router in den Optionen der Integration.
 
+## Benachrichtigung
+
+Bei „mehr als sonst“ kommt das Ereignis `openwrt_router_unusual_usage_event`, höchstens einmal je Tag,
+Grund und Richtung. Ohne Automation passiert nichts. Die fertige Vorlage „Internet mehr genutzt als sonst“
+steht in der [README](../README.md#-fertige-automationen-blueprints).
+
+| Feld | Bedeutung |
+|---|---|
+| `date` | Tag |
+| `reason` | `day` = Tagesmenge, `now` = Rate gerade (nur mit Traffic Analytics) |
+| `directions` | `down`, `up` oder beide |
+| `down_bytes`, `up_bytes` | Menge heute, leer ohne Messung |
+| `down_limit_bytes`, `up_limit_bytes` | ab hier zählt es als mehr |
+
+Namen und Adressen stehen nicht im Ereignis.
+
 ## Datenschutz
 
 - Traffic Analytics speichert Geräte nur unter einem Pseudonym. Erst beim Beantworten einer Anfrage
