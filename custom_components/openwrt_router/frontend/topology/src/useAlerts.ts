@@ -65,8 +65,9 @@ export function collectAlerts(data: TopologyData): Alert[] {
     });
   }
 
-  // Rule 4: Internet nicht erreichbar (ping null bei WAN online)
-  if (gw.status !== 'offline' && gw.pingMs == null) {
+  // Rule 4: Internet nicht erreichbar (ping null bei WAN online); undefined =
+  // not measured yet (first poll after a start), that is no problem
+  if (gw.status !== 'offline' && gw.pingMs === null) {
     alerts.push({
       id: 'gw-ping-null',
       severity: 'warning',

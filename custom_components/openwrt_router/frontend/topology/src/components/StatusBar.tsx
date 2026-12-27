@@ -3,6 +3,7 @@ import { FilterType } from '../types';
 import { GroupBy } from '../TopologyView';
 import { IconSearch, IconFitView, IconTraffic, IconVlan } from './Icons';
 import { countLabel } from '../utils/format';
+import type { ViewMode } from '../simple/viewMode';
 
 // Simple heatmap icon (signal waves)
 function IconHeatmap({ size = 15 }: { size?: number }) {
@@ -48,6 +49,8 @@ interface Props {
   /** Animations switched off by the owner (prefers-reduced-motion always wins). */
   motionOff?: boolean;
   onToggleMotion?: () => void;
+  /** Switch to the view "Einfach"; absent = no switch shown. */
+  onViewChange?: (view: ViewMode) => void;
 }
 
 // Motion icon (a dot with speed lines); struck through while motion is off
@@ -97,6 +100,7 @@ export function StatusBar({
   onResetLayout,
   motionOff = false,
   onToggleMotion,
+  onViewChange,
 }: Props) {
   const allOnline = onlineNodes === totalNodes;
   const healthClass = warningCount === 0 ? 'health-ok' : criticalCount === 0 ? 'health-warn' : 'health-crit';
@@ -126,6 +130,19 @@ export function StatusBar({
           </span>
         )}
       </div>
+
+      {/* ── Back to the view "Einfach" (every tab) ────────────────── */}
+      {onViewChange && (
+        <button
+          type="button"
+          className="status-bar__simple"
+          title="Einfache Ansicht: das Wichtigste in Alltagssprache. Zurück geht es dort oben rechts mit „Experte“."
+          aria-label="Einfache Ansicht"
+          onClick={() => onViewChange('simple')}
+        >
+          Einfach
+        </button>
+      )}
 
       {topologyControls && (
         <>
@@ -264,6 +281,7 @@ export function StatusBar({
           </button>
         </>
       )}
+
     </div>
   );
 }

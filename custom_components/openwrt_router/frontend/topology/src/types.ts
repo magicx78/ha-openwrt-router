@@ -242,6 +242,8 @@ export interface Client {
   apId: string;
   category: DeviceCategory;
   signal: number; // dBm
+  /** False when the router sent no reading: `signal` is then only a placeholder. */
+  signalKnown?: boolean;
   band: string;
   status: NodeStatus;
   manufacturer?: string;
