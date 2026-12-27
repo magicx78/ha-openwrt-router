@@ -155,7 +155,7 @@ class TestOptionsFlow:
             # Master router (1.55.0): one box, off by default.
             "follow_master_enabled",
             # Discovery way 2 (1.56.0): per router, on by default.
-            "discovery_suggest",
+            "discovery_auto",
             # Hint on new OpenWrt releases: per router, on by default.
             "release_check_enabled",
             # Setup guide: keep the rights file up to date, on by default.

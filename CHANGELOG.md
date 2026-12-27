@@ -15,6 +15,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Changed
 
+- **Neue OpenWrt-Router werden vollautomatisch gefunden** ([docs/discovery.md](docs/discovery.md)).
+  Du musst nichts mehr einschalten: Die Karte „Entdeckt“ führt direkt in den Startassistenten, nur
+  Benutzername und Passwort fehlen noch. Der Schalter je Router „Weitere OpenWrt-Geräte im LAN
+  vorschlagen“ (`discovery_suggest`) entfällt. **Ein dort gespeichertes „aus“ zählt nicht mehr.** Wer
+  keine Vorschläge möchte, schaltet einmal „Neue OpenWrt-Router automatisch finden“
+  (`discovery_auto`) aus; das gilt dann für alle Router und alle Erkennungswege.
+- Antwortet ein neuer Router nicht gleich, etwa weil er noch startet, wird er später erneut geprüft
+  statt erst nach einem Neustart von Home Assistant.
 - **Router-Optionen in Alltagssprache.** Jedes Feld hat einen kurzen Text mit einer Empfehlung. Die Felder
   stehen in aufklappbaren Abschnitten, getrennt nach „nur dieser Router“ und „für alle Router“. Einzelheiten
   stehen in [docs/router-options.md](docs/router-options.md). Gespeicherte Einstellungen und Vorgaben
@@ -32,6 +40,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Configuration Manager:** Die Warnung „zu wenig Platz auf dem Router“ in der Restore-Prüfung konnte nie
   erscheinen. Das Größenlimit entfernt keine geplante Version mehr, wenn eine manuelle gereicht hat.
   Lesende Adressen lehnen eine mitgeschickte Signatur ab.
+- Ein ignorierter Router taucht nicht mehr auf, wenn er sich mit einer anderen seiner MAC-Adressen
+  meldet.
+- Nach einem Neustart wird ein eigener Router, der noch nicht geladen oder gerade aus ist, nicht als
+  neues Gerät angeboten, wenn ein anderer Router ihn unter einer weiteren Adresse sieht.
 
 ## [1.62.0] - 2026-12-27
 

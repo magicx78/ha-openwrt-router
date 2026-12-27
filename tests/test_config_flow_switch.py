@@ -734,11 +734,15 @@ async def test_fdb_toggle_saved() -> None:
 # Updated for the hint on new OpenWrt releases (box release_check_enabled) and
 # the setup guide (box acl_auto_deploy). Updated for the sections of the form and
 # the field away_delay.
+# the setup guide (box acl_auto_deploy). Updated for the discovery switch for
+# all routers (box discovery_auto instead of discovery_suggest).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
     "236d90438401458004e7c8e50d54f90dc47b263d951532a2600818983e4e21a0"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",
+    "_discovery_option_fields",
+    "_write_discovery_through",
     "_time_machine_option_fields",
     "_write_time_machine_through",
     "_self_healing_option_fields",

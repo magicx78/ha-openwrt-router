@@ -6,12 +6,6 @@ Der Name in Klammern ist der interne Schlüssel, unter dem die Einstellung gespe
 
 ## Nur dieser Router: Grundeinstellungen
 
-### Weitere OpenWrt-Geräte vorschlagen (`discovery_suggest`)
-
-Zeigt andere OpenWrt-Router im Heimnetz unter „Entdeckt“ an, damit du sie leicht hinzufügen kannst. Empfehlung: an. Aus schadet nicht, wenn schon alle Router eingetragen sind.
-
-**Einzelheiten:** Sucht in den DHCP-Leases und LLDP-Nachbarn dieses Routers nach OpenWrt-Geräten ohne Eintrag (Hostname „openwrt…“ oder LLDP-Beschreibung „OpenWrt“) und bietet sie unter „Entdeckt“ an. Jeder Kandidat wird pro Home-Assistant-Lauf einmal ohne Passwort geprüft. Kein Netzwerk-Scan.
-
 ### Hinweis auf neue OpenWrt-Versionen (`release_check_enabled`)
 
 Sagt dir, wenn es für diesen Router eine neuere OpenWrt-Version gibt. Installiert wird nichts. Empfehlung: an.
@@ -147,6 +141,12 @@ Liefert Rohdaten zur Zuordnung der Anschlüsse mit. Empfehlung: aus, außer jema
 **Einzelheiten:** Rohe Port-Zuordnungsdaten (FDB/DHCP/ARP-Treffer und Zuordnungsgründe) im Topology-Snapshot-Endpoint mitliefern. HA-Diagnostics bleiben immer redacted.
 
 ## Für alle Router gemeinsam
+
+### Neue OpenWrt-Router automatisch finden (`discovery_auto`)
+
+Home Assistant sucht selbst nach neuen OpenWrt-Routern und bietet sie unter „Entdeckt“ an, du gibst nur noch das Passwort ein. Empfehlung: an. Aus wird kein Router mehr angeboten, von Hand hinzufügen geht weiter.
+
+**Einzelheiten:** Standardmäßig an, ein Schalter für alle Router. Jeder Kandidat wird vor der Karte ohne Passwort geprüft. Kein Netzwerk-Scan. Was gefunden wird und was nicht, steht in [discovery.md](discovery.md). Der frühere Schalter je Router (`discovery_suggest`) zählt nicht mehr.
 
 ### Panel für alle Benutzer öffnen (`topology_panel_all_users`)
 
