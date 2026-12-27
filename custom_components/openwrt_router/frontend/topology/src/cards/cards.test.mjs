@@ -276,6 +276,9 @@ test('map lines: only what was measured is stated', () => {
   const vague = { unknownDirectionLinks: [{ id: 'x', a: 'a', b: 'z' }] };
   assert.deepEqual(link({ gatewayPort: undefined }, vague), ['unknown', false, 'unknown', 'Verbindungsweg unbekannt']);
   assert.deepEqual(link({}, vague), ['kabel', true, 'ok', 'Kabel']);
+  const sw = over => M.buildTree(net([], { switchNodes: [{ ...SWITCH, ...over }] }), null, false).children[0].children[0].link.text;
+  assert.deepEqual([sw({}), sw({ uplink: { ...SWITCH.uplink, provenance: 'inferred' } }), sw({ uplink: undefined })],
+    ['Kabel', 'Kabel (vermutet)', 'Anschluss unbekannt']);
 });
 
 test('map layout: boxes stay inside the card and never overlap, wide or narrow', () => {

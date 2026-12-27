@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Karte „Netzwerk-Topologie“:** Lange Gerätenamen unter „Meiste Daten“ werden umgebrochen statt
+  abgeschnitten, das Feld nutzt in schmalen Karten die ganze Breite. Ein Switch ohne bekannten
+  Anschluss steht als „Anschluss unbekannt“ da, nicht als „Kabel (vermutet)“.
+
 ## [1.62.0] - 2026-12-27
 
 ### Added

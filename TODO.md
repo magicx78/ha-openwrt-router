@@ -40,7 +40,9 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
-- [ ] **Karten am Handy und in der App ansehen.**
+- [x] **Topologie-Karte an der echten Instanz angesehen** (1.62.0, 2026-12-27, als Bild in Handy- und
+  Rechnerbreite; die alte Konfiguration läuft ohne Änderung weiter).
+- [ ] **Karten in der App ansehen.**
 - [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
   Einstellungen der von Hand installierten Karte.
 - [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand

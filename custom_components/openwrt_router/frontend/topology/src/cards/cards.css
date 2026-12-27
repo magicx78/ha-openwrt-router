@@ -173,11 +173,12 @@ button.node:hover, .node.picked { border-color: var(--c-accent); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; color: var(--c-muted); font-size: 12px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .picked-details { margin-top: 16px; padding: 14px; border: 1px solid var(--c-accent); border-radius: var(--c-radius); }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 12px; margin-top: 16px; }
-.stat { min-width: 0; padding: 12px 14px; background: var(--c-tile); border-radius: var(--c-radius); }
+.stats { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.stat { flex: 1 1 136px; min-width: 0; padding: 12px 14px; background: var(--c-tile); border-radius: var(--c-radius); }
 .stat > small, .stat > b { display: block; }
 .talker { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
-.talker span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Names wrap: devices of one maker differ only in the last characters. */
+.talker span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .talker span:last-child { flex: none; color: var(--c-muted); }
 
 @container (min-width: 700px) {
