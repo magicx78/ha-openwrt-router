@@ -4,3 +4,5 @@
 .vpn-state::before { content: '○ '; }
 .vpn-state--on::before { content: '● '; }
 .vpn-state--on, .weekly-table td.vpn-state--on { color: var(--acid); }
+/* interface names are case-sensitive */
+.vpn--expert .settings-card__heading { text-transform: none; }
