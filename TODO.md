@@ -72,7 +72,9 @@ Stand: 2026-12-27 · Version: v1.59.14
 - [x] **Nach dem Update an der echten Instanz geprüft (2026-12-21, nur lesend):**
   Reparaturmeldung, Sensor-Attribute und Log nennen dieselben Zahlen (11 / 2 / 9), siehe
   `docs/plans/2026-12-21-update-1.59.13-pruefung.md`.
-- [ ] **Rest im Panel ansehen:** „ungeprüft“ einmal je Vorschlag; WiFi-Status „Aus“/„Bereit“.
+- [x] **Rest im Panel angesehen (2026-12-27, 1.59.14):** 11 Konflikte, 2 vermeidbar, 9 unvermeidbar;
+  „ungeprüft“ einmal je Vorschlag; WiFi-Status „Aus“.
+- [ ] **WiFi-Status „Bereit“** ansehen, sobald die Funkanalyse irgendwo eingeschaltet ist.
 - [ ] **ha-compat am nächsten Montag ansehen:** Version von PyPI, Lauf grün oder mit echter
   Inkompatibilität rot (nicht mehr `homeassistant==null`).
 - [ ] **Mesh auf einem zweiten Funk desselben Bands** (z. B. FRITZ!Repeater mit zwei 5-GHz-
