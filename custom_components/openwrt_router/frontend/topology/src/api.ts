@@ -46,6 +46,7 @@ import type {
   UnknownDirectionLink,
 } from './types';
 import type { InternetReport, LoadInternetLog } from './internetlog/ilTypes';
+import { setRouterNames } from './utils/routerNames';
 import { clientDisplayName, clientVendor } from './utils/clientName';
 import { parseRouterTraffic, parseUplinkTraffic, type UplinkTraffic } from './enterprise/traffic/trafficTopology';
 import { adaptSwitchNodes, switchEdgeInfo, uplinkRank } from './switch/switchModel';
@@ -126,6 +127,7 @@ interface Snapshot {
   interfaces: unknown[];
   clients: SnapshotClient[];
   meta: Record<string, unknown>;
+  router_names?: Record<string, string>; // Core router id -> name
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -953,6 +955,7 @@ async function fetchSnapshot(hass: HassLike, forceCallApi = false): Promise<Snap
     throw toFetchError(err);
   }
 
+  setRouterNames(snap.router_names);
   return snap;
 }
 

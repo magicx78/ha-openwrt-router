@@ -61,6 +61,7 @@ from .const import (
     CONF_TOPOLOGY_PANEL_ALL_USERS,
     DEFAULT_TOPOLOGY_PANEL_ALL_USERS,
     DOMAIN,
+    is_switch_entry,
 )
 
 try:
@@ -71,7 +72,7 @@ except ImportError:  # pragma: no cover - older HA cores keyed the app by str
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the bundle URL — bump on every frontend rebuild.
-_PANEL_VERSION = "20261227-options2"
+_PANEL_VERSION = "20261227-names1"
 # Master flag: set ONLY after every registration step completed.  Until then,
 # a partial setup must still allow re-entry to register the missing pieces.
 _PANEL_REGISTERED_KEY = f"{DOMAIN}_panel_registered"
@@ -177,7 +178,7 @@ class OpenWrtMeshSnapshotView(HomeAssistantView):
             body["meta"]["error"] = f"snapshot build failed ({type(err).__name__})"
             return self.json(body, status_code=500)
         snapshot = _with_traffic(hass, snapshot)
-        return self.json(snapshot)
+        return self.json({**snapshot, "router_names": _names_by_router_id(hass)})
 
 
 def _with_traffic(hass: HomeAssistant, snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -192,6 +193,26 @@ def _with_traffic(hass: HomeAssistant, snapshot: dict[str, Any]) -> dict[str, An
     except Exception as err:  # noqa: BLE001 - the topology must not fail on traffic
         _LOGGER.debug("Traffic annotation skipped: %s", type(err).__name__)
         return snapshot
+
+
+def _names_by_router_id(hass: HomeAssistant) -> dict[str, str]:
+    """Core router id -> name, for tabs whose data only carries the id."""
+    try:
+        from .enterprise_core import async_get_core
+
+        core = async_get_core(hass)
+        if core is None:
+            return {}
+        name_of = _router_names(hass)
+        return {
+            router_id: name_of(entry.entry_id)
+            for entry in hass.config_entries.async_loaded_entries(DOMAIN)
+            if not is_switch_entry(entry)
+            and (router_id := core.registry.router_id_for_entry(entry.entry_id))
+        }
+    except Exception as err:  # noqa: BLE001 - names are a nicety
+        _LOGGER.debug("Router names skipped: %s", type(err).__name__)
+        return {}
 
 
 _INTEL_URL = "/api/openwrt_topology/intelligence"

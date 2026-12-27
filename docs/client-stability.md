@@ -170,6 +170,8 @@ a weight `w`:
   good (at least 10 samples, mean ≥ −75 dBm, weak less than half of the online time; a
   device fading at the edge of range also ends with `inactivity`). Without that evidence a
   client that keeps dropping is not excused.
+- **Hysteresis:** a client detected as sleeping keeps the class up to 13 % online time, a median
+  session of 15 min and −78 dBm, so it does not flip at a threshold.
 - For a sleeping client (marked or detected) `inactivity` costs nothing, and `unknown` and
   `leave` disconnects, reconnects and roam flaps are counted per 24 **observed** hours
   instead of per 24 online hours (a few wakes in minutes of online time would otherwise give
@@ -352,6 +354,7 @@ log lines contain no client data.
   the reconnect events from the router log. Merging the two is still open.
 - Guests are not removed sooner than other clients: their tracking stops after 1 day unknown or
   7 days offline, and they leave the file after `retention_days` or when the store is trimmed.
+- Passing guests (less than 1 h online in total) are forgotten 7 days after they were last seen.
 
 ## Turning it off and rolling back
 

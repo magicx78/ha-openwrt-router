@@ -960,6 +960,9 @@ DATA_SECURITY_CENTER = f"{DOMAIN}_security_center"
 # The receiver listens on all IPv4 addresses (routers send to HA's LAN IP);
 # only senders whose address is a router's management address are taken.
 SEC_SYSLOG_BIND_HOST = "0.0.0.0"
+# Routers entered by host name: their address for the list of log senders
+SEC_SYSLOG_RESOLVE_TIMEOUT_S = 5
+SEC_SYSLOG_RESOLVE_EVERY_S = 600
 # Records waiting for the center; more are dropped (``dropped_buffer``).
 SEC_SYSLOG_BUFFER_MAX = 4000
 # Buffered records that make the center drain before the next poll.

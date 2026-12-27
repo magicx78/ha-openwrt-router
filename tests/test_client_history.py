@@ -1252,3 +1252,22 @@ def test_changing_private_mac_is_a_new_client_without_linking() -> None:
         t += 600
     hist.prune(t)
     assert old not in hist and new in hist
+
+
+def test_passing_guests_are_forgotten_after_a_week() -> None:
+    """Under an hour online, or a private MAC seen on one day, then away."""
+    hist = ClientHistory(retention_days=30)
+    run(hist, [poll(R1, T0 + k * I, [M1, M2] if k < 3 else [M1]) for k in range(70)])
+    assert hist.live(M2).state == STATE_OFFLINE
+    t = T0 + 70 * I
+    end = T0 + 8 * 86400
+    seen_at_day_6 = False
+    while t < end:
+        hist.ingest(
+            PollInput(router=R1, now=t, interval=600, fresh=True, clients=(obs(),))
+        )
+        seen_at_day_6 = seen_at_day_6 or (t > T0 + 6 * 86400 and M2 in hist)
+        t += 600
+    assert seen_at_day_6
+    assert M2 not in hist
+    assert M1 in hist

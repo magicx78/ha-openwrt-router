@@ -28,6 +28,7 @@ before(async () => {
         "export { SettingsView } from '../components/SettingsView';",
         "export { TopologyView } from '../TopologyView';",
         "export { MOCK_DATA } from '../mockData';",
+        "export { fitTransform } from '../layout';",
         "export { adaptSnapshot } from '../api';",
       ].join('\n'),
       resolveDir: here, loader: 'ts',
@@ -255,4 +256,22 @@ test('guest Wi-Fi: requests and plain error texts', async () => {
   const refused = M.createGuestApi(() => ({ callApi: async () => { throw { status_code: 409, body: { code: 'home_network', message: 'x' } }; } }));
   await assert.rejects(refused.show('a'), err => /führt ins Heimnetz/.test(M.guestErrorText(err)));
   assert.match(M.guestErrorText(new Error('secret detail')), /^Das hat nicht geklappt/);
+});
+
+test('access points raise the same CPU and RAM alerts as the gateway', () => {
+  const alerts = M.collectAlerts(net({ accessPoints: [
+    ap('busy', { cpuLoad: 97, memUsage: 99 }), ap('calm', { cpuLoad: 10, memUsage: 30 }), ap('unknown'),
+  ] }));
+  assert.deepEqual(alerts.filter(a => /^ap-(cpu|ram)-high-/.test(a.id)).map(a => a.id).sort(), ['ap-cpu-high-busy', 'ap-ram-high-busy']);
+});
+
+test('fit view shows every card and never enlarges', () => {
+  const rects = [{ left: 0, top: 0, right: 400, bottom: 300 }, { left: 600, top: 2000, right: 1000, bottom: 2400 }];
+  const t = M.fitTransform(rects, 800, 632, 0.15);
+  for (const r of rects) {
+    assert.ok(r.left * t.zoom + t.x >= 0 && r.right * t.zoom + t.x <= 800);
+    assert.ok(r.top * t.zoom + t.y >= 0 && r.bottom * t.zoom + t.y <= 632);
+  }
+  assert.equal(M.fitTransform([{ left: 0, top: 0, right: 50, bottom: 50 }], 800, 600).zoom, 1);
+  assert.equal(M.fitTransform([], 800, 600), null);
 });

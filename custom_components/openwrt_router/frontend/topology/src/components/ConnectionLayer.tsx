@@ -17,18 +17,19 @@ function speedLabel(mbps: number | null | undefined): string {
   return '10M';
 }
 
-// Midpoint of cubic Bézier at t=0.5
-function cubicMid(path: string): { x: number; y: number } | null {
+// Point of a cubic Bézier at t (0 = start, 1 = end)
+function cubicAt(path: string, t: number): { x: number; y: number } | null {
   const m = path.match(/M\s*([\d.]+)\s+([\d.]+)\s+C\s*([\d.]+)\s+([\d.]+),\s*([\d.]+)\s+([\d.]+),\s*([\d.]+)\s+([\d.]+)/);
   if (!m) return null;
   const [, x0, y0, cx1, cy1, cx2, cy2, x1, y1] = m.map(Number);
-  const t = 0.5;
   const mt = 1 - t;
   return {
     x: mt*mt*mt*x0 + 3*mt*mt*t*cx1 + 3*mt*t*t*cx2 + t*t*t*x1,
     y: mt*mt*mt*y0 + 3*mt*mt*t*cy1 + 3*mt*t*t*cy2 + t*t*t*y1,
   };
 }
+
+const cubicMid = (path: string) => cubicAt(path, 0.5);
 
 // Start / end endpoints of any path (works for cubic and quadratic).
 function pathEnds(path: string): { start: { x: number; y: number }; end: { x: number; y: number } } | null {
@@ -147,7 +148,12 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, onEdgeCl
   }
 
   if (edge.kind === 'gateway-wired') {
-    const mid = edge.gatewayPort ? cubicMid(edge.path) : null;
+    // The labels sit next to the port and the device: in the middle of a long
+    // cable the switch card would cover them.
+    const ends = edge.gatewayPort ? pathEnds(edge.path) : null;
+    const nearT = ends ? Math.min(0.3, 26 / Math.max(1, Math.hypot(ends.end.x - ends.start.x, ends.end.y - ends.start.y))) : 0;
+    const gwAt = ends ? cubicAt(edge.path, nearT) : null;
+    const apAt = ends ? cubicAt(edge.path, 1 - nearT) : null;
     const vlanText = edge.vlanTags && edge.vlanTags.length > 0
       ? edge.vlanTags.length > 1
         ? `T:${edge.vlanTags.join(',')}`     // Trunk
@@ -170,26 +176,26 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, onEdgeCl
         {glow}
         <path className="edge-wired-bg"   d={edge.path} />
         <path className="edge-wired-flow" d={edge.path} />
-        {mid && gwLabel && (
+        {gwAt && gwLabel && (
           <>
-            {/* Gateway-side label (upper half) */}
+            {/* Gateway-side label */}
             <rect
-              x={mid.x - gwLabelW / 2} y={mid.y - 22}
+              x={gwAt.x - gwLabelW / 2} y={gwAt.y - 7}
               width={gwLabelW} height={14}
               rx={3} className="edge-label-bg"
             />
-            <text x={mid.x} y={mid.y - 12} className="edge-label edge-label--gw">
+            <text x={gwAt.x} y={gwAt.y + 3} className="edge-label edge-label--gw">
               {gwLabel}
             </text>
-            {/* AP-side label (lower half) */}
-            {apLabel && (
+            {/* AP-side label */}
+            {apAt && apLabel && (
               <>
                 <rect
-                  x={mid.x - apLabelW / 2} y={mid.y + 8}
+                  x={apAt.x - apLabelW / 2} y={apAt.y - 7}
                   width={apLabelW} height={14}
                   rx={3} className="edge-label-bg"
                 />
-                <text x={mid.x} y={mid.y + 18} className="edge-label edge-label--ap">
+                <text x={apAt.x} y={apAt.y + 3} className="edge-label edge-label--ap">
                   {apLabel}
                 </text>
               </>

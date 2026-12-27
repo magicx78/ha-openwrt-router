@@ -11,7 +11,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Router ein, erst nach Bestätigung.
 - **Wartezeit für „abwesend“ einstellbar** (Option am Router, 2 bis 60 Minuten, Standard wie bisher
   2 Minuten). Hilft bei Handys, die im Schlaf kurz aus dem WLAN gehen.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-options2`, `_CARDS_VERSION` `20261227-cards6`.
+- **Warnung bei hoher CPU- oder RAM-Last auch für Access Points,** bisher nur für das Gateway.
+- **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
+  Assistant löst den Namen alle 10 Minuten auf.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-names1`, `_CARDS_VERSION` `20261227-cards7`.
 
 ### Changed
 
@@ -19,6 +22,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
   stehen in aufklappbaren Abschnitten, getrennt nach „nur dieser Router“ und „für alle Router“. Einzelheiten
   stehen in [docs/router-options.md](docs/router-options.md). Gespeicherte Einstellungen und Vorgaben
   bleiben gleich, einige Felder heißen neu.
+- **Router-Namen statt Kürzel** im Security Center, in der Netzwerkdiagnose und in den anderen Tabs unter
+  „Enterprise“.
+- **Security Center: Belege in Worten,** zum Beispiel „Fehlgeschlagene Anmeldungen: 9“ statt
+  „login_failures=9“. Der Hinweis auf blockierte Verwaltungszugriffe zählt nur noch Zugriffe auf einen Router.
+- **Suche in der Topologie** dunkelt Karten ohne Treffer ab. Gleiche Belege einer Störung stehen in einer
+  Zeile mit Anzahl.
+- **Configuration Manager:** Die Wiederherstellungs-Prüfung startet erst mit dem Knopf „Version prüfen“,
+  nicht schon beim Öffnen.
+- **Traffic Analytics:** Aufräumarbeiten stehen nicht mehr unter „Verworfen“, sondern in einer eigenen Zeile.
+- **Client-Stabilität:** Geräte an der Grenze zur Schlaf-Erkennung wechseln die Klasse nicht mehr ständig.
+  Kurze Gäste (zusammen unter 1 Stunde online) werden 7 Tage nach dem letzten Kontakt vergessen.
 - **Client-Stabilität:** Die Tabelle stockt nicht mehr beim ersten Abruf jeder Stunde, die Werte werden
   vorher in kleinen Schritten berechnet.
 
@@ -28,6 +42,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Integration sucht jetzt mit wachsendem Abstand weiter.
 - **Dienst-Schalter und -Knöpfe fehlten bis zum Neuladen,** wenn die Diensteliste beim Start nicht kam.
 - **Raten je Schnittstelle** waren nach manuellem Aktualisieren ungenau.
+- **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
+  nicht mehr hinter der Karte.
 - **Router ohne WLAN** meldeten fälschlich „SSH-Fallback aktiv“.
 - **Configuration Manager:** Die Warnung „zu wenig Platz auf dem Router“ in der Restore-Prüfung konnte nie
   erscheinen. Das Größenlimit entfernt keine geplante Version mehr, wenn eine manuelle gereicht hat.

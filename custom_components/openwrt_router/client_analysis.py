@@ -129,6 +129,11 @@ SLEEP_MIN_OBSERVED_S = 6 * 3600.0  # judge only with 6 observed hours
 SLEEP_MAX_AVAILABILITY = 0.10  # online at most 10 % of the observed time
 SLEEP_MIN_SESSIONS = 3  # at least 3 finished sessions
 SLEEP_MAX_MEDIAN_SESSION_S = 600.0  # half of them shorter than 10 min
+# A client that already counts as sleeping leaves the class only beyond these,
+# so a value next to a threshold does not flip it from window to window.
+SLEEP_KEEP_AVAILABILITY = 0.13
+SLEEP_KEEP_MEDIAN_SESSION_S = 900.0
+SLEEP_KEEP_RSSI = -78.0
 SLEEP_MAX_ONGOING_H = 1.0  # a running session of more than 1 h is no sleeper
 # A device fading at the edge of range also ends with "inactivity": only a
 # client with a good signal while awake is excused (review P1).
@@ -185,6 +190,7 @@ class ScoreSettings:
     weights: Mapping[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
     classes: tuple[float, float, float, float] = DEFAULT_CLASSES
     sleepy: bool = False
+    was_asleep: bool = False  # last 24 h window: detected as sleeping
 
 
 def _valid_number(value: object) -> bool:
@@ -376,7 +382,7 @@ def _per_day(count: float, online_s: float) -> float:
     return count * _DAY / online_s
 
 
-def detect_sleep(stats: WindowStats) -> bool:
+def detect_sleep(stats: WindowStats, was_asleep: bool = False) -> bool:
     """True for a client that sleeps on purpose between short wakes.
 
     All of: at least 6 observed hours; online at most 10 % of them; at least
@@ -387,16 +393,19 @@ def detect_sleep(stats: WindowStats) -> bool:
     dropping is not excused. And a good signal while awake (at least 10
     samples, mean >= -75 dBm, weak less than half of the online time): a
     device fading at the edge of range also ends with ``inactivity``.
+    ``was_asleep`` uses the wider SLEEP_KEEP_* limits (hysteresis).
     """
     b = stats.bucket
     observed = float(b.observed_s)
     if observed < SLEEP_MIN_OBSERVED_S:
         return False
-    if b.rssi_n < SIGNAL_MIN_SAMPLES or b.rssi_sum / b.rssi_n < SLEEP_MIN_RSSI:
+    min_rssi = SLEEP_KEEP_RSSI if was_asleep else SLEEP_MIN_RSSI
+    if b.rssi_n < SIGNAL_MIN_SAMPLES or b.rssi_sum / b.rssi_n < min_rssi:
         return False
     if b.online_s <= 0 or b.weak_s >= SLEEP_MAX_WEAK_SHARE * b.online_s:
         return False
-    if b.online_s > SLEEP_MAX_AVAILABILITY * observed:
+    max_online = SLEEP_KEEP_AVAILABILITY if was_asleep else SLEEP_MAX_AVAILABILITY
+    if b.online_s > max_online * observed:
         return False
     if b.dc_error > 0:
         return False
@@ -413,7 +422,10 @@ def detect_sleep(stats: WindowStats) -> bool:
     ]
     if sum(n for _h, n in lengths) < SLEEP_MIN_SESSIONS:
         return False
-    return weighted_median(lengths) * _HOUR <= SLEEP_MAX_MEDIAN_SESSION_S
+    max_median = (
+        SLEEP_KEEP_MEDIAN_SESSION_S if was_asleep else SLEEP_MAX_MEDIAN_SESSION_S
+    )
+    return weighted_median(lengths) * _HOUR <= max_median
 
 
 def score_window(
@@ -423,9 +435,11 @@ def score_window(
     settings = settings or ScoreSettings()
     b = stats.bucket
     online = float(b.online_s)
-    sleep = (
-        SLEEP_MANUAL if settings.sleepy else SLEEP_AUTO if detect_sleep(stats) else None
-    )
+    sleep = None
+    if settings.sleepy:
+        sleep = SLEEP_MANUAL
+    elif detect_sleep(stats, settings.was_asleep):
+        sleep = SLEEP_AUTO
     # A sleeping client is away on purpose: its planned-looking rates
     # (unknown/leave disconnects, reconnects, roam flaps) are per 24 observed
     # hours, otherwise a few wakes in minutes of online time explode them.

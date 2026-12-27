@@ -59,7 +59,7 @@ import math
 import re
 import time
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 from typing import Any, Final
@@ -85,6 +85,7 @@ from .const import (
     SEC_STORE_MINOR_VERSION,
     SEC_STORE_VERSION,
     SEC_SYSLOG_BUFFER_MAX,
+    SEC_SYSLOG_RESOLVE_EVERY_S,
     SEC_SYSLOG_RETRY_SECONDS,
     SEC_TIMELINE_DAYS,
     SEC_TIMELINE_MAX,
@@ -143,6 +144,7 @@ from .security_rules import (
     DetectorResult,
     DetectorSet,
     DnsPolicy,
+    FirewallMgmtAccessDetector,
     IncidentRef,
     check_sources,
     correlate,
@@ -164,6 +166,7 @@ from .security_syslog import (
     REASON_NOT_STARTED,
     REASON_RATE_LIMITED,
     SyslogReceiver,
+    async_resolve_host,
     sender_address,
 )
 from .security_trust import Indicator, NoticeKind, TrustBook, TrustNotice, TrustState
@@ -926,6 +929,10 @@ class SecurityCenter:
         self.syslog: SyslogReceiver | None = None
         self._syslog_port: int | None = None
         self._syslog_tried: float | None = None  # monotonic
+        # routers entered by name: host -> address (_async_resolve_hosts)
+        self.resolve_host: Callable[[str], Awaitable[str | None]] = async_resolve_host
+        self._host_addresses: dict[str, str] = {}
+        self._hosts_tried: float | None = None  # monotonic
         # one start/stop of the receiver at a time (1.57.2: startup race)
         self._syslog_lock = asyncio.Lock()
         self._key_tried: float | None = None  # monotonic, module key retry
@@ -1066,8 +1073,8 @@ class SecurityCenter:
     def _registry_senders(self) -> dict[str, str]:
         """Allowlist of the syslog receiver: management address -> router id.
 
-        Only routers of loaded entries whose management host is an IP
-        literal (no DNS lookup); without the core the list is empty.
+        Only routers of loaded entries. A host name counts with the address
+        found by ``_async_resolve_hosts``; without the core the list is empty.
         """
         api = self._binding.api
         if api is None:
@@ -1078,7 +1085,8 @@ class SecurityCenter:
             if record.entry_id not in self._entries:
                 continue
             rid = valid_router_id(record.router_id)
-            address = sender_address(getattr(record.connection, "host", None))
+            host = getattr(record.connection, "host", None)
+            address = sender_address(host) or self._host_addresses.get(host)
             if rid is None or address is None:
                 continue
             if out.get(address, rid) != rid:
@@ -1352,6 +1360,7 @@ class SecurityCenter:
             receiver = None
         if not want:
             return
+        await self._async_resolve_hosts()
         if receiver is not None:
             self._refresh_senders()
             return
@@ -1394,7 +1403,38 @@ class SecurityCenter:
             self._fail("log drain", err)
         receiver.close()
 
+    def _host_names(self) -> set[str]:
+        """Management hosts of loaded routers that are no address."""
+        api = self._binding.api
+        if api is None:
+            return set()
+        hosts = {
+            getattr(record.connection, "host", None)
+            for record in api.registry.list()
+            if record.entry_id in self._entries
+        }
+        return {h for h in hosts if isinstance(h, str) and sender_address(h) is None}
+
+    async def _async_resolve_hosts(self) -> None:
+        """Look up the routers entered by name; a failed lookup keeps the old
+        address, so a short DNS outage does not mute a router."""
+        self._hosts_tried = time.monotonic()
+        names = self._host_names()
+        found = dict(
+            zip(
+                names,
+                await asyncio.gather(*(self.resolve_host(h) for h in names)),
+                strict=True,
+            )
+        )
+        self._host_addresses = {
+            host: address
+            for host in names
+            if (address := found[host] or self._host_addresses.get(host))
+        }
+
     def _refresh_senders(self) -> None:
+        self._refresh_mgmt_addrs()
         receiver = self.syslog
         if receiver is not None:
             receiver.set_senders(self.senders_of())
@@ -1431,7 +1471,20 @@ class SecurityCenter:
     def _maybe_retry_syslog(self) -> None:
         """A receiver that could not bind is tried again now and then."""
         receiver = self.syslog
-        if receiver is None or receiver.listening or not self._wants_syslog():
+        if receiver is None or not self._wants_syslog():
+            return
+        if receiver.listening:
+            due = self._hosts_tried
+            if (
+                due is not None
+                and time.monotonic() - due >= SEC_SYSLOG_RESOLVE_EVERY_S
+                and self._host_names()
+            ):
+                self._hosts_tried = time.monotonic()
+                self.hass.async_create_task(
+                    self.async_sync_log_source(),
+                    name="openwrt_router security log senders",
+                )
             return
         tried = self._syslog_tried
         if tried is not None and time.monotonic() - tried < SEC_SYSLOG_RETRY_SECONDS:
@@ -2991,6 +3044,14 @@ class SecurityCenter:
 
     # -- settings ---------------------------------------------------------------------------
 
+    def _refresh_mgmt_addrs(self) -> None:
+        """Blocked attempts on another router's management count as well."""
+        if getattr(self._binding.api, "registry", None) is None:
+            return
+        for det in self.detectors.detectors:
+            if isinstance(det, FirewallMgmtAccessDetector):
+                det.mgmt_addrs = frozenset(self._registry_senders())
+
     def _rebuild_detectors(self) -> None:
         """New detector set from the settings; baseline and zone book stay."""
         dest = self.settings.get("subnet_zones") or None
@@ -3007,6 +3068,7 @@ class SecurityCenter:
                     max(2, value) if det.id == "wifi_multi_ap_auth" else value
                 )
         self.detectors = detectors
+        self._refresh_mgmt_addrs()
         self._results.clear()
 
     def _dhcp_dns(self) -> tuple[list[str], list[str]]:

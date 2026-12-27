@@ -1138,6 +1138,7 @@ export interface RestoreWizardState {
 }
 
 export type RestoreEvent =
+  | { type: 'check' }
   | { type: 'checked'; plan: RestorePlan }
   | { type: 'failed'; error: unknown }
   | { type: 'select'; backupId: string }
@@ -1146,7 +1147,7 @@ export type RestoreEvent =
   | { type: 'back' };
 
 export function restoreInit(backupId: string): RestoreWizardState {
-  return { step: 'compat', backupId, plan: null, loading: true, error: null, understood: false };
+  return { step: 'compat', backupId, plan: null, loading: false, error: null, understood: false };
 }
 
 export function restoreCanProceed(s: RestoreWizardState): boolean {
@@ -1161,6 +1162,7 @@ export function restoreCanProceed(s: RestoreWizardState): boolean {
 export function restoreReduce(s: RestoreWizardState, e: RestoreEvent): RestoreWizardState {
   const at = WIZARD_ORDER.indexOf(s.step);
   switch (e.type) {
+    case 'check': return { ...s, plan: null, loading: true, error: null };
     case 'checked': return { ...s, plan: e.plan, loading: false, error: null };
     case 'failed': return { ...s, loading: false, error: e.error };
     case 'select': return restoreInit(e.backupId);

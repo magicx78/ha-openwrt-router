@@ -132,7 +132,7 @@ Stand: 2026-12-27 · Version: v1.62.0
   aktiv“ meldet die Integration beim WLAN nur noch, wenn SSH wirklich Daten geliefert hat.
 - [x] **Diensterkennung:** bestätigt und behoben. Dienste werden neu gesucht, Schalter und Knöpfe erscheinen
   ohne Neuladen.
-- [ ] **RAM-/CPU-Alarme im Panel auch für Access Points,** heute nur für das Gateway.
+- [x] **RAM-/CPU-Alarme im Panel auch für Access Points.**
 - [x] **Abwesenheits-Verzögerung einstellbar:** Option `away_delay`, 120 bis 3600 s.
 - [x] **Optionen in Abschnitte geteilt,** ohne technische Namen in Klammern. Gespeichert wird wie bisher.
 - [x] **Router-Optionen in Alltagssprache:** je Feld ein kurzer Text mit Empfehlung, getrennt nach „nur dieser
@@ -148,11 +148,10 @@ Stand: 2026-12-27 · Version: v1.62.0
   Vorschlag; WiFi-Status „Aus“. „Bereit“ ist nicht zu sehen, solange die Funkanalyse aus ist.
 - [x] **Am echten Panel geprüft (2026-12-27, 1.59.15):** Namen im Tab „Geräte“, Filter und Lease-Zeit
   der Clients, Risiko „Niedrig“ im Configuration Manager bei unveränderter Konfiguration.
-- [ ] **„Ansicht anpassen“** setzt nur Zoom und Lage zurück; große Topologien passen danach nicht
-  ganz ins Fenster.
-- [ ] **Beschriftung der Kante „LAN1“** liegt teils hinter der Switch-Karte.
-- [ ] **Router-Kürzel statt Namen** im Security Center (`rtr_…`) und in der Netzwerkdiagnose
-  („Router <Kürzel>“): klären, ob die Maskierung in der Anzeige gewollt ist.
+- [x] **„Ansicht anpassen“** zeigt die ganze Topologie (im Browser am Mock geprüft; am Handy bis zur kleinsten
+  noch erkennbaren Größe).
+- [x] **Beschriftung der Kante „LAN1“** steht am Port statt hinter der Switch-Karte.
+- [x] **Router-Kürzel statt Namen:** überall im Panel stehen jetzt die Namen; gespeichert werden weiter Kürzel.
 - [ ] **Nicht geprüft:** „Verlauf“ (Netzwerkdiagnose), „AP-Vergleich“ (Stabilität), Enterprise-Tabs
   in Handy-Breite.
 
@@ -456,9 +455,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 #### Vorher/Nachher, schlafende Geräte, nicht beobachtet (PR #144)
 
-- [ ] **Hysterese für die automatische Schlaf-Erkennung** (`client_analysis.detect_sleep`):
-  liegt ein Gerät knapp an einer Schwelle (10 % online, Median 600 s, −75 dBm), kann die
-  Klasse von Fenster zu Fenster wechseln. Ein- und Ausschaltschwelle trennen.
+- [x] **Hysterese für die automatische Schlaf-Erkennung** (`SLEEP_KEEP_*`).
 - [ ] **Vorher/Nachher nach Roaming:** wechselt ein Client vom Gateway zu einem AP, steht er
   im Vergleich als „weg“, obwohl er nur den Router gewechselt hat. Vergleich auf alle Router
   ausweiten, wenn die Snapshots das hergeben.
@@ -499,15 +496,13 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   `docs/self-healing.md` Abschnitt 18); Panel-Abnahme siehe „Offen aus 1.59.3“.
 - [x] **Self-Healing-Tab (C2-G):** Texte, `write_path` und Riegel als Sperrgrund in 1.59.3
   (#138).
-- [ ] **Configuration Manager: Restore-Dialog löst beim Öffnen einen Serverlauf aus** (sollte
-  erst auf Knopfdruck laufen).
+- [x] **Configuration Manager: Restore-Prüfung** läuft erst auf Knopfdruck.
 - [ ] **Configuration Manager: Zeitplan „Täglich ab 03:30“** gegen die tatsächlichen Läufe
   prüfen.
 - [ ] **Panel fragt den Snapshot mehrfach ab** (in der Browser-Prüfung dreifach beim Laden; an
   der Instanz nicht nachgestellt: eine Abfrage beim Laden, eine beim Wiederbetreten, dann
   alle 30 s).
-- [ ] **Security Center: Router-Namen** brauchen im Backend ein Feld `router_name` (wie
-  `tm_state.py`); rohe Indizien siehe 1.58.2.
+- [x] **Security Center: Router-Namen** kommen aus dem Snapshot (`router_names`).
 - [ ] **Topologie: zwei nur per Mesh angebundene Router, die sich gegenseitig sehen** – einer
   bekommt keinen Eltern-Router. Panel arbeitet in Kreisfällen global nach Rang, das Backend
   pro Router (P3 aus dem Review von #136).
@@ -555,12 +550,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
 - [ ] **Frage: `connected_clients` `None` beibehalten?** Seit 1.58.2 kann das Attribut leer
   sein, wenn die Zuordnung nicht belegbar ist; Alternative wäre ein eigenes Status-Attribut.
-- [ ] **Security Center: rohe Indizien** wie „login_failures=9 connected_after=False“
-  (Python-Bool) lesbar darstellen (`SecurityIncident.tsx`, `security_rules.py`).
-- [ ] **Security Center: Router als gekürzte ID** („rtr_b5a02d…“) statt mit Namen
-  (`shortId` in `securityLogic.ts`).
-- [ ] **Suche markiert keine Knoten**, sie filtert nur aufgeklappte Client-Listen; der
-  Kartenzähler bleibt gleich (`TopologyView.tsx`).
+- [x] **Security Center: rohe Indizien** stehen in Worten.
+- [x] **Security Center: Router als gekürzte ID:** erledigt, siehe Router-Namen.
+- [x] **Suche** dunkelt Karten ohne Treffer ab; Treffer unter den Clients sind markiert.
 - [ ] **Mock-Daten:** aPclient1 zeigt auf der Karte „4 Clients“, im Detail „Clients (6)“
   (fest verdrahtet in `mockData.ts`, nur Dev).
 
@@ -843,10 +835,7 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
       als unbekannt. Seit 1.49.3 gilt eine Antwort ab 3496 Byte als abgeschnitten (4096 minus
       angenommene längste Zeile von 600 Byte): die längste echte Zeile (mit Labels, Zone,
       secctx) messen und `CONNTRACK_LINE_MAX_BYTES` bestätigen.
-- [ ] **„Verworfen“-Zeile trennen:** `rolled_buckets`, `replaced_client_points` und
-      `expired_points` stehen in `overview()["drops"]`, sind aber keine Verluste (Verdichtung,
-      Ersatz, Ablauf). Seit 1.49.4 hat jeder Schlüssel einen deutschen Text
-      (`tests/test_traffic_drop_texts_v1494.py`); eigene Zeile oder Hinweis erwägen.
+- [x] **„Verworfen“-Zeile getrennt:** Verdichtung, Ersatz und Ablauf stehen unter „Aufgeräumt (kein Verlust)“.
 - [ ] **Feiner Speicher beim allerersten Schreiben über der Grenze** (gefunden bei der
       Diagnose zu 1.52.3, theoretisch): Gibt es noch keine Datei und liegt die erste Nutzlast
       von `traffic_fine` nach dem Kürzen je Teil (`_fit`) noch über
@@ -894,10 +883,9 @@ Ausgeliefert. Nutzerdoku: `docs/security-center.md`.
       dnsmasq-Metriken, IPv6-Nachbarn, WLAN-Scan, `uci get firewall`; Rechte über die gestufte
       Core-ACL anbieten (nicht in 1.46.0 gebaut).
 - [ ] **Bind-Adresse des Syslog-Empfängers einstellbar** (heute fest `0.0.0.0`, nur IPv4).
-- [ ] **Absender mit Hostname:** Router, die mit Hostnamen statt IP eingetragen sind, kommen
-      nicht auf die Absenderliste (kein DNS-Lookup).
+- [x] **Absender mit Hostname:** Home Assistant löst den Namen auf und prüft ihn alle 10 Minuten neu.
 - [ ] **Zeitzonen-Offset des Routers lernen:** heute ist die Logzeit die Empfangszeit.
-- [ ] **Router-Namen in der Security-API:** der Tab zeigt Router als gekürzte ID.
+- [x] **Router-Namen im Tab Security Center:** erledigt über den Snapshot.
 - [ ] **Markierung in der Topologie** (betroffene Router und Geräte) bauen.
 - [ ] **Logformate an echten Geräten bestätigen** (nur lesend, mit Freigabe): fw4-Logfelder,
       dnsmasq-Abfragezeile, Kopf der logd-Remote-Zeile, dropbear-Fehlzeile; danach
@@ -905,8 +893,7 @@ Ausgeliefert. Nutzerdoku: `docs/security-center.md`.
       Assistant als Admin und Nicht-Admin.
 - [ ] **Nicht angebundene Erkennungen** aus dem Plan: Admin-Anmeldefehler (dropbear), MAC-Spoofing-
       und Verkehrs-Indikator, ungewöhnliche Verbindungszeiten, Rogue-AP-Indikator.
-- [ ] **`fw_mgmt_access` ohne Verwaltungsadressen:** das Center übergibt keine `mgmt_addrs`;
-      heute zählen nur die Zielports.
+- [x] **`fw_mgmt_access` mit Verwaltungsadressen:** zählt nur Zugriffe auf Router.
 - [ ] **Idee: DNS-Namen optional behalten.** Die Option `keep_dns_names` wurde in 1.46.0
       entfernt, weil sie nicht wirkte. Eine spätere Version könnte Abfragenamen als Beispiel an
       DNS-Hinweisen behalten. Datenschutzfolgen vorher klären: Namen verraten Surfverhalten,
@@ -968,8 +955,7 @@ Ausgeliefert. Nutzerdoku: `docs/client-stability.md`.
       Detail-Charts, Karten-Layout unter 760 px), als Admin und Nicht-Admin;
       seit 1.43 auch Streifen 7/30 Tage, AP-Wechsel-Streifen mit Legende,
       Balken Abbrüche/Reconnects und das Formular für Gewichte/Grenzen.
-- [ ] **Kopfleiste läuft unter 420 px rechts aus dem Bild** (Panel-Statusleiste
-      mit Filtern, Suche und Schaltern; seit 1.43.1 bekannt, nicht behoben).
+- [x] **Kopfleiste am Handy:** bei 375 px kein Überlauf mehr (im Browser am Mock gemessen).
 - [x] **Muster beim Stundenwechsel vorberechnen:** je Poll höchstens 20 ms, verteilt über die Polls.
 - [x] **7-Tage-Werte beim Stundenwechsel vorberechnen:** zusammen mit den Mustern.
 - [ ] **`infra` je Radio statt je Router** bei `wifi_radio_change`: heute
@@ -982,9 +968,8 @@ Ausgeliefert. Nutzerdoku: `docs/client-stability.md`.
       eindeutig. Nur die Logzeilen zu verfeinern, würde denselben Abbruch je
       nach Quelle verschieden einstufen. Dafür müsste `ClientObs` die Phy
       mitführen.
-- [ ] **Gastclients früher entfernen** (gesamt online < 1 h, seit 7 d weg;
-      private MACs ohne Wiederkehr nach 7 d) – geplant in 4.2, nicht gebaut;
-      heute erst nach `retention_days` oder beim Kürzen.
+- [x] **Gastclients früher entfernen:** unter 1 h online und 7 Tage weg. Private MACs ohne Wiederkehr mit
+      mehr Online-Zeit bleiben bis `retention_days`.
 - [ ] Auf Hardware prüfen (nur lesend, mit Freigabe): Store-Größe nach einigen
       Tagen, Score plausibel, AP-Ausfall als Messlücke.
 
@@ -998,9 +983,7 @@ Ausgeliefert. Nutzerdoku: `docs/network-intelligence.md`.
 - [x] **`async_unload_entry` gibt weiter `bool` zurück,** bewusst: HA 2026.2 (unsere Mindestversion)
       verlangt es, HA 2026.12.3 nimmt es bei Custom-Integrationen weiter an. Umstellen, wenn die
       Mindestversion steigt.
-- [ ] **Belege im Incident-Detail gruppieren:** viele gleiche Zeilen
-      „system cpu load“ untereinander; gleiche Belege zusammenfassen
-      (Anzahl, erster/letzter Zeitpunkt).
+- [x] **Belege im Incident-Detail gruppiert:** eine Zeile je Art mit Anzahl und erstem Zeitpunkt.
 - [ ] **Tests im echten HA-Frontend** (Diagnose-Tab, Warnsymbole, Einstellungen
       als Admin und Nicht-Admin), **auf einem echten Handy** und **auf
       Hardware** (AP-Ausfall mit Clients, Store-Größe, Score plausibel,

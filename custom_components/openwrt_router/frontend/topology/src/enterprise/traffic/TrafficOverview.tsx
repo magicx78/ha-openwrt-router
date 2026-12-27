@@ -9,7 +9,7 @@ import type { InterfaceRow, Overview, RateRow, TalkerList } from './trafficTypes
 import {
   DASH, FAMILY_LABEL, OFF_HINT, UNKNOWN_RULE, clientLabel, devicesOmittedText, fmtBytes, fmtCount, fmtPct, formatTs, overviewTiles,
   pointLabel, rateParts, reasonText, reasonsText, routerName, sourceStateView, statusView, talkerValue, utcDayNote,
-  windowFacts,
+  splitDrops, windowFacts,
 } from './trafficLogic.ts';
 import { CoverageBadge, Fact, Notice, SectionBox, ShownBadge, SourceList, Unknown, V } from './trafficUi';
 
@@ -67,6 +67,7 @@ export function TalkerPreview({ list }: { list: TalkerList }) {
 
 export function TrafficOverview({ overview: o }: { overview: Overview }) {
   const tiles = overviewTiles(o);
+  const { lost, tidied } = splitDrops(o.drops);
   return (
     <>
       {o.status === 'not_ready' && <NotReadyNotice reasons={o.reasons} />}
@@ -119,8 +120,11 @@ export function TrafficOverview({ overview: o }: { overview: Overview }) {
             {o.coverage.reasons.map(r => <li key={r.code} className="wifi-row"><span className="wifi-row__title">{reasonText(r.code)}</span><span>{fmtCount(r.count)} Messpunkte</span></li>)}
           </ul>
         )}
-        {o.drops.length > 0 && (
-          <div className="wifi-muted">Verworfen: {o.drops.map(d => `${reasonText(d.code)} ${fmtCount(d.count)}`).join(' · ')}</div>
+        {lost.length > 0 && (
+          <div className="wifi-muted">Verworfen: {lost.map(d => `${reasonText(d.code)} ${fmtCount(d.count)}`).join(' · ')}</div>
+        )}
+        {tidied.length > 0 && (
+          <div className="wifi-muted">Aufgeräumt (kein Verlust): {tidied.map(d => `${reasonText(d.code)} ${fmtCount(d.count)}`).join(' · ')}</div>
         )}
       </SectionBox>
 
