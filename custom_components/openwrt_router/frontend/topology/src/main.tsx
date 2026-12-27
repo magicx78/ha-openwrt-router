@@ -43,7 +43,7 @@ import { createHealApi, type HealApi } from './healing/healApi';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${firmwareCSS}\n${usageCSS}\n${healingCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${firmwareCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
