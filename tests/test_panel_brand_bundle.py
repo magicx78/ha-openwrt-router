@@ -127,8 +127,8 @@ BUNDLE_VERSIONS = {
     "0943fc80eb6feaf604e85b3324dcf15cbd5ae898d703e7b5934fc625fcadc9a5": "20261227-bundle163-1",
     # router names instead of ids, readable evidence, alerts for access points, fit view
     "6688a94cf3766a28a2440306a0edf7a06258c693543258f4b0200ae8136f5ad3": "20261227-names3",
-    # card "Sicherheit" in "Einfach", shield on routers and clients, built-in collector
-    "7cdb0093001597d3253b10611664c697c4e54515116dabc938cca8a08bdd1eee": "20261227-security-3",
+    # 1.64.0: security card, router backups, wake a device, tests from the router
+    "e8a7149d6bddde570de6ffd37db2e1fd8695c8c05313b3be207f77f2fbab7253": "20261227-bundle164-1",
 }
 
 CDN_HOSTS = (

@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.63.0
+Stand: 2026-12-27 · Version: v1.64.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -205,11 +205,6 @@ Stand: 2026-12-27 · Version: v1.63.0
 - [x] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten** behoben: Änderungen aus der Zeit ohne
   Aufzeichnung bekommen keinen Eintrag mehr. Schon gespeicherte falsche Einträge bleiben, bis sie nach
   14 Tagen herausfallen.
-- [ ] **Topologie-Karte:** „Meiste Daten (WLAN)“ schneidet lange Namen so ab, dass mehrere Geräte gleich
-  aussehen.
-- [ ] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten.** Änderungen aus der Zeit ohne
-  Aufzeichnung (Kanal, Uplink) werden mit dem alten gespeicherten Stand verglichen und auf den
-  Zeitpunkt des Einschaltens datiert (`tm_engine`).
 - [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
   Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
 - [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
@@ -1196,7 +1191,9 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 
 - [x] **4. Geräteakte** (docs/device-records.md): Name, Art, Besitzer und Notiz, in „Einfach“ und „Experte“,
   mit simulierten Routern und Beispieldaten im Browser geprüft.
-- [ ] **Geräteakte nach dem Update prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
+- [x] **Liste aller bekannten Geräte am echten Panel angesehen** (1.63.0, 2026-12-27): 88 Geräte am WLAN, am
+  Kabel und ausgeschaltet; nichts geändert.
+- [ ] **Geräteakte noch prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
   und Wochenbericht ansehen; als normaler Benutzer dürfen Besitzer und Notiz nicht erscheinen.
 - [ ] **„Kenne ich“ außerhalb des Security Centers** anbieten (bestätigen im Geräteformular).
 - [x] **Geräteakte: Kabel-Erkennung** nutzt die gemeinsame Regel `wired_presence.py` und nennt den Router.
@@ -1210,13 +1207,17 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   - [ ] An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
 - [x] **7. Übersicht offener Türen** (mittel, Administratoren). Portweiterleitungen, Firewall-Regeln und
   UPnP des Internet-Routers in „Einfach“ und „Experte“, nur lesend ([docs/port-openings.md](docs/port-openings.md)).
-  - [ ] Am echten Panel ansehen (nur lesend): stimmen die Einträge mit LuCI überein?
+  - [x] Am echten Panel angesehen (1.63.0, 2026-12-27, nur lesend): sieben Zugänge, fünf Standardregeln,
+    UPnP nicht installiert, Hinweis auf den vorgeschalteten Router stimmt. Dabei gefunden und in 1.64.0
+    behoben: Telefonie-Ports wurden als „Webmin“ gedeutet.
+  - [ ] Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   - [ ] UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
 - [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
   Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
 - [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
   Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
-  - [ ] Nach dem Update am echten Panel prüfen: Tunnel `wg0`, Namen der Gegenstellen, Zeitpunkt.
+  - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des
+    letzten Kontakts und Datenmengen stehen da.
 
 ---
 

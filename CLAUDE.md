@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.63.0 (2026-12-27)
+Stand: Version 1.64.0 (2026-12-27)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -66,7 +66,6 @@ ha-openwrt-router/
 │   ├── device_records.py, device_views.py  # Geräteakte (docs/device-records.md): Name, Art, Besitzer, Notiz je MAC; name_of() ist die eine Quelle für eigene Namen (topology_mesh._apply_ha_names), Besitzer und Notiz nur für Administratoren (public); Liste aller bekannten Geräte ohne Router-Aufruf
 │   ├── usage_*.py             # Internet-Nutzung (docs/internet-usage.md): Logik „üblich oder mehr als sonst“ (usage_model), Routen + Einschalten aller Router (usage_views); liest nur Speicher; ordnet Traffic-Pseudonyme Namen zu (nur in der Antwort). Sonst löst sie nur security_center._traffic_device auf (im Speicher; Klartext nur an Administratoren)
 │   ├── wake.py                 # Gerät aufwecken (docs/device-records.md): Wake-on-LAN, gesendet von HA, einzige Stelle dafür; Route in device_views
-│   ├── usage_*.py             # Internet-Nutzung (docs/internet-usage.md): Logik „üblich oder mehr als sonst“ (usage_model), Routen + Einschalten aller Router (usage_views); liest nur Speicher, einzige Stelle, die Traffic-Pseudonyme Namen zuordnet (nur in der Antwort)
 │   ├── weekly_*.py            # Wochenbericht (docs/weekly-report.md): Logik (weekly_model), Aufzeichnung aus dem Speicher ohne Router-Aufruf (weekly_engine, eine Instanz je HA), Routen (weekly_views)
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout), Beschreibung docs/discovery.md; Option discovery_auto, ein Schalter für alle Router
@@ -86,8 +85,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“)
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, links/ = Verbindung der Router)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback

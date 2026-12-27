@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.64.0] - 2026-12-27
+
 ### Added
 
 - **Tests vom Router aus** in der Netzwerkdiagnose ([Abschnitt 16](docs/network-diagnostics.md)). Jeder
@@ -53,7 +55,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Geräteadresse an zwei Routern. Es wird weiterhin nur beobachtet, nichts gesperrt.
 - **Schild in der Topologie** an Routern und Geräten mit offenen Sicherheitshinweisen.
 - **Adresse des Syslog-Empfängers einstellbar.**
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-security-3`, `_CARDS_VERSION` `20261227-cards10`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle164-1`, `_CARDS_VERSION` `20261227-cards11`.
+
 ### Changed
 
 - **Alle bekannten Geräte:** Bei Kabelgeräten steht jetzt auch, an welchem Router sie hängen.
@@ -73,6 +76,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Traffic Analytics:** Aufräumarbeiten stehen nicht mehr unter „Verworfen“, sondern in einer eigenen Zeile.
 - **Client-Stabilität:** Geräte an der Grenze zur Schlaf-Erkennung wechseln die Klasse nicht mehr ständig.
   Kurze Gäste (zusammen unter 1 Stunde online) werden 7 Tage nach dem letzten Kontakt vergessen.
+
 ### Fixed
 
 - **Karte „Netzwerk-Topologie“:** Lange Gerätenamen unter „Meiste Daten“ werden umgebrochen statt

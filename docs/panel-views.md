@@ -49,6 +49,5 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
 `mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
-für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`).
-`mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
+für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
 für die Verbindung der Router mit `?linksmock=off|good|stuck|waiting`.
