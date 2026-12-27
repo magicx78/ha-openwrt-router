@@ -56,6 +56,8 @@ export const TITLE_TEXT: Record<string, string> = {
   'core_audit.net_diagnostics.gateway_changed': 'Standard-Gateway gewechselt',
   'core_audit.net_diagnostics.manual_run': 'Netzwerkdiagnose von Hand gestartet',
   'core_audit.net_diagnostics.router_probes_changed': 'Messziele der Netzwerkdiagnose geändert',
+  'core_audit.network_intelligence.maintenance_ended': 'Wartung der ganzen Flotte beendet',
+  'core_audit.network_intelligence.maintenance_set': 'Wartung der ganzen Flotte gesetzt',
   'core_audit.router.adopted': 'Router wieder zugeordnet',
   'core_audit.router.capabilities_changed': 'Fähigkeiten des Routers geändert',
   'core_audit.router.duplicate_suspected': 'Router möglicherweise doppelt eingetragen',

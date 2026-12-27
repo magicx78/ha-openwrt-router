@@ -450,6 +450,7 @@ class OpenWrtIntelSettingsView(_IntelView):
 
     async def post(self, request: web.Request) -> web.Response:
         """Apply a (partial) settings change; 400 with ``errors`` if invalid."""
+        from .net_audit import async_audit_fleet_maintenance
         from .net_query import QueryError
 
         if (blocked := self._check(request, write=True)) is not None:
@@ -462,11 +463,19 @@ class OpenWrtIntelSettingsView(_IntelView):
             patch = await self._body(request)
         except QueryError as err:
             return self.json_message(str(err), status_code=400)
+        fleet_until_before = engine.fleet_maintenance_until()
         errors = engine.apply_settings(patch)
         if errors:
             return self.json(
                 {"message": "Invalid settings", "errors": errors}, status_code=400
             )
+        await async_audit_fleet_maintenance(
+            hass,
+            getattr(request.get(KEY_HASS_USER), "id", None),
+            fleet_until_before,
+            engine.fleet_maintenance_until(),
+            time.time(),
+        )
         return self._answer(hass, engine, True)
 
 

@@ -147,11 +147,13 @@ Stand: 2026-11-30 · Version: v1.53.0
       anderen Routers in der ARP-Tabelle neben dem FDB-Eintrag (`trunk_port_map`). Über die
       eigenen MACs der Router (`collect_own_macs`) ließe sich ein Router auch ohne ARP-Eintrag
       einem Port zuordnen.
-- [ ] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
-      `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt keinen Eintrag ins
-      Audit (`core_audit`). Nachrüsten (wer, wann, Router oder Flotte, Dauer).
-- [ ] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt nur die Wartung
-      des Routers (`maintenance`), nicht die der Flotte (`settings.maintenance.fleet_until`).
+- [x] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
+      `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt jetzt einen Eintrag ins
+      Audit (`net_audit.py`): wer, wann, `scope: fleet`, Dauer. Die Wartung eines einzelnen
+      Routers läuft nicht über diese Route, sondern über seinen Schalter (ohne Audit-Eintrag).
+- [x] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt neben der Wartung
+      des Routers (`maintenance`) auch die der Flotte (`maintenance_fleet`,
+      `maintenance_fleet_until`).
 - [x] **Router ohne Platz zählt bei keinem Elternteil:** `behind` bzw. `dependants` des echten
       Elternteils und aller Router darüber wäre dann zu niedrig. Gelöst (Fix nach 1.59.5):
       `Topology.unsure_of` nennt jeden Router ohne Platz oder mit abgeleiteter Kante auf dem Weg

@@ -1412,10 +1412,15 @@ class NetIntelligence:
 
     def _fleet_maintenance(self, now: float | None = None) -> bool:
         """``settings.maintenance.fleet_until`` (epoch s) not yet reached."""
-        until = self.settings.get("maintenance", {}).get("fleet_until")
+        until = self.fleet_maintenance_until()
         if now is None:
             now = self.machine.last_now
-        return _finite(until) and now is not None and now < until
+        return until is not None and now is not None and now < until
+
+    def fleet_maintenance_until(self) -> float | None:
+        """The stored end of the fleet maintenance (epoch s, may be past)."""
+        until = self.settings.get("maintenance", {}).get("fleet_until")
+        return until if _finite(until) else None
 
     @callback
     def set_maintenance(self, entry_id: str, on: bool) -> None:
@@ -1795,6 +1800,8 @@ class NetIntelligence:
             "coverage": view.score.coverage if view else None,
             "score_areas": view.score.areas if view else None,
             "maintenance": entry_id in self._maintenance,
+            "maintenance_fleet": self._fleet_maintenance(now),
+            "maintenance_fleet_until": self.fleet_maintenance_until(),
             "incidents_announced_fleet": len(self._announced),
             "wifi_coverage": self._wifi.coverage(entry_id),
             "topology": self._topology_diagnostics(entry_id),
