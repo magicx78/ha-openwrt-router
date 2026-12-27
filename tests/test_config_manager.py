@@ -277,6 +277,31 @@ async def _failure_then_restart(env: Any) -> None:
     await stop(env)
 
 
+async def test_unchanged_run_ends_the_failed_state(disks, tmp_path):
+    """A good run without a new version is a success like any other."""
+    env = await cm_env(disks, tmp_path)
+    with patch.object(core_audit, "utcnow", env.clock.utc):  # audit on test time
+        await _failure_then_unchanged_run(env)
+
+
+async def _failure_then_unchanged_run(env: Any) -> None:
+    await env.tick()
+    env.clock.advance(hours=1)
+    env.provider.fail["collect"] = RouterUnavailableError("offline")
+    with pytest.raises(RouterUnavailableError):
+        await env.api.async_create_backup(
+            env.rid, reason=BackupReason.MANUAL, actor=ADMIN
+        )
+    del env.provider.fail["collect"]
+    await drain(env.hass)
+    assert env.runtime.status(env.rid) == CONFIG_STATUS_FAILED
+    env.clock.advance(days=1)
+    await env.tick()
+    assert len(await _records(env)) == 1  # same content: no new version
+    assert env.runtime.status(env.rid) == CONFIG_STATUS_OK
+    await stop(env)
+
+
 async def test_status_never_and_disabled(disks, tmp_path):
     env = await cm_env(disks, tmp_path)
     assert env.runtime.status(env.rid) == CONFIG_STATUS_NEVER
@@ -381,7 +406,10 @@ async def test_identical_scheduled_run_is_deduplicated(disks, tmp_path):
     assert records[0].backup_id == first.backup_id
     assert first.last_seen_at is None
     assert records[0].last_seen_at > first.created_at
-    assert env.runtime.routers[env.rid].version_count == 1
+    state = env.runtime.routers[env.rid]
+    assert state.version_count == 1
+    assert state.last_backup_at == first.created_at
+    assert state.last_success_at == records[0].last_seen_at  # not "stale"
     assert bus_events(env.hass, "configuration.backup_created") == created
     # the moved last_seen_at marks the day as done (also after a restart)
     env = await restart(env)

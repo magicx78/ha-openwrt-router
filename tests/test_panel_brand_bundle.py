@@ -94,6 +94,8 @@ BUNDLE_VERSIONS = {
     "5fc1b1317898cb3fff6d5c4efef702819937dd2842f3487d03b91d9bfd441fbd": "20261221-consistent-1",
     # 1.59.14: Self-Healing display, one problem count, fleet maintenance titles
     "162c6b92829aa9ea6b8ef6b07ab88df9db018f79328ca3b39cda4e9a48e7c5f5": "20261227-release-1",
+    # look through the real panel 1.59.14: device rows, client filter, down/up, German kinds
+    "786f02d1bd50b5c9dc1c9389d87bff4ccca8d9491945c53f3812c97f3705c26e": "20261227-panelcheck-1",
 }
 
 CDN_HOSTS = (

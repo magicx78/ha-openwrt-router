@@ -84,7 +84,8 @@ Jede Erkennung hat eine Verfügbarkeit, die das Panel unter **Erkennungen** zeig
 - **eingeschränkt**: sie liefert, aber mit einer genannten Einschränkung (zum Beispiel ein
   Router ohne Datenquelle, ein Zielsegment, das nicht zuzuordnen ist, oder `rate_limited`:
   der Syslog-Empfänger hat Zeilen wegen seiner Raten oder des vollen Puffers verworfen,
-  [Abschnitt 5](#5-log-empfang)).
+  [Abschnitt 5](#5-log-empfang)). Fehlt die Quelle nur an einem Teil der Router, steht dort „Bei
+  einigen Routern fehlt die Quelle“.
 - **nicht verfügbar** mit Grund (zum Beispiel `collector_not_available`, `sender_not_allowed`,
   `no_data_yet`, `stale`). **Nie** „keine Befunde“, solange eine Quelle fehlt: fehlende Daten sind
   keine Entwarnung. `stale` heißt: seit mehr als 15 Minuten keine Zeile mehr.

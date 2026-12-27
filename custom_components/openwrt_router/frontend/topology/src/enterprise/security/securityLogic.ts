@@ -859,6 +859,23 @@ export function detectionTone(d: Detection): Tone {
 }
 
 /** Limitation tokens of a detection plus the two flags, as German lines. */
+/**
+ * Reason and missing source of a detection. "limited" with a missing source
+ * means: it works, but not with the data of every router. Then "no data yet"
+ * without that restriction would contradict the notices it already raised.
+ */
+export function detectionGapLines(d: Detection): string[] {
+  if (d.availability === 'available') return [];
+  const some = d.availability === 'limited' && d.missing.length > 0;
+  const reasons = some ? d.reason.filter(r => r !== 'no_data_yet') : d.reason;
+  const out: string[] = [];
+  if (reasons.length > 0) out.push(`Grund: ${reasonText(reasons)}`);
+  if (d.missing.length > 0) {
+    out.push(`${some ? 'Bei einigen Routern fehlt die Quelle' : 'Fehlende Quelle'}: ${d.missing.map(sourceName).join(', ')}`);
+  }
+  return out;
+}
+
 export function detectionNotes(d: Detection): string[] {
   const out = d.limitations.map(l => label(REASON_TEXT, l));
   if (d.learning) out.push('Vergleichswerte werden noch gelernt; frühe Ergebnisse sind unsicherer.');

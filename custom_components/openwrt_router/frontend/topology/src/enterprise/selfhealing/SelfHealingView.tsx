@@ -34,7 +34,7 @@ import {
   NO_CANDIDATE_TEXT, NO_ROLLBACK_TEXT,
   NO_SESSION_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS, RELEASED_TEXT,
   RELEASED_TITLE, ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
-  backupText, blockersView, checkIdText, checkStatusView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
+  backupText, blockersView, checkIdText, checkStatusView, preflightVerdictView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
   neighbourAckText, neighboursTitle, routerName, verificationView, whatHappensText,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
@@ -848,7 +848,7 @@ function CheckLine({ check, status, reason, blocks }: { check: string | null; st
 function PlanPreflightBlock({ pre }: { pre: Opt<PlanPreflight> }) {
   if (pre === undefined) return <Unknown why="nicht in der Antwort" />;
   if (pre === null) return <span className="sh-muted">Der Plan enthält keine Vorabprüfung.</span>;
-  const verdict = checkStatusView(pre.verdict);
+  const verdict = preflightVerdictView(pre.verdict);
   return (
     <div className="sh-preflight" data-verdict={pre.verdict ?? 'unknown'}>
       <p className="sh-p">

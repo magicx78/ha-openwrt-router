@@ -96,7 +96,7 @@ function RouterList({ routers, now, onOpen }: { routers: RouterSummary[]; now: n
             </span>
             <span role="cell">
               <span className="cfg-cell-label">Letztes Backup: </span>
-              {r.lastBackupAt ? formatRelative(r.lastBackupAt, now) : '–'}
+              {r.lastSuccessAt ? formatRelative(r.lastSuccessAt, now) : '–'}
             </span>
             <span role="cell"><span className="cfg-cell-label">Versionen: </span>{r.versions}</span>
             <span role="cell">

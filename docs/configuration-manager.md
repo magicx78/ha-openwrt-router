@@ -368,10 +368,13 @@ offen ist. Das Panel ist deutsch.
 
 **Übersicht.** Eine Zeile je Router: Backup-Status, letztes Backup, Versionen, Drift
 (mit Zahl der kritischen Änderungen), OpenWrt-Version und Risiko. Oben steht die Zahl offener
-Freigaben. Läuft ein Backup, fragt die Ansicht alle 5 Sekunden nach, höchstens 5 Minuten.
+Freigaben. „Letztes Backup“ ist der letzte gute Lauf: Ein Lauf mit unveränderter Konfiguration legt
+keine neue Version an, zählt aber (Feld `last_success_at`). Nur wenn drei Tage lang kein Lauf
+gelang, steigt das Risiko auf „Mittel“. Läuft ein Backup, fragt die Ansicht alle 5 Sekunden nach, höchstens 5 Minuten.
 
 **Router-Detail.** Kennzahlen (letztes Backup, Versionen, OpenWrt, Zeitplan, nächster Lauf,
-Archivweg: Vollarchiv, nur UCI-Snapshot, keiner), dann die Abschnitte. Gibt es noch keine
+Archivweg: Vollarchiv, nur UCI-Snapshot, keiner), dann die Abschnitte. Ist der letzte
+Lauf jünger als die Version, steht dabei „unverändert seit <Zeit>“. Gibt es noch keine
 brauchbare Version, aber einen unvollständigen Lauf, steht bei „Letztes Backup“
 „letzter Versuch: unvollständig, <Zeit>“. Bei „Unvollständig“ nennt ein Hinweis die Fehlerart,
 die Gründe der neuesten Version in Klartext (auch je gescheitertem Archivweg, etwa „Archiv über

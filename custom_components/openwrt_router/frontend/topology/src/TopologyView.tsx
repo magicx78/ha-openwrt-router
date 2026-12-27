@@ -9,7 +9,7 @@
  *   Data:      TopologyData prop
  */
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TopologyData, FilterType, AccessPoint, Client, Gateway, EdgeLayout, PortStat } from './types';
 import { useProblems } from './useAlerts';
 import { useGhostDevices, formatLastSeen } from './useGhostDevices';
@@ -588,7 +588,11 @@ export function TopologyView({ data, intel }: Props) {
   const totalNodes  = data.accessPoints.length + 1; // +1 for gateway
   const onlineNodes = [data.gateway, ...data.accessPoints].filter(n => n.status === 'online').length;
   // Same count as the "Alarme" tab and the footer.
-  const problemCount = useProblems(data).total;
+  const { total: problemCount, criticalCount } = useProblems(data);
+  const clientNames = useMemo(
+    () => new Map(data.clients.map(c => [c.mac.toUpperCase(), c.name])),
+    [data.clients],
+  );
   // Open critical + warning root incidents of all routers (snapshot badges, P7).
   const diagnoseCount = [data.gateway, ...data.accessPoints].reduce(
     (n, r) => n + (r.incidents ? r.incidents.critical + r.incidents.warning : 0),
@@ -674,6 +678,7 @@ export function TopologyView({ data, intel }: Props) {
           onlineNodes={onlineNodes}
           totalClients={data.clients.length}
           warningCount={problemCount}
+          criticalCount={criticalCount}
           pingMs={data.gateway.pingMs}
           trafficMode={trafficMode}
           heatmapMode={heatmapMode}
@@ -766,6 +771,7 @@ export function TopologyView({ data, intel }: Props) {
             routerFilter={diagnoseRouter}
             onRouterFilterChange={setDiagnoseRouter}
             onBack={() => setActiveTab('topology')}
+            clientNames={clientNames}
           />
         )}
         {activeTab === 'enterprise' && <EnterpriseView />}

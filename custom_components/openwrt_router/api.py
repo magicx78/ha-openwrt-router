@@ -166,6 +166,9 @@ _MAX_AUTH_FAILURES = 3
 PROC_CPUINFO_PATH = "/proc/cpuinfo"
 CPU_CORES_RETRY_INTERVAL = 3600.0  # not permitted / no processor lines
 CPU_CORES_TRANSIENT_RETRY_INTERVAL = 300.0  # timeout / connection error
+
+# A lease "expires" from here on is a Unix timestamp, below it seconds left.
+LEASE_TIMESTAMP_MIN = 1_000_000_000
 # system/info encodes load averages as fixed point (load * 65536)
 _LOAD_SCALE = 65536
 
@@ -4401,6 +4404,7 @@ class OpenWrtAPI:
             return {}
 
         leases: dict[str, dict[str, str]] = {}
+        now = int(time.time())
         # Response is a list under key "dhcp_leases" (OpenWrt 25), "leases" (older), or directly a list
         if isinstance(result, dict):
             entries = result.get("dhcp_leases", result.get("leases", result))
@@ -4415,10 +4419,26 @@ class OpenWrtAPI:
             leases[mac] = {
                 "ip": entry.get("ipaddr", ""),
                 "hostname": entry.get("hostname", ""),
-                "expires": int(entry.get("expires", 0)),
+                "expires": self._lease_expiry(entry.get("expires"), now),
             }
         _LOGGER.debug("luci-rpc/getDHCPLeases: %d leases", len(leases))
         return leases
+
+    @staticmethod
+    def _lease_expiry(value: Any, now: int) -> int:
+        """Expiry of a luci-rpc lease as a Unix timestamp; 0 when unknown.
+
+        rpcd-mod-luci sends the seconds left (``false`` for an endless
+        lease), the lease file holds a timestamp. Everything behind this
+        module expects the timestamp.
+        """
+        try:
+            seconds = int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+        if seconds <= 0:
+            return 0
+        return seconds if seconds >= LEASE_TIMESTAMP_MIN else now + seconds
 
     async def _get_ssid_from_luci_rpc(self, ifname: str) -> str:
         """Return SSID for a given interface name using luci-rpc/getWirelessDevices cache.
