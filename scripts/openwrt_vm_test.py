@@ -244,9 +244,14 @@ class Vm:
 
     def put(self, data: bytes, path: str) -> None:
         Path(self._web.name, "file").write_bytes(data)
-        self.sh(f"uclient-fetch -q -T 5 -O {path} http://192.0.2.10:8000/file")
-        if self.sh(f"wc -c <{path}") != str(len(data)):
-            raise VmError(f"{path} was not copied")
+        # On a busy host the web server or the router's network can need more
+        # than the pause in setup() until the first file gets through.
+        for _ in range(15):
+            self.sh(f"uclient-fetch -q -T 5 -O {path} http://192.0.2.10:8000/file")
+            if self.sh(f"wc -c <{path}") == str(len(data)):
+                return
+            self.sh("sleep 1")
+        raise VmError(f"{path} was not copied")
 
     def setup(self) -> None:
         for setting in (
