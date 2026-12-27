@@ -133,6 +133,8 @@ BUNDLE_VERSIONS = {
     "3b8b11554fa82992cff8670fc7bb95fec8e42790f6a695939a3121073fc8c396": "20261227-bundle165-1",
     # port rates, "I know this device", silent next hop
     "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
+    # router positions for everyone, channel plan with the allowed channels
+    "beae603dc9a90c299751539c3e168aef04eb03ba6a52bd7c99827e4b7a4c1ec5": "20261227-layout1",
 }
 
 CDN_HOSTS = (

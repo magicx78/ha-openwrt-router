@@ -80,6 +80,7 @@ ha-openwrt-router/
 │   ├── vpn_status.py           # VPN-Status WireGuard (docs/vpn-status.md), nur lesend und nur bei offenem Panel; einziger Nutzer von api.async_read_wireguard; nie private oder geteilte Schlüssel, nie `uci network` oder `wg show dump`
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
+│   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)
 │   ├── oui.py, oui_data.bin    # Hersteller zur MAC aus der IEEE-Liste, lokal; neu bauen mit scripts/build_oui_table.py
 │   ├── device_lookup.py        # Gemeinsamer Helfer: Router-Gerät in der Device-Registry suchen (async_get_device_by_identifier, Fallback für ältere Kerne)
 │   ├── strings.json            # UI Strings

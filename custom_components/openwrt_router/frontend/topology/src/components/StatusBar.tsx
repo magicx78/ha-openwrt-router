@@ -46,6 +46,10 @@ interface Props {
   /** A router card was moved: offer "Anordnung zurücksetzen". */
   layoutMoved?: boolean;
   onResetLayout?: () => void;
+  /** Administrators: save the shown arrangement for everyone / remove the saved one. */
+  onShareLayout?: () => void;
+  onClearSharedLayout?: () => void;
+  layoutError?: boolean;
   /** Animations switched off by the owner (prefers-reduced-motion always wins). */
   motionOff?: boolean;
   onToggleMotion?: () => void;
@@ -97,6 +101,9 @@ export function StatusBar({
   onToggleHealth,
   onGroupByChange,
   layoutMoved = false,
+  onShareLayout,
+  onClearSharedLayout,
+  layoutError = false,
   onResetLayout,
   motionOff = false,
   onToggleMotion,
@@ -269,6 +276,25 @@ export function StatusBar({
               Anordnung zurücksetzen
             </button>
           )}
+          {onShareLayout && (
+            <button
+              className="status-bar__action status-bar__reset"
+              onClick={onShareLayout}
+              title="Alle Browser ohne eigene Anordnung zeigen die Router dann so"
+            >
+              Für alle speichern
+            </button>
+          )}
+          {onClearSharedLayout && (
+            <button
+              className="status-bar__action status-bar__reset"
+              onClick={onClearSharedLayout}
+              title="Die für alle gespeicherte Anordnung entfernen"
+            >
+              Für alle zurücksetzen
+            </button>
+          )}
+          {layoutError && <span className="status-bar__note" role="alert">Anordnung nicht gespeichert</span>}
 
           {/* ── Fit-view button ──────────────────────────────────── */}
           <button

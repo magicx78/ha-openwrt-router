@@ -43,6 +43,11 @@ Gründe, warum ein Schritt nicht automatisch ist:
 | Mehr Nachbarn auf dem Zielkanal | Fachperson | Der Router hört dort deutlich mehr fremde WLANs |
 | Nur zusammen sinnvoll | Fachperson | Allein schafft der Wechsel eine neue Überschneidung |
 
+Welche Kanäle ein Funkmodul benutzen darf, liest die Integration nur, wenn in den Router-Optionen
+„WLAN-Funkanalyse“ und „Funkanalyse: erlaubte Kanäle lesen“ an sind. Dann schlägt der Kanalplan nur
+Kanäle vor, die das Gerät bei seiner Kanalbreite sicher nutzen darf. Fehlt die Liste bei einem
+Funkmodul, gilt dort die übliche Kanalliste und der Vorschlag heißt „ungeprüft“.
+
 Überall erlaubt heißt: 2,4 GHz Kanal 1, 6 oder 11 mit 20 MHz, 5 GHz nur Kanäle 36 bis 48.
 
 ## Reihenfolge

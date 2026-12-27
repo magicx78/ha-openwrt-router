@@ -39,7 +39,12 @@ from custom_components.openwrt_router.channel_plan import (
     rf_downgraded,
 )
 from custom_components.openwrt_router.const import DATA_WIFI_RF_CENTER
-from custom_components.openwrt_router.fleet import collect_radios, rf_pair_evidence
+from custom_components.openwrt_router.fleet import (
+    collect_radios,
+    fleet_channel_plan,
+    rf_allowed_channels,
+    rf_pair_evidence,
+)
 from custom_components.openwrt_router.rf_conflicts import (
     Conflict,
     ConflictKind,
@@ -409,3 +414,72 @@ def test_q4_broken_rf_lookup_leaves_the_plan_alone(monkeypatch) -> None:
 
     monkeypatch.setattr(rf_bridge, "channel_plan_evidence_of", boom)
     assert rf_pair_evidence(MagicMock()) is None
+
+
+# --- allowed channels from the radios' own lists ------------------------------------------
+
+
+async def _lists(fleet: Any, gw_list: Any, ap2_list: Any) -> dict[str, Any]:
+    """The 5 GHz band of the fleet plan; None: that router has no list."""
+    coords = {GW: FakeCoordinator(api=GW), AP2: FakeCoordinator(api=AP2)}
+    center, clock, reader = await new_center(
+        rf_hass(),
+        (entry(GW, options("lists")), coords[GW]),
+        (entry(AP2, options("lists")), coords[AP2]),
+        rids=RIDS,
+    )
+
+    async def read(api: Any, kind: str, device: str) -> dict[str, Any]:
+        return await reader(api, kind, f"{api}:{device}")
+
+    center.read = read
+    for eid, raw in ((GW, gw_list), (AP2, ap2_list)):
+        if raw is not None:
+            reader.answers[("freqlist", f"{eid}:phy1-ap0")] = raw
+    await _polls(center, clock, coords, 1000, 2)
+    fleet.hass.data[DATA_WIFI_RF_CENTER] = center
+    fleet.entries = [_fleet_entry(GW), _fleet_entry(AP2)]
+    (band,) = fleet_channel_plan(fleet.hass)["bands"]
+    return band
+
+
+def _freqs(*channels: int, restricted: tuple[int, ...] = ()) -> dict[str, Any]:
+    return {
+        "results": [
+            {
+                "band": 5,
+                "channel": ch,
+                "mhz": 5000 + 5 * ch,
+                "restricted": ch in restricted,
+                "flags": [],
+                "active": ch == 36,
+            }
+            for ch in channels
+        ]
+    }
+
+
+async def test_suggestion_uses_only_the_channels_the_radios_allow(disk, fleet) -> None:
+    lists = _freqs(36, 40, 44, 149, restricted=(40, 44))
+    band = await _lists(fleet, lists, lists)
+    assert band["suggestion"]["verified"] is True
+    moves = [r for r in band["suggestion"]["radios"] if r["changed"]]
+    assert [m["channel"] for m in moves] == [149]
+
+
+async def test_suggestion_stays_unverified_when_one_list_is_missing(
+    disk, fleet
+) -> None:
+    band = await _lists(fleet, _freqs(36, 149), None)
+    assert band["suggestion"]["verified"] is False
+    assert sorted(r["allowed_known"] for r in band["suggestion"]["radios"]) == [False, True]
+
+
+async def test_a_list_without_a_usable_channel_counts_as_unknown(disk, fleet) -> None:
+    lists = _freqs(36, 40, restricted=(36, 40))
+    band = await _lists(fleet, lists, lists)
+    assert band["suggestion"]["verified"] is False
+
+
+def test_allowed_channels_without_rf_are_empty() -> None:
+    assert rf_allowed_channels(MagicMock(), []) == {}

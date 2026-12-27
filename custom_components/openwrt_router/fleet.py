@@ -519,7 +519,12 @@ def fleet_channel_plan(
     router or changes a channel.
     """
     radios, mesh = _fleet_radios(hass, own=own, exclude=exclude)
-    return fleet_plan(radios, mesh_pairs=mesh, rf=rf_pair_evidence(hass))
+    return fleet_plan(
+        radios,
+        mesh_pairs=mesh,
+        rf=rf_pair_evidence(hass),
+        allowed=rf_allowed_channels(hass, radios),
+    )
 
 
 def _fleet_radios(
@@ -568,7 +573,9 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
     now = time.time() if now is None else now
     radios, mesh = _fleet_radios(hass)
     rf = rf_pair_evidence(hass)
-    plan = fleet_plan(radios, mesh_pairs=mesh, rf=rf)
+    plan = fleet_plan(
+        radios, mesh_pairs=mesh, rf=rf, allowed=rf_allowed_channels(hass, radios)
+    )
     store = async_get_neighbour_store(hass)
     out = tuning_output(
         plan, radios, mesh_pairs=mesh, rf=rf, neighbours=store.fresh(now)
@@ -659,6 +666,24 @@ def rf_pair_evidence(hass: HomeAssistant) -> PairEvidence | None:
     except Exception as err:  # noqa: BLE001 - the plan works without RF
         _LOGGER.debug("Wi-Fi channel plan: no RF evidence (%s)", type(err).__name__)
         return None
+
+
+@callback
+def rf_allowed_channels(
+    hass: HomeAssistant, radios: list[Radio]
+) -> dict[tuple[str, str, str], frozenset[int]]:
+    """The channels each radio reported as allowed; empty while RF is off.
+
+    From WiFi RF's memory (``rf_bridge.allowed_channels``), no router call. A
+    radio that is missing here keeps the usual channel list ("not verified").
+    """
+    try:
+        from .rf_bridge import allowed_channels
+
+        return allowed_channels(hass, radios)
+    except Exception as err:  # noqa: BLE001 - the plan works without RF
+        _LOGGER.debug("Wi-Fi channel plan: no channel lists (%s)", type(err).__name__)
+        return {}
 
 
 @callback

@@ -98,7 +98,7 @@ Liest zusätzlich, bei welchen Geräten Daten mehrfach gesendet werden müssen. 
 
 Liest beim Start einmal, welche Kanäle und Sendeleistungen das Gerät erlaubt. Empfehlung: an, wenn du die Funkanalyse nutzt.
 
-**Einzelheiten:** Liest die erlaubten Kanäle und Sendeleistungsstufen jedes Funkmoduls einmal beim Start und danach nur nach einem Kanal- oder Länderwechsel, nie in der normalen Abfrage. Etwa 2-4 KB pro Funkmodul. Wirkt nur mit „WLAN-Funkanalyse“.
+**Einzelheiten:** Liest die erlaubten Kanäle und Sendeleistungsstufen jedes Funkmoduls einmal beim Start und danach nur nach einem Kanal- oder Länderwechsel, nie in der normalen Abfrage. Etwa 2-4 KB pro Funkmodul. Wirkt nur mit „WLAN-Funkanalyse“. Der Kanalplan schlägt damit nur Kanäle vor, die das Gerät nutzen darf; ohne die Liste heißt sein Vorschlag „ungeprüft“.
 
 ### Funkanalyse: Kanal-Messung (vorbereitet) (`wifi_rf_survey`)
 

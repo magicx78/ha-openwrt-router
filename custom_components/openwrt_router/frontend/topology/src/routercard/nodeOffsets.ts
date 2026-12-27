@@ -2,10 +2,11 @@
  * nodeOffsets.ts — where the owner moved a router card to.
  *
  * The flex layout still places every card; a moved card keeps an offset
- * (logical pixels, before zoom) on top of that place. Offsets live in this
- * browser only (localStorage); "Anordnung zurücksetzen" clears them. A
- * storage that throws (private mode, blocked site data) just means nothing
- * is remembered.
+ * (logical pixels, before zoom) on top of that place. Two arrangements: the
+ * one an administrator saved for everyone (layoutApi.ts) and the one of this
+ * browser (localStorage), which wins. "Anordnung zurücksetzen" clears the
+ * browser's. A storage that throws (private mode, blocked site data) just
+ * means nothing is remembered.
  */
 
 export interface Offset { x: number; y: number }
@@ -89,10 +90,20 @@ export function loadOffsets(s: Store | null = store()): Offsets {
   try { return parseOffsets(s?.getItem(OFFSETS_KEY)); } catch { return {}; }
 }
 
-export function saveOffsets(offsets: Offsets, s: Store | null = store()): void {
+/** Was an arrangement of its own saved in this browser? */
+export function hasOwnLayout(s: Store | null = store()): boolean {
+  try { return s?.getItem(OFFSETS_KEY) != null; } catch { return false; }
+}
+
+export function sameOffsets(a: Offsets, b: Offsets): boolean {
+  return offsetsKey(a) === offsetsKey(b);
+}
+
+/** Remembers what differs from the shared arrangement; the same is forgotten. */
+export function saveOffsets(offsets: Offsets, s: Store | null = store(), shared: Offsets = {}): void {
   try {
     if (!s) return;
-    if (hasOffsets(offsets)) s.setItem(OFFSETS_KEY, JSON.stringify(offsets));
+    if (!sameOffsets(offsets, shared)) s.setItem(OFFSETS_KEY, JSON.stringify(offsets));
     else s.removeItem(OFFSETS_KEY);
   } catch { /* nothing remembered */ }
 }

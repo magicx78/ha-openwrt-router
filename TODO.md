@@ -245,14 +245,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (25)
+### Machbar ohne echte Hardware (23)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
-  Zuordnung `(entry_id, phy, band) -> Kanäle`; noch nicht verdrahtet ist die `freqlist` aus
-  der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
-  (1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag))
 - [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
       Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
       `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
@@ -288,8 +284,6 @@ Nächste Kandidaten für die Umsetzung.
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
   umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
   prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
-  (1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C))
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
   desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
@@ -646,6 +640,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
+- [x] **Router-Positionen für alle:** ein Administrator speichert die Anordnung der Topologie, eine eigene Anordnung
+  im Browser geht vor. Im Browser mit simulierten Daten geprüft.
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
@@ -780,6 +776,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
+- [x] **Erlaubte Kanäle je Funk angebunden:** der Kanalplan nutzt die Kanalliste der WLAN-Funkanalyse, passend zur
+  Kanalbreite; ohne Liste bleibt der Vorschlag „ungeprüft“. Nicht an echten Routern geprüft.
 - [x] **Nach dem Update an der echten Instanz geprüft (1.59.12):** Mesh-Paar ap4/ap6 weg, Panel
   stimmig; Reparaturmeldung (Zahl 2, Liste 7), Sensor-Felder (4/7) und Log („2 conflict(s)“)
   widersprachen sich – behoben in 1.59.13.
