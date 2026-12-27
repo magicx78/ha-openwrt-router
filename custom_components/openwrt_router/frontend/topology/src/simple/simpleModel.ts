@@ -29,6 +29,9 @@ export function internetInfo(data: TopologyData): InternetInfo {
   }
   const answered = gw.pingMs != null && gw.pingMs > 0;
   // An answer from the Internet beats the WAN flag (it can come over another interface).
+  if (gw.wanConnected === false && gw.pingMs === undefined) {
+    return { tone: 'unknown', label: 'Unbekannt', detail: 'Der Hauptrouter meldet keine Verbindung. Der Test ins Internet läuft noch.' };
+  }
   if (gw.wanConnected === false && !answered) {
     return { tone: 'bad', label: 'Kein Internet', detail: 'Der Hauptrouter hat keine Verbindung zum Anbieter.' };
   }
