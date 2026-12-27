@@ -1032,10 +1032,10 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Network Time Machine (Plan `docs/plans/2026-11-21-network-time-machine.md`, 1.50.0 bis 1.52.0)
 
-- [x] **Sprünge aus der Zeitreise treffen die Stelle:** Version im Configuration Manager hervorgehoben, sonst der passende
-  Bereich (RF-Zeitverlauf, Testverlauf, Anomalien). Mehr geht nicht: Audit-Einträge nennen dort kein Objekt.
 Entwicklerdoku: `docs/time-machine.md`.
 
+- [x] **Sprünge aus der Zeitreise treffen die Stelle:** Version im Configuration Manager hervorgehoben, sonst der passende
+  Bereich (RF-Zeitverlauf, Testverlauf, Anomalien). Mehr geht nicht: Audit-Einträge nennen dort kein Objekt.
 - [x] **Phase A** Leseschicht: Route `…/enterprise/timemachine/timeline`, ein Schalter für alle
       Router, Diagnose-Block, Enterprise-Tab „Zeitreise“ (1.50.0).
 - [x] **Phase B** Eigener Index: Marken für Ausfälle, HA-Lücken, Kanal/DFS, Uplink und
