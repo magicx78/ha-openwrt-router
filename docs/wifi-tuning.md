@@ -14,8 +14,8 @@ ist gebaut und mit simulierten Routern getestet, aber gesperrt (siehe „Automat
 
 | Ansicht | Ort | Inhalt |
 |---|---|---|
-| Einfach | Karte „WLAN-Abstimmung“ | Ein Satz zum Zustand, fünf Angaben in Alltagssprache, kein Knopf |
-| Experte | Enterprise → „WLAN-Abstimmung“ | Jeder Schritt mit Klasse, Gründen, Reihenfolge und Rückweg; Nachbar-WLANs je Kanal; Suche starten |
+| Einfach | Karte „WLAN-Abstimmung“ | Ein Satz zum Zustand, sieben Angaben in Alltagssprache, kein Knopf |
+| Experte | Enterprise → „WLAN-Abstimmung“ | Jeder Schritt mit Klasse, Gründen, Reihenfolge und Rückweg; gemessene Überschneidungen; Hinweise zu Kanalbreite, Sendeleistung, Roaming; Nachbar-WLANs je Kanal; Suche starten |
 
 Beide lesen dieselbe Antwort (`GET /api/openwrt_router/enterprise/wifi/tuning`), die Zahlen sind
 gleich. Lesen darf, wer WiFi Intelligence lesen darf. Die Zahl der Überschneidungen ist die des
@@ -85,6 +85,33 @@ heißt mindestens 3 Punkte Unterschied. Das sind Startwerte, nicht an echten Net
 Router antworten, zeigt erst die erste Suche. Ein Funkmodul, das nicht suchen kann, wird markiert
 und bis zum Neustart nicht wieder gefragt.
 
+## Gemessene Überschneidungen
+
+Der Kanalplan rechnet nur mit Kanälen. Zwei Stationen auf einem Kanal stören sich aber nur, wenn sie
+sich hören. Die Suche nach Nachbar-WLANs hört auch die eigenen Stationen. Daraus steht je
+Überschneidung: hören sich stark (ab −65 dBm), mittel (ab −75 dBm), schwach, nicht, oder „nicht
+gemessen“. „Harmlos“ zählen nur gemessene Paare, die sich schwach oder nicht hören. Ohne Suche wird
+nichts harmlos genannt. Eine Richtung genügt, und es zählt die stärkste Messung zwischen den beiden
+Routern im Band.
+
+## Kanalbreite, Sendeleistung, Roaming
+
+Hinweise für eine Fachperson (`wifi_balance.py`). Nichts davon ist ein Schritt der Automatik, die nur
+Kanäle wechselt.
+
+| Bereich | Hinweis | Wann |
+|---|---|---|
+| Kanalbreite | Breiter Kanal auf 2,4 GHz | Ein Funkmodul nutzt dort mehr als 20 MHz |
+| Kanalbreite | Mit 80 MHz blieben weniger Überschneidungen | Die 80-MHz-Variante des Kanalplans ist besser als jede Kanalwahl bei heutigen Breiten; mit den Wechseln je Funkmodul |
+| Sendeleistung | Sehr unterschiedliche Sendeleistung | Im selben Band liegen mindestens 6 dB zwischen den Stationen |
+| Sendeleistung | Zwei laute Stationen auf einem Kanal | Beide ab 20 dBm und sie hören sich stark (nur mit Suche) |
+| Roaming | Client-Steuerung nur auf einem Teil | usteer antwortet auf manchen WLAN-Routern, auf anderen nicht |
+
+Die Sendeleistung kommt aus der normalen Abfrage und fehlt bei Routern, die sie nicht melden. Der
+usteer-Stand ist der der Client-Stabilität; solange er für einen Router noch unbekannt ist, gibt es
+keinen Hinweis. Einstellungen für 802.11r/k/v liest die Integration nicht, dazu sagt sie nichts.
+Die Schwellen sind Startwerte.
+
 ## Automatik
 
 Der automatische Lauf (`wifi_tune_run.py`) macht je Lauf höchstens einen Schritt:
@@ -106,6 +133,7 @@ Vor der ersten Änderung an echten Routern wird der Nutzer gefragt.
 | Datei | Inhalt |
 |---|---|
 | `wifi_tune.py` | Schritte, Klassen, Reihenfolge (reine Logik) |
+| `wifi_balance.py` | Gemessene Überschneidungen, Hinweise zu Breite, Leistung, Roaming (reine Logik) |
 | `wifi_tune_run.py` | Automatischer Lauf gegen einen Schreiber (ohne Aufrufer) |
 | `wifi_neighbours.py` | Suchergebnis auf Kanal und Stärke kürzen, Speicher, Übersicht |
 | `wifi_scan.py` | Suche über die Flotte, einziger Nutzer von `api.async_rf_scan` |

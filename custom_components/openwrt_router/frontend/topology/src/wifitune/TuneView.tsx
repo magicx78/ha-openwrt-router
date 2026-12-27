@@ -10,9 +10,9 @@ import configCSS from '../enterprise/config/config.css?inline';
 import wifiCSS from '../enterprise/wifi/wifi.css?inline';
 import { Notice } from '../enterprise/config/configUi';
 import { Fact, SectionBox, ToneBadge } from '../enterprise/wifi/wifiUi';
-import type { NeighbourChannel, StepClass, TuneApi, TuneData, TuneStep } from './tuneModel';
+import type { Advice, NeighbourChannel, StepClass, TuneApi, TuneData, TuneStep } from './tuneModel';
 import {
-  CLASS_HINT, CLASS_LABEL, LOCKED_TEXT, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, scanOutcome,
+  AREA_EMPTY, AREA_TITLE, CLASS_HINT, CLASS_LABEL, HEARD_LABEL, adviceText, measuredLine, LOCKED_TEXT, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, scanOutcome,
   stepText, tuneHeadline,
 } from './tuneModel';
 import { useTune } from './useTune';
@@ -48,6 +48,66 @@ function Steps({ data, cls }: { data: TuneData; cls: StepClass }) {
       {steps.length === 0
         ? <span className="wifi-unknown">Keine Änderung in dieser Gruppe.</span>
         : <ul className="wifi-cards">{steps.map(s => <StepRow key={`${s.router} ${s.radio} ${s.source}`} s={s} />)}</ul>}
+    </SectionBox>
+  );
+}
+
+const HEARD_TONE = { strong: 'warn', medium: 'warn', weak: 'ok', not_heard: 'ok', unknown: 'muted' } as const;
+
+function Measured({ data }: { data: TuneData }) {
+  const pairs = data.measured.pairs;
+  return (
+    <SectionBox
+      title="Gemessene Überschneidungen"
+      hint="Der Kanalplan rechnet nur mit Kanälen. Ob sich zwei Stationen auf einem Kanal wirklich stören, hängt davon ab, wie gut sie sich hören. Das zeigt die Suche nach Nachbar-WLANs, die auch die eigenen Stationen hört."
+    >
+      <div className="cfg-hint">{measuredLine(data)}</div>
+      {pairs.length > 0 && (
+        <ul className="wifi-rows">
+          {pairs.map(p => (
+            <li key={`${p.band} ${p.radios.join(' ')}`} className="wifi-row">
+              <span className="wifi-row__title">{p.radios.join(' + ')} · {bandName(p.band)}</span>
+              <ToneBadge tone={HEARD_TONE[p.heard]}>{HEARD_LABEL[p.heard]}{p.signal_dbm !== null && ` (${p.signal_dbm} dBm)`}</ToneBadge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionBox>
+  );
+}
+
+function AdviceItem({ a }: { a: Advice }) {
+  const [title, text] = adviceText(a);
+  return (
+    <li className="wifi-card">
+      <div className="wifi-card__head"><span className="wifi-card__title">{title}</span></div>
+      <div className="cfg-hint">{text}</div>
+      {a.moves && a.moves.length > 0
+        ? (
+          <ul className="wifi-rows">
+            {a.moves.map(m => (
+              <li key={`${m.router} ${m.radio}`} className="wifi-row">
+                <span className="wifi-row__title">{m.router} {m.radio}</span>
+                <span className="wifi-val">Kanal {m.channel_now} / {m.width_now} MHz → Kanal {m.channel} / {m.width_mhz} MHz</span>
+                {m.dfs && <span className="wifi-muted">Radarkanal (DFS)</span>}
+              </li>
+            ))}
+          </ul>
+        )
+        : a.radios && a.radios.length > 0 && <Fact name="Funkmodule">{a.radios.join(' · ')}</Fact>}
+      {a.with && <Fact name="Antwortet">{a.with.join(' · ')}</Fact>}
+      {a.without && <Fact name="Antwortet nicht">{a.without.join(' · ')}</Fact>}
+    </li>
+  );
+}
+
+function AdviceArea({ data, area }: { data: TuneData; area: Advice['area'] }) {
+  const items = data.advice.filter(a => a.area === area);
+  return (
+    <SectionBox title={AREA_TITLE[area]} hint="Hinweise für eine Fachperson. Nichts davon ändert die Integration, auch die Automatik nicht.">
+      {items.length === 0
+        ? <span className="wifi-unknown">{AREA_EMPTY[area]}</span>
+        : <ul className="wifi-cards">{items.map((a, i) => <AdviceItem key={`${a.kind} ${a.band ?? ''} ${i}`} a={a} />)}</ul>}
     </SectionBox>
   );
 }
@@ -168,11 +228,6 @@ export function TuneView({ api, initial = null }: { api: TuneApi; initial?: Tune
                 <span className="wifi-kpi__sub">mehr geht bei heutigen Kanalbreiten nicht</span>
               </div>
             </div>
-            {data.ideas.map(i => (
-              <Fact key={i.band} name={`Idee für ${bandName(i.band)}`}>
-                Mit {i.width_mhz ?? '—'} MHz statt breiterer Kanäle blieben {i.left} statt {i.instead_of} Überschneidungen. Schmalere Kanäle sind langsamer, darum ist das kein Schritt, sondern eine Entscheidung.
-              </Fact>
-            ))}
           </SectionBox>
           <SectionBox title="Automatik" hint="Der automatische Lauf macht höchstens einen Schritt, prüft danach, ob das Funkmodul auf dem neuen Kanal wieder da ist, und stellt sonst den alten Kanal zurück.">
             <Notice tone="info"><strong>Gesperrt.</strong> {LOCKED_TEXT} Der Lauf ist bisher nur mit simulierten Routern geprüft.</Notice>
@@ -182,6 +237,10 @@ export function TuneView({ api, initial = null }: { api: TuneApi; initial?: Tune
           <Steps data={data} cls="auto" />
           <Steps data={data} cls="admin" />
           <Steps data={data} cls="never" />
+          <Measured data={data} />
+          <AdviceArea data={data} area="width" />
+          <AdviceArea data={data} area="power" />
+          <AdviceArea data={data} area="roaming" />
           <Neighbours data={data} busy={busy} onScan={() => void scan()} />
         </div>
       )}

@@ -42,6 +42,46 @@ def own_marks(bssids: Iterable[Any]) -> frozenset[tuple[str, ...]]:
     return frozenset(o[1:5] for o in map(_octets, bssids) if o is not None)
 
 
+# What one own radio hears of the fleet's own radios: (router entry, signal).
+OwnHeard = tuple[tuple[str, int | None], ...]
+
+
+def own_index(pairs: Iterable[tuple[Any, str]]) -> dict[tuple[str, ...], str]:
+    """Middle octets of own BSSIDs -> the router (entry id) they belong to."""
+    index: dict[tuple[str, ...], str] = {}
+    for bssid, entry_id in pairs:
+        octets = _octets(bssid)
+        if octets is not None:
+            index[octets[1:5]] = entry_id
+    return index
+
+
+def reduce_own(
+    results: Any, band: str, index: Mapping[tuple[str, ...], str]
+) -> OwnHeard:
+    """The fleet's own routers one scan heard in ``band``: (entry id, signal).
+
+    Per router the strongest of its networks. This is the fleet's own data
+    (which of the own stations hear each other), no neighbour is in it.
+    """
+    best: dict[str, int | None] = {}
+    for entry in results if isinstance(results, list) else []:
+        if not isinstance(entry, Mapping):
+            continue
+        octets = _octets(entry.get("bssid"))
+        entry_id = index.get(octets[1:5]) if octets else None
+        entry_band = band_from_frequency(entry.get("mhz")) or entry.get("band")
+        if entry_id is None or entry_band != band:
+            continue
+        signal = entry.get("signal")
+        ok = isinstance(signal, int) and not isinstance(signal, bool)
+        value = signal if ok and -120 <= signal < 0 else None
+        old = best.get(entry_id, -999)
+        if entry_id not in best or (value is not None and (old is None or value > old)):
+            best[entry_id] = value
+    return tuple(sorted(best.items()))
+
+
 def reduce_scan(results: Any, band: str, own: frozenset[tuple[str, ...]]) -> Heard:
     """Foreign networks of one ``iwinfo scan`` answer as (channel, signal).
 
@@ -72,13 +112,16 @@ class NeighbourStore:
     """What each own radio heard, and when (memory only)."""
 
     heard: dict[RadioKey, Heard] = field(default_factory=dict)
+    # own routers each radio heard (entry id, signal); same age as ``heard``
+    own: dict[RadioKey, OwnHeard] = field(default_factory=dict)
     at: dict[RadioKey, float] = field(default_factory=dict)
     # radios on which a scan failed: not tried again until a restart
     failed: dict[RadioKey, str] = field(default_factory=dict)
 
-    def put(self, key: RadioKey, heard: Heard, now: float) -> None:
+    def put(self, key: RadioKey, heard: Heard, now: float, own: OwnHeard = ()) -> None:
         """Keep the result of one scan."""
         self.heard[key] = heard
+        self.own[key] = own
         self.at[key] = now
         self.failed.pop(key, None)
 
@@ -89,7 +132,7 @@ class NeighbourStore:
 
     def forget(self, entry_id: str) -> None:
         """Drop a router (entry unloaded)."""
-        for table in (self.heard, self.at, self.failed):
+        for table in (self.heard, self.own, self.at, self.failed):
             for key in [k for k in table if k[0] == entry_id]:
                 del table[key]
 
@@ -100,6 +143,28 @@ class NeighbourStore:
             for k, h in self.heard.items()
             if 0 <= now - self.at.get(k, 0.0) <= MAX_AGE_S
         }
+
+
+def mutual(
+    store: NeighbourStore, a: Radio, b: Radio, now: float
+) -> tuple[bool, int | None]:
+    """(measured, strongest signal) between two own radios of one band.
+
+    ``measured`` is True when at least one of the two was scanned recently;
+    the signal is None when neither heard the other's router (or without a
+    reading). One direction is enough: radio links are close to symmetric.
+    """
+    fresh = store.fresh(now)
+    measured = False
+    best: int | None = None
+    for me, other in ((a, b), (b, a)):
+        if me.key not in fresh:
+            continue
+        measured = True
+        for entry_id, signal in store.own.get(me.key, ()):
+            if entry_id == other.entry_id and signal is not None:
+                best = signal if best is None else max(best, signal)
+    return measured, best
 
 
 def overview(

@@ -52,7 +52,46 @@ export interface ScanRow {
   outcome: string;
 }
 
+export type Heard = 'strong' | 'medium' | 'weak' | 'not_heard' | 'unknown';
+
+export interface MeasuredPair {
+  band: string;
+  type: string;
+  radios: string[];
+  heard: Heard;
+  signal_dbm: number | null;
+}
+
+export interface WidthMove {
+  router: string;
+  radio: string;
+  channel_now: number;
+  width_now: number;
+  channel: number;
+  width_mhz: number;
+  dfs: boolean;
+}
+
+export interface Advice {
+  area: 'width' | 'power' | 'roaming';
+  kind: string;
+  band?: string;
+  radios?: string[];
+  width_mhz?: number | null;
+  left?: number;
+  instead_of?: number;
+  today?: number;
+  moves?: WidthMove[];
+  min_dbm?: number;
+  max_dbm?: number;
+  signal_dbm?: number | null;
+  with?: string[];
+  without?: string[];
+}
+
 export interface TuneData {
+  measured: { pairs: MeasuredPair[]; counts: Record<Heard, number>; harmless: number; measured: number };
+  advice: Advice[];
   state: TuneState;
   routers: number;
   radios: number;
@@ -61,7 +100,6 @@ export interface TuneData {
   after_all: number;
   counts: Record<StepClass, number>;
   steps: TuneStep[];
-  ideas: { kind: string; band: string; width_mhz: number | null; left: number; instead_of: number }[];
   neighbours: {
     known: boolean;
     radios: NeighbourRadio[];
@@ -213,4 +251,68 @@ export function tuneError(status: number | null): string {
   if (status === 404) return 'Die WLAN-Abstimmung gibt es erst nach einem Neustart von Home Assistant.';
   if (status === 503) return 'Die WLAN-Abstimmung startet noch. Bitte gleich noch einmal versuchen.';
   return 'Die WLAN-Abstimmung lässt sich gerade nicht laden.';
+}
+
+export const HEARD_LABEL: Record<Heard, string> = {
+  strong: 'hören sich stark',
+  medium: 'hören sich mittel',
+  weak: 'hören sich schwach',
+  not_heard: 'hören sich nicht',
+  unknown: 'nicht gemessen',
+};
+
+export const AREA_TITLE: Record<Advice['area'], string> = {
+  width: 'Kanalbreite',
+  power: 'Sendeleistung',
+  roaming: 'Roaming',
+};
+
+export const AREA_EMPTY: Record<Advice['area'], string> = {
+  width: 'Kein Hinweis: Schmalere Kanäle brächten bei dieser Kanalbelegung nichts.',
+  power: 'Kein Hinweis. Verglichen wird nur, wo die Router ihre Sendeleistung melden.',
+  roaming: 'Kein Hinweis. Geprüft wird, ob die Client-Steuerung (usteer) auf allen WLAN-Routern antwortet.',
+};
+
+/** One piece of advice: [title, what it means and what to weigh]. */
+export function adviceText(a: Advice): [string, string] {
+  const band = bandName(a.band ?? '');
+  switch (a.kind) {
+    case 'narrow_24':
+      return [
+        `${band}: breiter Kanal auf ${plural(a.radios?.length ?? 0, 'Funkmodul', 'Funkmodulen')}`,
+        'Auf 2,4 GHz gibt es nur drei Kanäle, die sich nicht überlappen. Ein 40 MHz breiter Kanal belegt zwei davon und stört die anderen Stationen. Üblich sind 20 MHz.',
+      ];
+    case 'narrow_band':
+      return [
+        `${band}: mit ${a.width_mhz ?? '—'} MHz blieben ${a.left} statt ${a.instead_of} Überschneidungen`,
+        `Heute sind es ${a.today}. Schmalere Kanäle schaffen Platz für mehr Stationen nebeneinander, die Höchstgeschwindigkeit ganz nah am Router sinkt dafür. Bei vielen Stationen ist das meist der bessere Tausch.`,
+      ];
+    case 'power_spread':
+      return [
+        `${band}: Sendeleistung zwischen ${a.min_dbm} und ${a.max_dbm} dBm`,
+        'Die Stationen senden sehr unterschiedlich stark. Geräte bleiben dann gern an der lauten Station hängen, auch wenn eine andere näher ist. Ähnliche Werte helfen beim Wechsel zwischen den Stationen.',
+      ];
+    case 'power_cochannel':
+      return [
+        `${band}: zwei laute Stationen auf einem Kanal hören sich stark (${a.signal_dbm ?? '—'} dBm)`,
+        'Beide teilen sich die Sendezeit. Weniger Sendeleistung an einer oder beiden verkleinert den Bereich, in dem sie sich stören. Die Reichweite sinkt dabei auch.',
+      ];
+    case 'usteer_partial':
+      return [
+        `Client-Steuerung antwortet auf ${a.with?.length ?? 0} von ${(a.with?.length ?? 0) + (a.without?.length ?? 0)} WLAN-Routern`,
+        'usteer lenkt Geräte zur besten Station, wenn alle Stationen mitmachen. Läuft es nur auf einem Teil, fehlen ihm die anderen als Ziel. Das kann Absicht sein, zum Beispiel während eines Tests.',
+      ];
+    default:
+      return ['Weiterer Hinweis', 'Ein Hinweis, den diese Version des Panels nicht kennt.'];
+  }
+}
+
+/** How much the stations really disturb each other, for everybody. */
+export function measuredLine(d: TuneData): string {
+  const total = d.measured.pairs.length;
+  if (total === 0) return 'Keine Überschneidungen.';
+  if (d.measured.measured === 0) return 'Noch nicht gemessen. Das zeigt erst eine Suche nach Nachbar-WLANs.';
+  const rest = total - d.measured.measured;
+  return `${d.measured.harmless} von ${total} Überschneidungen sind harmlos, weil sich die Stationen kaum hören`
+    + (rest > 0 ? `. ${rest} noch nicht gemessen.` : '.');
 }

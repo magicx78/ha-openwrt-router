@@ -50,6 +50,7 @@ from .channel_plan import (
     format_finding,
     mesh_ifaces_from_data,
     mesh_pairs,
+    phy_of,
     radios_from_ap_interfaces,
     rf_downgraded,
 )
@@ -65,7 +66,9 @@ from .issues import (
     async_raise_issue,
     router_unreachable_issue_id,
 )
+from .wifi_balance import balance_output
 from .wifi_neighbours import NeighbourStore
+from .wifi_neighbours import mutual as neighbour_mutual
 from .wifi_neighbours import overview as neighbour_overview
 from .wifi_tune import tuning_output
 
@@ -571,6 +574,30 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
         plan, radios, mesh_pairs=mesh, rf=rf, neighbours=store.fresh(now)
     )
     out["neighbours"] = neighbour_overview(store, radios, now)
+    txpower: dict[tuple[str, str], Any] = {}
+    usteer: dict[str, tuple[str, Any]] = {}
+    with_radio = {r.entry_id for r in radios}
+    for entry_id, title, coordinator in _plan_sources(hass):
+        data = getattr(coordinator, "data", None)
+        if data is None or entry_id not in with_radio:
+            continue
+        for iface in getattr(data, "ap_interfaces", None) or []:
+            ifname = str(iface.get("ifname") or "")
+            phy = str(iface.get("phy") or phy_of(ifname))
+            if phy and iface.get("txpower") is not None:
+                txpower.setdefault((entry_id, phy), iface.get("txpower"))
+        stability = getattr(data, "client_stability", None)
+        status = stability.get("usteer") if isinstance(stability, Mapping) else None
+        usteer[entry_id] = (title, status)
+    out.update(
+        balance_output(
+            plan,
+            radios,
+            txpower=txpower,
+            usteer=usteer,
+            mutual=lambda a, b: neighbour_mutual(store, a, b, now),
+        )
+    )
     out["automation"] = {
         "released": write_path_released(),
         "writer": False,

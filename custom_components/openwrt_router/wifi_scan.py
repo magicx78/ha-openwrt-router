@@ -40,7 +40,13 @@ from .rf_scan_policy import (
     ScanState,
     decide_scan,
 )
-from .wifi_neighbours import NeighbourStore, own_marks, reduce_scan
+from .wifi_neighbours import (
+    NeighbourStore,
+    own_index,
+    own_marks,
+    reduce_own,
+    reduce_scan,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -143,11 +149,13 @@ async def async_scan_fleet(
     sources = _sources(hass)
     radios, mesh = _fleet_radios(hass)
     mesh_keys = frozenset(k for pair in mesh for k in pair)
-    own = own_marks(
-        iface.get(RADIO_KEY_BSSID)
-        for runtime in sources.values()
+    bssids = [
+        (iface.get(RADIO_KEY_BSSID), entry_id)
+        for entry_id, runtime in sources.items()
         for iface in _ap_ifaces(runtime)
-    )
+    ]
+    own = own_marks(b for b, _e in bssids)
+    index = own_index(bssids)
     outcome: dict[Any, str] = {}
     pending = sorted(radios, key=lambda r: (r.router, r.band, r.phy))
     for round_no in range(MAX_ROUNDS):
@@ -183,7 +191,16 @@ async def async_scan_fleet(
                     store.at[radio.key] = clock()
                 outcome[radio.key] = err.reason
                 continue
-            store.put(radio.key, reduce_scan(found, radio.band, own), clock())
+            store.put(
+                radio.key,
+                reduce_scan(found, radio.band, own),
+                clock(),
+                tuple(
+                    (e, sig)
+                    for e, sig in reduce_own(found, radio.band, index)
+                    if e != radio.entry_id
+                ),
+            )
             outcome[radio.key] = "scanned"
         pending = waiting
         if not pending:

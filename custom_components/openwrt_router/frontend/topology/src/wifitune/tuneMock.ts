@@ -11,10 +11,33 @@ const step = (extra: Partial<TuneStep>): TuneStep => ({
 const NO_SCAN = { running: false, started_at: null, radios: [] };
 const LOCKED = { released: false, writer: false, state: 'locked' };
 
+const NOT_MEASURED = { strong: 0, medium: 0, weak: 0, not_heard: 0, unknown: 0 };
+
 export const MOCK_TUNE_AUTO: TuneData = {
+  measured: {
+    harmless: 4, measured: 6,
+    counts: { strong: 1, medium: 1, weak: 2, not_heard: 2, unknown: 3 },
+    pairs: [
+      { band: '2.4g', type: 'same_channel', radios: ['AP Flur phy0', 'AP Keller phy0'], heard: 'strong', signal_dbm: -58 },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Büro phy0', 'AP Dach phy0'], heard: 'medium', signal_dbm: -71 },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Dach phy0', 'AP Keller phy0'], heard: 'weak', signal_dbm: -84 },
+      { band: '5g', type: 'overlap', radios: ['AP Büro phy1', 'AP Flur phy1'], heard: 'weak', signal_dbm: -80 },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Keller phy0', 'Router Test phy0'], heard: 'not_heard', signal_dbm: null },
+      { band: '5g', type: 'same_channel', radios: ['AP Dach phy1', 'AP Keller phy1'], heard: 'not_heard', signal_dbm: null },
+      { band: '5g', type: 'overlap', radios: ['AP Büro phy1', 'Router Test phy1'], heard: 'unknown', signal_dbm: null },
+      { band: '5g', type: 'overlap', radios: ['AP Flur phy1', 'Router Test phy1'], heard: 'unknown', signal_dbm: null },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Laden phy0', 'AP Dach phy0'], heard: 'unknown', signal_dbm: null },
+    ],
+  },
+  advice: [
+    { area: 'width', kind: 'narrow_24', band: '2.4g', radios: ['AP Dach phy0'] },
+    { area: 'width', kind: 'narrow_band', band: '5g', width_mhz: 80, left: 1, instead_of: 3, today: 4, radios: ['Router Test phy1'], moves: [{ router: 'Router Test', radio: 'phy1', channel_now: 36, width_now: 160, channel: 52, width_mhz: 80, dfs: true }] },
+    { area: 'power', kind: 'power_spread', band: '2.4g', min_dbm: 14, max_dbm: 23, radios: ['Router Test phy0: 23 dBm', 'AP Keller phy0: 20 dBm', 'AP Dach phy0: 14 dBm'] },
+    { area: 'power', kind: 'power_cochannel', band: '2.4g', signal_dbm: -58, radios: ['AP Flur phy0: 20 dBm', 'AP Keller phy0: 20 dBm'] },
+    { area: 'roaming', kind: 'usteer_partial', with: ['AP Keller'], without: ['AP Büro', 'AP Dach', 'AP Flur', 'AP Laden', 'Router Test'] },
+  ],
   state: 'improvable_auto', routers: 7, radios: 13, conflicts: 9, after_auto: 6, after_all: 4,
   counts: { auto: 3, admin: 2, never: 1 },
-  ideas: [{ kind: 'narrower_width', band: '5g', width_mhz: 80, left: 1, instead_of: 3 }],
   steps: [
     step({ router: 'AP Keller', order: 1, conflicts_before: 5, conflicts_after: 3, neighbours_now: 7, neighbours_target: 2 }),
     step({ router: 'AP Flur', channel: 11, order: 2, conflicts_before: 3, conflicts_after: 2 }),
@@ -54,8 +77,16 @@ export const MOCK_TUNE_AUTO: TuneData = {
 
 /** The real fleet of 2026-12-21 as the backend answers it (role names only). */
 export const MOCK_TUNE_ADMIN: TuneData = {
+  measured: {
+    harmless: 0, measured: 0, counts: { ...NOT_MEASURED, unknown: 2 },
+    pairs: [
+      { band: '5g', type: 'overlap', radios: ['ap3 phy1', 'gateway phy1'], heard: 'unknown', signal_dbm: null },
+      { band: '5g', type: 'same_channel', radios: ['aP7 wl0', 'ap5 phy2'], heard: 'unknown', signal_dbm: null },
+    ],
+  },
+  advice: [{ area: 'width', kind: 'narrow_band', band: '5g', width_mhz: 80, left: 2, instead_of: 5, today: 7, radios: [], moves: [] }],
   state: 'improvable_admin', routers: 7, radios: 14, conflicts: 11, after_auto: 11, after_all: 9,
-  counts: { auto: 0, admin: 2, never: 0 }, ideas: [],
+  counts: { auto: 0, admin: 2, never: 0 },
   steps: [
     step({ router: 'ap5', radio: 'phy2', band: '5g', channel_now: 36, channel: 52, width_mhz: 80, rollback_channel: 36, class: 'admin', reasons: ['dfs_target'] }),
     step({ router: 'gateway', radio: 'phy1', band: '5g', channel_now: 36, channel: 100, width_mhz: 160, rollback_channel: 36, class: 'admin', reasons: ['dfs_target'] }),
@@ -66,6 +97,7 @@ export const MOCK_TUNE_ADMIN: TuneData = {
 
 export const MOCK_TUNE_TUNED: TuneData = {
   ...MOCK_TUNE_ADMIN, state: 'tuned', conflicts: 4, after_auto: 4, after_all: 4, counts: { auto: 0, admin: 0, never: 0 }, steps: [],
+  measured: { harmless: 0, measured: 0, counts: NOT_MEASURED, pairs: [] }, advice: [],
 };
 
 export const MOCK_TUNE_UNKNOWN: TuneData = {
