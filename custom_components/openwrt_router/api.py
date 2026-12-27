@@ -10020,8 +10020,7 @@ async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | N
         if isinstance(data, dict)
         and data.get(".type") == "wifi-iface"
         and (
-            str(data.get("mode") or "ap").lower() != "ap"
-            or _uci_bool(data.get("wds"))
+            str(data.get("mode") or "ap").lower() != "ap" or _uci_bool(data.get("wds"))
         )
     }
     sections: list[dict[str, str]] = []
