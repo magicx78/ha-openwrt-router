@@ -42,6 +42,7 @@
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients (nur als Pseudonym), Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
+| 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten; nur lesend, nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |

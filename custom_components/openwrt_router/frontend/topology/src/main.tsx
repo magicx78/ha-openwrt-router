@@ -14,6 +14,7 @@ import simpleCSS from './simple/simple.css?inline';
 import glossaryCSS from './glossary/glossary.css?inline';
 import internetLogCSS from './internetlog/internetlog.css?inline';
 import weeklyCSS from './weekly/weekly.css?inline';
+import openingsCSS from './openings/openings.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
 import { createGuestApi, type GuestApi } from './simple/guestApi';
@@ -30,13 +31,15 @@ import { bindTimeMachineHass } from './enterprise/timemachine/register';
 import { bindSelfHealingHass, installSelfHealingMock } from './enterprise/selfhealing/register';
 import { installWeekly } from './weekly/register';
 import { createWeeklyApi, type WeeklyApi } from './weekly/weeklyApi';
+import { installOpenings } from './openings/register';
+import { createOpeningsApi, type OpeningsApi } from './openings/openingsApi';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${openingsCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -61,6 +64,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _internetLog = createInternetLogApi(() => this._hass);
   // Weekly report: card in "Einfach", Enterprise tab in "Experte".
   private readonly _weekly = createWeeklyApi(() => this._hass);
+  // Open ports: card in "Einfach", Enterprise tab in "Experte" (administrators only).
+  private readonly _openings = createOpeningsApi(() => this._hass);
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
   private _retryTimer: ReturnType<typeof setTimeout> | null = null;
   private _fetching = false;
@@ -94,6 +99,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     // Self-Healing Center tab (Enterprise): same hass; reads only (observe only in 1.53.0).
     bindSelfHealingHass(() => this._hass);
     installWeekly(this._weekly);
+    installOpenings(this._openings);
   }
 
   connectedCallback() {
@@ -245,7 +251,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -350,9 +356,10 @@ if (rootEl) {
   const devRoot = createRoot(devContainer);
   let devGuest: GuestApi | undefined;
   let devWeekly: WeeklyApi | undefined;
+  let devOpenings: OpeningsApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} openings={devOpenings} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -368,6 +375,14 @@ if (rootEl) {
     void import('./weekly/weeklyMock').then(m => {
       devWeekly = m.createMockWeeklyApi(!devParams.has('nonadmin'));
       installWeekly(devWeekly);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?openingsmock[=none|low|unreadable|nogateway] shows invented open ports.
+  if (import.meta.env.DEV && devParams.has('openingsmock')) {
+    void import('./openings/openingsMock').then(m => {
+      devOpenings = m.createMockOpeningsApi(devParams.get('openingsmock') || 'default', !devParams.has('nonadmin'));
+      installOpenings(devOpenings);
       renderDev(MOCK_DATA);
     });
   }
