@@ -65,6 +65,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Fachbegriffe:** Gepunktet unterstrichene Wörter wie dBm, Kanal oder VLAN erklären sich beim Antippen in Alltagssprache, auf Deutsch oder Englisch ([`docs/panel-glossary.md`](docs/panel-glossary.md)).
 
+**Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
+
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.
 
 ### 🧩 Dashboard-Karten

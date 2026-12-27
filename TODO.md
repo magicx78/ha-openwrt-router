@@ -25,12 +25,15 @@ Stand: 2026-12-27 · Version: v1.60.0
 - [x] **Umschalter und einfache Ansicht** im Panel gebaut.
 - [ ] **Nach dem Update am echten Panel prüfen:** Start als Administrator mit „Experte“, als normaler
   Benutzer mit „Einfach“; gleiche Problemzahl in beiden; einfache Ansicht in der Companion-App.
-- [ ] **Startassistent für neue Router,** Schritt für Schritt.
 - [x] **Fachbegriffe erklären** beim Antippen, in beiden Ansichten (docs/panel-glossary.md).
 - [ ] **Fachbegriffe nach dem Update am echten Panel prüfen:** Antippen in der Companion-App,
   Enterprise-Tabs mit echten Daten.
 - [ ] **Fachbegriffe in den Dashboard-Karten** (`src/glossary/terms.ts` ist dafür vorbereitet).
-- [ ] **Gäste-WLAN mit QR-Code** in „Einfach“; Rechte und Umgang mit dem Kennwort vorher klären.
+- [x] **Gäste-WLAN mit QR-Code** in „Einfach“ (docs/guest-wifi.md), mit simulierten Routern geprüft.
+- [ ] **Gäste-WLAN nach dem Update prüfen:** freigeben, QR-Code mit iPhone und Android scannen, als
+  normaler Benutzer ansehen; das Haupt-WLAN muss abgelehnt werden.
+- [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
+  eigenem Plan und Freigabe.
 - [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 

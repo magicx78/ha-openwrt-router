@@ -649,6 +649,10 @@ DEFAULT_TOPOLOGY_PORT_DEBUG = False
 # The panel is shared by all entries: it is public if ANY loaded entry has it on.
 CONF_TOPOLOGY_PANEL_ALL_USERS = "topology_panel_all_users"
 DEFAULT_TOPOLOGY_PANEL_ALL_USERS = False
+# Guest Wi-Fi networks an administrator released for the QR code of the panel:
+# [{"ssid": str, "all_users": bool}]. Written by guest_wifi, not by the options
+# form; never holds a password. "ssid" is redacted in the diagnostics.
+OPTION_GUEST_WIFI_QR = "guest_wifi_qr"
 
 # Options flag: enable the per-radio / per-AP / per-port sensors in one go
 # instead of one click per entity (disabled by default, see extended_sensors.py).

@@ -100,6 +100,8 @@ BUNDLE_VERSIONS = {
     "c24391e3f3d887f066fc3e8766288f51dba34f360effea2b0804b1aaddbdc59c": "20261227-simpleview-1",
     # "Kein Internet" only after a ping was tried
     "16d88ba006c29649bf0ac289e071f9ce8c3c0ef8dadad3aed8ddc32c0b32e08e": "20261227-simpleview-2",
+    # guest Wi-Fi with QR code in the view "Einfach"
+    "7989bf9cd0fbdf7ac248c194828cc547a4ec40faf00e5b9a4ed36e8a9dc82831": "20261227-guestwifi-1",
 }
 
 CDN_HOSTS = (

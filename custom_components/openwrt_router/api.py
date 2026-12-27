@@ -4581,6 +4581,34 @@ class OpenWrtAPI:
         )
         return result.get("values", {})
 
+    async def async_read_wireless_secrets(self) -> dict[str, Any]:
+        """Read the wireless config once, on demand (guest Wi-Fi QR code).
+
+        Read only and never part of a poll. The answer holds every Wi-Fi
+        password of the router: the caller (``guest_wifi``) takes the one
+        value it needs and keeps, logs and stores nothing of the rest.
+        ubus first; SSH when rpcd does not give the config.
+
+        Raises:
+            OpenWrtConnectionError, OpenWrtTimeoutError: router unreachable.
+            OpenWrtResponseError: no readable wireless config.
+        """
+        try:
+            values = await self.get_uci_wireless()
+            if isinstance(values, dict) and values:
+                return values
+        except (OpenWrtMethodNotFoundError, OpenWrtAuthError, OpenWrtResponseError):
+            _LOGGER.debug("Wireless config not readable over ubus, trying SSH")
+        rc, stdout, _stderr = await self._asyncssh_run(
+            "uci show wireless", timeout=10.0, binary=False
+        )
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError("SSH uci show wireless timed out")
+        if rc != 0:
+            raise OpenWrtResponseError(f"SSH uci show wireless failed (rc={rc})")
+        text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+        return _parse_uci_show(text, "wireless")
+
     # ------------------------------------------------------------------
     # Feature detection
     # ------------------------------------------------------------------
