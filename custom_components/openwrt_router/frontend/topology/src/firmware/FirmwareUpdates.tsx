@@ -75,19 +75,25 @@ export function BackupChoice({ on, disabled, onChange }: { on: boolean; disabled
 }
 
 /** What the check found, and the one button that really starts. */
-export function CheckPanel({ check, sending, onStart, onCancel }: {
-  check: FirmwareCheck; sending: boolean; onStart: (approvalId: string) => void; onCancel: () => void;
+export function CheckPanel({ check, sending, onStart, onPrepare, onCancel }: {
+  check: FirmwareCheck; sending: boolean; onStart: (approvalId: string) => void; onPrepare: () => void; onCancel: () => void;
 }) {
   const good = check.items.filter(i => i.error === null);
   if (check.state === 'running') {
     return (
       <div className="fw-panel" role="status">
         <strong>{countLabel(check.items.length, 'Router wird', 'Router werden')} geprüft …</strong>
-        <p>Dabei wird noch nichts geändert. Das dauert ein bis zwei Minuten.</p>
+        <p>
+          {check.prepare
+            ? 'Wo „owut“ fehlt, wird es installiert. Sonst wird nichts geändert.'
+            : 'Dabei wird noch nichts geändert.'}{' '}
+          Das dauert ein bis zwei Minuten.
+        </p>
       </div>
     );
   }
   const several = good.length > 1;
+  const missing = check.items.some(i => i.error === 'no_owut');
   return (
     <div className="fw-panel" role="group" aria-label="Update bestätigen">
       <strong role="status">
@@ -109,6 +115,16 @@ export function CheckPanel({ check, sending, onStart, onCancel }: {
           </li>
         ))}
       </ol>
+      {missing && (
+        <div className="fw-actions">
+          <button type="button" className="simple-link fw-btn" disabled={sending} onClick={onPrepare}>
+            „owut“ installieren und neu prüfen
+          </button>
+          <span className="simple-note">
+            Das ist ein kleines Programm von OpenWrt für Updates. Es kommt aus der Paketquelle des Routers.
+          </span>
+        </div>
+      )}
       {good.length > 0 && check.approval_id && (
         <>
           <ul className="fw-facts">
@@ -212,7 +228,7 @@ export function FirmwareUpdates({ api, expert, initial = null }: { api: Firmware
       {!locked && state.trial && <TrialNote />}
       {fw.error && <div className="fw-warning" role="alert">{fw.error}</div>}
       {state.run && <RunPanel run={state.run} sending={fw.sending} onStop={fw.stop} onDismiss={fw.dismiss} />}
-      {state.check && <CheckPanel check={state.check} sending={fw.sending} onStart={fw.start} onCancel={fw.stop} />}
+      {state.check && <CheckPanel check={state.check} sending={fw.sending} onStart={fw.start} onPrepare={() => fw.check((state.check?.items ?? []).map(i => i.entry_id), state.check?.backup ?? true, true)} onCancel={fw.stop} />}
       {!going && open.length > 0 && <BackupChoice on={backup} disabled={disabled || state.trial === true} onChange={setBackup} />}
       {!going && open.length > 1 && (
         <button type="button" className="simple-link fw-btn fw-btn--go fw-all" disabled={disabled} onClick={() => fw.check(open.map(r => r.entry_id), backup)}>

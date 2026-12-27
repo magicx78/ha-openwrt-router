@@ -138,6 +138,7 @@ class Check:
     backup: bool
     user_id: str | None
     items: list[CheckItem]
+    prepare: bool = False  # install owut where it is missing
     state: str = "running"  # running, ready, failed
     reason: str | None = None
     approval_id: str | None = None
@@ -304,8 +305,18 @@ class FirmwareUpdater:
 
     # --- step 1: check -------------------------------------------------------
 
-    def start_check(self, entry_ids: Iterable[str], backup: bool, actor: Actor) -> None:
+    def start_check(
+        self,
+        entry_ids: Iterable[str],
+        backup: bool,
+        actor: Actor,
+        *,
+        prepare: bool = False,
+    ) -> None:
         """Ask the routers in the background; :meth:`view` has the answers.
+
+        Changes nothing on a router, except with ``prepare``: that installs
+        ``owut`` where it is missing, which a person asked for by its own button.
 
         Raises:
             FirmwareError: not released, busy, or a router that may not go.
@@ -324,7 +335,7 @@ class FirmwareUpdater:
             CheckItem(c.entry_id, c.title, str(c.installed), str(c.target))
             for c in chosen
         ]
-        check = self.check = Check(backup, actor.user_id, items)
+        check = self.check = Check(backup, actor.user_id, items, prepare)
         self.hass.async_create_background_task(
             self._async_check(check, actor), f"{DOMAIN} firmware check"
         )
@@ -346,7 +357,7 @@ class FirmwareUpdater:
         async def one(item: CheckItem) -> None:
             async with slots:
                 try:
-                    await self._async_check_router(item, check.backup, actor)
+                    await self._async_check_router(item, check, actor)
                 except FirmwareError as err:
                     item.error, item.detail = err.reason, err.detail
                 except Exception as err:  # noqa: BLE001 - by type only
@@ -363,12 +374,12 @@ class FirmwareUpdater:
         check.ready_at = time.time()
 
     async def _async_check_router(
-        self, item: CheckItem, backup: bool, actor: Actor
+        self, item: CheckItem, check: Check, actor: Actor
     ) -> None:
         core = self._core()
         router_id = self._router_id(core, item.entry_id)
         api = core.manager.api(1)
-        if backup:
+        if check.backup:
             status = api.capability(router_id, "config.backup")
             if status.state is CapabilityState.UNAVAILABLE:
                 raise FirmwareError("backup_unavailable")
@@ -388,6 +399,11 @@ class FirmwareUpdater:
         reply = await self._async_ask(
             router_id, shell.check_command(item.target), self.timing.check
         )
+        if reply.error == "no_owut" and check.prepare:
+            await self._async_prepare(item, router_id, actor)
+            reply = await self._async_ask(
+                router_id, shell.check_command(item.target), self.timing.check
+            )
         item.lost, item.detail = list(reply.lost), reply.log
         if reply.error:
             raise FirmwareError(reply.error, reply.log)
@@ -397,6 +413,27 @@ class FirmwareUpdater:
             value = reply.values.get(key, "")
             if not value.isdigit() or int(value) < shell.MIN_FREE_KB:
                 raise FirmwareError("no_space")
+
+    async def _async_prepare(
+        self, item: CheckItem, router_id: str, actor: Actor
+    ) -> None:
+        """Install owut; not while Self-Healing works on this router."""
+        try:
+            async with async_manual_action(
+                self.hass,
+                item.entry_id,
+                ManualAction.ROUTER_FIRMWARE,
+                TARGET_SYSTEM,
+                Context(user_id=actor.user_id),
+            ):
+                _LOGGER.info("Installing owut on %s, as asked", item.title)
+                reply = await self._async_ask(
+                    router_id, shell.prepare_command(), self.timing.check
+                )
+        except HomeAssistantError as err:
+            raise FirmwareError("repair_running") from err
+        if reply.error:
+            raise FirmwareError(reply.error, reply.log)
 
     async def _async_request(self, check: Check, actor: Actor) -> str:
         """The approval the administrator then gives by starting."""

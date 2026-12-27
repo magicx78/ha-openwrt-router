@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **OpenWrt-Updates per Klick:** Fehlt auf einem freigegebenen Router das OpenWrt-Programm „owut“ (bei Geräten mit
+  wenig Flash-Speicher ab Werk so), installiert es ein eigener Knopf und prüft danach neu.
+
 ## [1.66.0] - 2026-12-27
 
 ### Added

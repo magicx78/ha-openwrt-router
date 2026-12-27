@@ -1,4 +1,4 @@
-/** firmwareMock.ts — invented routers for the dev page (?firmwaremock[=locked|trial|fail]) and the tests. */
+/** firmwareMock.ts — invented routers for the dev page (?firmwaremock[=locked|trial|owut|fail]) and the tests. */
 
 import { TopologyFetchError } from '../api';
 import type { FirmwareApi, FirmwareRouter, FirmwareRunItem, FirmwareState, FirmwareStep } from './firmwareApi';
@@ -63,18 +63,23 @@ export function createMockFirmwareApi(scenario = 'default', pace = 1500, isAdmin
   return {
     isAdmin: () => isAdmin,
     load: answer,
-    check: async (ids, backup) => {
+    check: async (ids, backup, prepare = false) => {
       if (!state.released) throw refuse('not_released');
       const chosen = state.routers.filter(r => ids.includes(r.entry_id));
       const check = {
-        backup, state: 'running' as const, reason: null, approval_id: null,
+        backup, prepare, state: 'running' as const, reason: null, approval_id: null,
         items: chosen.map(r => ({
           entry_id: r.entry_id, title: r.title, installed: r.installed!, target: r.target!, error: null, detail: '',
           lost: r.gateway ? ['/usr/bin/eigenes-skript', '/root/notizen.txt'] : [],
         })),
       };
       state.check = check;
-      setTimeout(() => { if (state.check === check) Object.assign(check, { state: 'ready', approval_id: 'apr_mock' }); }, pace);
+      setTimeout(() => {
+        if (state.check !== check) return;
+        const missing = scenario === 'owut' && !prepare;
+        if (missing) check.items.forEach(i => Object.assign(i, { error: 'no_owut' }));
+        Object.assign(check, { state: 'ready', approval_id: missing ? null : 'apr_mock' });
+      }, pace);
       return answer();
     },
     start: async () => {
