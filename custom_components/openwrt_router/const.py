@@ -286,6 +286,10 @@ PRESENCE_STALE_AFTER_S = 300
 # Fired on outage start/end, payload see fleet.FleetOutageTracker
 EVENT_OUTAGE = f"{DOMAIN}_outage_event"
 
+# Fired once for a Wi-Fi client no router has ever reported before,
+# payload see device_tracker._new_device_payload
+EVENT_NEW_DEVICE = f"{DOMAIN}_new_device_event"
+
 # RAM pressure Repairs issue (coordinator._check_memory_pressure).
 # Pressure = 1 - available/total. The issue is raised once the pressure stays
 # above RAM_PRESSURE_HIGH_PCT (or available below RAM_AVAILABLE_MIN_BYTES) for

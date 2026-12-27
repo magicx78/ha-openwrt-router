@@ -25,7 +25,7 @@ Das ist alles! Kein Passwort nötig.
 3. **SSH Config aufgesetzt**: `~/.ssh/config`
    ```
    Host openwrt
-       HostName 10.10.10.1
+       HostName 192.168.1.1
        User root
        IdentityFile ~/.ssh/openwrt_ed25519
        StrictHostKeyChecking no
@@ -70,7 +70,7 @@ scp ./config.yml openwrt:/tmp/
 Wiederherstellen mit Passwort:
 
 ```bash
-ssh root@10.10.10.1   # Router-Passwort eingeben, wenn PasswordAuth aktiv ist
+ssh root@192.168.1.1   # Router-Passwort eingeben, wenn PasswordAuth aktiv ist
 ```
 
 Oder: Neuen Key generieren und wieder kopieren.
@@ -93,5 +93,5 @@ zuerst, bei Ablehnung Fallback auf einen hinterlegten SSH-Key. Voraussetzung auf
 ---
 
 **Eingerichtet:** 2026-03-23
-**Router:** 10.10.10.1 (Cudy WR3000 v1)
+**Router:** 192.168.1.1 (Cudy WR3000 v1)
 **Status:** ✅ SSH-Zugriff funktioniert

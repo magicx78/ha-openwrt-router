@@ -7,9 +7,9 @@
 
 Der Enterprise Core ist ein interner Unterbau der Integration, ab Version 1.44.0. Er gibt
 jedem Router eine feste Kennung, merkt sich, was ein Router kann, prüft kritische Aktionen
-über Freigaben und schreibt ein Audit-Log. Spätere Module bauen darauf auf: das
-Konfigurations-Backup (`config-manager`), das Security Center, die Netzwerkdiagnose und
-WiFi RF.
+über Freigaben und schreibt ein Audit-Log. Andere Module bauen darauf auf: der Configuration
+Manager (`config-manager`), das Security Center, die Netzwerkdiagnose, WiFi RF und
+Self-Healing.
 
 **Was sich für bestehende Installationen ändert:** Core-Ereignisse
 (`openwrt_router_core_event`) erscheinen im Logbuch, beim ersten Start einmal
@@ -63,8 +63,8 @@ Je Router hält der Core eine Liste von Fähigkeiten mit Zustand (`available`, `
 | `diag.` | Modul Netzwerkdiagnose | `diag.traceroute` |
 | `log.` | gemeinsam für mehrere Module | – |
 
-- **`config.*` ohne Backup-Modul:** Es ist kein Backup-Modul eingebaut. Alle `config.*`
-  sind `unavailable`, bis eines installiert ist; der Core ruft dafür nie den Router.
+- **`config.*` kommt vom Backup-Modul:** Das ist seit 1.45.0 der Configuration Manager, der
+  mitgeliefert wird. Der Core selbst ruft dafür nie den Router.
 - **Option `config_backup_enabled`** (Standard **aus**, in den Optionen des Routers):
   aus heißt `config.*` = `disabled`, das Backup-Modul wird für diesen Router nie aufgerufen,
   und die ACL-Stufe `config_backup_read` wird nicht angeboten. Der Schalter erscheint erst,
@@ -98,8 +98,8 @@ Neustart von Home Assistant.
 | `ssh_pin_reset` | gespeicherten SSH-Host-Key eines Routers vergessen |
 | `installation_key_reset` | verlorenen Installations-Schlüssel neu anlegen |
 
-Heute gibt es diese Anträge nur über die Python-Schnittstelle für Module; eine Oberfläche
-dafür kommt mit dem ersten Modul, das sie braucht.
+Export, ACL-Angebot und SSH-Pin bedient seit 1.45.0 das Panel „Enterprise → Konfiguration“. Die
+übrigen Anträge gibt es nur über die Python-Schnittstelle für Module.
 
 ### Gestufte ACL (nur Angebot)
 
@@ -138,7 +138,7 @@ IP-Adressen, Hostnamen oder Geheimnisse. Wiederholte Fehler werden 24 Stunden la
 gezählt, nicht erneut gemeldet; Pflicht-Einträge (Freigaben, Export, Löschen, ACL,
 SSH-Pins) werden immer einzeln geschrieben.
 
-## Versionsspeicher (für ein späteres Backup-Modul)
+## Versionsspeicher (genutzt vom Configuration Manager)
 
 - Ablage unter dem HA-Konfigurationsordner, nie unter `www`; höchstens 50 MB je Router,
   250 MB gesamt.
