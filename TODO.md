@@ -32,7 +32,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
   antippen, Client-Listen (Teil A, A13b). Am 2026-12-27 alle Tabs von „Experte“ und die ganze Ansicht
   „Einfach“ an der echten Instanz in Handy-Breite (390 px, im Browser) angesehen; die zu engen Zeilen in
-  Clients und Verkabelung sind behoben. Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
+  Clients und Verkabelung sind behoben (mit 1.65.0 an der echten Anlage angesehen). Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
   seit 1.59.11 am Handy bestätigt. (frühere Arbeitssitzungen)
 - [ ] **Switch:** prüfen, ob die Einstellungen einen Stromausfall überstehen. (frühere Arbeitssitzungen)
 - [ ] **WLAN-Bericht vom 2026-12-08 sichern:** Er und das Diagnose-Werkzeug liegen nur lokal. Darin
@@ -692,6 +692,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] Ablauf für einen oder alle Router, Backup vorher (abwählbar), Hauptrouter zuletzt, Halt beim ersten
   Fehler, Karte in „Einfach“ und Tab „Updates“ in „Experte“. Gesperrt mit `FIRMWARE_RELEASED = False`.
+- [x] Karte „Router-Updates“ mit Sperrhinweis an der echten Anlage angesehen (1.65.0).
 - [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
   auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
 
@@ -769,7 +770,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   14 Tagen herausfallen.
 - [x] **Switch:** Belegung von Port 6 geklärt (2026-12-27, nur lesend).
 - [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
-  Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
+  Test-Home-Assistant und mit 1.64.0 an der echten Anlage).
 
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
@@ -1049,7 +1050,8 @@ Entwicklerdoku: `docs/time-machine.md`.
 - [x] **Phase F** Sprünge in die Fach-Tabs (`ref` → Tab, Security Center wählt den Vorfall,
       Konfiguration den Router) (1.52.0).
 - [x] **Link aus der Topologie in die Zeitreise:** Rechtsklick auf einen Router → „Zeitreise“ (`router_ids` im
-  Snapshot).
+  Snapshot). Mit 1.65.0 an der
+  echten Anlage angesehen: der Filter steht auf dem Router.
 
 ### Enterprise Core (Plan `docs/plans/2026-11-17-enterprise-core.md`, 1.44.0)
 
