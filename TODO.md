@@ -211,7 +211,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (14)
+### Machbar ohne echte Hardware (7)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -242,24 +242,6 @@ Nächste Kandidaten für die Umsetzung.
       cgi-Weg (`_cgi_seen`) den echten Ausgang des SSH-Wegs merken, damit Anzeige
       (`config.ssh_root`) und Lauf-Entscheidung früher nachziehen. Seit 1.46.1 nennt das
       Panel den SSH-Weg und den nächsten Schritt ehrlich. (Configuration Manager)
-- [ ] **W1** NI: öffentliche Schnittstelle für Kandidaten, damit Traffic-Auffälligkeiten
-      NI-Vorfälle werden (heute nur Kern-Ereignisse). (Traffic Analytics)
-- [ ] **W3** Core: gemeinsames Client-Pseudonym über Module (heute ergibt dieselbe MAC in
-      Traffic und Security verschiedene `cli_…`; das Security Center ordnet deshalb im Speicher zu).
-  (Traffic Analytics)
-- [ ] **W6 (Rest)** WiFi RF: lesende API je Station für die Byte-Zähler (`AssocCounters`),
-      damit Traffic kein eigenes `iwinfo assoclist` braucht. Airtime je Radio, Retry-Rate je
-      Client und die Radio-Kennung gibt es seit 1.49.1. (Traffic Analytics)
-- [ ] **W7** Netzwerkdiagnose: Latenz/Verlust je Router für die Korrelation. (Traffic Analytics)
-- [ ] **W8** `client_engine`: kabelgebundene Clients (heute nur WLAN). (Traffic Analytics)
-- [ ] **B7a: v1.36-Reconnect-Zählung ablösen** (`AssociationTracker` →
-      Zählung aus der Client-Stabilität, 300 s → Log-Ereignisse), eigener
-      späterer PR. Entschieden (2026-11-17): bis dahin bleiben beide Zählungen;
-      die Ablösung ändert das Verhalten des Sensors `unstable_clients`. (Client-Stabilität)
-- [ ] **Aufräumen aus P8 (Code, eigener Auftrag):** `_record_events` im
-      Coordinator entfernen, sobald das Panel umgestellt ist; Panel-Regeln aus
-      `useAlerts.ts` bis auf „möglicher Router/Repeater“ entfernen; Tab
-      „Alarme“ danach zusammenführen. (Network Intelligence)
 - [ ] **7. Übersicht offener Türen:** UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
@@ -306,7 +288,7 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (50)
+### Nur Idee oder bekannte Grenze (55)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
@@ -555,6 +537,19 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       Ein Kanalwechsel entschuldigt Abbrüche 300 Sekunden lang am ganzen Router. Verschwindet ein Client nur
       aus der Liste, ist bei zwei Funkmodulen im selben Band nicht eindeutig, an welchem er hing; derselbe
       Abbruch würde je nach Quelle verschieden gezählt. (Client-Stabilität)
+- [ ] **W1 Traffic-Auffälligkeiten als Vorfälle in Network Intelligence:** bewusst nicht. Viel Verkehr ist keine
+      Störung; ein Vorfall würde den Gesundheitswert senken und Meldungen auslösen. Sie stehen im Tab
+      „Anomalien“ und zählen im Security Center als Indikator. (Traffic Analytics)
+- [ ] **W3 Ein Client-Pseudonym für alle Module:** bewusst nicht. Getrennte Pseudonyme verhindern, dass sich
+      Verläufe zweier Module außerhalb von Home Assistant verknüpfen lassen, und ein Wechsel würde den
+      gespeicherten Verlauf abschneiden. Wo es nötig ist, ordnet das Panel im Speicher zu. (Traffic Analytics)
+- [ ] **W6 Stationszähler gemeinsam mit der Funkanalyse lesen:** spart höchstens einen Aufruf je
+      WLAN-Schnittstelle in 5 Minuten, und nur wenn zwei ab Werk ausgeschaltete Optionen zugleich an sind.
+      (Traffic Analytics)
+- [ ] **W8 Kabelgeräte in der Client-Stabilität:** am Kabel gibt es weder Signal noch Abbruchgründe, und OpenWrt
+      zählt keine Bytes je Kabelgerät. Anwesenheit am Kabel gibt es als eigene Funktion. (Traffic Analytics)
+- [ ] **B7a Alte Reconnect-Zählung ablösen:** bewusst nicht. Der Sensor `unstable_clients` würde dabei seine
+      Bedeutung ändern und ohne die Client-Stabilität ausfallen. Beide Zählungen bleiben. (Client-Stabilität)
 
 ## Themen: Hintergrund und Erledigtes
 
@@ -1100,6 +1095,8 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
       Ziele nicht.
 - [x] **„Verworfen“-Zeile getrennt:** Verdichtung, Ersatz und Ablauf stehen unter „Aufgeräumt (kein Verlust)“.
 - [x] **Verlauf je WLAN-Client:** Knopf „Verlauf zeigen“ an jeder Client-Karte im Tab „Clients & VLANs“.
+- [x] **W7** Netzwerkdiagnose: Latenz und Verlust je Router fließen über `history_view` in „Kapazität“ und Engpass-Hinweise
+      ein (geprüft in `tests/test_traffic_rf_adapter.py`).
 
 ### Security Center (Plan `docs/plans/2026-11-17-security-center.md`, 1.46.0)
 
@@ -1175,6 +1172,9 @@ Ausgeliefert. Nutzerdoku: `docs/network-intelligence.md`.
       verlangt es, HA 2026.12.3 nimmt es bei Custom-Integrationen weiter an. Umstellen, wenn die
       Mindestversion steigt.
 - [x] **Belege im Incident-Detail gruppiert:** eine Zeile je Art mit Anzahl und erstem Zeitpunkt.
+- [x] **Aufräumen aus P8 entfällt** (Entscheidung 2026-12-27): Die Regeln in `useAlerts.ts` sind heute die eine
+      Problemzählung für „Einfach“, Karten, Statusleiste und „Alarme“ und arbeiten auch ohne Network Intelligence.
+      `_record_events` füllt die Zeitleiste in den Router-Details.
 
 ### Nach Installation von 1.39.0 (Plan `docs/plans/2026-10-28-ssh-polling-und-audit.md`)
 
