@@ -465,6 +465,7 @@
      "loaded": true,
      "name": null,
      "open": 1,
+     "released": false,
      "router_id": "rtr_11111111111111111111111111111111"
     },
     {
@@ -475,10 +476,12 @@
      "loaded": true,
      "name": null,
      "open": 0,
+     "released": false,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "module_disabled",
+   "trial": false,
    "v": 1,
    "viewer": {
     "admin": true,
@@ -573,6 +576,7 @@
      "loaded": true,
      "name": null,
      "open": 0,
+     "released": false,
      "router_id": "rtr_11111111111111111111111111111111"
     },
     {
@@ -583,10 +587,12 @@
      "loaded": true,
      "name": null,
      "open": 0,
+     "released": false,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "on",
+   "trial": false,
    "v": 1,
    "viewer": {
     "admin": true,
@@ -602,6 +608,7 @@
    "generated_at": 1790000000.0,
    "plans": [],
    "release_mode": "observe_only",
+   "trial": false,
    "v": 1,
    "write_path": false,
    "write_path_released": false
@@ -881,6 +888,7 @@
      "loaded": true,
      "name": null,
      "open": 1,
+     "released": false,
      "router_id": "rtr_11111111111111111111111111111111"
     },
     {
@@ -891,10 +899,12 @@
      "loaded": true,
      "name": null,
      "open": 0,
+     "released": false,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "on",
+   "trial": false,
    "v": 1,
    "viewer": {
     "admin": true,
@@ -1198,6 +1208,7 @@
     }
    ],
    "release_mode": "observe_only",
+   "trial": false,
    "v": 1,
    "write_path": false,
    "write_path_released": false
@@ -1285,6 +1296,7 @@
      "loaded": true,
      "name": null,
      "open": 1,
+     "released": false,
      "router_id": "rtr_11111111111111111111111111111111"
     },
     {
@@ -1295,10 +1307,12 @@
      "loaded": true,
      "name": null,
      "open": 0,
+     "released": false,
      "router_id": "rtr_22222222222222222222222222222222"
     }
    ],
    "status": "on",
+   "trial": false,
    "v": 1,
    "viewer": {
     "admin": true,
@@ -1791,6 +1805,7 @@
     }
    ],
    "release_mode": "observe_only",
+   "trial": false,
    "v": 1,
    "write_path": false,
    "write_path_released": false
@@ -2087,6 +2102,7 @@
     }
    ],
    "release_mode": "observe_only",
+   "trial": false,
    "v": 1,
    "write_path": false,
    "write_path_released": false
@@ -2382,6 +2398,7 @@
     }
    ],
    "release_mode": "observe_only",
+   "trial": false,
    "v": 1,
    "write_path": false,
    "write_path_released": false
@@ -2677,6 +2694,7 @@
     }
    ],
    "release_mode": "observe_only",
+   "trial": false,
    "v": 1,
    "write_path": false,
    "write_path_released": false
@@ -2707,6 +2725,7 @@
     },
     "routers": {}
    },
+   "trial": false,
    "v": 1,
    "write_path": false,
    "write_path_released": false
@@ -2765,6 +2784,7 @@
    "last_activity": 1790001780.0,
    "release_mode": "observe_only",
    "status": "on",
+   "trial": false,
    "v": 1,
    "viewer": {
     "admin": false,

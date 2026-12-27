@@ -263,22 +263,27 @@ def _engine(hass: HomeAssistant) -> HealEngine:
     return engine
 
 
-def write_path_fields() -> dict[str, Any]:
+def write_path_fields(engine: HealEngine | None = None) -> dict[str, Any]:
     """What the reading answers say about the write path (C2-G).
 
     ``write_path``: a repair can be approved in this build right now (the
     write path is built in, :data:`heal_engine.WRITE_PATH_AVAILABLE`, AND
     the delivery latch is open, :func:`heal_engine.write_path_released`).
-    ``write_path_released``: the latch alone. ``release_mode`` follows
+    ``write_path_released``: the latch alone. With ``engine`` a router on
+    trial counts too; then ``trial`` is true and only the routers with
+    ``released`` can be repaired. ``release_mode`` follows
     ``write_path``. Read at call time, so the answer is never more open
     than the writing routes.
     """
-    released = heal_engine.write_path_released()
+    released = (
+        heal_engine.write_path_released() if engine is None else engine.any_released()
+    )
     usable = released and heal_engine.WRITE_PATH_AVAILABLE is True
     return {
         "release_mode": "approval_only" if usable else "observe_only",
         "write_path": usable,
         "write_path_released": released,
+        "trial": engine is not None and engine.on_trial(),
     }
 
 
@@ -456,6 +461,7 @@ def overview_body(
                 "router_id": rid,
                 "name": None if names is None else names.get(rid),
                 "loaded": engine.router_loaded(rid),
+                "released": engine.released(rid),
                 "configured_mode": store.settings.router(rid).mode.value,
                 "effective_mode": engine.effective_mode(rid).value,
                 "held": hold is not None,
@@ -476,7 +482,7 @@ def overview_body(
         "v": API_VERSION,
         "status": "on" if engine.module_enabled() else "module_disabled",
         "generated_at": now,
-        **write_path_fields(),
+        **write_path_fields(engine),
         "automatic_rollback": "not_available",
         "fleet": {
             "paused": paused,
@@ -533,7 +539,9 @@ def automation_body(
     by_mode = {mode: name for name, mode in AUTOMATION_CHOICES.items()}
     loaded = [rid for rid in engine.router_ids() if engine.router_loaded(rid)]
     choices = {rid: by_mode[store.settings.router(rid).mode] for rid in loaded}
-    kinds = set(choices.values())
+    # on trial the one choice is the one of the routers on trial
+    scope = [rid for rid in loaded if engine.released(rid)] or loaded
+    kinds = {choices[rid] for rid in scope}
     repairs = sorted(
         (
             a
@@ -558,8 +566,9 @@ def automation_body(
         "v": API_VERSION,
         "status": "on" if engine.module_enabled() else "module_disabled",
         "generated_at": now,
-        **write_path_fields(),
-        "auto_released": heal_engine.auto_heal_released(),
+        **write_path_fields(engine),
+        "auto_released": heal_engine.auto_heal_released()
+        or any(map(engine.auto_released, scope)),
         "choice": (
             "mixed" if len(kinds) > 1 else next(iter(kinds)) if kinds else "watch"
         ),
@@ -591,6 +600,7 @@ def automation_body(
             "choice": choices[rid],
             "effective": by_mode[engine.effective_mode(rid)],
             "held": store.router_hold(rid) is not None,
+            "released": engine.released(rid),
         }
         for rid in loaded
     ]
@@ -780,7 +790,7 @@ class SelfHealingPlansView(_View):
             body = {
                 "v": API_VERSION,
                 "generated_at": time.time(),
-                **write_path_fields(),
+                **write_path_fields(engine),
                 "plans": [engine.plan_for(a).to_dict() for a in candidates],
             }
         except RequestError as err:
@@ -1070,9 +1080,13 @@ class _WriteView(_View):
         body: dict[str, Any] = {}
         try:
             # the delivery latch first: read at call time from the module
-            if not heal_engine.write_path_released():
-                raise RequestError(403, heal_engine.BLOCK_NOT_RELEASED)
+            # (a router on trial opens it too, the engine then asks per router)
             running = async_get_self_healing(hass)
+            if not (
+                heal_engine.write_path_released()
+                or (running is not None and running.any_released())
+            ):
+                raise RequestError(403, heal_engine.BLOCK_NOT_RELEASED)
             if running is not None and running.loaded and user is not None:
                 user_id = getattr(user, "id", None)
                 actor = await async_actor_from_context(
@@ -1139,6 +1153,8 @@ def _refusal(code: str) -> RequestError:
         return RequestError(403, "authorization_denied")
     if code == TOKEN_TYPE_NOT_ALLOWED:
         return RequestError(403, TOKEN_TYPE_NOT_ALLOWED)
+    if code == heal_engine.BLOCK_NOT_RELEASED:  # only other routers are on trial
+        return RequestError(403, code)
     if code in _NOT_FOUND:
         return RequestError(404, _NOT_FOUND[code])
     return RequestError(409, "refused", reason=code)
@@ -1164,7 +1180,7 @@ class SelfHealingSettingsView(_WriteView):
                 "v": API_VERSION,
                 "generated_at": time.time(),
                 "module_switch": self_healing_enabled(hass),
-                **write_path_fields(),
+                **write_path_fields(engine),
                 "settings": engine.store.settings.to_dict(),
                 "limits": {
                     "max_actions": MAX_ACTIONS,

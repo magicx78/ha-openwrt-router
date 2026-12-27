@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import type { Neighbour } from '../enterprise/selfhealing/shTypes';
 import type { Automation, HealApi } from './healApi';
-import { choiceTitle, dryRunLine, headline, lockNote, mayChoose, nameOf, reasonLine, repairLine } from './healModel';
+import { choiceTitle, dryRunLine, headline, lockNote, mayChoose, nameOf, reasonLine, repairLine, routerOpen } from './healModel';
 import { ChoicePicker } from './HealParts';
 import { useHeal, useRepair } from './useHeal';
 
@@ -54,8 +54,8 @@ function Faults({ data, api, reload }: { data: Automation; api: HealApi; reload:
       text: f.reasons.length > 0 ? reasonLine(f.reasons[0]) : 'Diese Störung gilt als einfach zu reparieren.',
     })),
   ];
-  const can = (router: string) => mayChoose(data) && data.write_path_released
-    && data.routers?.some(r => r.router_id === router && r.effective !== 'watch') === true;
+  const can = (router: string) => mayChoose(data)
+    && data.routers?.some(r => r.router_id === router && routerOpen(data, r) && r.effective !== 'watch') === true;
   if (items.length === 0 && state.step === 'idle') return null;
   return (
     <div className="heal-faults">

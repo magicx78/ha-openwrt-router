@@ -4728,8 +4728,9 @@ wird abgelehnt, der zweite startet.
 ## 19. Eine Wahl für alle und die Automatik
 
 Ziel: Laien und Administratoren bedienen dieselbe Funktion. Was sicher ist, soll von selbst
-laufen, bei allem anderen wird gefragt. **Ausgeliefert ist das gesperrt:** Zu sehen sind die Wahl
-und ein Probelauf, repariert wird nichts.
+laufen, bei allem anderen wird gefragt. **Ausgeliefert ist das gesperrt,** außer für
+einzelne Router im überwachten Test (19.2): Zu sehen sind die Wahl und ein Probelauf, repariert wird
+nichts.
 
 ### 19.1 Die drei Stufen
 
@@ -4748,6 +4749,13 @@ eingestellt, steht dort „Je Router verschieden“.
 - `heal_engine.WRITE_PATH_RELEASED = False` sperrt jeden Schreibweg (18.4).
 - `heal_engine.AUTO_HEAL_RELEASED = False` sperrt zusätzlich die Automatik. Beides sind
   Code-Konstanten ohne Option; ein AST-Test hält den zweiten Riegel fest.
+- **Ausnahme für einzelne Router:** `heal_engine.HEAL_TRIAL` nennt Router, deren Besitzer einem
+  überwachten ersten Lauf zugestimmt hat, als SHA-256 der Eintrags-ID (sie ist zufällig und nennt
+  niemanden). Nur für sie gelten beide Riegel als offen. Alle anderen Router lehnen jede Änderung mit
+  `write_path_not_released` ab, auch wenn für sie schon eine andere Stufe gespeichert ist. Auch der
+  Router auf der Liste bleibt auf „Nur zuschauen“, bis ein Administrator umstellt. „Eine Wahl für alle“
+  gilt solange nur für die Router auf der Liste, und das Panel nennt sie.
+  Stand 2026-12-27: ein Access Point (ap5), mit Freigabe des Nutzers.
 
 „Vorher fragen“ braucht den ersten Riegel, die Automatik beide. Außerdem braucht sie einen
 Administrator mit normaler Anmeldung (kein Long-Lived-Token), der im Panel ausdrücklich zustimmt
@@ -4786,7 +4794,8 @@ Namen und Adressen. So lässt sich vor einer Freigabe sehen, was die Automatik g
 ### 19.5 Route
 
 `GET /api/openwrt_router/enterprise/selfhealing/v1/automation`: Wahl und Anzahlen für alle, die das
-Panel lesen dürfen; Router, Störungen, Reparaturen und Probelauf nur für Administratoren.
+Panel lesen dürfen; Router, Störungen, Reparaturen und Probelauf nur für Administratoren. `trial: true`
+heißt: Freigegeben sind nur die Router mit `released: true`.
 
 `POST` mit `choice` (`watch`, `ask`, `auto`), wahlweise `router_id`, und bei `auto` mit
 `standing_consent: true`: nur Administratoren mit normaler Anmeldung. Bei geschlossenem Riegel
@@ -4794,11 +4803,20 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
 
 ### 19.6 Was vor einer Freigabe fehlt
 
-1. **Entscheidung des Nutzers** über den ersten Riegel (B3.4 in der TODO).
-2. **Probelauf an der echten Anlage** über einige Wochen und Durchsicht der Einträge.
-3. **Eigene beaufsichtigte Abnahme der Automatik** an einem Access Point.
-4. Dann beide Riegel in einem eigenen Pull-Request. Vor der ersten automatischen Änderung wird der
-   Nutzer noch einmal gefragt.
+1. **Überwachter Lauf an einem Access Point** (ap5, über `HEAL_TRIAL`). Der Nutzer hat am 2026-12-27
+   zugestimmt und die Wahl von Zeitpunkt und Weg überlassen. Beginn erst nach dem OpenWrt-Update dieses
+   Routers und einer ruhigen Zeit danach.
+2. **Dann die übrigen Access Points,** auf denen dnsmasq läuft, einzeln über dieselbe Liste.
+3. **Zuletzt beide Riegel** in einem eigenen Pull-Request. Das Gateway bleibt ausgenommen, solange dort
+   kein Neustart abgenommen ist; die Regeln aus 19.3 schließen es ohnehin aus.
+
+**Was der Probelauf gezeigt hat (gelesen am 2026-12-27):** nichts, die Liste ist leer. Er läuft erst seit
+diesem Tag, und eine passende Störung gab es seitdem nicht. Auf zwei Access Points ist dnsmasq bewusst
+aus, dort gibt es nichts zu reparieren. Echte Ausfälle sind so selten, dass Warten allein wenig
+beweist. Deshalb der überwachte Lauf an einem Router statt eines längeren Probelaufs.
+
+**Rückweg:** im Panel „Nur zuschauen“ wählen. Das wirkt sofort, auch bei einer schon begonnenen Prüfung.
+Ein Neustart des Dienstes selbst lässt sich nicht zurücknehmen.
 
 Erledigt am 2026-12-27: die drei Gegenproben Long-Lived-Token, Nicht-Administrator und
 Wartungssperre (18.6), in einem Test-Home-Assistant mit simulierten Routern.

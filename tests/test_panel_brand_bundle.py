@@ -150,6 +150,9 @@ BUNDLE_VERSIONS = {
     "7680fc192f00b896a5771499f0bdcc092ce34dd5ee6f0bb21936feb9bf145fcf": "20261227-idle1",
     # automatic channel choice: switch, state and last runs
     "0beb12c07a1fe158440adbecbf857059698d43c180e5efcc52244f910d30277a": "20261227-autochannel-1",
+    "85da4f63f8a1b49ffabaa0908a8219620c9cc718a60cfe180229fdd7616f02d2": "20261228-healtrial1",
+    # both together, 1.68.0
+    "de1624e884746506d907b507a3a6ac55c1eb142b332b6dbc3cedc84e82266ee8": "20261227-bundle168-1",
 }
 
 CDN_HOSTS = (

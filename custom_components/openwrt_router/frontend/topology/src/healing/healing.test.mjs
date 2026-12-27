@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  AUTO_REASON, CHOICES, OUTCOME_LINE, dryRunLine, headline, healError, isLocked, lockNote, mayChoose, repairLine,
+  AUTO_REASON, CHOICES, OUTCOME_LINE, dryRunLine, headline, healError, isLocked, lockNote, mayChoose, repairLine, routerOpen,
 } from './healModel.ts';
 import { mockAutomation } from './healMock.ts';
 
@@ -33,6 +33,15 @@ test('the first latch opens "ask", only both open "auto"', () => {
   const open = mockAutomation('open');
   assert.deepEqual(CHOICES.map(c => isLocked(open, c.id)), [false, false, false]);
   assert.equal(lockNote(open), null);
+});
+
+test('on trial: the card names the released router, the others stay locked', () => {
+  const a = mockAutomation('trial');
+  assert.deepEqual(CHOICES.map(c => isLocked(a, c.id)), [false, false, false]);
+  assert.deepEqual(a.routers.map(r => routerOpen(a, r)), [true, false]);
+  assert.match(lockNote(a), /nur für einen überwachten Test: AP Test 1\. Alle anderen/);
+  assert.equal(routerOpen(mockAutomation('locked'), {}), false);
+  assert.equal(routerOpen(mockAutomation('open'), {}), true);
 });
 
 test('only an administrator with a login session may choose', () => {

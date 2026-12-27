@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.68.0] - 2026-12-27
+
 ### Added
 
 - **Automatische Kanalwahl** ([docs/wifi-tuning.md](docs/wifi-tuning.md)). Ein Administrator schaltet sie in
@@ -16,7 +18,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
   An einem echten Router hat sie noch keinen Kanal umgestellt; geprüft ist sie mit simulierten Routern.
 - Neuer Router-Aufruf nur für diesen Zweck: `uci set` und `uci commit` des Werts `channel` eines Funkmoduls.
   Ohne eingeschaltete Automatik wird er nie benutzt.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-autochannel-1`.
+- **Selbstheilung, überwachter Test an einzelnen Routern** ([docs/self-healing.md](docs/self-healing.md),
+  Abschnitt 19.2): Reparaturen lassen sich jetzt für einzelne Router freigeben. Für alle anderen bleibt es
+  beim Zuschauen, und das Panel zeigt, für wen die Wahl gilt. Auch ein freigegebener Router ändert
+  nichts, bis ein Administrator umstellt.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle168-1`.
 
 ## [1.67.1] - 2026-12-27
 

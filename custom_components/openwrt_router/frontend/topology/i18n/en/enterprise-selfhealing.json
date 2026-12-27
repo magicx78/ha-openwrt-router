@@ -253,7 +253,7 @@
   "entscheidet ein späteres Update; bis dahin hat dieser Tab keine Knöpfe, die etwas ändern.": "is decided by a later update; until then this tab has no buttons that change anything.",
   "Reparaturen nur mit ausdrücklicher Freigabe eines Administrators.": "Repairs only with the explicit approval of an administrator.",
   "Self-Healing schlägt Reparaturen vor. Eine Reparatur läuft erst, wenn ein Administrator nach der Vorabprüfung ausdrücklich freigibt; ": "Self-Healing proposes repairs. A repair only runs once an administrator explicitly approves it after the preflight; ",
-  "automatisch läuft nichts. Einen automatischen Rollback gibt es nicht.": "nothing runs automatically. There is no automatic rollback.",
+  "ohne Rückfrage nur, was im Abschnitt „Automatik“ dafür eingeschaltet ist. Einen automatischen Rollback gibt es nicht.": "without asking only what is switched on for it in the section “Automatic repair”. There is no automatic rollback.",
   "Ändern geht nur mit einer Anmelde-Sitzung im Browser, nicht mit einem langlebigen Zugriffstoken. Hier wird nur angezeigt.": "Changes only work with a login session in the browser, not with a long-lived access token. This is display only.",
   "Automatischer Rollback: auf dieser Plattform nicht verfügbar.": "Automatic rollback: not available on this platform.",
   "Self-Healing ist ausgeschaltet.": "Self-Healing is switched off.",
