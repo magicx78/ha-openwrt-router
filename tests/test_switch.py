@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
+from tests.device_info_kit import info_dict
 from custom_components.openwrt_router.const import (
     DOMAIN,
     RADIO_KEY_BAND,
@@ -77,7 +78,7 @@ class TestSwitchCreation:
 
     def test_device_info(self, mock_coordinator, mock_config_entry):
         switch = _make_switch(mock_coordinator, mock_config_entry)
-        info = switch.device_info
+        info = info_dict(switch.device_info)
         assert (DOMAIN, "test_entry_id") in info["identifiers"]
         assert info["manufacturer"] == "OpenWrt"
 

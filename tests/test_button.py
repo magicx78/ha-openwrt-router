@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
+from tests.device_info_kit import info_dict
 from custom_components.openwrt_router.button import (
     BUTTON_DESCRIPTIONS,
     OpenWrtButtonEntity,
@@ -65,7 +66,7 @@ class TestButtonCreation:
 
     def test_device_info(self, mock_coordinator, mock_config_entry):
         btn = _make_button(mock_coordinator, mock_config_entry, SUFFIX_RELOAD_WIFI)
-        info = btn.device_info
+        info = info_dict(btn.device_info)
         assert (DOMAIN, "test_entry_id") in info["identifiers"]
         assert info["manufacturer"] == "OpenWrt"
 

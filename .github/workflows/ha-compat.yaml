@@ -1,37 +1,58 @@
 name: HA Compatibility Check
 
+# Prüft die Integration, bevor eine neue Home-Assistant-Version eingespielt wird:
+# gegen die neueste stabile Version und, solange es eine gibt, gegen die Beta der
+# nächsten. Beschreibung: docs/ha-update-check.md
+
 on:
   schedule:
-    - cron: '0 6 * * 1'   # jeden Montag 06:00 UTC
-  workflow_dispatch:        # manuell auslösbar
+    # Montag und Donnerstag: Betas und Monatsversionen erscheinen meist mittwochs.
+    - cron: '17 4 * * 1,4'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ha-compat.yaml
+      - scripts/check_ha_api.py
+      - scripts/ha_versions.py
+
+permissions:
+  contents: read
 
 jobs:
-  compat:
+  versions:
     runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Neueste HA-Version ermitteln
-        id: ha_version
-        # Von PyPI statt von der GitHub-API: pip installiert nur, was auf PyPI
-        # liegt (ein GitHub-Tag kommt dort mitunter erst später an), und die
-        # unangemeldete GitHub-API lieferte bei Ratenlimit "null".
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Neueste stabile Version und Beta ermitteln
+        id: pick
         run: |
           set -euo pipefail
-          VERSION=$(curl -fsS --retry 3 --retry-delay 5 https://pypi.org/pypi/homeassistant/json \
-            | jq -r '.info.version // empty')
-          if [ -z "$VERSION" ] || [ "$VERSION" = "null" ]; then
-            echo "::error::Neueste HA-Version nicht ermittelbar (PyPI-Antwort ohne info.version)"
-            exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "HA Latest: $VERSION"
+          pip install packaging
+          LIST=$(python scripts/ha_versions.py)
+          echo "$LIST"
+          echo "list=$LIST" >> "$GITHUB_OUTPUT"
 
-      - name: Aktuelle Integration-Version lesen
-        id: int_version
-        run: |
-          VERSION=$(jq -r .version custom_components/openwrt_router/manifest.json)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+  compat:
+    needs: versions
+    name: compat (${{ matrix.ha.channel }} ${{ matrix.ha.version }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: ${{ fromJSON(needs.versions.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v4
 
       - name: Python einrichten
         uses: actions/setup-python@v5
@@ -39,103 +60,54 @@ jobs:
           python-version: "3.14"
 
       - name: Abhängigkeiten installieren
+        # Exakt die ermittelte Version: ohne Vorgabe löst pip unter einem zu
+        # alten Python still eine ältere auf.
         run: |
-          # Exakt gegen die ermittelte neueste HA-Version testen — unpinned
-          # würde unter einem zu alten Python still eine ältere HA auflösen.
-          pip install "homeassistant==${{ steps.ha_version.outputs.version }}" \
-            pytest pytest-asyncio aiohttp ruff==0.17.3 asyncssh "pysnmp>=7.1.22,<8"
-
-      - name: Lint-Check
-        run: ruff check custom_components/
+          pip install "homeassistant==${{ matrix.ha.version }}" \
+            pytest pytest-asyncio pytest-xdist aiohttp asyncssh "pysnmp>=7.1.22,<8"
 
       - name: Tests ausführen
         id: tests
-        run: pytest tests/ -v --tb=short
-        continue-on-error: true
-
-      - name: HA Breaking Changes prüfen
-        id: breaking
         run: |
-          # Prüfe ob relevante HA-APIs noch existieren
-          python3 - <<'PYEOF'
-          import importlib, sys
-          checks = [
-              ("homeassistant.helpers.update_coordinator", "DataUpdateCoordinator"),
-              ("homeassistant.config_entries",             "ConfigEntry"),
-              ("homeassistant.helpers.aiohttp_client",     "async_get_clientsession"),
-              ("homeassistant.helpers.entity_platform",    "AddEntitiesCallback"),
-              ("homeassistant.exceptions",                 "ConfigEntryAuthFailed"),
-          ]
-          failed = []
-          for module, attr in checks:
-              try:
-                  mod = importlib.import_module(module)
-                  if not hasattr(mod, attr):
-                      failed.append(f"{module}.{attr} fehlt")
-              except ImportError as e:
-                  failed.append(f"{module}: ImportError — {e}")
-          if failed:
-              print("BREAKING CHANGES erkannt:")
-              for f in failed:
-                  print(f"  ✗ {f}")
-              sys.exit(1)
-          else:
-              print("Alle geprüften HA-APIs vorhanden ✓")
-          PYEOF
-        continue-on-error: true
+          pytest tests/ -n auto -q --tb=short \
+            -o log_file="$RUNNER_TEMP/ha.log" -o log_file_mode=a -o log_file_level=WARNING
 
-      - name: Issue erstellen wenn Probleme gefunden
-        if: steps.tests.outcome == 'failure' || steps.breaking.outcome == 'failure'
+      - name: Fehlende und veraltete HA-Funktionen
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          python scripts/check_ha_api.py --log "$RUNNER_TEMP/ha.log" | tee "$RUNNER_TEMP/api.txt"
+          { echo '```'; cat "$RUNNER_TEMP/api.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # Auch bei einem Fehler vor den Tests (z. B. Installation), aber nicht für
+      # Pull-Requests: dort reicht der rote Lauf.
+      - name: Issue erstellen, wenn etwas nicht passt
+        if: ${{ failure() && github.event_name != 'pull_request' }}
         uses: actions/github-script@v7
+        env:
+          HA_VERSION: ${{ matrix.ha.version }}
+          HA_LABEL: ${{ matrix.ha.label }}
         with:
           script: |
-            const haVersion = '${{ steps.ha_version.outputs.version }}';
-            const intVersion = '${{ steps.int_version.outputs.version }}';
-            const testsOk = '${{ steps.tests.outcome }}' === 'success';
-            const breakingOk = '${{ steps.breaking.outcome }}' === 'success';
-
-            const title = `Kompatibilitätsproblem mit HA ${haVersion}`;
-
-            // Prüfe ob schon ein offenes Issue existiert
-            const issues = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'ha-compat',
+            const { HA_VERSION, HA_LABEL } = process.env;
+            const title = `Kompatibilitätsproblem mit HA ${HA_LABEL}`;
+            const open = await github.rest.issues.listForRepo({
+              ...context.repo, state: 'open', labels: 'ha-compat', per_page: 100,
             });
-            const exists = issues.data.some(i => i.title.includes(haVersion));
-            if (exists) {
-              console.log('Issue existiert bereits — übersprungen');
+            if (open.data.some((issue) => issue.title === title)) {
+              console.log('Issue existiert bereits');
               return;
             }
-
-            const body = [
-              `## Automatischer HA-Kompatibilitätscheck`,
-              ``,
-              `| | |`,
-              `|---|---|`,
-              `| **HA Version** | ${haVersion} |`,
-              `| **Integration** | v${intVersion} |`,
-              `| **Tests** | ${testsOk ? '✅ OK' : '❌ Fehlgeschlagen'} |`,
-              `| **API-Check** | ${breakingOk ? '✅ OK' : '❌ Breaking Changes'} |`,
-              ``,
-              `### Nächste Schritte`,
-              `1. [HA ${haVersion} Release Notes](https://github.com/home-assistant/core/releases/tag/${haVersion}) prüfen`,
-              `2. Breaking Changes in \`custom_components/openwrt_router/\` beheben`,
-              `3. Tests lokal ausführen: \`pytest tests/ -v\``,
-              `4. Dieses Issue schließen nach dem Fix`,
-            ].join('\n');
-
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
             await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
+              ...context.repo,
               title,
-              body,
+              body: [
+                `Die automatische Prüfung gegen Home Assistant ${HA_VERSION} ist fehlgeschlagen.`,
+                ``,
+                `Lauf mit Protokoll: ${run}`,
+                ``,
+                `Bitte nach der Behebung schließen. Ablauf: docs/ha-update-check.md`,
+              ].join('\n'),
               labels: ['ha-compat', 'bug'],
             });
-            console.log(`Issue erstellt: ${title}`);
-
-      - name: Erfolgsmeldung
-        if: steps.tests.outcome == 'success' && steps.breaking.outcome == 'success'
-        run: |
-          echo "✅ Kompatibel mit HA ${{ steps.ha_version.outputs.version }}"

@@ -96,13 +96,13 @@ ha-openwrt-router/
 │   ├── test_unique_ids_snapshot_v1494.py  # 131 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
 │   └── …                       # über 14 000 Tests
-├── scripts/                    # mock_router.py, dev_start.py, _dev_rss_sample.sh, …
+├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat), …
 ├── .github/workflows/
 │   ├── hassfest.yaml           # HA manifest validation
 │   ├── hacs.yaml               # HACS validation
 │   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14)
 │   ├── openwrt-vm.yaml         # rpcd-Plugin auf OpenWrt in QEMU, nur bei Änderungen daran
-│   ├── ha-compat.yaml          # HA version compatibility matrix
+│   ├── ha-compat.yaml          # neueste stabile HA-Version + Beta (docs/ha-update-check.md)
 │   └── release.yaml            # Auto release on main push (gated: tests + hassfest)
 ├── brand/                      # Repo-Root brand assets (Original)
 │   ├── icon.png                # 256x256px

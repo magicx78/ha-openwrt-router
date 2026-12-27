@@ -299,6 +299,7 @@ Wir sind keine Profis und behaupten auch nicht, dass schon alles perfekt ist. Wi
 | :--- | :--- |
 | 📖 **Einrichtung** | [INSTALL.md](https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md) |
 | 🔍 **Technische Referenz** | [Ausführliche Funktions- und Entitätenübersicht](docs/REFERENZ.md) |
+| 🧪 **Vor einem Home-Assistant-Update** | [Automatische Prüfung gegen neue Versionen und Betas](docs/ha-update-check.md) |
 | 🗺️ **Offene Aufgaben** | [TODO.md](https://github.com/magicx78/ha-openwrt-router/blob/main/TODO.md) |
 | 📝 **Was sich geändert hat** | [CHANGELOG.md](https://github.com/magicx78/ha-openwrt-router/blob/main/CHANGELOG.md) |
 | 🐛 **Fehler & Ideen** | [GitHub Issues](https://github.com/magicx78/ha-openwrt-router/issues) |
