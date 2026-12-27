@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.60.0] - 2026-12-27
+
 ### Added
 
 - **Zwei Dashboard-Karten.** „OpenWrt Router (klein)“ zeigt auf einen Blick, ob alles läuft;
@@ -20,7 +22,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   **Folge:** Ohne gespeicherte Wahl starten Administratoren wie bisher mit „Experte“, alle anderen
   Benutzer eines freigegebenen Panels mit „Einfach“. Der Schalter ändert nur die Anzeige; Rechte
   prüft weiter das Backend.
-- Bundle neu gebaut, `_PANEL_VERSION` `20261227-simpleview-2`.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-simpleview-2`, neues Karten-Bundle
+  `router-cards.js`, `_CARDS_VERSION` `20261227-cards1`.
 
 ### Fixed
 
