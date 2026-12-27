@@ -47,7 +47,7 @@ Geräte-Tracker dieser Integration für sie hat. Antippen klappt die Einzelheite
 ## Gut zu wissen
 
 - **Wer sieht die Karten?** Sie lesen dieselben Daten wie das Netzwerk-Panel, also nur Administratoren.
-  Andere Benutzer sehen einen Hinweis. Die Option „Topologie-Panel allen Benutzern anzeigen“ öffnet
+  Andere Benutzer sehen einen Hinweis. Die Option „Panel für alle Benutzer öffnen“ öffnet
   Panel und Karten für alle.
 - Die Karten zeigen nur an. Sie schalten nichts und fragen keinen Router ab; sie lesen alle 30 Sekunden
   den vorhandenen Stand, alle Karten einer Seite zusammen einmal, im Hintergrund gar nicht.

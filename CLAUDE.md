@@ -34,12 +34,14 @@ ha-openwrt-router/
 │   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator), ab 1.55.0 Sturm-Erkennung (switch_storm), Schutz-Status (switch_protection), Ereignis + Reparaturhinweise R1–R3 (switch_alerts), ab 1.57.0 Port-Belegung aus der privaten MAC-Tabelle (switch_fdb)
 │   ├── topology_switch.py      # Switch-Knoten + Kanten mit provenance/conflict (reine Logik, von topology_mesh aufgerufen)
 │   ├── coordinator.py          # OpenWrtCoordinator (DataUpdateCoordinator)
-│   ├── config_flow.py          # UI Setup Wizard
+│   ├── config_flow.py          # UI Setup Wizard; Optionen in Abschnitten (_OPTION_SECTIONS), Einzelheiten in docs/router-options.md
 │   ├── sensor.py               # Uptime, WAN Status, Client Count, RX/TX, etc.
 │   ├── switch.py               # WiFi Radios (2.4/5/6 GHz, Guest)
 │   ├── binary_sensor.py        # Connectivity, WAN-Connectivity
 │   ├── device_tracker.py       # WiFi Clients per MAC
 │   ├── button.py               # WiFi Reload, Update, etc.
+│   ├── retry_gate.py           # Wachsender Abstand für erneute Erkennung (WLAN-Weg, Dienste)
+│   ├── repairs.py              # Reparatur mit Knopf „… wird über SSH abgefragt“ (Rechte-Datei neu schreiben)
 │   ├── action_errors.py        # Sichtbare Fehler für Buttons und Schalter (nicht in heal_guard: das kennt die API nicht)
 │   ├── diagnostics.py           # Redacted diagnostics
 │   ├── acl_provisioning.py     # Auto-Setup rpcd ACL via SSH

@@ -28,10 +28,21 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Traffic Analytics. Keine zusätzliche Router-Abfrage.
 - **„Verbrauch je Gerät messen“:** Administratoren schalten Traffic Analytics im Panel an allen Routern
   auf einmal ein. An den Routern wird nichts geändert.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-vendor2`, `_CARDS_VERSION` `20261227-cards4`.
+- **Reparatur statt Dauermeldung bei „… wird über SSH abgefragt“.** Der Hinweis steht jetzt unter
+  „Einstellungen → Reparaturen“ und verschwindet von selbst. Sein Knopf richtet die Rechte-Datei auf dem
+  Router ein, erst nach Bestätigung.
+- **Wartezeit für „abwesend“ einstellbar** (Option am Router, 2 bis 60 Minuten, Standard wie bisher
+  2 Minuten). Hilft bei Handys, die im Schlaf kurz aus dem WLAN gehen.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-options1`, `_CARDS_VERSION` `20261227-cards5`.
 
 ### Changed
 
+- **Router-Optionen in Alltagssprache.** Jedes Feld hat einen kurzen Text mit einer Empfehlung. Die Felder
+  stehen in aufklappbaren Abschnitten, getrennt nach „nur dieser Router“ und „für alle Router“. Einzelheiten
+  stehen in [docs/router-options.md](docs/router-options.md). Gespeicherte Einstellungen und Vorgaben
+  bleiben gleich, einige Felder heißen neu.
+- **Client-Stabilität:** Die Tabelle stockt nicht mehr beim ersten Abruf jeder Stunde, die Werte werden
+  vorher in kleinen Schritten berechnet.
 - **Vollständige Herstellerliste.** Statt 668 handgepflegter Einträge liefert die Integration die
   öffentliche IEEE-Liste mit rund 57 000 Einträgen mit (Stand Juni 2026, etwa 460 KB). Nachgeschlagen
   wird in Home Assistant, keine Adresse wird irgendwohin gesendet. Es ist der Hersteller des
@@ -42,6 +53,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **WLAN fehlte dauerhaft,** wenn der Router beim ersten Abruf auf keinem Weg geantwortet hat. Die
+  Integration sucht jetzt mit wachsendem Abstand weiter.
+- **Dienst-Schalter und -Knöpfe fehlten bis zum Neuladen,** wenn die Diensteliste beim Start nicht kam.
+- **Raten je Schnittstelle** waren nach manuellem Aktualisieren ungenau.
+- **Router ohne WLAN** meldeten fälschlich „SSH-Fallback aktiv“.
+- **Configuration Manager:** Die Warnung „zu wenig Platz auf dem Router“ in der Restore-Prüfung konnte nie
+  erscheinen. Das Größenlimit entfernt keine geplante Version mehr, wenn eine manuelle gereicht hat.
+  Lesende Adressen lehnen eine mitgeschickte Signatur ab.
 - **Falsche Hersteller.** 359 der 668 alten Einträge passten nicht zur IEEE-Liste (falscher Hersteller
   oder gar nicht vergeben). Die zweite, gleiche Tabelle im Panel ist entfernt.
 - Der Hinweis „Möglicher Router/Repeater“ prüft nur noch echte Namen, nicht einen aus dem Hersteller

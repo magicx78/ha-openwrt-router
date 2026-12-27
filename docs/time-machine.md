@@ -70,7 +70,7 @@ kein Listener, keine Aufgabe, kein Router-Aufruf, keine Entität; Test
 
 ## 2. Einschalten
 
-In den Optionen eines beliebigen Routers: **„Network Time Machine für alle Router“**
+In den Optionen eines beliebigen Routers: **„Zeitreise: Ereignisse aufzeichnen“**
 (`time_machine_enabled`), Standard **aus**. Es ist **ein Schalter für die ganze Flotte**:
 
 - Beim Speichern schreibt der Dialog denselben Wert in die Optionen **aller** Router-Einträge
@@ -85,7 +85,7 @@ Ausgeschaltet antwortet die Route mit `status: "off"` und liest **keine** Quelle
 
 Seit Phase B startet das Einschalten den eigenen Verlauf sofort (ohne Neuladen), das Ausschalten
 beendet ihn, schreibt ihn ein letztes Mal und **löscht dabei die Client-Marken**
-(Abschnitt 15.6). Der zweite Schalter **„Client-Verläufe in der Time Machine“**
+(Abschnitt 15.6). Der zweite Schalter **„Zeitreise: auch WLAN-Geräte aufzeichnen“**
 (`time_machine_clients`, Standard **aus**) arbeitet genauso flottenweit (Abschnitt 16.1).
 
 ## 3. Quellen

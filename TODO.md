@@ -99,16 +99,19 @@ Stand: 2026-12-27 · Version: v1.61.0
 
 ### Offen aus der Fehlersuche 2026-12-27
 
-- [ ] **Schnittstellen-Raten:** Zeitmessung wie bei der WAN-Rate (monotone Uhr direkt am Abruf,
-  Mindestabstand); heute ungenau nach manuellem Aktualisieren.
-- [ ] **`_wifi_method = "none"`:** Antworten beim ersten Poll alle WLAN-Wege mit Fehlern, fragt die
-  Integration das WLAN bis zum Neuladen nicht mehr ab (nachgestellt). Bei Routern ohne WLAN
-  mögliche falsche Meldung „SSH-Fallback aktiv“ (Verdacht).
-- [ ] **Diensterkennung (Verdacht):** scheitert sie bei der ersten Abfrage, fehlen die
-  Dienst-Entitäten bis zum Neuladen.
+- [x] **Schnittstellen-Raten:** Zeitmessung je Schnittstelle und Zähler mit monotoner Uhr,
+  Mindestabstand 5 s. Manuelles Aktualisieren verfälscht die Rate nicht mehr.
+- [x] **`_wifi_method = "none"`:** WLAN wird mit wachsendem Abstand (55 s bis 1 h) neu gesucht; „SSH-Fallback
+  aktiv“ meldet die Integration beim WLAN nur noch, wenn SSH wirklich Daten geliefert hat.
+- [x] **Diensterkennung:** bestätigt und behoben. Dienste werden neu gesucht, Schalter und Knöpfe erscheinen
+  ohne Neuladen.
 - [ ] **RAM-/CPU-Alarme im Panel auch für Access Points,** heute nur für das Gateway.
-- [ ] **Abwesenheits-Verzögerung einstellbar machen** (fest 120 s, `ROAM_HOLD_S`).
-- [ ] **Optionen in Abschnitte teilen:** 27 Felder auf einer Seite, teils mit technischen Namen.
+- [x] **Abwesenheits-Verzögerung einstellbar:** Option `away_delay`, 120 bis 3600 s.
+- [x] **Optionen in Abschnitte geteilt,** ohne technische Namen in Klammern. Gespeichert wird wie bisher.
+- [x] **Router-Optionen in Alltagssprache:** je Feld ein kurzer Text mit Empfehlung, getrennt nach „nur dieser
+  Router“ und „für alle Router“, Einzelheiten in `docs/router-options.md`. Mit der Reparatur „… wird über
+  SSH abgefragt“ in einem Test-Home-Assistant (2026.12.3, simulierter Router) im Browser geprüft.
+- [ ] **`docs/router-options.md` auf Englisch.**
 - [x] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
 ### Offen aus der Panel-Durchsicht 2026-12-27
@@ -178,8 +181,7 @@ Stand: 2026-12-27 · Version: v1.61.0
 - [x] **Rest im Panel angesehen (2026-12-27, 1.59.14):** 11 Konflikte, 2 vermeidbar, 9 unvermeidbar;
   „ungeprüft“ einmal je Vorschlag; WiFi-Status „Aus“.
 - [ ] **WiFi-Status „Bereit“** ansehen, sobald die Funkanalyse irgendwo eingeschaltet ist.
-- [ ] **ha-compat am nächsten Montag ansehen:** Version von PyPI, Lauf grün oder mit echter
-  Inkompatibilität rot (nicht mehr `homeassistant==null`).
+- [x] **ha-compat angesehen:** Lauf vom 2026-12-27 auf main grün (von Hand gestartet).
 - [ ] **Mesh auf einem zweiten Funk desselben Bands** (z. B. FRITZ!Repeater mit zwei 5-GHz-
   Funks, UCI-Weg ohne Kanal): bleibt bewusst ein Konflikt, bis die Daten den Funk eindeutig
   nennen.
@@ -441,8 +443,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **An der echten Instanz geprüft** (Teil A, A6, A11, A19):
   Switch-Kante Gateway → Switch abgeleitet, Self-Healing-Tab ohne Bedienelemente, alle Router
   „Beobachten“, Schreib-Routen 403.
-- [ ] **HACS bietet neue Versionen nicht rechtzeitig an.** Installation bisher nur mit
-  ausdrücklicher Versionsangabe; Ursache klären (Release-Erkennung, Cache, `hacs.json`).
+- [x] **HACS bietet neue Versionen nicht rechtzeitig an.** Kein Fehler im Repo gefunden (Releases und Tags
+  sind vollständig). HACS prüft in eigenen Abständen; Weg über „Informationen aktualisieren“ steht in
+  INSTALL.md.
 - [ ] **Vorprüfung vor dem Update: „Drucker unavailable“ wird als „kein Druck“ gewertet.**
   Klären, ob ein nicht erreichbarer Drucker als sicher gelten darf oder als unbekannt sperren
   muss.
@@ -450,9 +453,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   an ap5 am 2026-12-22 im Kern bestanden, Rest siehe „Offen aus der Self-Healing-Abnahme vom
   2026-12-22“. Das Gateway ist nicht abgenommen. Erst danach und nur mit
   Freigabe des Nutzers `WRITE_PATH_RELEASED` öffnen.
-- [ ] **Test mit Zeitgrenze:** `tests/test_core_masking.py::TestHostileNesting::test_wide_dict`
-  prüft auf unter 2 s und fällt unter hoher Last aus (z. B. mehrere Sitzungen testen
-  gleichzeitig).
+- [x] **Test mit Zeitgrenze:** `test_wide_dict` misst jetzt die Rechenzeit des Threads statt der Uhr.
 - [ ] **Self-Healing: Ein gespeichertes APPROVAL lässt sich bei geschlossenem Riegel nicht
   zurücksetzen** (ginge nur über eine Schreibroute trotz Riegel; betrifft nur
   Entwicklerinstallationen).
@@ -513,8 +514,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
 - [x] **Self-Healing-Tab: Texte für die Check- und Grund-Codes aus `heal_preflight.py`** mit C2-G
   (#138, 1.59.3).
-- [ ] **CI-Job `frontend` zum Release-Gate machen** (`release.yaml` wartet heute nur auf
-  tests und hassfest).
+- [x] **CI-Job `frontend` ist Release-Gate** (`release.yaml`).
 
 ### Offen aus 1.58.2 (WLAN-Schalter #120, Panel #121)
 
@@ -719,8 +719,8 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 - [ ] **Guard-Ablehnungen deduplizieren:** jede Ablehnung schreibt heute einen eigenen
       Eintrag in den Sicherheitsring und kann ältere Core-Einträge verdrängen. Wiederholte
       Ablehnungen je (Akteur, Aktion, Grund) zählen statt neu schreiben (Vertrag §19.5).
-- [ ] **Allgemeiner Audit-Ring ohne Modul-Kontingent:** Modul-Ereignisse können dort
-      ältere Einträge verdrängen; das Kontingent gilt bisher nur im Sicherheitsring.
+- [x] **Allgemeiner Audit-Ring mit Modul-Kontingent:** seit dem gemeinsamen Anteil je Modul
+      (`AUDIT_MODULE_SHARE`, Vertrag §19.5) erledigt.
 - [ ] **`npm ci` im Frontend braucht `--legacy-peer-deps`:** das Lockfile unter
       `frontend/topology/` löst ohne den Schalter nicht auf (ERESOLVE). Liegt schon vor
       PR #55 vor; Peer-Abhängigkeiten bereinigen, damit `npm ci` ohne Schalter läuft.
@@ -733,10 +733,7 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 - [ ] **Adoption nach dem Archivieren:** Wird ein Eintrag entfernt, liegen seine
       Versionen unter `removed/<router_id>/`; eine spätere Adoption holt sie nicht
       automatisch zurück.
-- [ ] **`async_reload_entry` in `__init__.py` ist toter Code** (kein Update-Listener
-      registriert). Entfernen oder dokumentieren; nie als Listener anmelden, solange
-      die Reauth-Schritte `async_update_reload_and_abort` nutzen (HA-Blog 2026-05-07,
-      ab 2026.12 ein Fehler).
+- [x] **`async_reload_entry` in `__init__.py`** (toter Code) entfernt.
 - [ ] Auf Hardware prüfen (nur lesend, mit Freigabe): Router-IDs und Capabilities
       nach einem HA-Neustart, `rf.*` je Router.
 
@@ -762,11 +759,10 @@ Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 - [ ] **Dedup über byte-gleiche Dateien** (Core seit 1.44.0) mit echten Archiven prüfen; wenn
       Archive nie byte-gleich sind, wächst der Speicher täglich. Gegebenenfalls Core-Regel
       lockern.
-- [ ] **Größenlimit der Aufbewahrung im Core:** manuelle Versionen werden erst nach allen
-      anderen entfernt; eine geplante Version kann früher fallen als nötig
-      (`tests/test_config_retention_acceptance.py`, strikter `xfail`).
-- [ ] **Freier Platz auf dem Router** für die Restore-Prüfung lesen (`insufficient_space`
-      kann heute nie auslösen, `Inventory.free_bytes` bleibt leer).
+- [x] **Größenlimit der Aufbewahrung im Core:** geplante Versionen bleiben, wenn das Entfernen einer
+      manuellen Version gereicht hat (strikter `xfail` entfernt).
+- [x] **Freier Platz auf dem Router** wird aus der letzten Abfrage gelesen; `insufficient_space` kann
+      auslösen.
 - [ ] **Automatische Drift-Prüfung deckt nur Poll-Daten ab** (Fingerprint); Änderungen an
       Firewall, Dropbear und Ähnlichem ohne Poll-Spur erscheinen erst bei der manuellen Prüfung
       oder beim Vergleich mit dem aktuellen Stand. Prüfen, ob ein seltener Lauf alle 14
@@ -778,8 +774,7 @@ Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 - [ ] **Option „zweiter Admin muss Export freigeben“.** Heute darf der Anfordernde seinen
       eigenen Export freigeben (das Audit vermerkt die Selbstfreigabe); als Option soll eine
       Freigabe durch einen anderen Admin erzwungen werden können.
-- [ ] **`authSig` auf GET-Routen ablehnen.** Lesende Routen sollen eine mitgeschickte
-      Signatur nicht still annehmen, sondern die Anfrage mit 400 abweisen.
+- [x] **`authSig` auf GET-Routen** des Configuration Managers wird mit 400 abgewiesen.
 - [ ] **Ausgang des SSH-Archivwegs merken** (PR 59, Nachprüfung). Root auf HTTPS, `cgi-io`
       fehlt, SSH-Port von Home Assistant aus zu: Jeder Tageslauf fordert das Archiv an und
       endet unvollständig (`unreachable`/`timeout`), bis die nächste Probe läuft. Wie beim
@@ -808,7 +803,7 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
 - [ ] **W3** Core: gemeinsames Client-Pseudonym über Module (heute ergibt dieselbe MAC in
       Traffic und Security verschiedene `cli_…`).
 - [ ] **W4** Core: `traffic_analytics` und `traffic.` als Namensräume reservieren.
-- [ ] **W5** Core: Quote je Modul im Audit-Ring.
+- [x] **W5** Core: Quote je Modul im Audit-Ring (`AUDIT_MODULE_SHARE`).
 - [ ] **W6 (Rest)** WiFi RF: lesende API je Station für die Byte-Zähler (`AssocCounters`),
       damit Traffic kein eigenes `iwinfo assoclist` braucht. Airtime je Radio, Retry-Rate je
       Client und die Radio-Kennung gibt es seit 1.49.1.
@@ -916,8 +911,8 @@ Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
 - [ ] **Jitter-Baseline speisen:** der Baustein existiert, die Laufzeit nutzt ihn nicht.
 - [ ] **Gateway-Glied messen:** der Binärsensor „Gateway erreichbar“ ist ohne Router-Messung
       unbekannt (`not_measured`).
-- [ ] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`) bereinigen**, eigener PR; sie ist
-      unverändert und nicht Teil der Last der Netzwerkdiagnose.
+- [x] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`)** bleibt: Sie ist seit 1.61.0 die Quelle
+      des Internet-Protokolls.
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit
       Freigabe); bisher laufen die Tests ohne Geräte und ohne Netz.
 
@@ -948,13 +943,8 @@ Ausgeliefert. Nutzerdoku: `docs/client-stability.md`.
       Balken Abbrüche/Reconnects und das Formular für Gewichte/Grenzen.
 - [ ] **Kopfleiste läuft unter 420 px rechts aus dem Bild** (Panel-Statusleiste
       mit Filtern, Suche und Schaltern; seit 1.43.1 bekannt, nicht behoben).
-- [ ] **Muster beim Stundenwechsel vorberechnen** (der Tabellenabruf mit
-      1000 Clients blockiert sonst etwa 1,4 s, weil er die Stundenmuster
-      aller Clients rechnet).
-- [ ] **7-Tage-Werte beim Stundenwechsel vorberechnen** (1.43, Review
-      LOW-2): der erste Tabellenabruf je Stunde, sortiert nach
-      7-Tage-Verfügbarkeit oder Trend, läuft bei 150 Clients etwa 0,46 s im
-      Event-Loop.
+- [x] **Muster beim Stundenwechsel vorberechnen:** je Poll höchstens 20 ms, verteilt über die Polls.
+- [x] **7-Tage-Werte beim Stundenwechsel vorberechnen:** zusammen mit den Mustern.
 - [ ] **`infra` je Radio statt je Router** bei `wifi_radio_change`: heute
       markiert ein Kanalwechsel 300 s lang den ganzen Router. Braucht in
       `client_history.py` eine `infra`-Zuordnung je Router und Radio.
@@ -978,10 +968,9 @@ Ausgeliefert. Nutzerdoku: `docs/network-intelligence.md`.
 - [x] Ereignisse, Incidents mit Ursache, Health-Score, Entities, HA-Event
       `openwrt_router_incident_event`, Wartungsmodus, Tab „Diagnose“,
       Persistenz über HA-Neustarts (Store `openwrt_router.intelligence`).
-- [ ] **`async_unload_entry` soll `None` zurückgeben** (HA-Developer-Blog
-      „Config entry functions now return None“, 2026-10-23); heute `bool`.
-      Vorher prüfen, ab welcher HA-Version und was der Rückgabewert bei
-      fehlgeschlagenem Plattform-Unload bedeutet.
+- [x] **`async_unload_entry` gibt weiter `bool` zurück,** bewusst: HA 2026.2 (unsere Mindestversion)
+      verlangt es, HA 2026.12.3 nimmt es bei Custom-Integrationen weiter an. Umstellen, wenn die
+      Mindestversion steigt.
 - [ ] **Belege im Incident-Detail gruppieren:** viele gleiche Zeilen
       „system cpu load“ untereinander; gleiche Belege zusammenfassen
       (Anzahl, erster/letzter Zeitpunkt).
@@ -1041,8 +1030,8 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       `device_registry`-Deprecation.
 - [ ] **Panel-Sichtprüfung** in HA: Clients mit privater MAC ohne Hersteller
       (Liste, Name „Privat-MAC …“, Detailansicht).
-- [ ] **Release v1.38.2 prüfen:** Release-Text = CHANGELOG-Abschnitt, und ob
-      HACS ihn im Update-Dialog zeigt (in der HACS-Doku nicht beschrieben).
+- [x] **Release v1.38.2 geprüft:** Der Release-Text ist der CHANGELOG-Abschnitt. Die Anzeige im
+      HACS-Dialog ist nicht geprüft.
 - [ ] **WAN-Entities auf `ap2`/`ap4`** stehen weiter auf `unknown` (E3: kein
       Registry-Eingriff, `enabled_default` wirkt nur bei neuen Entities) –
       bei Bedarf in HA von Hand deaktivieren.
@@ -1059,14 +1048,10 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 
 - [x] **Outage als Repairs-Issue** (v1.29.0) — `fleet.FleetOutageTracker` +
       `issues.py`; gleichzeitige Ausfälle aller Router → ein `lan_unreachable`.
-- [ ] **SSH-Fallback als Repairs-Issue** — die SSH-Fallback-Meldung (coordinator.py,
-      `async_create`) auf `issue_registry` umstellen, als fixable Issue
-      (RepairsFlow → `acl_provisioning.ensure_acl()` erneut ausführen). `issues.py`
-      und die `issues:`-Sektion in strings.json/en.json/de.json gibt es seit v1.29.0.
-- [ ] **Notification-/Event-i18n** — Hardcodierte deutsche Texte im Coordinator
-      (SSH-Fallback-Notification, Outage-Notification, Event-Timeline-Meldungen
-      „WAN verbunden/getrennt", „CPU-Last erhöht", …) übersetzbar machen.
-      Hängt sinnvoll mit der Repairs-Migration zusammen.
+- [x] **SSH-Fallback als Repairs-Issue** mit Knopf „Rechte einrichten“ (`repairs.py`).
+- [ ] **Event-i18n** — Texte der Ereignisliste im Panel sind im Coordinator fest deutsch („WAN
+      verbunden/getrennt“, „CPU-Last erhöht“, …). Die SSH-Fallback-Meldung ist seit der
+      Reparatur übersetzt.
 - [x] **`topology_card`-WIP-Modul** — fertig: liefert die beiden Dashboard-Karten aus
       (`docs/dashboard-cards.md`).
 - [ ] Optional: **pytest-homeassistant-custom-component** als zusätzliche
@@ -1097,14 +1082,8 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       `frontend/topology/src/api.ts`. Eine Quelle festlegen und die andere
       generieren, sonst driften die beiden auseinander. Ist schon passiert:
       `d2:4e:4f` fehlte ab v1.37.0 nur in `oui.py`, das Panel zog in v1.38.2 nach.
-- [ ] **Ungenutzte LLDP-Konstanten** in `const.py` aufräumen:
-      `LLDP_CLI_CHECK_CMD`, `LLDP_INIT_ENABLED_CMD`, `CAP_LLDP_NEIGHBORS`
-      (dupliziert als String-Literal in `config_flow._LLDP_CAP`), dazu
-      `SOURCE_ARP/FDB/DHCP/OUI`, `CLIENT_KEY_VLAN_IDS`, `CONNECTION_TYPE_WIRED`.
-- [ ] **Checklist-Hinweis präzisieren** — LLDP braucht nicht nur `lldpd`,
-      sondern auch SSH-Zugang. Auf einem Router mit sauberer ACL v5 **ohne**
-      Dropbear-Login bleibt LLDP dauerhaft `unavailable`, der Hinweistext nennt
-      aber nur die lldpd-Installation.
+- [x] **Ungenutzte LLDP-Konstanten** und weitere in `const.py` entfernt.
+- [x] **Checklist-Hinweis:** nennt neben `lldpd` auch den nötigen SSH-Zugang.
 - [x] **`ruff` in der CI pinnen** — `tests.yaml` und `release.yaml` installieren
       `ruff==0.17.3`.
 

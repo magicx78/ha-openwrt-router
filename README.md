@@ -121,7 +121,7 @@ Zeigt den Verkehr über WAN, Ports, Schnittstellen, VLANs und WLAN-Clients, mit 
 
 Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zeitreise“): Audit-Log, Konfigurationsversionen, Ereignisse und Vorfälle von Network Intelligence und die Zeitleiste des Security Center, neueste zuerst und nach Tagen geordnet. Seit 1.51.0 kommt ein **eigener Verlauf** dazu, der HA-Neustarts übersteht.
 
-- **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Network Time Machine für alle Router“, `time_machine_enabled`, standardmäßig aus).
+- **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Zeitreise: Ereignisse aufzeichnen“, `time_machine_enabled`, standardmäßig aus).
 - **Eigener Verlauf** (1.51.0): Router- und Flottenausfälle mit Dauer, HA- und Beobachtungslücken, Kanal-/DFS-Wechsel, fehlende Funkmodule, Uplink- und Rollenwechsel, Konfigurationsänderungen und Verweise auf Audit-Einträge, 14 Tage lang. Ausfälle, die vor dem Zeitfenster begannen, stehen oben im Block „Läuft seit vor dem Zeitfenster“.
 - **Client-Verläufe** (1.51.0) hinter einem eigenen Schalter (`time_machine_clients`, standardmäßig aus): Sitzungen je Client mit Router, Band und Wechseln in der Ansicht „Client-Sitzungen“, nur für Administratoren. Clients nur als Pseudonym. **Ausschalten** des Schalters oder der Time Machine **löscht alle Client-Verläufe sofort**; der Verlauf der Infrastruktur bleibt.
 - **Zustand zum Zeitpunkt** (1.52.0, Ansicht „Zustand“): je Router erreichbar, Rolle, Uplink und Funk zu einem gewählten Zeitpunkt, dazu laufende Ausfälle, offene Vorfälle, Stundenwerte von Verkehr und Funkauslastung, für Administratoren Konfigurationsversionen und verbundene Clients. Erschlossenes heißt „abgeleitet“, Unsicheres „unbekannt“ mit Grund. Bekannt erst für Zeiten ab dem Update auf 1.52.0.
@@ -163,7 +163,7 @@ Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Repara
 
 Ein Weg für einen vom Administrator freigegebenen Neustart des DNS-Dienstes (dnsmasq) ist seit 1.59.3 fertig gebaut, im Release aber gesperrt (`WRITE_PATH_RELEASED = False`): Die schreibenden Routen lehnen jeden Aufruf ab, und kein Router lässt sich auf „Freigabe“ stellen. Ein Testlauf mit einem eigenen Test-Build hat am 2026-12-22 an einem Access Point geklappt. Ob der Weg in einem Release geöffnet wird, ist noch nicht entschieden.
 
-- **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Self-Healing für alle Router“, `self_healing_enabled`, standardmäßig an); jeder Router steht im Modus „Beobachten“.
+- **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Selbstheilung: Störungen beobachten“, `self_healing_enabled`, standardmäßig an); jeder Router steht im Modus „Beobachten“.
 - **Panel-Tab „Self-Healing“** unter Enterprise, nur lesend: Übersicht, Router und Modus (mit Sperren), Datensätze mit Verlauf, Erklärung und „Was würde blockieren“, Einstellungen zur Anzeige. Kein Knopf, der an einem Router etwas ändert; fehlt ein Wert, steht „unbekannt“.
 - **Eine Wahl für alle Router:** „Nur zuschauen“, „Vorher fragen“ oder „Sicheres automatisch reparieren“, als Karte in „Einfach“ und mit Einstellung je Router in „Experte“. Die beiden letzten Stufen sind noch gesperrt. Ein Probelauf zeigt schon, was die Automatik getan hätte, ohne einen Router anzusprechen.
 - **Entitäten, nur lesend**: sieben für die ganze Flotte (Modus, aktive, wartende, erfolgreiche und fehlgeschlagene Reparaturen, letztes Ergebnis, „Auto-Heal aktiv“) und je Router ein Diagnose-Sensor „Self-Healing-Modus“. Ausschalten entfernt sie.
@@ -216,7 +216,7 @@ Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home As
 
 - **Wie Geräte gefunden werden:**
   1. **Home Assistant selbst** (Manifest): ein Hostname, der mit `openwrt` beginnt (DHCP-Paket, ARP plus Rückwärts-DNS, oder ein WLAN-Client unserer Router), oder die Zeroconf-Ankündigung `_ssh._tcp` von dropbear, falls auf dem Gerät `umdns` läuft.
-  2. **Die eigenen Router**: Nach jedem Abruf schaut die Integration in die DHCP-Leases und LLDP-Nachbarn der Router nach Geräten mit Hostname `openwrt…` oder der LLDP-Beschreibung „OpenWrt“. Das findet auch umbenannte, per Kabel angeschlossene Router mit fester IP, sofern auf ihnen `lldpd` läuft. Abschaltbar je Router in den Optionen: „Weitere OpenWrt-Geräte im LAN vorschlagen“ (`discovery_suggest`, standardmäßig an).
+  2. **Die eigenen Router**: Nach jedem Abruf schaut die Integration in die DHCP-Leases und LLDP-Nachbarn der Router nach Geräten mit Hostname `openwrt…` oder der LLDP-Beschreibung „OpenWrt“. Das findet auch umbenannte, per Kabel angeschlossene Router mit fester IP, sofern auf ihnen `lldpd` läuft. Abschaltbar je Router in den Optionen: „Weitere OpenWrt-Geräte vorschlagen“ (`discovery_suggest`, standardmäßig an).
 - **Prüfung vor der Karte:** Jeder Kandidat bekommt höchstens einmal pro Home-Assistant-Lauf eine anonyme Anfrage an `/ubus` (zuerst HTTPS/443, dann HTTP/80, 5 s). Sie enthält kein Passwort und legt auf dem Router keine Sitzung an. Nur wenn das Gerät wie OpenWrt antwortet, erscheint die Karte.
 - **Kein Netzwerk-Scan:** kein Ping- oder Port-Sweep, kein eigener mDNS-Dienst. Ein Gerät ohne eines der Signale oben wird nie angefragt.
 - **Ignorieren** auf der Karte gilt dauerhaft für dieses Gerät (MAC).
@@ -228,7 +228,7 @@ Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home As
 Lets a language model answer questions about your network ("Which router has the most clients?", "Where is the device with IP 192.0.2.40?") through **seven read-only tools**: `network_overview`, `router_detail`, `find_device`, `list_clients`, `radio_plan`, `incidents` and `self_healing_status`. The tools only read what the integration already has; **they never contact a router and never change anything**.
 
 - **Requirements:** Home Assistant 2026.11 or newer (older versions do not show the option) and an administrator user; a dedicated administrator just for the language model is recommended.
-- **Switching it on:** in the integration options of any router, "Read-only LLM access for all routers" (`llm_connector_enabled`, off by default). One switch for the whole fleet, applied at once without a restart.
+- **Switching it on:** in the integration options of any router, "AI assistants may read network data" (`llm_connector_enabled`, off by default). One switch for the whole fleet, applied at once without a restart.
 - **Connecting:** add Home Assistant's "Model Context Protocol Server" integration, then connect the client (e.g. Claude Desktop or Claude Code) to `https://<your-ha>/api/mcp/openwrt_router` only, signing in with OAuth. Do not use the general `/api/mcp` endpoint.
 - **If a client already uses `/api/mcp`:** by default the Model Context Protocol Server exposes all AI tools there, so after switching the connector on these tools sit next to Assist tools that switch devices. In its options either switch off "Expose all AI tools" and choose only the tool sets that belong there, without OpenWrt Router, or switch on "Read-only". A repair issue says so while it is not fixed. Do not combine Assist and OpenWrt Router in a conversation agent either.
 - **Privacy:** every answer goes to the provider of the language model, and it is personal data. Host names (often "iPhone-of-…") and IPv4 addresses are sent in plain text; MAC addresses never, only as a pseudonymous `device_ref`. That pseudonym stays the same, so the provider can build a long-term profile of a device. A local language model is the strongest protection.
@@ -264,6 +264,7 @@ Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Diens
 2. Suche nach **OpenWrt Router** und installiere die Integration.
 3. Starte Home Assistant neu.
 4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung.
+5. Alle Schalter des Routers erklärt [Router-Optionen](docs/router-options.md) (**Konfigurieren** beim Router).
 
 Eine manuelle Installation ist ebenfalls möglich. Routervorbereitung, Berechtigungen und weitere Details findest du in der [Installationsanleitung](https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md).
 
