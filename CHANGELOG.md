@@ -11,6 +11,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **KI-Zugang, `router_controls` und `set_wifi_network`:** Die Zahl der verbundenen Geräte je WLAN-Netz stimmt jetzt auch auf
+  Routern, die ihre Netze ohne Schnittstellen-Namen melden. Bisher stand dort immer 0, auch in der Rückfrage vor dem
+  Ausschalten. Lässt sich die Zahl nicht sicher bestimmen, steht dort „unbekannt“ (`null`) statt 0.
+- **KI-Zugang, Dienst „firewall“:** wird nicht mehr als gestoppt gemeldet, nur weil er keinen dauernden Prozess hat.
+- **KI-Zugang, gekürzte Listen:** `truncated` ist auch dann `true`, wenn die gewählte Höchstzahl (`limit`) Einträge weglässt.
 - **Netzwerkdiagnose, „Einzelheiten“:** Ein „nein“ sieht neutral aus, wo der Messpunkt nicht zutrifft, zum Beispiel bei
   einem Router ohne IPv6. Vorher stand es in Rosa wie ein Fehler.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-idle1`.

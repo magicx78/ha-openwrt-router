@@ -49,9 +49,7 @@ from .const import (
     CLIENT_KEY_HOSTNAME,
     CLIENT_KEY_IP,
     CLIENT_KEY_MAC,
-    CLIENT_KEY_RADIO,
     CLIENT_KEY_SIGNAL,
-    CLIENT_KEY_SSID,
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DEFAULT_SERVICES,
@@ -60,15 +58,11 @@ from .const import (
     NON_AP_RADIO_MODES,
     OPTION_ALLOW_LINK_OFF,
     RADIO_KEY_BAND,
-    RADIO_KEY_CHANNEL,
     RADIO_KEY_ENABLED,
     RADIO_KEY_IFNAME,
-    RADIO_KEY_IFNAME_IS_SECTION,
     RADIO_KEY_IS_GUEST,
     RADIO_KEY_MESH_ID,
-    RADIO_KEY_MODE,
     RADIO_KEY_SSID,
-    RADIO_KEY_UCI_CHANNEL,
     RADIO_KEY_UCI_SECTION,
     url_scheme_for,
 )
@@ -82,6 +76,7 @@ from .heal_guard import (
 from .issues import async_raise_link_off_blocked
 from .net_entities import async_setup_switches as async_setup_intel_switches
 from .pause_entities import async_setup_pause_switches
+from .wifi_clients import clients_of_radio, mode_of, service_running
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -105,25 +100,6 @@ _ROLE_LABELS = {
     "ibss": "Ad-hoc",
     "monitor": "Monitor",
 }
-
-# Services of DEFAULT_SERVICES that run no daemon.
-_SERVICES_WITHOUT_DAEMON = frozenset({"firewall"})
-
-
-def _mode_of(radio: dict[str, Any], ap_interfaces: Any) -> str:
-    """Lower-cased mode of a radio, else of its AP interface (same section).
-
-    The SSH fallback's radios carry no mode; its AP list (built from the
-    same ``uci show wireless``) does. Unknown stays "".
-    """
-    mode = str(radio.get(RADIO_KEY_MODE) or "").strip().lower()
-    section = radio.get(RADIO_KEY_UCI_SECTION)
-    if mode or not section or not isinstance(ap_interfaces, list):
-        return mode
-    for iface in ap_interfaces:
-        if isinstance(iface, dict) and iface.get(RADIO_KEY_UCI_SECTION) == section:
-            return str(iface.get(RADIO_KEY_MODE) or "").strip().lower()
-    return ""
 
 
 async def async_setup_entry(
@@ -273,7 +249,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         # a configuration item, not an everyday Wi-Fi network. The
         # unique_id above stays as it was.
         data = coordinator.data
-        self._mode: str = _mode_of(radio, getattr(data, "ap_interfaces", None))
+        self._mode: str = mode_of(radio, getattr(data, "ap_interfaces", None))
         self._is_ap: bool = self._mode not in NON_AP_RADIO_MODES
         if not self._is_ap:
             self._attr_entity_category = EntityCategory.CONFIG
@@ -312,7 +288,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         next reload.
         """
         data = self.coordinator.data
-        mode = _mode_of(radio, getattr(data, "ap_interfaces", None)) if radio else ""
+        mode = mode_of(radio, getattr(data, "ap_interfaces", None)) if radio else ""
         return mode or self._mode
 
     @property
@@ -531,68 +507,15 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
     ) -> list[dict[str, Any]] | None:
         """Return the enriched client list of this interface, None if unknown.
 
-        Clients carry the kernel interface they are associated with
-        (``radio``, from hostapd). Matching, from the poll data only:
-
-        1. The radio knows its kernel interface (network.wireless, iwinfo
-           paths): exactly the clients on that interface.
-        2. Otherwise (UCI path, ifname empty or a section name): SSID, and
-           the band of the client's interface from ``ap_interfaces`` must
-           not differ from this radio's band. Without per-device iwinfo
-           data (UCI fallback, e.g. Cudy) that band is unknown and the
-           SSID alone decides, as before 1.58.2.
-        3. Another AP interface of this router has the same SSID on the same
-           band and neither has a kernel interface: the fixed channels of the
-           config name the interfaces when they are exactly the channels in
-           use (:meth:`_ifname_by_channel`), else None (no list) instead of a
-           wrong one.
-
-        Each entry contains name (hostname or MAC), mac, ip, signal,
-        connected_since, and dhcp_expires (remaining time or empty string
-        when unknown).
+        The matching is :func:`wifi_clients.clients_of_radio`. Each entry
+        contains name (hostname or MAC), mac, ip, signal, connected_since,
+        and dhcp_expires (remaining time or empty string when unknown).
         """
-        data = self.coordinator.data
-        ssid = radio.get(RADIO_KEY_SSID, "")
-        if not data or not ssid or radio.get(RADIO_KEY_ENABLED) is False:
-            # A disabled interface serves nobody (its SSID twin may).
-            return []
-        band = radio.get(RADIO_KEY_BAND, "")
-        known_band = band in ("2.4g", "5g", "6g")
-        own_if = (
-            ""
-            if radio.get(RADIO_KEY_IFNAME_IS_SECTION)
-            else str(radio.get(RADIO_KEY_IFNAME) or "")
-        )
-        band_of_if: dict[str, str] = {}
-        ap_interfaces = getattr(data, "ap_interfaces", None)
-        if not own_if:
-            if self._shares_ssid_and_band(radio, data, ssid, band):
-                own_if = self._ifname_by_channel(radio, data, ssid)
-                if not own_if:
-                    return None
-            elif isinstance(ap_interfaces, list):
-                for iface in ap_interfaces:
-                    if not isinstance(iface, dict) or iface.get(
-                        RADIO_KEY_IFNAME_IS_SECTION
-                    ):
-                        continue
-                    name = iface.get(RADIO_KEY_IFNAME)
-                    if name:
-                        band_of_if[str(name)] = str(iface.get(RADIO_KEY_BAND) or "")
+        clients = clients_of_radio(self.coordinator.data, radio)
+        if clients is None:
+            return None
         result = []
-        for client in data.clients:
-            if client.get(CLIENT_KEY_SSID) != ssid:
-                continue
-            client_if = str(client.get(CLIENT_KEY_RADIO) or "")
-            if own_if:
-                if client_if != own_if:
-                    continue
-            elif known_band and band_of_if.get(client_if, band) not in (
-                band,
-                "",
-                "unknown",
-            ):
-                continue
+        for client in clients:
             mac: str = client.get(CLIENT_KEY_MAC, "")
             ip: str = client.get(CLIENT_KEY_IP, "")
             hostname: str = client.get(CLIENT_KEY_HOSTNAME, "")
@@ -611,65 +534,6 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 }
             )
         return result
-
-    @staticmethod
-    def _ifname_by_channel(radio: dict[str, Any], data: Any, ssid: str) -> str:
-        """Kernel interface of ``radio`` by its fixed channel, "" if unsure.
-
-        Every enabled AP interface of this SSID must have its own fixed
-        channel, and these must be exactly the channels the kernel
-        interfaces of the SSID use now: a radio on "auto", moved by DFS or
-        not up yet makes the whole picture unsure.
-        """
-        ap_interfaces = getattr(data, "ap_interfaces", None)
-        if not isinstance(ap_interfaces, list):
-            return ""
-        configured = [
-            r.get(RADIO_KEY_UCI_CHANNEL)
-            for r in data.wifi_radios
-            if r.get(RADIO_KEY_SSID) == ssid
-            and r.get(RADIO_KEY_ENABLED) is not False
-            and _mode_of(r, ap_interfaces) not in NON_AP_RADIO_MODES
-        ]
-        in_use = [
-            (iface.get(RADIO_KEY_CHANNEL), iface.get(RADIO_KEY_IFNAME))
-            for iface in ap_interfaces
-            if isinstance(iface, dict)
-            and iface.get(RADIO_KEY_SSID) == ssid
-            and not iface.get(RADIO_KEY_IFNAME_IS_SECTION)
-            and _mode_of(iface, None) not in NON_AP_RADIO_MODES
-        ]
-        by_channel = dict(in_use)
-        if (
-            None in configured
-            or len(set(configured)) != len(configured)
-            or len(by_channel) != len(in_use)
-            or set(by_channel) != set(configured)
-        ):
-            return ""
-        return str(by_channel.get(radio.get(RADIO_KEY_UCI_CHANNEL)) or "")
-
-    def _shares_ssid_and_band(
-        self, radio: dict[str, Any], data: Any, ssid: str, band: str
-    ) -> bool:
-        """True if another AP interface of this router has this SSID and band."""
-        ap_interfaces = getattr(data, "ap_interfaces", None)
-        section = radio.get(RADIO_KEY_UCI_SECTION)
-        for other in data.wifi_radios:
-            if other is radio or (
-                section and other.get(RADIO_KEY_UCI_SECTION) == section
-            ):
-                continue
-            if other.get(RADIO_KEY_SSID) != ssid:
-                continue
-            if other.get(RADIO_KEY_ENABLED) is False:
-                continue  # a disabled twin has no clients to confuse
-            if _mode_of(other, ap_interfaces) in NON_AP_RADIO_MODES:
-                continue
-            other_band = other.get(RADIO_KEY_BAND, "")
-            if band in ("", "unknown") or other_band in ("", "unknown", band):
-                return True
-        return False
 
     @staticmethod
     def _format_dhcp_expires(expires_ts: int) -> str:
@@ -762,11 +626,7 @@ class OpenWrtServiceSwitch(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):
         running instance; it lists the service (without instances) from its
         start until its stop. Without that list the state is unknown.
         """
-        running = bool(svc.get("running", False))
-        if running or self._service_name not in _SERVICES_WITHOUT_DAEMON:
-            return running
-        instances = getattr(self.coordinator.data, "service_instances", None)
-        return self._service_name in instances if isinstance(instances, dict) else None
+        return service_running(self.coordinator.data, self._service_name, svc)
 
     @property
     def available(self) -> bool:
