@@ -188,9 +188,9 @@ Stand: 2026-12-27 · Version: v1.63.0
 - [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
   antippen, Client-Listen (Teil A, A13b). Das Rollen der unteren Leiste ist seit 1.59.11 am
   Handy bestätigt.
-- [ ] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Hinweis zu
-  einer abgelehnten Vorabprüfung kann bei gefilterter Liste verschwinden; nie gesendete Anfragen
-  heißen „vom Server abgelehnt“, der englische Text dafür fehlt.
+- [x] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Grund einer
+  abgelehnten Vorabprüfung bleibt auch bei gefilterter Liste sichtbar (dann oben im Tab). Nie gesendete
+  Anfragen heißen „Nicht gesendet“, deutsch und englisch.
 - [x] **Netzwerkdiagnose: „DNS-Antwortzeit“:** die Übersicht sagt jetzt, dass dafür ein Ziel der Art „DNS“ nötig
   ist. Ein Ziel einzutragen bleibt eine Entscheidung des Nutzers.
 - [ ] **Drei alte Knöpfe „Updates installieren“ in HA löschen.** Seit 1.39.0 entfernt, in der
@@ -287,9 +287,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   Browser keine Bedienelemente.
 - [x] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** ebenso. Vorabprüfung abgewiesen mit
   `in_maintenance`, kein schreibender Aufruf am Router.
-- [ ] **Störung kurz unsichtbar nach abgewiesener Vorabprüfung:** Sie erscheint erst beim nächsten
-  Takt wieder (bis 5 Minuten), obwohl der Dienst noch steht. So lange zeigt die Karte in „Einfach“
-  nichts. Gesehen im Test-Home-Assistant am 2026-12-27; betrifft nur den offenen Riegel.
+- [x] **Störung kurz unsichtbar nach abgewiesener Vorabprüfung:** Self-Healing sieht jetzt sofort wieder
+  nach, statt erst beim nächsten Takt (`_end_preflight`). Nur mit simulierten Routern getestet.
 - [x] **`audit_refs` im Datensatz ist leer:** bleibt so. Die Logbuch-Einträge nennen die `action_id`, der Weg
   führt also vom Logbuch zum Datensatz. Das Feld bleibt nur wegen gespeicherter Datensätze.
 - [x] **`preflight_blocking` am Gateway** nennt den unbekannten Fakt `service_dependant_routers` nicht: so
@@ -340,15 +339,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus dem Fix „Info-Vorfälle am Uplink“ (Self-Healing, PR #154)
 
-- [ ] **Sicherheitsfunde zu einem einzelnen Client nur am Router des Clients zählen.**
-  Heute zählt ein offener Fund ohne `router_id` (z. B. `trust_suspicious`, `wifi_multi_ap_auth`:
-  der Client wandert, deshalb kein Router) für jeden Router (`heal_preflight._security_fact`)
-  und hebt dort über `open_security_finding` das Risiko auf HIGH (`heal_policy`). Im
-  Abnahmelauf sperrten zwei warning-Funde zu EINEM Client die Reparatur an ap3. Vorschlag:
-  echte Flottenfunde (Verwaltung, ACL, Konfiguration) weiter flottenweit; Client-Funde nur am
-  Router, an dem der Client gerade hängt (oder nur anzeigen); unbekannte Fundarten weiter
-  flottenweit (fail-closed). Vorab- und Richtlinienseite gemeinsam ändern, mit Test je Fundart.
-  Info-Funde zählen schon heute nicht (`finding_vetoes`).
+- [x] **Sicherheitsfunde zu einem einzelnen Client** sperren weiter an allen Routern. Entschieden am
+  2026-12-27 für die vorsichtigere Variante, Begründung in `docs/self-healing.md` 12.3.
 - [ ] **Stiller Klick auf „Freigeben und ausführen“ nachstellen.** Im Lauf vom 2026-12-07 war
   der Eintrag 2,4 s nach „Vorabprüfung starten“ schon `cancelled`/`preflight_blocked`; der
   Nutzer konnte danach noch „Freigeben und ausführen“ drücken, beim Server kam laut Audit
@@ -469,11 +461,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 #### Self-Healing C2-I (PR #143)
 
-- [ ] Hinweis für den Menschen im Freigabe-Dialog bzw. in der Vorabprüfung: Am Access Point
-      ohne Pool gilt `service_dependant_clients = 0` (Master-Entscheidung). Ein Client, der die
-      AP-Adresse fest als DNS eingetragen hat, ist dabei unsichtbar. Braucht einen neuen
-      Prüf-/Hinweiscode, Frontend-Text (`shTexts.ts`) und einen Bundle-Neubau mit neuem
-      `_PANEL_VERSION`; deshalb nicht in C2-I (docs/self-healing.md 18.9).
+- [x] Hinweis im Freigabe-Dialog: Nutzt laut Leases kein Client den Dienst, nennt der Dialog unter „Nicht
+  sichtbar“ die Geräte, in denen der Router von Hand als DNS-Server eingetragen ist.
 - [ ] `enabled` für die procd-Ursache nur aus frischem `rc list` (heute bis 6 h alt,
       Review P2-1) und Alter der DHCP-Konfiguration begrenzen (bis ~1 h, P2-2) – ohne neue
       Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar. (Nach einem
@@ -498,9 +487,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **HACS bietet neue Versionen nicht rechtzeitig an.** Kein Fehler im Repo gefunden (Releases und Tags
   sind vollständig). HACS prüft in eigenen Abständen; Weg über „Informationen aktualisieren“ steht in
   INSTALL.md.
-- [ ] **Vorprüfung vor dem Update: „Drucker unavailable“ wird als „kein Druck“ gewertet.**
-  Klären, ob ein nicht erreichbarer Drucker als sicher gelten darf oder als unbekannt sperren
-  muss.
+- [x] **Vorprüfung vor dem Update: „Drucker unavailable“** gilt als unbekannt und sperrt, bis ein Mensch
+  „kein Druck“ bestätigt. Regel in `docs/ha-update-check.md`; im Repo und in den Automationen der
+  Anlage gibt es keine Prüfung, die das anders macht (2026-12-27).
 - [ ] **Abnahme des Self-Healing-Schreibwegs über das Panel** an der echten Instanz:
   an ap5 am 2026-12-22 im Kern bestanden, Rest siehe „Offen aus der Self-Healing-Abnahme vom
   2026-12-22“. Das Gateway ist nicht abgenommen. Erst danach und nur mit
@@ -570,8 +559,10 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **An der echten Instanz geprüft** (Teil A, A2 bis A5, A14): Registry ohne
   Doppelte/unavailable, Name und Kategorie der Mesh-Schalter, Client-Zahlen auf ap5. Handy und
   Companion-App: siehe „Offen aus früheren Arbeitssitzungen“.
-- [ ] **Frage: Ausschalten von Mesh/Uplink sperren?** Ein Mesh- oder Uplink-Schalter kann
-  heute ausgeschaltet werden und trennt dann den Router bzw. AP vom Netz.
+- [x] **Ausschalten von Mesh/Uplink sperren:** ja. Ausschalten geht erst mit der Router-Option
+  `allow_link_off`; eine abgelehnte Automation öffnet einen Reparaturhinweis. Einschalten geht immer.
+- [ ] **Grenze der Mesh-Sperre:** Ein Access-Point-Netz, über das ein anderer Router verbunden ist, ist nicht
+  gesperrt; Home Assistant kennt diese Abhängigkeit nicht sicher genug.
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
   desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
@@ -629,10 +620,11 @@ Entwicklerdoku: `docs/time-machine.md`.
       Export für Administratoren (1.52.0).
 - [x] **Phase F** Sprünge in die Fach-Tabs (`ref` → Tab, Security Center wählt den Vorfall,
       Konfiguration den Router) (1.52.0).
-- [ ] **Reste aus Phase F:** Link aus der Topologie in die Zeitreise (die Topologie kennt keine
-      `rtr_…`-Kennungen; braucht eine Zuordnung im Backend); in WiFi Intelligence,
-      Netzwerkdiagnose und Traffic Analytics ein Objekt auswählen statt nur den Tab zu öffnen;
-      im Configuration Manager die Version auswählen (bisher der Router).
+- [x] **Link aus der Topologie in die Zeitreise:** Rechtsklick auf einen Router → „Zeitreise“ (`router_ids` im
+  Snapshot).
+- [ ] **Reste aus Phase F:** aus der Zeitreise in WiFi Intelligence, Netzwerkdiagnose und Traffic Analytics
+      ein Objekt auswählen statt nur den Tab zu öffnen; im Configuration Manager die Version
+      auswählen (bisher der Router).
 - [ ] **Bekannte Grenzen von 1.52.0:** Zustand erst ab dem Update auf 1.52.0 bekannt; kein
       WAN-Zustand zum Zeitpunkt; Versionen sind die neuesten behaltenen; Export ohne
       Client-Verläufe und ohne Client-Filter.

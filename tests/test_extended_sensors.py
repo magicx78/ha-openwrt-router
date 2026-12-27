@@ -130,6 +130,7 @@ class TestOptionsFlow:
 
         llm_keys = {"llm_connector_enabled"} if llm_capable() else set()
         assert keys - llm_keys == {
+            "allow_link_off",
             "away_delay",
             CONF_EXTENDED_WIFI_SENSORS,
             CONF_TOPOLOGY_PORT_DEBUG,

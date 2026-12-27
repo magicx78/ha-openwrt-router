@@ -16,7 +16,8 @@ Non-AP interfaces (1.58.2): a mesh, STA, ad-hoc or monitor wifi-iface keeps
 its switch and unique_id, but is named after its role ("Mesh <mesh_id>",
 "Uplink <ssid>"), sits in the config category, shows its mode and never
 reaches the master router. Switching such an interface off can cut off a
-router that hangs on it.
+router that hangs on it, so turning it off is refused unless the router's
+option ``allow_link_off`` is on; turning it on always works.
 
 Client list: matched by the kernel interface when the radio knows it,
 otherwise by SSID and the band of the client's interface. With the same
@@ -34,6 +35,7 @@ from typing import Any, ClassVar
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -54,7 +56,9 @@ from .const import (
     DEFAULT_PROTOCOL,
     DEFAULT_SERVICES,
     DOMAIN,
+    LINK_RADIO_MODES,
     NON_AP_RADIO_MODES,
+    OPTION_ALLOW_LINK_OFF,
     RADIO_KEY_BAND,
     RADIO_KEY_ENABLED,
     RADIO_KEY_IFNAME,
@@ -73,6 +77,7 @@ from .heal_guard import (
     ManualAction,
     async_manual_action,
 )
+from .issues import async_raise_link_off_blocked
 from .net_entities import async_setup_switches as async_setup_intel_switches
 
 _LOGGER = logging.getLogger(__name__)
@@ -413,6 +418,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 "Cannot disable WiFi: UCI section unknown for %s", self._ifname
             )
             raise action_failed(self._entry.title, "uci section unknown")
+        self._refuse_link_off()
         with visible_action_errors(self._entry.title):
             async with async_manual_action(
                 self.hass,
@@ -432,6 +438,30 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _refuse_link_off(self) -> None:
+        """Keep a mesh, uplink or ad-hoc link on unless the owner allowed it.
+
+        Off, it can cut a router from the network, and then nobody can turn it
+        on again from here. A person sees the error right away; an automation
+        fails without anyone looking, so that case also opens a repair issue.
+        """
+        mode = self._current_mode(self._get_current_radio())
+        if mode not in LINK_RADIO_MODES:
+            return
+        entry = self._entry
+        if entry.options.get(OPTION_ALLOW_LINK_OFF) is True:
+            return
+        context = self._context
+        if context is None or context.user_id is None:
+            async_raise_link_off_blocked(
+                self.hass, entry.entry_id, entry.title, self.name
+            )
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="link_off_blocked",
+            translation_placeholders={"router": entry.title, "network": self.name},
+        )
 
     def _follow_after_switch(self, *, enabled: bool) -> None:
         """Master router hook: pass a successful write on (feature off: no-op).

@@ -11,6 +11,7 @@
               "release_check_enabled": "Hinweis auf neue OpenWrt-Versionen",
               "acl_auto_deploy": "Zugriffsrechte auf dem Router aktuell halten",
               "away_delay": "Wartezeit, bis ein Gerät als abwesend gilt (Sekunden)",
+              "allow_link_off": "Mesh und Uplink dürfen ausgeschaltet werden",
               "wired_presence_devices": "Anwesenheit von Kabelgeräten verfolgen",
               "wired_presence_away_minutes": "Wartezeit, bis ein Kabelgerät als abwesend gilt"
             },
@@ -18,6 +19,7 @@
               "release_check_enabled": "Sagt dir, wenn es für diesen Router eine neuere OpenWrt-Version gibt. Installiert wird nichts. Empfehlung: an.",
               "acl_auto_deploy": "Prüft beim Start, ob Home Assistant auf dem Router alles Nötige lesen darf, und erneuert die Rechte-Datei bei Bedarf. Empfehlung: an, sonst können nach Updates Werte fehlen.",
               "away_delay": "So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. Empfehlung: 120. Mehr hilft, wenn ein Handy im Ruhezustand fälschlich als abwesend gilt.",
+              "allow_link_off": "Erlaubt es, die Funkverbindung zwischen Routern auszuschalten. Empfehlung: aus, denn ohne diese Verbindung kann ein Router unerreichbar werden.",
               "wired_presence_devices": "Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.",
               "wired_presence_away_minutes": "Dazu kommen etwa 5 Minuten, bis der Router ein stilles Gerät vergisst. Empfehlung: 10. Mehr hilft bei Geräten, die viel schlafen, zum Beispiel Druckern."
             }
@@ -897,6 +899,9 @@
     "action_failed": {
       "message": "{router} hat die Aktion nicht bestätigt ({reason}). Sie wurde möglicherweise nicht ausgeführt; Details stehen im Protokoll."
     },
+    "link_off_blocked": {
+      "message": "„{network}“ bleibt an: Es verbindet Router miteinander, ohne es könnte {router} oder ein anderer Router unerreichbar werden. Ein Administrator kann es in den Optionen von {router} erlauben („Mesh und Uplink dürfen ausgeschaltet werden“)."
+    },
     "update_check_failed": {
       "message": "Die Suche nach Paket-Updates ist fehlgeschlagen: {error}"
     },
@@ -1014,6 +1019,20 @@
           "not_loaded": "Der Router ist gerade nicht verbunden. Versuche es wieder, wenn er erreichbar ist.",
           "write_failed": "Die Datei ließ sich nicht auf {router} schreiben. Die [Anleitung]({guide_url}) zeigt die Befehle zum Selbsteingeben.",
           "already_current": "Die Rechte-Datei auf {router} ist schon aktuell, es wurde nichts geändert. Es fehlt etwas anderes, meist ein Paket. Die [Anleitung]({guide_url}) nennt sie."
+        }
+      }
+    },
+    "link_off_blocked": {
+      "title": "Automation konnte „{network}“ an {router} nicht ausschalten",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Ausschalten an {router} erlauben",
+            "description": "Eine Automation oder ein Skript wollte „{network}“ an {router} ausschalten. Das wurde abgelehnt: Dieses Netz verbindet Router miteinander, ohne es könnte ein Router unerreichbar werden.\n\n**OK** erlaubt es ab jetzt für alle Mesh- und Uplink-Netze von {router}. Geschaltet wird dabei nichts. War der Versuch ein Versehen, schließe den Dialog und ändere stattdessen die Automation."
+          }
+        },
+        "abort": {
+          "not_found": "Der Router ist nicht mehr eingerichtet."
         }
       }
     }

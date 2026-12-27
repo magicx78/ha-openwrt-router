@@ -143,7 +143,7 @@ class Gateway:
         # lowercase with a dash: no id (ULIDs are upper case, router and lock
         # ids lower-case hex) can contain it by chance
         entry.title = TITLE
-        entry.options = {}
+        entry.options = {"allow_link_off": True}
         entry.data = {"host": "192.0.2.1", "port": 80}
         entry.runtime_data = OpenWrtRuntimeData(
             api=self.api, coordinator=self.coordinator

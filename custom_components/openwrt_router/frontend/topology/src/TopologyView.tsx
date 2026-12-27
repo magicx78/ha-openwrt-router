@@ -44,7 +44,8 @@ import { APClientList } from './components/APClientList';
 import { GlobalFooter } from './components/GlobalFooter';
 import { DiagnoseView } from './components/DiagnoseView';
 import { EnterpriseView } from './components/EnterpriseView';
-import { hasEnterpriseTabs } from './enterprise/registry';
+import { hasEnterpriseTabs, isEnterpriseTabAvailable, openEnterpriseTab } from './enterprise/registry';
+import { routerIdOfEntry } from './utils/routerNames';
 import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
 import type { ViewMode } from './simple/viewMode';
@@ -657,6 +658,20 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     }
   };
 
+  /** "Zeitreise" of one router; no entry without the tab or its Core id. */
+  const timeMachineItems = useCallback((entryId: string | undefined): ContextMenuEntry[] => {
+    const routerId = routerIdOfEntry(entryId);
+    if (routerId === null || !isEnterpriseTabAvailable('timemachine')) return [];
+    return [{
+      icon: '🕘',
+      label: 'Zeitreise',
+      onClick: () => {
+        openEnterpriseTab({ tab: 'timemachine', objectType: null, objectId: null, versionId: null, routerId });
+        setActiveTab('enterprise');
+      },
+    }];
+  }, []);
+
   // ── Context menu item builders ────────────────────────────────────────────
   const buildGatewayMenuItems = useCallback((): ContextMenuEntry[] => [
     { icon: '🔍', label: 'Details', onClick: () => selectGateway() },
@@ -664,7 +679,8 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     { separator: true },
     { icon: '⚠', label: 'Alarme', onClick: () => setActiveTab('alerts') },
     { icon: '▦', label: 'VLANs ein/aus', onClick: () => setVlanMode(m => !m) },
-  ], [data.gateway.id, panToNode]);
+    ...timeMachineItems(data.gateway.entryId),
+  ], [data.gateway.id, data.gateway.entryId, panToNode, timeMachineItems]);
 
   const buildAPMenuItems = useCallback((ap: AccessPoint): ContextMenuEntry[] => [
     { icon: '🔍', label: 'Details', onClick: () => selectAP(ap) },
@@ -672,7 +688,8 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     { separator: true },
     { icon: '👥', label: 'Clients', onClick: () => setActiveTab('clients') },
     { icon: '⚠', label: 'Alarme', onClick: () => setActiveTab('alerts') },
-  ], [panToNode]);
+    ...timeMachineItems(ap.entryId),
+  ], [panToNode, timeMachineItems]);
 
   const contextMenuItems = useCallback((): ContextMenuEntry[] => {
     if (!contextMenu) return [];

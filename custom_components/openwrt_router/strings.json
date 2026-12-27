@@ -11,6 +11,7 @@
               "release_check_enabled": "Hint on new OpenWrt releases",
               "acl_auto_deploy": "Keep the access rights on the router up to date",
               "away_delay": "Delay before a device counts as away (seconds)",
+              "allow_link_off": "Allow mesh and uplink to be switched off",
               "wired_presence_devices": "Track presence of cable devices",
               "wired_presence_away_minutes": "Delay before a cable device counts as away"
             },
@@ -18,6 +19,7 @@
               "release_check_enabled": "Tells you when a newer OpenWrt release exists for this router. Nothing is installed. Recommendation: on.",
               "acl_auto_deploy": "Checks at start whether Home Assistant may read all it needs on the router and renews the rights file if necessary. Recommendation: on, otherwise values can be missing after updates.",
               "away_delay": "A device still counts as home for this long after it left the Wi-Fi. Recommendation: 120. More helps when a sleeping phone is wrongly shown as away.",
+              "allow_link_off": "Lets you switch off the wireless link between routers. Recommendation: off, because without this link a router can become unreachable.",
               "wired_presence_devices": "Chosen devices on a network cable show “home” or “away”, like Wi-Fi devices. If one is missing, switch it on or type its MAC address. Recommendation: choose only what you need, each on one router only.",
               "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers."
             }
@@ -897,6 +899,9 @@
     "action_failed": {
       "message": "{router} did not confirm the action ({reason}). It may not have been carried out; details are in the log."
     },
+    "link_off_blocked": {
+      "message": "“{network}” stays on: it links routers with each other, and without it {router} or another router could become unreachable. An administrator can allow it in the options of {router} (“Allow mesh and uplink to be switched off”)."
+    },
     "update_check_failed": {
       "message": "Checking for package updates failed: {error}"
     },
@@ -1014,6 +1019,20 @@
           "not_loaded": "The router is not connected at the moment. Try again when it is reachable.",
           "write_failed": "The file could not be written to {router}. The [guide]({guide_url}) shows the commands to enter by hand.",
           "already_current": "The rights file on {router} is already up to date, so nothing was changed. Something else is missing, usually a package. The [guide]({guide_url}) lists them."
+        }
+      }
+    },
+    "link_off_blocked": {
+      "title": "Automation could not switch off “{network}” on {router}",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Allow switching off on {router}",
+            "description": "An automation or a script tried to switch off “{network}” on {router}. That was refused: this network links routers with each other, and without it a router could become unreachable.\n\n**OK** allows it from now on for all mesh and uplink networks of {router}. Nothing is switched now. If the attempt was a mistake, close this dialog and change the automation instead."
+          }
+        },
+        "abort": {
+          "not_found": "The router is no longer set up."
         }
       }
     }

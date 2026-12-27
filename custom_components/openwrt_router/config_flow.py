@@ -70,6 +70,7 @@ from .const import (
     CONF_TOPOLOGY_PORT_DEBUG,
     CONFIG_BACKUP_SCHEDULES,
     DEFAULT_ACL_AUTO_DEPLOY,
+    DEFAULT_ALLOW_LINK_OFF,
     DEFAULT_AWAY_DELAY_S,
     DEFAULT_CONFIG_BACKUP_SCHEDULE,
     DEFAULT_CONFIG_BACKUP_TIME,
@@ -103,6 +104,7 @@ from .const import (
     ERROR_WIRED_PRESENCE_MAC,
     OPT_EXTENDED_WIFI_PREEXISTING,
     OPTION_ACL_AUTO_DEPLOY,
+    OPTION_ALLOW_LINK_OFF,
     OPTION_AWAY_DELAY,
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
@@ -159,6 +161,7 @@ from .follow_model import (
     uplinks_of,
     validate_master_setup,
 )
+from .issues import async_clear_issue, link_off_blocked_issue_id
 from .setup_guide import (
     REQUIRED_FEATURES,
     acl_commands,
@@ -413,6 +416,10 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 _write_llm_connector_through(self.hass, self.config_entry, llm_on)
                 await _apply_llm_connector_option(self.hass, llm_on)
             # --- end LLM connector
+            if new_opts.get(OPTION_ALLOW_LINK_OFF) is True:
+                async_clear_issue(
+                    self.hass, link_off_blocked_issue_id(self.config_entry.entry_id)
+                )
             return self.async_create_entry(title="", data=new_opts)
         return self._show_init_form()
 
@@ -491,6 +498,16 @@ class OpenWrtOptionsFlow(OptionsFlow):
                     vol.Coerce(int),
                     vol.Range(min=AWAY_DELAY_MIN_S, max=AWAY_DELAY_MAX_S),
                 )
+            }
+        )
+        # Mesh and uplink switches: read at every switch action, no reload.
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_ALLOW_LINK_OFF,
+                    default=opts.get(OPTION_ALLOW_LINK_OFF, DEFAULT_ALLOW_LINK_OFF)
+                    is True,
+                ): bool
             }
         )
         # --- Hint on new OpenWrt releases: per router, on by default; read

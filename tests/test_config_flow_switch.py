@@ -735,9 +735,10 @@ async def test_fdb_toggle_saved() -> None:
 # the setup guide (box acl_auto_deploy). Updated for the sections of the form,
 # the field away_delay, the discovery switch for all routers (box discovery_auto
 # instead of discovery_suggest) and the presence of cable devices
-# (wired_presence_devices, wired_presence_away_minutes).
+# (wired_presence_devices, wired_presence_away_minutes). Updated for the lock of
+# mesh and uplink switches (allow_link_off).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "9a608a044403a1a48cd10fc7c26c6d0556579aa6540da952d243c2ad8cb84387"
+    "6b229b042cb69ac6179121d280e7fca8545d8f1dbb3ca4a6cc73769567311cd3"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

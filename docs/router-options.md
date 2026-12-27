@@ -24,6 +24,12 @@ So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. E
 
 **Einzelheiten:** So lange gilt ein WLAN-Gerät noch als zu Hause, das kein Router mehr meldet. Standard und Minimum 120. Eine längere Zeit hilft bei Handys, die ihr WLAN im Ruhezustand abschalten. Gilt für die Geräte, die dieser Router gefunden hat.
 
+### Mesh und Uplink dürfen ausgeschaltet werden (`allow_link_off`)
+
+Erlaubt es, die Funkverbindung zwischen Routern auszuschalten. Empfehlung: aus, denn ohne diese Verbindung kann ein Router unerreichbar werden.
+
+**Einzelheiten:** Ab Werk aus. Dann lehnt Home Assistant das Ausschalten der Schalter „Mesh …“, „Uplink …“ und „Ad-hoc …“ mit einer Meldung ab; Einschalten geht immer. Normale WLAN-Namen (Access Point) sind nicht betroffen, auch dann nicht, wenn ein anderer Router darüber verbunden ist. Versucht es eine Automation oder ein Skript, bricht diese Aktion mit einem Fehler ab, und unter „Einstellungen → Reparaturen“ erscheint ein Hinweis mit einem Knopf zum Erlauben. Wirkt sofort.
+
 ### Anwesenheit von Kabelgeräten verfolgen (`wired_presence_devices`)
 
 Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.

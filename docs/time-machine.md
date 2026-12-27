@@ -1971,7 +1971,11 @@ Eintrag mit `clearEnterpriseEntry`.
 | Security Center | wählt den Vorfall (`object_type` `incident`); Drift und Zeitleiste öffnen nur den Tab |
 | Konfiguration | wählt den Router der Version (nicht die Version) |
 | WiFi Intelligence, Netzwerkdiagnose, Traffic Analytics | öffnen nur den Tab |
-| Topologie | kein Link: die Topologie kennt die Kennungen `rtr_…` nicht |
+| Topologie | kein Link dorthin |
+
+Umgekehrt öffnet die Topologie die Zeitreise: Rechtsklick auf einen Router → „Zeitreise“, die Zeitleiste
+ist dann auf diesen Router gefiltert. Die Zuordnung Eintrag → `rtr_…` liefert `router_ids` im Snapshot; ohne
+sie (Core nicht bereit) fehlt der Menüpunkt.
 
 Ohne Eintrag starten Security Center und Konfiguration wie vorher (Test, auch mit einem
 Eintrag für einen anderen Tab). Python-Test `test_tm_panel_texts_v1520.py`: jede Tabelle des

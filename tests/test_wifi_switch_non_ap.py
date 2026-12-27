@@ -18,12 +18,16 @@ wireless``, ifname empty).
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import EntityCategory
+from homeassistant.core import Context
+from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.openwrt_router import repairs
 from custom_components.openwrt_router.api import OpenWrtAPI
 from custom_components.openwrt_router.const import (
     CLIENT_KEY_MAC,
@@ -229,6 +233,7 @@ def test_mode_from_ap_interfaces_when_the_radio_has_none():
 @pytest.mark.asyncio
 async def test_switching_a_mesh_interface_never_reaches_the_master_router():
     mesh = _switches(_radios())["mesh_laden"]
+    mesh._entry.options = {"allow_link_off": True}
     mesh._api.set_wifi_state = AsyncMock(return_value=True)
     mesh.coordinator.async_request_refresh = AsyncMock()
     with (
@@ -242,6 +247,72 @@ async def test_switching_a_mesh_interface_never_reaches_the_master_router():
         await mesh.async_turn_off()
     mesh._api.set_wifi_state.assert_awaited_once_with("mesh_laden", enabled=False)
     follow.assert_not_called()
+
+
+def _ready(switch: OpenWrtWifiSwitchEntity, user_id: str | None) -> None:
+    switch._entry.title = "Router A"
+    switch._entry.options = {}
+    switch._context = Context(user_id=user_id)
+    switch._api.set_wifi_state = AsyncMock(return_value=True)
+    switch.coordinator.async_request_refresh = AsyncMock()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("section", ["mesh_laden", "uplink"])
+@pytest.mark.parametrize("user_id", ["user1", None])
+async def test_a_link_stays_on_and_an_automation_opens_a_repair(section, user_id):
+    switch = _switches(_radios())[section]
+    _ready(switch, user_id)
+    with patch("custom_components.openwrt_router.issues.ir") as registry:
+        with pytest.raises(ServiceValidationError) as err:
+            await switch.async_turn_off()
+        await_count = registry.async_create_issue.call_count
+    assert err.value.translation_key == "link_off_blocked"
+    assert err.value.translation_placeholders == {
+        "router": "Router A",
+        "network": switch.name,
+    }
+    switch._api.set_wifi_state.assert_not_called()
+    assert await_count == (1 if user_id is None else 0)
+    if user_id is None:
+        call = registry.async_create_issue.call_args
+        assert call.args[2] == f"link_off_blocked_{ENTRY}"
+        assert call.kwargs["is_fixable"] is True
+
+
+@pytest.mark.asyncio
+async def test_turning_a_link_on_is_never_refused():
+    mesh = _switches(_radios())["mesh_laden"]
+    _ready(mesh, None)
+    with patch("custom_components.openwrt_router.switch.async_manual_action") as guard:
+        guard.return_value.__aenter__ = AsyncMock(return_value=MagicMock())
+        guard.return_value.__aexit__ = AsyncMock(return_value=False)
+        await mesh.async_turn_on()
+    mesh._api.set_wifi_state.assert_awaited_once_with("mesh_laden", enabled=True)
+
+
+@pytest.mark.asyncio
+async def test_the_repair_only_sets_the_option():
+    entry = MagicMock(entry_id=ENTRY, title="Router A", options={"away_delay": 300})
+    hass = SimpleNamespace(config_entries=MagicMock())
+    hass.config_entries.async_get_entry.return_value = entry
+    flow = await repairs.async_create_fix_flow(
+        hass,
+        f"link_off_blocked_{ENTRY}",
+        {"entry_id": ENTRY, "kind": "link_off_blocked", "network": "Mesh laden"},
+    )
+    flow.hass, flow.flow_id, flow.handler = hass, "f", "openwrt_router"
+    form = await flow.async_step_init()
+    assert form["description_placeholders"] == {
+        "router": "Router A",
+        "network": "Mesh laden",
+    }
+    hass.config_entries.async_update_entry.assert_not_called()
+    assert (await flow.async_step_confirm({}))["type"] == "create_entry"
+    hass.config_entries.async_update_entry.assert_called_once_with(
+        entry, options={"away_delay": 300, "allow_link_off": True}
+    )
+    hass.config_entries.async_schedule_reload.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -410,6 +481,7 @@ def test_uplink_switch_carries_no_master_router_status():
 async def test_mode_changed_on_the_router_applies_without_reload():
     radios = _radios()
     ap = _switches(radios)["lan_5g"]
+    ap._entry.options = {"allow_link_off": True}
     ap._api.set_wifi_state = AsyncMock(return_value=True)
     ap.coordinator.async_request_refresh = AsyncMock()
     lan_5g = next(r for r in radios if r[RADIO_KEY_UCI_SECTION] == "lan_5g")

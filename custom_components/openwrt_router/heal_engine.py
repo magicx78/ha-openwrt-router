@@ -4413,6 +4413,18 @@ class HealEngine:
             return None
         return record
 
+    def _end_preflight(
+        self, action_id: str, reason: str, extra: Mapping[str, Any] | None = None
+    ) -> None:
+        """End a refused first preflight and show the fault again at once.
+
+        The incident is still there; without this look its record only came
+        back with the next tick (up to five minutes with nothing shown).
+        Records only: an automatic repair still starts from the tick alone.
+        """
+        self._cancel(action_id, reason, extra=extra)
+        self._guard("reconcile", self.reconcile)
+
     async def _async_first_preflight(self, action_id: str) -> None:
         """PREFLIGHT: backup, facts, first preflight, guard request, wait."""
         record = self.store.get(action_id)
@@ -4423,10 +4435,10 @@ class HealEngine:
             self._cancel(action_id, "mode_changed")
             return
         if backup is None:
-            self._cancel(action_id, BACKUP_FAILED)
+            self._end_preflight(action_id, BACKUP_FAILED)
             return
         if self._update(action_id, backup_ref=backup) is None:
-            self._cancel(action_id, BACKUP_FAILED)
+            self._end_preflight(action_id, BACKUP_FAILED)
             return
         try:
             facts = await self._preflight_facts(self.store.get(action_id))
@@ -4434,7 +4446,7 @@ class HealEngine:
             _LOGGER.debug(
                 "Self-Healing: preflight facts failed (%s)", type(err).__name__
             )
-            self._cancel(action_id, PREFLIGHT_FACTS_FAILED)
+            self._end_preflight(action_id, PREFLIGHT_FACTS_FAILED)
             return
         record = self._still(action_id, ActionState.PREFLIGHT)
         if record is None:
@@ -4445,11 +4457,7 @@ class HealEngine:
             _LOGGER.debug(
                 "Self-Healing: first preflight blocked (%s)", _blocking(result)
             )
-            self._cancel(
-                action_id,
-                "preflight_blocked",
-                extra=_stored_checks(result),
-            )
+            self._end_preflight(action_id, "preflight_blocked", _stored_checks(result))
             return
         record = self._update(action_id, state_fingerprint=result.fingerprint)
         if record is None:

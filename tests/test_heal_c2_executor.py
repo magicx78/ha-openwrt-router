@@ -604,6 +604,10 @@ async def test_a_blocked_first_preflight_cancels_without_a_request(
     flow = await _flow()
     flow.source.over = {"poll_ok": False}
     source_id = flow.proposed()
+    seen: list[Any] = []
+    flow.engine.reconcile = lambda: seen.append(
+        flow.store.get(result.action.action_id).state
+    )
     result = await flow.engine.async_request_preflight(
         source_id, ADMIN, token_type=SESSION
     )
@@ -611,6 +615,8 @@ async def test_a_blocked_first_preflight_cancels_without_a_request(
     record = flow.store.get(result.action.action_id)
     assert record.state is S.CANCELLED
     assert flow.last_reason(record.action_id) == "preflight_blocked"
+    # looked at again at once (the fault is still there), after the record ended
+    assert seen == [S.CANCELLED]
     # the checks stay in the record: the tab says why it was cancelled
     assert record.preflight
     assert any(c.outcome is not hm.CheckOutcome.PASS for c in record.preflight)

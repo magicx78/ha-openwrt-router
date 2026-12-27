@@ -6,6 +6,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Schutz für Mesh und Uplink:** WLAN-Schalter, die Router miteinander verbinden, lassen sich nicht mehr aus
+  Versehen ausschalten. **Wichtig für Automationen:** Schaltet eine Automation so ein Netz aus, bricht sie jetzt
+  mit einem Fehler ab, und unter „Reparaturen“ steht ein Hinweis mit einem Knopf zum Erlauben. Dasselbe erlaubt
+  die Router-Option „Mesh und Uplink dürfen ausgeschaltet werden“. Einschalten geht immer.
+- **Zeitreise aus der Topologie öffnen:** Rechtsklick auf einen Router → „Zeitreise“, schon auf ihn gefiltert.
+- **Selbstheilung:** Der Freigabe-Dialog sagt, wenn Geräte mit fest eingetragenem DNS-Server nicht zu sehen sind.
 - **Warnung bei hoher CPU- oder RAM-Last auch für Access Points,** bisher nur für das Gateway.
 - **Meldung bei ungewöhnlich viel Internet-Nutzung:** Ereignis `openwrt_router_unusual_usage_event` und
   fertige Automation „Internet mehr genutzt als sonst“. Ohne Automation kommt keine Meldung.
@@ -39,6 +45,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **Selbstheilung:** Eine Störung verschwindet nach einer abgelehnten Vorabprüfung nicht mehr für bis zu fünf
+  Minuten, und der Grund der Ablehnung bleibt auch bei gefilterter Liste sichtbar.
 - **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
   nicht mehr hinter der Karte.
 - **Beim Überfahren einer Karte** in der Topologie treten die unbeteiligten Karten jetzt wirklich zurück.

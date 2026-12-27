@@ -130,6 +130,7 @@ interface Snapshot {
   clients: SnapshotClient[];
   meta: Record<string, unknown>;
   router_names?: Record<string, string>; // Core router id -> name
+  router_ids?: Record<string, string>; // config entry id -> Core router id
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -960,7 +961,7 @@ async function fetchSnapshot(hass: HassLike, forceCallApi = false): Promise<Snap
     throw toFetchError(err);
   }
 
-  setRouterNames(snap.router_names);
+  setRouterNames(snap.router_names, snap.router_ids);
   return snap;
 }
 

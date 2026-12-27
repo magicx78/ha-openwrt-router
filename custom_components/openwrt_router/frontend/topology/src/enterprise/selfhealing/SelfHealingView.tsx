@@ -37,6 +37,7 @@ import {
   backupText, blockersView, checkIdText, checkStatusView, preflightVerdictView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
   neighbourAckText, neighboursTitle, routerName, verificationView, whatHappensText,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
+  STATIC_DNS_TEXT, staticDnsHint,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
   isEmptyList, isoUtc, listNotes, modeText, modeWhy, needsModeNote, outcomeView, permissionText, playbookText,
   pointsText, reasonText, riskView, rollbackMechanismText, rollbackStatusText, routerIdsOf, routerText, scoreText,
@@ -934,6 +935,7 @@ function ApprovalFacts({ a, ov }: { a: RecordDetail; ov: Overview | null }) {
       </Fact>
       <Fact name="Sicherung">{backupText(a.backupVersionId, a.backupReason)}</Fact>
       <Fact name="Was passiert">{whatHappensText(a.actionType, a.params)}</Fact>
+      {staticDnsHint(a) && <Fact name="Nicht sichtbar"><span data-hint="static-dns">{STATIC_DNS_TEXT}</span></Fact>}
       <Fact name="Rollback"><span className="sh-warn">{NO_ROLLBACK_TEXT}</span></Fact>
       <Fact name="Freigabe gültig bis">{a.approvalExpiresAt !== null ? <Time ts={a.approvalExpiresAt} /> : <Unknown />}</Fact>
     </dl>
@@ -1576,7 +1578,9 @@ export function SelfHealingScreen({ state, isAdmin, controls = null, filters, se
   // the notice of a refused step: next to its button when that record is shown (DetailPanel), else here at the top
   const shownId = selected && state.detail?.action.actionId === selected ? selected : null;
   const shownStep = state.detail?.action.state ?? null;
-  const inDetail = allowed !== null && noticeInDetail(allowed.flow.result, shownId)
+  // a filter can hide the row and its detail: then the notice would be nowhere
+  const rowShown = state.list !== null && filterRows(state.list.actions, filters).some(r => r.actionId === shownId);
+  const inDetail = allowed !== null && rowShown && noticeInDetail(allowed.flow.result, shownId)
     && ((allowed.flow.result?.step === 'preflight' && shownStep === 'proposed')
       || (allowed.flow.result?.step === 'approve' && shownStep === 'waiting_approval'));
   const topNotice = allowed !== null && !inDetail ? <FlowNotice controls={allowed} place="top" /> : null;
