@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.15] - 2026-12-27
+
 ### Added
 
 - **Drei fertige Automationen (Blueprints) zum Importieren:** neues Gerät im WLAN, Router nicht
@@ -12,6 +14,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Ereignis `openwrt_router_new_device_event`** für ein WLAN-Gerät, das noch kein Router gemeldet
   hat (MAC, Name, IP, SSID, Router, private MAC ja/nein). Die erste Geräteliste eines neu
   eingerichteten Routers löst nichts aus.
+
+### Changed
+
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-panelcheck-1`. Self-Healing nur in der Anzeige
+  geändert, `WRITE_PATH_RELEASED` bleibt `False`.
 
 ### Fixed
 
@@ -61,7 +68,6 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Daten empfangen“, obwohl es schon Hinweise gab. Jetzt „Bei einigen Routern fehlt die Quelle“.
 - **Self-Healing:** Das Ergebnis der Vorabprüfung hieß „? clear“, jetzt „nichts sperrt“ oder
   „gesperrt“. Nur Anzeige.
-- Bundle neu gebaut, `_PANEL_VERSION` `20261227-panelcheck-1`.
 
 ## [1.59.14] - 2026-12-27
 
