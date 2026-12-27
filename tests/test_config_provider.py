@@ -22,6 +22,7 @@ import tarfile
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -418,6 +419,7 @@ class FakeCoordinator:
 
     def __init__(self, info: Mapping[str, Any]) -> None:
         self.router_info = info
+        self.data = SimpleNamespace(disk_space={"primary": {"free_mb": 50.0}})
 
 
 def router_record(
@@ -1609,6 +1611,19 @@ async def test_restore_preparation_on_same_board() -> None:
     assert (channel.before, channel.after) == ("11", "6")
 
 
+async def test_restore_preparation_warns_when_the_archive_does_not_fit() -> None:
+    store = Store()
+    record = store.put(ROUTER_A, await collect())
+    for free_mb, warned in ((50.0, False), (0.0, True), (None, False)):
+        conn = make_conn(FakeApi(files=changed(channel=True)))
+        conn.coordinator.data.disk_space = {"primary": {"free_mb": free_mb}}
+        plan = await ConfigManagerProvider().async_prepare_restore(
+            conn, record, router_record(), make_ctx(store)
+        )
+        codes = [i.code for i in plan.compatibility.issues]
+        assert ("insufficient_space" in codes) is warned, free_mb
+
+
 async def test_restore_plan_warns_about_access_files_without_their_digests() -> None:
     """Review M4: shadow and host keys are named as a warning, never hashed out."""
     store = Store()
@@ -1869,7 +1884,8 @@ def test_provider_uses_only_the_config_read_methods_of_the_api() -> None:
         if isinstance(value, ast.Attribute) and value.attr == "_hass":
             hass_attrs.add(node.attr)
     assert api_attrs and api_attrs <= _ALLOWED_API_ATTRS
-    assert coordinator_attrs <= {"router_info"}
+    # data: only the free space of the last poll (no router call).
+    assert coordinator_attrs <= {"router_info", "data"}
     assert hass_attrs <= {"async_add_executor_job"}
     # No events, no guard, no bus, no writes.
     assert not all_attrs & {"bus", "async_fire", "guard", "consume", "states"}

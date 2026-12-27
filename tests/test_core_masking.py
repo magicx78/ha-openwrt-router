@@ -865,12 +865,13 @@ class TestHostileNesting:
 
     def test_wide_dict(self):
         # 100 000 keys measured ~0.95 s per walk (2026-11-18); 50 000 here
-        # keeps CI runners well inside the bound.
+        # keeps CI runners well inside the bound. CPU time of this thread:
+        # other test runs on the machine do not count.
         wide = {f"k{i}": "v" for i in range(50_000)}
         for fn in (mask_secrets, mask_for_output):
-            start = time.perf_counter()
+            start = time.thread_time()
             assert fn(wide) == wide
-            assert time.perf_counter() - start < 2.0
+            assert time.thread_time() - start < 2.0
 
 
 def test_core_masking_imports_no_config_module():

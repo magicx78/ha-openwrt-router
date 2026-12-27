@@ -1,7 +1,8 @@
 """Repairs issues raised by the OpenWrt Router integration.
 
 Thin wrapper around HA's issue registry so every issue of this integration is
-created the same way: non-fixable, not persisted across restarts (the state is
+created the same way: not fixable (except ``ssh_fallback``, see repairs.py),
+not persisted across restarts (the state is
 re-derived from live polling after a restart) and translated via the
 ``issues`` section of strings.json.
 """
@@ -22,6 +23,7 @@ ISSUE_CHANNEL_PLAN_UNPROVEN = "channel_plan_conflict_unproven"
 ISSUE_LAN_UNREACHABLE = "lan_unreachable"
 ISSUE_RAM_HIGH = "ram_high"
 ISSUE_ROUTER_UNREACHABLE = "router_unreachable"
+ISSUE_SSH_FALLBACK = "ssh_fallback"
 ISSUE_SWITCH_PORTS_RENUMBERED = "switch_ports_renumbered"
 
 
@@ -38,6 +40,33 @@ def ram_high_issue_id(entry_id: str) -> str:
 def acl_base_rights_issue_id(entry_id: str) -> str:
     """Return the issue id of the per-router "kept ACL lacks rights" issue."""
     return f"{ISSUE_ACL_BASE_RIGHTS_MISSING}_{entry_id}"
+
+
+def ssh_fallback_issue_id(entry_id: str) -> str:
+    """Return the issue id of the per-router "read over SSH" issue."""
+    return f"{ISSUE_SSH_FALLBACK}_{entry_id}"
+
+
+@callback
+def async_sync_ssh_fallback_issue(
+    hass: HomeAssistant, entry_id: str, title: str, *, active: bool, minutes: int
+) -> None:
+    """Open the fixable issue while a router is read over SSH, else clear it."""
+    issue_id = ssh_fallback_issue_id(entry_id)
+    if not active:
+        async_clear_issue(hass, issue_id)
+        return
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue_id,
+        data={"entry_id": entry_id},
+        is_fixable=True,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_SSH_FALLBACK,
+        translation_placeholders={"router": title, "minutes": str(minutes)},
+    )
 
 
 def switch_ports_renumbered_issue_id(entry_id: str) -> str:

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build && vite build -c vite.cards.config.ts",
     "preview": "vite preview",
-    "test": "node --test \"src/enterprise/config/*.test.mjs\" \"src/enterprise/security/*.test.mjs\" \"src/enterprise/diagnostics/*.test.mjs\" \"src/enterprise/wifi/*.test.mjs\" \"src/enterprise/traffic/*.test.mjs\" \"src/enterprise/timemachine/*.test.mjs\" \"src/enterprise/selfhealing/*.test.mjs\" \"src/brand/*.test.mjs\" \"src/switch/*.test.mjs\" \"src/devices/*.test.mjs\" \"src/routercard/*.test.mjs\" \"src/utils/*.test.mjs\" \"src/simple/*.test.mjs\" \"src/cards/*.test.mjs\" \"src/glossary/*.test.mjs\" \"src/internetlog/*.test.mjs\" \"src/weekly/*.test.mjs\" \"src/usage/*.test.mjs\" \"src/healing/*.test.mjs\" \"src/wifitune/*.test.mjs\""
+    "test": "node --test \"src/enterprise/config/*.test.mjs\" \"src/enterprise/security/*.test.mjs\" \"src/enterprise/diagnostics/*.test.mjs\" \"src/enterprise/wifi/*.test.mjs\" \"src/enterprise/traffic/*.test.mjs\" \"src/enterprise/timemachine/*.test.mjs\" \"src/enterprise/selfhealing/*.test.mjs\" \"src/brand/*.test.mjs\" \"src/switch/*.test.mjs\" \"src/devices/*.test.mjs\" \"src/routercard/*.test.mjs\" \"src/utils/*.test.mjs\" \"src/simple/*.test.mjs\" \"src/cards/*.test.mjs\" \"src/glossary/*.test.mjs\" \"src/internetlog/*.test.mjs\" \"src/weekly/*.test.mjs\" \"src/usage/*.test.mjs\" \"src/healing/*.test.mjs\" \"src/wifitune/*.test.mjs\" \"src/records/*.test.mjs\" \"src/vpn/*.test.mjs\" \"src/openings/*.test.mjs\""
   },
   "dependencies": {
     "react": "^18.3.1",

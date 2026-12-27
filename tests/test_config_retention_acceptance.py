@@ -11,7 +11,7 @@ Mapping: ``ok=False`` -> ``VersionStatus.FAILED``; ``kind`` ->
 ``BackupReason``; ``max_bytes`` -> ``max_bytes_per_router``; ``KEEP_*`` ->
 ``KeepReason``. ``now`` and time zones come from the test.
 Two cases follow the core 1.44.0 rule that GFS never thins a manual version
-(contract 7.5, ruling Q3); a strict xfail pins the core's size-limit defect.
+(contract 7.5, ruling Q3).
 """
 
 from __future__ import annotations
@@ -382,15 +382,6 @@ def test_over_limit_reported_not_forced() -> None:
     assert decision.max_bytes == 4 * KB
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Core 1.44.0 size-limit defect: plan_retention evicts manual versions "
-        "only after every other one, so it drops the scheduled S as well "
-        "although removing the manual M alone would already fit the limit; "
-        "expected: N and S stay. Strict: turns red once the core is fixed."
-    ),
-)
 def test_size_limit_keeps_scheduled_when_evicting_manual_suffices() -> None:
     manual = RetentionItem(
         "M-2026-10-01-manual-2KiB",

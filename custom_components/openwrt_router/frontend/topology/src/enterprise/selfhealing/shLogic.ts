@@ -57,7 +57,7 @@ export const NO_SESSION_TEXT =
 export const ROLLBACK_LINE = 'Automatischer Rollback: auf dieser Plattform nicht verfügbar.';
 export const OFF_TITLE = 'Self-Healing ist ausgeschaltet.';
 export const OFF_HOW =
-  'Einstellungen → Geräte & Dienste → OpenWrt Router → einen Router → Konfigurieren → „Self-Healing für alle Router“ einschalten. Der Schalter gilt für alle Router; gespeicherte Datensätze bleiben erhalten.';
+  'Einstellungen → Geräte & Dienste → OpenWrt Router → einen Router → Konfigurieren → „Selbstheilung: Störungen beobachten“ einschalten. Der Schalter gilt für alle Router; gespeicherte Datensätze bleiben erhalten.';
 export const NOT_RUNNING_TEXT = 'Self-Healing läuft gerade nicht (ausgeschaltet oder noch nicht gestartet).';
 export const LOADING_TEXT = 'Self-Healing wird geladen …';
 export const EMPTY_TITLE = 'Noch nichts beobachtet.';
@@ -179,7 +179,7 @@ export function errorInfo(err: unknown, of: 'overview' | 'list' | 'record' = 'ov
       return {
         kind: 'forbidden',
         message: of === 'overview'
-          ? 'Nur für Administratoren. Ein Administrator kann das Panel in den Optionen („Topologie-Panel allen Benutzern anzeigen“) freigeben; dann sind die Zahlen für alle sichtbar.'
+          ? 'Nur für Administratoren. Ein Administrator kann das Panel in den Optionen („Panel für alle Benutzer öffnen“) freigeben; dann sind die Zahlen für alle sichtbar.'
           : 'Nur für Administratoren.',
         short: 'nur für Administratoren',
         retry: false,

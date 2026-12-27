@@ -21,6 +21,7 @@ import pytest
 from core_testkit import FakeEntry, make_hass
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import llm
+from options_kit import flat_texts
 
 from custom_components.openwrt_router import config_flow, llm_setup
 from custom_components.openwrt_router.const import (
@@ -311,12 +312,14 @@ def test_option_translations_exist(name) -> None:
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent / "custom_components/openwrt_router"
-    init = json.loads((root / name).read_text(encoding="utf-8"))["options"]["step"][
-        "init"
-    ]
+    init = flat_texts(
+        json.loads((root / name).read_text(encoding="utf-8"))["options"]["step"]["init"]
+    )
     assert init["data"][OPTION_LLM_CONNECTOR_ENABLED]
     text = init["data_description"][OPTION_LLM_CONNECTOR_ENABLED]
-    assert "/api/mcp/openwrt_router" in text
+    assert ("Anbieter" if "de." in name else "provider") in text
+    page = root.parent.parent / "docs/router-options.md"
+    assert "/api/mcp/openwrt_router" in page.read_text(encoding="utf-8")
 
 
 # --- the __init__ wrapper ---------------------------------------------------------------

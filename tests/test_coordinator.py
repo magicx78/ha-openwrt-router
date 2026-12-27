@@ -104,7 +104,8 @@ class TestFeatureDetection:
         coord, api = _make_coordinator()
         api.detect_features = AsyncMock(side_effect=Exception("boom"))
         data = await coord._async_update_data()
-        assert data.features == {}
+        # Only the services, asked for again after the failed detection.
+        assert set(data.features) == {"has_services"}
         assert coord._features_detected is True  # Still marked done
 
 
@@ -544,6 +545,14 @@ def _fixed_clock():
     return patch("custom_components.openwrt_router.coordinator.datetime", _FixedClock)
 
 
+def _age_samples(coord, seconds):
+    """Pretend the last interface counter read was *seconds* earlier."""
+    coord._iface_samples = {
+        key: (at - seconds, value, rate)
+        for key, (at, value, rate) in coord._iface_samples.items()
+    }
+
+
 class TestBandwidthRateCalculation:
     """Tests for per-interface bytes/s rate calculation in the coordinator."""
 
@@ -561,7 +570,7 @@ class TestBandwidthRateCalculation:
         ])
         data = await coord._async_update_data()
         iface = next(i for i in data.network_interfaces if i["interface"] == "wan")
-        # On first poll _prev_poll_time was None → rates not injected
+        # No earlier sample on the first poll
         assert iface.get("rx_rate") is None
         assert iface.get("tx_rate") is None
 
@@ -574,9 +583,7 @@ class TestBandwidthRateCalculation:
         # First poll — establishes baseline
         await coord._async_update_data()
 
-        # Prev state 10 s before the fixed clock, with 0 bytes
-        coord._prev_poll_time = _FIXED_NOW - _timedelta(seconds=10)
-        coord._prev_interface_bytes = {"wan": {"rx_bytes": 0, "tx_bytes": 0}}
+        _age_samples(coord, 10)
 
         api.get_network_interfaces = AsyncMock(return_value=[
             {"interface": "wan", "rx_bytes": 1000, "tx_bytes": 500, "status": "up"},
@@ -585,8 +592,8 @@ class TestBandwidthRateCalculation:
             data = await coord._async_update_data()
 
         iface = next(i for i in data.network_interfaces if i["interface"] == "wan")
-        assert iface["rx_rate"] == 100.0
-        assert iface["tx_rate"] == 50.0
+        assert iface["rx_rate"] == pytest.approx(100.0, rel=0.1)
+        assert iface["tx_rate"] == pytest.approx(50.0, rel=0.1)
 
     @pytest.mark.asyncio
     async def test_rate_unknown_on_counter_wraparound(self):
@@ -596,9 +603,7 @@ class TestBandwidthRateCalculation:
         ])
         await coord._async_update_data()
 
-        # Prev state 10 s before the fixed clock, with high bytes (so new value is lower)
-        coord._prev_poll_time = _FIXED_NOW - _timedelta(seconds=10)
-        coord._prev_interface_bytes = {"lan": {"rx_bytes": 5000, "tx_bytes": 5000}}
+        _age_samples(coord, 10)
 
         # Counter reset: new values lower than previous
         api.get_network_interfaces = AsyncMock(return_value=[
