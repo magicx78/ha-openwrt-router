@@ -234,7 +234,10 @@ async def measured(disks: FakeDisks) -> tuple[Any, Any, Any]:
     enabled(disks)
     engine, coord = await start(hass)
     engine._module_key = KEY
-    engine.wall = lambda: datetime.now(UTC).timestamp()
+    # The wall clock moves with the polls and ends now; standing still, an interval
+    # across a 5-minute bucket would reach back before the first bucket.
+    began, offset = engine.clock.t, datetime.now(UTC).timestamp() - 60
+    engine.wall = lambda: offset + engine.clock.t - began
     with_entry(hass, coord, **{OPTION_TRAFFIC_ENABLED: True})
     gateway(coord, 0, [station(MAC1, 0, 0), station(MAC2, 0, 0)], 100.0)
     await drain(hass)
