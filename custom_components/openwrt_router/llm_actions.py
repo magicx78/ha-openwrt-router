@@ -32,6 +32,7 @@ from . import llm_output as out
 from . import llm_tools as base
 from .const import (
     DOMAIN,
+    NON_AP_RADIO_MODES,
     RADIO_KEY_BAND,
     RADIO_KEY_ENABLED,
     RADIO_KEY_IFNAME,
@@ -44,6 +45,7 @@ from .const import (
 from .core_errors import ConfigApiError
 from .llm_audit import RESULT_ASKED
 from .llm_tools import Param, ToolContext, ToolError, ToolSpec
+from .wifi_clients import clients_of_radio, kernel_ifname, mode_of
 
 ERROR_UNKNOWN_DEVICE: Final = "unknown_device"
 ERROR_UNKNOWN_NETWORK: Final = "unknown_network"
@@ -148,15 +150,24 @@ def _find_network(router: Any, wanted: str) -> Mapping[str, Any]:
     raise ToolError(ERROR_UNKNOWN_NETWORK)
 
 
-def _clients_on(router: Any, radio: Mapping[str, Any]) -> int:
-    ifname = radio.get(RADIO_KEY_IFNAME)
-    return sum(1 for c in base._clients(router.data) if ifname == c.get("radio"))
+def _clients_on(router: Any, radio: Mapping[str, Any]) -> int | None:
+    """Devices on this network; None if the poll data cannot tell."""
+    if router.data is None:
+        return None
+    if mode_of(radio, router.data.ap_interfaces) in NON_AP_RADIO_MODES:
+        return 0  # an uplink or mesh link serves no clients of its own
+    clients = clients_of_radio(router.data, radio)
+    if radio.get(RADIO_KEY_ENABLED) is not False and (
+        any(not c.get("ssid") for c in base._clients(router.data))
+    ):
+        return None  # a device without a network name may be on this one
+    return None if clients is None else len(clients)
 
 
 def _network_item(router: Any, radio: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "network": _network_id(radio),
-        "interface": base._code(radio.get(RADIO_KEY_IFNAME)),
+        "interface": base._code(kernel_ifname(radio) or None),
         "band": base._code(radio.get(RADIO_KEY_BAND)),
         "enabled": base._flag(radio.get(RADIO_KEY_ENABLED)),
         "clients": _clients_on(router, radio),
@@ -367,7 +378,8 @@ async def set_wifi_network(
     if not on and args["confirm"] is None:
         effect = (
             "Switches this Wi-Fi network off on this router. Its connected "
-            "devices (see clients) lose this connection until it is on again."
+            "devices (see clients, null means unknown) lose this connection until "
+            "it is on again."
         )
         return _ask(effect, before | item, answer, router, ctx)
     ctx.trace["state"] = args["state"]

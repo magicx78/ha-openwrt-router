@@ -43,7 +43,7 @@ MAX_GAPS: Final = 16
 MORE_GAPS: Final = "more_gaps"
 MAC_PLACEHOLDER: Final = "[mac]"
 TRUNCATED_HINT: Final = (
-    "The list was cut to fit the size limit; a narrower filter or a smaller "
+    "The list was cut (limit or answer size); a narrower filter or another "
     "limit returns the rest."
 )
 

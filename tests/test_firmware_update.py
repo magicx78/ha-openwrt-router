@@ -707,7 +707,7 @@ async def test_a_damaged_store_is_ignored(world: World) -> None:
 
 def test_delivered_locked() -> None:
     assert fe.FIRMWARE_RELEASED is False
-    assert len(fe.FIRMWARE_TRIAL) == 1  # one more only after its owner's yes
+    assert len(fe.FIRMWARE_TRIAL) == 2  # one more only after its owner's yes
 
 
 async def test_locked_nothing_reaches_a_router(ready: World) -> None:

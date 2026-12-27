@@ -44,6 +44,7 @@ from .const import (
     OPTION_WIFI_RF_ENABLED,
     is_switch_entry,
 )
+from .wifi_clients import service_running
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -351,14 +352,19 @@ def _finish(
     routers: Iterable[_Router],
     ctx: ToolContext,
     summary: Mapping[str, Any] | None = None,
+    found: int | None = None,
 ) -> dict[str, Any]:
-    return out.envelope(
+    """The envelope; ``found`` above the number of items marks it as cut."""
+    data = out.envelope(
         items,
         as_of=_as_of(routers, ctx),
         sources=answer.sources,
         gaps=answer.gaps,
         summary=summary,
     )
+    if found is not None and found > len(data["items"]):
+        data |= {"truncated": True, "hint": out.TRUNCATED_HINT}
+    return data
 
 
 def _guard(
@@ -712,7 +718,7 @@ def _services(data: Any) -> list[dict[str, Any]]:
     return [
         {
             "name": _code(svc.get("name")),
-            "running": _flag(svc.get("running")),
+            "running": service_running(data, str(svc.get("name")), svc),
             "enabled": _flag(svc.get("enabled")),
         }
         for svc in (getattr(data, "services", None) or [])[:_MAX_SERVICES]
@@ -845,7 +851,7 @@ async def find_device(
         item["untrusted"] = out.untrusted(hostname=dev.hostname, ssid=ssid)
         items.append(item)
     summary = {"matches": len(matched), "query_kind": kind}
-    return _finish(items, answer, routers, ctx, summary)
+    return _finish(items, answer, routers, ctx, summary, len(matched))
 
 
 def _query(text: str) -> tuple[str, str]:
@@ -914,7 +920,7 @@ async def list_clients(
         }
         for router, client, ap, mac in rows[: args["limit"]]
     ]
-    return _finish(items, answer, chosen, ctx, {"total": len(rows)})
+    return _finish(items, answer, chosen, ctx, {"total": len(rows)}, len(rows))
 
 
 # --- tool 5: radio_plan ------------------------------------------------------------------------
@@ -1041,7 +1047,7 @@ async def incidents(
     rows = [row for row in rows if row[0] >= minimum]
     rows.sort(key=lambda row: (-row[0], -row[1]))
     items = [row[2] for row in rows[: args["limit"]]]
-    return _finish(items, answer, routers, ctx, {"total": len(rows)})
+    return _finish(items, answer, routers, ctx, {"total": len(rows)}, len(rows))
 
 
 def _rank(value: Any) -> int:
