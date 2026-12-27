@@ -4810,6 +4810,7 @@ Anmeldung als Administrator; langlebige Tokens werden bei jeder Änderung abgewi
 - Kein Rückweg: Ein Neustart lässt sich nicht zurücknehmen.
 - Ein Neustart am Gateway ist nicht an echter Hardware geprüft und bleibt gesperrt.
 - **Geprüft ist nur mit simulierten Routern:** der Probelauf mit den Fakten des Betriebs und der
-  Schreibweg mit vorgegebenen Fakten, in zwei getrennten Aufbauten (`tests/test_heal_auto.py`).
+  Schreibweg mit vorgegebenen Fakten (`tests/test_heal_auto.py`), dazu beides in einem Stück vom Poll
+  bis zum einen Neustart und zur Nachprüfung (`tests/test_heal_auto_live.py`).
 
 **Dev-Mock:** `?healmock=locked|ask|open|auto|manual|off`, mit `&nonadmin` als normaler Benutzer.

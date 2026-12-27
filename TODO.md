@@ -241,7 +241,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (28)
+### Machbar ohne echte Hardware (27)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -249,8 +249,6 @@ Nächste Kandidaten für die Umsetzung.
   Zuordnung `(entry_id, phy, band) -> Kanäle`; noch nicht verdrahtet ist die `freqlist` aus
   der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
   (1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag))
-- [ ] **Ein durchgehender Test** vom echten Router-Modell bis zum automatischen Neustart; bisher zwei
-  getrennte Aufbauten. (Self-Healing-Automatik)
 - [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
       Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
       `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
@@ -803,6 +801,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   simulierten Routern und im Browser geprüft, beide Riegel zu.
 - [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt
   „Automatik“ in „Experte“, beide neuen Stufen gesperrt, alle Router auf „Nur zuschauen“.
+- [x] **Ein durchgehender Test** vom Router-Modell über die Polls bis zum automatischen Neustart und zur
+  Nachprüfung (`tests/test_heal_auto_live.py`), dazu: hilft der Neustart nicht, folgt kein zweiter; im
+  ausgelieferten Zustand wird nichts geschrieben.
 
 ### Offen aus der Self-Healing-Abnahme vom 2026-12-22 (ap5)
 
