@@ -56,6 +56,7 @@ from .const import (
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DOMAIN,
+    EVENT_NEW_DEVICE,
     PRESENCE_STALE_AFTER_S,
     url_scheme_for,
 )
@@ -113,6 +114,35 @@ def _is_stale(coordinator: OpenWrtCoordinator) -> bool:
     return getattr(coordinator, "stale_for_presence", False) is True
 
 
+def _is_registered(hass: HomeAssistant, mac: str) -> bool:
+    """True if any router's tracker for ``mac`` is in the entity registry.
+
+    Counts disabled entries too: Home Assistant disables trackers of clients
+    without a device by default, and they stay unloaded after a restart.
+    """
+    return any(
+        entity_entry.platform == DOMAIN
+        and entity_entry.domain == Platform.DEVICE_TRACKER
+        and _mac_from_unique_id(entity_entry.unique_id) == mac
+        for entity_entry in er.async_get(hass).entities.values()
+    )
+
+
+def _new_device_payload(
+    entry: OpenWrtConfigEntry, mac: str, client: dict[str, Any]
+) -> dict[str, Any]:
+    """Payload of EVENT_NEW_DEVICE; None for what the router did not report."""
+    return {
+        "mac": mac,
+        "hostname": client.get("hostname") or None,
+        "ip_address": client.get(CLIENT_KEY_IP) or None,
+        "ssid": client.get(CLIENT_KEY_SSID) or None,
+        CLIENT_KEY_RANDOM_MAC: is_locally_administered(mac),
+        "router": entry.title,
+        "entry_id": entry.entry_id,
+    }
+
+
 def _registry_name(entity_entry: er.RegistryEntry) -> str | None:
     """Last name the registry knows for a tracker (MAC-like names ignored)."""
     for name in (entity_entry.original_name, entity_entry.name):
@@ -154,9 +184,14 @@ async def async_setup_entry(
     # feeds its own entry's restore, and the claim registry below still
     # yields one entity per MAC. The orphaned legacy entries stay untouched.
     registry_names: dict[str, str | None] = {}
+    # A router without any tracker is being added: all its clients would look
+    # new, so its first client list is taken over without an event.
+    announce = False
     for entity_entry in er.async_entries_for_config_entry(
         er.async_get(hass), entry.entry_id
     ):
+        if entity_entry.domain == Platform.DEVICE_TRACKER:
+            announce = True
         if (
             entity_entry.domain != Platform.DEVICE_TRACKER
             # A disabled tracker must not claim the MAC: HA would not add the
@@ -191,10 +226,12 @@ async def async_setup_entry(
     @callback
     def _add_new_clients() -> None:
         """Create tracker entities for any MACs not yet tracked."""
+        nonlocal announce
         if not coordinator.data:
             return
 
         new_entities: list[OpenWrtClientTrackerEntity] = []
+        new_devices: list[dict[str, Any]] = []
         for client in coordinator.data.clients:
             mac: str = client.get(CLIENT_KEY_MAC, "").upper()
             if not mac:
@@ -203,9 +240,15 @@ async def async_setup_entry(
             if entity is not None:
                 new_entities.append(entity)
                 _LOGGER.debug("New client tracker entity: %s", mac)
+                if announce and not _is_registered(hass, mac):
+                    new_devices.append(_new_device_payload(entry, mac, client))
 
+        if coordinator.data.clients:
+            announce = True
         if new_entities:
             async_add_entities(new_entities)
+        for payload in new_devices:
+            hass.bus.async_fire(EVENT_NEW_DEVICE, payload)
 
     @callback
     def _restore_registry_clients() -> None:

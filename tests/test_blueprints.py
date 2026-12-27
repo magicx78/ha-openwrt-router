@@ -1,0 +1,257 @@
+"""The shipped automation blueprints, run by a real Home Assistant core."""
+
+from __future__ import annotations
+
+import asyncio
+import shutil
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+from homeassistant import loader
+from homeassistant.auth import auth_manager_from_config
+from homeassistant.components.blueprint.models import Blueprint
+from homeassistant.config_entries import ConfigEntries
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import (
+    area_registry,
+    category_registry,
+    device_registry,
+    entity,
+    entity_registry,
+    floor_registry,
+    issue_registry,
+    label_registry,
+    restore_state,
+    template,
+)
+from homeassistant.setup import async_setup_component
+from homeassistant.util import yaml as yaml_util
+
+from custom_components.openwrt_router.const import (
+    ERROR_TYPE_AUTH,
+    EVENT_NEW_DEVICE,
+    EVENT_OUTAGE,
+)
+
+FOLDER = Path(__file__).parent.parent / "blueprints" / "automation"
+FILES = sorted(FOLDER.glob("*.yaml"))
+WAN = "binary_sensor.gateway_wan_connectivity"
+MAC = "02:00:00:00:0A:01"
+
+
+@asynccontextmanager
+async def _run(
+    tmp_path: Path, name: str, **inputs: Any
+) -> AsyncIterator[tuple[HomeAssistant, list[dict[str, Any]]]]:
+    """A core with one automation made from ``name``; yields the messages."""
+    target = tmp_path / "blueprints" / "automation"
+    target.mkdir(parents=True)
+    shutil.copy(FOLDER / name, target / name)
+    hass = HomeAssistant(str(tmp_path))
+    hass.config.skip_pip = True
+    hass.config_entries = ConfigEntries(hass, {})
+    loader.async_setup(hass)
+    entity.async_setup(hass)
+    template.async_setup(hass)
+    for registry in (
+        area_registry,
+        category_registry,
+        device_registry,
+        entity_registry,
+        floor_registry,
+        issue_registry,
+        label_registry,
+        restore_state,
+    ):
+        await registry.async_load(hass)
+    hass.auth = await auth_manager_from_config(hass, [], [])
+    sent: list[dict[str, Any]] = []
+
+    async def notify(call: ServiceCall) -> None:
+        sent.append(dict(call.data))
+
+    hass.services.async_register("notify", "test", notify)
+    hass.states.async_set(WAN, "on")
+    try:
+        assert await async_setup_component(
+            hass,
+            "automation",
+            {
+                "automation": {
+                    "use_blueprint": {
+                        "path": name,
+                        "input": {"notify_service": "notify.test", **inputs},
+                    }
+                }
+            },
+        )
+        await hass.async_start()
+        await hass.async_block_till_done()
+        assert len(hass.states.async_all("automation")) == 1
+        assert hass.states.async_all("automation")[0].state == "on"
+        yield hass, sent
+    finally:
+        await hass.async_stop(force=True)
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_blueprint_is_valid_and_links_to_itself(path: Path) -> None:
+    from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
+
+    blueprint = Blueprint(
+        yaml_util.load_yaml_dict(str(path)),
+        path=path.name,
+        expected_domain="automation",
+        schema=AUTOMATION_BLUEPRINT_SCHEMA,
+    )
+    assert blueprint.validate() is None
+    assert blueprint.metadata["source_url"].endswith(
+        f"/blueprints/automation/{path.name}"
+    )
+
+
+def _device(**changes: Any) -> dict[str, Any]:
+    return {
+        "mac": MAC,
+        "hostname": "tablet-test",
+        "ip_address": "192.0.2.9",
+        "ssid": "Test-WLAN",
+        "random_mac": True,
+        "router": "AP Flur",
+        "entry_id": "x",
+        **changes,
+    }
+
+
+async def test_new_device(tmp_path: Path) -> None:
+    async with _run(tmp_path, "openwrt_new_device_notify.yaml") as (hass, sent):
+        hass.bus.async_fire(EVENT_NEW_DEVICE, _device())
+        hass.bus.async_fire(
+            EVENT_NEW_DEVICE,
+            _device(hostname=None, ip_address=None, ssid=None, random_mac=False),
+        )
+        await hass.async_block_till_done()
+    assert [m["message"] for m in sent] == [
+        "tablet-test ist zum ersten Mal verbunden: WLAN Test-WLAN an AP Flur, "
+        f"IP 192.0.2.9, MAC {MAC} (privat).",
+        "Gerät ohne Namen ist zum ersten Mal verbunden: WLAN unbekannt an AP Flur, "
+        f"IP unbekannt, MAC {MAC}.",
+    ]
+
+
+async def test_new_device_can_skip_private_macs(tmp_path: Path) -> None:
+    async with _run(
+        tmp_path, "openwrt_new_device_notify.yaml", ignore_private_mac=True
+    ) as (hass, sent):
+        hass.bus.async_fire(EVENT_NEW_DEVICE, _device())
+        hass.bus.async_fire(EVENT_NEW_DEVICE, _device(random_mac=False))
+        await hass.async_block_till_done()
+    assert len(sent) == 1
+
+
+def _outage(state: str, **changes: Any) -> dict[str, Any]:
+    return {
+        "scope": "router",
+        "state": state,
+        "entry_ids": ["x"],
+        "routers": ["AP Flur"],
+        "since": "2026-01-02T03:04:05+00:00",
+        "duration_s": 61 if state == "up" else None,
+        "error_type": "timeout",
+        **changes,
+    }
+
+
+async def test_router_down(tmp_path: Path) -> None:
+    async with _run(tmp_path, "openwrt_router_down_notify.yaml") as (hass, sent):
+        for payload in (
+            _outage("down"),
+            _outage("down", error_type=ERROR_TYPE_AUTH),
+            _outage("down", scope="fleet", routers=["AP Flur", "Gateway"]),
+            _outage("up"),
+        ):
+            hass.bus.async_fire(EVENT_OUTAGE, payload)
+        await hass.async_block_till_done()
+    assert [(m["title"], m["message"]) for m in sent] == [
+        ("Router nicht erreichbar", "AP Flur antwortet seit 02.01. 03:04 nicht."),
+        (
+            "Anmeldung am Router fehlgeschlagen",
+            "AP Flur lehnt die Anmeldung seit 02.01. 03:04 ab. "
+            "Bitte Zugangsdaten prüfen.",
+        ),
+        (
+            "Router nicht erreichbar",
+            "Alle Router antworten seit 02.01. 03:04 nicht (AP Flur, Gateway). "
+            "Wahrscheinlich liegt es an der Verbindung zu Home Assistant.",
+        ),
+        ("Router wieder erreichbar", "AP Flur: wieder erreichbar nach 2 min."),
+    ]
+
+
+async def test_router_down_without_recovery(tmp_path: Path) -> None:
+    async with _run(
+        tmp_path, "openwrt_router_down_notify.yaml", notify_on_recovery=False
+    ) as (hass, sent):
+        hass.bus.async_fire(EVENT_OUTAGE, _outage("up"))
+        await hass.async_block_till_done()
+    assert sent == []
+
+
+@pytest.mark.parametrize("recovery", [True, False])
+async def test_internet_outage(tmp_path: Path, recovery: bool) -> None:
+    async with _run(
+        tmp_path,
+        "openwrt_internet_outage_notify.yaml",
+        internet_sensor=WAN,
+        delay_minutes=0,
+        notify_on_recovery=recovery,
+    ) as (hass, sent):
+        hass.states.async_set(WAN, "off")
+        async with asyncio.timeout(5):
+            while not sent:
+                await asyncio.sleep(0.01)
+        # the router itself drops out for a moment: still no internet
+        hass.states.async_set(WAN, "unavailable")
+        hass.states.async_set(WAN, "off")
+        await asyncio.sleep(0.05)
+        assert [m["title"] for m in sent] == ["Internet weg"]
+        hass.states.async_set(WAN, "on")
+        await hass.async_block_till_done()
+    assert [m["title"] for m in sent[1:]] == (
+        ["Internet wieder da"] if recovery else []
+    )
+    assert sent[0]["message"].startswith("Keine Internetverbindung seit ")
+    if recovery:
+        assert sent[1]["message"].endswith(" etwa 1 min weg.")
+
+
+async def test_recovery_follows_a_push_that_failed(tmp_path: Path) -> None:
+    async with _run(
+        tmp_path,
+        "openwrt_internet_outage_notify.yaml",
+        internet_sensor=WAN,
+        delay_minutes=0,
+    ) as (hass, sent):
+        failed = asyncio.Event()
+
+        async def offline(_call: ServiceCall) -> None:
+            failed.set()
+            raise HomeAssistantError("no internet")
+
+        hass.services.async_register("notify", "test", offline)
+        hass.states.async_set(WAN, "off")
+        async with asyncio.timeout(5):
+            await failed.wait()
+
+        async def notify(call: ServiceCall) -> None:
+            sent.append(dict(call.data))
+
+        hass.services.async_register("notify", "test", notify)
+        await asyncio.sleep(0.05)
+        hass.states.async_set(WAN, "on")
+        await hass.async_block_till_done()
+    assert [m["title"] for m in sent] == ["Internet wieder da"]

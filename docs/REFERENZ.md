@@ -642,6 +642,7 @@ service rpcd restart
 | Event | When |
 |-------|------|
 | `openwrt_router_outage_event` | A router (or all routers at once) became unreachable / reachable again |
+| `openwrt_router_new_device_event` | A Wi-Fi client no router has reported before (fields `mac`, `hostname`, `ip_address`, `ssid`, `random_mac`, `router`, `entry_id`; `null` if unknown). Silent for the first client list of a newly added router. A client whose tracker was deleted counts as new again |
 | `openwrt_router_wifi_event` | Router log: `psk_mismatch`, `handshake_failed`, `inactivity_timeout` (fields `mac`, `hostname`, `interface`, `router`, `time`) |
 | `openwrt_router_dhcp_event` | Router log: dnsmasq `nak`, `decline`, `no_address` (pool exhausted), with `ip` |
 | `openwrt_router_incident_event` | Network Intelligence: a root incident was `opened`, `reopened` or `resolved` — see [Network Intelligence](#network-intelligence) |

@@ -18,7 +18,7 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **RAM-/CPU-Alarme im Panel auch für Access Points,** heute nur für das Gateway.
 - [ ] **Abwesenheits-Verzögerung einstellbar machen** (fest 120 s, `ROAM_HOLD_S`).
 - [ ] **Optionen in Abschnitte teilen:** 24 Felder auf einer Seite, teils mit technischen Namen.
-- [ ] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
+- [x] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
 ### Offen aus 1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit)
 
