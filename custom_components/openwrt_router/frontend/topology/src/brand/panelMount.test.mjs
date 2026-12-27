@@ -77,7 +77,7 @@ function installDom() {
   const defined = new Map();
   const headNodes = [];
   const byId = new Map();
-  globalThis.HTMLElement = class extends Node { constructor() { super('openwrt-topology-panel'); } };
+  globalThis.HTMLElement = class extends Node { constructor() { super('openwrt-topology-panel-de'); } };
   globalThis.customElements = { get: n => defined.get(n), define: (n, c) => defined.set(n, c) };
   globalThis.document = {
     createElement: tag => new Node(tag),
@@ -101,7 +101,7 @@ async function mountPanel(tokensSource) {
   console.error = (...a) => errors.push(a.join(' '));
   try {
     await toModule(await bundleMain(tokensSource));
-    const Panel = dom.defined.get('openwrt-topology-panel');
+    const Panel = dom.defined.get('openwrt-topology-panel-de');
     assert.ok(Panel, 'the panel element is registered');
     const el = new Panel();
     el.connectedCallback();

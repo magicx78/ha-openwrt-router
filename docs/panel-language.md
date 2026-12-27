@@ -1,0 +1,62 @@
+# Panel und Dashboard-Karten: Deutsch und Englisch
+
+Das Topologie-Panel und die drei Dashboard-Karten folgen der Sprache des Home-Assistant-Profils:
+Deutsch bei `de…`, sonst Englisch. Dazu gehören auch Datum, Uhrzeit und Zahlen (`5,0` oder `5.0`).
+
+- **Panel:** Ein Wechsel der Sprache im Profil wirkt sofort.
+- **Karten:** Ein Wechsel wirkt, wenn die Seite neu geladen wird.
+- **Nicht übersetzt:** eigene Namen und Notizen, Texte aus dem Log des Routers und der Name des
+  Panels in der Seitenleiste (überall „Network Topology“).
+
+## Für neue Texte
+
+Im Quelltext stehen die Texte weiter auf Deutsch, ohne Hilfsfunktion:
+
+```tsx
+<p>{count} von {total} Routern laufen</p>
+```
+
+Dazu gehört ein Eintrag in `frontend/topology/i18n/en/<bereich>.json`. Werte sind von 0 an nummeriert
+und dürfen im Englischen anders stehen oder fehlen:
+
+```json
+"{0} von {1} Routern laufen": "{0} of {1} routers running"
+```
+
+| Wert | Bedeutung |
+|---|---|
+| `"text"` | der englische Text |
+| `null` | auf Englisch gleich |
+| `{"text": "{0} device{1}", "in": {"e": "s"}}` | `in` übersetzt Wörter, die in den Platzhaltern dieses einen Textes stehen |
+
+- Ein deutscher Text steht nur einmal im Katalog, egal in welcher Datei; ein doppelter Eintrag bricht
+  den Bau ab. Braucht eine Quelldatei ein anderes Wort als der Rest („Router“ als Überschrift ist
+  „Routers“), steht es in `_overrides.json` unter dem Pfad dieser Datei.
+- **Einzahl und Mehrzahl getrennt schreiben,** auch wenn sie im Deutschen gleich sind:
+  ``n === 1 ? '1 Router' : `${n} Router```.
+- **Zahlen und Zeiten** mit `num()` oder `toLocaleString('de-DE', …)`; `'de-DE'` wird auf Englisch zu
+  `'en-GB'`. Kein `.replace('.', ',')`.
+- **Sätze, die das Backend auf Deutsch speichert** (Security Center, Ereignisse eines Routers), stehen in
+  `utils/serverText.ts`.
+- Erklärungen der Fachbegriffe bleiben zweisprachig in `glossary/terms.ts`
+  ([panel-glossary.md](panel-glossary.md)).
+
+`npm test` (in der CI über `tests.yaml`, lokal `scripts/test.sh frontend`) prüft in `i18n/i18n.test.mjs`:
+Jeder Text hat einen englischen, kein Eintrag ist übrig, die Platzhalter passen, und der übersetzte
+Quelltext besteht die Typprüfung.
+
+## So funktioniert es
+
+`i18n/transform.mjs` ist ein Vite-Plugin. Beim Bau der englischen Fassung tauscht es die Texte im
+Quelltext aus. Die deutsche Fassung bleibt dadurch unverändert, und zur Laufzeit wird nichts nachgeschlagen.
+
+| Datei in `frontend/dist/` | Inhalt |
+|---|---|
+| `topology-panel.js` | kleiner Lader, den Home Assistant für das Panel lädt; holt eine der zwei Fassungen |
+| `topology-bundle.js`, `topology-bundle.en.js` | Panel deutsch, englisch |
+| `router-cards-loader.js` | kleiner Lader für die Karten, auf jeder Seite von Home Assistant |
+| `router-cards.js`, `router-cards.en.js` | Karten deutsch, englisch |
+
+`npm run build` baut alle sechs. Danach neue `_PANEL_VERSION` und `_CARDS_VERSION` setzen; die Prüfsumme
+in den Tests gilt für den Lader und beide Fassungen zusammen. Ansehen beim Entwickeln: `npm run dev` deutsch,
+`npm run dev:en` englisch.

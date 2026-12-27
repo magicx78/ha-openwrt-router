@@ -5,6 +5,7 @@
  */
 
 import type { CpuHistoryPoint, Gateway, SwitchPort } from '../types';
+import { num } from '../utils/format';
 
 /** A switch port flickers above this rate (rx + tx), like the dashboard card. */
 export const SWITCH_ACT_BPS = 50_000;
@@ -50,8 +51,8 @@ export function switchThroughputBps(ports: readonly SwitchPort[], reachable: boo
 /** "12,3 Mbit/s", "850 kbit/s", "0 bit/s". */
 export function rateText(bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return '–';
-  if (bps >= 1e9) return `${(bps / 1e9).toFixed(2).replace('.', ',')} Gbit/s`;
-  if (bps >= 1e6) return `${(bps / 1e6).toFixed(1).replace('.', ',')} Mbit/s`;
+  if (bps >= 1e9) return `${num(bps / 1e9, 2)} Gbit/s`;
+  if (bps >= 1e6) return `${num(bps / 1e6, 1)} Mbit/s`;
   if (bps >= 1e3) return `${Math.round(bps / 1e3)} kbit/s`;
   return `${Math.round(bps)} bit/s`;
 }

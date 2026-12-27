@@ -42,6 +42,8 @@ BUNDLE_VERSIONS = {
     # Internet rates of the last hour
     "d9cbffbac9fca44f974b7d6fddff6a54064aab446a78b83bcb11db1a81378913": "20261227-cards12",
     "cbee72d892ef25615a192eec1b623b1fea1f9ecc715cf870bfd9adfe7811ca46": "20261227-cards13",
+    # English cards: from here on the hash covers loader, German and English cards
+    "a63383f02b6d2e38a0cfdd9aaa3b85d9709a61c3db0bb3bec95dfdba1ae4d931": "20261227-cards14",
 }
 
 
@@ -86,7 +88,9 @@ async def test_not_announced_while_the_file_is_not_served(hass):
 
 
 def test_bundle_is_pinned_to_its_version():
-    digest = hashlib.sha256(BUNDLE.read_bytes()).hexdigest()
+    files = ("router-cards-loader.js", "router-cards.js", "router-cards.en.js")
+    content = b"".join((BUNDLE.parent / name).read_bytes() for name in files)
+    digest = hashlib.sha256(content).hexdigest()
     assert BUNDLE_VERSIONS.get(digest) == card._CARDS_VERSION
     assert len(set(BUNDLE_VERSIONS.values())) == len(BUNDLE_VERSIONS)
 
