@@ -309,3 +309,73 @@ def test_audit_limit_and_one_entry_per_action() -> None:
     assert emitted.args == ("llm_connector.action",)
     assert emitted.kwargs["dedup_key"] is None
     assert audit.counters["actions"] == 2
+
+
+# --- clients of a network (found on the real installation, 2026-12-27) ----------------------
+
+
+def _uci_radio(section: str, band: str, **more: Any) -> dict[str, Any]:
+    """As the UCI path reports it: no kernel interface."""
+    return {**RADIO, "ifname": "", "uci_section": section, "band": band, **more}
+
+
+async def _networks(world: Any) -> dict[str, tuple[Any, Any]]:
+    body, error = await call(world, "router_controls", router=R2)
+    assert not error
+    return {
+        n["network"]: (n["interface"], n["clients"])
+        for n in body["items"][0]["networks"]
+    }
+
+
+async def test_clients_are_counted_without_a_kernel_interface(world) -> None:
+    data = world.ap()
+    data.wifi_radios = [_uci_radio("w2", "2.4g"), _uci_radio("w5", "5g")]
+    networks = await _networks(world)
+    on_5g = sum(1 for c in data.clients if c["radio"] == "phy1-ap0")
+    assert networks == {
+        "w2": (None, len(data.clients) - on_5g),
+        "w5": (None, on_5g),
+    }
+    assert on_5g > 0
+    # the question before switching off names the same number
+    body, _ = await call(
+        world, "set_wifi_network", router=R2, network="w5", state="off"
+    )
+    assert body["items"][0]["clients"] == on_5g
+    assert pressed(world) == []
+
+
+async def test_an_unknown_number_of_clients_is_never_zero(world) -> None:
+    data = world.ap()
+    data.wifi_radios = [_uci_radio("a", "5g"), _uci_radio("b", "5g")]
+    assert set(await _networks(world)) == {"a", "b"}
+    assert [c for _i, c in (await _networks(world)).values()] == [None, None]
+    data.wifi_radios = [_uci_radio("a", "5g", ssid="Other")]
+    assert await _networks(world) == {"a": (None, 0)}
+    data.clients = [{**data.clients[0], "ssid": ""}, *data.clients[1:]]
+    assert await _networks(world) == {"a": (None, None)}
+
+
+async def test_a_section_name_is_no_interface(world) -> None:
+    radio = _uci_radio("w5", "5g", ifname="w5", ifname_is_section=True)
+    world.ap().wifi_radios = [radio]
+    interface, clients = (await _networks(world))["w5"]
+    assert interface is None and clients > 0
+
+
+async def test_firewall_runs_without_a_daemon(world) -> None:
+    data = world.ap()
+    data.services = [{"name": "firewall", "running": False, "enabled": True}]
+    for instances, expected in ((None, None), ({"firewall": {}}, True), ({}, False)):
+        data.service_instances = instances
+        body, _ = await call(world, "router_controls", router=R2)
+        assert body["items"][0]["services"][0]["running"] is expected
+
+
+async def test_a_list_cut_by_its_limit_says_so(world) -> None:
+    full, _ = await call(world, "list_clients", router=R2)
+    assert full["truncated"] is False and "hint" not in full
+    cut, _ = await call(world, "list_clients", router=R2, limit=1)
+    assert len(cut["items"]) == 1 and cut["summary"]["total"] > 1
+    assert cut["truncated"] is True and cut["hint"]

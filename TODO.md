@@ -13,7 +13,7 @@ Stand: 2026-12-27 · Version: v1.67.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (17)
+### Braucht den Nutzer (16)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -42,13 +42,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
 - [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
   erledigt, der Nutzer muss nichts mehr selbst prüfen. (Self-Healing-Abnahme vom 2026-12-22 (ap5))
-- [ ] **LLM-Konnektor mit einem echten MCP-Client prüfen** (Claude Desktop oder Claude Code an
-  `/api/mcp/openwrt_router`, eigener Admin): alle sieben Werkzeuge, keine MAC in den Antworten,
-  Reparaturhinweis `llm_connector_mcp_exposure` bei offenem `/api/mcp`, Audit-Zähler je Stunde.
-  (1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150))
-- [ ] **KI-Zugang mit Aktionen verbinden:** `/api/mcp/openwrt_router_control` im KI-Programm eintragen und sich in
-  Home Assistant anmelden. Die Option und der „Model Context Protocol Server“ sind an der echten Instanz seit dem
-  2026-12-27 eingerichtet (`/api/mcp` dort nur OpenWrt, nur lesend). (LLM-Konnektor, Aktionen)
+- [ ] **KI-Zugang, erste Aktion am echten Router:** mit Freigabe des Nutzers eine harmlose Aktion ausführen und den
+  Eintrag im Audit-Log ansehen, auch die Zähler je Stunde für das Lesen. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
@@ -832,6 +827,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 - [x] **Aktionen über eine zweite Adresse,** eigener Schalter, ab Werk aus (`tests/test_llm_actions.py`; am 2026-12-27 über
   den echten MCP-Server eines Test-Home-Assistant mit simuliertem Router ausgeführt).
+- [x] **Mit einem echten KI-Programm verbunden** (2026-12-27, claude.ai an der echten Instanz): alle acht lesenden Werkzeuge
+  antworten, keine MAC- oder IPv6-Adresse und kein Passwort in den Antworten. Dabei gefunden und behoben: falsche 0
+  bei den Geräten je WLAN-Netz, „firewall“ als gestoppt, `truncated` bei erreichter Höchstzahl.
 - [x] **Panel als Dashboard-Karte** für Bildschirmfotos (`custom:openwrt-panel-card`). Am 2026-12-27 am echten Home
   Assistant mit der Screenshot-App aufgenommen: acht Ansichten, eine davon in Handy-Breite.
 - [x] **Anmeldung nach einem Neustart** bei nur einem Router (im selben Test gefunden und behoben).
