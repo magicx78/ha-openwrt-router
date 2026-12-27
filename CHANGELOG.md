@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **KI-Zugang:** Ein Router lässt sich mit dem letzten Wort seines Namens ansprechen, zum Beispiel „ap3“ für
+  „Büro-AP3“. Haben mehrere Router dieses Wort, wählt der Zugang keinen aus und meldet `unknown_router`.
+
 ## [1.68.0] - 2026-12-27
 
 ### Added

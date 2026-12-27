@@ -223,16 +223,32 @@ def _mark_offline(routers: Iterable[_Router], answer: _Answer) -> None:
 
 
 def _find_router(routers: list[_Router], wanted: str) -> _Router:
-    """By router id, else by the exact entry title (case-insensitive)."""
+    """By router id, else by entry title, else by the title's last words.
+
+    Upper and lower case do not matter. The last words ("ap3" for "Office-AP3")
+    count only when exactly one router has them, so an action never picks one
+    of several.
+    """
     for router in routers:
         if router.router_id == wanted:
             return router
-    folded = wanted.casefold()
-    for router in routers:
+    titles = [
+        (router, _words(getattr(router.entry, "title", None))) for router in routers
+    ]
+    folded = wanted.strip().casefold()
+    for router, _title in titles:
         title = getattr(router.entry, "title", None)
         if isinstance(title, str) and title.strip().casefold() == folded:
             return router
+    if words := _words(wanted):
+        found = [r for r, title in titles if title[-len(words) :] == words]
+        if len(found) == 1:
+            return found[0]
     raise ToolError(ERROR_UNKNOWN_ROUTER)
+
+
+def _words(value: Any) -> list[str]:
+    return re.findall(r"[^\W_]+", value.casefold()) if isinstance(value, str) else []
 
 
 # --- small value helpers -------------------------------------------------------------------
@@ -1232,7 +1248,8 @@ async def self_healing_status(
 # --- the tool table ----------------------------------------------------------------------------
 
 _ROUTER_TEXT = (
-    "Router id (rtr_…) as listed by network_overview, or the exact router name."
+    "Router id (rtr_…) as listed by network_overview, or the router name; "
+    "its last word is enough when only one router has it."
 )
 _LIMIT = "Maximum number of items."
 
