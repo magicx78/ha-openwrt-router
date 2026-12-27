@@ -38,6 +38,8 @@ import type { UsageApi } from '../usage/usageApi';
 import { HealCard } from '../healing/HealCard';
 import type { HealApi } from '../healing/healApi';
 import { TuneCard } from '../wifitune/TuneCard';
+import type { ConfigApi } from '../enterprise/config/configTypes';
+import { BackupsCard } from '../backups/BackupsCard';
 import type { TuneApi } from '../wifitune/tuneModel';
 
 interface Props {
@@ -57,6 +59,7 @@ interface Props {
   heal?: HealApi;
   /** Fleet Wi-Fi tuning; absent in tests of other cards. */
   tune?: TuneApi;
+  backups?: ConfigApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -147,7 +150,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, security, usage, heal, tune, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, security, usage, heal, tune, backups, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -279,6 +282,8 @@ export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, se
         {tune && !data.noRouters && <TuneCard api={tune} />}
 
         {security && !data.noRouters && <SecurityCard client={security} />}
+
+        {backups && !data.noRouters && <BackupsCard api={backups} />}
 
         {openings && !data.noRouters && <OpeningsCard api={openings} />}
 

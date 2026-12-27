@@ -147,7 +147,7 @@ from .core_models import (
     validate_deletion,
 )
 from .router_registry import RouterRegistry
-from .version_store import VersionStore
+from .version_store import ConvertResult, VersionStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,6 +177,8 @@ REASON_ACTOR_REQUIRED = "actor_required"
 # dropped after this long, and the oldest beyond the cap (both counted).
 RESTORE_PLAN_TTL = APPROVAL_TTL
 MAX_RESTORE_PLANS = 50
+# Archives converted per request (each one is read back and checked).
+CONVERT_BATCH = 25
 
 
 def _ids(values: Iterable[str]) -> list[str]:
@@ -1329,6 +1331,8 @@ class ConfigurationManager:
         provider = self._require_provider(Capability.CONFIG_VALIDATE)
         record = self.versions.get(backup_id)
         self._require_enabled(record.router_id, Capability.CONFIG_VALIDATE)
+        # A locked archive is not a damaged one: ask for the passphrase.
+        self.versions.require_readable(backup_id, record.artifacts)
         for kind in sorted(record.artifacts):
             try:
                 await self.versions.async_read_artifact(backup_id, kind)
@@ -1642,6 +1646,7 @@ class ConfigurationManager:
         record = self.versions.get(backup_id)
         provider = self._require(target_router_id, Capability.CONFIG_RESTORE_DRY_RUN)
         target = self.registry.get(target_router_id)
+        self.versions.require_readable(backup_id, record.artifacts)
         with self._settling(
             target_router_id, Capability.CONFIG_RESTORE_DRY_RUN, "prepare_restore"
         ):
@@ -2039,6 +2044,156 @@ class ConfigurationManager:
         )
         return updated
 
+    async def async_set_note(
+        self, backup_id: str, note: str | None, *, actor: Actor
+    ) -> BackupRecord:
+        """Change the description of a version (admin user).
+
+        The text itself never goes into the event, only whether there is one.
+        """
+        verified = await self._verify(actor)
+        record = self.versions.get(backup_id)
+        authorization = self._grant(
+            GuardedAction.DESCRIBE,
+            record.router_id,
+            verified,
+            checksum=binding_checksum(backup_id, note),
+        )
+        updated = await self.versions.async_set_note(
+            backup_id, note, authorization=authorization
+        )
+        self._emit(
+            CoreEventType.BACKUP_NOTE_CHANGED,
+            router_id=record.router_id,
+            actor=verified.actor,
+            result=EventResult.SUCCESS,
+            data={"version_id": backup_id, "has_note": note is not None},
+        )
+        return updated
+
+    # -- archive encryption --------------------------------------------------------------
+
+    def encryption_status(self) -> dict[str, Any]:
+        """On or off, unlocked or not, how many archives are encrypted."""
+        return self.versions.encryption_status()
+
+    def require_readable(
+        self, backup_id: str, artifacts: Iterable[str] | None = None
+    ) -> None:
+        """ArchiveLockedError if reading the version needs the passphrase."""
+        record = self.versions.get(backup_id)
+        self.versions.require_readable(
+            backup_id, record.artifacts if artifacts is None else artifacts
+        )
+
+    async def _encryption_step(
+        self,
+        step: str,
+        actor: Actor,
+        work: Callable[[VerifiedActor], Awaitable[Any]],
+        *,
+        emit: bool = True,
+    ) -> Any:
+        """Authorize one step for an admin user, run it and audit the outcome."""
+        verified = await self._verify(actor)
+        checksum = binding_checksum("encryption", step)
+        self.guard.consume(
+            self._grant(
+                GuardedAction.ENCRYPTION, FLEET_ROUTER_ID, verified, checksum=checksum
+            ),
+            action=GuardedAction.ENCRYPTION,
+            router_id=FLEET_ROUTER_ID,
+            checksum=checksum,
+        )
+        try:
+            result = await work(verified)
+        except ConfigApiError as err:
+            self._emit(
+                CoreEventType.ENCRYPTION_CHANGED,
+                actor=verified.actor,
+                severity=Severity.WARNING,
+                result=EventResult.FAILURE,
+                data={"step": step, "code": err.code},
+            )
+            raise
+        if emit:
+            self._emit(
+                CoreEventType.ENCRYPTION_CHANGED,
+                actor=verified.actor,
+                result=EventResult.SUCCESS,
+                data={"step": step},
+            )
+        return result
+
+    async def async_encryption_prepare(self, passphrase: str, *, actor: Actor) -> str:
+        """First step of switching on; returns the recovery code once."""
+        vault = self.versions.vault
+        return await self._encryption_step(
+            "prepare",
+            actor,
+            lambda v: vault.async_prepare(passphrase, user_id=v.actor.user_id),
+        )
+
+    async def async_encryption_confirm(
+        self, passphrase: str, recovery_code: str, *, actor: Actor
+    ) -> None:
+        """Second step: both secrets again; new archives are encrypted now."""
+        vault = self.versions.vault
+        await self._encryption_step(
+            "enabled",
+            actor,
+            lambda v: vault.async_confirm(
+                passphrase, recovery_code, user_id=v.actor.user_id
+            ),
+        )
+
+    async def async_encryption_disable(self, *, actor: Actor) -> None:
+        """New archives are stored plain again; encrypted ones stay encrypted."""
+        await self._encryption_step(
+            "disabled", actor, lambda _: self.versions.vault.async_disable()
+        )
+
+    async def async_encryption_unlock(self, secret: str, *, actor: Actor) -> None:
+        """Open the archives for some minutes (passphrase or recovery code)."""
+        await self._encryption_step(
+            "unlocked", actor, lambda _: self.versions.vault.async_unlock(secret)
+        )
+
+    async def async_encryption_lock(self, *, actor: Actor) -> None:
+        """Forget the opened keys now."""
+
+        async def lock(_: VerifiedActor) -> None:
+            self.versions.vault.lock()
+
+        await self._encryption_step("locked", actor, lock)
+
+    async def async_convert_archives(
+        self, *, actor: Actor, limit: int = CONVERT_BATCH
+    ) -> ConvertResult:
+        """One batch of older archives into the current form (admin user)."""
+        verified = await self._verify(actor)
+        checksum = binding_checksum("encryption", "convert")
+        result = await self.versions.async_convert_archives(
+            limit=limit,
+            authorization=self._grant(
+                GuardedAction.ENCRYPTION, FLEET_ROUTER_ID, verified, checksum=checksum
+            ),
+            checksum=checksum,
+        )
+        self._emit(
+            CoreEventType.ENCRYPTION_CHANGED,
+            actor=verified.actor,
+            severity=Severity.WARNING if result.failed else Severity.INFO,
+            result=EventResult.FAILURE if result.failed else EventResult.SUCCESS,
+            data={
+                "step": "converted",
+                "converted": result.converted,
+                "failed": result.failed,
+                "remaining": result.remaining,
+            },
+        )
+        return result
+
     async def async_acknowledge_drift(
         self,
         router_id: str,
@@ -2244,6 +2399,8 @@ class ConfigurationManager:
         approval, (backup_id, kind) = self._open_request(
             approval_id, GuardedAction.EXPORT, verified, self._exports
         )
+        # Before the approval is used up: a locked archive cannot be handed out.
+        self.versions.require_readable(backup_id, (kind,))
         checksum = binding_checksum(backup_id, kind)
         authorization = self._grant(
             GuardedAction.EXPORT,
@@ -2816,6 +2973,50 @@ class ConfigurationApi:
     ) -> BackupRecord:
         """Protect against retention and delete."""
         return await self._m.async_set_protected(backup_id, protected, actor=actor)
+
+    async def async_set_note(
+        self, backup_id: str, note: str | None, *, actor: Actor
+    ) -> BackupRecord:
+        """Change the description of a version."""
+        return await self._m.async_set_note(backup_id, note, actor=actor)
+
+    def encryption_status(self) -> dict[str, Any]:
+        """State of the archive encryption (no key material)."""
+        return self._m.encryption_status()
+
+    def require_readable(
+        self, backup_id: str, artifacts: Iterable[str] | None = None
+    ) -> None:
+        """ArchiveLockedError if reading the version needs the passphrase."""
+        self._m.require_readable(backup_id, artifacts)
+
+    async def async_encryption_prepare(self, passphrase: str, *, actor: Actor) -> str:
+        """First step of switching on; returns the recovery code once."""
+        return await self._m.async_encryption_prepare(passphrase, actor=actor)
+
+    async def async_encryption_confirm(
+        self, passphrase: str, recovery_code: str, *, actor: Actor
+    ) -> None:
+        """Second step: both secrets again; new archives are encrypted now."""
+        await self._m.async_encryption_confirm(passphrase, recovery_code, actor=actor)
+
+    async def async_encryption_disable(self, *, actor: Actor) -> None:
+        """New archives are stored plain again."""
+        await self._m.async_encryption_disable(actor=actor)
+
+    async def async_encryption_unlock(self, secret: str, *, actor: Actor) -> None:
+        """Open the archives for some minutes."""
+        await self._m.async_encryption_unlock(secret, actor=actor)
+
+    async def async_encryption_lock(self, *, actor: Actor) -> None:
+        """Forget the opened keys now."""
+        await self._m.async_encryption_lock(actor=actor)
+
+    async def async_convert_archives(
+        self, *, actor: Actor, limit: int = CONVERT_BATCH
+    ) -> ConvertResult:
+        """One batch of older archives into the current form."""
+        return await self._m.async_convert_archives(actor=actor, limit=limit)
 
     async def async_acknowledge_drift(
         self,

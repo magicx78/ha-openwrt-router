@@ -754,9 +754,9 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 - [x] **Oberfläche für Freigaben** (1.45.0, nur was der Configuration Manager braucht):
       Export, ACL-Angebot `config_backup_read` und SSH-Pin bestätigen/zurücksetzen
       im Panel „Enterprise → Konfiguration“.
-- [ ] **Oberfläche für Freigaben für andere Module und für „Löschen“:** es gibt weiter
-      keinen Panel-Tab, Service oder WebSocket-Befehl für `delete`,
-      `installation_key_reset` und die Anträge anderer Module.
+- [x] **Oberfläche für „Löschen“** (2026-12-27): im Panel, mit Rückfrage.
+- [ ] **Oberfläche für Freigaben für andere Module:** es gibt weiter keinen Panel-Tab, Service
+      oder WebSocket-Befehl für `installation_key_reset` und die Anträge anderer Module.
 - [x] **Backup-Engine (`config-manager`) als Provider** (1.45.0): siehe unten.
 - [ ] **`rf.*` nur aus der eigenen ACL-Datei:** Rechte aus anderen Dateien in
       `/usr/share/rpcd/acl.d/` sieht der Core nicht (dann `permission_denied`, obwohl
@@ -793,12 +793,18 @@ Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 - [ ] **Automatischer Restore auf UCI-Ebene mit `uci apply`-Rollback** als spätere Phase
       (Phase 2). Phase 1 spielt nichts zurück; die Wiederherstellung bleibt manuell und ist
       nicht automatisch umkehrbar.
-- [ ] **Verschlüsselung der Archive** auf der Platte (Phase 1 speichert im Klartext mit
-      Dateirechten `0700`/`0600`; Schutz nur über Dateirechte und HA-Backup-Verschlüsselung).
-- [ ] **Vergleich zwischen verschiedenen Routern** (Panel und Dienst vergleichen nur
-      Versionen desselben Routers).
-- [ ] **Löschen von Versionen im Panel** (heute nur die Aufbewahrung; kein Lösch-Weg für
-      Admins) und **Beschreibung nachträglich ändern**.
+- [x] **Verschlüsselung der Archive** (2026-12-27): freiwillig, Passphrase und Notfall-Code, alte Archive
+      auf Knopfdruck. Geprüft mit `tests/test_config_encryption.py` und im Test-Home-Assistant mit
+      simulierten Routern.
+- [x] **Vergleich zwischen verschiedenen Routern** (2026-12-27): neueste gespeicherte Versionen, übliche
+      Unterschiede getrennt.
+- [x] **Löschen von Versionen im Panel** und **Beschreibung nachträglich ändern** (2026-12-27).
+- [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
+      Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
+- [ ] **Passphrase in einem Schritt ändern** (heute: ausschalten, neu einrichten, alte Archive
+      umwandeln).
+- [ ] **Klartext-Reste außerhalb der Versionen:** Archive in `removed/` und `orphaned/` werden nicht
+      verschlüsselt, ältere Home-Assistant-Backups auch nicht.
 - [ ] **Messung der echten Last** an Geräten: Laufzeit und Größe von `sysupgrade -b`, Last auf
       dem Router während des Archivs, Größe des Speichers nach einigen Wochen.
 - [ ] **Dedup über byte-gleiche Dateien** (Core seit 1.44.0) mit echten Archiven prüfen; wenn

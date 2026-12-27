@@ -1,21 +1,25 @@
 /**
  * configMock.ts — DEV ONLY mock backend of the config routes (?configmock).
  *
- * A fake fetch answers the routes R1–R20 from in-memory sample data, and the
+ * A fake fetch answers the routes R1–R25 from in-memory sample data, and the
  * REAL client (createConfigApi) runs on top of it, so paths, parsers and
  * error mapping are exercised as in production. main.tsx loads this file
  * only behind `import.meta.env.DEV`, so it is not part of the built bundle.
  *
  * Scenarios (?configmock=<name>): default, empty, forbidden, gone,
- * unavailable, conflict, slow. All data is invented: no real hosts, keys or
+ * unavailable, conflict, slow, encrypted. All data is invented: no real hosts, keys or
  * addresses.
  */
 
 import { createConfigApi } from './configApi.ts';
 import type { ConfigApi, ConfigHass } from './configTypes';
 
-export const MOCK_SCENARIOS = ['default', 'empty', 'forbidden', 'gone', 'unavailable', 'conflict', 'slow'] as const;
+export const MOCK_SCENARIOS = ['default', 'empty', 'forbidden', 'gone', 'unavailable', 'conflict', 'slow', 'encrypted'] as const;
 export type MockScenario = (typeof MOCK_SCENARIOS)[number];
+
+/** Secrets of the `encrypted` scenario (and the code the setup shows). */
+export const MOCK_PASSPHRASE = 'korrekt pferd batterie';
+export const MOCK_CODE = 'M0CK1-M0CK2-M0CK3-M0CK4-M0CK5-M0CK6';
 
 export const MOCK_HASS: ConfigHass = {
   callApi: () => Promise.reject(new Error('mock: callApi not used')),
@@ -204,6 +208,91 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
   };
   const readOnly = scenario === 'conflict';
 
+  // Archive encryption, as the backend behaves (config_vault.py).
+  const enc = { active: scenario === 'encrypted', unlockedUntil: null as number | null, pass: MOCK_PASSPHRASE, setup: null as string | null, wrong: 0 };
+  const allVersions = () => routers.flatMap(r => r.versions);
+  const archiveOf = (v: Json) => (v.artifacts as Json[]).find(a => a.kind === 'archive');
+  const seal = (v: Json, encrypted: boolean) => {
+    v.encrypted = encrypted;
+    for (const a of v.artifacts as Json[]) a.encrypted = encrypted && a.kind === 'archive';
+  };
+  for (const v of allVersions()) seal(v, enc.active && archiveOf(v) !== undefined && v.reason !== 'release_change');
+  const unlocked = () => enc.unlockedUntil !== null && enc.unlockedUntil > now();
+  const locked = (v: Json) => v.encrypted === true && !unlocked();
+  const encStatus = (): Json => {
+    const withArchive = allVersions().filter(archiveOf);
+    const sealed = withArchive.filter(v => v.encrypted === true).length;
+    return {
+      active: enc.active, damaged: false, unlocked: unlocked(), unlocked_until: unlocked() ? iso(enc.unlockedUntil as number) : null,
+      setup_pending: enc.setup !== null, keys: enc.active || sealed ? 1 : 0, archives_encrypted: sealed,
+      archives_plain: withArchive.length - sealed, archives_locked: unlocked() ? 0 : sealed,
+      to_convert: enc.active ? withArchive.length - sealed : sealed,
+    };
+  };
+  const open = () => { enc.unlockedUntil = now() + 15 * 60_000; enc.wrong = 0; };
+  const state = (reason: string) => fail(422, 'encryption_state', false, { reason });
+
+  function encryptionRoute(step: string, body: Json): Response {
+    switch (step) {
+      case 'prepare':
+        if (enc.active) return state('already_on');
+        if (String(body.passphrase ?? '').length < 12) return state('passphrase_too_short');
+        enc.setup = String(body.passphrase);
+        return respond(200, { ...encStatus(), recovery_code: MOCK_CODE });
+      case 'confirm':
+        if (enc.setup === null) return state('setup_expired');
+        if (body.passphrase !== enc.setup) return state('passphrase_mismatch');
+        if (String(body.recovery_code).trim().toUpperCase() !== MOCK_CODE) return state('recovery_code_mismatch');
+        enc.pass = enc.setup;
+        enc.setup = null;
+        enc.active = true;
+        open();
+        return respond(200, encStatus());
+      case 'unlock':
+        if (enc.wrong >= 5) return fail(429, 'rate_limited', true, { reason: 'wait' }, { 'Retry-After': '30' });
+        if (body.secret !== enc.pass && body.secret !== MOCK_CODE) {
+          enc.wrong += 1;
+          return fail(422, 'passphrase_wrong');
+        }
+        open();
+        return respond(200, encStatus());
+      case 'lock':
+        enc.unlockedUntil = null;
+        return respond(200, encStatus());
+      case 'disable':
+        if (!enc.active) return state('off');
+        enc.active = false;
+        return respond(200, encStatus());
+      case 'convert': {
+        const todo = allVersions().filter(v => archiveOf(v) && (v.encrypted === true) !== enc.active);
+        if (todo.length > 0 && !unlocked()) return fail(409, 'archive_locked');
+        const batch = todo.slice(0, 8);
+        for (const v of batch) seal(v, enc.active);
+        return respond(200, { ...encStatus(), converted: batch.length, failed: 0, remaining: todo.length - batch.length });
+      }
+      default:
+        return fail(404, 'not_found');
+    }
+  }
+
+  function compareRoute(q: URLSearchParams): Response {
+    const side = (id: string | null) => {
+      const r = id?.startsWith('bkp_') ? findVersion(id)?.r : byId(id ?? '');
+      const v = id?.startsWith('bkp_') ? findVersion(id)?.v : r?.versions.find(x => x.status !== 'failed');
+      return { r, v };
+    };
+    const [left, right] = [side(q.get('left')), side(q.get('right'))];
+    if (!left.r || !right.r) return fail(404, 'router_not_found');
+    if (left.r === right.r) return fail(400, 'invalid_request', false, { field: 'right', reason: 'same_router' });
+    if (!left.v || !right.v) return fail(404, 'backup_not_found', false, { reason: 'no_usable_version' });
+    const view = (s: { r?: MockRouter; v?: Json }) => ({ router_id: s.r?.summary.router_id, name: s.r?.summary.name,
+      backup_id: s.v?.backup_id, created_at: s.v?.created_at, openwrt_version: s.v?.openwrt_version });
+    const usual = new Set(['ipaddr', 'channel']);
+    const changes = DIFF_CHANGES.map(c => ({ ...c, usual: usual.has(String(c.option)) }));
+    return respond(200, { left: view(left), right: view(right), truncated: false, compared_at: iso(now()),
+      usual: 2, notable: changes.length - 2, changes });
+  }
+
   function route(method: string, path: string, body: Json): Response {
     if (scenario === 'forbidden') return fail(403, 'authorization_denied');
     if (scenario === 'gone') return fail(410, 'not_loaded');
@@ -225,6 +314,11 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
         routers: routers.map(r => r.summary),
       });
     }
+    if (seg[0] === 'encryption') {
+      if (method === 'GET' && seg.length === 1) return respond(200, encStatus());
+      if (method === 'POST' && seg.length === 2) return encryptionRoute(seg[1], body);
+    }
+    if (method === 'GET' && p === 'compare') return compareRoute(q);
     if (seg[0] === 'routers') {
       const r = byId(seg[1]);
       if (!r) return fail(404, 'router_not_found');
@@ -249,6 +343,7 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
         }
         const v = version(r.summary.router_id as string, 100 + seq++, now(), {
           reason: 'manual', note: typeof body.note === 'string' ? body.note : null, created_by: { kind: 'user', mine: true } });
+        seal(v, enc.active);
         r.versions = [v, ...r.versions];
         r.summary = { ...r.summary, versions: r.versions.length, last_backup_at: v.created_at, status: 'ok' };
         return respond(200, { backup_id: v.backup_id, created: true, status: 'ok' });
@@ -293,6 +388,15 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
       const { r, v } = found;
       const replace = (nv: Json) => { r.versions = r.versions.map(x => (x.backup_id === v.backup_id ? nv : x)); return nv; };
       if (method === 'GET' && seg.length === 2) return respond(200, v);
+      if (method === 'POST' && seg[2] === 'note') return respond(200, replace({ ...v, note: body.note === '' ? null : body.note }));
+      if (method === 'POST' && seg[2] === 'delete') {
+        if (v.protected === true) return fail(409, 'version_protected');
+        const others = r.versions.filter(x => x !== v && x.status !== 'failed');
+        return respond(200, { ...newApproval('delete', r.summary.router_id as string, v.backup_id as string), backup_id: v.backup_id,
+          last_version: others.length === 0, last_archive: archiveOf(v) !== undefined && !others.some(archiveOf),
+          baseline: r.versions[0] === v });
+      }
+      if (method === 'POST' && ['validate', 'restore-check'].includes(seg[2]) && locked(v)) return fail(409, 'archive_locked');
       if (method === 'POST' && seg[2] === 'validate') {
         const state = (v.validation as Json).state === 'corrupt' ? 'corrupt' : 'valid';
         return respond(200, replace({ ...v, validation: { state, checked_at: iso(now()) } }));
@@ -336,6 +440,9 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
         if (cur.action === 'export' && body.acknowledge_plaintext !== true) {
           return fail(400, 'plaintext_not_acknowledged', false, { field: 'acknowledge_plaintext', reason: 'required' });
         }
+        if (cur.action === 'delete' && body.acknowledge_delete !== true) {
+          return fail(400, 'delete_not_acknowledged', false, { field: 'acknowledge_delete', reason: 'required' });
+        }
         return cur.status === 'pending' ? respond(200, set({ status: 'approved' })) : fail(409, 'approval_invalid');
       }
       if (method === 'POST' && seg[2] === 'reject') return respond(200, set({ status: 'rejected' }));
@@ -343,6 +450,9 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
         if (cur.action !== 'export') return fail(409, 'approval_invalid');
         if (cur.status === 'pending') return fail(409, 'approval_required');
         if (cur.status !== 'approved') return fail(409, 'approval_invalid');
+        // Asked before the approval is used up, so it can be downloaded right after unlocking.
+        const wanted = findVersion(String(cur.subject_id));
+        if (wanted && locked(wanted.v)) return fail(409, 'archive_locked');
         set({ status: 'used' });
         const name = `backup-${String(cur.router_id).slice(4, 12)}-mock.tar.gz`;
         return new Response(new TextEncoder().encode('MOCK ARCHIVE – keine echten Daten\n'), { status: 200, headers: {
@@ -359,6 +469,10 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
         if (r && cur.action === 'acl_deploy') {
           r.detail = { ...r.detail, acl: { offerable: [], deployed_version: 9 } };
           r.summary = { ...r.summary, capability: { state: 'available', reason: null } };
+        }
+        if (r && cur.action === 'delete') {
+          r.versions = r.versions.filter(x => x.backup_id !== cur.subject_id);
+          r.summary = { ...r.summary, versions: r.versions.length, last_backup_at: r.versions[0]?.created_at ?? null };
         }
         return respond(200, { done: true, result: {} });
       }

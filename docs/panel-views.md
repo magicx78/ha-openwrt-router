@@ -14,6 +14,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, fünf Angaben, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schritte, Gründe, Nachbar-WLANs, Suche |
+| Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
 | Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes |
 | Sicherheit | Karte: ist etwas aufgefallen, was ist zu tun, „Das ist in Ordnung“ ([security-center.md](security-center.md)) | Tab „Security Center“: Belege, Zeitleiste, Geräte, Erkennungen, Einstellungen; Schild an Routern und Geräten |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
@@ -45,4 +46,5 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 ## Entwicklung
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
-`mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`.
+`mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
+für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`).

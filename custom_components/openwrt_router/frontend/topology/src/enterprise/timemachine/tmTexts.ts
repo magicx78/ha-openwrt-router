@@ -25,6 +25,8 @@ export const TITLE_TEXT: Record<string, string> = {
   'core_audit.configuration.backup_deleted': 'Konfigurationsversion gelöscht',
   'core_audit.configuration.backup_exported': 'Konfigurationsversion exportiert',
   'core_audit.configuration.backup_failed': 'Sicherung der Konfiguration fehlgeschlagen',
+  'core_audit.configuration.backup_note_changed': 'Beschreibung einer Konfigurationsversion geändert',
+  'core_audit.configuration.encryption_changed': 'Verschlüsselung der Router-Backups geändert oder bedient',
   'core_audit.configuration.backup_protection_changed': 'Schutz einer Konfigurationsversion geändert',
   'core_audit.configuration.backup_recovered': 'Konfigurationsversion wiederhergestellt',
   'core_audit.configuration.backup_validated': 'Konfigurationsversion geprüft',

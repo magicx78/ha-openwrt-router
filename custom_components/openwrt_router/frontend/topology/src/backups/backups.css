@@ -1,0 +1,23 @@
+/* "Router-Sicherungen" in the view "Einfach": larger type and targets for
+   the shared pieces of the Configuration Manager (config.css). */
+.backups-head { display: flex; align-items: center; gap: 14px; padding-bottom: 6px; }
+.backups-head__title { font-size: 17px; font-weight: 600; color: var(--text-strong); }
+.backups-head__text { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.backups-list { padding: 0 4px 12px; }
+.backups-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; }
+.backups-item .simple-device__text { flex: 1 1 220px; }
+.backups-item__note { font-size: 15px; color: var(--text-primary); overflow-wrap: anywhere; }
+.backups-item__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.backups-item__actions .simple-link { margin-top: 0; }
+.backups .simple-help[open] { padding-bottom: 14px; }
+.simple-app .cfg-btn { min-height: 44px; font-size: 15px; padding: 8px 14px; }
+.simple-app .cfg-notice, .simple-app .cfg-text, .simple-app .cfg-list, .simple-app .cfg-confirm { font-size: 15px; }
+.simple-app .cfg-hint, .simple-app .cfg-spinner, .simple-app .cfg-stepper, .simple-app .backups .diag-kv, .simple-app .cfg-modal .diag-kv { font-size: 14px; }
+.simple-app .cfg-modal .view-title { font-size: 18px; }
+.simple-app .cfg-badge { font-size: 13px; padding: 3px 10px; }
+.simple-app .cfg-group__head { min-height: 44px; font-size: 15px; }
+.simple-app .cfg-sides dt, .simple-app .cfg-change, .simple-app .cfg-sides dd { font-size: 13px; }
+.simple-app .cfg-confirm input { width: 20px; height: 20px; }
+.simple-app .backups .diag-field__label, .simple-app .backups .diag-filters label { font-size: 14px; text-transform: none; letter-spacing: normal; }
+.simple-app .backups .diag-field input, .simple-app .backups .diag-filters select { min-height: 44px; font-size: 16px; padding: 0 10px; }
+.simple-app .backups .cfg-recovery { font-size: 20px; }
