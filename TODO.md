@@ -213,9 +213,16 @@ Stand: 2026-12-27 · Version: v1.61.0
 
 Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
 
-- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei nicht
-  belegten Gegenproben (Long-Lived-Token, Nicht-Admin, Wartungssperre im Modus „Freigabe“) mit
-  einem neuen Abnahme-Build nachgeholt werden.
+- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei folgenden
+  Gegenproben nachgeholt werden. Alle drei brauchen einen neuen Abnahme-Build mit offenem Riegel:
+  Bei geschlossenem Riegel lehnt die Route jeden Aufruf aus demselben Grund ab, das beweist nichts.
+- [ ] **Gegenprobe Long-Lived-Token (B1.6):** nicht durchgeführt, in den Unterlagen steht kein
+  Ergebnis. Ein Token ist laut Nutzer (2026-12-27) schon angelegt, das entfällt als Vorarbeit. Er
+  muss zu einem Administrator gehören, sonst greift schon die Rechteprüfung. Es fehlt der eine
+  Aufruf, erwartet 403 `token_type_not_allowed`. Den Token gibt der Nutzer selbst ein.
+- [ ] **Gegenprobe Nicht-Admin (B1.7):** nicht durchgeführt. Erwartet: keine Bedienelemente, 403.
+- [ ] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** Wartung an und aus ist belegt, die
+  Sperre `in_maintenance` nicht (der Versuch lief im Modus „Beobachten“).
 - [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Kein Code
   füllt das Feld, es ist nur in `heal_model.py` definiert. Entscheiden: füllen oder entfernen.
 - [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
