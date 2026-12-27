@@ -568,7 +568,7 @@ class OpenWrtOptionsFlow(OptionsFlow):
             errors=errors or {},
             description_placeholders={
                 "guide_url": _OPTIONS_GUIDE_URL,
-                "prompt_url": _LLM_PROMPT_URL,
+                "prompturl": _LLM_PROMPT_URL,
             },
         )
 

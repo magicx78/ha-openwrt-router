@@ -736,9 +736,10 @@ async def test_fdb_toggle_saved() -> None:
 # the field away_delay, the discovery switch for all routers (box discovery_auto
 # instead of discovery_suggest) and the presence of cable devices
 # (wired_presence_devices, wired_presence_away_minutes). Updated for the lock of
-# mesh and uplink switches (allow_link_off).
+# mesh and uplink switches (allow_link_off) and the link to the connecting text
+# (placeholder prompturl).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "6b229b042cb69ac6179121d280e7fca8545d8f1dbb3ca4a6cc73769567311cd3"
+    "5a1bce81156058c8dec87f0a852d8ceeb0899df2e5f4ceeb2e3a7534163cd3c0"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

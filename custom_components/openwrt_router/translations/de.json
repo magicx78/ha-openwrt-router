@@ -104,7 +104,7 @@
               "time_machine_enabled": "Hält 14 Tage lang fest, wann etwas ausgefallen ist oder sich geändert hat. Ohne zusätzliche Abfragen am Router. Empfehlung: an, wenn du Störungen später nachsehen willst.",
               "time_machine_clients": "Hält zusätzlich fest, welches Gerät wann mit welchem Router verbunden war. Nur Administratoren sehen das. Empfehlung: aus, außer du suchst einen Fehler. Ausschalten löscht diese Aufzeichnung.",
               "self_healing_enabled": "Erkennt Störungen und zeigt, was hilft. An den Routern wird nichts geändert. Empfehlung: an.",
-              "llm_connector_enabled": "Ein KI-Programm, das du selbst verbindest, kann Fragen zum Netzwerk beantworten, aber nichts ändern. Namen und Adressen deiner Geräte gehen dabei an dessen Anbieter. Empfehlung: aus, wenn du das nicht nutzt. [Fertiger Text, mit dem dir die KI beim Verbinden hilft]({prompt_url})"
+              "llm_connector_enabled": "Ein KI-Programm, das du selbst verbindest, kann Fragen zum Netzwerk beantworten, aber nichts ändern. Namen und Adressen deiner Geräte gehen dabei an dessen Anbieter. Empfehlung: aus, wenn du das nicht nutzt. [Text zum Verbinden]({prompturl})"
             }
           }
         }

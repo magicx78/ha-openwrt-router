@@ -79,4 +79,4 @@ def test_options_link_to_the_connect_prompt() -> None:
     assert anchor in slugs
     for lang in ("de", "en"):
         texts = _find(_translations(lang)["options"], "llm_connector_enabled")
-        assert any("({prompt_url})" in text for text in texts)
+        assert any("({prompturl})" in text for text in texts)
