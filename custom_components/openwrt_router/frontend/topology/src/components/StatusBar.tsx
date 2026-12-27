@@ -101,7 +101,7 @@ export function StatusBar({
   return (
     <div className="status-bar">
       {/* ── Health banner ─────────────────────────────────────── */}
-      <div className={`status-bar__health ${healthClass}`}>
+      <div className={`status-bar__health ${healthClass}`} title="Offene Probleme, gezählt wie im Tab „Alarme“">
         <span className="status-bar__health-dot" />
         <span>{healthLabel}</span>
       </div>

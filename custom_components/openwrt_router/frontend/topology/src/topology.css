@@ -1648,6 +1648,7 @@
 }
 .alert-section__heading--offline { color: var(--red); }
 .alert-section__heading--warning { color: var(--amber); }
+.alert-section__heading--info    { color: var(--text-secondary); }
 
 .alert-row {
   display: flex; align-items: center; gap: 10px;
@@ -1713,6 +1714,7 @@
 }
 .alert-anomaly--critical { border-left-color: var(--red); }
 .alert-anomaly--warning  { border-left-color: var(--amber); }
+.alert-anomaly--info     { border-left-color: var(--text-secondary); }
 .alert-anomaly:hover { background: var(--surface-hover); }
 
 .anomaly-icon {
@@ -1725,6 +1727,9 @@
 }
 .anomaly-icon--warning {
   background: rgba(var(--rgb-warn), 0.18); color: var(--amber);
+}
+.anomaly-icon--info {
+  background: var(--surface-hover); color: var(--text-secondary);
 }
 
 /* ── DevicesView — Client distribution row ───────────────────────────── */
