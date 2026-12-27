@@ -129,6 +129,8 @@ BUNDLE_VERSIONS = {
     "6688a94cf3766a28a2440306a0edf7a06258c693543258f4b0200ae8136f5ad3": "20261227-names3",
     # 1.64.0: security card, router backups, wake a device, tests from the router
     "e8a7149d6bddde570de6ffd37db2e1fd8695c8c05313b3be207f77f2fbab7253": "20261227-bundle164-1",
+    # clients and wiring readable at phone width, zero counts without warning colour
+    "29052befb5348b7178c51018acbc515b260bac4b6adc59e90b1c000e9bef43a8": "20261227-phone164-2",
 }
 
 CDN_HOSTS = (
