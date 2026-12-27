@@ -1,0 +1,54 @@
+blueprint:
+  name: OpenWrt Neues Gerät im WLAN
+  description: >
+    Meldet ein Gerät, das noch kein OpenWrt-Router im WLAN gesehen hat. Beim ersten
+    Einrichten eines Routers gibt es keine Meldungen. Geräte am Kabel werden nicht
+    gemeldet. Handys mit privater MAC-Adresse können erneut als neu gelten.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_new_device_notify.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    notify_service:
+      name: Benachrichtigungs-Dienst
+      description: >
+        Für das Handy zum Beispiel notify.mobile_app_meinhandy. Der Standard zeigt
+        die Meldung in Home Assistant an.
+      default: notify.persistent_notification
+      selector:
+        text:
+    ignore_private_mac:
+      name: Private MAC-Adressen nicht melden
+      description: >
+        Weniger Meldungen durch Handys, die ihre Adresse wechseln. Dafür bleiben auch
+        fremde Handys mit privater Adresse unbemerkt.
+      default: false
+      selector:
+        boolean:
+
+triggers:
+  - trigger: event
+    event_type: openwrt_router_new_device_event
+
+variables:
+  notify_svc: !input notify_service
+  ignore_private: !input ignore_private_mac
+
+conditions:
+  - condition: template
+    value_template: "{{ not (ignore_private and trigger.event.data.random_mac) }}"
+
+actions:
+  - action: "{{ notify_svc }}"
+    data:
+      title: Neues Gerät im WLAN
+      message: >-
+        {% set d = trigger.event.data %}
+        {{ d.hostname or 'Gerät ohne Namen' }} ist zum ersten Mal verbunden:
+        WLAN {{ d.ssid or 'unbekannt' }} an {{ d.router }},
+        IP {{ d.ip_address or 'unbekannt' }},
+        MAC {{ d.mac }}{{ ' (privat)' if d.random_mac else '' }}.
+
+mode: queued
+max: 20

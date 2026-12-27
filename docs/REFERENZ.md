@@ -1,6 +1,6 @@
 # OpenWrt Router – Technische Referenz
 
-> Diese Seite bewahrt die ausführliche Dokumentation der bisherigen README. Sie entspricht dem Stand zum Zeitpunkt der Umgestaltung und wird möglicherweise nicht laufend aktualisiert. Für aktuelle Informationen siehe [README](../README.md), [TODO](../TODO.md) und [Changelog](../CHANGELOG.md).
+> Diese Seite bewahrt die ausführliche Dokumentation der früheren README. Neue Entitäten und Ereignisse werden hier ergänzt, ältere Abschnitte können überholt sein. Für den aktuellen Stand siehe [README](../README.md), [TODO](../TODO.md) und [Changelog](../CHANGELOG.md).
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![Version](https://img.shields.io/github/v/release/magicx78/ha-openwrt-router?label=version&color=blue)](https://github.com/magicx78/ha-openwrt-router/releases/latest)
@@ -642,6 +642,7 @@ service rpcd restart
 | Event | When |
 |-------|------|
 | `openwrt_router_outage_event` | A router (or all routers at once) became unreachable / reachable again |
+| `openwrt_router_new_device_event` | A Wi-Fi client no router has reported before (fields `mac`, `hostname`, `ip_address`, `ssid`, `random_mac`, `router`, `entry_id`; `null` if unknown). Silent for the first client list of a newly added router, and after each start for the first list of a router that owns no tracker (all its clients are tracked by other routers). A client whose tracker was deleted counts as new again |
 | `openwrt_router_wifi_event` | Router log: `psk_mismatch`, `handshake_failed`, `inactivity_timeout` (fields `mac`, `hostname`, `interface`, `router`, `time`) |
 | `openwrt_router_dhcp_event` | Router log: dnsmasq `nak`, `decline`, `no_address` (pool exhausted), with `ip` |
 | `openwrt_router_incident_event` | Network Intelligence: a root incident was `opened`, `reopened` or `resolved` — see [Network Intelligence](#network-intelligence) |
