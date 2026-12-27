@@ -81,6 +81,15 @@ Stand: 2026-12-27 · Version: v1.61.0
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
 - [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
 
+### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
+
+- [x] **ha-compat gegen stabile Version und Beta,** mit Prüfung aller importierten Namen und Liste
+  veralteter Funktionen. Rot und Issue auch, wenn schon die Installation scheitert (am 2026-12-07 und
+  2026-12-21 blieb das ohne Meldung). 2026.12.3 lokal geprüft: keine fehlenden Namen.
+- [x] **Tests ohne Wörterbuch-Zugriff auf `DeviceInfo`** (endet mit Home Assistant 2027.12); der Code
+  der Integration nutzt ihn nicht.
+- [ ] **Ersten Lauf mit der Beta 2027.1 ansehen** (erwartet um den 2026-12-30).
+
 ### Startassistent für neue Router (docs/setup-guide.md)
 
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
@@ -178,8 +187,6 @@ Stand: 2026-12-27 · Version: v1.61.0
 - [x] **Rest im Panel angesehen (2026-12-27, 1.59.14):** 11 Konflikte, 2 vermeidbar, 9 unvermeidbar;
   „ungeprüft“ einmal je Vorschlag; WiFi-Status „Aus“.
 - [ ] **WiFi-Status „Bereit“** ansehen, sobald die Funkanalyse irgendwo eingeschaltet ist.
-- [ ] **ha-compat am nächsten Montag ansehen:** Version von PyPI, Lauf grün oder mit echter
-  Inkompatibilität rot (nicht mehr `homeassistant==null`).
 - [ ] **Mesh auf einem zweiten Funk desselben Bands** (z. B. FRITZ!Repeater mit zwei 5-GHz-
   Funks, UCI-Weg ohne Kanal): bleibt bewusst ein Konflikt, bis die Daten den Funk eindeutig
   nennen.
