@@ -65,7 +65,9 @@ def roaming(monkeypatch):
     )
     a, b = _router("A"), _router("B")
     entries = [
-        SimpleNamespace(entry_id=n, runtime_data=SimpleNamespace(coordinator=c))
+        SimpleNamespace(
+            entry_id=n, options={}, runtime_data=SimpleNamespace(coordinator=c)
+        )
         for n, c in (("a", a), ("b", b))
     ]
     tracker = dt_module.OpenWrtClientTrackerEntity(a, entries[0], MAC)

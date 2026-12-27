@@ -18,7 +18,6 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
@@ -224,7 +223,7 @@ class TestDhcpDiscovery:
         assert probe.await_args.args[1] == NEW_IP
         # no host field: discovery fixed the address
         fields = {str(k) for k in result["data_schema"].schema}
-        assert fields == {"port", "protocol", "username", "password"}
+        assert fields == {"username", "password"}
 
     @pytest.mark.parametrize("port", [80, 443])
     async def test_host_of_router_entry_aborts(self, port):
@@ -305,9 +304,8 @@ class TestDhcpDiscovery:
         )
         flow = _flow([ignored])
         probe = _probe()
-        with pytest.raises(AbortFlow) as exc:
-            await _run(flow, "async_step_dhcp", _dhcp(), probe)
-        assert exc.value.reason == "already_configured"
+        result = await _run(flow, "async_step_dhcp", _dhcp(), probe)
+        assert result["reason"] == "already_configured"
         probe.assert_not_awaited()
 
     async def test_second_flow_same_mac_already_in_progress(self):
@@ -371,21 +369,46 @@ class TestDhcpDiscovery:
         await _run(flow, "async_step_dhcp", _dhcp(host=""), _probe())
         assert flow.context["title_placeholders"]["name"] == NEW_IP
 
-    async def test_http_probe_presets_port_80(self):
+    async def test_http_probe_logs_in_on_port_80(self):
         flow = _flow()
-        result = await _run(
+        await _run(
             flow,
             "async_step_dhcp",
             _dhcp(),
             _probe(UbusProbeResult(PROTOCOL_HTTP, 80)),
         )
-        defaults = {
-            str(k): k.default()
-            for k in result["data_schema"].schema
-            if k.default is not vol.UNDEFINED
-        }
-        assert defaults["port"] == 80
-        assert defaults["protocol"] == PROTOCOL_HTTP
+        validate = AsyncMock(side_effect=OpenWrtAuthError("x"))
+        with patch.object(flow, "_validate_input", validate):
+            await flow.async_step_discovery_confirm(_CONFIRM)
+        validate.assert_awaited_once_with(NEW_IP, 80, "root", "pw", PROTOCOL_HTTP)
+
+    async def test_switch_off_ends_every_source_without_probe(self):
+        entry = _router_entry("r1", "192.168.50.1")
+        entry.options = {"discovery_auto": False}
+        for step, info in (
+            ("async_step_dhcp", _dhcp()),
+            ("async_step_zeroconf", _zeroconf(NEW_IP)),
+            ("async_step_integration_discovery", {"host": NEW_IP, "mac": NEW_MAC}),
+        ):
+            probe = _probe()
+            result = await _run(_flow([entry]), step, info, probe)
+            assert result["reason"] == "discovery_off", step
+            probe.assert_not_awaited()
+
+    @pytest.mark.parametrize("ignored_as", ["02:aa:bb:cc:dd:99", f"discovered_{NEW_IP}"])
+    async def test_ignored_under_another_identity_aborts(self, ignored_as):
+        """The LLDP chassis MAC was ignored, DHCP now reports the WAN MAC."""
+        ignored = SimpleNamespace(
+            entry_id="ign", source="ignore", unique_id=ignored_as, data={}, options={}
+        )
+        poll = _poll_data(
+            lldp_neighbors=[{"chassis_id": "02:aa:bb:cc:dd:99", "management_ip": NEW_IP}]
+        )
+        flow = _flow([ignored, _router_entry("r1", "192.168.50.1", data=poll)])
+        probe = _probe()
+        result = await _run(flow, "async_step_dhcp", _dhcp(), probe)
+        assert result["reason"] == "already_configured"
+        probe.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------
@@ -429,12 +452,7 @@ class TestZeroconfDiscovery:
 # confirm step
 # ---------------------------------------------------------------------------
 
-_CONFIRM = {
-    "port": 443,
-    "protocol": PROTOCOL_HTTPS_INSECURE,
-    "username": "root",
-    "password": "pw",
-}
+_CONFIRM = {"username": "root", "password": "pw"}
 
 
 class TestDiscoveryConfirm:
@@ -519,12 +537,14 @@ class TestStrings:
         assert "{name}" in config["flow_title"]
         step = config["step"]["discovery_confirm"]
         assert "{host}" in step["description"]
-        assert set(step["data"]) == {"port", "protocol", "username", "password"}
+        assert "{address}" in step["description"]
+        assert set(step["data"]) == {"username", "password"}
         for reason in (
             "already_configured",
             "already_in_progress",
             "cannot_connect",
             "not_openwrt_router",
             "discovery_address_not_supported",
+            "discovery_off",
         ):
             assert reason in config["abort"], (path, reason)

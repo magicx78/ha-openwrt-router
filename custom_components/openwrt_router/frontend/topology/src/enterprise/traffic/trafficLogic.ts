@@ -113,7 +113,7 @@ export const SCOPE_LABEL: Record<string, string> = {
 export const OFF_HINT =
   'Traffic Analytics ist aus. Das Modul ist standardmäßig ausgeschaltet und fragt dann keinen Router ab und liest '
   + 'keinen Verlauf. Einschalten je Router unter Einstellungen → Geräte & Dienste → OpenWrt Router → Router '
-  + '→ Konfigurieren → „Traffic-Analyse (traffic_enabled)“. Ausschalten entfernt die Traffic-Sensoren, der Verlauf bleibt.';
+  + '→ Konfigurieren → „Datenverkehr messen“. Ausschalten entfernt die Traffic-Sensoren, der Verlauf bleibt.';
 
 export const UNKNOWN_RULE = 'Was nicht gemessen wurde, steht als „—“ mit Grund da, nie als 0. Empfangen (rx) und Gesendet (tx) werden nie addiert.';
 

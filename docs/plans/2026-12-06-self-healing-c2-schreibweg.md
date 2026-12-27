@@ -10,7 +10,7 @@
   (#131, #133, #134, #135) in 1.59.2 mit Riegel AUS, C2-G (#138) gemergt, noch in keinem
   Release. **Der Riegel bleibt zu.**
 - **Nachtrag 2026-12-27:** Abnahme über das Panel an ap5 am 2026-12-22 im Kern bestanden, drei
-  Gegenproben nicht belegt, Build zurückgebaut. Der Riegel bleibt zu, die Entscheidung des
+  Gegenproben dort nicht belegt (am 2026-12-27 im Test-Home-Assistant nachgeholt), Build zurückgebaut. Der Riegel bleibt zu, die Entscheidung des
   Nutzers steht aus. Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`.
 - **Freigabe:** Der Master hat dem Nutzer die Frage „Gibst du den C2-Plan mit den fünf
   Empfehlungen frei?“ vorgelegt. Antwort des Nutzers wörtlich am 2026-12-06: „Ja, so freigeben“.

@@ -4,6 +4,76 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.63.0] - 2026-12-27
+
+### Added
+
+- **Prompts für die Installation mit KI-Hilfe** in der [README](README.md#-mit-ki-hilfe-installieren),
+  auf Deutsch und Englisch: einer für Installation und ersten Router, einer zum Verbinden einer KI mit
+  dem nur lesenden LLM-Konnektor. Die KI fragt dabei nie nach Passwörtern oder Tokens.
+- **Portfreigaben: Was ist aus dem Internet erreichbar?** In „Einfach“ sagt die Karte „Aus dem Internet
+  erreichbar“ je Zugang, was dahinter steckt, ob es ein Risiko ist und was zu tun ist. In „Experte“ zeigt
+  der Tab „Portfreigaben“ unter „Enterprise“ Ports, Ziel, Absender, UPnP und alles, was nicht ausgewertet
+  wurde. Gelesen werden Portweiterleitungen, Firewall-Regeln und UPnP-Freigaben des Internet-Routers, nur
+  beim Ansehen und höchstens alle zehn Minuten. Nur für Administratoren, am Router wird nichts geändert.
+  Ist etwas nicht lesbar, steht dort „nicht bekannt“ statt „nichts offen“. Siehe `docs/port-openings.md`.
+- **Panel: VPN-Status für WireGuard,** nur lesend. „Einfach“ sagt, ob das VPN läuft und wer verbunden ist;
+  „Experte“ zeigt unter „Enterprise“ → „VPN“ je Gegenstelle den letzten Handshake und die Datenmengen, für
+  Administratoren auch Endpunkt und erlaubte Netze. Private und geteilte Schlüssel werden nie gelesen.
+  Gefragt wird nur bei offenem Panel und nur auf Routern mit WireGuard. Braucht `luci-proto-wireguard`
+  auf dem Router; die Rechte-Datei der Integration bleibt unverändert. Siehe `docs/vpn-status.md`.
+- **Geräteakte: eigener Name, Art, Besitzer und Notiz je Gerät** ([docs/device-records.md](docs/device-records.md)).
+  Administratoren tragen sie in „Einfach“ und „Experte“ ein. Der Name erscheint im ganzen Panel und in den
+  Dashboard-Karten, auch für Kabelgeräte. Gespeichert wird nur in Home Assistant, nicht auf den Routern;
+  Besitzer und Notiz bekommen nur Administratoren. Namen aus dem Security Center gelten weiter.
+- **Alle bekannten Geräte** im Panel: auch Geräte am Kabel und solche, die gerade nicht da sind.
+- **Anwesenheit auch für Geräte am Netzwerkkabel.** In den Optionen eines Routers wählst du Geräte aus
+  (`wired_presence_devices`); jedes gewählte bekommt wie ein WLAN-Gerät einen Geräte-Tracker mit
+  „zu Hause“ oder „abwesend“, dazu Router und Buchse. Ab Werk ist keines gewählt: Ohne Auswahl entsteht
+  keine neue Entität, bestehende Tracker bleiben unverändert. Wie schnell ein Gerät als abwesend gilt,
+  stellt `wired_presence_away_minutes` ein (Vorgabe 10 Minuten). Kein zusätzlicher Router-Aufruf.
+  Details: `docs/wired-presence.md`.
+- **Reparatur statt Dauermeldung bei „… wird über SSH abgefragt“.** Der Hinweis steht jetzt unter
+  „Einstellungen → Reparaturen“ und verschwindet von selbst. Sein Knopf richtet die Rechte-Datei auf dem
+  Router ein, erst nach Bestätigung.
+- **Wartezeit für „abwesend“ einstellbar** (Option am Router, 2 bis 60 Minuten, Standard wie bisher
+  2 Minuten). Hilft bei Handys, die im Schlaf kurz aus dem WLAN gehen.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle163-1`, `_CARDS_VERSION` `20261227-cards7`.
+
+### Changed
+
+- **Installationsanleitung für Home Assistant 2026.11 und neuer:** Dort ist HACS als Marketplace fest
+  eingebaut. README und INSTALL.md beschreiben jetzt beide Wege.
+- **Neue OpenWrt-Router werden vollautomatisch gefunden** ([docs/discovery.md](docs/discovery.md)).
+  Du musst nichts mehr einschalten: Die Karte „Entdeckt“ führt direkt in den Startassistenten, nur
+  Benutzername und Passwort fehlen noch. Der Schalter je Router „Weitere OpenWrt-Geräte im LAN
+  vorschlagen“ (`discovery_suggest`) entfällt. **Ein dort gespeichertes „aus“ zählt nicht mehr.** Wer
+  keine Vorschläge möchte, schaltet einmal „Neue OpenWrt-Router automatisch finden“
+  (`discovery_auto`) aus; das gilt dann für alle Router und alle Erkennungswege.
+- Antwortet ein neuer Router nicht gleich, etwa weil er noch startet, wird er später erneut geprüft
+  statt erst nach einem Neustart von Home Assistant.
+- **Router-Optionen in Alltagssprache.** Jedes Feld hat einen kurzen Text mit einer Empfehlung. Die Felder
+  stehen in aufklappbaren Abschnitten, getrennt nach „nur dieser Router“ und „für alle Router“. Einzelheiten
+  stehen in [docs/router-options.md](docs/router-options.md). Gespeicherte Einstellungen und Vorgaben
+  bleiben gleich, einige Felder heißen neu.
+- **Client-Stabilität:** Die Tabelle stockt nicht mehr beim ersten Abruf jeder Stunde, die Werte werden
+  vorher in kleinen Schritten berechnet.
+
+### Fixed
+
+- **WLAN fehlte dauerhaft,** wenn der Router beim ersten Abruf auf keinem Weg geantwortet hat. Die
+  Integration sucht jetzt mit wachsendem Abstand weiter.
+- **Dienst-Schalter und -Knöpfe fehlten bis zum Neuladen,** wenn die Diensteliste beim Start nicht kam.
+- **Raten je Schnittstelle** waren nach manuellem Aktualisieren ungenau.
+- **Router ohne WLAN** meldeten fälschlich „SSH-Fallback aktiv“.
+- **Configuration Manager:** Die Warnung „zu wenig Platz auf dem Router“ in der Restore-Prüfung konnte nie
+  erscheinen. Das Größenlimit entfernt keine geplante Version mehr, wenn eine manuelle gereicht hat.
+  Lesende Adressen lehnen eine mitgeschickte Signatur ab.
+- Ein ignorierter Router taucht nicht mehr auf, wenn er sich mit einer anderen seiner MAC-Adressen
+  meldet.
+- Nach einem Neustart wird ein eigener Router, der noch nicht geladen oder gerade aus ist, nicht als
+  neues Gerät angeboten, wenn ein anderer Router ihn unter einer weiteren Adresse sieht.
+
 ## [1.62.0] - 2026-12-27
 
 ### Added

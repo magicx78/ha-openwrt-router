@@ -12,6 +12,7 @@ holds, without any network call:
   loaded routers, the bridge MAC of each switch, the MACs stored as
   discovery keys, and the merged ARP tables (to look up the MAC of a
   zeroconf hit, which carries none);
+* :func:`discovery_enabled` - the switch for all routers;
 * :func:`known_fleet` - builds it from ``hass.config_entries``;
 * :func:`normalize_mac` / :func:`discoverable_ipv4` - the input checks.
 
@@ -28,7 +29,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .const import CONF_SWITCH_BRIDGE_MAC, DOMAIN, is_switch_entry
+from .const import (
+    CONF_SWITCH_BRIDGE_MAC,
+    DOMAIN,
+    LLDP_KEY_CHASSIS_ID,
+    LLDP_KEY_MGMT_IP,
+    OPTION_DISCOVERY_AUTO,
+    is_switch_entry,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -95,6 +103,11 @@ class KnownFleet:
     macs: dict[str, str] = field(default_factory=dict)
     # merged ARP tables of the loaded routers: MAC -> IPv4
     arp: dict[str, str] = field(default_factory=dict)
+    # every MAC the loaded routers see at an address (ARP, leases, LLDP):
+    # one router shows up under its bridge, WAN or LLDP chassis MAC
+    macs_at: dict[str, set[str]] = field(default_factory=dict)
+    # unique_ids of the devices the user chose to ignore
+    ignored: set[str] = field(default_factory=set)
 
     def entry_for(self, ip: str | None, mac: str | None) -> str | None:
         """entry_id of the device behind ``ip``/``mac``, or None if unknown."""
@@ -105,6 +118,13 @@ class KnownFleet:
         if mac and mac in self.macs:
             return self.macs[mac]
         return None
+
+    def is_ignored(self, ip: str, mac: str | None) -> bool:
+        """Whether the user ignored the device, under any of its MACs."""
+        names = {f"{DISCOVERED_IP_PREFIX}{ip}", *self.macs_at.get(ip, ())}
+        if mac:
+            names.add(mac)
+        return not names.isdisjoint(self.ignored)
 
     def mac_for_ip(self, ip: str) -> str | None:
         """MAC that one of the loaded routers sees at ``ip`` (ARP), if any."""
@@ -171,6 +191,49 @@ def router_data_of(entry: Any) -> Any:
     return getattr(coordinator, "data", None)
 
 
+def discovery_enabled(entries: Iterable[Any]) -> bool:
+    """The switch for all routers: on unless a router entry stores ``False``.
+
+    Without any router entry it is on, so the very first router is found
+    too. The former per-router option ``discovery_suggest`` is not read.
+    """
+    for entry in entries:
+        options = getattr(entry, "options", None)
+        if (
+            isinstance(options, Mapping)
+            and options.get(OPTION_DISCOVERY_AUTO) is False
+            and not is_switch_entry(entry)
+        ):
+            return False
+    return True
+
+
+def _seen_addresses(data: Any) -> Iterable[tuple[str, str]]:
+    """(MAC, IPv4) pairs from a router's ARP table, leases and LLDP."""
+    pairs: list[tuple[Any, Any]] = []
+    arp = getattr(data, "arp_table", None)
+    if isinstance(arp, Mapping):
+        pairs.extend(arp.items())
+    leases = getattr(data, "dhcp_leases", None)
+    if isinstance(leases, Mapping):
+        pairs.extend(
+            (mac, lease.get("ip"))
+            for mac, lease in leases.items()
+            if isinstance(lease, Mapping)
+        )
+    neighbors = getattr(data, "lldp_neighbors", None)
+    if isinstance(neighbors, list):
+        pairs.extend(
+            (n.get(LLDP_KEY_CHASSIS_ID), n.get(LLDP_KEY_MGMT_IP))
+            for n in neighbors
+            if isinstance(n, Mapping)
+        )
+    for raw_mac, ip in pairs:
+        mac = normalize_mac(raw_mac)
+        if mac and isinstance(ip, str) and ip:
+            yield mac, ip
+
+
 def _discovery_key_macs(entry: Any) -> Iterable[str]:
     """MACs Home Assistant stored as discovery keys on an entry."""
     keys = getattr(entry, "discovery_keys", None)
@@ -188,12 +251,15 @@ def _discovery_key_macs(entry: Any) -> Iterable[str]:
 def build_known_fleet(entries: Iterable[Any]) -> KnownFleet:
     """Collect what the given config entries already cover.
 
-    Ignored entries (source ``ignore``) carry no data and are skipped here;
-    the config flow's own unique_id check covers them.
+    Ignored entries (source ``ignore``) carry no data; only their unique_id
+    (a MAC or ``discovered_<ip>``) is kept.
     """
     fleet = KnownFleet()
     for entry in entries:
         if getattr(entry, "source", None) == "ignore":
+            unique_id = getattr(entry, "unique_id", None)
+            if isinstance(unique_id, str):
+                fleet.ignored.add(unique_id)
             continue
         entry_id = str(getattr(entry, "entry_id", ""))
         data = getattr(entry, "data", None)
@@ -216,6 +282,8 @@ def build_known_fleet(entries: Iterable[Any]) -> KnownFleet:
             _add(fleet.ips, ip, entry_id)
         for mac in own_macs_of(router):
             _add(fleet.macs, mac, entry_id)
+        for mac, ip in _seen_addresses(router):
+            fleet.macs_at.setdefault(ip, set()).add(mac)
         arp = getattr(router, "arp_table", None)
         if isinstance(arp, Mapping):
             for raw_mac, ip in arp.items():

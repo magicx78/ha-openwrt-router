@@ -67,6 +67,7 @@ from .issues import (
     async_clear_issue,
     async_sync_acl_base_rights_issue,
     ram_high_issue_id,
+    ssh_fallback_issue_id,
 )
 from .net_engine import (
     async_get_net_intelligence,
@@ -163,6 +164,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         async_register_usage_views(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The internet usage is off (%s)", type(err).__name__)
+    # Device records: names and notes the user entered; no router call.
+    try:
+        from .device_records import async_setup_device_records
+
+        await async_setup_device_records(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("The device records are off (%s)", type(err).__name__)
     return True
 
 
@@ -569,6 +577,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     entry.async_on_unload(
         partial(async_clear_issue, hass, ram_high_issue_id(entry.entry_id))
     )
+    entry.async_on_unload(
+        partial(async_clear_issue, hass, ssh_fallback_issue_id(entry.entry_id))
+    )
 
     # Internet log: when the internet was gone, from the test every poll does
     # anyway (no router call). Never fails setup.
@@ -899,19 +910,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
             entry.title,
             exc_info=True,
         )
-
-
-async def async_reload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> None:
-    """Reload a config entry (e.g. after options change or re-auth).
-
-    Delegates to HA instead of calling unload/setup directly, so the entry's
-    on_unload callbacks (outage tracker, channel plan, RAM issue) run too.
-
-    Args:
-        hass: Home Assistant instance.
-        entry: The config entry to reload.
-    """
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 # --- Security Center (release 1.46.0, part 1; plan 2026-11-17) ---

@@ -10,6 +10,9 @@ import { matchesClientStatus, type ClientStatusFilter } from '../utils/topologyF
 import { StatusDot } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { IconSearch, IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
+import { KnownDevices } from '../records/KnownDevices';
+import { useRecordApi } from '../records/RecordForm';
+import { recordText } from '../records/recordModel';
 import { TermList } from '../glossary/Glossary';
 
 interface Props {
@@ -43,6 +46,9 @@ export function ClientsView({ data, onSelectClient }: Props) {
   const [bandFilter, setBandFilter] = useState<BandFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
+  const [allKnown, setAllKnown] = useState(false);
+  const records = useRecordApi();
+
   // Build AP name lookup
   const apNames = useMemo<Map<string, string>>(() => {
     const m = new Map<string, string>();
@@ -67,7 +73,8 @@ export function ClientsView({ data, onSelectClient }: Props) {
           c.hostname.toLowerCase().includes(q) ||
           c.ip.includes(q) ||
           c.mac.toLowerCase().includes(q) ||
-          (c.manufacturer ?? '').toLowerCase().includes(q)
+          (c.manufacturer ?? '').toLowerCase().includes(q) ||
+          recordText(c.record).toLowerCase().includes(q)
         );
       }
       return true;
@@ -90,7 +97,7 @@ export function ClientsView({ data, onSelectClient }: Props) {
       {/* Header + search */}
       <div className="view-header">
         <span className="view-title">Clients</span>
-        <span className="view-count">{filtered.length} / {data.clients.length}</span>
+        {!allKnown && <span className="view-count">{filtered.length} / {data.clients.length}</span>}
       </div>
 
       {/* Search */}
@@ -104,6 +111,14 @@ export function ClientsView({ data, onSelectClient }: Props) {
         />
       </div>
 
+      {records && (
+        <div className="view-filters">
+          <button type="button" className={`filter-btn${allKnown ? '' : ' active'}`} aria-pressed={!allKnown} onClick={() => setAllKnown(false)}>Verbunden (WLAN)</button>
+          <button type="button" className={`filter-btn${allKnown ? ' active' : ''}`} aria-pressed={allKnown} onClick={() => setAllKnown(true)}>Alle bekannten Geräte</button>
+        </div>
+      )}
+
+      {allKnown ? <KnownDevices query={search} expert refreshKey={data.timestamp} /> : <>
       {/* Filters */}
       <div className="view-filters">
         {(['all', '2.4', '5', '6'] as BandFilter[])
@@ -146,6 +161,7 @@ export function ClientsView({ data, onSelectClient }: Props) {
           ))}
         </div>
       )}
+      </>}
     </div>
   );
 }

@@ -12,7 +12,7 @@ nichts am Router.
    `public` oder `hotspot`. Heißt es anders: „Mein Gäste-WLAN heißt anders“, auswählen und bestätigen.
 3. „QR-Code zeigen“ antippen. Der Gast scannt ihn mit der Kamera.
 4. Auf Wunsch „Auch andere Benutzer des Panels dürfen den QR-Code zeigen“ einschalten. Dafür muss das
-   Panel für alle Benutzer offen sein (Option „Topologie-Panel allen Benutzern anzeigen“).
+   Panel für alle Benutzer offen sein (Option „Panel für alle Benutzer öffnen“).
 
 Die Freigabe gilt für alle Router gemeinsam und lässt sich jederzeit zurücknehmen. Wer das Passwort
 schon gesehen hat, kennt es weiter; dann hilft nur ein neues Passwort am Router.
