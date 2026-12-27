@@ -4,6 +4,7 @@
  */
 
 import React, { useMemo } from 'react';
+import { meanSignal } from '../layout';
 import { TopologyData, AccessPoint, Client, NodeStatus } from '../types';
 import { StatusDot } from './StatusDot';
 import { SignalBar } from './SignalBar';
@@ -17,9 +18,7 @@ interface Props {
 }
 
 function avgSignal(clients: Client[]): number | null {
-  const signals = clients.map(c => c.signal).filter(s => s != null && s !== 0) as number[];
-  if (!signals.length) return null;
-  return Math.round(signals.reduce((a, b) => a + b, 0) / signals.length);
+  return meanSignal(clients);
 }
 
 function signalColor(dbm: number): string {

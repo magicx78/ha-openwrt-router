@@ -90,6 +90,7 @@ from .traffic_capacity import CapacityRow, LinkFacts, capacity_rows
 from .traffic_clients import (
     ClientTracker,
     ClientTrafficView,
+    HistoryClientWindows,
     StationFacts,
     registry_lookup,
     registry_routers,
@@ -102,6 +103,7 @@ from .traffic_collect import (
     OffloadState,
     PollState,
     Snapshot,
+    client_ref_of,
     detail_candidates,
     device_point,
     estimated_uptime,
@@ -511,6 +513,9 @@ class TrafficEngine:
         self.accounting = TrafficAccounting()
         self.clients = ClientTracker()
         self.series = TrafficHistory()
+        self.clients.windows = HistoryClientWindows(
+            lambda: self.history_source, lambda: self.wall()
+        )
         self.talkers = TalkerBoard(self.series)
         self.anomalies = AnomalyDetector(self.series, tz=_local_tz())
         self._last_anomaly_wall: float | None = None
@@ -587,6 +592,11 @@ class TrafficEngine:
     def module_key_available(self) -> bool:
         """True once the core handed out the module key."""
         return self._module_key is not None
+
+    def client_ref(self, mac: str) -> str | None:
+        """Pseudonym of ``mac``; None without the module key (never stored)."""
+        key = self._module_key
+        return None if key is None else client_ref_of(mac, key)
 
     @property
     def ready(self) -> bool:

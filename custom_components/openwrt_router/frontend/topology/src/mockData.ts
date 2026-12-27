@@ -5,7 +5,7 @@ import { adaptPortStat } from './api';
 const MOCK_PORT_DEVICES: Record<number, SwitchPortDevice[]> = {
   4: [{ name: 'nas', ip: '192.0.2.20' }],
   8: [{ name: 'drucker', ip: '192.0.2.30' }],
-  9: [{ name: null, ip: '192.0.2.40' }],
+  9: [{ name: null, ip: '192.0.2.40', vendor: 'AVM FRITZ!' }],
   10: [{ name: 'kamera-hof', ip: '192.0.2.50' }, { name: 'kamera-tor', ip: '192.0.2.51' }],
   11: [{ name: 'homeassistant', ip: '192.0.2.60' }],
   14: [{ name: 'shelly-keller', ip: '192.0.2.70' }],
@@ -43,7 +43,7 @@ export const MOCK_GATEWAY_PORT_STATS = [
     role: 'lan', connected_device: 'aPclient1',
     connected_devices: [
       AP1,
-      device('de:ad:be:ef:00:03', '10.10.10.40', null, 'fdb+arp', 'medium'),
+      device('de:ad:be:ef:00:03', '10.10.10.40', null, 'fdb+arp', 'medium', { vendor: 'Sonos' }),
       device('de:ad:be:ef:00:04', null, null, 'fdb', 'medium'),
     ],
     primary_device: AP1, device_count: 3, has_downstream_switch: true, mapping_confidence: 'high',

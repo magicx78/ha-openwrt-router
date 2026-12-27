@@ -106,6 +106,7 @@ from .core_models import (
     Severity,
     VerifiedActor,
 )
+from .oui import lookup_vendor
 from .security_baseline import BaselineBook
 from .security_logfmt import FMT_DNS_QUERY, FMT_DNS_REPLY, FMT_FW4, FORMAT_CONFIRMED
 from .security_logsrc import KIND_SOURCES, Deduper, Liveness, NullLogSource
@@ -3282,6 +3283,7 @@ class SecurityCenter:
             "first_seen": row.get("first_seen"),
             "last_seen": row.get("last_seen"),
             "private_mac": row.get("private_mac") is True,
+            "vendor": lookup_vendor(row["mac"]) if admin else None,
             "confirmed": row.get("confirmed_at") is not None,
             "observed": row.get("observed") is not False,
             "indicators": indicators,

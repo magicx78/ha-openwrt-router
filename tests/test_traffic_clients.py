@@ -319,10 +319,10 @@ async def test_client_view_values_and_reasons(disks: FakeDisks) -> None:
     assert view.wan_attribution.coverage is Coverage.UNAVAILABLE
     assert view.unavailable["wan_attribution"] == "needs_flow_source"
     assert set(view.windows) == set(CLIENT_WINDOWS)
-    for window in view.windows.values():
-        assert window["down_bytes"] is None and window["up_bytes"] is None
-        assert window["coverage"] == "unavailable"
-        assert window["reasons"] == [REASON_HISTORY_NOT_BUILT]
+    for window in view.windows.values():  # wired to the history since 1.62.0
+        assert (window["down_bytes"], window["up_bytes"]) == (7_200, 1_600)
+        assert window["coverage"] == "partial"
+        assert "station_counters_only" in window["reasons"]
     dumped = json.dumps([v.to_dict() for v in engine.client_views()])
     dumped += json.dumps(engine.summary())
     assert MAC_HW not in dumped.lower() and "192.0.2" not in dumped

@@ -7,6 +7,7 @@
 
 import type { AccessPoint, Client, Gateway, NodeStatus, PortStat, SwitchNode, TopologyData } from '../types';
 import { signalQuality } from '../layout';
+import { clientDisplayName } from '../utils/clientName';
 import { connectionOf, internetInfo, receptionOf, type Connection, type Tone } from '../simple/simpleModel';
 import { collectProblems } from '../useAlerts';
 
@@ -241,10 +242,11 @@ export function awayDevices(hass: HassRegistries | null, present: DeviceRow[]): 
     const mac = typeof st?.attributes?.mac === 'string' ? st.attributes.mac : '';
     if (st?.state !== 'not_home' || !mac || here.has(mac.toLowerCase())) continue;
     here.add(mac.toLowerCase());
+    const manufacturer = typeof st.attributes?.vendor === 'string' ? st.attributes.vendor : '';
     const changed = Date.parse(st.last_changed ?? '');
     rows.push({
-      id: `away:${mac}`, kind: 'away', name: String(st.attributes?.friendly_name ?? mac), hostname: '', ip: '', mac,
-      manufacturer: '', routerId: '', where: '', link: 'unknown', band: '', status: 'offline', stale: false,
+      id: `away:${mac}`, kind: 'away', name: clientDisplayName({ mac, hostname: String(st.attributes?.friendly_name ?? mac), manufacturer }), hostname: '', ip: '', mac,
+      manufacturer, routerId: '', where: '', link: 'unknown', band: '', status: 'offline', stale: false,
       lastChanged: Number.isFinite(changed) ? changed : undefined,
     });
   }

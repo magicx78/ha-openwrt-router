@@ -140,6 +140,9 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   interval_unknown: 'Unbekannt, wann die Aktion zuletzt lief: keine schreibende Aktion.',
   // ── blockers of a plan (heal_engine BLOCK_*) not in the policy table ──
   no_write_path: 'Diese Version hat keinen Schreibweg: nichts wird ausgeführt.',
+  auto_preflight: 'Automatisch gestartet: Prüfung vor der Reparatur.',
+  approved_by_standing_consent: 'Freigegeben durch die Dauerfreigabe eines Administrators.',
+  auto_not_safe: 'Automatik angehalten: Kurz vor der Reparatur war nicht mehr alles sicher.',
   mode_observe: 'Geltender Modus ist Beobachten: nur Empfehlung.',
   router_not_loaded: 'Der Router ist in Self-Healing nicht geladen.',
   insufficient_evidence_sources: 'Zu wenig unabhängige Belege für eine schreibende Aktion.',
@@ -484,6 +487,9 @@ export const REASON_TEXT: Readonly<Record<string, string>> = {
   guard_denied: 'Die Freigabe-Prüfung des Kerns hat abgelehnt.',
   guard_failed: 'Die Freigabe-Prüfung des Kerns schlug fehl.',
   mode_approval: 'Modus gesetzt: Freigabe.',
+  // docs section 19: the automatic
+  auto_heal_not_released: 'Automatisch reparieren ist in dieser Version noch gesperrt.',
+  consent_missing: 'Die Zustimmung zur Automatik fehlt.',
 };
 
 /** The 17 states of a record (heal_model.ActionState). */
