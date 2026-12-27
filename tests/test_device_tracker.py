@@ -762,7 +762,7 @@ class TestLastKnownName:
         now = time.monotonic()
         with patch(
             "custom_components.openwrt_router.device_tracker.time.monotonic",
-            side_effect=[now, now + ROAM_HOLD_S],
+            side_effect=[now, now + ROAM_HOLD_S + 1],
         ):
             assert tracker.is_connected is True  # held, may be roaming
             assert tracker.is_connected is False

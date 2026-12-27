@@ -12,22 +12,12 @@ from typing import Any
 import pytest
 from homeassistant import loader
 from homeassistant.auth import auth_manager_from_config
+from homeassistant.bootstrap import async_load_base_functionality
 from homeassistant.components.blueprint.models import Blueprint
 from homeassistant.config_entries import ConfigEntries
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import (
-    area_registry,
-    category_registry,
-    device_registry,
-    entity,
-    entity_registry,
-    floor_registry,
-    issue_registry,
-    label_registry,
-    restore_state,
-    template,
-)
+from homeassistant.helpers import frame
 from homeassistant.setup import async_setup_component
 from homeassistant.util import yaml as yaml_util
 
@@ -43,6 +33,12 @@ WAN = "binary_sensor.gateway_wan_connectivity"
 MAC = "02:00:00:00:0A:01"
 
 
+@pytest.fixture(autouse=True)
+def _no_core_left_behind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The core registers itself module-wide; other tests run without one."""
+    monkeypatch.setattr(frame._hass, "hass", frame._hass.hass)
+
+
 @asynccontextmanager
 async def _run(
     tmp_path: Path, name: str, **inputs: Any
@@ -55,19 +51,8 @@ async def _run(
     hass.config.skip_pip = True
     hass.config_entries = ConfigEntries(hass, {})
     loader.async_setup(hass)
-    entity.async_setup(hass)
-    template.async_setup(hass)
-    for registry in (
-        area_registry,
-        category_registry,
-        device_registry,
-        entity_registry,
-        floor_registry,
-        issue_registry,
-        label_registry,
-        restore_state,
-    ):
-        await registry.async_load(hass)
+    # Home Assistant's own step: registries, templates, triggers, conditions
+    await async_load_base_functionality(hass)
     hass.auth = await auth_manager_from_config(hass, [], [])
     sent: list[dict[str, Any]] = []
 
