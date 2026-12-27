@@ -65,6 +65,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Zwei Ansichten:** „Einfach“ zeigt auf einer Seite in Alltagssprache, ob Internet und Router laufen, was bei einem Problem zu tun ist und wo ein Gerät hängt (Suche nach Name, MAC- oder IP-Adresse). „Experte“ ist das volle Panel mit allen Werten und Werkzeugen. Gewechselt wird oben im Panel; Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Mehr dazu: [`docs/panel-views.md`](docs/panel-views.md).
 
+**Deutsch und Englisch:** Panel und Dashboard-Karten folgen der Sprache deines Home-Assistant-Profils, alle anderen Sprachen sehen Englisch. *The panel and the dashboard cards follow the language of your Home Assistant profile: German or English.* Mehr dazu: [`docs/panel-language.md`](docs/panel-language.md).
+
 **Fachbegriffe:** Gepunktet unterstrichene Wörter wie dBm, Kanal oder VLAN erklären sich beim Antippen in Alltagssprache, auf Deutsch oder Englisch ([`docs/panel-glossary.md`](docs/panel-glossary.md)).
 
 **Geräteakte:** Administratoren geben jedem Gerät einen eigenen Namen, eine Art, einen Besitzer und eine Notiz. Der Name erscheint im ganzen Panel und in den Karten. Gespeichert wird nur in Home Assistant. Mehr dazu: [`docs/device-records.md`](docs/device-records.md).

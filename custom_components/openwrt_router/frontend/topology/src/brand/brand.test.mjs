@@ -230,7 +230,7 @@ test('no request leaves Home Assistant: fonts come from the integration, no CDN'
   const viteConfig = read(join(here, '../../vite.config.ts'));
   assert.match(viteConfig, /'virtual:owl-tokens': async \(\) => tokensModuleSource\(await readFile\(join\(BRAND_DIR, 'tokens', 'owl-tokens\.css'\), 'utf8'\)\),/);
   assert.match(viteConfig, /'virtual:owl-font-faces': async \(\) => fontFacesModuleSource\(await readFile\(join\(BRAND_DIR, 'fonts', 'fonts\.css'\), 'utf8'\)\),/);
-  assert.match(viteConfig, /plugins: \[react\(\), owlBrandDev\(\), owlBrandModules\(\)\]/);
+  assert.match(viteConfig, /plugins: \[.*react\(\), owlBrandDev\(\), owlBrandModules\(\)\]/);
   // the dev route survives a malformed escape
   assert.match(viteConfig, /try \{\n\s*rel = decodeURIComponent\(/);
   for (const f of FONT_FILES) assert.ok(FONTS_CSS.includes(`url(./${f})`), f);

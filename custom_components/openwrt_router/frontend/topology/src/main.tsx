@@ -2,8 +2,9 @@
  * main.tsx — Entry point for both dev mode and HA panel (webcomponent).
  *
  * Dev mode:  if <div id="root"> exists, mounts TopologyView with MOCK_DATA.
- * HA mode:   defines <openwrt-topology-panel> custom element that receives
- *            the `hass` object, fetches live data, and renders TopologyView.
+ * HA mode:   defines the custom element <openwrt-topology-panel-de> (English
+ *            bundle: …-en) that receives the `hass` object from the loader
+ *            (loader/panelLoader.ts), fetches live data, and renders TopologyView.
  */
 
 import React from 'react';
@@ -348,9 +349,10 @@ class OpenWrtTopologyPanel extends HTMLElement {
   }
 }
 
-if (!customElements.get('openwrt-topology-panel')) {
-  customElements.define('openwrt-topology-panel', OpenWrtTopologyPanel);
-}
+// The English bundle says "…-en" here (i18n/en/_overrides.json). Home Assistant's
+// <openwrt-topology-panel> is loader/panelLoader.ts, which picks one of the two.
+const ELEMENT = 'openwrt-topology-panel-de';
+if (!customElements.get(ELEMENT)) customElements.define(ELEMENT, OpenWrtTopologyPanel);
 
 // ── Dev mode mount ────────────────────────────────────────────────────────
 
@@ -415,7 +417,8 @@ if (rootEl) {
   const devIntel = import.meta.env.DEV && devParams.has('diagnosemock') ? createIntelApi(() => null) : undefined;
   // DEV ONLY — an invented internet log.
   const devLog = import.meta.env.DEV ? (days: number) => import('./internetlog/ilMock').then(m => m.mockInternetLog(days)) : undefined;
-  // ?lang=en shows the explanations of technical terms in English.
+  // ?lang=en shows the explanations of technical terms in English; the other
+  // texts come in English from `npm run dev:en` (docs/panel-language.md).
   // ?nonadmin starts like a user without admin rights (view "Einfach").
   const devRoot = createRoot(devContainer);
   let devGuest: GuestApi | undefined;

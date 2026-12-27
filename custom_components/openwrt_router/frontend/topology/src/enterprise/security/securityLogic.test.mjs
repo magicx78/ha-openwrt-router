@@ -636,3 +636,21 @@ test('every detector and every evidence key of the backend has German words', as
     ['risk=high', 'Risiko: hoch'], ['signal=-60', 'Empfang in dBm: -60'], ['origin=upnp', 'Geöffnet durch: ein Gerät selbst (UPnP)'],
   ]) assert.equal(evidenceText(raw), text);
 });
+
+test('every sentence the backend stores is known to serverText (the English panel translates it there)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const known = read('../../utils/serverText.ts');
+  const source = read('../../../../../security_center.py');
+  const blocks = [...source.matchAll(/^(?:TEXT_\w+|HINT_\w+)(?:: [^=]+)? = (\(\n[\s\S]*?\n\)|".*")$/gm)].map(m => m[1]);
+  for (const name of ['TITLES', 'HINTS', 'NOTICE_TEXTS']) {
+    const body = source.split(`${name}: Mapping[str, str] = {`)[1].split('\n}')[0];
+    blocks.push(...[...body.matchAll(/: (\(\n[\s\S]*?\n {4}\)|".*"),/g)].map(m => m[1]));
+  }
+  const events = [...read('../../../../../coordinator.py').matchAll(/"message": (".*"),/g)].map(m => m[1]);
+  assert.equal(events.length, 6);
+  blocks.push(...events);
+  const sentences = blocks.map(b => [...b.matchAll(/"(.*?)"/g)].map(m => m[1]).join('')).flatMap(s => s.split('{areas}'));
+  assert.ok(sentences.length >= 40, `${sentences.length} sentences found`);
+  for (const s of sentences) assert.ok(known.includes(`'${s}': '${s}'`), s);
+});

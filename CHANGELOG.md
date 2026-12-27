@@ -6,6 +6,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Panel und Dashboard-Karten auf Englisch** ([docs/panel-language.md](docs/panel-language.md)): Beide folgen der
+  Sprache des Home-Assistant-Profils, mit Datum, Uhrzeit und Zahlen. Auf Deutsch bleibt alles wie bisher, jede
+  andere Sprache sieht Englisch. Das Panel wechselt sofort, die Karten nach dem Neuladen der Seite. Ein Test
+  verhindert, dass neue deutsche Texte ohne englische Fassung dazukommen.
 - **KI-Zugang mit Aktionen, ab Werk aus** ([docs/llm-connector.md](docs/llm-connector.md#aktionen)): Neue Option
   „KI-Assistenten dürfen auch Aktionen ausführen“. Über die eigene Adresse `/api/mcp/openwrt_router_control` kann ein
   KI-Programm dann Router neu abfragen, die Netzwerkdiagnose starten, Sicherungen anlegen, nach Paket-Updates fragen,
@@ -16,7 +20,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Changed
 
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-start2`, `_CARDS_VERSION` `20261227-cards-panel1`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-english-card1`, `_CARDS_VERSION` `20261227-cards15`.
 
 ### Fixed
 

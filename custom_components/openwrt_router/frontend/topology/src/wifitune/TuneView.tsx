@@ -215,7 +215,7 @@ export function TuneView({ api, initial = null }: { api: TuneApi; initial?: Tune
               <div className="wifi-kpi">
                 <span className="wifi-kpi__name">Überschneidungen heute</span>
                 <span className="wifi-kpi__value">{data.conflicts}</span>
-                <span className="wifi-kpi__sub">{plural(data.routers, 'Router', 'Router')}, {plural(data.radios, 'Funkmodul', 'Funkmodule')}</span>
+                <span className="wifi-kpi__sub">{data.routers === 1 ? '1 Router' : `${data.routers} Router`}, {plural(data.radios, 'Funkmodul', 'Funkmodule')}</span>
               </div>
               <div className="wifi-kpi">
                 <span className="wifi-kpi__name">Nach dem automatischen Lauf</span>

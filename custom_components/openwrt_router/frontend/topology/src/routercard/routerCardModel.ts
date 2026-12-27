@@ -69,7 +69,7 @@ function finite(v: number | null | undefined): number | null {
 export function portSpeedText(mbps: number | null | undefined): string {
   const v = finite(mbps);
   if (v == null || v <= 0) return DASH;
-  if (v >= 1000) return `${String(Math.round(v / 100) / 10).replace('.', ',')} Gbit/s`;
+  if (v >= 1000) return `${(v / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} Gbit/s`;
   return `${Math.round(v)} Mbit/s`;
 }
 

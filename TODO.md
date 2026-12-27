@@ -63,12 +63,14 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   nur mit Backup), das Update steht noch aus. Dabei Speicher, Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (51)
+### Braucht die echte Anlage (52)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
 - [ ] **Panel-Karte mit der Screenshot-App fotografieren:** Dashboard mit `custom:openwrt-panel-card` anlegen und jede
   Ansicht einmal aufnehmen. Im Test-Home-Assistant geprüft (2026-12-27). (LLM-Konnektor, Bilder)
+- [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
+  (Ansichten „Einfach“ und „Experte“)
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
@@ -304,7 +306,7 @@ Nächste Kandidaten für die Umsetzung.
 - [ ] **7. Übersicht offener Türen:** UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### In einem eigenen Thread oder Pull-Request (13)
+### In einem eigenen Thread oder Pull-Request (10)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
@@ -316,9 +318,6 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 - [ ] **802.11r/k/v der Router lesen** und flottenweit vergleichen (heute nur usteer). Braucht eine
   neue lesende Abfrage in `api.py`. (WLAN-Abstimmung)
 - [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet. (WLAN-Abstimmung)
-- [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch). (Dashboard-Karten)
-- [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
-  (Ansichten „Einfach“ und „Experte“)
 - [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
   (Hinweis auf neue OpenWrt-Versionen)
 - [ ] **Option „zweiter Admin muss Export freigeben“.** Heute darf der Anfordernde seinen
@@ -329,9 +328,6 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
       Route `settings`. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Jitter-Baseline speisen:** der Baustein existiert, die Laufzeit nutzt ihn nicht.
   (Network Diagnostics / Netzwerkdiagnose)
-- [ ] **Event-i18n** — Texte der Ereignisliste im Panel sind im Coordinator fest deutsch („WAN
-      verbunden/getrennt“, „CPU-Last erhöht“, …). Die SSH-Fallback-Meldung ist seit der
-      Reparatur übersetzt. (HA-Modernisierung (Folgearbeiten aus dem Kompatibilitäts-Review 2026-07))
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -651,6 +647,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
 
+- [x] **Panel und Dashboard-Karten auf Englisch** (docs/panel-language.md): Sprache aus dem Profil, beide Ansichten,
+  auch die Ereignisliste eines Routers und die Sätze des Security Center. Geprüft im Browser mit erfundenen Daten
+  und in einem Test-Home-Assistant mit simuliertem Router, Rechner und Handy (2026-12-27).
 - [x] **Umschalter und einfache Ansicht** im Panel gebaut.
 - [x] **Am echten Panel geprüft (1.60.0 und 1.61.0, 2026-12-27):** Administrator startet mit „Experte“,
   gleiche Problem-, Router- und Gerätezahl in beiden Ansichten, MAC-Suche in anderer Schreibweise. Mit

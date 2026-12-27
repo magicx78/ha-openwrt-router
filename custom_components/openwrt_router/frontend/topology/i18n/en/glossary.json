@@ -1,0 +1,16 @@
+{
+  "Signal Ø": null,
+  "Roaming rein": "Roaming in",
+  "WLANs der Nachbarn": "Neighbouring Wi-Fi networks",
+  "Trunk": null,
+  "Portfreigaben": "Port openings",
+  "Uplink-Port": "Uplink port",
+  "Gegenstelle": "Peer",
+  "Letzter Handshake": "Last handshake",
+  "Endpunkt": "Endpoint",
+  "Erlaubte Netze": "Allowed networks",
+  "Keepalive": null,
+  "Datenrate Ø RX": "Data rate avg RX",
+  "DHCP-Fehler": "DHCP errors",
+  "DNS-Antwortzeit": "DNS response time"
+}

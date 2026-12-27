@@ -16,6 +16,7 @@
  */
 
 import { routerName } from '../../utils/routerNames.ts';
+import { serverText } from '../../utils/serverText.ts';
 import type {
   Coverage,
   Detection,
@@ -484,8 +485,8 @@ export function parseIncident(v: unknown): Incident | null {
     evidence: strList(o.evidence),
     linkedIncidentIds: strList(o.linked_incident_ids),
     driftRefs: strList(o.drift_refs),
-    title: str(o.title),
-    hint: str(o.hint),
+    title: serverText(str(o.title)),
+    hint: serverText(str(o.hint)),
     resolvedAt: num(o.resolved_at),
     fromLogs: o.from_logs === true,
   };
@@ -505,7 +506,7 @@ function parseTimelineEntry(o: Obj): TimelineEntry {
     type: str(o.type),
     driftId: str(o.drift_id),
     linked: strList(o.linked),
-    text: str(o.text),
+    text: serverText(str(o.text)),
   };
 }
 
@@ -1085,6 +1086,6 @@ export function evidenceText(raw: string): string {
   if (!m || !label) return raw;
   const value = m[2];
   if (m[1] === 'window_s' && /^\d+(\.\d+)?$/.test(value)) return `${label}: ${Math.round(Number(value) / 60)} min`;
-  if (m[1] === 'z' && /^-?\d+(\.\d+)?$/.test(value)) return `${label}: ${value.replace('.', ',')}-fache Streuung`;
+  if (m[1] === 'z' && /^-?\d+(\.\d+)?$/.test(value)) return `${label}: ${value.replace('.', (0.5).toLocaleString('de-DE').charAt(1))}-fache Streuung`;
   return `${label}: ${Object.prototype.hasOwnProperty.call(EVIDENCE_VALUE, value) ? EVIDENCE_VALUE[value] : value}`;
 }
