@@ -14,7 +14,7 @@ import shlex
 import ssl
 import struct
 import time
-from collections.abc import AsyncIterator, Callable, Iterable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
@@ -96,7 +96,9 @@ from .const import (
     RADIO_KEY_SSID,
     RADIO_KEY_TXPOWER,
     RADIO_KEY_UCI_SECTION,
+    RC_LIST_DOWN_REFRESH_INTERVAL,
     RC_LIST_REFRESH_INTERVAL,
+    RC_LIST_WATCHED_SERVICES,
     SESSION_LIFETIME_SECONDS,
     SESSION_LOGIN_TIMEOUT_SECONDS,
     SESSION_REFRESH_MARGIN_SECONDS,
@@ -1628,6 +1630,9 @@ class OpenWrtAPI:
         # fetched or rc/list unavailable.
         self._rc_enabled: dict[str, bool] | None = None
         self._rc_enabled_fetched_at: float | None = None
+        # when the flags were last really read (a failed read keeps them)
+        self._rc_enabled_read_at: float | None = None
+        self._rc_watched_down: frozenset[str] = frozenset()
 
         # Cached ifname→ssid map from luci-rpc/getWirelessDevices (populated once when
         # hostapd.*/get_status is also ACL-blocked; None = not yet fetched).
@@ -5862,7 +5867,6 @@ class OpenWrtAPI:
             self.service_instances = None
             return await self._get_services_rc_list(names)
 
-        enabled = await self._get_rc_enabled()
         running: dict[str, bool] = {}
         instances_seen: dict[str, dict[str, dict[str, Any]]] = {}
         for svc_name, info in result.items():
@@ -5885,6 +5889,8 @@ class OpenWrtAPI:
                 if isinstance(inst, dict)
             }
         self.service_instances = instances_seen
+        enabled = await self._get_rc_enabled()
+        enabled = await self._recheck_rc_enabled_when_down(enabled, running)
 
         # Union: init scripts without a procd instance (e.g. firewall) are only
         # known from rc/list; they are "not running", exactly as rc/list said.
@@ -5903,10 +5909,49 @@ class OpenWrtAPI:
             services = [s for s in services if s["name"] in names]
         return services
 
-    async def _get_rc_enabled(self) -> dict[str, bool] | None:
+    async def _recheck_rc_enabled_when_down(
+        self, enabled: dict[str, bool] | None, running: Mapping[str, bool]
+    ) -> dict[str, bool] | None:
+        """Fresh "enabled" flags while a watched service is down.
+
+        A service switched off over SSH or LuCI must not count as "enabled,
+        but not running" for hours. Reads again when the service goes down and
+        every ``RC_LIST_DOWN_REFRESH_INTERVAL`` seconds after that; without a
+        fresh answer its flag is unknown. No extra call while all is well.
+        """
+        down = frozenset(
+            name
+            for name in RC_LIST_WATCHED_SERVICES
+            if (enabled or {}).get(name) is True and not running.get(name, False)
+        )
+        started = time.monotonic()
+        newly_down = bool(down - self._rc_watched_down)
+        self._rc_watched_down = down
+        if not down or enabled is None:
+            return enabled
+        just_read = (
+            self._rc_enabled_fetched_at is not None
+            and started - self._rc_enabled_fetched_at < 1.0
+        )
+        if not just_read:
+            enabled = await self._get_rc_enabled(
+                0.0 if newly_down else RC_LIST_DOWN_REFRESH_INTERVAL
+            )
+        read_at = self._rc_enabled_read_at
+        if (
+            read_at is None
+            or self._rc_enabled_fetched_at is None
+            or read_at < self._rc_enabled_fetched_at
+        ):  # the last attempt failed: the old flag proves nothing
+            return {k: v for k, v in (enabled or {}).items() if k not in down}
+        return enabled
+
+    async def _get_rc_enabled(
+        self, max_age: float = RC_LIST_REFRESH_INTERVAL
+    ) -> dict[str, bool] | None:
         """Return init.d script name -> enabled from rpcd rc/list, cached.
 
-        Called at most every ``RC_LIST_REFRESH_INTERVAL`` seconds, because
+        Called at most every ``max_age`` seconds (normally six hours), because
         each rc/list call leaks memory in rpcd before 2026-05-31 (see
         :meth:`get_services`). ``skip_running_check`` saves the per-script
         fork; older rpcd ignores the unknown argument. A failed fetch keeps
@@ -5915,7 +5960,7 @@ class OpenWrtAPI:
         now = time.monotonic()
         if (
             self._rc_enabled_fetched_at is not None
-            and now - self._rc_enabled_fetched_at < RC_LIST_REFRESH_INTERVAL
+            and now - self._rc_enabled_fetched_at < max_age
         ):
             return self._rc_enabled
 
@@ -5934,6 +5979,7 @@ class OpenWrtAPI:
                     for svc_name, info in result.items()
                     if isinstance(info, dict)
                 }
+                self._rc_enabled_read_at = now
         self._rc_enabled_fetched_at = now
         return self._rc_enabled
 

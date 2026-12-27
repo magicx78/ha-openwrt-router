@@ -4448,13 +4448,15 @@ Router-Aufruf brauchen dürfen):
 - Die DHCP-Konfiguration eines APs ohne Pool liest der Poll etwa einmal pro Stunde
   (`DHCP_CONFIG_RETRY_CYCLES` = 60 Polls). Ein Pool, der in dieser Stunde am AP eingeschaltet
   wurde, ist noch nicht bekannt. Scheitert ein späteres Lesen, ist die DNS-Abhängigkeit bis zum
-  nächsten erfolgreichen Lesen unbekannt und sperrt (bei einem allgemeinen Fehler behält die
-  Pool-Zählung wie bisher den letzten Stand; ist das Lesen nicht mehr erlaubt, ist auch sie
-  unbekannt).
-- `enabled` eines Dienstes stammt aus `rc list`, das höchstens alle 6 h neu gelesen wird
-  (`RC_LIST_REFRESH_INTERVAL`; Schalten über HA leert den Zwischenspeicher). Wird dnsmasq per
-  SSH oder LuCI mit `disable` abgeschaltet und stürzt danach ab, kann es bis zu 6 h als
-  „eingeschaltet“ gelten. Freigeben muss in jedem Fall ein Mensch.
+  nächsten erfolgreichen Lesen unbekannt und sperrt. Die Pool-Zählung behält bei einem
+  allgemeinen Fehler den letzten Stand, bis zwei Lesungen hintereinander ausgefallen sind; danach
+  ist sie unbekannt, ebenso wenn das Lesen nicht mehr erlaubt ist.
+- `enabled` eines Dienstes stammt aus `rc list`, das normal höchstens alle 6 h gelesen wird
+  (`RC_LIST_REFRESH_INTERVAL`; Schalten über HA leert den Zwischenspeicher). Ausnahme: Steht dnsmasq,
+  obwohl es als eingeschaltet bekannt ist, liest der Poll sofort neu und danach alle 30 Minuten
+  (`RC_LIST_DOWN_REFRESH_INTERVAL`). Gelingt das nicht, ist `enabled` unbekannt und es gibt keine
+  procd-Ursache. Wird dnsmasq per SSH abgeschaltet, während es schon steht, gilt es noch bis zu
+  30 Minuten als „eingeschaltet“. Freigeben muss in jedem Fall ein Mensch.
 
 Die procd-Ursache gilt nur mit dem eigenen `MemoryFactsProvider` der Engine, nie mit einem von
 außen gegebenen Faktenlieferanten. Steht wegen einer gespeicherten, ungeprüften Änderung

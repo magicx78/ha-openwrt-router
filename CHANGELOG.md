@@ -32,6 +32,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Diagnose:** Ein eigener Router am Mesh erscheint nicht mehr als „WLAN-Client ohne IP-Adresse“.
 - **Topologie:** Zwei Router, die nur per Mesh verbunden sind und sich gegenseitig sehen, hängen wieder beide am Baum.
   Vorher hatte einer von ihnen keinen Weg zum Gateway.
+- **Selbstheilung (weiter nur beobachtend):** Ein per SSH abgeschaltetes dnsmasq galt bis zu sechs Stunden als
+  „eingeschaltet, läuft aber nicht“. Steht der Dienst, liest die Integration jetzt sofort neu nach.
 - **Topologie:** Lange Zeilen am Kabel brechen um, „Vertrauen“ steht auf Deutsch.
 
 ## [1.65.0] - 2026-12-27

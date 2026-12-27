@@ -622,6 +622,11 @@ BRIDGE_PORT_MAP_REFRESH_INTERVAL = 600.0
 # per call. Service running state comes from procd ``service/list`` instead;
 # rc/list only supplies the "enabled" flags, refreshed this rarely (seconds).
 RC_LIST_REFRESH_INTERVAL = 6 * 3600.0
+# Exception: Self-Healing takes "enabled, not running" of these services as
+# the cause of a fault, so a flag up to six hours old is not enough. While one
+# is down, rc/list is read when it goes down and then this often (seconds).
+RC_LIST_WATCHED_SERVICES = frozenset({"dnsmasq"})
+RC_LIST_DOWN_REFRESH_INTERVAL = 1800.0
 
 # Coordinator data keys
 KEY_LLDP_NEIGHBORS = "lldp_neighbors"

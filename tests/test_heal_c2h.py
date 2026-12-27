@@ -842,6 +842,12 @@ async def test_c2i_the_dns_dependency_does_not_outlive_a_failed_read(
     await coordinator._fetch_dhcp_config()
     assert coordinator._dhcp_dns_dependency is None
     assert coordinator._dhcp_config_known is True  # pools kept
+    # kept, but not for ever: two missed reads in a row and the count is unknown
+    assert coordinator.active_dhcp_pool_count is not None
+    polls = coordinator._board_poll_count
+    coordinator._board_poll_count = polls + 2 * const.DHCP_CONFIG_RETRY_CYCLES + 1
+    assert coordinator.active_dhcp_pool_count is None
+    coordinator._board_poll_count = polls
     coordinator.api.get_dhcp_config = AsyncMock(return_value=good)
     await coordinator._fetch_dhcp_config()
     coordinator.api.get_dhcp_config = AsyncMock(

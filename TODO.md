@@ -213,7 +213,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (19)
+### Machbar ohne echte Hardware (18)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -231,11 +231,6 @@ Nächste Kandidaten für die Umsetzung.
       30 Minuten nicht erreichbaren Router liest die Herleitung schon seine letzten Daten im
       Speicher (Review P1-2); nach einem HA-Neustart oder für deaktivierte Einträge fehlen sie.
   (Self-Healing: abgeschaltete oder stumme Router-Einträge)
-- [ ] `enabled` für die procd-Ursache nur aus frischem `rc list` (heute bis 6 h alt,
-      Review P2-1) und Alter der DHCP-Konfiguration begrenzen (bis ~1 h, P2-2) – ohne neue
-      Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar. (Nach einem
-      Lesefehler ist die DNS-Abhängigkeit seit Review 4 unbekannt; die Pool-Zählung behält
-      weiter den alten Stand.) (Self-Healing C2-I)
 - [ ] **Mock und echtes Datenformat abgleichen:** Der Mock hatte nur wan/lan1–3 (keine WLAN-,
   Tunnel- und Conduit-Einträge) und Ports nicht im Backend-Format `port_stats`, der Adapter
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
@@ -1021,6 +1016,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Self-Healing (Phase 7, Entwicklerdoku `docs/self-healing.md`, ausgeliefert nur Observe)
 
+- [x] **Alter von `enabled` und der DHCP-Konfiguration begrenzt** (C2-I, P2-1 und P2-2): Steht dnsmasq, wird
+  `rc list` sofort und dann alle 30 Minuten gelesen (sonst weiter alle 6 h); die Pool-Zählung ist nach
+  zwei ausgefallenen Lesungen unbekannt. Nur mit simulierten Routern geprüft.
 - [x] **An der echten Instanz geprüft** (Teil A, A2 bis A4, A6, A7): Entitäten je Router und
       Flotte da, Flotten-Modus „observe“, Tab rendert, keine doppelten oder `unavailable`
       Registry-Einträge, keine neuen WLAN-Schalter.
