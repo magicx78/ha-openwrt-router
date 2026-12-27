@@ -847,6 +847,12 @@ class NetIntelligence:
         findings = self._infra_findings(entry_id, snapshot, now)
         stored += self._store_findings(entry_id, findings, now, evidence)
         dhcp = self._dhcp_context()
+        if dhcp is not None:
+            # A router of the fleet that hangs on this one by mesh is in the
+            # client list, but no lease or ARP entry shows its Wi-Fi MAC: it
+            # counts as a device with an address of its own, not as one without.
+            own = {i.upper() for ids in self._identity.values() for i in ids}
+            dhcp = (dhcp[0], dhcp[1] | own, dhcp[2])
         wifi = wifi_snapshot(
             data,
             context,

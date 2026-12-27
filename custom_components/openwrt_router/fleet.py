@@ -722,6 +722,39 @@ def dhcp_context(
 
 
 @callback
+def fleet_client_names(
+    hass: HomeAssistant,
+) -> dict[str, tuple[str | None, str | None]]:
+    """Upper-case MAC -> (host name, IP) over all loaded routers.
+
+    Only the router that serves DHCP knows both: a client at an access point
+    has neither in that access point's own client list. Leases come first, an
+    ARP table only adds an address.
+    """
+    found: dict[str, tuple[str | None, str | None]] = {}
+    tables: list[Mapping[str, Any]] = []
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+        data = getattr(coordinator, "data", None)
+        leases = getattr(data, "dhcp_leases", None)
+        for mac, lease in (leases if isinstance(leases, dict) else {}).items():
+            if isinstance(lease, dict):
+                host, ip = found.get(str(mac).upper(), (None, None))
+                found[str(mac).upper()] = (
+                    host or lease.get("hostname") or None,
+                    ip or lease.get("ip") or None,
+                )
+        arp = getattr(data, "arp_table", None)
+        if isinstance(arp, dict):
+            tables.append(arp)
+    for table in tables:
+        for mac, address in table.items():
+            host, ip = found.get(str(mac).upper(), (None, None))
+            found[str(mac).upper()] = (host, ip or address or None)
+    return found
+
+
+@callback
 def usteer_node_info(hass: HomeAssistant) -> dict[str, tuple[str | None, str | None]]:
     """Map usteer remote node names (``<host>#hostapd.<ifname>``) to (band, ssid).
 

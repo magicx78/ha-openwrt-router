@@ -669,6 +669,23 @@ async def test_restart_mid_backup_reruns_same_day(disks, tmp_path):
     await stop(env)
 
 
+async def test_restart_after_an_unchanged_run_reads_nothing_again(disks, tmp_path):
+    """The run found the bytes of a version made by hand: no second run."""
+    env = await cm_env(disks, tmp_path)
+    await env.runtime.async_backup_now(env.rid, actor=ADMIN)
+    env.clock.advance(days=1)
+    await env.tick()
+    assert len(_collected(env)) == 2  # by hand, then the daily run
+    assert [r.reason for r in await _records(env)] == [BackupReason.MANUAL]
+    env = await restart(env)
+    await env.tick()
+    assert len(_collected(env)) == 2
+    env.clock.advance(days=1)
+    await env.tick()
+    assert len(_collected(env)) == 3  # the next day runs as planned
+    await stop(env)
+
+
 async def test_unload_cancels_timers_and_tasks(disks, tmp_path):
     env = await cm_env(disks, tmp_path)
     runtime = env.runtime

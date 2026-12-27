@@ -137,6 +137,10 @@ BUNDLE_VERSIONS = {
     "2417aa5062fad97ff11ed94dae3f72809e48176ca8ed3252640a84e19288e893": "20261227-layout1",
     # router updates: the first real run, one router, with a backup
     "b6ee4721d88125578700ce395b9f4835e1ff55ce68c6125fd7cbc3083beba9a7": "20261227-fwtrial1",
+    # long rows of a cable tooltip wrap
+    "b0e9eaa7e7a2921a748b061ec13be8512180406b649a0f42ce1d5c2c33459b25": "20261227-names1",
+    # 1.66.0: both together
+    "0178b8ac00907f378200192e1025f1e8e97bbc02bfe95b1a44debc5ca2a41153": "20261227-bundle166-1",
 }
 
 CDN_HOSTS = (
