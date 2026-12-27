@@ -21,6 +21,7 @@ import argparse
 import fcntl
 import gzip
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -33,15 +34,15 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from pyroute2 import NetNS, netns
 
 OPENWRT_VERSION = "25.12.7"
-PLUGIN = (
+FILES_MODULE = (
     Path(__file__).resolve().parent.parent
-    / "custom_components/openwrt_router/router_files/ha_openwrt_pause"
+    / "custom_components/openwrt_router/pause_files.py"
 )
-INSTALLED = "/usr/libexec/rpcd/ha_openwrt_pause"
 KID, OTHER, SERVER = "02:00:00:00:00:01", "02:00:00:00:00:02", "02:00:00:00:00:99"
 NAMESPACES = ("pausetest-kid", "pausetest-other", "pausetest-net")
 KID_NS, OTHER_NS, NET_NS = NAMESPACES
@@ -78,6 +79,15 @@ try:
 except OSError: sys.exit(0)
 sys.exit(1)
 """
+
+
+def _pause_files() -> Any:
+    """pause_files.py alone: the package itself needs Home Assistant."""
+    spec = importlib.util.spec_from_file_location("pause_files", FILES_MODULE)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 class VmError(RuntimeError):
@@ -196,10 +206,12 @@ class Vm:
             self._serial.sendall(b"\n")
             try:
                 self._until(b"root@", 2)
+                # While the machine boots, the console loses characters and
+                # kernel messages run into the answers: ready is a clean answer.
+                if self.sh("dmesg -n 1; echo ready", 5) == "ready":
+                    return
             except VmError:
                 continue
-            self.sh("dmesg -n 1")
-            return
         raise VmError("no shell on the serial console")
 
     def sh(self, command: str, timeout: float = 60) -> str:
@@ -211,6 +223,8 @@ class Vm:
             f"echo '@@'{start[2:]}; {command}; echo '@@'{end[2:]}\n".encode()
         )
         out = self._until(end.encode(), timeout).decode(errors="replace")
+        if start not in out:
+            raise VmError(f"garbled answer to {command!r}: {out[-200:]!r}")
         return out[out.rindex(start) + len(start) :].replace("\r", "").strip()
 
     def python(self, name: str, code: str, *args: str) -> subprocess.Popen:
@@ -244,9 +258,14 @@ class Vm:
         self.python(OTHER_NS, ECHO_SERVER)
         self.python(NET_NS, ECHO_SERVER)
         time.sleep(1)
-        self.sh("mkdir -p /usr/libexec/rpcd")
-        self.put(PLUGIN.read_bytes(), INSTALLED)
-        self.sh(f"chmod 755 {INSTALLED}; service rpcd restart; sleep 2")
+        self.files = _pause_files()
+
+    def over_ssh(self, command: str) -> str:
+        """Run a command through the router's SSH server, as Home Assistant does."""
+        self.put(command.encode(), "/tmp/command")
+        return self.sh(
+            'dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" 2>/dev/null; sleep 2'
+        )
 
     def call(self, method: str, **args: object) -> dict:
         text = self.sh(f"ubus call ha_openwrt_pause {method} '{json.dumps(args)}'")
@@ -287,7 +306,11 @@ class Checks:
         self.expect(name, client.wait(20), 0)
 
     def run(self) -> None:
-        vm = self.vm
+        vm, files = self.vm, self.vm.files
+        out = vm.over_ssh(files.install_command(files.load_router_files()))
+        self.expect("install over SSH", out.split("\n")[0].strip(), "HA_PAUSE ok")
+        client = vm.over_ssh("C=${SSH_CLIENT:-$SSH_CONNECTION}; echo ${C%% *}")
+        self.expect("SSH names the address of the client", client, "192.0.2.1")
         self.network("before: everything works", True)
         self.running_connection_is_cut("pause cuts a running connection")
         self.network("paused: no internet, LAN works", False)
@@ -336,6 +359,13 @@ class Checks:
         vm.sh("sleep 15")
         self.expect("a reboot ends the pause", vm.call("status")["paused"], [])
         self.network("after the reboot: internet is back", True)
+
+        vm.call("pause", mac=KID, seconds=1800)
+        out = vm.over_ssh(files.remove_command())
+        self.expect("remove over SSH", out, "HA_PAUSE ok")
+        left = f"ls {files.PLUGIN_PATH} {files.ACL_PATH} 2>/dev/null; nft list tables"
+        self.expect("nothing is left", "pause" in vm.sh(left), False)
+        self.network("removed: internet is back", True)
 
 
 def _download() -> Path:

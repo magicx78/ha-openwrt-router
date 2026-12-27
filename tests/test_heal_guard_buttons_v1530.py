@@ -809,6 +809,8 @@ def test_targets_are_a_closed_set() -> None:
         "wifi.enable",
         "wifi.disable",
         "router.reboot",
+        "internet.pause",
+        "internet.resume",
     }
     assert set(hg.LOCK_SOURCES) == set(hg.ManualAction)
 
