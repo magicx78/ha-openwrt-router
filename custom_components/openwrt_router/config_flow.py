@@ -243,6 +243,11 @@ _OPTION_SECTIONS: Final[dict[str, tuple[str, ...]]] = {
 _OPTIONS_GUIDE_URL: Final = (
     "https://github.com/magicx78/ha-openwrt-router/blob/main/docs/router-options.md"
 )
+# The texts for connecting an AI stand in the README, German and English.
+_LLM_PROMPT_URL: Final = (
+    "https://github.com/magicx78/ha-openwrt-router/blob/main/README.md"
+    "#-mit-ki-hilfe-installieren"
+)
 
 
 def _options_in_sections(schema: vol.Schema) -> vol.Schema:
@@ -561,7 +566,10 @@ class OpenWrtOptionsFlow(OptionsFlow):
             step_id="init",
             data_schema=_options_in_sections(schema),
             errors=errors or {},
-            description_placeholders={"guide_url": _OPTIONS_GUIDE_URL},
+            description_placeholders={
+                "guide_url": _OPTIONS_GUIDE_URL,
+                "prompturl": _LLM_PROMPT_URL,
+            },
         )
 
     async def async_step_follow_master(

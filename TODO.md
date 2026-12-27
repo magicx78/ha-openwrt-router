@@ -245,18 +245,14 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (31)
+### Machbar ohne echte Hardware (25)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Prompt zum Verbinden im Panel** anbieten, wo der LLM-Konnektor eingeschaltet wird.
-  (Installation mit KI-Hilfe)
 - [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
   Zuordnung `(entry_id, phy, band) -> Kanäle`; noch nicht verdrahtet ist die `freqlist` aus
   der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
   (1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag))
-- [ ] **Ein durchgehender Test** vom echten Router-Modell bis zum automatischen Neustart; bisher zwei
-  getrennte Aufbauten. (Self-Healing-Automatik)
 - [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
       Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
       `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
@@ -292,9 +288,6 @@ Nächste Kandidaten für die Umsetzung.
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
   umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
   prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] **Router-Karte: Verkehr je Port als Rate aus dem Backend** (heute blinkt die
-  Aktivitäts-LED nur nach Byte-Zählern zwischen zwei Abfragen).
-  (1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C))
 - [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
   (1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C))
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
@@ -329,9 +322,6 @@ Nächste Kandidaten für die Umsetzung.
       Client und die Radio-Kennung gibt es seit 1.49.1. (Traffic Analytics)
 - [ ] **W7** Netzwerkdiagnose: Latenz/Verlust je Router für die Korrelation. (Traffic Analytics)
 - [ ] **W8** `client_engine`: kabelgebundene Clients (heute nur WLAN). (Traffic Analytics)
-- [ ] **„Experte“ bei verstummter nächster Station:** nennt „Mögliche Firewall-Einschränkung“, auch
-      wenn die Station vorher geantwortet hat; dazu Router-Namen statt Kürzeln zeigen.
-  (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **B7a: v1.36-Reconnect-Zählung ablösen** (`AssociationTracker` →
       Zählung aus der Client-Stabilität, 300 s → Log-Ereignisse), eigener
       späterer PR. Entschieden (2026-11-17): bis dahin bleiben beide Zählungen;
@@ -352,10 +342,6 @@ Nächste Kandidaten für die Umsetzung.
       „Alarme“ danach zusammenführen. (Network Intelligence)
 - [ ] Per-Client Traffic Chart — RX/TX-Verlauf pro WLAN-Client
   (Topology Frontend (Wunschliste, unverändert offen))
-- [ ] Bridge-FDB-Visualisierung im PortStrip (welcher Port sieht welche MACs)
-  (Topology Frontend (Wunschliste, unverändert offen))
-- [ ] **„Kenne ich“ außerhalb des Security Centers** anbieten (bestätigen im Geräteformular).
-  (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **7. Übersicht offener Türen:** UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
@@ -655,6 +641,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] **Prompts** für Installation und LLM-Konnektor, Deutsch und Englisch (`tests/test_readme_prompts.py`
   vergleicht die genannten Knöpfe mit den Übersetzungen).
+- [x] **Prompt zum Verbinden** steht als Link direkt am Schalter in den Router-Optionen (den Schalter gibt es nur
+  dort, nicht im Panel).
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
@@ -825,6 +813,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   simulierten Routern und im Browser geprüft, beide Riegel zu.
 - [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt
   „Automatik“ in „Experte“, beide neuen Stufen gesperrt, alle Router auf „Nur zuschauen“.
+- [x] **Ein durchgehender Test** vom Router-Modell über die Polls bis zum automatischen Neustart und zur
+  Nachprüfung (`tests/test_heal_auto_live.py`), dazu: hilft der Neustart nicht, folgt kein zweiter; im
+  ausgelieferten Zustand wird nichts geschrieben.
 
 ### Offen aus der Self-Healing-Abnahme vom 2026-12-22 (ap5)
 
@@ -1006,6 +997,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **Self-Healing-Tab: Texte für die Check- und Grund-Codes aus `heal_preflight.py`** mit C2-G
   (#138, 1.59.3).
 - [x] **CI-Job `frontend` ist Release-Gate** (`release.yaml`).
+- [x] **Router-Karte: Verkehr je Port als Rate aus dem Backend** (`port_stats[].rx_rate`/`tx_rate`); die LED
+  blinkt ab dem ersten Blick, die Port-Details nennen die Werte. Nicht an echten Routern angesehen.
 
 ### Offen aus 1.58.2 (WLAN-Schalter #120, Panel #121)
 
@@ -1166,6 +1159,8 @@ Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
       „Gateway erreichbar“ unbekannt (`not_measured`).
 - [x] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`)** bleibt: Sie ist seit 1.61.0 die Quelle
       des Internet-Protokolls.
+- [x] **„Experte“ bei verstummter nächster Station** sagt „antwortet nicht mehr“ statt „Mögliche
+  Firewall-Einschränkung“; Router-Namen statt Kürzeln stehen dort seit 1.64.0.
 
 ### Client-Stabilität (Plan `docs/plans/2026-11-16-client-stability.md`, 1.42.0)
 
@@ -1266,6 +1261,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       `ClientConnectionUptimeSensor` (`client_entities.py`)
 - [x] Link-Quality-Metriken (Signal/Noise pro Radio) — `OpenWrtRadioSensor` (`sensor.py`)
 - Parental Control: siehe „Internet-Pause je Gerät“ im nächsten Abschnitt.
+- [x] Welcher Port sieht welche MACs: steht seit 1.21 in den Port-Details („Verbundene Geräte“, aus der Bridge-FDB).
 
 ### Ideen aus dem Vergleich mit ähnlicher Software (2026-12-27)
 
@@ -1289,6 +1285,7 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   mit simulierten Routern und Beispieldaten im Browser geprüft.
 - [x] **Liste aller bekannten Geräte am echten Panel angesehen** (1.63.0, 2026-12-27): 88 Geräte am WLAN, am
   Kabel und ausgeschaltet; nichts geändert.
+- [x] **„Ich kenne dieses Gerät“** im Geräteformular, solange das Security Center an ist.
 - [x] **Geräteakte: Kabel-Erkennung** nutzt die gemeinsame Regel `wired_presence.py` und nennt den Router.
 - [x] **5. Gerät aufwecken** (docs/device-records.md): Knopf in der Liste aller bekannten Geräte, gesendet
   von Home Assistant, mit simulierten Routern geprüft. Der Knopf erscheint an der echten Anlage (1.64.0,

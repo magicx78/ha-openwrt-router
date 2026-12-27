@@ -355,3 +355,27 @@ class TestWanConnectedDetail:
         coord._record_events(data)
         event = next(e for e in data.events if "WAN" in e["message"])
         assert event["detail"] == "203.0.113.7"
+
+
+@pytest.mark.asyncio
+async def test_port_rates_come_from_two_polls_and_reach_the_panel():
+    """First poll: unknown. Second: bytes/s. A counter reset: unknown again."""
+    from custom_components.openwrt_router.topology_diagnostic import _slim_port_stats
+
+    coord, api = _make_coordinator()
+
+    async def poll(rx, tx):
+        api.get_port_stats = AsyncMock(
+            return_value=[{"name": "lan1", "up": True, "rx_bytes": rx, "tx_bytes": tx}]
+        )
+        data = await coord._async_update_data()
+        coord._port_samples = {
+            key: (at - 60, value, rate)
+            for key, (at, value, rate) in coord._port_samples.items()
+        }
+        [row] = _slim_port_stats(data.port_stats)
+        return row["rx_rate"], row["tx_rate"]
+
+    assert await poll(1000, 1000) == (None, None)
+    assert await poll(7000, 1000) == (pytest.approx(100.0, rel=0.05), 0.0)
+    assert await poll(10, 1000) == (None, 0.0)

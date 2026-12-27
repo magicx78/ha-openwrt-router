@@ -377,6 +377,26 @@ async def test_routes(client) -> None:
     assert (await client.post(url, json=body, headers=USER)).status == 403
 
 
+async def test_trust_state_for_administrators_while_the_center_is_on(client) -> None:
+    def states(listed: dict) -> dict:
+        return {d["mac"]: d.get("trust", "missing") for d in listed["devices"]}
+
+    async def ask(headers: dict) -> dict:
+        return states(await (await client.get(dv.URL, headers=headers)).json())
+
+    assert set((await ask(ADMIN)).values()) == {None}  # no center
+    with_center(client.hass, (PC, "PC"))
+    center = client.hass.data[DATA_SECURITY_CENTER]
+    center.settings = {"enabled": False}
+    assert set((await ask(ADMIN)).values()) == {None}
+    center.settings = {"enabled": True}
+    got = await ask(ADMIN)
+    assert got.pop(PC) == "known"
+    assert set(got.values()) == {"unrecognized"}
+    client.hass.data[_PANEL_ACCESS_KEY] = {"e1": True}
+    assert set((await ask(USER)).values()) == {"missing"}
+
+
 @pytest.mark.parametrize(
     ("body", "details"),
     [

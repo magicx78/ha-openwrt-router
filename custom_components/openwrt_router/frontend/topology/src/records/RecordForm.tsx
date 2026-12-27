@@ -4,10 +4,10 @@
  * a device can be edited wherever it is shown.
  */
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { isLocallyAdministered } from '../utils/clientName';
 import { saveErrorText, type DeviceRecord, type RecordApi } from './recordApi';
-import { inputOf, KINDS, LIMITS } from './recordModel';
+import { inputOf, KINDS, LIMITS, trustLine } from './recordModel';
 
 const RecordContext = createContext<RecordApi | undefined>(undefined);
 export const RecordProvider = RecordContext.Provider;
@@ -22,8 +22,37 @@ interface FormProps {
   onClose: (saved: boolean) => void;
 }
 
+/** The trust state is asked for when the form opens: the snapshot does not carry it. */
+function useTrust(api: RecordApi, mac: string): string | null {
+  const [trust, setTrust] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.list().then(
+      a => { if (alive) setTrust(a.devices.find(d => d.mac === mac.toLowerCase())?.trust ?? null); },
+      () => undefined, // without an answer the form just does not offer it
+    );
+    return () => { alive = false; };
+  }, [api, mac]);
+  return trust;
+}
+
+/** Only while the Security Center is on: known already, or a tick to say so. */
+export function TrustChoice({ trust, checked, onChange }: { trust: string | null; checked: boolean; onChange: (on: boolean) => void }) {
+  const line = trustLine(trust);
+  if (!line) return null;
+  if (!line.offer) return <p className="record-form__hint">{line.text}</p>;
+  return (
+    <label className="record-form__wide record-form__check">
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <span><b>Ich kenne dieses Gerät</b><br />{line.text}</span>
+    </label>
+  );
+}
+
 export function RecordForm({ api, mac, record, shownName, onClose }: FormProps) {
   const [input, setInput] = useState(() => inputOf(record));
+  const trust = useTrust(api, mac);
+  const [known, setKnown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (field: keyof typeof input) => (e: { target: { value: string } }) =>
@@ -35,9 +64,16 @@ export function RecordForm({ api, mac, record, shownName, onClose }: FormProps) 
     setError(null);
     try {
       await api.save(mac, input);
-      onClose(true);
     } catch (err) {
       setError(saveErrorText(err));
+      setBusy(false);
+      return;
+    }
+    try {
+      if (known) await api.confirm(mac);
+      onClose(true);
+    } catch {
+      setError('Name und Notiz sind gespeichert. „Ich kenne dieses Gerät“ ließ sich nicht speichern. Versuche es in einer Minute noch einmal.');
       setBusy(false);
     }
   };
@@ -63,6 +99,7 @@ export function RecordForm({ api, mac, record, shownName, onClose }: FormProps) 
         Notiz
         <textarea rows={3} value={input.note} maxLength={LIMITS.note} onChange={set('note')} />
       </label>
+      <TrustChoice trust={trust} checked={known} onChange={setKnown} />
       <p className="record-form__hint">
         Gespeichert wird nur in Home Assistant, nicht auf den Routern. Besitzer und Notiz sehen nur Administratoren.
         {isLocallyAdministered(mac) && ' Dieses Gerät nutzt eine private Adresse. Wechselt es sie, musst du den Namen neu eintragen.'}

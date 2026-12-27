@@ -27,6 +27,8 @@ export interface KnownDevice {
   link: 'wifi' | 'cable' | null;
   router: string | null;
   record: DeviceRecord | null;
+  /** Trust state of the Security Center; administrators only, null while it is off. */
+  trust?: string | null;
 }
 
 export interface KnownDevices {
@@ -45,6 +47,8 @@ export interface RecordApi {
   isAdmin(): boolean;
   list(): Promise<KnownDevices>;
   save(mac: string, input: RecordInput): Promise<void>;
+  /** "I know this device" for the Security Center. */
+  confirm(mac: string): Promise<void>;
   /** Sends the wake signal; nothing tells whether the device woke up. */
   wake(mac: string): Promise<WakeAnswer>;
 }
@@ -57,6 +61,9 @@ export function createRecordApi(getHass: () => HassLike | null, onSaved: () => v
     save: async (mac, input) => {
       await apiRequest(getHass, 'POST', 'openwrt_router/devices/record', { mac, ...input });
       onSaved();
+    },
+    confirm: async mac => {
+      await apiRequest(getHass, 'POST', 'openwrt_router/security/devices/confirm', { mac });
     },
     wake: mac => apiRequest(getHass, 'POST', 'openwrt_router/devices/wake', { mac }),
   };

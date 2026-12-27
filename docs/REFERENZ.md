@@ -49,7 +49,7 @@ The gateway and every access point use the same card: header with status pill, L
 Uptime, CPU and RAM with history, VLAN pills, one tile per physical socket (link, speed, VLAN; click for
 the port details; since 1.59.1 only ports flagged `jack` – Wi-Fi, tunnel and the DSA CPU
 conduit are left out, swconfig devices show only `eth0`) and a drawn back panel with RJ45 jacks (link LED, activity LED that only
-blinks when bytes flowed between two polls), POWER and RESET. A missing value shows "—"; on
+blinks when bytes flowed between two polls; the backend sends that rate as `port_stats[].rx_rate`/`tx_rate` in bytes/s), POWER and RESET. A missing value shows "—"; on
 access points WAN and Uptime are "—" because the snapshot does not carry them, and the RAM
 history needs `cpuHistoryBackend.mem`. Up to 5 tiles per row (2 on phones ≤ 480 px). The
 managed-switch card is unchanged. No longer on the card: SSID badge, signal bar, uplink and

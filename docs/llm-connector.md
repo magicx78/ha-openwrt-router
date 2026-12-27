@@ -31,6 +31,7 @@ den Zugang ebenfalls nicht.
 
 Wenn dich eine KI dabei begleiten soll: In der README steht ein
 [fertiger Prompt zum Verbinden](../README.md#-mit-ki-hilfe-installieren), auf Deutsch und Englisch.
+Der Options-Dialog verlinkt ihn direkt beim Schalter.
 
 Die Adresse für den Client ist immer:
 

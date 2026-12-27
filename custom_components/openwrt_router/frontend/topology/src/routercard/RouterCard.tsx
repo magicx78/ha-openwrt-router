@@ -15,7 +15,7 @@ import { SecurityBadge } from '../components/SecurityBadge';
 import { vlanColor } from '../utils/vlanColor';
 import {
   DASH, RouterCardModel, RouterCardPort, CounterSample,
-  blinkSeconds, counterSample, percentText, portBytes, portLeds, portRates, ratesStaleMs, sparkPoints,
+  backendRates, blinkSeconds, counterSample, percentText, portBytes, portLeds, portRates, ratesStaleMs, sparkPoints,
 } from './routerCardModel';
 
 /** Bytes/s per port from the change of the counters between two polls. */
@@ -141,7 +141,8 @@ export function RouterCard({
   onSelect, onHover, onContextMenu, onDoubleClick, onSelectPort, onOpenDiagnose, onOpenSecurity,
   onTopology, onToggleClients, clientsExpanded, onDragStart, onDragKey,
 }: RouterCardProps) {
-  const rates = usePortRates(card.ports);
+  // the backend's rate is there on the first look; the counters only help with an older backend
+  const rates = { ...usePortRates(card.ports), ...backendRates(card.ports) };
   const online = card.status !== 'offline';
   const cols = Math.max(1, Math.min(card.ports.length, 5));
   const cls = [
