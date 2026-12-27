@@ -1617,6 +1617,11 @@ Tab-IDs sind die des Panels (`config`, `security`, `diagnostics`, `traffic`, `wi
 Die neuen Antworten `/state` und `/compare` tragen bei Incidents und Versionen zusätzlich
 `target: {"tab", "object_type", "object_id", "version_id"}` oder null.
 
+Was der Zieltab daraus macht: Security Center zeigt den Vorfall, der Configuration Manager den
+Router und hebt die Version hervor. WiFi Intelligence, Netzwerkdiagnose und Traffic Analytics
+kennen kein passendes Objekt zu einem Audit-Eintrag; sie öffnen den Bereich, der solche Ereignisse
+zeigt (RF-Zeitverlauf, Verlauf, Anomalien).
+
 Test: `test_every_ref_the_backend_makes_has_a_target_or_explicitly_none` liest jedes
 `ref_of(…)` im Paket (AST) und prüft, dass jede erzeugte Kombination in `JUMP_TARGETS` steht
 und jede Audit-Art in `KIND_TABS` oder `KIND_NO_TAB`.

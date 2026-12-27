@@ -128,9 +128,11 @@ type Modal =
   | { kind: 'restore' | 'note' | 'delete'; version: Version }
   | null;
 
-function RouterDetailView({ api, summary, fleetBusy, now, readOnly, onBack, reloadOverview }: {
+function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBack, reloadOverview }: {
   api: ConfigApi;
   summary: RouterSummary;
+  /** The version another tab sent the user to. */
+  marked: string | null;
   /** Some router of the fleet is backing up (the core runs one at a time). */
   fleetBusy: boolean;
   now: number;
@@ -337,7 +339,7 @@ function RouterDetailView({ api, summary, fleetBusy, now, readOnly, onBack, relo
           </div>
         )}
         {versions !== null && versions.length > 0 && (
-          <ConfigVersionList api={api} versions={versions} now={now} readOnly={readOnly} enabled={enabled}
+          <ConfigVersionList api={api} versions={versions} marked={marked} now={now} readOnly={readOnly} enabled={enabled}
             onChanged={nv => setVersions(prev => (prev ?? []).map(x => (x.backupId === nv.backupId ? nv : x)))}
             onExport={v => setModal({ kind: 'export', version: v })}
             onRestore={v => setModal({ kind: 'restore', version: v })}
@@ -393,12 +395,18 @@ export function entryRouter(entry: EnterpriseEntry | null): string | null {
   return entry && entry.routerId ? entry.routerId : null;
 }
 
+/** The version that entry names, else null. */
+export function entryVersion(entry: EnterpriseEntry | null): string | null {
+  return entry && entry.routerId && entry.versionId ? entry.versionId : null;
+}
+
 export function ConfigManagerView({ api }: { api: ConfigApi }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   // an entry from another tab (the Time Machine) opens the router of a version; without one: as always
   const [selected, setSelected] = useState<string | null>(() => entryRouter(peekEnterpriseEntry('config')));
+  const [marked, setMarked] = useState<string | null>(() => entryVersion(peekEnterpriseEntry('config')));
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => clearEnterpriseEntry('config'), []);
 
@@ -460,8 +468,8 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
       )}
 
       {overview && summary && (
-        <RouterDetailView key={summary.routerId} api={api} summary={summary} fleetBusy={anyRunning} now={now} readOnly={readOnly}
-          onBack={() => setSelected(null)} reloadOverview={load} />
+        <RouterDetailView key={summary.routerId} api={api} summary={summary} marked={marked} fleetBusy={anyRunning} now={now} readOnly={readOnly}
+          onBack={() => { setSelected(null); setMarked(null); }} reloadOverview={load} />
       )}
       {overview && !summary && overview.routers.length > 0 && (
         <>

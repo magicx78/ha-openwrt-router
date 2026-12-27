@@ -181,6 +181,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_device_records(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The device records are off (%s)", type(err).__name__)
+    # Router positions of the topology, saved for everyone.
+    try:
+        from .panel_layout import async_setup_panel_layout
+
+        await async_setup_panel_layout(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No shared topology layout (%s)", type(err).__name__)
     return True
 
 

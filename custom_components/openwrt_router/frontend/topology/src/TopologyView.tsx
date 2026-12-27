@@ -16,9 +16,10 @@ import { useGhostDevices, formatLastSeen } from './useGhostDevices';
 import { computeEdgesFromBounds, computeHoverContext, fitTransform, NodeBounds, nodeZoomTarget, portAnchorKey } from './layout';
 import { apHiddenByFilter, cardMatchesSearch } from './utils/topologyFilter';
 import {
-  Offsets, dragTo, hasOffsets, keyStep, loadMotionOff, loadOffsets, offsetsKey, passedThreshold,
-  saveMotionOff, saveOffsets, withOffset,
+  Offsets, dragTo, hasOffsets, hasOwnLayout, keyStep, loadMotionOff, loadOffsets, offsetsKey,
+  passedThreshold, sameOffsets, saveMotionOff, saveOffsets, withOffset,
 } from './routercard/nodeOffsets';
+import type { LayoutApi } from './routercard/layoutApi';
 import { ConnectionLayer } from './components/ConnectionLayer';
 import { InternetNode, internetState } from './components/InternetNode';
 import { GatewayNode } from './components/GatewayNode';
@@ -82,6 +83,8 @@ interface Props {
   intel?: IntelApi;
   internetLog?: LoadInternetLog;
   pause?: PauseApi;
+  /** Router positions saved for everyone; absent = this browser only. */
+  layout?: LayoutApi;
   /** Tab to start with (the view "Einfach" links to "Alarme"). */
   initialTab?: SidebarTab;
   /** Switch to the view "Einfach"; absent = no switch shown. */
@@ -92,7 +95,7 @@ const MIN_ZOOM  = 0.25;
 const MAX_ZOOM  = 3.0;
 const ZOOM_STEP = 0.12;
 
-export function TopologyView({ data, intel, internetLog, pause, initialTab = 'topology', onViewChange }: Props) {
+export function TopologyView({ data, intel, internetLog, pause, layout, initialTab = 'topology', onViewChange }: Props) {
   // ── Sidebar + active tab ─────────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab);
@@ -161,7 +164,7 @@ export function TopologyView({ data, intel, internetLog, pause, initialTab = 'to
 
   // ── Moved router cards (routercard/nodeOffsets.ts) ───────────────────────
   // The flex layout still places every card; a moved card keeps an offset on
-  // top of its place, remembered in this browser.
+  // top of its place. This browser's arrangement wins over the shared one.
   const [offsets, setOffsets] = useState<Offsets>(() => loadOffsets());
   const offsetsRef = useRef(offsets);
   offsetsRef.current = offsets;
@@ -170,9 +173,25 @@ export function TopologyView({ data, intel, internetLog, pause, initialTab = 'to
   // A tapped cable stays highlighted until the next tap elsewhere or Escape.
   const [pinnedEdgeId, setPinnedEdgeId] = useState<string | null>(null);
 
+  // null until the shared arrangement is known: nothing is stored before, so
+  // the shared one never becomes this browser's own by accident.
+  const [shared, setShared] = useState<Offsets | null>(layout ? null : {});
+  const [layoutError, setLayoutError] = useState(false);
+  const touched = useRef(false);
   useEffect(() => {
-    if (!movingId) saveOffsets(offsets);
-  }, [offsets, movingId]);
+    if (!layout) return;
+    let gone = false;
+    layout.load().catch((): Offsets => ({})).then(found => {
+      if (gone) return;
+      if (!hasOwnLayout() && !touched.current) setOffsets(found);
+      setShared(found);
+    });
+    return () => { gone = true; };
+  }, [layout]);
+
+  useEffect(() => {
+    if (!movingId && shared) saveOffsets(offsets, undefined, shared);
+  }, [offsets, movingId, shared]);
 
   // a move still running when the panel goes away must not leave window listeners behind
   const nodeDragEnd = useRef<(() => void) | null>(null);
@@ -197,6 +216,7 @@ export function TopologyView({ data, intel, internetLog, pause, initialTab = 'to
       if (!moved) {
         if (!passedThreshold(last.x - sx, last.y - sy)) return;
         moved = true;
+        touched.current = true;
         setMovingId(id);
         setHoveredNodeId(null);
       }
@@ -234,13 +254,21 @@ export function TopologyView({ data, intel, internetLog, pause, initialTab = 'to
     if (!step || e.target !== e.currentTarget) return;
     e.preventDefault();
     e.stopPropagation();
+    touched.current = true;
     setOffsets(cur => {
       const o = cur[id] ?? { x: 0, y: 0 };
       return withOffset(cur, id, o.x + step.x, o.y + step.y);
     });
   }, []);
 
-  const resetLayout = useCallback(() => setOffsets({}), []);
+  const resetLayout = useCallback(() => setOffsets(shared ?? {}), [shared]);
+  const ownLayout = !sameOffsets(offsets, shared ?? {});
+  /** Administrators: save what is shown for everyone, or drop the shared one. */
+  const shareLayout = useCallback((next: Offsets) => {
+    setLayoutError(false);
+    layout?.save(next).then(saved => { setShared(saved); setOffsets(saved); }, () => setLayoutError(true));
+  }, [layout]);
+  const canShare = layout?.isAdmin() === true && shared !== null;
   const toggleMotion = useCallback(() => {
     setMotionOff(m => !m);
   }, []);
@@ -764,8 +792,11 @@ export function TopologyView({ data, intel, internetLog, pause, initialTab = 'to
           onToggleVlan={() => setVlanMode(m => !m)}
           onToggleHealth={() => setHealthMode(m => !m)}
           onGroupByChange={setGroupBy}
-          layoutMoved={hasOffsets(offsets)}
+          layoutMoved={ownLayout}
           onResetLayout={resetLayout}
+          onShareLayout={canShare && ownLayout ? () => shareLayout(offsets) : undefined}
+          onClearSharedLayout={canShare && !ownLayout && hasOffsets(shared ?? {}) ? () => shareLayout({}) : undefined}
+          layoutError={layoutError}
           motionOff={motionOff}
           onToggleMotion={toggleMotion}
           onViewChange={onViewChange}

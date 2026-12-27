@@ -10,7 +10,8 @@
  * observes and recommends and has no switch or apply button.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { clearEnterpriseEntry, entrySection } from '../registry';
 import configCSS from '../config/config.css?inline';
 import wifiCSS from './wifi.css?inline';
 import type { WifiApi } from './wifiTypes';
@@ -48,7 +49,9 @@ function RecommendationsSection({ api, rev }: { api: WifiApi; rev: number }) {
 export function WifiIntelligenceView({ api, isAdmin }: { api: WifiApi; isAdmin: () => boolean }) {
   const admin = isAdmin();
   const [rev, setRev] = useState(0);
-  const [section, setSection] = useState<SectionId>('overview');
+  // from the Time Machine: the section that lists what happened, not the overview
+  const [section, setSection] = useState<SectionId>(() => entrySection<SectionId>('wifi', 'timeline', 'overview'));
+  useEffect(() => clearEnterpriseEntry('wifi'), []);
   const overview = usePolled(() => api.overview(), rev);
   const o = overview.data;
   const st = o ? statusView(o.status, o.reasons) : null;

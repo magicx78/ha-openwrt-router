@@ -12,16 +12,22 @@ channel utilization of BOTH radios is freshly measured and below
 not ready or RF off: never downgraded (the Repairs issue stays as before).
 The RF "acceptable" of a known uplink pair without measurements does not
 count; ``channel_plan`` skips backhaul pairs anyway (unchanged).
+
+Channel suggestion (``channel_suggest.fleet_plan``): :func:`allowed_channels`
+gives the channels a radio reported as allowed (``iwinfo freqlist``, option
+``wifi_rf_lists_at_start``) at the width it runs today.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from typing import Any
 
 from .channel_plan import PairEvidence, Radio
 from .rf_conflicts import DEFAULT_THRESHOLDS, ConflictKind, ConflictStatus
 from .rf_models import CapabilityState, Metric
+from .rf_spectrum import candidate_blocks
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +69,33 @@ def _result_of(center: Any, radio: Radio) -> Any:
         ):
             return result
     return None
+
+
+def allowed_channels(
+    hass: Any, radios: Iterable[Radio]
+) -> dict[tuple[str, str, str], frozenset[int]]:
+    """Allowed 20 MHz channels per ``(entry_id, phy, band)``, from RF's memory.
+
+    Only blocks of the radio's width that the reported list allows for sure
+    count (not restricted, no flag against the width). A radio without a list,
+    or whose list names no such block, is left out: its channels stay unknown.
+    """
+    center = _center(hass)
+    if center is None or not center.enabled:
+        return {}
+    out: dict[tuple[str, str, str], frozenset[int]] = {}
+    for radio in radios:
+        result = _result_of(center, radio)
+        if result is None:
+            continue
+        blocks = candidate_blocks(
+            radio.band, radio.width, result.view.regulatory
+        ).blocks
+        if blocks:
+            out[(radio.entry_id, radio.phy, radio.band)] = frozenset(
+                channel for block in blocks for channel in block.channels
+            )
+    return out
 
 
 def _measured_pct(metric: Metric | None) -> float | None:
