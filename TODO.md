@@ -562,7 +562,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   Riegel `WIFI_AUTO_RELEASED`, offen mit Zustimmung des Nutzers (2026-12-27).
 - [x] **Schmalere 5-GHz-Kanäle in der Automatik (Entscheidung des Nutzers, 2026-12-27):** 160 auf 80 MHz auf
   demselben Kanal, wenn es eine Überschneidung wegnimmt; Schreibweg `htmode`, Warten auf die Radarprüfung,
-  Rückweg (`tests/test_wifi_auto_width_v1680.py`, im Browser mit Beispieldaten geprüft).
+  Rückweg (`tests/test_wifi_auto_width_v1690.py`, im Browser mit Beispieldaten geprüft).
 - [x] **Heutige Kanäle neu bewertet (2026-12-27):** elf Überschneidungen, kein sicherer Schritt; 2,4 GHz am
   Minimum, 5 GHz nur über Radarkanäle oder schmalere Kanäle.
 - [x] **Am echten Panel geprüft (1.62.0, 2026-12-27, nur ansehend):** elf Überschneidungen, davon zwei

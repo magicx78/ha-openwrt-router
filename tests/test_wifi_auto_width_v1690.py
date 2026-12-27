@@ -1,4 +1,4 @@
-"""Automatic channel choice: 160 to 80 MHz on 5 GHz (1.68.0).
+"""Automatic channel choice: 160 to 80 MHz on 5 GHz (1.69.0).
 
 The rules are in ``docs/wifi-tuning.md``. Every router here is simulated;
 the write is the same ``uci set`` + ``uci commit`` as for a channel, of the
@@ -399,6 +399,17 @@ async def test_writer_only_goes_between_160_and_80_mhz():
         assert await writer.set_width("nobody", "phy1", 80) is False
     with patch(GUARD, _busy_guard):
         assert await writer.set_width("e1", "phy1", 80) is False
+    assert not [c for c in router.api.calls if c[1] in ("set", "commit")]
+
+
+async def test_writer_never_widens_a_radio_it_did_not_narrow():
+    router = _Router(_wireless("HE80"), [_iface5(htmode="HE80")])
+    writer = eng.RouterWriter(router.hass)
+    assert await writer.read_width("e1", "phy1") is None  # not read yet
+    await writer.read_channel("e1", "phy1")
+    assert await writer.read_width("e1", "phy1") == 80
+    with patch(GUARD, _open_guard):
+        assert await writer.set_width("e1", "phy1", 160) is False
     assert not [c for c in router.api.calls if c[1] in ("set", "commit")]
 
 

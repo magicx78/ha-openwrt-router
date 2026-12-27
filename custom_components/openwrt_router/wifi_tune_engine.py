@@ -188,7 +188,7 @@ class RouterWriter:
     async def set_width(self, entry_id: str, phy: str, width: int) -> bool:
         """Write the channel width under the repair lock; False: not certain.
 
-        Only between 160 and 80 MHz, on the channel the radio has, and the
+        Only from 160 to 80 MHz and back as the way back, on the channel the radio has, and the
         standard (HE, VHT, EHT) stays what the router's config says.
         """
         from .api import TUNE_HTMODES, async_set_radio_htmode
@@ -198,15 +198,15 @@ class RouterWriter:
         api = getattr(getattr(entry, "runtime_data", None), "api", None)
         key = (entry_id, phy)
         channel, today = self._seen.get(key), self._width.get(key)
-        # the first write goes from the width the radio has to the other
-        # one; after it only the remembered section is written (way back,
-        # also when the radio does not answer or never changed)
+        # the first write only ever goes from 160 to 80 MHz; 160 MHz is
+        # written only as the way back, to the section narrowed before
+        # (also when the radio does not answer or never changed)
         known = key in self._standard
         if (
             api is None
             or channel is None
             or width not in (NARROW_FROM, NARROW_TO)
-            or (not known and {width, today} != {NARROW_FROM, NARROW_TO})
+            or (not known and (today, width) != (NARROW_FROM, NARROW_TO))
         ):
             return False
         try:

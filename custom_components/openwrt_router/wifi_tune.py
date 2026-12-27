@@ -40,7 +40,7 @@ reason                      class    why
 ``needs_whole_plan``        admin    alone it would add a conflict
 ==========================  =======  =========================================
 
-Narrower channels (since 1.68.0, the owner's decision): a 5 GHz radio on a
+Narrower channels (since 1.69.0, the owner's decision): a 5 GHz radio on a
 160 MHz channel gets a step to 80 MHz on the SAME primary channel when that
 takes away an overlap with another own radio (source ``width``). The new
 block is half of the one the radio uses today, so no channel is new to it

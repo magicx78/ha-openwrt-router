@@ -101,7 +101,7 @@ const narrower = (router: string, channel: number, order: number, before: number
   rollback_channel: channel, rollback_width: 160, order, conflicts_before: before, conflicts_after: after,
 });
 
-/** The same installation with what the automatic may do since 1.68.0: four radios from 160 to 80 MHz. */
+/** The same installation with what the automatic may do since 1.69.0: four radios from 160 to 80 MHz. */
 export const MOCK_TUNE_WIDE: TuneData = {
   ...MOCK_TUNE_ADMIN, state: 'improvable_auto', after_auto: 7, after_all: 7, counts: { auto: 4, admin: 2, never: 0 },
   steps: [narrower('ap3', 60, 1, 7, 5), narrower('gateway', 36, 2, 5, 4), narrower('ap2', 100, 3, 4, 4), narrower('ap4', 116, 4, 4, 3), ...MOCK_TUNE_ADMIN.steps],

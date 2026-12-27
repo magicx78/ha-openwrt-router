@@ -152,7 +152,7 @@ Beim Wechsel verlieren die Geräte an diesem Funkmodul für einige Sekunden das 
 
 ### Schmalere Kanäle: 160 auf 80 MHz
 
-Entscheidung des Betreibers vom 27.12.2026: Die Automatik darf ein 5-GHz-Funkmodul von 160 auf 80 MHz
+Ab 1.69.0, Entscheidung des Betreibers vom 27.12.2026: Die Automatik darf ein 5-GHz-Funkmodul von 160 auf 80 MHz
 stellen. Das ist die einzige Änderung an einer Kanalbreite, die sie je macht.
 
 - **Nur wenn es hilft.** Der Schritt entsteht nur, wenn die schmalere Breite eine Überschneidung mit einem
@@ -162,7 +162,8 @@ stellen. Das ist die einzige Änderung an einer Kanalbreite, die sie je macht.
   darum gelten hier die Gründe „Radarkanal“ und „Kanal nicht sicher erlaubt“ nicht. Mesh, Verbindung des
   Repeaters, Repeater auf demselben Kanal und Wartungsmodus gelten wie bei jedem Schritt.
 - **Der Standard bleibt.** Aus `HE160` wird `HE80`, aus `VHT160` `VHT80`, aus `EHT160` `EHT80`. Geschrieben
-  wird nur der Wert `htmode`, und nur einer dieser sechs Werte. Der Abschnitt muss eindeutig sein: genau ein
+  wird nur der Wert `htmode`, und nur einer dieser sechs Werte. 160 MHz schreibt die Automatik nur als
+  Rückweg, an ein Funkmodul, das sie im selben Lauf verkleinert hat. Der Abschnitt muss eindeutig sein: genau ein
   eingeschaltetes 5-GHz-Funkmodul mit diesem Kanal und 160 MHz in der Konfiguration.
 - **Funkstille auf Radarkanälen.** Nach der Änderung achtet das Funkmodul neu auf Radar und sendet so lange
   nicht: eine Minute, auf den Kanälen 120 bis 128 zehn Minuten. Der Lauf fragt darum mehrmals nach, im
@@ -195,7 +196,7 @@ wer 160 MHz behalten will, schaltet sie aus.
 **Was geprüft ist.** Der Lauf gegen die simulierte Flotte (`tests/wifi_tune_sim.py`), die zwei
 Router-Aufrufe gegen ihre Aufrufliste und der Schreiber gegen einen simulierten Router
 (`tests/test_wifi_auto_channel_v1680.py`), dasselbe für die Kanalbreite
-(`tests/test_wifi_auto_width_v1680.py`). **An einem echten Router hat die Automatik noch nichts
+(`tests/test_wifi_auto_width_v1690.py`). **An einem echten Router hat die Automatik noch nichts
 umgestellt.** An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
 drei Kanälen), dort gibt es keinen Schritt. Auf 5 GHz senden vier Funkmodule 160 MHz breit und teilen
 sich zwei Blöcke: vier Schritte auf 80 MHz, danach sieben statt elf Überschneidungen. Mehr geht nur über

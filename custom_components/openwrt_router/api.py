@@ -10066,7 +10066,7 @@ async def async_set_radio_channel(api: OpenWrtAPI, section: str, channel: int) -
 
 
 async def async_set_radio_htmode(api: OpenWrtAPI, section: str, htmode: str) -> bool:
-    """Set the channel width of one ``wifi-device`` section (1.68.0).
+    """Set the channel width of one ``wifi-device`` section (1.69.0).
 
     Only :mod:`wifi_tune_engine` calls this, for a step from 160 to 80 MHz
     or its way back. ``htmode`` must be one of :data:`TUNE_HTMODES`; nothing

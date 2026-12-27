@@ -15,7 +15,7 @@ export interface TuneStep {
   channel_now: number;
   channel: number;
   width_mhz: number;
-  /** 'width': same channel, 160 → 80 MHz. Absent before 1.68.0. */
+  /** 'width': same channel, 160 → 80 MHz. Absent before 1.69.0. */
   kind?: 'channel' | 'width';
   width_now?: number;
   rollback_width?: number;
