@@ -1038,7 +1038,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 ### Ideen aus dem Vergleich mit ähnlicher Software (2026-12-27)
 
 Quellen und Tabelle: `docs/plans/2026-12-27-vergleich-aehnliche-software.md`. Geordnet nach Nutzen und
-Risiko, noch nichts gebaut. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
+Risiko, der Stand steht am Punkt selbst. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
 
 **Zuerst bauen:**
 
