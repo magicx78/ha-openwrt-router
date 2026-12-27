@@ -18,6 +18,32 @@ All notable changes to the OpenWrt Router integration will be documented in this
     gesendet. **Folge:** Das ist die erste Abfrage der Integration ins Internet. Abschaltbar je Router
     in den Optionen (`release_check_enabled`, standardmäßig an).
 
+## [1.60.0] - 2026-12-27
+
+### Added
+
+- **Zwei Dashboard-Karten.** „OpenWrt Router (klein)“ zeigt auf einen Blick, ob alles läuft;
+  „OpenWrt Router (groß)“ füllt eine ganze Dashboard-Seite. Oben steht eine Gerätesuche nach Name
+  oder MAC-Adresse (auch IP, Hersteller, Router und nicht verbundene Geräte). Inhalt und Reihenfolge
+  sind im Karten-Editor einstellbar, dazu Ansicht „Einfach“ oder „Experte“ und zwei Aussehen. Die
+  Integration liefert die Karten selbst aus, ohne Eintrag unter „Ressourcen“. Sie zeigen nur an und
+  folgen der Freigabe des Netzwerk-Panels. Siehe `docs/dashboard-cards.md`.
+- **Panel: Ansicht „Einfach“ und „Experte“.** „Einfach“ ist eine Seite in Alltagssprache: ein Satz
+  zum Zustand, Internet, Router, Geräte und Probleme, zu jedem Problem ein Rat, Gerätesuche nach
+  Name, MAC- und IP-Adresse, Empfang „gut/mittel/schwach“ und eine kurze Hilfe. „Experte“ ist das
+  bisherige Panel. Gewechselt wird oben im Panel oder unter „Einst.“, die Wahl merkt sich der Browser.
+  Die Problemzahl ist in beiden Ansichten dieselbe.
+  **Folge:** Ohne gespeicherte Wahl starten Administratoren wie bisher mit „Experte“, alle anderen
+  Benutzer eines freigegebenen Panels mit „Einfach“. Der Schalter ändert nur die Anzeige; Rechte
+  prüft weiter das Backend.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-simpleview-2`, neues Karten-Bundle
+  `router-cards.js`, `_CARDS_VERSION` `20261227-cards1`.
+
+### Fixed
+
+- **Panel: falsches Problem „Internet nicht erreichbar“ direkt nach einem Neustart.** Solange noch
+  keine Ping-Messung vorliegt, zählt das nicht mehr als Problem.
+
 ## [1.59.15] - 2026-12-27
 
 ### Added

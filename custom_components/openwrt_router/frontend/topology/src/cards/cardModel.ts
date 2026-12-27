@@ -1,0 +1,376 @@
+/**
+ * cardModel.ts — what the two dashboard cards show (pure logic, no DOM).
+ *
+ * Input is the panel's own TopologyData, so a card and the panel can never
+ * disagree on names, counts or problems (collectProblems is the one count).
+ */
+
+import type { AccessPoint, Client, Gateway, NodeStatus, PortStat, SwitchNode, TopologyData } from '../types';
+import { signalQuality } from '../layout';
+import { connectionOf, internetInfo, receptionOf, type Connection, type Tone } from '../simple/simpleModel';
+import { collectProblems } from '../useAlerts';
+
+// ── Configuration ────────────────────────────────────────────────────────
+
+export type CardView = 'simple' | 'expert';
+export type CardDesign = 'ha' | 'owl';
+
+export const SECTIONS = {
+  search: 'Gerätesuche',
+  status: 'Überblick in Zahlen',
+  problems: 'Probleme',
+  internet: 'Internet',
+  routers: 'Router',
+  weak: 'Schwacher Empfang',
+  recent: 'Zuletzt verbunden',
+  top: 'Meiste Daten',
+  wifi: 'WLAN-Netze',
+  switches: 'Switch',
+  devices: 'Alle Geräte',
+} as const;
+export type SectionKey = keyof typeof SECTIONS;
+export const DEFAULT_SECTIONS: SectionKey[] = [
+  'search', 'status', 'problems', 'internet', 'routers', 'weak', 'recent', 'top', 'devices',
+];
+
+export const MINI_ITEMS = {
+  internet: 'Internet',
+  routers: 'Router',
+  devices: 'Geräte',
+  traffic: 'Datenrate',
+  weak: 'Schwacher Empfang',
+  problems: 'Probleme',
+  search: 'Gerätesuche',
+} as const;
+export type MiniItem = keyof typeof MINI_ITEMS;
+export const DEFAULT_MINI_ITEMS: MiniItem[] = ['internet', 'routers', 'devices', 'traffic', 'problems'];
+
+export interface CardConfig {
+  type: string;
+  title?: string;
+  view: CardView;
+  design: CardDesign;
+  /** HA device ids of the routers to show; empty = all. */
+  routers: string[];
+}
+export interface DashboardConfig extends CardConfig { sections: SectionKey[]; rows: number }
+export interface MiniConfig extends CardConfig { items: MiniItem[]; navigation_path: string }
+
+type Raw = Record<string, unknown>;
+
+/** Known keys in the order given, once each; the default when the option is absent. */
+function keyList<K extends string>(raw: unknown, name: string, known: Record<K, string>, fallback: K[]): K[] {
+  if (raw === undefined || raw === null) return [...fallback];
+  if (!Array.isArray(raw)) throw new Error(`„${name}“ muss eine Liste sein.`);
+  const bad = raw.find(k => typeof k !== 'string' || !Object.keys(known).includes(k));
+  if (bad !== undefined) {
+    throw new Error(`„${name}“: „${String(bad)}“ gibt es nicht. Möglich: ${Object.keys(known).join(', ')}.`);
+  }
+  return [...new Set(raw as K[])];
+}
+
+function common(raw: Raw): CardConfig {
+  if (!raw || typeof raw !== 'object') throw new Error('Ungültige Konfiguration.');
+  const { routers } = raw;
+  return {
+    type: String(raw.type ?? ''),
+    title: typeof raw.title === 'string' && raw.title.trim() ? raw.title.trim() : undefined,
+    view: raw.view === 'expert' ? 'expert' : 'simple',
+    design: raw.design === 'owl' ? 'owl' : 'ha',
+    routers: Array.isArray(routers) ? routers.map(String) : routers ? [String(routers)] : [],
+  };
+}
+
+export function parseDashboardConfig(raw: Raw): DashboardConfig {
+  const rows = Math.round(Number(raw?.rows ?? 5));
+  return {
+    ...common(raw),
+    sections: keyList(raw.sections, 'sections', SECTIONS, DEFAULT_SECTIONS),
+    rows: Number.isFinite(rows) ? Math.min(20, Math.max(1, rows)) : 5,
+  };
+}
+
+export function parseMiniConfig(raw: Raw): MiniConfig {
+  const path = raw?.navigation_path;
+  return {
+    ...common(raw),
+    items: keyList(raw.items, 'items', MINI_ITEMS, DEFAULT_MINI_ITEMS),
+    // Only paths inside Home Assistant ("//host" would leave it).
+    navigation_path: typeof path === 'string' && /^\/(?![/\\])/.test(path) ? path : '/openwrt-topology',
+  };
+}
+
+// ── Internet ─────────────────────────────────────────────────────────────
+
+export type Level = Tone;
+
+/** The panel's own rule (internetInfo), plus one short word for a tile. */
+export function internetState(data: TopologyData): { level: Level; short: string; label: string; detail: string } {
+  const { tone, label, detail } = internetInfo(data);
+  const short = tone === 'ok' ? 'läuft' : tone === 'bad' ? 'weg' : tone === 'unknown' ? 'unbekannt'
+    : data.gateway.pingMs === null ? 'gestört' : 'langsam';
+  return { level: tone, short, label, detail };
+}
+
+// ── Routers ──────────────────────────────────────────────────────────────
+
+export interface RouterRow {
+  id: string;
+  entryId?: string;
+  name: string;
+  model: string;
+  ip: string;
+  main: boolean;
+  status: NodeStatus;
+  devices: number;
+  uptime: string;
+  firmware?: string;
+  cpu?: number;
+  ram?: number;
+  cpuHistory: number[];
+  ports: PortStat[];
+  /** "Kabel" / "WLAN", and where it hangs; undefined for the main router. */
+  uplink?: string;
+  uplinkSignal?: number;
+}
+
+const ports = (list?: PortStat[]): PortStat[] => (list ?? []).filter(p => p.jack !== false);
+
+export function routerRows(data: TopologyData, entryIds: ReadonlySet<string> | null = null): RouterRow[] {
+  if (data.noRouters) return [];
+  const names = new Map<string, string>([
+    [data.gateway.id, data.gateway.name],
+    ...data.accessPoints.map(a => [a.id, a.name] as [string, string]),
+    ...data.switchNodes.map(s => [s.id, s.label] as [string, string]),
+  ]);
+  const base = (r: Gateway | AccessPoint): RouterRow => ({
+    id: r.id, entryId: r.entryId, name: r.name, model: r.model, ip: r.ip, main: false, status: r.status,
+    devices: data.clients.filter(c => c.apId === r.id).length,
+    uptime: r.uptime ?? '', firmware: r.firmwareVersion, cpu: r.cpuLoad, ram: r.memUsage,
+    cpuHistory: (r.cpuHistoryBackend ?? []).map(p => p.cpu), ports: ports(r.portStats),
+  });
+  const rows = [
+    { ...base(data.gateway), main: true },
+    ...data.accessPoints.map((ap): RouterRow => {
+      const wireless = ap.uplinkType === 'repeater' || ap.uplinkType === 'mesh';
+      return {
+        ...base(ap),
+        uplink: `${wireless ? 'WLAN' : 'Kabel'} an ${names.get(ap.uplinkTo) ?? 'unbekannt'}`,
+        uplinkSignal: wireless && ap.backhaulSignalKnown ? ap.backhaulSignal : undefined,
+      };
+    }),
+  ];
+  return entryIds ? rows.filter(r => r.entryId !== undefined && entryIds.has(r.entryId)) : rows;
+}
+
+// ── Devices ──────────────────────────────────────────────────────────────
+
+export interface DeviceRow {
+  id: string;
+  kind: 'device' | 'router' | 'away';
+  name: string;
+  hostname: string;
+  ip: string;
+  mac: string;
+  manufacturer: string;
+  routerId: string;
+  where: string;
+  link: Connection;
+  band: string;
+  signal?: number;
+  status: NodeStatus;
+  stale: boolean;
+  /** Seconds since it connected. */
+  since?: number;
+  bytes?: number;
+  vlan?: number;
+  webUrl?: string;
+  /** Away devices: when Home Assistant last saw a change (ms). */
+  lastChanged?: number;
+}
+
+export function deviceRows(data: TopologyData): DeviceRow[] {
+  const names = new Map([[data.gateway.id, data.gateway.name], ...data.accessPoints.map(a => [a.id, a.name] as const)]);
+  return data.clients.map((c: Client): DeviceRow => {
+    const link = connectionOf(c);
+    const known = c.rxBytes != null || c.txBytes != null;
+    return {
+      id: c.id, kind: 'device', name: c.name, hostname: c.hostname, ip: c.ip, mac: c.mac,
+      manufacturer: c.manufacturer ?? '', routerId: c.apId, where: names.get(c.apId) ?? 'unbekannt',
+      link, band: link === 'wlan' ? c.band : '',
+      // Only a real, current reading: the adapter fills a missing one with -65.
+      signal: receptionOf(c) === null ? undefined : c.signal,
+      status: c.status, stale: c.stale === true, since: c.connectedSince,
+      bytes: known ? (c.rxBytes ?? 0) + (c.txBytes ?? 0) : undefined,
+      vlan: c.vlanId, webUrl: c.webUrl,
+    };
+  });
+}
+
+/** Words of the panel's simple view (borders: signalQuality). */
+const SIGNAL: Record<ReturnType<typeof signalQuality>, { word: string; level: Level; bars: number }> = {
+  excellent: { word: 'gut', level: 'ok', bars: 4 },
+  good: { word: 'gut', level: 'ok', bars: 3 },
+  fair: { word: 'mittel', level: 'warn', bars: 2 },
+  poor: { word: 'schwach', level: 'bad', bars: 1 },
+};
+export const signalWord = (dbm: number) => SIGNAL[signalQuality(dbm)];
+export const isWeak = (d: DeviceRow): boolean => d.signal !== undefined && signalQuality(d.signal) === 'poor';
+
+export const weakDevices = (rows: DeviceRow[]): DeviceRow[] =>
+  rows.filter(isWeak).sort((a, b) => (a.signal ?? 0) - (b.signal ?? 0));
+export const recentDevices = (rows: DeviceRow[]): DeviceRow[] =>
+  rows.filter(d => d.since !== undefined && !d.stale).sort((a, b) => a.since! - b.since!);
+export const topDevices = (rows: DeviceRow[]): DeviceRow[] =>
+  rows.filter(d => (d.bytes ?? 0) > 0).sort((a, b) => b.bytes! - a.bytes!);
+
+interface HassState { state?: string; last_changed?: string; attributes?: Record<string, unknown> }
+export interface HassRegistries {
+  states?: Record<string, HassState | undefined>;
+  entities?: Record<string, { platform?: string } | undefined>;
+  devices?: Record<string, { config_entries?: string[] } | undefined>;
+}
+
+/** This integration's device trackers that are away: the search finds them, too. */
+export function awayDevices(hass: HassRegistries | null, present: DeviceRow[]): DeviceRow[] {
+  const here = new Set(present.map(d => d.mac.toLowerCase()));
+  const rows: DeviceRow[] = [];
+  for (const [id, entity] of Object.entries(hass?.entities ?? {})) {
+    if (entity?.platform !== 'openwrt_router' || !id.startsWith('device_tracker.')) continue;
+    const st = hass?.states?.[id];
+    const mac = typeof st?.attributes?.mac === 'string' ? st.attributes.mac : '';
+    if (st?.state !== 'not_home' || !mac || here.has(mac.toLowerCase())) continue;
+    here.add(mac.toLowerCase());
+    const changed = Date.parse(st.last_changed ?? '');
+    rows.push({
+      id: `away:${mac}`, kind: 'away', name: String(st.attributes?.friendly_name ?? mac), hostname: '', ip: '', mac,
+      manufacturer: '', routerId: '', where: '', link: 'unknown', band: '', status: 'offline', stale: false,
+      lastChanged: Number.isFinite(changed) ? changed : undefined,
+    });
+  }
+  return rows;
+}
+
+export const routerAsDevice = (r: RouterRow): DeviceRow => ({
+  id: r.id, kind: 'router', name: r.name, hostname: '', ip: r.ip, mac: '', manufacturer: r.model, routerId: r.id,
+  where: r.uplink ?? 'Hauptrouter', link: 'unknown', band: '', status: r.status, stale: false,
+});
+
+/** Entry ids behind the configured HA devices; null = no filter. */
+export function configuredEntries(hass: HassRegistries | null, deviceIds: string[]): Set<string> | null {
+  if (!deviceIds.length) return null;
+  return new Set(deviceIds.flatMap(id => hass?.devices?.[id]?.config_entries ?? []));
+}
+
+// ── Search ───────────────────────────────────────────────────────────────
+
+const fold = (s: string): string =>
+  s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+
+/**
+ * Hex digits of a (partial) MAC address in any common spelling
+ * ("AA:BB", "aa-bb", "aabb.cc", "aabbcc"); null when the text is no MAC.
+ * Without separators at least four digits are needed: "fe" is a name.
+ */
+export function macQuery(query: string): string | null {
+  const q = query.trim();
+  if (!/^[0-9a-f][0-9a-f:.\- ]*$/i.test(q) || /^\d{1,3}(\.\d{0,3}){1,3}$/.test(q)) return null;
+  const hex = q.replace(/[^0-9a-f]/gi, '').toLowerCase();
+  return hex.length >= (/[:-]/.test(q) ? 2 : 4) ? hex : null;
+}
+
+/** Name, MAC, IP, manufacturer or router; every word must match. Best matches first. */
+export function searchDevices(rows: DeviceRow[], query: string): DeviceRow[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const mac = macQuery(query);
+  const scored: Array<{ row: DeviceRow; score: number }> = [];
+  for (const row of rows) {
+    const name = fold(row.name);
+    const text = [name, fold(row.hostname), row.ip, fold(row.manufacturer), fold(row.where), row.mac.toLowerCase()].join('\n');
+    const macHit = mac !== null && row.mac.replace(/[^0-9a-f]/gi, '').toLowerCase().includes(mac);
+    if (!macHit && !words.every(w => text.includes(w))) continue;
+    const score = (name.startsWith(words[0]) || row.ip === words[0] ? 0 : name.includes(words[0]) || macHit ? 1 : 2)
+      + (row.kind === 'away' ? 10 : 0);
+    scored.push({ row, score });
+  }
+  return scored
+    .sort((a, b) => a.score - b.score || a.row.name.localeCompare(b.row.name, 'de'))
+    .map(s => s.row);
+}
+
+// ── Problems ─────────────────────────────────────────────────────────────
+
+export interface ProblemRow { id: string; level: 'warn' | 'bad'; name: string; text: string; expert: string; nodeId: string }
+
+/** Everyday words for the panel's rule texts; the original stays for experts. */
+function plainProblem(id: string, message: string): string {
+  if (id === 'gw-wan-offline') return 'Der Hauptrouter antwortet nicht oder das Internet ist weg';
+  if (id === 'gw-cpu-high') return 'Der Router ist stark ausgelastet';
+  if (id === 'gw-ram-high') return 'Der Arbeitsspeicher ist fast voll';
+  if (id === 'gw-ping-null') return 'Das Internet antwortet nicht';
+  if (id === 'gw-ping-high') return 'Das Internet reagiert langsam';
+  if (id === 'gw-wan-traffic-high') return 'Sehr viel Datenverkehr';
+  if (id.startsWith('ap-offline-')) return 'Der Router antwortet nicht';
+  if (id.startsWith('ap-overloaded-')) return 'Sehr viele Geräte an diesem Router';
+  if (id.startsWith('ap-backhaul-poor-')) return 'Schwache Funkverbindung zum nächsten Router';
+  if (id.startsWith('client-signal-poor-')) return 'Schwacher WLAN-Empfang';
+  return message;
+}
+
+/** One row per problem: exactly the rows the panel's tab "Alarme" counts. */
+export function problemRows(data: TopologyData): ProblemRow[] {
+  const p = collectProblems(data);
+  const rules = [...p.critical, ...p.warning].map((a): ProblemRow => ({
+    id: a.id, level: a.severity === 'critical' ? 'bad' : 'warn', name: a.nodeName,
+    text: plainProblem(a.id, a.message), expert: a.message, nodeId: a.nodeId,
+  }));
+  const state = (n: { id: string; name: string; status: NodeStatus }, text: string, expert: string): ProblemRow => ({
+    id: `status-${n.id}`, level: n.status === 'offline' ? 'bad' : 'warn', name: n.name, text, expert, nodeId: n.id,
+  });
+  const router = (n: Gateway | AccessPoint) => n.status === 'offline'
+    ? state(n, 'Der Router antwortet nicht', 'Router offline')
+    : state(n, 'Der Router meldet eine Warnung', 'Status: Warnung');
+  const rows = [
+    ...rules,
+    ...(p.statusGateway ? [router(p.statusGateway)] : []),
+    ...p.statusAPs.map(router),
+    ...p.statusClients.map(c => c.status === 'offline'
+      ? state(c, 'Gerät ist nicht erreichbar', 'Gerät offline')
+      : state(c, signalQuality(c.signal) === 'poor' ? 'Schwacher WLAN-Empfang' : 'Mäßiger WLAN-Empfang', `Signal: ${c.signal} dBm`)),
+  ];
+  return rows.sort((a, b) => Number(b.level === 'bad') - Number(a.level === 'bad'));
+}
+
+// ── Wi-Fi networks and switches ──────────────────────────────────────────
+
+export interface WifiRow { ssid: string; bands: string[]; channels: string[]; routers: number }
+
+export function wifiRows(data: TopologyData): WifiRow[] {
+  const map = new Map<string, { bands: Set<string>; channels: Set<string>; routers: Set<string> }>();
+  for (const r of [data.gateway, ...data.accessPoints]) {
+    for (const s of r.ssids ?? []) {
+      const row = map.get(s.ssid) ?? { bands: new Set(), channels: new Set(), routers: new Set() };
+      if (s.band) row.bands.add(s.band);
+      if (s.channel) row.channels.add(String(s.channel));
+      row.routers.add(r.id);
+      map.set(s.ssid, row);
+    }
+  }
+  return [...map].map(([ssid, r]) => ({
+    ssid, bands: [...r.bands].sort(), channels: [...r.channels].sort((a, b) => +a - +b), routers: r.routers.size,
+  })).sort((a, b) => b.routers - a.routers || a.ssid.localeCompare(b.ssid, 'de'));
+}
+
+export const managedSwitches = (data: TopologyData): SwitchNode[] => data.switchNodes.filter(s => s.managed);
+
+// ── Words ────────────────────────────────────────────────────────────────
+
+/** "gerade eben", "vor 5 Min.", "vor 3 Std.", "vor 2 Tagen". */
+export function ago(seconds: number): string {
+  if (seconds < 60) return 'gerade eben';
+  if (seconds < 3600) return `vor ${Math.floor(seconds / 60)} Min.`;
+  if (seconds < 86400) return `vor ${Math.floor(seconds / 3600)} Std.`;
+  const days = Math.floor(seconds / 86400);
+  return `vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
+}

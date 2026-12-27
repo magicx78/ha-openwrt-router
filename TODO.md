@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.59.15
+Stand: 2026-12-27 · Version: v1.60.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -17,7 +17,28 @@ Stand: 2026-12-27 · Version: v1.59.15
   Hinweis je neuer Version, Abfrage nur einmal am Tag.
 - [ ] **Geräte mit abweichendem Namen in der offiziellen Liste** (z. B. Raspberry Pi: `rpi-4`) stehen auf
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
-- [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
+- [ ] **Anzeige im Panel** („Einfach“ und „Experte“), auf Grundlage von `docs/panel-views.md`.
+
+### Offen aus den Dashboard-Karten (1.60.0)
+
+- [ ] **Nach dem Update an der echten Instanz prüfen:** beide Karten im Karten-Auswahlfenster, Suche nach
+  Name und MAC, gleiche Problemzahl wie im Panel, Anzeige am Handy und in der App.
+- [ ] **Alte Karte ablösen:** Auf dem Dashboard „alt“ liegt noch die von Hand installierte
+  `custom:openwrt-topology-card`; `lovelace/network-topology-card.html` ist ihr Vorläufer im Repo.
+  Beides erst nach Rückfrage entfernen.
+- [ ] **Verlauf der Internet-Datenrate** in der großen Karte (heute nur der aktuelle Wert).
+- [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch).
+
+### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
+
+- [x] **Umschalter und einfache Ansicht** im Panel gebaut.
+- [ ] **Nach dem Update am echten Panel prüfen:** Start als Administrator mit „Experte“, als normaler
+  Benutzer mit „Einfach“; gleiche Problemzahl in beiden; einfache Ansicht in der Companion-App.
+- [ ] **Startassistent für neue Router,** Schritt für Schritt.
+- [ ] **Fachbegriffe erklären:** in „Experte“ beim Antippen.
+- [ ] **Gäste-WLAN mit QR-Code** in „Einfach“; Rechte und Umgang mit dem Kennwort vorher klären.
+- [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
+- [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 
 ### Offen aus der Fehlersuche 2026-12-27
 
@@ -38,8 +59,8 @@ Stand: 2026-12-27 · Version: v1.59.15
 - [x] **Tabs am echten Panel (1.59.14) angesehen,** Funde behoben (1.59.15).
   Kanalplan im Panel bestätigt: 11 Konflikte, 2 vermeidbar, 9 unvermeidbar; „ungeprüft“ einmal je
   Vorschlag; WiFi-Status „Aus“. „Bereit“ ist nicht zu sehen, solange die Funkanalyse aus ist.
-- [ ] **Nach dem Update am echten Panel prüfen:** Namen im Tab „Geräte“, Filter und Lease-Zeit der
-  Clients, Risiko „Niedrig“ im Configuration Manager bei unveränderter Konfiguration.
+- [x] **Am echten Panel geprüft (2026-12-27, 1.59.15):** Namen im Tab „Geräte“, Filter und Lease-Zeit
+  der Clients, Risiko „Niedrig“ im Configuration Manager bei unveränderter Konfiguration.
 - [ ] **„Ansicht anpassen“** setzt nur Zoom und Lage zurück; große Topologien passen danach nicht
   ganz ins Fenster.
 - [ ] **Beschriftung der Kante „LAN1“** liegt teils hinter der Switch-Karte.
@@ -969,8 +990,8 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       (SSH-Fallback-Notification, Outage-Notification, Event-Timeline-Meldungen
       „WAN verbunden/getrennt", „CPU-Last erhöht", …) übersetzbar machen.
       Hängt sinnvoll mit der Repairs-Migration zusammen.
-- [ ] **`topology_card`-WIP-Modul** — Import ist seit v1.19.0 geguardet; Modul
-      fertigstellen oder Guard + Referenzen entfernen.
+- [x] **`topology_card`-WIP-Modul** — fertig: liefert die beiden Dashboard-Karten aus
+      (`docs/dashboard-cards.md`).
 - [ ] Optional: **pytest-homeassistant-custom-component** als zusätzliche
       Smoke-Test-Ebene (echte `hass`-Fixture für Setup/Unload/Config-Flow) —
       bestehende Mock-Suite bleibt die Basis.
@@ -1018,9 +1039,48 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 
 ### Entities / Features (Roadmap)
 
-- [ ] Per-Client Online-Zeit
-- [ ] Link-Quality-Metriken (Signal/Noise pro Radio)
-- [ ] Parental Control Support
+- [x] Per-Client Online-Zeit — Attribut `connected_since` am Device Tracker und Sensor
+      `ClientConnectionUptimeSensor` (`client_entities.py`)
+- [x] Link-Quality-Metriken (Signal/Noise pro Radio) — `OpenWrtRadioSensor` (`sensor.py`)
+- Parental Control: siehe „Internet-Pause je Gerät“ im nächsten Abschnitt.
+
+### Ideen aus dem Vergleich mit ähnlicher Software (2026-12-27)
+
+Quellen und Tabelle: `docs/plans/2026-12-27-vergleich-aehnliche-software.md`. Geordnet nach Nutzen und
+Risiko; gebaut ist, was abgehakt ist. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
+
+**Zuerst bauen:**
+
+- [x] **1. Hinweis auf neue OpenWrt-Version** (klein, Laien und Administratoren). Je Router eine
+  Update-Anzeige in HA: installierte und neueste Version, Link zu den Änderungen, Warnung, wenn der
+  Versionszweig keine Updates mehr bekommt. Nur Anzeige, kein Installieren. Abschaltbar, weil HA dafür
+  einmal am Tag die Versionsliste von openwrt.org lädt. Rest: Abschnitt „Hinweis auf neue
+  OpenWrt-Versionen“ oben.
+- [ ] **2. Internet-Protokoll** (mittel, Laien und Administratoren). Verfügbarkeit in Prozent, Ausfälle
+  mit Beginn und Dauer, Antwortzeit und Verlust über 30 Tage, als Datei für den Internetanbieter.
+  Auf Wunsch mit den Werten der HA-Integration Speedtest.net. Nur lesend; Zahlen auch für den
+  Wochenbericht nutzbar.
+- [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
+  ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
+  und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
+  trennen, Flow-Offloading, wechselnde private MAC, IPv6, Rückweg, keine Sperre für HA, Router und
+  Access Points. Plan vorgelegt: `docs/plans/2026-12-27-internet-pause.md`; Sperrweg im
+  simulierten Netz (IPv4/TCP) erprobt, Freigabe offen.
+
+**Danach:**
+
+- [ ] **4. Geräteakte** (mittel, Laien). Name und „kenne ich“ gibt es bisher nur im Security Center;
+  überall im Panel nutzen, dazu Art, Besitzer und Notiz.
+- [ ] **5. Gerät aufwecken** (klein, Laien). Wake-on-LAN-Knopf in der Geräteliste, gesendet von HA.
+  Reicht meist nur im selben Netz, nicht über VLANs.
+- [ ] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Device Tracker gibt es
+  bisher nur für WLAN-Geräte.
+- [ ] **7. Übersicht offener Türen** (mittel, Administratoren). Alle Portfreigaben und UPnP in
+  einfachen Worten mit Bewertung; heute meldet nur der Configuration Manager Änderungen. Nur lesend.
+- [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
+  Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
+- [ ] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
+  Verkehr je Gegenstelle. Nur lesend.
 
 ---
 

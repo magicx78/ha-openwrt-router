@@ -45,6 +45,7 @@ import { EnterpriseView } from './components/EnterpriseView';
 import { hasEnterpriseTabs } from './enterprise/registry';
 import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
+import type { ViewMode } from './simple/viewMode';
 
 type SelectedEntity =
   | { type: 'gateway'; data: Gateway }
@@ -73,16 +74,20 @@ interface Props {
   data: TopologyData;
   /** Network intelligence API (P7); absent in the standalone dev mode. */
   intel?: IntelApi;
+  /** Tab to start with (the view "Einfach" links to "Alarme"). */
+  initialTab?: SidebarTab;
+  /** Switch to the view "Einfach"; absent = no switch shown. */
+  onViewChange?: (view: ViewMode) => void;
 }
 
 const MIN_ZOOM  = 0.25;
 const MAX_ZOOM  = 3.0;
 const ZOOM_STEP = 0.12;
 
-export function TopologyView({ data, intel }: Props) {
+export function TopologyView({ data, intel, initialTab = 'topology', onViewChange }: Props) {
   // ── Sidebar + active tab ─────────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<SidebarTab>('topology');
+  const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab);
   const showEnterprise = hasEnterpriseTabs();
   useEffect(() => {
     if (activeTab === 'enterprise' && !showEnterprise) setActiveTab('topology');
@@ -700,6 +705,7 @@ export function TopologyView({ data, intel }: Props) {
           onResetLayout={resetLayout}
           motionOff={motionOff}
           onToggleMotion={toggleMotion}
+          onViewChange={onViewChange}
         />
 
         {/* Heatmap legend: hangs from a zero-height anchor right below the
@@ -775,7 +781,7 @@ export function TopologyView({ data, intel }: Props) {
           />
         )}
         {activeTab === 'enterprise' && <EnterpriseView />}
-        {activeTab === 'settings' && <SettingsView />}
+        {activeTab === 'settings' && <SettingsView onViewChange={onViewChange} />}
         {activeTab === 'compare' && <CompareView data={data} />}
 
         {/* ── Topology zoom/pan canvas ─────────────────────────── */}

@@ -1,0 +1,67 @@
+# Dashboard-Karten
+
+Zwei Karten für normale Home-Assistant-Dashboards. Die Integration bringt sie mit: kein Download,
+kein Eintrag unter „Ressourcen“.
+
+| Karte | Typ | Wofür |
+|---|---|---|
+| OpenWrt Router (klein) | `custom:openwrt-router-mini-card` | Läuft alles? Internet, Router, Geräte, Datenrate, wichtigstes Problem. Antippen öffnet das Netzwerk-Panel. |
+| OpenWrt Router (groß) | `custom:openwrt-router-card` | Eine ganze Seite zum Netzwerk mit Gerätesuche. |
+
+![Kleine Karte in beiden Ansichten](images/dashboard-cards/klein.jpg)
+
+![Große Karte, Ansicht „Einfach“](images/dashboard-cards/gross-einfach.jpg)
+
+Die Bilder zeigen ein erfundenes Netzwerk. Weitere: [Ansicht „Experte“ im Neon-Aussehen](images/dashboard-cards/gross-experte.jpg),
+[Suche am Handy](images/dashboard-cards/handy-suche.jpg), [Einstellungen](images/dashboard-cards/einstellungen.jpg).
+
+## Einrichten
+
+1. Nach dem Update Home Assistant neu starten und die Seite im Browser neu laden.
+2. Dashboard bearbeiten → „Karte hinzufügen“ → nach „OpenWrt“ suchen.
+3. Für eine ganze Seite: neue Ansicht vom Typ „Panel (eine Karte)“ anlegen und die große Karte einfügen.
+
+## Einstellen
+
+Alles geht im Karten-Editor ohne YAML. Bei „Was soll die Karte zeigen?“ entfernt ✕ einen Teil, das Feld
+darunter fügt einen hinzu, Ziehen ändert die Reihenfolge.
+
+| Option | Karte | Werte |
+|---|---|---|
+| `view` | beide | `simple` (Einfach, Vorgabe) oder `expert` (Experte: dBm, Funkband, VLAN, CPU, RAM, Anschlüsse, Firmware, WAN-IP) |
+| `design` | beide | `ha` (Farben des Dashboards, Vorgabe) oder `owl` (Neon wie das Netzwerk-Panel) |
+| `title` | beide | Überschrift, sonst keine |
+| `routers` | beide | Liste von Geräte-IDs; leer = alle Router. Gilt für die Router-Anzeige, nicht für Suche, Geräte und Probleme |
+| `items` | klein | `internet`, `routers`, `devices`, `traffic`, `problems`, dazu möglich `weak`, `search` |
+| `navigation_path` | klein | Seite beim Antippen, Vorgabe `/openwrt-topology` |
+| `sections` | groß | `search`, `status`, `problems`, `internet`, `routers`, `weak`, `recent`, `top`, `devices`, dazu möglich `wifi`, `switches`. Das Suchfeld steht immer oben |
+| `rows` | groß | Einträge je Liste, 1 bis 20, Vorgabe 5 („Alle Geräte“ zeigt zuerst doppelt so viele) |
+
+## Suche
+
+Findet Geräte und Router nach Name, MAC-Adresse, IP-Adresse, Hersteller oder Router. Ein Teil genügt. Die
+MAC-Adresse geht in jeder Schreibweise (`02:00:5e…`, `02-00-5E…`, `0200.5e…`, `02005e…`), ohne Trennzeichen ab
+vier Zeichen. Auch Geräte, die gerade nicht verbunden sind, erscheinen, wenn Home Assistant einen
+Geräte-Tracker dieser Integration für sie hat. Antippen klappt die Einzelheiten auf.
+
+## Gut zu wissen
+
+- **Wer sieht die Karten?** Sie lesen dieselben Daten wie das Netzwerk-Panel, also nur Administratoren.
+  Andere Benutzer sehen einen Hinweis. Die Option „Topologie-Panel allen Benutzern anzeigen“ öffnet
+  Panel und Karten für alle.
+- Die Karten zeigen nur an. Sie schalten nichts und fragen keinen Router ab; sie lesen alle 30 Sekunden
+  den vorhandenen Stand, alle Karten einer Seite zusammen einmal, im Hintergrund gar nicht.
+- Problemzahl und Internet-Zustand kommen aus denselben Regeln wie im Panel ([Ansichten](panel-views.md)).
+  Karte und Panel sagen also nie Verschiedenes. Die Ansicht der Karte ist eine eigene Einstellung und
+  folgt nicht dem Schalter im Panel.
+- Empfang erscheint nur bei WLAN und nur mit aktuellem Messwert, sonst bleibt er leer.
+- „Meiste Daten“ zählt seit der letzten Verbindung des Geräts und nur im WLAN.
+- Die ältere, von Hand installierte Karte `custom:openwrt-topology-card` bleibt unberührt.
+
+## Für Entwickler
+
+Quelltext in `frontend/topology/src/cards/`, eigenes Bundle `frontend/dist/router-cards.js` ohne React
+(`npm run build` baut beide Bundles, `npx vite build -c vite.cards.config.ts` nur dieses). Nach einem
+Neubau `_CARDS_VERSION` in `topology_card.py` ändern und Prüfsumme in `tests/test_topology_card.py` ergänzen.
+Die Karten melden sich erst an, wenn die Oberfläche von Home Assistant gestartet ist: Sie tauscht beim Start
+`window.customElements` aus, vorher angemeldete Karten wären dem Dashboard unbekannt.
