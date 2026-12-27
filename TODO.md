@@ -6,6 +6,13 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit)
+
+- [ ] **Nach dem Update an der echten Instanz prüfen:** Statusleiste, Seitenleiste, Fußzeile und
+  Tab „Alarme“ zeigen dieselbe Zahl; ein Eintrag außerhalb der Planung nennt unter „Was würde
+  blockieren“ nur `blocked_by`. Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem
+  Titel in der „Zeitreise“.
+
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
 - [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine

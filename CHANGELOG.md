@@ -4,6 +4,18 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.59.14] - 2026-12-27
+
+### Added
+
+- **Audit-Eintrag für die Wartung der ganzen Flotte.** Setzen, Verschieben und Beenden unter
+  „Diagnose → Einstellungen“ stehen jetzt im Audit-Log des Enterprise-Core
+  (`network_intelligence.maintenance_set` / `.maintenance_ended`): wer, wann, Flotte, Dauer
+  bzw. Restzeit. Läuft die Wartung von selbst ab, gibt es keinen eigenen Eintrag; das
+  geplante Ende steht im Eintrag vom Setzen. Die „Zeitreise“ zeigt beide mit deutschem Titel.
+- **Diagnose-Download:** Der Block `intelligence` zeigt auch die Wartung der Flotte
+  (`maintenance_fleet`, `maintenance_fleet_until`), bisher nur die des Routers.
+
 ### Changed
 
 - **Self-Healing-Tab: „Was würde blockieren“** zeigt für Einträge außerhalb der Planung (etwa ein
@@ -13,8 +25,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   läuft, Urteil frühestens …“ mit Beginn und „Vorher-Messung vorhanden: ja/nein“. Der Zeitpunkt
   zählt ab dem Verlaufseintrag; geht die Sicherheitsuhr (`verify.started_at`) nach, steht ihr Wert
   daneben. Fehlt die Vorher-Messung, nennt der Tab keinen Zeitpunkt.
-- Bundle neu gebaut, `_PANEL_VERSION` `20261227-heal-display-1`. Nur Anzeige: Freigabelogik,
-  Richtlinien und `WRITE_PATH_RELEASED` unverändert.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-release-1`. Self-Healing nur in der Anzeige geändert:
+  Freigabelogik und Richtlinien unverändert, `WRITE_PATH_RELEASED` bleibt `False`.
 
 ### Fixed
 
@@ -31,16 +43,6 @@ All notable changes to the OpenWrt Router integration will be documented in this
     beiden Zahlen mit, waren im Tab aber nicht zu sehen; jetzt stehen sie dort in einem
     eigenen Abschnitt „Hinweise“.
   - Die Fußzeile nennt kritische Meldungen und Warnungen zusammen („1 kritisch, 2 Warnungen“).
-
-### Added
-
-- **Audit-Eintrag für die Wartung der ganzen Flotte.** Setzen, Verschieben und Beenden unter
-  „Diagnose → Einstellungen“ stehen jetzt im Audit-Log des Enterprise-Core
-  (`network_intelligence.maintenance_set` / `.maintenance_ended`): wer, wann, Flotte, Dauer
-  bzw. Restzeit. Läuft die Wartung von selbst ab, gibt es keinen eigenen Eintrag; das
-  geplante Ende steht im Eintrag vom Setzen. Die „Zeitreise“ zeigt beide mit deutschem Titel.
-- **Diagnose-Download:** Der Block `intelligence` zeigt auch die Wartung der Flotte
-  (`maintenance_fleet`, `maintenance_fleet_until`), bisher nur die des Routers.
 
 ## [1.59.13] - 2026-12-21
 

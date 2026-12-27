@@ -92,8 +92,8 @@ BUNDLE_VERSIONS = {
     "9f4352ae0689cc0fbfeb0cdccf22672d03b5c70962d7ddb40e0bd6f55e3a928e": "20261221-channelplan-1",
     # 1.59.13: Kanalplan pairs resolved/remaining, glide/width rests of #158, "Aus"
     "5fc1b1317898cb3fff6d5c4efef702819937dd2842f3487d03b91d9bfd441fbd": "20261221-consistent-1",
-    # Zeitreise: titles of the fleet maintenance audit entries
-    "5ec0bab98edd916c185f8bb52992a4960fa5555920a1a3970de3535632988b2d": "20261227-fleet-maintenance-1",
+    # 1.59.14: Self-Healing display, one problem count, fleet maintenance titles
+    "162c6b92829aa9ea6b8ef6b07ab88df9db018f79328ca3b39cda4e9a48e7c5f5": "20261227-release-1",
 }
 
 CDN_HOSTS = (
