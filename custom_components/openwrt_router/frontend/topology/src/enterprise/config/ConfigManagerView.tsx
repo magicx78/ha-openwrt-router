@@ -29,6 +29,7 @@ import {
   formatRelative,
   formatTime,
   isDriftOpen,
+  isForeignExport,
   label,
   lastBackupText,
   latestVersion,
@@ -312,10 +313,18 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
           <ul className="cfg-list">
             {exportPending.map(a => {
               const v = versions?.find(x => x.backupId === a.subjectId);
+              const foreign = isForeignExport(a);
               return (
                 <li key={a.approvalId} className="cfg-approval">
-                  <span>{label(APPROVAL_ACTION_LABEL, a.action)} · {label(APPROVAL_STATUS_LABEL, a.status)} · bis {formatTime(a.expiresAt)}</span>
-                  {v && <button type="button" className="diag-btn cfg-btn" onClick={() => setModal({ kind: 'export', version: v, resume: a })}>Fortsetzen</button>}
+                  <span>
+                    {label(APPROVAL_ACTION_LABEL, a.action)} · {label(APPROVAL_STATUS_LABEL, a.status)} · bis {formatTime(a.expiresAt)}
+                    {foreign && <> · von einem anderen Administrator</>}
+                  </span>
+                  {v && !(foreign && a.status === 'approved') && (
+                    <button type="button" className="diag-btn cfg-btn" onClick={() => setModal({ kind: 'export', version: v, resume: a })}>
+                      {foreign ? 'Ansehen und entscheiden' : 'Fortsetzen'}
+                    </button>
+                  )}
                 </li>
               );
             })}

@@ -23,6 +23,8 @@ import {
   CAP_REASON_TEXT,
   capReasonText,
   exportReduce,
+  refreshedApproval,
+  waitsForOtherAdmin,
   groupChangesByArea,
   isCriticalChange,
   parseApproval,
@@ -342,6 +344,32 @@ test('restoreImpact flags reboot, connection loss and blocking findings', () => 
 const APPROVAL = parseApproval({ approval_id: 'apr_1', action: 'export', status: 'pending',
   requested_by: { kind: 'user', mine: true }, expires_at: '2026-11-18T12:15:00Z' });
 const APPROVED = { ...APPROVAL, status: 'approved' };
+
+test('export: with a second admin the requester waits and the other one approves', () => {
+  const own = { ...APPROVAL, routerId: 'rtr_1', otherAdminRequired: true };
+  let s = exportReduce(exportReduce(exportInit(), { type: 'request' }), { type: 'requested', approval: own });
+  s = exportReduce(s, { type: 'acknowledge', value: true });
+  assert.equal(waitsForOtherAdmin(s.approval), true);
+  assert.equal(canApprove(s, NOW), false);
+  assert.equal(exportApproveOptions(s, NOW), null);
+  // Still waiting: nothing changes. Approved: the download needs the tick as before.
+  assert.equal(exportReduce(s, { type: 'refreshed', approval: refreshedApproval(own, [own]) }), s);
+  const yes = refreshedApproval(own, [{ ...own, status: 'approved' }]);
+  const ready = exportReduce(exportReduce(s, { type: 'refreshed', approval: yes }), { type: 'acknowledge', value: true });
+  assert.equal(ready.step, 'approved');
+  assert.equal(canDownload(ready, NOW), true);
+  // Gone from the list: rejected.
+  const no = exportReduce(s, { type: 'refreshed', approval: refreshedApproval(own, []) });
+  assert.deepEqual([no.step, no.approval.status, no.renew], ['failed', 'rejected', true]);
+  // The other admin approves, but never downloads.
+  const theirs = { ...own, requestedByMine: false };
+  let o = exportReduce(exportInit(), { type: 'resume', approval: theirs });
+  o = exportReduce(o, { type: 'acknowledge', value: true });
+  assert.equal(canApprove(o, NOW), true);
+  o = exportReduce(exportReduce(o, { type: 'approve' }), { type: 'approved', approval: { ...theirs, status: 'approved' } });
+  assert.equal(canDownload(exportReduce(o, { type: 'acknowledge', value: true }), NOW), false);
+  assert.match(errorInfo(new ConfigApiError(403, 'authorization_denied', false, { reason: 'no_second_admin' }, null)).message, /zweiten Administrators/);
+});
 
 test('export: approve and download stay locked until the plaintext warning is confirmed', () => {
   let s = exportInit();

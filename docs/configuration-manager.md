@@ -68,6 +68,7 @@ beim Core angemeldet ist (die Integration meldet ihn selbst an) oder solange der
 | `config_backup_schedule` | `daily` / `off` | `daily` | `daily`: ein Backup pro Tag. `off`: nur Dienst, Panel, Release-Wechsel und Drift-Versionen. Wirkt nur bei eingeschaltetem Backup. |
 | `config_backup_time` | Uhrzeit (`HH:MM:SS`, Ortszeit von Home Assistant) | `03:30:00` | Startzeit des Tageslaufs. Jeder Router bekommt einen festen Versatz von 0 bis 59 Minuten und 59 Sekunden dazu. |
 | `config_drift_check` | Schalter | an | Drift-Prüfung, wenn die Poll-Daten eine konfigurationsnahe Änderung zeigen. Wirkt nur bei eingeschaltetem Backup. |
+| `export_second_admin` | Schalter, einer für alle Router | **aus** | Einen Export muss ein anderer Administrator freigeben als der, der ihn beantragt hat ([Abschnitt „Export“](#export-nur-admin)). |
 
 Der Manager liest die Optionen bei jedem Takt neu; es gibt keinen Update-Listener und kein
 Neuladen. Aktuelle Zeitplan-Änderungen gelten daher spätestens beim nächsten
@@ -394,7 +395,8 @@ Archiv anfordert).
   SSH als root, ist das Angebot als optional beschrieben.
 - **Drift**: Zustand, Zähler (kritisch, nicht einstufbar), „Drift jetzt prüfen“,
   „Unterschiede ansehen“, „Bestätigen“, „Als bekannt markieren“.
-- **Offene Freigaben**: begonnene Exporte fortsetzen.
+- **Offene Freigaben**: begonnene Exporte fortsetzen, freigegebene herunterladen, Anträge eines anderen
+  Administrators ansehen und entscheiden.
 - **Versionen**: Zeitleiste der letzten 30 Tage, Tabelle mit Zeit, Typ/Grund, Größe,
   Prüfsumme des gespeicherten Inhalts (Archiv, sonst UCI-Snapshot, sonst „–“; nie die des
   Inventars; gekürzt, voller Wert beim Daraufzeigen), Prüfzustand, Beschreibung und den
@@ -543,6 +545,15 @@ enthält. Im Panel bei der Version „Exportieren“:
 2. **Bestätigung**: Haken „Ich habe verstanden, dass die Datei alle Passwörter und Schlüssel
    im Klartext enthält“, dann freigeben.
 3. **Download**: **genau ein** Download je Freigabe. Ein zweites Einlösen scheitert.
+
+**Mit einem zweiten Administrator** (Option `export_second_admin`, ab Werk aus, gilt für alle Router): Den
+zweiten Schritt macht dann ein anderer Administrator. Er findet den Antrag beim selben Router unter „Offene
+Freigaben“. Das Fenster des Antragstellers fragt alle 10 Sekunden nach und bietet danach den Download an; auch
+später steht der freigegebene Export dort zum Fortsetzen. Herunterladen kann nur, wer beantragt hat. Der
+Antragsteller kann seinen Antrag zurückziehen. Kennt Home Assistant keinen zweiten aktiven Administrator, wird
+der Antrag gleich abgelehnt (`no_second_admin`). Eine Benachrichtigung gibt es nicht, also kurz Bescheid sagen.
+Grenze: Jeder Administrator kann die Option wieder ausschalten. Sie schützt vor Versehen, nicht vor einem
+böswilligen Administrator.
 
 Die Freigabe gilt 15 Minuten und geht bei einem HA-Neustart verloren (dann neu beantragen).
 Jeder Export steht im Audit-Log (`configuration.backup_exported`). Die Datei heißt

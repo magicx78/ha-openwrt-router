@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import ipaddress
 import logging
 import re
@@ -111,6 +112,7 @@ from .const import (
     OPTION_CONFIG_DRIFT_CHECK,
     OPTION_DISCOVERY_AUTO,
     OPTION_DISCOVERY_SUGGEST_OLD,
+    OPTION_EXPORT_SECOND_ADMIN,
     OPTION_FOLLOW_ALIGN_NOW,
     OPTION_FOLLOW_CATCH_UP,
     OPTION_FOLLOW_FOLLOWERS,
@@ -137,6 +139,7 @@ from .const import (
     SWITCH_SCAN_INTERVAL_MIN,
     WIRED_PRESENCE_AWAY_MIN_MAX,
     WIRED_PRESENCE_AWAY_MIN_MIN,
+    export_second_admin,
     is_switch_entry,
     normalise_switch_host,
     switch_unique_id,
@@ -238,6 +241,7 @@ _OPTION_SECTIONS: Final[dict[str, tuple[str, ...]]] = {
         "time_machine_",
         OPTION_SELF_HEALING_ENABLED,
         OPTION_LLM_CONNECTOR_ENABLED,
+        OPTION_EXPORT_SECOND_ADMIN,
     ),
 }
 _OPTIONS_GUIDE_URL: Final = (
@@ -421,6 +425,12 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 _write_llm_connector_through(self.hass, self.config_entry, llm_on)
                 await _apply_llm_connector_option(self.hass, llm_on)
             # --- end LLM connector
+            # --- Export only with a second admin: ONE switch for the fleet,
+            # off by default; read with every request, so nothing to apply.
+            if OPTION_EXPORT_SECOND_ADMIN in user_input:
+                second = new_opts.get(OPTION_EXPORT_SECOND_ADMIN) is True
+                new_opts[OPTION_EXPORT_SECOND_ADMIN] = second
+                _write_export_second_admin_through(self.hass, self.config_entry, second)
             if new_opts.get(OPTION_ALLOW_LINK_OFF) is True:
                 async_clear_issue(
                     self.hass, link_off_blocked_issue_id(self.config_entry.entry_id)
@@ -473,6 +483,7 @@ class OpenWrtOptionsFlow(OptionsFlow):
             # shown together with config_backup_enabled; read on every
             # schedule tick, so no update listener and no reload.
             schema = schema.extend(_config_manager_option_fields(opts))
+            schema = schema.extend(_export_second_admin_field(self.hass, opts))
             # --- end configuration manager options
         # --- WiFi RF Intelligence (1.48.0): always offered, all off by
         # default; read on every poll, so no update listener and no reload.
@@ -1510,6 +1521,42 @@ def _config_manager_option_fields(opts: Any) -> dict[Any, Any]:
         vol.Optional(OPTION_CONFIG_BACKUP_TIME, default=at): TimeSelector(),
         vol.Optional(OPTION_CONFIG_DRIFT_CHECK, default=drift is not False): bool,
     }
+
+
+def _export_second_admin_field(hass: Any, opts: Any) -> dict[Any, Any]:
+    """The fleet-wide switch; its default is the fleet state (off)."""
+    on = opts.get(OPTION_EXPORT_SECOND_ADMIN) is True
+    with contextlib.suppress(Exception):  # the form never fails because of it
+        on = on or export_second_admin(hass)
+    return {vol.Optional(OPTION_EXPORT_SECOND_ADMIN, default=on): bool}
+
+
+def _write_export_second_admin_through(hass: Any, entry: Any, on: bool) -> None:
+    """Give every other router entry the same value.
+
+    Only entries whose value differs are updated, with all their other
+    options kept. Errors are logged by type only and never stop the form.
+    """
+    try:
+        entries = hass.config_entries.async_entries(DOMAIN)
+    except Exception:  # noqa: BLE001
+        return
+    if not isinstance(entries, list):
+        return
+    for other in entries:
+        if other.entry_id == entry.entry_id or is_switch_entry(other):
+            continue
+        options = dict(getattr(other, "options", None) or {})
+        if (options.get(OPTION_EXPORT_SECOND_ADMIN) is True) == on:
+            continue
+        options[OPTION_EXPORT_SECOND_ADMIN] = on
+        try:
+            hass.config_entries.async_update_entry(other, options=options)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning(
+                "Second-admin switch not written to another router (%s)",
+                type(err).__name__,
+            )
 
 
 # --- end configuration manager options

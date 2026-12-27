@@ -96,7 +96,8 @@
               "time_machine_enabled": "Time machine: record events",
               "time_machine_clients": "Time machine: also record Wi-Fi devices",
               "self_healing_enabled": "Self-Healing: watch for faults",
-              "llm_connector_enabled": "AI assistants may read network data"
+              "llm_connector_enabled": "AI assistants may read network data",
+              "export_second_admin": "Download a router backup: a second admin must agree"
             },
             "data_description": {
               "discovery_auto": "Home Assistant looks for new OpenWrt routers by itself and offers them under “Discovered”; you only enter the password. Recommendation: on. Off, no router is offered any more; adding one by hand still works.",
@@ -104,7 +105,8 @@
               "time_machine_enabled": "Keeps for 14 days when something failed or changed. No additional requests to the router. Recommendation: on, if you want to look up faults later.",
               "time_machine_clients": "Also keeps which device was connected to which router and when. Only administrators see this. Recommendation: off, unless you are looking for a fault. Turning it off deletes these records.",
               "self_healing_enabled": "Detects faults and shows what helps. Nothing on the routers is changed. Recommendation: on.",
-              "llm_connector_enabled": "An AI program that you connect yourself can answer questions about the network but change nothing. Names and addresses of your devices are sent to its provider. Recommendation: off, if you do not use this. [Text for connecting it]({prompturl})"
+              "llm_connector_enabled": "An AI program that you connect yourself can answer questions about the network but change nothing. Names and addresses of your devices are sent to its provider. Recommendation: off, if you do not use this. [Text for connecting it]({prompturl})",
+              "export_second_admin": "Whoever wants to download a backup can no longer approve it alone. Another administrator has to agree in the panel. Recommendation: off, unless several people manage your Home Assistant."
             }
           }
         }

@@ -7,14 +7,14 @@
  * only behind `import.meta.env.DEV`, so it is not part of the built bundle.
  *
  * Scenarios (?configmock=<name>): default, empty, forbidden, gone,
- * unavailable, conflict, slow, encrypted. All data is invented: no real hosts, keys or
+ * unavailable, conflict, slow, encrypted, second_admin. All data is invented: no real hosts, keys or
  * addresses.
  */
 
 import { createConfigApi } from './configApi.ts';
 import type { ConfigApi, ConfigHass } from './configTypes';
 
-export const MOCK_SCENARIOS = ['default', 'empty', 'forbidden', 'gone', 'unavailable', 'conflict', 'slow', 'encrypted'] as const;
+export const MOCK_SCENARIOS = ['default', 'empty', 'forbidden', 'gone', 'unavailable', 'conflict', 'slow', 'encrypted', 'second_admin'] as const;
 export type MockScenario = (typeof MOCK_SCENARIOS)[number];
 
 /** Secrets of the `encrypted` scenario (and the code the setup shows). */
@@ -206,6 +206,13 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
     approvals.set(a.approval_id, a);
     return a;
   };
+  // Option "zweiter Admin": my own export waits; the other admin says yes after 15 s. One request of theirs waits for me.
+  const second = scenario === 'second_admin';
+  const mine = (a: Json) => (a.requested_by as Json).mine === true;
+  if (second && routers[0]) {
+    const other = newApproval('export', routers[0].summary.router_id as string, routers[0].versions[0].backup_id as string);
+    Object.assign(other, { other_admin_required: true, requested_by: { kind: 'user', mine: false } });
+  }
   const readOnly = scenario === 'conflict';
 
   // Archive encryption, as the backend behaves (config_vault.py).
@@ -422,14 +429,19 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
         });
       }
       if (method === 'POST' && seg[2] === 'export') {
-        return respond(200, newApproval('export', r.summary.router_id as string, v.backup_id as string));
+        return respond(200, Object.assign(newApproval('export', r.summary.router_id as string, v.backup_id as string), { other_admin_required: second }));
       }
       return fail(404, 'not_found');
     }
     if (seg[0] === 'approvals') {
       if (method === 'GET' && seg.length === 1) {
         const want = q.get('router_id');
-        return respond(200, { approvals: [...approvals.values()].filter(a => !want || a.router_id === want) });
+        for (const [id, x] of approvals) {
+          if (second && mine(x) && x.status === 'pending' && Date.parse(x.expires_at as string) - now() < 15 * 60_000 - 15_000) {
+            approvals.set(id, { ...x, status: 'approved' });
+          }
+        }
+        return respond(200, { approvals: [...approvals.values()].filter(a => a.status === 'pending' || a.status === 'approved').filter(a => !want || a.router_id === want) });
       }
       const a = approvals.get(seg[1]);
       if (!a) return fail(409, 'approval_invalid');

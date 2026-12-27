@@ -266,4 +266,5 @@ def test_fleet_options_are_only_in_the_last_section() -> None:
         "time_machine_clients",
         "self_healing_enabled",
         "llm_connector_enabled",
+        "export_second_admin",
     }

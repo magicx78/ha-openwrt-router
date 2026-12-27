@@ -157,6 +157,16 @@ def is_switch_entry(entry: object) -> bool:
     )
 
 
+def export_second_admin(hass: object) -> bool:
+    """The fleet switch "an export needs a second admin": on as soon as any
+    router entry says on. The options flow writes it to every entry."""
+    entries = hass.config_entries.async_entries(DOMAIN)  # type: ignore[attr-defined]
+    return any(
+        (getattr(entry, "options", None) or {}).get(OPTION_EXPORT_SECOND_ADMIN) is True
+        for entry in entries
+    )
+
+
 def normalise_switch_host(host: str) -> str:
     """One text per address: trimmed, no trailing dot, lower case, and an IP
     address in its canonical form ("2001:DB8:0::1" -> "2001:db8::1")."""
@@ -911,6 +921,10 @@ OPTION_CONFIG_BACKUP_TIME = "config_backup_time"  # local time, "HH:MM:SS"
 DEFAULT_CONFIG_BACKUP_TIME = "03:30:00"
 OPTION_CONFIG_DRIFT_CHECK = "config_drift_check"
 DEFAULT_CONFIG_DRIFT_CHECK = True
+# ONE fleet-wide switch, off by default: an export must be approved by
+# another admin than the one who asked for it. Written through to every
+# router entry; it applies as soon as any entry says on (the stricter reading).
+OPTION_EXPORT_SECOND_ADMIN = "export_second_admin"
 # Runtime: one per HA instance, released after the last entry.
 CONFIG_MANAGER_MODULE = "config_manager"
 # Own event prefix: registering it is what entitles the module to its key

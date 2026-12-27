@@ -215,7 +215,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 Zurzeit nichts offen (Stand 2026-12-27).
 
-### In einem eigenen Thread oder Pull-Request (6)
+### In einem eigenen Thread oder Pull-Request (5)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
@@ -225,9 +225,6 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch). (Dashboard-Karten)
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
   (Ansichten „Einfach“ und „Experte“)
-- [ ] **Option „zweiter Admin muss Export freigeben“.** Heute darf der Anfordernde seinen
-      eigenen Export freigeben (das Audit vermerkt die Selbstfreigabe); als Option soll eine
-      Freigabe durch einen anderen Admin erzwungen werden können. (Configuration Manager)
 - [ ] **Event-i18n** — Texte der Ereignisliste im Panel sind im Coordinator fest deutsch („WAN
       verbunden/getrennt“, „CPU-Last erhöht“, …). Die SSH-Fallback-Meldung ist seit der
       Reparatur übersetzt. (HA-Modernisierung (Folgearbeiten aus dem Kompatibilitäts-Review 2026-07))
@@ -1036,6 +1033,8 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 
 Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 
+- [x] **Option „ein zweiter Admin muss zustimmen“** (2026-12-27): `export_second_admin`, ab Werk aus, ein Schalter
+      für alle Router; nur der Export ist betroffen, die Regel wird beim Antrag festgelegt.
 - [x] **Passphrase in einem Durchgang ändern** (2026-12-27): neuer Schlüssel, ältere Archive werden von
       selbst umgestellt, kein Zwischenstand im Klartext (docs/configuration-manager.md, Abschnitt 15).
 - [x] **Klartext-Reste in `removed/` und `orphaned/`** werden beim Umwandeln mit verschlüsselt (2026-12-27).

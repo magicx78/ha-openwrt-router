@@ -402,6 +402,7 @@ def approval_view(approval: Any) -> dict[str, Any]:
         "expires_at": data.get("expires_at"),
         "decided_by": data.get("decided_by"),
         "decided_at": data.get("decided_at"),
+        "other_admin_required": data.get("other_admin_required") is True,
     }
 
 
@@ -1378,7 +1379,7 @@ class ExportView(_PostView):
 
 
 class ApprovalsView(_GetView):
-    """R14: open requests of the panel's actions (optionally one router)."""
+    """R14: open requests and approved exports (optionally one router)."""
 
     readable_when_disabled = True  # open requests, so they can be rejected
 
@@ -1388,11 +1389,18 @@ class ApprovalsView(_GetView):
     async def handle(self, ctx: RequestContext, request: web.Request, **_: str) -> Any:
         router_id = request.query.get("router_id")
         rid = None if not router_id else ctx.router(router_id).router_id
-        return {"approvals": [approval_view(a) for a in _panel_approvals(ctx.api, rid)]}
+        # Approved exports too: another admin may have approved one while the
+        # requester was away; the download is still theirs to start.
+        found = [*_panel_approvals(ctx.api, rid), *ctx.api.approved_exports(rid)]
+        return {"approvals": [approval_view(a) for a in found]}
 
 
 class ApproveView(_PostView):
-    """R15: approve a request (the requester may approve their own)."""
+    """R15: approve a request.
+
+    The requester may approve their own, unless the option
+    ``export_second_admin`` was on when an export was requested.
+    """
 
     url = BASE_URL + "/approvals/{approval_id}/approve"
     name = f"{VIEW_NAME_PREFIX}approve"
