@@ -206,6 +206,10 @@ UBUS_IWINFO_SCAN = "scan"
 UBUS_WIRELESS_OBJECT = "network.wireless"
 UBUS_WIRELESS_STATUS = "status"
 
+# WireGuard status without any private key (vpn_status.py)
+UBUS_WIREGUARD_OBJECT = "luci.wireguard"
+UBUS_WIREGUARD_READ = "getWgInstances"
+
 UBUS_UCI_OBJECT = "uci"
 UBUS_UCI_GET = "get"
 UBUS_UCI_SET = "set"

@@ -1188,8 +1188,9 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   einfachen Worten mit Bewertung; heute meldet nur der Configuration Manager Änderungen. Nur lesend.
 - [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
   Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
-- [ ] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
-  Verkehr je Gegenstelle. Nur lesend.
+- [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
+  Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
+  - [ ] Nach dem Update am echten Panel prüfen: Tunnel `wg0`, Namen der Gegenstellen, Zeitpunkt.
 
 ---
 

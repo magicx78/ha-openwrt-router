@@ -6,6 +6,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Panel: VPN-Status für WireGuard,** nur lesend. „Einfach“ sagt, ob das VPN läuft und wer verbunden ist;
+  „Experte“ zeigt unter „Enterprise“ → „VPN“ je Gegenstelle den letzten Handshake und die Datenmengen, für
+  Administratoren auch Endpunkt und erlaubte Netze. Private und geteilte Schlüssel werden nie gelesen.
+  Gefragt wird nur bei offenem Panel und nur auf Routern mit WireGuard. Braucht `luci-proto-wireguard`
+  auf dem Router; die Rechte-Datei der Integration bleibt unverändert. Siehe `docs/vpn-status.md`.
+- Panel-Bundle neu gebaut, `_PANEL_VERSION` `20261227-vpn-1`.
 - **Geräteakte: eigener Name, Art, Besitzer und Notiz je Gerät** ([docs/device-records.md](docs/device-records.md)).
   Administratoren tragen sie in „Einfach“ und „Experte“ ein. Der Name erscheint im ganzen Panel und in den
   Dashboard-Karten, auch für Kabelgeräte. Gespeichert wird nur in Home Assistant, nicht auf den Routern;

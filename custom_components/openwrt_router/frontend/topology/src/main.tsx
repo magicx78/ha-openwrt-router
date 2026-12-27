@@ -14,6 +14,7 @@ import simpleCSS from './simple/simple.css?inline';
 import glossaryCSS from './glossary/glossary.css?inline';
 import internetLogCSS from './internetlog/internetlog.css?inline';
 import weeklyCSS from './weekly/weekly.css?inline';
+import vpnCSS from './vpn/vpn.css?inline';
 import usageCSS from './usage/usage.css?inline';
 import healingCSS from './healing/healing.css?inline';
 import tuneCSS from './wifitune/tune.css?inline';
@@ -34,6 +35,8 @@ import { bindTimeMachineHass } from './enterprise/timemachine/register';
 import { bindSelfHealingHass, installHealApi, installSelfHealingMock } from './enterprise/selfhealing/register';
 import { installWeekly } from './weekly/register';
 import { createWeeklyApi, type WeeklyApi } from './weekly/weeklyApi';
+import { installVpn } from './vpn/register';
+import { createVpnApi, type VpnApi } from './vpn/vpnApi';
 import { createUsageApi, type UsageApi } from './usage/usageApi';
 import { createHealApi, type HealApi } from './healing/healApi';
 import { installTune } from './wifitune/register';
@@ -47,7 +50,7 @@ import type { TuneApi } from './wifitune/tuneModel';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -72,6 +75,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _internetLog = createInternetLogApi(() => this._hass);
   // Weekly report: card in "Einfach", Enterprise tab in "Experte".
   private readonly _weekly = createWeeklyApi(() => this._hass);
+  // VPN status: card in "Einfach", Enterprise tab in "Experte"; reads only.
+  private readonly _vpn = createVpnApi(() => this._hass);
   // Internet usage: card in "Einfach", top of Traffic Analytics in "Experte".
   private readonly _usage = createUsageApi(() => this._hass);
   // The one Self-Healing choice: card in "Einfach", section of the tab in "Experte".
@@ -116,6 +121,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     bindSelfHealingHass(() => this._hass);
     installHealApi(this._heal);
     installWeekly(this._weekly);
+    installVpn(this._vpn);
     installUsage(this._usage);
     installTune(this._tune);
   }
@@ -278,7 +284,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} vpn={this._vpn} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -383,13 +389,14 @@ if (rootEl) {
   const devRoot = createRoot(devContainer);
   let devGuest: GuestApi | undefined;
   let devWeekly: WeeklyApi | undefined;
+  let devVpn: VpnApi | undefined;
   let devUsage: UsageApi | undefined;
   let devHeal: HealApi | undefined;
   let devTune: TuneApi | undefined;
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} vpn={devVpn} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -450,6 +457,15 @@ if (rootEl) {
     void import('./healing/healMock').then(m => {
       devHeal = m.createMockHealApi(devParams.get('healmock') || 'locked', !devParams.has('nonadmin'));
       installHealApi(devHeal);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?vpnmock[=scenario] shows the VPN status with invented answers
+  // (usual, idle, down, two, missing, denied, unreachable, none; vpn/vpnMock.ts).
+  if (import.meta.env.DEV && devParams.has('vpnmock')) {
+    void import('./vpn/vpnMock').then(m => {
+      devVpn = m.createMockVpnApi(devParams.get('vpnmock') || 'usual', !devParams.has('nonadmin'));
+      installVpn(devVpn);
       renderDev(MOCK_DATA);
     });
   }

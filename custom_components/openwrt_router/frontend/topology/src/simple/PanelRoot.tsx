@@ -7,6 +7,7 @@ import React, { useCallback, useState } from 'react';
 import type { TopologyData } from '../types';
 import type { IntelApi } from '../api';
 import type { WeeklyApi } from '../weekly/weeklyApi';
+import type { VpnApi } from '../vpn/vpnApi';
 import type { UsageApi } from '../usage/usageApi';
 import type { HealApi } from '../healing/healApi';
 import type { TuneApi } from '../wifitune/tuneModel';
@@ -26,6 +27,7 @@ interface Props {
   guest?: GuestApi;
   internetLog?: LoadInternetLog;
   weekly?: WeeklyApi;
+  vpn?: VpnApi;
   usage?: UsageApi;
   heal?: HealApi;
   tune?: TuneApi;
@@ -37,7 +39,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal, tune, records, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, internetLog, weekly, vpn, usage, heal, tune, records, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -52,7 +54,7 @@ export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal
     <GlossaryProvider language={language}>
       <RecordProvider value={records}>
       {view === 'simple' ? (
-        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} usage={usage} heal={heal} tune={tune} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} vpn={vpn} usage={usage} heal={heal} tune={tune} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}

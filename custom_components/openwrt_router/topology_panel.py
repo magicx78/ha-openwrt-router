@@ -511,6 +511,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
     # Imported here: client_views builds on this module's base view.
     from .client_views import client_api_views
     from .guest_wifi import guest_wifi_views
+    from .vpn_status import OpenWrtVpnView
 
     return (
         OpenWrtMeshSnapshotView(),
@@ -522,6 +523,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
         OpenWrtInternetLogView(),
         *client_api_views(),
         *guest_wifi_views(),
+        OpenWrtVpnView(),
     )
 
 

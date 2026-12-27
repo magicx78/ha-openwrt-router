@@ -134,6 +134,8 @@ from .const import (
     UBUS_UCI_SET,
     UBUS_USTEER_GET_CLIENTS,
     UBUS_USTEER_OBJECT,
+    UBUS_WIREGUARD_OBJECT,
+    UBUS_WIREGUARD_READ,
     UBUS_WIRELESS_OBJECT,
     UBUS_WIRELESS_STATUS,
     WAN_INTERFACE_NAMES,
@@ -4631,6 +4633,38 @@ class OpenWrtAPI:
         text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
         return _parse_uci_show(text, "wireless")
 
+    async def async_read_wireguard(self) -> dict[str, Any]:
+        """Read the WireGuard tunnels and their peers once, on demand.
+
+        ``luci.wireguard getWgInstances`` (package ``luci-proto-wireguard``)
+        reports public keys, handshakes and counters; the router itself
+        leaves out private and preshared keys. No SSH way on purpose, and
+        never a call of the other methods of this object: they make keys.
+
+        Returns:
+            Interface name -> instance with its ``peers``.
+
+        Raises:
+            OpenWrtMethodNotFoundError: not installed, or not permitted (see
+                :attr:`wireguard_blocked`).
+            OpenWrtAuthError, OpenWrtConnectionError, OpenWrtTimeoutError,
+            OpenWrtResponseError: as in every ubus call.
+        """
+        try:
+            return await self._call(UBUS_WIREGUARD_OBJECT, UBUS_WIREGUARD_READ, {})
+        except OpenWrtResponseError as err:
+            # uhttpd answers an unknown ubus object with a JSON-RPC error
+            if str(err).startswith("JSON-RPC error -32000 "):
+                raise OpenWrtMethodNotFoundError(
+                    f"ubus object not found: {UBUS_WIREGUARD_OBJECT}"
+                ) from err
+            raise
+
+    @property
+    def wireguard_blocked(self) -> bool:
+        """True if the login was refused the WireGuard status."""
+        return (UBUS_WIREGUARD_OBJECT, UBUS_WIREGUARD_READ) in self._acl_blocked
+
     # ------------------------------------------------------------------
     # Feature detection
     # ------------------------------------------------------------------
@@ -4939,6 +4973,7 @@ class OpenWrtAPI:
                     {
                         "interface": l3_device,
                         "logical_name": iface.get("interface", ""),
+                        "proto": iface.get("proto"),
                         "status": "up" if iface.get("up") else "down",
                         "ipv4_addr": first_ipv4.get("address"),
                         "prefix_len": first_ipv4.get("mask"),
