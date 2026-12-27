@@ -6,12 +6,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **OpenWrt-Updates per Klick, erster Einsatz** ([docs/firmware-update.md](docs/firmware-update.md)): Für einen
+  einzelnen, vom Besitzer benannten Router geöffnet, nur mit Backup. Für alle anderen bleibt die Funktion gesperrt.
 - **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
   selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
 - **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
   an ist. Vorher ging das nur im Security Center.
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-know2`, `_CARDS_VERSION` `20261227-cards13`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-fwtrial1`, `_CARDS_VERSION` `20261227-cards13`.
 
 ### Fixed
 

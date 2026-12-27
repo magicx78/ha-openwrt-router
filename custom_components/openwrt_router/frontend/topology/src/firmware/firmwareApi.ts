@@ -63,6 +63,8 @@ export interface FirmwareRun {
 export interface FirmwareState {
   /** The delivery latch: false = nothing can be started yet. */
   released: boolean;
+  /** Only the routers of the supervised first runs are open, with a backup. */
+  trial?: boolean;
   /** In the order of a run: the gateway last. */
   routers: FirmwareRouter[];
   check: FirmwareCheck | null;
