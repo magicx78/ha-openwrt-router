@@ -16,6 +16,22 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - Bundle neu gebaut, `_PANEL_VERSION` `20261227-heal-display-1`. Nur Anzeige: Freigabelogik,
   Richtlinien und `WRITE_PATH_RELEASED` unverändert.
 
+### Fixed
+
+- **Panel: eine Problemzahl statt zweier.** Oben standen „4 Probleme“, im Tab „Alarme“
+  „11 Probleme“. Oben zählten nur die Regel-Alarme (z. B. Signal unter −80 dBm), im Tab
+  zusätzlich jedes Gerät mit Warnstatus (Signal unter −70 dBm), auch wenn es schon einen
+  Alarm hatte: 4 + 7 = 11. Ebenso stand ein AP oder Gateway, der offline ist, doppelt im Tab.
+  - Jetzt gilt überall dieselbe Zählung (Statusleiste, Filter „Warnungen“, Seitenleiste,
+    Fußzeile, Tab „Alarme“): ein Problem = eine Zeile im Tab. Der Warnstatus eines Geräts
+    zählt nur, wenn kein Alarm es schon nennt. Im Beispiel sind das 7 Probleme.
+  - Folge: Clients mit −71 bis −80 dBm zählen jetzt auch oben. Die Statusleiste zeigt
+    deshalb eher eine Zahl statt „OK“ und wird wie bisher ab drei Problemen rot.
+  - Hinweise („Möglicher Router/Repeater“) zählen nicht als Problem. Sie zählten bisher in
+    beiden Zahlen mit, waren im Tab aber nicht zu sehen; jetzt stehen sie dort in einem
+    eigenen Abschnitt „Hinweise“.
+  - Die Fußzeile nennt kritische Meldungen und Warnungen zusammen („1 kritisch, 2 Warnungen“).
+
 ## [1.59.13] - 2026-12-21
 
 ### Fixed

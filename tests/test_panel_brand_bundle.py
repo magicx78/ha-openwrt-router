@@ -92,7 +92,6 @@ BUNDLE_VERSIONS = {
     "9f4352ae0689cc0fbfeb0cdccf22672d03b5c70962d7ddb40e0bd6f55e3a928e": "20261221-channelplan-1",
     # 1.59.13: Kanalplan pairs resolved/remaining, glide/width rests of #158, "Aus"
     "5fc1b1317898cb3fff6d5c4efef702819937dd2842f3487d03b91d9bfd441fbd": "20261221-consistent-1",
-    "3226591ccd501d4f1bd1d7c261cf75c0c1e8b34d159fe4e9987baacd7b618557": "20261227-heal-display-1",
 }
 
 CDN_HOSTS = (

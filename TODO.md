@@ -32,8 +32,11 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ### Offen aus der Feldprüfung 2026-12-21 (1.59.11 bis 1.59.13)
 
-- [ ] **Panel-Zählung vereinheitlichen:** Oben stehen „4 Probleme“, im Tab „Alarme“ dagegen
-  „11 Probleme“. Eine Zahl für beide Stellen festlegen oder den Unterschied benennen.
+- [x] **Panel-Zählung vereinheitlichen:** Oben standen „4 Probleme“, im Tab „Alarme“ dagegen
+  „11 Probleme“. Oben zählten nur die Regel-Alarme, im Tab zusätzlich jedes Gerät mit
+  Warnstatus, auch wenn es schon einen Alarm hatte (4 + 7). Jetzt eine Zählung für
+  Statusleiste, Seitenleiste, Fußzeile und Tab: ein Problem = eine Zeile im Tab, dasselbe
+  Gerät nicht doppelt (hier 7). Hinweise („Möglicher Router/Repeater“) zählen nicht mit.
 - [x] **Switch-Tests stabil machen:** Tests in `tests/test_switch_entities.py` fielen lokal unter
   Last sporadisch aus. Ursache war nicht das Zeitlimit von 0,3 s, sondern eine volle
   Speicherbereinigung (GC-Generation 2) mitten im Warten auf die Antwort des simulierten
