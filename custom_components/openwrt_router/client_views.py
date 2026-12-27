@@ -75,6 +75,7 @@ from .client_history import (
     sum_buckets,
 )
 from .const import CLIENT_ENTITY_MAX
+from .device_records import async_get_device_records
 from .net_query import QueryError
 from .rf_client_link import rf_hint_for_client
 from .topology_panel import _INTEL_URL, _IntelView, _NameOf, _router_names
@@ -360,6 +361,13 @@ def _point(t: float, items: list[tuple[str, Bucket]]) -> dict[str, Any]:
 # --- table -------------------------------------------------------------------------
 
 
+def _device_name(cs: ClientStability, live: ClientLive) -> str | None:
+    """The name from the device record, else the host name."""
+    records = async_get_device_records(cs.hass)
+    own = None if records is None else records.name_of(live.mac)
+    return own or live.hostname
+
+
 def _base_row(
     cs: ClientStability,
     live: ClientLive,
@@ -376,7 +384,7 @@ def _base_row(
     offline = live.state == STATE_OFFLINE
     return {
         "mac": live.mac,
-        "name": live.hostname,
+        "name": _device_name(cs, live),
         "ip": live.ip,
         "private_mac": live.private_mac,
         "router": live.ap,
@@ -674,6 +682,7 @@ def _live(cs: ClientStability, live: ClientLive, name_of: _NameOf) -> dict[str, 
         # WiFi RF 1.48.0 part 2 (Q5): a busy channel near the last
         # disconnect, as a hint only (no cause, no score effect); None off
         "rf_hint": rf_hint_for_client(cs.hass, live),
+        "name": _device_name(cs, live),
         "hostname": live.hostname,
         "ip": live.ip,
         "private_mac": live.private_mac,

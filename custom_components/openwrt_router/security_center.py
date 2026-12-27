@@ -106,6 +106,7 @@ from .core_models import (
     Severity,
     VerifiedActor,
 )
+from .device_records import async_get_device_records
 from .oui import lookup_vendor
 from .security_baseline import BaselineBook
 from .security_logfmt import FMT_DNS_QUERY, FMT_DNS_REPLY, FMT_FW4, FORMAT_CONFIRMED
@@ -3127,6 +3128,8 @@ class SecurityCenter:
         action = self.trust.confirm(key, when, name=name, actor=verified.actor)
         if action is None:
             raise SecurityCenterError("refused")
+        if name is not None:
+            await self._async_store_name(key, name)
         self._action_done(action.to_event(router_id=None), "confirmed", when)
 
     async def async_set_device_name(
@@ -3147,6 +3150,7 @@ class SecurityCenter:
         action = self.trust.set_name(key, name, actor=verified.actor, now=when)
         if action is None:
             raise SecurityCenterError("unknown_device")
+        await self._async_store_name(key, name)
         self._action_done(action.to_event(router_id=None), "renamed", when)
 
     def _action_done(self, event: SecurityEvent, what: str, when: float) -> None:
@@ -3269,6 +3273,23 @@ class SecurityCenter:
                 out[ref] = row["mac"]
         return out
 
+    def _device_name(self, mac: str) -> str | None:
+        """The name of the device record; without one the trust book's."""
+        if (records := async_get_device_records(self.hass)) is not None:
+            return records.name_of(mac)
+        record = self.trust.get(mac)
+        return record.name if record else None
+
+    async def _async_store_name(self, mac: str, name: str | None) -> None:
+        """Keep the name in the device record too: one name everywhere."""
+        records = async_get_device_records(self.hass)
+        if records is None:
+            return
+        try:
+            await records.async_update(mac, {"name": name})
+        except ValueError as err:
+            _LOGGER.debug("Name not kept in the record: %s", type(err).__name__)
+
     def _device_view(self, row: Mapping[str, Any], *, admin: bool, now: float) -> dict:
         state = self.trust.state(row["mac"], now).value
         indicators = sorted(
@@ -3278,7 +3299,7 @@ class SecurityCenter:
             "mac": row["mac"],
             "ip": row.get("ip"),
             "hostname": row.get("hostname"),
-            "name": row.get("name"),
+            "name": self._device_name(row["mac"]),
             "state": state,
             "first_seen": row.get("first_seen"),
             "last_seen": row.get("last_seen"),
@@ -3314,8 +3335,7 @@ class SecurityCenter:
             mac = macs.get(inc.get("client_ref") or "")
             # a MAC from the trust book, else the IP of a log finding
             view["client"] = mac or _client_ip(inc.get("client_ip"))
-            record = self.trust.get(mac) if mac else None
-            view["client_name"] = record.name if record else None
+            view["client_name"] = self._device_name(mac) if mac else None
         elif inc.get("has_client") and not inc.get("client_ref"):
             view["client_ref"] = MASK
         return view

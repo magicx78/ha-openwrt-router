@@ -16,6 +16,7 @@ from aiohttp import web
 from homeassistant.components.http import KEY_HASS, KEY_HASS_USER, HomeAssistantView
 from homeassistant.core import HomeAssistant, callback
 
+from .device_records import async_get_device_records
 from .security_views import NO_STORE, RequestError, error_response, read_body
 from .topology_panel import _PANEL_VIEW_DISABLED_KEY, _panel_open_to_all
 from .weekly_engine import WeeklyReport, async_get_weekly_report
@@ -51,6 +52,27 @@ def _failed(err: Exception) -> web.Response:
     return error_response(RequestError(500, "internal"))
 
 
+def _with_names(hass: HomeAssistant, body: dict[str, Any]) -> dict[str, Any]:
+    """New devices under the name they have today; stored reports stay as is."""
+    records = async_get_device_records(hass)
+    if records is None:
+        return body
+
+    def renamed(report: dict[str, Any]) -> dict[str, Any]:
+        new = report["new_devices"]
+        items = [
+            {**d, "name": records.name_of(d.get("mac")) or d.get("name")}
+            for d in new["items"]
+        ]
+        return {**report, "new_devices": {**new, "items": items}}
+
+    return {
+        **body,
+        "current": renamed(body["current"]),
+        "reports": [renamed(r) for r in body["reports"]],
+    }
+
+
 class WeeklyReportView(HomeAssistantView):
     """The running week and the stored reports."""
 
@@ -61,7 +83,7 @@ class WeeklyReportView(HomeAssistantView):
     async def get(self, request: web.Request) -> web.Response:
         """Return everything the panel shows."""
         try:
-            body = _engine(request).view()
+            body = _with_names(request.app[KEY_HASS], _engine(request).view())
         except RequestError as err:
             return error_response(err)
         except Exception as err:  # noqa: BLE001 - logged by type, a 500
