@@ -249,6 +249,7 @@ Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Diens
 - [Neues Gerät im WLAN](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_new_device_notify.yaml): meldet ein Gerät, das noch kein Router gesehen hat.
 - [Router nicht erreichbar](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_router_down_notify.yaml): eine Automation für alle Router, auf Wunsch mit Entwarnung.
 - [Internet weg](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_internet_outage_notify.yaml): meldet den Ausfall und danach, wie lange er gedauert hat.
+- [Internet mehr genutzt als sonst](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_unusual_usage_notify.yaml): meldet ungewöhnlich viel Verbrauch, höchstens einmal je Tag, Grund und Richtung.
 
 ## `03 /` Installation
 

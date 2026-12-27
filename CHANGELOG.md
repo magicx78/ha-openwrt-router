@@ -12,6 +12,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Wartezeit für „abwesend“ einstellbar** (Option am Router, 2 bis 60 Minuten, Standard wie bisher
   2 Minuten). Hilft bei Handys, die im Schlaf kurz aus dem WLAN gehen.
 - **Warnung bei hoher CPU- oder RAM-Last auch für Access Points,** bisher nur für das Gateway.
+- **Meldung bei ungewöhnlich viel Internet-Nutzung:** Ereignis `openwrt_router_unusual_usage_event` und
+  fertige Automation „Internet mehr genutzt als sonst“. Ohne Automation kommt keine Meldung.
+- **Clients nach VLAN filtern** (Ansicht „Clients“, ab zwei VLANs).
 - **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
   Assistant löst den Namen alle 10 Minuten auf.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-names1`, `_CARDS_VERSION` `20261227-cards7`.
@@ -46,6 +49,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Raten je Schnittstelle** waren nach manuellem Aktualisieren ungenau.
 - **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
   nicht mehr hinter der Karte.
+- **Beim Überfahren einer Karte** in der Topologie treten die unbeteiligten Karten jetzt wirklich zurück.
 - **Router ohne WLAN** meldeten fälschlich „SSH-Fallback aktiv“.
 - **Configuration Manager:** Die Warnung „zu wenig Platz auf dem Router“ in der Restore-Prüfung konnte nie
   erscheinen. Das Größenlimit entfernt keine geplante Version mehr, wenn eine manuelle gereicht hat.

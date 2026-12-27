@@ -1281,4 +1281,7 @@ WEEKLY_STORE_KEY = f"{DOMAIN}.weekly_report"
 WEEKLY_STORE_VERSION = 1
 # Fired once per finished week: dates and figures, no name and no address
 EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
+# Fired when the internet use is "more than usual", at most once per day,
+# reason and direction: figures only, no name and no address
+EVENT_UNUSUAL_USAGE = f"{DOMAIN}_unusual_usage_event"
 # --- end weekly report ---

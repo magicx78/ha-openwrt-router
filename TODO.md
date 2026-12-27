@@ -87,7 +87,7 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [ ] **Nach dem Update am echten Panel prüfen:** Tagesmenge und Rate plausibel, nach dem Einschalten
   erscheinen Geräte mit richtigen Namen, nach fünf ganzen Tagen steht dort „üblich“ statt „wird gelernt“.
 - [ ] **Schwellen nach einigen Wochen prüfen** (1,5-fach, 5 GB / 2 GB) und bei Fehlalarmen anpassen.
-- [ ] **Idee: Benachrichtigung oder Ereignis** bei „mehr als sonst“, ab Werk aus.
+- [x] **Ereignis und Blueprint** bei „mehr als sonst“; ohne Automation keine Meldung.
 - [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy.
 
 ### Hersteller bei Geräten ohne Namen (2026-12-27)
@@ -931,7 +931,7 @@ Ausgeliefert. Nutzerdoku: `docs/client-stability.md`.
       7-/30-Tage-Verlauf, Abbruch-/Reconnect-Balken, AP-Wechsel-Streifen,
       Sortierung nach AP/7 Tagen/Trend, Gewichte und Klassengrenzen im Panel,
       SSID im Store.
-- [ ] **VLAN-Filter** in der Client-Tabelle (nicht in 1.43).
+- [x] **VLAN-Filter** in der Ansicht „Clients“.
 - [ ] **Identität bei wechselnder MAC** verknüpfen (private MAC je Netz oder
       rotierend); heute ist jede MAC ein eigener Client, siehe
       `docs/client-stability.md`.
