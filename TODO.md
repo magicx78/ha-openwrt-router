@@ -55,8 +55,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Der erste echte Router ist am 2026-12-27 gelungen (`FIRMWARE_TRIAL`
-  gilt weiter nur für ihn). Als Nächstes, jeweils nur mit neuem Ja des Nutzers, ein Router hinter Mesh oder Repeater,
-  zuletzt der Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+  gilt weiter nur für ihn). Als Nächstes, jeweils nur mit neuem Ja des Nutzers, ein anderes Modell am Kabel,
+  dann ein Router, an dem ein anderer per Mesh hängt, zuletzt der Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
 ### Braucht die echte Anlage (55)

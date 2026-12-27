@@ -68,6 +68,8 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Die Liste der verlorenen eigenen Dateien nennt auch Dateien nachinstallierter Pakete. Die Pakete selbst baut das
   Update wieder ein.
 - Pakete aus fremden Quellen kennt er nicht; `owut` lehnt das Update dann ab.
+- Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab; Geräte mit 64 MB
+  Arbeitsspeicher erreichen das nicht.
 - Router ohne eigenen Weg ins Internet können das Update nicht laden.
 
 ## Geprüft
@@ -100,7 +102,8 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    | WLAN-Geräte | vorher 16, nach 3 Minuten 2, nach 13 Minuten 7; der Rest war noch nicht zurück |
 
    Andere Modelle sind damit nicht geprüft.
-3. Danach einen Router hinter Mesh oder Repeater, zuletzt den Hauptrouter.
+3. Danach ein anderes Modell am Kabel, dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von
+   selbst zurückkommen), zuletzt den Hauptrouter.
 4. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 
 Code: `firmware_model.py` (Regeln), `firmware_shell.py` (Befehle), `firmware_engine.py` (Ablauf, Riegel),
