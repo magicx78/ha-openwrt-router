@@ -12,6 +12,57 @@ All notable changes to the OpenWrt Router integration will be documented in this
   wurde. Gelesen werden Portweiterleitungen, Firewall-Regeln und UPnP-Freigaben des Internet-Routers, nur
   beim Ansehen und höchstens alle zehn Minuten. Nur für Administratoren, am Router wird nichts geändert.
   Ist etwas nicht lesbar, steht dort „nicht bekannt“ statt „nichts offen“. Siehe `docs/port-openings.md`.
+- **Hersteller statt nackter MAC-Adresse.** Geräte ohne Namen heißen im Panel zum Beispiel
+  „Raspberry Pi …12:34“, jetzt auch Kabelgeräte an Router- und Switch-Ports. Der Hersteller steht
+  außerdem im Wochenbericht („Gerät von Sonos“), in der Geräteliste des Security Centers (nur für
+  Administratoren), bei nicht verbundenen Geräten in der Kartensuche, als Attribut `vendor` am Device
+  Tracker und im Ereignis `openwrt_router_new_device_event`. Der Blueprint „Neues Gerät im WLAN“ nutzt
+  ihn. Namen und IDs der Entitäten bleiben gleich.
+- **Private Adressen werden erklärt.** Viele Handys nutzen eine zufällige Adresse, dazu gibt es keinen
+  Hersteller. Dort steht jetzt „nicht erkennbar (Gerät nutzt eine private Adresse)“ statt „—“.
+- **Selbstheilung: eine Wahl für alle, in „Einfach“ und „Experte“.** „Nur zuschauen“, „Vorher fragen“
+  oder „Sicheres automatisch reparieren“. „Einfach“ zeigt Störungen in Alltagssprache, „Experte“
+  dazu die Stufe je Router, die Grenzen und die Gründe. **Reparieren ist weiter gesperrt:** Beide
+  neuen Stufen lassen sich noch nicht wählen, an den Routern ändert sich nichts.
+- **Selbstheilung: Probelauf der Automatik.** Bei passenden Störungen hält die Integration fest, ob
+  die Automatik repariert oder gefragt hätte und warum, ohne einen Router anzusprechen. Regeln und
+  was vor einer Freigabe fehlt: `docs/self-healing.md`, Abschnitt 19.
+- **Internet-Nutzung verständlich** ([docs/internet-usage.md](docs/internet-usage.md)): In „Einfach“ sagt
+  eine Karte, ob heute mehr als sonst geladen oder gesendet wurde, wer das wahrscheinlich ist und ob
+  etwas zu tun ist. In „Experte“ steht dieselbe Einschätzung oben in „Traffic Analytics“, mit
+  Vergleichswerten, 14 Tagen und allen WLAN-Geräten. Die Einschätzung läuft von selbst, auch ohne
+  Traffic Analytics. Keine zusätzliche Router-Abfrage.
+- **„Verbrauch je Gerät messen“:** Administratoren schalten Traffic Analytics im Panel an allen Routern
+  auf einmal ein. An den Routern wird nichts geändert.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-vendor2`, `_CARDS_VERSION` `20261227-cards4`.
+
+### Changed
+
+- **Vollständige Herstellerliste.** Statt 668 handgepflegter Einträge liefert die Integration die
+  öffentliche IEEE-Liste mit rund 57 000 Einträgen mit (Stand Juni 2026, etwa 460 KB). Nachgeschlagen
+  wird in Home Assistant, keine Adresse wird irgendwohin gesendet. Es ist der Hersteller des
+  Netzwerkchips, nicht immer die Marke auf dem Gerät.
+- **Verbrauch je Gerät mit Namen:** Die neue Einschätzung zeigt WLAN-Geräte mit Namen, für alle, die das
+  Panel sehen dürfen. Die übrigen Abschnitte von Traffic Analytics bleiben bei Pseudonymen, gespeichert
+  wird die Zuordnung nicht.
+
+### Fixed
+
+- **Falsche Hersteller.** 359 der 668 alten Einträge passten nicht zur IEEE-Liste (falscher Hersteller
+  oder gar nicht vergeben). Die zweite, gleiche Tabelle im Panel ist entfernt.
+- Der Hinweis „Möglicher Router/Repeater“ prüft nur noch echte Namen, nicht einen aus dem Hersteller
+  gebildeten.
+- **Traffic Analytics: Mengen je Client** für 1 h, 24 h, 7 Tage und 30 Tage standen immer auf „nicht
+  verfügbar“, obwohl der Verlauf sie enthielt.
+- **Wochenbericht: falsche Begründung für fehlende Tage.** Tage vor dem Beginn der Aufzeichnung standen
+  als „Home Assistant lief da nicht“ im Bericht, auch direkt nach dem Update auf 1.61.0. Genannt werden
+  jetzt nur noch Lücken, die der Beginn der Aufzeichnung nicht erklärt.
+- **Wochenbericht: keine Dauer mehr bei Neustarts** in „Einfach“. „Ein Router wurde neu gestartet, 31
+  Minuten“ meinte, wie lange der Vorfall offen war, nicht den Neustart.
+- **Panel und Karten: kein erfundener Empfang mehr.** Geräte, für die ein Router keinen Messwert
+  liefert, standen mit „0 dBm“ und vollem Balken oder mit „-65 dBm“ da. Jetzt steht dort „nicht
+  gemessen“, und sie zählen nicht mehr im Durchschnitt.
+- **Panel, „Vergleich“ ohne Snapshots:** Symbol wird überall angezeigt, Hinweis steht in der Mitte.
 
 ## [1.61.0] - 2026-12-27
 

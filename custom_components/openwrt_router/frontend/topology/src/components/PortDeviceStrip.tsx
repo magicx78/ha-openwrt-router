@@ -86,7 +86,7 @@ function PortDeviceGroup({
 
 function guessDeviceIcon(d: PortDevice) {
   if (d.isRouter) return <IconRouter size={10} />;
-  const name = (d.name ?? '').toLowerCase();
+  const name = (d.name ?? d.vendor ?? '').toLowerCase();
   if (/(cam|nas|print|hue|shelly|tasmota|esp|iot|plug|bridge)/.test(name)) {
     return <IconIoT size={10} />;
   }

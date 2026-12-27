@@ -27,6 +27,8 @@ from __future__ import annotations
 import ipaddress
 from typing import Any
 
+from .oui import lookup_vendor
+
 CONFIDENCE_HIGH = "high"
 CONFIDENCE_MEDIUM = "medium"
 CONFIDENCE_LOW = "low"
@@ -298,6 +300,7 @@ def build_port_connections(
                         "mac": mac,
                         "ip": ip,
                         "name": hostname,
+                        "vendor": lookup_vendor(mac),
                         "source": "+".join(["fdb", *extra_sources]),
                         "confidence": CONFIDENCE_LOW,
                         "web_url": safe_web_url(ip),
@@ -335,6 +338,7 @@ def build_port_connections(
                 "mac": mac,
                 "ip": ip,
                 "name": hostname,
+                "vendor": lookup_vendor(mac),
                 "source": "+".join(["fdb", *extra_sources]),
                 "confidence": confidence,
                 "web_url": safe_web_url(ip),
@@ -365,6 +369,7 @@ def build_port_connections(
                 "mac": mac,
                 "ip": ip,
                 "name": hostname,
+                "vendor": lookup_vendor(mac),
                 "source": "+".join(extra_sources),
                 "confidence": CONFIDENCE_LOW,
                 "web_url": safe_web_url(ip),

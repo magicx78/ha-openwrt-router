@@ -48,7 +48,8 @@ Was es **nicht** tut:
   Collector sie liefert.
 
 Ausgeschaltet (Standard) gibt es keinen Listener, keinen Speicher und keine Entität. Die
-Integration verhält sich dann wie vor 1.49.0.
+[Internet-Nutzung](internet-usage.md) sagt auch dann, ob heute mehr als sonst geladen wurde;
+nur die Geräte fehlen.
 
 ## 2. Einschalten je Router
 
@@ -62,6 +63,10 @@ Router:
 | Schnittstellen-Zähler aus sysfs (`traffic_sysfs_fallback`) | aus | Liest `/sys/class/net/*/statistics` höchstens alle 5 Minuten, nur für Schnittstellen ohne Zähler in der normalen Abfrage. |
 | Flow-Offloading prüfen (`traffic_offload_probe`) | aus | Liest alle 6 Stunden die Firewall-Einstellung für Flow-Offloading (`uci get`), weil ausgelagerter Verkehr manche Zähler umgeht. |
 | Tiefe des Verlaufs (`traffic_history_profile`) | `compact` | `compact` oder `standard` (Abschnitt 6). |
+
+Administratoren können die Analyse auch im Panel an allen Routern auf einmal einschalten
+(„Verbrauch je Gerät messen“, [internet-usage.md](internet-usage.md)). Dabei gilt der Verlauf
+`standard`, wenn für den Router noch keiner gewählt ist.
 
 Einschalten braucht keinen Neustart. Die Sensoren erscheinen nach der nächsten Abfrage.
 Ausschalten entfernt die Traffic-Entitäten dieses Routers. Der gespeicherte Verlauf bleibt
@@ -93,11 +98,15 @@ zeigt die Integration „unbekannt“ und nie 0. Lücken werden nicht geschätzt
 
 Der Tab steht im Topologie-Panel. Er hat diese Abschnitte:
 
-- **Übersicht**: Rate am WAN, Spitzen, Abdeckung und Zustand je Router.
+- **Übersicht**: oben die Einschätzung „üblich oder mehr als sonst“ mit Vergleichswerten und
+  Geräten mit Namen ([internet-usage.md](internet-usage.md)), darunter Rate am WAN, Spitzen,
+  Abdeckung und Zustand je Router.
 - **Verlauf**: Zeitreihe je Messpunkt für 1 h, 24 h, 7 d, 30 d und 90 d (90 d nur mit dem
   Profil `standard`).
 - **Top Talkers**: Clients und Ports mit dem meisten Verkehr im gewählten Fenster.
-- **Clients & VLANs**: Clients nur mit Pseudonym (`cli_…`), dazu die VLANs.
+- **Clients & VLANs**: Clients nur mit Pseudonym (`cli_…`), dazu die VLANs. Die Mengen je
+  Client für 1 h, 24 h, 7 d und 30 d kommen aus dem Verlauf. Bis 1.61.0 standen sie immer auf
+  „nicht verfügbar“.
 - **Anomalien**: Auffälligkeiten mit Beleg (Ausschnitt der Messwerte).
 - **Kapazität**: Auslastung der Uplinks, wo die Linkgeschwindigkeit bekannt ist.
 - **Flows** (nur Administratoren): die zuletzt vom Collector gelieferten Flows, mit
@@ -391,10 +400,14 @@ oder Speicher zu lesen. `POST settings` antwortet dann `409 disabled`.
 
 ## 10. Datenschutz
 
-- Clients erscheinen nur als Pseudonym (`cli_…`), auch für Administratoren. Router,
+- Unter `/api/openwrt_topology/traffic` erscheinen Clients nur als Pseudonym (`cli_…`), auch
+  für Administratoren. Router,
   Messpunkte und Benutzer ebenso (`rtr_…`, `tpt_…`, `usr_…`). MAC-Adressen, Hostnamen,
   SSIDs und AP-Schnittstellennamen stehen in keinem Namen, keiner Unique-ID, keinem
-  Attribut und keiner Antwort.
+  Attribut und keiner Antwort dieser Routen.
+- Die Einschätzung oben im Tab hat eine eigene Route und nennt Geräte mit Namen, für dieselben
+  Benutzer, die sie im Panel ohnehin sehen. Gespeichert wird die Zuordnung nicht
+  ([internet-usage.md](internet-usage.md#datenschutz)).
 - Flows eines Collectors enthalten IP-Adressen. Sie bleiben nur im Arbeitsspeicher
   (Standard 1 Stunde, höchstens 2000 Flows) und kommen nie auf die Platte. Die Route
   `flows` ist nur für Administratoren und gibt Adressen und Clients nur als Pseudonym
@@ -424,8 +437,8 @@ verfügbar mit dem Grund `permission_denied`. Die Grundmessung läuft weiter.
   Verkehr verfehlen, ob DSA-Port-Zähler hardware-geschalteten Verkehr mitzählen und wie
   sich die Stationszähler von hostapd bei erneuter Anmeldung verhalten. Bis dahin steht
   die Abdeckung dort vorsichtig auf `partial`.
-- **Nicht im Browser geprüft.** Der Tab ist mit Render-Tests geprüft, aber nicht in einem
-  echten Browser und nicht auf einem 360 px breiten Bildschirm.
+- **Nur teilweise im Browser geprüft.** Die Einschätzung oben im Tab ist mit Beispieldaten im
+  Browser geprüft, auch bei 360 px Breite. Die übrigen Abschnitte nur mit Render-Tests.
 - Client-Zähler am AP sind kein Internetverbrauch.
 - Ohne bekannte Linkgeschwindigkeit gibt es keine Auslastung, nur Raten.
 - Auffälligkeiten erscheinen als Kern-Ereignisse und im Tab. Network Intelligence legt

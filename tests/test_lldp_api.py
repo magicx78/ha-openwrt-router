@@ -178,7 +178,7 @@ class TestClientEnrichment:
     def test_wireless_client_gets_vendor_and_type(self):
         api = _api()
         clients = [
-            {"mac": "34:29:8F:11:22:33", "ip": "10.10.10.50", "radio": "phy0-ap0"},
+            {"mac": "80:AF:CA:11:22:33", "ip": "10.10.10.50", "radio": "phy0-ap0"},
         ]
         api._enrich_client_metadata(clients)
         c = clients[0]

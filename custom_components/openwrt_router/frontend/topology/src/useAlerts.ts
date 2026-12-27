@@ -178,10 +178,11 @@ export function collectAlerts(data: TopologyData): Alert[] {
   for (const client of data.clients) {
     if (ignoredIds.has(client.id)) continue;
     const nameMatch = ROUTER_HOSTNAME_PATTERNS.some(p =>
-      p.test(client.hostname) || p.test(client.name)
+      p.test(client.hostname) || p.test(client.haName ?? '')
     );
     // Hersteller-Match alleine reicht NICHT mehr — viele AVM/TP-Link Geräte
     // sind harmlose Endgeräte. Nur wenn auch der Hostname matcht.
+    // Deshalb haName statt name: name kann aus dem Hersteller gebildet sein.
     if (nameMatch && !knownApIds.has(client.id)) {
       alerts.push({
         id: `unregistered-router-${client.id}`,

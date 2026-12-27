@@ -30,7 +30,8 @@ type Edit = { id: string; mode: 'confirm' | 'name'; value: string } | null;
 function deviceTitle(d: Device): string {
   if (d.name) return d.name;
   if (d.hostname) return d.hostname;
-  return d.nameSet ? 'Name vergeben (nur für Administratoren sichtbar)' : 'Ohne Namen';
+  if (d.nameSet) return 'Name vergeben (nur für Administratoren sichtbar)';
+  return d.vendor ? `Gerät von ${d.vendor}` : 'Ohne Namen';
 }
 
 function CountsBar({ overview }: { overview: Overview }) {
@@ -142,6 +143,7 @@ export function SecurityDevices({ api, overview, isAdmin, now, onChanged, onShow
                   <span className="diag-mono sec-ident">{d.ip ?? 'IP unbekannt'}</span>
                   {d.hostname && d.name && <span className="diag-mono sec-ident">{d.hostname}</span>}
                   <span title={formatTs(d.lastSeen)}>zuletzt {d.lastSeen === null ? <Unknown /> : formatRelativeTs(d.lastSeen, now)}</span>
+                  {d.vendor && (d.name || d.hostname) && <span>{d.vendor}</span>}
                   {d.privateMac && <ToneBadge tone="info">Private MAC-Adresse</ToneBadge>}
                   {!d.observed && <ToneBadge tone="muted">Derzeit nicht beobachtet</ToneBadge>}
                 </div>
