@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { TuneApi, TuneData } from './tuneModel';
-import { LOCKED_TEXT, RF_OFF_TEXT, neighbourLine, plural, tuneHeadline } from './tuneModel';
+import { LOCKED_TEXT, RF_OFF_TEXT, measuredLine, neighbourLine, plural, tuneHeadline } from './tuneModel';
 import { useTune } from './useTune';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
@@ -39,6 +39,10 @@ export function TuneCard({ api, initial = null }: { api: TuneApi; initial?: Tune
               <dd>{data.counts.auto === 0 ? 'Im Moment nichts' : plural(data.counts.auto, 'Kanalwechsel', 'Kanalwechsel')}</dd></div>
               <div><dt>Was eine Fachperson entscheiden muss</dt>
               <dd>{data.counts.admin + data.counts.never === 0 ? 'Nichts' : plural(data.counts.admin + data.counts.never, 'Änderung', 'Änderungen')}</dd></div>
+              <div><dt>Wie stark sie sich wirklich stören</dt>
+              <dd>{measuredLine(data)}</dd></div>
+              <div><dt>Hinweise zu Kanalbreite, Sendeleistung und Roaming</dt>
+              <dd>{data.advice.length === 0 ? 'Keine' : `${plural(data.advice.length, 'Hinweis', 'Hinweise')} für eine Fachperson`}</dd></div>
               <div><dt>WLANs der Nachbarn</dt>
               <dd>{neighbourLine(data)}</dd></div>
             </dl>

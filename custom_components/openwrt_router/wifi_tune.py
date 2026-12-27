@@ -457,9 +457,8 @@ def tuning_output(
     after the automatic run, ``after_all`` after every suggested change.
     ``state``: ``unknown`` (no radio seen), ``tuned`` (nothing to do),
     ``improvable_auto`` (the automatic run helps), ``improvable_admin``
-    (only changes a person has to decide). ``ideas``: bands in which narrower
-    channels would leave fewer conflicts than any channel choice (a decision
-    about speed, so never a step).
+    (only changes a person has to decide). Narrower channels are a decision
+    about speed and never a step: see :mod:`wifi_balance`.
     """
     steps = tuning_steps(plan, radios, **kwargs)
     auto = [s for s in steps if s.cls == CLASS_AUTO]
@@ -478,21 +477,8 @@ def tuning_output(
         state = STATE_ADMIN
     else:
         state = STATE_TUNED
-    ideas = [
-        {
-            "kind": "narrower_width",
-            "band": b["band"],
-            "width_mhz": b["width_variant"].get("width_mhz"),
-            "left": int(b["width_variant"].get("conflicts", 0)),
-            "instead_of": int(b.get("left", 0)),
-        }
-        for b in plan.get("bands", [])
-        if b.get("width_variant")
-        and int(b["width_variant"].get("conflicts", 0)) < int(b.get("left", 0))
-    ]
     return {
         "state": state,
-        "ideas": ideas,
         "routers": len({r.entry_id for r in radios}),
         "radios": len(radios),
         "conflicts": conflicts,

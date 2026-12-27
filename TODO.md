@@ -28,8 +28,11 @@ Stand: 2026-12-27 · Version: v1.61.0
 - [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
   Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
   Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`.
-- [ ] **Weitere Stellgrößen:** Kanalbreite, Sendeleistung und Roaming (usteer) flottenweit
-  abstimmen. Heute nur Kanäle; schmalere Kanäle stehen als „Idee“ im Tab.
+- [x] **Kanalbreite, Sendeleistung, Roaming:** Hinweise für eine Fachperson und gemessene
+  Überschneidungen (`tests/test_wifi_balance_v1620.py`, im Browser mit Beispieldaten geprüft).
+- [ ] **802.11r/k/v der Router lesen** und flottenweit vergleichen (heute nur usteer). Braucht eine
+  neue lesende Abfrage in `api.py`.
+- [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
 - [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet.
 
 ### Offen aus den Dashboard-Karten (1.60.0)

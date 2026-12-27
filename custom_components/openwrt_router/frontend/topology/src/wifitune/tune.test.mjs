@@ -87,6 +87,26 @@ test('with the radio analysis off both views say how to switch it on', () => {
   }
 });
 
+test('measured overlaps and advice: same counts in both views, every kind has a text', () => {
+  const simple = render('TuneCard', M.MOCK_TUNE_AUTO);
+  const expert = render('TuneView', M.MOCK_TUNE_AUTO);
+  assert.match(simple, /4 von 9 Überschneidungen sind harmlos, weil sich die Stationen kaum hören\. 3 noch nicht gemessen\./);
+  assert.match(expert, /4 von 9 Überschneidungen sind harmlos/);
+  assert.match(simple, /5 Hinweise für eine Fachperson/);
+  assert.match(expert, /AP Flur phy0 \+ AP Keller phy0 · 2,4 GHz hören sich stark \(-58 dBm\)/);
+  assert.match(expert, /5 GHz: mit 80 MHz blieben 1 statt 3 Überschneidungen/);
+  assert.match(expert, /Kanal 36 \/ 160 MHz → Kanal 52 \/ 80 MHz/);
+  assert.match(expert, /Sendeleistung zwischen 14 und 23 dBm/);
+  assert.match(expert, /Client-Steuerung antwortet auf 1 von 6 WLAN-Routern/);
+  for (const a of M.MOCK_TUNE_AUTO.advice) assert.notEqual(M.adviceText(a)[0], 'Weiterer Hinweis', a.kind);
+  assert.match(render('TuneCard', M.MOCK_TUNE_ADMIN), /Noch nicht gemessen/);
+  assert.match(render('TuneView', M.MOCK_TUNE_TUNED), /Kein Hinweis: Schmalere Kanäle/);
+  const root = join(here, '../../../..');
+  const kinds = [...readFileSync(join(root, 'wifi_balance.py'), 'utf8').matchAll(/^KIND_\w+: Final = "(\w+)"/gm)].map(m => m[1]);
+  assert.equal(kinds.length, 5);
+  for (const kind of kinds) assert.notEqual(M.adviceText({ area: 'width', kind })[0], 'Weiterer Hinweis', kind);
+});
+
 test('a reader who is no admin gets no scan button', () => {
   const out = render('TuneView', { ...M.MOCK_TUNE_ADMIN, can_scan: false });
   assert.doesNotMatch(out, /Nachbar-WLANs suchen/);

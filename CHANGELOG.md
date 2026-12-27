@@ -17,6 +17,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Die Suche läuft nie von selbst, lässt Funkmodule mit Mesh, Repeater-Verbindung oder Radarkanal aus
   und kann ein Funkmodul für wenige Sekunden stocken lassen. Namen und Adressen fremder WLANs werden
   nicht gespeichert und nicht angezeigt. An echten Routern noch nicht geprüft.
+- **Gemessene Überschneidungen.** Die Suche hört auch die eigenen Stationen. Je Überschneidung steht
+  danach, ob sich die zwei Stationen stark, mittel, schwach oder gar nicht hören. Was sich kaum hört,
+  zählt als harmlos; ohne Messung wird nichts harmlos genannt.
+- **Hinweise zu Kanalbreite, Sendeleistung und Roaming** in der WLAN-Abstimmung: breite Kanäle auf
+  2,4 GHz, weniger Überschneidungen mit 80 MHz samt den Wechseln je Funkmodul, sehr unterschiedliche
+  Sendeleistung, zwei laute Stationen auf einem Kanal, Client-Steuerung (usteer) nur auf einem Teil der
+  Router. Nur Hinweise für eine Fachperson, nichts wird geändert.
 - **Automatische Kanalwahl, gesperrt.** Der Lauf (ein Schritt, Nachprüfung, sonst zurück auf den alten
   Kanal) ist gebaut und mit sieben simulierten Routern getestet. Er ist in dieser Version nicht
   erreichbar: Der gemeinsame Schreibweg ist nicht freigegeben, und es gibt keinen Router-Aufruf, der
