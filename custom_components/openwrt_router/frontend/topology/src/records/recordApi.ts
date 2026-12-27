@@ -1,0 +1,64 @@
+/**
+ * recordApi.ts — types and client of /api/openwrt_router/devices
+ * (docs/device-records.md): what the user entered for a device. Reading is
+ * open to everyone who may see the panel, changing to administrators; owner
+ * and note arrive for administrators only.
+ */
+
+import { apiRequest, TopologyFetchError, type HassLike } from '../api';
+
+export interface DeviceRecord {
+  name: string | null;
+  kind: string | null;
+  /** Missing for readers who are no administrators. */
+  owner?: string | null;
+  note?: string | null;
+}
+
+export interface KnownDevice {
+  mac: string;
+  ha_name: string | null;
+  hostname: string | null;
+  ip: string | null;
+  manufacturer: string | null;
+  vendor: string | null;
+  random_mac: boolean;
+  /** null: no router saw the device in its last poll. */
+  link: 'wifi' | 'cable' | null;
+  router: string | null;
+  record: DeviceRecord | null;
+}
+
+export interface KnownDevices {
+  can_edit: boolean;
+  /** All devices; `devices` may be cut. */
+  total: number;
+  devices: KnownDevice[];
+}
+
+export type RecordInput = Record<'name' | 'kind' | 'owner' | 'note', string>;
+
+export interface RecordApi {
+  isAdmin(): boolean;
+  list(): Promise<KnownDevices>;
+  save(mac: string, input: RecordInput): Promise<void>;
+}
+
+/** `onSaved` reloads the topology, so the new name shows everywhere at once. */
+export function createRecordApi(getHass: () => HassLike | null, onSaved: () => void): RecordApi {
+  return {
+    isAdmin: () => getHass()?.user?.is_admin === true,
+    list: () => apiRequest(getHass, 'GET', 'openwrt_router/devices'),
+    save: async (mac, input) => {
+      await apiRequest(getHass, 'POST', 'openwrt_router/devices/record', { mac, ...input });
+      onSaved();
+    },
+  };
+}
+
+export function saveErrorText(err: unknown): string {
+  const status = err instanceof TopologyFetchError ? err.status : null;
+  if (status === 403) return 'Ändern dürfen das nur Administratoren.';
+  if (status === 400) return 'Das lässt sich so nicht speichern. Kürze den Text oder entferne Sonderzeichen.';
+  return 'Nicht gespeichert. Versuche es in einer Minute noch einmal.';
+}

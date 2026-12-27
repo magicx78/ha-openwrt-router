@@ -62,6 +62,7 @@ from .const import (
     DEFAULT_TOPOLOGY_PANEL_ALL_USERS,
     DOMAIN,
 )
+from .device_records import annotate_snapshot
 
 try:
     from homeassistant.helpers.http import KEY_HASS
@@ -177,6 +178,9 @@ class OpenWrtMeshSnapshotView(HomeAssistantView):
             body["meta"]["error"] = f"snapshot build failed ({type(err).__name__})"
             return self.json(body, status_code=500)
         snapshot = _with_traffic(hass, snapshot)
+        snapshot = annotate_snapshot(
+            hass, snapshot, admin=bool(getattr(user, "is_admin", False))
+        )
         return self.json(snapshot)
 
 

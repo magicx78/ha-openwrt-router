@@ -1,5 +1,6 @@
 /** baseCard.ts — what the dashboard cards share: life cycle, search box, device and problem rows. */
 
+import { recordFacts } from '../records/recordModel';
 import type { HassLike } from '../api';
 import { installBrandFonts } from '../brand/owlBrand';
 import { CONNECTION_LABEL } from '../simple/simpleModel';
@@ -174,6 +175,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
 
   private deviceDetails(d: DeviceRow): HTMLElement {
     const facts: Array<[string, Child]> = [
+      ...recordFacts(d.record),
       ['IP-Adresse', d.ip],
       ['MAC-Adresse', d.mac && h('span', { class: 'mono' }, d.mac)],
       [d.kind === 'router' ? 'Modell' : 'Hersteller', d.manufacturer],

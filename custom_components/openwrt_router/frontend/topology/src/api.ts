@@ -6,6 +6,8 @@
  * This module maps that to the flat TopologyData shape consumed by TopologyView.
  */
 
+import type { DeviceRecord } from './records/recordApi';
+import { kindCategory } from './records/recordModel';
 import type {
   TopologyData,
   Gateway,
@@ -283,6 +285,7 @@ function adaptPortDevice(d: any): PortDevice {
     isRouter: d?.is_router === true,
     routerNodeId:
       typeof d?.router_node_id === 'string' ? d.router_node_id : undefined,
+    record: (d?.record as DeviceRecord | undefined) || undefined,
   };
 }
 
@@ -727,7 +730,8 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       serverVendor: (attr?.vendor as string | null | undefined) || undefined,
     });
     const haName = (attr?.ha_name as string | undefined) || undefined;
-    const haNameSource = attr?.ha_name_source === 'user' || attr?.ha_name_source === 'device'
+    const record = (attr?.record as DeviceRecord | undefined) || undefined;
+    const haNameSource = attr?.ha_name_source === 'record' || attr?.ha_name_source === 'user' || attr?.ha_name_source === 'device'
       ? attr.ha_name_source
       : undefined;
     const haModel = (attr?.ha_model as string | undefined) || undefined;
@@ -749,7 +753,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       ip,
       mac,
       apId,
-      category: guessCategory(hostname, attr?.ssid as string | undefined),
+      category: kindCategory(record?.kind) ?? guessCategory(hostname, attr?.ssid as string | undefined),
       signal: signal ?? -65,
       signalKnown: signal != null,
       band: rawBand ? formatBand(rawBand) : '',
@@ -771,6 +775,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       iface,
       haName,
       haNameSource,
+      record,
       haModel,
       randomMac,
       stale: attr?.stale === true || (mac !== '' && staleClientMacs.has(mac.toLowerCase())) || undefined,

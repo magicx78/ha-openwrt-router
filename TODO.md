@@ -1171,8 +1171,13 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 
 **Danach:**
 
-- [ ] **4. Geräteakte** (mittel, Laien). Name und „kenne ich“ gibt es bisher nur im Security Center;
-  überall im Panel nutzen, dazu Art, Besitzer und Notiz.
+- [x] **4. Geräteakte** (docs/device-records.md): Name, Art, Besitzer und Notiz, in „Einfach“ und „Experte“,
+  mit simulierten Routern und Beispieldaten im Browser geprüft.
+- [ ] **Geräteakte nach dem Update prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
+  und Wochenbericht ansehen; als normaler Benutzer dürfen Besitzer und Notiz nicht erscheinen.
+- [ ] **„Kenne ich“ außerhalb des Security Centers** anbieten (bestätigen im Geräteformular).
+- [ ] **Geräteakte: Kabel-Erkennung** auf die gemeinsame Regel `wired_presence.py` umstellen, sobald sie in
+  `main` ist (heute eigene Fassung in `device_views.py`).
 - [ ] **5. Gerät aufwecken** (klein, Laien). Wake-on-LAN-Knopf in der Geräteliste, gesendet von HA.
   Reicht meist nur im selben Netz, nicht über VLANs.
 - [x] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Geräte-Tracker für

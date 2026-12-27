@@ -1291,4 +1291,8 @@ WEEKLY_STORE_KEY = f"{DOMAIN}.weekly_report"
 WEEKLY_STORE_VERSION = 1
 # Fired once per finished week: dates and figures, no name and no address
 EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
+
+# --- Device records (docs/device-records.md): name, kind, owner, note -----------
+DATA_DEVICE_RECORDS = f"{DOMAIN}_device_records"
+DEVICE_RECORDS_STORE_KEY = f"{DOMAIN}.device_records"
 # --- end weekly report ---

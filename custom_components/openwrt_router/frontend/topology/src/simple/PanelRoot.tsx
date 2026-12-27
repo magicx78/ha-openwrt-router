@@ -10,6 +10,8 @@ import type { WeeklyApi } from '../weekly/weeklyApi';
 import type { UsageApi } from '../usage/usageApi';
 import type { HealApi } from '../healing/healApi';
 import type { TuneApi } from '../wifitune/tuneModel';
+import type { RecordApi } from '../records/recordApi';
+import { RecordProvider } from '../records/RecordForm';
 import type { SidebarTab } from '../components/Sidebar';
 import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { TopologyView } from '../TopologyView';
@@ -27,13 +29,15 @@ interface Props {
   usage?: UsageApi;
   heal?: HealApi;
   tune?: TuneApi;
+  /** Names and notes of the devices; absent in tests. */
+  records?: RecordApi;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
   /** Home Assistant's language, for the explanations of technical terms. */
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal, tune, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal, tune, records, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -46,11 +50,13 @@ export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal
 
   return (
     <GlossaryProvider language={language}>
+      <RecordProvider value={records}>
       {view === 'simple' ? (
         <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} usage={usage} heal={heal} tune={tune} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}
+      </RecordProvider>
     </GlossaryProvider>
   );
 }

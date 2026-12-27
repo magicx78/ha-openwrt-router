@@ -5,6 +5,8 @@
  * disagree on names, counts or problems (collectProblems is the one count).
  */
 
+import type { DeviceRecord } from '../records/recordApi';
+import { recordText } from '../records/recordModel';
 import type { AccessPoint, Client, Gateway, NodeStatus, PortStat, SwitchNode, TopologyData } from '../types';
 import { signalQuality } from '../layout';
 import { clientDisplayName } from '../utils/clientName';
@@ -186,6 +188,7 @@ export interface DeviceRow {
   bytes?: number;
   vlan?: number;
   webUrl?: string;
+  record?: DeviceRecord;
   /** Away devices: when Home Assistant last saw a change (ms). */
   lastChanged?: number;
 }
@@ -203,7 +206,7 @@ export function deviceRows(data: TopologyData): DeviceRow[] {
       signal: receptionOf(c) === null ? undefined : c.signal,
       status: c.status, stale: c.stale === true, since: c.connectedSince,
       bytes: known ? (c.rxBytes ?? 0) + (c.txBytes ?? 0) : undefined,
-      vlan: c.vlanId, webUrl: c.webUrl,
+      vlan: c.vlanId, webUrl: c.webUrl, record: c.record,
     };
   });
 }
@@ -289,7 +292,7 @@ export function searchDevices(rows: DeviceRow[], query: string): DeviceRow[] {
   const scored: Array<{ row: DeviceRow; score: number }> = [];
   for (const row of rows) {
     const name = fold(row.name);
-    const text = [name, fold(row.hostname), row.ip, fold(row.manufacturer), fold(row.where), row.mac.toLowerCase()].join('\n');
+    const text = [name, fold(row.hostname), row.ip, fold(row.manufacturer), fold(row.where), row.mac.toLowerCase(), fold(recordText(row.record))].join('\n');
     const macHit = mac !== null && row.mac.replace(/[^0-9a-f]/gi, '').toLowerCase().includes(mac);
     if (!macHit && !words.every(w => text.includes(w))) continue;
     const score = (name.startsWith(words[0]) || row.ip === words[0] ? 0 : name.includes(words[0]) || macHit ? 1 : 2)
