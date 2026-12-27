@@ -1860,7 +1860,7 @@ def _apply_security_marks(
     try:
         marks = center.marks()
         for node in nodes:
-            attrs = node.get("attributes") or {}
+            attrs = node.setdefault("attributes", {})
             if node.get("type") == "router":
                 found = marks["routers"].get(entry_of.get(node.get("id"), ""))
             elif node.get("type") == "client":

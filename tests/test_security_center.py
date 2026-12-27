@@ -211,7 +211,7 @@ def test_defaults_are_off_and_the_built_in_collector() -> None:
     settings = default_settings()
     assert settings["enabled"] is False
     assert settings["log_path"] == "collector"  # no router call of its own
-    assert settings["syslog_host"] == ""
+    assert settings["syslog_host"] == "0.0.0.0"  # every address
     assert "keep_dns_names" not in settings
     assert settings["syslog_port"] == 5514
     assert settings["thresholds"] == {} and settings["subnet_zones"] == {}

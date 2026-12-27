@@ -463,7 +463,7 @@ async def test_unload_of_the_last_entry_closes_the_socket(disks) -> None:  # noq
             hass, SimpleNamespace(entry_id="r2"), coordinator()
         )
     assert center.syslog is not None and center.syslog.listening
-    assert center.syslog.port == 0 and center._syslog_port == SEC_DEFAULT_SYSLOG_PORT
+    assert center.syslog.port == 0 and center._syslog_bind[1] == SEC_DEFAULT_SYSLOG_PORT
     await async_release_security_center(hass, "r1")
     assert center.syslog is not None and center.syslog.listening  # one entry left
     await async_release_security_center(hass, "r2")
