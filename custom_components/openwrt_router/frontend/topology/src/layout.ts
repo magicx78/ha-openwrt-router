@@ -338,6 +338,16 @@ export function signalQuality(dbm: number): 'excellent' | 'good' | 'fair' | 'poo
   return 'poor';
 }
 
+/** "-61 dBm", or "nicht gemessen" when the router sent no reading. */
+export const signalText = (c: { signal: number; signalKnown?: boolean }): string =>
+  c.signalKnown === false ? 'nicht gemessen' : `${c.signal} dBm`;
+
+/** Mean of the measured signals, null without one. */
+export function meanSignal(clients: ReadonlyArray<{ signal: number; signalKnown?: boolean }>): number | null {
+  const known = clients.filter(c => c.signalKnown !== false).map(c => c.signal);
+  return known.length > 0 ? Math.round(known.reduce((a, b) => a + b, 0) / known.length) : null;
+}
+
 /** German word for a signal quality (detail panel, client tooltip). */
 export const SIGNAL_QUALITY_TEXT: Record<ReturnType<typeof signalQuality>, string> = {
   excellent: 'sehr gut',

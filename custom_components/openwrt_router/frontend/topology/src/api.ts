@@ -922,7 +922,9 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
   // Build client list from client nodes
   const clients: Client[] = clientNodes.map((n) => {
     const attr = n.attributes;
-    const signal = attr?.signal as number | null | undefined;
+    const rawSignal = attr?.signal as number | null | undefined;
+    // A radio signal is below 0 dBm; drivers without a reading send 0.
+    const signal = rawSignal != null && rawSignal < 0 ? rawSignal : null;
     const hostname = (attr?.hostname as string) || n.label || (attr?.mac as string) || '';
     const apId = (attr?.ap_mac as string) ?? gwNode.id;
 
@@ -977,7 +979,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       rxBytes: attr?.rx_bytes as number | null | undefined,
       txBytes: attr?.tx_bytes as number | null | undefined,
       vlanId: matchVlan(ip, gateway.vlans ?? []) ?? undefined,
-      isWifiClient: (attr?.is_wifi_client as boolean | undefined) ?? (signal != null),
+      isWifiClient: (attr?.is_wifi_client as boolean | undefined) ?? (rawSignal != null),
       vendor: serverVendor,
       connectionType,
       confidence,

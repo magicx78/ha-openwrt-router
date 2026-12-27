@@ -4,6 +4,18 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Wochenbericht: falsche Begründung für fehlende Tage.** Tage vor dem Beginn der Aufzeichnung standen
+  als „Home Assistant lief da nicht“ im Bericht, auch direkt nach dem Update auf 1.61.0. Genannt werden
+  jetzt nur noch Lücken, die der Beginn der Aufzeichnung nicht erklärt.
+- **Wochenbericht: keine Dauer mehr bei Neustarts** in „Einfach“. „Ein Router wurde neu gestartet, 31
+  Minuten“ meinte, wie lange der Vorfall offen war, nicht den Neustart.
+- **Panel und Karten: kein erfundener Empfang mehr.** Geräte, für die ein Router keinen Messwert
+  liefert, standen mit „0 dBm“ und vollem Balken oder mit „-65 dBm“ da. Jetzt steht dort „nicht
+  gemessen“, und sie zählen nicht mehr im Durchschnitt.
+- **Panel, „Vergleich“ ohne Snapshots:** Symbol wird überall angezeigt, Hinweis steht in der Mitte.
+
 ## [1.61.0] - 2026-12-27
 
 ### Added

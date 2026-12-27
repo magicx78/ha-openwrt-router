@@ -67,6 +67,28 @@ test('late start of the recording is said', () => {
   assert.match(M.timeLabel(r.recorded_from, 'No/Zone'), /10\.12\./);
 });
 
+test('days before the recording began are not blamed on Home Assistant', () => {
+  const at = (d, h) => Date.UTC(2026, 11, d, h - 1) / 1000; // Europe/Berlin, winter
+  const ratios = [0, 0, 0, 0, 0, 0, 0.02];
+  const days = ratios.map((ratio, i) => ({ ...M.QUIET_WEEK.days[i], date: `2026-12-${21 + i}`, ratio }));
+  const r = { ...M.QUIET_WEEK, start: '2026-12-21', end: '2026-12-27', final: false, days,
+    recorded_from: at(27, 14), generated_at: at(27, 14) + 900 };
+  const missing = report => M.gapNotes(report, 'Europe/Berlin').filter(n => n.includes('Es fehlen Daten'));
+  assert.deepEqual(missing(r), []);
+  assert.match(M.weeklyHeadline({ ...r, coverage: { ratio: 0.003, incidents: 0.003 } }).title, /Lücken/);
+  // half a day possible on the first day: watched completely, and with a real gap
+  const later = ratio => ({ ...r, final: true, recorded_from: at(23, 12), generated_at: at(28, 0) + 60,
+    days: days.map((d, i) => ({ ...d, ratio: i < 2 ? 0 : i === 2 ? ratio : i === 6 ? 0 : 1 })) });
+  assert.deepEqual(missing(later(0.5)), ['Es fehlen Daten: So., 27.12. Home Assistant lief da nicht oder kannte noch keinen Router.']);
+  assert.match(missing(later(0.3))[0], /Daten: Mi\., 23\.12\. teilweise; So\., 27\.12\. Home/);
+});
+
+test('a restart has no duration', () => {
+  const group = { type: 'system_reboot', severity: 'warning', count: 1, duration_s: 1860, open: 0, routers: ['AP Test'] };
+  assert.equal(M.groupDetail(group, true), '1-mal · AP Test');
+  assert.equal(M.groupDetail({ ...group, type: 'wan_down' }, true), '31 Minuten · AP Test');
+});
+
 test('download is compared only between two completely measured weeks', () => {
   const [gw] = M.QUIET_WEEK.routers;
   const next = { ...M.QUIET_WEEK, start: '2026-12-14', end: '2026-12-20', routers: [{ ...gw, rx: gw.rx * 1.5 }] };

@@ -12,8 +12,10 @@ Stand: 2026-12-27 · Version: v1.61.0
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
-- [ ] **Nach dem Update an der echten Instanz prüfen:** beide Karten im Karten-Auswahlfenster, Suche nach
-  Name und MAC, gleiche Problemzahl wie im Panel, Anzeige am Handy und in der App.
+- [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
+  melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
+  wie im Panel.
+- [ ] **Karten am Handy und in der App ansehen.**
 - [ ] **Alte Karte ablösen:** Auf dem Dashboard „alt“ liegt noch die von Hand installierte
   `custom:openwrt-topology-card`; `lovelace/network-topology-card.html` ist ihr Vorläufer im Repo.
   Beides erst nach Rückfrage entfernen.
@@ -23,22 +25,28 @@ Stand: 2026-12-27 · Version: v1.61.0
 ### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
 
 - [x] **Umschalter und einfache Ansicht** im Panel gebaut.
-- [ ] **Nach dem Update am echten Panel prüfen:** Start als Administrator mit „Experte“, als normaler
-  Benutzer mit „Einfach“; gleiche Problemzahl in beiden; einfache Ansicht in der Companion-App.
+- [x] **Am echten Panel geprüft (1.60.0 und 1.61.0, 2026-12-27):** Administrator startet mit „Experte“,
+  gleiche Problem-, Router- und Gerätezahl in beiden Ansichten, MAC-Suche in anderer Schreibweise. Mit
+  1.61.0 alle Tabs geöffnet: keine Fehler der Integration in der Browser-Konsole. „Traffic Analytics“,
+  „Zeitreise“ und die WLAN-Funkanalyse sind dort ausgeschaltet, also nur der Hinweis geprüft. Gefunden
+  und behoben: „0 dBm“ mit vollem Balken bei Geräten ohne Messwert, fehlendes Symbol im „Vergleich“.
+- [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
 - [x] **Fachbegriffe erklären** beim Antippen, in beiden Ansichten (docs/panel-glossary.md).
-- [ ] **Fachbegriffe nach dem Update am echten Panel prüfen:** Antippen in der Companion-App,
-  Enterprise-Tabs mit echten Daten.
+- [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
+  öffnet und schließt, alle Begriffe stehen in den Panel-Einstellungen.
 - [ ] **Fachbegriffe in den Dashboard-Karten** (`src/glossary/terms.ts` ist dafür vorbereitet).
 - [x] **Gäste-WLAN mit QR-Code** in „Einfach“ (docs/guest-wifi.md), mit simulierten Routern geprüft.
-- [ ] **Gäste-WLAN nach dem Update prüfen:** freigeben, QR-Code mit iPhone und Android scannen, als
+- [ ] **Gäste-WLAN nach dem Update prüfen** (die Karte erkennt das Gäste-WLAN, Stand 1.61.0): freigeben, QR-Code mit iPhone und Android scannen, als
   normaler Benutzer ansehen; das Haupt-WLAN muss abgelehnt werden.
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
   eigenem Plan und Freigabe.
 - [x] **Wochenbericht** (docs/weekly-report.md): Probleme, neue WLAN-Geräte, Datenmenge, Lücken;
   Benachrichtigung zum Einschalten. Mit Tests und Beispieldaten im Browser geprüft.
-- [ ] **Wochenbericht nach dem Update prüfen:** laufende Woche füllt sich, ein Neustart von Home
-  Assistant erscheint als Lücke, am Montag danach steht der fertige Bericht da; Benachrichtigung
-  einmal einschalten.
+- [x] **Wochenbericht an der echten Instanz geprüft (1.61.0, 2026-12-27):** laufende Woche füllt sich,
+  Datenmenge gleich dem WAN-Zähler des Gateways. Dabei gefunden und behoben: falsche Begründung für
+  Tage vor dem Beginn der Aufzeichnung, Dauer bei Neustarts.
+- [ ] **Wochenbericht am Montag prüfen:** der fertige Bericht steht da; Benachrichtigung einmal
+  einschalten.
 - [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
   kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
@@ -46,8 +54,9 @@ Stand: 2026-12-27 · Version: v1.61.0
 ### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
 
 - [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
-- [ ] **Nach dem Update an der echten Instanz prüfen:** Zustand und `reason` jedes Routers, genau ein
-  Hinweis je neuer Version, Abfrage nur einmal am Tag.
+- [x] **An der echten Instanz geprüft (1.61.0, 2026-12-27):** sechs Router mit neuerer Version, ein
+  Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
+- [ ] **Abfrage nur einmal am Tag** an der echten Instanz beobachten (`checked_at` nach einem Tag).
 - [ ] **Geräte mit abweichendem Namen in der offiziellen Liste** (z. B. Raspberry Pi: `rpi-4`) stehen auf
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
 - [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
@@ -61,8 +70,10 @@ Stand: 2026-12-27 · Version: v1.61.0
 ### Internet-Protokoll (2026-12-27, docs/internet-log.md)
 
 - [x] **Aufzeichnung, Ansicht und Dateien (HTML, CSV)** gebaut, ohne zusätzliche Router-Abfrage.
-- [ ] **Nach dem Update an der echten Anlage prüfen:** Karte zeigt nach ein paar Minuten eine
-  Messung; ein HA-Neustart erscheint als „nicht gemessen“; Datei-Download auch in der Companion-App.
+- [x] **An der echten Anlage geprüft (1.61.0, 2026-12-27):** beide Ansichten zeigen nach wenigen Minuten
+  eine Messung.
+- [ ] **Nach dem nächsten HA-Neustart prüfen:** er erscheint als „nicht gemessen“; Datei-Download, auch in
+  der Companion-App.
 - [ ] **Beim nächsten echten Ausfall oder Router-Neustart** Grund und Dauer gegenprüfen.
 - [ ] **Antwortzeit und Verlust über 30 Tage** ergänzen, auf Wunsch mit Speedtest.net-Werten.
 

@@ -11,7 +11,7 @@ import { IconX } from './Icons';
 import { StatusDot, statusLabel } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { SpeedChart } from './SpeedChart';
-import { signalQualityText } from '../layout';
+import { signalQualityText, signalText } from '../layout';
 import { trafficJackFilter } from '../routercard/trafficJacks';
 import { formatConnectedSince, formatLeaseExpiry, safeHttpUrl } from '../api';
 import { shortName, deviceLabel, CONFIDENCE_LABEL, isWanPort } from './PortStrip';
@@ -477,7 +477,6 @@ function formatLastSeenIso(iso: string): string {
 }
 
 function ClientDetail({ data, apName, actions }: { data: Client; apName: string; actions?: DetailPanelActions }) {
-  const q = signalQualityText(data.signal);
   const entityId = haEntityId(data.mac, data.hostname);
   const connectedStr = data.connectedSince ? formatConnectedSince(data.connectedSince) : '';
   const leaseStr = data.dhcpExpires ? formatLeaseExpiry(data.dhcpExpires) : '';
@@ -528,8 +527,12 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
       {isWireless && (
         <div className="detail-section">
           <div className="detail-section__heading"><TermLabel text="Signal" /></div>
-          <Row label="Signal"   value={<><SignalBar dbm={data.signal} /> {data.signal} <Term id="dbm">dBm</Term></>} />
-          <Row label="Qualität" value={q} />
+          {data.signalKnown === false ? <Row label="Signal" value={signalText(data)} /> : (
+            <>
+              <Row label="Signal"   value={<><SignalBar dbm={data.signal} /> {data.signal} <Term id="dbm">dBm</Term></>} />
+              <Row label="Qualität" value={signalQualityText(data.signal)} />
+            </>
+          )}
         </div>
       )}
 

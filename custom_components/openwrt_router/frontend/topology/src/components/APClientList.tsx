@@ -1,6 +1,7 @@
 import React from 'react';
 import { Client } from '../types';
 import { StatusDot } from './StatusDot';
+import { signalText } from '../layout';
 import { STALE_HINT } from '../utils/hints';
 
 interface Props {
@@ -39,8 +40,8 @@ export function APClientList({ clients, onSelectClient }: Props) {
           <StatusDot status={c.status} />
           <span className="ap-client-list__name">{c.name || c.hostname}</span>
           <span className="ap-client-list__ip">{c.ip}</span>
-          <span className={`ap-client-list__sig ${signalClass(c.signal)}`}>
-            {signalBar(c.signal)}
+          <span className={`ap-client-list__sig ${c.signalKnown === false ? '' : signalClass(c.signal)}`} title={signalText(c)}>
+            {c.signalKnown === false ? '–' : signalBar(c.signal)}
           </span>
           <span className="ap-client-list__band">{c.band}</span>
         </button>

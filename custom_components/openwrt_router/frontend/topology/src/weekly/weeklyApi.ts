@@ -71,6 +71,8 @@ export interface WeeklyReport {
   start: string;
   end: string;
   final: boolean;
+  /** When the report was made; the running day is only as long as this. */
+  generated_at?: number;
   recorded_from: number | null;
   coverage: { ratio: number; incidents: number };
   days: WeeklyDay[];
