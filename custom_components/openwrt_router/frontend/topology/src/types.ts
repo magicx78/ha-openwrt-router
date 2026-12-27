@@ -146,6 +146,7 @@ export interface PortDevice {
   mac: string;
   ip?: string;
   name?: string;                    // DHCP hostname if known
+  vendor?: string;                  // manufacturer from the MAC
   source?: string;                  // e.g. "fdb+dhcp+arp" or "trunk_map"
   confidence: PortDeviceConfidence;
   webUrl?: string;                  // re-validated client-side before rendering
@@ -307,6 +308,7 @@ export interface SwitchPort {
 export interface SwitchPortDevice {
   name: string | null;
   ip: string | null;
+  vendor?: string;            // manufacturer from the MAC
   client?: string;
 }
 

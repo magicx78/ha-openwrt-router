@@ -15,7 +15,7 @@ import {
   IconGuest,
   IconOther,
 } from './Icons';
-import { signalQualityText } from '../layout';
+import { signalQualityText, signalText } from '../layout';
 import { STALE_HINT } from '../utils/hints';
 
 const MAX_VISIBLE = 8;
@@ -68,7 +68,6 @@ interface DotProps {
 
 function ClientDot({ client, onSelect, vlanMode, hit }: DotProps) {
   const [showTooltip, setShowTooltip] = useState(false);
-  const q = signalQualityText(client.signal);
 
   return (
     <div
@@ -83,7 +82,7 @@ function ClientDot({ client, onSelect, vlanMode, hit }: DotProps) {
         <div className="client-tooltip">
           <div className="client-tooltip__name">{client.name}</div>
           <div className="client-tooltip__meta">
-            {client.ip} · {client.band} · {client.signal} dBm ({q})
+            {client.ip} · {client.band} · {signalText(client)}{client.signalKnown === false ? '' : ` (${signalQualityText(client.signal)})`}
           </div>
           {client.stale && <div className="client-tooltip__stale">⚠ {STALE_HINT}</div>}
         </div>

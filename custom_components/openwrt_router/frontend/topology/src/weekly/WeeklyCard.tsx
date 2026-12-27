@@ -35,7 +35,7 @@ function Problems({ report }: { report: WeeklyReport }) {
 function NewDevices({ report }: { report: WeeklyReport }) {
   const { count, items } = report.new_devices;
   if (count === 0) return <>Keine neuen Geräte bemerkt.</>;
-  const names = items.slice(0, FIRST).map(d => deviceName(d.name)).join(', ');
+  const names = items.slice(0, FIRST).map(d => deviceName(d)).join(', ');
   const rest = count - Math.min(items.length, FIRST);
   return (
     <>

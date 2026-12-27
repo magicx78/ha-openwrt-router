@@ -28,10 +28,18 @@ import { TAB_ID, TAB_ORDER, TAB_TITLE } from './shLogic.ts';
 import { langOf } from './shFlow.ts';
 import type { ShApi, ShHass, ShWriteApi } from './shTypes';
 import { SelfHealingView } from './SelfHealingView';
+import { HealExpert } from '../../healing/HealExpert';
+import type { HealApi } from '../../healing/healApi';
 
 let getHass: () => ShHass | null = () => null;
 let client: ShApi | null = null;
 let writer: ShWriteApi | null = null;
+let heal: HealApi | null = null;
+
+/** The one choice of docs section 19 (the same client as the card in "Einfach"). */
+export function installHealApi(api: HealApi): void {
+  heal = api;
+}
 
 /** Called once by the panel with a getter of its current hass object. */
 export function bindSelfHealingHass(getter: () => ShHass | null): void {
@@ -53,6 +61,7 @@ function SelfHealingTab() {
   const hass = getHass();
   return React.createElement(SelfHealingView, {
     api: client, writeApi: writer, isAdmin: hass?.user?.is_admin === true,
+    automation: heal ? React.createElement(HealExpert, { api: heal }) : null,
     // the notice of a refused step follows Home Assistant's language (German or English)
     lang: langOf(hass?.locale?.language ?? hass?.language),
   });

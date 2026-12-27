@@ -1,0 +1,37 @@
+name: OpenWrt VM
+
+# Tests the rpcd plugin in router_files/ on real OpenWrt in a virtual machine.
+# Runs only when the plugin or its test changes; no release gate.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - custom_components/openwrt_router/router_files/**
+      - custom_components/openwrt_router/pause_files.py
+      - scripts/openwrt_vm_test.py
+      - .github/workflows/openwrt-vm.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pause-plugin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install QEMU and pyroute2
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86
+          pip install pyroute2
+
+      - name: Run the plugin on OpenWrt
+        run: sudo "$(which python)" -u scripts/openwrt_vm_test.py

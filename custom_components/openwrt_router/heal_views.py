@@ -57,7 +57,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
-from . import heal_engine
+from . import heal_auto, heal_engine
 from .const import DATA_SELF_HEALING_VIEWS_BOUND, DOMAIN
 from .core_models import async_actor_from_context, is_sha256
 from .device_lookup import device_for_entry
@@ -506,6 +506,127 @@ def overview_body(
     # admin, derived from the records (None: unknown, never "nothing")
     view = engine.escalation()
     body["escalation"] = view.to_dict() if view is not None else None
+    return body
+
+
+# the three choices of docs section 19, in the words of the panel's API
+AUTOMATION_CHOICES: Final[Mapping[str, HealMode]] = {
+    "watch": HealMode.OBSERVE,
+    "ask": HealMode.APPROVAL,
+    "auto": HealMode.AUTO_HEAL,
+}
+REPAIRS_MAX: Final = 10
+
+
+def automation_body(
+    engine: HealEngine,
+    *,
+    admin: bool,
+    now: float,
+    names: Mapping[str, str | None] | None = None,
+) -> dict[str, Any]:
+    """The one choice for the whole home and what came of it (section 19).
+
+    ``choice``: the same for every loaded router, else ``mixed`` (``watch``
+    without a router). Non-admins get the choice and counts only."""
+    store = engine.store
+    by_mode = {mode: name for name, mode in AUTOMATION_CHOICES.items()}
+    loaded = [rid for rid in engine.router_ids() if engine.router_loaded(rid)]
+    choices = {rid: by_mode[store.settings.router(rid).mode] for rid in loaded}
+    kinds = set(choices.values())
+    repairs = sorted(
+        (
+            a
+            for a in store.actions.values()
+            if a.action_type == heal_engine.SERVICE_RESTART
+        ),
+        key=lambda a: a.updated_at,
+        reverse=True,
+    )
+    # faults a person can have repaired: an open record of the kind the
+    # automatic judges, which it left to a person
+    log = {row["key"]: row for row in store.auto_log}
+    faults = [
+        (a, log.get(heal_engine.fault_key(a)))
+        for a in store.open_actions()
+        if a.action_type == heal_engine.OBSERVE_ACTION
+        and a.state is ActionState.PROPOSED
+        and a.incident_type == heal_engine.AUTO_INCIDENT
+    ]
+    waiting = [a for a in repairs if a.state is ActionState.WAITING_APPROVAL]
+    body: dict[str, Any] = {
+        "v": API_VERSION,
+        "status": "on" if engine.module_enabled() else "module_disabled",
+        "generated_at": now,
+        **write_path_fields(),
+        "auto_released": heal_engine.auto_heal_released(),
+        "choice": (
+            "mixed" if len(kinds) > 1 else next(iter(kinds)) if kinds else "watch"
+        ),
+        "counts": {
+            "routers": len(loaded),
+            **{
+                name: sum(c == name for c in choices.values())
+                for name in by_mode.values()
+            },
+            "faults": len(faults),
+            "waiting_approval": len(waiting),
+        },
+    }
+    if not admin:
+        return body
+
+    def named(rid: str) -> str | None:
+        return None if names is None else names.get(rid)
+
+    body["limits"] = {
+        "min_fault_age_s": heal_auto.MIN_FAULT_AGE_S,
+        "per_router_24h": heal_auto.MAX_PER_ROUTER_24H,
+        "fleet_24h": heal_auto.MAX_FLEET_24H,
+    }
+    body["routers"] = [
+        {
+            "router_id": rid,
+            "name": named(rid),
+            "choice": choices[rid],
+            "effective": by_mode[engine.effective_mode(rid)],
+            "held": store.router_hold(rid) is not None,
+        }
+        for rid in loaded
+    ]
+    body["faults"] = [
+        {
+            "action_id": a.action_id,
+            "router_id": a.router_id,
+            "name": named(a.router_id),
+            "since": a.created_at,
+            "outcome": None if row is None else row["outcome"],
+            "reasons": [] if row is None else row["reasons"],
+        }
+        for a, row in faults
+    ]
+    body["repairs"] = [
+        {
+            "action_id": a.action_id,
+            "router_id": a.router_id,
+            "name": named(a.router_id),
+            "state": a.state.value,
+            "automatic": heal_engine.is_automatic(a),
+            "updated_at": a.updated_at,
+        }
+        for a in repairs[:REPAIRS_MAX]
+    ]
+    body["dry_run"] = [
+        {
+            "router_id": row["router_id"],
+            "name": named(row["router_id"]),
+            **{
+                k: row[k]
+                for k in ("outcome", "reasons", "checks", "first_at", "last_at")
+            },
+        }
+        for row in reversed(store.auto_log)
+    ]
     return body
 
 
@@ -1254,6 +1375,73 @@ class SelfHealingAcknowledgeBreakerView(_WriteView):
         )
 
 
+def _choice_field(value: Any) -> HealMode:
+    if not isinstance(value, str) or value not in AUTOMATION_CHOICES:
+        raise _bad("choice", "not_allowed")
+    return AUTOMATION_CHOICES[value]
+
+
+def _consent_field(value: Any) -> bool:
+    if value is not True:
+        raise _bad("standing_consent")
+    return True
+
+
+class SelfHealingAutomationView(_WriteView):
+    """GET: the choice for the whole home and the dry run (section 19).
+    POST: set the choice for every loaded router, or for ``router_id``;
+    ``auto`` needs ``standing_consent: true`` and the second latch."""
+
+    url = f"{BASE_URL}/automation"
+    name = f"{VIEW_NAME_PREFIX}automation"
+    fields: Mapping[str, Any] = {
+        "choice": _choice_field,
+        "router_id": _router_field,
+        "standing_consent": _consent_field,
+    }
+    required = ("choice",)
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        """Read (no body, no query)."""
+        try:
+            hass, admin = _reader(request)
+            engine = _engine(hass)
+            await read_body(request, {})
+            _query(request, frozenset())
+            names = (
+                {rid: router_name(hass, engine, rid) for rid in engine.router_ids()}
+                if admin
+                else None
+            )
+            body = automation_body(engine, admin=admin, now=time.time(), names=names)
+            body["viewer"] = viewer_fields(hass, request, admin=admin)
+        except RequestError as err:
+            return error_response(err)
+        except Exception as err:  # noqa: BLE001 - logged by type, a 500
+            return _failed(self.name, err)
+        return self.json(body, headers=dict(NO_STORE))
+
+    async def post(self, request: web.Request) -> web.StreamResponse:
+        """Change the choice."""
+        return await self._respond(request)
+
+    async def act(
+        self,
+        engine: HealEngine,
+        actor: Any,
+        token_type: str,
+        body: dict[str, Any],
+        **match: str,
+    ) -> FlowResult:
+        return await engine.async_set_automation(
+            body["choice"],
+            actor,
+            token_type=token_type,
+            router_id=body.get("router_id"),
+            standing_consent=body.get("standing_consent") is True,
+        )
+
+
 class SelfHealingReleaseStuckView(_EndView):
     """End a record that hangs in a running state (admins; C2-H): it becomes
     "manual recovery required" and its router stays held."""
@@ -1278,6 +1466,7 @@ SELF_HEALING_VIEWS: Final[tuple[type[HomeAssistantView], ...]] = (
     SelfHealingReleaseHoldView,
     SelfHealingAcknowledgeBreakerView,
     SelfHealingReleaseStuckView,
+    SelfHealingAutomationView,
 )
 # The route table with the right each route needs ("reader": admins, and
 # other users while the panel is open to all; "admin": admins only).
@@ -1288,6 +1477,7 @@ ROUTE_ACCESS: Final[Mapping[str, str]] = {
     SelfHealingSettingsView.url: "admin",
     SelfHealingPlansView.url: "admin",
     SelfHealingFactsView.url: "admin",
+    SelfHealingAutomationView.url: "reader",
 }
 # The writing routes (C2-E): admins with a login session only (never a
 # long-lived access token), whatever the panel's setting.
@@ -1302,6 +1492,7 @@ WRITE_ROUTES: Final[frozenset[str]] = frozenset(
         SelfHealingReleaseHoldView.url,
         SelfHealingAcknowledgeBreakerView.url,
         SelfHealingReleaseStuckView.url,
+        SelfHealingAutomationView.url,
     }
 )
 

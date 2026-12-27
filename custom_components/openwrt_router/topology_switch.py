@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import logging
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -576,6 +576,7 @@ class _Measured:
     clients: dict[int, list[str]]
     unknown: dict[int, int | None]
     # 1.57.2: end devices per judged port with a name or IP (DHCP lease, ARP)
+    # or at least a manufacturer (from the MAC)
     devices: dict[int, list[dict[str, Any]]] = field(default_factory=dict)
 
 
@@ -738,6 +739,7 @@ def _measured_clients(
     all_router_macs: frozenset[str],
     clients: Mapping[str, tuple[str, str | None]],
     names: Mapping[str, tuple[str | None, str | None]],
+    vendor_of: Callable[[str], str | None] | None,
 ) -> None:
     """Known end devices and unknown MAC counts per port (6.5, second part)."""
     table = sw.fdb or {}
@@ -769,10 +771,13 @@ def _measured_clients(
                 continue  # a client of the router on this port
             meas.clients[idx].append(cid)
         name, ip = names.get(mac, (None, None))
-        if name is None and ip is None:
+        vendor = vendor_of(mac) if vendor_of is not None else None
+        if name is None and ip is None and vendor is None:
             continue
         # never the MAC itself: the switch node adds no MAC (contract 7.12)
         device: dict[str, Any] = {"name": name, "ip": ip}
+        if vendor is not None:
+            device["vendor"] = vendor
         if cid is not None:
             device["client"] = cid
         meas.devices.setdefault(idx, []).append(device)
@@ -784,6 +789,7 @@ def _measured_clients(
                 d["name"] is None,
                 str(d["name"] or "").casefold(),
                 _ip_sort_key(d["ip"]),
+                d.get("vendor") or "",
             )
         )
         del found[MAX_PORT_DEVICES:]
@@ -798,6 +804,7 @@ def _measure_all(
     uplinks: Mapping[str, Sequence[Mapping[str, Any]]],
     configured_anywhere: set[str],
     device_names_raw: Any = None,
+    vendor_of: Callable[[str], str | None] | None = None,
 ) -> dict[str, _Measured]:
     if all(sw.fdb is None for sw in parsed):
         return {}
@@ -824,7 +831,7 @@ def _measure_all(
         if meas is None:
             continue
         _measured_edges(sw, meas, gw, uplinks, configured_anywhere)
-        _measured_clients(sw, meas, gw, all_router_macs, clients, names)
+        _measured_clients(sw, meas, gw, all_router_macs, clients, names, vendor_of)
     return out
 
 
@@ -844,6 +851,7 @@ def build_switch_topology(
     router_macs: Mapping[str, Any] | None = None,
     client_parents: Mapping[str, Any] | None = None,
     device_names: Mapping[str, Any] | None = None,
+    vendor_of: Callable[[str], str | None] | None = None,
 ) -> SwitchTopologyResult:
     """Add managed switch nodes and their edges to a mesh snapshot.
 
@@ -865,6 +873,8 @@ def build_switch_topology(
     - 1.57.2: ``device_names`` (MAC -> ``{"name", "ip"}``, from the fleet's
       DHCP leases and ARP tables) names the end devices of a judged port in
       ``devices``, so the switch card can show which device sits where.
+      ``vendor_of`` (MAC -> manufacturer) adds ``vendor``, also for a device
+      without a name and IP.
     """
     node_list = list(nodes) if isinstance(nodes, (list, tuple)) else []
     edge_list = list(edges) if isinstance(edges, (list, tuple)) else []
@@ -915,6 +925,7 @@ def build_switch_topology(
         uplinks,
         configured_anywhere,
         device_names,
+        vendor_of,
     )
     measured_anywhere = {rid for m in measured.values() for rid in m.edges}
 

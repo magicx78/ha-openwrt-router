@@ -937,7 +937,8 @@ class TestApplyHaNamesRegistryApi:
 # =====================================================================
 
 # build_mesh_snapshot of the kit fleet on main 8f99ec4 (before package 5b),
-# generated_at replaced by "FIXED". Without a loaded switch entry the
+# generated_at replaced by "FIXED"; `vendor` of the port devices added later.
+# Without a loaded switch entry the
 # snapshot must stay byte-identical to it.
 GOLDEN = Path(__file__).parent / "fixtures" / "mesh_no_switch_golden_v1540.json"
 

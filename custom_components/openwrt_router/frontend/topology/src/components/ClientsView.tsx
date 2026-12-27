@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
+import { signalText } from '../layout';
 import { TopologyData, Client, AccessPoint } from '../types';
 import { matchesClientStatus, type ClientStatusFilter } from '../utils/topologyFilter';
 import { StatusDot } from './StatusDot';
@@ -165,12 +166,12 @@ function ClientRow({ client, apName, onClick }: ClientRowProps) {
         <div className="client-row__name">{client.name !== client.mac ? client.name : client.hostname || client.mac}</div>
         <div className="client-row__sub">
           {client.ip || '—'}
-          {client.manufacturer ? ` · ${client.manufacturer}` : ''}
+          {client.manufacturer ? ` · ${client.manufacturer}` : client.randomMac ? ' · private Adresse' : ''}
         </div>
       </div>
       <div className="client-row__signal">
-        <SignalBar dbm={client.signal} />
-        <span className="client-row__dbm">{client.signal} dBm</span>
+        {client.signalKnown !== false && <SignalBar dbm={client.signal} />}
+        <span className="client-row__dbm">{signalText(client)}</span>
       </div>
       <span className="client-row__band">{client.band}</span>
       <span className="client-row__ap">{apName}</span>

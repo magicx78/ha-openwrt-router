@@ -14,6 +14,8 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, fünf Angaben, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schritte, Gründe, Nachbar-WLANs, Suche |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
+| Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
+| Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
 ## Regeln
@@ -31,9 +33,12 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
   Hauptrouter Home Assistant nicht, ist auch der Zustand des Internets unbekannt.
 - **Empfang:** ab −65 dBm „gut“, ab −75 dBm „mittel“, darunter „schwach“ (`signalQuality`). Kein Wert
   bei Kabel, altem Stand oder fehlender Messung.
+- **Geräte ohne Namen** heißen in beiden Ansichten nach dem Hersteller („Sonos …12:34“), bei zufälliger
+  Adresse „Privat-MAC …12:34“. Dort wird kein Hersteller geraten, die Details sagen warum
+  (`manufacturerText`).
 - Schlechter Empfang einzelner Geräte allein macht die Kopfzeile nicht gelb.
 
 ## Entwicklung
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
-`mockData.ts`.
+`mockData.ts`, für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`.

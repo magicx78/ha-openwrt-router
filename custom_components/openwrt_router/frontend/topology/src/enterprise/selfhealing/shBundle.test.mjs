@@ -7,7 +7,9 @@
 // writing file); when another tab changes these numbers on main, the pins
 // move with that change. The guest Wi-Fi card (simple/guestApi.ts) added one
 // "GET" (list) and three "POST" (show, release, withdraw). The internet log (createInternetLogApi)
-// added one "GET", the weekly report one "GET" and one "POST" (notification).
+// added one "GET", the weekly report one "GET" and one "POST" (notification),
+// the Self-Healing choice (healing/healApi.ts) one "GET" and one "POST".
+// Internet usage (src/usage/usageApi.ts) adds one GET (read) and one POST (switch the measuring on).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,7 +26,7 @@ test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

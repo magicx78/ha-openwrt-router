@@ -156,6 +156,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_weekly_report(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The weekly report is off (%s)", type(err).__name__)
+    # Internet usage in plain terms: two routes, they read memory only.
+    try:
+        from .usage_views import async_register_usage_views
+
+        async_register_usage_views(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("The internet usage is off (%s)", type(err).__name__)
     return True
 
 
@@ -1282,6 +1289,36 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
 
 
 # --- end master router ---
+
+
+# --- Internet pause per device (plan 2026-12-27-internet-pause) ---
+# One controller per gateway entry (pause_engine.py), wired like the modules
+# above. The delivery latch pause_engine.PAUSE_RELEASED is off: no controller,
+# no store, no router call and no entity in any release for now.
+try:
+    from . import pause_engine as _pause_engine
+except Exception:  # noqa: BLE001 - the routers work without it
+    _pause_engine = None  # type: ignore[assignment]
+
+_async_setup_entry_before_pause = async_setup_entry
+
+
+@wraps(_async_setup_entry_before_pause)
+async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
+    """Set up a config entry, then its internet pause if it is on."""
+    ok = await _async_setup_entry_before_pause(hass, entry)
+    if ok is not False and _pause_engine is not None:
+        try:
+            await _pause_engine.async_setup_pause(hass, entry)
+        except Exception as err:  # noqa: BLE001 - by type only; the router works on
+            _LOGGER.warning(
+                "Internet pause setup failed (%s); the router works without it",
+                type(err).__name__,
+            )
+    return ok
+
+
+# --- end internet pause ---
 
 
 # --- LLM connector (v1, read only; plan 2026-12-07-llm-connector-v1) ---
