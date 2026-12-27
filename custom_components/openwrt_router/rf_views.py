@@ -209,6 +209,61 @@ class RfChannelPlanView(_RfView):
         return {**base_of(center), **channel_plan_output(context["hass"])}
 
 
+class RfTuningView(_RfView):
+    """Fleet Wi-Fi tuning: ordered, classified steps and neighbour networks.
+
+    Computed from the normal poll (``fleet.wifi_tuning_output``), with RF on
+    or off; display only. Both panel views ("Einfach", "Experte") read it.
+    """
+
+    url = f"{BASE_URL}/tuning"
+    name = f"{VIEW_NAME_PREFIX}tuning"
+
+    async def handle(self, center, request, context):  # type: ignore[override]
+        _query(request, frozenset())
+        from .fleet import wifi_tuning_output
+        from .rf_output import base_of
+        from .wifi_scan import scan_status
+
+        out = wifi_tuning_output(context["hass"])
+        out["neighbours"]["scan"] = scan_status(context["hass"])
+        out["can_scan"] = context["admin"]
+        return {**base_of(center), **out}
+
+
+class RfNeighbourScanView(HomeAssistantView):
+    """Start one neighbour scan of the fleet (administrators only).
+
+    A scan can interrupt the Wi-Fi of the scanned radio for a moment, so it
+    never runs on its own: only this POST starts one, and radios with an
+    uplink, a mesh link or a radar channel are left out (``wifi_scan``).
+    """
+
+    url = f"{BASE_URL}/neighbours/scan"
+    name = f"{VIEW_NAME_PREFIX}neighbours_scan"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.StreamResponse:
+        """Start the scan in the background and say which radios it covers."""
+        try:
+            hass: HomeAssistant = request.app[KEY_HASS]
+            user = request.get(KEY_HASS_USER)
+            if user is None or getattr(user, "is_admin", False) is not True:
+                raise RequestError(403, "authorization_denied")
+            if hass.data.get(_PANEL_VIEW_DISABLED_KEY):
+                raise RequestError(410, "integration_not_loaded")
+            await read_body(request, {})
+            from .wifi_scan import async_start_scan
+
+            body = async_start_scan(hass, is_admin=True)
+        except RequestError as err:
+            return error_response(err)
+        except Exception as err:  # noqa: BLE001 - mapped to a fixed answer
+            _LOGGER.warning("Wi-Fi scan route failed: %s", type(err).__name__)
+            return error_response(RequestError(500, "internal"))
+        return self.json(body, headers=dict(NO_STORE))
+
+
 class RfRecommendationsView(_PlainView):
     """Recommendations, load and distribution."""
 
@@ -283,13 +338,19 @@ RF_VIEWS: tuple[type[HomeAssistantView], ...] = (
     RfRecommendationsView,
     RfChannelPlanView,
 )
+# Fleet Wi-Fi tuning (docs/wifi-tuning.md), kept apart from the RF routes
+# above, which only read: the second one starts a neighbour scan.
+TUNING_VIEWS: tuple[type[HomeAssistantView], ...] = (
+    RfTuningView,
+    RfNeighbourScanView,
+)
 
 
 @callback
 def async_register_rf_views(hass: HomeAssistant) -> None:
     """Bind the routes once per HA run (aiohttp cannot unbind them)."""
     bound: set[str] = hass.data.setdefault(DATA_WIFI_RF_VIEWS_BOUND, set())
-    for view_class in RF_VIEWS:
+    for view_class in (*RF_VIEWS, *TUNING_VIEWS):
         if view_class.name in bound:
             continue
         hass.http.register_view(view_class())

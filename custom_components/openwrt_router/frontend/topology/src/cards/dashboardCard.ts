@@ -86,8 +86,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
     if (!all.length) return h('p', { class: 'note good' }, levelIcon('ok'), 'Keine Probleme gefunden.');
     const shown = this.allProblems ? all : all.slice(0, this.config.rows);
     return [
-      shown.map(p => h('div', { class: 'problem' }, levelIcon(p.level),
-        h('span', { class: 'main' }, h('b', null, p.name), h('small', null, this.expert ? p.expert : p.text)))),
+      shown.map(p => this.problemRow(p)),
       all.length > this.config.rows && h('button', {
         class: 'more', 'data-k': 'more-problems', onClick: () => { this.allProblems = !this.allProblems; this.update(); },
       }, this.allProblems ? 'Weniger anzeigen' : `Alle ${all.length} anzeigen`),
