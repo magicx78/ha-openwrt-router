@@ -43,6 +43,7 @@ from .const import (
     CONFIG_PROVIDER_COLLECT_TIMEOUT_SECONDS,
     CONFIG_PROVIDER_PROBE_TIMEOUT_SECONDS,
     CONFIG_PROVIDER_RESTORE_TIMEOUT_SECONDS,
+    export_second_admin,
 )
 from .core_audit import CORE_SOURCE, AuditLog
 from .core_errors import (
@@ -173,6 +174,8 @@ READ_DRIFT = "config_drift"
 READ_RESTORE_DRY_RUN = "config_restore_dry_run"
 # async_validate_backup without an Actor (review L2 of PR #56): refused.
 REASON_ACTOR_REQUIRED = "actor_required"
+# An export needs a second admin (option), but no other admin user exists.
+REASON_NO_SECOND_ADMIN = "no_second_admin"
 # Dry-run plans waiting for async_request_restore (security review #4):
 # dropped after this long, and the oldest beyond the cap (both counted).
 RESTORE_PLAN_TTL = APPROVAL_TTL
@@ -1032,6 +1035,7 @@ class ConfigurationManager:
         subject_id: str,
         checksum: str,
         correlation_id: str | None = None,
+        other_admin_required: bool = False,
     ) -> ApprovalRequest:
         decision = self.guard.authorize(
             action,
@@ -1040,6 +1044,7 @@ class ConfigurationManager:
             subject_id=subject_id,
             checksum=checksum,
             correlation_id=correlation_id,
+            other_admin_required=other_admin_required,
         )
         if decision.state is DecisionState.PENDING and decision.approval_request:
             return decision.approval_request
@@ -2137,10 +2142,10 @@ class ConfigurationManager:
     async def async_encryption_confirm(
         self, passphrase: str, recovery_code: str, *, actor: Actor
     ) -> None:
-        """Second step: both secrets again; new archives are encrypted now."""
+        """Second step: both secrets again; new archives use this key now."""
         vault = self.versions.vault
         await self._encryption_step(
-            "enabled",
+            "enabled" if vault.active_key_id is None else "passphrase_changed",
             actor,
             lambda v: vault.async_confirm(
                 passphrase, recovery_code, user_id=v.actor.user_id
@@ -2368,6 +2373,16 @@ class ConfigurationManager:
 
     # -- export ------------------------------------------------------------------------
 
+    async def _has_other_admin(self, requester: Actor) -> bool:
+        """Whether another active admin user could approve a request."""
+        return any(
+            user.is_admin
+            and user.is_active
+            and not user.system_generated
+            and user.id != requester.user_id
+            for user in await self.hass.auth.async_get_users()
+        )
+
     async def async_request_export(
         self, backup_id: str, *, actor: Actor, artifact: str = ArtifactKind.ARCHIVE
     ) -> ApprovalRequest:
@@ -2381,12 +2396,31 @@ class ConfigurationManager:
                 router_id=record.router_id,
                 details={"version_id": backup_id, "artifact": kind},
             )
+        second = export_second_admin(self.hass)
+        if (
+            second
+            and verified.is_admin
+            and not await self._has_other_admin(verified.actor)
+        ):
+            # Nobody could ever approve it: say so instead of a dead request.
+            self.guard.audit_denial(
+                record.router_id,
+                GuardedAction.EXPORT,
+                verified,
+                REASON_NO_SECOND_ADMIN,
+            )
+            raise AuthorizationError(
+                "The export needs a second admin user, but there is none",
+                router_id=record.router_id,
+                details={"reason": REASON_NO_SECOND_ADMIN},
+            )
         approval = self._request(
             GuardedAction.EXPORT,
             record.router_id,
             verified,
             subject_id=backup_id,
             checksum=binding_checksum(backup_id, kind),
+            other_admin_required=second,
         )
         self._exports[approval.approval_id] = (backup_id, kind)
         return approval
@@ -3170,6 +3204,12 @@ class ConfigurationApi:
     ) -> tuple[ApprovalRequest, ...]:
         """Open requests."""
         return self._m.guard.pending_approvals(router_id)
+
+    def approved_exports(
+        self, router_id: str | None = None
+    ) -> tuple[ApprovalRequest, ...]:
+        """Approved exports waiting for their download."""
+        return self._m.guard.approved_exports(router_id)
 
     def events(
         self,

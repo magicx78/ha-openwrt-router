@@ -178,6 +178,8 @@ export interface Approval {
   subjectId: string | null;
   status: string; // pending | approved | rejected | expired | used
   requestedByMine: boolean;
+  /** Option "zweiter Admin": the requester cannot approve this one. */
+  otherAdminRequired: boolean;
   expiresAt: string | null;
 }
 

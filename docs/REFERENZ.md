@@ -507,7 +507,7 @@ nothing is written. Full guide (German): [docs/security-center.md](security-cent
 
 ### WiFi & Clients
 - **WiFi Switches**: Toggle per SSID with correct SSID + Band label (`OpenWrt (2.4 GHz)`, `Guest (5 GHz)`, …). Since 1.58.2 non-AP interfaces (mesh, STA uplink, ad-hoc, monitor) keep their switch and unique_id but are named `Mesh <mesh_id> (Band)` / `Uplink <ssid> (Band)`, sit in the configuration category, expose `mode` (mesh: also `mesh_id`) and are never switched by the master router
-- **WiFi Switch Client List**: Each switch exposes a `clients` attribute with all connected clients (name, MAC, IP, signal, online time, DHCP expiry) and `connected_clients`. Clients are matched per kernel interface, otherwise by SSID + band (1.58.2). If two enabled interfaces of the same band share an SSID and no kernel interface is known, the list stays empty and `connected_clients` is `None`
+- **WiFi Switch Client List**: Each switch exposes a `clients` attribute with all connected clients (name, MAC, IP, signal, online time, DHCP expiry) and `connected_clients`. Clients are matched per kernel interface, otherwise by SSID + band (1.58.2). If two enabled interfaces of the same band share an SSID and no kernel interface is known, their fixed channels tell them apart if these are exactly the channels in use; otherwise the list stays empty and `connected_clients` is `None`
 - **AP Interface Sensors**: Per-radio channel, frequency, TX power, HT mode, HW mode, client count
 - **Device Tracker**: Track WiFi clients by MAC — `home` / `not_home` with IP, hostname, signal, `connected_since`
 - **Device Tracker for cable devices**: only for devices you choose in the router options, see [wired-presence.md](wired-presence.md)

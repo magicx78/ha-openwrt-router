@@ -235,6 +235,8 @@ export interface Series extends Base {
 
 export interface ClientRow {
   clientRef: string;
+  /** Point of the stored history (`series`), null while nothing is recorded. */
+  historyPointId: string | null;
   link: string | null;
   identity: string | null;
   routerId: string | null;

@@ -8,11 +8,12 @@
  */
 
 import React from 'react';
-import type { Overview, PointView } from './diagnosticsTypes';
+import type { DiagApi, Overview, PointView } from './diagnosticsTypes';
 import {
   chainChips, formatAge, formatMs, formatPct, formatTs, moduleView, pointFindingView, pointScoreView,
   pointName, pointStateView, routerTestHead, scoreView,
 } from './diagnosticsLogic.ts';
+import { DiagDetail } from './DiagDetail';
 import { ChainRow, Fact, SectionBox, ToneBadge, Unknown } from './diagUi';
 import { TermLabel } from '../../glossary/Glossary';
 
@@ -49,7 +50,7 @@ function RouterTest({ point, nowMs }: { point: PointView; nowMs: number }) {
   );
 }
 
-function PointCard({ point, nowMs }: { point: PointView; nowMs: number }) {
+function PointCard({ point, nowMs, api, rev }: { point: PointView; nowMs: number; api: DiagApi; rev: number }) {
   const name = point.kind === 'ha' ? 'Home Assistant' : pointName(point.id);
   const state = pointStateView(point);
   const finding = pointFindingView(point);
@@ -86,11 +87,12 @@ function PointCard({ point, nowMs }: { point: PointView; nowMs: number }) {
         {point.downInterfaces !== null && point.downInterfaces > 0 && <span>Schnittstellen ohne Verbindung: {point.downInterfaces}</span>}
       </div>
       <RouterTest point={point} nowMs={nowMs} />
+      <DiagDetail api={api} routerId={point.kind === 'ha' ? null : point.id} name={name} rev={rev} />
     </li>
   );
 }
 
-export function DiagOverview({ overview, nowMs }: { overview: Overview; nowMs: number }) {
+export function DiagOverview({ overview, nowMs, api, rev }: { overview: Overview; nowMs: number; api: DiagApi; rev: number }) {
   const module = moduleView(overview.state, overview.reasons);
   const fleet = overview.fleet;
   const score = scoreView(fleet);
@@ -127,7 +129,7 @@ export function DiagOverview({ overview, nowMs }: { overview: Overview; nowMs: n
       <SectionBox title="Diagnosekette" hint="Von innen nach außen: Router, Gateway, WAN, Internet, DNS. Grau heißt unbekannt oder nicht zutreffend, nie gesund.">
         {points.length === 0
           ? <Unknown text="Noch keine Messpunkte vorhanden" />
-          : <ul className="dg-points">{points.map(p => <PointCard key={`${p.kind}-${p.id}`} point={p} nowMs={nowMs} />)}</ul>}
+          : <ul className="dg-points">{points.map(p => <PointCard key={`${p.kind}-${p.id}`} point={p} nowMs={nowMs} api={api} rev={rev} />)}</ul>}
       </SectionBox>
     </div>
   );

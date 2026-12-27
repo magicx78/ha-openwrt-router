@@ -56,7 +56,14 @@ from .channel_plan import (
 )
 from .channel_suggest import fleet_plan, format_move
 from .client_stability import iface_band
-from .const import DOMAIN, ERROR_TYPE_AUTH, EVENT_OUTAGE
+from .const import (
+    DOMAIN,
+    ERROR_TYPE_AUTH,
+    EVENT_OUTAGE,
+    RADIO_KEY_ENABLED,
+    RADIO_KEY_ROAMING,
+    RADIO_KEY_SSID,
+)
 from .issues import (
     ISSUE_CHANNEL_PLAN_CONFLICT,
     ISSUE_CHANNEL_PLAN_UNPROVEN,
@@ -569,6 +576,7 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
     Display only: nothing here talks to a router.
     """
     from .heal_engine import write_path_released
+    from .net_engine import async_get_engine
 
     now = time.time() if now is None else now
     radios, mesh = _fleet_radios(hass)
@@ -577,12 +585,15 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
         radios, mesh_pairs=mesh, rf=rf, allowed=rf_allowed_channels(hass, radios)
     )
     store = async_get_neighbour_store(hass)
+    engine = async_get_engine(hass)
+    held = {r.entry_id for r in radios if engine and engine.in_maintenance(r.entry_id)}
     out = tuning_output(
-        plan, radios, mesh_pairs=mesh, rf=rf, neighbours=store.fresh(now)
+        plan, radios, mesh_pairs=mesh, rf=rf, neighbours=store.fresh(now), held=held
     )
     out["neighbours"] = neighbour_overview(store, radios, now)
     txpower: dict[tuple[str, str], Any] = {}
     usteer: dict[str, tuple[str, Any]] = {}
+    networks: dict[str, list[tuple[str, Any]]] = {}
     with_radio = {r.entry_id for r in radios}
     for entry_id, title, coordinator in _plan_sources(hass):
         data = getattr(coordinator, "data", None)
@@ -593,6 +604,13 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
             phy = str(iface.get("phy") or phy_of(ifname))
             if phy and iface.get("txpower") is not None:
                 txpower.setdefault((entry_id, phy), iface.get("txpower"))
+        for ap in getattr(data, "wifi_radios", None) or []:
+            if ap.get(RADIO_KEY_ENABLED) and isinstance(
+                ap.get(RADIO_KEY_ROAMING), Mapping
+            ):
+                networks.setdefault(str(ap.get(RADIO_KEY_SSID)), []).append(
+                    (title, ap[RADIO_KEY_ROAMING])
+                )
         stability = getattr(data, "client_stability", None)
         status = stability.get("usteer") if isinstance(stability, Mapping) else None
         usteer[entry_id] = (title, status)
@@ -602,6 +620,7 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
             radios,
             txpower=txpower,
             usteer=usteer,
+            networks=networks,
             mutual=lambda a, b: neighbour_mutual(store, a, b, now),
         )
     )

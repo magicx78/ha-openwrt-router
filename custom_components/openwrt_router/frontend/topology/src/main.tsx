@@ -33,7 +33,7 @@ import { MOCK_DATA, mockPoll } from './mockData';
 import { registerEnterpriseTab } from './enterprise/registry';
 import { bindConfigHass, installConfigMock } from './enterprise/config/register';
 import { bindSecurityHass, installSecurityMock, securityCardApi } from './enterprise/security/register';
-import { bindDiagnosticsHass } from './enterprise/diagnostics/register';
+import { bindDiagnosticsHass, installDiagMock } from './enterprise/diagnostics/register';
 import { bindWifiHass } from './enterprise/wifi/register';
 import { bindTrafficHass, installUsage } from './enterprise/traffic/register';
 import { bindTimeMachineHass } from './enterprise/timemachine/register';
@@ -468,6 +468,14 @@ if (rootEl) {
     void import('./wifitune/tuneMock').then(m => {
       devTune = m.createMockTuneApi(!devParams.has('nonadmin'), devParams.get('tune') ?? 'auto');
       installTune(devTune);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?diagmock runs the Network Diagnostics tab on invented data.
+  if (import.meta.env.DEV && devParams.has('diagmock')) {
+    void import('./enterprise/diagnostics/diagMock').then(m => {
+      const admin = !devParams.has('nonadmin');
+      installDiagMock(() => ({ callApi: () => Promise.reject(new Error('mock')), user: { is_admin: admin } }), m.createMockDiagApi(admin));
       renderDev(MOCK_DATA);
     });
   }

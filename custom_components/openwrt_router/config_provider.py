@@ -969,6 +969,14 @@ def _probe_status(
     )
 
 
+# Clear answers of a real SSH archive attempt (see ``_ssh_seen``).
+_SSH_SEEN_ERRORS: Final = CHAIN_SKIP_ERRORS | {
+    ERR_UNREACHABLE,
+    ERR_TIMEOUT,
+    ERR_AUTH,
+}
+
+
 def _probed_backup_type(
     secure: bool, cgi_class: str | None, ssh_class: str | None
 ) -> BackupType:
@@ -1079,6 +1087,10 @@ class ConfigManagerProvider:
         # only). Not the core's first-use settling: that would also
         # count an archive that came over SSH.
         self._cgi_seen: dict[str, str | None] = {}
+        # The same for the SSH path, plus a closed port or a refused login.
+        # Display only too: the run still asks, one attempt a day costs
+        # nothing and the archive is back as soon as the path works.
+        self._ssh_seen: dict[str, str | None] = {}
 
     @property
     def provider_id(self) -> str:
@@ -1342,7 +1354,7 @@ class ConfigManagerProvider:
 
         Only "user is root" and the pin state are known without an SSH
         login; whether SSH and sysupgrade work shows at the first SSH
-        backup. Pin state: no pin store, or a refusal seen in this probe or
+        backup (``_ssh_seen``). Pin state: no pin store, or a refusal seen in this probe or
         remembered from the last operation, gives ``ssh_<reason>`` (see
         ``_PIN_HARD_REFUSALS`` for unavailable vs unknown).
         """
@@ -1384,7 +1396,8 @@ class ConfigManagerProvider:
         pkg_class: str | None
         if uci_class in (ERR_UNREACHABLE, ERR_TIMEOUT):
             # Dead router: no rights check that would only wait again.
-            cgi_class = cgi_decision = ssh_class = pkg_class = uci_class
+            cgi_class = cgi_decision = pkg_class = uci_class
+            ssh_class = ssh_decision = uci_class
         else:
             known: Mapping[str, Any] | None = None
             try:
@@ -1401,9 +1414,11 @@ class ConfigManagerProvider:
             cgi_class, cgi_decision = await self._probe_cgi(
                 router_id, api, known, self._timeouts[FETCH_PACKAGELIST]
             )
-            ssh_class = self._ssh_class(router_id, api, ctx)
+            ssh_class = ssh_decision = self._ssh_class(router_id, api, ctx)
+            if ssh_class == _PROBE_NOT_PROBED:
+                ssh_class = self._ssh_seen.get(router_id, _PROBE_NOT_PROBED)
         probed = _probed_backup_type(
-            api.config_cgi_transport_secure(), cgi_decision, ssh_class
+            api.config_cgi_transport_secure(), cgi_decision, ssh_decision
         )
         self._probed_types[router_id] = probed
         if cgi_decision is not None and ssh_class is not None:
@@ -1520,6 +1535,16 @@ class ConfigManagerProvider:
             elif attempt.error_class in CHAIN_SKIP_ERRORS:
                 self._cgi_seen[router_id] = attempt.error_class
 
+    def _remember_ssh(self, router_id: str, fetch: ArchiveFetch, ok: bool) -> None:
+        """The same for a real SSH attempt; pin refusals have their own memory."""
+        for attempt in fetch.attempts:
+            if attempt.method != FETCH_METHOD_SSH:
+                continue
+            if attempt.error_class is None and ok and fetch.method == FETCH_METHOD_SSH:
+                self._ssh_seen[router_id] = None
+            elif attempt.error_class in _SSH_SEEN_ERRORS:
+                self._ssh_seen[router_id] = f"ssh_{attempt.error_class}"
+
     async def _collect(
         self,
         conn: RouterConnection,
@@ -1585,6 +1610,7 @@ class ConfigManagerProvider:
         archive_ok = analysis is not None and analysis.ok
         if fetch is not None:
             self._remember_cgi(conn.router_id, fetch, archive_ok)
+            self._remember_ssh(conn.router_id, fetch, archive_ok)
         if order and not secure and not archive_ok and archive_skipped:
             # An archive was asked for, cgi may not run on HTTP and SSH
             # cannot deliver: reject (never a silent UCI-only "ok").

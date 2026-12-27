@@ -119,12 +119,25 @@
 }
 .dg-field input:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
 
+.dg-field textarea, .dg-field select {
+  width: 100%; max-width: 420px; min-width: 0; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 13px;
+  color: var(--text-primary); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: var(--radius-xs);
+}
+.dg-field textarea { resize: vertical; }
+.dg-field textarea:focus-visible, .dg-field select:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.dg-form { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.dg-form .dg-field input[type='text'] { max-width: 420px; }
+
+/* Details of one measurement point */
+.dg-detail { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 2px; min-width: 0; }
+.dg-detail__block { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+
 @media (max-width: 600px) {
   .dg-nav__btn { min-height: 40px; flex: 1 1 auto; }
   .dg-fact__name { min-width: 0; flex-basis: 100%; }
   .dg-actions .cfg-btn { flex: 1 1 calc(50% - 6px); }
   .dg-target input { width: 20px; height: 20px; }
-  .dg-field input[type='text'] { min-height: 40px; max-width: none; }
+  .dg-field input[type='text'], .dg-field select, .dg-field textarea { min-height: 40px; max-width: none; }
   .dg-kpis { grid-template-columns: 1fr 1fr; }
   .dg-chain { flex-direction: column; gap: 14px; }
   .dg-chip { min-width: 0; }

@@ -106,7 +106,8 @@ Der Tab steht im Topologie-Panel. Er hat diese Abschnitte:
 - **Top Talkers**: Clients und Ports mit dem meisten Verkehr im gewählten Fenster.
 - **Clients & VLANs**: Clients nur mit Pseudonym (`cli_…`), dazu die VLANs. Die Mengen je
   Client für 1 h, 24 h, 7 d und 30 d kommen aus dem Verlauf. Bis 1.61.0 standen sie immer auf
-  „nicht verfügbar“.
+  „nicht verfügbar“. „Verlauf zeigen“ öffnet Download und Upload eines Clients als Kurve (mit dem Profil
+  `compact` bis zu 2 Tage, mit `standard` bis zu 30 Tage).
 - **Anomalien**: Auffälligkeiten mit Beleg (Ausschnitt der Messwerte).
 - **Kapazität**: Auslastung der Uplinks, wo die Linkgeschwindigkeit bekannt ist.
 - **Flows** (nur Administratoren): die zuletzt vom Collector gelieferten Flows, mit

@@ -365,8 +365,13 @@ class ActionGuard:
         checksum: str | None = None,
         approval_id: str | None = None,
         correlation_id: str | None = None,
+        other_admin_required: bool = False,
     ) -> AuthorizationDecision:
-        """Synchronous decision; always writes one audit entry."""
+        """Synchronous decision; always writes one audit entry.
+
+        ``other_admin_required``: a new request may only be approved by
+        another admin than ``actor``.
+        """
         action = str(action)
         now = self.now()
         self._expire(now)
@@ -393,7 +398,14 @@ class ActionGuard:
             )
         if action_class is ActionClass.CRITICAL:
             return self._request(
-                action, router_id, actor, subject_id, checksum, correlation_id, now
+                action,
+                router_id,
+                actor,
+                subject_id,
+                checksum,
+                correlation_id,
+                now,
+                other_admin_required=other_admin_required,
             )
         if action_class is ActionClass.ACTIVE:
             if action in self._rate_limits and not self._is_known_router(router_id):
@@ -575,6 +587,8 @@ class ActionGuard:
         checksum: str | None,
         correlation_id: str | None,
         now: datetime,
+        *,
+        other_admin_required: bool = False,
     ) -> AuthorizationDecision:
         cap_reason = self._open_cap_reason(actor)
         if cap_reason is not None:
@@ -594,6 +608,7 @@ class ActionGuard:
             requested_at=now,
             expires_at=now + APPROVAL_TTL,
             correlation_id=correlation_id,
+            other_admin_required=other_admin_required,
         )
         self._approvals[approval.approval_id] = approval
         self.stats["decisions_pending"] += 1
@@ -608,6 +623,7 @@ class ActionGuard:
                 "approval_id": approval.approval_id,
                 "subject_id": subject,
                 "expires_at": approval.expires_at.isoformat(),
+                "other_admin_required": other_admin_required,
             },
         )
         return AuthorizationDecision(
@@ -767,7 +783,7 @@ class ActionGuard:
                 "Unknown approval",
                 details={"reason": "unknown_approval", "approval_id": approval_id},
             )
-        denial = approver_denial_reason(approval, actor, now=now)
+        denial = approver_denial_reason(approval, actor, now=now, approve=approve)
         if denial is not None:
             self._deny_audit(
                 approval.router_id,
@@ -836,6 +852,21 @@ class ActionGuard:
             a
             for a in self._approvals.values()
             if a.status is ApprovalStatus.PENDING
+            and (router_id is None or a.router_id == router_id)
+        ]
+        out.sort(key=lambda a: a.requested_at, reverse=True)
+        return tuple(out)
+
+    def approved_exports(
+        self, router_id: str | None = None
+    ) -> tuple[ApprovalRequest, ...]:
+        """Exports that are approved but not downloaded yet, newest first."""
+        self._expire(self.now())
+        out = [
+            a
+            for a in self._approvals.values()
+            if a.status is ApprovalStatus.APPROVED
+            and str(a.action) == GuardedAction.EXPORT
             and (router_id is None or a.router_id == router_id)
         ]
         out.sort(key=lambda a: a.requested_at, reverse=True)

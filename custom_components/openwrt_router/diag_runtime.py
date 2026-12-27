@@ -46,6 +46,7 @@ from collections import deque
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
+from itertools import pairwise
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, callback
@@ -100,12 +101,15 @@ from .core_models import (
     is_valid_id,
 )
 from .diag_baseline import (
+    JITTER_CONFIG,
     LATENCY_CONFIG,
     LOSS_CONFIG,
+    PHASE_DEGRADED,
     BaselineConfig,
     Observation,
     new_baseline,
     observe,
+    relearn,
 )
 from .diag_causes import correlate
 from .diag_chain import (
@@ -326,6 +330,10 @@ _SETTING_KEYS: Final = (
     "router_tests",
     "router_test_interval_s",
 )
+# Changes of single targets: the panel never gets a target's host back, so it
+# cannot send the whole list (merged in :func:`_change_targets`).
+_TARGET_CHANGE_KEYS: Final = ("add_targets", "confirm_targets", "remove_targets")
+SETTINGS_UPDATE_KEYS: Final = (*_SETTING_KEYS, *_TARGET_CHANGE_KEYS)
 _TARGET_KEYS: Final = frozenset(
     {"id", "kind", "scope", "host", "port", "confirmed", "stage"}
 )
@@ -511,6 +519,30 @@ def parse_settings(raw: Any) -> dict[str, Any]:
     return settings
 
 
+def _change_targets(
+    targets: Iterable[Mapping[str, Any]], change: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """The stored targets with single ones confirmed, added or removed.
+
+    A new target never takes an id that is stored (also not one removed in the
+    same change): its history would mix two hosts.
+    """
+    current = {str(t.get("id")): dict(t) for t in targets}
+    ids: dict[str, list[str]] = {}
+    for name in ("confirm_targets", "remove_targets"):
+        ids[name] = _str_list(name, change.get(name) or [], DIAG_MAX_TARGETS)
+        if set(ids[name]) - set(current):
+            raise DiagSettingsError(refusal_reason(Refusal.UNKNOWN_TARGET))
+    added = _targets(change.get("add_targets") or [])
+    if any(t["id"] in current for t in added):
+        raise DiagSettingsError(refusal_reason(Refusal.DUPLICATE_ID))
+    for target_id in ids["confirm_targets"]:
+        current[target_id]["confirmed"] = True
+    for target_id in ids["remove_targets"]:
+        current.pop(target_id, None)
+    return _targets([*current.values(), *added])
+
+
 def merge_settings(current: Mapping[str, Any], update: Any) -> dict[str, Any]:
     """``current`` changed by ``update`` (strict: DiagSettingsError).
 
@@ -520,9 +552,14 @@ def merge_settings(current: Mapping[str, Any], update: Any) -> dict[str, Any]:
     """
     if not isinstance(update, Mapping):
         raise DiagSettingsError("settings.not_mapping")
-    unknown = set(update) - set(_SETTING_KEYS)
-    if unknown:
+    if set(update) - set(SETTINGS_UPDATE_KEYS):
         raise DiagSettingsError("settings.unknown_key")
+    change = {k: update[k] for k in _TARGET_CHANGE_KEYS if k in update}
+    if change:
+        if "targets" in update:
+            raise DiagSettingsError("targets.list_and_change")
+        update = {k: v for k, v in update.items() if k not in change}
+        update["targets"] = _change_targets(current.get("targets") or (), change)
     merged = {**default_settings(), **dict(current)}
     for name, value in update.items():
         merged[name] = _CHECKS[name](value)
@@ -726,6 +763,34 @@ class _Binding:
     actions_ok: bool = False
 
 
+# A baseline above normal for this long starts learning anew (a lasting change
+# of the link would otherwise be reported for ever).
+RELEARN_SECONDS: Final = 7 * DAY_SECONDS
+
+
+@dataclass
+class _Rounds:
+    """The newest rounds of one series (loss and jitter baselines)."""
+
+    lost: deque[float] = field(default_factory=lambda: deque(maxlen=DIAG_LOSS_ROUNDS))
+    diffs: deque[float] = field(default_factory=lambda: deque(maxlen=DIAG_LOSS_ROUNDS))
+    last_rtt: float | None = None
+
+    def loss_pct(self, lost: float) -> float:
+        """Loss over the rounds with the newest one (``lost``: 0 to 1)."""
+        self.lost.append(lost)
+        return 100.0 * sum(self.lost) / len(self.lost)
+
+    def jitter(self, rtt: float) -> float | None:
+        """Mean difference of consecutive answers (``diag_stats``: rounds
+        without an answer are skipped); None for the first answer."""
+        last, self.last_rtt = self.last_rtt, rtt
+        if last is None:
+            return None
+        self.diffs.append(abs(rtt - last))
+        return sum(self.diffs) / len(self.diffs)
+
+
 @dataclass
 class _RouterState:
     """Memory-only state of one router (rebuilt from the next poll)."""
@@ -829,7 +894,7 @@ class NetDiagnostics:
         self._entries: dict[str, Any] = {}
         self._rid_cache: dict[str, str] = {}
         self._routers: dict[str, _RouterState] = {}
-        self._rounds: dict[SeriesKey, deque[bool]] = {}
+        self._rounds: dict[SeriesKey, _Rounds] = {}
         self._binding = _Binding()
         self._module_key: bytes | None = None
         self._key_tried: float | None = None
@@ -1348,7 +1413,8 @@ class NetDiagnostics:
         self._record(key, sample, latency=False)
 
     def _record(self, key: SeriesKey, sample: Sample, *, latency: bool) -> None:
-        """One sample plus its baselines (latency, rolling loss of 3 rounds).
+        """One sample plus its baselines (latency, loss and jitter; the last
+        two over 3 rounds).
 
         Baselines are kept only for a series the history admitted (quota).
         """
@@ -1363,12 +1429,39 @@ class NetDiagnostics:
             history.set_baseline(lat.state)
         if sample.outcome == "gap":
             return
-        rounds = self._rounds.setdefault(key, deque(maxlen=DIAG_LOSS_ROUNDS))
-        rounds.append(sample.outcome == "lost")
-        loss = 100.0 * sum(rounds) / len(rounds)
-        result = self._observation(key, LOSS_CONFIG, loss, sample.ts)
+        rounds = self._rounds.setdefault(key, _Rounds())
+        self._feed(
+            key, LOSS_CONFIG, rounds.loss_pct(sample.outcome == "lost"), sample.ts
+        )
+        if latency and sample.rtt_ms is not None:
+            self._feed(key, JITTER_CONFIG, rounds.jitter(sample.rtt_ms), sample.ts)
+
+    def _record_router_test(self, key: SeriesKey, samples: list[Sample]) -> None:
+        """One test from a router: every ping counts in the history, but the
+        test is one round for the baselines (its three pings are no trend)."""
+        for sample in samples:
+            self.store.history.record(key, sample)
+        if not samples or key not in self.store.history.series:
+            return
+        ts = samples[-1].ts
+        rtts = [s.rtt_ms for s in samples if s.rtt_ms is not None]
+        lost = sum(s.outcome == "lost" for s in samples) / len(samples)
+        loss = self._rounds.setdefault(key, _Rounds()).loss_pct(lost)
+        self._feed(key, LOSS_CONFIG, loss, ts)
+        if rtts:
+            self._feed(key, LATENCY_CONFIG, sum(rtts) / len(rtts), ts)
+        if len(rtts) > 1:
+            diffs = [abs(b - a) for a, b in pairwise(rtts)]
+            self._feed(key, JITTER_CONFIG, sum(diffs) / len(diffs), ts)
+
+    def _feed(
+        self, key: SeriesKey, config: BaselineConfig, value: float | None, ts: float
+    ) -> None:
+        if value is None:
+            return
+        result = self._observation(key, config, value, ts)
         if result is not None:
-            history.set_baseline(result.state)
+            self.store.history.set_baseline(result.state)
 
     def _observation(
         self, key: SeriesKey, config: BaselineConfig, value: float, ts: float
@@ -1380,6 +1473,12 @@ class NetDiagnostics:
         if state.last_ts is not None and ts < state.last_ts:
             self.counters["baselines_out_of_order"] += 1
             return None
+        if (
+            state.phase == PHASE_DEGRADED
+            and state.phase_since is not None
+            and ts - state.phase_since >= RELEARN_SECONDS
+        ):
+            state = relearn(state)  # a week long: that is how this link is now
         return observe(state, value, ts=ts, config=config, key=key)
 
     def _evaluate_router(
@@ -1478,8 +1577,7 @@ class NetDiagnostics:
                 )
             if not self._router_tests_on or self._closed or rid not in self._routers:
                 return
-            for sample in samples:
-                self.store.history.record(key, sample)
+            self._record_router_test(key, samples)
             self._evaluate_router(
                 rid, self._routers[rid], coordinator, coordinator.data
             )
@@ -3064,6 +3162,13 @@ class NetDiagnostics:
                     "windows": {
                         name: None if summary is None else asdict(summary)
                         for name, summary in summaries.items()
+                    },
+                    # metric -> learning / normal / degraded; only fed ones
+                    "baselines": {
+                        config.metric: baseline.phase
+                        for config in (LATENCY_CONFIG, LOSS_CONFIG, JITTER_CONFIG)
+                        if (baseline := history.baseline(key, config.metric))
+                        is not None
                     },
                 }
             )

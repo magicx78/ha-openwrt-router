@@ -36,7 +36,7 @@ Gründe, warum ein Schritt nicht automatisch ist:
 | Mesh-Verbindung | nie | Beide Seiten müssten gleichzeitig wechseln, sonst ist der Router getrennt |
 | Verbindung des Repeaters | nie | Über das Funkmodul hängt der Repeater am Netz |
 | Repeater auf demselben Kanal | Fachperson | Der Repeater hängt vielleicht an diesem Router und müsste folgen |
-| Router zurückgestellt | Fachperson | Auf dem Router läuft ein Test (vorbereitet, noch ohne Bedienung) |
+| Router zurückgestellt | Fachperson | Der Router ist im Wartungsmodus (Schalter „Wartungsmodus“ am Router-Gerät oder das Wartungsfenster der Flotte in der Netzwerkdiagnose) |
 | Radarkanal (DFS) | Fachperson | Mindestens eine Minute Funkstille, der Router kann den Kanal wieder verlassen |
 | Kanal nicht sicher erlaubt | Fachperson | Erlaubte Kanäle des Geräts unbekannt und Ziel nicht überall erlaubt |
 | Plan nicht bewiesen | Fachperson | Die Suche hat das Minimum des Bands nicht bewiesen |
@@ -81,7 +81,8 @@ Regeln der Suche:
 - Je Kanal zählt der Router, der dort am meisten hört. Ohne Namen lässt sich nicht sagen, ob zwei
   Router dasselbe WLAN hören, darum wird nicht addiert.
 - Eigene WLANs werden an ihrer Adresse erkannt. Meldet ein Router seine Adressen nicht (ältere
-  Abfragewege), können eigene WLANs als fremde mitzählen.
+  Abfragewege), zählen zusätzlich alle WLANs mit einem seiner Namen als eigene. Die Warnung „fremde
+  Station mit deinem WLAN-Namen“ des Security Centers pausiert so lange, sie wäre dann ein Fehlalarm.
 
 Punkte: starkes WLAN (ab −65 dBm) 3, mittleres (ab −75 dBm) 2, schwaches (ab −85 dBm) 1. „Deutlich“
 heißt mindestens 3 Punkte Unterschied. Das sind Startwerte, nicht an echten Netzen abgeglichen.
@@ -111,10 +112,15 @@ Kanäle wechselt.
 | Sendeleistung | Sehr unterschiedliche Sendeleistung | Im selben Band liegen mindestens 6 dB zwischen den Stationen |
 | Sendeleistung | Zwei laute Stationen auf einem Kanal | Beide ab 20 dBm und sie hören sich stark (nur mit Suche) |
 | Roaming | Client-Steuerung nur auf einem Teil | usteer antwortet auf manchen WLAN-Routern, auf anderen nicht |
+| Roaming | 802.11r, k oder v nur auf einem Teil | Derselbe WLAN-Name ist auf zwei Routern verschieden eingestellt |
+| Roaming | Verschiedene Mobility Domains | 802.11r ist an, aber der Wert passt beim selben WLAN-Namen nicht zusammen |
 
 Die Sendeleistung kommt aus der normalen Abfrage und fehlt bei Routern, die sie nicht melden. Der
 usteer-Stand ist der der Client-Stabilität; solange er für einen Router noch unbekannt ist, gibt es
-keinen Hinweis. Einstellungen für 802.11r/k/v liest die Integration nicht, dazu sagt sie nichts.
+keinen Hinweis. 802.11r/k/v stehen in der WLAN-Konfiguration, die jede Abfrage ohnehin liest
+(`uci get wireless` oder `network.wireless status`); es gibt keinen zusätzlichen Aufruf. Überall an
+oder überall aus ist kein Hinweis. Beim SSH-Weg fehlen die Angaben, solche Router bleiben außen vor.
+Der Hinweis nennt nie den WLAN-Namen.
 Die Schwellen sind Startwerte.
 
 ## Automatik

@@ -28,6 +28,7 @@ from custom_components.openwrt_router.api import (
 )
 from custom_components.openwrt_router.const import (
     DEFAULT_SESSION_ID,
+    RC_LIST_DOWN_REFRESH_INTERVAL,
     RC_LIST_REFRESH_INTERVAL,
 )
 
@@ -2549,6 +2550,52 @@ class TestGetServicesRcListLeak:
         services = await mock_api.get_services(names=["odhcpd"])
 
         assert services[0]["enabled"] is False
+
+    @pytest.mark.asyncio
+    async def test_stopped_dnsmasq_reads_the_enabled_flag_again(self, mock_api):
+        """Switched off over SSH: must not stay "enabled" for six hours."""
+        up = {"dnsmasq": {"instances": {"i": {"running": True, "pid": 7}}}}
+        down: dict[str, Any] = {"dnsmasq": {"instances": {}}}
+        on, off = {"dnsmasq": {"enabled": True}}, {"dnsmasq": {"enabled": False}}
+
+        def _count() -> int:
+            return len(self._calls(mock_api, "rc", "list"))
+
+        async def _flag() -> Any:
+            [row] = await mock_api.get_services(names=["dnsmasq"])
+            return row["enabled"]
+
+        mock_api._call = self._ubus(on, up)
+        assert await _flag() is True
+        mock_api._rc_enabled_fetched_at -= 600
+        mock_api._rc_enabled_read_at -= 600
+
+        mock_api._call = self._ubus(on, down)
+        assert [await _flag() for _ in range(5)] == [True] * 5
+        assert _count() == 1  # once when it goes down, not on every poll
+
+        mock_api._call = self._ubus(off, down)
+        mock_api._rc_enabled_fetched_at -= RC_LIST_DOWN_REFRESH_INTERVAL + 1
+        assert await _flag() is False
+        assert _count() == 1
+
+    @pytest.mark.asyncio
+    async def test_enabled_is_unknown_when_a_stopped_service_cannot_be_rechecked(
+        self, mock_api
+    ):
+        up = {"dnsmasq": {"instances": {"i": {"running": True, "pid": 7}}}}
+        mock_api._call = self._ubus({"dnsmasq": {"enabled": True}}, up)
+        await mock_api.get_services()
+        mock_api._rc_enabled_fetched_at -= 600
+        mock_api._rc_enabled_read_at -= 600
+
+        mock_api._call = self._ubus(
+            OpenWrtResponseError("rc/list failed"), {"dnsmasq": {"instances": {}}}
+        )
+        for _ in range(3):
+            [row] = await mock_api.get_services(names=["dnsmasq"])
+            assert row["enabled"] is None
+        assert len(self._calls(mock_api, "rc", "list")) == 1
 
     @pytest.mark.asyncio
     async def test_fallback_to_full_rc_list_without_procd(self, mock_api):

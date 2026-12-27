@@ -95,8 +95,8 @@ function AdviceItem({ a }: { a: Advice }) {
           </ul>
         )
         : a.radios && a.radios.length > 0 && <Fact name="Funkmodule">{a.radios.join(' · ')}</Fact>}
-      {a.with && <Fact name="Antwortet">{a.with.join(' · ')}</Fact>}
-      {a.without && <Fact name="Antwortet nicht">{a.without.join(' · ')}</Fact>}
+      {a.with && <Fact name={a.kind === 'usteer_partial' ? 'Antwortet' : 'Eingeschaltet'}>{a.with.join(' · ')}</Fact>}
+      {a.without && <Fact name={a.kind === 'usteer_partial' ? 'Antwortet nicht' : 'Ausgeschaltet'}>{a.without.join(' · ')}</Fact>}
     </li>
   );
 }

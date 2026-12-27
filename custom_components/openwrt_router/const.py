@@ -157,6 +157,16 @@ def is_switch_entry(entry: object) -> bool:
     )
 
 
+def export_second_admin(hass: object) -> bool:
+    """The fleet switch "an export needs a second admin": on as soon as any
+    router entry says on. The options flow writes it to every entry."""
+    entries = hass.config_entries.async_entries(DOMAIN)  # type: ignore[attr-defined]
+    return any(
+        (getattr(entry, "options", None) or {}).get(OPTION_EXPORT_SECOND_ADMIN) is True
+        for entry in entries
+    )
+
+
 def normalise_switch_host(host: str) -> str:
     """One text per address: trimmed, no trailing dot, lower case, and an IP
     address in its canonical form ("2001:DB8:0::1" -> "2001:db8::1")."""
@@ -438,6 +448,12 @@ RADIO_KEY_UCI_SECTION = "uci_section"
 
 # AP Interface detail keys (from iwinfo/info and network.wireless/status)
 RADIO_KEY_CHANNEL = "channel"
+# Channel in the UCI config of a fixed-channel radio (absent for "auto"). Not
+# RADIO_KEY_CHANNEL: that one is measured and creates the channel sensors.
+RADIO_KEY_UCI_CHANNEL = "uci_channel"
+# Roaming settings of an access point in the same config answer:
+# {"r": bool, "k": bool, "v": bool, "domain": str} ("" = OpenWrt's default).
+RADIO_KEY_ROAMING = "roaming"
 RADIO_KEY_FREQUENCY = "frequency"
 RADIO_KEY_TXPOWER = "txpower"
 RADIO_KEY_BITRATE = "bitrate"
@@ -622,6 +638,11 @@ BRIDGE_PORT_MAP_REFRESH_INTERVAL = 600.0
 # per call. Service running state comes from procd ``service/list`` instead;
 # rc/list only supplies the "enabled" flags, refreshed this rarely (seconds).
 RC_LIST_REFRESH_INTERVAL = 6 * 3600.0
+# Exception: Self-Healing takes "enabled, not running" of these services as
+# the cause of a fault, so a flag up to six hours old is not enough. While one
+# is down, rc/list is read when it goes down and then this often (seconds).
+RC_LIST_WATCHED_SERVICES = frozenset({"dnsmasq"})
+RC_LIST_DOWN_REFRESH_INTERVAL = 1800.0
 
 # Coordinator data keys
 KEY_LLDP_NEIGHBORS = "lldp_neighbors"
@@ -900,6 +921,10 @@ OPTION_CONFIG_BACKUP_TIME = "config_backup_time"  # local time, "HH:MM:SS"
 DEFAULT_CONFIG_BACKUP_TIME = "03:30:00"
 OPTION_CONFIG_DRIFT_CHECK = "config_drift_check"
 DEFAULT_CONFIG_DRIFT_CHECK = True
+# ONE fleet-wide switch, off by default: an export must be approved by
+# another admin than the one who asked for it. Written through to every
+# router entry; it applies as soon as any entry says on (the stricter reading).
+OPTION_EXPORT_SECOND_ADMIN = "export_second_admin"
 # Runtime: one per HA instance, released after the last entry.
 CONFIG_MANAGER_MODULE = "config_manager"
 # Own event prefix: registering it is what entitles the module to its key

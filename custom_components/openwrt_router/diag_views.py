@@ -91,6 +91,10 @@ _SETTING_KEYS = frozenset(
         "ha_resolver_internal",
         "router_tests",
         "router_test_interval_s",
+        # single targets, by id (a target's host is never sent back)
+        "add_targets",
+        "confirm_targets",
+        "remove_targets",
     }
 )
 

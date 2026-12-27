@@ -429,6 +429,7 @@ def _no_anchor_hint(
             "via": derived.via,
             "gateway_port": derived.ports[0],
             "uplink": meas.uplink,
+            **({"order_unknown": True} if derived.order_unknown else {}),
         }
     if derived is not None and len(derived.ports) > 1:
         return {
@@ -524,6 +525,13 @@ class _Anchor:
     method: str
     provenance: str
     conflicts: list[dict[str, Any]]
+    # entered link whose gateway port the owner left out: the port comes from
+    # both MAC tables and, like a derived anchor, claims nothing
+    port_derived: bool = False
+
+    @property
+    def claims_port(self) -> bool:
+        return self.provenance != PROVENANCE_INFERRED and not self.port_derived
 
 
 def _observations(
@@ -948,7 +956,7 @@ def build_switch_topology(
             downs[sw.entry_id],
             mac_sets,
             [
-                (other_down, evidences[o.entry_id])
+                (o.macs, other_down, evidences[o.entry_id])
                 for o in parsed
                 if o is not sw and (other_down := downs[o.entry_id]) is not None
             ],
@@ -966,7 +974,7 @@ def build_switch_topology(
     for claim in anchors.values():
         key = (
             _port_key(claim.gateway_port)
-            if claim is not None and claim.provenance != PROVENANCE_INFERRED
+            if claim is not None and claim.claims_port
             else None
         )
         if key:
@@ -982,6 +990,7 @@ def build_switch_topology(
                     anchor.method,
                     anchor.provenance,
                     [*anchor.conflicts, meas.uplink_conflict],
+                    anchor.port_derived,
                 )
             else:
                 meas.hints.append(meas.uplink_conflict)
@@ -991,7 +1000,7 @@ def build_switch_topology(
         sole_anchor = (
             port_claims.get(_port_key(anchor_port) or "", 0) == 1
             and anchor is not None
-            and anchor.provenance != PROVENANCE_INFERRED
+            and anchor.claims_port
         )
         if anchor is None and meas is not None:
             seen = _observations(sw, fdb, trunk, router_id_macs)[0]
@@ -1010,7 +1019,11 @@ def build_switch_topology(
             )
             if meas is not None:
                 gw_edge["attributes"]["switch_port_provenance"] = meas.uplink_provenance
-            if anchor.method == METHOD_SWITCH_FDB_DEVICES and derived[sw.entry_id]:
+            if anchor.port_derived:
+                gw_edge["attributes"]["gateway_port_provenance"] = PROVENANCE_INFERRED
+            if (
+                anchor.method == METHOD_SWITCH_FDB_DEVICES or anchor.port_derived
+            ) and derived[sw.entry_id]:
                 # how many devices behind the switch name this gateway port
                 gw_edge["attributes"]["evidence_mac_count"] = derived[
                     sw.entry_id
@@ -1224,6 +1237,7 @@ class _Derived:
     mac_count: int  # devices behind the switch found on the gateway
     ports: tuple[str, ...]  # every gateway port they stand on
     via: str | None = None  # "router" / "switch": something stands between
+    order_unknown: bool = False  # two switches: which one is on top is open
 
 
 def _down_macs(sw: _Switch, meas: _Measured | None) -> frozenset[str] | None:
@@ -1258,7 +1272,7 @@ def _derive_gateway_port(
     evidence: frozenset[str],
     down: frozenset[str] | None,
     router_macs: Mapping[str, frozenset[str]],
-    others: Sequence[tuple[frozenset[str], frozenset[str]]],
+    others: Sequence[tuple[frozenset[str], frozenset[str], frozenset[str]]],
 ) -> _Derived | None:
     """Gateway port the devices behind the switch's non-uplink ports stand on.
 
@@ -1275,8 +1289,10 @@ def _derive_gateway_port(
     ``MIN_DERIVED_MACS`` devices and covers at least the share of this
     switch's devices that this switch covers of its own (the upper switch of
     a cascade sees the lower one's devices, not the other way round; a tie
-    leaves both without a direct edge). ``others``: (down MACs, evidence) of every other switch with
-    a table. Then ``port`` stays None and ``via`` says why.
+    leaves both without a direct edge, ``order_unknown``). A switch that learns
+    the other one's own MACs on a non-uplink port is above it. ``others``:
+    (own MACs, down MACs, evidence) of every other switch with a table. Then
+    ``port`` stays None and ``via`` says why.
     """
     if down is None or meas is None:
         return None
@@ -1288,15 +1304,20 @@ def _derive_gateway_port(
     port = names[0] if len(names) == 1 and count >= MIN_DERIVED_MACS else None
     if port is None:
         return _Derived(None, count, names)
-    for other_down, other_evidence in others:
-        shared = len(evidence & other_down)
+    tie = False
+    for other_macs, other_down, other_evidence in others:
+        if sw.macs & other_down:
+            return _Derived(None, count, names, via="switch")
+        if other_macs & down or len(evidence & other_down) < MIN_DERIVED_MACS:
+            continue
         # equal shares (an upper switch without devices of its own) cannot
         # tell which one is on top: neither gets a direct edge
-        if sw.macs & other_down or (
-            shared >= MIN_DERIVED_MACS
-            and _cover(evidence, other_down) >= _cover(other_evidence, down)
-        ):
+        mine, theirs = _cover(evidence, other_down), _cover(other_evidence, down)
+        if mine > theirs:
             return _Derived(None, count, names, via="switch")
+        tie = tie or mine == theirs
+    if tie:
+        return _Derived(None, count, names, via="switch", order_unknown=True)
     for rid in sorted(meas.at_uplink):
         if any(m in fdb and _same_port(fdb[m], port) for m in router_macs.get(rid, ())):
             return _Derived(None, count, names, via="router")
@@ -1326,11 +1347,14 @@ def _anchor(
     derived_port = derived.port if derived is not None else None
     conflicts: list[dict[str, Any]] = []
     port: str | None
+    port_derived = False
     if len(observed) == 1:
         port, provenance = observed[0], PROVENANCE_OBSERVED
         differs = owner_port is not None and not _same_port(owner_port, port)
     elif gw_switch_port is not None or owner_port is not None:
         port, method, provenance = owner_port, METHOD_MANUAL, PROVENANCE_CONFIGURED
+        if port is None and not observed and derived_port is not None:
+            port, port_derived = derived_port, True
         # Ambiguous observation: flag an owner port that none of them names.
         differs = (
             owner_port is not None
@@ -1364,7 +1388,7 @@ def _anchor(
             }
         )
     conflicts.extend(_port_conflicts(sw, gw_switch_port, routers[gw], port, wired=True))
-    return _Anchor(port, method, provenance, conflicts)
+    return _Anchor(port, method, provenance, conflicts, port_derived)
 
 
 def _node(

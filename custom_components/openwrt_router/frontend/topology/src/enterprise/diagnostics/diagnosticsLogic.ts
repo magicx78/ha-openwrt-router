@@ -227,8 +227,27 @@ export const TARGET_REASON_TEXT: Record<string, string> = {
   unknown_target: 'nicht bekannt',
   icmp_not_available_on_ha: 'Ping (ICMP) ist von Home Assistant aus nicht möglich',
   not_global: 'Adresse nicht zulässig (nicht öffentlich)',
-  not_internal_name: 'Name nicht im internen Bereich',
+  not_internal_name: 'Name gehört zu keiner eingetragenen lokalen Domain',
+  not_internal_network: 'Adresse gehört zu keinem eingetragenen internen Netz',
   internal_name: 'Name nicht im erlaubten Bereich',
+  loopback: 'Adresse zeigt auf Home Assistant selbst',
+  link_local: 'Adresse nicht zulässig',
+  metadata: 'Adresse nicht zulässig',
+  multicast: 'Adresse nicht zulässig',
+  broadcast: 'Adresse nicht zulässig',
+  unspecified: 'Adresse nicht zulässig',
+  reserved: 'Adresse nicht zulässig',
+  documentation: 'Adresse ist nur ein Beispiel aus Anleitungen',
+  translated: 'Adresse nicht zulässig',
+  invalid_ip: 'Adresse ist ungültig',
+  numeric_host: 'Adresse ist ungültig',
+  bad_character: 'Adresse enthält ein ungültiges Zeichen',
+  bad_label: 'Rechnername ist ungültig',
+  empty_label: 'Rechnername ist ungültig',
+  leading_dash: 'Rechnername ist ungültig',
+  non_ascii_host: 'Rechnername enthält Umlaute oder Sonderzeichen',
+  url_not_allowed: 'nur die Adresse, ohne „http://“ und ohne Pfad',
+  port_in_host: 'der Port gehört in das eigene Feld',
   registry_full: 'Zielliste ist voll',
   duplicate_id: 'Kennung doppelt vergeben',
 };
@@ -237,6 +256,20 @@ function targetReason(reason: string | null | undefined): string | null {
   if (!reason) return null;
   const key = reason.startsWith('target.') ? reason.slice('target.'.length) : reason;
   return TARGET_REASON_TEXT[key] ?? null;
+}
+
+/** Why the server refused a settings change, or null. */
+const SETTINGS_REASON_TEXT: Record<string, string> = {
+  'scope_policy.invalid': 'Ein internes Netz oder eine lokale Domain ist ungültig. Netze brauchen die Form 192.168.1.0/24.',
+  'dns_query_name.invalid': 'Der Name für DNS-Messungen ist ungültig.',
+  'http_path.invalid': 'Der Pfad für HTTP-Messungen ist ungültig. Er muss mit „/“ beginnen.',
+};
+
+function invalidText(reason: string | undefined): string | null {
+  if (!reason) return null;
+  if (!reason.startsWith('target.')) return SETTINGS_REASON_TEXT[reason] ?? null;
+  const why = targetReason(reason);
+  return why ? `Nicht gespeichert. Grund beim Ziel: ${why}.` : null;
 }
 
 /** Text of a target's reason; an unknown token is "unbekannt", never echoed. */
@@ -256,7 +289,7 @@ export function errorInfo(err: unknown): ErrorInfo {
   const known = ERROR_TEXT[err.code];
   switch (err.status) {
     case 400:
-      return { kind: 'invalid', message: known ?? ERROR_TEXT.invalid_request, retry: false, ...base };
+      return { kind: 'invalid', message: invalidText(err.details.reason) ?? known ?? ERROR_TEXT.invalid_request, retry: false, ...base };
     case 401:
       return { kind: 'session', message: 'Die Sitzung ist abgelaufen. Bitte die Seite neu laden.', retry: false, ...base };
     case 403:
@@ -714,7 +747,19 @@ function parseSeries(o: Obj): HistorySeries | null {
   const w = obj(o.windows) ?? {};
   const windows: Record<string, WindowSummary | null> = {};
   for (const name of Object.keys(w)) windows[name] = parseSummary(w[name]);
-  return { point, targetId, kind: str(o.kind), family: str(o.family), windows };
+  const phases = obj(o.baselines) ?? {};
+  const baselines: Record<string, string> = {};
+  for (const [metric, phase] of Object.entries(phases)) if (typeof phase === 'string') baselines[metric] = phase;
+  return { point, targetId, kind: str(o.kind), family: str(o.family), windows, baselines };
+}
+
+const BASELINE_TEXT: Array<[string, string]> = [
+  ['latency_ms', 'Latenz höher als üblich'], ['jitter_ms', 'Jitter höher als üblich'], ['loss_pct', 'Verlust höher als üblich'],
+];
+
+/** What is worse than usual for this series; empty = nothing, or still learning. */
+export function unusualTexts(s: Pick<HistorySeries, 'baselines'>): string[] {
+  return BASELINE_TEXT.filter(([metric]) => s.baselines[metric] === 'degraded').map(([, text]) => text);
 }
 
 export function parseHistory(raw: unknown): HistoryView {
@@ -795,8 +840,8 @@ function parseSettings(v: unknown): Settings {
     routerTestIntervalS: num(o.router_test_interval_s),
     dnsQueryName: str(o.dns_query_name),
     httpPath: str(o.http_path),
-    internalNetworkCount: Array.isArray(o.internal_networks) ? o.internal_networks.length : null,
-    localDomainCount: Array.isArray(o.local_domains) ? o.local_domains.length : null,
+    internalNetworks: Array.isArray(o.internal_networks) ? strList(o.internal_networks) : null,
+    localDomains: Array.isArray(o.local_domains) ? strList(o.local_domains) : null,
     targets: objList(o.targets).map(parseSettingsTarget).filter((t): t is SettingsTarget => t !== null),
   };
 }
@@ -940,8 +985,8 @@ export function draftFromSettings(s: Settings): SettingsDraft {
 }
 
 /**
- * Only changed fields; only keys the backend accepts and this panel edits
- * (hosts, targets and the scope lists are never sent from here).
+ * Only changed fields; only keys the backend accepts (targets and scope lists
+ * have their own form, diagTargets.ts).
  */
 export function buildSettingsUpdate(s: Settings, d: SettingsDraft): { update: SettingsUpdate; error: string | null } {
   const update: SettingsUpdate = {};

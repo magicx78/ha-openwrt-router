@@ -10,7 +10,45 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Sprache des Home-Assistant-Profils, mit Datum, Uhrzeit und Zahlen. Auf Deutsch bleibt alles wie bisher, jede
   andere Sprache sieht Englisch. Das Panel wechselt sofort, die Karten nach dem Neuladen der Seite. Ein Test
   verhindert, dass neue deutsche Texte ohne englische Fassung dazukommen.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-english3`, `_CARDS_VERSION` `20261227-cards14`.
+- **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
+  kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
+- **Backups, Passphrase ändern:** Die Passphrase der Archiv-Verschlüsselung lässt sich in einem Durchgang ändern. Bis zum
+  letzten Schritt gilt die alte weiter, danach stellt das Panel die älteren Archive von selbst um.
+- **Backups:** „Ältere Archive verschlüsseln“ erfasst jetzt auch Archive entfernter Router und Dateien ohne Eintrag
+  (`removed/`, `orphaned/`). Vorher blieben sie im Klartext.
+- **Backups, „Zugang“:** Beim Archiv über SSH steht jetzt der Ausgang des letzten Laufs, zum Beispiel „SSH-Port nicht
+  erreichbar“, statt dauerhaft „noch nicht geprüft“. Weitere Gründe stehen auf Deutsch statt als Kürzel.
+- **Portfreigaben:** Per UPnP geöffnete IPv6-Zugänge erscheinen in der Liste, wenn der Router sie in einer eigenen Datei
+  führt (Option `upnp_lease_file6`).
+- **WLAN-Abstimmung:** Neuer Hinweis, wenn derselbe WLAN-Name auf zwei Routern verschiedene Einstellungen für den
+  Wechsel hat (802.11r, k, v oder Mobility Domain). Kein zusätzlicher Router-Aufruf.
+- **WLAN-Abstimmung:** Ein Router im Wartungsmodus gilt als „zurückgestellt“ und bekommt keine sicheren Schritte.
+- **WLAN-Suche:** Eigene WLANs zählen auch dann nicht als fremd, wenn ein Router seine Adressen nicht meldet.
+- **Netzwerkdiagnose, „Einzelheiten“:** Jeder Messpunkt zeigt auf Wunsch, was gemessen wurde, was nicht, und ob in
+  derselben Zeit Einstellungen geändert wurden oder ein Sicherheitsvorfall auftrat.
+- **Netzwerkdiagnose, Ziele:** Messziele, eigene Netze, lokale Domains, DNS-Name und HTTP-Pfad lassen sich jetzt im
+  Panel einstellen (nur Administratoren). Die Adresse eines gespeicherten Ziels wird nicht wieder angezeigt.
+- **Netzwerkdiagnose, „Verlauf“:** Neuer Hinweis, wenn Latenz, Jitter oder Verlust höher sind als für diese Verbindung
+  üblich, auch für die Tests vom Router aus.
+- **Backups, Export:** Neue Option „ein zweiter Admin muss zustimmen“ (ab Werk aus, gilt für alle Router): Wer eine
+  Sicherung herunterladen will, kann das dann nicht mehr selbst freigeben.
+- **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-paket7-2`, `_CARDS_VERSION` `20261227-cards15`.
+- **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen
+  Geräte, sofern beide fest auf verschiedenen Kanälen stehen. Vorher blieb die Liste leer.
+
+### Security
+
+- **SSH-Fallback:** Hat ein Administrator den SSH-Host-Key eines Routers bestätigt, akzeptiert auch die normale
+  Abfrage nur noch diesen Key. Nach einer Neuinstallation des Routers den Key im Configuration Manager unter
+  „Zugang“ zurücksetzen und neu bestätigen. Ohne bestätigten Key ändert sich nichts.
+
+### Fixed
+
+- **Topologie:** Zwei Router, die nur per Mesh verbunden sind und sich gegenseitig sehen, hängen wieder beide am Baum.
+  Vorher hatte einer von ihnen keinen Weg zum Gateway.
+- **Selbstheilung (weiter nur beobachtend):** Ein per SSH abgeschaltetes dnsmasq galt bis zu sechs Stunden als
+  „eingeschaltet, läuft aber nicht“. Steht der Dienst, liest die Integration jetzt sofort neu nach.
 
 ## [1.66.0] - 2026-12-27
 

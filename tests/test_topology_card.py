@@ -44,6 +44,8 @@ BUNDLE_VERSIONS = {
     "cbee72d892ef25615a192eec1b623b1fea1f9ecc715cf870bfd9adfe7811ca46": "20261227-cards13",
     # English cards: from here on the hash covers loader, German and English cards
     "a63383f02b6d2e38a0cfdd9aaa3b85d9709a61c3db0bb3bec95dfdba1ae4d931": "20261227-cards14",
+    # switch order unknown, added gateway port
+    "f9fd240a9000f954a88c3dbfb0ba25109b0434048cfeaa0d61898d48a1210ff3": "20261227-cards15",
 }
 
 

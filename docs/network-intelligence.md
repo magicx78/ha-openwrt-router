@@ -215,10 +215,11 @@ that moves this way (*C*) changes its uplink once; the Time Machine records one
 
 **Limits.**
 
-- The managed switch's own data (its port assignment, `switch_fdb` / `topology_switch`) is
-  not used for this tree yet; a router behind *A* without LLDP (for example *D* on *A*'s
-  `lan2`) still hangs on the gateway by inference when the gateway's FDB shows it on the
-  switch port.
+- **The managed switch's own data** (its port assignment, `switch_fdb` / `topology_switch`) is not
+  used for this tree, on purpose. Two routers on one switch port say that one may hang behind the
+  other, but not which one, and a small switch in between looks the same: no proof of the direction.
+  A router behind *A* without LLDP (for example *D* on *A*'s `lan2`) gets its place from *A*'s own
+  bridge FDB (step 2). Only when *A* delivers no FDB does *D* hang on the gateway by inference.
 - LLDP and the FDB may name the same port differently (`eth0` against `eth0.1`). If the
   router that names it so sees its parent there by LLDP, the walk takes that port for a
   downstream one and can hang the parent below it (inverted edge). Treating a subinterface as

@@ -24,11 +24,12 @@ const MODE_BADGE: Record<Mode, [string, string]> = {
 };
 
 /** Converts batch by batch until nothing is left or nothing moves any more. */
-function Convert({ api, status, onStatus, readOnly }: {
+function Convert({ api, status, onStatus, readOnly, auto = false }: {
   api: ConfigApi;
   status: EncryptionStatus;
   onStatus: (s: EncryptionStatus) => void;
   readOnly?: boolean;
+  auto?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -57,6 +58,14 @@ function Convert({ api, status, onStatus, readOnly }: {
       if (alive.current) setBusy(false);
     }
   };
+
+  // After a new passphrase the older archives follow without another click.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!auto || started.current) return;
+    started.current = true;
+    void run();
+  });
 
   const seal = status.active;
   const stuck = last !== null && !busy && last.remaining > 0;
@@ -97,9 +106,11 @@ const SETUP_STEPS: ReadonlyArray<readonly [SetupStep, string]> = [
   ['choose', 'Passphrase'], ['code', 'Notfall-Code'], ['repeat', 'Bestätigen'], ['done', 'Fertig'],
 ];
 
-function SetupDialog({ api, status, onStatus, onClose }: {
+/** First setup, or (`change`) a new passphrase while the old one is open. */
+function SetupDialog({ api, status, change, onStatus, onClose }: {
   api: ConfigApi;
   status: EncryptionStatus;
+  change: boolean;
   onStatus: (s: EncryptionStatus) => void;
   onClose: () => void;
 }) {
@@ -157,7 +168,7 @@ function SetupDialog({ api, status, onStatus, onClose }: {
   };
 
   return (
-    <ConfigModal title="Archive verschlüsseln" onClose={onClose} sticky>
+    <ConfigModal title={change ? 'Passphrase ändern' : 'Archive verschlüsseln'} onClose={onClose} sticky>
       <div className="cfg-stack">
         <ol className="cfg-stepper" aria-label="Schritte">
           {SETUP_STEPS.map(([id, title], i) => (
@@ -171,8 +182,9 @@ function SetupDialog({ api, status, onStatus, onClose }: {
         {step === 'choose' && (
           <form className="cfg-stack" onSubmit={prepare}>
             <div className="cfg-text">
-              Ein Archiv enthält alle Passwörter und Schlüssel eines Routers. Verschlüsselt kann es nur öffnen, wer die
-              Passphrase oder den Notfall-Code hat. Gesichert wird weiter von selbst, dafür braucht es keine Eingabe.
+              {change
+                ? 'Du bekommst eine neue Passphrase und einen neuen Notfall-Code. Bis zum letzten Schritt gelten die alten weiter.'
+                : 'Ein Archiv enthält alle Passwörter und Schlüssel eines Routers. Verschlüsselt kann es nur öffnen, wer die Passphrase oder den Notfall-Code hat. Gesichert wird weiter von selbst, dafür braucht es keine Eingabe.'}
             </div>
             <Notice tone="error">
               <strong>Wichtig:</strong> Sind Passphrase und Notfall-Code beide verloren, kann niemand die verschlüsselten Archive
@@ -211,7 +223,7 @@ function SetupDialog({ api, status, onStatus, onClose }: {
         {step === 'repeat' && (
           <form className="cfg-stack" onSubmit={confirm}>
             <div className="cfg-text">
-              Gib beides noch einmal ein. So ist sicher, dass Passphrase und Zettel stimmen. Erst danach wird verschlüsselt.
+              Gib beides noch einmal ein. So ist sicher, dass Passphrase und Zettel stimmen. {change ? 'Erst danach gilt die neue Passphrase.' : 'Erst danach wird verschlüsselt.'}
             </div>
             <SecretField label="Passphrase" value={again} onChange={setAgain} newSecret autoFocus />
             <label className="diag-field diag-field--block">
@@ -224,15 +236,22 @@ function SetupDialog({ api, status, onStatus, onClose }: {
               {busy && <Spinner text="Wird geprüft …" />}
               <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={restart}>Von vorn</button>
               <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => { setError(null); setStep('code'); }}>Code noch einmal zeigen</button>
-              <button type="submit" className="diag-btn diag-btn--primary cfg-btn" disabled={busy || again === '' || codeAgain.trim() === ''}>Verschlüsselung einschalten</button>
+              <button type="submit" className="diag-btn diag-btn--primary cfg-btn" disabled={busy || again === '' || codeAgain.trim() === ''}>{change ? 'Neue Passphrase übernehmen' : 'Verschlüsselung einschalten'}</button>
             </div>
           </form>
         )}
 
         {step === 'done' && (
           <>
-            <Notice tone="ok"><strong>Die Verschlüsselung ist eingeschaltet.</strong> Neue Archive werden ab jetzt verschlüsselt gespeichert.</Notice>
-            <Convert api={api} status={status} onStatus={onStatus} />
+            {change ? (
+              <Notice tone="ok">
+                <strong>Die neue Passphrase gilt.</strong> Die älteren Archive werden jetzt darauf umgestellt. Alte Passphrase und
+                alten Notfall-Code erst wegwerfen, wenn hier „Fertig“ steht.
+              </Notice>
+            ) : (
+              <Notice tone="ok"><strong>Die Verschlüsselung ist eingeschaltet.</strong> Neue Archive werden ab jetzt verschlüsselt gespeichert.</Notice>
+            )}
+            <Convert api={api} status={status} onStatus={onStatus} auto={change} />
             <div className="diag-actions cfg-wizard__nav">
               <button type="button" className="diag-btn cfg-btn" onClick={onClose}>Schließen</button>
             </div>
@@ -278,8 +297,8 @@ export function ConfigEncryption({ api, readOnly = false }: { api: ConfigApi; re
   const [status, setStatus] = useState<EncryptionStatus | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [actionError, setActionError] = useState<unknown>(null);
-  const [dialog, setDialog] = useState<'setup' | 'disable' | null>(null);
-  const [unlocking, setUnlocking] = useState(false);
+  const [dialog, setDialog] = useState<'setup' | 'change' | 'disable' | null>(null);
+  const [unlocking, setUnlocking] = useState<'open' | 'change' | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -347,29 +366,37 @@ export function ConfigEncryption({ api, readOnly = false }: { api: ConfigApi; re
           <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={readOnly} onClick={() => setDialog('setup')}>Verschlüsselung einrichten …</button>
         )}
         {!status.unlocked && (sealed || status.active) && (
-          <button type="button" className="diag-btn cfg-btn" aria-expanded={unlocking} onClick={() => setUnlocking(u => !u)}>Entsperren</button>
+          <button type="button" className="diag-btn cfg-btn" aria-expanded={unlocking === 'open'} onClick={() => setUnlocking(u => (u === 'open' ? null : 'open'))}>Entsperren</button>
         )}
         {status.unlocked && <button type="button" className="diag-btn cfg-btn" onClick={() => void lock()}>Jetzt sperren</button>}
+        {status.active && !status.damaged && (
+          <button type="button" className="diag-btn cfg-btn" disabled={readOnly} onClick={() => { if (mode === 'open') setDialog('change'); else setUnlocking('change'); }}>Passphrase ändern …</button>
+        )}
         {(status.active || status.damaged) && (
           <button type="button" className="diag-btn cfg-btn" disabled={readOnly} onClick={() => setDialog('disable')}>Ausschalten …</button>
         )}
       </div>
       <ErrorBox error={actionError} />
-      {unlocking && !status.unlocked && <UnlockForm api={api} onUnlocked={s => { setStatus(s); setUnlocking(false); }} />}
-      {mode !== 'damaged' && dialog !== 'setup' && <Convert api={api} status={status} onStatus={setStatus} readOnly={readOnly} />}
+      {unlocking !== null && !status.unlocked && (
+        <>
+          {unlocking === 'change' && <div className="cfg-hint">Zum Ändern zuerst mit der bisherigen Passphrase oder dem Notfall-Code entsperren.</div>}
+          <UnlockForm api={api} onUnlocked={s => { setStatus(s); if (unlocking === 'change') setDialog('change'); setUnlocking(null); }} />
+        </>
+      )}
+      {mode !== 'damaged' && dialog !== 'setup' && dialog !== 'change' && <Convert api={api} status={status} onStatus={setStatus} readOnly={readOnly} />}
 
       {(sealed || status.active) && (
         <details className="cfg-group">
           <summary className="cfg-group__head"><span className="cfg-group__title">Passphrase vergessen oder ändern</span></summary>
           <ul className="cfg-list cfg-forgot">
-            <li>Vergessen: Der Notfall-Code öffnet die Archive genauso. Einfach bei „Entsperren“ eingeben.</li>
-            <li>Ändern: ausschalten, neu einrichten, dann mit der alten Passphrase entsperren und die älteren Archive neu verschlüsseln.</li>
+            <li>Vergessen: Der Notfall-Code öffnet die Archive genauso. Bei „Passphrase ändern“ eingeben und eine neue Passphrase wählen.</li>
+            <li>Ändern: „Passphrase ändern“ drücken. Die älteren Archive werden danach von selbst umgestellt. Schon kopierte Dateien öffnen weiter mit der alten Passphrase.</li>
             <li>Beides verloren: Die verschlüsselten Archive bleiben zu. Dann ausschalten, neu einrichten und die Router neu sichern.</li>
           </ul>
         </details>
       )}
 
-      {dialog === 'setup' && <SetupDialog api={api} status={status} onStatus={setStatus} onClose={() => { setDialog(null); void load(); }} />}
+      {(dialog === 'setup' || dialog === 'change') && <SetupDialog api={api} status={status} change={dialog === 'change'} onStatus={setStatus} onClose={() => { setDialog(null); void load(); }} />}
       {dialog === 'disable' && <DisableDialog api={api} onStatus={setStatus} onClose={() => setDialog(null)} />}
     </div>
   );

@@ -82,6 +82,39 @@ def test_owner_entry_keeps_precedence() -> None:
     ]
 
 
+def test_entered_link_without_gateway_port_gets_the_derived_one() -> None:
+    """Only the switch port is entered: the MAC tables add the gateway port."""
+    result = run(port_map={case.GW: case.SWITCH_UPLINK})
+    a = by_id(result.edges)[GW_EDGE]["attributes"]
+    assert (a["provenance"], a["gateway_port"]) == ("configured", "lan3")
+    assert a["gateway_port_provenance"] == "inferred"
+    assert a["evidence_mac_count"] == len(case.DEVICES)
+    assert a["conflict"] is None
+    # a derived port moves nothing behind the switch
+    assert result.removed_edge_ids == () and result.removed_node_ids == ()
+    entered = run(port_map={case.GW: case.SWITCH_UPLINK}, gateway_port="lan3")
+    assert (
+        "gateway_port_provenance" not in by_id(entered.edges)[GW_EDGE]["attributes"]
+    )
+
+
+def test_switch_that_learns_the_other_ones_mac_is_on_top() -> None:
+    """Equal shares, but the first switch sees the second one's own MAC."""
+    kw = case.kwargs()
+    first = kw["switches"][0]
+    second = _second_switch()
+    first["fdb"] = {
+        m: i for m, i in first["fdb"].items() if i == case.SWITCH_UPLINK
+    } | {DEV2[0]: 5, DEV2[1]: 5, SW2_MAC: 5}
+    kw["switches"].append(second)
+    kw["gateway_fdb"] |= {DEV2[0]: "lan3", DEV2[1]: "lan3"}
+    result = ts.build_switch_topology(case.nodes(), case.edges(), **kw)
+    ids = by_id(result.edges)
+    assert GW_EDGE in ids and f"{case.GW}--switch--{SID2}" not in ids
+    [hint] = by_id(result.nodes)[SID2]["attributes"]["hints"]
+    assert hint["via"] == "switch" and "order_unknown" not in hint
+
+
 def test_switch_seen_by_the_gateway_stays_observed() -> None:
     fdb = case.gateway_fdb() | {case.SW_MAC: "lan3"}
     a = by_id(run_with(fdb=fdb).edges)[GW_EDGE]["attributes"]
@@ -315,6 +348,7 @@ def test_tie_of_two_derived_switches_gives_neither_a_direct_edge() -> None:
         assert [(h["reason"], h["via"]) for h in hints] == [
             ("gateway_not_direct", "switch")
         ]
+        assert hints[0]["order_unknown"] is True
 
 
 def test_one_stale_shared_device_does_not_block() -> None:

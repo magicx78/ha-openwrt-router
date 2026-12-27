@@ -25,7 +25,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, callback
@@ -92,9 +92,22 @@ def _device(runtime: Any, radio: Radio) -> str | None:
     return None
 
 
+def _unaddressed(ifaces: list[dict[str, Any]]) -> bool:
+    """True if an access point of this router does not report its address."""
+    return any(
+        iface.get(RADIO_KEY_SSID) and not own_marks([iface.get(RADIO_KEY_BSSID)])
+        for iface in ifaces
+    )
+
+
+def _names(ifaces: Iterable[dict[str, Any]]) -> frozenset[str]:
+    found = (iface.get(RADIO_KEY_SSID) for iface in ifaces)
+    return frozenset(name for name in found if isinstance(name, str) and name)
+
+
 def _own_names(hass: HomeAssistant, sources: dict[str, Any]) -> frozenset[str]:
     """The fleet's network names; empty while a router's own list is missing
-    (its access points would look like foreign ones)."""
+    or has no addresses (its access points would look like foreign ones)."""
     names: set[str] = set()
     for entry in hass.config_entries.async_entries(DOMAIN):
         if is_switch_entry(entry) or entry.disabled_by is not None:
@@ -103,10 +116,10 @@ def _own_names(hass: HomeAssistant, sources: dict[str, Any]) -> frozenset[str]:
         coordinator = getattr(runtime, "coordinator", None)
         if getattr(coordinator, "last_update_success", False) is not True:
             return frozenset()
-        for iface in _ap_ifaces(runtime):
-            name = iface.get(RADIO_KEY_SSID)
-            if isinstance(name, str) and name:
-                names.add(name)
+        ifaces = _ap_ifaces(runtime)
+        if _unaddressed(ifaces):
+            return frozenset()
+        names |= _names(ifaces)
     return frozenset(names)
 
 
@@ -187,6 +200,8 @@ async def async_scan_fleet(
     index = own_index(bssids)
     center = async_get_security_center(hass)
     own_names = _own_names(hass, sources) if center and center.wants_scan else None
+    unaddressed = [r for r in map(_ap_ifaces, sources.values()) if _unaddressed(r)]
+    by_name = _names(iface for ifaces in unaddressed for iface in ifaces)
     outcome: dict[Any, str] = {}
     pending = sorted(radios, key=lambda r: (r.router, r.band, r.phy))
     for round_no in range(MAX_ROUNDS):
@@ -228,7 +243,7 @@ async def async_scan_fleet(
                 )
             store.put(
                 radio.key,
-                reduce_scan(found, radio.band, own),
+                reduce_scan(found, radio.band, own, by_name),
                 clock(),
                 tuple(
                     (e, sig)

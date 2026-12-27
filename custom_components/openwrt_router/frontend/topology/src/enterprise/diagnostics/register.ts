@@ -27,6 +27,12 @@ export function bindDiagnosticsHass(getter: () => DiagHass | null): void {
   client = createDiagApi(getter);
 }
 
+/** Dev only (?diagmock): replace hass and client by the mock (diagMock.ts). */
+export function installDiagMock(getter: () => DiagHass | null, api: DiagApi): void {
+  getHass = getter;
+  client = api;
+}
+
 const isAdmin = (): boolean => getHass()?.user?.is_admin === true;
 
 function DiagnosticsTab() {

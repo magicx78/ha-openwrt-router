@@ -4,6 +4,8 @@
  * approve (R15) → download (R17). The state machine lives in configLogic
  * (exportReduce); without the tick neither approve nor download is possible.
  * The expiry time of the approval is shown; an expired one is requested anew.
+ * With the option "zweiter Admin" the requester waits (the dialog asks every
+ * 10 s) and another admin approves; the download stays with the requester.
  */
 
 import React, { useEffect, useReducer, useRef } from 'react';
@@ -19,8 +21,11 @@ import {
   formatRelative,
   formatTime,
   isExpired,
+  isForeignExport,
   label,
+  refreshedApproval,
   shortHash,
+  waitsForOtherAdmin,
 } from './configLogic.ts';
 import { ArchiveError } from './ConfigUnlock';
 import { Notice, Spinner, useClock } from './configUi';
@@ -48,7 +53,10 @@ export function ConfigExportFlow({ api, version, resume, readOnly, onFinished }:
   const [artifact, setArtifact] = React.useState<ExportArtifact>(kinds.includes('archive') ? 'archive' : kinds[0] ?? 'uci');
   const now = useClock(15_000);
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
 
   const run = async <T,>(fn: () => Promise<T>, done: (v: T) => void) => {
     try {
@@ -84,6 +92,21 @@ export function ConfigExportFlow({ api, version, resume, readOnly, onFinished }:
 
   const a = state.approval;
   const expired = isExpired(a, now);
+  const waiting = state.step === 'requested' && !expired && waitsForOtherAdmin(a);
+  const foreign = isForeignExport(a);
+  const waitingFor = waiting ? a : null;
+  useEffect(() => {
+    if (!waitingFor?.routerId) return undefined;
+    const rid = waitingFor.routerId;
+    const id = setInterval(() => {
+      // A failed look is no news: the next one comes in 10 s, and the request ends by its own time.
+      api.approvals(rid).then(
+        list => { if (alive.current) dispatch({ type: 'refreshed', approval: refreshedApproval(waitingFor, list) }); },
+        () => undefined,
+      );
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [api, waitingFor]);
 
   return (
     <div className="cfg-stack">
@@ -129,29 +152,52 @@ export function ConfigExportFlow({ api, version, resume, readOnly, onFinished }:
               {expired ? 'abgelaufen' : `gültig bis ${formatTime(a.expiresAt)} (${formatRelative(a.expiresAt, now)})`}
             </span>
           </div>
-          <div className="cfg-steps-note">
-            {state.step === 'requested' ? 'Schritt 2 von 3: bestätigen und freigeben.' : 'Schritt 3 von 3: herunterladen.'}
-          </div>
-          <label className="diag-check cfg-confirm">
-            <input type="checkbox" checked={state.acknowledged}
-              onChange={e => dispatch({ type: 'acknowledge', value: e.target.checked })} />
-            Ich habe verstanden, dass das Archiv Passwörter, Passwort-Hashes und private Schlüssel im Klartext enthält.
-          </label>
+          {waiting && (
+            <Notice tone="info">
+              <strong>Ein anderer Administrator muss zustimmen.</strong> Er findet den Antrag im Panel bei diesem Router unter
+              „Offene Freigaben“. Dieses Fenster fragt alle 10 Sekunden nach. Danach laden Sie die Datei hier herunter.
+            </Notice>
+          )}
+          {foreign && state.step === 'requested' && (
+            <Notice tone="warn">
+              <strong>Ein anderer Administrator möchte diese Version herunterladen.</strong> Nur freigeben, wenn Sie davon wissen.
+            </Notice>
+          )}
+          {foreign && state.step === 'approved' && (
+            <Notice tone="ok">Freigegeben. Herunterladen kann die Datei nur, wer den Antrag gestellt hat.</Notice>
+          )}
+          {!waiting && !(foreign && state.step === 'approved') && (
+            <>
+              <div className="cfg-steps-note">
+                {state.step === 'requested' ? 'Schritt 2 von 3: bestätigen und freigeben.' : 'Schritt 3 von 3: herunterladen.'}
+              </div>
+              <label className="diag-check cfg-confirm">
+                <input type="checkbox" checked={state.acknowledged}
+                  onChange={e => dispatch({ type: 'acknowledge', value: e.target.checked })} />
+                Ich habe verstanden, dass das Archiv Passwörter, Passwort-Hashes und private Schlüssel im Klartext enthält.
+              </label>
+            </>
+          )}
           <div className="diag-actions">
-            {state.step === 'requested' && (
+            {state.step === 'requested' && !waiting && (
               <button type="button" className="diag-btn diag-btn--primary cfg-btn"
                 disabled={readOnly || !canApprove(state, now)} onClick={approve}>
                 Freigeben
               </button>
             )}
-            {state.step === 'approved' && (
+            {state.step === 'approved' && !foreign && (
               <button type="button" className="diag-btn diag-btn--primary cfg-btn"
                 disabled={!canDownload(state, now)} onClick={download}>
                 Herunterladen
               </button>
             )}
-            <button type="button" className="diag-btn cfg-btn" onClick={reject}>Antrag verwerfen</button>
-            {expired && (
+            {/* The core rejects pending requests only; an approved one simply runs out. */}
+            {state.step === 'requested' && (
+              <button type="button" className="diag-btn cfg-btn" onClick={reject}>
+                {foreign ? 'Ablehnen' : 'Antrag verwerfen'}
+              </button>
+            )}
+            {expired && !foreign && (
               <button type="button" className="diag-btn cfg-btn" onClick={() => { dispatch({ type: 'reset' }); }}>
                 Neu beantragen
               </button>
@@ -168,6 +214,7 @@ export function ConfigExportFlow({ api, version, resume, readOnly, onFinished }:
 
       {state.step === 'failed' && (
         <>
+          {a?.status === 'rejected' && <Notice tone="warn">Der Antrag wurde abgelehnt.</Notice>}
           <ArchiveError api={api} error={state.error} onUnlocked={() => dispatch({ type: 'reset' })} />
           {!state.renew && (
             <div className="diag-actions">

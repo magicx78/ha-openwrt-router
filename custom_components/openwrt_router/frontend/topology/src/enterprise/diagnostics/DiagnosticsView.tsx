@@ -103,7 +103,7 @@ export function DiagnosticsView({ api, isAdmin }: { api: DiagApi; isAdmin: () =>
         {overview.state === null && (
           <Notice tone="warn">Der Zustand der Netzwerkdiagnose ist unbekannt. Angaben können fehlen oder unvollständig sein.</Notice>
         )}
-        {section === 'overview' && <DiagOverview overview={overview} nowMs={nowMs} />}
+        {section === 'overview' && <DiagOverview overview={overview} nowMs={nowMs} api={api} rev={rev} />}
         {section === 'history' && <DiagHistory api={api} rev={rev} />}
         {section === 'run' && controls.run && <DiagRun api={api} rev={rev} onDone={refresh} />}
         {section === 'settings' && controls.settings && <DiagSettings api={api} rev={rev} onChanged={refresh} />}

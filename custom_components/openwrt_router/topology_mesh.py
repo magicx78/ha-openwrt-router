@@ -1174,91 +1174,87 @@ def _detect_inter_router_edges(
     directed = [e for e in edges if not _direction_unknown(e)]
     connected_aps = {e["to"] for e in directed} | {e["from"] for e in directed}
 
-    unconnected = [
-        (rid, hip, data)
-        for rid, hip, data in router_data
-        if rid not in connected_aps and router_roles[rid] != "gateway"
-    ]
-
-    if unconnected and gateways:
+    def _add_fallbacks(target: list[dict[str, Any]], connected: set[str]) -> None:
+        if not gateways:
+            return
         gw_rid, gw_hip_fallback, _ = gateways[0]
-        try:
-            gw_subnet = ipaddress.ip_network(f"{gw_hip_fallback}/24", strict=False)
-        except (ValueError, TypeError):
-            gw_subnet = None
-
-        for ap_rid, ap_hip, ap_data in unconnected:
+        for ap_rid, ap_hip, ap_data in router_data:
             edge_id = f"{gw_rid}--uplink--{ap_rid}"
-            if edge_id in seen_edges or ap_rid in lldp_uplinked:
+            if (
+                ap_rid in connected
+                or router_roles[ap_rid] == "gateway"
+                or edge_id in seen_edges
+                or ap_rid in lldp_uplinked
+            ):
                 continue
-
-            # Wireless-backhaul fallback: an AP that no other method matched but
-            # that has an active mesh-point/STA uplink iface is a wireless
-            # backhaul. Emit a verified wifi_uplink even across subnets/VLANs —
-            # a mesh link legitimately spans VLANs (e.g. a VLAN-30 mesh AP under
-            # a VLAN-10 gateway), so the same-/24 guard below must NOT apply here.
-            # The medium (wireless) is known; the gateway as the peer is inferred.
-            if _has_active_sta_interface(ap_data):
-                edges.append(
-                    {
-                        "id": edge_id,
-                        "from": gw_rid,
-                        "to": ap_rid,
-                        "relationship": "wifi_uplink",
-                        "source": MESH_SOURCE,
-                        "inferred": True,
-                        "inference_reason": "wireless_backhaul_iface",
-                        "attributes": {
-                            "link_type": "wifi",
-                            "detection_method": "sta_iface_fallback",
-                            "ap_host_ip": ap_hip,
-                            "ap_port": None,
-                            "vlan_tags": [],
-                        },
-                    }
-                )
-                seen_edges.add(edge_id)
-                continue
-
-            # Only infer an uplink if the AP is on the same /24 as the gateway.
-            # Routers on different subnets (e.g. VPN, WireGuard) are excluded.
-            if gw_subnet is not None:
-                try:
-                    ap_net = ipaddress.ip_network(f"{ap_hip}/24", strict=False)
-                    if not gw_subnet.overlaps(ap_net):
-                        _LOGGER.debug(
-                            "Subnet fallback: skipping %s (%s) — not in gateway subnet %s",
-                            ap_rid,
-                            ap_hip,
-                            gw_subnet,
-                        )
-                        continue
-                except (ValueError, TypeError):
-                    pass  # Can't parse AP IP → include it anyway
-
-            edge_id = f"{gw_rid}--uplink--{ap_rid}"
-            if edge_id not in seen_edges:
-                edges.append(
-                    {
-                        "id": edge_id,
-                        "from": gw_rid,
-                        "to": ap_rid,
-                        "relationship": "mesh_member",
-                        "source": MESH_SOURCE,
-                        "inferred": True,
-                        "inference_reason": "subnet_inference",
-                        "attributes": {
-                            "link_type": "unknown",
-                            "detection_method": "subnet_fallback",
-                            "ap_host_ip": ap_hip,
-                            "ap_port": None,
-                            "vlan_tags": [],
-                        },
-                    }
-                )
+            edge = _fallback_uplink(gw_rid, gw_hip_fallback, ap_rid, ap_hip, ap_data)
+            if edge is not None:
+                target.append(edge)
                 seen_edges.add(edge_id)
 
-    return _one_uplink_per_router(edges, router_roles)
+    _add_fallbacks(edges, connected_aps)
+    kept = _one_uplink_per_router(edges, router_roles)
+    # Routers that only see each other (an 802.11s mesh lists both ways) form a
+    # group without a way to the gateway: its top router gets the fallback too.
+    _add_fallbacks(kept, {e["to"] for e in kept if _is_uplink_candidate(e)})
+    return kept
+
+
+def _fallback_uplink(
+    gw_rid: str, gw_hip: str, ap_rid: str, ap_hip: str, ap_data: Any
+) -> dict[str, Any] | None:
+    """The guessed uplink to the gateway of a router no method placed."""
+    edge: dict[str, Any] = {
+        "id": f"{gw_rid}--uplink--{ap_rid}",
+        "from": gw_rid,
+        "to": ap_rid,
+        "source": MESH_SOURCE,
+        "inferred": True,
+    }
+    attributes = {"ap_host_ip": ap_hip, "ap_port": None, "vlan_tags": []}
+    # Wireless-backhaul fallback: an AP that no other method matched but
+    # that has an active mesh-point/STA uplink iface is a wireless
+    # backhaul. Emit a verified wifi_uplink even across subnets/VLANs —
+    # a mesh link legitimately spans VLANs (e.g. a VLAN-30 mesh AP under
+    # a VLAN-10 gateway), so the same-/24 guard below must NOT apply here.
+    # The medium (wireless) is known; the gateway as the peer is inferred.
+    if _has_active_sta_interface(ap_data):
+        return {
+            **edge,
+            "relationship": "wifi_uplink",
+            "inference_reason": "wireless_backhaul_iface",
+            "attributes": {
+                "link_type": "wifi",
+                "detection_method": "sta_iface_fallback",
+                **attributes,
+            },
+        }
+    # Only infer an uplink if the AP is on the same /24 as the gateway.
+    # Routers on different subnets (e.g. VPN, WireGuard) are excluded.
+    try:
+        gw_subnet = ipaddress.ip_network(f"{gw_hip}/24", strict=False)
+        ap_net = ipaddress.ip_network(f"{ap_hip}/24", strict=False)
+    except (ValueError, TypeError):
+        pass  # an address cannot be parsed → include it anyway
+    else:
+        if not gw_subnet.overlaps(ap_net):
+            _LOGGER.debug(
+                "Subnet fallback: skipping %s (%s) — not in gateway subnet %s",
+                ap_rid,
+                ap_hip,
+                gw_subnet,
+            )
+            return None
+    return {
+        **edge,
+        "relationship": "mesh_member",
+        "inference_reason": "subnet_inference",
+        "attributes": {
+            "link_type": "unknown",
+            "detection_method": "subnet_fallback",
+            **attributes,
+        },
+    }
 
 
 _ROUTER_LINK_RELATIONSHIPS = frozenset(
@@ -1300,7 +1296,9 @@ def _one_uplink_per_router(
     the two ends of an 802.11s mesh list each other as clients (an edge in
     both directions). The strongest edge per router wins (``_uplink_rank``,
     then detection order); an edge that would close a loop is skipped for the
-    router's next candidate. Gateways keep no uplink here.
+    router's next candidate. If that leaves a router without any uplink, a
+    router below it moves to its own next candidate outside the loop, so a
+    measured way to the gateway is not lost. Gateways keep no uplink here.
     """
     candidates: dict[str, list[tuple[int, int, dict[str, Any]]]] = {}
     for idx, edge in enumerate(edges):
@@ -1310,25 +1308,48 @@ def _one_uplink_per_router(
         if roles.get(child) == "gateway":
             continue
         candidates.setdefault(child, []).append((-_uplink_rank(edge), idx, edge))
-    parent: dict[str, str] = {}
-    chosen: set[int] = set()
+    for found in candidates.values():
+        found.sort(key=lambda c: c[:2])
+    picked: dict[str, int] = {}  # child -> index of its edge
 
-    def _closes_loop(frm: str, child: str) -> bool:
-        node, steps = frm, 0
-        while node in parent and steps <= len(parent):
-            if node == child:
+    def _below(node: str, top: str) -> bool:
+        """True when ``node`` is ``top`` or hangs somewhere below it."""
+        for _step in range(len(picked) + 1):
+            if node == top:
                 return True
-            node, steps = parent[node], steps + 1
-        return node == child
+            if node not in picked:
+                return False
+            node = edges[picked[node]]["from"]
+        return False
 
-    order = sorted(candidates, key=lambda c: min(candidates[c])[:2])
-    for child in order:
-        for _rank, idx, edge in sorted(candidates[child], key=lambda t: t[:2]):
-            if _closes_loop(edge["from"], child):
-                continue
-            parent[child] = edge["from"]
-            chosen.add(idx)
-            break
+    def _pick(child: str) -> bool:
+        for _rank, idx, edge in candidates[child]:
+            if not _below(edge["from"], child):
+                picked[child] = idx
+                return True
+        return False
+
+    def _make_room(top: str) -> bool:
+        """Move one router below ``top`` to its own weaker way out of the loop."""
+        ways = [
+            (rank, idx, child)
+            for child, found in candidates.items()
+            if child != top and _below(child, top)
+            for rank, idx, edge in found
+            if not _below(edge["from"], top)
+        ]
+        for _rank, idx, child in sorted(ways):
+            before = picked[child]
+            picked[child] = idx
+            if _pick(top):
+                return True
+            picked[child] = before
+        return False
+
+    for child in sorted(candidates, key=lambda c: candidates[c][0][:2]):
+        if not _pick(child):
+            _make_room(child)
+    chosen = set(picked.values())
 
     dropped = [
         e["id"]

@@ -144,8 +144,8 @@ CORE_STORE_VERSION: Final = 1
 
 # Per-router SSH host-key pins of the config/backup path (1.44.0). Own store
 # (private, atomic), keyed by router_id: the pin follows the router, not
-# its address. Only the pinned path reads it; the shared SSH transport of
-# the poll keeps its known_hosts=None behaviour.
+# its address. The shared SSH transport of the poll checks a CONFIRMED pin
+# too and works unchecked only while there is none.
 SSH_PIN_STORE_KEY: Final = f"{DOMAIN}.ssh_host_keys"
 SSH_PIN_STORE_MINOR_VERSION: Final = 1
 # What happens with a router's FIRST host key on the pinned path:
@@ -3880,6 +3880,8 @@ class ApprovalRequest:
     decided_at: datetime | None = None
     reason: str | None = None  # free text: never configuration values
     correlation_id: str | None = None
+    # Fixed with the request: the requester may not approve it themselves.
+    other_admin_required: bool = False
 
     def __post_init__(self) -> None:
         """Coerce and validate."""
@@ -3906,16 +3908,25 @@ class ApprovalRequest:
             "decided_at": _iso(self.decided_at),
             "reason": scrub_text(self.reason),
             "correlation_id": self.correlation_id,
+            "other_admin_required": self.other_admin_required,
         }
 
 
+REASON_SECOND_ADMIN_REQUIRED = "second_admin_required"
+
+
 def approver_denial_reason(
-    approval: ApprovalRequest, approver: object, *, now: datetime | None = None
+    approval: ApprovalRequest,
+    approver: object,
+    *,
+    now: datetime | None = None,
+    approve: bool = True,
 ) -> str | None:
-    """None if ``approver`` may approve/reject ``approval`` now.
+    """None if ``approver`` may approve (or reject) ``approval`` now.
 
     Reasons: unverified_actor, actor_verification_expired, not_admin,
-    not_pending, expired.
+    not_pending, expired, second_admin_required (approving only: a requester
+    may always withdraw their own request).
     """
     now = now or utcnow()
     if not isinstance(approver, VerifiedActor):
@@ -3928,6 +3939,12 @@ def approver_denial_reason(
         return "not_pending"
     if now >= approval.expires_at:
         return "expired"
+    if (
+        approve
+        and approval.other_admin_required
+        and approver.actor.same_principal(approval.requested_by)
+    ):
+        return REASON_SECOND_ADMIN_REQUIRED
     return None
 
 

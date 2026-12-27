@@ -14,7 +14,7 @@ import shlex
 import ssl
 import struct
 import time
-from collections.abc import AsyncIterator, Callable, Iterable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
@@ -93,10 +93,14 @@ from .const import (
     RADIO_KEY_MODE,
     RADIO_KEY_NAME,
     RADIO_KEY_PHY,
+    RADIO_KEY_ROAMING,
     RADIO_KEY_SSID,
     RADIO_KEY_TXPOWER,
+    RADIO_KEY_UCI_CHANNEL,
     RADIO_KEY_UCI_SECTION,
+    RC_LIST_DOWN_REFRESH_INTERVAL,
     RC_LIST_REFRESH_INTERVAL,
+    RC_LIST_WATCHED_SERVICES,
     SESSION_LIFETIME_SECONDS,
     SESSION_LOGIN_TIMEOUT_SECONDS,
     SESSION_REFRESH_MARGIN_SECONDS,
@@ -143,7 +147,7 @@ from .const import (
     WAN_PROTOS,
 )
 from .mac_utils import is_locally_administered
-from .port_openings import parse_leases
+from .port_openings import parse_leases, parse_leases6
 from .retry_gate import RetryGate
 from .wifi_band import (
     UCI_BAND_MAP,
@@ -648,6 +652,29 @@ def _uci_show_value(raw: str) -> str | list[str]:
     if not words:
         return ""
     return words[0] if len(words) == 1 else words
+
+
+def _roaming_settings(config: dict[str, Any]) -> dict[str, Any]:
+    """802.11r/k/v of one access point from its Wi-Fi config (all off by default)."""
+    return {
+        "r": _uci_bool(config.get("ieee80211r")),
+        "k": _uci_bool(config.get("ieee80211k")),
+        "v": _uci_bool(config.get("bss_transition"))
+        or _uci_bool(config.get("ieee80211v")),
+        "domain": str(config.get("mobility_domain") or "").lower(),
+    }
+
+
+def _upnpd_main(upnpd: dict[str, Any]) -> dict[str, Any]:
+    """The main section of the ``upnpd`` configuration, {} without one."""
+    return next(
+        (
+            s
+            for s in upnpd.values()
+            if isinstance(s, dict) and s.get(".type") == "upnpd"
+        ),
+        {},
+    )
 
 
 def _parse_uci_show(text: str, config: str) -> dict[str, dict[str, Any]]:
@@ -1628,6 +1655,13 @@ class OpenWrtAPI:
         # fetched or rc/list unavailable.
         self._rc_enabled: dict[str, bool] | None = None
         self._rc_enabled_fetched_at: float | None = None
+        # when the flags were last really read (a failed read keeps them)
+        self._rc_enabled_read_at: float | None = None
+        self._rc_watched_down: frozenset[str] = frozenset()
+        # Host key check of the shared SSH transport (set by the enterprise
+        # core): the router's CONFIRMED pin or None, and who hears a refusal.
+        self.ssh_pin_source: Callable[[], HostKeyPin | None] | None = None
+        self.ssh_pin_mismatch: Callable[[str, str | None], None] | None = None
 
         # Cached ifname→ssid map from luci-rpc/getWirelessDevices (populated once when
         # hostapd.*/get_status is also ACL-blocked; None = not yet fetched).
@@ -3629,8 +3663,10 @@ class OpenWrtAPI:
         """Return the per-instance SSH connection, opening it when needed.
 
         ``password=None`` selects key-auth (asyncssh falls back to the default
-        ``~/.ssh`` client keys / agent). Host-key handling is unchanged from
-        earlier releases.
+        ``~/.ssh`` client keys / agent). Once an admin has confirmed the
+        router's host key, only that key is accepted: another one ends the
+        handshake before a password is sent. Without a confirmed key the
+        host key is not checked, as in earlier releases.
 
         NOTE: no ``port=`` — SSH is port 22; ``self._port`` is the ubus HTTP port.
         """
@@ -3639,15 +3675,40 @@ class OpenWrtAPI:
             if conn is not None and not conn.is_closed():
                 return conn
             self._ssh_conn = None
-            conn = await asyncssh.connect(
-                self._host,
-                username=self._username,
-                password=password,
-                known_hosts=None,
-                connect_timeout=SSH_CONNECT_TIMEOUT,
-            )
+            pin = self.ssh_pin_source() if self.ssh_pin_source is not None else None
+            if pin is not None:
+                conn = await self._asyncssh_connect_pinned(password, pin)
+            else:
+                conn = await asyncssh.connect(
+                    self._host,
+                    username=self._username,
+                    password=password,
+                    known_hosts=None,
+                    connect_timeout=SSH_CONNECT_TIMEOUT,
+                )
             self._ssh_conn = conn
             return conn
+
+    async def _asyncssh_connect_pinned(
+        self, password: str | None, pin: HostKeyPin
+    ) -> asyncssh.SSHClientConnection:
+        """Shared connection to a router whose host key is confirmed.
+
+        A refusal surfaces as ConnectionError, which :meth:`_asyncssh_run`
+        reports like any failed SSH connection; there is no unchecked retry.
+        """
+        try:
+            client = _PinningSSHClient(pin.to_key())
+            return await _pinned_connect(self, password, client)
+        except (asyncssh.HostKeyNotVerifiable, asyncssh.KeyExchangeFailed) as err:
+            presented = _fingerprint(client.presented_key)
+            if self.ssh_pin_mismatch is not None:
+                self.ssh_pin_mismatch(pin.fingerprint, presented)
+            raise ConnectionError(
+                "SSH host key differs from the confirmed one"
+            ) from err
+        except OpenWrtHostKeyError as err:
+            raise ConnectionError(f"SSH host key check: {err.reason}") from err
 
     async def _asyncssh_drop_connection(self) -> None:
         """Close and forget the per-instance SSH connection (best effort)."""
@@ -4675,8 +4736,9 @@ class OpenWrtAPI:
 
         Returns:
             ``interfaces`` (list), ``firewall`` (uci values), ``upnpd`` (uci
-            values, None = not installed) and ``upnp_rules`` (list, None = not
-            readable, also when UPnP is not installed).
+            values, None = not installed), ``upnp_rules`` (list, None = not
+            readable, also when UPnP is not installed) and ``upnp_rules6`` (the
+            same for IPv6 pinholes).
 
         Raises:
             OpenWrtAuthError, OpenWrtConnectionError, OpenWrtTimeoutError:
@@ -4691,13 +4753,16 @@ class OpenWrtAPI:
         firewall = await self._read_uci_on_demand("firewall")
         upnpd = await self._read_uci_on_demand("upnpd")
         rules: list[Any] | None = None
+        rules6: list[Any] | None = None
         if upnpd is not None:
             rules = await self._read_upnp_rules(upnpd)
+            rules6 = await self._read_upnp_rules6(upnpd)
         return {
             "interfaces": interfaces if isinstance(interfaces, list) else [],
             "firewall": firewall or {},
             "upnpd": upnpd,
             "upnp_rules": rules,
+            "upnp_rules6": rules6,
         }
 
     async def _read_uci_on_demand(self, config: str) -> dict[str, Any] | None:
@@ -4728,14 +4793,7 @@ class OpenWrtAPI:
         against the file as well: LuCI matches the text of ``nft``, which
         changes between versions.
         """
-        main = next(
-            (
-                s
-                for s in upnpd.values()
-                if isinstance(s, dict) and s.get(".type") == "upnpd"
-            ),
-            {},
-        )
+        main = _upnpd_main(upnpd)
         if not _uci_bool(main.get("enabled", "1")):
             return []
         rules: list[Any] | None = None
@@ -4745,21 +4803,40 @@ class OpenWrtAPI:
             rules = found if isinstance(found, list) else None
         except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
             _LOGGER.debug("luci.upnp get_status not available, trying SSH")
-        path = main.get("upnp_lease_file")
-        if rules or not isinstance(path, str) or not path.startswith("/"):
+        if rules:
             return rules
+        found = await self._read_lease_file(main.get("upnp_lease_file"), parse_leases)
+        return rules if found is None else found
+
+    async def _read_upnp_rules6(self, upnpd: dict[str, Any]) -> list[Any] | None:
+        """IPv6 pinholes; None = not readable or no such list on the router.
+
+        ``luci.upnp`` only knows IPv4. miniupnpd writes the pinholes to a file
+        of its own where the package has the option ``upnp_lease_file6``.
+        """
+        main = _upnpd_main(upnpd)
+        if not _uci_bool(main.get("enabled", "1")):
+            return []
+        return await self._read_lease_file(main.get("upnp_lease_file6"), parse_leases6)
+
+    async def _read_lease_file(
+        self, path: Any, parse: Callable[[str, float], list[Any]]
+    ) -> list[Any] | None:
+        """One lease file of miniupnpd over SSH; None = no path or unreadable."""
+        if not isinstance(path, str) or not path.startswith("/"):
+            return None
         rc, stdout, _stderr = await self._asyncssh_run(
             f"date +%s && head -c 65536 {shlex.quote(path)}",
             timeout=10.0,
             binary=False,
         )
         if rc != 0:
-            return rules
+            return None
         text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
         clock, _, leases = text.partition("\n")
         if not clock.strip().isdigit():
-            return rules
-        return parse_leases(leases, int(clock))
+            return None
+        return parse(leases, int(clock))
 
     # ------------------------------------------------------------------
     # Feature detection
@@ -5862,7 +5939,6 @@ class OpenWrtAPI:
             self.service_instances = None
             return await self._get_services_rc_list(names)
 
-        enabled = await self._get_rc_enabled()
         running: dict[str, bool] = {}
         instances_seen: dict[str, dict[str, dict[str, Any]]] = {}
         for svc_name, info in result.items():
@@ -5885,6 +5961,8 @@ class OpenWrtAPI:
                 if isinstance(inst, dict)
             }
         self.service_instances = instances_seen
+        enabled = await self._get_rc_enabled()
+        enabled = await self._recheck_rc_enabled_when_down(enabled, running)
 
         # Union: init scripts without a procd instance (e.g. firewall) are only
         # known from rc/list; they are "not running", exactly as rc/list said.
@@ -5903,10 +5981,49 @@ class OpenWrtAPI:
             services = [s for s in services if s["name"] in names]
         return services
 
-    async def _get_rc_enabled(self) -> dict[str, bool] | None:
+    async def _recheck_rc_enabled_when_down(
+        self, enabled: dict[str, bool] | None, running: Mapping[str, bool]
+    ) -> dict[str, bool] | None:
+        """Fresh "enabled" flags while a watched service is down.
+
+        A service switched off over SSH or LuCI must not count as "enabled,
+        but not running" for hours. Reads again when the service goes down and
+        every ``RC_LIST_DOWN_REFRESH_INTERVAL`` seconds after that; without a
+        fresh answer its flag is unknown. No extra call while all is well.
+        """
+        down = frozenset(
+            name
+            for name in RC_LIST_WATCHED_SERVICES
+            if (enabled or {}).get(name) is True and not running.get(name, False)
+        )
+        started = time.monotonic()
+        newly_down = bool(down - self._rc_watched_down)
+        self._rc_watched_down = down
+        if not down or enabled is None:
+            return enabled
+        just_read = (
+            self._rc_enabled_fetched_at is not None
+            and started - self._rc_enabled_fetched_at < 1.0
+        )
+        if not just_read:
+            enabled = await self._get_rc_enabled(
+                0.0 if newly_down else RC_LIST_DOWN_REFRESH_INTERVAL
+            )
+        read_at = self._rc_enabled_read_at
+        if (
+            read_at is None
+            or self._rc_enabled_fetched_at is None
+            or read_at < self._rc_enabled_fetched_at
+        ):  # the last attempt failed: the old flag proves nothing
+            return {k: v for k, v in (enabled or {}).items() if k not in down}
+        return enabled
+
+    async def _get_rc_enabled(
+        self, max_age: float = RC_LIST_REFRESH_INTERVAL
+    ) -> dict[str, bool] | None:
         """Return init.d script name -> enabled from rpcd rc/list, cached.
 
-        Called at most every ``RC_LIST_REFRESH_INTERVAL`` seconds, because
+        Called at most every ``max_age`` seconds (normally six hours), because
         each rc/list call leaks memory in rpcd before 2026-05-31 (see
         :meth:`get_services`). ``skip_running_check`` saves the per-script
         fork; older rpcd ignores the unknown argument. A failed fetch keeps
@@ -5915,7 +6032,7 @@ class OpenWrtAPI:
         now = time.monotonic()
         if (
             self._rc_enabled_fetched_at is not None
-            and now - self._rc_enabled_fetched_at < RC_LIST_REFRESH_INTERVAL
+            and now - self._rc_enabled_fetched_at < max_age
         ):
             return self._rc_enabled
 
@@ -5934,6 +6051,7 @@ class OpenWrtAPI:
                     for svc_name, info in result.items()
                     if isinstance(info, dict)
                 }
+                self._rc_enabled_read_at = now
         self._rc_enabled_fetched_at = now
         return self._rc_enabled
 
@@ -6521,6 +6639,8 @@ class OpenWrtAPI:
                         RADIO_KEY_HTMODE: htmode,
                     }
                 )
+                if (config.get("mode") or "ap") == "ap" and ssid:
+                    radios[-1][RADIO_KEY_ROAMING] = _roaming_settings(config)
                 if config.get("mesh_id"):
                     radios[-1][RADIO_KEY_MESH_ID] = str(config["mesh_id"])
 
@@ -6629,6 +6749,11 @@ class OpenWrtAPI:
                     },
                 )
             )
+            uci_channel = _channel_number(device_data.get("channel"))
+            if uci_channel:
+                radios[-1][1][RADIO_KEY_UCI_CHANNEL] = uci_channel
+            if section_data.get("mode", "ap") == "ap" and ssid:
+                radios[-1][1][RADIO_KEY_ROAMING] = _roaming_settings(section_data)
             if section_data.get("mesh_id"):
                 # Same answer, no extra call; only on mesh sections.
                 radios[-1][1][RADIO_KEY_MESH_ID] = str(section_data["mesh_id"])
@@ -8210,9 +8335,10 @@ def _config_parse_package_output(text: str) -> dict[str, str]:
 # Config/backup path: SSH with TOFU host-key pinning (additive block)
 # ===========================================================================
 # The shared SSH transport (OpenWrtAPI._asyncssh_get_connection) connects with
-# known_hosts=None: the router's host key is never checked. That stays as it
-# is for every existing caller. Only the config/backup path — which pulls
-# archives full of router secrets — uses async_ssh_run_pinned():
+# known_hosts=None as long as nobody has confirmed the router's host key, and
+# with the confirmed pin after that. The config/backup path — which pulls
+# archives full of router secrets — never runs without one and uses
+# async_ssh_run_pinned():
 #
 #   * first contact: one connection WITHOUT credentials reads the host key
 #     and stops before authentication; the key goes to the caller's pin

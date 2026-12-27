@@ -180,7 +180,7 @@ zum Switch und vom Switch trägt ihre Herkunft:
 | gemessen (`observed`) | durchgezogen | Die Adresstabelle des Gateways zeigt die Switch-MAC eindeutig an einem Gateway-Port. |
 | eingetragen (`configured`) | durchgezogen mit „eingetragen“ | Deine Angabe unter „Port-Belegung“. |
 | vermutet (`inferred`) | gestrichelt mit „?“ | Ein AP hängt hinter dem Gateway-Port des Switches, aber ohne eingetragenen Switch-Port. |
-| abgeleitet (`inferred`, ab 1.59.3) | lange Striche mit „abgeleitet“ | Nur Gateway → Switch: Der Switch selbst steht nicht in den Tabellen des Gateways, aber mindestens zwei Geräte, die der Switch an anderen Ports als seinem Uplink lernt, stehen am Gateway alle an demselben Port. Dahinter wird nichts umgehängt. |
+| abgeleitet (`inferred`, ab 1.59.3) | lange Striche mit „abgeleitet“ | Nur Gateway → Switch: Der Switch selbst steht nicht in den Tabellen des Gateways, aber mindestens zwei Geräte, die der Switch an anderen Ports als seinem Uplink lernt, stehen am Gateway alle an demselben Port. Dahinter wird nichts umgehängt. Ist nur der Switch-Port eingetragen, ergänzt derselbe Beleg den Gateway-Port („eingetragen“, Port mit „abgeleitet“). Lässt sich bei zwei Switches am selben Gateway-Port nicht sagen, welcher vorne steht, nennt der Hinweis „Reihenfolge unklar“. |
 | Widerspruch (`conflict`) | „!“ an der Linie | Port aus, andere Geschwindigkeit, anderer Gateway-Port oder anderer Uplink des Routers. Deine Angabe bleibt stehen und wird nur markiert. |
 
 Ohne Beleg gibt es keine Linie, der Anschluss bleibt „unbekannt“. Mit MAC-Tabelle nennt die

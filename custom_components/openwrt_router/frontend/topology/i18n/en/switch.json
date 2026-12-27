@@ -63,5 +63,7 @@
   "Port ?": null,
   "Richtung Gateway": "Towards the gateway",
   "{0} Widerspruch": "{0} conflict",
-  "MAC-Tabelle: {0}": "MAC table: {0}"
+  "MAC-Tabelle: {0}": "MAC table: {0}",
+  "hinter {0}{1}": "behind {0}{1}",
+  "{0} stehen zwei Switches, Reihenfolge unklar: keine direkte Linie zum Gateway": "{0} there are two switches, order unclear: no direct line to the gateway"
 }
