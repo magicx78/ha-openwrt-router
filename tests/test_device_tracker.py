@@ -875,6 +875,7 @@ class TestNewDeviceEvent:
         entry = _entry("entry_a", _coordinator(clients))
         hass = _make_hass()
         hass.state = state
+        hass.loop.call_soon = lambda target, *args: target(*args)
         hass.async_run_hass_job = lambda job, *args: job.target(*args)
         await _setup(hass, entry)
         poll = entry.runtime_data.coordinator.async_add_listener.call_args.args[0]

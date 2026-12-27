@@ -264,8 +264,10 @@ async def async_setup_entry(
 
         @callback
         def _announce(_hass: HomeAssistant) -> None:
+            # One step later: automations attach in a handler of the same
+            # start event, which may run after this one.
             for payload in new_devices:
-                hass.bus.async_fire(EVENT_NEW_DEVICE, payload)
+                hass.loop.call_soon(hass.bus.async_fire, EVENT_NEW_DEVICE, payload)
 
         # Automations listen only once Home Assistant has started; an earlier
         # event would be lost for good. Runs at once when it is running.
