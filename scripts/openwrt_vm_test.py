@@ -206,10 +206,12 @@ class Vm:
             self._serial.sendall(b"\n")
             try:
                 self._until(b"root@", 2)
+                # While the machine boots, the console loses characters and
+                # kernel messages run into the answers: ready is a clean answer.
+                if self.sh("dmesg -n 1; echo ready", 5) == "ready":
+                    return
             except VmError:
                 continue
-            self.sh("dmesg -n 1")
-            return
         raise VmError("no shell on the serial console")
 
     def sh(self, command: str, timeout: float = 60) -> str:
@@ -221,6 +223,8 @@ class Vm:
             f"echo '@@'{start[2:]}; {command}; echo '@@'{end[2:]}\n".encode()
         )
         out = self._until(end.encode(), timeout).decode(errors="replace")
+        if start not in out:
+            raise VmError(f"garbled answer to {command!r}: {out[-200:]!r}")
         return out[out.rindex(start) + len(start) :].replace("\r", "").strip()
 
     def python(self, name: str, code: str, *args: str) -> subprocess.Popen:
