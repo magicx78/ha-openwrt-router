@@ -239,6 +239,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -278,6 +279,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -296,6 +298,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -1162,6 +1165,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -1201,6 +1205,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -1219,6 +1224,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -2100,6 +2106,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -2139,6 +2146,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -2157,6 +2165,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -3026,6 +3035,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -3065,6 +3075,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -3083,6 +3094,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -4078,6 +4090,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -4117,6 +4130,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -4135,6 +4149,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -5136,6 +5151,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -5175,6 +5191,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -5193,6 +5210,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -6154,6 +6172,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -6193,6 +6212,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -6211,6 +6231,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -6767,6 +6788,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -6806,6 +6828,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -6824,6 +6847,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",
@@ -7680,6 +7704,7 @@
          "mac": "c0:4a:00:11:22:33",
          "name": "TL-SG3424",
          "source": "fdb+dhcp+arp",
+         "vendor": "TP-Link",
          "web_url": "http://192.0.2.10"
         }
        ],
@@ -7719,6 +7744,7 @@
          "mac": "02:00:00:00:bb:01",
          "name": "nas",
          "source": "fdb+dhcp+arp",
+         "vendor": null,
          "web_url": "http://192.0.2.50"
         }
        ],
@@ -7737,6 +7763,7 @@
         "mac": "02:00:00:00:bb:01",
         "name": "nas",
         "source": "fdb+dhcp+arp",
+        "vendor": null,
         "web_url": "http://192.0.2.50"
        },
        "role": "lan",

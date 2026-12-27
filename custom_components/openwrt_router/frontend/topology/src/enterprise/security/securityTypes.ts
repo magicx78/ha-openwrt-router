@@ -122,6 +122,7 @@ export interface Device {
   firstSeen: number | null;
   lastSeen: number | null;
   privateMac: boolean;
+  vendor: string | null;
   confirmed: boolean;
   /** false = the device is stored but currently not observed. */
   observed: boolean;

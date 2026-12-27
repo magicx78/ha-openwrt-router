@@ -64,15 +64,21 @@ umlegen, sonst wird die Pause neu gesetzt).
   Befehlen (`status`, `pause`, `resume`, `clear`). Es nimmt nur eine gültige MAC und eine Dauer bis
   30 Minuten an, keine Regeln und keinen Text. Die ACL bekommt nur diese vier Befehle, kein
   `uci set`, kein freies `file exec`. (Ein root-Login darf am Router weiterhin alles.)
-- **Einrichtung als kritische Aktion** wie das ACL-Angebot des Core: Antrag, Anzeige der Dateien,
-  Freigabe durch einen Admin, SSH nur mit bestätigtem Host-Key, Sicherung und Rückweg im Audit.
+- **Einrichtung als kritische Aktion** wie das ACL-Angebot des Core (`pause_install.py`): Ein Admin
+  sieht die Dateien und stimmt zu. Die Zustimmung gilt einmal, für diesen Router und genau diesen
+  Inhalt. SSH nur mit bestätigtem Host-Key, Rückweg im Audit. Geschrieben werden zwei eigene Dateien
+  (`pause_files.py`): das Hilfsprogramm und eine eigene ACL-Datei; die ACL der Integration bleibt
+  unverändert. Fremde Dateien an diesen Stellen werden nie ersetzt oder gelöscht.
+- **Home Assistant selbst:** geschützt sind die Netzwerkkarten seines Rechners und die Adresse, von der
+  sich Home Assistant bei der Einrichtung am Gateway gemeldet hat (wichtig in einem Container ohne
+  Host-Netz). Steht Home Assistant hinter einem weiteren Router, gibt es diese zweite Adresse nicht.
 - **Nie auswählbar:** Home Assistant, alle Router, Access Points und Switches sowie deren MACs.
   Geprüft beim Auswählen und vor jedem Schalten. Steht hinter einer MAC ein Repeater, würden sonst
   alle Geräte dahinter gesperrt.
 - **Wer schalten darf:** Administratoren und Automationen; andere HA-Benutzer nur, wenn ein
   Administrator es erlaubt. Sonst hebt ein Kind mit eigenem HA-Zugang die Pause selbst auf.
-- **Audit:** jedes Schalten mit Benutzer oder Automation, Ergebnis und Pseudonym des Geräts, ohne MAC
-  und Namen. Verlängerungen nur als Zähler.
+- **Audit:** jedes Schalten mit Benutzer oder Automation und Ergebnis, ohne Angabe des Geräts. Welches
+  Gerät es war, zeigt der Schalter im HA-Logbuch. Verlängerungen erscheinen nicht.
 - **Sperre mit Self-Healing** wie bei den vorhandenen Knöpfen (`heal_guard.async_manual_action`);
   Aufheben ist immer erlaubt.
 - **Auslieferungs-Riegel** wie bei Self-Healing: eine Konstante im Code bleibt `False`, bis die
@@ -113,6 +119,8 @@ wiederholbar mit `scripts/openwrt_vm_test.py`:
 - **Flow-Offloading:** Ohne Zutun lief eine beschleunigte Verbindung trotz Pause weiter (gemessen).
   Seit das Hilfsprogramm die Verbindungen des Geräts löscht, endet sie sofort.
 - Falsche MAC, Befehle in der MAC und falsche Zeiten werden abgelehnt; höchstens 32 Geräte.
+- Einrichten und Entfernen mit denselben Befehlen wie in Home Assistant, über den SSH-Server des Routers.
+  Nach dem Entfernen bleibt nichts zurück, auch eine laufende Pause endet.
 
 Von Hand in derselben Maschine geprüft, nicht Teil des Skripts: IPv6 gesperrt und wieder frei; ein
 Benutzer mit nur diesen vier Rechten darf pausieren, ein anderer und ein Aufruf ohne Anmeldung nicht;
@@ -137,9 +145,9 @@ Router.
 1. ✅ Hilfsprogramm `router_files/ha_openwrt_pause`
 2. ✅ Modell, Speicher und Router-Aufrufe (`pause_model.py`, `pause_engine.py`, `api.py`), Stufen 1 und 2
 3. ✅ Prüfung in der virtuellen Maschine; Flow-Offloading gelöst, siehe oben
-4. Einrichtung, Rechte, Audit; Schutz für Home Assistant selbst (heute sind nur Router, Access Points
-   und Switches geschützt); beim Ausschalten der Option Pausen und Hilfsprogramm entfernen
-5. Schalter, Auswahl der Geräte, Anzeige in „Einfach“ und „Experte“, Nutzerdoku, Blueprint „Nachtruhe“
+4. ✅ Einrichtung und Entfernen, Rechte, Audit, Schutz für Home Assistant selbst; noch ohne Dialog
+5. Dialog mit Zustimmung (Einrichten, beim Ausschalten Pausen und Hilfsprogramm entfernen), Hinweis,
+   wenn das Hilfsprogramm nach einem Firmware-Update fehlt; Schalter, Auswahl der Geräte, Anzeige in „Einfach“ und „Experte“, Nutzerdoku, Blueprint „Nachtruhe“
 6. Abnahme am echten Router (nur mit Freigabe), Riegel
 
 ## Verworfen

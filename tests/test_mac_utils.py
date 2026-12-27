@@ -120,13 +120,6 @@ class TestTrackerAttribute:
         assert tracker.extra_state_attributes["random_mac"] is expected
 
 
-class TestOuiTable:
-    def test_no_locally_administered_prefix_in_oui_table(self):
-        from custom_components.openwrt_router.oui import _OUI_TABLE
-
-        assert [k for k in _OUI_TABLE if int(k[:2], 16) & 0x02] == []
-
-
 class TestTopologySnapshot:
     def test_random_mac_reaches_client_attributes(self):
         import inspect

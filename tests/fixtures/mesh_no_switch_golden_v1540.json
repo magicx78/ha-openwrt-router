@@ -104,6 +104,7 @@
         "mac": "c0:4a:00:11:22:33",
         "ip": "192.0.2.10",
         "name": "TL-SG3424",
+        "vendor": "TP-Link",
         "source": "fdb+dhcp+arp",
         "confidence": "high",
         "web_url": "http://192.0.2.10"
@@ -143,6 +144,7 @@
         "mac": "02:00:00:00:bb:01",
         "ip": "192.0.2.50",
         "name": "nas",
+        "vendor": null,
         "source": "fdb+dhcp+arp",
         "confidence": "high",
         "web_url": "http://192.0.2.50"
@@ -152,6 +154,7 @@
        "mac": "02:00:00:00:bb:01",
        "ip": "192.0.2.50",
        "name": "nas",
+       "vendor": null,
        "source": "fdb+dhcp+arp",
        "confidence": "high",
        "web_url": "http://192.0.2.50"

@@ -47,6 +47,7 @@ from .const import (
 # Aliased: topology_ports exports a CONFIDENCE_HIGH of its own.
 from .const import CONFIDENCE_HIGH as CONF_HIGH
 from .coordinator import OpenWrtCoordinatorData
+from .oui import lookup_vendor
 from .topology_diagnostic import build_topology_snapshot, router_node_id
 from .topology_ports import (
     CONFIDENCE_HIGH,
@@ -2117,6 +2118,7 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
             router_macs=fdb_router_macs,
             client_parents=fdb_client_parents,
             device_names=fdb_device_names,
+            vendor_of=lookup_vendor,
         )
         all_nodes, all_edges = result.nodes, result.edges
         for item in switch_inputs:

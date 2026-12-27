@@ -26,8 +26,11 @@ BUNDLE_VERSIONS = {
     "ab45402b696abcd9d52cb1087c95b85481d001775a74e1a2b80024b57a57f836": "20261227-cards1",
     # 1.61.0: rebuilt with the shared panel code
     "b09ed252ec01c27df76d6d8a6a3f3a8d893f298be9409095b738fe0a72b13eb6": "20261227-cards2",
+    "c41f5af95b56a0e35db072e2ed83a53ff239db49aa8f9492c6a13baeb30e9164": "20261227-cards3",
+    # manufacturer for devices that are away, measured signals only
+    "9e8633d18d9f844dce1c14f9b54c481cf660d785482061557e6b6775c82fabca": "20261227-cards4",
     # map card (openwrt-topology-card)
-    "a0a1126fee593e9da4f64283493598a43d98d5e6a197db26f8d9d0efc13e4f78": "20261227-cards3-map",
+    "386ce02f604fca07864e9c5bbc457e80d402477aad103c391cfbf39b9c2f508c": "20261227-cards5-map",
 }
 
 

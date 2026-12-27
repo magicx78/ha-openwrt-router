@@ -11,7 +11,7 @@ import {
 
 const SEVERITY = { critical: 'Kritisch', warning: 'Warnung', info: 'Hinweis' } as const;
 
-function Table({ title, head, rows, empty }: {
+export function Table({ title, head, rows, empty }: {
   title: string; head: string[]; rows: Array<{ key: string; cells: React.ReactNode[] }>; empty: string;
 }) {
   return (
@@ -31,7 +31,7 @@ function Table({ title, head, rows, empty }: {
   );
 }
 
-function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return <div className="weekly-fact"><dt>{label}</dt><dd>{value}{sub && <small>{sub}</small>}</dd></div>;
 }
 
@@ -94,7 +94,7 @@ function Report({ report, weeks, timeZone }: { report: WeeklyReport; weeks: Week
         empty="Keine neuen Geräte bemerkt."
         rows={report.new_devices.items.map(d => ({
           key: d.mac,
-          cells: [timeLabel(d.ts, timeZone), deviceName(d.name), d.private ? `${d.mac} (privat, kann wechseln)` : d.mac, d.router ?? '—'],
+          cells: [timeLabel(d.ts, timeZone), deviceName(d), d.private ? `${d.mac} (privat, kann wechseln)` : d.mac, d.router ?? '—'],
         }))}
       />
       {newCut > 0 && <div className="settings-info">{newCut} weitere neue Geräte sind nicht aufgeführt.</div>}

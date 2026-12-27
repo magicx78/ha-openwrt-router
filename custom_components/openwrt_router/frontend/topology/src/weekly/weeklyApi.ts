@@ -37,6 +37,8 @@ export interface WeeklyDevice {
   name: string | null;
   router: string | null;
   private: boolean;
+  /** Manufacturer from the MAC; missing in reports of an older version. */
+  vendor?: string | null;
 }
 
 export interface WeeklyGroup {
@@ -71,6 +73,8 @@ export interface WeeklyReport {
   start: string;
   end: string;
   final: boolean;
+  /** When the report was made; the running day is only as long as this. */
+  generated_at?: number;
   recorded_from: number | null;
   coverage: { ratio: number; incidents: number };
   days: WeeklyDay[];

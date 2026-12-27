@@ -375,6 +375,8 @@ DIAGNOSTICS_TO_REDACT = {
     "domain",
     "host",
     "hostname",
+    "internet_pause_devices",  # names and MAC addresses of chosen devices
+    "internet_pause_own_macs",
     "ip",
     "ipv4",
     "ipv4_addr",
@@ -1266,6 +1268,8 @@ LLM_API_ID = "openwrt_router"
 # latch pause_engine.PAUSE_RELEASED keeps it off in every release for now.
 OPTION_INTERNET_PAUSE_ENABLED = "internet_pause_enabled"  # bool, default False
 OPTION_INTERNET_PAUSE_DEVICES = "internet_pause_devices"  # list of {id, name, macs}
+# Addresses of Home Assistant itself, as the gateway saw them at installation.
+OPTION_INTERNET_PAUSE_OWN_MACS = "internet_pause_own_macs"
 DEFAULT_INTERNET_PAUSE_ENABLED = False
 DATA_INTERNET_PAUSE = f"{DOMAIN}_internet_pause"  # {entry_id: PauseController}
 # --- end internet pause ---

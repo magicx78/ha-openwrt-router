@@ -6,7 +6,8 @@
  * while its tab is shown; each section loads its own route while it is
  * shown, at most every 60 s and only while the page is visible;
  * "Aktualisieren" reloads at once. Each section sits in its own error
- * boundary. Off shows a notice and loads nothing else.
+ * boundary. Off shows a notice and loads nothing else. The assessment on top
+ * of the overview (src/usage/) works while the analysis is off, too.
  */
 
 import React, { useState } from 'react';
@@ -24,8 +25,10 @@ import { TrafficAnomalies } from './TrafficAnomalies';
 import { TrafficCapacity } from './TrafficCapacity';
 import { TrafficFlows } from './TrafficFlows';
 import { TrafficSettings } from './TrafficSettings';
+import { UsageExpert } from '../../usage/UsageExpert';
+import type { UsageApi } from '../../usage/usageApi';
 
-export function TrafficAnalyticsView({ api, isAdmin }: { api: TrafficApi; isAdmin: () => boolean }) {
+export function TrafficAnalyticsView({ api, isAdmin, usage }: { api: TrafficApi; isAdmin: () => boolean; usage?: UsageApi }) {
   const admin = isAdmin();
   const [rev, setRev] = useState(0);
   const [section, setSection] = useState<SectionId>('overview');
@@ -81,6 +84,9 @@ export function TrafficAnalyticsView({ api, isAdmin }: { api: TrafficApi; isAdmi
             </button>
           ))}
         </nav>
+      )}
+      {usage && !forbidden && current === 'overview' && (
+        <SectionBoundary title="Einschätzung"><UsageExpert api={usage} onEnabled={() => setRev(r => r + 1)} /></SectionBoundary>
       )}
       {!forbidden && <SectionBoundary key={current} title={title}>{body}</SectionBoundary>}
     </div>

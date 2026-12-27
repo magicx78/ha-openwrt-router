@@ -94,6 +94,8 @@ class ManualAction(StrEnum):
     WIFI_ENABLE = "wifi.enable"
     WIFI_DISABLE = "wifi.disable"
     ROUTER_REBOOT = "router.reboot"
+    INTERNET_PAUSE = "internet.pause"
+    INTERNET_RESUME = "internet.resume"
 
 
 class ManualResult(StrEnum):
@@ -121,14 +123,23 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.WIFI_ENABLE: "switch.wifi",
     ManualAction.WIFI_DISABLE: "switch.wifi",
     ManualAction.ROUTER_REBOOT: "button.reboot",
+    ManualAction.INTERNET_PAUSE: "switch.internet_pause",
+    ManualAction.INTERNET_RESUME: "switch.internet_pause",
 }
+# Giving a device its internet back is never refused: it only takes a block
+# away and touches nothing a repair works on.
+NEVER_REFUSED: Final = frozenset({ManualAction.INTERNET_RESUME})
 
 TARGET_WIFI: Final = "wifi"
+TARGET_INTERNET: Final = "internet"
 TARGET_SYSTEM: Final = "system"
 TARGET_OTHER: Final = "other"
 # The closed set of targets: the services of DEFAULT_SERVICES, Wi-Fi as a
-# whole (never an SSID or UCI section) and the system.
-TARGETS: Final = frozenset((*DEFAULT_SERVICES, TARGET_WIFI, TARGET_SYSTEM))
+# whole (never an SSID or UCI section), the system and the internet access of
+# a device (never which device).
+TARGETS: Final = frozenset(
+    (*DEFAULT_SERVICES, TARGET_WIFI, TARGET_SYSTEM, TARGET_INTERNET)
+)
 
 _SHARES_KEY: Final = f"{DOMAIN}_heal_guard_shares"
 
@@ -301,7 +312,7 @@ def _find_lock_state(press: _Press) -> None:
         if _interrupted(store, rid):
             press.interrupted = True  # no engine runs it: the press goes on
         else:
-            press.busy = True
+            press.busy = press.action not in NEVER_REFUSED
     hold = store.router_hold(rid)
     if hold is not None:
         press.on_hold = True
@@ -549,7 +560,9 @@ __all__ = [
     "EVENT_MANUAL_ACTION",
     "LEGACY_EVENT_MANUAL_ACTION",
     "LOCK_SOURCES",
+    "NEVER_REFUSED",
     "TARGETS",
+    "TARGET_INTERNET",
     "TARGET_OTHER",
     "TARGET_SYSTEM",
     "TARGET_WIFI",

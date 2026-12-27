@@ -155,6 +155,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_weekly_report(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The weekly report is off (%s)", type(err).__name__)
+    # Internet usage in plain terms: two routes, they read memory only.
+    try:
+        from .usage_views import async_register_usage_views
+
+        async_register_usage_views(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("The internet usage is off (%s)", type(err).__name__)
     return True
 
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { meanSignal } from '../layout';
 import { TopologyData } from '../types';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 
@@ -88,9 +89,7 @@ export function NodeTooltip({ nodeId, data, anchorRect }: Props) {
     const ap = data.accessPoints.find(a => a.id === nodeId);
     if (!ap) return null;
     const apClients = data.clients.filter(c => c.apId === ap.id);
-    const avgSig = apClients.length > 0
-      ? Math.round(apClients.reduce((s, c) => s + c.signal, 0) / apClients.length)
-      : null;
+    const avgSig = meanSignal(apClients);
     content = (
       <>
         <div className="node-tooltip__title">{ap.name}</div>
