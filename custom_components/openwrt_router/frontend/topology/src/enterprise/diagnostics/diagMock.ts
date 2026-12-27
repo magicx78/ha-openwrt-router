@@ -55,6 +55,7 @@ export function createMockDiagApi(admin: boolean): DiagApi {
         ...wanDown, unmeasured: ['ipv4:internet', 'ipv4:dns'],
         also: [{ classification: 'routing_problem', stage: 'wan', family: 'ipv4' }], contradictions: [],
         chain: { stages: [{ evidence: [fact('management_reachable', true, 'router', null), fact('interface_up', false, 'router', null)] }, { evidence: [fact('wan_up', false, 'wan'), fact('default_route', false, 'wan')] },
+          { stage: 'wan', family: 'ipv6', state: 'not_applicable', evidence: [{ ...fact('default_route', false, 'wan'), family: 'ipv6' }] },
           { evidence: [{ stage: 'gateway', family: 'ipv4', kind: 'icmp', outcome: 'ok', ok: true, target_id: 'next_hop', fact: null }] }] },
       } : wanDown,
       down_interfaces: admin ? [{ name: 'gast', vlan: true }] : undefined,
