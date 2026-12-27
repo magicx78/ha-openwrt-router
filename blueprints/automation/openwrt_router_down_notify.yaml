@@ -48,7 +48,9 @@ actions:
         {% set d = trigger.event.data %}
         {% set names = d.routers | join(', ') %}
         {% set since = (d.since | as_datetime | as_local).strftime('%d.%m. %H:%M') %}
-        {% if d.state == 'up' %}{{ names }}: wieder erreichbar nach
+        {% if d.state == 'up' and d.scope == 'fleet' %}Die Router antworten wieder.
+        Fehlt noch einer, folgt eine eigene Meldung.
+        {%- elif d.state == 'up' %}{{ names }}: wieder erreichbar nach
         {{ ((d.duration_s or 0) / 60) | round(0, 'ceil') | int }} min.
         {%- elif d.scope == 'fleet' %}Alle Router antworten seit {{ since }} nicht
         ({{ names }}). Wahrscheinlich liegt es an der Verbindung zu Home Assistant.

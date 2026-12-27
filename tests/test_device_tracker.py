@@ -22,6 +22,7 @@ from custom_components.openwrt_router.device_tracker import (
     async_setup_entry,
 )
 from homeassistant.components.device_tracker import SourceType
+from homeassistant.core import CoreState
 
 
 # ---------------------------------------------------------------------------
@@ -52,6 +53,7 @@ def _make_hass() -> MagicMock:
 
 # Entity registry entries seen by async_setup_entry (registry restore).
 _REGISTRY: list = []
+_DELETED: dict = {}
 
 
 @pytest.fixture(autouse=True)
@@ -60,11 +62,13 @@ def _fake_entity_registry(monkeypatch):
     from custom_components.openwrt_router import device_tracker as dt_module
 
     _REGISTRY.clear()
+    _DELETED.clear()
     monkeypatch.setattr(
         dt_module.er,
         "async_get",
         lambda hass: MagicMock(
-            entities={e.unique_id + e.config_entry_id: e for e in _REGISTRY}
+            entities={e.unique_id + e.config_entry_id: e for e in _REGISTRY},
+            deleted_entities=_DELETED,
         ),
     )
     monkeypatch.setattr(
@@ -867,9 +871,11 @@ class TestNewDeviceEvent:
     """Bus event for a client no router has reported before."""
 
     @staticmethod
-    async def _setup(clients: list, entry_id: str = "entry_a"):
-        entry = _entry(entry_id, _coordinator(clients))
+    async def _setup(clients: list, state: CoreState = CoreState.running):
+        entry = _entry("entry_a", _coordinator(clients))
         hass = _make_hass()
+        hass.state = state
+        hass.async_run_hass_job = lambda job, *args: job.target(*args)
         await _setup(hass, entry)
         poll = entry.runtime_data.coordinator.async_add_listener.call_args.args[0]
         return hass, poll
@@ -932,3 +938,25 @@ class TestNewDeviceEvent:
             [{CLIENT_KEY_MAC: _MAC_X}, {CLIENT_KEY_MAC: _MAC_Y}]
         )
         assert [e["mac"] for e in self._events(hass)] == [_MAC_Y]
+
+    @pytest.mark.parametrize(("orphaned", "is_new"), [(1.0, False), (None, True)])
+    @pytest.mark.asyncio
+    async def test_client_of_a_removed_router_is_not_new(self, orphaned, is_new):
+        """Removing a router orphans its trackers; deleting one by hand not."""
+        _REGISTRY.append(_reg_entry("entry_a", "02:00:00:00:0A:77"))
+        gone = _reg_entry("entry_b", _MAC_X)
+        gone.orphaned_timestamp = orphaned
+        _DELETED["x"] = gone
+        hass, _poll = await self._setup([{CLIENT_KEY_MAC: _MAC_X}])
+        assert bool(self._events(hass)) is is_new
+
+    @pytest.mark.asyncio
+    async def test_a_device_found_during_startup_is_announced_after_it(self):
+        _REGISTRY.append(_reg_entry("entry_a", "02:00:00:00:0A:77"))
+        hass, _poll = await self._setup(
+            [{CLIENT_KEY_MAC: _MAC_X}], state=CoreState.starting
+        )
+        assert self._events(hass) == []
+        started = hass.bus.async_listen_once.call_args.args[1]
+        started(MagicMock())
+        assert [e["mac"] for e in self._events(hass)] == [_MAC_X]

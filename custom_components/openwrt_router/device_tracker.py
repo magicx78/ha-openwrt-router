@@ -41,6 +41,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
@@ -115,16 +116,27 @@ def _is_stale(coordinator: OpenWrtCoordinator) -> bool:
 
 
 def _is_registered(hass: HomeAssistant, mac: str) -> bool:
-    """True if any router's tracker for ``mac`` is in the entity registry.
+    """True if any router's tracker for ``mac`` is or was registered.
 
     Counts disabled entries too: Home Assistant disables trackers of clients
-    without a device by default, and they stay unloaded after a restart.
+    without a device by default, and they stay unloaded after a restart. Also
+    counts entries that went with a removed router (orphaned), but not a
+    tracker the user deleted.
     """
+    registry = er.async_get(hass)
+    entries = [
+        *registry.entities.values(),
+        *(
+            deleted
+            for deleted in registry.deleted_entities.values()
+            if deleted.orphaned_timestamp is not None
+        ),
+    ]
     return any(
         entity_entry.platform == DOMAIN
         and entity_entry.domain == Platform.DEVICE_TRACKER
         and _mac_from_unique_id(entity_entry.unique_id) == mac
-        for entity_entry in er.async_get(hass).entities.values()
+        for entity_entry in entries
     )
 
 
@@ -247,8 +259,17 @@ async def async_setup_entry(
             announce = True
         if new_entities:
             async_add_entities(new_entities)
-        for payload in new_devices:
-            hass.bus.async_fire(EVENT_NEW_DEVICE, payload)
+        if not new_devices:
+            return
+
+        @callback
+        def _announce(_hass: HomeAssistant) -> None:
+            for payload in new_devices:
+                hass.bus.async_fire(EVENT_NEW_DEVICE, payload)
+
+        # Automations listen only once Home Assistant has started; an earlier
+        # event would be lost for good. Runs at once when it is running.
+        entry.async_on_unload(async_at_started(hass, _announce))
 
     @callback
     def _restore_registry_clients() -> None:

@@ -173,6 +173,7 @@ async def test_router_down(tmp_path: Path) -> None:
             _outage("down", error_type=ERROR_TYPE_AUTH),
             _outage("down", scope="fleet", routers=["AP Flur", "Gateway"]),
             _outage("up"),
+            _outage("up", scope="fleet", routers=["AP Flur", "Gateway"]),
         ):
             hass.bus.async_fire(EVENT_OUTAGE, payload)
         await hass.async_block_till_done()
@@ -189,6 +190,10 @@ async def test_router_down(tmp_path: Path) -> None:
             "Wahrscheinlich liegt es an der Verbindung zu Home Assistant.",
         ),
         ("Router wieder erreichbar", "AP Flur: wieder erreichbar nach 2 min."),
+        (
+            "Router wieder erreichbar",
+            "Die Router antworten wieder. Fehlt noch einer, folgt eine eigene Meldung.",
+        ),
     ]
 
 
@@ -229,7 +234,10 @@ async def test_internet_outage(tmp_path: Path, recovery: bool) -> None:
         assert sent[1]["message"].endswith(" etwa 1 min weg.")
 
 
-async def test_recovery_follows_a_push_that_failed(tmp_path: Path) -> None:
+@pytest.mark.parametrize("error", [HomeAssistantError, ConnectionError])
+async def test_recovery_follows_a_push_that_failed(
+    tmp_path: Path, error: type[Exception]
+) -> None:
     async with _run(
         tmp_path,
         "openwrt_internet_outage_notify.yaml",
@@ -240,7 +248,7 @@ async def test_recovery_follows_a_push_that_failed(tmp_path: Path) -> None:
 
         async def offline(_call: ServiceCall) -> None:
             failed.set()
-            raise HomeAssistantError("no internet")
+            raise error("no internet")
 
         hass.services.async_register("notify", "test", offline)
         hass.states.async_set(WAN, "off")

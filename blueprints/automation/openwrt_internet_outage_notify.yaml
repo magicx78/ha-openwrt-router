@@ -57,28 +57,29 @@ variables:
   since: "{{ trigger.to_state.last_changed.isoformat() }}"
 
 actions:
-  # Without internet the push can fail; the recovery message must still follow.
-  - action: "{{ notify_svc }}"
-    continue_on_error: true
-    data:
-      title: Internet weg
-      message: >-
-        Keine Internetverbindung seit
-        {{ (since | as_datetime | as_local).strftime('%d.%m. %H:%M') }}.
-
-  # Continues at once if the internet came back meanwhile.
-  - wait_template: "{{ is_state(trigger.entity_id, 'on') }}"
-
-  - condition: template
-    value_template: "{{ recovery }}"
-
-  - action: "{{ notify_svc }}"
-    data:
-      title: Internet wieder da
-      message: >-
-        {% set start = since | as_datetime %}
-        Das Internet war ab {{ (start | as_local).strftime('%d.%m. %H:%M') }}
-        etwa {{ ((now() - start).total_seconds() / 60) | round(0, 'ceil') | int }} min weg.
+  # Side by side: without internet the first push can fail, and that must not
+  # stop the recovery message.
+  - parallel:
+      - action: "{{ notify_svc }}"
+        data:
+          title: Internet weg
+          message: >-
+            Keine Internetverbindung seit
+            {{ (since | as_datetime | as_local).strftime('%d.%m. %H:%M') }}.
+      - sequence:
+          # Continues at once if the internet came back meanwhile.
+          - wait_template: "{{ is_state(trigger.entity_id, 'on') }}"
+          - condition: template
+            value_template: "{{ recovery }}"
+          - action: "{{ notify_svc }}"
+            data:
+              title: Internet wieder da
+              message: >-
+                {% set start = since | as_datetime %}
+                Das Internet war ab {{ (start | as_local).strftime('%d.%m. %H:%M') }}
+                etwa
+                {{ ((now() - start).total_seconds() / 60) | round(0, 'ceil') | int }}
+                min weg.
 
 mode: single
 max_exceeded: silent
