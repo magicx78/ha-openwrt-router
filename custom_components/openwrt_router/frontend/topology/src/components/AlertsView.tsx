@@ -17,6 +17,8 @@ interface Props {
   onSelectGateway: () => void;
   onSelectAP: (ap: AccessPoint) => void;
   onSelectClient: (client: Client) => void;
+  /** Below the problems, also when there are none (internet log). */
+  children?: React.ReactNode;
 }
 
 function ClientIcon({ category }: { category: Client['category'] }) {
@@ -30,7 +32,7 @@ function ClientIcon({ category }: { category: Client['category'] }) {
   }
 }
 
-export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }: Props) {
+export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, children }: Props) {
   const { critical, warning, statusGateway, statusAPs, statusClients, hints, total } = useProblems(data);
   const offlineClients = statusClients.filter(c => c.status === 'offline');
   const warningClients = statusClients.filter(c => c.status === 'warning');
@@ -61,6 +63,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
           <div className="alert-empty__icon">✓</div>
           <div className="alert-empty__text">Alle Geräte online — keine Alarme</div>
         </div>
+        {children}
       </div>
     );
   }
@@ -158,6 +161,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
           ))}
         </AlertSection>
       )}
+      {children}
     </div>
   );
 }

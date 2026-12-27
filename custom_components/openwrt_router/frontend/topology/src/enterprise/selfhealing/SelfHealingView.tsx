@@ -54,6 +54,7 @@ import type {
   ActionList, ActionRow, Candidate, Change, Detail, Escalation, Explanation, Gate, Hold, Neighbour, Opt, Overview, Plan, Policy,
   PlanPreflight, RecordDetail, RouterRow, Settings, ShApi, ShWriteApi,
 } from './shTypes';
+import { TermLabel } from '../../glossary/Glossary';
 
 const PREFLIGHT_BLOCKED_TITLE = 'Die Vorabprüfung hat blockiert – der Vorgang ist beendet, nichts wurde ausgeführt.';
 const PREFLIGHT_BLOCKED_NO_REASON = 'Der Grund wurde für diesen Eintrag nicht gespeichert.';
@@ -218,7 +219,7 @@ function OptText({ value, none, text }: { value: Opt<string>; none: string; text
 function Fact({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div className="sh-fact">
-      <dt>{name}</dt>
+      <dt><TermLabel text={name} /></dt>
       <dd>{children}</dd>
     </div>
   );
@@ -500,7 +501,7 @@ export function EscalationSection({ esc }: { esc: Escalation }) {
   const f = esc.fleet;
   return (
     <section className="cfg-section sh-section" aria-labelledby="sh-escalation">
-      <h3 className="cfg-section__title" id="sh-escalation">Schutzschalter und Sperren</h3>
+      <h3 className="cfg-section__title" id="sh-escalation"><TermLabel text="Schutzschalter und Sperren" /></h3>
       <dl className="sh-facts">
         <Fact name="Schutzschalter offen">
           {esc.breakersOpen === null ? <Unknown /> : esc.breakersOpen > 0

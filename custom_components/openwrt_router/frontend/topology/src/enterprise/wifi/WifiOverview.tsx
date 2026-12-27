@@ -11,6 +11,7 @@ import {
   DASH, OFF_HINT, fmtNum, fmtShare, formatTs, healthView, overviewCounts, reasonText, routerLabel, statusView,
 } from './wifiLogic.ts';
 import { Fact, Notice, SectionBox, ToneBadge, Unknown } from './wifiUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 const READ_LABEL: Record<string, string> = {
   get_status: 'Kanalauslastung (hostapd)',
@@ -23,7 +24,7 @@ const READ_LABEL: Record<string, string> = {
 function Kpi({ name, tone, sub, children }: { name: string; tone?: string; sub?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="wifi-kpi">
-      <span className="wifi-kpi__name">{name}</span>
+      <span className="wifi-kpi__name"><TermLabel text={name} /></span>
       <span className={`wifi-kpi__value${tone ? ` wifi-tone-${tone}` : ''}`}>{children}</span>
       {sub && <span className="wifi-kpi__sub">{sub}</span>}
     </div>

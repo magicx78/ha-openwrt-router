@@ -44,6 +44,7 @@ import { ConfigRestoreCheck } from './ConfigRestoreCheck';
 import { ConfigApprovalDialog } from './ConfigApprovalDialog';
 import { ConfigAccessPanel } from './ConfigAccessPanel';
 import { Badge, ErrorBox, Notice, RiskBadge, Skeleton, Spinner, useBoundedPoll } from './configUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 const STATE_TONE: Record<string, string> = {
   ok: 'ok', drift: 'critical', failed: 'critical', blocked: 'warn', partial: 'warn',
@@ -287,7 +288,7 @@ function RouterDetailView({ api, summary, fleetBusy, now, readOnly, onBack, relo
       )}
 
       <section className="cfg-section">
-        <h3 className="cfg-section__title">Drift</h3>
+        <h3 className="cfg-section__title"><TermLabel text="Drift" /></h3>
         <ErrorBox error={errors.drift} onRetry={() => void load()} />
         {drift === null && errors.drift === undefined ? <Skeleton rows={2} /> : (
           <ConfigDriftPanel api={api} routerId={rid} drift={drift} enabled={enabled} readOnly={readOnly}
@@ -360,7 +361,7 @@ function RouterDetailView({ api, summary, fleetBusy, now, readOnly, onBack, relo
 function Fact({ name, value }: { name: string; value: string }) {
   return (
     <div className="diag-fact">
-      <span className="diag-fact__label">{name}</span>
+      <span className="diag-fact__label"><TermLabel text={name} /></span>
       <span className="diag-fact__value">{value}</span>
     </div>
   );

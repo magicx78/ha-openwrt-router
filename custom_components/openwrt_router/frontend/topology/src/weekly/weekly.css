@@ -1,0 +1,51 @@
+/* Weekly report: card in "Einfach" (.weekly) and Enterprise tab (.weekly--expert). */
+
+.weekly-select {
+  width: 100%;
+  max-width: 420px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 16px; /* below 16 px iOS zooms the page on focus */
+}
+.weekly-head { display: flex; align-items: center; gap: 14px; padding: 16px 0 12px; }
+.weekly-gaps {
+  padding: 10px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xs);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+.weekly-gaps p + p { margin-top: 6px; }
+.weekly .simple-list { margin-top: 14px; }
+.weekly-facts { padding: 16px 0 4px; }
+.weekly-hint { display: block; margin-top: 4px; font-size: 14px; color: var(--text-secondary); }
+.weekly-line { display: block; }
+.weekly-notify { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 12px 0 0; font-size: 15px; color: var(--text-primary); cursor: pointer; }
+.weekly-notify input { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--acid); }
+.weekly-notify small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
+
+.weekly--expert { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.weekly--expert > * { flex-shrink: 0; }
+.weekly--expert .weekly-select { min-height: 40px; }
+.weekly--expert .weekly-notify { padding-top: 0; font-size: 13px; }
+.weekly-verdict { padding: 10px 14px; border-left: 3px solid var(--text-secondary); background: var(--surface); font-size: 14px; color: var(--text-primary); }
+.weekly-verdict--ok { border-color: var(--acid); }
+.weekly-verdict--warn { border-color: var(--warn); }
+.weekly-verdict--bad { border-color: var(--pink); }
+.weekly-factrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.weekly-fact { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.weekly-fact dt { font-size: 12px; color: var(--text-secondary); }
+.weekly-fact dd { margin-top: 4px; font-size: 16px; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
+.weekly-fact small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.weekly-scroll { overflow-x: auto; }
+.weekly-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.weekly-table th, .weekly-table td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; color: var(--text-primary); }
+.weekly-table thead th { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.weekly-table tbody th { font-weight: 500; }
+.weekly-button { margin-top: 8px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: transparent; color: var(--text-primary); font: inherit; cursor: pointer; }

@@ -51,6 +51,7 @@ from .const import (
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DOMAIN,
+    OPTION_ACL_AUTO_DEPLOY,
     PROTOCOL_HTTP,
     is_switch_entry,
 )
@@ -116,6 +117,7 @@ PLATFORMS: list[Platform] = [
     Platform.DEVICE_TRACKER,
     Platform.BUTTON,
     Platform.BINARY_SENSOR,
+    Platform.UPDATE,
 ]
 
 # --- Configuration manager (plan 2026-11-18, section 4): the action
@@ -146,6 +148,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             "The Time Machine actions could not be registered (%s)",
             type(err).__name__,
         )
+    # Weekly report: one recorder for the fleet, it reads memory only.
+    try:
+        from .weekly_engine import async_setup_weekly_report
+
+        await async_setup_weekly_report(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("The weekly report is off (%s)", type(err).__name__)
     return True
 
 
@@ -465,8 +474,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     try:
         from .acl_provisioning import ensure_acl_respecting_offer
 
+        # The owner may have chosen "change nothing on the router" in the
+        # setup guide or the options: then the file is only read.
+        read_only = entry.options.get(OPTION_ACL_AUTO_DEPLOY) is False
         acl_deployed = await ensure_acl_respecting_offer(
-            api, observe=acl_outcomes.append
+            api,
+            observe=acl_outcomes.append,
+            **({"allow_write": False} if read_only else {}),
         )
     except Exception:
         acl_deployed = False
@@ -548,6 +562,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         partial(async_clear_issue, hass, ram_high_issue_id(entry.entry_id))
     )
 
+    # Internet log: when the internet was gone, from the test every poll does
+    # anyway (no router call). Never fails setup.
+    try:
+        from .internet_log_engine import async_setup_internet_log
+
+        await async_setup_internet_log(hass, entry, coordinator)
+    except Exception:
+        _LOGGER.warning(
+            "Internet log setup failed for '%s'", entry.title, exc_info=True
+        )
+
     # Network intelligence: one fleet-wide engine collects the events of all
     # routers from data the coordinator already has (no extra router calls).
     # Its store is loaded before the first ingest. An add-on like the panel:
@@ -619,6 +644,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     except Exception:
         _LOGGER.warning(
             "Discovery scout setup failed for '%s'", entry.title, exc_info=True
+        )
+
+    # Hint on new OpenWrt releases: judged from the polled board data (no
+    # router call); openwrt.org is asked at most once a day for the whole
+    # fleet, in the background. Never fails setup.
+    try:
+        from .release_monitor import async_get_release_monitor
+
+        releases = async_get_release_monitor(hass)
+        entry.async_on_unload(releases.register(entry, coordinator))
+        entry.async_on_unload(coordinator.async_add_listener(releases.async_poll))
+        releases.async_poll()
+    except Exception:
+        _LOGGER.warning(
+            "Release check setup failed for '%s'", entry.title, exc_info=True
         )
 
     # Channel conflicts are judged across all routers after every poll.
@@ -752,6 +792,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
                 entry.title,
                 exc_info=True,
             )
+        try:
+            from .internet_log_engine import async_unload_internet_log
+
+            await async_unload_internet_log(hass, entry.entry_id)
+        except Exception:
+            _LOGGER.warning(
+                "Internet log unload raised for '%s'", entry.title, exc_info=True
+            )
         # After the last router: write the client history now.
         try:
             await async_unload_client_stability(hass)
@@ -809,6 +857,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
             entry.title,
             exc_info=True,
         )
+    try:
+        from .release_monitor import async_get_release_monitor
+
+        async_get_release_monitor(hass).async_forget(entry.entry_id)
+    except Exception:
+        _LOGGER.debug("Release hint of a removed router not cleared", exc_info=True)
     # --- Enterprise core (part 1): the router record is orphaned, not deleted
     # (history stays; it can be adopted by a new entry).
     router_id = None
@@ -1361,6 +1415,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
         await _switch_setup.async_remove_switch_entry(hass, entry)
         return
     await _async_remove_entry_router(hass, entry)
+    # Weekly report: the removed router's records and rows go too
+    try:
+        from .weekly_engine import async_get_weekly_report
+
+        if (weekly := async_get_weekly_report(hass)) is not None:
+            await weekly.async_forget_router(entry.entry_id)
+    except Exception as err:  # noqa: BLE001 - the removal goes on
+        _LOGGER.warning("Weekly report not cleaned up (%s)", type(err).__name__)
 
 
 # --- end managed SNMP switch ---

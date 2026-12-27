@@ -9,6 +9,7 @@ import { matchesClientStatus, type ClientStatusFilter } from '../utils/topologyF
 import { StatusDot } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { IconSearch, IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
+import { TermList } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
@@ -126,6 +127,8 @@ export function ClientsView({ data, onSelectClient }: Props) {
           </button>
         ))}
       </div>
+
+      <TermList label="Begriffe:" ids={['dbm', 'band', 'access-point', 'ip', 'mac']} />
 
       {/* Client list */}
       {filtered.length === 0 ? (

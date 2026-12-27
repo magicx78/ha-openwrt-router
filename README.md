@@ -63,6 +63,12 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Zwei Ansichten:** „Einfach“ zeigt auf einer Seite in Alltagssprache, ob Internet und Router laufen, was bei einem Problem zu tun ist und wo ein Gerät hängt (Suche nach Name, MAC- oder IP-Adresse). „Experte“ ist das volle Panel mit allen Werten und Werkzeugen. Gewechselt wird oben im Panel; Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Mehr dazu: [`docs/panel-views.md`](docs/panel-views.md).
 
+**Fachbegriffe:** Gepunktet unterstrichene Wörter wie dBm, Kanal oder VLAN erklären sich beim Antippen in Alltagssprache, auf Deutsch oder Englisch ([`docs/panel-glossary.md`](docs/panel-glossary.md)).
+
+**Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
+
+**Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
+
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.
 
 ### 🧩 Dashboard-Karten
@@ -130,6 +136,16 @@ Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zei
 
 ➡️ [Zur Time Machine](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/time-machine.md)
 
+### 🗓️ Wochenbericht
+
+- **Was war los, was ist neu?** Probleme der Woche, neue WLAN-Geräte, Datenmenge am Internetanschluss und die meisten gleichzeitigen WLAN-Geräte, von Montag bis Sonntag.
+- **Für alle lesbar:** In „Einfach“ eine Karte in Alltagssprache, in „Experte“ der Tab „Wochenbericht“ unter „Enterprise“ mit Tabellen.
+- **Ehrlich bei Lücken:** Lief Home Assistant nicht oder fehlen Daten, steht das im Bericht. „Ruhige Woche“ gibt es nur, wenn auch beobachtet wurde.
+- **Benachrichtigung** in Home Assistant montags ab 8 Uhr, ab Werk aus. Für eigene Automationen gibt es das Ereignis `openwrt_router_weekly_report_event`.
+- Keine zusätzlichen Router-Abfragen, nichts verlässt Home Assistant.
+
+Einzelheiten und Grenzen: [docs/weekly-report.md](docs/weekly-report.md).
+
 ### 🩹 Self-Healing (ab 1.53.0, nur beobachten)
 
 Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **Self-Healing ändert nichts an einem Router**: keine Reparatur, keine Freigabe, nichts geschieht von selbst.
@@ -171,9 +187,20 @@ Ein Router wird zum **Master**: Schaltest du an ihm ein ausgewähltes WLAN-Netz 
 - **Ohne dieses Feature:** Eine HA-**Schaltergruppe** (Helfer „Gruppe“ → „Schalter“) aus den Gast-WLAN-Schaltern aller Router schaltet ebenfalls alle gemeinsam. Sie musst du aber bei neuen Routern selbst pflegen, sie gibt Änderungen direkt am Router nicht weiter, zieht keine Router nach, die offline waren, und zeigt nicht, welcher Router gescheitert ist.
 - **Grenzen:** noch nicht an echten Routern und nicht in einer echten Home-Assistant-Instanz geprüft. Jedes Schalten startet das Netz des Folgers neu, seine Clients verlieren kurz die Verbindung.
 
+### 🆕 Hinweis auf neue OpenWrt-Versionen
+
+Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Version, neueste Version für genau dieses Gerät und Link zu den Änderungen. Veraltete Router stehen zusätzlich unter **Einstellungen → Reparaturen**. **Es wird nur angezeigt, nie installiert.**
+
+- **Verglichen** wird innerhalb der eigenen Versionsreihe, solange sie noch gepflegt wird. Gibt es eine neuere Reihe, steht sie nur im Attribut `newer_series_version`.
+- **„Unbekannt“ statt „aktuell“**, wenn es nicht belegt ist: Snapshot, Eigenbau, Gerät nicht in der offiziellen Liste oder Quelle nicht erreichbar. Den Grund nennt das Attribut `reason`.
+- **Abfrage im Internet:** höchstens einmal am Tag für alle Router zusammen zwei öffentliche Listen von `downloads.openwrt.org`. Angaben über Router, Netz oder Nutzer werden nicht gesendet; der Server sieht wie bei jeder Webabfrage deine öffentliche IP-Adresse.
+- **Abschalten** je Router in den Optionen: „Hinweis auf neue OpenWrt-Versionen“ (`release_check_enabled`, standardmäßig an). Ist er überall aus, wird nichts abgefragt.
+
+➡️ [Regeln, Gründe und Grenzen](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/openwrt-release-check.md)
+
 ### 🔍 Automatische Erkennung (ab 1.56.0)
 
-Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home Assistant unter **Einstellungen → Geräte & Dienste** die Karte „Entdeckt: OpenWrt Router“. Ein Klick öffnet einen Schritt mit fester Adresse; Port und Protokoll sind vorausgefüllt, **Benutzer und Passwort gibst du selbst ein**. Danach folgt die gewohnte Checkliste. Bereits eingerichtete Router und der verwaltete Switch erzeugen keine Karte.
+Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home Assistant unter **Einstellungen → Geräte & Dienste** die Karte „Entdeckt: OpenWrt Router“. Ein Klick öffnet einen Schritt mit fester Adresse; Port und Protokoll sind vorausgefüllt, **Benutzer und Passwort gibst du selbst ein**. Danach folgt die Prüfung der Rechte wie im [Startassistenten](docs/setup-guide.md). Bereits eingerichtete Router und der verwaltete Switch erzeugen keine Karte.
 
 - **Wie Geräte gefunden werden:**
   1. **Home Assistant selbst** (Manifest): ein Hostname, der mit `openwrt` beginnt (DHCP-Paket, ARP plus Rückwärts-DNS, oder ein WLAN-Client unserer Router), oder die Zeroconf-Ankündigung `_ssh._tcp` von dropbear, falls auf dem Gerät `umdns` läuft.
@@ -224,7 +251,7 @@ Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Diens
 1. Öffne den Button oder füge `https://github.com/magicx78/ha-openwrt-router` in HACS unter **Benutzerdefinierte Repositories** als Integration hinzu.
 2. Suche nach **OpenWrt Router** und installiere die Integration.
 3. Starte Home Assistant neu.
-4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu und folge dem Einrichtungsdialog.
+4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung.
 
 Eine manuelle Installation ist ebenfalls möglich. Routervorbereitung, Berechtigungen und weitere Details findest du in der [Installationsanleitung](https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md).
 

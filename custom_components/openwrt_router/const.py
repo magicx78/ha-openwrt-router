@@ -104,6 +104,12 @@ CONF_PROTOCOL = "protocol"
 CONF_DEVICE_KIND = "device_kind"
 DEVICE_KIND_ROUTER = "router"  # only a choice in the setup dialog, never stored
 DEVICE_KIND_SNMP_SWITCH = "snmp_switch"
+# The guided router setup (docs/setup-guide.md); also only a dialog choice.
+DEVICE_KIND_ROUTER_GUIDED = "router_guided"
+# Keep the rights file (rpcd ACL) on the router up to date at every start.
+# False only when the owner chose "change nothing on the router".
+OPTION_ACL_AUTO_DEPLOY = "acl_auto_deploy"
+DEFAULT_ACL_AUTO_DEPLOY = True
 CONF_COMMUNITY = "community"  # secret: redacted, never logged or shown
 CONF_SNMP_VERSION = "snmp_version"
 SNMP_VERSION_2C = "2c"
@@ -338,6 +344,7 @@ SUFFIX_WAN_TX = "wan_tx"
 SUFFIX_ACTIVE_CONNECTIONS = "active_connections"
 SUFFIX_PLATFORM_ARCHITECTURE = "platform_architecture"
 SUFFIX_FIRMWARE = "firmware"
+SUFFIX_OPENWRT_RELEASE = "openwrt_release"
 SUFFIX_UPDATE_STATUS = "update_status"
 SUFFIX_UPDATES_AVAILABLE = "updates_available"
 SUFFIX_TOPOLOGY_SNAPSHOT = "network_topology"
@@ -467,13 +474,10 @@ ERROR_UNKNOWN = "unknown"
 ERROR_TIMEOUT = "timeout"
 ERROR_INVALID_HOST = "invalid_host"
 ERROR_RPCD_SETUP = "rpcd_setup_required"
-ERROR_ACL_DEPLOY_FAILED = "acl_deploy_failed"
-ERROR_ACL_DEPLOY_NO_CHANGE = "acl_deploy_no_change"
-ERROR_ACL_ALREADY_CURRENT = "acl_already_current"
-# 1.44.0: nothing written because an approved tiered ACL was kept, or
-# because the ACL could not be read (network blip) — own messages.
-ERROR_ACL_TIERED_KEPT = "acl_tiered_kept"
-ERROR_ACL_CHECK_TRANSIENT = "acl_check_transient"
+# Setup guide: the typed name has no address; the router answers, but its
+# login service (rpcd) does not work properly.
+ERROR_NAME_UNKNOWN = "name_unknown"
+ERROR_ROUTER_SERVICE = "router_service"
 # Managed switch (1.54.0): SNMP v2c cannot tell "unreachable", "SNMP off"
 # and "wrong community" apart, so they share one message.
 ERROR_SNMP_NO_ANSWER = "snmp_no_answer"
@@ -490,6 +494,10 @@ ABORT_DISCOVERY_ADDRESS = "discovery_address_not_supported"
 # may suggest further OpenWrt devices (decision F4 a: on by default).
 OPTION_DISCOVERY_SUGGEST = "discovery_suggest"
 DEFAULT_DISCOVERY_SUGGEST = True
+# Hint on new OpenWrt releases: per router, on by default; asks openwrt.org at
+# most once a day (release_monitor.py).
+OPTION_RELEASE_CHECK = "release_check_enabled"
+DEFAULT_RELEASE_CHECK = True
 # Port dialog of a switch (package 5b): no port list while the switch entry
 # is not loaded; a typed gateway port name that is no port name.
 ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"
@@ -641,6 +649,10 @@ DEFAULT_TOPOLOGY_PORT_DEBUG = False
 # The panel is shared by all entries: it is public if ANY loaded entry has it on.
 CONF_TOPOLOGY_PANEL_ALL_USERS = "topology_panel_all_users"
 DEFAULT_TOPOLOGY_PANEL_ALL_USERS = False
+# Guest Wi-Fi networks an administrator released for the QR code of the panel:
+# [{"ssid": str, "all_users": bool}]. Written by guest_wifi, not by the options
+# form; never holds a password. "ssid" is redacted in the diagnostics.
+OPTION_GUEST_WIFI_QR = "guest_wifi_qr"
 
 # Options flag: enable the per-radio / per-AP / per-port sensors in one go
 # instead of one click per entity (disabled by default, see extended_sensors.py).
@@ -1257,3 +1269,15 @@ OPTION_INTERNET_PAUSE_DEVICES = "internet_pause_devices"  # list of {id, name, m
 DEFAULT_INTERNET_PAUSE_ENABLED = False
 DATA_INTERNET_PAUSE = f"{DOMAIN}_internet_pause"  # {entry_id: PauseController}
 # --- end internet pause ---
+
+
+# --- Weekly report (docs/weekly-report.md) ---
+# Records in memory-only reads what the integration already has, one local
+# store, no router call. The notification switch lives in that store and is
+# set in the panel (off by default).
+DATA_WEEKLY_REPORT = f"{DOMAIN}_weekly_report"
+WEEKLY_STORE_KEY = f"{DOMAIN}.weekly_report"
+WEEKLY_STORE_VERSION = 1
+# Fired once per finished week: dates and figures, no name and no address
+EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
+# --- end weekly report ---

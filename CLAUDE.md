@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.60.0 (2026-12-27)
+Stand: Version 1.61.0 (2026-12-27)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -28,6 +28,8 @@ ha-openwrt-router/
 │   ├── manifest.json           # domain, version, codeowners (alphabetisch sortiert für hassfest)
 │   ├── const.py                # DOMAIN, Defaults, Konfig-Keys
 │   ├── api.py                  # ALLE HTTP/SSH-Aufrufe — OpenWrtAPI Klasse + SSH-Fallback; ab 1.59.0 restart_service_typed/async_session_access (Self-Healing C2-A, noch ohne Aufrufer)
+│   ├── release_api.py          # EINZIGER Zugriff auf openwrt.org (zwei öffentliche Listen); release_check.py = Vergleich (reine Logik), release_monitor.py = Tagestakt, Speicher, Reparaturhinweis; Option release_check_enabled (docs/openwrt-release-check.md)
+│   ├── update.py               # Update-Entität „OpenWrt-Version“, nur Anzeige, nie INSTALL
 │   ├── snmp_api.py             # ALLE SNMP-Aufrufe — SNMP v2c Client (nur lesend) für den Managed Switch
 │   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator), ab 1.55.0 Sturm-Erkennung (switch_storm), Schutz-Status (switch_protection), Ereignis + Reparaturhinweise R1–R3 (switch_alerts), ab 1.57.0 Port-Belegung aus der privaten MAC-Tabelle (switch_fdb)
 │   ├── topology_switch.py      # Switch-Knoten + Kanten mit provenance/conflict (reine Logik, von topology_mesh aufgerufen)
@@ -58,10 +60,14 @@ ha-openwrt-router/
 │   ├── net_*.py                # Network Intelligence (net_engine, net_rules, net_query)
 │   ├── tm_*.py                 # Network Time Machine: Phase A (tm_sources, tm_query, tm_views), eigener Verlauf B/C (tm_marks, tm_store, tm_engine, tm_clients); Tab „Zeitreise“ in frontend/…/enterprise/timemachine
 │   ├── heal_*.py               # Self-Healing (Phase 7, docs/self-healing.md): Modell + Speicher (heal_model, heal_store; ab 1.59.0 Minor 3), Engine nur Observe + lesende Routen (heal_engine mit MemoryFactsProvider, heal_views; Schalter self_healing_enabled); ab 1.59.2 heal_executor (einziger Aufrufer von restart_service_typed), Nachprüfung und schreibende Admin-Routen, gesperrt durch heal_engine.WRITE_PATH_RELEASED = False; ab 1.59.3 Tab mit Bedienung (nur bei offenem Riegel), Admin-Schritte, blocked_by, Gesamtüberblick docs/self-healing.md Abschnitt 18; Schreibweg-Plan docs/plans/2026-12-06-self-healing-c2-schreibweg.md
+│   ├── weekly_*.py            # Wochenbericht (docs/weekly-report.md): Logik (weekly_model), Aufzeichnung aus dem Speicher ohne Router-Aufruf (weekly_engine, eine Instanz je HA), Routen (weekly_views)
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout); Option discovery_suggest
 │   ├── llm_*.py                # LLM-Konnektor v1, nur lesend (docs/llm-connector.md, Plan docs/plans/2026-12-07-llm-connector-v1.md): Ausgabe + Maskierung (llm_output), Audit + Ratenlimit (llm_audit), sieben Werkzeuge ohne Router-Aufruf (llm_tools), Schalter + Registrierung (llm_setup), einziger Nutzer von helpers.llm/probatio (llm_api, erst nach dem Gate); Option llm_connector_enabled
 │   ├── pause_*.py             # Internet-Pause je Gerät (Plan docs/plans/2026-12-27-internet-pause.md): Regeln (pause_model), Controller mit Speicher (pause_engine), gesperrt durch pause_engine.PAUSE_RELEASED = False, noch ohne Entität; Router-Teil als rpcd-Plugin router_files/ha_openwrt_pause, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_test.py (Workflow openwrt-vm.yaml)
+│   ├── setup_guide.py          # Startassistent (docs/setup-guide.md): reine Logik zu den guide_*/rights_*-Schritten in config_flow; Adressprüfung api.async_check_address; Option acl_auto_deploy
+│   ├── guest_wifi.py           # Gäste-WLAN mit QR-Code (docs/guest-wifi.md): Regeln, Freigabe, drei Routen; einziger Nutzer von api.async_read_wireless_secrets, nur lesend; das Passwort steht nur in der Antwort von /show
+│   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
 │   ├── device_lookup.py        # Gemeinsamer Helfer: Router-Gerät in der Device-Registry suchen (async_get_device_by_identifier, Fallback für ältere Kerne)
 │   ├── strings.json            # UI Strings
 │   ├── translations/en.json
@@ -69,7 +75,8 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der zwei Dashboard-Karten (ohne React), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, weekly/ = Wochenbericht)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, weekly/ = Wochenbericht)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -84,7 +91,7 @@ ha-openwrt-router/
 │   ├── test_memory_leak_v1178.py    # Heap + RSS regression checks
 │   ├── test_sshpass_security_v1179.py  # No '-p <pw>' in argv
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
-│   ├── test_unique_ids_snapshot_v1494.py  # 130 unique_ids eines Gateways (Grenzen im Docstring)
+│   ├── test_unique_ids_snapshot_v1494.py  # 131 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
 │   └── …                       # über 14 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, _dev_rss_sample.sh, …
@@ -108,6 +115,7 @@ ha-openwrt-router/
 ```
 api.py          ← ALLE HTTP/SSH-Calls. Nie woanders.
 snmp_api.py     ← ALLE SNMP-Calls. Nie woanders.
+release_api.py  ← ALLE Calls an openwrt.org. Nie woanders, nie mit Angaben über Router oder Nutzer.
 coordinator.py  ← Polling (60s, adaptiv: 120s bei CPU-Last, 300s bei SSH-Fallback)
 sensor.py       ← Lesen aus coordinator.data — kein Netzwerk
 switch.py       ← Lesen + Schreiben über api.py — kein direktes HTTP
@@ -186,10 +194,10 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   Test gegen die aufgezeichnete Aufrufliste bzw. die unique_ids des vorigen
   Release-Stands (`tests/test_wifi_switch_ids_v1492.py`,
   `tests/test_unique_ids_snapshot_v1494.py`).
-- `tests/test_unique_ids_snapshot_v1494.py` hält 130 unique_ids eines Gateways fest
-  (Modell `tests/full_router_kit.py`, zwei Polls ohne SSH): 109 bei ausgeschalteten
+- `tests/test_unique_ids_snapshot_v1494.py` hält 131 unique_ids eines Gateways fest
+  (Modell `tests/full_router_kit.py`, zwei Polls ohne SSH): 110 bei ausgeschalteten
   Enterprise-Modulen (statische, WAN-, Schnittstellen-, Port-, AP- und DHCP-Pool-Sensoren,
-  WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren), 12 WLAN-unique_ids
+  WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität), 12 WLAN-unique_ids
   des iwinfo-Wegs (Schalter nach ifname, Rausch-/Signal-Sensoren), 9 mit Traffic. Nicht
   abgedeckt: WiFi RF, Netzwerkdiagnose, Security Center, Configuration Manager, Network
   Intelligence, Client-Stabilität, Traffic-Client-Sensoren, `…_hwmode`, WLAN über

@@ -4,6 +4,66 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.61.0] - 2026-12-27
+
+### Added
+
+- **Panel: Gäste-WLAN mit QR-Code** in der Ansicht „Einfach“. Zeigt vorhandene Gäste-WLANs und ob sie
+  an sind; nach Freigabe durch einen Administrator auf Antippen QR-Code und Passwort, auf Wunsch auch
+  für andere Benutzer des Panels. Nie für WLANs, die ins Heimnetz (`lan`) führen oder ihr Passwort mit
+  einem anderen WLAN teilen. Das Passwort steht in keiner Entität, Option, Diagnose und in keinem Log;
+  der QR-Code entsteht im Browser. Am Router wird nichts geändert. Siehe `docs/guest-wifi.md`.
+- **Wochenbericht über das Netz** ([docs/weekly-report.md](docs/weekly-report.md)): Probleme, neue
+  WLAN-Geräte, geladene und gesendete Datenmenge und wie viele Geräte gleichzeitig im WLAN waren. In „Einfach“
+  steht er als Karte in Alltagssprache, in „Experte“ als Tab „Wochenbericht“ unter „Enterprise“ mit
+  allen Zahlen. Zeiten ohne Daten nennt der Bericht ausdrücklich. Er nutzt nur, was die Integration
+  ohnehin abfragt, und bleibt in Home Assistant. Gespeichert werden die letzten 12 Wochen.
+- **Benachrichtigung zum Wochenbericht,** montags ab 8 Uhr in Home Assistant. Sie ist aus und lässt
+  sich von Administratoren im Panel einschalten. Unabhängig davon gibt es das Ereignis
+  `openwrt_router_weekly_report_event` für eigene Automationen, zum Beispiel aufs Handy.
+- **Internet-Protokoll: wie oft und wie lange war das Internet weg?** In „Einfach“ als Karte, in
+  „Experte“ unter „Alarme“, für 7, 30, 90 Tage oder 1 Jahr. „Datei für den Anbieter speichern“ legt
+  eine druckbare Datei an, „Experte“ zusätzlich eine Tabelle (CSV); beide ohne Namen, Adressen oder
+  Geräte. „Router nicht erreichbar“ und „nicht gemessen“ (etwa während eines Neustarts von Home
+  Assistant) stehen getrennt und zählen weder als Ausfall noch als „lief“. Keine zusätzliche
+  Router-Abfrage; aufgezeichnet wird ab dieser Version, 400 Tage lang. Details:
+  `docs/internet-log.md`.
+- **Hinweis auf neue OpenWrt-Versionen.** Jeder Router bekommt die Update-Entität „OpenWrt-Version“ mit
+  installierter und neuester Version und Link zu den Änderungen. Hinkt ein Router hinterher, steht das
+  auch unter **Einstellungen → Reparaturen**, ein Hinweis je neuer Version. **Nur Anzeige:** Es gibt
+  keinen Installieren-Knopf.
+  - „Aktuell“ steht dort nur, wenn es belegt ist. Snapshot, Eigenbau, ein Gerät ohne passenden
+    Eintrag in der offiziellen Liste oder eine nicht erreichbare Quelle ergeben „unbekannt“, das
+    Attribut `reason` nennt den Grund.
+  - Home Assistant fragt dafür höchstens einmal am Tag für alle Router zusammen
+    `downloads.openwrt.org`. Gesucht wird lokal; Angaben über Router, Netz oder Nutzer werden nicht
+    gesendet. **Folge:** Bisher ging nur der Verbindungstest (8.8.8.8) ins Internet, das kommt neu dazu.
+    Abschaltbar je Router in den Optionen (`release_check_enabled`, standardmäßig an).
+- **Startassistent für neue Router.** Er fragt nur Adresse und Passwort, findet Port und Protokoll
+  selbst und erklärt bei Problemen, was zu tun ist (Gerät aus, falsche Adresse, Paket fehlt, kein
+  OpenWrt, falsches Passwort). Der bisherige Weg mit allen Angaben bleibt wählbar. Details:
+  `docs/setup-guide.md`.
+- **Option „Rechte-Datei auf dem Router aktuell halten“** (`acl_auto_deploy`, standardmäßig an).
+- **Panel: Fachbegriffe erklären sich beim Antippen.** Gepunktet unterstrichene Wörter wie dBm, Kanal,
+  VLAN oder Roaming öffnen eine kurze Erklärung in Alltagssprache, am Handy per Tippen, am Computer
+  auch mit der Tastatur. Alle Begriffe stehen in „Experte“ unter „Einst.“ und in „Einfach“ unter
+  „Hilfe“. Deutsch oder Englisch, je nach Sprache des Home-Assistant-Profils. Siehe
+  `docs/panel-glossary.md`.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-bundle161-1`, `_CARDS_VERSION` `20261227-cards2`.
+
+### Changed
+
+- **Die Prüfung der Rechte ist jetzt eine verständliche Auswahl** statt einer Checkliste mit
+  Häkchen, auch bei entdeckten Routern. Die Befehle zum Selbstausführen stehen in einem eigenen
+  Schritt.
+
+### Fixed
+
+- **Die Rechte-Datei (rpcd-ACL) landete auch ohne Zustimmung auf neuen Routern.** Blieb das Häkchen
+  bei der Einrichtung leer, schrieb die Integration sie direkt danach beim ersten Start trotzdem.
+  Wer jetzt „ohne am Router etwas zu ändern“ wählt, bekommt genau das. Für schon eingerichtete
+  Router ändert sich nichts, die Datei wird dort weiter aktuell gehalten.
+
 ## [1.60.0] - 2026-12-27
 
 ### Added

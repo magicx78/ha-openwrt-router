@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.60.0
+Stand: 2026-12-27 · Version: v1.61.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -25,11 +25,46 @@ Stand: 2026-12-27 · Version: v1.60.0
 - [x] **Umschalter und einfache Ansicht** im Panel gebaut.
 - [ ] **Nach dem Update am echten Panel prüfen:** Start als Administrator mit „Experte“, als normaler
   Benutzer mit „Einfach“; gleiche Problemzahl in beiden; einfache Ansicht in der Companion-App.
-- [ ] **Startassistent für neue Router,** Schritt für Schritt.
-- [ ] **Fachbegriffe erklären:** in „Experte“ beim Antippen.
-- [ ] **Gäste-WLAN mit QR-Code** in „Einfach“; Rechte und Umgang mit dem Kennwort vorher klären.
-- [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
+- [x] **Fachbegriffe erklären** beim Antippen, in beiden Ansichten (docs/panel-glossary.md).
+- [ ] **Fachbegriffe nach dem Update am echten Panel prüfen:** Antippen in der Companion-App,
+  Enterprise-Tabs mit echten Daten.
+- [ ] **Fachbegriffe in den Dashboard-Karten** (`src/glossary/terms.ts` ist dafür vorbereitet).
+- [x] **Gäste-WLAN mit QR-Code** in „Einfach“ (docs/guest-wifi.md), mit simulierten Routern geprüft.
+- [ ] **Gäste-WLAN nach dem Update prüfen:** freigeben, QR-Code mit iPhone und Android scannen, als
+  normaler Benutzer ansehen; das Haupt-WLAN muss abgelehnt werden.
+- [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
+  eigenem Plan und Freigabe.
+- [x] **Wochenbericht** (docs/weekly-report.md): Probleme, neue WLAN-Geräte, Datenmenge, Lücken;
+  Benachrichtigung zum Einschalten. Mit Tests und Beispieldaten im Browser geprüft.
+- [ ] **Wochenbericht nach dem Update prüfen:** laufende Woche füllt sich, ein Neustart von Home
+  Assistant erscheint als Lücke, am Montag danach steht der fertige Bericht da; Benachrichtigung
+  einmal einschalten.
+- [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
+  kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
+
+### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
+
+- [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
+- [ ] **Nach dem Update an der echten Instanz prüfen:** Zustand und `reason` jedes Routers, genau ein
+  Hinweis je neuer Version, Abfrage nur einmal am Tag.
+- [ ] **Geräte mit abweichendem Namen in der offiziellen Liste** (z. B. Raspberry Pi: `rpi-4`) stehen auf
+  „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
+- [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
+
+### Startassistent für neue Router (docs/setup-guide.md)
+
+- [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
+  Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
+- [ ] **An einem echten, neuen Router durchspielen,** auch ohne „Rechte einrichten“.
+
+### Internet-Protokoll (2026-12-27, docs/internet-log.md)
+
+- [x] **Aufzeichnung, Ansicht und Dateien (HTML, CSV)** gebaut, ohne zusätzliche Router-Abfrage.
+- [ ] **Nach dem Update an der echten Anlage prüfen:** Karte zeigt nach ein paar Minuten eine
+  Messung; ein HA-Neustart erscheint als „nicht gemessen“; Datei-Download auch in der Companion-App.
+- [ ] **Beim nächsten echten Ausfall oder Router-Neustart** Grund und Dauer gegenprüfen.
+- [ ] **Antwortzeit und Verlust über 30 Tage** ergänzen, auf Wunsch mit Speedtest.net-Werten.
 
 ### Offen aus der Fehlersuche 2026-12-27
 
@@ -42,7 +77,7 @@ Stand: 2026-12-27 · Version: v1.60.0
   Dienst-Entitäten bis zum Neuladen.
 - [ ] **RAM-/CPU-Alarme im Panel auch für Access Points,** heute nur für das Gateway.
 - [ ] **Abwesenheits-Verzögerung einstellbar machen** (fest 120 s, `ROAM_HOLD_S`).
-- [ ] **Optionen in Abschnitte teilen:** 24 Felder auf einer Seite, teils mit technischen Namen.
+- [ ] **Optionen in Abschnitte teilen:** 27 Felder auf einer Seite, teils mit technischen Namen.
 - [x] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
 ### Offen aus der Panel-Durchsicht 2026-12-27
@@ -1038,18 +1073,18 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 ### Ideen aus dem Vergleich mit ähnlicher Software (2026-12-27)
 
 Quellen und Tabelle: `docs/plans/2026-12-27-vergleich-aehnliche-software.md`. Geordnet nach Nutzen und
-Risiko, der Stand steht am Punkt selbst. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
+Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
 
 **Zuerst bauen:**
 
-- [ ] **1. Hinweis auf neue OpenWrt-Version** (klein, Laien und Administratoren). Je Router eine
+- [x] **1. Hinweis auf neue OpenWrt-Version** (klein, Laien und Administratoren). Je Router eine
   Update-Anzeige in HA: installierte und neueste Version, Link zu den Änderungen, Warnung, wenn der
   Versionszweig keine Updates mehr bekommt. Nur Anzeige, kein Installieren. Abschaltbar, weil HA dafür
   einmal am Tag die Versionsliste von openwrt.org lädt.
-- [ ] **2. Internet-Protokoll** (mittel, Laien und Administratoren). Verfügbarkeit in Prozent, Ausfälle
+- [x] **2. Internet-Protokoll** (mittel, Laien und Administratoren). Verfügbarkeit in Prozent, Ausfälle
   mit Beginn und Dauer, Antwortzeit und Verlust über 30 Tage, als Datei für den Internetanbieter.
   Auf Wunsch mit den Werten der HA-Integration Speedtest.net. Nur lesend; Zahlen auch für den
-  Wochenbericht nutzbar.
+  Wochenbericht nutzbar. Offen: Antwortzeit und Verlust, Werte von Speedtest.net (oben eingetragen).
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen

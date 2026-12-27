@@ -27,6 +27,9 @@
   --rgb-teal: 0, 255, 170;
   --rgb-warn: 255, 196, 0;
   --rgb-ink: 216, 240, 192;
+  /* QR codes: always black on white, many phones do not read inverted ones */
+  --qr-dark: #000;
+  --qr-light: #fff;
   --rgb-bg: 2, 1, 10;
   --rgb-surface: 9, 17, 7;
   --rgb-shade: 0, 0, 0;

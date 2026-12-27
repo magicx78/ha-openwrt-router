@@ -1,0 +1,380 @@
+"""The guided router setup, played through against simulated routers.
+
+The flow talks real HTTP to :mod:`setup_guide_kit` on 127.0.0.1. The most
+important promise: without the owner's choice "set up the rights" the router
+gets no writing call, neither from the dialog nor from the entry setup.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import aiohttp
+import pytest
+
+from custom_components.openwrt_router import acl_provisioning
+from custom_components.openwrt_router import api as api_module
+from custom_components.openwrt_router import config_flow as cf
+from custom_components.openwrt_router.acl_provisioning import (
+    RPCD_ACL_CONTENT,
+    ensure_acl_respecting_offer,
+)
+from custom_components.openwrt_router.setup_guide import (
+    FEATURE_NAMES,
+    TypedAddress,
+    feature_list,
+    parse_address,
+)
+
+from setup_guide_kit import PASSWORD, SimRouter, deployed_acl, running_router
+
+HOST = "127.0.0.1"
+_LOGIN = {"username": "root", "password": PASSWORD}
+
+
+@pytest.fixture
+async def guide(monkeypatch):
+    """Start the guide against a simulated router; no waiting, no SSH."""
+    session = aiohttp.ClientSession()
+    monkeypatch.setattr(cf, "async_get_clientsession", lambda _hass: session)
+    monkeypatch.setattr(cf, "_validate_host", lambda _host: None)
+    monkeypatch.setattr(cf, "_ACL_RECHECK_GRACE_S", 0)
+    monkeypatch.setattr(cf, "_ACL_LOGIN_RETRY_DELAY_S", 0)
+    monkeypatch.setattr(api_module, "PROBE_TIMEOUT_S", 0.5)
+    monkeypatch.setattr(api_module.OpenWrtAPI, "_run_ssh", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        api_module.OpenWrtAPI, "probe_lldp", AsyncMock(return_value="unavailable")
+    )
+
+    def start(port: int) -> cf.OpenWrtConfigFlow:
+        monkeypatch.setattr(api_module, "_PROBE_ATTEMPTS", (("http", port),))
+        flow = cf.OpenWrtConfigFlow()
+        flow.hass = MagicMock()
+        flow.hass.config.language = "de"
+        flow.hass.config_entries.async_entries = MagicMock(return_value=[])
+        flow.handler = "openwrt_router"
+        flow.context = {"source": "user"}
+        flow.async_set_unique_id = AsyncMock()
+        flow._abort_if_unique_id_configured = MagicMock()
+        return flow
+
+    yield start
+    await session.close()
+
+
+async def _to_rights(flow: cf.OpenWrtConfigFlow) -> dict[str, Any]:
+    first = await flow.async_step_user({"device_kind": "router_guided"})
+    assert first["step_id"] == "guide_address"
+    login = await flow.async_step_guide_address({"host": HOST})
+    assert login["step_id"] == "guide_login"
+    return await flow.async_step_guide_login(dict(_LOGIN))
+
+
+async def _choose(flow: cf.OpenWrtConfigFlow, shown: Any, choice: str) -> Any:
+    """Pick a menu entry the way Home Assistant does."""
+    assert shown["type"] == "menu"
+    assert choice in shown["menu_options"]
+    return await getattr(flow, f"async_step_{choice}")(None)
+
+
+# --- the whole way -----------------------------------------------------------
+
+
+async def test_with_rights_setup(guide) -> None:
+    async with running_router(SimRouter()) as router:
+        flow = guide(router.port)
+        menu = await _to_rights(flow)
+        assert menu["step_id"] == "rights_missing"
+        assert router.writes == []  # up to here only reads
+
+        done = await _choose(flow, menu, "rights_setup")
+        assert (done["type"], done["step_id"]) == ("form", "finish")
+        assert "❌" not in done["description_placeholders"]["features"]
+        assert deployed_acl(router) == RPCD_ACL_CONTENT
+
+        entry = await flow.async_step_finish({})
+    assert entry["type"] == "create_entry"
+    assert entry["title"] == "sim-router"
+    assert entry["data"] == {
+        "host": HOST,
+        "port": router.port,
+        "protocol": "http",
+        **_LOGIN,
+    }
+    assert entry["options"] == {}
+
+
+@pytest.mark.parametrize(
+    ("rights", "step"), [(False, "rights_missing"), (True, "rights_ok")]
+)
+async def test_without_rights_setup_nothing_is_written(guide, rights, step) -> None:
+    async with running_router(SimRouter(rights=rights)) as router:
+        flow = guide(router.port)
+        menu = await _to_rights(flow)
+        assert menu["step_id"] == step
+        entry = await _choose(flow, menu, "finish_unchanged")
+        assert entry["options"] == {"acl_auto_deploy": False}
+        assert router.writes == []
+
+
+async def test_entry_setup_respects_the_choice(guide) -> None:
+    """The start of the entry only reads the file when writing is off."""
+    async with running_router(SimRouter(rights=True)) as router:
+        flow = guide(router.port)
+        await _to_rights(flow)
+        api = flow._router_api()
+        await api.login()
+        seen: list[Any] = []
+        assert not await ensure_acl_respecting_offer(
+            api, observe=seen.append, allow_write=False
+        )
+        assert (seen[0].reason, seen[0].written) == ("write_off", False)
+        assert router.writes == []
+        assert await ensure_acl_respecting_offer(api) is True
+        assert router.writes == [("file", "write"), ("file", "exec")]
+
+
+@pytest.mark.parametrize("stored", [None, True, False])
+async def test_async_setup_entry_passes_the_option(stored) -> None:
+    from custom_components.openwrt_router import async_setup_entry
+
+    from test_init import _make_entry, _make_hass
+
+    entry = _make_entry()
+    entry.options = {} if stored is None else {"acl_auto_deploy": stored}
+    ensure = AsyncMock(return_value=False)
+    coordinator = MagicMock(router_info={})
+    coordinator.async_config_entry_first_refresh = AsyncMock()
+    base = "custom_components.openwrt_router"
+    with (
+        patch(f"{base}.async_get_clientsession"),
+        patch(f"{base}.OpenWrtAPI", return_value=AsyncMock(reset_acl_blocked=MagicMock())),
+        patch(f"{base}.OpenWrtCoordinator", return_value=coordinator),
+        patch.object(acl_provisioning, "ensure_acl_respecting_offer", ensure),
+    ):
+        assert await async_setup_entry(_make_hass(), entry)
+    assert ensure.await_args.kwargs.get("allow_write", True) is (stored is not False)
+
+
+# --- rights: the ways it can go wrong ----------------------------------------
+
+
+async def test_router_without_wifi_is_not_an_error(guide) -> None:
+    async with running_router(SimRouter(rights=True, wifi=False)) as router:
+        flow = guide(router.port)
+        menu = await _to_rights(flow)
+        assert menu["step_id"] == "rights_partial"
+        after = await _choose(flow, menu, "rights_setup")
+        # the file is there, the Wi-Fi rows stay missing: said as such
+        assert after["step_id"] == "rights_unchanged"
+        entry = await _choose(flow, after, "finish")
+        assert entry["options"] == {}
+
+
+async def test_refused_write_offers_a_way_on(guide) -> None:
+    async with running_router(SimRouter(write_allowed=False)) as router:
+        flow = guide(router.port)
+        menu = await _to_rights(flow)
+        failed = await _choose(flow, menu, "rights_setup")
+        assert failed["step_id"] == "rights_failed"
+        manual = await _choose(flow, failed, "rights_manual")
+        commands = manual["description_placeholders"]["commands"]
+        text = commands.split("<<'EOF'\n")[1].split("\nEOF")[0]
+        assert json.loads(text) == RPCD_ACL_CONTENT
+        # the owner ran the commands by hand
+        router.acl_text, router.rights = text, True
+        assert (await flow.async_step_rights_manual({}))["step_id"] == "rights_ok"
+
+
+async def test_router_gone_during_the_check(guide) -> None:
+    async with running_router(SimRouter(rights=True)) as router:
+        flow = guide(router.port)
+        await _to_rights(flow)
+    menu = await flow.async_step_checklist()
+    assert menu["step_id"] == "rights_unreachable"
+    assert menu["menu_options"] == ["checklist", "finish_unchanged"]
+
+
+# --- login -------------------------------------------------------------------
+
+
+async def test_wrong_password(guide) -> None:
+    async with running_router(SimRouter()) as router:
+        flow = guide(router.port)
+        await flow.async_step_guide_address({"host": HOST})
+        assert router.logins == []  # finding the router sends no credentials
+        again = await flow.async_step_guide_login({"username": "admin", "password": "x"})
+    assert again["step_id"] == "guide_login"
+    assert again["errors"] == {"base": "invalid_auth"}
+    keys = {str(k): k for k in again["data_schema"].schema}
+    assert keys["username"].default() == "admin"
+
+
+async def test_broken_login_service(guide) -> None:
+    async with running_router(SimRouter(broken_rpcd=True)) as router:
+        flow = guide(router.port)
+        await flow.async_step_guide_address({"host": HOST})
+        again = await flow.async_step_guide_login(dict(_LOGIN))
+    assert again["errors"] == {"base": "router_service"}
+
+
+# --- address -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("page", "step"),
+    [("no_ubus", "guide_no_ubus"), ("other", "guide_other_device")],
+)
+async def test_web_page_but_no_ubus(guide, page, step) -> None:
+    async with running_router(SimRouter(page=page)) as router:
+        flow = guide(router.port)
+        menu = await flow.async_step_guide_address({"host": HOST})
+        assert menu["step_id"] == step
+        router.page = "openwrt"  # package installed, "try again"
+        assert (await _choose(flow, menu, "guide_check"))["step_id"] == "guide_login"
+
+
+async def test_nothing_listens(guide) -> None:
+    async with running_router(SimRouter()) as router:
+        port = router.port
+    flow = guide(port)
+    menu = await flow.async_step_guide_address({"host": HOST})
+    assert menu["step_id"] == "guide_closed"
+    # by hand: the address is kept
+    form = await _choose(flow, menu, "router")
+    assert {str(k): k for k in form["data_schema"].schema}["host"].default() == HOST
+
+
+def _failing_session(error: Exception) -> MagicMock:
+    return MagicMock(post=MagicMock(side_effect=error))
+
+
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [
+        (TimeoutError(), "no_answer"),
+        (
+            aiohttp.ClientConnectorError(MagicMock(), OSError(113, "no route")),
+            "no_answer",
+        ),
+        (
+            aiohttp.ClientConnectorError(MagicMock(), ConnectionRefusedError()),
+            "closed",
+        ),
+        (
+            aiohttp.ClientConnectorDNSError(MagicMock(), OSError(-2, "unknown")),
+            "name_unknown",
+        ),
+        (aiohttp.ServerDisconnectedError(), "closed"),
+    ],
+)
+async def test_failures_are_told_apart(error, state) -> None:
+    check = await api_module.async_check_address(_failing_session(error), "router.lan")
+    assert (check.state, check.protocol, check.port) == (state, None, None)
+
+
+async def test_unknown_name_is_a_field_error(guide, monkeypatch) -> None:
+    flow = guide(1)
+    monkeypatch.setattr(
+        cf,
+        "async_check_address",
+        AsyncMock(return_value=api_module.AddressCheck("name_unknown")),
+    )
+    form = await flow.async_step_guide_address({"host": "routr.lan"})
+    assert form["step_id"] == "guide_address"
+    assert form["errors"] == {"host": "name_unknown"}
+
+
+async def test_known_router_aborts_before_any_request(guide) -> None:
+    flow = guide(1)
+    entry = MagicMock(source="user", entry_id="e1", data={"host": HOST})
+    flow.hass.config_entries.async_entries = MagicMock(return_value=[entry])
+    result = await flow.async_step_guide_address({"host": HOST})
+    assert (result["type"], result["reason"]) == ("abort", "already_configured")
+
+
+async def test_unusual_port_opens_the_full_form(guide) -> None:
+    form = await guide(1).async_step_guide_address({"host": "http://router.lan:8080/"})
+    assert form["step_id"] == "router"
+    defaults = {
+        str(k): k.default() for k in form["data_schema"].schema if str(k) != "password"
+    }
+    assert defaults == {
+        "host": "router.lan",
+        "port": 8080,
+        "protocol": "http",
+        "username": "root",
+    }
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("192.168.1.1", TypedAddress("192.168.1.1")),
+        ("  http://192.168.1.1/cgi-bin/luci/ ", TypedAddress("192.168.1.1")),
+        ("https://Router.LAN:443", TypedAddress("router.lan")),
+        ("root:pw@192.168.1.1", TypedAddress("192.168.1.1")),
+        ("router.lan:8443", TypedAddress("router.lan", 8443, "https-insecure")),
+        ("192.168.1.1:8080", TypedAddress("192.168.1.1", 8080, "http")),
+        ("", None),
+        ("ftp://192.168.1.1", None),
+        ("192.168.1.1:99999", None),
+        ("http://[fd00::1]/", None),
+        ("fd00::1", None),
+    ],
+)
+def test_parse_address(typed, expected) -> None:
+    assert parse_address(typed) == expected
+
+
+# --- texts -------------------------------------------------------------------
+
+
+def test_feature_names_follow_the_language() -> None:
+    assert "Auslastung" in feature_list({}, "de-CH")
+    assert "Load" in feature_list({}, "fr")
+    assert feature_list(dict.fromkeys(FEATURE_NAMES, True), "en").count("✅") == 9
+    # a missing lldpd is information, not a failure
+    everything_else = {c: c != "lldp_neighbors" for c in FEATURE_NAMES}
+    assert "❌" not in feature_list(everything_else, "en")
+
+
+_MENUS = {
+    "guide_no_answer": {"guide_check", "guide_address", "router"},
+    "guide_closed": {"guide_check", "guide_address", "router"},
+    "guide_no_ubus": {"guide_check", "guide_address", "router"},
+    "guide_other_device": {"guide_check", "guide_address", "router"},
+    "rights_ok": {"rights_setup", "finish_unchanged"},
+    "rights_partial": {"rights_setup", "finish_unchanged", "checklist", "rights_manual"},
+    "rights_missing": {"rights_setup", "finish_unchanged", "checklist", "rights_manual"},
+    "rights_unreachable": {"checklist", "rights_setup", "finish", "finish_unchanged"},
+    "rights_failed": {"rights_setup", "rights_manual", "finish_unchanged"},
+    "rights_unchanged": {"finish", "checklist", "rights_manual"},
+}
+_FORMS = {"guide_address", "guide_login", "rights_manual", "finish"}
+
+
+@pytest.mark.parametrize("name", ["strings", "translations/en", "translations/de"])
+def test_every_step_has_texts(name) -> None:
+    root = Path(cf.__file__).parent
+    texts = json.loads((root / f"{name}.json").read_text(encoding="utf-8"))
+    config = texts["config"]
+    for step, choices in _MENUS.items():
+        assert set(config["step"][step]["menu_options"]) == choices, step
+        assert hasattr(cf.OpenWrtConfigFlow, f"async_step_{step}"), step
+        for choice in choices:
+            assert hasattr(cf.OpenWrtConfigFlow, f"async_step_{choice}"), choice
+    for step in _MENUS.keys() | _FORMS:
+        text = config["step"][step]
+        assert text["title"] and text["description"]
+        known = {"host", "example", "packages", "commands", "address"}
+        known |= {"name", "model", "system", "features", "acl_path"}
+        used = set(re.findall(r"{(\w+)}", text["title"] + text["description"]))
+        assert used <= known, step
+    assert {"name_unknown", "router_service"} <= set(config["error"])
+    assert config["create_entry"]["router_added"]
+    assert "acl_auto_deploy" in texts["options"]["step"]["init"]["data"]

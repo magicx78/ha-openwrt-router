@@ -15,11 +15,22 @@ import {
   CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList,
   type PlainProblem, type Tone,
 } from './simpleModel';
+import { GuestWifiCard } from './GuestWifiCard';
+import type { GuestApi } from './guestApi';
+import { InternetLogCard } from '../internetlog/InternetLogCard';
+import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { ViewSwitch } from './ViewSwitch';
 import type { ViewMode } from './viewMode';
+import { TermLabel, TermList } from '../glossary/Glossary';
+import { WeeklyCard } from '../weekly/WeeklyCard';
+import type { WeeklyApi } from '../weekly/weeklyApi';
 
 interface Props {
   data: TopologyData;
+  guest?: GuestApi;
+  internetLog?: LoadInternetLog;
+  /** Weekly report; absent in the standalone dev mode. */
+  weekly?: WeeklyApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -94,7 +105,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
           {reception && <span className={`simple-reception simple-reception--${reception}`}>Empfang {reception}</span>}
         </summary>
         <dl className="simple-facts">
-          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          {facts.map(([k, v]) => <div key={k}><dt><TermLabel text={k} /></dt><dd>{v}</dd></div>)}
         </dl>
       </details>
     </li>
@@ -108,7 +119,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -166,6 +177,8 @@ export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
           </section>
         )}
 
+        {guest && <GuestWifiCard api={guest} />}
+
         <section className="simple-card">
           <h2>Geräte</h2>
           <label className="simple-search">
@@ -216,6 +229,10 @@ export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
           </section>
         )}
 
+        {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
+
+        {weekly && <WeeklyCard api={weekly} />}
+
         <section className="simple-card">
           <h2>Hilfe</h2>
           {HELP.map(([q, a]) => (
@@ -224,6 +241,10 @@ export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
               <p>{a}</p>
             </details>
           ))}
+          <details className="simple-help">
+            <summary>Was bedeutet dieses Wort?</summary>
+            <TermList />
+          </details>
         </section>
 
         {!Number.isNaN(updated.getTime()) && (

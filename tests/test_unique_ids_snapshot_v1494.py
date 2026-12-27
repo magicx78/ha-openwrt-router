@@ -14,15 +14,16 @@ three procd services. The real ``OpenWrtAPI`` and ``OpenWrtCoordinator``
 poll twice without SSH fallback (SSH raises), then every platform is set
 up. ``{entry}`` stands for the config entry id.
 
-Covered (130 unique_ids; the lists equal those of origin/main = 1.49.3,
-except the traffic router sensors, which 1.49.3 did not create here):
+Covered (131 unique_ids; the lists equal those of origin/main = 1.49.3,
+except the traffic router sensors, which 1.49.3 did not create here, and
+the later update entity ``<entry>_openwrt_release``):
 
-* ``EXPECTED``, 109 entities, Enterprise modules off: sensor 92 (33 static
+* ``EXPECTED``, 110 entities, Enterprise modules off: sensor 92 (33 static
   incl. WAN, router status and channel plan; 16 interface byte/rate for
   ``br-lan``, ``lo``, ``wan``, ``wan6``; 8 port for ``lan1``, ``wan``; 32 AP
   detail for three APs and one STA; 1 DHCP pool; 2 topology), switch 7
   (4 Wi-Fi with UCI section keys, 3 services), device_tracker 1 (the Wi-Fi
-  client), button 6, binary_sensor 3. Entities created disabled count too;
+  client), button 6, binary_sensor 3, update 1. Entities created disabled count too;
   with ``extended_wifi_sensors`` on the ids are the same and only the port
   and AP sensors switch to enabled.
 * ``EXPECTED_IWINFO_PATH``, 12: the Wi-Fi ids on the iwinfo path (``iwinfo
@@ -34,7 +35,7 @@ except the traffic router sensors, which 1.49.3 did not create here):
 * ``EXPECTED_SELF_HEALING``, 8 (1.53.0, package K1): Self-Healing running
   (its default): 6 fleet sensors and 1 fleet binary sensor
   ``openwrt_router_fleet_*`` plus the router's ``<entry>_self_healing_mode``,
-  appended after the 130 above, which stay the same; with Self-Healing off
+  appended after the 131 above, which stay the same; with Self-Healing off
   the lists are exactly ``EXPECTED``.
 
 Not covered: the Enterprise modules WiFi RF, Diagnose, Security Center and
@@ -190,6 +191,8 @@ EXPECTED: dict[str, list[str]] = {
         "{entry}_wan_connectivity",
         "{entry}_sticky_clients",
     ],
+    # Hint on new OpenWrt releases: added beside the ids above.
+    "update": ["{entry}_openwrt_release"],
 }
 # Wi-Fi ids on the iwinfo path (``iwinfo_flat``): kernel ifnames as keys, plus
 # the radio noise/signal sensors. Same on origin/main.

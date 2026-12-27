@@ -21,7 +21,7 @@ section 3 (``docs/plans/2026-11-30-managed-switch.md``):
   ``in_discards``, ``out_discards``, ``admin_state`` (off).
 
 75 enabled, 146 disabled. The router snapshot (``test_unique_ids_snapshot_v1494``,
-130 ids) is unchanged with this switch entry loaded (last test).
+131 ids) is unchanged with this switch entry loaded (last test).
 
 Not covered: switches whose ifIndexes differ (their ids differ by design),
 ports added later (``test_switch_entities``).
@@ -457,7 +457,7 @@ async def test_switch_without_private_mib_has_no_profile_entities(tmp_path) -> N
 
 
 async def test_router_unique_ids_unchanged_with_a_loaded_switch(tmp_path) -> None:
-    """The 1.49.4 router snapshot (109 ids, modules off) while a real,
+    """The 1.49.4 router snapshot (110 ids, modules off) while a real,
     loaded switch entry (its own platforms set up) is in the entry list."""
     async with switch_hass(tmp_path) as h:
         assert h.entry.state is ConfigEntryState.LOADED
@@ -483,6 +483,6 @@ async def test_router_unique_ids_unchanged_with_a_loaded_switch(tmp_path) -> Non
             )
             found[platform.value] = [_uid(e) for e in added]
         assert found == ROUTER_EXPECTED
-        assert sum(len(v) for v in found.values()) == 109
+        assert sum(len(v) for v in found.values()) == 110
         # and the switch's own ids are untouched by the router setup
         assert _found(h) == _union()

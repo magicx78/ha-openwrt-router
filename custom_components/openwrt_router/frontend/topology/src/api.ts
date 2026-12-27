@@ -45,6 +45,7 @@ import type {
   SwitchProvenance,
   UnknownDirectionLink,
 } from './types';
+import type { InternetReport, LoadInternetLog } from './internetlog/ilTypes';
 import { clientDisplayName, clientVendor } from './utils/clientName';
 import { parseRouterTraffic, parseUplinkTraffic, type UplinkTraffic } from './enterprise/traffic/trafficTopology';
 import { adaptSwitchNodes, switchEdgeInfo, uplinkRank } from './switch/switchModel';
@@ -1034,6 +1035,8 @@ function adaptIntelligenceMeta(raw: unknown): TopologyData['intelligence'] {
 export interface HassLike {
   callApi<T>(method: 'GET' | 'POST', path: string, parameters?: Record<string, unknown>): Promise<T>;
   user?: { is_admin?: boolean };
+  /** Language of the user's Home Assistant profile, e.g. "de" or "en-GB". */
+  language?: string;
   // The real HA Auth object (home-assistant-js-websocket) exposes the token
   // under auth.data.access_token — there is no auth.accessToken property.
   auth?: {
@@ -1058,11 +1061,14 @@ async function refreshToken(hass: HassLike): Promise<boolean> {
 /** Snapshot request failed with an HTTP status (401, 403, 410, 500, …). */
 export class TopologyFetchError extends Error {
   readonly status: number | null;
+  /** Error code of the backend, where the route sends one. */
+  readonly code?: string;
 
-  constructor(message: string, status: number | null) {
+  constructor(message: string, status: number | null, code?: string) {
     super(message);
     this.name = 'TopologyFetchError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -1078,6 +1084,12 @@ function errorDetail(body: unknown): string | undefined {
   if (typeof b.meta?.error === 'string') return b.meta.error;
   if (typeof b.message === 'string') return b.message;
   return undefined;
+}
+
+/** The `code` of a JSON error body. */
+function errorCode(body: unknown): string | undefined {
+  const code = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
+  return typeof code === 'string' ? code : undefined;
 }
 
 /**
@@ -1097,7 +1109,7 @@ function toFetchError(err: unknown): unknown {
       : null;
     if (status !== null) {
       const detail = errorDetail(e.body) ?? (typeof e.error === 'string' ? e.error : undefined);
-      return new TopologyFetchError(detail ? `HTTP ${status}: ${detail}` : `HTTP ${status}`, status);
+      return new TopologyFetchError(detail ? `HTTP ${status}: ${detail}` : `HTTP ${status}`, status, errorCode(e.body));
     }
   }
   return err;
@@ -1174,7 +1186,7 @@ function queryString(query?: IntelQuery): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-async function intelOnce<T>(
+async function requestOnce<T>(
   hass: HassLike,
   method: 'GET' | 'POST',
   path: string,
@@ -1184,7 +1196,7 @@ async function intelOnce<T>(
   const token = forceCallApi ? undefined : hassAccessToken(hass);
   try {
     if (token) {
-      const response = await window.fetch(`/api/openwrt_topology/intelligence/${path}`, {
+      const response = await window.fetch(`/api/${path}`, {
         method,
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1194,8 +1206,10 @@ async function intelOnce<T>(
       });
       if (!response.ok) {
         let detail: string | undefined;
+        let code: string | undefined;
         try {
           const parsed = await response.json();
+          code = errorCode(parsed);
           const errors = (parsed as { errors?: unknown }).errors;
           detail = Array.isArray(errors) && errors.length
             ? errors.map(String).join('; ')
@@ -1206,13 +1220,14 @@ async function intelOnce<T>(
         throw new TopologyFetchError(
           detail ? `HTTP ${response.status}: ${detail}` : `HTTP ${response.status}`,
           response.status,
+          code,
         );
       }
       return (await response.json()) as T;
     }
     return await hass.callApi<T>(
       method,
-      `openwrt_topology/intelligence/${path}`,
+      path,
       body as Record<string, unknown> | undefined,
     );
   } catch (err) {
@@ -1220,8 +1235,8 @@ async function intelOnce<T>(
   }
 }
 
-/** One request to the intelligence API; a 401 is retried once with a refreshed token. */
-async function intelRequest<T>(
+/** One JSON request to `/api/<path>`; a 401 is retried once with a refreshed token. */
+export async function apiRequest<T>(
   getHass: () => HassLike | null,
   method: 'GET' | 'POST',
   path: string,
@@ -1231,13 +1246,20 @@ async function intelRequest<T>(
   if (!hass) throw new TopologyFetchError('Home Assistant not connected', null);
   if (hass.auth?.expired) await refreshToken(hass);
   try {
-    return await intelOnce<T>(hass, method, path, body, false);
+    return await requestOnce<T>(hass, method, path, body, false);
   } catch (err) {
     if (!(err instanceof TopologyFetchError) || err.status !== 401) throw err;
   }
   const refreshed = await refreshToken(hass);
-  return intelOnce<T>(hass, method, path, body, !refreshed);
+  return requestOnce<T>(hass, method, path, body, !refreshed);
 }
+
+/** One request below /api/openwrt_topology/. */
+export const panelRequest = <T,>(getHass: () => HassLike | null, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
+  apiRequest<T>(getHass, method, `openwrt_topology/${path}`, body);
+
+const intelRequest = <T,>(getHass: () => HassLike | null, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
+  panelRequest<T>(getHass, method, `intelligence/${path}`, body);
 
 /** Client of /api/openwrt_topology/intelligence/* (reads engine memory only). */
 export interface IntelApi {
@@ -1283,5 +1305,14 @@ export function createIntelApi(getHass: () => HassLike | null): IntelApi {
     clientAps: (window) => intelRequest(getHass, 'GET', `clients/aps${queryString({ window })}`),
     clientSettings: () => intelRequest(getHass, 'GET', 'clients/settings'),
     saveClientSettings: (patch) => intelRequest(getHass, 'POST', 'clients/settings', patch),
+  };
+}
+
+/** Client of /api/openwrt_topology/internet_log; `getHass` is read on every call. */
+export function createInternetLogApi(getHass: () => HassLike | null): LoadInternetLog {
+  return async days => {
+    const hass = getHass();
+    if (!hass) throw new TopologyFetchError('Home Assistant not connected', null);
+    return hass.callApi<InternetReport>('GET', `openwrt_topology/internet_log?days=${days}`);
   };
 }
