@@ -9,7 +9,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Warnung bei hoher CPU- oder RAM-Last auch für Access Points,** bisher nur für das Gateway.
 - **Meldung bei ungewöhnlich viel Internet-Nutzung:** Ereignis `openwrt_router_unusual_usage_event` und
   fertige Automation „Internet mehr genutzt als sonst“. Ohne Automation kommt keine Meldung.
+- **Internet-Protokoll mit Antwortzeit** und Anteil der Prüfungen ohne Antwort, in „Experte“ auch je Tag. Ohne
+  zusätzliche Abfrage.
 - **Clients nach VLAN filtern** (Ansicht „Clients“, ab zwei VLANs).
+- **Fachbegriffe in den Dashboard-Karten:** Ein Tipp auf „MAC-Adresse“, „VLAN“ oder „WAN-IP“ zeigt eine
+  kurze Erklärung.
 - **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
   Assistant löst den Namen alle 10 Minuten auf.
 - **Karte „Sicherheit“ in „Einfach“:** sagt in Alltagssprache, ob etwas aufgefallen ist und was zu tun ist.
@@ -22,7 +26,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Geräteadresse an zwei Routern. Es wird weiterhin nur beobachtet, nichts gesperrt.
 - **Schild in der Topologie** an Routern und Geräten mit offenen Sicherheitshinweisen.
 - **Adresse des Syslog-Empfängers einstellbar.**
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-security-2`, `_CARDS_VERSION` `20261227-cards8`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-security-3`, `_CARDS_VERSION` `20261227-cards10`.
 
 ### Changed
 
@@ -32,6 +36,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „login_failures=9“. Der Hinweis auf blockierte Verwaltungszugriffe zählt nur noch Zugriffe auf einen Router.
 - **Suche in der Topologie** dunkelt Karten ohne Treffer ab. Gleiche Belege einer Störung stehen in einer
   Zeile mit Anzahl.
+- **Topologie:** Eine abgeleitete Verbindung zum Managed Switch hat eine eigene Linie mit „abgeleitet“ und
+  sieht nicht mehr wie eine Vermutung aus.
 - **Vorher/Nachher:** Ein Gerät, das nur den Router gewechselt hat, steht nicht mehr als „weg“ da.
 - **Configuration Manager:** Die Wiederherstellungs-Prüfung startet erst mit dem Knopf „Version prüfen“,
   nicht schon beim Öffnen.
@@ -46,6 +52,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
   nicht mehr hinter der Karte.
 - **Beim Überfahren einer Karte** in der Topologie treten die unbeteiligten Karten jetzt wirklich zurück.
+- **Zeitreise:** Was sich geändert hat, während sie ausgeschaltet war, steht nicht mehr mit dem Zeitpunkt
+  des Einschaltens da.
+- **RAM-Verlauf** zeigt bei fehlendem Messwert eine Lücke statt 0 %.
+- **WiFi Intelligence:** MAC-Adressen mit Leerzeichen werden in Freitext jetzt auch unkenntlich gemacht.
 
 ## [1.63.0] - 2026-12-27
 

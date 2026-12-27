@@ -18,6 +18,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+from homeassistant.util.dt import get_default_time_zone
 
 from .const import CONF_HOST, DOMAIN
 from .internet_log import InternetLog
@@ -47,6 +48,11 @@ def _rate(data: OpenWrtCoordinatorData) -> tuple[float, float]:
         return float(traffic["downstream_bps"]), sampled - traffic["interval_s"]
     except (KeyError, TypeError, ValueError):
         return 0.0, 0.0
+
+
+def _day(at: float) -> str:
+    """The day of Home Assistant's time zone."""
+    return datetime.fromtimestamp(at, get_default_time_zone()).date().isoformat()
 
 
 class InternetLogEngine:
@@ -94,7 +100,8 @@ class InternetLogEngine:
 
     def report(self, since: float, until: float) -> dict[str, Any]:
         """Outages between two moments, see :meth:`InternetLog.report`."""
-        return self.log.report(since, until, dt_util.utcnow().timestamp())
+        report = self.log.report(since, until, dt_util.utcnow().timestamp())
+        return {**report, "response": self.log.response(_day(since), _day(until))}
 
     @callback
     def observe(
@@ -115,6 +122,7 @@ class InternetLogEngine:
             if not data.ping_checked:
                 return  # the first poll does not test the internet
             answered = data.ping_ms is not None
+            self.log.note_response(_day(now), data.ping_ms)
         interval = coordinator.update_interval
         seconds = interval.total_seconds() if interval else DEFAULT_INTERVAL_S
         mono = time.monotonic()

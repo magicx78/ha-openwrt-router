@@ -1265,7 +1265,8 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             # --- CPU history (one point per poll, time-based 1h window) ---
             import time as _time
 
-            mem_pct = data.memory_pressure.get("pressure_pct", 0.0)
+            # None: not read. A 0 would draw a false "RAM empty".
+            mem_pct = data.memory_pressure.get("pressure_pct")
             self._cpu_history.append(
                 {
                     "ts": int(_time.time()),

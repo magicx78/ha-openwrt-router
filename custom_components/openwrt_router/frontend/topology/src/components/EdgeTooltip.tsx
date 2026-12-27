@@ -142,6 +142,7 @@ export function EdgeTooltip({ edgeId, x, y, edges, data }: Props) {
       label: 'Herkunft',
       value: provenance === 'observed' ? 'gemessen (Adresstabelle des Gateways)'
         : provenance === 'configured' ? 'von dir eingetragen'
+        : edge.derived ? 'abgeleitet aus den Adresstabellen von Gateway und Switch'
         : 'vermutet, nicht gemessen',
     });
     for (const c of edge.conflict ?? []) rows.push({ label: '⚠ Widerspruch', value: conflictText(c) });

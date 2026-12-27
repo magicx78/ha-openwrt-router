@@ -9,7 +9,7 @@ import { saveBlob } from '../utils/saveBlob';
 import type { InternetReport, LoadInternetLog } from './ilTypes';
 import {
   CAUSE_TEXT, PERIODS, dateTime, durationText, fileName, notCountedText, otherText, outageLength, outageWhen,
-  percentText, rangeText, reportCsv, reportHtml, startsLater, summaryText,
+  percentText, rangeText, reportCsv, reportHtml, responseRow, responseSummary, startsLater, summaryText,
 } from './ilLogic';
 
 const FIRST = 5;
@@ -36,6 +36,7 @@ export function InternetLogBody({ report, days, expert }: BodyProps) {
         <p className="ilog__note">Aufgezeichnet wird erst seit {dateTime(report.recording_since)}.</p>
       )}
       {notCounted && <p className="ilog__note">{notCounted}</p>}
+      {responseSummary(report.response) && <p className="ilog__note">{responseSummary(report.response)}</p>}
       {expert && (
         <dl className="ilog__facts">
           <div><dt>Verfügbar (gemessene Zeit)</dt><dd>{percentText(report)}</dd></div>
@@ -71,6 +72,21 @@ export function InternetLogBody({ report, days, expert }: BodyProps) {
               </li>
             ))}
           </ul>
+        </details>
+      )}
+      {expert && report.response && report.response.days.length > 0 && (
+        <details className="ilog__others">
+          <summary>Antwortzeit je Tag ({report.response.days.length})</summary>
+          <div className="ilog__scroll">
+            <table className="ilog__table">
+              <thead><tr><th>Tag</th><th>Schnitt</th><th>Spanne</th><th>Ohne Antwort</th></tr></thead>
+              <tbody>
+                {[...report.response.days].reverse().map(responseRow).map(d => (
+                  <tr key={d.day}><td>{d.day}</td><td>{d.avg}</td><td>{d.range}</td><td>{d.missed}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </details>
       )}
       {report.until > report.from && (

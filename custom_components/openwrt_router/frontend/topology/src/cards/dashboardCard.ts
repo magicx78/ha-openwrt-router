@@ -96,17 +96,17 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
   private internet(data: TopologyData): Child {
     const gw = data.gateway;
     const net = internetState(data);
-    const fact = (k: string, v: Child): Child => v && h('div', null, h('dt', null, k), h('dd', null, v));
     return [
       h('p', { class: 'state' }, levelIcon(net.level), h('b', null, net.label)),
       h('p', { class: 'note' }, net.detail),
       h('div', { class: 'rates' },
         h('div', null, h('small', null, 'Download'), h('b', null, `↓ ${formatBitRate(gw.wanTraffic?.downstream_bps)}`)),
         h('div', null, h('small', null, 'Upload'), h('b', null, `↑ ${formatBitRate(gw.wanTraffic?.upstream_bps)}`))),
-      this.expert && h('dl', null,
-        fact('Antwortzeit', gw.pingMs != null && `${num(gw.pingMs, 1)} ms`),
-        fact('WAN-IP', gw.wanIp && h('span', { class: 'mono' }, gw.wanIp)),
-        (gw.ddnsServices ?? []).filter(d => d.enabled).map(d => fact('DynDNS', `${d.domain}${d.status === 'error' ? ' (Fehler)' : ''}`))),
+      this.expert && this.facts('internet', [
+        ['Antwortzeit', gw.pingMs != null && `${num(gw.pingMs, 1)} ms`],
+        ['WAN-IP', gw.wanIp && h('span', { class: 'mono' }, gw.wanIp)],
+        ['DynDNS', (gw.ddnsServices ?? []).filter(d => d.enabled).map(d => `${d.domain}${d.status === 'error' ? ' (Fehler)' : ''}`).join(', ')],
+      ]),
     ];
   }
 

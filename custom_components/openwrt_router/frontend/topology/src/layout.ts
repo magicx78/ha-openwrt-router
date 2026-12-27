@@ -16,6 +16,7 @@ import type {
   EdgeLayout,
   EdgeKind,
 } from './types';
+import { isDerivedUplink } from './switch/switchModel';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -148,6 +149,7 @@ export function computeEdgesFromBounds(
       provenance:  sw.uplink.provenance,
       switchPort:  sw.uplink.switchPort,
       conflict:    sw.uplink.conflict ?? undefined,
+      derived:     isDerivedUplink(sw.uplink) || undefined,
     });
   }
 

@@ -152,3 +152,12 @@ test('the request', async () => {
   assert.deepEqual(calls, [['GET', 'openwrt_topology/internet_log?days=90']]);
   await assert.rejects(M.createInternetLogApi(() => null)(7));
 });
+
+test('response time: a word for everybody, a row per day for experts, nothing invented', () => {
+  const days = [{ day: '2026-12-02', avg_ms: 20, min_ms: 10, max_ms: 30, tests: 1000, missed: 5 }, { day: '2026-12-03', avg_ms: null, min_ms: null, max_ms: null, tests: 2, missed: 2 }];
+  assert.equal(M.responseSummary({ avg_ms: 20, tests: 1002, missed: 7, days }), 'Antwortzeit im Schnitt 20 ms (schnell). Ohne Antwort: 0,7 % der Prüfungen.');
+  assert.equal(M.responseSummary(undefined), null);
+  assert.equal(M.responseSummary({ avg_ms: null, tests: 0, missed: 0, days: [] }), null);
+  assert.equal(M.missedText({ tests: 5000, missed: 1 }), 'unter 0,1 %');
+  assert.deepEqual(M.responseRow(days[1]), { day: '03.12.2026', avg: '—', range: '—', missed: '100 %' });
+});
