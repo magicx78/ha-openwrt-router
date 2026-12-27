@@ -10000,8 +10000,10 @@ async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | N
     """The ``wifi-device`` sections of the wireless config (1.68.0), read only.
 
     One ``uci get``. Each entry: ``section``, ``band`` (``2g``/``5g``/``6g``
-    or ""), ``channel`` (as configured, also ``auto``) and ``disabled``.
-    Nothing else of the config (no SSID, no key) leaves this function.
+    or ""), ``channel`` (as configured, also ``auto``), ``disabled`` and
+    ``link`` ("1": the radio has an interface that is not a plain access
+    point, so it may carry a link between routers). Nothing else of the
+    config (no SSID, no key) leaves this function.
     None when the router does not answer or does not give the config.
     """
     try:
@@ -10010,6 +10012,18 @@ async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | N
         return None
     if not isinstance(values, dict):
         return None
+    # radios that carry a link between routers: a client (uplink of a
+    # repeater), a mesh or a WDS interface, switched on or not
+    linked = {
+        str(data.get("device") or "")
+        for data in values.values()
+        if isinstance(data, dict)
+        and data.get(".type") == "wifi-iface"
+        and (
+            str(data.get("mode") or "ap").lower() != "ap"
+            or _uci_bool(data.get("wds"))
+        )
+    }
     sections: list[dict[str, str]] = []
     for name, data in values.items():
         if not isinstance(data, dict) or data.get(".type") != "wifi-device":
@@ -10024,6 +10038,7 @@ async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | N
                 "band": band,
                 "channel": str(data.get("channel") or ""),
                 "disabled": "1" if _uci_bool(data.get("disabled")) else "0",
+                "link": "1" if str(name) in linked else "0",
             }
         )
     return sections

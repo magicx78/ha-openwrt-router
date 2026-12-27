@@ -78,7 +78,10 @@ FIRMWARE_RELEASED: Final = False
 # The routers whose owner agreed to a supervised first run, as the SHA-256 of
 # their config entry id (random, so it names nobody). Backup is mandatory.
 FIRMWARE_TRIAL: Final = frozenset(
-    {"fb19340905ff7a2918f4cc77efc196b9eabfae8e36d89f3b0a00a613a40fb860"}
+    {
+        "fb19340905ff7a2918f4cc77efc196b9eabfae8e36d89f3b0a00a613a40fb860",
+        "e691ea90a06d4b9371f557b68ed4a881b69fd9b4b0352259775f5555376bfdc1",
+    }
 )
 
 MODULE: Final = "firmware"

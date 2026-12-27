@@ -140,10 +140,13 @@ async def _restore(
     sleep: Callable[[float], Awaitable[Any]],
     settle_s: float,
 ) -> str | None:
-    """Put the old channel back; None when the radio is on it again."""
+    """Put the old channel back; None when the radio is on it again.
+
+    Always written, also when the radio still shows the old channel: the
+    router may have saved the new one without applying it, and would move
+    to it at its next restart.
+    """
     entry_id, phy = step.radio.key
-    if await writer.read_channel(entry_id, phy) == step.radio.channel:
-        return None
     await writer.set_channel(entry_id, phy, step.radio.channel)
     await sleep(settle_s)
     if await writer.read_channel(entry_id, phy) == step.radio.channel:

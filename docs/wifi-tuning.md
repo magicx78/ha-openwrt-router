@@ -141,7 +141,11 @@ Schritt:
    eingeschaltetes Funkmodul dieses Bands mit genau diesem fest eingestellten Kanal. Bei `auto`, bei
    zwei Treffern oder keinem wird nichts geschrieben.
 5. Kanal setzen (`uci set`, `uci commit`, nur der Wert `channel`), 90 Sekunden warten, Router neu abfragen.
-6. Steht das Funkmodul nicht auf dem neuen Kanal, wird der alte zurückgestellt.
+6. Steht das Funkmodul nicht auf dem neuen Kanal, wird der alte in jedem Fall zurückgeschrieben, auch wenn
+   das Funkmodul noch auf dem alten sendet: Sonst stünde der neue Kanal in der Konfiguration und der Router
+   wechselte beim nächsten Neustart.
+7. Funkmodule mit einer Verbindung zwischen Routern (Client, Mesh, WDS) werden ein zweites Mal
+   ausgeschlossen, unabhängig vom Plan: aus der WLAN-Konfiguration des Routers selbst.
 
 Gesetzt werden nur die Kanäle 1, 6, 11, 36, 40, 44 und 48: überall erlaubt, nie ein Radarkanal.
 Beim Wechsel verlieren die Geräte an diesem Funkmodul für einige Sekunden das WLAN.

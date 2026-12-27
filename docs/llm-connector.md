@@ -111,6 +111,8 @@ Dort gibt es alle lesenden Werkzeuge und die folgenden. **`/api/mcp/openwrt_rout
 - **Bestätigung:** Der erste Aufruf ändert nichts und nennt nur die Folge (`needs_confirmation`), zum Beispiel wie
   viele Geräte die Verbindung verlieren. Erst mit `confirm="yes"` läuft die Aktion. Das bremst eine voreilige KI,
   beweist aber nicht, dass du zugestimmt hast. Lass dir Aktionen deshalb im KI-Programm einzeln vorlegen.
+- **Geräte je WLAN-Netz (`clients`):** `null` heißt unbekannt, nicht „niemand“, zum Beispiel wenn ein Router denselben
+  WLAN-Namen zweimal auf demselben Band sendet.
 - **Derselbe Weg wie von Hand:** Die Aktionen drücken die Knöpfe und Schalter der Integration als angemeldeter
   Benutzer. Der Schutz für Mesh und Uplink, Sperren und Mindestabstände gelten also weiter.
 - **Nicht möglich, auch nicht mit Bestätigung:** Sicherungen zurückspielen, löschen oder herunterladen,
@@ -153,8 +155,12 @@ Jede Antwort hat denselben Rahmen:
 - `sources`: woher die Daten kommen,
 - `gaps`: was gerade nicht lesbar war, zum Beispiel `router_offline:rtr_…` für einen Router,
   dessen letzter Abruf scheiterte (seine Clients fehlen dann in der Antwort),
-- `truncated`: `true`, wenn Einträge weggelassen wurden (dann hilft ein engerer Filter),
+- `truncated`: `true`, wenn Einträge weggelassen wurden, wegen der Höchstzahl (`limit`) oder der Größe der Antwort (dann
+  hilft ein engerer Filter),
 - `items`: die Einträge.
+
+Die Router werden nacheinander abgefragt. Ein Gerät, das gerade den Router gewechselt hat, kann deshalb kurz an zweien
+stehen.
 
 Eine Antwort ist höchstens **6 KB** groß; wird es mehr, kürzt der Konnektor Einträge und Listen
 und setzt `truncated`. Fehler kommen nur als feste Codes, nie mit Text aus dem Netz:

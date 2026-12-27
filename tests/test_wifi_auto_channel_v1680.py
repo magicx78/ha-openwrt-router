@@ -54,7 +54,18 @@ class _Api:
         self.calls.append((obj, method, params))
         if method in self.fail:
             raise OpenWrtResponseError("refused")
+        if method == "set":
+            self.staged = (params["section"], params["values"]["channel"])
+        if method == "commit" and self.staged and self.staged[0] in self.wireless:
+            section, channel = self.staged
+            self.wireless[section] = {**self.wireless[section], "channel": channel}
+            self.on_commit(section, int(channel))
         return {}
+
+    staged: tuple[str, str] | None = None
+
+    def on_commit(self, section: str, channel: int) -> None:
+        """The radio follows its config (a router model overrides this)."""
 
     async def get_uci_wireless(self) -> dict[str, Any]:
         self.calls.append(("uci", "get", {"config": "wireless"}))
@@ -139,14 +150,43 @@ WIRELESS = {
 }
 
 
+def _sec(section, band, channel, *, disabled="0", link="0") -> dict[str, str]:
+    return {
+        "section": section,
+        "band": band,
+        "channel": channel,
+        "disabled": disabled,
+        "link": link,
+    }
+
+
+@pytest.mark.parametrize(
+    "iface",
+    [
+        {"mode": "sta"},  # a repeater's link upstream
+        {"mode": "mesh"},
+        {"mode": "ap", "wds": "1"},
+        {"mode": "sta", "disabled": "1"},  # switched off still counts
+    ],
+)
+async def test_a_radio_with_a_link_between_routers_is_marked(iface):
+    wireless = {
+        **WIRELESS,
+        "link0": {".type": "wifi-iface", "device": "radio0", **iface},
+    }
+    sections = await async_read_radio_sections(_Api(wireless))
+    assert sections[0] == _sec("radio0", "2g", "1", link="1")
+    assert sections[1] == _sec("radio1", "5g", "36")
+
+
 async def test_reading_the_radio_sections_keeps_no_name_and_no_key():
     api = _Api(WIRELESS)
     sections = await async_read_radio_sections(api)
     assert sections == [
-        {"section": "radio0", "band": "2g", "channel": "1", "disabled": "0"},
-        {"section": "radio1", "band": "5g", "channel": "36", "disabled": "0"},
-        {"section": "radio2", "band": "5g", "channel": "auto", "disabled": "0"},
-        {"section": "off", "band": "2g", "channel": "1", "disabled": "1"},
+        _sec("radio0", "2g", "1"),
+        _sec("radio1", "5g", "36"),
+        _sec("radio2", "5g", "auto"),
+        _sec("off", "2g", "1", disabled="1"),
     ]
     assert "made-up" not in repr(sections)
     api.fail.add("get")
@@ -184,14 +224,38 @@ def _iface(phy: str, channel: int, band: str) -> dict[str, Any]:
 
 
 class _Router:
-    """One simulated router behind hass.config_entries."""
+    """One simulated router behind hass.config_entries.
 
-    def __init__(self, wireless: dict[str, Any], ifaces: list[dict[str, Any]]) -> None:
-        self.api = _Api(wireless)
+    ``radio0`` is ``phy0``, ``radio1`` is ``phy1``. A commit moves the radio
+    to the configured channel, unless ``deaf`` (takes the config, keeps the
+    channel) or ``dies`` (does not answer any more after the commit).
+    """
+
+    def __init__(
+        self,
+        wireless: dict[str, Any],
+        ifaces: list[dict[str, Any]],
+        entry_id: str = "e1",
+    ) -> None:
+        self.api = _Api({k: dict(v) for k, v in wireless.items()})
         self.ifaces = ifaces
         self.polls = 0
         self.answers = True
+        self.deaf = False
+        self.dies = False
         router = self
+
+        def on_commit(section: str, channel: int) -> None:
+            if router.dies:
+                router.answers = False
+                router.api.fail.update({"get", "set", "commit"})
+            if router.deaf or router.dies:
+                return
+            for iface in router.ifaces:
+                if iface["phy"] == section.replace("radio", "phy"):
+                    iface["channel"] = channel
+
+        self.api.on_commit = on_commit  # type: ignore[method-assign]
 
         class _Coordinator:
             last_update_success = True
@@ -203,14 +267,14 @@ class _Router:
 
         self.coordinator = _Coordinator()
         self.entry = SimpleNamespace(
-            entry_id="e1",
+            entry_id=entry_id,
             domain="openwrt_router",
-            title="router",
+            title=entry_id,
             runtime_data=SimpleNamespace(api=self.api, coordinator=self.coordinator),
         )
         self.hass = MagicMock()
         self.hass.config_entries.async_get_entry = lambda entry_id: (
-            self.entry if entry_id == "e1" else None
+            self.entry if entry_id == self.entry.entry_id else None
         )
 
 
@@ -291,6 +355,213 @@ async def test_writer_does_not_write_while_self_healing_works_on_the_router():
     with patch(GUARD, _busy_guard):
         assert await writer.set_channel("e1", "phy0", 6) is False
     assert not [c for c in router.api.calls if c[1] in ("set", "commit")]
+
+
+async def test_writer_never_writes_a_radio_that_links_two_routers():
+    """Second check, independent of the plan: the router's own config."""
+    for link in ({"mode": "sta"}, {"mode": "mesh"}, {"mode": "ap", "wds": "1"}):
+        wireless = {
+            **WIRELESS,
+            "l": {".type": "wifi-iface", "device": "radio0", **link},
+        }
+        router = _Router(wireless, [_iface("phy0", 1, "2.4g")])
+        writer = eng.RouterWriter(router.hass)
+        assert await writer.read_channel("e1", "phy0") == 1
+        with patch(GUARD, _open_guard):
+            assert await writer.set_channel("e1", "phy0", 6) is False
+        assert not [c for c in router.api.calls if c[1] in ("set", "commit")]
+
+
+async def test_writer_does_not_read_a_radio_the_poll_marks_as_uplink():
+    router = _Router(WIRELESS, [_iface("phy0", 1, "2.4g")])
+    router.coordinator.data.sta_interfaces = [{"ifname": "phy0-sta0"}]
+    assert await eng.RouterWriter(router.hass).read_channel("e1", "phy0") is None
+
+
+# --- the whole way: engine, run, writer, simulated routers -----------------------------
+
+
+class _Site:
+    """Three simulated routers on channel 1 behind one hass."""
+
+    def __init__(self) -> None:
+        self.routers = {
+            name: _Router(WIRELESS, [_iface("phy0", 1, "2.4g")], entry_id=name)
+            for name in ("a", "b", "c")
+        }
+        self.hass = MagicMock()
+        self.hass.config.language = "de"
+        self.hass.config_entries.async_get_entry = lambda entry_id: (
+            self.routers[entry_id].entry if entry_id in self.routers else None
+        )
+        self.notes: list[str] = []
+        self.auto = eng.AutoChannel(
+            self.hass, store=_Store(), sleep=_no_sleep, clock=lambda: 1_000
+        )
+
+    def steps(self):
+        from custom_components.openwrt_router.fleet import radios_of
+
+        radios = [
+            radio
+            for name, router in self.routers.items()
+            for radio in radios_of(name, name, router.coordinator)
+        ]
+        return tuning_steps(fleet_plan(radios), radios)
+
+    def channel(self, name: str) -> int:
+        return self.routers[name].ifaces[0]["channel"]
+
+    def writes(self, name: str) -> list[str]:
+        return [
+            c[2]["values"]["channel"]
+            for c in self.routers[name].api.calls
+            if c[1] == "set"
+        ]
+
+    async def night(self) -> dict[str, Any]:
+        with (
+            patch.object(eng, "async_track_time_change"),
+            patch(
+                "custom_components.openwrt_router.fleet.wifi_tuning_steps",
+                lambda _hass: self.steps(),
+            ),
+            patch(
+                "custom_components.openwrt_router.fleet.fleet_complete",
+                lambda _hass: all(r.answers for r in self.routers.values()),
+            ),
+            patch(
+                "homeassistant.components.persistent_notification.async_create",
+                lambda _hass, text, _title, _id: self.notes.append(text),
+            ),
+            patch(GUARD, _open_guard),
+        ):
+            if not self.auto.loaded:
+                await self.auto.async_start()
+                self.auto.set_enabled(True)
+            return await self.auto.async_run(eng.TRIGGER_NIGHT)
+
+
+async def test_whole_way_write_check_and_done():
+    site = _Site()
+    record = await site.night()
+    assert record["result"] == "done" and record["applied"] == 1
+    moved = record["journal"][0]["router"]
+    assert site.channel(moved) == record["journal"][0]["to"] != 1
+    assert site.writes(moved) == [str(record["journal"][0]["to"])]
+    # exactly: read section, set, commit; nothing on the other routers
+    assert [c[1] for c in site.routers[moved].api.calls] == ["get", "set", "commit"]
+    for name, router in site.routers.items():
+        if name != moved:
+            assert router.api.calls == []
+    await site.night()
+    assert sorted(site.channel(n) for n in site.routers) == [1, 6, 11]
+    assert (await site.night())["result"] == "nothing_to_do"
+
+
+async def test_whole_way_radio_stays_on_the_old_channel_config_is_put_back():
+    site = _Site()
+    for router in site.routers.values():
+        router.deaf = True
+    record = await site.night()
+    assert record["result"] == "rolled_back"
+    moved = record["journal"][0]["router"]
+    # the radio never left channel 1, but its config said the new channel:
+    # the old one is written back, or the next restart would move the radio
+    assert site.channel(moved) == 1
+    assert site.writes(moved) == [str(record["journal"][0]["to"]), "1"]
+    assert site.routers[moved].api.wireless["radio0"]["channel"] == "1"
+    assert site.auto.paused == "rolled_back"
+    assert "pausiert" in site.notes[-1]
+
+
+async def test_whole_way_radio_on_a_third_channel_gets_the_old_one_back():
+    site = _Site()
+    for router in site.routers.values():
+        first = router.api.on_commit
+
+        def odd(section, channel, router=router, first=first):
+            first(section, channel)
+            if len([c for c in router.api.calls if c[1] == "commit"]) == 1:
+                router.ifaces[0]["channel"] = 3  # the driver chose something else
+
+        router.api.on_commit = odd
+    record = await site.night()
+    assert record["result"] == "rolled_back"
+    moved = record["journal"][0]["router"]
+    assert site.writes(moved) == [str(record["journal"][0]["to"]), "1"]
+    assert site.channel(moved) == 1
+    assert site.routers[moved].api.wireless["radio0"]["channel"] == "1"
+    assert site.auto.paused == "rolled_back"
+
+
+async def test_whole_way_router_silent_after_the_write_asks_for_a_person():
+    site = _Site()
+    for router in site.routers.values():
+        router.dies = True
+    record = await site.night()
+    assert record["result"] == "rollback_failed"
+    moved = record["journal"][0]["router"]
+    # the way back was tried on the same section, the router did not take it
+    sets = [c for c in site.routers[moved].api.calls if c[1] == "set"]
+    assert [c[2]["section"] for c in sets] == ["radio0", "radio0"]
+    assert sets[-1][2]["values"] == {"channel": "1"}
+    assert site.auto.paused == "rollback_failed"
+    assert "Bitte nachsehen" in site.notes[-1] and "pausiert" in site.notes[-1]
+    # and no further night touches any router
+    calls = {n: len(r.api.calls) for n, r in site.routers.items()}
+    assert (await site.night())["result"] == eng.RESULT_PAUSED
+    assert calls == {n: len(r.api.calls) for n, r in site.routers.items()}
+
+
+async def test_whole_way_a_router_that_is_down_before_the_night_stops_everything():
+    site = _Site()
+    site.routers["c"].answers = False
+    site.routers["c"].coordinator.last_update_success = False
+    assert (await site.night())["result"] == eng.RESULT_INCOMPLETE
+    assert all(r.api.calls == [] for r in site.routers.values())
+
+
+# --- never a mesh or uplink radio, never a radar channel ---------------------------------
+
+
+def test_no_automatic_step_ever_targets_a_link_radio_or_a_radar_channel():
+    """500 random installations: what the plan hands to the automatic."""
+    import random
+
+    from wifi_tune_sim import radio
+
+    rng = random.Random(1680)
+    seen = 0
+    for _ in range(500):
+        radios, mesh = [], set()
+        for n in range(rng.randint(2, 8)):
+            name = f"r{n}"
+            radios.append(radio(name, "phy0", "2.4g", rng.choice([1, 3, 6, 9, 11, 13])))
+            if rng.random() < 0.8:
+                channel = rng.choice([36, 40, 44, 48, 52, 60, 100, 116, 149])
+                width = rng.choice([20, 40, 80, 160]) if channel < 149 else 80
+                radios.append(
+                    radio(name, "phy1", "5g", channel, width, rng.random() < 0.2)
+                )
+        twos = [r for r in radios if r.band == "2.4g"]
+        if len(twos) >= 2 and rng.random() < 0.5:
+            a, b = rng.sample(twos, 2)
+            mesh.add(frozenset({a.key, b.key}))
+        pairs = frozenset(mesh)
+        protected = {k for pair in pairs for k in pair}
+        steps = tuning_steps(
+            fleet_plan(radios, mesh_pairs=pairs), radios, mesh_pairs=pairs
+        )
+        for step in steps:
+            if step.cls != CLASS_AUTO:
+                continue
+            seen += 1
+            assert step.radio.key not in protected
+            assert step.radio.backhaul is False
+            assert not is_dfs(step.target.subchannels())
+            assert step.target.channel in TUNE_CHANNELS
+    assert seen > 100
 
 
 # --- switch, night, pause ---------------------------------------------------------------

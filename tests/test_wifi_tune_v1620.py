@@ -342,7 +342,8 @@ async def test_refused_change_ends_the_run_on_the_old_channel():
     result = await async_run(steps, sim, released=_yes, max_steps=5, sleep=_no_sleep)
     assert (result.result, result.applied) == ("write_refused", 0)
     assert sim.radios[first.radio.key].channel == first.radio.channel
-    assert len(sim.writes) == 1
+    # the answer may have been lost: the old channel is written in any case
+    assert [w[3] for w in sim.writes] == [first.target.channel, first.radio.channel]
 
 
 async def test_radio_that_does_not_arrive_is_put_back():
@@ -353,7 +354,8 @@ async def test_radio_that_does_not_arrive_is_put_back():
     result = await async_run(steps, sim, released=_yes, max_steps=5, sleep=_no_sleep)
     assert (result.result, result.applied) == ("rolled_back", 0)
     assert result.journal[-1]["outcome"] == "rolled_back"
-    assert len(sim.writes) == 1, "already on the old channel: no second write"
+    # the router may have saved the new channel without applying it
+    assert [w[3] for w in sim.writes] == [first.target.channel, first.radio.channel]
 
 
 async def test_wrong_channel_after_the_change_is_rolled_back():

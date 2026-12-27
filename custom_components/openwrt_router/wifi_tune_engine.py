@@ -96,7 +96,9 @@ class RouterWriter:
 
     Reads are a fresh poll of the router (what the radio really sends on).
     A write finds the radio's config section by band and configured channel;
-    more or less than one match means no write. The section is remembered,
+    more or less than one match means no write, and so does a radio that
+    carries a client, mesh or WDS interface (checked again here, from the
+    router's own config, whatever the plan said). The section is remembered,
     so putting the old channel back reaches the same radio.
     """
 
@@ -123,7 +125,8 @@ class RouterWriter:
         found = [
             r for r in radios_of(entry_id, entry.title, coordinator) if r.phy == phy
         ]
-        if len(found) != 1:
+        if len(found) != 1 or found[0].backhaul:
+            # unknown, not unique, or the radio is a link to another router
             return None
         self._seen[(entry_id, phy)] = found[0].channel
         return found[0].channel
@@ -142,12 +145,20 @@ class RouterWriter:
         if (current <= 14) != (channel <= 14):
             return ""
         matches = [
-            s["section"]
+            s
             for s in sections
             if s["band"] == band
             and s["disabled"] == "0"
             and s["channel"] == str(current)
         ]
+        if len(matches) == 1 and matches[0]["link"] != "0":
+            # second check, from the router's own config: this radio carries
+            # a client, mesh or WDS interface and is never changed
+            _LOGGER.warning(
+                "Automatic channel choice: the radio carries a link between "
+                "routers, nothing written"
+            )
+            return ""
         if len(matches) != 1:
             _LOGGER.warning(
                 "Automatic channel choice: %d config sections fit the radio, "
@@ -155,8 +166,8 @@ class RouterWriter:
                 len(matches),
             )
             return ""
-        self._sections[key] = matches[0]
-        return matches[0]
+        self._sections[key] = matches[0]["section"]
+        return matches[0]["section"]
 
     async def set_channel(self, entry_id: str, phy: str, channel: int) -> bool:
         """Write the channel under the repair lock; False: nothing certain."""
