@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.59.14
+Stand: 2026-12-27 · Version: v1.59.15
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -26,7 +26,7 @@ Stand: 2026-12-27 · Version: v1.59.14
 
 ### Offen aus der Panel-Durchsicht 2026-12-27
 
-- [x] **Tabs am echten Panel (1.59.14) angesehen,** Funde behoben (CHANGELOG „Unreleased“).
+- [x] **Tabs am echten Panel (1.59.14) angesehen,** Funde behoben (1.59.15).
   Kanalplan im Panel bestätigt: 11 Konflikte, 2 vermeidbar, 9 unvermeidbar; „ungeprüft“ einmal je
   Vorschlag; WiFi-Status „Aus“. „Bereit“ ist nicht zu sehen, solange die Funkanalyse aus ist.
 - [ ] **Nach dem Update am echten Panel prüfen:** Namen im Tab „Geräte“, Filter und Lease-Zeit der
