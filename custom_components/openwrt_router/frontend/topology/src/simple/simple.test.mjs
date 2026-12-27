@@ -124,6 +124,13 @@ test('a Wi-Fi client without a reading keeps no invented reception through the a
   });
   assert.equal(data.clients.length, 1);
   assert.equal(data.clients[0].signalKnown, false);
+  // 0 dBm is what drivers send without a reading (seen at a real repeater)
+  const node = signal => ({ id: 'c1', type: 'client', label: 'c1', attributes: { mac: 'de:ad:be:ef:00:01', signal } });
+  const [zero, weak] = [0, -60].map(signal => M.adaptSnapshot({
+    generated_at: '2026-12-27T10:00:00Z', edges: [], interfaces: [], meta: {}, clients: [],
+    nodes: [{ id: 'gw', label: 'gw', type: 'router', role: 'gateway', attributes: {} }, node(signal)],
+  }).clients[0]);
+  assert.deepEqual([zero.signalKnown, zero.isWifiClient, weak.signalKnown, weak.signal], [false, true, true, -60]);
   assert.equal(M.receptionOf(data.clients[0]), null);
   // first poll after a start: no ping yet is unknown, not a problem
   assert.equal(M.collectProblems(data).total, 0);

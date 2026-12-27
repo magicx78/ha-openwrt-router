@@ -1,7 +1,7 @@
-"""topology_card.py — makes the two dashboard cards available in Home Assistant.
+"""topology_card.py — makes the dashboard cards available in Home Assistant.
 
-``frontend/dist/router-cards.js`` registers ``custom:openwrt-router-mini-card``
-and ``custom:openwrt-router-card``.  The file is announced as an extra module of
+``frontend/dist/router-cards.js`` registers ``custom:openwrt-router-mini-card``,
+``custom:openwrt-router-card`` and ``custom:openwrt-topology-card``.  The file is announced as an extra module of
 the frontend, so nobody has to add an entry under Dashboards → Resources (that
 list also cannot be written in YAML mode).
 
@@ -27,7 +27,7 @@ from .topology_panel import (
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the card bundle — bump on every rebuild of the cards.
-_CARDS_VERSION = "20261227-cards2"
+_CARDS_VERSION = "20261227-cards5"
 _CARDS_URL = f"{_STATIC_URL}/dist/router-cards.js?v={_CARDS_VERSION}"
 _CARDS_REGISTERED_KEY = f"{DOMAIN}_cards_registered"
 

@@ -23,6 +23,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import OpenWrtConfigEntry
 from .const import (
     CLIENT_KEY_RANDOM_MAC,
+    CLIENT_KEY_VENDOR,
     CONNECTION_TYPE_WIRED,
     CONNECTION_TYPE_WIRELESS,
     DOMAIN,
@@ -36,6 +37,7 @@ from .device_tracker import (
     _registry_name,
 )
 from .mac_utils import is_locally_administered
+from .oui import lookup_vendor
 from .topology_mesh import _build_known_router_index, _device_for_mac
 from .wired_presence import (
     WiredSighting,
@@ -116,7 +118,9 @@ def wired_choices(hass: HomeAssistant, entry_id: str) -> list[dict[str, str]]:
             or (device.name_by_user or device.name if device else None)
             or hostname
         )
-        label = " · ".join(part for part in (name, ip, mac) if part)
+        label = " · ".join(
+            part for part in (name or lookup_vendor(mac), ip, mac) if part
+        )
         choices.append((name is None, label.casefold(), mac, label))
     return [{"value": mac, "label": label} for _n, _l, mac, label in sorted(choices)]
 
@@ -307,6 +311,7 @@ class OpenWrtWiredTrackerEntity(OpenWrtClientTrackerEntity):
             "mac": self._mac,
             "connected": present,
             CLIENT_KEY_RANDOM_MAC: is_locally_administered(self._mac),
+            CLIENT_KEY_VENDOR: lookup_vendor(self._mac),
         }
         if not present:
             return attrs

@@ -27,7 +27,8 @@ Auswahl, wird sein Tracker samt eigenem Namen gelöscht.
   die Tabelle wahrscheinlich nicht lesbar, und „abwesend“ wäre geraten.
 
 Attribute: `connection_type` (`wired` oder `wireless`), `connected_router`, `port`, `ip_address`,
-`random_mac`. Sehen mehrere Router das Gerät, zählt die Buchse mit den wenigsten Geräten dahinter.
+`random_mac`, `vendor` (Hersteller, falls
+bekannt). Sehen mehrere Router das Gerät, zählt die Buchse mit den wenigsten Geräten dahinter.
 
 ## Grenzen
 

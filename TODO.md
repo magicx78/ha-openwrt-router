@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.61.0
+Stand: 2026-12-27 · Version: v1.62.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -10,44 +10,100 @@ Stand: 2026-12-27 · Version: v1.61.0
 
 ## Backlog
 
+### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
+
+- [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
+  Gründen, Reihenfolge und Rückweg (`tests/test_wifi_tune_v1620.py`, im Browser mit Beispieldaten
+  geprüft).
+- [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet; gesperrt, ohne
+  Anbindung an echte Router.
+- [ ] **Nach dem Update am echten Panel prüfen:** Karte und Tab mit den echten sieben Routern, gleiche
+  Zahl wie im Kanalplan.
+- [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
+  (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
+  Der Administrator startet sie selbst im Panel.
+- [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
+- [ ] **Router zurückstellen** (zum Beispiel während eines Tests): Die Logik kennt den Grund
+  „Router zurückgestellt“, es fehlt die Bedienung.
+- [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
+  Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
+  Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`.
+- [x] **Kanalbreite, Sendeleistung, Roaming:** Hinweise für eine Fachperson und gemessene
+  Überschneidungen (`tests/test_wifi_balance_v1620.py`, im Browser mit Beispieldaten geprüft).
+- [ ] **802.11r/k/v der Router lesen** und flottenweit vergleichen (heute nur usteer). Braucht eine
+  neue lesende Abfrage in `api.py`.
+- [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
+- [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet.
+
 ### Offen aus den Dashboard-Karten (1.60.0)
 
-- [ ] **Nach dem Update an der echten Instanz prüfen:** beide Karten im Karten-Auswahlfenster, Suche nach
-  Name und MAC, gleiche Problemzahl wie im Panel, Anzeige am Handy und in der App.
-- [ ] **Alte Karte ablösen:** Auf dem Dashboard „alt“ liegt noch die von Hand installierte
-  `custom:openwrt-topology-card`; `lovelace/network-topology-card.html` ist ihr Vorläufer im Repo.
-  Beides erst nach Rückfrage entfernen.
+- [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
+  melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
+  wie im Panel.
+- [ ] **Karten am Handy und in der App ansehen.**
+- [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
+  Einstellungen der von Hand installierten Karte.
+- [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
+  installierten Karte entfernen, dazu ihren Vorläufer `lovelace/network-topology-card.html` im Repo.
+  Beides erst nach Rückfrage.
 - [ ] **Verlauf der Internet-Datenrate** in der großen Karte (heute nur der aktuelle Wert).
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch).
 
 ### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
 
 - [x] **Umschalter und einfache Ansicht** im Panel gebaut.
-- [ ] **Nach dem Update am echten Panel prüfen:** Start als Administrator mit „Experte“, als normaler
-  Benutzer mit „Einfach“; gleiche Problemzahl in beiden; einfache Ansicht in der Companion-App.
+- [x] **Am echten Panel geprüft (1.60.0 und 1.61.0, 2026-12-27):** Administrator startet mit „Experte“,
+  gleiche Problem-, Router- und Gerätezahl in beiden Ansichten, MAC-Suche in anderer Schreibweise. Mit
+  1.61.0 alle Tabs geöffnet: keine Fehler der Integration in der Browser-Konsole. „Traffic Analytics“,
+  „Zeitreise“ und die WLAN-Funkanalyse sind dort ausgeschaltet, also nur der Hinweis geprüft. Gefunden
+  und behoben: „0 dBm“ mit vollem Balken bei Geräten ohne Messwert, fehlendes Symbol im „Vergleich“.
+- [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
 - [x] **Fachbegriffe erklären** beim Antippen, in beiden Ansichten (docs/panel-glossary.md).
-- [ ] **Fachbegriffe nach dem Update am echten Panel prüfen:** Antippen in der Companion-App,
-  Enterprise-Tabs mit echten Daten.
+- [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
+  öffnet und schließt, alle Begriffe stehen in den Panel-Einstellungen.
 - [ ] **Fachbegriffe in den Dashboard-Karten** (`src/glossary/terms.ts` ist dafür vorbereitet).
 - [x] **Gäste-WLAN mit QR-Code** in „Einfach“ (docs/guest-wifi.md), mit simulierten Routern geprüft.
-- [ ] **Gäste-WLAN nach dem Update prüfen:** freigeben, QR-Code mit iPhone und Android scannen, als
+- [ ] **Gäste-WLAN nach dem Update prüfen** (die Karte erkennt das Gäste-WLAN, Stand 1.61.0): freigeben, QR-Code mit iPhone und Android scannen, als
   normaler Benutzer ansehen; das Haupt-WLAN muss abgelehnt werden.
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
   eigenem Plan und Freigabe.
 - [x] **Wochenbericht** (docs/weekly-report.md): Probleme, neue WLAN-Geräte, Datenmenge, Lücken;
   Benachrichtigung zum Einschalten. Mit Tests und Beispieldaten im Browser geprüft.
-- [ ] **Wochenbericht nach dem Update prüfen:** laufende Woche füllt sich, ein Neustart von Home
-  Assistant erscheint als Lücke, am Montag danach steht der fertige Bericht da; Benachrichtigung
-  einmal einschalten.
+- [x] **Wochenbericht an der echten Instanz geprüft (1.61.0, 2026-12-27):** laufende Woche füllt sich,
+  Datenmenge gleich dem WAN-Zähler des Gateways. Dabei gefunden und behoben: falsche Begründung für
+  Tage vor dem Beginn der Aufzeichnung, Dauer bei Neustarts.
+- [ ] **Wochenbericht am Montag prüfen:** der fertige Bericht steht da; Benachrichtigung einmal
+  einschalten.
 - [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
   kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 
+### Internet-Nutzung (2026-12-27, docs/internet-usage.md)
+
+- [x] **Einschätzung „üblich oder mehr als sonst“** mit Rat und Geräten, in „Einfach“ und „Experte“. Mit
+  Tests und Beispieldaten im Browser geprüft, auch bei 360 px Breite.
+- [x] **Mengen je Client** in Traffic Analytics kommen jetzt aus dem Verlauf (vorher immer „nicht
+  verfügbar“).
+- [ ] **Nach dem Update am echten Panel prüfen:** Tagesmenge und Rate plausibel, nach dem Einschalten
+  erscheinen Geräte mit richtigen Namen, nach fünf ganzen Tagen steht dort „üblich“ statt „wird gelernt“.
+- [ ] **Schwellen nach einigen Wochen prüfen** (1,5-fach, 5 GB / 2 GB) und bei Fehlalarmen anpassen.
+- [ ] **Idee: Benachrichtigung oder Ereignis** bei „mehr als sonst“, ab Werk aus.
+- [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy.
+
+### Hersteller bei Geräten ohne Namen (2026-12-27)
+
+- [x] **Vollständige IEEE-Liste,** lokal nachgeschlagen, in Panel, Karten, Wochenbericht und Ereignis;
+  private Adressen sind gekennzeichnet.
+- [ ] **Nach dem Update am echten Panel prüfen:** Geräte ohne Namen in „Einfach“ und „Experte“, an
+  Router-Ports und am Switch.
+- [ ] **Liste ab und zu erneuern** (`scripts/build_oui_table.py`, Stand Juni 2026).
+
 ### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
 
 - [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
-- [ ] **Nach dem Update an der echten Instanz prüfen:** Zustand und `reason` jedes Routers, genau ein
-  Hinweis je neuer Version, Abfrage nur einmal am Tag.
+- [x] **An der echten Instanz geprüft (1.61.0, 2026-12-27):** sechs Router mit neuerer Version, ein
+  Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
+- [ ] **Abfrage nur einmal am Tag** an der echten Instanz beobachten (`checked_at` nach einem Tag).
 - [ ] **Geräte mit abweichendem Namen in der offiziellen Liste** (z. B. Raspberry Pi: `rpi-4`) stehen auf
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
 - [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
@@ -61,8 +117,10 @@ Stand: 2026-12-27 · Version: v1.61.0
 ### Internet-Protokoll (2026-12-27, docs/internet-log.md)
 
 - [x] **Aufzeichnung, Ansicht und Dateien (HTML, CSV)** gebaut, ohne zusätzliche Router-Abfrage.
-- [ ] **Nach dem Update an der echten Anlage prüfen:** Karte zeigt nach ein paar Minuten eine
-  Messung; ein HA-Neustart erscheint als „nicht gemessen“; Datei-Download auch in der Companion-App.
+- [x] **An der echten Anlage geprüft (1.61.0, 2026-12-27):** beide Ansichten zeigen nach wenigen Minuten
+  eine Messung.
+- [ ] **Nach dem nächsten HA-Neustart prüfen:** er erscheint als „nicht gemessen“; Datei-Download, auch in
+  der Companion-App.
 - [ ] **Beim nächsten echten Ausfall oder Router-Neustart** Grund und Dauer gegenprüfen.
 - [ ] **Antwortzeit und Verlust über 30 Tage** ergänzen, auf Wunsch mit Speedtest.net-Werten.
 
@@ -173,13 +231,33 @@ Stand: 2026-12-27 · Version: v1.61.0
 - [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.
 
+### Offen aus der Self-Healing-Automatik (docs/self-healing.md, Abschnitt 19)
+
+- [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
+  simulierten Routern und im Browser geprüft, beide Riegel zu.
+- [ ] **Nach dem Update am echten Panel ansehen:** Karte „Selbstheilung“ in „Einfach“, Abschnitt
+  „Automatik“ in „Experte“, beide neuen Stufen gesperrt, alle Router auf „Nur zuschauen“.
+- [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
+- [ ] **Beaufsichtigte Abnahme der Automatik** an einem Access Point, erst nach der Entscheidung über
+  den ersten Riegel (B3.4, unten) und den Gegenproben. Danach `AUTO_HEAL_RELEASED` in einem eigenen
+  Pull-Request; vor der ersten automatischen Änderung den Nutzer fragen.
+- [ ] **Ein durchgehender Test** vom echten Router-Modell bis zum automatischen Neustart; bisher zwei
+  getrennte Aufbauten.
+
 ### Offen aus der Self-Healing-Abnahme vom 2026-12-22 (ap5)
 
 Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
 
-- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei nicht
-  belegten Gegenproben (Long-Lived-Token, Nicht-Admin, Wartungssperre im Modus „Freigabe“) mit
-  einem neuen Abnahme-Build nachgeholt werden.
+- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei folgenden
+  Gegenproben nachgeholt werden. Alle drei brauchen einen neuen Abnahme-Build mit offenem Riegel:
+  Bei geschlossenem Riegel lehnt die Route jeden Aufruf aus demselben Grund ab, das beweist nichts.
+- [ ] **Gegenprobe Long-Lived-Token (B1.6):** nicht durchgeführt, in den Unterlagen steht kein
+  Ergebnis. Ein Token ist laut Nutzer (2026-12-27) schon angelegt, das entfällt als Vorarbeit. Er
+  muss zu einem Administrator gehören, sonst greift schon die Rechteprüfung. Es fehlt der eine
+  Aufruf, erwartet 403 `token_type_not_allowed`. Den Token gibt der Nutzer selbst ein.
+- [ ] **Gegenprobe Nicht-Admin (B1.7):** nicht durchgeführt. Erwartet: keine Bedienelemente, 403.
+- [ ] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** Wartung an und aus ist belegt, die
+  Sperre `in_maintenance` nicht (der Versuch lief im Modus „Beobachten“).
 - [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Kein Code
   füllt das Feld, es ist nur in `heal_model.py` definiert. Entscheiden: füllen oder entfernen.
 - [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
@@ -1016,7 +1094,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       (SSH-Fallback-Notification, Outage-Notification, Event-Timeline-Meldungen
       „WAN verbunden/getrennt", „CPU-Last erhöht", …) übersetzbar machen.
       Hängt sinnvoll mit der Repairs-Migration zusammen.
-- [x] **`topology_card`-WIP-Modul** — fertig: liefert die beiden Dashboard-Karten aus
+- [x] **`topology_card`-WIP-Modul** — fertig: liefert die Dashboard-Karten aus
       (`docs/dashboard-cards.md`).
 - [ ] Optional: **pytest-homeassistant-custom-component** als zusätzliche
       Smoke-Test-Ebene (echte `hass`-Fixture für Setup/Unload/Config-Flow) —
@@ -1041,7 +1119,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 
 ### LLDP-Nachlese (aus dem Merge-Review von PR #14, 2026-09-09)
 
-- [ ] **OUI-Tabelle existiert doppelt** — `custom_components/openwrt_router/oui.py`
+- [x] **Erledigt 2026-12-27** (eine Quelle: `oui_data.bin`). **OUI-Tabelle existiert doppelt** — `custom_components/openwrt_router/oui.py`
       (~667 Einträge) ist eine Handkopie von `OUI_TABLE` in
       `frontend/topology/src/api.ts`. Eine Quelle festlegen und die andere
       generieren, sonst driften die beiden auseinander. Ist schon passiert:

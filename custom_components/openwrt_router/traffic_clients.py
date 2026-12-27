@@ -27,9 +27,9 @@ association is a ``roaming_gap``: the bytes between the last read at the
 old AP and the roam are lost, the totals become ``partial`` with that
 reason and the current rate is None until the new AP gave a valid delta.
 
-**Time windows** (1 h, 24 h, 7 d, 30 d) come from the history store
-(Phase I) through :class:`ClientWindowSource`; until it exists every window
-is ``unavailable``/``history_not_built`` (never 0).
+**Time windows** (1 h, 24 h, 7 d, 30 d) come from the history through
+:class:`HistoryClientWindows` (set by the engine); without a record in it a
+window is ``unavailable``/``history_not_built`` (never 0).
 
 **Bounds.** Wi-Fi and wired clients have separate hard caps, both separate
 from the infrastructure points. A full table lets a client idle for more
@@ -45,7 +45,11 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from .traffic_accounting import Availability, wan_client_attribution
+from .traffic_accounting import (
+    Availability,
+    direction_map,
+    wan_client_attribution,
+)
 from .traffic_collect import Snapshot, WiredSighting
 from .traffic_const import (
     BASELINE_TTL_S,
@@ -75,6 +79,7 @@ from .traffic_model import (
     RATE_QUALITIES,
     Coverage,
     CoverageReason,
+    MeasurementPoint,
     Perspective,
     Quality,
     Rate,
@@ -82,6 +87,7 @@ from .traffic_model import (
     Scope,
     valid_router_id,
 )
+from .traffic_series import BucketSource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -194,6 +200,32 @@ class NoClientHistory:
     def client_window(self, client_ref: str, window_s: int) -> WindowTotals | None:
         """Always None (``history_not_built``)."""
         return None
+
+
+class HistoryClientWindows:
+    """The windows from the bucket history (one ``CLIENT`` point per client)."""
+
+    def __init__(
+        self, source: Callable[[], BucketSource], wall: Callable[[], float]
+    ) -> None:
+        """``source`` is asked anew each time: the history may be replaced."""
+        self._source = source
+        self._wall = wall
+
+    def client_window(self, client_ref: str, window_s: int) -> WindowTotals | None:
+        """Totals of the window; None while nothing is recorded in it."""
+        point = MeasurementPoint(None, Scope.CLIENT, client_ref=client_ref)
+        found = self._source().window(point.point_id, window_s, end=self._wall())
+        if found is None or found.covered_s <= 0:
+            return None
+        ways = direction_map(point)
+        return WindowTotals(
+            down_bytes=found.total(f"{ways.download}_bytes"),
+            up_bytes=found.total(f"{ways.upload}_bytes"),
+            covered_s=found.covered_s,
+            coverage=found.coverage,
+            coverage_reasons=found.coverage_reasons,
+        )
 
 
 def window_values(

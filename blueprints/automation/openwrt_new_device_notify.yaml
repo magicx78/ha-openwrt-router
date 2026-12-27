@@ -45,7 +45,7 @@ actions:
       title: Neues Gerät im WLAN
       message: >-
         {% set d = trigger.event.data %}
-        {{ d.hostname or 'Gerät ohne Namen' }} ist zum ersten Mal verbunden:
+        {{ d.hostname or ('Gerät von ' ~ d.vendor if d.vendor is defined and d.vendor else 'Gerät ohne Namen') }} ist zum ersten Mal verbunden:
         WLAN {{ d.ssid or 'unbekannt' }} an {{ d.router }},
         IP {{ d.ip_address or 'unbekannt' }},
         MAC {{ d.mac }}{{ ' (privat)' if d.random_mac else '' }}.

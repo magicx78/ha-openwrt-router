@@ -1,4 +1,5 @@
 import React from 'react';
+import { meanSignal } from '../layout';
 import { AccessPoint, Client, PortStat } from '../types';
 import { computeHealth } from './GatewayNode';
 import { useStatusFlash } from '../useStatusFlash';
@@ -30,9 +31,7 @@ interface Props {
 }
 
 function avgSignalDbm(clients: Client[]): number | null {
-  const sigs = clients.map(c => c.signal).filter(s => s != null && s !== 0) as number[];
-  if (!sigs.length) return null;
-  return Math.round(sigs.reduce((a, b) => a + b, 0) / sigs.length);
+  return meanSignal(clients);
 }
 
 export type HeatmapLevel = 'excellent' | 'good' | 'fair' | 'poor' | 'offline';

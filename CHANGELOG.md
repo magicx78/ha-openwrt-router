@@ -13,6 +13,93 @@ All notable changes to the OpenWrt Router integration will be documented in this
   stellt `wired_presence_away_minutes` ein (Vorgabe 10 Minuten). Kein zusätzlicher Router-Aufruf.
   Details: `docs/wired-presence.md`.
 
+## [1.62.0] - 2026-12-27
+
+### Added
+
+- **WLAN-Abstimmung: alle Router als ein WLAN** ([docs/wifi-tuning.md](docs/wifi-tuning.md)). Aus dem
+  Kanalplan wird eine Reihenfolge einzelner Kanalwechsel, nach denen es nie schlechter ist als vorher.
+  Jeder Schritt hat eine Klasse: sicher automatisch, entscheidet eine Fachperson, nie automatisch
+  (Mesh-Verbindung, Verbindung eines Repeaters), dazu Gründe und Rückweg. In „Einfach“ als Karte in
+  Alltagssprache ohne Knopf, in „Experte“ als Tab „WLAN-Abstimmung“ unter „Enterprise“. Nur Anzeige:
+  Die Integration stellt keinen Kanal um.
+- **WLANs der Nachbarn.** Ein Administrator kann in „Experte“ nach fremden WLANs suchen lassen. Das
+  Panel zeigt je Kanal, wie viele die Router hören und wie stark, und die Abstimmung bezieht das ein.
+  Die Suche läuft nie von selbst, lässt Funkmodule mit Mesh, Repeater-Verbindung oder Radarkanal aus
+  und kann ein Funkmodul für wenige Sekunden stocken lassen. Namen und Adressen fremder WLANs werden
+  nicht gespeichert und nicht angezeigt. An echten Routern noch nicht geprüft.
+- **Gemessene Überschneidungen.** Die Suche hört auch die eigenen Stationen. Je Überschneidung steht
+  danach, ob sich die zwei Stationen stark, mittel, schwach oder gar nicht hören. Was sich kaum hört,
+  zählt als harmlos; ohne Messung wird nichts harmlos genannt.
+- **Hinweise zu Kanalbreite, Sendeleistung und Roaming** in der WLAN-Abstimmung: breite Kanäle auf
+  2,4 GHz, weniger Überschneidungen mit 80 MHz samt den Wechseln je Funkmodul, sehr unterschiedliche
+  Sendeleistung, zwei laute Stationen auf einem Kanal, Client-Steuerung (usteer) nur auf einem Teil der
+  Router. Nur Hinweise für eine Fachperson, nichts wird geändert.
+- **Automatische Kanalwahl, gesperrt.** Der Lauf (ein Schritt, Nachprüfung, sonst zurück auf den alten
+  Kanal) ist gebaut und mit sieben simulierten Routern getestet. Er ist in dieser Version nicht
+  erreichbar: Der gemeinsame Schreibweg ist nicht freigegeben, und es gibt keinen Router-Aufruf, der
+  einen Kanal setzt.
+- **Dritte Dashboard-Karte: Netzwerk-Topologie** (`custom:openwrt-topology-card`). Zeigt als Zeichnung,
+  wer an wem hängt: Internet, Hauptrouter, Switch und alle Router, mit Kabel, WLAN und Empfang. Antippen
+  zeigt die Geräte dahinter, dazu Gerätesuche und Problemliste. Auf breiten Seiten als Baum, am Handy als
+  eingerückte Liste. Dieselben Daten wie im Panel. Siehe `docs/dashboard-cards.md`.
+- **Sie löst die ältere, von Hand installierte Karte gleichen Namens ab.** Deren Einstellungen gelten
+  weiter. Die alte Datei las Daten, die der Sensor nicht mehr liefert, und zeigte deshalb 0 Geräte und
+  immer „Alles in Ordnung“. Nach dem Update erscheint auf vorhandenen Dashboards die neue Karte; der
+  alte Eintrag unter „Ressourcen“ ist überflüssig und kann weg.
+- **Hersteller statt nackter MAC-Adresse.** Geräte ohne Namen heißen im Panel zum Beispiel
+  „Raspberry Pi …12:34“, jetzt auch Kabelgeräte an Router- und Switch-Ports. Der Hersteller steht
+  außerdem im Wochenbericht („Gerät von Sonos“), in der Geräteliste des Security Centers (nur für
+  Administratoren), bei nicht verbundenen Geräten in der Kartensuche, als Attribut `vendor` am Device
+  Tracker und im Ereignis `openwrt_router_new_device_event`. Der Blueprint „Neues Gerät im WLAN“ nutzt
+  ihn. Namen und IDs der Entitäten bleiben gleich.
+- **Private Adressen werden erklärt.** Viele Handys nutzen eine zufällige Adresse, dazu gibt es keinen
+  Hersteller. Dort steht jetzt „nicht erkennbar (Gerät nutzt eine private Adresse)“ statt „—“.
+- **Selbstheilung: eine Wahl für alle, in „Einfach“ und „Experte“.** „Nur zuschauen“, „Vorher fragen“
+  oder „Sicheres automatisch reparieren“. „Einfach“ zeigt Störungen in Alltagssprache, „Experte“
+  dazu die Stufe je Router, die Grenzen und die Gründe. **Reparieren ist weiter gesperrt:** Beide
+  neuen Stufen lassen sich noch nicht wählen, an den Routern ändert sich nichts.
+- **Selbstheilung: Probelauf der Automatik.** Bei passenden Störungen hält die Integration fest, ob
+  die Automatik repariert oder gefragt hätte und warum, ohne einen Router anzusprechen. Regeln und
+  was vor einer Freigabe fehlt: `docs/self-healing.md`, Abschnitt 19.
+- **Internet-Nutzung verständlich** ([docs/internet-usage.md](docs/internet-usage.md)): In „Einfach“ sagt
+  eine Karte, ob heute mehr als sonst geladen oder gesendet wurde, wer das wahrscheinlich ist und ob
+  etwas zu tun ist. In „Experte“ steht dieselbe Einschätzung oben in „Traffic Analytics“, mit
+  Vergleichswerten, 14 Tagen und allen WLAN-Geräten. Die Einschätzung läuft von selbst, auch ohne
+  Traffic Analytics. Keine zusätzliche Router-Abfrage.
+- **„Verbrauch je Gerät messen“:** Administratoren schalten Traffic Analytics im Panel an allen Routern
+  auf einmal ein. An den Routern wird nichts geändert.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle162-1`, `_CARDS_VERSION` `20261227-cards5`.
+
+### Changed
+
+- **Vollständige Herstellerliste.** Statt 668 handgepflegter Einträge liefert die Integration die
+  öffentliche IEEE-Liste mit rund 57 000 Einträgen mit (Stand Juni 2026, etwa 460 KB). Nachgeschlagen
+  wird in Home Assistant, keine Adresse wird irgendwohin gesendet. Es ist der Hersteller des
+  Netzwerkchips, nicht immer die Marke auf dem Gerät.
+- **Verbrauch je Gerät mit Namen:** Die neue Einschätzung zeigt WLAN-Geräte mit Namen, für alle, die das
+  Panel sehen dürfen. Die übrigen Abschnitte von Traffic Analytics bleiben bei Pseudonymen, gespeichert
+  wird die Zuordnung nicht.
+
+### Fixed
+
+- **Falsche Hersteller.** 359 der 668 alten Einträge passten nicht zur IEEE-Liste (falscher Hersteller
+  oder gar nicht vergeben). Die zweite, gleiche Tabelle im Panel ist entfernt.
+- Der Hinweis „Möglicher Router/Repeater“ prüft nur noch echte Namen, nicht einen aus dem Hersteller
+  gebildeten.
+- **Traffic Analytics: Mengen je Client** für 1 h, 24 h, 7 Tage und 30 Tage standen immer auf „nicht
+  verfügbar“, obwohl der Verlauf sie enthielt.
+- **Wochenbericht: falsche Begründung für fehlende Tage.** Tage vor dem Beginn der Aufzeichnung standen
+  als „Home Assistant lief da nicht“ im Bericht, auch direkt nach dem Update auf 1.61.0. Genannt werden
+  jetzt nur noch Lücken, die der Beginn der Aufzeichnung nicht erklärt.
+- **Wochenbericht: keine Dauer mehr bei Neustarts** in „Einfach“. „Ein Router wurde neu gestartet, 31
+  Minuten“ meinte, wie lange der Vorfall offen war, nicht den Neustart.
+- **Panel und Karten: kein erfundener Empfang mehr.** Geräte, für die ein Router keinen Messwert
+  liefert, standen mit „0 dBm“ und vollem Balken oder mit „-65 dBm“ da. Jetzt steht dort „nicht
+  gemessen“, und sie zählen nicht mehr im Durchschnitt.
+- **Panel, „Vergleich“ ohne Snapshots:** Symbol wird überall angezeigt, Hinweis steht in der Mitte.
+- **Dashboard-Karten:** Router standen in der Gerätesuche in einem zu großen Kasten.
+
 ## [1.61.0] - 2026-12-27
 
 ### Added

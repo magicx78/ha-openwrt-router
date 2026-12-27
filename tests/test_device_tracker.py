@@ -910,6 +910,7 @@ class TestNewDeviceEvent:
                 "ip_address": None,
                 "ssid": "Test",
                 "random_mac": True,
+                "vendor": None,
                 "router": "entry_a",
                 "entry_id": "entry_a",
             }

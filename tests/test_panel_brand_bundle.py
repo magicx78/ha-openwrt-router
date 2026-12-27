@@ -104,6 +104,25 @@ BUNDLE_VERSIONS = {
     "7989bf9cd0fbdf7ac248c194828cc547a4ec40faf00e5b9a4ed36e8a9dc82831": "20261227-guestwifi-1",
     # 1.61.0: glossary, guest Wi-Fi, internet log and weekly report together
     "62b361f52c067b254ffc650c0106b1ba2957cac31dd8809b798afbd36c5fdfed": "20261227-bundle161-1",
+    "1362ef29b4620906b33cae174a39c36f2b4b348c7ccd2acd278f3b910aa02ad5": "20261227-browsertest-1",
+    # internet usage: card in "Einfach", assessment on top of Traffic Analytics
+    "91d48143c5f3f3a7105c5363cc6bc010b3edc6d5b946f3f603a13a25c33a2d9c": "20261227-usage-1",
+    # display fixes of the 1.61.0 browser test and internet usage together
+    "a91ae54bb073587b4aead361034fb44e2bb3f7e09713c9a3451d8a4eb0ecbe29": "20261227-usage-2",
+    # self-healing: one choice, dry run of the automatic (docs/self-healing.md section 19)
+    "3b84cf1b663c67690b17974043ab255fee91ef13a1adc261282205e7439befe8": "20261227-heal19-1",
+    # display fixes, internet usage and self-healing together
+    "f3a6e272a6f0b5828d39719fcc74347596f90be442f79647ff7f4a0e8c1619a2": "20261227-heal19-2",
+    # manufacturer for devices without a name, private addresses explained
+    "9e696097c1527d26a7d4c0568c74bd6f04b4934033ff28628d661030ab3bd791": "20261227-vendor1",
+    # all of the above together
+    "6f8a04ad7e22e73e313326bf501bdc2d2970d97828bafa061a3f0e26c084917c": "20261227-vendor2",
+    # fleet Wi-Fi tuning: card in "Einfach", tab "WLAN-Abstimmung"
+    "a0a71e40b73baa9bd5250b52dadc7d2a012ec5f4d3be56209af9abfa99d5ee60": "20261227-wifitune-1",
+    # fleet Wi-Fi tuning: measured overlaps, width, power, roaming
+    "3aa0e14b253dcf514077699b0d5e9b41451f4652f61b795b7d716e7e3d6b00b9": "20261227-wifitune-2",
+    # 1.62.0: all parts of the release together
+    "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
 }
 
 CDN_HOSTS = (

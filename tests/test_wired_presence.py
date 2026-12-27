@@ -409,6 +409,13 @@ async def test_choices_leave_out_routers_wifi_and_foreign_devices(tmp_path):
             {"value": TV, "label": TV},
             {"value": sleeping, "label": sleeping},
         ]
+        # Nameless, but the manufacturer is known.
+        pi = "B8:27:EB:00:00:09"
+        await net.poll(gw, _data({pi: "lan1"}))
+        labels = {
+            c["value"]: c["label"] for c in wired_tracker.wired_choices(net.hass, "gw")
+        }
+        assert labels[pi].startswith("Raspberry Pi")
         # A phone out of Wi-Fi for a moment still has its Wi-Fi tracker.
         await net.poll(ap, _data(hostname="ap", mac=AP_MAC))
         values = {c["value"] for c in wired_tracker.wired_choices(net.hass, "gw")}

@@ -11,10 +11,11 @@ import { IconX } from './Icons';
 import { StatusDot, statusLabel } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { SpeedChart } from './SpeedChart';
-import { signalQualityText } from '../layout';
+import { signalQualityText, signalText } from '../layout';
 import { trafficJackFilter } from '../routercard/trafficJacks';
 import { formatConnectedSince, formatLeaseExpiry, safeHttpUrl } from '../api';
 import { shortName, deviceLabel, CONFIDENCE_LABEL, isWanPort } from './PortStrip';
+import { manufacturerText } from '../utils/clientName';
 import { formatBitRate, formatBytes, valueOrDash } from '../utils/format';
 import { vlanColor } from '../utils/vlanColor';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
@@ -477,7 +478,6 @@ function formatLastSeenIso(iso: string): string {
 }
 
 function ClientDetail({ data, apName, actions }: { data: Client; apName: string; actions?: DetailPanelActions }) {
-  const q = signalQualityText(data.signal);
   const entityId = haEntityId(data.mac, data.hostname);
   const connectedStr = data.connectedSince ? formatConnectedSince(data.connectedSince) : '';
   const leaseStr = data.dhcpExpires ? formatLeaseExpiry(data.dhcpExpires) : '';
@@ -504,7 +504,7 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
         <Row label="Name"       value={nameNode} />
         <Row label="IP"         value={ipNode} />
         <Row label="Hostname"   value={data.hostname !== data.mac ? data.hostname : '—'} />
-        <Row label="Hersteller" value={data.manufacturer ?? data.vendor ?? '—'} />
+        <Row label="Hersteller" value={manufacturerText(data)} />
         {data.haModel && <Row label="Modell" value={data.haModel} />}
         <Row label="Status"     value={<StatusBadge status={data.status} />} />
       </div>
@@ -528,8 +528,12 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
       {isWireless && (
         <div className="detail-section">
           <div className="detail-section__heading"><TermLabel text="Signal" /></div>
-          <Row label="Signal"   value={<><SignalBar dbm={data.signal} /> {data.signal} <Term id="dbm">dBm</Term></>} />
-          <Row label="Qualität" value={q} />
+          {data.signalKnown === false ? <Row label="Signal" value={signalText(data)} /> : (
+            <>
+              <Row label="Signal"   value={<><SignalBar dbm={data.signal} /> {data.signal} <Term id="dbm">dBm</Term></>} />
+              <Row label="Qualität" value={signalQualityText(data.signal)} />
+            </>
+          )}
         </div>
       )}
 
@@ -831,7 +835,7 @@ function PortDeviceRow({ device: d, actions }: { device: PortDevice; actions?: D
     <div className="port-device-row">
       <div className="port-device-row__head">
         <span className={`confidence-dot confidence-dot--${d.confidence}`} />
-        <span className="port-device-row__name">{d.name ?? d.ip ?? 'Unbekannt'}</span>
+        <span className="port-device-row__name">{deviceLabel(d)}</span>
         {d.isRouter && <span className="port-device-row__tag">AP</span>}
       </div>
       {d.ip && (
@@ -853,6 +857,9 @@ function PortDeviceRow({ device: d, actions }: { device: PortDevice; actions?: D
             )
           }
         />
+      )}
+      {d.mac && !d.isRouter && (
+        <Row label="Hersteller" value={manufacturerText({ mac: d.mac, manufacturer: d.vendor })} />
       )}
       {d.mac && <Row label="MAC" value={<span className="port-device-row__mac">{d.mac}</span>} />}
       {d.source && <Row label="Quelle" value={d.source} />}

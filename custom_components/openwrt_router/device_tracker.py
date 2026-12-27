@@ -54,6 +54,7 @@ from .const import (
     CLIENT_KEY_RANDOM_MAC,
     CLIENT_KEY_SIGNAL,
     CLIENT_KEY_SSID,
+    CLIENT_KEY_VENDOR,
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DOMAIN,
@@ -65,6 +66,7 @@ from .coordinator import OpenWrtCoordinator
 from .dhcp_health import client_dhcp_status
 from .fleet import client_counts, dhcp_context
 from .mac_utils import is_locally_administered, is_mac
+from .oui import lookup_vendor
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -150,6 +152,7 @@ def _new_device_payload(
         "ip_address": client.get(CLIENT_KEY_IP) or None,
         "ssid": client.get(CLIENT_KEY_SSID) or None,
         CLIENT_KEY_RANDOM_MAC: is_locally_administered(mac),
+        CLIENT_KEY_VENDOR: lookup_vendor(mac),
         "router": entry.title,
         "entry_id": entry.entry_id,
     }
@@ -528,18 +531,21 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         client, coordinator = self._find_client()
         counts = self._client_counts()
         random_mac = is_locally_administered(self._mac)
+        vendor = lookup_vendor(self._mac)
         if not client:
             # Client is currently away; return last known SSID / radio if stored
             return {
                 "mac": self._mac,
                 "connected": False,
                 CLIENT_KEY_RANDOM_MAC: random_mac,
+                CLIENT_KEY_VENDOR: vendor,
                 **counts,
             }
 
         return {
             **counts,
             CLIENT_KEY_RANDOM_MAC: random_mac,
+            CLIENT_KEY_VENDOR: vendor,
             "mac": self._mac,
             "connected": True,
             "dhcp_status": self._dhcp_status(client),

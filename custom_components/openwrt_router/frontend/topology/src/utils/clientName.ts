@@ -15,7 +15,6 @@ export interface ClientVendorInput {
   randomMac?: boolean;      // backend `random_mac`; absent → locally administered bit
   haManufacturer?: string;  // HA device registry (reported by the device itself)
   serverVendor?: string;    // server-side OUI vendor
-  localVendor?: string;     // the panel's own OUI table
 }
 
 export interface ClientVendor {
@@ -25,15 +24,23 @@ export interface ClientVendor {
 }
 
 /**
- * Manufacturer of a client: HA device registry → server OUI → local OUI.
+ * Manufacturer of a client: HA device registry → server OUI.
  * A private (randomised) MAC carries no OUI, so it never gets an OUI
  * vendor; a manufacturer from the HA device registry stays.
  */
 export function clientVendor(c: ClientVendorInput): ClientVendor {
   const randomMac = c.randomMac ?? isLocallyAdministered(c.mac);
   const vendor = randomMac ? undefined : c.serverVendor;
-  const oui = randomMac ? undefined : (c.serverVendor ?? c.localVendor);
-  return { randomMac, manufacturer: c.haManufacturer ?? oui, vendor };
+  return { randomMac, manufacturer: c.haManufacturer ?? vendor, vendor };
+}
+
+/** Words for the manufacturer; says why there is none instead of a dash. */
+export function manufacturerText(c: { mac: string; manufacturer?: string; randomMac?: boolean }): string {
+  if (c.manufacturer) return c.manufacturer;
+  if (!c.mac) return '—';
+  return (c.randomMac ?? isLocallyAdministered(c.mac))
+    ? 'nicht erkennbar (Gerät nutzt eine private Adresse)'
+    : 'unbekannt';
 }
 
 /** Last two octets of a MAC for short labels: "…8d:9f". */

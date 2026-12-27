@@ -53,6 +53,7 @@ ACK = [hv.ACK_SAVED_CONFIG_IS_RUNNING]
 FORBIDDEN = (SECRET, "192.168.1.1", "192.0.2.")
 SETTINGS = f"{hv.BASE_URL}/settings"
 RELEASE = f"{hv.BASE_URL}/holds/release"
+AUTOMATION = hv.SelfHealingAutomationView.url
 BREAKER_ACK = f"{hv.BASE_URL}/breakers/acknowledge"
 
 
@@ -203,6 +204,8 @@ def _all_routes(record_id: str, rid: str) -> list[tuple[str, Any]]:
             {"router_id": rid, "action_type": "service.restart", "component": "dns"},
         ),
         (url(record_id, "release-stuck"), {}),
+        # docs section 19: the choice for the whole home
+        (AUTOMATION, {"choice": "watch"}),
     ]
 
 
@@ -218,6 +221,7 @@ def test_the_writing_routes_are_the_seven_of_the_plan() -> None:
         # C2-H: breaker acknowledgement and the release of a stuck record
         BREAKER_ACK,
         url("{action_id}", "release-stuck"),
+        AUTOMATION,  # docs section 19
     }
     for view in hv.SELF_HEALING_VIEWS:
         assert view.requires_auth is True

@@ -1,5 +1,5 @@
 /**
- * cardModel.ts — what the two dashboard cards show (pure logic, no DOM).
+ * cardModel.ts — what the dashboard cards show (pure logic, no DOM).
  *
  * Input is the panel's own TopologyData, so a card and the panel can never
  * disagree on names, counts or problems (collectProblems is the one count).
@@ -7,6 +7,7 @@
 
 import type { AccessPoint, Client, Gateway, NodeStatus, PortStat, SwitchNode, TopologyData } from '../types';
 import { signalQuality } from '../layout';
+import { clientDisplayName } from '../utils/clientName';
 import { connectionOf, internetInfo, receptionOf, type Connection, type Tone } from '../simple/simpleModel';
 import { collectProblems } from '../useAlerts';
 
@@ -56,7 +57,7 @@ export interface CardConfig {
 export interface DashboardConfig extends CardConfig { sections: SectionKey[]; rows: number }
 export interface MiniConfig extends CardConfig { items: MiniItem[]; navigation_path: string }
 
-type Raw = Record<string, unknown>;
+export type Raw = Record<string, unknown>;
 
 /** Known keys in the order given, once each; the default when the option is absent. */
 function keyList<K extends string>(raw: unknown, name: string, known: Record<K, string>, fallback: K[]): K[] {
@@ -69,7 +70,7 @@ function keyList<K extends string>(raw: unknown, name: string, known: Record<K, 
   return [...new Set(raw as K[])];
 }
 
-function common(raw: Raw): CardConfig {
+export function common(raw: Raw): CardConfig {
   if (!raw || typeof raw !== 'object') throw new Error('Ungültige Konfiguration.');
   const { routers } = raw;
   return {
@@ -227,7 +228,7 @@ export const topDevices = (rows: DeviceRow[]): DeviceRow[] =>
 interface HassState { state?: string; last_changed?: string; attributes?: Record<string, unknown> }
 export interface HassRegistries {
   states?: Record<string, HassState | undefined>;
-  entities?: Record<string, { platform?: string } | undefined>;
+  entities?: Record<string, { platform?: string; device_id?: string | null } | undefined>;
   devices?: Record<string, { config_entries?: string[] } | undefined>;
 }
 
@@ -241,10 +242,11 @@ export function awayDevices(hass: HassRegistries | null, present: DeviceRow[]): 
     const mac = typeof st?.attributes?.mac === 'string' ? st.attributes.mac : '';
     if (st?.state !== 'not_home' || !mac || here.has(mac.toLowerCase())) continue;
     here.add(mac.toLowerCase());
+    const manufacturer = typeof st.attributes?.vendor === 'string' ? st.attributes.vendor : '';
     const changed = Date.parse(st.last_changed ?? '');
     rows.push({
-      id: `away:${mac}`, kind: 'away', name: String(st.attributes?.friendly_name ?? mac), hostname: '', ip: '', mac,
-      manufacturer: '', routerId: '', where: '', link: 'unknown', band: '', status: 'offline', stale: false,
+      id: `away:${mac}`, kind: 'away', name: clientDisplayName({ mac, hostname: String(st.attributes?.friendly_name ?? mac), manufacturer }), hostname: '', ip: '', mac,
+      manufacturer, routerId: '', where: '', link: 'unknown', band: '', status: 'offline', stale: false,
       lastChanged: Number.isFinite(changed) ? changed : undefined,
     });
   }

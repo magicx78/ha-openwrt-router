@@ -81,6 +81,7 @@ from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntryState
 from homeassistant.core import Event, EventOrigin, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
+from . import heal_auto as ha
 from . import heal_catalog as hc
 from . import heal_config_link as hcl
 from . import heal_escalation as hx
@@ -188,6 +189,12 @@ WRITE_PATH_AVAILABLE: Final = True
 # runtime. It is switched on only after the hardware acceptance and only
 # with the user's explicit approval (plan 2026-12-06 C2, status header).
 WRITE_PATH_RELEASED: Final = False
+# The second latch, only for repairs nobody is asked about (docs section 19):
+# the automatic runs with BOTH latches open and a router an admin set to
+# Auto-Heal. While it is False the automatic only keeps a dry-run log (memory
+# only, no router call) and Auto-Heal cannot be set. A code constant like the
+# one above; opening it needs its own acceptance and the user's explicit yes.
+AUTO_HEAL_RELEASED: Final = False
 
 # C2-I: the services whose own observed restart incident counts as more than
 # a link in time (``temporal_only = False``). Only Playbook A's dnsmasq; a
@@ -324,6 +331,7 @@ _COUNTERS: Final = (
     "flow_cancelled",
     "consumed_unused",
     "router_calls",
+    "auto_started",
     # C2-D2: the verification after a call
     "verify_runs",
     "verify_ended",
@@ -339,6 +347,11 @@ def write_path_released() -> bool:
     """The delivery latch (:data:`WRITE_PATH_RELEASED`), read at call time;
     anything but ``True`` keeps the write path shut."""
     return WRITE_PATH_RELEASED is True
+
+
+def auto_heal_released() -> bool:
+    """Both delivery latches are open, read at call time."""
+    return write_path_released() and AUTO_HEAL_RELEASED is True
 
 
 @dataclass(frozen=True, slots=True)
@@ -2226,10 +2239,26 @@ GUARD_SERVICE_RESTART: Final = f"{MODULE}.{SERVICE_RESTART}"  # CRITICAL
 GUARD_PREFLIGHT: Final = f"{MODULE}.preflight"
 PREFLIGHT_RATE_LIMIT: Final = RateLimit(max_calls=1, per=timedelta(seconds=30))
 BLOCK_PREFLIGHT_RATE_LIMITED: Final = "preflight_rate_limited"
+# a repair on an admin's standing consent (docs section 19): granted to the
+# engine itself and audited by the core, never asked for one by one
+GUARD_AUTO_RESTART: Final = f"{MODULE}.auto.{SERVICE_RESTART}"
+AUTO_PREFLIGHT: Final = "auto_preflight"  # marks an automatic record
+AUTO_APPROVED: Final = "approved_by_standing_consent"
+AUTO_NOT_SAFE: Final = "auto_not_safe"
+AUTO_NOT_RELEASED: Final = "auto_heal_not_released"
+AUTO_APPROVAL_TTL_S: Final = 300.0
+AUTO_INCIDENT: Final = "system_service_restart"
+# a repair on its way anywhere in the fleet
+_REPAIR_OPEN: Final = _BUSY_STATES | {
+    ActionState.PREFLIGHT,
+    ActionState.WAITING_APPROVAL,
+    ActionState.APPROVED,
+}
 GUARD_ACTIONS: Final = (
     (GUARD_DECIDE, ActionClass.MUTATING, True),
     (GUARD_SERVICE_RESTART, ActionClass.CRITICAL, False),
     (GUARD_PREFLIGHT, ActionClass.ACTIVE, True),
+    (GUARD_AUTO_RESTART, ActionClass.MUTATING, False),
 )
 GUARD_RATE_LIMITS: Final = MappingProxyType({GUARD_PREFLIGHT: PREFLIGHT_RATE_LIMIT})
 # C2-H: the blockers of a plan that stop an approval from running whatever
@@ -2285,6 +2314,23 @@ def _superseded(action: RemediationAction) -> bool:
         action.state is ActionState.CANCELLED
         and last is not None
         and last.reason == SUPERSEDED
+    )
+
+
+def fault_key(record: RemediationAction) -> str:
+    """One fault in the dry-run log: router, incident and its open period."""
+    start = record.params.get("first_seen")
+    return f"{record.router_id}|{record.incident_id}|{record.incident_reopen}|{start}"
+
+
+def is_automatic(record: RemediationAction) -> bool:
+    """The engine started this repair itself (read from the history, so it
+    survives a restart)."""
+    return any(
+        h.to_state is ActionState.PREFLIGHT
+        and h.actor is Actor.ENGINE
+        and h.reason == AUTO_PREFLIGHT
+        for h in record.history
     )
 
 
@@ -2378,6 +2424,48 @@ class MemoryExecutionSource:
                 playbook_id=snap.playbook_id,
                 playbook_version=snap.playbook_version,
                 action_type=decision.action_type,
+            ),
+        )
+
+    def auto_facts(self, engine: HealEngine, record: RemediationAction) -> ha.AutoFacts:
+        """What the automatic must know about ``record``'s repair, as far as
+        the facts source holds it (memory only; the engine adds the rest).
+        The preflight is judged on the path "auto"."""
+        provider = engine._memory_provider()
+        decider = engine.decider
+        if provider is None or not isinstance(decider, PolicyDecider):
+            return ha.AutoFacts()
+        context = engine.context_for(record)
+        snap = provider.collect(context)
+        if not snap.from_playbook or snap.action_type is None:
+            return ha.AutoFacts()
+        verdict = decider._gate(decider.decision_input(context, snap.facts), context)
+        decision, risk = verdict.decision, snap.facts.context
+        if decision is None or decision.action_type != snap.action_type or risk is None:
+            return ha.AutoFacts()
+        model_risk = decision.risk.to_model()
+        unconfirmed = (risk.service_neighbours_unconfirmed, risk.dependants_unconfirmed)
+        pf = replace(snap.preflight_facts, run_path=hpf.known("auto", "heal_auto"))
+        return ha.AutoFacts(
+            action_type=snap.action_type,
+            params=dict(snap.params),
+            requires_approval=(
+                decision.to_model().outcome is DecisionOutcome.REQUIRES_APPROVAL
+            ),
+            risk_class=int(model_risk.risk_class),
+            risk_reasons=tuple(model_risk.reasons),
+            service_fault=snap.facts.service_fault,
+            dependant_routers=risk.service_dependant_routers,
+            dependant_clients=risk.service_dependant_clients,
+            dependants_behind=risk.dependants,
+            routers_to_confirm=(
+                None if None in unconfirmed else sum(n or 0 for n in unconfirmed)
+            ),
+            dhcp_pools=pf.dhcp_pools_active.value,
+            config_unapplied=risk.service_config_unapplied,
+            config_change_24h=snap.facts.config_change_24h,
+            blocking_checks=_auto_blocking(
+                hpf.run_preflight(pf, snap.action_type, dict(snap.params))
             ),
         )
 
@@ -2559,6 +2647,22 @@ def _first_clear(result: hpf.PreflightResult) -> bool:
     if tuple(result.blocking) != ("approval_valid",):
         return False
     return result.check("approval_valid").reason == "no_approval"
+
+
+def _auto_blocking(result: hpf.PreflightResult) -> tuple[str, ...]:
+    """The checks that block an automatic repair. Two are open by nature
+    before it starts: the approval (it does not exist yet) and rpcd's answer
+    about the rights (asked on the router only by the real preflight, which
+    has no such exception)."""
+    out = []
+    for name in result.blocking:
+        check = result.check(name)
+        if name == "approval_valid" and check.reason == "no_approval":
+            continue
+        if name == "permissions_present" and check.reason == "root_rights_not_verified":
+            continue
+        out.append(name)
+    return tuple(out)
 
 
 def _already_approved(
@@ -2947,6 +3051,7 @@ class HealEngine:
             )
         self.reconcile()
         self._verify_due()
+        self._auto_due()
 
     # -- detect, analyse, propose ------------------------------------------------------
 
@@ -3909,8 +4014,23 @@ class HealEngine:
         return entry_id is not None and self._entry_usable(entry_id) is None
 
     def _approval_mode(self, router_id: str) -> bool:
-        """The router is in Approval now (module on, not held, no pause)."""
-        return self.effective_mode(router_id) is HealMode.APPROVAL
+        """An admin can approve a repair on the router now (module on, not
+        held): the mode is Approval, or Auto-Heal once that is released
+        (what the automatic does not dare is still approved by hand)."""
+        mode = self.effective_mode(router_id)
+        return mode is HealMode.APPROVAL or (
+            mode is HealMode.AUTO_HEAL and auto_heal_released()
+        )
+
+    def _mode_permits(self, record: RemediationAction) -> bool:
+        """The router's mode still allows ``record`` to run: an automatic
+        repair needs Auto-Heal itself (not the fleet pause's Approval)."""
+        if is_automatic(record):
+            return (
+                auto_heal_released()
+                and self.effective_mode(record.router_id) is HealMode.AUTO_HEAL
+            )
+        return self._approval_mode(record.router_id)
 
     def _transition(
         self,
@@ -4041,6 +4161,13 @@ class HealEngine:
             if type(access) is bool
             else hpf.Fact(source="rpcd.session_access", reason="session_access_unknown")
         )
+        if (
+            facts.run_path.value == "auto"
+            and auto_heal_released()
+            and not is_automatic(record)
+        ):
+            # an admin decides this one: the approval path, also on Auto-Heal
+            facts = replace(facts, run_path=hpf.known("approval", "heal_engine"))
         return replace(facts, session_access=fact)
 
     async def async_request_preflight(
@@ -4101,15 +4228,25 @@ class HealEngine:
         refused = self._preflight_rate(verified, rid, action_id)
         if refused is not None:
             return self._flow_refused(refused, record)
+        return self._start_preflight(
+            record, candidate, Actor.ADMIN, "preflight_requested"
+        )
+
+    def _start_preflight(
+        self,
+        record: RemediationAction,
+        candidate: Candidate,
+        actor: Actor,
+        reason: str,
+    ) -> FlowResult:
+        """The candidate becomes its own record and its preflight starts."""
         if not self._close(record, SUPERSEDED):
             return self._flow_refused(BLOCK_NOT_PLANNING, record)
         new = self._candidate_record(record, candidate)
         if new is None:
             return self._flow_refused("candidate_refused")
         if (
-            self._transition(
-                new.action_id, ActionState.PREFLIGHT, Actor.ADMIN, "preflight_requested"
-            )
+            self._transition(new.action_id, ActionState.PREFLIGHT, actor, reason)
             is None
         ):
             self._cancel(new.action_id, "preflight_refused")
@@ -4264,13 +4401,14 @@ class HealEngine:
             return None
 
     def _still(self, action_id: str, state: ActionState) -> RemediationAction | None:
-        """The record if it is still in ``state`` and its router in Approval."""
+        """The record if it is still in ``state`` and its router's mode
+        still allows it (:meth:`_mode_permits`)."""
         record = self.store.get(action_id)
         if (
             record is None
             or record.state is not state
             or self.closed
-            or not self._approval_mode(record.router_id)
+            or not self._mode_permits(record)
         ):
             return None
         return record
@@ -4324,6 +4462,10 @@ class HealEngine:
             self._cancel(
                 action_id, "mode_changed" if verified else "engine_not_verified"
             )
+            return
+        if is_automatic(record):
+            if self._auto_approve(record, binding, result):
+                await self._async_execute(action_id)
             return
         try:
             decision = self._guard_api().authorize(
@@ -4627,6 +4769,9 @@ class HealEngine:
             _LOGGER.debug("Self-Healing: last preflight blocked (no candidate)")
             self._cancel(action_id, "last_preflight_blocked")
             return
+        automatic = is_automatic(record)
+        if automatic and not self._auto_still_safe(record):
+            return
         if self._neighbours_changed(record, facts):
             # review P2-1: the call runs only over exactly the neighbours
             # the admin confirmed (another set or an unknown one stops it)
@@ -4650,9 +4795,12 @@ class HealEngine:
             return
         binding = record.approval.binding_hash
         guard = self._guard_api()
+        # an automatic repair has its own guard action: no single approval to
+        # redeem, the grant and its use are audited by the core all the same
+        guard_action = GUARD_AUTO_RESTART if automatic else GUARD_SERVICE_RESTART
         try:
             decision = guard.authorize(
-                GUARD_SERVICE_RESTART,
+                guard_action,
                 record.router_id,
                 verified,
                 subject_id=action_id,
@@ -4665,7 +4813,7 @@ class HealEngine:
             authorization = decision.authorization
             guard.consume(
                 authorization,
-                action=GUARD_SERVICE_RESTART,
+                action=guard_action,
                 router_id=record.router_id,
                 checksum=binding,
             )
@@ -4764,6 +4912,248 @@ class HealEngine:
         after = self.store.get(action_id)
         if after is not None and after.state is ActionState.FAILED:
             await self._async_escalate_failed(action_id)
+
+    # -- the automatic (docs section 19) ----------------------------------------------
+
+    def _auto_due(self) -> None:
+        """Judge every open dnsmasq fault for the automatic (every tick).
+
+        Memory only. The answer goes into the dry-run log; a repair starts
+        only with both latches open and the router on Auto-Heal.
+        """
+        if not self.loaded or self.closed or not self.module_enabled():
+            return
+        changed = False
+        open_faults: set[str] = set()
+        for record in list(self.store.open_actions()):
+            if (
+                record.action_type != OBSERVE_ACTION
+                or record.state is not ActionState.PROPOSED
+                or record.incident_type != AUTO_INCIDENT
+            ):
+                continue
+            open_faults.add(fault_key(record))
+            result = self.auto_verdict(record)
+            started: str | None = None
+            if (
+                result.allowed
+                and auto_heal_released()
+                and hexe.write_path_open(SERVICE_RESTART)
+                and self.effective_mode(record.router_id) is HealMode.AUTO_HEAL
+                and self._router_loaded(record.router_id)
+            ):
+                started = self._auto_start(record)
+            changed |= ha.note(
+                self.store.auto_log,
+                key=fault_key(record),
+                router_id=record.router_id,
+                result=result,
+                now=round(self.clock(), 3),
+                started=started,
+            )
+        changed |= ha.close_waiting(
+            self.store.auto_log, open_faults, round(self.clock(), 3)
+        )
+        if changed:
+            self.store.schedule()
+
+    def _auto_start(self, record: RemediationAction) -> str | None:
+        """Start the guarded path without asking (the new record's id)."""
+        source = self.execution_source or MemoryExecutionSource()
+        try:
+            candidate = source.candidate(self, record)
+        except Exception as err:  # noqa: BLE001 - no candidate, no repair
+            _LOGGER.debug("Self-Healing: no candidate (%s)", type(err).__name__)
+            return None
+        if not isinstance(candidate, Candidate) or not _executable(candidate.action):
+            return None
+        done = self._start_preflight(record, candidate, Actor.ENGINE, AUTO_PREFLIGHT)
+        if not done.ok or done.action is None:
+            return None
+        self.counters["auto_started"] += 1
+        return done.action.action_id
+
+    def auto_verdict(self, record: RemediationAction) -> ha.AutoVerdict:
+        """What speaks against repairing ``record``'s fault without asking
+        (memory only, never raises; an error is "unknown", which refuses)."""
+        try:
+            return ha.verdict(self._auto_facts(record))
+        except Exception as err:  # noqa: BLE001 - unknown: ask a person
+            self.counters["errors"] += 1
+            _LOGGER.debug("Self-Healing: automatic unknown (%s)", type(err).__name__)
+            return ha.verdict(ha.AutoFacts())
+
+    def _auto_facts(self, record: RemediationAction) -> ha.AutoFacts:
+        source = self.execution_source or MemoryExecutionSource()
+        ask = getattr(source, "auto_facts", None)
+        facts = ha.AutoFacts() if ask is None else ask(self, record)
+        if facts.action_type is None:
+            return facts
+        rid, now = record.router_id, self.clock()
+        others = [
+            a for a in self.store.actions.values() if a.action_id != record.action_id
+        ]
+        automatic = [a for a in others if is_automatic(a)]
+        recent = [
+            a
+            for a in automatic
+            if any(
+                h.to_state is ActionState.EXECUTING and now - h.ts < ha.WINDOW_S
+                for h in a.history
+            )
+        ]
+        start = self._fault_start(record)
+        view = self.escalation()
+        probe = RemediationAction.new(
+            router_id=rid,
+            action_type=facts.action_type,
+            ts=now,
+            actor=Actor.ENGINE,
+            reason="candidate_of_record",
+            params=dict(facts.params),
+        )
+        loop = self._loop_of(probe, view)
+        return replace(
+            facts,
+            in_maintenance=(
+                True if record.flags.in_maintenance else self._ni_maintenance(rid)
+            ),
+            fault_age_s=None if start is None else now - start,
+            manual_write=(
+                None
+                if start is None
+                else any(
+                    w.router_id == rid and w.ts >= start - ha.MANUAL_QUIET_S
+                    for w in self.store.loop.external_writes
+                )
+            ),
+            other_routers_same_fault=len(
+                {
+                    a.router_id
+                    for a in others
+                    if a.router_id != rid
+                    and a.incident_type == record.incident_type
+                    and a.state not in TERMINAL_STATES
+                }
+            ),
+            repair_running=any(a.state in _REPAIR_OPEN for a in others),
+            # one try per fault, whatever became of it
+            tried=any(a.incident_id == record.incident_id for a in automatic),
+            router_24h=sum(a.router_id == rid for a in recent),
+            fleet_24h=len(recent),
+            loop_blocked=(
+                None
+                if loop is None
+                else loop["blocked_by"] is not None or loop["fleet_paused"] is True
+            ),
+            findings=self.open_security_findings(rid),
+        )
+
+    def _fault_start(self, record: RemediationAction) -> float | None:
+        """When the fault began: from the record, else from the observe
+        record of the same incident (a candidate carries only its params)."""
+        own = _incident_start(record)
+        if own is not None or record.incident_id is None:
+            return own
+        starts = [
+            at
+            for a in self.store.actions.values()
+            if a.action_type == OBSERVE_ACTION
+            and a.router_id == record.router_id
+            and a.incident_id == record.incident_id
+            and a.incident_reopen == record.incident_reopen
+            and (at := _incident_start(a)) is not None
+        ]
+        return max(starts, default=None)
+
+    def _auto_still_safe(self, record: RemediationAction) -> bool:
+        """The verdict again, right before a step; ends the record if not
+        (the fault then waits for a person, never for a second try)."""
+        result = self.auto_verdict(record)
+        if result.allowed:
+            return True
+        _LOGGER.debug("Self-Healing: automatic stopped (%s)", ",".join(result.reasons))
+        self._cancel(record.action_id, AUTO_NOT_SAFE)
+        return False
+
+    def _auto_approve(
+        self, record: RemediationAction, binding: str, result: hpf.PreflightResult
+    ) -> bool:
+        """PREFLIGHT -> APPROVED on the admin's standing consent: bound to
+        the state just checked and valid for a few minutes only."""
+        if not self._auto_still_safe(record):
+            return False
+        approval = Approval(
+            status=ApprovalStatus.APPROVED,
+            binding_hash=binding,
+            requested_by=Actor.ENGINE,
+            decided_by=Actor.ENGINE,
+            expires_at=self.clock() + AUTO_APPROVAL_TTL_S,
+        )
+        done = self._transition(
+            record.action_id,
+            ActionState.APPROVED,
+            Actor.ENGINE,
+            AUTO_APPROVED,
+            {"preflight": result.to_model_checks(), "approval": approval},
+        )
+        if done is None:
+            self._cancel(record.action_id, "approval_refused")
+            return False
+        self._journal_signal_unless_swept()
+        return True
+
+    async def async_set_automation(
+        self,
+        mode: HealMode,
+        actor: Any,
+        *,
+        token_type: str,
+        router_id: str | None = None,
+        standing_consent: bool = False,
+    ) -> FlowResult:
+        """One choice for every loaded router, or for one (docs section 19):
+        only watch, ask first, or repair the safe thing automatically. The
+        last one needs the second latch and the admin's standing consent."""
+        if not write_path_released():
+            return self._flow_refused(BLOCK_NOT_RELEASED)
+        if not hexe.write_path_open(SERVICE_RESTART):
+            return self._flow_refused(BLOCK_NO_WRITE_PATH)
+        _admin, refused = await self._admin_session(actor, token_type)
+        if refused is not None:
+            return self._flow_refused(refused)
+        if type(mode) is not HealMode:
+            return self._flow_refused("mode_not_allowed")
+        if mode is HealMode.AUTO_HEAL:
+            if not auto_heal_released():
+                return self._flow_refused(AUTO_NOT_RELEASED)
+            if standing_consent is not True:
+                return self._flow_refused("consent_missing")
+        if not self.loaded or self.closed:
+            return self._flow_refused("unknown_router")
+        wanted = self.router_ids() if router_id is None else [router_id]
+        targets = [rid for rid in wanted if self._router_loaded(rid)]
+        if not targets:
+            return self._flow_refused("router_not_loaded")
+        for rid in targets:
+            # every router's change is its own audited admin step
+            _verified, refused = await self._admin(actor, rid, rid)
+            if refused is not None:
+                return self._flow_refused(refused)
+        settings = self.store.settings
+        routers = dict(settings.routers)
+        for rid in targets:
+            routers[rid] = replace(settings.router(rid), mode=mode)
+        try:
+            self.store.set_settings(replace(settings, routers=routers))
+        except (HealStoreError, HealModelError):
+            return self._flow_refused("settings_refused")
+        for rid in targets:
+            self._audit_step(
+                AUDIT_ADMIN_STEP, rid, _verified, {"code": f"mode_{mode.value}"}
+            )
+        self._journal_signal_unless_swept()
+        return FlowResult(ok=True, code=f"mode_{mode.value}")
 
     # -- the verification after a call (C2-D2) ------------------------------------------
 
@@ -5102,13 +5492,13 @@ class HealEngine:
             return BLOCK_NOT_RELEASED
         if self.closed:
             return "engine_stopped"
-        if not self._approval_mode(router_id):
-            return "mode_changed"
         if action_id is None:
-            return None
+            return None if self._approval_mode(router_id) else "mode_changed"
         record = self.store.get(action_id)
         if record is None or record.router_id != router_id:
             return "record_gone"
+        if not self._mode_permits(record):
+            return "mode_changed"
         if record.flags.in_maintenance:
             return BLOCK_IN_MAINTENANCE
         neighbours = self._neighbour_gate(record)

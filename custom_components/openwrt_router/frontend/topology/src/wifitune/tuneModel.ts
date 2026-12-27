@@ -1,0 +1,318 @@
+/**
+ * tuneModel.ts — types and wording of the fleet Wi-Fi tuning
+ * (docs/wifi-tuning.md). Pure: no React, no network. Both views read the
+ * same answer of GET …/enterprise/wifi/tuning, so their numbers match.
+ */
+
+export type TuneState = 'unknown' | 'tuned' | 'improvable_auto' | 'improvable_admin';
+export type StepClass = 'auto' | 'admin' | 'never';
+export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
+
+export interface TuneStep {
+  router: string;
+  radio: string;
+  band: string;
+  channel_now: number;
+  channel: number;
+  width_mhz: number;
+  class: StepClass;
+  reasons: string[];
+  source: 'fleet' | 'neighbours';
+  order: number | null;
+  conflicts_before: number | null;
+  conflicts_after: number | null;
+  neighbours_now: number | null;
+  neighbours_target: number | null;
+  rollback_channel: number;
+}
+
+export interface NeighbourChannel {
+  channel: number;
+  networks: number;
+  strongest_dbm: number | null;
+  points: number;
+}
+
+export interface NeighbourRadio {
+  router: string;
+  radio: string;
+  band: string;
+  channel: number;
+  scanned: boolean;
+  age_s: number | null;
+  networks: number | null;
+  on_own_channel: number | null;
+  failed: string | null;
+}
+
+export interface ScanRow {
+  router: string;
+  radio: string;
+  band: string;
+  outcome: string;
+}
+
+export type Heard = 'strong' | 'medium' | 'weak' | 'not_heard' | 'unknown';
+
+export interface MeasuredPair {
+  band: string;
+  type: string;
+  radios: string[];
+  heard: Heard;
+  signal_dbm: number | null;
+}
+
+export interface WidthMove {
+  router: string;
+  radio: string;
+  channel_now: number;
+  width_now: number;
+  channel: number;
+  width_mhz: number;
+  dfs: boolean;
+}
+
+export interface Advice {
+  area: 'width' | 'power' | 'roaming';
+  kind: string;
+  band?: string;
+  radios?: string[];
+  width_mhz?: number | null;
+  left?: number;
+  instead_of?: number;
+  today?: number;
+  moves?: WidthMove[];
+  min_dbm?: number;
+  max_dbm?: number;
+  signal_dbm?: number | null;
+  with?: string[];
+  without?: string[];
+}
+
+export interface TuneData {
+  measured: { pairs: MeasuredPair[]; counts: Record<Heard, number>; harmless: number; measured: number };
+  advice: Advice[];
+  state: TuneState;
+  routers: number;
+  radios: number;
+  conflicts: number;
+  after_auto: number;
+  after_all: number;
+  counts: Record<StepClass, number>;
+  steps: TuneStep[];
+  neighbours: {
+    known: boolean;
+    radios: NeighbourRadio[];
+    bands: { band: string; channels: NeighbourChannel[] }[];
+    scan: { running: boolean; started_at: number | null; radios: ScanRow[] };
+  };
+  automation: { released: boolean; writer: boolean; state: string };
+  can_scan: boolean;
+  /** WiFi RF (the optional radio analysis): 'off', 'not_ready' or 'ready'. */
+  status?: string;
+}
+
+export interface TuneApi {
+  load(): Promise<TuneData>;
+  scan(): Promise<{ started: boolean; reason: string | null }>;
+}
+
+const BAND: Record<string, string> = { '2.4g': '2,4 GHz', '5g': '5 GHz', '6g': '6 GHz' };
+export const bandName = (band: string): string => BAND[band] ?? 'Band unbekannt';
+
+export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+export const CLASS_LABEL: Record<StepClass, string> = {
+  auto: 'Sicher automatisch',
+  admin: 'Entscheidet eine Fachperson',
+  never: 'Nie automatisch',
+};
+
+export const CLASS_HINT: Record<StepClass, string> = {
+  auto: 'Normale Funkmodule, Zielkanal überall erlaubt und ohne Radar. In dieser Reihenfolge wird es nach keinem Schritt schlechter.',
+  admin: 'Technisch möglich, aber mit einem Risiko, das eine Person abwägen muss.',
+  never: 'Diese Funkmodule tragen die Verbindung zwischen zwei Routern. Ein falscher Kanal trennt den Router vom Netz.',
+};
+
+/** Why a step is not automatic: [short for the list, plain sentence]. */
+export const REASON_TEXT: Record<string, [string, string]> = {
+  mesh_link: ['Mesh-Verbindung', 'Über dieses Funkmodul sind zwei Router per Funk verbunden. Beide Seiten müssten gleichzeitig wechseln.'],
+  repeater_uplink: ['Verbindung des Repeaters', 'Über dieses Funkmodul hängt ein Repeater am Netz.'],
+  uplink_parent_possible: ['Repeater auf demselben Kanal', 'Ein Repeater funkt auf demselben Kanal und hängt vielleicht an diesem Router. Er müsste dem Wechsel folgen.'],
+  router_held: ['Router zurückgestellt', 'An diesem Router läuft gerade ein Test.'],
+  ambiguous_radio: ['Funkmodul nicht eindeutig', 'Name und Funkmodul lassen sich nicht sicher zuordnen.'],
+  dfs_target: ['Radarkanal (DFS)', 'Auf dem Zielkanal muss der Router auf Wetterradar achten. Er schweigt vor dem Senden mindestens eine Minute und kann den Kanal wieder verlassen müssen.'],
+  channel_not_universal: ['Kanal nicht sicher erlaubt', 'Es ist nicht bekannt, ob dieses Gerät den Zielkanal benutzen darf.'],
+  band_not_proven: ['Plan nicht bewiesen', 'Für dieses Band ist nicht bewiesen, dass der Plan der beste ist.'],
+  neighbours_worse: ['Mehr Nachbarn auf dem Zielkanal', 'Auf dem Zielkanal hört dieser Router deutlich mehr fremde WLANs als heute.'],
+  needs_whole_plan: ['Nur zusammen sinnvoll', 'Allein würde dieser Wechsel eine neue Störung schaffen. Er lohnt sich nur zusammen mit den anderen Änderungen.'],
+};
+
+export const reasonShort = (code: string): string => REASON_TEXT[code]?.[0] ?? 'Weiterer Grund';
+export const reasonLong = (code: string): string => REASON_TEXT[code]?.[1] ?? 'Ein weiterer Grund, den diese Version des Panels nicht kennt.';
+
+export const SCAN_OUTCOME: Record<string, string> = {
+  scanned: 'gesucht',
+  uplink_radio: 'ausgelassen: trägt eine Verbindung zwischen Routern',
+  uplink_unknown: 'ausgelassen: Rolle des Funkmoduls unbekannt',
+  cac_unknown: 'ausgelassen: Radarkanal',
+  cac_active: 'ausgelassen: Radarprüfung läuft',
+  rate_limit_radio: 'ausgelassen: in der letzten Stunde schon gesucht',
+  rate_limit_router: 'ausgelassen: Router braucht eine Pause',
+  not_reached: 'nicht mehr drangekommen, bitte später noch einmal',
+  no_interface: 'ausgelassen: kein WLAN auf diesem Funkmodul',
+  failed_before: 'dieses Funkmodul kann nicht suchen',
+  invalid_argument: 'dieses Funkmodul kann nicht suchen',
+  not_found: 'dieser Router kann nicht suchen',
+  permission: 'dem Router fehlt das Recht zum Suchen',
+  timeout: 'Router hat nicht rechtzeitig geantwortet',
+  unreachable: 'Router nicht erreichbar',
+};
+export const scanOutcome = (code: string): string => SCAN_OUTCOME[code] ?? 'nicht gesucht';
+
+export const SCAN_WARNING =
+  'Während der Suche kann das WLAN eines Funkmoduls für wenige Sekunden stocken. Funkmodule mit einer Verbindung '
+  + 'zwischen Routern und Funkmodule auf Radarkanälen werden nie durchsucht. Die Suche läuft Router für Router und '
+  + 'dauert einige Minuten. Namen und Adressen fremder WLANs werden nicht gespeichert und nicht angezeigt.';
+
+export const LOCKED_TEXT =
+  'Die Automatik ist in dieser Version gesperrt. Es wird nichts an den Routern verändert, auch nicht nachts.';
+
+export const RF_OFF_TEXT =
+  'Die Abstimmung der Kanäle läuft auch ohne die genauere WLAN-Funkanalyse. Die ist im Moment ausgeschaltet. '
+  + 'Ein Administrator schaltet sie hier ein: Einstellungen → Geräte & Dienste → OpenWrt Router → Konfigurieren → '
+  + '„WLAN-Funkanalyse“, für jeden Router einzeln. Dann sieht man zusätzlich, wie voll die Kanäle wirklich sind.';
+
+export function stepText(s: TuneStep): string {
+  return `${s.router}, ${bandName(s.band)}: Kanal ${s.channel_now} → ${s.channel}`;
+}
+
+export interface Headline {
+  tone: Tone;
+  title: string;
+  text: string;
+}
+
+/** One sentence for everybody. Never says "good" without data. */
+export function tuneHeadline(d: TuneData): Headline {
+  const avoidable = Math.max(d.conflicts - d.after_all, 0);
+  if (d.state === 'unknown') {
+    return { tone: 'unknown', title: 'Noch nichts bekannt', text: 'Von den Routern liegen noch keine WLAN-Daten vor.' };
+  }
+  if (d.state === 'tuned') {
+    return d.conflicts === 0
+      ? { tone: 'ok', title: 'Gut abgestimmt', text: 'Die WLAN-Stationen stören sich gegenseitig nicht.' }
+      : {
+        tone: 'ok',
+        title: 'So gut, wie es geht',
+        text: `Es gibt mehr WLAN-Stationen als freie Kanäle. ${plural(d.conflicts, 'Überschneidung bleibt', 'Überschneidungen bleiben')}, besser geht es mit einer anderen Kanalwahl nicht.`,
+      };
+  }
+  if (d.state === 'improvable_auto') {
+    return {
+      tone: 'warn',
+      title: 'Lässt sich verbessern',
+      text: `${plural(d.counts.auto, 'Änderung wäre', 'Änderungen wären')} sicher und ohne Fachwissen möglich.`,
+    };
+  }
+  return {
+    tone: 'warn',
+    title: 'Lässt sich verbessern, aber nicht von selbst',
+    text: avoidable > 0
+      ? `${plural(avoidable, 'Überschneidung ließe', 'Überschneidungen ließen')} sich vermeiden. Dafür muss eine Fachperson entscheiden.`
+      : 'Die möglichen Änderungen muss eine Fachperson entscheiden.',
+  };
+}
+
+/** The busiest neighbour channel of a band, or null. */
+export function busiest(channels: NeighbourChannel[]): NeighbourChannel | null {
+  return channels.reduce<NeighbourChannel | null>((best, c) => (best === null || c.points > best.points ? c : best), null);
+}
+
+export function neighbourLine(d: TuneData): string {
+  if (d.neighbours.scan.running) return 'Die Suche läuft gerade.';
+  if (!d.neighbours.known) return 'Noch nicht gesucht.';
+  const parts = d.neighbours.bands.map(b => {
+    const top = busiest(b.channels);
+    return top ? `${bandName(b.band)}: am meisten los auf Kanal ${top.channel}` : null;
+  }).filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : 'Keine fremden WLANs gefunden.';
+}
+
+export function ageText(seconds: number | null): string {
+  if (seconds === null) return '—';
+  if (seconds < 3600) return `vor ${Math.max(1, Math.round(seconds / 60))} Min.`;
+  if (seconds < 86400) return `vor ${Math.round(seconds / 3600)} Std.`;
+  return `vor ${Math.round(seconds / 86400)} Tagen`;
+}
+
+export function tuneError(status: number | null): string {
+  if (status === 403) return 'Die WLAN-Abstimmung dürfen nur Administratoren sehen.';
+  if (status === 404) return 'Die WLAN-Abstimmung gibt es erst nach einem Neustart von Home Assistant.';
+  if (status === 503) return 'Die WLAN-Abstimmung startet noch. Bitte gleich noch einmal versuchen.';
+  return 'Die WLAN-Abstimmung lässt sich gerade nicht laden.';
+}
+
+export const HEARD_LABEL: Record<Heard, string> = {
+  strong: 'hören sich stark',
+  medium: 'hören sich mittel',
+  weak: 'hören sich schwach',
+  not_heard: 'hören sich nicht',
+  unknown: 'nicht gemessen',
+};
+
+export const AREA_TITLE: Record<Advice['area'], string> = {
+  width: 'Kanalbreite',
+  power: 'Sendeleistung',
+  roaming: 'Roaming',
+};
+
+export const AREA_EMPTY: Record<Advice['area'], string> = {
+  width: 'Kein Hinweis: Schmalere Kanäle brächten bei dieser Kanalbelegung nichts.',
+  power: 'Kein Hinweis. Verglichen wird nur, wo die Router ihre Sendeleistung melden.',
+  roaming: 'Kein Hinweis. Geprüft wird, ob die Client-Steuerung (usteer) auf allen WLAN-Routern antwortet.',
+};
+
+/** One piece of advice: [title, what it means and what to weigh]. */
+export function adviceText(a: Advice): [string, string] {
+  const band = bandName(a.band ?? '');
+  switch (a.kind) {
+    case 'narrow_24':
+      return [
+        `${band}: breiter Kanal auf ${plural(a.radios?.length ?? 0, 'Funkmodul', 'Funkmodulen')}`,
+        'Auf 2,4 GHz gibt es nur drei Kanäle, die sich nicht überlappen. Ein 40 MHz breiter Kanal belegt zwei davon und stört die anderen Stationen. Üblich sind 20 MHz.',
+      ];
+    case 'narrow_band':
+      return [
+        `${band}: mit ${a.width_mhz ?? '—'} MHz blieben ${a.left} statt ${a.instead_of} Überschneidungen`,
+        `Heute sind es ${a.today}. Schmalere Kanäle schaffen Platz für mehr Stationen nebeneinander, die Höchstgeschwindigkeit ganz nah am Router sinkt dafür. Bei vielen Stationen ist das meist der bessere Tausch.`,
+      ];
+    case 'power_spread':
+      return [
+        `${band}: Sendeleistung zwischen ${a.min_dbm} und ${a.max_dbm} dBm`,
+        'Die Stationen senden sehr unterschiedlich stark. Geräte bleiben dann gern an der lauten Station hängen, auch wenn eine andere näher ist. Ähnliche Werte helfen beim Wechsel zwischen den Stationen.',
+      ];
+    case 'power_cochannel':
+      return [
+        `${band}: zwei laute Stationen auf einem Kanal hören sich stark (${a.signal_dbm ?? '—'} dBm)`,
+        'Beide teilen sich die Sendezeit. Weniger Sendeleistung an einer oder beiden verkleinert den Bereich, in dem sie sich stören. Die Reichweite sinkt dabei auch.',
+      ];
+    case 'usteer_partial':
+      return [
+        `Client-Steuerung antwortet auf ${a.with?.length ?? 0} von ${(a.with?.length ?? 0) + (a.without?.length ?? 0)} WLAN-Routern`,
+        'usteer lenkt Geräte zur besten Station, wenn alle Stationen mitmachen. Läuft es nur auf einem Teil, fehlen ihm die anderen als Ziel. Das kann Absicht sein, zum Beispiel während eines Tests.',
+      ];
+    default:
+      return ['Weiterer Hinweis', 'Ein Hinweis, den diese Version des Panels nicht kennt.'];
+  }
+}
+
+/** How much the stations really disturb each other, for everybody. */
+export function measuredLine(d: TuneData): string {
+  const total = d.measured.pairs.length;
+  if (total === 0) return 'Keine Überschneidungen.';
+  if (d.measured.measured === 0) return 'Noch nicht gemessen. Das zeigt erst eine Suche nach Nachbar-WLANs.';
+  const rest = total - d.measured.measured;
+  return `${d.measured.harmless} von ${total} Überschneidungen sind harmlos, weil sich die Stationen kaum hören`
+    + (rest > 0 ? `. ${rest} noch nicht gemessen.` : '.');
+}

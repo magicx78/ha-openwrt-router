@@ -117,12 +117,16 @@ export const expertTitle = (type: string): string =>
 
 export const plainTitle = (type: string): string => PLAIN[type] ?? typeLabel(type);
 
+/** Over in a moment: their duration is only how long the incident was kept open. */
+const MOMENTS = new Set(['system_reboot', 'system_service_restart']);
+
 /** "3-mal, zusammen 1 Std. 5 Min., Router Flur" */
 export function groupDetail(g: WeeklyGroup, final: boolean): string {
-  const parts = [
-    g.count === 1 ? plainDuration(g.duration_s) : `${g.count}-mal, zusammen ${plainDuration(g.duration_s)}`,
-  ];
-  if (g.open > 0) parts.push(final ? 'am Ende der Woche noch nicht vorbei' : 'noch nicht vorbei');
+  const moment = MOMENTS.has(g.type);
+  const parts = moment
+    ? [`${g.count}-mal`]
+    : [g.count === 1 ? plainDuration(g.duration_s) : `${g.count}-mal, zusammen ${plainDuration(g.duration_s)}`];
+  if (!moment && g.open > 0) parts.push(final ? 'am Ende der Woche noch nicht vorbei' : 'noch nicht vorbei');
   if (g.routers.length > 0) parts.push(g.routers.join(', '));
   return parts.join(' · ');
 }
@@ -134,15 +138,49 @@ export const coverageOf = (r: WeeklyReport): number => Math.min(r.coverage.ratio
 
 const partial = (d: WeeklyDay): string => (d.ratio < MISSING ? dayLabel(d.date) : `${dayLabel(d.date)} teilweise`);
 
+/** Local calendar day and the part of it that has passed, in Home Assistant's time zone. */
+function localDay(ts: number, timeZone: string | null): { date: string; passed: number } {
+  const options: Intl.DateTimeFormatOptions = {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  };
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat('en-US', { ...options, timeZone: timeZone ?? undefined });
+  } catch {
+    format = new Intl.DateTimeFormat('en-US', options); // unknown zone name
+  }
+  const part = Object.fromEntries(format.formatToParts(new Date(ts * 1000)).map(p => [p.type, p.value]));
+  return {
+    date: `${part.year}-${part.month}-${part.day}`,
+    passed: (Number(part.hour) * 60 + Number(part.minute)) / 1440,
+  };
+}
+
+/** Days with a gap that the start of the recording does not explain. */
+function unexplainedHoles(r: WeeklyReport, timeZone: string | null): WeeklyDay[] {
+  const holes = r.days.filter(d => d.ratio < COMPLETE);
+  if (r.recorded_from === null) return holes;
+  const from = localDay(r.recorded_from, timeZone);
+  const now = localDay(r.generated_at ?? 0, timeZone);
+  return holes.filter(d => {
+    if (d.date !== from.date) return d.date > from.date;
+    const length = now.date === d.date ? now.passed : 1;
+    const possible = length - from.passed;
+    // the first minutes prove nothing either way
+    return possible > MISSING && d.ratio * length < possible * COMPLETE;
+  });
+}
+
 /** Sentences that name every gap; empty only for a complete report. */
 export function gapNotes(r: WeeklyReport, timeZone: string | null): string[] {
   const notes: string[] = [];
   if (r.recorded_from !== null) {
     notes.push(`Die Aufzeichnung begann erst am ${timeLabel(r.recorded_from, timeZone)} Uhr.`);
   }
-  const holes = r.days.filter(d => d.ratio < COMPLETE);
+  const holes = unexplainedHoles(r, timeZone);
   if (holes.length > 0) {
-    notes.push(`Es fehlen Daten: ${holes.map(partial).join('; ')}. Home Assistant lief da nicht oder kannte noch keinen Router.`);
+    // a date already ends with a full stop
+    notes.push(`Es fehlen Daten: ${holes.map(partial).join('; ').replace(/\.$/, '')}. Home Assistant lief da nicht oder kannte noch keinen Router.`);
   }
   if (r.incidents === null) {
     notes.push('Die Problemsuche lief nicht. Ob es Probleme gab, ist nicht bekannt.');
@@ -216,4 +254,6 @@ export function volumeText(x: WeeklyRouter): string {
   return `${formatBytes(x.rx)} geladen, ${formatBytes(x.tx)} gesendet`;
 }
 
-export const deviceName = (name: string | null): string => name ?? 'Gerät ohne Namen';
+/** "Handy", "Gerät von Espressif" or "Gerät ohne Namen". */
+export const deviceName = (d: { name: string | null; vendor?: string | null }): string =>
+  d.name ?? (d.vendor ? `Gerät von ${d.vendor}` : 'Gerät ohne Namen');

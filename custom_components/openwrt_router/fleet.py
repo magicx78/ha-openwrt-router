@@ -30,6 +30,7 @@ polls in a row.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -43,11 +44,13 @@ from homeassistant.util import dt as dt_util
 from .channel_plan import (
     _BAND_LABELS,
     MeshIface,
+    MeshPairs,
     PairEvidence,
     Radio,
     format_finding,
     mesh_ifaces_from_data,
     mesh_pairs,
+    phy_of,
     radios_from_ap_interfaces,
     rf_downgraded,
 )
@@ -63,6 +66,11 @@ from .issues import (
     async_raise_issue,
     router_unreachable_issue_id,
 )
+from .wifi_balance import balance_output
+from .wifi_neighbours import NeighbourStore
+from .wifi_neighbours import mutual as neighbour_mutual
+from .wifi_neighbours import overview as neighbour_overview
+from .wifi_tune import tuning_output
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -510,6 +518,17 @@ def fleet_channel_plan(
     a router out (entry unloading). Display only: nothing here talks to a
     router or changes a channel.
     """
+    radios, mesh = _fleet_radios(hass, own=own, exclude=exclude)
+    return fleet_plan(radios, mesh_pairs=mesh, rf=rf_pair_evidence(hass))
+
+
+def _fleet_radios(
+    hass: HomeAssistant,
+    *,
+    own: tuple[str, str, Any] | None = None,
+    exclude: str | None = None,
+) -> tuple[list[Radio], MeshPairs]:
+    """The radios of every loaded router and the proven mesh pairs."""
     radios: list[Radio] = []
     ifaces: list[MeshIface] = []
     for entry_id, title, coordinator in _plan_sources(hass, own):
@@ -518,9 +537,73 @@ def fleet_channel_plan(
         mine = radios_of(entry_id, title, coordinator)
         radios.extend(mine)
         ifaces.extend(mesh_ifaces_of(entry_id, coordinator, mine))
-    return fleet_plan(
-        radios, mesh_pairs=mesh_pairs(ifaces, radios), rf=rf_pair_evidence(hass)
+    return radios, mesh_pairs(ifaces, radios)
+
+
+_NEIGHBOURS_KEY = f"{DOMAIN}_wifi_neighbours"
+
+
+@callback
+def async_get_neighbour_store(hass: HomeAssistant) -> NeighbourStore:
+    """The per-HA-instance neighbour store (memory only), created on first use."""
+    store = hass.data.get(_NEIGHBOURS_KEY)
+    if store is None:
+        store = hass.data[_NEIGHBOURS_KEY] = NeighbourStore()
+    return store
+
+
+@callback
+def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[str, Any]:
+    """The panel answer of the fleet Wi-Fi tuning (route ``tuning``).
+
+    The channel plan's evaluation (same numbers as the Repairs issue) turned
+    into ordered, classified steps (:mod:`wifi_tune`), with the neighbour
+    networks of the last scans. Router names are the entries' titles; no
+    MAC, no address, no SSID. ``automation`` says why nothing is applied:
+    the shared write path is not released and this release has no writer.
+    Display only: nothing here talks to a router.
+    """
+    from .heal_engine import write_path_released
+
+    now = time.time() if now is None else now
+    radios, mesh = _fleet_radios(hass)
+    rf = rf_pair_evidence(hass)
+    plan = fleet_plan(radios, mesh_pairs=mesh, rf=rf)
+    store = async_get_neighbour_store(hass)
+    out = tuning_output(
+        plan, radios, mesh_pairs=mesh, rf=rf, neighbours=store.fresh(now)
     )
+    out["neighbours"] = neighbour_overview(store, radios, now)
+    txpower: dict[tuple[str, str], Any] = {}
+    usteer: dict[str, tuple[str, Any]] = {}
+    with_radio = {r.entry_id for r in radios}
+    for entry_id, title, coordinator in _plan_sources(hass):
+        data = getattr(coordinator, "data", None)
+        if data is None or entry_id not in with_radio:
+            continue
+        for iface in getattr(data, "ap_interfaces", None) or []:
+            ifname = str(iface.get("ifname") or "")
+            phy = str(iface.get("phy") or phy_of(ifname))
+            if phy and iface.get("txpower") is not None:
+                txpower.setdefault((entry_id, phy), iface.get("txpower"))
+        stability = getattr(data, "client_stability", None)
+        status = stability.get("usteer") if isinstance(stability, Mapping) else None
+        usteer[entry_id] = (title, status)
+    out.update(
+        balance_output(
+            plan,
+            radios,
+            txpower=txpower,
+            usteer=usteer,
+            mutual=lambda a, b: neighbour_mutual(store, a, b, now),
+        )
+    )
+    out["automation"] = {
+        "released": write_path_released(),
+        "writer": False,
+        "state": "locked",
+    }
+    return out
 
 
 # Keys a finding keeps in the panel answer (no entry ids, no RF evidence).
