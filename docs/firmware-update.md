@@ -78,7 +78,10 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 ## Vor der Freigabe
 
 1. Ausdrückliches Ja des Nutzers für einen ersten echten Router, möglichst einen, an dem nichts hängt und den
-   man am Gerät retten kann.
+   man am Gerät retten kann. Erteilt am 2026-12-27 für genau einen Router: `FIRMWARE_TRIAL` in
+   `firmware_engine.py` öffnet den Riegel nur für ihn und nur mit Backup. Dort steht der SHA-256 seiner zufälligen
+   Eintrags-ID, kein Name. Alle anderen Router zeigt die Karte als „noch nicht freigegeben“, der Server lehnt sie
+   ab, bevor er sie anspricht.
 2. Dort prüfen: freier Speicher, Dauer, Rückkehr, Pakete, WLAN. Die virtuelle Maschine ist ein PC-System; der
    Flash-Vorgang der Router-Modelle ist damit **nicht** geprüft.
 3. Danach einen Router hinter Mesh oder Repeater, zuletzt den Hauptrouter.

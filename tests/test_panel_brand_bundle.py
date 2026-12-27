@@ -135,10 +135,14 @@ BUNDLE_VERSIONS = {
     "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
     # router positions for everyone, channel plan with the allowed channels
     "2417aa5062fad97ff11ed94dae3f72809e48176ca8ed3252640a84e19288e893": "20261227-layout1",
+    # router updates: the first real run, one router, with a backup
+    "b6ee4721d88125578700ce395b9f4835e1ff55ce68c6125fd7cbc3083beba9a7": "20261227-fwtrial1",
     # long rows of a cable tooltip wrap
     "b0e9eaa7e7a2921a748b061ec13be8512180406b649a0f42ce1d5c2c33459b25": "20261227-names1",
-    # switch order unknown, added gateway port
-    "10de8b1b82cbd3cc6018f0ca5d4039c2b20817a7ab9e8520e842e340fbacb453": "20261227-traffic1",
+    # 1.66.0: both together
+    "0178b8ac00907f378200192e1025f1e8e97bbc02bfe95b1a44debc5ca2a41153": "20261227-bundle166-1",
+    # package 7: switch edges, client history, passphrase in one go
+    "bc2d82a0592e6bbad755a176e1733b395a4623be4a9c57ad129c8c786f34cef0": "20261227-paket7-1",
 }
 
 CDN_HOSTS = (

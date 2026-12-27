@@ -6,17 +6,6 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
-- **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
-  selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
-- **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
-  an ist. Vorher ging das nur im Security Center.
-- **Topologie:** Administratoren können die Anordnung der Router „Für alle speichern“. Wer in seinem Browser selbst
-  etwas verschiebt, behält seine eigene Anordnung.
-- **Zeitreise:** „Im Tab … öffnen“ führt jetzt zur Stelle selbst: im Configuration Manager zur genannten Version,
-  sonst zum Zeitverlauf, zum Testverlauf oder zu den Anomalien statt zur Übersicht.
-- **Kanalplan:** Der Vorschlag nutzt die Kanäle, die jedes Gerät bei seiner Kanalbreite nutzen darf, wenn die Option
-  „Funkanalyse: erlaubte Kanäle lesen“ an ist. Ohne diese Liste steht weiter „ungeprüft“ dabei.
-- **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
 - **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
   kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
 - **Backups, Passphrase ändern:** Die Passphrase der Archiv-Verschlüsselung lässt sich in einem Durchgang ändern. Bis zum
@@ -28,7 +17,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Portfreigaben:** Per UPnP geöffnete IPv6-Zugänge erscheinen in der Liste, wenn der Router sie in einer eigenen Datei
   führt (Option `upnp_lease_file6`).
 - **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-traffic1`, `_CARDS_VERSION` `20261227-cards14`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-paket7-1`, `_CARDS_VERSION` `20261227-cards14`.
 - **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen
   Geräte, sofern beide fest auf verschiedenen Kanälen stehen. Vorher blieb die Liste leer.
 
@@ -40,6 +29,32 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **Topologie:** Zwei Router, die nur per Mesh verbunden sind und sich gegenseitig sehen, hängen wieder beide am Baum.
+  Vorher hatte einer von ihnen keinen Weg zum Gateway.
+- **Selbstheilung (weiter nur beobachtend):** Ein per SSH abgeschaltetes dnsmasq galt bis zu sechs Stunden als
+  „eingeschaltet, läuft aber nicht“. Steht der Dienst, liest die Integration jetzt sofort neu nach.
+
+## [1.66.0] - 2026-12-27
+
+### Added
+
+- **OpenWrt-Updates per Klick, erster Einsatz** ([docs/firmware-update.md](docs/firmware-update.md)): Für einen
+  einzelnen, vom Besitzer benannten Router geöffnet, nur mit Backup. Für alle anderen bleibt die Funktion gesperrt.
+- **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
+  selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
+- **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
+  an ist. Vorher ging das nur im Security Center.
+- **Topologie:** Administratoren können die Anordnung der Router „Für alle speichern“. Wer in seinem Browser selbst
+  etwas verschiebt, behält seine eigene Anordnung.
+- **Zeitreise:** „Im Tab … öffnen“ führt jetzt zur Stelle selbst: im Configuration Manager zur genannten Version,
+  sonst zum Zeitverlauf, zum Testverlauf oder zu den Anomalien statt zur Übersicht.
+- **Kanalplan:** Der Vorschlag nutzt die Kanäle, die jedes Gerät bei seiner Kanalbreite nutzen darf, wenn die Option
+  „Funkanalyse: erlaubte Kanäle lesen“ an ist. Ohne diese Liste steht weiter „ungeprüft“ dabei.
+- **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle166-1`, `_CARDS_VERSION` `20261227-cards13`.
+
+### Fixed
+
 - **Netzwerkdiagnose:** Antwortet die nächste Station nicht mehr, die früher geantwortet hat, steht dort genau das
   statt „Mögliche Firewall-Einschränkung“.
 - **Stabilität und Zeitreise:** Geräte an einem Access Point zeigen jetzt Namen und IP-Adresse, die nur der Router mit
@@ -47,10 +62,6 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Backups:** Nach einem Neustart von Home Assistant wird ein Router nicht mehr ein zweites Mal gesichert, wenn der
   Tageslauf keine Änderung gefunden hatte.
 - **Diagnose:** Ein eigener Router am Mesh erscheint nicht mehr als „WLAN-Client ohne IP-Adresse“.
-- **Topologie:** Zwei Router, die nur per Mesh verbunden sind und sich gegenseitig sehen, hängen wieder beide am Baum.
-  Vorher hatte einer von ihnen keinen Weg zum Gateway.
-- **Selbstheilung (weiter nur beobachtend):** Ein per SSH abgeschaltetes dnsmasq galt bis zu sechs Stunden als
-  „eingeschaltet, läuft aber nicht“. Steht der Dienst, liest die Integration jetzt sofort neu nach.
 - **Topologie:** Lange Zeilen am Kabel brechen um, „Vertrauen“ steht auf Deutsch.
 
 ## [1.65.0] - 2026-12-27
