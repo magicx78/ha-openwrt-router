@@ -20,12 +20,28 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **Optionen in Abschnitte teilen:** 24 Felder auf einer Seite, teils mit technischen Namen.
 - [ ] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
+### Offen aus der Panel-Durchsicht 2026-12-27
+
+- [x] **Tabs am echten Panel (1.59.14) angesehen,** Funde behoben (CHANGELOG „Unreleased“).
+  Kanalplan im Panel bestätigt: 11 Konflikte, 2 vermeidbar, 9 unvermeidbar; „ungeprüft“ einmal je
+  Vorschlag; WiFi-Status „Aus“. „Bereit“ ist nicht zu sehen, solange die Funkanalyse aus ist.
+- [ ] **Nach dem Update am echten Panel prüfen:** Namen im Tab „Geräte“, Filter und Lease-Zeit der
+  Clients, Risiko „Niedrig“ im Configuration Manager bei unveränderter Konfiguration.
+- [ ] **„Ansicht anpassen“** setzt nur Zoom und Lage zurück; große Topologien passen danach nicht
+  ganz ins Fenster.
+- [ ] **Beschriftung der Kante „LAN1“** liegt teils hinter der Switch-Karte.
+- [ ] **Router-Kürzel statt Namen** im Security Center (`rtr_…`) und in der Netzwerkdiagnose
+  („Router <Kürzel>“): klären, ob die Maskierung in der Anzeige gewollt ist.
+- [ ] **Nicht geprüft:** „Verlauf“ (Netzwerkdiagnose), „AP-Vergleich“ (Stabilität), Enterprise-Tabs
+  in Handy-Breite.
+
 ### Offen aus 1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit)
 
-- [ ] **Nach dem Update an der echten Instanz prüfen:** Statusleiste, Seitenleiste, Fußzeile und
-  Tab „Alarme“ zeigen dieselbe Zahl; ein Eintrag außerhalb der Planung nennt unter „Was würde
-  blockieren“ nur `blocked_by`. Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem
-  Titel in der „Zeitreise“.
+- [x] **An der echten Instanz geprüft (2026-12-27):** Statusleiste, Seitenleiste, Fußzeile und Tab
+  „Alarme“ zeigen dieselbe Zahl.
+- [ ] **Nach dem Update an der echten Instanz prüfen:** Ein wartender Eintrag außerhalb der Planung
+  nennt unter „Was würde blockieren“ nur `blocked_by` (am 2026-12-27 gab es keinen offenen Eintrag).
+  Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem Titel in der „Zeitreise“.
 
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 

@@ -944,7 +944,7 @@ def router_summary(ctx: RequestContext, state: Any) -> dict[str, Any]:
         "error_reason": runtime.error_reason(rid),
         "running": state.running,
         "last_backup_at": _iso(state.last_backup_at),
-        "last_success_at": _iso(state.last_backup_at),
+        "last_success_at": _iso(state.last_success_at),
         "last_attempt_at": _iso(state.last_attempt_at),
         "versions": state.version_count,
         "version_count": state.version_count,

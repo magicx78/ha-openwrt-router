@@ -21,7 +21,10 @@ interface Props {
   totalNodes: number;
   onlineNodes: number;
   totalClients: number;
+  /** All open problems (critical ones included). */
   warningCount: number;
+  /** The critical ones among them: only they turn the pill red. */
+  criticalCount?: number;
   pingMs: number | null | undefined;
   trafficMode: boolean;
   heatmapMode: boolean;
@@ -72,6 +75,7 @@ export function StatusBar({
   onlineNodes,
   totalClients,
   warningCount,
+  criticalCount = 0,
   pingMs,
   trafficMode,
   heatmapMode,
@@ -95,7 +99,7 @@ export function StatusBar({
   onToggleMotion,
 }: Props) {
   const allOnline = onlineNodes === totalNodes;
-  const healthClass = warningCount === 0 ? 'health-ok' : warningCount <= 2 ? 'health-warn' : 'health-crit';
+  const healthClass = warningCount === 0 ? 'health-ok' : criticalCount === 0 ? 'health-warn' : 'health-crit';
   const healthLabel = warningCount === 0 ? 'OK' : countLabel(warningCount, 'Problem', 'Probleme');
 
   return (

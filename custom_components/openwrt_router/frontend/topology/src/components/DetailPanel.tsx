@@ -535,7 +535,8 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
       {(data.rxBytes != null || data.txBytes != null) && (
         <div className="detail-section">
           <div className="detail-section__heading">Daten (Session)</div>
-          <BytesBars rx={data.rxBytes ?? 0} tx={data.txBytes ?? 0} />
+          {/* AP counters: its tx is the client's download */}
+          <BytesBars down={data.txBytes ?? 0} up={data.rxBytes ?? 0} />
         </div>
       )}
 
@@ -584,12 +585,12 @@ function WanTrafficBars({ down, up }: { down: number; up: number }) {
   );
 }
 
-function BytesBars({ rx, tx }: { rx: number; tx: number }) {
-  const max = Math.max(rx, tx, 1);
+function BytesBars({ down, up }: { down: number; up: number }) {
+  const max = Math.max(down, up, 1);
   return (
     <div className="mini-bar-group">
-      <MiniBar label="RX" pct={rx / max * 100} color="var(--accent)"  value={formatBytes(rx)} />
-      <MiniBar label="TX" pct={tx / max * 100} color="var(--success)" value={formatBytes(tx)} />
+      <MiniBar label="↓" pct={down / max * 100} color="var(--accent)"  value={formatBytes(down)} />
+      <MiniBar label="↑" pct={up   / max * 100} color="var(--success)" value={formatBytes(up)} />
     </div>
   );
 }

@@ -30,6 +30,29 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „unbekannt“ bei fehlenden Daten. Die Einheit bleibt GB, jetzt mit mehr Nachkommastellen.
 - **RAM-Fehlalarm im Panel und im Ereignisverlauf.** Beide zählten den Seiten-Cache als belegt.
   Sie rechnen jetzt wie der Reparaturhinweis. Der Sensor „Speichernutzung“ bleibt unverändert.
+- **Panel, Tab „Geräte“:** Am Computer fehlten die Namen der Access Points, und Modell und IP lagen
+  übereinander. Der Auslastungsbalken steht jetzt in einer eigenen Zeile.
+- **Panel, Tab „Clients“:** Der Filter „Offline“ zeigte verbundene Geräte mit schwachem Signal,
+  „Online“ blendete sie aus. Dafür gibt es jetzt den eigenen Filter „Schwaches Signal“.
+- **Panel: Download und Upload der Clients waren vertauscht** (Tab „Traffic“ und Client-Detail). Die
+  Zähler stammen vom Access Point: Was er sendet, ist der Download des Geräts.
+- **„Lease bis: Abgelaufen“ bei verbundenen Geräten.** `luci-rpc` liefert die Restzeit in Sekunden,
+  gelesen wurde sie als Zeitpunkt. Betraf Router, bei denen die Lease-Datei nicht lesbar ist, und auch
+  `dhcp_expires` an den WLAN-Schaltern.
+- **Configuration Manager: falsches Risiko „Mittel“ und veraltetes „Letztes Backup“.** Ein Lauf ohne
+  Änderung legt keine neue Version an und zählte deshalb nicht. Übersicht und Detail nennen jetzt den
+  letzten guten Lauf und seit wann der Stand gleich ist. Nach einem Fehler beendet auch ein Lauf ohne
+  Änderung den Zustand „Fehlgeschlagen“. Der Sensor „Letztes Backup“ bleibt unverändert.
+- **Panel: Problemanzeige oben war ab drei Problemen rot,** auch ohne kritisches. Rot heißt jetzt
+  „mindestens ein kritisches Problem“, sonst gelb wie in der Fußzeile.
+- **Panel, Texte:** „Alarme“ nennt das Signal als Grund und bildet die Mehrzahl richtig. „Diagnose“
+  zeigt Ereignisse mit deutschem Titel, neueste zuerst, auffällige Clients mit Namen und
+  WAN-Reconnects nur bei Routern mit WAN; „Ereignisse 24 h“ erklärt, was gezählt wird.
+- **Security Center, „Erkennungen“:** Liefert nur ein Teil der Router ein Log, stand dort „noch keine
+  Daten empfangen“, obwohl es schon Hinweise gab. Jetzt „Bei einigen Routern fehlt die Quelle“.
+- **Self-Healing:** Das Ergebnis der Vorabprüfung hieß „? clear“, jetzt „nichts sperrt“ oder
+  „gesperrt“. Nur Anzeige.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-panelcheck-1`.
 
 ## [1.59.14] - 2026-12-27
 

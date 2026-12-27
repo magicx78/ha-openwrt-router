@@ -7,6 +7,7 @@
 import React from 'react';
 import { TopologyData, AccessPoint, Client, NodeStatus } from '../types';
 import { useProblems, Alert } from '../useAlerts';
+import { signalQualityText } from '../layout';
 import { countLabel } from '../utils/format';
 import { StatusDot } from './StatusDot';
 import { IconRouter, IconAP, IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
@@ -85,7 +86,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
 
       {/* ── Anomaly alerts: warning ── */}
       {warning.length > 0 && (
-        <AlertSection heading={`${warning.length} Warnung${warning.length !== 1 ? 'en' : ''}`} severity="warning">
+        <AlertSection heading={countLabel(warning.length, 'Warnung', 'Warnungen')} severity="warning">
           {warning.map(alert => (
             <AnomalyRow key={alert.id} alert={alert} onClick={() => handleAlertClick(alert)} />
           ))}
@@ -107,7 +108,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
 
       {/* ── Warning APs ── */}
       {statusAPs.length > 0 && (
-        <AlertSection heading={`${statusAPs.length} AP mit Warnung`} severity="warning">
+        <AlertSection heading={countLabel(statusAPs.length, 'AP mit Warnung', 'APs mit Warnung')} severity="warning">
           {statusAPs.map(ap => (
             <AlertNodeRow
               key={ap.id}
@@ -123,7 +124,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
 
       {/* ── Offline clients ── */}
       {offlineClients.length > 0 && (
-        <AlertSection heading={`${offlineClients.length} Client offline`} severity="offline">
+        <AlertSection heading={countLabel(offlineClients.length, 'Client offline', 'Clients offline')} severity="offline">
           {offlineClients.map(c => (
             <AlertClientRow
               key={c.id}
@@ -137,7 +138,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
 
       {/* ── Warning clients ── */}
       {warningClients.length > 0 && (
-        <AlertSection heading={`${warningClients.length} Client mit Warnung`} severity="warning">
+        <AlertSection heading={countLabel(warningClients.length, 'Client mit Warnung', 'Clients mit Warnung')} severity="warning">
           {warningClients.map(c => (
             <AlertClientRow
               key={c.id}
@@ -223,7 +224,11 @@ function AlertClientRow({ client, apName, onClick }: {
       </div>
       <div className="alert-row__info">
         <div className="alert-row__name">{client.name !== client.mac ? client.name : client.hostname || client.mac}</div>
-        <div className="alert-row__sub">{client.ip || client.mac} · {apName}</div>
+        {/* a client gets "warning" only for its signal (api.ts signalStatus) */}
+        <div className="alert-row__sub">
+          {client.status === 'warning' && client.signal ? `Signal ${signalQualityText(client.signal)}: ${client.signal} dBm · ` : ''}
+          {client.ip || client.mac} · {apName}
+        </div>
       </div>
       <StatusDot status={client.status} />
     </div>

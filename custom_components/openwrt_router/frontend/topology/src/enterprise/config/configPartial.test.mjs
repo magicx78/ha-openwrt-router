@@ -105,6 +105,13 @@ test('without attempt, or with a usable backup, the text stays as before', () =>
   assert.ok(ok.startsWith(formatTime(at)), ok);
 });
 
+test('an unchanged configuration: time of the last good run, then since when it is the same', () => {
+  const made = '2026-11-01T03:41:12+00:00', seen = '2026-11-18T03:41:12+00:00';
+  const text = lastBackupText(summary({ status: 'ok', versions: 1, last_backup_at: made, last_success_at: seen }), NOW);
+  assert.ok(text.startsWith(formatTime(seen)), text);
+  assert.ok(text.endsWith(`, unverändert seit ${formatTime(made)}`), text);
+});
+
 // ── Point 2: reasons of an incomplete run in plain text ───────────────────
 
 const CAUSES = {

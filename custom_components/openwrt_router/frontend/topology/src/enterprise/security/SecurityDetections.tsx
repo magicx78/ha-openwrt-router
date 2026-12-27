@@ -22,6 +22,7 @@ import {
   formatRelativeTs,
   formatTs,
   label,
+  detectionGapLines,
   rateLimitedText,
   reasonText,
   shortId,
@@ -96,12 +97,7 @@ export function SecurityDetections({ api, now, rev }: { api: SecurityApi; now: n
                   <span className="sec-row__title">{detectionTitle(d.id)}</span>
                   {d.formatUnconfirmed && <ToneBadge tone="warn">Format unbestätigt</ToneBadge>}
                 </div>
-                {d.reason.length > 0 && d.availability !== 'available' && (
-                  <div className="cfg-hint">Grund: {reasonText(d.reason)}</div>
-                )}
-                {d.missing.length > 0 && (
-                  <div className="cfg-hint">Fehlende Quelle: {d.missing.map(sourceName).join(', ')}</div>
-                )}
+                {detectionGapLines(d).map(line => <div key={line} className="cfg-hint">{line}</div>)}
                 {notes.length > 0 && (
                   <ul className="cfg-list cfg-list--warn">{notes.map(n => <li key={n}>{n}</li>)}</ul>
                 )}

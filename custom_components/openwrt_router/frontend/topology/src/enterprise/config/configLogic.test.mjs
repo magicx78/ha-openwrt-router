@@ -160,6 +160,8 @@ test('routerRisk ranks drift, failures and stale backups', () => {
   assert.equal(routerRisk(router({ last_backup_at: '2026-11-01T00:00:00Z' }), NOW), 'medium');
   assert.equal(routerRisk(router({ versions: 0, last_backup_at: null, status: 'never' }), NOW), 'medium');
   assert.equal(routerRisk(router(), NOW), 'low');
+  // An unchanged configuration makes no new version, the backup still ran.
+  assert.equal(routerRisk(router({ last_backup_at: '2026-11-01T00:00:00Z', last_success_at: '2026-11-18T03:41:12Z' }), NOW), 'low');
   // An acknowledged drift is no longer a risk.
   assert.equal(routerRisk(router({ drift: { state: 'acknowledged', critical_count: 2 } }), NOW), 'low');
 });

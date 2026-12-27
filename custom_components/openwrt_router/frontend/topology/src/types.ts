@@ -247,8 +247,8 @@ export interface Client {
   manufacturer?: string;
   connectedSince?: number; // seconds since connection (from hostapd connected_time)
   dhcpExpires?: number;    // unix timestamp when DHCP lease expires
-  rxBytes?: number | null; // bytes received since connection (from hostapd)
-  txBytes?: number | null; // bytes transmitted since connection (from hostapd)
+  rxBytes?: number | null; // received by the AP since connection = client upload
+  txBytes?: number | null; // sent by the AP since connection = client download
   vlanId?: number;         // VLAN this client belongs to (matched via subnet)
   // True when the backend reported the client via hostapd (WiFi). False/undefined
   // means the client was learned only from DHCP/ARP and is most likely wired.

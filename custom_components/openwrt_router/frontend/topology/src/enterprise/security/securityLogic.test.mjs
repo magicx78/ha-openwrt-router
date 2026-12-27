@@ -13,6 +13,7 @@ import {
   TIMELINE_KIND_LABEL,
   buildSettingsUpdate,
   coverageFleetText,
+  detectionGapLines,
   detectionNotes,
   detectorSource,
   devicesObserved,
@@ -581,4 +582,12 @@ test('cov panel: the log path view and the coverage list show the same N of M', 
   // per-router statuses carry no fleet counts
   const d = parseDetectionsView({ sources: { r1: { [FW]: { source: FW, availability: 'not_available', reason: 'sender_unknown' } } } });
   assert.equal(d.sources.r1[0].fleet, null);
+});
+
+test('a detection that lacks a source on some routers does not claim "no data yet"', () => {
+  const d = { id: 'fw_blocked', reason: ['no_data_yet'], missing: ['security.center.firewall_log'], limitations: [], learning: false, formatUnconfirmed: false };
+  assert.deepEqual(detectionGapLines({ ...d, availability: 'limited' }), ['Bei einigen Routern fehlt die Quelle: Firewall-Log (Syslog)']);
+  assert.deepEqual(detectionGapLines({ ...d, availability: 'not_available' }),
+    ['Grund: noch keine Daten empfangen', 'Fehlende Quelle: Firewall-Log (Syslog)']);
+  assert.deepEqual(detectionGapLines({ ...d, availability: 'available' }), []);
 });
