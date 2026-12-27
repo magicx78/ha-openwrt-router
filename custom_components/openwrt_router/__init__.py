@@ -58,6 +58,7 @@ from .const import (
 from .coordinator import OpenWrtCoordinator
 from .fleet import (
     async_get_channel_plan_monitor,
+    async_get_neighbour_store,
     async_get_outage_tracker,
     usteer_node_info,
 )
@@ -669,6 +670,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         )
     )
     entry.async_on_unload(partial(channel_plan.unregister, entry.entry_id))
+    # Neighbour networks heard by this router (memory only) go with it.
+    entry.async_on_unload(
+        partial(async_get_neighbour_store(hass).forget, entry.entry_id)
+    )
 
     # 1.49.2: drop the ifname-keyed duplicates of the Wi-Fi switches (and the
     # radio sensors) that 1.48.0-1.49.1 registered, before the platforms

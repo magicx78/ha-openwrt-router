@@ -10,6 +10,28 @@ Stand: 2026-12-27 · Version: v1.61.0
 
 ## Backlog
 
+### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
+
+- [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
+  Gründen, Reihenfolge und Rückweg (`tests/test_wifi_tune_v1620.py`, im Browser mit Beispieldaten
+  geprüft).
+- [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet; gesperrt, ohne
+  Anbindung an echte Router.
+- [ ] **Nach dem Update am echten Panel prüfen:** Karte und Tab mit den echten sieben Routern, gleiche
+  Zahl wie im Kanalplan.
+- [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
+  (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
+  Der Administrator startet sie selbst im Panel.
+- [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
+- [ ] **Router zurückstellen** (zum Beispiel während eines Tests): Die Logik kennt den Grund
+  „Router zurückgestellt“, es fehlt die Bedienung.
+- [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
+  Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
+  Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`.
+- [ ] **Weitere Stellgrößen:** Kanalbreite, Sendeleistung und Roaming (usteer) flottenweit
+  abstimmen. Heute nur Kanäle; schmalere Kanäle stehen als „Idee“ im Tab.
+- [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet.
+
 ### Offen aus den Dashboard-Karten (1.60.0)
 
 - [ ] **Nach dem Update an der echten Instanz prüfen:** beide Karten im Karten-Auswahlfenster, Suche nach

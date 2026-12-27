@@ -19,11 +19,12 @@ const bundle = readFileSync(join(here, '../../../../dist/topology-bundle.js'), '
 
 const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? []).length;
 
+// the last + 1 of GET and POST: Wi-Fi tuning (read the tuning, start a neighbour scan)
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 2 + 1 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 
