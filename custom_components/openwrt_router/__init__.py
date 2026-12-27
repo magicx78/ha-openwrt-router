@@ -548,6 +548,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         partial(async_clear_issue, hass, ram_high_issue_id(entry.entry_id))
     )
 
+    # Internet log: when the internet was gone, from the test every poll does
+    # anyway (no router call). Never fails setup.
+    try:
+        from .internet_log_engine import async_setup_internet_log
+
+        await async_setup_internet_log(hass, entry, coordinator)
+    except Exception:
+        _LOGGER.warning(
+            "Internet log setup failed for '%s'", entry.title, exc_info=True
+        )
+
     # Network intelligence: one fleet-wide engine collects the events of all
     # routers from data the coordinator already has (no extra router calls).
     # Its store is loaded before the first ingest. An add-on like the panel:
@@ -757,6 +768,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
                 "Network intelligence unload raised for '%s'",
                 entry.title,
                 exc_info=True,
+            )
+        try:
+            from .internet_log_engine import async_unload_internet_log
+
+            await async_unload_internet_log(hass, entry.entry_id)
+        except Exception:
+            _LOGGER.warning(
+                "Internet log unload raised for '%s'", entry.title, exc_info=True
             )
         # After the last router: write the client history now.
         try:

@@ -713,6 +713,11 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._failure_count: int = 0
         self._failure_since: datetime | None = None
         self._outage_tracker: FleetOutageTracker | None = None
+        # Told about every finished poll, also each failed one (HA calls the
+        # listeners only for the first failure in a row).
+        self._poll_observer: Callable[[OpenWrtCoordinatorData | None], None] | None = (
+            None
+        )
         # CPU history: deque of {ts, cpu, mem} — 1h at 30s resolution
         self._cpu_history: deque[dict[str, Any]] = deque(maxlen=CPU_HISTORY_MAX_POINTS)
         # Event timeline tracking
@@ -860,7 +865,13 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self.poll_running = True
         # --- Ende Traffic Analytics ---
         try:
-            return await self._async_poll()
+            data = await self._async_poll()
+        except Exception:
+            self._notify_poll(None)
+            raise
+        else:
+            self._notify_poll(data)
+            return data
         finally:
             # --- Traffic Analytics (Phase 5) ---
             self.poll_running = False
@@ -1618,6 +1629,21 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     def attach_outage_tracker(self, tracker: FleetOutageTracker) -> None:
         """Report outages of this router to the fleet-wide tracker (wired in __init__)."""
         self._outage_tracker = tracker
+
+    def attach_poll_observer(
+        self, observer: Callable[[OpenWrtCoordinatorData | None], None]
+    ) -> None:
+        """Report every finished poll; None means it failed (wired in __init__)."""
+        self._poll_observer = observer
+
+    def _notify_poll(self, data: OpenWrtCoordinatorData | None) -> None:
+        """Tell the observer; its failure never reaches the poll."""
+        if self._poll_observer is None:
+            return
+        try:
+            self._poll_observer(data)
+        except Exception:
+            _LOGGER.exception("%s: Poll observer failed", self.name)
 
     def _record_failure(self, error_type: str) -> None:
         """Count a failed poll; report the router as down past the threshold."""
