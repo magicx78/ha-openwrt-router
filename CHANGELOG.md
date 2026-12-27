@@ -4,6 +4,20 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Tests vom Router aus** in der Netzwerkdiagnose ([Abschnitt 16](docs/network-diagnostics.md)). Jeder
+  Router prüft auf Wunsch selbst den Weg zu seiner nächsten Station: ein Access Point zum Hauptrouter,
+  der Hauptrouter zum Modem oder Anbieter. Damit bekommen Access Points Antwortzeit, Verlust, Jitter
+  und eine echte Bewertung statt „unbekannt“, und der Binärsensor „Gateway erreichbar“ einen Wert. Ab
+  Werk aus. Drei kleine Pakete, höchstens alle 15 Minuten (einstellbar ab 5 Minuten), nie zwei Router
+  gleichzeitig, nicht bei hoher Last oder wenig Speicher.
+- **Karte „Verbindung der Router“ in „Einfach“**: sagt je Router, ob es klemmt und was man tun kann. Ein
+  Administrator schaltet die Prüfung dort ein und aus. „Experte“ zeigt die Messwerte und den Verlauf.
+- Es sind keine neuen Router-Rechte nötig, wenn auf dem Router LuCI installiert ist und sich Home
+  Assistant als `root` anmeldet. Fehlt das Recht, steht dort „nicht geprüft“ mit dem Grund. An echten
+  Routern noch nicht geprüft.
+
 ## [1.62.0] - 2026-12-27
 
 ### Added

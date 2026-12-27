@@ -53,7 +53,7 @@ ha-openwrt-router/
 │   ├── enterprise_core.py, core_*.py     # Core: Router-Identität, Registry, Audit, Guard, Maskierung (core_masking)
 │   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views)
 │   ├── security_*.py           # Security Center (security_center, security_model, security_rules, security_views)
-│   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views)
+│   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views); diag_router_tests = Tests vom Router aus (Regeln und Ablauf, Option router_tests, ab Werk aus), einziger Nutzer von api.async_diag_router_ping; Karte in frontend/…/links
 │   ├── rf_*.py, wifi_rf_entities.py  # WiFi RF Intelligence (rf_center, rf_collector, rf_privacy, rf_views)
 │   ├── channel_plan.py, channel_suggest.py  # Kanalplan (reine Logik): Befunde, ab 1.59.12 bewiesene Mesh-Paare (mesh_pairs) und Flotten-Kanalvorschlag mit vermeidbar/unvermeidbar (fleet_plan); fleet.fleet_channel_plan für Repair, Sensor und Panel-Route `enterprise/wifi/channel_plan`; nur Anzeige, nie ein Kanalwechsel
 │   ├── wifi_tune*.py, wifi_balance.py, wifi_neighbours.py, wifi_scan.py  # WLAN-Abstimmung (docs/wifi-tuning.md): Schritte, Klassen, Reihenfolge (wifi_tune, reine Logik); automatischer Lauf ohne Aufrufer und ohne Schreiber für echte Router (wifi_tune_run, gesperrt); Nachbar-WLANs nur als Kanal und Stärke im Speicher (wifi_neighbours); gemessene Überschneidungen und Hinweise zu Breite, Leistung, Roaming (wifi_balance, reine Logik); Suche nur auf Knopf eines Administrators, einziger Nutzer von api.async_rf_scan (wifi_scan); fleet.wifi_tuning_output für die Routen `enterprise/wifi/tuning` und `neighbours/scan`; Frontend in frontend/…/wifitune
@@ -78,7 +78,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, links/ = Verbindung der Router)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback

@@ -1,0 +1,5 @@
+/* Router tests: card "Verbindung der Router" in "Einfach" (.links). */
+.links-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 12px; border-bottom: 1px solid var(--border); }
+.links-head .simple-problem__title { font-size: 17px; }
+.links .simple-problem:first-child { padding-top: 14px; }
+.links-text { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }

@@ -31,6 +31,8 @@ import { HealCard } from '../healing/HealCard';
 import type { HealApi } from '../healing/healApi';
 import { TuneCard } from '../wifitune/TuneCard';
 import type { TuneApi } from '../wifitune/tuneModel';
+import { LinksCard } from '../links/LinksCard';
+import type { LinksApi } from '../links/linksModel';
 
 interface Props {
   data: TopologyData;
@@ -43,6 +45,8 @@ interface Props {
   heal?: HealApi;
   /** Fleet Wi-Fi tuning; absent in tests of other cards. */
   tune?: TuneApi;
+  /** Router tests; absent in tests of other cards. */
+  links?: LinksApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -131,7 +135,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune, links, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -242,6 +246,8 @@ export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune
             </ul>
           </section>
         )}
+
+        {links && !data.noRouters && <LinksCard api={links} />}
 
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
 

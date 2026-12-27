@@ -19,6 +19,7 @@
  */
 
 import { routerLabel } from '../wifi/wifiLogic.ts';
+import { TEST_REASON_TEXT } from '../../links/linksModel.ts';
 import type {
   ChainStage,
   Finding,
@@ -32,7 +33,7 @@ import type {
   Overview,
   PointScore,
   PointView,
-  RunResult,
+  RouterTestView, RunResult,
   RunResultEntry,
   Settings,
   SettingsDraft,
@@ -57,6 +58,8 @@ export const MAX_RUN_TARGETS = 16;
 /** Mirrors DIAG_MIN/MAX_INTERVAL_SECONDS (const.py). */
 export const INTERVAL_MIN_S = 60;
 export const INTERVAL_MAX_S = 86400;
+/** const.py: DIAG_ROUTER_TEST_MIN_INTERVAL_SECONDS (the maximum is the same day). */
+export const ROUTER_TEST_MIN_S = 300;
 /** Below this coverage (percent) a score is low-confidence (diag_score.MIN_COVERAGE). */
 export const MIN_COVERAGE_PCT = 50;
 
@@ -441,6 +444,7 @@ export const REASON_TEXT: Record<string, string> = {
   no_measurement_yet: 'noch keine Messung',
   no_executor: 'Router-Messungen nicht verfügbar',
   not_measured: 'nicht gemessen',
+  ...TEST_REASON_TEXT,
   ...CLASS_TEXT,
 };
 
@@ -596,6 +600,27 @@ function parseGateway(v: unknown): GatewayView | null {
   return o ? { reachable: bool(o.state), reason: str(o.reason) } : null;
 }
 
+function parseRouterTest(v: unknown): RouterTestView | null {
+  const o = obj(v);
+  if (!o) return null;
+  const day = obj(o['24h']);
+  return {
+    state: str(o.state), reason: str(o.reason), link: str(o.link),
+    measuredAt: num(o.measured_at), sent: num(o.sent), received: num(o.received), rttMs: num(o.rtt_ms),
+    day: day && { lossPct: num(day.loss_pct), meanMs: num(day.mean_ms), jitterMs: num(day.jitter_ms), coverage: num(day.coverage) },
+  };
+}
+
+/** Where the test goes and how it stands; null = nothing to show (off, older backend). */
+export function routerTestHead(t: RouterTestView | null): { target: string; note: string | null } | null {
+  if (!t || t.state === null || t.state === 'off') return null;
+  const target = t.link === 'provider' ? 'zum Modem oder Anbieter' : 'zum nächsten Router';
+  if (t.state === 'measured') return { target, note: null };
+  if (t.state === 'silent') return { target, note: 'antwortet nicht auf Ping, daher keine Werte' };
+  if (t.state === 'waiting') return { target, note: 'noch keine Messung' };
+  return { target, note: `nicht gemessen: ${t.reason ? label(REASON_TEXT, t.reason) : 'unbekannt'}` };
+}
+
 function parsePoint(id: string, kind: 'ha' | 'router', v: unknown): PointView | null {
   const o = obj(v);
   if (!o) return null;
@@ -610,6 +635,7 @@ function parsePoint(id: string, kind: 'ha' | 'router', v: unknown): PointView | 
     restarts24h: num(o.restarts_24h),
     downInterfaces: num(o.down_interfaces),
     gateway: parseGateway(o.gateway),
+    routerTest: parseRouterTest(o.router_test),
   };
 }
 
@@ -746,6 +772,8 @@ function parseSettings(v: unknown): Settings {
     periodic: bool(o.periodic),
     intervalS: num(o.interval_s),
     haResolverInternal: bool(o.ha_resolver_internal),
+    routerTests: bool(o.router_tests),
+    routerTestIntervalS: num(o.router_test_interval_s),
     dnsQueryName: str(o.dns_query_name),
     httpPath: str(o.http_path),
     internalNetworkCount: Array.isArray(o.internal_networks) ? o.internal_networks.length : null,
@@ -758,11 +786,14 @@ function parseLoad(v: unknown): LoadView | null {
   const ha = obj(obj(v)?.ha);
   if (!ha) return null;
   const limit = obj(ha.run_limit);
+  const router = obj(obj(v)?.router);
   return {
     packetsPerDay: num(ha.packets_per_day),
     roundsPerDay: num(ha.rounds_per_day),
     runLimitMax: num(limit?.max_runs),
     runLimitWindowS: num(limit?.window_s),
+    routerRoundsPerDay: num(router?.rounds_per_day),
+    routerPacketsPerDay: num(router?.packets_per_day),
   };
 }
 
@@ -884,6 +915,8 @@ export function draftFromSettings(s: Settings): SettingsDraft {
     periodic: s.periodic === true,
     intervalS: s.intervalS === null ? '' : String(s.intervalS),
     haResolverInternal: s.haResolverInternal === true,
+    routerTests: s.routerTests === true,
+    routerTestIntervalS: s.routerTestIntervalS === null ? '' : String(s.routerTestIntervalS),
   };
 }
 
@@ -896,13 +929,19 @@ export function buildSettingsUpdate(s: Settings, d: SettingsDraft): { update: Se
   if ((s.enabled === true) !== d.enabled) update.enabled = d.enabled;
   if ((s.periodic === true) !== d.periodic) update.periodic = d.periodic;
   if ((s.haResolverInternal === true) !== d.haResolverInternal) update.ha_resolver_internal = d.haResolverInternal;
-  if (d.intervalS !== (s.intervalS === null ? '' : String(s.intervalS))) {
-    const text = d.intervalS.trim();
+  if ((s.routerTests === true) !== d.routerTests) update.router_tests = d.routerTests;
+  const intervals = [
+    ['interval_s', d.intervalS, s.intervalS, INTERVAL_MIN_S],
+    ['router_test_interval_s', d.routerTestIntervalS, s.routerTestIntervalS, ROUTER_TEST_MIN_S],
+  ] as const;
+  for (const [key, typed, stored, min] of intervals) {
+    if (typed === (stored === null ? '' : String(stored))) continue;
+    const text = typed.trim();
     const n = /^\d{1,6}$/.test(text) ? Number(text) : NaN;
-    if (!(n >= INTERVAL_MIN_S && n <= INTERVAL_MAX_S)) {
-      return { update: {}, error: `Das Intervall muss eine ganze Zahl von ${INTERVAL_MIN_S} bis ${INTERVAL_MAX_S} Sekunden sein.` };
+    if (!(n >= min && n <= INTERVAL_MAX_S)) {
+      return { update: {}, error: `Das Intervall muss eine ganze Zahl von ${min} bis ${INTERVAL_MAX_S} Sekunden sein.` };
     }
-    update.interval_s = n;
+    update[key] = n;
   }
   return { update, error: null };
 }

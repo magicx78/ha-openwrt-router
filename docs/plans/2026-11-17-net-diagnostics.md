@@ -1044,6 +1044,11 @@ Stand nach der Live-Prüfung vom 2026-11-18 (nur lesend; gateway, ap2, ap5, ap6;
   entschieden.** Hängt an den Live-Prüfungen in 5.7, die nur der Nutzer freigeben kann. Bis
   dahin wird der routerseitige Weg nur als Schnittstelle mit Capability-Prüfung gebaut,
   standardmäßig aus, getestet gegen Mocks.
+  **Nachtrag 2026-12-27: gebaut, ohne exec-ACL.** K1 ist auf OpenWrt 25.12 in einer virtuellen
+  Maschine belegt: Eine `root`-Sitzung darf `/bin/ping` über `file exec` schon durch die
+  LuCI-Gruppe `luci-mod-network-diagnostics`. Es gibt nur den Ping zum nächsten Hop,
+  standardmäßig aus; die Projekt-ACL bleibt unverändert (`docs/network-diagnostics.md`,
+  Abschnitt 16). `nslookup` und `traceroute` bleiben offen. W1 ist dafür nicht nötig.
 - F4 — Incidents oder Events. **ENTSCHIEDEN (Master, 2026-11-17):** zuerst Events und
   Score-Eingang; eigene Incident-Typen nur für Gateway-Wechsel und DNS-Server-Wechsel, mit
   expliziten Link-Regeln und Tests, dass sie nichts Fremdes schlucken und nicht geschluckt
