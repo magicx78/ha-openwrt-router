@@ -273,8 +273,11 @@ class Vm:
     def over_ssh(self, command: str) -> str:
         """Run a command through the router's SSH server, as Home Assistant does."""
         self.put(command.encode(), "/tmp/command")
+        # Not on the console itself: dbclient would switch it to raw mode and
+        # sometimes does not return.
         return self.sh(
-            'dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" 2>/dev/null; sleep 2'
+            'dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" </dev/null '
+            ">/tmp/answer 2>/dev/null; sleep 2; cat /tmp/answer"
         )
 
     def call(self, method: str, **args: object) -> dict:
