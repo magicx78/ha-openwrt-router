@@ -492,8 +492,10 @@ async def test_routes_register_once_per_run(disk) -> None:
     hass = rf_hass()
     rv.async_register_rf_views(hass)
     rv.async_register_rf_views(hass)
-    assert hass.http.register_view.call_count == len(rv.RF_VIEWS)
-    assert len(hass.data[DATA_WIFI_RF_VIEWS_BOUND]) == len(rv.RF_VIEWS)
+    # the RF routes and the two of the fleet Wi-Fi tuning (docs/wifi-tuning.md)
+    count = len(rv.RF_VIEWS) + len(rv.TUNING_VIEWS)
+    assert hass.http.register_view.call_count == count
+    assert len(hass.data[DATA_WIFI_RF_VIEWS_BOUND]) == count
 
 
 async def test_with_the_enterprise_core_binding_key_and_roaming(

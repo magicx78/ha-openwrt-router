@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.61.0
+Stand: 2026-12-27 · Version: v1.62.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -10,15 +10,42 @@ Stand: 2026-12-27 · Version: v1.61.0
 
 ## Backlog
 
+### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
+
+- [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
+  Gründen, Reihenfolge und Rückweg (`tests/test_wifi_tune_v1620.py`, im Browser mit Beispieldaten
+  geprüft).
+- [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet; gesperrt, ohne
+  Anbindung an echte Router.
+- [ ] **Nach dem Update am echten Panel prüfen:** Karte und Tab mit den echten sieben Routern, gleiche
+  Zahl wie im Kanalplan.
+- [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
+  (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
+  Der Administrator startet sie selbst im Panel.
+- [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
+- [ ] **Router zurückstellen** (zum Beispiel während eines Tests): Die Logik kennt den Grund
+  „Router zurückgestellt“, es fehlt die Bedienung.
+- [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
+  Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
+  Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`.
+- [x] **Kanalbreite, Sendeleistung, Roaming:** Hinweise für eine Fachperson und gemessene
+  Überschneidungen (`tests/test_wifi_balance_v1620.py`, im Browser mit Beispieldaten geprüft).
+- [ ] **802.11r/k/v der Router lesen** und flottenweit vergleichen (heute nur usteer). Braucht eine
+  neue lesende Abfrage in `api.py`.
+- [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
+- [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet.
+
 ### Offen aus den Dashboard-Karten (1.60.0)
 
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
 - [ ] **Karten am Handy und in der App ansehen.**
-- [ ] **Alte Karte ablösen:** Auf dem Dashboard „alt“ liegt noch die von Hand installierte
-  `custom:openwrt-topology-card`; `lovelace/network-topology-card.html` ist ihr Vorläufer im Repo.
-  Beides erst nach Rückfrage entfernen.
+- [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
+  Einstellungen der von Hand installierten Karte.
+- [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
+  installierten Karte entfernen, dazu ihren Vorläufer `lovelace/network-topology-card.html` im Repo.
+  Beides erst nach Rückfrage.
 - [ ] **Verlauf der Internet-Datenrate** in der großen Karte (heute nur der aktuelle Wert).
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch).
 
@@ -1052,7 +1079,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 - [ ] **Event-i18n** — Texte der Ereignisliste im Panel sind im Coordinator fest deutsch („WAN
       verbunden/getrennt“, „CPU-Last erhöht“, …). Die SSH-Fallback-Meldung ist seit der
       Reparatur übersetzt.
-- [x] **`topology_card`-WIP-Modul** — fertig: liefert die beiden Dashboard-Karten aus
+- [x] **`topology_card`-WIP-Modul** — fertig: liefert die Dashboard-Karten aus
       (`docs/dashboard-cards.md`).
 - [ ] Optional: **pytest-homeassistant-custom-component** als zusätzliche
       Smoke-Test-Ebene (echte `hass`-Fixture für Setup/Unload/Config-Flow) —

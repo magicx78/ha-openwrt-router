@@ -1,19 +1,22 @@
 # Dashboard-Karten
 
-Zwei Karten für normale Home-Assistant-Dashboards. Die Integration bringt sie mit: kein Download,
+Drei Karten für normale Home-Assistant-Dashboards. Die Integration bringt sie mit: kein Download,
 kein Eintrag unter „Ressourcen“.
 
 | Karte | Typ | Wofür |
 |---|---|---|
 | OpenWrt Router (klein) | `custom:openwrt-router-mini-card` | Läuft alles? Internet, Router, Geräte, Datenrate, wichtigstes Problem. Antippen öffnet das Netzwerk-Panel. |
 | OpenWrt Router (groß) | `custom:openwrt-router-card` | Eine ganze Seite zum Netzwerk mit Gerätesuche. |
+| OpenWrt Netzwerk-Topologie | `custom:openwrt-topology-card` | Wer hängt an wem? Internet, Router und Switch als Zeichnung. |
 
 ![Kleine Karte in beiden Ansichten](images/dashboard-cards/klein.jpg)
 
 ![Große Karte, Ansicht „Einfach“](images/dashboard-cards/gross-einfach.jpg)
 
+![Netzwerk-Topologie, Ansicht „Experte“](images/dashboard-cards/topologie.jpg)
+
 Die Bilder zeigen ein erfundenes Netzwerk. Weitere: [Ansicht „Experte“ im Neon-Aussehen](images/dashboard-cards/gross-experte.jpg),
-[Suche am Handy](images/dashboard-cards/handy-suche.jpg), [Einstellungen](images/dashboard-cards/einstellungen.jpg).
+[Suche am Handy](images/dashboard-cards/handy-suche.jpg), [Topologie am Handy](images/dashboard-cards/topologie-handy.jpg), [Einstellungen](images/dashboard-cards/einstellungen.jpg).
 
 ## Einrichten
 
@@ -28,14 +31,32 @@ darunter fügt einen hinzu, Ziehen ändert die Reihenfolge.
 
 | Option | Karte | Werte |
 |---|---|---|
-| `view` | beide | `simple` (Einfach, Vorgabe) oder `expert` (Experte: dBm, Funkband, VLAN, CPU, RAM, Anschlüsse, Firmware, WAN-IP) |
-| `design` | beide | `ha` (Farben des Dashboards, Vorgabe) oder `owl` (Neon wie das Netzwerk-Panel) |
-| `title` | beide | Überschrift, sonst keine |
-| `routers` | beide | Liste von Geräte-IDs; leer = alle Router. Gilt für die Router-Anzeige, nicht für Suche, Geräte und Probleme |
+| `view` | alle | `simple` (Einfach, Vorgabe) oder `expert` (Experte: dBm, Funkband, VLAN, CPU, RAM, Anschlüsse, Firmware, WAN-IP) |
+| `design` | alle | `ha` (Farben des Dashboards) oder `owl` (Neon wie das Netzwerk-Panel). Vorgabe `ha`, bei der Topologie `owl` |
+| `title` | alle | Überschrift, sonst keine |
+| `routers` | alle | Liste von Geräte-IDs; leer = alle Router. Gilt für die Router-Anzeige, nicht für Suche, Geräte und Probleme |
 | `items` | klein | `internet`, `routers`, `devices`, `traffic`, `problems`, dazu möglich `weak`, `search` |
 | `navigation_path` | klein | Seite beim Antippen, Vorgabe `/openwrt-topology` |
 | `sections` | groß | `search`, `status`, `problems`, `internet`, `routers`, `weak`, `recent`, `top`, `devices`, dazu möglich `wifi`, `switches`. Das Suchfeld steht immer oben |
 | `rows` | groß | Einträge je Liste, 1 bis 20, Vorgabe 5 („Alle Geräte“ zeigt zuerst doppelt so viele) |
+
+| `show_stats` | Topologie | Zustand, Datenrate und „Meiste Daten“ unter der Zeichnung, Vorgabe `true` |
+| `compact` | Topologie | kleinere Kästen, Vorgabe `false` |
+| `show_animations` | Topologie | bewegte Linien, Vorgabe `true`; aus, wenn das Gerät „Bewegung reduzieren“ eingestellt hat |
+| `glow_intensity` | Topologie | `low`, `normal` oder `high`, wirkt nur mit `design: owl` |
+| `nodes` | Topologie, nur YAML | eigene Namen: Liste aus `id` und `label`. `id` ist der Anfang der Entitäts-IDs des Routers (`sensor.<id>_uptime`) oder sein Name in Kleinbuchstaben mit `_` |
+
+## Netzwerk-Topologie
+
+- Es erscheinen **alle** Router und Switches, die das Panel kennt, nicht nur die unter `nodes`. Weniger zeigt
+  nur `routers`; ein ausgelassener Router dazwischen wird übersprungen.
+- Durchgezogen = Kabel, gestrichelt = WLAN, gepunktet = vermutet oder unbekannt, rot = der Router dahinter
+  antwortet nicht, gelb = schwache Funkverbindung.
+- Passt nicht jeder Kasten nebeneinander, wird aus dem Baum eine eingerückte Liste.
+- **Umstieg von der alten, von Hand installierten Karte:** Name und Einstellungen sind gleich, am Dashboard ist
+  nichts zu ändern. `gateway_entity` und `connection_type` haben keine Wirkung mehr: Beides wird gemessen.
+  Den alten Eintrag unter Einstellungen → Dashboards → Ressourcen (`…/openwrt-topology-card.js`) entfernen,
+  sonst meldet das Browser-Protokoll „already been used“. Das stört nicht.
 
 ## Suche
 
@@ -56,7 +77,6 @@ Geräte-Tracker dieser Integration für sie hat. Antippen klappt die Einzelheite
   folgt nicht dem Schalter im Panel.
 - Empfang erscheint nur bei WLAN und nur mit aktuellem Messwert, sonst bleibt er leer.
 - „Meiste Daten“ zählt seit der letzten Verbindung des Geräts und nur im WLAN.
-- Die ältere, von Hand installierte Karte `custom:openwrt-topology-card` bleibt unberührt.
 
 ## Für Entwickler
 
