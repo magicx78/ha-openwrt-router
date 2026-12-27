@@ -370,6 +370,15 @@ test('adapter keeps the byte counters; missing or broken ones are null', () => {
   assert.equal(b.txBytes, null);
 });
 
+test('activity: the backend rate is there on the first look; unknown stays unknown', () => {
+  const ports = M.cardPorts([
+    M.adaptPortStat({ name: 'lan1', up: true, speed_mbps: 1000, jack: true, rx_rate: 1000, tx_rate: 500 }),
+    M.adaptPortStat({ name: 'lan2', up: true, speed_mbps: 1000, jack: true, rx_rate: 0, tx_rate: null }),
+    M.adaptPortStat({ name: 'lan3', up: true, speed_mbps: 1000, jack: true, rx_rate: null, tx_rate: 'x' }),
+  ]);
+  assert.deepEqual(M.backendRates(ports), { lan1: 1500, lan2: 0 });
+});
+
 test('two real snapshots: the LED blinks where the counters moved, quiet where they froze', () => {
   const snap = (rx) => [
     { name: 'wan', up: true, speed_mbps: 1000, jack: true, rx_bytes: rx, tx_bytes: 0 },

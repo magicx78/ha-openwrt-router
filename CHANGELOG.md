@@ -10,7 +10,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Sprache des Home-Assistant-Profils, mit Datum, Uhrzeit und Zahlen. Auf Deutsch bleibt alles wie bisher, jede
   andere Sprache sieht Englisch. Das Panel wechselt sofort, die Karten nach dem Neuladen der Seite. Ein Test
   verhindert, dass neue deutsche Texte ohne englische Fassung dazukommen.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-english1`, `_CARDS_VERSION` `20261227-cards13`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-english2`, `_CARDS_VERSION` `20261227-cards14`.
+- **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
+  selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
+- **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
+  an ist. Vorher ging das nur im Security Center.
+- **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
+
+### Fixed
+
+- **Netzwerkdiagnose:** Antwortet die nächste Station nicht mehr, die früher geantwortet hat, steht dort genau das
+  statt „Mögliche Firewall-Einschränkung“.
 
 ## [1.65.0] - 2026-12-27
 

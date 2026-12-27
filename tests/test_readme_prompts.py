@@ -65,3 +65,18 @@ def test_linked_repo_files_exist() -> None:
     links = re.findall(r"ha-openwrt-router/blob/main/([\w./-]+)", "\n".join(PROMPTS))
     assert links
     assert all((ROOT / link).is_file() for link in links)
+
+
+def test_options_link_to_the_connect_prompt() -> None:
+    from custom_components.openwrt_router.config_flow import _LLM_PROMPT_URL
+
+    anchor = _LLM_PROMPT_URL.split("#", 1)[1]
+    slugs = [
+        re.sub(r"[^\w\- ]", "", line.lstrip("#").strip().lower()).replace(" ", "-")
+        for line in README.splitlines()
+        if line.startswith("#")
+    ]
+    assert anchor in slugs
+    for lang in ("de", "en"):
+        texts = _find(_translations(lang)["options"], "llm_connector_enabled")
+        assert any("({prompturl})" in text for text in texts)

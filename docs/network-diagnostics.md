@@ -614,7 +614,9 @@ Annahmen, nicht an echten Daten abgestimmt.
 
 **Anzeige.** „Einfach“ zeigt die Karte „Verbindung der Router“: wo es klemmt, was man tun kann, und
 für Administratoren den Schalter. „Experte“ zeigt in der Netzwerkdiagnose je Router Antwortzeit,
-Jitter, Verlust und den Grund, wenn nicht geprüft wurde, dazu den Verlauf „Nächste Station“.
+Jitter, Verlust und den Grund, wenn nicht geprüft wurde, dazu den Verlauf „Nächste Station“. Hat die
+nächste Station früher geantwortet und jetzt nicht mehr, steht dort genau das statt „Mögliche
+Firewall-Einschränkung“.
 
 **Ausschalten.** Schalter in der Karte oder unter „Einstellungen“ der Netzwerkdiagnose. Danach geht
 kein Paket mehr vom Router aus, die Bewertung der Access Points wird mit der Zeit wieder „unbekannt“.

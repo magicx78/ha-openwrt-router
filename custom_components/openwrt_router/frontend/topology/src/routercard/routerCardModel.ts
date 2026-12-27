@@ -265,6 +265,16 @@ export function portRates(prev: CounterSample | null, cur: CounterSample): Recor
   return out;
 }
 
+/** Bytes per second per port as the backend measured them between its last two polls. */
+export function backendRates(ports: readonly RouterCardPort[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const p of ports) {
+    const rx = finite(p.stat.rxRate), tx = finite(p.stat.txRate);
+    if (rx != null || tx != null) out[p.key] = (rx ?? 0) + (tx ?? 0);
+  }
+  return out;
+}
+
 /**
  * How long a measured rate stays valid when the counters stop changing. The
  * panel fetches every 30 s, the router is polled every 60 s (300 s with the

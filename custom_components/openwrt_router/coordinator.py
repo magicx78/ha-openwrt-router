@@ -161,6 +161,9 @@ _LOGGER = logging.getLogger(__name__)
 _WAN_RATE_MIN_INTERVAL_S = 5.0
 _WAN_RATE_MAX_INTERVAL_S = 900.0
 
+# Last valid sample per (name, counter): monotonic time, value, rate from it
+_CounterSamples = dict[tuple[str, str], tuple[float, int, float | None]]
+
 
 def build_topology_snapshot(
     clients: Any, *, wan_connected: bool, ts: int
@@ -659,6 +662,53 @@ class OpenWrtCoordinatorData:
         }
 
 
+def _counter_rates(
+    entries: list[dict[str, Any]],
+    name_key: str,
+    previous: _CounterSamples,
+    now: float,
+) -> _CounterSamples:
+    """Set ``rx_rate``/``tx_rate`` (bytes/s) of every entry in place.
+
+    Same rules as ``OpenWrtCoordinator._compute_wan_traffic``: divided by the
+    measured time between the two counter reads (``now`` = monotonic time of
+    this read). Without two valid samples (first one, new entry, counter
+    reset, too long a gap) the rate is None: unknown, not 0 B/s. A failed
+    counter read keeps the last sample, a refresh right after a poll the last
+    rate. Returns the samples for the next read; only current entries stay,
+    tunnels and temporary VLANs come and go.
+    """
+    samples: _CounterSamples = {}
+    for entry in entries:
+        name = entry.get(name_key, "")
+        for key, rate_key in (("rx_bytes", "rx_rate"), ("tx_bytes", "tx_rate")):
+            curr = entry.get(key)
+            prev = previous.get((name, key))
+            entry[rate_key] = None
+            if not name:
+                continue
+            if not isinstance(curr, int):
+                if prev is not None:
+                    samples[(name, key)] = prev
+                continue
+            if prev is None or curr < prev[1]:
+                samples[(name, key)] = (now, curr, None)
+                continue
+            elapsed = now - prev[0]
+            if elapsed < _WAN_RATE_MIN_INTERVAL_S:
+                samples[(name, key)] = prev
+                entry[rate_key] = prev[2]
+                continue
+            rate = (
+                round((curr - prev[1]) / elapsed, 2)
+                if elapsed <= _WAN_RATE_MAX_INTERVAL_S
+                else None
+            )
+            samples[(name, key)] = (now, curr, rate)
+            entry[rate_key] = rate
+    return samples
+
+
 class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     """Coordinator that polls the OpenWrt router every SCAN_INTERVAL_SECONDS.
 
@@ -711,7 +761,9 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._client_first_seen: dict[str, datetime] = {}
         # Last valid sample per (interface, counter): monotonic time of the
         # read, counter value, rate computed from it
-        self._iface_samples: dict[tuple[str, str], tuple[float, int, float | None]] = {}
+        self._iface_samples: _CounterSamples = {}
+        # The same per (port, counter) of port_stats
+        self._port_samples: _CounterSamples = {}
         # Pause before the services are probed again after a failed detection
         self._services_retry = RetryGate()
         # Last valid WAN counter sample (monotonic time, rx, tx, interface)
@@ -1137,6 +1189,9 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                 data.port_stats = await self.api.get_port_stats(
                     device_status=device_status
                 )
+                self._port_samples = _counter_rates(
+                    data.port_stats, "name", self._port_samples, interfaces_sampled_at
+                )
             except Exception as err:  # noqa: BLE001
                 _LOGGER.debug("Error fetching port stats: %s", err)
                 data.port_stats = []
@@ -1526,45 +1581,10 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     def _add_interface_rates(
         self, interfaces: list[dict[str, Any]], now: float
     ) -> None:
-        """Set ``rx_rate``/``tx_rate`` (bytes/s) of every interface in place.
-
-        Same rules as :meth:`_compute_wan_traffic`: divided by the measured
-        time between the two counter reads (``now`` = monotonic time of this
-        read). Without two valid samples (first one, new interface, counter
-        reset, too long a gap) the rate is None: unknown, not 0 B/s. A failed
-        counter read keeps the last sample, a refresh right after a poll the
-        last rate.
-        """
-        samples: dict[tuple[str, str], tuple[float, int, float | None]] = {}
-        for iface in interfaces:
-            name = iface.get("interface", "")
-            for key, rate_key in (("rx_bytes", "rx_rate"), ("tx_bytes", "tx_rate")):
-                curr = iface.get(key)
-                prev = self._iface_samples.get((name, key))
-                iface[rate_key] = None
-                if not name:
-                    continue
-                if not isinstance(curr, int):
-                    if prev is not None:
-                        samples[(name, key)] = prev
-                    continue
-                if prev is None or curr < prev[1]:
-                    samples[(name, key)] = (now, curr, None)
-                    continue
-                elapsed = now - prev[0]
-                if elapsed < _WAN_RATE_MIN_INTERVAL_S:
-                    samples[(name, key)] = prev
-                    iface[rate_key] = prev[2]
-                    continue
-                rate = (
-                    round((curr - prev[1]) / elapsed, 2)
-                    if elapsed <= _WAN_RATE_MAX_INTERVAL_S
-                    else None
-                )
-                samples[(name, key)] = (now, curr, rate)
-                iface[rate_key] = rate
-        # Only current interfaces: tunnels and temporary VLANs come and go.
-        self._iface_samples = samples
+        """Set ``rx_rate``/``tx_rate`` (bytes/s) of every interface in place."""
+        self._iface_samples = _counter_rates(
+            interfaces, "interface", self._iface_samples, now
+        )
 
     def _compute_wan_traffic(
         self, wan_status: dict[str, Any], now: float

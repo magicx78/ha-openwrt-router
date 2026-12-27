@@ -792,6 +792,12 @@ function PortDetail({ data: p, routerName, actions }: { data: PortStat; routerNa
         {p.up && p.speed_mbps != null && (
           <Row label="Speed" value={`${p.speed_mbps} Mbps${p.duplex ? ` ${p.duplex}` : ''}`} />
         )}
+        {p.up && (p.rxRate != null || p.txRate != null) && (
+          <Row
+            label="Verkehr"
+            value={`${p.rxRate == null ? '–' : formatBitRate(p.rxRate * 8)} empfangen · ${p.txRate == null ? '–' : formatBitRate(p.txRate * 8)} gesendet`}
+          />
+        )}
         {(p.vlanIds ?? []).length > 0 && (
           <Row label="VLANs" value={p.vlanIds!.join(', ')} />
         )}

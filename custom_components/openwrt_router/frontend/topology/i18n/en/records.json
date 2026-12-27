@@ -37,5 +37,11 @@
   "Notiz": "Note",
   "gerade nicht gesehen": "not seen right now",
   "Gesendet, kommt aber wahrscheinlich nicht an: Das Gerät liegt in einem anderen Netz als Home Assistant.": "Sent, but it will probably not arrive: the device is in another network than Home Assistant.",
-  "Wecksignal gesendet. Der Start dauert oft ein bis zwei Minuten. Bleibt das Gerät aus, ist an ihm das Aufwecken über das Netzwerk (Wake-on-LAN) wahrscheinlich nicht eingeschaltet.": "Wake-up signal sent. Starting often takes one to two minutes. If the device stays off, waking it over the network (Wake-on-LAN) is probably not enabled on it."
+  "Wecksignal gesendet. Der Start dauert oft ein bis zwei Minuten. Bleibt das Gerät aus, ist an ihm das Aufwecken über das Netzwerk (Wake-on-LAN) wahrscheinlich nicht eingeschaltet.": "Wake-up signal sent. Starting often takes one to two minutes. If the device stays off, waking it over the network (Wake-on-LAN) is probably not enabled on it.",
+  "Ich kenne dieses Gerät": "I know this device",
+  "Name und Notiz sind gespeichert. „Ich kenne dieses Gerät“ ließ sich nicht speichern. Versuche es in einer Minute noch einmal.": "Name and note are saved. “I know this device” could not be saved. Try again in a minute.",
+  "Du hast dieses Gerät als bekannt bestätigt.": "You confirmed this device as known.",
+  "Dieses Gerät ist im Security Center unter Quarantäne.": "This device is in quarantine in the Security Center.",
+  "Das Security Center hat hier mehrere Auffälligkeiten gesehen. Bestätige es nur, wenn du sicher bist.": "The Security Center has seen several unusual things here. Only confirm it if you are sure.",
+  "Dann meldet das Security Center es nicht mehr als neu oder unbekannt.": "The Security Center then no longer reports it as new or unknown."
 }

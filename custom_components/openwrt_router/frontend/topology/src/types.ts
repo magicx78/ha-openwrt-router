@@ -168,6 +168,9 @@ export interface PortStat {
   connectedDevice?: string;   // hostname or MAC of device connected to this port
   rxBytes?: number | null;
   txBytes?: number | null;
+  /** Bytes/s between the last two polls, from the backend; null = unknown. */
+  rxRate?: number | null;
+  txRate?: number | null;
   /** A socket on the device (backend: DSA port or ethernet that is no DSA
    *  conduit). false = Wi-Fi, tunnel, CPU port …; undefined = older backend. */
   jack?: boolean;

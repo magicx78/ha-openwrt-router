@@ -255,6 +255,9 @@ def _slim_port_stats(
                 "connected_device": connected_device,
                 "rx_bytes": p.get("rx_bytes"),
                 "tx_bytes": p.get("tx_bytes"),
+                # bytes/s between the last two polls; None = unknown
+                "rx_rate": p.get("rx_rate"),
+                "tx_rate": p.get("tx_rate"),
                 # socket on the device (api.get_port_stats); None = unknown
                 "jack": p.get("jack") if isinstance(p.get("jack"), bool) else None,
                 # v1.21 port-device model (additive, optional for old UIs)

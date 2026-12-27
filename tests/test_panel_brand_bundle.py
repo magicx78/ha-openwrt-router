@@ -131,9 +131,11 @@ BUNDLE_VERSIONS = {
     "e8a7149d6bddde570de6ffd37db2e1fd8695c8c05313b3be207f77f2fbab7253": "20261227-bundle164-1",
     # 1.65.0: readable at phone width, time machine from the map, pause and updates (locked)
     "3b8b11554fa82992cff8670fc7bb95fec8e42790f6a695939a3121073fc8c396": "20261227-bundle165-1",
+    # port rates, "I know this device", silent next hop
+    "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
     # the panel in English too: from here on the hash covers loader, German and
     # English bundle together
-    "423742ddc16f9e0351b22ae381421852d2447ea67849700f692795a5187ec03a": "20261227-english1",
+    "601303edeb36991cd731ecb76f7fbb1b20150ae1e7fccca6a0bc6f25f7623d82": "20261227-english2",
 }
 
 CDN_HOSTS = (

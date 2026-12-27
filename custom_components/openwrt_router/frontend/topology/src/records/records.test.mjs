@@ -106,6 +106,16 @@ test('the form starts with what is entered and says where it goes', () => {
   assert.match(form('02:00:00:00:00:23', null), /placeholder="desktop-1"[\s\S]*private Adresse/);
 });
 
+test('"I know this device": offered only while the Security Center says so', () => {
+  const html = trust => renderToStaticMarkup(h(M.TrustChoice, { trust, checked: false, onChange() {} }));
+  for (const t of ['new', 'unrecognized', 'suspicious']) assert.match(html(t), /type="checkbox"[\s\S]*Ich kenne dieses Gerät/, t);
+  assert.doesNotMatch(html('known'), /checkbox/);
+  assert.match(html('known'), /als bekannt bestätigt/);
+  assert.doesNotMatch(html('quarantined'), /checkbox/);
+  assert.equal(html(null), '');
+  assert.equal(html('later_state'), '');
+});
+
 test('list: connection in words, cut lists say so', () => {
   const html = renderToStaticMarkup(h(M.KnownList, {
     answer: { can_edit: false, total: 5, devices: [known({ link: 'cable', record: { name: 'PC Büro', kind: 'computer' }, ha_name: 'PC Büro' })] },

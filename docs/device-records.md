@@ -12,6 +12,8 @@ Code: `device_records.py` (Regeln und Speicher), `device_views.py` (Routen), `wa
   an einem Router-Port lassen sich auch in den Einzelheiten des Ports benennen.
 - Ändern dürfen nur Administratoren.
 - Die Suche findet auch Art, Besitzer und Notiz.
+- **„Ich kenne dieses Gerät“** (nur, solange das Security Center an ist): Haken setzen und speichern. Das Security
+  Center meldet das Gerät dann nicht mehr als neu oder unbekannt. Zurücknehmen geht nicht, wie dort auch.
 
 ## Wo der Name erscheint
 
@@ -63,7 +65,7 @@ vom Server.** Der LLM-Konnektor bekommt die Akte nicht.
 
 | Route | Wer | Zweck |
 |---|---|---|
-| `GET /api/openwrt_router/devices` | wie das Panel | bekannte Geräte, höchstens 1000 |
+| `GET /api/openwrt_router/devices` | wie das Panel | bekannte Geräte, höchstens 1000; für Administratoren mit `trust`, dem Stand im Security Center (`null` = aus) |
 | `POST /api/openwrt_router/devices/record` | Administratoren | `mac` und die zu ändernden Felder `name`, `kind`, `owner`, `note`; leer oder `null` löscht das Feld |
 | `POST /api/openwrt_router/devices/wake` | Administratoren | `mac` eines bekannten Geräts wecken; Antwort `near`: liegt es in einem Netz von Home Assistant (`null` = unbekannt) |
 
