@@ -188,6 +188,32 @@ const TERMS = {
       tip: 'If a device keeps jumping back and forth, it often hears two routers about equally well.',
     },
   },
+  'neighbour-wifi': {
+    labels: ['WLANs der Nachbarn'],
+    see: ['channel', 'mesh'],
+    de: {
+      title: 'WLANs der Nachbarn',
+      text: 'Fremde WLANs in Reichweite teilen sich die Kanäle mit dem eigenen. Viele starke Nachbarn auf einem Kanal machen ihn langsamer.',
+      tip: 'Ein Administrator kann danach suchen lassen. Namen und Adressen der Nachbarn werden nicht gespeichert.',
+    },
+    en: {
+      title: 'Neighbour Wi-Fi networks',
+      text: 'Other Wi-Fi networks in range share the channels with yours. Many strong neighbours on one channel slow it down.',
+      tip: 'An administrator can start a search. Names and addresses of the neighbours are not stored.',
+    },
+  },
+  'way-back': {
+    labels: ['Rückweg'],
+    see: ['channel'],
+    de: {
+      title: 'Rückweg',
+      text: 'Der Kanal, auf den ein Funkmodul zurückgestellt wird, wenn es nach einem Wechsel nicht wie erwartet wieder da ist.',
+    },
+    en: {
+      title: 'Way back',
+      text: 'The channel a radio is set back to when it does not come up as expected after a change.',
+    },
+  },
   mesh: {
     labels: ['Mesh', 'Mesh-Paare', 'Mesh (802.11s)'],
     see: ['uplink', 'access-point'],

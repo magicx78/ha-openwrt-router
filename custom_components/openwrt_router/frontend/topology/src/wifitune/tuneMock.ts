@@ -1,0 +1,121 @@
+/** DEV/TEST ONLY — an invented fleet (?tune=auto|admin|tuned|unknown|scan); dropped from the production build. */
+
+import type { TuneApi, TuneData, TuneStep } from './tuneModel';
+
+const step = (extra: Partial<TuneStep>): TuneStep => ({
+  router: 'AP Test', radio: 'phy0', band: '2.4g', channel_now: 1, channel: 6, width_mhz: 20, class: 'auto', reasons: [],
+  source: 'fleet', order: null, conflicts_before: null, conflicts_after: null, neighbours_now: null,
+  neighbours_target: null, rollback_channel: 1, ...extra,
+});
+
+const NO_SCAN = { running: false, started_at: null, radios: [] };
+const LOCKED = { released: false, writer: false, state: 'locked' };
+
+const NOT_MEASURED = { strong: 0, medium: 0, weak: 0, not_heard: 0, unknown: 0 };
+
+export const MOCK_TUNE_AUTO: TuneData = {
+  measured: {
+    harmless: 4, measured: 6,
+    counts: { strong: 1, medium: 1, weak: 2, not_heard: 2, unknown: 3 },
+    pairs: [
+      { band: '2.4g', type: 'same_channel', radios: ['AP Flur phy0', 'AP Keller phy0'], heard: 'strong', signal_dbm: -58 },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Büro phy0', 'AP Dach phy0'], heard: 'medium', signal_dbm: -71 },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Dach phy0', 'AP Keller phy0'], heard: 'weak', signal_dbm: -84 },
+      { band: '5g', type: 'overlap', radios: ['AP Büro phy1', 'AP Flur phy1'], heard: 'weak', signal_dbm: -80 },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Keller phy0', 'Router Test phy0'], heard: 'not_heard', signal_dbm: null },
+      { band: '5g', type: 'same_channel', radios: ['AP Dach phy1', 'AP Keller phy1'], heard: 'not_heard', signal_dbm: null },
+      { band: '5g', type: 'overlap', radios: ['AP Büro phy1', 'Router Test phy1'], heard: 'unknown', signal_dbm: null },
+      { band: '5g', type: 'overlap', radios: ['AP Flur phy1', 'Router Test phy1'], heard: 'unknown', signal_dbm: null },
+      { band: '2.4g', type: 'same_channel', radios: ['AP Laden phy0', 'AP Dach phy0'], heard: 'unknown', signal_dbm: null },
+    ],
+  },
+  advice: [
+    { area: 'width', kind: 'narrow_24', band: '2.4g', radios: ['AP Dach phy0'] },
+    { area: 'width', kind: 'narrow_band', band: '5g', width_mhz: 80, left: 1, instead_of: 3, today: 4, radios: ['Router Test phy1'], moves: [{ router: 'Router Test', radio: 'phy1', channel_now: 36, width_now: 160, channel: 52, width_mhz: 80, dfs: true }] },
+    { area: 'power', kind: 'power_spread', band: '2.4g', min_dbm: 14, max_dbm: 23, radios: ['Router Test phy0: 23 dBm', 'AP Keller phy0: 20 dBm', 'AP Dach phy0: 14 dBm'] },
+    { area: 'power', kind: 'power_cochannel', band: '2.4g', signal_dbm: -58, radios: ['AP Flur phy0: 20 dBm', 'AP Keller phy0: 20 dBm'] },
+    { area: 'roaming', kind: 'usteer_partial', with: ['AP Keller'], without: ['AP Büro', 'AP Dach', 'AP Flur', 'AP Laden', 'Router Test'] },
+  ],
+  state: 'improvable_auto', routers: 7, radios: 13, conflicts: 9, after_auto: 6, after_all: 4,
+  counts: { auto: 3, admin: 2, never: 1 },
+  steps: [
+    step({ router: 'AP Keller', order: 1, conflicts_before: 5, conflicts_after: 3, neighbours_now: 7, neighbours_target: 2 }),
+    step({ router: 'AP Flur', channel: 11, order: 2, conflicts_before: 3, conflicts_after: 2 }),
+    step({ router: 'AP Büro', radio: 'phy1', band: '5g', channel_now: 36, channel: 44, width_mhz: 20, rollback_channel: 36, order: 3, source: 'neighbours', conflicts_before: 4, conflicts_after: 4, neighbours_now: 8, neighbours_target: 1 }),
+    step({ router: 'Router Test', radio: 'phy1', band: '5g', channel_now: 36, channel: 100, width_mhz: 80, rollback_channel: 36, class: 'admin', reasons: ['dfs_target'] }),
+    step({ router: 'AP Dach', channel_now: 6, channel: 11, rollback_channel: 6, class: 'admin', reasons: ['uplink_parent_possible', 'neighbours_worse'], neighbours_now: 1, neighbours_target: 6 }),
+    step({ router: 'AP Laden', channel_now: 11, channel: 1, rollback_channel: 11, class: 'never', reasons: ['mesh_link'] }),
+  ],
+  neighbours: {
+    known: true,
+    radios: [
+      { router: 'AP Keller', radio: 'phy0', band: '2.4g', channel: 1, scanned: true, age_s: 1500, networks: 9, on_own_channel: 7, failed: null },
+      { router: 'AP Büro', radio: 'phy1', band: '5g', channel: 36, scanned: true, age_s: 1200, networks: 4, on_own_channel: 8, failed: null },
+      { router: 'AP Laden', radio: 'phy0', band: '2.4g', channel: 11, scanned: false, age_s: null, networks: null, on_own_channel: null, failed: null },
+      { router: 'Router Test', radio: 'phy1', band: '5g', channel: 36, scanned: false, age_s: null, networks: null, on_own_channel: null, failed: 'invalid_argument' },
+    ],
+    bands: [
+      { band: '2.4g', channels: [
+        { channel: 1, networks: 4, strongest_dbm: -52, points: 9 },
+        { channel: 6, networks: 3, strongest_dbm: -71, points: 5 },
+        { channel: 11, networks: 2, strongest_dbm: -80, points: 2 },
+      ] },
+      { band: '5g', channels: [
+        { channel: 36, networks: 3, strongest_dbm: -60, points: 8 },
+        { channel: 44, networks: 1, strongest_dbm: -82, points: 1 },
+      ] },
+    ],
+    scan: { running: false, started_at: 1_798_000_000, radios: [
+      { router: 'AP Keller', radio: 'phy0', band: '2.4g', outcome: 'scanned' },
+      { router: 'AP Laden', radio: 'phy0', band: '2.4g', outcome: 'uplink_radio' },
+      { router: 'Router Test', radio: 'phy1', band: '5g', outcome: 'cac_unknown' },
+    ] },
+  },
+  automation: LOCKED,
+  can_scan: true,
+};
+
+/** The real fleet of 2026-12-21 as the backend answers it (role names only). */
+export const MOCK_TUNE_ADMIN: TuneData = {
+  measured: {
+    harmless: 0, measured: 0, counts: { ...NOT_MEASURED, unknown: 2 },
+    pairs: [
+      { band: '5g', type: 'overlap', radios: ['ap3 phy1', 'gateway phy1'], heard: 'unknown', signal_dbm: null },
+      { band: '5g', type: 'same_channel', radios: ['aP7 wl0', 'ap5 phy2'], heard: 'unknown', signal_dbm: null },
+    ],
+  },
+  advice: [{ area: 'width', kind: 'narrow_band', band: '5g', width_mhz: 80, left: 2, instead_of: 5, today: 7, radios: [], moves: [] }],
+  state: 'improvable_admin', routers: 7, radios: 14, conflicts: 11, after_auto: 11, after_all: 9,
+  counts: { auto: 0, admin: 2, never: 0 },
+  steps: [
+    step({ router: 'ap5', radio: 'phy2', band: '5g', channel_now: 36, channel: 52, width_mhz: 80, rollback_channel: 36, class: 'admin', reasons: ['dfs_target'] }),
+    step({ router: 'gateway', radio: 'phy1', band: '5g', channel_now: 36, channel: 100, width_mhz: 160, rollback_channel: 36, class: 'admin', reasons: ['dfs_target'] }),
+  ],
+  neighbours: { known: false, radios: [], bands: [], scan: NO_SCAN },
+  automation: LOCKED, can_scan: true, status: 'off',
+};
+
+export const MOCK_TUNE_TUNED: TuneData = {
+  ...MOCK_TUNE_ADMIN, state: 'tuned', conflicts: 4, after_auto: 4, after_all: 4, counts: { auto: 0, admin: 0, never: 0 }, steps: [],
+  measured: { harmless: 0, measured: 0, counts: NOT_MEASURED, pairs: [] }, advice: [],
+};
+
+export const MOCK_TUNE_UNKNOWN: TuneData = {
+  ...MOCK_TUNE_TUNED, state: 'unknown', routers: 0, radios: 0, conflicts: 0, after_auto: 0, after_all: 0,
+};
+
+const SCENARIOS: Record<string, TuneData> = {
+  auto: MOCK_TUNE_AUTO, admin: MOCK_TUNE_ADMIN, tuned: MOCK_TUNE_TUNED, unknown: MOCK_TUNE_UNKNOWN,
+};
+
+export function createMockTuneApi(admin: boolean, scenario = 'auto'): TuneApi {
+  let data: TuneData = { ...(SCENARIOS[scenario] ?? MOCK_TUNE_AUTO), can_scan: admin };
+  if (scenario === 'scan') data = { ...data, neighbours: { ...data.neighbours, scan: { ...data.neighbours.scan, running: true } } };
+  return {
+    load: async () => data,
+    scan: async () => {
+      data = { ...data, neighbours: { ...data.neighbours, scan: { ...data.neighbours.scan, running: true } } };
+      return { started: true, reason: null };
+    },
+  };
+}

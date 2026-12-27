@@ -29,6 +29,10 @@ BUNDLE_VERSIONS = {
     "c41f5af95b56a0e35db072e2ed83a53ff239db49aa8f9492c6a13baeb30e9164": "20261227-cards3",
     # manufacturer for devices that are away, measured signals only
     "9e8633d18d9f844dce1c14f9b54c481cf660d785482061557e6b6775c82fabca": "20261227-cards4",
+    # map card (openwrt-topology-card)
+    "a0a1126fee593e9da4f64283493598a43d98d5e6a197db26f8d9d0efc13e4f78": "20261227-cards3-map",
+    # 1.62.0: all parts of the release together
+    "386ce02f604fca07864e9c5bbc457e80d402477aad103c391cfbf39b9c2f508c": "20261227-cards5",
 }
 
 
@@ -84,5 +88,9 @@ def test_bundle_is_small_and_loads_nothing_from_outside():
     assert "process.env" not in text
     assert "react-dom" not in text
     assert "innerHTML" not in text  # device names come from DHCP
-    for tag in ("openwrt-router-mini-card", "openwrt-router-card"):
+    for tag in (
+        "openwrt-router-mini-card",
+        "openwrt-router-card",
+        "openwrt-topology-card",
+    ):
         assert tag in text
