@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { TopologyData, Client } from '../types';
-import { useAlerts } from '../useAlerts';
-import { formatBitRate, formatBytes } from '../utils/format';
+import { useProblems } from '../useAlerts';
+import { countLabel, formatBitRate, formatBytes } from '../utils/format';
 
 interface Props {
   data: TopologyData;
@@ -99,16 +99,14 @@ function DonutChart({ wired, wifi5, wifi24 }: DonutProps) {
 }
 
 export function GlobalFooter({ data, onHighlightClient }: Props) {
-  const alerts = useAlerts(data);
-  const critCount = alerts.filter(a => a.severity === 'critical').length;
-  const warnCount = alerts.filter(a => a.severity === 'warning').length;
+  const { criticalCount: critCount, warningCount: warnCount } = useProblems(data);
 
   const hasIssues = critCount > 0 || warnCount > 0;
-  const statusText = critCount > 0
-    ? `${critCount} kritisch`
-    : warnCount > 0
-      ? `${warnCount} Warnung${warnCount > 1 ? 'en' : ''}`
-      : 'Alles in Ordnung';
+  // Both parts, so they add up to the number in the status bar.
+  const statusText = [
+    critCount > 0 ? `${critCount} kritisch` : '',
+    warnCount > 0 ? countLabel(warnCount, 'Warnung', 'Warnungen') : '',
+  ].filter(Boolean).join(', ') || 'Alles in Ordnung';
   const statusDot = critCount > 0 ? 'critical' : warnCount > 0 ? 'warning' : 'ok';
 
   const wan = data.gateway.wanTraffic;

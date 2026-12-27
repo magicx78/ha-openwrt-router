@@ -44,7 +44,7 @@ before(async () => {
         "export { DIALOG_CHANGED_TEXT, MANUAL_UNKNOWN_TEXT, SelfHealingScreen, SH_INIT, dialogKey } from './SelfHealingView';",
         "export { FLOW_INIT, mustCloseDialog } from './shFlow.ts';",
         "export { MOCK_APPROVAL_VALID_S, createMockShApi, createMockShWriteApi, releasedOverview, shiftReleased } from './shMock.ts';",
-        "export { STOPPED_TITLE, STUCK_HINT } from './SelfHealingView';",
+        "export { STOPPED_TITLE, STUCK_HINT, VERIFYING_HINT, VERIFYING_NO_BEFORE, VERIFYING_NO_WINDOW } from './SelfHealingView';",
       ].join('\n'),
       resolveDir: here,
       loader: 'ts',
@@ -558,4 +558,100 @@ test('a refused step of a record not shown gets its notice at the top', () => {
 test('a success shows no refusal notice', () => {
   const html = body(proposedScreen({ result: { ok: true, text: 'Vorabprüfung gestartet.', reason: null, step: 'preflight', actionId: PROPOSED_ID } }));
   assert.doesNotMatch(html, /data-refusal=/);
+});
+
+// ── "Was würde blockieren" outside the planning, and the running verification ──
+const WAITING_PLAN = R.plans.body.plans.find(p => p.action_id === WAITING.action_id);
+
+/** The block "Was würde blockieren" up to the plan's preflight. */
+function blockersOf(edit) {
+  const raw = structuredClone(WAITING_PLAN);
+  edit?.(raw);
+  const s = state({ detail: 'detail_waiting', selected: WAITING.action_id, mutate: CLEAR });
+  s.plan = M.parsePlans({ plans: [raw] })[0];
+  const html = body(screen(s, { selected: WAITING.action_id }));
+  const from = html.indexOf('Was würde blockieren');
+  const part = html.slice(from, html.indexOf('Vorabprüfung des Plans', from));
+  return { codes: [...part.matchAll(/data-code="([^"]+)"/g)].map(m => m[1]), t: text(part) };
+}
+
+test('a waiting restart: "Was würde blockieren" lists only blocked_by, without "Ausführbar"', () => {
+  assert.ok(WAITING_PLAN.blockers.includes('not_in_planning') && WAITING_PLAN.blockers.includes('nothing_executable'));
+  const seen = blockersOf();
+  assert.deepEqual(seen.codes, WAITING_PLAN.blocked_by);
+  assert.ok(!seen.t.includes('Ausführbar'));
+  const none = blockersOf(p => { p.blocked_by = []; });
+  assert.deepEqual(none.codes, []);
+  assert.ok(none.t.includes('Der Server nennt nichts, das sperrt.'));
+  // missing or unreadable is never "nothing blocks"
+  const gone = blockersOf(p => { delete p.blocked_by; });
+  assert.ok(gone.t.includes('unbekannt – nicht in der Antwort') && !gone.t.includes('nennt nichts'));
+  const bad = blockersOf(p => { p.blocked_by = [7]; });
+  assert.ok(bad.t.includes('1 Blocker nicht lesbar') && !bad.t.includes('nennt nichts'));
+});
+
+test('blockersView: planning states and unknown states keep every blocker', () => {
+  const plan = { blockers: ['a', 'b'], blockersUnreadable: 1, blockedBy: ['b'], blockedByUnreadable: 0 };
+  const PLANNING = ['detected', 'analyzed', 'proposed'];
+  for (const st of M.ALL_STATES) {
+    assert.deepEqual(M.blockersView({ ...plan, state: st }, null).codes, PLANNING.includes(st) ? ['a', 'b'] : ['b'], st);
+  }
+  assert.deepEqual(M.blockersView({ ...plan, state: null }, null), { planning: true, codes: ['a', 'b'], unreadable: 1 });
+  assert.equal(M.blockersView({ ...plan, state: 'brand_new' }, null).planning, true);
+  assert.equal(M.blockersView({ ...plan, state: null }, 'verifying').planning, false);
+});
+
+const T0 = 1796760000;
+/** The recorded MANUAL record put back into its running verification (as the engine stores it then). */
+function verifying(edit) {
+  const b = structuredClone(R.detail_manual.body);
+  const a = b.action;
+  a.state = 'verifying';
+  a.terminal = false;
+  a.verification = { after: {}, before: {}, checks: [], result: null };
+  a.verify = { ...a.verify, attribution: null, final: false, judged_at: null, outcome_at: null, verdict: null, binding_hash: null, started_at: T0 };
+  a.history = [{ from_state: 'executing', to_state: 'verifying', ts: T0, actor: 'engine', reason: 'call_ok_done' }];
+  edit?.(a);
+  const s = state();
+  s.detail = M.parseDetail(b);
+  s.plan = null;
+  s.planFor = MANUAL.action_id;
+  const html = body(screen(s, { selected: MANUAL.action_id }));
+  return { html, t: text(html), v: M.verifyingView(s.detail.action) };
+}
+
+test('verifying: earliest verdict, start and the measurement before, instead of empty values', () => {
+  const { html, t, v } = verifying();
+  assert.match(html, /data-verifying=/);
+  assert.deepEqual(v, { startedAt: T0, safetyStartedAt: null, windowOpen: true, hasBefore: true, earliestAt: T0 + 600 });
+  assert.ok(t.includes(`Nachprüfung läuft, Urteil frühestens ${M.timeText(T0 + 600)}`), t);
+  assert.ok(t.includes(`Nachprüfung begonnen ${M.timeText(T0)}`));
+  assert.ok(t.includes('Vorher-Messung vorhanden ja'));
+  assert.ok(t.includes(M.VERIFYING_HINT));
+  assert.ok(t.includes('Nachprüfung läuft, noch kein Urteil') && !t.includes('keine Nachprüfung'));
+});
+
+test('verifying: a lagging safety clock never moves the shown earliest verdict', () => {
+  const { t, v } = verifying(a => { a.verify.started_at = T0 - 86400; });
+  assert.equal(v.earliestAt, T0 + 600);
+  assert.ok(t.includes(`${M.timeText(T0)} (Sicherheitsuhr: ${M.timeText(T0 - 86400)} )`), t);
+});
+
+test('verifying: without a measurement before or a started window no time is promised', () => {
+  for (const edit of [a => { a.verify.before = null; }, a => { delete a.verify; }]) {
+    const { t, v } = verifying(edit);
+    assert.equal(v.earliestAt, null);
+    assert.ok(t.includes('Vorher-Messung vorhanden nein') && t.includes(M.VERIFYING_NO_BEFORE));
+    assert.ok(!t.includes('Urteil frühestens'));
+  }
+  const open = verifying(a => { a.verify.started_at = null; });
+  assert.equal(open.v.earliestAt, null);
+  assert.ok(open.t.includes(M.VERIFYING_NO_WINDOW));
+  const odd = verifying(a => { a.verify.before = 'x'; });
+  assert.ok(odd.t.includes('Vorher-Messung vorhanden unbekannt – nicht lesbar') || /Vorher-Messung vorhanden \S+ unbekannt/.test(odd.t), odd.t);
+});
+
+test('no verification notice in any other state', () => {
+  assert.doesNotMatch(manualDetail(), /data-verifying/);
+  assert.doesNotMatch(waitingDetail(), /data-verifying/);
 });

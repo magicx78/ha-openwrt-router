@@ -427,6 +427,12 @@ While maintenance is on, events are still stored but marked, no incidents are op
 reopened, no bus events fire and the router stays out of the fleet score. Open incidents can
 still resolve. When maintenance ends, no late alarms arrive for what happened during it.
 
+Starting, moving or ending the fleet maintenance writes an entry to the audit log of the
+enterprise core (`network_intelligence.maintenance_set` with `until`, `duration_s` and
+`previous_until`; `network_intelligence.maintenance_ended` with `planned_until` and
+`remaining_s`), with the user who did it. A maintenance that simply runs out writes none. The
+switch of a single router writes no audit entry.
+
 ---
 
 ## Diagnose tab
@@ -516,7 +522,8 @@ score; an excluded SSID excludes its clients. Open incidents of a newly excluded
 - The bus event carries router names, entry IDs and, for client incidents, the MAC address.
   Automations and the logbook can see it.
 - The diagnostics download contains only counts, types, times, score and coverage from the
-  engine; no MAC, IP, hostname, SSID or router name. After 1.59.4 it has the block
+  engine; no MAC, IP, hostname, SSID or router name. `maintenance` is the router's own switch,
+  `maintenance_fleet` / `maintenance_fleet_until` the fleet maintenance. After 1.59.4 it has the block
   `intelligence.topology`: `routers` (one row per loaded router, numbered by `index` in the
   order of the entry ids: `this_router`, `in_topology`, `role` = `gateway` / `child` / null,
   `parent` = index or null, `edge` = `observed` / `inferred` / `remembered` / null, `depth`,

@@ -3165,7 +3165,9 @@ Von oben nach unten:
   Erklärung der Richtlinie (Ergebnis, Gründe, Risiko, Auswirkung, Wiederherstellung, Erlaubnis
   des Gates, unbekannte Fakten), der Kandidat mit dem Etikett **„Kandidat – nicht ausgeführt“**
   (oder der Satz, dass der Server keinen nennt – im Live-Betrieb von 1.53.0 der Normalfall),
-  „Was würde blockieren“ (Blocker des Plans und gespeicherte Vorabprüfungen), Zähler
+  „Was würde blockieren“ (Blocker des Plans, außerhalb der Planung nur `blocked_by`, und
+  gespeicherte Vorabprüfungen), während `verifying` der Kasten „Nachprüfung läuft“ (frühestes
+  Urteil ab dem Verlaufseintrag, Beginn, Vorher-Messung ja/nein), Zähler
   (Wiederöffnungen, Ausführungsversuche, frühere Versuche laut Richtlinie, Schritte im
   Verlauf), der Verlauf und die übrigen Felder (Freigabe, Sicherung, Rollback, Nachprüfung,
   Bauteile).
