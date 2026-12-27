@@ -1,0 +1,314 @@
+"""WireGuard status for the panel, read only (docs/vpn-status.md).
+
+``GET /api/openwrt_topology/vpn``: which tunnels run and who is connected.
+Administrators, or every user while the panel is open to all; addresses,
+allowed networks, port and key hints go to administrators only.
+
+Source is the router's ``luci.wireguard getWgInstances``, which leaves out
+the private and the preshared keys. This module never reads ``uci network``
+or ``wg show … dump``, where they are, and copies known fields only, so a key
+a router might send some day goes nowhere. Of a peer's public key only the
+first characters are passed on.
+
+A router is asked only while someone looks at the panel, only when its last
+poll showed a WireGuard interface, and at most every ``CACHE_S`` seconds.
+Nothing is stored and nothing here changes a router.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import Mapping
+from typing import Any, Final
+
+from aiohttp import web
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+
+from .api import OpenWrtMethodNotFoundError
+from .const import DOMAIN, is_switch_entry
+from .topology_panel import KEY_HASS, _IntelView
+
+_LOGGER = logging.getLogger(__name__)
+
+URL: Final = "/api/openwrt_topology/vpn"
+CACHE_S: Final = 20.0
+READ_TIMEOUT_S: Final = 20
+_CACHE_KEY: Final = f"{DOMAIN}_vpn_status"
+
+# WireGuard drops a session this long after its handshake (REJECT_AFTER_TIME);
+# while data flows, a new handshake follows every two minutes.
+CONNECTED_S: Final = 180
+# Router clocks: more ahead than this and the time of a handshake is unknown.
+CLOCK_SLACK_S: Final = 30.0
+_TZ_STEP: Final = 900
+_TZ_MAX: Final = 14 * 3600 + _TZ_STEP / 2
+
+MAX_PEERS: Final = 256
+MAX_NETWORKS: Final = 64
+_TEXT_MAX: Final = 80
+_KEY_HINT: Final = 8
+
+# status of one router's answer
+OK: Final = "ok"
+MISSING: Final = "missing"  # luci-proto-wireguard is not installed
+DENIED: Final = "denied"  # the login may not call it
+UNREACHABLE: Final = "unreachable"
+FAILED: Final = "failed"
+
+_ADMIN_TUNNEL: Final = ("listen_port",)
+_ADMIN_PEER: Final = ("key_hint", "endpoint", "allowed_ips")
+
+
+# --- rules (pure) -------------------------------------------------------------
+
+
+def _number(value: Any) -> int | None:
+    """``wg`` prints numbers as text; ``off`` and ``(none)`` are None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        return int(value[:19])
+    return None
+
+
+def _text(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    clean = "".join(c for c in value if c.isprintable()).strip()[:_TEXT_MAX]
+    return clean if clean and clean != "(none)" else None
+
+
+def clock_offset(localtime: Any, read_at: Any) -> float:
+    """Router clock minus Home Assistant's clock in seconds.
+
+    ``localtime`` of ``system info`` includes the router's UTC offset, which
+    is a multiple of a quarter hour; what is left is the error of the clock.
+    An unknown clock counts as right.
+    """
+    if not isinstance(localtime, int) or not isinstance(read_at, int | float):
+        return 0.0
+    diff = float(localtime - read_at)
+    if abs(diff) > _TZ_MAX:
+        return diff
+    return diff - round(diff / _TZ_STEP) * _TZ_STEP
+
+
+def parse_peer(raw: Mapping[str, Any], offset: float, now: float) -> dict[str, Any]:
+    """One peer; ``connected`` is None when the router does not say."""
+    stamp = _number(raw.get("latest_handshake"))
+    last: float | None = None
+    connected: bool | None = None
+    if stamp == 0:
+        connected = False  # never since the tunnel was started
+    elif stamp is not None:
+        age = now - (stamp - offset)
+        if age >= -CLOCK_SLACK_S:
+            last = round(min(now, now - age))
+            connected = age <= CONNECTED_S
+    networks = raw.get("allowed_ips")
+    key = _text(raw.get("public_key"))
+    return {
+        "name": _text(raw.get("name")),
+        "connected": connected,
+        "never": stamp == 0,
+        "last_handshake": last,
+        "rx": _number(raw.get("transfer_rx")),
+        "tx": _number(raw.get("transfer_tx")),
+        "keepalive": _number(raw.get("persistent_keepalive")),
+        "key_hint": key[:_KEY_HINT] if key else None,
+        "endpoint": _text(raw.get("endpoint")),
+        "allowed_ips": [
+            net
+            for item in (networks if isinstance(networks, list) else [])[:MAX_NETWORKS]
+            if (net := _text(item))
+        ],
+    }
+
+
+def _peer_order(peer: Mapping[str, Any]) -> tuple[bool, float, str]:
+    return (
+        peer["connected"] is not True,
+        -(peer["last_handshake"] or 0),
+        (peer["name"] or "~").lower(),
+    )
+
+
+def wireguard_interfaces(data: Any) -> dict[str, bool] | None:
+    """WireGuard interface -> up, from the last poll; None: not known.
+
+    The protocol is missing when the interfaces were read over SSH.
+    """
+    rows = [
+        row
+        for row in getattr(data, "network_interfaces", None) or []
+        if isinstance(row, Mapping)
+    ]
+    if not any(isinstance(row.get("proto"), str) for row in rows):
+        return None
+    return {
+        name: row.get("status") == "up"
+        for row in rows
+        if row.get("proto") == "wireguard"
+        and isinstance(name := row.get("logical_name"), str)
+        and name
+    }
+
+
+def build_tunnels(
+    interfaces: Mapping[str, bool],
+    status: str,
+    answer: Mapping[str, Any] | None,
+    offset: float,
+    now: float,
+) -> list[dict[str, Any]]:
+    """The tunnels of one router. ``peers`` is None when they are not known."""
+    tunnels = []
+    for name, up in sorted(interfaces.items()):
+        instance = answer.get(name) if answer is not None else None
+        peers: list[dict[str, Any]] | None = None
+        port = None
+        if isinstance(instance, Mapping):
+            raw = instance.get("peers")
+            port = _number(instance.get("listen_port"))
+            peers = [
+                parse_peer(item, offset, now)
+                for item in (raw if isinstance(raw, list) else [])[:MAX_PEERS]
+                if isinstance(item, Mapping)
+            ]
+            peers.sort(key=_peer_order)
+        elif not up and status != UNREACHABLE:
+            peers = []
+        tunnels.append(
+            {
+                "name": name,
+                # an interface of a router that does not answer is not "up"
+                "up": None if status == UNREACHABLE else up,
+                "status": status,
+                "listen_port": port,
+                "peers": peers,
+            }
+        )
+    return tunnels
+
+
+def for_user(body: Mapping[str, Any], is_admin: bool) -> dict[str, Any]:
+    """The answer without what only administrators may see."""
+    if is_admin:
+        return {**body, "admin": True}
+    return {
+        **body,
+        "admin": False,
+        "routers": [
+            {
+                **router,
+                "tunnels": [
+                    {
+                        **{k: v for k, v in tunnel.items() if k not in _ADMIN_TUNNEL},
+                        "peers": None
+                        if tunnel["peers"] is None
+                        else [
+                            {k: v for k, v in peer.items() if k not in _ADMIN_PEER}
+                            for peer in tunnel["peers"]
+                        ],
+                    }
+                    for tunnel in router["tunnels"]
+                ],
+            }
+            for router in body["routers"]
+        ],
+    }
+
+
+# --- Home Assistant side --------------------------------------------------------
+
+
+async def _ask(coordinator: Any) -> tuple[str, dict[str, Any] | None]:
+    """Status and answer of one router; logs the error type only."""
+    if coordinator.last_update_success is not True:
+        return UNREACHABLE, None
+    try:
+        async with asyncio.timeout(READ_TIMEOUT_S):
+            return OK, await coordinator.api.async_read_wireguard()
+    except OpenWrtMethodNotFoundError:
+        blocked = coordinator.api.wireguard_blocked
+        return (DENIED if blocked else MISSING), None
+    except Exception as err:  # noqa: BLE001 - the other routers still count
+        _LOGGER.debug("WireGuard status not read (%s)", type(err).__name__)
+        return FAILED, None
+
+
+async def _router(entry: Any) -> dict[str, Any] | None:
+    """One router with WireGuard; None for a router without it."""
+    if getattr(entry, "state", None) is not ConfigEntryState.LOADED:
+        return None
+    runtime = getattr(entry, "runtime_data", None)
+    coordinator = getattr(runtime, "coordinator", None)
+    data = getattr(coordinator, "data", None)
+    if data is None:
+        return None
+    base = {"id": entry.entry_id, "name": entry.title}
+    interfaces = wireguard_interfaces(data)
+    if interfaces is None:
+        return {**base, "known": False, "tunnels": []}
+    if not interfaces:
+        return None
+    status, answer = await _ask(coordinator)
+    offset = clock_offset(
+        getattr(data, "localtime", None), getattr(data, "localtime_at", None)
+    )
+    tunnels = build_tunnels(interfaces, status, answer, offset, time.time())
+    return {**base, "known": True, "tunnels": tunnels}
+
+
+async def _collect(hass: HomeAssistant) -> dict[str, Any]:
+    entries = [
+        entry
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if not is_switch_entry(entry)
+    ]
+    found = await asyncio.gather(*(_router(entry) for entry in entries))
+    routers = [router for router in found if router is not None]
+    routers.sort(key=lambda r: str(r["name"]).lower())
+    return {"checked_at": round(time.time()), "routers": routers}
+
+
+class _Cache:
+    """The last answer, so several open panels do not multiply the calls."""
+
+    def __init__(self) -> None:
+        self.lock = asyncio.Lock()
+        self.read_mono: float | None = None
+        self.body: dict[str, Any] = {}
+
+
+async def async_vpn_status(hass: HomeAssistant) -> dict[str, Any]:
+    """The full answer (not yet reduced for the user)."""
+    cache: _Cache = hass.data.setdefault(_CACHE_KEY, _Cache())
+    async with cache.lock:
+        now = time.monotonic()
+        if cache.read_mono is None or now - cache.read_mono >= CACHE_S:
+            cache.body = await _collect(hass)
+            cache.read_mono = time.monotonic()
+        return cache.body
+
+
+class OpenWrtVpnView(_IntelView):
+    """WireGuard tunnels and peers; never a private or preshared key."""
+
+    url = URL
+    name = "api:openwrt_topology:vpn"
+
+    async def get(self, request: web.Request) -> web.Response:
+        """Return the tunnels of all routers."""
+        if (blocked := self._check(request)) is not None:
+            return blocked
+        body = await async_vpn_status(request.app[KEY_HASS])
+        return self.json(
+            for_user(body, self._is_admin(request)),
+            headers={"Cache-Control": "no-store"},
+        )

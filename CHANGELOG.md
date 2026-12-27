@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Panel: VPN-Status für WireGuard,** nur lesend. „Einfach“ sagt, ob das VPN läuft und wer verbunden ist;
+  „Experte“ zeigt unter „Enterprise“ → „VPN“ je Gegenstelle den letzten Handshake und die Datenmengen, für
+  Administratoren auch Endpunkt und erlaubte Netze. Private und geteilte Schlüssel werden nie gelesen.
+  Gefragt wird nur bei offenem Panel und nur auf Routern mit WireGuard. Braucht `luci-proto-wireguard`
+  auf dem Router; die Rechte-Datei der Integration bleibt unverändert. Siehe `docs/vpn-status.md`.
+
 ## [1.61.0] - 2026-12-27
 
 ### Added

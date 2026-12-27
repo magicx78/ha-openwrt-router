@@ -13,6 +13,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
+| VPN | läuft oder nicht, wer verbunden ist; nur wenn es eins gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen ([vpn-status.md](vpn-status.md)) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
 ## Regeln
