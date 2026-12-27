@@ -1638,6 +1638,36 @@
   max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0;
 }
 
+/* Clients and wiring on a phone: the desktop row left about 60 px for the
+   client's name ("Goo…") with the address under the signal bars, and the
+   wiring table cut the target off. Every fact keeps its own line here. */
+@media (max-width: 480px) {
+  .client-row { flex-wrap: wrap; row-gap: 5px; }
+  .client-row__info { flex: 1 1 calc(100% - 72px); }
+  .client-row__icon + .client-row__info ~ .status-dot { order: 1; }
+  .client-row__signal { order: 2; margin-left: 38px; }
+  .client-row__band { order: 2; }
+  .client-row__ap { order: 2; flex: 1 1 0; min-width: 0; max-width: none; text-align: right; }
+
+  .wiring-row--head { display: none; }
+  .wiring-row {
+    min-width: 0;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 10px 12px;
+  }
+  .wiring-cell--src { grid-area: 1 / 1 / 2 / 3; }
+  .wiring-cell--src + .wiring-cell--port { grid-area: 1 / 3; }
+  .wiring-cell--arrow { grid-area: 2 / 1; text-align: left; }
+  .wiring-cell--dst { grid-area: 2 / 2; }
+  .wiring-cell--dst + .wiring-cell--port { grid-area: 2 / 3; }
+  .wiring-cell--medium { grid-area: 3 / 1 / 4 / 3; justify-self: start; }
+  .wiring-cell--status { grid-area: 3 / 3; }
+  .wiring-row .wiring-cell--port { justify-self: end; }
+  .wiring-cell--vlans { grid-area: 4 / 1 / 5 / 4; }
+  .wiring-cell--vlans:has(.wiring-vlan-empty) { display: none; }
+}
+
 /* =============================================================================
    ALERTS VIEW
    ============================================================================ */
@@ -4049,7 +4079,8 @@ span.security-badge { cursor: default; }
 .diag-pill--critical { background: var(--red);       color: var(--on-pink); }
 .diag-pill--warning  { background: var(--amber-dim); color: var(--amber); }
 .diag-pill--info     { background: var(--blue-dim);  color: var(--teal); }
-.diag-pill--zero { opacity: 0.4; }
+/* None of them: no warning colour, "0 kritisch" is good news */
+.diag-pill--zero { background: rgba(var(--rgb-ink), 0.06); color: var(--text-secondary); }
 
 .diag-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
 .diag-dot--critical { background: var(--red); }

@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Panel am Handy, Ansicht „Experte“:** In der Client-Liste stand vom Namen nur der Anfang („Goo…“), und die
+  IP-Adresse lag unter der Signalanzeige. Name, Adresse und Signal haben jetzt eigene Zeilen. Die Verkabelung
+  zeigt Quelle, Ziel, Ports und VLANs untereinander statt in einer Tabelle zum seitlichen Schieben.
+- **Diagnose:** „0 kritisch“ ist nicht mehr rot hinterlegt.
+
 ## [1.64.0] - 2026-12-27
 
 ### Added

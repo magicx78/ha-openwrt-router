@@ -188,7 +188,9 @@ Stand: 2026-12-27 · Version: v1.64.0
 ### Offen aus früheren Arbeitssitzungen (übernommen 2026-12-27)
 
 - [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
-  antippen, Client-Listen (Teil A, A13b). Das Rollen der unteren Leiste ist seit 1.59.11 am
+  antippen, Client-Listen (Teil A, A13b). Am 2026-12-27 alle Tabs von „Experte“ und die ganze Ansicht
+  „Einfach“ an der echten Instanz in Handy-Breite (390 px, im Browser) angesehen; die zu engen Zeilen in
+  Clients und Verkabelung sind behoben. Offen bleibt die App selbst. Das Rollen der unteren Leiste ist seit 1.59.11 am
   Handy bestätigt.
 - [ ] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Hinweis zu
   einer abgelehnten Vorabprüfung kann bei gefilterter Liste verschwinden; nie gesendete Anfragen
@@ -207,8 +209,8 @@ Stand: 2026-12-27 · Version: v1.64.0
   14 Tagen herausfallen.
 - [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
   Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
-- [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
-  überstehen.
+- [x] **Switch:** Belegung von Port 6 geklärt (2026-12-27, nur lesend).
+- [ ] **Switch:** prüfen, ob die Einstellungen einen Stromausfall überstehen.
 - [ ] **ap6 (Mesh):** Langzeitstabilität und erneutes Anstecken des Kabels prüfen.
 - [ ] **WLAN-Bericht vom 2026-12-08 sichern:** Er und das Diagnose-Werkzeug liegen nur lokal. Darin
   offen: ap2 und ap6 nicht geprüft, Umgang mit `roam_trigger_snr = -78`, Auswertung der

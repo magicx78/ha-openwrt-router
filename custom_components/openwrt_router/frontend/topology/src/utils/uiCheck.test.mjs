@@ -3,7 +3,7 @@
 // on the overlay switches, search hits, the CPU chart's last time label.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -126,4 +126,20 @@ test('equal evidence is one row with its number and time span', () => {
     { kind: 'cpu', stored: false, count: 3, first: 10, last: 30 },
     { kind: 'wan', stored: true, count: 1, first: 20, last: 20 },
   ]);
+});
+
+test('phone width: client names and wiring targets get their own line instead of being cut off', () => {
+  const css = readFileSync(join(here, '../topology.css'), 'utf8');
+  const start = css.indexOf('/* Clients and wiring on a phone');
+  const block = css.slice(start, css.indexOf('ALERTS VIEW', start));
+  assert.ok(start > css.indexOf('.client-row__ap {') && start > css.indexOf('.wiring-row {'), 'after the desktop rules, so it wins');
+  assert.match(block, /@media \(max-width: 480px\)/);
+  assert.match(block, /\.client-row \{ flex-wrap: wrap;/);
+  assert.match(block, /\.wiring-row \{\s*min-width: 0;/);
+});
+
+test('a count of zero has no warning colour in the diagnosis', () => {
+  const css = readFileSync(join(here, '../topology.css'), 'utf8');
+  assert.ok(css.indexOf('.diag-pill--zero {') > css.indexOf('.diag-pill--info '), 'after the severity colours, so it wins');
+  assert.match(css, /\.diag-pill--zero \{ background: rgba\(var\(--rgb-ink\), 0\.06\)/);
 });
