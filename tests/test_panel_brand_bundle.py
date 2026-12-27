@@ -144,6 +144,8 @@ BUNDLE_VERSIONS = {
     # the panel in English too: from here on the hash covers loader, German and
     # English bundle together
     "a1fbde5389e833c63052ee354614b953695d23b26d910ac4548247b9c13b54b3": "20261227-english3",
+    # router updates: button that installs owut
+    "0f5b89f8a1d63144b71432d144eb0487a68900b815bdd0f1aced79000006151a": "20261227-owut1",
 }
 
 CDN_HOSTS = (
