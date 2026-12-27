@@ -728,6 +728,9 @@
     }
   },
   "exceptions": {
+    "action_failed": {
+      "message": "{router} did not confirm the action ({reason}). It may not have been carried out; details are in the log."
+    },
     "update_check_failed": {
       "message": "Checking for package updates failed: {error}"
     },
