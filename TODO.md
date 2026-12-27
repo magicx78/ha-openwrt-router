@@ -48,9 +48,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Configuration Manager)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
-- [ ] **Router-Updates per Klick, nächste Stufe:** Der erste echte Router ist am 2026-12-27 gelungen. Der
-  zweite, ein anderes Modell am Kabel, ist seitdem freigegeben (`FIRMWARE_TRIAL`), sein Update steht noch aus.
-  Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
+- [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
+  (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
@@ -644,6 +643,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Erster echter Router** (2026-12-27, Cudy WR3000 v1, 25.12.1 auf 25.12.7): „owut“ per Knopf installiert, Backup,
   Update und Neustart in 2 min 38 s. Pakete, WLAN-Schalter, Dienste und LLDP danach in Ordnung
   (docs/firmware-update.md, „Vor der Freigabe“).
+- [x] **Zweiter echter Router, anderes Modell** (2026-12-28 Ortszeit, AVM FRITZ!Repeater 3000, 25.12.6 auf 25.12.7): Backup,
+  Update und Neustart in 3 min 43 s. Pakete, alle WLAN-Netze und Dienste danach in Ordnung, 5 GHz nach der
+  Radar-Wartezeit.
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 
