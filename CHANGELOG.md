@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.65.0] - 2026-12-27
+
 ### Added
 
 - **Internet-Pause je Gerät, noch gesperrt** ([docs/internet-pause.md](docs/internet-pause.md)): Karte im Panel,

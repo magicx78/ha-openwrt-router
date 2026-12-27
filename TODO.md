@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.64.0
+Stand: 2026-12-27 · Version: v1.65.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -199,8 +199,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
       gilt eine 0 als echte 0, sobald ein Client desselben Radios im Fenster Retries > 0
       hatte; `rf.retry_high` braucht mindestens 50 % der Clients gemessen (Startwerte). An
       mt76 mit und ohne WED prüfen, ob ein Radio mit WED nie Retries > 0 meldet. (WiFi RF)
-- [ ] **Nach dem Update am echten Panel prüfen:** Karte „Sicherheit“ mit den echten Routern, als Admin und
-      Nicht-Admin. Bei Log-Weg `syslog`: erreicht UDP 5514 Home Assistant OS? (Security Center)
+- [ ] **Karte „Sicherheit“ als Nicht-Admin ansehen.** Als Admin am 2026-12-27 mit 1.64.0 geprüft: Hinweis mit
+      Router-Namen, und der Log-Weg `syslog` liefert Daten bei Home Assistant OS an. (Security Center)
 - [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
       Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
       Antwortzeit abstimmen. (Network Diagnostics / Netzwerkdiagnose)
@@ -758,7 +758,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   Vorschlag; WiFi-Status „Aus“. „Bereit“ ist nicht zu sehen, solange die Funkanalyse aus ist.
 - [x] **Am echten Panel geprüft (2026-12-27, 1.59.15):** Namen im Tab „Geräte“, Filter und Lease-Zeit
   der Clients, Risiko „Niedrig“ im Configuration Manager bei unveränderter Konfiguration.
-- [x] **„Ansicht anpassen“** zeigt die ganze Topologie (im Browser am Mock geprüft; am Handy bis zur kleinsten
+- [x] **„Ansicht anpassen“** zeigt die ganze Topologie (am Mock und mit 1.64.0 an der echten Anlage geprüft; am Handy bis zur kleinsten
   noch erkennbaren Größe).
 - [x] **Beschriftung der Kante „LAN1“** steht am Port statt hinter der Switch-Karte.
 - [x] **Router-Kürzel statt Namen:** überall im Panel stehen jetzt die Namen; gespeichert werden weiter Kürzel.
@@ -1291,7 +1291,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   Kabel und ausgeschaltet; nichts geändert.
 - [x] **Geräteakte: Kabel-Erkennung** nutzt die gemeinsame Regel `wired_presence.py` und nennt den Router.
 - [x] **5. Gerät aufwecken** (docs/device-records.md): Knopf in der Liste aller bekannten Geräte, gesendet
-  von Home Assistant, mit simulierten Routern geprüft.
+  von Home Assistant, mit simulierten Routern geprüft. Der Knopf erscheint an der echten Anlage (1.64.0,
+  nicht gedrückt).
 - [x] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Geräte-Tracker für
   Kabelgeräte, die in den Router-Optionen ausgewählt sind (`docs/wired-presence.md`). Geprüft mit
   simulierten Routern, auch im Dialog eines echten Home Assistant (`tests/test_wired_presence.py`).
