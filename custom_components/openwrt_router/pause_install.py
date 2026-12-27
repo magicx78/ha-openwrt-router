@@ -141,10 +141,14 @@ class PauseInstaller:
         self._api = api
         self._lock = asyncio.Lock()
 
+    @staticmethod
+    def _check_released(action: PauseAction) -> None:
+        """Removing stays possible when a later version is locked again."""
+        if action is not PauseAction.REMOVE and not pause_engine.pause_released():
+            raise PauseInstallError("not_released")
+
     def _core(self) -> tuple[Any, Any, str]:
         """(security actions, Configuration API, router id)."""
-        if not pause_engine.pause_released():
-            raise PauseInstallError("not_released")
         from .enterprise_core import async_get_core
 
         core = async_get_core(self.hass)
@@ -170,6 +174,7 @@ class PauseInstaller:
             PauseInstallError: ``host_key_pending`` when an administrator must
                 confirm the router's SSH key first, or the core's refusal.
         """
+        self._check_released(action)
         security, api, router_id = self._core()
         with _refusals_as_codes():
             verified = await api.guard.async_verify_actor(actor)
@@ -192,6 +197,24 @@ class PauseInstaller:
         if api.ssh_pin_status(router_id)["state"] != "pinned":
             raise PauseInstallError("host_key_pending")
 
+    def pending_fingerprint(self) -> str | None:
+        """The router's SSH key an administrator has to compare and confirm."""
+        _security, api, router_id = self._core()
+        with _refusals_as_codes():
+            return api.ssh_pin_status(router_id)["pending_fingerprint"]
+
+    async def async_confirm_host_key(self, fingerprint: str, *, actor: Actor) -> None:
+        """Trust the key the administrator was shown, and only that one."""
+        _security, api, router_id = self._core()
+        if self.pending_fingerprint() != fingerprint:
+            raise PauseInstallError("host_key_changed")
+        with _refusals_as_codes():
+            approval = await api.async_request_ssh_pin_confirm(router_id, actor=actor)
+            if approval.subject_id != fingerprint:
+                raise PauseInstallError("host_key_changed")
+            await api.async_approve(approval.approval_id, actor=actor)
+            await api.async_confirm_ssh_pin(approval.approval_id, actor=actor)
+
     async def _async_ssh(self, security: Any, router_id: str, command: str) -> Any:
         try:
             result = await security.async_ssh_run(
@@ -205,7 +228,9 @@ class PauseInstaller:
             raise PauseInstallError("ssh_failed") from err
         return result.stdout
 
-    async def async_run(self, approval_id: str, *, actor: Actor) -> InstallResult:
+    async def async_run(
+        self, approval_id: str, *, actor: Actor
+    ) -> tuple[PauseAction, InstallResult]:
         """The administrator agreed: approve, use the approval once, carry out.
 
         Raises:
@@ -216,7 +241,11 @@ class PauseInstaller:
         async with self._lock:
             with _refusals_as_codes():
                 verified = await api.guard.async_verify_actor(actor)
-                action = PauseAction(api.guard.get_approval(approval_id).action)
+                asked = api.guard.get_approval(approval_id).action
+                if asked not in list(PauseAction):  # another module's request
+                    raise PauseInstallError("not_allowed")
+                action = PauseAction(asked)
+                self._check_released(action)
                 checksum = await self._async_checksum(action, router_id)
                 api.guard.approve(approval_id, actor=verified)
                 decision = api.guard.authorize(
@@ -236,8 +265,8 @@ class PauseInstaller:
                 )
             async with self._audited(api, router_id, action, verified.actor):
                 if action is PauseAction.INSTALL:
-                    return await self._async_install(security, router_id)
-                return parse_output(
+                    return action, await self._async_install(security, router_id)
+                return action, parse_output(
                     await self._async_ssh(security, router_id, remove_command())
                 )
 

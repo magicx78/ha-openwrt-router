@@ -32,6 +32,8 @@ import { NodeTooltip } from './components/NodeTooltip';
 import { DevicesView } from './components/DevicesView';
 import { WiringView } from './components/WiringView';
 import { ClientsView } from './components/ClientsView';
+import { PauseCard } from './pause/PauseCard';
+import type { PauseApi } from './pause/pauseApi';
 import { AlertsView } from './components/AlertsView';
 import { InternetLogCard } from './internetlog/InternetLogCard';
 import type { LoadInternetLog } from './internetlog/ilTypes';
@@ -79,6 +81,7 @@ interface Props {
   /** Network intelligence API (P7); absent in the standalone dev mode. */
   intel?: IntelApi;
   internetLog?: LoadInternetLog;
+  pause?: PauseApi;
   /** Tab to start with (the view "Einfach" links to "Alarme"). */
   initialTab?: SidebarTab;
   /** Switch to the view "Einfach"; absent = no switch shown. */
@@ -89,7 +92,7 @@ const MIN_ZOOM  = 0.25;
 const MAX_ZOOM  = 3.0;
 const ZOOM_STEP = 0.12;
 
-export function TopologyView({ data, intel, internetLog, initialTab = 'topology', onViewChange }: Props) {
+export function TopologyView({ data, intel, internetLog, pause, initialTab = 'topology', onViewChange }: Props) {
   // ── Sidebar + active tab ─────────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab);
@@ -817,7 +820,9 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
           />
         )}
         {activeTab === 'clients' && (
-          <ClientsView data={data} onSelectClient={selectClient} />
+          <ClientsView data={data} onSelectClient={selectClient}>
+            {pause && <PauseCard api={pause} refreshKey={data.timestamp} />}
+          </ClientsView>
         )}
         {activeTab === 'traffic' && (
           <TrafficView data={data} onHighlightClient={highlightClient} />

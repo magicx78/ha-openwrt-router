@@ -79,6 +79,7 @@ from .heal_guard import (
 )
 from .issues import async_raise_link_off_blocked
 from .net_entities import async_setup_switches as async_setup_intel_switches
+from .pause_entities import async_setup_pause_switches
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -216,6 +217,9 @@ async def async_setup_entry(
     _LOGGER.debug("Added %d OpenWrt switch entities", len(entities))
     # Network intelligence (P6): maintenance switch, state in the engine.
     async_setup_intel_switches(hass, entry.entry_id, async_add_entities)
+    # Internet pause per device: one switch per chosen device (pause_engine
+    # keeps it off until it is released).
+    await async_setup_pause_switches(hass, entry, async_add_entities)
 
 
 class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):

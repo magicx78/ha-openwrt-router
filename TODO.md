@@ -392,8 +392,10 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   vorerst nur mit simulierten Routern. Plan und Stand: `docs/plans/2026-12-27-internet-pause.md`.
   - [x] Hilfsprogramm für den Router, geprüft auf OpenWrt 25.12.7 in einer virtuellen Maschine.
   - [x] Modell, Speicher, Router-Aufrufe; gesperrt mit `PAUSE_RELEASED = False`.
-  - [x] Einrichtung und Entfernen, Rechte, Audit, Schutz für Home Assistant selbst (noch ohne Dialog).
-  - [ ] Dialog mit Zustimmung, Schalter, Geräteauswahl, Anzeige, Nutzerdoku, Blueprint „Nachtruhe“.
+  - [x] Einrichtung und Entfernen, Rechte, Audit, Schutz für Home Assistant selbst.
+  - [x] Karte im Panel mit Zustimmung und Geräteauswahl, Schalter, Anleitung (`docs/internet-pause.md`),
+    Blueprint „Nachtruhe“. Geprüft mit Tests und im Browser mit Beispieldaten.
+  - [ ] Beim Öffnen des Riegels: README, CHANGELOG und Import-Link für „Nachtruhe“ ergänzen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 

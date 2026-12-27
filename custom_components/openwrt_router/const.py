@@ -1300,6 +1300,8 @@ OPTION_INTERNET_PAUSE_ENABLED = "internet_pause_enabled"  # bool, default False
 OPTION_INTERNET_PAUSE_DEVICES = "internet_pause_devices"  # list of {id, name, macs}
 # Addresses of Home Assistant itself, as the gateway saw them at installation.
 OPTION_INTERNET_PAUSE_OWN_MACS = "internet_pause_own_macs"
+# True: every Home Assistant user may switch, not only administrators.
+OPTION_INTERNET_PAUSE_ALL_USERS = "internet_pause_all_users"
 DEFAULT_INTERNET_PAUSE_ENABLED = False
 DATA_INTERNET_PAUSE = f"{DOMAIN}_internet_pause"  # {entry_id: PauseController}
 # --- end internet pause ---

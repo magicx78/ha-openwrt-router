@@ -640,8 +640,13 @@ _ENTRY_POINTS = (
 
 
 # The Configuration Manager's own approval chain (core API -> manager), which
-# never reaches a Self-Healing record.
-_CORE_APPROVALS = {("config_views.py", "ctx.api"), ("config_api.py", "self._m")}
+# never reaches a Self-Healing record. The Internet pause approves only the
+# SSH key request it created one line earlier.
+_CORE_APPROVALS = {
+    ("config_views.py", "ctx.api"),
+    ("config_api.py", "self._m"),
+    ("pause_install.py", "api"),
+}
 
 
 def test_e_only_the_admin_routes_reach_its_entry_points() -> None:
