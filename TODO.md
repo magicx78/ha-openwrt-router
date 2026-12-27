@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.60.0
+Stand: 2026-12-27 · Version: v1.61.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -77,7 +77,7 @@ Stand: 2026-12-27 · Version: v1.60.0
   Dienst-Entitäten bis zum Neuladen.
 - [ ] **RAM-/CPU-Alarme im Panel auch für Access Points,** heute nur für das Gateway.
 - [ ] **Abwesenheits-Verzögerung einstellbar machen** (fest 120 s, `ROAM_HOLD_S`).
-- [ ] **Optionen in Abschnitte teilen:** 25 Felder auf einer Seite, teils mit technischen Namen.
+- [ ] **Optionen in Abschnitte teilen:** 27 Felder auf einer Seite, teils mit technischen Namen.
 - [x] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
 ### Offen aus der Panel-Durchsicht 2026-12-27
@@ -1073,18 +1073,18 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 ### Ideen aus dem Vergleich mit ähnlicher Software (2026-12-27)
 
 Quellen und Tabelle: `docs/plans/2026-12-27-vergleich-aehnliche-software.md`. Geordnet nach Nutzen und
-Risiko, noch nichts gebaut. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
+Risiko; 1 und 2 sind mit 1.61.0 gebaut. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
 
 **Zuerst bauen:**
 
-- [ ] **1. Hinweis auf neue OpenWrt-Version** (klein, Laien und Administratoren). Je Router eine
+- [x] **1. Hinweis auf neue OpenWrt-Version** (klein, Laien und Administratoren). Je Router eine
   Update-Anzeige in HA: installierte und neueste Version, Link zu den Änderungen, Warnung, wenn der
   Versionszweig keine Updates mehr bekommt. Nur Anzeige, kein Installieren. Abschaltbar, weil HA dafür
   einmal am Tag die Versionsliste von openwrt.org lädt.
-- [ ] **2. Internet-Protokoll** (mittel, Laien und Administratoren). Verfügbarkeit in Prozent, Ausfälle
+- [x] **2. Internet-Protokoll** (mittel, Laien und Administratoren). Verfügbarkeit in Prozent, Ausfälle
   mit Beginn und Dauer, Antwortzeit und Verlust über 30 Tage, als Datei für den Internetanbieter.
   Auf Wunsch mit den Werten der HA-Integration Speedtest.net. Nur lesend; Zahlen auch für den
-  Wochenbericht nutzbar.
+  Wochenbericht nutzbar. Offen: Antwortzeit und Verlust, Werte von Speedtest.net (oben eingetragen).
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
