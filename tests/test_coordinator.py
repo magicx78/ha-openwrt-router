@@ -185,6 +185,16 @@ class TestBoardInfoRefresh:
         # At cycle 20, get_router_info should be called again
         assert api.get_router_info.await_count == 2
 
+    @pytest.mark.asyncio
+    async def test_refreshed_once_on_request(self):
+        """After a firmware update the next poll reads it, and only that one."""
+        coord, api = _make_coordinator()
+        coord.data = await coord._async_update_data()
+        coord.request_board_refresh()
+        for _ in range(2):
+            coord.data = await coord._async_update_data()
+        assert api.get_router_info.await_count == 2
+
 
 # =====================================================================
 # Error Handling

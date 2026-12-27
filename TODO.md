@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.64.0
+Stand: 2026-12-27 · Version: v1.65.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,7 +13,7 @@ Stand: 2026-12-27 · Version: v1.64.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (21)
+### Braucht den Nutzer (22)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -30,10 +30,11 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **An einem echten, neuen Router durchspielen,** auch ohne „Rechte einrichten“.
   (Startassistent für neue Router)
 - [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
-  antippen, Client-Listen (Teil A, A13b). Das Rollen der unteren Leiste ist seit 1.59.11 am
-  Handy bestätigt. (frühere Arbeitssitzungen)
-- [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
-  überstehen. (frühere Arbeitssitzungen)
+  antippen, Client-Listen (Teil A, A13b). Am 2026-12-27 alle Tabs von „Experte“ und die ganze Ansicht
+  „Einfach“ an der echten Instanz in Handy-Breite (390 px, im Browser) angesehen; die zu engen Zeilen in
+  Clients und Verkabelung sind behoben. Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
+  seit 1.59.11 am Handy bestätigt. (frühere Arbeitssitzungen)
+- [ ] **Switch:** prüfen, ob die Einstellungen einen Stromausfall überstehen. (frühere Arbeitssitzungen)
 - [ ] **WLAN-Bericht vom 2026-12-08 sichern:** Er und das Diagnose-Werkzeug liegen nur lokal. Darin
   offen: ap2 und ap6 nicht geprüft, Umgang mit `roam_trigger_snr = -78`, Auswertung der
   Messwoche 8. bis 12.12. (frühere Arbeitssitzungen)
@@ -69,6 +70,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
       Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **Router-Updates per Klick:** Erster echter Router, nur mit ausdrücklichem Ja des Nutzers. Dabei Speicher,
+  Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
+  Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
 ### Braucht die echte Anlage (57)
 
@@ -195,8 +199,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
       gilt eine 0 als echte 0, sobald ein Client desselben Radios im Fenster Retries > 0
       hatte; `rf.retry_high` braucht mindestens 50 % der Clients gemessen (Startwerte). An
       mt76 mit und ohne WED prüfen, ob ein Radio mit WED nie Retries > 0 meldet. (WiFi RF)
-- [ ] **Nach dem Update am echten Panel prüfen:** Karte „Sicherheit“ mit den echten Routern, als Admin und
-      Nicht-Admin. Bei Log-Weg `syslog`: erreicht UDP 5514 Home Assistant OS? (Security Center)
+- [ ] **Karte „Sicherheit“ als Nicht-Admin ansehen.** Als Admin am 2026-12-27 mit 1.64.0 geprüft: Hinweis mit
+      Router-Namen, und der Log-Weg `syslog` liefert Daten bei Home Assistant OS an. (Security Center)
 - [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
       Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
       Antwortzeit abstimmen. (Network Diagnostics / Netzwerkdiagnose)
@@ -377,15 +381,19 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   vorerst nur mit simulierten Routern. Plan und Stand: `docs/plans/2026-12-27-internet-pause.md`.
   - [x] Hilfsprogramm für den Router, geprüft auf OpenWrt 25.12.7 in einer virtuellen Maschine.
   - [x] Modell, Speicher, Router-Aufrufe; gesperrt mit `PAUSE_RELEASED = False`.
-  - [x] Einrichtung und Entfernen, Rechte, Audit, Schutz für Home Assistant selbst (noch ohne Dialog).
-  - [ ] Dialog mit Zustimmung, Schalter, Geräteauswahl, Anzeige, Nutzerdoku, Blueprint „Nachtruhe“.
+  - [x] Einrichtung und Entfernen, Rechte, Audit, Schutz für Home Assistant selbst.
+  - [x] Karte im Panel mit Zustimmung und Geräteauswahl, Schalter, Anleitung (`docs/internet-pause.md`),
+    Blueprint „Nachtruhe“. Geprüft mit Tests und im Browser mit Beispieldaten.
+  - [ ] Beim Öffnen des Riegels: README, CHANGELOG und Import-Link für „Nachtruhe“ ergänzen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (45)
+### Nur Idee oder bekannte Grenze (46)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **Sprung auf eine neue OpenWrt-Hauptversion per Klick:** bewusst nicht dabei, eigene Prüfung nötig.
+  (Router-Updates per Klick)
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
   eigenem Plan und Freigabe. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Liste ab und zu erneuern** (`scripts/build_oui_table.py`, Stand Juni 2026).
@@ -687,6 +695,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
 
+### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
+
+- [x] Ablauf für einen oder alle Router, Backup vorher (abwählbar), Hauptrouter zuletzt, Halt beim ersten
+  Fehler, Karte in „Einfach“ und Tab „Updates“ in „Experte“. Gesperrt mit `FIRMWARE_RELEASED = False`.
+- [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
+  auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
+
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 
 - [x] **ha-compat gegen stabile Version und Beta,** mit Prüfung aller importierten Namen und Liste
@@ -731,7 +746,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   Vorschlag; WiFi-Status „Aus“. „Bereit“ ist nicht zu sehen, solange die Funkanalyse aus ist.
 - [x] **Am echten Panel geprüft (2026-12-27, 1.59.15):** Namen im Tab „Geräte“, Filter und Lease-Zeit
   der Clients, Risiko „Niedrig“ im Configuration Manager bei unveränderter Konfiguration.
-- [x] **„Ansicht anpassen“** zeigt die ganze Topologie (im Browser am Mock geprüft; am Handy bis zur kleinsten
+- [x] **„Ansicht anpassen“** zeigt die ganze Topologie (am Mock und mit 1.64.0 an der echten Anlage geprüft; am Handy bis zur kleinsten
   noch erkennbaren Größe).
 - [x] **Beschriftung der Kante „LAN1“** steht am Port statt hinter der Switch-Karte.
 - [x] **Router-Kürzel statt Namen:** überall im Panel stehen jetzt die Namen; gespeichert werden weiter Kürzel.
@@ -759,6 +774,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten** behoben: Änderungen aus der Zeit ohne
   Aufzeichnung bekommen keinen Eintrag mehr. Schon gespeicherte falsche Einträge bleiben, bis sie nach
   14 Tagen herausfallen.
+- [x] **Switch:** Belegung von Port 6 geklärt (2026-12-27, nur lesend).
 - [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
   Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
 
@@ -1272,7 +1288,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 - [x] **„Ich kenne dieses Gerät“** im Geräteformular, solange das Security Center an ist.
 - [x] **Geräteakte: Kabel-Erkennung** nutzt die gemeinsame Regel `wired_presence.py` und nennt den Router.
 - [x] **5. Gerät aufwecken** (docs/device-records.md): Knopf in der Liste aller bekannten Geräte, gesendet
-  von Home Assistant, mit simulierten Routern geprüft.
+  von Home Assistant, mit simulierten Routern geprüft. Der Knopf erscheint an der echten Anlage (1.64.0,
+  nicht gedrückt).
 - [x] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Geräte-Tracker für
   Kabelgeräte, die in den Router-Optionen ausgewählt sind (`docs/wired-presence.md`). Geprüft mit
   simulierten Routern, auch im Dialog eines echten Home Assistant (`tests/test_wired_presence.py`).

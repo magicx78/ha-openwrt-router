@@ -6,27 +6,49 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
-- **Schutz für Mesh und Uplink:** WLAN-Schalter, die Router miteinander verbinden, lassen sich nicht mehr aus
-  Versehen ausschalten. **Wichtig für Automationen:** Schaltet eine Automation so ein Netz aus, bricht sie jetzt
-  mit einem Fehler ab, und unter „Reparaturen“ steht ein Hinweis mit einem Knopf zum Erlauben. Dasselbe erlaubt
-  die Router-Option „Mesh und Uplink dürfen ausgeschaltet werden“. Einschalten geht immer.
-- **Zeitreise aus der Topologie öffnen:** Rechtsklick auf einen Router → „Zeitreise“, schon auf ihn gefiltert.
 - **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
   selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
 - **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
   an ist. Vorher ging das nur im Security Center.
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
-- **Dashboard-Karte:** Download und Upload mit Verlauf und Höchstwert der letzten Stunde.
-- **Selbstheilung:** Der Freigabe-Dialog sagt, wenn Geräte mit fest eingetragenem DNS-Server nicht zu sehen sind.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-know1`, `_CARDS_VERSION`
-  `20261227-cards-portrate1`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-know2`, `_CARDS_VERSION` `20261227-cards13`.
 
 ### Fixed
 
-- **Selbstheilung:** Eine Störung verschwindet nach einer abgelehnten Vorabprüfung nicht mehr für bis zu fünf
-  Minuten, und der Grund der Ablehnung bleibt auch bei gefilterter Liste sichtbar.
 - **Netzwerkdiagnose:** Antwortet die nächste Station nicht mehr, die früher geantwortet hat, steht dort genau das
   statt „Mögliche Firewall-Einschränkung“.
+
+## [1.65.0] - 2026-12-27
+
+### Added
+
+- **Internet-Pause je Gerät, noch gesperrt** ([docs/internet-pause.md](docs/internet-pause.md)): Karte im Panel,
+  Schalter je Gerät und Blueprint „Nachtruhe“ sind fertig, erscheinen aber erst nach einer Abnahme an einem
+  echten Gateway.
+- **OpenWrt-Updates per Klick, noch gesperrt** ([docs/firmware-update.md](docs/firmware-update.md)): Karte
+  „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“, nur für Administratoren. Ein Router oder
+  alle, mit Backup vorher (abwählbar mit Warnung). Erst prüfen, dann bestätigen, dann ein Router nach dem
+  anderen, der Hauptrouter zuletzt, Halt beim ersten Fehler. Einstellungen und Zusatzpakete bleiben
+  erhalten. **Es lässt sich noch nichts starten:** Vorher kommt eine Abnahme an einem echten Router.
+- **Schutz für Mesh und Uplink:** WLAN-Schalter, die Router miteinander verbinden, lassen sich nicht mehr aus
+  Versehen ausschalten. **Wichtig für Automationen:** Schaltet eine Automation so ein Netz aus, bricht sie jetzt
+  mit einem Fehler ab, und unter „Reparaturen“ steht ein Hinweis mit einem Knopf zum Erlauben. Dasselbe erlaubt
+  die Router-Option „Mesh und Uplink dürfen ausgeschaltet werden“. Einschalten geht immer.
+- **Zeitreise aus der Topologie öffnen:** Rechtsklick auf einen Router → „Zeitreise“, schon auf ihn gefiltert.
+- **Dashboard-Karte:** Download und Upload mit Verlauf und Höchstwert der letzten Stunde.
+- **Selbstheilung:** Der Freigabe-Dialog sagt, wenn Geräte mit fest eingetragenem DNS-Server nicht zu sehen sind.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle165-1`, `_CARDS_VERSION` `20261227-cards12`.
+
+### Fixed
+
+- **SSH mit bestätigtem Schlüssel:** Bricht die Verbindung mitten in einem Befehl ab, etwa weil der Router
+  neu startet, gilt das jetzt als „nicht erreichbar“ und nicht mehr als unerwarteter Fehler.
+- **Panel am Handy, Ansicht „Experte“:** In der Client-Liste stand vom Namen nur der Anfang („Goo…“), und die
+  IP-Adresse lag unter der Signalanzeige. Name, Adresse und Signal haben jetzt eigene Zeilen. Die Verkabelung
+  zeigt Quelle, Ziel, Ports und VLANs untereinander statt in einer Tabelle zum seitlichen Schieben.
+- **Diagnose:** „0 kritisch“ ist nicht mehr rot hinterlegt.
+- **Selbstheilung:** Eine Störung verschwindet nach einer abgelehnten Vorabprüfung nicht mehr für bis zu fünf
+  Minuten, und der Grund der Ablehnung bleibt auch bei gefilterter Liste sichtbar.
 
 ## [1.64.0] - 2026-12-27
 

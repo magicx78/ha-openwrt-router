@@ -21,6 +21,8 @@ import { RecordEdit, useRecordApi } from '../records/RecordForm';
 import { recordFacts } from '../records/recordModel';
 import { GuestWifiCard } from './GuestWifiCard';
 import type { GuestApi } from './guestApi';
+import { PauseCard } from '../pause/PauseCard';
+import type { PauseApi } from '../pause/pauseApi';
 import { InternetLogCard } from '../internetlog/InternetLogCard';
 import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { ViewSwitch } from './ViewSwitch';
@@ -33,6 +35,8 @@ import type { VpnApi } from '../vpn/vpnApi';
 import { OpeningsCard } from '../openings/OpeningsCard';
 import type { OpeningsApi } from '../openings/openingsApi';
 import { SecurityCard, type SecurityCardApi } from '../enterprise/security/SecurityCard';
+import { FirmwareCard } from '../firmware/FirmwareUpdates';
+import type { FirmwareApi } from '../firmware/firmwareApi';
 import { UsageCard } from '../usage/UsageCard';
 import type { UsageApi } from '../usage/usageApi';
 import { HealCard } from '../healing/HealCard';
@@ -47,6 +51,7 @@ import type { LinksApi } from '../links/linksModel';
 interface Props {
   data: TopologyData;
   guest?: GuestApi;
+  pause?: PauseApi;
   internetLog?: LoadInternetLog;
   /** Weekly report; absent in the standalone dev mode. */
   weekly?: WeeklyApi;
@@ -56,6 +61,8 @@ interface Props {
   openings?: OpeningsApi;
   /** Security Center; the card hides itself without the right to read it. */
   security?: SecurityCardApi;
+  /** Router updates; shown to administrators only. */
+  firmware?: FirmwareApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
   heal?: HealApi;
@@ -154,7 +161,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, security, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, firmware, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -219,6 +226,8 @@ export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, se
 
         {guest && <GuestWifiCard api={guest} />}
 
+        {pause && <PauseCard api={pause} refreshKey={data.timestamp} />}
+
         <section className="simple-card">
           <h2>Geräte</h2>
           <label className="simple-search">
@@ -280,6 +289,8 @@ export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, se
         {links && !data.noRouters && <LinksCard api={links} />}
 
         {vpn && !data.noRouters && <VpnCard api={vpn} />}
+
+        {firmware && <FirmwareCard api={firmware} />}
 
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
 

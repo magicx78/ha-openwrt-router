@@ -6,6 +6,7 @@ import asyncio
 import shutil
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import frame
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from homeassistant.util import yaml as yaml_util
 
 from custom_components.openwrt_router.const import (
@@ -31,6 +33,7 @@ from custom_components.openwrt_router.const import (
 FOLDER = Path(__file__).parent.parent / "blueprints" / "automation"
 FILES = sorted(FOLDER.glob("*.yaml"))
 WAN = "binary_sensor.gateway_wan_connectivity"
+TABLET = "switch.gateway_internet_tablet"
 MAC = "02:00:00:00:0A:01"
 
 
@@ -60,8 +63,15 @@ async def _run(
     async def notify(call: ServiceCall) -> None:
         sent.append(dict(call.data))
 
+    async def switch(call: ServiceCall) -> None:
+        sent.append({"service": call.service, **call.data})
+        hass.states.async_set(TABLET, call.service.removeprefix("turn_"))
+
     hass.services.async_register("notify", "test", notify)
+    for service in ("turn_on", "turn_off"):
+        hass.services.async_register("switch", service, switch)
     hass.states.async_set(WAN, "on")
+    hass.states.async_set(TABLET, "off")
     try:
         assert await async_setup_component(
             hass,
@@ -271,3 +281,55 @@ async def test_unusual_usage(tmp_path: Path) -> None:
         f"30.5 GB heruntergeladen, 2.0 GB hochgeladen. {end}",
         f"Gerade wird mehr als sonst um diese Zeit hochgeladen. {end}",
     ]
+
+
+def _clock(seconds: int) -> str:
+    return (dt_util.utcnow() + timedelta(seconds=seconds)).strftime("%H:%M:%S")
+
+
+async def _until(done: Any) -> None:
+    async with asyncio.timeout(8):
+        while not done():
+            await asyncio.sleep(0.02)
+
+
+async def test_night_rest_pauses_and_gives_back(tmp_path: Path) -> None:
+    async with _run(
+        tmp_path,
+        "openwrt_night_rest.yaml",
+        internet_switches=[TABLET],
+        start_time=_clock(3),
+        end_time=_clock(5),
+    ) as (_hass, sent):
+        await _until(lambda: len(sent) >= 2)
+    # started just before the evening: a missed end is made up for first
+    assert [m["service"] for m in sent][:2] == ["turn_on", "turn_off"]
+
+
+async def test_night_rest_ends_in_the_morning(tmp_path: Path) -> None:
+    async with _run(
+        tmp_path,
+        "openwrt_night_rest.yaml",
+        internet_switches=[TABLET],
+        start_time=_clock(-3600),
+        end_time=_clock(3),
+    ) as (_hass, sent):
+        # a restart in the night changes nothing
+        assert sent == []
+        await _until(lambda: sent)
+    assert sent == [{"service": "turn_on", "entity_id": [TABLET]}]
+
+
+async def test_night_rest_only_on_chosen_days(tmp_path: Path) -> None:
+    today = dt_util.utcnow().strftime("%a").lower()
+    days = [d for d in ("mon", "tue", "wed") if d != today]
+    async with _run(
+        tmp_path,
+        "openwrt_night_rest.yaml",
+        internet_switches=[TABLET],
+        start_time=_clock(2),
+        end_time=_clock(-3600),
+        weekdays=days,
+    ) as (_hass, sent):
+        await asyncio.sleep(3)
+    assert "turn_off" not in [m["service"] for m in sent]

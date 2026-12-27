@@ -12,12 +12,12 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from core_test_provider import (
-    approve_as,
     short_tmp_path,  # noqa: F401 - short tmp_path (Windows path limit)
     start_env,
     stop_env,
@@ -193,11 +193,11 @@ class World:
         with pytest.raises(pi.PauseInstallError, match="host_key_pending"):
             await self.installer.async_request(pi.PauseAction.INSTALL, actor=ADMIN)
         assert self.ssh.auth_attempts == []  # no password to an unknown router
-        approval = await self.env.api.async_request_ssh_pin_confirm(
-            self.env.rid, actor=ADMIN
-        )
-        await approve_as(self.env, approval.approval_id, ADMIN_ID)
-        await self.env.api.async_confirm_ssh_pin(approval.approval_id, actor=ADMIN)
+        with pytest.raises(pi.PauseInstallError, match="host_key_changed"):
+            await self.installer.async_confirm_host_key("SHA256:x", actor=ADMIN)
+        shown = self.installer.pending_fingerprint()
+        assert shown == KEY_A.get_fingerprint("sha256")
+        await self.installer.async_confirm_host_key(shown, actor=ADMIN)
 
     async def request(self, action: pi.PauseAction = pi.PauseAction.INSTALL) -> str:
         return await self.installer.async_request(action, actor=ADMIN)
@@ -230,7 +230,8 @@ async def test_install_after_the_administrator_agreed(world: World) -> None:
     await world.pin()
     approval = await world.request()
     assert world.commands() == []  # asking writes nothing
-    result = await world.installer.async_run(approval, actor=ADMIN)
+    action, result = await world.installer.async_run(approval, actor=ADMIN)
+    assert action is pi.PauseAction.INSTALL
     assert result.client_macs == (MAC,)
     assert world.commands() == [pf.install_command(FILES)]
     assert world.audit() == [("internet_pause.install", "success", "ok")]
@@ -243,6 +244,19 @@ async def test_an_agreement_works_once_and_for_its_person(world: World) -> None:
         await world.installer.async_run(approval, actor=user_actor(USER_ID))
     with pytest.raises(pi.PauseInstallError):
         await world.installer.async_run(approval, actor=user_actor(OTHER_ADMIN_ID))
+    assert world.commands() == []
+
+
+async def test_the_approval_of_another_module_is_refused(world: World) -> None:
+    await world.pin()
+    approval = await world.request()
+    guard = world.installer._core()[1].guard
+    other = SimpleNamespace(action="config.restore")
+    with (
+        patch.object(type(guard), "get_approval", return_value=other),
+        pytest.raises(pi.PauseInstallError, match="not_allowed"),
+    ):
+        await world.installer.async_run(approval, actor=ADMIN)
     assert world.commands() == []
 
 
@@ -317,6 +331,14 @@ async def test_locked_release_does_nothing(world: World) -> None:
     ):
         await world.request()
     assert world.ssh.connect_kwargs == []
+
+
+async def test_a_locked_release_still_removes(world: World) -> None:
+    await world.pin()
+    with patch.object(pe, "PAUSE_RELEASED", False):
+        approval = await world.request(pi.PauseAction.REMOVE)
+        action, _ = await world.installer.async_run(approval, actor=ADMIN)
+    assert action is pi.PauseAction.REMOVE
 
 
 async def test_without_the_core_nothing_is_sent() -> None:

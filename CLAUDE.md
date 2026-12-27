@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.64.0 (2026-12-27)
+Stand: Version 1.65.0 (2026-12-27)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -31,6 +31,7 @@ ha-openwrt-router/
 │   ├── const.py                # DOMAIN, Defaults, Konfig-Keys
 │   ├── api.py                  # ALLE HTTP/SSH-Aufrufe — OpenWrtAPI Klasse + SSH-Fallback; ab 1.59.0 restart_service_typed/async_session_access (Self-Healing C2-A, noch ohne Aufrufer)
 │   ├── release_api.py          # EINZIGER Zugriff auf openwrt.org (zwei öffentliche Listen); release_check.py = Vergleich (reine Logik), release_monitor.py = Tagestakt, Speicher, Reparaturhinweis; Option release_check_enabled (docs/openwrt-release-check.md)
+│   ├── firmware_*.py           # Router-Updates per Klick (docs/firmware-update.md): Regeln + Reihenfolge (firmware_model, reine Logik), Shell-Befehle für owut/sysupgrade (firmware_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_firmware_test.py), Prüfung + Lauf + Speicher (firmware_engine, eine Instanz je HA), Admin-Routen (firmware_views); gesperrt durch firmware_engine.FIRMWARE_RELEASED = False
 │   ├── update.py               # Update-Entität „OpenWrt-Version“, nur Anzeige, nie INSTALL
 │   ├── snmp_api.py             # ALLE SNMP-Aufrufe — SNMP v2c Client (nur lesend) für den Managed Switch
 │   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator), ab 1.55.0 Sturm-Erkennung (switch_storm), Schutz-Status (switch_protection), Ereignis + Reparaturhinweise R1–R3 (switch_alerts), ab 1.57.0 Port-Belegung aus der privaten MAC-Tabelle (switch_fdb)
@@ -72,7 +73,7 @@ ha-openwrt-router/
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout), Beschreibung docs/discovery.md; Option discovery_auto, ein Schalter für alle Router
 │   ├── llm_*.py                # LLM-Konnektor v1, nur lesend (docs/llm-connector.md, Plan docs/plans/2026-12-07-llm-connector-v1.md): Ausgabe + Maskierung (llm_output), Audit + Ratenlimit (llm_audit), sieben Werkzeuge ohne Router-Aufruf (llm_tools), Schalter + Registrierung (llm_setup), einziger Nutzer von helpers.llm/probatio (llm_api, erst nach dem Gate); Option llm_connector_enabled
-│   ├── pause_*.py             # Internet-Pause je Gerät (Plan docs/plans/2026-12-27-internet-pause.md): Regeln (pause_model), Controller mit Speicher (pause_engine), Einrichtung mit Admin-Zustimmung (pause_install; Dateien und Shell-Befehle in pause_files, ohne HA-Import), gesperrt durch pause_engine.PAUSE_RELEASED = False, noch ohne Entität; Router-Teil als rpcd-Plugin router_files/ha_openwrt_pause, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_test.py (Workflow openwrt-vm.yaml)
+│   ├── pause_*.py             # Internet-Pause je Gerät (Plan docs/plans/2026-12-27-internet-pause.md): Regeln (pause_model), Controller mit Speicher (pause_engine), Einrichtung mit Admin-Zustimmung (pause_install; Dateien und Shell-Befehle in pause_files, ohne HA-Import), Schalter je Gerät (pause_entities), Panel-Routen (pause_views; Karte in frontend/…/pause, docs/internet-pause.md), gesperrt durch pause_engine.PAUSE_RELEASED = False; Router-Teil als rpcd-Plugin router_files/ha_openwrt_pause, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_test.py (Workflow openwrt-vm.yaml)
 │   ├── wired_*.py             # Anwesenheit am Kabel (docs/wired-presence.md): Regeln (wired_presence, reine Logik aus port_fdb_map), Tracker + Auswahlliste (wired_tracker, unique_id „wired_<MAC>“, von device_tracker aufgerufen); nur gewählte Geräte, Option wired_presence_devices
 │   ├── setup_guide.py          # Startassistent (docs/setup-guide.md): reine Logik zu den guide_*/rights_*-Schritten in config_flow; Adressprüfung api.async_check_address; Option acl_auto_deploy
 │   ├── guest_wifi.py           # Gäste-WLAN mit QR-Code (docs/guest-wifi.md): Regeln, Freigabe, drei Routen; einziger Nutzer von api.async_read_wireless_secrets, nur lesend; das Passwort steht nur in der Antwort von /show
@@ -87,7 +88,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, pause/ = Internet-Pause, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, firmware/ = Router-Updates)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -110,7 +111,7 @@ ha-openwrt-router/
 │   ├── hassfest.yaml           # HA manifest validation
 │   ├── hacs.yaml               # HACS validation
 │   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14)
-│   ├── openwrt-vm.yaml         # rpcd-Plugin auf OpenWrt in QEMU, nur bei Änderungen daran
+│   ├── openwrt-vm.yaml         # rpcd-Plugin und Firmware-Update auf OpenWrt in QEMU, nur bei Änderungen daran
 │   ├── ha-compat.yaml          # neueste stabile HA-Version + Beta (docs/ha-update-check.md)
 │   └── release.yaml            # Auto release on main push (gated: tests + hassfest)
 ├── brand/                      # Repo-Root brand assets (Original)
@@ -212,7 +213,7 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität), 12 WLAN-unique_ids
   des iwinfo-Wegs (Schalter nach ifname, Rausch-/Signal-Sensoren), 9 mit Traffic. Nicht
   abgedeckt: WiFi RF, Netzwerkdiagnose, Security Center, Configuration Manager, Network
-  Intelligence, Client-Stabilität, Traffic-Client-Sensoren, `…_hwmode`, WLAN über
+  Intelligence, Client-Stabilität, Internet-Pause (`…_internet_{Gerät}`, geprüft in `test_pause_panel.py`), Traffic-Client-Sensoren, `…_hwmode`, WLAN über
   `network.wireless`/SSH. Neue Entitätsarten dort ergänzen.
 - Das Test-Router-Modell verhält sich wie echtes rpcd: `iwinfo info {}` ohne
   `device` → Status 2 (Invalid argument), kein `network.wireless`.

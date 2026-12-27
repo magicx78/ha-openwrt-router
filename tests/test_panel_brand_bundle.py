@@ -129,9 +129,10 @@ BUNDLE_VERSIONS = {
     "6688a94cf3766a28a2440306a0edf7a06258c693543258f4b0200ae8136f5ad3": "20261227-names3",
     # 1.64.0: security card, router backups, wake a device, tests from the router
     "e8a7149d6bddde570de6ffd37db2e1fd8695c8c05313b3be207f77f2fbab7253": "20261227-bundle164-1",
-    # Time Machine from the topology, Self-Healing hints
-    "bed014debee7f8793c8548f9775d467e3c0bd19b1bd3010704dc03f6ac3e8700": "20261227-tmlink2",
-    "283d7582f6f6d7045946f05b6620fc26118493e5fbf57e969b69061de3da6512": "20261227-know1",
+    # 1.65.0: readable at phone width, time machine from the map, pause and updates (locked)
+    "3b8b11554fa82992cff8670fc7bb95fec8e42790f6a695939a3121073fc8c396": "20261227-bundle165-1",
+    # port rates, "I know this device", silent next hop
+    "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
 }
 
 CDN_HOSTS = (
