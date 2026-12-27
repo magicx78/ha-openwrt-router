@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.68.0
+Stand: 2026-12-27 · Version: v1.69.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -40,8 +40,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
   `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
   gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] **KI-Zugang, erste Aktion am echten Router:** mit Freigabe des Nutzers eine harmlose Aktion ausführen und den
-  Eintrag im Audit-Log ansehen, auch die Zähler je Stunde für das Lesen. (LLM-Konnektor, Aktionen)
+- [ ] **KI-Zugang, erstes Schalten am echten Router:** ein leeres WLAN aus und wieder an (vom Nutzer freigegeben) und den
+  Eintrag im Audit-Log ansehen. Neu-Abfragen, Netzwerkdiagnose und die Rückfrage vor dem Ausschalten liefen dort am
+  2026-12-27 fehlerfrei. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
@@ -54,7 +55,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (56)
+### Braucht die echte Anlage (57)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 

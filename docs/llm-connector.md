@@ -168,7 +168,7 @@ und setzt `truncated`. Fehler kommen nur als feste Codes, nie mit Text aus dem N
 | Code | Bedeutung |
 |---|---|
 | `bad_argument` | Ein Parameter fehlt, ist unbekannt oder außerhalb der Grenzen (auch eine Suche nur aus Hex-Ziffern) |
-| `unknown_router` | Kein geladener Router mit dieser Kennung oder diesem Namen |
+| `unknown_router` | Kein geladener Router mit dieser Kennung oder diesem Namen. Das letzte Wort des Namens genügt (`ap3` für „Büro-AP3“), wenn es nur ein Router hat |
 | `unknown_tool` | Kein Werkzeug mit diesem Namen |
 | `core_not_ready` | Der Kern der Integration läuft (noch) nicht |
 | `not_authorized` | Kein aktiver Administrator (auch Systembenutzer werden abgelehnt) |

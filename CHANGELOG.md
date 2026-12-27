@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.69.0] - 2026-12-27
+
 ### Added
 
 - **Schmalere 5-GHz-Kanäle automatisch** ([docs/wifi-tuning.md](docs/wifi-tuning.md)). Die automatische
@@ -19,6 +21,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - Karte „WLAN-Abstimmung“: „Was das System sicher selbst erledigen könnte“ zählt jetzt Änderungen statt
   Kanalwechsel, weil auch eine schmalere Kanalbreite dazugehört.
+- **KI-Zugang:** Ein Router lässt sich mit dem letzten Wort seines Namens ansprechen, zum Beispiel „ap3“ für
+  „Büro-AP3“. Haben mehrere Router dieses Wort, wählt der Zugang keinen aus und meldet `unknown_router`.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-autowidth-1`.
 
 ## [1.68.0] - 2026-12-27
