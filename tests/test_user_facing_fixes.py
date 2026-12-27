@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.openwrt_router import OpenWrtRuntimeData
 from custom_components.openwrt_router import device_tracker as dt_module
@@ -34,8 +36,6 @@ from custom_components.openwrt_router.switch import (
     async_setup_entry,
 )
 from custom_components.openwrt_router.topology_diagnostic import _calc_mem_usage
-from homeassistant.const import EntityCategory
-from homeassistant.exceptions import HomeAssistantError
 
 MAC = "02:00:00:00:0A:01"
 MB = 1024 * 1024
@@ -102,6 +102,22 @@ def test_a_client_that_left_becomes_away_after_the_hold(roaming):
     assert roaming.tracker.state == "home"
     roaming.a.clients = []
     assert roaming.tracker.state == "home"
+
+
+@pytest.mark.parametrize("evaluated_during_outage", [True, False])
+def test_no_arrival_when_the_router_returns_without_the_client(
+    roaming, evaluated_during_outage
+):
+    """HA does not notify listeners on every failed poll, so both happen."""
+    roaming.a.clients = [{"mac": MAC, "hostname": "phone"}]
+    assert roaming.tracker.state == "home"
+    roaming.a.stale_for_presence = True
+    if evaluated_during_outage:
+        assert roaming.tracker.state == "not_home"
+    roaming.clock.now += 8 * 3600
+    roaming.a.stale_for_presence = False
+    roaming.a.clients = []
+    assert roaming.tracker.state == "not_home"
 
 
 def test_no_hold_for_a_client_never_seen_or_on_a_dead_router(roaming):
@@ -174,7 +190,8 @@ def test_service_entities_are_configuration(mock_coordinator, mock_config_entry)
     [
         ("firewall", {"firewall": {}}, True),
         ("firewall", {"dnsmasq": {}}, False),
-        ("firewall", None, False),
+        # list not read in this poll: unknown, no false "off"
+        ("firewall", None, None),
         # a daemon without an instance is stopped, listed or not
         ("dnsmasq", {"dnsmasq": {}}, False),
     ],
@@ -321,3 +338,20 @@ def test_page_cache_is_no_ram_alarm_in_panel_and_events():
     data.memory = {**CACHED, "available": 10 * MB}
     coordinator._record_events(data)
     assert [e["message"] for e in data.events] == ["RAM-Auslastung erhöht"]
+
+
+def test_a_wifi_switch_prefers_its_section_over_a_shifted_ifname(
+    mock_coordinator, mock_config_entry
+):
+    def radio(section, ifname):
+        return {"uci_section": section, "ifname": ifname, "ssid": section}
+
+    switch = OpenWrtWifiSwitchEntity(
+        coordinator=mock_coordinator,
+        api=AsyncMock(),
+        entry=mock_config_entry,
+        radio=radio("b", "phy0-ap0"),
+    )
+    own = radio("b", "phy0-ap1")
+    mock_coordinator.data.wifi_radios = [radio("new", "phy0-ap0"), own]
+    assert switch._get_current_radio() is own

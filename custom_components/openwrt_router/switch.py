@@ -446,17 +446,15 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         if not self.coordinator.data:
             return None
 
-        for radio in self.coordinator.data.wifi_radios:
-            # Prefer exact UCI section match (most stable)
-            if (
-                self._uci_section
-                and radio.get(RADIO_KEY_UCI_SECTION) == self._uci_section
-            ):
-                return radio
-            # Fallback: interface name
-            if self._ifname and radio.get(RADIO_KEY_IFNAME) == self._ifname:
-                return radio
-
+        # The UCI section is stable; interface names shift when an SSID is
+        # added, so they only count when no radio has the section.
+        for key, value in (
+            (RADIO_KEY_UCI_SECTION, self._uci_section),
+            (RADIO_KEY_IFNAME, self._ifname),
+        ):
+            for radio in self.coordinator.data.wifi_radios:
+                if value and radio.get(key) == value:
+                    return radio
         return None
 
     def _format_band(self, band: str) -> str:
@@ -664,18 +662,18 @@ class OpenWrtServiceSwitch(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):
             return None
         return self._running(svc)
 
-    def _running(self, svc: dict[str, Any]) -> bool:
+    def _running(self, svc: dict[str, Any]) -> bool | None:
         """Whether the service is on.
 
         The firewall script loads its rules and ends, so procd never has a
         running instance; it lists the service (without instances) from its
-        start until its stop.
+        start until its stop. Without that list the state is unknown.
         """
-        if self._service_name in _SERVICES_WITHOUT_DAEMON:
-            instances = getattr(self.coordinator.data, "service_instances", None)
-            if isinstance(instances, dict) and self._service_name in instances:
-                return True
-        return bool(svc.get("running", False))
+        running = bool(svc.get("running", False))
+        if running or self._service_name not in _SERVICES_WITHOUT_DAEMON:
+            return running
+        instances = getattr(self.coordinator.data, "service_instances", None)
+        return self._service_name in instances if isinstance(instances, dict) else None
 
     @property
     def available(self) -> bool:

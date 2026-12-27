@@ -9,7 +9,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Geräte galten beim Wechsel des Access Points kurz als „abwesend“.** Die Router werden
   zeitversetzt abgefragt. Der alte AP kannte das Gerät schon nicht mehr, der neue war noch nicht
   wieder gefragt. Ein Gerät, das kein Router mehr meldet, bleibt jetzt noch 120 Sekunden
-  anwesend. **Folge:** Wer wirklich geht, wird bis zu zwei Minuten später als abwesend gemeldet.
+  anwesend. **Folge:** Wer wirklich geht, wird etwa zwei bis drei Minuten später als abwesend
+  gemeldet (bei langsam abgefragten Routern später, weil erst die nächste Abfrage zählt).
 - **Fehlgeschlagene Aktionen sahen wie Erfolge aus.** Neustart, WLAN neu laden, Dienste und
   WLAN-Schalter schrieben einen Fehler nur ins Protokoll. Jetzt zeigt Home Assistant ihn an.
   **Folge:** Eine Automation hält an diesem Schritt an, außer mit `continue_on_error: true`.
@@ -20,9 +21,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   einen Bereich oder ein Gerät schalten, müssen die Entität nennen. Eine schon gespeicherte
   Freigabe für Assist bleibt bestehen.
 - **Dienst „firewall“ stand immer auf „aus“.** Die Firewall lädt nur Regeln und beendet sich.
-  Der Schalter gilt jetzt als an, solange procd den Dienst führt.
+  Der Schalter gilt jetzt als an, solange procd den Dienst führt, und als „unbekannt“, wenn der
+  Router diese Liste nicht liefert.
 - **WLAN-Schalter fehlten bis zum Neuladen der Integration,** wenn eine SSID später dazukam oder
-  das WLAN bei der ersten Abfrage nicht lesbar war. Sie erscheinen jetzt von selbst. Ersetzt eine
+  die erste Abfrage des WLANs an der Verbindung scheiterte. Sie erscheinen jetzt von selbst. Ersetzt eine
   SSID eine andere, ist weiter ein Neuladen nötig (Schutz vor doppelten Schaltern).
 - **Speicher-Sensoren zeigten „0,0 GB“** bei Routern mit wenigen MB Flash, und 0 statt
   „unbekannt“ bei fehlenden Daten. Die Einheit bleibt GB, jetzt mit mehr Nachkommastellen.

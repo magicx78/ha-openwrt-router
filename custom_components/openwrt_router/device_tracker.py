@@ -56,6 +56,7 @@ from .const import (
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DOMAIN,
+    PRESENCE_STALE_AFTER_S,
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator
@@ -84,6 +85,10 @@ _SIGNAL_ROUTER_POLLED = f"{DOMAIN}_tracker_router_polled"
 # Longer than one poll interval (60 s) plus the run time of a slow poll, so
 # every normally polled router was asked once more before "not_home".
 ROAM_HOLD_S = 120.0
+# A sighting older than this starts no hold: the router was away in between,
+# and its return without the client must not look like an arrival. Above the
+# slowest poll interval (300 s over SSH).
+_SIGHTING_MAX_AGE_S = PRESENCE_STALE_AFTER_S + ROAM_HOLD_S
 
 
 def _mac_from_unique_id(unique_id: str | None) -> str | None:
@@ -279,6 +284,7 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         # Last sighting (client, router) and since when it is missing
         # (monotonic), see _find_client.
         self._last_found: tuple[dict[str, Any], OpenWrtCoordinator] | None = None
+        self._last_found_at = 0.0
         self._missing_since: float | None = None
         # Newer HA cores override ScannerEntity.unique_id with mac_address,
         # which silently discards this value; older cores (≥2026.2 floor)
@@ -354,7 +360,7 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
 
         A client missing everywhere is still returned as last seen for
         ROAM_HOLD_S (roaming, one failed interface read), unless the router
-        that saw it last is stale.
+        that saw it last is or was stale since.
 
         Returns:
             (client dict, coordinator that currently sees the client),
@@ -370,11 +376,17 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
             if client is not None:
                 return self._found(client, coordinator)
 
-        if self._last_found is None or _is_stale(self._last_found[1]):
+        if self._last_found is None:
             return None, None
         now = time.monotonic()
         if self._missing_since is None:
             self._missing_since = now
+            if now - self._last_found_at > _SIGHTING_MAX_AGE_S:
+                self._last_found = None
+                return None, None
+        if _is_stale(self._last_found[1]):
+            self._last_found = None
+            return None, None
         if now - self._missing_since < ROAM_HOLD_S:
             return self._last_found
         self._last_found = None
@@ -385,6 +397,7 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
     ) -> tuple[dict[str, Any], OpenWrtCoordinator]:
         """Remember a sighting; ends a running hold."""
         self._last_found, self._missing_since = (client, coordinator), None
+        self._last_found_at = time.monotonic()
         return self._last_found
 
     @property

@@ -10,8 +10,9 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 - [ ] **Schnittstellen-Raten:** Zeitmessung wie bei der WAN-Rate (monotone Uhr direkt am Abruf,
   Mindestabstand); heute ungenau nach manuellem Aktualisieren.
-- [ ] **Router ganz ohne WLAN (Verdacht):** mögliche falsche Meldung „SSH-Fallback aktiv“;
-  `_wifi_method = "none"` bleibt bis zum Neuladen.
+- [ ] **`_wifi_method = "none"`:** Antworten beim ersten Poll alle WLAN-Wege mit Fehlern, fragt die
+  Integration das WLAN bis zum Neuladen nicht mehr ab (nachgestellt). Bei Routern ohne WLAN
+  mögliche falsche Meldung „SSH-Fallback aktiv“ (Verdacht).
 - [ ] **Diensterkennung (Verdacht):** scheitert sie bei der ersten Abfrage, fehlen die
   Dienst-Entitäten bis zum Neuladen.
 - [ ] **RAM-/CPU-Alarme im Panel auch für Access Points,** heute nur für das Gateway.
