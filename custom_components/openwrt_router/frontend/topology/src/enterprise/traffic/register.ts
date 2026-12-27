@@ -17,9 +17,16 @@ import { createTrafficApi } from './trafficApi.ts';
 import { TAB_ID, TAB_ORDER, TAB_TITLE } from './trafficLogic.ts';
 import type { TrafficApi, TrafficHass } from './trafficTypes';
 import { TrafficAnalyticsView } from './TrafficAnalyticsView';
+import type { UsageApi } from '../../usage/usageApi';
 
 let getHass: () => TrafficHass | null = () => null;
 let client: TrafficApi | null = null;
+let usage: UsageApi | undefined;
+
+/** The plain answer of "Einfach" with its figures, shown on top of the tab. */
+export function installUsage(api: UsageApi): void {
+  usage = api;
+}
 
 /** Called once by the panel with a getter of its current hass object. */
 export function bindTrafficHass(getter: () => TrafficHass | null): void {
@@ -31,7 +38,7 @@ const isAdmin = (): boolean => getHass()?.user?.is_admin === true;
 
 function TrafficTab() {
   if (!client) client = createTrafficApi(getHass);
-  return React.createElement(TrafficAnalyticsView, { api: client, isAdmin });
+  return React.createElement(TrafficAnalyticsView, { api: client, isAdmin, usage });
 }
 
 registerEnterpriseTab({

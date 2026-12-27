@@ -24,6 +24,8 @@ import type { ViewMode } from './viewMode';
 import { TermLabel, TermList } from '../glossary/Glossary';
 import { WeeklyCard } from '../weekly/WeeklyCard';
 import type { WeeklyApi } from '../weekly/weeklyApi';
+import { UsageCard } from '../usage/UsageCard';
+import type { UsageApi } from '../usage/usageApi';
 
 interface Props {
   data: TopologyData;
@@ -31,6 +33,8 @@ interface Props {
   internetLog?: LoadInternetLog;
   /** Weekly report; absent in the standalone dev mode. */
   weekly?: WeeklyApi;
+  /** Internet usage; absent in tests and without a backend. */
+  usage?: UsageApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -114,12 +118,12 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
 
 const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Das Internet geht nicht', 'Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.'],
-  ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel.'],
+  ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, usage, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -176,6 +180,8 @@ export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onO
             <button type="button" className="simple-link" onClick={onOpenAlerts}>Alle Einzelheiten in der Expertenansicht</button>
           </section>
         )}
+
+        {usage && !data.noRouters && <UsageCard api={usage} />}
 
         {guest && <GuestWifiCard api={guest} />}
 

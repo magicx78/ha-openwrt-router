@@ -104,6 +104,8 @@ BUNDLE_VERSIONS = {
     "7989bf9cd0fbdf7ac248c194828cc547a4ec40faf00e5b9a4ed36e8a9dc82831": "20261227-guestwifi-1",
     # 1.61.0: glossary, guest Wi-Fi, internet log and weekly report together
     "62b361f52c067b254ffc650c0106b1ba2957cac31dd8809b798afbd36c5fdfed": "20261227-bundle161-1",
+    # internet usage: card in "Einfach", assessment on top of Traffic Analytics
+    "91d48143c5f3f3a7105c5363cc6bc010b3edc6d5b946f3f603a13a25c33a2d9c": "20261227-usage-1",
 }
 
 CDN_HOSTS = (
