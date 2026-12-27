@@ -4,6 +4,21 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Dritte Dashboard-Karte: Netzwerk-Topologie** (`custom:openwrt-topology-card`). Zeigt als Zeichnung,
+  wer an wem hängt: Internet, Hauptrouter, Switch und alle Router, mit Kabel, WLAN und Empfang. Antippen
+  zeigt die Geräte dahinter, dazu Gerätesuche und Problemliste. Auf breiten Seiten als Baum, am Handy als
+  eingerückte Liste. Dieselben Daten wie im Panel. Siehe `docs/dashboard-cards.md`.
+- **Sie löst die ältere, von Hand installierte Karte gleichen Namens ab.** Deren Einstellungen gelten
+  weiter. Die alte Datei las Daten, die der Sensor nicht mehr liefert, und zeigte deshalb 0 Geräte und
+  immer „Alles in Ordnung“. Nach dem Update erscheint auf vorhandenen Dashboards die neue Karte; der
+  alte Eintrag unter „Ressourcen“ ist überflüssig und kann weg.
+
+### Fixed
+
+- **Dashboard-Karten:** Router standen in der Gerätesuche in einem zu großen Kasten.
+
 ## [1.61.0] - 2026-12-27
 
 ### Added

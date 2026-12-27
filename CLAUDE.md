@@ -74,7 +74,7 @@ ha-openwrt-router/
 │   ├── brand/                  # icon.png + icon.svg (für HACS Validation)
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
-│       ├── dist/router-cards.js      # Bundle der zwei Dashboard-Karten (ohne React), eingecheckt
+│       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt
 │       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, weekly/ = Wochenbericht)
 │       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, weekly/ = Wochenbericht)
 ├── tests/

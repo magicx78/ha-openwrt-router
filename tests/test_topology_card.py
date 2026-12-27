@@ -26,6 +26,8 @@ BUNDLE_VERSIONS = {
     "ab45402b696abcd9d52cb1087c95b85481d001775a74e1a2b80024b57a57f836": "20261227-cards1",
     # 1.61.0: rebuilt with the shared panel code
     "b09ed252ec01c27df76d6d8a6a3f3a8d893f298be9409095b738fe0a72b13eb6": "20261227-cards2",
+    # map card (openwrt-topology-card)
+    "a0a1126fee593e9da4f64283493598a43d98d5e6a197db26f8d9d0efc13e4f78": "20261227-cards3-map",
 }
 
 
@@ -81,5 +83,9 @@ def test_bundle_is_small_and_loads_nothing_from_outside():
     assert "process.env" not in text
     assert "react-dom" not in text
     assert "innerHTML" not in text  # device names come from DHCP
-    for tag in ("openwrt-router-mini-card", "openwrt-router-card"):
+    for tag in (
+        "openwrt-router-mini-card",
+        "openwrt-router-card",
+        "openwrt-topology-card",
+    ):
         assert tag in text

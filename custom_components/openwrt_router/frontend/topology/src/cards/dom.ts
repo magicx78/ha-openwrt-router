@@ -32,6 +32,14 @@ export const icon = (name: string, cls = ''): HTMLElement =>
 
 const SVG = 'http://www.w3.org/2000/svg';
 
+/** The same for SVG elements (attributes only). */
+export function s(tag: string, props: Props, ...children: Child[]): Element {
+  const el = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(props)) el.setAttribute(key, String(value));
+  append(el, children);
+  return el;
+}
+
 /** Line of values 0–100, drawn over the full width. */
 export function sparkline(values: number[], label: string): Element | null {
   if (values.length < 2) return null;
@@ -39,14 +47,6 @@ export function sparkline(values: number[], label: string): Element | null {
   const points = values
     .map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(1)},${(24 - (v / top) * 22).toFixed(1)}`)
     .join(' ');
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 100 25');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('class', 'spark');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', label);
-  const line = document.createElementNS(SVG, 'polyline');
-  line.setAttribute('points', points);
-  svg.appendChild(line);
-  return svg;
+  return s('svg', { viewBox: '0 0 100 25', preserveAspectRatio: 'none', class: 'spark', role: 'img', 'aria-label': label },
+    s('polyline', { points }));
 }
