@@ -1,9 +1,30 @@
 # PROGRESS — OpenWrt HA Integration
 
-Entwicklungsprotokoll · Letzte Session: 2026-10-28 · Aktuell: **v1.39.0**
+Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.59.14**
 
 > Detaillierte Session-Protokolle bis v1.13.0 liegen in der Git-Historie dieser Datei;
 > vollständige Release-Details in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Status: v1.40.0 – v1.59.14 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
+
+- **Enterprise-Module (1.40 bis 1.52):** Network Intelligence, Client-Stabilität, Enterprise Core,
+  Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics und
+  Zeitreise. Jedes Modul hat eine eigene Seite unter `docs/`.
+- **Netz und Geräte (1.54 bis 1.57):** verwalteter Switch per SNMP, Sturm- und
+  Schleifen-Warnungen, Master-Router, automatische Erkennung, Port-Belegung.
+- **Panel (1.58 bis 1.59):** Router-Karte für alle Router, Handy-Bedienung, Kanalplan mit
+  Vorschlag, einheitliche Problemzahl.
+- **Self-Healing (1.53 bis 1.59):** beobachtet nur. Der Schreibweg für einen freigegebenen
+  dnsmasq-Neustart ist gebaut und am 2026-12-22 mit einem Test-Build an einem Access Point
+  erprobt; im Release bleibt er gesperrt, bis der Nutzer entscheidet.
+- **LLM-Konnektor (1.59.6):** sieben lesende Werkzeuge über MCP.
+- **Prüfung an der echten Instanz:**
+  [Teil A mit 1.59.10](docs/plans/2026-12-21-pruefergebnis-teil-a.md), dazu je ein Bericht für
+  1.59.11, 1.59.12 und 1.59.13 unter `docs/plans/`.
+
+Offene Punkte stehen in [TODO.md](TODO.md).
 
 ---
 
@@ -128,16 +149,16 @@ Drei Prod-Dauerbrenner behoben:
   ignoriert). Fix: AP-übergreifende Dedup via Claim-Register in hass.data —
   eine Entity pro Client, die alle geladenen Router durchsucht (Roaming bleibt
   `home`, neues Attribut `connected_ap`).
-- Ewiger SSH-Fallback auf 10.10.30.50 („OpenWrt"-Entry): `ensure_acl` ließ
+- Ewiger SSH-Fallback auf einem Repeater („OpenWrt"-Entry): `ensure_acl` ließ
   eine existierende, aber unlesbare (= prä-v5) ACL „as-is" → jetzt Redeploy
   bei permission-blockiertem file/read (Timeouts weiterhin nicht).
 - **v1.26.5** (parallele Session): SSL-Kontext nicht mehr synchron im
   Event-Loop — HA-Kontexte via `ssl_util.py` injiziert.
-- **v1.26.6 (Nachzügler)**: ACL-Redeploy allein reichte auf .50 nicht — der
+- **v1.26.6 (Nachzügler)**: ACL-Redeploy allein reichte auf dem Repeater nicht — der
   `_acl_blocked`-Cache keyte uci nur auf `("uci","get")`; der verweigerte
   ddns-Probe vergiftete den uci-wireless-Pfad → SSH-Fallback jeden Poll.
   Cache-Key für uci jetzt per Config (wie file per Pfad seit 1.26.3).
-  Debug-Erkenntnis: .50 ist ein Mieter-Repeater (SSID Tenant-Klee, STA-Uplink)
+  Debug-Erkenntnis: Das Gerät ist ein Repeater (STA-Uplink)
   ohne LuCI-superuser-ACL; network.wireless/iwinfo-info dort teils nicht verfügbar.
 
 Offen/Beobachtung: HA (Prod) startete am 22./23.08. mehrfach neu
@@ -170,6 +191,11 @@ Nicht betroffen (verifiziert): Device-Tracker-Deprecations 2026.6
 
 | Version | Zeitraum | Inhalt |
 |---------|----------|--------|
+| **v1.58–v1.59** | 2026-12 | Router-Karte, Handy-Bedienung, Kanalplan mit Vorschlag, Self-Healing-Schreibweg (gesperrt), LLM-Konnektor |
+| **v1.53–v1.57** | 2026-11/12 | Self-Healing (nur beobachten), verwalteter Switch, Master-Router, automatische Erkennung |
+| **v1.44–v1.52** | 2026-11 | Enterprise Core, Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics, Zeitreise |
+| **v1.40–v1.43** | 2026-11 | Network Intelligence, Echtzeit-Ereignisse, Client-Stabilität |
+| **v1.39.0** | 2026-10 | Panel nur für Admins, Diagnose redigiert, Device-Tracker über Router hinweg |
 | **v1.38.x** | 2026-10 | CPU-Last pro Kern + ACL v7, Kanal aus dem `config`-Block, AP-Interfaces im SSH-Fallback, WAN-Sensoren auf APs standardmäßig aus, Release-Texte aus CHANGELOG |
 | **v1.37.x** | 2026-10 | `random_mac`, rpcd-`rc/list`-Leck umgangen, Banderkennung, Panel-Fixes, Log-Hygiene, Device-Registry-Deprecation |
 | **v1.29–v1.36** | 2026-10 | Repairs (Ausfall, RAM, Kanalkonflikt), Kanalplan, Router-Log + ACL v6, DFS-Events, DHCP-Pools, Client-Stabilität |
@@ -195,7 +221,7 @@ Nicht betroffen (verifiziert): Device-Tracker-Deprecations 2026.6
   zeitbasiert gecacht (`LLDP_REFRESH_INTERVAL` / `LLDP_UNAVAILABLE_RETRY_INTERVAL`)
 - `coordinator.py` — 60s-Poll (adaptiv: 120s bei CPU-Last >100 % pro Kern, 300s bei
   SSH-Fallback), Event-/CPU-History, Feature-Detection beim ersten Refresh
-- `acl_provisioning.py` — rpcd-ACL **v7** per SSH (`scripts/ha-openwrt-router.json`
+- `acl_provisioning.py` — rpcd-ACL **v8** per SSH (`scripts/ha-openwrt-router.json`
   ist die Vorlage); ein Versionssprung schreibt die ACL neu und startet rpcd
   einmal pro Router neu
 - `topology_mesh.py` / `topology_panel.py` — Multi-Router-Aggregation + Sidebar-Panel
@@ -207,7 +233,7 @@ Nicht betroffen (verifiziert): Device-Tracker-Deprecations 2026.6
 
 | Einschränkung | Ursache | Impact |
 |---|---|---|
-| Event-History überlebt HA-Restart nicht | `deque` in-memory | Ereignisse gehen beim Neustart verloren |
+| Alte Event-Timeline im Inspector überlebt HA-Restart nicht | `deque` in-memory | nur diese Anzeige; Network Intelligence und Zeitreise speichern ihren Verlauf |
 | `signal=null` für manche Clients | `iw station dump` bracket-format | Signal-Wert fehlt, kein Fehler |
 | Ghost-Mode akkumuliert nicht über Restarts | keine Persistenz | frisch gestartete Instanz zeigt keine Ghost-Devices |
 | Panel-Static-Path bleibt bis HA-Restart gebunden | aiohttp-Router ist append-only | toter Endpoint nach letztem Unload (View antwortet 410) |
@@ -224,6 +250,6 @@ git pull   # main
 git push
 ```
 
-Panel-URL: `http://10.10.10.165:8123/openwrt-topology`
+Panel-URL: `http://<home-assistant>:8123/openwrt-topology`
 Router-ACL: `/usr/share/rpcd/acl.d/ha-openwrt-router.json` auf Gateway + APs
 Offene Arbeiten: siehe [TODO.md](TODO.md)

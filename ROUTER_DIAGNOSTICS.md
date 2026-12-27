@@ -1,5 +1,7 @@
 # Router LuCI Authentication Diagnostics - 2026-03-23
 
+> Historischer Bericht zu v1.1.0. Er beschreibt nicht den heutigen Stand.
+
 ## Executive Summary
 
 The **ha-openwrt-router v1.1.0 integration is fully functional** with SSH fallback mechanisms. The router's LuCI GUI authentication is broken in OpenWrt 24.10.5, but this does not impact integration operation.
@@ -10,7 +12,7 @@ The **ha-openwrt-router v1.1.0 integration is fully functional** with SSH fallba
 |-----------|--------|-------|
 | SSH Access | ✅ Working | ED25519 key auth, `ssh openwrt` |
 | Integration v1.1.0 | ✅ Working | All 24+ sensors operational via SSH |
-| uhttpd HTTP Server | ✅ Running | Accessible at http://10.10.10.1/ |
+| uhttpd HTTP Server | ✅ Running | Accessible at http://192.168.1.1/ |
 | rpcd Service | ✅ Running | JSON-RPC daemon active |
 | **LuCI GUI Login** | ❌ Broken | 403 Forbidden, rpcd ACL blocks session |
 
@@ -41,7 +43,7 @@ scp openwrt:/root/file ./     # File transfer works
 ## What Doesn't Work
 
 ### LuCI GUI Authentication
-- **URL**: http://10.10.10.1/
+- **URL**: http://192.168.1.1/
 - **Error**: HTTP 403 Forbidden
 - **Message**: "Invalid username and/or password" (in browser)
 - **Root Cause**: rpcd blocks session.login with "Access denied" (-32002)
@@ -191,4 +193,4 @@ The router is stable and secure with SSH management. The LuCI GUI limitation doe
 ---
 **Last Updated**: 2026-03-23
 **Tested By**: dev-orchestrator
-**OpenWrt Model**: Cudy WR3000 v1 (10.10.10.1)
+**OpenWrt Model**: Cudy WR3000 v1 (192.168.1.1)
