@@ -4,6 +4,31 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Geräte galten beim Wechsel des Access Points kurz als „abwesend“.** Die Router werden
+  zeitversetzt abgefragt. Der alte AP kannte das Gerät schon nicht mehr, der neue war noch nicht
+  wieder gefragt. Ein Gerät, das kein Router mehr meldet, bleibt jetzt noch 120 Sekunden
+  anwesend. **Folge:** Wer wirklich geht, wird bis zu zwei Minuten später als abwesend gemeldet.
+- **Fehlgeschlagene Aktionen sahen wie Erfolge aus.** Neustart, WLAN neu laden, Dienste und
+  WLAN-Schalter schrieben einen Fehler nur ins Protokoll. Jetzt zeigt Home Assistant ihn an.
+  **Folge:** Eine Automation hält an diesem Schritt an, außer mit `continue_on_error: true`.
+- **„Alles ausschalten“ konnte Firewall, DHCP oder Netzwerk eines Routers stoppen.**
+  Dienst-Schalter und Dienst-Neustart-Buttons sind jetzt Konfigurations-Entitäten. Damit lässt
+  Home Assistant sie bei Aktionen auf ganze Bereiche oder Geräte und in der Standardfreigabe für
+  Assist aus. **Folge:** Einzeln angesprochen gehen sie wie bisher; Automationen, die sie über
+  einen Bereich oder ein Gerät schalten, müssen die Entität nennen. Eine schon gespeicherte
+  Freigabe für Assist bleibt bestehen.
+- **Dienst „firewall“ stand immer auf „aus“.** Die Firewall lädt nur Regeln und beendet sich.
+  Der Schalter gilt jetzt als an, solange procd den Dienst führt.
+- **WLAN-Schalter fehlten bis zum Neuladen der Integration,** wenn eine SSID später dazukam oder
+  das WLAN bei der ersten Abfrage nicht lesbar war. Sie erscheinen jetzt von selbst. Ersetzt eine
+  SSID eine andere, ist weiter ein Neuladen nötig (Schutz vor doppelten Schaltern).
+- **Speicher-Sensoren zeigten „0,0 GB“** bei Routern mit wenigen MB Flash, und 0 statt
+  „unbekannt“ bei fehlenden Daten. Die Einheit bleibt GB, jetzt mit mehr Nachkommastellen.
+- **RAM-Fehlalarm im Panel und im Ereignisverlauf.** Beide zählten den Seiten-Cache als belegt.
+  Sie rechnen jetzt wie der Reparaturhinweis. Der Sensor „Speichernutzung“ bleibt unverändert.
+
 ## [1.59.13] - 2026-12-21
 
 ### Fixed

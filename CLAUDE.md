@@ -27,6 +27,7 @@ ha-openwrt-router/
 │   ├── binary_sensor.py        # Connectivity, WAN-Connectivity
 │   ├── device_tracker.py       # WiFi Clients per MAC
 │   ├── button.py               # WiFi Reload, Update, etc.
+│   ├── action_errors.py        # Sichtbare Fehler für Buttons und Schalter (nicht in heal_guard: das kennt die API nicht)
 │   ├── diagnostics.py           # Redacted diagnostics
 │   ├── acl_provisioning.py     # Auto-Setup rpcd ACL via SSH
 │   ├── topology.py             # Per-Router topology snapshot (legacy)
