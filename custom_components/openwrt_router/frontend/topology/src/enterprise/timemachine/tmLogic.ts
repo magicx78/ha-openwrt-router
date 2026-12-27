@@ -44,7 +44,7 @@ export const INTRO =
   'Was war wann im Netz los: Ereignisse, Vorfälle und Konfigurationsänderungen aller Router auf einer Zeitleiste. Nur Beobachtung; es wird nichts am Router geändert.';
 export const OFF_TITLE = 'Die Zeitreise ist ausgeschaltet.';
 export const OFF_HOW =
-  'Einstellungen → Geräte & Dienste → OpenWrt Router → einen Router → Konfigurieren → ‚Zeitreise‘ einschalten. Der Schalter gilt für alle Router.';
+  'Einstellungen → Geräte & Dienste → OpenWrt Router → einen Router → Konfigurieren → ‚Zeitreise: Ereignisse aufzeichnen‘ einschalten. Der Schalter gilt für alle Router.';
 export const PARTIAL_TEXT = 'Mindestens eine Quelle war nicht lesbar; die Zeitleiste ist unvollständig.';
 export const EMPTY_TEXT = 'Keine Marken im gewählten Zeitfenster.';
 export const CUT_TEXT = 'Weitere Marken im Zeitfenster wurden gekürzt; Zeitfenster oder Filter enger wählen.';
@@ -529,7 +529,7 @@ export const SESSIONS_CUT_TEXT = 'Weitere Sitzungen im Zeitfenster wurden gekür
 export const SESSIONS_LOADING_TEXT = 'Client-Sitzungen werden geladen …';
 export const CLIENTS_OFF_TITLE = 'Client-Verläufe sind ausgeschaltet.';
 export const CLIENTS_OFF_HOW =
-  'Einstellungen → Geräte & Dienste → OpenWrt Router → einen Router → Konfigurieren → ‚Client-Verläufe in der Time Machine‘ einschalten. Der Schalter gilt für alle Router und wirkt nur, solange Client-Stabilität läuft.';
+  'Einstellungen → Geräte & Dienste → OpenWrt Router → einen Router → Konfigurieren → ‚Zeitreise: auch WLAN-Geräte aufzeichnen‘ einschalten. Der Schalter gilt für alle Router und wirkt nur, solange Client-Stabilität läuft.';
 /** What is kept, as docs/time-machine.md §15.2/§16.3 say (open sessions stay until they end). */
 export const CLIENTS_PRIVACY =
   'Gespeichert werden Pseudonyme, keine MAC-Adressen, IP-Adressen oder Hostnamen. Abgeschlossene Sitzungen werden nach 14 Tagen gelöscht.';

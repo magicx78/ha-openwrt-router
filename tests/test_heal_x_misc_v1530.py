@@ -19,6 +19,7 @@ import pathlib
 import subprocess
 import sys
 
+from options_kit import flat_texts
 from custom_components.openwrt_router.const import OPTION_SELF_HEALING_ENABLED
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -69,7 +70,7 @@ def _option_texts() -> tuple[str, str, str]:
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         data = json.loads((COMPONENT / name).read_text(encoding="utf-8"))
         texts.append(
-            data["options"]["step"]["init"]["data_description"][
+            flat_texts(data["options"]["step"]["init"])["data_description"][
                 OPTION_SELF_HEALING_ENABLED
             ]
         )
@@ -83,12 +84,5 @@ def test_the_option_text_is_plain() -> None:
         assert gone not in en, gone
     for gone in ("Modus Observe", "gibt nur Empfehlungen"):
         assert gone not in de, gone
-    for needed in (
-        "Records and analyses",
-        "shows recommendations",
-        "never changes a router",
-        "API",
-    ):
-        assert needed in en, needed
-    for needed in ("Zeichnet", "analysiert", "zeigt Empfehlungen", "ändert nie"):
-        assert needed in de, needed
+    assert "Detects faults and shows what helps" in en
+    assert "Erkennt Störungen und zeigt, was hilft" in de

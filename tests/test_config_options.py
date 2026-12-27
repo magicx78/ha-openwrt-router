@@ -12,7 +12,9 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock, PropertyMock, patch
 
+from options_kit import flat_schema, flat_texts
 import pytest
+import voluptuous as vol
 from config_manager_kit import ON, cm_env, stop
 from core_test_provider import short_tmp_path  # noqa: F401 - Windows path limit
 from core_testkit import FakeDisks
@@ -57,7 +59,7 @@ async def _form(options: dict, *, offered: bool) -> dict:
 
 def _defaults(result: dict) -> dict:
     out = {}
-    for key in result["data_schema"].schema:
+    for key in flat_schema(result["data_schema"]):
         default = key.default
         out[str(key)] = default() if callable(default) else default
     return out
@@ -65,7 +67,7 @@ def _defaults(result: dict) -> dict:
 
 async def test_fields_shown_with_the_backup_option():
     result = await _form({}, offered=True)
-    keys = {str(k) for k in result["data_schema"].schema}
+    keys = {str(k) for k in flat_schema(result["data_schema"])}
     assert {OPTION_CONFIG_BACKUP_ENABLED, *NEW_KEYS} <= keys
     defaults = _defaults(result)
     assert defaults[OPTION_CONFIG_BACKUP_SCHEDULE] == DEFAULT_CONFIG_BACKUP_SCHEDULE
@@ -79,7 +81,7 @@ async def test_fields_shown_with_the_backup_option():
 
 async def test_fields_hidden_without_the_backup_option():
     result = await _form({}, offered=False)
-    keys = {str(k) for k in result["data_schema"].schema}
+    keys = {str(k) for k in flat_schema(result["data_schema"])}
     assert not keys & {OPTION_CONFIG_BACKUP_ENABLED, *NEW_KEYS}
 
 
@@ -102,7 +104,7 @@ async def test_stored_values_are_the_defaults_and_odd_values_fall_back():
 
 async def test_schedule_selector_uses_its_translation_key():
     result = await _form({}, offered=True)
-    for key, value in result["data_schema"].schema.items():
+    for key, value in flat_schema(result["data_schema"]).items():
         if str(key) == OPTION_CONFIG_BACKUP_SCHEDULE:
             config = value.config
             assert config["translation_key"] == OPTION_CONFIG_BACKUP_SCHEDULE
@@ -147,7 +149,7 @@ async def test_submitted_values_are_saved_without_a_reload():
 )
 def test_option_translations_exist(name):
     data = json.loads((ROOT / name).read_text(encoding="utf-8"))
-    init = data["options"]["step"]["init"]
+    init = flat_texts(data["options"]["step"]["init"])
     for key in NEW_KEYS:
         assert init["data"][key], (name, key)
         assert init["data_description"][key], (name, key)
@@ -200,3 +202,68 @@ async def test_schedule_reads_new_options_at_next_tick(disks, tmp_path):
     entry.options = {**entry.options, OPTION_CONFIG_BACKUP_TIME: "garbage"}
     assert env.runtime.next_run_at(env.rid) is not None  # falls back to 03:30
     await stop(env)
+
+
+async def test_sections_only_group_the_form_and_options_stay_flat() -> None:
+    from homeassistant.data_entry_flow import section
+
+    form = cf._options_in_sections(
+        vol.Schema(
+            {
+                vol.Optional("release_check_enabled", default=True): bool,
+                vol.Optional("traffic_enabled", default=False): bool,
+                vol.Optional("wifi_rf_every_n_polls", default=5): vol.Range(1, 60),
+            }
+        )
+    )
+    keys = {str(k): v for k, v in form.schema.items()}
+    assert list(keys) == ["router", "wifi", "traffic"]
+    assert all(isinstance(v, section) for v in keys.values())
+    assert [v.options["collapsed"] for v in keys.values()] == [False, True, True]
+    sent = form({"router": {}, "traffic": {"traffic_enabled": True}, "wifi": {}})
+    assert cf._options_flat(sent) == {
+        "release_check_enabled": True,
+        "traffic_enabled": True,
+        "wifi_rf_every_n_polls": 5,
+    }
+
+
+def test_every_section_has_a_name_in_every_language() -> None:
+    for name in ("strings.json", "translations/en.json", "translations/de.json"):
+        data = json.loads((ROOT / name).read_text(encoding="utf-8"))
+        sections = data["options"]["step"]["init"]["sections"]
+        assert set(sections) == set(cf._OPTION_SECTIONS), name
+        assert all(s["name"] and s["data"] for s in sections.values()), name
+
+
+def test_every_option_text_is_short_and_recommends() -> None:
+    """Plain texts: no internal names, a recommendation, details on the page."""
+    page = (ROOT.parent.parent / "docs/router-options.md").read_text(encoding="utf-8")
+    for name, word in (
+        ("translations/en.json", "Recommendation:"),
+        ("translations/de.json", "Empfehlung:"),
+    ):
+        data = json.loads((ROOT / name).read_text(encoding="utf-8"))
+        texts = flat_texts(data["options"]["step"]["init"])
+        assert set(texts["data"]) == set(texts["data_description"])
+        for key, text in texts["data_description"].items():
+            assert word in text, (name, key)
+            assert len(text) <= 260, (name, key, len(text))
+            assert "_" not in texts["data"][key] + text, (name, key)
+            assert f"(`{key}`)" in page, key
+
+
+def test_fleet_options_are_only_in_the_last_section() -> None:
+    data = json.loads((ROOT / "translations/de.json").read_text(encoding="utf-8"))
+    sections = data["options"]["step"]["init"]["sections"]
+    *own, fleet = sections.values()
+    assert fleet["name"].startswith("Für alle Router")
+    assert all(s["name"].startswith("Nur dieser Router") for s in own)
+    assert set(fleet["data"]) == {
+        "discovery_auto",
+        "topology_panel_all_users",
+        "time_machine_enabled",
+        "time_machine_clients",
+        "self_healing_enabled",
+        "llm_connector_enabled",
+    }

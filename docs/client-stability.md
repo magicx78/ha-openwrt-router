@@ -36,9 +36,9 @@ after each poll.
 | HA, panel request | only while the *Stabilität* tab is open, at most every 60 s | 150 clients × 30 d: table 262 ms first / 107 ms after, sorted by 7-day availability or trend 330–370 ms first / ~50 ms in the same hour, AP view 114 ms, detail ≤ 9 ms |
 | Browser | panel bundle +28.9 kB (1.42), +12.2 kB (1.43) | – |
 
-At the client limit (1000 clients × 30 days) the first table request of each hour takes about
-1.4 s (it computes the hourly patterns of every client; later requests in that hour take about
-0.35 s) and the AP view about 0.65–0.85 s. These requests run in the HA event loop.
+The hourly patterns and 7-day values of the table are computed ahead, at most 20 ms per poll. At the
+client limit (1000 clients × 30 days) a table request before that work is done in an hour, and in the
+first hour after a start, takes up to about 1.4 s (later requests about 0.35 s) and the AP view about 0.65–0.85 s. These requests run in the HA event loop.
 
 ## How a client is tracked
 

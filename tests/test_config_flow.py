@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from options_kit import flat_schema
 import pytest
 
 from custom_components.openwrt_router.api import (
@@ -399,8 +400,9 @@ class TestNoSwitchOrFritzboxSteps:
             result = await options_flow.async_step_init(user_input=None)
 
         assert result["type"] == "form"
-        keys = {str(k) for k in result["data_schema"].schema}
+        keys = {str(k) for k in flat_schema(result["data_schema"])}
         assert keys == {
+            "away_delay",
             "extended_wifi_sensors",
             "topology_port_debug",
             "topology_panel_all_users",
@@ -425,10 +427,13 @@ class TestNoSwitchOrFritzboxSteps:
             "self_healing_enabled",
             # Master router (1.55.0): one box, off by default.
             "follow_master_enabled",
-            # Discovery way 2 (1.56.0): per router, on by default.
-            "discovery_suggest",
+            # Discovery of new routers: one fleet switch, on by default.
+            "discovery_auto",
             # Hint on new OpenWrt releases: per router, on by default.
             "release_check_enabled",
+            # Presence of chosen cable devices: none chosen by default.
+            "wired_presence_devices",
+            "wired_presence_away_minutes",
             # Setup guide: keep the rights file up to date, on by default.
             "acl_auto_deploy",
         }

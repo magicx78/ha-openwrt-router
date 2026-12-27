@@ -612,7 +612,7 @@ export function changeValueText(c: Change, side: 'old' | 'new'): string {
 
 export const OPTION_HINT =
   'Das Konfigurations-Backup ist für diesen Router ausgeschaltet. Einschalten in den Optionen des Routers: '
-  + 'Einstellungen → Geräte & Dienste → OpenWrt Router → Konfigurieren → „Konfigurations-Backup“.';
+  + 'Einstellungen → Geräte & Dienste → OpenWrt Router → Konfigurieren → „Einstellungen des Routers sichern“.';
 
 export const ERROR_TEXT: Record<string, string> = {
   router_not_found: 'Router nicht gefunden. Bitte die Liste aktualisieren.',

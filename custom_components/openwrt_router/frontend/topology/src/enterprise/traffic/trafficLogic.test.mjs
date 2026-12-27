@@ -179,7 +179,7 @@ test('collector flows: rows parse, endpoints are pseudonyms only', () => {
 });
 
 test('the off hint names the switch and where it is', () => {
-  assert.match(OFF_HINT, /traffic_enabled/);
+  assert.match(OFF_HINT, /Datenverkehr messen/);
   assert.match(OFF_HINT, /Konfigurieren/);
   assert.doesNotMatch(OFF_HINT, /noch nicht vorhanden/);
 });

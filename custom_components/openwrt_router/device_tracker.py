@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
@@ -47,6 +48,8 @@ from homeassistant.util import dt as dt_util
 
 from . import OpenWrtConfigEntry
 from .const import (
+    AWAY_DELAY_MAX_S,
+    AWAY_DELAY_MIN_S,
     CLIENT_KEY_CONNECTED_SINCE,
     CLIENT_KEY_IP,
     CLIENT_KEY_MAC,
@@ -56,9 +59,11 @@ from .const import (
     CLIENT_KEY_SSID,
     CLIENT_KEY_VENDOR,
     CONF_PROTOCOL,
+    DEFAULT_AWAY_DELAY_S,
     DEFAULT_PROTOCOL,
     DOMAIN,
     EVENT_NEW_DEVICE,
+    OPTION_AWAY_DELAY,
     PRESENCE_STALE_AFTER_S,
     url_scheme_for,
 )
@@ -88,11 +93,20 @@ _SIGNAL_ROUTER_POLLED = f"{DOMAIN}_tracker_router_polled"
 # longer lists the client while the new one was last polled before it came.
 # Longer than one poll interval (60 s) plus the run time of a slow poll, so
 # every normally polled router was asked once more before "not_home".
-ROAM_HOLD_S = 120.0
+# Default and minimum of the option ``away_delay``.
+ROAM_HOLD_S = float(DEFAULT_AWAY_DELAY_S)
 # A sighting older than this starts no hold: the router was away in between,
 # and its return without the client must not look like an arrival. Above the
 # slowest poll interval (300 s over SSH).
 _SIGHTING_MAX_AGE_S = PRESENCE_STALE_AFTER_S + ROAM_HOLD_S
+
+
+def _away_delay(options: Any) -> float:
+    """The option ``away_delay`` in seconds; the default when unusable."""
+    value = options.get(OPTION_AWAY_DELAY) if isinstance(options, Mapping) else None
+    if isinstance(value, bool) or not isinstance(value, int):
+        return ROAM_HOLD_S
+    return float(min(max(value, AWAY_DELAY_MIN_S), AWAY_DELAY_MAX_S))
 
 
 def _mac_from_unique_id(unique_id: str | None) -> str | None:
@@ -205,7 +219,10 @@ async def async_setup_entry(
     for entity_entry in er.async_entries_for_config_entry(
         er.async_get(hass), entry.entry_id
     ):
-        if entity_entry.domain == Platform.DEVICE_TRACKER:
+        if entity_entry.domain == Platform.DEVICE_TRACKER and not (
+            # chosen cable devices say nothing about known Wi-Fi clients
+            str(entity_entry.unique_id).startswith("wired_")
+        ):
             announce = True
         if (
             entity_entry.domain != Platform.DEVICE_TRACKER
@@ -293,6 +310,7 @@ async def async_setup_entry(
     def _on_coordinator_update() -> None:
         """Pick up new clients and tell all trackers this router answered."""
         _add_new_clients()
+        sync_wired()
         async_dispatcher_send(hass, _SIGNAL_ROUTER_POLLED, entry.entry_id)
 
     @callback
@@ -301,11 +319,19 @@ async def async_setup_entry(
         for mac in tracked_macs:
             if claimed_macs.get(mac) == entry.entry_id:
                 del claimed_macs[mac]
+        release_wired()
 
     # Add entities for clients already present in the first coordinator data,
     # then for the registry-known ones that are absent at the moment
     _add_new_clients()
     _restore_registry_clients()
+
+    # Chosen devices on a network cable (own unique_ids, none by default)
+    from .wired_tracker import async_setup_wired_trackers
+
+    sync_wired, release_wired = async_setup_wired_trackers(
+        hass, entry, async_add_entities
+    )
 
     # Subscribe to future coordinator updates to catch new clients
     entry.async_on_unload(coordinator.async_add_listener(_on_coordinator_update))
@@ -428,7 +454,8 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         'home' forever while the router is down.
 
         A client missing everywhere is still returned as last seen for
-        ROAM_HOLD_S (roaming, one failed interface read), unless the router
+        the option ``away_delay`` (at least ROAM_HOLD_S: roaming, one failed
+        interface read), unless the router
         that saw it last is or was stale since.
 
         Returns:
@@ -456,7 +483,7 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         if _is_stale(self._last_found[1]):
             self._last_found = None
             return None, None
-        if now - self._missing_since < ROAM_HOLD_S:
+        if now - self._missing_since < _away_delay(self._entry.options):
             return self._last_found
         self._last_found = None
         return None, None

@@ -199,7 +199,7 @@ test('status: off shows how to switch RF on; not_ready is "nicht bereit" with th
   assert.equal(off.label, 'Aus');
   assert.notEqual(off.tone, 'ok');
   assert.match(OFF_HINT, /Integrationsoptionen|Optionen/);
-  assert.match(OFF_HINT, /wifi_rf_enabled/);
+  assert.match(OFF_HINT, /WLAN-Funkanalyse/);
   const nr = statusView('not_ready', ['module_key_missing', 'something_new']);
   assert.equal(nr.label, 'Nicht bereit');
   assert.equal(nr.tone, 'warn');

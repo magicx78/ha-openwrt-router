@@ -322,6 +322,7 @@ Router-Zugriffe nacheinander, nur lesend, über die SSH-Profile der sechs Router
 
 - **AK6:** „höchstens eine HTTP-Anfrage pro Kandidat“ heißt in der Umsetzung: eine Prüfung pro Kandidat und HA-Lauf, mit bis zu zwei Versuchen (HTTPS/443, dann HTTP/80). Einer davon reicht, wenn der erste antwortet.
 - **Weg 2 nutzt Leases und LLDP, nicht die ARP-Tabelle als Signal.** ARP dient nur dazu, die MAC eines LLDP-Nachbarn ohne MAC-Chassis-ID nachzuschlagen. Ein ARP-Eintrag ohne Hostname- oder LLDP-Signal wird nie geprüft (sonst wäre es ein Scanner).
+- **Überholt seit dem Umbau auf „vollautomatisch“ (siehe `docs/discovery.md`):** Es gibt nur noch `discovery_auto` für alle Router, und ein Kandidat ohne Antwort wird erneut geprüft. Ursprünglich:
 - **Optionsschalter je Router:** Nur Router mit `discovery_suggest` an (Standard) liefern Kandidaten. Alle aus heißt: Weg 2 ist aus.
 - **Lücke:** Ein eingerichteter Router, der gerade nicht geladen ist und dessen LLDP-Management-IP nicht sein `host` ist, könnte eine überflüssige Karte erzeugen (dann „Ignorieren“). Gleiches gilt für Einträge, deren `host` ein Name statt einer IP ist.
 - **Lücke:** Zeroconf nur per Unit-Test belegt (kein umdns im Netz des Nutzers), kein Positivtest an echter Hardware (F5 a).

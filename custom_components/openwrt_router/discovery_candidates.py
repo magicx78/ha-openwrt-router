@@ -9,8 +9,8 @@ data the devices that carry a *passive* OpenWrt signal and are not set up yet:
     announces ``OpenWrt <release> @ <hostname>``).
 
 Nothing else is a candidate: no ARP entry without a signal, no vendor OUI
-(decision F3 a). The config flow probes each candidate once, anonymously,
-before a card appears. No network call happens here.
+(decision F3 a). The config flow probes each candidate anonymously before a
+card appears. No network call happens here.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ class Candidate:
 
     @property
     def key(self) -> str:
-        """Identity for "reported once per runtime": the MAC, else the IP."""
+        """Identity of the device for the scout: the MAC, else the IP."""
         return self.mac or self.ip
 
 
@@ -122,10 +122,9 @@ def candidates_of_router(data: Any) -> list[Candidate]:
 def find_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candidate]:
     """Candidates across the given routers' poll data, minus known devices.
 
-    ``routers`` are the coordinator data objects of the routers whose
-    option "suggest further OpenWrt devices" is on. A device covered by
-    ``fleet`` (host, interface IP, own MAC, switch bridge MAC, discovery
-    key) is never a candidate. Each device appears once (by MAC, else IP);
+    ``routers`` are the coordinator data objects of the loaded routers. A
+    device covered by ``fleet`` (host, interface IP, own MAC, switch bridge
+    MAC, discovery key) or ignored by the user is never a candidate. Each device appears once (by MAC, else IP);
     the first router that reports it gives its name and signal.
     """
     result: dict[str, Candidate] = {}
@@ -133,6 +132,8 @@ def find_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candidate
     for data in routers:
         for cand in candidates_of_router(data):
             if fleet.entry_for(cand.ip, cand.mac) is not None:
+                continue
+            if fleet.is_ignored(cand.ip, cand.mac):
                 continue
             if cand.key in result or cand.ip in seen_ips:
                 continue

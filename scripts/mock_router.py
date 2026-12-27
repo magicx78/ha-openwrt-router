@@ -15,11 +15,34 @@ Then configure the integration with:
 """
 
 import json
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 MOCK_SESSION_TOKEN = "deadbeefdeadbeefdeadbeefdeadbeef"
 
 RESPONSES = {
+    # WireGuard status as luci-proto-wireguard gives it (invented). The answer
+    # carries a handshake 40 s ago, see do_POST.
+    ("luci.wireguard", "getWgInstances"): {
+        "wg0": {
+            "name": "wg0",
+            "public_key": "mockRouterPublicKey=",
+            "listen_port": "51820",
+            "fwmark": "off",
+            "peers": [
+                {
+                    "name": "Handy Beispiel",
+                    "public_key": "mockPhonePublicKey=",
+                    "endpoint": "198.51.100.11:51820",
+                    "allowed_ips": ["192.0.2.11/32"],
+                    "latest_handshake": "0",
+                    "transfer_rx": "184000000",
+                    "transfer_tx": "1920000000",
+                    "persistent_keepalive": "off",
+                }
+            ],
+        }
+    },
     ("session", "login"): {
         "ubus_rpc_session": MOCK_SESSION_TOKEN,
         "timeout": 300,
@@ -70,6 +93,14 @@ RESPONSES = {
                 "proto": "static",
                 "ipv4-address": [{"address": "192.168.1.1", "mask": 24}],
                 "statistics": {"rx_bytes": 5242880, "tx_bytes": 2097152},
+            },
+            {
+                "interface": "wg0",
+                "l3_device": "wg0",
+                "up": True,
+                "uptime": 86000,
+                "proto": "wireguard",
+                "ipv4-address": [{"address": "192.0.2.1", "mask": 24}],
             },
         ]
     },
@@ -199,6 +230,9 @@ class UbusMockHandler(BaseHTTPRequestHandler):
             return
 
         key = (obj, method)
+        if key == ("luci.wireguard", "getWgInstances"):
+            for peer in RESPONSES[key]["wg0"]["peers"]:
+                peer["latest_handshake"] = str(int(time.time()) - 40)
         if key in RESPONSES:
             self._respond(body.get("id", 1), [0, RESPONSES[key]])
         else:

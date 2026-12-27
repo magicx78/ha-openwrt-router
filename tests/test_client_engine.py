@@ -985,6 +985,18 @@ async def test_week_values_are_cached_per_hour(disk) -> None:
 
 
 @pytest.mark.asyncio
+async def test_polls_compute_the_hourly_values_ahead(disk) -> None:
+    """The first table request of an hour finds them already cached."""
+    engine, cs = await setup(make_hass(), "r1")
+    for k in range(2):
+        engine.ingest("r1", data([client(M1)]), T0 + k * 60, interval=60.0)
+    later = (T0 // 3600 + 1) * 3600.0 + 30
+    engine.ingest("r1", data([client(M1)]), later, interval=60.0)
+    with patch.object(cs, "window", side_effect=AssertionError("not cached")):
+        assert cs.week_values(M1, later) is not None
+
+
+@pytest.mark.asyncio
 async def test_memory_start_is_set_when_the_store_loads(disk) -> None:
     """Before the first poll after a restart the 1 h view already names the
     restart (HA downtime is not shown as fully measured)."""

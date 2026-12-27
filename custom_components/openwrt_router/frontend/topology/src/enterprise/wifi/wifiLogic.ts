@@ -89,7 +89,7 @@ export const SECTIONS: readonly { id: SectionId; title: string }[] = [
 
 export const OFF_HINT =
   'Die WLAN-Funkanalyse ist aus. Einschalten in den Integrationsoptionen: Einstellungen → Geräte & Dienste → '
-  + 'OpenWrt Router → Konfigurieren → „WLAN-Funkanalyse (wifi_rf_enabled)“, für jeden Router einzeln. '
+  + 'OpenWrt Router → Konfigurieren → „WLAN-Funkanalyse“, für jeden Router einzeln. '
   + 'Zusätzliche Abfragen (z. B. Kanalauslastung aus hostapd) haben dort eigene Schalter.';
 
 export const SCAN_WARNING =

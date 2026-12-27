@@ -134,6 +134,8 @@ from .const import (
     UBUS_UCI_SET,
     UBUS_USTEER_GET_CLIENTS,
     UBUS_USTEER_OBJECT,
+    UBUS_WIREGUARD_OBJECT,
+    UBUS_WIREGUARD_READ,
     UBUS_WIRELESS_OBJECT,
     UBUS_WIRELESS_STATUS,
     WAN_INTERFACE_NAMES,
@@ -141,6 +143,8 @@ from .const import (
     WAN_PROTOS,
 )
 from .mac_utils import is_locally_administered
+from .port_openings import parse_leases
+from .retry_gate import RetryGate
 from .wifi_band import (
     UCI_BAND_MAP,
     band_from_channel,
@@ -1559,6 +1563,9 @@ class OpenWrtAPI:
         # "ssh", "none". Set on first get_wifi_status() call and reused to
         # avoid retrying known-unavailable APIs on every poll cycle.
         self._wifi_method: str | None = None
+        # Pause before the Wi-Fi methods are probed again after all failed.
+        self._wifi_retry = RetryGate()
+        self._services_warned = False
 
         # AP interfaces derived from the `uci show wireless` of the current
         # SSH Wi-Fi fallback poll; get_ap_interface_details() returns them
@@ -2611,7 +2618,11 @@ class OpenWrtAPI:
             except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
                 self._wifi_method = None
         if self._wifi_method == "none":
-            return []
+            # Not final: a router that is still starting answers none of the
+            # methods either.
+            if not self._wifi_retry.is_due(time.monotonic()):
+                return []
+            self._wifi_method = None
         if self._wifi_method == "wireless":
             try:
                 result = await self._call(
@@ -2647,6 +2658,7 @@ class OpenWrtAPI:
             parsed = self._parse_wireless_status(result)
             if parsed:
                 self._wifi_method = "wireless"
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: network.wireless/status")
                 return parsed
             _LOGGER.debug(
@@ -2663,6 +2675,7 @@ class OpenWrtAPI:
             parsed = self._parse_iwinfo_info(result)
             if parsed:
                 self._wifi_method = "iwinfo"
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: iwinfo/info")
                 return parsed
             _LOGGER.debug("iwinfo/info returned empty result, falling back to UCI")
@@ -2673,24 +2686,28 @@ class OpenWrtAPI:
             values = await self.get_uci_wireless()
             if values:
                 self._wifi_method = "uci"
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: UCI wireless config")
                 return self._parse_uci_wireless(values)
         except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
             _LOGGER.debug("UCI wireless config not available")
 
         # SSH Fallback: try to get WiFi status via SSH script
-        self._ssh_fallback_used = True
         try:
             _LOGGER.debug("Attempting WiFi status via SSH fallback")
             result = await self._get_wifi_status_ssh()
             if result:
                 self._wifi_method = "ssh"
+                # Only now: a router without Wi-Fi is not "on SSH fallback".
+                self._ssh_fallback_used = True
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: SSH fallback")
                 return result
         except Exception as e:  # noqa: BLE001
             _LOGGER.debug("SSH WiFi fallback failed: %s", e)
 
         self._wifi_method = "none"
+        self._wifi_retry.failed(time.monotonic())
         _LOGGER.debug(
             "No WiFi API available on this router (tried wireless, iwinfo, UCI, SSH)"
         )
@@ -4281,6 +4298,9 @@ class OpenWrtAPI:
             raise OpenWrtResponseError("SSH uci show wireless: subprocess error")
         if rc != 0:
             error_msg = stderr.decode(errors="replace").strip()
+            if "Entry not found" in error_msg:
+                _LOGGER.debug("No wireless config on this router (SSH)")
+                return []
             _LOGGER.error("SSH WiFi status (uci) failed: %s", error_msg)
             raise OpenWrtResponseError(f"SSH uci show wireless failed: {error_msg}")
 
@@ -4614,6 +4634,133 @@ class OpenWrtAPI:
         text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
         return _parse_uci_show(text, "wireless")
 
+    async def async_read_wireguard(self) -> dict[str, Any]:
+        """Read the WireGuard tunnels and their peers once, on demand.
+
+        ``luci.wireguard getWgInstances`` (package ``luci-proto-wireguard``)
+        reports public keys, handshakes and counters; the router itself
+        leaves out private and preshared keys. No SSH way on purpose, and
+        never a call of the other methods of this object: they make keys.
+
+        Returns:
+            Interface name -> instance with its ``peers``.
+
+        Raises:
+            OpenWrtMethodNotFoundError: not installed, or not permitted (see
+                :attr:`wireguard_blocked`).
+            OpenWrtAuthError, OpenWrtConnectionError, OpenWrtTimeoutError,
+            OpenWrtResponseError: as in every ubus call.
+        """
+        try:
+            return await self._call(UBUS_WIREGUARD_OBJECT, UBUS_WIREGUARD_READ, {})
+        except OpenWrtResponseError as err:
+            # uhttpd answers an unknown ubus object with a JSON-RPC error
+            if str(err).startswith("JSON-RPC error -32000 "):
+                raise OpenWrtMethodNotFoundError(
+                    f"ubus object not found: {UBUS_WIREGUARD_OBJECT}"
+                ) from err
+            raise
+
+    @property
+    def wireguard_blocked(self) -> bool:
+        """True if the login was refused the WireGuard status."""
+        return (UBUS_WIREGUARD_OBJECT, UBUS_WIREGUARD_READ) in self._acl_blocked
+
+    async def async_read_port_openings(self) -> dict[str, Any]:
+        """Read what decides over open ports, once, on demand (port_openings).
+
+        Read only and never part of a poll: the interfaces, the ``firewall``
+        and ``upnpd`` configuration and the ports devices opened themselves.
+        ubus first; SSH only for what rpcd does not give.
+
+        Returns:
+            ``interfaces`` (list), ``firewall`` (uci values), ``upnpd`` (uci
+            values, None = not installed) and ``upnp_rules`` (list, None = not
+            readable, also when UPnP is not installed).
+
+        Raises:
+            OpenWrtAuthError, OpenWrtConnectionError, OpenWrtTimeoutError:
+                router not usable.
+            OpenWrtResponseError: the configuration is not readable.
+        """
+        try:
+            dump = await self._call(UBUS_NETWORK_OBJECT, UBUS_NETWORK_DUMP, {})
+        except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
+            dump = {}  # the zone named "wan" is still found
+        interfaces = dump.get("interface") if isinstance(dump, dict) else None
+        firewall = await self._read_uci_on_demand("firewall")
+        upnpd = await self._read_uci_on_demand("upnpd")
+        rules: list[Any] | None = None
+        if upnpd is not None:
+            rules = await self._read_upnp_rules(upnpd)
+        return {
+            "interfaces": interfaces if isinstance(interfaces, list) else [],
+            "firewall": firewall or {},
+            "upnpd": upnpd,
+            "upnp_rules": rules,
+        }
+
+    async def _read_uci_on_demand(self, config: str) -> dict[str, Any] | None:
+        """One uci config over ubus, else ``uci show`` over SSH; None = absent."""
+        try:
+            return await self.config_uci_get(config)
+        except OpenWrtConfigFetchNotAvailableError:
+            return None
+        except OpenWrtResponseError:
+            _LOGGER.debug("uci get %s not readable over ubus, trying SSH", config)
+        rc, stdout, stderr = await self._asyncssh_run(
+            f"uci show {shlex.quote(config)}", timeout=10.0, binary=False
+        )
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError(f"SSH uci show {config} timed out")
+        if rc != 0:
+            if b"Entry not found" in stderr:
+                return None
+            raise OpenWrtResponseError(f"SSH uci show {config} failed (rc={rc})")
+        text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+        return _parse_uci_show(text, config)
+
+    async def _read_upnp_rules(self, upnpd: dict[str, Any]) -> list[Any] | None:
+        """Ports opened by UPnP / NAT-PMP; None = not readable.
+
+        LuCI's ``luci.upnp get_status`` first (package luci-app-upnp), else
+        miniupnpd's lease file over SSH. An empty answer of LuCI is checked
+        against the file as well: LuCI matches the text of ``nft``, which
+        changes between versions.
+        """
+        main = next(
+            (
+                s
+                for s in upnpd.values()
+                if isinstance(s, dict) and s.get(".type") == "upnpd"
+            ),
+            {},
+        )
+        if not _uci_bool(main.get("enabled", "1")):
+            return []
+        rules: list[Any] | None = None
+        try:
+            answer = await self._call("luci.upnp", "get_status", {})
+            found = answer.get("rules") if isinstance(answer, dict) else None
+            rules = found if isinstance(found, list) else None
+        except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
+            _LOGGER.debug("luci.upnp get_status not available, trying SSH")
+        path = main.get("upnp_lease_file")
+        if rules or not isinstance(path, str) or not path.startswith("/"):
+            return rules
+        rc, stdout, _stderr = await self._asyncssh_run(
+            f"date +%s && head -c 65536 {shlex.quote(path)}",
+            timeout=10.0,
+            binary=False,
+        )
+        if rc != 0:
+            return rules
+        text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+        clock, _, leases = text.partition("\n")
+        if not clock.strip().isdigit():
+            return rules
+        return parse_leases(leases, int(clock))
+
     # ------------------------------------------------------------------
     # Feature detection
     # ------------------------------------------------------------------
@@ -4922,6 +5069,7 @@ class OpenWrtAPI:
                     {
                         "interface": l3_device,
                         "logical_name": iface.get("interface", ""),
+                        "proto": iface.get("proto"),
                         "status": "up" if iface.get("up") else "down",
                         "ipv4_addr": first_ipv4.get("address"),
                         "prefix_len": first_ipv4.get("mask"),
@@ -5805,10 +5953,13 @@ class OpenWrtAPI:
             OpenWrtResponseError,
             OpenWrtAuthError,
         ) as err:
-            _LOGGER.warning(
+            # Asked again now and then while it fails: warn only once.
+            _LOGGER.log(
+                logging.DEBUG if self._services_warned else logging.WARNING,
                 "Could not fetch service list (service/list + rc/list failed): %s",
                 err,
             )
+            self._services_warned = True
             return services
         if isinstance(result, dict):
             for svc_name, info in result.items():
