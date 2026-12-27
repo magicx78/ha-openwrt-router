@@ -8,6 +8,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - **OpenWrt-Updates per Klick:** Fehlt auf einem freigegebenen Router das OpenWrt-Programm „owut“ (bei Geräten mit
   wenig Flash-Speicher ab Werk so), installiert es ein eigener Knopf und prüft danach neu.
+- **Panel und Dashboard-Karten auf Englisch** ([docs/panel-language.md](docs/panel-language.md)): Beide folgen der
+  Sprache des Home-Assistant-Profils, mit Datum, Uhrzeit und Zahlen. Auf Deutsch bleibt alles wie bisher, jede
+  andere Sprache sieht Englisch. Das Panel wechselt sofort, die Karten nach dem Neuladen der Seite. Ein Test
+  verhindert, dass neue deutsche Texte ohne englische Fassung dazukommen.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-english3`, `_CARDS_VERSION` `20261227-cards14`.
 
 ## [1.66.0] - 2026-12-27
 

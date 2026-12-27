@@ -6,7 +6,7 @@ Richtwert und verwandten Begriffen. Escape, „Schließen“ oder ein Tippen dan
 Die ganze Liste steht in „Experte“ unter „Einst.“ und in „Einfach“ unter „Hilfe“.
 
 Die Erklärungen folgen der Sprache des Home-Assistant-Profils: Deutsch bei `de…`, sonst Englisch.
-Die übrigen Texte des Panels bleiben deutsch.
+Für alle übrigen Texte des Panels gilt dieselbe Regel, siehe [panel-language.md](panel-language.md).
 
 ## Aufbau
 
@@ -34,4 +34,4 @@ neue Zeile „VLAN“ wird also von selbst antippbar.
 
 ## Entwicklung
 
-`npm run dev`, dann `/?lang=en` für die englischen Erklärungen.
+`npm run dev:en`, dann `/?lang=en` für die englischen Erklärungen.

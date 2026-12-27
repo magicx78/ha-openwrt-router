@@ -53,7 +53,7 @@ ha-openwrt-router/
 │   ├── topology_mesh.py        # Multi-router mesh aggregator + edge detection
 │   ├── topology_entities.py    # Topology-related entities
 │   ├── topology_panel.py       # Sidebar panel registration + API view (_PANEL_VERSION)
-│   ├── topology_card.py        # Dashboard-Karten (docs/dashboard-cards.md): meldet dist/router-cards.js beim Frontend an (_CARDS_VERSION)
+│   ├── topology_card.py        # Dashboard-Karten (docs/dashboard-cards.md): meldet dist/router-cards-loader.js beim Frontend an (_CARDS_VERSION)
 │   │   # Enterprise-Module (je Option ein/aus):
 │   ├── enterprise_core.py, core_*.py     # Core: Router-Identität, Registry, Audit, Guard, Maskierung (core_masking)
 │   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik)
@@ -87,8 +87,8 @@ ha-openwrt-router/
 │   ├── translations/en.json
 │   ├── brand/                  # icon.png + icon.svg (für HACS Validation)
 │   └── frontend/               # React/TS Topology Panel
-│       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
-│       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt
+│       ├── dist/topology-bundle.js   # Built bundle (~1,5 MB), eingecheckt; topology-bundle.en.js = englisch, topology-panel.js = Lader, der nach der Sprache wählt (docs/panel-language.md)
+│       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt; dazu router-cards.en.js und router-cards-loader.js
 │       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, pause/ = Internet-Pause, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, firmware/ = Router-Updates)
 ├── tests/
 │   ├── conftest.py
@@ -218,6 +218,8 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   `network.wireless`/SSH. Neue Entitätsarten dort ergänzen.
 - Das Test-Router-Modell verhält sich wie echtes rpcd: `iwinfo info {}` ohne
   `device` → Status 2 (Invalid argument), kein `network.wireless`.
+- Texte im Frontend stehen auf Deutsch im Quelltext und brauchen einen Eintrag in
+  `frontend/topology/i18n/en/` (docs/panel-language.md), sonst scheitert `npm test`.
 - Frontend neu gebaut → `_PANEL_VERSION` auf einen nie ausgelieferten Wert
   setzen, sonst behalten Browser das alte Bundle.
 

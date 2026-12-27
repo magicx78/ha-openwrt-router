@@ -1,0 +1,32 @@
+{
+  "Verbindung {0}": "Connection {0}",
+  "keine Verbindung": "no connection",
+  "{0}: Enter öffnet die Details{1}": "{0}: Enter opens the details{1}",
+  ", Pfeiltasten verschieben die Karte": ", arrow keys move the card",
+  "node-card router-card": null,
+  "LAN": null,
+  "WAN": null,
+  "CPU": null,
+  "RAM": null,
+  "VLAN": null,
+  "VLAN {0} · gecachte Daten (Router kurzzeitig offline)": "VLAN {0} · cached data (router offline for a moment)",
+  "{0} · Details": null,
+  "Verbindung: {0}": {
+    "text": "Connection: {0}",
+    "in": {
+      "aktiv": "active",
+      "getrennt": "disconnected"
+    }
+  },
+  "Tempo: {0}": "Speed: {0}",
+  "Geschwindigkeit": "Speed",
+  "Rückseite": "Back",
+  "POWER": null,
+  "RESET": null,
+  "Clients einklappen": "Collapse clients",
+  "Clients ausklappen": "Expand clients",
+  "{0}Topologie": "{0}Topology",
+  "In der Topologie heranholen": "Bring closer in the topology",
+  "ArrowUp": null,
+  "ArrowDown": null
+}
