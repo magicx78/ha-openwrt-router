@@ -314,7 +314,7 @@ export function adviceText(a: Advice): [string, string] {
     case 'roaming_mixed':
       return [
         `${ROAMING_SETTING[a.setting ?? ''] ?? 'Einstellung für den Wechsel'} nur auf einem Teil der WLAN-Router`,
-        `Betroffen: ${plural(a.networks ?? 0, 'WLAN-Name', 'WLAN-Namen')}. An bei ${(a.with ?? []).join(', ')}; aus bei ${(a.without ?? []).join(', ')}. Geräte wechseln am ruhigsten, wenn derselbe WLAN-Name überall gleich eingestellt ist. Ältere Geräte kommen mit 802.11r nicht immer zurecht, „überall aus“ ist also auch in Ordnung.`,
+        `Betroffen: ${plural(a.networks ?? 0, 'WLAN-Name', 'WLAN-Namen')}. Geräte wechseln am ruhigsten, wenn derselbe WLAN-Name überall gleich eingestellt ist. Ältere Geräte kommen mit 802.11r nicht immer zurecht, „überall aus“ ist also auch in Ordnung.`,
       ];
     case 'roaming_domain':
       return [
