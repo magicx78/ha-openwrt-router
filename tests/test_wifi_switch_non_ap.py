@@ -34,6 +34,7 @@ from custom_components.openwrt_router.const import (
     CLIENT_KEY_RADIO,
     CLIENT_KEY_SSID,
     RADIO_KEY_BAND,
+    RADIO_KEY_CHANNEL,
     RADIO_KEY_IFNAME,
     RADIO_KEY_MODE,
     RADIO_KEY_SSID,
@@ -382,6 +383,44 @@ def test_same_ssid_on_two_5ghz_radios_shows_no_wrong_list():
         attrs = _attrs(switches[section])
         assert attrs["clients"] == []
         assert attrs["connected_clients"] is None
+
+
+def _with_channels(
+    configured: tuple[str, str, str], in_use: tuple[int, int, int]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The router above with a channel per radio, as UCI and iwinfo say it."""
+    uci = {k: dict(v) for k, v in _UCI.items()}
+    for number, channel in enumerate(configured):
+        uci[f"radio{number}"]["channel"] = channel
+    live = [
+        {**iface, RADIO_KEY_CHANNEL: channel}
+        for iface, channel in zip(_AP_INTERFACES, in_use, strict=True)
+    ]
+    return _radios(uci), live
+
+
+def test_fixed_channels_name_the_interface_of_same_ssid_radios():
+    radios, live = _with_channels(("1", "36", "100"), (1, 36, 100))
+    switches = _switches(radios, clients=_CLIENTS, ap_interfaces=live)
+    assert _macs(switches["lan_5g"]) == ["02:00:00:00:00:02"]
+    assert _macs(switches["lan_5g_hi"]) == ["02:00:00:00:00:03"]
+    assert _macs(switches["lan_2g"]) == ["02:00:00:00:00:01"]
+    # the configured channel is no measured one: no channel sensor from it
+    assert all(RADIO_KEY_CHANNEL not in r for r in radios)
+
+
+@pytest.mark.parametrize(
+    ("configured", "in_use"),
+    [
+        (("1", "auto", "100"), (1, 36, 100)),  # one radio chooses itself
+        (("1", "36", "100"), (1, 36, 52)),  # moved away (DFS)
+        (("1", "36", "36"), (1, 36, 36)),  # both on one channel
+    ],
+)
+def test_unsure_channels_still_show_no_list(configured, in_use):
+    radios, live = _with_channels(configured, in_use)
+    switches = _switches(radios, clients=_CLIENTS, ap_interfaces=live)
+    assert _attrs(switches["lan_5g"])["connected_clients"] is None
 
 
 def test_same_ssid_on_two_bands_lists_only_the_clients_of_its_band():

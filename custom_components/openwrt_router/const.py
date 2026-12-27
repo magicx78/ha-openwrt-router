@@ -438,6 +438,9 @@ RADIO_KEY_UCI_SECTION = "uci_section"
 
 # AP Interface detail keys (from iwinfo/info and network.wireless/status)
 RADIO_KEY_CHANNEL = "channel"
+# Channel in the UCI config of a fixed-channel radio (absent for "auto"). Not
+# RADIO_KEY_CHANNEL: that one is measured and creates the channel sensors.
+RADIO_KEY_UCI_CHANNEL = "uci_channel"
 RADIO_KEY_FREQUENCY = "frequency"
 RADIO_KEY_TXPOWER = "txpower"
 RADIO_KEY_BITRATE = "bitrate"

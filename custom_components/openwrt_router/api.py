@@ -95,6 +95,7 @@ from .const import (
     RADIO_KEY_PHY,
     RADIO_KEY_SSID,
     RADIO_KEY_TXPOWER,
+    RADIO_KEY_UCI_CHANNEL,
     RADIO_KEY_UCI_SECTION,
     RC_LIST_DOWN_REFRESH_INTERVAL,
     RC_LIST_REFRESH_INTERVAL,
@@ -6706,6 +6707,9 @@ class OpenWrtAPI:
                     },
                 )
             )
+            uci_channel = _channel_number(device_data.get("channel"))
+            if uci_channel:
+                radios[-1][1][RADIO_KEY_UCI_CHANNEL] = uci_channel
             if section_data.get("mesh_id"):
                 # Same answer, no extra call; only on mesh sections.
                 radios[-1][1][RADIO_KEY_MESH_ID] = str(section_data["mesh_id"])

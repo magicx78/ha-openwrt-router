@@ -21,6 +21,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
 - **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-switch2`, `_CARDS_VERSION` `20261227-cards14`.
+- **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen
+  Geräte, sofern beide fest auf verschiedenen Kanälen stehen. Vorher blieb die Liste leer.
 
 ### Security
 

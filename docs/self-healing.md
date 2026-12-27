@@ -4522,8 +4522,8 @@ Daten den Stand von vor mindestens 30 Minuten; eine Änderung danach sieht die H
 Die Schwelle misst gegen die Höchstmarke der Sicherheitsuhr: Springt die Uhr vor, kann ein Router
 früher als „nicht erreichbar“ gelten, und nach einer Rückstellung gilt ein frisch gepollter Nachbar
 bis zum Aufholen der Marke als älter – er wird dann nur zur Bestätigung angeboten oder sperrt, nie
-automatisch übergangen. Eine gespeicherte „letzte bekannte Topologie“ je Eintrag fehlt
-(TODO).
+automatisch übergangen. Eine „letzte bekannte Topologie“ je Eintrag wird bewusst nicht gespeichert:
+Eine harte Sperre daraus würde die Flotte wieder wegen eines Routers sperren, der für immer weg ist.
 
 **Geprüft:** `tests/test_heal_disabled_neighbour.py`: Herleitung auf dem Live-Weg (deaktiviert,
 `setup_retry`, `not_loaded`, `setup_error`, `migration_error` werden bestätigt; Übergangszustände,

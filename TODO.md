@@ -211,27 +211,15 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (7)
+### Machbar ohne echte Hardware (5)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Letzte bekannte Lage je Router-Eintrag speichern:** Network Intelligence vergisst die
-      Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
-      letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
-      nachweislich hinter dem Ziel hing oder dessen Adresse nutzte, weiter hart sperren, statt
-      nur per Häkchen bestätigt zu werden (docs/self-healing.md 18.10). Für einen geladenen, seit
-      30 Minuten nicht erreichbaren Router liest die Herleitung schon seine letzten Daten im
-      Speicher (Review P1-2); nach einem HA-Neustart oder für deaktivierte Einträge fehlen sie.
-  (Self-Healing: abgeschaltete oder stumme Router-Einträge)
 - [ ] **Mock und echtes Datenformat abgleichen:** Der Mock hatte nur wan/lan1–3 (keine WLAN-,
   Tunnel- und Conduit-Einträge) und Ports nicht im Backend-Format `port_stats`, der Adapter
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
   umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
   prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
-  desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
-  vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
-  (1.58.2 (WLAN-Schalter #120, Panel #121))
 - [ ] **Passphrase in einem Schritt ändern** (heute: ausschalten, neu einrichten, alte Archive
       umwandeln). (Configuration Manager)
 - [ ] **Klartext-Reste außerhalb der Versionen:** Archive in `removed/` und `orphaned/` werden nicht
@@ -981,6 +969,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **Security Center: Router als gekürzte ID:** erledigt, siehe Router-Namen.
 - [x] **Suche** dunkelt Karten ohne Treffer ab; Treffer unter den Clients sind markiert.
 - [x] **Mock-Daten:** die Karten zählen die Clients aus der Liste.
+- [x] **Client-Liste über den Kanal zuordnen:** Gleicher Name auf zwei Funkmodulen desselben Bands: Feste, verschiedene
+  Kanäle ordnen die Geräte zu, wenn sie genau den gerade genutzten Kanälen entsprechen. Sonst weiter keine Liste.
 
 ### Automatische Erkennung (Plan `docs/plans/2026-12-01-discovery.md`, 1.56.0)
 
@@ -1006,6 +996,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **Tab: Block `escalation` der Übersicht anzeigen** (C2-G, 1.59.3).
 - [x] **Eigener Audit-Modulname für die Drücke (K1-7)** und Security-Veto erst ab
       Schwere `warning` (K1-6), beides mit C2-F (1.59.1).
+- [x] **Letzte bekannte Lage abgeschalteter Router speichern:** entfällt (Entscheidung 2026-12-27). Eine harte Sperre
+      aus alten Daten würde die ganze Flotte wieder wegen eines Routers sperren, der für immer weg ist. Das
+      Häkchen je Router bleibt (docs/self-healing.md 18.10).
 
 ### Network Time Machine (Plan `docs/plans/2026-11-21-network-time-machine.md`, 1.50.0 bis 1.52.0)
 
