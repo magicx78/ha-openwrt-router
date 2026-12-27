@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.63.0] - 2026-12-27
+
 ### Added
 
 - **Prompts für die Installation mit KI-Hilfe** in der [README](README.md#-mit-ki-hilfe-installieren),
@@ -20,7 +22,6 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Administratoren auch Endpunkt und erlaubte Netze. Private und geteilte Schlüssel werden nie gelesen.
   Gefragt wird nur bei offenem Panel und nur auf Routern mit WireGuard. Braucht `luci-proto-wireguard`
   auf dem Router; die Rechte-Datei der Integration bleibt unverändert. Siehe `docs/vpn-status.md`.
-- Panel-Bundle neu gebaut, `_PANEL_VERSION` `20261227-vpn-1`.
 - **Geräteakte: eigener Name, Art, Besitzer und Notiz je Gerät** ([docs/device-records.md](docs/device-records.md)).
   Administratoren tragen sie in „Einfach“ und „Experte“ ein. Der Name erscheint im ganzen Panel und in den
   Dashboard-Karten, auch für Kabelgeräte. Gespeichert wird nur in Home Assistant, nicht auf den Routern;
@@ -37,7 +38,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Router ein, erst nach Bestätigung.
 - **Wartezeit für „abwesend“ einstellbar** (Option am Router, 2 bis 60 Minuten, Standard wie bisher
   2 Minuten). Hilft bei Handys, die im Schlaf kurz aus dem WLAN gehen.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-options2`, `_CARDS_VERSION` `20261227-cards6`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle163-1`, `_CARDS_VERSION` `20261227-cards7`.
 
 ### Changed
 

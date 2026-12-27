@@ -143,8 +143,8 @@ from .const import (
     WAN_PROTOS,
 )
 from .mac_utils import is_locally_administered
-from .retry_gate import RetryGate
 from .port_openings import parse_leases
+from .retry_gate import RetryGate
 from .wifi_band import (
     UCI_BAND_MAP,
     band_from_channel,

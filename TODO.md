@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.62.0
+Stand: 2026-12-27 · Version: v1.63.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -17,8 +17,8 @@ Stand: 2026-12-27 · Version: v1.62.0
   geprüft).
 - [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet; gesperrt, ohne
   Anbindung an echte Router.
-- [ ] **Nach dem Update am echten Panel prüfen:** Karte und Tab mit den echten sieben Routern, gleiche
-  Zahl wie im Kanalplan.
+- [x] **Am echten Panel geprüft (1.62.0, 2026-12-27, nur ansehend):** elf Überschneidungen, davon zwei
+  vermeidbar; keine Suche gestartet.
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel.
@@ -92,8 +92,9 @@ Stand: 2026-12-27 · Version: v1.62.0
   Tests und Beispieldaten im Browser geprüft, auch bei 360 px Breite.
 - [x] **Mengen je Client** in Traffic Analytics kommen jetzt aus dem Verlauf (vorher immer „nicht
   verfügbar“).
-- [ ] **Nach dem Update am echten Panel prüfen:** Tagesmenge und Rate plausibel, nach dem Einschalten
-  erscheinen Geräte mit richtigen Namen, nach fünf ganzen Tagen steht dort „üblich“ statt „wird gelernt“.
+- [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Tagesmenge plausibel, Anzeige „wird gelernt“.
+- [ ] **Noch prüfen:** nach dem Einschalten der Mengen je Gerät richtige Namen, nach fünf ganzen Tagen
+  „üblich“ statt „wird gelernt“.
 - [ ] **Schwellen nach einigen Wochen prüfen** (1,5-fach, 5 GB / 2 GB) und bei Fehlalarmen anpassen.
 - [ ] **Idee: Benachrichtigung oder Ereignis** bei „mehr als sonst“, ab Werk aus.
 - [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy.
@@ -102,8 +103,8 @@ Stand: 2026-12-27 · Version: v1.62.0
 
 - [x] **Vollständige IEEE-Liste,** lokal nachgeschlagen, in Panel, Karten, Wochenbericht und Ereignis;
   private Adressen sind gekennzeichnet.
-- [ ] **Nach dem Update am echten Panel prüfen:** Geräte ohne Namen in „Einfach“ und „Experte“, an
-  Router-Ports und am Switch.
+- [x] **Am echten Panel gesehen (1.62.0, 2026-12-27):** Hersteller in der Geräteliste.
+- [ ] **Noch ansehen:** Hersteller an Router-Ports und am Switch.
 - [ ] **Liste ab und zu erneuern** (`scripts/build_oui_table.py`, Stand Juni 2026).
 
 ### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
@@ -111,6 +112,7 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
 - [x] **An der echten Instanz geprüft (1.61.0, 2026-12-27):** sechs Router mit neuerer Version, ein
   Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
+- [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
 - [ ] **Abfrage nur einmal am Tag** an der echten Instanz beobachten (`checked_at` nach einem Tag).
 - [ ] **Geräte mit abweichendem Namen in der offiziellen Liste** (z. B. Raspberry Pi: `rpi-4`) stehen auf
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
@@ -193,7 +195,16 @@ Stand: 2026-12-27 · Version: v1.62.0
   eingetragen ist (Teil A, Nachtrag). Ziel eintragen; prüfen, ob die Oberfläche das sagen soll.
 - [ ] **Drei alte Knöpfe „Updates installieren“ in HA löschen.** Seit 1.39.0 entfernt, in der
   Registry noch als „nicht verfügbar“ vorhanden (Eingriff nur mit OK).
-- [ ] **Zeitreise einschalten und prüfen:** Sie ist am 2026-12-27 an keinem Router an.
+- [x] **Zeitreise mit Client-Verläufen eingeschaltet** (1.62.0, 2026-12-27, auf Wunsch des Nutzers, an
+  allen Einträgen); sie zeichnet auf, drei der vier Ansichten am echten Panel angesehen, „Zustand“ noch
+  offen.
+- [x] **Master-Router eingeschaltet** (1.62.0, 2026-12-27, auf Wunsch des Nutzers): fünf Router folgen.
+  Beim Einschalten wurde nichts geschaltet.
+- [ ] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten.** Änderungen aus der Zeit ohne
+  Aufzeichnung (Kanal, Uplink) werden mit dem alten gespeicherten Stand verglichen und auf den
+  Zeitpunkt des Einschaltens datiert (`tm_engine`).
+- [ ] **Topologie-Karte:** „Meiste Daten (WLAN)“ schneidet lange Namen so ab, dass mehrere Geräte gleich
+  aussehen.
 - [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
   überstehen.
 - [ ] **ap6 (Mesh):** Langzeitstabilität und erneutes Anstecken des Kabels prüfen.
@@ -254,7 +265,7 @@ Stand: 2026-12-27 · Version: v1.62.0
 
 - [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
   simulierten Routern und im Browser geprüft, beide Riegel zu.
-- [ ] **Nach dem Update am echten Panel ansehen:** Karte „Selbstheilung“ in „Einfach“, Abschnitt
+- [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt
   „Automatik“ in „Experte“, beide neuen Stufen gesperrt, alle Router auf „Nur zuschauen“.
 - [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
 - [ ] **Beaufsichtigte Abnahme der Automatik** an einem Access Point, erst nach der Entscheidung über

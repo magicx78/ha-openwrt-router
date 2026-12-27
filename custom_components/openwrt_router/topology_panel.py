@@ -72,7 +72,7 @@ except ImportError:  # pragma: no cover - older HA cores keyed the app by str
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the bundle URL — bump on every frontend rebuild.
-_PANEL_VERSION = "20261227-options2"
+_PANEL_VERSION = "20261227-bundle163-1"
 # Master flag: set ONLY after every registration step completed.  Until then,
 # a partial setup must still allow re-entry to register the missing pieces.
 _PANEL_REGISTERED_KEY = f"{DOMAIN}_panel_registered"
@@ -511,6 +511,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
     # Imported here: client_views builds on this module's base view.
     from .client_views import client_api_views
     from .guest_wifi import guest_wifi_views
+    from .port_openings_views import OpenWrtPortOpeningsView
     from .vpn_status import OpenWrtVpnView
 
     return (
