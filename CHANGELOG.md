@@ -4,6 +4,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+### Changed
+
+### Fixed
+
+- **Portfreigaben: Telefonie wird nicht mehr als „Webmin“ gedeutet.** Eine Freigabe nur für UDP wird
+  jetzt nur noch mit Diensten verglichen, die UDP benutzen.
+
 ## [1.63.0] - 2026-12-27
 
 ### Added

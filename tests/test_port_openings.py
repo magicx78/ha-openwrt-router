@@ -212,6 +212,17 @@ def test_udp_only_is_no_web_or_ssh() -> None:
     assert one(rule("x", "udp", dest_port="443"))["service"] is None
 
 
+def test_udp_voice_ports_are_no_webmin() -> None:
+    voice = one(rule("x", "udp", dest_port="10000-20000"))
+    assert (voice["service"], voice["risk"]) == (None, "medium")
+    assert voice["reasons"] == ["unknown_service", "many_ports"]
+    known = one(rule("x", "udp", dest_port="10000-20000", src_ip="203.0.113.7"))
+    assert known["risk"] == "low"
+    # over TCP it may be Webmin; services that do speak UDP stay recognised
+    assert one(rule("x", "tcp", dest_port="10000"))["service"]["name"] == "Webmin"
+    assert one(rule("x", "udp", dest_port="161"))["service"]["name"] == "SNMP"
+
+
 def test_ipv6_rules_reach_devices_or_the_whole_network() -> None:
     device = one(rule("NAS", "tcp", dest="lan", dest_port="445", dest_ip="2001:db8::5"))
     assert (device["target"], device["family"]) == ("device", "ipv6")
