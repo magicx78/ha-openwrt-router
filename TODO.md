@@ -215,18 +215,13 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 Zurzeit nichts offen (Stand 2026-12-27).
 
-### In einem eigenen Thread oder Pull-Request (13)
+### In einem eigenen Thread oder Pull-Request (10)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
-- [ ] **Router zurückstellen** (zum Beispiel während eines Tests): Die Logik kennt den Grund
-  „Router zurückgestellt“, es fehlt die Bedienung. (WLAN-Abstimmung)
 - [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
   Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
   Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`. (WLAN-Abstimmung)
-- [ ] **802.11r/k/v der Router lesen** und flottenweit vergleichen (heute nur usteer). Braucht eine
-  neue lesende Abfrage in `api.py`. (WLAN-Abstimmung)
-- [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet. (WLAN-Abstimmung)
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch). (Dashboard-Karten)
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
   (Ansichten „Einfach“ und „Experte“)
@@ -544,6 +539,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
+- [x] **Router zurückstellen:** Der vorhandene Wartungsmodus gilt jetzt auch hier; kein zweiter Schalter.
+- [x] **802.11r/k/v vergleichen:** aus der WLAN-Konfiguration, die jede Abfrage ohnehin liest, ohne neuen Aufruf.
+  Beim SSH-Weg fehlen die Angaben.
+- [x] **Eigene WLANs erkennen,** auch wenn ein Router seine Adressen nicht meldet: dann zählt der Name.
 - [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
   Gründen, Reihenfolge und Rückweg (`tests/test_wifi_tune_v1620.py`, im Browser mit Beispieldaten
   geprüft).

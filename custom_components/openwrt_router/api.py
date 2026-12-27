@@ -93,6 +93,7 @@ from .const import (
     RADIO_KEY_MODE,
     RADIO_KEY_NAME,
     RADIO_KEY_PHY,
+    RADIO_KEY_ROAMING,
     RADIO_KEY_SSID,
     RADIO_KEY_TXPOWER,
     RADIO_KEY_UCI_CHANNEL,
@@ -651,6 +652,17 @@ def _uci_show_value(raw: str) -> str | list[str]:
     if not words:
         return ""
     return words[0] if len(words) == 1 else words
+
+
+def _roaming_settings(config: dict[str, Any]) -> dict[str, Any]:
+    """802.11r/k/v of one access point from its Wi-Fi config (all off by default)."""
+    return {
+        "r": _uci_bool(config.get("ieee80211r")),
+        "k": _uci_bool(config.get("ieee80211k")),
+        "v": _uci_bool(config.get("bss_transition"))
+        or _uci_bool(config.get("ieee80211v")),
+        "domain": str(config.get("mobility_domain") or "").lower(),
+    }
 
 
 def _upnpd_main(upnpd: dict[str, Any]) -> dict[str, Any]:
@@ -6627,6 +6639,8 @@ class OpenWrtAPI:
                         RADIO_KEY_HTMODE: htmode,
                     }
                 )
+                if (config.get("mode") or "ap") == "ap" and ssid:
+                    radios[-1][RADIO_KEY_ROAMING] = _roaming_settings(config)
                 if config.get("mesh_id"):
                     radios[-1][RADIO_KEY_MESH_ID] = str(config["mesh_id"])
 
@@ -6738,6 +6752,8 @@ class OpenWrtAPI:
             uci_channel = _channel_number(device_data.get("channel"))
             if uci_channel:
                 radios[-1][1][RADIO_KEY_UCI_CHANNEL] = uci_channel
+            if section_data.get("mode", "ap") == "ap" and ssid:
+                radios[-1][1][RADIO_KEY_ROAMING] = _roaming_settings(section_data)
             if section_data.get("mesh_id"):
                 # Same answer, no extra call; only on mesh sections.
                 radios[-1][1][RADIO_KEY_MESH_ID] = str(section_data["mesh_id"])

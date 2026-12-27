@@ -16,6 +16,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   erreichbar“, statt dauerhaft „noch nicht geprüft“. Weitere Gründe stehen auf Deutsch statt als Kürzel.
 - **Portfreigaben:** Per UPnP geöffnete IPv6-Zugänge erscheinen in der Liste, wenn der Router sie in einer eigenen Datei
   führt (Option `upnp_lease_file6`).
+- **WLAN-Abstimmung:** Neuer Hinweis, wenn derselbe WLAN-Name auf zwei Routern verschiedene Einstellungen für den
+  Wechsel hat (802.11r, k, v oder Mobility Domain). Kein zusätzlicher Router-Aufruf.
+- **WLAN-Abstimmung:** Ein Router im Wartungsmodus gilt als „zurückgestellt“ und bekommt keine sicheren Schritte.
+- **WLAN-Suche:** Eigene WLANs zählen auch dann nicht als fremd, wenn ein Router seine Adressen nicht meldet.
 - **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-paket7-1`, `_CARDS_VERSION` `20261227-cards14`.
 - **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen

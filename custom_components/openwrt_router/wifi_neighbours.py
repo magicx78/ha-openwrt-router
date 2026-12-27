@@ -104,8 +104,16 @@ def reduce_own(
     return tuple(sorted(best.items()))
 
 
-def reduce_scan(results: Any, band: str, own: frozenset[tuple[str, ...]]) -> Heard:
+def reduce_scan(
+    results: Any,
+    band: str,
+    own: frozenset[tuple[str, ...]],
+    own_names: frozenset[str] = frozenset(),
+) -> Heard:
     """Foreign networks of one ``iwinfo scan`` answer as (channel, signal).
+
+    ``own_names``: only given while an own router does not report its
+    addresses; a network of that name then counts as own.
 
     Only entries of ``band`` with a channel; an entry without a readable
     BSSID cannot be told from an own network and is dropped. Never raises.
@@ -115,7 +123,7 @@ def reduce_scan(results: Any, band: str, own: frozenset[tuple[str, ...]]) -> Hea
         if not isinstance(entry, Mapping):
             continue
         octets = _octets(entry.get("bssid"))
-        if octets is None or octets[1:5] in own:
+        if octets is None or octets[1:5] in own or entry.get("ssid") in own_names:
             continue
         entry_band = band_from_frequency(entry.get("mhz")) or entry.get("band")
         channel = entry.get("channel")

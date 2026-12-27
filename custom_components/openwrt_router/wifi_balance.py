@@ -48,6 +48,8 @@ KIND_NARROW_BAND: Final = "narrow_band"
 KIND_POWER_SPREAD: Final = "power_spread"
 KIND_POWER_COCHANNEL: Final = "power_cochannel"
 KIND_USTEER_PARTIAL: Final = "usteer_partial"
+KIND_ROAMING_MIXED: Final = "roaming_mixed"
+KIND_ROAMING_DOMAIN: Final = "roaming_domain"
 
 AREA_WIDTH: Final = "width"
 AREA_POWER: Final = "power"
@@ -258,12 +260,71 @@ def roaming_advice(usteer: Mapping[str, tuple[str, Any]]) -> list[dict[str, Any]
     ]
 
 
+def roaming_settings_advice(
+    networks: Mapping[str, Sequence[tuple[str, Any]]],
+) -> list[dict[str, Any]]:
+    """Same network, different 802.11r/k/v settings on two routers.
+
+    ``networks``: network name -> (router title, its ``roaming`` settings) per
+    access point. All routers on or all off is no advice; an access point whose
+    settings are unknown is left out. The answer names routers and how many
+    networks differ, never the network.
+    """
+    out: list[dict[str, Any]] = []
+    for setting in ("r", "k", "v"):
+        on: set[str] = set()
+        off: set[str] = set()
+        count = 0
+        for aps in networks.values():
+            state: dict[str, bool] = {}
+            for title, flags in aps:
+                if isinstance(flags, Mapping):
+                    state[title] = state.get(title, True) and flags.get(setting) is True
+            if len(set(state.values())) == 2:
+                count += 1
+                on |= {t for t, value in state.items() if value}
+                off |= {t for t, value in state.items() if not value}
+        if count:
+            out.append(
+                {
+                    "area": AREA_ROAMING,
+                    "kind": KIND_ROAMING_MIXED,
+                    "setting": setting,
+                    "networks": count,
+                    "with": sorted(on),
+                    "without": sorted(off),
+                }
+            )
+    differ: set[str] = set()
+    count = 0
+    for aps in networks.values():
+        domains = {
+            title: str(flags.get("domain") or "")
+            for title, flags in aps
+            if isinstance(flags, Mapping) and flags.get("r") is True
+        }
+        if len(set(domains.values())) > 1:
+            count += 1
+            differ |= set(domains)
+    if count:
+        out.append(
+            {
+                "area": AREA_ROAMING,
+                "kind": KIND_ROAMING_DOMAIN,
+                "networks": count,
+                "routers": sorted(differ),
+            }
+        )
+    return out
+
+
 def balance_output(
     plan: Mapping[str, Any],
     radios: Sequence[Radio],
     *,
     txpower: Mapping[RadioKey, Any] | None = None,
     usteer: Mapping[str, tuple[str, Any]] | None = None,
+    networks: Mapping[str, Sequence[tuple[str, Any]]] | None = None,
     mutual: Mutual | None = None,
 ) -> dict[str, Any]:
     """``measured`` and ``advice`` of the tuning answer (panel, both views)."""
@@ -273,5 +334,6 @@ def balance_output(
             *width_advice(plan, radios),
             *power_advice(plan, radios, txpower or {}, mutual),
             *roaming_advice(usteer or {}),
+            *roaming_settings_advice(networks or {}),
         ],
     }
