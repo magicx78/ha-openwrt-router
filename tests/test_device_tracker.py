@@ -1,6 +1,7 @@
 """Tests for the OpenWrt Device Tracker platform (device_tracker.py)."""
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
@@ -725,9 +726,10 @@ class TestLastKnownName:
 
         clients.clear()
 
+        now = time.monotonic()
         with patch(
             "custom_components.openwrt_router.device_tracker.time.monotonic",
-            side_effect=[1000.0, 1000.0 + ROAM_HOLD_S],
+            side_effect=[now, now + ROAM_HOLD_S],
         ):
             assert tracker.is_connected is True  # held, may be roaming
             assert tracker.is_connected is False
