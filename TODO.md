@@ -81,6 +81,17 @@ Stand: 2026-12-27 · Version: v1.61.0
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
 - [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
 
+### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
+
+- [x] Ablauf für einen oder alle Router, Backup vorher (abwählbar), Hauptrouter zuletzt, Halt beim ersten
+      Fehler, Karte in „Einfach“ und Tab „Updates“ in „Experte“. Gesperrt mit `FIRMWARE_RELEASED = False`.
+- [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
+      auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
+- [ ] Erster echter Router, nur mit ausdrücklichem Ja des Nutzers. Dabei Speicher, Dauer, Rückkehr,
+      Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
+- [ ] Danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+- [ ] Sprung auf eine neue Hauptversion: bewusst nicht dabei, eigene Prüfung nötig.
+
 ### Startassistent für neue Router (docs/setup-guide.md)
 
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem

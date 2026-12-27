@@ -15,6 +15,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
 | Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
+| Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren; noch gesperrt | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
 ## Regeln
@@ -40,4 +41,5 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 ## Entwicklung
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
-`mockData.ts`, für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`.
+`mockData.ts`, für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`, für die
+Router-Updates mit `?firmwaremock=default|locked|fail`.

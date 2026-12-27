@@ -201,7 +201,7 @@ Ein Router wird zum **Master**: Schaltest du an ihm ein ausgewähltes WLAN-Netz 
 
 ### 🆕 Hinweis auf neue OpenWrt-Versionen
 
-Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Version, neueste Version für genau dieses Gerät und Link zu den Änderungen. Veraltete Router stehen zusätzlich unter **Einstellungen → Reparaturen**. **Es wird nur angezeigt, nie installiert.**
+Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Version, neueste Version für genau dieses Gerät und Link zu den Änderungen. Veraltete Router stehen zusätzlich unter **Einstellungen → Reparaturen**. **Die Entität zeigt nur an und installiert nie.**
 
 - **Verglichen** wird innerhalb der eigenen Versionsreihe, solange sie noch gepflegt wird. Gibt es eine neuere Reihe, steht sie nur im Attribut `newer_series_version`.
 - **„Unbekannt“ statt „aktuell“**, wenn es nicht belegt ist: Snapshot, Eigenbau, Gerät nicht in der offiziellen Liste oder Quelle nicht erreichbar. Den Grund nennt das Attribut `reason`.
@@ -209,6 +209,8 @@ Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Ver
 - **Abschalten** je Router in den Optionen: „Hinweis auf neue OpenWrt-Versionen“ (`release_check_enabled`, standardmäßig an). Ist er überall aus, wird nichts abgefragt.
 
 ➡️ [Regeln, Gründe und Grenzen](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/openwrt-release-check.md)
+
+**Updates per Klick (noch gesperrt):** Das Panel hat die Karte „Router-Updates“ für einen oder alle Router, mit oder ohne Backup vorher. Sie zeigt schon, was möglich wäre; starten lässt sich noch nichts, bis der Ablauf an einem echten Router geprüft ist. ➡️ [So läuft ein Update](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/firmware-update.md)
 
 ### 🔍 Automatische Erkennung (ab 1.56.0)
 
