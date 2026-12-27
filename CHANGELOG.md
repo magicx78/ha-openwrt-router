@@ -4,6 +4,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Audit-Eintrag für die Wartung der ganzen Flotte.** Setzen, Verschieben und Beenden unter
+  „Diagnose → Einstellungen“ stehen jetzt im Audit-Log des Enterprise-Core
+  (`network_intelligence.maintenance_set` / `.maintenance_ended`): wer, wann, Flotte, Dauer
+  bzw. Restzeit. Läuft die Wartung von selbst ab, gibt es keinen eigenen Eintrag; das
+  geplante Ende steht im Eintrag vom Setzen. Die „Zeitreise“ zeigt beide mit deutschem Titel.
+- **Diagnose-Download:** Der Block `intelligence` zeigt auch die Wartung der Flotte
+  (`maintenance_fleet`, `maintenance_fleet_until`), bisher nur die des Routers.
+
 ## [1.59.13] - 2026-12-21
 
 ### Fixed

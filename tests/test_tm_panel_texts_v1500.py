@@ -38,6 +38,7 @@ from custom_components.openwrt_router import (
     heal_guard,
     heal_journal,
     log_parser,
+    net_audit,
     net_engine,
     net_rules,
     rf_events,
@@ -88,6 +89,8 @@ def audit_types() -> set[str]:
         traffic_const.EVENT_INDICATOR,
         security_center.EVENT_INCIDENT_STATUS,
         security_center.EVENT_SETTINGS,
+        net_audit.EVENT_MAINTENANCE_SET,
+        net_audit.EVENT_MAINTENANCE_ENDED,
     }
     types |= set(security_model.AUDIT_MANDATORY_TYPES)
     # Self-Healing audit types were shown as "Code core_audit.…" (2026-12-06).
