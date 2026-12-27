@@ -9,6 +9,9 @@
   Abschluss C2-H in Arbeit · Welle 1 in Release 1.59.0, C2-F in 1.59.1, C2-D1/D2/E und Riegel
   (#131, #133, #134, #135) in 1.59.2 mit Riegel AUS, C2-G (#138) gemergt, noch in keinem
   Release. **Der Riegel bleibt zu.**
+- **Nachtrag 2026-12-27:** Abnahme über das Panel an ap5 am 2026-12-22 im Kern bestanden, drei
+  Gegenproben nicht belegt, Build zurückgebaut. Der Riegel bleibt zu, die Entscheidung des
+  Nutzers steht aus. Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`.
 - **Freigabe:** Der Master hat dem Nutzer die Frage „Gibst du den C2-Plan mit den fünf
   Empfehlungen frei?“ vorgelegt. Antwort des Nutzers wörtlich am 2026-12-06: „Ja, so freigeben“.
   Damit sind E1–E5 nach der jeweiligen Empfehlung entschieden (Abschnitt „Entscheidungen E1–E5“).
@@ -307,8 +310,9 @@
     - Eine Einspeisung von Vorfällen gibt es im Produktivcode nicht, nur in Tests über
       `HealEngine.execution_source`.
     - **Weg A (empfohlen, ohne Neubau):** ein kontrollierter, kurzer Ausfall.
-      - Mit Freigabe des Nutzers auf dem Ziel-AP `/etc/init.d/dnsmasq stop` ausführen.
-        `enabled` bleibt dabei an.
+      - Mit Freigabe des Nutzers auf dem Ziel-AP den dnsmasq-Prozess mehrmals mit `kill -9`
+        beenden, bis procd aufgibt (C2-I, Punkt 5). Berichtigt am 2026-12-27: Hier stand
+        `/etc/init.d/dnsmasq stop`, das erzeugt keinen Vorschlag.
       - Folge: Die Clients dieses AP bekommen bis zum Neustart kein neues DHCP-Lease und
         kein DNS vom AP. Bestehende Leases laufen weiter.
       - Warten, bis der Poll „läuft nicht“ meldet und Network Intelligence den Vorfall
@@ -333,8 +337,10 @@
     5. Gegenproben:
        - Long-Lived-Token → 403.
        - Nicht-Admin → keine Bedienelemente und 403.
-       - Zweite Vorabprüfung innerhalb von 30 s → 429.
-       - Router in Wartung → gesperrt.
+       - Zweite Vorabprüfung innerhalb von 30 s → 409 `not_in_planning` (berichtigt nach der
+         Abnahme vom 2026-12-22; 429 nur, solange der Zustand noch passt).
+       - Router in Wartung → gesperrt (`preflight_blocking` nur im Modus „Freigabe“,
+         `blocked_by` an einem offenen Datensatz in jedem Modus).
     6. Danach den Router zurück auf Observe stellen und den Abnahme-Build gegen den
        ausgelieferten Stand mit geschlossenem Riegel tauschen.
     7. Erst danach entscheidet der Nutzer über das Öffnen. Das Gateway wird getrennt
@@ -944,6 +950,7 @@ APPROVED. So hat der Admin für den Dialog bis zu 15 min.
 
 - Wartung von Network Intelligence bzw. ein eigenes `service`-Fenster für `dnsmasq` hat diese
   Wirkung:
+  - **Überholt seit C2-D2:** Sie sperrt auch auf dem Freigabeweg. Stand davor:
   - Die Vorabprüfung `maintenance_window_ok` ist auf dem Freigabeweg nicht kritisch
     (`heal_preflight.py:1039-1060`, **verifiziert**).
   - **Vorschlag:** Der Freigabe-Dialog zeigt die Wartung deutlich an.
