@@ -53,7 +53,7 @@ Stand: 2026-12-27 · Version: v1.59.14
 - [ ] **Ortsfestes Gerät mit −88 dBm am Gateway:** Kein Router empfängt es gut; Standort oder
   näherer AP nötig (`docs/plans/2026-12-21-schwache-wlan-signale.md`).
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
-  `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 noch 37 Zweige auf
+  `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 noch rund 40 Zweige auf
   GitHub, dazu Testordner und Sicherungen der Abnahmen auf dem HA-Host).
 
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
