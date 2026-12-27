@@ -4032,7 +4032,7 @@ Felder bis an ihre Grenzen füllen (gemessen ist nur der Datensatz der Tests).
 
 Stand: Paket C2-H (Plan `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`, Status-Kopf).
 Alles in diesem Abschnitt ist im Code gebaut und mit Tests geprüft. An einem Router ist es
-**nicht** geprüft, außer dem einen Aufruf aus der Hardware-Abnahme (18.6). Ausgeliefert wird es
+nur geprüft, was in 18.6 als belegt steht. Ausgeliefert wird es
 mit geschlossenem Riegel (18.4).
 
 ### 18.1 Was ausgeführt werden kann
@@ -4176,7 +4176,7 @@ gleich, wie das Panel eingestellt ist.
 |---|---|
 | 409 `refused` mit `details.reason` | z. B. `breaker_not_open`, `no_hold`, `no_fleet_hold`, `state_not_allowed`, `action_busy`, `loop_view_unknown`, bei der Vorabprüfung `service_disabled_on_purpose` / `service_enabled_unknown` (`no_active_dhcp_pool` / `dhcp_pool_unknown` nur bis C2-H) |
 | 404 | Datensatz oder Router unbekannt |
-| 429 `rate_limited`, `details.reason = preflight_rate_limited` | seit C2-H: höchstens eine Vorabprüfung je Router in 30 s (Guard-Aktion `self_healing.preflight`). Vor den Admin-Prüfungen nur gelesen; gebucht wird erst, wenn ein Kandidat da ist |
+| 429 `rate_limited`, `details.reason = preflight_rate_limited` | seit C2-H: höchstens eine Vorabprüfung je Router in 30 s (Guard-Aktion `self_healing.preflight`). Vor den Admin-Prüfungen nur gelesen; gebucht wird erst, wenn ein Kandidat da ist. Der Zustand des Datensatzes wird vorher geprüft: Eine zweite Anfrage für einen Datensatz, der schon wartet, bekommt 409 mit `not_in_planning` |
 
 **Rechte in der Engine:**
 
@@ -4294,6 +4294,15 @@ Seit C2-I ist beides an Poll-Daten aus dem Router-Modell geprüft
   Grenze: Im SSH-Fallback (300 s) deckt der Clear-Hold nur einen Poll ab. Das wird bei der
   Abnahme beobachtet.
 
+**Nachtrag: Abnahme über das Panel am 2026-12-22 (ap5, Build 1.59.13 mit offenem Riegel).**
+
+- **Belegt:** Vorabprüfung, Freigabe und Ausführung über das Panel, ein Aufruf, Nachprüfung mit
+  `verified_repaired_by_action`, Zustandswechsel im Logbuch.
+- **Weiter nicht belegt:** Long-Lived-Token und Nicht-Admin an der echten Anlage (nicht
+  durchgeführt), die Sperre `in_maintenance` im Modus „Freigabe“, ein Neustart am Gateway.
+- Der Build ist seit dem 2026-12-27 zurückgebaut, der Riegel ist zu. Einzelheiten:
+  `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
+
 ### 18.7 Audit
 
 Alle Einträge haben das Modul `self_healing` mit dem Präfix `self_healing.`. Seit C2-H steht
@@ -4331,8 +4340,8 @@ es in `core_models.MODULE_EVENT_PREFIXES` (K1-4). Drücke laufen unter `self_hea
   Installation hat diesen Zustand.
 - **Die zeitlich begrenzte Flottenpause** hat keinen Admin-Schritt. Sie endet von selbst über
   die Sicherheitsuhr.
-- **Gateway, Reaktion der Integration und Panel-Durchlauf** sind nicht an echter Hardware
-  geprüft (18.6).
+- **Ein Neustart am Gateway** ist nicht an echter Hardware geprüft (18.6). Reaktion der
+  Integration und Panel-Durchlauf sind seit dem 2026-12-22 an einem AP belegt.
 
 ### 18.9 Fakten im Betrieb (C2-I)
 

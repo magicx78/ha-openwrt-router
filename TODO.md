@@ -46,6 +46,18 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.
 
+### Offen aus der Self-Healing-Abnahme vom 2026-12-22 (ap5)
+
+Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
+
+- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei nicht
+  belegten Gegenproben (Long-Lived-Token, Nicht-Admin, Wartungssperre im Modus „Freigabe“) mit
+  einem neuen Abnahme-Build nachgeholt werden.
+- [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Ursache
+  klären.
+- [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
+  unbekannten Fakt `service_dependant_routers`. Klären, ob der Grund sichtbar sein soll.
+
 ### Offen aus 1.59.9 (Self-Healing „Freigeben …“ für wartende Neustarts)
 
 - [ ] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz
