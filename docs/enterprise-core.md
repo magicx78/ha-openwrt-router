@@ -98,8 +98,8 @@ Neustart von Home Assistant.
 | `ssh_pin_reset` | gespeicherten SSH-Host-Key eines Routers vergessen |
 | `installation_key_reset` | verlorenen Installations-Schlüssel neu anlegen |
 
-Heute gibt es diese Anträge nur über die Python-Schnittstelle für Module; eine Oberfläche
-dafür kommt mit dem ersten Modul, das sie braucht.
+Export, ACL-Angebot und SSH-Pin bedient seit 1.45.0 das Panel „Enterprise → Konfiguration“. Die
+übrigen Anträge gibt es nur über die Python-Schnittstelle für Module.
 
 ### Gestufte ACL (nur Angebot)
 
