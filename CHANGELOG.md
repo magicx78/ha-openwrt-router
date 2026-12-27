@@ -42,6 +42,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
   nicht mehr hinter der Karte.
 - **Beim Überfahren einer Karte** in der Topologie treten die unbeteiligten Karten jetzt wirklich zurück.
+- **Zeitreise:** Was sich geändert hat, während sie ausgeschaltet war, steht nicht mehr mit dem Zeitpunkt
+  des Einschaltens da.
 - **RAM-Verlauf** zeigt bei fehlendem Messwert eine Lücke statt 0 %.
 - **WiFi Intelligence:** MAC-Adressen mit Leerzeichen werden in Freitext jetzt auch unkenntlich gemacht.
 

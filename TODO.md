@@ -200,9 +200,9 @@ Stand: 2026-12-27 · Version: v1.63.0
   offen.
 - [x] **Master-Router eingeschaltet** (1.62.0, 2026-12-27, auf Wunsch des Nutzers): fünf Router folgen.
   Beim Einschalten wurde nichts geschaltet.
-- [ ] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten.** Änderungen aus der Zeit ohne
-  Aufzeichnung (Kanal, Uplink) werden mit dem alten gespeicherten Stand verglichen und auf den
-  Zeitpunkt des Einschaltens datiert (`tm_engine`).
+- [x] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten** behoben: Änderungen aus der Zeit ohne
+  Aufzeichnung bekommen keinen Eintrag mehr. Schon gespeicherte falsche Einträge bleiben, bis sie nach
+  14 Tagen herausfallen.
 - [ ] **Topologie-Karte:** „Meiste Daten (WLAN)“ schneidet lange Namen so ab, dass mehrere Geräte gleich
   aussehen.
 - [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall

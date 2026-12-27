@@ -367,6 +367,9 @@ class TimeMachine:
             saved_at = gap_from
         gap = max(0.0, now - saved_at)
         if stop == STOP_DISABLED:
+            # What changed while nobody recorded has no known time: the first
+            # polls set a new base instead of dating old changes to now.
+            self.store.state.clear()
             index.add(
                 ts=now,
                 kind="tm_started",
