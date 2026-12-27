@@ -103,10 +103,18 @@ def ap_data(clients: list[dict] | None = None) -> OpenWrtCoordinatorData:
         if clients is not None
         else [
             ap_client(
-                AP_MACS[0], hostname="tablet", ip="10.0.0.21", signal=-70, radio="phy1-ap0"
+                AP_MACS[0],
+                hostname="tablet",
+                ip="10.0.0.21",
+                signal=-70,
+                radio="phy1-ap0",
             ),
             ap_client(
-                AP_MACS[1], hostname="printer", ip="10.0.0.22", signal=-45, radio="phy0-ap0"
+                AP_MACS[1],
+                hostname="printer",
+                ip="10.0.0.22",
+                signal=-45,
+                radio="phy0-ap0",
             ),
             ap_client(
                 AP_MACS[2], hostname="", ip="10.0.0.23", signal=-60, radio="phy1-ap0"
@@ -155,6 +163,8 @@ class FakeAudit:
     def __init__(self, key: bytes | None = KEY) -> None:
         self.key = key
         self.allowed = True
+        self.actions_allowed = True
+        self.actions: list[tuple[str, str | None, dict]] = []
         self.records: list[tuple[str, str | None, int, str | None]] = []
         self.refusals: list[tuple[str, str | None, str]] = []
         self.failures: list[tuple[str, str | None, str]] = []
@@ -167,6 +177,12 @@ class FakeAudit:
 
     def allow(self, user_id: str | None) -> bool:
         return self.allowed
+
+    def allow_action(self, user_id: str | None) -> bool:
+        return self.actions_allowed
+
+    def acted(self, tool: str, user_id: str | None, trace: dict) -> None:
+        self.actions.append((tool, user_id, dict(trace)))
 
     def record(
         self, tool: str, user_id: str | None, *, size: int, error: str | None = None

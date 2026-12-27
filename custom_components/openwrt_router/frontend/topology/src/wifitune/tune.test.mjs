@@ -92,7 +92,7 @@ test('measured overlaps and advice: same counts in both views, every kind has a 
   const expert = render('TuneView', M.MOCK_TUNE_AUTO);
   assert.match(simple, /4 von 9 Überschneidungen sind harmlos, weil sich die Stationen kaum hören\. 3 noch nicht gemessen\./);
   assert.match(expert, /4 von 9 Überschneidungen sind harmlos/);
-  assert.match(simple, /5 Hinweise für eine Fachperson/);
+  assert.match(simple, /6 Hinweise für eine Fachperson/);
   assert.match(expert, /AP Flur phy0 \+ AP Keller phy0 · 2,4 GHz hören sich stark \(-58 dBm\)/);
   assert.match(expert, /5 GHz: mit 80 MHz blieben 1 statt 3 Überschneidungen/);
   assert.match(expert, /Kanal 36 \/ 160 MHz → Kanal 52 \/ 80 MHz/);
@@ -103,7 +103,7 @@ test('measured overlaps and advice: same counts in both views, every kind has a 
   assert.match(render('TuneView', M.MOCK_TUNE_TUNED), /Kein Hinweis: Schmalere Kanäle/);
   const root = join(here, '../../../..');
   const kinds = [...readFileSync(join(root, 'wifi_balance.py'), 'utf8').matchAll(/^KIND_\w+: Final = "(\w+)"/gm)].map(m => m[1]);
-  assert.equal(kinds.length, 5);
+  assert.equal(kinds.length, 7);
   for (const kind of kinds) assert.notEqual(M.adviceText({ area: 'width', kind })[0], 'Weiterer Hinweis', kind);
 });
 

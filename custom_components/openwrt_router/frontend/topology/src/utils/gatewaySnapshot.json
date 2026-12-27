@@ -1,0 +1,375 @@
+{
+ "clients": [
+  {
+   "ap_mac": "aa:bb:cc:dd:ee:ff",
+   "bitrate": null,
+   "connected": true,
+   "id": "client:02:00:00:00:0a:0a",
+   "inference_reason": null,
+   "inferred": false,
+   "last_seen": "2026-12-27T10:00:00+00:00",
+   "mac": "02:00:00:00:0a:0a",
+   "rx_bytes": null,
+   "signal": -55,
+   "source": "ha-openwrt.coordinator",
+   "tx_bytes": null
+  }
+ ],
+ "edges": [
+  {
+   "from": "aa:bb:cc:dd:ee:ff",
+   "id": "aa:bb:cc:dd:ee:ff--iface:aa:bb:cc:dd:ee:ff:phy0-ap0",
+   "inferred": false,
+   "relationship": "has_interface",
+   "source": "ha-openwrt.coordinator",
+   "to": "iface:aa:bb:cc:dd:ee:ff:phy0-ap0"
+  },
+  {
+   "from": "aa:bb:cc:dd:ee:ff",
+   "id": "aa:bb:cc:dd:ee:ff--iface:aa:bb:cc:dd:ee:ff:phy1-ap0",
+   "inferred": false,
+   "relationship": "has_interface",
+   "source": "ha-openwrt.coordinator",
+   "to": "iface:aa:bb:cc:dd:ee:ff:phy1-ap0"
+  },
+  {
+   "from": "aa:bb:cc:dd:ee:ff",
+   "id": "aa:bb:cc:dd:ee:ff--iface:aa:bb:cc:dd:ee:ff:phy1-ap1",
+   "inferred": false,
+   "relationship": "has_interface",
+   "source": "ha-openwrt.coordinator",
+   "to": "iface:aa:bb:cc:dd:ee:ff:phy1-ap1"
+  },
+  {
+   "from": "aa:bb:cc:dd:ee:ff",
+   "id": "aa:bb:cc:dd:ee:ff--iface:aa:bb:cc:dd:ee:ff:phy1-sta0",
+   "inferred": false,
+   "relationship": "has_interface",
+   "source": "ha-openwrt.coordinator",
+   "to": "iface:aa:bb:cc:dd:ee:ff:phy1-sta0"
+  },
+  {
+   "from": "iface:aa:bb:cc:dd:ee:ff:phy1-ap0",
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy1-ap0--client:02:00:00:00:0a:0a",
+   "inference_reason": null,
+   "inferred": false,
+   "relationship": "has_client",
+   "source": "ha-openwrt.coordinator",
+   "to": "client:02:00:00:00:0a:0a"
+  }
+ ],
+ "generated_at": "2026-12-27T10:00:00+00:00",
+ "interfaces": [
+  {
+   "ap_mac": "aa:bb:cc:dd:ee:ff",
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy0-ap0",
+   "inference_reason": null,
+   "inferred": false,
+   "interface_type": "wifi",
+   "name": "phy0-ap0",
+   "rx_bytes": null,
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "tx_bytes": null,
+   "valid": true,
+   "warning": null
+  },
+  {
+   "ap_mac": "aa:bb:cc:dd:ee:ff",
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy1-ap0",
+   "inference_reason": null,
+   "inferred": false,
+   "interface_type": "wifi",
+   "name": "phy1-ap0",
+   "rx_bytes": null,
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "tx_bytes": null,
+   "valid": true,
+   "warning": null
+  },
+  {
+   "ap_mac": "aa:bb:cc:dd:ee:ff",
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy1-ap1",
+   "inference_reason": null,
+   "inferred": false,
+   "interface_type": "wifi",
+   "name": "phy1-ap1",
+   "rx_bytes": null,
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "tx_bytes": null,
+   "valid": true,
+   "warning": null
+  },
+  {
+   "ap_mac": "aa:bb:cc:dd:ee:ff",
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy1-sta0",
+   "inference_reason": "interface_type_unknown",
+   "inferred": true,
+   "interface_type": "unknown",
+   "name": "phy1-sta0",
+   "rx_bytes": null,
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "tx_bytes": null,
+   "valid": true,
+   "warning": null
+  }
+ ],
+ "meta": {
+  "client_count": 1,
+  "edge_count": 5,
+  "inference_used": true,
+  "interface_count": 4,
+  "mesh": true,
+  "node_count": 6,
+  "router_count": 1,
+  "schema_version": "1.0",
+  "source": "ha-openwrt.mesh_aggregator"
+ },
+ "nodes": [
+  {
+   "attributes": {
+    "board_name": "glinet,gl-mt3000",
+    "cpu_history": [
+     {
+      "cpu": 50.0,
+      "load5": 100.0,
+      "mem": 46.9,
+      "ts": 1798365600
+     },
+     {
+      "cpu": 50.0,
+      "load5": 100.0,
+      "mem": 46.9,
+      "ts": 1798365600
+     }
+    ],
+    "cpu_load": 50.0,
+    "ddns_status": [],
+    "events": [],
+    "firmware": "24.10.0",
+    "host_ip": "192.0.2.1",
+    "mac": "aa:bb:cc:dd:ee:ff",
+    "mem_usage": 46.9,
+    "model": "GL.iNet GL-MT3000",
+    "node_status": "online",
+    "ping_ms": null,
+    "port_stats": [
+     {
+      "connected_device": "aa:bb:cc:dd:ee:01",
+      "connected_devices": [
+       {
+        "confidence": "medium",
+        "ip": null,
+        "mac": "aa:bb:cc:dd:ee:01",
+        "name": null,
+        "source": "fdb",
+        "vendor": null,
+        "web_url": null
+       }
+      ],
+      "device_count": 1,
+      "duplex": "full",
+      "has_downstream_switch": false,
+      "jack": true,
+      "link_up": true,
+      "logical_name": "lan1",
+      "mapping_confidence": "medium",
+      "name": "lan1",
+      "port_label": "LAN1",
+      "primary_device": {
+       "confidence": "medium",
+       "ip": null,
+       "mac": "aa:bb:cc:dd:ee:01",
+       "name": null,
+       "source": "fdb",
+       "vendor": null,
+       "web_url": null
+      },
+      "role": "lan",
+      "rx_bytes": 10,
+      "rx_rate": 1000.0,
+      "speed_mbps": 1000,
+      "tx_bytes": 20,
+      "tx_rate": 500.0,
+      "up": true,
+      "vlan_ids": [],
+      "web_url": null
+     },
+     {
+      "connected_device": null,
+      "connected_devices": [],
+      "device_count": 0,
+      "duplex": "full",
+      "has_downstream_switch": false,
+      "jack": true,
+      "link_up": true,
+      "logical_name": "wan",
+      "mapping_confidence": "none",
+      "name": "wan",
+      "port_label": "WAN",
+      "primary_device": null,
+      "role": "wan",
+      "rx_bytes": 1251000,
+      "rx_rate": 1000.0,
+      "speed_mbps": 1000,
+      "tx_bytes": 125500,
+      "tx_rate": 500.0,
+      "up": true,
+      "vlan_ids": [],
+      "web_url": null
+     }
+    ],
+    "topology_snapshots": [],
+    "unassigned_devices": [
+     {
+      "confidence": "low",
+      "ip": "192.168.1.101",
+      "mac": "b8:27:eb:aa:bb:01",
+      "name": "raspberrypi",
+      "reason": "unknown_port",
+      "source": "dhcp+arp",
+      "vendor": "Raspberry Pi",
+      "web_url": "http://192.168.1.101"
+     }
+    ],
+    "uptime": 86400,
+    "vlans": [],
+    "vlans_stale": false,
+    "wan_connected": true,
+    "wan_proto": "static",
+    "wan_traffic": {}
+   },
+   "id": "aa:bb:cc:dd:ee:ff",
+   "inferred": false,
+   "ip": "192.0.2.10",
+   "label": "OpenWrt-Dev",
+   "project": null,
+   "role": "gateway",
+   "source": "ha-openwrt.coordinator",
+   "status": "provisioned",
+   "type": "router"
+  },
+  {
+   "attributes": {
+    "ap_mac": "aa:bb:cc:dd:ee:ff",
+    "band": "2.4g",
+    "bitrate": 286800,
+    "channel": 6,
+    "interface_type": "wifi",
+    "rx_bytes": null,
+    "signal": -50,
+    "ssid": "Home",
+    "tx_bytes": null,
+    "warning": null
+   },
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy0-ap0",
+   "inference_reason": null,
+   "inferred": false,
+   "label": "Home (2.4g)",
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "type": "interface",
+   "valid": true
+  },
+  {
+   "attributes": {
+    "ap_mac": "aa:bb:cc:dd:ee:ff",
+    "band": "5g",
+    "bitrate": 1201000,
+    "channel": 36,
+    "interface_type": "wifi",
+    "rx_bytes": null,
+    "signal": -55,
+    "ssid": "Home",
+    "tx_bytes": null,
+    "warning": null
+   },
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy1-ap0",
+   "inference_reason": null,
+   "inferred": false,
+   "label": "Home (5g)",
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "type": "interface",
+   "valid": true
+  },
+  {
+   "attributes": {
+    "ap_mac": "aa:bb:cc:dd:ee:ff",
+    "band": "5g",
+    "bitrate": 1201000,
+    "channel": 36,
+    "interface_type": "wifi",
+    "rx_bytes": null,
+    "signal": -55,
+    "ssid": "IoT",
+    "tx_bytes": null,
+    "warning": null
+   },
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy1-ap1",
+   "inference_reason": null,
+   "inferred": false,
+   "label": "IoT (5g)",
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "type": "interface",
+   "valid": true
+  },
+  {
+   "attributes": {
+    "ap_mac": "aa:bb:cc:dd:ee:ff",
+    "band": "5g",
+    "bitrate": 866700,
+    "channel": 36,
+    "interface_type": "unknown",
+    "rx_bytes": null,
+    "signal": -60,
+    "ssid": "up",
+    "tx_bytes": null,
+    "warning": null
+   },
+   "id": "iface:aa:bb:cc:dd:ee:ff:phy1-sta0",
+   "inference_reason": "interface_type_unknown",
+   "inferred": true,
+   "label": "up (5g)",
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "type": "interface",
+   "valid": true
+  },
+  {
+   "attributes": {
+    "ap_mac": "aa:bb:cc:dd:ee:ff",
+    "band": "5g",
+    "confidence": "high",
+    "connected_since": 3600,
+    "connection_type": "wireless",
+    "dhcp_expires": null,
+    "hostname": "",
+    "ip": "",
+    "is_wifi_client": true,
+    "last_seen": "2026-12-27T10:00:00+00:00",
+    "mac": "02:00:00:00:0a:0a",
+    "radio": "phy1-ap0",
+    "random_mac": true,
+    "rx_bytes": null,
+    "signal": -55,
+    "source": "hostapd",
+    "ssid": "Home",
+    "tx_bytes": null,
+    "vendor": null,
+    "web_url": null
+   },
+   "id": "client:02:00:00:00:0a:0a",
+   "inference_reason": null,
+   "inferred": false,
+   "label": "02:00:00:00:0a:0a",
+   "source": "ha-openwrt.coordinator",
+   "status": "active",
+   "type": "client"
+  }
+ ]
+}

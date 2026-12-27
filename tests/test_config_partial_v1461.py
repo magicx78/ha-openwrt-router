@@ -568,6 +568,27 @@ async def test_unprobed_ssh_path_that_cannot_deliver_keeps_the_snapshot() -> Non
     assert not [w for w in meta.warnings if w.startswith("archive_not_attempted")]
 
 
+async def test_ssh_outcome_is_shown_but_the_run_keeps_asking() -> None:
+    """Closed SSH port: named from the next probe on, back without a restart."""
+    api = _no_cgi_io(ssh=OpenWrtConnectionError("port closed"))
+    provider = ConfigManagerProvider()
+
+    async def shown() -> tuple[Any, Any]:
+        caps = await provider.async_probe(make_conn(api), make_ctx())
+        status = caps[Capability.CONFIG_SSH_ROOT]
+        return status.state, status.reason
+
+    assert (await shown())[1] == CapabilityReason.NOT_PROBED
+    await collect(api, provider=provider)
+    assert await shown() == (CapabilityState.UNKNOWN, "provider:ssh_unreachable")
+    chosen = provider.default_backup_type(router_record())
+    assert chosen is BackupType.FULL_ARCHIVE
+    api.ssh = _no_cgi_io().ssh  # port open again
+    version = await collect(api, provider=provider, backup_type=chosen)
+    assert version.meta.fetch_method == "ssh"
+    assert await shown() == (CapabilityState.AVAILABLE, CapabilityReason.OK)
+
+
 async def test_unprobed_ssh_path_with_a_real_failure_is_partial() -> None:
     api = _no_cgi_io(ssh=OpenWrtConfigFetchIncompleteError("cut off"))
     _chosen, version = await _first_run(api)

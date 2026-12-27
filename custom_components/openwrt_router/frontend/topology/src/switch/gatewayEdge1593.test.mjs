@@ -93,6 +93,16 @@ test('derived gateway line: the head names LAN3 and port 2, "abgeleitet", not "v
   assert.equal(M.isDerivedUplink(sw.uplink), true);
 });
 
+test('entered link without a gateway port: the added port says "abgeleitet"', () => {
+  const snap = snapshot();
+  const edge = snap.edges.find((e) => e.to === SID);
+  Object.assign(edge, { inferred: false });
+  Object.assign(edge.attributes, {
+    detection_method: 'manual', provenance: 'configured', gateway_port_provenance: 'inferred',
+  });
+  assert.match(uplinkSummary(switchOf(M.adaptSnapshot(snap))), /^hinter LAN3 \(abgeleitet\) · eingetragen/);
+});
+
 test('wiring lists gateway LAN3 -> switch port 2 as "abgeleitet"', () => {
   const data = M.adaptSnapshot(snapshot());
   const html = renderToStaticMarkup(React.createElement(M.WiringView, { data, onSelectAP: () => {} }));
@@ -134,5 +144,9 @@ test('a switch behind a router or another switch says so', () => {
   assert.equal(
     hintText({ reason: 'gateway_not_direct', via: 'switch', gateway_port: 'lan3' }),
     'Der Switch hängt hinter einem anderen Switch (Gateway-Port LAN3): keine direkte Linie zum Gateway',
+  );
+  assert.equal(
+    hintText({ reason: 'gateway_not_direct', via: 'switch', gateway_port: 'lan3', order_unknown: true }),
+    'An Gateway-Port LAN3 stehen zwei Switches, Reihenfolge unklar: keine direkte Linie zum Gateway',
   );
 });

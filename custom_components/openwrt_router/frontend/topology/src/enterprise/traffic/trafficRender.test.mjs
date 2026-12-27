@@ -198,6 +198,16 @@ test('a view never throws on junk answers', () => {
   }
 });
 
+test('a client card offers its history only when a point is recorded', () => {
+  const data = S.clients();
+  const shown = list => html(h(M.ClientCards, { list: M.parseClients(list), api: neverApi, rev: 0 }));
+  assert.match(shown(data), /aria-expanded="false">Verlauf zeigen</);
+  for (const none of [null, undefined, 'bogus']) {
+    data.clients[0].history_point_id = none;
+    assert.doesNotMatch(shown(data), /Verlauf zeigen/);
+  }
+});
+
 test('narrow layout: the stylesheet keeps 360 px without sideways scrolling', () => {
   const css = readFileSync(join(here, 'traffic.css'), 'utf8');
   assert.match(css, /@media \(max-width: 600px\)/);

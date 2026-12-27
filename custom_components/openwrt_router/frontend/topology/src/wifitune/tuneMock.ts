@@ -35,6 +35,7 @@ export const MOCK_TUNE_AUTO: TuneData = {
     { area: 'power', kind: 'power_spread', band: '2.4g', min_dbm: 14, max_dbm: 23, radios: ['Router Test phy0: 23 dBm', 'AP Keller phy0: 20 dBm', 'AP Dach phy0: 14 dBm'] },
     { area: 'power', kind: 'power_cochannel', band: '2.4g', signal_dbm: -58, radios: ['AP Flur phy0: 20 dBm', 'AP Keller phy0: 20 dBm'] },
     { area: 'roaming', kind: 'usteer_partial', with: ['AP Keller'], without: ['AP Büro', 'AP Dach', 'AP Flur', 'AP Laden', 'Router Test'] },
+    { area: 'roaming', kind: 'roaming_mixed', setting: 'r', networks: 1, with: ['AP Flur', 'AP Keller'], without: ['AP Büro', 'AP Dach'] },
   ],
   state: 'improvable_auto', routers: 7, radios: 13, conflicts: 9, after_auto: 6, after_all: 4,
   counts: { auto: 3, admin: 2, never: 1 },

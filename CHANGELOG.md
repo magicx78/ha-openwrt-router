@@ -4,13 +4,67 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.67.0] - 2026-12-27
+
 ### Added
 
+- **OpenWrt-Updates per Klick:** Fehlt auf einem freigegebenen Router das OpenWrt-Programm „owut“ (bei Geräten mit
+  wenig Flash-Speicher ab Werk so), installiert es ein eigener Knopf und prüft danach neu.
 - **Panel und Dashboard-Karten auf Englisch** ([docs/panel-language.md](docs/panel-language.md)): Beide folgen der
   Sprache des Home-Assistant-Profils, mit Datum, Uhrzeit und Zahlen. Auf Deutsch bleibt alles wie bisher, jede
   andere Sprache sieht Englisch. Das Panel wechselt sofort, die Karten nach dem Neuladen der Seite. Ein Test
   verhindert, dass neue deutsche Texte ohne englische Fassung dazukommen.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-english3`, `_CARDS_VERSION` `20261227-cards14`.
+- **KI-Zugang mit Aktionen, ab Werk aus** ([docs/llm-connector.md](docs/llm-connector.md#aktionen)): Neue Option
+  „KI-Assistenten dürfen auch Aktionen ausführen“. Über die eigene Adresse `/api/mcp/openwrt_router_control` kann ein
+  KI-Programm dann Router neu abfragen, die Netzwerkdiagnose starten, Sicherungen anlegen, nach Paket-Updates fragen,
+  Geräte wecken und benennen, WLAN-Netze schalten, Dienste, WLAN und Router neu starten. Was Verbindungen trennt,
+  nennt erst die Folge und braucht eine Bestätigung. `/api/mcp/openwrt_router` bleibt nur lesend.
+- **Karte „OpenWrt Netzwerk-Panel“** (`custom:openwrt-panel-card`): das ganze Panel in einem Dashboard, mit
+  festem Reiter und fester Höhe. Damit können KI-Werkzeuge, die nur Dashboards fotografieren, das Panel sehen.
+- **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
+  kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
+- **Backups, Passphrase ändern:** Die Passphrase der Archiv-Verschlüsselung lässt sich in einem Durchgang ändern. Bis zum
+  letzten Schritt gilt die alte weiter, danach stellt das Panel die älteren Archive von selbst um.
+- **Backups:** „Ältere Archive verschlüsseln“ erfasst jetzt auch Archive entfernter Router und Dateien ohne Eintrag
+  (`removed/`, `orphaned/`). Vorher blieben sie im Klartext.
+- **Backups, „Zugang“:** Beim Archiv über SSH steht jetzt der Ausgang des letzten Laufs, zum Beispiel „SSH-Port nicht
+  erreichbar“, statt dauerhaft „noch nicht geprüft“. Weitere Gründe stehen auf Deutsch statt als Kürzel.
+- **Portfreigaben:** Per UPnP geöffnete IPv6-Zugänge erscheinen in der Liste, wenn der Router sie in einer eigenen Datei
+  führt (Option `upnp_lease_file6`).
+- **WLAN-Abstimmung:** Neuer Hinweis, wenn derselbe WLAN-Name auf zwei Routern verschiedene Einstellungen für den
+  Wechsel hat (802.11r, k, v oder Mobility Domain). Kein zusätzlicher Router-Aufruf.
+- **WLAN-Abstimmung:** Ein Router im Wartungsmodus gilt als „zurückgestellt“ und bekommt keine sicheren Schritte.
+- **WLAN-Suche:** Eigene WLANs zählen auch dann nicht als fremd, wenn ein Router seine Adressen nicht meldet.
+- **Netzwerkdiagnose, „Einzelheiten“:** Jeder Messpunkt zeigt auf Wunsch, was gemessen wurde, was nicht, und ob in
+  derselben Zeit Einstellungen geändert wurden oder ein Sicherheitsvorfall auftrat.
+- **Netzwerkdiagnose, Ziele:** Messziele, eigene Netze, lokale Domains, DNS-Name und HTTP-Pfad lassen sich jetzt im
+  Panel einstellen (nur Administratoren). Die Adresse eines gespeicherten Ziels wird nicht wieder angezeigt.
+- **Netzwerkdiagnose, „Verlauf“:** Neuer Hinweis, wenn Latenz, Jitter oder Verlust höher sind als für diese Verbindung
+  üblich, auch für die Tests vom Router aus.
+- **Backups, Export:** Neue Option „ein zweiter Admin muss zustimmen“ (ab Werk aus, gilt für alle Router): Wer eine
+  Sicherung herunterladen will, kann das dann nicht mehr selbst freigeben.
+- **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
+- **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen
+  Geräte, sofern beide fest auf verschiedenen Kanälen stehen. Vorher blieb die Liste leer.
+
+### Changed
+
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle167-1`, `_CARDS_VERSION` `20261227-cards167-1`.
+
+### Security
+
+- **SSH-Fallback:** Hat ein Administrator den SSH-Host-Key eines Routers bestätigt, akzeptiert auch die normale
+  Abfrage nur noch diesen Key. Nach einer Neuinstallation des Routers den Key im Configuration Manager unter
+  „Zugang“ zurücksetzen und neu bestätigen. Ohne bestätigten Key ändert sich nichts.
+
+### Fixed
+
+- **Topologie:** Zwei Router, die nur per Mesh verbunden sind und sich gegenseitig sehen, hängen wieder beide am Baum.
+  Vorher hatte einer von ihnen keinen Weg zum Gateway.
+- **Selbstheilung (weiter nur beobachtend):** Ein per SSH abgeschaltetes dnsmasq galt bis zu sechs Stunden als
+  „eingeschaltet, läuft aber nicht“. Steht der Dienst, liest die Integration jetzt sofort neu nach.
+- **KI-Zugang:** Nach einem Neustart von Home Assistant fehlte er bei einer Anlage mit nur einem Router, bis die
+  Option neu gespeichert wurde.
 
 ## [1.66.0] - 2026-12-27
 

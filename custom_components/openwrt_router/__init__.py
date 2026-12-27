@@ -451,9 +451,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
 
     # --- Enterprise core (part 1): router id BEFORE any router contact, so an
     # entry stuck in setup_retry still has its stable id. Never fails setup.
+    core_record = None
     try:
         if _enterprise_core is not None:
-            await _enterprise_core.async_setup_entry_core(hass, entry)
+            core_record = await _enterprise_core.async_setup_entry_core(hass, entry)
     except Exception:
         _LOGGER.warning(
             "Enterprise core: router id assignment failed for '%s' — the "
@@ -475,6 +476,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         protocol=protocol,
         ssl_context=ssl_context_for_protocol(protocol),
     )
+    # The poll's SSH fallback accepts only a confirmed host key, if there is one.
+    if _enterprise_core is not None and core_record is not None:
+        core = _enterprise_core.async_get_core(hass)
+        if core is not None:
+            core.pins.bind_shared(api, core_record.router_id)
 
     # Authenticate before creating the coordinator
     try:

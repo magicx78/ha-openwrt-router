@@ -10,6 +10,9 @@ Rules (nobody may lose a backup through encryption):
 * Off by default. Switching on takes two steps: :meth:`async_prepare` shows a
   recovery code, :meth:`async_confirm` wants passphrase AND code typed again
   and proves that both open the key. Until then nothing is encrypted.
+* Changing the passphrase is the same two steps while the old key is open. It
+  makes a new key, because every file carries its wrapped key: a copy of an
+  old file still opens with the old passphrase.
 * Existing archives stay as they are; converting them is a separate step.
 * Every sealed file carries the wrapped key. If this store is lost, the keys
   come back from the files (:meth:`async_adopt`).
@@ -64,6 +67,7 @@ class _Setup:
     block: crypto.KeyBlock
     user_id: str | None
     expires_at: datetime
+    replaces: str | None = None  # active key when the setup began
 
 
 class BackupVault:
@@ -216,11 +220,13 @@ class BackupVault:
     # -- switching on and off ----------------------------------------------------------
 
     async def async_prepare(self, passphrase: str, *, user_id: str | None) -> str:
-        """First step: new key, returns the recovery code (shown once)."""
+        """First step: new key, returns the recovery code (shown once).
+
+        While the encryption is on this changes the passphrase: whoever does
+        that has proven the current one (ArchiveLockedError otherwise).
+        """
         if self._active is not None:
-            raise EncryptionStateError(
-                "The encryption is already on", reason="already_on"
-            )
+            self.require_open(self._active)
         problem = crypto.passphrase_problem(passphrase)
         if problem is not None:
             raise EncryptionStateError("The passphrase is not usable", reason=problem)
@@ -231,6 +237,7 @@ class BackupVault:
             block=block,
             user_id=user_id,
             expires_at=self._clock() + timedelta(seconds=SETUP_SECONDS),
+            replaces=self._active,
         )
         return code
 
@@ -260,7 +267,7 @@ class BackupVault:
                     "This does not match the first step", reason=reason
                 )
             private = opened
-        if self._active is not None or self._setup is not setup:
+        if self._active != setup.replaces or self._setup is not setup:
             raise EncryptionStateError(
                 "The encryption is already on", reason="already_on"
             )

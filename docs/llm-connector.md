@@ -1,9 +1,12 @@
-# LLM-Konnektor (nur lesend)
+# LLM-Konnektor
 
 Mit dem LLM-Konnektor kann ein Sprachmodell (LLM) Fragen zu deinem Netz beantworten, zum
 Beispiel „Welcher Router hat gerade die meisten Clients?“ oder „Wo hängt das Gerät mit der
 IP 192.0.2.40?“. Das Modell bekommt dafür sieben Werkzeuge. Sie **lesen nur**, was die
 Integration ohnehin schon weiß. Sie fragen nie selbst einen Router ab und ändern nichts.
+
+Wer möchte, dass die KI auch handelt, schaltet zusätzlich die [Aktionen](#aktionen) ein. Sie haben eine eigene
+Adresse und sind ab Werk aus. Damit eine KI das Panel auch **sehen** kann: [Bilder vom Panel](#bilder-vom-panel).
 
 Plan und Entscheidungen: `docs/plans/2026-12-07-llm-connector-v1.md`.
 
@@ -80,7 +83,59 @@ sobald das behoben oder der Konnektor aus ist.
 Dasselbe gilt für **Gesprächsagenten in Home Assistant** (zum Beispiel einen Assistenten mit
 einem Cloud-Sprachmodell): dort Assist und OpenWrt Router nicht zusammen auswählen.
 
-## Die sieben Werkzeuge
+## Aktionen
+
+Zweiter Schalter **„KI-Assistenten dürfen auch Aktionen ausführen“** (`llm_actions_enabled`), ab Werk aus,
+wirkt nur zusammen mit dem ersten. Er gilt für alle Router und sofort. Die KI verbindest du dann mit
+
+```
+https://<deine-home-assistant-adresse>/api/mcp/openwrt_router_control
+```
+
+Dort gibt es alle lesenden Werkzeuge und die folgenden. **`/api/mcp/openwrt_router` bleibt immer nur lesend.**
+
+| Werkzeug | Was es tut | Bestätigung |
+|---|---|---|
+| `router_controls` | Liest, was sich an einem Router schalten lässt: WLAN-Netze (auch ausgeschaltete) und Dienste | – |
+| `refresh_routers` | Fragt einen Router oder alle sofort neu ab | nein |
+| `run_network_test` | Startet die Netzwerkdiagnose von Home Assistant einmal (Modul muss an sein) | nein |
+| `create_backup` | Legt eine Sicherung im Configuration Manager an (Option muss an sein), ohne Inhalt in der Antwort | nein |
+| `check_package_updates` | Fragt nach Paket-Updates, installiert nichts | nein |
+| `wake_device` | Weckt ein Gerät (Wake-on-LAN) | nein |
+| `name_device` | Gibt einem Gerät deinen eigenen Namen und nennt den alten | nein |
+| `set_wifi_network` | Schaltet ein WLAN-Netz eines Routers ein oder aus | beim Ausschalten |
+| `restart_service` | Startet einen Dienst eines Routers neu | ja |
+| `reload_wifi` | Lädt das WLAN eines Routers neu | ja |
+| `reboot_router` | Startet einen Router neu | ja |
+
+- **Bestätigung:** Der erste Aufruf ändert nichts und nennt nur die Folge (`needs_confirmation`), zum Beispiel wie
+  viele Geräte die Verbindung verlieren. Erst mit `confirm="yes"` läuft die Aktion. Das bremst eine voreilige KI,
+  beweist aber nicht, dass du zugestimmt hast. Lass dir Aktionen deshalb im KI-Programm einzeln vorlegen.
+- **Derselbe Weg wie von Hand:** Die Aktionen drücken die Knöpfe und Schalter der Integration als angemeldeter
+  Benutzer. Der Schutz für Mesh und Uplink, Sperren und Mindestabstände gelten also weiter.
+- **Nicht möglich, auch nicht mit Bestätigung:** Sicherungen zurückspielen, löschen oder herunterladen,
+  OpenWrt-Updates, Freigaben der Selbstheilung, Internet-Pause, Suche nach Nachbar-WLANs, Passwörter lesen,
+  Optionen ändern.
+- **Grenze:** höchstens 20 Aktionen in zehn Minuten je Benutzer, Rückfragen zählen mit (`action_limit`).
+- **Audit-Log:** jede ausgeführte oder gescheiterte Aktion einzeln (`llm_connector.action`) mit Benutzer, Werkzeug, Router und Ergebnis.
+
+Zusätzliche Codes: `unknown_device`, `unknown_network`, `unknown_service`, `not_available` (Modul aus oder
+Entität nicht verfügbar), `action_refused` (vom Schutz oder Modul abgelehnt) und `action_failed`, oft mit einem
+kurzen `reason`.
+
+**Mehr Risiko als beim Lesen:** Wer ein Gerät in dein WLAN bringt, kann ihm einen Namen geben, der die KI lenken
+soll (siehe „Restrisiko“). Mit Aktionen könnte eine KI, die darauf hereinfällt, WLAN oder Router stören. Schalte sie nur
+ein, wenn du sie brauchst.
+
+## Bilder vom Panel
+
+Der MCP-Server von Home Assistant überträgt nur Text, der Konnektor kann also selbst keine Bilder schicken.
+Werkzeuge für Dashboard-Bilder können das, zum Beispiel `ha_get_dashboard_screenshot` von ha-mcp zusammen mit einer
+Screenshot-App. Die eigene Seite des Panels öffnen sie nicht. Dafür gibt es die Karte
+[OpenWrt Netzwerk-Panel](dashboard-cards.md#das-ganze-panel-als-karte): Sie zeigt das Panel in einem normalen Dashboard, je
+Ansicht einen Reiter. Ein Bild zeigt Geräte-Namen, IP- und MAC-Adressen im Klartext und geht an den Anbieter der KI.
+
+## Die sieben lesenden Werkzeuge
 
 | Werkzeug | Was es liefert |
 |---|---|
@@ -145,7 +200,7 @@ dein Haus nicht. Mit einem Cloud-Modell gelten dessen Bedingungen für Speicheru
   Werkzeug prüft bei jedem Aufruf noch einmal, dass der Benutzer existiert, aktiv und
   Administrator ist und kein Systembenutzer (etwa der Supervisor). Ohne Benutzer wird
   abgelehnt.
-- **Nur lesen:** Kein Werkzeug ruft einen Router auf, stößt einen Abruf an, startet eine
+- **Nur lesen:** Kein Werkzeug an `/api/mcp/openwrt_router` ruft einen Router auf, stößt einen Abruf an, startet eine
   Diagnose oder schreibt etwas. Die Werkzeuge sind für den Client als „nur lesend, nicht
   zerstörend“ gekennzeichnet.
 - **Begrenzung:** höchstens 30 Aufrufe pro Minute und Benutzer. Darüber gibt es
@@ -188,5 +243,5 @@ schalten oder ändern können.
   `stale: true`.
 - `radio_plan` nennt höchstens 8 Konflikte, `findings_total` zählt alle.
 - `self_healing_status` zeigt keine Eskalation.
-- Noch nicht in einer echten Home-Assistant-Instanz und nicht mit einem echten MCP-Client
-  geprüft. Getestet ist der Konnektor gegen die LLM-Schnittstelle von Home Assistant 2026.12.
+- Geprüft am 2026-12-27 über den echten MCP-Server eines Test-Home-Assistant (2026.12.3) mit einem simulierten
+  Router. An einer echten Anlage und mit Claude Desktop oder Claude Code steht die Prüfung noch aus.

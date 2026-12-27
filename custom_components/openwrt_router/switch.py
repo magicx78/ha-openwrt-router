@@ -60,6 +60,7 @@ from .const import (
     NON_AP_RADIO_MODES,
     OPTION_ALLOW_LINK_OFF,
     RADIO_KEY_BAND,
+    RADIO_KEY_CHANNEL,
     RADIO_KEY_ENABLED,
     RADIO_KEY_IFNAME,
     RADIO_KEY_IFNAME_IS_SECTION,
@@ -67,6 +68,7 @@ from .const import (
     RADIO_KEY_MESH_ID,
     RADIO_KEY_MODE,
     RADIO_KEY_SSID,
+    RADIO_KEY_UCI_CHANNEL,
     RADIO_KEY_UCI_SECTION,
     url_scheme_for,
 )
@@ -540,8 +542,10 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
            data (UCI fallback, e.g. Cudy) that band is unknown and the
            SSID alone decides, as before 1.58.2.
         3. Another AP interface of this router has the same SSID on the same
-           band and neither has a kernel interface: nothing in the poll ties
-           a client to one of them, so None (no list) instead of a wrong one.
+           band and neither has a kernel interface: the fixed channels of the
+           config name the interfaces when they are exactly the channels in
+           use (:meth:`_ifname_by_channel`), else None (no list) instead of a
+           wrong one.
 
         Each entry contains name (hostname or MAC), mac, ip, signal,
         connected_since, and dhcp_expires (remaining time or empty string
@@ -563,8 +567,10 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         ap_interfaces = getattr(data, "ap_interfaces", None)
         if not own_if:
             if self._shares_ssid_and_band(radio, data, ssid, band):
-                return None
-            if isinstance(ap_interfaces, list):
+                own_if = self._ifname_by_channel(radio, data, ssid)
+                if not own_if:
+                    return None
+            elif isinstance(ap_interfaces, list):
                 for iface in ap_interfaces:
                     if not isinstance(iface, dict) or iface.get(
                         RADIO_KEY_IFNAME_IS_SECTION
@@ -605,6 +611,43 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 }
             )
         return result
+
+    @staticmethod
+    def _ifname_by_channel(radio: dict[str, Any], data: Any, ssid: str) -> str:
+        """Kernel interface of ``radio`` by its fixed channel, "" if unsure.
+
+        Every enabled AP interface of this SSID must have its own fixed
+        channel, and these must be exactly the channels the kernel
+        interfaces of the SSID use now: a radio on "auto", moved by DFS or
+        not up yet makes the whole picture unsure.
+        """
+        ap_interfaces = getattr(data, "ap_interfaces", None)
+        if not isinstance(ap_interfaces, list):
+            return ""
+        configured = [
+            r.get(RADIO_KEY_UCI_CHANNEL)
+            for r in data.wifi_radios
+            if r.get(RADIO_KEY_SSID) == ssid
+            and r.get(RADIO_KEY_ENABLED) is not False
+            and _mode_of(r, ap_interfaces) not in NON_AP_RADIO_MODES
+        ]
+        in_use = [
+            (iface.get(RADIO_KEY_CHANNEL), iface.get(RADIO_KEY_IFNAME))
+            for iface in ap_interfaces
+            if isinstance(iface, dict)
+            and iface.get(RADIO_KEY_SSID) == ssid
+            and not iface.get(RADIO_KEY_IFNAME_IS_SECTION)
+            and _mode_of(iface, None) not in NON_AP_RADIO_MODES
+        ]
+        by_channel = dict(in_use)
+        if (
+            None in configured
+            or len(set(configured)) != len(configured)
+            or len(by_channel) != len(in_use)
+            or set(by_channel) != set(configured)
+        ):
+            return ""
+        return str(by_channel.get(radio.get(RADIO_KEY_UCI_CHANNEL)) or "")
 
     def _shares_ssid_and_band(
         self, radio: dict[str, Any], data: Any, ssid: str, band: str

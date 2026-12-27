@@ -514,10 +514,17 @@ def clients(engine: Any) -> dict[str, Any]:
         engine.client_views(),
         key=lambda v: (-(v.last_seen_wall or 0), v.client_ref),
     )
+    recorded = {
+        p.client_ref: p.point_id
+        for p in engine.history_source.points()
+        if p.scope is Scope.CLIENT and p.client_ref is not None
+    }
     rows = []
     for view in views[:MAX_CLIENTS]:
         row = view.to_dict()
         row.pop("radio_id", None)
+        # the point ``series`` takes; None while nothing is recorded
+        row["history_point_id"] = recorded.get(view.client_ref)
         rows.append(row)
     return {
         **_base(engine),

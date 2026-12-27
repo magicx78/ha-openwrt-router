@@ -824,6 +824,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         # "no pool" is only a fact after a successful read, never after an
         # unreadable config or before the first read)
         self._dhcp_config_known = False
+        self._dhcp_config_read_poll = 0  # poll of the last successful read
         self._dhcp_pools: list[Pool] = []
         self._dhcp_static_macs: frozenset[str] = frozenset()
         self._dhcp_dns_servers: frozenset[str] = frozenset()
@@ -2020,6 +2021,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             return
         self._dhcp_config_fetched = True
         self._dhcp_config_known = True
+        self._dhcp_config_read_poll = self._board_poll_count
         self._dhcp_pools, self._dhcp_static_macs = parse_dhcp_config(values)
         self._dhcp_dns_servers, self._dhcp_local_domains = parse_dhcp_dns(values)
         self._dhcp_dns_dependency = parse_dns_dependency(values)
@@ -2330,12 +2332,18 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         """Configured IPv4 DHCP pools that are not ignored (None: unknown).
 
         From the last ``uci get dhcp`` the poll already reads (no extra
-        router call); None before the first successful read or while the
-        config is not readable. Counted whether dnsmasq runs right now or
+        router call); None before the first successful read, while the
+        config is not readable, or once two reads in a row brought nothing
+        (an old count proves nothing). Counted whether dnsmasq runs right now or
         not (Self-Healing C2-H: a stopped dnsmasq on a router that serves a
         pool is exactly the case a restart is for).
         """
         if not self._dhcp_config_known:
+            return None
+        cycles = (
+            DHCP_CONFIG_REFRESH_CYCLES if self._dhcp_pools else DHCP_CONFIG_RETRY_CYCLES
+        )
+        if self._board_poll_count - self._dhcp_config_read_poll > 2 * cycles:
             return None
         return len(self._dhcp_pools)
 

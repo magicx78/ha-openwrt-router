@@ -12,6 +12,7 @@ from custom_components.openwrt_router.coordinator import OpenWrtCoordinatorData
 from custom_components.openwrt_router.topology_mesh import (
     _deduplicate_clients,
     _detect_inter_router_edges,
+    _one_uplink_per_router,
     _detect_router_role,
     _has_active_sta_interface,
     _is_private_ip,
@@ -240,6 +241,57 @@ class TestDetectInterRouterEdges:
         edges = _detect_inter_router_edges([], router_data)
         # DHCP match wins (checked first), WiFi is skipped due to seen_edges
         assert len(edges) == 1
+
+    def test_two_mesh_routers_that_only_see_each_other_keep_a_way_up(self):
+        """Both list each other as clients: one of them hangs on the gateway."""
+        gw_data = _make_data(
+            router_info={"mac": "GW:00"},
+            wan_status={"connected": True, "proto": "dhcp", "ipv4": "185.1.1.1"},
+            wan_connected=True,
+        )
+        a = _make_data(
+            router_info={"mac": "AP:01"}, clients=[{"mac": "AP:02", "signal": -60}]
+        )
+        b = _make_data(
+            router_info={"mac": "AP:02"}, clients=[{"mac": "AP:01", "signal": -61}]
+        )
+        edges = _detect_inter_router_edges(
+            [],
+            [
+                ("GW:00", "10.10.10.1", gw_data),
+                ("AP:01", "10.10.10.2", a),
+                ("AP:02", "10.10.10.3", b),
+            ],
+        )
+        parents = {e["to"]: e["from"] for e in edges}
+        assert len(edges) == 2 and set(parents) == {"AP:01", "AP:02"}
+        [top] = [ap for ap, parent in parents.items() if parent == "GW:00"]
+        [guess] = [e for e in edges if e["to"] == top]
+        assert guess["inferred"] is True  # a guess, never shown as measured
+        assert guess["attributes"]["detection_method"] == "subnet_fallback"
+
+    @pytest.mark.parametrize("reverse", [False, True])
+    def test_measured_way_out_of_a_mesh_loop_is_kept(self, reverse):
+        """B sees A strongly and the gateway weakly; A only sees B."""
+
+        def _edge_of(frm, to, method, relationship="wifi_uplink"):
+            return {
+                "id": f"{frm}--uplink--{to}",
+                "from": frm,
+                "to": to,
+                "relationship": relationship,
+                "attributes": {"detection_method": method},
+            }
+
+        edges = [
+            _edge_of("A", "B", "wifi_client_mac"),
+            _edge_of("B", "A", "wifi_client_mac"),
+            _edge_of("GW", "B", "sta_iface_fallback"),
+        ]
+        if reverse:
+            edges.reverse()
+        kept = _one_uplink_per_router(edges, {"GW": "gateway", "A": "ap", "B": "ap"})
+        assert {e["to"]: e["from"] for e in kept} == {"A": "B", "B": "GW"}
 
     def test_multiple_aps(self):
         """Gateway with 3 APs → 3 uplink edges."""

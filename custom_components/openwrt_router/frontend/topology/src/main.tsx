@@ -30,10 +30,12 @@ import { createPauseApi, type PauseApi } from './pause/pauseApi';
 import { adaptSnapshot, createIntelApi, createInternetLogApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
 import { MOCK_DATA, mockPoll } from './mockData';
-import { registerEnterpriseTab } from './enterprise/registry';
+import type { SidebarTab } from './components/Sidebar';
+import type { ViewMode } from './simple/viewMode';
+import { openEnterpriseTab, registerEnterpriseTab } from './enterprise/registry';
 import { bindConfigHass, installConfigMock } from './enterprise/config/register';
 import { bindSecurityHass, installSecurityMock, securityCardApi } from './enterprise/security/register';
-import { bindDiagnosticsHass } from './enterprise/diagnostics/register';
+import { bindDiagnosticsHass, installDiagMock } from './enterprise/diagnostics/register';
 import { bindWifiHass } from './enterprise/wifi/register';
 import { bindTrafficHass, installUsage } from './enterprise/traffic/register';
 import { bindTimeMachineHass } from './enterprise/timemachine/register';
@@ -115,6 +117,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _fetching = false;
   /** Something was saved while a request was running: ask once more. */
   private _again = false;
+  /** Set by the dashboard card before it adds the element: view, tab and Enterprise module to start with. */
+  start: { view: ViewMode; tab: SidebarTab; module: string | null } | null = null;
   // Last successfully loaded topology — kept on screen across transient errors.
   private _lastData: TopologyData | null = null;
   private _authBlock: AuthBlock = null;
@@ -309,9 +313,13 @@ class OpenWrtTopologyPanel extends HTMLElement {
   }
 
   private _renderTopology(data: TopologyData, staleError: string | null) {
+    if (this.start?.module) {
+      openEnterpriseTab({ tab: this.start.module, objectType: null, objectId: null, versionId: null, routerId: null });
+      this.start = { ...this.start, module: null };
+    }
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -468,6 +476,14 @@ if (rootEl) {
     void import('./wifitune/tuneMock').then(m => {
       devTune = m.createMockTuneApi(!devParams.has('nonadmin'), devParams.get('tune') ?? 'auto');
       installTune(devTune);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?diagmock runs the Network Diagnostics tab on invented data.
+  if (import.meta.env.DEV && devParams.has('diagmock')) {
+    void import('./enterprise/diagnostics/diagMock').then(m => {
+      const admin = !devParams.has('nonadmin');
+      installDiagMock(() => ({ callApi: () => Promise.reject(new Error('mock')), user: { is_admin: admin } }), m.createMockDiagApi(admin));
       renderDev(MOCK_DATA);
     });
   }

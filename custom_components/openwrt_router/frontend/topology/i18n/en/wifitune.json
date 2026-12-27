@@ -72,7 +72,6 @@
   "Repeater auf demselben Kanal": "Repeater on the same channel",
   "Ein Repeater funkt auf demselben Kanal und hängt vielleicht an diesem Router. Er müsste dem Wechsel folgen.": "A repeater transmits on the same channel and may depend on this router. It would have to follow the change.",
   "Router zurückgestellt": "Router held back",
-  "An diesem Router läuft gerade ein Test.": "A test is running on this router right now.",
   "Funkmodul nicht eindeutig": "Radio not clear",
   "Name und Funkmodul lassen sich nicht sicher zuordnen.": "Name and radio cannot be matched reliably.",
   "Auf dem Zielkanal muss der Router auf Wetterradar achten. Er schweigt vor dem Senden mindestens eine Minute und kann den Kanal wieder verlassen müssen.": "On the target channel, the router has to watch for weather radar. It stays silent for at least a minute before transmitting and may have to leave the channel again.",
@@ -138,7 +137,6 @@
   "hören sich nicht": "do not hear each other",
   "Kein Hinweis: Schmalere Kanäle brächten bei dieser Kanalbelegung nichts.": "No note: narrower channels would not help with these channels in use.",
   "Kein Hinweis. Verglichen wird nur, wo die Router ihre Sendeleistung melden.": "No note. Only routers that report their transmit power are compared.",
-  "Kein Hinweis. Geprüft wird, ob die Client-Steuerung (usteer) auf allen WLAN-Routern antwortet.": "No note. It is checked whether client steering (usteer) answers on all Wi-Fi routers.",
   "{0}: breiter Kanal auf {1}": "{0}: wide channel on {1}",
   "Auf 2,4 GHz gibt es nur drei Kanäle, die sich nicht überlappen. Ein 40 MHz breiter Kanal belegt zwei davon und stört die anderen Stationen. Üblich sind 20 MHz.": "On 2.4 GHz there are only three channels that do not overlap. A 40 MHz wide channel takes up two of them and disturbs the other stations. 20 MHz is usual.",
   "{0}: mit {1} MHz blieben {2} statt {3} Überschneidungen": "{0}: with {1} MHz, {2} instead of {3} overlaps would remain",
@@ -157,5 +155,16 @@
   ". {0} noch nicht gemessen.": ". {0} not measured yet.",
   "{0} Router": "{0} routers",
   "1 Kanalwechsel": "1 channel change",
-  "{0} Kanalwechsel": "{0} channel changes"
+  "{0} Kanalwechsel": "{0} channel changes",
+  "Dieser Router ist gerade im Wartungsmodus.": "This router is in maintenance mode right now.",
+  "Kein Hinweis. Geprüft wird, ob die Client-Steuerung (usteer) auf allen WLAN-Routern antwortet und ob ein WLAN-Name überall dieselben Einstellungen für den Wechsel hat (802.11r, k und v).": "No note. The check covers whether client steering (usteer) answers on all Wi-Fi routers and whether a Wi-Fi name has the same roaming settings everywhere (802.11r, k and v).",
+  "Schneller Wechsel (802.11r)": "Fast roaming (802.11r)",
+  "Nachbarliste für Geräte (802.11k)": "Neighbour list for devices (802.11k)",
+  "Wechselvorschläge (802.11v)": "Roaming suggestions (802.11v)",
+  "{0} nur auf einem Teil der WLAN-Router": "{0} on only some of the Wi-Fi routers",
+  "Einstellung für den Wechsel": "Roaming setting",
+  "Betroffen: {0}. Geräte wechseln am ruhigsten, wenn derselbe WLAN-Name überall gleich eingestellt ist. Ältere Geräte kommen mit 802.11r nicht immer zurecht, „überall aus“ ist also auch in Ordnung.": "Affected: {0}. Devices roam most smoothly when the same Wi-Fi name has the same settings everywhere. Older devices do not always cope with 802.11r, so “off everywhere” is fine too.",
+  "WLAN-Namen": "Wi-Fi names",
+  "Schneller Wechsel (802.11r) mit verschiedenen Mobility Domains": "Fast roaming (802.11r) with different mobility domains",
+  "Betroffen: {0} auf {1}. Der schnelle Wechsel klappt nur zwischen Stationen mit derselben Mobility Domain. Ohne eigenen Eintrag nimmt OpenWrt für denselben WLAN-Namen überall denselben Wert.": "Affected: {0} on {1}. Fast roaming works only between stations with the same mobility domain. Without an entry of its own, OpenWrt uses the same value everywhere for the same Wi-Fi name."
 }

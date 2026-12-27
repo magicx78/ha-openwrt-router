@@ -1,20 +1,16 @@
 /**
- * DiagSettings — module on/off and the settings the backend accepts that are
- * safe to edit here: periodic measurement, its interval, whether the HA
- * resolver counts as internal, and the tests from the routers. Administrators only (DiagnosticsView renders
- * it for admins only).
- *
- * Only changed fields are sent. The target list, the scope lists and the DNS /
- * HTTP probe settings are shown read-only: they hold hosts or addresses, which
- * this panel never lets a user type in (they are changed outside the panel).
+ * DiagSettings — module on/off, periodic measurement with its interval,
+ * whether the HA resolver counts as internal, and the tests from the routers;
+ * below that the targets and scope lists (DiagTargets). Administrators only
+ * (DiagnosticsView renders it for admins only). Only changed fields are sent.
  */
 
 import React, { useEffect, useState } from 'react';
 import type { DiagApi, SettingsDraft, SettingsView } from './diagnosticsTypes';
 import {
   INTERVAL_MAX_S, INTERVAL_MIN_S, ROUTER_TEST_MIN_S, buildSettingsUpdate, draftFromSettings, formatCount, formatWait, moduleView,
-  targetReasonText,
 } from './diagnosticsLogic.ts';
+import { DiagTargets } from './DiagTargets';
 import { ErrorBox, Fact, Notice, SectionBox, Skeleton, ToneBadge, Unknown, useAction, useResource } from './diagUi';
 
 export function DiagSettings({ api, rev, onChanged }: { api: DiagApi; rev: number; onChanged: () => void }) {
@@ -126,25 +122,7 @@ export function DiagSettings({ api, rev, onChanged }: { api: DiagApi; rev: numbe
         {action.error !== null && <ErrorBox error={action.error} />}
       </form>
 
-      <SectionBox title="Weitere Einstellungen (nur Anzeige)"
-        hint="Messziele und Adressbereiche enthalten Rechnernamen und Adressen. Sie werden nicht in diesem Panel bearbeitet.">
-        <Fact name="Messziele">{s.targets.length === 0 ? <Unknown text="keine eingerichtet" /> : s.targets.length}</Fact>
-        {view.targets.length > 0 && (
-          <ul className="dg-rows">
-            {view.targets.map(t => (
-              <li key={t.id} className="dg-row">
-                <span className="dg-row__title">{t.id}</span>
-                <span className="dg-muted">{[t.kind, t.scope].filter(Boolean).join(' · ')}</span>
-                <ToneBadge tone={t.usable ? 'ok' : 'muted'}>{t.usable ? 'nutzbar' : targetReasonText(t.reason)}</ToneBadge>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Fact name="Interne Netze">{formatCount(s.internalNetworkCount)}</Fact>
-        <Fact name="Lokale Domains">{formatCount(s.localDomainCount)}</Fact>
-        <Fact name="DNS-Testname">{s.dnsQueryName ?? <Unknown text="nicht gesetzt" />}</Fact>
-        <Fact name="HTTP-Pfad">{s.httpPath ?? <Unknown />}</Fact>
-      </SectionBox>
+      <DiagTargets api={api} view={view} onSaved={() => { res.reload(); onChanged(); }} />
     </div>
   );
 }

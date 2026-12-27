@@ -8,6 +8,7 @@ is over (on the next call, the five-minute tick, when Home Assistant stops
 or when the connector shuts down). Only a refusal
 (``llm_connector.call_refused``) or a failure (``llm_connector.call_failed``)
 is a single entry, deduplicated per tool and reason by the core's cooldown.
+Every action (llm_actions) is an entry of its own (``llm_connector.action``).
 Event data carries tool names, codes and counters only.
 
 The rate limit (30 calls per minute and user, in memory) and the module key
@@ -22,7 +23,7 @@ import contextlib
 import logging
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -35,9 +36,14 @@ EVENT_PREFIX: Final = "llm_connector."
 EVENT_USAGE_HOURLY: Final = "llm_connector.usage_hourly"
 EVENT_CALL_REFUSED: Final = "llm_connector.call_refused"
 EVENT_CALL_FAILED: Final = "llm_connector.call_failed"
+EVENT_ACTION: Final = "llm_connector.action"
 KEY_PURPOSE: Final = "device_ref"
 RATE_LIMIT_CALLS: Final = 30
 RATE_LIMIT_WINDOW_S: Final = 60.0
+ACTION_LIMIT_CALLS: Final = 20
+ACTION_LIMIT_WINDOW_S: Final = 600.0
+# an action that only asked for confirmation
+RESULT_ASKED: Final = "needs_confirmation"
 _HOUR_S: Final = 3600
 _NO_USER: Final = ""
 # at most this many users are tracked by the rate limit at once
@@ -65,10 +71,12 @@ class LlmAudit:
         # (hour start, tool, user id) -> [calls, errors, bytes]
         self._usage: dict[tuple[int, str, str], list[int]] = {}
         self._rate: dict[str, deque[float]] = {}
+        self._action_rate: dict[str, deque[float]] = {}
         self.counters: dict[str, int] = {
             "refused": 0,
             "failed": 0,
             "rate_limited": 0,
+            "actions": 0,
             "hourly_written": 0,
             "audit_unavailable": 0,
         }
@@ -124,28 +132,42 @@ class LlmAudit:
 
     def allow(self, user_id: str | None) -> bool:
         """True if ``user_id`` made fewer than 30 calls in the last minute."""
+        return self._allow(self._rate, user_id, RATE_LIMIT_CALLS, RATE_LIMIT_WINDOW_S)
+
+    def allow_action(self, user_id: str | None) -> bool:
+        """True if ``user_id`` asked for fewer than 20 actions in ten minutes."""
+        return self._allow(
+            self._action_rate, user_id, ACTION_LIMIT_CALLS, ACTION_LIMIT_WINDOW_S
+        )
+
+    def _allow(
+        self,
+        rate: dict[str, deque[float]],
+        user_id: str | None,
+        calls: int,
+        window_s: float,
+    ) -> bool:
         now = self._monotonic()
         user = user_id or _NO_USER
-        window = self._rate.get(user)
+        window = rate.get(user)
         if window is None:
-            if len(self._rate) >= _MAX_RATE_USERS:
-                self._forget_idle(now)
-            window = self._rate[user] = deque()
-        while window and now - window[0] >= RATE_LIMIT_WINDOW_S:
+            if len(rate) >= _MAX_RATE_USERS:
+                self._forget_idle(rate, now, window_s)
+            window = rate[user] = deque()
+        while window and now - window[0] >= window_s:
             window.popleft()
-        if len(window) >= RATE_LIMIT_CALLS:
+        if len(window) >= calls:
             self.counters["rate_limited"] += 1
             return False
         window.append(now)
         return True
 
-    def _forget_idle(self, now: float) -> None:
-        for user in [
-            u
-            for u, w in self._rate.items()
-            if not w or now - w[-1] >= RATE_LIMIT_WINDOW_S
-        ]:
-            del self._rate[user]
+    @staticmethod
+    def _forget_idle(
+        rate: dict[str, deque[float]], now: float, window_s: float
+    ) -> None:
+        for user in [u for u, w in rate.items() if not w or now - w[-1] >= window_s]:
+            del rate[user]
 
     # -- recording -------------------------------------------------------------------
 
@@ -172,6 +194,17 @@ class LlmAudit:
         self.counters["failed"] += 1
         self._emit(EVENT_CALL_FAILED, tool, user_id, reason, severity="warning")
 
+    def acted(self, tool: str, user_id: str | None, trace: Mapping[str, str]) -> None:
+        """One action, always an entry of its own (never summed or merged).
+
+        ``trace``: codes only (``result``, ``router_id``). A question for
+        confirmation changed nothing and leaves no entry.
+        """
+        if self._closed or trace.get("result") == RESULT_ASKED:
+            return
+        self.counters["actions"] += 1
+        self._write(EVENT_ACTION, user_id, {"tool": tool, **trace}, severity="warning")
+
     def flush(self) -> None:
         """Write the summaries of hours that are over (the periodic tick)."""
         if not self._closed:
@@ -190,6 +223,7 @@ class LlmAudit:
         self._closed = True
         self._unbind()
         self._rate.clear()
+        self._action_rate.clear()
 
     def summary(self) -> dict[str, Any]:
         """Counters for diagnostics (no user, no tool argument)."""
@@ -281,6 +315,9 @@ class LlmAudit:
 
 
 __all__ = [
+    "ACTION_LIMIT_CALLS",
+    "ACTION_LIMIT_WINDOW_S",
+    "EVENT_ACTION",
     "EVENT_CALL_FAILED",
     "EVENT_CALL_REFUSED",
     "EVENT_PREFIX",
@@ -288,5 +325,6 @@ __all__ = [
     "MODULE",
     "RATE_LIMIT_CALLS",
     "RATE_LIMIT_WINDOW_S",
+    "RESULT_ASKED",
     "LlmAudit",
 ]

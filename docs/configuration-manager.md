@@ -68,6 +68,7 @@ beim Core angemeldet ist (die Integration meldet ihn selbst an) oder solange der
 | `config_backup_schedule` | `daily` / `off` | `daily` | `daily`: ein Backup pro Tag. `off`: nur Dienst, Panel, Release-Wechsel und Drift-Versionen. Wirkt nur bei eingeschaltetem Backup. |
 | `config_backup_time` | Uhrzeit (`HH:MM:SS`, Ortszeit von Home Assistant) | `03:30:00` | Startzeit des Tageslaufs. Jeder Router bekommt einen festen Versatz von 0 bis 59 Minuten und 59 Sekunden dazu. |
 | `config_drift_check` | Schalter | an | Drift-Prüfung, wenn die Poll-Daten eine konfigurationsnahe Änderung zeigen. Wirkt nur bei eingeschaltetem Backup. |
+| `export_second_admin` | Schalter, einer für alle Router | **aus** | Einen Export muss ein anderer Administrator freigeben als der, der ihn beantragt hat ([Abschnitt „Export“](#export-nur-admin)). |
 
 Der Manager liest die Optionen bei jedem Takt neu; es gibt keinen Update-Listener und kein
 Neuladen. Aktuelle Zeitplan-Änderungen gelten daher spätestens beim nächsten
@@ -394,7 +395,8 @@ Archiv anfordert).
   SSH als root, ist das Angebot als optional beschrieben.
 - **Drift**: Zustand, Zähler (kritisch, nicht einstufbar), „Drift jetzt prüfen“,
   „Unterschiede ansehen“, „Bestätigen“, „Als bekannt markieren“.
-- **Offene Freigaben**: begonnene Exporte fortsetzen.
+- **Offene Freigaben**: begonnene Exporte fortsetzen, freigegebene herunterladen, Anträge eines anderen
+  Administrators ansehen und entscheiden.
 - **Versionen**: Zeitleiste der letzten 30 Tage, Tabelle mit Zeit, Typ/Grund, Größe,
   Prüfsumme des gespeicherten Inhalts (Archiv, sonst UCI-Snapshot, sonst „–“; nie die des
   Inventars; gekürzt, voller Wert beim Daraufzeigen), Prüfzustand, Beschreibung und den
@@ -455,7 +457,7 @@ aktuell zu halten. Die Core-Typen, die er auslöst oder mitliest:
 | `configuration.backup_exported` | ein Export wurde eingelöst |
 | `configuration.backup_deleted` | Versionen von Hand gelöscht |
 | `configuration.backup_note_changed` | Beschreibung geändert (ohne den Text) |
-| `configuration.encryption_changed` | Verschlüsselung eingerichtet, entsperrt, gesperrt, ausgeschaltet oder Archive umgewandelt (`data.step`) |
+| `configuration.encryption_changed` | Verschlüsselung eingerichtet, Passphrase geändert, entsperrt, gesperrt, ausgeschaltet oder Archive umgewandelt (`data.step`) |
 | `configuration.retention_applied` | Aufbewahrung hat Versionen entfernt |
 | `configuration.drift_detected` | neue Drift |
 | `configuration.drift_acknowledged` | Drift bestätigt oder als bekannt markiert |
@@ -543,6 +545,15 @@ enthält. Im Panel bei der Version „Exportieren“:
 2. **Bestätigung**: Haken „Ich habe verstanden, dass die Datei alle Passwörter und Schlüssel
    im Klartext enthält“, dann freigeben.
 3. **Download**: **genau ein** Download je Freigabe. Ein zweites Einlösen scheitert.
+
+**Mit einem zweiten Administrator** (Option `export_second_admin`, ab Werk aus, gilt für alle Router): Den
+zweiten Schritt macht dann ein anderer Administrator. Er findet den Antrag beim selben Router unter „Offene
+Freigaben“. Das Fenster des Antragstellers fragt alle 10 Sekunden nach und bietet danach den Download an; auch
+später steht der freigegebene Export dort zum Fortsetzen. Herunterladen kann nur, wer beantragt hat. Der
+Antragsteller kann seinen Antrag zurückziehen. Kennt Home Assistant keinen zweiten aktiven Administrator, wird
+der Antrag gleich abgelehnt (`no_second_admin`). Eine Benachrichtigung gibt es nicht, also kurz Bescheid sagen.
+Grenze: Jeder Administrator kann die Option wieder ausschalten. Sie schützt vor Versehen, nicht vor einem
+böswilligen Administrator.
 
 Die Freigabe gilt 15 Minuten und geht bei einem HA-Neustart verloren (dann neu beantragen).
 Jeder Export steht im Audit-Log (`configuration.backup_exported`). Die Datei heißt
@@ -661,11 +672,15 @@ eine Gedächtnisstütze, keine Anleitung für Ihr Gerät.
     Neuaufsetzen) wird nur durch ausdrückliches Zurücksetzen im Panel übernommen.
   - **Ohne Pin-Speicher des Cores** gibt es keinen SSH-Weg (`denied`, Grund
     `ssh_pin_unavailable`); dann bleibt nur der cgi-Weg.
+  - **Ausgang des letzten Laufs:** Unter „Zugang“ steht bei „Archiv über SSH“ ab der nächsten Prüfung, was der
+    letzte echte Versuch ergab, zum Beispiel „SSH-Port nicht erreichbar“ oder „verfügbar“. Das ist nur die
+    Anzeige: Jeder Lauf fragt weiter nach dem Archiv, damit es ohne Zutun wiederkommt, sobald der Weg geht.
+    Der Merker lebt im Arbeitsspeicher und beginnt nach einem Neustart neu.
   - Nach der ersten Ablehnung versucht ein Lauf keine weiteren SSH-Verbindungen. `denied`
     zählt nicht als „Weg fehlt“: der Manager weicht deshalb nicht still auf einen anderen
     SSH-Weg aus.
-  - Bevorzugen Sie trotzdem den cgi-Weg mit **HTTPS**: Der SSH-Fallback des Polls (nicht des
-    Managers) prüft den Host-Key weiterhin nicht.
+  - Der SSH-Fallback des Polls prüft denselben Key, sobald er bestätigt ist. Ohne bestätigten Key
+    arbeitet er ohne Prüfung; bevorzugen Sie deshalb den cgi-Weg mit **HTTPS** oder bestätigen Sie den Key.
 - **HTTP-Einträge holen kein Archiv über `cgi-backup`.** Archiv und Sitzungs-Token gingen
   sonst unverschlüsselt durchs Netz; der Manager weicht auf den gepinnten SSH-Weg aus und lehnt
   das Archiv-Backup ohne ihn ab (Grund `insecure_transport` in Sensor und Übersicht). Die
@@ -739,7 +754,6 @@ und Größenangaben oben sind Grenzwerte aus dem Code, keine Messwerte.
 - **Kein Archiv ohne LuCI (`cgi-io`) und ohne root-SSH**; dann nur der UCI-Snapshot.
 - **Der Vergleich zweier Router nimmt nur gespeicherte Versionen**, im Panel immer die neuesten. Er
   liest keinen Router und gleicht nichts an ([Abschnitt 17](#17-zwei-router-vergleichen)).
-- **Keine Passphrase-Änderung in einem Schritt** ([Abschnitt 15](#15-archive-verschlüsseln)).
 - **Zu große Configs:** Ein UCI-Text über 1 MiB (`uci show` oder `etc/config/<name>` im
   Archiv) wird nicht ausgewertet und als zu groß gemeldet. Mehrzeilige Werte werden
   unterstützt, solange die Grenze hält.
@@ -814,9 +828,22 @@ als Prüfwerte, und Drift-Prüfung und Vergleiche laufen deshalb ohne Passphrase
   warten.
 - Der **Export liefert das Archiv im Klartext**, weil LuCI und `sysupgrade` es so brauchen.
 
-**Passphrase vergessen:** Der Notfall-Code öffnet die Archive genauso. **Passphrase ändern:**
-ausschalten, neu einrichten, mit der alten Passphrase entsperren und die älteren Archive neu
-verschlüsseln. **Ausschalten:** Neue Archive liegen wieder im Klartext; verschlüsselte bleiben es, bis
+**Passphrase vergessen:** Der Notfall-Code öffnet die Archive genauso.
+
+**Passphrase ändern:** „Passphrase ändern“ drücken und, falls gesperrt, mit der bisherigen Passphrase
+oder dem Notfall-Code entsperren. Danach geht es wie beim Einrichten: neue Passphrase, neuer
+Notfall-Code, beides wiederholen. Bis zum letzten Schritt gelten die alten weiter, und zu keinem
+Zeitpunkt entsteht ein Archiv im Klartext. Die älteren Archive stellt das Panel danach von selbst um.
+Bleibt dabei eines übrig, öffnet es weiter mit der alten Passphrase; „Ältere Archive verschlüsseln“
+holt es nach. Schon kopierte Dateien, zum Beispiel in Home-Assistant-Backups, und Archive entfernter
+Router, die schon verschlüsselt waren, öffnen weiter mit der alten Passphrase.
+
+**Entfernte Router:** Archive im Klartext in `removed/` (entfernte Router) und `orphaned/` (Dateien
+ohne Eintrag) werden bei „Ältere Archive verschlüsseln“ mit verschlüsselt, nach derselben Prüfung. Sie
+erscheinen in keiner Liste und öffnen mit dem Programm unten. Beim Ausschalten bleiben sie
+verschlüsselt.
+
+**Ausschalten:** Neue Archive liegen wieder im Klartext; verschlüsselte bleiben es, bis
 Sie sie entsperren und „Ältere Archive entschlüsseln“ drücken.
 
 **Ohne Home Assistant öffnen.** Jede verschlüsselte Datei enthält alles, was zum Öffnen nötig ist,
@@ -834,8 +861,8 @@ Das Programm fragt nach Passphrase oder Notfall-Code und überschreibt keine vor
   nicht vor jemandem, der Home Assistant selbst verändern kann: Er könnte die Passphrase beim nächsten
   Eintippen mitlesen.
 - Ohne HTTPS geht die Passphrase lesbar durch das Netzwerk. Das Panel weist darauf hin.
-- **Frühere Kopien bleiben im Klartext:** ältere Home-Assistant-Backups, die Ordner `removed/` und
-  `orphaned/` und schon heruntergeladene Archive. Gelöschte Dateien überschreibt die Integration nicht.
+- **Frühere Kopien bleiben im Klartext:** ältere Home-Assistant-Backups und schon heruntergeladene
+  Archive. An diese Kopien kommt die Integration nicht heran. Gelöschte Dateien überschreibt die Integration nicht.
 - Eine Integrationsversion ohne diese Funktion kann verschlüsselte Archive nicht lesen. Vor einem
   Rückschritt entschlüsseln oder das Programm oben nutzen.
 - Sind die gespeicherten Schlüsseldaten beschädigt oder gelöscht, stellt die Integration sie aus den

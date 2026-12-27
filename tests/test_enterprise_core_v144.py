@@ -11,6 +11,7 @@ import json
 import os
 from dataclasses import replace
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -572,6 +573,28 @@ async def test_mismatch_always_refuses_and_is_audited_once(disks, tmp_path):
     assert len(events) == 1
     assert events[0].data["expected_fingerprint"] == KEY_A.get_fingerprint("sha256")
     assert env.api.ssh_pin_status(env.rid)["state"] == "pinned"  # unchanged
+    await stop_env(env)
+
+
+async def test_poll_fallback_uses_only_a_confirmed_pin(disks, tmp_path):
+    """Pending or no pin: unchecked as before; a refusal is audited once."""
+    env, _api = await _pin_env(disks, tmp_path)
+    shared = SimpleNamespace(ssh_pin_source=None, ssh_pin_mismatch=None)
+    env.core.pins.bind_shared(shared, env.rid)
+    assert shared.ssh_pin_source() is None
+    with pytest.raises(OpenWrtHostKeyError):
+        await _run(env, FakeRouter(KEY_A))
+    assert env.api.ssh_pin_status(env.rid)["state"] == "pending"
+    assert shared.ssh_pin_source() is None
+    approval = await env.api.async_request_ssh_pin_confirm(env.rid, actor=ADMIN)
+    await approve_as(env, approval.approval_id, OTHER_ADMIN_ID)
+    await env.api.async_confirm_ssh_pin(approval.approval_id, actor=ADMIN)
+    pin = shared.ssh_pin_source()
+    assert pin is not None
+    assert pin.fingerprint == KEY_A.get_fingerprint("sha256")
+    for _poll in range(5):
+        shared.ssh_pin_mismatch(pin.fingerprint, "SHA256:other")
+    assert _count(env, CoreEventType.SSH_PIN_MISMATCH) == 1
     await stop_env(env)
 
 

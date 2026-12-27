@@ -151,6 +151,20 @@ test('setup, convert in batches, lock, unlock with the recovery code', async () 
   assert.equal((await api.validate(v.backupId)).backupId, v.backupId);
 });
 
+test('a new passphrase needs the old one open and replaces it', async () => {
+  const api = mock('default');
+  const { recoveryCode } = await api.encryptionPrepare('meine lange passphrase');
+  await api.encryptionConfirm('meine lange passphrase', recoveryCode);
+  await api.encryptionLock();
+  await assert.rejects(api.encryptionPrepare('eine neue passphrase'), isArchiveLocked);
+  await api.encryptionUnlock('meine lange passphrase');
+  const next = await api.encryptionPrepare('eine neue passphrase');
+  assert.equal((await api.encryptionConfirm('eine neue passphrase', next.recoveryCode)).active, true);
+  await api.encryptionLock();
+  await rejects(api.encryptionUnlock('meine lange passphrase'), 'passphrase_wrong');
+  assert.equal((await api.encryptionUnlock('eine neue passphrase')).unlocked, true);
+});
+
 test('the convert loop ends when nothing moves', () => {
   const r = (converted, remaining) => ({ status: parseEncryption({}), converted, failed: 0, remaining });
   assert.equal(convertAgain(r(5, 3)), true);

@@ -15,7 +15,7 @@ import type { Approval, ConfigApi, DriftState, Overview, RouterDetail, RouterSum
 import {
   APPROVAL_ACTION_LABEL,
   APPROVAL_STATUS_LABEL,
-  CAP_REASON_TEXT,
+  capReasonText,
   DRIFT_STATE_LABEL,
   OPTION_HINT,
   ROUTER_STATE_LABEL,
@@ -29,6 +29,7 @@ import {
   formatRelative,
   formatTime,
   isDriftOpen,
+  isForeignExport,
   label,
   lastBackupText,
   latestVersion,
@@ -95,7 +96,7 @@ function RouterList({ routers, now, onOpen }: { routers: RouterSummary[]; now: n
             <span role="cell">
               {st === 'running' ? <Spinner text="Backup läuft" /> : <Badge tone={STATE_TONE[st]}>{ROUTER_STATE_LABEL[st]}</Badge>}
               {st === 'blocked' && r.capability.reason && (
-                <span className="diag-table__meta">{label(CAP_REASON_TEXT, r.capability.reason)}</span>
+                <span className="diag-table__meta">{capReasonText(r.capability.reason)}</span>
               )}
             </span>
             <span role="cell">
@@ -312,10 +313,18 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
           <ul className="cfg-list">
             {exportPending.map(a => {
               const v = versions?.find(x => x.backupId === a.subjectId);
+              const foreign = isForeignExport(a);
               return (
                 <li key={a.approvalId} className="cfg-approval">
-                  <span>{label(APPROVAL_ACTION_LABEL, a.action)} · {label(APPROVAL_STATUS_LABEL, a.status)} · bis {formatTime(a.expiresAt)}</span>
-                  {v && <button type="button" className="diag-btn cfg-btn" onClick={() => setModal({ kind: 'export', version: v, resume: a })}>Fortsetzen</button>}
+                  <span>
+                    {label(APPROVAL_ACTION_LABEL, a.action)} · {label(APPROVAL_STATUS_LABEL, a.status)} · bis {formatTime(a.expiresAt)}
+                    {foreign && <> · von einem anderen Administrator</>}
+                  </span>
+                  {v && !(foreign && a.status === 'approved') && (
+                    <button type="button" className="diag-btn cfg-btn" onClick={() => setModal({ kind: 'export', version: v, resume: a })}>
+                      {foreign ? 'Ansehen und entscheiden' : 'Fortsetzen'}
+                    </button>
+                  )}
                 </li>
               );
             })}

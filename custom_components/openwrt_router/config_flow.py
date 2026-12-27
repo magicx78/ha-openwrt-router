@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import ipaddress
 import logging
 import re
@@ -111,11 +112,13 @@ from .const import (
     OPTION_CONFIG_DRIFT_CHECK,
     OPTION_DISCOVERY_AUTO,
     OPTION_DISCOVERY_SUGGEST_OLD,
+    OPTION_EXPORT_SECOND_ADMIN,
     OPTION_FOLLOW_ALIGN_NOW,
     OPTION_FOLLOW_CATCH_UP,
     OPTION_FOLLOW_FOLLOWERS,
     OPTION_FOLLOW_MASTER_ENABLED,
     OPTION_FOLLOW_NETWORKS,
+    OPTION_LLM_ACTIONS_ENABLED,
     OPTION_LLM_CONNECTOR_ENABLED,
     OPTION_RELEASE_CHECK,
     OPTION_SELF_HEALING_ENABLED,
@@ -137,6 +140,7 @@ from .const import (
     SWITCH_SCAN_INTERVAL_MIN,
     WIRED_PRESENCE_AWAY_MIN_MAX,
     WIRED_PRESENCE_AWAY_MIN_MIN,
+    export_second_admin,
     is_switch_entry,
     normalise_switch_host,
     switch_unique_id,
@@ -238,6 +242,8 @@ _OPTION_SECTIONS: Final[dict[str, tuple[str, ...]]] = {
         "time_machine_",
         OPTION_SELF_HEALING_ENABLED,
         OPTION_LLM_CONNECTOR_ENABLED,
+        OPTION_LLM_ACTIONS_ENABLED,
+        OPTION_EXPORT_SECOND_ADMIN,
     ),
 }
 _OPTIONS_GUIDE_URL: Final = (
@@ -417,10 +423,22 @@ class OpenWrtOptionsFlow(OptionsFlow):
             # applied directly (no reload, never raises).
             if OPTION_LLM_CONNECTOR_ENABLED in user_input:
                 llm_on = new_opts.get(OPTION_LLM_CONNECTOR_ENABLED) is True
-                new_opts[OPTION_LLM_CONNECTOR_ENABLED] = llm_on
-                _write_llm_connector_through(self.hass, self.config_entry, llm_on)
-                await _apply_llm_connector_option(self.hass, llm_on)
+                # Actions never stay armed behind a connector that is off.
+                llm_acts = llm_on and new_opts.get(OPTION_LLM_ACTIONS_ENABLED) is True
+                llm_options = {
+                    OPTION_LLM_CONNECTOR_ENABLED: llm_on,
+                    OPTION_LLM_ACTIONS_ENABLED: llm_acts,
+                }
+                new_opts.update(llm_options)
+                _write_llm_connector_through(self.hass, self.config_entry, llm_options)
+                await _apply_llm_connector_option(self.hass, llm_on, llm_acts)
             # --- end LLM connector
+            # --- Export only with a second admin: ONE switch for the fleet,
+            # off by default; read with every request, so nothing to apply.
+            if OPTION_EXPORT_SECOND_ADMIN in user_input:
+                second = new_opts.get(OPTION_EXPORT_SECOND_ADMIN) is True
+                new_opts[OPTION_EXPORT_SECOND_ADMIN] = second
+                _write_export_second_admin_through(self.hass, self.config_entry, second)
             if new_opts.get(OPTION_ALLOW_LINK_OFF) is True:
                 async_clear_issue(
                     self.hass, link_off_blocked_issue_id(self.config_entry.entry_id)
@@ -473,6 +491,7 @@ class OpenWrtOptionsFlow(OptionsFlow):
             # shown together with config_backup_enabled; read on every
             # schedule tick, so no update listener and no reload.
             schema = schema.extend(_config_manager_option_fields(opts))
+            schema = schema.extend(_export_second_admin_field(self.hass, opts))
             # --- end configuration manager options
         # --- WiFi RF Intelligence (1.48.0): always offered, all off by
         # default; read on every poll, so no update listener and no reload.
@@ -1432,33 +1451,43 @@ def _write_self_healing_through(hass: Any, entry: Any, on: bool) -> None:
 
 # --- LLM connector (v1, read only; plan 2026-12-07) ---
 def _llm_connector_option_fields(hass: Any, opts: Any) -> dict[Any, Any]:
-    """The fleet-wide switch, only when the capability gate passes; its
-    default is the fleet state (off)."""
+    """The two fleet-wide switches, only when the capability gate passes;
+    their defaults are the fleet state (off)."""
     try:
-        from .llm_setup import llm_capable, llm_connector_enabled
+        from .llm_setup import (
+            llm_actions_enabled,
+            llm_capable,
+            llm_connector_enabled,
+        )
 
         if not llm_capable():
             return {}
         on = llm_connector_enabled(hass) is True
+        acts = llm_actions_enabled(hass) is True
     except Exception:  # noqa: BLE001 - the form never fails because of it
         return {}
     on = on or opts.get(OPTION_LLM_CONNECTOR_ENABLED) is True
-    return {vol.Optional(OPTION_LLM_CONNECTOR_ENABLED, default=on): bool}
+    return {
+        vol.Optional(OPTION_LLM_CONNECTOR_ENABLED, default=on): bool,
+        vol.Optional(OPTION_LLM_ACTIONS_ENABLED, default=acts): bool,
+    }
 
 
-async def _apply_llm_connector_option(hass: Any, on: bool) -> None:
-    """Register or remove the LLM API now; the options are saved even when
+async def _apply_llm_connector_option(hass: Any, on: bool, actions: bool) -> None:
+    """Register or remove the LLM APIs now; the options are saved even when
     ``llm_setup`` cannot be imported (the next setup applies them)."""
     try:
         from .llm_setup import async_apply_llm_option
     except Exception as err:  # noqa: BLE001 - the form never fails because of it
         _LOGGER.warning("LLM connector option not applied (%s)", type(err).__name__)
         return
-    await async_apply_llm_option(hass, on=on)
+    await async_apply_llm_option(hass, on=on, actions=actions)
 
 
-def _write_llm_connector_through(hass: Any, entry: Any, on: bool) -> None:
-    """Give every other router entry the same LLM connector switch value.
+def _write_llm_connector_through(
+    hass: Any, entry: Any, values: Mapping[str, bool]
+) -> None:
+    """Give every other router entry the same LLM connector switch values.
 
     Switch entries are skipped. Only entries whose value differs are
     updated, with all their other options kept. Errors are logged by type
@@ -1474,9 +1503,9 @@ def _write_llm_connector_through(hass: Any, entry: Any, on: bool) -> None:
         if other.entry_id == entry.entry_id or is_switch_entry(other):
             continue
         options = dict(getattr(other, "options", None) or {})
-        if (options.get(OPTION_LLM_CONNECTOR_ENABLED) is True) == on:
+        if all((options.get(k) is True) == on for k, on in values.items()):
             continue
-        options[OPTION_LLM_CONNECTOR_ENABLED] = on
+        options.update(values)
         try:
             hass.config_entries.async_update_entry(other, options=options)
         except Exception as err:  # noqa: BLE001
@@ -1510,6 +1539,42 @@ def _config_manager_option_fields(opts: Any) -> dict[Any, Any]:
         vol.Optional(OPTION_CONFIG_BACKUP_TIME, default=at): TimeSelector(),
         vol.Optional(OPTION_CONFIG_DRIFT_CHECK, default=drift is not False): bool,
     }
+
+
+def _export_second_admin_field(hass: Any, opts: Any) -> dict[Any, Any]:
+    """The fleet-wide switch; its default is the fleet state (off)."""
+    on = opts.get(OPTION_EXPORT_SECOND_ADMIN) is True
+    with contextlib.suppress(Exception):  # the form never fails because of it
+        on = on or export_second_admin(hass)
+    return {vol.Optional(OPTION_EXPORT_SECOND_ADMIN, default=on): bool}
+
+
+def _write_export_second_admin_through(hass: Any, entry: Any, on: bool) -> None:
+    """Give every other router entry the same value.
+
+    Only entries whose value differs are updated, with all their other
+    options kept. Errors are logged by type only and never stop the form.
+    """
+    try:
+        entries = hass.config_entries.async_entries(DOMAIN)
+    except Exception:  # noqa: BLE001
+        return
+    if not isinstance(entries, list):
+        return
+    for other in entries:
+        if other.entry_id == entry.entry_id or is_switch_entry(other):
+            continue
+        options = dict(getattr(other, "options", None) or {})
+        if (options.get(OPTION_EXPORT_SECOND_ADMIN) is True) == on:
+            continue
+        options[OPTION_EXPORT_SECOND_ADMIN] = on
+        try:
+            hass.config_entries.async_update_entry(other, options=options)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning(
+                "Second-admin switch not written to another router (%s)",
+                type(err).__name__,
+            )
 
 
 # --- end configuration manager options

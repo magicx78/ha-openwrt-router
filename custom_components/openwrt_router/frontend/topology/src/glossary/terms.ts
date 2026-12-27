@@ -619,7 +619,7 @@ const TERMS = {
     },
   },
   dns: {
-    labels: ['DNS', 'DNS-Antwortzeit', 'DNS-Testname'],
+    labels: ['DNS', 'DNS-Antwortzeit'],
     see: ['ip', 'ping'],
     de: {
       title: 'DNS',

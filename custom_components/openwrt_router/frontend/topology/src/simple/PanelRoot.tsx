@@ -50,13 +50,15 @@ interface Props {
   records?: RecordApi;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
+  /** Where a dashboard card wants the panel to start; the browser's saved choice stays as it is. */
+  start?: { view: ViewMode; tab: SidebarTab } | null;
   /** Home Assistant's language, for the explanations of technical terms. */
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, firmware, usage, heal, tune, records, backups, links, isAdmin, language }: Props) {
-  const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
-  const [startTab, setStartTab] = useState<SidebarTab>('topology');
+export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, firmware, usage, heal, tune, records, backups, links, isAdmin, start, language }: Props) {
+  const [view, setView] = useState<ViewMode>(() => start?.view ?? initialViewMode(isAdmin));
+  const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
 
   const change = useCallback((next: ViewMode, tab: SidebarTab = 'topology') => {
     saveViewMode(next);

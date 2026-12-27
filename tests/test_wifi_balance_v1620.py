@@ -18,6 +18,7 @@ from custom_components.openwrt_router.wifi_balance import (
     measured_pairs,
     power_advice,
     roaming_advice,
+    roaming_settings_advice,
     width_advice,
 )
 from custom_components.openwrt_router.wifi_neighbours import (
@@ -25,6 +26,7 @@ from custom_components.openwrt_router.wifi_neighbours import (
     mutual,
     own_index,
     reduce_own,
+    reduce_scan,
 )
 
 
@@ -163,3 +165,98 @@ def test_balance_output_without_anything_known_is_quiet():
         },
         "advice": [],
     }
+
+
+def _flags(r: bool = False, k: bool = False, v: bool = False, domain: str = "") -> dict:
+    return {"r": r, "k": k, "v": v, "domain": domain}
+
+
+def test_roaming_settings_differ_only_within_one_network():
+    same = {
+        "home": [("a", _flags(r=True)), ("b", _flags(r=True))],
+        "guest": [("a", _flags()), ("b", _flags()), ("c", None)],
+    }
+    assert roaming_settings_advice(same) == []
+    mixed = {
+        "home": [("a", _flags(r=True, v=True)), ("b", _flags(v=True)), ("c", None)],
+        "iot": [("a", _flags(r=True)), ("a", _flags()), ("b", _flags())],
+    }
+    (advice,) = roaming_settings_advice(mixed)
+    assert (advice["setting"], advice["networks"]) == ("r", 1)
+    assert (advice["with"], advice["without"]) == (["a"], ["b"])
+    assert "home" not in json.dumps(advice)
+
+
+def test_fast_roaming_needs_one_mobility_domain():
+    networks = {"home": [("a", _flags(r=True, domain="a1b2")), ("b", _flags(r=True))]}
+    (advice,) = roaming_settings_advice(networks)
+    assert (advice["kind"], advice["routers"]) == ("roaming_domain", ["a", "b"])
+
+
+def test_own_name_counts_as_own_only_while_an_address_is_missing():
+    scan = [
+        {"bssid": "02:aa:bb:cc:dd:01", "mhz": 2412, "channel": 1, "ssid": "home"},
+        {"bssid": "12:11:22:33:44:55", "mhz": 2412, "channel": 1, "ssid": "other"},
+    ]
+    assert len(reduce_scan(scan, "2.4g", frozenset())) == 2
+    assert len(reduce_scan(scan, "2.4g", frozenset(), frozenset({"home"}))) == 1
+
+
+def test_roaming_settings_come_with_the_wifi_config():
+    from unittest.mock import MagicMock
+
+    from custom_components.openwrt_router.api import OpenWrtAPI
+
+    api = OpenWrtAPI(
+        host="192.0.2.1",
+        port=443,
+        username="root",
+        password="x",
+        session=MagicMock(),
+    )
+
+    values = {
+        "radio0": {".type": "wifi-device", "band": "2g"},
+        "ap": {
+            ".type": "wifi-iface",
+            "device": "radio0",
+            "ssid": "home",
+            "ieee80211r": "1",
+            "bss_transition": "1",
+            "mobility_domain": "A1B2",
+        },
+        "sta": {".type": "wifi-iface", "device": "radio0", "ssid": "x", "mode": "sta"},
+    }
+    ap, sta = api._parse_uci_wireless(values)
+    assert ap["roaming"] == _flags(r=True, v=True, domain="a1b2")
+    assert "roaming" not in sta
+
+
+def test_a_router_in_maintenance_is_held_and_settings_are_compared():
+    from unittest.mock import MagicMock, patch
+
+    fleet = _Fleet()
+    engine = MagicMock()
+    try:
+        _real_fleet(fleet)
+        for i, entry in enumerate(fleet.entries):
+            entry.runtime_data.coordinator.data.wifi_radios = [
+                {"ssid": "home", "enabled": True, "roaming": _flags(k=i == 0)}
+            ]
+        free = wifi_tuning_output(fleet.hass, now=1000.0)
+        held = next(s["router"] for s in free["steps"] if s["class"] == "admin")
+        ids = {e.title: e.entry_id for e in fleet.entries}
+        engine.in_maintenance.side_effect = lambda e: e == ids[held]
+        with patch(
+            "custom_components.openwrt_router.net_engine.async_get_engine",
+            return_value=engine,
+        ):
+            out = wifi_tuning_output(fleet.hass, now=1000.0)
+    finally:
+        fleet.stop()
+    assert not any("router_held" in s["reasons"] for s in free["steps"])
+    mine = [s for s in out["steps"] if s["router"] == held]
+    assert mine and any("router_held" in s["reasons"] for s in mine)
+    assert not any(s["class"] == "auto" for s in mine)
+    (mixed,) = [a for a in out["advice"] if a["kind"] == "roaming_mixed"]
+    assert mixed["setting"] == "k" and len(mixed["with"]) == 1

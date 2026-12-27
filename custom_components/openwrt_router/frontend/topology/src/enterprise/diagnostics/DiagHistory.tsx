@@ -6,8 +6,8 @@
 
 import React from 'react';
 import type { DiagApi, HistorySeries, HistoryView } from './diagnosticsTypes';
-import { NO_VALUE, groupByPoint, historyRows, label, moduleView, pointName } from './diagnosticsLogic.ts';
-import { ErrorBox, Notice, SectionBox, Skeleton, Unknown, useResource } from './diagUi';
+import { NO_VALUE, groupByPoint, historyRows, label, moduleView, pointName, unusualTexts } from './diagnosticsLogic.ts';
+import { ErrorBox, Notice, SectionBox, Skeleton, ToneBadge, Unknown, useResource } from './diagUi';
 import { TermLabel } from '../../glossary/Glossary';
 
 const WINDOW_LABEL: Record<string, string> = { '1h': '1 Std.', '24h': '24 Std.', '7d': '7 Tage', '30d': '30 Tage' };
@@ -25,7 +25,9 @@ function SeriesTable({ series, windows }: { series: HistorySeries; windows: stri
   const title = seriesTitle(series);
   return (
     <div className="dg-series">
-      <div className="dg-series__title">{title}</div>
+      <div className="dg-series__title">
+        {title}{unusualTexts(series).map(t => <React.Fragment key={t}> <ToneBadge tone="warn">{t}</ToneBadge></React.Fragment>)}
+      </div>
       <div className="dg-table-wrap">
         <table className="dg-table" aria-label={`Verlauf ${title}`}>
           <thead>

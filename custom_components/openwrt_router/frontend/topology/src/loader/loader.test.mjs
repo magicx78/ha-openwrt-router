@@ -62,6 +62,17 @@ test('panel: other languages get English; a bundle that cannot load leaves a mes
   assert.equal(panel.children[0].tag, 'openwrt-topology-panel-de');
 });
 
+test('panel: a dashboard card can say where the panel starts', async t => {
+  const defined = fakePanelDom();
+  await start(t, 'panelLoader', ['topology-bundle.js']);
+  const panel = new (defined.get('openwrt-topology-panel'))();
+  const wanted = { view: 'expert', tab: 'enterprise', module: 'security' };
+  panel.start = wanted;
+  panel.hass = { language: 'de' };
+  await until(() => panel.children.length);
+  assert.equal(panel.children[0].start, wanted);
+});
+
 for (const [what, hass, expected] of [
   ['the profile wins over the browser', { language: 'en', callWS: async m => (assert.deepEqual(m, { type: 'frontend/get_user_data', key: 'language' }), { value: { language: 'de' } }) }, 'router-cards.js?v=7'],
   ['nothing saved in the profile: the language in use', { language: 'nl', callWS: async () => ({ value: null }) }, 'router-cards.en.js?v=7'],

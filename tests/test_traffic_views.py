@@ -494,6 +494,31 @@ def test_series_is_capped_at_500_buckets() -> None:
     assert answer["buckets"][0]["rx_bytes"] is None  # unknown stays None
 
 
+def test_a_client_names_its_history_point_only_when_one_is_recorded() -> None:
+    seen, unseen = "cli_" + "1" * 16, "cli_" + "2" * 16
+    point = MeasurementPoint(None, Scope.CLIENT, client_ref=seen)
+    wan = MeasurementPoint(RID, Scope.WAN, device="wan")
+    views = [
+        SimpleNamespace(
+            last_seen_wall=1.0,
+            client_ref=ref,
+            to_dict=lambda ref=ref: {"client_ref": ref, "radio_id": "x"},
+        )
+        for ref in (seen, unseen)
+    ]
+    engine = SimpleNamespace(
+        active=True,
+        not_ready_reason=None,
+        wall=lambda: 60.0,
+        client_views=lambda: views,
+        history_source=SimpleNamespace(points=lambda: (wan, point)),
+    )
+    assert out.clients(engine)["clients"] == [
+        {"client_ref": seen, "history_point_id": point.point_id},
+        {"client_ref": unseen, "history_point_id": None},
+    ]
+
+
 async def test_routes_register_once_per_run(disks) -> None:
     hass = users(core_make_hass())
     hass.http = MagicMock()

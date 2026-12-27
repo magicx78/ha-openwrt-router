@@ -194,7 +194,20 @@ export const CAP_REASON_TEXT: Record<string, string> = {
   no_usable_version: 'noch keine brauchbare Sicherung',
   ssh_pin_pending: 'SSH-Host-Key noch nicht bestätigt',
   ssh_pin_mismatch: 'SSH-Host-Key weicht ab',
+  ssh_mismatch: 'SSH-Host-Key weicht ab',
+  ssh_pin_unavailable: 'SSH-Host-Key kann nicht geprüft werden',
+  ssh_unreachable: 'SSH-Port nicht erreichbar (letztes Backup)',
+  ssh_timeout: 'SSH antwortet nicht rechtzeitig (letztes Backup)',
+  ssh_auth: 'SSH-Anmeldung abgelehnt (letztes Backup)',
+  ssh_permission: 'per SSH nicht erlaubt (letztes Backup)',
+  ssh_not_available: 'sysupgrade nicht gefunden (letztes Backup)',
 };
+
+/** Reasons of the own provider arrive as `provider:<reason>`. */
+export function capReasonText(reason: string | null | undefined): string {
+  if (!reason || reason in CAP_REASON_TEXT) return label(CAP_REASON_TEXT, reason);
+  return label(CAP_REASON_TEXT, reason.replace(/^provider:/, ''));
+}
 
 export const CAP_LABEL: Record<string, string> = {
   'config.capture': 'Erfassen', 'config.backup': 'Backup', 'config.validate': 'Prüfen',
@@ -456,6 +469,7 @@ export function parseApproval(raw: unknown): Approval {
     subjectId: str(a.subject_id),
     status: str(a.status) ?? 'pending',
     requestedByMine: obj(a.requested_by)?.mine === true,
+    otherAdminRequired: a.other_admin_required === true,
     expiresAt: str(a.expires_at),
   };
 }
@@ -676,6 +690,10 @@ const STATUS_TEXT: Record<number, string> = {
 
 /** Texts by `details.reason`, more exact than the ones by code. */
 const REASON_ERROR_TEXT: Record<string, string> = {
+  no_second_admin:
+    'Der Export braucht die Zustimmung eines zweiten Administrators, aber Home Assistant kennt keinen weiteren. '
+    + 'Einen zweiten Administrator anlegen oder die Option „ein zweiter Admin muss zustimmen“ ausschalten.',
+  second_admin_required: 'Diesen Export muss ein anderer Administrator freigeben.',
   no_usable_version: 'Für einen der beiden Router gibt es noch keine brauchbare Sicherung.',
   already_on: 'Die Verschlüsselung ist schon eingeschaltet.',
   off: 'Die Verschlüsselung ist ausgeschaltet.',
@@ -736,9 +754,9 @@ export function errorInfo(err: unknown): ErrorInfo {
   } else if (kind === 'rate_limited' && retryAfter !== null) {
     message = `Zu früh nach dem letzten manuellen Lauf, bitte in ${retryAfter} Sekunden erneut versuchen.`;
   } else if (kind === 'capability' && err.details.reason) {
-    message = `${message} Grund: ${label(CAP_REASON_TEXT, err.details.reason)}.`;
+    message = `${message} Grund: ${capReasonText(String(err.details.reason))}.`;
   }
-  if (special && (err.code === 'encryption_state' || err.details.reason === 'no_usable_version')) message = special;
+  if (special && (err.code === 'encryption_state' || ['no_usable_version', 'no_second_admin', 'second_admin_required'].includes(err.details.reason ?? ''))) message = special;
   // rate_limited: no retry button; the caller locks its own button for retryAfter.
   const retry = kind !== 'rate_limited' && (err.retryable || ['unavailable', 'network', 'gone', 'busy'].includes(kind));
   return { kind, message, retry, retryAfter };
@@ -1080,6 +1098,7 @@ export type ExportEvent =
   | { type: 'acknowledge'; value: boolean }
   | { type: 'approve' }
   | { type: 'approved'; approval: Approval }
+  | { type: 'refreshed'; approval: Approval }
   | { type: 'download' }
   | { type: 'downloaded'; filename: string }
   | { type: 'failed'; error: unknown }
@@ -1095,8 +1114,23 @@ export function isExpired(a: Approval | null, now: number): boolean {
   return Number.isFinite(t) && now >= t;
 }
 
+/** My own request, and only another admin may approve it: I can wait or withdraw it. */
+export function waitsForOtherAdmin(a: Approval | null): boolean {
+  return a !== null && a.status === 'pending' && a.otherAdminRequired && a.requestedByMine;
+}
+
+/** The request of someone else: only they can download the file. */
+export function isForeignExport(a: Approval | null): boolean {
+  return a !== null && !a.requestedByMine;
+}
+
+/** What the list of open requests says now; a request that is gone was rejected (expiry is judged by the clock). */
+export function refreshedApproval(waiting: Approval, list: readonly Approval[]): Approval {
+  return list.find(x => x.approvalId === waiting.approvalId) ?? { ...waiting, status: 'rejected' };
+}
+
 export function canApprove(s: ExportState, now: number): boolean {
-  return s.step === 'requested' && s.acknowledged && s.approval?.status === 'pending' && !isExpired(s.approval, now);
+  return !waitsForOtherAdmin(s.approval) && s.step === 'requested' && s.acknowledged && s.approval?.status === 'pending' && !isExpired(s.approval, now);
 }
 
 /**
@@ -1108,7 +1142,7 @@ export function exportApproveOptions(s: ExportState, now: number): { acknowledge
 }
 
 export function canDownload(s: ExportState, now: number): boolean {
-  return s.step === 'approved' && s.acknowledged && s.approval?.status === 'approved' && !isExpired(s.approval, now);
+  return !isForeignExport(s.approval) && s.step === 'approved' && s.acknowledged && s.approval?.status === 'approved' && !isExpired(s.approval, now);
 }
 
 function afterApproval(s: ExportState, approval: Approval): ExportState {
@@ -1130,6 +1164,11 @@ export function exportReduce(s: ExportState, e: ExportEvent): ExportState {
       return s.step === 'requested' || s.step === 'approved' ? { ...s, acknowledged: e.value } : s;
     case 'approve':
       return s.step === 'requested' && s.acknowledged ? { ...s, step: 'approving' } : s;
+    case 'refreshed': {
+      // While waiting: only a changed status moves on, the tick stays as it is.
+      if (s.step !== 'requested' || s.approval?.approvalId !== e.approval.approvalId) return s;
+      return e.approval.status === s.approval.status ? s : afterApproval(s, e.approval);
+    }
     case 'approved':
       return s.step === 'approving' || s.step === 'requested' ? afterApproval(s, e.approval) : s;
     case 'download':

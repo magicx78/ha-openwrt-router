@@ -19,7 +19,7 @@ function jsonResponse(status, body, headers = {}) {
 
 test('paths stay under the diagnostics prefix and carry no query or identity', () => {
   assert.equal(DIAG_BASE, '/api/openwrt_topology/diagnostics');
-  assert.deepEqual(Object.values(diagPaths).sort(), ['history', 'overview', 'run', 'settings']);
+  assert.deepEqual(Object.values(diagPaths).sort(), ['details', 'history', 'overview', 'run', 'settings']);
   for (const p of Object.values(diagPaths)) assert.doesNotMatch(p, /[?&=]/);
 });
 
@@ -146,4 +146,16 @@ test('without hass the client says not connected, no request is made', async () 
   const api = createDiagApi(() => null, { fetch: async () => { called += 1; return jsonResponse(200, {}); } });
   await assert.rejects(() => api.overview(), e => e instanceof DiagApiError && e.code === 'not_connected');
   assert.equal(called, 0);
+});
+
+test('details ask for one router by its pseudonym, or for Home Assistant', async () => {
+  const urls = [];
+  const api = createDiagApi(() => hass(), {
+    fetch: async url => { urls.push(url); return jsonResponse(200, { state: 'ready', detail: 'brief', finding: null, context: null }); },
+  });
+  await api.details(null);
+  await api.details(`rtr_${'a'.repeat(32)}`);
+  assert.deepEqual(urls, [`${DIAG_BASE}/details`, `${DIAG_BASE}/details?router_id=rtr_${'a'.repeat(32)}`]);
+  for (const bad of ['192.0.2.1', 'rtr_x&a=b', '']) await assert.rejects(() => api.details(bad), DiagApiError);
+  assert.equal(urls.length, 2);
 });

@@ -36,11 +36,12 @@ bekannt, geht nur einzeln. **Der erste Fehler beendet den Lauf**, die übrigen R
 ## Was auf dem Router passiert
 
 Das Update macht OpenWrt selbst mit [`owut`](https://openwrt.org/docs/guide-user/installation/sysupgrade.owut)
-(seit 25.12 in den offiziellen Images). Home Assistant ruft es über SSH mit bestätigtem Host-Schlüssel auf.
+(seit 25.12 in den offiziellen Images, außer bei Geräten mit wenig Flash-Speicher, zum Beispiel Cudy WR3000 v1). Home Assistant ruft es über SSH mit bestätigtem Host-Schlüssel auf.
 
 | Schritt | Was geschieht | Schutz |
 |---|---|---|
 | Prüfen | `owut check` | gleiche Version wie bei der Bestätigung, mindestens 32 MB freier Speicher, kein Paket fehlt oder würde älter |
+| „owut“ installieren | nur auf Knopfdruck, wenn es fehlt: `apk add owut` aus den Paketquellen des Routers, danach wird neu geprüft | mindestens 1 MB freier Flash; abgelehnt, wenn dabei ein anderes Paket geändert oder entfernt würde |
 | Backup | Backup des Konfigurationsmanagers (Grund „vor Firmware-Update“) | nur ein vollständiges Backup zählt |
 | Bauen | `owut download`: der Bau-Server von OpenWrt baut ein Image mit genau den installierten Paketen | SHA-256 des Bau-Servers |
 | Einspielen | `owut verify`, dann `sysupgrade` | Prüfsumme noch einmal, `sysupgrade --test` (passt das Image zum Gerät?), nie mit `--force` |
@@ -73,7 +74,7 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
   Home Assistant, Riegel, Rechte. Simulierte Router.
 - `scripts/openwrt_vm_firmware_test.py`: echtes OpenWrt 25.12.6 in einer virtuellen Maschine wird mit genau
   diesen Befehlen auf 25.12.7 gebracht, mit einem Zusatzpaket, geänderten Einstellungen und absichtlich
-  beschädigten Images (Workflow `openwrt-vm.yaml`).
+  beschädigten Images. „owut“ wird dort vorher entfernt und wieder installiert (Workflow `openwrt-vm.yaml`).
 
 ## Vor der Freigabe
 

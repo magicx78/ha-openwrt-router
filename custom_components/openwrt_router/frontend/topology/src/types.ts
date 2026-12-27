@@ -339,6 +339,8 @@ export interface SwitchUplink {
   conflict: SwitchConflict[] | null;
   /** 1.57.0: how the switch port is known (entered or from the MAC table). */
   switchPortProvenance?: SwitchProvenance | null;
+  /** The owner entered the link without a gateway port: the port comes from both MAC tables. */
+  gatewayPortDerived?: true;
 }
 
 export interface SwitchNode {

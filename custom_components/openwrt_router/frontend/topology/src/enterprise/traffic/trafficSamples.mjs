@@ -133,7 +133,7 @@ export function clients() {
   return {
     ...base(), total: 1, truncated: false,
     clients: [{
-      client_ref: CLI1, link: 'wifi', identity: 'registry', value_kind: 'station', perspective: 'client', router_id: RID2,
+      client_ref: CLI1, history_point_id: 'tpt_' + '3'.repeat(16), link: 'wifi', identity: 'registry', value_kind: 'station', perspective: 'client', router_id: RID2,
       radio_id: PLANTED_IFNAME, location_source: 'station_counters', port: null, down_bps: 12_000_000, up_bps: null,
       down_bytes: 900_000_000, up_bytes: 80_000_000, covered_s: 7200, avg_down_bps: null, avg_up_bps: null,
       max_down_bps: null, max_up_bps: null, vlan_id: null, coverage: 'partial', coverage_reasons: ['station_counters_only'],

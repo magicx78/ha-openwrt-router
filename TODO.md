@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.66.0
+Stand: 2026-12-27 · Version: v1.67.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,7 +13,7 @@ Stand: 2026-12-27 · Version: v1.66.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (18)
+### Braucht den Nutzer (17)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -38,33 +38,39 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Ortsfestes Gerät mit −88 dBm am Gateway:** Kein Router empfängt es gut; Standort oder
   näherer AP nötig (`docs/plans/2026-12-21-schwache-wlan-signale.md`). (frühere Arbeitssitzungen)
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
-  `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 noch rund 40 Zweige auf
-  GitHub, dazu Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
-  `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6. (Feldprüfung 2026-12-21)
+  `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
+  gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
 - [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
   erledigt, der Nutzer muss nichts mehr selbst prüfen. (Self-Healing-Abnahme vom 2026-12-22 (ap5))
 - [ ] **LLM-Konnektor mit einem echten MCP-Client prüfen** (Claude Desktop oder Claude Code an
   `/api/mcp/openwrt_router`, eigener Admin): alle sieben Werkzeuge, keine MAC in den Antworten,
   Reparaturhinweis `llm_connector_mcp_exposure` bei offenem `/api/mcp`, Audit-Zähler je Stunde.
   (1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150))
+- [ ] **KI-Zugang mit Aktionen verbinden:** Option einschalten, `/api/mcp/openwrt_router_control` im KI-Programm
+  eintragen und sich in Home Assistant anmelden. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
   (Configuration Manager)
-- [ ] **WAN-Entities auf `ap2`/`ap4`** stehen weiter auf `unknown` (E3: kein
-      Registry-Eingriff, `enabled_default` wirkt nur bei neuen Entities) –
-      bei Bedarf in HA von Hand deaktivieren. (Fehlerkorrektur nach 1.37)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **Router-Updates per Klick:** Der erste echte Router ist seit dem 2026-12-27 freigegeben (`FIRMWARE_TRIAL`,
-  nur mit Backup), das Update steht noch aus. Dabei Speicher, Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
+  nur mit Backup). Erste Prüfung am selben Tag: „owut“ fehlt dort ab Werk, nichts geändert, Knopf zum
+  Nachinstallieren gebaut. Das Update steht noch aus. Dabei Speicher, Dauer, Rückkehr, Pakete und WLAN prüfen;
+  danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (51)
+### Braucht die echte Anlage (54)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
+  `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
+  im Mittel 1,8 %, höchstens 8,4 %.
+- [ ] **1.66.0 im echten Home Assistant zu Ende prüfen:** KI-Link in den Optionen, für alle gespeicherte
+  Router-Positionen, und ob nach einem Neustart kein zweites Backup mehr entsteht.
+- [ ] **Panel-Karte mit der Screenshot-App fotografieren:** Dashboard mit `custom:openwrt-panel-card` anlegen und jede
+  Ansicht einmal aufnehmen. Im Test-Home-Assistant geprüft (2026-12-27). (LLM-Konnektor, Bilder)
 - [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
@@ -215,115 +221,17 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (21)
+### Machbar ohne echte Hardware (0)
 
-Nächste Kandidaten für die Umsetzung.
+Zurzeit nichts offen (Stand 2026-12-27).
 
-- [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
-      Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
-      `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
-      (z. B. am `lan2` des APs) per Ableitung am Gateway, weil dessen FDB ihn am Switch-Port
-      zeigt (docs/network-intelligence.md, „How the router tree is built“).
-  (NI-Topologie: LLDP hinter abgeleiteter Kante)
-- [ ] **Letzte bekannte Lage je Router-Eintrag speichern:** Network Intelligence vergisst die
-      Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
-      letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
-      nachweislich hinter dem Ziel hing oder dessen Adresse nutzte, weiter hart sperren, statt
-      nur per Häkchen bestätigt zu werden (docs/self-healing.md 18.10). Für einen geladenen, seit
-      30 Minuten nicht erreichbaren Router liest die Herleitung schon seine letzten Daten im
-      Speicher (Review P1-2); nach einem HA-Neustart oder für deaktivierte Einträge fehlen sie.
-  (Self-Healing: abgeschaltete oder stumme Router-Einträge)
-- [ ] `enabled` für die procd-Ursache nur aus frischem `rc list` (heute bis 6 h alt,
-      Review P2-1) und Alter der DHCP-Konfiguration begrenzen (bis ~1 h, P2-2) – ohne neue
-      Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar. (Nach einem
-      Lesefehler ist die DNS-Abhängigkeit seit Review 4 unbekannt; die Pool-Zählung behält
-      weiter den alten Stand.) (Self-Healing C2-I)
-- [ ] **Switch-Kante, P3 aus dem Review von #139:** eigene Linienart für „abgeleitet“ ist da; offen:
-  abgeleiteten Gateway-Port ergänzen, wenn nur der Switch-Port eingetragen ist; Hinweis
-  „Reihenfolge unklar“ bei Gleichstand zweier Switches.
-  (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
-- [ ] **Topologie: zwei nur per Mesh angebundene Router, die sich gegenseitig sehen** – einer
-  bekommt keinen Eltern-Router. Panel arbeitet in Kreisfällen global nach Rang, das Backend
-  pro Router (P3 aus dem Review von #136). (1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel))
-- [ ] **Mock und echtes Datenformat abgleichen:** Der Mock hatte nur wan/lan1–3 (keine WLAN-,
-  Tunnel- und Conduit-Einträge) und Ports nicht im Backend-Format `port_stats`, der Adapter
-  verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
-  umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
-  prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
-  desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
-  vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
-  (1.58.2 (WLAN-Schalter #120, Panel #121))
-- [ ] **Gemeinsamer SSH-Pfad prüft keinen Host-Key:** der SSH-Fallback des Polls und
-      die übrigen SSH-Aufrufe außerhalb des gepinnten Wegs verbinden weiter mit
-      `known_hosts=None` (`api.py`). Der gepinnte Weg (Backup, ACL-Schreiben) meldet
-      sich seit 7c82e78 erst bei bestätigtem Key an; der erste Kontakt dort sendet
-      keine Zugangsdaten. Prüfen, ob der gemeinsame Pfad dieselben Pins nutzen kann. (Enterprise Core)
-- [ ] **Passphrase in einem Schritt ändern** (heute: ausschalten, neu einrichten, alte Archive
-      umwandeln). (Configuration Manager)
-- [ ] **Klartext-Reste außerhalb der Versionen:** Archive in `removed/` und `orphaned/` werden nicht
-      verschlüsselt, ältere Home-Assistant-Backups auch nicht. (Configuration Manager)
-- [ ] **Ausgang des SSH-Archivwegs merken** (PR 59, Nachprüfung). Root auf HTTPS, `cgi-io`
-      fehlt, SSH-Port von Home Assistant aus zu: Jeder Tageslauf fordert das Archiv an und
-      endet unvollständig (`unreachable`/`timeout`), bis die nächste Probe läuft. Wie beim
-      cgi-Weg (`_cgi_seen`) den echten Ausgang des SSH-Wegs merken, damit Anzeige
-      (`config.ssh_root`) und Lauf-Entscheidung früher nachziehen. Seit 1.46.1 nennt das
-      Panel den SSH-Weg und den nächsten Schritt ehrlich. (Configuration Manager)
-- [ ] **W1** NI: öffentliche Schnittstelle für Kandidaten, damit Traffic-Auffälligkeiten
-      NI-Vorfälle werden (heute nur Kern-Ereignisse). (Traffic Analytics)
-- [ ] **W3** Core: gemeinsames Client-Pseudonym über Module (heute ergibt dieselbe MAC in
-      Traffic und Security verschiedene `cli_…`; das Security Center ordnet deshalb im Speicher zu).
-  (Traffic Analytics)
-- [ ] **W6 (Rest)** WiFi RF: lesende API je Station für die Byte-Zähler (`AssocCounters`),
-      damit Traffic kein eigenes `iwinfo assoclist` braucht. Airtime je Radio, Retry-Rate je
-      Client und die Radio-Kennung gibt es seit 1.49.1. (Traffic Analytics)
-- [ ] **W7** Netzwerkdiagnose: Latenz/Verlust je Router für die Korrelation. (Traffic Analytics)
-- [ ] **W8** `client_engine`: kabelgebundene Clients (heute nur WLAN). (Traffic Analytics)
-- [ ] **B7a: v1.36-Reconnect-Zählung ablösen** (`AssociationTracker` →
-      Zählung aus der Client-Stabilität, 300 s → Log-Ereignisse), eigener
-      späterer PR. Entschieden (2026-11-17): bis dahin bleiben beide Zählungen;
-      die Ablösung ändert das Verhalten des Sensors `unstable_clients`. (Client-Stabilität)
-- [ ] **`infra` je Radio statt je Router** bei `wifi_radio_change`: heute
-      markiert ein Kanalwechsel 300 s lang den ganzen Router. Braucht in
-      `client_history.py` eine `infra`-Zuordnung je Router und Radio.
-      1.48.0 Teil 2 (WiFi RF) hat das geprüft und NICHT gebaut (offene
-      Frage): Logzeilen kennen ihr Interface (Phy sauber), aber ein Client,
-      der nur aus der Liste verschwindet, kennt in `client_history` nur sein
-      Band, nicht die Phy; bei zwei Radios im selben Band ist Band→Phy nicht
-      eindeutig. Nur die Logzeilen zu verfeinern, würde denselben Abbruch je
-      nach Quelle verschieden einstufen. Dafür müsste `ClientObs` die Phy
-      mitführen. (Client-Stabilität)
-- [ ] **Aufräumen aus P8 (Code, eigener Auftrag):** `_record_events` im
-      Coordinator entfernen, sobald das Panel umgestellt ist; Panel-Regeln aus
-      `useAlerts.ts` bis auf „möglicher Router/Repeater“ entfernen; Tab
-      „Alarme“ danach zusammenführen. (Network Intelligence)
-- [ ] Per-Client Traffic Chart — RX/TX-Verlauf pro WLAN-Client
-  (Topology Frontend (Wunschliste, unverändert offen))
-- [ ] **7. Übersicht offener Türen:** UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
-  (Ideen aus dem Vergleich mit ähnlicher Software)
-
-### In einem eigenen Thread oder Pull-Request (10)
+### In einem eigenen Thread oder Pull-Request (2)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
-- [ ] **Router zurückstellen** (zum Beispiel während eines Tests): Die Logik kennt den Grund
-  „Router zurückgestellt“, es fehlt die Bedienung. (WLAN-Abstimmung)
 - [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
   Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
   Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`. (WLAN-Abstimmung)
-- [ ] **802.11r/k/v der Router lesen** und flottenweit vergleichen (heute nur usteer). Braucht eine
-  neue lesende Abfrage in `api.py`. (WLAN-Abstimmung)
-- [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet. (WLAN-Abstimmung)
-- [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
-  (Hinweis auf neue OpenWrt-Versionen)
-- [ ] **Option „zweiter Admin muss Export freigeben“.** Heute darf der Anfordernde seinen
-      eigenen Export freigeben (das Audit vermerkt die Selbstfreigabe); als Option soll eine
-      Freigabe durch einen anderen Admin erzwungen werden können. (Configuration Manager)
-- [ ] **Ansicht für die Detail-Route** (`/details`) im Panel. (Network Diagnostics / Netzwerkdiagnose)
-- [ ] **Ziele und Bereichslisten im Panel bearbeiten:** heute nur Anzeige, Änderung über die
-      Route `settings`. (Network Diagnostics / Netzwerkdiagnose)
-- [ ] **Jitter-Baseline speisen:** der Baustein existiert, die Laufzeit nutzt ihn nicht.
-  (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -339,7 +247,7 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (49)
+### Nur Idee oder bekannte Grenze (55)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
@@ -584,8 +492,32 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
 ---
+- [ ] **Störungs-Markierung je Funkmodul statt je Router** (`infra` bei `wifi_radio_change`): bleibt je Router.
+      Ein Kanalwechsel entschuldigt Abbrüche 300 Sekunden lang am ganzen Router. Verschwindet ein Client nur
+      aus der Liste, ist bei zwei Funkmodulen im selben Band nicht eindeutig, an welchem er hing; derselbe
+      Abbruch würde je nach Quelle verschieden gezählt. (Client-Stabilität)
+- [ ] **W1 Traffic-Auffälligkeiten als Vorfälle in Network Intelligence:** bewusst nicht. Viel Verkehr ist keine
+      Störung; ein Vorfall würde den Gesundheitswert senken und Meldungen auslösen. Sie stehen im Tab
+      „Anomalien“ und zählen im Security Center als Indikator. (Traffic Analytics)
+- [ ] **W3 Ein Client-Pseudonym für alle Module:** bewusst nicht. Getrennte Pseudonyme verhindern, dass sich
+      Verläufe zweier Module außerhalb von Home Assistant verknüpfen lassen, und ein Wechsel würde den
+      gespeicherten Verlauf abschneiden. Wo es nötig ist, ordnet das Panel im Speicher zu. (Traffic Analytics)
+- [ ] **W6 Stationszähler gemeinsam mit der Funkanalyse lesen:** spart höchstens einen Aufruf je
+      WLAN-Schnittstelle in 5 Minuten, und nur wenn zwei ab Werk ausgeschaltete Optionen zugleich an sind.
+      (Traffic Analytics)
+- [ ] **W8 Kabelgeräte in der Client-Stabilität:** am Kabel gibt es weder Signal noch Abbruchgründe, und OpenWrt
+      zählt keine Bytes je Kabelgerät. Anwesenheit am Kabel gibt es als eigene Funktion. (Traffic Analytics)
+- [ ] **B7a Alte Reconnect-Zählung ablösen:** bewusst nicht. Der Sensor `unstable_clients` würde dabei seine
+      Bedeutung ändern und ohne die Client-Stabilität ausfallen. Beide Zählungen bleiben. (Client-Stabilität)
 
 ## Themen: Hintergrund und Erledigtes
+
+### 1.66.0 an der echten Anlage (2026-12-27, nur angesehen)
+
+- [x] Zeile „Verkehr“ in den Port-Details: Werte in beide Richtungen am LAN1 des Gateways.
+- [x] Häkchen „Ich kenne dieses Gerät“ steht im Geräteformular (nicht gespeichert).
+- [x] Sprung aus der Zeitreise landet im Verlauf der Netzwerkdiagnose.
+- [x] Kanalplan: ap3 ist nicht mehr „ungeprüft“, die anderen Router schon; nur an ap3 ist die Funkanalyse an.
 
 ### Durchgang an der echten Anlage (2026-12-27, 1.65.0, nur lesend)
 
@@ -608,6 +540,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
+- [x] **Router zurückstellen:** Der vorhandene Wartungsmodus gilt jetzt auch hier; kein zweiter Schalter.
+- [x] **802.11r/k/v vergleichen:** aus der WLAN-Konfiguration, die jede Abfrage ohnehin liest, ohne neuen Aufruf.
+  Beim SSH-Weg fehlen die Angaben.
+- [x] **Eigene WLANs erkennen,** auch wenn ein Router seine Adressen nicht meldet: dann zählt der Name.
 - [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
   Gründen, Reihenfolge und Rückweg (`tests/test_wifi_tune_v1620.py`, im Browser mit Beispieldaten
   geprüft).
@@ -682,6 +618,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **An der echten Instanz geprüft (1.61.0, 2026-12-27):** sechs Router mit neuerer Version, ein
   Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
+- [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
+  neue Version (seit 1.65.0).
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 
@@ -691,6 +629,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
   auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
 - [x] Riegel für genau einen Router geöffnet (`FIRMWARE_TRIAL`), nur mit Backup, mit simulierten Routern geprüft.
+- [x] „owut“ auf Knopfdruck nachinstallieren, geprüft mit simulierten Routern und in der virtuellen Maschine.
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 
@@ -745,6 +684,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] **An der echten Instanz geprüft (2026-12-27):** Statusleiste, Seitenleiste, Fußzeile und Tab
   „Alarme“ zeigen dieselbe Zahl.
+- [x] **Mock und echtes Datenformat abgeglichen:** Switch und Self-Healing nutzen schon Beispiele aus echten Antworten.
+  Neu: ein Gateway-Beispiel aus echter Abfrage (`tests/test_panel_gateway_fixture.py`), gegen das Panel und Mock geprüft
+  werden. Keine Abweichung gefunden.
 
 ### Offen aus früheren Arbeitssitzungen (übernommen 2026-12-27)
 
@@ -787,6 +729,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus der Feldprüfung 2026-12-21 (1.59.11 bis 1.59.13)
 
+- [x] **Funkanalyse an ap3 eingeschaltet** (2026-12-27, mit Ja des Nutzers): Auslastung und erlaubte Kanäle,
+  Abstand 10, ohne die zwei teureren Abfragen.
 - [x] **Panel-Zählung vereinheitlichen:** Oben standen „4 Probleme“, im Tab „Alarme“ dagegen
   „11 Probleme“. Oben zählten nur die Regel-Alarme, im Tab zusätzlich jedes Gerät mit
   Warnstatus, auch wenn es schon einen Alarm hatte (4 + 7). Jetzt eine Zählung für
@@ -867,11 +811,21 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   `routers_without_place` = 0; ap5 unter ap2 mit beobachteter Kante; ap6 unter ap4 mit
   Mesh-Kante (`link` = `mesh`); Häkchen-Liste bei ap3 ohne ap5. Log ohne Fehler der neuen
   Mesh-Abfrage, Self-Healing weiter „Beobachten“.
+- [x] **Switch-Port-Belegung für den NI-Baum:** nicht nötig. Den genannten Fall (AP ohne LLDP hinter einem anderen AP)
+  löst seit 1.59.7 die MAC-Tabelle des vorderen APs. Die Tabelle des Switches zeigt nur, dass zwei Router am selben
+  Port hängen, nicht, welcher vorne liegt (docs/network-intelligence.md, „Limits“).
 
 ### Offen aus dem Fix „Info-Vorfälle am Uplink“ (Self-Healing, PR #154)
 
 - [x] **Sicherheitsfunde zu einem einzelnen Client** sperren weiter an allen Routern. Entschieden am
   2026-12-27 für die vorsichtigere Variante, Begründung in `docs/self-healing.md` 12.3.
+
+### LLM-Konnektor: Aktionen und Bilder
+
+- [x] **Aktionen über eine zweite Adresse,** eigener Schalter, ab Werk aus (`tests/test_llm_actions.py`; am 2026-12-27 über
+  den echten MCP-Server eines Test-Home-Assistant mit simuliertem Router ausgeführt).
+- [x] **Panel als Dashboard-Karte** für Bildschirmfotos (`custom:openwrt-panel-card`).
+- [x] **Anmeldung nach einem Neustart** bei nur einem Router (im selben Test gefunden und behoben).
 
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
 
@@ -949,6 +903,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140)
 
+- [x] **Switch-Kante, P3 aus dem Review von #139:** Fehlt beim eingetragenen Switch-Port der Gateway-Port,
+  ergänzt ihn die Ableitung aus beiden MAC-Tabellen; bei Gleichstand zweier Switches steht
+  „Reihenfolge unklar“ im Hinweis. Ein Switch, der die Adresse des anderen selbst lernt, gilt als vorderer.
 - [x] **An der echten Instanz geprüft** (Teil A, A6, A11, A19):
   Switch-Kante Gateway → Switch abgeleitet, Self-Healing-Tab ohne Bedienelemente, alle Router
   „Beobachten“, Schreib-Routen 403.
@@ -962,6 +919,11 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel)
 
+- [x] **Topologie: zwei nur per Mesh angebundene Router, die sich gegenseitig sehen** – einer
+  bekommt keinen Eltern-Router. Panel arbeitet in Kreisfällen global nach Rang, das Backend
+  pro Router (P3 aus dem Review von #136). (1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel)) Gebaut: Ein Router unterhalb weicht auf
+  seinen nächsten Weg aus; gibt es keinen, hängt der oberste vermutet am Gateway. Das Backend
+  liefert je Router genau einen Weg ohne Kreis, das Panel muss nichts mehr auflösen.
 - [x] **An der echten Instanz geprüft** (Teil A, A6, A11, A19):
   Uplinks, keine doppelten Kanten in der Verkabelung, leere Buchsen dunkel, AP-Uptime,
   Geräte-Tab ohne Platzhalter-Signal, Self-Healing überall „Beobachten“, Schreib-Routen 403.
@@ -1006,6 +968,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **Security Center: Router als gekürzte ID:** erledigt, siehe Router-Namen.
 - [x] **Suche** dunkelt Karten ohne Treffer ab; Treffer unter den Clients sind markiert.
 - [x] **Mock-Daten:** die Karten zählen die Clients aus der Liste.
+- [x] **Client-Liste über den Kanal zuordnen:** Gleicher Name auf zwei Funkmodulen desselben Bands: Feste, verschiedene
+  Kanäle ordnen die Geräte zu, wenn sie genau den gerade genutzten Kanälen entsprechen. Sonst weiter keine Liste.
 
 ### Automatische Erkennung (Plan `docs/plans/2026-12-01-discovery.md`, 1.56.0)
 
@@ -1020,6 +984,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Self-Healing (Phase 7, Entwicklerdoku `docs/self-healing.md`, ausgeliefert nur Observe)
 
+- [x] **Alter von `enabled` und der DHCP-Konfiguration begrenzt** (C2-I, P2-1 und P2-2): Steht dnsmasq, wird
+  `rc list` sofort und dann alle 30 Minuten gelesen (sonst weiter alle 6 h); die Pool-Zählung ist nach
+  zwei ausgefallenen Lesungen unbekannt. Nur mit simulierten Routern geprüft.
 - [x] **An der echten Instanz geprüft** (Teil A, A2 bis A4, A6, A7): Entitäten je Router und
       Flotte da, Flotten-Modus „observe“, Tab rendert, keine doppelten oder `unavailable`
       Registry-Einträge, keine neuen WLAN-Schalter.
@@ -1028,6 +995,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **Tab: Block `escalation` der Übersicht anzeigen** (C2-G, 1.59.3).
 - [x] **Eigener Audit-Modulname für die Drücke (K1-7)** und Security-Veto erst ab
       Schwere `warning` (K1-6), beides mit C2-F (1.59.1).
+- [x] **Letzte bekannte Lage abgeschalteter Router speichern:** entfällt (Entscheidung 2026-12-27). Eine harte Sperre
+      aus alten Daten würde die ganze Flotte wieder wegen eines Routers sperren, der für immer weg ist. Das
+      Häkchen je Router bleibt (docs/self-healing.md 18.10).
 
 ### Network Time Machine (Plan `docs/plans/2026-11-21-network-time-machine.md`, 1.50.0 bis 1.52.0)
 
@@ -1056,6 +1026,9 @@ Entwicklerdoku: `docs/time-machine.md`.
 Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 `docs/dev/configuration-api-v1.md`, ACL: `docs/dev/acl-tiers.md`.
 
+- [x] **Gemeinsamer SSH-Pfad prüft den Host-Key,** sobald ein Admin ihn bestätigt hat; ein anderer Key wird vor
+      der Anmeldung abgelehnt und einmal im Audit vermerkt. Ohne bestätigten Key wie bisher ohne Prüfung,
+      damit der Fallback auf keinem bestehenden Router ausfällt.
 - [x] Stabile Router-ID, Registry, Identität, Capabilities, Audit-Log (Teil 1).
 - [x] Guard mit Freigaben, Versionsspeicher, Configuration API v1 (Teil 2).
 - [x] 1.44.0: gestufte ACL über HA-Neustarts erhalten, ACL-Angebot über den Core
@@ -1082,6 +1055,14 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 
 Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 
+- [x] **Option „ein zweiter Admin muss zustimmen“** (2026-12-27): `export_second_admin`, ab Werk aus, ein Schalter
+      für alle Router; nur der Export ist betroffen, die Regel wird beim Antrag festgelegt.
+- [x] **Passphrase in einem Durchgang ändern** (2026-12-27): neuer Schlüssel, ältere Archive werden von
+      selbst umgestellt, kein Zwischenstand im Klartext (docs/configuration-manager.md, Abschnitt 15).
+- [x] **Klartext-Reste in `removed/` und `orphaned/`** werden beim Umwandeln mit verschlüsselt (2026-12-27).
+      Ältere Home-Assistant-Backups bleiben, wie sie sind: An diese Kopien kommt die Integration nicht.
+- [x] **Ausgang des SSH-Archivwegs merken** (2026-12-27): Die Anzeige folgt dem letzten echten Versuch. Die
+      Lauf-Entscheidung bleibt bewusst: Jeder Lauf fragt weiter, damit das Archiv ohne Zutun wiederkommt.
 - [x] Phase 1: Backup (Archiv, UCI-Snapshot, Inventar), Zeitplan, Dienst
       `openwrt_router.create_config_backup`, Versionen mit Dedup und GFS-Aufbewahrung (Core),
       Drift mit Bereichen und Risikostufen, Diff, Restore-Prüfung, Sensoren, Panel-Tab
@@ -1113,6 +1094,9 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
 - [x] **W2** Security Center: auffällige Traffic-Muster zählen als Indikator am Gerät; Mengen und neue
       Ziele nicht.
 - [x] **„Verworfen“-Zeile getrennt:** Verdichtung, Ersatz und Ablauf stehen unter „Aufgeräumt (kein Verlust)“.
+- [x] **Verlauf je WLAN-Client:** Knopf „Verlauf zeigen“ an jeder Client-Karte im Tab „Clients & VLANs“.
+- [x] **W7** Netzwerkdiagnose: Latenz und Verlust je Router fließen über `history_view` in „Kapazität“ und Engpass-Hinweise
+      ein (geprüft in `tests/test_traffic_rf_adapter.py`).
 
 ### Security Center (Plan `docs/plans/2026-11-17-security-center.md`, 1.46.0)
 
@@ -1154,6 +1138,9 @@ Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
       simulierten Routern und einem OpenWrt 25.12 in einer virtuellen Maschine.
 - [x] **Gateway-Glied messen:** durch die Tests vom Router aus; ohne sie bleibt der Binärsensor
       „Gateway erreichbar“ unbekannt (`not_measured`).
+- [x] **Einzelheiten, Ziele und Jitter:** Ansicht für die Route `details`, Ziele und Bereichslisten im Panel einstellbar,
+  Jitter-Baseline auch für die Tests vom Router aus, „höher als üblich“ im Verlauf. Geprüft mit Tests und im
+  Browser mit Beispieldaten (1200 und 390 px), noch nicht an der echten Anlage.
 - [x] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`)** bleibt: Sie ist seit 1.61.0 die Quelle
       des Internet-Protokolls.
 - [x] **„Experte“ bei verstummter nächster Station** sagt „antwortet nicht mehr“ statt „Mögliche
@@ -1188,6 +1175,9 @@ Ausgeliefert. Nutzerdoku: `docs/network-intelligence.md`.
       verlangt es, HA 2026.12.3 nimmt es bei Custom-Integrationen weiter an. Umstellen, wenn die
       Mindestversion steigt.
 - [x] **Belege im Incident-Detail gruppiert:** eine Zeile je Art mit Anzahl und erstem Zeitpunkt.
+- [x] **Aufräumen aus P8 entfällt** (Entscheidung 2026-12-27): Die Regeln in `useAlerts.ts` sind heute die eine
+      Problemzählung für „Einfach“, Karten, Statusleiste und „Alarme“ und arbeiten auch ohne Network Intelligence.
+      `_record_events` füllt die Zeitleiste in den Router-Details.
 
 ### Nach Installation von 1.39.0 (Plan `docs/plans/2026-10-28-ssh-polling-und-audit.md`)
 
@@ -1220,6 +1210,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 
 ### Fehlerkorrektur nach 1.37 (Plan `docs/plans/2026-10-27-fehlerkorrektur-nach-1.37.md`)
 
+- [x] **WAN-Entities auf `ap2`/`ap4`:** alle sind in Home Assistant deaktiviert (nachgesehen am 2026-12-27).
 - [x] P1/P2/P6 (v1.37.5), P3 + ACL v7 (v1.38.0), P4 (v1.38.1), P5 + B2 (v1.38.2),
       B1 (drei Config-Entries ohne Router entfernt).
 - [x] **Release v1.38.2 geprüft:** Der Release-Text ist der CHANGELOG-Abschnitt. Die Anzeige im
@@ -1295,6 +1286,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   - [x] Am echten Panel angesehen (1.63.0, 2026-12-27, nur lesend): sieben Zugänge, fünf Standardregeln,
     UPnP nicht installiert, Hinweis auf den vorgeschalteten Router stimmt. Dabei gefunden und in 1.64.0
     behoben: Telefonie-Ports wurden als „Webmin“ gedeutet.
+  - [x] UPnP über IPv6 (Pinholes), wo der Router eine eigene Datei dafür führt (`upnp_lease_file6`,
+    2026-12-27). Ältere `miniupnpd`-Pakete schreiben sie nirgends auf; das bleibt eine Grenze.
 - [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
   Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
   - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des

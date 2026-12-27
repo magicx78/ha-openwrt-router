@@ -17,7 +17,9 @@ by ``device_ref`` (llm_output), foreign text only under ``untrusted``.
 checks the user (exists, active, admin), the rate limit and the arguments
 (own checks with hard limits, no schema library), runs the tool, finishes
 the answer (llm_output.finalize) and books it in the audit. Errors are
-fixed codes; an exception is logged by type only.
+fixed codes; an exception is logged by type only. ``llm_actions`` hands its
+own table to the same entry point; those tools additionally pass the limit
+for actions and leave one audit entry each.
 """
 
 from __future__ import annotations
@@ -52,6 +54,7 @@ ERROR_UNKNOWN_TOOL: Final = "unknown_tool"
 ERROR_CORE_NOT_READY: Final = "core_not_ready"
 ERROR_NOT_AUTHORIZED: Final = "not_authorized"
 ERROR_RATE_LIMITED: Final = "rate_limited"
+ERROR_ACTION_LIMIT: Final = "action_limit"
 ERROR_INTERNAL: Final = "internal"
 
 BANDS: Final = ("2.4g", "5g", "6g")
@@ -85,11 +88,12 @@ _SOURCE_SCAN_LIMIT: Final = 200
 
 
 class ToolError(Exception):
-    """A tool answer that is a fixed error code."""
+    """A tool answer that is a fixed error code, with a reason code if any."""
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, reason: str | None = None) -> None:
         super().__init__(code)
         self.code = code
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -113,6 +117,9 @@ class ToolContext:
     key: bytes | None
     wall: float
     tz: tzinfo
+    user_id: str | None = None
+    # an action notes here what it did, for its audit entry
+    trace: dict[str, str] = field(default_factory=dict)
 
 
 ToolFunc = Callable[[HomeAssistant, dict[str, Any], ToolContext], Awaitable[dict]]
@@ -128,6 +135,10 @@ class ToolSpec:
     params: tuple[Param, ...]
     run: ToolFunc
     needs_key: bool = False
+    # an action (llm_actions): changes something or makes a router work
+    action: bool = False
+    # an action that can cut connections or replace something
+    destructive: bool = False
 
 
 # --- routers ------------------------------------------------------------------------------
@@ -1389,11 +1400,14 @@ async def async_run_tool(
     *,
     user_id: str | None,
     audit: Any,
+    tools: Mapping[str, ToolSpec] = TOOLS,
 ) -> tuple[dict[str, Any], bool]:
     """Run one tool for ``user_id``: (answer, is_error). Never raises."""
-    spec = TOOLS.get(name)
+    spec = tools.get(name)
     if spec is None:
         return {"error": ERROR_UNKNOWN_TOOL}, True
+    trace: dict[str, str] = {}
+    reason: str | None = None
     try:
         await audit.async_bind()
         if not await async_user_is_admin(hass, user_id):
@@ -1403,20 +1417,35 @@ async def async_run_tool(
             audit.refused(name, user_id, ERROR_RATE_LIMITED)
             return {"error": ERROR_RATE_LIMITED}, True
         params = validate_args(spec, args)
+        if spec.action and not audit.allow_action(user_id):
+            audit.refused(name, user_id, ERROR_ACTION_LIMIT)
+            return {"error": ERROR_ACTION_LIMIT}, True
         key = await audit.async_device_key() if spec.needs_key else None
         if spec.needs_key and key is None:
             raise ToolError(ERROR_CORE_NOT_READY)
-        ctx = ToolContext(key=key, wall=time.time(), tz=dt_util.get_default_time_zone())
+        ctx = ToolContext(
+            key=key,
+            wall=time.time(),
+            tz=dt_util.get_default_time_zone(),
+            user_id=user_id,
+            trace=trace,
+        )
         data, size = out.finalize(await spec.run(hass, params, ctx))
     except (ToolError, out.OutputError) as err:
         code = err.code
+        reason = _code(getattr(err, "reason", None))
     except Exception as err:  # noqa: BLE001 - only a fixed code leaves
         _LOGGER.warning("LLM connector: tool %s failed (%s)", name, type(err).__name__)
         code = ERROR_INTERNAL
     else:
         _guard("audit", lambda: audit.record(name, user_id, size=size))
+        if spec.action:
+            _guard("audit", lambda: audit.acted(name, user_id, trace))
         return data, False
-    answer = {"error": code}
+    answer = {"error": code} if reason is None else {"error": code, "reason": reason}
+    if spec.action:
+        outcome = {**trace, "result": reason or code}
+        _guard("audit", lambda: audit.acted(name, user_id, outcome))
     _guard(
         "audit",
         lambda: audit.record(name, user_id, size=out.encoded_size(answer), error=code),
@@ -1427,6 +1456,7 @@ async def async_run_tool(
 
 __all__ = [
     "BANDS",
+    "ERROR_ACTION_LIMIT",
     "INCIDENT_SOURCES",
     "SEVERITIES",
     "TOOLS",

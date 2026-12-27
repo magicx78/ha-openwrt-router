@@ -87,6 +87,9 @@ export interface Advice {
   signal_dbm?: number | null;
   with?: string[];
   without?: string[];
+  setting?: string;
+  networks?: number;
+  routers?: string[];
 }
 
 export interface TuneData {
@@ -139,7 +142,7 @@ export const REASON_TEXT: Record<string, [string, string]> = {
   mesh_link: ['Mesh-Verbindung', 'Über dieses Funkmodul sind zwei Router per Funk verbunden. Beide Seiten müssten gleichzeitig wechseln.'],
   repeater_uplink: ['Verbindung des Repeaters', 'Über dieses Funkmodul hängt ein Repeater am Netz.'],
   uplink_parent_possible: ['Repeater auf demselben Kanal', 'Ein Repeater funkt auf demselben Kanal und hängt vielleicht an diesem Router. Er müsste dem Wechsel folgen.'],
-  router_held: ['Router zurückgestellt', 'An diesem Router läuft gerade ein Test.'],
+  router_held: ['Router zurückgestellt', 'Dieser Router ist gerade im Wartungsmodus.'],
   ambiguous_radio: ['Funkmodul nicht eindeutig', 'Name und Funkmodul lassen sich nicht sicher zuordnen.'],
   dfs_target: ['Radarkanal (DFS)', 'Auf dem Zielkanal muss der Router auf Wetterradar achten. Er schweigt vor dem Senden mindestens eine Minute und kann den Kanal wieder verlassen müssen.'],
   channel_not_universal: ['Kanal nicht sicher erlaubt', 'Es ist nicht bekannt, ob dieses Gerät den Zielkanal benutzen darf.'],
@@ -270,7 +273,13 @@ export const AREA_TITLE: Record<Advice['area'], string> = {
 export const AREA_EMPTY: Record<Advice['area'], string> = {
   width: 'Kein Hinweis: Schmalere Kanäle brächten bei dieser Kanalbelegung nichts.',
   power: 'Kein Hinweis. Verglichen wird nur, wo die Router ihre Sendeleistung melden.',
-  roaming: 'Kein Hinweis. Geprüft wird, ob die Client-Steuerung (usteer) auf allen WLAN-Routern antwortet.',
+  roaming: 'Kein Hinweis. Geprüft wird, ob die Client-Steuerung (usteer) auf allen WLAN-Routern antwortet und ob ein WLAN-Name überall dieselben Einstellungen für den Wechsel hat (802.11r, k und v).',
+};
+
+const ROAMING_SETTING: Record<string, string> = {
+  r: 'Schneller Wechsel (802.11r)',
+  k: 'Nachbarliste für Geräte (802.11k)',
+  v: 'Wechselvorschläge (802.11v)',
 };
 
 /** One piece of advice: [title, what it means and what to weigh]. */
@@ -301,6 +310,16 @@ export function adviceText(a: Advice): [string, string] {
       return [
         `Client-Steuerung antwortet auf ${a.with?.length ?? 0} von ${(a.with?.length ?? 0) + (a.without?.length ?? 0)} WLAN-Routern`,
         'usteer lenkt Geräte zur besten Station, wenn alle Stationen mitmachen. Läuft es nur auf einem Teil, fehlen ihm die anderen als Ziel. Das kann Absicht sein, zum Beispiel während eines Tests.',
+      ];
+    case 'roaming_mixed':
+      return [
+        `${ROAMING_SETTING[a.setting ?? ''] ?? 'Einstellung für den Wechsel'} nur auf einem Teil der WLAN-Router`,
+        `Betroffen: ${plural(a.networks ?? 0, 'WLAN-Name', 'WLAN-Namen')}. Geräte wechseln am ruhigsten, wenn derselbe WLAN-Name überall gleich eingestellt ist. Ältere Geräte kommen mit 802.11r nicht immer zurecht, „überall aus“ ist also auch in Ordnung.`,
+      ];
+    case 'roaming_domain':
+      return [
+        'Schneller Wechsel (802.11r) mit verschiedenen Mobility Domains',
+        `Betroffen: ${plural(a.networks ?? 0, 'WLAN-Name', 'WLAN-Namen')} auf ${(a.routers ?? []).join(', ')}. Der schnelle Wechsel klappt nur zwischen Stationen mit derselben Mobility Domain. Ohne eigenen Eintrag nimmt OpenWrt für denselben WLAN-Namen überall denselben Wert.`,
       ];
     default:
       return ['Weiterer Hinweis', 'Ein Hinweis, den diese Version des Panels nicht kennt.'];

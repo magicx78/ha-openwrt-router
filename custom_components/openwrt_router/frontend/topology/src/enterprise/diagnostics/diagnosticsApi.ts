@@ -9,8 +9,8 @@
  * Errors become DiagApiError(status, code, details): the server's `message`
  * is never kept. A 429's Retry-After header is read into details.retryAfter
  * (the callApi fallback cannot see headers, so there it stays null). Nothing
- * is logged or stored. Query strings are never built: the routes used here
- * take none. The run body carries configured target IDs only; anything that
+ * is logged or stored. The only query string is the router id of `details`
+ * (a pseudonym, checked before it is sent). The run body carries configured target IDs only; anything that
  * does not look like an ID is refused before a request is made.
  */
 
@@ -24,6 +24,7 @@ import {
   parseRunResult,
   parseSettingsView,
 } from './diagnosticsLogic.ts';
+import { parseDetail } from './diagDetail.ts';
 import type { DiagApi, DiagHass, SettingsUpdate } from './diagnosticsTypes';
 
 export const DIAG_BASE = '/api/openwrt_topology/diagnostics';
@@ -32,6 +33,7 @@ export const DIAG_BASE = '/api/openwrt_topology/diagnostics';
 export const diagPaths = {
   overview: 'overview',
   history: 'history',
+  details: 'details',
   settings: 'settings',
   run: 'run',
 };
@@ -138,6 +140,10 @@ export function createDiagApi(getHass: () => DiagHass | null, deps: DiagApiDeps 
 
   return {
     overview: async () => parseOverview(await json('GET', diagPaths.overview)),
+    details: async (routerId: string | null) => {
+      if (routerId !== null && !/^rtr_[0-9a-f]{32}$/.test(routerId)) throw new DiagApiError(400, 'invalid_request', { field: 'router_id' });
+      return parseDetail(await json('GET', routerId === null ? diagPaths.details : `${diagPaths.details}?router_id=${routerId}`));
+    },
     history: async () => parseHistory(await json('GET', diagPaths.history)),
     settings: async () => parseSettingsView(await json('GET', diagPaths.settings)),
     updateSettings: async (update: SettingsUpdate) =>

@@ -1,7 +1,8 @@
 """Firmware update: the shell commands on the router and how to read them.
 
 The update itself is done by OpenWrt's own tool ``owut`` (part of the official
-images since 25.12): it asks the official build server for an image with the
+images since 25.12, but not of those for devices with little flash; there
+:func:`prepare_command` installs it): it asks the official build server for an image with the
 packages this router has, downloads it and checks its SHA-256. ``sysupgrade``
 then checks that the image fits the device and keeps the settings. Nothing
 here forces anything: no ``-F``, no ``--force``, never ``-n``.
@@ -34,6 +35,8 @@ OWN_FILES: Final = (
 # The image is kept in memory (/tmp) until it is written.
 MIN_FREE_KB: Final = 32 * 1024
 MAX_LOST_FILES: Final = 50
+# owut and what it needs take far less; the rest stays free for the settings.
+MIN_FLASH_KB: Final = 1024
 _LOG_BYTES: Final = 3000
 
 _VERSION: Final = re.compile(r"\d{2}\.\d{2}\.\d{1,3}(-rc\d{1,3})?")
@@ -143,6 +146,30 @@ def check_command(version: str) -> str:
         'tail_log "$W.out"; grep -q "were downgraded" "$W.out" && D=1; '
         'rm -f "$W.out"; [ "$R" = 0 ] || fail check_failed; '
         '[ -z "$D" ] || fail downgrade; say ok'
+    )
+
+
+def prepare_command() -> str:
+    """Install ``owut`` from the router's own package sources.
+
+    Only adds packages: refused when apk would also upgrade, replace or
+    remove one. Nothing happens when ``owut`` is there already.
+    """
+    return (
+        _HEAD + "command -v owut >/dev/null && { say ok; exit 0; }; "
+        "command -v apk >/dev/null || fail no_owut; "
+        "D=/overlay; [ -d $D/upper ] || D=/; "
+        "say flash $(df -k $D | awk 'END{print $4}'); "
+        f"[ \"$(df -k $D | awk 'END{{print $4}}')\" -ge {MIN_FLASH_KB} ] "
+        "|| fail no_flash; "
+        'bad() { tail_log "$W.out"; rm -f "$W.out"; fail "$1"; }; '
+        'apk update >"$W.out" 2>&1 || bad owut_failed; '
+        'apk add --simulate owut >"$W.out" 2>&1 || bad owut_failed; '
+        "grep -qE 'Upgrading|Downgrading|Purging|Replacing|Reinstalling' "
+        '"$W.out" && bad owut_changes; '
+        'apk add owut >"$W.out" 2>&1 || bad owut_failed; '
+        "command -v owut >/dev/null || bad owut_failed; "
+        'tail_log "$W.out"; rm -f "$W.out"; say ok'
     )
 
 

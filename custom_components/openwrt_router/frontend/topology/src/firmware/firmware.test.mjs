@@ -85,7 +85,7 @@ test('only administrators get the card and the tab', () => {
 });
 
 test('the confirmation names order, loss, time, backup and what leaves the house', () => {
-  const props = { sending: false, onStart: () => {}, onCancel: () => {} };
+  const props = { sending: false, onStart: () => {}, onPrepare: () => {}, onCancel: () => {} };
   const check = { backup: false, state: 'ready', reason: null, approval_id: 'x', items: [item({ title: 'Garten' }), item({ lost: ['/root/x'] }), item({ title: 'Labor', error: 'no_owut' })] };
   const got = text(html('CheckPanel', { check, ...props }));
   assert.match(got, /2 Router können aktualisiert werden/);
@@ -94,6 +94,15 @@ test('the confirmation names order, loss, time, backup and what leaves the house
   const none = html('CheckPanel', { check: { ...check, approval_id: null, items: [item({ error: 'unreachable' })] }, ...props });
   assert.deepEqual(buttons(none).map(b => b.text), ['Schließen']);
   assert.deepEqual(buttons(html('CheckPanel', { check: { ...check, state: 'running', approval_id: null }, ...props })), []);
+});
+
+test('a missing owut has its own button; nothing is installed without it', async () => {
+  const props = { sending: false, onStart: () => {}, onPrepare: () => {}, onCancel: () => {} };
+  const check = { backup: true, state: 'ready', reason: null, approval_id: null, items: [item({ error: 'no_owut' })] };
+  assert.deepEqual(buttons(html('CheckPanel', { check, ...props })).map(b => b.text), ['„owut“ installieren und neu prüfen', 'Schließen']);
+  const running = more => text(html('CheckPanel', { check: { ...check, state: 'running', ...more }, ...props }));
+  assert.match(running({}), /noch nichts geändert/);
+  assert.match(running({ prepare: true }), /„owut“ fehlt, wird es installiert/);
 });
 
 test('a run shows where it is, and why it ended', () => {

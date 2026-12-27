@@ -410,6 +410,7 @@ export function parseSeries(v: unknown): Series {
 function parseClient(o: Obj): ClientRow {
   return {
     clientRef: str(o.client_ref) ?? '',
+    historyPointId: isPointId(o.history_point_id) ? o.history_point_id : null,
     link: str(o.link),
     identity: str(o.identity),
     routerId: str(o.router_id),

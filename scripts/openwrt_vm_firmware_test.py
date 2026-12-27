@@ -141,18 +141,38 @@ class FirmwareChecks(vmt.Checks):
             time.sleep(5)
         raise vmt.VmError(f"the build did not finish: {reply.log}")
 
+    def prepare(self) -> None:
+        """Devices with little flash come without owut: take it away first."""
+        fw, vm = self.fw, self.vm
+        print("    ", vm.sh("apk del owut 2>&1 | tail -3", 120))
+        self.expect("owut is gone", vm.sh("command -v owut"), "")
+        before = self.ask(fw.state_command()).packages or frozenset()
+        self.expect(
+            "the check says so", self.ask(fw.check_command(NEW)).error, "no_owut"
+        )
+        reply = self.ask(fw.prepare_command())
+        self.expect("owut is installed", reply.error, None)
+        print("     flash", reply.values.get("flash"), reply.log)
+        after = self.ask(fw.state_command()).packages or frozenset()
+        self.expect("nothing else is gone", before - after, frozenset())
+        print("     new:", sorted(after - before))
+        self.expect(
+            "a second time does nothing", self.ask(fw.prepare_command()).log, ""
+        )
+
     def run(self) -> None:
         self.fw = fw = _shell()
         vm = self.vm
+        vm.sh(
+            f"sed -i 's#{UPSTREAM}#{RELAY}/up#' /etc/apk/repositories.d/distfeeds.list"
+        )
+        self.prepare()
         vm.sh(f"uci set attendedsysupgrade.server.url={RELAY}")
         vm.sh("uci commit attendedsysupgrade; uci set system.@system[0].hostname=kept")
         vm.sh(
             "uci commit system; mkdir -p /root/x; echo a >/root/x/own; echo b >/usr/bin/own"
         )
         vm.sh(f"mkdir -p {ACL.rpartition('/')[0]}; echo '{{\"ha\":{{}}}}' >{ACL}")
-        vm.sh(
-            f"sed -i 's#{UPSTREAM}#{RELAY}/up#' /etc/apk/repositories.d/distfeeds.list"
-        )
         out = vm.sh("apk update 2>&1 | tail -2; apk add nano 2>&1 | tail -2", 180)
         self.expect(
             "an extra package is installed", "nano" in vm.sh("cat /etc/apk/world"), True

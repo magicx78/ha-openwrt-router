@@ -23,6 +23,7 @@ regelmäßigen Abfrage, nichts wird gespeichert, nichts verlässt Home Assistant
 | Weiterleitungen, Regeln, Zonen | `uci get firewall` | SSH `uci show firewall` |
 | UPnP an oder aus | `uci get upnpd` | SSH `uci show upnpd` |
 | Von Geräten geöffnete Ports | `luci.upnp get_status` (Paket `luci-app-upnp`) | SSH, Datei aus `upnp_lease_file` |
+| Dasselbe über IPv6 (Pinholes) | – (`luci.upnp` kennt nur IPv4) | SSH, Datei aus `upnp_lease_file6` |
 
 Die Rechte-Datei der Integration bleibt unverändert. Ein Benutzer `root` hat das Recht „uci firewall“ über
 das Paket `luci-app-firewall`; fehlt es, bleibt der SSH-Weg. Geht beides nicht, steht in beiden Ansichten
@@ -59,7 +60,11 @@ geschlossen, deshalb steht dort „vermutlich“.
 - **Sperrregeln** werden gezählt, nicht verrechnet. Ein Eintrag kann also strenger sein als angezeigt.
 - **Eigene Firewall-Skripte** (`include`) werden genannt, nicht ausgewertet. Dateien in `/etc/nftables.d`
   sind dem Panel unbekannt.
-- **UPnP über IPv6** fehlt in der Liste. Die Übersicht der Freigaben von Tunneln (Cloudflare, Tailscale)
+- **UPnP über IPv6** steht nur in der Liste, wenn das Paket `miniupnpd` des Routers dafür eine eigene Datei
+  führt (Option `upnp_lease_file6`, in neueren Paketständen) und SSH geht. Ohne diese Option schreibt der
+  Router die Pinholes nirgends auf, was das Panel lesen dürfte. Ist die Option da, aber die Datei nicht
+  lesbar, sagt das Panel das.
+- Die Übersicht der Freigaben von Tunneln (Cloudflare, Tailscale)
   ist nicht möglich: Sie brauchen keine Freigabe am Router.
 
 ## Schnittstelle

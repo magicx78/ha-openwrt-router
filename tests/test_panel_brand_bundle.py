@@ -144,6 +144,8 @@ BUNDLE_VERSIONS = {
     # the panel in English too: from here on the hash covers loader, German and
     # English bundle together
     "a1fbde5389e833c63052ee354614b953695d23b26d910ac4548247b9c13b54b3": "20261227-english3",
+    # 1.67.0: package 7, owut button and panel card together
+    "fdfbf29410fea159584c5a87545c59c887efba9513e1bc834c9c7a0ee781d7e6": "20261227-bundle167-1",
 }
 
 CDN_HOSTS = (

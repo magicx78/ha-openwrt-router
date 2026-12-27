@@ -342,6 +342,35 @@ def test_lease_file() -> None:
     assert second["expires"] is None
 
 
+PINHOLES = (
+    "TCP;2001:db8::30;8123;;0;1;2000;Haus;Technik\n"
+    "kaputt;x\n"
+    "UDP;2001:db8::31;3074;2001:db8:9::1;0;2;0;\n"
+    "TCP;2001:db8::32;0;*;0;3;0;alles\n"
+)
+
+
+def test_ipv6_pinholes() -> None:
+    config = uci(("upnpd", {"enabled": "1", "enable_upnp": "1"}))
+    rules = po.parse_leases6(PINHOLES, 1500.0)
+    openings = po.analyse_upnp(config, [], rules)["openings"]
+    assert [o["family"] for o in openings] == ["ipv6"] * 3
+    home, game, every = openings
+    assert (home["outside_ports"], home["ip"]) == ("8123", "2001:db8::30")
+    assert (home["name"], home["expires_s"]) == ("Haus;Technik", 500)
+    assert game["sources"] == ["2001:db8:9::1"] and game["expires_s"] is None
+    assert every["outside_ports"] is None and every["risk"] == "high"
+    assert every["sources"] == []
+
+
+def test_unread_pinhole_list_is_said_only_where_one_exists() -> None:
+    old = {"enabled": "1", "enable_upnp": "1"}
+    new = {**old, "upnp_lease_file6": "/var/run/miniupnpd.leases6"}
+    assert po.analyse_upnp(uci(("upnpd", old)), [], None)["readable"] is True
+    assert po.analyse_upnp(uci(("upnpd", new)), [], None)["readable"] is False
+    assert po.analyse_upnp(uci(("upnpd", new)), [], [])["readable"] is True
+
+
 # --- reading the router -----------------------------------------------------------
 
 
@@ -430,7 +459,13 @@ async def test_ssh_when_rpcd_refuses() -> None:
         "uci show upnpd": (
             0,
             "upnpd.config=upnpd\nupnpd.config.enabled='1'\n"
-            "upnpd.config.upnp_lease_file='/var/run/x y.leases'\n",
+            "upnpd.config.upnp_lease_file='/var/run/x y.leases'\n"
+            "upnpd.config.upnp_lease_file6='/var/run/x.leases6'\n",
+            b"",
+        ),
+        "date +%s && head -c 65536 /var/run/x.leases6": (
+            0,
+            "1000\nTCP;2001:db8::30;8123;;0;1;1600;Haus\n",
             b"",
         ),
         "date +%s && head -c 65536 '/var/run/x y.leases'": (
@@ -447,6 +482,7 @@ async def test_ssh_when_rpcd_refuses() -> None:
     found = po.analyse(await api.async_read_port_openings())
     assert [(o["origin"], o["risk"]) for o in found["openings"]] == [
         ("redirect", "high"),
+        ("upnp", "medium"),
         ("upnp", "low"),
     ]
     assert found["openings"][1]["expires_s"] == 600

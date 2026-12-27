@@ -95,9 +95,9 @@ Zielen, oder die eingeschalteten Tests vom Router aus.
 ## 3. Einstellungen
 
 Gelesen und geändert über die Route `settings` (nur Administratoren). Im Panel stellt ein
-Administrator Schalter, regelmäßige Messung, Intervall, „Namensserver ist intern“ und die Tests
-vom Router aus mit ihrem Abstand ein; die
-übrigen Felder zeigt das Panel nur an.
+Administrator alle Felder ein. Ziele legt er einzeln an, bestätigt oder entfernt sie. Die Adresse
+eines gespeicherten Ziels gibt der Server nie zurück; zum Ändern entfernt man das Ziel und legt es
+unter einem neuen Namen an, damit sein Verlauf nicht zwei Rechner mischt.
 
 | Einstellung | Wert | Vorgabe | Wirkung |
 |---|---|---|---|
@@ -112,6 +112,11 @@ vom Router aus mit ihrem Abstand ein; die
 | `ha_resolver_internal` | Schalter | aus | Erklärt den Namensserver von Home Assistant für intern. Sonst darf er keinen internen Namen auflösen. |
 | `router_tests` | Schalter | aus | Tests vom Router aus ([Abschnitt 16](#16-tests-vom-router-aus)). Unabhängig von `periodic` und von den Zielen. |
 | `router_test_interval_s` | 300 bis 86400 | 900 | Mindestabstand zwischen zwei Tests desselben Routers in Sekunden. |
+
+Zum Ändern einzelner Ziele nimmt die Route statt der ganzen Liste `add_targets` (Ziele wie oben),
+`confirm_targets` und `remove_targets` (IDs). Zusammen mit `targets` werden sie abgelehnt, ebenso
+eine unbekannte ID oder ein neues Ziel mit einer gerade noch vergebenen ID. Eine abgelehnte Änderung
+ändert nichts und nennt den Grund.
 
 Regeln für Ziele (`diag_targets.py`):
 
@@ -306,8 +311,13 @@ eingefrorenen Referenz, jeder Tag mit mindestens 12 gemessenen Proben. Ein Neust
 Assistant oder eines Routers setzt die Zähler zurück und behält die Baseline. Verlust wird als
 Verlust der letzten 3 Runden gefüttert.
 
-Die Laufzeit speist die Latenz- und die Verlust-Baseline. Die Jitter-Baseline ist als Baustein
-vorhanden, wird aber von der Laufzeit noch nicht gespeist.
+Die Laufzeit speist alle drei Baselines, den Jitter als Mittel der letzten 3 Unterschiede
+aufeinanderfolgender Antworten. Ein Test vom Router aus zählt als **eine** Runde (Mittel seiner drei
+Pings), nicht als drei. Liegt eine Reihe 7 Tage ununterbrochen über dem Üblichen, lernt ihre Baseline
+neu: dann ist die Verbindung jetzt so.
+
+Der „Verlauf“ zeigt an einer Reihe „Latenz / Jitter / Verlust höher als üblich“, solange ihre Baseline
+in `degraded` ist (Feld `baselines` der Route `history`). Wert, Befunde und Selbstheilung nutzen das nicht.
 
 Alle Schwellen sind **begründete Annahmen**, nicht an echten Daten abgestimmt.
 
@@ -449,7 +459,7 @@ Assistant aus.
 | `/overview` | GET | lesen | Wert, Abdeckung, aktive Befunde, Kette je Router und für Home Assistant, letzter Lauf |
 | `/history` | GET | lesen | die vier Fenster (1 h, 24 h, 7 d, 30 d) je Reihe |
 | `/links` | GET | lesen | je Router das Urteil über den Weg zur nächsten Station, mit Name; für die Karte „Verbindung der Router“ |
-| `/details` | GET | lesen; Detail nur Administrator | ein Befund mit Kontext. Query `router_id` (ohne: HA-Messpunkt) |
+| `/details` | GET | lesen; Detail nur Administrator | ein Befund mit Kontext. Query `router_id` (ohne: HA-Messpunkt). Im Panel „Einzelheiten“ an jedem Messpunkt, erst beim Aufklappen geladen, weil der Core das Lesen protokolliert |
 | `/settings` | GET | **Administrator** | Einstellungen (Ziele ohne Host) |
 | `/settings` | POST | **Administrator** | Einstellungen ändern; hier wird das Modul eingeschaltet |
 | `/run` | POST | **Administrator** | manuelle Diagnose. Body `{"target_ids": ["…"]}`, nur eingerichtete Ziel-IDs, nie ein Host |
@@ -565,11 +575,8 @@ Managers (Drift, kritische Änderung, Backup) und Vorfälle des Security Centers
   unbekannt, auch der Wert ist dann in diesen Komponenten leer.
 - **Das Gateway-Glied eines Routers ist ohne Tests vom Router aus unbekannt**, der Binärsensor
   „Gateway erreichbar“ ebenso.
-- **Die Route `details` hat noch keine Ansicht im Panel.**
-- **Ziele und Bereichslisten sind im Panel nur lesbar**; geändert werden sie über die Route
-  `settings`.
 - **Gewichte, Punktetabellen und Baseline-Schwellen sind begründete Annahmen**, nicht an echten
-  Daten abgestimmt. Die Jitter-Baseline wird noch nicht gespeist.
+  Daten abgestimmt.
 - **Die bestehende TCP-Messung des Coordinators zu `8.8.8.8:53`** bleibt unverändert und
   getrennt.
 - **Nicht gegen echte Geräte getestet.** Die Tests vom Router aus liefen in einem

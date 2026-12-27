@@ -53,4 +53,4 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 `mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
 für die Verbindung der Router mit `?linksmock=off|good|stuck|waiting`, für die
-Router-Updates mit `?firmwaremock=default|locked|trial|fail`.
+Router-Updates mit `?firmwaremock=default|locked|trial|owut|fail`.
