@@ -4,6 +4,18 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Self-Healing-Tab: „Was würde blockieren“** zeigt für Einträge außerhalb der Planung (etwa ein
+  `service.restart` in „wartet auf Freigabe“) nur noch, was die Ausführung wirklich sperrt
+  (`blocked_by`), ohne „Ausführbar: nein“. Die API ist unverändert.
+- **Self-Healing-Tab: laufende Nachprüfung.** Statt „keine Nachprüfung“ steht dort „Nachprüfung
+  läuft, Urteil frühestens …“ mit Beginn und „Vorher-Messung vorhanden: ja/nein“. Der Zeitpunkt
+  zählt ab dem Verlaufseintrag; geht die Sicherheitsuhr (`verify.started_at`) nach, steht ihr Wert
+  daneben. Fehlt die Vorher-Messung, nennt der Tab keinen Zeitpunkt.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-heal-display-1`. Nur Anzeige: Freigabelogik,
+  Richtlinien und `WRITE_PATH_RELEASED` unverändert.
+
 ## [1.59.13] - 2026-12-21
 
 ### Fixed
