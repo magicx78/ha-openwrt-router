@@ -13,7 +13,7 @@ Stand: 2026-12-27 · Version: v1.65.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (18)
+### Braucht den Nutzer (16)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -40,8 +40,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
   `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 noch rund 40 Zweige auf
   GitHub, dazu Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
-  `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6. (Feldprüfung 2026-12-21)
 - [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
   erledigt, der Nutzer muss nichts mehr selbst prüfen. (Self-Healing-Abnahme vom 2026-12-22 (ap5))
 - [ ] **LLM-Konnektor mit einem echten MCP-Client prüfen** (Claude Desktop oder Claude Code an
@@ -52,19 +50,19 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
   (Configuration Manager)
-- [ ] **WAN-Entities auf `ap2`/`ap4`** stehen weiter auf `unknown` (E3: kein
-      Registry-Eingriff, `enabled_default` wirkt nur bei neuen Entities) –
-      bei Bedarf in HA von Hand deaktivieren. (Fehlerkorrektur nach 1.37)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **Router-Updates per Klick:** Erster echter Router, nur mit ausdrücklichem Ja des Nutzers. Dabei Speicher,
   Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (50)
+### Braucht die echte Anlage (51)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
+  `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
+  im Mittel 1,8 %, höchstens 8,4 %.
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
@@ -770,6 +768,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus der Feldprüfung 2026-12-21 (1.59.11 bis 1.59.13)
 
+- [x] **Funkanalyse an ap3 eingeschaltet** (2026-12-27, mit Ja des Nutzers): Auslastung und erlaubte Kanäle,
+  Abstand 10, ohne die zwei teureren Abfragen.
 - [x] **Panel-Zählung vereinheitlichen:** Oben standen „4 Probleme“, im Tab „Alarme“ dagegen
   „11 Probleme“. Oben zählten nur die Regel-Alarme, im Tab zusätzlich jedes Gerät mit
   Warnstatus, auch wenn es schon einen Alarm hatte (4 + 7). Jetzt eine Zählung für
@@ -1217,6 +1217,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 
 ### Fehlerkorrektur nach 1.37 (Plan `docs/plans/2026-10-27-fehlerkorrektur-nach-1.37.md`)
 
+- [x] **WAN-Entities auf `ap2`/`ap4`:** alle sind in Home Assistant deaktiviert (nachgesehen am 2026-12-27).
 - [x] P1/P2/P6 (v1.37.5), P3 + ACL v7 (v1.38.0), P4 (v1.38.1), P5 + B2 (v1.38.2),
       B1 (drei Config-Entries ohne Router entfernt).
 - [x] **Release v1.38.2 geprüft:** Der Release-Text ist der CHANGELOG-Abschnitt. Die Anzeige im
