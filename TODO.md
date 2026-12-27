@@ -241,12 +241,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (31)
+### Machbar ohne echte Hardware (28)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Prompt zum Verbinden im Panel** anbieten, wo der LLM-Konnektor eingeschaltet wird.
-  (Installation mit KI-Hilfe)
 - [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
   Zuordnung `(entry_id, phy, band) -> Kanäle`; noch nicht verdrahtet ist die `freqlist` aus
   der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
@@ -288,9 +286,6 @@ Nächste Kandidaten für die Umsetzung.
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
   umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
   prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] **Router-Karte: Verkehr je Port als Rate aus dem Backend** (heute blinkt die
-  Aktivitäts-LED nur nach Byte-Zählern zwischen zwei Abfragen).
-  (1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C))
 - [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
   (1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C))
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
@@ -325,9 +320,6 @@ Nächste Kandidaten für die Umsetzung.
       Client und die Radio-Kennung gibt es seit 1.49.1. (Traffic Analytics)
 - [ ] **W7** Netzwerkdiagnose: Latenz/Verlust je Router für die Korrelation. (Traffic Analytics)
 - [ ] **W8** `client_engine`: kabelgebundene Clients (heute nur WLAN). (Traffic Analytics)
-- [ ] **„Experte“ bei verstummter nächster Station:** nennt „Mögliche Firewall-Einschränkung“, auch
-      wenn die Station vorher geantwortet hat; dazu Router-Namen statt Kürzeln zeigen.
-  (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **B7a: v1.36-Reconnect-Zählung ablösen** (`AssociationTracker` →
       Zählung aus der Client-Stabilität, 300 s → Log-Ereignisse), eigener
       späterer PR. Entschieden (2026-11-17): bis dahin bleiben beide Zählungen;
@@ -647,6 +639,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] **Prompts** für Installation und LLM-Konnektor, Deutsch und Englisch (`tests/test_readme_prompts.py`
   vergleicht die genannten Knöpfe mit den Übersetzungen).
+- [x] **Prompt zum Verbinden** steht als Link direkt am Schalter in den Router-Optionen (den Schalter gibt es nur
+  dort, nicht im Panel).
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
@@ -990,6 +984,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **Self-Healing-Tab: Texte für die Check- und Grund-Codes aus `heal_preflight.py`** mit C2-G
   (#138, 1.59.3).
 - [x] **CI-Job `frontend` ist Release-Gate** (`release.yaml`).
+- [x] **Router-Karte: Verkehr je Port als Rate aus dem Backend** (`port_stats[].rx_rate`/`tx_rate`); die LED
+  blinkt ab dem ersten Blick, die Port-Details nennen die Werte. Nicht an echten Routern angesehen.
 
 ### Offen aus 1.58.2 (WLAN-Schalter #120, Panel #121)
 
@@ -1150,6 +1146,8 @@ Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
       „Gateway erreichbar“ unbekannt (`not_measured`).
 - [x] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`)** bleibt: Sie ist seit 1.61.0 die Quelle
       des Internet-Protokolls.
+- [x] **„Experte“ bei verstummter nächster Station** sagt „antwortet nicht mehr“ statt „Mögliche
+  Firewall-Einschränkung“; Router-Namen statt Kürzeln stehen dort seit 1.64.0.
 
 ### Client-Stabilität (Plan `docs/plans/2026-11-16-client-stability.md`, 1.42.0)
 

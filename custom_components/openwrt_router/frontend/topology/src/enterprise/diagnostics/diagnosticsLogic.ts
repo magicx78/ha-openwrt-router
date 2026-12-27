@@ -507,6 +507,25 @@ export function findingView(f: Finding | null | undefined): FindingView | null {
   };
 }
 
+/**
+ * The finding of one measurement point. A next hop that used to answer the
+ * router's own test and does not any more is no firewall question: say what
+ * was seen, like the card "Verbindung der Router" in "Einfach" does.
+ */
+export function pointFindingView(p: Pick<PointView, 'finding' | 'routerTest'>): FindingView | null {
+  const view = findingView(p.finding);
+  const t = p.routerTest;
+  const pingOnly = p.finding?.classification === 'possible_firewall_restriction' || p.finding?.classification === 'icmp_unanswered';
+  // "measured" means it has answered before; one that never did is "silent"
+  if (!view || !pingOnly || p.finding?.stage !== 'gateway' || t?.state !== 'measured' || !t.sent || t.received !== 0) return view;
+  return {
+    ...view,
+    text: t.link === 'provider' ? 'Modem oder Anbieter antwortet nicht mehr' : 'Der nächste Router antwortet nicht mehr',
+    tone: 'warn',
+    recommendation: RECOMMENDATION_TEXT.check_gateway_and_uplink,
+  };
+}
+
 // ── Module state, score ──────────────────────────────────────────────────
 
 export interface ModuleView {

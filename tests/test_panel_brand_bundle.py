@@ -131,6 +131,7 @@ BUNDLE_VERSIONS = {
     "e8a7149d6bddde570de6ffd37db2e1fd8695c8c05313b3be207f77f2fbab7253": "20261227-bundle164-1",
     # Time Machine from the topology, Self-Healing hints
     "bed014debee7f8793c8548f9775d467e3c0bd19b1bd3010704dc03f6ac3e8700": "20261227-tmlink2",
+    "07bb7f8171a8c0cf8810e542f06556d4b45e708cb65ad1fb87afad0771b0f9c5": "20261227-portrate1",
 }
 
 CDN_HOSTS = (

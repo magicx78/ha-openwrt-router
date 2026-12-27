@@ -41,6 +41,7 @@ BUNDLE_VERSIONS = {
     "c9885d2d6f163c30e48a8b08f925fdc9e58b74ced27e0612f0b1fbcb4ebb82b5": "20261227-cards11",
     # Internet rates of the last hour
     "d9cbffbac9fca44f974b7d6fddff6a54064aab446a78b83bcb11db1a81378913": "20261227-cards-rate2",
+    "cbee72d892ef25615a192eec1b623b1fea1f9ecc715cf870bfd9adfe7811ca46": "20261227-cards-portrate1",
 }
 
 

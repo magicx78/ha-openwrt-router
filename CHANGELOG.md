@@ -11,14 +11,20 @@ All notable changes to the OpenWrt Router integration will be documented in this
   mit einem Fehler ab, und unter „Reparaturen“ steht ein Hinweis mit einem Knopf zum Erlauben. Dasselbe erlaubt
   die Router-Option „Mesh und Uplink dürfen ausgeschaltet werden“. Einschalten geht immer.
 - **Zeitreise aus der Topologie öffnen:** Rechtsklick auf einen Router → „Zeitreise“, schon auf ihn gefiltert.
+- **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
+  selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
+- **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
 - **Dashboard-Karte:** Download und Upload mit Verlauf und Höchstwert der letzten Stunde.
 - **Selbstheilung:** Der Freigabe-Dialog sagt, wenn Geräte mit fest eingetragenem DNS-Server nicht zu sehen sind.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-tmlink2`, `_CARDS_VERSION` `20261227-cards-rate2`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-portrate1`, `_CARDS_VERSION`
+  `20261227-cards-portrate1`.
 
 ### Fixed
 
 - **Selbstheilung:** Eine Störung verschwindet nach einer abgelehnten Vorabprüfung nicht mehr für bis zu fünf
   Minuten, und der Grund der Ablehnung bleibt auch bei gefilterter Liste sichtbar.
+- **Netzwerkdiagnose:** Antwortet die nächste Station nicht mehr, die früher geantwortet hat, steht dort genau das
+  statt „Mögliche Firewall-Einschränkung“.
 
 ## [1.64.0] - 2026-12-27
 

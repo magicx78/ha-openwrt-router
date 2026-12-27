@@ -10,7 +10,7 @@
 import React from 'react';
 import type { Overview, PointView } from './diagnosticsTypes';
 import {
-  chainChips, findingView, formatAge, formatMs, formatPct, formatTs, moduleView, pointScoreView,
+  chainChips, formatAge, formatMs, formatPct, formatTs, moduleView, pointFindingView, pointScoreView,
   pointName, pointStateView, routerTestHead, scoreView,
 } from './diagnosticsLogic.ts';
 import { ChainRow, Fact, SectionBox, ToneBadge, Unknown } from './diagUi';
@@ -52,7 +52,7 @@ function RouterTest({ point, nowMs }: { point: PointView; nowMs: number }) {
 function PointCard({ point, nowMs }: { point: PointView; nowMs: number }) {
   const name = point.kind === 'ha' ? 'Home Assistant' : pointName(point.id);
   const state = pointStateView(point);
-  const finding = findingView(point.finding);
+  const finding = pointFindingView(point);
   const score = point.kind === 'router' ? pointScoreView(point.score) : null;
   return (
     <li className="dg-point">

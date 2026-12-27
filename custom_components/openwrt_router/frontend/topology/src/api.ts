@@ -310,6 +310,8 @@ export function adaptPortStat(p: any): PortStat {
     // byte counters (network.device statistics): the activity LED compares two snapshots
     rxBytes: typeof p.rx_bytes === 'number' && Number.isFinite(p.rx_bytes) ? p.rx_bytes : null,
     txBytes: typeof p.tx_bytes === 'number' && Number.isFinite(p.tx_bytes) ? p.tx_bytes : null,
+    rxRate: typeof p.rx_rate === 'number' && Number.isFinite(p.rx_rate) ? p.rx_rate : null,
+    txRate: typeof p.tx_rate === 'number' && Number.isFinite(p.tx_rate) ? p.tx_rate : null,
     vlanIds: p.vlan_ids ?? [],
     connectedDevice: p.connected_device ?? undefined,
     role: p.role === 'wan' || p.role === 'lan' ? p.role : undefined,

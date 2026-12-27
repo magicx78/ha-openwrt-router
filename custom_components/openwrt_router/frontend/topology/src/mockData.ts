@@ -72,7 +72,9 @@ const MOCK_BUSY_PORTS: Record<string, number> = { wan: 3_500_000, lan1: 40_000, 
 export function mockPoll(n: number): TopologyData {
   const ports = MOCK_GATEWAY_PORT_STATS.map(p => {
     const bps = MOCK_BUSY_PORTS[p.name];
-    return bps ? { ...p, rx_bytes: p.rx_bytes + n * bps * 10, tx_bytes: p.tx_bytes + n * Math.round(bps / 6) * 10 } : p;
+    return bps
+      ? { ...p, rx_bytes: p.rx_bytes + n * bps * 10, tx_bytes: p.tx_bytes + n * Math.round(bps / 6) * 10, rx_rate: bps, tx_rate: Math.round(bps / 6) }
+      : p;
   });
   return { ...MOCK_DATA, gateway: { ...MOCK_DATA.gateway, portStats: ports.map(adaptPortStat) } };
 }

@@ -516,6 +516,22 @@ test('tests from the router: parsed, off and older backends show nothing', () =>
   assert.match(routerTestHead({ ...point.routerTest, state: 'silent', link: 'provider' }).note, /antwortet nicht auf Ping/);
 });
 
+test('a next hop that stopped answering is no firewall question', async () => {
+  const { pointFindingView } = await import('./diagnosticsLogic.ts');
+  const point = (test, finding = {}) => parseOverview({ state: 'ready', routers: { r1: { state: 'ok',
+    finding: { classification: 'possible_firewall_restriction', summary: 'possible_firewall_restriction', severity: 'info', stage: 'gateway', ...finding },
+    router_test: { state: 'measured', link: 'network', sent: 3, received: 0, ...test } } } }).routers[0];
+  const gone = pointFindingView(point({}));
+  assert.equal(gone.text, 'Der nächste Router antwortet nicht mehr');
+  assert.equal(gone.tone, 'warn');
+  assert.match(gone.recommendation, /Uplink prüfen/);
+  assert.equal(pointFindingView(point({ link: 'provider' })).text, 'Modem oder Anbieter antwortet nicht mehr');
+  for (const p of [point({ state: 'silent' }), point({ received: 1 }), point({ sent: null }), point({}, { stage: 'internet' })]) {
+    assert.equal(pointFindingView(p).text, 'Mögliche Firewall-Einschränkung');
+  }
+  assert.equal(pointFindingView({ finding: null, routerTest: null }), null);
+});
+
 test('tests from the router: settings send only what changed, with their own limit', () => {
   const s = parseSettingsView({ settings: { router_tests: false, router_test_interval_s: 900 } }).settings;
   const d = draftFromSettings(s);
