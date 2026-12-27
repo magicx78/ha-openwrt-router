@@ -11,6 +11,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem |
 | Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller |
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
+| Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
 ## Regeln

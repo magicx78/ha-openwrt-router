@@ -33,6 +33,8 @@ import { DevicesView } from './components/DevicesView';
 import { WiringView } from './components/WiringView';
 import { ClientsView } from './components/ClientsView';
 import { AlertsView } from './components/AlertsView';
+import { InternetLogCard } from './internetlog/InternetLogCard';
+import type { LoadInternetLog } from './internetlog/ilTypes';
 import { TrafficView } from './components/TrafficView';
 import { SettingsView } from './components/SettingsView';
 import { CompareView } from './components/CompareView';
@@ -75,6 +77,7 @@ interface Props {
   data: TopologyData;
   /** Network intelligence API (P7); absent in the standalone dev mode. */
   intel?: IntelApi;
+  internetLog?: LoadInternetLog;
   /** Tab to start with (the view "Einfach" links to "Alarme"). */
   initialTab?: SidebarTab;
   /** Switch to the view "Einfach"; absent = no switch shown. */
@@ -85,7 +88,7 @@ const MIN_ZOOM  = 0.25;
 const MAX_ZOOM  = 3.0;
 const ZOOM_STEP = 0.12;
 
-export function TopologyView({ data, intel, initialTab = 'topology', onViewChange }: Props) {
+export function TopologyView({ data, intel, internetLog, initialTab = 'topology', onViewChange }: Props) {
   // ── Sidebar + active tab ─────────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab);
@@ -769,7 +772,9 @@ export function TopologyView({ data, intel, initialTab = 'topology', onViewChang
             onSelectGateway={selectGateway}
             onSelectAP={ap => setSelectedEntity({ type: 'ap', data: ap, clients: data.clients.filter(c => c.apId === ap.id) })}
             onSelectClient={selectClient}
-          />
+          >
+            {internetLog && <InternetLogCard load={internetLog} refreshKey={data.timestamp} expert />}
+          </AlertsView>
         )}
         {activeTab === 'diagnose' && (
           <DiagnoseView

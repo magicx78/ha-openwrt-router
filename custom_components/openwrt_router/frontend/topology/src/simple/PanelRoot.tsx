@@ -7,6 +7,7 @@ import React, { useCallback, useState } from 'react';
 import type { TopologyData } from '../types';
 import type { IntelApi } from '../api';
 import type { SidebarTab } from '../components/Sidebar';
+import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { TopologyView } from '../TopologyView';
 import { SimpleView } from './SimpleView';
 import type { GuestApi } from './guestApi';
@@ -17,13 +18,14 @@ interface Props {
   data: TopologyData;
   intel?: IntelApi;
   guest?: GuestApi;
+  internetLog?: LoadInternetLog;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
   /** Home Assistant's language, for the explanations of technical terms. */
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, internetLog, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -37,9 +39,9 @@ export function PanelRoot({ data, intel, guest, isAdmin, language }: Props) {
   return (
     <GlossaryProvider language={language}>
       {view === 'simple' ? (
-        <SimpleView data={data} guest={guest} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} internetLog={internetLog} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
-        <TopologyView data={data} intel={intel} initialTab={startTab} onViewChange={onViewChange} />
+        <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}
     </GlossaryProvider>
   );

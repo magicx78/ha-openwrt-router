@@ -12,10 +12,11 @@ import type { Root } from 'react-dom/client';
 import topologyCSS from './topology.css?inline';
 import simpleCSS from './simple/simple.css?inline';
 import glossaryCSS from './glossary/glossary.css?inline';
+import internetLogCSS from './internetlog/internetlog.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
 import { createGuestApi, type GuestApi } from './simple/guestApi';
-import { adaptSnapshot, createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
+import { adaptSnapshot, createIntelApi, createInternetLogApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
 import { MOCK_DATA, mockPoll } from './mockData';
 import { registerEnterpriseTab } from './enterprise/registry';
@@ -32,7 +33,7 @@ import { bindSelfHealingHass, installSelfHealingMock } from './enterprise/selfhe
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -54,6 +55,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   // Network intelligence client (P7); reads the current hass on every call.
   private readonly _intel = createIntelApi(() => this._hass);
   private readonly _guest = createGuestApi(() => this._hass);
+  private readonly _internetLog = createInternetLogApi(() => this._hass);
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
   private _retryTimer: ReturnType<typeof setTimeout> | null = null;
   private _fetching = false;
@@ -237,7 +239,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -335,13 +337,15 @@ if (rootEl) {
   // Enterprise tab, as in a real instance with network intelligence). There
   // is no backend: the tab itself shows its load error.
   const devIntel = import.meta.env.DEV && devParams.has('diagnosemock') ? createIntelApi(() => null) : undefined;
+  // DEV ONLY — an invented internet log.
+  const devLog = import.meta.env.DEV ? (days: number) => import('./internetlog/ilMock').then(m => m.mockInternetLog(days)) : undefined;
   // ?lang=en shows the explanations of technical terms in English.
   // ?nonadmin starts like a user without admin rights (view "Einfach").
   const devRoot = createRoot(devContainer);
   let devGuest: GuestApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
