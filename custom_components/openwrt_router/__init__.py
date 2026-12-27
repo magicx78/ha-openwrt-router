@@ -148,6 +148,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             "The Time Machine actions could not be registered (%s)",
             type(err).__name__,
         )
+    # Weekly report: one recorder for the fleet, it reads memory only.
+    try:
+        from .weekly_engine import async_setup_weekly_report
+
+        await async_setup_weekly_report(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("The weekly report is off (%s)", type(err).__name__)
     return True
 
 
@@ -1378,6 +1385,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
         await _switch_setup.async_remove_switch_entry(hass, entry)
         return
     await _async_remove_entry_router(hass, entry)
+    # Weekly report: the removed router's records and rows go too
+    try:
+        from .weekly_engine import async_get_weekly_report
+
+        if (weekly := async_get_weekly_report(hass)) is not None:
+            await weekly.async_forget_router(entry.entry_id)
+    except Exception as err:  # noqa: BLE001 - the removal goes on
+        _LOGGER.warning("Weekly report not cleaned up (%s)", type(err).__name__)
 
 
 # --- end managed SNMP switch ---

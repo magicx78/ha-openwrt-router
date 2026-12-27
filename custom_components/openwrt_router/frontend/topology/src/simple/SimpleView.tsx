@@ -22,11 +22,15 @@ import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { ViewSwitch } from './ViewSwitch';
 import type { ViewMode } from './viewMode';
 import { TermLabel, TermList } from '../glossary/Glossary';
+import { WeeklyCard } from '../weekly/WeeklyCard';
+import type { WeeklyApi } from '../weekly/weeklyApi';
 
 interface Props {
   data: TopologyData;
   guest?: GuestApi;
   internetLog?: LoadInternetLog;
+  /** Weekly report; absent in the standalone dev mode. */
+  weekly?: WeeklyApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -115,7 +119,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -226,6 +230,8 @@ export function SimpleView({ data, guest, internetLog, onViewChange, onOpenAlert
         )}
 
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
+
+        {weekly && <WeeklyCard api={weekly} />}
 
         <section className="simple-card">
           <h2>Hilfe</h2>

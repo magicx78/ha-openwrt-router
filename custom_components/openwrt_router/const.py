@@ -1259,3 +1259,15 @@ DEFAULT_LLM_CONNECTOR_ENABLED = False
 DATA_LLM_CONNECTOR = f"{DOMAIN}_llm_connector"
 LLM_API_ID = "openwrt_router"
 # --- end LLM connector ---
+
+
+# --- Weekly report (docs/weekly-report.md) ---
+# Records in memory-only reads what the integration already has, one local
+# store, no router call. The notification switch lives in that store and is
+# set in the panel (off by default).
+DATA_WEEKLY_REPORT = f"{DOMAIN}_weekly_report"
+WEEKLY_STORE_KEY = f"{DOMAIN}.weekly_report"
+WEEKLY_STORE_VERSION = 1
+# Fired once per finished week: dates and figures, no name and no address
+EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
+# --- end weekly report ---

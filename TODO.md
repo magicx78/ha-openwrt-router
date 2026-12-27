@@ -34,7 +34,13 @@ Stand: 2026-12-27 · Version: v1.60.0
   normaler Benutzer ansehen; das Haupt-WLAN muss abgelehnt werden.
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
   eigenem Plan und Freigabe.
-- [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
+- [x] **Wochenbericht** (docs/weekly-report.md): Probleme, neue WLAN-Geräte, Datenmenge, Lücken;
+  Benachrichtigung zum Einschalten. Mit Tests und Beispieldaten im Browser geprüft.
+- [ ] **Wochenbericht nach dem Update prüfen:** laufende Woche füllt sich, ein Neustart von Home
+  Assistant erscheint als Lücke, am Montag danach steht der fertige Bericht da; Benachrichtigung
+  einmal einschalten.
+- [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
+  kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 
 ### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)

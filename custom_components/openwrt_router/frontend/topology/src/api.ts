@@ -1186,7 +1186,7 @@ function queryString(query?: IntelQuery): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-async function panelOnce<T>(
+async function requestOnce<T>(
   hass: HassLike,
   method: 'GET' | 'POST',
   path: string,
@@ -1196,7 +1196,7 @@ async function panelOnce<T>(
   const token = forceCallApi ? undefined : hassAccessToken(hass);
   try {
     if (token) {
-      const response = await window.fetch(`/api/openwrt_topology/${path}`, {
+      const response = await window.fetch(`/api/${path}`, {
         method,
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1227,7 +1227,7 @@ async function panelOnce<T>(
     }
     return await hass.callApi<T>(
       method,
-      `openwrt_topology/${path}`,
+      path,
       body as Record<string, unknown> | undefined,
     );
   } catch (err) {
@@ -1235,8 +1235,8 @@ async function panelOnce<T>(
   }
 }
 
-/** One request below /api/openwrt_topology/; a 401 is retried once with a refreshed token. */
-export async function panelRequest<T>(
+/** One JSON request to `/api/<path>`; a 401 is retried once with a refreshed token. */
+export async function apiRequest<T>(
   getHass: () => HassLike | null,
   method: 'GET' | 'POST',
   path: string,
@@ -1246,13 +1246,17 @@ export async function panelRequest<T>(
   if (!hass) throw new TopologyFetchError('Home Assistant not connected', null);
   if (hass.auth?.expired) await refreshToken(hass);
   try {
-    return await panelOnce<T>(hass, method, path, body, false);
+    return await requestOnce<T>(hass, method, path, body, false);
   } catch (err) {
     if (!(err instanceof TopologyFetchError) || err.status !== 401) throw err;
   }
   const refreshed = await refreshToken(hass);
-  return panelOnce<T>(hass, method, path, body, !refreshed);
+  return requestOnce<T>(hass, method, path, body, !refreshed);
 }
+
+/** One request below /api/openwrt_topology/. */
+export const panelRequest = <T,>(getHass: () => HassLike | null, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
+  apiRequest<T>(getHass, method, `openwrt_topology/${path}`, body);
 
 const intelRequest = <T,>(getHass: () => HassLike | null, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
   panelRequest<T>(getHass, method, `intelligence/${path}`, body);
