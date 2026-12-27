@@ -40,7 +40,7 @@ BUNDLE_VERSIONS = {
     # 1.64.0: whole device names, shield of the router card
     "c9885d2d6f163c30e48a8b08f925fdc9e58b74ced27e0612f0b1fbcb4ebb82b5": "20261227-cards11",
     # Internet rates of the last hour
-    "d9cbffbac9fca44f974b7d6fddff6a54064aab446a78b83bcb11db1a81378913": "20261227-cards-rate2",
+    "d9cbffbac9fca44f974b7d6fddff6a54064aab446a78b83bcb11db1a81378913": "20261227-cards12",
 }
 
 
