@@ -13,6 +13,22 @@ All notable changes to the OpenWrt Router integration will be documented in this
   nennt erst die Folge und braucht eine Bestätigung. `/api/mcp/openwrt_router` bleibt nur lesend.
 - **Karte „OpenWrt Netzwerk-Panel“** (`custom:openwrt-panel-card`): das ganze Panel in einem Dashboard, mit
   festem Reiter und fester Höhe. Damit können KI-Werkzeuge, die nur Dashboards fotografieren, das Panel sehen.
+
+### Changed
+
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-start2`, `_CARDS_VERSION` `20261227-cards-panel1`.
+
+### Fixed
+
+- **KI-Zugang:** Nach einem Neustart von Home Assistant fehlte er bei einer Anlage mit nur einem Router, bis die
+  Option neu gespeichert wurde.
+
+## [1.66.0] - 2026-12-27
+
+### Added
+
+- **OpenWrt-Updates per Klick, erster Einsatz** ([docs/firmware-update.md](docs/firmware-update.md)): Für einen
+  einzelnen, vom Besitzer benannten Router geöffnet, nur mit Backup. Für alle anderen bleibt die Funktion gesperrt.
 - **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
   selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
 - **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
@@ -24,14 +40,18 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Kanalplan:** Der Vorschlag nutzt die Kanäle, die jedes Gerät bei seiner Kanalbreite nutzen darf, wenn die Option
   „Funkanalyse: erlaubte Kanäle lesen“ an ist. Ohne diese Liste steht weiter „ungeprüft“ dabei.
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-start1`, `_CARDS_VERSION` `20261227-cards-panel1`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle166-1`, `_CARDS_VERSION` `20261227-cards13`.
 
 ### Fixed
 
-- **KI-Zugang:** Nach einem Neustart von Home Assistant fehlte er bei einer Anlage mit nur einem Router, bis die
-  Option neu gespeichert wurde.
 - **Netzwerkdiagnose:** Antwortet die nächste Station nicht mehr, die früher geantwortet hat, steht dort genau das
   statt „Mögliche Firewall-Einschränkung“.
+- **Stabilität und Zeitreise:** Geräte an einem Access Point zeigen jetzt Namen und IP-Adresse, die nur der Router mit
+  dem DHCP-Dienst kennt. Vorher stand dort oft nur die MAC-Adresse.
+- **Backups:** Nach einem Neustart von Home Assistant wird ein Router nicht mehr ein zweites Mal gesichert, wenn der
+  Tageslauf keine Änderung gefunden hatte.
+- **Diagnose:** Ein eigener Router am Mesh erscheint nicht mehr als „WLAN-Client ohne IP-Adresse“.
+- **Topologie:** Lange Zeilen am Kabel brechen um, „Vertrauen“ steht auf Deutsch.
 
 ## [1.65.0] - 2026-12-27
 

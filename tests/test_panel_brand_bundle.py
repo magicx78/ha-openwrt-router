@@ -135,8 +135,16 @@ BUNDLE_VERSIONS = {
     "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
     # router positions for everyone, channel plan with the allowed channels
     "2417aa5062fad97ff11ed94dae3f72809e48176ca8ed3252640a84e19288e893": "20261227-layout1",
+    # router updates: the first real run, one router, with a backup
+    "b6ee4721d88125578700ce395b9f4835e1ff55ce68c6125fd7cbc3083beba9a7": "20261227-fwtrial1",
+    # long rows of a cable tooltip wrap
+    "b0e9eaa7e7a2921a748b061ec13be8512180406b649a0f42ce1d5c2c33459b25": "20261227-names1",
+    # 1.66.0: both together
+    "0178b8ac00907f378200192e1025f1e8e97bbc02bfe95b1a44debc5ca2a41153": "20261227-bundle166-1",
     # start view and tab for the panel card
     "a714b73a5c9030f10fe7cf5afaeb21d5e89dd3b808eb72bc6dae9461662add66": "20261227-start1",
+    # the same on top of 1.66.0
+    "132a960f943b18e62829e092f01252057a97d726b591a5aab40c888901deb9d5": "20261227-start2",
 }
 
 CDN_HOSTS = (

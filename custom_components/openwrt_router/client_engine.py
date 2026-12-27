@@ -83,6 +83,7 @@ from .const import (
     DOMAIN,
     SIGNAL_CLIENT_STABILITY,
 )
+from .fleet import fleet_client_names
 from .log_parser import WIFI_CONNECTED
 from .net_engine import NetIntelligence, PollFacts, _backup_file, async_get_engine
 from .net_events import Incident, IncidentStatus
@@ -299,15 +300,23 @@ def incident_ref(inc: Incident) -> IncidentRef:
 
 
 def poll_input(
-    facts: PollFacts, *, interval: float, infra: Mapping[str, str]
+    facts: PollFacts,
+    *,
+    interval: float,
+    infra: Mapping[str, str],
+    names: Mapping[str, tuple[str | None, str | None]] | None = None,
 ) -> PollInput:
-    """The history input of one poll (excluded MACs are left out)."""
+    """The history input of one poll (excluded MACs are left out).
+
+    ``names`` (MAC -> host name, IP of the whole fleet) fills in what the
+    polled router does not know about its clients itself.
+    """
     exclude = facts.exclude
     clients: list[ClientObs] = []
     for mac, client in (facts.context.clients or {}).items():
         if mac in exclude or not isinstance(client, Mapping):
             continue
-        clients.append(_client_obs(mac, client, facts))
+        clients.append(_client_obs(mac, client, facts, names or {}))
     events = [
         ev
         for ev in (
@@ -330,7 +339,12 @@ def poll_input(
     )
 
 
-def _client_obs(mac: str, client: Mapping[str, Any], facts: PollFacts) -> ClientObs:
+def _client_obs(
+    mac: str,
+    client: Mapping[str, Any],
+    facts: PollFacts,
+    names: Mapping[str, tuple[str | None, str | None]],
+) -> ClientObs:
     radio = client.get("radio")
     band, _ssid, _phy = facts.context.iface(radio if isinstance(radio, str) else None)
     signal = client.get("signal")
@@ -344,6 +358,8 @@ def _client_obs(mac: str, client: Mapping[str, Any], facts: PollFacts) -> Client
     ip = client.get("ip")
     ip = ip if isinstance(ip, str) and ip else None
     host = client.get("hostname")
+    host = host if isinstance(host, str) and host else None
+    fleet_host, fleet_ip = names.get(mac, (None, None))
     return ClientObs(
         mac=mac,
         band=band_key(band),
@@ -351,8 +367,8 @@ def _client_obs(mac: str, client: Mapping[str, Any], facts: PollFacts) -> Client
         rate_rx_kbit=_kbit(client.get("rx_rate")),
         rate_tx_kbit=_kbit(client.get("tx_rate")),
         ip_visible=ip is not None or mac in facts.lease_macs or mac in facts.arp_macs,
-        hostname=host if isinstance(host, str) and host else None,
-        ip=ip,
+        hostname=host or fleet_host,
+        ip=ip or fleet_ip,
     )
 
 
@@ -746,7 +762,14 @@ class ClientStability:
             self.history.forget(mac)
             self._ssid.pop(mac, None)
         infra = self._infra(now, facts.auth_failed)
-        self.history.ingest(poll_input(facts, interval=interval, infra=infra))
+        self.history.ingest(
+            poll_input(
+                facts,
+                interval=interval,
+                infra=infra,
+                names=fleet_client_names(self.hass),
+            )
+        )
         if self._memory_from is None:
             self._memory_from = now
         self._remember_ssids(facts)

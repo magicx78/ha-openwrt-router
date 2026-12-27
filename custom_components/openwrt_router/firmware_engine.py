@@ -16,17 +16,19 @@ ends the run.** Nothing is tried again and nothing goes on after a restart of
 Home Assistant: a person looks first.
 
 :data:`FIRMWARE_RELEASED` is the delivery latch: while it is False no router is
-asked or changed, whoever calls.
+asked or changed, whoever calls. The one exception is :data:`FIRMWARE_TRIAL`: the
+routers of the supervised first runs, and those only with a backup.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import time
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Final
 
 from homeassistant.config_entries import ConfigEntryState
@@ -52,7 +54,15 @@ from .core_models import (
     VersionStatus,
     binding_checksum,
 )
-from .firmware_model import FINAL, WRITING, Candidate, Step, judge, place
+from .firmware_model import (
+    BLOCK_NOT_RELEASED,
+    FINAL,
+    WRITING,
+    Candidate,
+    Step,
+    judge,
+    place,
+)
 from .heal_guard import TARGET_SYSTEM, ManualAction, async_manual_action
 from .release_check import RouterFacts
 from .release_monitor import async_get_release_monitor
@@ -65,6 +75,11 @@ _LOGGER = logging.getLogger(__name__)
 # option or user can flip it. Switched on only after the acceptance on a real
 # router and with the user's explicit approval.
 FIRMWARE_RELEASED: Final = False
+# The routers whose owner agreed to a supervised first run, as the SHA-256 of
+# their config entry id (random, so it names nobody). Backup is mandatory.
+FIRMWARE_TRIAL: Final = frozenset(
+    {"fb19340905ff7a2918f4cc77efc196b9eabfae8e36d89f3b0a00a613a40fb860"}
+)
 
 MODULE: Final = "firmware"
 ACTION: Final = f"{MODULE}.update"
@@ -171,6 +186,12 @@ def firmware_released() -> bool:
     return FIRMWARE_RELEASED is True
 
 
+def router_released(entry_id: str) -> bool:
+    """The latch for one router: open for all, or this one is on trial."""
+    digest = hashlib.sha256(entry_id.encode()).hexdigest()
+    return firmware_released() or digest in FIRMWARE_TRIAL
+
+
 @contextlib.contextmanager
 def _refusals_as_codes() -> Any:
     """The core's refusals as this module's error, with the fixed reason."""
@@ -243,7 +264,21 @@ class FirmwareUpdater:
             nodes[entry.entry_id] = router_node_id(
                 info, str(entry.data.get("host", ""))
             )
+        if self._trial():
+            found = [
+                item
+                if item.blocked is not None or router_released(item.entry_id)
+                else replace(item, blocked=BLOCK_NOT_RELEASED)
+                for item in found
+            ]
         return place(found, nodes, build_mesh_snapshot(self.hass))
+
+    def _trial(self) -> bool:
+        """The latch is closed, but a router of this installation is on trial."""
+        return not firmware_released() and any(
+            router_released(entry.entry_id)
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+        )
 
     def view(self) -> dict[str, Any]:
         """Everything the panel shows (administrators only)."""
@@ -253,7 +288,8 @@ class FirmwareUpdater:
             check = asdict(self.check)
             del check["user_id"]
         return {
-            "released": firmware_released(),
+            "released": firmware_released() or self._trial(),
+            "trial": self._trial(),
             "routers": [asdict(item) for item in self.candidates()],
             "check": check,
             "run": asdict(self.run) if self.run else None,
@@ -274,8 +310,8 @@ class FirmwareUpdater:
         Raises:
             FirmwareError: not released, busy, or a router that may not go.
         """
-        self._must_be_free()
         wanted = set(entry_ids)
+        self._must_be_free(wanted, backup)
         chosen = [c for c in self.candidates() if c.entry_id in wanted]
         if not wanted or len(chosen) != len(wanted):
             raise FirmwareError("unknown_router")
@@ -293,9 +329,12 @@ class FirmwareUpdater:
             self._async_check(check, actor), f"{DOMAIN} firmware check"
         )
 
-    def _must_be_free(self) -> None:
+    def _must_be_free(self, entry_ids: Iterable[str], backup: bool) -> None:
         if not firmware_released():
-            raise FirmwareError("not_released")
+            if not self._trial() or not all(map(router_released, entry_ids)):
+                raise FirmwareError("not_released")
+            if not backup:
+                raise FirmwareError("trial_backup")
         if self.run is not None and self.run.state == "running":
             raise FirmwareError("busy")
         if self.check is not None and self.check.state == "running":
@@ -383,8 +422,11 @@ class FirmwareUpdater:
             FirmwareError: not released, busy, no such check, or refused.
         """
         self._forget_old_check()
-        self._must_be_free()
         check = self.check
+        self._must_be_free(
+            [i.entry_id for i in check.items] if check else [],
+            check is None or check.backup,
+        )
         if check is None or not check.approval_id or check.approval_id != approval_id:
             raise FirmwareError("no_check")
         if check.user_id != actor.user_id:  # the approval is personal
@@ -636,7 +678,7 @@ class FirmwareUpdater:
         return getattr(data, "wan_connected", False) is True
 
     def _core(self) -> Any:
-        if not firmware_released():
+        if not firmware_released() and not self._trial():
             raise FirmwareError("not_released")
         from .enterprise_core import async_get_core
 
@@ -654,7 +696,14 @@ class FirmwareUpdater:
         self, router_id: str, command: str, timeout: float | None = None
     ) -> shell.Reply:
         """One command over SSH with the confirmed host key."""
-        security = self._core().security
+        core = self._core()
+        if not firmware_released() and not any(
+            router_released(entry.entry_id)
+            and self._router_id(core, entry.entry_id) == router_id
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+        ):
+            raise FirmwareError("not_released")
+        security = core.security
         try:
             result = await security.async_ssh_run(
                 router_id, command, timeout or self.timing.short, False, _MAX_OUTPUT

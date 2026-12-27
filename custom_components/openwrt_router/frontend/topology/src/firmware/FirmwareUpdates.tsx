@@ -183,6 +183,15 @@ export function LockedNote() {
   );
 }
 
+export function TrialNote() {
+  return (
+    <p className="fw-locked" role="note">
+      <strong>Erster Einsatz.</strong> Freigegeben ist nur der Router mit dem Knopf „Aktualisieren“, und nur mit
+      Backup. Die anderen folgen, wenn das geklappt hat.
+    </p>
+  );
+}
+
 export function FirmwareUpdates({ api, expert, initial = null }: { api: FirmwareApi; expert: boolean; initial?: FirmwareState | null }) {
   const fw = useFirmware(api, initial);
   const [backup, setBackup] = useState(true);
@@ -200,10 +209,11 @@ export function FirmwareUpdates({ api, expert, initial = null }: { api: Firmware
     <>
       <p className="fw-head">{headline(state)}</p>
       {locked && <LockedNote />}
+      {!locked && state.trial && <TrialNote />}
       {fw.error && <div className="fw-warning" role="alert">{fw.error}</div>}
       {state.run && <RunPanel run={state.run} sending={fw.sending} onStop={fw.stop} onDismiss={fw.dismiss} />}
       {state.check && <CheckPanel check={state.check} sending={fw.sending} onStart={fw.start} onCancel={fw.stop} />}
-      {!going && open.length > 0 && <BackupChoice on={backup} disabled={disabled} onChange={setBackup} />}
+      {!going && open.length > 0 && <BackupChoice on={backup} disabled={disabled || state.trial === true} onChange={setBackup} />}
       {!going && open.length > 1 && (
         <button type="button" className="simple-link fw-btn fw-btn--go fw-all" disabled={disabled} onClick={() => fw.check(open.map(r => r.entry_id), backup)}>
           Alle {open.length} Router aktualisieren
