@@ -6,6 +6,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Panel: Ansicht „Einfach“ und „Experte“.** „Einfach“ ist eine Seite in Alltagssprache: ein Satz
+  zum Zustand, Internet, Router, Geräte und Probleme, zu jedem Problem ein Rat, Gerätesuche nach
+  Name, MAC- und IP-Adresse, Empfang „gut/mittel/schwach“ und eine kurze Hilfe. „Experte“ ist das
+  bisherige Panel. Gewechselt wird oben im Panel oder unter „Einst.“, die Wahl merkt sich der Browser.
+  Die Problemzahl ist in beiden Ansichten dieselbe.
+  **Folge:** Ohne gespeicherte Wahl starten Administratoren wie bisher mit „Experte“, alle anderen
+  Benutzer eines freigegebenen Panels mit „Einfach“. Der Schalter ändert nur die Anzeige; Rechte
+  prüft weiter das Backend.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-simpleview-1`.
 - **Drei fertige Automationen (Blueprints) zum Importieren:** neues Gerät im WLAN, Router nicht
   erreichbar (eine Automation für alle Router) und Internet weg, je mit Dienst für die Meldung.
   Import-Links stehen in der README. Der bisherige Blueprint für einen einzelnen Router bleibt.
@@ -15,6 +24,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **Panel: falsches Problem „Internet nicht erreichbar“ direkt nach einem Neustart.** Solange noch
+  keine Ping-Messung vorliegt, zählt das nicht mehr als Problem.
 - **Geräte galten beim Wechsel des Access Points kurz als „abwesend“.** Die Router werden
   zeitversetzt abgefragt. Der alte AP kannte das Gerät schon nicht mehr, der neue war noch nicht
   wieder gefragt. Ein Gerät, das kein Router mehr meldet, bleibt jetzt noch 120 Sekunden

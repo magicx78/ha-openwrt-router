@@ -1,0 +1,237 @@
+/**
+ * SimpleView — the panel for people who only want to know: does it work, what
+ * is wrong, where is my device? One page, plain words, large targets. Every
+ * number comes from the same snapshot as the expert view.
+ */
+
+import React, { useMemo, useState } from 'react';
+import type { Client, TopologyData } from '../types';
+import { useProblems } from '../useAlerts';
+import { countLabel, valueOrDash } from '../utils/format';
+import {
+  IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone,
+} from '../components/Icons';
+import {
+  CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList,
+  type PlainProblem, type Tone,
+} from './simpleModel';
+import { ViewSwitch } from './ViewSwitch';
+import type { ViewMode } from './viewMode';
+
+interface Props {
+  data: TopologyData;
+  onViewChange: (view: ViewMode) => void;
+  /** Opens the expert view on its "Alarme" tab. */
+  onOpenAlerts: () => void;
+}
+
+/** Devices shown before "Alle … Geräte anzeigen". */
+const FIRST_DEVICES = 8;
+const FIRST_NAMES = 4;
+
+const TONE_SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
+
+function DeviceIcon({ category }: { category: Client['category'] }) {
+  switch (category) {
+    case 'smartphone': return <IconSmartphone size={18} />;
+    case 'laptop':     return <IconLaptop size={18} />;
+    case 'iot':        return <IconIoT size={18} />;
+    case 'guest':      return <IconGuest size={18} />;
+    default:           return <IconOther size={18} />;
+  }
+}
+
+function Tile({ icon, tone, title, value }: { icon: React.ReactNode; tone: Tone; title: string; value: string }) {
+  return (
+    <div className={`simple-tile simple-tone--${tone}`}>
+      <span className="simple-tile__icon" aria-hidden="true">{icon}</span>
+      <span className="simple-tile__title">{title}</span>
+      <span className="simple-tile__value">{value}</span>
+    </div>
+  );
+}
+
+function namesText(names: string[]): string {
+  const rest = names.length - FIRST_NAMES;
+  return rest > 0 ? `${names.slice(0, FIRST_NAMES).join(', ')} und ${rest} weitere` : names.join(', ');
+}
+
+function ProblemCard({ problem }: { problem: PlainProblem }) {
+  return (
+    <li className={`simple-problem simple-tone--${problem.tone}`}>
+      <span className="simple-sign" aria-hidden="true">{TONE_SIGN[problem.tone]}</span>
+      <div>
+        <div className="simple-problem__title">{problem.title}</div>
+        <div className="simple-problem__names">{namesText(problem.names)}</div>
+        <div className="simple-problem__advice">{problem.advice}</div>
+      </div>
+    </li>
+  );
+}
+
+function DeviceRow({ client, routerName }: { client: Client; routerName: string }) {
+  const reception = receptionOf(client);
+  const facts: Array<[string, string]> = [
+    ['Verbunden mit', routerName],
+    ['Verbindung', CONNECTION_LABEL[connectionOf(client)]],
+    ...(reception ? [['Empfang', reception] as [string, string]] : []),
+    ['Hersteller', valueOrDash(client.manufacturer)],
+    ['IP-Adresse', valueOrDash(client.ip)],
+    ['MAC-Adresse', valueOrDash(client.mac)],
+  ];
+  return (
+    <li>
+      <details className="simple-device">
+        <summary>
+          <span className="simple-device__icon" aria-hidden="true"><DeviceIcon category={client.category} /></span>
+          <span className="simple-device__text">
+            <span className="simple-device__name">{client.name}</span>
+            <span className="simple-device__sub">
+              {CONNECTION_LABEL[connectionOf(client)]} · {routerName}
+              {client.stale && ' · alter Stand'}
+            </span>
+          </span>
+          {reception && <span className={`simple-reception simple-reception--${reception}`}>Empfang {reception}</span>}
+        </summary>
+        <dl className="simple-facts">
+          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      </details>
+    </li>
+  );
+}
+
+const HELP: ReadonlyArray<readonly [string, string]> = [
+  ['Das Internet geht nicht', 'Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.'],
+  ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel.'],
+  ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
+  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
+];
+
+export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
+  const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const problems = useProblems(data);
+  const plain = useMemo(() => plainProblems(problems), [problems]);
+  const head = headline(data, plain);
+  const net = internetInfo(data);
+  const routers = routerList(data);
+  const running = routers.filter(r => r.tone !== 'bad').length;
+  const devices = useMemo(() => findDevices(data.clients, query), [data.clients, query]);
+  const routerNames = new Map(routers.map(r => [r.id, r.name]));
+  const searching = query.trim() !== '';
+  const shown = searching || showAll ? devices : devices.slice(0, FIRST_DEVICES);
+  const updated = new Date(data.timestamp);
+
+  return (
+    <div className="topo-app simple-app">
+      <header className="simple-head">
+        <span className="simple-head__title">Mein Netzwerk</span>
+        <ViewSwitch view="simple" onChange={onViewChange} />
+      </header>
+
+      <main className="simple-main">
+        <section className={`simple-hero simple-tone--${head.tone}`} role="status">
+          <span className="simple-sign simple-sign--big" aria-hidden="true">{TONE_SIGN[head.tone]}</span>
+          <div>
+            <div className="simple-hero__title">{head.title}</div>
+            <div className="simple-hero__sub">{head.sub}</div>
+          </div>
+        </section>
+
+        <section className="simple-tiles" aria-label="Überblick">
+          <Tile icon={<IconGlobe size={22} />} tone={net.tone} title="Internet" value={net.label} />
+          <Tile
+            icon={<IconRouter size={22} />}
+            tone={routers.length === 0 ? 'unknown' : running < routers.length ? 'bad' : 'ok'}
+            title="Router"
+            value={routers.length === 0 ? '—' : `${running} von ${routers.length} laufen`}
+          />
+          <Tile icon={<IconClients size={22} />} tone={data.noRouters ? 'unknown' : 'ok'} title="Geräte" value={`${data.clients.length} verbunden`} />
+          <Tile
+            icon={<IconAlerts size={22} />}
+            tone={data.noRouters ? 'unknown' : problems.criticalCount > 0 ? 'bad' : problems.total > 0 ? 'warn' : 'ok'}
+            title="Probleme"
+            value={problems.total === 0 ? 'Keine' : countLabel(problems.total, 'Problem', 'Probleme')}
+          />
+        </section>
+
+        {plain.length > 0 && (
+          <section className="simple-card">
+            <h2>Was ist los?</h2>
+            <ul className="simple-list">
+              {plain.map(p => <ProblemCard key={p.key} problem={p} />)}
+            </ul>
+            <button type="button" className="simple-link" onClick={onOpenAlerts}>Alle Einzelheiten in der Expertenansicht</button>
+          </section>
+        )}
+
+        <section className="simple-card">
+          <h2>Geräte</h2>
+          <label className="simple-search">
+            <IconSearch size={18} />
+            <input
+              type="search"
+              aria-label="Gerät suchen"
+              placeholder="Name, MAC- oder IP-Adresse"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+            />
+          </label>
+          {searching && devices.length > 0 && (
+            <div className="simple-note" role="status">{countLabel(devices.length, 'Gerät', 'Geräte')} gefunden</div>
+          )}
+          {devices.length === 0 ? (
+            <div className="simple-note" role="status">
+              {searching ? 'Kein verbundenes Gerät passt dazu. Ausgeschaltete Geräte stehen nicht in der Liste.' : 'Gerade ist kein Gerät verbunden.'}
+            </div>
+          ) : (
+            <ul className="simple-list">
+              {shown.map(c => <DeviceRow key={c.id} client={c} routerName={routerNames.get(c.apId) ?? 'Router unbekannt'} />)}
+            </ul>
+          )}
+          {!searching && devices.length > FIRST_DEVICES && (
+            <button type="button" className="simple-link" aria-expanded={showAll} onClick={() => setShowAll(s => !s)}>
+              {showAll ? 'Weniger anzeigen' : `Alle ${devices.length} Geräte anzeigen`}
+            </button>
+          )}
+        </section>
+
+        {routers.length > 0 && (
+          <section className="simple-card">
+            <h2>Router</h2>
+            <ul className="simple-list simple-routers">
+              {routers.map(r => (
+                <li key={r.id} className={`simple-router simple-tone--${r.tone}`}>
+                  <span className="simple-sign" aria-hidden="true">{TONE_SIGN[r.tone]}</span>
+                  <span className="simple-device__text">
+                    <span className="simple-device__name">{r.name}</span>
+                    <span className="simple-device__sub">
+                      {r.main ? 'Hauptrouter, ' : ''}{r.label} · {countLabel(r.devices, 'Gerät', 'Geräte')}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="simple-card">
+          <h2>Hilfe</h2>
+          {HELP.map(([q, a]) => (
+            <details key={q} className="simple-help">
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </section>
+
+        {!Number.isNaN(updated.getTime()) && (
+          <footer className="simple-note">
+            Stand {updated.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr, wird alle 30 Sekunden erneuert.
+          </footer>
+        )}
+      </main>
+    </div>
+  );
+}
