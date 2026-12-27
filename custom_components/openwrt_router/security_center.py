@@ -26,10 +26,10 @@ and become one ``traffic_indicator`` timeline note each, with the
 ``evidence_ref`` Traffic resolves. Limits: at most
 :data:`SEC_TRAFFIC_PER_HOUR` per hour (the rest counted), each evidence
 reference once. A traffic indicator is a statistical deviation: it never
-opens an incident and, as it names no device the center knows (Traffic's
-``client_ref`` is keyed with Traffic's own module key, wish W3), it does not
-count as a device trust indicator either; its ``client_ref`` and point id are
-not kept.
+opens an incident. Those that describe connections (not volumes) count as a
+device trust indicator when the running Traffic engine recognises its own
+pseudonym in a device the trust book knows; the pseudonym and the point id
+are not kept.
 
 Outputs: own ``sec_*`` incidents (own counters, cap 100), a timeline,
 events on the core bus only through ``api.emit`` (security ring), and a
@@ -45,7 +45,19 @@ Part 2: the syslog receiver (``security_syslog``) runs only while the center
 is on and ``log_path`` is ``syslog``; its records pass the ``Deduper`` (one
 for all paths, marks kept across path changes) before the detectors see
 them, and ``Liveness`` turns them into the firewall/DNS log source states.
-The sender allowlist comes from the core's router registry. After each poll
+The sender allowlist comes from the core's router registry.
+
+Built-in collector (``security_polllog``, the default ``log_path``): the
+firewall and DNS lines of the log read the coordinator does anyway, no socket
+and no further call. Login lines (SSH, LuCI) come from that read whatever the
+log path is; syslog datagrams never feed them.
+
+Findings of other readers (both only while somebody uses them): a new port
+opening (:meth:`SecurityCenter.note_openings`, called when the openings were
+read for the panel) and a foreign station with an own network name
+(:meth:`SecurityCenter.note_scan`, called by the administrator's scan).
+
+After each poll
 the center publishes a counts-only ``fleet_view`` for the fleet sensors
 (``security_entities``) and signals ``SIGNAL_SECURITY_CENTER``.
 """
@@ -84,6 +96,7 @@ from .const import (
     SEC_STORE_MAX_BYTES,
     SEC_STORE_MINOR_VERSION,
     SEC_STORE_VERSION,
+    SEC_SYSLOG_BIND_HOST,
     SEC_SYSLOG_BUFFER_MAX,
     SEC_SYSLOG_RETRY_SECONDS,
     SEC_TIMELINE_DAYS,
@@ -109,7 +122,14 @@ from .core_models import (
 from .oui import lookup_vendor
 from .security_baseline import BaselineBook
 from .security_logfmt import FMT_DNS_QUERY, FMT_DNS_REPLY, FMT_FW4, FORMAT_CONFIRMED
-from .security_logsrc import KIND_SOURCES, Deduper, Liveness, NullLogSource
+from .security_logsrc import (
+    KIND_SOURCES,
+    Deduper,
+    KeyAssigner,
+    Liveness,
+    NullLogSource,
+    SecLogRecord,
+)
 from .security_model import (
     AUDIT_MANDATORY_TYPES,
     EVENT_PREFIX,
@@ -120,6 +140,7 @@ from .security_model import (
     Availability,
     DataSource,
     LogPath,
+    SecCategory,
     SecurityEvent,
     SourceStatus,
     check_module_key,
@@ -129,6 +150,8 @@ from .security_model import (
     forget_router,
     forgotten_router_id,
     keyed_id,
+    make_dedup_key,
+    make_event_id,
     mask_identities,
     normalize_mac,
     sealed_event,
@@ -136,6 +159,7 @@ from .security_model import (
     status_from_capability,
     valid_router_id,
 )
+from .security_polllog import AUTH_KINDS, LOG_KINDS, poll_records, zone_offset
 from .security_rules import (
     AUTH_FAIL_KINDS,
     DNS_MAX_RESOLVERS,
@@ -239,6 +263,11 @@ SEC_WIFI_INCIDENT_QUOTA = SEC_OTHER_INCIDENT_QUOTA - SEC_OTHER_RESERVED_NON_WIFI
 LOG_DATA_SOURCES: frozenset[str] = frozenset(
     {DataSource.FIREWALL_LOG.value, DataSource.DNS_QUERY_LOG.value}
 )
+# Hints that share the quota of the log class: whoever is in the home network
+# can cause as many login hints as it has addresses.
+LOG_CLASS_SOURCES: frozenset[str] = LOG_DATA_SOURCES | {
+    DataSource.ADMIN_LOGIN_LOG.value
+}
 # Fleet sources (1.46.2): available once ONE router delivers lines; only the
 # gateway logs firewall and DNS traffic, access points never do.
 FLEET_SOURCES: frozenset[str] = LOG_DATA_SOURCES
@@ -280,7 +309,8 @@ DETECTION_LIMITED = "limited"
 
 # Reasons of the off-router log path. The syslog receiver adds its own
 # (``security_syslog.REASON_*``: port in use, permission denied, ...).
-REASON_COLLECTOR = "collector_not_available"
+# Built-in collector: this router's log was not read lately.
+REASON_LOG_NOT_READ = "log_not_read"
 # The router's management address is no IP literal, or no router sends from
 # it: its lines cannot be told apart from foreign ones, so none are taken.
 REASON_SENDER_UNKNOWN = "sender_not_allowed"
@@ -309,6 +339,25 @@ INDICATOR_OF: Mapping[str, Indicator] = {
     "wifi_multi_ap_auth": Indicator.MULTI_AP_AUTH,
     "wifi_assoc_burst": Indicator.ASSOC_BURST,
 }
+# Traffic indicators that say something about a device's connections. Volumes
+# and new destinations are everyday life (an update, a new game) and would
+# only turn harmless devices into suspicious ones.
+TRAFFIC_DEVICE_INDICATORS: frozenset[str] = frozenset(
+    {
+        "unusual_outbound_connections",
+        "unusual_inter_vlan_traffic",
+        "suspicious_connection_rate",
+    }
+)
+# The same MAC in the client list of two routers for this long without a
+# break: roaming takes seconds, a forgotten entry at the old access point a
+# few minutes. Only an indicator, at most once per device in the window.
+SEC_SAME_MAC_SECONDS = 900.0
+SEC_SAME_MAC_REPEAT_SECONDS = 3600.0
+SEC_SAME_MAC_FRESH_SECONDS = 600.0
+SEC_OPENINGS_KNOWN_MAX = 400  # remembered openings per router
+_UPNP_PREFIX = "u:"
+SEC_SCAN_HINTS_MAX = 5  # foreign stations with an own name, per scan
 # Plan D-REUSE: NI incident types that already cover a finding. With an
 # open linked NI incident of the counterpart type no sec_* incident is
 # opened; the finding is linked in the timeline instead.
@@ -340,6 +389,7 @@ _FACTOR_DETECTORS: Mapping[str, tuple[str, ...]] = {
         "dns_nxdomain_cluster",
         "dns_many_domains",
         "dns_tunnel_hint",
+        "admin_login_repeat",
     ),
     FACTOR_SEGMENTATION: ("vlan_segmentation_drift", "fw_inter_vlan"),
 }
@@ -362,6 +412,29 @@ TITLES: Mapping[str, str] = {
     "dns_many_domains": "Auffällig viele verschiedene DNS-Namen",
     "dns_tunnel_hint": "Hinweis auf ungewöhnliche DNS-Namen",
     "trust_suspicious": "Gerät mit mehreren Auffälligkeiten",
+    "admin_login_repeat": "Wiederholt falsches Passwort an der Router-Verwaltung",
+    "admin_login_public": "Anmeldung an der Router-Verwaltung aus dem Internet",
+    "port_opening_new": "Neuer offener Zugang aus dem Internet",
+    "own_ssid_foreign": "Eigener WLAN-Name von einem unbekannten Sender",
+}
+HINTS: Mapping[str, str] = {
+    "admin_login_repeat": (
+        "Bitte prüfen, wem die Adresse gehört. Oft ist es ein gespeichertes "
+        "altes Passwort, auch bei Home Assistant selbst (SSH-Zugang)."
+    ),
+    "admin_login_public": (
+        "Wer sich hier angemeldet hat, kannte die Zugangsdaten. Warst du das "
+        "nicht, ändere das Passwort des Routers und schließe den Zugang."
+    ),
+    "port_opening_new": (
+        "Seit dem letzten Blick auf die Portfreigaben neu. Bitte prüfen, ob "
+        "die Freigabe gewollt ist."
+    ),
+    "own_ssid_foreign": (
+        "Ein Sender, den Home Assistant nicht kennt, nutzt einen deiner "
+        "WLAN-Namen. Ein eigener Zugangspunkt oder Repeater, der nicht in "
+        "Home Assistant steht, ist harmlos; dann den Hinweis bestätigen."
+    ),
 }
 HINT_DEFAULT = "Hinweis zur Prüfung; kein Beleg für eine Ursache."
 HINT_DRIFT = (
@@ -417,6 +490,12 @@ _COUNTERS = (
     "traffic_indicators_invalid",
     "traffic_indicators_limited",
     "traffic_indicators_duplicate",
+    "traffic_indicators_device",
+    "poll_log_records",
+    "poll_log_gaps",
+    "same_mac_seen",
+    "openings_new",
+    "foreign_stations",
 )
 
 
@@ -470,10 +549,13 @@ class SecurityCenterError(HomeAssistantError):
 
 
 def default_settings() -> dict[str, Any]:
-    """Every option off (plan D-OFF)."""
+    """The center is off (plan D-OFF); once on, the built-in collector reads
+    the log lines the poll has anyway (no socket, nothing to set up)."""
     return {
         "enabled": False,
-        "log_path": LogPath.OFF.value,
+        "log_path": LogPath.COLLECTOR.value,
+        # address the syslog receiver listens on (only log_path "syslog")
+        "syslog_host": SEC_SYSLOG_BIND_HOST,
         "syslog_port": SEC_DEFAULT_SYSLOG_PORT,
         "thresholds": {},
         "subnet_zones": {},
@@ -542,6 +624,13 @@ def _resolver_list(value: Any) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def _bind_host(value: Any) -> str:
+    address = sender_address(value)
+    if address is None or ipaddress.ip_address(address).is_multicast:
+        raise vol.Invalid("syslog_host must be an IP address of Home Assistant")
+    return address
+
+
 SETTINGS_SCHEMA = vol.Schema(
     {
         vol.Required("enabled"): bool,
@@ -549,6 +638,7 @@ SETTINGS_SCHEMA = vol.Schema(
         vol.Required("syslog_port"): vol.All(
             vol.Coerce(int), vol.Range(min=1024, max=65535)
         ),
+        vol.Required("syslog_host"): _bind_host,
         vol.Required("thresholds"): _threshold_map,
         vol.Required("subnet_zones"): _zone_map,
         vol.Required("dns_resolvers"): _resolver_list,
@@ -924,7 +1014,7 @@ class SecurityCenter:
         # part 2: syslog receiver (None unless on and log_path "syslog")
         self.liveness = Liveness()
         self.syslog: SyslogReceiver | None = None
-        self._syslog_port: int | None = None
+        self._syslog_bind: tuple[Any, Any] | None = None  # (address, port)
         self._syslog_tried: float | None = None  # monotonic
         # one start/stop of the receiver at a time (1.57.2: startup race)
         self._syslog_lock = asyncio.Lock()
@@ -941,6 +1031,19 @@ class SecurityCenter:
         self._missed: dict[str, TrustNotice] = {}
         self._fw_events = _HourCount()
         self._auth_failures = _HourCount()
+        # Built-in collector: identical lines in one second, the last batch
+        # taken per router, and when the current log path was chosen (lines
+        # older than that may have come over the other path already).
+        self._poll_assigner = KeyAssigner()
+        self._poll_batch: dict[str, Any] = {}
+        self._log_path_since: float | None = None
+        self._tz_offsets: dict[str, float] = {}  # router id -> seconds
+        # router id -> (time of the last list, MAC -> seen without a break)
+        self._present: dict[str, tuple[float, dict[str, float]]] = {}
+        self._same_mac: dict[str, float] = {}  # MAC -> last indicator
+        # router id -> keyed ids of the port openings already seen (stored)
+        self.openings: dict[str, list[str]] = {}
+        self._names: dict[str, str] = {}  # router id -> title of its entry
         self.fleet_view: dict[str, Any] | None = None
         self.incidents: dict[str, dict[str, Any]] = {}
         self._by_scope: dict[str, str] = {}
@@ -1051,6 +1154,9 @@ class SecurityCenter:
         """Statuses and results of a router without a loaded entry (memory)."""
         self._seen.pop(rid, None)
         self._statuses.pop(rid, None)
+        self._poll_batch.pop(rid, None)
+        self._tz_offsets.pop(rid, None)
+        self._present.pop(rid, None)
         for key in [k for k in self._results if k[1] == rid]:
             del self._results[key]
 
@@ -1144,6 +1250,7 @@ class SecurityCenter:
             ("timeline", self._restore_timeline),
             ("drifts", self._restore_drifts),
             ("log_marks", self._restore_marks),
+            ("openings", self._restore_openings),
             ("counters", self._restore_counters),
         )
         for name, restore in sections:
@@ -1198,6 +1305,12 @@ class SecurityCenter:
 
     def _restore_marks(self, raw: Any) -> None:
         self.deduper = Deduper.from_dict(raw)
+
+    def _restore_openings(self, raw: Any) -> None:
+        for rid, ids in raw.items() if isinstance(raw, Mapping) else ():
+            if valid_router_id(rid) is not None and isinstance(ids, list):
+                known = [i for i in ids if isinstance(i, str) and len(i) <= 64]
+                self.openings[rid] = known[-SEC_OPENINGS_KNOWN_MAX:]
 
     def _restore_counters(self, raw: Any) -> None:
         if not isinstance(raw, Mapping):
@@ -1265,6 +1378,7 @@ class SecurityCenter:
             "timeline": list(self.timeline),
             "drifts": [n.to_dict() for n in self.drifts.values() if now - n.ts <= _DAY],
             "log_marks": self.deduper.to_dict(),
+            "openings": {rid: list(ids) for rid, ids in self.openings.items()},
             "counters": dict(self.counters),
             "saved_at": self.last_now,
         }
@@ -1346,8 +1460,10 @@ class SecurityCenter:
     async def _async_sync_log_source_locked(self, retry: bool) -> None:
         want = self._wants_syslog()
         port = self.settings.get("syslog_port", SEC_DEFAULT_SYSLOG_PORT)
+        host = self.settings.get("syslog_host", SEC_SYSLOG_BIND_HOST)
+        bind = (host, port)
         receiver = self.syslog
-        if receiver is not None and self._syslog_stale(receiver, want, port, retry):
+        if receiver is not None and self._syslog_stale(receiver, want, bind, retry):
             self._stop_syslog()
             receiver = None
         if not want:
@@ -1355,9 +1471,14 @@ class SecurityCenter:
         if receiver is not None:
             self._refresh_senders()
             return
-        receiver = self.syslog_factory(port=port, on_backlog=self._on_log_backlog)
+        receiver = self.syslog_factory(
+            port=port,
+            host=host,
+            tz_offset_of=self._tz_offsets.get,
+            on_backlog=self._on_log_backlog,
+        )
         self.syslog = receiver
-        self._syslog_port = port
+        self._syslog_bind = bind
         self._syslog_tried = time.monotonic()
         self.counters["syslog_starts"] += 1
         self._refresh_senders()
@@ -1366,16 +1487,16 @@ class SecurityCenter:
             receiver.close()
 
     def _syslog_stale(
-        self, receiver: SyslogReceiver, want: bool, port: int, retry: bool
+        self, receiver: SyslogReceiver, want: bool, bind: tuple[Any, Any], retry: bool
     ) -> bool:
         """Does the running receiver have to be closed (and maybe remade)?
 
-        A port change or a path/switch change always does. A receiver that
+        A changed address or port or a path/switch change always does. A receiver that
         lost its socket after it worked does too. One whose bind FAILED is
         left to the timed retry, so a foreign port holder is one warning
         per retry, not one per router entry.
         """
-        if not want or self._syslog_port != port:
+        if not want or self._syslog_bind != bind:
             return True
         if receiver.listening:
             return False
@@ -1385,7 +1506,7 @@ class SecurityCenter:
         """Take what is buffered, then close the socket (no socket stays)."""
         receiver = self.syslog
         self.syslog = None
-        self._syslog_port = None
+        self._syslog_bind = None
         if receiver is None:
             return
         try:
@@ -1413,9 +1534,17 @@ class SecurityCenter:
         """Receiver -> Deduper -> Liveness, detectors and the hour counts."""
         records = receiver.drain(SEC_SYSLOG_BUFFER_MAX)
         now = receiver.now()
-        fresh = self.deduper.filter(records, now)  # also releases held runs
-        if not fresh:
-            return
+        # Logins count from the router's own log only (see _feed_poll_log).
+        fresh = [
+            r
+            for r in self.deduper.filter(records, now)  # also releases held runs
+            if not (r.kind or "").startswith(AUTH_KINDS)
+        ]
+        if fresh:
+            self._take_records(fresh, now)
+
+    def _take_records(self, fresh: list[SecLogRecord], now: float) -> None:
+        """New firewall/DNS records of either path."""
         self.liveness.observe(fresh)
         self.detectors.feed_records(fresh)
         self.counters["log_records"] += len(fresh)
@@ -1427,6 +1556,45 @@ class SecurityCenter:
             and r.fields.get("ts_future") is not True
         )
         self._fw_events.add(now, now, blocked)
+
+    def _feed_poll_log(self, rid: str, facts: Any, now: float) -> None:
+        """Lines of this poll's log read (built-in collector, logins)."""
+        data = getattr(self._entries.get(facts.router), "data", None)
+        batch = getattr(data, "new_log_batch", None)
+        lines = getattr(data, "new_log_lines", None)
+        fetched = _num(getattr(batch, "fetched_at", None))
+        if fetched is None or not isinstance(lines, tuple):
+            return  # no log read in this poll
+        if self._poll_batch.get(rid) == fetched:
+            return  # the coordinator answered with the same data again
+        self._poll_batch[rid] = fetched
+        missed = getattr(batch, "missed", 0)
+        if isinstance(missed, int) and missed > 0:
+            self.counters["poll_log_gaps"] += 1
+            self.detectors.note_log_gap(rid, now, missed)
+        collecting = self.settings.get("log_path") == LogPath.COLLECTOR.value
+        records = poll_records(
+            lines,
+            router=rid,
+            recv=now,
+            assigner=self._poll_assigner,
+            kinds=AUTH_KINDS + LOG_KINDS if collecting else AUTH_KINDS,
+        )
+        if not records:
+            return
+        self.counters["poll_log_records"] += len(records)
+        logins = [r for r in records if (r.kind or "").startswith(AUTH_KINDS)]
+        since = self._log_path_since
+        others = [
+            r
+            for r in records
+            if not (r.kind or "").startswith(AUTH_KINDS)
+            and (since is None or r.ts >= since)
+        ]
+        if logins:
+            self.detectors.feed_records(logins)
+        if others:
+            self._take_records(others, now)
 
     def _maybe_retry_syslog(self) -> None:
         """A receiver that could not bind is tried again now and then."""
@@ -1740,8 +1908,8 @@ class SecurityCenter:
     def _note_traffic_indicator(self, event: CoreEvent) -> None:
         """One Traffic indicator: a timeline note with its evidence_ref (W2).
 
-        Never an incident and no device trust indicator (see the module
-        docstring); refused, over the hourly limit or seen before, it is only
+        Never an incident of its own; at most one trust indicator of a known
+        device (see the module docstring). Refused, over the hourly limit or seen before, it is only
         counted.
         """
         hint = traffic_indicator_hint(event)
@@ -1764,17 +1932,45 @@ class SecurityCenter:
         while len(self._traffic_refs) > SEC_TRAFFIC_REFS_MAX:
             del self._traffic_refs[next(iter(self._traffic_refs))]
         self.counters["traffic_indicators"] += 1
+        mac = self._traffic_device(event)
+        if mac is not None and hint["indicator"] in TRAFFIC_DEVICE_INDICATORS:
+            self.counters["traffic_indicators_device"] += 1
+            self._device_indicator(mac, Indicator.TRAFFIC_ANOMALY, hint["ts"])
         self._timeline(
             hint["ts"],
             KIND_TRAFFIC_NOTE,
             category="system",
             severity=Severity.INFO,
             router_id=hint["router_id"],
+            client=mac,
             text=TEXT_TRAFFIC_INDICATOR,
             type_=hint["indicator"],
             evidence_ref=ref,
         )
         self.schedule_save()
+
+    def _traffic_device(self, event: CoreEvent) -> str | None:
+        """The known device behind Traffic's pseudonym (in process only)."""
+        ref = getattr(event, "client_ref", None)
+        if not isinstance(ref, str) or not ref or self._module_key is None:
+            return None
+        from .traffic_engine import async_get_traffic_engine
+
+        engine = async_get_traffic_engine(self.hass)
+        if engine is None:
+            return None
+        for row in self.trust.to_dict()["records"]:
+            if engine.client_ref(row["mac"]) == ref:
+                return row["mac"]
+        return None
+
+    def _device_indicator(self, mac: str, kind: Indicator, now: float) -> None:
+        """One trust indicator that comes from no detector."""
+        if self._module_key is None:
+            return
+        notices = self.trust.add_indicator(mac, kind, now)
+        for event in self._apply_notices(notices, None, now):
+            self._record(event, now)
 
     def _note_drift(self, event: CoreEvent, kind: str, ts: float | None) -> None:
         rid = valid_router_id(event.router_id)
@@ -1985,10 +2181,12 @@ class SecurityCenter:
         self._stage("sources", self._note_sources, rid, facts, now)
         self._stage("wifi feed", self._feed_wifi, rid, facts)
         self._stage("trust", self._observe_clients, rid, facts, now)
+        self._stage("same mac", self._watch_same_mac, rid, facts, now)
         self._stage("ni incidents", self._read_ni, now)
         self._stage("log senders", self._refresh_senders)
         self._stage("dns policy", self._apply_dns_policy)
         self._stage("log drain", self._drain_logs)
+        self._stage("poll log", self._feed_poll_log, rid, facts, now)
         self._stage("syslog retry", self._maybe_retry_syslog)
         self._stage("core retry", self._maybe_retry_core)
         self._stage("module key retry", self._maybe_retry_module_key)
@@ -2016,12 +2214,18 @@ class SecurityCenter:
         seen[DataSource.NI_INCIDENTS] = now
         if facts.log_ok:
             seen[DataSource.WIFI_EVENTS] = now
+            seen[DataSource.ADMIN_LOGIN_LOG] = now  # the same read
         if facts.fresh_clients:
             seen[DataSource.HOSTAPD_CLIENTS] = now
             if self._client_stability() is not None:
                 seen[DataSource.CLIENT_HISTORY] = now
         coordinator = self._entries.get(facts.router)
         data = getattr(coordinator, "data", None)
+        offset = zone_offset(
+            getattr(data, "localtime", None), getattr(data, "localtime_at", None)
+        )
+        if offset is not None:
+            self._tz_offsets[rid] = offset  # else the last known one stays
         uptime = _num(getattr(data, "uptime", None))
         if uptime is not None and uptime > 0:
             seen[DataSource.ROUTER_UPTIME] = now
@@ -2091,6 +2295,40 @@ class SecurityCenter:
             notices.extend(self.trust.observe(obs, now))
         self._apply_notices(notices, rid, now)
 
+    def _watch_same_mac(self, rid: str, facts: Any, now: float) -> None:
+        """One MAC at two routers for a long time (indicator, never a hint).
+
+        A device is connected to one access point at a time. Counted is an
+        unbroken presence in the client lists of both routers.
+        """
+        clients = facts.context.clients
+        if not facts.fresh_clients or clients is None:
+            return
+        excluded = {normalize_mac(m) for m in facts.exclude}
+        before = self._present.get(rid, (now, {}))[1]
+        here = {
+            mac: min(before.get(mac, now), now)
+            for raw in clients
+            if (mac := normalize_mac(raw)) is not None and mac not in excluded
+        }
+        self._present[rid] = (now, here)
+        for mac in [
+            m
+            for m, at in self._same_mac.items()
+            if not 0 <= now - at < SEC_SAME_MAC_REPEAT_SECONDS
+        ]:
+            del self._same_mac[mac]
+        for other, (at, there) in self._present.items():
+            if other == rid or not 0 <= now - at <= SEC_SAME_MAC_FRESH_SECONDS:
+                continue
+            for mac in here.keys() & there.keys():
+                if mac in self._same_mac:
+                    continue
+                if now - max(here[mac], there[mac]) >= SEC_SAME_MAC_SECONDS:
+                    self._same_mac[mac] = now
+                    self.counters["same_mac_seen"] += 1
+                    self._device_indicator(mac, Indicator.MAC_SPOOF, now)
+
     def _read_ni(self, now: float) -> None:
         """Open NI incidents of the reused types, as references (read only)."""
         self._ni_refs = []
@@ -2130,6 +2368,7 @@ class SecurityCenter:
             DataSource.WIFI_EVENTS,
             DataSource.NI_INCIDENTS,
             DataSource.ROUTER_UPTIME,
+            DataSource.ADMIN_LOGIN_LOG,
         ):
             out[source] = source_status(
                 source,
@@ -2205,10 +2444,12 @@ class SecurityCenter:
         reason) or the router is not on the allowlist; otherwise by the
         receive time of the newest record of that source (never "fine" by
         silence: ``no_data_yet`` until one arrived, ``stale`` later).
+        Built-in collector: the same rule for every router whose log the
+        poll reads.
         """
         path = self.settings.get("log_path", LogPath.OFF.value)
         if path == LogPath.COLLECTOR.value:
-            return self._not_available(source, REASON_COLLECTOR)
+            return self._collector_status(source, now, rid)
         if path != LogPath.SYSLOG.value:
             return self.log_source.status(source, now=now)
         receiver = self.syslog
@@ -2230,6 +2471,34 @@ class SecurityCenter:
             source,
             now=now,
             last_ok=max(times) if times else None,
+            stale_after_s=self.liveness.stale_after_s,
+        )
+
+    def _collector_status(
+        self, source: str, now: float, rid: str | None
+    ) -> SourceStatus:
+        if not self.active:
+            return self.log_source.status(source, now=now)  # off: "disabled"
+        reading = {
+            r
+            for r in self._current_routers()
+            if source_status(
+                DataSource.ADMIN_LOGIN_LOG,
+                now=now,
+                last_ok=self._seen.get(r, {}).get(DataSource.ADMIN_LOGIN_LOG),
+            ).usable
+        }
+        if rid is not None:
+            if rid not in reading:
+                return self._not_available(source, REASON_LOG_NOT_READ)
+            return self.liveness.status(rid, source, now=now)
+        if not reading:
+            return self._not_available(source, REASON_LOG_NOT_READ)
+        times = [self.liveness.last_ok(r, source) for r in reading]
+        return source_status(
+            source,
+            now=now,
+            last_ok=max((t for t in times if t is not None), default=None),
             stale_after_s=self.liveness.stale_after_s,
         )
 
@@ -2470,7 +2739,7 @@ class SecurityCenter:
             return
         # The class comes from the detector's data source (review 4, #1),
         # and so does the Wi-Fi share of the other class (1.46.2).
-        from_logs = event.data_source in LOG_DATA_SOURCES
+        from_logs = event.data_source in LOG_CLASS_SOURCES
         # 1.49.3: all three checks are computed first and hints are deleted
         # only when the new one is kept; before, the Wi-Fi share could drop
         # resolved Wi-Fi hints for a hint the full class then refused.
@@ -2519,7 +2788,7 @@ class SecurityCenter:
             areas = (_evidence_value(event, "areas") or "").replace("+", ", ")
             hints.append(HINT_DRIFT.format(areas=areas or "unbekannt"))
         else:
-            hints.append(HINT_DEFAULT)
+            hints.append(HINTS.get(name, HINT_DEFAULT))
             if event.router_id is not None:
                 before = self._drifts_before(event.router_id, event.ts)
                 if before:
@@ -2545,7 +2814,7 @@ class SecurityCenter:
             "linked_incident_ids": list(event.linked_incident_ids),
             "drift_refs": drift_refs,
             "correlation_id": event.correlation_id,
-            "from_logs": event.data_source in LOG_DATA_SOURCES,
+            "from_logs": event.data_source in LOG_CLASS_SOURCES,
             "from_wifi": event.data_source == DataSource.WIFI_EVENTS,
             "title": TITLES.get(name, name),
             "hint": " ".join(hints),
@@ -2943,6 +3212,9 @@ class SecurityCenter:
         if self.syslog is not None:
             holders.append(self.syslog)
         forget_router(rid, tuple(holders))
+        self._poll_assigner.forget_router(rid)
+        self.openings.pop(rid, None)
+        self._names.pop(rid, None)
         for key in [k for k in self.drifts if k[0] == rid]:
             del self.drifts[key]
         for inc_id in [
@@ -2950,10 +3222,7 @@ class SecurityCenter:
         ]:
             self._drop_incident(inc_id)
         self.timeline = [t for t in self.timeline if t.get("router_id") != rid]
-        self._seen.pop(rid, None)
-        self._statuses.pop(rid, None)
-        for key in [k for k in self._results if k[1] == rid]:
-            del self._results[key]
+        self._drop_router_memory(rid)
         for entry_id in [e for e, r in self._rid_cache.items() if r == rid]:
             del self._rid_cache[entry_id]
         self.counters["routers_forgotten"] += 1
@@ -2975,6 +3244,9 @@ class SecurityCenter:
             for rid in list(self._seen):
                 self.detectors.reset_router(rid)
             self._seen.clear()
+            self._present.clear()
+            self._same_mac.clear()
+            self._log_path_since = None
             self.last_now = None
             self.schedule_save()
         except Exception as err:  # noqa: BLE001 - never fatal
@@ -3228,6 +3500,8 @@ class SecurityCenter:
         old = self.settings
         self.settings = new
         changed = sorted(k for k in new if new[k] != old.get(k))
+        if "log_path" in changed:
+            self._log_path_since = self._now()
         if any(k in changed for k in ("thresholds", "subnet_zones")):
             self._rebuild_detectors()
         elif "dns_resolvers" in changed:
@@ -3255,6 +3529,180 @@ class SecurityCenter:
         self._schedule_save_now()
         self._sync_entities()
         return dict(self.settings)
+
+    # -- findings of other readers ------------------------------------------------------
+
+    def _found(
+        self,
+        name: str,
+        *,
+        router_id: str,
+        identity: str,
+        now: float,
+        severity: Severity,
+        category: SecCategory,
+        data_source: str,
+        evidence: Iterable[str],
+    ) -> None:
+        """Record one finding that comes from no detector."""
+        self._record(
+            SecurityEvent(
+                event_id=make_event_id(name, router_id, identity, now),
+                ts=now,
+                type=event_type(name),
+                category=category,
+                router_id=router_id,
+                severity=severity,
+                assessment=Assessment.NOTICEABLE,
+                data_source=data_source,
+                dedup_key=make_dedup_key(name, identity),
+                evidence=tuple(evidence),
+            ),
+            now,
+        )
+
+    @callback
+    def note_openings(self, entry_id: str, report: Any) -> None:
+        """Compare a router's port openings with those of the last reading.
+
+        Called when the openings were read for somebody (never in a poll).
+        The first reading only learns. A new opening of high risk is a
+        warning, of medium risk an information. Devices open ports over UPnP
+        again and again: such an opening is known by its device, and only
+        one of high risk is reported. Never raises.
+        """
+        try:
+            self._note_openings(entry_id, report)
+        except Exception as err:  # noqa: BLE001 - the panel shows the list
+            self._fail("port openings", err)
+
+    def _note_openings(self, entry_id: str, report: Any) -> None:
+        key = self._module_key
+        rid = self._rid(entry_id) if self.active else None
+        if key is None or rid is None or not isinstance(report, Mapping):
+            return
+        if report.get("state") != "ok" or report.get("not_shown"):
+            return  # not (completely) read: nothing to compare
+        now = self._now()
+        known = self.openings.get(rid)
+        ids: list[str] = []
+        for opening in report.get("openings") or ():
+            upnp = opening.get("origin") == "upnp"
+            identity = (
+                f"upnp|{opening.get('ip')}"
+                if upnp
+                else "|".join(
+                    str(opening.get(k))
+                    for k in (
+                        "origin",
+                        "protocols",
+                        "outside_ports",
+                        "inside_ports",
+                        "target",
+                        "ip",
+                    )
+                )
+            )
+            risk = opening.get("risk")
+            ref = keyed_id(key, "opening", f"{identity}|{risk}", 8)
+            if upnp:
+                ref = _UPNP_PREFIX + ref
+            if ref in ids:
+                continue
+            ids.append(ref)
+            if known is None or ref in known or risk not in ("high", "medium"):
+                continue
+            if upnp and risk != "high":
+                continue
+            self.counters["openings_new"] += 1
+            service = opening.get("service") or {}
+            name = service.get("name") if isinstance(service, Mapping) else None
+            self._found(
+                "port_opening_new",
+                router_id=rid,
+                identity=ref,
+                now=now,
+                severity=Severity.WARNING if risk == "high" else Severity.INFO,
+                category=SecCategory.CONFIG,
+                data_source=DataSource.NETWORK_UCI,
+                evidence=(
+                    f"risk={risk}",
+                    f"origin={opening.get('origin')}",
+                    *([f"service={name}"] if isinstance(name, str) else []),
+                ),
+            )
+        # A device's UPnP opening comes and goes: it stays known. A removed
+        # rule is forgotten, so setting it up again is news.
+        kept = [i for i in known or () if i.startswith(_UPNP_PREFIX) and i not in ids]
+        merged = [*kept, *ids][-SEC_OPENINGS_KNOWN_MAX:]
+        if merged != known:
+            self.openings[rid] = merged
+            self.schedule_save()
+
+    @property
+    def wants_scan(self) -> bool:
+        """True while a scan's stations are of interest (:meth:`note_scan`)."""
+        return self.ready
+
+    @callback
+    def note_scan(self, entry_id: str, stations: Iterable[tuple[Any, Any]]) -> None:
+        """Stations unknown to the fleet that send an own network name.
+
+        ``stations``: (identity of the sender, signal). The caller already
+        left out every other network; the identity is only hashed.
+        """
+        try:
+            rid = self._rid(entry_id) if self.ready else None
+            if rid is None:
+                return
+            now = self._now()
+            for identity, signal in list(stations)[:SEC_SCAN_HINTS_MAX]:
+                self.counters["foreign_stations"] += 1
+                self._found(
+                    "own_ssid_foreign",
+                    router_id=rid,
+                    identity=str(identity),
+                    now=now,
+                    severity=Severity.INFO,
+                    category=SecCategory.WIFI,
+                    data_source=DataSource.WIFI_SCAN,
+                    evidence=(f"signal={signal}",) if signal is not None else (),
+                )
+        except Exception as err:  # noqa: BLE001 - the scan goes on
+            self._fail("scan stations", err)
+
+    def marks(self) -> dict[str, dict[str, dict[str, int]]]:
+        """Open hints per router entry, MAC and address, for the topology.
+
+        ``{"routers": {entry id: counts}, "macs": …, "ips": …}`` with counts
+        by severity. In process only (plain MACs and addresses); confirmed
+        and resolved hints and pure information do not count.
+        """
+        out: dict[str, dict[str, dict[str, int]]] = {
+            "routers": {},
+            "macs": {},
+            "ips": {},
+        }
+        rows = [
+            i
+            for i in self.incidents.values()
+            if i["status"] == STATUS_OPEN and i["severity"] in ("warning", "critical")
+        ]
+        if not self.active or not rows:
+            return out
+        entry_of = {self._rid(e): e for e in self._entries}
+        macs = self._macs_by_ref()
+
+        def add(kind: str, name: str | None, severity: str) -> None:
+            if name is not None:
+                counts = out[kind].setdefault(name, {"critical": 0, "warning": 0})
+                counts[severity] += 1
+
+        for inc in rows:
+            add("routers", entry_of.get(inc.get("router_id")), inc["severity"])
+            add("macs", macs.get(inc.get("client_ref") or ""), inc["severity"])
+            add("ips", _client_ip(inc.get("client_ip")), inc["severity"])
+        return out
 
     # -- overview -----------------------------------------------------------------------
 
@@ -3710,6 +4158,8 @@ class SecurityCenter:
         settings["dns_resolvers"] = (
             list(settings.get("dns_resolvers") or []) if admin else []
         )
+        if not admin:
+            settings["syslog_host"] = None  # an address of Home Assistant
         detected = self._dhcp_dns()[0]
         receiver = self.syslog
         return {
@@ -3821,8 +4271,10 @@ class SecurityCenter:
             if delivered(DataSource.HOSTAPD_CLIENTS, DataSource.CLIENT_HISTORY)
             else None,
             "device_counts": counts,
-            "firewall_events_1h": self._fw_events.total(self.syslog.now())
-            if self.syslog is not None and delivered(DataSource.FIREWALL_LOG)
+            "firewall_events_1h": self._fw_events.total(
+                self.syslog.now() if self.syslog is not None else now
+            )
+            if delivered(DataSource.FIREWALL_LOG)
             else None,
             "wifi_auth_failures_1h": self._auth_failures.total(now)
             if delivered(DataSource.WIFI_EVENTS)

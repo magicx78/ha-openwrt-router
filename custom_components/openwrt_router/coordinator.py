@@ -565,6 +565,9 @@ class OpenWrtCoordinatorData:
         # (MACs, IPs); a fresh data object per poll resets both.
         self.new_log_events: tuple[LogEvent, ...] = ()
         self.new_log_batch: LogBatch | None = None
+        # The fresh raw lines the Security Center reads (firewall, DNS,
+        # logins) of this poll's fetch. Never in as_dict (addresses).
+        self.new_log_lines: tuple[dict[str, Any], ...] = ()
         # DFS (F3): {"events_24h", "by_type", "last_event"}
         self.dfs: dict[str, Any] = {}
         # DHCP health (F5): usage per active pool, MACs of static hosts
@@ -1703,6 +1706,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     ) -> None:
         result = self._log_cursor.ingest(entries)
         data.new_log_events = tuple(result.events)
+        data.new_log_lines = result.raw
         fetched_at = time.time()
         data.new_log_batch = _log_batch(
             entries,

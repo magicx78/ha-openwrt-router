@@ -27,6 +27,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import (
     CONF_TOPOLOGY_PORT_DEBUG,
     CONNECTION_TYPE_ROUTER_UPLINK,
+    DATA_SECURITY_CENTER,
     DEFAULT_TOPOLOGY_PORT_DEBUG,
     DOMAIN,
     LLDP_KEY_CAPABILITIES,
@@ -1842,6 +1843,37 @@ def _device_for_mac(dev_reg: dr.DeviceRegistry, mac: str) -> dr.DeviceEntry | No
     )
 
 
+def _apply_security_marks(
+    hass: HomeAssistant, nodes: list[dict[str, Any]], entry_of: dict[str, str]
+) -> None:
+    """``security_hints``: open Security Center hints of a router or client.
+
+    Counts by severity, set only where there is one. ``entry_of``: router
+    node id -> config entry id.
+    """
+    hass_data = getattr(hass, "data", None)
+    center = (
+        hass_data.get(DATA_SECURITY_CENTER) if isinstance(hass_data, dict) else None
+    )
+    if center is None:
+        return
+    try:
+        marks = center.marks()
+        for node in nodes:
+            attrs = node.get("attributes") or {}
+            if node.get("type") == "router":
+                found = marks["routers"].get(entry_of.get(node.get("id"), ""))
+            elif node.get("type") == "client":
+                found = marks["macs"].get(_mac_norm(attrs.get("mac")))
+                found = found or marks["ips"].get(attrs.get("ip") or "")
+            else:
+                continue
+            if found:
+                attrs["security_hints"] = dict(found)
+    except Exception:
+        _LOGGER.debug("Security marks unavailable", exc_info=True)
+
+
 def _apply_ha_names(
     hass: HomeAssistant, nodes: list[dict[str, Any]], entries: list[Any]
 ) -> None:
@@ -2295,6 +2327,9 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
 
     # Display names the user already knows from Home Assistant.
     _apply_ha_names(hass, deduped_nodes, entries)
+    _apply_security_marks(
+        hass, deduped_nodes, {rid: entry.entry_id for entry, *_, rid in loaded}
+    )
 
     # Inject native WAN throughput + ping + DuckDNS into every gateway router
     # node (multi-site / dual-gateway fleets have more than one). Only

@@ -4,7 +4,9 @@
 the panel is open to all: the list says where the home network can be reached).
 Reads the internet router when somebody looks at it, never in a poll, and keeps
 the answer in memory for ten minutes; ``?refresh=1`` reads again. Changes
-nothing on a router and stores nothing. Rules: ``port_openings``.
+nothing on a router and stores nothing. A running Security Center compares the
+list with the last reading (it keeps keyed marks, no address). Rules:
+``port_openings``.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from .api import OpenWrtResponseError
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .oui import lookup_vendor
 from .port_openings import analyse
+from .security_center import async_get_security_center
 from .topology_mesh import _GATEWAY_MEMORY, _apply_ha_names, _resolve_router_roles
 from .topology_panel import _IntelView
 
@@ -133,6 +136,8 @@ async def async_port_openings(
         reports = await asyncio.gather(*(_read(c) for _, c in todo))
         for (entry, _), report in zip(todo, reports, strict=True):
             cache[entry.entry_id] = (time.monotonic(), time.time(), report)
+            if (center := async_get_security_center(hass)) is not None:
+                center.note_openings(entry.entry_id, report)
         answers = [(entry, *cache[entry.entry_id][1:]) for entry, _ in gateways]
 
     devices = _devices(hass, _loaded(hass))
