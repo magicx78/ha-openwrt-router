@@ -118,7 +118,13 @@ test('no hard-coded colour outside the token file and the theme layer', () => {
 
 // Set by Home Assistant itself (main.globals.ts, since 2025.6) and read with a
 // 0 px fallback: the device safe areas the panel container is padded by.
-const HOST_VARS = ['--safe-area-inset-top', '--safe-area-inset-bottom'];
+// The theme colours below are for the dashboard cards (src/cards): they follow
+// the user's Home Assistant theme, which always defines them.
+const HOST_VARS = [
+  '--safe-area-inset-top', '--safe-area-inset-bottom',
+  '--primary-text-color', '--secondary-text-color', '--divider-color', '--secondary-background-color',
+  '--primary-color', '--success-color', '--warning-color', '--error-color',
+];
 
 test('every CSS variable the panel reads is defined (theme, tokens, or set by the panel itself)', () => {
   const defined = new Set([...VARS.keys(), ...HOST_VARS]);
@@ -165,7 +171,7 @@ test('the tokens are moved from :root (no match in a shadow root) to .owl-scope'
   // the panel element (HA) and the dev container carry the class; brand CSS before the panel's
   assert.match(mainTsx, /this\.classList\.add\(OWL_SCOPE_CLASS\);/);
   assert.match(mainTsx, /devContainer\.className = OWL_SCOPE_CLASS;/);
-  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}`;/);
+  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}\\n\$\{simpleCSS\}`;/);
   assert.equal((mainTsx.match(/textContent = PANEL_CSS;/g) ?? []).length, 2);
   assert.equal((mainTsx.match(/installBrandFonts\(\);/g) ?? []).length, 2);
 });

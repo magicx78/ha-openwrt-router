@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.59.15 (2026-12-27)
+Stand: Version 1.60.0 (2026-12-27)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -46,6 +46,7 @@ ha-openwrt-router/
 │   ├── topology_mesh.py        # Multi-router mesh aggregator + edge detection
 │   ├── topology_entities.py    # Topology-related entities
 │   ├── topology_panel.py       # Sidebar panel registration + API view (_PANEL_VERSION)
+│   ├── topology_card.py        # Dashboard-Karten (docs/dashboard-cards.md): meldet dist/router-cards.js beim Frontend an (_CARDS_VERSION)
 │   │   # Enterprise-Module (je Option ein/aus):
 │   ├── enterprise_core.py, core_*.py     # Core: Router-Identität, Registry, Audit, Guard, Maskierung (core_masking)
 │   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views)
@@ -66,7 +67,8 @@ ha-openwrt-router/
 │   ├── brand/                  # icon.png + icon.svg (für HACS Validation)
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0)
+│       ├── dist/router-cards.js      # Bundle der zwei Dashboard-Karten (ohne React), eingecheckt
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -199,7 +201,8 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
 
 Siehe [TODO.md](TODO.md) — Bandwidth/Traffic, DHCP-Enrichment und HTTPS sind
 inzwischen ausgeliefert; offen sind u. a. Repairs-Migration, Notification-i18n,
-Per-Client-Online-Zeit, Link-Quality, Parental Control.
+die Ideen aus dem Vergleich mit ähnlicher Software (Firmware-Hinweis,
+Internet-Protokoll, Internet-Pause je Gerät).
 
 ## HACS Status
 

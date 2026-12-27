@@ -96,6 +96,10 @@ BUNDLE_VERSIONS = {
     "162c6b92829aa9ea6b8ef6b07ab88df9db018f79328ca3b39cda4e9a48e7c5f5": "20261227-release-1",
     # look through the real panel 1.59.14: device rows, client filter, down/up, German kinds
     "786f02d1bd50b5c9dc1c9389d87bff4ccca8d9491945c53f3812c97f3705c26e": "20261227-panelcheck-1",
+    # view "Einfach" and the switch to "Experte"
+    "c24391e3f3d887f066fc3e8766288f51dba34f360effea2b0804b1aaddbdc59c": "20261227-simpleview-1",
+    # "Kein Internet" only after a ping was tried
+    "16d88ba006c29649bf0ac289e071f9ce8c3c0ef8dadad3aed8ddc32c0b32e08e": "20261227-simpleview-2",
 }
 
 CDN_HOSTS = (

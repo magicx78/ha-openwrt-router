@@ -1,0 +1,186 @@
+/** baseCard.ts — what both dashboard cards share: life cycle, search box, device rows. */
+
+import type { HassLike } from '../api';
+import { installBrandFonts } from '../brand/owlBrand';
+import { CONNECTION_LABEL } from '../simple/simpleModel';
+import type { TopologyData } from '../types';
+import { formatBytes, num } from '../utils/format';
+import tokensCss from 'virtual:owl-tokens';
+import {
+  ago, awayDevices, configuredEntries, deviceRows, isWeak, routerAsDevice, routerRows, searchDevices, signalWord,
+  type CardConfig, type DeviceRow, type HassRegistries, type Level, type RouterRow,
+} from './cardModel';
+import { CardStore, errorText } from './cardStore';
+import cardsCss from './cards.css?inline';
+import { h, icon, type Child } from './dom';
+
+export type CardHass = HassLike & HassRegistries;
+
+const store = new CardStore();
+const LEVEL_ICON: Record<Level, string> = {
+  ok: 'check-circle', warn: 'alert', bad: 'alert-circle', unknown: 'help-circle-outline',
+};
+
+export const levelIcon = (level: Level): HTMLElement => icon(LEVEL_ICON[level], level);
+
+/** Go to a page inside Home Assistant without a reload. */
+export function navigate(path: string): void {
+  history.pushState(null, '', path);
+  window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+}
+
+export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
+  protected config!: C;
+  protected query = '';
+  /** Key of the device row that is folded open. */
+  protected open = '';
+  private hassObject: CardHass | null = null;
+  private unsubscribe: (() => void) | null = null;
+  private readonly root = this.attachShadow({ mode: 'open' });
+  private card: HTMLElement | null = null;
+  private body = h('div', { class: 'body' });
+  private results = h('div', { class: 'results', 'aria-live': 'polite' });
+
+  protected abstract parse(raw: Record<string, unknown>): C;
+  protected abstract hasSearch(): boolean;
+  protected abstract renderBody(data: TopologyData): Child;
+  protected abstract readonly kind: string;
+
+  setConfig(raw: Record<string, unknown>): void {
+    this.config = this.parse(raw); // throws → Home Assistant shows its error card
+    this.build();
+    this.update();
+  }
+
+  set hass(hass: CardHass) {
+    const first = this.hassObject === null;
+    this.hassObject = hass;
+    store.setHass(hass);
+    if (first) this.update(); // the router filter needs the device registry
+  }
+
+  connectedCallback(): void {
+    this.unsubscribe ??= store.subscribe(() => this.update());
+    this.update();
+  }
+
+  disconnectedCallback(): void {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+  }
+
+  protected get expert(): boolean { return this.config.view === 'expert'; }
+
+  protected routers(data: TopologyData): RouterRow[] {
+    return routerRows(data, configuredEntries(this.hassObject, this.config.routers));
+  }
+
+  /** The frame is built once per configuration, so typing never loses the focus. */
+  private build(): void {
+    const { title, design } = this.config;
+    if (design === 'owl') installBrandFonts();
+    const input = h('input', {
+      type: 'search', placeholder: 'Name oder MAC suchen', 'aria-label': 'Gerät suchen',
+      autocomplete: 'off', spellcheck: 'false',
+      onInput: (e: Event) => { this.query = (e.target as HTMLInputElement).value; this.open = ''; this.renderResults(); },
+      onKeydown: (e: KeyboardEvent) => {
+        if (e.key !== 'Escape' || !this.query) return;
+        e.stopPropagation();
+        this.query = (e.target as HTMLInputElement).value = '';
+        this.renderResults();
+      },
+    }) as HTMLInputElement;
+    input.value = this.query;
+    this.card = h('ha-card', { class: `${this.kind} ${design === 'owl' ? 'owl owl-scope' : ''}`.trim() },
+      title && h('h1', { class: 'title' }, title),
+      this.hasSearch() && h('div', { class: 'search', role: 'search' }, icon('magnify'), input),
+      this.hasSearch() && this.results,
+      this.body);
+    this.root.replaceChildren(h('style', null, `${tokensCss}\n${cardsCss}`), this.card);
+  }
+
+  protected update(): void {
+    if (!this.card || !this.isConnected) return;
+    const { data, error, at } = store.state;
+    const focused = (this.root.activeElement as HTMLElement | null)?.dataset.k;
+    if (!data) {
+      this.body.replaceChildren(h('p', { class: 'note' }, error ? errorText(error.status) : 'Router-Daten werden geladen …'));
+    } else if (data.noRouters) {
+      this.body.replaceChildren(h('p', { class: 'note' }, 'Noch kein Router eingerichtet oder alle Router werden gerade geladen.'));
+    } else {
+      const nodes = h('div', null,
+        error && h('p', { class: 'note warn', role: 'status' }, icon('clock-alert-outline'), `Keine neuen Daten, Stand ${ago((Date.now() - at) / 1000)}.`),
+        this.renderBody(data));
+      this.body.replaceChildren(...nodes.childNodes);
+    }
+    this.renderResults();
+    if (focused) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+
+  private renderResults(): void {
+    const { data } = store.state;
+    const query = this.query.trim();
+    if (!this.hasSearch() || !query || !data) { this.results.replaceChildren(); return; }
+    // Always the whole network, also when the card shows only some routers.
+    const devices = deviceRows(data);
+    const found = searchDevices(
+      [...routerRows(data).map(routerAsDevice), ...devices, ...awayDevices(this.hassObject, devices)], query);
+    const max = this.kind === 'mini' ? 5 : 12;
+    this.results.replaceChildren(
+      h('div', { class: 'hint' }, found.length === 0
+        ? 'Kein Gerät gefunden. Tipp: Ein Teil des Namens oder der MAC-Adresse reicht.'
+        : `${found.length} Treffer${found.length > max ? `, die ersten ${max}` : ''}`),
+      ...found.slice(0, max).map(d => this.deviceRow(d, 'find')));
+  }
+
+  protected toggle(key: string): void {
+    this.open = this.open === key ? '' : key;
+    this.update();
+  }
+
+  /** One device: a line, folded open on tap. `list` keeps the same device apart in two lists. */
+  protected deviceRow(d: DeviceRow, list: string, value?: string): HTMLElement {
+    const key = `${list}:${d.id}`;
+    const open = this.open === key;
+    const where = d.kind === 'away' ? `nicht verbunden${d.lastChanged ? `, ${ago((Date.now() - d.lastChanged) / 1000)}` : ''}`
+      : d.kind === 'router' ? `Router · ${d.where}`
+      : `${CONNECTION_LABEL[d.link]} · ${d.where}${this.expert && d.band ? ` · ${d.band}` : ''}`;
+    return h('div', { class: `row ${d.kind} ${d.stale ? 'stale' : ''}` },
+      h('button', { class: 'line', 'data-k': key, 'aria-expanded': String(open), onClick: () => this.toggle(key) },
+        icon(d.kind === 'router' ? 'router-wireless' : d.kind === 'away' ? 'lan-disconnect' : d.link === 'wlan' ? 'wifi' : d.link === 'kabel' ? 'ethernet' : 'devices'),
+        h('span', { class: 'main' }, h('b', null, d.name), h('small', null, where)),
+        value ? h('span', { class: 'value' }, value) : this.signal(d)),
+      open && this.deviceDetails(d));
+  }
+
+  private signal(d: DeviceRow): Child {
+    if (d.signal === undefined) return null;
+    const s = signalWord(d.signal);
+    return h('span', { class: `signal ${s.level}`, title: `Empfang ${s.word} (${d.signal} dBm)` },
+      this.expert ? `${d.signal} dBm` : s.word,
+      h('span', { class: 'bars', 'aria-hidden': 'true' }, [1, 2, 3, 4].map(i => h('i', { class: i <= s.bars ? 'on' : '' }))));
+  }
+
+  private deviceDetails(d: DeviceRow): HTMLElement {
+    const facts: Array<[string, Child]> = [
+      ['IP-Adresse', d.ip],
+      ['MAC-Adresse', d.mac && h('span', { class: 'mono' }, d.mac)],
+      [d.kind === 'router' ? 'Modell' : 'Hersteller', d.manufacturer],
+      ['Verbunden mit', d.where && d.kind === 'device' ? d.where : null],
+      ['Verbunden', d.since !== undefined && ago(d.since)],
+      ['Daten seit Verbindung', d.bytes !== undefined && formatBytes(d.bytes)],
+      ['Empfang', d.signal !== undefined && `${signalWord(d.signal).word}${this.expert ? ` (${d.signal} dBm)` : ''}`],
+      ['Name im Netzwerk', this.expert && d.hostname !== d.name && d.hostname],
+      ['Funkband', this.expert && d.band],
+      ['VLAN', this.expert && d.vlan],
+    ];
+    return h('div', { class: 'details' },
+      isWeak(d) && h('p', null, 'Der Empfang ist schwach. Näher am Router oder mit einem zusätzlichen Access Point wird es besser.'),
+      d.stale && h('p', null, 'Alte Daten: Der Router dieses Geräts antwortet gerade nicht.'),
+      h('dl', null, facts.filter(([, v]) => v || v === 0).map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))),
+      d.webUrl && h('a', { class: 'button', href: d.webUrl, target: '_blank', rel: 'noopener noreferrer' },
+        icon('open-in-new'), 'Oberfläche des Geräts öffnen'));
+  }
+}
+
+export const percent = (v: number | null | undefined): string => (v == null ? '–' : `${num(v)} %`);

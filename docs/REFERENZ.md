@@ -716,7 +716,7 @@ Topology Panel (sidebar)
 ## Roadmap
 
 - [ ] HACS Default Store submission
-- [ ] Parental control support
+- [ ] Parental control support (planned as “Internet pause per device”, see [TODO.md](../TODO.md))
 - [ ] Shift+click multi-device compare in topology
 - [x] Persistent event history (survive HA restarts) — Network Intelligence
 - [ ] Per-client traffic history chart

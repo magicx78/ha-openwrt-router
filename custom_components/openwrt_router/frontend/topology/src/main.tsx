@@ -10,8 +10,9 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import topologyCSS from './topology.css?inline';
+import simpleCSS from './simple/simple.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
-import { TopologyView } from './TopologyView';
+import { PanelRoot } from './simple/PanelRoot';
 import { adaptSnapshot, createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
 import { MOCK_DATA, mockPoll } from './mockData';
@@ -29,7 +30,7 @@ import { bindSelfHealingHass, installSelfHealingMock } from './enterprise/selfhe
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -233,7 +234,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <TopologyView data={data} intel={this._intel} />
+        <PanelRoot data={data} intel={this._intel} isAdmin={this._hass?.user?.is_admin === true} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -331,10 +332,11 @@ if (rootEl) {
   // Enterprise tab, as in a real instance with network intelligence). There
   // is no backend: the tab itself shows its load error.
   const devIntel = import.meta.env.DEV && devParams.has('diagnosemock') ? createIntelApi(() => null) : undefined;
+  // ?nonadmin starts like a user without admin rights (view "Einfach").
   const devRoot = createRoot(devContainer);
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <TopologyView data={data} intel={devIntel} />
+      <PanelRoot data={data} intel={devIntel} isAdmin={!devParams.has('nonadmin')} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);

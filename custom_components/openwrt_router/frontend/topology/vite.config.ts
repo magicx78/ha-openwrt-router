@@ -40,7 +40,7 @@ const VIRTUAL = {
   'virtual:owl-tokens': async () => tokensModuleSource(await readFile(join(BRAND_DIR, 'tokens', 'owl-tokens.css'), 'utf8')),
   'virtual:owl-font-faces': async () => fontFacesModuleSource(await readFile(join(BRAND_DIR, 'fonts', 'fonts.css'), 'utf8')),
 } as const;
-const owlBrandModules = (): Plugin => ({
+export const owlBrandModules = (): Plugin => ({
   name: 'owl-brand-modules',
   resolveId(id) {
     return id in VIRTUAL ? '\0' + id : null;
