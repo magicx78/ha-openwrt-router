@@ -100,6 +100,8 @@ BUNDLE_VERSIONS = {
     "c24391e3f3d887f066fc3e8766288f51dba34f360effea2b0804b1aaddbdc59c": "20261227-simpleview-1",
     # "Kein Internet" only after a ping was tried
     "16d88ba006c29649bf0ac289e071f9ce8c3c0ef8dadad3aed8ddc32c0b32e08e": "20261227-simpleview-2",
+    # internet log: card in "Einfach", section on "Alarme", files for the provider
+    "e850a574b8ebce7caad23ca08e46591092fb368db219b080767eb48f6062a846": "20261227-internetlog-1",
 }
 
 CDN_HOSTS = (

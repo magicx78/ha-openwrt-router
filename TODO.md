@@ -21,6 +21,14 @@ Stand: 2026-12-27 · Version: v1.59.15
 - [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 
+### Internet-Protokoll (2026-12-27, docs/internet-log.md)
+
+- [x] **Aufzeichnung, Ansicht und Dateien (HTML, CSV)** gebaut, ohne zusätzliche Router-Abfrage.
+- [ ] **Nach dem Update an der echten Anlage prüfen:** Karte zeigt nach ein paar Minuten eine
+  Messung; ein HA-Neustart erscheint als „nicht gemessen“; Datei-Download auch in der Companion-App.
+- [ ] **Beim nächsten echten Ausfall oder Router-Neustart** Grund und Dauer gegenprüfen.
+- [ ] **Antwortzeit und Verlust über 30 Tage** ergänzen, auf Wunsch mit Speedtest.net-Werten.
+
 ### Offen aus der Fehlersuche 2026-12-27
 
 - [ ] **Schnittstellen-Raten:** Zeitmessung wie bei der WAN-Rate (monotone Uhr direkt am Abruf,

@@ -45,6 +45,7 @@ import type {
   SwitchProvenance,
   UnknownDirectionLink,
 } from './types';
+import type { InternetReport, LoadInternetLog } from './internetlog/ilTypes';
 import { clientDisplayName, clientVendor } from './utils/clientName';
 import { parseRouterTraffic, parseUplinkTraffic, type UplinkTraffic } from './enterprise/traffic/trafficTopology';
 import { adaptSwitchNodes, switchEdgeInfo, uplinkRank } from './switch/switchModel';
@@ -1283,5 +1284,14 @@ export function createIntelApi(getHass: () => HassLike | null): IntelApi {
     clientAps: (window) => intelRequest(getHass, 'GET', `clients/aps${queryString({ window })}`),
     clientSettings: () => intelRequest(getHass, 'GET', 'clients/settings'),
     saveClientSettings: (patch) => intelRequest(getHass, 'POST', 'clients/settings', patch),
+  };
+}
+
+/** Client of /api/openwrt_topology/internet_log; `getHass` is read on every call. */
+export function createInternetLogApi(getHass: () => HassLike | null): LoadInternetLog {
+  return async days => {
+    const hass = getHass();
+    if (!hass) throw new TopologyFetchError('Home Assistant not connected', null);
+    return hass.callApi<InternetReport>('GET', `openwrt_topology/internet_log?days=${days}`);
   };
 }

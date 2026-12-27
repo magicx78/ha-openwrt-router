@@ -14,7 +14,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
   **Folge:** Ohne gespeicherte Wahl starten Administratoren wie bisher mit „Experte“, alle anderen
   Benutzer eines freigegebenen Panels mit „Einfach“. Der Schalter ändert nur die Anzeige; Rechte
   prüft weiter das Backend.
-- Bundle neu gebaut, `_PANEL_VERSION` `20261227-simpleview-2`.
+- **Internet-Protokoll: wie oft und wie lange war das Internet weg?** In „Einfach“ als Karte, in
+  „Experte“ unter „Alarme“, für 7, 30, 90 Tage oder 1 Jahr. „Datei für den Anbieter speichern“ legt
+  eine druckbare Datei an, „Experte“ zusätzlich eine Tabelle (CSV); beide ohne Namen, Adressen oder
+  Geräte. „Router nicht erreichbar“ und „nicht gemessen“ (etwa während eines Neustarts von Home
+  Assistant) stehen getrennt und zählen weder als Ausfall noch als „lief“. Keine zusätzliche
+  Router-Abfrage; aufgezeichnet wird ab dieser Version, 400 Tage lang. Details:
+  `docs/internet-log.md`.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-internetlog-1`.
 
 ### Fixed
 

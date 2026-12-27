@@ -15,11 +15,14 @@ import {
   CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList,
   type PlainProblem, type Tone,
 } from './simpleModel';
+import { InternetLogCard } from '../internetlog/InternetLogCard';
+import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { ViewSwitch } from './ViewSwitch';
 import type { ViewMode } from './viewMode';
 
 interface Props {
   data: TopologyData;
+  internetLog?: LoadInternetLog;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -108,7 +111,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, internetLog, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -215,6 +218,8 @@ export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
             </ul>
           </section>
         )}
+
+        {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
 
         <section className="simple-card">
           <h2>Hilfe</h2>
