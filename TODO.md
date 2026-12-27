@@ -171,8 +171,8 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [ ] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Hinweis zu
   einer abgelehnten Vorabprüfung kann bei gefilterter Liste verschwinden; nie gesendete Anfragen
   heißen „vom Server abgelehnt“, der englische Text dafür fehlt.
-- [ ] **Netzwerkdiagnose: „DNS-Antwortzeit“ bleibt unbekannt,** solange kein Ziel der Art `dns`
-  eingetragen ist (Teil A, Nachtrag). Ziel eintragen; prüfen, ob die Oberfläche das sagen soll.
+- [x] **Netzwerkdiagnose: „DNS-Antwortzeit“:** die Übersicht sagt jetzt, dass dafür ein Ziel der Art „DNS“ nötig
+  ist. Ein Ziel einzutragen bleibt eine Entscheidung des Nutzers.
 - [ ] **Drei alte Knöpfe „Updates installieren“ in HA löschen.** Seit 1.39.0 entfernt, in der
   Registry noch als „nicht verfügbar“ vorhanden (Eingriff nur mit OK).
 - [ ] **Zeitreise einschalten und prüfen:** Sie ist am 2026-12-27 an keinem Router an.
@@ -450,8 +450,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
       weiter den alten Stand.)
 - [ ] Weiterleitungen, die nur in `confdir` oder `/etc/dnsmasq.conf` stehen, sieht die
       Herleitung der abhängigen Router nicht (nicht Teil von `uci get dhcp`).
-- [ ] Drift-Zweig `drift_in_service_area` → `service_config_unapplied=True` in
-      `MemoryFactsProvider.collect` ohne eigenen Test (nur `to_decision_input` getestet).
+- [x] Drift-Zweig `drift_in_service_area` in `MemoryFactsProvider.collect` hat einen eigenen Test.
 
 #### Vorher/Nachher, schlafende Geräte, nicht beobachtet (PR #144)
 
@@ -499,9 +498,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [x] **Configuration Manager: Restore-Prüfung** läuft erst auf Knopfdruck.
 - [ ] **Configuration Manager: Zeitplan „Täglich ab 03:30“** gegen die tatsächlichen Läufe
   prüfen.
-- [ ] **Panel fragt den Snapshot mehrfach ab** (in der Browser-Prüfung dreifach beim Laden; an
-  der Instanz nicht nachgestellt: eine Abfrage beim Laden, eine beim Wiederbetreten, dann
-  alle 30 s).
+- [x] **Panel fragt den Snapshot mehrfach ab:** an der echten Instanz nicht nachzustellen (eine Abfrage beim
+  Laden, dann alle 30 s).
 - [x] **Security Center: Router-Namen** kommen aus dem Snapshot (`router_names`).
 - [ ] **Topologie: zwei nur per Mesh angebundene Router, die sich gegenseitig sehen** – einer
   bekommt keinen Eltern-Router. Panel arbeitet in Kreisfällen global nach Rang, das Backend
@@ -548,13 +546,11 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
   desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
-- [ ] **Frage: `connected_clients` `None` beibehalten?** Seit 1.58.2 kann das Attribut leer
-  sein, wenn die Zuordnung nicht belegbar ist; Alternative wäre ein eigenes Status-Attribut.
+- [x] **`connected_clients` darf `None` sein:** bleibt so. „Unbekannt“ ist ehrlicher als eine falsche Null.
 - [x] **Security Center: rohe Indizien** stehen in Worten.
 - [x] **Security Center: Router als gekürzte ID:** erledigt, siehe Router-Namen.
 - [x] **Suche** dunkelt Karten ohne Treffer ab; Treffer unter den Clients sind markiert.
-- [ ] **Mock-Daten:** aPclient1 zeigt auf der Karte „4 Clients“, im Detail „Clients (6)“
-  (fest verdrahtet in `mockData.ts`, nur Dev).
+- [x] **Mock-Daten:** die Karten zählen die Clients aus der Liste.
 
 ### Automatische Erkennung (Plan `docs/plans/2026-12-01-discovery.md`, 1.56.0)
 
@@ -735,16 +731,10 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
       `known_hosts=None` (`api.py`). Der gepinnte Weg (Backup, ACL-Schreiben) meldet
       sich seit 7c82e78 erst bei bestätigtem Key an; der erste Kontakt dort sendet
       keine Zugangsdaten. Prüfen, ob der gemeinsame Pfad dieselben Pins nutzen kann.
-- [ ] **Guard-Ablehnungen deduplizieren:** jede Ablehnung schreibt heute einen eigenen
-      Eintrag in den Sicherheitsring und kann ältere Core-Einträge verdrängen. Wiederholte
-      Ablehnungen je (Akteur, Aktion, Grund) zählen statt neu schreiben (Vertrag §19.5).
+- [x] **Guard-Ablehnungen:** ab der sechsten gleichen Ablehnung in 10 Minuten wird nur gezählt (Vertrag §19.5).
 - [x] **Allgemeiner Audit-Ring mit Modul-Kontingent:** seit dem gemeinsamen Anteil je Modul
       (`AUDIT_MODULE_SHARE`, Vertrag §19.5) erledigt.
-- [ ] **`npm ci` im Frontend braucht `--legacy-peer-deps`:** das Lockfile unter
-      `frontend/topology/` löst ohne den Schalter nicht auf (ERESOLVE). Liegt schon vor
-      PR #55 vor; Peer-Abhängigkeiten bereinigen, damit `npm ci` ohne Schalter läuft.
-      1.49.4: lokal lief `npm ci` mit npm 11.19.1 ohne Schalter durch (vor und nach dem
-      Entfernen von `vite-plugin-css-injected-by-js`); mit der CI-npm-Version bestätigen.
+- [x] **`npm ci` im Frontend** läuft ohne `--legacy-peer-deps` (npm 10.9 und 11.19 geprüft); CI und Skript umgestellt.
 - [ ] **Ein MAC-Muster für alle Module:** seit 1.49.4 nutzen Core, Configuration Manager,
       Netzwerkdiagnose und Security Center `core_masking.MAC_IN_TEXT_RE`; WiFi RF
       (`rf_privacy._MAC_IN_TEXT`, ohne Buchstabenregel und ohne Leerzeichen-Form) und
@@ -821,7 +811,7 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
       NI-Vorfälle werden (heute nur Kern-Ereignisse).
 - [ ] **W3** Core: gemeinsames Client-Pseudonym über Module (heute ergibt dieselbe MAC in
       Traffic und Security verschiedene `cli_…`).
-- [ ] **W4** Core: `traffic_analytics` und `traffic.` als Namensräume reservieren.
+- [x] **W4** Core: `traffic_analytics` und `traffic.` als Namensräume reserviert.
 - [x] **W5** Core: Quote je Modul im Audit-Ring (`AUDIT_MODULE_SHARE`).
 - [ ] **W6 (Rest)** WiFi RF: lesende API je Station für die Byte-Zähler (`AssocCounters`),
       damit Traffic kein eigenes `iwinfo assoclist` braucht. Airtime je Radio, Retry-Rate je

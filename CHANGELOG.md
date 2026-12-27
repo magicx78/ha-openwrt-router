@@ -30,6 +30,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Zeile mit Anzahl.
 - **Configuration Manager:** Die Wiederherstellungs-Prüfung startet erst mit dem Knopf „Version prüfen“,
   nicht schon beim Öffnen.
+- **Protokoll:** Wird dieselbe Anfrage immer wieder abgelehnt, steht sie höchstens fünfmal je 10 Minuten im
+  Protokoll. Weitere Ablehnungen werden gezählt.
 - **Traffic Analytics:** Aufräumarbeiten stehen nicht mehr unter „Verworfen“, sondern in einer eigenen Zeile.
 - **Client-Stabilität:** Geräte an der Grenze zur Schlaf-Erkennung wechseln die Klasse nicht mehr ständig.
   Kurze Gäste (zusammen unter 1 Stunde online) werden 7 Tage nach dem letzten Kontakt vergessen.

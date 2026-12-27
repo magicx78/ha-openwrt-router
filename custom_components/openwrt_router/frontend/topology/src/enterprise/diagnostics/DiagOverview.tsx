@@ -96,7 +96,7 @@ export function DiagOverview({ overview, nowMs }: { overview: Overview; nowMs: n
         <SectionBox title="Home Assistant zum Internet" hint="Letzte Messrunde von Home Assistant aus. „k. A.“ heißt: nicht gemessen, nicht null.">
           <Fact name="Latenz">{formatMs(fleet.haLatencyMs)}</Fact>
           <Fact name="Paketverlust (24 Std.)">{formatPct(fleet.haLossPct)}</Fact>
-          <Fact name="DNS-Antwortzeit">{formatMs(fleet.dnsMs)}</Fact>
+          <Fact name="DNS-Antwortzeit">{fleet.dnsMs === null ? <Unknown text="nicht gemessen (braucht ein Ziel der Art „DNS“)" /> : formatMs(fleet.dnsMs)}</Fact>
         </SectionBox>
       )}
 
