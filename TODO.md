@@ -35,6 +35,14 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
 - [ ] **Eigene WLANs sicher erkennen,** auch wenn ein Router seine Adressen nicht meldet.
 
+### Installation mit KI-Hilfe (2026-12-27, README)
+
+- [x] **Prompts** für Installation und LLM-Konnektor, Deutsch und Englisch (`tests/test_readme_prompts.py`
+  vergleicht die genannten Knöpfe mit den Übersetzungen).
+- [ ] **Installation über den Marketplace** an einem Home Assistant ab 2026.11 einmal durchspielen
+  (beschrieben nach der Anleitung von Home Assistant, deutsche Beschriftung von „Add from link“ fehlt).
+- [ ] **Prompt zum Verbinden im Panel** anbieten, wo der LLM-Konnektor eingeschaltet wird.
+
 ### Offen aus den Dashboard-Karten (1.60.0)
 
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten

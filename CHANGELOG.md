@@ -4,6 +4,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Prompts für die Installation mit KI-Hilfe** in der [README](README.md#-mit-ki-hilfe-installieren),
+  auf Deutsch und Englisch: einer für Installation und ersten Router, einer zum Verbinden einer KI mit
+  dem nur lesenden LLM-Konnektor. Die KI fragt dabei nie nach Passwörtern oder Tokens.
+
+### Changed
+
+- **Installationsanleitung für Home Assistant 2026.11 und neuer:** Dort ist HACS als Marketplace fest
+  eingebaut. README und INSTALL.md beschreiben jetzt beide Wege.
+
 ## [1.62.0] - 2026-12-27
 
 ### Added

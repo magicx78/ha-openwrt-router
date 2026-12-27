@@ -7,7 +7,7 @@
 **OpenWrt-Router** (19.07+, getestet bis 25.x) mit laufendem `rpcd` und `uhttpd`:
 
 Eine normale OpenWrt-Installation mit Weboberfläche (LuCI) bringt alles Nötige mit. Dann kannst du
-direkt mit der [Installation](#installation-über-hacs-empfohlen) weitermachen; der Startassistent
+direkt mit der [Installation](#installation-über-den-marketplace-home-assistant-202611-und-neuer) weitermachen; der Startassistent
 prüft den Router und zeigt die passenden Befehle, falls etwas fehlt. Von Hand geht es so:
 
 **OpenWrt 24.10 und älter:**
@@ -34,7 +34,20 @@ Die benötigte rpcd-ACL (`/usr/share/rpcd/acl.d/ha-openwrt-router.json`) kann di
 Integration auf deinen Wunsch **selbst einrichten** (Auswahl „Rechte einrichten“ im
 Startassistenten, meist ohne SSH) — Details zum Fallback in der [technischen Referenz](docs/REFERENZ.md#acl-fallback-support).
 
-## Installation über HACS (empfohlen)
+> Lieber mit Begleitung? In der README stehen [fertige Prompts](README.md#-mit-ki-hilfe-installieren),
+> mit denen dich eine KI Schritt für Schritt durch die Installation führt.
+
+## Installation über den Marketplace (Home Assistant 2026.11 und neuer)
+
+HACS ist ab Home Assistant 2026.11 als Marketplace fest eingebaut. Du brauchst ein GitHub-Konto.
+
+1. **Einstellungen → Marketplace** → oben rechts **„Add from link“**
+2. `https://github.com/magicx78/ha-openwrt-router` eintragen → **„Add“**; fragt Home Assistant nach
+   GitHub, der Anmeldung folgen
+3. „OpenWrt Router" öffnen → **„Install“**
+4. Neu starten, falls Home Assistant dazu auffordert
+
+## Installation über HACS (Home Assistant 2026.10 und älter)
 
 Die Integration ist (noch) nicht im HACS Default Store — Installation als Custom Repository:
 
@@ -43,7 +56,7 @@ Die Integration ist (noch) nicht im HACS Default Store — Installation als Cust
 3. HACS → „OpenWrt Router" suchen → **Download**
 4. Home Assistant neu starten
 
-Updates erscheinen danach automatisch in HACS, sobald ein neues Release getaggt ist.
+Updates erscheinen danach automatisch im Marketplace oder in HACS, sobald ein neues Release getaggt ist.
 
 ## Manuelle Installation
 
