@@ -1,17 +1,22 @@
 /**
- * index.ts — entry of dist/router-cards.js. Registers two dashboard cards:
+ * index.ts — entry of dist/router-cards.js. Registers three dashboard cards:
  *   custom:openwrt-router-mini-card  the small one
  *   custom:openwrt-router-card       the page-filling one
- * ("openwrt-topology-card" is taken by an older hand-installed card.)
+ *   custom:openwrt-topology-card     the network as a map
+ * The last one has the name and the options of an older hand-installed card. The
+ * dashboard loads its resources later, so this one normally comes first; the old
+ * file then fails with "already been used", which only shows in the browser log.
  */
 
 import { BaseCard } from './baseCard';
 import { DashboardCard } from './dashboardCard';
 import { MiniCard } from './miniCard';
+import { TopologyCard } from './topologyCard';
 
 const CARDS = [
   { type: 'openwrt-router-mini-card', cls: MiniCard, name: 'OpenWrt Router (klein)', description: 'Läuft alles? Internet, Router und Geräte auf einen Blick.' },
   { type: 'openwrt-router-card', cls: DashboardCard, name: 'OpenWrt Router (groß)', description: 'Eine ganze Seite zum Netzwerk mit Gerätesuche nach Name oder MAC-Adresse.' },
+  { type: 'openwrt-topology-card', cls: TopologyCard, name: 'OpenWrt Netzwerk-Topologie', description: 'Wer hängt an wem? Internet, Router und Switch als Zeichnung, mit Kabel und WLAN.' },
 ];
 
 const w = window as unknown as { customCards?: Array<Record<string, unknown>> };

@@ -1,0 +1,20 @@
+/* Fleet Wi-Fi tuning: card in "Einfach" (.tune) and Enterprise tab (.tune-view). */
+
+.tune-head { display: flex; align-items: flex-start; gap: 14px; padding: 4px 0 12px; }
+.tune-head__title { font-size: 17px; font-weight: 600; color: var(--text-strong); }
+.tune-head__text { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.tune-facts { padding: 8px 0 4px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.tune-note { margin-top: 14px; }
+
+.tune-band { margin-top: 10px; min-width: 0; }
+.tune-band__title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+.tune-bars { list-style: none; display: flex; flex-direction: column; gap: 4px; padding: 0; margin: 0; }
+.tune-bar { display: grid; grid-template-columns: 76px minmax(40px, 1fr) minmax(0, 1.4fr); align-items: center; gap: 8px; font-size: 12.5px; }
+.tune-bar__name { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tune-bar__track { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.tune-bar__fill { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--text-secondary); }
+.tune-bar__value { color: var(--text-secondary); overflow-wrap: anywhere; }
+.tune-details { margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+.tune-details summary { cursor: pointer; min-height: 32px; }
+.tune-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tune-view .diag-btn { margin-top: 10px; }
