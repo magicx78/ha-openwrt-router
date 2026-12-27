@@ -161,6 +161,17 @@ Ein Router wird zum **Master**: Schaltest du an ihm ein ausgewähltes WLAN-Netz 
 - **Ohne dieses Feature:** Eine HA-**Schaltergruppe** (Helfer „Gruppe“ → „Schalter“) aus den Gast-WLAN-Schaltern aller Router schaltet ebenfalls alle gemeinsam. Sie musst du aber bei neuen Routern selbst pflegen, sie gibt Änderungen direkt am Router nicht weiter, zieht keine Router nach, die offline waren, und zeigt nicht, welcher Router gescheitert ist.
 - **Grenzen:** noch nicht an echten Routern und nicht in einer echten Home-Assistant-Instanz geprüft. Jedes Schalten startet das Netz des Folgers neu, seine Clients verlieren kurz die Verbindung.
 
+### 🆕 Hinweis auf neue OpenWrt-Versionen
+
+Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Version, neueste Version für genau dieses Gerät und Link zu den Änderungen. Veraltete Router stehen zusätzlich unter **Einstellungen → Reparaturen**. **Es wird nur angezeigt, nie installiert.**
+
+- **Verglichen** wird innerhalb der eigenen Versionsreihe, solange sie noch gepflegt wird. Gibt es eine neuere Reihe, steht sie nur im Attribut `newer_series_version`.
+- **„Unbekannt“ statt „aktuell“**, wenn es nicht belegt ist: Snapshot, Eigenbau, Gerät nicht in der offiziellen Liste oder Quelle nicht erreichbar. Den Grund nennt das Attribut `reason`.
+- **Abfrage im Internet:** höchstens einmal am Tag für alle Router zusammen zwei öffentliche Listen von `downloads.openwrt.org`. Angaben über Router, Netz oder Nutzer werden nicht gesendet; der Server sieht wie bei jeder Webabfrage deine öffentliche IP-Adresse.
+- **Abschalten** je Router in den Optionen: „Hinweis auf neue OpenWrt-Versionen“ (`release_check_enabled`, standardmäßig an). Ist er überall aus, wird nichts abgefragt.
+
+➡️ [Regeln, Gründe und Grenzen](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/openwrt-release-check.md)
+
 ### 🔍 Automatische Erkennung (ab 1.56.0)
 
 Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home Assistant unter **Einstellungen → Geräte & Dienste** die Karte „Entdeckt: OpenWrt Router“. Ein Klick öffnet einen Schritt mit fester Adresse; Port und Protokoll sind vorausgefüllt, **Benutzer und Passwort gibst du selbst ein**. Danach folgt die gewohnte Checkliste. Bereits eingerichtete Router und der verwaltete Switch erzeugen keine Karte.

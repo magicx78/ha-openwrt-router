@@ -4,6 +4,20 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Hinweis auf neue OpenWrt-Versionen.** Jeder Router bekommt die Update-Entität „OpenWrt-Version“ mit
+  installierter und neuester Version und Link zu den Änderungen. Hinkt ein Router hinterher, steht das
+  auch unter **Einstellungen → Reparaturen**, ein Hinweis je neuer Version. **Nur Anzeige:** Es gibt
+  keinen Installieren-Knopf.
+  - „Aktuell“ steht dort nur, wenn es belegt ist. Snapshot, Eigenbau, ein Gerät ohne passenden
+    Eintrag in der offiziellen Liste oder eine nicht erreichbare Quelle ergeben „unbekannt“, das
+    Attribut `reason` nennt den Grund.
+  - Home Assistant fragt dafür höchstens einmal am Tag für alle Router zusammen
+    `downloads.openwrt.org`. Gesucht wird lokal; Angaben über Router, Netz oder Nutzer werden nicht
+    gesendet. **Folge:** Das ist die erste Abfrage der Integration ins Internet. Abschaltbar je Router
+    in den Optionen (`release_check_enabled`, standardmäßig an).
+
 ## [1.59.15] - 2026-12-27
 
 ### Added

@@ -338,6 +338,7 @@ SUFFIX_WAN_TX = "wan_tx"
 SUFFIX_ACTIVE_CONNECTIONS = "active_connections"
 SUFFIX_PLATFORM_ARCHITECTURE = "platform_architecture"
 SUFFIX_FIRMWARE = "firmware"
+SUFFIX_OPENWRT_RELEASE = "openwrt_release"
 SUFFIX_UPDATE_STATUS = "update_status"
 SUFFIX_UPDATES_AVAILABLE = "updates_available"
 SUFFIX_TOPOLOGY_SNAPSHOT = "network_topology"
@@ -490,6 +491,10 @@ ABORT_DISCOVERY_ADDRESS = "discovery_address_not_supported"
 # may suggest further OpenWrt devices (decision F4 a: on by default).
 OPTION_DISCOVERY_SUGGEST = "discovery_suggest"
 DEFAULT_DISCOVERY_SUGGEST = True
+# Hint on new OpenWrt releases: per router, on by default; asks openwrt.org at
+# most once a day (release_monitor.py).
+OPTION_RELEASE_CHECK = "release_check_enabled"
+DEFAULT_RELEASE_CHECK = True
 # Port dialog of a switch (package 5b): no port list while the switch entry
 # is not loaded; a typed gateway port name that is no port name.
 ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"
