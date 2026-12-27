@@ -737,9 +737,10 @@ async def test_fdb_toggle_saved() -> None:
 # instead of discovery_suggest) and the presence of cable devices
 # (wired_presence_devices, wired_presence_away_minutes). Updated for the lock of
 # mesh and uplink switches (allow_link_off) and the link to the connecting text
-# (placeholder prompturl).
+# (placeholder prompturl). Updated for the actions of the LLM connector (box
+# llm_actions_enabled, written through together with llm_connector_enabled).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "5a1bce81156058c8dec87f0a852d8ceeb0899df2e5f4ceeb2e3a7534163cd3c0"
+    "a71ce9ba4ef253fb9504d952f9c7f5261cf041a155998f87ecdefdd5bf80c689"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",
