@@ -4,6 +4,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Gerät aufwecken** ([docs/device-records.md](docs/device-records.md#gerät-aufwecken)). Administratoren wecken
+  einen ausgeschalteten Computer oder Netzwerkspeicher in der Geräteliste mit einem Knopf (Wake-on-LAN). Das
+  Wecksignal sendet Home Assistant, nicht der Router. Das Panel sagt dazu, wenn das Gerät in einem anderen
+  Netz liegt und das Signal es wahrscheinlich nicht erreicht.
+
+### Changed
+
+- **Alle bekannten Geräte:** Bei Kabelgeräten steht jetzt auch, an welchem Router sie hängen.
+
 ## [1.63.0] - 2026-12-27
 
 ### Added

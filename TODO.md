@@ -1201,10 +1201,11 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 - [ ] **Geräteakte nach dem Update prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
   und Wochenbericht ansehen; als normaler Benutzer dürfen Besitzer und Notiz nicht erscheinen.
 - [ ] **„Kenne ich“ außerhalb des Security Centers** anbieten (bestätigen im Geräteformular).
-- [ ] **Geräteakte: Kabel-Erkennung** auf die gemeinsame Regel `wired_presence.py` umstellen, sobald sie in
-  `main` ist (heute eigene Fassung in `device_views.py`).
-- [ ] **5. Gerät aufwecken** (klein, Laien). Wake-on-LAN-Knopf in der Geräteliste, gesendet von HA.
-  Reicht meist nur im selben Netz, nicht über VLANs.
+- [x] **Geräteakte: Kabel-Erkennung** nutzt die gemeinsame Regel `wired_presence.py` und nennt den Router.
+- [x] **5. Gerät aufwecken** (docs/device-records.md): Knopf in der Liste aller bekannten Geräte, gesendet
+  von Home Assistant, mit simulierten Routern geprüft.
+  - [ ] An einem echten Gerät prüfen (Computer am Kabel, Wake-on-LAN eingeschaltet), auch in einem anderen
+    VLAN: Dort muss das Panel sagen, dass es wahrscheinlich nicht ankommt.
 - [x] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Geräte-Tracker für
   Kabelgeräte, die in den Router-Optionen ausgewählt sind (`docs/wired-presence.md`). Geprüft mit
   simulierten Routern, auch im Dialog eines echten Home Assistant (`tests/test_wired_presence.py`).

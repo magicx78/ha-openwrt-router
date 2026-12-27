@@ -125,6 +125,8 @@ BUNDLE_VERSIONS = {
     "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
     # 1.63.0: device records, port openings, VPN status, new option labels
     "0943fc80eb6feaf604e85b3324dcf15cbd5ae898d703e7b5934fc625fcadc9a5": "20261227-bundle163-1",
+    # wake a device
+    "f47645d15743d3ac4e123572979014147879fa736a3ae93e712d60a7168cd482": "20261227-wake1",
 }
 
 CDN_HOSTS = (
