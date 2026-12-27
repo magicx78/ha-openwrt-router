@@ -24,6 +24,8 @@ import type { ViewMode } from './viewMode';
 import { TermLabel, TermList } from '../glossary/Glossary';
 import { WeeklyCard } from '../weekly/WeeklyCard';
 import type { WeeklyApi } from '../weekly/weeklyApi';
+import { FirmwareCard } from '../firmware/FirmwareUpdates';
+import type { FirmwareApi } from '../firmware/firmwareApi';
 
 interface Props {
   data: TopologyData;
@@ -31,6 +33,8 @@ interface Props {
   internetLog?: LoadInternetLog;
   /** Weekly report; absent in the standalone dev mode. */
   weekly?: WeeklyApi;
+  /** Router updates; shown to administrators only. */
+  firmware?: FirmwareApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -119,7 +123,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, firmware, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -228,6 +232,8 @@ export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onO
             </ul>
           </section>
         )}
+
+        {firmware && <FirmwareCard api={firmware} />}
 
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
 

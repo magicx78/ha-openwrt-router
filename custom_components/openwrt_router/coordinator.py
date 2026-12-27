@@ -2284,6 +2284,10 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             return None
         return len(self._dhcp_pools)
 
+    def request_board_refresh(self) -> None:
+        """Read model and firmware again with the next poll (after an update)."""
+        self._board_poll_count = 0
+
     @property
     def router_info(self) -> dict[str, Any]:
         """Return static router info from latest data."""

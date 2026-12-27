@@ -1,0 +1,58 @@
+/* Router updates: card in "Einfach" (.fw) and Enterprise tab (.fw--expert). */
+
+.fw > * + * { margin-top: 14px; }
+.fw .simple-list, .fw-plan, .fw-steps, .fw-facts { padding: 0; }
+.fw-head { font-size: 16px; color: var(--text-primary); }
+.fw-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
+.fw .fw-btn { flex-shrink: 0; margin-top: 0; text-align: center; }
+.fw .fw-all { margin-top: 14px; align-self: flex-start; }
+.fw .fw-btn--go { border-color: var(--acid); background: var(--acid); color: var(--on-acid); font-weight: 600; }
+.fw .fw-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.fw-backup label { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; font-size: 16px; color: var(--text-primary); cursor: pointer; }
+.fw-backup input { flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px; accent-color: var(--acid); }
+.fw-backup small { display: block; margin-top: 2px; font-size: 14px; color: var(--text-secondary); }
+.fw-warning, .fw-locked, .fw-panel {
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+.fw-warning { margin-top: 10px; border-color: var(--pink); background: rgba(var(--rgb-pink), 0.08); }
+.fw-locked { border-color: var(--warn); background: rgba(var(--rgb-warn), 0.08); }
+.fw-panel > * + * { margin-top: 10px; }
+.fw-panel strong { color: var(--text-strong); }
+.fw-run-head { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.fw-plan { padding-left: 24px; }
+.fw-plan li + li { margin-top: 8px; }
+.fw-plan--no { color: var(--text-secondary); }
+.fw .fw-facts { padding-left: 20px; list-style: disc; }
+.fw-facts li + li { margin-top: 4px; }
+.fw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.fw-actions .simple-note { padding: 0; }
+.fw-steps { list-style: none; }
+.fw-steps li { padding: 8px 0 8px 12px; border-left: 3px solid var(--tone); }
+.fw-steps li + li { margin-top: 6px; }
+.fw-step { display: block; margin-top: 2px; }
+.fw-steps progress { display: block; width: 100%; height: 8px; margin-top: 8px; accent-color: var(--acid); }
+.fw-detail { margin-top: 6px; font-size: 14px; }
+.fw-detail summary { min-height: 32px; padding: 6px 0; color: var(--text-secondary); cursor: pointer; }
+.fw-detail pre {
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-hover);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fw--expert { flex-shrink: 0; gap: 0; }
+
+@media (max-width: 520px) {
+  .fw-row { flex-wrap: wrap; }
+  .fw-row .fw-btn { width: 100%; }
+  .fw-actions .fw-btn { flex: 1 1 100%; }
+}

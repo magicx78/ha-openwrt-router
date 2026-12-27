@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Test firmware_shell.py on real OpenWrt in a virtual machine.
+
+Boots the previous release (x86-64) in QEMU, changes some settings, installs a
+package and updates to OPENWRT_VERSION with exactly the commands Home Assistant
+uses, over the router's SSH server. The image comes from the official build
+server: this script passes the machine's requests on, the machine itself has no
+connection to the outside. No real router is touched.
+
+Needs root, qemu-system-x86_64, /dev/net/tun and ``pip install pyroute2``:
+
+    sudo python3 scripts/openwrt_vm_firmware_test.py [--image openwrt-….img]
+
+Exit code 0 when every check passed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import http.server
+import importlib.util
+import os
+import socket
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+import openwrt_vm_test as vmt
+from pyroute2 import netns
+
+OLD, NEW = "25.12.6", "25.12.7"
+ASU = "https://sysupgrade.openwrt.org"
+UPSTREAM = "https://downloads.openwrt.org"
+HOST, PORT = "198.51.100.2", 8080
+RELAY = f"http://{HOST}:{PORT}"
+ACL = "/usr/share/rpcd/acl.d/ha-openwrt-router.json"
+SHELL_MODULE = (
+    Path(__file__).resolve().parent.parent
+    / "custom_components/openwrt_router/firmware_shell.py"
+)
+
+
+def _shell() -> Any:
+    spec = importlib.util.spec_from_file_location("firmware_shell", SHELL_MODULE)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class Relay(http.server.BaseHTTPRequestHandler):
+    """Passes requests on: ``/up/…`` to downloads, the rest to the builder."""
+
+    damage = False  # flip one byte of the next image
+
+    def log_message(self, *_: object) -> None:
+        """Quiet."""
+
+    def _body(self) -> bytes | None:
+        """The request body; owut sends it in chunks."""
+        if self.headers.get("Transfer-Encoding", "").lower() != "chunked":
+            length = int(self.headers.get("Content-Length") or 0)
+            return self.rfile.read(length) if length else None
+        body = b""
+        while size := int(self.rfile.readline().split(b";")[0], 16):
+            body += self.rfile.read(size)
+            self.rfile.readline()
+        self.rfile.readline()
+        return body
+
+    def _pass_on(self) -> None:
+        up = self.path.startswith("/up/")
+        url = UPSTREAM + self.path[3:] if up else ASU + self.path
+        body = self._body()
+        request = urllib.request.Request(url, data=body, method=self.command)
+        request.add_header("User-Agent", "openwrt-vm-test")
+        if body:
+            request.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(request, timeout=120) as reply:
+                status, data, headers = reply.status, reply.read(), reply.headers
+        except urllib.error.HTTPError as err:
+            status, data, headers = err.code, err.read(), err.headers
+        if self.path.endswith("/overview.json"):
+            data = data.replace(UPSTREAM.encode(), f"{RELAY}/up".encode())
+        if Relay.damage and "/store/" in self.path:
+            data = data[:-9] + bytes([data[-9] ^ 1]) + data[-8:]
+        self.send_response(status)
+        for name in ("X-Queue-Position", "X-Imagebuilder-Status", "Location"):
+            if headers.get(name):
+                self.send_header(name, headers[name])
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    do_GET = do_POST = do_HEAD = _pass_on
+
+
+def _relay() -> None:
+    """Listen inside the simulated internet, answer from outside."""
+    own = os.open("/proc/self/ns/net", os.O_RDONLY)
+    try:
+        netns.setns(vmt.NET_NS)
+        server = http.server.ThreadingHTTPServer((HOST, PORT), Relay, False)
+        server.socket = socket.create_server((HOST, PORT))
+        server.server_name, server.server_port = HOST, PORT
+    finally:
+        os.setns(own, 0x40000000)
+        os.close(own)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
+class FirmwareChecks(vmt.Checks):
+    """Update from OLD to NEW, with the failures that must stop it."""
+
+    def ask(self, command: str) -> Any:
+        """One command over SSH, read like Home Assistant reads it."""
+        reply = self.fw.parse_output(self.vm.over_ssh(command))
+        if not reply.values:
+            raise vmt.VmError("no answer")
+        return reply
+
+    def download(self) -> Any:
+        self.expect(
+            "download starts", self.ask(self.fw.download_command(NEW)).error, None
+        )
+        self.expect(
+            "a second download is refused",
+            self.ask(self.fw.download_command(NEW)).error,
+            "busy",
+        )
+        for _ in range(120):
+            reply = self.ask(self.fw.download_status_command())
+            if reply.values.get("state") != "running":
+                return reply
+            time.sleep(5)
+        raise vmt.VmError(f"the build did not finish: {reply.log}")
+
+    def run(self) -> None:
+        self.fw = fw = _shell()
+        vm = self.vm
+        vm.sh(f"uci set attendedsysupgrade.server.url={RELAY}")
+        vm.sh("uci commit attendedsysupgrade; uci set system.@system[0].hostname=kept")
+        vm.sh(
+            "uci commit system; mkdir -p /root/x; echo a >/root/x/own; echo b >/usr/bin/own"
+        )
+        vm.sh(f"mkdir -p {ACL.rpartition('/')[0]}; echo '{{\"ha\":{{}}}}' >{ACL}")
+        vm.sh(
+            f"sed -i 's#{UPSTREAM}#{RELAY}/up#' /etc/apk/repositories.d/distfeeds.list"
+        )
+        out = vm.sh("apk update 2>&1 | tail -2; apk add nano 2>&1 | tail -2", 180)
+        self.expect(
+            "an extra package is installed", "nano" in vm.sh("cat /etc/apk/world"), True
+        )
+        if self.failed:
+            print(out)
+
+        before = self.ask(fw.state_command())
+        self.expect("version before", before.values.get("version"), OLD)
+        self.expect("packages before", "nano" in (before.packages or ()), True)
+        check = self.ask(fw.check_command(NEW))
+        self.expect("the check passes", check.error, None)
+        print(
+            "     memory", check.values.get("memory"), "free", check.values.get("free")
+        )
+        print("     lost files:", check.lost)
+        self.expect(
+            "lost files are named",
+            set(check.lost),
+            {"/root/x/own", "/usr/bin/own"},
+        )
+        self.expect("own files are not lost", ACL in check.lost, False)
+
+        Relay.damage = True
+        reply = self.download()
+        self.expect("a damaged download fails", reply.values.get("state"), "failed")
+        self.expect(
+            "nothing to install", self.ask(fw.install_command(OLD)).error, "no_image"
+        )
+        Relay.damage = False
+        self.download()
+        vm.sh(f"echo x >>{fw.IMAGE}")
+        bad = self.ask(fw.install_command(OLD))
+        self.expect("an image changed on the router is refused", bad.error, "bad_image")
+        reply = self.download()
+        self.expect("build and download", reply.values.get("state"), "done")
+        if reply.values.get("state") != "done":
+            print(reply.log)
+        print("     size", reply.values.get("size"))
+        self.expect(
+            "another version is refused",
+            self.ask(fw.install_command("25.12.5")).error,
+            "version_changed",
+        )
+        self.expect("install starts", self.ask(fw.install_command(OLD)).error, None)
+        vm.wait_restart(180)
+        vm.sh("sleep 25")
+        after = self.ask(fw.state_command())
+        self.expect("version after", after.values.get("version"), NEW)
+        self.expect("restarted", after.values["boot"] != before.values["boot"], True)
+        self.expect(
+            "no package is missing",
+            (before.packages or set()) - (after.packages or set()),
+            set(),
+        )
+        self.expect(
+            "settings are kept", vm.sh("uci get system.@system[0].hostname"), "kept"
+        )
+        self.expect("the rights file is kept", vm.sh(f"cat {ACL}"), '{"ha":{}}')
+        self.expect("nano works", "nano" in vm.sh("nano --version | head -1"), True)
+        self.expect(
+            "nothing is left",
+            vm.sh(
+                "ls /tmp/ha-firmware* /lib/upgrade/keep.d/ha-openwrt-router 2>/dev/null"
+            ),
+            "",
+        )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--image", type=Path)
+    image = parser.parse_args().image or vmt.download(OLD, "squashfs")
+    for name in vmt.NAMESPACES:
+        if name in netns.listnetns():
+            netns.remove(name)
+    vm = vmt.Vm(image)
+    try:
+        vm.setup()
+        _relay()
+        checks = FirmwareChecks(vm)
+        checks.run()
+    finally:
+        vm.close()
+    print(f"{checks.failed} failed" if checks.failed else "all passed")
+    return 1 if checks.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

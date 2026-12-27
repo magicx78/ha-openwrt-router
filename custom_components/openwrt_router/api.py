@@ -8640,9 +8640,15 @@ async def _ssh_run_pinned_inner(
                     expected_fingerprint=_fingerprint(pinned_key),
                     presented_fingerprint=_fingerprint(presented_key),
                 )
-            exit_status, stdout_b, stderr_b, stderr_cut = await _run_capped(
-                conn, remote_cmd, cap, api._host
-            )
+            try:
+                exit_status, stdout_b, stderr_b, stderr_cut = await _run_capped(
+                    conn, remote_cmd, cap, api._host
+                )
+            except (OSError, asyncssh.Error) as err:  # e.g. the router restarts
+                raise OpenWrtConnectionError(
+                    f"pinned SSH connection to {api._host} was lost: "
+                    f"{type(err).__name__}"
+                ) from err
         finally:
             with contextlib.suppress(Exception):
                 conn.close()
