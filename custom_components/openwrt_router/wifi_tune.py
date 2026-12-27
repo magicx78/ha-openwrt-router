@@ -40,6 +40,15 @@ reason                      class    why
 ``needs_whole_plan``        admin    alone it would add a conflict
 ==========================  =======  =========================================
 
+Narrower channels (since 1.69.0, the owner's decision): a 5 GHz radio on a
+160 MHz channel gets a step to 80 MHz on the SAME primary channel when that
+takes away an overlap with another own radio (source ``width``). The new
+block is half of the one the radio uses today, so no channel is new to it
+and neither ``dfs_target`` nor ``channel_not_universal`` apply; the link and
+hold reasons do. On a radar channel the radio checks for radar again after
+the change and is silent for one to ten minutes (the run waits for it).
+Nothing else about widths is ever a step: see :mod:`wifi_balance`.
+
 Nothing here applies anything; :mod:`wifi_tune_run` runs ``auto`` steps
 against a writer, started only by :mod:`wifi_tune_engine`.
 """
@@ -73,6 +82,13 @@ CLASS_NEVER: Final = "never"
 
 SOURCE_FLEET: Final = "fleet"
 SOURCE_NEIGHBOURS: Final = "neighbours"
+SOURCE_WIDTH: Final = "width"
+
+KIND_CHANNEL: Final = "channel"
+KIND_WIDTH: Final = "width"
+# The one width change software may do: half of a 160 MHz channel.
+NARROW_FROM: Final = 160
+NARROW_TO: Final = 80
 
 R_MESH: Final = "mesh_link"
 R_UPLINK: Final = "repeater_uplink"
@@ -112,7 +128,7 @@ Neighbours = Mapping[RadioKey, Heard]
 
 @dataclass(frozen=True)
 class Step:
-    """One channel change of one radio."""
+    """One change of one radio: its channel, or its channel width."""
 
     radio: Radio  # as it is today
     target: Radio
@@ -125,6 +141,16 @@ class Step:
     load_now: int | None = None  # neighbour points, None: not measured
     load_target: int | None = None
 
+    @property
+    def kind(self) -> str:
+        """``width``: same channel, narrower block; else ``channel``."""
+        same = self.radio.channel == self.target.channel
+        return (
+            KIND_WIDTH
+            if same and self.radio.width != self.target.width
+            else KIND_CHANNEL
+        )
+
     def as_dict(self) -> dict[str, Any]:
         """The step for the panel: router title and radio, no ids."""
         return {
@@ -134,6 +160,8 @@ class Step:
             "channel_now": self.radio.channel,
             "channel": self.target.channel,
             "width_mhz": self.target.width,
+            "width_now": self.radio.width,
+            "kind": self.kind,
             "class": self.cls,
             "reasons": list(self.reasons),
             "source": self.source,
@@ -143,6 +171,7 @@ class Step:
             "neighbours_now": self.load_now,
             "neighbours_target": self.load_target,
             "rollback_channel": self.radio.channel,
+            "rollback_width": self.radio.width,
         }
 
 
@@ -232,6 +261,7 @@ def _static_reasons(
     allowed_known: bool,
     proven: bool,
     heard: Heard | None,
+    same_block: bool = False,
 ) -> list[str]:
     if radio is None or target is None:
         return [R_AMBIGUOUS]
@@ -250,7 +280,9 @@ def _static_reasons(
         reasons.append(R_PARENT)
     if radio.entry_id in held:
         reasons.append(R_HELD)
-    if target.band == BAND_5 and is_dfs(target.subchannels()):
+    if same_block:
+        pass  # inside the block the radio sends on today: no channel is new
+    elif target.band == BAND_5 and is_dfs(target.subchannels()):
         reasons.append(R_DFS)
     elif not allowed_known and not _universal(target):
         reasons.append(R_NOT_UNIVERSAL)
@@ -368,6 +400,54 @@ def _neighbour_steps(
     return steps
 
 
+def _width_steps(
+    state: dict[RadioKey, Radio],
+    counter: _Counter,
+    **ctx: Any,
+) -> tuple[list[Step], list[Step]]:
+    """(automatic steps 160 -> 80 MHz in order, those a person decides).
+
+    ``state`` is the fleet after the automatic channel steps. A radio gets a
+    step only when its narrower channel takes an overlap away, alone or
+    together with the other narrowings.
+    """
+    wide = [
+        state[key]
+        for key in sorted(state)
+        if state[key].band == BAND_5 and state[key].width == NARROW_FROM
+    ]
+    if not wide:
+        return [], []
+    narrow = {r.key: _moved(r, r.channel, NARROW_TO) for r in wide}
+    everything = {**state, **narrow}
+    full = counter.count(everything.values(), BAND_5)
+
+    def helps(radio: Radio) -> bool:
+        without = {**everything, radio.key: radio}
+        return counter.count(without.values(), BAND_5) > full
+
+    candidates: list[Step] = []
+    others: list[Step] = []
+    for radio in wide:
+        if not helps(radio):
+            continue
+        reasons = _static_reasons(
+            radio,
+            narrow[radio.key],
+            allowed_known=True,
+            proven=True,
+            heard=None,
+            same_block=True,
+            **ctx,
+        )
+        step = Step(
+            radio, narrow[radio.key], _cls(reasons), tuple(reasons), SOURCE_WIDTH
+        )
+        (candidates if step.cls == CLASS_AUTO else others).append(step)
+    ordered, deferred = _order_auto(candidates, state, BAND_5, counter)
+    return ordered, others + deferred
+
+
 def tuning_steps(
     plan: Mapping[str, Any],
     radios: Sequence[Radio],
@@ -441,6 +521,11 @@ def tuning_steps(
                 **ctx,
             )
         )
+    narrower, decide = _width_steps(
+        state, counter, **{**ctx, "radios": list(state.values())}
+    )
+    auto.extend(narrower)
+    others.extend(decide)
     auto = [replace(s, order=i + 1) for i, s in enumerate(auto)]
     others.sort(key=lambda s: (s.cls == CLASS_NEVER, s.radio.band, s.radio.router))
     return auto + others
@@ -457,15 +542,15 @@ def tuning_output(
     after the automatic run, ``after_all`` after every suggested change.
     ``state``: ``unknown`` (no radio seen), ``tuned`` (nothing to do),
     ``improvable_auto`` (the automatic run helps), ``improvable_admin``
-    (only changes a person has to decide). Narrower channels are a decision
-    about speed and never a step: see :mod:`wifi_balance`.
+    (only changes a person has to decide). The one width step is 160 to
+    80 MHz on 5 GHz (module docstring); other widths: :mod:`wifi_balance`.
     """
     steps = tuning_steps(plan, radios, **kwargs)
     auto = [s for s in steps if s.cls == CLASS_AUTO]
     gained = sum(
         (s.conflicts_before or 0) - (s.conflicts_after or 0)
         for s in auto
-        if s.source == SOURCE_FLEET
+        if s.source in (SOURCE_FLEET, SOURCE_WIDTH)
     )
     conflicts = int(plan.get("conflicts", 0))
     after_all = sum(int(b.get("left", 0)) for b in plan.get("bands", []))
@@ -483,7 +568,7 @@ def tuning_output(
         "radios": len(radios),
         "conflicts": conflicts,
         "after_auto": max(conflicts - gained, 0),
-        "after_all": min(after_all, conflicts),
+        "after_all": min(after_all, conflicts, max(conflicts - gained, 0)),
         "counts": {
             c: sum(1 for s in steps if s.cls == c)
             for c in (CLASS_AUTO, CLASS_ADMIN, CLASS_NEVER)

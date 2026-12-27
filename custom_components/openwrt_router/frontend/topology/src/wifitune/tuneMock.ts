@@ -96,6 +96,17 @@ export const MOCK_TUNE_ADMIN: TuneData = {
   automation: OFF, can_scan: true, status: 'off',
 };
 
+const narrower = (router: string, channel: number, order: number, before: number, after: number): TuneStep => step({
+  router, radio: 'phy1', band: '5g', kind: 'width', source: 'width', channel_now: channel, channel, width_now: 160, width_mhz: 80,
+  rollback_channel: channel, rollback_width: 160, order, conflicts_before: before, conflicts_after: after,
+});
+
+/** The same installation with what the automatic may do since 1.69.0: four radios from 160 to 80 MHz. */
+export const MOCK_TUNE_WIDE: TuneData = {
+  ...MOCK_TUNE_ADMIN, state: 'improvable_auto', after_auto: 7, after_all: 7, counts: { auto: 4, admin: 2, never: 0 },
+  steps: [narrower('ap3', 60, 1, 7, 5), narrower('gateway', 36, 2, 5, 4), narrower('ap2', 100, 3, 4, 4), narrower('ap4', 116, 4, 4, 3), ...MOCK_TUNE_ADMIN.steps],
+};
+
 export const MOCK_TUNE_TUNED: TuneData = {
   ...MOCK_TUNE_ADMIN, state: 'tuned', conflicts: 4, after_auto: 4, after_all: 4, counts: { auto: 0, admin: 0, never: 0 }, steps: [],
   measured: { harmless: 0, measured: 0, counts: NOT_MEASURED, pairs: [] }, advice: [],
@@ -106,7 +117,7 @@ export const MOCK_TUNE_UNKNOWN: TuneData = {
 };
 
 const SCENARIOS: Record<string, TuneData> = {
-  auto: MOCK_TUNE_AUTO, admin: MOCK_TUNE_ADMIN, tuned: MOCK_TUNE_TUNED, unknown: MOCK_TUNE_UNKNOWN,
+  auto: MOCK_TUNE_AUTO, admin: MOCK_TUNE_ADMIN, wide: MOCK_TUNE_WIDE, tuned: MOCK_TUNE_TUNED, unknown: MOCK_TUNE_UNKNOWN,
 };
 
 export function createMockTuneApi(admin: boolean, scenario = 'auto'): TuneApi {
@@ -128,7 +139,9 @@ export function createMockTuneApi(admin: boolean, scenario = 'auto'): TuneApi {
       const s = data.steps.find(x => x.class === 'auto');
       const run = {
         at: 1_798_400_000, trigger: 'admin', result: s ? 'done' : 'nothing_to_do', applied: s ? 1 : 0,
-        journal: s ? [{ router: s.router, radio: s.radio, from: s.channel_now, to: s.channel, outcome: 'applied' }] : [],
+        journal: s ? [s.kind === 'width'
+          ? { router: s.router, radio: s.radio, kind: 'width', channel: s.channel, from: s.width_now ?? 160, to: s.width_mhz, outcome: 'applied' }
+          : { router: s.router, radio: s.radio, from: s.channel_now, to: s.channel, outcome: 'applied' }] : [],
       };
       return { ...auto({ runs: [run, ...(data.automation.runs ?? [])] }), started: true };
     },

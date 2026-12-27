@@ -56,7 +56,7 @@ test('both views show the same numbers', () => {
     assert.ok(simple.includes(`${data.conflicts} Überschneidungen`), simple);
     assert.match(expert, new RegExp(`Überschneidungen heute ${data.conflicts} `));
     assert.match(expert, new RegExp(`Sicher automatisch \\(${data.counts.auto}\\)`));
-    if (data.counts.auto > 0) assert.ok(simple.includes(`${data.counts.auto} Kanalwechsel`));
+    if (data.counts.auto > 0) assert.ok(simple.includes(`${data.counts.auto} Änderungen`));
     else assert.ok(simple.includes('Im Moment nichts'));
   }
 });
@@ -139,7 +139,7 @@ test('the tab is registered; no file renders HTML or logs', () => {
 test('automatic channel choice: every state has plain words, and only an admin gets the switch', () => {
   const withAuto = (data, patch) => ({ ...data, automation: { ...data.automation, ...patch } });
   const on = withAuto(M.MOCK_TUNE_AUTO, { state: 'on', enabled: true });
-  assert.match(render('TuneCard', on), /stellt nachts um 03:30 Uhr höchstens einen Kanal um/);
+  assert.match(render('TuneCard', on), /stellt nachts um 03:30 Uhr höchstens ein Funkmodul um/);
   assert.match(render('TuneView', on), /Jetzt einen Schritt ausführen/);
   assert.match(render('TuneView', on), /Ausschalten/);
   // switched on, but nothing safe to do: says so instead of promising a change
@@ -163,6 +163,21 @@ test('automatic channel choice: every state has plain words, and only an admin g
   for (const code of ['done', 'nothing_to_do', 'fleet_incomplete', 'state_changed', 'rolled_back', 'rollback_failed', 'write_refused']) {
     assert.notEqual(M.autoResult(code), 'unbekanntes Ergebnis', code);
   }
+});
+
+test('a narrower channel is a step of its own: channel stays, width and way back are named', async () => {
+  const out = render('TuneView', M.MOCK_TUNE_WIDE);
+  assert.match(out, /1\. ap3, 5 GHz: Kanal 60 bleibt, Breite 160 → 80 MHz/);
+  assert.match(out, /schmalerer Kanal/);
+  assert.match(out, /zurück auf 160 MHz/);
+  assert.match(out, /kostet aber Spitzentempo/);
+  assert.match(out, /Sichere Schritte im Moment.*4/);
+  const api = M.createMockTuneApi(true, 'wide');
+  await api.setAuto(true);
+  const after = await api.runAuto();
+  assert.equal(M.journalText(after.runs[0].journal[0]), 'ap3 phy1: Kanal 60, Breite 160 → 80 MHz');
+  assert.equal(M.journalText({ router: 'a', radio: 'phy0', from: 1, to: 6, outcome: 'applied' }), 'a phy0: Kanal 1 → 6');
+  assert.match(M.AUTO_WIDTH_WARNING, /160 MHz breites 5-GHz-Funkmodul auf 80 MHz/);
 });
 
 test('the client has exactly three POSTs, all for administrators on the server', async () => {

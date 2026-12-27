@@ -4,6 +4,27 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.69.0] - 2026-12-27
+
+### Added
+
+- **Schmalere 5-GHz-Kanäle automatisch** ([docs/wifi-tuning.md](docs/wifi-tuning.md)). Die automatische
+  Kanalwahl stellt ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz, wenn das eine Überschneidung mit einer
+  eigenen Station wegnimmt. Der Kanal bleibt, der Standard (HE, VHT, EHT) auch. Nie an einem Funkmodul mit
+  Mesh oder Repeater-Verbindung. Auf einem Radarkanal ist das Funkmodul danach eine bis zehn Minuten still;
+  der Lauf wartet so lange, bevor er die alte Breite zurückstellt. Das kostet Spitzentempo direkt am Router.
+  Es bleibt bei höchstens einer Änderung je Nacht. Wer 160 MHz behalten will, lässt die Automatik aus.
+- Neuer Router-Aufruf nur für diesen Zweck: `uci set` und `uci commit` des Werts `htmode` eines Funkmoduls,
+  nur zwischen 160 und 80 MHz. Ohne eingeschaltete Automatik wird er nie benutzt.
+
+### Changed
+
+- Karte „WLAN-Abstimmung“: „Was das System sicher selbst erledigen könnte“ zählt jetzt Änderungen statt
+  Kanalwechsel, weil auch eine schmalere Kanalbreite dazugehört.
+- **KI-Zugang:** Ein Router lässt sich mit dem letzten Wort seines Namens ansprechen, zum Beispiel „ap3“ für
+  „Büro-AP3“. Haben mehrere Router dieses Wort, wählt der Zugang keinen aus und meldet `unknown_router`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-autowidth-1`.
+
 ## [1.68.0] - 2026-12-27
 
 ### Added

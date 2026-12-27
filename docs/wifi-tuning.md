@@ -26,7 +26,7 @@ Kanalplans und der Reparaturmeldung.
 
 | Klasse | Bedeutung |
 |---|---|
-| Sicher automatisch | Normales Funkmodul, Zielkanal überall erlaubt und ohne Radar |
+| Sicher automatisch | Normales Funkmodul, Zielkanal überall erlaubt und ohne Radar; oder derselbe Kanal mit 80 statt 160 MHz (siehe „Schmalere Kanäle“) |
 | Entscheidet eine Fachperson | Möglich, aber mit einem Risiko |
 | Nie automatisch | Das Funkmodul trägt die Verbindung zwischen zwei Routern |
 
@@ -150,9 +150,33 @@ Schritt:
 Gesetzt werden nur die Kanäle 1, 6, 11, 36, 40, 44 und 48: überall erlaubt, nie ein Radarkanal.
 Beim Wechsel verlieren die Geräte an diesem Funkmodul für einige Sekunden das WLAN.
 
+### Schmalere Kanäle: 160 auf 80 MHz
+
+Ab 1.69.0, Entscheidung des Betreibers vom 27.12.2026: Die Automatik darf ein 5-GHz-Funkmodul von 160 auf 80 MHz
+stellen. Das ist die einzige Änderung an einer Kanalbreite, die sie je macht.
+
+- **Nur wenn es hilft.** Der Schritt entsteht nur, wenn die schmalere Breite eine Überschneidung mit einem
+  eigenen Funkmodul wegnimmt, allein oder zusammen mit den anderen Verkleinerungen. Ein breites Funkmodul,
+  das niemanden stört, bleibt breit.
+- **Der Kanal bleibt.** Der neue Block ist die Hälfte des heutigen. Kein Kanal ist für das Funkmodul neu,
+  darum gelten hier die Gründe „Radarkanal“ und „Kanal nicht sicher erlaubt“ nicht. Mesh, Verbindung des
+  Repeaters, Repeater auf demselben Kanal und Wartungsmodus gelten wie bei jedem Schritt.
+- **Der Standard bleibt.** Aus `HE160` wird `HE80`, aus `VHT160` `VHT80`, aus `EHT160` `EHT80`. Geschrieben
+  wird nur der Wert `htmode`, und nur einer dieser sechs Werte. 160 MHz schreibt die Automatik nur als
+  Rückweg, an ein Funkmodul, das sie im selben Lauf verkleinert hat. Der Abschnitt muss eindeutig sein: genau ein
+  eingeschaltetes 5-GHz-Funkmodul mit diesem Kanal und 160 MHz in der Konfiguration.
+- **Funkstille auf Radarkanälen.** Nach der Änderung achtet das Funkmodul neu auf Radar und sendet so lange
+  nicht: eine Minute, auf den Kanälen 120 bis 128 zehn Minuten. Der Lauf fragt darum mehrmals nach, im
+  Abstand von 90 Sekunden: einmal ohne Radarkanal im Block, dreimal mit, neunmal mit den Kanälen 120 bis
+  128. Erst danach gilt der Schritt als fehlgeschlagen und die alte Breite wird zurückgeschrieben.
+- **Preis.** Weniger Spitzentempo für Geräte direkt am Router. Die Reihenfolge der Schritte folgt derselben
+  Regel wie bei Kanälen: nach keinem Schritt mehr Überschneidungen als davor.
+
+Im Audit-Log heißt der Schreibvorgang `wifi.width`.
+
 | Ergebnis | Folge |
 |---|---|
-| Kanal umgestellt | Benachrichtigung in Home Assistant, Eintrag unter „Letzte Läufe“ |
+| Kanal oder Kanalbreite umgestellt | Benachrichtigung in Home Assistant, Eintrag unter „Letzte Läufe“ |
 | nichts zu tun, nicht alle Router erreichbar, Kanal von anderer Stelle geändert | nichts geändert, nächste Nacht wieder |
 | Wechsel nicht geklappt (alter Kanal wieder eingestellt), vom Router abgelehnt, alter Kanal nicht wieder einstellbar | Benachrichtigung; die Automatik **pausiert**, bis ein Administrator sie wieder einschaltet |
 
@@ -165,13 +189,18 @@ auf `False`, lässt sich die Automatik nicht einschalten und kein Router wird an
 
 **Rückweg.** Ausschalten im Panel; danach wird nichts mehr geändert. Einen umgestellten Kanal nennt die
 Benachrichtigung mit altem und neuem Wert; zurückstellen lässt er sich in LuCI unter Netzwerk → WLAN.
+Dasselbe gilt für eine verkleinerte Kanalbreite (dort „Kanalbreite“ wieder auf 160 MHz). Solange die
+Automatik an ist und die Überschneidung wieder entstünde, stellt sie in einer späteren Nacht erneut um;
+wer 160 MHz behalten will, schaltet sie aus.
 
 **Was geprüft ist.** Der Lauf gegen die simulierte Flotte (`tests/wifi_tune_sim.py`), die zwei
 Router-Aufrufe gegen ihre Aufrufliste und der Schreiber gegen einen simulierten Router
-(`tests/test_wifi_auto_channel_v1680.py`). **An einem echten Router hat die Automatik noch keinen
-Kanal umgestellt.** An der Anlage des Betreibers gab es am 27.12.2026 keinen sicheren Schritt: 2,4 GHz
-steht am Minimum (sieben Stationen auf drei Kanälen), auf 5 GHz helfen nur Radarkanäle oder schmalere
-Kanäle, und beides entscheidet eine Fachperson.
+(`tests/test_wifi_auto_channel_v1680.py`), dasselbe für die Kanalbreite
+(`tests/test_wifi_auto_width_v1690.py`). **An einem echten Router hat die Automatik noch nichts
+umgestellt.** An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
+drei Kanälen), dort gibt es keinen Schritt. Auf 5 GHz senden vier Funkmodule 160 MHz breit und teilen
+sich zwei Blöcke: vier Schritte auf 80 MHz, danach sieben statt elf Überschneidungen. Mehr geht nur über
+Radarkanäle, und das entscheidet eine Fachperson.
 
 ## Code
 
@@ -180,9 +209,9 @@ Kanäle, und beides entscheidet eine Fachperson.
 | `wifi_tune.py` | Schritte, Klassen, Reihenfolge (reine Logik) |
 | `wifi_balance.py` | Gemessene Überschneidungen, Hinweise zu Breite, Leistung, Roaming (reine Logik) |
 | `wifi_tune_run.py` | Automatischer Lauf gegen einen Schreiber (reine Logik) |
-| `wifi_tune_engine.py` | Schalter, nächtlicher Lauf, Pause, Verlauf; Schreiber für echte Router, einziger Nutzer von `api.async_set_radio_channel` und `api.async_read_radio_sections` |
+| `wifi_tune_engine.py` | Schalter, nächtlicher Lauf, Pause, Verlauf; Schreiber für echte Router, einziger Nutzer von `api.async_set_radio_channel`, `api.async_set_radio_htmode` und `api.async_read_radio_sections` |
 | `wifi_neighbours.py` | Suchergebnis auf Kanal und Stärke kürzen, Speicher, Übersicht |
 | `wifi_scan.py` | Suche über die Flotte, einziger Nutzer von `api.async_rf_scan` |
 | `fleet.wifi_tuning_output` | Antwort für das Panel |
 | `rf_views.py` | Routen `tuning` (lesen), `neighbours/scan`, `tuning/automation` und `tuning/automation/run` (POST, nur Administratoren) |
-| `frontend/topology/src/wifitune/` | Karte, Tab, Texte, Beispieldaten (`npm run dev`, `?tune=auto\|admin\|tuned\|unknown\|scan`) |
+| `frontend/topology/src/wifitune/` | Karte, Tab, Texte, Beispieldaten (`npm run dev`, `?tune=auto\|admin\|wide\|tuned\|unknown\|scan`) |

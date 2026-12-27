@@ -55,17 +55,23 @@ class _Api:
         if method in self.fail:
             raise OpenWrtResponseError("refused")
         if method == "set":
-            self.staged = (params["section"], params["values"]["channel"])
+            self.staged = (params["section"], dict(params["values"]))
         if method == "commit" and self.staged and self.staged[0] in self.wireless:
-            section, channel = self.staged
-            self.wireless[section] = {**self.wireless[section], "channel": channel}
-            self.on_commit(section, int(channel))
+            section, values = self.staged
+            self.wireless[section] = {**self.wireless[section], **values}
+            if "channel" in values:
+                self.on_commit(section, int(values["channel"]))
+            if "htmode" in values:
+                self.on_htmode(section, values["htmode"])
         return {}
 
-    staged: tuple[str, str] | None = None
+    staged: tuple[str, dict[str, str]] | None = None
 
     def on_commit(self, section: str, channel: int) -> None:
         """The radio follows its config (a router model overrides this)."""
+
+    def on_htmode(self, section: str, htmode: str) -> None:
+        """The same for a new channel width."""
 
     async def get_uci_wireless(self) -> dict[str, Any]:
         self.calls.append(("uci", "get", {"config": "wireless"}))
@@ -150,11 +156,14 @@ WIRELESS = {
 }
 
 
-def _sec(section, band, channel, *, disabled="0", link="0") -> dict[str, str]:
+def _sec(
+    section, band, channel, *, disabled="0", link="0", htmode=""
+) -> dict[str, str]:
     return {
         "section": section,
         "band": band,
         "channel": channel,
+        "htmode": htmode,
         "disabled": disabled,
         "link": link,
     }
@@ -255,7 +264,18 @@ class _Router:
                 if iface["phy"] == section.replace("radio", "phy"):
                     iface["channel"] = channel
 
+        def on_htmode(section: str, htmode: str) -> None:
+            if router.dies:
+                router.answers = False
+                router.api.fail.update({"get", "set", "commit"})
+            if router.deaf or router.dies:
+                return
+            for iface in router.ifaces:
+                if iface["phy"] == section.replace("radio", "phy"):
+                    iface["htmode"] = htmode
+
         self.api.on_commit = on_commit  # type: ignore[method-assign]
+        self.api.on_htmode = on_htmode  # type: ignore[method-assign]
 
         class _Coordinator:
             last_update_success = True
@@ -565,7 +585,7 @@ def test_no_automatic_step_ever_targets_a_link_radio_or_a_radar_channel():
     from wifi_tune_sim import radio
 
     rng = random.Random(1680)
-    seen = 0
+    seen = narrower = 0
     for _ in range(500):
         radios, mesh = [], set()
         for n in range(rng.randint(2, 8)):
@@ -592,9 +612,17 @@ def test_no_automatic_step_ever_targets_a_link_radio_or_a_radar_channel():
             seen += 1
             assert step.radio.key not in protected
             assert step.radio.backhaul is False
+            if step.kind == "width":
+                # half of the block the radio sends on today, same channel
+                narrower += 1
+                assert (step.radio.width, step.target.width) == (160, 80)
+                assert step.target.channel == step.radio.channel
+                assert set(step.target.subchannels()) < set(step.radio.subchannels())
+                continue
+            assert step.target.width == step.radio.width
             assert not is_dfs(step.target.subchannels())
             assert step.target.channel in TUNE_CHANNELS
-    assert seen > 100
+    assert seen > 100 and narrower > 20
 
 
 # --- switch, night, pause ---------------------------------------------------------------
@@ -812,27 +840,53 @@ def test_notification_names_router_and_channels_in_both_languages():
 # --- what it would do on the real installation today ------------------------------------
 
 
-def test_todays_real_channels_leave_nothing_for_the_automatic():
-    """2.4 GHz is at its minimum; 5 GHz only improves over radar channels."""
+def test_todays_real_channels_only_get_narrower_5_ghz_channels():
+    """2.4 GHz is at its minimum; on 5 GHz four radios go from 160 to 80 MHz."""
     fleet = SimFleet(LAYOUT_2026_12_27)
     plan = fleet_plan(fleet.list(), mesh_pairs=MESH_2026_12_27)
     out = tuning_output(plan, fleet.list(), mesh_pairs=MESH_2026_12_27)
-    assert out["state"] == "improvable_admin"
-    assert (out["conflicts"], out["after_auto"], out["after_all"]) == (11, 11, 9)
-    assert out["counts"] == {"auto": 0, "admin": 2, "never": 0}
-    assert all(s["reasons"] == ["dfs_target"] for s in out["steps"])
+    assert out["state"] == "improvable_auto"
+    assert (out["conflicts"], out["after_auto"], out["after_all"]) == (11, 7, 7)
+    assert out["counts"] == {"auto": 4, "admin": 2, "never": 0}
+    auto = [s for s in out["steps"] if s["class"] == "auto"]
+    assert [(s["router"], s["kind"], s["channel"]) for s in auto] == [
+        ("ap3", "width", 60),
+        ("gateway", "width", 36),
+        ("ap2", "width", 100),
+        ("ap4", "width", 116),
+    ]
+    assert all((s["width_now"], s["width_mhz"]) == (160, 80) for s in auto)
+    assert all(s["channel"] == s["channel_now"] for s in auto)
+    counts = [(s["conflicts_before"], s["conflicts_after"]) for s in auto]
+    assert counts == [(7, 5), (5, 4), (4, 4), (4, 3)]  # never more than before
+    rest = [s for s in out["steps"] if s["class"] != "auto"]
+    assert all(s["reasons"] == ["dfs_target"] for s in rest)
     band24 = next(b for b in plan["bands"] if b["band"] == "2.4g")
     assert band24["conflicts"] == band24["minimum"] == 4
 
 
-async def test_and_a_night_on_it_calls_no_router():
+async def test_four_nights_on_it_narrow_four_radios_and_touch_nothing_else():
     bench = _Bench(LAYOUT_2026_12_27)
     bench.fleet.steps = lambda: tuning_steps(  # type: ignore[method-assign]
         fleet_plan(bench.fleet.list(), mesh_pairs=MESH_2026_12_27),
         bench.fleet.list(),
         mesh_pairs=MESH_2026_12_27,
     )
+    before = {k: (r.channel, r.width) for k, r in bench.fleet.radios.items()}
     await bench.start()
     bench.auto.set_enabled(True)
+    for _night in range(4):
+        record = await bench.run()
+        assert record["result"] == "done" and record["applied"] == 1
     assert (await bench.run())["result"] == "nothing_to_do"
-    assert bench.fleet.calls == []
+    writes = [c for c in bench.fleet.calls if c[0] in ("set", "width")]
+    assert writes == [
+        ("width", "ap3", "phy1", 80),
+        ("width", "gateway", "phy1", 80),
+        ("width", "ap2", "phy1", 80),
+        ("width", "ap4", "phy1", 80),
+    ]
+    after = {k: (r.channel, r.width) for k, r in bench.fleet.radios.items()}
+    changed = {k for k in before if before[k] != after[k]}
+    assert changed == {(w[1], w[2]) for w in writes}
+    assert all(after[k] == (before[k][0], 80) for k in changed)

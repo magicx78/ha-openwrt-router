@@ -379,3 +379,25 @@ async def test_a_list_cut_by_its_limit_says_so(world) -> None:
     cut, _ = await call(world, "list_clients", router=R2, limit=1)
     assert len(cut["items"]) == 1 and cut["summary"]["total"] > 1
     assert cut["truncated"] is True and cut["hint"]
+
+
+@pytest.mark.parametrize("name", ["AP Hall", "ap hall", "hall", " HALL "])
+async def test_the_last_word_names_a_router(world, name) -> None:
+    body, error = await call(world, "router_controls", router=name)
+    assert not error and body["items"][0]["router_id"] == R2
+
+
+@pytest.mark.parametrize("name", ["ap", "all", "hall ap", "-", "office hall"])
+async def test_part_of_a_name_is_not_enough(world, name) -> None:
+    body, _ = await call(world, "router_controls", router=name)
+    assert body == {"error": "unknown_router"}
+
+
+async def test_a_word_two_routers_share_names_none(world) -> None:
+    world.entries[0].title = "Office Hall"
+    body, _ = await call(world, "reboot_router", router="hall", confirm="yes")
+    assert body == {"error": "unknown_router"} and pressed(world) == []
+    # the full name still wins over the shared word
+    world.entries[0].title = "Hall"
+    body, _ = await call(world, "router_controls", router="hall")
+    assert body["items"][0]["router_id"] != R2

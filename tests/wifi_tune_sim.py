@@ -87,9 +87,27 @@ class SimFleet:
             self.stuck.add(entry_id)
         return True
 
+    async def read_width(self, entry_id: str, phy: str) -> int | None:
+        if entry_id in self.silent:
+            return None
+        return self.radios[(entry_id, phy)].width
+
+    async def set_width(self, entry_id: str, phy: str, width: int) -> bool:
+        self.calls.append(("width", entry_id, phy, width))
+        if entry_id in self.silent or entry_id in self.refuse:
+            return False
+        if entry_id in self.stuck:
+            return True
+        old = self.radios[(entry_id, phy)]
+        center = _derive_center(old.band, old.channel, width, None)
+        self.radios[(entry_id, phy)] = replace(old, width=width, center=center)
+        if entry_id in self.no_way_back:
+            self.stuck.add(entry_id)
+        return True
+
 
 # The real installation's channels on 2026-12-27 (roles only): 2.4 GHz is at
-# its minimum, 5 GHz only improves over radar channels.
+# its minimum; on 5 GHz four radios send 160 MHz wide and share two blocks.
 LAYOUT_2026_12_27 = (
     ("gateway", "phy0", "2.4g", 1, 20, False),
     ("gateway", "phy1", "5g", 36, 160, False),

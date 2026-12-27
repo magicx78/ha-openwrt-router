@@ -9986,6 +9986,9 @@ async def async_rf_scan(api: OpenWrtAPI, device: str) -> list[Any]:
 # Channels the automatic channel choice may ever set: allowed in every
 # regulatory domain, never a radar (DFS) channel.
 TUNE_CHANNELS: Final = frozenset({1, 6, 11, 36, 40, 44, 48})
+# Channel widths the automatic may write: 160 to 80 MHz, and back as its way
+# back. The standard part (HE, VHT, EHT) always stays what it is.
+TUNE_HTMODES: Final = frozenset({"VHT80", "VHT160", "HE80", "HE160", "EHT80", "EHT160"})
 _TUNE_SECTION_RE: Final = re.compile(r"^[A-Za-z0-9_]{1,32}$")
 _TUNE_ERRORS: Final = (
     OpenWrtMethodNotFoundError,
@@ -10000,7 +10003,8 @@ async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | N
     """The ``wifi-device`` sections of the wireless config (1.68.0), read only.
 
     One ``uci get``. Each entry: ``section``, ``band`` (``2g``/``5g``/``6g``
-    or ""), ``channel`` (as configured, also ``auto``), ``disabled`` and
+    or ""), ``channel`` (as configured, also ``auto``), ``htmode`` (standard
+    and width as configured, e.g. ``HE160``), ``disabled`` and
     ``link`` ("1": the radio has an interface that is not a plain access
     point, so it may carry a link between routers). Nothing else of the
     config (no SSID, no key) leaves this function.
@@ -10036,6 +10040,7 @@ async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | N
                 "section": str(name),
                 "band": band,
                 "channel": str(data.get("channel") or ""),
+                "htmode": str(data.get("htmode") or ""),
                 "disabled": "1" if _uci_bool(data.get("disabled")) else "0",
                 "link": "1" if str(name) in linked else "0",
             }
@@ -10053,14 +10058,31 @@ async def async_set_radio_channel(api: OpenWrtAPI, section: str, channel: int) -
     the radio, ``network.reload`` after it is best effort. A refused commit
     reverts the staged value. No SSH fallback. False: refused or no answer.
     """
-    if (
-        not isinstance(section, str)
-        or not _TUNE_SECTION_RE.match(section)
-        or isinstance(channel, bool)
-        or channel not in TUNE_CHANNELS
-    ):
+    if isinstance(channel, bool) or channel not in TUNE_CHANNELS:
         return False
-    api.wifi_actions["set_radio_channel"] = time.time()
+    return await _set_radio_value(
+        api, section, "channel", str(channel), "set_radio_channel"
+    )
+
+
+async def async_set_radio_htmode(api: OpenWrtAPI, section: str, htmode: str) -> bool:
+    """Set the channel width of one ``wifi-device`` section (1.69.0).
+
+    Only :mod:`wifi_tune_engine` calls this, for a step from 160 to 80 MHz
+    or its way back. ``htmode`` must be one of :data:`TUNE_HTMODES`; nothing
+    but ``htmode`` is written. Otherwise as :func:`async_set_radio_channel`.
+    """
+    if not isinstance(htmode, str) or htmode not in TUNE_HTMODES:
+        return False
+    return await _set_radio_value(api, section, "htmode", htmode, "set_radio_htmode")
+
+
+async def _set_radio_value(
+    api: OpenWrtAPI, section: str, option: str, value: str, action: str
+) -> bool:
+    if not isinstance(section, str) or not _TUNE_SECTION_RE.match(section):
+        return False
+    api.wifi_actions[action] = time.time()
     try:
         await api._call(
             UBUS_UCI_OBJECT,
@@ -10068,22 +10090,22 @@ async def async_set_radio_channel(api: OpenWrtAPI, section: str, channel: int) -
             {
                 "config": "wireless",
                 "section": section,
-                "values": {"channel": str(channel)},
+                "values": {option: value},
             },
         )
     except _TUNE_ERRORS as err:
-        _LOGGER.warning("Channel of %s not set: %s", section, type(err).__name__)
+        _LOGGER.warning("%s of %s not set: %s", option, section, type(err).__name__)
         return False
     try:
         await api._call(UBUS_UCI_OBJECT, UBUS_UCI_COMMIT, {"config": "wireless"})
     except _TUNE_ERRORS as err:
-        _LOGGER.warning("Channel of %s not saved: %s", section, type(err).__name__)
+        _LOGGER.warning("%s of %s not saved: %s", option, section, type(err).__name__)
         await api._revert_staged_wireless()
         return False
     try:
         await api.reload_wifi(applied_by_commit=True)
     except _TUNE_ERRORS:
-        _LOGGER.debug("network.reload after the channel change failed (non-fatal)")
+        _LOGGER.debug("network.reload after the radio change failed (non-fatal)")
     api._invalidate_hostapd_cache()
     return True
 

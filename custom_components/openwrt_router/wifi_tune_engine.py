@@ -38,7 +38,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .wifi_tune import CLASS_AUTO
+from .wifi_tune import CLASS_AUTO, NARROW_FROM, NARROW_TO
 from .wifi_tune_run import (
     DEFAULT_SETTLE_S,
     RESULT_LOCKED,
@@ -107,6 +107,8 @@ class RouterWriter:
         self._context = context
         self._sections: dict[tuple[str, str], str] = {}
         self._seen: dict[tuple[str, str], int] = {}
+        self._width: dict[tuple[str, str], int] = {}
+        self._standard: dict[tuple[str, str], str] = {}
 
     def _entry(self, entry_id: str) -> Any:
         entry = self.hass.config_entries.async_get_entry(entry_id)
@@ -119,6 +121,7 @@ class RouterWriter:
         entry = self._entry(entry_id)
         runtime = getattr(entry, "runtime_data", None)
         coordinator = getattr(runtime, "coordinator", None)
+        self._width.pop((entry_id, phy), None)
         if coordinator is None:
             return None
         await coordinator.async_refresh()
@@ -129,13 +132,24 @@ class RouterWriter:
             # unknown, not unique, or the radio is a link to another router
             return None
         self._seen[(entry_id, phy)] = found[0].channel
+        self._width[(entry_id, phy)] = found[0].width
         return found[0].channel
 
-    async def _section(self, api: Any, key: tuple[str, str], channel: int) -> str:
-        """The radio's ``wifi-device`` section, "" when it is not certain."""
+    async def read_width(self, entry_id: str, phy: str) -> int | None:
+        """The radio's width at the poll :meth:`read_channel` just made."""
+        return self._width.get((entry_id, phy))
+
+    async def _section(
+        self, api: Any, key: tuple[str, str], channel: int, width: int | None = None
+    ) -> str:
+        """The radio's ``wifi-device`` section, "" when it is not certain.
+
+        ``width``: the width the radio has today, for a width step; the
+        section's configured width must be exactly that.
+        """
         from .api import async_read_radio_sections
 
-        if key in self._sections:
+        if key in self._sections and (width is None or key in self._standard):
             return self._sections[key]
         current = self._seen.get(key)
         sections = await async_read_radio_sections(api)
@@ -150,6 +164,7 @@ class RouterWriter:
             if s["band"] == band
             and s["disabled"] == "0"
             and s["channel"] == str(current)
+            and (width is None or _htmode(s.get("htmode"))[1] == width)
         ]
         if len(matches) == 1 and matches[0]["link"] != "0":
             # second check, from the router's own config: this radio carries
@@ -167,7 +182,54 @@ class RouterWriter:
             )
             return ""
         self._sections[key] = matches[0]["section"]
+        self._standard[key] = _htmode(matches[0].get("htmode"))[0]
         return matches[0]["section"]
+
+    async def set_width(self, entry_id: str, phy: str, width: int) -> bool:
+        """Write the channel width under the repair lock; False: not certain.
+
+        Only from 160 to 80 MHz and back as the way back, on the channel the radio has, and the
+        standard (HE, VHT, EHT) stays what the router's config says.
+        """
+        from .api import TUNE_HTMODES, async_set_radio_htmode
+        from .heal_guard import TARGET_WIFI, ManualAction, async_manual_action
+
+        entry = self._entry(entry_id)
+        api = getattr(getattr(entry, "runtime_data", None), "api", None)
+        key = (entry_id, phy)
+        channel, today = self._seen.get(key), self._width.get(key)
+        # the first write only ever goes from 160 to 80 MHz; 160 MHz is
+        # written only as the way back, to the section narrowed before
+        # (also when the radio does not answer or never changed)
+        known = key in self._standard
+        if (
+            api is None
+            or channel is None
+            or width not in (NARROW_FROM, NARROW_TO)
+            or (not known and (today, width) != (NARROW_FROM, NARROW_TO))
+        ):
+            return False
+        try:
+            async with async_manual_action(
+                self.hass,
+                entry_id,
+                ManualAction.WIFI_WIDTH,
+                TARGET_WIFI,
+                self._context,
+            ) as outcome:
+                section = await self._section(
+                    api, key, channel, None if known else today
+                )
+                htmode = f"{self._standard.get(key, '')}{width}"
+                done = (
+                    bool(section)
+                    and htmode in TUNE_HTMODES
+                    and await async_set_radio_htmode(api, section, htmode)
+                )
+                outcome.report(done)
+        except HomeAssistantError:
+            return False
+        return done
 
     async def set_channel(self, entry_id: str, phy: str, channel: int) -> bool:
         """Write the channel under the repair lock; False: nothing certain."""
@@ -195,6 +257,16 @@ class RouterWriter:
             # Self-Healing works on this router right now
             return False
         return done
+
+
+def _htmode(value: Any) -> tuple[str, int]:
+    """("HE", 160) from "HE160"; ("", 0) for anything else."""
+    text = str(value or "").upper()
+    for standard in ("EHT", "VHT", "HE"):
+        rest = text[len(standard) :]
+        if text.startswith(standard) and rest.isdigit():
+            return standard, int(rest)
+    return "", 0
 
 
 class AutoChannel:
@@ -401,6 +473,26 @@ _TEXT: Final = {
         ),
         "paused": "Die automatische Kanalwahl pausiert, bis ein Administrator "
         "sie wieder einschaltet.",
+        "width_applied": (
+            "{router}: Kanalbreite von {old} auf {new} MHz verkleinert "
+            "(Kanal {channel}, {radio})."
+        ),
+        "width_rolled_back": (
+            "{router}: Die Kanalbreite {new} MHz hat nicht geklappt. "
+            "Die alte Breite {old} MHz ist wieder eingestellt."
+        ),
+        "width_rollback_failed": (
+            "{router}: Die Kanalbreite {new} MHz hat nicht geklappt, und die "
+            "alte Breite {old} MHz ließ sich nicht wieder einstellen. "
+            "Bitte nachsehen."
+        ),
+        "width_write_refused": (
+            "{router}: Der Router hat die neue Kanalbreite abgelehnt."
+        ),
+        "width_state_changed": (
+            "{router}: Kanal oder Kanalbreite wurden inzwischen von anderer "
+            "Stelle geändert. Nichts umgestellt."
+        ),
     },
     "en": {
         "title": "Wi-Fi tuning",
@@ -420,6 +512,23 @@ _TEXT: Final = {
         ),
         "paused": "The automatic channel choice is paused until an "
         "administrator switches it on again.",
+        "width_applied": (
+            "{router}: channel width narrowed from {old} to {new} MHz "
+            "(channel {channel}, {radio})."
+        ),
+        "width_rolled_back": (
+            "{router}: the channel width {new} MHz did not work. "
+            "The old width {old} MHz is set again."
+        ),
+        "width_rollback_failed": (
+            "{router}: the channel width {new} MHz did not work, and the old "
+            "width {old} MHz could not be set again. Please have a look."
+        ),
+        "width_write_refused": "{router}: the router refused the new channel width.",
+        "width_state_changed": (
+            "{router}: channel or channel width were changed from elsewhere "
+            "meanwhile. Nothing changed."
+        ),
     },
 }
 
@@ -427,16 +536,23 @@ _TEXT: Final = {
 def notification_text(record: Mapping[str, Any], language: str) -> tuple[str, str]:
     """Title and text of the notification for one run."""
     text = _TEXT["de" if str(language).lower().startswith("de") else "en"]
-    lines = [
-        text[e["outcome"]].format(
-            router=e.get("router"),
-            radio=e.get("radio"),
-            old=e.get("from"),
-            new=e.get("to"),
-        )
-        for e in record.get("journal", [])
-        if isinstance(e, Mapping) and e.get("outcome") in text
-    ]
+    lines = []
+    for e in record.get("journal", []):
+        if not isinstance(e, Mapping):
+            continue
+        code = str(e.get("outcome"))
+        if e.get("kind") == "width":
+            code = f"width_{code}"
+        if code in text and code != "paused":
+            lines.append(
+                text[code].format(
+                    router=e.get("router"),
+                    radio=e.get("radio"),
+                    old=e.get("from"),
+                    new=e.get("to"),
+                    channel=e.get("channel"),
+                )
+            )
     if record.get("result") in _PAUSING:
         lines.append(text["paused"])
     return text["title"], "\n\n".join(lines)
