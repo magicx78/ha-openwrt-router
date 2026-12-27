@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.67.1] - 2026-12-27
+
 ### Changed
 
 - **OpenWrt-Updates per Klick:** Nach dem ersten gelungenen Update eines echten Routers ist ein zweiter freigegeben,
