@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { TuneApi, TuneData } from './tuneModel';
-import { LOCKED_TEXT, RF_OFF_TEXT, measuredLine, neighbourLine, plural, tuneHeadline } from './tuneModel';
+import { autoText, RF_OFF_TEXT, measuredLine, neighbourLine, plural, tuneHeadline } from './tuneModel';
 import { useTune } from './useTune';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
@@ -49,7 +49,7 @@ export function TuneCard({ api, initial = null }: { api: TuneApi; initial?: Tune
           )}
           {data.status === 'off' && <p className="simple-note tune-note">{RF_OFF_TEXT}</p>}
           <p className="simple-note tune-note">
-            {LOCKED_TEXT} Einzelheiten und Begründungen stehen in der Ansicht „Experte“ unter Enterprise, „WLAN-Abstimmung“.
+            {autoText(data)} Einzelheiten und Begründungen stehen in der Ansicht „Experte“ unter Enterprise, „WLAN-Abstimmung“.
           </p>
         </>
       )}

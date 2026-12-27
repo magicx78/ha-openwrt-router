@@ -86,3 +86,24 @@ class SimFleet:
         if entry_id in self.no_way_back:
             self.stuck.add(entry_id)
         return True
+
+
+# The real installation's channels on 2026-12-27 (roles only): 2.4 GHz is at
+# its minimum, 5 GHz only improves over radar channels.
+LAYOUT_2026_12_27 = (
+    ("gateway", "phy0", "2.4g", 1, 20, False),
+    ("gateway", "phy1", "5g", 36, 160, False),
+    ("ap2", "phy0", "2.4g", 1, 20, False),
+    ("ap2", "phy1", "5g", 100, 160, False),
+    ("ap3", "phy0", "2.4g", 6, 20, False),
+    ("ap3", "phy1", "5g", 60, 160, False),
+    ("ap4", "phy0", "2.4g", 11, 20, False),
+    ("ap4", "phy1", "5g", 116, 160, False),
+    ("ap5", "phy1", "2.4g", 6, 20, False),
+    ("ap5", "phy2", "5g", 36, 80, False),
+    ("ap5", "phy0", "5g", 149, 80, False),
+    ("ap6", "phy1", "2.4g", 11, 20, False),
+    ("ap7", "wl1", "2.4g", 1, 20, False),
+    ("ap7", "wl0", "5g", 36, 80, False),
+)
+MESH_2026_12_27 = frozenset({frozenset({("ap4", "phy0"), ("ap6", "phy1")})})

@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import ipaddress
 import logging
 import math
@@ -195,6 +196,13 @@ WRITE_PATH_RELEASED: Final = False
 # only, no router call) and Auto-Heal cannot be set. A code constant like the
 # one above; opening it needs its own acceptance and the user's explicit yes.
 AUTO_HEAL_RELEASED: Final = False
+# The routers whose owner agreed to a supervised first run (docs section 19.2),
+# as the SHA-256 of their config entry id (random, so it names nobody). For
+# them, and only for them, both latches count as open. Their mode stays Observe
+# until an admin changes it. A code constant like the latches.
+HEAL_TRIAL: Final = frozenset(
+    {"e691ea90a06d4b9371f557b68ed4a881b69fd9b4b0352259775f5555376bfdc1"}
+)
 
 # C2-I: the services whose own observed restart incident counts as more than
 # a link in time (``temporal_only = False``). Only Playbook A's dnsmasq; a
@@ -343,15 +351,26 @@ _COUNTERS: Final = (
 # --- the decision interface (package D plugs in here) ---------------------------------
 
 
-def write_path_released() -> bool:
+def _on_trial(entry_id: str | None) -> bool:
+    """The config entry is in :data:`HEAL_TRIAL` (None: unknown, never)."""
+    return (
+        isinstance(entry_id, str)
+        and hashlib.sha256(entry_id.encode()).hexdigest() in HEAL_TRIAL
+    )
+
+
+def write_path_released(entry_id: str | None = None) -> bool:
     """The delivery latch (:data:`WRITE_PATH_RELEASED`), read at call time;
-    anything but ``True`` keeps the write path shut."""
-    return WRITE_PATH_RELEASED is True
+    anything but ``True`` keeps the write path shut. With ``entry_id``: open
+    for this router, which may also be on trial (:data:`HEAL_TRIAL`)."""
+    return WRITE_PATH_RELEASED is True or _on_trial(entry_id)
 
 
-def auto_heal_released() -> bool:
-    """Both delivery latches are open, read at call time."""
-    return write_path_released() and AUTO_HEAL_RELEASED is True
+def auto_heal_released(entry_id: str | None = None) -> bool:
+    """Both delivery latches are open (for this router), read at call time."""
+    return (WRITE_PATH_RELEASED is True and AUTO_HEAL_RELEASED is True) or _on_trial(
+        entry_id
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -2935,6 +2954,32 @@ class HealEngine:
         entry_id = self.entry_for_router(router_id)
         return entry_id is not None and self._entry_usable(entry_id) is None
 
+    def released(self, router_id: str | None) -> bool:
+        """The write path is delivered for this router (all, or on trial)."""
+        return write_path_released(
+            None if router_id is None else self.entry_for_router(router_id)
+        )
+
+    def auto_released(self, router_id: str) -> bool:
+        """The automatic is delivered for this router (all, or on trial)."""
+        return auto_heal_released(self.entry_for_router(router_id))
+
+    def any_released(self) -> bool:
+        """The write path is delivered for all, or for a loaded router."""
+        return write_path_released() or any(map(write_path_released, self.entries))
+
+    def on_trial(self) -> bool:
+        """Only single routers are released, not the whole home."""
+        return not write_path_released() and self.any_released()
+
+    def _record_released(self, action_id: Any) -> bool:
+        """The latch for a request about a record; an unknown record needs
+        any released router (the caller then says ``unknown_action``)."""
+        record = self.store.get(action_id) if self.loaded else None
+        return (
+            self.any_released() if record is None else self.released(record.router_id)
+        )
+
     def module_enabled(self) -> bool:
         """The module switch of the store's settings (default on)."""
         return self.store.settings.enabled is True
@@ -3746,7 +3791,7 @@ class HealEngine:
         blockers: list[str] = []
         if not hexe.write_path_open(SERVICE_RESTART):
             blockers.append(BLOCK_NO_WRITE_PATH)
-        if not write_path_released():
+        if not self.released(action.router_id):
             # C2-G: the delivery latch is shut, so nothing runs in this build
             blockers.append(BLOCK_NOT_RELEASED)
         if action.state not in _CLOSABLE:
@@ -4019,7 +4064,7 @@ class HealEngine:
         (what the automatic does not dare is still approved by hand)."""
         mode = self.effective_mode(router_id)
         return mode is HealMode.APPROVAL or (
-            mode is HealMode.AUTO_HEAL and auto_heal_released()
+            mode is HealMode.AUTO_HEAL and self.auto_released(router_id)
         )
 
     def _mode_permits(self, record: RemediationAction) -> bool:
@@ -4027,7 +4072,7 @@ class HealEngine:
         repair needs Auto-Heal itself (not the fleet pause's Approval)."""
         if is_automatic(record):
             return (
-                auto_heal_released()
+                self.auto_released(record.router_id)
                 and self.effective_mode(record.router_id) is HealMode.AUTO_HEAL
             )
         return self._approval_mode(record.router_id)
@@ -4163,7 +4208,7 @@ class HealEngine:
         )
         if (
             facts.run_path.value == "auto"
-            and auto_heal_released()
+            and self.auto_released(record.router_id)
             and not is_automatic(record)
         ):
             # an admin decides this one: the approval path, also on Auto-Heal
@@ -4180,7 +4225,7 @@ class HealEngine:
         the facts and the first preflight run in the background; a clear
         result requests the guard approval and waits for the admin.
         """
-        if not write_path_released():
+        if not self._record_released(action_id):
             return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
@@ -4542,7 +4587,7 @@ class HealEngine:
         the call runs only while it is still exactly that set
         (``neighbours_changed``, review P2-1).
         """
-        if not write_path_released():
+        if not self._record_released(action_id):
             return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
@@ -4900,6 +4945,7 @@ class HealEngine:
             ticket,
             self.store,
             self._router_api(rid),
+            released=self.released(rid),
             clock=self.clock,
             # asked right before the call: the durable step awaited the
             # disk, and an admin may have set Observe or a hold meanwhile
@@ -4945,7 +4991,7 @@ class HealEngine:
             started: str | None = None
             if (
                 result.allowed
-                and auto_heal_released()
+                and self.auto_released(record.router_id)
                 and hexe.write_path_open(SERVICE_RESTART)
                 and self.effective_mode(record.router_id) is HealMode.AUTO_HEAL
                 and self._router_loaded(record.router_id)
@@ -5123,7 +5169,7 @@ class HealEngine:
         """One choice for every loaded router, or for one (docs section 19):
         only watch, ask first, or repair the safe thing automatically. The
         last one needs the second latch and the admin's standing consent."""
-        if not write_path_released():
+        if not (self.any_released() if router_id is None else self.released(router_id)):
             return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
@@ -5132,15 +5178,18 @@ class HealEngine:
             return self._flow_refused(refused)
         if type(mode) is not HealMode:
             return self._flow_refused("mode_not_allowed")
+        wanted = self.router_ids() if router_id is None else [router_id]
+        # on trial "every router" means every router on trial
+        targets = [
+            rid for rid in wanted if self._router_loaded(rid) and self.released(rid)
+        ]
         if mode is HealMode.AUTO_HEAL:
-            if not auto_heal_released():
+            if not all(map(self.auto_released, targets or wanted)):
                 return self._flow_refused(AUTO_NOT_RELEASED)
             if standing_consent is not True:
                 return self._flow_refused("consent_missing")
         if not self.loaded or self.closed:
             return self._flow_refused("unknown_router")
-        wanted = self.router_ids() if router_id is None else [router_id]
-        targets = [rid for rid in wanted if self._router_loaded(rid)]
         if not targets:
             return self._flow_refused("router_not_loaded")
         for rid in targets:
@@ -5496,7 +5545,7 @@ class HealEngine:
         Unknown maintenance or findings stop it too (fail closed, review of
         C2-E P3-2): the state may have changed since the last preflight.
         """
-        if not write_path_released():
+        if not self.released(router_id):
             return BLOCK_NOT_RELEASED
         if self.closed:
             return "engine_stopped"
@@ -5584,7 +5633,7 @@ class HealEngine:
         allowed: tuple[ActionState, ...],
         reason: str,
     ) -> FlowResult:
-        if not write_path_released():
+        if not self._record_released(action_id):
             return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
@@ -5633,7 +5682,7 @@ class HealEngine:
         """An admin sets a router's mode: Observe or Approval (route C2-E);
         Auto-Heal is refused in C2. Only for a router the core knows and
         whose entry is loaded now (P3-8)."""
-        if not write_path_released():
+        if not self.released(router_id):
             return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
@@ -5670,7 +5719,7 @@ class HealEngine:
         stays with ``admin_release_stuck`` and the store until C2-H). A
         router that is no longer loaded can be released too (its hold must
         not outlive it)."""
-        if not write_path_released():
+        if not self.released(router_id):
             return self._flow_refused(BLOCK_NOT_RELEASED)
         if not hexe.write_path_open(SERVICE_RESTART):
             return self._flow_refused(BLOCK_NO_WRITE_PATH)
@@ -5702,7 +5751,7 @@ class HealEngine:
     async def _admin_loop_step(self, actor: Any, token_type: Any) -> str | None:
         """The common start of an admin step on the loop protection (C2-H):
         latch, write path, admin user with a login session, engine loaded."""
-        if not write_path_released():
+        if not self.any_released():
             return BLOCK_NOT_RELEASED
         if not hexe.write_path_open(SERVICE_RESTART):
             return BLOCK_NO_WRITE_PATH
@@ -6213,6 +6262,7 @@ async def async_apply_self_healing_option(hass: HomeAssistant, *, on: bool) -> N
 __all__ = [
     "DEDUPE_SEEN_MAX",
     "DEFAULT_DECIDER",
+    "HEAL_TRIAL",
     "MODULE",
     "OBSERVE_ACTION",
     "PREFLIGHT_FACTS_FAILED",

@@ -44,6 +44,8 @@
   "Ein Neustart lässt sich nicht zurücknehmen. Jede Reparatur steht danach hier und im Protokoll.": "A restart cannot be undone. Every repair is then listed here and in the log.",
   "Ja, solche Reparaturen dürfen ohne Rückfrage laufen.": "Yes, such repairs may run without asking.",
   "Reparieren ist in dieser Version noch gesperrt. Bis es an echten Routern geprüft und freigegeben ist, schaut das System nur zu.": "Repairing is still locked in this version. Until it has been tested on real routers and released, the system only watches.",
+  "Die Auswahl gilt zuerst nur für einen überwachten Test: {0}. Alle anderen Router werden weiter nur beobachtet.": "The choice applies only to a supervised test at first: {0}. All other routers are still only watched.",
+  "einzelne Router": "single routers",
   "Automatisch reparieren ist noch gesperrt. „Vorher fragen“ geht schon.": "Automatic repair is still locked. “Ask first” already works.",
   "Es ist nicht belegt, was die Störung behebt.": "There is no proof of what fixes the fault.",
   "Diese Reparatur läuft nie automatisch.": "This repair never runs automatically.",

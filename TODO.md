@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.67.1
+Stand: 2026-12-27 · Version: v1.68.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,7 +13,7 @@ Stand: 2026-12-27 · Version: v1.67.1
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (16)
+### Braucht den Nutzer (15)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -40,8 +40,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
   `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
   gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
-  erledigt, der Nutzer muss nichts mehr selbst prüfen. (Self-Healing-Abnahme vom 2026-12-22 (ap5))
 - [ ] **KI-Zugang, erste Aktion am echten Router:** mit Freigabe des Nutzers eine harmlose Aktion ausführen und den
   Eintrag im Audit-Log ansehen, auch die Zähler je Stunde für das Lesen. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
@@ -56,7 +54,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (54)
+### Braucht die echte Anlage (56)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -72,6 +70,12 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
+- [ ] **Automatische Kanalwahl: erster echter Kanalwechsel.** Die Automatik hat an einem echten Router noch
+  keinen Kanal umgestellt, weil es an der Anlage keinen sicheren Schritt gibt (Stand 2026-12-27). Beim
+  ersten Wechsel Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen. (WLAN-Abstimmung)
+- [ ] **5 GHz: 160 MHz oder 80 MHz?** Vier Funkmodule senden 160 MHz breit und teilen sich zwei Blöcke. Mit
+  80 MHz blieben deutlich weniger Überschneidungen. Das kostet Spitzentempo und ist eine Entscheidung einer
+  Fachperson, die Automatik ändert keine Kanalbreite. (WLAN-Abstimmung)
 - [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
   (WLAN-Abstimmung)
 - [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
@@ -113,11 +117,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   sieben Tagen 1,0 Abbrüche je 100 Client-Stunden, die anderen Access Points am Kabel 1,5 bis 8,0. Das spricht
   für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
-- [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
-  (Self-Healing-Automatik)
-- [ ] **Beaufsichtigte Abnahme der Automatik** an einem Access Point, erst nach der Entscheidung über
-  den ersten Riegel (B3.4, unten). Danach `AUTO_HEAL_RELEASED` in einem eigenen
-  Pull-Request; vor der ersten automatischen Änderung den Nutzer fragen. (Self-Healing-Automatik)
+- [ ] **Automatik an ap5 einschalten und überwachen,** nach dem OpenWrt-Update von ap5 und einer ruhigen
+  Zeit. Erfolg: eine Störung von dnsmasq, genau ein Neustart, Nachprüfung `verified_repaired_by_action`.
+  Rückweg: „Nur zuschauen“. (Self-Healing-Automatik)
+- [ ] **Danach ap2, ap3 und ap4 einzeln freigeben,** zuletzt beide Riegel in einem eigenen Pull-Request.
+  Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)
 - [ ] **Roter Hinweis bei gesperrter Vorabprüfung** im echten Tab ansehen (nur bei offenem Riegel
   sichtbar). (1.59.8 (Self-Healing Info-Vorfälle am Uplink #154))
 - [ ] **Stiller Klick auf „Freigeben und ausführen“ nachstellen.** Im Lauf vom 2026-12-07 war
@@ -223,13 +227,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
 
-### In einem eigenen Thread oder Pull-Request (2)
+### In einem eigenen Thread oder Pull-Request (1)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
-- [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
-  Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
-  Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`. (WLAN-Abstimmung)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -552,8 +553,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
   Gründen, Reihenfolge und Rückweg (`tests/test_wifi_tune_v1620.py`, im Browser mit Beispieldaten
   geprüft).
-- [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet; gesperrt, ohne
-  Anbindung an echte Router.
+- [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet.
+- [x] **Automatische Kanalwahl für echte Router:** Kanal setzen in `api.py`, Schreiber unter der
+  Reparatursperre, Schalter für Administratoren (ab Werk aus), nächtlicher Lauf, Pause nach einem
+  Fehlschlag (`tests/test_wifi_auto_channel_v1680.py`, im Browser mit Beispieldaten geprüft). Eigener
+  Riegel `WIFI_AUTO_RELEASED`, offen mit Zustimmung des Nutzers (2026-12-27).
+- [x] **Heutige Kanäle neu bewertet (2026-12-27):** elf Überschneidungen, kein sicherer Schritt; 2,4 GHz am
+  Minimum, 5 GHz nur über Radarkanäle oder schmalere Kanäle.
 - [x] **Am echten Panel geprüft (1.62.0, 2026-12-27, nur ansehend):** elf Überschneidungen, davon zwei
   vermeidbar; keine Suche gestartet.
 - [x] **Kanalbreite, Sendeleistung, Roaming:** Hinweise für eine Fachperson und gemessene
@@ -753,6 +759,11 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus der Self-Healing-Automatik (docs/self-healing.md, Abschnitt 19)
 
+- [x] **Entscheidung des Nutzers über den Riegel (B3.4):** am 2026-12-27 zugestimmt, mit freier Wahl von
+  Zeitpunkt und Weg. Umgesetzt als Freigabe je Router (`HEAL_TRIAL`), zuerst nur ap5. Die Riegel für alle
+  bleiben zu.
+- [x] **Probelauf auswerten:** am 2026-12-27 gelesen, noch leer (läuft erst seit diesem Tag, keine passende
+  Störung). Er läuft auf den nicht freigegebenen Routern weiter. (Self-Healing-Automatik)
 - [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
   simulierten Routern und im Browser geprüft, beide Riegel zu.
 - [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt

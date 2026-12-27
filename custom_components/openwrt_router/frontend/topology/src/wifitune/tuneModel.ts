@@ -92,6 +92,26 @@ export interface Advice {
   routers?: string[];
 }
 
+export interface AutoRun {
+  at: number;
+  trigger: string;
+  result: string;
+  applied: number;
+  journal: { router: string; radio: string; from: number; to: number; outcome: string }[];
+}
+
+/** The automatic channel choice: 'locked', 'off', 'on', 'paused' or 'running'. */
+export interface Automation {
+  released: boolean;
+  writer: boolean;
+  state: string;
+  enabled?: boolean;
+  paused?: string | null;
+  night?: string;
+  runs?: AutoRun[];
+  can_switch?: boolean;
+}
+
 export interface TuneData {
   measured: { pairs: MeasuredPair[]; counts: Record<Heard, number>; harmless: number; measured: number };
   advice: Advice[];
@@ -109,7 +129,7 @@ export interface TuneData {
     bands: { band: string; channels: NeighbourChannel[] }[];
     scan: { running: boolean; started_at: number | null; radios: ScanRow[] };
   };
-  automation: { released: boolean; writer: boolean; state: string };
+  automation: Automation;
   can_scan: boolean;
   /** WiFi RF (the optional radio analysis): 'off', 'not_ready' or 'ready'. */
   status?: string;
@@ -118,6 +138,8 @@ export interface TuneData {
 export interface TuneApi {
   load(): Promise<TuneData>;
   scan(): Promise<{ started: boolean; reason: string | null }>;
+  setAuto(enabled: boolean): Promise<Automation>;
+  runAuto(): Promise<Automation & { started: boolean }>;
 }
 
 const BAND: Record<string, string> = { '2.4g': '2,4 GHz', '5g': '5 GHz', '6g': '6 GHz' };
@@ -178,8 +200,43 @@ export const SCAN_WARNING =
   + 'zwischen Routern und Funkmodule auf Radarkanälen werden nie durchsucht. Die Suche läuft Router für Router und '
   + 'dauert einige Minuten. Namen und Adressen fremder WLANs werden nicht gespeichert und nicht angezeigt.';
 
-export const LOCKED_TEXT =
-  'Die Automatik ist in dieser Version gesperrt. Es wird nichts an den Routern verändert, auch nicht nachts.';
+/** What the automatic channel choice does right now, for everybody. */
+export function autoText(d: TuneData): string {
+  const a = d.automation;
+  if (a.state === 'locked') return 'Die automatische Kanalwahl ist in dieser Version gesperrt. Es wird nichts an den Routern verändert, auch nicht nachts.';
+  if (a.state === 'paused') return 'Die automatische Kanalwahl pausiert, weil ein Kanalwechsel nicht geklappt hat. Ein Administrator sieht nach und schaltet sie wieder ein.';
+  if (a.state === 'running') return 'Die automatische Kanalwahl prüft gerade einen Kanalwechsel.';
+  if (a.state !== 'on') return 'Die automatische Kanalwahl ist ausgeschaltet. Es wird nichts an den Routern verändert, auch nicht nachts.';
+  if (d.counts.auto === 0) return 'Die automatische Kanalwahl ist eingeschaltet. Im Moment gibt es keinen Kanalwechsel, den sie sicher selbst machen kann. Sie verändert deshalb nichts.';
+  return `Die automatische Kanalwahl ist eingeschaltet. Sie stellt nachts um ${a.night ?? '03:30'} Uhr höchstens einen Kanal um und nimmt die Änderung zurück, wenn danach etwas nicht stimmt.`;
+}
+
+const AUTO_STATE: Record<string, string> = {
+  locked: 'gesperrt',
+  off: 'ausgeschaltet',
+  on: 'eingeschaltet',
+  paused: 'pausiert',
+  running: 'läuft gerade',
+};
+export const autoState = (state: string): string => AUTO_STATE[state] ?? 'unbekannt';
+
+const AUTO_RESULT: Record<string, string> = {
+  done: 'Kanal umgestellt',
+  nothing_to_do: 'nichts zu tun',
+  fleet_incomplete: 'nichts geändert, weil nicht alle Router erreichbar waren',
+  state_changed: 'nichts geändert, der Kanal wurde inzwischen von anderer Stelle umgestellt',
+  rolled_back: 'Wechsel hat nicht geklappt, der alte Kanal ist wieder eingestellt',
+  rollback_failed: 'Wechsel hat nicht geklappt, und der alte Kanal ließ sich nicht wieder einstellen',
+  write_refused: 'der Router hat den Wechsel abgelehnt',
+  no_writer: 'nichts geändert',
+  write_path_not_released: 'gesperrt',
+};
+export const autoResult = (code: string): string => AUTO_RESULT[code] ?? 'unbekanntes Ergebnis';
+
+export const AUTO_ON_WARNING =
+  'Eingeschaltet stellt die Integration nachts höchstens einen Kanal um, und nur einen Wechsel der Gruppe „Sicher automatisch“. '
+  + 'Beim Wechsel verlieren die Geräte an diesem Funkmodul für einige Sekunden das WLAN. Klappt er nicht, wird der alte Kanal '
+  + 'wieder eingestellt und die Automatik pausiert. Jede Änderung erscheint als Benachrichtigung in Home Assistant.';
 
 export const RF_OFF_TEXT =
   'Die Abstimmung der Kanäle läuft auch ohne die genauere WLAN-Funkanalyse. Die ist im Moment ausgeschaltet. '

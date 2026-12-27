@@ -157,7 +157,7 @@ def test_real_fleet_numbers_match_the_channel_plan():
     assert out["counts"] == {"auto": 0, "admin": 2, "never": 0}
     assert {tuple(s["reasons"]) for s in out["steps"]} == {(R_DFS,)}
     assert out["after_auto"] == 11 and out["after_all"] == 9
-    assert out["automation"] == {"released": False, "writer": False, "state": "locked"}
+    assert out["automation"]["state"] == "off"  # off until an admin switches it on
     assert out["neighbours"]["known"] is False
     text = json.dumps(out)
     assert "entry_id" not in text and "ssid" not in text and "02:00" not in text
@@ -342,7 +342,8 @@ async def test_refused_change_ends_the_run_on_the_old_channel():
     result = await async_run(steps, sim, released=_yes, max_steps=5, sleep=_no_sleep)
     assert (result.result, result.applied) == ("write_refused", 0)
     assert sim.radios[first.radio.key].channel == first.radio.channel
-    assert len(sim.writes) == 1
+    # the answer may have been lost: the old channel is written in any case
+    assert [w[3] for w in sim.writes] == [first.target.channel, first.radio.channel]
 
 
 async def test_radio_that_does_not_arrive_is_put_back():
@@ -353,7 +354,8 @@ async def test_radio_that_does_not_arrive_is_put_back():
     result = await async_run(steps, sim, released=_yes, max_steps=5, sleep=_no_sleep)
     assert (result.result, result.applied) == ("rolled_back", 0)
     assert result.journal[-1]["outcome"] == "rolled_back"
-    assert len(sim.writes) == 1, "already on the old channel: no second write"
+    # the router may have saved the new channel without applying it
+    assert [w[3] for w in sim.writes] == [first.target.channel, first.radio.channel]
 
 
 async def test_wrong_channel_after_the_change_is_rolled_back():
@@ -393,11 +395,11 @@ async def test_failed_rollback_asks_for_a_person():
 # --- locked on delivery --------------------------------------------------------------
 
 
-def test_no_production_code_implements_a_writer_or_starts_a_run():
-    """Only wifi_tune_run names the run; nothing in the integration calls it."""
+def test_only_the_engine_starts_a_run():
+    """Since 1.68.0 wifi_tune_engine runs the steps; nothing else does."""
     for path in BASE.glob("*.py"):
         text = path.read_text(encoding="utf-8")
-        if path.name == "wifi_tune_run.py":
+        if path.name in ("wifi_tune_run.py", "wifi_tune_engine.py"):
             continue
         assert "import wifi_tune_run" not in text, path.name
         assert "from .wifi_tune_run" not in text, path.name

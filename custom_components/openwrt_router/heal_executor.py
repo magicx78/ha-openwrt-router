@@ -201,7 +201,7 @@ class ExecutionResult:
 
 
 def _check(
-    ticket: Any, store: Any
+    ticket: Any, store: Any, released: bool = False
 ) -> tuple[RemediationAction | None, ExecutionRefused | None]:
     """The record the ticket may act on, or why not (no call either way)."""
     if type(ticket) is not ExecutionTicket:
@@ -209,7 +209,8 @@ def _check(
     action_type = ticket.action.action_type
     from . import heal_engine as he
 
-    if not he.write_path_released():
+    # ``released``: the engine's answer for this router (a router on trial)
+    if not (he.write_path_released() or released is True):
         return None, ExecutionRefused.NOT_RELEASED
     if not write_path_open(action_type):
         return None, ExecutionRefused.WRITE_PATH_CLOSED
@@ -274,6 +275,7 @@ async def async_execute(
     *,
     clock: Callable[[], float] = time.time,
     gate: Callable[[], str | None] | None = None,
+    released: bool = False,
 ) -> ExecutionResult:
     """Call the router once for ``ticket`` and write the result durably.
 
@@ -287,7 +289,7 @@ async def async_execute(
     written without call times and with the reason ``call_not_sent_<code>``;
     a sent call keeps its times (C2-E, P3-2).
     """
-    record, refused = _check(ticket, store)
+    record, refused = _check(ticket, store, released)
     if record is None:
         _LOGGER.warning("Self-Healing: no router call (%s)", refused)
         return ExecutionResult(called=False, refused=refused)

@@ -26,11 +26,13 @@ async def http(hass: Any) -> AsyncIterator[Http]:
         yield Http(test_client)
 
 
-def test_the_rf_routes_stay_read_only_and_the_tuning_routes_are_two():
+def test_the_rf_routes_stay_read_only_and_the_tuning_routes_are_four():
     assert not any("scan" in v.url or "tuning" in v.url for v in rv.RF_VIEWS)
     assert [v.url for v in rv.TUNING_VIEWS] == [
         rv.BASE_URL + "/tuning",
         rv.BASE_URL + "/neighbours/scan",
+        rv.BASE_URL + "/tuning/automation",
+        rv.BASE_URL + "/tuning/automation/run",
     ]
     assert all(v.requires_auth is True for v in rv.TUNING_VIEWS)
     for method in ("post", "put", "patch", "delete"):
@@ -46,11 +48,10 @@ async def test_tuning_is_read_like_the_channel_plan(disk) -> None:  # noqa: F811
         assert (await h.get("/tuning", user=USER_ID)).status == 403
         res = await h.get("/tuning")
         assert res.status == 200
-        assert res.data["automation"] == {
-            "released": False,
-            "writer": False,
-            "state": "locked",
-        }
+        auto = res.data["automation"]
+        assert auto["released"] is True and auto["writer"] is True
+        assert auto["state"] == "off" and auto["enabled"] is False
+        assert auto["can_switch"] is True
         assert res.data["can_scan"] is True
         assert res.data["neighbours"]["scan"]["running"] is False
         assert (await h.get("/tuning", params={"x": "1"})).status == 400
@@ -72,3 +73,55 @@ async def test_only_an_admin_starts_a_scan(disk) -> None:  # noqa: F811
             assert res.status == 200 and res.data["started"] is True
             start.assert_called_once()
             assert start.call_args.kwargs == {"is_admin": True}
+
+
+class _Store:
+    async def async_load(self) -> Any:
+        return None
+
+    def async_delay_save(self, _func: Any, _delay: float) -> None:
+        return None
+
+
+async def test_only_an_admin_switches_the_automatic_and_starts_a_run(disk) -> None:  # noqa: F811
+    from custom_components.openwrt_router import wifi_tune_engine as eng
+
+    hass, _center, _c = await seeded()
+    engine = eng.AutoChannel(hass, store=_Store())
+    with patch.object(eng, "async_track_time_change"):
+        await engine.async_start()
+    runs: list[str] = []
+
+    async def run(trigger: str, _context: Any = None) -> dict[str, Any]:
+        runs.append(trigger)
+        return {}
+
+    engine.async_run = run  # type: ignore[method-assign]
+    hass.async_create_task = lambda coro, _name=None: (
+        coro.close() or runs.append("task")
+    )
+    path = "/tuning/automation"
+    async with http(hass) as h:
+        # before the store is read there is nothing to switch
+        res = await h.call("post", path, user=ADMIN_ID, json={"enabled": True})
+        assert res.status == 503
+        hass.data[eng.DATA_KEY] = engine
+        assert (await h.call("post", path, user=None)).status == 401
+        res = await h.call("post", path, user=USER_ID, json={"enabled": True})
+        assert res.status == 403 and engine.enabled is False
+        for body in ({}, {"enabled": "yes"}, {"enabled": True, "x": 1}):
+            assert (await h.call("post", path, user=ADMIN_ID, json=body)).status == 400
+        assert engine.enabled is False
+        # switched off: a run is not started
+        res = await h.call("post", path + "/run", user=ADMIN_ID, json={})
+        assert res.status == 200 and res.data["started"] is False and runs == []
+        res = await h.call("post", path, user=ADMIN_ID, json={"enabled": True})
+        assert res.status == 200 and res.data["state"] == "on"
+        assert (await h.get("/tuning")).data["automation"]["state"] == "on"
+        res = await h.call("post", path + "/run", user=USER_ID, json={})
+        assert res.status == 403 and runs == []
+        res = await h.call("post", path + "/run", user=ADMIN_ID, json={})
+        assert res.status == 200 and res.data["started"] is True
+        assert runs == ["task"]
+        res = await h.call("post", path, user=ADMIN_ID, json={"enabled": False})
+        assert res.data["state"] == "off"

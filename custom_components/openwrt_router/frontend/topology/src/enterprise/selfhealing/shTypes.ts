@@ -47,6 +47,8 @@ export interface RouterRow {
   held: boolean | null;
   hold: Hold | null;
   open: number | null;
+  /** false: repairs are not released for this router (others are on trial). */
+  released: boolean | null;
 }
 
 export interface Counts {

@@ -31,9 +31,17 @@ export function lockNote(a: Automation): string | null {
   if (!a.write_path_released) {
     return 'Reparieren ist in dieser Version noch gesperrt. Bis es an echten Routern geprüft und freigegeben ist, schaut das System nur zu.';
   }
+  if (a.trial) {
+    const names = (a.routers ?? []).filter(r => r.released).map(r => nameOf(r.name)).join(', ');
+    return `Die Auswahl gilt zuerst nur für einen überwachten Test: ${names || 'einzelne Router'}. Alle anderen Router werden weiter nur beobachtet.`;
+  }
   if (!a.auto_released) return 'Automatisch reparieren ist noch gesperrt. „Vorher fragen“ geht schon.';
   return null;
 }
+
+/** This router can be repaired at all (on trial: only some can). */
+export const routerOpen = (a: Automation, r: { released?: boolean }): boolean =>
+  a.write_path_released && r.released !== false;
 
 /** Why a person is asked, in one sentence each (heal_auto.REASONS). */
 export const AUTO_REASON: Readonly<Record<string, string>> = {

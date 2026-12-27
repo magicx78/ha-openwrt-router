@@ -30,7 +30,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 from aiohttp import web
 from homeassistant.components.http import (
@@ -54,7 +54,13 @@ from .rf_output import (
     timeline,
 )
 from .rf_store import SERIES
-from .security_views import NO_STORE, RequestError, error_response, read_body
+from .security_views import (
+    NO_STORE,
+    RequestError,
+    _bool,
+    error_response,
+    read_body,
+)
 from .topology_panel import _PANEL_VIEW_DISABLED_KEY, _panel_open_to_all
 
 try:
@@ -228,6 +234,7 @@ class RfTuningView(_RfView):
         out = wifi_tuning_output(context["hass"])
         out["neighbours"]["scan"] = scan_status(context["hass"])
         out["can_scan"] = context["admin"]
+        out["automation"]["can_switch"] = context["admin"]
         return {**base_of(center), **out}
 
 
@@ -262,6 +269,73 @@ class RfNeighbourScanView(HomeAssistantView):
             _LOGGER.warning("Wi-Fi scan route failed: %s", type(err).__name__)
             return error_response(RequestError(500, "internal"))
         return self.json(body, headers=dict(NO_STORE))
+
+
+class _TuneAdminView(HomeAssistantView):
+    """A POST of the automatic channel choice: administrators only."""
+
+    requires_auth = True
+    fields: ClassVar[Mapping[str, Any]] = {}
+    required: ClassVar[tuple[str, ...]] = ()
+
+    async def post(self, request: web.Request) -> web.StreamResponse:
+        """Check the caller, then act; errors become fixed answers."""
+        try:
+            hass: HomeAssistant = request.app[KEY_HASS]
+            user = request.get(KEY_HASS_USER)
+            if user is None or getattr(user, "is_admin", False) is not True:
+                raise RequestError(403, "authorization_denied")
+            if hass.data.get(_PANEL_VIEW_DISABLED_KEY):
+                raise RequestError(410, "integration_not_loaded")
+            data = await read_body(request, self.fields, required=self.required)
+            from .wifi_tune_engine import async_get_auto_channel
+
+            engine = async_get_auto_channel(hass)
+            if engine is None:
+                raise RequestError(503, "not_ready")
+            body = self.act(hass, engine, data, Context(user_id=user.id))
+        except RequestError as err:
+            return error_response(err)
+        except Exception as err:  # noqa: BLE001 - mapped to a fixed answer
+            _LOGGER.warning("Wi-Fi automation route failed: %s", type(err).__name__)
+            return error_response(RequestError(500, "internal"))
+        return self.json(body, headers=dict(NO_STORE))
+
+    def act(
+        self, hass: HomeAssistant, engine: Any, data: dict[str, Any], context: Context
+    ) -> dict[str, Any]:
+        """The route's own work; returns the automation status."""
+        raise NotImplementedError
+
+
+class RfAutoChannelView(_TuneAdminView):
+    """Switch the automatic channel choice on or off (``enabled``)."""
+
+    url = f"{BASE_URL}/tuning/automation"
+    name = f"{VIEW_NAME_PREFIX}tuning_automation"
+    fields: ClassVar[Mapping[str, Any]] = {"enabled": _bool("enabled")}
+    required = ("enabled",)
+
+    def act(self, hass, engine, data, context):  # type: ignore[override]
+        return engine.set_enabled(data["enabled"])
+
+
+class RfAutoChannelRunView(_TuneAdminView):
+    """Start one run now, under the same rules as the nightly one."""
+
+    url = f"{BASE_URL}/tuning/automation/run"
+    name = f"{VIEW_NAME_PREFIX}tuning_automation_run"
+
+    def act(self, hass, engine, data, context):  # type: ignore[override]
+        from .wifi_tune_engine import TRIGGER_ADMIN
+
+        if engine.status()["state"] == "on":
+            hass.async_create_task(
+                engine.async_run(TRIGGER_ADMIN, context),
+                "openwrt_router wifi auto channel run",
+            )
+            return {**engine.status(), "started": True}
+        return {**engine.status(), "started": False}
 
 
 class RfRecommendationsView(_PlainView):
@@ -343,6 +417,8 @@ RF_VIEWS: tuple[type[HomeAssistantView], ...] = (
 TUNING_VIEWS: tuple[type[HomeAssistantView], ...] = (
     RfTuningView,
     RfNeighbourScanView,
+    RfAutoChannelView,
+    RfAutoChannelRunView,
 )
 
 

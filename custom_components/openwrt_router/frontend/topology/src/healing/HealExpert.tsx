@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { checkIdText } from '../enterprise/selfhealing/shLogic.ts';
 import type { Automation, Choice, HealApi } from './healApi';
-import { CHOICES, choiceTitle, isLocked, lockNote, mayChoose, nameOf, outcomeLine, reasonLine } from './healModel';
+import { CHOICES, choiceTitle, isLocked, lockNote, mayChoose, nameOf, outcomeLine, reasonLine, routerOpen } from './healModel';
 import { ChoicePicker, Consent } from './HealParts';
 import { useHeal } from './useHeal';
 
@@ -24,7 +24,7 @@ function RouterChoices({ data, busy, choose }: {
         <li key={r.router_id}>
           <label>
             <span>{nameOf(r.name)}</span>
-            <select value={r.choice} disabled={!mayChoose(data) || !data.write_path_released || busy}
+            <select value={r.choice} disabled={!mayChoose(data) || !routerOpen(data, r) || busy}
               onChange={e => {
                 const c = e.target.value as Choice;
                 if (c === 'auto') setAsking(r.router_id);

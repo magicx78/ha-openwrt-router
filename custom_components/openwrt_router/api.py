@@ -9983,4 +9983,109 @@ async def async_rf_scan(api: OpenWrtAPI, device: str) -> list[Any]:
     return entries if isinstance(entries, list) else []
 
 
+# Channels the automatic channel choice may ever set: allowed in every
+# regulatory domain, never a radar (DFS) channel.
+TUNE_CHANNELS: Final = frozenset({1, 6, 11, 36, 40, 44, 48})
+_TUNE_SECTION_RE: Final = re.compile(r"^[A-Za-z0-9_]{1,32}$")
+_TUNE_ERRORS: Final = (
+    OpenWrtMethodNotFoundError,
+    OpenWrtAuthError,
+    OpenWrtTimeoutError,
+    OpenWrtConnectionError,
+    OpenWrtResponseError,
+)
+
+
+async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | None:
+    """The ``wifi-device`` sections of the wireless config (1.68.0), read only.
+
+    One ``uci get``. Each entry: ``section``, ``band`` (``2g``/``5g``/``6g``
+    or ""), ``channel`` (as configured, also ``auto``), ``disabled`` and
+    ``link`` ("1": the radio has an interface that is not a plain access
+    point, so it may carry a link between routers). Nothing else of the
+    config (no SSID, no key) leaves this function.
+    None when the router does not answer or does not give the config.
+    """
+    try:
+        values = await api.get_uci_wireless()
+    except _TUNE_ERRORS:
+        return None
+    if not isinstance(values, dict):
+        return None
+    # radios that carry a link between routers: a client (uplink of a
+    # repeater), a mesh or a WDS interface, switched on or not
+    linked = {
+        str(data.get("device") or "")
+        for data in values.values()
+        if isinstance(data, dict)
+        and data.get(".type") == "wifi-iface"
+        and (
+            str(data.get("mode") or "ap").lower() != "ap" or _uci_bool(data.get("wds"))
+        )
+    }
+    sections: list[dict[str, str]] = []
+    for name, data in values.items():
+        if not isinstance(data, dict) or data.get(".type") != "wifi-device":
+            continue
+        band = str(data.get("band") or "")
+        if not band:
+            hwmode = str(data.get("hwmode") or "")
+            band = "5g" if "a" in hwmode else "2g" if hwmode else ""
+        sections.append(
+            {
+                "section": str(name),
+                "band": band,
+                "channel": str(data.get("channel") or ""),
+                "disabled": "1" if _uci_bool(data.get("disabled")) else "0",
+                "link": "1" if str(name) in linked else "0",
+            }
+        )
+    return sections
+
+
+async def async_set_radio_channel(api: OpenWrtAPI, section: str, channel: int) -> bool:
+    """Set the channel of one ``wifi-device`` section (1.68.0).
+
+    Only :mod:`wifi_tune_engine` calls this, for a step of the automatic
+    channel choice. Typed and narrow: the section name is checked, the
+    channel must be one of :data:`TUNE_CHANNELS`, nothing but ``channel`` is
+    written. ``uci set`` then ``uci commit``; the commit makes procd apply
+    the radio, ``network.reload`` after it is best effort. A refused commit
+    reverts the staged value. No SSH fallback. False: refused or no answer.
+    """
+    if (
+        not isinstance(section, str)
+        or not _TUNE_SECTION_RE.match(section)
+        or isinstance(channel, bool)
+        or channel not in TUNE_CHANNELS
+    ):
+        return False
+    api.wifi_actions["set_radio_channel"] = time.time()
+    try:
+        await api._call(
+            UBUS_UCI_OBJECT,
+            UBUS_UCI_SET,
+            {
+                "config": "wireless",
+                "section": section,
+                "values": {"channel": str(channel)},
+            },
+        )
+    except _TUNE_ERRORS as err:
+        _LOGGER.warning("Channel of %s not set: %s", section, type(err).__name__)
+        return False
+    try:
+        await api._call(UBUS_UCI_OBJECT, UBUS_UCI_COMMIT, {"config": "wireless"})
+    except _TUNE_ERRORS as err:
+        _LOGGER.warning("Channel of %s not saved: %s", section, type(err).__name__)
+        await api._revert_staged_wireless()
+        return False
+    try:
+        await api.reload_wifi(applied_by_commit=True)
+    except _TUNE_ERRORS:
+        _LOGGER.debug("network.reload after the channel change failed (non-fatal)")
+    api._invalidate_hostapd_cache()
+    return True
+
+
 # --- end WiFi RF Intelligence

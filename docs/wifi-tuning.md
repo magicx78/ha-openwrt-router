@@ -7,15 +7,16 @@ Die WLAN-Abstimmung betrachtet alle eingerichteten Router gemeinsam. Sie baut au
 2. Welche Änderungen wären sicher, welche muss eine Fachperson entscheiden, welche macht Software nie?
 3. In welcher Reihenfolge ändert man, damit es zwischendurch nie schlechter wird?
 
-**Stand dieser Version: nur Anzeige.** Die Integration stellt keinen Kanal um. Der automatische Lauf
-ist gebaut und mit simulierten Routern getestet, aber gesperrt (siehe „Automatik“).
+**Ab Werk nur Anzeige.** Die Integration stellt keinen Kanal um, solange ein Administrator die
+automatische Kanalwahl nicht einschaltet (siehe „Automatische Kanalwahl“). Eingeschaltet macht sie nur
+Schritte der Klasse „sicher automatisch“, höchstens einen je Nacht.
 
 ## Wo steht es?
 
 | Ansicht | Ort | Inhalt |
 |---|---|---|
-| Einfach | Karte „WLAN-Abstimmung“ | Ein Satz zum Zustand, sieben Angaben in Alltagssprache, kein Knopf |
-| Experte | Enterprise → „WLAN-Abstimmung“ | Jeder Schritt mit Klasse, Gründen, Reihenfolge und Rückweg; gemessene Überschneidungen; Hinweise zu Kanalbreite, Sendeleistung, Roaming; Nachbar-WLANs je Kanal; Suche starten |
+| Einfach | Karte „WLAN-Abstimmung“ | Ein Satz zum Zustand, sieben Angaben in Alltagssprache, ein Satz zur automatischen Kanalwahl, kein Knopf |
+| Experte | Enterprise → „WLAN-Abstimmung“ | Schalter und Verlauf der automatischen Kanalwahl; jeder Schritt mit Klasse, Gründen, Reihenfolge und Rückweg; gemessene Überschneidungen; Hinweise zu Kanalbreite, Sendeleistung, Roaming; Nachbar-WLANs je Kanal; Suche starten |
 
 Beide lesen dieselbe Antwort (`GET /api/openwrt_router/enterprise/wifi/tuning`), die Zahlen sind
 gleich. Lesen darf, wer WiFi Intelligence lesen darf. Die Zahl der Überschneidungen ist die des
@@ -123,21 +124,54 @@ oder überall aus ist kein Hinweis. Beim SSH-Weg fehlen die Angaben, solche Rout
 Der Hinweis nennt nie den WLAN-Namen.
 Die Schwellen sind Startwerte.
 
-## Automatik
+## Automatische Kanalwahl
 
-Der automatische Lauf (`wifi_tune_run.py`) macht je Lauf höchstens einen Schritt:
+Ab Werk aus. Ein Administrator schaltet sie in „Experte“ unter Enterprise → „WLAN-Abstimmung“ ein und
+aus. Der Schalter gilt für die ganze Anlage und wird in Home Assistant gespeichert.
 
-1. Sperre des gemeinsamen Schreibwegs abfragen (`heal_engine.write_path_released()`), vor jedem Schritt.
-2. Prüfen, dass das Funkmodul noch auf dem Kanal steht, den der Plan gesehen hat.
-3. Kanal setzen, warten, zurücklesen.
-4. Steht das Funkmodul nicht auf dem neuen Kanal, den alten zurückstellen. Gelingt auch das nicht,
-   endet der Lauf mit „Person nötig“.
+Eingeschaltet läuft sie jede Nacht um 03:30 Uhr (Ortszeit). Ein Administrator kann im Panel auch
+sofort einen Lauf starten. Ein Lauf (`wifi_tune_engine.py`, `wifi_tune_run.py`) macht höchstens einen
+Schritt:
 
-**Gesperrt ausgeliefert.** `WRITE_PATH_RELEASED` ist `False`. Außerdem gibt es in dieser Version
-keine Anbindung an echte Router: keinen Aufruf in `api.py`, der einen Kanal setzt, und keine Route,
-keinen Dienst und keine Option, die einen Lauf startet. Geprüft ist der Lauf nur gegen die
-simulierte Flotte der Tests (`tests/wifi_tune_sim.py`, sieben Router mit Mesh-Paar und Repeater).
-Vor der ersten Änderung an echten Routern wird der Nutzer gefragt.
+1. Alle Router der Anlage müssen ihre letzte Abfrage beantwortet haben. Fehlt einer, sähen seine
+   Kanäle frei aus; dann passiert nichts.
+2. Nur Schritte der Klasse „sicher automatisch“ (Tabelle oben). Gibt es keinen, passiert nichts.
+3. Der Router wird neu abgefragt. Das Funkmodul muss noch auf dem Kanal stehen, den der Plan gesehen hat.
+4. Der Abschnitt des Funkmoduls in der WLAN-Konfiguration muss eindeutig sein: genau ein
+   eingeschaltetes Funkmodul dieses Bands mit genau diesem fest eingestellten Kanal. Bei `auto`, bei
+   zwei Treffern oder keinem wird nichts geschrieben.
+5. Kanal setzen (`uci set`, `uci commit`, nur der Wert `channel`), 90 Sekunden warten, Router neu abfragen.
+6. Steht das Funkmodul nicht auf dem neuen Kanal, wird der alte in jedem Fall zurückgeschrieben, auch wenn
+   das Funkmodul noch auf dem alten sendet: Sonst stünde der neue Kanal in der Konfiguration und der Router
+   wechselte beim nächsten Neustart.
+7. Funkmodule mit einer Verbindung zwischen Routern (Client, Mesh, WDS) werden ein zweites Mal
+   ausgeschlossen, unabhängig vom Plan: aus der WLAN-Konfiguration des Routers selbst.
+
+Gesetzt werden nur die Kanäle 1, 6, 11, 36, 40, 44 und 48: überall erlaubt, nie ein Radarkanal.
+Beim Wechsel verlieren die Geräte an diesem Funkmodul für einige Sekunden das WLAN.
+
+| Ergebnis | Folge |
+|---|---|
+| Kanal umgestellt | Benachrichtigung in Home Assistant, Eintrag unter „Letzte Läufe“ |
+| nichts zu tun, nicht alle Router erreichbar, Kanal von anderer Stelle geändert | nichts geändert, nächste Nacht wieder |
+| Wechsel nicht geklappt (alter Kanal wieder eingestellt), vom Router abgelehnt, alter Kanal nicht wieder einstellbar | Benachrichtigung; die Automatik **pausiert**, bis ein Administrator sie wieder einschaltet |
+
+Geschrieben wird unter der Reparatursperre von Self-Healing (`heal_guard`): nie, während Self-Healing an
+diesem Router arbeitet, und jeder Schreibvorgang steht im Audit-Log (`wifi.channel`).
+
+**Riegel.** `wifi_tune_engine.WIFI_AUTO_RELEASED` ist eine Konstante im Code und seit 1.68.0 `True`,
+mit Zustimmung des Betreibers. Sie ist unabhängig von `WRITE_PATH_RELEASED` (Self-Healing). Steht sie
+auf `False`, lässt sich die Automatik nicht einschalten und kein Router wird angesprochen.
+
+**Rückweg.** Ausschalten im Panel; danach wird nichts mehr geändert. Einen umgestellten Kanal nennt die
+Benachrichtigung mit altem und neuem Wert; zurückstellen lässt er sich in LuCI unter Netzwerk → WLAN.
+
+**Was geprüft ist.** Der Lauf gegen die simulierte Flotte (`tests/wifi_tune_sim.py`), die zwei
+Router-Aufrufe gegen ihre Aufrufliste und der Schreiber gegen einen simulierten Router
+(`tests/test_wifi_auto_channel_v1680.py`). **An einem echten Router hat die Automatik noch keinen
+Kanal umgestellt.** An der Anlage des Betreibers gab es am 27.12.2026 keinen sicheren Schritt: 2,4 GHz
+steht am Minimum (sieben Stationen auf drei Kanälen), auf 5 GHz helfen nur Radarkanäle oder schmalere
+Kanäle, und beides entscheidet eine Fachperson.
 
 ## Code
 
@@ -145,9 +179,10 @@ Vor der ersten Änderung an echten Routern wird der Nutzer gefragt.
 |---|---|
 | `wifi_tune.py` | Schritte, Klassen, Reihenfolge (reine Logik) |
 | `wifi_balance.py` | Gemessene Überschneidungen, Hinweise zu Breite, Leistung, Roaming (reine Logik) |
-| `wifi_tune_run.py` | Automatischer Lauf gegen einen Schreiber (ohne Aufrufer) |
+| `wifi_tune_run.py` | Automatischer Lauf gegen einen Schreiber (reine Logik) |
+| `wifi_tune_engine.py` | Schalter, nächtlicher Lauf, Pause, Verlauf; Schreiber für echte Router, einziger Nutzer von `api.async_set_radio_channel` und `api.async_read_radio_sections` |
 | `wifi_neighbours.py` | Suchergebnis auf Kanal und Stärke kürzen, Speicher, Übersicht |
 | `wifi_scan.py` | Suche über die Flotte, einziger Nutzer von `api.async_rf_scan` |
 | `fleet.wifi_tuning_output` | Antwort für das Panel |
-| `rf_views.py` | Routen `tuning` (lesen) und `neighbours/scan` (POST, nur Administratoren) |
+| `rf_views.py` | Routen `tuning` (lesen), `neighbours/scan`, `tuning/automation` und `tuning/automation/run` (POST, nur Administratoren) |
 | `frontend/topology/src/wifitune/` | Karte, Tab, Texte, Beispieldaten (`npm run dev`, `?tune=auto\|admin\|tuned\|unknown\|scan`) |

@@ -3,13 +3,9 @@
 Runs the ``auto`` steps of :mod:`wifi_tune` one after the other against a
 :class:`RadioWriter`. Developer document: ``docs/wifi-tuning.md``.
 
-**Locked on delivery.** This release has no writer for real routers and no
-route, service or option that starts a run: the only writers are the
-simulated fleets of the tests. :func:`async_run` also asks the delivery latch
-of the shared write path before EVERY step (``released``, in production
-:func:`heal_engine.write_path_released`, a code constant that is False), so a
-closed latch means no call at all. Opening it for real routers needs the
-user's explicit approval first.
+The writer for real routers and everything that decides whether a run may
+start (latch, switch, pause) is :mod:`wifi_tune_engine`. :func:`async_run`
+asks ``released`` before EVERY step, so a closed latch means no call at all.
 
 Rules of a run (each one stops the run, nothing is retried):
 
@@ -124,7 +120,7 @@ async def async_run(
         if not await writer.set_channel(entry_id, phy, step.target.channel):
             # refused or lost: the old channel is written back in any case,
             # the router may have taken the change without answering
-            back = await _restore(writer, step, sleep, settle_s)
+            back = await _restore(writer, step, sleep, settle_s, saved=False)
             journal.append(_entry(step, back or RESULT_WRITE_REFUSED))
             return end(back or RESULT_WRITE_REFUSED)
         await sleep(settle_s)
@@ -132,7 +128,7 @@ async def async_run(
             applied += 1
             journal.append(_entry(step, STEP_APPLIED))
             continue
-        back = await _restore(writer, step, sleep, settle_s)
+        back = await _restore(writer, step, sleep, settle_s, saved=True)
         journal.append(_entry(step, back or RESULT_ROLLED_BACK))
         return end(back or RESULT_ROLLED_BACK)
     return end(RESULT_DONE)
@@ -143,13 +139,23 @@ async def _restore(
     step: Step,
     sleep: Callable[[float], Awaitable[Any]],
     settle_s: float,
+    *,
+    saved: bool,
 ) -> str | None:
-    """Put the old channel back; None when the radio is on it again."""
+    """Put the old channel back; None when the radio is on it again.
+
+    Always written, also when the radio still shows the old channel: the
+    router may have saved the new one without applying it, and would move
+    to it at its next restart. ``saved``: the router took the new channel,
+    so the write back must succeed too; a radio that merely still sends on
+    the old channel is not "restored" then. After a refused first write
+    (nothing may have been saved at all) the radio's channel decides.
+    """
     entry_id, phy = step.radio.key
-    if await writer.read_channel(entry_id, phy) == step.radio.channel:
-        return None
-    await writer.set_channel(entry_id, phy, step.radio.channel)
+    wrote = await writer.set_channel(entry_id, phy, step.radio.channel)
     await sleep(settle_s)
-    if await writer.read_channel(entry_id, phy) == step.radio.channel:
-        return None
-    return RESULT_ROLLBACK_FAILED
+    if await writer.read_channel(entry_id, phy) != step.radio.channel:
+        return RESULT_ROLLBACK_FAILED
+    if saved and not wrote:
+        return RESULT_ROLLBACK_FAILED
+    return None

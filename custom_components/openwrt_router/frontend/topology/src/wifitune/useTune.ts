@@ -29,7 +29,7 @@ export function useTune(api: TuneApi, initial: TuneData | null = null) {
     }
   }, [api]);
 
-  const running = data?.neighbours.scan.running === true;
+  const running = data?.neighbours.scan.running === true || data?.automation.state === 'running';
   useEffect(() => {
     alive.current = true;
     void load();
@@ -49,5 +49,19 @@ export function useTune(api: TuneApi, initial: TuneData | null = null) {
     }
   }, [api, load]);
 
-  return { data, error, status, busy, reload: load, scan };
+  const act = useCallback(async (call: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await call();
+      await load();
+    } catch (err) {
+      if (alive.current) setError(tuneError(err instanceof TopologyFetchError ? err.status : null));
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }, [load]);
+  const setAuto = useCallback((on: boolean) => act(() => api.setAuto(on)), [act, api]);
+  const runAuto = useCallback(() => act(() => api.runAuto()), [act, api]);
+
+  return { data, error, status, busy, reload: load, scan, setAuto, runAuto };
 }

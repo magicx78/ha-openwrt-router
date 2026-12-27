@@ -729,8 +729,8 @@ def _self_healing_summary(hass: HomeAssistant, entry_id: str) -> dict[str, Any]:
                 "release_mode": "observe_only",
                 # the same meaning as the panel's read routes (C2-G): the
                 # write path counts only while the delivery latch is open
-                "write_path": WRITE_PATH_AVAILABLE and write_path_released(),
-                "write_path_released": write_path_released(),
+                "write_path": WRITE_PATH_AVAILABLE and write_path_released(entry_id),
+                "write_path_released": write_path_released(entry_id),
                 "module_enabled_in_store": engine.module_enabled(),
                 "this_router_held": own is not None
                 and store.loop.hold_on(own, safe) is not None,

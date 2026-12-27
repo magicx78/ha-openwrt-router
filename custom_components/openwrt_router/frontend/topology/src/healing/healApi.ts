@@ -48,12 +48,14 @@ export interface Automation {
   generated_at: number;
   write_path_released: boolean;
   auto_released: boolean;
+  /** Only the routers with `released` can be repaired, the others are only watched. */
+  trial?: boolean;
   choice: Choice | 'mixed';
   counts: { routers: number; watch: number; ask: number; auto: number; faults: number; waiting_approval: number };
   viewer?: { admin: boolean; session: boolean };
   /** Administrators only. */
   limits?: { min_fault_age_s: number; per_router_24h: number; fleet_24h: number };
-  routers?: { router_id: string; name: string | null; choice: Choice; effective: Choice; held: boolean }[];
+  routers?: { router_id: string; name: string | null; choice: Choice; effective: Choice; held: boolean; released?: boolean }[];
   faults?: Fault[];
   repairs?: Repair[];
   dry_run?: DryRunRow[];

@@ -1,0 +1,486 @@
+"""Fleet Wi-Fi tuning: the automatic channel choice on real routers.
+
+Developer document: ``docs/wifi-tuning.md``, section "Automatische Kanalwahl".
+One :class:`AutoChannel` per Home Assistant instance.
+
+What it does: once a night (:data:`NIGHT_HOUR`) and when an administrator
+asks, it takes the steps of class ``auto`` from :mod:`wifi_tune` and hands
+them to :func:`wifi_tune_run.async_run`, which applies at most ONE, reads
+back and puts the old channel back when the radio is not on the new one.
+
+Three things must be true before a router is called:
+
+* the delivery latch :data:`WIFI_AUTO_RELEASED` (a code constant) is open;
+* an administrator switched the automatic channel choice on (off on
+  delivery, stored per Home Assistant instance);
+* it is not paused: a run that had to put a channel back, or could not,
+  pauses the automatic until an administrator switches it on again.
+
+And for every run: every router of the installation answered its last poll
+(a missing router would make its channels look free), and no other run is
+going. :class:`RouterWriter` is the only caller of
+``api.async_set_radio_channel``; it writes under the repair lock of
+:mod:`heal_guard`, so never while Self-Healing works on the router, and each
+write is in the audit log. It only ever sets a channel of
+``api.TUNE_CHANNELS`` on a radio whose config section it found without doubt.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Any, Final
+
+from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_time_change
+from homeassistant.helpers.storage import Store
+
+from .const import DOMAIN
+from .wifi_tune import CLASS_AUTO
+from .wifi_tune_run import (
+    DEFAULT_SETTLE_S,
+    RESULT_LOCKED,
+    RESULT_NOTHING,
+    RESULT_ROLLBACK_FAILED,
+    RESULT_ROLLED_BACK,
+    RESULT_WRITE_REFUSED,
+    async_run,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+# The delivery latch: a code constant, no option or user can flip it. Open
+# since 1.68.0 with the owner's approval; what really switches the automatic
+# on is the administrator's switch (off on delivery).
+WIFI_AUTO_RELEASED: Final = True
+
+DATA_KEY: Final = f"{DOMAIN}_wifi_auto_channel"
+STORE_KEY: Final = f"{DOMAIN}.wifi_auto_channel"
+STORE_VERSION: Final = 1
+NOTIFICATION_ID: Final = f"{DOMAIN}_wifi_auto_channel"
+
+# Local time of the nightly run: few people use the Wi-Fi then.
+NIGHT_HOUR: Final = 3
+NIGHT_MINUTE: Final = 30
+KEEP_RUNS: Final = 20
+
+STATE_LOCKED: Final = "locked"
+STATE_OFF: Final = "off"
+STATE_ON: Final = "on"
+STATE_PAUSED: Final = "paused"
+STATE_RUNNING: Final = "running"
+
+TRIGGER_NIGHT: Final = "night"
+TRIGGER_ADMIN: Final = "admin"
+
+RESULT_OFF: Final = "switched_off"
+RESULT_PAUSED: Final = "paused"
+RESULT_BUSY: Final = "already_running"
+RESULT_INCOMPLETE: Final = "fleet_incomplete"
+
+# A run with one of these results pauses the automatic: a person looks first.
+_PAUSING: Final = frozenset(
+    {RESULT_ROLLED_BACK, RESULT_ROLLBACK_FAILED, RESULT_WRITE_REFUSED}
+)
+
+
+def wifi_auto_released() -> bool:
+    """The delivery latch, read at call time."""
+    return WIFI_AUTO_RELEASED is True
+
+
+class RouterWriter:
+    """The channels of real routers (:class:`wifi_tune_run.RadioWriter`).
+
+    Reads are a fresh poll of the router (what the radio really sends on).
+    A write finds the radio's config section by band and configured channel;
+    more or less than one match means no write, and so does a radio that
+    carries a client, mesh or WDS interface (checked again here, from the
+    router's own config, whatever the plan said). The section is remembered,
+    so putting the old channel back reaches the same radio.
+    """
+
+    def __init__(self, hass: HomeAssistant, context: Context | None = None) -> None:
+        self.hass = hass
+        self._context = context
+        self._sections: dict[tuple[str, str], str] = {}
+        self._seen: dict[tuple[str, str], int] = {}
+
+    def _entry(self, entry_id: str) -> Any:
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        return entry if entry is not None and entry.domain == DOMAIN else None
+
+    async def read_channel(self, entry_id: str, phy: str) -> int | None:
+        """Poll the router and return the radio's channel; None: no answer."""
+        from .fleet import radios_of
+
+        entry = self._entry(entry_id)
+        runtime = getattr(entry, "runtime_data", None)
+        coordinator = getattr(runtime, "coordinator", None)
+        if coordinator is None:
+            return None
+        await coordinator.async_refresh()
+        found = [
+            r for r in radios_of(entry_id, entry.title, coordinator) if r.phy == phy
+        ]
+        if len(found) != 1 or found[0].backhaul:
+            # unknown, not unique, or the radio is a link to another router
+            return None
+        self._seen[(entry_id, phy)] = found[0].channel
+        return found[0].channel
+
+    async def _section(self, api: Any, key: tuple[str, str], channel: int) -> str:
+        """The radio's ``wifi-device`` section, "" when it is not certain."""
+        from .api import async_read_radio_sections
+
+        if key in self._sections:
+            return self._sections[key]
+        current = self._seen.get(key)
+        sections = await async_read_radio_sections(api)
+        if current is None or sections is None:
+            return ""
+        band = "2g" if channel <= 14 else "5g"
+        if (current <= 14) != (channel <= 14):
+            return ""
+        matches = [
+            s
+            for s in sections
+            if s["band"] == band
+            and s["disabled"] == "0"
+            and s["channel"] == str(current)
+        ]
+        if len(matches) == 1 and matches[0]["link"] != "0":
+            # second check, from the router's own config: this radio carries
+            # a client, mesh or WDS interface and is never changed
+            _LOGGER.warning(
+                "Automatic channel choice: the radio carries a link between "
+                "routers, nothing written"
+            )
+            return ""
+        if len(matches) != 1:
+            _LOGGER.warning(
+                "Automatic channel choice: %d config sections fit the radio, "
+                "nothing written",
+                len(matches),
+            )
+            return ""
+        self._sections[key] = matches[0]["section"]
+        return matches[0]["section"]
+
+    async def set_channel(self, entry_id: str, phy: str, channel: int) -> bool:
+        """Write the channel under the repair lock; False: nothing certain."""
+        from .api import async_set_radio_channel
+        from .heal_guard import TARGET_WIFI, ManualAction, async_manual_action
+
+        entry = self._entry(entry_id)
+        api = getattr(getattr(entry, "runtime_data", None), "api", None)
+        if api is None:
+            return False
+        try:
+            async with async_manual_action(
+                self.hass,
+                entry_id,
+                ManualAction.WIFI_CHANNEL,
+                TARGET_WIFI,
+                self._context,
+            ) as outcome:
+                section = await self._section(api, (entry_id, phy), channel)
+                done = bool(section) and await async_set_radio_channel(
+                    api, section, channel
+                )
+                outcome.report(done)
+        except HomeAssistantError:
+            # Self-Healing works on this router right now
+            return False
+        return done
+
+
+class AutoChannel:
+    """Switch, nightly run, history and pause of the automatic channel choice."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        *,
+        store: Any = None,
+        writer: Callable[[Context | None], Any] | None = None,
+        released: Callable[[], bool] = wifi_auto_released,
+        settle_s: float = DEFAULT_SETTLE_S,
+        sleep: Callable[[float], Awaitable[Any]] | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.hass = hass
+        self._store = store or Store(hass, STORE_VERSION, STORE_KEY)
+        self._writer = writer or (lambda context: RouterWriter(hass, context))
+        self._released = released
+        self._settle_s = settle_s
+        self._sleep = sleep
+        self._clock = clock
+        self.enabled = False
+        self.paused: str | None = None
+        self.runs: list[dict[str, Any]] = []
+        self.running = False
+        self.loaded = False
+
+    async def async_start(self) -> None:
+        """Read the store and wait for the night."""
+        raw = await self._store.async_load()
+        if isinstance(raw, Mapping):
+            self.enabled = raw.get("enabled") is True
+            paused = raw.get("paused")
+            self.paused = paused if isinstance(paused, str) and paused else None
+            runs = raw.get("runs")
+            self.runs = [r for r in (runs if isinstance(runs, list) else []) if _ok(r)][
+                :KEEP_RUNS
+            ]
+        self.loaded = True
+        async_track_time_change(
+            self.hass,
+            self._on_night,
+            hour=NIGHT_HOUR,
+            minute=NIGHT_MINUTE,
+            second=0,
+        )
+
+    async def _on_night(self, _now: Any = None) -> None:
+        if self.enabled and self.paused is None and self._released():
+            await self.async_run(TRIGGER_NIGHT)
+
+    def _save(self) -> None:
+        self._store.async_delay_save(
+            lambda: {
+                "enabled": self.enabled,
+                "paused": self.paused,
+                "runs": list(self.runs),
+            },
+            1.0,
+        )
+
+    @callback
+    def status(self) -> dict[str, Any]:
+        """The state for the panel: codes, times and router titles only."""
+        released = self._released()
+        if not released:
+            state = STATE_LOCKED
+        elif self.running:
+            state = STATE_RUNNING
+        elif not self.enabled:
+            state = STATE_OFF
+        elif self.paused:
+            state = STATE_PAUSED
+        else:
+            state = STATE_ON
+        return {
+            "released": released,
+            "writer": True,
+            "state": state,
+            "enabled": self.enabled,
+            "paused": self.paused,
+            "night": f"{NIGHT_HOUR:02d}:{NIGHT_MINUTE:02d}",
+            "runs": list(self.runs),
+        }
+
+    @callback
+    def set_enabled(self, on: bool) -> dict[str, Any]:
+        """The administrator's switch; switching on also ends a pause."""
+        self.enabled = on is True
+        if self.enabled:
+            self.paused = None
+        self._save()
+        _LOGGER.info("Automatic channel choice switched %s", "on" if on else "off")
+        return self.status()
+
+    async def async_run(
+        self, trigger: str, context: Context | None = None
+    ) -> dict[str, Any]:
+        """One run under all rules of the module; returns its record."""
+        from .fleet import fleet_complete, wifi_tuning_steps
+
+        if not self._released():
+            return self._record(trigger, RESULT_LOCKED, keep=False)
+        if not self.enabled:
+            return self._record(trigger, RESULT_OFF, keep=False)
+        if self.paused:
+            return self._record(trigger, RESULT_PAUSED, keep=False)
+        if self.running:
+            return self._record(trigger, RESULT_BUSY, keep=False)
+        self.running = True
+        try:
+            if not fleet_complete(self.hass):
+                return self._record(trigger, RESULT_INCOMPLETE)
+            steps = [s for s in wifi_tuning_steps(self.hass) if s.cls == CLASS_AUTO]
+            kwargs: dict[str, Any] = {}
+            if self._sleep is not None:
+                kwargs["sleep"] = self._sleep
+            outcome = await async_run(
+                steps,
+                self._writer(context),
+                released=self._released,
+                settle_s=self._settle_s,
+                **kwargs,
+            )
+        finally:
+            self.running = False
+        if outcome.result in _PAUSING:
+            self.paused = outcome.result
+        record = self._record(
+            trigger, outcome.result, outcome.applied, list(outcome.journal)
+        )
+        if outcome.journal:
+            self._notify(record)
+        return record
+
+    def _record(
+        self,
+        trigger: str,
+        result: str,
+        applied: int = 0,
+        journal: list[dict[str, Any]] | None = None,
+        *,
+        keep: bool = True,
+    ) -> dict[str, Any]:
+        record = {
+            "at": int(self._clock()),
+            "trigger": trigger,
+            "result": result,
+            "applied": applied,
+            "journal": journal or [],
+        }
+        # a night with nothing to do is the normal case: keep only the last
+        if keep:
+            if (
+                result == RESULT_NOTHING
+                and self.runs
+                and self.runs[0]["result"] == RESULT_NOTHING
+            ):
+                self.runs[0] = record
+            else:
+                self.runs.insert(0, record)
+            del self.runs[KEEP_RUNS:]
+            self._save()
+        return record
+
+    def _notify(self, record: Mapping[str, Any]) -> None:
+        """Tell the people in Home Assistant about a change or a failed one."""
+        try:
+            from homeassistant.components.persistent_notification import async_create
+
+            title, text = notification_text(record, self.hass.config.language)
+            async_create(self.hass, text, title, NOTIFICATION_ID)
+        except Exception as err:  # noqa: BLE001 - a notice never breaks a run
+            _LOGGER.debug("No notification for the channel change: %s", err)
+
+
+def _ok(record: Any) -> bool:
+    return (
+        isinstance(record, dict)
+        and isinstance(record.get("at"), int)
+        and isinstance(record.get("result"), str)
+        and isinstance(record.get("journal"), list)
+    )
+
+
+_TEXT: Final = {
+    "de": {
+        "title": "WLAN-Abstimmung",
+        "applied": "{router}: Kanal {old} auf Kanal {new} umgestellt ({radio}).",
+        "rolled_back": (
+            "{router}: Der Wechsel auf Kanal {new} hat nicht geklappt. "
+            "Der alte Kanal {old} ist wieder eingestellt."
+        ),
+        "rollback_failed": (
+            "{router}: Der Wechsel auf Kanal {new} hat nicht geklappt, und der "
+            "alte Kanal {old} ließ sich nicht wieder einstellen. Bitte nachsehen."
+        ),
+        "write_refused": "{router}: Der Router hat den Kanalwechsel abgelehnt.",
+        "state_changed": (
+            "{router}: Der Kanal wurde inzwischen von anderer Stelle geändert. "
+            "Nichts umgestellt."
+        ),
+        "paused": "Die automatische Kanalwahl pausiert, bis ein Administrator "
+        "sie wieder einschaltet.",
+    },
+    "en": {
+        "title": "Wi-Fi tuning",
+        "applied": "{router}: channel {old} changed to channel {new} ({radio}).",
+        "rolled_back": (
+            "{router}: the change to channel {new} did not work. "
+            "The old channel {old} is set again."
+        ),
+        "rollback_failed": (
+            "{router}: the change to channel {new} did not work, and the old "
+            "channel {old} could not be set again. Please have a look."
+        ),
+        "write_refused": "{router}: the router refused the channel change.",
+        "state_changed": (
+            "{router}: the channel was changed from elsewhere meanwhile. "
+            "Nothing changed."
+        ),
+        "paused": "The automatic channel choice is paused until an "
+        "administrator switches it on again.",
+    },
+}
+
+
+def notification_text(record: Mapping[str, Any], language: str) -> tuple[str, str]:
+    """Title and text of the notification for one run."""
+    text = _TEXT["de" if str(language).lower().startswith("de") else "en"]
+    lines = [
+        text[e["outcome"]].format(
+            router=e.get("router"),
+            radio=e.get("radio"),
+            old=e.get("from"),
+            new=e.get("to"),
+        )
+        for e in record.get("journal", [])
+        if isinstance(e, Mapping) and e.get("outcome") in text
+    ]
+    if record.get("result") in _PAUSING:
+        lines.append(text["paused"])
+    return text["title"], "\n\n".join(lines)
+
+
+@callback
+def async_get_auto_channel(hass: HomeAssistant) -> AutoChannel | None:
+    """The controller once its store is read, else None."""
+    engine = hass.data.get(DATA_KEY)
+    return engine if isinstance(engine, AutoChannel) and engine.loaded else None
+
+
+@callback
+def automation_status(hass: HomeAssistant) -> dict[str, Any]:
+    """The ``automation`` part of the tuning answer."""
+    engine = async_get_auto_channel(hass)
+    if engine is not None:
+        return engine.status()
+    return {
+        "released": wifi_auto_released(),
+        "writer": True,
+        "state": STATE_LOCKED if not wifi_auto_released() else STATE_OFF,
+        "enabled": False,
+        "paused": None,
+        "night": f"{NIGHT_HOUR:02d}:{NIGHT_MINUTE:02d}",
+        "runs": [],
+    }
+
+
+async def async_setup_auto_channel(hass: HomeAssistant) -> None:
+    """Create the controller once per Home Assistant instance."""
+    if DATA_KEY in hass.data:
+        return
+    engine = hass.data[DATA_KEY] = AutoChannel(hass)
+    await engine.async_start()
+
+
+__all__ = [
+    "WIFI_AUTO_RELEASED",
+    "AutoChannel",
+    "RouterWriter",
+    "async_get_auto_channel",
+    "async_setup_auto_channel",
+    "automation_status",
+    "notification_text",
+    "wifi_auto_released",
+]

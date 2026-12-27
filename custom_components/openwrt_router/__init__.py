@@ -167,6 +167,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_weekly_report(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The weekly report is off (%s)", type(err).__name__)
+    # Automatic channel choice: off until an administrator switches it on.
+    try:
+        from .wifi_tune_engine import async_setup_auto_channel
+
+        await async_setup_auto_channel(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No automatic channel choice (%s)", type(err).__name__)
     # Internet usage in plain terms: two routes, they read memory only.
     try:
         from .usage_views import async_register_usage_views

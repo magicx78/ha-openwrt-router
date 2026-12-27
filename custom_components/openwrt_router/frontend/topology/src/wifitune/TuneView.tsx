@@ -12,7 +12,7 @@ import { Notice } from '../enterprise/config/configUi';
 import { Fact, SectionBox, ToneBadge } from '../enterprise/wifi/wifiUi';
 import type { Advice, NeighbourChannel, StepClass, TuneApi, TuneData, TuneStep } from './tuneModel';
 import {
-  AREA_EMPTY, AREA_TITLE, CLASS_HINT, CLASS_LABEL, HEARD_LABEL, adviceText, measuredLine, LOCKED_TEXT, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, scanOutcome,
+  AREA_EMPTY, AREA_TITLE, CLASS_HINT, CLASS_LABEL, HEARD_LABEL, adviceText, autoResult, autoState, autoText, AUTO_ON_WARNING, measuredLine, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, scanOutcome,
   stepText, tuneHeadline,
 } from './tuneModel';
 import { useTune } from './useTune';
@@ -190,8 +190,64 @@ function Neighbours({ data, busy, onScan }: { data: TuneData; busy: boolean; onS
   );
 }
 
+const AUTO_TONE = { locked: 'muted', off: 'muted', on: 'ok', paused: 'warn', running: 'info' } as const;
+
+function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: boolean; onSwitch: (on: boolean) => void; onRun: () => void }) {
+  const [ask, setAsk] = useState(false);
+  const a = data.automation;
+  const tone = AUTO_TONE[a.state as keyof typeof AUTO_TONE] ?? 'muted';
+  const runs = a.runs ?? [];
+  const canSwitch = a.can_switch === true && a.released;
+  return (
+    <SectionBox title="Automatische Kanalwahl" hint="Ein Lauf macht höchstens einen Schritt der Gruppe „Sicher automatisch“, prüft danach, ob das Funkmodul auf dem neuen Kanal wieder da ist, und stellt sonst den alten Kanal zurück.">
+      <div className="wifi-card__head">
+        <ToneBadge tone={tone}>{autoState(a.state)}</ToneBadge>
+      </div>
+      <Notice tone={a.state === 'paused' ? 'warn' : 'info'}>{autoText(data)}</Notice>
+      <Fact name="Nächtlicher Lauf">{a.state === 'on' ? `täglich um ${a.night ?? '03:30'} Uhr` : 'findet nicht statt'}</Fact>
+      <Fact name="Sichere Schritte im Moment">{data.counts.auto}</Fact>
+      {runs.length > 0 && (
+        <details className="tune-details">
+          <summary>Letzte Läufe</summary>
+          <ul className="wifi-rows">
+            {runs.map(r => (
+              <li key={`${r.at} ${r.result}`} className="wifi-row">
+                <span className="wifi-row__title">{new Date(r.at * 1000).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                <span className="wifi-val">
+                  {autoResult(r.result)}
+                  {r.journal.map(j => ` · ${j.router} ${j.radio}: Kanal ${j.from} → ${j.to}`).join('')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {canSwitch && a.enabled !== true && !ask && (
+        <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => setAsk(true)}>Automatische Kanalwahl einschalten …</button>
+      )}
+      {canSwitch && a.enabled !== true && ask && (
+        <div className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label="Einschalten bestätigen">
+          <span>{AUTO_ON_WARNING}</span>
+          <span className="tune-actions">
+            <button type="button" className="diag-btn cfg-btn" onClick={() => { setAsk(false); onSwitch(true); }}>Einschalten</button>
+            <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(false)}>Abbrechen</button>
+          </span>
+        </div>
+      )}
+      {canSwitch && a.enabled === true && (
+        <span className="tune-actions">
+          {a.state === 'paused' && <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => onSwitch(true)}>Wieder einschalten</button>}
+          {a.state === 'on' && data.counts.auto > 0 && <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={onRun}>Jetzt einen Schritt ausführen</button>}
+          <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => onSwitch(false)}>Ausschalten</button>
+        </span>
+      )}
+      {a.can_switch !== true && <div className="cfg-hint">Ein- und ausschalten kann nur ein Administrator.</div>}
+    </SectionBox>
+  );
+}
+
 export function TuneView({ api, initial = null }: { api: TuneApi; initial?: TuneData | null }) {
-  const { data, error, busy, reload, scan } = useTune(api, initial);
+  const { data, error, busy, reload, scan, setAuto, runAuto } = useTune(api, initial);
   const head = data && tuneHeadline(data);
   return (
     <div className="cfg wifi tune-view">
@@ -229,11 +285,7 @@ export function TuneView({ api, initial = null }: { api: TuneApi; initial?: Tune
               </div>
             </div>
           </SectionBox>
-          <SectionBox title="Automatik" hint="Der automatische Lauf macht höchstens einen Schritt, prüft danach, ob das Funkmodul auf dem neuen Kanal wieder da ist, und stellt sonst den alten Kanal zurück.">
-            <Notice tone="info"><strong>Gesperrt.</strong> {LOCKED_TEXT} Der Lauf ist bisher nur mit simulierten Routern geprüft.</Notice>
-            <Fact name="Schreibweg freigegeben">{data.automation.released ? 'ja' : 'nein'}</Fact>
-            <Fact name="Anbindung an echte Router">{data.automation.writer ? 'vorhanden' : 'in dieser Version nicht enthalten'}</Fact>
-          </SectionBox>
+          <Automatic data={data} busy={busy} onSwitch={on => void setAuto(on)} onRun={() => void runAuto()} />
           <Steps data={data} cls="auto" />
           <Steps data={data} cls="admin" />
           <Steps data={data} cls="never" />
