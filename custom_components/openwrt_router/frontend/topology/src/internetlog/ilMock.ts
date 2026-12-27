@@ -24,7 +24,15 @@ export function mockInternetLog(days: number): Promise<InternetReport> {
   const sum = (state: string) => others.filter(o => o.state === state).reduce((s, o) => s + o.end - o.start, 0);
   const offline_s = outages.reduce((s, o) => s + o.offline_s, 0);
   const online_s = now - from - offline_s - sum('router') - sum('unmeasured');
+  const list = Array.from({ length: Math.min(days, 45) }, (_, i) => ({
+    day: new Date((now - i * 86_400) * 1000).toISOString().slice(0, 10),
+    avg_ms: 14 + (i % 5), min_ms: 9, max_ms: 40 + 7 * (i % 9), tests: 1440, missed: i % 6 === 0 ? 9 : 0,
+  })).reverse();
+  const response = {
+    avg_ms: 16, tests: 1440 * list.length, missed: list.reduce((s, d) => s + d.missed, 0), days: list,
+  };
   return Promise.resolve({
+    response,
     recording_since: since, from, until: now, now: 'online', online_s, offline_s,
     router_s: sum('router'), unmeasured_s: sum('unmeasured'),
     availability_pct: Math.floor((online_s / (online_s + offline_s)) * 10_000) / 100,

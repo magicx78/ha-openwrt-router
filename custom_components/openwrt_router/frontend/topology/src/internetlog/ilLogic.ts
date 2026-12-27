@@ -7,7 +7,7 @@
  * times and causes only, no address, name or router.
  */
 
-import type { InternetReport, OtherSpan, Outage } from './ilTypes';
+import type { ResponseDay, ResponseReport, InternetReport, OtherSpan, Outage } from './ilTypes';
 import { countLabel, num } from '../utils/format';
 
 export const PERIODS: ReadonlyArray<readonly [number, string]> = [
@@ -201,4 +201,30 @@ ${others.length ? `<h2>Nicht gezählte Zeiten</h2>\n${table(others)}` : ''}
 export function fileName(r: InternetReport, tz: string, ext: string): string {
   const day = (t: number) => new Date(t * 1000).toLocaleDateString('sv-SE', { timeZone: tz });
   return `internet-protokoll_${day(r.from)}_${day(r.until)}.${ext}`;
+}
+
+const msText = (ms: number | null): string => (ms === null ? '—' : `${ms} ms`);
+
+/** Share of the tests without an answer; never "0 %" with one missed. */
+export function missedText(r: Pick<ResponseReport, 'tests' | 'missed'>): string {
+  if (!r.tests) return '—';
+  const pct = (100 * r.missed) / r.tests;
+  if (r.missed > 0 && pct < 0.1) return 'unter 0,1 %';
+  return `${pct.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+}
+
+export function responseSummary(r: ResponseReport | undefined): string | null {
+  if (!r || r.avg_ms === null) return null;
+  const word = r.avg_ms <= 50 ? 'schnell' : r.avg_ms <= 120 ? 'normal' : 'langsam';
+  return `Antwortzeit im Schnitt ${r.avg_ms} ms (${word}). Ohne Antwort: ${missedText(r)} der Prüfungen.`;
+}
+
+export function responseRow(d: ResponseDay): { day: string; avg: string; range: string; missed: string } {
+  const [y, m, t] = d.day.split('-');
+  return {
+    day: `${t}.${m}.${y}`,
+    avg: msText(d.avg_ms),
+    range: d.min_ms === null || d.max_ms === null ? '—' : `${d.min_ms} bis ${d.max_ms} ms`,
+    missed: missedText(d),
+  };
 }

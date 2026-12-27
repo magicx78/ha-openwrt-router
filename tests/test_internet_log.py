@@ -406,3 +406,38 @@ def test_deleted_routers_are_forgotten():
     log.sample(T0 + 1000, False, VALID)
     log.sample(T0 + 1060, False, VALID)
     assert log.report(T0, T0 + 1060, T0 + 1060)["now"] == "router"
+
+
+def test_response_time_per_day_and_misses():
+    log = InternetLog()
+    assert log.response("2026-01-01", "2026-12-31")["avg_ms"] is None
+    for ms in (10.0, 30.0, None):
+        log.note_response("2026-01-02", ms)
+    log.note_response("2026-01-03", None)
+    out = log.response("2026-01-01", "2026-01-31")
+    assert (out["avg_ms"], out["tests"], out["missed"]) == (20, 4, 2)
+    assert out["days"][0] == {
+        "day": "2026-01-02",
+        "avg_ms": 20,
+        "min_ms": 10,
+        "max_ms": 30,
+        "tests": 3,
+        "missed": 1,
+    }
+    assert out["days"][1]["avg_ms"] is None  # no answer is not 0 ms
+    assert log.response("2026-01-03", "2026-01-03")["tests"] == 1
+
+
+def test_response_days_survive_the_store_and_are_bounded():
+    log = InternetLog()
+    log.sample(1000.0, True, 90)
+    for i in range(405):
+        log.note_response(f"2026-{i:04d}", 10.0)
+    assert len(log.days) == 400 and "2026-0004" not in log.days
+    raw = log.dump()
+    raw["days"]["bad"] = [1, "x", 2, 3, 4]
+    raw["days"]["short"] = [1]
+    again = InternetLog.load(raw)
+    assert again.days == log.days
+    raw["days"] = "nonsense"
+    assert InternetLog.load(raw).days == {}

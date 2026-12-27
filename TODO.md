@@ -122,7 +122,8 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [ ] **Nach dem nächsten HA-Neustart prüfen:** er erscheint als „nicht gemessen“; Datei-Download, auch in
   der Companion-App.
 - [ ] **Beim nächsten echten Ausfall oder Router-Neustart** Grund und Dauer gegenprüfen.
-- [ ] **Antwortzeit und Verlust über 30 Tage** ergänzen, auf Wunsch mit Speedtest.net-Werten.
+- [x] **Antwortzeit und Prüfungen ohne Antwort** im Internet-Protokoll, bis 400 Tage.
+- [ ] **Idee: Speedtest.net-Werte** im Internet-Protokoll mit anzeigen.
 
 ### Offen aus der Fehlersuche 2026-12-27
 

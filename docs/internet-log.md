@@ -34,19 +34,27 @@ Protokoll merkt sich das Ergebnis. Eine Antwort genügt als Beweis, egal bei wel
 - **Hauptrouter** ist ein Router, dessen eigener WAN-Anschluss verbunden war. Ist keiner bekannt
   (etwa eine Fritz!Box ohne Integration davor), entscheidet nur die Prüfung ins Internet.
 
+## Antwortzeit
+
+Aus derselben Prüfung stammen Antwortzeit (Verbindungsaufbau in Millisekunden) und der Anteil der Prüfungen
+ohne Antwort, obwohl der Router selbst geantwortet hat. „Einfach“ zeigt den Schnitt des Zeitraums mit einem
+Wort dazu: bis 50 ms schnell, bis 120 ms normal, darüber langsam. „Experte“ zeigt zusätzlich eine Tabelle je
+Tag. Die Werte beginnen mit der Version, die sie einführt. In den Dateien für den Anbieter stehen sie nicht.
+
 ## Grenzen
 
 - Genauigkeit wie der Abstand der Abfragen: meist etwa eine Minute, bei Last oder SSH-Fallback bis
   fünf. Sehr kurze Ausfälle können fehlen.
 - Gemessen wird der Weg von Home Assistant aus. Ist nur 8.8.8.8 gestört, sieht das wie ein Ausfall
   aus, bis der Hauptrouter trotzdem fließende Daten meldet (ab 100 kbit/s Download).
-- Geschwindigkeit, Antwortzeit und Paketverlust stehen nicht im Protokoll.
+- Geschwindigkeit steht nicht im Protokoll.
+- „Ohne Antwort“ zählt Prüfungen, keine Pakete. Ein einzelner Fehlversuch kann auch am Server liegen.
 - Bei einem Absturz von Home Assistant gehen bis zu etwa zehn Minuten verloren; sie gelten dann als
   nicht gemessen.
 
 ## Speicher und Datenschutz
 
-`.storage/openwrt_router.internet_log`: nur Zeiten, Gründe und die Kennung des Hauptrouters. 400 Tage,
+`.storage/openwrt_router.internet_log`: nur Zeiten, Gründe, die Kennung des Hauptrouters und je Tag fünf Zahlen zur Antwortzeit. 400 Tage,
 höchstens 4000 Einträge. Fällt vorn etwas weg, rückt der Beginn der Aufzeichnung nach.
 
 Die Dateien entstehen im Browser und werden nirgends hochgeladen. Sie enthalten Zeiten, Gründe,

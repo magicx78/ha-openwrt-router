@@ -110,6 +110,8 @@ async def test_polls_store_and_reload(clock: Any) -> None:
     coord.observer(poll(12.0))
     report = mod.async_get_internet_log(hass).report(0, clock.t)
     assert (report["offline_s"], report["unmeasured_s"]) == (120, 500)
+    assert (report["response"]["tests"], report["response"]["missed"]) == (6, 2)
+    assert report["response"]["avg_ms"] == 12
 
 
 async def test_silent_access_point_books_nothing(clock: Any) -> None:

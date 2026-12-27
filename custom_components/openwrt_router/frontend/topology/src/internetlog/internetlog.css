@@ -36,3 +36,7 @@
 .ilog__btn:hover { border-color: var(--acid); }
 .ilog--expert .ilog__summary, .ilog--expert .ilog__when, .ilog--expert .ilog__length { font-size: 14px; }
 .ilog--expert .ilog__note, .ilog--expert .ilog__cause, .ilog--expert .ilog__btn { font-size: 13px; }
+
+.ilog__scroll { overflow-x: auto; }
+.ilog__table { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.ilog__table th, .ilog__table td { padding: 4px 16px 4px 0; text-align: left; white-space: nowrap; }

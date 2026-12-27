@@ -14,6 +14,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Warnung bei hoher CPU- oder RAM-Last auch für Access Points,** bisher nur für das Gateway.
 - **Meldung bei ungewöhnlich viel Internet-Nutzung:** Ereignis `openwrt_router_unusual_usage_event` und
   fertige Automation „Internet mehr genutzt als sonst“. Ohne Automation kommt keine Meldung.
+- **Internet-Protokoll mit Antwortzeit** und Anteil der Prüfungen ohne Antwort, in „Experte“ auch je Tag. Ohne
+  zusätzliche Abfrage.
 - **Clients nach VLAN filtern** (Ansicht „Clients“, ab zwei VLANs).
 - **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
   Assistant löst den Namen alle 10 Minuten auf.

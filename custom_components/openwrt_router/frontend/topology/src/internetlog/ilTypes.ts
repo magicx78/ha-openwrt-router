@@ -17,7 +17,22 @@ export interface Outage {
 
 export interface OtherSpan { start: number; end: number; state: 'router' | 'unmeasured'; code: string }
 
+export interface ResponseDay {
+  /** Local day of Home Assistant, YYYY-MM-DD. */
+  day: string;
+  avg_ms: number | null;
+  min_ms: number | null;
+  max_ms: number | null;
+  tests: number;
+  missed: number;
+}
+
+/** Response time of the tests; a missed one had no answer although the router answered. */
+export interface ResponseReport { avg_ms: number | null; tests: number; missed: number; days: ResponseDay[] }
+
 export interface InternetReport {
+  /** Absent with an older backend. */
+  response?: ResponseReport;
   recording_since: number | null;
   from: number;
   until: number;
