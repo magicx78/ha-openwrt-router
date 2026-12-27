@@ -20,6 +20,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Wechsel hat (802.11r, k, v oder Mobility Domain). Kein zusätzlicher Router-Aufruf.
 - **WLAN-Abstimmung:** Ein Router im Wartungsmodus gilt als „zurückgestellt“ und bekommt keine sicheren Schritte.
 - **WLAN-Suche:** Eigene WLANs zählen auch dann nicht als fremd, wenn ein Router seine Adressen nicht meldet.
+- **Netzwerkdiagnose, „Einzelheiten“:** Jeder Messpunkt zeigt auf Wunsch, was gemessen wurde, was nicht, und ob in
+  derselben Zeit Einstellungen geändert wurden oder ein Sicherheitsvorfall auftrat.
+- **Netzwerkdiagnose, Ziele:** Messziele, eigene Netze, lokale Domains, DNS-Name und HTTP-Pfad lassen sich jetzt im
+  Panel einstellen (nur Administratoren). Die Adresse eines gespeicherten Ziels wird nicht wieder angezeigt.
+- **Netzwerkdiagnose, „Verlauf“:** Neuer Hinweis, wenn Latenz, Jitter oder Verlust höher sind als für diese Verbindung
+  üblich, auch für die Tests vom Router aus.
 - **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-paket7-1`, `_CARDS_VERSION` `20261227-cards14`.
 - **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen

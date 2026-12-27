@@ -10,6 +10,8 @@
  * Times are epoch SECONDS, as the backend sends them.
  */
 
+import type { DetailView } from './diagDetail';
+
 /** Minimal hass the client needs (structurally the panel's HassLike). */
 export interface DiagHass {
   callApi<T>(method: 'GET' | 'POST', path: string, parameters?: Record<string, unknown>): Promise<T>;
@@ -140,6 +142,8 @@ export interface HistorySeries {
   family: string | null;
   /** window name -> summary; a missing window or null summary = no data. */
   windows: Record<string, WindowSummary | null>;
+  /** metric -> learning / normal / degraded (compared with what is usual). */
+  baselines: Record<string, string>;
 }
 
 export interface HistoryView {
@@ -179,8 +183,9 @@ export interface Settings {
   routerTestIntervalS: number | null;
   dnsQueryName: string | null;
   httpPath: string | null;
-  internalNetworkCount: number | null;
-  localDomainCount: number | null;
+  /** null: not delivered. */
+  internalNetworks: string[] | null;
+  localDomains: string[] | null;
   targets: SettingsTarget[];
 }
 
@@ -201,6 +206,17 @@ export interface SettingsView {
   load: LoadView | null;
 }
 
+/** A target to store. Its host goes to the own Home Assistant and never comes back. */
+export interface NewTarget {
+  id: string;
+  kind: string;
+  scope: string;
+  host: string;
+  port: number;
+  confirmed: boolean;
+  stage?: string;
+}
+
 /** The only fields the backend accepts that this panel edits. */
 export interface SettingsUpdate {
   enabled?: boolean;
@@ -209,6 +225,13 @@ export interface SettingsUpdate {
   ha_resolver_internal?: boolean;
   router_tests?: boolean;
   router_test_interval_s?: number;
+  add_targets?: NewTarget[];
+  confirm_targets?: string[];
+  remove_targets?: string[];
+  internal_networks?: string[];
+  local_domains?: string[];
+  dns_query_name?: string | null;
+  http_path?: string;
 }
 
 export interface SettingsDraft {
@@ -245,6 +268,8 @@ export interface RunResult {
 export interface DiagApi {
   overview(): Promise<Overview>;
   history(): Promise<HistoryView>;
+  /** null = the measurement point Home Assistant. */
+  details(routerId: string | null): Promise<DetailView>;
   settings(): Promise<SettingsView>;
   updateSettings(update: SettingsUpdate): Promise<SettingsView>;
   run(targetIds: string[]): Promise<RunResult>;

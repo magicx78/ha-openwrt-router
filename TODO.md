@@ -215,7 +215,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 Zurzeit nichts offen (Stand 2026-12-27).
 
-### In einem eigenen Thread oder Pull-Request (10)
+### In einem eigenen Thread oder Pull-Request (6)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
@@ -225,16 +225,9 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch). (Dashboard-Karten)
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
   (Ansichten „Einfach“ und „Experte“)
-- [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
-  (Hinweis auf neue OpenWrt-Versionen)
 - [ ] **Option „zweiter Admin muss Export freigeben“.** Heute darf der Anfordernde seinen
       eigenen Export freigeben (das Audit vermerkt die Selbstfreigabe); als Option soll eine
       Freigabe durch einen anderen Admin erzwungen werden können. (Configuration Manager)
-- [ ] **Ansicht für die Detail-Route** (`/details`) im Panel. (Network Diagnostics / Netzwerkdiagnose)
-- [ ] **Ziele und Bereichslisten im Panel bearbeiten:** heute nur Anzeige, Änderung über die
-      Route `settings`. (Network Diagnostics / Netzwerkdiagnose)
-- [ ] **Jitter-Baseline speisen:** der Baustein existiert, die Laufzeit nutzt ihn nicht.
-  (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Event-i18n** — Texte der Ereignisliste im Panel sind im Coordinator fest deutsch („WAN
       verbunden/getrennt“, „CPU-Last erhöht“, …). Die SSH-Fallback-Meldung ist seit der
       Reparatur übersetzt. (HA-Modernisierung (Folgearbeiten aus dem Kompatibilitäts-Review 2026-07))
@@ -614,6 +607,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **An der echten Instanz geprüft (1.61.0, 2026-12-27):** sechs Router mit neuerer Version, ein
   Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
+- [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
+  neue Version (seit 1.65.0).
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 
@@ -1122,6 +1117,9 @@ Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
       simulierten Routern und einem OpenWrt 25.12 in einer virtuellen Maschine.
 - [x] **Gateway-Glied messen:** durch die Tests vom Router aus; ohne sie bleibt der Binärsensor
       „Gateway erreichbar“ unbekannt (`not_measured`).
+- [x] **Einzelheiten, Ziele und Jitter:** Ansicht für die Route `details`, Ziele und Bereichslisten im Panel einstellbar,
+  Jitter-Baseline auch für die Tests vom Router aus, „höher als üblich“ im Verlauf. Geprüft mit Tests und im
+  Browser mit Beispieldaten (1200 und 390 px), noch nicht an der echten Anlage.
 - [x] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`)** bleibt: Sie ist seit 1.61.0 die Quelle
       des Internet-Protokolls.
 - [x] **„Experte“ bei verstummter nächster Station** sagt „antwortet nicht mehr“ statt „Mögliche

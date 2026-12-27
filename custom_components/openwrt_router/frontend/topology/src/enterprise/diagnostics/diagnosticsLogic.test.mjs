@@ -425,7 +425,8 @@ test('settings view parses without hosts and with target status', () => {
   const v = parseSettingsView(SETTINGS_VIEW);
   assert.equal(v.settings.enabled, true);
   assert.equal(v.settings.intervalS, 300);
-  assert.equal(v.settings.internalNetworkCount, 1);
+  assert.deepEqual(v.settings.internalNetworks, ['192.0.2.0/24']);
+  assert.deepEqual(v.settings.localDomains, []);
   assert.equal(v.settings.targets.length, 2);
   assert.equal('host' in v.settings.targets[0], false);
   assert.equal(v.targets.length, 3);
