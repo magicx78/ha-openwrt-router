@@ -34,14 +34,14 @@ import {
   NO_CANDIDATE_TEXT, NO_ROLLBACK_TEXT,
   NO_SESSION_TEXT, OBSERVE_TEXT, OBSERVE_TITLE, OFF_HOW, OFF_TITLE, OUTCOME_HOLDS, POLL_MIN_MS, RELEASED_TEXT,
   RELEASED_TITLE, ROLLBACK_LINE, ROUTERS_MISSING_TEXT, SECURITY_FACT, SECURITY_UNKNOWN_TEXT, STALE_LABEL, TAB_TITLE, UNKNOWN,
-  backupText, checkIdText, checkStatusView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
+  backupText, blockersView, checkIdText, checkStatusView, controlsAllowed, escalationText, executionStoppers, isReleased, manualCount, manualText,
   neighbourAckText, neighboursTitle, routerName, verificationView, whatHappensText,
   actionText, actorText, approvalText, causeLevelText, causeStatusText, causeText, changeText, checkText, componentText,
   countText, cutText, durationText, errorInfo, factText, familyText, filterRows, holdText, impactLines, incidentText,
   isEmptyList, isoUtc, listNotes, modeText, modeWhy, needsModeNote, outcomeView, permissionText, playbookText,
   pointsText, reasonText, riskView, rollbackMechanismText, rollbackStatusText, routerIdsOf, routerText, scoreText,
   shouldPoll, standText, staleText, followPreflight, preflightBlockedView, PREFLIGHT_FOLLOW_MS, stateSummary, stateText, stateView, tiles, timeText, unknownStates, unknownStatus,
-  verificationText, whyCodes, yesNo,
+  verificationText, verifyingView, whyCodes, yesNo,
   type ListFilter, type ListFilters, type Tone,
 } from './shLogic.ts';
 import { createShLoader, type LoadHow, type LoadResult, type ShLoader } from './shLoader.ts';
@@ -793,18 +793,20 @@ export function CandidateBlock({ candidate, unknownWhy }: { candidate: Candidate
   );
 }
 
-function Blockers({ plan }: { plan: Plan }) {
+function Blockers({ plan, recordState }: { plan: Plan; recordState: string | null }) {
+  const { planning, codes, unreadable } = blockersView(plan, recordState);
   return (
     <>
-      <p className="sh-p">
+      {/* outside the planning the plan is never executable: the line would say nothing */}
+      {planning && <p className="sh-p">
         Ausführbar: <strong>{plan.executable === true ? 'ja' : plan.executable === false ? 'nein' : UNKNOWN}</strong>
-      </p>
-      {plan.blockers === undefined
+      </p>}
+      {codes === undefined
         ? <Unknown why="nicht in der Antwort" />
-        : <Reasons codes={plan.blockers} empty={plan.blockersUnreadable > 0 ? 'Kein lesbarer Blocker.' : 'Der Server nennt nichts, das sperrt.'} />}
-      {plan.blockersUnreadable > 0 && (
+        : <Reasons codes={codes} empty={unreadable > 0 ? 'Kein lesbarer Blocker.' : 'Der Server nennt nichts, das sperrt.'} />}
+      {unreadable > 0 && (
         <span className="sh-warn sh-note--line" data-note="blockers-unreadable">
-          {plan.blockersUnreadable === 1 ? '1 Blocker nicht lesbar' : `${plan.blockersUnreadable} Blocker nicht lesbar`} (kein gültiger Code; nicht angezeigt).
+          {unreadable === 1 ? '1 Blocker nicht lesbar' : `${unreadable} Blocker nicht lesbar`} (kein gültiger Code; nicht angezeigt).
         </span>
       )}
     </>
@@ -937,6 +939,40 @@ function ApprovalFacts({ a, ov }: { a: RecordDetail; ov: Overview | null }) {
   );
 }
 
+export const VERIFYING_TITLE = 'Nachprüfung läuft';
+export const VERIFYING_NO_WINDOW = 'Das Messfenster beginnt beim nächsten Prüftakt; ein Urteil gibt es frühestens 10 Minuten danach.';
+export const VERIFYING_NO_BEFORE = 'Ohne Vorher-Messung ist kein Vergleich möglich: Die Nachprüfung endet ohne klares Ergebnis.';
+export const VERIFYING_HINT = 'Geprüft wird alle 5 Minuten; ein behobener Vorfall zählt erst, wenn er 5 Minuten behoben bleibt. Nur ein anhaltender Ausfall von Router oder WAN wird früher beurteilt.';
+const VERIFYING_SHORT = 'läuft, noch kein Urteil';
+
+/** The running verification: what is known, instead of its still empty result. */
+function VerifyingPanel({ a }: { a: RecordDetail }) {
+  const v = verifyingView(a);
+  if (v === null) return null;
+  return (
+    <div className="sh-block" role="status" data-verifying={a.actionId}>
+      <h4 className="sh-block__title">
+        {VERIFYING_TITLE}{v.earliestAt !== null && <>, Urteil frühestens <Time ts={v.earliestAt} /></>}
+      </h4>
+      <dl className="sh-facts">
+        <Fact name="Nachprüfung begonnen">
+          <Time ts={v.startedAt} />
+          {v.safetyStartedAt !== null && <span className="sh-muted"> (Sicherheitsuhr: <Time ts={v.safetyStartedAt} />)</span>}
+        </Fact>
+        <Fact name="Vorher-Messung vorhanden">
+          {v.hasBefore === null ? <Unknown why="nicht lesbar" /> : v.hasBefore ? 'ja' : <span className="sh-warn">nein</span>}
+        </Fact>
+      </dl>
+      {v.hasBefore === false ? <p className="sh-p sh-warn">{VERIFYING_NO_BEFORE}</p> : (
+        <>
+          {!v.windowOpen && <p className="sh-p">{VERIFYING_NO_WINDOW}</p>}
+          <p className="sh-p sh-muted">{VERIFYING_HINT}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
 export const PLAN_MISSING_TEXT = 'kein Plan in der Antwort – Erklärung, Kandidat und Blocker sind nicht verfügbar';
 export const PLAN_LOADING_TEXT = 'Plan wird geladen …';
 
@@ -997,6 +1033,7 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
       {a.state === 'preflight' && (
         <p className="sh-p sh-muted" role="status" data-preflight-running={a.actionId}>{PREFLIGHT_RUNNING_TEXT}</p>
       )}
+      <VerifyingPanel a={a} />
       {a.state === 'waiting_approval' && <ApprovalPanel a={a} controls={controls} plan={plan ?? null} />}
       {a.state !== null && CANCELLABLE.has(a.state) && (
         <StepButton target={{ kind: 'cancel', actionId: a.actionId }}>Vorgang abbrechen …</StepButton>
@@ -1105,7 +1142,7 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
         <h4 className="sh-block__title">Was würde blockieren</h4>
         {planGap !== null ? <Unknown why={planGap} />
           : plan === undefined || plan === null ? <Spinner text={PLAN_LOADING_TEXT} />
-          : <Blockers plan={plan} />}
+          : <Blockers plan={plan} recordState={a.state} />}
         {plan !== undefined && plan !== null && (
           <>
             <h5 className="sh-sub">Vorabprüfung des Plans (mit den Fakten von jetzt)</h5>
@@ -1171,7 +1208,7 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
           <Fact name="Nachprüfung">
             {typeof a.verificationResult === 'string'
               ? <Badge tone={verified.tone}>{verified.label}</Badge>
-              : <OptText value={a.verificationResult} none="keine Nachprüfung" text={verificationText} />}
+              : <OptText value={a.verificationResult} none={a.state === 'verifying' ? VERIFYING_SHORT : 'keine Nachprüfung'} text={verificationText} />}
           </Fact>
           <Fact name="Rollback">
             {rollbackStatusText(a.rollbackStatus)} <span className="sh-muted">(Mechanismus: {rollbackMechanismText(a.rollbackMechanism)}{a.rollbackStatement ? `; ${reasonText(a.rollbackStatement)}` : ''})</span>

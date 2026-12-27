@@ -52,14 +52,15 @@ Stand: 2026-11-30 · Version: v1.53.0
   offen):** Ein `service.restart`-Eintrag in „wartet auf Freigabe“ zeigt „Freigeben …“, sofern
   nichts sperrt; `GET selfhealing/v1/plans?action_id=<id>` liefert genau einen Plan mit
   `action_type: service.restart`. In 1.59.9 nur per Test belegt.
-- [ ] **Tab: „Was würde blockieren“ bei einem wartenden Neustart (Review 1.59.9, P2).** Der Plan
+- [x] **Tab: „Was würde blockieren“ bei einem wartenden Neustart (Review 1.59.9, P2).** Der Plan
   eines `service.restart` in „wartet auf Freigabe“ trägt in `blockers` immer `not_in_planning`
   und `nothing_executable` (Zustand außerhalb `_CLOSABLE`, `plan_for` nie ausführbar), oft auch
   `insufficient_evidence_sources`. Sie stehen nicht in `blocked_by` und sperren die Freigabe
   nicht, der Block „Was würde blockieren“ zeigt sie aber neben „Freigeben …“ (dazu
   „Ausführbar: nein“). Vorschlag: für Datensätze außerhalb der Planung dort nur `blocked_by`
-  zeigen (API bleibt gleich; Bundle und `_PANEL_VERSION` neu).
-- [ ] **Tab: laufende Nachprüfung verständlich anzeigen.** Während `verifying` zeigt der Tab
+  zeigen (API bleibt gleich; Bundle und `_PANEL_VERSION` neu). **Umgesetzt** wie vorgeschlagen;
+  „Ausführbar: nein“ entfällt dort ebenfalls.
+- [x] **Tab: laufende Nachprüfung verständlich anzeigen.** Während `verifying` zeigt der Tab
   `verification` mit `before {}`, `after {}`, `checks []` – das sieht aus wie „keine Messung“
   (Abnahme 2026-12-08, Lauf 4, ap5). Kein Logikfehler: Die Vorher-Messung steht in
   `action.verify.before` (geschrieben vor dem Router-Aufruf, `heal_engine.py` `_async_execute`,
@@ -69,7 +70,10 @@ Stand: 2026-11-30 · Version: v1.53.0
   nach `VERIFY_CLEAR_HOLD_S` (300 s). Vorschlag: bei `verifying` „Nachprüfung läuft, Urteil
   frühestens …“ plus `verify.started_at` und „Vorher-Messung vorhanden: ja/nein“ aus
   `verify.before` statt leerer Messwerte. Live bestätigt: Der Eintrag aus Lauf 4 endete nach
-  rund 33 min mit `verified_repaired_by_action`, `before`/`after` danach gefüllt.
+  rund 33 min mit `verified_repaired_by_action`, `before`/`after` danach gefüllt. **Umgesetzt.**
+  Das „frühestens“ zählt ab dem Verlaufseintrag (Wanduhr), weil `verify.started_at` auf der
+  Sicherheitsuhr steht, die nach Ausfallzeiten von HA nachgehen kann; weicht sie ab, steht sie
+  daneben.
 
 ### Offen aus 1.59.8 (Self-Healing Info-Vorfälle am Uplink #154)
 

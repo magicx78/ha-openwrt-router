@@ -241,6 +241,10 @@ export interface RecordDetail extends ActionRow {
   expectedImpact: Impact | null;
   verificationResult: Opt<string>;
   verificationChecks: Check[] | null;
+  /** `verify.started_at` on the server's safety clock (it can lag behind the wall clock); null: not set yet. */
+  verifyStartedAt: number | null;
+  /** `verify.before`: a measurement from before the call is stored; null: not readable. */
+  verifyHasBefore: boolean | null;
   rollbackMechanism: string | null;
   rollbackStatement: string | null;
   rollbackStatus: string | null;
@@ -373,6 +377,8 @@ export interface Plan {
   blockersUnreadable: number;
   /** C2-H: the blockers that stop an execution anyway (breaker, hold, fleet pause …); undefined: not in the answer. */
   blockedBy: string[] | undefined;
+  /** `blocked_by` entries that are not a code (not shown, but counted). */
+  blockedByUnreadable: number;
   decision: Decision | null;
   risk: Risk | null;
   proposedActionType: string | null;
