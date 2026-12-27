@@ -83,9 +83,9 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 ## Vor der Freigabe
 
 1. Ausdrückliches Ja des Nutzers für einen ersten echten Router, möglichst einen, an dem nichts hängt und den
-   man am Gerät retten kann. Erteilt am 2026-12-27 für genau einen Router: `FIRMWARE_TRIAL` in
-   `firmware_engine.py` öffnet den Riegel nur für ihn und nur mit Backup. Dort steht der SHA-256 seiner zufälligen
-   Eintrags-ID, kein Name. Alle anderen Router zeigt die Karte als „noch nicht freigegeben“, der Server lehnt sie
+   man am Gerät retten kann. Erteilt am 2026-12-27: `FIRMWARE_TRIAL` in
+   `firmware_engine.py` öffnet den Riegel nur für die dort genannten Router und nur mit Backup. Dort steht der SHA-256
+   ihrer zufälligen Eintrags-ID, kein Name. Alle anderen Router zeigt die Karte als „noch nicht freigegeben“, der Server lehnt sie
    ab, bevor er sie anspricht.
 2. Dort prüfen: freier Speicher, Dauer, Rückkehr, Pakete, WLAN. Die virtuelle Maschine ist ein PC-System; der
    Flash-Vorgang der Router-Modelle ist damit **nicht** geprüft.
@@ -102,7 +102,7 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    | WLAN-Geräte | vorher 16, nach 3 Minuten 2, nach 13 Minuten 7; der Rest war noch nicht zurück |
 
    Andere Modelle sind damit nicht geprüft.
-3. Danach ein anderes Modell am Kabel, dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von
+3. Danach ein anderes Modell am Kabel (seit dem 2026-12-27 mit Ja des Nutzers freigegeben, Update steht aus), dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von
    selbst zurückkommen), zuletzt den Hauptrouter.
 4. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 

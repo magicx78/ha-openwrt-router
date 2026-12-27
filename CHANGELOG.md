@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **OpenWrt-Updates per Klick:** Nach dem ersten gelungenen Update eines echten Routers ist ein zweiter freigegeben,
+  weiter nur mit Backup. Alle anderen bleiben gesperrt.
+
 ### Fixed
 
 - **Netzwerkdiagnose, „Einzelheiten“:** Ein „nein“ sieht neutral aus, wo der Messpunkt nicht zutrifft, zum Beispiel bei
