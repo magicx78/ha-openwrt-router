@@ -104,6 +104,12 @@ CONF_PROTOCOL = "protocol"
 CONF_DEVICE_KIND = "device_kind"
 DEVICE_KIND_ROUTER = "router"  # only a choice in the setup dialog, never stored
 DEVICE_KIND_SNMP_SWITCH = "snmp_switch"
+# The guided router setup (docs/setup-guide.md); also only a dialog choice.
+DEVICE_KIND_ROUTER_GUIDED = "router_guided"
+# Keep the rights file (rpcd ACL) on the router up to date at every start.
+# False only when the owner chose "change nothing on the router".
+OPTION_ACL_AUTO_DEPLOY = "acl_auto_deploy"
+DEFAULT_ACL_AUTO_DEPLOY = True
 CONF_COMMUNITY = "community"  # secret: redacted, never logged or shown
 CONF_SNMP_VERSION = "snmp_version"
 SNMP_VERSION_2C = "2c"
@@ -467,13 +473,10 @@ ERROR_UNKNOWN = "unknown"
 ERROR_TIMEOUT = "timeout"
 ERROR_INVALID_HOST = "invalid_host"
 ERROR_RPCD_SETUP = "rpcd_setup_required"
-ERROR_ACL_DEPLOY_FAILED = "acl_deploy_failed"
-ERROR_ACL_DEPLOY_NO_CHANGE = "acl_deploy_no_change"
-ERROR_ACL_ALREADY_CURRENT = "acl_already_current"
-# 1.44.0: nothing written because an approved tiered ACL was kept, or
-# because the ACL could not be read (network blip) — own messages.
-ERROR_ACL_TIERED_KEPT = "acl_tiered_kept"
-ERROR_ACL_CHECK_TRANSIENT = "acl_check_transient"
+# Setup guide: the typed name has no address; the router answers, but its
+# login service (rpcd) does not work properly.
+ERROR_NAME_UNKNOWN = "name_unknown"
+ERROR_ROUTER_SERVICE = "router_service"
 # Managed switch (1.54.0): SNMP v2c cannot tell "unreachable", "SNMP off"
 # and "wrong community" apart, so they share one message.
 ERROR_SNMP_NO_ANSWER = "snmp_no_answer"

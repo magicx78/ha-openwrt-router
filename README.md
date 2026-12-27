@@ -163,7 +163,7 @@ Ein Router wird zum **Master**: Schaltest du an ihm ein ausgewähltes WLAN-Netz 
 
 ### 🔍 Automatische Erkennung (ab 1.56.0)
 
-Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home Assistant unter **Einstellungen → Geräte & Dienste** die Karte „Entdeckt: OpenWrt Router“. Ein Klick öffnet einen Schritt mit fester Adresse; Port und Protokoll sind vorausgefüllt, **Benutzer und Passwort gibst du selbst ein**. Danach folgt die gewohnte Checkliste. Bereits eingerichtete Router und der verwaltete Switch erzeugen keine Karte.
+Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home Assistant unter **Einstellungen → Geräte & Dienste** die Karte „Entdeckt: OpenWrt Router“. Ein Klick öffnet einen Schritt mit fester Adresse; Port und Protokoll sind vorausgefüllt, **Benutzer und Passwort gibst du selbst ein**. Danach folgt die Prüfung der Rechte wie im [Startassistenten](docs/setup-guide.md). Bereits eingerichtete Router und der verwaltete Switch erzeugen keine Karte.
 
 - **Wie Geräte gefunden werden:**
   1. **Home Assistant selbst** (Manifest): ein Hostname, der mit `openwrt` beginnt (DHCP-Paket, ARP plus Rückwärts-DNS, oder ein WLAN-Client unserer Router), oder die Zeroconf-Ankündigung `_ssh._tcp` von dropbear, falls auf dem Gerät `umdns` läuft.
@@ -214,7 +214,7 @@ Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Diens
 1. Öffne den Button oder füge `https://github.com/magicx78/ha-openwrt-router` in HACS unter **Benutzerdefinierte Repositories** als Integration hinzu.
 2. Suche nach **OpenWrt Router** und installiere die Integration.
 3. Starte Home Assistant neu.
-4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu und folge dem Einrichtungsdialog.
+4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung.
 
 Eine manuelle Installation ist ebenfalls möglich. Routervorbereitung, Berechtigungen und weitere Details findest du in der [Installationsanleitung](https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md).
 

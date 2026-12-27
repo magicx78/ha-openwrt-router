@@ -516,7 +516,7 @@ nothing is written. Full guide (German): [docs/security-center.md](security-cent
 - **Update Management**: Check for and perform system/package updates
 - **Buttons**: Reload WiFi, Check Updates, Perform Updates, Restart Service
 - **SSL/HTTPS**: Secure connections with self-signed certificate support
-- **Auto-ACL Provisioning**: Automatically deploys the rpcd ACL file via ubus (pure-Python asyncssh fallback when the router blocks ubus file access — no `sshpass` on the HA host required) — on first add and re-validated on every startup
+- **Auto-ACL Provisioning**: Automatically deploys the rpcd ACL file via ubus (pure-Python asyncssh fallback when the router blocks ubus file access — no `sshpass` on the HA host required) — on first add only when you choose it in the [setup guide](setup-guide.md), then re-validated on every startup (option `acl_auto_deploy`, on by default)
 
 ### Resilience
 - **Session renewal**: rpcd sessions request a 24-hour TTL; auto re-login on expiry
@@ -536,7 +536,7 @@ Works on **ACL-restricted routers** (e.g. Cudy WR3000 on OpenWrt 25) where stand
 | `file/read /tmp/dhcp.leases` | → `luci-rpc/getDHCPLeases` |
 | `hostapd.*/get_status` (SSID) | → `iwinfo/info` → `luci-rpc/getWirelessDevices` |
 | `network.wireless/status` | → `iwinfo/info` → UCI wireless config |
-| `file/write` (ACL deploy) | → SSH `printf > acl.d/…` + `rpcd restart` (setup checklist reports the outcome) |
+| `file/write` (ACL deploy) | → SSH `printf > acl.d/…` + `rpcd restart` (the setup guide reports the outcome) |
 
 ---
 

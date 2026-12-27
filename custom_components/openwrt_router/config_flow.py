@@ -6,7 +6,7 @@ import asyncio
 import ipaddress
 import logging
 import re
-from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import voluptuous as vol
 from homeassistant.config_entries import (
@@ -33,13 +33,17 @@ from homeassistant.helpers.selector import (
     TimeSelector,
 )
 
+from .acl_provisioning import ACL_FILE_PATH
 from .api import (
+    ADDRESS_NAME_UNKNOWN,
+    ADDRESS_OPENWRT,
     OpenWrtAPI,
     OpenWrtAuthError,
     OpenWrtConnectionError,
     OpenWrtResponseError,
     OpenWrtRpcdSetupError,
     OpenWrtTimeoutError,
+    async_check_address,
     async_probe_ubus,
 )
 from .const import (
@@ -58,6 +62,7 @@ from .const import (
     CONF_TOPOLOGY_PANEL_ALL_USERS,
     CONF_TOPOLOGY_PORT_DEBUG,
     CONFIG_BACKUP_SCHEDULES,
+    DEFAULT_ACL_AUTO_DEPLOY,
     DEFAULT_CONFIG_BACKUP_SCHEDULE,
     DEFAULT_CONFIG_BACKUP_TIME,
     DEFAULT_CONFIG_DRIFT_CHECK,
@@ -72,16 +77,14 @@ from .const import (
     DEFAULT_TOPOLOGY_PORT_DEBUG,
     DEFAULT_USERNAME,
     DEVICE_KIND_ROUTER,
+    DEVICE_KIND_ROUTER_GUIDED,
     DEVICE_KIND_SNMP_SWITCH,
     DOMAIN,
-    ERROR_ACL_ALREADY_CURRENT,
-    ERROR_ACL_CHECK_TRANSIENT,
-    ERROR_ACL_DEPLOY_FAILED,
-    ERROR_ACL_DEPLOY_NO_CHANGE,
-    ERROR_ACL_TIERED_KEPT,
     ERROR_CANNOT_CONNECT,
     ERROR_INVALID_AUTH,
     ERROR_INVALID_HOST,
+    ERROR_NAME_UNKNOWN,
+    ERROR_ROUTER_SERVICE,
     ERROR_RPCD_SETUP,
     ERROR_SNMP_BAD_COMMUNITY,
     ERROR_SNMP_NO_ANSWER,
@@ -90,6 +93,7 @@ from .const import (
     ERROR_TIMEOUT,
     ERROR_UNKNOWN,
     OPT_EXTENDED_WIFI_PREEXISTING,
+    OPTION_ACL_AUTO_DEPLOY,
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
@@ -138,6 +142,15 @@ from .follow_model import (
     uplinks_of,
     validate_master_setup,
 )
+from .setup_guide import (
+    REQUIRED_FEATURES,
+    acl_commands,
+    feature_list,
+    install_commands,
+    missing_features,
+    parse_address,
+    system_name,
+)
 from .snmp_api import (
     DOT1D_BASE_BRIDGE_ADDRESS_OID,
     SnmpDeviceInfo,
@@ -157,20 +170,8 @@ _LOGGER = logging.getLogger(__name__)
 # Grace periods around the ACL-deploy rpcd restart (tests patch these to 0).
 _ACL_RECHECK_GRACE_S: float = 2.0
 _ACL_LOGIN_RETRY_DELAY_S: float = 1.5
-
-
-def _acl_not_written_error(reason: str | None) -> str:
-    """Form error when the ACL repair wrote nothing, by outcome reason.
-
-    ``tiered_kept``: an approved tiered ACL was left alone; ``transient``:
-    the ACL could not be read, nothing changed; anything else (``current``,
-    or no outcome seen) keeps the 1.40-1.43 message "already up to date".
-    """
-    if reason == "tiered_kept":
-        return ERROR_ACL_TIERED_KEPT
-    if reason == "transient":
-        return ERROR_ACL_CHECK_TRANSIENT
-    return ERROR_ACL_ALREADY_CURRENT
+# OpenWrt's LAN address after a fresh installation, the guide's suggestion.
+_FACTORY_ADDRESS = "192.168.1.1"
 
 
 def _validate_host(host: str) -> str | None:
@@ -388,6 +389,18 @@ class OpenWrtOptionsFlow(OptionsFlow):
             }
         )
         # --- end discovery
+        # --- Setup guide: per router, on by default; read at the next start
+        # of the entry.
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_ACL_AUTO_DEPLOY,
+                    default=opts.get(OPTION_ACL_AUTO_DEPLOY, DEFAULT_ACL_AUTO_DEPLOY)
+                    is not False,
+                ): bool
+            }
+        )
+        # --- end setup guide
         # --- Master router (plan 2026-12-01, P3): one box, off by default;
         # on, the step follow_master asks for the followers and networks.
         schema = schema.extend(
@@ -1488,10 +1501,15 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for OpenWrt Router.
 
     Steps:
-        user (router or switch) → router → checklist → create entry
+        user → guide_address → guide_login → checklist → create entry
+        user → router (all fields by hand) → checklist → create entry
         user → snmp_switch → snmp_switch_confirm → create entry (1.54.0)
         dhcp / zeroconf / integration_discovery → discovery_confirm →
         checklist → create entry (1.56.0)
+
+    ``checklist`` only reads and shows one of the ``rights_*`` steps. The
+    router is changed by ``rights_setup`` alone, which runs only when the
+    owner picks it (docs/setup-guide.md).
 
     No ``reconfigure`` step on purpose: Home Assistant would offer it on
     every entry of the domain, routers included. A switch changes its
@@ -1522,35 +1540,18 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             return SwitchOptionsFlow()
         return OpenWrtOptionsFlow()
 
-    _CAPABILITY_LABELS: ClassVar[dict[str, str]] = {
-        "system_info": "System-Info (CPU, RAM, Uptime)",
-        "network_wireless": "WLAN-Status (Radios/SSIDs via netifd oder iwinfo)",
-        "network_dump": "Netzwerk-Interfaces (WAN/LAN)",
-        "file_read": "Datei-Lesezugriff (Konfiguration, DHCP)",
-        "luci_rpc_dhcp": "DHCP-Leases (Client-IPs)",
-        "iwinfo": "Signal-Stärke (iwinfo)",
-        "uci_get": "UCI-Konfiguration",
-        "hostapd_clients": "WLAN-Clients (hostapd)",
-        "lldp_neighbors": "LLDP-Nachbarn (Router-zu-Router-Verkabelung, optional)",
-    }
-
-    # LLDP is optional and NOT ACL-related: a miss must not trigger the rpcd/ACL
-    # install hint. It gets its own recommendation and never blocks the add flow.
-    _LLDP_CAP: str = "lldp_neighbors"
-
-    _REQUIRED_CAPS: frozenset[str] = frozenset(
-        {
-            "system_info",
-            "network_dump",
-            "network_wireless",
-        }
-    )
-
     def __init__(self) -> None:
         """Initialize the config flow."""
         super().__init__()
         self._board_info: dict[str, Any] = {}
-        self._capabilities: dict[str, bool] = {}
+        # None: the router could not be checked
+        self._capabilities: dict[str, bool] | None = None
+        # rights file (setup guide): in place after the owner chose it, and
+        # what was missing before that
+        self._acl_in_place = False
+        self._missing_before: frozenset[str] = frozenset()
+        # address the guide found (host, port, protocol), presets the forms
+        self._guide: dict[str, Any] = {}
         self._user_data: dict[str, Any] = {}
         self._switch_data: dict[str, Any] = {}
         self._switch_info: SnmpDeviceInfo | None = None
@@ -1560,7 +1561,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """First step: what to add, a router or a managed switch.
+        """First step: a router with the guide, a router by hand, or a switch.
 
         A form with one choice (``device_kind``), not a menu: a menu result
         has the type ``menu``, and the flow tests and scripts that open the
@@ -1576,7 +1577,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         converted, invalid data refused with the same ``InvalidData``.
         """
         if user_input is not None:
-            kind = user_input.get(CONF_DEVICE_KIND, DEVICE_KIND_ROUTER)
+            kind = user_input.get(CONF_DEVICE_KIND, DEVICE_KIND_ROUTER_GUIDED)
             fields = {k: v for k, v in user_input.items() if k != CONF_DEVICE_KIND}
             if kind == DEVICE_KIND_SNMP_SWITCH:
                 if CONF_HOST not in fields:
@@ -1587,15 +1588,21 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
                 return await self.async_step_snmp_switch(checked)
             if CONF_HOST not in fields:
+                if kind == DEVICE_KIND_ROUTER_GUIDED:
+                    return await self.async_step_guide_address()
                 return await self.async_step_router()
             checked = _schema_checked(self._build_user_schema(None), fields)
             return await self.async_step_router(checked)
         schema = vol.Schema(
             {
-                vol.Required(CONF_DEVICE_KIND, default=DEVICE_KIND_ROUTER): (
+                vol.Required(CONF_DEVICE_KIND, default=DEVICE_KIND_ROUTER_GUIDED): (
                     SelectSelector(
                         SelectSelectorConfig(
-                            options=[DEVICE_KIND_ROUTER, DEVICE_KIND_SNMP_SWITCH],
+                            options=[
+                                DEVICE_KIND_ROUTER_GUIDED,
+                                DEVICE_KIND_ROUTER,
+                                DEVICE_KIND_SNMP_SWITCH,
+                            ],
                             mode=SelectSelectorMode.LIST,
                             translation_key=CONF_DEVICE_KIND,
                         )
@@ -1636,11 +1643,121 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                         board_info, host, port, protocol, username, password
                     )
 
-        schema = self._build_user_schema(user_input)
+        # coming from the guide: keep the address it already knows
+        schema = self._build_user_schema(user_input or self._guide)
         return self.async_show_form(
             step_id="router",
             data_schema=schema,
             errors=errors,
+        )
+
+    # ------------------------------------------------------------------
+    # Setup guide (docs/setup-guide.md)
+    # ------------------------------------------------------------------
+
+    async def async_step_guide_address(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Only the address; port and protocol are found out."""
+        errors: dict[str, str] = {}
+        typed = self._guide.get(CONF_HOST, "")
+        if user_input is not None:
+            typed = user_input[CONF_HOST]
+            address = parse_address(typed)
+            if address is None or _validate_host(address.host):
+                errors[CONF_HOST] = ERROR_INVALID_HOST
+            else:
+                self._guide = {CONF_HOST: address.host}
+                if address.port is not None:
+                    # an unusual port is never guessed: the full form
+                    self._guide[CONF_PORT] = address.port
+                    self._guide[CONF_PROTOCOL] = address.protocol
+                    return await self.async_step_router()
+                return await self.async_step_guide_check()
+        return self._guide_address_form(typed, errors)
+
+    def _guide_address_form(
+        self, typed: str, errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        if not typed and known_fleet(self.hass).entry_for(_FACTORY_ADDRESS, None) is (
+            None
+        ):
+            typed = _FACTORY_ADDRESS
+        return self.async_show_form(
+            step_id="guide_address",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_HOST, description={"suggested_value": typed}): str}
+            ),
+            errors=errors,
+            description_placeholders={"example": _FACTORY_ADDRESS},
+        )
+
+    async def async_step_guide_check(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Look at the address without credentials; "try again" lands here."""
+        host: str = self._guide[CONF_HOST]
+        if known_fleet(self.hass).entry_for(host, None) is not None:
+            return self.async_abort(reason="already_configured")
+        check = await async_check_address(async_get_clientsession(self.hass), host)
+        if check.state == ADDRESS_OPENWRT:
+            self._guide = {
+                CONF_HOST: host,
+                CONF_PORT: check.port,
+                CONF_PROTOCOL: check.protocol,
+            }
+            return await self.async_step_guide_login()
+        if check.state == ADDRESS_NAME_UNKNOWN:
+            return self._guide_address_form(host, {CONF_HOST: ERROR_NAME_UNKNOWN})
+        return self.async_show_menu(
+            step_id=f"guide_{check.state}",
+            menu_options=["guide_check", "guide_address", "router"],
+            description_placeholders={"host": host, "packages": install_commands()},
+        )
+
+    # Shown by guide_check, see the note at the rights steps.
+    async_step_guide_no_ubus = async_step_guide_check
+    async_step_guide_other_device = async_step_guide_check
+    async_step_guide_closed = async_step_guide_check
+    async_step_guide_no_answer = async_step_guide_check
+
+    async def async_step_guide_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """User name and password for the router the guide found."""
+        host: str = self._guide[CONF_HOST]
+        port: int = self._guide[CONF_PORT]
+        protocol: str = self._guide[CONF_PROTOCOL]
+        errors: dict[str, str] = {}
+        username = DEFAULT_USERNAME
+        if user_input is not None:
+            username = user_input[CONF_USERNAME].strip()
+            password: str = user_input[CONF_PASSWORD]
+            board_info, errors = await self._async_try_router(
+                host,
+                port,
+                protocol,
+                username,
+                password,
+                response_error=ERROR_ROUTER_SERVICE,
+            )
+            if board_info is not None:
+                return await self._async_router_accepted(
+                    board_info, host, port, protocol, username, password
+                )
+        scheme = "http" if protocol == PROTOCOL_HTTP else "https"
+        return self.async_show_form(
+            step_id="guide_login",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_USERNAME, default=username): str,
+                    vol.Required(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={"address": f"{scheme}://{host}"},
         )
 
     async def _async_try_router(
@@ -1650,11 +1767,14 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         protocol: str,
         username: str,
         password: str,
+        *,
+        response_error: str = ERROR_CANNOT_CONNECT,
     ) -> tuple[dict[str, Any] | None, dict[str, str]]:
         """Log in once; board info on success, else the form errors.
 
-        Shared by the ``router`` and the ``discovery_confirm`` step (1.56.0);
-        the error mapping is the one the router step always had.
+        Shared by the ``router``, the ``discovery_confirm`` (1.56.0) and the
+        ``guide_login`` step. ``response_error``: what to say when the router
+        answers, but not like a healthy rpcd.
         """
         errors: dict[str, str] = {}
         try:
@@ -1676,7 +1796,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
 
         except OpenWrtResponseError:
             _LOGGER.debug("Config flow: unexpected response from %s", host)
-            errors["base"] = ERROR_CANNOT_CONNECT
+            errors["base"] = response_error
 
         except Exception:
             _LOGGER.exception("Config flow: unexpected error for %s", host)
@@ -1945,209 +2065,176 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders=_switch_placeholders(host, info),
         )
 
+    # ------------------------------------------------------------------
+    # Rights check: the last part of every router setup
+    # ------------------------------------------------------------------
+
     async def async_step_checklist(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show capability checklist and let user proceed or retry."""
-        host = self._user_data.get(CONF_HOST, "")
-        errors: dict[str, str] = {}
-        deployed = False
-        # LLDP is optional and is NOT provisioned by the ACL deploy, so it must
-        # stay out of the before/after comparison below — otherwise a router
-        # without lldpd makes every successful deploy look like a no-op.
-        missing_before = {
-            cap
-            for cap in self._CAPABILITY_LABELS
-            if cap != self._LLDP_CAP and not self._capabilities.get(cap)
+        """Check what the login may read, then show the matching step.
+
+        Only reads. Also the "check again" choice of the steps it leads to.
+        """
+        self._capabilities = await self._async_read_capabilities()
+        return self._rights_result()
+
+    # The steps below only exist to be shown; Home Assistant wants a method
+    # for every step id. Calling one runs the check again.
+    async_step_rights_ok = async_step_checklist
+    async_step_rights_partial = async_step_checklist
+    async_step_rights_missing = async_step_checklist
+    async_step_rights_unreachable = async_step_checklist
+    async_step_rights_unchanged = async_step_checklist
+    async_step_rights_failed = async_step_checklist
+
+    def _rights_result(self) -> ConfigFlowResult:
+        """The step for the capabilities just read (None: check impossible)."""
+        caps = self._capabilities
+        if caps is None:
+            done = "finish" if self._acl_in_place else "finish_unchanged"
+            return self._rights_menu("rights_unreachable", ["checklist", done])
+        missing = missing_features(caps)
+        if self._acl_in_place:
+            if missing and missing >= self._missing_before:
+                return self._rights_menu(
+                    "rights_unchanged", ["finish", "checklist", "rights_manual"]
+                )
+            return self._rights_done()
+        choices = ["rights_setup", "finish_unchanged"]
+        if not missing:
+            return self._rights_menu("rights_ok", choices)
+        choices += ["checklist", "rights_manual"]
+        if missing & REQUIRED_FEATURES:
+            return self._rights_menu("rights_missing", choices)
+        return self._rights_menu("rights_partial", choices)
+
+    def _rights_placeholders(self) -> dict[str, str]:
+        return {
+            "host": self._user_data.get(CONF_HOST, ""),
+            "name": _plain(self._board_info.get("hostname")),
+            "model": _plain(self._board_info.get("model")),
+            "system": _plain(system_name(self._board_info)),
+            "features": feature_list(
+                self._capabilities or {}, self.hass.config.language
+            ),
+            "acl_path": ACL_FILE_PATH,
         }
 
-        if user_input is not None:
-            if user_input.get("deploy_acl"):
-                from .acl_provisioning import (
-                    AclDeployError,
-                    AclEnsureOutcome,
-                    ensure_acl_respecting_offer,
-                )
+    def _rights_menu(self, step_id: str, choices: list[str]) -> ConfigFlowResult:
+        return self.async_show_menu(
+            step_id=step_id,
+            menu_options=choices,
+            description_placeholders=self._rights_placeholders(),
+        )
 
-                # why nothing was written (review finding 17): a kept
-                # tiered ACL and a failed read get their own message
-                outcome_reason: list[str] = []
+    def _rights_done(self) -> ConfigFlowResult:
+        return self.async_show_form(
+            step_id="finish",
+            data_schema=vol.Schema({}),
+            description_placeholders=self._rights_placeholders(),
+        )
 
-                def _note_outcome(outcome: AclEnsureOutcome) -> None:
-                    outcome_reason.append(outcome.reason)
-
-                session = async_get_clientsession(self.hass)
-                protocol = self._user_data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL)
-                deploy_api = OpenWrtAPI(
-                    host=host,
-                    port=self._user_data[CONF_PORT],
-                    username=self._user_data[CONF_USERNAME],
-                    password=self._user_data[CONF_PASSWORD],
-                    session=session,
-                    protocol=protocol,
-                    ssl_context=ssl_context_for_protocol(protocol),
-                )
-                try:
-                    await deploy_api.login()
-                    # 1.44.0: never undo an approved tiered ACL (same calls
-                    # as before when none is deployed).
-                    deployed = await ensure_acl_respecting_offer(
-                        deploy_api, observe=_note_outcome
-                    )
-                except AclDeployError:
-                    _LOGGER.warning("ACL deploy to %s failed", host, exc_info=True)
-                    errors["base"] = ERROR_ACL_DEPLOY_FAILED
-                except Exception:
-                    _LOGGER.exception("ACL deploy: unexpected error for %s", host)
-                    errors["base"] = ERROR_ACL_DEPLOY_FAILED
-                finally:
-                    await deploy_api.async_close()
-                if deployed:
-                    # rpcd restarts after a deploy — give it a moment before
-                    # logging in again for the re-check below.
-                    await asyncio.sleep(_ACL_RECHECK_GRACE_S)
-                elif not errors:
-                    errors["base"] = _acl_not_written_error(
-                        outcome_reason[-1] if outcome_reason else None
-                    )
-                # fall through → re-run capability check and re-show form
-            elif user_input.get("action") != "retry":
-                title = self._board_info.get("hostname") or host
-                return self.async_create_entry(title=title, data=self._user_data)
-
-        session = async_get_clientsession(self.hass)
+    def _router_api(self) -> OpenWrtAPI:
+        """A temporary client with the checked login; the caller closes it."""
         protocol = self._user_data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL)
-        api = OpenWrtAPI(
-            host=host,
+        return OpenWrtAPI(
+            host=self._user_data[CONF_HOST],
             port=self._user_data[CONF_PORT],
             username=self._user_data[CONF_USERNAME],
             password=self._user_data[CONF_PASSWORD],
-            session=session,
+            session=async_get_clientsession(self.hass),
             protocol=protocol,
             ssl_context=ssl_context_for_protocol(protocol),
         )
+
+    async def _async_read_capabilities(self) -> dict[str, bool] | None:
+        """What the login may read; None when the router did not let us check."""
+        api = self._router_api()
         try:
             try:
                 await api.login()
-            except Exception:  # noqa: BLE001 — rpcd may still be restarting
+            except Exception:  # noqa: BLE001 - rpcd may still be restarting
                 await asyncio.sleep(_ACL_LOGIN_RETRY_DELAY_S)
                 await api.login()
-            self._capabilities = await api.check_capabilities()
-        except Exception:  # noqa: BLE001
-            self._capabilities = {}
+            return await api.check_capabilities()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Rights check failed (%s)", type(err).__name__)
+            return None
         finally:
             await api.async_close()
 
-        lines: list[str] = []
-        missing_required: list[str] = []
-        missing_optional: list[str] = []
+    async def async_step_rights_setup(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Write the rights file; the owner chose exactly this in a menu.
 
-        for cap, label in self._CAPABILITY_LABELS.items():
-            ok = self._capabilities.get(cap, False)
-            icon = "✅" if ok else "ℹ️" if cap == self._LLDP_CAP else "❌"
-            lines.append(f"{icon} {label}")
-            if not ok and cap != self._LLDP_CAP:
-                # LLDP is handled separately — it never counts as a missing
-                # ubus/ACL capability, so it can't degrade the checklist status.
-                if cap in self._REQUIRED_CAPS:
-                    missing_required.append(label)
-                else:
-                    missing_optional.append(label)
+        The only step of the setup that changes the router. An approved
+        tiered ACL is never overwritten (``ensure_acl_respecting_offer``).
+        """
+        from .acl_provisioning import AclEnsureOutcome, ensure_acl_respecting_offer
 
-        checklist_text = "\n".join(lines)
-
-        # Dedicated, non-blocking LLDP recommendation (not an error).
-        lldp_hint = ""
-        if not self._capabilities.get(self._LLDP_CAP, False):
-            lldp_hint = (
-                "\n\nℹ️ **LLDP nicht erkannt** (optional). Für zuverlässige "
-                "Router-zu-Router-Verkabelungserkennung auf allen OpenWrt-Routern "
-                "lldpd installieren und starten:\n"
-                "```\n"
-                "opkg update\n"
-                "opkg install lldpd\n"
-                "/etc/init.d/lldpd enable\n"
-                "/etc/init.d/lldpd start\n"
-                "```\n"
-                "Ohne LLDP funktioniert alles weiter — nur die Router-zu-Router-"
-                "Erkennung ist dann weniger sicher."
+        host = self._user_data.get(CONF_HOST, "")
+        self._missing_before = missing_features(self._capabilities or {})
+        outcomes: list[AclEnsureOutcome] = []
+        api = self._router_api()
+        try:
+            await api.login()
+            written = await ensure_acl_respecting_offer(api, observe=outcomes.append)
+        except Exception as err:  # noqa: BLE001 - AclDeployError and the login
+            _LOGGER.warning(
+                "Rights file for %s not set up (%s)", host, type(err).__name__
             )
-
-        deploy_note = ""
-        if deployed:
-            missing_after = {
-                cap
-                for cap in self._CAPABILITY_LABELS
-                if cap != self._LLDP_CAP and not self._capabilities.get(cap)
-            }
-            if not missing_after or missing_after < missing_before:
-                deploy_note = (
-                    "✅ **ACL erfolgreich deployt** — Berechtigungen wurden "
-                    "aktualisiert und erneut geprüft.\n\n"
-                )
-            else:
-                errors["base"] = ERROR_ACL_DEPLOY_NO_CHANGE
-
-        install_hint = ""
-        if missing_required or missing_optional:
-            # Build a self-contained, always-correct manual deploy command from
-            # the actual ACL content (no stale scp of a file the user doesn't have).
-            import json
-
-            from .acl_provisioning import ACL_FILE_PATH, RPCD_ACL_CONTENT
-
-            acl_json = json.dumps(RPCD_ACL_CONTENT, indent=2)
-            install_hint = (
-                f"\n\n**Am einfachsten:** Häkchen unten setzen — die ACL wird "
-                f"automatisch via ubus (bzw. SSH-Fallback) auf den Router geschrieben. "
-                f"Der SSH-Fallback braucht aktives Passwort-Login (dropbear). Falls aus, "
-                f"einmalig auf dem Router:\n"
-                f"```\n"
-                f"uci set dropbear.@dropbear[0].PasswordAuth='on'\n"
-                f"uci commit dropbear && /etc/init.d/dropbear restart\n"
-                f"```\n"
-                f"**Alternativ manuell** (per SSH direkt auf dem Router — kein scp nötig):\n"
-                f"```\n"
-                f"cat > {ACL_FILE_PATH} <<'EOF'\n"
-                f"{acl_json}\n"
-                f"EOF\n"
-                f"/etc/init.d/rpcd restart\n"
-                f"```"
+            return self._rights_menu(
+                "rights_failed", ["rights_setup", "rights_manual", "finish_unchanged"]
             )
-
-        if missing_required:
-            status = (
-                f"⚠️ **Kritische Berechtigungen fehlen** — die Integration kann nicht "
-                f"vollständig arbeiten."
-                f"{install_hint}"
+        finally:
+            await api.async_close()
+        if not written and outcomes and outcomes[-1].reason == "transient":
+            # the file could not be read, nothing was written
+            return self._rights_menu(
+                "rights_unreachable", ["rights_setup", "finish_unchanged"]
             )
-        elif missing_optional:
-            status = (
-                f"ℹ️ Optionale Funktionen nicht via ubus verfügbar — Grundfunktionen OK.\n"
-                f"Für die fehlenden Calls wird der SSH-Fallback genutzt (etwas höhere "
-                f"Router-Last). Empfehlung: rpcd-ACL wie unten aktualisieren."
-                f"{install_hint}"
-            )
-        else:
-            status = "✅ Alle Berechtigungen vorhanden — optimale Konfiguration."
+        self._acl_in_place = True
+        if written:
+            # rpcd restarts after a deploy: wait before the next login
+            await asyncio.sleep(_ACL_RECHECK_GRACE_S)
+        return await self.async_step_checklist()
 
-        status += lldp_hint
-
-        has_missing = bool(missing_required or missing_optional)
-        schema = vol.Schema(
-            {vol.Optional("deploy_acl", default=False): bool} if has_missing else {}
+    async def async_step_rights_manual(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The same change as commands to run by hand; Submit checks again."""
+        if user_input is not None:
+            return await self.async_step_checklist()
+        return self.async_show_form(
+            step_id="rights_manual",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "host": self._user_data.get(CONF_HOST, ""),
+                "packages": install_commands(),
+                "commands": acl_commands(),
+            },
         )
 
-        return self.async_show_form(
-            step_id="checklist",
-            data_schema=schema,
-            errors=errors,
-            description_placeholders={
-                "host": host,
-                "model": self._board_info.get("model", ""),
-                "checklist": checklist_text,
-                "status": deploy_note + status,
-            },
+    async def async_step_finish(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the entry; the rights file is set up and kept up to date."""
+        return self._create_router_entry({})
+
+    async def async_step_finish_unchanged(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the entry without ever writing the rights file."""
+        return self._create_router_entry({OPTION_ACL_AUTO_DEPLOY: False})
+
+    def _create_router_entry(self, options: dict[str, Any]) -> ConfigFlowResult:
+        return self.async_create_entry(
+            title=self._board_info.get("hostname") or self._user_data[CONF_HOST],
+            data=self._user_data,
+            options=options,
+            description="router_added",
         )
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:

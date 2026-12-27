@@ -906,32 +906,19 @@ def test_f16_merge_reports_against_the_last_known_state():
 
 
 @pytest.mark.parametrize(
-    ("reason", "error"),
+    ("reason", "step"),
     [
-        ("tiered_kept", "acl_tiered_kept"),
-        ("transient", "acl_check_transient"),
-        ("current", "acl_already_current"),
-        (None, "acl_already_current"),
+        ("tiered_kept", "rights_unchanged"),
+        ("current", "rights_unchanged"),
+        ("transient", "rights_unreachable"),
     ],
 )
-def test_f17_not_written_reason_maps_to_its_own_message(reason, error):
-    assert cf_module._acl_not_written_error(reason) == error
-
-
-@pytest.mark.parametrize("error", ["acl_tiered_kept", "acl_check_transient"])
-def test_f17_messages_exist_in_every_language(error):
-    base = Path(cf_module.__file__).parent
-    for name in ("strings.json", "translations/en.json", "translations/de.json"):
-        data = json.loads((base / name).read_text(encoding="utf-8"))
-        assert data["config"]["error"][error], (name, error)
-
-
-async def test_f17_config_flow_passes_the_outcome_reason(monkeypatch):
+async def test_f17_not_written_reason_leads_to_its_own_step(reason, step, monkeypatch):
     seen = {}
 
     async def fake_offer(api, *, observe=None):
         seen["observe"] = observe
-        observe(AclEnsureOutcome(False, "tiered_kept", True, {}))
+        observe(AclEnsureOutcome(False, reason, True, {}))
         return False
 
     monkeypatch.setattr(acl_mod, "ensure_acl_respecting_offer", fake_offer)
@@ -954,9 +941,9 @@ async def test_f17_config_flow_passes_the_outcome_reason(monkeypatch):
         patch.object(cf_module, "_ACL_RECHECK_GRACE_S", 0),
         patch.object(cf_module, "_ACL_LOGIN_RETRY_DELAY_S", 0),
     ):
-        result = await flow.async_step_checklist({"deploy_acl": True})
+        result = await flow.async_step_rights_setup()
     assert seen["observe"] is not None
-    assert result["errors"]["base"] == "acl_tiered_kept"
+    assert (result["type"], result["step_id"]) == ("menu", step)
 
 
 # ---------------------------------------------------------------------------

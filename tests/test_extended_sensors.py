@@ -154,6 +154,8 @@ class TestOptionsFlow:
             "follow_master_enabled",
             # Discovery way 2 (1.56.0): per router, on by default.
             "discovery_suggest",
+            # Setup guide: keep the rights file up to date, on by default.
+            "acl_auto_deploy",
         }
         assert llm_keys <= keys
 

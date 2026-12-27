@@ -1410,6 +1410,78 @@ async def async_probe_ubus(
     return None
 
 
+# What the setup guide can say about a typed address.
+ADDRESS_OPENWRT = "openwrt"  # answers as rpcd: ready for the login
+ADDRESS_NO_UBUS = "no_ubus"  # OpenWrt web page, but no ubus over HTTP
+ADDRESS_OTHER_DEVICE = "other_device"  # some other web page
+ADDRESS_CLOSED = "closed"  # a device is there, but no usable web service
+ADDRESS_NO_ANSWER = "no_answer"
+ADDRESS_NAME_UNKNOWN = "name_unknown"
+
+
+@dataclass(frozen=True)
+class AddressCheck:
+    """What answers at an address; protocol and port only for OpenWrt."""
+
+    state: str
+    protocol: str | None = None
+    port: int | None = None
+
+
+async def _is_openwrt_page(
+    session: aiohttp.ClientSession, host: str, protocol: str, port: int
+) -> bool:
+    """True when the start page is OpenWrt's (it leads to LuCI)."""
+    scheme = "http" if protocol == PROTOCOL_HTTP else "https"
+    try:
+        async with session.get(
+            f"{scheme}://{host}:{port}/",
+            timeout=aiohttp.ClientTimeout(total=PROBE_TIMEOUT_S),
+            ssl=False if scheme == "https" else None,  # no credentials travel
+            allow_redirects=False,
+        ) as resp:
+            page = await resp.content.read(_PROBE_MAX_BYTES)
+            location = resp.headers.get("Location", "")
+    except (TimeoutError, aiohttp.ClientError):
+        return False
+    text = (location + page.decode("utf-8", "replace")).lower()
+    return "/luci" in text or "openwrt" in text
+
+
+async def async_check_address(
+    session: aiohttp.ClientSession, host: str
+) -> AddressCheck:
+    """Find out, without credentials, what answers at ``host``.
+
+    The setup guide's version of :func:`async_probe_ubus`: the same
+    anonymous attempts, but a failure is told apart so the guide can say
+    what to do. Never raises for an address that does not work.
+    """
+    answered: list[tuple[str, int]] = []
+    present = False
+    for protocol, port in _PROBE_ATTEMPTS:
+        try:
+            if await _probe_ubus_once(session, host, protocol, port):
+                return AddressCheck(ADDRESS_OPENWRT, protocol, port)
+            answered.append((protocol, port))
+        except (aiohttp.ClientConnectorDNSError, aiohttp.InvalidURL):
+            return AddressCheck(ADDRESS_NAME_UNKNOWN)
+        except TimeoutError:
+            pass
+        except aiohttp.ClientSSLError:
+            present = True
+        except aiohttp.ClientConnectorError as err:
+            present = present or isinstance(err.os_error, ConnectionRefusedError)
+        except aiohttp.ClientError:
+            present = True
+    for protocol, port in answered:
+        if await _is_openwrt_page(session, host, protocol, port):
+            return AddressCheck(ADDRESS_NO_UBUS)
+    if answered:
+        return AddressCheck(ADDRESS_OTHER_DEVICE)
+    return AddressCheck(ADDRESS_CLOSED if present else ADDRESS_NO_ANSWER)
+
+
 class OpenWrtAPI:
     """Async client for OpenWrt ubus / rpcd JSON-RPC.
 

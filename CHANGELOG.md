@@ -4,6 +4,27 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Startassistent für neue Router.** Er fragt nur Adresse und Passwort, findet Port und Protokoll
+  selbst und erklärt bei Problemen, was zu tun ist (Gerät aus, falsche Adresse, Paket fehlt, kein
+  OpenWrt, falsches Passwort). Der bisherige Weg mit allen Angaben bleibt wählbar. Details:
+  `docs/setup-guide.md`.
+- **Option „Rechte-Datei auf dem Router aktuell halten“** (`acl_auto_deploy`, standardmäßig an).
+
+### Changed
+
+- **Die Prüfung der Rechte ist jetzt eine verständliche Auswahl** statt einer Checkliste mit
+  Häkchen, auch bei entdeckten Routern. Die Befehle zum Selbstausführen stehen in einem eigenen
+  Schritt.
+
+### Fixed
+
+- **Die Rechte-Datei (rpcd-ACL) landete auch ohne Zustimmung auf neuen Routern.** Blieb das Häkchen
+  bei der Einrichtung leer, schrieb die Integration sie direkt danach beim ersten Start trotzdem.
+  Wer jetzt „ohne am Router etwas zu ändern“ wählt, bekommt genau das. Für schon eingerichtete
+  Router ändert sich nichts, die Datei wird dort weiter aktuell gehalten.
+
 ## [1.59.15] - 2026-12-27
 
 ### Added

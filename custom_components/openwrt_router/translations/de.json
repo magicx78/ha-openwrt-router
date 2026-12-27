@@ -27,7 +27,8 @@
           "self_healing_enabled": "Self-Healing für alle Router (self_healing_enabled)",
           "follow_master_enabled": "Master für andere Router: WLAN-Netze folgen diesem Router (follow_master_enabled)",
           "discovery_suggest": "Weitere OpenWrt-Geräte im LAN vorschlagen (discovery_suggest)",
-          "llm_connector_enabled": "Nur lesender LLM-Zugang für alle Router (llm_connector_enabled)"
+          "llm_connector_enabled": "Nur lesender LLM-Zugang für alle Router (llm_connector_enabled)",
+          "acl_auto_deploy": "Rechte-Datei auf dem Router aktuell halten (acl_auto_deploy)"
         },
         "data_description": {
           "extended_wifi_sensors": "Schaltet alle Sensoren pro Funkmodul, pro SSID (AP) und pro Port dieses Routers auf einmal ein statt einzeln. Ausschalten deaktiviert nur die Sensoren, die dieser Schalter eingeschaltet hat; selbst deaktivierte Sensoren bleiben unberührt. Wirksam nach etwa 30 Sekunden.",
@@ -53,7 +54,8 @@
           "self_healing_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Standardmäßig an. Nur beobachten: Zeichnet die Wurzelvorfälle der Netzwerk-Intelligenz auf, analysiert sie und zeigt Empfehlungen. Diese Version ändert nie etwas an einem Router: keine eigene Router-Abfrage, keine Reparatur, nichts geschieht von selbst. Dazu kommen ein nur lesender Tab „Self-Healing“ im Panel (seine Daten auch über die Schnittstelle des Panels lesbar), nur lesende Entitäten (sieben für die ganze Flotte und je Router ein Modus-Sensor) und ein Ereignis für jede neue Empfehlung. Gespeichert werden nur Router-Kennungen, Vorfall-Kennungen und Ursachen-Codes, nie MAC-Adressen, IP-Adressen, Hostnamen oder Client-Namen, in einem eigenen Speicher (höchstens 500 Einträge, 1 MB). Nur Administratoren sehen die Einträge; andere Benutzer sehen nur Zahlen, und nur solange das Panel für alle Benutzer geöffnet ist. Drücke auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN werden im Audit-Log festgehalten, auch mit diesem Schalter aus; während einer Reparatur würden sie abgelehnt, diese Version startet aber keine. Ausschalten beendet das Modul und entfernt seine Entitäten; die gespeicherten Einträge bleiben.",
           "follow_master_enabled": "Standardmäßig aus. An: Nach dem Speichern fragt ein zweiter Schritt, welche Router diesem folgen und welche WLAN-Netze. Wird ein solches Netz hier geschaltet (in Home Assistant oder direkt am Router), schaltet dasselbe Netz auf jedem Folger nacheinander mit. Wieder aus: Nichts folgt mehr; die gewählten Router und Netze bleiben gespeichert. Keine neuen Entitäten.",
           "discovery_suggest": "Sucht in den DHCP-Leases und LLDP-Nachbarn dieses Routers nach OpenWrt-Geräten ohne Eintrag (Hostname „openwrt…“ oder LLDP-Beschreibung „OpenWrt“) und bietet sie unter „Entdeckt“ an. Jeder Kandidat wird pro Home-Assistant-Lauf einmal ohne Passwort geprüft. Kein Netzwerk-Scan.",
-          "llm_connector_enabled": "Ein Schalter für die ganze Flotte, standardmäßig aus; nur sichtbar, wenn Home Assistant die nötigen LLM-Funktionen hat (2026.11 oder neuer). An: meldet die nur lesende LLM-Schnittstelle „openwrt_router“ mit sieben Werkzeugen an (Überblick, Router-Details, Gerät finden, Clients, Funkplan, Vorfälle, Self-Healing-Status), nur für Administratoren, zum Beispiel für einen MCP-Client wie Claude Desktop oder Claude Code. Den Client nur mit /api/mcp/openwrt_router verbinden (mit OAuth), nicht mit dem allgemeinen MCP-Zugang. Die Werkzeuge fragen nie einen Router ab und ändern nichts; sie lesen nur die Daten, die die Integration schon hat. Achtung: Jede Antwort geht an den Anbieter des verwendeten Sprachmodells (Hostnamen und IP-Adressen im Klartext, MAC-Adressen nur als Pseudonym). Ein lokales Modell schützt am besten. Nicht im selben Client mit Werkzeugen kombinieren, die etwas ändern können: Netzwerkdaten können Text enthalten, der das Modell lenken will. Ein eigener Administrator-Benutzer für den Client wird empfohlen. Aufrufe werden stündlich im Audit-Log gezählt; höchstens 30 Aufrufe pro Minute und Benutzer."
+          "llm_connector_enabled": "Ein Schalter für die ganze Flotte, standardmäßig aus; nur sichtbar, wenn Home Assistant die nötigen LLM-Funktionen hat (2026.11 oder neuer). An: meldet die nur lesende LLM-Schnittstelle „openwrt_router“ mit sieben Werkzeugen an (Überblick, Router-Details, Gerät finden, Clients, Funkplan, Vorfälle, Self-Healing-Status), nur für Administratoren, zum Beispiel für einen MCP-Client wie Claude Desktop oder Claude Code. Den Client nur mit /api/mcp/openwrt_router verbinden (mit OAuth), nicht mit dem allgemeinen MCP-Zugang. Die Werkzeuge fragen nie einen Router ab und ändern nichts; sie lesen nur die Daten, die die Integration schon hat. Achtung: Jede Antwort geht an den Anbieter des verwendeten Sprachmodells (Hostnamen und IP-Adressen im Klartext, MAC-Adressen nur als Pseudonym). Ein lokales Modell schützt am besten. Nicht im selben Client mit Werkzeugen kombinieren, die etwas ändern können: Netzwerkdaten können Text enthalten, der das Modell lenken will. Ein eigener Administrator-Benutzer für den Client wird empfohlen. Aufrufe werden stündlich im Audit-Log gezählt; höchstens 30 Aufrufe pro Minute und Benutzer.",
+          "acl_auto_deploy": "An: Beim Start der Integration wird die Datei mit den Rechten (rpcd-ACL) auf dem Router geprüft und bei Bedarf neu geschrieben, dabei startet rpcd kurz neu. Aus: Die Datei wird nur gelesen. Wirkt ab dem nächsten Laden dieses Eintrags."
         }
       },
       "switch": {
@@ -146,12 +148,70 @@
           "device_kind": "Gerät"
         },
         "data_description": {
-          "device_kind": "Einen OpenWrt-Router (ubus/rpcd) oder einen verwalteten Switch, der SNMP v2c beantwortet (nur lesend)."
+          "device_kind": "Mit dem Startassistenten brauchst du nur die Adresse und das Passwort des Routers. Ein Switch muss verwaltet sein und SNMP v2c können, er wird nur gelesen."
+        }
+      },
+      "guide_address": {
+        "title": "Schritt 1 von 3: Adresse des Routers",
+        "description": "Gib nur die Adresse ein, den Rest findet Home Assistant selbst heraus. Geprüft wird ohne Passwort, am Router ändert sich nichts.\n\n**Wo steht die Adresse?** Es ist die, die du im Browser für die Oberfläche des Routers aufrufst. Bei einem frisch installierten OpenWrt ist das meist `{example}`. Du kannst sie direkt aus dem Browser kopieren.\n\n**Mehrere Geräte?** Füge jeden Router und jeden Access Point einzeln hinzu.",
+        "data": {
+          "host": "Adresse"
+        },
+        "data_description": {
+          "host": "Zum Beispiel {example} oder openwrt.lan"
+        }
+      },
+      "guide_no_answer": {
+        "title": "{host} antwortet nicht",
+        "description": "Unter dieser Adresse hat sich nichts gemeldet. Prüfe der Reihe nach:\n\n1. Ist der Router eingeschaltet und fertig gestartet? Das dauert ein bis zwei Minuten.\n2. Stimmt die Adresse? Öffne `http://{host}` im Browser. Erscheint die Anmeldung des Routers?\n3. Ist der Router im selben Netz wie Home Assistant? Ein Gäste- oder IoT-Netz darf oft nicht auf den Router zugreifen.",
+        "menu_options": {
+          "guide_check": "Erneut versuchen",
+          "guide_address": "Andere Adresse eingeben",
+          "router": "Alle Angaben selbst eintragen (für Erfahrene)"
+        }
+      },
+      "guide_closed": {
+        "title": "Kein Webzugang auf {host}",
+        "description": "Unter dieser Adresse ist ein Gerät, aber es bietet auf den üblichen Wegen (Port 443 und 80) keine nutzbare Weboberfläche an.\n\n- Startet der Router gerade? Warte eine Minute und versuche es erneut.\n- Hast du den Port geändert? Gib die Adresse mit Port ein, zum Beispiel `{host}:8080`.\n- Fehlt die Weboberfläche ganz? Dann melde dich per SSH am Router an und installiere sie:\n\n{packages}",
+        "menu_options": {
+          "guide_check": "Erneut versuchen",
+          "guide_address": "Andere Adresse eingeben",
+          "router": "Alle Angaben selbst eintragen (für Erfahrene)"
+        }
+      },
+      "guide_no_ubus": {
+        "title": "Dem Router fehlt ein Baustein",
+        "description": "**{host}** ist ein OpenWrt-Router, aber die Schnittstelle für Home Assistant (ubus über HTTP) antwortet nicht. Es fehlt ein kleines Paket.\n\nMelde dich per SSH am Router an und führe die zwei passenden Zeilen aus. Der Router braucht dafür Internet. Danach auf „Erneut versuchen“ tippen.\n\n{packages}",
+        "menu_options": {
+          "guide_check": "Erneut versuchen",
+          "guide_address": "Andere Adresse eingeben",
+          "router": "Alle Angaben selbst eintragen (für Erfahrene)"
+        }
+      },
+      "guide_other_device": {
+        "title": "Das ist wohl kein OpenWrt-Router",
+        "description": "Unter **{host}** antwortet ein Gerät, aber nicht wie OpenWrt. Vielleicht gehört die Adresse zu einem anderen Gerät, oder auf dem Router läuft noch die Software des Herstellers.\n\nDiese Integration braucht OpenWrt. Öffne `http://{host}` im Browser: Steht dort „OpenWrt“ oder „LuCI“?",
+        "menu_options": {
+          "guide_check": "Erneut versuchen",
+          "guide_address": "Andere Adresse eingeben",
+          "router": "Alle Angaben selbst eintragen (für Erfahrene)"
+        }
+      },
+      "guide_login": {
+        "title": "Schritt 2 von 3: Anmelden",
+        "description": "OpenWrt gefunden unter **{address}**.\n\nMelde dich mit denselben Daten an wie auf der Weboberfläche des Routers. Hast du dort noch kein Passwort vergeben, lege zuerst eines fest (im Browser unter „System“ und dann „Administration“).\n\nHome Assistant speichert das Passwort bei sich und schickt es nur an diesen Router. Beginnt die Adresse mit `http://`, geht es unverschlüsselt durch dein Heimnetz.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        },
+        "data_description": {
+          "username": "Bei OpenWrt fast immer „root“",
+          "password": "Das Passwort der Router-Oberfläche, nicht das WLAN-Passwort"
         }
       },
       "router": {
         "title": "Mit OpenWrt-Router verbinden",
-        "description": "Gib die Verbindungsdaten deines OpenWrt-Routers ein. Auf dem Router müssen rpcd und uhttpd laufen.",
+        "description": "Gib alle Verbindungsdaten selbst ein, zum Beispiel bei einem geänderten Port. Auf dem Router müssen rpcd und uhttpd mit ubus laufen.",
         "data": {
           "host": "Host / IP-Adresse",
           "port": "Port",
@@ -166,6 +226,70 @@
           "username": "rpcd-Benutzername, üblicherweise 'root'",
           "password": "Router-Passwort"
         }
+      },
+      "rights_ok": {
+        "title": "Letzter Schritt: Alles Wichtige klappt",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nDu kannst den Router jetzt hinzufügen. Empfohlen ist, vorher die Rechte einzurichten: Dann funktionieren auch Zusatzfunktionen, die diese Prüfung nicht einzeln testet.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.",
+        "menu_options": {
+          "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
+          "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern"
+        }
+      },
+      "rights_partial": {
+        "title": "Letzter Schritt: Fast alles klappt",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nDie Grundfunktionen gehen. Bei ❌ fehlt ein Recht oder ein Paket, oder das Gerät hat die Funktion nicht (zum Beispiel ein Router ohne WLAN).\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.",
+        "menu_options": {
+          "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
+          "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern",
+          "checklist": "Erneut prüfen",
+          "rights_manual": "Befehle anzeigen und selbst ausführen (für Erfahrene)"
+        }
+      },
+      "rights_missing": {
+        "title": "Letzter Schritt: Dem Router fehlen Rechte",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nDie Anmeldung stimmt, aber der Router gibt wichtige Daten noch nicht frei. Ohne die Rechte zeigt Home Assistant nur wenig an.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.",
+        "menu_options": {
+          "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
+          "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern",
+          "checklist": "Erneut prüfen",
+          "rights_manual": "Befehle anzeigen und selbst ausführen (für Erfahrene)"
+        }
+      },
+      "rights_unreachable": {
+        "title": "Prüfung gerade nicht möglich",
+        "description": "**{host}** hat die Prüfung der Rechte nicht beantwortet. Meist startet der Router oder sein Anmeldedienst gerade neu. Warte eine Minute und versuche es noch einmal.",
+        "menu_options": {
+          "checklist": "Erneut prüfen",
+          "rights_setup": "Rechte erneut einrichten",
+          "finish": "Router so hinzufügen",
+          "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern"
+        }
+      },
+      "rights_failed": {
+        "title": "Rechte konnten nicht eingerichtet werden",
+        "description": "Home Assistant durfte die Datei `{acl_path}` nicht auf **{host}** schreiben oder hat den Router dabei nicht erreicht. Auch der zweite Weg über SSH hat nicht geklappt.\n\nDu kannst es noch einmal versuchen, die Befehle selbst ausführen oder den Router ohne diese Rechte hinzufügen. SSH mit Passwort lässt sich auf dem Router unter „System“, „Administration“, „SSH-Zugriff“ einschalten.",
+        "menu_options": {
+          "rights_setup": "Erneut versuchen",
+          "rights_manual": "Befehle anzeigen und selbst ausführen (für Erfahrene)",
+          "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern"
+        }
+      },
+      "rights_unchanged": {
+        "title": "Rechte sind da, etwas fehlt trotzdem",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nDie Datei mit den Rechten liegt auf dem Router, trotzdem geht nicht alles. Das ist normal, wenn das Gerät die Funktion nicht hat, zum Beispiel kein WLAN. Sonst fehlt meist ein Paket, die Befehle dafür kannst du dir anzeigen lassen.",
+        "menu_options": {
+          "finish": "Router so hinzufügen",
+          "checklist": "Erneut prüfen",
+          "rights_manual": "Befehle anzeigen und selbst ausführen (für Erfahrene)"
+        }
+      },
+      "rights_manual": {
+        "title": "Selbst einrichten per SSH",
+        "description": "Melde dich mit `ssh root@{host}` am Router an.\n\n**1. Fehlende Pakete installieren** (die passende Zeile, der Router braucht dafür Internet)\n\n{packages}\n\n**2. Rechte eintragen**\n\n{commands}\n\nOptional: Mit dem Paket `lldpd` erkennt die Integration die Verkabelung zwischen Routern zuverlässiger.\n\nMit **OK** wird erneut geprüft."
+      },
+      "finish": {
+        "title": "Fertig eingerichtet",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nMit **OK** fügst du den Router hinzu."
       },
       "snmp_switch": {
         "title": "Mit verwaltetem Switch verbinden",
@@ -184,16 +308,6 @@
       "snmp_switch_confirm": {
         "title": "Switch gefunden: {host}",
         "description": "**Name:** {name}{model}\n**Beschreibung:** {description}\n**Schnittstellen:** {interfaces}\n**Verkehrszähler:** {counters} Bit\n\nBestätige, um den Switch hinzuzufügen."
-      },
-      "checklist": {
-        "title": "Router-Konfiguration prüfen — {host}",
-        "description": "**Modell:** {model}\n\n**ubus-Berechtigungen:**\n\n{checklist}\n\n---\n\n{status}\n\nKlicke **Weiter** um fortzufahren (auch bei fehlenden Berechtigungen möglich).",
-        "data": {
-          "deploy_acl": "Berechtigungen automatisch einrichten (ACL via ubus deployen + rpcd neu starten)"
-        },
-        "data_description": {
-          "deploy_acl": "Schreibt die rpcd-ACL-Datei via ubus auf den Router und startet rpcd neu. Blockiert der Router den ubus-Dateizugriff, wird ein SSH-Fallback mit denselben Zugangsdaten versucht. Danach werden die Berechtigungen erneut geprüft."
-        }
       },
       "reauth_rpcd_setup": {
         "title": "rpcd antwortet nicht auf {host}",
@@ -229,19 +343,16 @@
     },
     "error": {
       "cannot_connect": "Verbindung zum Router nicht möglich. Prüfe Host, Port und Protokoll und stelle sicher, dass der Router erreichbar ist.",
-      "invalid_auth": "Authentifizierung fehlgeschlagen. Prüfe Benutzername und Passwort.",
-      "invalid_host": "Ungültige Host-Adresse. Verwende eine gültige IP-Adresse oder einen gültigen Hostnamen.",
+      "invalid_auth": "Benutzername oder Passwort stimmt nicht. Es sind dieselben Daten wie auf der Weboberfläche des Routers, nicht das WLAN-Passwort.",
+      "invalid_host": "Diese Adresse geht nicht. Gib eine IP-Adresse wie 192.168.1.1 oder einen Namen wie openwrt.lan ein.",
       "timeout": "Zeitüberschreitung bei der Verbindung. Der Router ist möglicherweise nicht erreichbar oder überlastet.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Log.",
       "rpcd_setup_required": "rpcd ist auf diesem Router nicht konfiguriert. Per SSH auf dem Router ausführen: opkg update && opkg install rpcd rpcd-mod-rpcsys && uci set rpcd.@rpcd[0].socket='/var/run/ubus/ubus.sock' && uci set rpcd.@rpcd[0].timeout=30 && uci commit rpcd && service rpcd restart",
-      "acl_deploy_failed": "Automatisches ACL-Deployment fehlgeschlagen — der Router hat ubus file/write abgelehnt und auch der SSH-Fallback war nicht erfolgreich. Bitte die ACL manuell mit den oben gezeigten SSH-Befehlen einspielen und erneut prüfen.",
-      "acl_deploy_no_change": "Die ACL-Datei wurde geschrieben, aber die Berechtigungen haben sich nach erneuter Prüfung nicht geändert. Möglicherweise ist rpcd noch nicht fertig neu gestartet oder es fehlen Pakete — siehe Installationsbefehle oben, dann erneut versuchen.",
-      "acl_already_current": "Die ACL-Datei auf dem Router ist bereits aktuell — die fehlenden Berechtigungen haben eine andere Ursache (fehlende Pakete oder ausstehender rpcd-Neustart). Siehe Installationsbefehle oben.",
-      "acl_tiered_kept": "Der Router hat eine neuere, gestufte Zugriffsliste (ACL). Sie wurde behalten; die alte automatische ACL wurde nicht darübergeschrieben. Rechte für neue Funktionen werden über das ACL-Angebot des Kerns vergeben.",
-      "acl_check_transient": "Der Router war für die Prüfung seiner Zugriffsliste (ACL) nicht erreichbar. Es wurde nichts geändert; versuche es erneut, wenn der Router erreichbar ist.",
       "snmp_no_answer": "Der Switch hat nicht geantwortet. SNMP v2c kann die drei möglichen Ursachen nicht unterscheiden: Der Switch ist unter dieser Adresse und diesem Port nicht erreichbar, SNMP ist auf dem Switch ausgeschaltet, oder die Community ist falsch (ein Switch ignoriert eine falsche Community stillschweigend). Bitte alle drei prüfen.",
       "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
-      "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu."
+      "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",
+      "name_unknown": "Diesen Namen kennt dein Netz nicht. Prüfe die Schreibweise oder gib die IP-Adresse ein.",
+      "router_service": "Der Router antwortet, aber sein Anmeldedienst (rpcd) arbeitet nicht richtig. Starte den Router neu und versuche es nach zwei Minuten noch einmal."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",
@@ -252,6 +363,9 @@
       "cannot_connect": "Das Gerät hat nicht rechtzeitig geantwortet.",
       "not_openwrt_router": "Das Gerät antwortet nicht wie ein OpenWrt-Router (kein ubus über HTTP).",
       "discovery_address_not_supported": "Die Erkennung behandelt nur private IPv4-Adressen."
+    },
+    "create_entry": {
+      "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Network Topology“."
     }
   },
   "entity": {
@@ -847,7 +961,8 @@
     },
     "device_kind": {
       "options": {
-        "router": "OpenWrt-Router",
+        "router_guided": "OpenWrt-Router mit Startassistent (empfohlen)",
+        "router": "OpenWrt-Router, alle Angaben selbst eintragen",
         "snmp_switch": "Verwalteter Switch (SNMP v2c, nur lesend)"
       }
     },
