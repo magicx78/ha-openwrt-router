@@ -1633,6 +1633,10 @@ class OpenWrtAPI:
         # when the flags were last really read (a failed read keeps them)
         self._rc_enabled_read_at: float | None = None
         self._rc_watched_down: frozenset[str] = frozenset()
+        # Host key check of the shared SSH transport (set by the enterprise
+        # core): the router's CONFIRMED pin or None, and who hears a refusal.
+        self.ssh_pin_source: Callable[[], HostKeyPin | None] | None = None
+        self.ssh_pin_mismatch: Callable[[str, str | None], None] | None = None
 
         # Cached ifname→ssid map from luci-rpc/getWirelessDevices (populated once when
         # hostapd.*/get_status is also ACL-blocked; None = not yet fetched).
@@ -3634,8 +3638,10 @@ class OpenWrtAPI:
         """Return the per-instance SSH connection, opening it when needed.
 
         ``password=None`` selects key-auth (asyncssh falls back to the default
-        ``~/.ssh`` client keys / agent). Host-key handling is unchanged from
-        earlier releases.
+        ``~/.ssh`` client keys / agent). Once an admin has confirmed the
+        router's host key, only that key is accepted: another one ends the
+        handshake before a password is sent. Without a confirmed key the
+        host key is not checked, as in earlier releases.
 
         NOTE: no ``port=`` — SSH is port 22; ``self._port`` is the ubus HTTP port.
         """
@@ -3644,15 +3650,40 @@ class OpenWrtAPI:
             if conn is not None and not conn.is_closed():
                 return conn
             self._ssh_conn = None
-            conn = await asyncssh.connect(
-                self._host,
-                username=self._username,
-                password=password,
-                known_hosts=None,
-                connect_timeout=SSH_CONNECT_TIMEOUT,
-            )
+            pin = self.ssh_pin_source() if self.ssh_pin_source is not None else None
+            if pin is not None:
+                conn = await self._asyncssh_connect_pinned(password, pin)
+            else:
+                conn = await asyncssh.connect(
+                    self._host,
+                    username=self._username,
+                    password=password,
+                    known_hosts=None,
+                    connect_timeout=SSH_CONNECT_TIMEOUT,
+                )
             self._ssh_conn = conn
             return conn
+
+    async def _asyncssh_connect_pinned(
+        self, password: str | None, pin: HostKeyPin
+    ) -> asyncssh.SSHClientConnection:
+        """Shared connection to a router whose host key is confirmed.
+
+        A refusal surfaces as ConnectionError, which :meth:`_asyncssh_run`
+        reports like any failed SSH connection; there is no unchecked retry.
+        """
+        try:
+            client = _PinningSSHClient(pin.to_key())
+            return await _pinned_connect(self, password, client)
+        except (asyncssh.HostKeyNotVerifiable, asyncssh.KeyExchangeFailed) as err:
+            presented = _fingerprint(client.presented_key)
+            if self.ssh_pin_mismatch is not None:
+                self.ssh_pin_mismatch(pin.fingerprint, presented)
+            raise ConnectionError(
+                "SSH host key differs from the confirmed one"
+            ) from err
+        except OpenWrtHostKeyError as err:
+            raise ConnectionError(f"SSH host key check: {err.reason}") from err
 
     async def _asyncssh_drop_connection(self) -> None:
         """Close and forget the per-instance SSH connection (best effort)."""
@@ -8256,9 +8287,10 @@ def _config_parse_package_output(text: str) -> dict[str, str]:
 # Config/backup path: SSH with TOFU host-key pinning (additive block)
 # ===========================================================================
 # The shared SSH transport (OpenWrtAPI._asyncssh_get_connection) connects with
-# known_hosts=None: the router's host key is never checked. That stays as it
-# is for every existing caller. Only the config/backup path — which pulls
-# archives full of router secrets — uses async_ssh_run_pinned():
+# known_hosts=None as long as nobody has confirmed the router's host key, and
+# with the confirmed pin after that. The config/backup path — which pulls
+# archives full of router secrets — never runs without one and uses
+# async_ssh_run_pinned():
 #
 #   * first contact: one connection WITHOUT credentials reads the host key
 #     and stops before authentication; the key goes to the caller's pin

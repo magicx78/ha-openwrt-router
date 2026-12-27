@@ -514,6 +514,31 @@ class SshPinRegistry:
                 )
             raise
 
+    # -- the shared transport of the poll -----------------------------------------
+
+    @callback
+    def bind_shared(self, api: Any, router_id: str) -> None:
+        """Let the poll's SSH fallback check the confirmed pin of this router.
+
+        Only a CONFIRMED pin counts: without one (or while one is pending) the
+        fallback works as before. A refused key is audited once per key, not
+        on every poll.
+        """
+        reported: set[str | None] = set()
+
+        def _pin() -> HostKeyPin | None:
+            return self.pin(router_id)
+
+        def _mismatch(expected: str, presented: str | None) -> None:
+            if presented in reported:
+                self.stats["mismatches"] += 1
+                return
+            reported.add(presented)
+            self._audit_mismatch(router_id, expected, presented, "shared_transport")
+
+        api.ssh_pin_source = _pin
+        api.ssh_pin_mismatch = _mismatch
+
     # -- admin actions (called by SecurityActions after the guard) -------------------
 
     async def async_confirm(

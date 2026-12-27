@@ -144,8 +144,8 @@ CORE_STORE_VERSION: Final = 1
 
 # Per-router SSH host-key pins of the config/backup path (1.44.0). Own store
 # (private, atomic), keyed by router_id: the pin follows the router, not
-# its address. Only the pinned path reads it; the shared SSH transport of
-# the poll keeps its known_hosts=None behaviour.
+# its address. The shared SSH transport of the poll checks a CONFIRMED pin
+# too and works unchecked only while there is none.
 SSH_PIN_STORE_KEY: Final = f"{DOMAIN}.ssh_host_keys"
 SSH_PIN_STORE_MINOR_VERSION: Final = 1
 # What happens with a router's FIRST host key on the pinned path:

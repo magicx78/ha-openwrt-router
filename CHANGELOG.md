@@ -21,6 +21,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
   kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-switch2`, `_CARDS_VERSION` `20261227-cards14`.
 
+### Security
+
+- **SSH-Fallback:** Hat ein Administrator den SSH-Host-Key eines Routers bestätigt, akzeptiert auch die normale
+  Abfrage nur noch diesen Key. Nach einer Neuinstallation des Routers den Key im Configuration Manager unter
+  „Zugang“ zurücksetzen und neu bestätigen. Ohne bestätigten Key ändert sich nichts.
+
 ### Fixed
 
 - **Netzwerkdiagnose:** Antwortet die nächste Station nicht mehr, die früher geantwortet hat, steht dort genau das

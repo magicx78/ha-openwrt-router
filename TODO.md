@@ -213,7 +213,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (18)
+### Machbar ohne echte Hardware (17)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -240,11 +240,6 @@ Nächste Kandidaten für die Umsetzung.
   desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
   (1.58.2 (WLAN-Schalter #120, Panel #121))
-- [ ] **Gemeinsamer SSH-Pfad prüft keinen Host-Key:** der SSH-Fallback des Polls und
-      die übrigen SSH-Aufrufe außerhalb des gepinnten Wegs verbinden weiter mit
-      `known_hosts=None` (`api.py`). Der gepinnte Weg (Backup, ACL-Schreiben) meldet
-      sich seit 7c82e78 erst bei bestätigtem Key an; der erste Kontakt dort sendet
-      keine Zugangsdaten. Prüfen, ob der gemeinsame Pfad dieselben Pins nutzen kann. (Enterprise Core)
 - [ ] **Passphrase in einem Schritt ändern** (heute: ausschalten, neu einrichten, alte Archive
       umwandeln). (Configuration Manager)
 - [ ] **Klartext-Reste außerhalb der Versionen:** Archive in `removed/` und `orphaned/` werden nicht
@@ -1055,6 +1050,9 @@ Entwicklerdoku: `docs/time-machine.md`.
 Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 `docs/dev/configuration-api-v1.md`, ACL: `docs/dev/acl-tiers.md`.
 
+- [x] **Gemeinsamer SSH-Pfad prüft den Host-Key,** sobald ein Admin ihn bestätigt hat; ein anderer Key wird vor
+      der Anmeldung abgelehnt und einmal im Audit vermerkt. Ohne bestätigten Key wie bisher ohne Prüfung,
+      damit der Fallback auf keinem bestehenden Router ausfällt.
 - [x] Stabile Router-ID, Registry, Identität, Capabilities, Audit-Log (Teil 1).
 - [x] Guard mit Freigaben, Versionsspeicher, Configuration API v1 (Teil 2).
 - [x] 1.44.0: gestufte ACL über HA-Neustarts erhalten, ACL-Angebot über den Core

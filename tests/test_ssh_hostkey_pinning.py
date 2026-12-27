@@ -506,6 +506,48 @@ async def test_shared_transport_still_unpinned():
     assert "client_factory" not in kw
 
 
+def _shared_conn() -> MagicMock:
+    conn = MagicMock()
+    conn.run = AsyncMock(
+        return_value=SimpleNamespace(exit_status=0, stdout=b"x", stderr=b"")
+    )
+    conn.is_closed = MagicMock(return_value=False)
+    conn.wait_closed = AsyncMock()
+    return conn
+
+
+@pytest.mark.asyncio
+async def test_shared_transport_checks_a_confirmed_pin():
+    api = _api()
+    api.ssh_pin_source = lambda: HostKeyPin.from_key(KEY_A, _HOST)
+    mock = AsyncMock(return_value=_shared_conn())
+    with patch("custom_components.openwrt_router.api.asyncssh.connect", mock):
+        assert await api._run_ssh("true") == "x"
+        assert await api._run_ssh("true") == "x"
+    mock.assert_awaited_once()  # still one connection per poll
+    trusted, cas, revoked = mock.await_args.kwargs["known_hosts"]
+    assert [k.public_data for k in trusted] == [KEY_A.public_data]
+    assert (cas, revoked) == ([], [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("other", [KEY_B, KEY_ECDSA])
+async def test_shared_transport_refuses_another_key_before_the_password(other):
+    api = _api()
+    pin = HostKeyPin.from_key(KEY_A, _HOST)
+    api.ssh_pin_source = lambda: pin
+    seen: list[tuple[str, str | None]] = []
+    api.ssh_pin_mismatch = lambda expected, got: seen.append((expected, got))
+    router = FakeRouter(other)
+    with _patched(router):
+        assert await api._run_ssh("true") is None
+        rc, _out, err = await api._run_ssh_detached("true")
+    assert rc < 0 and b"host key" in err
+    assert router.auth_attempts == []  # nothing was sent, no unchecked retry
+    assert len(router.connect_kwargs) == 2
+    assert {e for e, _got in seen} == {pin.fingerprint}
+
+
 # ---------------------------------------------------------------------------
 # Pieces: pin model, client decision, asyncssh known_hosts semantics
 # ---------------------------------------------------------------------------

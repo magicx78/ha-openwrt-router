@@ -125,7 +125,10 @@ Für das Backup und das ACL-Schreiben per SSH merkt sich der Core je Router den 
   `security.ssh_pin_mismatch` (kritisch). Kein Rückfall auf ungeprüftes SSH.
 - **Router neu installiert:** Key mit `ssh_pin_reset` vergessen, beim nächsten Kontakt neu
   bestätigen.
-- Der bisherige SSH-Fallback des Polls bleibt unverändert.
+- **SSH-Fallback des Polls:** Sobald ein Key bestätigt ist, prüft ihn auch der gemeinsame SSH-Weg
+  (Poll, Schalter und Knöpfe über SSH) vor der Anmeldung. Ein anderer Key wird abgelehnt, ohne dass
+  ein Passwort hinausgeht; im Audit steht das einmal je Key, nicht bei jedem Poll. Alles über ubus läuft
+  weiter. Ohne bestätigten Key arbeitet der Fallback wie bisher ohne Prüfung.
 
 ## Audit-Log
 

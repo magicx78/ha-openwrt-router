@@ -664,8 +664,8 @@ eine Gedächtnisstütze, keine Anleitung für Ihr Gerät.
   - Nach der ersten Ablehnung versucht ein Lauf keine weiteren SSH-Verbindungen. `denied`
     zählt nicht als „Weg fehlt“: der Manager weicht deshalb nicht still auf einen anderen
     SSH-Weg aus.
-  - Bevorzugen Sie trotzdem den cgi-Weg mit **HTTPS**: Der SSH-Fallback des Polls (nicht des
-    Managers) prüft den Host-Key weiterhin nicht.
+  - Der SSH-Fallback des Polls prüft denselben Key, sobald er bestätigt ist. Ohne bestätigten Key
+    arbeitet er ohne Prüfung; bevorzugen Sie deshalb den cgi-Weg mit **HTTPS** oder bestätigen Sie den Key.
 - **HTTP-Einträge holen kein Archiv über `cgi-backup`.** Archiv und Sitzungs-Token gingen
   sonst unverschlüsselt durchs Netz; der Manager weicht auf den gepinnten SSH-Weg aus und lehnt
   das Archiv-Backup ohne ihn ab (Grund `insecure_transport` in Sensor und Übersicht). Die
