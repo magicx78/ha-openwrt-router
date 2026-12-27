@@ -156,6 +156,8 @@ class TestOptionsFlow:
             "discovery_suggest",
             # Hint on new OpenWrt releases: per router, on by default.
             "release_check_enabled",
+            # Setup guide: keep the rights file up to date, on by default.
+            "acl_auto_deploy",
         }
         assert llm_keys <= keys
 

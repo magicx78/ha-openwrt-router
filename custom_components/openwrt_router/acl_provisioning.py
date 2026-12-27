@@ -170,7 +170,8 @@ class AclEnsureOutcome:
 
     ``reason``: ``current`` (v8 already there), ``tiered_kept`` (an approved
     tiered ACL, left alone), ``transient`` (read failed on a network blip,
-    nothing written), or the redeploy reason ``missing`` / ``outdated`` /
+    nothing written), ``write_off`` (a deploy was due, but the owner does not
+    want writes), or the redeploy reason ``missing`` / ``outdated`` /
     ``corrupted`` / ``unverifiable`` with ``written`` True.
     ``deployed`` is the parsed file content after the run when known
     (``known``), else None. ``missing_base_rights``: only for
@@ -214,7 +215,7 @@ async def ensure_acl(api: OpenWrtAPI) -> bool:
 
 
 async def ensure_acl_outcome(
-    api: OpenWrtAPI, *, respect_offer: bool = False
+    api: OpenWrtAPI, *, respect_offer: bool = False, allow_write: bool = True
 ) -> AclEnsureOutcome:
     """:func:`ensure_acl` with the outcome; ONE ``file/read`` either way.
 
@@ -228,7 +229,12 @@ async def ensure_acl_outcome(
     rights is still kept (only an approved offer changes it), but logged
     as a warning and reported in ``missing_base_rights`` (setup turns that
     into a repair issue).
+
+    ``allow_write=False`` (the owner chose "change nothing on the router"):
+    only the read; where a deploy would follow, the outcome is
+    ``write_off`` and the router stays as it is.
     """
+    parsed: Any = None
     # Read the currently deployed ACL and decide whether a (re)deploy is needed.
     # file/read returns {"data": "<content>"} on success and raises
     # OpenWrtMethodNotFoundError when the file is missing (ubus NOT_FOUND = 4)
@@ -325,6 +331,10 @@ async def ensure_acl_outcome(
             # and 300s polling — forever.
             reason = "outdated"
 
+    if not allow_write:
+        _LOGGER.debug("rpcd ACL on %s is %s, writing is off", api._host, reason)
+        known = isinstance(parsed, dict)
+        return AclEnsureOutcome(False, "write_off", known, parsed if known else None)
     await _deploy_acl(api, reason)
     return AclEnsureOutcome(True, reason, True, RPCD_ACL_CONTENT)
 
@@ -1633,6 +1643,7 @@ async def ensure_acl_respecting_offer(
     api: OpenWrtAPI,
     *,
     observe: Callable[[AclEnsureOutcome], None] | None = None,
+    allow_write: bool = True,
 ) -> bool:
     """Like :func:`ensure_acl`, but never overwrites a deployed tiered ACL.
 
@@ -1647,7 +1658,7 @@ async def ensure_acl_respecting_offer(
     into the rf.* capabilities); an error in it is logged, never raised.
     Raises AclDeployError like ``ensure_acl``.
     """
-    outcome = await ensure_acl_outcome(api, respect_offer=True)
+    outcome = await ensure_acl_outcome(api, respect_offer=True, allow_write=allow_write)
     if observe is not None:
         try:
             observe(outcome)

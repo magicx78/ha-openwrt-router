@@ -148,8 +148,12 @@ async def test_menu_offers_router_and_switch() -> None:
     keys = _schema_keys(result)
     assert list(keys) == ["device_kind"]
     selector = result["data_schema"].schema[keys["device_kind"]]
-    assert selector.config["options"] == ["router", "snmp_switch"]
-    assert keys["device_kind"].default() == "router"
+    assert selector.config["options"] == [
+        "router_guided",
+        "router",
+        "snmp_switch",
+    ]
+    assert keys["device_kind"].default() == "router_guided"
 
     switch = await _flow().async_step_user({"device_kind": "snmp_switch"})
     assert (switch["type"], switch["step_id"]) == ("form", "snmp_switch")
@@ -193,7 +197,7 @@ async def test_user_with_input_still_router() -> None:
     # through Home Assistant's own schema check of the user form, too
     shown = await _flow().async_step_user()
     checked = shown["data_schema"](dict(ROUTER_INPUT))
-    assert checked["device_kind"] == "router"
+    assert checked["device_kind"] == "router_guided"
     assert checked["host"] == "192.168.1.1"
 
 
@@ -727,9 +731,10 @@ async def test_fdb_toggle_saved() -> None:
 # the step follow_master. Updated for discovery (1.56.0, plan 2026-12-01
 # discovery P3): the box discovery_suggest in init. Updated for the LLM
 # connector (plan 2026-12-07): the box llm_connector_enabled in init.
-# Updated for the hint on new OpenWrt releases: the box release_check_enabled.
+# Updated for the hint on new OpenWrt releases (box release_check_enabled) and
+# the setup guide (box acl_auto_deploy).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "4e526af24d048c0c90ea20b26926e30b8269f5bec4ffcc02400ddebd76c69708"
+    "ee6d0a988a91052fbabafd08931528b4983eef73dea463bbc791ebbe895bc1e2"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

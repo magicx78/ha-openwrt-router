@@ -28,7 +28,8 @@
           "follow_master_enabled": "Master for other routers: Wi-Fi networks follow this router (follow_master_enabled)",
           "discovery_suggest": "Suggest further OpenWrt devices in the LAN (discovery_suggest)",
           "release_check_enabled": "Hint on new OpenWrt releases (release_check_enabled)",
-          "llm_connector_enabled": "Read-only LLM access for all routers (llm_connector_enabled)"
+          "llm_connector_enabled": "Read-only LLM access for all routers (llm_connector_enabled)",
+          "acl_auto_deploy": "Keep the rights file on the router up to date (acl_auto_deploy)"
         },
         "data_description": {
           "extended_wifi_sensors": "Enables all per-radio, per-SSID (AP) and per-port sensors of this router at once instead of one by one. Turning it off disables only the sensors this switch enabled; sensors you disabled yourself are never touched. Takes effect after about 30 seconds.",
@@ -55,7 +56,8 @@
           "follow_master_enabled": "Off by default. On: after saving, a second step asks which routers follow this one and which Wi-Fi networks. Switching such a network here (in Home Assistant or on the router itself) then switches the same network on every follower, one after the other. Off again: nothing follows any more; the chosen routers and networks stay stored. No new entities.",
           "discovery_suggest": "Looks among this router's DHCP leases and LLDP neighbours for OpenWrt devices without an entry (host name \"openwrt…\" or LLDP description \"OpenWrt\") and offers them under Discovered. Each candidate is checked once per Home Assistant run without a password. No scan of the network.",
           "release_check_enabled": "On by default. Shows whether a newer OpenWrt release is out for this router; nothing is ever installed. For this, Home Assistant loads public lists from downloads.openwrt.org at most once a day for all routers together and compares them locally. No data about you, your network or your devices is sent; as with any web request, the server sees your public IP address. Off: this router's hint is unavailable; with all routers off nothing is requested.",
-          "llm_connector_enabled": "One switch for the whole fleet, off by default; only shown when Home Assistant has the LLM features it needs (2026.11 or newer). On: registers the read-only LLM API \"openwrt_router\" with seven tools (overview, router detail, find a device, clients, radio plan, incidents, Self-Healing status) for administrators only, for example for an MCP client such as Claude Desktop or Claude Code. Connect the client only to /api/mcp/openwrt_router (with OAuth), not to the general MCP endpoint. The tools never call a router and never change anything; they read the data the integration already has. Warning: every answer goes to the provider of the language model you use (host names and IP addresses in plain text; MAC addresses only as a pseudonym). A local model is the strongest protection. Do not combine this API with tools that can change things in the same client: network data can contain text that tries to steer the model. A dedicated administrator user for the client is recommended. Calls are counted per hour in the audit log; at most 30 calls per minute and user."
+          "llm_connector_enabled": "One switch for the whole fleet, off by default; only shown when Home Assistant has the LLM features it needs (2026.11 or newer). On: registers the read-only LLM API \"openwrt_router\" with seven tools (overview, router detail, find a device, clients, radio plan, incidents, Self-Healing status) for administrators only, for example for an MCP client such as Claude Desktop or Claude Code. Connect the client only to /api/mcp/openwrt_router (with OAuth), not to the general MCP endpoint. The tools never call a router and never change anything; they read the data the integration already has. Warning: every answer goes to the provider of the language model you use (host names and IP addresses in plain text; MAC addresses only as a pseudonym). A local model is the strongest protection. Do not combine this API with tools that can change things in the same client: network data can contain text that tries to steer the model. A dedicated administrator user for the client is recommended. Calls are counted per hour in the audit log; at most 30 calls per minute and user.",
+          "acl_auto_deploy": "On: when the integration starts, the file with the rights (rpcd ACL) on the router is checked and rewritten if needed; rpcd restarts briefly. Off: the file is only read. Takes effect the next time this entry is loaded."
         }
       },
       "switch": {
@@ -148,12 +150,70 @@
           "device_kind": "Device"
         },
         "data_description": {
-          "device_kind": "An OpenWrt router (ubus/rpcd) or a managed switch that answers SNMP v2c (read-only)."
+          "device_kind": "With the setup guide you only need the address and the password of the router. A switch must be managed and speak SNMP v2c; it is only read."
+        }
+      },
+      "guide_address": {
+        "title": "Step 1 of 3: Address of the router",
+        "description": "Enter only the address, Home Assistant finds out the rest. The check uses no password and changes nothing on the router.\n\n**Where do I find the address?** It is the one you open in the browser for the web interface of the router. On a freshly installed OpenWrt it is usually `{example}`. You can copy it straight from the browser.\n\n**Several devices?** Add every router and every access point one by one.",
+        "data": {
+          "host": "Address"
+        },
+        "data_description": {
+          "host": "For example {example} or openwrt.lan"
+        }
+      },
+      "guide_no_answer": {
+        "title": "{host} does not answer",
+        "description": "Nothing answered at this address. Check in this order:\n\n1. Is the router switched on and fully started? That takes one to two minutes.\n2. Is the address right? Open `http://{host}` in the browser. Does the login page of the router appear?\n3. Is the router in the same network as Home Assistant? A guest or IoT network often may not reach the router.",
+        "menu_options": {
+          "guide_check": "Try again",
+          "guide_address": "Enter another address",
+          "router": "Enter all details by hand (experienced users)"
+        }
+      },
+      "guide_closed": {
+        "title": "No web access on {host}",
+        "description": "There is a device at this address, but it offers no usable web interface in the usual places (port 443 and 80).\n\n- Is the router just starting? Wait a minute and try again.\n- Did you change the port? Enter the address with the port, for example `{host}:8080`.\n- Is there no web interface at all? Then log in to the router over SSH and install it:\n\n{packages}",
+        "menu_options": {
+          "guide_check": "Try again",
+          "guide_address": "Enter another address",
+          "router": "Enter all details by hand (experienced users)"
+        }
+      },
+      "guide_no_ubus": {
+        "title": "The router lacks a component",
+        "description": "**{host}** is an OpenWrt router, but the interface for Home Assistant (ubus over HTTP) does not answer. A small package is missing.\n\nLog in to the router over SSH and run the two matching lines. The router needs internet access for this. Then pick \"Try again\".\n\n{packages}",
+        "menu_options": {
+          "guide_check": "Try again",
+          "guide_address": "Enter another address",
+          "router": "Enter all details by hand (experienced users)"
+        }
+      },
+      "guide_other_device": {
+        "title": "This does not look like an OpenWrt router",
+        "description": "A device answers at **{host}**, but not like OpenWrt. The address may belong to another device, or the router still runs the software of its manufacturer.\n\nThis integration needs OpenWrt. Open `http://{host}` in the browser: does it say \"OpenWrt\" or \"LuCI\"?",
+        "menu_options": {
+          "guide_check": "Try again",
+          "guide_address": "Enter another address",
+          "router": "Enter all details by hand (experienced users)"
+        }
+      },
+      "guide_login": {
+        "title": "Step 2 of 3: Log in",
+        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If you have not set a password there yet, set one first (in the browser under \"System\", then \"Administration\").\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "Almost always \"root\" on OpenWrt",
+          "password": "The password of the router interface, not the Wi-Fi password"
         }
       },
       "router": {
         "title": "Connect to OpenWrt Router",
-        "description": "Enter the connection details for your OpenWrt router. The router must have rpcd and uhttpd running.",
+        "description": "Enter all connection details yourself, for example for a changed port. The router must run rpcd and uhttpd with ubus.",
         "data": {
           "host": "Host / IP Address",
           "port": "Port",
@@ -168,6 +228,70 @@
           "username": "rpcd username, usually 'root'",
           "password": "Router password"
         }
+      },
+      "rights_ok": {
+        "title": "Last step: Everything important works",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nYou can add the router now. Setting up the rights first is recommended: then extra functions work too that this check does not test one by one.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.",
+        "menu_options": {
+          "rights_setup": "Set up the rights (recommended, changes one file on the router)",
+          "finish_unchanged": "Add without changing anything on the router"
+        }
+      },
+      "rights_partial": {
+        "title": "Last step: Almost everything works",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nThe basic functions work. ❌ means that a right or a package is missing, or that the device does not have the function (for example a router without Wi-Fi).\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.",
+        "menu_options": {
+          "rights_setup": "Set up the rights (recommended, changes one file on the router)",
+          "finish_unchanged": "Add without changing anything on the router",
+          "checklist": "Check again",
+          "rights_manual": "Show the commands and run them myself (experienced users)"
+        }
+      },
+      "rights_missing": {
+        "title": "Last step: The router needs more rights",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nThe login is right, but the router does not share important data yet. Without the rights Home Assistant shows only little.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.",
+        "menu_options": {
+          "rights_setup": "Set up the rights (recommended, changes one file on the router)",
+          "finish_unchanged": "Add without changing anything on the router",
+          "checklist": "Check again",
+          "rights_manual": "Show the commands and run them myself (experienced users)"
+        }
+      },
+      "rights_unreachable": {
+        "title": "The check is not possible right now",
+        "description": "**{host}** did not answer the check of the rights. Usually the router or its login service is just restarting. Wait a minute and try again.",
+        "menu_options": {
+          "checklist": "Check again",
+          "rights_setup": "Set up the rights again",
+          "finish": "Add the router as it is",
+          "finish_unchanged": "Add without changing anything on the router"
+        }
+      },
+      "rights_failed": {
+        "title": "The rights could not be set up",
+        "description": "Home Assistant was not allowed to write the file `{acl_path}` on **{host}**, or lost the router while doing so. The second way over SSH did not work either.\n\nYou can try again, run the commands yourself, or add the router without these rights. SSH with a password can be switched on in the router under \"System\", \"Administration\", \"SSH Access\".",
+        "menu_options": {
+          "rights_setup": "Try again",
+          "rights_manual": "Show the commands and run them myself (experienced users)",
+          "finish_unchanged": "Add without changing anything on the router"
+        }
+      },
+      "rights_unchanged": {
+        "title": "The rights are there, something is still missing",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\nThe file with the rights is on the router, but not everything works. That is normal if the device does not have the function, for example no Wi-Fi. Otherwise a package is usually missing; you can have the commands for it shown.",
+        "menu_options": {
+          "finish": "Add the router as it is",
+          "checklist": "Check again",
+          "rights_manual": "Show the commands and run them myself (experienced users)"
+        }
+      },
+      "rights_manual": {
+        "title": "Set it up yourself over SSH",
+        "description": "Log in to the router with `ssh root@{host}`.\n\n**1. Install missing packages** (the matching line, the router needs internet access for this)\n\n{packages}\n\n**2. Enter the rights**\n\n{commands}\n\nOptional: with the package `lldpd` the integration recognises the cabling between routers more reliably.\n\n**Submit** checks again."
+      },
+      "finish": {
+        "title": "Everything is set up",
+        "description": "**{name}** ({model}, {system})\n\n{features}\n\n**Submit** adds the router."
       },
       "snmp_switch": {
         "title": "Connect to a managed switch",
@@ -186,16 +310,6 @@
       "snmp_switch_confirm": {
         "title": "Switch found: {host}",
         "description": "**Name:** {name}{model}\n**Description:** {description}\n**Interfaces:** {interfaces}\n**Traffic counters:** {counters} bit\n\nConfirm to add the switch."
-      },
-      "checklist": {
-        "title": "Check Router Configuration — {host}",
-        "description": "**Model:** {model}\n\n**ubus permissions:**\n\n{checklist}\n\n---\n\n{status}\n\nClick **Next** to continue (possible even with missing permissions).",
-        "data": {
-          "deploy_acl": "Set up permissions automatically (deploy ACL via ubus + restart rpcd)"
-        },
-        "data_description": {
-          "deploy_acl": "Writes the rpcd ACL file to the router via ubus and restarts rpcd. If the router blocks ubus file access, an SSH fallback with the same credentials is attempted. Permissions are re-checked afterwards."
-        }
       },
       "reauth_rpcd_setup": {
         "title": "rpcd Not Responding on {host}",
@@ -231,19 +345,16 @@
     },
     "error": {
       "cannot_connect": "Unable to connect to the router. Check the host, port and protocol, and ensure the router is reachable.",
-      "invalid_auth": "Authentication failed. Check the username and password.",
-      "invalid_host": "Invalid host address. Use a valid IP or hostname.",
+      "invalid_auth": "Username or password is wrong. They are the same as on the web interface of the router, not the Wi-Fi password.",
+      "invalid_host": "This address does not work. Enter an IP address such as 192.168.1.1 or a name such as openwrt.lan.",
       "timeout": "Connection timed out. The router may be unreachable or overloaded.",
       "unknown": "An unexpected error occurred. Check the Home Assistant logs for details.",
       "rpcd_setup_required": "rpcd is not configured on this router. SSH into the router and run: opkg update && opkg install rpcd rpcd-mod-rpcsys && uci set rpcd.@rpcd[0].socket='/var/run/ubus/ubus.sock' && uci set rpcd.@rpcd[0].timeout=30 && uci commit rpcd && service rpcd restart",
-      "acl_deploy_failed": "Automatic ACL deployment failed — the router rejected ubus file/write and the SSH fallback did not succeed. Deploy the ACL manually using the SSH commands shown above, then run the check again.",
-      "acl_deploy_no_change": "The ACL file was written, but the permissions did not change after re-checking. rpcd may not have finished restarting or required packages are missing — see the install commands above, then try again.",
-      "acl_already_current": "The ACL file on the router is already up to date — the missing permissions have another cause (missing packages or a pending rpcd restart). See the install commands above.",
-      "acl_tiered_kept": "The router has a newer, tiered access list (ACL). It was kept; the old automatic ACL was not written over it. Rights for new features are granted through the core's ACL offer.",
-      "acl_check_transient": "The router could not be reached to check its access list (ACL). Nothing was changed; try again when the router is reachable.",
       "snmp_no_answer": "The switch did not answer. SNMP v2c cannot tell the three possible causes apart: the switch is not reachable at this address and port, SNMP is switched off on the switch, or the community is wrong (a switch silently ignores a wrong community). Check all three.",
       "snmp_bad_community": "The community must have 1 to 255 characters.",
-      "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead."
+      "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
+      "name_unknown": "Your network does not know this name. Check the spelling or enter the IP address.",
+      "router_service": "The router answers, but its login service (rpcd) does not work properly. Restart the router and try again after two minutes."
     },
     "abort": {
       "already_configured": "This router is already configured.",
@@ -254,6 +365,9 @@
       "cannot_connect": "The device did not answer in time.",
       "not_openwrt_router": "The device does not answer like an OpenWrt router (no ubus over HTTP).",
       "discovery_address_not_supported": "Discovery only handles private IPv4 addresses."
+    },
+    "create_entry": {
+      "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network Topology\"."
     }
   },
   "entity": {
@@ -858,7 +972,8 @@
     },
     "device_kind": {
       "options": {
-        "router": "OpenWrt router",
+        "router_guided": "OpenWrt router with the setup guide (recommended)",
+        "router": "OpenWrt router, enter all details by hand",
         "snmp_switch": "Managed switch (SNMP v2c, read-only)"
       }
     },

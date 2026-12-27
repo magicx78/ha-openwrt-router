@@ -51,6 +51,7 @@ from .const import (
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DOMAIN,
+    OPTION_ACL_AUTO_DEPLOY,
     PROTOCOL_HTTP,
     is_switch_entry,
 )
@@ -466,8 +467,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     try:
         from .acl_provisioning import ensure_acl_respecting_offer
 
+        # The owner may have chosen "change nothing on the router" in the
+        # setup guide or the options: then the file is only read.
+        read_only = entry.options.get(OPTION_ACL_AUTO_DEPLOY) is False
         acl_deployed = await ensure_acl_respecting_offer(
-            api, observe=acl_outcomes.append
+            api,
+            observe=acl_outcomes.append,
+            **({"allow_write": False} if read_only else {}),
         )
     except Exception:
         acl_deployed = False

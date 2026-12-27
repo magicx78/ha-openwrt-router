@@ -6,16 +6,20 @@
 
 **OpenWrt-Router** (19.07+, getestet bis 25.x) mit laufendem `rpcd` und `uhttpd`:
 
+Eine normale OpenWrt-Installation mit Weboberfläche (LuCI) bringt alles Nötige mit. Dann kannst du
+direkt mit der [Installation](#installation-über-hacs-empfohlen) weitermachen; der Startassistent
+prüft den Router und zeigt die passenden Befehle, falls etwas fehlt. Von Hand geht es so:
+
 **OpenWrt 24.10 und älter:**
 
 ```sh
-opkg update && opkg install rpcd rpcd-mod-rpcsys
+opkg update && opkg install uhttpd uhttpd-mod-ubus rpcd rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci rpcd-mod-rpcsys
 ```
 
 **OpenWrt 25.12 und neuer:**
 
 ```sh
-apk update && apk add rpcd rpcd-mod-rpcsys
+apk update && apk add uhttpd uhttpd-mod-ubus rpcd rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci rpcd-mod-rpcsys
 ```
 
 Anschließend für beide Versionen:
@@ -23,12 +27,12 @@ Anschließend für beide Versionen:
 ```sh
 uci set rpcd.@rpcd[0].socket='/var/run/ubus/ubus.sock'
 uci set rpcd.@rpcd[0].timeout=30
-uci commit rpcd && service rpcd restart
+uci commit rpcd && service rpcd restart && service uhttpd restart
 ```
 
 Die benötigte rpcd-ACL (`/usr/share/rpcd/acl.d/ha-openwrt-router.json`) kann die
-Integration beim Setup **automatisch deployen** (Checkbox im Setup-Assistenten,
-kein SSH nötig) — Details zum Fallback in der [technischen Referenz](docs/REFERENZ.md#acl-fallback-support).
+Integration auf deinen Wunsch **selbst einrichten** (Auswahl „Rechte einrichten“ im
+Startassistenten, meist ohne SSH) — Details zum Fallback in der [technischen Referenz](docs/REFERENZ.md#acl-fallback-support).
 
 ## Installation über HACS (empfohlen)
 
@@ -51,11 +55,14 @@ Updates erscheinen danach automatisch in HACS, sobald ein neues Release getaggt 
 
 **Einstellungen → Geräte & Dienste → Integration hinzufügen → „OpenWrt Router"**
 
-1. Host/IP, Port, Protokoll (HTTPS Self-Signed für die meisten Router), Benutzer
-   (üblicherweise `root`) und Passwort eingeben — die Verbindung wird vor dem
-   Speichern getestet.
-2. Capability-Checkliste prüfen; fehlende ubus-Berechtigungen auf Wunsch
-   automatisch einrichten lassen.
+1. **„OpenWrt-Router mit Startassistent (empfohlen)“** wählen und die Adresse des Routers
+   eingeben, zum Beispiel `192.168.1.1`. Port und Protokoll findet der Assistent selbst.
+2. Mit Benutzer (üblicherweise `root`) und Passwort der Router-Oberfläche anmelden.
+3. Ansehen, was funktioniert, und entscheiden: **Rechte einrichten** (empfohlen) oder
+   **hinzufügen, ohne am Router etwas zu ändern**.
+
+Alle Schritte und Meldungen erklärt der [Startassistent](docs/setup-guide.md). Wer Port, Protokoll
+oder Zertifikatsprüfung selbst festlegen will, wählt „alle Angaben selbst eintragen“.
 
 Mehrere Router/APs: einfach weitere Einträge derselben Integration anlegen —
 das Topology-Panel (Seitenleiste „Network Topology") aggregiert alle automatisch.

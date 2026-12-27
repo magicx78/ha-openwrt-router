@@ -40,6 +40,12 @@ Stand: 2026-12-27 · Version: v1.60.0
   „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
 - [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
 
+### Startassistent für neue Router (docs/setup-guide.md)
+
+- [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
+  Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
+- [ ] **An einem echten, neuen Router durchspielen,** auch ohne „Rechte einrichten“.
+
 ### Offen aus der Fehlersuche 2026-12-27
 
 - [ ] **Schnittstellen-Raten:** Zeitmessung wie bei der WAN-Rate (monotone Uhr direkt am Abruf,
