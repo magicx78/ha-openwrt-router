@@ -732,12 +732,12 @@ async def test_fdb_toggle_saved() -> None:
 # discovery P3): the box discovery_suggest in init. Updated for the LLM
 # connector (plan 2026-12-07): the box llm_connector_enabled in init.
 # Updated for the hint on new OpenWrt releases (box release_check_enabled) and
-# the setup guide (box acl_auto_deploy). Updated for the sections of the form and
-# the field away_delay.
-# the setup guide (box acl_auto_deploy). Updated for the discovery switch for
-# all routers (box discovery_auto instead of discovery_suggest).
+# the setup guide (box acl_auto_deploy). Updated for the sections of the form,
+# the field away_delay, the discovery switch for all routers (box discovery_auto
+# instead of discovery_suggest) and the presence of cable devices
+# (wired_presence_devices, wired_presence_away_minutes).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "236d90438401458004e7c8e50d54f90dc47b263d951532a2600818983e4e21a0"
+    "9a608a044403a1a48cd10fc7c26c6d0556579aa6540da952d243c2ad8cb84387"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",
@@ -757,6 +757,7 @@ ROUTER_OPTIONS_PARTS = (
     "_llm_connector_option_fields",
     "_apply_llm_connector_option",
     "_write_llm_connector_through",
+    "_wired_presence_option_fields",
 )
 
 

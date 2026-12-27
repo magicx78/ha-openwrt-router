@@ -25,6 +25,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 # Selectors of the configuration manager options (plan 2026-11-18, section 2)
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -97,6 +100,7 @@ from .const import (
     ERROR_SWITCH_GATEWAY_PORT,
     ERROR_TIMEOUT,
     ERROR_UNKNOWN,
+    ERROR_WIRED_PRESENCE_MAC,
     OPT_EXTENDED_WIFI_PREEXISTING,
     OPTION_ACL_AUTO_DEPLOY,
     OPTION_AWAY_DELAY,
@@ -119,6 +123,8 @@ from .const import (
     OPTION_SWITCH_SCAN_INTERVAL,
     OPTION_TIME_MACHINE_CLIENTS,
     OPTION_TIME_MACHINE_ENABLED,
+    OPTION_WIRED_PRESENCE_AWAY_MIN,
+    OPTION_WIRED_PRESENCE_DEVICES,
     PROTOCOL_HTTP,
     PROTOCOL_HTTPS,
     PROTOCOL_HTTPS_INSECURE,
@@ -127,6 +133,8 @@ from .const import (
     SWITCH_RUNTIME_ATTR,
     SWITCH_SCAN_INTERVAL_MAX,
     SWITCH_SCAN_INTERVAL_MIN,
+    WIRED_PRESENCE_AWAY_MIN_MAX,
+    WIRED_PRESENCE_AWAY_MIN_MIN,
     is_switch_entry,
     normalise_switch_host,
     switch_unique_id,
@@ -169,6 +177,7 @@ from .snmp_api import (
 from .ssl_util import ssl_context_for_protocol
 from .switch_model import MODELS as SWITCH_MODELS
 from .topology_panel import async_update_topology_panel_access
+from .wired_presence import away_after_minutes, normalize_selection, selected_macs
 
 if TYPE_CHECKING:
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
@@ -277,6 +286,19 @@ class OpenWrtOptionsFlow(OptionsFlow):
         opts = self.config_entry.options
         if user_input is not None:
             user_input = _options_flat(user_input)
+        # --- Presence of cable devices: a typed MAC must be one; checked
+        # before anything is applied or saved.
+        if user_input is not None and OPTION_WIRED_PRESENCE_DEVICES in user_input:
+            macs, invalid = normalize_selection(
+                user_input[OPTION_WIRED_PRESENCE_DEVICES]
+            )
+            if invalid:
+                # "base": the form does not show errors of fields in a section
+                return self._show_init_form(
+                    user_input, {"base": ERROR_WIRED_PRESENCE_MAC}
+                )
+            user_input = {**user_input, OPTION_WIRED_PRESENCE_DEVICES: macs}
+        # --- end presence of cable devices
         # --- Master router (plan 2026-12-01, P3): box on -> a second step
         if (
             user_input is not None
@@ -392,7 +414,15 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 await _apply_llm_connector_option(self.hass, llm_on)
             # --- end LLM connector
             return self.async_create_entry(title="", data=new_opts)
+        return self._show_init_form()
 
+    def _show_init_form(
+        self,
+        user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
+    ) -> ConfigFlowResult:
+        """The options form; ``user_input`` keeps the entries after an error."""
+        opts = self.config_entry.options
         schema = vol.Schema(
             {
                 vol.Optional(
@@ -502,9 +532,18 @@ class OpenWrtOptionsFlow(OptionsFlow):
         # LLM classes it needs; the form shows the fleet state.
         schema = schema.extend(_llm_connector_option_fields(self.hass, opts))
         # --- end LLM connector
+        # --- Presence of cable devices: none chosen by default; read again
+        # after every poll (wired_tracker.py), no listener, no reload.
+        schema = schema.extend(
+            _wired_presence_option_fields(self.hass, self.config_entry)
+        )
+        # --- end presence of cable devices
+        if user_input is not None:
+            schema = self.add_suggested_values_to_schema(schema, user_input)
         return self.async_show_form(
             step_id="init",
             data_schema=_options_in_sections(schema),
+            errors=errors or {},
             description_placeholders={"guide_url": _OPTIONS_GUIDE_URL},
         )
 
@@ -1210,6 +1249,46 @@ def _write_discovery_through(hass: Any, entry: Any, on: bool) -> None:
 
 
 # --- end discovery
+
+
+# --- Presence of devices on a network cable ---
+def _wired_presence_option_fields(hass: Any, entry: Any) -> dict[Any, Any]:
+    """Devices to track (choices or a typed MAC) and minutes until "away"."""
+    chosen = selected_macs(entry.options)
+    try:
+        from .wired_tracker import wired_choices
+
+        choices = wired_choices(hass, entry.entry_id)
+    except Exception:  # the form never fails because of it
+        _LOGGER.debug("Cable devices not readable", exc_info=True)
+        choices = [{"value": mac, "label": mac} for mac in chosen]
+    return {
+        vol.Optional(OPTION_WIRED_PRESENCE_DEVICES, default=chosen): SelectSelector(
+            SelectSelectorConfig(
+                options=choices,
+                multiple=True,
+                custom_value=True,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        ),
+        vol.Optional(
+            OPTION_WIRED_PRESENCE_AWAY_MIN, default=away_after_minutes(entry.options)
+        ): vol.All(
+            NumberSelector(
+                NumberSelectorConfig(
+                    min=WIRED_PRESENCE_AWAY_MIN_MIN,
+                    max=WIRED_PRESENCE_AWAY_MIN_MAX,
+                    step=1,
+                    unit_of_measurement="min",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            vol.Coerce(int),
+        ),
+    }
+
+
+# --- end presence of devices on a network cable
 
 
 # --- Network Time Machine (Phase A) ---

@@ -10,12 +10,16 @@
             "data": {
               "release_check_enabled": "Hint on new OpenWrt releases",
               "acl_auto_deploy": "Keep the access rights on the router up to date",
-              "away_delay": "Delay before a device counts as away (seconds)"
+              "away_delay": "Delay before a device counts as away (seconds)",
+              "wired_presence_devices": "Track presence of cable devices",
+              "wired_presence_away_minutes": "Delay before a cable device counts as away"
             },
             "data_description": {
               "release_check_enabled": "Tells you when a newer OpenWrt release exists for this router. Nothing is installed. Recommendation: on.",
               "acl_auto_deploy": "Checks at start whether Home Assistant may read all it needs on the router and renews the rights file if necessary. Recommendation: on, otherwise values can be missing after updates.",
-              "away_delay": "A device still counts as home for this long after it left the Wi-Fi. Recommendation: 120. More helps when a sleeping phone is wrongly shown as away."
+              "away_delay": "A device still counts as home for this long after it left the Wi-Fi. Recommendation: 120. More helps when a sleeping phone is wrongly shown as away.",
+              "wired_presence_devices": "Chosen devices on a network cable show “home” or “away”, like Wi-Fi devices. If one is missing, switch it on or type its MAC address. Recommendation: choose only what you need, each on one router only.",
+              "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers."
             }
           },
           "config_backup": {
@@ -175,7 +179,8 @@
       "follow_no_networks": "Choose at least one network.",
       "follow_uplink_network": "A chosen network is used by a router as its uplink and cannot follow.",
       "follow_master_is_follower": "This router already follows another master. Turn that off there first.",
-      "follow_follower_not_selectable": "A chosen router can no longer follow (it is a master, follows another master or is not loaded)."
+      "follow_follower_not_selectable": "A chosen router can no longer follow (it is a master, follows another master or is not loaded).",
+      "wired_presence_invalid_mac": "At least one entry is not a valid device MAC address. Example: AA:BB:CC:DD:EE:0F."
     },
     "abort": {
       "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",

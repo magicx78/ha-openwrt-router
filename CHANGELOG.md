@@ -6,6 +6,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Anwesenheit auch für Geräte am Netzwerkkabel.** In den Optionen eines Routers wählst du Geräte aus
+  (`wired_presence_devices`); jedes gewählte bekommt wie ein WLAN-Gerät einen Geräte-Tracker mit
+  „zu Hause“ oder „abwesend“, dazu Router und Buchse. Ab Werk ist keines gewählt: Ohne Auswahl entsteht
+  keine neue Entität, bestehende Tracker bleiben unverändert. Wie schnell ein Gerät als abwesend gilt,
+  stellt `wired_presence_away_minutes` ein (Vorgabe 10 Minuten). Kein zusätzlicher Router-Aufruf.
+  Details: `docs/wired-presence.md`.
 - **Reparatur statt Dauermeldung bei „… wird über SSH abgefragt“.** Der Hinweis steht jetzt unter
   „Einstellungen → Reparaturen“ und verschwindet von selbst. Sein Knopf richtet die Rechte-Datei auf dem
   Router ein, erst nach Bestätigung.

@@ -10,12 +10,16 @@
             "data": {
               "release_check_enabled": "Hinweis auf neue OpenWrt-Versionen",
               "acl_auto_deploy": "Zugriffsrechte auf dem Router aktuell halten",
-              "away_delay": "Wartezeit, bis ein Gerät als abwesend gilt (Sekunden)"
+              "away_delay": "Wartezeit, bis ein Gerät als abwesend gilt (Sekunden)",
+              "wired_presence_devices": "Anwesenheit von Kabelgeräten verfolgen",
+              "wired_presence_away_minutes": "Wartezeit, bis ein Kabelgerät als abwesend gilt"
             },
             "data_description": {
               "release_check_enabled": "Sagt dir, wenn es für diesen Router eine neuere OpenWrt-Version gibt. Installiert wird nichts. Empfehlung: an.",
               "acl_auto_deploy": "Prüft beim Start, ob Home Assistant auf dem Router alles Nötige lesen darf, und erneuert die Rechte-Datei bei Bedarf. Empfehlung: an, sonst können nach Updates Werte fehlen.",
-              "away_delay": "So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. Empfehlung: 120. Mehr hilft, wenn ein Handy im Ruhezustand fälschlich als abwesend gilt."
+              "away_delay": "So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. Empfehlung: 120. Mehr hilft, wenn ein Handy im Ruhezustand fälschlich als abwesend gilt.",
+              "wired_presence_devices": "Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.",
+              "wired_presence_away_minutes": "Dazu kommen etwa 5 Minuten, bis der Router ein stilles Gerät vergisst. Empfehlung: 10. Mehr hilft bei Geräten, die viel schlafen, zum Beispiel Druckern."
             }
           },
           "config_backup": {
@@ -175,7 +179,8 @@
       "follow_no_networks": "Wähle mindestens ein Netz.",
       "follow_uplink_network": "Ein gewähltes Netz nutzt ein Router als Uplink; es kann nicht folgen.",
       "follow_master_is_follower": "Dieser Router folgt bereits einem anderen Master. Schalte das zuerst dort aus.",
-      "follow_follower_not_selectable": "Ein gewählter Router kann nicht mehr folgen (er ist Master, folgt einem anderen Master oder ist nicht geladen)."
+      "follow_follower_not_selectable": "Ein gewählter Router kann nicht mehr folgen (er ist Master, folgt einem anderen Master oder ist nicht geladen).",
+      "wired_presence_invalid_mac": "Mindestens ein Eintrag ist keine gültige MAC-Adresse eines Geräts. Beispiel: AA:BB:CC:DD:EE:0F."
     },
     "abort": {
       "switch_already_configured": "Dieser Switch ist bereits eingerichtet (dieselbe Adresse oder dasselbe Gerät unter einer anderen Adresse).",

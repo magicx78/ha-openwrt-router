@@ -260,6 +260,7 @@ def test_fleet_options_are_only_in_the_last_section() -> None:
     assert fleet["name"].startswith("Für alle Router")
     assert all(s["name"].startswith("Nur dieser Router") for s in own)
     assert set(fleet["data"]) == {
+        "discovery_auto",
         "topology_panel_all_users",
         "time_machine_enabled",
         "time_machine_clients",

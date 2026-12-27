@@ -24,6 +24,18 @@ So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. E
 
 **Einzelheiten:** So lange gilt ein WLAN-Gerät noch als zu Hause, das kein Router mehr meldet. Standard und Minimum 120. Eine längere Zeit hilft bei Handys, die ihr WLAN im Ruhezustand abschalten. Gilt für die Geräte, die dieser Router gefunden hat.
 
+### Anwesenheit von Kabelgeräten verfolgen (`wired_presence_devices`)
+
+Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.
+
+**Einzelheiten:** Ab Werk ist keines gewählt. Die Liste zeigt die Geräte, die die Router gerade sehen. Fehlt eines, schalte es ein und öffne die Seite neu, oder tippe seine MAC-Adresse ein. Wähle jedes Gerät nur bei einem Router, am besten beim Hauptrouter. Nimmst du ein Gerät aus der Liste, wird sein Tracker gelöscht. Änderungen wirken mit der nächsten Abfrage, meist innerhalb einer Minute. Kein zusätzlicher Router-Aufruf. Mehr dazu: [wired-presence.md](wired-presence.md).
+
+### Wartezeit, bis ein Kabelgerät als abwesend gilt (`wired_presence_away_minutes`)
+
+Dazu kommen etwa 5 Minuten, bis der Router ein stilles Gerät vergisst. Empfehlung: 10. Mehr hilft bei Geräten, die viel schlafen, zum Beispiel Druckern.
+
+**Einzelheiten:** 5 bis 120 Minuten, Vorgabe 10. Der Router selbst vergisst ein stilles Gerät erst nach etwa 5 Minuten; diese Zeit kommt dazu.
+
 ## Nur dieser Router: Sicherung der Einstellungen
 
 ### Einstellungen des Routers sichern (`config_backup_enabled`)

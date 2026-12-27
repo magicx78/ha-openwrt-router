@@ -394,6 +394,7 @@ DIAGNOSTICS_TO_REDACT = {
     "ssids",
     "username",
     "web_url",
+    "wired_presence_devices",  # MAC addresses of chosen devices
 }
 # client_stability lists of individual clients (MAC + hostname each).
 DIAGNOSTICS_CLIENT_LISTS = ("sticky", "weak", "unstable")
@@ -508,6 +509,14 @@ ABORT_DISCOVERY_OFF = "discovery_off"
 # most once a day (release_monitor.py).
 OPTION_RELEASE_CHECK = "release_check_enabled"
 DEFAULT_RELEASE_CHECK = True
+# Presence of devices on a network cable (wired_presence.py): MACs the user
+# chose on this router entry, and minutes without a sighting until "away".
+OPTION_WIRED_PRESENCE_DEVICES = "wired_presence_devices"
+OPTION_WIRED_PRESENCE_AWAY_MIN = "wired_presence_away_minutes"
+DEFAULT_WIRED_PRESENCE_AWAY_MIN = 10
+WIRED_PRESENCE_AWAY_MIN_MIN = 5
+WIRED_PRESENCE_AWAY_MIN_MAX = 120
+ERROR_WIRED_PRESENCE_MAC = "wired_presence_invalid_mac"
 # Port dialog of a switch (package 5b): no port list while the switch entry
 # is not loaded; a typed gateway port name that is no port name.
 ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"
@@ -528,6 +537,7 @@ CLIENT_KEY_WEB_URL = "web_url"  # "http://<ip>" when an IP is known, else None
 CLIENT_KEY_LAST_SEEN = "last_seen"  # ISO timestamp of most recent observation
 
 # Connection-type enum (how a device reaches the router)
+CONNECTION_TYPE_WIRED = "wired"
 CONNECTION_TYPE_WIRELESS = "wireless"
 CONNECTION_TYPE_ROUTER_UPLINK = "router_uplink"
 CONNECTION_TYPE_UNKNOWN = "unknown"
