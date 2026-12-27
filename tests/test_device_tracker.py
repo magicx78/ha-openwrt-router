@@ -1,4 +1,5 @@
 """Tests for the OpenWrt Device Tracker platform (device_tracker.py)."""
+
 from __future__ import annotations
 
 import time
@@ -21,11 +22,13 @@ from custom_components.openwrt_router.device_tracker import (
     async_setup_entry,
 )
 from homeassistant.components.device_tracker import SourceType
+from homeassistant.core import CoreState
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_tracker(
     mock_coordinator,
@@ -50,6 +53,7 @@ def _make_hass() -> MagicMock:
 
 # Entity registry entries seen by async_setup_entry (registry restore).
 _REGISTRY: list = []
+_DELETED: dict = {}
 
 
 @pytest.fixture(autouse=True)
@@ -58,7 +62,15 @@ def _fake_entity_registry(monkeypatch):
     from custom_components.openwrt_router import device_tracker as dt_module
 
     _REGISTRY.clear()
-    monkeypatch.setattr(dt_module.er, "async_get", lambda hass: MagicMock())
+    _DELETED.clear()
+    monkeypatch.setattr(
+        dt_module.er,
+        "async_get",
+        lambda hass: MagicMock(
+            entities={e.unique_id + e.config_entry_id: e for e in _REGISTRY},
+            deleted_entities=_DELETED,
+        ),
+    )
     monkeypatch.setattr(
         dt_module.er,
         "async_entries_for_config_entry",
@@ -94,6 +106,7 @@ def _reg_entry(
 # async_setup_entry
 # =====================================================================
 
+
 class TestAsyncSetupEntry:
     @pytest.mark.asyncio
     async def test_adds_entities_for_existing_clients(
@@ -101,6 +114,7 @@ class TestAsyncSetupEntry:
     ):
         """Should create tracker entities for clients already present."""
         from custom_components.openwrt_router import OpenWrtRuntimeData
+
         mock_config_entry.runtime_data = OpenWrtRuntimeData(
             api=AsyncMock(), coordinator=mock_coordinator
         )
@@ -122,6 +136,7 @@ class TestAsyncSetupEntry:
     async def test_no_entities_when_no_data(self, mock_coordinator, mock_config_entry):
         """Should not crash when coordinator.data is None."""
         from custom_components.openwrt_router import OpenWrtRuntimeData
+
         mock_coordinator.data = None
         mock_config_entry.runtime_data = OpenWrtRuntimeData(
             api=AsyncMock(), coordinator=mock_coordinator
@@ -140,6 +155,7 @@ class TestAsyncSetupEntry:
     async def test_registers_listener(self, mock_coordinator, mock_config_entry):
         """Should register a coordinator listener for new clients."""
         from custom_components.openwrt_router import OpenWrtRuntimeData
+
         mock_config_entry.runtime_data = OpenWrtRuntimeData(
             api=AsyncMock(), coordinator=mock_coordinator
         )
@@ -158,6 +174,7 @@ class TestAsyncSetupEntry:
 # =====================================================================
 # Entity Creation
 # =====================================================================
+
 
 class TestTrackerCreation:
     def test_unique_id(self, mock_coordinator, mock_config_entry):
@@ -181,6 +198,7 @@ class TestTrackerCreation:
 # =====================================================================
 # Name
 # =====================================================================
+
 
 class TestTrackerName:
     def test_name_uses_hostname(self, mock_coordinator, mock_config_entry):
@@ -206,6 +224,7 @@ class TestTrackerName:
 # Connection State
 # =====================================================================
 
+
 class TestTrackerState:
     def test_is_connected_true(self, mock_coordinator, mock_config_entry):
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
@@ -222,6 +241,7 @@ class TestTrackerState:
 # IP Address
 # =====================================================================
 
+
 class TestTrackerIP:
     def test_ip_address_known(self, mock_coordinator, mock_config_entry):
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
@@ -234,9 +254,7 @@ class TestTrackerIP:
         assert tracker.ip_address is None
 
     def test_ip_address_empty_string(self, mock_coordinator, mock_config_entry):
-        mock_coordinator.get_client_by_mac = MagicMock(
-            return_value={CLIENT_KEY_IP: ""}
-        )
+        mock_coordinator.get_client_by_mac = MagicMock(return_value={CLIENT_KEY_IP: ""})
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
         assert tracker.ip_address is None
 
@@ -245,21 +263,22 @@ class TestTrackerIP:
 # Hostname
 # =====================================================================
 
+
 class TestTrackerHostname:
     def test_hostname_present(self, mock_coordinator, mock_config_entry):
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
         assert tracker.hostname == "raspberrypi"
 
-    def test_hostname_none_when_client_missing(self, mock_coordinator, mock_config_entry):
+    def test_hostname_none_when_client_missing(
+        self, mock_coordinator, mock_config_entry
+    ):
         tracker = _make_tracker(
             mock_coordinator, mock_config_entry, mac="00:00:00:00:00:00"
         )
         assert tracker.hostname is None
 
     def test_hostname_none_when_empty(self, mock_coordinator, mock_config_entry):
-        mock_coordinator.get_client_by_mac = MagicMock(
-            return_value={"hostname": ""}
-        )
+        mock_coordinator.get_client_by_mac = MagicMock(return_value={"hostname": ""})
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
         assert tracker.hostname is None
 
@@ -267,6 +286,7 @@ class TestTrackerHostname:
 # =====================================================================
 # Extra State Attributes
 # =====================================================================
+
 
 class TestTrackerAttributes:
     def test_attrs_connected_client(self, mock_coordinator, mock_config_entry):
@@ -293,6 +313,7 @@ class TestTrackerAttributes:
 # Device Info
 # =====================================================================
 
+
 class TestTrackerDeviceInfo:
     def test_device_info(self, mock_coordinator, mock_config_entry):
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
@@ -314,7 +335,10 @@ class TestTrackerDeviceInfo:
 # T-DT1 through T-DT3: connected_since in extra_state_attributes
 # =====================================================================
 
-from custom_components.openwrt_router.const import CLIENT_KEY_CONNECTED_SINCE
+from custom_components.openwrt_router.const import (
+    CLIENT_KEY_CONNECTED_SINCE,
+    EVENT_NEW_DEVICE,
+)
 
 
 class TestTrackerConnectedSince:
@@ -322,15 +346,17 @@ class TestTrackerConnectedSince:
 
     def _tracker_with_connected_since(self, mock_coordinator, mock_config_entry):
         """Return a tracker whose client has a connected_since timestamp."""
-        mock_coordinator.get_client_by_mac = MagicMock(return_value={
-            CLIENT_KEY_MAC: "B8:27:EB:AA:BB:01",
-            CLIENT_KEY_IP: "192.168.1.101",
-            CLIENT_KEY_SIGNAL: -55,
-            CLIENT_KEY_SSID: "OpenWrt-Home",
-            CLIENT_KEY_RADIO: "phy0-ap0",
-            "hostname": "raspberrypi",
-            CLIENT_KEY_CONNECTED_SINCE: "2026-04-06T10:00:00+00:00",
-        })
+        mock_coordinator.get_client_by_mac = MagicMock(
+            return_value={
+                CLIENT_KEY_MAC: "B8:27:EB:AA:BB:01",
+                CLIENT_KEY_IP: "192.168.1.101",
+                CLIENT_KEY_SIGNAL: -55,
+                CLIENT_KEY_SSID: "OpenWrt-Home",
+                CLIENT_KEY_RADIO: "phy0-ap0",
+                "hostname": "raspberrypi",
+                CLIENT_KEY_CONNECTED_SINCE: "2026-04-06T10:00:00+00:00",
+            }
+        )
         mock_coordinator.is_client_connected = MagicMock(return_value=True)
         return _make_tracker(mock_coordinator, mock_config_entry)
 
@@ -338,7 +364,9 @@ class TestTrackerConnectedSince:
         self, mock_coordinator, mock_config_entry
     ):
         """T-DT1: connected_since appears in extra_state_attributes for connected client."""
-        tracker = self._tracker_with_connected_since(mock_coordinator, mock_config_entry)
+        tracker = self._tracker_with_connected_since(
+            mock_coordinator, mock_config_entry
+        )
         attrs = tracker.extra_state_attributes
         assert "connected_since" in attrs
         assert attrs["connected_since"] == "2026-04-06T10:00:00+00:00"
@@ -361,7 +389,10 @@ class TestTrackerConnectedSince:
     ):
         """T-DT3: connected_since value is a valid ISO-8601 datetime string."""
         from datetime import datetime
-        tracker = self._tracker_with_connected_since(mock_coordinator, mock_config_entry)
+
+        tracker = self._tracker_with_connected_since(
+            mock_coordinator, mock_config_entry
+        )
         attrs = tracker.extra_state_attributes
         ts = attrs.get("connected_since", "")
         # Must parse without error
@@ -375,11 +406,13 @@ class TestTrackerConnectedSince:
 # Cross-entry dedup + mesh-wide roaming (v1.26.4)
 # =====================================================================
 
+
 class TestCrossEntryDedup:
     """Same client MAC visible on several routers → only ONE entity."""
 
     def _entry(self, entry_id: str, mock_coordinator):
         from custom_components.openwrt_router import OpenWrtRuntimeData
+
         entry = MagicMock()
         entry.entry_id = entry_id
         entry.title = entry_id
@@ -440,9 +473,9 @@ class TestMeshRoaming:
 
         coordinator_b = MagicMock()
         coordinator_b.get_client_by_mac = MagicMock(
-            side_effect=lambda mac: client
-            if mac.upper() == client[CLIENT_KEY_MAC].upper()
-            else None
+            side_effect=lambda mac: (
+                client if mac.upper() == client[CLIENT_KEY_MAC].upper() else None
+            )
         )
         coordinator_b.router_info = {"hostname": "OpenWrt-AP4"}
 
@@ -454,7 +487,8 @@ class TestMeshRoaming:
 
         hass = _make_hass()
         hass.config_entries.async_loaded_entries.return_value = [
-            mock_config_entry, entry_b
+            mock_config_entry,
+            entry_b,
         ]
 
         tracker = _make_tracker(
@@ -535,7 +569,8 @@ def _owned_tracker(owner_entry, other_entries: list, mac: str):
     """Tracker owned by owner_entry; hass sees owner + other entries loaded."""
     hass = _make_hass()
     hass.config_entries.async_loaded_entries.return_value = [
-        owner_entry, *other_entries
+        owner_entry,
+        *other_entries,
     ]
     tracker = OpenWrtClientTrackerEntity(
         coordinator=owner_entry.runtime_data.coordinator,
@@ -703,9 +738,7 @@ class TestRegistryRestore:
     async def test_restored_claims_released_on_unload(self):
         entry_a = _entry("entry_a", _coordinator([]))
         entry_b = _entry("entry_b", _coordinator([]))
-        _REGISTRY.extend(
-            [_reg_entry("entry_a", _MAC_X), _reg_entry("entry_b", _MAC_X)]
-        )
+        _REGISTRY.extend([_reg_entry("entry_a", _MAC_X), _reg_entry("entry_b", _MAC_X)])
         hass = _make_hass()
 
         assert len(await _setup(hass, entry_a)) == 1
@@ -833,3 +866,99 @@ class TestDisabledRegistryEntries:
 
         assert await _setup(hass, entry_a) == []
         assert [e.mac_address for e in await _setup(hass, entry_b)] == [_MAC_X]
+
+
+class TestNewDeviceEvent:
+    """Bus event for a client no router has reported before."""
+
+    @staticmethod
+    async def _setup(clients: list, state: CoreState = CoreState.running):
+        entry = _entry("entry_a", _coordinator(clients))
+        hass = _make_hass()
+        hass.state = state
+        hass.loop.call_soon = lambda target, *args: target(*args)
+        hass.async_run_hass_job = lambda job, *args: job.target(*args)
+        await _setup(hass, entry)
+        poll = entry.runtime_data.coordinator.async_add_listener.call_args.args[0]
+        return hass, poll
+
+    @staticmethod
+    def _events(hass) -> list:
+        return [
+            c.args[1]
+            for c in hass.bus.async_fire.call_args_list
+            if c.args[0] == EVENT_NEW_DEVICE
+        ]
+
+    @pytest.mark.asyncio
+    async def test_first_client_list_is_silent_later_clients_fire_once(self):
+        clients = [{CLIENT_KEY_MAC: _MAC_X}]
+        hass, poll = await self._setup(clients)
+        poll()
+        assert self._events(hass) == []
+
+        clients.append(
+            {CLIENT_KEY_MAC: _MAC_Y.lower(), "hostname": "tablet", "ssid": "Test"}
+        )
+        poll()
+        poll()
+
+        assert self._events(hass) == [
+            {
+                "mac": _MAC_Y,
+                "hostname": "tablet",
+                "ip_address": None,
+                "ssid": "Test",
+                "random_mac": True,
+                "router": "entry_a",
+                "entry_id": "entry_a",
+            }
+        ]
+
+    @pytest.mark.asyncio
+    async def test_an_empty_first_list_does_not_make_the_next_one_new(self):
+        clients: list = []
+        hass, poll = await self._setup(clients)
+        clients.append({CLIENT_KEY_MAC: _MAC_X})
+        poll()
+        assert self._events(hass) == []
+
+    @pytest.mark.parametrize("disabled_by", [None, "integration"])
+    @pytest.mark.parametrize("owner", ["entry_a", "entry_b"])
+    @pytest.mark.asyncio
+    async def test_a_registered_client_is_not_new_after_a_restart(
+        self, owner, disabled_by
+    ):
+        """Trackers without a device are registered but disabled by HA."""
+        _REGISTRY.extend(
+            [
+                _reg_entry("entry_a", "02:00:00:00:0A:77"),
+                _reg_entry(owner, _MAC_X, disabled_by=disabled_by),
+            ]
+        )
+        hass, _poll = await self._setup(
+            [{CLIENT_KEY_MAC: _MAC_X}, {CLIENT_KEY_MAC: _MAC_Y}]
+        )
+        assert [e["mac"] for e in self._events(hass)] == [_MAC_Y]
+
+    @pytest.mark.parametrize(("orphaned", "is_new"), [(1.0, False), (None, True)])
+    @pytest.mark.asyncio
+    async def test_client_of_a_removed_router_is_not_new(self, orphaned, is_new):
+        """Removing a router orphans its trackers; deleting one by hand not."""
+        _REGISTRY.append(_reg_entry("entry_a", "02:00:00:00:0A:77"))
+        gone = _reg_entry("entry_b", _MAC_X)
+        gone.orphaned_timestamp = orphaned
+        _DELETED["x"] = gone
+        hass, _poll = await self._setup([{CLIENT_KEY_MAC: _MAC_X}])
+        assert bool(self._events(hass)) is is_new
+
+    @pytest.mark.asyncio
+    async def test_a_device_found_during_startup_is_announced_after_it(self):
+        _REGISTRY.append(_reg_entry("entry_a", "02:00:00:00:0A:77"))
+        hass, _poll = await self._setup(
+            [{CLIENT_KEY_MAC: _MAC_X}], state=CoreState.starting
+        )
+        assert self._events(hass) == []
+        started = hass.bus.async_listen_once.call_args.args[1]
+        started(MagicMock())
+        assert [e["mac"] for e in self._events(hass)] == [_MAC_X]

@@ -8,6 +8,17 @@ Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
 Stand: Version 1.59.14 (2026-12-27)
 
+## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
+
+Jeder Pull-Request aktualisiert die Beschreibungen, die er betrifft, gleich mit:
+
+- **CHANGELOG.md** unter `[Unreleased]`, wenn sich etwas für Nutzer ändert.
+- **TODO.md:** Erledigtes abhaken, neu Offenes eintragen, Datum im Kopf anpassen. Abhaken nur,
+  was im Code oder durch eine dokumentierte Prüfung belegt ist.
+- **README.md und `docs/`,** wenn sich Funktionen, Optionen, Entitäten oder Grenzen ändern.
+- **Beim Release** zusätzlich Version und Datum hier, in TODO.md und in PROGRESS.md.
+- Das Repo ist öffentlich: keine echten Adressen, Namen, SSIDs oder Zugangsdaten.
+
 ## Projektstruktur
 
 ```
@@ -55,7 +66,7 @@ ha-openwrt-router/
 │   ├── translations/en.json
 │   ├── brand/                  # icon.png + icon.svg (für HACS Validation)
 │   └── frontend/               # React/TS Topology Panel
-│       ├── dist/topology-bundle.js   # Built bundle (~813 kB), eingecheckt
+│       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der zwei Dashboard-Karten (ohne React), eingecheckt
 │       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0)
 ├── tests/
@@ -74,7 +85,7 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 130 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   └── …                       # 14 162 Tests (1.59.5)
+│   └── …                       # über 14 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, _dev_rss_sample.sh, …
 ├── .github/workflows/
 │   ├── hassfest.yaml           # HA manifest validation
@@ -192,14 +203,14 @@ Siehe [TODO.md](TODO.md) — Bandwidth/Traffic, DHCP-Enrichment und HTTPS sind
 inzwischen ausgeliefert; offen sind u. a. Repairs-Migration, Notification-i18n,
 Per-Client-Online-Zeit, Link-Quality, Parental Control.
 
-## HACS Status (Stand v1.20.0, 2026-07)
+## HACS Status
 
 ### Custom Repository — voll funktional ✅
 - [x] `hacs.json` vorhanden (cleaned: `category` + `iot_class` raus, gehören in manifest.json)
 - [x] `custom_components/openwrt_router/` korrekte Struktur
 - [x] `README.md` vorhanden
 - [x] `brand/icon.png` (256×256, 16 KB) im Repo-Root UND in `custom_components/openwrt_router/brand/`
-- [x] GitHub Releases published (v1.17.5, v1.17.6, v1.17.8, v1.17.9; v1.17.7 nur Tag)
+- [x] GitHub Releases automatisch je Version (`release.yaml`)
 - [x] `hassfest` + `hacs/action` CI Workflows alle grün
 - [x] `manifest.json` mit `issue_tracker` + alphabetisch sortiert (hassfest-konform)
 - [x] GitHub Topics gesetzt: home-assistant, hacs, openwrt, custom-component, ubus, rpcd, …

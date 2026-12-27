@@ -41,9 +41,13 @@
 | 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise für das Netzwerk. |
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients (nur als Pseudonym), Verlauf und Auffälligkeiten. |
+| 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
+| 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
+| 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
 | 👑 **Master-Router** | Optional schalten gewählte Router ein WLAN-Netz (etwa das Gast-WLAN) mit, wenn du es am Master schaltest (ab 1.55.0). |
 | 🔍 **Automatische Erkennung** | Neue OpenWrt-Geräte im LAN erscheinen unter „Entdeckt“; du gibst nur noch die Zugangsdaten ein (ab 1.56.0). |
+| 🤖 **LLM-Konnektor** | Optional beantwortet ein Sprachmodell Fragen zum Netzwerk, nur lesend (ab 1.59.6). |
 
 Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigungen und der Einrichtung ab.
 
@@ -126,7 +130,9 @@ Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zei
 
 ### 🩹 Self-Healing (ab 1.53.0, nur beobachten)
 
-Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **Self-Healing ändert nichts an einem Router**: kein eigener Router-Aufruf, keine Reparatur, keine Freigabe, nichts geschieht von selbst. Seit 1.59.2 ist ein Weg für einen vom Administrator freigegebenen dnsmasq-Neustart im Code vorbereitet, aber durch einen Auslieferungs-Riegel gesperrt: Die schreibenden Routen lehnen jeden Aufruf ab, und kein Router lässt sich auf „Freigabe“ stellen. Geöffnet wird er erst nach einer Abnahme an echter Hardware. Seit 1.59.3 ist der Weg fertig gebaut (Admin-Schritte, Vorabprüfung höchstens alle 30 s je Router), der Riegel `WRITE_PATH_RELEASED` bleibt aber zu; der Tab zeigt dann nur den Hinweis, dass Self-Healing beobachtet. Seit 1.59.4 füllt Self-Healing die Belege für einen dnsmasq-Neustart aus den vorhandenen Poll-Daten und schlägt ihn an einem Access Point ohne eigenen DHCP-Pool zur Freigabe vor; am Gateway mit Pool bleibt er gesperrt. Ausgeführt wird auch in 1.59.4 nichts. Seit 1.59.0 zeigt die Route `plans` im Block `preflight` die echten Sperrgründe der Vorabprüfung, und der Speicher nutzt Format 1.3.
+Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **Self-Healing ändert nichts an einem Router**: keine Reparatur, keine Freigabe, nichts geschieht von selbst.
+
+Ein Weg für einen vom Administrator freigegebenen Neustart des DNS-Dienstes (dnsmasq) ist seit 1.59.3 fertig gebaut, im Release aber gesperrt (`WRITE_PATH_RELEASED = False`): Die schreibenden Routen lehnen jeden Aufruf ab, und kein Router lässt sich auf „Freigabe“ stellen. Ein Testlauf mit einem eigenen Test-Build hat am 2026-12-22 an einem Access Point geklappt. Ob der Weg in einem Release geöffnet wird, ist noch nicht entschieden.
 
 - **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Self-Healing für alle Router“, `self_healing_enabled`, standardmäßig an); jeder Router steht im Modus „Beobachten“.
 - **Panel-Tab „Self-Healing“** unter Enterprise, nur lesend: Übersicht, Router und Modus (mit Sperren), Datensätze mit Verlauf, Erklärung und „Was würde blockieren“, Einstellungen zur Anzeige. Kein Knopf, der etwas ändert; fehlt ein Wert, steht „unbekannt“.
@@ -134,7 +140,7 @@ Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Repara
 - **Ereignis** `openwrt_router_remediation_event` für jeden neuen Vorschlag, dazu Einträge im Audit-Log.
 - **Vorhandene Knöpfe und Schalter** (Neustart, Dienste, WLAN) arbeiten wie bisher; jeder Druck wird im Audit-Log festgehalten, auch mit ausgeschaltetem Self-Healing.
 - **Datenschutz**: gespeichert werden nur Kennungen und Ursachen-Codes, keine MAC, keine IP, kein Hostname; die Einträge sehen nur Administratoren.
-- **Grenzen**: noch nicht an echten Routern und nicht in einer echten Instanz geprüft. Reparaturen mit Freigabe sind gebaut, aber bis zur Hardware-Abnahme gesperrt.
+- **Grenzen**: Das Beobachten ist an einer echten Installation mit sieben Routern geprüft. Reparaturen mit Freigabe sind im Release gesperrt; ein Neustart am Gateway ist nicht erprobt.
 
 ➡️ [Zu Self-Healing](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/self-healing.md)
 
@@ -191,6 +197,14 @@ Lets a language model answer questions about your network ("Which router has the
 
 ➡️ [LLM connector (German)](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/llm-connector.md)
 
+### 🔔 Fertige Automationen (Blueprints)
+
+Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Dienst für die Meldung eintragen, zum Beispiel `notify.mobile_app_meinhandy`.
+
+- [Neues Gerät im WLAN](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_new_device_notify.yaml): meldet ein Gerät, das noch kein Router gesehen hat.
+- [Router nicht erreichbar](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_router_down_notify.yaml): eine Automation für alle Router, auf Wunsch mit Entwarnung.
+- [Internet weg](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_internet_outage_notify.yaml): meldet den Ausfall und danach, wie lange er gedauert hat.
+
 ## `03 /` Installation
 
 **Voraussetzungen**
@@ -217,7 +231,7 @@ Eine manuelle Installation ist ebenfalls möglich. Routervorbereitung, Berechtig
 > [!NOTE]
 > **Aktiv in Entwicklung.** Viele Funktionen aus unserer TODO-Liste sind bereits umgesetzt. Gleichzeitig gibt es offene Punkte, weitere Ideen und Tests auf echter Hardware, an denen wir arbeiten.
 
-**Bereits umgesetzt:** Topologie-Panel, Network Intelligence, Client-Stabilität sowie die ersten Versionen von Configuration Manager, Security Center, Network Diagnostics, Traffic Analytics und Zeitreise (Phasen A bis F).
+**Bereits umgesetzt:** Topologie-Panel, Network Intelligence, Client-Stabilität sowie die ersten Versionen von Configuration Manager, Security Center, Network Diagnostics, WiFi Intelligence, Traffic Analytics, Zeitreise, Self-Healing (nur beobachten), verwalteter Switch, Master-Router, automatische Erkennung und LLM-Konnektor.
 
 **Daran arbeiten wir unter anderem:** weitere Hardware- und Frontend-Tests, Verbesserungen bei Sicherheit und Zuverlässigkeit sowie zusätzliche Funktionen. Ein automatischer Restore und die Verschlüsselung lokaler Konfigurationsarchive stehen noch aus.
 

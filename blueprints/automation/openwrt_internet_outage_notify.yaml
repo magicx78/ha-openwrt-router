@@ -1,0 +1,85 @@
+blueprint:
+  name: OpenWrt Internet weg
+  description: >
+    Meldet, wenn das Internet ausfällt, und auf Wunsch, wie lange es weg war. Ohne
+    Internet erreicht eine Meldung das Handy meist erst später. Die Meldung danach
+    nennt deshalb Beginn und Dauer.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_internet_outage_notify.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    internet_sensor:
+      name: Internet-Sensor
+      description: >
+        Den WAN-Sensor des Haupt-Routers wählen (binary_sensor.…_wan_connectivity).
+        Er zeigt, ob die WAN-Schnittstelle des Routers verbunden ist. Steckt davor noch
+        ein anderer Router, bemerkt er dessen Ausfall nicht. Dann besser einen
+        Ping-Sensor auf eine Adresse im Internet wählen.
+      selector:
+        entity:
+          filter:
+            - domain: binary_sensor
+              device_class: connectivity
+    delay_minutes:
+      name: Wartezeit vor der Meldung
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: min
+    notify_service:
+      name: Benachrichtigungs-Dienst
+      description: >
+        Für das Handy zum Beispiel notify.mobile_app_meinhandy. Der Standard zeigt
+        die Meldung in Home Assistant an.
+      default: notify.persistent_notification
+      selector:
+        text:
+    notify_on_recovery:
+      name: Auch melden, wenn es wieder geht
+      default: true
+      selector:
+        boolean:
+
+triggers:
+  - trigger: state
+    entity_id: !input internet_sensor
+    to: "off"
+    for:
+      minutes: !input delay_minutes
+
+variables:
+  notify_svc: !input notify_service
+  recovery: !input notify_on_recovery
+  since: "{{ trigger.to_state.last_changed.isoformat() }}"
+
+actions:
+  # Side by side: without internet the first push can fail, and that must not
+  # stop the recovery message.
+  - parallel:
+      - action: "{{ notify_svc }}"
+        data:
+          title: Internet weg
+          message: >-
+            Keine Internetverbindung seit
+            {{ (since | as_datetime | as_local).strftime('%d.%m. %H:%M') }}.
+      - sequence:
+          # Continues at once if the internet came back meanwhile.
+          - wait_template: "{{ is_state(trigger.entity_id, 'on') }}"
+          - condition: template
+            value_template: "{{ recovery }}"
+          - action: "{{ notify_svc }}"
+            data:
+              title: Internet wieder da
+              message: >-
+                {% set start = since | as_datetime %}
+                Das Internet war ab {{ (start | as_local).strftime('%d.%m. %H:%M') }}
+                etwa
+                {{ ((now() - start).total_seconds() / 60) | round(0, 'ceil') | int }}
+                min weg.
+
+mode: single
+max_exceeded: silent

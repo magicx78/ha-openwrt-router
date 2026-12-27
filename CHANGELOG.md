@@ -12,6 +12,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
   sind im Karten-Editor einstellbar, dazu Ansicht „Einfach“ oder „Experte“ und zwei Aussehen. Die
   Integration liefert die Karten selbst aus, ohne Eintrag unter „Ressourcen“. Sie zeigen nur an und
   folgen der Freigabe des Netzwerk-Panels. Siehe `docs/dashboard-cards.md`.
+- **Drei fertige Automationen (Blueprints) zum Importieren:** neues Gerät im WLAN, Router nicht
+  erreichbar (eine Automation für alle Router) und Internet weg, je mit Dienst für die Meldung.
+  Import-Links stehen in der README. Der bisherige Blueprint für einen einzelnen Router bleibt.
+- **Ereignis `openwrt_router_new_device_event`** für ein WLAN-Gerät, das noch kein Router gemeldet
+  hat (MAC, Name, IP, SSID, Router, private MAC ja/nein). Die erste Geräteliste eines neu
+  eingerichteten Routers löst nichts aus.
 
 ### Fixed
 
