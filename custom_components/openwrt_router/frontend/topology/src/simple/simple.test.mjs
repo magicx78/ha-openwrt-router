@@ -29,6 +29,7 @@ before(async () => {
         "export { TopologyView } from '../TopologyView';",
         "export { MOCK_DATA } from '../mockData';",
         "export { fitTransform } from '../layout';",
+        "export { CompareView } from '../components/CompareView';",
         "export { adaptSnapshot } from '../api';",
       ].join('\n'),
       resolveDir: here, loader: 'ts',
@@ -274,4 +275,19 @@ test('fit view shows every card and never enlarges', () => {
   }
   assert.equal(M.fitTransform([{ left: 0, top: 0, right: 50, bottom: 50 }], 800, 600).zoom, 1);
   assert.equal(M.fitTransform([], 800, 600), null);
+});
+
+test('Vorher/Nachher starts with the oldest snapshot against now and names a roamed client', () => {
+  const at = Math.floor(Date.now() / 1000);
+  const mac = n => `02:00:00:00:00:0${n}`;
+  const snap = (ts, macs) => ({ ts, client_count: macs.length, wan_connected: true, clients: macs.map(m => ({ id: m, hostname: `h-${m.slice(-1)}`, ip: '' })) });
+  const data = net({
+    gateway: { topologySnapshots: [snap(at - 1200, [mac(1), mac(2)]), snap(at - 600, [])] },
+    accessPoints: [ap('flur')],
+    clients: [client('a', -50, { mac: mac(1), apId: 'flur', isWifiClient: true })],
+  });
+  const html = renderToStaticMarkup(React.createElement(M.CompareView, { data }));
+  assert.match(html, /h-1<\/span><span class="compare-diff__detail">jetzt an AP flur/);
+  assert.match(html, /compare-diff__item--removed"><span class="compare-diff__badge">−<\/span><span class="compare-diff__label">h-2/);
+  assert.match(html, /<option value="live" selected="">Jetzt \(Live\)/);
 });

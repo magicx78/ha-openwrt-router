@@ -31,6 +31,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „login_failures=9“. Der Hinweis auf blockierte Verwaltungszugriffe zählt nur noch Zugriffe auf einen Router.
 - **Suche in der Topologie** dunkelt Karten ohne Treffer ab. Gleiche Belege einer Störung stehen in einer
   Zeile mit Anzahl.
+- **Vorher/Nachher:** Ein Gerät, das nur den Router gewechselt hat, steht nicht mehr als „weg“ da.
 - **Configuration Manager:** Die Wiederherstellungs-Prüfung startet erst mit dem Knopf „Version prüfen“,
   nicht schon beim Öffnen.
 - **Protokoll:** Wird dieselbe Anfrage immer wieder abgelehnt, steht sie höchstens fünfmal je 10 Minuten im

@@ -138,7 +138,7 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [x] **Router-Optionen in Alltagssprache:** je Feld ein kurzer Text mit Empfehlung, getrennt nach „nur dieser
   Router“ und „für alle Router“, Einzelheiten in `docs/router-options.md`. Mit der Reparatur „… wird über
   SSH abgefragt“ in einem Test-Home-Assistant (2026.12.3, simulierter Router) im Browser geprüft.
-- [ ] **`docs/router-options.md` auf Englisch.**
+- [x] **`docs/router-options.md` auf Englisch:** entfällt. Der Dialog zeigt dieselben Texte schon auf Englisch.
 - [x] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
 ### Offen aus der Panel-Durchsicht 2026-12-27
@@ -455,11 +455,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 #### Vorher/Nachher, schlafende Geräte, nicht beobachtet (PR #144)
 
 - [x] **Hysterese für die automatische Schlaf-Erkennung** (`SLEEP_KEEP_*`).
-- [ ] **Vorher/Nachher nach Roaming:** wechselt ein Client vom Gateway zu einem AP, steht er
-  im Vergleich als „weg“, obwohl er nur den Router gewechselt hat. Vergleich auf alle Router
-  ausweiten, wenn die Snapshots das hergeben.
-- [ ] **CompareView-Verdrahtung ohne Test:** `utils/compare.ts` ist getestet, die Auswahl der
-  Snapshots in `CompareView.tsx` nicht.
+- [x] **Vorher/Nachher nach Roaming:** im Vergleich mit „Jetzt“ steht der neue Router statt „weg“. Zwei gespeicherte
+  Zeitpunkte kennen weiter nur das Gateway.
+- [x] **CompareView-Verdrahtung** hat einen Test.
 
 ### Offen aus 1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140)
 

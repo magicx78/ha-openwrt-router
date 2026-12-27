@@ -52,14 +52,30 @@ function labelOf(c: SnapshotClient): string {
   return c.hostname || c.ip || UNKNOWN_LABEL;
 }
 
-/** Changes from snapshot `a` (before) to `b` (after). */
-export function diffSnapshots(a: TopologySnapshot, b: TopologySnapshot): DiffEntry[] {
+/** MAC -> id of the router a WLAN client is on now, without those at the gateway. */
+export function clientsElsewhere(data: CompareInput): Map<string, string> {
+  return new Map(data.clients
+    .filter(c => c.isWifiClient === true && c.apId && c.apId !== data.gateway.id && key(c.mac) !== '')
+    .map(c => [key(c.mac), c.apId]));
+}
+
+/**
+ * Changes from snapshot `a` (before) to `b` (after). `elsewhere` (MAC -> router
+ * name) belongs to `b`: a client found there has roamed and is not gone.
+ * Stored snapshots know the gateway only, so it is given for "Jetzt" alone.
+ */
+export function diffSnapshots(
+  a: TopologySnapshot, b: TopologySnapshot, elsewhere: ReadonlyMap<string, string> = new Map(),
+): DiffEntry[] {
   const diffs: DiffEntry[] = [];
   const before = new Map(snapshotClients(a).map(c => [key(c.id), c]));
   const after = new Map(snapshotClients(b).map(c => [key(c.id), c]));
 
   for (const [id, c] of before) {
-    if (!after.has(id)) diffs.push({ id: `-${id}`, label: labelOf(c), change: 'removed', detail: c.ip || undefined });
+    if (after.has(id)) continue;
+    const router = elsewhere.get(id);
+    if (router) diffs.push({ id: `~${id}`, label: labelOf(c), change: 'changed', detail: `jetzt an ${router}` });
+    else diffs.push({ id: `-${id}`, label: labelOf(c), change: 'removed', detail: c.ip || undefined });
   }
   for (const [id, c] of after) {
     if (!before.has(id)) diffs.push({ id: `+${id}`, label: labelOf(c), change: 'added', detail: c.ip || undefined });
