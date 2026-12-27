@@ -389,6 +389,7 @@ DIAGNOSTICS_TO_REDACT = {
     "ssids",
     "username",
     "web_url",
+    "wired_presence_devices",  # MAC addresses of chosen devices
 }
 # client_stability lists of individual clients (MAC + hostname each).
 DIAGNOSTICS_CLIENT_LISTS = ("sticky", "weak", "unstable")
@@ -500,6 +501,14 @@ DEFAULT_DISCOVERY_SUGGEST = True
 # most once a day (release_monitor.py).
 OPTION_RELEASE_CHECK = "release_check_enabled"
 DEFAULT_RELEASE_CHECK = True
+# Presence of devices on a network cable (wired_presence.py): MACs the user
+# chose on this router entry, and minutes without a sighting until "away".
+OPTION_WIRED_PRESENCE_DEVICES = "wired_presence_devices"
+OPTION_WIRED_PRESENCE_AWAY_MIN = "wired_presence_away_minutes"
+DEFAULT_WIRED_PRESENCE_AWAY_MIN = 10
+WIRED_PRESENCE_AWAY_MIN_MIN = 5
+WIRED_PRESENCE_AWAY_MIN_MAX = 120
+ERROR_WIRED_PRESENCE_MAC = "wired_presence_invalid_mac"
 # Port dialog of a switch (package 5b): no port list while the switch entry
 # is not loaded; a typed gateway port name that is no port name.
 ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"

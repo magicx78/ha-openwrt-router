@@ -202,7 +202,10 @@ async def async_setup_entry(
     for entity_entry in er.async_entries_for_config_entry(
         er.async_get(hass), entry.entry_id
     ):
-        if entity_entry.domain == Platform.DEVICE_TRACKER:
+        if entity_entry.domain == Platform.DEVICE_TRACKER and not (
+            # chosen cable devices say nothing about known Wi-Fi clients
+            str(entity_entry.unique_id).startswith("wired_")
+        ):
             announce = True
         if (
             entity_entry.domain != Platform.DEVICE_TRACKER
@@ -290,6 +293,7 @@ async def async_setup_entry(
     def _on_coordinator_update() -> None:
         """Pick up new clients and tell all trackers this router answered."""
         _add_new_clients()
+        sync_wired()
         async_dispatcher_send(hass, _SIGNAL_ROUTER_POLLED, entry.entry_id)
 
     @callback
@@ -298,11 +302,19 @@ async def async_setup_entry(
         for mac in tracked_macs:
             if claimed_macs.get(mac) == entry.entry_id:
                 del claimed_macs[mac]
+        release_wired()
 
     # Add entities for clients already present in the first coordinator data,
     # then for the registry-known ones that are absent at the moment
     _add_new_clients()
     _restore_registry_clients()
+
+    # Chosen devices on a network cable (own unique_ids, none by default)
+    from .wired_tracker import async_setup_wired_trackers
+
+    sync_wired, release_wired = async_setup_wired_trackers(
+        hass, entry, async_add_entities
+    )
 
     # Subscribe to future coordinator updates to catch new clients
     entry.async_on_unload(coordinator.async_add_listener(_on_coordinator_update))

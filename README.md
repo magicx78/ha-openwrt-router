@@ -67,6 +67,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
 
+**Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
+
 **Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
 
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.

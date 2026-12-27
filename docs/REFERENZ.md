@@ -510,6 +510,7 @@ nothing is written. Full guide (German): [docs/security-center.md](security-cent
 - **WiFi Switch Client List**: Each switch exposes a `clients` attribute with all connected clients (name, MAC, IP, signal, online time, DHCP expiry) and `connected_clients`. Clients are matched per kernel interface, otherwise by SSID + band (1.58.2). If two enabled interfaces of the same band share an SSID and no kernel interface is known, the list stays empty and `connected_clients` is `None`
 - **AP Interface Sensors**: Per-radio channel, frequency, TX power, HT mode, HW mode, client count
 - **Device Tracker**: Track WiFi clients by MAC — `home` / `not_home` with IP, hostname, signal, `connected_since`
+- **Device Tracker for cable devices**: only for devices you choose in the router options, see [wired-presence.md](wired-presence.md)
 
 ### Management & Control
 - **Service Management**: Start/stop/restart procd system services (dnsmasq, dropbear, firewall, network, uhttpd, wpad)
@@ -651,6 +652,8 @@ service rpcd restart
 Log events are limited to 10 per fetch and one per type and client (DFS lines: per interface and frequency) in 5 minutes; channel changes are not limited. They need rpcd ACL v6 or newer (`log read`), which the integration deploys on start.
 
 ### Device Tracker
+Cable devices get a tracker only when chosen in the router options ([wired-presence.md](wired-presence.md)); the rest of this section is about WiFi clients.
+
 One entity per WiFi client — `home` / `not_home` with attributes: `mac`, `ip_address`, `hostname`, `ssid`, `radio`, `signal`, `connected_since`, `random_mac` (locally administered "private" MAC, no vendor lookup), `associations_24h`, `reconnects_24h` (from the router logs of all routers), `dhcp_status` (`ok`, `pending`, `dhcp_missing` = associated for 180 s without lease or ARP entry on any router, `static_no_lease`; empty while no router reports leases or a DHCP server is unreachable). Note: a device with a manually set IP that only talks locally, or clients right after a gateway reboot (empty lease file until they renew), can show `dhcp_missing`.
 
 Trackers are restored from the entity registry after a restart, so absent clients show `not_home`; a client no router reports any more stays `home` for at least another 120 s (until the next poll after that), because it may be roaming; to remove a stale tracker for good, disable it first, then delete it.

@@ -29,7 +29,9 @@
           "discovery_suggest": "Suggest further OpenWrt devices in the LAN (discovery_suggest)",
           "release_check_enabled": "Hint on new OpenWrt releases (release_check_enabled)",
           "llm_connector_enabled": "Read-only LLM access for all routers (llm_connector_enabled)",
-          "acl_auto_deploy": "Keep the rights file on the router up to date (acl_auto_deploy)"
+          "acl_auto_deploy": "Keep the rights file on the router up to date (acl_auto_deploy)",
+          "wired_presence_devices": "Track presence of cable devices (wired_presence_devices)",
+          "wired_presence_away_minutes": "Cable devices count as away after … minutes (wired_presence_away_minutes)"
         },
         "data_description": {
           "extended_wifi_sensors": "Enables all per-radio, per-SSID (AP) and per-port sensors of this router at once instead of one by one. Turning it off disables only the sensors this switch enabled; sensors you disabled yourself are never touched. Takes effect after about 30 seconds.",
@@ -57,7 +59,9 @@
           "discovery_suggest": "Looks among this router's DHCP leases and LLDP neighbours for OpenWrt devices without an entry (host name \"openwrt…\" or LLDP description \"OpenWrt\") and offers them under Discovered. Each candidate is checked once per Home Assistant run without a password. No scan of the network.",
           "release_check_enabled": "On by default. Shows whether a newer OpenWrt release is out for this router; nothing is ever installed. For this, Home Assistant loads public lists from downloads.openwrt.org at most once a day for all routers together and compares them locally. No data about you, your network or your devices is sent; as with any web request, the server sees your public IP address. Off: this router's hint is unavailable; with all routers off nothing is requested.",
           "llm_connector_enabled": "One switch for the whole fleet, off by default; only shown when Home Assistant has the LLM features it needs (2026.11 or newer). On: registers the read-only LLM API \"openwrt_router\" with seven tools (overview, router detail, find a device, clients, radio plan, incidents, Self-Healing status) for administrators only, for example for an MCP client such as Claude Desktop or Claude Code. Connect the client only to /api/mcp/openwrt_router (with OAuth), not to the general MCP endpoint. The tools never call a router and never change anything; they read the data the integration already has. Warning: every answer goes to the provider of the language model you use (host names and IP addresses in plain text; MAC addresses only as a pseudonym). A local model is the strongest protection. Do not combine this API with tools that can change things in the same client: network data can contain text that tries to steer the model. A dedicated administrator user for the client is recommended. Calls are counted per hour in the audit log; at most 30 calls per minute and user.",
-          "acl_auto_deploy": "On: when the integration starts, the file with the rights (rpcd ACL) on the router is checked and rewritten if needed; rpcd restarts briefly. Off: the file is only read. Takes effect the next time this entry is loaded."
+          "acl_auto_deploy": "On: when the integration starts, the file with the rights (rpcd ACL) on the router is checked and rewritten if needed; rpcd restarts briefly. Off: the file is only read. Takes effect the next time this entry is loaded.",
+          "wired_presence_devices": "Chosen devices on a network cable get a device tracker (home / away), like Wi-Fi clients. None by default. The list shows the devices the routers see right now; switch a missing device on and open this page again, or type its MAC address. Choose each device on one router only, best the main router. Taking a device off the list deletes its tracker. A change takes effect with the next poll, usually within a minute. No extra router call.",
+          "wired_presence_away_minutes": "5 to 120 minutes, default 10. The router itself forgets a quiet device only after about 5 minutes; this time comes on top of it. Choose more for devices that sleep a lot, such as printers."
         }
       },
       "switch": {
@@ -132,7 +136,8 @@
       "follow_no_networks": "Choose at least one network.",
       "follow_uplink_network": "A chosen network is used by a router as its uplink and cannot follow.",
       "follow_master_is_follower": "This router already follows another master. Turn that off there first.",
-      "follow_follower_not_selectable": "A chosen router can no longer follow (it is a master, follows another master or is not loaded)."
+      "follow_follower_not_selectable": "A chosen router can no longer follow (it is a master, follows another master or is not loaded).",
+      "wired_presence_invalid_mac": "At least one entry is not a valid device MAC address. Example: AA:BB:CC:DD:EE:0F."
     },
     "abort": {
       "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",

@@ -1103,8 +1103,10 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   überall im Panel nutzen, dazu Art, Besitzer und Notiz.
 - [ ] **5. Gerät aufwecken** (klein, Laien). Wake-on-LAN-Knopf in der Geräteliste, gesendet von HA.
   Reicht meist nur im selben Netz, nicht über VLANs.
-- [ ] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Device Tracker gibt es
-  bisher nur für WLAN-Geräte.
+- [x] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Geräte-Tracker für
+  Kabelgeräte, die in den Router-Optionen ausgewählt sind (`docs/wired-presence.md`). Geprüft mit
+  simulierten Routern, auch im Dialog eines echten Home Assistant (`tests/test_wired_presence.py`).
+  - [ ] An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
 - [ ] **7. Übersicht offener Türen** (mittel, Administratoren). Alle Portfreigaben und UPnP in
   einfachen Worten mit Bewertung; heute meldet nur der Configuration Manager Änderungen. Nur lesend.
 - [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende

@@ -156,6 +156,9 @@ class TestOptionsFlow:
             "discovery_suggest",
             # Hint on new OpenWrt releases: per router, on by default.
             "release_check_enabled",
+            # Presence of chosen cable devices: none chosen by default.
+            "wired_presence_devices",
+            "wired_presence_away_minutes",
             # Setup guide: keep the rights file up to date, on by default.
             "acl_auto_deploy",
         }
