@@ -37,6 +37,7 @@ from test_traffic_engine import (
 )
 
 import custom_components.openwrt_router as integration
+from tests.device_info_kit import info_dict
 from custom_components.openwrt_router import traffic_entities as te
 from custom_components.openwrt_router.__init__ import _LEGACY_DYNAMIC_PATTERNS
 from custom_components.openwrt_router.const import (
@@ -135,7 +136,7 @@ async def test_gateway_gets_fleet_wan_and_uplink_sensors_via_the_signal(
     assert set(mine) == set(te.ROUTER_KEYS)
     assert len(host.entities()) == 2 + 7
     for entity in mine.values():
-        assert entity.device_info["identifiers"] == {(DOMAIN, "e1")}
+        assert info_dict(entity.device_info)["identifiers"] == {(DOMAIN, "e1")}
     for entity in fleet(host).values():
         assert getattr(entity, "device_info", None) is None
     # the fleet set lives on the anchor entry's sensor platform only

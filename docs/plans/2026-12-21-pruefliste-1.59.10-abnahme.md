@@ -42,7 +42,8 @@
 
 **Kurz:** Der Reparatur-Durchlauf an ap5 ist bestanden (`verified_repaired_by_action`). Drei
 Gegenproben sind nicht belegt: B1.6, B1.7 und die Sperre in B1.11. Der Abnahme-Build ist
-zurückgebaut, der Riegel ist zu. Die Entscheidung über den Riegel (B3.4) steht aus.
+zurückgebaut, der Riegel ist zu. Die Entscheidung über den Riegel (B3.4) steht aus. Die drei
+Gegenproben sind seit dem 2026-12-27 in einem Test-Home-Assistant nachgeholt, siehe „Nachgeholt“.
 
 - **Build:** 1.59.13 mit `WRITE_PATH_RELEASED = True` (lokaler Commit c9cdd31, nicht auf GitHub).
 - **Ziel:** ap5. Alle Zeiten in UTC, am 2026-12-22, wenn nicht anders angegeben.
@@ -61,7 +62,7 @@ zurückgebaut, der Riegel ist zu. Die Entscheidung über den Riegel (B3.4) steht
 | B1.3 | bestanden | 17:37:34: 202, nach 3,2 s `waiting_approval`, Backup angelegt |
 | B1.4 | bestanden | „Freigeben …“ sichtbar, genau ein Plan `service.restart`, `blocked_by` leer |
 | B1.5 | abgewiesen, anders als erwartet | 17:37:36: **409** `refused` mit `not_in_planning` statt 429. Die Engine prüft den Zustand des Datensatzes vor dem Ratenlimit. Prüfliste und Doku sind berichtigt, der Code bleibt. Der Hinweis im Panel ist nicht belegt (Anfrage direkt an die Route) |
-| B1.6 | **nicht durchgeführt** | Am 2026-12-27 übersprungen, der Inhaber hat die Wahl überlassen. An der echten Anlage nicht belegt |
+| B1.6 | **nicht durchgeführt** | An der echten Anlage übersprungen. Am 2026-12-27 im Test-Home-Assistant nachgeholt, siehe unten |
 | B1.7 | **nicht durchgeführt** | wie B1.6 |
 | B1.8 | bestanden | 17:38:40: Dialog vollständig, 200, ein Aufruf, Ergebnis `ok`. dnsmasq lief ab 17:38:41. Das DNS von ap5 war rund 3,5 Minuten aus |
 | B1.9 | bestanden | 17:53:44: `resolved`, `verified_repaired_by_action`, alle 13 Prüfungen bestanden, `before`/`after` gefüllt |
@@ -77,9 +78,23 @@ zurückgebaut, der Riegel ist zu. Die Entscheidung über den Riegel (B3.4) steht
 
 Zeilenangaben zum Plan C2 in dieser Liste gelten für den Stand vom 2026-12-21.
 
-**Nachholen:** B1.6, B1.7 und B1.11 brauchen wieder einen Build mit offenem Riegel. Für B1.11
-reicht laut Code der Ziel-AP im Modus „Freigabe“ (Route `facts`, `preflight_blocking`). Ein offener
-Vorschlag ist nur nötig, um auch `blocked_by` und die abgewiesene Vorabprüfung zu belegen.
+### Nachgeholt: B1.6, B1.7 und B1.11 im Test-Home-Assistant (2026-12-27)
+
+**Aufbau:** echtes Home Assistant 2026.2.3 in einem abgeschotteten Container, zwei simulierte
+Router (Gateway und Access Point), Kopie der Integration mit `WRITE_PATH_RELEASED = True`. Token
+und Nutzer waren Wegwerfdaten. Die echte Anlage wurde nicht berührt. Im Repo bleibt der Riegel zu.
+
+| Nr | Ergebnis | Beleg |
+|---|---|---|
+| B1.6 | bestanden (Test-HA) | Zehn schreibende Aufrufe mit dem Long-Lived-Token eines Administrators: zehnmal 403 `token_type_not_allowed`; auch eine wartende Freigabe lässt sich so nicht erteilen. Modus unverändert. Lesen geht (200), ohne Token 401 |
+| B1.7 | bestanden (Test-HA) | Dieselben Aufrufe als normaler Nutzer: 403 `authorization_denied`. Im Browser, mit „Panel für alle“: Hinweis „Ändern dürfen das nur Administratoren.“, keine Bedienelemente, keine schreibende Anfrage |
+| B1.11 | bestanden (Test-HA) | Access Point auf „Freigabe“, Wartung an: `preflight_blocking` und `blocked_by` nennen `in_maintenance`; die Vorabprüfung endet mit `preflight_blocked`, kein schreibender Aufruf am Router. Wartung aus: Sperre weg |
+| Kontrolle | bestanden (Test-HA) | Derselbe Weg mit normaler Anmeldung als Administrator: Vorabprüfung frei, Freigabe 200, genau ein `rc init` (dnsmasq, restart), der Dienst lief wieder. Nach rund 15 Minuten `resolved` mit `verified_repaired_by_action` |
+
+**Was das beweist:** Die Sperren greifen wegen der jeweiligen Regel und nicht nur wegen des Riegels.
+Rechte und Token-Art prüfen Home Assistant und die Integration, nicht der Router. **Was es nicht
+beweist:** das Verhalten an echter Router-Hardware; dafür steht der Durchlauf an ap5 oben. Offen
+bleibt B3.4, die Entscheidung des Inhabers.
 
 ## Regeln für jeden Schritt
 

@@ -142,7 +142,7 @@ export function ClientStabilityDetail({ api, mac, tick, nameOf, canEdit, onToggl
         <>
           <div className="diag-detail__head">
             <span className={`stab-state stab-state--${live.state}`}>{STATE_LABEL[live.state] ?? live.state}</span>
-            <span className="diag-detail__title">{live.hostname ?? d.mac}</span>
+            <span className="diag-detail__title">{live.name ?? live.hostname ?? d.mac}</span>
             <span className="stab-head-score">
               <Score score={d.score.score} /> <span className="diag-table__meta">{CLASS_LABEL[d.score.class]}</span>
             </span>

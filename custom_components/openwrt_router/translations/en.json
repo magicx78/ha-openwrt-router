@@ -8,16 +8,18 @@
           "router": {
             "name": "This router only: basics",
             "data": {
-              "discovery_suggest": "Suggest further OpenWrt devices",
               "release_check_enabled": "Hint on new OpenWrt releases",
               "acl_auto_deploy": "Keep the access rights on the router up to date",
-              "away_delay": "Delay before a device counts as away (seconds)"
+              "away_delay": "Delay before a device counts as away (seconds)",
+              "wired_presence_devices": "Track presence of cable devices",
+              "wired_presence_away_minutes": "Delay before a cable device counts as away"
             },
             "data_description": {
-              "discovery_suggest": "Shows other OpenWrt routers of your home network under “Discovered”, so you can add them easily. Recommendation: on. Off does no harm once all routers are added.",
               "release_check_enabled": "Tells you when a newer OpenWrt release exists for this router. Nothing is installed. Recommendation: on.",
               "acl_auto_deploy": "Checks at start whether Home Assistant may read all it needs on the router and renews the rights file if necessary. Recommendation: on, otherwise values can be missing after updates.",
-              "away_delay": "A device still counts as home for this long after it left the Wi-Fi. Recommendation: 120. More helps when a sleeping phone is wrongly shown as away."
+              "away_delay": "A device still counts as home for this long after it left the Wi-Fi. Recommendation: 120. More helps when a sleeping phone is wrongly shown as away.",
+              "wired_presence_devices": "Chosen devices on a network cable show “home” or “away”, like Wi-Fi devices. If one is missing, switch it on or type its MAC address. Recommendation: choose only what you need, each on one router only.",
+              "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers."
             }
           },
           "config_backup": {
@@ -87,6 +89,7 @@
           "fleet": {
             "name": "For all routers together",
             "data": {
+              "discovery_auto": "Find new OpenWrt routers automatically",
               "topology_panel_all_users": "Open the panel for all users",
               "time_machine_enabled": "Time machine: record events",
               "time_machine_clients": "Time machine: also record Wi-Fi devices",
@@ -94,6 +97,7 @@
               "llm_connector_enabled": "AI assistants may read network data"
             },
             "data_description": {
+              "discovery_auto": "Home Assistant looks for new OpenWrt routers by itself and offers them under “Discovered”; you only enter the password. Recommendation: on. Off, no router is offered any more; adding one by hand still works.",
               "topology_panel_all_users": "Users without administrator rights then also see the panel with all devices and addresses of the home network. One router with this choice is enough; to close it, turn it off at all of them. Recommendation: off.",
               "time_machine_enabled": "Keeps for 14 days when something failed or changed. No additional requests to the router. Recommendation: on, if you want to look up faults later.",
               "time_machine_clients": "Also keeps which device was connected to which router and when. Only administrators see this. Recommendation: off, unless you are looking for a fault. Turning it off deletes these records.",
@@ -175,7 +179,8 @@
       "follow_no_networks": "Choose at least one network.",
       "follow_uplink_network": "A chosen network is used by a router as its uplink and cannot follow.",
       "follow_master_is_follower": "This router already follows another master. Turn that off there first.",
-      "follow_follower_not_selectable": "A chosen router can no longer follow (it is a master, follows another master or is not loaded)."
+      "follow_follower_not_selectable": "A chosen router can no longer follow (it is a master, follows another master or is not loaded).",
+      "wired_presence_invalid_mac": "At least one entry is not a valid device MAC address. Example: AA:BB:CC:DD:EE:0F."
     },
     "abort": {
       "switch_already_configured": "This switch is already configured (same address, or the same device under another address).",
@@ -371,18 +376,14 @@
       },
       "discovery_confirm": {
         "title": "Discovered OpenWrt router",
-        "description": "Home Assistant found an OpenWrt router named **{name}** at **{host}**. It answered the check without a password. Enter the login to add it. The address stays fixed; port and protocol are preset from the check.",
+        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent.\n\nA brand-new router has no password yet and accepts any input here. So first open {address}, set a password there and then enter it here.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
         "data": {
-          "port": "Port",
-          "protocol": "Protocol",
           "username": "Username",
           "password": "Password"
         },
         "data_description": {
-          "port": "Port — 443 for HTTPS, 80 for HTTP",
-          "protocol": "Connection protocol (HTTPS Self-Signed recommended for most OpenWrt routers)",
-          "username": "rpcd username, usually 'root'",
-          "password": "Router password"
+          "username": "Usually 'root'",
+          "password": "The router's password, the same as for its web interface"
         }
       }
     },
@@ -407,7 +408,8 @@
       "already_in_progress": "This device is already being set up.",
       "cannot_connect": "The device did not answer in time.",
       "not_openwrt_router": "The device does not answer like an OpenWrt router (no ubus over HTTP).",
-      "discovery_address_not_supported": "Discovery only handles private IPv4 addresses."
+      "discovery_address_not_supported": "Discovery only handles private IPv4 addresses.",
+      "discovery_off": "Automatic discovery of new routers is switched off."
     },
     "create_entry": {
       "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network Topology\"."

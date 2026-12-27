@@ -1,6 +1,7 @@
 """Tests for the OpenWrt binary_sensor platform."""
 from __future__ import annotations
 
+from tests.device_info_kit import info_dict
 from custom_components.openwrt_router.binary_sensor import (
     BINARY_SENSOR_DESCRIPTIONS,
     OpenWrtBinarySensorEntity,
@@ -28,11 +29,11 @@ class TestBinarySensorDeviceInfo:
 
     def test_connectivity_uses_entry_id(self, mock_coordinator, mock_config_entry):
         sensor = _make(mock_coordinator, mock_config_entry, SUFFIX_CONNECTIVITY)
-        assert sensor.device_info["identifiers"] == {(DOMAIN, "test_entry_id")}
+        assert info_dict(sensor.device_info)["identifiers"] == {(DOMAIN, "test_entry_id")}
 
     def test_wan_connectivity_uses_entry_id(self, mock_coordinator, mock_config_entry):
         sensor = _make(mock_coordinator, mock_config_entry, SUFFIX_WAN_CONNECTIVITY)
-        assert sensor.device_info["identifiers"] == {(DOMAIN, "test_entry_id")}
+        assert info_dict(sensor.device_info)["identifiers"] == {(DOMAIN, "test_entry_id")}
 
 
 class TestBinarySensorValues:

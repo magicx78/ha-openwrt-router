@@ -29,6 +29,9 @@ den Zugang ebenfalls nicht.
 
 ## Ein Sprachmodell verbinden
 
+Wenn dich eine KI dabei begleiten soll: In der README steht ein
+[fertiger Prompt zum Verbinden](../README.md#-mit-ki-hilfe-installieren), auf Deutsch und Englisch.
+
 Die Adresse für den Client ist immer:
 
 ```
@@ -43,10 +46,12 @@ Administrator für das Sprachmodell an.
 - **Claude Desktop:** Einstellungen → Konnektoren → eigenen Konnektor hinzufügen, die Adresse
   oben eintragen und der Anmeldung folgen.
 - **Claude Code:** `claude mcp add --transport http openwrt https://<deine-home-assistant-adresse>/api/mcp/openwrt_router`
-  und beim ersten Aufruf anmelden.
+  und danach mit `claude mcp login openwrt` anmelden.
 
 Andere MCP-Clients funktionieren genauso, wenn sie „Streamable HTTP“ und OAuth können. Home
-Assistant muss für den Client über HTTPS erreichbar sein.
+Assistant muss für den Client über HTTPS erreichbar sein. Claude Desktop und claude.ai verbinden sich
+aus der Cloud, dafür muss Home Assistant aus dem Internet erreichbar sein
+([Anleitung von Home Assistant](https://www.home-assistant.io/integrations/mcp_server/)).
 
 **Kombiniere diesen Zugang nicht mit schreibenden Werkzeugen im selben Client.** Warum, steht
 unten unter „Restrisiko“.

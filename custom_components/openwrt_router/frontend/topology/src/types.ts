@@ -1,3 +1,4 @@
+import type { DeviceRecord } from './records/recordApi';
 import type { RouterTraffic, UplinkTraffic } from './enterprise/traffic/trafficTopology';
 
 // ── Domain types ──────────────────────────────────────────────────────────
@@ -152,6 +153,7 @@ export interface PortDevice {
   webUrl?: string;                  // re-validated client-side before rendering
   isRouter?: boolean;               // true for mesh APs on trunk ports
   routerNodeId?: string;            // node id to focus when isRouter
+  record?: DeviceRecord;            // entered by the user
 }
 
 export interface PortStat {
@@ -267,7 +269,9 @@ export interface Client {
   iface?: string;                  // interface / port the client is on (if reported)
   // ── Names known to Home Assistant (read from the HA registries) ──
   haName?: string;                 // user-set name or another integration's device name
-  haNameSource?: 'user' | 'device';
+  haNameSource?: 'record' | 'user' | 'device';
+  /** Entered by the user (docs/device-records.md). */
+  record?: DeviceRecord;
   haModel?: string;
   randomMac?: boolean;             // locally administered (private / randomised) MAC
   stale?: boolean;                 // reported by a router whose last update failed (old data)
@@ -738,6 +742,8 @@ export interface ClientStabilityDetail {
     first_seen: number | null;
     last_seen: number | null;
     last_disconnect: ClientLastDisconnect | null;
+    /** Own name, else the host name; missing before 1.63. */
+    name?: string | null;
     hostname: string | null;
     ip: string | null;
     private_mac: boolean;

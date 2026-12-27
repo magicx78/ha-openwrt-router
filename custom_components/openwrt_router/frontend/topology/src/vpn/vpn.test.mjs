@@ -1,0 +1,112 @@
+// VPN status: wording and both views (node:test, rendered on the server).
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const outFile = join(here, '../../node_modules/.cache/vpn-test/bundle.mjs');
+
+let M;
+before(async () => {
+  mkdirSync(dirname(outFile), { recursive: true });
+  await build({
+    stdin: {
+      contents: [
+        "export * from './vpnModel';",
+        "export * from './vpnMock';",
+        "export { createVpnApi } from './vpnApi';",
+        "export { VpnCard } from './VpnCard';",
+        "export { VpnView } from './VpnView';",
+        "export { installVpn } from './register';",
+        "export { getEnterpriseTabs } from '../enterprise/registry';",
+      ].join('\n'),
+      resolveDir: here, loader: 'ts',
+    },
+    bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: outFile, logLevel: 'silent',
+    external: ['react', 'react-dom'], define: { 'import.meta.env.DEV': 'false' },
+  });
+  M = await import(pathToFileURL(outFile).href);
+});
+
+const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const render = (view, scenario, admin = true) => text(renderToStaticMarkup(React.createElement(M[view], {
+  api: M.createMockVpnApi(scenario, admin), initial: M.mockVpn(scenario, admin),
+})));
+
+test('"Einfach": the VPN stands and who is connected', () => {
+  const html = render('VpnCard', 'usual', false);
+  assert.match(html, /Das VPN steht, 2 Verbindungen/);
+  assert.match(html, /Verbunden: Handy Beispiel, Ferienhaus/);
+  assert.doesNotMatch(html, /Laptop|51820|198\.51|Handshake/);
+});
+
+test('"Einfach": nobody connected is normal, not a problem', () => {
+  const html = render('VpnCard', 'idle');
+  assert.match(html, /bereit, gerade ist niemand verbunden/);
+  assert.match(html, /Das ist normal/);
+});
+
+test('"Einfach": down, unknown and missing are told apart', () => {
+  assert.match(render('VpnCard', 'down'), /! Das VPN läuft nicht/);
+  assert.match(render('VpnCard', 'unreachable'), /\? Unbekannt, ob das VPN läuft/);
+  for (const s of ['missing', 'denied']) assert.match(render('VpnCard', s), /\? Das VPN ist eingeschaltet Wer verbunden ist, ist nicht bekannt/);
+});
+
+test('"Einfach": no card without a VPN or before the first answer', () => {
+  assert.equal(render('VpnCard', 'none'), '');
+  assert.equal(renderToStaticMarkup(React.createElement(M.VpnCard, { api: M.createMockVpnApi('usual', true) })), '');
+});
+
+test('several tunnels are named with their router', () => {
+  const html = render('VpnCard', 'two');
+  assert.match(html, /wg0 auf Hauptrouter/);
+  assert.match(html, /wg_buero auf Werkstatt/);
+  assert.match(render('VpnView', 'two'), /Nicht bekannt, ob es dort WireGuard gibt: Alter Router/);
+});
+
+test('an unknown handshake is never called connected or not connected', () => {
+  const [router] = M.mockVpn('usual').routers;
+  const [tunnel] = router.tunnels;
+  const odd = { ...tunnel.peers[0], connected: null, last_handshake: null };
+  assert.equal(M.stateText(odd), 'unbekannt');
+  assert.equal(M.lastText(odd, 0), 'unbekannt');
+  assert.equal(M.tunnelHead({ ...tunnel, peers: [odd] }).tone, 'unknown');
+  assert.match(M.tunnelHead({ ...tunnel, peers: [tunnel.peers[0], odd] }).advice, /1 Gegenstelle ist es nicht bekannt/);
+});
+
+test('age of the last handshake', () => {
+  const p = ago => ({ never: false, last_handshake: 1_000_000 - ago });
+  const at = ago => M.lastText(p(ago), 1_000_000);
+  assert.deepEqual([-5, 59, 60, 3599, 3600, 86_400, 200_000].map(at),
+    ['vor 0 Sek.', 'vor 59 Sek.', 'vor 1 Min.', 'vor 59 Min.', 'vor 1 Std.', 'vor 1 Tag', 'vor 2 Tagen']);
+});
+
+test('"Experte": figures for all, addresses for administrators only', () => {
+  const admin = render('VpnView', 'usual');
+  for (const s of ['2 von 4 verbunden', 'Port 51820', 'vor 42 Sek.', '8,4 GB', '198.51.100.11:51820', '192.0.2.12/32', 'noch nie', 'Ohne Namen 4 (Bsp14Key0…)']) {
+    assert.ok(admin.includes(s), s);
+  }
+  const user = render('VpnView', 'usual', false);
+  assert.match(user, /8,4 GB/);
+  assert.match(user, /Ohne Namen 4 nicht verbunden/);
+  assert.doesNotMatch(user, /198\.51|192\.0\.2|Key0|51820|Endpunkt/);
+});
+
+test('"Experte": without a VPN the tab says so', () => {
+  assert.match(render('VpnView', 'none'), /Auf keinem Router wurde ein WireGuard-Tunnel gefunden/);
+});
+
+test('the tab exists once the panel hands over its client, which only reads', async () => {
+  assert.ok(!M.getEnterpriseTabs().some(t => t.id === 'vpn'));
+  M.installVpn(M.createMockVpnApi('usual', true));
+  assert.equal(M.getEnterpriseTabs().find(t => t.id === 'vpn')?.title, 'VPN');
+  const calls = [];
+  const hass = { callApi: async (...args) => { calls.push(args); return M.mockVpn(); } };
+  await M.createVpnApi(() => hass).load();
+  assert.deepEqual(calls.map(c => c.slice(0, 2)), [['GET', 'openwrt_topology/vpn']]);
+});

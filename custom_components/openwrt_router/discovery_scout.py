@@ -1,20 +1,24 @@
 """Discovery, way 2: the runtime part (plan 2026-12-01-discovery, package P3).
 
 After every poll of any router the scout looks at the poll data of all
-loaded routers whose option "suggest further OpenWrt devices" is on
-(:data:`OPTION_DISCOVERY_SUGGEST`, default on) and hands new candidates to
-the config flow as ``integration_discovery``. It makes no network call:
-the flow probes each candidate once, anonymously, before a card appears.
+loaded routers and hands new candidates to the config flow as
+``integration_discovery``. The switch for all routers
+(``discovery_enabled``) turns it off. It makes no network call: the flow
+probes each candidate anonymously before a card appears.
 
-Each candidate is handed over at most once per Home Assistant run, so a
-device that is no OpenWrt (or that the user ignores) costs one probe per
-run at most. Home Assistant itself keeps one flow per MAC
-(``already_in_progress``) and remembers "ignore" per MAC.
+A router that is still starting, or whose web server is not reachable yet,
+does not answer the first probe. So a candidate that stays visible without
+an entry is handed over again after :data:`RETRY_DELAYS`, at most every six
+hours in the end. While its card is open Home Assistant refuses the repeat
+before any probe (``already_in_progress``), and a device the user ignored is
+no candidate at all.
 """
 
 from __future__ import annotations
 
 import logging
+import time
+from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.config_entries import (
@@ -25,9 +29,9 @@ from homeassistant.config_entries import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import discovery_flow
 
-from .const import DEFAULT_DISCOVERY_SUGGEST, DOMAIN, OPTION_DISCOVERY_SUGGEST
+from .const import DOMAIN, is_switch_entry
 from .discovery_candidates import Candidate, find_candidates
-from .discovery_model import build_known_fleet, router_data_of
+from .discovery_model import build_known_fleet, discovery_enabled, router_data_of
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -39,15 +43,33 @@ DISCOVERY_MAC = "mac"
 DISCOVERY_NAME = "name"
 DISCOVERY_SIGNAL = "signal"
 
+# Seconds until the same candidate is handed over again; the last one repeats.
+RETRY_DELAYS = (300, 900, 3600, 21600)
+# How long after the start the scout waits for routers that are not loaded.
+STARTUP_WAIT = 600
 
-def suggest_enabled(entry: Any) -> bool:
-    """The router's option "suggest further OpenWrt devices" (default on)."""
-    options = getattr(entry, "options", None) or {}
-    try:
-        value = options.get(OPTION_DISCOVERY_SUGGEST, DEFAULT_DISCOVERY_SUGGEST)
-    except AttributeError:
-        return DEFAULT_DISCOVERY_SUGGEST
-    return value is not False
+
+@dataclass(frozen=True)
+class _Report:
+    """When a candidate was handed over, and at which address."""
+
+    ip: str
+    tries: int
+    next_at: float
+
+
+def _not_loaded_yet(entry: Any) -> bool:
+    """An enabled router entry whose own addresses are not known yet."""
+    if (
+        getattr(entry, "source", None) == "ignore"
+        or getattr(entry, "disabled_by", None) is not None
+        or is_switch_entry(entry)
+    ):
+        return False
+    return (
+        getattr(entry, "state", None) is not ConfigEntryState.LOADED
+        or router_data_of(entry) is None
+    )
 
 
 class DiscoveryScout:
@@ -56,7 +78,8 @@ class DiscoveryScout:
     def __init__(self, hass: HomeAssistant) -> None:
         """Start with nothing reported."""
         self._hass = hass
-        self._reported: set[str] = set()
+        self._started = time.monotonic()
+        self._reported: dict[str, _Report] = {}
 
     @property
     def reported(self) -> frozenset[str]:
@@ -73,21 +96,39 @@ class DiscoveryScout:
 
     def _scan(self) -> None:
         entries = self._hass.config_entries.async_entries(DOMAIN)
-        fleet = build_known_fleet(entries)
+        if not discovery_enabled(entries):
+            return
+        now = time.monotonic()
+        waiting = [entry for entry in entries if _not_loaded_yet(entry)]
+        if waiting and now - self._started < STARTUP_WAIT:
+            # Its own MACs and further addresses are not known yet: another
+            # router could show it as a stranger.
+            return
         sources = [
             data
             for entry in entries
             if getattr(entry, "state", None) is ConfigEntryState.LOADED
-            and suggest_enabled(entry)
             and (data := router_data_of(entry)) is not None
         ]
         if not sources:
             return
-        for cand in find_candidates(sources, fleet):
-            if cand.key in self._reported:
-                continue
-            self._reported.add(cand.key)
-            self._start_flow(cand)
+        waiting_names = {str(getattr(e, "title", "")).lower() for e in waiting}
+        for cand in find_candidates(sources, build_known_fleet(entries)):
+            name = cand.name.lower()
+            if name in waiting_names and not name.startswith("openwrt"):
+                continue  # one of our own, currently offline
+            if self._due(cand, now):
+                self._start_flow(cand)
+
+    def _due(self, cand: Candidate, now: float) -> bool:
+        """Whether to hand ``cand`` over now; notes when the next try is due."""
+        last = self._reported.get(cand.key)
+        tries = last.tries if last is not None and last.ip == cand.ip else 0
+        if last is not None and tries and now < last.next_at:
+            return False
+        delay = RETRY_DELAYS[min(tries, len(RETRY_DELAYS) - 1)]
+        self._reported[cand.key] = _Report(cand.ip, tries + 1, now + delay)
+        return True
 
     def _start_flow(self, cand: Candidate) -> None:
         _LOGGER.debug("Discovery scout: candidate via %s", cand.signal)

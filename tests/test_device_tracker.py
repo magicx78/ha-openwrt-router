@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 
+from tests.device_info_kit import info_dict
 from custom_components.openwrt_router.const import (
     CLIENT_KEY_IP,
     CLIENT_KEY_MAC,
@@ -317,7 +318,7 @@ class TestTrackerAttributes:
 class TestTrackerDeviceInfo:
     def test_device_info(self, mock_coordinator, mock_config_entry):
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
-        info = tracker.device_info
+        info = info_dict(tracker.device_info)
         assert (DOMAIN, "test_entry_id") in info["identifiers"]
         assert info["manufacturer"] == "OpenWrt"
         assert info["model"] == "GL.iNet GL-MT3000"
@@ -327,7 +328,7 @@ class TestTrackerDeviceInfo:
         """When hostname missing from router_info, use entry title."""
         mock_coordinator.router_info = {"release": {}}
         tracker = _make_tracker(mock_coordinator, mock_config_entry)
-        info = tracker.device_info
+        info = info_dict(tracker.device_info)
         assert info["name"] == "OpenWrt-Dev"  # entry.title
 
 

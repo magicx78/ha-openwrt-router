@@ -17,6 +17,7 @@ from core_test_provider import short_tmp_path  # noqa: F401 - Windows path limit
 from core_testkit import ADMIN_ID, FakeDisks, make_hass, router_data, user_actor
 from homeassistant.components.sensor import SensorDeviceClass
 
+from tests.device_info_kit import info_dict
 from custom_components.openwrt_router import config_entities as ce
 from custom_components.openwrt_router import config_manager as cm
 from custom_components.openwrt_router.const import (
@@ -74,7 +75,7 @@ async def test_unique_id_schema_and_device(disks, tmp_path):
         for entity in entities:
             assert entity.has_entity_name is True
             assert entity.should_poll is False
-            assert entity.device_info["identifiers"] == {(DOMAIN, entry.entry_id)}
+            assert info_dict(entity.device_info)["identifiers"] == {(DOMAIN, entry.entry_id)}
     last, status, versions, drift = _entities(env)
     assert last.device_class == SensorDeviceClass.TIMESTAMP
     assert status.device_class == SensorDeviceClass.ENUM

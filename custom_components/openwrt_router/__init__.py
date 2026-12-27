@@ -164,6 +164,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         async_register_usage_views(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The internet usage is off (%s)", type(err).__name__)
+    # Device records: names and notes the user entered; no router call.
+    try:
+        from .device_records import async_setup_device_records
+
+        await async_setup_device_records(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("The device records are off (%s)", type(err).__name__)
     return True
 
 

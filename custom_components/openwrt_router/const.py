@@ -206,6 +206,10 @@ UBUS_IWINFO_SCAN = "scan"
 UBUS_WIRELESS_OBJECT = "network.wireless"
 UBUS_WIRELESS_STATUS = "status"
 
+# WireGuard status without any private key (vpn_status.py)
+UBUS_WIREGUARD_OBJECT = "luci.wireguard"
+UBUS_WIREGUARD_READ = "getWgInstances"
+
 UBUS_UCI_OBJECT = "uci"
 UBUS_UCI_GET = "get"
 UBUS_UCI_SET = "set"
@@ -394,6 +398,7 @@ DIAGNOSTICS_TO_REDACT = {
     "ssids",
     "username",
     "web_url",
+    "wired_presence_devices",  # MAC addresses of chosen devices
 }
 # client_stability lists of individual clients (MAC + hostname each).
 DIAGNOSTICS_CLIENT_LISTS = ("sticky", "weak", "unstable")
@@ -497,14 +502,25 @@ ABORT_SWITCH_REAUTH = "switch_reauth_not_supported"
 # is no private IPv4 unicast address.
 ABORT_NOT_OPENWRT = "not_openwrt_router"
 ABORT_DISCOVERY_ADDRESS = "discovery_address_not_supported"
-# Discovery way 2 (1.56.0, P3): this router's leases, ARP and LLDP neighbours
-# may suggest further OpenWrt devices (decision F4 a: on by default).
-OPTION_DISCOVERY_SUGGEST = "discovery_suggest"
-DEFAULT_DISCOVERY_SUGGEST = True
+# Discovery finds new OpenWrt routers by itself: one switch for all routers,
+# on by default, stored in every router entry. It replaces the per-router
+# option "discovery_suggest" (1.56.0 to 1.62.0), whose stored value no longer
+# counts and is dropped the next time the options are saved.
+OPTION_DISCOVERY_AUTO = "discovery_auto"
+OPTION_DISCOVERY_SUGGEST_OLD = "discovery_suggest"
+ABORT_DISCOVERY_OFF = "discovery_off"
 # Hint on new OpenWrt releases: per router, on by default; asks openwrt.org at
 # most once a day (release_monitor.py).
 OPTION_RELEASE_CHECK = "release_check_enabled"
 DEFAULT_RELEASE_CHECK = True
+# Presence of devices on a network cable (wired_presence.py): MACs the user
+# chose on this router entry, and minutes without a sighting until "away".
+OPTION_WIRED_PRESENCE_DEVICES = "wired_presence_devices"
+OPTION_WIRED_PRESENCE_AWAY_MIN = "wired_presence_away_minutes"
+DEFAULT_WIRED_PRESENCE_AWAY_MIN = 10
+WIRED_PRESENCE_AWAY_MIN_MIN = 5
+WIRED_PRESENCE_AWAY_MIN_MAX = 120
+ERROR_WIRED_PRESENCE_MAC = "wired_presence_invalid_mac"
 # Port dialog of a switch (package 5b): no port list while the switch entry
 # is not loaded; a typed gateway port name that is no port name.
 ABORT_SWITCH_PORTS_UNKNOWN = "switch_ports_unknown"
@@ -525,6 +541,7 @@ CLIENT_KEY_WEB_URL = "web_url"  # "http://<ip>" when an IP is known, else None
 CLIENT_KEY_LAST_SEEN = "last_seen"  # ISO timestamp of most recent observation
 
 # Connection-type enum (how a device reaches the router)
+CONNECTION_TYPE_WIRED = "wired"
 CONNECTION_TYPE_WIRELESS = "wireless"
 CONNECTION_TYPE_ROUTER_UPLINK = "router_uplink"
 CONNECTION_TYPE_UNKNOWN = "unknown"
@@ -1284,4 +1301,8 @@ EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
 # Fired when the internet use is "more than usual", at most once per day,
 # reason and direction: figures only, no name and no address
 EVENT_UNUSUAL_USAGE = f"{DOMAIN}_unusual_usage_event"
+
+# --- Device records (docs/device-records.md): name, kind, owner, note -----------
+DATA_DEVICE_RECORDS = f"{DOMAIN}_device_records"
+DEVICE_RECORDS_STORE_KEY = f"{DOMAIN}.device_records"
 # --- end weekly report ---

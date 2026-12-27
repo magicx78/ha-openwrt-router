@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from tests.device_info_kit import info_dict
 from custom_components.openwrt_router.coordinator import OpenWrtCoordinatorData
 from custom_components.openwrt_router.sensor import (
     SENSOR_DESCRIPTIONS,
@@ -246,7 +247,7 @@ class TestSensorEntity:
 
     def test_device_info(self, mock_coordinator, mock_config_entry):
         sensor = _make_sensor(mock_coordinator, mock_config_entry, "uptime")
-        info = sensor.device_info
+        info = info_dict(sensor.device_info)
         assert (DOMAIN, "test_entry_id") in info["identifiers"]
         assert info["manufacturer"] == "OpenWrt"
         assert info["model"] == "GL.iNet GL-MT3000"
@@ -260,7 +261,7 @@ class TestSensorEntity:
         which made all other entities seem to disappear from the device card.
         """
         sensor = OpenWrtRouterStatusSensor(mock_coordinator, mock_config_entry)
-        info = sensor.device_info
+        info = info_dict(sensor.device_info)
         assert info["identifiers"] == {(DOMAIN, "test_entry_id")}
 
 
