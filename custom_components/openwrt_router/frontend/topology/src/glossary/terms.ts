@@ -418,6 +418,34 @@ const TERMS = {
       text: 'A connection as the router’s software sees it: a cable socket, a Wi-Fi network or a VLAN. Names such as “lan1” or “br-lan” come straight from the router.',
     },
   },
+  'port-forward': {
+    labels: ['Portfreigaben'],
+    see: ['upnp', 'wan-ip'],
+    de: {
+      title: 'Portfreigabe',
+      text: 'Eine Tür im Router: Anfragen aus dem Internet an eine bestimmte Nummer (Port) lässt er zu einem Gerät im Heimnetz durch.',
+      tip: 'Jede Freigabe ist auch für Fremde offen. Lass nur an, was du wirklich brauchst.',
+    },
+    en: {
+      title: 'Port forwarding',
+      text: 'A door in the router: requests from the internet to a certain number (port) are let through to a device in the home network.',
+      tip: 'Every door is open to strangers too. Keep only what you really need.',
+    },
+  },
+  upnp: {
+    labels: ['UPnP'],
+    see: ['port-forward'],
+    de: {
+      title: 'UPnP',
+      text: 'Damit öffnen sich Geräte selbst einen Zugang aus dem Internet, ohne zu fragen. Spielkonsolen und Telefonie nutzen das.',
+      tip: 'Bequem, aber auch Schadsoftware kann es nutzen. Wer es nicht braucht, schaltet es am Router aus.',
+    },
+    en: {
+      title: 'UPnP',
+      text: 'It lets devices open a way in from the internet by themselves, without asking. Game consoles and phone services use it.',
+      tip: 'Handy, but malware can use it too. If you do not need it, switch it off on the router.',
+    },
+  },
   'link-speed': {
     labels: ['Link-Speed', 'Speed', 'Link'],
     see: ['port', 'rx-tx'],

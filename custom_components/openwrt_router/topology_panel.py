@@ -521,6 +521,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
         OpenWrtIntelIncidentView(),
         OpenWrtIntelSettingsView(),
         OpenWrtInternetLogView(),
+        OpenWrtPortOpeningsView(),
         *client_api_views(),
         *guest_wifi_views(),
         OpenWrtVpnView(),

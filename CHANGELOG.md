@@ -6,6 +6,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Portfreigaben: Was ist aus dem Internet erreichbar?** In „Einfach“ sagt die Karte „Aus dem Internet
+  erreichbar“ je Zugang, was dahinter steckt, ob es ein Risiko ist und was zu tun ist. In „Experte“ zeigt
+  der Tab „Portfreigaben“ unter „Enterprise“ Ports, Ziel, Absender, UPnP und alles, was nicht ausgewertet
+  wurde. Gelesen werden Portweiterleitungen, Firewall-Regeln und UPnP-Freigaben des Internet-Routers, nur
+  beim Ansehen und höchstens alle zehn Minuten. Nur für Administratoren, am Router wird nichts geändert.
+  Ist etwas nicht lesbar, steht dort „nicht bekannt“ statt „nichts offen“. Siehe `docs/port-openings.md`.
 - **Panel: VPN-Status für WireGuard,** nur lesend. „Einfach“ sagt, ob das VPN läuft und wer verbunden ist;
   „Experte“ zeigt unter „Enterprise“ → „VPN“ je Gegenstelle den letzten Handshake und die Datenmengen, für
   Administratoren auch Endpunkt und erlaubte Netze. Private und geteilte Schlüssel werden nie gelesen.

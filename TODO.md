@@ -1184,8 +1184,10 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   Kabelgeräte, die in den Router-Optionen ausgewählt sind (`docs/wired-presence.md`). Geprüft mit
   simulierten Routern, auch im Dialog eines echten Home Assistant (`tests/test_wired_presence.py`).
   - [ ] An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
-- [ ] **7. Übersicht offener Türen** (mittel, Administratoren). Alle Portfreigaben und UPnP in
-  einfachen Worten mit Bewertung; heute meldet nur der Configuration Manager Änderungen. Nur lesend.
+- [x] **7. Übersicht offener Türen** (mittel, Administratoren). Portweiterleitungen, Firewall-Regeln und
+  UPnP des Internet-Routers in „Einfach“ und „Experte“, nur lesend ([docs/port-openings.md](docs/port-openings.md)).
+  - [ ] Am echten Panel ansehen (nur lesend): stimmen die Einträge mit LuCI überein?
+  - [ ] UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
 - [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
   Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
 - [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
