@@ -29,14 +29,14 @@ export function TuneCard({ api, initial = null }: { api: TuneApi; initial?: Tune
           {data.state !== 'unknown' && (
             <dl className="simple-facts tune-facts">
               <div><dt>WLAN-Stationen</dt>
-              <dd>{plural(data.routers, 'Router', 'Router')} mit {plural(data.radios, 'Funkmodul', 'Funkmodulen')}, als ein gemeinsames WLAN geplant</dd></div>
+              <dd>{data.routers === 1 ? '1 Router' : `${data.routers} Router`} mit {plural(data.radios, 'Funkmodul', 'Funkmodulen')}, als ein gemeinsames WLAN geplant</dd></div>
               <div><dt>Stationen, die sich gegenseitig stören</dt>
               <dd>
                 {data.conflicts === 0 ? 'Keine' : plural(data.conflicts, 'Überschneidung', 'Überschneidungen')}
                 {data.conflicts > 0 && (avoidable > 0 ? `, davon ${avoidable} vermeidbar` : ', keine davon vermeidbar')}
               </dd></div>
               <div><dt>Was das System sicher selbst erledigen könnte</dt>
-              <dd>{data.counts.auto === 0 ? 'Im Moment nichts' : plural(data.counts.auto, 'Kanalwechsel', 'Kanalwechsel')}</dd></div>
+              <dd>{data.counts.auto === 0 ? 'Im Moment nichts' : data.counts.auto === 1 ? '1 Kanalwechsel' : `${data.counts.auto} Kanalwechsel`}</dd></div>
               <div><dt>Was eine Fachperson entscheiden muss</dt>
               <dd>{data.counts.admin + data.counts.never === 0 ? 'Nichts' : plural(data.counts.admin + data.counts.never, 'Änderung', 'Änderungen')}</dd></div>
               <div><dt>Wie stark sie sich wirklich stören</dt>

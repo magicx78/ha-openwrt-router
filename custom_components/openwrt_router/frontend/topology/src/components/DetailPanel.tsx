@@ -5,6 +5,7 @@
  * All data is passed in via props; the panel has no data-fetching logic.
  */
 
+import { serverText } from '../utils/serverText';
 import React from 'react';
 import { Gateway, AccessPoint, Client, NodeStatus, DdnsService, SsidInfo, PortStat, PortDevice, VlanInfo, RouterEvent, CpuHistoryPoint, LldpUplink, UplinkType, ConnectionType } from '../types';
 import { IconX } from './Icons';
@@ -269,7 +270,7 @@ function EventTimeline({ events }: { events: RouterEvent[] }) {
         <div key={i} className={`event-timeline__item ${typeClass[ev.type] ?? ''}`}>
           <span className="event-timeline__icon">{typeIcon[ev.type] ?? '·'}</span>
           <div className="event-timeline__body">
-            <span className="event-timeline__msg">{ev.message}</span>
+            <span className="event-timeline__msg">{serverText(ev.message)}</span>
             {ev.detail && <span className="event-timeline__detail">{ev.detail}</span>}
           </div>
           <span className="event-timeline__age">{relTime(ev.ts)}</span>

@@ -1,0 +1,20 @@
+{
+  "src/main.tsx": {
+    "openwrt-topology-panel-de": "openwrt-topology-panel-en"
+  },
+  "src/simple/SimpleView.tsx": {
+    "Router": "Routers"
+  },
+  "src/cards/cardModel.ts": {
+    "Router": "Routers"
+  },
+  "src/usage/UsageExpert.tsx": {
+    "Tag": "Day"
+  },
+  "src/weekly/WeeklyReportView.tsx": {
+    "Tag": "Day"
+  },
+  "src/internetlog/InternetLogCard.tsx": {
+    "Tag": "Day"
+  }
+}

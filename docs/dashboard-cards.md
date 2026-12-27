@@ -24,6 +24,11 @@ Die Bilder zeigen ein erfundenes Netzwerk. Weitere: [Ansicht „Experte“ im Ne
 2. Dashboard bearbeiten → „Karte hinzufügen“ → nach „OpenWrt“ suchen.
 3. Für eine ganze Seite: neue Ansicht vom Typ „Panel (eine Karte)“ anlegen und die große Karte einfügen.
 
+## Sprache
+
+Die Karten folgen der Sprache des Home-Assistant-Profils: Deutsch bei `de…`, sonst Englisch. Nach einem
+Wechsel die Seite neu laden. Mehr dazu: [panel-language.md](panel-language.md).
+
 ## Fachbegriffe
 
 Gepunktet unterstrichene Wörter lassen sich antippen, zum Beispiel „MAC-Adresse“ oder „VLAN“ bei einem
@@ -91,7 +96,8 @@ Geräte-Tracker dieser Integration für sie hat. Antippen klappt die Einzelheite
 
 ## Für Entwickler
 
-Quelltext in `frontend/topology/src/cards/`, eigenes Bundle `frontend/dist/router-cards.js` ohne React
+Quelltext in `frontend/topology/src/cards/`, eigenes Bundle `frontend/dist/router-cards.js` (englisch `router-cards.en.js`,
+geladen über `router-cards-loader.js`) ohne React
 (`npm run build` baut beide Bundles, `npx vite build -c vite.cards.config.ts` nur dieses). Nach einem
 Neubau `_CARDS_VERSION` in `topology_card.py` ändern und Prüfsumme in `tests/test_topology_card.py` ergänzen.
 Die Karten melden sich erst an, wenn die Oberfläche von Home Assistant gestartet ist: Sie tauscht beim Start
