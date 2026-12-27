@@ -10,7 +10,9 @@ Registered only when the switch is on, at least one router entry is loaded
 and Home Assistant passes the capability gate (:func:`llm_capable`:
 ``llm.ToolResult``, ``llm.ToolAnnotations``, ``llm.API.requires_admin`` and
 probatio, i.e. HA >= 2026.11). ``llm_api.py`` is imported only after the
-gate. Removed when the switch goes off or the last router entry unloads.
+gate. A second switch (``llm_actions_enabled``, off by default, same rule)
+registers a second API ``openwrt_router_control`` with the actions of
+``llm_actions``, only while the first one is registered. Removed when the switch goes off or the last router entry unloads.
 The state lives in ``hass.data[DATA_LLM_CONNECTOR]`` and every change runs
 under its lock, so routers starting at once never register twice. Nothing
 here ever raises to the caller.
@@ -40,6 +42,8 @@ from .const import (
     DATA_LLM_CONNECTOR,
     DOMAIN,
     LLM_API_ID,
+    LLM_CONTROL_API_ID,
+    OPTION_LLM_ACTIONS_ENABLED,
     OPTION_LLM_CONNECTOR_ENABLED,
     is_switch_entry,
 )
@@ -48,7 +52,13 @@ _LOGGER = logging.getLogger(__name__)
 
 # the hourly usage summary is written by this tick once its hour is over
 FLUSH_INTERVAL: Final = timedelta(minutes=5)
-_DIAGNOSTIC_COUNTERS: Final = ("calls_this_hour", "refused", "failed", "rate_limited")
+_DIAGNOSTIC_COUNTERS: Final = (
+    "calls_this_hour",
+    "refused",
+    "failed",
+    "rate_limited",
+    "actions",
+)
 ISSUE_MCP_EXPOSURE: Final = "llm_connector_mcp_exposure"
 # keys of the MCP Server entries (homeassistant/components/mcp_server/const.py)
 _MCP_DOMAIN: Final = "mcp_server"
@@ -62,6 +72,7 @@ class _Connector:
     """What is registered right now (None: nothing)."""
 
     unregister: Callable[[], None] | None = None
+    unregister_control: Callable[[], None] | None = None
     audit: Any = None
     cancel_flush: Callable[[], None] | None = None
     cancel_stop: Callable[[], None] | None = None
@@ -96,8 +107,17 @@ def _router_entries(hass: HomeAssistant, *, loaded: bool) -> list[Any]:
 
 def llm_connector_enabled(hass: HomeAssistant) -> bool:
     """The fleet switch: any router entry True and none explicitly False."""
+    return _fleet_switch(hass, OPTION_LLM_CONNECTOR_ENABLED)
+
+
+def llm_actions_enabled(hass: HomeAssistant) -> bool:
+    """The second fleet switch; it counts only while the first one is on."""
+    return _fleet_switch(hass, OPTION_LLM_ACTIONS_ENABLED)
+
+
+def _fleet_switch(hass: HomeAssistant, option: str) -> bool:
     values = [
-        options.get(OPTION_LLM_CONNECTOR_ENABLED)
+        options.get(option)
         for entry in _router_entries(hass, loaded=False)
         if isinstance(options := getattr(entry, "options", None), Mapping)
     ]
@@ -111,11 +131,13 @@ def _state(hass: HomeAssistant) -> _Connector:
     return state
 
 
-async def _register_api(hass: HomeAssistant, audit: Any) -> Callable[[], None]:
-    """Import the adapter (after the gate) and register the API."""
+async def _register_api(
+    hass: HomeAssistant, audit: Any, *, control: bool = False
+) -> Callable[[], None]:
+    """Import the adapter (after the gate) and register one of the two APIs."""
     from . import llm_api
 
-    return llm_api.async_register(hass, audit)
+    return llm_api.async_register(hass, audit, control=control)
 
 
 def _track_flush(hass: HomeAssistant, audit: Any) -> Callable[[], None]:
@@ -177,9 +199,11 @@ def _mcp_entry_exposes(entry: Any) -> bool:
     if data.get(_MCP_ALL_APIS) is True:
         return True
     apis = data.get(_MCP_APIS)
-    return (
-        isinstance(apis, list) and LLM_API_ID in apis and len(set(map(str, apis))) > 1
-    )
+    if not isinstance(apis, list):
+        return False
+    ours = {LLM_API_ID, LLM_CONTROL_API_ID}
+    served = set(map(str, apis))
+    return bool(served & ours) and bool(served - ours)
 
 
 def _sync_mcp_issue(hass: HomeAssistant, state: _Connector) -> None:
@@ -211,9 +235,14 @@ def _sync_mcp_issue(hass: HomeAssistant, state: _Connector) -> None:
 
 
 async def _async_sync(
-    hass: HomeAssistant, *, on: bool | None = None, leaving: str | None = None
+    hass: HomeAssistant,
+    *,
+    on: bool | None = None,
+    actions: bool | None = None,
+    leaving: str | None = None,
+    arriving: Any = None,
 ) -> bool:
-    """Register or remove the API so it matches the switch; never raises."""
+    """Register or remove both APIs so they match the switches; never raises."""
     try:
         state = _state(hass)
         async with state.lock:
@@ -223,11 +252,17 @@ async def _async_sync(
                 for e in _router_entries(hass, loaded=True)
                 if getattr(e, "entry_id", None) != leaving
             ]
+            # Home Assistant marks an entry as loaded only after its setup returned.
+            if arriving is not None and not is_switch_entry(arriving):
+                routers.append(arriving)
             if wanted and routers and llm_capable():
                 if state.unregister is None:
                     await _async_register(hass, state)
             elif state.unregister is not None:
                 _unregister(state)
+            await _async_sync_control(
+                hass, state, llm_actions_enabled(hass) if actions is None else actions
+            )
             _sync_mcp_issue(hass, state)
             return state.unregister is not None
     except Exception as err:  # noqa: BLE001 - the routers work without it
@@ -262,7 +297,35 @@ async def _async_register(hass: HomeAssistant, state: _Connector) -> None:
     _LOGGER.info("LLM connector registered (read only, admins only)")
 
 
+async def _async_sync_control(
+    hass: HomeAssistant, state: _Connector, wanted: bool
+) -> None:
+    """The API with the actions: only next to the reading one."""
+    if wanted and state.unregister is not None:
+        if state.unregister_control is not None:
+            return
+        try:
+            state.unregister_control = await _register_api(
+                hass, state.audit, control=True
+            )
+        except Exception as err:  # noqa: BLE001 - reading works without it
+            _LOGGER.warning("LLM actions not registered (%s)", type(err).__name__)
+            return
+        _LOGGER.info("LLM actions registered (admins only)")
+    elif state.unregister_control is not None:
+        _drop_control(state)
+
+
+def _drop_control(state: _Connector) -> None:
+    remove, state.unregister_control = state.unregister_control, None
+    if remove is not None:
+        with contextlib.suppress(Exception):  # gone already
+            remove()
+        _LOGGER.info("LLM actions removed")
+
+
 def _unregister(state: _Connector) -> None:
+    _drop_control(state)
     for remove in (
         state.cancel_entries,
         state.cancel_flush,
@@ -282,7 +345,7 @@ def _unregister(state: _Connector) -> None:
 
 async def async_setup_llm_connector(hass: HomeAssistant, entry: Any) -> bool:
     """A router entry finished its setup: register if the switch is on."""
-    return await _async_sync(hass)
+    return await _async_sync(hass, arriving=entry)
 
 
 async def async_release_llm_connector(hass: HomeAssistant, entry_id: str) -> bool:
@@ -290,9 +353,11 @@ async def async_release_llm_connector(hass: HomeAssistant, entry_id: str) -> boo
     return await _async_sync(hass, leaving=entry_id)
 
 
-async def async_apply_llm_option(hass: HomeAssistant, *, on: bool) -> bool:
-    """The options flow saved the switch: apply it now (no reload)."""
-    return await _async_sync(hass, on=on)
+async def async_apply_llm_option(
+    hass: HomeAssistant, *, on: bool, actions: bool = False
+) -> bool:
+    """The options flow saved the switches: apply them now (no reload)."""
+    return await _async_sync(hass, on=on, actions=actions)
 
 
 def diagnostics_summary(hass: HomeAssistant) -> dict[str, Any]:
@@ -307,6 +372,8 @@ def diagnostics_summary(hass: HomeAssistant) -> dict[str, Any]:
         "enabled": llm_connector_enabled(hass),
         "capable": llm_capable(),
         "registered": registered,
+        "actions_enabled": llm_actions_enabled(hass),
+        "actions_registered": registered and state.unregister_control is not None,
         **counters,
     }
 
@@ -316,6 +383,7 @@ __all__ = [
     "async_release_llm_connector",
     "async_setup_llm_connector",
     "diagnostics_summary",
+    "llm_actions_enabled",
     "llm_capable",
     "llm_connector_enabled",
     "mcp_exposes_other_tools",

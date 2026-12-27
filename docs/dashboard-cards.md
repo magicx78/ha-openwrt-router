@@ -1,6 +1,6 @@
 # Dashboard-Karten
 
-Drei Karten für normale Home-Assistant-Dashboards. Die Integration bringt sie mit: kein Download,
+Vier Karten für normale Home-Assistant-Dashboards. Die Integration bringt sie mit: kein Download,
 kein Eintrag unter „Ressourcen“.
 
 | Karte | Typ | Wofür |
@@ -8,6 +8,7 @@ kein Eintrag unter „Ressourcen“.
 | OpenWrt Router (klein) | `custom:openwrt-router-mini-card` | Läuft alles? Internet, Router, Geräte, Datenrate, wichtigstes Problem. Antippen öffnet das Netzwerk-Panel. |
 | OpenWrt Router (groß) | `custom:openwrt-router-card` | Eine ganze Seite zum Netzwerk mit Gerätesuche. |
 | OpenWrt Netzwerk-Topologie | `custom:openwrt-topology-card` | Wer hängt an wem? Internet, Router und Switch als Zeichnung. |
+| OpenWrt Netzwerk-Panel | `custom:openwrt-panel-card` | Das ganze Netzwerk-Panel in einem Dashboard, zum Beispiel für Bildschirmfotos. |
 
 ![Kleine Karte in beiden Ansichten](images/dashboard-cards/klein.jpg)
 
@@ -62,6 +63,38 @@ darunter fügt einen hinzu, Ziehen ändert die Reihenfolge.
   nichts zu ändern. `gateway_entity` und `connection_type` haben keine Wirkung mehr: Beides wird gemessen.
   Den alten Eintrag unter Einstellungen → Dashboards → Ressourcen (`…/openwrt-topology-card.js`) entfernen,
   sonst meldet das Browser-Protokoll „already been used“. Das stört nicht.
+
+## Das ganze Panel als Karte
+
+`custom:openwrt-panel-card` zeigt das Netzwerk-Panel selbst. Gedacht für Werkzeuge, die nur Dashboards fotografieren
+können (etwa für eine KI), und für Wand-Tablets. Am besten je Reiter eine Ansicht vom Typ „Panel (eine Karte)“:
+
+```yaml
+title: KI-Ansicht
+views:
+  - title: Einfach
+    path: einfach
+    type: panel
+    cards:
+      - type: custom:openwrt-panel-card
+        view: simple
+  - title: Sicherheit
+    path: sicherheit
+    type: panel
+    cards:
+      - type: custom:openwrt-panel-card
+        tab: enterprise/security
+        height: 2000
+```
+
+| Option | Werte |
+|---|---|
+| `view` | `simple` oder `expert`; mit `tab` ist `expert` die Vorgabe |
+| `tab` | `topology`, `devices`, `clients`, `traffic`, `alerts`, `diagnose`, `compare`, `wiring`, `settings` oder `enterprise/` und `config`, `security`, `diagnostics`, `wifi`, `wifitune`, `traffic`, `timemachine`, `selfhealing`, `weekly`, `vpn`, `openings`, `firmware` |
+| `height` | Höhe in Pixeln, 300 bis 8000. Ohne Angabe so hoch wie der Bildschirm |
+
+Die Karte ist das echte Panel: Seine Knöpfe wirken, und es gelten dieselben Rechte. Deine gemerkte Wahl „Einfach“ oder „Experte“
+ändert sie nicht. Mehr als eine davon in derselben Ansicht ist nicht vorgesehen.
 
 ## Internet-Verlauf
 

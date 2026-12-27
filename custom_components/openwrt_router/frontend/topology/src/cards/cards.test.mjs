@@ -1,7 +1,7 @@
 // The dashboard cards: configuration, search, the shared problem count, the store.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -21,8 +21,9 @@ before(async () => {
         "export { MOCK_DATA } from '../mockData';",
         "export { internetInfo } from '../simple/simpleModel';",
         "export { collectProblems } from '../useAlerts';",
-        "export { dashboardForm, mapForm, miniForm } from './configForm';",
+        "export { dashboardForm, mapForm, miniForm, panelForm } from './configForm';",
         "export * from './mapModel';",
+        "export * from './panelView';",
       ].join('\n'),
       resolveDir: here, loader: 'ts',
     },
@@ -55,7 +56,7 @@ test('config: the tap target stays inside Home Assistant', () => {
 });
 
 test('editor: every option of the form is a real option with a label', () => {
-  for (const [form, parse] of [[M.dashboardForm(), M.parseDashboardConfig], [M.miniForm(), M.parseMiniConfig], [M.mapForm(), M.parseMapConfig]]) {
+  for (const [form, parse] of [[M.dashboardForm(), M.parseDashboardConfig], [M.miniForm(), M.parseMiniConfig], [M.mapForm(), M.parseMapConfig], [M.panelForm(), M.parsePanelConfig]]) {
     const parsed = parse({});
     for (const field of form.schema) {
       assert.ok(field.name in parsed, field.name);
@@ -306,4 +307,28 @@ test('map layout: boxes stay inside the card and never overlap, wide or narrow',
     });
   }
   assert.deepEqual([...modes].sort(), ['list', 'tree']);
+});
+
+test('panel card: view, tab and height; a tab alone means the expert view', () => {
+  assert.deepEqual(M.parsePanelConfig({}), { view: 'simple', tab: 'topology', height: null });
+  assert.deepEqual(M.panelStart(M.parsePanelConfig({ tab: 'enterprise/security' })), { view: 'expert', tab: 'enterprise', module: 'security' });
+  assert.deepEqual(M.panelStart(M.parsePanelConfig({ view: 'expert', tab: 'clients' })), { view: 'expert', tab: 'clients', module: null });
+  assert.equal(M.parsePanelConfig({ height: 99999 }).height, 8000);
+  assert.equal(M.parsePanelConfig({ height: '100vh;x' }).height, null);
+  for (const tab of ['toString', 'enterprise/x', 5]) assert.throws(() => M.parsePanelConfig({ tab }), /Möglich/);
+});
+
+test('panel card: only the bundle Home Assistant registered for this user', () => {
+  const hass = url => ({ panels: { 'openwrt-topology': { config: { _panel_custom: { module_url: url } } } } });
+  const url = '/openwrt_router_topology/dist/topology-bundle.js?v=1';
+  assert.equal(M.panelModuleUrl(hass(url)), url);
+  for (const bad of [null, {}, { panels: {} }, hass('https://evil.example/x.js'), hass(5)]) assert.equal(M.panelModuleUrl(bad), null);
+});
+
+test('panel card: every Enterprise module of the panel can be chosen', () => {
+  const src = join(here, '..');
+  const files = readdirSync(src, { recursive: true }).filter(f => String(f).endsWith('register.ts')).map(f => readFileSync(join(src, String(f)), 'utf8'));
+  const count = files.reduce((n, t) => n + (t.match(/^registerEnterpriseTab\(\{/gm) ?? []).length, 0);
+  assert.ok(count > 5);
+  assert.equal(Object.keys(M.PANEL_TABS).filter(t => t.startsWith('enterprise/')).length, count);
 });

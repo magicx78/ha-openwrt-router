@@ -135,6 +135,8 @@ BUNDLE_VERSIONS = {
     "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
     # router positions for everyone, channel plan with the allowed channels
     "2417aa5062fad97ff11ed94dae3f72809e48176ca8ed3252640a84e19288e893": "20261227-layout1",
+    # start view and tab for the panel card
+    "a714b73a5c9030f10fe7cf5afaeb21d5e89dd3b808eb72bc6dae9461662add66": "20261227-start1",
 }
 
 CDN_HOSTS = (

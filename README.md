@@ -49,7 +49,7 @@
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
 | 👑 **Master-Router** | Optional schalten gewählte Router ein WLAN-Netz (etwa das Gast-WLAN) mit, wenn du es am Master schaltest (ab 1.55.0). |
 | 🔍 **Automatische Erkennung** | Neue OpenWrt-Router im LAN erscheinen von selbst unter „Entdeckt“; du gibst nur noch das Passwort ein ([Einzelheiten](docs/discovery.md)). |
-| 🤖 **LLM-Konnektor** | Optional beantwortet ein Sprachmodell Fragen zum Netzwerk, nur lesend (ab 1.59.6). |
+| 🤖 **LLM-Konnektor** | Optional beantwortet ein Sprachmodell Fragen zum Netzwerk, nur lesend (ab 1.59.6). Mit einem zweiten Schalter kann es auch handeln, zum Beispiel ein WLAN schalten oder ein Gerät wecken. |
 
 Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigungen und der Einrichtung ab.
 
@@ -83,9 +83,9 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 ### 🧩 Dashboard-Karten
 
-Drei Karten für dein eigenes Dashboard: eine kleine („Läuft alles?“), eine große, die eine ganze
-Seite füllt, und die Netzwerk-Topologie als Zeichnung (wer hängt an wem?). Die beiden letzten haben
-eine Gerätesuche nach Name oder MAC-Adresse. Was sie zeigen, stellst du im Karten-Editor
+Vier Karten für dein eigenes Dashboard: eine kleine („Läuft alles?“), eine große, die eine ganze
+Seite füllt, die Netzwerk-Topologie als Zeichnung (wer hängt an wem?) und das ganze Netzwerk-Panel
+als Karte. Die große und die Topologie haben eine Gerätesuche nach Name oder MAC-Adresse. Was sie zeigen, stellst du im Karten-Editor
 ein, in der Ansicht „Einfach“ oder „Experte“. Anleitung: [docs/dashboard-cards.md](docs/dashboard-cards.md)
 
 ![Kleine Dashboard-Karte](docs/images/dashboard-cards/klein.jpg)
@@ -231,9 +231,11 @@ Home Assistant findet neue OpenWrt-Router **von selbst**. Du musst nichts suchen
 
 Was gefunden wird, was nicht und wie du es abschaltest: [`docs/discovery.md`](docs/discovery.md).
 
-### Read-only LLM connector (MCP, English section)
+### LLM connector (MCP, English section)
 
 Lets a language model answer questions about your network ("Which router has the most clients?", "Where is the device with IP 192.0.2.40?") through **seven read-only tools**: `network_overview`, `router_detail`, `find_device`, `list_clients`, `radio_plan`, `incidents` and `self_healing_status`. The tools only read what the integration already has; **they never contact a router and never change anything**.
+
+**Actions (optional, off by default):** a second switch, "AI assistants may also carry out actions" (`llm_actions_enabled`), adds a separate address, `https://<your-ha>/api/mcp/openwrt_router_control`, with the reading tools plus actions: poll routers, run the network test, make a backup, check package updates, wake or name a device, switch a Wi-Fi network, restart a service, reload Wi-Fi, reboot a router. Actions that cut connections first answer with the effect and need `confirm="yes"`. The address `/api/mcp/openwrt_router` always stays read-only. Restoring or deleting backups, OpenWrt updates and passwords are never offered.
 
 - **Requirements:** Home Assistant 2026.11 or newer (older versions do not show the option) and an administrator user; a dedicated administrator just for the language model is recommended.
 - **Switching it on:** in the integration options of any router, "AI assistants may read network data" (`llm_connector_enabled`, off by default). One switch for the whole fleet, applied at once without a restart.
@@ -241,8 +243,8 @@ Lets a language model answer questions about your network ("Which router has the
 - **If a client already uses `/api/mcp`:** by default the Model Context Protocol Server exposes all AI tools there, so after switching the connector on these tools sit next to Assist tools that switch devices. In its options either switch off "Expose all AI tools" and choose only the tool sets that belong there, without OpenWrt Router, or switch on "Read-only". A repair issue says so while it is not fixed. Do not combine Assist and OpenWrt Router in a conversation agent either.
 - **Privacy:** every answer goes to the provider of the language model, and it is personal data. Host names (often "iPhone-of-…") and IPv4 addresses are sent in plain text; MAC addresses never, only as a pseudonymous `device_ref`. That pseudonym stays the same, so the provider can build a long-term profile of a device. A local language model is the strongest protection.
 - **Protection:** administrators only (no system users), checked by Home Assistant and again by every tool; at most 30 calls per minute and user (`rate_limited`); answers at most 6 KB (`output_too_large` if even a cut answer does not fit); a final check for anything shaped like a MAC address (`output_rejected`); errors as fixed codes only; usage counted per hour in the audit log.
-- **Residual risk:** host names, SSIDs and device names come from the network and may contain text that tries to steer the model. They are cut to 64 characters and placed under `untrusted`, and the model is told they are data, not instructions, but this cannot be ruled out completely. **Do not combine this API with tools that can change things in the same client.**
-- **Limits:** data is as old as the last poll; not yet tested in a real Home Assistant instance or with a real MCP client.
+- **Residual risk:** host names, SSIDs and device names come from the network and may contain text that tries to steer the model. They are cut to 64 characters and placed under `untrusted`, and the model is told they are data, not instructions, but this cannot be ruled out completely. **Do not combine the read-only API with tools that can change things in the same client**, and switch the actions on only if you need them.
+- **Limits:** data is as old as the last poll; tested through the MCP server of a test Home Assistant with a simulated router, not yet on a real network.
 
 ➡️ [LLM connector (German)](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/llm-connector.md)
 
@@ -362,7 +364,7 @@ Start with your questions now.
 
 </details>
 
-**Danach, wenn du magst: eine KI Fragen zu deinem Netz beantworten lassen.** Der [LLM-Konnektor](docs/llm-connector.md) liest nur und ändert nichts. Er braucht Home Assistant 2026.11 oder neuer. Geräte-Namen und IP-Adressen gehen dabei an den Anbieter der KI.
+**Danach, wenn du magst: eine KI Fragen zu deinem Netz beantworten lassen.** Der [LLM-Konnektor](docs/llm-connector.md) liest nur und ändert nichts, solange du die Aktionen nicht extra einschaltest. Er braucht Home Assistant 2026.11 oder neuer. Geräte-Namen und IP-Adressen gehen dabei an den Anbieter der KI.
 
 <details>
 <summary><strong>Prompt zum Verbinden der KI (Deutsch)</strong></summary>

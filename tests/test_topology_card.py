@@ -42,6 +42,8 @@ BUNDLE_VERSIONS = {
     # Internet rates of the last hour
     "d9cbffbac9fca44f974b7d6fddff6a54064aab446a78b83bcb11db1a81378913": "20261227-cards12",
     "cbee72d892ef25615a192eec1b623b1fea1f9ecc715cf870bfd9adfe7811ca46": "20261227-cards13",
+    # the panel itself as a card
+    "b5b055c67f7f14e3be728352634ecd2f5a2cdbf567470a93eab27bc5e2649b10": "20261227-cards-panel1",
 }
 
 
@@ -101,5 +103,6 @@ def test_bundle_is_small_and_loads_nothing_from_outside():
         "openwrt-router-mini-card",
         "openwrt-router-card",
         "openwrt-topology-card",
+        "openwrt-panel-card",
     ):
         assert tag in text

@@ -1290,6 +1290,11 @@ OPTION_LLM_CONNECTOR_ENABLED = "llm_connector_enabled"
 DEFAULT_LLM_CONNECTOR_ENABLED = False
 DATA_LLM_CONNECTOR = f"{DOMAIN}_llm_connector"
 LLM_API_ID = "openwrt_router"
+# A second fleet-wide switch, OFF by default and without effect while the one
+# above is off: a second API (own address) with the same reading tools plus
+# the actions of llm_actions.py. The first API stays read only.
+OPTION_LLM_ACTIONS_ENABLED = "llm_actions_enabled"
+LLM_CONTROL_API_ID = "openwrt_router_control"
 # --- end LLM connector ---
 
 

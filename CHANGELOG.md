@@ -6,6 +6,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **KI-Zugang mit Aktionen, ab Werk aus** ([docs/llm-connector.md](docs/llm-connector.md#aktionen)): Neue Option
+  „KI-Assistenten dürfen auch Aktionen ausführen“. Über die eigene Adresse `/api/mcp/openwrt_router_control` kann ein
+  KI-Programm dann Router neu abfragen, die Netzwerkdiagnose starten, Sicherungen anlegen, nach Paket-Updates fragen,
+  Geräte wecken und benennen, WLAN-Netze schalten, Dienste, WLAN und Router neu starten. Was Verbindungen trennt,
+  nennt erst die Folge und braucht eine Bestätigung. `/api/mcp/openwrt_router` bleibt nur lesend.
+- **Karte „OpenWrt Netzwerk-Panel“** (`custom:openwrt-panel-card`): das ganze Panel in einem Dashboard, mit
+  festem Reiter und fester Höhe. Damit können KI-Werkzeuge, die nur Dashboards fotografieren, das Panel sehen.
 - **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
   selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
 - **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
@@ -17,10 +24,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Kanalplan:** Der Vorschlag nutzt die Kanäle, die jedes Gerät bei seiner Kanalbreite nutzen darf, wenn die Option
   „Funkanalyse: erlaubte Kanäle lesen“ an ist. Ohne diese Liste steht weiter „ungeprüft“ dabei.
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-layout1`, `_CARDS_VERSION` `20261227-cards13`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-start1`, `_CARDS_VERSION` `20261227-cards-panel1`.
 
 ### Fixed
 
+- **KI-Zugang:** Nach einem Neustart von Home Assistant fehlte er bei einer Anlage mit nur einem Router, bis die
+  Option neu gespeichert wurde.
 - **Netzwerkdiagnose:** Antwortet die nächste Station nicht mehr, die früher geantwortet hat, steht dort genau das
   statt „Mögliche Firewall-Einschränkung“.
 
