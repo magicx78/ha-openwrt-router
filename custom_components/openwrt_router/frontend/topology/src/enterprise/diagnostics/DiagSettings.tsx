@@ -1,7 +1,7 @@
 /**
  * DiagSettings — module on/off and the settings the backend accepts that are
- * safe to edit here: periodic measurement, its interval, and whether the HA
- * resolver counts as internal. Administrators only (DiagnosticsView renders
+ * safe to edit here: periodic measurement, its interval, whether the HA
+ * resolver counts as internal, and the tests from the routers. Administrators only (DiagnosticsView renders
  * it for admins only).
  *
  * Only changed fields are sent. The target list, the scope lists and the DNS /
@@ -12,7 +12,7 @@
 import React, { useEffect, useState } from 'react';
 import type { DiagApi, SettingsDraft, SettingsView } from './diagnosticsTypes';
 import {
-  INTERVAL_MAX_S, INTERVAL_MIN_S, buildSettingsUpdate, draftFromSettings, formatCount, formatWait, moduleView,
+  INTERVAL_MAX_S, INTERVAL_MIN_S, ROUTER_TEST_MIN_S, buildSettingsUpdate, draftFromSettings, formatCount, formatWait, moduleView,
   targetReasonText,
 } from './diagnosticsLogic.ts';
 import { ErrorBox, Fact, Notice, SectionBox, Skeleton, ToneBadge, Unknown, useAction, useResource } from './diagUi';
@@ -91,6 +91,30 @@ export function DiagSettings({ api, rev, onChanged }: { api: DiagApi; rev: numbe
             </div>
           )}
         </SectionBox>
+
+        {s.routerTests !== null && (
+          <SectionBox title="Tests vom Router aus">
+            <label className="diag-check cfg-confirm">
+              <input type="checkbox" checked={draft.routerTests} disabled={action.busy}
+                onChange={e => patch({ routerTests: e.target.checked })} />
+              <span>
+                Jeder Router schickt regelmäßig drei Pings an seine nächste Station: ein Access Point an den Hauptrouter, der Hauptrouter
+                an das Modem oder den Anbieter. So bekommen auch Access Points eine Bewertung. Auf den Routern wird nichts verändert;
+                ein Router, der den Test nicht erlaubt, wird ausgelassen.
+              </span>
+            </label>
+            <label className="dg-field">
+              <span>Abstand in Sekunden ({ROUTER_TEST_MIN_S} bis {INTERVAL_MAX_S})</span>
+              <input type="text" inputMode="numeric" autoComplete="off" value={draft.routerTestIntervalS}
+                disabled={action.busy || !draft.routerTests} onChange={e => patch({ routerTestIntervalS: e.target.value })} />
+            </label>
+            {s.routerTests && view.load && view.load.routerRoundsPerDay !== null && view.load.routerPacketsPerDay !== null && (
+              <div className="cfg-hint">
+                Last je Router: etwa {formatCount(view.load.routerRoundsPerDay)} Tests und {formatCount(view.load.routerPacketsPerDay)} Pakete pro Tag, Antworten mitgezählt.
+              </div>
+            )}
+          </SectionBox>
+        )}
 
         <div className="dg-actions">
           <button type="submit" className="diag-btn diag-btn--primary cfg-btn" disabled={action.busy || !dirty}>

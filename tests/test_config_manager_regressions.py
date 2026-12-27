@@ -119,12 +119,11 @@ def test_coordinator_knows_no_config_manager():
 @pytest.mark.parametrize("module", NEW_MODULES)
 def test_no_restore_execution_call(module):
     names = _attribute_names(_tree(module))
-    for forbidden in (
-        "async_request_restore",
-        "async_execute_restore",
-        "async_delete_backups",
-        "async_request_deletion",
-    ):
+    forbidden_calls = ["async_request_restore", "async_execute_restore"]
+    if module != "config_views.py":
+        # Only the routes may delete (asked for, approved, then executed).
+        forbidden_calls += ["async_delete_backups", "async_request_deletion"]
+    for forbidden in forbidden_calls:
         assert forbidden not in names, (module, forbidden)
 
 

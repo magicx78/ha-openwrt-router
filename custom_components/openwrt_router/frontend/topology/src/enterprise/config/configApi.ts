@@ -1,5 +1,5 @@
 /**
- * configApi.ts — client of /api/openwrt_topology/config/* (plan 7.5, R1–R20).
+ * configApi.ts — client of /api/openwrt_topology/config/* (plan 7.5, R1–R25).
  *
  * Bearer fetch on the same origin (HA's token from hass.auth); a 401 is
  * retried once after a token refresh (own copy of the panel's refresh,
@@ -27,6 +27,7 @@ import {
   safeFilename,
   sanitizeNote,
 } from './configLogic.ts';
+import { parseComparison, parseConvert, parseDeletePlan, parseEncryption } from './configArchive.ts';
 import type { ConfigApi, ConfigHass, ExportArtifact } from './configTypes';
 
 export const CONFIG_BASE = '/api/openwrt_topology/config';
@@ -63,6 +64,11 @@ export const configPaths = {
   aclOffer: (rid: string) => `routers/${enc(rid)}/acl-offer`,
   sshPin: (rid: string, op: 'confirm' | 'reset') => `routers/${enc(rid)}/ssh-pin/${enc(op)}`,
   execute: (aid: string) => `approvals/${enc(aid)}/execute`,
+  note: (bid: string) => `versions/${enc(bid)}/note`,
+  remove: (bid: string) => `versions/${enc(bid)}/delete`,
+  compare: (left: string, right: string) => `compare${query({ left, right })}`,
+  encryption: () => 'encryption',
+  encryptionStep: (step: 'prepare' | 'confirm' | 'unlock' | 'lock' | 'disable' | 'convert') => `encryption/${enc(step)}`,
 };
 
 type Method = 'GET' | 'POST';
@@ -242,5 +248,23 @@ export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigAp
       const r = (await post(configPaths.execute(aid))) as Record<string, unknown> | null;
       return { done: r?.done === true };
     },
+    setNote: async (bid, note) => parseVersion(await post(configPaths.note(bid), { note: sanitizeNote(note) })),
+    requestDelete: async bid => parseDeletePlan(await post(configPaths.remove(bid))),
+    compare: async (left, right) => parseComparison(await json('GET', configPaths.compare(left, right))),
+    encryption: async () => parseEncryption(await json('GET', configPaths.encryption())),
+    // Passphrase and code go into the request body only: never into a path, a log or the browser's storage.
+    encryptionPrepare: async passphrase => {
+      const raw = await post(configPaths.encryptionStep('prepare'), { passphrase });
+      const code = (raw as Record<string, unknown> | null)?.recovery_code;
+      // Without the code the setup cannot be finished, so an answer without one is a failure.
+      if (typeof code !== 'string' || code === '') throw new ConfigApiError(200, 'internal', true, {}, null);
+      return { status: parseEncryption(raw), recoveryCode: code };
+    },
+    encryptionConfirm: async (passphrase, recoveryCode) =>
+      parseEncryption(await post(configPaths.encryptionStep('confirm'), { passphrase, recovery_code: recoveryCode })),
+    encryptionUnlock: async secret => parseEncryption(await post(configPaths.encryptionStep('unlock'), { secret })),
+    encryptionLock: async () => parseEncryption(await post(configPaths.encryptionStep('lock'))),
+    encryptionDisable: async () => parseEncryption(await post(configPaths.encryptionStep('disable'))),
+    encryptionConvert: async () => parseConvert(await post(configPaths.encryptionStep('convert'))),
   };
 }

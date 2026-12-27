@@ -9,8 +9,9 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import type { IncidentCounts, PortStat } from '../types';
+import type { IncidentCounts, PortStat, SecurityHintCounts } from '../types';
 import { IncidentBadge } from '../components/IncidentBadge';
+import { SecurityBadge } from '../components/SecurityBadge';
 import { vlanColor } from '../utils/vlanColor';
 import {
   DASH, RouterCardModel, RouterCardPort, CounterSample,
@@ -115,6 +116,7 @@ export interface RouterCardProps {
   extraClass?: string;
   dataAttrs?: Record<string, string | number | undefined>;
   incidents?: IncidentCounts;
+  securityHints?: SecurityHintCounts;
   /** Ports whose cable is highlighted right now (lower-case names). */
   highlightedPorts?: ReadonlySet<string>;
   onSelect: () => void;
@@ -123,6 +125,7 @@ export interface RouterCardProps {
   onDoubleClick?: () => void;
   onSelectPort?: (port: PortStat) => void;
   onOpenDiagnose?: () => void;
+  onOpenSecurity?: () => void;
   /** "Topologie" button: bring this router into view. */
   onTopology?: () => void;
   /** Access points: the client count opens the client list. */
@@ -134,8 +137,8 @@ export interface RouterCardProps {
 }
 
 export function RouterCard({
-  card, selected, dimmed, flashing, extraClass, dataAttrs, incidents, highlightedPorts,
-  onSelect, onHover, onContextMenu, onDoubleClick, onSelectPort, onOpenDiagnose,
+  card, selected, dimmed, flashing, extraClass, dataAttrs, incidents, securityHints, highlightedPorts,
+  onSelect, onHover, onContextMenu, onDoubleClick, onSelectPort, onOpenDiagnose, onOpenSecurity,
   onTopology, onToggleClients, clientsExpanded, onDragStart, onDragKey,
 }: RouterCardProps) {
   const rates = usePortRates(card.ports);
@@ -192,6 +195,7 @@ export function RouterCard({
         </span>
         <span className="rc-head__end">
           <IncidentBadge counts={incidents} onOpen={onOpenDiagnose} />
+          <SecurityBadge hints={securityHints} onOpen={onOpenSecurity} />
           <span className={`rc-pill rc-pill--${card.status}`}><i aria-hidden="true" />{card.statusText}</span>
         </span>
       </header>

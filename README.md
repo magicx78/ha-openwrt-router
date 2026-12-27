@@ -38,7 +38,7 @@
 | 📡 **WLAN & Geräte** | Verbundene Clients und Gerätestatus im Blick, Geräte ohne Namen mit Hersteller; WLAN-Funktionen steuern. |
 | 🩺 **Netzwerkdiagnose** | Ereignisse, Vorfälle und Health-Scores helfen bei der Fehlersuche. |
 | 🗂️ **Konfiguration** | Optionale Backups, Versionsvergleich und Erkennung von Änderungen. |
-| 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise für das Netzwerk. |
+| 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise, in „Einfach“ mit Rat in Alltagssprache. |
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
@@ -69,6 +69,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Geräteakte:** Administratoren geben jedem Gerät einen eigenen Namen, eine Art, einen Besitzer und eine Notiz. Der Name erscheint im ganzen Panel und in den Karten. Gespeichert wird nur in Home Assistant. Mehr dazu: [`docs/device-records.md`](docs/device-records.md).
 
+**Gerät aufwecken:** Ein Knopf in der Geräteliste weckt einen ausgeschalteten Computer oder Netzwerkspeicher (Wake-on-LAN). Das Signal sendet Home Assistant, nicht der Router; es reicht nur im selben Netz, und das Gerät muss es unterstützen. Mehr in [docs/device-records.md](docs/device-records.md#gerät-aufwecken).
+
 **Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
 
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
@@ -98,19 +100,19 @@ Die Diagnose wertet vorhandene Daten aus und zeigt Ereignisse, Vorfälle und mö
 
 ### 🗂️ Configuration Manager
 
-Routerkonfigurationen sichern, Versionen vergleichen und Änderungen erkennen: Der Configuration Manager ist pro Router optional und standardmäßig ausgeschaltet. **Die Wiederherstellung erfolgt derzeit manuell.**
+Routerkonfigurationen sichern, Versionen und Router vergleichen und Änderungen erkennen, Archive auf Wunsch verschlüsselt: Der Configuration Manager ist pro Router optional und standardmäßig ausgeschaltet. **Die Wiederherstellung erfolgt derzeit manuell.**
 
 ➡️ [Zum Configuration Manager](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/configuration-manager.md)
 
 ### 🛡️ Security Center
 
-Das optionale Security Center sammelt und bewertet Sicherheitshinweise. Es ist standardmäßig deaktiviert und arbeitet beobachtend.
+Das optionale Security Center sagt, ob im Netzwerk etwas aufgefallen ist und was zu tun ist: falsche Anmeldungen am Router, neue Zugänge aus dem Internet, unbekannte und auffällige Geräte, WLAN-Probleme. Ein Administrator schaltet es mit einem Knopf ein, am Router ist nichts einzurichten. Es beobachtet nur und sperrt nichts.
 
 ➡️ [Zum Security Center](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/security-center.md)
 
 ### 🔎 Network Diagnostics (Netzwerkdiagnose, ab 1.47.0)
 
-Prüft die Kette Router → Gateway → WAN → Internet → DNS und nennt je Glied „gesund“, „beeinträchtigt“, „ausgefallen“ oder „unbekannt“; fehlende Daten gelten nie als gesund. Das Modul ist standardmäßig ausgeschaltet; dann gibt es keine Messung und keine Schreibvorgänge. Es macht keinen zusätzlichen Router-Aufruf je Poll und braucht keine neuen Router-Rechte. Gemessen wird nur von Home Assistant aus (TCP, DNS, HTTP) gegen Ziele, die ein Administrator einrichtet; Tests auf dem Router gibt es noch nicht.
+Prüft die Kette Router → Gateway → WAN → Internet → DNS und nennt je Glied „gesund“, „beeinträchtigt“, „ausgefallen“ oder „unbekannt“; fehlende Daten gelten nie als gesund. Das Modul ist standardmäßig ausgeschaltet; dann gibt es keine Messung und keine Schreibvorgänge. Gemessen wird von Home Assistant aus (TCP, DNS, HTTP) gegen Ziele, die ein Administrator einrichtet. Auf Wunsch prüft zusätzlich jeder Router selbst kurz den Weg zu seiner nächsten Station, ab Werk ausgeschaltet und höchstens alle 15 Minuten mit drei kleinen Paketen. So bekommen auch Access Points eine echte Bewertung. In „Einfach“ sagt die Karte „Verbindung der Router“, wo es klemmt und was man tun kann. Neue Router-Rechte sind mit LuCI und der Anmeldung als `root` nicht nötig.
 
 ➡️ [Zur Netzwerkdiagnose](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/network-diagnostics.md)
 
@@ -434,7 +436,7 @@ Start with your questions now.
 
 **Bereits umgesetzt:** Topologie-Panel, Network Intelligence, Client-Stabilität sowie die ersten Versionen von Configuration Manager, Security Center, Network Diagnostics, WiFi Intelligence, Traffic Analytics, Zeitreise, Self-Healing (nur beobachten), verwalteter Switch, Master-Router, automatische Erkennung und LLM-Konnektor.
 
-**Daran arbeiten wir unter anderem:** weitere Hardware- und Frontend-Tests, Verbesserungen bei Sicherheit und Zuverlässigkeit sowie zusätzliche Funktionen. Ein automatischer Restore und die Verschlüsselung lokaler Konfigurationsarchive stehen noch aus.
+**Daran arbeiten wir unter anderem:** weitere Hardware- und Frontend-Tests, Verbesserungen bei Sicherheit und Zuverlässigkeit sowie zusätzliche Funktionen. Ein automatischer Restore steht noch aus.
 
 ➡️ [Aktuelle TODO-Liste](https://github.com/magicx78/ha-openwrt-router/blob/main/TODO.md) · [Änderungsprotokoll](https://github.com/magicx78/ha-openwrt-router/blob/main/CHANGELOG.md) · [Releases](https://github.com/magicx78/ha-openwrt-router/releases)
 

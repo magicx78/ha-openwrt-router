@@ -22,6 +22,14 @@ Installation key (§11.3): 32 random bytes in the store
 while versions or drift acks exist is ``lost``: ``InstallationKeyLostError``,
 one ``core.installation_key_lost`` event, a repair issue, and a new key only
 through the critical action ``installation_key_reset``.
+
+Encrypted archives (opt-in, :mod:`config_vault`): only the ``archive`` artifact
+is sealed, as ``<backup_id>.archive-sealed-<key>``. The index keeps sha256 and
+size of the plain bytes (dedup, export and the check after opening) plus the
+sha256 of the sealed file. Plain archives stay readable and are only replaced
+by :meth:`VersionStore.async_convert_archives`, one by one: read and check,
+write the new file, read it back and open it, change the index, read the index
+back, and only then remove the old file.
 """
 
 from __future__ import annotations
@@ -47,7 +55,9 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
+from . import config_crypto as crypto
 from . import core_store
+from .config_vault import BackupVault
 from .const import (
     CONFIG_CATALOG_SAVE_DELAY_SECONDS,
     CONFIG_CATALOG_STORE_MINOR_VERSION,
@@ -87,6 +97,7 @@ from .core_models import (
     ROUTER_ID_PREFIX,
     STORAGE_DIR_MODE,
     STORAGE_FILE_MODE,
+    STORAGE_FORMAT_SEALED_V1,
     ArtifactKind,
     ArtifactPayload,
     ArtifactRef,
@@ -271,6 +282,48 @@ def _remove_files(router_dir: str, locators: Iterable[str]) -> int:
     return removed
 
 
+SEALED_SUFFIX = f"{ArtifactKind.ARCHIVE.value}-sealed-"
+
+
+def _subject(record_id: str, router_id: str, kind: str) -> dict[str, str]:
+    """What a sealed file is bound to (readable in its header)."""
+    return {"backup_id": record_id, "router_id": router_id, "artifact": kind}
+
+
+def _seal_job(
+    data: bytes, block: crypto.KeyBlock, subject: Mapping[str, str]
+) -> tuple[bytes, str]:
+    sealed = crypto.seal(data, block, subject)
+    return sealed, hashlib.sha256(sealed).hexdigest()
+
+
+def _unseal_job(
+    blob: bytes, stored_sha256: str | None, private: bytes, subject: Mapping[str, str]
+) -> bytes:
+    if stored_sha256 and hashlib.sha256(blob).hexdigest() != stored_sha256:
+        raise crypto.SealError("the file changed on the disk")
+    return crypto.unseal(blob, private, subject)
+
+
+def _read_key_block(router_dir: str, locator: str) -> crypto.KeyBlock | None:
+    """Wrapped key in the header of a sealed file, None if unusable."""
+    try:
+        with open(resolve_artifact_path(router_dir, locator), "rb") as handle:
+            start = handle.read(crypto.HEADER_MAX_BYTES + 64)
+        return crypto.read_header(start).key
+    except (OSError, crypto.SealError, InvalidStorageRefError):
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class ConvertResult:
+    """One batch of :meth:`VersionStore.async_convert_archives`."""
+
+    converted: int
+    failed: int
+    remaining: int
+
+
 def _hash_payloads(payloads: Mapping[str, ArtifactPayload]) -> dict[str, str]:
     return {kind: hashlib.sha256(p.data).hexdigest() for kind, p in payloads.items()}
 
@@ -282,6 +335,7 @@ class _SweepFiles:
     unknown_entries: int = 0
     symlinks_skipped: int = 0
     unindexed_kept: int = 0
+    replaced_deleted: int = 0
     present: dict[str, set[str]] | None = None
 
 
@@ -340,7 +394,9 @@ def _sweep_files(
             continue
         known = indexed.get(name, set())
         present: set[str] = set()
-        for item in _scan(path):
+        items = _scan(path)
+        names = {i.name for i in items if not _is_link(i)}
+        for item in items:
             file_name = item.name
             file_path = item.path
             if _is_link(item):
@@ -356,6 +412,12 @@ def _sweep_files(
             if file_name in known:
                 present.add(file_name)
                 continue
+            if _is_replaced(file_name, known, names):
+                # Conversion was cut off after the index change: the checked
+                # new file is in place. A plain copy must not stay behind.
+                os.remove(file_path)
+                out.replaced_deleted += 1
+                continue
             if keep_unindexed:
                 out.unindexed_kept += 1
                 continue
@@ -370,6 +432,15 @@ def _sweep_files(
             out.orphaned_moved += 1
         out.present[name] = present
     return out
+
+
+def _is_replaced(name: str, known: set[str], names: set[str]) -> bool:
+    """Old archive file of a version whose indexed archive file is present."""
+    backup_id, _, kind = name.partition(".")
+    if kind != ArtifactKind.ARCHIVE.value and not kind.startswith(SEALED_SUFFIX):
+        return False
+    prefix = f"{backup_id}.{ArtifactKind.ARCHIVE.value}"
+    return any(k != name and k.startswith(prefix) and k in names for k in known)
 
 
 def _archive_dir(root: str, router_id: str, now: float) -> bool:
@@ -425,6 +496,8 @@ class VersionStore:
             private=True,
             atomic_writes=True,
         )
+        self.vault = BackupVault(hass, clock=self.now)
+        self._convert_lock = asyncio.Lock()
         self._lock = asyncio.Lock()
         self._key_lock = asyncio.Lock()
         self._records: dict[str, BackupRecord] = {}
@@ -464,6 +537,10 @@ class VersionStore:
             "deleted": 0,
             "pruned": 0,
             "protected_changes": 0,
+            "note_changes": 0,
+            "archives_converted": 0,
+            "convert_failed": 0,
+            "sweep_replaced_deleted": 0,
             "acks": 0,
             "records_skipped_on_load": 0,
             "acks_skipped_on_load": 0,
@@ -553,9 +630,41 @@ class VersionStore:
             has_versions=bool(self._records),
             has_acks=any(self._acks.values()),
         )
+        await self._async_load_vault()
         self.loaded = True
         if self._key_state is InstallationKeyState.LOST:
             self._report_key_lost()
+
+    async def _async_load_vault(self) -> None:
+        """Keys of encrypted archives; lost ones come back from the files."""
+        await self.vault.async_load()
+        needed: dict[str, crypto.KeyBlock | None] = {}
+        newest: str | None = None
+        for record in self.records():  # oldest first
+            for ref in record.artifacts.values():
+                key_id = ref.storage.key_id
+                if not ref.storage.encrypted or key_id is None:
+                    continue
+                newest = key_id
+                if key_id in self.vault.known_key_ids or needed.get(key_id):
+                    needed.setdefault(key_id, None)
+                    continue
+                needed[key_id] = None
+                if self._root is not None:
+                    needed[key_id] = await self.hass.async_add_executor_job(
+                        _read_key_block,
+                        self._router_dir(record.router_id),
+                        ref.storage.locator,
+                    )
+        try:
+            await self.vault.async_adopt(needed, newest)
+            await self.vault.async_forget_unused(set(needed))
+        except StorageError:
+            _LOGGER.warning(
+                "Backup encryption: the key document could not be written; the "
+                "keys stay in the encrypted files",
+                exc_info=True,
+            )
 
     def _restore(self, data: Mapping[str, Any]) -> None:
         skipped = 0
@@ -670,8 +779,9 @@ class VersionStore:
 
     @callback
     def close(self) -> None:
-        """No more delayed writes are scheduled."""
+        """No more delayed writes are scheduled; no key stays in memory."""
         self.closed = True
+        self.vault.close()
 
     # -- read view -------------------------------------------------------------------
 
@@ -1007,6 +1117,9 @@ class VersionStore:
                 details={"reason": "checksum_mismatch", "artifacts": bad},
             )
         size = sum(p.size_bytes for p in payloads.values())
+        archive = ArtifactKind.ARCHIVE.value
+        # Damaged keys refuse here, before the authorization is used up.
+        block = self.vault.sealing_key() if archive in payloads else None
         async with self._lock:
             now = self._next_created_at()
             records = self.records(router_id)
@@ -1039,14 +1152,22 @@ class VersionStore:
             self._reserved[router_id] = self._reserved.get(router_id, 0) + size
         backup_id = new_id(BACKUP_ID_PREFIX)
         refs: dict[str, ArtifactRef] = {}
+        locators: set[str] = set()
         try:
             for kind, payload in sorted(payloads.items()):
-                locator = validate_locator(f"{backup_id}.{kind}")
+                storage, data = await self._async_encode(
+                    backup_id,
+                    router_id,
+                    kind,
+                    payload.data,
+                    block if kind == archive else None,
+                )
+                locators.add(storage.locator)
                 await self.hass.async_add_executor_job(
-                    _write_atomic, router_dir, locator, payload.data
+                    _write_atomic, router_dir, storage.locator, data
                 )
                 refs[kind] = ArtifactRef(
-                    storage=StorageRef(locator=locator),
+                    storage=storage,
                     sha256=hashes[kind],  # computed here, never the claimed one
                     size_bytes=payload.size_bytes,
                     content_type=payload.content_type,
@@ -1087,7 +1208,7 @@ class VersionStore:
                     del self._records[backup_id]
                     raise
         except BaseException as err:
-            await self._async_cleanup(router_dir, refs, backup_id, payloads)
+            await self._async_cleanup(router_dir, locators, backup_id)
             if (
                 isinstance(err, StorageError)
                 and err.details.get("reason") == REASON_PARTIAL_NOT_REGULAR
@@ -1118,16 +1239,33 @@ class VersionStore:
         self.stats["created"] += 1
         return PutVersionResult(record=record, created=True)
 
-    async def _async_cleanup(
+    async def _async_encode(
         self,
-        router_dir: str,
-        refs: Mapping[str, ArtifactRef],
         backup_id: str,
-        payloads: Mapping[str, ArtifactPayload],
+        router_id: str,
+        kind: str,
+        data: bytes,
+        block: crypto.KeyBlock | None,
+    ) -> tuple[StorageRef, bytes]:
+        """Reference and file bytes of one artifact (sealed with ``block``)."""
+        if block is None:
+            return StorageRef(locator=validate_locator(f"{backup_id}.{kind}")), data
+        sealed, digest = await self.hass.async_add_executor_job(
+            _seal_job, data, block, _subject(backup_id, router_id, kind)
+        )
+        locator = validate_locator(f"{backup_id}.{SEALED_SUFFIX}{block.key_id[:8]}")
+        storage = StorageRef(
+            locator=locator,
+            storage_format=STORAGE_FORMAT_SEALED_V1,
+            encrypted=True,
+            key_id=block.key_id,
+            stored_sha256=digest,
+        )
+        return storage, sealed
+
+    async def _async_cleanup(
+        self, router_dir: str, locators: Iterable[str], backup_id: str
     ) -> None:
-        locators = {f"{backup_id}.{kind}" for kind in payloads} | {
-            ref.storage.locator for ref in refs.values()
-        }
         try:
             await self.hass.async_add_executor_job(_remove_files, router_dir, locators)
         except Exception:
@@ -1219,11 +1357,18 @@ class VersionStore:
             )
         ensure_supported_storage_format(ref.storage.storage_format)
         router_dir = self._router_dir(record.router_id)
+        sealed = ref.storage.encrypted
+        # Locked is not damaged: refuse before the file is touched.
+        private = self.vault.require_open(ref.storage.key_id) if sealed else b""
         try:
             data = await self.hass.async_add_executor_job(
                 _read_file, router_dir, ref.storage.locator
             )
         except FileNotFoundError:
+            # A conversion may have replaced the file since the index lookup.
+            current = self._records.get(version_id)
+            if current is not None and current.artifacts.get(kind) != ref:
+                return await self.async_read_artifact(version_id, kind)
             await self._async_integrity(
                 record, ValidationStatus.MISSING, kind, "missing"
             )
@@ -1242,6 +1387,28 @@ class VersionStore:
                 router_id=record.router_id,
                 details={"cause": type(err).__name__},
             ) from err
+        if sealed:
+            try:
+                data = await self.hass.async_add_executor_job(
+                    _unseal_job,
+                    data,
+                    ref.storage.stored_sha256,
+                    private,
+                    _subject(version_id, record.router_id, kind),
+                )
+            except crypto.SealError:
+                await self._async_integrity(
+                    record, ValidationStatus.CORRUPT, kind, "checksum_mismatch"
+                )
+                raise BackupIntegrityError(
+                    "The encrypted artifact is damaged",
+                    router_id=record.router_id,
+                    details={
+                        "version_id": version_id,
+                        "artifact": kind,
+                        "reason": "checksum_mismatch",
+                    },
+                ) from None
         digest = await self.hass.async_add_executor_job(
             lambda: hashlib.sha256(data).hexdigest()
         )
@@ -1256,6 +1423,191 @@ class VersionStore:
                 details={"version_id": version_id, "artifact": kind, "reason": reason},
             )
         return data
+
+    def require_readable(self, version_id: str, kinds: Iterable[str]) -> None:
+        """ArchiveLockedError if one of ``kinds`` needs the vault opened.
+
+        Asked before an approval is used up or a router is contacted.
+        """
+        record = self.get(version_id)
+        for kind in kinds:
+            ref = record.artifacts.get(kind)
+            if ref is not None and ref.storage.encrypted:
+                self.vault.require_open(ref.storage.key_id)
+
+    # -- encryption --------------------------------------------------------------------
+
+    def _is_readable(self, record: BackupRecord) -> bool:
+        """The archive is plain or its key is open."""
+        storage = record.artifacts[ArtifactKind.ARCHIVE.value].storage
+        return not storage.encrypted or self.vault.is_open(storage.key_id)
+
+    def _to_convert(self) -> list[BackupRecord]:
+        """Versions whose archive is not stored the way new ones are."""
+        active = self.vault.active_key_id
+        out = []
+        for record in self.records():
+            ref = record.artifacts.get(ArtifactKind.ARCHIVE.value)
+            if ref is not None and ref.storage.key_id != active:
+                if record.validation.status in (
+                    ValidationStatus.CORRUPT,
+                    ValidationStatus.MISSING,
+                ):
+                    continue  # nothing to read; left exactly as it is
+                out.append(record)
+        return out
+
+    def encryption_status(self) -> dict[str, Any]:
+        """Vault state plus how many archives are sealed, plain or locked."""
+        sealed = plain = locked = 0
+        for record in self._records.values():
+            ref = record.artifacts.get(ArtifactKind.ARCHIVE.value)
+            if ref is None:
+                continue
+            if not ref.storage.encrypted:
+                plain += 1
+                continue
+            sealed += 1
+            locked += int(not self.vault.is_open(ref.storage.key_id))
+        return {
+            **self.vault.status(),
+            "archives_encrypted": sealed,
+            "archives_plain": plain,
+            "archives_locked": locked,
+            "to_convert": len(self._to_convert()),
+        }
+
+    async def async_convert_archives(
+        self,
+        *,
+        limit: int,
+        authorization: WriteAuthorization,
+        checksum: str,
+    ) -> ConvertResult:
+        """Bring up to ``limit`` old archives into the current form.
+
+        Encryption on: plain archives (and ones of an older key) are sealed
+        with the active key. Off: sealed archives become plain again. The old
+        file is removed only after the new one was read back and the index
+        change was confirmed on the disk.
+        """
+        self._require_loaded()
+        self._consume(
+            authorization,
+            action=GuardedAction.ENCRYPTION,
+            router_id=authorization.router_id,
+            checksum=checksum,
+        )
+        converted = failed = 0
+        async with self._convert_lock:
+            block = self.vault.sealing_key()
+            if block is not None:
+                # Whoever converts proves that the passphrase works.
+                self.vault.require_open(block.key_id)
+            kinds = (ArtifactKind.ARCHIVE.value,)
+            todo = self._to_convert()
+            opened = [r for r in todo if self._is_readable(r)]
+            if todo and not opened:
+                self.require_readable(todo[0].backup_id, kinds)  # says why
+            for record in opened[:limit]:
+                try:
+                    done = await self._async_convert(record, block)
+                except (StorageError, BackupIntegrityError):
+                    _LOGGER.warning(
+                        "Backup encryption: the archive of %s was not converted "
+                        "and stays as it is",
+                        record.backup_id,
+                        exc_info=True,
+                    )
+                    failed += 1
+                else:
+                    converted += int(done)
+                self.vault.touch()
+            remaining = len(self._to_convert())
+        self.stats["archives_converted"] += converted
+        self.stats["convert_failed"] += failed
+        return ConvertResult(converted=converted, failed=failed, remaining=remaining)
+
+    async def _async_convert(
+        self, record: BackupRecord, block: crypto.KeyBlock | None
+    ) -> bool:
+        kind = ArtifactKind.ARCHIVE.value
+        version_id, router_id = record.backup_id, record.router_id
+        old = record.artifacts[kind]
+        data = await self.async_read_artifact(version_id, kind)  # checked
+        storage, blob = await self._async_encode(
+            version_id, router_id, kind, data, block
+        )
+        router_dir = self._router_dir(router_id)
+        private = None if block is None else self.vault.require_open(block.key_id)
+        subject = _subject(version_id, router_id, kind)
+
+        def write_and_check() -> bool:
+            _write_atomic(router_dir, storage.locator, blob)
+            back = _read_file(router_dir, storage.locator)
+            if private is not None:
+                back = _unseal_job(back, storage.stored_sha256, private, subject)
+            return back == data
+
+        try:
+            if not await self.hass.async_add_executor_job(write_and_check):
+                raise StorageError("The converted archive reads back differently")
+            async with self._lock:
+                current = self._records.get(version_id)
+                if current is None or current.artifacts.get(kind) != old:
+                    # deleted or converted meanwhile
+                    await self._async_cleanup(
+                        router_dir, (storage.locator,), version_id
+                    )
+                    return False
+                updated = replace(
+                    current,
+                    artifacts={
+                        **current.artifacts,
+                        kind: replace(old, storage=storage),
+                    },
+                )
+                self._records[version_id] = updated
+                try:
+                    await self._async_save_confirmed(version_id, storage.locator)
+                except StorageError:
+                    self._records[version_id] = current
+                    raise
+        except (OSError, crypto.SealError, StorageError) as err:
+            # The old file and the old index entry are untouched. The new
+            # file stays if the index on the disk may name it already.
+            if not (
+                isinstance(err, StorageError)
+                and err.details.get("reason") == "index_not_confirmed"
+            ):
+                await self._async_cleanup(router_dir, (storage.locator,), version_id)
+            if isinstance(err, StorageError):
+                raise
+            raise StorageError(
+                "The converted archive could not be written",
+                router_id=router_id,
+                details={"cause": type(err).__name__},
+            ) from err
+        await self._async_cleanup(router_dir, (old.storage.locator,), version_id)
+        return True
+
+    async def _async_save_confirmed(self, version_id: str, locator: str) -> None:
+        """Save the index and read it back (HA only logs a failed write)."""
+        await self._async_save()
+        try:
+            stored = await self._catalog.async_load()
+            found = stored["versions"][version_id]["artifacts"]
+            on_disk = found[ArtifactKind.ARCHIVE.value]["storage"]["locator"]
+        except Exception as err:
+            raise StorageError(
+                "The version index could not be read back",
+                details={"reason": "index_not_confirmed"},
+            ) from err
+        if on_disk != locator:
+            raise StorageError(
+                "The version index was not written",
+                details={"reason": "index_not_written"},
+            )
 
     async def _async_integrity(
         self, record: BackupRecord, status: ValidationStatus, kind: str, reason: str
@@ -1362,6 +1714,29 @@ class VersionStore:
         self.stats["protected_changes"] += 1
         return updated
 
+    async def async_set_note(
+        self, version_id: str, note: str | None, *, authorization: WriteAuthorization
+    ) -> BackupRecord:
+        """Change the description (``describe`` authorization)."""
+        self._require_loaded()
+        async with self._lock:
+            record = self.get(version_id)
+            self._consume(
+                authorization,
+                action=GuardedAction.DESCRIBE,
+                router_id=record.router_id,
+                checksum=binding_checksum(version_id, note),
+            )
+            updated = replace(record, note=note)
+            self._records[version_id] = updated
+            try:
+                await self._async_save()
+            except StorageError:
+                self._records[version_id] = record
+                raise
+        self.stats["note_changes"] += 1
+        return updated
+
     async def async_put_drift_ack(
         self, ack: DriftAck, *, authorization: WriteAuthorization
     ) -> DriftAck:
@@ -1457,6 +1832,7 @@ class VersionStore:
                 await self._async_save()
         self.stats["sweeps"] += 1
         self.stats["sweep_unknown_entries"] += files.unknown_entries
+        self.stats["sweep_replaced_deleted"] += files.replaced_deleted
         self.stats["sweep_symlinks_skipped"] += files.symlinks_skipped
         self.stats["sweep_unindexed_kept"] += files.unindexed_kept
         report = SweepReport(
@@ -1606,6 +1982,7 @@ class VersionStore:
             "rebaseline_pending": len(self._rebaseline),
             "installation_key_state": self._key_state.value,
             "index_recovered_at": self.index_recovered_at,
+            "encryption": self.encryption_status(),
             "last_sweep": None
             if self.last_sweep is None
             else self.last_sweep.to_dict(),
@@ -1641,6 +2018,7 @@ _STORED_ERROR_CLASS: dict[ErrorClass, ErrorClass] = {
 
 
 __all__ = [
+    "ConvertResult",
     "VersionStore",
     "migrate_catalog_store",
     "migrate_key_store",

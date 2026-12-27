@@ -7,15 +7,14 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { getEnterpriseTabs, onEnterpriseOpen, pendingEnterpriseTab } from '../enterprise/registry';
+import { clearEnterpriseEntry, getEnterpriseTabs, onEnterpriseOpen, pendingEnterpriseTab } from '../enterprise/registry';
 import { observeRowWidth, revealInRow } from '../utils/revealInRow';
 
 export function EnterpriseView() {
   const tabs = getEnterpriseTabs();
-  // opened from outside (the topology) before this view existed: start on that tab
   const [selected, setSelected] = useState<string | null>(pendingEnterpriseTab);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const focusNext = useRef<string | null>(null);
+  const focusNext = useRef<string | null>(selected);
 
   useEffect(() => onEnterpriseOpen(entry => {
     focusNext.current = entry.tab;
@@ -25,6 +24,7 @@ export function EnterpriseView() {
     if (selected !== null && focusNext.current === selected) {
       focusNext.current = null;
       refs.current[selected]?.focus();
+      clearEnterpriseEntry(selected); // read by now: child effects and renders come first
     }
   }, [selected]);
 

@@ -278,6 +278,10 @@ export const DETECTION_LABEL: Record<string, string> = {
   dns_many_domains: 'Auffällig viele verschiedene DNS-Namen',
   dns_tunnel_hint: 'Hinweis auf ungewöhnliche DNS-Namen',
   trust_suspicious: 'Gerät mit mehreren Auffälligkeiten',
+  admin_login_repeat: 'Wiederholt falsches Passwort an der Router-Verwaltung',
+  admin_login_public: 'Anmeldung an der Router-Verwaltung aus dem Internet',
+  port_opening_new: 'Neuer offener Zugang aus dem Internet',
+  own_ssid_foreign: 'Eigener WLAN-Name von einem unbekannten Sender',
 };
 
 /** Data source keys (capability names) with German names. */
@@ -303,8 +307,8 @@ export const SOURCE_LABEL: Record<string, string> = {
   'security.center.net_snmp': 'Netzwerk-Statistik',
   'security.center.dnsmasq_metrics': 'dnsmasq-Statistik',
   'security.center.ipv6_neighbors': 'IPv6-Nachbarn',
-  'security.center.firewall_log': 'Firewall-Log (Syslog)',
-  'security.center.dns_query_log': 'DNS-Anfrage-Log (Syslog)',
+  'security.center.firewall_log': 'Firewall-Log',
+  'security.center.dns_query_log': 'DNS-Anfrage-Log',
 };
 
 /** Reason tokens of sources, detections, limitations and the syslog receiver. */
@@ -325,7 +329,8 @@ export const REASON_TEXT: Record<string, string> = {
   determined_on_first_use: 'wird erst bei der ersten Nutzung festgestellt',
   stale: 'Daten veraltet',
   not_reported: 'vom Router nicht gemeldet',
-  collector_not_available: 'Collector ist noch nicht verfügbar',
+  log_not_read: 'Router-Protokoll wurde noch nicht gelesen oder ist nicht lesbar',
+  log_gap: 'Zwischen zwei Abfragen gingen Logzeilen verloren: „nichts gesehen“ ist dann nicht belegt',
   sender_not_allowed: 'Router sendet nicht von der erwarteten Adresse',
   no_core: 'Enterprise Core läuft nicht',
   no_engine: 'Auswertung (Network Intelligence) läuft nicht',
@@ -344,9 +349,9 @@ export const REASON_TEXT: Record<string, string> = {
 };
 
 export const LOG_PATH_LABEL: Record<string, string> = {
-  off: 'Aus (keine Logs außerhalb des Routers)',
+  off: 'Aus (keine Firewall- und DNS-Zeilen)',
   syslog: 'Syslog an Home Assistant',
-  collector: 'Collector',
+  collector: 'Eingebauter Sammler (empfohlen)',
 };
 
 export const FACTOR_LABEL: Record<string, string> = {
@@ -367,6 +372,9 @@ export function detectorSource(detector: string | null): string | null {
   if (detector.startsWith('dns_')) return 'security.center.dns_query_log';
   if (detector.startsWith('vlan_')) return 'config.drift';
   if (detector.startsWith('trust_')) return 'security.center.client_history';
+  if (detector.startsWith('admin_')) return 'security.center.admin_login_log';
+  if (detector.startsWith('port_')) return 'data.uci';
+  if (detector.startsWith('own_ssid')) return 'data.iwinfo';
   return null;
 }
 
@@ -660,6 +668,7 @@ export function parseSettingsView(v: unknown): SettingsView {
     enabled: s.enabled === true,
     logPath: str(s.log_path),
     syslogPort: num(s.syslog_port),
+    syslogHost: str(s.syslog_host),
     thresholdCount: Object.keys(obj(s.thresholds) ?? {}).length,
     zoneCount: Object.keys(obj(s.subnet_zones) ?? {}).length,
   };
@@ -997,6 +1006,7 @@ export interface SettingsDraft {
   enabled: boolean;
   logPath: string;
   syslogPort: string;
+  syslogHost: string;
 }
 
 export const PORT_MIN = 1024;
@@ -1007,6 +1017,7 @@ export function draftFromSettings(s: Settings): SettingsDraft {
     enabled: s.enabled,
     logPath: s.logPath ?? 'off',
     syslogPort: s.syslogPort !== null ? String(s.syslogPort) : '',
+    syslogHost: s.syslogHost ?? '',
   };
 }
 
@@ -1023,21 +1034,25 @@ export interface UpdateBuild {
   error: string | null;
 }
 
-/** The POST body from the form: changed fields only; collector is never sent. */
+/** The POST body from the form: changed fields only. */
 export function buildSettingsUpdate(current: Settings, draft: SettingsDraft): UpdateBuild {
   const update: SettingsUpdate = {};
   if (draft.enabled !== current.enabled) update.enabled = draft.enabled;
   if (draft.logPath !== (current.logPath ?? 'off')) {
-    if (draft.logPath === 'collector') return { update: {}, error: 'Der Collector ist noch nicht verfügbar.' };
-    if (draft.logPath === 'off' || draft.logPath === 'syslog') update.log_path = draft.logPath;
+    if (draft.logPath === 'off' || draft.logPath === 'syslog' || draft.logPath === 'collector') update.log_path = draft.logPath;
     else return { update: {}, error: 'Unbekannter Log-Pfad.' };
   }
-  // The port only matters (and is only checked) while the syslog path is chosen.
+  // Port and address only matter (and are only checked) while the syslog path is chosen.
   if (draft.logPath === 'syslog') {
     const port = draft.syslogPort.trim();
     const bad = portError(port);
     if (bad) return { update: {}, error: bad };
     if (Number(port) !== current.syslogPort) update.syslog_port = Number(port);
+    const host = draft.syslogHost.trim();
+    if (host !== (current.syslogHost ?? '')) {
+      if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(host)) return { update: {}, error: 'Bitte eine IPv4-Adresse von Home Assistant eingeben.' };
+      update.syslog_host = host;
+    }
   }
   return { update, error: null };
 }
@@ -1054,9 +1069,13 @@ const EVIDENCE_LABEL: Record<string, string> = {
   drift_id: 'Kennung der Änderung', areas: 'Geänderte Bereiche', critical: 'Kritische Änderung', example: 'Beispiel',
   queries: 'DNS-Anfragen', nxdomain: 'Anfragen ohne Treffer', distinct_domains: 'Verschiedene Domains',
   odd_names: 'Auffällige Namen', scope: 'Betrifft', window_s: 'Zeitraum',
+  via: 'Zugang über', from_internet: 'Aus dem Internet', logins: 'Anmeldungen',
+  risk: 'Risiko', origin: 'Geöffnet durch', service: 'Dienst', signal: 'Empfang in dBm',
 };
 const EVIDENCE_VALUE: Record<string, string> = {
   indicator: 'nur ein Anzeichen', hint: 'nur ein Hinweis', True: 'ja', False: 'nein', unavailable: 'nicht verfügbar', all_domains: 'viele Domains', one_domain: 'eine Domain', '?': 'unbekannt',
+  upnp: 'ein Gerät selbst (UPnP)', forward: 'Portweiterleitung', rule: 'Firewall-Regel',
+  ssh: 'SSH', web: 'Weboberfläche', 'ssh+web': 'SSH und Weboberfläche', high: 'hoch', medium: 'mittel',
 };
 
 /** "login_failures=9" -> "Fehlgeschlagene Anmeldungen: 9"; anything else as is. */

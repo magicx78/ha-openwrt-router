@@ -3981,6 +3981,13 @@
 .incident-badge--warning  { background: var(--amber-dim); color: var(--amber); border-color: rgba(var(--rgb-warn), 0.45); }
 .incident-badge--info     { background: var(--blue-dim);  color: var(--teal);      border-color: rgba(var(--rgb-teal), 0.40); }
 .incident-badge:hover { filter: brightness(1.25); }
+span.security-badge { cursor: default; }
+.client-dot__shield {
+  position: absolute; top: -5px; right: -5px;
+  display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(var(--rgb-warn), 0.45);
+}
+.client-dot__shield svg { width: 7px; height: 8px; }
 
 .diag { gap: 12px; }
 .diag-header-left { display: flex; align-items: center; gap: 8px; }

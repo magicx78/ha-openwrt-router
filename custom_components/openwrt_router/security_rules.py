@@ -77,6 +77,7 @@ DEFAULT_MAX_AHEAD_S: Final = 120.0
 WINDOW_BUCKETS: Final = 30  # resolution = window / 30
 LIMIT_CAPACITY: Final = "capacity"  # state of the router was evicted/refused
 LIMIT_BASELINE_CAPACITY: Final = "baseline_capacity"  # a baseline was evicted
+LIMIT_LOG_GAP: Final = "log_gap"  # the router overwrote log lines unread
 
 # --- Wi-Fi event kinds (net_rules / log_parser vocabulary, plan 1.4) --------
 AUTH_FAIL_KINDS: Final = frozenset(
@@ -96,6 +97,8 @@ AUTH_WAVE_KIND: Final = "wifi.auth_wave"
 # Off-router record kinds (SecLogRecord.kind, plan 4.2).
 FW_KINDS: Final = frozenset({"fw.drop", "fw.reject"})
 DEST_ZONE_UNKNOWN: Final = "dest_zone_unknown"
+LOGIN_FAIL_KINDS: Final = frozenset({"auth.ssh_failed", "auth.web_failed"})
+LOGIN_OK_KINDS: Final = frozenset({"auth.ssh_ok", "auth.web_ok"})
 DNS_QUERY_KIND: Final = "dns.query"
 DNS_REPLY_KIND: Final = "dns.reply"  # dnsmasq writes the rcode only here
 NXDOMAIN_CODES: Final = frozenset({"nxdomain", "3"})
@@ -737,7 +740,7 @@ class _BaseDetector:
         key = (router, reason)
         win = self._loss.get(key)
         if win is None:
-            if len(self._loss) >= 2 * self.max_routers:
+            if len(self._loss) >= 3 * self.max_routers:
                 self._loss.popitem(last=False)
             win = self._loss[key] = WindowCounter(
                 self.window_s, max_ahead_s=self.max_ahead_s
@@ -756,6 +759,9 @@ class _BaseDetector:
             if count > 0:
                 limits.append(reason)
                 lost += count
+        gap = self._loss.get((router, LIMIT_LOG_GAP))
+        if gap is not None and gap.count(now) > 0:
+            limits.append(LIMIT_LOG_GAP)  # lines lost, not state of ours
         return join_limitations(*limits), lost
 
     def reset_router(self, router_id: str) -> None:
@@ -1470,6 +1476,134 @@ class FirewallMgmtAccessDetector(_LogDetector):
             severity=Severity.WARNING,
             evidence=(f"zone={key[1]}", f"attempts={attempts:g}"),
         )
+
+
+class _AdminLoginDetector(_LogDetector):
+    """Logins to the router's administration (SSH and LuCI).
+
+    Only lines the integration read from the router itself reach these
+    detectors, never syslog datagrams. A wrong password over ubus (what
+    Home Assistant uses) leaves no log line.
+    """
+
+    category = SecCategory.ADMIN
+    sources = frozenset({DataSource.ADMIN_LOGIN_LOG})
+    data_source = DataSource.ADMIN_LOGIN_LOG
+
+    @staticmethod
+    def _source(record: Any) -> str:
+        return _canonical_ip(_field(record, "src")) or ""
+
+
+class AdminLoginRepeatDetector(_AdminLoginDetector):
+    """Repeated failed logins to a router from one address.
+
+    A later success lowers it to info (somebody mistyped), never hides it.
+    """
+
+    id = "admin_login_repeat"
+    name = "Repeated failed logins to the router administration"
+    kinds = LOGIN_FAIL_KINDS | LOGIN_OK_KINDS
+
+    def __init__(
+        self, *, window_s: float = 600.0, threshold: int = 5, **kw: Any
+    ) -> None:
+        super().__init__(window_s=window_s, threshold=threshold, **kw)
+
+    def _new_slot(self) -> _Slot:
+        slot = super()._new_slot()
+        slot.extra = WindowCounter(self.window_s, max_ahead_s=self.max_ahead_s)
+        return slot  # count = all failures, extra = those over the web page
+
+    def _feed(self, router: str, ts: float, record: Any) -> None:
+        key = (router, self._source(record))
+        kind = _get(record, "kind")
+        if kind in LOGIN_OK_KINDS:
+            if (known := self._slots.get(key)) is not None:
+                known.last_ok = max(ts, known.last_ok or ts)
+            return
+        slot = self._slot(key)
+        slot.count.add(ts)  # type: ignore[union-attr]
+        if kind == "auth.web_failed":
+            slot.extra.add(ts)  # type: ignore[union-attr]
+        slot.last_fail = max(ts, slot.last_fail or ts)
+
+    def _check(
+        self, key: tuple[str, ...], slot: _Slot, now: float
+    ) -> SecurityEvent | None:
+        failures = slot.count.count(now)  # type: ignore[union-attr]
+        if failures < self.threshold:
+            return None
+        web = slot.extra.count(now)  # type: ignore[union-attr]
+        recovered = (
+            slot.last_ok is not None
+            and slot.last_fail is not None
+            and slot.last_ok >= slot.last_fail
+        )
+        return self._event(
+            router_id=key[0],
+            now=now,
+            key=key,
+            client=key[1] or None,
+            severity=Severity.INFO if recovered else Severity.WARNING,
+            evidence=(
+                f"login_failures={failures:g}",
+                f"via={'web' if web >= failures else 'ssh+web' if web else 'ssh'}",
+                f"from_internet={is_public_ipv4(key[1])}",
+                f"connected_after={recovered}",
+            ),
+        )
+
+
+class AdminLoginPublicDetector(_AdminLoginDetector):
+    """A successful login to a router from a public IPv4 address.
+
+    An IPv6 address does not tell inside from outside (devices at home have
+    public ones too), so it is not judged.
+    """
+
+    id = "admin_login_public"
+    name = "Successful login to the router administration from the internet"
+    kinds = LOGIN_OK_KINDS
+
+    def __init__(
+        self, *, window_s: float = 3600.0, threshold: int = 1, **kw: Any
+    ) -> None:
+        super().__init__(window_s=window_s, threshold=threshold, **kw)
+
+    def _feed(self, router: str, ts: float, record: Any) -> None:
+        source = self._source(record)
+        if is_public_ipv4(source):
+            self._slot((router, source)).count.add(ts)  # type: ignore[union-attr]
+
+    def _check(
+        self, key: tuple[str, ...], slot: _Slot, now: float
+    ) -> SecurityEvent | None:
+        logins = slot.count.count(now)  # type: ignore[union-attr]
+        if logins < self.threshold:
+            return None
+        return self._event(
+            router_id=key[0],
+            now=now,
+            key=key,
+            client=key[1],
+            severity=Severity.WARNING,
+            evidence=(f"logins={logins:g}", "from_internet=True"),
+        )
+
+
+def is_public_ipv4(value: str) -> bool:
+    """True for an IPv4 address outside every private and special range."""
+    try:
+        addr = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return (
+        isinstance(addr, ipaddress.IPv4Address)
+        and not _is_private(addr)
+        and not addr.is_multicast
+        and not addr.is_reserved
+    )
 
 
 class FirewallInterVlanDetector(_LogDetector):
@@ -2415,6 +2549,12 @@ class DetectorSet:
             if isinstance(det, _DnsDetector):
                 det.policy = policy
 
+    def note_log_gap(self, router_id: str, now: float, lines: int) -> None:
+        """``lines`` log lines of a router were overwritten before the read."""
+        for det in self.detectors:
+            if isinstance(det, _LogDetector):
+                det._note_loss(router_id, LIMIT_LOG_GAP, now, lines)
+
     def feed_drift(self, records: Iterable[Any]) -> None:
         """Feed drift records (:data:`DRIFT_KIND`, built by the Security
         Center from the core's ``configuration.drift_detected`` events)."""
@@ -2512,6 +2652,8 @@ def default_detectors(
             FirewallInterVlanDetector(
                 dest_subnets=dest_subnets, zone_book=zone_book, **kw
             ),
+            AdminLoginRepeatDetector(**kw),
+            AdminLoginPublicDetector(**kw),
             VlanDriftDetector(**kw),
             DnsRateDetector(baseline=book, **dns_kw),
             DnsNxdomainDetector(**dns_kw),

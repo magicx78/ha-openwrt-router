@@ -877,6 +877,7 @@ ROUTER_INFO_FALLBACK_MODEL = "OpenWrt Router"
 # Enterprise core, part 2 (guard, version store, configuration API).
 CONFIG_CATALOG_STORE_MINOR_VERSION = 1
 INSTALLATION_KEY_STORE_MINOR_VERSION = 1
+CONFIG_ENCRYPTION_STORE_MINOR_VERSION = 1
 # last_seen_at updates of a deduplicated backup are written delayed.
 CONFIG_CATALOG_SAVE_DELAY_SECONDS = 30
 # Provider call limits of the configuration API (seconds).
@@ -1067,6 +1068,15 @@ DIAG_CONTEXT_WINDOW_SECONDS = 1800
 DIAG_CONFIG_NOTES_PER_ROUTER = 16
 # The Security Center overview is read at most this often per router.
 DIAG_CONTEXT_CACHE_SECONDS = 60
+# Tests from the router itself (diag_router_tests.py, setting
+# ``router_tests``, default off): one short ping of the router's own next hop
+# per interval. Nothing is installed, changed or left running on the router.
+DIAG_ROUTER_TEST_DEFAULT_INTERVAL_SECONDS = 900
+DIAG_ROUTER_TEST_MIN_INTERVAL_SECONDS = 300
+DIAG_ROUTER_TEST_MAX_INTERVAL_SECONDS = 86400
+# A ping needs well under 1 MB; below this much available memory a router is
+# left alone (access points with 64 MB RAM run at 12 to 20 MB).
+DIAG_ROUTER_TEST_MIN_FREE_BYTES = 8 * 1024 * 1024
 # --- end Network Diagnostics
 
 

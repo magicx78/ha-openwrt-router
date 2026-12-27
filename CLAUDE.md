@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.63.0 (2026-12-27)
+Stand: Version 1.64.0 (2026-12-27)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -55,9 +55,9 @@ ha-openwrt-router/
 │   ├── topology_card.py        # Dashboard-Karten (docs/dashboard-cards.md): meldet dist/router-cards.js beim Frontend an (_CARDS_VERSION)
 │   │   # Enterprise-Module (je Option ein/aus):
 │   ├── enterprise_core.py, core_*.py     # Core: Router-Identität, Registry, Audit, Guard, Maskierung (core_masking)
-│   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views)
-│   ├── security_*.py           # Security Center (security_center, security_model, security_rules, security_views)
-│   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views)
+│   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik)
+│   ├── security_*.py           # Security Center (security_center, security_model, security_rules, security_views); security_polllog = eingebauter Collector aus dem Log des Polls, ohne Router-Aufruf (Vorgabe); Karte „Sicherheit“ in frontend/…/enterprise/security/SecurityCard.tsx
+│   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views); diag_router_tests = Tests vom Router aus (Regeln und Ablauf, Option router_tests, ab Werk aus), einziger Nutzer von api.async_diag_router_ping; Karte in frontend/…/links
 │   ├── rf_*.py, wifi_rf_entities.py  # WiFi RF Intelligence (rf_center, rf_collector, rf_privacy, rf_views)
 │   ├── channel_plan.py, channel_suggest.py  # Kanalplan (reine Logik): Befunde, ab 1.59.12 bewiesene Mesh-Paare (mesh_pairs) und Flotten-Kanalvorschlag mit vermeidbar/unvermeidbar (fleet_plan); fleet.fleet_channel_plan für Repair, Sensor und Panel-Route `enterprise/wifi/channel_plan`; nur Anzeige, nie ein Kanalwechsel
 │   ├── wifi_tune*.py, wifi_balance.py, wifi_neighbours.py, wifi_scan.py  # WLAN-Abstimmung (docs/wifi-tuning.md): Schritte, Klassen, Reihenfolge (wifi_tune, reine Logik); automatischer Lauf ohne Aufrufer und ohne Schreiber für echte Router (wifi_tune_run, gesperrt); Nachbar-WLANs nur als Kanal und Stärke im Speicher (wifi_neighbours); gemessene Überschneidungen und Hinweise zu Breite, Leistung, Roaming (wifi_balance, reine Logik); Suche nur auf Knopf eines Administrators, einziger Nutzer von api.async_rf_scan (wifi_scan); fleet.wifi_tuning_output für die Routen `enterprise/wifi/tuning` und `neighbours/scan`; Frontend in frontend/…/wifitune
@@ -66,7 +66,8 @@ ha-openwrt-router/
 │   ├── tm_*.py                 # Network Time Machine: Phase A (tm_sources, tm_query, tm_views), eigener Verlauf B/C (tm_marks, tm_store, tm_engine, tm_clients); Tab „Zeitreise“ in frontend/…/enterprise/timemachine
 │   ├── heal_*.py               # Self-Healing (Phase 7, docs/self-healing.md): Modell + Speicher (heal_model, heal_store; ab 1.59.0 Minor 3), Engine nur Observe + lesende Routen (heal_engine mit MemoryFactsProvider, heal_views; Schalter self_healing_enabled); ab 1.59.2 heal_executor (einziger Aufrufer von restart_service_typed), Nachprüfung und schreibende Admin-Routen, gesperrt durch heal_engine.WRITE_PATH_RELEASED = False; ab 1.59.3 Tab mit Bedienung (nur bei offenem Riegel), Admin-Schritte, blocked_by, Gesamtüberblick docs/self-healing.md Abschnitt 18; heal_auto = Regeln der Automatik (reine Logik, Abschnitt 19), gesperrt durch heal_engine.AUTO_HEAL_RELEASED = False, bei geschlossenem Riegel nur Probelauf; Schreibweg-Plan docs/plans/2026-12-06-self-healing-c2-schreibweg.md
 │   ├── device_records.py, device_views.py  # Geräteakte (docs/device-records.md): Name, Art, Besitzer, Notiz je MAC; name_of() ist die eine Quelle für eigene Namen (topology_mesh._apply_ha_names), Besitzer und Notiz nur für Administratoren (public); Liste aller bekannten Geräte ohne Router-Aufruf
-│   ├── usage_*.py             # Internet-Nutzung (docs/internet-usage.md): Logik „üblich oder mehr als sonst“ (usage_model), Routen + Einschalten aller Router (usage_views); liest nur Speicher, einzige Stelle, die Traffic-Pseudonyme Namen zuordnet (nur in der Antwort)
+│   ├── usage_*.py             # Internet-Nutzung (docs/internet-usage.md): Logik „üblich oder mehr als sonst“ (usage_model), Routen + Einschalten aller Router (usage_views); liest nur Speicher; ordnet Traffic-Pseudonyme Namen zu (nur in der Antwort). Sonst löst sie nur security_center._traffic_device auf (im Speicher; Klartext nur an Administratoren)
+│   ├── wake.py                 # Gerät aufwecken (docs/device-records.md): Wake-on-LAN, gesendet von HA, einzige Stelle dafür; Route in device_views
 │   ├── weekly_*.py            # Wochenbericht (docs/weekly-report.md): Logik (weekly_model), Aufzeichnung aus dem Speicher ohne Router-Aufruf (weekly_engine, eine Instanz je HA), Routen (weekly_views)
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout), Beschreibung docs/discovery.md; Option discovery_auto, ein Schalter für alle Router
@@ -86,7 +87,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -126,6 +127,7 @@ ha-openwrt-router/
 api.py          ← ALLE HTTP/SSH-Calls. Nie woanders.
 snmp_api.py     ← ALLE SNMP-Calls. Nie woanders.
 release_api.py  ← ALLE Calls an openwrt.org. Nie woanders, nie mit Angaben über Router oder Nutzer.
+wake.py         ← Einziger Sender des Wecksignals (Wake-on-LAN). Kein Router-Aufruf.
 coordinator.py  ← Polling (60s, adaptiv: 120s bei CPU-Last, 300s bei SSH-Fallback)
 sensor.py       ← Lesen aus coordinator.data — kein Netzwerk
 switch.py       ← Lesen + Schreiben über api.py — kein direktes HTTP

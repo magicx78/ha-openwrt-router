@@ -8,6 +8,7 @@
   "dependencies": [
     "frontend",
     "http",
+    "network",
     "panel_custom"
   ],
   "dhcp": [
@@ -29,7 +30,7 @@
     "asyncssh>=2.22.0",
     "pysnmp>=7.1.22,<8"
   ],
-  "version": "1.63.0",
+  "version": "1.64.0",
   "zeroconf": [
     {
       "type": "_ssh._tcp.local.",

@@ -2,7 +2,7 @@
 
 <!-- Nutzer- und Entwicklerdoku ab 1.47.0. Keine IPs, MACs, Hostnamen echter Geräte,
      Passwörter oder Tokens; Beispiele nutzen 192.0.2.x (RFC 5737) und example.org. Aussagen
-     sind am Code gelesen (diag_runtime.py, diag_scheduler.py, diag_targets.py, diag_model.py,
+     sind am Code gelesen (diag_runtime.py, diag_router_tests.py, diag_scheduler.py, diag_targets.py, diag_model.py,
      diag_chain.py, diag_causes.py, diag_stats.py, diag_baseline.py, diag_score.py,
      diag_store.py, diag_views.py, diag_entities.py, diag_context.py, diag_core.py, der Block
      "Network Diagnostics" am Ende von api.py, net_rules.py, net_engine.py, diagnostics.py,
@@ -28,6 +28,7 @@
 13. [Kontext eines Befunds](#13-kontext-eines-befunds)
 14. [Datenschutz und Diagnose-Download](#14-datenschutz-und-diagnose-download)
 15. [Grenzen](#15-grenzen)
+16. [Tests vom Router aus](#16-tests-vom-router-aus)
 
 ## 1. Was es tut und was nicht
 
@@ -38,19 +39,21 @@ Glied, ob es gesund, beeinträchtigt, ausgefallen oder unbekannt ist. Dazu nutzt
   schon vorhandenen `network.interface dump`: Standardroute, nächster Hop, DNS-Server, aktive
   Schnittstellen), und
 - Messungen **von Home Assistant aus** (TCP, DNS, HTTP) gegen Ziele, die ein Administrator
-  eingerichtet hat.
+  eingerichtet hat, und
+- auf Wunsch einen kurzen **Test vom Router aus** zu seiner nächsten Station. Er ist ab Werk aus
+  ([Abschnitt 16](#16-tests-vom-router-aus)).
 
 Sie baut auf dem Enterprise Core (ab 1.44.0) auf und nutzt, wenn vorhanden, den Configuration
 Manager und das Security Center als Kontext.
 
 Ausdrücklich **nicht**:
 
-- **keine Tests auf dem Router** (kein Ping, kein `nslookup`, kein `traceroute` auf einem
-  Router) in dieser Version ([Abschnitt 9](#9-benötigte-router-rechte-und-pakete));
+- **kein `nslookup` und kein `traceroute` auf einem Router**; der einzige Befehl dort ist der
+  kurze Ping aus [Abschnitt 16](#16-tests-vom-router-aus), und nur wenn er eingeschaltet ist;
 - **keine Änderung** an einem Router, keine Sperre, keine Konfiguration;
 - **kein externes Ziel ist voreingestellt:** ohne eingerichtete Ziele wird nichts Externes
   gemessen;
-- **kein zusätzlicher Router-Aufruf je Poll**;
+- **kein zusätzlicher Router-Aufruf je Poll**, solange die Tests vom Router aus sind;
 - **kein Beleg für Gesundheit aus fehlenden Daten:** ein Glied ohne Messung ist `unknown`,
   nie `healthy`, und ein Wert ohne Daten ist `None`, nie 0 oder 100.
 
@@ -63,7 +66,8 @@ Eine Messung von Home Assistant belegt den Weg **Home Assistant → Ziel**, nich
 **Standardmäßig AUS.** Es gibt keinen Optionsdialog und keinen Dienst dafür:
 
 1. Panel öffnen, **Enterprise → Netzwerkdiagnose**.
-2. Das Modul einschalten. Das darf **nur ein Home-Assistant-Administrator**; die Änderung läuft
+2. Das Modul einschalten. In der Ansicht „Einfach“ geht es auch über die Karte „Verbindung der
+   Router“; ihr Knopf schaltet zugleich die Tests vom Router aus ein. Das darf **nur ein Home-Assistant-Administrator**; die Änderung läuft
    über den Guard des Cores und wird auditiert.
 
 Ausgeschaltet gilt: kein Beobachter, keine Messung, kein Socket, keine Schreibvorgänge, keine
@@ -86,12 +90,13 @@ setzt seinen Befund auf unbekannt; auch ein manueller Lauf gibt dann keinen alte
 Eingeschaltet, aber ohne Ziele und ohne regelmäßige Messung, wertet das Modul nur die Polls aus
 und sendet **kein Paket**. Aktiv gemessen wird erst nach einer ausdrücklichen Handlung eines
 Administrators: ein manueller Lauf oder die eingeschaltete regelmäßige Messung mit bestätigten
-Zielen.
+Zielen, oder die eingeschalteten Tests vom Router aus.
 
 ## 3. Einstellungen
 
 Gelesen und geändert über die Route `settings` (nur Administratoren). Im Panel stellt ein
-Administrator Schalter, regelmäßige Messung, Intervall und „Namensserver ist intern“ ein; die
+Administrator Schalter, regelmäßige Messung, Intervall, „Namensserver ist intern“ und die Tests
+vom Router aus mit ihrem Abstand ein; die
 übrigen Felder zeigt das Panel nur an.
 
 | Einstellung | Wert | Vorgabe | Wirkung |
@@ -105,6 +110,8 @@ Administrator Schalter, regelmäßige Messung, Intervall und „Namensserver ist
 | `dns_query_name` | Name | nicht gesetzt | Name, den DNS-Messungen abfragen (A). Ohne Name wird ein DNS-Ziel übersprungen (`no_query_name`), es geht kein Paket. |
 | `http_path` | Pfad | `/generate_204` | Pfad des HTTP-Abrufs („no content“). |
 | `ha_resolver_internal` | Schalter | aus | Erklärt den Namensserver von Home Assistant für intern. Sonst darf er keinen internen Namen auflösen. |
+| `router_tests` | Schalter | aus | Tests vom Router aus ([Abschnitt 16](#16-tests-vom-router-aus)). Unabhängig von `periodic` und von den Zielen. |
+| `router_test_interval_s` | 300 bis 86400 | 900 | Mindestabstand zwischen zwei Tests desselben Routers in Sekunden. |
 
 Regeln für Ziele (`diag_targets.py`):
 
@@ -181,7 +188,7 @@ Ein Router, der weniger als 300 s läuft, gilt als gerade neu gestartet: sein Be
 
 „Direkt“ heißt: am Messpunkt selbst gemessen oder Tatsache aus dem Poll dieses Routers.
 „Indirekt“ heißt: gemessen an einem anderen Punkt, aber für dieses Glied genannt. Stand ist der
-gebaute Stand 1.47.0, nicht der Plan.
+gebaute Stand, nicht der Plan.
 
 ### Messpunkt Home Assistant (eine Kette für ganz Home Assistant)
 
@@ -193,12 +200,12 @@ gebaute Stand 1.47.0, nicht der Plan.
 | Internet | TCP- und HTTP-Messung gegen bestätigte Ziele (Standardzuordnung) | – | ohne Ziele unbekannt |
 | DNS | DNS-Messung gegen eingerichtete Namensserver mit `dns_query_name` | – | ohne Ziel oder Namen unbekannt |
 
-### Messpunkt Router (eine Kette je Router, nur aus dem Poll)
+### Messpunkt Router (eine Kette je Router, aus dem Poll und dem Test vom Router aus)
 
 | Glied | Direkt | Indirekt | Gar nicht |
 |---|---|---|---|
 | Router | Poll kam an (Verwaltung erreichbar); Schnittstellen aktiv; ausgefallene LAN-Schnittstellen (höchstens 16, nur Name und VLAN-Kennzeichen) | – | – |
-| Gateway | – | – | unbekannt; der nächste Hop wird nur für die Wechselerkennung gelesen, nicht angesprochen |
+| Gateway | nur mit eingeschalteten Tests vom Router aus: Ping zur nächsten Station (IPv4) | – | sonst unbekannt; der nächste Hop wird dann nur für die Wechselerkennung gelesen |
 | WAN | WAN verbunden (IPv4) und Standardroute vorhanden (IPv4, IPv6); je Router eine Reihe `wan_up` | – | IPv6-WAN-Zustand: keiner im Poll (unbekannt); Router ohne WAN: `not_applicable` |
 | Internet | – | – | unbekannt (kein Router-Test) |
 | DNS | – | – | unbekannt (kein Router-Test); die DNS-Server werden nur für die Wechselerkennung gelesen |
@@ -209,10 +216,9 @@ Folgen daraus:
   gibt keiner Messung einen Router als Subjekt (`subject` kommt in `diag_runtime.py` nicht
   vor). Deshalb ist auch die Kette eines Routers ohne Router-Messung höchstens „teilweise
   gemessen“, solange Gateway, Internet und DNS unbekannt sind.
-- Der Binärsensor „Gateway erreichbar“ je Router bleibt in dieser Version unbekannt (Grund
+- Der Binärsensor „Gateway erreichbar“ je Router ist ohne Tests vom Router aus unbekannt (Grund
   `not_measured`).
-- Router-Tests (Ping, `nslookup`, `traceroute`) wären die Messung am Router; es gibt sie nicht
-  ([Abschnitt 9](#9-benötigte-router-rechte-und-pakete)).
+- Internet und DNS bleiben am Router unbekannt: der Test geht nur bis zur nächsten Station.
 
 ## 6. Wert, Baselines und Statistik
 
@@ -305,6 +311,14 @@ vorhanden, wird aber von der Laufzeit noch nicht gespeist.
 
 Alle Schwellen sind **begründete Annahmen**, nicht an echten Daten abgestimmt.
 
+### Bewertung eines Access Points
+
+Ein Access Point hat kein eigenes WAN. Ohne eigene Messung lag seine Abdeckung bei rund 7 % und der
+Wert war „unbekannt“. Mit den Tests vom Router aus zählen Verlust, Antwortzeit, Jitter und
+Erreichbarkeit der nächsten Station. DNS bleibt ungemessen, deshalb sind höchstens rund 80 %
+Abdeckung und ein Wert von höchstens 90 möglich. Bis genug Tests vorliegen, steht dort „geringe
+Aussagekraft“.
+
 ## 7. Speicher und Quoten
 
 `.storage/openwrt_router.net_diagnostics`, verzögertes Schreiben nach 60 s, sofortiges Schreiben
@@ -384,6 +398,16 @@ Runden verlängern, die Zahl ist deshalb eine Obergrenze, kein Erwartungswert.
 hängen nicht von der Zahl der Router ab. Zeigt ein bestätigtes internes Ziel auf einen Router,
 trifft ihn dieser Verkehr.
 
+**Tests vom Router aus** (nur eingeschaltet): je Test ein Aufruf am Router und 3 Pakete hin, 3
+zurück. Bleibt jede Antwort aus, fragt er nach 10 s einmal nach.
+
+| Abstand | Tests je Router und Tag | Pakete je Router und Tag |
+|---|---|---|
+| 900 s (Vorgabe) | höchstens 96 | 576 |
+| 300 s (kleinster Wert) | höchstens 288 | 1728 |
+
+Mit Nachfragen bei einer stummen Station ist es höchstens das Doppelte.
+
 **Manuelle Läufe:** höchstens **10 Läufe in 600 s** für die HA-Seite (`RateLimit`), gleich dem
 Limit des Guards; das sind rechnerisch höchstens 1440 Läufe je Tag. Ein Lauf über dem Limit
 wird mit 429 und `Retry-After` abgewiesen. Der Planer lässt höchstens 2 Läufe gleichzeitig zu und
@@ -399,34 +423,32 @@ Diese Messung ist unverändert; ihre Bereinigung folgt in einem eigenen PR.
 
 ## 9. Benötigte Router-Rechte und Pakete
 
-**Für diese Version: keine neuen.** Die Netzwerkdiagnose liest, was die Integration ohnehin vom
+**Keine neuen.** Die Netzwerkdiagnose liest, was die Integration ohnehin vom
 Router liest (`network.interface dump` ist schon Teil des Polls), und schreibt nichts auf einen
 Router. Die rpcd-ACL wird durch das Einschalten nicht verändert. Es sind **keine zusätzlichen
 OpenWrt-Pakete** nötig.
 
-Router-seitige Tests sind **nicht enthalten**. Vorhanden sind nur:
+Der Test vom Router aus ruft über `file exec` den Befehl `/bin/ping` auf. Dieses Recht hat eine
+Anmeldung als `root` schon, wenn auf dem Router LuCI installiert ist: Die LuCI-Seite „Netzwerk →
+Diagnose“ bringt es mit (Gruppe `luci-mod-network-diagnostics`). Geprüft auf OpenWrt 25.12 in einer
+virtuellen Maschine, ohne die ACL dieser Integration. Die Integration ergänzt **kein** Recht, auch
+nicht in ihrer eigenen ACL-Datei.
 
-- eine Fähigkeitsprüfung je Router im Core (Daten aus dem Dump; `exec_permitted` ist immer
-  falsch), und
-- die Schnittstelle und eine im Guard registrierte kritische Aktion
-  (`net_diagnostics.enable_router_probes`) für eine spätere Version.
-
-Es gibt keinen Ausführer: der Status meldet `router_probes: not_available` mit Grund
-`no_executor`. Ein Router-Test bräuchte `file exec` auf `ping`, `nslookup` oder `traceroute`;
-keine Stufe der optionalen ACL erlaubt das heute. Nach den Live-Befunden vom 2026-11-18 sind
-solche Programme auf den vier geprüften Routern vorhanden, `dnsmasq` läuft aber nicht auf jedem
-(ein Relay-AP hat keinen); das ist im Plan festgehalten und für spätere Versionen relevant.
+Fehlt das Recht (Router ohne LuCI, eigener Benutzer), steht an diesem Router „nicht geprüft“ mit dem
+Grund `no_permission`. Alles andere läuft weiter, die Bewertung bleibt dann „unbekannt“.
 
 ## 10. Routen
 
 Basis `/api/openwrt_topology/diagnostics`. Alle verlangen eine Anmeldung und antworten mit
-`Cache-Control: no-store`. Keine Route ruft einen Router; nur `run` sendet Pakete, von Home
+`Cache-Control: no-store`. Keine Route ruft einen Router (auch die Tests vom Router aus folgen dem
+Poll, nicht einer Route); nur `run` sendet Pakete, von Home
 Assistant aus.
 
 | Route | Methode | Wer | Zweck |
 |---|---|---|---|
 | `/overview` | GET | lesen | Wert, Abdeckung, aktive Befunde, Kette je Router und für Home Assistant, letzter Lauf |
 | `/history` | GET | lesen | die vier Fenster (1 h, 24 h, 7 d, 30 d) je Reihe |
+| `/links` | GET | lesen | je Router das Urteil über den Weg zur nächsten Station, mit Name; für die Karte „Verbindung der Router“ |
 | `/details` | GET | lesen; Detail nur Administrator | ein Befund mit Kontext. Query `router_id` (ohne: HA-Messpunkt) |
 | `/settings` | GET | **Administrator** | Einstellungen (Ziele ohne Host) |
 | `/settings` | POST | **Administrator** | Einstellungen ändern; hier wird das Modul eingeschaltet |
@@ -465,8 +487,8 @@ per Signal aktualisiert. Ohne Daten ist der Wert `None`.
 Unique-IDs der Flottensensoren: `openwrt_router_fleet_diag_…`. Dazu je Router, der **schon ein
 Gerät hat**, ein Binärsensor „Gateway reachable“ (`<entry_id>_diag_gateway_reachable`), erst
 wenn die Core-ID des Routers bekannt ist. Er ist an oder aus nur aus einer **direkten**
-Messung des Gateway-Glieds; in dieser Version gibt es die nicht, er ist unbekannt (Grund
-`not_measured`).
+Messung des Gateway-Glieds, also aus den Tests vom Router aus. Sind sie aus, ist er unbekannt
+(Grund `not_measured`).
 
 ## 12. Vorfallstypen und Verknüpfungsregeln
 
@@ -534,11 +556,15 @@ Managers (Drift, kritische Änderung, Backup) und Vorfälle des Security Centers
 
 ## 15. Grenzen
 
-- **Keine Router-Tests** (Ping, `nslookup`, `traceroute` auf dem Router): nur Schnittstelle und
-  Fähigkeitsprüfung, kein Ausführer, kein ACL-Recht.
+- **Vom Router aus gibt es nur den Ping zur nächsten Station**, kein `nslookup`, kein
+  `traceroute`, kein Test ins Internet, nur IPv4.
+- **Kein Test ohne nächste Station:** Bei einem Hauptrouter mit PPPoE nennt OpenWrt oft keine
+  Adresse. Dann steht „nicht geprüft“ (`no_next_hop`).
+- **Kabel oder WLAN unterscheidet der Test nicht.** Der Rat in „Einfach“ nennt deshalb beide Fälle.
 - **Kein externes Ziel voreingestellt.** Ohne eingerichtete Ziele sind Internet und DNS
   unbekannt, auch der Wert ist dann in diesen Komponenten leer.
-- **Das Gateway-Glied eines Routers ist unbekannt**, der Binärsensor „Gateway erreichbar“ ebenso.
+- **Das Gateway-Glied eines Routers ist ohne Tests vom Router aus unbekannt**, der Binärsensor
+  „Gateway erreichbar“ ebenso.
 - **Die Route `details` hat noch keine Ansicht im Panel.**
 - **Ziele und Bereichslisten sind im Panel nur lesbar**; geändert werden sie über die Route
   `settings`.
@@ -546,9 +572,51 @@ Managers (Drift, kritische Änderung, Backup) und Vorfälle des Security Centers
   Daten abgestimmt. Die Jitter-Baseline wird noch nicht gespeist.
 - **Die bestehende TCP-Messung des Coordinators zu `8.8.8.8:53`** bleibt unverändert und
   getrennt.
-- **Nicht gegen echte Geräte getestet:** weder gegen Router noch gegen Ziele noch in einer
-  echten Home-Assistant-Instanz; die Tests laufen ohne Geräte und ohne Netz. Offen sind die
-  Live-Prüfungen aus dem Plan.
+- **Nicht gegen echte Geräte getestet.** Die Tests vom Router aus liefen in einem
+  Test-Home-Assistant mit fünf simulierten Routern und einem echten OpenWrt 25.12 in einer
+  virtuellen Maschine. Offen sind echte Router und die Live-Prüfungen aus dem Plan.
 - **ICMP von Home Assistant aus gibt es nicht** (ein ICMP-Ziel wird übersprungen).
 - **Der Zähler `probe_packets`** zählt die Näherung je Art, auch für eine übersprungene
   DNS-Messung ohne Abfragenamen; er ist eine Größenordnung, keine Messung.
+
+## 16. Tests vom Router aus
+
+Code: `diag_router_tests.py` (Regeln), `api.async_diag_router_ping` (der eine Befehl).
+
+**Was passiert.** Nach einem Poll schickt der Router drei kurze Pakete an seine **nächste Station**.
+Bei einem Access Point ist das der Hauptrouter, beim Hauptrouter das Modem oder der Anbieter. Die
+Adresse stammt aus der Standardroute des Routers. Sie bleibt im Speicher und steht in keiner Ausgabe.
+
+**Klein gehalten.**
+
+- Es gibt keinen eigenen Zeitgeber. Ein Test folgt dem Poll des Routers und kommt je Router höchstens
+  einmal je `router_test_interval_s`.
+- Im ganzen Netz läuft nur ein Test gleichzeitig.
+- Auf dem Router wird nichts installiert, geschrieben oder dauerhaft gestartet.
+- Er wird ausgelassen, wenn der letzte Poll scheiterte (`poll_failed`), der Router ausgelastet ist
+  (`router_busy`), weniger als 8 MiB Speicher frei sind (`low_memory`) oder der Router gerade neu
+  gestartet hat (`settling`).
+
+**Urteil je Router.**
+
+| Urteil | Bedingung |
+|---|---|
+| gut (`good`) | gemessen, keine der Bedingungen darunter |
+| Verlust (`lossy`) | in 24 Stunden mindestens 2 % und mindestens 3 Pakete verloren |
+| langsam (`slow`) | im Mittel ab 30 ms im eigenen Netz, ab 100 ms zum Anbieter, oder Jitter ab 30 ms |
+| antwortet nicht (`down`) | die Station hat früher geantwortet und jetzt auch auf Nachfrage nicht |
+| stumm (`silent`) | die Station hat noch nie geantwortet; viele Anbieter beantworten keinen Ping |
+| wartet (`waiting`) | seit dem Start von Home Assistant noch kein Test |
+| nicht geprüft (`unknown`) | mit Grund, zum Beispiel `no_permission` oder `no_next_hop` |
+
+Eine stumme Station zählt nie als Verlust und senkt keinen Wert. Die Grenzen sind begründete
+Annahmen, nicht an echten Daten abgestimmt.
+
+**Anzeige.** „Einfach“ zeigt die Karte „Verbindung der Router“: wo es klemmt, was man tun kann, und
+für Administratoren den Schalter. „Experte“ zeigt in der Netzwerkdiagnose je Router Antwortzeit,
+Jitter, Verlust und den Grund, wenn nicht geprüft wurde, dazu den Verlauf „Nächste Station“.
+
+**Ausschalten.** Schalter in der Karte oder unter „Einstellungen“ der Netzwerkdiagnose. Danach geht
+kein Paket mehr vom Router aus, die Bewertung der Access Points wird mit der Zeit wieder „unbekannt“.
+
+**Self-Healing** nutzt diese Ergebnisse nicht. Es entscheidet weiter nur nach den Daten des Polls.

@@ -868,7 +868,7 @@ def test_case21_rules_privacy(caplog: pytest.LogCaptureFixture) -> None:
 def test_describe_and_unique_ids() -> None:
     dets = default_detectors()
     desc = dets.describe()
-    assert len(desc) == len(dets.detectors) == 14
+    assert len(desc) == len(dets.detectors) == 16
     assert all(d.sources for d in dets.detectors)
     with pytest.raises(ValueError):
         DetectorSet([WifiAuthRepeatDetector(), WifiAuthRepeatDetector()])

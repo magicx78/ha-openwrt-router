@@ -32,12 +32,17 @@ import { VpnCard } from '../vpn/VpnCard';
 import type { VpnApi } from '../vpn/vpnApi';
 import { OpeningsCard } from '../openings/OpeningsCard';
 import type { OpeningsApi } from '../openings/openingsApi';
+import { SecurityCard, type SecurityCardApi } from '../enterprise/security/SecurityCard';
 import { UsageCard } from '../usage/UsageCard';
 import type { UsageApi } from '../usage/usageApi';
 import { HealCard } from '../healing/HealCard';
 import type { HealApi } from '../healing/healApi';
 import { TuneCard } from '../wifitune/TuneCard';
+import type { ConfigApi } from '../enterprise/config/configTypes';
+import { BackupsCard } from '../backups/BackupsCard';
 import type { TuneApi } from '../wifitune/tuneModel';
+import { LinksCard } from '../links/LinksCard';
+import type { LinksApi } from '../links/linksModel';
 
 interface Props {
   data: TopologyData;
@@ -49,11 +54,16 @@ interface Props {
   vpn?: VpnApi;
   /** Open ports; the card shows itself to administrators only. */
   openings?: OpeningsApi;
+  /** Security Center; the card hides itself without the right to read it. */
+  security?: SecurityCardApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
   heal?: HealApi;
   /** Fleet Wi-Fi tuning; absent in tests of other cards. */
   tune?: TuneApi;
+  backups?: ConfigApi;
+  /** Router tests; absent in tests of other cards. */
+  links?: LinksApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -144,7 +154,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, usage, heal, tune, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, security, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -267,6 +277,8 @@ export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, us
           </section>
         )}
 
+        {links && !data.noRouters && <LinksCard api={links} />}
+
         {vpn && !data.noRouters && <VpnCard api={vpn} />}
 
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
@@ -274,6 +286,10 @@ export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, us
         {heal && !data.noRouters && <HealCard api={heal} />}
 
         {tune && !data.noRouters && <TuneCard api={tune} />}
+
+        {security && !data.noRouters && <SecurityCard client={security} />}
+
+        {backups && !data.noRouters && <BackupsCard api={backups} />}
 
         {openings && !data.noRouters && <OpeningsCard api={openings} />}
 

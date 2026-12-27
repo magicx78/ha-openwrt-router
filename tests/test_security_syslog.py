@@ -98,7 +98,7 @@ def receiver(**kw: Any) -> SyslogReceiver:
 def loopback_factory(clock: Clock | None = None, made: list | None = None) -> Any:
     """Center factory: a receiver on 127.0.0.1, port 0 (any free port)."""
 
-    def make(*, port: int, on_backlog: Any = None) -> SyslogReceiver:
+    def make(*, port: int, on_backlog: Any = None, **_kw: Any) -> SyslogReceiver:
         rx = SyslogReceiver(
             port=0, host=LOOP, clock=clock or Clock(), on_backlog=on_backlog
         )
@@ -376,7 +376,7 @@ async def test_bind_error_is_not_available_and_setup_goes_on(
             }
         }
 
-        def factory(*, port: int, on_backlog: Any = None) -> SyslogReceiver:
+        def factory(*, port: int, on_backlog: Any = None, **_kw: Any) -> SyslogReceiver:
             return SyslogReceiver(port=port, host=LOOP, on_backlog=on_backlog)
 
         hass = make_hass()
@@ -463,7 +463,7 @@ async def test_unload_of_the_last_entry_closes_the_socket(disks) -> None:  # noq
             hass, SimpleNamespace(entry_id="r2"), coordinator()
         )
     assert center.syslog is not None and center.syslog.listening
-    assert center.syslog.port == 0 and center._syslog_port == SEC_DEFAULT_SYSLOG_PORT
+    assert center.syslog.port == 0 and center._syslog_bind[1] == SEC_DEFAULT_SYSLOG_PORT
     await async_release_security_center(hass, "r1")
     assert center.syslog is not None and center.syslog.listening  # one entry left
     await async_release_security_center(hass, "r2")

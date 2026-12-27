@@ -33,6 +33,7 @@ import type {
   ConfidenceLevel,
   WanTraffic,
   IncidentCounts,
+  SecurityHintCounts,
   IntelSummary,
   IntelEventsPage,
   IntelIncidentsPage,
@@ -516,6 +517,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     topologySnapshots: (gwAttr.topology_snapshots as TopologySnapshot[] | undefined) ?? [],
     entryId: (gwAttr.entry_id as string | undefined) || undefined,
     incidents: adaptIncidentCounts(gwAttr.incidents),
+    securityHints: adaptSecurityHints(gwAttr.security_hints),
     traffic: parseRouterTraffic(gwAttr),
   };
 
@@ -690,6 +692,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       uplinkStale: uplink?.stale || undefined,
       entryId: (n.attributes?.entry_id as string | undefined) || undefined,
       incidents: adaptIncidentCounts(n.attributes?.incidents),
+      securityHints: adaptSecurityHints(n.attributes?.security_hints),
       traffic: parseRouterTraffic(n.attributes),
       uplinkTraffic: uplink?.traffic,
       uplinkProvenance: uplink?.provenance,
@@ -763,6 +766,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       status: signalStatus(signal),
       manufacturer: vendor,
       connectedSince: connectedSince && connectedSince > 0 ? connectedSince : undefined,
+      securityHints: adaptSecurityHints(attr?.security_hints),
       dhcpExpires: dhcpExpires && dhcpExpires > 0 ? dhcpExpires : undefined,
       rxBytes: attr?.rx_bytes as number | null | undefined,
       txBytes: attr?.tx_bytes as number | null | undefined,
@@ -808,6 +812,12 @@ function adaptIncidentCounts(raw: unknown): IncidentCounts | undefined {
   const r = raw as Record<string, unknown>;
   const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
   return { critical: n(r.critical), warning: n(r.warning), info: n(r.info) };
+}
+
+/** `attributes.security_hints` of a router or client; undefined = nothing open. */
+function adaptSecurityHints(raw: unknown): SecurityHintCounts | undefined {
+  const c = adaptIncidentCounts(raw);
+  return c && c.critical + c.warning > 0 ? { critical: c.critical, warning: c.warning } : undefined;
 }
 
 /** `meta.intelligence` of the snapshot (P7). */

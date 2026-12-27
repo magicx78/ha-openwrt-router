@@ -37,8 +37,10 @@ BUNDLE_VERSIONS = {
     "632026adb80d134baf6bf574b08156e987fa3b4cd720c34a2439770bcb6e0727": "20261227-cards7",
     # rebuilt with the shared router names
     "e3bd9c3aee5e1c429c82a4ee08c11703e828c886cdcd55707578065380c64436": "20261227-cards9",
-    # rates of the last hour
-    "de0e98cf431e9729e5e3edd363bc8ad1576b46da1c86c653b536b26ffb82db92": "20261227-cards-rate1",
+    # 1.64.0: whole device names, shield of the router card
+    "c9885d2d6f163c30e48a8b08f925fdc9e58b74ced27e0612f0b1fbcb4ebb82b5": "20261227-cards11",
+    # Internet rates of the last hour
+    "d9cbffbac9fca44f974b7d6fddff6a54064aab446a78b83bcb11db1a81378913": "20261227-cards-rate2",
 }
 
 

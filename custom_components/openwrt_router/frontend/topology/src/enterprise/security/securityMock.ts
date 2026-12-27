@@ -6,7 +6,7 @@
  * mapping are exercised as in production. main.tsx loads this file only
  * behind `import.meta.env.DEV`, so it is not part of the built bundle.
  *
- * Scenarios (?securitymock=<name>): default, nonadmin, off, empty,
+ * Scenarios (?securitymock=<name>): default, calm (nothing found), nonadmin, off, empty,
  * notready (no module key: nothing recorded, device actions 409),
  * forbidden, gone, unavailable. All data is invented: MACs 02:00:00:…,
  * RFC 5737 addresses, example.org host names, no real routers or users.
@@ -15,10 +15,10 @@
 import { createSecurityApi } from './securityApi.ts';
 import type { SecurityApi, SecurityHass } from './securityTypes';
 
-export const MOCK_SCENARIOS = ['default', 'nonadmin', 'off', 'empty', 'notready', 'forbidden', 'gone', 'unavailable'] as const;
+export const MOCK_SCENARIOS = ['default', 'calm', 'nonadmin', 'off', 'empty', 'notready', 'forbidden', 'gone', 'unavailable'] as const;
 
 /** The keys the settings route accepts; anything else is a 400 like the backend. */
-const SETTINGS_KEYS: ReadonlySet<string> = new Set(['enabled', 'log_path', 'syslog_port', 'thresholds', 'subnet_zones']);
+const SETTINGS_KEYS: ReadonlySet<string> = new Set(['enabled', 'log_path', 'syslog_port', 'syslog_host', 'thresholds', 'subnet_zones']);
 export type MockScenario = (typeof MOCK_SCENARIOS)[number];
 
 type Json = Record<string, unknown>;
@@ -37,20 +37,41 @@ export function mockHass(scenario: string): SecurityHass {
   };
 }
 
+const clientOf = (i: Json) => (i.client_ref ? '02:00:00:00:00:02' : i.ip ?? null);
+
 interface DeviceRow extends Json { mac: string; state: string }
 
 function build(scenario: string) {
   const admin = scenario !== 'nonadmin';
   const settings: Json = {
-    enabled: scenario !== 'off', log_path: 'off', syslog_port: 5514,
+    enabled: scenario !== 'off', log_path: 'collector', syslog_port: 5514, syslog_host: admin ? '0.0.0.0' : null,
     thresholds: {}, subnet_zones: scenario === 'default' ? { '192.0.2.0/24': 'lan', '198.51.100.0/24': 'iot' } : {},
   };
   // not ready: the center runs but records nothing (no module key of the core)
   const notReady = scenario === 'notready';
   const empty = scenario === 'empty';
-  const noHints = empty || notReady;
+  const noHints = empty || notReady || scenario === 'calm';
 
   const incidents: Json[] = noHints ? [] : [
+    {
+      id: 'sec_0005ee', type: 'sec_admin_login_repeat', detector: 'admin_login_repeat', event_id: 'evt_5',
+      category: 'admin', severity: 'warning', assessment: 'noticeable', status: 'open', router_id: RID_A,
+      client_ref: null, has_client: true, ip: '192.0.2.21', first_seen: SEC(50 * MIN), last_seen: SEC(20 * MIN), count: 2,
+      evidence: ['window_s=600', 'login_failures=6', 'via=ssh', 'from_internet=False', 'connected_after=False'],
+      linked_incident_ids: [], drift_refs: [],
+      title: 'Wiederholt falsches Passwort an der Router-Verwaltung',
+      hint: 'Bitte prüfen, wem die Adresse gehört. Oft ist es ein gespeichertes altes Passwort, auch bei Home Assistant selbst (SSH-Zugang).',
+      resolved_at: null, from_logs: true,
+    },
+    {
+      id: 'sec_0006ff', type: 'sec_own_ssid_foreign', detector: 'own_ssid_foreign', event_id: 'evt_6',
+      category: 'wifi', severity: 'info', assessment: 'noticeable', status: 'open', router_id: RID_B,
+      client_ref: null, has_client: false, first_seen: SEC(5 * HOUR), last_seen: SEC(5 * HOUR), count: 1,
+      evidence: ['signal=-71'], linked_incident_ids: [], drift_refs: [],
+      title: 'Eigener WLAN-Name von einem unbekannten Sender',
+      hint: 'Ein Sender, den Home Assistant nicht kennt, nutzt einen deiner WLAN-Namen. Ein eigener Zugangspunkt oder Repeater, der nicht in Home Assistant steht, ist harmlos; dann den Hinweis bestätigen.',
+      resolved_at: null, from_logs: false,
+    },
     {
       id: 'sec_0001aa', type: 'sec_wifi_auth_repeat', detector: 'wifi_auth_repeat', event_id: 'evt_1',
       category: 'wifi', severity: 'warning', assessment: 'noticeable', status: 'open', router_id: RID_A,
@@ -119,13 +140,17 @@ function build(scenario: string) {
     })),
     ...(['fw_blocked', 'fw_port_scan_hint', 'fw_mgmt_access', 'fw_inter_vlan'] as const).map(id => ({
       // fw4 confirmed live in 1.46.2: no "Format unbestätigt" mark any more
-      id, description: id, availability: 'not_available', reason: 'disabled', missing: ['security.center.firewall_log'],
+      id, description: id, availability: 'not_available', reason: 'no_data_yet', missing: ['security.center.firewall_log'],
       limitations: [], learning: false, format_unconfirmed: false,
     })),
     { id: 'vlan_segmentation_drift', description: 'drift', availability: empty ? 'not_available' : 'available', reason: empty ? 'no_router' : '', missing: [], limitations: [], learning: false, format_unconfirmed: false },
+    ...(['admin_login_repeat', 'admin_login_public'] as const).map(id => ({
+      id, description: id, availability: empty ? 'not_available' : 'available', reason: empty ? 'no_router' : '',
+      missing: [], limitations: [], learning: false, format_unconfirmed: false,
+    })),
     ...(['dns_rate', 'dns_nxdomain_cluster', 'dns_many_domains', 'dns_tunnel_hint'] as const).map(id => ({
-      id, description: id, availability: 'not_available', reason: 'disabled', missing: ['security.center.dns_query_log'],
-      limitations: [], learning: false, format_unconfirmed: true,
+      id, description: id, availability: 'not_available', reason: 'no_data_yet', missing: ['security.center.dns_query_log'],
+      limitations: [], learning: false, format_unconfirmed: false,
     })),
   ];
   if (!empty) {
@@ -140,10 +165,11 @@ function build(scenario: string) {
       'security.center.wifi_events': src('security.center.wifi_events', 'available', 'ok', SEC(MIN)),
       'data.hostapd_clients': src('data.hostapd_clients', 'available', 'ok', SEC(MIN)),
       'security.center.client_history': src('security.center.client_history', 'stale', 'stale', SEC(HOUR)),
-      'security.center.firewall_log': src('security.center.firewall_log', 'not_available', 'disabled', null),
-      'security.center.dns_query_log': src('security.center.dns_query_log', 'not_available', 'disabled', null),
+      'security.center.firewall_log': src('security.center.firewall_log', 'not_available', 'no_data_yet', null),
+      'security.center.dns_query_log': src('security.center.dns_query_log', 'not_available', 'no_data_yet', null),
     },
     [RID_B]: {
+      'security.center.admin_login_log': src('security.center.admin_login_log', 'available', 'ok', SEC(MIN)),
       'config.drift': src('config.drift', 'available', 'ok', SEC(5 * MIN)),
       'security.center.wifi_events': src('security.center.wifi_events', 'not_available', 'no_data_yet', null),
     },
@@ -157,9 +183,9 @@ function build(scenario: string) {
   const logPath = (): Json => ({
     setting: settings.log_path,
     status: [
-      { ...src('security.center.firewall_log', 'not_available', settings.log_path === 'syslog' ? 'no_data_yet' : 'disabled', null),
+      { ...src('security.center.firewall_log', 'not_available', settings.log_path === 'off' ? 'disabled' : 'no_data_yet', null),
         ...(fleet()['security.center.firewall_log'] as Json) },
-      { ...src('security.center.dns_query_log', 'not_available', settings.log_path === 'syslog' ? 'no_data_yet' : 'disabled', null),
+      { ...src('security.center.dns_query_log', 'not_available', settings.log_path === 'off' ? 'disabled' : 'no_data_yet', null),
         ...(fleet()['security.center.dns_query_log'] as Json) },
     ],
     receiver: settings.log_path === 'syslog' ? { listening: true, reason: null, port: settings.syslog_port, senders: 1 } : null,
@@ -185,8 +211,8 @@ function build(scenario: string) {
       },
     coverage: empty
       ? { value: 0, available: [], stale: [], missing: ['security.center.wifi_events', 'data.hostapd_clients', 'config.drift', 'security.center.firewall_log', 'security.center.dns_query_log'], fleet: fleet() }
-      : { value: 57, available: ['security.center.wifi_events', 'data.hostapd_clients', 'config.drift'], stale: ['security.center.client_history'], missing: ['security.center.firewall_log', 'security.center.dns_query_log'], fleet: fleet() },
-    incidents: incidents.map(i => admin ? { ...i, client: i.client_ref ? '02:00:00:00:00:02' : null, client_name: null } : { ...i }),
+      : { value: 57, available: ['security.center.wifi_events', 'security.center.admin_login_log', 'data.hostapd_clients', 'config.drift', 'security.center.client_history'], stale: [], missing: ['security.center.firewall_log', 'security.center.dns_query_log'], fleet: fleet() },
+    incidents: incidents.map(i => admin ? { ...i, client: clientOf(i), client_name: null } : { ...i, ip: undefined }),
     timeline,
     devices: devices.map(view),
     device_counts: counts(),
@@ -260,7 +286,6 @@ export function createMockSecurityApi(scenario: string): SecurityApi {
         if (Object.keys(body).some(k => !SETTINGS_KEYS.has(k))) {
           return json(400, { message: 'masked', code: 'invalid_request', details: { field: 'body', reason: 'unknown_key' } });
         }
-        if ('log_path' in body && body.log_path === 'collector') return err(400, 'invalid_request');
         Object.assign(m.settings, body);
       }
       return json(200, m.settingsView());
@@ -276,7 +301,7 @@ export function createMockSecurityApi(scenario: string): SecurityApi {
       }
       return json(200, {
         admin_view: m.admin,
-        incident: m.admin ? { ...found, client: found.client_ref ? '02:00:00:00:00:02' : null, client_name: null } : found,
+        incident: m.admin ? { ...found, client: clientOf(found), client_name: null } : { ...found, ip: undefined },
         timeline: m.timeline.filter(t => t.incident_id === found.id), now: SEC(0),
       });
     }

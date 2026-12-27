@@ -16,7 +16,7 @@ export function createMockRecordApi(admin: boolean, data: TopologyData, onSaved:
       ...base, mac: c.mac.toLowerCase(), ha_name: c.haName ?? null, hostname: c.hostname, ip: c.ip, vendor: c.manufacturer ?? null, link: 'wifi',
       router: data.accessPoints.find(a => a.id === c.apId)?.name ?? data.gateway.name,
     })),
-    { ...base, mac: '00:00:5e:00:53:21', hostname: 'desktop-7f3a', ip: '10.10.10.21', vendor: 'Beispiel GmbH', link: 'cable' },
+    { ...base, mac: '00:00:5e:00:53:21', hostname: 'desktop-7f3a', ip: '10.10.10.21', vendor: 'Beispiel GmbH', link: 'cable', router: data.gateway.name },
     { ...base, mac: '00:00:5e:00:53:22', hostname: 'drucker', ip: '10.10.10.22', link: 'cable' },
     { ...base, mac: '02:00:00:00:00:23', ip: '10.10.10.23', random_mac: true },
   ];
@@ -37,5 +37,6 @@ export function createMockRecordApi(admin: boolean, data: TopologyData, onSaved:
       });
       onSaved();
     },
+    wake: async mac => ({ near: mac !== '00:00:5e:00:53:22' }),
   };
 }

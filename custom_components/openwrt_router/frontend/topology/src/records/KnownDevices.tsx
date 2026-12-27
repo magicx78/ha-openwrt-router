@@ -10,6 +10,7 @@ import { countLabel, valueOrDash } from '../utils/format';
 import type { KnownDevice, KnownDevices as Answer } from './recordApi';
 import { findKnown, knownManufacturer, knownName, linkText, recordFacts } from './recordModel';
 import { RecordEdit, useRecordApi } from './RecordForm';
+import { WakeButton } from './WakeButton';
 
 function KnownRow({ device: d, expert, onSaved }: { device: KnownDevice; expert: boolean; onSaved: () => void }) {
   const name = knownName(d);
@@ -33,6 +34,7 @@ function KnownRow({ device: d, expert, onSaved }: { device: KnownDevice; expert:
           {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
         <RecordEdit mac={d.mac} record={d.record} shownName={name} onSaved={onSaved} />
+        <WakeButton device={d} />
       </details>
     </li>
   );

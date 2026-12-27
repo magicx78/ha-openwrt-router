@@ -341,7 +341,7 @@ test('router ids come from incidents, timeline and detection sources, sorted and
 
 // ── Settings form ────────────────────────────────────────────────────────
 
-const SETTINGS = { enabled: true, logPath: 'off', syslogPort: 5514, thresholdCount: 0, zoneCount: 0 };
+const SETTINGS = { enabled: true, logPath: 'off', syslogPort: 5514, syslogHost: '0.0.0.0', thresholdCount: 0, zoneCount: 0 };
 
 test('settings update sends only the changed fields', () => {
   const draft = draftFromSettings(SETTINGS);
@@ -351,13 +351,20 @@ test('settings update sends only the changed fields', () => {
   assert.deepEqual(buildSettingsUpdate(SETTINGS, { ...draft, logPath: 'syslog', syslogPort: '6514' }).update, { log_path: 'syslog', syslog_port: 6514 });
 });
 
-test('the collector can never be sent', () => {
-  const r = buildSettingsUpdate(SETTINGS, { ...draftFromSettings(SETTINGS), logPath: 'collector' });
-  assert.deepEqual(r.update, {});
-  assert.match(r.error, /Collector/);
-  // already set to collector elsewhere: saving other fields does not resend it
+test('the built-in collector can be chosen, an unknown path is refused', () => {
+  const pick = logPath => buildSettingsUpdate(SETTINGS, { ...draftFromSettings(SETTINGS), logPath });
+  assert.deepEqual(pick('collector'), { update: { log_path: 'collector' }, error: null });
+  assert.match(pick('ftp').error, /Unbekannter/);
   const cur = { ...SETTINGS, logPath: 'collector' };
-  assert.deepEqual(buildSettingsUpdate(cur, { ...draftFromSettings(cur), enabled: false }), { update: { enabled: false }, error: null });
+  assert.deepEqual(buildSettingsUpdate(cur, { ...draftFromSettings(cur), enabled: false }).update, { enabled: false });
+});
+
+test('the receiver address is checked and sent only while syslog is chosen', () => {
+  const syslog = { ...SETTINGS, logPath: 'syslog' };
+  const set = (cur, syslogHost) => buildSettingsUpdate(cur, { ...draftFromSettings(cur), syslogHost });
+  assert.deepEqual(set(syslog, '192.0.2.5').update, { syslog_host: '192.0.2.5' });
+  assert.match(set(syslog, 'ha.example.org').error, /IPv4/);
+  assert.deepEqual(set(SETTINGS, 'x'), { update: {}, error: null });
 });
 
 test('the syslog port is checked (1024-65535) only while syslog is chosen', () => {
@@ -586,9 +593,9 @@ test('cov panel: the log path view and the coverage list show the same N of M', 
 
 test('a detection that lacks a source on some routers does not claim "no data yet"', () => {
   const d = { id: 'fw_blocked', reason: ['no_data_yet'], missing: ['security.center.firewall_log'], limitations: [], learning: false, formatUnconfirmed: false };
-  assert.deepEqual(detectionGapLines({ ...d, availability: 'limited' }), ['Bei einigen Routern fehlt die Quelle: Firewall-Log (Syslog)']);
+  assert.deepEqual(detectionGapLines({ ...d, availability: 'limited' }), ['Bei einigen Routern fehlt die Quelle: Firewall-Log']);
   assert.deepEqual(detectionGapLines({ ...d, availability: 'not_available' }),
-    ['Grund: noch keine Daten empfangen', 'Fehlende Quelle: Firewall-Log (Syslog)']);
+    ['Grund: noch keine Daten empfangen', 'Fehlende Quelle: Firewall-Log']);
   assert.deepEqual(detectionGapLines({ ...d, availability: 'available' }), []);
 });
 
@@ -609,4 +616,23 @@ test('every evidence key of the rules has a German label', async () => {
   const keys = [...source.matchAll(/f?"([a-z_]+)=\{?/g)].map(m => m[1]);
   assert.ok(keys.length > 15);
   for (const key of new Set(keys)) assert.notEqual(evidenceText(`${key}=1`), `${key}=1`, key);
+});
+
+test('every detector and every evidence key of the backend has German words', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { evidenceText, detectionTitle, detectorSource } = await import('./securityLogic.ts');
+  const { PLAIN } = await import('./securitySimple.ts');
+  const source = readFileSync(new URL('../../../../../security_center.py', import.meta.url), 'utf8');
+  const titles = source.split('TITLES: Mapping[str, str] = {')[1].split('\n}')[0];
+  const ids = [...titles.matchAll(/^ {4}"([a-z_]+)":/gm)].map(m => m[1]);
+  assert.ok(ids.length >= 19);
+  for (const id of ids) {
+    assert.ok(PLAIN[id], `everyday words for ${id}`);
+    assert.notEqual(detectionTitle(id), id);
+    assert.notEqual(detectorSource(id), null, id);
+  }
+  for (const [raw, text] of [
+    ['via=ssh+web', 'Zugang über: SSH und Weboberfläche'], ['from_internet=False', 'Aus dem Internet: nein'],
+    ['risk=high', 'Risiko: hoch'], ['signal=-60', 'Empfang in dBm: -60'], ['origin=upnp', 'Geöffnet durch: ein Gerät selbst (UPnP)'],
+  ]) assert.equal(evidenceText(raw), text);
 });

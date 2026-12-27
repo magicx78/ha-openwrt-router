@@ -25,7 +25,8 @@ import {
 } from './configLogic.ts';
 import { ConfigDiffList } from './ConfigDiffView';
 import { ConfigExportFlow, ConfigModal } from './ConfigApprovalDialog';
-import { Badge, ErrorBox, Notice, RiskBadge, Skeleton } from './configUi';
+import { ArchiveError } from './ConfigUnlock';
+import { Badge, Notice, RiskBadge, Skeleton } from './configUi';
 import { TermLabel } from '../../glossary/Glossary';
 
 const STEPS: Array<{ id: RestoreWizardStep | 'select'; title: string }> = [
@@ -61,7 +62,6 @@ export function ConfigRestoreCheck({ api, versions, initialBackupId, routerName,
     return () => { alive = false; };
   }, [api, s.backupId, attempt]);
   const startCheck = () => { dispatch({ type: 'check' }); setAttempt(n => n + 1); };
-
   const current = STEPS.findIndex(x => x.id === s.step);
   const impact = s.plan ? restoreImpact(s.plan) : null;
 
@@ -101,7 +101,7 @@ export function ConfigRestoreCheck({ api, versions, initialBackupId, routerName,
               </div>
             )}
             {s.loading && <Skeleton rows={3} />}
-            <ErrorBox error={s.error} onRetry={startCheck} />
+            <ArchiveError api={api} error={s.error} onRetry={startCheck} onUnlocked={startCheck} />
             {s.plan && impact && (
               <>
                 {s.plan.compatible

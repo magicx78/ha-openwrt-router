@@ -14,7 +14,7 @@ const WINDOW_LABEL: Record<string, string> = { '1h': '1 Std.', '24h': '24 Std.',
 const KIND_LABEL: Record<string, string> = { icmp: 'Ping', dns: 'DNS', tcp: 'TCP', http: 'HTTP', fact: 'Routerdaten' };
 
 function seriesTitle(s: HistorySeries): string {
-  return [s.targetId, s.kind ? label(KIND_LABEL, s.kind) : null, s.family ? s.family.replace('ipv', 'IPv') : null]
+  return [s.targetId === 'next_hop' ? 'Nächste Station' : s.targetId, s.kind ? label(KIND_LABEL, s.kind) : null, s.family ? s.family.replace('ipv', 'IPv') : null]
     .filter(Boolean).join(' · ');
 }
 

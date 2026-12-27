@@ -90,7 +90,7 @@ export interface Incident {
   title: string | null;
   hint: string | null;
   resolvedAt: number | null;
-  /** The finding came from log lines (firewall / DNS via syslog), which can be forged. */
+  /** The finding came from log lines (firewall, DNS, logins), which can be forged. */
   fromLogs: boolean;
 }
 
@@ -233,6 +233,8 @@ export interface Settings {
   enabled: boolean;
   logPath: string | null;
   syslogPort: number | null;
+  /** Address the receiver listens on; administrators only. */
+  syslogHost: string | null;
   thresholdCount: number;
   zoneCount: number;
 }
@@ -248,8 +250,9 @@ export interface SettingsView {
 /** The fields of POST /settings this panel sends (thresholds/zones stay untouched). */
 export interface SettingsUpdate {
   enabled?: boolean;
-  log_path?: 'off' | 'syslog';
+  log_path?: LogPath;
   syslog_port?: number;
+  syslog_host?: string;
 }
 
 /** Filters of the overview (all optional; unset = not sent). */

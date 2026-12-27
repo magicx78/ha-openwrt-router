@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.63.0
+Stand: 2026-12-27 · Version: v1.64.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -48,7 +48,9 @@ Stand: 2026-12-27 · Version: v1.63.0
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
-- [ ] **Karten am Handy und in der App ansehen.**
+- [x] **Topologie-Karte an der echten Instanz angesehen** (1.62.0, 2026-12-27, als Bild in Handy- und
+  Rechnerbreite; die alte Konfiguration läuft ohne Änderung weiter).
+- [ ] **Karten in der App ansehen.**
 - [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
   Einstellungen der von Hand installierten Karte.
 - [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
@@ -204,8 +206,8 @@ Stand: 2026-12-27 · Version: v1.63.0
 - [x] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten** behoben: Änderungen aus der Zeit ohne
   Aufzeichnung bekommen keinen Eintrag mehr. Schon gespeicherte falsche Einträge bleiben, bis sie nach
   14 Tagen herausfallen.
-- [ ] **Topologie-Karte:** „Meiste Daten (WLAN)“ schneidet lange Namen so ab, dass mehrere Geräte gleich
-  aussehen.
+- [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
+  Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
 - [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
   überstehen.
 - [ ] **ap6 (Mesh):** Langzeitstabilität und erneutes Anstecken des Kabels prüfen.
@@ -747,9 +749,9 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 - [x] **Oberfläche für Freigaben** (1.45.0, nur was der Configuration Manager braucht):
       Export, ACL-Angebot `config_backup_read` und SSH-Pin bestätigen/zurücksetzen
       im Panel „Enterprise → Konfiguration“.
-- [ ] **Oberfläche für Freigaben für andere Module und für „Löschen“:** es gibt weiter
-      keinen Panel-Tab, Service oder WebSocket-Befehl für `delete`,
-      `installation_key_reset` und die Anträge anderer Module.
+- [x] **Oberfläche für „Löschen“** (2026-12-27): im Panel, mit Rückfrage.
+- [ ] **Oberfläche für Freigaben für andere Module:** es gibt weiter keinen Panel-Tab, Service
+      oder WebSocket-Befehl für `installation_key_reset` und die Anträge anderer Module.
 - [x] **Backup-Engine (`config-manager`) als Provider** (1.45.0): siehe unten.
 - [ ] **`rf.*` nur aus der eigenen ACL-Datei:** Rechte aus anderen Dateien in
       `/usr/share/rpcd/acl.d/` sieht der Core nicht (dann `permission_denied`, obwohl
@@ -786,12 +788,18 @@ Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 - [ ] **Automatischer Restore auf UCI-Ebene mit `uci apply`-Rollback** als spätere Phase
       (Phase 2). Phase 1 spielt nichts zurück; die Wiederherstellung bleibt manuell und ist
       nicht automatisch umkehrbar.
-- [ ] **Verschlüsselung der Archive** auf der Platte (Phase 1 speichert im Klartext mit
-      Dateirechten `0700`/`0600`; Schutz nur über Dateirechte und HA-Backup-Verschlüsselung).
-- [ ] **Vergleich zwischen verschiedenen Routern** (Panel und Dienst vergleichen nur
-      Versionen desselben Routers).
-- [ ] **Löschen von Versionen im Panel** (heute nur die Aufbewahrung; kein Lösch-Weg für
-      Admins) und **Beschreibung nachträglich ändern**.
+- [x] **Verschlüsselung der Archive** (2026-12-27): freiwillig, Passphrase und Notfall-Code, alte Archive
+      auf Knopfdruck. Geprüft mit `tests/test_config_encryption.py` und im Test-Home-Assistant mit
+      simulierten Routern.
+- [x] **Vergleich zwischen verschiedenen Routern** (2026-12-27): neueste gespeicherte Versionen, übliche
+      Unterschiede getrennt.
+- [x] **Löschen von Versionen im Panel** und **Beschreibung nachträglich ändern** (2026-12-27).
+- [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
+      Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
+- [ ] **Passphrase in einem Schritt ändern** (heute: ausschalten, neu einrichten, alte Archive
+      umwandeln).
+- [ ] **Klartext-Reste außerhalb der Versionen:** Archive in `removed/` und `orphaned/` werden nicht
+      verschlüsselt, ältere Home-Assistant-Backups auch nicht.
 - [ ] **Messung der echten Last** an Geräten: Laufzeit und Größe von `sysupgrade -b`, Last auf
       dem Router während des Archivs, Größe des Speichers nach einigen Wochen.
 - [ ] **Dedup über byte-gleiche Dateien** (Core seit 1.44.0) mit echten Archiven prüfen; wenn
@@ -843,7 +851,7 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
 - [ ] **W1** NI: öffentliche Schnittstelle für Kandidaten, damit Traffic-Auffälligkeiten
       NI-Vorfälle werden (heute nur Kern-Ereignisse).
 - [ ] **W3** Core: gemeinsames Client-Pseudonym über Module (heute ergibt dieselbe MAC in
-      Traffic und Security verschiedene `cli_…`).
+      Traffic und Security verschiedene `cli_…`; das Security Center ordnet deshalb im Speicher zu).
 - [x] **W4** Core: `traffic_analytics` und `traffic.` als Namensräume reserviert.
 - [x] **W5** Core: Quote je Modul im Audit-Ring (`AUDIT_MODULE_SHARE`).
 - [ ] **W6 (Rest)** WiFi RF: lesende API je Station für die Byte-Zähler (`AssocCounters`),
@@ -851,8 +859,8 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
       Client und die Radio-Kennung gibt es seit 1.49.1.
 - [ ] **W7** Netzwerkdiagnose: Latenz/Verlust je Router für die Korrelation.
 - [ ] **W8** `client_engine`: kabelgebundene Clients (heute nur WLAN).
-- [ ] **W2 (Rest)** Security Center: Traffic-Hinweise einem Gerät zuordnen und als
-      Vertrauensindikator zählen; braucht W3 (heute nur Zeitleisten-Eintrag, 1.49.1).
+- [x] **W2** Security Center: auffällige Traffic-Muster zählen als Indikator am Gerät; Mengen und neue
+      Ziele nicht.
 - [ ] **conntrack-Ersatzweg am Gerät prüfen** (nur lesend, mit Freigabe): wie viel rpcd von
       `/proc/net/nf_conntrack` liefert; seit 1.49.1 begrenzt, ein abgeschnittener Wert gilt
       als unbekannt. Seit 1.49.3 gilt eine Antwort ab 3496 Byte als abgeschnitten (4096 minus
@@ -901,21 +909,25 @@ Ausgeliefert. Nutzerdoku: `docs/security-center.md`.
 
 - [x] Center, Vertrauensbuch, Erkennungen (WLAN, Firewall, DNS, Konfiguration), Syslog-Weg A,
       Routen, Flotten-Sensoren, Diagnose, Panel-Tab (1.46.0).
-- [ ] **Collector (Weg B)** bauen: `log_path: collector` meldet heute „nicht verfügbar“.
-- [ ] **Quellen der Gruppe b mit ACL:** Conntrack-Maximum, nft-Zähler, `/proc/net/snmp`,
-      dnsmasq-Metriken, IPv6-Nachbarn, WLAN-Scan, `uci get firewall`; Rechte über die gestufte
-      Core-ACL anbieten (nicht in 1.46.0 gebaut).
-- [ ] **Bind-Adresse des Syslog-Empfängers einstellbar** (heute fest `0.0.0.0`, nur IPv4).
+- [x] **Eingebauter Collector:** wertet das Protokoll aus, das jeder Poll ohnehin liest, jetzt die Vorgabe
+      (`security_polllog.py`, `tests/test_security_collector.py`).
+- [ ] **Weitere Quellen mit neuen Rechten:** Conntrack-Maximum, nft-Zähler, `/proc/net/snmp`,
+      dnsmasq-Metriken, IPv6-Nachbarn. Zurückgestellt: Sie brauchen neue Leserechte auf jedem Router und
+      bringen wenig über das hinaus, was schon geprüft wird. Rechte dann über die gestufte Core-ACL.
+- [x] **Bind-Adresse des Syslog-Empfängers einstellbar** (`syslog_host`).
 - [x] **Absender mit Hostname:** Home Assistant löst den Namen auf und prüft ihn alle 10 Minuten neu.
-- [ ] **Zeitzonen-Offset des Routers lernen:** heute ist die Logzeit die Empfangszeit.
+- [x] **Zeitzonen-Offset des Routers** wird aus dem Log des Polls gelernt.
 - [x] **Router-Namen im Tab Security Center:** erledigt über den Snapshot.
-- [ ] **Markierung in der Topologie** (betroffene Router und Geräte) bauen.
-- [ ] **Logformate an echten Geräten bestätigen** (nur lesend, mit Freigabe): fw4-Logfelder,
-      dnsmasq-Abfragezeile, Kopf der logd-Remote-Zeile, dropbear-Fehlzeile; danach
-      `FORMAT_CONFIRMED` anpassen. Offen auch: Port 5514 auf HA OS, Panel im echten Home
-      Assistant als Admin und Nicht-Admin.
-- [ ] **Nicht angebundene Erkennungen** aus dem Plan: Admin-Anmeldefehler (dropbear), MAC-Spoofing-
-      und Verkehrs-Indikator, ungewöhnliche Verbindungszeiten, Rogue-AP-Indikator.
+- [x] **Markierung in der Topologie:** Schild mit Zahl an Routern und Geräten, Klick öffnet das Center.
+- [x] **Karte „Sicherheit“ in „Einfach“** mit Rat in Alltagssprache, Einschalten per Knopf.
+- [x] **Logformate bestätigt:** DNS-Abfrage, dropbear- und LuCI-Anmeldung an OpenWrt 25.12.7 in einer
+      virtuellen Maschine (2026-12-27), fw4 seit 1.46.2.
+- [ ] **Nach dem Update am echten Panel prüfen:** Karte „Sicherheit“ mit den echten Routern, als Admin und
+      Nicht-Admin. Bei Log-Weg `syslog`: erreicht UDP 5514 Home Assistant OS?
+- [x] **Weitere Erkennungen:** falsche Anmeldungen am Router, Anmeldung aus dem Internet, neue
+      Portfreigabe, fremder Sender mit eigenem WLAN-Namen, dieselbe MAC an zwei Routern, auffällige
+      Traffic-Muster je Gerät. Ungewöhnliche Verbindungszeiten bewusst nicht: Das wäre ein Protokoll,
+      wer wann zu Hause ist.
 - [x] **`fw_mgmt_access` mit Verwaltungsadressen:** zählt nur Zugriffe auf Router.
 - [ ] **Idee: DNS-Namen optional behalten.** Die Option `keep_dns_names` wurde in 1.46.0
       entfernt, weil sie nicht wirkte. Eine spätere Version könnte Abfragenamen als Beispiel an
@@ -927,27 +939,35 @@ Ausgeliefert. Nutzerdoku: `docs/security-center.md`.
 
 Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
 
-- [ ] **Qualitätswert der Access Points:** seit 1.49.3 „unbekannt“ unter 25 % Abdeckung (ein AP
-      ohne WAN und ohne Proben hat rund 7 %). Für eine echte Bewertung brauchen APs eigene
-      Messungen (z. B. Gateway-Erreichbarkeit vom AP aus); Grenze 25 % und Deckel
-      `50 + 50 × Abdeckung` sind Startwerte.
+- [x] **Qualitätswert der Access Points:** kommt jetzt aus den Tests vom Router aus (rund 80 %
+      Abdeckung, höchstens 90 Punkte). Ohne diese Tests bleibt er „unbekannt“. Grenze 25 % und
+      Deckel `50 + 50 × Abdeckung` sind Startwerte.
 - [x] Laufzeit (aus / nicht bereit / bereit), Messungen von Home Assistant (TCP, DNS, HTTP) gegen
       bestätigte Ziele mit SSRF-Schutz, Kette Router → Gateway → WAN → Internet → DNS,
       Ursachenklassen, Statistik, Baselines, Netzqualitätswert mit Abdeckung, begrenzter
       Verlaufsspeicher, Routen, 6 Flotten-Sensoren und ein Gateway-Binärsensor je Router,
       Vorfälle `wan_gateway_changed` und `dns_server_changed`, Kontext aus Configuration Manager
       und Security Center, Panel-Tab, Diagnose-Block (1.47.0).
-- [ ] **Router-seitige Tests** (Ping, `nslookup`, `traceroute` auf dem Router): heute nur
-      Schnittstelle und Fähigkeitsprüfung, kein Ausführer und kein ACL-Recht; braucht eine
-      gestufte Core-ACL mit Einzelfreigabe.
+- [x] **Tests vom Router aus:** Ping zur nächsten Station, ab Werk aus, ohne neues Router-Recht
+      (`docs/network-diagnostics.md`, Abschnitt 16). Geprüft im Test-Home-Assistant mit fünf
+      simulierten Routern und einem OpenWrt 25.12 in einer virtuellen Maschine.
+- [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
+      Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
+      Antwortzeit abstimmen.
+- [ ] **`nslookup` und `traceroute` vom Router aus:** nur bei Bedarf; DNS vom Router aus würde die
+      fehlenden rund 20 % Abdeckung der Access Points bringen.
+- [ ] **„Experte“ bei verstummter nächster Station:** nennt „Mögliche Firewall-Einschränkung“, auch
+      wenn die Station vorher geantwortet hat; dazu Router-Namen statt Kürzeln zeigen.
+- [ ] **Hauptrouter mit PPPoE:** OpenWrt nennt dort oft keine nächste Station, der Test fällt aus
+      (`no_next_hop`).
 - [ ] **Ansicht für die Detail-Route** (`/details`) im Panel.
 - [ ] **Ziele und Bereichslisten im Panel bearbeiten:** heute nur Anzeige, Änderung über die
       Route `settings`.
 - [ ] **Schwellen an echten Daten abstimmen:** Gewichte und Punktetabellen des Werts,
       Baseline-Schwellen und Lernzeit sind begründete Annahmen.
 - [ ] **Jitter-Baseline speisen:** der Baustein existiert, die Laufzeit nutzt ihn nicht.
-- [ ] **Gateway-Glied messen:** der Binärsensor „Gateway erreichbar“ ist ohne Router-Messung
-      unbekannt (`not_measured`).
+- [x] **Gateway-Glied messen:** durch die Tests vom Router aus; ohne sie bleibt der Binärsensor
+      „Gateway erreichbar“ unbekannt (`not_measured`).
 - [x] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`)** bleibt: Sie ist seit 1.61.0 die Quelle
       des Internet-Protokolls.
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit
@@ -1164,26 +1184,33 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 
 - [x] **4. Geräteakte** (docs/device-records.md): Name, Art, Besitzer und Notiz, in „Einfach“ und „Experte“,
   mit simulierten Routern und Beispieldaten im Browser geprüft.
-- [ ] **Geräteakte nach dem Update prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
+- [x] **Liste aller bekannten Geräte am echten Panel angesehen** (1.63.0, 2026-12-27): 88 Geräte am WLAN, am
+  Kabel und ausgeschaltet; nichts geändert.
+- [ ] **Geräteakte noch prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
   und Wochenbericht ansehen; als normaler Benutzer dürfen Besitzer und Notiz nicht erscheinen.
 - [ ] **„Kenne ich“ außerhalb des Security Centers** anbieten (bestätigen im Geräteformular).
-- [ ] **Geräteakte: Kabel-Erkennung** auf die gemeinsame Regel `wired_presence.py` umstellen, sobald sie in
-  `main` ist (heute eigene Fassung in `device_views.py`).
-- [ ] **5. Gerät aufwecken** (klein, Laien). Wake-on-LAN-Knopf in der Geräteliste, gesendet von HA.
-  Reicht meist nur im selben Netz, nicht über VLANs.
+- [x] **Geräteakte: Kabel-Erkennung** nutzt die gemeinsame Regel `wired_presence.py` und nennt den Router.
+- [x] **5. Gerät aufwecken** (docs/device-records.md): Knopf in der Liste aller bekannten Geräte, gesendet
+  von Home Assistant, mit simulierten Routern geprüft.
+  - [ ] An einem echten Gerät prüfen (Computer am Kabel, Wake-on-LAN eingeschaltet), auch in einem anderen
+    VLAN: Dort muss das Panel sagen, dass es wahrscheinlich nicht ankommt.
 - [x] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Geräte-Tracker für
   Kabelgeräte, die in den Router-Optionen ausgewählt sind (`docs/wired-presence.md`). Geprüft mit
   simulierten Routern, auch im Dialog eines echten Home Assistant (`tests/test_wired_presence.py`).
   - [ ] An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
 - [x] **7. Übersicht offener Türen** (mittel, Administratoren). Portweiterleitungen, Firewall-Regeln und
   UPnP des Internet-Routers in „Einfach“ und „Experte“, nur lesend ([docs/port-openings.md](docs/port-openings.md)).
-  - [ ] Am echten Panel ansehen (nur lesend): stimmen die Einträge mit LuCI überein?
+  - [x] Am echten Panel angesehen (1.63.0, 2026-12-27, nur lesend): sieben Zugänge, fünf Standardregeln,
+    UPnP nicht installiert, Hinweis auf den vorgeschalteten Router stimmt. Dabei gefunden und in 1.64.0
+    behoben: Telefonie-Ports wurden als „Webmin“ gedeutet.
+  - [ ] Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   - [ ] UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
 - [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
   Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
 - [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
   Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
-  - [ ] Nach dem Update am echten Panel prüfen: Tunnel `wg0`, Namen der Gegenstellen, Zeitpunkt.
+  - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des
+    letzten Kontakts und Datenmengen stehen da.
 
 ---
 

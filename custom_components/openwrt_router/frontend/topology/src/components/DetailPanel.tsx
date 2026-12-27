@@ -16,6 +16,7 @@ import { trafficJackFilter } from '../routercard/trafficJacks';
 import { formatConnectedSince, formatLeaseExpiry, safeHttpUrl } from '../api';
 import { shortName, deviceLabel, CONFIDENCE_LABEL, isWanPort } from './PortStrip';
 import { manufacturerText } from '../utils/clientName';
+import { securityBadgeText } from './SecurityBadge';
 import { formatBitRate, formatBytes, valueOrDash } from '../utils/format';
 import { vlanColor } from '../utils/vlanColor';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
@@ -501,6 +502,9 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
   return (
     <>
       {data.stale && <div className="detail-stale-note">⚠ {STALE_HINT}</div>}
+      {data.securityHints && (
+        <div className="detail-stale-note">{securityBadgeText(data.securityHints)}. Einzelheiten stehen im Tab „Security Center“.</div>
+      )}
       <div className="detail-section">
         <div className="detail-section__heading">Gerät</div>
         <Row label="Name"       value={nameNode} />
