@@ -113,6 +113,10 @@ BUNDLE_VERSIONS = {
     "3b84cf1b663c67690b17974043ab255fee91ef13a1adc261282205e7439befe8": "20261227-heal19-1",
     # display fixes, internet usage and self-healing together
     "f3a6e272a6f0b5828d39719fcc74347596f90be442f79647ff7f4a0e8c1619a2": "20261227-heal19-2",
+    # manufacturer for devices without a name, private addresses explained
+    "9e696097c1527d26a7d4c0568c74bd6f04b4934033ff28628d661030ab3bd791": "20261227-vendor1",
+    # all of the above together
+    "6f8a04ad7e22e73e313326bf501bdc2d2970d97828bafa061a3f0e26c084917c": "20261227-vendor2",
 }
 
 CDN_HOSTS = (

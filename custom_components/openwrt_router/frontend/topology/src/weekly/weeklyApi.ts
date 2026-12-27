@@ -37,6 +37,8 @@ export interface WeeklyDevice {
   name: string | null;
   router: string | null;
   private: boolean;
+  /** Manufacturer from the MAC; missing in reports of an older version. */
+  vendor?: string | null;
 }
 
 export interface WeeklyGroup {

@@ -6,7 +6,6 @@
  */
 
 import type { Tone } from '../simple/simpleModel';
-import { lookupManufacturer } from '../api';
 import { clientDisplayName, clientVendor } from '../utils/clientName';
 import { formatBitRate, formatBytes, num } from '../utils/format';
 import type { Direction, UsageData, UsageDay, UsageDevice } from './usageApi';
@@ -97,7 +96,6 @@ export function usageDeviceName(d: UsageDevice): string {
     randomMac: d.random_mac ?? undefined,
     haManufacturer: d.manufacturer ?? undefined,
     serverVendor: d.vendor ?? undefined,
-    localVendor: lookupManufacturer(d.mac),
   });
   return clientDisplayName({
     mac: d.mac, haName: d.ha_name ?? undefined, hostname: d.hostname ?? undefined, manufacturer, randomMac,

@@ -69,6 +69,7 @@ Diese Meldung läuft über den Push-Dienst der Companion-App und verlässt damit
 
 ## Grenzen
 
+- Neue Geräte ohne Namen erscheinen mit Hersteller („Gerät von Sonos“), wenn ihre Adresse ihn verrät.
 - „Neu“ sind nur Geräte im WLAN. Kabelgeräte fehlen. Handys mit wechselnder privater MAC-Adresse
   können mehrmals als neu erscheinen.
 - Datenmengen sind Mindestwerte: Nach einem Router-Neustart oder langer Lücke wird neu angesetzt, und

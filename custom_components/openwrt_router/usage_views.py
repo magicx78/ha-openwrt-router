@@ -31,6 +31,7 @@ from .const import (
     OPTION_TRAFFIC_HISTORY_PROFILE,
     is_switch_entry,
 )
+from .oui import lookup_vendor
 from .security_views import NO_STORE, RequestError, error_response, read_body
 from .topology_mesh import _GATEWAY_MEMORY, _apply_ha_names, _resolve_router_roles
 from .topology_panel import _PANEL_VIEW_DISABLED_KEY, _panel_open_to_all
@@ -112,7 +113,7 @@ def _known_devices(hass: HomeAssistant, entries: list[Any]) -> dict[str, dict]:
             if not isinstance(mac, str) or not mac:
                 continue
             attrs = found.setdefault(mac.upper(), {})
-            for key in ("hostname", "vendor", "random_mac"):
+            for key in ("hostname", "random_mac"):
                 if client.get(key) is not None:
                     attrs[key] = client[key]
     nodes = [
@@ -165,7 +166,7 @@ def _devices(
                 "ha_name": attrs.get("ha_name"),
                 "hostname": attrs.get("hostname"),
                 "manufacturer": attrs.get("ha_manufacturer"),
-                "vendor": attrs.get("vendor"),
+                "vendor": lookup_vendor(attrs.get("mac")),
                 "random_mac": attrs.get("random_mac"),
                 "router": None if view is None else routers.get(view.router_id),
                 "last_seen": seen,

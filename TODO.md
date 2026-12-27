@@ -63,6 +63,14 @@ Stand: 2026-12-27 · Version: v1.61.0
 - [ ] **Idee: Benachrichtigung oder Ereignis** bei „mehr als sonst“, ab Werk aus.
 - [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy.
 
+### Hersteller bei Geräten ohne Namen (2026-12-27)
+
+- [x] **Vollständige IEEE-Liste,** lokal nachgeschlagen, in Panel, Karten, Wochenbericht und Ereignis;
+  private Adressen sind gekennzeichnet.
+- [ ] **Nach dem Update am echten Panel prüfen:** Geräte ohne Namen in „Einfach“ und „Experte“, an
+  Router-Ports und am Switch.
+- [ ] **Liste ab und zu erneuern** (`scripts/build_oui_table.py`, Stand Juni 2026).
+
 ### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
 
 - [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
@@ -1084,7 +1092,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 
 ### LLDP-Nachlese (aus dem Merge-Review von PR #14, 2026-09-09)
 
-- [ ] **OUI-Tabelle existiert doppelt** — `custom_components/openwrt_router/oui.py`
+- [x] **Erledigt 2026-12-27** (eine Quelle: `oui_data.bin`). **OUI-Tabelle existiert doppelt** — `custom_components/openwrt_router/oui.py`
       (~667 Einträge) ist eine Handkopie von `OUI_TABLE` in
       `frontend/topology/src/api.ts`. Eine Quelle festlegen und die andere
       generieren, sonst driften die beiden auseinander. Ist schon passiert:

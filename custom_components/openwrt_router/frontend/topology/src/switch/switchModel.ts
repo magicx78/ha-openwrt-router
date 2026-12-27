@@ -96,7 +96,7 @@ function adaptPort(raw: unknown, reachable: boolean): SwitchPort | null {
   return port;
 }
 
-/** 1.57.2: `devices` of a port; entries without name and IP are dropped. */
+/** 1.57.2: `devices` of a port; entries without name, IP and manufacturer are dropped. */
 function adaptDevices(raw: unknown): SwitchPortDevice[] {
   if (!Array.isArray(raw)) return [];
   const out: SwitchPortDevice[] = [];
@@ -104,7 +104,9 @@ function adaptDevices(raw: unknown): SwitchPortDevice[] {
     if (!d || typeof d !== 'object') continue;
     const r = d as Record<string, unknown>;
     const device: SwitchPortDevice = { name: str(r.name), ip: str(r.ip) };
-    if (device.name == null && device.ip == null) continue;
+    const vendor = str(r.vendor);
+    if (vendor) device.vendor = vendor;
+    if (device.name == null && device.ip == null && !vendor) continue;
     const client = str(r.client);
     if (client) device.client = client;
     out.push(device);
@@ -321,10 +323,11 @@ export function fdbPortTexts(port: SwitchPort, routerName: (id: string) => strin
   return out;
 }
 
-/** "nas (192.0.2.20)", "nas" or "192.0.2.9" for one end device. */
+/** "nas (192.0.2.20)", "nas", "AVM (192.0.2.9)", "AVM" or "192.0.2.9" for one end device. */
 export function deviceLabel(d: SwitchPortDevice): string {
-  if (d.name && d.ip) return `${d.name} (${d.ip})`;
-  return d.name ?? d.ip ?? '?';
+  const name = d.name ?? d.vendor;
+  if (name && d.ip) return `${name} (${d.ip})`;
+  return name ?? d.ip ?? '?';
 }
 
 /**

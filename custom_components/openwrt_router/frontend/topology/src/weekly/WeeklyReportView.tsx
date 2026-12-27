@@ -94,7 +94,7 @@ function Report({ report, weeks, timeZone }: { report: WeeklyReport; weeks: Week
         empty="Keine neuen Geräte bemerkt."
         rows={report.new_devices.items.map(d => ({
           key: d.mac,
-          cells: [timeLabel(d.ts, timeZone), deviceName(d.name), d.private ? `${d.mac} (privat, kann wechseln)` : d.mac, d.router ?? '—'],
+          cells: [timeLabel(d.ts, timeZone), deviceName(d), d.private ? `${d.mac} (privat, kann wechseln)` : d.mac, d.router ?? '—'],
         }))}
       />
       {newCut > 0 && <div className="settings-info">{newCut} weitere neue Geräte sind nicht aufgeführt.</div>}

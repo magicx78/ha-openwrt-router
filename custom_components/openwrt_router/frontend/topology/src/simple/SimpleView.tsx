@@ -7,6 +7,7 @@
 import React, { useMemo, useState } from 'react';
 import type { Client, TopologyData } from '../types';
 import { useProblems } from '../useAlerts';
+import { manufacturerText } from '../utils/clientName';
 import { countLabel, valueOrDash } from '../utils/format';
 import {
   IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone,
@@ -93,7 +94,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
     ['Verbunden mit', routerName],
     ['Verbindung', CONNECTION_LABEL[connectionOf(client)]],
     ...(reception ? [['Empfang', reception] as [string, string]] : []),
-    ['Hersteller', valueOrDash(client.manufacturer)],
+    ['Hersteller', manufacturerText(client)],
     ['IP-Adresse', valueOrDash(client.ip)],
     ['MAC-Adresse', valueOrDash(client.mac)],
   ];
@@ -123,7 +124,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Das Internet geht nicht', 'Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.'],
   ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
-  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
+  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Bleibt es fremd, frage den Administrator.'],
 ];
 
 export function SimpleView({ data, guest, internetLog, weekly, usage, heal, onViewChange, onOpenAlerts }: Props) {
