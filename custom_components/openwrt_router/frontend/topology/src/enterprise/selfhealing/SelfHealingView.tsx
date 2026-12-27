@@ -388,7 +388,7 @@ const SWITCHABLE: { mode: 'observe' | 'approval'; label: string }[] = [
 /** The mode of one router: two buttons, each opens the confirmation dialog (nothing is sent before it). */
 function ModeSwitch({ r, name }: { r: RouterRow; name: string }) {
   const { controls } = useContext(ShCtx);
-  if (!controls) return null;
+  if (!controls || r.released === false) return null;
   // only a running request disables: the modal dialog covers the buttons anyway, and the
   // button that opened it keeps its focus, so the focus can return to it (ConfirmDialog)
   const busy = controls.flow.busy;

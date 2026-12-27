@@ -148,6 +148,7 @@ BUNDLE_VERSIONS = {
     "fdfbf29410fea159584c5a87545c59c887efba9513e1bc834c9c7a0ee781d7e6": "20261227-bundle167-1",
     # details: "no" is neutral where the stage does not apply
     "7680fc192f00b896a5771499f0bdcc092ce34dd5ee6f0bb21936feb9bf145fcf": "20261227-idle1",
+    "85da4f63f8a1b49ffabaa0908a8219620c9cc718a60cfe180229fdd7616f02d2": "20261228-healtrial1",
 }
 
 CDN_HOSTS = (

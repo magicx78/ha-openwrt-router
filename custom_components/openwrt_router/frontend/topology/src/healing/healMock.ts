@@ -8,15 +8,16 @@ const R1 = `rtr_${'1'.repeat(32)}`;
 const R2 = `rtr_${'2'.repeat(32)}`;
 const id = (n: number) => `rem_${String(n).padStart(32, '0')}`;
 
-/** locked (as delivered), ask (first latch open), open (both), auto (switched on), manual (a repair without proof), off. */
+/** locked (as delivered), ask (first latch open), open (both), auto (switched on), trial (one router released), manual (a repair without proof), off. */
 export function mockAutomation(scenario: string, admin = true): Automation {
-  const choice: Choice = scenario === 'auto' ? 'auto' : scenario === 'locked' || scenario === 'off' || scenario === 'open' ? 'watch' : 'ask';
+  const choice: Choice = scenario === 'auto' ? 'auto' : scenario === 'locked' || scenario === 'off' || scenario === 'open' || scenario === 'trial' ? 'watch' : 'ask';
   const fault = scenario === 'locked' || scenario === 'ask';
   const base: Automation = {
     status: scenario === 'off' ? 'module_disabled' : 'on',
     generated_at: NOW,
     write_path_released: scenario !== 'locked' && scenario !== 'off',
-    auto_released: ['open', 'auto', 'manual'].includes(scenario),
+    trial: scenario === 'trial',
+    auto_released: ['open', 'trial', 'auto', 'manual'].includes(scenario),
     choice,
     counts: { routers: 2, watch: 0, ask: 0, auto: 0, [choice]: 2, faults: fault ? 1 : 0, waiting_approval: 0 },
     viewer: { admin, session: true },
@@ -26,8 +27,8 @@ export function mockAutomation(scenario: string, admin = true): Automation {
     ...base,
     limits: { min_fault_age_s: 600, per_router_24h: 1, fleet_24h: 2 },
     routers: [
-      { router_id: R1, name: 'AP Test 1', choice, effective: scenario === 'manual' ? 'watch' : choice, held: scenario === 'manual' },
-      { router_id: R2, name: 'Router Test', choice, effective: choice, held: false },
+      { router_id: R1, name: 'AP Test 1', choice, effective: scenario === 'manual' ? 'watch' : choice, held: scenario === 'manual', released: scenario !== 'locked' },
+      { router_id: R2, name: 'Router Test', choice, effective: choice, held: false, released: scenario !== 'locked' && scenario !== 'trial' },
     ],
     faults: fault ? [{ action_id: id(1), router_id: R1, name: 'AP Test 1', since: NOW - 900, outcome: 'would_repair', reasons: [] }] : [],
     repairs: scenario === 'auto' || scenario === 'manual'
@@ -53,8 +54,9 @@ export function createMockHealApi(scenario: string, admin = true): HealApi {
     load: () => Promise.resolve(data),
     choose: async (choice, _consent, routerId) => {
       await new Promise(r => setTimeout(r, 300));
-      const routers = data.routers?.map(r => (!routerId || r.router_id === routerId ? { ...r, choice, effective: choice } : r));
-      const same = routers?.every(r => r.choice === routers[0].choice);
+      const routers = data.routers?.map(r => ((!routerId || r.router_id === routerId) && r.released !== false ? { ...r, choice, effective: choice } : r));
+      const open = routers?.filter(r => r.released !== false) ?? [];
+      const same = open.every(r => r.choice === open[0].choice);
       data = { ...data, routers, choice: same ? choice : 'mixed' };
     },
     read: { overview: never, actions: never, plan: never, settings: never, action: () => Promise.resolve(detail(++polls < 2 ? 'preflight' : 'waiting_approval')) },

@@ -50,7 +50,7 @@ export const OBSERVE_TEXT =
 export const RELEASED_TITLE = 'Reparaturen nur mit ausdrücklicher Freigabe eines Administrators.';
 export const RELEASED_TEXT =
   'Self-Healing schlägt Reparaturen vor. Eine Reparatur läuft erst, wenn ein Administrator nach der Vorabprüfung ausdrücklich freigibt; '
-  + 'automatisch läuft nichts. Einen automatischen Rollback gibt es nicht.';
+  + 'ohne Rückfrage nur, was im Abschnitt „Automatik“ dafür eingeschaltet ist. Einen automatischen Rollback gibt es nicht.';
 /** Administrators with an open latch but without a login session (a long-lived token): they read, they do not change. */
 export const NO_SESSION_TEXT =
   'Ändern geht nur mit einer Anmelde-Sitzung im Browser, nicht mit einem langlebigen Zugriffstoken. Hier wird nur angezeigt.';
@@ -334,6 +334,7 @@ function parseRouter(v: unknown): RouterRow | null {
     held: bool(r.held),
     hold: parseHold(r.hold),
     open: count(r.open),
+    released: bool(r.released),
   };
 }
 

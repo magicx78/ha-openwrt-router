@@ -40,8 +40,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
   `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
   gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
-  erledigt, der Nutzer muss nichts mehr selbst prüfen. (Self-Healing-Abnahme vom 2026-12-22 (ap5))
+- [x] **Entscheidung des Nutzers über den Riegel (B3.4):** am 2026-12-27 zugestimmt, mit freier Wahl von
+  Zeitpunkt und Weg. Umgesetzt als Freigabe je Router (`HEAL_TRIAL`), zuerst nur ap5. Die Riegel für alle
+  bleiben zu.
 - [ ] **KI-Zugang, erste Aktion am echten Router:** mit Freigabe des Nutzers eine harmlose Aktion ausführen und den
   Eintrag im Audit-Log ansehen, auch die Zähler je Stunde für das Lesen. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
@@ -113,11 +114,13 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   sieben Tagen 1,0 Abbrüche je 100 Client-Stunden, die anderen Access Points am Kabel 1,5 bis 8,0. Das spricht
   für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
-- [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
-  (Self-Healing-Automatik)
-- [ ] **Beaufsichtigte Abnahme der Automatik** an einem Access Point, erst nach der Entscheidung über
-  den ersten Riegel (B3.4, unten). Danach `AUTO_HEAL_RELEASED` in einem eigenen
-  Pull-Request; vor der ersten automatischen Änderung den Nutzer fragen. (Self-Healing-Automatik)
+- [x] **Probelauf auswerten:** am 2026-12-27 gelesen, noch leer (läuft erst seit diesem Tag, keine passende
+  Störung). Er läuft auf den nicht freigegebenen Routern weiter. (Self-Healing-Automatik)
+- [ ] **Automatik an ap5 einschalten und überwachen,** nach dem OpenWrt-Update von ap5 und einer ruhigen
+  Zeit. Erfolg: eine Störung von dnsmasq, genau ein Neustart, Nachprüfung `verified_repaired_by_action`.
+  Rückweg: „Nur zuschauen“. (Self-Healing-Automatik)
+- [ ] **Danach ap2, ap3 und ap4 einzeln freigeben,** zuletzt beide Riegel in einem eigenen Pull-Request.
+  Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)
 - [ ] **Roter Hinweis bei gesperrter Vorabprüfung** im echten Tab ansehen (nur bei offenem Riegel
   sichtbar). (1.59.8 (Self-Healing Info-Vorfälle am Uplink #154))
 - [ ] **Stiller Klick auf „Freigeben und ausführen“ nachstellen.** Im Lauf vom 2026-12-07 war

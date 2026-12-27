@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Selbstheilung, überwachter Test an einzelnen Routern** ([docs/self-healing.md](docs/self-healing.md),
+  Abschnitt 19.2): Reparaturen lassen sich jetzt für einzelne Router freigeben. Für alle anderen bleibt es
+  beim Zuschauen, und das Panel zeigt, für wen die Wahl gilt. Auch ein freigegebener Router ändert
+  nichts, bis ein Administrator umstellt.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261228-healtrial1`.
+
 ## [1.67.1] - 2026-12-27
 
 ### Changed
