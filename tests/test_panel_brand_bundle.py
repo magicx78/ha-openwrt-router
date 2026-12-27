@@ -104,6 +104,8 @@ BUNDLE_VERSIONS = {
     "7989bf9cd0fbdf7ac248c194828cc547a4ec40faf00e5b9a4ed36e8a9dc82831": "20261227-guestwifi-1",
     # 1.61.0: glossary, guest Wi-Fi, internet log and weekly report together
     "62b361f52c067b254ffc650c0106b1ba2957cac31dd8809b798afbd36c5fdfed": "20261227-bundle161-1",
+    # self-healing: one choice, dry run of the automatic (docs/self-healing.md section 19)
+    "3b84cf1b663c67690b17974043ab255fee91ef13a1adc261282205e7439befe8": "20261227-heal19-1",
 }
 
 CDN_HOSTS = (

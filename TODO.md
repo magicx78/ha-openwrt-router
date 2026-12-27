@@ -173,6 +173,19 @@ Stand: 2026-12-27 · Version: v1.61.0
 - [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.
 
+### Offen aus der Self-Healing-Automatik (docs/self-healing.md, Abschnitt 19)
+
+- [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
+  simulierten Routern und im Browser geprüft, beide Riegel zu.
+- [ ] **Nach dem Update am echten Panel ansehen:** Karte „Selbstheilung“ in „Einfach“, Abschnitt
+  „Automatik“ in „Experte“, beide neuen Stufen gesperrt, alle Router auf „Nur zuschauen“.
+- [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
+- [ ] **Beaufsichtigte Abnahme der Automatik** an einem Access Point, erst nach der Entscheidung über
+  den ersten Riegel (B3.4, unten) und den Gegenproben. Danach `AUTO_HEAL_RELEASED` in einem eigenen
+  Pull-Request; vor der ersten automatischen Änderung den Nutzer fragen.
+- [ ] **Ein durchgehender Test** vom echten Router-Modell bis zum automatischen Neustart; bisher zwei
+  getrennte Aufbauten.
+
 ### Offen aus der Self-Healing-Abnahme vom 2026-12-22 (ap5)
 
 Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.

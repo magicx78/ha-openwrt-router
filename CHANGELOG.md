@@ -4,6 +4,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Selbstheilung: eine Wahl für alle, in „Einfach“ und „Experte“.** „Nur zuschauen“, „Vorher fragen“
+  oder „Sicheres automatisch reparieren“. „Einfach“ zeigt Störungen in Alltagssprache, „Experte“
+  dazu die Stufe je Router, die Grenzen und die Gründe. **Reparieren ist weiter gesperrt:** Beide
+  neuen Stufen lassen sich noch nicht wählen, an den Routern ändert sich nichts.
+- **Selbstheilung: Probelauf der Automatik.** Bei passenden Störungen hält die Integration fest, ob
+  die Automatik repariert oder gefragt hätte und warum, ohne einen Router anzusprechen. Regeln und
+  was vor einer Freigabe fehlt: `docs/self-healing.md`, Abschnitt 19.
+
 ## [1.61.0] - 2026-12-27
 
 ### Added
