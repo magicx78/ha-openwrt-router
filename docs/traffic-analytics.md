@@ -445,8 +445,8 @@ verfügbar mit dem Grund `permission_denied`. Die Grundmessung läuft weiter.
   daraus noch keine eigenen Vorfälle an.
 - Das Security Center nimmt die Traffic-Hinweise seit 1.49.1 als Eintrag in seiner Zeitleiste
   (mit `evidence_ref`) an, höchstens 20 je Stunde. Ein Hinweis wird dort nie allein ein
-  Vorfall und zählt nicht für die Vertrauensstufe eines Geräts, weil dieselbe MAC in beiden
-  Modulen verschiedene Pseudonyme hat. Die Quelle „Security Center“ zeigt „bereit“, solange
+  Vorfall. Auffällige Muster zählen als ein Indikator am Gerät, reine Mengen und neue Ziele nicht. Das
+  Gerät wird nur im Speicher zugeordnet, die Pseudonyme der Module bleiben verschieden. Die Quelle „Security Center“ zeigt „bereit“, solange
   das Security Center eingeschaltet und mit dem Kern verbunden ist, sonst den Grund.
 - Funk-Messpunkte tragen intern den Schnittstellennamen. Seit 1.49.1 ordnet WiFi RF über
   seine Leseschnittstelle jedem Radio (Router-ID + UCI-Radioname) die Stations-Messpunkte zu;

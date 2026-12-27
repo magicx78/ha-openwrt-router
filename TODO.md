@@ -817,7 +817,7 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
 - [ ] **W1** NI: öffentliche Schnittstelle für Kandidaten, damit Traffic-Auffälligkeiten
       NI-Vorfälle werden (heute nur Kern-Ereignisse).
 - [ ] **W3** Core: gemeinsames Client-Pseudonym über Module (heute ergibt dieselbe MAC in
-      Traffic und Security verschiedene `cli_…`).
+      Traffic und Security verschiedene `cli_…`; das Security Center ordnet deshalb im Speicher zu).
 - [x] **W4** Core: `traffic_analytics` und `traffic.` als Namensräume reserviert.
 - [x] **W5** Core: Quote je Modul im Audit-Ring (`AUDIT_MODULE_SHARE`).
 - [ ] **W6 (Rest)** WiFi RF: lesende API je Station für die Byte-Zähler (`AssocCounters`),
@@ -825,8 +825,8 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
       Client und die Radio-Kennung gibt es seit 1.49.1.
 - [ ] **W7** Netzwerkdiagnose: Latenz/Verlust je Router für die Korrelation.
 - [ ] **W8** `client_engine`: kabelgebundene Clients (heute nur WLAN).
-- [ ] **W2 (Rest)** Security Center: Traffic-Hinweise einem Gerät zuordnen und als
-      Vertrauensindikator zählen; braucht W3 (heute nur Zeitleisten-Eintrag, 1.49.1).
+- [x] **W2** Security Center: auffällige Traffic-Muster zählen als Indikator am Gerät; Mengen und neue
+      Ziele nicht.
 - [ ] **conntrack-Ersatzweg am Gerät prüfen** (nur lesend, mit Freigabe): wie viel rpcd von
       `/proc/net/nf_conntrack` liefert; seit 1.49.1 begrenzt, ein abgeschnittener Wert gilt
       als unbekannt. Seit 1.49.3 gilt eine Antwort ab 3496 Byte als abgeschnitten (4096 minus
@@ -875,21 +875,25 @@ Ausgeliefert. Nutzerdoku: `docs/security-center.md`.
 
 - [x] Center, Vertrauensbuch, Erkennungen (WLAN, Firewall, DNS, Konfiguration), Syslog-Weg A,
       Routen, Flotten-Sensoren, Diagnose, Panel-Tab (1.46.0).
-- [ ] **Collector (Weg B)** bauen: `log_path: collector` meldet heute „nicht verfügbar“.
-- [ ] **Quellen der Gruppe b mit ACL:** Conntrack-Maximum, nft-Zähler, `/proc/net/snmp`,
-      dnsmasq-Metriken, IPv6-Nachbarn, WLAN-Scan, `uci get firewall`; Rechte über die gestufte
-      Core-ACL anbieten (nicht in 1.46.0 gebaut).
-- [ ] **Bind-Adresse des Syslog-Empfängers einstellbar** (heute fest `0.0.0.0`, nur IPv4).
+- [x] **Eingebauter Collector:** wertet das Protokoll aus, das jeder Poll ohnehin liest, jetzt die Vorgabe
+      (`security_polllog.py`, `tests/test_security_collector.py`).
+- [ ] **Weitere Quellen mit neuen Rechten:** Conntrack-Maximum, nft-Zähler, `/proc/net/snmp`,
+      dnsmasq-Metriken, IPv6-Nachbarn. Zurückgestellt: Sie brauchen neue Leserechte auf jedem Router und
+      bringen wenig über das hinaus, was schon geprüft wird. Rechte dann über die gestufte Core-ACL.
+- [x] **Bind-Adresse des Syslog-Empfängers einstellbar** (`syslog_host`).
 - [x] **Absender mit Hostname:** Home Assistant löst den Namen auf und prüft ihn alle 10 Minuten neu.
-- [ ] **Zeitzonen-Offset des Routers lernen:** heute ist die Logzeit die Empfangszeit.
+- [x] **Zeitzonen-Offset des Routers** wird aus dem Log des Polls gelernt.
 - [x] **Router-Namen im Tab Security Center:** erledigt über den Snapshot.
-- [ ] **Markierung in der Topologie** (betroffene Router und Geräte) bauen.
-- [ ] **Logformate an echten Geräten bestätigen** (nur lesend, mit Freigabe): fw4-Logfelder,
-      dnsmasq-Abfragezeile, Kopf der logd-Remote-Zeile, dropbear-Fehlzeile; danach
-      `FORMAT_CONFIRMED` anpassen. Offen auch: Port 5514 auf HA OS, Panel im echten Home
-      Assistant als Admin und Nicht-Admin.
-- [ ] **Nicht angebundene Erkennungen** aus dem Plan: Admin-Anmeldefehler (dropbear), MAC-Spoofing-
-      und Verkehrs-Indikator, ungewöhnliche Verbindungszeiten, Rogue-AP-Indikator.
+- [x] **Markierung in der Topologie:** Schild mit Zahl an Routern und Geräten, Klick öffnet das Center.
+- [x] **Karte „Sicherheit“ in „Einfach“** mit Rat in Alltagssprache, Einschalten per Knopf.
+- [x] **Logformate bestätigt:** DNS-Abfrage, dropbear- und LuCI-Anmeldung an OpenWrt 25.12.7 in einer
+      virtuellen Maschine (2026-12-27), fw4 seit 1.46.2.
+- [ ] **Nach dem Update am echten Panel prüfen:** Karte „Sicherheit“ mit den echten Routern, als Admin und
+      Nicht-Admin. Bei Log-Weg `syslog`: erreicht UDP 5514 Home Assistant OS?
+- [x] **Weitere Erkennungen:** falsche Anmeldungen am Router, Anmeldung aus dem Internet, neue
+      Portfreigabe, fremder Sender mit eigenem WLAN-Namen, dieselbe MAC an zwei Routern, auffällige
+      Traffic-Muster je Gerät. Ungewöhnliche Verbindungszeiten bewusst nicht: Das wäre ein Protokoll,
+      wer wann zu Hause ist.
 - [x] **`fw_mgmt_access` mit Verwaltungsadressen:** zählt nur Zugriffe auf Router.
 - [ ] **Idee: DNS-Namen optional behalten.** Die Option `keep_dns_names` wurde in 1.46.0
       entfernt, weil sie nicht wirkte. Eine spätere Version könnte Abfragenamen als Beispiel an

@@ -136,8 +136,10 @@ async def async_port_openings(
         reports = await asyncio.gather(*(_read(c) for _, c in todo))
         for (entry, _), report in zip(todo, reports, strict=True):
             cache[entry.entry_id] = (time.monotonic(), time.time(), report)
-            if (center := async_get_security_center(hass)) is not None:
-                center.note_openings(entry.entry_id, report)
+        # Kept answers count too: a center switched on a moment ago learns from them.
+        if (center := async_get_security_center(hass)) is not None:
+            for entry, _ in gateways:
+                center.note_openings(entry.entry_id, cache[entry.entry_id][2])
         answers = [(entry, *cache[entry.entry_id][1:]) for entry, _ in gateways]
 
     devices = _devices(hass, _loaded(hass))

@@ -23,7 +23,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Clients nach VLAN filtern** (Ansicht „Clients“, ab zwei VLANs).
 - **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
   Assistant löst den Namen alle 10 Minuten auf.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-names1`, `_CARDS_VERSION` `20261227-cards7`.
+- **Karte „Sicherheit“ in „Einfach“:** sagt in Alltagssprache, ob etwas aufgefallen ist und was zu tun ist.
+  Einschalten geht mit einem Knopf, am Router ist nichts einzurichten. „Das ist in Ordnung“ hakt einen
+  Hinweis ab. Siehe `docs/security-center.md`.
+- **Security Center wertet das Router-Protokoll selbst aus,** ohne Syslog und ohne weiteren Router-Aufruf.
+  Das ist die neue Vorgabe; eine gespeicherte Wahl bleibt.
+- **Neue Hinweise im Security Center:** mehrmals falsches Passwort am Router, Anmeldung aus dem Internet,
+  neue Portfreigabe, unbekannter Sender mit dem eigenen WLAN-Namen (nur bei einer WLAN-Suche), dieselbe
+  Geräteadresse an zwei Routern. Es wird weiterhin nur beobachtet, nichts gesperrt.
+- **Schild in der Topologie** an Routern und Geräten mit offenen Sicherheitshinweisen.
+- **Adresse des Syslog-Empfängers einstellbar.**
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-security-1`, `_CARDS_VERSION` `20261227-cards8`.
 
 ### Changed
 

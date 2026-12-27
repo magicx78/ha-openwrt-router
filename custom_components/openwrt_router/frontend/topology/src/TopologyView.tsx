@@ -44,7 +44,7 @@ import { APClientList } from './components/APClientList';
 import { GlobalFooter } from './components/GlobalFooter';
 import { DiagnoseView } from './components/DiagnoseView';
 import { EnterpriseView } from './components/EnterpriseView';
-import { hasEnterpriseTabs } from './enterprise/registry';
+import { hasEnterpriseTabs, isEnterpriseTabAvailable, openEnterpriseTab } from './enterprise/registry';
 import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
 import type { ViewMode } from './simple/viewMode';
@@ -102,6 +102,14 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     setDiagnoseRouter(entryId ?? null);
     setActiveTab('diagnose');
   }, []);
+
+  // Security Center from a shield on a node; without the tab the shield is no button.
+  const openSecurity = isEnterpriseTabAvailable('security')
+    ? () => {
+      openEnterpriseTab({ tab: 'security', objectType: null, objectId: null, versionId: null, routerId: null });
+      setActiveTab('enterprise');
+    }
+    : undefined;
 
   // ── Edge hover tooltip ────────────────────────────────────────────────────
   const [hoveredEdge, setHoveredEdge] = useState<{ edgeId: string; x: number; y: number } | null>(null);
@@ -872,6 +880,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                       healthMode={healthMode}
                       onSelectPort={selectGatewayPort}
                       onOpenDiagnose={intel ? () => openDiagnose(data.gateway.entryId) : undefined}
+                      onOpenSecurity={openSecurity}
                       highlightedPorts={litPorts.get(data.gateway.id)}
                       onTopology={() => zoomToNode(data.gateway.id)}
                       onDragStart={startNodeDrag(data.gateway.id)}
@@ -937,6 +946,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                           healthMode={healthMode}
                           onSelectPort={selectAPPort(ap)}
                           onOpenDiagnose={intel ? () => openDiagnose(ap.entryId) : undefined}
+                          onOpenSecurity={openSecurity}
                           highlightedPorts={litPorts.get(ap.id)}
                           onTopology={() => zoomToNode(ap.id)}
                           onDragStart={startNodeDrag(ap.id)}

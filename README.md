@@ -38,7 +38,7 @@
 | 📡 **WLAN & Geräte** | Verbundene Clients und Gerätestatus im Blick, Geräte ohne Namen mit Hersteller; WLAN-Funktionen steuern. |
 | 🩺 **Netzwerkdiagnose** | Ereignisse, Vorfälle und Health-Scores helfen bei der Fehlersuche. |
 | 🗂️ **Konfiguration** | Optionale Backups, Versionsvergleich und Erkennung von Änderungen. |
-| 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise für das Netzwerk. |
+| 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise, in „Einfach“ mit Rat in Alltagssprache. |
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
@@ -98,7 +98,7 @@ Routerkonfigurationen sichern, Versionen vergleichen und Änderungen erkennen: D
 
 ### 🛡️ Security Center
 
-Das optionale Security Center sammelt und bewertet Sicherheitshinweise. Es ist standardmäßig deaktiviert und arbeitet beobachtend.
+Das optionale Security Center sagt, ob im Netzwerk etwas aufgefallen ist und was zu tun ist: falsche Anmeldungen am Router, neue Zugänge aus dem Internet, unbekannte und auffällige Geräte, WLAN-Probleme. Ein Administrator schaltet es mit einem Knopf ein, am Router ist nichts einzurichten. Es beobachtet nur und sperrt nichts.
 
 ➡️ [Zum Security Center](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/security-center.md)
 

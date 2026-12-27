@@ -37,6 +37,8 @@ BUNDLE_VERSIONS = {
     "a2536534c74256209f1e26d0fba1574fd2ebfa6c0a3aa07cb1a2f34493288389": "20261227-cards6",
     # rebuilt with the shared router names
     "809d3dff411c1b2a06ce5e3726e4d910500d7816ba431f0a9ff2a1ba7a408c6b": "20261227-cards7",
+    # rebuilt with the shield of the router card
+    "b4d57ed44f8f60ac95d54a634af385e4ed486ce1e458cd338b14fc08f20685e9": "20261227-cards8",
 }
 
 

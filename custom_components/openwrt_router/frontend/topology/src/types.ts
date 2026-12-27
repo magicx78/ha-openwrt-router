@@ -103,6 +103,7 @@ export interface Gateway {
   entryId?: string;
   /** Open root incidents by severity (warning symbol on the node, P7). */
   incidents?: IncidentCounts;
+  securityHints?: SecurityHintCounts;
   /** Traffic Analytics values; absent while the module is off. */
   traffic?: RouterTraffic;
 }
@@ -220,6 +221,7 @@ export interface AccessPoint {
   entryId?: string;
   /** Open root incidents by severity (warning symbol on the node, P7). */
   incidents?: IncidentCounts;
+  securityHints?: SecurityHintCounts;
   /** Traffic Analytics values; absent while the module is off. */
   traffic?: RouterTraffic;
   /** Traffic measured on the router-uplink ports; absent while off. */
@@ -234,7 +236,14 @@ export interface AccessPoint {
   uplinkConfirmed?: boolean;
 }
 
+/** Open Security Center hints (`attributes.security_hints`); absent = none or module off. */
+export interface SecurityHintCounts {
+  critical: number;
+  warning: number;
+}
+
 export interface Client {
+  securityHints?: SecurityHintCounts;
   id: string;
   name: string;
   hostname: string;

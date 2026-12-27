@@ -48,7 +48,7 @@ function OffState({ admin, api, onEnabled }: { admin: boolean; api: SecurityApi;
       <p>
         Das Security Center wertet Daten aus, die diese Integration überwiegend ohnehin von den Routern liest
         (WLAN-Ereignisse, Konfigurationsänderungen, Geräteliste). Daraus entstehen Hinweise, zum Beispiel auf auffällig viele
-        Anmeldefehler oder neue Geräte. Optional kann es Syslog-Zeilen der Router auswerten.
+        Anmeldefehler oder neue Geräte. Dazu liest es das Protokoll mit, das ohnehin abgefragt wird: falsche Passwörter am Router und blockierte Verbindungen.
       </p>
       <p>
         Es beobachtet nur: keine Sperren, keine Scans, keine Änderungen an den Routern. Hinweise sind Indikatoren und
@@ -62,7 +62,7 @@ function OffState({ admin, api, onEnabled }: { admin: boolean; api: SecurityApi;
             </button>
           </div>
           {action.error !== null && <ErrorBox error={action.error} />}
-          <div className="cfg-hint">Den Log-Pfad stellen Sie danach unter „Einstellungen“ ein. Standardmäßig ist alles zurückhaltend eingestellt.</div>
+          <div className="cfg-hint">Mehr ist nicht einzurichten. Feineinstellungen stehen danach unter „Einstellungen“.</div>
         </>
       ) : (
         <Notice tone="info">Nur ein Administrator kann das Security Center einschalten.</Notice>

@@ -129,6 +129,8 @@ BUNDLE_VERSIONS = {
     "938b726c52ec58f5d62beeb6e048679094026d3cec91cb53a03ae22f8119c82a": "20261227-options2",
     # router names instead of ids, readable evidence, alerts for access points, fit view
     "1ef67c73aca44ad907134fe0aab471593265f66ad6eb11ea41b36073a8592027": "20261227-names1",
+    # card "Sicherheit" in "Einfach", shield on routers and clients, built-in collector
+    "5c47a5c9ea20c0f85eca2e0d7cbf69ba3fe4226b85743ab9adf04248c9d72fec": "20261227-security-1",
 }
 
 CDN_HOSTS = (

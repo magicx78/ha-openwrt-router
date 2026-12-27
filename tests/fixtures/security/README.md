@@ -18,8 +18,8 @@ or `kernel: body`); the tests put a remote head in front.
 | `logd_remote_tcp.bin` | the same lines as a TCP stream, terminated by `\n` or NUL (`log_trailer_null`), one terminator per line, mixed | **belegt aus Upstream-Quelle**: `logread.c`, `log.init` (`-0`); not seen live |
 | `fw4_kernel.txt` | `kernel: [<sec>] reject <zone> forward: IN=<if> OUT=<if> MAC=… SRC= DST= LEN= TOS= PREC= TTL= ID= PROTO=UDP SPT= DPT= LEN=` and `kernel: [<sec>] reject <zone> in: IN=<if> OUT= MAC=… SRC= DST= LEN= … PROTO=ICMP TYPE= CODE= …` | **belegt (1.46.2)**: both line shapes seen live (verdict `reject`, chains `forward` and `in`, IPv4, UDP and ICMP). Structure only: zones, interfaces, addresses, IDs and the elided middle fields are invented or filled in kernel field order. Shown by the live lines: the `[<sec>]` uptime stamp, an empty `OUT=` in the chain `in`, the second `LEN=` of UDP, ICMP without `SPT=`/`DPT=` |
 | `fw4_kernel_unbelegt.txt` | the other fw4 shapes: verdicts `drop`/`accept`, chain `out`, TCP with flags, IPv6 | **nicht belegt, nach Upstream-Doku konstruiert** (fw4 `zone-verdict.uc`, `rule.uc`, kernel `nf_log_syslog`). They parse with the same rules; the format flag is per format, so they count as confirmed with it |
-| `dnsmasq_query.txt` | `--log-queries=extra` lines: `<id> <addr>/<port> query[A] <name> from <client>`, `… reply <name> is <answer>`, `… forwarded …`, plus one line without `extra` | switch **belegt** (`dnsmasq.init`); line form **nicht belegt, nach Upstream-Doku konstruiert** (dnsmasq `cache.c`, `log_query`) |
-| `dropbear_fail.txt` | `Bad password attempt for '<user>' from <ip>:<port>`, `Login attempt for nonexistent user from <ip>:<port>` (and the older form with the user name) | **nicht belegt, nach Upstream-Doku konstruiert** (dropbear `svr-authpasswd.c`, `svr-auth.c`). The live check of 2026-11-18 read only the last 5 dropbear lines per router; none was a failure |
+| `dnsmasq_query.txt` | `--log-queries=extra` lines: `<id> <addr>/<port> query[A] <name> from <client>`, `… reply <name> is <answer>`, `… forwarded …`, plus one line without `extra` | switch and line form **belegt am 2026-12-27** on OpenWrt 25.12.7 in a VM (see below) |
+| `dropbear_fail.txt` | `Bad password attempt for '<user>' from <ip>:<port>`, `Login attempt for nonexistent user from <ip>:<port>` (and the older form with the user name) | **belegt am 2026-12-27** on OpenWrt 25.12.7 in a VM (see below) |
 | `dropbear_ok.txt` | `Password auth succeeded for '<user>' from <ip>:<port>` / `Pubkey auth succeeded for '<user>' with <type> key SHA256:<fingerprint> from <ip>:<port>` | both lines **belegt am 2026-11-18** auf gateway (WR3000, 25.12.1), ap2 (WR3000, 25.12.1), ap5 (FRITZ!Repeater 3000, 25.12.6), ap6 (1750E, 25.12.2); facility/severity `authpriv.notice` (PRI 85). The older repo form `… with key from …` (`tests/test_net_wifi.py:254`) is **widerlegt**: the live line names key type and fingerprint |
 | `dropbear_session.txt` | `Child connection from <ip>:<port>`, auth line, `Exit (<user>) from <<ip>:<port>>: Disconnect received` | **belegt am 2026-11-18** on the same four routers; `Child connection` and `Exit` are `authpriv.info` (PRI 86). They stay unparsed (`kind` None) |
 
@@ -76,3 +76,13 @@ d.joinpath("logd_remote_tcp.bin").write_bytes(
     b"".join(l.encode() + (b"\n" if i % 2 == 0 else b"\x00") for i, l in enumerate(lines)))
 EOF
 ```
+
+### OpenWrt in a VM, 2026-12-27
+
+An untouched OpenWrt 25.12.7 (x86_64) in QEMU with invented addresses, no real
+router. Seen in `ubus log read` and as remote syslog lines: failed and
+successful dropbear logins, failed and successful LuCI logins
+(`luci: failed|accepted login on /<path> for <user> from <ip>`), dnsmasq
+query and reply lines with `logqueries`, and the head of the logd remote line.
+A wrong password sent to `session login` over ubus writes **no** line. These
+results supersede the "nicht belegt" notes of the earlier checks above.
