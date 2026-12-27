@@ -119,12 +119,15 @@ async def test_new_device(tmp_path: Path) -> None:
             EVENT_NEW_DEVICE,
             _device(hostname=None, ip_address=None, ssid=None, random_mac=False),
         )
+        hass.bus.async_fire(EVENT_NEW_DEVICE, _device(hostname=None, vendor="Sonos"))
         await hass.async_block_till_done()
     assert [m["message"] for m in sent] == [
         "tablet-test ist zum ersten Mal verbunden: WLAN Test-WLAN an AP Flur, "
         f"IP 192.0.2.9, MAC {MAC} (privat).",
         "Gerät ohne Namen ist zum ersten Mal verbunden: WLAN unbekannt an AP Flur, "
         f"IP unbekannt, MAC {MAC}.",
+        "Gerät von Sonos ist zum ersten Mal verbunden: WLAN Test-WLAN an AP Flur, "
+        f"IP 192.0.2.9, MAC {MAC} (privat).",
     ]
 
 

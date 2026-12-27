@@ -7,6 +7,7 @@
 import React, { useMemo, useState } from 'react';
 import type { Client, TopologyData } from '../types';
 import { useProblems } from '../useAlerts';
+import { manufacturerText } from '../utils/clientName';
 import { countLabel, valueOrDash } from '../utils/format';
 import {
   IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone,
@@ -24,6 +25,10 @@ import type { ViewMode } from './viewMode';
 import { TermLabel, TermList } from '../glossary/Glossary';
 import { WeeklyCard } from '../weekly/WeeklyCard';
 import type { WeeklyApi } from '../weekly/weeklyApi';
+import { UsageCard } from '../usage/UsageCard';
+import type { UsageApi } from '../usage/usageApi';
+import { HealCard } from '../healing/HealCard';
+import type { HealApi } from '../healing/healApi';
 
 interface Props {
   data: TopologyData;
@@ -31,6 +36,9 @@ interface Props {
   internetLog?: LoadInternetLog;
   /** Weekly report; absent in the standalone dev mode. */
   weekly?: WeeklyApi;
+  /** Internet usage; absent in tests and without a backend. */
+  usage?: UsageApi;
+  heal?: HealApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -86,7 +94,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
     ['Verbunden mit', routerName],
     ['Verbindung', CONNECTION_LABEL[connectionOf(client)]],
     ...(reception ? [['Empfang', reception] as [string, string]] : []),
-    ['Hersteller', valueOrDash(client.manufacturer)],
+    ['Hersteller', manufacturerText(client)],
     ['IP-Adresse', valueOrDash(client.ip)],
     ['MAC-Adresse', valueOrDash(client.mac)],
   ];
@@ -114,12 +122,12 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
 
 const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Das Internet geht nicht', 'Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.'],
-  ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel.'],
+  ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
-  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
+  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, usage, heal, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -177,6 +185,8 @@ export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onO
           </section>
         )}
 
+        {usage && !data.noRouters && <UsageCard api={usage} />}
+
         {guest && <GuestWifiCard api={guest} />}
 
         <section className="simple-card">
@@ -230,6 +240,8 @@ export function SimpleView({ data, guest, internetLog, weekly, onViewChange, onO
         )}
 
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
+
+        {heal && !data.noRouters && <HealCard api={heal} />}
 
         {weekly && <WeeklyCard api={weekly} />}
 

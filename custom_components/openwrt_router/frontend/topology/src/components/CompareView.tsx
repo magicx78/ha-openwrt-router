@@ -42,7 +42,10 @@ export function CompareView({ data }: Props) {
   if (snapshots.length === 0) {
     return (
       <div className="compare-view compare-view--empty">
-        <div className="compare-view__empty-icon">📷</div>
+        <svg className="compare-view__empty-icon" viewBox="0 0 24 24" width="40" height="40" fill="none"
+          stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M8 3H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h3M16 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3M12 2v20" />
+        </svg>
         <div className="compare-view__empty-title">Noch keine Snapshots vorhanden</div>
         <div className="compare-view__empty-hint">
           Snapshots werden automatisch alle 10 Abfragen gespeichert (bei der üblichen 60-Sekunden-Abfrage etwa alle 10 Minuten).<br />
