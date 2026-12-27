@@ -1,6 +1,7 @@
-/** configForm.ts — the visual editor of both cards (Home Assistant's own form, no YAML needed). */
+/** configForm.ts — the visual editor of the cards (Home Assistant's own form, no YAML needed). */
 
 import { DEFAULT_MINI_ITEMS, DEFAULT_SECTIONS, MINI_ITEMS, SECTIONS } from './cardModel';
+import { GLOW } from './mapModel';
 
 interface Field { name: string; selector: Record<string, unknown>; default?: unknown }
 
@@ -19,12 +20,15 @@ const ROUTERS: Field = { name: 'routers', selector: { device: { multiple: true, 
 const LABELS: Record<string, string> = {
   title: 'Überschrift', view: 'Ansicht', design: 'Aussehen', routers: 'Nur diese Router zeigen',
   sections: 'Was soll die Karte zeigen?', items: 'Was soll die Karte zeigen?',
+  show_animations: 'Bewegte Linien', show_stats: 'Zahlen unter der Karte', compact: 'Kleine Kästen',
+  glow_intensity: 'Leuchten',
   rows: 'Einträge je Liste', navigation_path: 'Beim Antippen öffnen',
 };
 const HELP: Record<string, string> = {
   view: '„Einfach“ nutzt Alltagswörter. „Experte“ zeigt auch dBm, CPU, Anschlüsse und WAN-IP.',
   sections: 'Entfernen mit ✕, hinzufügen über das Feld, Reihenfolge durch Ziehen.',
   items: 'Entfernen mit ✕, hinzufügen über das Feld, Reihenfolge durch Ziehen.',
+  glow_intensity: 'Wirkt nur im Aussehen „Neon“.',
   routers: 'Leer = alle Router. Die Suche findet immer Geräte im ganzen Netzwerk.',
 };
 const form = (schema: Field[]) => ({
@@ -43,6 +47,12 @@ export const dashboardForm = () => form([
  */
 export const stub = (schema: Field[]): Record<string, unknown> =>
   Object.fromEntries(schema.filter(f => f.default !== undefined).map(f => [f.name, f.default]));
+const toggle = (name: string, on: boolean): Field => ({ name, default: on, selector: { boolean: {} } });
+export const mapForm = () => form([
+  VIEW, { ...DESIGN, default: 'owl' }, TITLE, ROUTERS,
+  toggle('show_stats', true), toggle('compact', false), toggle('show_animations', true),
+  { ...choice('glow_intensity', GLOW), default: 'normal' },
+]);
 export const miniForm = () => form([
   VIEW, ordered('items', MINI_ITEMS, DEFAULT_MINI_ITEMS), TITLE, DESIGN, ROUTERS,
   { name: 'navigation_path', default: '/openwrt-topology', selector: { navigation: {} } },

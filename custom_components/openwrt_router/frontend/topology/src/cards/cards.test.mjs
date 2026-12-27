@@ -1,4 +1,4 @@
-// The two dashboard cards: configuration, search, the shared problem count, the store.
+// The dashboard cards: configuration, search, the shared problem count, the store.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -21,7 +21,8 @@ before(async () => {
         "export { MOCK_DATA } from '../mockData';",
         "export { internetInfo } from '../simple/simpleModel';",
         "export { collectProblems } from '../useAlerts';",
-        "export { dashboardForm, miniForm } from './configForm';",
+        "export { dashboardForm, mapForm, miniForm } from './configForm';",
+        "export * from './mapModel';",
       ].join('\n'),
       resolveDir: here, loader: 'ts',
     },
@@ -54,7 +55,7 @@ test('config: the tap target stays inside Home Assistant', () => {
 });
 
 test('editor: every option of the form is a real option with a label', () => {
-  for (const [form, parse] of [[M.dashboardForm(), M.parseDashboardConfig], [M.miniForm(), M.parseMiniConfig]]) {
+  for (const [form, parse] of [[M.dashboardForm(), M.parseDashboardConfig], [M.miniForm(), M.parseMiniConfig], [M.mapForm(), M.parseMapConfig]]) {
     const parsed = parse({});
     for (const field of form.schema) {
       assert.ok(field.name in parsed, field.name);
@@ -197,4 +198,102 @@ test('store: one request for several cards, old data kept on a failure, dropped 
   await store.refresh();
   assert.equal(calls, 3);
   off.forEach(f => f());
+});
+
+// ── Map card ─────────────────────────────────────────────────────────────
+
+const ap = (id, uplinkTo, over = {}) => ({
+  id, name: id, model: '', ip: '', uplinkType: 'wired', uplinkTo, clientCount: 0, backhaulSignal: -60, status: 'online',
+  entryId: `e-${id}`, gatewayPort: 'lan1', ...over,
+});
+const net = (accessPoints, over = {}) => ({
+  timestamp: '', clients: [], switchNodes: [], accessPoints,
+  gateway: { id: 'gw', name: 'Haupt', model: '', ip: '', wanIp: '', uptime: '', status: 'online', wanConnected: true, pingMs: 9, entryId: 'e-gw' },
+  ...over,
+});
+const shape = n => (n.children.length ? { [n.id]: n.children.map(shape) } : n.id);
+const all = n => [n, ...n.children.flatMap(all)];
+const SWITCH = { id: 'sw', label: 'Switch', apCount: 1, managed: true, reachable: true, uplink: { gatewayPort: 'lan2', switchPort: 1, provenance: 'observed', conflict: null } };
+
+test('map config: the options of the older hand-installed card stay valid', () => {
+  const c = M.parseMapConfig({
+    type: 'custom:openwrt-topology-card', gateway_entity: 'sensor.heim_network_topology', title: 'Netz',
+    nodes: [{ id: 'heim_flur', label: 'Flur oben', connection_type: 'Kabel' }, { id: 'ohne_namen' }, null],
+    show_animations: false, show_stats: false, compact: true, glow_intensity: 'high',
+  });
+  assert.deepEqual(c.labels, [['heim_flur', 'Flur oben']]);
+  assert.deepEqual([c.title, c.design, c.show_animations, c.show_stats, c.compact, c.glow_intensity], ['Netz', 'owl', false, false, true, 'high']);
+  assert.equal(M.parseMapConfig({ glow_intensity: 'toString' }).glow_intensity, 'normal');
+  assert.throws(() => M.parseMapConfig({ nodes: 'flur' }), /nodes/);
+});
+
+test('map labels: found over the entity of the router, else over its name; the rest keeps its name', () => {
+  const hass = {
+    entities: {
+      'sensor.heim_flur_uptime': { platform: 'openwrt_router', device_id: 'd1' },
+      'sensor.fremd_uptime': { platform: 'other', device_id: 'd2' },
+    },
+    devices: { d1: { config_entries: ['e-a'] }, d2: { config_entries: ['e-c'] } },
+  };
+  const data = net([ap('a', 'gw'), ap('b', 'gw', { name: 'AP-Büro 2' }), ap('c', 'gw')]);
+  const out = M.withLabels(data, [['heim_flur', 'Flur oben'], ['ap_b_ro_2', 'Büro'], ['fremd', 'falsch'], ['weg', 'nie']], hass);
+  assert.deepEqual(out.accessPoints.map(r => r.name), ['Flur oben', 'Büro', 'c']);
+  assert.equal(data.accessPoints[0].name, 'a'); // the shared snapshot is untouched
+  assert.equal(M.withLabels(data, [], hass), data);
+});
+
+test('map tree: every router and switch of the snapshot appears once, under its real uplink', () => {
+  const data = net([ap('far', 'near', { uplinkType: 'repeater', backhaulSignal: -80, backhaulSignalKnown: true }), ap('near', 'gw'), ap('desk', 'sw')], { switchNodes: [SWITCH] });
+  const tree = M.buildTree(data, null, false);
+  assert.deepEqual(shape(tree), { internet: [{ gw: [{ sw: ['desk'] }, { near: ['far'] }] }] });
+  assert.deepEqual(M.pathTo(tree, 'far'), ['far', 'near', 'gw', 'internet']);
+  const mock = all(M.buildTree(M.MOCK_DATA, null, true)).map(n => n.id);
+  assert.equal(new Set(mock).size, mock.length);
+  assert.equal(mock.length, 2 + M.MOCK_DATA.accessPoints.length + M.MOCK_DATA.switchNodes.length);
+});
+
+test('map tree: a loop, an unknown parent and a filter lose no router', () => {
+  const ids = (data, shown = null) => all(M.buildTree(data, shown, false)).map(n => n.id).sort();
+  assert.deepEqual(ids(net([ap('a', 'b'), ap('b', 'a'), ap('c', 'c'), ap('d', 'gone')])), ['a', 'b', 'c', 'd', 'gw', 'internet']);
+  const data = net([ap('far', 'near'), ap('near', 'gw'), ap('desk', 'sw')], { switchNodes: [SWITCH] });
+  assert.deepEqual(shape(M.buildTree(data, new Set(['e-far']), false)), { internet: [{ gw: ['far'] }] });
+  assert.deepEqual(shape(M.buildTree(data, new Set(['e-desk']), false)), { internet: [{ gw: [{ sw: ['desk'] }] }] });
+});
+
+test('map lines: only what was measured is stated', () => {
+  const link = (over, extra = {}, expert = false) => {
+    const { kind, sure, level, text } = M.buildTree(net([ap('a', 'gw', over)], extra), null, expert).children[0].children[0].link;
+    return [kind, sure, level, text];
+  };
+  assert.deepEqual(link({ gatewayPortSpeed: 2500 }), ['kabel', true, 'ok', 'Kabel · 2,5 Gbit/s']);
+  assert.deepEqual(link({ gatewayPortSpeed: 1000 }, {}, true), ['kabel', true, 'ok', 'Kabel · LAN1 · 1 Gbit/s']);
+  assert.deepEqual(link({ uplinkProvenance: 'inferred' }), ['kabel', false, 'ok', 'Kabel (vermutet)']);
+  assert.deepEqual(link({ uplinkType: 'mesh' }), ['wlan', false, 'ok', 'WLAN (vermutet)']); // -60 is only a placeholder
+  const repeater = { uplinkType: 'repeater', backhaulSignal: -80, backhaulSignalKnown: true };
+  assert.deepEqual(link(repeater), ['wlan', true, 'warn', 'WLAN · Empfang schwach']);
+  assert.deepEqual(link(repeater, {}, true), ['wlan', true, 'warn', 'WLAN · -80 dBm']);
+  assert.deepEqual(link({ ...repeater, status: 'offline' }), ['wlan', true, 'bad', 'WLAN · alte Daten']);
+  const vague = { unknownDirectionLinks: [{ id: 'x', a: 'a', b: 'z' }] };
+  assert.deepEqual(link({ gatewayPort: undefined }, vague), ['unknown', false, 'unknown', 'Verbindungsweg unbekannt']);
+  assert.deepEqual(link({}, vague), ['kabel', true, 'ok', 'Kabel']);
+});
+
+test('map layout: boxes stay inside the card and never overlap, wide or narrow', () => {
+  const tree = M.buildTree(M.MOCK_DATA, null, true);
+  const chain = M.buildTree(net(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i, l) => ap(id, i ? l[i - 1] : 'gw'))), null, false);
+  const modes = new Set();
+  for (const [root, width] of [[tree, 280], [tree, 466], [tree, 1100], [tree, 2400], [chain, 150], [chain, 280], [chain, 900]]) {
+    const l = M.layoutMap(root, width, n => (n.kind === 'internet' ? 54 : 72));
+    modes.add(l.mode);
+    assert.equal(l.boxes.length, all(root).length);
+    assert.equal(l.lines.length, l.boxes.length - 1);
+    for (const line of l.lines) assert.doesNotMatch(line.d, /NaN|undefined/);
+    l.boxes.forEach((a, i) => {
+      assert.ok(a.x >= -0.01 && a.x + a.w <= width + 0.01 && a.w > 60 && a.y + a.h <= l.height, `${a.node.id} at ${width}`);
+      for (const b of l.boxes.slice(i + 1)) {
+        assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${a.node.id}/${b.node.id} at ${width}`);
+      }
+    });
+  }
+  assert.deepEqual([...modes].sort(), ['list', 'tree']);
 });
