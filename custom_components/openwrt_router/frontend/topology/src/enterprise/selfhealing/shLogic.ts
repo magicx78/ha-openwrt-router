@@ -943,6 +943,14 @@ export function manualCount(ov: Overview | null | undefined): number | null {
 }
 
 /** What an approved action does on the router, in words (for the approval dialog). */
+export const STATIC_DNS_TEXT =
+  'Kein Gerät hat seine Adresse von diesem Router. Ein Gerät, in dem er von Hand als DNS-Server eingetragen ist, sieht Home Assistant nicht; es wäre während des Neustarts kurz ohne Namensauflösung.';
+
+/** "0 clients use the service" is counted from DHCP leases: a hand-made DNS entry stays unseen. */
+export function staticDnsHint(a: Pick<RecordDetail, 'actionType' | 'params' | 'expectedImpact'>): boolean {
+  return a.actionType === 'service.restart' && a.params.service === 'dnsmasq' && a.expectedImpact?.clients_on_component === 0;
+}
+
 export function whatHappensText(actionType: string | null | undefined, params: Readonly<Record<string, string>>): string {
   switch (actionType) {
     case 'service.restart':

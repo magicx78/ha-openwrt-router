@@ -297,6 +297,9 @@ OPTION_AWAY_DELAY = "away_delay"
 DEFAULT_AWAY_DELAY_S = 120
 AWAY_DELAY_MIN_S = 120
 AWAY_DELAY_MAX_S = 3600
+# Lets a Wi-Fi switch turn off a link the router itself may hang on (option)
+OPTION_ALLOW_LINK_OFF = "allow_link_off"
+DEFAULT_ALLOW_LINK_OFF = False
 
 # Fired on outage start/end, payload see fleet.FleetOutageTracker
 EVENT_OUTAGE = f"{DOMAIN}_outage_event"
@@ -470,6 +473,9 @@ NON_AP_RADIO_MODES = frozenset(
         "monitor",
     }
 )
+
+# The modes above that carry a link between routers (monitor only listens).
+LINK_RADIO_MODES = NON_AP_RADIO_MODES - {"monitor"}
 
 # Client data keys
 CLIENT_KEY_MAC = "mac"

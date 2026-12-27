@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { routerName, setRouterNames } from './routerNames.ts';
+import { routerIdOfEntry, routerName, setRouterNames } from './routerNames.ts';
 import { routerLabel } from '../enterprise/wifi/wifiLogic.ts';
 import { shortId } from '../enterprise/security/securityLogic.ts';
 
@@ -24,4 +24,12 @@ test('an answer without names keeps the known ones (older backend)', () => {
   assert.equal(routerName(RID), 'Flur');
   setRouterNames({});
   assert.equal(routerName(RID), null);
+});
+
+test('a router of the topology is found by its entry id', () => {
+  setRouterNames({ [RID]: 'Flur' }, { entry1: RID, bad: 5 });
+  assert.equal(routerIdOfEntry('entry1'), RID);
+  for (const x of ['bad', 'toString', '', null, undefined]) assert.equal(routerIdOfEntry(x), null);
+  setRouterNames({ [RID]: 'Flur' });
+  assert.equal(routerIdOfEntry('entry1'), RID, 'an answer without the map keeps the known one');
 });

@@ -64,6 +64,8 @@ export interface CpuHistoryPoint {
   cpu: number;  // 0-100 percent
   mem?: number; // 0-100 percent
   load5?: number; // 5-min load, same unit as cpu (absent before 1.55)
+  down?: number; // Internet download, bit/s (gateway only, absent without a measurement)
+  up?: number;   // Internet upload, bit/s
 }
 
 export interface DdnsService {

@@ -4,12 +4,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Schutz für Mesh und Uplink:** WLAN-Schalter, die Router miteinander verbinden, lassen sich nicht mehr aus
+  Versehen ausschalten. **Wichtig für Automationen:** Schaltet eine Automation so ein Netz aus, bricht sie jetzt
+  mit einem Fehler ab, und unter „Reparaturen“ steht ein Hinweis mit einem Knopf zum Erlauben. Dasselbe erlaubt
+  die Router-Option „Mesh und Uplink dürfen ausgeschaltet werden“. Einschalten geht immer.
+- **Zeitreise aus der Topologie öffnen:** Rechtsklick auf einen Router → „Zeitreise“, schon auf ihn gefiltert.
+- **Dashboard-Karte:** Download und Upload mit Verlauf und Höchstwert der letzten Stunde.
+- **Selbstheilung:** Der Freigabe-Dialog sagt, wenn Geräte mit fest eingetragenem DNS-Server nicht zu sehen sind.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-tmlink2`, `_CARDS_VERSION` `20261227-cards-rate2`.
+
 ### Fixed
 
 - **Panel am Handy, Ansicht „Experte“:** In der Client-Liste stand vom Namen nur der Anfang („Goo…“), und die
   IP-Adresse lag unter der Signalanzeige. Name, Adresse und Signal haben jetzt eigene Zeilen. Die Verkabelung
   zeigt Quelle, Ziel, Ports und VLANs untereinander statt in einer Tabelle zum seitlichen Schieben.
 - **Diagnose:** „0 kritisch“ ist nicht mehr rot hinterlegt.
+- **Selbstheilung:** Eine Störung verschwindet nach einer abgelehnten Vorabprüfung nicht mehr für bis zu fünf
+  Minuten, und der Grund der Ablehnung bleibt auch bei gefilterter Liste sichtbar.
 
 ## [1.64.0] - 2026-12-27
 

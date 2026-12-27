@@ -1,7 +1,7 @@
 """Repairs issues raised by the OpenWrt Router integration.
 
 Thin wrapper around HA's issue registry so every issue of this integration is
-created the same way: not fixable (except ``ssh_fallback``, see repairs.py),
+created the same way: not fixable (except ``ssh_fallback`` and ``link_off_blocked``, see repairs.py),
 not persisted across restarts (the state is
 re-derived from live polling after a restart) and translated via the
 ``issues`` section of strings.json.
@@ -21,6 +21,7 @@ ISSUE_CHANNEL_PLAN_CONFLICT = "channel_plan_conflict"
 # Translation key of the same issue when a band has no proven minimum (1.59.13).
 ISSUE_CHANNEL_PLAN_UNPROVEN = "channel_plan_conflict_unproven"
 ISSUE_LAN_UNREACHABLE = "lan_unreachable"
+ISSUE_LINK_OFF_BLOCKED = "link_off_blocked"
 ISSUE_RAM_HIGH = "ram_high"
 ISSUE_ROUTER_UNREACHABLE = "router_unreachable"
 ISSUE_SSH_FALLBACK = "ssh_fallback"
@@ -66,6 +67,33 @@ def async_sync_ssh_fallback_issue(
         severity=ir.IssueSeverity.WARNING,
         translation_key=ISSUE_SSH_FALLBACK,
         translation_placeholders={"router": title, "minutes": str(minutes)},
+    )
+
+
+def link_off_blocked_issue_id(entry_id: str) -> str:
+    """Return the issue id of the per-router "link switch kept on" issue."""
+    return f"{ISSUE_LINK_OFF_BLOCKED}_{entry_id}"
+
+
+@callback
+def async_raise_link_off_blocked(
+    hass: HomeAssistant, entry_id: str, title: str, network: str
+) -> None:
+    """Tell the owner that an automation could not switch a link off."""
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        link_off_blocked_issue_id(entry_id),
+        data={
+            "entry_id": entry_id,
+            "kind": ISSUE_LINK_OFF_BLOCKED,
+            "network": network,
+        },
+        is_fixable=True,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_LINK_OFF_BLOCKED,
+        translation_placeholders={"router": title, "network": network},
     )
 
 

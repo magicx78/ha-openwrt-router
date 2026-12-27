@@ -30,6 +30,21 @@ HA_OPENWRT_TEST_PY=3.14 scripts/test.sh
 "$(HA_OPENWRT_TEST_PY=3.14 scripts/test-env.sh python)" scripts/check_ha_api.py
 ```
 
+## Direkt vor dem Neustart: läuft ein Druck?
+
+Ein Update startet Home Assistant neu. Hängt an derselben Maschine ein 3D-Drucker, darf dann kein Druck laufen.
+
+| Zustand des Druckers | Bedeutung | Neustart |
+|---|---|---|
+| bereit, fertig, abgebrochen | kein Druck | ja |
+| druckt, pausiert, heizt | Druck läuft | nein, warten |
+| „nicht verfügbar“ oder „unbekannt“, auch wenn die Entität fehlt | **nicht bekannt**, nicht „kein Druck“ | nein |
+
+Im dritten Fall kann ein Druck laufen, während nur die Verbindung zum Drucker fehlt. Dann nachsehen: am
+Drucker selbst, auf seiner Webseite oder über die Kamera. Erst wenn ein Mensch bestätigt hat, dass nichts
+druckt, geht es weiter, und diese Bestätigung gilt nur für diesen einen Neustart. Die Integration prüft den
+Drucker nicht selbst; die Regel gilt für jeden, der ein Update einspielt, auch für einen KI-Assistenten.
+
 ## Grenzen
 
 - Die Tests arbeiten mit nachgebauten Routern und weitgehend mit einem nachgebauten Home Assistant.

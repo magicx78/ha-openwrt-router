@@ -215,6 +215,13 @@ const shape = n => (n.children.length ? { [n.id]: n.children.map(shape) } : n.id
 const all = n => [n, ...n.children.flatMap(all)];
 const SWITCH = { id: 'sw', label: 'Switch', apCount: 1, managed: true, reachable: true, uplink: { gatewayPort: 'lan2', switchPort: 1, provenance: 'observed', conflict: null } };
 
+test('internet: the rates of the last hour, without a false 0 for a gap', () => {
+  const data = points => ({ ...M.MOCK_DATA, gateway: { ...M.MOCK_DATA.gateway, cpuHistoryBackend: points } });
+  assert.deepEqual(M.rateHistory(data([{ ts: 1, cpu: 1 }, { ts: 2, cpu: 1, down: 5, up: 0 }, { ts: 3, cpu: 1, down: null }]), 'down'), [5]);
+  assert.deepEqual(M.rateHistory(data([{ ts: 2, cpu: 1, down: 5, up: 0 }]), 'up'), [0]);
+  assert.deepEqual(M.rateHistory(data(undefined), 'down'), []);
+});
+
 test('map config: the options of the older hand-installed card stay valid', () => {
   const c = M.parseMapConfig({
     type: 'custom:openwrt-topology-card', gateway_entity: 'sensor.heim_network_topology', title: 'Netz',

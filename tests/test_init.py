@@ -626,6 +626,7 @@ class TestOutageTrackerWiring:
             c.args for c in mock_ir.async_delete_issue.call_args_list
         ) == [
             (hass, "openwrt_router", "acl_base_rights_missing_test_entry_id"),
+            (hass, "openwrt_router", "link_off_blocked_test_entry_id"),
             (hass, "openwrt_router", "ram_high_test_entry_id"),
             (hass, "openwrt_router", "ssh_fallback_test_entry_id"),
         ]

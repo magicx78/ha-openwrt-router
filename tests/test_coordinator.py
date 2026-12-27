@@ -779,6 +779,10 @@ class TestNativeWanTraffic:
         assert d2.wan_traffic["downstream_bps"] == pytest.approx(800, rel=0.01)
         assert d2.wan_traffic["upstream_bps"] == pytest.approx(160, rel=0.01)
         assert d2.wan_traffic["interval_s"] == 60
+        # the history of the last hour carries the same rate, never a false 0
+        assert "down" not in d2.cpu_history[0]
+        assert d2.cpu_history[-1]["down"] == d2.wan_traffic["downstream_bps"]
+        assert d2.cpu_history[-1]["up"] == d2.wan_traffic["upstream_bps"]
         assert d2.wan_traffic["sampled_at"]
 
 

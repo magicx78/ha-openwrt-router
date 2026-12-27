@@ -276,6 +276,7 @@ Ab Home Assistant **2026.11** ist HACS als **Marketplace** fest eingebaut; älte
 3. Starte Home Assistant neu (ab 2026.11 nur, wenn es dazu auffordert).
 4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung.
 5. Alle Schalter des Routers erklärt [Router-Optionen](docs/router-options.md) (**Konfigurieren** beim Router).
+6. **Mesh und Uplink** (die Funkverbindung zwischen Routern) lassen sich erst ausschalten, wenn du es beim Router erlaubst („Mesh und Uplink dürfen ausgeschaltet werden“). So sperrt sich kein Router aus Versehen aus.
 
 Eine manuelle Installation ist ebenfalls möglich. Routervorbereitung, Berechtigungen und weitere Details findest du in der [Installationsanleitung](https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md).
 

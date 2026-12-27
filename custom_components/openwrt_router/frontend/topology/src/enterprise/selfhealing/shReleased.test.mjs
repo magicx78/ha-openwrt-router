@@ -102,9 +102,9 @@ function controls(flow = {}) {
   };
 }
 
-function screen(s, { isAdmin = true, ctl = controls().c, selected = null } = {}) {
+function screen(s, { isAdmin = true, ctl = controls().c, selected = null, filters = M.DEFAULT_LIST_FILTERS } = {}) {
   return renderToStaticMarkup(h(M.SelfHealingScreen, {
-    state: s, isAdmin, controls: ctl, filters: M.DEFAULT_LIST_FILTERS, selected, onRefresh: noop, onFilters: noop, onSelect: noop,
+    state: s, isAdmin, controls: ctl, filters, selected, onRefresh: noop, onFilters: noop, onSelect: noop,
   }));
 }
 
@@ -524,12 +524,12 @@ test('neighbours: an empty list adds no box; an unreadable list blocks the appro
 const PROPOSED_ID = R.detail_proposed.body.action.action_id;
 const REFUSED = { ok: false, text: 'Abgelehnt: Es liegt noch keine aktuelle Messung der Netzwerkdiagnose vor.', reason: 'netdiag_not_measured', step: 'preflight', actionId: PROPOSED_ID };
 
-function proposedScreen(flow, lang) {
+function proposedScreen(flow, lang, filters) {
   const s = state({ detail: 'detail_proposed', selected: PROPOSED_ID, mutate: CLEAR });
   const ctl = controls(flow).c;
   if (lang) ctl.lang = lang;
   ctl.onDismiss = noop;
-  return screen(s, { selected: PROPOSED_ID, ctl });
+  return screen(s, { selected: PROPOSED_ID, ctl, filters });
 }
 
 test('run 5: a refused preflight shows a notice next to its button, German and English; the button stays usable', () => {
@@ -553,6 +553,20 @@ test('a refused step of a record not shown gets its notice at the top', () => {
   const html = body(screen(state(), { ctl: controls({ result: { ...REFUSED, step: 'approve', reason: 'guard_refused' } }).c }));
   assert.deepEqual([...html.matchAll(/data-refusal-place="(\w+)"/g)].map(m => m[1]), ['top']);
   assert.ok(text(html).includes('Freigabe abgelehnt'));
+});
+
+test('a filter that hides the refused record moves its notice to the top', () => {
+  const hidden = body(proposedScreen({ result: REFUSED }, undefined, { ...M.DEFAULT_LIST_FILTERS, routerId: `rtr_${'f'.repeat(32)}` }));
+  assert.deepEqual([...hidden.matchAll(/data-refusal-place="(\w+)"/g)].map(m => m[1]), ['top']);
+});
+
+test('no client by lease: the approval says that a hand-made DNS entry stays unseen', () => {
+  const a = { actionType: 'service.restart', params: { service: 'dnsmasq' }, expectedImpact: { clients_on_component: 0 } };
+  assert.equal(M.staticDnsHint(a), true);
+  assert.equal(M.staticDnsHint({ ...a, expectedImpact: { clients_on_component: 3 } }), false);
+  assert.equal(M.staticDnsHint({ ...a, expectedImpact: { clients_on_component: null } }), false);
+  assert.equal(M.staticDnsHint({ ...a, expectedImpact: null }), false);
+  assert.equal(M.staticDnsHint({ ...a, params: { service: 'uhttpd' } }), false);
 });
 
 test('a success shows no refusal notice', () => {

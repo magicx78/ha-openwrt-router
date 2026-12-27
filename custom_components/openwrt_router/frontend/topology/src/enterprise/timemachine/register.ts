@@ -18,7 +18,7 @@
  */
 
 import React from 'react';
-import { isEnterpriseTabAvailable, openEnterpriseTab, registerEnterpriseTab } from '../registry';
+import { clearEnterpriseEntry, isEnterpriseTabAvailable, openEnterpriseTab, peekEnterpriseEntry, registerEnterpriseTab } from '../registry';
 import { createTmApi } from './tmApi.ts';
 import { TAB_ID, TAB_ORDER, TAB_TITLE } from './tmLogic.ts';
 import type { JumpTarget, TmApi, TmHass } from './tmTypes';
@@ -43,8 +43,11 @@ export const REGISTRY_JUMP: JumpApi = {
 };
 
 function TimeMachineTab() {
+  // the topology opens this tab with a router (context menu "Zeitreise")
+  const [router] = React.useState(() => peekEnterpriseEntry(TAB_ID)?.routerId ?? null);
+  React.useEffect(() => clearEnterpriseEntry(TAB_ID), []);
   if (!client) client = createTmApi(getHass);
-  return React.createElement(TimeMachineView, { api: client, isAdmin: getHass()?.user?.is_admin === true, jump: REGISTRY_JUMP });
+  return React.createElement(TimeMachineView, { api: client, isAdmin: getHass()?.user?.is_admin === true, jump: REGISTRY_JUMP, router });
 }
 
 registerEnterpriseTab({

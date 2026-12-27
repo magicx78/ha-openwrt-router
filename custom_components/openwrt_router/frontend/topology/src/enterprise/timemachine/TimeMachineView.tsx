@@ -58,6 +58,7 @@ import {
   Chip, ClientFilterContext, ClientLabel, ErrorBox, Frame, JumpContext, MarkRow, OffBox, RouterSelect, Spinner,
   pageVisible, saveBlob, type JumpApi,
 } from './tmUi';
+import { routerName } from '../../utils/routerNames.ts';
 import { CompareContainer, StateContainer } from './TimeMachineState';
 
 export { Frame, MarkRow };
@@ -605,12 +606,14 @@ export interface WindowRequest {
  * Never while its window is a custom one (a fixed window of the past). A
  * client filter is only ever sent by administrators.
  */
-export function TimelineContainer({ api, active, viewSwitch, isAdmin = false, request = null }: {
+export function TimelineContainer({ api, active, viewSwitch, isAdmin = false, request = null, router = null }: {
   api: TmApi; active: boolean; viewSwitch?: React.ReactNode; isAdmin?: boolean; request?: WindowRequest | null;
+  /** Router chosen on the topology (null: all, as always). */
+  router?: string | null;
 }) {
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<Filters>(() => ({ ...DEFAULT_FILTERS, routerId: router }));
   const [hidden, setHidden] = useState<string[]>([]);
-  const [routers, setRouters] = useState<RouterNames>({});
+  const [routers, setRouters] = useState<RouterNames>(() => (router ? { [router]: routerName(router) } : {}));
   const [clients, setClients] = useState<ClientNames>({});
   const [exp, setExp] = useState<ExportState>(EXPORT_INIT);
   const expRef = useRef(exp);
@@ -849,7 +852,9 @@ export function SessionsContainer({ api, active, viewSwitch }: { api: TmApi; act
  * its view is chosen and keeps its state when another one is shown. `jump`
  * opens another Enterprise tab (register.ts binds it to the registry).
  */
-export function TimeMachineView({ api, isAdmin = false, jump = null }: { api: TmApi; isAdmin?: boolean; jump?: JumpApi | null }) {
+export function TimeMachineView({ api, isAdmin = false, jump = null, router = null }: {
+  api: TmApi; isAdmin?: boolean; jump?: JumpApi | null; router?: string | null;
+}) {
   const [view, setView] = useState<TmView>('timeline');
   const [opened, setOpened] = useState<Record<TmView, boolean>>({ timeline: true, state: false, compare: false, sessions: false });
   const [request, setRequest] = useState<WindowRequest | null>(null);
@@ -865,7 +870,7 @@ export function TimeMachineView({ api, isAdmin = false, jump = null }: { api: Tm
   const viewSwitch = <ViewSwitch view={shown} onView={choose} isAdmin={isAdmin} />;
   return (
     <JumpContext.Provider value={jump}>
-      <TimelineContainer api={api} active={shown === 'timeline'} viewSwitch={viewSwitch} isAdmin={isAdmin} request={request} />
+      <TimelineContainer api={api} active={shown === 'timeline'} viewSwitch={viewSwitch} isAdmin={isAdmin} request={request} router={router} />
       {opened.state && <StateContainer api={api} active={shown === 'state'} viewSwitch={viewSwitch} isAdmin={isAdmin} onShowWindow={showWindow} />}
       {opened.compare && <CompareContainer api={api} active={shown === 'compare'} viewSwitch={viewSwitch} isAdmin={isAdmin} onShowWindow={showWindow} />}
       {isAdmin && opened.sessions && <SessionsContainer api={api} active={shown === 'sessions'} viewSwitch={viewSwitch} />}

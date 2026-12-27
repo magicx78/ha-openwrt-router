@@ -5,7 +5,7 @@ import { countLabel, formatBitRate, formatBytes, num } from '../utils/format';
 import { BaseCard, levelIcon, navigate, percent } from './baseCard';
 import {
   ago, deviceRows, internetState, isWeak, managedSwitches, parseDashboardConfig, problemRows,
-  recentDevices, SECTIONS, topDevices, weakDevices, wifiRows,
+  rateHistory, recentDevices, SECTIONS, topDevices, weakDevices, wifiRows,
   type DashboardConfig, type DeviceRow, type RouterRow, type SectionKey,
 } from './cardModel';
 import { dashboardForm, stub } from './configForm';
@@ -100,14 +100,22 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
       h('p', { class: 'state' }, levelIcon(net.level), h('b', null, net.label)),
       h('p', { class: 'note' }, net.detail),
       h('div', { class: 'rates' },
-        h('div', null, h('small', null, 'Download'), h('b', null, `↓ ${formatBitRate(gw.wanTraffic?.downstream_bps)}`)),
-        h('div', null, h('small', null, 'Upload'), h('b', null, `↑ ${formatBitRate(gw.wanTraffic?.upstream_bps)}`))),
+        this.rate(data, 'down', 'Download', `↓ ${formatBitRate(gw.wanTraffic?.downstream_bps)}`),
+        this.rate(data, 'up', 'Upload', `↑ ${formatBitRate(gw.wanTraffic?.upstream_bps)}`)),
       this.expert && this.facts('internet', [
         ['Antwortzeit', gw.pingMs != null && `${num(gw.pingMs, 1)} ms`],
         ['WAN-IP', gw.wanIp && h('span', { class: 'mono' }, gw.wanIp)],
         ['DynDNS', (gw.ddnsServices ?? []).filter(d => d.enabled).map(d => `${d.domain}${d.status === 'error' ? ' (Fehler)' : ''}`).join(', ')],
       ]),
     ];
+  }
+
+  /** The rate now, its line of the last hour and the highest value in it. */
+  private rate(data: TopologyData, key: 'down' | 'up', name: string, now: string): Child {
+    const history = rateHistory(data, key);
+    const line = sparkline(history, `${name} der letzten Stunde, höchstens ${formatBitRate(Math.max(0, ...history))}`);
+    return h('div', null, h('small', null, name), h('b', null, now), line,
+      line && h('small', null, `letzte Stunde bis ${formatBitRate(Math.max(...history))}`));
   }
 
   private router(r: RouterRow): Child {

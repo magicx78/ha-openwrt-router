@@ -96,6 +96,7 @@ export const MOCK_DATA: TopologyData = {
       cpu: Math.round(18 + 9 * Math.sin(i / 3) + (i % 5)),
       mem: 38 + (i % 7) / 2,
       load5: Math.round(16 + 5 * Math.sin(i / 5)),
+      ...(i > 0 ? { down: Math.round(24e6 + 18e6 * Math.sin(i / 4)), up: 700_000 + (i % 6) * 90_000 } : {}),
     })),
     ssids: [
       { ssid: 'secure-IoT', band: '2.4 GHz', channel: 1 },

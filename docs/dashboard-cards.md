@@ -63,6 +63,12 @@ darunter fügt einen hinzu, Ziehen ändert die Reihenfolge.
   Den alten Eintrag unter Einstellungen → Dashboards → Ressourcen (`…/openwrt-topology-card.js`) entfernen,
   sonst meldet das Browser-Protokoll „already been used“. Das stört nicht.
 
+## Internet-Verlauf
+
+Unter „Internet“ stehen Download und Upload mit einer Linie der letzten Stunde und dem höchsten Wert darin. Die
+Werte sind Mittelwerte zwischen zwei Abfragen (meist 60 s), kurze Spitzen fehlen also. Nach einem Neustart von
+Home Assistant beginnt die Linie neu.
+
 ## Suche
 
 Findet Geräte und Router nach Name, MAC-Adresse, IP-Adresse, Hersteller oder Router. Ein Teil genügt. Die

@@ -66,6 +66,7 @@ from .issues import (
     acl_base_rights_issue_id,
     async_clear_issue,
     async_sync_acl_base_rights_issue,
+    link_off_blocked_issue_id,
     ram_high_issue_id,
     ssh_fallback_issue_id,
 )
@@ -579,6 +580,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     )
     entry.async_on_unload(
         partial(async_clear_issue, hass, ssh_fallback_issue_id(entry.entry_id))
+    )
+    entry.async_on_unload(
+        partial(async_clear_issue, hass, link_off_blocked_issue_id(entry.entry_id))
     )
 
     # Internet log: when the internet was gone, from the test every poll does
