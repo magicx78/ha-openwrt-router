@@ -138,7 +138,7 @@ BUNDLE_VERSIONS = {
     # long rows of a cable tooltip wrap
     "b0e9eaa7e7a2921a748b061ec13be8512180406b649a0f42ce1d5c2c33459b25": "20261227-names1",
     # switch order unknown, added gateway port
-    "1971da09e56c2d1b4c47f22de5cd226f0297e3a39c9d6fc4c0a80d3d5e2687ac": "20261227-switch2",
+    "10de8b1b82cbd3cc6018f0ca5d4039c2b20817a7ab9e8520e842e340fbacb453": "20261227-traffic1",
 }
 
 CDN_HOSTS = (

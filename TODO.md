@@ -211,15 +211,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (5)
+### Machbar ohne echte Hardware (4)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Mock und echtes Datenformat abgleichen:** Der Mock hatte nur wan/lan1–3 (keine WLAN-,
-  Tunnel- und Conduit-Einträge) und Ports nicht im Backend-Format `port_stats`, der Adapter
-  verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
-  umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
-  prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
 - [ ] **Passphrase in einem Schritt ändern** (heute: ausschalten, neu einrichten, alte Archive
       umwandeln). (Configuration Manager)
 - [ ] **Klartext-Reste außerhalb der Versionen:** Archive in `removed/` und `orphaned/` werden nicht
@@ -695,6 +690,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] **An der echten Instanz geprüft (2026-12-27):** Statusleiste, Seitenleiste, Fußzeile und Tab
   „Alarme“ zeigen dieselbe Zahl.
+- [x] **Mock und echtes Datenformat abgeglichen:** Switch und Self-Healing nutzen schon Beispiele aus echten Antworten.
+  Neu: ein Gateway-Beispiel aus echter Abfrage (`tests/test_panel_gateway_fixture.py`), gegen das Panel und Mock geprüft
+  werden. Keine Abweichung gefunden.
 
 ### Offen aus früheren Arbeitssitzungen (übernommen 2026-12-27)
 
