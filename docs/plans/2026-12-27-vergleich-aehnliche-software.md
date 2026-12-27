@@ -12,7 +12,7 @@ stehen in [TODO.md](../../TODO.md), Abschnitt „Ideen aus dem Vergleich mit äh
 | Funktion | Hier | [UniFi][u] | [FRITZ!Box Tools][f] | [Omada][o] | [MikroTik][m] | Weitere |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Internet je Gerät sperren | fehlt | ja | ja | nicht genannt | nicht genannt | [Fing][fi], auch mit Zeitplan |
-| Hinweis auf neue Firmware | fehlt (nur Pakete, per Knopf) | ja | ja | ja | ja | [ha-openwrt][h] |
+| Hinweis auf neue Firmware | gebaut nach dem Vergleich ([Beschreibung](../openwrt-release-check.md)) | ja | ja | ja | ja | [ha-openwrt][h] |
 | Firmware installieren | fehlt | ja | nicht genannt | nicht genannt | ja | [ha-openwrt][h], [OpenWISP][w] (viele auf einmal) |
 | Geschwindigkeitstest, Bericht zum Anbieter | fehlt | nicht genannt | nicht genannt | nicht genannt | nicht genannt | [Fing][fi] |
 | Gerät aufwecken | fehlt | nicht genannt | Knöpfe genannt | nicht genannt | nicht genannt | [ha-openwrt][h], [HA selbst][wol] |
