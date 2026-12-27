@@ -385,7 +385,7 @@ const OUI_TABLE: Record<string, string> = {
 };
 
 /** Look up manufacturer from MAC address OUI (first 3 octets). */
-function lookupManufacturer(mac: string): string | undefined {
+export function lookupManufacturer(mac: string): string | undefined {
   if (!mac) return undefined;
   // Normalize: strip separators, lowercase, take first 6 chars
   const oui = mac.toLowerCase().replace(/[:\-\.]/g, '').slice(0, 6);

@@ -40,7 +40,7 @@
 | 🗂️ **Konfiguration** | Optionale Backups, Versionsvergleich und Erkennung von Änderungen. |
 | 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise für das Netzwerk. |
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
-| 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients (nur als Pseudonym), Verlauf und Auffälligkeiten. |
+| 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). |
@@ -111,7 +111,7 @@ Zeigt den Verkehr über WAN, Ports, Schnittstellen, VLANs und WLAN-Clients, mit 
 - **Sensoren**: WAN-Download, WAN-Upload, WAN-Verkehr gesamt und Spitze (24 h) am Gateway, Uplink-Auslastung und -Fehler je Router, zwei Flottensensoren, optional bis zu 20 Client-Sensoren „WLAN-Verkehr am AP“.
 - **Verlauf**: Profil `compact` (Standard) oder `standard`, beide mit stündlichen Werten für 14 Tage. Gemessen: zusammen ca. 1,7 MB (`compact`) bzw. 3,3 MB (`standard`) auf der Platte für eine Testflotte mit 6 Routern.
 - **Externer Collector** (optional): schickt Flows über HTTPS mit einem eigenen Benutzer ohne Admin-Rechte und langlebigem Token. Home Assistant ruft keinen Collector auf. Zusammengefasste Collector-Werte werden in dieser Version abgelehnt.
-- **Datenschutz**: Clients, Router und Benutzer erscheinen nur als Pseudonym, auch für Administratoren. Keine MAC, kein Hostname und keine IP in Entitäten, Log oder Diagnose.
+- **Datenschutz**: Clients, Router und Benutzer erscheinen nur als Pseudonym, auch für Administratoren. Ausnahme ist die [Internet-Nutzung](docs/internet-usage.md#datenschutz) oben im Tab: Sie nennt WLAN-Geräte mit Namen. Keine MAC, kein Hostname und keine IP in Entitäten, Log oder Diagnose.
 - **Zusammenspiel** (ab 1.49.1): Engpass-Befunde nennen je Funk-Radio Airtime und Wiederholungen aus WiFi RF; das Security Center trägt Traffic-Hinweise in seine Zeitleiste ein (nie allein ein Vorfall).
 - **Grenzen**: Client-Zähler am AP sind kein Internetverbrauch. Noch nicht an echten Routern und nicht im Browser geprüft.
 
@@ -135,6 +135,17 @@ Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zei
 - **Grenzen**: nicht rückwirkend; solange die Time Machine aus ist, wird nichts gekürzt; Konfigurationsänderungen nur als Anzahl. kein WAN-Zustand zum Zeitpunkt; der Export enthält keine Client-Verläufe. Noch nicht an echten Routern und nicht in einer echten Instanz geprüft; die Ansichten bis 1.51.0 wurden headless in Firefox angesehen, Zustand und Vergleich noch nicht.
 
 ➡️ [Zur Time Machine](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/time-machine.md)
+
+### 📶 Internet-Nutzung
+
+Sagt in einem Satz, ob heute mehr als sonst geladen oder gesendet wurde, wer das wahrscheinlich ist und ob etwas zu tun ist. Läuft von selbst.
+
+- **Einfach:** Karte mit Rat, den letzten sieben Tagen und den Geräten mit dem größten Verbrauch.
+- **Experte:** oben im Tab „Traffic Analytics“, mit Vergleichswerten, 14 Tagen und allen WLAN-Geräten.
+- **Verbrauch je Gerät** schaltet ein Administrator mit einem Knopf im Panel ein. Am Router wird nichts geändert.
+- **Grenze:** Geräte am Kabel lassen sich nicht einzeln messen; WLAN-Werte enthalten auch Daten im eigenen Netz.
+
+Einzelheiten: [docs/internet-usage.md](docs/internet-usage.md).
 
 ### 🗓️ Wochenbericht
 

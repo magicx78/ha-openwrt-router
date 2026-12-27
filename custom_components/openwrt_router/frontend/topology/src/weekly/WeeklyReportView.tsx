@@ -11,7 +11,7 @@ import {
 
 const SEVERITY = { critical: 'Kritisch', warning: 'Warnung', info: 'Hinweis' } as const;
 
-function Table({ title, head, rows, empty }: {
+export function Table({ title, head, rows, empty }: {
   title: string; head: string[]; rows: Array<{ key: string; cells: React.ReactNode[] }>; empty: string;
 }) {
   return (
@@ -31,7 +31,7 @@ function Table({ title, head, rows, empty }: {
   );
 }
 
-function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return <div className="weekly-fact"><dt>{label}</dt><dd>{value}{sub && <small>{sub}</small>}</dd></div>;
 }
 

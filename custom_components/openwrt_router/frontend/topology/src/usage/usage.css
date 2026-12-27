@@ -1,0 +1,35 @@
+/* Internet usage: card in "Einfach" (.usage) and top of the Traffic Analytics tab (.usage--expert). */
+
+.usage-h3 { margin-top: 14px; font-size: 16px; font-weight: 600; color: var(--text-strong); }
+.usage-text { margin-top: 4px; font-size: 15px; line-height: 1.45; color: var(--text-primary); overflow-wrap: anywhere; }
+.usage-legend { margin-top: 6px; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.usage-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* One series: past days muted, today in the accent. Values are written above the bars. */
+.usage-chart { margin: 18px 0 0; max-width: 560px; }
+.usage-chart figcaption { font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+.usage-bars { display: flex; list-style: none; margin: 10px 0 0; padding: 0; }
+.usage-bar { position: relative; flex: 1 1 0; min-width: 0; text-align: center; }
+.usage-bar__value { display: block; font-size: 13px; color: var(--text-primary); }
+.usage-bar__plot { position: relative; display: block; height: 84px; margin-top: 4px; border-bottom: 1px solid var(--border-strong); }
+.usage-bar__fill {
+  position: absolute; bottom: 0; left: 50%; width: 58%; max-width: 24px; min-height: 0; transform: translateX(-50%);
+  border-radius: 4px 4px 0 0; background: rgba(var(--rgb-ink), 0.42);
+}
+.usage-bar--today .usage-bar__fill { background: var(--acid); }
+.usage-bar--part .usage-bar__fill { background: rgba(var(--rgb-ink), 0.2); }
+.usage-bar__usual { position: absolute; left: 0; right: 0; z-index: 1; border-top: 1px dashed var(--text-secondary); }
+.usage-bar__label { display: block; margin-top: 4px; font-size: 13px; color: var(--text-secondary); }
+.usage-bar--today .usage-bar__label { color: var(--text-strong); font-weight: 600; }
+
+.usage-device { padding: 10px 0; }
+.usage-device__line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.usage-device__amount { flex-shrink: 0; font-size: 15px; font-weight: 600; color: var(--text-strong); }
+.usage-track { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: rgba(var(--rgb-ink), 0.1); }
+.usage-track > span { display: block; height: 100%; border-radius: 3px; background: rgba(var(--rgb-ink), 0.55); }
+.usage-device__more { display: block; margin-top: 6px; font-size: 14px; color: var(--warn); }
+.usage-enable .simple-link { margin-top: 10px; }
+.simple-link:disabled, .weekly-button:disabled { opacity: 0.6; cursor: default; }
+
+.usage--expert { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; min-width: 0; }
+.usage--expert .usage-chart { margin-top: 0; }

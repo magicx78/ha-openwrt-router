@@ -60,6 +60,7 @@ ha-openwrt-router/
 │   ├── net_*.py                # Network Intelligence (net_engine, net_rules, net_query)
 │   ├── tm_*.py                 # Network Time Machine: Phase A (tm_sources, tm_query, tm_views), eigener Verlauf B/C (tm_marks, tm_store, tm_engine, tm_clients); Tab „Zeitreise“ in frontend/…/enterprise/timemachine
 │   ├── heal_*.py               # Self-Healing (Phase 7, docs/self-healing.md): Modell + Speicher (heal_model, heal_store; ab 1.59.0 Minor 3), Engine nur Observe + lesende Routen (heal_engine mit MemoryFactsProvider, heal_views; Schalter self_healing_enabled); ab 1.59.2 heal_executor (einziger Aufrufer von restart_service_typed), Nachprüfung und schreibende Admin-Routen, gesperrt durch heal_engine.WRITE_PATH_RELEASED = False; ab 1.59.3 Tab mit Bedienung (nur bei offenem Riegel), Admin-Schritte, blocked_by, Gesamtüberblick docs/self-healing.md Abschnitt 18; Schreibweg-Plan docs/plans/2026-12-06-self-healing-c2-schreibweg.md
+│   ├── usage_*.py             # Internet-Nutzung (docs/internet-usage.md): Logik „üblich oder mehr als sonst“ (usage_model), Routen + Einschalten aller Router (usage_views); liest nur Speicher, einzige Stelle, die Traffic-Pseudonyme Namen zuordnet (nur in der Antwort)
 │   ├── weekly_*.py            # Wochenbericht (docs/weekly-report.md): Logik (weekly_model), Aufzeichnung aus dem Speicher ohne Router-Aufruf (weekly_engine, eine Instanz je HA), Routen (weekly_views)
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout); Option discovery_suggest
@@ -75,8 +76,8 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der zwei Dashboard-Karten (ohne React), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, weekly/ = Wochenbericht)
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, weekly/ = Wochenbericht)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, weekly/ = Wochenbericht, usage/ = Internet-Nutzung)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, weekly/ = Wochenbericht, usage/ = Internet-Nutzung)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback

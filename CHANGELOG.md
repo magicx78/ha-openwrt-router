@@ -4,8 +4,27 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Internet-Nutzung verständlich** ([docs/internet-usage.md](docs/internet-usage.md)): In „Einfach“ sagt
+  eine Karte, ob heute mehr als sonst geladen oder gesendet wurde, wer das wahrscheinlich ist und ob
+  etwas zu tun ist. In „Experte“ steht dieselbe Einschätzung oben in „Traffic Analytics“, mit
+  Vergleichswerten, 14 Tagen und allen WLAN-Geräten. Die Einschätzung läuft von selbst, auch ohne
+  Traffic Analytics. Keine zusätzliche Router-Abfrage.
+- **„Verbrauch je Gerät messen“:** Administratoren schalten Traffic Analytics im Panel an allen Routern
+  auf einmal ein. An den Routern wird nichts geändert.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-usage-2`, `_CARDS_VERSION` `20261227-cards3`.
+
+### Changed
+
+- **Verbrauch je Gerät mit Namen:** Die neue Einschätzung zeigt WLAN-Geräte mit Namen, für alle, die das
+  Panel sehen dürfen. Die übrigen Abschnitte von Traffic Analytics bleiben bei Pseudonymen, gespeichert
+  wird die Zuordnung nicht.
+
 ### Fixed
 
+- **Traffic Analytics: Mengen je Client** für 1 h, 24 h, 7 Tage und 30 Tage standen immer auf „nicht
+  verfügbar“, obwohl der Verlauf sie enthielt.
 - **Wochenbericht: falsche Begründung für fehlende Tage.** Tage vor dem Beginn der Aufzeichnung standen
   als „Home Assistant lief da nicht“ im Bericht, auch direkt nach dem Update auf 1.61.0. Genannt werden
   jetzt nur noch Lücken, die der Beginn der Aufzeichnung nicht erklärt.

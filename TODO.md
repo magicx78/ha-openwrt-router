@@ -51,6 +51,18 @@ Stand: 2026-12-27 · Version: v1.61.0
   kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 
+### Internet-Nutzung (2026-12-27, docs/internet-usage.md)
+
+- [x] **Einschätzung „üblich oder mehr als sonst“** mit Rat und Geräten, in „Einfach“ und „Experte“. Mit
+  Tests und Beispieldaten im Browser geprüft, auch bei 360 px Breite.
+- [x] **Mengen je Client** in Traffic Analytics kommen jetzt aus dem Verlauf (vorher immer „nicht
+  verfügbar“).
+- [ ] **Nach dem Update am echten Panel prüfen:** Tagesmenge und Rate plausibel, nach dem Einschalten
+  erscheinen Geräte mit richtigen Namen, nach fünf ganzen Tagen steht dort „üblich“ statt „wird gelernt“.
+- [ ] **Schwellen nach einigen Wochen prüfen** (1,5-fach, 5 GB / 2 GB) und bei Fehlalarmen anpassen.
+- [ ] **Idee: Benachrichtigung oder Ereignis** bei „mehr als sonst“, ab Werk aus.
+- [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy.
+
 ### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
 
 - [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
