@@ -114,6 +114,7 @@ from .const import (
     UBUS_IWINFO_ASSOCLIST,
     UBUS_IWINFO_INFO,
     UBUS_IWINFO_OBJECT,
+    UBUS_IWINFO_SCAN,
     UBUS_LOG_OBJECT,
     UBUS_LOG_READ,
     UBUS_NETWORK_DUMP,
@@ -9608,6 +9609,33 @@ async def async_rf_txpowerlist(api: OpenWrtAPI, device: str) -> dict[str, Any]:
 async def async_rf_survey(api: OpenWrtAPI, device: str) -> dict[str, Any]:
     """``iwinfo survey`` of one radio (later stage, capability gated)."""
     return await async_rf_read(api, RF_KIND_SURVEY, device)
+
+
+async def async_rf_scan(api: OpenWrtAPI, device: str) -> list[Any]:
+    """``iwinfo scan`` of one AP interface: the networks it hears (1.62.0).
+
+    Not a plain read: the radio may leave its channel for a moment. Only
+    :mod:`wifi_scan` calls this, on an administrator's request, never for a
+    radio that carries an uplink and never from the poll (it is not one of
+    :data:`RF_KINDS`). Exactly one ubus call; the list is cut to
+    :data:`RF_MAX_LIST_ENTRIES`. Raises :class:`RfReadError`.
+    """
+    if not isinstance(device, str) or not _RF_DEVICE_RE.match(device):
+        raise RfReadError(RF_REASON_INVALID_DEVICE, unsupported=True)
+    try:
+        result = await api._call(
+            UBUS_IWINFO_OBJECT, UBUS_IWINFO_SCAN, {"device": device}
+        )
+    except (
+        OpenWrtMethodNotFoundError,
+        OpenWrtAuthError,
+        OpenWrtTimeoutError,
+        OpenWrtConnectionError,
+        OpenWrtResponseError,
+    ) as err:
+        raise rf_read_error(err) from None
+    entries = _rf_bounded(result).get("results")
+    return entries if isinstance(entries, list) else []
 
 
 # --- end WiFi RF Intelligence

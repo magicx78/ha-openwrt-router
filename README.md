@@ -42,6 +42,7 @@
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
+| 🎚️ **WLAN-Abstimmung** | Alle Router als ein WLAN: sichere Reihenfolge von Kanalwechseln, Nachbar-WLANs je Kanal, gemessene Überschneidungen, Hinweise zu Kanalbreite, Sendeleistung und Roaming. Nur Anzeige; die automatische Kanalwahl ist gebaut, aber gesperrt ([docs/wifi-tuning.md](docs/wifi-tuning.md)). |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router, Reparieren noch gesperrt. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
@@ -75,11 +76,14 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 ### 🧩 Dashboard-Karten
 
-Zwei Karten für dein eigenes Dashboard: eine kleine („Läuft alles?“) und eine große, die eine ganze
-Seite füllt, mit Gerätesuche nach Name oder MAC-Adresse. Was sie zeigen, stellst du im Karten-Editor
+Drei Karten für dein eigenes Dashboard: eine kleine („Läuft alles?“), eine große, die eine ganze
+Seite füllt, und die Netzwerk-Topologie als Zeichnung (wer hängt an wem?). Die beiden letzten haben
+eine Gerätesuche nach Name oder MAC-Adresse. Was sie zeigen, stellst du im Karten-Editor
 ein, in der Ansicht „Einfach“ oder „Experte“. Anleitung: [docs/dashboard-cards.md](docs/dashboard-cards.md)
 
 ![Kleine Dashboard-Karte](docs/images/dashboard-cards/klein.jpg)
+
+![Netzwerk-Topologie als Dashboard-Karte](docs/images/dashboard-cards/topologie.jpg)
 
 ### 🩺 Network Intelligence & Client-Stabilität
 
