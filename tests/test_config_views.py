@@ -215,6 +215,7 @@ def sample_path(
         approval_id=approval_id,
         drift_id=drift_id,
         op=op,
+        step="lock",
     )
 
 
@@ -356,9 +357,9 @@ def test_route_list_is_complete_and_unique():
         and obj not in (cv._ConfigView, cv._GetView, cv._PostView)
     }
     assert module_views == set(cv.CONFIG_VIEWS)
-    assert len(cv.CONFIG_VIEWS) == 20
-    assert len({v.name for v in cv.CONFIG_VIEWS}) == 20
-    assert len({(v.url, method_of(v)) for v in cv.CONFIG_VIEWS}) == 20
+    assert len(cv.CONFIG_VIEWS) == 25
+    assert len({v.name for v in cv.CONFIG_VIEWS}) == 25
+    assert len({(v.url, method_of(v)) for v in cv.CONFIG_VIEWS}) == 25
     for view in cv.CONFIG_VIEWS:
         assert view.requires_auth is True
         assert view.url.startswith(cv.BASE_URL + "/")
@@ -367,15 +368,18 @@ def test_route_list_is_complete_and_unique():
         assert hasattr(view, "get") != hasattr(view, "post")
 
 
-def test_no_route_deletes_or_executes_a_restore():
+def test_deleting_needs_an_approval_and_no_route_executes_a_restore():
     for view in cv.CONFIG_VIEWS:
-        assert "delete" not in view.url and not hasattr(view, "delete")
+        assert not hasattr(view, "delete")  # no HTTP DELETE anywhere
+        assert "delete" not in view.url or view is cv.DeleteView
         assert "restore" not in view.url or view.url.endswith("/restore-check")
     source = inspect.getsource(cv)
     assert "async_execute_restore" not in source
-    assert "async_delete_backups" not in source
     assert "async_request_restore" not in source
-    assert "async_request_deletion" not in source
+    # The delete route only asks; the approved request is executed by R20.
+    assert "async_delete_backups" not in inspect.getsource(cv.DeleteView)
+    assert source.count("async_delete_backups(") == 1
+    assert "async_delete_backups(aid" in inspect.getsource(cv.ExecuteView)
 
 
 @pytest.mark.parametrize("view", ALL)
@@ -474,9 +478,9 @@ def test_views_are_bound_once():
     hass = SimpleNamespace(data={}, http=SimpleNamespace(register_view=None))
     registered: list[Any] = []
     hass.http.register_view = registered.append
-    assert cv.async_register_config_views(hass) == 20
+    assert cv.async_register_config_views(hass) == 25
     assert cv.async_register_config_views(hass) == 0
-    assert len(registered) == 20
+    assert len(registered) == 25
     # a retry after a partial failure binds only what is missing
     hass.data[cv.DATA_CONFIG_VIEWS_BOUND].discard(cv.OverviewView.name)
     assert cv.async_register_config_views(hass) == 1
@@ -488,7 +492,7 @@ async def test_setup_registers_the_views(disks, tmp_path):
     env = await cm_env(disks, tmp_path, routers=2)
     bound = env.hass.data[cv.DATA_CONFIG_VIEWS_BOUND]
     assert bound == {v.name for v in cv.CONFIG_VIEWS}
-    assert env.hass.http.register_view.call_count == 20  # not per entry
+    assert env.hass.http.register_view.call_count == 25  # not per entry
     await stop(env)
 
 
@@ -1155,6 +1159,11 @@ READABLE_WHEN_DISABLED = {
     "diff": "two stored versions (store only); a live diff is refused inside",
     "drift": "the last drift result from runtime memory",
     "approvals": "open requests stay visible, so they can be rejected",
+    "note": "changes the index entry only (no router)",
+    "delete": "only opens a request about stored files; the approval follows",
+    "compare": "two stored versions; the core refuses a disabled router",
+    "encryption": "fleet-wide state from memory",
+    "encryption_step": "fleet-wide; opening archives must always be possible",
     "reject": "rejecting only takes a right away (cleanup after switching off)",
 }
 # Lookups the central check needs to find the router of a version or an
@@ -1182,9 +1191,10 @@ async def test_every_route_answers_disabled_when_the_option_is_off(
 ):
     """L4: one central check; read-only exceptions are listed with a reason."""
     no_min_gap(monkeypatch)
-    env = await cm_env(disks, tmp_path, options=ON)
+    env = await cm_env(disks, tmp_path, options=ON, routers=2)
     rid = env.rid
     async with http(env.hass) as h:
+        await backup(h, env.rids[1])
         bid = (await backup(h, rid))["backup_id"]
         bid2 = (await backup(h, rid))["backup_id"]
         exports = []
@@ -1227,6 +1237,11 @@ async def test_every_route_answers_disabled_when_the_option_is_off(
             "acl_offer": ("post", f"/routers/{rid}/acl-offer", None),
             "ssh_pin": ("post", f"/routers/{rid}/ssh-pin/confirm", None),
             "execute": ("post", f"/approvals/{approved}/execute", None),
+            "note": ("post", f"/versions/{bid}/note", {"note": "kept"}),
+            "delete": ("post", f"/versions/{bid2}/delete", None),
+            "compare": ("get", f"/compare?left={rid}&right={env.rids[1]}", None),
+            "encryption": ("get", "/encryption", None),
+            "encryption_step": ("post", "/encryption/lock", None),
         }
         assert set(routes) == {route_id(v) for v in cv.CONFIG_VIEWS}
         assert set(READABLE_WHEN_DISABLED) < set(routes)
@@ -2016,6 +2031,17 @@ FRONTEND_KEYS: dict[str, set[str]] = {
         "size_bytes",
         "sha256",
     },
+    "compare": {"left", "right", "usual", "notable", "truncated", "changes"},
+    "encryption": {
+        "active",
+        "damaged",
+        "unlocked",
+        "unlocked_until",
+        "archives_encrypted",
+        "archives_plain",
+        "archives_locked",
+        "to_convert",
+    },
     "diff": {"from", "to", "complete", "truncated", "changes"},
     "drift": {"state", "report", "acks"},
     "restore": {
@@ -2074,7 +2100,7 @@ async def test_every_route_succeeds_with_readable_frontend_fields(
     disks, tmp_path, monkeypatch
 ):
     no_min_gap(monkeypatch)  # every route is called back to back
-    """Real core, every route R1-R20 reaches 200 (contract changes #100-#114).
+    """Real core, every route R1-R25 reaches 200 (contract changes #100-#114).
 
     Every JSON answer carries the fields the panel reads, none of them is
     masked (only the old/new value of a secret diff change is), and no
@@ -2233,6 +2259,21 @@ async def test_every_route_succeeds_with_readable_frontend_fields(
             )
             has("execute", done)
         assert env.api.ssh_pin_status(pin_rid)["state"] == "none"
+        noted = await call(
+            "note", "post", f"/versions/{bid}/note", body={"note": "before the move"}
+        )
+        has("version", noted)
+        assert noted["note"] == "before the move"
+        await call("backup", "post", f"/routers/{pin_rid}/backup")
+        compared = await call("compare", "get", f"/compare?left={rid}&right={pin_rid}")
+        has("compare", compared)
+        assert [c["usual"] for c in compared["changes"]] == [False, True]
+        assert (compared["usual"], compared["notable"]) == (1, 1)
+        has("encryption", await call("encryption", "get", "/encryption"))
+        has("encryption", await call("encryption_step", "post", "/encryption/lock"))
+        spare = await call("backup", "post", f"/routers/{pin_rid}/backup")
+        req = await call("delete", "post", f"/versions/{spare['backup_id']}/delete")
+        has("approval", req)
         h.assert_no_secret(
             ADMIN_ID, OTHER_ADMIN_ID, acl_router._password, pin_router._password
         )

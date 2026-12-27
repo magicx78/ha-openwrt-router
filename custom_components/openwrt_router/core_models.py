@@ -132,6 +132,8 @@ AUDIT_STORE_KEY: Final = f"{DOMAIN}.audit"
 # Created ONLY on the very first initialisation (no versions, no acks, no key
 # store); never regenerated silently (see installation_key_state).
 INSTALLATION_KEY_STORE_KEY: Final = f"{DOMAIN}.installation_key"
+# Wrapped keys of the encrypted archives (config_vault), never the passphrase.
+CONFIG_ENCRYPTION_STORE_KEY: Final = f"{DOMAIN}.config_encryption"
 INSTALLATION_KEY_BYTES: Final = 32
 INSTALLATION_KEY_ID_LENGTH: Final = 16
 # Repair issue id raised when the key is lost (issue registry, later step).
@@ -167,7 +169,11 @@ ORPHAN_SWEEP_MIN_AGE: Final = timedelta(hours=1)
 DEFAULT_ROUTER_STORAGE_LIMIT_BYTES: Final = 50 * 1024 * 1024
 DEFAULT_TOTAL_STORAGE_LIMIT_BYTES: Final = 250 * 1024 * 1024
 STORAGE_FORMAT_PLAIN_V1: Final = "plain-v1"
-SUPPORTED_STORAGE_FORMATS: Final = frozenset({STORAGE_FORMAT_PLAIN_V1})
+# Encrypted archive (config_crypto): needs an unlocked vault to be read.
+STORAGE_FORMAT_SEALED_V1: Final = "sealed-v1"
+SUPPORTED_STORAGE_FORMATS: Final = frozenset(
+    {STORAGE_FORMAT_PLAIN_V1, STORAGE_FORMAT_SEALED_V1}
+)
 # A locator is one file name inside the router folder.
 STORAGE_LOCATOR_PATTERN: Final = re.compile(r"[A-Za-z0-9._-]+")
 NOTE_MAX_LENGTH: Final = 500
@@ -968,6 +974,8 @@ class GuardedAction(StrEnum):
     # + fingerprint).
     SSH_PIN_CONFIRM = "ssh_pin_confirm"
     SSH_PIN_RESET = "ssh_pin_reset"
+    DESCRIBE = "describe"  # change the note of a version
+    ENCRYPTION = "encryption"  # switch the archive encryption, convert archives
 
 
 ACTION_CLASSES: Final[Mapping[str, ActionClass]] = MappingProxyType(
@@ -984,6 +992,8 @@ ACTION_CLASSES: Final[Mapping[str, ActionClass]] = MappingProxyType(
         GuardedAction.ACL_DEPLOY: ActionClass.CRITICAL,
         GuardedAction.SSH_PIN_CONFIRM: ActionClass.CRITICAL,
         GuardedAction.SSH_PIN_RESET: ActionClass.CRITICAL,
+        GuardedAction.DESCRIBE: ActionClass.MUTATING,
+        GuardedAction.ENCRYPTION: ActionClass.MUTATING,
     }
 )
 # Only a verified admin USER may perform these.
@@ -997,6 +1007,8 @@ ADMIN_USER_ONLY_ACTIONS: Final = frozenset(
         GuardedAction.INSTALLATION_KEY_RESET,
         GuardedAction.SSH_PIN_CONFIRM,
         GuardedAction.SSH_PIN_RESET,
+        GuardedAction.DESCRIBE,
+        GuardedAction.ENCRYPTION,
     }
 )
 # Only the core itself (ActorKind.SYSTEM) may perform these.
@@ -1208,6 +1220,8 @@ class CoreEventType(StrEnum):
     BACKUP_RECOVERED = "configuration.backup_recovered"
     BACKUP_VALIDATED = "configuration.backup_validated"
     BACKUP_PROTECTION_CHANGED = "configuration.backup_protection_changed"
+    BACKUP_NOTE_CHANGED = "configuration.backup_note_changed"
+    ENCRYPTION_CHANGED = "configuration.encryption_changed"
     BACKUP_EXPORTED = "configuration.backup_exported"
     BACKUP_DELETED = "configuration.backup_deleted"
     RETENTION_APPLIED = "configuration.retention_applied"
@@ -1284,6 +1298,7 @@ SECURITY_EVENT_TYPES: Final = frozenset(
         CoreEventType.INSTALLATION_KEY_RESET,
         CoreEventType.INSTALLATION_KEY_REPLACED,
         CoreEventType.ROUTER_ARCHIVED,
+        CoreEventType.ENCRYPTION_CHANGED,
         CoreEventType.BACKUP_EXPORTED,
         CoreEventType.BACKUP_DELETED,
         CoreEventType.ROUTER_ADOPTED,
@@ -1299,6 +1314,8 @@ SECURITY_EVENT_TYPES: Final = frozenset(
 AUDIT_MANDATORY_EVENT_TYPES: Final = frozenset(
     {
         CoreEventType.BACKUP_PROTECTION_CHANGED,
+        CoreEventType.BACKUP_NOTE_CHANGED,
+        CoreEventType.ENCRYPTION_CHANGED,
         CoreEventType.BACKUP_EXPORTED,
         CoreEventType.BACKUP_DELETED,
         CoreEventType.RETENTION_APPLIED,
@@ -2008,15 +2025,18 @@ class StorageRef:
 
     ``locator`` is one plain file name inside the router's folder
     (``STORAGE_LOCATOR_PATTERN``, no ``..``); anything else raises
-    InvalidStorageRefError. ``storage_format`` names the encoding (phase 1:
-    ``plain-v1``); reading an unknown format raises
-    UnsupportedStorageFormatError.
+    InvalidStorageRefError. ``storage_format`` names the encoding
+    (``plain-v1``, ``sealed-v1``); reading an unknown format raises
+    UnsupportedStorageFormatError. ``key_id`` and ``stored_sha256`` (of the
+    encrypted bytes) belong to ``sealed-v1`` and are only written when set.
     """
 
     locator: str
     kind: str = "file"
     storage_format: str = STORAGE_FORMAT_PLAIN_V1
     encrypted: bool = False
+    key_id: str | None = None
+    stored_sha256: str | None = None
 
     def __post_init__(self) -> None:
         """Validate the locator and field types."""
@@ -2027,15 +2047,21 @@ class StorageRef:
                 raise ValueError(f"{name} must be a non-empty string")
         if not isinstance(self.encrypted, bool):
             raise TypeError("encrypted must be a bool")
+        if self.stored_sha256 is not None and not is_sha256(self.stored_sha256):
+            raise ValueError("stored_sha256 must be 64 lower-case hex characters")
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-safe form."""
-        return {
+        out: dict[str, Any] = {
             "locator": self.locator,
             "kind": self.kind,
             "storage_format": self.storage_format,
             "encrypted": self.encrypted,
         }
+        for name in ("key_id", "stored_sha256"):
+            if getattr(self, name) is not None:
+                out[name] = getattr(self, name)
+        return out
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> StorageRef:
@@ -2047,6 +2073,8 @@ class StorageRef:
             kind=data.get("kind", "file"),
             storage_format=data.get("storage_format", STORAGE_FORMAT_PLAIN_V1),
             encrypted=_opt_bool(data, "encrypted", False),
+            key_id=_opt_str(data, "key_id"),
+            stored_sha256=_opt_str(data, "stored_sha256"),
         )
 
 
@@ -4669,6 +4697,11 @@ class VersionStoreProtocol(VersionReadView, Protocol):
     ) -> BackupRecord:
         """Set or clear protection."""
 
+    async def async_set_note(
+        self, version_id: str, note: str | None, *, authorization: WriteAuthorization
+    ) -> BackupRecord:
+        """Change the description."""
+
     async def async_set_validation(
         self, version_id: str, validation: ValidationInfo
     ) -> BackupRecord:
@@ -4815,6 +4848,39 @@ class ConfigurationApiProtocol(Protocol):
         self, backup_id: str, protected: bool, *, actor: Actor
     ) -> BackupRecord:
         """Protect against retention and delete (MUTATING, admin user)."""
+
+    async def async_set_note(
+        self, backup_id: str, note: str | None, *, actor: Actor
+    ) -> BackupRecord:
+        """Change the description (MUTATING, admin user)."""
+
+    def encryption_status(self) -> dict[str, Any]:
+        """State of the archive encryption (no key material)."""
+
+    def require_readable(
+        self, backup_id: str, artifacts: Iterable[str] | None = None
+    ) -> None:
+        """ArchiveLockedError if reading the version needs the passphrase."""
+
+    async def async_encryption_prepare(self, passphrase: str, *, actor: Actor) -> str:
+        """Step 1 of switching on: the recovery code (MUTATING, admin user)."""
+
+    async def async_encryption_confirm(
+        self, passphrase: str, recovery_code: str, *, actor: Actor
+    ) -> None:
+        """Step 2: both secrets again; new archives are encrypted."""
+
+    async def async_encryption_disable(self, *, actor: Actor) -> None:
+        """New archives are stored plain again; encrypted ones stay."""
+
+    async def async_encryption_unlock(self, secret: str, *, actor: Actor) -> None:
+        """Open the archives for some minutes."""
+
+    async def async_encryption_lock(self, *, actor: Actor) -> None:
+        """Forget the opened keys now."""
+
+    async def async_convert_archives(self, *, actor: Actor, limit: int = 25) -> Any:
+        """One batch of older archives into the current form."""
 
     async def async_acknowledge_drift(
         self,

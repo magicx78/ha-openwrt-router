@@ -304,6 +304,34 @@ class InvalidStorageRefError(ConfigApiError):
     default_error_class = ErrorClass.INVALID
 
 
+class ArchiveLockedError(ConfigApiError):
+    """The archive is encrypted and the vault is locked; an administrator has
+    to enter the passphrase or the recovery code first. Nothing is damaged."""
+
+    code = "archive_locked"
+    default_error_class = ErrorClass.NOT_AVAILABLE
+
+
+class PassphraseWrongError(ConfigApiError):
+    """Neither the passphrase nor the recovery code of a stored key."""
+
+    code = "passphrase_wrong"
+    default_error_class = ErrorClass.INVALID
+
+
+class EncryptionStateError(ConfigApiError):
+    """The step does not fit the state of the encryption; ``reason`` says why
+    (``already_on``, ``off``, ``setup_expired``, ``passphrase_too_short``, ...)."""
+
+    code = "encryption_state"
+    default_error_class = ErrorClass.CONFLICT
+
+    def __init__(self, message: str = "", *, reason: str) -> None:
+        """Remember the machine-readable reason."""
+        self.reason = reason
+        super().__init__(message, details={"reason": reason})
+
+
 class VersionProtectedError(ConfigApiError):
     """Delete was asked for protected versions; unprotect them first.
 
