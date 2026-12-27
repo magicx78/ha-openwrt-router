@@ -6,6 +6,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Gerät aufwecken** ([docs/device-records.md](docs/device-records.md#gerät-aufwecken)). Administratoren wecken
+  einen ausgeschalteten Computer oder Netzwerkspeicher in der Geräteliste mit einem Knopf (Wake-on-LAN). Das
+  Wecksignal sendet Home Assistant, nicht der Router. Das Panel sagt dazu, wenn das Gerät in einem anderen
+  Netz liegt und das Signal es wahrscheinlich nicht erreicht.
 - **Router-Sicherungen verschlüsseln** ([docs/configuration-manager.md](docs/configuration-manager.md),
   Abschnitt 15). Freiwillig, ab Werk aus, mit Passphrase und Notfall-Code. Neue Archive werden danach
   ohne Eingabe verschlüsselt gespeichert; geöffnet werden sie nur mit einem der beiden Geheimnisse.
@@ -41,6 +45,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-security-3`, `_CARDS_VERSION` `20261227-cards10`.
 ### Changed
 
+- **Alle bekannten Geräte:** Bei Kabelgeräten steht jetzt auch, an welchem Router sie hängen.
 - **Router-Namen statt Kürzel** im Security Center, in der Netzwerkdiagnose und in den anderen Tabs unter
   „Enterprise“.
 - **Security Center: Belege in Worten,** zum Beispiel „Fehlgeschlagene Anmeldungen: 9“ statt

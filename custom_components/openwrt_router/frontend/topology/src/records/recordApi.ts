@@ -38,10 +38,15 @@ export interface KnownDevices {
 
 export type RecordInput = Record<'name' | 'kind' | 'owner' | 'note', string>;
 
+/** near: is the device in a network of Home Assistant; null: address unknown. */
+export interface WakeAnswer { near: boolean | null }
+
 export interface RecordApi {
   isAdmin(): boolean;
   list(): Promise<KnownDevices>;
   save(mac: string, input: RecordInput): Promise<void>;
+  /** Sends the wake signal; nothing tells whether the device woke up. */
+  wake(mac: string): Promise<WakeAnswer>;
 }
 
 /** `onSaved` reloads the topology, so the new name shows everywhere at once. */
@@ -53,6 +58,7 @@ export function createRecordApi(getHass: () => HassLike | null, onSaved: () => v
       await apiRequest(getHass, 'POST', 'openwrt_router/devices/record', { mac, ...input });
       onSaved();
     },
+    wake: mac => apiRequest(getHass, 'POST', 'openwrt_router/devices/wake', { mac }),
   };
 }
 
@@ -61,4 +67,11 @@ export function saveErrorText(err: unknown): string {
   if (status === 403) return 'Ändern dürfen das nur Administratoren.';
   if (status === 400) return 'Das lässt sich so nicht speichern. Kürze den Text oder entferne Sonderzeichen.';
   return 'Nicht gespeichert. Versuche es in einer Minute noch einmal.';
+}
+
+export function wakeErrorText(err: unknown): string {
+  const status = err instanceof TopologyFetchError ? err.status : null;
+  if (status === 403) return 'Aufwecken dürfen nur Administratoren.';
+  if (status === 404) return 'Das Gerät ist nicht mehr bekannt. Lade die Seite neu.';
+  return 'Das Wecksignal ließ sich nicht senden. Versuche es in einer Minute noch einmal.';
 }

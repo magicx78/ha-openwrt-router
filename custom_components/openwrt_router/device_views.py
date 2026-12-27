@@ -4,7 +4,9 @@
 cable, only a DHCP lease) and those with a record, for everyone who may see
 the panel; owner and note for administrators only.
 ``POST /api/openwrt_router/devices/record`` changes one record
-(administrators). Both read memory and the store, never a router.
+(administrators). ``POST /api/openwrt_router/devices/wake`` sends the wake
+signal to one of these devices (administrators, ``wake``). None of them calls a
+router.
 Checks and errors as in the sister routes (``usage_views``).
 """
 
@@ -33,6 +35,8 @@ from .security_views import NO_STORE, RequestError, error_response, read_body
 from .topology_mesh import _apply_ha_names, _build_known_router_index
 from .topology_ports import normalize_mac
 from .usage_views import _check
+from .wake import async_wake
+from .wired_presence import wired_devices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,16 +90,19 @@ def _collect(entries: list[Any]) -> dict[str, dict[str, Any]]:
                 link="wifi" if up else None,
                 router=entry.title if up else None,
             )
-    for _entry, data, up in loaded:
-        # Every bridge between a device and the gateway knows its address, so
-        # a socket in the port table proves the cable, but not at which router.
-        # A device behind a foreign access point looks the same.
-        sockets = {
-            p.get("name") for p in data.port_stats or () if p.get("jack") is not False
-        }
-        for mac, port in (getattr(data, "port_fdb_map", None) or {}).items():
-            if up and port in sockets:
-                _merge(found, mac, link="cable")
+    # The rule of the wired trackers; only a socket counts as a cable. A device
+    # behind a foreign access point looks the same.
+    sockets = {
+        (entry.entry_id, p.get("name")): entry.title
+        for entry, data, _up in loaded
+        for p in data.port_stats or ()
+        if p.get("jack") is not False
+    }
+    live = [(entry.entry_id, data) for entry, data, up in loaded if up]
+    for mac, seen in wired_devices(live).items():
+        if (title := sockets.get((seen.router_id, seen.port))) is not None:
+            _merge(found, mac, link="cable", router=title)
+    for _entry, data, _up in loaded:
         for mac, lease in (data.dhcp_leases or {}).items():
             _merge(
                 found,
@@ -110,13 +117,16 @@ def _collect(entries: list[Any]) -> dict[str, dict[str, Any]]:
     return {mac: facts for mac, facts in found.items() if mac not in own}
 
 
+def _router_entries(hass: HomeAssistant) -> list[Any]:
+    entries = hass.config_entries.async_entries(DOMAIN)
+    return [e for e in entries if not is_switch_entry(e)]
+
+
 def device_list(
     hass: HomeAssistant, records: DeviceRecords, *, admin: bool
 ) -> dict[str, Any]:
     """Body of ``GET``."""
-    entries = [
-        e for e in hass.config_entries.async_entries(DOMAIN) if not is_switch_entry(e)
-    ]
+    entries = _router_entries(hass)
     found = _collect(entries)
     for mac in records.macs():
         found.setdefault(mac, {})
@@ -234,10 +244,40 @@ class DeviceRecordView(HomeAssistantView):
         )
 
 
+class DeviceWakeView(HomeAssistantView):
+    """Send the wake signal to one known device (administrators only)."""
+
+    url = f"{URL}/wake"
+    name = "api:openwrt_router:devices:wake"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.Response:
+        """``{"mac"}`` -> ``{"near"}``: is it in a network of Home Assistant."""
+        try:
+            hass, records, _admin = _access(request, write=True)
+            body = await read_body(request, {"mac": _raw}, required=("mac",))
+            if (mac := mac_key(body["mac"])) is None:
+                raise RequestError(
+                    400, "invalid_request", field="mac", reason="invalid"
+                )
+            found = _collect(_router_entries(hass))
+            if mac not in found and records.get(mac) is None:
+                raise RequestError(404, "not_found")
+            sent, near = await async_wake(hass, mac, found.get(mac, {}).get("ip"))
+            if not sent:
+                raise RequestError(503, "not_sent")
+        except RequestError as err:
+            return error_response(err)
+        except Exception as err:  # noqa: BLE001 - logged by type, a 500
+            return _failed(err)
+        return self.json({"near": near}, headers=dict(NO_STORE))
+
+
 @callback
 def async_register_device_views(hass: HomeAssistant) -> None:
-    """Register both routes (called once per Home Assistant instance)."""
+    """Register the routes (called once per Home Assistant instance)."""
     if getattr(hass, "http", None) is None:
         return
     hass.http.register_view(DeviceListView())
     hass.http.register_view(DeviceRecordView())
+    hass.http.register_view(DeviceWakeView())

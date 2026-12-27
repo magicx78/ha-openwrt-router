@@ -2,7 +2,7 @@
 
 import type { DeviceCategory } from '../types';
 import { clientDisplayName, clientVendor } from '../utils/clientName';
-import type { DeviceRecord, KnownDevice, RecordInput } from './recordApi';
+import type { DeviceRecord, KnownDevice, RecordInput, WakeAnswer } from './recordApi';
 
 export const LIMITS = { name: 64, owner: 64, note: 500 } as const;
 
@@ -56,7 +56,7 @@ export const knownName = (d: KnownDevice): string => clientDisplayName({
 });
 
 export const linkText = (d: KnownDevice): string =>
-  d.link === 'wifi' ? `WLAN${d.router ? ` · ${d.router}` : ''}` : d.link === 'cable' ? 'Kabel' : 'gerade nicht gesehen';
+  d.link === null ? 'gerade nicht gesehen' : [d.link === 'wifi' ? 'WLAN' : 'Kabel', d.router].filter(Boolean).join(' · ');
 
 /** Devices that match, those that are there first, then by name. */
 export function findKnown(devices: KnownDevice[], query: string, hidden: ReadonlySet<string> = new Set()): KnownDevice[] {
@@ -74,3 +74,10 @@ export function findKnown(devices: KnownDevice[], query: string, hidden: Readonl
     .sort((a, b) => Number(a.d.link === null) - Number(b.d.link === null) || a.name.localeCompare(b.name, 'de'))
     .map(x => x.d);
 }
+
+/** Only a device with a fixed address that is not on Wi-Fi right now. */
+export const canWake = (d: KnownDevice): boolean => d.link !== 'wifi' && !d.random_mac;
+
+export const wakeText = ({ near }: WakeAnswer): string => near === false
+  ? 'Gesendet, kommt aber wahrscheinlich nicht an: Das Gerät liegt in einem anderen Netz als Home Assistant.'
+  : 'Wecksignal gesendet. Der Start dauert oft ein bis zwei Minuten. Bleibt das Gerät aus, ist an ihm das Aufwecken über das Netzwerk (Wake-on-LAN) wahrscheinlich nicht eingeschaltet.';

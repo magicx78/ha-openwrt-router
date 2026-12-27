@@ -1,7 +1,7 @@
 # Geräteakte: Name, Art, Besitzer und Notiz
 
 Jedes Gerät im Netz kann einen eigenen Namen, eine Art, einen Besitzer und eine Notiz bekommen.
-Code: `device_records.py` (Regeln und Speicher), `device_views.py` (Routen),
+Code: `device_records.py` (Regeln und Speicher), `device_views.py` (Routen), `wake.py` (Aufwecken),
 `frontend/topology/src/records/` (Oberfläche).
 
 ## Bedienen
@@ -31,11 +31,27 @@ zeigt außerhalb der Internet-Nutzung weiter Pseudonyme.
 
 - Die Akte gehört zur MAC-Adresse. Handys mit privater Adresse bekommen eine neue Akte, wenn sie die
   Adresse wechseln. Das Formular sagt das dazu.
-- „Kabel“ heißt: Ein Router hat das Gerät zuletzt an einer Buchse gesehen. Ein WLAN-Gerät hinter einem
+- „Kabel“ heißt: Ein Router hat das Gerät zuletzt an einer Buchse gesehen (gleiche Regel wie in
+  [wired-presence.md](wired-presence.md)); genannt wird der Router, der ihm am nächsten ist. Ein WLAN-Gerät hinter einem
   Access Point, den Home Assistant nicht kennt, sieht genauso aus.
 - „Gerade nicht gesehen“ heißt nicht sicher „ausgeschaltet“.
 - Geräte an einem Port des Managed Switch lassen sich dort nicht bearbeiten (der Switch-Knoten nennt keine
   MAC-Adresse), aber über „Alle bekannten Geräte“.
+
+## Gerät aufwecken
+
+In der Liste aller bekannten Geräte haben Kabelgeräte und gerade nicht gesehene Geräte den Knopf
+„Aufwecken“ (nur für Administratoren). Home Assistant sendet dann ein Wecksignal (Wake-on-LAN, UDP-Port 9)
+an die eigenen Netze. Kein Router wird angesprochen. Code: `wake.py`.
+
+- **Am Gerät einschalten:** Wake-on-LAN muss im BIOS oder in den Netzwerkeinstellungen des Geräts an sein.
+  Meist geht es nur am Kabel.
+- **Nur im selben Netz:** Das Signal geht nicht durch Router und VLANs. Liegt die letzte bekannte IP-Adresse
+  in keinem Netz von Home Assistant, sagt das Panel, dass es wahrscheinlich nicht ankommt. Das gilt auch
+  für Home Assistant in Docker ohne `network_mode: host`.
+- **Keine Bestätigung:** Ein Gerät antwortet nicht auf das Signal. Ob es wach ist, zeigt erst die Liste.
+- **Kein Knopf** bei Geräten, die im WLAN verbunden sind, und bei privaten (wechselnden) Adressen.
+- **Für Automationen** gibt es in Home Assistant die Integration „Wake on LAN“.
 
 ## Datenschutz
 
@@ -49,6 +65,7 @@ vom Server.** Der LLM-Konnektor bekommt die Akte nicht.
 |---|---|---|
 | `GET /api/openwrt_router/devices` | wie das Panel | bekannte Geräte, höchstens 1000 |
 | `POST /api/openwrt_router/devices/record` | Administratoren | `mac` und die zu ändernden Felder `name`, `kind`, `owner`, `note`; leer oder `null` löscht das Feld |
+| `POST /api/openwrt_router/devices/wake` | Administratoren | `mac` eines bekannten Geräts wecken; Antwort `near`: liegt es in einem Netz von Home Assistant (`null` = unbekannt) |
 
-Beide lesen nur den Speicher, ohne Router-Aufruf. Grenzen: Name und Besitzer 64, Notiz 500 Zeichen,
+Keine ruft einen Router auf. Grenzen: Name und Besitzer 64, Notiz 500 Zeichen,
 2000 Akten.

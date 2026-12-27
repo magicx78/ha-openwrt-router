@@ -33,11 +33,13 @@
 .record-form__buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .record-form__buttons .record-form__save { background: var(--acid); border-color: var(--acid); color: var(--on-acid); font-weight: 600; }
 .record-form__buttons button:disabled { opacity: 0.5; cursor: default; }
+.record-wake .record-form__hint, .record-wake .record-form__error { padding: 0 4px 16px 34px; }
+.record-edit:disabled { opacity: 0.5; cursor: default; }
 .simple-list { list-style: none; }
 .simple-facts dd { white-space: pre-line; }
 .port-device-row .record-edit, .detail-section .record-edit { margin-top: 10px; }
 .port-device-row .record-form, .detail-section .record-form { margin-top: 10px; }
 @media (max-width: 640px) {
   .simple-device .record-edit { margin-left: 4px; }
-  .simple-device .record-form { padding-left: 4px; }
+  .simple-device .record-form, .record-wake .record-form__hint, .record-wake .record-form__error { padding-left: 4px; }
 }

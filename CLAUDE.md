@@ -65,6 +65,8 @@ ha-openwrt-router/
 │   ├── heal_*.py               # Self-Healing (Phase 7, docs/self-healing.md): Modell + Speicher (heal_model, heal_store; ab 1.59.0 Minor 3), Engine nur Observe + lesende Routen (heal_engine mit MemoryFactsProvider, heal_views; Schalter self_healing_enabled); ab 1.59.2 heal_executor (einziger Aufrufer von restart_service_typed), Nachprüfung und schreibende Admin-Routen, gesperrt durch heal_engine.WRITE_PATH_RELEASED = False; ab 1.59.3 Tab mit Bedienung (nur bei offenem Riegel), Admin-Schritte, blocked_by, Gesamtüberblick docs/self-healing.md Abschnitt 18; heal_auto = Regeln der Automatik (reine Logik, Abschnitt 19), gesperrt durch heal_engine.AUTO_HEAL_RELEASED = False, bei geschlossenem Riegel nur Probelauf; Schreibweg-Plan docs/plans/2026-12-06-self-healing-c2-schreibweg.md
 │   ├── device_records.py, device_views.py  # Geräteakte (docs/device-records.md): Name, Art, Besitzer, Notiz je MAC; name_of() ist die eine Quelle für eigene Namen (topology_mesh._apply_ha_names), Besitzer und Notiz nur für Administratoren (public); Liste aller bekannten Geräte ohne Router-Aufruf
 │   ├── usage_*.py             # Internet-Nutzung (docs/internet-usage.md): Logik „üblich oder mehr als sonst“ (usage_model), Routen + Einschalten aller Router (usage_views); liest nur Speicher; ordnet Traffic-Pseudonyme Namen zu (nur in der Antwort). Sonst löst sie nur security_center._traffic_device auf (im Speicher; Klartext nur an Administratoren)
+│   ├── wake.py                 # Gerät aufwecken (docs/device-records.md): Wake-on-LAN, gesendet von HA, einzige Stelle dafür; Route in device_views
+│   ├── usage_*.py             # Internet-Nutzung (docs/internet-usage.md): Logik „üblich oder mehr als sonst“ (usage_model), Routen + Einschalten aller Router (usage_views); liest nur Speicher, einzige Stelle, die Traffic-Pseudonyme Namen zuordnet (nur in der Antwort)
 │   ├── weekly_*.py            # Wochenbericht (docs/weekly-report.md): Logik (weekly_model), Aufzeichnung aus dem Speicher ohne Router-Aufruf (weekly_engine, eine Instanz je HA), Routen (weekly_views)
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout), Beschreibung docs/discovery.md; Option discovery_auto, ein Schalter für alle Router
@@ -124,6 +126,7 @@ ha-openwrt-router/
 api.py          ← ALLE HTTP/SSH-Calls. Nie woanders.
 snmp_api.py     ← ALLE SNMP-Calls. Nie woanders.
 release_api.py  ← ALLE Calls an openwrt.org. Nie woanders, nie mit Angaben über Router oder Nutzer.
+wake.py         ← Einziger Sender des Wecksignals (Wake-on-LAN). Kein Router-Aufruf.
 coordinator.py  ← Polling (60s, adaptiv: 120s bei CPU-Last, 300s bei SSH-Fallback)
 sensor.py       ← Lesen aus coordinator.data — kein Netzwerk
 switch.py       ← Lesen + Schreiben über api.py — kein direktes HTTP

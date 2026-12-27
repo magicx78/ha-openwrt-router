@@ -21,6 +21,7 @@ before(async () => {
         "export * from './recordApi';",
         "export * from './RecordForm';",
         "export * from './KnownDevices';",
+        "export * from './WakeButton';",
         "export { createMockRecordApi } from './recordMock';",
         "export { MOCK_DATA } from '../mockData';",
         "export { adaptSnapshot, adaptPortStat, TopologyFetchError } from '../api';",
@@ -134,4 +135,23 @@ test('"Einfach" shows kind, owner and note of a device', () => {
   const html = renderToStaticMarkup(h(M.SimpleView, { data, onViewChange() {}, onOpenAlerts() {} }));
   assert.match(html, /<dt>Besitzer<\/dt><dd>Test<\/dd>/);
   assert.match(html, /unter dem Tisch/);
+});
+
+test('only administrators can wake, and only what can be woken', () => {
+  const button = (admin, d) => renderToStaticMarkup(h(M.RecordProvider, { value: { isAdmin: () => admin } }, h(M.WakeButton, { device: d })));
+  assert.match(button(true, known({ link: 'cable' })), /Aufwecken/);
+  assert.match(button(true, known()), /Aufwecken/);
+  assert.equal(button(false, known()), '');
+  assert.equal(button(true, known({ link: 'wifi' })), '');
+  assert.equal(button(true, known({ random_mac: true })), '');
+});
+
+test('waking: the answer never promises that the device is awake', async () => {
+  const calls = [];
+  const hass = { callApi: async (...a) => { calls.push(a); return { near: false }; } };
+  const answer = await M.createRecordApi(() => hass, () => assert.fail('no reload')).wake(PC);
+  assert.deepEqual(calls, [['POST', 'openwrt_router/devices/wake', { mac: PC }]]);
+  assert.match(M.wakeText(answer), /anderen Netz/);
+  for (const near of [true, null]) assert.match(M.wakeText({ near }), /gesendet.*Wake-on-LAN/);
+  assert.match(M.wakeErrorText(new M.TopologyFetchError('x', 403)), /Administratoren/);
 });

@@ -8,6 +8,7 @@
   "dependencies": [
     "frontend",
     "http",
+    "network",
     "panel_custom"
   ],
   "dhcp": [

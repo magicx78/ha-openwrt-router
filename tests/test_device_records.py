@@ -321,7 +321,12 @@ def test_wifi_cable_and_absent_devices() -> None:
         "router": "Router Test",
         "ip": "192.0.2.10",
     }
-    assert (found[PC]["link"], found[PC]["ip"]) == ("cable", "192.0.2.20")
+    assert found[PC] == {
+        "link": "cable",
+        "router": "Router Test",
+        "hostname": "pc-1",
+        "ip": "192.0.2.20",
+    }
     assert "link" not in found[OLD]
 
 
