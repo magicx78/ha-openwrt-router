@@ -54,11 +54,10 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Configuration Manager)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
-- [ ] **Router-Updates per Klick:** Der erste echte Router ist seit dem 2026-12-27 freigegeben (`FIRMWARE_TRIAL`,
-  nur mit Backup). Erste Prüfung am selben Tag: „owut“ fehlt dort ab Werk, nichts geändert, Knopf zum
-  Nachinstallieren gebaut. Das Update steht noch aus. Dabei Speicher, Dauer, Rückkehr, Pakete und WLAN prüfen;
-  danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
-  Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
+- [ ] **Router-Updates per Klick, nächste Stufe:** Der erste echte Router ist am 2026-12-27 gelungen (`FIRMWARE_TRIAL`
+  gilt weiter nur für ihn). Als Nächstes, jeweils nur mit neuem Ja des Nutzers, ein Router hinter Mesh oder Repeater,
+  zuletzt der Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+  (Router-Updates per Klick)
 
 ### Braucht die echte Anlage (55)
 
@@ -223,9 +222,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (0)
+### Machbar ohne echte Hardware (1)
 
-Zurzeit nichts offen (Stand 2026-12-27).
+- [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
+  wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
+  (Router-Updates per Klick)
 
 ### In einem eigenen Thread oder Pull-Request (2)
 
@@ -639,6 +640,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
 - [x] Riegel für genau einen Router geöffnet (`FIRMWARE_TRIAL`), nur mit Backup, mit simulierten Routern geprüft.
 - [x] „owut“ auf Knopfdruck nachinstallieren, geprüft mit simulierten Routern und in der virtuellen Maschine.
+- [x] **Erster echter Router** (2026-12-27, Cudy WR3000 v1, 25.12.1 auf 25.12.7): „owut“ per Knopf installiert, Backup,
+  Update und Neustart in 2 min 38 s. Pakete, WLAN-Schalter, Dienste und LLDP danach in Ordnung
+  (docs/firmware-update.md, „Vor der Freigabe“).
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 

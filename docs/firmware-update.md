@@ -65,6 +65,8 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Ein Backup sichert die Einstellungen, nicht die Firmware. Einen Router, der nicht mehr startet, muss man am
   Gerät retten (Failsafe, TFTP). Es gibt keinen Weg zurück zur alten Version per Klick.
 - Der Bau-Server von OpenWrt ist ein freiwilliger Dienst und kann eine Warteschlange haben oder ausfallen.
+- Die Liste der verlorenen eigenen Dateien nennt auch Dateien nachinstallierter Pakete. Die Pakete selbst baut das
+  Update wieder ein.
 - Pakete aus fremden Quellen kennt er nicht; `owut` lehnt das Update dann ab.
 - Router ohne eigenen Weg ins Internet können das Update nicht laden.
 
@@ -85,6 +87,19 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    ab, bevor er sie anspricht.
 2. Dort prüfen: freier Speicher, Dauer, Rückkehr, Pakete, WLAN. Die virtuelle Maschine ist ein PC-System; der
    Flash-Vorgang der Router-Modelle ist damit **nicht** geprüft.
+   **Erledigt am 2026-12-27** mit einem Cudy WR3000 v1 (Access Point am Kabel), 25.12.1 auf 25.12.7:
+
+   | Punkt | Ergebnis |
+   |---|---|
+   | „owut“ | fehlte ab Werk, der Knopf hat es installiert |
+   | Freier Arbeitsspeicher vorher | 117 MB |
+   | Backup, Image bauen und laden | 1 min 6 s |
+   | Einspielen, Neustart, Kontrolle | 1 min 32 s |
+   | Pakete, WLAN-Schalter, Dienste | wie vorher |
+   | „lldpd“ (nachinstalliertes Paket) | läuft |
+   | WLAN-Geräte | vorher 16, nach 3 Minuten 2, nach 13 Minuten 7; der Rest war noch nicht zurück |
+
+   Andere Modelle sind damit nicht geprüft.
 3. Danach einen Router hinter Mesh oder Repeater, zuletzt den Hauptrouter.
 4. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 
