@@ -95,6 +95,8 @@ test('Internet: says only what the data says', () => {
   assert.equal(label({ pingMs: null }), 'Antwortet nicht');
   assert.equal(label({ wanConnected: false, pingMs: null }), 'Kein Internet');
   assert.equal(label({ wanConnected: false, pingMs: 12 }), 'Internet läuft');
+  // before the first ping "Kein Internet" would stand next to "Probleme: Keine"
+  assert.equal(label({ wanConnected: false, pingMs: undefined }), 'Unbekannt');
   assert.equal(label({ wanConnected: undefined, pingMs: undefined }), 'Unbekannt');
   assert.equal(label({ status: 'offline' }), 'Unbekannt');
   assert.equal(M.internetInfo(net({ noRouters: true })).label, 'Unbekannt');
