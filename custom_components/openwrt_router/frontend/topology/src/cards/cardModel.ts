@@ -117,6 +117,13 @@ export function internetState(data: TopologyData): { level: Level; short: string
 
 // ── Routers ──────────────────────────────────────────────────────────────
 
+/** Measured Internet rates of the last hour (bit/s), oldest first; the gaps are left out. */
+export function rateHistory(data: TopologyData, key: 'down' | 'up'): number[] {
+  return (data.gateway.cpuHistoryBackend ?? [])
+    .map(p => p[key])
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0);
+}
+
 export interface RouterRow {
   id: string;
   entryId?: string;

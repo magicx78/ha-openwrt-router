@@ -32,6 +32,8 @@ import { NodeTooltip } from './components/NodeTooltip';
 import { DevicesView } from './components/DevicesView';
 import { WiringView } from './components/WiringView';
 import { ClientsView } from './components/ClientsView';
+import { PauseCard } from './pause/PauseCard';
+import type { PauseApi } from './pause/pauseApi';
 import { AlertsView } from './components/AlertsView';
 import { InternetLogCard } from './internetlog/InternetLogCard';
 import type { LoadInternetLog } from './internetlog/ilTypes';
@@ -45,6 +47,7 @@ import { GlobalFooter } from './components/GlobalFooter';
 import { DiagnoseView } from './components/DiagnoseView';
 import { EnterpriseView } from './components/EnterpriseView';
 import { hasEnterpriseTabs, isEnterpriseTabAvailable, openEnterpriseTab } from './enterprise/registry';
+import { routerIdOfEntry } from './utils/routerNames';
 import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
 import type { ViewMode } from './simple/viewMode';
@@ -78,6 +81,7 @@ interface Props {
   /** Network intelligence API (P7); absent in the standalone dev mode. */
   intel?: IntelApi;
   internetLog?: LoadInternetLog;
+  pause?: PauseApi;
   /** Tab to start with (the view "Einfach" links to "Alarme"). */
   initialTab?: SidebarTab;
   /** Switch to the view "Einfach"; absent = no switch shown. */
@@ -88,7 +92,7 @@ const MIN_ZOOM  = 0.25;
 const MAX_ZOOM  = 3.0;
 const ZOOM_STEP = 0.12;
 
-export function TopologyView({ data, intel, internetLog, initialTab = 'topology', onViewChange }: Props) {
+export function TopologyView({ data, intel, internetLog, pause, initialTab = 'topology', onViewChange }: Props) {
   // ── Sidebar + active tab ─────────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab);
@@ -665,6 +669,20 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     }
   };
 
+  /** "Zeitreise" of one router; no entry without the tab or its Core id. */
+  const timeMachineItems = useCallback((entryId: string | undefined): ContextMenuEntry[] => {
+    const routerId = routerIdOfEntry(entryId);
+    if (routerId === null || !isEnterpriseTabAvailable('timemachine')) return [];
+    return [{
+      icon: '🕘',
+      label: 'Zeitreise',
+      onClick: () => {
+        openEnterpriseTab({ tab: 'timemachine', objectType: null, objectId: null, versionId: null, routerId });
+        setActiveTab('enterprise');
+      },
+    }];
+  }, []);
+
   // ── Context menu item builders ────────────────────────────────────────────
   const buildGatewayMenuItems = useCallback((): ContextMenuEntry[] => [
     { icon: '🔍', label: 'Details', onClick: () => selectGateway() },
@@ -672,7 +690,8 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     { separator: true },
     { icon: '⚠', label: 'Alarme', onClick: () => setActiveTab('alerts') },
     { icon: '▦', label: 'VLANs ein/aus', onClick: () => setVlanMode(m => !m) },
-  ], [data.gateway.id, panToNode]);
+    ...timeMachineItems(data.gateway.entryId),
+  ], [data.gateway.id, data.gateway.entryId, panToNode, timeMachineItems]);
 
   const buildAPMenuItems = useCallback((ap: AccessPoint): ContextMenuEntry[] => [
     { icon: '🔍', label: 'Details', onClick: () => selectAP(ap) },
@@ -680,7 +699,8 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     { separator: true },
     { icon: '👥', label: 'Clients', onClick: () => setActiveTab('clients') },
     { icon: '⚠', label: 'Alarme', onClick: () => setActiveTab('alerts') },
-  ], [panToNode]);
+    ...timeMachineItems(ap.entryId),
+  ], [panToNode, timeMachineItems]);
 
   const contextMenuItems = useCallback((): ContextMenuEntry[] => {
     if (!contextMenu) return [];
@@ -800,7 +820,9 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
           />
         )}
         {activeTab === 'clients' && (
-          <ClientsView data={data} onSelectClient={selectClient} />
+          <ClientsView data={data} onSelectClient={selectClient}>
+            {pause && <PauseCard api={pause} refreshKey={data.timestamp} />}
+          </ClientsView>
         )}
         {activeTab === 'traffic' && (
           <TrafficView data={data} onHighlightClient={highlightClient} />

@@ -58,11 +58,12 @@ ohnehin gelesen wird).
 - Heißt ein Gerät in der Liste anders als am Router (z. B. Raspberry Pi), steht es auf „unbekannt“.
 - Nach einem Firmware-Update zieht die Anzeige nach, sobald die Integration die Gerätedaten neu liest.
 
-## Warum kein Installieren-Knopf
+## Warum die Entität keinen Installieren-Knopf hat
 
 Der frühere Knopf „Updates installieren“ (entfernt mit 1.39.0) aktualisierte alle **Pakete** mit opkg und
 meldete immer Erfolg; davon rät OpenWrt ab. Ein Firmware-Update ist etwas anderes, kann bei einem Fehler
-aber den Router unbrauchbar machen. „Nach Updates suchen“ prüft weiterhin nur Pakete.
+aber den Router unbrauchbar machen. Deshalb gibt es Updates nur im Panel, mit Prüfung und Bestätigung
+([firmware-update.md](firmware-update.md), noch gesperrt), und nicht als Ein-Klick-Aktion der Entität. „Nach Updates suchen“ prüft weiterhin nur Pakete.
 
 Code: `release_check.py` (Vergleich), `release_api.py` (Abfrage), `release_monitor.py` (Takt, Speicher,
 Reparaturhinweis), `update.py` (Entität). Tests: `tests/test_release_check.py`.

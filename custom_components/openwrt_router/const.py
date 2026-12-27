@@ -297,6 +297,9 @@ OPTION_AWAY_DELAY = "away_delay"
 DEFAULT_AWAY_DELAY_S = 120
 AWAY_DELAY_MIN_S = 120
 AWAY_DELAY_MAX_S = 3600
+# Lets a Wi-Fi switch turn off a link the router itself may hang on (option)
+OPTION_ALLOW_LINK_OFF = "allow_link_off"
+DEFAULT_ALLOW_LINK_OFF = False
 
 # Fired on outage start/end, payload see fleet.FleetOutageTracker
 EVENT_OUTAGE = f"{DOMAIN}_outage_event"
@@ -470,6 +473,9 @@ NON_AP_RADIO_MODES = frozenset(
         "monitor",
     }
 )
+
+# The modes above that carry a link between routers (monitor only listens).
+LINK_RADIO_MODES = NON_AP_RADIO_MODES - {"monitor"}
 
 # Client data keys
 CLIENT_KEY_MAC = "mac"
@@ -1294,6 +1300,8 @@ OPTION_INTERNET_PAUSE_ENABLED = "internet_pause_enabled"  # bool, default False
 OPTION_INTERNET_PAUSE_DEVICES = "internet_pause_devices"  # list of {id, name, macs}
 # Addresses of Home Assistant itself, as the gateway saw them at installation.
 OPTION_INTERNET_PAUSE_OWN_MACS = "internet_pause_own_macs"
+# True: every Home Assistant user may switch, not only administrators.
+OPTION_INTERNET_PAUSE_ALL_USERS = "internet_pause_all_users"
 DEFAULT_INTERNET_PAUSE_ENABLED = False
 DATA_INTERNET_PAUSE = f"{DOMAIN}_internet_pause"  # {entry_id: PauseController}
 # --- end internet pause ---

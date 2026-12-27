@@ -185,6 +185,16 @@ class TestBoardInfoRefresh:
         # At cycle 20, get_router_info should be called again
         assert api.get_router_info.await_count == 2
 
+    @pytest.mark.asyncio
+    async def test_refreshed_once_on_request(self):
+        """After a firmware update the next poll reads it, and only that one."""
+        coord, api = _make_coordinator()
+        coord.data = await coord._async_update_data()
+        coord.request_board_refresh()
+        for _ in range(2):
+            coord.data = await coord._async_update_data()
+        assert api.get_router_info.await_count == 2
+
 
 # =====================================================================
 # Error Handling
@@ -779,6 +789,10 @@ class TestNativeWanTraffic:
         assert d2.wan_traffic["downstream_bps"] == pytest.approx(800, rel=0.01)
         assert d2.wan_traffic["upstream_bps"] == pytest.approx(160, rel=0.01)
         assert d2.wan_traffic["interval_s"] == 60
+        # the history of the last hour carries the same rate, never a false 0
+        assert "down" not in d2.cpu_history[0]
+        assert d2.cpu_history[-1]["down"] == d2.wan_traffic["downstream_bps"]
+        assert d2.cpu_history[-1]["up"] == d2.wan_traffic["upstream_bps"]
         assert d2.wan_traffic["sampled_at"]
 
 

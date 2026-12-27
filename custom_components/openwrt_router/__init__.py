@@ -66,6 +66,7 @@ from .issues import (
     acl_base_rights_issue_id,
     async_clear_issue,
     async_sync_acl_base_rights_issue,
+    link_off_blocked_issue_id,
     ram_high_issue_id,
     ssh_fallback_issue_id,
 )
@@ -150,6 +151,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             "The Time Machine actions could not be registered (%s)",
             type(err).__name__,
         )
+    # Firmware updates from the panel (locked: firmware_engine.FIRMWARE_RELEASED).
+    try:
+        from .firmware_engine import async_get_updater
+        from .firmware_views import async_register_firmware_views
+
+        async_register_firmware_views(hass)
+        await async_get_updater(hass)  # a run cut off by a restart is reported
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No firmware updates in the panel (%s)", type(err).__name__)
     # Weekly report: one recorder for the fleet, it reads memory only.
     try:
         from .weekly_engine import async_setup_weekly_report
@@ -580,6 +590,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     entry.async_on_unload(
         partial(async_clear_issue, hass, ssh_fallback_issue_id(entry.entry_id))
     )
+    entry.async_on_unload(
+        partial(async_clear_issue, hass, link_off_blocked_issue_id(entry.entry_id))
+    )
 
     # Internet log: when the internet was gone, from the test every poll does
     # anyway (no router call). Never fails setup.
@@ -909,6 +922,19 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
             "Could not remove the Time Machine marks of '%s'",
             entry.title,
             exc_info=True,
+        )
+    # --- Internet pause: the stored wishes go too. The router ends a pause by
+    # itself; its plugin stays until an administrator removes it.
+    try:
+        from .const import OPTION_INTERNET_PAUSE_ENABLED
+
+        if OPTION_INTERNET_PAUSE_ENABLED in entry.options:
+            from .pause_engine import async_forget_wishes
+
+            await async_forget_wishes(hass, entry.entry_id)
+    except Exception:
+        _LOGGER.warning(
+            "Could not remove the internet pauses of '%s'", entry.title, exc_info=True
         )
 
 
@@ -1287,36 +1313,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
 
 
 # --- end master router ---
-
-
-# --- Internet pause per device (plan 2026-12-27-internet-pause) ---
-# One controller per gateway entry (pause_engine.py), wired like the modules
-# above. The delivery latch pause_engine.PAUSE_RELEASED is off: no controller,
-# no store, no router call and no entity in any release for now.
-try:
-    from . import pause_engine as _pause_engine
-except Exception:  # noqa: BLE001 - the routers work without it
-    _pause_engine = None  # type: ignore[assignment]
-
-_async_setup_entry_before_pause = async_setup_entry
-
-
-@wraps(_async_setup_entry_before_pause)
-async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> bool:
-    """Set up a config entry, then its internet pause if it is on."""
-    ok = await _async_setup_entry_before_pause(hass, entry)
-    if ok is not False and _pause_engine is not None:
-        try:
-            await _pause_engine.async_setup_pause(hass, entry)
-        except Exception as err:  # noqa: BLE001 - by type only; the router works on
-            _LOGGER.warning(
-                "Internet pause setup failed (%s); the router works without it",
-                type(err).__name__,
-            )
-    return ok
-
-
-# --- end internet pause ---
 
 
 # --- LLM connector (v1, read only; plan 2026-12-07-llm-connector-v1) ---

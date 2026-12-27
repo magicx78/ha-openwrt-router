@@ -403,6 +403,8 @@ class TestNoSwitchOrFritzboxSteps:
         keys = {str(k) for k in flat_schema(result["data_schema"])}
         assert keys == {
             "away_delay",
+            # Mesh and uplink switches may be turned off: per router, off.
+            "allow_link_off",
             "extended_wifi_sensors",
             "topology_port_debug",
             "topology_panel_all_users",

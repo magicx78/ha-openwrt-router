@@ -279,7 +279,7 @@ def route_codes() -> tuple[set[str], set[tuple[str, str]]]:
             found.expr(_arg(call, 1, "code"))
         elif name == "_async_admin_end":
             found.expr(_arg(call, 5, "reason"))
-        elif name == "_cancel":
+        elif name in ("_cancel", "_end_preflight"):
             # the end reason written into the record's history
             found.expr(_arg(call, 1, "reason"))
     for node in ast.walk(engine):

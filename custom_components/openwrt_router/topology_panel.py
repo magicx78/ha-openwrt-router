@@ -73,7 +73,7 @@ except ImportError:  # pragma: no cover - older HA cores keyed the app by str
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the bundle URL — bump on every frontend rebuild.
-_PANEL_VERSION = "20261227-bundle164-1"
+_PANEL_VERSION = "20261227-bundle165-1"
 # Master flag: set ONLY after every registration step completed.  Until then,
 # a partial setup must still allow re-entry to register the missing pieces.
 _PANEL_REGISTERED_KEY = f"{DOMAIN}_panel_registered"
@@ -182,7 +182,7 @@ class OpenWrtMeshSnapshotView(HomeAssistantView):
         snapshot = annotate_snapshot(
             hass, snapshot, admin=bool(getattr(user, "is_admin", False))
         )
-        return self.json({**snapshot, "router_names": _names_by_router_id(hass)})
+        return self.json({**snapshot, **_router_id_maps(hass)})
 
 
 def _with_traffic(hass: HomeAssistant, snapshot: dict[str, Any]) -> dict[str, Any]:
@@ -199,24 +199,28 @@ def _with_traffic(hass: HomeAssistant, snapshot: dict[str, Any]) -> dict[str, An
         return snapshot
 
 
-def _names_by_router_id(hass: HomeAssistant) -> dict[str, str]:
-    """Core router id -> name, for tabs whose data only carries the id."""
+def _router_id_maps(hass: HomeAssistant) -> dict[str, dict[str, str]]:
+    """``router_names`` (Core router id -> name) and ``router_ids`` (entry id ->
+    Core router id), for tabs whose data only carries one of the two."""
+    names: dict[str, str] = {}
+    ids: dict[str, str] = {}
     try:
         from .enterprise_core import async_get_core
 
         core = async_get_core(hass)
-        if core is None:
-            return {}
-        name_of = _router_names(hass)
-        return {
-            router_id: name_of(entry.entry_id)
-            for entry in hass.config_entries.async_loaded_entries(DOMAIN)
-            if not is_switch_entry(entry)
-            and (router_id := core.registry.router_id_for_entry(entry.entry_id))
-        }
+        if core is not None:
+            name_of = _router_names(hass)
+            for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+                if is_switch_entry(entry):
+                    continue
+                router_id = core.registry.router_id_for_entry(entry.entry_id)
+                if router_id:
+                    names[router_id] = name_of(entry.entry_id)
+                    ids[entry.entry_id] = router_id
     except Exception as err:  # noqa: BLE001 - names are a nicety
         _LOGGER.debug("Router names skipped: %s", type(err).__name__)
-        return {}
+        return {"router_names": {}, "router_ids": {}}
+    return {"router_names": names, "router_ids": ids}
 
 
 _INTEL_URL = "/api/openwrt_topology/intelligence"
@@ -532,6 +536,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
     # Imported here: client_views builds on this module's base view.
     from .client_views import client_api_views
     from .guest_wifi import guest_wifi_views
+    from .pause_views import internet_pause_views
     from .port_openings_views import OpenWrtPortOpeningsView
     from .vpn_status import OpenWrtVpnView
 
@@ -546,6 +551,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
         OpenWrtPortOpeningsView(),
         *client_api_views(),
         *guest_wifi_views(),
+        *internet_pause_views(),
         OpenWrtVpnView(),
     )
 

@@ -12,6 +12,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResult
 
 from .acl_provisioning import AclDeployError, ensure_acl_respecting_offer
+from .const import OPTION_ALLOW_LINK_OFF
+from .issues import ISSUE_LINK_OFF_BLOCKED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,11 +72,54 @@ class SshFallbackRepairFlow(RepairsFlow):
         return self.async_create_entry(title="", data={})
 
 
+class LinkOffRepairFlow(RepairsFlow):
+    """Allow a router's mesh and uplink switches to be turned off."""
+
+    def __init__(self, entry_id: str | None, network: str) -> None:
+        """Remember which router and network the issue is about."""
+        self._entry_id = entry_id
+        self._network = network
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Start with the confirmation."""
+        return await self.async_step_confirm()
+
+    async def async_step_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Set the option; nothing is switched and no router is called."""
+        entry = (
+            self.hass.config_entries.async_get_entry(self._entry_id)
+            if self._entry_id
+            else None
+        )
+        if entry is None:
+            return self.async_abort(reason="not_found")
+        if user_input is None:
+            return self.async_show_form(
+                step_id="confirm",
+                data_schema=vol.Schema({}),
+                description_placeholders={
+                    "router": entry.title,
+                    "network": self._network,
+                },
+            )
+        self.hass.config_entries.async_update_entry(
+            entry, options={**entry.options, OPTION_ALLOW_LINK_OFF: True}
+        )
+        return self.async_create_entry(title="", data={})
+
+
 async def async_create_fix_flow(
     hass: HomeAssistant,
     issue_id: str,
     data: dict[str, str | int | float | None] | None,
 ) -> RepairsFlow:
-    """Return the dialog of a fixable issue (only ``ssh_fallback``)."""
-    entry_id = (data or {}).get("entry_id")
-    return SshFallbackRepairFlow(entry_id if isinstance(entry_id, str) else None)
+    """Return the dialog of a fixable issue."""
+    raw = (data or {}).get("entry_id")
+    entry_id = raw if isinstance(raw, str) else None
+    if (data or {}).get("kind") == ISSUE_LINK_OFF_BLOCKED:
+        return LinkOffRepairFlow(entry_id, str((data or {}).get("network") or ""))
+    return SshFallbackRepairFlow(entry_id)

@@ -698,6 +698,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._entry = entry
         self._features_detected = False
         self._board_poll_count = 0
+        self._board_refresh_wanted = False
         self._poll_offset_seconds = poll_offset_seconds
         # The stagger offset delays only the first *scheduled* poll; refreshes
         # requested by switches/buttons are never delayed.
@@ -915,9 +916,11 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             self._board_poll_count += 1
             if (
                 self._board_poll_count == 1
+                or self._board_refresh_wanted
                 or self._board_poll_count % BOARD_REFRESH_CYCLES == 0
             ):
                 data.router_info = await self.api.get_router_info()
+                self._board_refresh_wanted = False
             else:
                 data.router_info = self.data.router_info if self.data else {}
 
@@ -1274,6 +1277,15 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                     "mem": mem_pct,
                     # 5-min load (same unit as "cpu"), for the panel's load line
                     "load5": round(data.cpu_load_5min, 1),
+                    # Internet rate (bit/s), only where one was measured
+                    **(
+                        {
+                            "down": data.wan_traffic["downstream_bps"],
+                            "up": data.wan_traffic["upstream_bps"],
+                        }
+                        if data.wan_traffic
+                        else {}
+                    ),
                 }
             )
             cutoff = int(_time.time()) - CPU_HISTORY_WINDOW_SECONDS
@@ -2306,6 +2318,10 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         if not self._dhcp_config_known:
             return None
         return len(self._dhcp_pools)
+
+    def request_board_refresh(self) -> None:
+        """Read model and firmware again with the next poll (after an update)."""
+        self._board_refresh_wanted = True
 
     @property
     def router_info(self) -> dict[str, Any]:

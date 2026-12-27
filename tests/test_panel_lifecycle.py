@@ -245,10 +245,10 @@ async def test_setup_panel_register_failure_rolls_back_refcount(hass):
 
 async def test_setup_retry_after_failure_only_registers_panel(hass):
     """A retry after a failed first setup must:
-      * NOT re-register static path (would raise: append-only router)
-      * NOT re-register view (same reason)
-      * register the sidebar panel (this was the missing piece)
-      * end up with refcount=1 and master flag set
+    * NOT re-register static path (would raise: append-only router)
+    * NOT re-register view (same reason)
+    * register the sidebar panel (this was the missing piece)
+    * end up with refcount=1 and master flag set
     """
     # First attempt — async_register_panel blows up
     fail_register = AsyncMock(side_effect=RuntimeError("first try fails"))
@@ -356,7 +356,7 @@ async def test_the_snapshot_names_the_routers_by_their_core_id(hass) -> None:
     from types import SimpleNamespace
 
     from custom_components.openwrt_router import enterprise_core
-    from custom_components.openwrt_router.topology_panel import _names_by_router_id
+    from custom_components.openwrt_router.topology_panel import _router_id_maps
 
     entry = SimpleNamespace(entry_id="e1", title="Flur", data={"host": "192.0.2.1"})
     hass.config_entries = MagicMock()
@@ -365,8 +365,11 @@ async def test_the_snapshot_names_the_routers_by_their_core_id(hass) -> None:
     core = MagicMock()
     core.registry.router_id_for_entry.return_value = "rtr_" + "a" * 32
     with patch.object(enterprise_core, "async_get_core", return_value=core):
-        assert _names_by_router_id(hass) == {"rtr_" + "a" * 32: "Flur"}
+        assert _router_id_maps(hass) == {
+            "router_names": {"rtr_" + "a" * 32: "Flur"},
+            "router_ids": {"e1": "rtr_" + "a" * 32},
+        }
         core.registry.router_id_for_entry.side_effect = RuntimeError
-        assert _names_by_router_id(hass) == {}
+        assert _router_id_maps(hass) == {"router_names": {}, "router_ids": {}}
     with patch.object(enterprise_core, "async_get_core", return_value=None):
-        assert _names_by_router_id(hass) == {}
+        assert _router_id_maps(hass) == {"router_names": {}, "router_ids": {}}

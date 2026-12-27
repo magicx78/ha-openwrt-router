@@ -18,6 +18,8 @@ import { TermList } from '../glossary/Glossary';
 interface Props {
   data: TopologyData;
   onSelectClient: (client: Client) => void;
+  /** Shown below the list. */
+  children?: React.ReactNode;
 }
 
 type BandFilter  = 'all' | '2.4' | '5' | '6';
@@ -41,7 +43,7 @@ function CategoryIcon({ category }: { category: Client['category'] }) {
   }
 }
 
-export function ClientsView({ data, onSelectClient }: Props) {
+export function ClientsView({ data, onSelectClient, children }: Props) {
   const [search,     setSearch]     = useState('');
   const [bandFilter, setBandFilter] = useState<BandFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -178,6 +180,8 @@ export function ClientsView({ data, onSelectClient }: Props) {
         </div>
       )}
       </>}
+
+      {children}
     </div>
   );
 }
