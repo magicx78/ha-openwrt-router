@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { PortStat, PortDevice } from '../types';
+import { macTail } from '../utils/clientName';
 import { vlanColor } from '../utils/vlanColor';
 
 interface Props {
@@ -52,10 +53,12 @@ export function isWanPort(p: PortStat): boolean {
   return p.role === 'wan' || /^wan\d*$/i.test(p.name);
 }
 
-/** Display label for a device: hostname > IP > MAC > "Unbekannt". */
+/** Display label for a device: hostname > manufacturer (IP or MAC end) > IP > MAC > "Unbekannt". */
 export function deviceLabel(d: PortDevice | undefined): string {
   if (!d) return 'Unbekannt';
-  return d.name || d.ip || d.mac || 'Unbekannt';
+  if (d.name) return d.name;
+  if (d.vendor) return `${d.vendor} (${d.ip || macTail(d.mac)})`;
+  return d.ip || d.mac || 'Unbekannt';
 }
 
 /** Badge text under the port name — undefined = no badge (legacy snapshot). */

@@ -8,6 +8,8 @@ import type { TopologyData } from '../types';
 import type { IntelApi } from '../api';
 import type { WeeklyApi } from '../weekly/weeklyApi';
 import type { VpnApi } from '../vpn/vpnApi';
+import type { UsageApi } from '../usage/usageApi';
+import type { HealApi } from '../healing/healApi';
 import type { SidebarTab } from '../components/Sidebar';
 import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { TopologyView } from '../TopologyView';
@@ -23,13 +25,15 @@ interface Props {
   internetLog?: LoadInternetLog;
   weekly?: WeeklyApi;
   vpn?: VpnApi;
+  usage?: UsageApi;
+  heal?: HealApi;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
   /** Home Assistant's language, for the explanations of technical terms. */
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, internetLog, weekly, vpn, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, internetLog, weekly, vpn, usage, heal, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -43,7 +47,7 @@ export function PanelRoot({ data, intel, guest, internetLog, weekly, vpn, isAdmi
   return (
     <GlossaryProvider language={language}>
       {view === 'simple' ? (
-        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} vpn={vpn} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} vpn={vpn} usage={usage} heal={heal} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}

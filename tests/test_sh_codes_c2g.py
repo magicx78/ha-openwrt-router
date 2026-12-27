@@ -16,6 +16,7 @@ from the texts that already exist:
 * ``escalation``: the kinds, breaker phases, hold reasons, outcome causes
   (``outcome_<event>``) and the fleet's failure reason of
   ``heal_escalation``;
+* ``auto``: the reasons and dry-run answers of ``heal_auto``;
 * ``route``: the error codes and 400 reasons of ``heal_views``, the plan
   blockers (``BLOCK_*``) and every code the engine's write flow answers
   with (``_flow_refused``, ``FlowResult(code=…)``, the refusals of its
@@ -37,6 +38,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
+from custom_components.openwrt_router import heal_auto as ha
 from custom_components.openwrt_router import heal_escalation as hes
 from custom_components.openwrt_router import heal_model as hm
 from custom_components.openwrt_router import heal_policy as hp
@@ -320,6 +322,8 @@ def build() -> dict[str, Any]:
         "escalation": sorted(escalation_codes()),
         "route": sorted(route),
         "patterns": [{"prefix": p, "suffix": s} for p, s in patterns],
+        # docs section 19: why the automatic asks, and the dry run's answers
+        "auto": [*ha.REASONS, *sorted(ha.OUTCOMES)],
     }
 
 

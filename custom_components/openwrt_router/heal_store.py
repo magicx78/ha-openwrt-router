@@ -129,6 +129,7 @@ from . import core_store
 from . import heal_escalation as he
 from .const import DOMAIN
 from .core_models import ROUTER_ID_PREFIX, is_valid_id
+from .heal_auto import clean_log
 from .heal_model import (
     ATTEMPT_WINDOW_S,
     BACKOFF_STEP_MAX,
@@ -177,6 +178,8 @@ HEAL_STORE_VERSION: Final = 1
 # eviction count); records of minor 1 and 2 load with an empty ``verify``
 HEAL_STORE_MINOR_VERSION: Final = 3
 EXTENSIONS_KEY: Final = "extensions"
+# in ``extensions``, only written when not empty; older releases ignore it
+AUTO_LOG_KEY: Final = "auto_log"
 # record fields stored in ``extensions`` instead of the record (minor 3)
 _EXT_FIELDS: Final = ("verify",)
 # an eviction count above this is not believed (unreadable: "evicted")
@@ -564,6 +567,8 @@ class SelfHealingStore:
         self.actions: dict[str, RemediationAction] = {}
         self.loop = LoopState()
         self.maintenance: list[MaintenanceWindow] = []
+        # the dry run of the automatic repair (heal_auto, docs section 19)
+        self.auto_log: list[dict[str, Any]] = []
         self.counters: dict[str, int] = dict.fromkeys(_COUNTERS, 0)
         self.last_bytes: int | None = None
         self.closed = False
@@ -798,6 +803,9 @@ class SelfHealingStore:
                 self.counters["evicted_terminal"], 1
             )
             return
+        # the dry run of the automatic (heal_auto): readable rows only, a
+        # damaged one is dropped - information, never a reason to hold
+        self.auto_log = clean_log(raw.get(AUTO_LOG_KEY))
         count = raw.get("evicted_terminal")
         if (
             isinstance(count, int)
@@ -1436,6 +1444,7 @@ class SelfHealingStore:
             EXTENSIONS_KEY: {
                 "actions": extensions,
                 "evicted_terminal": min(evicted, _EVICTED_MAX),
+                **({AUTO_LOG_KEY: self.auto_log} if self.auto_log else {}),
             },
         }
 

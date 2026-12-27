@@ -511,6 +511,7 @@ function parseDevice(o: Obj): Device {
     firstSeen: num(o.first_seen),
     lastSeen: num(o.last_seen),
     privateMac: o.private_mac === true,
+    vendor: str(o.vendor),
     confirmed: o.confirmed === true,
     // Only an explicit false means "not observed"; a missing field stays unknown -> observed
     observed: o.observed !== false,

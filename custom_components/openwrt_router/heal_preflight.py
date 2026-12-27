@@ -83,6 +83,7 @@ from .heal_model import (
     TERMINAL_STATES,
     TIME_MAX,
     ActionState,
+    Actor,
     ApprovalStatus,
     CauseLevel,
     CauseStatus,
@@ -1347,13 +1348,22 @@ def _c_config_captured(ctx: _Ctx) -> CheckResult:
         # restart is not critical - the admin confirms it in the dialog, a
         # backup is taken first when the option is on. A known drift, a
         # reboot and every other path (Auto-Heal, Observe) stay critical.
+        # The automatic (docs section 19): nobody confirms, so an unknown
+        # drift is not critical only while the saved configuration serves
+        # no DHCP pool (a restart cannot put a DHCP server into the network)
+        no_pool = f.dhcp_pools_active.value == 0
         critical = not (
             drift is None
             and e.action_type in CONFIG_UNKNOWN_CONFIRMABLE
-            and f.run_path.value == "approval"
+            and (
+                f.run_path.value == "approval"
+                or (f.run_path.value == "auto" and no_pool)
+            )
         )
         if not critical:
             t.use("run_path")
+            if f.run_path.value == "auto":
+                t.use("dhcp_pools_active")
         return t.result(cid, critical, "saved_config_is_running")
     if e is not None and e.action_type not in CONFIG_CHANGING:
         return _na(cid, "action_changes_no_config")
@@ -1520,7 +1530,9 @@ def _c_approval_valid(ctx: _Ctx) -> CheckResult:
         if ap.status is ApprovalStatus.EXPIRED:
             return fail("approval_expired")
         return fail("approval_not_granted")
-    if ap.guard_approval_id is None:
+    if ap.guard_approval_id is None and not (
+        f.run_path.value == "auto" and _standing_consent(rec)
+    ):
         return fail("approval_not_from_guard")
     if ap.binding_hash is None or ap.binding_hash != expected_binding(
         rec, ctx.fingerprint
@@ -1555,6 +1567,21 @@ def _c_approval_valid(ctx: _Ctx) -> CheckResult:
     if left > APPROVAL_TTL_MAX_S or ap.expires_at - decided > APPROVAL_TTL_MAX_S:
         return fail("approval_expiry_implausible")
     return _res(cid, CheckStatus.PASS, True, "approval_bound_and_current", used)
+
+
+def _standing_consent(rec: RemediationAction) -> bool:
+    """The engine approved the record itself on Auto-Heal, straight from its
+    preflight (an admin's standing consent, docs section 19). Binding and
+    expiry are checked as for every approval."""
+    if rec.approval.decided_by is not Actor.ENGINE:
+        return False
+    for entry in reversed(rec.history):
+        if entry.to_state is ActionState.APPROVED:
+            return (
+                entry.from_state is ActionState.PREFLIGHT
+                and entry.actor is Actor.ENGINE
+            )
+    return False
 
 
 def _approved_at(rec: RemediationAction) -> float | None:

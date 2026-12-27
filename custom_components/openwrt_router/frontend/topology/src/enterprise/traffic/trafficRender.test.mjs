@@ -100,7 +100,7 @@ test('the tab hangs under "Enterprise" after the other four modules', () => {
 
 test('the panel binds the tab once; no bottom-bar entry', () => {
   const main = readFileSync(join(root, 'src/main.tsx'), 'utf8');
-  assert.match(main, /import \{ bindTrafficHass \} from '\.\/enterprise\/traffic\/register';/);
+  assert.match(main, /import \{ bindTrafficHass, installUsage \} from '\.\/enterprise\/traffic\/register';/);
   assert.equal((main.match(/bindTrafficHass\(\(\) => this\._hass\)/g) || []).length, 1);
   const sidebar = readFileSync(join(root, 'src/components/Sidebar.tsx'), 'utf8');
   assert.doesNotMatch(sidebar, /Traffic Analytics|enterprise\/traffic/);

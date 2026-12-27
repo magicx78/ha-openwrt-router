@@ -3308,10 +3308,11 @@
   align-items: center;
   justify-content: center;
   min-height: 300px;
+  max-width: none;
   text-align: center;
   gap: 12px;
 }
-.compare-view__empty-icon { font-size: 40px; }
+.compare-view__empty-icon { color: var(--text-muted); }
 .compare-view__empty-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
 .compare-view__empty-hint  { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
 

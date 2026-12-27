@@ -546,7 +546,8 @@ async def test_b_auto_heal_never_runs_a_write(disks: Any) -> None:
 
 async def test_b_only_the_approval_path_reaches_the_executor() -> None:
     """Static: the executor runs only in ``_async_execute``, and that only
-    from ``async_approve`` (no tick, no incident, no Auto-Heal path)."""
+    from ``async_approve`` or, for an automatic record approved by standing
+    consent (docs section 19, both latches), at the end of its preflight."""
     tree = ast.parse((PKG / "heal_engine.py").read_text())
     callers: dict[str, set[str]] = {}
     for fn in ast.walk(tree):
@@ -560,7 +561,7 @@ async def test_b_only_the_approval_path_reaches_the_executor() -> None:
                 callers.setdefault(node.attr, set()).add(fn.name)
     assert callers == {
         "async_execute": {"_async_execute"},
-        "_async_execute": {"async_approve"},
+        "_async_execute": {"async_approve", "_async_first_preflight"},
     }
 
 
@@ -633,6 +634,7 @@ _ENTRY_POINTS = (
     "async_cancel",
     "async_escalate",
     "async_set_mode",
+    "async_set_automation",
     "async_release_hold",
 )
 

@@ -292,6 +292,8 @@ test('port assignment: labels, odd rows and older snapshots', () => {
   assert.equal(deviceLabel({ name: 'nas', ip: '10.0.0.2' }), 'nas (10.0.0.2)');
   assert.equal(deviceLabel({ name: 'nas', ip: null }), 'nas');
   assert.equal(deviceLabel({ name: null, ip: '10.0.0.9' }), '10.0.0.9');
+  assert.equal(deviceLabel({ name: null, ip: '10.0.0.9', vendor: 'Sonos' }), 'Sonos (10.0.0.9)');
+  assert.equal(deviceLabel({ name: null, ip: null, vendor: 'Sonos' }), 'Sonos');
   const raw = structuredClone(F.fdb_direct);
   const node = raw.nodes.find(n => n.managed);
   const p3 = node.attributes.ports.find(p => p.if_index === 3);

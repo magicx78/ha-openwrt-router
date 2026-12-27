@@ -20,6 +20,8 @@ before(async () => {
         "export { matchesClientStatus } from './topologyFilter';",
         "export { kindLabel } from './intel';",
         "export { StatusBar } from '../components/StatusBar';",
+        "export { ClientsView } from '../components/ClientsView';",
+        "export { signalText, meanSignal } from '../layout';",
         "export { AlertsView } from '../components/AlertsView';",
         "export { TrafficView } from '../components/TrafficView';",
         "export { DetailPanel } from '../components/DetailPanel';",
@@ -103,4 +105,14 @@ test('conspicuous clients show the name, and the MAC alone without one', () => {
 test('device row wraps, so the load bar cannot squeeze the name away', () => {
   const css = readFileSync(join(here, '../topology.css'), 'utf8');
   assert.match(css.match(/\n\.device-row \{[^}]*\}/)[0], /flex-wrap: wrap/);
+});
+
+test('without a reading no signal is shown, and none counts in the mean', () => {
+  const silent = client('a', { signal: -65, signalKnown: false, status: 'online' });
+  assert.equal(M.signalText(silent), 'nicht gemessen');
+  assert.equal(M.meanSignal([silent, client('b', { signal: -50 })]), -50);
+  assert.equal(M.meanSignal([silent]), null);
+  const html = render(M.ClientsView, { data: net([silent]), onSelectClient: noop });
+  assert.match(html, /nicht gemessen/);
+  assert.doesNotMatch(html, /dBm<|signal-bar__seg/);
 });
