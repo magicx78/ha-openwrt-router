@@ -20,6 +20,7 @@ import {
   type MetricView,
 } from './wifiLogic.ts';
 import type { Tone } from './wifiTypes';
+import { TermLabel } from '../../glossary/Glossary';
 
 export { Badge, Notice, Skeleton, Spinner } from '../config/configUi';
 
@@ -56,7 +57,7 @@ export function Unknown({ text }: { text: string }) {
 export function Fact({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div className="wifi-fact">
-      <span className="wifi-fact__name">{name}</span>
+      <span className="wifi-fact__name"><TermLabel text={name} /></span>
       <span className="wifi-fact__value">{children}</span>
     </div>
   );
@@ -65,7 +66,7 @@ export function Fact({ name, children }: { name: string; children: React.ReactNo
 export function SectionBox({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="cfg-section">
-      <div className="cfg-section__title">{title}</div>
+      <div className="cfg-section__title"><TermLabel text={title} /></div>
       {hint && <div className="cfg-hint">{hint}</div>}
       {children}
     </section>

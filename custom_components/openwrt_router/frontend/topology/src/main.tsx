@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import topologyCSS from './topology.css?inline';
 import simpleCSS from './simple/simple.css?inline';
+import glossaryCSS from './glossary/glossary.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
 import { adaptSnapshot, createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
@@ -30,7 +31,7 @@ import { bindSelfHealingHass, installSelfHealingMock } from './enterprise/selfhe
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -234,7 +235,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} isAdmin={this._hass?.user?.is_admin === true} />
+        <PanelRoot data={data} intel={this._intel} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -332,11 +333,12 @@ if (rootEl) {
   // Enterprise tab, as in a real instance with network intelligence). There
   // is no backend: the tab itself shows its load error.
   const devIntel = import.meta.env.DEV && devParams.has('diagnosemock') ? createIntelApi(() => null) : undefined;
+  // ?lang=en shows the explanations of technical terms in English.
   // ?nonadmin starts like a user without admin rights (view "Einfach").
   const devRoot = createRoot(devContainer);
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} isAdmin={!devParams.has('nonadmin')} />
+      <PanelRoot data={data} intel={devIntel} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);

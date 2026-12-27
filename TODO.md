@@ -26,7 +26,10 @@ Stand: 2026-12-27 · Version: v1.60.0
 - [ ] **Nach dem Update am echten Panel prüfen:** Start als Administrator mit „Experte“, als normaler
   Benutzer mit „Einfach“; gleiche Problemzahl in beiden; einfache Ansicht in der Companion-App.
 - [ ] **Startassistent für neue Router,** Schritt für Schritt.
-- [ ] **Fachbegriffe erklären:** in „Experte“ beim Antippen.
+- [x] **Fachbegriffe erklären** beim Antippen, in beiden Ansichten (docs/panel-glossary.md).
+- [ ] **Fachbegriffe nach dem Update am echten Panel prüfen:** Antippen in der Companion-App,
+  Enterprise-Tabs mit echten Daten.
+- [ ] **Fachbegriffe in den Dashboard-Karten** (`src/glossary/terms.ts` ist dafür vorbereitet).
 - [ ] **Gäste-WLAN mit QR-Code** in „Einfach“; Rechte und Umgang mit dem Kennwort vorher klären.
 - [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).

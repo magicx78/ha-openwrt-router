@@ -41,6 +41,7 @@ import {
   Chip, ClientLabel, DerivedBadge, ErrorBox, Frame, JumpButton, MarkRow, OffBox, RouterSelect, Spinner, pageVisible,
 } from './tmUi';
 import { errorInfo } from './tmLogic.ts';
+import { TermLabel } from '../../glossary/Glossary';
 
 const CHECK_MS = Math.min(15_000, POLL_MIN_MS);
 
@@ -162,9 +163,9 @@ function RouterCard({ r }: { r: RouterState }) {
       <dl className="tm-facts">
         <div className="tm-fact"><dt>Erreichbar</dt><dd><Value v={reachableView(r.reachable)} /></dd></div>
         <div className="tm-fact"><dt>Rolle</dt><dd><Value v={roleView(r.role)} /></dd></div>
-        <div className="tm-fact"><dt>Uplink</dt><dd><Value v={uplinkView(r.uplink)} /></dd></div>
+        <div className="tm-fact"><dt><TermLabel text="Uplink" /></dt><dd><Value v={uplinkView(r.uplink)} /></dd></div>
         <div className="tm-fact">
-          <dt>Funk</dt>
+          <dt><TermLabel text="Funk" /></dt>
           <dd>
             {rv.whole
               ? <Value v={{ text: UNKNOWN, unknown: true, reason: rv.reason, derived: false, tone: null }} />

@@ -38,13 +38,14 @@ import {
   unknownDeviceCount,
 } from './securityLogic.ts';
 import { Fact, SectionBox, ToneBadge, Unknown } from './securityUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 const MAX_LISTED = 20;
 
 function Kpi({ name, value, sub, tone }: { name: string; value: React.ReactNode; sub?: React.ReactNode; tone?: string }) {
   return (
     <div className="sec-kpi">
-      <div className="sec-kpi__name">{name}</div>
+      <div className="sec-kpi__name"><TermLabel text={name} /></div>
       <div className={`sec-kpi__value${tone ? ` sec-tone-${tone}` : ''}`}>{value}</div>
       {sub && <div className="sec-kpi__sub">{sub}</div>}
     </div>

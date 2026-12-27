@@ -7,6 +7,7 @@ import React, { useMemo } from 'react';
 import { TopologyData, Client } from '../types';
 import { IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
 import { formatBitRate, formatBytes } from '../utils/format';
+import { TermLabel } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
@@ -22,7 +23,7 @@ function WanTrafficPanel({ data }: { data: TopologyData }) {
   if (wan?.downstream_bps == null && wan?.upstream_bps == null) {
     return (
       <div className="traffic-section">
-        <div className="traffic-section__title">WAN Traffic</div>
+        <div className="traffic-section__title"><TermLabel text="WAN Traffic" /></div>
         <div className="traffic-no-data">Keine Traffic-Daten verfügbar</div>
       </div>
     );
@@ -30,7 +31,7 @@ function WanTrafficPanel({ data }: { data: TopologyData }) {
 
   return (
     <div className="traffic-section">
-      <div className="traffic-section__title">WAN Traffic</div>
+      <div className="traffic-section__title"><TermLabel text="WAN Traffic" /></div>
       <div className="traffic-rates">
         <div className="traffic-rate traffic-rate--down">
           <span className="traffic-rate__arrow">↓</span>
@@ -71,7 +72,7 @@ function TopTalkerPanel({ data, onHighlightClient }: { data: TopologyData; onHig
   if (!ranked.length) {
     return (
       <div className="traffic-section">
-        <div className="traffic-section__title">Top Traffic</div>
+        <div className="traffic-section__title"><TermLabel text="Top Traffic" /></div>
         <div className="traffic-no-data">Keine Client-Traffic-Daten verfügbar</div>
       </div>
     );
@@ -81,7 +82,7 @@ function TopTalkerPanel({ data, onHighlightClient }: { data: TopologyData; onHig
 
   return (
     <div className="traffic-section">
-      <div className="traffic-section__title">Top Traffic</div>
+      <div className="traffic-section__title"><TermLabel text="Top Traffic" /></div>
       <div className="talker-list">
         {ranked.map((client) => {
           const total = (client.rxBytes ?? 0) + (client.txBytes ?? 0);

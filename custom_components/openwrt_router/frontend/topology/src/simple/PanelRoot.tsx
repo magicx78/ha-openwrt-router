@@ -10,15 +10,18 @@ import type { SidebarTab } from '../components/Sidebar';
 import { TopologyView } from '../TopologyView';
 import { SimpleView } from './SimpleView';
 import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
+import { GlossaryProvider } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
   intel?: IntelApi;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
+  /** Home Assistant's language, for the explanations of technical terms. */
+  language?: string;
 }
 
-export function PanelRoot({ data, intel, isAdmin }: Props) {
+export function PanelRoot({ data, intel, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -29,9 +32,13 @@ export function PanelRoot({ data, intel, isAdmin }: Props) {
   }, []);
   const onViewChange = useCallback((next: ViewMode) => change(next), [change]);
 
-  return view === 'simple' ? (
-    <SimpleView data={data} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
-  ) : (
-    <TopologyView data={data} intel={intel} initialTab={startTab} onViewChange={onViewChange} />
+  return (
+    <GlossaryProvider language={language}>
+      {view === 'simple' ? (
+        <SimpleView data={data} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+      ) : (
+        <TopologyView data={data} intel={intel} initialTab={startTab} onViewChange={onViewChange} />
+      )}
+    </GlossaryProvider>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from './simpleModel';
 import { ViewSwitch } from './ViewSwitch';
 import type { ViewMode } from './viewMode';
+import { TermLabel, TermList } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
@@ -94,7 +95,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
           {reception && <span className={`simple-reception simple-reception--${reception}`}>Empfang {reception}</span>}
         </summary>
         <dl className="simple-facts">
-          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+          {facts.map(([k, v]) => <div key={k}><dt><TermLabel text={k} /></dt><dd>{v}</dd></div>)}
         </dl>
       </details>
     </li>
@@ -224,6 +225,10 @@ export function SimpleView({ data, onViewChange, onOpenAlerts }: Props) {
               <p>{a}</p>
             </details>
           ))}
+          <details className="simple-help">
+            <summary>Was bedeutet dieses Wort?</summary>
+            <TermList />
+          </details>
         </section>
 
         {!Number.isNaN(updated.getTime()) && (
