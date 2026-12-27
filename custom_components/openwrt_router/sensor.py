@@ -377,8 +377,9 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement=UnitOfInformation.GIGABYTES,
         icon="mdi:harddisk",
-        value_fn=lambda data: round(
-            data.disk_space.get("primary", {}).get("total_mb", 0) / 1024, 1
+        suggested_display_precision=3,
+        value_fn=lambda data: _storage_value(
+            data.disk_space.get("primary"), "total_mb", 1024, 4
         ),
     ),
     OpenWrtSensorEntityDescription(
@@ -388,8 +389,9 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfInformation.GIGABYTES,
         icon="mdi:harddisk-remove",
-        value_fn=lambda data: round(
-            data.disk_space.get("primary", {}).get("used_mb", 0) / 1024, 1
+        suggested_display_precision=3,
+        value_fn=lambda data: _storage_value(
+            data.disk_space.get("primary"), "used_mb", 1024, 4
         ),
     ),
     OpenWrtSensorEntityDescription(
@@ -399,8 +401,9 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfInformation.GIGABYTES,
         icon="mdi:harddisk-plus",
-        value_fn=lambda data: round(
-            data.disk_space.get("primary", {}).get("free_mb", 0) / 1024, 1
+        suggested_display_precision=3,
+        value_fn=lambda data: _storage_value(
+            data.disk_space.get("primary"), "free_mb", 1024, 4
         ),
     ),
     OpenWrtSensorEntityDescription(
@@ -409,8 +412,8 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
         icon="mdi:percent",
-        value_fn=lambda data: round(
-            data.disk_space.get("primary", {}).get("usage_percent", 0), 1
+        value_fn=lambda data: _storage_value(
+            data.disk_space.get("primary"), "usage_percent"
         ),
     ),
     OpenWrtSensorEntityDescription(
@@ -419,7 +422,7 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement=UnitOfInformation.MEGABYTES,
         icon="mdi:memory",
-        value_fn=lambda data: round(data.tmpfs.get("total_mb", 0), 1),
+        value_fn=lambda data: _storage_value(data.tmpfs, "total_mb"),
     ),
     OpenWrtSensorEntityDescription(
         key=SUFFIX_TMPFS_USED,
@@ -428,7 +431,7 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfInformation.MEGABYTES,
         icon="mdi:memory-box-outline",
-        value_fn=lambda data: round(data.tmpfs.get("used_mb", 0), 1),
+        value_fn=lambda data: _storage_value(data.tmpfs, "used_mb"),
     ),
     OpenWrtSensorEntityDescription(
         key=SUFFIX_TMPFS_FREE,
@@ -437,7 +440,7 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfInformation.MEGABYTES,
         icon="mdi:memory-plus",
-        value_fn=lambda data: round(data.tmpfs.get("free_mb", 0), 1),
+        value_fn=lambda data: _storage_value(data.tmpfs, "free_mb"),
     ),
     OpenWrtSensorEntityDescription(
         key=SUFFIX_TMPFS_USAGE,
@@ -445,7 +448,7 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
         icon="mdi:percent",
-        value_fn=lambda data: round(data.tmpfs.get("usage_percent", 0), 1),
+        value_fn=lambda data: _storage_value(data.tmpfs, "usage_percent"),
     ),
     OpenWrtSensorEntityDescription(
         key=SUFFIX_ACTIVE_CONNECTIONS,
@@ -1316,6 +1319,20 @@ def _calc_memory_pct(memory: dict) -> float | None:
     if not total:
         return None
     return round((total - free) / total * 100, 1)
+
+
+def _storage_value(
+    block: dict[str, Any] | None, key: str, divisor: int = 1, digits: int = 1
+) -> float | None:
+    """A disk/tmpfs figure; None (unknown) when the router reported no size.
+
+    The disk sensors are in GB for historic reasons, routers have a few MB of
+    flash: one decimal showed 0.0 for all of them, hence ``digits``.
+    """
+    if not block or not block.get("total_mb"):
+        return None
+    value = block.get(key)
+    return None if value is None else round(value / divisor, digits)
 
 
 def _format_uptime(seconds: int) -> str:

@@ -464,8 +464,9 @@ async def test_only_a_successful_master_write_is_passed_on(
         "g24",
         result if isinstance(result, Exception) else [result],
     )
-    if isinstance(result, Exception):
-        with pytest.raises(RuntimeError):
+    if result is not True:
+        error = HomeAssistantError if result is False else RuntimeError
+        with pytest.raises(error):
             await master.async_turn_off()
     else:
         await master.async_turn_off()

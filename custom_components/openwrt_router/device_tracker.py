@@ -28,6 +28,7 @@ Architecture note:
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
@@ -55,6 +56,7 @@ from .const import (
     CONF_PROTOCOL,
     DEFAULT_PROTOCOL,
     DOMAIN,
+    PRESENCE_STALE_AFTER_S,
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator
@@ -76,6 +78,17 @@ _CLAIMED_MACS_KEY = f"{DOMAIN}_tracker_claimed_macs"
 # that keeps failing stops notifying its listeners — trackers of a failing
 # owner use this signal to follow the routers that still answer.
 _SIGNAL_ROUTER_POLLED = f"{DOMAIN}_tracker_router_polled"
+
+# How long a client missing on every router stays home, from the first miss
+# on. The routers are polled at different times: after a roam the old AP no
+# longer lists the client while the new one was last polled before it came.
+# Longer than one poll interval (60 s) plus the run time of a slow poll, so
+# every normally polled router was asked once more before "not_home".
+ROAM_HOLD_S = 120.0
+# A sighting older than this starts no hold: the router was away in between,
+# and its return without the client must not look like an arrival. Above the
+# slowest poll interval (300 s over SSH).
+_SIGHTING_MAX_AGE_S = PRESENCE_STALE_AFTER_S + ROAM_HOLD_S
 
 
 def _mac_from_unique_id(unique_id: str | None) -> str | None:
@@ -268,6 +281,11 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         self._mac = mac
         self._entry = entry
         self._last_name = last_name
+        # Last sighting (client, router) and since when it is missing
+        # (monotonic), see _find_client.
+        self._last_found: tuple[dict[str, Any], OpenWrtCoordinator] | None = None
+        self._last_found_at = 0.0
+        self._missing_since: float | None = None
         # Newer HA cores override ScannerEntity.unique_id with mac_address,
         # which silently discards this value; older cores (≥2026.2 floor)
         # still need it. Cross-entry uniqueness is guaranteed by the MAC
@@ -340,6 +358,10 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         beyond the grace period is skipped, so its clients do not stay
         'home' forever while the router is down.
 
+        A client missing everywhere is still returned as last seen for
+        ROAM_HOLD_S (roaming, one failed interface read), unless the router
+        that saw it last is or was stale since.
+
         Returns:
             (client dict, coordinator that currently sees the client),
             or (None, None) if no router sees the MAC.
@@ -347,13 +369,36 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         if not _is_stale(self.coordinator):
             client = self.coordinator.get_client_by_mac(self._mac)
             if client is not None:
-                return client, self.coordinator
+                return self._found(client, self.coordinator)
 
         for coordinator in self._other_coordinators():
             client = coordinator.get_client_by_mac(self._mac)
             if client is not None:
-                return client, coordinator
+                return self._found(client, coordinator)
+
+        if self._last_found is None:
+            return None, None
+        now = time.monotonic()
+        if self._missing_since is None:
+            self._missing_since = now
+            if now - self._last_found_at > _SIGHTING_MAX_AGE_S:
+                self._last_found = None
+                return None, None
+        if _is_stale(self._last_found[1]):
+            self._last_found = None
+            return None, None
+        if now - self._missing_since < ROAM_HOLD_S:
+            return self._last_found
+        self._last_found = None
         return None, None
+
+    def _found(
+        self, client: dict[str, Any], coordinator: OpenWrtCoordinator
+    ) -> tuple[dict[str, Any], OpenWrtCoordinator]:
+        """Remember a sighting; ends a running hold."""
+        self._last_found, self._missing_since = (client, coordinator), None
+        self._last_found_at = time.monotonic()
+        return self._last_found
 
     @property
     def name(self) -> str:

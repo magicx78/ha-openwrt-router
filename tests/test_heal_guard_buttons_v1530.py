@@ -649,13 +649,14 @@ async def test_the_lock_is_released_when_the_call_raises(
     assert gw.calls == []  # no refresh after a raising call, as on main
 
 
-async def test_the_reboot_button_swallows_errors_and_releases_the_lock(
+async def test_the_reboot_button_shows_errors_and_releases_the_lock(
     disks: Any,
 ) -> None:
     world = await World().start()
     gw = await world.gateway()
     gw.api.reboot = _failing(RuntimeError("ssh"))
-    await gw.entities["reboot"].async_press()  # never raises into HA, as on main
+    with pytest.raises(HomeAssistantError):
+        await gw.entities["reboot"].async_press()
     assert world.store.loop.lock_holder(world.rid) is None
     [event] = world.audits()
     assert _data(event)["result"] == "failed"
@@ -679,7 +680,9 @@ async def test_a_call_the_router_did_not_accept_is_audited_failed(
     world = await World().start()
     gw = await world.gateway()
     setattr(gw.api, api_method, AsyncMock(return_value=False))
-    await getattr(gw.entities[key], method)()
+    with pytest.raises(HomeAssistantError) as raised:
+        await getattr(gw.entities[key], method)()
+    assert raised.value.translation_key == "action_failed"
     assert world.store.loop.lock_holder(world.rid) is None
     [event] = world.audits()
     assert _data(event)["result"] == "failed"
@@ -716,7 +719,8 @@ async def test_a_wifi_switch_without_uci_section_is_not_a_router_write(
     await world.engine_holds()
     switch = gw.entities["wifi_ssid_lan_5g"]
     switch._uci_section = ""
-    await switch.async_turn_off()  # a warning, as on main; nothing to refuse
+    with pytest.raises(HomeAssistantError):
+        await switch.async_turn_off()  # nothing to refuse, but shown
     assert gw.calls == []
     assert world.audits() == []
 

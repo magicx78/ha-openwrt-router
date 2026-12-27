@@ -32,6 +32,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import OpenWrtConfigEntry
+from .action_errors import action_failed, visible_action_errors
 from .api import OpenWrtAPI, OpenWrtUpdateCheckError, OpenWrtUpdateCheckRunningError
 from .const import (
     CONF_PROTOCOL,
@@ -202,15 +203,16 @@ class OpenWrtButtonEntity(ButtonEntity):
 
     async def _press_reload_wifi(self) -> None:
         """Handle reload WiFi button press."""
-        async with async_manual_action(
-            self.hass,
-            self._entry.entry_id,
-            ManualAction.WIFI_RELOAD,
-            TARGET_WIFI,
-            self._context,
-        ) as outcome:
-            success = await self._api.reload_wifi()
-            outcome.report(success)
+        with visible_action_errors(self._entry.title):
+            async with async_manual_action(
+                self.hass,
+                self._entry.entry_id,
+                ManualAction.WIFI_RELOAD,
+                TARGET_WIFI,
+                self._context,
+            ) as outcome:
+                success = await self._api.reload_wifi()
+                outcome.report(success)
         if success:
             _LOGGER.info(
                 "WiFi reloaded successfully on %s", self._entry.data.get("host")
@@ -224,6 +226,8 @@ class OpenWrtButtonEntity(ButtonEntity):
 
         # Refresh coordinator data after reload (config may have changed)
         await self._coordinator.async_request_refresh()
+        if not success:
+            raise action_failed(self._entry.title, "network.reload")
 
     async def _press_reboot(self) -> None:
         """Handle reboot button press.
@@ -243,12 +247,10 @@ class OpenWrtButtonEntity(ButtonEntity):
         ) as outcome:
             try:
                 success = await self._api.reboot()
-            except Exception:
-                # A press must never raise into HA — SSH helpers can throw
-                # more than the OpenWrt* API errors.
+            except Exception as err:
+                # SSH helpers can throw more than the OpenWrt* API errors.
                 _LOGGER.exception("Error rebooting %s", self._entry.data.get("host"))
-                outcome.failed()
-                return
+                raise action_failed(self._entry.title, type(err).__name__) from err
             outcome.report(success)
 
         if success:
@@ -259,6 +261,7 @@ class OpenWrtButtonEntity(ButtonEntity):
                 "the SSH fallback succeeded",
                 self._entry.data.get("host"),
             )
+            raise action_failed(self._entry.title, "system.reboot")
 
     async def _press_check_updates(self) -> None:
         """Handle check for updates button press.
@@ -298,6 +301,8 @@ class OpenWrtServiceRestartButton(ButtonEntity):
 
     _attr_has_entity_name = False
     _attr_device_class = ButtonDeviceClass.RESTART
+    # As the service switches: never part of an area or device wide action.
+    _attr_entity_category = EntityCategory.CONFIG
 
     _SERVICE_ICONS: ClassVar[dict[str, str]] = {
         "dnsmasq": "mdi:dns",
@@ -341,17 +346,20 @@ class OpenWrtServiceRestartButton(ButtonEntity):
 
     async def async_press(self) -> None:
         _LOGGER.info("Restarting service %s", self._service_name)
-        async with async_manual_action(
-            self.hass,
-            self._entry.entry_id,
-            ManualAction.SERVICE_RESTART,
-            self._service_name,
-            self._context,
-        ) as outcome:
-            success = await self._api.control_service(self._service_name, "restart")
-            outcome.report(success)
+        with visible_action_errors(self._entry.title):
+            async with async_manual_action(
+                self.hass,
+                self._entry.entry_id,
+                ManualAction.SERVICE_RESTART,
+                self._service_name,
+                self._context,
+            ) as outcome:
+                success = await self._api.control_service(self._service_name, "restart")
+                outcome.report(success)
         if success:
             _LOGGER.info("Service %s restarted successfully", self._service_name)
         else:
             _LOGGER.warning("Failed to restart service %s", self._service_name)
         await self._coordinator.async_request_refresh()
+        if not success:
+            raise action_failed(self._entry.title, f"restart {self._service_name}")

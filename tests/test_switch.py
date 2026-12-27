@@ -4,6 +4,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.openwrt_router.const import (
     DOMAIN,
@@ -145,7 +146,8 @@ class TestSwitchControl:
         }
         api = AsyncMock()
         switch = _make_switch(mock_coordinator, mock_config_entry, radio=radio, api=api)
-        await switch.async_turn_on()
+        with pytest.raises(HomeAssistantError):
+            await switch.async_turn_on()
         api.set_wifi_state.assert_not_awaited()
 
 

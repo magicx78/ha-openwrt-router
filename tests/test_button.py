@@ -4,6 +4,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.openwrt_router.button import (
     BUTTON_DESCRIPTIONS,
@@ -84,12 +85,12 @@ class TestReloadWifiButton:
         mock_coordinator.async_request_refresh.assert_awaited_once()
 
     @pytest.mark.asyncio
-    async def test_press_failure_no_raise(self, mock_coordinator, mock_config_entry):
+    async def test_press_failure_is_shown(self, mock_coordinator, mock_config_entry):
         api = AsyncMock()
         api.reload_wifi = AsyncMock(return_value=False)
         btn = _make_button(mock_coordinator, mock_config_entry, SUFFIX_RELOAD_WIFI, api=api)
-        # Should not raise
-        await btn.async_press()
+        with pytest.raises(HomeAssistantError):
+            await btn.async_press()
         mock_coordinator.async_request_refresh.assert_awaited_once()
 
 
@@ -117,17 +118,17 @@ class TestRebootButton:
         mock_coordinator.async_request_refresh.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_press_failure_no_raise(self, mock_coordinator, mock_config_entry):
+    async def test_press_failure_is_shown(self, mock_coordinator, mock_config_entry):
         api = AsyncMock()
         api.reboot = AsyncMock(return_value=False)
         btn = _make_button(mock_coordinator, mock_config_entry, SUFFIX_REBOOT, api=api)
-        # Should not raise
-        await btn.async_press()
+        with pytest.raises(HomeAssistantError):
+            await btn.async_press()
 
     @pytest.mark.asyncio
-    async def test_press_error_caught(self, mock_coordinator, mock_config_entry):
+    async def test_press_error_is_shown(self, mock_coordinator, mock_config_entry):
         api = AsyncMock()
         api.reboot = AsyncMock(side_effect=Exception("boom"))
         btn = _make_button(mock_coordinator, mock_config_entry, SUFFIX_REBOOT, api=api)
-        # Should not raise
-        await btn.async_press()
+        with pytest.raises(HomeAssistantError):
+            await btn.async_press()
