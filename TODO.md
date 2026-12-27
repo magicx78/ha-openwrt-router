@@ -6,6 +6,13 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus 1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit)
+
+- [ ] **Nach dem Update an der echten Instanz prüfen:** Statusleiste, Seitenleiste, Fußzeile und
+  Tab „Alarme“ zeigen dieselbe Zahl; ein Eintrag außerhalb der Planung nennt unter „Was würde
+  blockieren“ nur `blocked_by`. Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem
+  Titel in der „Zeitreise“.
+
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
 - [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
@@ -32,8 +39,11 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ### Offen aus der Feldprüfung 2026-12-21 (1.59.11 bis 1.59.13)
 
-- [ ] **Panel-Zählung vereinheitlichen:** Oben stehen „4 Probleme“, im Tab „Alarme“ dagegen
-  „11 Probleme“. Eine Zahl für beide Stellen festlegen oder den Unterschied benennen.
+- [x] **Panel-Zählung vereinheitlichen:** Oben standen „4 Probleme“, im Tab „Alarme“ dagegen
+  „11 Probleme“. Oben zählten nur die Regel-Alarme, im Tab zusätzlich jedes Gerät mit
+  Warnstatus, auch wenn es schon einen Alarm hatte (4 + 7). Jetzt eine Zählung für
+  Statusleiste, Seitenleiste, Fußzeile und Tab: ein Problem = eine Zeile im Tab, dasselbe
+  Gerät nicht doppelt (hier 7). Hinweise („Möglicher Router/Repeater“) zählen nicht mit.
 - [x] **Switch-Tests stabil machen:** Tests in `tests/test_switch_entities.py` fielen lokal unter
   Last sporadisch aus. Ursache war nicht das Zeitlimit von 0,3 s, sondern eine volle
   Speicherbereinigung (GC-Generation 2) mitten im Warten auf die Antwort des simulierten
@@ -52,14 +62,15 @@ Stand: 2026-11-30 · Version: v1.53.0
   offen):** Ein `service.restart`-Eintrag in „wartet auf Freigabe“ zeigt „Freigeben …“, sofern
   nichts sperrt; `GET selfhealing/v1/plans?action_id=<id>` liefert genau einen Plan mit
   `action_type: service.restart`. In 1.59.9 nur per Test belegt.
-- [ ] **Tab: „Was würde blockieren“ bei einem wartenden Neustart (Review 1.59.9, P2).** Der Plan
+- [x] **Tab: „Was würde blockieren“ bei einem wartenden Neustart (Review 1.59.9, P2).** Der Plan
   eines `service.restart` in „wartet auf Freigabe“ trägt in `blockers` immer `not_in_planning`
   und `nothing_executable` (Zustand außerhalb `_CLOSABLE`, `plan_for` nie ausführbar), oft auch
   `insufficient_evidence_sources`. Sie stehen nicht in `blocked_by` und sperren die Freigabe
   nicht, der Block „Was würde blockieren“ zeigt sie aber neben „Freigeben …“ (dazu
   „Ausführbar: nein“). Vorschlag: für Datensätze außerhalb der Planung dort nur `blocked_by`
-  zeigen (API bleibt gleich; Bundle und `_PANEL_VERSION` neu).
-- [ ] **Tab: laufende Nachprüfung verständlich anzeigen.** Während `verifying` zeigt der Tab
+  zeigen (API bleibt gleich; Bundle und `_PANEL_VERSION` neu). **Umgesetzt** wie vorgeschlagen;
+  „Ausführbar: nein“ entfällt dort ebenfalls.
+- [x] **Tab: laufende Nachprüfung verständlich anzeigen.** Während `verifying` zeigt der Tab
   `verification` mit `before {}`, `after {}`, `checks []` – das sieht aus wie „keine Messung“
   (Abnahme 2026-12-08, Lauf 4, ap5). Kein Logikfehler: Die Vorher-Messung steht in
   `action.verify.before` (geschrieben vor dem Router-Aufruf, `heal_engine.py` `_async_execute`,
@@ -69,7 +80,10 @@ Stand: 2026-11-30 · Version: v1.53.0
   nach `VERIFY_CLEAR_HOLD_S` (300 s). Vorschlag: bei `verifying` „Nachprüfung läuft, Urteil
   frühestens …“ plus `verify.started_at` und „Vorher-Messung vorhanden: ja/nein“ aus
   `verify.before` statt leerer Messwerte. Live bestätigt: Der Eintrag aus Lauf 4 endete nach
-  rund 33 min mit `verified_repaired_by_action`, `before`/`after` danach gefüllt.
+  rund 33 min mit `verified_repaired_by_action`, `before`/`after` danach gefüllt. **Umgesetzt.**
+  Das „frühestens“ zählt ab dem Verlaufseintrag (Wanduhr), weil `verify.started_at` auf der
+  Sicherheitsuhr steht, die nach Ausfallzeiten von HA nachgehen kann; weicht sie ab, steht sie
+  daneben.
 
 ### Offen aus 1.59.8 (Self-Healing Info-Vorfälle am Uplink #154)
 
@@ -140,11 +154,13 @@ Stand: 2026-11-30 · Version: v1.53.0
       anderen Routers in der ARP-Tabelle neben dem FDB-Eintrag (`trunk_port_map`). Über die
       eigenen MACs der Router (`collect_own_macs`) ließe sich ein Router auch ohne ARP-Eintrag
       einem Port zuordnen.
-- [ ] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
-      `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt keinen Eintrag ins
-      Audit (`core_audit`). Nachrüsten (wer, wann, Router oder Flotte, Dauer).
-- [ ] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt nur die Wartung
-      des Routers (`maintenance`), nicht die der Flotte (`settings.maintenance.fleet_until`).
+- [x] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
+      `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt jetzt einen Eintrag ins
+      Audit (`net_audit.py`): wer, wann, `scope: fleet`, Dauer. Die Wartung eines einzelnen
+      Routers läuft nicht über diese Route, sondern über seinen Schalter (ohne Audit-Eintrag).
+- [x] **Flottenwartung im Diagnose-Download:** der Block `intelligence` zeigt neben der Wartung
+      des Routers (`maintenance`) auch die der Flotte (`maintenance_fleet`,
+      `maintenance_fleet_until`).
 - [x] **Router ohne Platz zählt bei keinem Elternteil:** `behind` bzw. `dependants` des echten
       Elternteils und aller Router darüber wäre dann zu niedrig. Gelöst (Fix nach 1.59.5):
       `Topology.unsure_of` nennt jeden Router ohne Platz oder mit abgeleiteter Kante auf dem Weg

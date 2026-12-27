@@ -1,11 +1,13 @@
 /**
- * AlertsView — shows anomaly alerts + offline/warning devices.
- * Uses useAlerts hook for threshold-based rules, plus status-based checks.
+ * AlertsView — lists every open problem, one row each (rule alerts, then
+ * devices whose status no alert covers), plus uncounted hints. The rows and
+ * the number come from useProblems, like the status bar's.
  */
 
 import React from 'react';
 import { TopologyData, AccessPoint, Client, NodeStatus } from '../types';
-import { useAlerts, Alert } from '../useAlerts';
+import { useProblems, Alert } from '../useAlerts';
+import { countLabel } from '../utils/format';
 import { StatusDot } from './StatusDot';
 import { IconRouter, IconAP, IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
 
@@ -28,18 +30,9 @@ function ClientIcon({ category }: { category: Client['category'] }) {
 }
 
 export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }: Props) {
-  const anomalyAlerts = useAlerts(data);
-
-  // Status-based checks (offline / warning nodes)
-  const offlineNodes   = data.accessPoints.filter(a => a.status === 'offline');
-  const warningNodes   = data.accessPoints.filter(a => a.status === 'warning');
-  const offlineClients = data.clients.filter(c => c.status === 'offline');
-  const warningClients = data.clients.filter(c => c.status === 'warning');
-  // A placeholder gateway (no routers in the snapshot) is not "offline".
-  const gwOffline      = !data.noRouters && data.gateway.status !== 'online';
-
-  const statusTotal = offlineNodes.length + warningNodes.length + offlineClients.length + warningClients.length + (gwOffline ? 1 : 0);
-  const total = anomalyAlerts.length + statusTotal;
+  const { critical, warning, statusGateway, statusAPs, statusClients, hints, total } = useProblems(data);
+  const offlineClients = statusClients.filter(c => c.status === 'offline');
+  const warningClients = statusClients.filter(c => c.status === 'warning');
 
   // Build AP name lookup
   const apNames = new Map<string, string>();
@@ -56,7 +49,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
     if (alert.nodeType === 'client') { const cl = clientById.get(alert.nodeId); if (cl) onSelectClient(cl); }
   }
 
-  if (total === 0) {
+  if (total === 0 && hints.length === 0) {
     return (
       <div className="topo-view">
         <div className="view-header">
@@ -71,36 +64,36 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
     );
   }
 
-  const criticalAlerts = anomalyAlerts.filter(a => a.severity === 'critical');
-  const warningAlerts  = anomalyAlerts.filter(a => a.severity === 'warning');
-
   return (
     <div className="topo-view">
       <div className="view-header">
         <span className="view-title">Alarme</span>
-        <span className="view-count alert-count">{total} Problem{total !== 1 ? 'e' : ''}</span>
+        <span className={`view-count${total > 0 ? ' alert-count' : ''}`}>
+          {countLabel(total, 'Problem', 'Probleme')}
+          {hints.length > 0 && ` · ${countLabel(hints.length, 'Hinweis', 'Hinweise')}`}
+        </span>
       </div>
 
       {/* ── Anomaly alerts: critical ── */}
-      {criticalAlerts.length > 0 && (
-        <AlertSection heading={`${criticalAlerts.length} kritisch`} severity="offline">
-          {criticalAlerts.map(alert => (
+      {critical.length > 0 && (
+        <AlertSection heading={`${critical.length} kritisch`} severity="offline">
+          {critical.map(alert => (
             <AnomalyRow key={alert.id} alert={alert} onClick={() => handleAlertClick(alert)} />
           ))}
         </AlertSection>
       )}
 
       {/* ── Anomaly alerts: warning ── */}
-      {warningAlerts.length > 0 && (
-        <AlertSection heading={`${warningAlerts.length} Warnung${warningAlerts.length !== 1 ? 'en' : ''}`} severity="warning">
-          {warningAlerts.map(alert => (
+      {warning.length > 0 && (
+        <AlertSection heading={`${warning.length} Warnung${warning.length !== 1 ? 'en' : ''}`} severity="warning">
+          {warning.map(alert => (
             <AnomalyRow key={alert.id} alert={alert} onClick={() => handleAlertClick(alert)} />
           ))}
         </AlertSection>
       )}
 
       {/* ── Status-based: gateway ── */}
-      {gwOffline && (
+      {statusGateway && (
         <AlertSection heading={`Gateway ${data.gateway.status}`} severity={data.gateway.status}>
           <AlertNodeRow
             icon={<IconRouter size={16} />}
@@ -112,26 +105,10 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
         </AlertSection>
       )}
 
-      {/* ── Offline APs ── */}
-      {offlineNodes.length > 0 && (
-        <AlertSection heading={`${offlineNodes.length} AP offline`} severity="offline">
-          {offlineNodes.map(ap => (
-            <AlertNodeRow
-              key={ap.id}
-              icon={<IconAP size={15} />}
-              name={ap.name}
-              sub={ap.model + ' · ' + ap.ip}
-              status="offline"
-              onClick={() => onSelectAP(ap)}
-            />
-          ))}
-        </AlertSection>
-      )}
-
       {/* ── Warning APs ── */}
-      {warningNodes.length > 0 && (
-        <AlertSection heading={`${warningNodes.length} AP mit Warnung`} severity="warning">
-          {warningNodes.map(ap => (
+      {statusAPs.length > 0 && (
+        <AlertSection heading={`${statusAPs.length} AP mit Warnung`} severity="warning">
+          {statusAPs.map(ap => (
             <AlertNodeRow
               key={ap.id}
               icon={<IconAP size={15} />}
@@ -171,6 +148,15 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
           ))}
         </AlertSection>
       )}
+
+      {/* ── Hints (severity info): listed, not counted as problems ── */}
+      {hints.length > 0 && (
+        <AlertSection heading={countLabel(hints.length, 'Hinweis (kein Problem)', 'Hinweise (keine Probleme)')} severity="info">
+          {hints.map(alert => (
+            <AnomalyRow key={alert.id} alert={alert} onClick={() => handleAlertClick(alert)} />
+          ))}
+        </AlertSection>
+      )}
     </div>
   );
 }
@@ -179,7 +165,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient }
 
 function AlertSection({ heading, severity, children }: {
   heading: string;
-  severity: NodeStatus | 'offline';
+  severity: NodeStatus | 'info';
   children: React.ReactNode;
 }) {
   return (
@@ -195,7 +181,7 @@ function AnomalyRow({ alert, onClick }: { alert: Alert; onClick: () => void }) {
     <div className={`alert-row alert-anomaly alert-anomaly--${alert.severity}`} onClick={onClick}>
       <div className="alert-row__icon">
         <span className={`anomaly-icon anomaly-icon--${alert.severity}`}>
-          {alert.severity === 'critical' ? '✕' : '!'}
+          {alert.severity === 'critical' ? '✕' : alert.severity === 'info' ? 'i' : '!'}
         </span>
       </div>
       <div className="alert-row__info">
