@@ -7,6 +7,7 @@
  * stays "unbekannt".
  */
 
+import { recordText } from '../records/recordModel';
 import type { Client, TopologyData } from '../types';
 import type { Alert, Problems } from '../useAlerts';
 import { signalQuality } from '../layout';
@@ -72,11 +73,11 @@ export function receptionOf(c: Client): Reception | null {
 
 const hexOnly = (s: string): string => s.replace(/[\s:.-]/g, '').toLowerCase();
 
-/** Search by name, IP, manufacturer or MAC (with ":", "-", "." or nothing between). */
+/** Search by name, IP, manufacturer, record or MAC (with ":", "-", "." or nothing between). */
 export function matchesDevice(c: Client, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  if ([c.name, c.hostname, c.ip, c.mac, c.manufacturer ?? ''].some(v => v.toLowerCase().includes(q))) return true;
+  if ([c.name, c.hostname, c.ip, c.mac, c.manufacturer ?? '', recordText(c.record)].some(v => v.toLowerCase().includes(q))) return true;
   const hex = hexOnly(q);
   return hex.length >= 4 && /^[0-9a-f]+$/.test(hex) && hexOnly(c.mac).includes(hex);
 }

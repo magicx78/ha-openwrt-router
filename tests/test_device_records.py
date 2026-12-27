@@ -240,6 +240,13 @@ async def test_owner_and_note_only_for_administrators() -> None:
     }
     seen = dr.annotate_snapshot(hass, {"nodes": [node(PHONE)]}, admin=True)
     assert seen["nodes"][0]["attributes"]["record"]["note"] == "geheim"
+    wired = {"mac": PHONE, "name": "Handy"}
+    router = {
+        "type": "router",
+        "attributes": {"port_stats": [{"connected_devices": [wired]}]},
+    }
+    dr.annotate_snapshot(hass, {"nodes": [router]}, admin=True)
+    assert wired["record"]["owner"] == "Test"  # else a form would clear it
     plain = {"nodes": [node(PC)]}
     assert dr.annotate_snapshot(fake_hass(), plain, admin=True) is plain
 

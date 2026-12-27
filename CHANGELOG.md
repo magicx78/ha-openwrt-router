@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Geräteakte: eigener Name, Art, Besitzer und Notiz je Gerät** ([docs/device-records.md](docs/device-records.md)).
+  Administratoren tragen sie in „Einfach“ und „Experte“ ein. Der Name erscheint im ganzen Panel und in den
+  Dashboard-Karten, auch für Kabelgeräte. Gespeichert wird nur in Home Assistant, nicht auf den Routern;
+  Besitzer und Notiz bekommen nur Administratoren. Namen aus dem Security Center gelten weiter.
+- **Alle bekannten Geräte** im Panel: auch Geräte am Kabel und solche, die gerade nicht da sind.
+
 ## [1.62.0] - 2026-12-27
 
 ### Added

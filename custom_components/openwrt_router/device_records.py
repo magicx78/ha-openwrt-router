@@ -251,7 +251,7 @@ async def async_setup_device_records(hass: HomeAssistant) -> None:
 def annotate_snapshot(
     hass: Any, snapshot: dict[str, Any], *, admin: bool
 ) -> dict[str, Any]:
-    """Put kind, owner and note on the client nodes of a fresh snapshot.
+    """Put the record on the clients and port devices of a fresh snapshot.
 
     The names are already there (``topology_mesh``). Done per request, so
     owner and note never enter a snapshot that is built for something else.
@@ -260,9 +260,16 @@ def annotate_snapshot(
     if records is None:
         return snapshot
     for node in snapshot.get("nodes", []):
-        if node.get("type") != "client":
-            continue
-        attrs = node.setdefault("attributes", {})
-        if (record := records.get(attrs.get("mac"))) is not None:
-            attrs["record"] = public(record, admin=admin)
+        attrs = node.get("attributes") or {}
+        devices = [attrs] if node.get("type") == "client" else []
+        if node.get("type") == "router":
+            devices = [
+                device
+                for port in attrs.get("port_stats") or []
+                for device in port.get("connected_devices") or []
+                if not device.get("is_router")
+            ]
+        for device in devices:
+            if (record := records.get(device.get("mac"))) is not None:
+                device["record"] = public(record, admin=admin)
     return snapshot

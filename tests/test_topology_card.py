@@ -33,6 +33,8 @@ BUNDLE_VERSIONS = {
     "a0a1126fee593e9da4f64283493598a43d98d5e6a197db26f8d9d0efc13e4f78": "20261227-cards3-map",
     # 1.62.0: all parts of the release together
     "386ce02f604fca07864e9c5bbc457e80d402477aad103c391cfbf39b9c2f508c": "20261227-cards5",
+    # device records
+    "d319b5583823b63c45a98c5418337e204f97d718e22a23bfeb7e3cd22da36480": "20261227-cards6",
 }
 
 
