@@ -11,6 +11,7 @@ export function createMockRecordApi(admin: boolean, data: TopologyData, onSaved:
   const records = new Map<string, DeviceRecord>([
     ['00:00:5e:00:53:21', { name: 'PC Büro', kind: 'computer', owner: 'Test', note: 'Steht unter dem Tisch.\nKabel an LAN 2.' }],
   ]);
+  const known = new Set<string>(['00:00:5e:00:53:21']);
   const devices: KnownDevice[] = [
     ...data.clients.map((c): KnownDevice => ({
       ...base, mac: c.mac.toLowerCase(), ha_name: c.haName ?? null, hostname: c.hostname, ip: c.ip, vendor: c.manufacturer ?? null, link: 'wifi',
@@ -29,7 +30,7 @@ export function createMockRecordApi(admin: boolean, data: TopologyData, onSaved:
     isAdmin: () => admin,
     list: async () => ({
       can_edit: admin, total: devices.length,
-      devices: devices.map(d => ({ ...d, record: shown(d.mac), ha_name: shown(d.mac)?.name ?? d.ha_name })),
+      devices: devices.map(d => ({ ...d, record: shown(d.mac), ...(admin ? { trust: known.has(d.mac) ? 'known' : 'new' } : {}), ha_name: shown(d.mac)?.name ?? d.ha_name })),
     }),
     save: async (mac, input) => {
       records.set(mac.toLowerCase(), {
@@ -37,6 +38,7 @@ export function createMockRecordApi(admin: boolean, data: TopologyData, onSaved:
       });
       onSaved();
     },
+    confirm: async mac => { known.add(mac.toLowerCase()); },
     wake: async mac => ({ near: mac !== '00:00:5e:00:53:22' }),
   };
 }

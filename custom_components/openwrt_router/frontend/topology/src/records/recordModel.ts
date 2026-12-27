@@ -81,3 +81,19 @@ export const canWake = (d: KnownDevice): boolean => d.link !== 'wifi' && !d.rand
 export const wakeText = ({ near }: WakeAnswer): string => near === false
   ? 'Gesendet, kommt aber wahrscheinlich nicht an: Das Gerät liegt in einem anderen Netz als Home Assistant.'
   : 'Wecksignal gesendet. Der Start dauert oft ein bis zwei Minuten. Bleibt das Gerät aus, ist an ihm das Aufwecken über das Netzwerk (Wake-on-LAN) wahrscheinlich nicht eingeschaltet.';
+
+/**
+ * What the form says about the trust state of the Security Center; null: it is
+ * off or did not answer. A quarantined device is not offered (the backend
+ * refuses it), it belongs into the Security Center.
+ */
+export function trustLine(trust: string | null | undefined): { text: string; offer: boolean } | null {
+  switch (trust) {
+    case 'known': return { text: 'Du hast dieses Gerät als bekannt bestätigt.', offer: false };
+    case 'quarantined': return { text: 'Dieses Gerät ist im Security Center unter Quarantäne.', offer: false };
+    case 'suspicious': return { text: 'Das Security Center hat hier mehrere Auffälligkeiten gesehen. Bestätige es nur, wenn du sicher bist.', offer: true };
+    case 'new':
+    case 'unrecognized': return { text: 'Dann meldet das Security Center es nicht mehr als neu oder unbekannt.', offer: true };
+    default: return null;
+  }
+}

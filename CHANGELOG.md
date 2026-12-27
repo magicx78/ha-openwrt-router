@@ -13,10 +13,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Zeitreise aus der Topologie öffnen:** Rechtsklick auf einen Router → „Zeitreise“, schon auf ihn gefiltert.
 - **Router-Karte:** Die Aktivitäts-LED blinkt ab dem ersten Blick, weil Home Assistant den Verkehr je Port jetzt
   selbst misst (Mittel zwischen zwei Abfragen). Die Port-Details zeigen ihn als „Verkehr“.
+- **„Ich kenne dieses Gerät“** steht jetzt im Geräteformular („Name und Notiz ändern“), solange das Security Center
+  an ist. Vorher ging das nur im Security Center.
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
 - **Dashboard-Karte:** Download und Upload mit Verlauf und Höchstwert der letzten Stunde.
 - **Selbstheilung:** Der Freigabe-Dialog sagt, wenn Geräte mit fest eingetragenem DNS-Server nicht zu sehen sind.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-portrate1`, `_CARDS_VERSION`
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-know1`, `_CARDS_VERSION`
   `20261227-cards-portrate1`.
 
 ### Fixed

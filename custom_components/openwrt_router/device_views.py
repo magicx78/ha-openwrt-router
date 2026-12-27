@@ -13,6 +13,7 @@ Checks and errors as in the sister routes (``usage_views``).
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any, Final
 
 from aiohttp import web
@@ -31,6 +32,7 @@ from .device_records import (
 )
 from .mac_utils import is_locally_administered
 from .oui import lookup_vendor
+from .security_center import async_get_security_center
 from .security_views import NO_STORE, RequestError, error_response, read_body
 from .topology_mesh import _apply_ha_names, _build_known_router_index
 from .topology_ports import normalize_mac
@@ -122,6 +124,15 @@ def _router_entries(hass: HomeAssistant) -> list[Any]:
     return [e for e in entries if not is_switch_entry(e)]
 
 
+def _trust_states(hass: HomeAssistant) -> Callable[[str], str | None]:
+    """MAC -> trust state of the Security Center; None while it is off."""
+    center = async_get_security_center(hass)
+    if center is None or not center.enabled:
+        return lambda _mac: None
+    now = dt_util.utcnow().timestamp()
+    return lambda mac: center.trust.state(mac, now).value
+
+
 def device_list(
     hass: HomeAssistant, records: DeviceRecords, *, admin: bool
 ) -> dict[str, Any]:
@@ -135,6 +146,7 @@ def device_list(
         for mac, facts in found.items()
     ]
     _apply_ha_names(hass, nodes, entries)
+    trust = _trust_states(hass) if admin else None
     rows = []
     for node in nodes:
         attrs = node["attributes"]
@@ -155,6 +167,7 @@ def device_list(
                 "link": attrs.get("link"),
                 "router": attrs.get("router"),
                 "record": None if record is None else public(record, admin=admin),
+                **({} if trust is None else {"trust": trust(mac)}),
             }
         )
     # Devices with a record and those that are there survive the cut.

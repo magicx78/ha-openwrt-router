@@ -241,7 +241,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (27)
+### Machbar ohne echte Hardware (25)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -338,10 +338,6 @@ Nächste Kandidaten für die Umsetzung.
       „Alarme“ danach zusammenführen. (Network Intelligence)
 - [ ] Per-Client Traffic Chart — RX/TX-Verlauf pro WLAN-Client
   (Topology Frontend (Wunschliste, unverändert offen))
-- [ ] Bridge-FDB-Visualisierung im PortStrip (welcher Port sieht welche MACs)
-  (Topology Frontend (Wunschliste, unverändert offen))
-- [ ] **„Kenne ich“ außerhalb des Security Centers** anbieten (bestätigen im Geräteformular).
-  (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **7. Übersicht offener Türen:** UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
@@ -1249,6 +1245,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       `ClientConnectionUptimeSensor` (`client_entities.py`)
 - [x] Link-Quality-Metriken (Signal/Noise pro Radio) — `OpenWrtRadioSensor` (`sensor.py`)
 - Parental Control: siehe „Internet-Pause je Gerät“ im nächsten Abschnitt.
+- [x] Welcher Port sieht welche MACs: steht seit 1.21 in den Port-Details („Verbundene Geräte“, aus der Bridge-FDB).
 
 ### Ideen aus dem Vergleich mit ähnlicher Software (2026-12-27)
 
@@ -1272,6 +1269,7 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   mit simulierten Routern und Beispieldaten im Browser geprüft.
 - [x] **Liste aller bekannten Geräte am echten Panel angesehen** (1.63.0, 2026-12-27): 88 Geräte am WLAN, am
   Kabel und ausgeschaltet; nichts geändert.
+- [x] **„Ich kenne dieses Gerät“** im Geräteformular, solange das Security Center an ist.
 - [x] **Geräteakte: Kabel-Erkennung** nutzt die gemeinsame Regel `wired_presence.py` und nennt den Router.
 - [x] **5. Gerät aufwecken** (docs/device-records.md): Knopf in der Liste aller bekannten Geräte, gesendet
   von Home Assistant, mit simulierten Routern geprüft.

@@ -28,6 +28,8 @@
 .record-form textarea { resize: vertical; }
 .record-form input::placeholder { color: var(--text-muted); }
 .record-form__wide, .record-form__hint, .record-form__error, .record-form__buttons { grid-column: 1 / -1; }
+.record-form .record-form__check { flex-direction: row; align-items: flex-start; gap: 10px; line-height: 1.45; }
+.record-form .record-form__check input { accent-color: var(--acid); width: 20px; height: 20px; flex: none; margin: 0; }
 .record-form__hint { font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .record-form__error { font-size: 15px; line-height: 1.45; color: var(--warn); }
 .record-form__buttons { display: flex; flex-wrap: wrap; gap: 10px; }
