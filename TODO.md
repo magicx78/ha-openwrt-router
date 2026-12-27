@@ -6,6 +6,16 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ## Backlog
 
+### Offen aus den Dashboard-Karten (noch in keinem Release)
+
+- [ ] **Nach dem Update an der echten Instanz prüfen:** beide Karten im Karten-Auswahlfenster, Suche nach
+  Name und MAC, gleiche Problemzahl wie im Panel, Anzeige am Handy und in der App.
+- [ ] **Alte Karte ablösen:** Auf dem Dashboard „alt“ liegt noch die von Hand installierte
+  `custom:openwrt-topology-card`; `lovelace/network-topology-card.html` ist ihr Vorläufer im Repo.
+  Beides erst nach Rückfrage entfernen.
+- [ ] **Verlauf der Internet-Datenrate** in der großen Karte (heute nur der aktuelle Wert).
+- [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch).
+
 ### Offen aus der Fehlersuche 2026-12-27
 
 - [ ] **Schnittstellen-Raten:** Zeitmessung wie bei der WAN-Rate (monotone Uhr direkt am Abruf,
@@ -926,8 +936,8 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       (SSH-Fallback-Notification, Outage-Notification, Event-Timeline-Meldungen
       „WAN verbunden/getrennt", „CPU-Last erhöht", …) übersetzbar machen.
       Hängt sinnvoll mit der Repairs-Migration zusammen.
-- [ ] **`topology_card`-WIP-Modul** — Import ist seit v1.19.0 geguardet; Modul
-      fertigstellen oder Guard + Referenzen entfernen.
+- [x] **`topology_card`-WIP-Modul** — fertig: liefert die beiden Dashboard-Karten aus
+      (`docs/dashboard-cards.md`).
 - [ ] Optional: **pytest-homeassistant-custom-component** als zusätzliche
       Smoke-Test-Ebene (echte `hass`-Fixture für Setup/Unload/Config-Flow) —
       bestehende Mock-Suite bleibt die Basis.

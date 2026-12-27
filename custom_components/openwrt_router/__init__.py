@@ -664,21 +664,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
             exc_info=True,
         )
 
-    # Register the openwrt-topology-card Lovelace resource (idempotent).
-    # Auto-served so users don't need a manual entry under Dashboards → Resources.
-    # Optional: a release may ship without the (WIP) topology_card module — its
-    # absence must NOT break integration setup, so import defensively.
+    # Announce the two dashboard cards to the frontend (idempotent).  An add-on
+    # like the panel: a failure must not break the integration setup.
     try:
         from .topology_card import async_setup_topology_card
 
         await async_setup_topology_card(hass)
-    except ImportError:
-        _LOGGER.debug(
-            "topology_card module not present — skipping Lovelace card resource"
-        )
     except Exception:
         _LOGGER.warning(
-            "Topology card resource setup failed for '%s'",
+            "Dashboard card setup failed for '%s'",
             entry.title,
             exc_info=True,
         )

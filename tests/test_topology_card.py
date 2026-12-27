@@ -1,0 +1,83 @@
+"""Dashboard cards: the bundle is announced once, withdrawn with the last entry,
+and a rebuilt bundle cannot ship under an old URL."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from homeassistant.components.frontend import DATA_EXTRA_MODULE_URL
+
+from custom_components.openwrt_router import topology_card as card
+from custom_components.openwrt_router.topology_panel import (
+    async_setup_topology_panel,
+    async_teardown_topology_panel,
+)
+
+BUNDLE = (
+    Path(card.__file__).resolve().parent / "frontend" / "dist" / "router-cards.js"
+)
+
+# bundle sha256 → _CARDS_VERSION it shipped with. A rebuilt bundle needs a new
+# line here AND a new version (browsers keep the old file otherwise).
+BUNDLE_VERSIONS = {
+    "9f26ef12e40ee64066aaad6e467e22f8446708670426557bd83cada0a0dd5cc8": "20261227-cards1",
+}
+
+
+@pytest.fixture
+def hass():
+    hass = MagicMock()
+    hass.data = {DATA_EXTRA_MODULE_URL: set()}
+    hass.http.async_register_static_paths = AsyncMock()
+    base = "custom_components.openwrt_router.topology_panel"
+    with (
+        patch(f"{base}.async_register_panel", new=AsyncMock()),
+        patch(f"{base}.async_remove_panel", new=MagicMock()),
+    ):
+        yield hass
+
+
+async def test_announced_once_and_withdrawn_with_the_last_entry(hass):
+    urls = hass.data[DATA_EXTRA_MODULE_URL]
+    for _ in range(2):
+        await async_setup_topology_panel(hass)
+        await card.async_setup_topology_card(hass)
+    assert urls == {card._CARDS_URL}
+
+    # one of two routers reloads: the cards stay
+    await async_teardown_topology_panel(hass)
+    await card.async_teardown_topology_card(hass)
+    assert urls == {card._CARDS_URL}
+
+    await async_teardown_topology_panel(hass)
+    await card.async_teardown_topology_card(hass)
+    assert urls == set()
+    await card.async_teardown_topology_card(hass)  # twice is harmless
+
+    await async_setup_topology_panel(hass)
+    await card.async_setup_topology_card(hass)
+    assert urls == {card._CARDS_URL}
+
+
+async def test_not_announced_while_the_file_is_not_served(hass):
+    await card.async_setup_topology_card(hass)
+    assert hass.data[DATA_EXTRA_MODULE_URL] == set()
+
+
+def test_bundle_is_pinned_to_its_version():
+    digest = hashlib.sha256(BUNDLE.read_bytes()).hexdigest()
+    assert BUNDLE_VERSIONS.get(digest) == card._CARDS_VERSION
+    assert len(set(BUNDLE_VERSIONS.values())) == len(BUNDLE_VERSIONS)
+
+
+def test_bundle_is_small_and_loads_nothing_from_outside():
+    text = BUNDLE.read_text(encoding="utf-8")
+    assert len(text) < 150_000  # loaded on every Home Assistant page
+    assert "process.env" not in text
+    assert "react-dom" not in text
+    assert "innerHTML" not in text  # device names come from DHCP
+    for tag in ("openwrt-router-mini-card", "openwrt-router-card"):
+        assert tag in text

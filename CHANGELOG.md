@@ -4,6 +4,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Zwei Dashboard-Karten.** „OpenWrt Router (klein)“ zeigt auf einen Blick, ob alles läuft;
+  „OpenWrt Router (groß)“ füllt eine ganze Dashboard-Seite. Oben steht eine Gerätesuche nach Name
+  oder MAC-Adresse (auch IP, Hersteller, Router und nicht verbundene Geräte). Inhalt und Reihenfolge
+  sind im Karten-Editor einstellbar, dazu Ansicht „Einfach“ oder „Experte“ und zwei Aussehen. Die
+  Integration liefert die Karten selbst aus, ohne Eintrag unter „Ressourcen“. Sie zeigen nur an und
+  folgen der Freigabe des Netzwerk-Panels. Siehe `docs/dashboard-cards.md`.
+
 ### Fixed
 
 - **Geräte galten beim Wechsel des Access Points kurz als „abwesend“.** Die Router werden

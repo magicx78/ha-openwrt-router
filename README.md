@@ -59,6 +59,14 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.
 
+### 🧩 Dashboard-Karten
+
+Zwei Karten für dein eigenes Dashboard: eine kleine („Läuft alles?“) und eine große, die eine ganze
+Seite füllt, mit Gerätesuche nach Name oder MAC-Adresse. Was sie zeigen, stellst du im Karten-Editor
+ein, in der Ansicht „Einfach“ oder „Experte“. Anleitung: [docs/dashboard-cards.md](docs/dashboard-cards.md)
+
+![Kleine Dashboard-Karte](docs/images/dashboard-cards/klein.jpg)
+
 ### 🩺 Network Intelligence & Client-Stabilität
 
 Die Diagnose wertet vorhandene Daten aus und zeigt Ereignisse, Vorfälle und mögliche Ursachen. Ein Health-Score fasst den Zustand zusammen, sofern genügend aktuelle Daten vorliegen. Für WLAN-Clients gibt es zusätzlich eine Stabilitätsansicht.
