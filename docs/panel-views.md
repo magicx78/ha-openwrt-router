@@ -1,0 +1,35 @@
+# Panel: Ansicht „Einfach“ und „Experte“
+
+Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
+`custom_components/openwrt_router/frontend/topology/src/simple/`.
+
+| | Einfach | Experte |
+|---|---|---|
+| Für wen | Alle, die nur wissen wollen, ob es läuft | Administratoren, Technikinteressierte |
+| Aufbau | Eine Seite | Tabs, Karte, Enterprise-Module |
+| Zustand | Ein Satz, vier Kacheln | Statusleiste, Fußzeile, Messwerte |
+| Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem |
+| Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller |
+| Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
+
+## Regeln
+
+- **Nur Anzeige, keine Rechte.** Der Schalter gibt nichts frei und sperrt nichts. Wer was lesen oder
+  ändern darf, prüft das Backend bei jedem Aufruf. Reine Admin-Tabs bleiben auch in „Experte“ für
+  andere Benutzer verborgen.
+- **Vorgabe:** Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Eine gewählte
+  Ansicht geht vor. Sie liegt nur im Browser (`localStorage`, `openwrt-topology-view`), gilt also je
+  Gerät und nicht je Benutzerkonto.
+- **Gleiche Problemzahl.** Beide Ansichten nutzen `collectProblems`. „Einfach“ fasst zusammen, die
+  Summe bleibt gleich (Test in `simple.test.mjs`). Eine neue Regel in `useAlerts.ts` braucht dort
+  einen Text in `simpleModel.ts`, sonst erscheint sie als „weiterer Hinweis“.
+- **Nichts behaupten, was die Daten nicht sagen.** Ohne Messung steht „Unbekannt“. Antwortet der
+  Hauptrouter Home Assistant nicht, ist auch der Zustand des Internets unbekannt.
+- **Empfang:** ab −65 dBm „gut“, ab −75 dBm „mittel“, darunter „schwach“ (`signalQuality`). Kein Wert
+  bei Kabel, altem Stand oder fehlender Messung.
+- Schlechter Empfang einzelner Geräte allein macht die Kopfzeile nicht gelb.
+
+## Entwicklung
+
+`npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
+`mockData.ts`.

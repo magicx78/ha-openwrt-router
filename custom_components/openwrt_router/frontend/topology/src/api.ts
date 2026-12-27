@@ -967,6 +967,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       apId,
       category: guessCategory(hostname, attr?.ssid as string | undefined),
       signal: signal ?? -65,
+      signalKnown: signal != null,
       band: rawBand ? formatBand(rawBand) : '',
       status: signalStatus(signal),
       manufacturer: vendor,

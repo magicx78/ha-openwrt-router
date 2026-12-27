@@ -19,6 +19,7 @@ before(async () => {
         "export { CardStore, errorText } from './cardStore';",
         "export { TopologyFetchError } from '../api';",
         "export { MOCK_DATA } from '../mockData';",
+        "export { internetInfo } from '../simple/simpleModel';",
         "export { collectProblems } from '../useAlerts';",
         "export { dashboardForm, miniForm } from './configForm';",
       ].join('\n'),
@@ -31,7 +32,7 @@ before(async () => {
 
 const dev = (over) => ({
   id: 'x', kind: 'device', name: '', hostname: '', ip: '', mac: '', manufacturer: '', routerId: 'r', where: 'Flur',
-  wifi: true, band: '', status: 'online', stale: false, ...over,
+  link: 'wlan', band: '', status: 'online', stale: false, ...over,
 });
 
 test('config: defaults, order kept, duplicates dropped, unknown keys named', () => {
@@ -121,14 +122,33 @@ test('problems: exactly as many rows as the panel counts', () => {
   for (const r of rows) assert.doesNotMatch(r.text, /dBm|CPU|RAM|Backhaul/, r.id);
 });
 
-test('internet: every state in plain words', () => {
-  const at = (gateway, extra = {}) => M.internetState({ gateway: { status: 'online', ...gateway }, ...extra });
-  assert.equal(at({ wanConnected: true, pingMs: 9 }).level, 'ok');
-  assert.equal(at({ wanConnected: true, pingMs: null }).level, 'warn');
-  assert.equal(at({ wanConnected: false, pingMs: 9 }).level, 'bad');
-  assert.equal(at({ status: 'offline', wanConnected: true }).level, 'bad');
-  assert.equal(at({}).level, 'unknown');
-  assert.equal(at({}, { noRouters: true }).level, 'unknown');
+test('internet: the rule of the panel, with a short word for the tile', () => {
+  const at = (gateway, extra = {}) => {
+    const data = { gateway: { status: 'online', ...gateway }, ...extra };
+    const net = M.internetState(data);
+    const { tone, label, detail } = M.internetInfo(data);
+    assert.deepEqual([net.level, net.label, net.detail], [tone, label, detail]);
+    return [net.level, net.short];
+  };
+  assert.deepEqual(at({ wanConnected: true, pingMs: 9 }), ['ok', 'läuft']);
+  assert.deepEqual(at({ wanConnected: true, pingMs: null }), ['warn', 'gestört']);
+  assert.deepEqual(at({ wanConnected: true, pingMs: 250 }), ['warn', 'langsam']);
+  assert.deepEqual(at({ wanConnected: false, pingMs: 9 }), ['ok', 'läuft']); // an answer beats the flag
+  assert.deepEqual(at({ wanConnected: false, pingMs: null }), ['bad', 'weg']);
+  assert.deepEqual(at({ status: 'offline', wanConnected: true }), ['unknown', 'unbekannt']);
+  assert.deepEqual(at({}), ['unknown', 'unbekannt']);
+  assert.deepEqual(at({}, { noRouters: true }), ['unknown', 'unbekannt']);
+});
+
+test('devices: no reception without a reading or with old data', () => {
+  const wlan = { hostname: '', ip: '', mac: '', apId: 'gw', signal: -80, band: '5 GHz', status: 'online', connectionType: 'wireless' };
+  const rows = M.deviceRows({ ...M.MOCK_DATA, clients: [
+    { ...wlan, id: 'a', name: 'ohne Messwert', signalKnown: false }, { ...wlan, id: 'b', name: 'alt', stale: true },
+    { ...wlan, id: 'c', name: 'aktuell', signalKnown: true }, { ...wlan, id: 'd', name: 'offen', connectionType: 'unknown', band: '' },
+  ] });
+  assert.deepEqual(rows.map(r => r.signal), [undefined, undefined, -80, undefined]);
+  assert.deepEqual(M.weakDevices(rows).map(r => r.id), ['c']);
+  assert.equal(rows[3].link, 'unknown');
 });
 
 test('devices: the placeholder signal of a cable device is never shown', () => {
@@ -137,8 +157,8 @@ test('devices: the placeholder signal of a cable device is never shown', () => {
     { id: 'w', name: 'Handy', hostname: '', ip: '', mac: '', apId: 'gw', signal: -76, band: '5 GHz', status: 'warning', connectionType: 'wireless' },
   ] };
   const [cable, wifi] = M.deviceRows(data);
-  assert.deepEqual([cable.wifi, cable.signal, cable.band], [false, undefined, '']);
-  assert.deepEqual([wifi.wifi, wifi.signal, M.isWeak(wifi)], [true, -76, true]);
+  assert.deepEqual([cable.link, cable.signal, cable.band], ['kabel', undefined, '']);
+  assert.deepEqual([wifi.link, wifi.signal, M.isWeak(wifi)], ['wlan', -76, true]);
 });
 
 test('routers: filter by HA device; an unknown device shows none instead of all', () => {

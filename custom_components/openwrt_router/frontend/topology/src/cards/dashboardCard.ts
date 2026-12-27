@@ -63,16 +63,18 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
   private status(data: TopologyData, routers: RouterRow[], devices: DeviceRow[]): Child {
     const net = internetState(data);
     const on = routers.filter(r => r.status !== 'offline').length;
-    const wifi = devices.filter(d => d.wifi).length;
+    const wifi = devices.filter(d => d.link === 'wlan').length;
+    const cable = devices.filter(d => d.link === 'kabel').length;
+    const other = devices.length - wifi - cable;
     const problems = problemRows(data);
     const score = data.intelligence?.fleetScore;
     const tile = (name: string, value: string, label: string, state = '', sub = ''): HTMLElement =>
       h('div', { class: `kpi ${state}` }, icon(name), h('div', null, h('b', null, value), h('span', null, label), sub && h('small', null, sub)));
     return h('div', { class: 'kpis' },
-      tile(net.level === 'bad' ? 'web-off' : 'web', net.level === 'ok' ? 'Läuft' : net.level === 'bad' ? 'Weg' : net.level === 'warn' ? 'Gestört' : '–',
+      tile(net.level === 'bad' ? 'web-off' : 'web', net.short[0].toUpperCase() + net.short.slice(1),
         'Internet', net.level, this.expert && data.gateway.pingMs != null ? `${num(data.gateway.pingMs, 1)} ms` : ''),
       tile('router-wireless', `${on} von ${routers.length}`, 'Router an', on === routers.length ? 'ok' : 'bad'),
-      tile('devices', String(devices.length), 'Geräte verbunden', '', `${wifi} WLAN · ${devices.length - wifi} Kabel`),
+      tile('devices', String(devices.length), 'Geräte verbunden', '', `${wifi} WLAN · ${cable} Kabel${other ? ` · ${other} unbekannt` : ''}`),
       tile(problems.length ? 'alert' : 'check-circle', problems.length ? String(problems.length) : 'Keine',
         problems.length === 1 ? 'Problem' : 'Probleme',
         !problems.length ? 'ok' : problems.some(p => p.level === 'bad') ? 'bad' : 'warn'),
@@ -97,7 +99,8 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
     const net = internetState(data);
     const fact = (k: string, v: Child): Child => v && h('div', null, h('dt', null, k), h('dd', null, v));
     return [
-      h('p', { class: 'state' }, levelIcon(net.level), h('b', null, net.text)),
+      h('p', { class: 'state' }, levelIcon(net.level), h('b', null, net.label)),
+      h('p', { class: 'note' }, net.detail),
       h('div', { class: 'rates' },
         h('div', null, h('small', null, 'Download'), h('b', null, `↓ ${formatBitRate(gw.wanTraffic?.downstream_bps)}`)),
         h('div', null, h('small', null, 'Upload'), h('b', null, `↑ ${formatBitRate(gw.wanTraffic?.upstream_bps)}`))),
@@ -109,7 +112,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
   }
 
   private router(r: RouterRow): Child {
-    const status = r.status === 'offline' ? 'nicht erreichbar' : r.status === 'warning' ? 'Warnung' : 'an';
+    const status = r.status === 'offline' ? 'antwortet nicht' : r.status === 'warning' ? 'läuft mit Einschränkung' : 'läuft';
     const pick = (): void => {
       if (!this.config.sections.includes('devices')) { navigate('/openwrt-topology'); return; }
       this.routerFilter = this.routerFilter === r.id ? '' : r.id;
@@ -124,7 +127,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
       title: 'Geräte an diesem Router zeigen', onClick: pick,
     },
       h('span', { class: 'head' }, h('i', { class: `dot ${r.status}` }), h('b', null, r.name), h('small', null, status)),
-      h('span', { class: 'sub' }, r.main ? 'Haupt-Router' : `über ${r.uplink}`,
+      h('span', { class: 'sub' }, r.main ? 'Hauptrouter' : `über ${r.uplink}`,
         this.expert && r.uplinkSignal !== undefined && ` (${r.uplinkSignal} dBm)`),
       h('span', { class: 'big' }, h('b', null, String(r.devices)), r.devices === 1 ? ' Gerät' : ' Geräte'),
       this.expert && [
@@ -179,7 +182,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
     if (!router) this.routerFilter = '';
     const pool = router ? all.filter(d => d.routerId === router.id) : all;
     const match: Record<DeviceFilter, (d: DeviceRow) => boolean> = {
-      all: () => true, wifi: d => d.wifi, cable: d => !d.wifi, weak: isWeak,
+      all: () => true, wifi: d => d.link === 'wlan', cable: d => d.link === 'kabel', weak: isWeak,
     };
     const rows = pool.filter(match[this.filter]).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
     const first = this.config.rows * 2;

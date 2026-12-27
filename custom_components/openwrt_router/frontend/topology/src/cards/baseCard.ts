@@ -2,6 +2,7 @@
 
 import type { HassLike } from '../api';
 import { installBrandFonts } from '../brand/owlBrand';
+import { CONNECTION_LABEL } from '../simple/simpleModel';
 import type { TopologyData } from '../types';
 import { formatBytes, num } from '../utils/format';
 import tokensCss from 'virtual:owl-tokens';
@@ -143,10 +144,10 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
     const open = this.open === key;
     const where = d.kind === 'away' ? `nicht verbunden${d.lastChanged ? `, ${ago((Date.now() - d.lastChanged) / 1000)}` : ''}`
       : d.kind === 'router' ? `Router · ${d.where}`
-      : `${d.wifi ? 'WLAN' : 'Kabel'} · ${d.where}${this.expert && d.band ? ` · ${d.band}` : ''}`;
+      : `${CONNECTION_LABEL[d.link]} · ${d.where}${this.expert && d.band ? ` · ${d.band}` : ''}`;
     return h('div', { class: `row ${d.kind} ${d.stale ? 'stale' : ''}` },
       h('button', { class: 'line', 'data-k': key, 'aria-expanded': String(open), onClick: () => this.toggle(key) },
-        icon(d.kind === 'router' ? 'router-wireless' : d.kind === 'away' ? 'lan-disconnect' : d.wifi ? 'wifi' : 'ethernet'),
+        icon(d.kind === 'router' ? 'router-wireless' : d.kind === 'away' ? 'lan-disconnect' : d.link === 'wlan' ? 'wifi' : d.link === 'kabel' ? 'ethernet' : 'devices'),
         h('span', { class: 'main' }, h('b', null, d.name), h('small', null, where)),
         value ? h('span', { class: 'value' }, value) : this.signal(d)),
       open && this.deviceDetails(d));

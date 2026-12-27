@@ -51,7 +51,10 @@ Geräte-Tracker dieser Integration für sie hat. Antippen klappt die Einzelheite
   Panel und Karten für alle.
 - Die Karten zeigen nur an. Sie schalten nichts und fragen keinen Router ab; sie lesen alle 30 Sekunden
   den vorhandenen Stand, alle Karten einer Seite zusammen einmal, im Hintergrund gar nicht.
-- Die Problemzahl ist dieselbe wie im Panel.
+- Problemzahl und Internet-Zustand kommen aus denselben Regeln wie im Panel ([Ansichten](panel-views.md)).
+  Karte und Panel sagen also nie Verschiedenes. Die Ansicht der Karte ist eine eigene Einstellung und
+  folgt nicht dem Schalter im Panel.
+- Empfang erscheint nur bei WLAN und nur mit aktuellem Messwert, sonst bleibt er leer.
 - „Meiste Daten“ zählt seit der letzten Verbindung des Geräts und nur im WLAN.
 - Die ältere, von Hand installierte Karte `custom:openwrt-topology-card` bleibt unberührt.
 

@@ -29,16 +29,15 @@ export class MiniCard extends BaseCard<MiniConfig> {
     const wan = data.gateway.wanTraffic;
     const level: Level = net.level === 'bad' || problems.some(p => p.level === 'bad') ? 'bad'
       : problems.length ? 'warn' : net.level;
-    const headline = level === 'ok' ? 'Alles in Ordnung' : level === 'unknown' ? net.text
-      : net.level === 'bad' ? net.text : countLabel(problems.length, 'Problem', 'Probleme');
+    const headline = level === 'ok' ? 'Alles in Ordnung' : level === 'unknown' ? net.detail
+      : net.level === 'bad' ? net.label : countLabel(problems.length, 'Problem', 'Probleme');
 
     const tile = (name: string, value: string, label: string, state = ''): HTMLElement =>
       h('div', { class: `tile ${state}` }, icon(name), h('b', null, value), h('small', null, label));
     const items: Record<MiniItem, () => Child> = {
       search: () => null, // sits above the body
       internet: () => tile(net.level === 'bad' ? 'web-off' : 'web',
-        this.expert && data.gateway.pingMs != null ? `${num(data.gateway.pingMs)} ms`
-          : net.level === 'ok' ? 'läuft' : net.level === 'bad' ? 'weg' : net.level === 'warn' ? 'gestört' : '–',
+        this.expert && data.gateway.pingMs != null ? `${num(data.gateway.pingMs)} ms` : net.short,
         'Internet', net.level),
       routers: () => tile('router-wireless', `${routers.length - down}/${routers.length}`, 'Router an', down ? 'bad' : 'ok'),
       devices: () => tile('devices', String(devices.length), devices.length === 1 ? 'Gerät' : 'Geräte'),

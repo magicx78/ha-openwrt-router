@@ -7,6 +7,7 @@
 
 import type { AccessPoint, Client, Gateway, NodeStatus, PortStat, SwitchNode, TopologyData } from '../types';
 import { signalQuality } from '../layout';
+import { connectionOf, internetInfo, receptionOf, type Connection, type Tone } from '../simple/simpleModel';
 import { collectProblems } from '../useAlerts';
 
 // ── Configuration ────────────────────────────────────────────────────────
@@ -101,16 +102,14 @@ export function parseMiniConfig(raw: Raw): MiniConfig {
 
 // ── Internet ─────────────────────────────────────────────────────────────
 
-export type Level = 'ok' | 'warn' | 'bad' | 'unknown';
+export type Level = Tone;
 
-export function internetState(data: TopologyData): { level: Level; text: string } {
-  const gw = data.gateway;
-  if (data.noRouters) return { level: 'unknown', text: 'Kein Router eingerichtet' };
-  if (gw.status === 'offline') return { level: 'bad', text: 'Haupt-Router nicht erreichbar' };
-  if (gw.wanConnected === false) return { level: 'bad', text: 'Internet ist weg' };
-  if (gw.pingMs === null) return { level: 'warn', text: 'Internet antwortet nicht' };
-  if (gw.wanConnected === undefined && gw.pingMs === undefined) return { level: 'unknown', text: 'Internet: noch unbekannt' };
-  return { level: 'ok', text: 'Internet läuft' };
+/** The panel's own rule (internetInfo), plus one short word for a tile. */
+export function internetState(data: TopologyData): { level: Level; short: string; label: string; detail: string } {
+  const { tone, label, detail } = internetInfo(data);
+  const short = tone === 'ok' ? 'läuft' : tone === 'bad' ? 'weg' : tone === 'unknown' ? 'unbekannt'
+    : data.gateway.pingMs === null ? 'gestört' : 'langsam';
+  return { level: tone, short, label, detail };
 }
 
 // ── Routers ──────────────────────────────────────────────────────────────
@@ -176,7 +175,7 @@ export interface DeviceRow {
   manufacturer: string;
   routerId: string;
   where: string;
-  wifi: boolean;
+  link: Connection;
   band: string;
   signal?: number;
   status: NodeStatus;
@@ -193,15 +192,14 @@ export interface DeviceRow {
 export function deviceRows(data: TopologyData): DeviceRow[] {
   const names = new Map([[data.gateway.id, data.gateway.name], ...data.accessPoints.map(a => [a.id, a.name] as const)]);
   return data.clients.map((c: Client): DeviceRow => {
-    const type = c.connectionType ?? 'unknown';
-    const wifi = type === 'unknown' ? c.isWifiClient !== false : type === 'wireless';
+    const link = connectionOf(c);
     const known = c.rxBytes != null || c.txBytes != null;
     return {
       id: c.id, kind: 'device', name: c.name, hostname: c.hostname, ip: c.ip, mac: c.mac,
       manufacturer: c.manufacturer ?? '', routerId: c.apId, where: names.get(c.apId) ?? 'unbekannt',
-      wifi, band: wifi ? c.band : '',
-      // The adapter fills a missing reading with -65; only Wi-Fi has a real one.
-      signal: wifi ? c.signal : undefined,
+      link, band: link === 'wlan' ? c.band : '',
+      // Only a real, current reading: the adapter fills a missing one with -65.
+      signal: receptionOf(c) === null ? undefined : c.signal,
       status: c.status, stale: c.stale === true, since: c.connectedSince,
       bytes: known ? (c.rxBytes ?? 0) + (c.txBytes ?? 0) : undefined,
       vlan: c.vlanId, webUrl: c.webUrl,
@@ -246,7 +244,7 @@ export function awayDevices(hass: HassRegistries | null, present: DeviceRow[]): 
     const changed = Date.parse(st.last_changed ?? '');
     rows.push({
       id: `away:${mac}`, kind: 'away', name: String(st.attributes?.friendly_name ?? mac), hostname: '', ip: '', mac,
-      manufacturer: '', routerId: '', where: '', wifi: false, band: '', status: 'offline', stale: false,
+      manufacturer: '', routerId: '', where: '', link: 'unknown', band: '', status: 'offline', stale: false,
       lastChanged: Number.isFinite(changed) ? changed : undefined,
     });
   }
@@ -255,7 +253,7 @@ export function awayDevices(hass: HassRegistries | null, present: DeviceRow[]): 
 
 export const routerAsDevice = (r: RouterRow): DeviceRow => ({
   id: r.id, kind: 'router', name: r.name, hostname: '', ip: r.ip, mac: '', manufacturer: r.model, routerId: r.id,
-  where: r.uplink ?? 'Haupt-Router', wifi: false, band: '', status: r.status, stale: false,
+  where: r.uplink ?? 'Hauptrouter', link: 'unknown', band: '', status: r.status, stale: false,
 });
 
 /** Entry ids behind the configured HA devices; null = no filter. */
@@ -307,13 +305,13 @@ export interface ProblemRow { id: string; level: 'warn' | 'bad'; name: string; t
 
 /** Everyday words for the panel's rule texts; the original stays for experts. */
 function plainProblem(id: string, message: string): string {
-  if (id === 'gw-wan-offline') return 'Haupt-Router oder Internet nicht erreichbar';
+  if (id === 'gw-wan-offline') return 'Der Hauptrouter antwortet nicht oder das Internet ist weg';
   if (id === 'gw-cpu-high') return 'Der Router ist stark ausgelastet';
   if (id === 'gw-ram-high') return 'Der Arbeitsspeicher ist fast voll';
   if (id === 'gw-ping-null') return 'Das Internet antwortet nicht';
   if (id === 'gw-ping-high') return 'Das Internet reagiert langsam';
   if (id === 'gw-wan-traffic-high') return 'Sehr viel Datenverkehr';
-  if (id.startsWith('ap-offline-')) return 'Router ist nicht erreichbar';
+  if (id.startsWith('ap-offline-')) return 'Der Router antwortet nicht';
   if (id.startsWith('ap-overloaded-')) return 'Sehr viele Geräte an diesem Router';
   if (id.startsWith('ap-backhaul-poor-')) return 'Schwache Funkverbindung zum nächsten Router';
   if (id.startsWith('client-signal-poor-')) return 'Schwacher WLAN-Empfang';
@@ -331,7 +329,7 @@ export function problemRows(data: TopologyData): ProblemRow[] {
     id: `status-${n.id}`, level: n.status === 'offline' ? 'bad' : 'warn', name: n.name, text, expert, nodeId: n.id,
   });
   const router = (n: Gateway | AccessPoint) => n.status === 'offline'
-    ? state(n, 'Router ist nicht erreichbar', 'Router offline')
+    ? state(n, 'Der Router antwortet nicht', 'Router offline')
     : state(n, 'Der Router meldet eine Warnung', 'Status: Warnung');
   const rows = [
     ...rules,

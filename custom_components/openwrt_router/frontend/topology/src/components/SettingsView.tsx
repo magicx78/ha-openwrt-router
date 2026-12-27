@@ -3,13 +3,34 @@
  */
 
 import React from 'react';
+import { ViewSwitch } from '../simple/ViewSwitch';
+import type { ViewMode } from '../simple/viewMode';
 
-export function SettingsView() {
+interface Props {
+  onViewChange?: (view: ViewMode) => void;
+}
+
+export function SettingsView({ onViewChange }: Props) {
   return (
     <div className="topo-view">
       <div className="view-header">
         <span className="view-title">Einstellungen</span>
       </div>
+
+      {/* View */}
+      {onViewChange && (
+        <div className="settings-card">
+          <div className="settings-card__heading">Ansicht</div>
+          <div className="settings-row">
+            <span className="settings-row__label">Darstellung des Panels</span>
+            <ViewSwitch view="expert" onChange={onViewChange} />
+          </div>
+          <div className="settings-info">
+            „Einfach“ zeigt das Wichtigste in Alltagssprache, „Experte“ alle Werte und Werkzeuge.
+            Die Wahl gilt für diesen Browser und ändert keine Rechte.
+          </div>
+        </div>
+      )}
 
       {/* Integration */}
       <div className="settings-card">

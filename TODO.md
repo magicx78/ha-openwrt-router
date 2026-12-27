@@ -20,6 +20,17 @@ Stand: 2026-12-27 · Version: v1.59.14
 - [ ] **Verlauf der Internet-Datenrate** in der großen Karte (heute nur der aktuelle Wert).
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch).
 
+### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
+
+- [x] **Umschalter und einfache Ansicht** im Panel gebaut.
+- [ ] **Nach dem Update am echten Panel prüfen:** Start als Administrator mit „Experte“, als normaler
+  Benutzer mit „Einfach“; gleiche Problemzahl in beiden; einfache Ansicht in der Companion-App.
+- [ ] **Startassistent für neue Router,** Schritt für Schritt.
+- [ ] **Fachbegriffe erklären:** in „Experte“ beim Antippen.
+- [ ] **Gäste-WLAN mit QR-Code** in „Einfach“; Rechte und Umgang mit dem Kennwort vorher klären.
+- [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
+- [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
+
 ### Offen aus der Fehlersuche 2026-12-27
 
 - [ ] **Schnittstellen-Raten:** Zeitmessung wie bei der WAN-Rate (monotone Uhr direkt am Abruf,

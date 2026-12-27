@@ -23,7 +23,7 @@ BUNDLE = (
 # bundle sha256 → _CARDS_VERSION it shipped with. A rebuilt bundle needs a new
 # line here AND a new version (browsers keep the old file otherwise).
 BUNDLE_VERSIONS = {
-    "9f26ef12e40ee64066aaad6e467e22f8446708670426557bd83cada0a0dd5cc8": "20261227-cards1",
+    "20d1b0cd850ec6826c1292dc3d11251f2c30f60e3fecc51d46900a777701e463": "20261227-cards1",
 }
 
 

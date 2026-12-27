@@ -1,0 +1,234 @@
+/**
+ * simpleModel.ts — the snapshot in plain words, for the view "Einfach".
+ *
+ * Pure logic, no React. The problems are exactly those of collectProblems
+ * (same total as the expert view), only grouped by kind and reworded with a
+ * hint what to do. Nothing is claimed that the data does not say: unknown
+ * stays "unbekannt".
+ */
+
+import type { Client, TopologyData } from '../types';
+import type { Alert, Problems } from '../useAlerts';
+import { signalQuality } from '../layout';
+
+export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
+
+// ── Internet ─────────────────────────────────────────────────────────────
+
+export interface InternetInfo { tone: Tone; label: string; detail: string }
+
+const PING_SLOW_MS = 100; // same limit as rule 3 in useAlerts.ts
+
+export function internetInfo(data: TopologyData): InternetInfo {
+  const gw = data.gateway;
+  if (data.noRouters) {
+    return { tone: 'unknown', label: 'Unbekannt', detail: 'Es ist noch kein Router eingerichtet.' };
+  }
+  if (gw.status === 'offline') {
+    return { tone: 'unknown', label: 'Unbekannt', detail: 'Home Assistant erreicht den Hauptrouter nicht.' };
+  }
+  const answered = gw.pingMs != null && gw.pingMs > 0;
+  // An answer from the Internet beats the WAN flag (it can come over another interface).
+  if (gw.wanConnected === false && !answered) {
+    return { tone: 'bad', label: 'Kein Internet', detail: 'Der Hauptrouter hat keine Verbindung zum Anbieter.' };
+  }
+  if (gw.pingMs === null) {
+    return { tone: 'warn', label: 'Antwortet nicht', detail: 'Der Test ins Internet blieb ohne Antwort.' };
+  }
+  if (gw.pingMs != null && gw.pingMs > PING_SLOW_MS) {
+    return { tone: 'warn', label: 'Reagiert langsam', detail: 'Webseiten und Videoanrufe können haken.' };
+  }
+  if (answered || gw.wanConnected === true) {
+    return { tone: 'ok', label: 'Internet läuft', detail: 'Die Verbindung steht.' };
+  }
+  return { tone: 'unknown', label: 'Unbekannt', detail: 'Es gibt noch keine Messung.' };
+}
+
+// ── Devices ──────────────────────────────────────────────────────────────
+
+export type Connection = 'wlan' | 'kabel' | 'unknown';
+export type Reception = 'gut' | 'mittel' | 'schwach';
+
+export function connectionOf(c: Client): Connection {
+  if (c.connectionType === 'wireless') return 'wlan';
+  if (c.connectionType === 'wired' || c.connectionType === 'router_uplink') return 'kabel';
+  if (c.isWifiClient === true || (c.isWifiClient === undefined && c.band)) return 'wlan';
+  return 'unknown';
+}
+
+export const CONNECTION_LABEL: Record<Connection, string> = {
+  wlan: 'WLAN', kabel: 'Kabel', unknown: 'Verbindung unbekannt',
+};
+
+/** Reception in three steps; null for cable, old data and when the router sent no value. */
+export function receptionOf(c: Client): Reception | null {
+  if (connectionOf(c) !== 'wlan' || c.signalKnown === false || c.stale) return null;
+  const q = signalQuality(c.signal);
+  return q === 'excellent' || q === 'good' ? 'gut' : q === 'fair' ? 'mittel' : 'schwach';
+}
+
+const hexOnly = (s: string): string => s.replace(/[\s:.-]/g, '').toLowerCase();
+
+/** Search by name, IP, manufacturer or MAC (with ":", "-", "." or nothing between). */
+export function matchesDevice(c: Client, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  if ([c.name, c.hostname, c.ip, c.mac, c.manufacturer ?? ''].some(v => v.toLowerCase().includes(q))) return true;
+  const hex = hexOnly(q);
+  return hex.length >= 4 && /^[0-9a-f]+$/.test(hex) && hexOnly(c.mac).includes(hex);
+}
+
+export function findDevices(clients: readonly Client[], query: string): Client[] {
+  return clients
+    .filter(c => matchesDevice(c, query))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true }));
+}
+
+// ── Routers ──────────────────────────────────────────────────────────────
+
+export interface RouterInfo { id: string; name: string; main: boolean; tone: Tone; label: string; devices: number }
+
+export function routerList(data: TopologyData): RouterInfo[] {
+  if (data.noRouters) return [];
+  return [data.gateway, ...data.accessPoints].map((r, i) => ({
+    id: r.id,
+    name: r.name,
+    main: i === 0,
+    tone: r.status === 'offline' ? 'bad' : r.status === 'warning' ? 'warn' : 'ok',
+    label: r.status === 'offline' ? 'antwortet nicht' : r.status === 'warning' ? 'läuft mit Einschränkung' : 'läuft',
+    devices: data.clients.filter(c => c.apId === r.id).length,
+  }));
+}
+
+// ── Problems in plain words ──────────────────────────────────────────────
+
+export interface PlainProblem {
+  key: string;
+  tone: 'warn' | 'bad';
+  title: string;
+  /** What to do, one or two short sentences. */
+  advice: string;
+  /** Names of the devices or routers concerned. */
+  names: string[];
+  /** How many of the counted problems this entry stands for. */
+  count: number;
+}
+
+interface Kind { title: (n: number) => string; advice: string }
+
+const KINDS: Record<string, Kind> = {
+  gatewayDown: {
+    title: () => 'Der Hauptrouter antwortet nicht',
+    advice: 'Prüfe, ob er Strom hat und seine Lampen leuchten. Hilft das nicht: Stecker ziehen, 10 Sekunden warten, wieder einstecken.',
+  },
+  noAnswer: {
+    title: () => 'Das Internet antwortet nicht',
+    advice: 'Warte ein paar Minuten. Bleibt es so, starte zuerst das Modem und dann den Hauptrouter neu. Sonst hilft dein Anbieter.',
+  },
+  slow: {
+    title: () => 'Das Internet reagiert langsam',
+    advice: 'Oft läuft gerade ein großer Download oder ein Update. Meist gibt sich das von selbst.',
+  },
+  busyLine: {
+    title: () => 'Die Internetleitung ist stark ausgelastet',
+    advice: 'Ein Gerät lädt gerade sehr viel. Das ist kein Defekt.',
+  },
+  busyRouter: {
+    title: () => 'Der Hauptrouter ist stark ausgelastet',
+    advice: 'Meist geht das von selbst vorbei. Hält es an, sage dem Administrator Bescheid.',
+  },
+  routerDown: {
+    title: n => (n === 1 ? 'Ein Router antwortet nicht' : `${n} Router antworten nicht`),
+    advice: 'Prüfe Strom und Kabel. Geräte in der Nähe haben so lange vielleicht schlechteres oder kein WLAN.',
+  },
+  routerWarn: {
+    title: n => (n === 1 ? 'Ein Router läuft mit Einschränkung' : `${n} Router laufen mit Einschränkung`),
+    advice: 'Du musst nichts tun. Hält es an, sage dem Administrator Bescheid.',
+  },
+  crowded: {
+    title: n => (n === 1 ? 'An einem Router hängen sehr viele Geräte' : `An ${n} Routern hängen sehr viele Geräte`),
+    advice: 'Dort kann das WLAN langsamer sein. Näher an einem anderen Router geht es oft schneller.',
+  },
+  weakLink: {
+    title: n => (n === 1 ? 'Ein Router ist nur schwach verbunden' : `${n} Router sind nur schwach verbunden`),
+    advice: 'Stelle ihn näher an den nächsten Router oder schließe ihn mit einem Kabel an.',
+  },
+  reception: {
+    title: n => (n === 1 ? 'Ein Gerät hat keinen guten Empfang' : `${n} Geräte haben keinen guten Empfang`),
+    advice: 'Stelle das Gerät näher an einen Router. Dicke Wände und Metall schwächen das WLAN. Läuft alles, musst du nichts tun.',
+  },
+  deviceDown: {
+    title: n => (n === 1 ? 'Ein Gerät ist nicht erreichbar' : `${n} Geräte sind nicht erreichbar`),
+    advice: 'Prüfe, ob es eingeschaltet ist.',
+  },
+  other: {
+    title: n => (n === 1 ? 'Ein weiterer Hinweis' : `${n} weitere Hinweise`),
+    advice: 'Einzelheiten stehen in der Ansicht „Experte“ unter „Alarme“.',
+  },
+};
+
+/** Rule id of useAlerts.ts → kind; ids with a node behind them match by prefix. */
+const RULES: ReadonlyArray<readonly [string, keyof typeof KINDS]> = [
+  ['gw-wan-offline', 'gatewayDown'],
+  ['gw-ping-null', 'noAnswer'],
+  ['gw-ping-high', 'slow'],
+  ['gw-wan-traffic-high', 'busyLine'],
+  ['gw-cpu-high', 'busyRouter'],
+  ['gw-ram-high', 'busyRouter'],
+  ['ap-offline-', 'routerDown'],
+  ['ap-overloaded-', 'crowded'],
+  ['ap-backhaul-poor-', 'weakLink'],
+  ['client-signal-poor-', 'reception'],
+];
+
+export function kindOfAlert(alert: Pick<Alert, 'id'>): string {
+  return RULES.find(([id]) => alert.id === id || (id.endsWith('-') && alert.id.startsWith(id)))?.[1] ?? 'other';
+}
+
+/** The counted problems, grouped by kind; the counts add up to `problems.total`. */
+export function plainProblems(problems: Problems): PlainProblem[] {
+  const groups = new Map<string, PlainProblem>();
+  const add = (kind: string, name: string, bad: boolean) => {
+    const g = groups.get(kind) ?? { key: kind, tone: 'warn', title: '', advice: KINDS[kind].advice, names: [], count: 0 };
+    g.count += 1;
+    if (bad) g.tone = 'bad';
+    if (!g.names.includes(name)) g.names.push(name);
+    groups.set(kind, g);
+  };
+  for (const a of [...problems.critical, ...problems.warning]) add(kindOfAlert(a), a.nodeName, a.severity === 'critical');
+  if (problems.statusGateway) {
+    const off = problems.statusGateway.status === 'offline';
+    add(off ? 'gatewayDown' : 'routerWarn', problems.statusGateway.name, off);
+  }
+  for (const ap of problems.statusAPs) add(ap.status === 'offline' ? 'routerDown' : 'routerWarn', ap.name, ap.status === 'offline');
+  for (const c of problems.statusClients) add(c.status === 'offline' ? 'deviceDown' : 'reception', c.name, c.status === 'offline');
+
+  return [...groups.values()]
+    .map(g => ({ ...g, title: KINDS[g.key].title(g.count) }))
+    .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'bad' ? -1 : 1));
+}
+
+// ── The one sentence on top ──────────────────────────────────────────────
+
+export interface Headline { tone: Tone; title: string; sub: string }
+
+export function headline(data: TopologyData, plain: readonly PlainProblem[]): Headline {
+  const net = internetInfo(data);
+  if (data.noRouters) {
+    return { tone: 'unknown', title: 'Noch kein Router gefunden', sub: 'Sobald ein Router eingerichtet ist, siehst du hier dein Heimnetz.' };
+  }
+  if (net.tone === 'bad') return { tone: 'bad', title: 'Kein Internet', sub: net.detail };
+  const first = plain[0];
+  if (!first) {
+    return net.tone === 'ok'
+      ? { tone: 'ok', title: 'Alles in Ordnung', sub: 'Das Internet läuft und alle Router antworten.' }
+      : { tone: net.tone, title: 'Internet noch nicht geprüft', sub: net.detail };
+  }
+  if (first.tone === 'bad') return { tone: 'bad', title: first.title, sub: net.tone === 'ok' ? 'Das Internet läuft trotzdem.' : net.detail };
+  // Only devices with poor reception: the network itself is fine.
+  if (net.tone === 'ok' && plain.every(p => p.key === 'reception')) {
+    return { tone: 'ok', title: 'Internet und Router laufen', sub: `${first.title}.` };
+  }
+  const main = plain.find(p => p.key !== 'reception') ?? first;
+  return { tone: 'warn', title: main.title, sub: net.tone === 'ok' ? 'Das Internet läuft.' : net.detail };
+}

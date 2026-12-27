@@ -109,8 +109,8 @@ dd { overflow-wrap: anywhere; }
 .router { display: flex; flex-direction: column; gap: 6px; padding: 14px; background: var(--c-tile); border: 1px solid transparent; border-radius: var(--c-radius); min-width: 0; }
 .router:hover, .router.picked { border-color: var(--c-accent); }
 .router.offline { border-color: var(--c-bad); }
-.head { display: flex; align-items: center; gap: 8px; }
-.head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.head b { flex: 1 1 8ch; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .big b { font-size: 20px; }
 .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c-ok); }
 .dot.warning { background: var(--c-warn); }
