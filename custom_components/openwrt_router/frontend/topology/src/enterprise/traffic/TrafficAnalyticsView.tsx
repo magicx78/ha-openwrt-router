@@ -10,7 +10,8 @@
  * of the overview (src/usage/) works while the analysis is off, too.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { clearEnterpriseEntry, entrySection } from '../registry';
 import configCSS from '../config/config.css?inline';
 import wifiCSS from '../wifi/wifi.css?inline';
 import trafficCSS from './traffic.css?inline';
@@ -31,7 +32,9 @@ import type { UsageApi } from '../../usage/usageApi';
 export function TrafficAnalyticsView({ api, isAdmin, usage }: { api: TrafficApi; isAdmin: () => boolean; usage?: UsageApi }) {
   const admin = isAdmin();
   const [rev, setRev] = useState(0);
-  const [section, setSection] = useState<SectionId>('overview');
+  // from the Time Machine: the section that lists what happened, not the overview
+  const [section, setSection] = useState<SectionId>(() => entrySection<SectionId>('traffic', 'anomalies', 'overview'));
+  useEffect(() => clearEnterpriseEntry('traffic'), []);
   const overview = usePolled(() => api.overview(), rev);
   const o = overview.data;
   const st = o ? statusView(o.status, o.reasons) : null;

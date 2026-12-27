@@ -12,6 +12,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   an ist. Vorher ging das nur im Security Center.
 - **Topologie:** Administratoren können die Anordnung der Router „Für alle speichern“. Wer in seinem Browser selbst
   etwas verschiebt, behält seine eigene Anordnung.
+- **Zeitreise:** „Im Tab … öffnen“ führt jetzt zur Stelle selbst: im Configuration Manager zur genannten Version,
+  sonst zum Zeitverlauf, zum Testverlauf oder zu den Anomalien statt zur Übersicht.
 - **Kanalplan:** Der Vorschlag nutzt die Kanäle, die jedes Gerät bei seiner Kanalbreite nutzen darf, wenn die Option
   „Funkanalyse: erlaubte Kanäle lesen“ an ist. Ohne diese Liste steht weiter „ungeprüft“ dabei.
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.

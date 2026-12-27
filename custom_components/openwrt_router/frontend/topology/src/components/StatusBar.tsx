@@ -291,7 +291,7 @@ export function StatusBar({
               onClick={onClearSharedLayout}
               title="Die für alle gespeicherte Anordnung entfernen"
             >
-              Für alle zurücksetzen
+              Anordnung für alle entfernen
             </button>
           )}
           {layoutError && <span className="status-bar__note" role="alert">Anordnung nicht gespeichert</span>}

@@ -12,7 +12,8 @@
  * unknown, never as healthy.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { clearEnterpriseEntry, entrySection } from '../registry';
 import configCSS from '../config/config.css?inline';
 import diagnosticsCSS from './diagnostics.css?inline';
 import type { DiagApi } from './diagnosticsTypes';
@@ -62,7 +63,9 @@ export function DiagnosticsView({ api, isAdmin }: { api: DiagApi; isAdmin: () =>
   const controls = controlsFor(isAdmin());
   const admin = controls.run;
   const [rev, setRev] = useState(0);
-  const [requested, setRequested] = useState<SectionId>('overview');
+  // from the Time Machine: the section that lists what happened, not the overview
+  const [requested, setRequested] = useState<SectionId>(() => entrySection<SectionId>('diagnostics', 'history', 'overview'));
+  useEffect(() => clearEnterpriseEntry('diagnostics'), []);
   const base = useResource(() => api.overview(), true, rev);
   const overview = base.data;
   const nowMs = useMemo(() => Date.now(), [base.data]);

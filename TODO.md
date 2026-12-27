@@ -245,7 +245,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (23)
+### Machbar ohne echte Hardware (22)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -288,9 +288,6 @@ Nächste Kandidaten für die Umsetzung.
   desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
   (1.58.2 (WLAN-Schalter #120, Panel #121))
-- [ ] **Reste aus Phase F:** aus der Zeitreise in WiFi Intelligence, Netzwerkdiagnose und Traffic Analytics
-      ein Objekt auswählen statt nur den Tab zu öffnen; im Configuration Manager die Version
-      auswählen (bisher der Router). (Network Time Machine)
 - [ ] **Gemeinsamer SSH-Pfad prüft keinen Host-Key:** der SSH-Fallback des Polls und
       die übrigen SSH-Aufrufe außerhalb des gepinnten Wegs verbinden weiter mit
       `known_hosts=None` (`api.py`). Der gepinnte Weg (Backup, ACL-Schreiben) meldet
@@ -1035,6 +1032,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Network Time Machine (Plan `docs/plans/2026-11-21-network-time-machine.md`, 1.50.0 bis 1.52.0)
 
+- [x] **Sprünge aus der Zeitreise treffen die Stelle:** Version im Configuration Manager hervorgehoben, sonst der passende
+  Bereich (RF-Zeitverlauf, Testverlauf, Anomalien). Mehr geht nicht: Audit-Einträge nennen dort kein Objekt.
 Entwicklerdoku: `docs/time-machine.md`.
 
 - [x] **Phase A** Leseschicht: Route `…/enterprise/timemachine/timeline`, ein Schalter für alle
