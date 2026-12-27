@@ -73,7 +73,10 @@ MASKED_FIELDS: Final = frozenset(DIAGNOSTICS_TO_REDACT - set(RF_IDENTIFIER_FIELD
 
 # Same forms as mac_utils.is_mac (colon, dash, Cisco dots, bare 12 hex),
 # found inside text. The hex lookarounds keep longer hex runs (Core ids,
-# pseudonyms, digests, checksums) intact.
+# pseudonyms, digests, checksums) intact. The space-separated form follows
+# core_masking.MAC_IN_TEXT_RE: with a hex letter and not inside a hex dump.
+# The core's pattern itself does not fit here: RF evidence glues MACs to ":"
+# and "->" ("roam:<mac>->x"), which it leaves alone.
 _MAC_IN_TEXT: Final = re.compile(
     r"(?<![0-9A-Fa-f])(?:"
     r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}"
@@ -81,6 +84,9 @@ _MAC_IN_TEXT: Final = re.compile(
     r"|[0-9A-Fa-f]{4}(?:\.[0-9A-Fa-f]{4}){2}"
     r"|[0-9A-Fa-f]{12}"
     r")(?![0-9A-Fa-f])"
+    r"|(?<![0-9A-Fa-f]{2} )(?<![0-9A-Fa-f])(?=[0-9 ]{0,16}[A-Fa-f])"
+    r"[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2}){5}"
+    r"(?![0-9A-Fa-f])(?! [0-9A-Fa-f]{2}(?![0-9A-Za-z]))"
 )
 _PSEUDONYM: Final = {
     kind: re.compile(
@@ -142,7 +148,8 @@ def _text(value: str, key: bytes | None) -> str:
     if key is None:
         return _MAC_IN_TEXT.sub(MASK, value)
     return _MAC_IN_TEXT.sub(
-        lambda m: pseudonymise_identifier("mac", m.group(0), key), value
+        lambda m: pseudonymise_identifier("mac", m.group(0).replace(" ", ":"), key),
+        value,
     )
 
 

@@ -1368,3 +1368,10 @@ function sumNamed(rows: readonly RateRow[], which: 'down' | 'up'): number | null
   if (vals.some(v => v === null)) return null; // a missing part makes the sum unknown, not smaller
   return vals.reduce<number>((a, v) => a + (v as number), 0);
 }
+
+/** Counters of normal housekeeping (condensing, replacing, expiry): no data was lost. */
+const TIDY_DROPS: ReadonlySet<string> = new Set(['rolled_buckets', 'replaced_client_points', 'expired_points']);
+
+export function splitDrops<T extends { code: string }>(drops: readonly T[]): { lost: T[]; tidied: T[] } {
+  return { lost: drops.filter(d => !TIDY_DROPS.has(d.code)), tidied: drops.filter(d => TIDY_DROPS.has(d.code)) };
+}

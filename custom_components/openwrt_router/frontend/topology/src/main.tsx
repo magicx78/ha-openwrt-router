@@ -28,7 +28,7 @@ import type { TopologyData } from './types';
 import { MOCK_DATA, mockPoll } from './mockData';
 import { registerEnterpriseTab } from './enterprise/registry';
 import { bindConfigHass, installConfigMock } from './enterprise/config/register';
-import { bindSecurityHass, installSecurityMock } from './enterprise/security/register';
+import { bindSecurityHass, installSecurityMock, securityCardApi } from './enterprise/security/register';
 import { bindDiagnosticsHass } from './enterprise/diagnostics/register';
 import { bindWifiHass } from './enterprise/wifi/register';
 import { bindTrafficHass, installUsage } from './enterprise/traffic/register';
@@ -290,7 +290,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} vpn={this._vpn} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -372,6 +372,8 @@ if (rootEl) {
     void import('./enterprise/security/securityMock').then(m => {
       const scenario = devParams.get('securitymock') || 'default';
       installSecurityMock(() => m.mockHass(scenario), m.createMockSecurityApi(scenario));
+      devSecurity = securityCardApi;
+      renderDev(MOCK_DATA);
     });
   }
   // DEV ONLY — ?selfhealingmock[=scenario] runs the Self-Healing tab on
@@ -397,13 +399,14 @@ if (rootEl) {
   let devWeekly: WeeklyApi | undefined;
   let devVpn: VpnApi | undefined;
   let devOpenings: OpeningsApi | undefined;
+  let devSecurity: typeof securityCardApi | undefined;
   let devUsage: UsageApi | undefined;
   let devHeal: HealApi | undefined;
   let devTune: TuneApi | undefined;
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} openings={devOpenings} vpn={devVpn} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);

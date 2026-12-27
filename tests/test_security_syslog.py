@@ -14,7 +14,7 @@ import socket
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from config_manager_kit import cm_env, stop
@@ -98,7 +98,7 @@ def receiver(**kw: Any) -> SyslogReceiver:
 def loopback_factory(clock: Clock | None = None, made: list | None = None) -> Any:
     """Center factory: a receiver on 127.0.0.1, port 0 (any free port)."""
 
-    def make(*, port: int, on_backlog: Any = None) -> SyslogReceiver:
+    def make(*, port: int, on_backlog: Any = None, **_kw: Any) -> SyslogReceiver:
         rx = SyslogReceiver(
             port=0, host=LOOP, clock=clock or Clock(), on_backlog=on_backlog
         )
@@ -376,7 +376,7 @@ async def test_bind_error_is_not_available_and_setup_goes_on(
             }
         }
 
-        def factory(*, port: int, on_backlog: Any = None) -> SyslogReceiver:
+        def factory(*, port: int, on_backlog: Any = None, **_kw: Any) -> SyslogReceiver:
             return SyslogReceiver(port=port, host=LOOP, on_backlog=on_backlog)
 
         hass = make_hass()
@@ -463,7 +463,7 @@ async def test_unload_of_the_last_entry_closes_the_socket(disks) -> None:  # noq
             hass, SimpleNamespace(entry_id="r2"), coordinator()
         )
     assert center.syslog is not None and center.syslog.listening
-    assert center.syslog.port == 0 and center._syslog_port == SEC_DEFAULT_SYSLOG_PORT
+    assert center.syslog.port == 0 and center._syslog_bind[1] == SEC_DEFAULT_SYSLOG_PORT
     await async_release_security_center(hass, "r1")
     assert center.syslog is not None and center.syslog.listening  # one entry left
     await async_release_security_center(hass, "r2")
@@ -539,3 +539,61 @@ async def test_allowlist_comes_from_the_router_registry(core_disks, tmp_path) ->
     assert center._registry_senders() == {"192.168.1.1": env.rids[0]}
     await stop(env)
     await async_release_security_center(env.hass, env.entries[0].entry_id)
+
+
+async def test_a_router_entered_by_name_is_on_the_allowlist(
+    core_disks, tmp_path
+) -> None:
+    """The name is looked up; a failed lookup keeps the known address."""
+    from types import SimpleNamespace
+
+    env = await cm_env(core_disks, tmp_path, routers=2, options=NO_SCHEDULE)
+    center = await _core_center(env, FakeDisk())
+    api = center._binding.api
+    records = [
+        SimpleNamespace(
+            entry_id=r.entry_id,
+            router_id=r.router_id,
+            connection=SimpleNamespace(host=h),
+        )
+        for r, h in zip(api.registry.list(), ("192.0.2.1", "ap.lan"), strict=True)
+    ]
+    center._binding = SimpleNamespace(
+        api=SimpleNamespace(registry=SimpleNamespace(list=lambda: records))
+    )
+    answers = iter(["192.0.2.9", None])
+    center.resolve_host = AsyncMock(side_effect=lambda host: next(answers))
+    assert set(center._registry_senders()) == {"192.0.2.1"}
+    for _ in range(2):
+        await center._async_resolve_hosts()
+        assert center._registry_senders()["192.0.2.9"] == records[1].router_id
+    assert center.resolve_host.await_args.args == ("ap.lan",)
+    records.pop()  # the router is gone: so is its address
+    await center._async_resolve_hosts()
+    assert center._host_addresses == {}
+    center._binding = SimpleNamespace(api=api)
+    await stop(env)
+    await async_release_security_center(env.hass, env.entries[0].entry_id)
+
+
+async def test_resolve_host_takes_one_clear_answer_only() -> None:
+    import socket
+
+    from custom_components.openwrt_router.security_syslog import async_resolve_host
+
+    def infos(*found: tuple[int, str]) -> list:
+        return [(family, 2, 17, "", (address, 0)) for family, address in found]
+
+    v4, v6 = socket.AF_INET, socket.AF_INET6
+    loop = asyncio.get_running_loop()
+    for answer, expected in (
+        (infos((v6, "2001:db8::1"), (v4, "192.0.2.1")), "192.0.2.1"),
+        (infos((v4, "192.0.2.1"), (v4, "192.0.2.2")), None),
+        (infos((v6, "2001:db8::1")), "2001:db8::1"),
+        ([], None),
+    ):
+        with patch.object(loop, "getaddrinfo", AsyncMock(return_value=answer)):
+            assert await async_resolve_host("ap.lan") == expected
+    with patch.object(loop, "getaddrinfo", AsyncMock(side_effect=OSError)):
+        assert await async_resolve_host("ap.lan") is None
+    assert await async_resolve_host("") is None

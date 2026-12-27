@@ -125,6 +125,10 @@ BUNDLE_VERSIONS = {
     "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
     # 1.63.0: device records, port openings, VPN status, new option labels
     "0943fc80eb6feaf604e85b3324dcf15cbd5ae898d703e7b5934fc625fcadc9a5": "20261227-bundle163-1",
+    # router names instead of ids, readable evidence, alerts for access points, fit view
+    "6688a94cf3766a28a2440306a0edf7a06258c693543258f4b0200ae8136f5ad3": "20261227-names3",
+    # card "Sicherheit" in "Einfach", shield on routers and clients, built-in collector
+    "7cdb0093001597d3253b10611664c697c4e54515116dabc938cca8a08bdd1eee": "20261227-security-3",
 }
 
 CDN_HOSTS = (

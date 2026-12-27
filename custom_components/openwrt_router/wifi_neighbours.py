@@ -56,6 +56,28 @@ def own_index(pairs: Iterable[tuple[Any, str]]) -> dict[tuple[str, ...], str]:
     return index
 
 
+def foreign_with_own_name(
+    results: Any, own: frozenset[tuple[str, ...]], names: frozenset[str]
+) -> list[tuple[str, int | None]]:
+    """Unknown stations that send one of the fleet's own network names.
+
+    (mark of the station, signal), one per station; the mark are the middle
+    octets of its BSSID, so the radios of one device are one station. Every
+    other network is left out here and nothing of it leaves this function.
+    """
+    found: dict[str, int | None] = {}
+    for entry in results if isinstance(results, list) else []:
+        if not isinstance(entry, Mapping) or entry.get("ssid") not in names:
+            continue
+        octets = _octets(entry.get("bssid"))
+        if octets is None or octets[1:5] in own:
+            continue
+        signal = entry.get("signal")
+        ok = isinstance(signal, int) and not isinstance(signal, bool)
+        found.setdefault(":".join(octets[1:5]), signal if ok else None)
+    return list(found.items())
+
+
 def reduce_own(
     results: Any, band: str, index: Mapping[tuple[str, ...], str]
 ) -> OwnHeard:

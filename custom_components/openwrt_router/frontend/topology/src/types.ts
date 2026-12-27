@@ -104,6 +104,7 @@ export interface Gateway {
   entryId?: string;
   /** Open root incidents by severity (warning symbol on the node, P7). */
   incidents?: IncidentCounts;
+  securityHints?: SecurityHintCounts;
   /** Traffic Analytics values; absent while the module is off. */
   traffic?: RouterTraffic;
 }
@@ -222,6 +223,7 @@ export interface AccessPoint {
   entryId?: string;
   /** Open root incidents by severity (warning symbol on the node, P7). */
   incidents?: IncidentCounts;
+  securityHints?: SecurityHintCounts;
   /** Traffic Analytics values; absent while the module is off. */
   traffic?: RouterTraffic;
   /** Traffic measured on the router-uplink ports; absent while off. */
@@ -236,7 +238,14 @@ export interface AccessPoint {
   uplinkConfirmed?: boolean;
 }
 
+/** Open Security Center hints (`attributes.security_hints`); absent = none or module off. */
+export interface SecurityHintCounts {
+  critical: number;
+  warning: number;
+}
+
 export interface Client {
+  securityHints?: SecurityHintCounts;
   id: string;
   name: string;
   hostname: string;
@@ -411,6 +420,7 @@ export interface EdgeLayout {
   switchPort?: number | null; // switch-side port (ifIndex); null = unknown
   conflict?: SwitchConflict[];
   configuredMatches?: boolean; // 1.57.0: measured and entered agree
+  derived?: boolean;          // gateway port derived from both MAC tables, not guessed
   // ── cable ends on a drawn jack (router card / switch face) ──
   sourceAnchor?: string;      // port key the cable leaves from ("lan1", "if:5"); absent = card centre
   targetAnchor?: string;      // port key the cable ends at

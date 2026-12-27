@@ -16,6 +16,7 @@ import type {
   EdgeLayout,
   EdgeKind,
 } from './types';
+import { isDerivedUplink } from './switch/switchModel';
 
 // ── Constants ─────────────────────────────────────────────────────────────
 
@@ -148,6 +149,7 @@ export function computeEdgesFromBounds(
       provenance:  sw.uplink.provenance,
       switchPort:  sw.uplink.switchPort,
       conflict:    sw.uplink.conflict ?? undefined,
+      derived:     isDerivedUplink(sw.uplink) || undefined,
     });
   }
 
@@ -372,4 +374,24 @@ export function nodeZoomTarget(nodeWidth: number, viewWidth: number, minZoom = 0
   if (!(nodeWidth > 0) || !(viewWidth > 0)) return 1;
   const fit = (viewWidth - 2 * pad) / nodeWidth;
   return Math.max(minZoom, Math.min(maxZoom, fit));
+}
+
+export interface FitRect { left: number; top: number; right: number; bottom: number }
+
+/**
+ * Zoom and pan that show all of `rects` (canvas coordinates at zoom 1) in a
+ * view of the given size, centered from left to right. Never larger than 1×;
+ * null when there is nothing to show.
+ */
+export function fitTransform(
+  rects: readonly FitRect[], viewWidth: number, viewHeight: number, minZoom = 0.25, pad = 16,
+): { zoom: number; x: number; y: number } | null {
+  if (rects.length === 0 || !(viewWidth > 2 * pad) || !(viewHeight > 2 * pad)) return null;
+  const left = Math.min(...rects.map(r => r.left));
+  const top = Math.min(...rects.map(r => r.top));
+  const width = Math.max(...rects.map(r => r.right)) - left;
+  const height = Math.max(...rects.map(r => r.bottom)) - top;
+  if (!(width > 0) || !(height > 0)) return null;
+  const zoom = Math.max(minZoom, Math.min(1, (viewWidth - 2 * pad) / width, (viewHeight - 2 * pad) / height));
+  return { zoom, x: (viewWidth - width * zoom) / 2 - left * zoom, y: pad - top * zoom };
 }

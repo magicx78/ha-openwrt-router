@@ -6,10 +6,54 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Warnung bei hoher CPU- oder RAM-Last auch für Access Points,** bisher nur für das Gateway.
+- **Meldung bei ungewöhnlich viel Internet-Nutzung:** Ereignis `openwrt_router_unusual_usage_event` und
+  fertige Automation „Internet mehr genutzt als sonst“. Ohne Automation kommt keine Meldung.
+- **Internet-Protokoll mit Antwortzeit** und Anteil der Prüfungen ohne Antwort, in „Experte“ auch je Tag. Ohne
+  zusätzliche Abfrage.
+- **Clients nach VLAN filtern** (Ansicht „Clients“, ab zwei VLANs).
+- **Fachbegriffe in den Dashboard-Karten:** Ein Tipp auf „MAC-Adresse“, „VLAN“ oder „WAN-IP“ zeigt eine
+  kurze Erklärung.
+- **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
+  Assistant löst den Namen alle 10 Minuten auf.
+- **Karte „Sicherheit“ in „Einfach“:** sagt in Alltagssprache, ob etwas aufgefallen ist und was zu tun ist.
+  Einschalten geht mit einem Knopf, am Router ist nichts einzurichten. „Das ist in Ordnung“ hakt einen
+  Hinweis ab. Siehe `docs/security-center.md`.
+- **Security Center wertet das Router-Protokoll selbst aus,** ohne Syslog und ohne weiteren Router-Aufruf.
+  Das ist die neue Vorgabe; eine gespeicherte Wahl bleibt.
+- **Neue Hinweise im Security Center:** mehrmals falsches Passwort am Router, Anmeldung aus dem Internet,
+  neue Portfreigabe, unbekannter Sender mit dem eigenen WLAN-Namen (nur bei einer WLAN-Suche), dieselbe
+  Geräteadresse an zwei Routern. Es wird weiterhin nur beobachtet, nichts gesperrt.
+- **Schild in der Topologie** an Routern und Geräten mit offenen Sicherheitshinweisen.
+- **Adresse des Syslog-Empfängers einstellbar.**
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-security-3`, `_CARDS_VERSION` `20261227-cards10`.
 ### Changed
 
+- **Router-Namen statt Kürzel** im Security Center, in der Netzwerkdiagnose und in den anderen Tabs unter
+  „Enterprise“.
+- **Security Center: Belege in Worten,** zum Beispiel „Fehlgeschlagene Anmeldungen: 9“ statt
+  „login_failures=9“. Der Hinweis auf blockierte Verwaltungszugriffe zählt nur noch Zugriffe auf einen Router.
+- **Suche in der Topologie** dunkelt Karten ohne Treffer ab. Gleiche Belege einer Störung stehen in einer
+  Zeile mit Anzahl.
+- **Topologie:** Eine abgeleitete Verbindung zum Managed Switch hat eine eigene Linie mit „abgeleitet“ und
+  sieht nicht mehr wie eine Vermutung aus.
+- **Vorher/Nachher:** Ein Gerät, das nur den Router gewechselt hat, steht nicht mehr als „weg“ da.
+- **Configuration Manager:** Die Wiederherstellungs-Prüfung startet erst mit dem Knopf „Version prüfen“,
+  nicht schon beim Öffnen.
+- **Protokoll:** Wird dieselbe Anfrage immer wieder abgelehnt, steht sie höchstens fünfmal je 10 Minuten im
+  Protokoll. Weitere Ablehnungen werden gezählt.
+- **Traffic Analytics:** Aufräumarbeiten stehen nicht mehr unter „Verworfen“, sondern in einer eigenen Zeile.
+- **Client-Stabilität:** Geräte an der Grenze zur Schlaf-Erkennung wechseln die Klasse nicht mehr ständig.
+  Kurze Gäste (zusammen unter 1 Stunde online) werden 7 Tage nach dem letzten Kontakt vergessen.
 ### Fixed
 
+- **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
+  nicht mehr hinter der Karte.
+- **Beim Überfahren einer Karte** in der Topologie treten die unbeteiligten Karten jetzt wirklich zurück.
+- **Zeitreise:** Was sich geändert hat, während sie ausgeschaltet war, steht nicht mehr mit dem Zeitpunkt
+  des Einschaltens da.
+- **RAM-Verlauf** zeigt bei fehlendem Messwert eine Lücke statt 0 %.
+- **WiFi Intelligence:** MAC-Adressen mit Leerzeichen werden in Freitext jetzt auch unkenntlich gemacht.
 - **Portfreigaben: Telefonie wird nicht mehr als „Webmin“ gedeutet.** Eine Freigabe nur für UDP wird
   jetzt nur noch mit Diensten verglichen, die UDP benutzen.
 

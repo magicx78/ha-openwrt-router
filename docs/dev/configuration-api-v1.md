@@ -138,10 +138,10 @@ Ein Test (`test_core_followup_b7_contract.py`) prüft, dass jede Konstante hier 
 | `usr_` | Benutzer-Pseudonym im Bus-Event (§12.1) | Core | `ACTOR_PSEUDONYM_PREFIX` | nur im Bus-Payload und in der Diagnose |
 | `mac_`, `ipa_`, `hst_`, `ssd_`, `bss_`, `cli_` | Kennungs-Pseudonyme (§13) | Modul (mit eigenem Schlüssel) | `IDENTIFIER_PSEUDONYM_PREFIXES` | `pseudonymise_identifier` |
 | `router.`, `configuration.`, `security.`, `core.` | Event-Namensräume (§12.3) | Core | `CORE_EVENT_NAMESPACES` | `emit` eines Moduls ⇒ `ValueError` |
-| `security_center.`, `net_diagnostics.`, `wifi_rf.`, `self_healing.` | Event-Präfixe bekannter Module (§17.1) | das genannte Modul | `MODULE_EVENT_PREFIXES` | kein anderes Modul registriert darunter |
+| `security_center.`, `net_diagnostics.`, `wifi_rf.`, `traffic_analytics.`, `self_healing.` | Event-Präfixe bekannter Module (§17.1) | das genannte Modul | `MODULE_EVENT_PREFIXES` | kein anderes Modul registriert darunter |
 | `transport.`, `data.`, `stream.`, `pkg.` | Capability-Namensräume des Core (§5) | Core | `CORE_CAPABILITY_NAMESPACES` | kein Detektor darf sie melden |
 | `config.` | Capability-Namensraum des Providers (§5) | Provider | `CONFIG_CAPABILITY_NAMESPACE` | nur über `async_probe` |
-| `security.`, `diag.`, `rf.` | Capability-Namensräume der Module (§17.1) | `security_center`, `net_diagnostics`, `wifi_rf` | `MODULE_CAPABILITY_NAMESPACES`, `RESERVED_NAMESPACES` | Core vergibt dort nichts, außer `rf.txpowerlist`, `rf.survey`, `rf.scan` (`CORE_OWNED_MODULE_CAPABILITIES`) |
+| `security.`, `diag.`, `rf.`, `traffic.` | Capability-Namensräume der Module (§17.1) | `security_center`, `net_diagnostics`, `wifi_rf`, `traffic_analytics` | `MODULE_CAPABILITY_NAMESPACES`, `RESERVED_NAMESPACES` | Core vergibt dort nichts, außer `rf.txpowerlist`, `rf.survey`, `rf.scan` (`CORE_OWNED_MODULE_CAPABILITIES`) |
 | `log.` | geteilter Capability-Namensraum | jedes Modul (als sein eines Präfix) | `RESERVED_NAMESPACES` | Core vergibt dort nichts |
 | `<modul>.` | Aktionsnamen (§6.3) | das Modul | `register_action` | Name muss mit `<modul>.` beginnen; kein Core-Namensraum, keine `GuardedAction` |
 | `core` | Schlüssel-Besitzer (§11.5) | Core | `CORE_KEY_OWNER` | kein Modul heißt so |
@@ -274,7 +274,7 @@ Regeln:
 - Option `config_backup_enabled` aus (`OPTION_CONFIG_BACKUP_ENABLED`): alle `config.*`
   `unavailable`/`disabled`, es wird nicht geprobt.
 - `config.restore` ist in Phase 1 `unavailable`, bis der Provider es meldet (Abschnitt 16).
-- Reservierte Capability-Namensräume `security.`, `diag.`, `rf.`, `log.`
+- Reservierte Capability-Namensräume `security.`, `diag.`, `rf.`, `traffic.`, `log.`
   (`RESERVED_NAMESPACES`, Tabelle §3.1): der Core vergibt dort selbst keine Capability,
   außer `rf.txpowerlist`, `rf.survey`, `rf.scan` (aus der ACL). Module melden darunter eigene
   Capability-Namen über **einen** Detektor mit **einem** Präfix
@@ -502,7 +502,8 @@ class ActionGuardProtocol(Protocol):
                         admin_user_only: bool = False) -> None: ...
 ```
 
-`authorize` ist **synchron** und schreibt immer genau einen Audit-Eintrag.
+`authorize` ist **synchron** und schreibt immer genau einen Audit-Eintrag
+(Ausnahme: ab der sechsten gleichen Ablehnung in 10 Minuten wird nur gezählt, §19.5).
 
 `AuthorizationDecision`:
 
@@ -1627,6 +1628,7 @@ except CapabilityUnavailableError:
 | `security_center` | `security_center.` | `security.` (oder `log.`) | – | später (`security.`) |
 | `net_diagnostics` | `net_diagnostics.` | `diag.` (oder `log.`) | – | später (`diag.`) |
 | `wifi_rf` | `wifi_rf.` | `rf.` (oder `log.`) | `rf.txpowerlist`, `rf.survey`, `rf.scan` (`CORE_OWNED_MODULE_CAPABILITIES`, aus der ACL) | `rf_scan`, `rf_survey` |
+| `traffic_analytics` | `traffic_analytics.` | `traffic.` (oder `log.`) | – | – (reserviert, noch nichts registriert) |
 | `self_healing` (C2-H, K1-4) | `self_healing.` (die manuellen Drücke schreiben unter dem eigenen Modul `self_healing_manual` mit `self_healing_manual.`) | – | – | – (Neustart über den rpcd-Login, keine eigene ACL-Stufe) |
 | Provider (`config-manager`) | – (der Core sendet `configuration.*`) | `config.` (nur über `async_probe`) | – | `config_backup_read` (nur mit Option) |
 
@@ -1978,6 +1980,6 @@ Wortliste des Reviews waren es noch 7 (`r0kh`, `r1kh`, `pincode`, `param_enc`, `
 
 ### 19.5 Vorgemerkte Folgeschritte (kein Code in dieser Runde)
 
-1. **Guard-Ablehnungen werden nie dedupliziert (N2).** Jede Ablehnung (`security.authorization_denied`, auch `unknown_router` aus #113) schreibt einen eigenen Core-Eintrag in den Sicherheitsring. Code im Prozess, der Ablehnungen in Schleife auslöst, kann damit ältere Core-Einträge verdrängen. Folgeschritt: wiederholte Ablehnungen je (Akteur, Aktion, Grund) zählen (`repeat_count`), statt neu zu schreiben.
+1. **Wiederholte Guard-Ablehnungen (N2), erledigt.** Dieselbe Ablehnung (Akteur, Router, Aktion, Grund) steht je 10 Minuten höchstens fünfmal im Sicherheitsring (`DENIAL_FOLD_AFTER`, `DENIAL_FOLD_WINDOW`). Weitere werden gezählt (`stats["denials_folded"]`) und liefern die ID des letzten Eintrags; der erste Eintrag nach dem Fenster nennt ihre Zahl in `repeated`. Ablehnungen zu einer Freigabe oder Autorisierung bekommen immer einen eigenen Eintrag.
 2. **Modul-Ereignisse im allgemeinen Ring.** Das Kontingent aus #109 gilt nur für den Sicherheitsring. Im allgemeinen Ring (damals 1000, seit 1.53.0 1100 Einträge) konnten Modul-Ereignisse ältere Einträge verdrängen, auch solche des Core. **Inzwischen erledigt:** der allgemeine Ring garantiert jedem Eigentümer seinen Anteil (Core 400, je Modul 100); ist er voll, geht nur der älteste Eintrag eines Eigentümers über seinem Anteil.
 3. **`auth` bleibt für Zähler gesperrt (entschieden).** Zähler wie `auth_failures` werden maskiert (#110); Module benennen sie um.

@@ -350,3 +350,23 @@ async def test_full_unload_clears_master_flag_so_next_setup_re_registers_panel(h
     # Static and view bound exactly once (append-only, NOT re-registered)
     assert hass.http.async_register_static_paths.await_count == 1
     assert hass.http.register_view.call_count == _VIEW_COUNT
+
+
+async def test_the_snapshot_names_the_routers_by_their_core_id(hass) -> None:
+    from types import SimpleNamespace
+
+    from custom_components.openwrt_router import enterprise_core
+    from custom_components.openwrt_router.topology_panel import _names_by_router_id
+
+    entry = SimpleNamespace(entry_id="e1", title="Flur", data={"host": "192.0.2.1"})
+    hass.config_entries = MagicMock()
+    hass.config_entries.async_loaded_entries.return_value = [entry]
+    hass.config_entries.async_get_entry.return_value = entry
+    core = MagicMock()
+    core.registry.router_id_for_entry.return_value = "rtr_" + "a" * 32
+    with patch.object(enterprise_core, "async_get_core", return_value=core):
+        assert _names_by_router_id(hass) == {"rtr_" + "a" * 32: "Flur"}
+        core.registry.router_id_for_entry.side_effect = RuntimeError
+        assert _names_by_router_id(hass) == {}
+    with patch.object(enterprise_core, "async_get_core", return_value=None):
+        assert _names_by_router_id(hass) == {}

@@ -844,3 +844,30 @@ async def test_the_memory_execution_source_reads_the_playbook_without_a_router_c
     assert set(env.api.seen) <= MEMORY_READS
     # the record itself is untouched (still a planning observe record)
     assert record.state in PLANNING
+
+
+class Drifted(Diagnosed):
+    """The saved DNS configuration has an unreviewed change."""
+
+    def evidence(self, *args: Any, **kwargs: Any) -> hb.Evidence:
+        return dataclasses.replace(
+            super().evidence(*args, **kwargs),
+            config=hb.ConfigFact(diff_proven=True, changed_areas=("dns",)),
+        )
+
+
+@pytest.mark.usefixtures("quiet_security", "measured")
+@pytest.mark.parametrize(
+    ("provider_type", "expected"), [(Diagnosed, None), (Drifted, True)]
+)
+async def test_a_saved_unreviewed_change_reaches_the_facts_as_not_applied(
+    env: Env, provider_type: type[he.MemoryFactsProvider], expected: bool | None
+) -> None:
+    """collect(): the drift reason of the finding sets the policy fact True."""
+    provider = provider_type(env.world.hass)
+    await start(env, provider)
+    env.dnsmasq_down()
+    record = env.open_dns()
+    snap = provider.last_for(record.action_id)
+    assert snap is not None and snap.facts.context is not None
+    assert snap.facts.context.service_config_unapplied is expected

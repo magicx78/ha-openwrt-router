@@ -10,8 +10,8 @@ counted, not dropped.
 Formats and their evidence (details: ``tests/fixtures/security/README.md``):
 
 * logd remote line ``<PRI>Mmm dd hh:mm:ss HOST [PREFIX: ][kernel: ]MSG``:
-  from the upstream source (ubox ``log/logread.c``, ``LOG_NET`` branch), not
-  seen live (remote syslog was off on every router checked 2026-11-18).
+  from the upstream source (ubox ``log/logread.c``, ``LOG_NET`` branch), seen
+  over UDP from OpenWrt 25.12.7 in a virtual machine (2026-12-27).
   Both day forms (``Nov  7``, ``Nov 17``) are accepted.
 * hostapd / dnsmasq-dhcp lines (via ``log_parser``): seen live
   (``tests/test_log_parser.py``). dropbear ``Password auth succeeded`` and
@@ -22,11 +22,11 @@ Formats and their evidence (details: ``tests/fixtures/security/README.md``):
   verdict in the chains ``forward`` and ``in``, IPv4, UDP and ICMP, an empty
   ``OUT=`` in the chain ``in`` and a second ``LEN=`` (UDP length). Not seen
   yet: the chain ``out``, the verdicts ``drop``/``accept``, TCP flags and the
-  IPv6 field order; they parse with the same rules.
-* dnsmasq ``--log-queries=extra`` lines and the dropbear failure lines:
-  **not confirmed**, built from the upstream formats (``logqueries`` was
-  off, no failed SSH login was in the checked lines). Their records carry
-  ``fields["unconfirmed"] = True``.
+  IPv6 field order; they parse with the same rules. TCP flags: seen on
+  OpenWrt 25.12.7 in a virtual machine (2026-12-27).
+* dnsmasq ``--log-queries=extra`` lines, the dropbear failure lines and the
+  LuCI login lines (``luci: failed|accepted login on <path> for <user> from
+  <address>``): seen on OpenWrt 25.12.7 in a virtual machine (2026-12-27).
 
 Every recognised record has ``fields["fmt"]`` (format id, see
 ``FORMAT_CONFIRMED``) so the analysis can show "format unconfirmed".
@@ -84,17 +84,19 @@ FMT_SSH_BAD_PASSWORD: Final = "dropbear_bad_password"
 FMT_SSH_UNKNOWN_USER: Final = "dropbear_unknown_user"
 FMT_SSH_PASSWORD_OK: Final = "dropbear_password_ok"
 FMT_SSH_PUBKEY_OK: Final = "dropbear_pubkey_ok"
+FMT_LUCI_LOGIN: Final = "luci_login"
 FMT_LOG_PARSER: Final = "log_parser"
 
-# False = built from upstream documentation, never seen on a real router
-# (plan 4.9). Replace the fixture and flip the flag once a line is seen live.
+# False = built from upstream documentation, never seen on OpenWrt (plan 4.9).
+# Replace the fixture and flip the flag once a line is seen.
 FORMAT_CONFIRMED: Final[Mapping[str, bool]] = MappingProxyType(
     {
         FMT_FW4: True,  # seen live 1.46.2 (reject, forward + in, IPv4)
-        FMT_DNS_QUERY: False,
-        FMT_DNS_REPLY: False,
-        FMT_SSH_BAD_PASSWORD: False,
-        FMT_SSH_UNKNOWN_USER: False,
+        FMT_DNS_QUERY: True,  # OpenWrt 25.12.7 in a VM, 2026-12-27
+        FMT_DNS_REPLY: True,
+        FMT_SSH_BAD_PASSWORD: True,
+        FMT_SSH_UNKNOWN_USER: True,
+        FMT_LUCI_LOGIN: True,
         FMT_SSH_PASSWORD_OK: True,  # live check 2026-11-18, four routers
         FMT_SSH_PUBKEY_OK: True,  # live check 2026-11-18, four routers
     }
@@ -418,11 +420,31 @@ def parse_message(proc: str, msg: str) -> tuple[str | None, dict[str, Any]]:
         hit = parse_dnsmasq_query(msg)
     elif proc == "dropbear":
         hit = parse_dropbear(msg)
+    elif proc in _LUCI_PROCS:
+        hit = parse_luci_login(msg)
     if hit is None and proc:
         hit = _parse_with_log_parser(proc, msg)
     if hit is None:
         return None, {}
     return hit
+
+
+def parse_kernel_or_proc(
+    text: str, *, kernel: bool
+) -> tuple[str, int | None, str, str | None, dict[str, Any]]:
+    """``(proc, pid, msg, kind, fields)`` of one ``log read`` message.
+
+    Kernel lines have no ``kernel: `` in front there, the caller knows them
+    by their ``source``: a program cannot pose as the kernel by its text.
+    """
+    if kernel:
+        proc, pid, msg = "kernel", None, text.removeprefix("kernel: ")
+    else:
+        proc, pid, msg = _split_proc(text)
+        if proc == "kernel":
+            return proc, pid, msg, None, {}
+    kind, fields = parse_message(proc, msg)
+    return proc, pid, msg, kind, fields
 
 
 def _mark(fields: dict[str, Any], fmt: str, confirmed: bool) -> dict[str, Any]:
@@ -504,7 +526,7 @@ def _nf_value(target: str, value: str) -> str | int | None:
 def parse_dnsmasq_query(body: str) -> tuple[str, dict[str, Any]] | None:
     """dnsmasq ``--log-queries[=extra]`` line → ``dns.query``/``dns.reply``.
 
-    Forms (unconfirmed): ``[<id> <addr>/<port> ]query[<type>] <name> from
+    Forms: ``[<id> <addr>/<port> ]query[<type>] <name> from
     <client>`` and ``[<id> <addr>/<port> ]reply|cached|config <name> is
     <answer>``. ``dns.query``: ``client``, ``name``, ``rcode`` (None: the
     query line has no answer), ``qtype``, ``qid``. ``dns.reply``: ``client``
@@ -536,6 +558,8 @@ def parse_dnsmasq_query(body: str) -> tuple[str, dict[str, Any]] | None:
         return "dns.query", _mark(
             fields, FMT_DNS_QUERY, FORMAT_CONFIRMED[FMT_DNS_QUERY]
         )
+    if source == "config" and name == "error":
+        return None  # "config error is REFUSED": no name, dnsmasq starts up
     if source in _REPLY_SOURCES and verb == "is":
         fields = {
             "client": requester,
@@ -578,9 +602,8 @@ def parse_dropbear(body: str) -> tuple[str, dict[str, Any]] | None:
     """dropbear login line → ``auth.ssh_failed``/``auth.ssh_ok``.
 
     Fields: ``user`` (None if the line names none), ``src``, ``spt`` and
-    ``reason`` (failed) or ``method`` (ok). The two success lines are
-    confirmed live; the failure lines follow the upstream source. The key
-    type and fingerprint of a pubkey line are not taken into ``fields``.
+    ``reason`` (failed) or ``method`` (ok). The key type and fingerprint of
+    a pubkey line are not taken into ``fields``.
     """
     for lead, kind, fmt in _SSH_FORMS:
         if not body.startswith(lead):
@@ -606,6 +629,35 @@ def parse_dropbear(body: str) -> tuple[str, dict[str, Any]] | None:
         }
         return kind, _mark(fields, fmt, FORMAT_CONFIRMED[fmt])
     return None
+
+
+# Who writes the LuCI login line: the ucode dispatcher, older LuCI (Lua) under
+# its own name, or behind the web server's error output.
+_LUCI_PROCS: Final = frozenset({"dispatcher.uc", "luci", "uhttpd"})
+_LUCI_RE = re.compile(
+    r"(?:luci: )?(failed|accepted) login on (\S{1,128}) for (.{1,128}) from (\S{1,64})"
+)
+
+
+def parse_luci_login(body: str) -> tuple[str, dict[str, Any]] | None:
+    """LuCI login line → ``auth.web_failed``/``auth.web_ok``.
+
+    ``src`` is the address behind the *last* `` from `` (the user name is
+    typed by whoever logs in and may contain anything).
+    """
+    match = _LUCI_RE.fullmatch(body.strip())
+    if match is None:
+        return None
+    failed = match.group(1) == "failed"
+    fields = {
+        "user": match.group(3)[:_MAX_USER_CHARS],
+        "src": _ip(match.group(4)),
+        "reason" if failed else "method": "bad_password" if failed else "password",
+    }
+    return (
+        "auth.web_failed" if failed else "auth.web_ok",
+        _mark(fields, FMT_LUCI_LOGIN, FORMAT_CONFIRMED[FMT_LUCI_LOGIN]),
+    )
 
 
 def _parse_with_log_parser(proc: str, msg: str) -> tuple[str, dict[str, Any]] | None:

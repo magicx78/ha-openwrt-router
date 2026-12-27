@@ -197,11 +197,16 @@ CONFIG_CAPABILITY_NAMESPACE: Final = "config."
 # facts about the deployed rpcd ACL, which only the core knows; they are
 # listed in CORE_OWNED_MODULE_CAPABILITIES and refused for module detectors.
 # security. = Security Center, diag. = Network Diagnostics, rf. = WiFi RF,
-# log. = log sources shared by several modules.
-RESERVED_NAMESPACES: Final = ("security.", "diag.", "log.", "rf.")
+# traffic. = Traffic Analytics, log. = log sources shared by several modules.
+RESERVED_NAMESPACES: Final = ("security.", "diag.", "log.", "rf.", "traffic.")
 # Capability namespace of each known module (log. is shared, not owned).
 MODULE_CAPABILITY_NAMESPACES: Final[Mapping[str, str]] = MappingProxyType(
-    {"security_center": "security.", "net_diagnostics": "diag.", "wifi_rf": "rf."}
+    {
+        "security_center": "security.",
+        "net_diagnostics": "diag.",
+        "wifi_rf": "rf.",
+        "traffic_analytics": "traffic.",
+    }
 )
 # Event prefix of each known module. A known module may only register its
 # own prefix; nobody else may register below it. Event prefixes never use a
@@ -211,6 +216,7 @@ MODULE_EVENT_PREFIXES: Final[Mapping[str, str]] = MappingProxyType(
         "security_center": "security_center.",
         "net_diagnostics": "net_diagnostics.",
         "wifi_rf": "wifi_rf.",
+        "traffic_analytics": "traffic_analytics.",
         # Self-Healing (K1-4, C2-H): the engine's audit and bus events. The
         # manual presses write below ``self_healing_manual.`` (their own
         # module, K1-7), which this prefix does not cover.

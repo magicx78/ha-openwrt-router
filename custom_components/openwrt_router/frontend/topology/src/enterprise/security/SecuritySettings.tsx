@@ -2,8 +2,7 @@
  * SecuritySettings — on/off, log path, syslog port (administrators edit;
  * everyone else sees the values read-only).
  *
- * Only changed fields are sent. The collector is shown but cannot be chosen
- * ("noch nicht verfügbar"). Thresholds and subnet zones are not edited here.
+ * Only changed fields are sent. Thresholds and subnet zones are not edited here.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -18,16 +17,18 @@ import {
   LOG_PATH_LABEL,
   type SettingsDraft,
 } from './securityLogic.ts';
-import { ErrorBox, Fact, Notice, SectionBox, Skeleton, ToneBadge, Unknown, useAction, useResource } from './securityUi';
+import { ErrorBox, Fact, Notice, SectionBox, Skeleton, Unknown, useAction, useResource } from './securityUi';
 
-const PATHS: Array<{ id: string; label: string; help: string; available: boolean }> = [
-  { id: 'off', label: LOG_PATH_LABEL.off, help: 'Firewall- und DNS-Erkennungen bleiben dann nicht verfügbar.', available: true },
+const PATHS: Array<{ id: string; label: string; help: string }> = [
+  {
+    id: 'collector', label: LOG_PATH_LABEL.collector,
+    help: 'Wertet das Protokoll aus, das die Integration bei jeder Abfrage ohnehin von den Routern liest. Nichts einzurichten, kein zusätzlicher Zugriff auf die Router.',
+  },
+  { id: 'off', label: LOG_PATH_LABEL.off, help: 'Firewall- und DNS-Erkennungen bleiben dann nicht verfügbar. Anmeldungen am Router und das WLAN werden weiter geprüft.' },
   {
     id: 'syslog', label: LOG_PATH_LABEL.syslog,
-    help: 'Home Assistant nimmt Syslog-Zeilen der Router entgegen. Die Router werden dabei nicht verändert; die Weiterleitung auf den Routern richten Sie selbst ein.',
-    available: true,
+    help: 'Für Router mit sehr vielen Logzeilen. Home Assistant nimmt Syslog-Zeilen der Router entgegen. Die Router werden dabei nicht verändert; die Weiterleitung auf den Routern richten Sie selbst ein.',
   },
-  { id: 'collector', label: LOG_PATH_LABEL.collector, help: 'Ein separater Log-Sammler.', available: false },
 ];
 
 export function SecuritySettings({ api, rev, onChanged }: { api: SecurityApi; rev: number; onChanged: () => void }) {
@@ -92,26 +93,21 @@ export function SecuritySettings({ api, rev, onChanged }: { api: SecurityApi; re
           <fieldset className="sec-fieldset" disabled={!canEdit || action.busy}>
             <legend className="sr-only">Log-Pfad</legend>
             {PATHS.map(p => (
-              <label key={p.id} className={`diag-check cfg-radio sec-radio${p.available ? '' : ' sec-radio--off'}`}>
+              <label key={p.id} className="diag-check cfg-radio sec-radio">
                 <input
                   type="radio"
                   name="sec-log-path"
                   value={p.id}
                   checked={draft.logPath === p.id}
-                  disabled={!p.available}
                   onChange={() => patch({ logPath: p.id })}
                 />
                 <span>
                   <span className="sec-radio__title">{p.label}</span>
-                  {!p.available && <> <ToneBadge tone="muted">noch nicht verfügbar</ToneBadge></>}
                   <span className="cfg-hint sec-radio__help">{p.help}</span>
                 </span>
               </label>
             ))}
           </fieldset>
-          {view.settings.logPath === 'collector' && (
-            <Notice tone="warn">Der Collector ist eingestellt, aber noch nicht verfügbar. Es kommen keine Log-Daten an.</Notice>
-          )}
           {draft.logPath === 'syslog' && (
             <label className="sec-field">
               <span>Syslog-Port (UDP, {PORT_MIN} bis {PORT_MAX})</span>
@@ -122,6 +118,19 @@ export function SecuritySettings({ api, rev, onChanged }: { api: SecurityApi; re
                 value={draft.syslogPort}
                 disabled={!canEdit || action.busy}
                 onChange={e => patch({ syslogPort: e.target.value })}
+              />
+            </label>
+          )}
+          {draft.logPath === 'syslog' && (
+            <label className="sec-field">
+              <span>Adresse von Home Assistant für den Empfang (0.0.0.0 = alle)</span>
+              <input
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                value={draft.syslogHost}
+                disabled={!canEdit || action.busy}
+                onChange={e => patch({ syslogHost: e.target.value })}
               />
             </label>
           )}

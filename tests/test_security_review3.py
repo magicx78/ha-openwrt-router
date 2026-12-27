@@ -395,7 +395,7 @@ async def test_review3_8_rate_limited_log_lines_limit_the_detections(
     clock = Clock()
     made: list[SyslogReceiver] = []
 
-    def factory(*, port: int, on_backlog: Any = None) -> SyslogReceiver:
+    def factory(*, port: int, on_backlog: Any = None, **_kw: Any) -> SyslogReceiver:
         rx = SyslogReceiver(
             port=0,
             host=LOOP,

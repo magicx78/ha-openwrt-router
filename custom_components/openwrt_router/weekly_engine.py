@@ -35,6 +35,7 @@ from .const import (
     DATA_WEEKLY_REPORT,
     DOMAIN,
     EVENT_NEW_DEVICE,
+    EVENT_UNUSUAL_USAGE,
     EVENT_WEEKLY_REPORT,
     WEEKLY_STORE_KEY,
     WEEKLY_STORE_VERSION,
@@ -94,6 +95,9 @@ class WeeklyReport:
         self.notify = False
         self._announce: str | None = None  # start of the report to announce
         self._last_tick: float | None = None
+        # what was announced today as "more than usual": "day:down", …
+        self._usage_day = ""
+        self._usage_told: set[str] = set()
         # router -> (time of the read, interface, rx, tx); memory only: after
         # a restart the first read is a new base
         self._wan: dict[str, tuple[float, str, int, int]] = {}
@@ -115,6 +119,15 @@ class WeeklyReport:
             self.notify = raw.get("notify") is True
             announce = raw.get("announce")
             self._announce = announce if parse_day(announce) else None
+            told = raw.get("usage_told")
+            if isinstance(told, Mapping) and isinstance(told.get("day"), str):
+                keys = told.get("keys")
+                self._usage_day = told["day"]
+                self._usage_told = {
+                    k
+                    for k in (keys if isinstance(keys, list) else [])
+                    if isinstance(k, str)
+                }
         self.loaded = True
         self.hass.bus.async_listen(EVENT_NEW_DEVICE, self._on_new_device)
         async_track_time_interval(
@@ -128,6 +141,7 @@ class WeeklyReport:
             "reports": list(self.reports),
             "notify": self.notify,
             "announce": self._announce,
+            "usage_told": {"day": self._usage_day, "keys": sorted(self._usage_told)},
         }
 
     def _save(self, delay: float = SAVE_DELAY_S) -> None:
@@ -173,6 +187,44 @@ class WeeklyReport:
         except Exception as err:  # the routers work without it
             _LOGGER.warning("Weekly report not updated (%s)", type(err).__name__)
             _LOGGER.debug("Weekly report error", exc_info=err)
+        try:
+            self.tell_unusual_usage()
+        except Exception as err:
+            _LOGGER.debug("Internet use not assessed", exc_info=err)
+
+    @callback
+    def tell_unusual_usage(self) -> None:
+        """Fire ``EVENT_UNUSUAL_USAGE`` once per day, reason and direction."""
+        from .usage_views import current_verdict
+
+        now = self._now()
+        found = current_verdict(self.hass, now)
+        if found["state"] != "more":
+            return
+        today = now.date().isoformat()
+        if today != self._usage_day:
+            self._usage_day, self._usage_told = today, set()
+        reason = found["reason"]
+        new = [
+            d for d in found["directions"] if f"{reason}:{d}" not in self._usage_told
+        ]
+        if not new:
+            return
+        self._usage_told.update(f"{reason}:{d}" for d in new)
+        self._save(0)
+        row, limits = found["today"] or {}, found["limits"] or {}
+        self.hass.bus.async_fire(
+            EVENT_UNUSUAL_USAGE,
+            {
+                "date": today,
+                "reason": reason,
+                "directions": new,
+                "down_bytes": row.get("down"),
+                "up_bytes": row.get("up"),
+                "down_limit_bytes": limits.get("down"),
+                "up_limit_bytes": limits.get("up"),
+            },
+        )
 
     @callback
     def tick(self) -> None:

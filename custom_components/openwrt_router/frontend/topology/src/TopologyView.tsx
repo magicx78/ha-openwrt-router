@@ -13,8 +13,8 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { TopologyData, FilterType, AccessPoint, Client, Gateway, EdgeLayout, PortStat } from './types';
 import { useProblems } from './useAlerts';
 import { useGhostDevices, formatLastSeen } from './useGhostDevices';
-import { computeEdgesFromBounds, computeHoverContext, NodeBounds, nodeZoomTarget, portAnchorKey } from './layout';
-import { apHiddenByFilter } from './utils/topologyFilter';
+import { computeEdgesFromBounds, computeHoverContext, fitTransform, NodeBounds, nodeZoomTarget, portAnchorKey } from './layout';
+import { apHiddenByFilter, cardMatchesSearch } from './utils/topologyFilter';
 import {
   Offsets, dragTo, hasOffsets, keyStep, loadMotionOff, loadOffsets, offsetsKey, passedThreshold,
   saveMotionOff, saveOffsets, withOffset,
@@ -44,7 +44,7 @@ import { APClientList } from './components/APClientList';
 import { GlobalFooter } from './components/GlobalFooter';
 import { DiagnoseView } from './components/DiagnoseView';
 import { EnterpriseView } from './components/EnterpriseView';
-import { hasEnterpriseTabs } from './enterprise/registry';
+import { hasEnterpriseTabs, isEnterpriseTabAvailable, openEnterpriseTab } from './enterprise/registry';
 import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
 import type { ViewMode } from './simple/viewMode';
@@ -102,6 +102,14 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     setDiagnoseRouter(entryId ?? null);
     setActiveTab('diagnose');
   }, []);
+
+  // Security Center from a shield on a node; without the tab the shield is no button.
+  const openSecurity = isEnterpriseTabAvailable('security')
+    ? () => {
+      openEnterpriseTab({ tab: 'security', objectType: null, objectId: null, versionId: null, routerId: null });
+      setActiveTab('enterprise');
+    }
+    : undefined;
 
   // ── Edge hover tooltip ────────────────────────────────────────────────────
   const [hoveredEdge, setHoveredEdge] = useState<{ edgeId: string; x: number; y: number } | null>(null);
@@ -301,8 +309,24 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
 
   // ── Fit view ─────────────────────────────────────────────────────────────
   const fitView = useCallback(() => {
-    setZoom(1.0);
-    setPan({ x: 0, y: 0 });
+    const sc = scrollRef.current;
+    const wrapper = sc?.querySelector('.topo-zoom-wrapper');
+    if (!sc || !wrapper) return;
+    // Rects relative to the wrapper, back at zoom 1; its own offset (scroll
+    // position, current pan) drops out.
+    const origin = wrapper.getBoundingClientRect();
+    const z = zoomRef.current;
+    const rects = [...nodeRefs.current.values()]
+      .flatMap(el => (el ? [el.getBoundingClientRect()] : []))
+      .filter(b => b.width > 0 && b.height > 0)
+      .map(b => ({
+        left: (b.left - origin.left) / z, right: (b.right - origin.left) / z,
+        top: (b.top - origin.top) / z, bottom: (b.bottom - origin.top) / z,
+      }));
+    const fit = fitTransform(rects, sc.clientWidth, sc.clientHeight, 0.15);
+    sc.scrollTo(0, 0);
+    setZoom(fit ? fit.zoom : 1.0);
+    setPan(fit ? { x: fit.x, y: fit.y } : { x: 0, y: 0 });
   }, []);
 
   // ── Minimap pan: click on minimap → center that logical point in viewport ─
@@ -552,6 +576,10 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
     },
     [data.clients, filter, searchQuery],
   );
+
+  // A running search dims every card it does not find anything on.
+  const outOfSearch = (node: { id: string; name: string; ip?: string }): boolean =>
+    !cardMatchesSearch(searchQuery, [node.name, node.ip], searchQuery.trim() ? clientsForAP(node.id).length : 0);
 
   const gwClients = data.clients.filter(c => c.apId === data.gateway.id);
   const routerName = (id: string): string =>
@@ -853,7 +881,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                     <GatewayNode
                       gateway={{ ...data.gateway, cpuHistory: cpuHistoryRef.current }}
                       selected={selectedEntity?.type === 'gateway'}
-                      dimmed={hoverCtx.dimmedNodes.has(data.gateway.id)}
+                      dimmed={hoverCtx.dimmedNodes.has(data.gateway.id) || outOfSearch(data.gateway)}
                       onSelect={selectGateway}
                       onHover={setHoveredNodeId}
                       onContextMenu={(x, y) => setContextMenu({ nodeId: data.gateway.id, kind: 'gateway', x, y })}
@@ -863,6 +891,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                       healthMode={healthMode}
                       onSelectPort={selectGatewayPort}
                       onOpenDiagnose={intel ? () => openDiagnose(data.gateway.entryId) : undefined}
+                      onOpenSecurity={openSecurity}
                       highlightedPorts={litPorts.get(data.gateway.id)}
                       onTopology={() => zoomToNode(data.gateway.id)}
                       onDragStart={startNodeDrag(data.gateway.id)}
@@ -872,7 +901,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                   {clientsForAP(data.gateway.id).length > 0 && (
                     <ClientStrip
                       clients={clientsForAP(data.gateway.id)}
-                      dimmed={hoverCtx.dimmedNodes.has(data.gateway.id)}
+                      dimmed={hoverCtx.dimmedNodes.has(data.gateway.id) || outOfSearch(data.gateway)}
                       onSelectClient={selectClient}
                       vlanMode={vlanMode}
                       searchHits={searchQuery.trim() !== ''}
@@ -892,7 +921,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                           gatewayId={data.gateway.id}
                           accessPoints={data.accessPoints}
                           routerName={routerName}
-                          dimmed={hoverCtx.dimmedNodes.has(sw.id)}
+                          dimmed={hoverCtx.dimmedNodes.has(sw.id) || outOfSearch({ id: sw.id, name: sw.label, ip: sw.host })}
                           onHover={setHoveredNodeId}
                           onDoubleClick={() => zoomToNode(sw.id)}
                         />
@@ -916,7 +945,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                           ap={ap}
                           clients={apClients}
                           selected={selectedEntity?.type === 'ap' && selectedEntity.data.id === ap.id}
-                          dimmed={hoverCtx.dimmedNodes.has(ap.id)}
+                          dimmed={hoverCtx.dimmedNodes.has(ap.id) || outOfSearch(ap)}
                           expanded={expandedApId === ap.id}
                           onSelect={() => selectAP(ap)}
                           onHover={setHoveredNodeId}
@@ -928,6 +957,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                           healthMode={healthMode}
                           onSelectPort={selectAPPort(ap)}
                           onOpenDiagnose={intel ? () => openDiagnose(ap.entryId) : undefined}
+                          onOpenSecurity={openSecurity}
                           highlightedPorts={litPorts.get(ap.id)}
                           onTopology={() => zoomToNode(ap.id)}
                           onDragStart={startNodeDrag(ap.id)}
@@ -939,7 +969,7 @@ export function TopologyView({ data, intel, internetLog, initialTab = 'topology'
                       ) : (
                         <ClientStrip
                           clients={apClients}
-                          dimmed={hoverCtx.dimmedNodes.has(ap.id)}
+                          dimmed={hoverCtx.dimmedNodes.has(ap.id) || outOfSearch(ap)}
                           onSelectClient={selectClient}
                           vlanMode={vlanMode}
                           searchHits={searchQuery.trim() !== ''}

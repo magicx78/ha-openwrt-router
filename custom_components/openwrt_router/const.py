@@ -977,6 +977,9 @@ DATA_SECURITY_CENTER = f"{DOMAIN}_security_center"
 # The receiver listens on all IPv4 addresses (routers send to HA's LAN IP);
 # only senders whose address is a router's management address are taken.
 SEC_SYSLOG_BIND_HOST = "0.0.0.0"
+# Routers entered by host name: their address for the list of log senders
+SEC_SYSLOG_RESOLVE_TIMEOUT_S = 5
+SEC_SYSLOG_RESOLVE_EVERY_S = 600
 # Records waiting for the center; more are dropped (``dropped_buffer``).
 SEC_SYSLOG_BUFFER_MAX = 4000
 # Buffered records that make the center drain before the next poll.
@@ -1295,6 +1298,9 @@ WEEKLY_STORE_KEY = f"{DOMAIN}.weekly_report"
 WEEKLY_STORE_VERSION = 1
 # Fired once per finished week: dates and figures, no name and no address
 EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
+# Fired when the internet use is "more than usual", at most once per day,
+# reason and direction: figures only, no name and no address
+EVENT_UNUSUAL_USAGE = f"{DOMAIN}_unusual_usage_event"
 
 # --- Device records (docs/device-records.md): name, kind, owner, note -----------
 DATA_DEVICE_RECORDS = f"{DOMAIN}_device_records"

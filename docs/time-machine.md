@@ -770,7 +770,7 @@ Takt alle 300 s: Aufbewahrung, Checkpoint um lokale Mitternacht, Lebenszeichen.
 | Router nach dem Start noch als ausgefallen gemeldet | neues `router_down` ab Start, `derived` (kein überlappendes Doppel) | im Neustart-Test |
 | Uhr rückwärts | `clock_shift`, keine erfundene Lücke | `test_clock_backwards_and_jumps_are_marked_not_gaps` |
 | Router entfernt / deaktiviert | seine offenen Intervalle enden `unknown` | `test_removed_router_ends_its_intervals_as_unknown` |
-| aus und wieder an | `tm_disabled`, offene Intervalle `unknown`, beim Einschalten `tm_started switched_on` | `test_switched_off_and_on_again` |
+| aus und wieder an | `tm_disabled`, offene Intervalle `unknown`, beim Einschalten `tm_started switched_on`; was sich in der Pause geändert hat (Kanal, Uplink, Rolle, Konfiguration), bekommt keinen Eintrag, die ersten Abfragen lernen neu | `test_switched_off_and_on_again`, `test_a_change_while_switched_off_gets_no_date` |
 | kaputte / neuere Datei, kaputte Zeile | Abschnitt 15.1 | dort genannt |
 | Listener, Takt, HA-Stopp-Listener | existieren nur, solange die Time Machine läuft | `test_ha_stop_listener_and_tick_exist_only_while_on` |
 

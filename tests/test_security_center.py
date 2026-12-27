@@ -207,10 +207,11 @@ def security_event(name: str, ts: float, *, router_id: str | None = RID1) -> Any
 # --- settings ------------------------------------------------------------------------
 
 
-def test_every_setting_defaults_to_off() -> None:
+def test_defaults_are_off_and_the_built_in_collector() -> None:
     settings = default_settings()
     assert settings["enabled"] is False
-    assert settings["log_path"] == "off"
+    assert settings["log_path"] == "collector"  # no router call of its own
+    assert settings["syslog_host"] == "0.0.0.0"  # every address
     assert "keep_dns_names" not in settings
     assert settings["syslog_port"] == 5514
     assert settings["thresholds"] == {} and settings["subnet_zones"] == {}
@@ -685,9 +686,9 @@ async def test_overview_without_admin_is_masked(disks) -> None:
     assert view["subnet_map"] == {"state": "omitted", "subnets": 0}
     fw = {d["id"]: d for d in view["detections"]}
     assert fw["fw_port_scan_hint"]["availability"] == "not_available"
-    # fw4 seen live (1.46.2); the dnsmasq formats are still unconfirmed
+    # fw4 seen live (1.46.2), the dnsmasq formats in a VM
     assert fw["fw_port_scan_hint"]["format_unconfirmed"] is False
-    assert fw["dns_rate"]["format_unconfirmed"] is True
+    assert fw["dns_rate"]["format_unconfirmed"] is False
     assert fw["wifi_auth_repeat"]["format_unconfirmed"] is False
 
 
@@ -706,7 +707,7 @@ async def test_log_paths_report_why_they_are_not_available(disks) -> None:
         ("off", "disabled"),
         # settings set directly: no receiver was started (part 2 binds it)
         ("syslog", security_syslog.REASON_NOT_STARTED),
-        ("collector", security_center.REASON_COLLECTOR),
+        ("collector", security_center.REASON_LOG_NOT_READ),
     ):
         center.settings = merge_settings(center.settings, {"log_path": path})
         status = center.overview(now=T0)["log_path"]["status"]

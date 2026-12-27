@@ -299,10 +299,17 @@ def _resolvers(value: Any) -> list[str]:
     return list(value)
 
 
+def _bind_host(value: Any) -> str:
+    if not isinstance(value, str) or not 2 <= len(value.strip()) <= RESOLVER_TEXT_MAX:
+        raise _bad("syslog_host")
+    return value.strip()
+
+
 SETTINGS_FIELDS: Mapping[str, Callable[[Any], Any]] = {
     "enabled": _bool("enabled"),
     "log_path": _choice("log_path", _LOG_PATHS),
     "syslog_port": _port,
+    "syslog_host": _bind_host,
     "thresholds": _thresholds,
     "subnet_zones": _zones,
     "dns_resolvers": _resolvers,

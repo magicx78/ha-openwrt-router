@@ -77,6 +77,9 @@ button:focus-visible, a:focus-visible, .search:focus-within { outline: 2px solid
 .details p { margin-bottom: 8px; }
 dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; }
 dd { overflow-wrap: anywhere; }
+.term { min-height: 24px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.explain { margin-top: 10px; padding: 10px 12px; background: var(--c-tile); border-radius: var(--c-radius); font-size: 13px; }
+.explain p { margin: 4px 0 0; }
 .button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--c-accent); }
 
 /* small card */

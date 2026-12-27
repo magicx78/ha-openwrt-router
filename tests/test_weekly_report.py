@@ -23,7 +23,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from homeassistant.components import persistent_notification as pn
 from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import frame
 from homeassistant.helpers.http import KEY_AUTHENTICATED, KEY_HASS
 
@@ -33,6 +33,7 @@ from custom_components.openwrt_router import weekly_views as wv
 from custom_components.openwrt_router.const import (
     DATA_WEEKLY_REPORT,
     EVENT_NEW_DEVICE,
+    EVENT_UNUSUAL_USAGE,
     EVENT_WEEKLY_REPORT,
 )
 from custom_components.openwrt_router.net_events import (
@@ -629,3 +630,39 @@ async def test_routes_rights_and_switch(env: Env) -> None:
         del hass.data[_PANEL_VIEW_DISABLED_KEY]
         env.engine.loaded = False
         assert (await client.get(wv.URL, headers=admin)).status == 503
+
+
+async def test_unusual_usage_is_told_once_a_day_and_survives_a_restart(
+    env: Env,
+) -> None:
+    told: list[dict[str, Any]] = []
+    env.hass.bus.async_listen(
+        EVENT_UNUSUAL_USAGE, callback(lambda ev: told.append(ev.data))
+    )
+    answer = {
+        "state": "more",
+        "reason": "day",
+        "directions": ["down"],
+        "today": {"down": 30, "up": 2},
+        "limits": {"down": 20, "up": 9},
+    }
+    path = "custom_components.openwrt_router.usage_views.current_verdict"
+    with patch(path, side_effect=lambda *_: answer):
+        env.engine.tell_unusual_usage()
+        env.engine.tell_unusual_usage()
+        assert len(told) == 1
+        assert told[0]["down_bytes"] == 30 and told[0]["down_limit_bytes"] == 20
+        await env.saved()
+        await env.start()
+        env.engine.tell_unusual_usage()
+        assert len(told) == 1  # the restart did not repeat it
+        answer["directions"] = ["down", "up"]
+        env.engine.tell_unusual_usage()
+        assert told[1]["directions"] == ["up"]
+        env.clock.move(86400)
+        env.engine.tell_unusual_usage()
+        assert told[2]["directions"] == ["down", "up"]
+        answer["state"] = "usual"
+        env.clock.move(86400)
+        env.engine.tell_unusual_usage()
+        assert len(told) == 3

@@ -24,7 +24,7 @@ import logging
 import math
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import voluptuous as vol
@@ -38,6 +38,7 @@ from .client_analysis import (
     DEFAULT_CLASSES,
     DEFAULT_WEIGHTS,
     PARTS,
+    SLEEP_AUTO,
     IncidentRef,
     ScoreResult,
     ScoreSettings,
@@ -534,6 +535,8 @@ class ClientStability:
         self.entity_states: dict[str, ClientEntityState] = {}
         # MAC -> (hour index, active patterns) of the part W cache
         self._patterns: dict[str, tuple[int, int]] = {}
+        # Clients the last 24 h window detected as sleeping (hysteresis)
+        self._asleep: set[str] = set()
         # Clients whose hourly values are not computed yet (_warm_week_values)
         self._warm_hour: int | None = None
         self._warm_todo: list[str] = []
@@ -906,7 +909,14 @@ class ClientStability:
         )
         if stats is None:
             return None
-        return stats, score_window(stats, self.score_settings(live.mac))
+        result = score_window(stats, self.score_settings(live.mac))
+        if hours == 24 and end is None:
+            # the current window decides; the others follow its hysteresis
+            if result.sleep == SLEEP_AUTO:
+                self._asleep.add(live.mac)
+            else:
+                self._asleep.discard(live.mac)
+        return stats, result
 
     def window_trailing_hour(
         self, mac: str, now: float
@@ -970,10 +980,13 @@ class ClientStability:
 
     def score_settings(self, mac: str) -> ScoreSettings:
         """Weights, classes and the ``sleepy`` option of one client."""
-        return make_settings(
-            self.settings["weights"],
-            self.settings["classes"],
-            mac in self.settings["sleepy_macs"],
+        return replace(
+            make_settings(
+                self.settings["weights"],
+                self.settings["classes"],
+                mac in self.settings["sleepy_macs"],
+            ),
+            was_asleep=mac in self._asleep,
         )
 
     @callback

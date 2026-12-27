@@ -1650,6 +1650,8 @@ class RemediationAction(_Record):
     verification: Verification = field(default_factory=Verification)
     verify: VerifyState = field(default_factory=VerifyState)
     rollback: Rollback = field(default_factory=Rollback)
+    # Never filled: every audit entry names its ``action_id``, so the log leads
+    # to the record. Kept because stored records carry the field.
     audit_refs: tuple[str, ...] = ()
     state_fingerprint: str | None = None
     idempotency_id: str | None = None

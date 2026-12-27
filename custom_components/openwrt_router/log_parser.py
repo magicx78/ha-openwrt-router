@@ -677,6 +677,18 @@ class IngestResult:
     new_lines: int = 0
     missed: int = 0
     baseline: bool = False
+    # Fresh raw lines the Security Center may read (never of a baseline)
+    raw: tuple[dict[str, Any], ...] = ()
+
+
+# Only lines with one of these marks are handed on raw (firewall verdicts,
+# DNS queries, logins); everything else stays inside the parser.
+_RAW_MARKS = ("dropbear[", "luci: ", "dnsmasq[", " SRC=")
+
+
+def _raw_wanted(entry: dict[str, Any]) -> bool:
+    msg = entry.get("msg")
+    return isinstance(msg, str) and any(mark in msg for mark in _RAW_MARKS)
 
 
 class LogCursor:
@@ -717,6 +729,8 @@ class LogCursor:
         self.last_time = valid[-1].get("time")
         result.new_lines = len(fresh)
         result.events = [ev for e in fresh if (ev := parse_entry(e)) is not None]
+        if not result.baseline:
+            result.raw = tuple(e for e in fresh if _raw_wanted(e))
         return result
 
     def _restarted(self, valid: list[dict[str, Any]]) -> bool:

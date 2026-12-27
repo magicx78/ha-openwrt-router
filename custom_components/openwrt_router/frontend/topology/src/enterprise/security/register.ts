@@ -19,6 +19,7 @@ import { registerEnterpriseTab } from '../registry';
 import { createSecurityApi } from './securityApi.ts';
 import type { SecurityApi, SecurityHass } from './securityTypes';
 import { SecurityCenterView } from './SecurityCenterView';
+import type { SecurityCardApi } from './SecurityCard';
 
 let getHass: () => SecurityHass | null = () => null;
 let client: SecurityApi | null = null;
@@ -36,6 +37,12 @@ export function installSecurityMock(getter: () => SecurityHass | null, api: Secu
 }
 
 const isAdmin = (): boolean => getHass()?.user?.is_admin === true;
+
+/** For the card in "Einfach": always the client in use (the mock replaces it in dev mode). */
+export const securityCardApi: SecurityCardApi = {
+  api: () => (client ??= createSecurityApi(getHass)),
+  isAdmin,
+};
 
 function SecurityTab() {
   if (!client) client = createSecurityApi(getHass);

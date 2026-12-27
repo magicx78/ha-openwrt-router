@@ -23,6 +23,7 @@ before(async () => {
     stdin: {
       contents: [
         "export { adaptSnapshot } from '../api';",
+        "export { isDerivedUplink } from './switchModel';",
         "export { WiringView } from '../components/WiringView';",
       ].join('\n'),
       resolveDir: here,
@@ -89,6 +90,7 @@ test('derived gateway line: the head names LAN3 and port 2, "abgeleitet", not "v
   const head = uplinkSummary(sw);
   assert.equal(head, 'hinter LAN3 · abgeleitet · Switch-Port 2 (gemessen)');
   assert.doesNotMatch(head, /vermutet|unbekannt/);
+  assert.equal(M.isDerivedUplink(sw.uplink), true);
 });
 
 test('wiring lists gateway LAN3 -> switch port 2 as "abgeleitet"', () => {

@@ -192,3 +192,15 @@ def test_always_on_client_unchanged_when_marked_sleepy() -> None:
     sleepy = score_window(stats, make_settings(sleepy=True))
     assert plain.sleep is None
     assert plain.parts[PART_D].metric == sleepy.parts[PART_D].metric
+
+
+def test_a_sleeping_client_stays_in_the_class_next_to_a_threshold() -> None:
+    """Hysteresis: 10 % online to get in, 13 % to get out."""
+    between = window(sensor_bucket(online_s=9000, session_s_sum=9000))
+    assert detect_sleep(between) is False
+    assert detect_sleep(between, was_asleep=True) is True
+    beyond = window(sensor_bucket(online_s=11000, session_s_sum=11000))
+    assert detect_sleep(beyond, was_asleep=True) is False
+    # what is no matter of a threshold still ends it at once
+    dropped = window(sensor_bucket(online_s=9000, dc_error=1))
+    assert detect_sleep(dropped, was_asleep=True) is False

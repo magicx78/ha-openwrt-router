@@ -124,6 +124,20 @@ class TestMaskRfOutput:
         _no_mac(out)
         assert out["evidence"] == [f"roam:{MAC_PSEUDO}->x", f"x {MAC_PSEUDO} y"]
 
+    def test_a_space_separated_mac_in_free_text(self):
+        form = MAC.replace(":", " ")
+        out = mask_rf_output({"evidence": [f"x {form} y", form]}, key=KEY)
+        assert out["evidence"] == [f"x {MAC_PSEUDO} y", MAC_PSEUDO]
+        assert mask_rf_output({"note": f"x {form}, y"}, key=None) == {
+            "note": f"x {MASK}, y"
+        }
+
+    @pytest.mark.parametrize(
+        "text", ["aa bb cc dd ee 01 02 03", "12 34 56 78 90 12", "ab cd ef"]
+    )
+    def test_hex_dumps_and_numbers_are_no_macs(self, text):
+        assert mask_rf_output({"note": text}, key=KEY) == {"note": text}
+
     @pytest.mark.parametrize("form", MAC_FORMS)
     def test_macs_in_free_text_without_a_key_are_masked(self, form):
         out = mask_rf_output({"evidence": [f"roam:{form}->x", f"x {form} y"]}, key=None)
