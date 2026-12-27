@@ -4832,5 +4832,9 @@ Anmeldung als Administrator; langlebige Tokens werden bei jeder Änderung abgewi
 - **Geprüft ist nur mit simulierten Routern:** der Probelauf mit den Fakten des Betriebs und der
   Schreibweg mit vorgegebenen Fakten (`tests/test_heal_auto.py`), dazu beides in einem Stück vom Poll
   bis zum einen Neustart und zur Nachprüfung (`tests/test_heal_auto_live.py`).
+- **Durchlauf mit echten Wartezeiten (2026-12-27):** Test-Home-Assistant mit zwei simulierten Routern, beide
+  Riegel zu, einer der Router auf der Liste aus 19.2, Automatik im Panel eingeschaltet. dnsmasq dort
+  angehalten, nach rund 14 Minuten genau ein Neustart ohne Zutun, 15 Minuten später
+  `verified_repaired_by_action`. Der andere Router blieb gesperrt.
 
-**Dev-Mock:** `?healmock=locked|ask|open|auto|manual|off`, mit `&nonadmin` als normaler Benutzer.
+**Dev-Mock:** `?healmock=locked|trial|ask|open|auto|manual|off`, mit `&nonadmin` als normaler Benutzer.
