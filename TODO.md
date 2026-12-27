@@ -213,7 +213,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (21)
+### Machbar ohne echte Hardware (20)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -240,9 +240,6 @@ Nächste Kandidaten für die Umsetzung.
   abgeleiteten Gateway-Port ergänzen, wenn nur der Switch-Port eingetragen ist; Hinweis
   „Reihenfolge unklar“ bei Gleichstand zweier Switches.
   (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
-- [ ] **Topologie: zwei nur per Mesh angebundene Router, die sich gegenseitig sehen** – einer
-  bekommt keinen Eltern-Router. Panel arbeitet in Kreisfällen global nach Rang, das Backend
-  pro Router (P3 aus dem Review von #136). (1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel))
 - [ ] **Mock und echtes Datenformat abgleichen:** Der Mock hatte nur wan/lan1–3 (keine WLAN-,
   Tunnel- und Conduit-Einträge) und Ports nicht im Backend-Format `port_stats`, der Adapter
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
@@ -962,6 +959,11 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel)
 
+- [x] **Topologie: zwei nur per Mesh angebundene Router, die sich gegenseitig sehen** – einer
+  bekommt keinen Eltern-Router. Panel arbeitet in Kreisfällen global nach Rang, das Backend
+  pro Router (P3 aus dem Review von #136). (1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel)) Gebaut: Ein Router unterhalb weicht auf
+  seinen nächsten Weg aus; gibt es keinen, hängt der oberste vermutet am Gateway. Das Backend
+  liefert je Router genau einen Weg ohne Kreis, das Panel muss nichts mehr auflösen.
 - [x] **An der echten Instanz geprüft** (Teil A, A6, A11, A19):
   Uplinks, keine doppelten Kanten in der Verkabelung, leere Buchsen dunkel, AP-Uptime,
   Geräte-Tab ohne Platzhalter-Signal, Self-Healing überall „Beobachten“, Schreib-Routen 403.

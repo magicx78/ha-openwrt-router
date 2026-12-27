@@ -28,6 +28,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Backups:** Nach einem Neustart von Home Assistant wird ein Router nicht mehr ein zweites Mal gesichert, wenn der
   Tageslauf keine Änderung gefunden hatte.
 - **Diagnose:** Ein eigener Router am Mesh erscheint nicht mehr als „WLAN-Client ohne IP-Adresse“.
+- **Topologie:** Zwei Router, die nur per Mesh verbunden sind und sich gegenseitig sehen, hängen wieder beide am Baum.
+  Vorher hatte einer von ihnen keinen Weg zum Gateway.
 - **Topologie:** Lange Zeilen am Kabel brechen um, „Vertrauen“ steht auf Deutsch.
 
 ## [1.65.0] - 2026-12-27

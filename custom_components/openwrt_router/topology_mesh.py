@@ -1296,7 +1296,9 @@ def _one_uplink_per_router(
     the two ends of an 802.11s mesh list each other as clients (an edge in
     both directions). The strongest edge per router wins (``_uplink_rank``,
     then detection order); an edge that would close a loop is skipped for the
-    router's next candidate. Gateways keep no uplink here.
+    router's next candidate. If that leaves a router without any uplink, a
+    router below it moves to its own next candidate outside the loop, so a
+    measured way to the gateway is not lost. Gateways keep no uplink here.
     """
     candidates: dict[str, list[tuple[int, int, dict[str, Any]]]] = {}
     for idx, edge in enumerate(edges):
@@ -1306,25 +1308,48 @@ def _one_uplink_per_router(
         if roles.get(child) == "gateway":
             continue
         candidates.setdefault(child, []).append((-_uplink_rank(edge), idx, edge))
-    parent: dict[str, str] = {}
-    chosen: set[int] = set()
+    for found in candidates.values():
+        found.sort(key=lambda c: c[:2])
+    picked: dict[str, int] = {}  # child -> index of its edge
 
-    def _closes_loop(frm: str, child: str) -> bool:
-        node, steps = frm, 0
-        while node in parent and steps <= len(parent):
-            if node == child:
+    def _below(node: str, top: str) -> bool:
+        """True when ``node`` is ``top`` or hangs somewhere below it."""
+        for _step in range(len(picked) + 1):
+            if node == top:
                 return True
-            node, steps = parent[node], steps + 1
-        return node == child
+            if node not in picked:
+                return False
+            node = edges[picked[node]]["from"]
+        return False
 
-    order = sorted(candidates, key=lambda c: min(candidates[c])[:2])
-    for child in order:
-        for _rank, idx, edge in sorted(candidates[child], key=lambda t: t[:2]):
-            if _closes_loop(edge["from"], child):
-                continue
-            parent[child] = edge["from"]
-            chosen.add(idx)
-            break
+    def _pick(child: str) -> bool:
+        for _rank, idx, edge in candidates[child]:
+            if not _below(edge["from"], child):
+                picked[child] = idx
+                return True
+        return False
+
+    def _make_room(top: str) -> bool:
+        """Move one router below ``top`` to its own weaker way out of the loop."""
+        ways = [
+            (rank, idx, child)
+            for child, found in candidates.items()
+            if child != top and _below(child, top)
+            for rank, idx, edge in found
+            if not _below(edge["from"], top)
+        ]
+        for _rank, idx, child in sorted(ways):
+            before = picked[child]
+            picked[child] = idx
+            if _pick(top):
+                return True
+            picked[child] = before
+        return False
+
+    for child in sorted(candidates, key=lambda c: candidates[c][0][:2]):
+        if not _pick(child):
+            _make_room(child)
+    chosen = set(picked.values())
 
     dropped = [
         e["id"]
