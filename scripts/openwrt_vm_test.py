@@ -247,11 +247,13 @@ class Vm:
         # On a busy host the web server or the router's network can need more
         # than the pause in setup() until the first file gets through.
         for _ in range(15):
-            self.sh(f"uclient-fetch -q -T 5 -O {path} http://192.0.2.10:8000/file")
+            answer = self.sh(
+                f"uclient-fetch -T 5 -O {path} http://192.0.2.10:8000/file 2>&1"
+            )
             if self.sh(f"wc -c <{path}") == str(len(data)):
                 return
             self.sh("sleep 1")
-        raise VmError(f"{path} was not copied")
+        raise VmError(f"{path} was not copied: {answer[-300:]!r}")
 
     def setup(self) -> None:
         for setting in (
@@ -265,9 +267,12 @@ class Vm:
         self.sh("uci delete network.wan6; uci add_list network.@device[0].ports=eth2")
         self.sh("uci commit network; service network restart >/dev/null 2>&1")
         self.sh("sleep 7; service firewall restart >/dev/null 2>&1")
+        # Not HTTPServer: it looks up the host name before it listens, and there
+        # is no DNS in here, so on some hosts it refused connections for long.
         server = (
-            "import http.server as h, os, sys; os.chdir(sys.argv[1]);"
-            "h.HTTPServer(('', 8000), h.SimpleHTTPRequestHandler).serve_forever()"
+            "import http.server as h, os, socketserver as s, sys;"
+            "os.chdir(sys.argv[1]);"
+            "s.TCPServer(('', 8000), h.SimpleHTTPRequestHandler).serve_forever()"
         )
         self.python(KID_NS, server, self._web.name)
         self.python(OTHER_NS, ECHO_SERVER)
