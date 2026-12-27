@@ -131,6 +131,7 @@ function uplinkFromEdge(edge: RawSwitchEdge, fallbackPort: string | null): Switc
     detectionMethod: str(a.detection_method) ?? undefined,
     conflict: adaptConflicts(a.conflict) ?? null,
   };
+  if (asProvenance(a.gateway_port_provenance) === 'inferred') uplink.gatewayPortDerived = true;
   if ('switch_port_provenance' in a) uplink.switchPortProvenance = asProvenance(a.switch_port_provenance);
   return uplink;
 }
@@ -428,7 +429,8 @@ export function uplinkSummary(sw: SwitchNode): string {
     const how = up.uplink === true || u?.switchPortProvenance === 'observed' ? ' (gemessen)' : '';
     return `Uplink an Switch-Port ${portNumber(up)}${how} · Gateway-Port unbekannt`;
   }
-  const parts = [`hinter ${portUpper(u.gatewayPort)}`, uplinkProvenanceText(u)];
+  const derivedPort = u.gatewayPortDerived ? ` (${DERIVED_TEXT})` : '';
+  const parts = [`hinter ${portUpper(u.gatewayPort)}${derivedPort}`, uplinkProvenanceText(u)];
   if (u.switchPort != null) {
     // 1.57.0: a switch port taken from the MAC table says so.
     const how = u.switchPortProvenance === 'observed' ? ' (gemessen)' : '';
@@ -490,6 +492,7 @@ export function hintText(h: SwitchConflict, routerName: (id: string) => string =
     case 'gateway_not_direct': {
       const where = typeof h.gateway_port === 'string' ? `An Gateway-Port ${h.gateway_port.toUpperCase()}` : 'Am Gateway';
       if (h.via === 'router') return `${where} steht auch ein Router, den der Switch am Uplink sieht: keine direkte Linie zum Gateway`;
+      if (h.order_unknown === true) return `${where} stehen zwei Switches, Reihenfolge unklar: keine direkte Linie zum Gateway`;
       return `Der Switch hängt hinter einem anderen Switch (${where.replace(/^An /, '').replace(/^Am /, '')}): keine direkte Linie zum Gateway`;
     }
     case 'gateway_port_ambiguous':

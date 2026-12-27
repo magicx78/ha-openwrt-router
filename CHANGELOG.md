@@ -17,7 +17,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Kanalplan:** Der Vorschlag nutzt die Kanäle, die jedes Gerät bei seiner Kanalbreite nutzen darf, wenn die Option
   „Funkanalyse: erlaubte Kanäle lesen“ an ist. Ohne diese Liste steht weiter „ungeprüft“ dabei.
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-names1`, `_CARDS_VERSION` `20261227-cards13`.
+- **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
+  kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-switch2`, `_CARDS_VERSION` `20261227-cards14`.
 
 ### Fixed
 

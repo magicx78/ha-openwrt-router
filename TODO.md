@@ -213,7 +213,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (20)
+### Machbar ohne echte Hardware (19)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -236,10 +236,6 @@ Nächste Kandidaten für die Umsetzung.
       Router-Aufrufe nur über Zeitstempel und kürzere Lesezyklen lösbar. (Nach einem
       Lesefehler ist die DNS-Abhängigkeit seit Review 4 unbekannt; die Pool-Zählung behält
       weiter den alten Stand.) (Self-Healing C2-I)
-- [ ] **Switch-Kante, P3 aus dem Review von #139:** eigene Linienart für „abgeleitet“ ist da; offen:
-  abgeleiteten Gateway-Port ergänzen, wenn nur der Switch-Port eingetragen ist; Hinweis
-  „Reihenfolge unklar“ bei Gleichstand zweier Switches.
-  (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
 - [ ] **Mock und echtes Datenformat abgleichen:** Der Mock hatte nur wan/lan1–3 (keine WLAN-,
   Tunnel- und Conduit-Einträge) und Ports nicht im Backend-Format `port_stats`, der Adapter
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
@@ -946,6 +942,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140)
 
+- [x] **Switch-Kante, P3 aus dem Review von #139:** Fehlt beim eingetragenen Switch-Port der Gateway-Port,
+  ergänzt ihn die Ableitung aus beiden MAC-Tabellen; bei Gleichstand zweier Switches steht
+  „Reihenfolge unklar“ im Hinweis. Ein Switch, der die Adresse des anderen selbst lernt, gilt als vorderer.
 - [x] **An der echten Instanz geprüft** (Teil A, A6, A11, A19):
   Switch-Kante Gateway → Switch abgeleitet, Self-Healing-Tab ohne Bedienelemente, alle Router
   „Beobachten“, Schreib-Routen 403.

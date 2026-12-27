@@ -42,6 +42,8 @@ BUNDLE_VERSIONS = {
     # Internet rates of the last hour
     "d9cbffbac9fca44f974b7d6fddff6a54064aab446a78b83bcb11db1a81378913": "20261227-cards12",
     "cbee72d892ef25615a192eec1b623b1fea1f9ecc715cf870bfd9adfe7811ca46": "20261227-cards13",
+    # switch order unknown, added gateway port
+    "fd708f37402ad835fea58a34eae682d3ef80fc412fd83a3a7fed131e42cb94ac": "20261227-cards14",
 }
 
 
