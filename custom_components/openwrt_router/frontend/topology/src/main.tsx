@@ -56,6 +56,7 @@ import { createTuneApi } from './wifitune/tuneApi';
 import { createRecordApi, type RecordApi } from './records/recordApi';
 import { kindCategory } from './records/recordModel';
 import type { TuneApi } from './wifitune/tuneModel';
+import { createLayoutApi, type LayoutApi } from './routercard/layoutApi';
 import { createLinksApi } from './links/linksApi';
 import type { LinksApi } from './links/linksModel';
 
@@ -87,6 +88,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _intel = createIntelApi(() => this._hass);
   private readonly _guest = createGuestApi(() => this._hass);
   private readonly _pause = createPauseApi(() => this._hass);
+  private readonly _layout = createLayoutApi(() => this._hass);
   private readonly _internetLog = createInternetLogApi(() => this._hass);
   // Weekly report: card in "Einfach", Enterprise tab in "Experte".
   private readonly _weekly = createWeeklyApi(() => this._hass);
@@ -309,7 +311,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -413,6 +415,7 @@ if (rootEl) {
   const devRoot = createRoot(devContainer);
   let devGuest: GuestApi | undefined;
   let devPause: PauseApi | undefined;
+  let devLayout: LayoutApi | undefined;
   let devWeekly: WeeklyApi | undefined;
   let devVpn: VpnApi | undefined;
   let devOpenings: OpeningsApi | undefined;
@@ -426,7 +429,7 @@ if (rootEl) {
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -479,6 +482,13 @@ if (rootEl) {
   if (import.meta.env.DEV && devParams.has('pausemock')) {
     void import('./pause/pauseMock').then(m => {
       devPause = m.createMockPauseApi(!devParams.has('nonadmin'));
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?layoutmock saves the router positions for everyone (until a reload).
+  if (import.meta.env.DEV && devParams.has('layoutmock')) {
+    void import('./routercard/layoutMock').then(m => {
+      devLayout = m.mockLayoutApi(!devParams.has('nonadmin'));
       renderDev(MOCK_DATA);
     });
   }

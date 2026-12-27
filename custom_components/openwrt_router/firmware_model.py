@@ -29,6 +29,7 @@ from .release_check import (
 
 BLOCK_CURRENT: Final = "current"
 BLOCK_NEW_SERIES: Final = "new_series"
+BLOCK_NOT_RELEASED: Final = "not_released"
 BLOCK_OFFLINE: Final = "offline"
 BLOCK_TOO_OLD: Final = "too_old"
 # owut (which keeps the installed packages) is part of the images since then.

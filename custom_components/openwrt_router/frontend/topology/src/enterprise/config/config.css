@@ -117,6 +117,7 @@ button.cfg-rrow:focus-visible { outline: 2px solid var(--border-focus); outline-
 }
 .cfg-vrow > span { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 .cfg-vrow--head { background: none; color: var(--text-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 0; padding-bottom: 0; }
+.cfg-vrow--marked { outline: 2px solid var(--teal); outline-offset: -2px; }
 .cfg-vrow--failed { border-left: 3px solid var(--red); }
 .cfg-vrow--partial { border-left: 3px solid var(--amber); }
 .cfg-vrow__actions { flex-direction: row !important; flex-wrap: wrap; gap: 4px !important; }

@@ -8,6 +8,7 @@ const BLOCKED: Record<string, string> = {
   current: 'Aktuell',
   new_series: 'Neue Hauptversion. Dieser Sprung geht nur von Hand.',
   too_old: 'Zu alt für das Update per Klick. Bitte einmal von Hand aktualisieren.',
+  not_released: 'Update vorhanden, noch nicht freigegeben',
   offline: 'Gerade nicht erreichbar',
   snapshot: 'Läuft mit einer Vorabversion, die sich nicht vergleichen lässt',
   release_candidate: 'Läuft mit einer Vorabversion, die sich nicht vergleichen lässt',
@@ -18,6 +19,7 @@ export const blockedText = (code: string): string => BLOCKED[code] ?? 'Version n
 /** What went wrong, and what to do. Codes: firmware_engine.py, firmware_shell.py. */
 const REASONS: Record<string, string> = {
   not_released: 'Die Updates per Klick sind noch gesperrt.',
+  trial_backup: 'Beim ersten Einsatz geht das Update nur mit Backup.',
   busy: 'Es läuft schon eine Prüfung oder ein Update.',
   no_check: 'Die Prüfung ist abgelaufen. Bitte noch einmal prüfen.',
   other_person: 'Diese Prüfung hat jemand anderes gestartet. Bitte selbst noch einmal prüfen.',
@@ -110,8 +112,9 @@ export function headline(state: FirmwareState): string {
       ? 'Alle Router sind aktuell.'
       : 'Gerade gibt es kein Update, das sich hier starten lässt.';
   }
-  const verb = open.length === 1 ? 'hat' : 'haben';
-  return `${open.length} von ${countLabel(state.routers.length, 'Router', 'Routern')} ${verb} ein Update.`;
+  const all = open.length + state.routers.filter(r => r.blocked === 'not_released').length;
+  const verb = all === 1 ? 'hat' : 'haben';
+  return `${all} von ${countLabel(state.routers.length, 'Router', 'Routern')} ${verb} ein Update.`;
 }
 
 /** Rough span: 5 to 20 minutes for each router (build queue, flash, restart). */

@@ -64,6 +64,15 @@ test('locked: everything is shown, nothing can be pressed', () => {
   assert.match(markup, /type="checkbox" disabled=""/);
 });
 
+test('first runs: one router is open, the backup cannot be switched off', () => {
+  const routers = M.MOCK_FIRMWARE.routers.map(r => (r.blocked === null && r.entry_id !== 'e2' ? { ...r, blocked: 'not_released' } : r));
+  const markup = card({ ...M.MOCK_FIRMWARE, trial: true, routers });
+  assert.match(text(markup), /3 von 5 Routern haben ein Update.*Erster Einsatz.*nur mit Backup/);
+  assert.deepEqual(buttons(markup).map(b => [b.text, b.off]), [['Aktualisieren', false]]);
+  assert.match(text(markup), /Update vorhanden, noch nicht freigegeben/);
+  assert.match(markup, /type="checkbox" disabled="" checked=""/);
+});
+
 test('only administrators get the card and the tab', () => {
   assert.equal(card(M.MOCK_FIRMWARE, false), '');
   assert.doesNotMatch(html('FirmwareTab', { api: M.createMockFirmwareApi('default', 1, false), initial: M.MOCK_FIRMWARE }), /<button/);

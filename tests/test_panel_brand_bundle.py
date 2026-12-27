@@ -133,9 +133,17 @@ BUNDLE_VERSIONS = {
     "3b8b11554fa82992cff8670fc7bb95fec8e42790f6a695939a3121073fc8c396": "20261227-bundle165-1",
     # port rates, "I know this device", silent next hop
     "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
+    # router positions for everyone, channel plan with the allowed channels
+    "2417aa5062fad97ff11ed94dae3f72809e48176ca8ed3252640a84e19288e893": "20261227-layout1",
+    # router updates: the first real run, one router, with a backup
+    "b6ee4721d88125578700ce395b9f4835e1ff55ce68c6125fd7cbc3083beba9a7": "20261227-fwtrial1",
+    # long rows of a cable tooltip wrap
+    "b0e9eaa7e7a2921a748b061ec13be8512180406b649a0f42ce1d5c2c33459b25": "20261227-names1",
+    # 1.66.0: both together
+    "0178b8ac00907f378200192e1025f1e8e97bbc02bfe95b1a44debc5ca2a41153": "20261227-bundle166-1",
     # the panel in English too: from here on the hash covers loader, German and
     # English bundle together
-    "601303edeb36991cd731ecb76f7fbb1b20150ae1e7fccca6a0bc6f25f7623d82": "20261227-english2",
+    "a1fbde5389e833c63052ee354614b953695d23b26d910ac4548247b9c13b54b3": "20261227-english3",
 }
 
 CDN_HOSTS = (

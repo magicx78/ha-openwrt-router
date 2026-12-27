@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-27 · Version: v1.65.0
+Stand: 2026-12-27 · Version: v1.66.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,14 +13,11 @@ Stand: 2026-12-27 · Version: v1.65.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (22)
+### Braucht den Nutzer (18)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
-- [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
-  installierten Karte entfernen, dazu ihren Vorläufer `lovelace/network-topology-card.html` im Repo.
-  Beides erst nach Rückfrage. (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
@@ -32,7 +29,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
   antippen, Client-Listen (Teil A, A13b). Am 2026-12-27 alle Tabs von „Experte“ und die ganze Ansicht
   „Einfach“ an der echten Instanz in Handy-Breite (390 px, im Browser) angesehen; die zu engen Zeilen in
-  Clients und Verkabelung sind behoben. Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
+  Clients und Verkabelung sind behoben (mit 1.65.0 an der echten Anlage angesehen). Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
   seit 1.59.11 am Handy bestätigt. (frühere Arbeitssitzungen)
 - [ ] **Switch:** prüfen, ob die Einstellungen einen Stromausfall überstehen. (frühere Arbeitssitzungen)
 - [ ] **WLAN-Bericht vom 2026-12-08 sichern:** Er und das Diagnose-Werkzeug liegen nur lokal. Darin
@@ -52,29 +49,19 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Reparaturhinweis `llm_connector_mcp_exposure` bei offenem `/api/mcp`, Audit-Zähler je Stunde.
   (1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150))
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
-- [ ] DHCP-Browser in HA ansehen (Nutzer): Stehen die Router dort mit Hostname? (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
   (Configuration Manager)
 - [ ] **WAN-Entities auf `ap2`/`ap4`** stehen weiter auf `unknown` (E3: kein
       Registry-Eingriff, `enabled_default` wirkt nur bei neuen Entities) –
       bei Bedarf in HA von Hand deaktivieren. (Fehlerkorrektur nach 1.37)
-- [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
-      (`unavailable`, `restored: true`) – Ursache klären, Registry-Eingriff
-      nur mit OK. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
-      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
-- [ ] **HACS Default Store — Neuanlauf.** PR hacs/default#6421 wurde am 2026-03-21
-      ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
-      prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
-      (Voraussetzung fürs Default-Listing), dann neu einreichen.
-      Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
-- [ ] **Router-Updates per Klick:** Erster echter Router, nur mit ausdrücklichem Ja des Nutzers. Dabei Speicher,
-  Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
+- [ ] **Router-Updates per Klick:** Der erste echte Router ist seit dem 2026-12-27 freigegeben (`FIRMWARE_TRIAL`,
+  nur mit Backup), das Update steht noch aus. Dabei Speicher, Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (58)
+### Braucht die echte Anlage (51)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -100,28 +87,29 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Schwellen nach einigen Wochen prüfen** (1,5-fach, 5 GB / 2 GB) und bei Fehlalarmen anpassen.
   (Internet-Nutzung)
 - [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy. (Internet-Nutzung)
-- [ ] **Noch ansehen:** Hersteller an Router-Ports und am Switch. (Hersteller bei Geräten ohne Namen)
+- [ ] **Noch ansehen:** Hersteller an Router-Ports (am Switch am 2026-12-27 richtig).
+  (Hersteller bei Geräten ohne Namen)
 - [ ] **Abfrage nur einmal am Tag** an der echten Instanz beobachten (`checked_at` nach einem Tag).
   (Hinweis auf neue OpenWrt-Versionen)
 - [ ] **Ersten Lauf mit der Beta 2027.1 ansehen** (erwartet um den 2026-12-30).
   (Prüfung vor Home-Assistant-Updates)
-- [ ] **Nach dem nächsten HA-Neustart prüfen:** er erscheint als „nicht gemessen“; Datei-Download, auch in
-  der Companion-App. (Internet-Protokoll)
+- [ ] **Datei-Download prüfen,** auch in der Companion-App. (Neustarts von Home Assistant erscheinen als „nicht
+  gemessen“, live gesehen am 2026-12-27.) (Internet-Protokoll)
 - [ ] **Beim nächsten echten Ausfall oder Router-Neustart** Grund und Dauer gegenprüfen.
   (Internet-Protokoll)
-- [ ] **Nicht geprüft:** „Verlauf“ (Netzwerkdiagnose), „AP-Vergleich“ (Stabilität), Enterprise-Tabs
-  in Handy-Breite. (Panel-Durchsicht 2026-12-27)
 - [ ] **Nach dem Update an der echten Instanz prüfen:** Ein wartender Eintrag außerhalb der Planung
   nennt unter „Was würde blockieren“ nur `blocked_by` (am 2026-12-27 gab es keinen offenen Eintrag).
   Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem Titel in der „Zeitreise“.
   (1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit))
-- [ ] **ap6 (Mesh):** Langzeitstabilität und erneutes Anstecken des Kabels prüfen.
-  (frühere Arbeitssitzungen)
+- [ ] **ap6 (Mesh):** erneutes Anstecken des Kabels prüfen (läuft seit 25 Tagen ohne Neustart, in sieben Tagen
+  kein Abbruch, gelesen am 2026-12-27). (frühere Arbeitssitzungen)
 - [ ] **WiFi-Status „Bereit“** ansehen, sobald die Funkanalyse irgendwo eingeschaltet ist.
   (1.59.13 (Kanalplan: eine Aussage für alle Stellen))
 - [ ] **usteer trennt fest stehende Geräte in WLANs ohne 802.11k/v** (Router-Thema, nicht in
   der Integration): Seit dem 22.12. läuft an ap2 ein Test, usteer steuert dort nur noch das
-  Haupt-WLAN. Auswertung steht aus, danach übernehmen oder zurücknehmen. Befund und
+  Haupt-WLAN. Gelesen am 2026-12-27: ap2 hat in
+  sieben Tagen 1,0 Abbrüche je 100 Client-Stunden, die anderen Access Points am Kabel 1,5 bis 8,0. Das spricht
+  für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
 - [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
   (Self-Healing-Automatik)
@@ -157,31 +145,17 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Self-Healing: `VERIFY_CLEAR_HOLD_S` (300 s) deckt beim SSH-Fallback** (Poll alle
   300 s) nur einen Poll ab; bei der Panel-Abnahme beobachten.
   (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
-- [ ] **Configuration Manager: Zeitplan „Täglich ab 03:30“** gegen die tatsächlichen Läufe
-  prüfen. (1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel))
-- [ ] **Rest von A12:** Blinken der LED bei wechselndem Verkehr beobachten; Kabel zu ap4, ap7
-  und zum Switch anklicken. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] Rest von AK8: Debug-Log `homeassistant.components.dhcp` ansehen; nach dem
-      Update an der echten Instanz ansehen, dass keine Karte für eigene Router erscheint (am Gateway
-      war die Suche bisher aus). (Automatische Erkennung)
 - [ ] **Audit-Eintrag bei einem Knopfdruck** an der echten Instanz ansehen (Schritt A15 wurde
       gestrichen). (Self-Healing)
-- [ ] **Im Browser und in einer echten Instanz prüfen** (Tab „Zeitreise“ mit allen vier Ansichten,
-      Export und Sprüngen bei 360/768/1280 px, hell/dunkel; Rechte als Nicht-Admin; Ausschalten löscht die
-      Client-Verläufe in der echten Datei). Bisher nur Tests mit Mocks und Render-Tests.
-  (Network Time Machine)
-- [ ] **An echten Routern prüfen** (nur lesend, mit Freigabe): ob `network.device status` bei
-      PPPoE/LTE das WAN-Gerät (`pppoe-wan`, `wwan0`) auflistet. (Bekannte Grenzen aus 1.49.4)
-- [ ] Auf Hardware prüfen (nur lesend, mit Freigabe): Router-IDs und Capabilities
-      nach einem HA-Neustart, `rf.*` je Router. (Enterprise Core)
+- [ ] **Zeitreise, Rest:** Export; Rechte als Nicht-Admin; Ausschalten löscht die Client-Verläufe in der echten
+      Datei. Alle vier Ansichten sind am 2026-12-27 bei 360, 768 und 1280 px in Ordnung. (Network Time Machine)
+- [ ] Auf Hardware prüfen: `rf.*` je Router, sobald die Funkanalyse irgendwo an ist (Router-IDs nach einem
+      HA-Neustart am 2026-12-27 richtig: 7 von 7 bestätigt, keine Verwechslung). (Enterprise Core)
 - [ ] **Messung der echten Last** an Geräten: Laufzeit und Größe von `sysupgrade -b`, Last auf
-      dem Router während des Archivs, Größe des Speichers nach einigen Wochen. (Configuration Manager)
-- [ ] **Dedup über byte-gleiche Dateien** (Core seit 1.44.0) mit echten Archiven prüfen; wenn
-      Archive nie byte-gleich sind, wächst der Speicher täglich. Gegebenenfalls Core-Regel
-      lockern. (Configuration Manager)
+      dem Router während des Archivs. Der Speicher ist klein: 33 Versionen von 7 Routern, 1,1 MB. (Configuration Manager)
 - [ ] **Auf Hardware prüfen** (nur lesend, mit Freigabe): Backup über `cgi-backup` und über
-      SSH, Router ohne `rpc-sys`, Router ohne `cgi-io`, Panel im echten Home Assistant als Admin
-      und Nicht-Admin, Desktop und Handy. (Configuration Manager)
+      SSH, Router ohne `rpc-sys`, Router ohne `cgi-io`, Panel als Nicht-Admin (als Admin am 2026-12-27 am
+      Rechner und in Handy-Breite in Ordnung). (Configuration Manager)
 - [ ] **An echten Routern prüfen** (nur lesend, mit Freigabe; Bauplan §12 Risiken 1, 2, 11):
       WAN- und Bridge-Zähler bei Hardware-Offload, DSA-Port-Zähler bei hardware-geschaltetem
       Verkehr, Richtung und Bitbreite der hostapd-Stationszähler, tatsächliche Schreiblast
@@ -211,29 +185,23 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit
       Freigabe); bisher laufen die Tests ohne Geräte und ohne Netz.
   (Network Diagnostics / Netzwerkdiagnose)
-- [ ] **Sichtprüfung im echten HA-Frontend**, Desktop und Handy (Tabelle,
-      Detail-Charts, Karten-Layout unter 760 px), als Admin und Nicht-Admin;
-      seit 1.43 auch Streifen 7/30 Tage, AP-Wechsel-Streifen mit Legende,
-      Balken Abbrüche/Reconnects und das Formular für Gewichte/Grenzen. (Client-Stabilität)
-- [ ] Auf Hardware prüfen (nur lesend, mit Freigabe): Store-Größe nach einigen
-      Tagen, Score plausibel, AP-Ausfall als Messlücke. (Client-Stabilität)
-- [ ] **Tests im echten HA-Frontend** (Diagnose-Tab, Warnsymbole, Einstellungen
-      als Admin und Nicht-Admin), **auf einem echten Handy** und **auf
-      Hardware** (AP-Ausfall mit Clients, Store-Größe, Score plausibel,
-      Flotten-Entities beim Neuladen eines Routers) – nur lesend und mit
-      Freigabe. (Network Intelligence)
+- [ ] **Sichtprüfung, Rest:** Detail-Charts mit Streifen 7/30 Tage, AP-Wechsel-Streifen mit Legende, Balken
+      Abbrüche/Reconnects, Formular für Gewichte/Grenzen; als Nicht-Admin. Tabelle und AP-Vergleich sind am
+      2026-12-27 am Rechner und in Handy-Breite in Ordnung. (Client-Stabilität)
+- [ ] Auf Hardware prüfen: AP-Ausfall als Messlücke. Der Speicher hat nach Wochen 1,6 von 3 MB, nichts wurde
+      gekürzt; schlechte Werte haben nur Geräte mit vielen Abbrüchen oder schwachem Signal. (Client-Stabilität)
+- [ ] **Tests, Rest:** Warnsymbole und Einstellungen als Nicht-Admin, auf einem echten Handy, AP-Ausfall mit
+      Clients, Flotten-Entities beim Neuladen eines Routers. Der Diagnose-Tab ist am 2026-12-27 in Ordnung, der
+      Speicher hat 1,5 MB. (Network Intelligence)
 - [ ] **Panel als Nicht-Admin** öffnen (403-Hinweis, kein Sidebar-Eintrag),
       Option „allen Benutzern anzeigen“ an/aus ohne Neustart; Sitzungsablauf
       ohne Request-Schleife (A13, C11 nie im Browser geprüft). (Nach Installation von 1.39.0)
 - [ ] **B3: rpcd-Speichermessung mit ACL v6 auswerten** und ins Prüfprotokoll
       des Plans eintragen. (Fehlerkorrektur nach 1.37)
-- [ ] **Hardware-Prüfung nach dem Update** (lesend): ACL v7 auf Gateway und APs
-      verteilt, CPU-Sensor gegen `cat /proc/loadavg` + `nproc`, „WLAN neu laden“
-      wendet an, Kanal aus dem `config`-Block, HA-Log nach Neustart ohne
-      Root-Warnungs-Serie, ohne „network.reload“-Warnung und ohne
-      `device_registry`-Deprecation. (Fehlerkorrektur nach 1.37)
-- [ ] **Panel-Sichtprüfung** in HA: Clients mit privater MAC ohne Hersteller
-      (Liste, Name „Privat-MAC …“, Detailansicht). (Fehlerkorrektur nach 1.37)
+- [ ] **Hardware-Prüfung, Rest:** ACL v7 auf Gateway und APs verteilt, „WLAN neu laden“ wendet an, Kanal aus dem
+      `config`-Block. CPU-Sensor (passt zu Last und Kernzahl) und HA-Log nach Neustart (Root-Hinweis einmal je
+      Router, keine `network.reload`- oder `device_registry`-Warnung) sind am 2026-12-27 in Ordnung.
+  (Fehlerkorrektur nach 1.37)
 - [ ] **Prod-Validierung v1.19/v1.20** — 24h-RSS/rpcd-Beobachtung auf dem
       Produktiv-Gateway nach dem Session-Leak-Fix (Vergleich gegen
       `diagnostics/prod-24h-baseline.jsonl`, Sampler: `scripts/_prod_24h_sample.sh`).
@@ -247,24 +215,16 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (25)
+### Machbar ohne echte Hardware (21)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
-  Zuordnung `(entry_id, phy, band) -> Kanäle`; noch nicht verdrahtet ist die `freqlist` aus
-  der WLAN-Funkanalyse (RfCenter, Funk-IDs ↔ phy). Bis dahin ist jeder Vorschlag „ungeprüft“.
-  (1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag))
 - [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
       Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
       `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
       (z. B. am `lan2` des APs) per Ableitung am Gateway, weil dessen FDB ihn am Switch-Port
       zeigt (docs/network-intelligence.md, „How the router tree is built“).
   (NI-Topologie: LLDP hinter abgeleiteter Kante)
-- [ ] **Ableitung aus der FDB auch ohne ARP:** heute braucht die Ableitung die Adresse des
-      anderen Routers in der ARP-Tabelle neben dem FDB-Eintrag (`trunk_port_map`). Über die
-      eigenen MACs der Router (`collect_own_macs`) ließe sich ein Router auch ohne ARP-Eintrag
-      einem Port zuordnen. (NI-Topologie: LLDP hinter abgeleiteter Kante)
 - [ ] **Letzte bekannte Lage je Router-Eintrag speichern:** Network Intelligence vergisst die
       Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
       letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
@@ -290,15 +250,10 @@ Nächste Kandidaten für die Umsetzung.
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
   umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
   prüfen bzw. aus aufgezeichneten Antworten erzeugen. (1.59.1 (Router-Karte #130, Self-Healing C2-F #129))
-- [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
-  (1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C))
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
   desselben Bands mit gleicher SSID ohne bekannte Kernel-Schnittstelle (UCI-Weg) zeigen
   vorerst keine Client-Liste; Kanal der Client-Schnittstelle als Zusatzmerkmal prüfen.
   (1.58.2 (WLAN-Schalter #120, Panel #121))
-- [ ] **Reste aus Phase F:** aus der Zeitreise in WiFi Intelligence, Netzwerkdiagnose und Traffic Analytics
-      ein Objekt auswählen statt nur den Tab zu öffnen; im Configuration Manager die Version
-      auswählen (bisher der Router). (Network Time Machine)
 - [ ] **Gemeinsamer SSH-Pfad prüft keinen Host-Key:** der SSH-Fallback des Polls und
       die übrigen SSH-Aufrufe außerhalb des gepinnten Wegs verbinden weiter mit
       `known_hosts=None` (`api.py`). Der gepinnte Weg (Backup, ACL-Schreiben) meldet
@@ -384,10 +339,21 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (46)
+### Nur Idee oder bekannte Grenze (49)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **WAN über PPPoE oder LTE:** ob `network.device status` das WAN-Gerät (`pppoe-wan`, `wwan0`) auflistet,
+      lässt sich an dieser Anlage nicht prüfen (WAN mit fester Adresse). (Bekannte Grenzen aus 1.49.4)
+- [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
+      (`unavailable`, `restored: true`) – bleibt so (Entscheidung 2026-12-27),
+      stört nicht. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
+      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
+- [ ] **HACS Default Store — Neuanlauf.** Später (Entscheidung 2026-12-27), nach einigen ruhigen Wochen. PR hacs/default#6421 wurde am 2026-03-21
+      ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
+      prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
+      (Voraussetzung fürs Default-Listing), dann neu einreichen.
+      Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **Sprung auf eine neue OpenWrt-Hauptversion per Klick:** bewusst nicht dabei, eigene Prüfung nötig.
   (Router-Updates per Klick)
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
@@ -621,6 +587,25 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ## Themen: Hintergrund und Erledigtes
 
+### Durchgang an der echten Anlage (2026-12-27, 1.65.0, nur lesend)
+
+- [x] **Handy-Breite:** alle Tabs und Unterseiten im Browser bei 360 px ohne seitlichen Überlauf, auch „Verlauf“ der
+  Netzwerkdiagnose und „AP-Vergleich“.
+- [x] **Täglicher Backup-Lauf ab 03:30:** an sieben Tagen in Folge bei allen sieben Routern zwischen 03:33 und 04:18.
+- [x] **Gleiche Archive werden erkannt:** An Tagen ohne Änderung entsteht keine neue Version.
+- [x] **Rest von A12:** Die LED blinkt; die Kabel zu ap4, ap7 und zum Switch zeigen ihre Daten.
+- [x] **Rest von AK8:** Nach dem Update erscheint keine Karte für eigene Router. Im DHCP-Browser von Home Assistant
+  steht das Gateway mit Hostname, die Access Points nicht (feste Adressen).
+- [x] **Clients mit privater MAC:** kein Hersteller, Name „Privat-MAC …“, in Liste und Detailansicht.
+- [x] **Gefunden und behoben:** Geräte an Access Points hatten in „Stabilität“ und „Zeitreise“ oft keinen Namen und
+  keine IP (20 von 52).
+- [x] **Gefunden und behoben:** Nach jedem Neustart von Home Assistant wurden vier Router ein zweites Mal gesichert,
+  weil der Tageslauf bei unverändertem Stand nicht als erledigt galt.
+- [x] **Gefunden und behoben:** Die Mesh-Verbindung zweier eigener Router stand 25 Tage lang als „WLAN-Client ohne
+  IP-Adresse“ da.
+- [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
+  Englisch.
+
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
 - [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
@@ -642,9 +627,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
+- [x] **Router-Positionen für alle:** ein Administrator speichert die Anordnung der Topologie, eine eigene Anordnung
+  im Browser geht vor. Im Browser mit simulierten Daten geprüft.
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
+- [x] **Alte Karte aufgeräumt** (2026-12-27): In Home Assistant ist der Eintrag weg, die Datei bleibt auf Wunsch des
+  Nutzers liegen; der Vorläufer im Repo ist entfernt.
 - [x] **Topologie-Karte an der echten Instanz angesehen** (1.62.0, 2026-12-27, als Bild in Handy- und
   Rechnerbreite; die alte Konfiguration läuft ohne Änderung weiter).
 - [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
@@ -698,8 +687,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] Ablauf für einen oder alle Router, Backup vorher (abwählbar), Hauptrouter zuletzt, Halt beim ersten
   Fehler, Karte in „Einfach“ und Tab „Updates“ in „Experte“. Gesperrt mit `FIRMWARE_RELEASED = False`.
+- [x] Karte „Router-Updates“ mit Sperrhinweis an der echten Anlage angesehen (1.65.0).
 - [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
   auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
+- [x] Riegel für genau einen Router geöffnet (`FIRMWARE_TRIAL`), nur mit Backup, mit simulierten Routern geprüft.
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 
@@ -775,10 +766,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   14 Tagen herausfallen.
 - [x] **Switch:** Belegung von Port 6 geklärt (2026-12-27, nur lesend).
 - [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
-  Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
+  Test-Home-Assistant und mit 1.64.0 an der echten Anlage).
 
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
+- [x] **Erlaubte Kanäle je Funk angebunden:** der Kanalplan nutzt die Kanalliste der WLAN-Funkanalyse, passend zur
+  Kanalbreite; ohne Liste bleibt der Vorschlag „ungeprüft“. Nicht an echten Routern geprüft.
 - [x] **Nach dem Update an der echten Instanz geprüft (1.59.12):** Mesh-Paar ap4/ap6 weg, Panel
   stimmig; Reparaturmeldung (Zahl 2, Liste 7), Sensor-Felder (4/7) und Log („2 conflict(s)“)
   widersprachen sich – behoben in 1.59.13.
@@ -900,6 +893,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 #### NI-Topologie: LLDP hinter abgeleiteter Kante (PR #147)
 
+- [x] **Ableitung aus der FDB auch ohne ARP:** gibt es seit 1.59.7 (`net_rules.fleet_trunk_maps`: eigene MACs der
+  Router und die ARP-Tabellen aller Router; `tests/test_ni_fleet_trunk_v1597.py`).
 - [x] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
       `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt jetzt einen Eintrag ins
       Audit (`net_audit.py`): wer, wann, `scope: fleet`, Dauer. Die Wartung eines einzelnen
@@ -1038,6 +1033,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 Entwicklerdoku: `docs/time-machine.md`.
 
+- [x] **Sprünge aus der Zeitreise treffen die Stelle:** Version im Configuration Manager hervorgehoben, sonst der passende
+  Bereich (RF-Zeitverlauf, Testverlauf, Anomalien). Mehr geht nicht: Audit-Einträge nennen dort kein Objekt.
 - [x] **Phase A** Leseschicht: Route `…/enterprise/timemachine/timeline`, ein Schalter für alle
       Router, Diagnose-Block, Enterprise-Tab „Zeitreise“ (1.50.0).
 - [x] **Phase B** Eigener Index: Marken für Ausfälle, HA-Lücken, Kanal/DFS, Uplink und
@@ -1051,7 +1048,8 @@ Entwicklerdoku: `docs/time-machine.md`.
 - [x] **Phase F** Sprünge in die Fach-Tabs (`ref` → Tab, Security Center wählt den Vorfall,
       Konfiguration den Router) (1.52.0).
 - [x] **Link aus der Topologie in die Zeitreise:** Rechtsklick auf einen Router → „Zeitreise“ (`router_ids` im
-  Snapshot).
+  Snapshot). Mit 1.65.0 an der
+  echten Anlage angesehen: der Filter steht auf dem Router.
 
 ### Enterprise Core (Plan `docs/plans/2026-11-17-enterprise-core.md`, 1.44.0)
 

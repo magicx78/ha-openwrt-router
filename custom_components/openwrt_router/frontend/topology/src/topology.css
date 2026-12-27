@@ -1362,6 +1362,10 @@
 }
 
 .edge-tooltip__value {
+  min-width: 0;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -4811,6 +4815,7 @@ button.diag-table__row:hover { background: var(--surface-hover); }
 .topo-col-gateway.is-moving, .topo-col-ap.is-moving { z-index: 6; }
 .is-moving .router-card { box-shadow: 0 18px 44px rgba(var(--rgb-shade), 0.7), 0 0 0 1px rgba(var(--rgb-rc-green), 0.4); }
 .is-moving-node .node-card { transition: none; }
+.status-bar__note { font-size: 12px; color: var(--pink); }
 .status-bar__reset { width: auto; padding: 0 10px; font-size: 12px; white-space: nowrap; color: var(--pink); border-color: rgba(var(--rgb-pink), 0.45); }
 
 /* Cables after variant B: soft glow under the line, a light trail along it */

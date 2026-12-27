@@ -645,5 +645,10 @@
   "{0} WAN-Reconnects 24 h": "{0} WAN reconnects 24 h",
   "WAN-TRAFFIC": "WAN TRAFFIC",
   "Verkehr": "Traffic",
-  "{0} empfangen · {1} gesendet": "{0} received · {1} sent"
+  "{0} empfangen · {1} gesendet": "{0} received · {1} sent",
+  "Für alle speichern": "Save for everyone",
+  "Alle Browser ohne eigene Anordnung zeigen die Router dann so": "All browsers without an arrangement of their own then show the routers like this",
+  "Anordnung für alle entfernen": "Remove arrangement for everyone",
+  "Die für alle gespeicherte Anordnung entfernen": "Remove the arrangement saved for everyone",
+  "Anordnung nicht gespeichert": "Arrangement not saved"
 }

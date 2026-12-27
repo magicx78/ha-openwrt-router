@@ -112,5 +112,9 @@
   "Alle {0} Router sind aktualisiert": "All {0} routers have been updated",
   "Angehalten: {0} von {1} aktualisiert": "Stopped: {0} of {1} updated",
   "Abgebrochen: {0} von {1} aktualisiert": "Aborted: {0} of {1} updated",
-  "Updates": null
+  "Updates": null,
+  "{0} Freigegeben ist nur der Router mit dem Knopf „Aktualisieren“, und nur mit Backup. Die anderen folgen, wenn das geklappt hat.": "{0} Only the router with the “Update” button is released, and only with a backup. The others follow once that has worked.",
+  "Erster Einsatz.": "First run.",
+  "Update vorhanden, noch nicht freigegeben": "Update available, not released yet",
+  "Beim ersten Einsatz geht das Update nur mit Backup.": "On the first run, the update only works with a backup."
 }

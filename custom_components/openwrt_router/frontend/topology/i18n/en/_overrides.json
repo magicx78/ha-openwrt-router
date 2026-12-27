@@ -16,5 +16,17 @@
   },
   "src/internetlog/InternetLogCard.tsx": {
     "Tag": "Day"
+  },
+  "src/components/EdgeTooltip.tsx": {
+    "mittel": "medium"
+  },
+  "src/components/PortStrip.tsx": {
+    "mittel": "medium"
+  },
+  "src/enterprise/security/securityLogic.ts": {
+    "mittel": "medium"
+  },
+  "src/firmware/FirmwareUpdates.tsx": {
+    "Aktualisieren": "Update"
   }
 }

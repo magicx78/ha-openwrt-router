@@ -58,7 +58,8 @@ health badge, the old port strip and the Cudy front.
 Cables run as curves from the jack of the port (also from a switch port) and end at the card
 edge when no port is known. Tap or click a cable to highlight it with its jacks; Esc or a tap
 on empty space clears it. Routers can be dragged by their header (mouse, finger, arrow keys);
-the layout is stored **in this browser only**, and "Anordnung zurücksetzen" appears once a
+the layout is stored in this browser; an administrator can save it for everyone
+("Für alle speichern", a browser with a layout of its own keeps it), and "Anordnung zurücksetzen" appears once a
 card was moved. A status-bar toggle stops all animation; `prefers-reduced-motion` always wins.
 
 ### Topology interactions

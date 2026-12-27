@@ -118,6 +118,11 @@ export function peekEnterpriseEntry(tab: string): EnterpriseEntry | null {
   return pending && pending.tab === tab ? pending : null;
 }
 
+/** The section a tab starts with: `target` when another tab sent the user here, else `usual`. */
+export function entrySection<S>(tab: string, target: S, usual: S): S {
+  return peekEnterpriseEntry(tab) ? target : usual;
+}
+
 /** The tab an entry waits for; EnterpriseView starts there when it was not on screen yet. */
 export function pendingEnterpriseTab(): string | null {
   return pending?.tab ?? null;

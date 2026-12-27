@@ -210,7 +210,9 @@ export function bandSummary(b: PlanBand): string {
     }
     return `${n}: ${PLAN_MIN_UNKNOWN} (${MIN_REASON.search_budget}); der beste gefundene Vorschlag lässt ${fmtNum(b.left)} übrig`;
   }
-  return `${n}: ${fmtNum(b.avoidable)} vermeidbar, ${fmtNum(b.unavoidable)} unvermeidbar bei den heutigen Kanalbreiten und der üblichen Kanalliste`;
+  // verified: every radio reported the channels it may use
+  const list = b.suggestion?.verified ? 'den erlaubten Kanälen der Geräte' : 'der üblichen Kanalliste';
+  return `${n}: ${fmtNum(b.avoidable)} vermeidbar, ${fmtNum(b.unavoidable)} unvermeidbar bei den heutigen Kanalbreiten und ${list}`;
 }
 
 export interface PlanKpis {

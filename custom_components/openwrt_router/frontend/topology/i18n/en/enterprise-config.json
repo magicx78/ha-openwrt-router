@@ -595,5 +595,6 @@
   "SSH-Zugang": "SSH access",
   "{0} fehlgeschlagen: {1}": "{0} failed: {1}",
   "UCI-Snapshot": "UCI snapshot",
-  "UCI-Snapshot (JSON)": "UCI snapshot (JSON)"
+  "UCI-Snapshot (JSON)": "UCI snapshot (JSON)",
+  "aus der Zeitreise": "from the time machine"
 }

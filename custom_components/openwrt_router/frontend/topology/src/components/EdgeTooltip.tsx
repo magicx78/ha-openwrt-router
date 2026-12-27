@@ -18,6 +18,8 @@ interface Props {
   data: TopologyData;
 }
 
+const CONFIDENCE_TEXT: Record<string, string> = { high: 'hoch', medium: 'mittel', low: 'niedrig' };
+
 export function EdgeTooltip({ edgeId, x, y, edges, data }: Props) {
   const edge = edges.find(e => e.id === edgeId);
   if (!edge) return null;
@@ -108,7 +110,7 @@ export function EdgeTooltip({ edgeId, x, y, edges, data }: Props) {
       rows.push({ label: 'VLAN', value: vlans.length > 1 ? `Trunk ${vlans.join(', ')}` : `${vlans[0]}` });
     }
     rows.push({ label: 'Verbindung', value: (lldp?.linkType ?? 'lldp').toUpperCase() });
-    if (lldp?.confidence) rows.push({ label: 'Vertrauen', value: lldp.confidence });
+    if (lldp?.confidence) rows.push({ label: 'Vertrauen', value: CONFIDENCE_TEXT[lldp.confidence] ?? lldp.confidence });
     if (lldp?.direction)  rows.push({ label: 'Richtung', value: lldp.direction === 'one_way' ? 'einseitig' : 'beidseitig' });
     if (lldp?.capabilities && lldp.capabilities.length > 0) {
       rows.push({ label: 'Rolle', value: lldp.capabilities.join(', ') });

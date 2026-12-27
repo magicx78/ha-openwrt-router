@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.65.0 (2026-12-27)
+Stand: Version 1.66.0 (2026-12-27)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -31,7 +31,7 @@ ha-openwrt-router/
 │   ├── const.py                # DOMAIN, Defaults, Konfig-Keys
 │   ├── api.py                  # ALLE HTTP/SSH-Aufrufe — OpenWrtAPI Klasse + SSH-Fallback; ab 1.59.0 restart_service_typed/async_session_access (Self-Healing C2-A, noch ohne Aufrufer)
 │   ├── release_api.py          # EINZIGER Zugriff auf openwrt.org (zwei öffentliche Listen); release_check.py = Vergleich (reine Logik), release_monitor.py = Tagestakt, Speicher, Reparaturhinweis; Option release_check_enabled (docs/openwrt-release-check.md)
-│   ├── firmware_*.py           # Router-Updates per Klick (docs/firmware-update.md): Regeln + Reihenfolge (firmware_model, reine Logik), Shell-Befehle für owut/sysupgrade (firmware_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_firmware_test.py), Prüfung + Lauf + Speicher (firmware_engine, eine Instanz je HA), Admin-Routen (firmware_views); gesperrt durch firmware_engine.FIRMWARE_RELEASED = False
+│   ├── firmware_*.py           # Router-Updates per Klick (docs/firmware-update.md): Regeln + Reihenfolge (firmware_model, reine Logik), Shell-Befehle für owut/sysupgrade (firmware_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_firmware_test.py), Prüfung + Lauf + Speicher (firmware_engine, eine Instanz je HA), Admin-Routen (firmware_views); gesperrt durch firmware_engine.FIRMWARE_RELEASED = False, geöffnet nur für die Router in FIRMWARE_TRIAL (SHA-256 der Eintrags-ID) und nur mit Backup
 │   ├── update.py               # Update-Entität „OpenWrt-Version“, nur Anzeige, nie INSTALL
 │   ├── snmp_api.py             # ALLE SNMP-Aufrufe — SNMP v2c Client (nur lesend) für den Managed Switch
 │   ├── switch_*.py             # Managed Switch (docs/managed-switch.md): Setup/Dispatch (switch_setup), Entitäten (switch_entities), Modell + Coordinator (switch_model, switch_coordinator), ab 1.55.0 Sturm-Erkennung (switch_storm), Schutz-Status (switch_protection), Ereignis + Reparaturhinweise R1–R3 (switch_alerts), ab 1.57.0 Port-Belegung aus der privaten MAC-Tabelle (switch_fdb)
@@ -80,6 +80,7 @@ ha-openwrt-router/
 │   ├── vpn_status.py           # VPN-Status WireGuard (docs/vpn-status.md), nur lesend und nur bei offenem Panel; einziger Nutzer von api.async_read_wireguard; nie private oder geteilte Schlüssel, nie `uci network` oder `wg show dump`
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
+│   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)
 │   ├── oui.py, oui_data.bin    # Hersteller zur MAC aus der IEEE-Liste, lokal; neu bauen mit scripts/build_oui_table.py
 │   ├── device_lookup.py        # Gemeinsamer Helfer: Router-Gerät in der Device-Registry suchen (async_get_device_by_identifier, Fallback für ältere Kerne)
 │   ├── strings.json            # UI Strings

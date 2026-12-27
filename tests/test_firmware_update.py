@@ -8,11 +8,13 @@ SSH host-key pin are the real enterprise core.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
 import subprocess
 from collections.abc import AsyncIterator, Callable
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -303,8 +305,16 @@ class World:
         self.monitor = SimpleNamespace(verdict=self._verdict)
 
     def new_updater(self) -> fe.FirmwareUpdater:
-        fast = fe.Timing(60, 60, 0, 0.5, 0, 0, 0.5, 0, 0.2)
+        # no waiting between two looks, but real limits: a short stall of the
+        # test machine must not end a build (hurry() for tests that wait)
+        fast = fe.Timing(60, 60, 0, 60, 0, 0, 60, 0, 60)
         return fe.FirmwareUpdater(self.hass, store=self.store, timing=fast)
+
+    def hurry(self) -> None:
+        """From now on every limit runs out after a moment."""
+        self.updater.timing = replace(
+            self.updater.timing, build_max=0.2, restart_max=0.2, answer_max=0.2
+        )
 
     def _background(self, coro: Any, _name: str) -> Any:
         return self.hass.async_create_task(coro)
@@ -488,6 +498,10 @@ async def test_an_old_check_is_forgotten(ready: World) -> None:
 def _break(world: World, how: str) -> None:
     router = world.routers["e2"]
     router.on["state"] = lambda: None
+    if how in ("build_timeout", "not_back", "not_polled"):
+        # only now, with this router's turn: the others keep their time
+        kind = "download" if how == "build_timeout" else "install"
+        router.on[kind] = world.hurry
 
     def after(**changes: Any) -> Callable[[], None]:
         return lambda: [setattr(router, k, v) for k, v in changes.items()]
@@ -562,6 +576,7 @@ async def test_the_first_failure_ends_the_run(
 
 async def test_the_gateway_must_have_its_internet_back(ready: World) -> None:
     data = ready.env.entries[0].runtime_data.coordinator.data
+    ready.routers["e1"].on["install"] = ready.hurry
     ready.routers["e1"].after = lambda: setattr(data, "wan_connected", False)
     await ready.update("e1")
     assert ready.steps() == {"e1": ("failed", "verifying", "no_internet")}
@@ -640,6 +655,7 @@ async def test_a_damaged_store_is_ignored(world: World) -> None:
 
 def test_delivered_locked() -> None:
     assert fe.FIRMWARE_RELEASED is False
+    assert len(fe.FIRMWARE_TRIAL) == 1  # one more only after its owner's yes
 
 
 async def test_locked_nothing_reaches_a_router(ready: World) -> None:
@@ -657,6 +673,52 @@ async def test_locked_nothing_reaches_a_router(ready: World) -> None:
     assert view["released"] is False
     assert [r["entry_id"] for r in view["routers"]] == ["e3", "e2", "e1"]
     assert [len(r.connect_kwargs) for r in ready.routers.values()] == before
+
+
+async def test_a_first_run_opens_one_router_with_backup(ready: World) -> None:
+    trial = frozenset({hashlib.sha256(b"e2").hexdigest()})
+    before = [len(ready.routers[e].connect_kwargs) for e in ("e1", "e3")]
+    with (
+        patch.object(fe, "FIRMWARE_RELEASED", False),
+        patch.object(fe, "FIRMWARE_TRIAL", trial),
+    ):
+        ready.updater.stop()
+        view = ready.updater.view()
+        assert view["released"] is True and view["trial"] is True
+        assert {r["entry_id"]: r["blocked"] for r in view["routers"]} == {
+            "e1": "not_released",
+            "e2": None,
+            "e3": "not_released",
+        }
+        for names in (["e1"], ["e1", "e2"], ["x"]):
+            with pytest.raises(fe.FirmwareError, match="not_released"):
+                ready.updater.start_check(names, True, ADMIN)
+        with pytest.raises(fe.FirmwareError, match="trial_backup"):
+            ready.updater.start_check(["e2"], False, ADMIN)
+        for rid in (ready.env.rids[0], ready.env.rids[2]):
+            with pytest.raises(fe.FirmwareError, match="not_released"):
+                await ready.updater._async_ask(rid, "true")
+        run = await ready.update("e2")
+        assert run.state == "done" and run.backup is True
+    assert ready.steps() == {"e2": ("done", None, None)}
+    after = [len(ready.routers[e].connect_kwargs) for e in ("e1", "e3")]
+    assert after == before
+
+
+async def test_a_check_from_before_the_latch_does_not_start(ready: World) -> None:
+    trial = frozenset({hashlib.sha256(b"e2").hexdigest()})
+    for names, backup, reason in (
+        (("e1", "e2"), True, "not_released"),
+        (("e2",), False, "trial_backup"),
+    ):
+        ready.updater.stop()
+        check = await ready.check(*names, backup=backup)
+        with (
+            patch.object(fe, "FIRMWARE_RELEASED", False),
+            patch.object(fe, "FIRMWARE_TRIAL", trial),
+            pytest.raises(fe.FirmwareError, match=reason),
+        ):
+            await ready.updater.async_start(check.approval_id, ADMIN)
 
 
 # --- routes -------------------------------------------------------------------------

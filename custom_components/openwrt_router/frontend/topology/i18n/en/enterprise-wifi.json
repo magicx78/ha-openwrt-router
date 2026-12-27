@@ -140,7 +140,6 @@
   "1 Konflikt": "1 conflict",
   "{0} Konflikte": "{0} conflicts",
   "{0}: {1} ({2}); der beste gefundene Vorschlag lässt {3} übrig": "{0}: {1} ({2}); the best suggestion found leaves {3}",
-  "{0}: {1} vermeidbar, {2} unvermeidbar bei den heutigen Kanalbreiten und der üblichen Kanalliste": "{0}: {1} avoidable, {2} unavoidable with today's channel widths and the usual channel list",
   "zählt in der Reparaturmeldung": "counts in the repair message",
   "Information, bei heutigen Kanalbreiten": "information, with today's channel widths",
   "{0}, offen": "{0}, open",
@@ -295,5 +294,8 @@
   "davon gemessen": "of these measured",
   "Hinweis: {0}.": "Note: {0}.",
   "Die Ansicht „{0}“ konnte nicht angezeigt werden. Die anderen Bereiche funktionieren weiter. {1}": "The view “{0}” could not be displayed. The other areas still work. {1}",
-  "RF-Zeitverlauf": "RF over time"
+  "RF-Zeitverlauf": "RF over time",
+  "den erlaubten Kanälen der Geräte": "the channels the devices allow",
+  "der üblichen Kanalliste": "the usual channel list",
+  "{0}: {1} vermeidbar, {2} unvermeidbar bei den heutigen Kanalbreiten und {3}": "{0}: {1} avoidable, {2} unavoidable with today's channel widths and {3}"
 }

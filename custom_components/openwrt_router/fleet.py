@@ -519,7 +519,12 @@ def fleet_channel_plan(
     router or changes a channel.
     """
     radios, mesh = _fleet_radios(hass, own=own, exclude=exclude)
-    return fleet_plan(radios, mesh_pairs=mesh, rf=rf_pair_evidence(hass))
+    return fleet_plan(
+        radios,
+        mesh_pairs=mesh,
+        rf=rf_pair_evidence(hass),
+        allowed=rf_allowed_channels(hass, radios),
+    )
 
 
 def _fleet_radios(
@@ -568,7 +573,9 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
     now = time.time() if now is None else now
     radios, mesh = _fleet_radios(hass)
     rf = rf_pair_evidence(hass)
-    plan = fleet_plan(radios, mesh_pairs=mesh, rf=rf)
+    plan = fleet_plan(
+        radios, mesh_pairs=mesh, rf=rf, allowed=rf_allowed_channels(hass, radios)
+    )
     store = async_get_neighbour_store(hass)
     out = tuning_output(
         plan, radios, mesh_pairs=mesh, rf=rf, neighbours=store.fresh(now)
@@ -662,6 +669,24 @@ def rf_pair_evidence(hass: HomeAssistant) -> PairEvidence | None:
 
 
 @callback
+def rf_allowed_channels(
+    hass: HomeAssistant, radios: list[Radio]
+) -> dict[tuple[str, str, str], frozenset[int]]:
+    """The channels each radio reported as allowed; empty while RF is off.
+
+    From WiFi RF's memory (``rf_bridge.allowed_channels``), no router call. A
+    radio that is missing here keeps the usual channel list ("not verified").
+    """
+    try:
+        from .rf_bridge import allowed_channels
+
+        return allowed_channels(hass, radios)
+    except Exception as err:  # noqa: BLE001 - the plan works without RF
+        _LOGGER.debug("Wi-Fi channel plan: no channel lists (%s)", type(err).__name__)
+        return {}
+
+
+@callback
 def dhcp_context(
     hass: HomeAssistant,
 ) -> tuple[frozenset[str], frozenset[str], frozenset[str]] | None:
@@ -694,6 +719,39 @@ def dhcp_context(
     if not leases:
         return None
     return frozenset(leases), frozenset(arp), frozenset(static)
+
+
+@callback
+def fleet_client_names(
+    hass: HomeAssistant,
+) -> dict[str, tuple[str | None, str | None]]:
+    """Upper-case MAC -> (host name, IP) over all loaded routers.
+
+    Only the router that serves DHCP knows both: a client at an access point
+    has neither in that access point's own client list. Leases come first, an
+    ARP table only adds an address.
+    """
+    found: dict[str, tuple[str | None, str | None]] = {}
+    tables: list[Mapping[str, Any]] = []
+    for entry in hass.config_entries.async_loaded_entries(DOMAIN):
+        coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+        data = getattr(coordinator, "data", None)
+        leases = getattr(data, "dhcp_leases", None)
+        for mac, lease in (leases if isinstance(leases, dict) else {}).items():
+            if isinstance(lease, dict):
+                host, ip = found.get(str(mac).upper(), (None, None))
+                found[str(mac).upper()] = (
+                    host or lease.get("hostname") or None,
+                    ip or lease.get("ip") or None,
+                )
+        arp = getattr(data, "arp_table", None)
+        if isinstance(arp, dict):
+            tables.append(arp)
+    for table in tables:
+        for mac, address in table.items():
+            host, ip = found.get(str(mac).upper(), (None, None))
+            found[str(mac).upper()] = (host, ip or address or None)
+    return found
 
 
 @callback
