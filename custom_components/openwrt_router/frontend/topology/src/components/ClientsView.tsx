@@ -165,7 +165,7 @@ function ClientRow({ client, apName, onClick }: ClientRowProps) {
         <div className="client-row__name">{client.name !== client.mac ? client.name : client.hostname || client.mac}</div>
         <div className="client-row__sub">
           {client.ip || '—'}
-          {client.manufacturer ? ` · ${client.manufacturer}` : ''}
+          {client.manufacturer ? ` · ${client.manufacturer}` : client.randomMac ? ' · private Adresse' : ''}
         </div>
       </div>
       <div className="client-row__signal">

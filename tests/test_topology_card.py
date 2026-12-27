@@ -26,6 +26,8 @@ BUNDLE_VERSIONS = {
     "ab45402b696abcd9d52cb1087c95b85481d001775a74e1a2b80024b57a57f836": "20261227-cards1",
     # 1.61.0: rebuilt with the shared panel code
     "b09ed252ec01c27df76d6d8a6a3f3a8d893f298be9409095b738fe0a72b13eb6": "20261227-cards2",
+    # manufacturer for devices that are away
+    "404cff3419dcee463d9ec430cf2db33395eb462b089d1310be19922353e69f45": "20261227-cards3",
 }
 
 

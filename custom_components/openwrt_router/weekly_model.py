@@ -19,6 +19,8 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Any, Final
 
+from .oui import lookup_vendor
+
 DAY: Final = 86400
 KEEP_DAYS: Final = 15  # the running and the last week, plus one day
 KEEP_REPORTS: Final = 12
@@ -476,6 +478,7 @@ def build_report(
                     "router": names.get(d["router"] or ""),
                     "router_id": d["router"],
                     "private": d["private"],
+                    "vendor": lookup_vendor(d["mac"]),
                 }
                 for d in new[:MAX_ITEMS]
             ],

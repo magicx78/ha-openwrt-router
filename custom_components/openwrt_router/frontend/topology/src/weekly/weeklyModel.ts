@@ -216,4 +216,6 @@ export function volumeText(x: WeeklyRouter): string {
   return `${formatBytes(x.rx)} geladen, ${formatBytes(x.tx)} gesendet`;
 }
 
-export const deviceName = (name: string | null): string => name ?? 'Gerät ohne Namen';
+/** "Handy", "Gerät von Espressif" or "Gerät ohne Namen". */
+export const deviceName = (d: { name: string | null; vendor?: string | null }): string =>
+  d.name ?? (d.vendor ? `Gerät von ${d.vendor}` : 'Gerät ohne Namen');

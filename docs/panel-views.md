@@ -30,6 +30,9 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
   Hauptrouter Home Assistant nicht, ist auch der Zustand des Internets unbekannt.
 - **Empfang:** ab −65 dBm „gut“, ab −75 dBm „mittel“, darunter „schwach“ (`signalQuality`). Kein Wert
   bei Kabel, altem Stand oder fehlender Messung.
+- **Geräte ohne Namen** heißen in beiden Ansichten nach dem Hersteller („Sonos …12:34“), bei zufälliger
+  Adresse „Privat-MAC …12:34“. Dort wird kein Hersteller geraten, die Details sagen warum
+  (`manufacturerText`).
 - Schlechter Empfang einzelner Geräte allein macht die Kopfzeile nicht gelb.
 
 ## Entwicklung

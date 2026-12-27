@@ -104,6 +104,8 @@ BUNDLE_VERSIONS = {
     "7989bf9cd0fbdf7ac248c194828cc547a4ec40faf00e5b9a4ed36e8a9dc82831": "20261227-guestwifi-1",
     # 1.61.0: glossary, guest Wi-Fi, internet log and weekly report together
     "62b361f52c067b254ffc650c0106b1ba2957cac31dd8809b798afbd36c5fdfed": "20261227-bundle161-1",
+    # manufacturer for devices without a name, private addresses explained
+    "9e696097c1527d26a7d4c0568c74bd6f04b4934033ff28628d661030ab3bd791": "20261227-vendor1",
 }
 
 CDN_HOSTS = (
