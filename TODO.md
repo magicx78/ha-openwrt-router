@@ -1033,7 +1033,8 @@ Risiko, noch nichts gebaut. Aufwand: klein = ein PR, mittel = zwei bis drei, gro
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
   trennen, Flow-Offloading, wechselnde private MAC, IPv6, Rückweg, keine Sperre für HA, Router und
-  Access Points.
+  Access Points. Plan vorgelegt: `docs/plans/2026-12-27-internet-pause.md`; Sperrweg im
+  simulierten Netz (IPv4/TCP) erprobt, Freigabe offen.
 
 **Danach:**
 
