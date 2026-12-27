@@ -60,15 +60,17 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (54)
+### Braucht die echte Anlage (55)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
-- [ ] **1.66.0 im echten Home Assistant zu Ende prüfen:** KI-Link in den Optionen, für alle gespeicherte
-  Router-Positionen, und ob nach einem Neustart kein zweites Backup mehr entsteht.
+- [ ] **1.66.0 im echten Home Assistant zu Ende prüfen:** KI-Link in den Optionen und für alle gespeicherte
+  Router-Positionen.
+- [ ] **1.67.0 im echten Home Assistant zu Ende prüfen:** Passphrase ändern, Export mit zweitem Admin, Vergleich von
+  802.11r/k/v, SSH-Fallback mit bestätigtem Host-Key.
 - [ ] **Panel-Karte mit der Screenshot-App fotografieren:** Dashboard mit `custom:openwrt-panel-card` anlegen und jede
   Ansicht einmal aufnehmen. Im Test-Home-Assistant geprüft (2026-12-27). (LLM-Konnektor, Bilder)
 - [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
@@ -511,6 +513,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       Bedeutung ändern und ohne die Client-Stabilität ausfallen. Beide Zählungen bleiben. (Client-Stabilität)
 
 ## Themen: Hintergrund und Erledigtes
+
+### 1.67.0 an der echten Anlage (2026-12-27, nur angesehen)
+
+- [x] Switch zeigt „hinter LAN3 · abgeleitet“.
+- [x] „Einzelheiten“ der Netzwerkdiagnose klappt auf; Messziele und Netze stehen in den Einstellungen.
+- [x] Nach dem Neustart entstand kein zweites Backup.
+- [x] Fund: „Standardroute vorhanden, WAN (IPv6): nein“ stand in Rosa, obwohl IPv6 dort nicht zutrifft. Jetzt neutral.
 
 ### 1.66.0 an der echten Anlage (2026-12-27, nur angesehen)
 

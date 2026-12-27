@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Netzwerkdiagnose, „Einzelheiten“:** Ein „nein“ sieht neutral aus, wo der Messpunkt nicht zutrifft, zum Beispiel bei
+  einem Router ohne IPv6. Vorher stand es in Rosa wie ein Fehler.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-idle1`.
+
 ## [1.67.0] - 2026-12-27
 
 ### Added

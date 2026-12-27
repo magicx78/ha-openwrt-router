@@ -18,6 +18,8 @@ export interface EvidenceItem {
   ok: boolean | null;
   targetId: string | null;
   fact: string | null;
+  /** The stage does not apply to this router. */
+  idle: boolean;
 }
 
 /** Something else that happened on the router around the time of the finding. */
@@ -66,7 +68,7 @@ const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj).filter((x): x
 function parseEvidence(o: Obj): EvidenceItem {
   return {
     stage: str(o.stage), family: str(o.family), kind: str(o.kind), outcome: str(o.outcome),
-    ok: typeof o.ok === 'boolean' ? o.ok : null, targetId: str(o.target_id), fact: str(o.fact),
+    ok: typeof o.ok === 'boolean' ? o.ok : null, targetId: str(o.target_id), fact: str(o.fact), idle: false,
   };
 }
 
@@ -90,6 +92,9 @@ function chainEvidence(finding: Obj): EvidenceItem[] {
       const key = [e.stage, e.family, e.kind, e.targetId, e.fact].join('|');
       return seen.has(key) ? false : Boolean(seen.add(key));
     });
+  // "nein" is no fault where the stage does not apply (e.g. a router without IPv6).
+  const idle = new Set(list(obj(finding.chain)?.stages).filter(s => s.state === 'not_applicable').map(s => `${str(s.stage)}|${str(s.family)}`));
+  for (const e of items) e.idle = idle.has(`${e.stage}|${e.family}`);
   const rank = (s: string | null) => { const i = (STAGE_ORDER as readonly string[]).indexOf(s ?? ''); return i < 0 ? STAGE_ORDER.length : i; };
   return items.sort((a, b) => rank(a.stage) - rank(b.stage));
 }
@@ -167,12 +172,12 @@ export function evidenceView(e: EvidenceItem): EvidenceView {
       place,
       text: (e.fact && FACT_TEXT[e.fact]) || 'Angabe des Routers',
       result: e.ok === null ? 'unklar' : e.ok ? 'ja' : 'nein',
-      tone: e.ok === null ? 'muted' : e.ok ? 'ok' : 'critical',
+      tone: e.ok === null || (e.idle && !e.ok) ? 'muted' : e.ok ? 'ok' : 'critical',
     };
   }
   const kind = e.kind === 'icmp' ? 'Ping' : e.kind ? e.kind.toUpperCase() : 'Messung';
   const o = outcomeView(e.outcome);
-  return { place, text: e.targetId && e.targetId !== 'next_hop' ? `${kind} zu ${e.targetId}` : e.targetId ? `${kind} zur nächsten Station` : kind, result: o.text, tone: o.tone };
+  return { place, text: e.targetId && e.targetId !== 'next_hop' ? `${kind} zu ${e.targetId}` : e.targetId ? `${kind} zur nächsten Station` : kind, result: o.text, tone: e.idle && o.tone !== 'ok' ? 'muted' : o.tone };
 }
 
 /** `ipv4:gateway` entries as one sentence part per address family. */

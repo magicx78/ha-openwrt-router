@@ -39,6 +39,14 @@ test('details: every measured fact once, from the inside out', () => {
   assert.equal(linkText(v.config.links[0]), 'Schnittstelle geändert, 4 Min. davor (als Ursache wahrscheinlich)');
 });
 
+test('details: "no" is neutral where the stage does not apply', () => {
+  const v = parseDetail({ finding: { evidence: [], chain: { stages: [
+    { stage: 'wan', family: 'ipv4', state: 'failed', evidence: [fact('default_route', false)] },
+    { stage: 'wan', family: 'ipv6', state: 'not_applicable', evidence: [fact('default_route', false, 'wan', 'ipv6')] },
+  ] } } });
+  assert.deepEqual(v.evidence.map(e => [e.family, evidenceView(e).result, evidenceView(e).tone]), [['ipv4', 'nein', 'critical'], ['ipv6', 'nein', 'muted']]);
+});
+
 test('details: a source that cannot know never reads as "nothing happened"', () => {
   const v = parseDetail(RAW);
   assert.equal(v.security.links, null);
