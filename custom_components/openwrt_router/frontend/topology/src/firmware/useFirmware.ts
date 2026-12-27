@@ -50,7 +50,7 @@ export function useFirmware(api: FirmwareApi, initial: FirmwareState | null = nu
     error,
     sending,
     reload: () => void send(api.load),
-    check: (routers: string[], backup: boolean) => void send(() => api.check(routers, backup)),
+    check: (routers: string[], backup: boolean, prepare = false) => void send(() => api.check(routers, backup, prepare)),
     start: (approvalId: string) => void send(() => api.start(approvalId)),
     stop: () => void send(api.stop),
     dismiss: () => void send(api.dismiss),

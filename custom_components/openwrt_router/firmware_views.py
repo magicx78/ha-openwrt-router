@@ -1,7 +1,8 @@
 """Firmware updates: the HTTP routes of the panel (administrators only).
 
 ``GET  /api/openwrt_router/firmware``: routers, the check and the run.
-``POST /api/openwrt_router/firmware/check`` ``{"routers": [entry id], "backup"}``
+``POST /api/openwrt_router/firmware/check`` ``{"routers": [entry id], "backup"}``;
+     with ``"prepare": true`` it installs ``owut`` where it is missing
 ``POST /api/openwrt_router/firmware/start`` ``{"approval_id"}``
 ``POST /api/openwrt_router/firmware/stop`` ``{"dismiss": true}`` clears an old result
 
@@ -96,7 +97,7 @@ class FirmwareView(_FirmwareView):
 
 
 class FirmwareCheckView(_FirmwareView):
-    """Step 1: may these routers be updated? Changes nothing on them."""
+    """Step 1: may these routers be updated? Changes nothing without ``prepare``."""
 
     url = f"{URL}/check"
     name = "api:openwrt_router:firmware:check"
@@ -110,10 +111,15 @@ class FirmwareCheckView(_FirmwareView):
     ) -> None:
         body = await read_body(
             request,
-            {"routers": _routers, "backup": _flag},
+            {"routers": _routers, "backup": _flag, "prepare": _flag},
             required=("routers", "backup"),
         )
-        updater.start_check(body["routers"], body["backup"], actor)
+        updater.start_check(
+            body["routers"],
+            body["backup"],
+            actor,
+            prepare=body.get("prepare", False),
+        )
 
 
 class FirmwareStartView(_FirmwareView):

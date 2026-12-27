@@ -29,6 +29,8 @@ export interface FirmwareCheckItem {
 
 export interface FirmwareCheck {
   backup: boolean;
+  /** This check installs "owut" where it is missing. */
+  prepare?: boolean;
   items: FirmwareCheckItem[];
   state: 'running' | 'ready' | 'failed';
   reason: string | null;
@@ -74,7 +76,8 @@ export interface FirmwareState {
 export interface FirmwareApi {
   isAdmin(): boolean;
   load(): Promise<FirmwareState>;
-  check(routers: string[], backup: boolean): Promise<FirmwareState>;
+  /** ``prepare``: install OpenWrt's "owut" where it is missing, then check. */
+  check(routers: string[], backup: boolean, prepare?: boolean): Promise<FirmwareState>;
   start(approvalId: string): Promise<FirmwareState>;
   stop(): Promise<FirmwareState>;
   /** Clears the result of the last run. */
@@ -89,7 +92,7 @@ export function createFirmwareApi(getHass: () => HassLike | null): FirmwareApi {
   return {
     isAdmin: () => getHass()?.user?.is_admin === true,
     load: () => apiRequest(getHass, 'GET', PATH),
-    check: (routers, backup) => post('check', { routers, backup }),
+    check: (routers, backup, prepare = false) => post('check', prepare ? { routers, backup, prepare } : { routers, backup }),
     start: approvalId => post('start', { approval_id: approvalId }),
     stop: () => post('stop', {}),
     dismiss: () => post('stop', { dismiss: true }),

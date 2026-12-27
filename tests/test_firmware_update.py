@@ -31,6 +31,7 @@ from core_test_provider import (
     stop_env,
 )
 from core_testkit import ADMIN_ID, OTHER_ADMIN_ID, USER_ID, FakeDisks, user_actor
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.components.http import (
     KEY_AUTHENTICATED,
     KEY_HASS,
@@ -130,6 +131,7 @@ def test_nothing_is_forced_and_settings_are_kept() -> None:
         fs.download_status_command(),
         fs.install_command(OLD),
         fs.cleanup_command(),
+        fs.prepare_command(),
     ]
     for command in every:
         assert not re.search(r"--force|sysupgrade[^;|]* -[nF]\b", command)
@@ -146,6 +148,7 @@ def test_the_commands_are_valid_shell() -> None:
         fs.download_status_command(),
         fs.install_command("25.12.0-rc2"),
         fs.cleanup_command(),
+        fs.prepare_command(),
     ):
         done = subprocess.run(["sh", "-n", "-c", command], check=False)
         assert done.returncode == 0
@@ -181,6 +184,7 @@ class SimRouter(FakeRouter):
         self.free = 90_000
         self.image = False
         self.check_error: str | None = None
+        self.prepare_error: str | None = None
         self.build = ["running", "done"]
         self.install_error: str | None = None
         self.after: Callable[[], None] = lambda: None  # changes the update
@@ -209,6 +213,7 @@ class SimRouter(FakeRouter):
             fs.download_status_command(): "status",
             fs.install_command(OLD): "install",
             fs.cleanup_command(): "cleanup",
+            fs.prepare_command(): "prepare",
         }
         kind = kinds.get(command)
         if kind is None:
@@ -228,7 +233,15 @@ class SimRouter(FakeRouter):
         packages = json.dumps({"packages": dict.fromkeys(self.packages, "1")})
         return [*self._facts(), *failed, f"packages {packages}", "ok"]
 
+    def _prepare(self) -> list[str]:
+        if self.prepare_error:
+            return ["log apk says no", f"error {self.prepare_error}"]
+        self.packages.add("owut")
+        return ["ok"]
+
     def _check(self) -> list[str]:
+        if "owut" not in self.packages:
+            return [*self._facts(), "error no_owut"]
         lines = [*self._facts(), f"free {self.free}", "memory 90000"]
         lines += ["lost /root/own.sh", "log all fine"]
         return [*lines, f"error {self.check_error}" if self.check_error else "ok"]
@@ -412,6 +425,45 @@ async def test_only_good_routers_are_in_the_approval(ready: World) -> None:
     await ready.updater.async_start(check.approval_id, ADMIN)
     await ready.idle()
     assert ready.steps() == {"e3": ("done", None, None)}
+
+
+async def test_owut_is_installed_only_when_asked(ready: World) -> None:
+    ready.routers["e2"].packages.discard("owut")
+    check = await ready.check("e2")
+    assert check.items[0].error == "no_owut" and check.approval_id is None
+    assert {kind for _, kind in ready.log} == {"check"}
+    ready.updater.stop()
+    ready.log.clear()
+    ready.updater.start_check(["e2", "e3"], True, ADMIN, prepare=True)
+    await ready.idle()
+    assert ready.updater.check.approval_id
+    assert [kind for name, kind in ready.log if name == "e2"] == [
+        "check",
+        "prepare",
+        "check",
+    ]
+    assert [kind for name, kind in ready.log if name == "e3"] == ["check"]
+
+
+@pytest.mark.parametrize("reason", ["owut_failed", "owut_changes", "no_flash"])
+async def test_owut_that_cannot_be_installed(ready: World, reason: str) -> None:
+    router = ready.routers["e2"]
+    router.packages.discard("owut")
+    router.prepare_error = reason
+    ready.updater.start_check(["e2"], True, ADMIN, prepare=True)
+    await ready.idle()
+    (item,) = ready.updater.check.items
+    assert (item.error, item.detail) == (reason, "apk says no")
+    assert ready.updater.check.approval_id is None
+
+
+async def test_owut_is_not_installed_during_a_repair(ready: World) -> None:
+    ready.routers["e2"].packages.discard("owut")
+    with patch.object(fe, "async_manual_action", side_effect=HomeAssistantError):
+        ready.updater.start_check(["e2"], True, ADMIN, prepare=True)
+        await ready.idle()
+    assert ready.updater.check.items[0].error == "repair_running"
+    assert "prepare" not in {kind for _, kind in ready.log}
 
 
 async def test_who_cannot_go_is_refused_before_any_contact(world: World) -> None:
@@ -758,6 +810,7 @@ async def test_routes(ready: World) -> None:
             {"routers": [], "backup": True},
             {"routers": ["e2"], "backup": 1},
             {"routers": "e2", "backup": True},
+            {"routers": ["e2"], "backup": True, "prepare": 1},
         ):
             resp = await client.post(f"{fv.URL}/check", headers=admin, json=bad)
             assert resp.status == 400
