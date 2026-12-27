@@ -20,6 +20,7 @@ import tuneCSS from './wifitune/tune.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
 import { createGuestApi, type GuestApi } from './simple/guestApi';
+import { createPauseApi, type PauseApi } from './pause/pauseApi';
 import { adaptSnapshot, createIntelApi, createInternetLogApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
 import { MOCK_DATA, mockPoll } from './mockData';
@@ -66,6 +67,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   // Network intelligence client (P7); reads the current hass on every call.
   private readonly _intel = createIntelApi(() => this._hass);
   private readonly _guest = createGuestApi(() => this._hass);
+  private readonly _pause = createPauseApi(() => this._hass);
   private readonly _internetLog = createInternetLogApi(() => this._hass);
   // Weekly report: card in "Einfach", Enterprise tab in "Experte".
   private readonly _weekly = createWeeklyApi(() => this._hass);
@@ -262,7 +264,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} usage={this._usage} heal={this._heal} tune={this._tune} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} internetLog={this._internetLog} weekly={this._weekly} usage={this._usage} heal={this._heal} tune={this._tune} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -366,13 +368,14 @@ if (rootEl) {
   // ?nonadmin starts like a user without admin rights (view "Einfach").
   const devRoot = createRoot(devContainer);
   let devGuest: GuestApi | undefined;
+  let devPause: PauseApi | undefined;
   let devWeekly: WeeklyApi | undefined;
   let devUsage: UsageApi | undefined;
   let devHeal: HealApi | undefined;
   let devTune: TuneApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} usage={devUsage} heal={devHeal} tune={devTune} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} internetLog={devLog} weekly={devWeekly} usage={devUsage} heal={devHeal} tune={devTune} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -388,6 +391,13 @@ if (rootEl) {
     void import('./wifitune/tuneMock').then(m => {
       devTune = m.createMockTuneApi(!devParams.has('nonadmin'), devParams.get('tune') ?? 'auto');
       installTune(devTune);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?pausemock shows the internet pause (&pausesetup: not set up yet).
+  if (import.meta.env.DEV && devParams.has('pausemock')) {
+    void import('./pause/pauseMock').then(m => {
+      devPause = m.createMockPauseApi(!devParams.has('nonadmin'));
       renderDev(MOCK_DATA);
     });
   }

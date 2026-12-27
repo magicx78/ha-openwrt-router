@@ -1,7 +1,7 @@
 # Plan: Internet-Pause je Gerät
 
 **Stand:** 2026-12-27 · **Phase:** Der Nutzer hat am 2026-12-27 „Ja, so bauen“ gewählt (vorerst nur mit
-simulierten Routern). Pakete 1 bis 3 gebaut, durch `pause_engine.PAUSE_RELEASED = False` gesperrt.
+simulierten Routern). Pakete 1 bis 5 gebaut, durch `pause_engine.PAUSE_RELEASED = False` gesperrt.
 Nichts davon war an einem echten Router.
 Herkunft: Punkt 3 in [TODO.md](../../TODO.md), Vergleich mit ähnlicher Software.
 
@@ -53,8 +53,8 @@ table inet ha_pause {
 | Antwort des Routers unklar | Zustand „unbekannt“, nie als Erfolg gemeldet; Klärung durch Lesen der Tabelle |
 | Firmware-Update des Routers | Hilfsprogramm fehlt danach, Internet frei, Hinweis „neu einrichten“ |
 
-**Rückweg, immer möglich:** Schalter an · „Alle Pausen aufheben“ · Funktion in den Optionen
-ausschalten (löscht Tabelle und Hilfsprogramm) · ohne HA 30 Minuten warten oder den Router neu
+**Rückweg, immer möglich:** Schalter an · „Internet-Pause vom Router entfernen“ im
+Panel (löscht Tabelle und Hilfsprogramm) · ohne HA 30 Minuten warten oder den Router neu
 starten. Am Router selbst: `nft delete table inet ha_pause` (bei laufendem HA vorher den Schalter
 umlegen, sonst wird die Pause neu gesetzt).
 
@@ -140,14 +140,15 @@ Router.
 5. **Ein echtes Gateway,** erst nach 1–4 und mit ausdrücklicher Freigabe des Nutzers, mit einem
    Testgerät. Danach Entscheidung über den Riegel.
 
-## Pakete (1 bis 3 in einem PR)
+## Pakete
 
 1. ✅ Hilfsprogramm `router_files/ha_openwrt_pause`
 2. ✅ Modell, Speicher und Router-Aufrufe (`pause_model.py`, `pause_engine.py`, `api.py`), Stufen 1 und 2
 3. ✅ Prüfung in der virtuellen Maschine; Flow-Offloading gelöst, siehe oben
-4. ✅ Einrichtung und Entfernen, Rechte, Audit, Schutz für Home Assistant selbst; noch ohne Dialog
-5. Dialog mit Zustimmung (Einrichten, beim Ausschalten Pausen und Hilfsprogramm entfernen), Hinweis,
-   wenn das Hilfsprogramm nach einem Firmware-Update fehlt; Schalter, Auswahl der Geräte, Anzeige in „Einfach“ und „Experte“, Nutzerdoku, Blueprint „Nachtruhe“
+4. ✅ Einrichtung und Entfernen, Rechte, Audit, Schutz für Home Assistant selbst
+5. ✅ Karte im Panel („Einfach“ und „Experte“) mit Zustimmung, Entfernen, Auswahl der Geräte und Hinweis,
+   wenn das Hilfsprogramm nach einem Firmware-Update fehlt; Schalter, [Anleitung](../internet-pause.md),
+   Blueprint „Nachtruhe“. Im Panel statt im Optionsdialog, weil Home Assistant dort den Benutzer nicht nennt
 6. Abnahme am echten Router (nur mit Freigabe), Riegel
 
 ## Verworfen

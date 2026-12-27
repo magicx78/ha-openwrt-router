@@ -66,7 +66,7 @@ ha-openwrt-router/
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout); Option discovery_suggest
 │   ├── llm_*.py                # LLM-Konnektor v1, nur lesend (docs/llm-connector.md, Plan docs/plans/2026-12-07-llm-connector-v1.md): Ausgabe + Maskierung (llm_output), Audit + Ratenlimit (llm_audit), sieben Werkzeuge ohne Router-Aufruf (llm_tools), Schalter + Registrierung (llm_setup), einziger Nutzer von helpers.llm/probatio (llm_api, erst nach dem Gate); Option llm_connector_enabled
-│   ├── pause_*.py             # Internet-Pause je Gerät (Plan docs/plans/2026-12-27-internet-pause.md): Regeln (pause_model), Controller mit Speicher (pause_engine), Einrichtung mit Admin-Zustimmung (pause_install; Dateien und Shell-Befehle in pause_files, ohne HA-Import), gesperrt durch pause_engine.PAUSE_RELEASED = False, noch ohne Entität; Router-Teil als rpcd-Plugin router_files/ha_openwrt_pause, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_test.py (Workflow openwrt-vm.yaml)
+│   ├── pause_*.py             # Internet-Pause je Gerät (Plan docs/plans/2026-12-27-internet-pause.md): Regeln (pause_model), Controller mit Speicher (pause_engine), Einrichtung mit Admin-Zustimmung (pause_install; Dateien und Shell-Befehle in pause_files, ohne HA-Import), Schalter je Gerät (pause_entities), Panel-Routen (pause_views; Karte in frontend/…/pause, docs/internet-pause.md), gesperrt durch pause_engine.PAUSE_RELEASED = False; Router-Teil als rpcd-Plugin router_files/ha_openwrt_pause, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_test.py (Workflow openwrt-vm.yaml)
 │   ├── setup_guide.py          # Startassistent (docs/setup-guide.md): reine Logik zu den guide_*/rights_*-Schritten in config_flow; Adressprüfung api.async_check_address; Option acl_auto_deploy
 │   ├── guest_wifi.py           # Gäste-WLAN mit QR-Code (docs/guest-wifi.md): Regeln, Freigabe, drei Routen; einziger Nutzer von api.async_read_wireless_secrets, nur lesend; das Passwort steht nur in der Antwort von /show
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
@@ -78,7 +78,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
 │       ├── dist/router-cards.js      # Bundle der drei Dashboard-Karten (ohne React), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, pause/ = Internet-Pause, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -202,7 +202,7 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität), 12 WLAN-unique_ids
   des iwinfo-Wegs (Schalter nach ifname, Rausch-/Signal-Sensoren), 9 mit Traffic. Nicht
   abgedeckt: WiFi RF, Netzwerkdiagnose, Security Center, Configuration Manager, Network
-  Intelligence, Client-Stabilität, Traffic-Client-Sensoren, `…_hwmode`, WLAN über
+  Intelligence, Client-Stabilität, Internet-Pause (`…_internet_{Gerät}`, geprüft in `test_pause_panel.py`), Traffic-Client-Sensoren, `…_hwmode`, WLAN über
   `network.wireless`/SSH. Neue Entitätsarten dort ergänzen.
 - Das Test-Router-Modell verhält sich wie echtes rpcd: `iwinfo info {}` ohne
   `device` → Status 2 (Invalid argument), kein `network.wireless`.

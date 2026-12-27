@@ -15,6 +15,7 @@ import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { TopologyView } from '../TopologyView';
 import { SimpleView } from './SimpleView';
 import type { GuestApi } from './guestApi';
+import type { PauseApi } from '../pause/pauseApi';
 import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
 import { GlossaryProvider } from '../glossary/Glossary';
 
@@ -22,6 +23,7 @@ interface Props {
   data: TopologyData;
   intel?: IntelApi;
   guest?: GuestApi;
+  pause?: PauseApi;
   internetLog?: LoadInternetLog;
   weekly?: WeeklyApi;
   usage?: UsageApi;
@@ -33,7 +35,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal, tune, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, pause, internetLog, weekly, usage, heal, tune, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -47,9 +49,9 @@ export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal
   return (
     <GlossaryProvider language={language}>
       {view === 'simple' ? (
-        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} usage={usage} heal={heal} tune={tune} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} usage={usage} heal={heal} tune={tune} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
-        <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
+        <TopologyView data={data} intel={intel} pause={pause} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}
     </GlossaryProvider>
   );

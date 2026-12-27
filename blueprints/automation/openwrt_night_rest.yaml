@@ -1,0 +1,108 @@
+blueprint:
+  name: OpenWrt Nachtruhe (Internet-Pause nach Uhrzeit)
+  description: >
+    Schaltet abends das Internet ausgewählter Geräte ab und morgens wieder an. Nötig
+    sind die Schalter „Internet: …“ der Internet-Pause. Du kannst jederzeit von Hand
+    dazwischen schalten. Am Ende der Nachtruhe bekommen alle ausgewählten Geräte
+    wieder Internet, auch von Hand pausierte. Das gilt auch, wenn Home Assistant
+    tagsüber neu startet, falls es das Ende verpasst hat.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_night_rest.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    internet_switches:
+      name: Geräte
+      description: "Die Schalter „Internet: …“ der Geräte."
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: openwrt_router
+              domain: switch
+    start_time:
+      name: Internet aus um
+      default: "21:00:00"
+      selector:
+        time:
+    end_time:
+      name: Internet wieder an um
+      default: "06:30:00"
+      selector:
+        time:
+    weekdays:
+      name: An diesen Abenden
+      description: Es zählt der Tag, an dem die Nachtruhe beginnt.
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - {value: mon, label: Montag}
+            - {value: tue, label: Dienstag}
+            - {value: wed, label: Mittwoch}
+            - {value: thu, label: Donnerstag}
+            - {value: fri, label: Freitag}
+            - {value: sat, label: Samstag}
+            - {value: sun, label: Sonntag}
+
+triggers:
+  - trigger: time
+    at: !input start_time
+    id: pause
+  - trigger: time
+    at: !input end_time
+    id: resume
+  - trigger: homeassistant
+    event: start
+    id: restart
+
+variables:
+  switches: !input internet_switches
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: pause
+          - condition: time
+            weekday: !input weekdays
+        sequence:
+          # A router that does not answer keeps no pause: try again for a while.
+          - repeat:
+              sequence:
+                - if: "{{ repeat.index > 1 }}"
+                  then:
+                    - delay: "00:01:00"
+                - action: switch.turn_off
+                  target:
+                    entity_id: !input internet_switches
+                  continue_on_error: true
+              until: >-
+                {{ repeat.index >= 5 or
+                   switches | reject('is_state', 'off') | list | count == 0 }}
+      - conditions:
+          - condition: trigger
+            id: resume
+        sequence:
+          - action: switch.turn_on
+            target:
+              entity_id: !input internet_switches
+      - conditions:
+          - condition: trigger
+            id: restart
+          - condition: time
+            after: !input end_time
+            before: !input start_time
+        sequence:
+          - wait_template: >-
+              {{ switches | select('is_state', 'unavailable') | list | count == 0
+                 and switches | select('has_value') | list | count > 0 }}
+            timeout: "00:05:00"
+          - action: switch.turn_on
+            target:
+              entity_id: !input internet_switches
+
+# The end of the night stops a pause that is still being tried.
+mode: restart

@@ -123,6 +123,8 @@ BUNDLE_VERSIONS = {
     "3aa0e14b253dcf514077699b0d5e9b41451f4652f61b795b7d716e7e3d6b00b9": "20261227-wifitune-2",
     # 1.62.0: all parts of the release together
     "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
+    # internet pause per device (locked)
+    "3cf7f7ffd7a13b0ae5154d21d7aa7fe9290bb5294877f011fc938561feb4362f": "20261227-internetpause-1",
 }
 
 CDN_HOSTS = (

@@ -826,6 +826,9 @@
     "switch": {
       "maintenance_mode": {
         "name": "Wartungsmodus"
+      },
+      "internet_pause": {
+        "name": "Internet: {device}"
       }
     },
     "button": {
@@ -893,6 +896,9 @@
     },
     "time_machine_invalid_client": {
       "message": "Das ist kein gültiges Client-Pseudonym (tmc_ und 16 Hex-Ziffern)."
+    },
+    "pause_not_allowed": {
+      "message": "Dieser Benutzer darf das Internet von Geräten nicht schalten. Ein Administrator kann es im Panel erlauben."
     }
   },
   "issues": {

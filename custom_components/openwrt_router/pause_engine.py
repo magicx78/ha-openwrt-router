@@ -103,10 +103,15 @@ def pause_released() -> bool:
     return PAUSE_RELEASED is True
 
 
+def pause_installed(entry: Any) -> bool:
+    """Set up on this gateway, also when a later version is locked again."""
+    options = getattr(entry, "options", None) or {}
+    return options.get(OPTION_INTERNET_PAUSE_ENABLED) is True
+
+
 def pause_enabled(entry: Any) -> bool:
     """The gateway's option, only while the feature is released."""
-    options = getattr(entry, "options", None) or {}
-    return pause_released() and options.get(OPTION_INTERNET_PAUSE_ENABLED) is True
+    return pause_released() and pause_installed(entry)
 
 
 def local_macs(net: Path = Path("/sys/class/net")) -> frozenset[str]:
@@ -144,6 +149,15 @@ async def async_own_macs(hass: HomeAssistant, entry: Any) -> frozenset[str]:
     return local | frozenset(mac for mac in seen if mac)
 
 
+def _store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    return Store(hass, PAUSE_STORE_VERSION, f"{DOMAIN}.internet_pause.{entry_id}")
+
+
+async def async_forget_wishes(hass: HomeAssistant, entry_id: str) -> None:
+    """Delete the stored wishes (plugin or entry removed)."""
+    await _store(hass, entry_id).async_remove()
+
+
 class PauseController:
     """The pauses of one gateway."""
 
@@ -165,9 +179,7 @@ class PauseController:
         self.last_error: str | None = None
         self._api = api
         self._protected = protected
-        self._store = store or Store(
-            hass, PAUSE_STORE_VERSION, f"{DOMAIN}.internet_pause.{entry_id}"
-        )
+        self._store = store or _store(hass, entry_id)
         self._now = now
         self._wishes: set[str] = set()
         self._reply: PauseReply | None = None
@@ -366,7 +378,7 @@ class PauseController:
                 self._changed()
 
 
-# --- wiring (called by __init__.py) ---------------------------------------
+# --- wiring (called by the switch platform) ---------------------------------
 
 
 def async_get_pause_controller(
