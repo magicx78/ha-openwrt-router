@@ -3,6 +3,7 @@ import { dirname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { englishTexts } from './i18n/transform.mjs';
 import { fontFacesModuleSource, tokensModuleSource } from './src/brand/scopeTokens';
 
 // The IoT OWL brand files (fonts, tokens) live in ../owl-brand, outside the
@@ -51,17 +52,18 @@ export const owlBrandModules = (): Plugin => ({
   },
 });
 
-export default defineConfig({
-  plugins: [react(), owlBrandDev(), owlBrandModules()],
+// `--mode en` builds (or serves) the panel in English: docs/panel-language.md.
+export default defineConfig(({ mode }) => ({
+  plugins: [mode === 'en' && englishTexts(), react(), owlBrandDev(), owlBrandModules()],
   base: './',
   build: {
     outDir: '../dist',
     rollupOptions: {
       output: {
-        entryFileNames: 'topology-bundle.js',
+        entryFileNames: mode === 'en' ? 'topology-bundle.en.js' : 'topology-bundle.js',
         chunkFileNames: '[name].js',
         assetFileNames: '[name][extname]',
       },
     },
   },
-});
+}));

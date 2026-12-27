@@ -56,7 +56,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   nur mit Backup), das Update steht noch aus. Dabei Speicher, Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (52)
+### Braucht die echte Anlage (53)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -65,6 +65,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   im Mittel 1,8 %, höchstens 8,4 %.
 - [ ] **1.66.0 im echten Home Assistant zu Ende prüfen:** KI-Link in den Optionen, für alle gespeicherte
   Router-Positionen, und ob nach einem Neustart kein zweites Backup mehr entsteht.
+- [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
+  (Ansichten „Einfach“ und „Experte“)
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
@@ -217,19 +219,13 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 Zurzeit nichts offen (Stand 2026-12-27).
 
-### In einem eigenen Thread oder Pull-Request (5)
+### In einem eigenen Thread oder Pull-Request (2)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
 - [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
   Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
   Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`. (WLAN-Abstimmung)
-- [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch). (Dashboard-Karten)
-- [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
-  (Ansichten „Einfach“ und „Experte“)
-- [ ] **Event-i18n** — Texte der Ereignisliste im Panel sind im Coordinator fest deutsch („WAN
-      verbunden/getrennt“, „CPU-Last erhöht“, …). Die SSH-Fallback-Meldung ist seit der
-      Reparatur übersetzt. (HA-Modernisierung (Folgearbeiten aus dem Kompatibilitäts-Review 2026-07))
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -577,6 +573,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
 
+- [x] **Panel und Dashboard-Karten auf Englisch** (docs/panel-language.md): Sprache aus dem Profil, beide Ansichten,
+  auch die Ereignisliste eines Routers und die Sätze des Security Center. Geprüft im Browser mit erfundenen Daten
+  und in einem Test-Home-Assistant mit simuliertem Router, Rechner und Handy (2026-12-27).
 - [x] **Umschalter und einfache Ansicht** im Panel gebaut.
 - [x] **Am echten Panel geprüft (1.60.0 und 1.61.0, 2026-12-27):** Administrator startet mit „Experte“,
   gleiche Problem-, Router- und Gerätezahl in beiden Ansichten, MAC-Suche in anderer Schreibweise. Mit

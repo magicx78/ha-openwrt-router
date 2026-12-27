@@ -107,7 +107,7 @@ export function label(map: Record<string, string>, key: string | null | undefine
 export const NO_VALUE = 'k. A.';
 
 function dec(v: number): string {
-  return String(Math.round(v * 10) / 10).replace('.', ',');
+  return (Math.round(v * 10) / 10).toLocaleString('de-DE', { useGrouping: false });
 }
 export function formatMs(v: unknown): string {
   const n = num(v);

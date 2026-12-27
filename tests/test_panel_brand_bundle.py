@@ -141,8 +141,11 @@ BUNDLE_VERSIONS = {
     "b0e9eaa7e7a2921a748b061ec13be8512180406b649a0f42ce1d5c2c33459b25": "20261227-names1",
     # 1.66.0: both together
     "0178b8ac00907f378200192e1025f1e8e97bbc02bfe95b1a44debc5ca2a41153": "20261227-bundle166-1",
-    # package 7: switch edges, client history, passphrase in one go
-    "bc2d82a0592e6bbad755a176e1733b395a4623be4a9c57ad129c8c786f34cef0": "20261227-paket7-1",
+    # the panel in English too: from here on the hash covers loader, German and
+    # English bundle together
+    "a1fbde5389e833c63052ee354614b953695d23b26d910ac4548247b9c13b54b3": "20261227-english3",
+    # package 7: switch edges, client history, targets, second admin
+    "42c26471cdcc15ec731c0d1e69dd1adc927c94f62a8d98e844a3bf58d5db01a7": "20261227-paket7-2",
 }
 
 CDN_HOSTS = (
@@ -205,8 +208,10 @@ def test_no_font_or_stylesheet_from_another_host() -> None:
 
 
 def test_panel_version_changes_with_the_bundle() -> None:
-    """The bundle's sha256 is pinned to the _PANEL_VERSION it ships with."""
-    digest = hashlib.sha256(BUNDLE.read_bytes()).hexdigest()
+    """The sha256 of loader and both bundles is pinned to their _PANEL_VERSION."""
+    files = ("topology-panel.js", "topology-bundle.js", "topology-bundle.en.js")
+    content = b"".join((BUNDLE.parent / name).read_bytes() for name in files)
+    digest = hashlib.sha256(content).hexdigest()
     match = re.search(
         r'^_PANEL_VERSION = "([^"]+)"',
         PANEL_PY.read_text(encoding="utf-8"),

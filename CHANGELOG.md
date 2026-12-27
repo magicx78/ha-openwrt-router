@@ -6,6 +6,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Panel und Dashboard-Karten auf Englisch** ([docs/panel-language.md](docs/panel-language.md)): Beide folgen der
+  Sprache des Home-Assistant-Profils, mit Datum, Uhrzeit und Zahlen. Auf Deutsch bleibt alles wie bisher, jede
+  andere Sprache sieht Englisch. Das Panel wechselt sofort, die Karten nach dem Neuladen der Seite. Ein Test
+  verhindert, dass neue deutsche Texte ohne englische Fassung dazukommen.
 - **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
   kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
 - **Backups, Passphrase ändern:** Die Passphrase der Archiv-Verschlüsselung lässt sich in einem Durchgang ändern. Bis zum
@@ -29,7 +33,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Backups, Export:** Neue Option „ein zweiter Admin muss zustimmen“ (ab Werk aus, gilt für alle Router): Wer eine
   Sicherung herunterladen will, kann das dann nicht mehr selbst freigeben.
 - **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-paket7-1`, `_CARDS_VERSION` `20261227-cards14`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-paket7-2`, `_CARDS_VERSION` `20261227-cards15`.
 - **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen
   Geräte, sofern beide fest auf verschiedenen Kanälen stehen. Vorher blieb die Liste leer.
 

@@ -51,7 +51,7 @@ export function internetInfo(data: TopologyData): InternetInfo {
 // ── Devices ──────────────────────────────────────────────────────────────
 
 export type Connection = 'wlan' | 'kabel' | 'unknown';
-export type Reception = 'gut' | 'mittel' | 'schwach';
+export type Reception = string; // the word shown: 'gut', 'mittel' or 'schwach' (English panel: good, fair, weak)
 
 export function connectionOf(c: Client): Connection {
   if (c.connectionType === 'wireless') return 'wlan';

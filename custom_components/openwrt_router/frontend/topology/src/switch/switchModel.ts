@@ -272,14 +272,14 @@ export function portNumber(port: SwitchPort): number {
 /** "1 Gbit/s", "100 Mbit/s" or null when unknown. */
 export function speedText(mbps: number | null | undefined): string | null {
   if (mbps == null || !(mbps > 0)) return null;
-  if (mbps >= 1000) return `${String(mbps / 1000).replace('.', ',')} Gbit/s`;
+  if (mbps >= 1000) return `${(mbps / 1000).toLocaleString('de-DE')} Gbit/s`;
   return `${mbps} Mbit/s`;
 }
 
 /** Short speed under a lit LED: "1G", "100M"; '' when unknown. */
 export function speedShort(mbps: number | null | undefined): string {
   if (mbps == null || !(mbps > 0)) return '';
-  if (mbps >= 1000) return `${String(mbps / 1000).replace('.', ',')}G`;
+  if (mbps >= 1000) return `${(mbps / 1000).toLocaleString('de-DE')}G`;
   return `${mbps}M`;
 }
 

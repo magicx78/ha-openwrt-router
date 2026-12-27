@@ -73,7 +73,9 @@ except ImportError:  # pragma: no cover - older HA cores keyed the app by str
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the bundle URL — bump on every frontend rebuild.
-_PANEL_VERSION = "20261227-paket7-1"
+# dist/topology-panel.js is a small loader: it picks topology-bundle.js (German)
+# or topology-bundle.en.js by the user's language and hands the query on.
+_PANEL_VERSION = "20261227-paket7-2"
 # Master flag: set ONLY after every registration step completed.  Until then,
 # a partial setup must still allow re-entry to register the missing pieces.
 _PANEL_REGISTERED_KEY = f"{DOMAIN}_panel_registered"
@@ -566,7 +568,7 @@ async def _async_register_sidebar_panel(
         webcomponent_name="openwrt-topology-panel",
         sidebar_title="Network Topology",
         sidebar_icon="mdi:graph-outline",
-        module_url=f"{_STATIC_URL}/dist/topology-bundle.js?v={_PANEL_VERSION}",
+        module_url=f"{_STATIC_URL}/dist/topology-panel.js?v={_PANEL_VERSION}",
         require_admin=require_admin,
     )
     hass.data[_PANEL_REQUIRE_ADMIN_KEY] = require_admin
