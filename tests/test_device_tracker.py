@@ -15,6 +15,7 @@ from custom_components.openwrt_router.const import (
     DOMAIN,
 )
 from custom_components.openwrt_router.device_tracker import (
+    ROAM_HOLD_S,
     OpenWrtClientTrackerEntity,
     async_setup_entry,
 )
@@ -724,7 +725,12 @@ class TestLastKnownName:
 
         clients.clear()
 
-        assert tracker.is_connected is False
+        with patch(
+            "custom_components.openwrt_router.device_tracker.time.monotonic",
+            side_effect=[1000.0, 1000.0 + ROAM_HOLD_S],
+        ):
+            assert tracker.is_connected is True  # held, may be roaming
+            assert tracker.is_connected is False
         assert tracker.name == "laptop-test"
 
     def test_seeded_last_name_used_while_absent(self):
