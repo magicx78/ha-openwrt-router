@@ -148,8 +148,6 @@
   "{0} von {1} Überschneidungen sind harmlos, weil sich die Stationen kaum hören": "{0} of {1} overlaps are harmless because the stations hardly hear each other",
   ". {0} noch nicht gemessen.": ". {0} not measured yet.",
   "{0} Router": "{0} routers",
-  "1 Kanalwechsel": "1 channel change",
-  "{0} Kanalwechsel": "{0} channel changes",
   "Dieser Router ist gerade im Wartungsmodus.": "This router is in maintenance mode right now.",
   "Kein Hinweis. Geprüft wird, ob die Client-Steuerung (usteer) auf allen WLAN-Routern antwortet und ob ein WLAN-Name überall dieselben Einstellungen für den Wechsel hat (802.11r, k und v).": "No note. The check covers whether client steering (usteer) answers on all Wi-Fi routers and whether a Wi-Fi name has the same roaming settings everywhere (802.11r, k and v).",
   "Schneller Wechsel (802.11r)": "Fast roaming (802.11r)",
@@ -201,5 +199,7 @@
   "Der Kanal bleibt, nur die Breite halbiert sich. Das nimmt eine Überschneidung mit einer eigenen Station weg, kostet aber Spitzentempo ": "The channel stays, only the width is halved. This removes an overlap with one of your own stations, but costs top speed ",
   "für Geräte direkt am Router. Auf einem Radarkanal schweigt das Funkmodul danach eine bis zehn Minuten, weil es neu auf Radar achtet.": "for devices right next to the router. On a radar channel the radio is then silent for one to ten minutes, because it watches for radar again.",
   "Dazu gehört auch, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung mit einer eigenen Station ": "This includes setting a 160 MHz wide 5 GHz radio to 80 MHz when that removes an overlap with one of your own stations. ",
-  "wegnimmt. Auf einem Radarkanal ist dieses Funkmodul danach bis zu zehn Minuten still.": "On a radar channel this radio is then silent for up to ten minutes."
+  "wegnimmt. Auf einem Radarkanal ist dieses Funkmodul danach bis zu zehn Minuten still.": "On a radar channel this radio is then silent for up to ten minutes.",
+  "1 Änderung": "1 change",
+  "{0} Änderungen": "{0} changes"
 }

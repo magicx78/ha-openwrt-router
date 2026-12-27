@@ -56,7 +56,7 @@ test('both views show the same numbers', () => {
     assert.ok(simple.includes(`${data.conflicts} Überschneidungen`), simple);
     assert.match(expert, new RegExp(`Überschneidungen heute ${data.conflicts} `));
     assert.match(expert, new RegExp(`Sicher automatisch \\(${data.counts.auto}\\)`));
-    if (data.counts.auto > 0) assert.ok(simple.includes(`${data.counts.auto} Kanalwechsel`));
+    if (data.counts.auto > 0) assert.ok(simple.includes(`${data.counts.auto} Änderungen`));
     else assert.ok(simple.includes('Im Moment nichts'));
   }
 });

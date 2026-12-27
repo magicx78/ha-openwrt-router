@@ -36,7 +36,7 @@ export function TuneCard({ api, initial = null }: { api: TuneApi; initial?: Tune
                 {data.conflicts > 0 && (avoidable > 0 ? `, davon ${avoidable} vermeidbar` : ', keine davon vermeidbar')}
               </dd></div>
               <div><dt>Was das System sicher selbst erledigen könnte</dt>
-              <dd>{data.counts.auto === 0 ? 'Im Moment nichts' : data.counts.auto === 1 ? '1 Kanalwechsel' : `${data.counts.auto} Kanalwechsel`}</dd></div>
+              <dd>{data.counts.auto === 0 ? 'Im Moment nichts' : data.counts.auto === 1 ? '1 Änderung' : `${data.counts.auto} Änderungen`}</dd></div>
               <div><dt>Was eine Fachperson entscheiden muss</dt>
               <dd>{data.counts.admin + data.counts.never === 0 ? 'Nichts' : plural(data.counts.admin + data.counts.never, 'Änderung', 'Änderungen')}</dd></div>
               <div><dt>Wie stark sie sich wirklich stören</dt>
