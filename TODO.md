@@ -13,14 +13,11 @@ Stand: 2026-12-27 · Version: v1.65.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (22)
+### Braucht den Nutzer (19)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
-- [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
-  installierten Karte entfernen, dazu ihren Vorläufer `lovelace/network-topology-card.html` im Repo.
-  Beides erst nach Rückfrage. (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
@@ -59,15 +56,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WAN-Entities auf `ap2`/`ap4`** stehen weiter auf `unknown` (E3: kein
       Registry-Eingriff, `enabled_default` wirkt nur bei neuen Entities) –
       bei Bedarf in HA von Hand deaktivieren. (Fehlerkorrektur nach 1.37)
-- [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
-      (`unavailable`, `restored: true`) – Ursache klären, Registry-Eingriff
-      nur mit OK. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
-      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
-- [ ] **HACS Default Store — Neuanlauf.** PR hacs/default#6421 wurde am 2026-03-21
-      ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
-      prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
-      (Voraussetzung fürs Default-Listing), dann neu einreichen.
-      Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **Router-Updates per Klick:** Erster echter Router, nur mit ausdrücklichem Ja des Nutzers. Dabei Speicher,
@@ -379,10 +367,19 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (46)
+### Nur Idee oder bekannte Grenze (48)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
+      (`unavailable`, `restored: true`) – bleibt so (Entscheidung 2026-12-27),
+      stört nicht. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
+      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
+- [ ] **HACS Default Store — Neuanlauf.** Später (Entscheidung 2026-12-27), nach einigen ruhigen Wochen. PR hacs/default#6421 wurde am 2026-03-21
+      ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
+      prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
+      (Voraussetzung fürs Default-Listing), dann neu einreichen.
+      Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **Sprung auf eine neue OpenWrt-Hauptversion per Klick:** bewusst nicht dabei, eigene Prüfung nötig.
   (Router-Updates per Klick)
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
@@ -642,6 +639,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
+- [x] **Alte Karte aufgeräumt** (2026-12-27): In Home Assistant ist der Eintrag weg, die Datei bleibt auf Wunsch des
+  Nutzers liegen; der Vorläufer im Repo ist entfernt.
 - [x] **Topologie-Karte an der echten Instanz angesehen** (1.62.0, 2026-12-27, als Bild in Handy- und
   Rechnerbreite; die alte Konfiguration läuft ohne Änderung weiter).
 - [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
