@@ -213,7 +213,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (22)
+### Machbar ohne echte Hardware (21)
 
 Nächste Kandidaten für die Umsetzung.
 
@@ -223,10 +223,6 @@ Nächste Kandidaten für die Umsetzung.
       (z. B. am `lan2` des APs) per Ableitung am Gateway, weil dessen FDB ihn am Switch-Port
       zeigt (docs/network-intelligence.md, „How the router tree is built“).
   (NI-Topologie: LLDP hinter abgeleiteter Kante)
-- [ ] **Ableitung aus der FDB auch ohne ARP:** heute braucht die Ableitung die Adresse des
-      anderen Routers in der ARP-Tabelle neben dem FDB-Eintrag (`trunk_port_map`). Über die
-      eigenen MACs der Router (`collect_own_macs`) ließe sich ein Router auch ohne ARP-Eintrag
-      einem Port zuordnen. (NI-Topologie: LLDP hinter abgeleiteter Kante)
 - [ ] **Letzte bekannte Lage je Router-Eintrag speichern:** Network Intelligence vergisst die
       Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
       letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
@@ -897,6 +893,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 #### NI-Topologie: LLDP hinter abgeleiteter Kante (PR #147)
 
+- [x] **Ableitung aus der FDB auch ohne ARP:** gibt es seit 1.59.7 (`net_rules.fleet_trunk_maps`: eigene MACs der
+  Router und die ARP-Tabellen aller Router; `tests/test_ni_fleet_trunk_v1597.py`).
 - [x] **Audit für die (Flotten-)Wartung:** Setzen und Beenden der Wartung über
       `intelligence/settings` (`OpenWrtIntelSettingsView.post`) schreibt jetzt einen Eintrag ins
       Audit (`net_audit.py`): wer, wann, `scope: fleet`, Dauer. Die Wartung eines einzelnen
