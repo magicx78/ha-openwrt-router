@@ -56,13 +56,15 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   nur mit Backup), das Update steht noch aus. Dabei Speicher, Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
   Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
-### Braucht die echte Anlage (51)
+### Braucht die echte Anlage (52)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
+- [ ] **1.66.0 im echten Home Assistant zu Ende prüfen:** KI-Link in den Optionen, für alle gespeicherte
+  Router-Positionen, und ob nach einem Neustart kein zweites Backup mehr entsteht.
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
@@ -507,6 +509,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       Bedeutung ändern und ohne die Client-Stabilität ausfallen. Beide Zählungen bleiben. (Client-Stabilität)
 
 ## Themen: Hintergrund und Erledigtes
+
+### 1.66.0 an der echten Anlage (2026-12-27, nur angesehen)
+
+- [x] Zeile „Verkehr“ in den Port-Details: Werte in beide Richtungen am LAN1 des Gateways.
+- [x] Häkchen „Ich kenne dieses Gerät“ steht im Geräteformular (nicht gespeichert).
+- [x] Sprung aus der Zeitreise landet im Verlauf der Netzwerkdiagnose.
+- [x] Kanalplan: ap3 ist nicht mehr „ungeprüft“, die anderen Router schon; nur an ap3 ist die Funkanalyse an.
 
 ### Durchgang an der echten Anlage (2026-12-27, 1.65.0, nur lesend)
 
