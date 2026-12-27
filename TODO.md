@@ -38,8 +38,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Ortsfestes Gerät mit −88 dBm am Gateway:** Kein Router empfängt es gut; Standort oder
   näherer AP nötig (`docs/plans/2026-12-21-schwache-wlan-signale.md`). (frühere Arbeitssitzungen)
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
-  `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 noch rund 40 Zweige auf
-  GitHub, dazu Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
+  `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
+  gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
 - [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
   erledigt, der Nutzer muss nichts mehr selbst prüfen. (Self-Healing-Abnahme vom 2026-12-22 (ap5))
 - [ ] **LLM-Konnektor mit einem echten MCP-Client prüfen** (Claude Desktop oder Claude Code an
