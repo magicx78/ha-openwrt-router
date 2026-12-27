@@ -15,6 +15,8 @@ Jeder Pull-Request aktualisiert die Beschreibungen, die er betrifft, gleich mit:
 - **CHANGELOG.md** unter `[Unreleased]`, wenn sich etwas für Nutzer ändert.
 - **TODO.md:** Erledigtes abhaken, neu Offenes eintragen, Datum im Kopf anpassen. Abhaken nur,
   was im Code oder durch eine dokumentierte Prüfung belegt ist.
+  Offenes steht oben unter „Offen“ in der Gruppe, die zum nächsten Schritt passt (Nutzer, echte
+  Anlage, machbar, eigener Thread, Idee/Grenze), Erledigtes unten beim Thema.
 - **README.md und `docs/`,** wenn sich Funktionen, Optionen, Entitäten oder Grenzen ändern.
 - **Beim Release** zusätzlich Version und Datum hier, in TODO.md und in PROGRESS.md.
 - Das Repo ist öffentlich: keine echten Adressen, Namen, SSIDs oder Zugangsdaten.

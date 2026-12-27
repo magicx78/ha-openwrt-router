@@ -1271,6 +1271,15 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                     "mem": mem_pct,
                     # 5-min load (same unit as "cpu"), for the panel's load line
                     "load5": round(data.cpu_load_5min, 1),
+                    # Internet rate (bit/s), only where one was measured
+                    **(
+                        {
+                            "down": data.wan_traffic["downstream_bps"],
+                            "up": data.wan_traffic["upstream_bps"],
+                        }
+                        if data.wan_traffic
+                        else {}
+                    ),
                 }
             )
             cutoff = int(_time.time()) - CPU_HISTORY_WINDOW_SECONDS

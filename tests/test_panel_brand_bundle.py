@@ -127,6 +127,8 @@ BUNDLE_VERSIONS = {
     "0943fc80eb6feaf604e85b3324dcf15cbd5ae898d703e7b5934fc625fcadc9a5": "20261227-bundle163-1",
     # router names instead of ids, readable evidence, alerts for access points, fit view
     "6688a94cf3766a28a2440306a0edf7a06258c693543258f4b0200ae8136f5ad3": "20261227-names3",
+    # Time Machine from the topology, Self-Healing hints
+    "115abd7c9cf42c86f8bad786f39319bb2dfd396df2ee53d1bd6db513e07d7725": "20261227-tmlink1",
 }
 
 CDN_HOSTS = (

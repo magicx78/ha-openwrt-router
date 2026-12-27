@@ -11,6 +11,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   mit einem Fehler ab, und unter „Reparaturen“ steht ein Hinweis mit einem Knopf zum Erlauben. Dasselbe erlaubt
   die Router-Option „Mesh und Uplink dürfen ausgeschaltet werden“. Einschalten geht immer.
 - **Zeitreise aus der Topologie öffnen:** Rechtsklick auf einen Router → „Zeitreise“, schon auf ihn gefiltert.
+- **Dashboard-Karte:** Download und Upload mit Verlauf und Höchstwert der letzten Stunde.
 - **Selbstheilung:** Der Freigabe-Dialog sagt, wenn Geräte mit fest eingetragenem DNS-Server nicht zu sehen sind.
 - **Warnung bei hoher CPU- oder RAM-Last auch für Access Points,** bisher nur für das Gateway.
 - **Meldung bei ungewöhnlich viel Internet-Nutzung:** Ereignis `openwrt_router_unusual_usage_event` und
@@ -22,7 +23,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   kurze Erklärung.
 - **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
   Assistant löst den Namen alle 10 Minuten auf.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-names3`, `_CARDS_VERSION` `20261227-cards9`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-tmlink1`, `_CARDS_VERSION` `20261227-cards-rate1`.
 
 ### Changed
 

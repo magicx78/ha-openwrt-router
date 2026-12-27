@@ -54,7 +54,8 @@ Stand: 2026-12-27 · Version: v1.63.0
 - [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
   installierten Karte entfernen, dazu ihren Vorläufer `lovelace/network-topology-card.html` im Repo.
   Beides erst nach Rückfrage.
-- [ ] **Verlauf der Internet-Datenrate** in der großen Karte (heute nur der aktuelle Wert).
+- [x] **Verlauf der Internet-Datenrate** in der großen Karte: Linie und Höchstwert der letzten Stunde, aus den
+  Abfragen, die es ohnehin gibt (nach einem Neustart von Home Assistant beginnt er neu).
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch).
 
 ### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
