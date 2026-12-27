@@ -14,6 +14,7 @@ import {
   suggestionNotes, suggestionSummary, type ChannelPlan, type PlanSuggestion,
 } from './channelPlanLogic.ts';
 import { DASH, bandLabel, fmtNum, scrub } from './wifiLogic.ts';
+import { TermLabel } from '../../glossary/Glossary';
 import { Fact, SectionBox, ToneBadge, Unknown } from './wifiUi';
 
 function Suggestion({ s, label }: { s: PlanSuggestion; label: string }) {
@@ -45,17 +46,17 @@ export function WifiChannelPlan({ plan }: { plan: ChannelPlan }) {
       <SectionBox title={CHANNEL_PLAN_TITLE} hint={PLAN_COMPUTED}>
         <div className="wifi-kpis">
           <div className="wifi-kpi">
-            <span className="wifi-kpi__name">Vermeidbar</span>
+            <span className="wifi-kpi__name"><TermLabel text="Vermeidbar" /></span>
             <span className="wifi-kpi__value">{kpis.avoidable}</span>
             <span className="wifi-kpi__sub">{kpis.avoidableSub}</span>
           </div>
           <div className="wifi-kpi">
-            <span className="wifi-kpi__name">Unvermeidbar</span>
+            <span className="wifi-kpi__name"><TermLabel text="Unvermeidbar" /></span>
             <span className="wifi-kpi__value">{kpis.unavoidable}</span>
             <span className="wifi-kpi__sub">{kpis.unavoidableSub}</span>
           </div>
           <div className="wifi-kpi">
-            <span className="wifi-kpi__name">Mesh-Paare</span>
+            <span className="wifi-kpi__name"><TermLabel text="Mesh-Paare" /></span>
             <span className="wifi-kpi__value">{fmtNum(plan.meshPairs.length)}</span>
             <span className="wifi-kpi__sub">teilen ihren Kanal, kein Konflikt</span>
           </div>

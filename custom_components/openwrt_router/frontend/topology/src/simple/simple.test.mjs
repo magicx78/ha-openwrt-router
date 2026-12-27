@@ -21,6 +21,9 @@ before(async () => {
         "export * from './simpleModel';",
         "export { SimpleView } from './SimpleView';",
         "export { PanelRoot } from './PanelRoot';",
+        "export * from './GuestWifiCard';",
+        "export * from './guestApi';",
+        "export { TopologyFetchError } from '../api';",
         "export { collectProblems, collectAlerts } from '../useAlerts';",
         "export { SettingsView } from '../components/SettingsView';",
         "export { TopologyView } from '../TopologyView';",
@@ -188,4 +191,61 @@ test('phones: search text of 16 px (no iOS zoom), large targets', () => {
   const css = readFileSync(join(here, 'simple.css'), 'utf8');
   assert.match(css, /\.simple-search input \{[^}]*font-size: 16px/);
   assert.match(css, /\.simple-device summary \{[^}]*min-height: 56px/);
+});
+
+// ── Guest Wi-Fi ─────────────────────────────────────────────────────────────
+
+const row = (network, props = {}) => renderToStaticMarkup(React.createElement(M.GuestRow, {
+  network: { ssid: 'Beispiel-Gast', active: true, can_show: false, ...network },
+  canManage: false, access: null, busy: false, onShow: noop, onHide: noop, onRelease: noop, onWithdraw: noop, ...props,
+}));
+
+test('guest Wi-Fi: the QR code only where the backend allows it', () => {
+  assert.match(row({ can_show: true }), /QR-Code zeigen/);
+  assert.doesNotMatch(row({}), /QR-Code zeigen|QR-Code freigeben/);
+  assert.match(row({}), /Administrator kann den QR-Code/);
+  assert.match(row({ released: false }, { canManage: true }), /QR-Code freigeben/);
+  assert.match(row({ can_show: true, released: true, all_users: true }, { canManage: true }), /checked=""[^]*Freigabe zurücknehmen/);
+  assert.deepEqual([true, false, null].map(M.guestState), ['An', 'Ausgeschaltet', 'Zustand unbekannt']);
+});
+
+test('guest Wi-Fi: code, name and password only after the tap', () => {
+  const access = { ssid: 'Beispiel-Gast', password: 'nur-ein-beispiel', qr: 'WIFI:T:WPA;S:Beispiel-Gast;P:nur-ein-beispiel;;' };
+  assert.doesNotMatch(row({ can_show: true }), /<svg|nur-ein-beispiel/);
+  const open = row({ can_show: true }, { access });
+  assert.match(open, /<svg class="guest-qr"/);
+  assert.match(open, /nur-ein-beispiel/);
+  assert.match(open, /Ausblenden/);
+  assert.match(row({ can_show: true }, { access: { ...access, password: null } }), /das WLAN ist offen/);
+  assert.ok(M.HIDE_AFTER_MS <= 120_000);
+});
+
+test('guest Wi-Fi: QR code with quiet zone, finder patterns and room for UTF-8', () => {
+  const { size, path } = M.qrPath('WIFI:T:WPA;S:Gäste;P:nur-ein-beispiel;;');
+  const dark = (x, y) => path.includes(`M${x} ${y}h`);
+  assert.ok(path.startsWith('M4 4h'), 'four light modules around');
+  for (const [x, y] of [[4, 4], [size - 11, 4], [4, size - 11]]) {
+    for (let i = 0; i < 7; i++) assert.ok(dark(x + i, y) && dark(x, y + i));
+    assert.ok(!dark(x + 1, y + 1) && dark(x + 3, y + 3));
+  }
+  assert.ok(M.qrPath(`WIFI:T:WPA;S:${'ä'.repeat(16)};P:${'\\;'.repeat(63)};;`).size > size, 'longest values fit');
+});
+
+test('guest Wi-Fi: requests and plain error texts', async () => {
+  const calls = [];
+  const hass = { callApi: async (...args) => { calls.push(args); return {}; } };
+  const api = M.createGuestApi(() => hass);
+  await api.list();
+  await api.show('Beispiel-Gast');
+  await api.release('Beispiel-Gast', { all_users: true });
+  await api.withdraw('Beispiel-Gast');
+  assert.deepEqual(calls, [
+    ['GET', 'openwrt_topology/guest_wifi', undefined],
+    ['POST', 'openwrt_topology/guest_wifi/show', { ssid: 'Beispiel-Gast' }],
+    ['POST', 'openwrt_topology/guest_wifi/release', { ssid: 'Beispiel-Gast', released: true, all_users: true }],
+    ['POST', 'openwrt_topology/guest_wifi/release', { ssid: 'Beispiel-Gast', released: false }],
+  ]);
+  const refused = M.createGuestApi(() => ({ callApi: async () => { throw { status_code: 409, body: { code: 'home_network', message: 'x' } }; } }));
+  await assert.rejects(refused.show('a'), err => /führt ins Heimnetz/.test(M.guestErrorText(err)));
+  assert.match(M.guestErrorText(new Error('secret detail')), /^Das hat nicht geklappt/);
 });

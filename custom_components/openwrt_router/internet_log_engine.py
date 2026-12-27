@@ -1,0 +1,185 @@
+"""Internet log, Home Assistant side: one log for all routers.
+
+Observes the polls the coordinators do anyway (``attach_poll_observer``) and
+keeps :class:`internet_log.InternetLog` in ``.storage``. No timer, no router
+call, no network access of its own.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from datetime import datetime
+from functools import partial
+from typing import TYPE_CHECKING, Any, Final
+
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_HOST, DOMAIN
+from .internet_log import InternetLog
+from .topology_mesh import _EVIDENCE_NONE, _EVIDENCE_STRONG, _gateway_evidence
+
+if TYPE_CHECKING:
+    from homeassistant.config_entries import ConfigEntry
+
+    from .coordinator import OpenWrtCoordinator, OpenWrtCoordinatorData
+
+_LOGGER = logging.getLogger(__name__)
+
+STORAGE_KEY: Final = f"{DOMAIN}.internet_log"
+_DATA_KEY: Final = f"{DOMAIN}_internet_log"
+_LOCK_KEY: Final = f"{DOMAIN}_internet_log_lock"
+SAVE_CHANGE_S: Final = 30.0
+# How much a crash can cost: that time is then booked as not measured.
+SAVE_ALIVE_S: Final = 600.0
+DEFAULT_INTERVAL_S: Final = 60.0
+
+
+def _rate(data: OpenWrtCoordinatorData) -> tuple[float, float]:
+    """WAN download rate and the moment its averaging began."""
+    traffic = data.wan_traffic or {}
+    try:
+        sampled = datetime.fromisoformat(traffic["sampled_at"]).timestamp()
+        return float(traffic["downstream_bps"]), sampled - traffic["interval_s"]
+    except (KeyError, TypeError, ValueError):
+        return 0.0, 0.0
+
+
+class InternetLogEngine:
+    """The log, its store and the routers that feed it."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self.log = InternetLog()
+        self.entries: set[str] = set()
+        self._store: Store[dict[str, Any]] = Store(hass, 1, STORAGE_KEY)
+        self._saved_mono = 0.0
+        self._unsub_stop: CALLBACK_TYPE | None = None
+
+    async def async_load(self) -> None:
+        """Read the store; an unreadable one starts a new log."""
+        try:
+            raw = await self._store.async_load()
+        except Exception as err:  # noqa: BLE001 - a new log beats no log
+            _LOGGER.warning(
+                "Internet log unreadable (%s), starting a new one", type(err).__name__
+            )
+            raw = None
+        routers = [
+            entry.entry_id
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+            if entry.disabled_by is None
+        ]
+        self.log = InternetLog.load(raw, routers)
+        self._unsub_stop = self.hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STOP, self._on_stop
+        )
+
+    @callback
+    def _on_stop(self, _event: Event) -> None:
+        """Home Assistant writes pending stores last; make sure this is one."""
+        self._unsub_stop = None
+        self._store.async_delay_save(self.log.dump, 0)
+
+    async def async_flush(self) -> None:
+        """Write now (after the last router was unloaded)."""
+        if self._unsub_stop is not None:
+            self._unsub_stop()
+            self._unsub_stop = None
+        await self._store.async_save(self.log.dump())
+
+    def report(self, since: float, until: float) -> dict[str, Any]:
+        """Outages between two moments, see :meth:`InternetLog.report`."""
+        return self.log.report(since, until, dt_util.utcnow().timestamp())
+
+    @callback
+    def observe(
+        self,
+        entry_id: str,
+        host: str,
+        coordinator: OpenWrtCoordinator,
+        data: OpenWrtCoordinatorData | None,
+    ) -> None:
+        """One finished poll; ``data`` is None when it failed."""
+        now = dt_util.utcnow().timestamp()
+        if data is None:
+            if not self.log.gateway_failed(entry_id, now):
+                return  # a silent access point says nothing about the internet
+            answered = False
+        else:
+            self._note_gateway(entry_id, host, data, now)
+            if not data.ping_checked:
+                return  # the first poll does not test the internet
+            answered = data.ping_ms is not None
+        interval = coordinator.update_interval
+        seconds = interval.total_seconds() if interval else DEFAULT_INTERVAL_S
+        mono = time.monotonic()
+        # One lost poll plus its timeouts is no gap yet.
+        changed = self.log.sample(now, answered, 2 * seconds + 90, mono)
+        if changed or mono - self._saved_mono >= SAVE_ALIVE_S:
+            self._saved_mono = mono
+            self._store.async_delay_save(self.log.dump, SAVE_CHANGE_S)
+
+    def _note_gateway(
+        self, entry_id: str, host: str, data: OpenWrtCoordinatorData, now: float
+    ) -> None:
+        evidence = _gateway_evidence(data, host)
+        if evidence == _EVIDENCE_NONE:
+            self.log.forget_gateway(entry_id)
+            return
+        if evidence != _EVIDENCE_STRONG and entry_id not in self.log.gateways:
+            return  # an access point with an unused WAN section
+        bps, rate_from = _rate(data)
+        self.log.gateway_ok(
+            entry_id,
+            now,
+            wan_up=bool(data.wan_connected),
+            uptime=data.uptime,
+            down_bps=bps,
+            rate_from=rate_from,
+        )
+
+
+@callback
+def async_get_internet_log(hass: HomeAssistant) -> InternetLogEngine | None:
+    """The running log, or None while no router is loaded."""
+    return hass.data.get(_DATA_KEY)
+
+
+async def async_setup_internet_log(
+    hass: HomeAssistant, entry: ConfigEntry, coordinator: OpenWrtCoordinator
+) -> None:
+    """Let one router feed the log (after its first refresh)."""
+    lock: asyncio.Lock = hass.data.setdefault(_LOCK_KEY, asyncio.Lock())
+    async with lock:
+        engine = async_get_internet_log(hass)
+        if engine is None:
+            engine = InternetLogEngine(hass)
+            await engine.async_load()
+            hass.data[_DATA_KEY] = engine
+        engine.entries.add(entry.entry_id)
+    observer = partial(
+        engine.observe, entry.entry_id, entry.data[CONF_HOST], coordinator
+    )
+    coordinator.attach_poll_observer(observer)
+    if coordinator.data is not None:
+        observer(coordinator.data)
+
+
+async def async_unload_internet_log(hass: HomeAssistant, entry_id: str) -> None:
+    """Release one router; the last one writes the log and drops it."""
+    lock: asyncio.Lock = hass.data.setdefault(_LOCK_KEY, asyncio.Lock())
+    async with lock:
+        engine = async_get_internet_log(hass)
+        if engine is None:
+            return
+        engine.entries.discard(entry_id)
+        if engine.entries:
+            engine.log.forget_gateway(entry_id)
+            return
+        del hass.data[_DATA_KEY]
+        await engine.async_flush()

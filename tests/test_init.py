@@ -307,7 +307,8 @@ class TestRuntimeData:
         assert Platform.DEVICE_TRACKER in PLATFORMS
         assert Platform.BUTTON in PLATFORMS
         assert Platform.BINARY_SENSOR in PLATFORMS
-        assert len(PLATFORMS) == 5
+        assert Platform.UPDATE in PLATFORMS
+        assert len(PLATFORMS) == 6
 
 
 # ---------------------------------------------------------------------------

@@ -1,13 +1,13 @@
 # PROGRESS — OpenWrt HA Integration
 
-Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.60.0**
+Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.61.0**
 
 > Detaillierte Session-Protokolle bis v1.13.0 liegen in der Git-Historie dieser Datei;
 > vollständige Release-Details in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Status: v1.40.0 – v1.60.0 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
+## Status: v1.40.0 – v1.61.0 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
 
 - **Enterprise-Module (1.40 bis 1.52):** Network Intelligence, Client-Stabilität, Enterprise Core,
   Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics und
@@ -19,6 +19,8 @@ Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.60.0**
   Vorschlag, einheitliche Problemzahl.
 - **Einfach und Experte, Dashboard-Karten (1.60):** einfache Ansicht im Panel in Alltagssprache,
   zwei Karten für eigene Dashboards mit Gerätesuche.
+- **Neue Funktionen für Laien (1.61):** Startassistent für neue Router, erklärte Fachbegriffe,
+  Gäste-WLAN mit QR-Code, Internet-Protokoll, Wochenbericht, Hinweis auf neue OpenWrt-Versionen.
 - **Self-Healing (1.53 bis 1.59):** beobachtet nur. Der Schreibweg für einen freigegebenen
   dnsmasq-Neustart ist gebaut und am 2026-12-22 mit einem Test-Build an einem Access Point
   erprobt; im Release bleibt er gesperrt, bis der Nutzer entscheidet.

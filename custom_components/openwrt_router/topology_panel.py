@@ -5,7 +5,8 @@ Registers (idempotent, once per HA session):
   2. API endpoint:        GET /api/openwrt_topology/snapshot → mesh snapshot JSON,
      plus (P7) the network intelligence routes under
      /api/openwrt_topology/intelligence/ (summary, events, incidents,
-     incidents/{id}, settings)
+     incidents/{id}, settings) and the internet log
+     (/api/openwrt_topology/internet_log)
   3. Sidebar panel:       "Network Topology" with mesh visualization
 
 Lifecycle (v1.18.0 — F3):
@@ -70,7 +71,7 @@ except ImportError:  # pragma: no cover - older HA cores keyed the app by str
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the bundle URL — bump on every frontend rebuild.
-_PANEL_VERSION = "20261227-simpleview-2"
+_PANEL_VERSION = "20261227-bundle161-1"
 # Master flag: set ONLY after every registration step completed.  Until then,
 # a partial setup must still allow re-entry to register the missing pieces.
 _PANEL_REGISTERED_KEY = f"{DOMAIN}_panel_registered"
@@ -479,10 +480,33 @@ class OpenWrtIntelSettingsView(_IntelView):
         return self._answer(hass, engine, True)
 
 
+class OpenWrtInternetLogView(_IntelView):
+    """Internet outages of the last ``days`` (1 to 400, default 30)."""
+
+    url = "/api/openwrt_topology/internet_log"
+    name = "api:openwrt_topology:internet_log"
+
+    async def get(self, request: web.Request) -> web.Response:
+        """Return the report of the internet log (no router data in it)."""
+        from .internet_log_engine import async_get_internet_log
+
+        if (blocked := self._check(request)) is not None:
+            return blocked
+        raw = request.query.get("days", "30")
+        if not (raw.isascii() and raw.isdigit() and 1 <= int(raw[:9]) <= 400):
+            return self.json_message("days: 1 to 400 expected", status_code=400)
+        log = async_get_internet_log(request.app[KEY_HASS])
+        if log is None:
+            return self.json_message("The internet log is not running", status_code=503)
+        now = time.time()
+        return self.json(log.report(now - int(raw) * 86_400, now))
+
+
 def _api_views() -> tuple[HomeAssistantView, ...]:
     """Every API view of the panel (bound once per HA session)."""
     # Imported here: client_views builds on this module's base view.
     from .client_views import client_api_views
+    from .guest_wifi import guest_wifi_views
 
     return (
         OpenWrtMeshSnapshotView(),
@@ -491,7 +515,9 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
         OpenWrtIntelIncidentsView(),
         OpenWrtIntelIncidentView(),
         OpenWrtIntelSettingsView(),
+        OpenWrtInternetLogView(),
         *client_api_views(),
+        *guest_wifi_views(),
     )
 
 

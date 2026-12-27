@@ -8,6 +8,7 @@ import React from 'react';
 import type { DiagApi, HistorySeries, HistoryView } from './diagnosticsTypes';
 import { NO_VALUE, groupByPoint, historyRows, label, moduleView, pointName } from './diagnosticsLogic.ts';
 import { ErrorBox, Notice, SectionBox, Skeleton, Unknown, useResource } from './diagUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 const WINDOW_LABEL: Record<string, string> = { '1h': '1 Std.', '24h': '24 Std.', '7d': '7 Tage', '30d': '30 Tage' };
 const KIND_LABEL: Record<string, string> = { icmp: 'Ping', dns: 'DNS', tcp: 'TCP', http: 'HTTP', fact: 'Routerdaten' };
@@ -30,7 +31,7 @@ function SeriesTable({ series, windows }: { series: HistorySeries; windows: stri
           <thead>
             <tr>
               <th scope="col">Zeitraum</th>
-              {COLUMNS.map(c => <th key={c} scope="col">{c}</th>)}
+              {COLUMNS.map(c => <th key={c} scope="col"><TermLabel text={c} /></th>)}
             </tr>
           </thead>
           <tbody>

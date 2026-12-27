@@ -6,19 +6,28 @@
 import React, { useCallback, useState } from 'react';
 import type { TopologyData } from '../types';
 import type { IntelApi } from '../api';
+import type { WeeklyApi } from '../weekly/weeklyApi';
 import type { SidebarTab } from '../components/Sidebar';
+import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { TopologyView } from '../TopologyView';
 import { SimpleView } from './SimpleView';
+import type { GuestApi } from './guestApi';
 import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
+import { GlossaryProvider } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
   intel?: IntelApi;
+  guest?: GuestApi;
+  internetLog?: LoadInternetLog;
+  weekly?: WeeklyApi;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
+  /** Home Assistant's language, for the explanations of technical terms. */
+  language?: string;
 }
 
-export function PanelRoot({ data, intel, isAdmin }: Props) {
+export function PanelRoot({ data, intel, guest, internetLog, weekly, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -29,9 +38,13 @@ export function PanelRoot({ data, intel, isAdmin }: Props) {
   }, []);
   const onViewChange = useCallback((next: ViewMode) => change(next), [change]);
 
-  return view === 'simple' ? (
-    <SimpleView data={data} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
-  ) : (
-    <TopologyView data={data} intel={intel} initialTab={startTab} onViewChange={onViewChange} />
+  return (
+    <GlossaryProvider language={language}>
+      {view === 'simple' ? (
+        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+      ) : (
+        <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
+      )}
+    </GlossaryProvider>
   );
 }

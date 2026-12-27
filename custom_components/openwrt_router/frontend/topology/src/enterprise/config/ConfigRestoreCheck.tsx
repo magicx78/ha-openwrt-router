@@ -26,6 +26,7 @@ import {
 import { ConfigDiffList } from './ConfigDiffView';
 import { ConfigExportFlow, ConfigModal } from './ConfigApprovalDialog';
 import { Badge, ErrorBox, Notice, RiskBadge, Skeleton } from './configUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 const STEPS: Array<{ id: RestoreWizardStep | 'select'; title: string }> = [
   { id: 'select', title: 'Version' },
@@ -218,7 +219,7 @@ function FindingList({ title, tone, codes }: { title: string; tone: 'critical' |
 function Fact({ label: name, value, tone }: { label: string; value: string; tone?: 'warn' | 'critical' }) {
   return (
     <div className="diag-fact">
-      <span className="diag-fact__label">{name}</span>
+      <span className="diag-fact__label"><TermLabel text={name} /></span>
       <span className={`diag-fact__value${tone ? ` cfg-text-${tone}` : ''}`}>{value}</span>
     </div>
   );

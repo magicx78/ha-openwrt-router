@@ -5,6 +5,7 @@
 import React from 'react';
 import { ViewSwitch } from '../simple/ViewSwitch';
 import type { ViewMode } from '../simple/viewMode';
+import { TermList } from '../glossary/Glossary';
 
 interface Props {
   onViewChange?: (view: ViewMode) => void;
@@ -31,6 +32,15 @@ export function SettingsView({ onViewChange }: Props) {
           </div>
         </div>
       )}
+
+      {/* Glossary */}
+      <div className="settings-card">
+        <div className="settings-card__heading">Fachbegriffe</div>
+        <div className="settings-info">
+          Gepunktet unterstrichene Wörter erklären sich im ganzen Panel beim Antippen. Hier stehen alle.
+        </div>
+        <TermList />
+      </div>
 
       {/* Integration */}
       <div className="settings-card">

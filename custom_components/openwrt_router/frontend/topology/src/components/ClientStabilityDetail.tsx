@@ -33,6 +33,7 @@ import {
 import { apLegend, apSpans, countPoints, roamMarks } from '../utils/stabilityCharts';
 import { ApStrip, AvailabilityBars, CountBars, LineChart, StripBar, TimelineBar } from './StabilityCharts';
 import type { Marker } from './StabilityCharts';
+import { TermLabel } from '../glossary/Glossary';
 
 const WINDOWS: Array<{ id: StabilityWindow; label: string; seconds: number }> = [
   { id: '1h', label: '1 h', seconds: 3600 },
@@ -52,7 +53,7 @@ export function Score({ score }: { score: number | null }) {
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="diag-fact">
-      <span className="diag-fact__label">{label}</span>
+      <span className="diag-fact__label"><TermLabel text={label} /></span>
       <span className="diag-fact__value">{value}</span>
     </div>
   );
