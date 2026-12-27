@@ -253,9 +253,20 @@ class Vm:
             if self.sh(f"wc -c <{path}") == str(len(data)):
                 return
             self.sh("sleep 1")
-        raise VmError(f"{path} was not copied: {answer[-300:]!r}")
+        address = self.sh("ip -4 addr | grep inet")
+        raise VmError(f"{path} was not copied: {answer[-300:]!r}, {address!r}")
+
+    def _booted(self) -> None:
+        """Wait for the end of the first start: the shell answers long before."""
+        for _ in range(120):
+            count = self.sh("{ dmesg; logread; } | grep -c 'procd: - init complete -'")
+            if count not in ("", "0"):
+                return
+            self.sh("sleep 1")
+        raise VmError("the first start did not finish")
 
     def setup(self) -> None:
+        self._booted()
         for setting in (
             "network.lan.ipaddr=192.0.2.1/24",
             "network.wan.proto=static",
