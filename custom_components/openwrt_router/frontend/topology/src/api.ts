@@ -1034,6 +1034,8 @@ function adaptIntelligenceMeta(raw: unknown): TopologyData['intelligence'] {
 export interface HassLike {
   callApi<T>(method: 'GET' | 'POST', path: string, parameters?: Record<string, unknown>): Promise<T>;
   user?: { is_admin?: boolean };
+  /** Language of the user's Home Assistant profile, e.g. "de" or "en-GB". */
+  language?: string;
   // The real HA Auth object (home-assistant-js-websocket) exposes the token
   // under auth.data.access_token — there is no auth.accessToken property.
   auth?: {

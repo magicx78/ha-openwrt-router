@@ -14,7 +14,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
   **Folge:** Ohne gespeicherte Wahl starten Administratoren wie bisher mit „Experte“, alle anderen
   Benutzer eines freigegebenen Panels mit „Einfach“. Der Schalter ändert nur die Anzeige; Rechte
   prüft weiter das Backend.
-- Bundle neu gebaut, `_PANEL_VERSION` `20261227-simpleview-1`.
+- **Panel: Fachbegriffe erklären sich beim Antippen.** Gepunktet unterstrichene Wörter wie dBm, Kanal,
+  VLAN oder Roaming öffnen eine kurze Erklärung in Alltagssprache, am Handy per Tippen, am Computer
+  auch mit der Tastatur. Alle Begriffe stehen in „Experte“ unter „Einst.“ und in „Einfach“ unter
+  „Hilfe“. Deutsch oder Englisch, je nach Sprache des Home-Assistant-Profils. Siehe
+  `docs/panel-glossary.md`.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-glossary-1`.
 
 ### Fixed
 

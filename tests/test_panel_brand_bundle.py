@@ -98,6 +98,8 @@ BUNDLE_VERSIONS = {
     "786f02d1bd50b5c9dc1c9389d87bff4ccca8d9491945c53f3812c97f3705c26e": "20261227-panelcheck-1",
     # view "Einfach" and the switch to "Experte"
     "c24391e3f3d887f066fc3e8766288f51dba34f360effea2b0804b1aaddbdc59c": "20261227-simpleview-1",
+    # technical terms explain themselves when tapped
+    "221086596dadf1def09b72dae34f2dadd7be309856d2e4b35b33a4d5fd13d429": "20261227-glossary-1",
 }
 
 CDN_HOSTS = (

@@ -40,6 +40,7 @@ import {
   trendCell,
 } from '../utils/stability';
 import { ClientStabilityDetail, Score } from './ClientStabilityDetail';
+import { TermList } from '../glossary/Glossary';
 
 type Section = 'clients' | 'aps' | 'settings';
 
@@ -261,6 +262,8 @@ function ClientTable({
         </div>
       )}
       {table && rows.length === 0 && !error && <div className="view-empty">Keine Clients für diese Filter.</div>}
+      <TermList label="Begriffe:" ids={['score', 'availability', 'reconnect', 'coverage', 'roaming']} />
+
       <div className="stab-rows">
         {rows.length > 0 && <HeadRow />}
         {rows.map(r => <Row key={r.mac} row={r} onOpen={() => onOpen(r.mac)} />)}

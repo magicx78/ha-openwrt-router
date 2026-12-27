@@ -14,11 +14,12 @@ import {
   pointName, pointStateView, scoreView,
 } from './diagnosticsLogic.ts';
 import { ChainRow, Fact, SectionBox, ToneBadge, Unknown } from './diagUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 function Kpi({ name, tone, children, sub }: { name: string; tone?: string; children: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="dg-kpi">
-      <span className="dg-kpi__name">{name}</span>
+      <span className="dg-kpi__name"><TermLabel text={name} /></span>
       <span className={`dg-kpi__value${tone ? ` dg-tone-${tone}` : ''}`}>{children}</span>
       {sub && <span className="dg-kpi__sub">{sub}</span>}
     </div>

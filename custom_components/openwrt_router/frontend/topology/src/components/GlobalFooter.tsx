@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { TopologyData, Client } from '../types';
 import { useProblems } from '../useAlerts';
 import { countLabel, formatBitRate, formatBytes } from '../utils/format';
+import { TermLabel } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
@@ -170,7 +171,7 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
             className="footer-section__title"
             title="WAN-Durchsatz des Gateways, gemittelt zwischen zwei Abfragen des Routers"
           >
-            WAN-TRAFFIC
+            <TermLabel text="WAN-TRAFFIC" />
           </div>
           <div className="footer-traffic__values">
             <span className="footer-traffic__down">↓ {formatBitRate(downBps)}</span>
@@ -185,7 +186,7 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
             className="footer-section__title"
             title="Byte-Zähler des WLAN-Treibers seit der letzten Anmeldung am Access Point"
           >
-            TOP TALKER (SEIT VERBINDUNG)
+            <TermLabel text="TOP TALKER (SEIT VERBINDUNG)" />
           </div>
           {topTalkers.length === 0 ? (
             <div className="footer-talkers__empty">Keine Traffic-Daten</div>
@@ -218,7 +219,7 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
 
         {/* Sektion 4: Clients nach Typ */}
         <div className="footer-section footer-section--clients-wrap">
-          <div className="footer-section__title">CLIENTS NACH TYP</div>
+          <div className="footer-section__title"><TermLabel text="CLIENTS NACH TYP" /></div>
           <div className="footer-clients-body">
             <DonutChart
               wired={clientTypes.wired}

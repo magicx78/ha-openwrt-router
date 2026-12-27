@@ -39,6 +39,7 @@ import {
 import { countLabel } from '../utils/format';
 import { IntelSettingsView } from './IntelSettingsView';
 import { StabilityView } from './StabilityView';
+import { TermLabel } from '../glossary/Glossary';
 
 type SubTab = 'overview' | 'incidents' | 'timeline' | 'wifi' | 'stability' | 'infra' | 'settings';
 
@@ -420,7 +421,7 @@ function IncidentDetailView({
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="diag-fact">
-      <span className="diag-fact__label">{label}</span>
+      <span className="diag-fact__label"><TermLabel text={label} /></span>
       <span className="diag-fact__value">{value}</span>
     </div>
   );
@@ -695,7 +696,7 @@ function Overview({
     <>
       <div className="diag-cards">
         <div className="settings-card">
-          <div className="settings-card__heading">Flotten-Score</div>
+          <div className="settings-card__heading"><TermLabel text="Flotten-Score" /></div>
           <div className="diag-big"><ScoreValue score={f.score} /></div>
           <div className="settings-info">
             Abdeckung {Math.round(f.coverage * 100)} % · {f.routers} Router bewertet
@@ -704,7 +705,7 @@ function Overview({
           </div>
         </div>
         <div className="settings-card">
-          <div className="settings-card__heading">Offene Incidents</div>
+          <div className="settings-card__heading"><TermLabel text="Offene Incidents" /></div>
           <CountPills counts={summary.incidents} />
           <div className="settings-info">
             {summary.incidents_open_total} offen inkl. Folgeprobleme · {summary.incidents_ignored} ignoriert
@@ -743,7 +744,7 @@ function Overview({
       </div>
 
       <div className="settings-card">
-        <div className="settings-card__heading">Wichtigste offene Incidents</div>
+        <div className="settings-card__heading"><TermLabel text="Wichtigste offene Incidents" /></div>
         <IncidentTree incidents={top} onOpen={onOpen} empty="Keine offenen Incidents – alles in Ordnung." />
       </div>
     </>
@@ -808,7 +809,7 @@ export function WifiPanel({
         )}
       </div>
       <div className="settings-card">
-        <div className="settings-card__heading">WLAN-Incidents</div>
+        <div className="settings-card__heading"><TermLabel text="WLAN-Incidents" /></div>
         <IncidentTree incidents={incidents} onOpen={onOpen} empty="Keine WLAN-Incidents." />
       </div>
     </>
@@ -848,7 +849,7 @@ function InfraPanel({
         </div>
       </div>
       <div className="settings-card">
-        <div className="settings-card__heading">Infrastruktur-Incidents</div>
+        <div className="settings-card__heading"><TermLabel text="Infrastruktur-Incidents" /></div>
         <IncidentTree incidents={incidents} onOpen={onOpen} empty="Keine Infrastruktur-Incidents." />
       </div>
     </>

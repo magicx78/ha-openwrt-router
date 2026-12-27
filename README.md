@@ -59,6 +59,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Zwei Ansichten:** „Einfach“ zeigt auf einer Seite in Alltagssprache, ob Internet und Router laufen, was bei einem Problem zu tun ist und wo ein Gerät hängt (Suche nach Name, MAC- oder IP-Adresse). „Experte“ ist das volle Panel mit allen Werten und Werkzeugen. Gewechselt wird oben im Panel; Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Mehr dazu: [`docs/panel-views.md`](docs/panel-views.md).
 
+**Fachbegriffe:** Gepunktet unterstrichene Wörter wie dBm, Kanal oder VLAN erklären sich beim Antippen in Alltagssprache, auf Deutsch oder Englisch ([`docs/panel-glossary.md`](docs/panel-glossary.md)).
+
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.
 
 ### 🩺 Network Intelligence & Client-Stabilität

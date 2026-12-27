@@ -46,6 +46,7 @@ import { hasEnterpriseTabs } from './enterprise/registry';
 import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
 import type { ViewMode } from './simple/viewMode';
+import { TermLabel } from './glossary/Glossary';
 
 type SelectedEntity =
   | { type: 'gateway'; data: Gateway }
@@ -714,7 +715,7 @@ export function TopologyView({ data, intel, initialTab = 'topology', onViewChang
         <div className="heatmap-legend-anchor">
           {heatmapMode && activeTab === 'topology' && (
             <div className="heatmap-legend">
-              <div className="heatmap-legend__title">WLAN Signal</div>
+              <div className="heatmap-legend__title"><TermLabel text="WLAN Signal" /></div>
               <div className="heatmap-legend__rows">
                 <div className="heatmap-legend__row" data-heatmap="excellent">
                   <span className="heatmap-legend__swatch" />

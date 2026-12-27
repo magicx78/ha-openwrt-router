@@ -8,6 +8,7 @@ import { TopologyData, AccessPoint, Client, NodeStatus } from '../types';
 import { StatusDot } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { IconRouter, IconAP } from './Icons';
+import { TermList } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
@@ -54,6 +55,8 @@ export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
         <span className="view-title">Geräte</span>
         <span className="view-count">{1 + accessPoints.length} Geräte</span>
       </div>
+
+      <TermList label="Begriffe:" ids={['gateway', 'access-point', 'uplink', 'mesh', 'dbm', 'ping']} />
 
       <div className="device-list">
         {/* Gateway */}

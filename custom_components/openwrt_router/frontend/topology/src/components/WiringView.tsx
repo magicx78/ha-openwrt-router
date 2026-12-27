@@ -13,6 +13,7 @@ import React, { useMemo } from 'react';
 import type { TopologyData, AccessPoint } from '../types';
 import { vlanColor } from '../utils/vlanColor';
 import { conflictText, provenanceText, switchPortText, uplinkProvenanceText } from '../switch/switchModel';
+import { TermLabel } from '../glossary/Glossary';
 
 interface Props {
   data: TopologyData;
@@ -225,12 +226,12 @@ export function WiringView({ data, onSelectAP }: Props) {
         <div className="wiring-table" role="table">
           <div className="wiring-row wiring-row--head" role="row">
             <div role="columnheader">Quelle</div>
-            <div role="columnheader">Port</div>
+            <div role="columnheader"><TermLabel text="Port" /></div>
             <div role="columnheader" />
             <div role="columnheader">Ziel</div>
-            <div role="columnheader">Port</div>
+            <div role="columnheader"><TermLabel text="Port" /></div>
             <div role="columnheader">Medium</div>
-            <div role="columnheader">VLANs</div>
+            <div role="columnheader"><TermLabel text="VLANs" /></div>
             <div role="columnheader">Status</div>
           </div>
 

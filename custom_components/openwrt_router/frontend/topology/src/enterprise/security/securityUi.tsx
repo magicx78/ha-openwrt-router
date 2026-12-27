@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { errorInfo, type Tone } from './securityLogic.ts';
 import { Badge, Notice } from '../config/configUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 export { Badge, Notice, Skeleton, Spinner } from '../config/configUi';
 
@@ -34,7 +35,7 @@ export function ToneBadge({ tone, children }: { tone: Tone | string; children: R
 export function Fact({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div className="sec-fact">
-      <span className="sec-fact__name">{name}</span>
+      <span className="sec-fact__name"><TermLabel text={name} /></span>
       <span className="sec-fact__value">{children}</span>
     </div>
   );
@@ -43,7 +44,7 @@ export function Fact({ name, children }: { name: string; children: React.ReactNo
 export function SectionBox({ title, children, hint }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="cfg-section">
-      <div className="cfg-section__title">{title}</div>
+      <div className="cfg-section__title"><TermLabel text={title} /></div>
       {hint && <div className="cfg-hint">{hint}</div>}
       {children}
     </section>

@@ -19,6 +19,7 @@ import { formatBitRate, formatBytes, valueOrDash } from '../utils/format';
 import { vlanColor } from '../utils/vlanColor';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 import { routerTrafficRows, uplinkTrafficRows, type RouterTraffic, type UplinkTraffic } from '../enterprise/traffic/trafficTopology';
+import { Term, TermLabel } from '../glossary/Glossary';
 
 type SelectedEntity =
   | { type: 'gateway'; data: Gateway }
@@ -119,7 +120,7 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
 
       {data.wanTraffic && (data.wanTraffic.downstream_bps != null || data.wanTraffic.upstream_bps != null) && (
         <div className="detail-section">
-          <div className="detail-section__heading">WAN Aktivität</div>
+          <div className="detail-section__heading"><TermLabel text="WAN Aktivität" /></div>
           <WanTrafficBars
             down={data.wanTraffic.downstream_bps ?? 0}
             up={data.wanTraffic.upstream_bps ?? 0}
@@ -129,7 +130,7 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
 
       {hasCpuHistory && (
         <div className="detail-section">
-          <div className="detail-section__heading">CPU Verlauf (1h)</div>
+          <div className="detail-section__heading"><TermLabel text="CPU Verlauf (1h)" /></div>
           <SpeedChart
             history={cpuHistory}
             width={310}
@@ -147,7 +148,7 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
 
       {(data.ssids ?? []).length > 0 && (
         <div className="detail-section">
-          <div className="detail-section__heading">WLAN-Netze</div>
+          <div className="detail-section__heading"><TermLabel text="WLAN-Netze" /></div>
           <SsidList ssids={data.ssids!} />
         </div>
       )}
@@ -156,21 +157,21 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
 
       {(data.portStats ?? []).length > 0 && (
         <div className="detail-section">
-          <div className="detail-section__heading">Ports</div>
+          <div className="detail-section__heading"><TermLabel text="Ports" /></div>
           <PortList ports={data.portStats!} accessPoints={accessPoints ?? []} />
         </div>
       )}
 
       {(data.vlans ?? []).length > 0 && (
         <div className="detail-section">
-          <div className="detail-section__heading">VLANs</div>
+          <div className="detail-section__heading"><TermLabel text="VLANs" /></div>
           <VlanList vlans={data.vlans!} />
         </div>
       )}
 
       {(data.ddnsServices ?? []).length > 0 && (
         <div className="detail-section">
-          <div className="detail-section__heading">DuckDNS / DDNS</div>
+          <div className="detail-section__heading"><TermLabel text="DuckDNS / DDNS" /></div>
           {(data.ddnsServices ?? []).map(svc => (
             <DdnsRow key={svc.section} svc={svc} />
           ))}
@@ -299,11 +300,11 @@ function APDetail({ data, clients, actions }: { data: AccessPoint; clients: Clie
         {data.firmwareVersion && <Row label="Firmware" value={data.firmwareVersion} />}
       </div>
       <div className="detail-section">
-        <div className="detail-section__heading">Uplink</div>
+        <div className="detail-section__heading"><TermLabel text="Uplink" /></div>
         <Row label="Typ"     value={uplinkTypeLabel(data.uplinkType)} />
         {isWirelessUplink && (
           <>
-            <Row label="Signal"  value={<><SignalBar dbm={data.backhaulSignal} /> {data.backhaulSignal} dBm</>} />
+            <Row label="Signal"  value={<><SignalBar dbm={data.backhaulSignal} /> {data.backhaulSignal} <Term id="dbm">dBm</Term></>} />
             <Row label="Qualität" value={q} />
           </>
         )}
@@ -322,7 +323,7 @@ function APDetail({ data, clients, actions }: { data: AccessPoint; clients: Clie
       <TrafficSection traffic={data.traffic} uplink={data.uplinkTraffic} portStats={data.portStats} />
       {(data.ssids ?? []).length > 0 && (
         <div className="detail-section">
-          <div className="detail-section__heading">WLAN-Netze</div>
+          <div className="detail-section__heading"><TermLabel text="WLAN-Netze" /></div>
           <SsidList ssids={data.ssids!} />
         </div>
       )}
@@ -336,7 +337,7 @@ function APDetail({ data, clients, actions }: { data: AccessPoint; clients: Clie
 
       {(data.cpuHistoryBackend?.length ?? 0) >= 2 && (
         <div className="detail-section">
-          <div className="detail-section__heading">CPU Verlauf (1h)</div>
+          <div className="detail-section__heading"><TermLabel text="CPU Verlauf (1h)" /></div>
           <SpeedChart
             history={data.cpuHistoryBackend!}
             width={290}
@@ -386,7 +387,7 @@ function LldpSection({ lldp }: { lldp: LldpUplink }) {
     <div className="detail-section">
       <div className="detail-section__heading">
         Router-Uplink
-        <span className="lldp-badge" style={{ marginLeft: 6 }}>LLDP</span>
+        <span className="lldp-badge" style={{ marginLeft: 6 }}><Term id="lldp">LLDP</Term></span>
       </div>
       {lldp.neighborName && <Row label="Nachbar" value={lldp.neighborName} />}
       {lldp.managementIp && (
@@ -526,8 +527,8 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
       </div>
       {isWireless && (
         <div className="detail-section">
-          <div className="detail-section__heading">Signal</div>
-          <Row label="Signal"   value={<><SignalBar dbm={data.signal} /> {data.signal} dBm</>} />
+          <div className="detail-section__heading"><TermLabel text="Signal" /></div>
+          <Row label="Signal"   value={<><SignalBar dbm={data.signal} /> {data.signal} <Term id="dbm">dBm</Term></>} />
           <Row label="Qualität" value={q} />
         </div>
       )}
@@ -566,7 +567,7 @@ function MiniBar({ label, pct, color, value }: {
 }) {
   return (
     <div className="mini-bar">
-      <span className="mini-bar__label">{label}</span>
+      <span className="mini-bar__label"><TermLabel text={label} /></span>
       <div className="mini-bar__track">
         <div className="mini-bar__fill" style={{ width: `${Math.min(100, pct)}%`, background: color }} />
       </div>
@@ -866,7 +867,7 @@ function PortDeviceRow({ device: d, actions }: { device: PortDevice; actions?: D
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="detail-row">
-      <span>{label}</span>
+      <span><TermLabel text={label} /></span>
       <span>{valueOrDash(value)}</span>
     </div>
   );

@@ -12,6 +12,7 @@ import React from 'react';
 import { errorInfo, type Chip } from './diagnosticsLogic.ts';
 import type { Tone } from './diagnosticsTypes';
 import { Badge } from '../config/configUi';
+import { TermLabel } from '../../glossary/Glossary';
 
 export { Badge, Notice, Skeleton, Spinner } from '../config/configUi';
 export { useAction, useResource } from '../security/securityUi';
@@ -43,7 +44,7 @@ export function Unknown({ text = 'unbekannt' }: { text?: string }) {
 export function Fact({ name, children }: { name: string; children: React.ReactNode }) {
   return (
     <div className="dg-fact">
-      <span className="dg-fact__name">{name}</span>
+      <span className="dg-fact__name"><TermLabel text={name} /></span>
       <span className="dg-fact__value">{children}</span>
     </div>
   );
@@ -52,7 +53,7 @@ export function Fact({ name, children }: { name: string; children: React.ReactNo
 export function SectionBox({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="cfg-section">
-      <div className="cfg-section__title">{title}</div>
+      <div className="cfg-section__title"><TermLabel text={title} /></div>
       {hint && <div className="cfg-hint">{hint}</div>}
       {children}
     </section>

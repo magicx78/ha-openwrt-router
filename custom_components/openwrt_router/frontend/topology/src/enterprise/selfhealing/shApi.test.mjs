@@ -217,7 +217,9 @@ test('P3-9: the shared modules the tab imports name no writing method and no net
   }
   const shared = [...seen].filter(f => !f.startsWith(here)).map(f => f.slice(join(here, '../..').length + 1)).sort();
   // pinned: if the tab starts to import another module, it has to be looked at (and added here)
-  assert.deepEqual(shared, ['enterprise/registry.ts', 'enterprise/wifi/wifiLogic.ts', 'utils/format.ts']);
+  assert.deepEqual(shared, [
+    'enterprise/registry.ts', 'enterprise/wifi/wifiLogic.ts', 'glossary/Glossary.tsx', 'glossary/terms.ts', 'utils/format.ts',
+  ]);
   for (const rel of shared) {
     const text = code(readFileSync(join(here, '../..', rel), 'utf8'));
     assert.doesNotMatch(text, /\b(POST|PUT|DELETE|PATCH)\b/, rel);
