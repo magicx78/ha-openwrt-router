@@ -28,7 +28,13 @@ from test_client_engine import M1, M2, disk  # noqa: F401 - fixture
 from test_tm_clients_v1510 import TMC1, clients_world, step
 from tm_index_kit import KEY, RID, SECRETS, T0, iface, poll_data, world
 
-from custom_components.openwrt_router import net_engine, tm_export, tm_state, tm_views
+from custom_components.openwrt_router import (
+    net_engine,
+    tm_export,
+    tm_sources,
+    tm_state,
+    tm_views,
+)
 from custom_components.openwrt_router.const import OPTION_TIME_MACHINE_ENABLED
 from custom_components.openwrt_router.core_masking import pseudonymise_identifier
 from custom_components.openwrt_router.tm_engine import async_forget_client
@@ -338,7 +344,10 @@ async def test_export_is_audited_nameless_and_for_admins_only(disks, disk) -> No
 
 
 async def test_export_limit_pages_with_the_cursor(disks) -> None:
-    with world(disks) as w, patch.object(tm_export, "EXPORT_MAX_MARKS", 1000):
+    # About paging, not about time: a busy CI machine that stalls longer than
+    # the 2 s budget of a source must not turn the page into "timeout".
+    budget = patch.dict(tm_sources.async_read_source.__kwdefaults__, budget=60.0)
+    with world(disks) as w, budget, patch.object(tm_export, "EXPORT_MAX_MARKS", 1000):
         w.entries[0].options[OPTION_TIME_MACHINE_ENABLED] = True
         engine = await w.start()
         total = 2700
