@@ -14,6 +14,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
+| Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
 ## Regeln
@@ -36,4 +37,4 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 ## Entwicklung
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
-`mockData.ts`.
+`mockData.ts`, für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`.

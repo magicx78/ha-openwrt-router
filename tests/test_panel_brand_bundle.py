@@ -109,6 +109,10 @@ BUNDLE_VERSIONS = {
     "91d48143c5f3f3a7105c5363cc6bc010b3edc6d5b946f3f603a13a25c33a2d9c": "20261227-usage-1",
     # display fixes of the 1.61.0 browser test and internet usage together
     "a91ae54bb073587b4aead361034fb44e2bb3f7e09713c9a3451d8a4eb0ecbe29": "20261227-usage-2",
+    # self-healing: one choice, dry run of the automatic (docs/self-healing.md section 19)
+    "3b84cf1b663c67690b17974043ab255fee91ef13a1adc261282205e7439befe8": "20261227-heal19-1",
+    # display fixes, internet usage and self-healing together
+    "f3a6e272a6f0b5828d39719fcc74347596f90be442f79647ff7f4a0e8c1619a2": "20261227-heal19-2",
 }
 
 CDN_HOSTS = (

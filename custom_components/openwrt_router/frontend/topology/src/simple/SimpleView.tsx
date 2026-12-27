@@ -26,6 +26,8 @@ import { WeeklyCard } from '../weekly/WeeklyCard';
 import type { WeeklyApi } from '../weekly/weeklyApi';
 import { UsageCard } from '../usage/UsageCard';
 import type { UsageApi } from '../usage/usageApi';
+import { HealCard } from '../healing/HealCard';
+import type { HealApi } from '../healing/healApi';
 
 interface Props {
   data: TopologyData;
@@ -35,6 +37,7 @@ interface Props {
   weekly?: WeeklyApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
+  heal?: HealApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -123,7 +126,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, usage, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, usage, heal, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -236,6 +239,8 @@ export function SimpleView({ data, guest, internetLog, weekly, usage, onViewChan
         )}
 
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
+
+        {heal && !data.noRouters && <HealCard api={heal} />}
 
         {weekly && <WeeklyCard api={weekly} />}
 

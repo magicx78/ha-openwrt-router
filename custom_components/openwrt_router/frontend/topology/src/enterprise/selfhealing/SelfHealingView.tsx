@@ -1506,6 +1506,8 @@ export interface ScreenProps {
   onRefresh: () => void;
   onFilters: (f: ListFilters) => void;
   onSelect: (id: string | null) => void;
+  /** The choice of docs section 19 with its dry run (healing/HealExpert); administrators only. */
+  automation?: React.ReactNode;
 }
 
 /** True when the tab must show "off": the route is missing or not running, or the module is off. */
@@ -1514,7 +1516,7 @@ export function isOff(state: ShState): boolean {
   return state.overview === null && state.overviewError !== null && errorInfo(state.overviewError).kind === 'off';
 }
 
-export function SelfHealingScreen({ state, isAdmin, controls = null, filters, selected, onRefresh, onFilters, onSelect }: ScreenProps) {
+export function SelfHealingScreen({ state, isAdmin, controls = null, filters, selected, onRefresh, onFilters, onSelect, automation = null }: ScreenProps) {
   const ov = state.overview;
   const released = isReleased(ov);
   // the one place that decides: no control unless the latch is open and an admin with a session reads
@@ -1561,6 +1563,7 @@ export function SelfHealingScreen({ state, isAdmin, controls = null, filters, se
         {noSession && <div className="cfg-notice cfg-notice--info sh-observe" role="note" data-note="no-session">{NO_SESSION_TEXT}</div>}
         <Stale error={state.overviewError} ts={ov.generatedAt} onRetry={onRefresh}>
           <OverviewSection ov={ov} masked={false} />
+          {automation}
           <RoutersSection ov={ov} settings={state.settings} />
           {ov.escalation && <EscalationSection esc={ov.escalation} />}
         </Stale>
@@ -1623,7 +1626,7 @@ export function applyLoad(prev: ShState, r: LoadResult): ShState {
   return next;
 }
 
-export function SelfHealingView({ api, writeApi = null, isAdmin = false, lang = 'de' }: { api: ShApi; writeApi?: ShWriteApi | null; isAdmin?: boolean; lang?: ShLang }) {
+export function SelfHealingView({ api, writeApi = null, isAdmin = false, lang = 'de', automation = null }: { api: ShApi; writeApi?: ShWriteApi | null; isAdmin?: boolean; lang?: ShLang; automation?: React.ReactNode }) {
   const [state, setState] = useState<ShState>(SH_INIT);
   const [flowState, setFlowState] = useState<FlowState>(FLOW_INIT);
   const [filters, setFilters] = useState<ListFilters>(DEFAULT_LIST_FILTERS);
@@ -1729,6 +1732,6 @@ export function SelfHealingView({ api, writeApi = null, isAdmin = false, lang = 
   const onSelect = useCallback((id: string | null) => setSelected(id), []);
   return (
     <SelfHealingScreen state={state} isAdmin={isAdmin} controls={controls} filters={filters} selected={selected}
-      onRefresh={refresh} onFilters={setFilters} onSelect={onSelect} />
+      onRefresh={refresh} onFilters={setFilters} onSelect={onSelect} automation={automation} />
   );
 }

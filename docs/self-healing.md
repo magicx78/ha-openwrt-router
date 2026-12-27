@@ -15,6 +15,9 @@
 > Engine-Einstieg, das Gatter vor dem Router-Aufruf und den Executor selbst. Self-Healing ändert
 > in diesem Stand nichts an einem Router.
 >
+> Die Automatik für sichere Reparaturen ist gebaut und mit einem zweiten Riegel gesperrt:
+> **Abschnitt 19**.
+>
 > Den Gesamtüberblick über den Schreibweg gibt **Abschnitt 18**: Ablauf, Zustände, Routen,
 > Rechte, Riegel, Hardware-Abnahme und Grenzen. Die Abschnitte 1–17 beschreiben die Bausteine
 > der Pakete B bis L2. Wo sie noch „Plan (C2)“ sagen, gilt Abschnitt 18.
@@ -91,6 +94,7 @@
 16. [Entscheidungen des Eigentümers und offene Fragen](#16-entscheidungen-des-eigentümers-und-offene-fragen)
 17. [Tests und was nicht geprüft ist](#17-tests-und-was-nicht-geprüft-ist)
 18. [Der Schreibweg C2 im Überblick](#18-der-schreibweg-c2-im-überblick)
+19. [Eine Wahl für alle und die Automatik](#19-eine-wahl-für-alle-und-die-automatik)
 
 ---
 
@@ -3335,7 +3339,7 @@ Hold.
 | Q4 | vorhandene Knöpfe und Schalter | **entschieden (b), gebaut mit K2:** „Sperre und Audit“ (Abschnitt 10.3); ob sie nur für Administratoren werden (c), ist offen |
 | Q5 | Funk-Neustart | **offen, vorläufig streng** (Voreinstellung aus dem Auftrag zu Paket D, der Eigentümer hat noch nicht geantwortet): modelliert und gesperrt; nur `service.restart` (dnsmasq, odhcpd, Risiko 2, nur mit Freigabe) ist für das erste Schreib-Release vorgesehen |
 | Q6 | Router-Neustart als Aktion | **offen, vorläufig streng** (Voreinstellung aus dem Auftrag zu Paket D, der Eigentümer hat noch nicht geantwortet): modelliert und gesperrt, ebenso Wiederherstellen und Schnittstelle ab/an; der vorhandene Knopf bleibt |
-| Q7 | Was Auto-Heal enthalten darf | **offen, vorläufig streng** (Voreinstellung aus dem Auftrag zu Paket D, der Eigentümer hat noch nicht geantwortet): nur Risiko ≤ 1; Risiko 3 erlaubt kein allgemeiner Schalter; unbewertetes Risiko zählt als HOCH |
+| Q7 | Was Auto-Heal enthalten darf | **offen, vorläufig streng** (Voreinstellung aus dem Auftrag zu Paket D, der Eigentümer hat noch nicht geantwortet): nur Risiko ≤ 1; Risiko 3 erlaubt kein allgemeiner Schalter; unbewertetes Risiko zählt als HOCH. Abschnitt 19 ändert diese Regel nicht: Dort ersetzt die Dauerfreigabe eines Administrators die Einzelfreigabe, nur für einen Fall |
 | Q8 | Watchdog auf dem Router | offen (Entwurf: keiner) |
 | Q9 | Schritt `secured_restore` von Playbook F nennt `deferred_to` „G“, Paket G bringt aber keinen Ausführer | offen (Empfehlung: in einem späteren Paket mit neuer Playbook-Version umbenennen, etwa auf das Paket eines Wiederherstellungs-Ausführers; bis dahin unverändert, der Plan führt ohnehin nie aus) |
 | K1-1 | Eigene Time-Machine-Quelle bzw. Art `remediation_event` | offen (Empfehlung: mit Paket J, weil Frontend-Texte und -Tabellen nötig sind; bis dahin über `core_audit`) |
@@ -4709,3 +4713,90 @@ der Route), `tests/test_sh_panel_fixture_released_c2g.py`
 `shReleased.test.mjs` (Hinweis deutsch und englisch, Ort, Schaltfläche danach bedienbar).
 Dev-Mock `?selfhealingmock=released-preflight` (mit `&shlang=en` englisch): Der erste Klick
 wird abgelehnt, der zweite startet.
+
+## 19. Eine Wahl für alle und die Automatik
+
+Ziel: Laien und Administratoren bedienen dieselbe Funktion. Was sicher ist, soll von selbst
+laufen, bei allem anderen wird gefragt. **Ausgeliefert ist das gesperrt:** Zu sehen sind die Wahl
+und ein Probelauf, repariert wird nichts.
+
+### 19.1 Die drei Stufen
+
+| Wahl im Panel | Modus je Router | Was passiert |
+|---|---|---|
+| Nur zuschauen (Vorgabe) | `observe` | Störungen werden angezeigt |
+| Vorher fragen | `approval` | Knopf „Prüfen und reparieren“, dann eine Frage mit Ja oder Nein |
+| Sicheres automatisch reparieren | `auto_heal` | Der eine Fall aus 19.3 läuft ohne Rückfrage, alles andere wie „Vorher fragen“ |
+
+„Einfach“ zeigt eine Wahl für alle geladenen Router. „Experte“ zeigt im Tab „Self-Healing“ dieselbe
+Wahl, dazu die Stufe je Router, die Grenzen und den Probelauf mit Gründen. Sind Router verschieden
+eingestellt, steht dort „Je Router verschieden“.
+
+### 19.2 Zwei Riegel
+
+- `heal_engine.WRITE_PATH_RELEASED = False` sperrt jeden Schreibweg (18.4).
+- `heal_engine.AUTO_HEAL_RELEASED = False` sperrt zusätzlich die Automatik. Beides sind
+  Code-Konstanten ohne Option; ein AST-Test hält den zweiten Riegel fest.
+
+„Vorher fragen“ braucht den ersten Riegel, die Automatik beide. Außerdem braucht sie einen
+Administrator mit normaler Anmeldung (kein Long-Lived-Token), der im Panel ausdrücklich zustimmt
+(`standing_consent`). **Der Code schaltet die Automatik nie selbst ein.**
+
+### 19.3 Was von selbst laufen darf
+
+Genau eine Reparatur: der Neustart eines stehen gebliebenen dnsmasq (`heal_auto.AUTO_REPAIRS`).
+Alle Bedingungen müssen belegt sein. **Ist eine unbekannt, wird gefragt, nie „trotzdem versucht“.**
+
+- Kein aktiver DHCP-Bereich auf dem Router. Ein Gateway mit DHCP ist damit ausgeschlossen.
+- Kein anderer Router und kein Gerät braucht ihn, und die Lage der Nachbarn ist lesbar.
+- Die Störung besteht seit mindestens 10 Minuten und trifft nur diesen Router.
+- Keine Wartung, keine Handbedienung in den letzten 30 Minuten vor der Störung oder danach.
+- Keine geänderte, noch nicht aktive Konfiguration; keine offene Warnung im Security Center.
+- Ein Versuch je Störung, höchstens 1 je Router und 2 für alle Router in 24 Stunden.
+- Keine laufende Reparatur, keine Sperre am Router, keine Pause der Flotte, kein ausgelöster
+  Schleifenschutz.
+- Alle Vorabprüfungen aus 18.5 sind grün.
+
+Danach läuft derselbe Weg wie nach einer Freigabe (18.2): Sicherung, Prüfung, ein Aufruf,
+Nachprüfung. Unmittelbar vor dem Aufruf werden die Bedingungen noch einmal geprüft; Zurückstellen
+auf „Nur zuschauen“ hält auch dann noch an. Bleibt die Wirkung unbelegt, wird der Router gesperrt und
+die Automatik fasst ihn nicht mehr an.
+
+Das Richtlinien-Gatter und seine Risikoklassen (Abschnitt 9, Q7) sind unverändert. Die Dauerfreigabe
+ersetzt nur die Einzelfreigabe.
+
+### 19.4 Probelauf
+
+Auch bei geschlossenen Riegeln entscheidet die Automatik bei jeder passenden Störung und schreibt das
+Ergebnis auf: „hätte repariert“, „hätte gefragt“ (mit Gründen), „wartet noch“ oder „von selbst
+verschwunden“. Dafür wird kein Router angesprochen. Gespeichert werden die letzten 50 Einträge ohne
+Namen und Adressen. So lässt sich vor einer Freigabe sehen, was die Automatik getan hätte.
+
+### 19.5 Route
+
+`GET /api/openwrt_router/enterprise/selfhealing/v1/automation`: Wahl und Anzahlen für alle, die das
+Panel lesen dürfen; Router, Störungen, Reparaturen und Probelauf nur für Administratoren.
+
+`POST` mit `choice` (`watch`, `ask`, `auto`), wahlweise `router_id`, und bei `auto` mit
+`standing_consent: true`: nur Administratoren mit normaler Anmeldung. Bei geschlossenem Riegel
+antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
+
+### 19.6 Was vor einer Freigabe fehlt
+
+1. **Entscheidung des Nutzers** über den ersten Riegel (B3.4 in der TODO).
+2. **Drei Gegenproben an der echten Anlage:** Long-Lived-Token, Nicht-Administrator und
+   Wartungssperre im Modus „Freigabe“ (B1.11). Bisher nur simuliert geprüft.
+3. **Probelauf an der echten Anlage** über einige Wochen und Durchsicht der Einträge.
+4. **Eigene beaufsichtigte Abnahme der Automatik** an einem Access Point.
+5. Dann beide Riegel in einem eigenen Pull-Request. Vor der ersten automatischen Änderung wird der
+   Nutzer noch einmal gefragt.
+
+### 19.7 Grenzen
+
+- Nur dieser eine Fall. Ein Neustart von WLAN, Netz oder ganzem Router ist nicht dabei.
+- Kein Rückweg: Ein Neustart lässt sich nicht zurücknehmen.
+- Ein Neustart am Gateway ist nicht an echter Hardware geprüft und bleibt gesperrt.
+- **Geprüft ist nur mit simulierten Routern:** der Probelauf mit den Fakten des Betriebs und der
+  Schreibweg mit vorgegebenen Fakten, in zwei getrennten Aufbauten (`tests/test_heal_auto.py`).
+
+**Dev-Mock:** `?healmock=locked|ask|open|auto|manual|off`, mit `&nonadmin` als normaler Benutzer.

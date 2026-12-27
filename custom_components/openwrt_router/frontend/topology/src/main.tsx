@@ -15,6 +15,7 @@ import glossaryCSS from './glossary/glossary.css?inline';
 import internetLogCSS from './internetlog/internetlog.css?inline';
 import weeklyCSS from './weekly/weekly.css?inline';
 import usageCSS from './usage/usage.css?inline';
+import healingCSS from './healing/healing.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
 import { createGuestApi, type GuestApi } from './simple/guestApi';
@@ -28,17 +29,18 @@ import { bindDiagnosticsHass } from './enterprise/diagnostics/register';
 import { bindWifiHass } from './enterprise/wifi/register';
 import { bindTrafficHass, installUsage } from './enterprise/traffic/register';
 import { bindTimeMachineHass } from './enterprise/timemachine/register';
-import { bindSelfHealingHass, installSelfHealingMock } from './enterprise/selfhealing/register';
+import { bindSelfHealingHass, installHealApi, installSelfHealingMock } from './enterprise/selfhealing/register';
 import { installWeekly } from './weekly/register';
 import { createWeeklyApi, type WeeklyApi } from './weekly/weeklyApi';
 import { createUsageApi, type UsageApi } from './usage/usageApi';
+import { createHealApi, type HealApi } from './healing/healApi';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -65,6 +67,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _weekly = createWeeklyApi(() => this._hass);
   // Internet usage: card in "Einfach", top of Traffic Analytics in "Experte".
   private readonly _usage = createUsageApi(() => this._hass);
+  // The one Self-Healing choice: card in "Einfach", section of the tab in "Experte".
+  private readonly _heal = createHealApi(() => this._hass);
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
   private _retryTimer: ReturnType<typeof setTimeout> | null = null;
   private _fetching = false;
@@ -97,6 +101,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     bindTimeMachineHass(() => this._hass);
     // Self-Healing Center tab (Enterprise): same hass; reads only (observe only in 1.53.0).
     bindSelfHealingHass(() => this._hass);
+    installHealApi(this._heal);
     installWeekly(this._weekly);
     installUsage(this._usage);
   }
@@ -250,7 +255,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} usage={this._usage} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} usage={this._usage} heal={this._heal} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -356,9 +361,10 @@ if (rootEl) {
   let devGuest: GuestApi | undefined;
   let devWeekly: WeeklyApi | undefined;
   let devUsage: UsageApi | undefined;
+  let devHeal: HealApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} usage={devUsage} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} usage={devUsage} heal={devHeal} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -387,6 +393,15 @@ if (rootEl) {
         user: { is_admin: !devParams.has('nonadmin') },
         callApi: () => Promise.reject({ status_code: 503 }),
       }));
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?healmock[=scenario] shows the Self-Healing choice with invented
+  // answers (locked, ask, open, auto, manual; healing/healMock.ts).
+  if (import.meta.env.DEV && devParams.has('healmock')) {
+    void import('./healing/healMock').then(m => {
+      devHeal = m.createMockHealApi(devParams.get('healmock') || 'locked', !devParams.has('nonadmin'));
+      installHealApi(devHeal);
       renderDev(MOCK_DATA);
     });
   }

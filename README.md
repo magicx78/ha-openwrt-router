@@ -43,7 +43,7 @@
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
-| 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). |
+| 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router, Reparieren noch gesperrt. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
 | 👑 **Master-Router** | Optional schalten gewählte Router ein WLAN-Netz (etwa das Gast-WLAN) mit, wenn du es am Master schaltest (ab 1.55.0). |
 | 🔍 **Automatische Erkennung** | Neue OpenWrt-Geräte im LAN erscheinen unter „Entdeckt“; du gibst nur noch die Zugangsdaten ein (ab 1.56.0). |
@@ -164,7 +164,8 @@ Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Repara
 Ein Weg für einen vom Administrator freigegebenen Neustart des DNS-Dienstes (dnsmasq) ist seit 1.59.3 fertig gebaut, im Release aber gesperrt (`WRITE_PATH_RELEASED = False`): Die schreibenden Routen lehnen jeden Aufruf ab, und kein Router lässt sich auf „Freigabe“ stellen. Ein Testlauf mit einem eigenen Test-Build hat am 2026-12-22 an einem Access Point geklappt. Ob der Weg in einem Release geöffnet wird, ist noch nicht entschieden.
 
 - **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Self-Healing für alle Router“, `self_healing_enabled`, standardmäßig an); jeder Router steht im Modus „Beobachten“.
-- **Panel-Tab „Self-Healing“** unter Enterprise, nur lesend: Übersicht, Router und Modus (mit Sperren), Datensätze mit Verlauf, Erklärung und „Was würde blockieren“, Einstellungen zur Anzeige. Kein Knopf, der etwas ändert; fehlt ein Wert, steht „unbekannt“.
+- **Panel-Tab „Self-Healing“** unter Enterprise, nur lesend: Übersicht, Router und Modus (mit Sperren), Datensätze mit Verlauf, Erklärung und „Was würde blockieren“, Einstellungen zur Anzeige. Kein Knopf, der an einem Router etwas ändert; fehlt ein Wert, steht „unbekannt“.
+- **Eine Wahl für alle Router:** „Nur zuschauen“, „Vorher fragen“ oder „Sicheres automatisch reparieren“, als Karte in „Einfach“ und mit Einstellung je Router in „Experte“. Die beiden letzten Stufen sind noch gesperrt. Ein Probelauf zeigt schon, was die Automatik getan hätte, ohne einen Router anzusprechen.
 - **Entitäten, nur lesend**: sieben für die ganze Flotte (Modus, aktive, wartende, erfolgreiche und fehlgeschlagene Reparaturen, letztes Ergebnis, „Auto-Heal aktiv“) und je Router ein Diagnose-Sensor „Self-Healing-Modus“. Ausschalten entfernt sie.
 - **Ereignis** `openwrt_router_remediation_event` für jeden neuen Vorschlag, dazu Einträge im Audit-Log.
 - **Vorhandene Knöpfe und Schalter** (Neustart, Dienste, WLAN) arbeiten wie bisher; jeder Druck wird im Audit-Log festgehalten, auch mit ausgeschaltetem Self-Healing.

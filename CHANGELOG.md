@@ -6,6 +6,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Selbstheilung: eine Wahl für alle, in „Einfach“ und „Experte“.** „Nur zuschauen“, „Vorher fragen“
+  oder „Sicheres automatisch reparieren“. „Einfach“ zeigt Störungen in Alltagssprache, „Experte“
+  dazu die Stufe je Router, die Grenzen und die Gründe. **Reparieren ist weiter gesperrt:** Beide
+  neuen Stufen lassen sich noch nicht wählen, an den Routern ändert sich nichts.
+- **Selbstheilung: Probelauf der Automatik.** Bei passenden Störungen hält die Integration fest, ob
+  die Automatik repariert oder gefragt hätte und warum, ohne einen Router anzusprechen. Regeln und
+  was vor einer Freigabe fehlt: `docs/self-healing.md`, Abschnitt 19.
 - **Internet-Nutzung verständlich** ([docs/internet-usage.md](docs/internet-usage.md)): In „Einfach“ sagt
   eine Karte, ob heute mehr als sonst geladen oder gesendet wurde, wer das wahrscheinlich ist und ob
   etwas zu tun ist. In „Experte“ steht dieselbe Einschätzung oben in „Traffic Analytics“, mit
@@ -13,7 +20,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Traffic Analytics. Keine zusätzliche Router-Abfrage.
 - **„Verbrauch je Gerät messen“:** Administratoren schalten Traffic Analytics im Panel an allen Routern
   auf einmal ein. An den Routern wird nichts geändert.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-usage-2`, `_CARDS_VERSION` `20261227-cards3`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-heal19-2`, `_CARDS_VERSION` `20261227-cards3`.
 
 ### Changed
 
