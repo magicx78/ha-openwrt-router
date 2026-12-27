@@ -48,6 +48,7 @@ from .api import (
 )
 from .const import (
     ABORT_DISCOVERY_ADDRESS,
+    ABORT_DISCOVERY_OFF,
     ABORT_NOT_OPENWRT,
     ABORT_SWITCH_ALREADY_CONFIGURED,
     ABORT_SWITCH_PORTS_UNKNOWN,
@@ -66,7 +67,6 @@ from .const import (
     DEFAULT_CONFIG_BACKUP_SCHEDULE,
     DEFAULT_CONFIG_BACKUP_TIME,
     DEFAULT_CONFIG_DRIFT_CHECK,
-    DEFAULT_DISCOVERY_SUGGEST,
     DEFAULT_EXTENDED_WIFI_SENSORS,
     DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
@@ -98,7 +98,8 @@ from .const import (
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
-    OPTION_DISCOVERY_SUGGEST,
+    OPTION_DISCOVERY_AUTO,
+    OPTION_DISCOVERY_SUGGEST_OLD,
     OPTION_FOLLOW_ALIGN_NOW,
     OPTION_FOLLOW_CATCH_UP,
     OPTION_FOLLOW_FOLLOWERS,
@@ -129,6 +130,7 @@ from .core_models import DEFAULT_CONFIG_BACKUP_ENABLED, OPTION_CONFIG_BACKUP_ENA
 from .discovery_model import (
     DISCOVERED_IP_PREFIX,
     discoverable_ipv4,
+    discovery_enabled,
     known_fleet,
     normalize_mac,
 )
@@ -226,6 +228,7 @@ class OpenWrtOptionsFlow(OptionsFlow):
         if user_input is not None:
             # Merge: async_create_entry replaces all options, internal keys too.
             new_opts = {**opts, **user_input}
+            new_opts.pop(OPTION_DISCOVERY_SUGGEST_OLD, None)
             was_on = opts.get(CONF_EXTENDED_WIFI_SENSORS, DEFAULT_EXTENDED_WIFI_SENSORS)
             is_on = new_opts.get(
                 CONF_EXTENDED_WIFI_SENSORS, DEFAULT_EXTENDED_WIFI_SENSORS
@@ -276,6 +279,12 @@ class OpenWrtOptionsFlow(OptionsFlow):
                     self.hass, self.config_entry.entry_id, new_opts
                 )
             # --- end Traffic Analytics
+            # --- Discovery of new routers: ONE switch for the fleet.
+            if OPTION_DISCOVERY_AUTO in user_input:
+                on = new_opts.get(OPTION_DISCOVERY_AUTO) is not False
+                new_opts[OPTION_DISCOVERY_AUTO] = on
+                _write_discovery_through(self.hass, self.config_entry, on)
+            # --- end discovery
             # --- Network Time Machine (Phase A): ONE switch for the fleet.
             # The value is written through to every other router entry, so
             # all entries agree; no update listener, no reload, never raises.
@@ -377,19 +386,9 @@ class OpenWrtOptionsFlow(OptionsFlow):
         # form shows the fleet state (off while any router has it off).
         schema = schema.extend(_self_healing_option_fields(self.hass, opts))
         # --- end Self-Healing
-        # --- Discovery way 2 (1.56.0, P3): per router, on by default; read
-        # by the discovery scout after every poll, no listener, no reload.
-        schema = schema.extend(
-            {
-                vol.Optional(
-                    OPTION_DISCOVERY_SUGGEST,
-                    default=opts.get(
-                        OPTION_DISCOVERY_SUGGEST, DEFAULT_DISCOVERY_SUGGEST
-                    )
-                    is not False,
-                ): bool
-            }
-        )
+        # --- Discovery of new routers: one switch for all, on by default;
+        # read after every poll and by every discovery flow, no reload.
+        schema = schema.extend(_discovery_option_fields(self.hass))
         # --- end discovery
         # --- Hint on new OpenWrt releases: per router, on by default; read
         # after every poll, no listener, no reload.
@@ -1090,6 +1089,52 @@ class SwitchOptionsFlow(OptionsFlowWithReload):
 # --- end managed SNMP switch
 
 
+# --- Discovery of new routers ---
+def _router_entries(hass: Any) -> list[Any]:
+    """All entries of this integration, or none when they cannot be read."""
+    try:
+        entries = hass.config_entries.async_entries(DOMAIN)
+    except Exception:  # noqa: BLE001 - the form never fails because of it
+        return []
+    return entries if isinstance(entries, list) else []
+
+
+def _discovery_option_fields(hass: Any) -> dict[Any, Any]:
+    """The switch for all routers; its default is the fleet state (on)."""
+    on = discovery_enabled(_router_entries(hass))
+    return {vol.Optional(OPTION_DISCOVERY_AUTO, default=on): bool}
+
+
+def _write_discovery_through(hass: Any, entry: Any, on: bool) -> None:
+    """Give every other router entry the same discovery switch value.
+
+    Only entries whose value differs are updated, with all their other
+    options kept. Errors are logged by type only and never stop the form.
+    """
+    for other in _router_entries(hass):
+        if (
+            other.entry_id == entry.entry_id
+            or getattr(other, "source", None) == "ignore"
+            or is_switch_entry(other)
+        ):
+            continue
+        options = dict(getattr(other, "options", None) or {})
+        # an entry without the option is on (the default)
+        if (options.get(OPTION_DISCOVERY_AUTO) is not False) == on:
+            continue
+        options[OPTION_DISCOVERY_AUTO] = on
+        try:
+            hass.config_entries.async_update_entry(other, options=options)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning(
+                "Discovery switch not written to another router (%s)",
+                type(err).__name__,
+            )
+
+
+# --- end discovery
+
+
 # --- Network Time Machine (Phase A) ---
 def _time_machine_option_fields(hass: Any, opts: Any) -> dict[Any, Any]:
     """The fleet-wide switch; its default is the fleet state."""
@@ -1511,6 +1556,18 @@ def _follow_align_now(hass: Any, entry: Any, options: Any, flow_context: Any) ->
 # --- end master router
 
 
+def _login_schema(username: str) -> vol.Schema:
+    """User name and password for a router whose address is known."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_USERNAME, default=username): str,
+            vol.Required(CONF_PASSWORD): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+    )
+
+
 class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for OpenWrt Router.
 
@@ -1762,14 +1819,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         scheme = "http" if protocol == PROTOCOL_HTTP else "https"
         return self.async_show_form(
             step_id="guide_login",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_USERNAME, default=username): str,
-                    vol.Required(CONF_PASSWORD): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
-                }
-            ),
+            data_schema=_login_schema(username),
             errors=errors,
             description_placeholders={"address": f"{scheme}://{host}"},
         )
@@ -1916,9 +1966,11 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
            switch entry, interface IP or own MAC of a loaded router, switch
            bridge MAC, a stored discovery key) aborts silently; an entry
            waiting in setup retry is reloaded instead.
-        3. The flow runs under the MAC (or ``discovered_<ip>``) as its
+        3. The switch for all routers and a device ignored under any of its
+           MACs end the flow without a probe.
+        4. The flow runs under the MAC (or ``discovered_<ip>``) as its
            unique_id: parallel flows abort, "ignore" sticks per device.
-        4. An anonymous ubus probe (no credentials) decides whether it is
+        5. An anonymous ubus probe (no credentials) decides whether it is
            OpenWrt at all; only then a card appears.
         """
         ip = discoverable_ipv4(ip_raw)
@@ -1933,6 +1985,11 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             if entry is not None and entry.state is ConfigEntryState.SETUP_RETRY:
                 # the device is evidently online again
                 self.hass.config_entries.async_schedule_reload(entry_id)
+            return self.async_abort(reason="already_configured")
+        if not discovery_enabled(self.hass.config_entries.async_entries(DOMAIN)):
+            return self.async_abort(reason=ABORT_DISCOVERY_OFF)
+        if fleet.is_ignored(ip, mac):
+            # ignored before under another of its MACs
             return self.async_abort(reason="already_configured")
 
         await self.async_set_unique_id(mac or f"{DISCOVERED_IP_PREFIX}{ip}")
@@ -1969,24 +2026,31 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_discovery_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Credentials for a discovered router; the address is fixed.
+        """The guide's login step for a discovered router.
 
-        Port and protocol come preset from the probe. The user always types
-        user name and password; discovery never sends or guesses one.
+        Address, port and protocol are the ones the probe found. The user
+        always types user name and password; discovery never sends or
+        guesses one. The rights steps of the setup guide follow.
         """
         host: str = self._discovery[CONF_HOST]
         # The card may be older than an entry the user set up by hand for
         # the same address (maybe with another port): never a second entry.
         if known_fleet(self.hass).entry_for(host, None) is not None:
             return self.async_abort(reason="already_configured")
+        port: int = self._discovery[CONF_PORT]
+        protocol: str = self._discovery[CONF_PROTOCOL]
         errors: dict[str, str] = {}
+        username = DEFAULT_USERNAME
         if user_input is not None:
-            port: int = user_input[CONF_PORT]
-            protocol: str = user_input[CONF_PROTOCOL]
-            username: str = user_input[CONF_USERNAME].strip()
+            username = user_input[CONF_USERNAME].strip()
             password: str = user_input[CONF_PASSWORD]
             board_info, errors = await self._async_try_router(
-                host, port, protocol, username, password
+                host,
+                port,
+                protocol,
+                username,
+                password,
+                response_error=ERROR_ROUTER_SERVICE,
             )
             if board_info is not None:
                 return await self._async_router_accepted(
@@ -1999,18 +2063,14 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                     raise_on_progress=False,
                 )
 
-        defaults = {
-            CONF_PORT: self._discovery[CONF_PORT],
-            CONF_PROTOCOL: self._discovery[CONF_PROTOCOL],
-            **(user_input or {}),
-        }
         return self.async_show_form(
             step_id="discovery_confirm",
-            data_schema=self._build_user_schema(defaults, with_host=False),
+            data_schema=_login_schema(username),
             errors=errors,
             description_placeholders={
                 "host": host,
                 "name": self._discovery["name"],
+                "address": f"http://{host}",
             },
         )
 
@@ -2469,23 +2529,12 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     def _build_user_schema(
         user_input: dict[str, Any] | None,
-        *,
-        with_host: bool = True,
     ) -> vol.Schema:
-        """Build the data entry schema for the user step (includes protocol).
-
-        ``with_host=False`` (discovery confirm): the same fields without the
-        host, which discovery fixed.
-        """
+        """Build the data entry schema for the user step (includes protocol)."""
         defaults = user_input or {}
-        host_field: dict[Any, Any] = (
-            {vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str}
-            if with_host
-            else {}
-        )
         return vol.Schema(
             {
-                **host_field,
+                vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str,
                 vol.Required(
                     CONF_PORT,
                     default=defaults.get(CONF_PORT, DEFAULT_PORT),

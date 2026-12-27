@@ -568,10 +568,16 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 - [x] Weg 1: Manifest-Matcher DHCP/Zeroconf, anonyme ubus-Probe, Bestätigungsschritt.
 - [x] Weg 2: Kandidaten aus Leases und LLDP, Optionsschalter `discovery_suggest`.
+- [x] **Vollautomatisch** (Wunsch des Nutzers, `docs/discovery.md`): ein Schalter für alle Router
+      (`discovery_auto`, an), altes „aus“ zählt nicht mehr, direkt in den Startassistenten, erneute
+      Versuche, ignorierte Geräte bleiben weg. Mit simulierten Routern und OpenWrt 25.12.7 in einer
+      virtuellen Maschine geprüft.
 - [x] **An der echten Instanz geprüft (AK8; Teil A, A18):** fast 24 h nach dem Neustart keine
       Karte für die eigenen Router und den Switch. Am Gateway war `discovery_suggest` dabei aus.
-- [ ] Rest von AK8: Debug-Log `homeassistant.components.dhcp` ansehen; Prüfung mit
-      eingeschaltetem `discovery_suggest` am Gateway.
+- [ ] Rest von AK8: Debug-Log `homeassistant.components.dhcp` ansehen; nach dem
+      Update an der echten Instanz ansehen, dass keine Karte für eigene Router erscheint (am Gateway
+      war die Suche bisher aus).
+- [ ] Positivprobe mit einem echten neuen Router.
 - [ ] DHCP-Browser in HA ansehen (Nutzer): Stehen die Router dort mit Hostname?
 - [ ] Optional später (F2 b/c): IP-Wechsel eines Routers erkennen (MAC in `entry.data`,
       Minor-Migration) – vom Nutzer vorerst abgelehnt.

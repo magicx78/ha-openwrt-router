@@ -47,7 +47,7 @@
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router, Reparieren noch gesperrt. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
 | 👑 **Master-Router** | Optional schalten gewählte Router ein WLAN-Netz (etwa das Gast-WLAN) mit, wenn du es am Master schaltest (ab 1.55.0). |
-| 🔍 **Automatische Erkennung** | Neue OpenWrt-Geräte im LAN erscheinen unter „Entdeckt“; du gibst nur noch die Zugangsdaten ein (ab 1.56.0). |
+| 🔍 **Automatische Erkennung** | Neue OpenWrt-Router im LAN erscheinen von selbst unter „Entdeckt“; du gibst nur noch das Passwort ein ([Einzelheiten](docs/discovery.md)). |
 | 🤖 **LLM-Konnektor** | Optional beantwortet ein Sprachmodell Fragen zum Netzwerk, nur lesend (ab 1.59.6). |
 
 Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigungen und der Einrichtung ab.
@@ -214,18 +214,11 @@ Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Ver
 
 ➡️ [Regeln, Gründe und Grenzen](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/openwrt-release-check.md)
 
-### 🔍 Automatische Erkennung (ab 1.56.0)
+### 🔍 Automatische Erkennung
 
-Taucht im LAN ein OpenWrt-Gerät auf, das noch keinen Eintrag hat, zeigt Home Assistant unter **Einstellungen → Geräte & Dienste** die Karte „Entdeckt: OpenWrt Router“. Ein Klick öffnet einen Schritt mit fester Adresse; Port und Protokoll sind vorausgefüllt, **Benutzer und Passwort gibst du selbst ein**. Danach folgt die Prüfung der Rechte wie im [Startassistenten](docs/setup-guide.md). Bereits eingerichtete Router und der verwaltete Switch erzeugen keine Karte.
+Home Assistant findet neue OpenWrt-Router **von selbst**. Du musst nichts suchen und nichts einschalten: Unter **Einstellungen → Geräte & Dienste** steht dann „Entdeckt: OpenWrt Router“. Ein Klick darauf öffnet den [Startassistenten](docs/setup-guide.md) gleich beim Anmelden, Adresse und Verbindungsart sind schon bekannt. **Das Passwort gibst du selbst ein.** Ohne dich wird kein Router eingerichtet und auf keinem etwas geändert.
 
-- **Wie Geräte gefunden werden:**
-  1. **Home Assistant selbst** (Manifest): ein Hostname, der mit `openwrt` beginnt (DHCP-Paket, ARP plus Rückwärts-DNS, oder ein WLAN-Client unserer Router), oder die Zeroconf-Ankündigung `_ssh._tcp` von dropbear, falls auf dem Gerät `umdns` läuft.
-  2. **Die eigenen Router**: Nach jedem Abruf schaut die Integration in die DHCP-Leases und LLDP-Nachbarn der Router nach Geräten mit Hostname `openwrt…` oder der LLDP-Beschreibung „OpenWrt“. Das findet auch umbenannte, per Kabel angeschlossene Router mit fester IP, sofern auf ihnen `lldpd` läuft. Abschaltbar je Router in den Optionen: „Weitere OpenWrt-Geräte im LAN vorschlagen“ (`discovery_suggest`, standardmäßig an).
-- **Prüfung vor der Karte:** Jeder Kandidat bekommt höchstens einmal pro Home-Assistant-Lauf eine anonyme Anfrage an `/ubus` (zuerst HTTPS/443, dann HTTP/80, 5 s). Sie enthält kein Passwort und legt auf dem Router keine Sitzung an. Nur wenn das Gerät wie OpenWrt antwortet, erscheint die Karte.
-- **Kein Netzwerk-Scan:** kein Ping- oder Port-Sweep, kein eigener mDNS-Dienst. Ein Gerät ohne eines der Signale oben wird nie angefragt.
-- **Ignorieren** auf der Karte gilt dauerhaft für dieses Gerät (MAC).
-- **Damit die Erkennung greift:** Werks-Hostname `OpenWrt` lassen, `lldpd` installieren (empfohlen ohnehin für die Topologie) oder `umdns` installieren.
-- **Grenzen:** Zieht ein eingerichteter Router auf eine neue IP um, erscheint er als neue Karte; der alte Eintrag bleibt und versucht es weiter. Noch nicht mit einem echten, nicht eingerichteten OpenWrt-Gerät geprüft.
+Was gefunden wird, was nicht und wie du es abschaltest: [`docs/discovery.md`](docs/discovery.md).
 
 ### Read-only LLM connector (MCP, English section)
 

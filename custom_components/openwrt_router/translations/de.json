@@ -26,7 +26,7 @@
           "time_machine_clients": "Client-Verläufe in der Time Machine (time_machine_clients)",
           "self_healing_enabled": "Self-Healing für alle Router (self_healing_enabled)",
           "follow_master_enabled": "Master für andere Router: WLAN-Netze folgen diesem Router (follow_master_enabled)",
-          "discovery_suggest": "Weitere OpenWrt-Geräte im LAN vorschlagen (discovery_suggest)",
+          "discovery_auto": "Neue OpenWrt-Router automatisch finden (für alle Router)",
           "release_check_enabled": "Hinweis auf neue OpenWrt-Versionen (release_check_enabled)",
           "llm_connector_enabled": "Nur lesender LLM-Zugang für alle Router (llm_connector_enabled)",
           "acl_auto_deploy": "Rechte-Datei auf dem Router aktuell halten (acl_auto_deploy)"
@@ -54,7 +54,7 @@
           "time_machine_clients": "Eigener Schalter, einer für die ganze Flotte, standardmäßig aus; wirkt nur, solange die Time Machine an ist und Client-Stabilität läuft. Zeichnet 14 Tage lang auf, welcher Client wann mit welchem Router und Band verbunden war, Roaming und Trennungen. Clients werden nur als Pseudonym (tmc_…) gespeichert, nie mit MAC, IP-Adresse, Hostname oder SSID; höchstens 200 Marken je Client und Tag. Nur Administratoren sehen Client-Verläufe; der aktuelle Hostname wird ihnen gezeigt, solange Client-Stabilität den Client noch kennt. Ausschalten löscht alle gespeicherten Client-Verläufe.",
           "self_healing_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Standardmäßig an. Nur beobachten: Zeichnet die Wurzelvorfälle der Netzwerk-Intelligenz auf, analysiert sie und zeigt Empfehlungen. Diese Version ändert nie etwas an einem Router: keine eigene Router-Abfrage, keine Reparatur, nichts geschieht von selbst. Dazu kommen ein nur lesender Tab „Self-Healing“ im Panel (seine Daten auch über die Schnittstelle des Panels lesbar), nur lesende Entitäten (sieben für die ganze Flotte und je Router ein Modus-Sensor) und ein Ereignis für jede neue Empfehlung. Gespeichert werden nur Router-Kennungen, Vorfall-Kennungen und Ursachen-Codes, nie MAC-Adressen, IP-Adressen, Hostnamen oder Client-Namen, in einem eigenen Speicher (höchstens 500 Einträge, 1 MB). Nur Administratoren sehen die Einträge; andere Benutzer sehen nur Zahlen, und nur solange das Panel für alle Benutzer geöffnet ist. Drücke auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN werden im Audit-Log festgehalten, auch mit diesem Schalter aus; während einer Reparatur würden sie abgelehnt, diese Version startet aber keine. Ausschalten beendet das Modul und entfernt seine Entitäten; die gespeicherten Einträge bleiben.",
           "follow_master_enabled": "Standardmäßig aus. An: Nach dem Speichern fragt ein zweiter Schritt, welche Router diesem folgen und welche WLAN-Netze. Wird ein solches Netz hier geschaltet (in Home Assistant oder direkt am Router), schaltet dasselbe Netz auf jedem Folger nacheinander mit. Wieder aus: Nichts folgt mehr; die gewählten Router und Netze bleiben gespeichert. Keine neuen Entitäten.",
-          "discovery_suggest": "Sucht in den DHCP-Leases und LLDP-Nachbarn dieses Routers nach OpenWrt-Geräten ohne Eintrag (Hostname „openwrt…“ oder LLDP-Beschreibung „OpenWrt“) und bietet sie unter „Entdeckt“ an. Jeder Kandidat wird pro Home-Assistant-Lauf einmal ohne Passwort geprüft. Kein Netzwerk-Scan.",
+          "discovery_auto": "Home Assistant sucht selbst nach neuen OpenWrt-Routern und bietet sie unter „Entdeckt“ an, du gibst nur noch das Passwort ein. Gilt für alle Router. Empfehlung: an lassen. Aus wird kein Router mehr angeboten, von Hand hinzufügen geht weiter.",
           "release_check_enabled": "Standardmäßig an. Zeigt, ob es für diesen Router eine neuere OpenWrt-Version gibt; installiert wird nie etwas. Dafür lädt Home Assistant höchstens einmal am Tag für alle Router zusammen öffentliche Listen von downloads.openwrt.org und vergleicht sie lokal. Angaben über dich, dein Netz oder deine Geräte werden nicht gesendet; wie bei jeder Webabfrage sieht der Server deine öffentliche IP-Adresse. Aus: Der Hinweis dieses Routers ist nicht verfügbar; ist er bei allen Routern aus, wird nichts abgefragt.",
           "llm_connector_enabled": "Ein Schalter für die ganze Flotte, standardmäßig aus; nur sichtbar, wenn Home Assistant die nötigen LLM-Funktionen hat (2026.11 oder neuer). An: meldet die nur lesende LLM-Schnittstelle „openwrt_router“ mit sieben Werkzeugen an (Überblick, Router-Details, Gerät finden, Clients, Funkplan, Vorfälle, Self-Healing-Status), nur für Administratoren, zum Beispiel für einen MCP-Client wie Claude Desktop oder Claude Code. Den Client nur mit /api/mcp/openwrt_router verbinden (mit OAuth), nicht mit dem allgemeinen MCP-Zugang. Die Werkzeuge fragen nie einen Router ab und ändern nichts; sie lesen nur die Daten, die die Integration schon hat. Achtung: Jede Antwort geht an den Anbieter des verwendeten Sprachmodells (Hostnamen und IP-Adressen im Klartext, MAC-Adressen nur als Pseudonym). Ein lokales Modell schützt am besten. Nicht im selben Client mit Werkzeugen kombinieren, die etwas ändern können: Netzwerkdaten können Text enthalten, der das Modell lenken will. Ein eigener Administrator-Benutzer für den Client wird empfohlen. Aufrufe werden stündlich im Audit-Log gezählt; höchstens 30 Aufrufe pro Minute und Benutzer.",
           "acl_auto_deploy": "An: Beim Start der Integration wird die Datei mit den Rechten (rpcd-ACL) auf dem Router geprüft und bei Bedarf neu geschrieben, dabei startet rpcd kurz neu. Aus: Die Datei wird nur gelesen. Wirkt ab dem nächsten Laden dieses Eintrags."
@@ -328,18 +328,14 @@
       },
       "discovery_confirm": {
         "title": "OpenWrt-Router gefunden",
-        "description": "Home Assistant hat einen OpenWrt-Router **{name}** unter **{host}** gefunden. Er hat die Prüfung ohne Passwort beantwortet. Gib die Zugangsdaten ein, um ihn hinzuzufügen. Die Adresse ist fest, Port und Protokoll sind aus der Prüfung vorausgefüllt.",
+        "description": "Home Assistant hat den OpenWrt-Router **{name}** unter **{host}** selbst gefunden. Gib seine Zugangsdaten ein, dann führt dich der Startassistent durch die Rechte. Ohne dein Ja ändert sich auf dem Router nichts.\n\nEin fabrikneuer Router hat noch kein Passwort und nimmt hier jede Eingabe an. Öffne deshalb zuerst {address}, lege dort ein Passwort fest und gib es dann hier ein.\n\nDu möchtest diesen Router nicht? Schließe das Fenster und wähle auf der Karte „Ignorieren“.",
         "data": {
-          "port": "Port",
-          "protocol": "Protokoll",
           "username": "Benutzername",
           "password": "Passwort"
         },
         "data_description": {
-          "port": "Port – 443 für HTTPS, 80 für HTTP",
-          "protocol": "Verbindungsprotokoll (für die meisten OpenWrt-Router HTTPS Self-Signed)",
-          "username": "rpcd-Benutzer, meist 'root'",
-          "password": "Router-Passwort"
+          "username": "Meist 'root'",
+          "password": "Das Passwort des Routers, dasselbe wie für seine Weboberfläche"
         }
       }
     },
@@ -364,7 +360,8 @@
       "already_in_progress": "Dieses Gerät wird bereits eingerichtet.",
       "cannot_connect": "Das Gerät hat nicht rechtzeitig geantwortet.",
       "not_openwrt_router": "Das Gerät antwortet nicht wie ein OpenWrt-Router (kein ubus über HTTP).",
-      "discovery_address_not_supported": "Die Erkennung behandelt nur private IPv4-Adressen."
+      "discovery_address_not_supported": "Die Erkennung behandelt nur private IPv4-Adressen.",
+      "discovery_off": "Die automatische Suche nach neuen Routern ist ausgeschaltet."
     },
     "create_entry": {
       "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Network Topology“."

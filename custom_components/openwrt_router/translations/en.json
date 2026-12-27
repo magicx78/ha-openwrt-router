@@ -26,7 +26,7 @@
           "time_machine_clients": "Client histories in the Time Machine (time_machine_clients)",
           "self_healing_enabled": "Self-Healing for all routers (self_healing_enabled)",
           "follow_master_enabled": "Master for other routers: Wi-Fi networks follow this router (follow_master_enabled)",
-          "discovery_suggest": "Suggest further OpenWrt devices in the LAN (discovery_suggest)",
+          "discovery_auto": "Find new OpenWrt routers automatically (for all routers)",
           "release_check_enabled": "Hint on new OpenWrt releases (release_check_enabled)",
           "llm_connector_enabled": "Read-only LLM access for all routers (llm_connector_enabled)",
           "acl_auto_deploy": "Keep the rights file on the router up to date (acl_auto_deploy)"
@@ -54,7 +54,7 @@
           "time_machine_clients": "Separate switch, one for the whole fleet, off by default; only works while the Time Machine is on and Client Stability runs. Records which client was connected when, to which router and band, roaming and disconnects, for 14 days. Clients are stored only as pseudonyms (tmc_…), never with MAC, IP address, host name or SSID; at most 200 marks per client and day. Only administrators see client histories; the current host name is shown to them while Client Stability still knows the client. Switching this off deletes all stored client histories.",
           "self_healing_enabled": "One switch for the whole fleet: switching it here switches it for every router. On by default. Observes only. Records and analyses the root incidents of Network Intelligence and shows recommendations. This version never changes a router: no router call of its own, no repair, nothing happens by itself. It adds a read-only Self-Healing tab in the panel (its data also readable through the panel's API), read-only entities (seven for the whole fleet and one mode sensor per router) and an event for each new recommendation. Records keep router ids, incident ids and cause codes only, never MAC addresses, IP addresses, host names or client names, in a store of their own (at most 500 records, 1 MB). Only administrators see the records; other users see counts only, and only while the panel is open to all users. Presses of the existing buttons and switches for reboot, services and Wi-Fi are written to the audit log, also with this switch off; while a repair runs they would be refused, but this version never starts one. Switching it off stops the module and removes its entities; the stored records stay.",
           "follow_master_enabled": "Off by default. On: after saving, a second step asks which routers follow this one and which Wi-Fi networks. Switching such a network here (in Home Assistant or on the router itself) then switches the same network on every follower, one after the other. Off again: nothing follows any more; the chosen routers and networks stay stored. No new entities.",
-          "discovery_suggest": "Looks among this router's DHCP leases and LLDP neighbours for OpenWrt devices without an entry (host name \"openwrt…\" or LLDP description \"OpenWrt\") and offers them under Discovered. Each candidate is checked once per Home Assistant run without a password. No scan of the network.",
+          "discovery_auto": "Home Assistant looks for new OpenWrt routers by itself and offers them under Discovered; you only enter the password. Applies to all routers. Recommended: leave on. Off, no router is offered any more; adding one by hand still works.",
           "release_check_enabled": "On by default. Shows whether a newer OpenWrt release is out for this router; nothing is ever installed. For this, Home Assistant loads public lists from downloads.openwrt.org at most once a day for all routers together and compares them locally. No data about you, your network or your devices is sent; as with any web request, the server sees your public IP address. Off: this router's hint is unavailable; with all routers off nothing is requested.",
           "llm_connector_enabled": "One switch for the whole fleet, off by default; only shown when Home Assistant has the LLM features it needs (2026.11 or newer). On: registers the read-only LLM API \"openwrt_router\" with seven tools (overview, router detail, find a device, clients, radio plan, incidents, Self-Healing status) for administrators only, for example for an MCP client such as Claude Desktop or Claude Code. Connect the client only to /api/mcp/openwrt_router (with OAuth), not to the general MCP endpoint. The tools never call a router and never change anything; they read the data the integration already has. Warning: every answer goes to the provider of the language model you use (host names and IP addresses in plain text; MAC addresses only as a pseudonym). A local model is the strongest protection. Do not combine this API with tools that can change things in the same client: network data can contain text that tries to steer the model. A dedicated administrator user for the client is recommended. Calls are counted per hour in the audit log; at most 30 calls per minute and user.",
           "acl_auto_deploy": "On: when the integration starts, the file with the rights (rpcd ACL) on the router is checked and rewritten if needed; rpcd restarts briefly. Off: the file is only read. Takes effect the next time this entry is loaded."
@@ -328,18 +328,14 @@
       },
       "discovery_confirm": {
         "title": "Discovered OpenWrt router",
-        "description": "Home Assistant found an OpenWrt router named **{name}** at **{host}**. It answered the check without a password. Enter the login to add it. The address stays fixed; port and protocol are preset from the check.",
+        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent.\n\nA brand-new router has no password yet and accepts any input here. So first open {address}, set a password there and then enter it here.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
         "data": {
-          "port": "Port",
-          "protocol": "Protocol",
           "username": "Username",
           "password": "Password"
         },
         "data_description": {
-          "port": "Port — 443 for HTTPS, 80 for HTTP",
-          "protocol": "Connection protocol (HTTPS Self-Signed recommended for most OpenWrt routers)",
-          "username": "rpcd username, usually 'root'",
-          "password": "Router password"
+          "username": "Usually 'root'",
+          "password": "The router's password, the same as for its web interface"
         }
       }
     },
@@ -364,7 +360,8 @@
       "already_in_progress": "This device is already being set up.",
       "cannot_connect": "The device did not answer in time.",
       "not_openwrt_router": "The device does not answer like an OpenWrt router (no ubus over HTTP).",
-      "discovery_address_not_supported": "Discovery only handles private IPv4 addresses."
+      "discovery_address_not_supported": "Discovery only handles private IPv4 addresses.",
+      "discovery_off": "Automatic discovery of new routers is switched off."
     },
     "create_entry": {
       "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network Topology\"."

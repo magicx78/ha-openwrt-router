@@ -492,10 +492,13 @@ ABORT_SWITCH_REAUTH = "switch_reauth_not_supported"
 # is no private IPv4 unicast address.
 ABORT_NOT_OPENWRT = "not_openwrt_router"
 ABORT_DISCOVERY_ADDRESS = "discovery_address_not_supported"
-# Discovery way 2 (1.56.0, P3): this router's leases, ARP and LLDP neighbours
-# may suggest further OpenWrt devices (decision F4 a: on by default).
-OPTION_DISCOVERY_SUGGEST = "discovery_suggest"
-DEFAULT_DISCOVERY_SUGGEST = True
+# Discovery finds new OpenWrt routers by itself: one switch for all routers,
+# on by default, stored in every router entry. It replaces the per-router
+# option "discovery_suggest" (1.56.0 to 1.62.0), whose stored value no longer
+# counts and is dropped the next time the options are saved.
+OPTION_DISCOVERY_AUTO = "discovery_auto"
+OPTION_DISCOVERY_SUGGEST_OLD = "discovery_suggest"
+ABORT_DISCOVERY_OFF = "discovery_off"
 # Hint on new OpenWrt releases: per router, on by default; asks openwrt.org at
 # most once a day (release_monitor.py).
 OPTION_RELEASE_CHECK = "release_check_enabled"

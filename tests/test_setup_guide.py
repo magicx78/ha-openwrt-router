@@ -81,6 +81,35 @@ async def _choose(flow: cf.OpenWrtConfigFlow, shown: Any, choice: str) -> Any:
     return await getattr(flow, f"async_step_{choice}")(None)
 
 
+# --- a router Home Assistant found by itself -----------------------------------
+
+
+async def test_discovered_router_goes_on_in_the_guide(guide, monkeypatch) -> None:
+    """Card, password, rights question; nothing is written before the yes."""
+    monkeypatch.setattr(cf, "discoverable_ipv4", lambda ip: ip)
+    async with running_router(SimRouter()) as router:
+        flow = guide(router.port)
+        flow.context = {"source": "integration_discovery"}
+        flow._async_in_progress = MagicMock(return_value=[])
+        card = await flow.async_step_integration_discovery(
+            {"host": HOST, "mac": "02:00:00:00:00:30", "name": "OpenWrt"}
+        )
+        assert card["step_id"] == "discovery_confirm"
+        assert router.calls == [("session", "access")]  # no login by itself
+        assert router.logins == []
+        wrong = await flow.async_step_discovery_confirm(
+            {"username": "root", "password": "wrong"}
+        )
+        assert wrong["errors"] == {"base": "invalid_auth"}
+        menu = await flow.async_step_discovery_confirm(dict(_LOGIN))
+        assert menu["type"] == "menu"
+        assert "rights_setup" in menu["menu_options"]
+        assert router.writes == []
+        done = await _choose(flow, menu, "rights_setup")
+        assert done["type"] != "abort"
+        assert router.acl_text is not None
+
+
 # --- the whole way -----------------------------------------------------------
 
 

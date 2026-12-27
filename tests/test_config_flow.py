@@ -425,8 +425,8 @@ class TestNoSwitchOrFritzboxSteps:
             "self_healing_enabled",
             # Master router (1.55.0): one box, off by default.
             "follow_master_enabled",
-            # Discovery way 2 (1.56.0): per router, on by default.
-            "discovery_suggest",
+            # Discovery of new routers: one fleet switch, on by default.
+            "discovery_auto",
             # Hint on new OpenWrt releases: per router, on by default.
             "release_check_enabled",
             # Setup guide: keep the rights file up to date, on by default.
