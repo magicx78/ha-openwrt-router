@@ -178,6 +178,16 @@ async def test_cpu_history_stamp_is_the_wall_clock_second() -> None:
     assert [p["ts"] for p in coord.data.as_dict()["cpu_history"]] == [int(FROZEN_WALL)]
 
 
+async def test_cpu_history_has_no_ram_value_without_a_reading() -> None:
+    _, coord, _ = await _run_polls("absent", polls=1)
+    with patch(
+        "custom_components.openwrt_router.coordinator.calc_memory_pressure",
+        return_value={},
+    ):
+        data = await coord._async_update_data()
+    assert data.cpu_history[-1]["mem"] is None
+
+
 async def test_polled_as_dict_is_the_same_with_traffic_on() -> None:
     with patch("time.time", return_value=FROZEN_WALL):
         _, coord_absent, _ = await _run_polls("absent", polls=1)

@@ -17,9 +17,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Internet-Protokoll mit Antwortzeit** und Anteil der Prüfungen ohne Antwort, in „Experte“ auch je Tag. Ohne
   zusätzliche Abfrage.
 - **Clients nach VLAN filtern** (Ansicht „Clients“, ab zwei VLANs).
+- **Fachbegriffe in den Dashboard-Karten:** Ein Tipp auf „MAC-Adresse“, „VLAN“ oder „WAN-IP“ zeigt eine
+  kurze Erklärung.
 - **Security Center: Router mit Hostnamen** (statt IP) werden als Absender im Syslog-Empfang erkannt. Home
   Assistant löst den Namen alle 10 Minuten auf.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-names1`, `_CARDS_VERSION` `20261227-cards7`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-names2`, `_CARDS_VERSION` `20261227-cards8`.
 
 ### Changed
 
@@ -33,6 +35,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „login_failures=9“. Der Hinweis auf blockierte Verwaltungszugriffe zählt nur noch Zugriffe auf einen Router.
 - **Suche in der Topologie** dunkelt Karten ohne Treffer ab. Gleiche Belege einer Störung stehen in einer
   Zeile mit Anzahl.
+- **Topologie:** Eine abgeleitete Verbindung zum Managed Switch hat eine eigene Linie mit „abgeleitet“ und
+  sieht nicht mehr wie eine Vermutung aus.
 - **Vorher/Nachher:** Ein Gerät, das nur den Router gewechselt hat, steht nicht mehr als „weg“ da.
 - **Configuration Manager:** Die Wiederherstellungs-Prüfung startet erst mit dem Knopf „Version prüfen“,
   nicht schon beim Öffnen.
@@ -53,6 +57,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
   nicht mehr hinter der Karte.
 - **Beim Überfahren einer Karte** in der Topologie treten die unbeteiligten Karten jetzt wirklich zurück.
+- **RAM-Verlauf** zeigt bei fehlendem Messwert eine Lücke statt 0 %.
+- **WiFi Intelligence:** MAC-Adressen mit Leerzeichen werden in Freitext jetzt auch unkenntlich gemacht.
 - **Router ohne WLAN** meldeten fälschlich „SSH-Fallback aktiv“.
 - **Configuration Manager:** Die Warnung „zu wenig Platz auf dem Router“ in der Restore-Prüfung konnte nie
   erscheinen. Das Größenlimit entfernt keine geplante Version mehr, wenn eine manuelle gereicht hat.

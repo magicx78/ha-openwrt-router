@@ -2,6 +2,7 @@
 
 import type { HassLike } from '../api';
 import { installBrandFonts } from '../brand/owlBrand';
+import { glossaryLang, termForLabel, termText } from '../glossary/terms';
 import { CONNECTION_LABEL } from '../simple/simpleModel';
 import type { TopologyData } from '../types';
 import { formatBytes, num } from '../utils/format';
@@ -34,6 +35,8 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
   protected query = '';
   /** Key of the device row that is folded open. */
   protected open = '';
+  /** Key of the technical term that is explained right now. */
+  private term = '';
   protected hassObject: CardHass | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly root = this.attachShadow({ mode: 'open' });
@@ -156,7 +159,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
         icon(d.kind === 'router' ? 'router-wireless' : d.kind === 'away' ? 'lan-disconnect' : d.link === 'wlan' ? 'wifi' : d.link === 'kabel' ? 'ethernet' : 'devices'),
         h('span', { class: 'main' }, h('b', null, d.name), h('small', null, where)),
         value ? h('span', { class: 'value' }, value) : this.signal(d)),
-      open && this.deviceDetails(d));
+      open && this.deviceDetails(d, key));
   }
 
   protected problemRow(p: ProblemRow): HTMLElement {
@@ -172,7 +175,33 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
       h('span', { class: 'bars', 'aria-hidden': 'true' }, [1, 2, 3, 4].map(i => h('i', { class: i <= s.bars ? 'on' : '' }))));
   }
 
-  private deviceDetails(d: DeviceRow): HTMLElement {
+  /**
+   * Label and value pairs. A technical term is a button that opens its
+   * explanation below the list, with the words of the panel's glossary.
+   * `where` keeps the same label apart in two lists.
+   */
+  protected facts(where: string, rows: Array<[string, Child]>): Child {
+    const shown = rows.filter(([, v]) => v || v === 0);
+    const lang = glossaryLang(this.hassObject?.language);
+    const id = shown.map(([k]) => (this.term === `${where}:${k}` ? termForLabel(k) : null)).find(Boolean);
+    const text = id ? termText(id, lang) : null;
+    return [
+      h('dl', null, shown.map(([k, v]) => {
+        const key = `${where}:${k}`;
+        return h('div', null,
+          h('dt', null, termForLabel(k)
+            ? h('button', {
+              class: 'term', 'data-k': `term:${key}`, 'aria-expanded': String(this.term === key),
+              onClick: () => { this.term = this.term === key ? '' : key; this.update(); },
+            }, k)
+            : k),
+          h('dd', null, v));
+      })),
+      text && h('div', { class: 'explain', role: 'note' }, h('b', null, text.title), h('p', null, text.text), text.tip && h('p', null, text.tip)),
+    ];
+  }
+
+  private deviceDetails(d: DeviceRow, where: string): HTMLElement {
     const facts: Array<[string, Child]> = [
       ['IP-Adresse', d.ip],
       ['MAC-Adresse', d.mac && h('span', { class: 'mono' }, d.mac)],
@@ -188,7 +217,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
     return h('div', { class: 'details' },
       isWeak(d) && h('p', null, 'Der Empfang ist schwach. Näher am Router oder mit einem zusätzlichen Access Point wird es besser.'),
       d.stale && h('p', null, 'Alte Daten: Der Router dieses Geräts antwortet gerade nicht.'),
-      h('dl', null, facts.filter(([, v]) => v || v === 0).map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))),
+      this.facts(where, facts),
       d.webUrl && h('a', { class: 'button', href: d.webUrl, target: '_blank', rel: 'noopener noreferrer' },
         icon('open-in-new'), 'Oberfläche des Geräts öffnen'));
   }

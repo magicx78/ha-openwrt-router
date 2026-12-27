@@ -126,7 +126,7 @@ BUNDLE_VERSIONS = {
     # hints name the new labels of the router options
     "938b726c52ec58f5d62beeb6e048679094026d3cec91cb53a03ae22f8119c82a": "20261227-options2",
     # router names instead of ids, readable evidence, alerts for access points, fit view
-    "321b7d1de891193772914399457484660d8a70363b4a32cc9a49f205d4d98afa": "20261227-names1",
+    "eafd36c1733e3755591d708d0dc109f8d5903701305defb4768ae0084063f5c6": "20261227-names2",
 }
 
 CDN_HOSTS = (

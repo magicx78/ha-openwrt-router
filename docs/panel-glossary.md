@@ -14,7 +14,7 @@ Code: `custom_components/openwrt_router/frontend/topology/src/glossary/`.
 
 | Datei | Inhalt |
 |---|---|
-| `terms.ts` | Alle Begriffe, deutsch und englisch, dazu die Beschriftungen, unter denen das Panel sie zeigt. Ohne React und ohne DOM, damit auch die Dashboard-Karten sie nutzen können (`termForLabel`, `termText`, `glossaryLang`). |
+| `terms.ts` | Alle Begriffe, deutsch und englisch, dazu die Beschriftungen, unter denen das Panel sie zeigt. Ohne React und ohne DOM, damit auch die Dashboard-Karten sie nutzen (`termForLabel`, `termText`, `glossaryLang`). |
 | `Glossary.tsx` | `TermLabel` (Beschriftung), `Term` (ein Wort), `TermList` (Liste), `GlossaryProvider` (das eine Fenster, sitzt in `PanelRoot`) |
 
 `TermLabel` steckt in den gemeinsamen Bausteinen für Zeilen, Kennzahlen und Abschnittstitel. Eine

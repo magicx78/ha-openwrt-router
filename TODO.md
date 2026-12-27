@@ -61,7 +61,7 @@ Stand: 2026-12-27 · Version: v1.62.0
 - [x] **Fachbegriffe erklären** beim Antippen, in beiden Ansichten (docs/panel-glossary.md).
 - [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
   öffnet und schließt, alle Begriffe stehen in den Panel-Einstellungen.
-- [ ] **Fachbegriffe in den Dashboard-Karten** (`src/glossary/terms.ts` ist dafür vorbereitet).
+- [x] **Fachbegriffe in den Dashboard-Karten:** Beschriftungen in den Einzelheiten sind antippbar.
 - [x] **Gäste-WLAN mit QR-Code** in „Einfach“ (docs/guest-wifi.md), mit simulierten Routern geprüft.
 - [ ] **Gäste-WLAN nach dem Update prüfen** (die Karte erkennt das Gäste-WLAN, Stand 1.61.0): freigeben, QR-Code mit iPhone und Android scannen, als
   normaler Benutzer ansehen; das Haupt-WLAN muss abgelehnt werden.
@@ -260,10 +260,10 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [ ] **Gegenprobe Nicht-Admin (B1.7):** nicht durchgeführt. Erwartet: keine Bedienelemente, 403.
 - [ ] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** Wartung an und aus ist belegt, die
   Sperre `in_maintenance` nicht (der Versuch lief im Modus „Beobachten“).
-- [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Kein Code
-  füllt das Feld, es ist nur in `heal_model.py` definiert. Entscheiden: füllen oder entfernen.
-- [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
-  unbekannten Fakt `service_dependant_routers`. Klären, ob der Grund sichtbar sein soll.
+- [x] **`audit_refs` im Datensatz ist leer:** bleibt so. Die Logbuch-Einträge nennen die `action_id`, der Weg
+  führt also vom Logbuch zum Datensatz. Das Feld bleibt nur wegen gespeicherter Datensätze.
+- [x] **`preflight_blocking` am Gateway** nennt den unbekannten Fakt `service_dependant_routers` nicht: so
+  gewollt. Das Feld listet nur sperrende Prüfungen; der Fakt steht mit Grund daneben unter `facts`.
 
 ### Offen aus 1.59.9 (Self-Healing „Freigeben …“ für wartende Neustarts)
 
@@ -481,7 +481,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   Entwicklerinstallationen).
 - [ ] **Self-Healing: `VERIFY_CLEAR_HOLD_S` (300 s) deckt beim SSH-Fallback** (Poll alle
   300 s) nur einen Poll ab; bei der Panel-Abnahme beobachten.
-- [ ] **Switch-Kante, P3 aus dem Review von #139:** eigene Linienart für „abgeleitet“;
+- [ ] **Switch-Kante, P3 aus dem Review von #139:** eigene Linienart für „abgeleitet“ ist da; offen:
   abgeleiteten Gateway-Port ergänzen, wenn nur der Switch-Port eingetragen ist; Hinweis
   „Reihenfolge unklar“ bei Gleichstand zweier Switches.
 
@@ -528,8 +528,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   Switch-Karte da. Ziehen am Handy: siehe „Offen aus früheren Arbeitssitzungen“.
 - [ ] **Router-Karte: Verkehr je Port als Rate aus dem Backend** (heute blinkt die
   Aktivitäts-LED nur nach Byte-Zählern zwischen zwei Abfragen).
-- [ ] **Router-Karte: RAM-Verlauf im Backend** (heute nur aus `cpuHistoryBackend.mem`, fehlt
-  sonst).
+- [x] **Router-Karte: RAM-Verlauf im Backend:** `cpu_history` enthält je Abfrage den RAM-Wert; ohne Messwert
+  steht dort jetzt nichts statt 0.
 - [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
 - [x] **Self-Healing-Tab: Texte für die Check- und Grund-Codes aus `heal_preflight.py`** mit C2-G
   (#138, 1.59.3).
@@ -734,7 +734,8 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 - [x] **Allgemeiner Audit-Ring mit Modul-Kontingent:** seit dem gemeinsamen Anteil je Modul
       (`AUDIT_MODULE_SHARE`, Vertrag §19.5) erledigt.
 - [x] **`npm ci` im Frontend** läuft ohne `--legacy-peer-deps` (npm 10.9 und 11.19 geprüft); CI und Skript umgestellt.
-- [ ] **Ein MAC-Muster für alle Module:** seit 1.49.4 nutzen Core, Configuration Manager,
+- [x] **Ein MAC-Muster für alle Module:** WiFi RF behält ein eigenes Muster, weil dort MACs direkt an „:“ und
+      „->“ stehen, kennt jetzt aber auch die Leerzeichen-Form. Früherer Stand: seit 1.49.4 nutzen Core, Configuration Manager,
       Netzwerkdiagnose und Security Center `core_masking.MAC_IN_TEXT_RE`; WiFi RF
       (`rf_privacy._MAC_IN_TEXT`, ohne Buchstabenregel und ohne Leerzeichen-Form) und
       Traffic haben noch eigene Muster. Angleichen, wenn deren Tests es tragen.

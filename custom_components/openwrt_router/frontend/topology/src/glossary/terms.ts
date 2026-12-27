@@ -55,7 +55,7 @@ const TERMS = {
     },
   },
   band: {
-    labels: ['Band', 'Funk'],
+    labels: ['Band', 'Funk', 'Funkband'],
     see: ['channel', 'signal'],
     de: {
       title: 'Funkband',
@@ -292,7 +292,7 @@ const TERMS = {
     },
   },
   'wan-ip': {
-    labels: ['WAN IP'],
+    labels: ['WAN IP', 'WAN-IP'],
     see: ['wan', 'ddns', 'ip'],
     de: {
       title: 'WAN-IP',
@@ -320,7 +320,7 @@ const TERMS = {
     },
   },
   hostname: {
-    labels: ['Hostname'],
+    labels: ['Hostname', 'Name im Netzwerk'],
     see: ['ip', 'mac'],
     de: {
       title: 'Hostname',
@@ -472,7 +472,7 @@ const TERMS = {
   },
   // ── Internet and measurements ───────────────────────────────────────────
   ping: {
-    labels: ['Ping', 'Latenz', 'Latenz (Mittel)'],
+    labels: ['Ping', 'Latenz', 'Latenz (Mittel)', 'Antwortzeit'],
     see: ['jitter', 'packet-loss'],
     de: {
       title: 'Ping (Latenz)',
@@ -526,7 +526,7 @@ const TERMS = {
     },
   },
   ddns: {
-    labels: ['DuckDNS / DDNS'],
+    labels: ['DuckDNS / DDNS', 'DynDNS'],
     see: ['wan-ip', 'dns'],
     de: {
       title: 'DDNS',

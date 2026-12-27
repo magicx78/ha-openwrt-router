@@ -36,7 +36,7 @@ BUNDLE_VERSIONS = {
     # the hint names the new label of the panel option
     "a2536534c74256209f1e26d0fba1574fd2ebfa6c0a3aa07cb1a2f34493288389": "20261227-cards6",
     # rebuilt with the shared router names
-    "809d3dff411c1b2a06ce5e3726e4d910500d7816ba431f0a9ff2a1ba7a408c6b": "20261227-cards7",
+    "4c55281351e67a3e7e936d568c98c411cf1921cd447403bdcc5cb89f787929be": "20261227-cards8",
 }
 
 

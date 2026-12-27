@@ -3747,7 +3747,7 @@
 .sw-legend-icon--off { border: 1.5px solid var(--text-muted); color: var(--text-secondary); }
 .sw-legend-icon--unknown { border: 1.5px dashed var(--slate); color: var(--text-secondary); }
 
-/* Switch lines: solid = gemessen, solid + badge = eingetragen, dashed + "?" = vermutet */
+/* Switch lines: solid = gemessen, solid + badge = eingetragen, long dashes + badge = abgeleitet, dashed + "?" = vermutet */
 .edge-switch-bg {
   stroke: rgba(var(--rgb-teal), 0.16);
   stroke-width: 5;
@@ -3762,6 +3762,7 @@
 }
 .edge-switch--inferred .edge-switch-bg { stroke: rgba(var(--rgb-ink), 0.10); }
 .edge-switch-line--dashed { stroke: var(--text-secondary); stroke-dasharray: 6 6; stroke-width: 1.6; }
+.edge-switch-line--derived { stroke-dasharray: 14 5; }
 .edge-highlighted .edge-switch-line { stroke-width: 3; }
 .edge-highlighted.edge-group--switch-uplink { filter: drop-shadow(0 0 6px rgba(var(--rgb-teal), 0.55)); }
 .vlan-mode .edge-group[data-vlan] .edge-switch-line { stroke: var(--vlan-color); }

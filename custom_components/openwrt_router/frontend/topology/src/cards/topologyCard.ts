@@ -155,15 +155,15 @@ export class TopologyCard extends BaseCard<MapConfig> {
     const find = (n: MapNode): MapNode | undefined => (n.id === this.picked ? n : n.children.map(find).find(Boolean));
     const n = find(tree)!;
     const r = n.router;
-    const fact = (k: string, v: Child): Child => v ? h('div', null, h('dt', null, k), h('dd', null, v)) : null;
     const busy = (n.sw?.ports ?? []).filter(p => p.operUp);
     return h('div', { class: 'picked-details' },
       h('h2', null, n.name),
-      h('dl', null,
-        fact('Zustand', n.kind === 'router' ? STATUS[n.status] : n.sw?.reachable === false ? 'nicht erreichbar' : 'läuft'),
-        fact('Verbunden über', r?.uplink ?? n.link?.text),
-        fact('Modell', r?.model || n.sw?.model), fact('IP-Adresse', r?.ip || n.sw?.host), fact('Läuft seit', r?.uptime),
-        this.expert && fact('OpenWrt', r?.firmware)),
+      this.facts('picked', [
+        ['Zustand', n.kind === 'router' ? STATUS[n.status] : n.sw?.reachable === false ? 'nicht erreichbar' : 'läuft'],
+        ['Verbunden über', r?.uplink ?? n.link?.text],
+        ['Modell', r?.model || n.sw?.model], ['IP-Adresse', r?.ip || n.sw?.host], ['Läuft seit', r?.uptime],
+        ['OpenWrt', this.expert && r?.firmware],
+      ]),
       r && h('h3', null, countLabel(r.devices, 'Gerät', 'Geräte')),
       r && this.deviceList(devices.filter(d => d.routerId === r.id), 'node'),
       n.sw?.reachable !== false && busy.map(p => h('div', { class: 'row static' }, icon('ethernet'),

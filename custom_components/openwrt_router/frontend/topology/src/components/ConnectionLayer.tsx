@@ -261,10 +261,11 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, onEdgeCl
   if (edge.kind === 'switch-uplink') {
     // Line style tells how the link is known (contract 7.4):
     //   solid = gemessen · solid + "eingetragen" = owner entry ·
+    //   long dashes + "abgeleitet" = from both MAC tables ·
     //   dashed + "?" = vermutet · "!" marker = contradiction (text in <title>).
     // 1.57.0: a line the switch's MAC table measured says "gemessen", and one
     // that confirms the owner's entry "gemessen, bestätigt Eintragung".
-    const st = switchEdgeStyle(edge.provenance, edge.conflict, edge.configuredMatches);
+    const st = switchEdgeStyle(edge.provenance, edge.conflict, edge.configuredMatches, edge.derived);
     const ends = pathEnds(edge.path);
     const mid = cubicMid(edge.path) ?? (ends ? lerp(ends.start, ends.end, 0.5) : null);
     const fromGateway = edge.id.startsWith('edge-gw-');
@@ -286,7 +287,7 @@ function EdgeGroup({ edge, highlighted, dimmed, animIndex, onEdgeHover, onEdgeCl
       >
         {glow}
         <path className="edge-switch-bg" d={edge.path} />
-        <path className={`edge-switch-line${st.dashed ? ' edge-switch-line--dashed' : ''}`} d={edge.path} />
+        <path className={`edge-switch-line${st.dashed ? ' edge-switch-line--dashed' : st.derived ? ' edge-switch-line--derived' : ''}`} d={edge.path} />
         {gwPos && edge.gatewayPort && (
           <PortBadge x={gwPos.x} y={gwPos.y} text={edge.gatewayPort.toUpperCase()} side="from" />
         )}
