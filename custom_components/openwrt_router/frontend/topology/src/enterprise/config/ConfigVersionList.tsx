@@ -2,7 +2,8 @@
  * ConfigVersionList — backup timeline (last 30 days) and version history:
  * time, type, size, short checksum, reason, validation, note, protection.
  * Per version: validate (R6), protect / unprotect (R7), export, restore
- * check, compare with the live state. Table on wide screens, cards below
+ * check, compare with the live state, describe (R21), delete (R22; both also
+ * while the option is off). Table on wide screens, cards below
  * 600 px (config.css).
  */
 
@@ -24,7 +25,8 @@ import {
   versionActionLocks,
   versionWarningText,
 } from './configLogic.ts';
-import { Badge, ErrorBox, Notice } from './configUi';
+import { ArchiveError } from './ConfigUnlock';
+import { Badge, Notice } from './configUi';
 
 const VALIDATION_TONE: Record<string, string> = {
   ok: 'ok', valid: 'ok', unverified: 'muted', invalid: 'critical', corrupt: 'critical', missing: 'critical',
@@ -46,7 +48,7 @@ function Timeline({ versions, now }: { versions: readonly Version[]; now: number
   );
 }
 
-export function ConfigVersionList({ api, versions, now, readOnly, enabled, onChanged, onExport, onRestore, onCompare }: {
+export function ConfigVersionList({ api, versions, now, readOnly, enabled, onChanged, onExport, onRestore, onCompare, onNote, onDelete }: {
   api: ConfigApi;
   versions: readonly Version[];
   now: number;
@@ -56,6 +58,8 @@ export function ConfigVersionList({ api, versions, now, readOnly, enabled, onCha
   onExport: (v: Version) => void;
   onRestore: (v: Version) => void;
   onCompare: (from: string, to: string) => void;
+  onNote: (v: Version) => void;
+  onDelete: (v: Version) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<{ id: string; error: unknown } | null>(null);
@@ -110,7 +114,10 @@ export function ConfigVersionList({ api, versions, now, readOnly, enabled, onCha
                   {v.openwrtVersion && ` · OpenWrt ${v.openwrtVersion}`}
                 </span>
               </span>
-              <span role="cell" className="cfg-vrow__num">{formatBytes(v.sizeBytes)}</span>
+              <span role="cell" className="cfg-vrow__num">
+                {formatBytes(v.sizeBytes)}
+                {v.encrypted && <Badge tone="ok">verschlüsselt</Badge>}
+              </span>
               <span role="cell" className="diag-mono" title={v.sha256 ?? undefined}>{shortHash(v.sha256)}</span>
               <span role="cell">
                 <Badge tone={VALIDATION_TONE[v.validation.state] ?? 'muted'}>{label(VALIDATION_LABEL, v.validation.state)}</Badge>
@@ -144,8 +151,19 @@ export function ConfigVersionList({ api, versions, now, readOnly, enabled, onCha
                   onClick={() => onCompare(v.backupId, 'live')}>
                   Mit aktuell vergleichen
                 </button>
+                <button type="button" className="diag-btn cfg-btn" disabled={working || readOnly} onClick={() => onNote(v)}>
+                  Beschreiben …
+                </button>
+                <button type="button" className="diag-btn cfg-btn cfg-btn--danger" disabled={working || readOnly || v.protected}
+                  title={v.protected ? 'Geschützt: zum Löschen zuerst den Schutz aufheben' : undefined} onClick={() => onDelete(v)}>
+                  Löschen …
+                </button>
               </span>
-              {error?.id === v.backupId && <div className="cfg-vrow__error"><ErrorBox error={error.error} /></div>}
+              {error?.id === v.backupId && (
+                <div className="cfg-vrow__error">
+                  <ArchiveError api={api} error={error.error} onUnlocked={() => void act(v, () => api.validate(v.backupId))} />
+                </div>
+              )}
             </div>
           );
         })}

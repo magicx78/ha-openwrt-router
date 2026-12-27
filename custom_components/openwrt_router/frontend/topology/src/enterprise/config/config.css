@@ -202,6 +202,19 @@ button.cfg-rrow:focus-visible { outline: 2px solid var(--border-focus); outline-
 }
 .cfg-modal__body { padding: 12px 14px 16px; }
 
+/* Describe, delete, encrypt, compare routers */
+.cfg-btn--danger { border-color: rgba(var(--rgb-pink), 0.55); color: var(--pink); }
+.cfg-text { font-size: 13px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
+.cfg-secret { display: flex; gap: 6px; min-width: 0; }
+.cfg-secret input { flex: 1; }
+.cfg-locked { padding: 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); }
+.cfg-recovery { font-family: var(--font-mono); font-size: 18px; letter-spacing: 0.06em; text-align: center; padding: 14px 10px; }
+.cfg-code-input { font-family: var(--font-mono) !important; }
+.cfg-forgot { padding: 0 12px 10px 28px; }
+.cfg-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cfg-sides dt { font-size: 11px; color: var(--text-muted); }
+.cfg-sides dd { font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); overflow-wrap: anywhere; }
+
 /* Narrow lists: rows become cards */
 @container cfgrows (max-width: 840px) {
   .cfg-rrow, .cfg-vrow { grid-template-columns: 1fr; gap: 4px; padding: 10px; }
@@ -223,6 +236,7 @@ button.cfg-rrow:focus-visible { outline: 2px solid var(--border-focus); outline-
   .cfg-group__counts { margin-left: 0; }
   .cfg-caps { grid-template-columns: 1fr; }
   .cfg-confirm input, .cfg-checklist input { width: 20px; height: 20px; }
+  .cfg-modal input:not([type=checkbox], [type=radio]) { font-size: 16px; min-height: 40px; }
   .cfg-modal { padding: 0; }
   .cfg-modal__box { max-width: none; min-height: 100%; border-radius: 0; border: none; }
   .cfg-wizard__nav .cfg-btn { flex: 1 1 auto; }

@@ -160,7 +160,8 @@ SSH-Pins) werden immer einzeln geschrieben.
   bringt keine eigene Oberfläche mit.
 - `rf.*` sieht nur die ACL-Datei der Integration, keine anderen Dateien in
   `/usr/share/rpcd/acl.d/`.
-- Klartext-Backups auf der HA-Platte: Schutz nur über Dateirechte und die
-  HA-Backup-Verschlüsselung.
+- Backups auf der HA-Platte liegen im Klartext, bis ein Administrator die Archiv-Verschlüsselung
+  einschaltet ([configuration-manager.md, Abschnitt 15](configuration-manager.md#15-archive-verschlüsseln)).
+  Bis dahin schützen nur Dateirechte und die HA-Backup-Verschlüsselung.
 - Nach einer Adoption holt der Core archivierte Versionen aus `removed/` nicht
   automatisch zurück.

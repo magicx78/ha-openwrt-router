@@ -4,6 +4,21 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Router-Sicherungen verschlüsseln** ([docs/configuration-manager.md](docs/configuration-manager.md),
+  Abschnitt 15). Freiwillig, ab Werk aus, mit Passphrase und Notfall-Code. Neue Archive werden danach
+  ohne Eingabe verschlüsselt gespeichert; geöffnet werden sie nur mit einem der beiden Geheimnisse.
+  Vorhandene Archive bleiben lesbar und werden erst auf Knopfdruck umgewandelt, das alte Archiv geht
+  erst nach erfolgreicher Prüfung des neuen. **Sind Passphrase und Notfall-Code beide verloren, kann
+  niemand die verschlüsselten Archive öffnen.** Ältere Versionen der Integration können sie nicht lesen.
+- **Gespeicherte Versionen löschen und beschreiben.** Löschen fragt immer nach, nennt die Folgen und
+  lässt geschützte Versionen aus. Am Router ändert sich nichts.
+- **Zwei Router vergleichen.** Die neuesten Sicherungen nebeneinander, auffällige Unterschiede getrennt
+  von üblichen wie Name, Adresse und Kanal. Geheimnisse bleiben verborgen, kein Router wird gefragt.
+- **Karte „Router-Sicherungen“ in „Einfach“**, nur für Administratoren, mit denselben Funktionen in
+  Alltagssprache. Mit simulierten Routern geprüft, an echten noch nicht.
+
 ## [1.62.0] - 2026-12-27
 
 ### Added

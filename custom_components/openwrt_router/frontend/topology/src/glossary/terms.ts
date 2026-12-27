@@ -694,6 +694,20 @@ const TERMS = {
       text: 'The router’s diary. It can send its entries to a receiver in the network so that they survive a restart.',
     },
   },
+  'archive-encryption': {
+    labels: ['Archiv-Verschlüsselung'],
+    see: ['drift'],
+    de: {
+      title: 'Archiv-Verschlüsselung',
+      text: 'Ein Archiv ist die Sicherung eines Routers mit allen Passwörtern und Schlüsseln. Verschlüsselt lässt es sich nur mit deiner Passphrase oder dem Notfall-Code öffnen. Gesichert wird weiter von selbst.',
+      tip: 'Den Notfall-Code auf Papier aufbewahren, nicht in Home Assistant. Sind Passphrase und Code beide verloren, bleiben die Archive für immer zu.',
+    },
+    en: {
+      title: 'Archive encryption',
+      text: 'An archive is the backup of a router with all its passwords and keys. Once encrypted it opens only with your passphrase or the recovery code. Backups keep running by themselves.',
+      tip: 'Keep the recovery code on paper, not in Home Assistant. If passphrase and code are both lost, the archives stay closed for good.',
+    },
+  },
   drift: {
     labels: ['Drift'],
     see: ['rollback'],

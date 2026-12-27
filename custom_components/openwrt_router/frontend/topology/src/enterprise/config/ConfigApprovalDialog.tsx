@@ -22,7 +22,8 @@ import {
   label,
   shortHash,
 } from './configLogic.ts';
-import { ErrorBox, Notice, Spinner, useClock } from './configUi';
+import { ArchiveError } from './ConfigUnlock';
+import { Notice, Spinner, useClock } from './configUi';
 
 const ARTIFACT_LABEL: Record<ExportArtifact, string> = {
   archive: 'Vollarchiv (sysupgrade-Format, .tar.gz)',
@@ -167,7 +168,7 @@ export function ConfigExportFlow({ api, version, resume, readOnly, onFinished }:
 
       {state.step === 'failed' && (
         <>
-          <ErrorBox error={state.error} />
+          <ArchiveError api={api} error={state.error} onUnlocked={() => dispatch({ type: 'reset' })} />
           {!state.renew && (
             <div className="diag-actions">
               <button type="button" className="diag-btn cfg-btn" onClick={() => dispatch({ type: 'reset' })}>Von vorn</button>
@@ -175,7 +176,7 @@ export function ConfigExportFlow({ api, version, resume, readOnly, onFinished }:
           )}
         </>
       )}
-      {state.step === 'approved' && state.error !== null && <ErrorBox error={state.error} />}
+      {state.step === 'approved' && state.error !== null && <ArchiveError api={api} error={state.error} onUnlocked={download} />}
     </div>
   );
 }
@@ -195,9 +196,11 @@ export function ConfigApprovalDialog(props: {
   );
 }
 
-export function ConfigModal({ title, onClose, children }: {
+export function ConfigModal({ title, onClose, children, sticky = false }: {
   title: string;
   onClose: () => void;
+  /** Only the button closes it: a stray click must not lose what is typed or shown. */
+  sticky?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -205,9 +208,9 @@ export function ConfigModal({ title, onClose, children }: {
     ref.current?.focus();
   }, []);
   return (
-    <div className="cfg-modal" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="cfg-modal" role="presentation" onMouseDown={e => { if (!sticky && e.target === e.currentTarget) onClose(); }}>
       <div className="cfg-modal__box" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}
-        onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
+        onKeyDown={e => { if (!sticky && e.key === 'Escape') onClose(); }}>
         <div className="cfg-modal__head">
           <span className="view-title">{title}</span>
           <button type="button" className="diag-btn cfg-btn" onClick={onClose} aria-label="Schließen">Schließen</button>

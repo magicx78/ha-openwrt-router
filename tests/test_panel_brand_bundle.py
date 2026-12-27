@@ -123,6 +123,8 @@ BUNDLE_VERSIONS = {
     "3aa0e14b253dcf514077699b0d5e9b41451f4652f61b795b7d716e7e3d6b00b9": "20261227-wifitune-2",
     # 1.62.0: all parts of the release together
     "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
+    # router backups: describe, delete, compare routers, encrypted archives
+    "ac8fbf275e238b88d70b6454cd5ceca80f853ae667c8c4b6b38154fed0233b5b": "20261227-backups1",
 }
 
 CDN_HOSTS = (
