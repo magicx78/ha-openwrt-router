@@ -61,6 +61,7 @@ ha-openwrt-router/
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout); Option discovery_suggest
 │   ├── llm_*.py                # LLM-Konnektor v1, nur lesend (docs/llm-connector.md, Plan docs/plans/2026-12-07-llm-connector-v1.md): Ausgabe + Maskierung (llm_output), Audit + Ratenlimit (llm_audit), sieben Werkzeuge ohne Router-Aufruf (llm_tools), Schalter + Registrierung (llm_setup), einziger Nutzer von helpers.llm/probatio (llm_api, erst nach dem Gate); Option llm_connector_enabled
+│   ├── pause_*.py             # Internet-Pause je Gerät (Plan docs/plans/2026-12-27-internet-pause.md): Regeln (pause_model), Controller mit Speicher (pause_engine), gesperrt durch pause_engine.PAUSE_RELEASED = False, noch ohne Entität; Router-Teil als rpcd-Plugin router_files/ha_openwrt_pause, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_test.py (Workflow openwrt-vm.yaml)
 │   ├── device_lookup.py        # Gemeinsamer Helfer: Router-Gerät in der Device-Registry suchen (async_get_device_by_identifier, Fallback für ältere Kerne)
 │   ├── strings.json            # UI Strings
 │   ├── translations/en.json
@@ -91,6 +92,7 @@ ha-openwrt-router/
 │   ├── hassfest.yaml           # HA manifest validation
 │   ├── hacs.yaml               # HACS validation
 │   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14)
+│   ├── openwrt-vm.yaml         # rpcd-Plugin auf OpenWrt in QEMU, nur bei Änderungen daran
 │   ├── ha-compat.yaml          # HA version compatibility matrix
 │   └── release.yaml            # Auto release on main push (gated: tests + hassfest)
 ├── brand/                      # Repo-Root brand assets (Original)

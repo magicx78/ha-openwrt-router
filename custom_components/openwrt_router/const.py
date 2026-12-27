@@ -1247,3 +1247,13 @@ DEFAULT_LLM_CONNECTOR_ENABLED = False
 DATA_LLM_CONNECTOR = f"{DOMAIN}_llm_connector"
 LLM_API_ID = "openwrt_router"
 # --- end LLM connector ---
+
+
+# --- Internet pause per device (plan 2026-12-27-internet-pause) ---
+# Stored only in the options of the gateway entry. Off by default, and the
+# latch pause_engine.PAUSE_RELEASED keeps it off in every release for now.
+OPTION_INTERNET_PAUSE_ENABLED = "internet_pause_enabled"  # bool, default False
+OPTION_INTERNET_PAUSE_DEVICES = "internet_pause_devices"  # list of {id, name, macs}
+DEFAULT_INTERNET_PAUSE_ENABLED = False
+DATA_INTERNET_PAUSE = f"{DOMAIN}_internet_pause"  # {entry_id: PauseController}
+# --- end internet pause ---

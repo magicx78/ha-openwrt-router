@@ -509,6 +509,10 @@ _APK_LIST_RE = re.compile(r"^(?P<new>\S+)\s.*\[upgradable from: (?P<old>\S+)\]")
 _APK_VERSION_RE = re.compile(r"^(?P<old>\S+)\s+<\s+(?P<new>\S+)$")
 
 
+# ubus object of the rpcd plugin router_files/ha_openwrt_pause.
+INTERNET_PAUSE_OBJECT = "ha_openwrt_pause"
+
+
 def _split_apk_pkgver(token: str) -> tuple[str, str] | None:
     """Split an apk "<name>-<version>" token, None when it has no version."""
     for pattern in _APK_PKGVER_RE:
@@ -6506,6 +6510,41 @@ class OpenWrtAPI:
             hostname = raw_hostname[:253] if raw_hostname else ""
             leases[mac] = {"ip": ip, "hostname": hostname, "expires": expires}
         return leases
+
+    # ------------------------------------------------------------------
+    # Internet pause per device (plan 2026-12-27-internet-pause)
+    # ------------------------------------------------------------------
+
+    async def async_internet_pause(
+        self, method: str, *, mac: str | None = None, seconds: int | None = None
+    ) -> dict[str, Any]:
+        """Call the rpcd plugin ``ha_openwrt_pause`` on the gateway.
+
+        ``method``: ``status``, ``pause`` (mac, seconds), ``resume`` (mac) or
+        ``clear``. Every method may be repeated without harm, so the usual
+        session renewal of :meth:`_call` applies. ubus only, never SSH. The
+        reply is returned as it came (``pause_model.parse_reply`` reads it).
+
+        Raises:
+            ValueError: unknown method or wrong arguments (nothing is sent).
+            OpenWrtMethodNotFoundError: the plugin is not installed or the
+                login may not use it.
+            OpenWrt*Error: as :meth:`_call`.
+        """
+        wants = {
+            "status": (False, False),
+            "pause": (True, True),
+            "resume": (True, False),
+            "clear": (False, False),
+        }.get(method)
+        if wants != (mac is not None, seconds is not None):
+            raise ValueError("invalid internet pause call")
+        params: dict[str, Any] = {}
+        if mac is not None:
+            params["mac"] = mac
+        if seconds is not None:
+            params["seconds"] = seconds
+        return await self._call(INTERNET_PAUSE_OBJECT, method, params)
 
     # ------------------------------------------------------------------
     # DDNS status

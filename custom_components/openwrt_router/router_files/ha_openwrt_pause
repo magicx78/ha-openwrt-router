@@ -1,0 +1,200 @@
+#!/bin/sh
+# ha_openwrt_pause - rpcd plugin of the Home Assistant integration
+# openwrt_router: pause the internet access of single devices.
+#
+# Installed as /usr/libexec/rpcd/ha_openwrt_pause. Plan and threat model:
+# docs/plans/2026-12-27-internet-pause.md.
+#
+# * Works only on its own nftables table (inet ha_pause), never on fw4 or on
+#   /etc/config. Nothing is stored: a reboot ends every pause.
+# * Every pause expires in the kernel (at most 1800 s). The caller renews it.
+# * Input is a MAC address and a number of seconds, both checked here.
+#
+# Methods: status, pause {mac, seconds}, resume {mac}, clear.
+# Reply: {"ok": true, "api": 1, "active", "offload", "wan": [...],
+#         "paused": [{"mac", "expires"}]} or {"ok": false, "error": code}.
+
+. /usr/share/libubox/jshn.sh
+
+API=1
+TABLE=ha_pause
+MAX_SECONDS=1800
+MIN_SECONDS=10
+MAX_DEVICES=32
+
+fail() {
+	json_init
+	json_add_boolean ok 0
+	json_add_int api "$API"
+	json_add_string error "$1"
+	json_dump
+	exit 0
+}
+
+# Print the address in lower case, or fail: exactly six hex pairs, unicast,
+# not all zero.
+valid_mac() {
+	case "$1" in
+	*[!0-9A-Fa-f:]*) return 1 ;;
+	[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) ;;
+	*) return 1 ;;
+	esac
+	[ "$1" = "00:00:00:00:00:00" ] && return 1
+	case "$1" in
+	?[13579bBdDfF]:*) return 1 ;;
+	esac
+	echo "$1" | tr A-F a-f
+}
+
+# Devices that lead to the internet: the fw4 zone "wan" plus every device
+# with a default route (VPN tunnels, policy routing). One name per line.
+wan_devices() {
+	{
+		fw4 -q zone wan 2>/dev/null
+		ip -4 route show table all 2>/dev/null | default_devices
+		ip -6 route show table all 2>/dev/null | default_devices
+	} | grep -E '^[A-Za-z0-9_.@-]{1,15}$' | grep -vx lo | sort -u
+}
+
+default_devices() {
+	sed -n 's/^default .*dev \([^ ]*\).*/\1/p'
+}
+
+table_exists() {
+	nft list table inet "$TABLE" >/dev/null 2>&1
+}
+
+# "<mac> <seconds left>" per paused device.
+paused_devices() {
+	nft list set inet "$TABLE" paused 2>/dev/null | tr ',{}' '\n\n\n' |
+		awk '$2 == "timeout" && $4 == "expires" {
+			left = $5; total = 0
+			sub(/[0-9]+ms$/, "", left)
+			while (match(left, /^[0-9]+[dhms]/)) {
+				part = substr(left, 1, RLENGTH); unit = substr(part, RLENGTH)
+				value = part + 0
+				total += value * (unit == "d" ? 86400 : unit == "h" ? 3600 : unit == "m" ? 60 : 1)
+				left = substr(left, RLENGTH + 1)
+			}
+			print $1, total
+		}'
+}
+
+# Forget the running connections of a device. With flow offloading they skip
+# the forward chain and would survive the pause. OpenWrt kernels drop all
+# entries of an address written to this file.
+drop_connections() {
+	local ip
+	ip neigh show 2>/dev/null | grep -i " lladdr $1 " | cut -d' ' -f1 |
+		grep -E '^[0-9A-Fa-f.:]+$' | while read -r ip; do
+		echo "$ip" 2>/dev/null >/proc/net/nf_conntrack
+	done
+}
+
+status() {
+	local offload=0 active=0 name mac left
+	table_exists && active=1
+	nft list flowtables 2>/dev/null | grep -q 'flowtable ' && offload=1
+
+	json_init
+	json_add_boolean ok 1
+	json_add_int api "$API"
+	json_add_boolean active "$active"
+	json_add_boolean offload "$offload"
+	json_add_array wan
+	for name in $(wan_devices); do json_add_string "" "$name"; done
+	json_close_array
+	json_add_array paused
+	while read -r mac left; do
+		[ -n "$mac" ] || continue
+		json_add_object ""
+		json_add_string mac "$mac"
+		json_add_int expires "$left"
+		json_close_object
+	done <<-EOF
+	$(paused_devices)
+	EOF
+	json_close_array
+	json_dump
+}
+
+pause() {
+	local mac="$1" seconds="$2" devices names="" known=0
+	mac=$(valid_mac "$mac") || fail invalid_mac
+	case "$seconds" in
+	"" | *[!0-9]* | ?????*) fail invalid_seconds ;;
+	esac
+	[ "$seconds" -ge "$MIN_SECONDS" ] && [ "$seconds" -le "$MAX_SECONDS" ] ||
+		fail invalid_seconds
+
+	devices=$(wan_devices)
+	[ -n "$devices" ] || fail no_wan
+	for name in $devices; do names="${names:+$names, }\"$name\""; done
+
+	paused_devices | grep -q "^$mac " && known=1
+	[ "$known" = 1 ] || [ "$(paused_devices | wc -l)" -lt "$MAX_DEVICES" ] ||
+		fail too_many
+
+	# One transaction. The element is added, deleted and added again: a
+	# plain "add" of a known element does not restart its timeout, and
+	# "destroy" needs a newer kernel than OpenWrt 22.03 has.
+	nft -f - >/dev/null 2>&1 <<-EOF || fail nft_failed
+	table inet $TABLE {
+		set paused {
+			type ether_addr
+			flags timeout
+			size 64
+		}
+		chain forward {
+			type filter hook forward priority -5; policy accept;
+		}
+	}
+	flush chain inet $TABLE forward
+	add rule inet $TABLE forward oifname { $names } ether saddr @paused meta l4proto tcp reject with tcp reset
+	add rule inet $TABLE forward oifname { $names } ether saddr @paused reject
+	add element inet $TABLE paused { $mac }
+	delete element inet $TABLE paused { $mac }
+	add element inet $TABLE paused { $mac timeout ${seconds}s }
+	EOF
+	[ "$known" = 1 ] || drop_connections "$mac"
+	status
+}
+
+resume() {
+	local mac
+	mac=$(valid_mac "$1") || fail invalid_mac
+	if paused_devices | grep -q "^$mac "; then
+		# The pause may expire between the check and the delete.
+		nft delete element inet "$TABLE" paused "{ $mac }" >/dev/null 2>&1
+		paused_devices | grep -q "^$mac " && fail nft_failed
+	fi
+	status
+}
+
+clear_all() {
+	if table_exists; then
+		nft delete table inet "$TABLE" >/dev/null 2>&1
+		table_exists && fail nft_failed
+	fi
+	status
+}
+
+case "$1" in
+list)
+	echo '{"status":{},"pause":{"mac":"str","seconds":32},"resume":{"mac":"str"},"clear":{}}'
+	;;
+call)
+	command -v nft >/dev/null && command -v fw4 >/dev/null || fail unsupported
+	read -r input
+	json_load "${input:-{\}}" >/dev/null 2>&1 || fail invalid_input
+	json_get_var mac mac
+	json_get_var seconds seconds
+	case "$2" in
+	status) status ;;
+	pause) pause "$mac" "$seconds" ;;
+	resume) resume "$mac" ;;
+	clear) clear_all ;;
+	*) fail unknown_method ;;
+	esac
+	;;
+esac

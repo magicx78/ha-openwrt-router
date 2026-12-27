@@ -1054,8 +1054,13 @@ Risiko, noch nichts gebaut. Aufwand: klein = ein PR, mittel = zwei bis drei, gro
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
   trennen, Flow-Offloading, wechselnde private MAC, IPv6, Rückweg, keine Sperre für HA, Router und
-  Access Points. Plan vorgelegt: `docs/plans/2026-12-27-internet-pause.md`; Sperrweg im
-  simulierten Netz (IPv4/TCP) erprobt, Freigabe offen.
+  Access Points. Vom Nutzer freigegeben,
+  vorerst nur mit simulierten Routern. Plan und Stand: `docs/plans/2026-12-27-internet-pause.md`.
+  - [x] Hilfsprogramm für den Router, geprüft auf OpenWrt 25.12.7 in einer virtuellen Maschine.
+  - [x] Modell, Speicher, Router-Aufrufe; gesperrt mit `PAUSE_RELEASED = False`.
+  - [ ] Einrichtung, Rechte, Audit, Schutz für Home Assistant selbst.
+  - [ ] Schalter, Geräteauswahl, Anzeige, Nutzerdoku, Blueprint „Nachtruhe“.
+  - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
 
 **Danach:**
 

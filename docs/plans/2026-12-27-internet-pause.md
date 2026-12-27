@@ -1,6 +1,8 @@
 # Plan: Internet-Pause je Gerät
 
-**Stand:** 2026-12-27 · **Phase:** Vorschlag, noch nichts gebaut, Freigabe des Nutzers steht aus.
+**Stand:** 2026-12-27 · **Phase:** Der Nutzer hat am 2026-12-27 „Ja, so bauen“ gewählt (vorerst nur mit
+simulierten Routern). Pakete 1 bis 3 gebaut, durch `pause_engine.PAUSE_RELEASED = False` gesperrt.
+Nichts davon war an einem echten Router.
 Herkunft: Punkt 3 in [TODO.md](../../TODO.md), Vergleich mit ähnlicher Software.
 
 ## Ziel
@@ -29,12 +31,14 @@ table inet ha_pause {
 
 - **Nichts wird dauerhaft gespeichert.** Keine Änderung an `/etc/config/firewall`, also auch keine
   Drift-Meldung im Configuration Manager. Ein Neustart des Routers löscht jede Pause.
-- **Jede Pause hat ein Ablaufdatum: 30 Minuten.** Home Assistant verlängert sie spätestens alle
-  10 Minuten, solange der Schalter auf „Pause“ steht. Das Ende überwacht der Router-Kernel selbst.
+- **Jede Pause hat ein Ablaufdatum: 30 Minuten.** Home Assistant verlängert sie nach
+  etwa 10 Minuten (spätestens 15), solange der Schalter auf „Pause“ steht. Das Ende überwacht der Router-Kernel selbst.
 - **Verlängern heißt löschen und neu eintragen** in einem Schritt. Nur erneutes `add` verlängert die
   Zeit nicht (im Versuch gemessen).
-- **WAN-Geräte** kommen aus der WAN-Zone der Firewall. Tunnel mit Standardroute (VPN) zeigt die
-  Einrichtung an, der Administrator bestätigt die Liste. Ist sie leer oder unklar: keine Einrichtung.
+- **WAN-Geräte** sind die WAN-Zone der Firewall und jedes Gerät mit Standardroute (VPN-Tunnel). Das
+  Hilfsprogramm liest sie bei jedem Setzen und Verlängern neu. Findet es keines, lehnt es ab.
+- **Laufende Verbindungen** des Geräts löscht das Hilfsprogramm beim Pausieren aus der
+  Verbindungstabelle (`/proc/net/nf_conntrack`, OpenWrt-Kernel). Nötig bei Flow-Offloading.
 
 ## Was passiert, wenn …
 
@@ -44,7 +48,7 @@ table inet ha_pause {
 | Home Assistant fällt aus | Internet kommt nach höchstens 30 Minuten von selbst zurück |
 | Gateway startet neu | Internet ist zunächst frei, HA setzt die Pause beim nächsten Abruf neu |
 | Firewall wird neu geladen | Pause bleibt (eigene Tabelle) |
-| Einschalten der Pause schlägt fehl | Schalter bleibt auf „Internet an“, HA zeigt den Fehler |
+| Einschalten der Pause schlägt fehl | HA zeigt den Fehler und merkt sich keine Pause; der Schalter ist „unbekannt“, bis der Router wieder antwortet |
 | Aufheben schlägt fehl | HA verlängert ab sofort nicht mehr; Ende nach höchstens 30 Minuten, Hinweis im Schalter |
 | Antwort des Routers unklar | Zustand „unbekannt“, nie als Erfolg gemeldet; Klärung durch Lesen der Tabelle |
 | Firmware-Update des Routers | Hilfsprogramm fehlt danach, Internet frei, Hinweis „neu einrichten“ |
@@ -79,10 +83,8 @@ umlegen, sonst wird die Pause neu gesetzt).
 - Mobilfunk am Handy und fremde WLANs lassen sich nicht sperren.
 - Wechselt ein Gerät seine private MAC oder steckt es am Kabel statt im WLAN, gilt die Pause für die
   neue MAC nicht. Einem Eintrag lassen sich deshalb mehrere MACs zuordnen.
-- **Flow-Offloading:** beschleunigte Verbindungen laufen an der Forward-Kette vorbei
-  ([Kernel-Doku](https://docs.kernel.org/6.6/networking/nf_flowtable.html)). Laufende Verbindungen
-  können also weiterlaufen. Vor dem Bau der Oberfläche klären: gezielt über `conntrack` beenden oder
-  die Funktion bei eingeschaltetem Offloading nicht anbieten.
+- **Hardware-Offloading** (in der Firewall einstellbar) ist nicht geprüft. Mit Software-Offloading
+  endet eine laufende Verbindung sofort (siehe Prüfung).
 - Nur OpenWrt mit nftables (fw4, ab 22.03) und nur, wenn das Gateway wirklich routet.
 
 ## Versuch vom 2026-12-27
@@ -100,8 +102,24 @@ Kernel 6.18, nftables 1.0.9, IPv4 mit TCP. Kein OpenWrt, kein echter Router.
 | Aufheben | sofort wieder da |
 | `add` auf einen vorhandenen Eintrag | verlängert **nicht**; löschen und neu eintragen schon |
 
-**Nicht geprüft:** IPv6 (im Testkernel aus), UDP/QUIC, Flow-Offloading (fehlt im Testkernel),
-rpcd-Plugin, echtes OpenWrt.
+## Prüfung auf echtem OpenWrt (virtuelle Maschine, 2026-12-27)
+
+OpenWrt 25.12.7 x86-64 (Kernel 6.12, nftables 1.1.6) in QEMU mit simulierten Geräten,
+wiederholbar mit `scripts/openwrt_vm_test.py`:
+
+- TCP und UDP ins Internet gesperrt, Heimnetz und andere Geräte nicht; laufende Verbindung beendet.
+- Pause übersteht den Neustart der Firewall und des WAN, endet nach Ablauf und nach einem
+  Router-Neustart.
+- **Flow-Offloading:** Ohne Zutun lief eine beschleunigte Verbindung trotz Pause weiter (gemessen).
+  Seit das Hilfsprogramm die Verbindungen des Geräts löscht, endet sie sofort.
+- Falsche MAC, Befehle in der MAC und falsche Zeiten werden abgelehnt; höchstens 32 Geräte.
+
+Von Hand in derselben Maschine geprüft, nicht Teil des Skripts: IPv6 gesperrt und wieder frei; ein
+Benutzer mit nur diesen vier Rechten darf pausieren, ein anderer und ein Aufruf ohne Anmeldung nicht;
+80 Aufrufe ließen den Speicher von rpcd unverändert (knapp 2 MB).
+
+**Nicht geprüft:** OpenWrt 22.03 bis 24.10, Hardware-Offloading, PPPoE, VPN als Standardroute, echte
+Router.
 
 ## Tests
 
@@ -110,17 +128,17 @@ rpcd-Plugin, echtes OpenWrt.
    Abbruch nach dem Senden, fehlende Rechte, Router-Neustart, fehlendes Plugin. Die aufgezeichnete
    Aufrufliste belegt: Funktion aus = kein zusätzlicher Aufruf.
 3. **Echtes nftables im Testnetz:** der Versuch oben als Test, dazu das Plugin mit falschen Eingaben.
-4. **Echtes OpenWrt in einer virtuellen Maschine** (x86): rpcd, ACL, fw4-Neuladen, Neustart, IPv6, UDP,
-   Flow-Offloading, Speicherverbrauch von rpcd bei vielen Aufrufen.
+4. **Echtes OpenWrt in einer virtuellen Maschine** (x86), siehe oben. Ersetzt Stufe 3.
 5. **Ein echtes Gateway,** erst nach 1–4 und mit ausdrücklicher Freigabe des Nutzers, mit einem
    Testgerät. Danach Entscheidung über den Riegel.
 
-## Pakete (je ein PR)
+## Pakete (1 bis 3 in einem PR)
 
-1. Hilfsprogramm und nftables-Teil mit Tests der Stufe 3
-2. Modell, Speicher und Router-Aufrufe in `api.py`, Stufen 1 und 2
-3. Prüfung in der virtuellen Maschine, Entscheidung zu Flow-Offloading
-4. Einrichtung, Rechte, Audit
+1. ✅ Hilfsprogramm `router_files/ha_openwrt_pause`
+2. ✅ Modell, Speicher und Router-Aufrufe (`pause_model.py`, `pause_engine.py`, `api.py`), Stufen 1 und 2
+3. ✅ Prüfung in der virtuellen Maschine; Flow-Offloading gelöst, siehe oben
+4. Einrichtung, Rechte, Audit; Schutz für Home Assistant selbst (heute sind nur Router, Access Points
+   und Switches geschützt); beim Ausschalten der Option Pausen und Hilfsprogramm entfernen
 5. Schalter, Auswahl der Geräte, Anzeige in „Einfach“ und „Experte“, Nutzerdoku, Blueprint „Nachtruhe“
 6. Abnahme am echten Router (nur mit Freigabe), Riegel
 
