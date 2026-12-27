@@ -77,6 +77,12 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
+- [ ] **Automatische Kanalwahl: erster echter Kanalwechsel.** Die Automatik hat an einem echten Router noch
+  keinen Kanal umgestellt, weil es an der Anlage keinen sicheren Schritt gibt (Stand 2026-12-27). Beim
+  ersten Wechsel Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen. (WLAN-Abstimmung)
+- [ ] **5 GHz: 160 MHz oder 80 MHz?** Vier Funkmodule senden 160 MHz breit und teilen sich zwei Blöcke. Mit
+  80 MHz blieben deutlich weniger Überschneidungen. Das kostet Spitzentempo und ist eine Entscheidung einer
+  Fachperson, die Automatik ändert keine Kanalbreite. (WLAN-Abstimmung)
 - [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
   (WLAN-Abstimmung)
 - [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
@@ -232,9 +238,6 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
-- [ ] **Anbindung an echte Router** (Kanal setzen in `api.py`, als Aktion im Katalog des gemeinsamen
-  Schreibwegs von Self-Healing) und ein Schalter „automatische Kanalwahl“. Erst nach Rückfrage beim
-  Nutzer; `WRITE_PATH_RELEASED` bleibt bis dahin `False`. (WLAN-Abstimmung)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -557,8 +560,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Abstimmung aller Router** als Karte in „Einfach“ und Tab in „Experte“: Schritte mit Klasse,
   Gründen, Reihenfolge und Rückweg (`tests/test_wifi_tune_v1620.py`, im Browser mit Beispieldaten
   geprüft).
-- [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet; gesperrt, ohne
-  Anbindung an echte Router.
+- [x] **Automatischer Lauf** gebaut und gegen sieben simulierte Router getestet.
+- [x] **Automatische Kanalwahl für echte Router:** Kanal setzen in `api.py`, Schreiber unter der
+  Reparatursperre, Schalter für Administratoren (ab Werk aus), nächtlicher Lauf, Pause nach einem
+  Fehlschlag (`tests/test_wifi_auto_channel_v1680.py`, im Browser mit Beispieldaten geprüft). Eigener
+  Riegel `WIFI_AUTO_RELEASED`, offen mit Zustimmung des Nutzers (2026-12-27).
+- [x] **Heutige Kanäle neu bewertet (2026-12-27):** elf Überschneidungen, kein sicherer Schritt; 2,4 GHz am
+  Minimum, 5 GHz nur über Radarkanäle oder schmalere Kanäle.
 - [x] **Am echten Panel geprüft (1.62.0, 2026-12-27, nur ansehend):** elf Überschneidungen, davon zwei
   vermeidbar; keine Suche gestartet.
 - [x] **Kanalbreite, Sendeleistung, Roaming:** Hinweise für eine Fachperson und gemessene

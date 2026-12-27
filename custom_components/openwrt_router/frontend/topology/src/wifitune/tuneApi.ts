@@ -1,7 +1,7 @@
 /**
- * tuneApi.ts — client of the fleet Wi-Fi tuning. One read route, and one
- * POST that starts a neighbour scan (administrators only). There is no
- * route that changes a channel.
+ * tuneApi.ts — client of the fleet Wi-Fi tuning. One read route, a POST
+ * that starts a neighbour scan and two for the automatic channel choice
+ * (switch, run now); all three POSTs are for administrators only.
  */
 
 import { apiRequest, type HassLike } from '../api';
@@ -13,5 +13,7 @@ export function createTuneApi(getHass: () => HassLike | null): TuneApi {
   return {
     load: () => apiRequest(getHass, 'GET', `${BASE}/tuning`),
     scan: () => apiRequest(getHass, 'POST', `${BASE}/neighbours/scan`, {}),
+    setAuto: enabled => apiRequest(getHass, 'POST', `${BASE}/tuning/automation`, { enabled }),
+    runAuto: () => apiRequest(getHass, 'POST', `${BASE}/tuning/automation/run`, {}),
   };
 }

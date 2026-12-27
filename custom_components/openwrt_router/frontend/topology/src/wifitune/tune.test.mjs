@@ -64,17 +64,18 @@ test('both views show the same numbers', () => {
 test('the simple card has no button and says that nothing is changed', () => {
   const html = renderToStaticMarkup(React.createElement(M.TuneCard, { api: M.createMockTuneApi(true), initial: M.MOCK_TUNE_AUTO }));
   assert.doesNotMatch(html, /<button/);
-  assert.match(text(html), /Automatik ist in dieser Version gesperrt/);
+  assert.match(text(html), /automatische Kanalwahl ist ausgeschaltet\. Es wird nichts an den Routern verändert/);
   assert.doesNotMatch(text(html), /dBm|DFS|phy\d/);
 });
 
-test('expert: every step has its reasons and a way back; the automation is locked', () => {
+test('expert: every step has its reasons and a way back; the automation is off', () => {
   const out = render('TuneView', M.MOCK_TUNE_AUTO);
   assert.match(out, /1\. AP Keller, 2,4 GHz: Kanal 1 → 6/);
   assert.match(out, /Radarkanal \(DFS\)/);
   assert.match(out, /Mesh-Verbindung/);
   assert.match(out, /zurück auf Kanal 36/);
-  assert.match(out, /Gesperrt\./);
+  assert.match(out, /Automatische Kanalwahl .*ausgeschaltet/);
+  assert.match(out, /Automatische Kanalwahl einschalten/);
   assert.match(out, /Kanal 1 .*4 WLANs, stärkstes -52 dBm/);
   assert.match(out, /Nachbar-WLANs suchen/);
   for (const s of M.MOCK_TUNE_AUTO.steps) for (const r of s.reasons) assert.ok(M.REASON_TEXT[r], r);
@@ -83,7 +84,7 @@ test('expert: every step has its reasons and a way back; the automation is locke
 test('with the radio analysis off both views say how to switch it on', () => {
   for (const view of ['TuneCard', 'TuneView']) {
     assert.match(render(view, M.MOCK_TUNE_ADMIN), /Geräte &amp; Dienste → OpenWrt Router → Konfigurieren|Geräte & Dienste → OpenWrt Router → Konfigurieren/);
-    assert.doesNotMatch(render(view, M.MOCK_TUNE_AUTO), /ausgeschaltet/);
+    assert.doesNotMatch(render(view, M.MOCK_TUNE_AUTO), /Die ist im Moment ausgeschaltet/);
   }
 });
 
@@ -123,7 +124,7 @@ test('every reason and scan code of the backend has a text', () => {
   }
 });
 
-test('the tab is registered; no file renders HTML, logs or changes a channel', () => {
+test('the tab is registered; no file renders HTML or logs', () => {
   M.installTune(M.createMockTuneApi(true));
   assert.ok(M.getEnterpriseTabs().some(t => t.id === 'wifitune' && t.title === 'WLAN-Abstimmung'));
   for (const name of readdirSync(here).filter(f => /\.(ts|tsx)$/.test(f))) {
@@ -132,5 +133,46 @@ test('the tab is registered; no file renders HTML, logs or changes a channel', (
     assert.doesNotMatch(src, /localStorage|sessionStorage/, name);
   }
   const api = readFileSync(join(here, 'tuneApi.ts'), 'utf8');
-  assert.equal((api.match(/'POST'/g) ?? []).length, 1, 'one POST: the neighbour scan');
+  assert.equal((api.match(/'POST'/g) ?? []).length, 3, 'the neighbour scan, the switch and one run');
+});
+
+test('automatic channel choice: every state has plain words, and only an admin gets the switch', () => {
+  const withAuto = (data, patch) => ({ ...data, automation: { ...data.automation, ...patch } });
+  const on = withAuto(M.MOCK_TUNE_AUTO, { state: 'on', enabled: true });
+  assert.match(render('TuneCard', on), /stellt nachts um 03:30 Uhr höchstens einen Kanal um/);
+  assert.match(render('TuneView', on), /Jetzt einen Schritt ausführen/);
+  assert.match(render('TuneView', on), /Ausschalten/);
+  // switched on, but nothing safe to do: says so instead of promising a change
+  const idle = withAuto(M.MOCK_TUNE_ADMIN, { state: 'on', enabled: true });
+  for (const view of ['TuneCard', 'TuneView']) assert.match(render(view, idle), /keinen Kanalwechsel, den sie sicher selbst machen kann/);
+  assert.doesNotMatch(render('TuneView', idle), /Jetzt einen Schritt ausführen/);
+  const paused = withAuto(M.MOCK_TUNE_AUTO, {
+    state: 'paused', enabled: true, paused: 'rolled_back',
+    runs: [{ at: 1_798_400_000, trigger: 'night', result: 'rolled_back', applied: 0, journal: [{ router: 'AP Keller', radio: 'phy0', from: 1, to: 6, outcome: 'rolled_back' }] }],
+  });
+  assert.match(render('TuneCard', paused), /pausiert, weil ein Kanalwechsel nicht geklappt hat/);
+  const out = render('TuneView', paused);
+  assert.match(out, /Wieder einschalten/);
+  assert.match(out, /der alte Kanal ist wieder eingestellt · AP Keller phy0: Kanal 1 → 6/);
+  const locked = withAuto(M.MOCK_TUNE_AUTO, { state: 'locked', released: false });
+  assert.match(render('TuneView', locked), /in dieser Version gesperrt/);
+  assert.doesNotMatch(render('TuneView', locked), /einschalten …/);
+  const guest = withAuto(M.MOCK_TUNE_AUTO, { can_switch: false });
+  assert.doesNotMatch(render('TuneView', guest), /Automatische Kanalwahl einschalten/);
+  assert.match(render('TuneView', guest), /kann nur ein Administrator/);
+  for (const code of ['done', 'nothing_to_do', 'fleet_incomplete', 'state_changed', 'rolled_back', 'rollback_failed', 'write_refused']) {
+    assert.notEqual(M.autoResult(code), 'unbekanntes Ergebnis', code);
+  }
+});
+
+test('the client has exactly three POSTs, all for administrators on the server', async () => {
+  const calls = [];
+  const hass = { callApi: async (method, path, body) => { calls.push([method, path, body]); return {}; } };
+  const api = M.createTuneApi(() => hass);
+  await api.setAuto(true);
+  await api.runAuto();
+  assert.deepEqual(calls, [
+    ['POST', 'openwrt_router/enterprise/wifi/tuning/automation', { enabled: true }],
+    ['POST', 'openwrt_router/enterprise/wifi/tuning/automation/run', {}],
+  ]);
 });

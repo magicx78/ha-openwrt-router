@@ -4,11 +4,24 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Automatische Kanalwahl** ([docs/wifi-tuning.md](docs/wifi-tuning.md)). Ein Administrator schaltet sie in
+  „Experte“ unter Enterprise → „WLAN-Abstimmung“ ein. Ab Werk ist sie aus. Eingeschaltet stellt die Integration
+  nachts um 03:30 Uhr höchstens einen Kanal um, und nur einen Wechsel der Gruppe „sicher automatisch“: kein
+  Radarkanal, kein Funkmodul mit Mesh oder Repeater-Verbindung, nie mehr Überschneidungen als vorher. Danach
+  prüft sie, ob das Funkmodul auf dem neuen Kanal sendet, und stellt sonst den alten zurück. Klappt ein Wechsel
+  nicht, pausiert sie, bis ein Administrator sie wieder einschaltet. Jede Änderung erscheint als
+  Benachrichtigung und im Audit-Log. „Einfach“ sagt in einem Satz, ob sie an ist und was sie tut.
+  An einem echten Router hat sie noch keinen Kanal umgestellt; geprüft ist sie mit simulierten Routern.
+- Neuer Router-Aufruf nur für diesen Zweck: `uci set` und `uci commit` des Werts `channel` eines Funkmoduls.
+  Ohne eingeschaltete Automatik wird er nie benutzt.
+
 ### Fixed
 
 - **Netzwerkdiagnose, „Einzelheiten“:** Ein „nein“ sieht neutral aus, wo der Messpunkt nicht zutrifft, zum Beispiel bei
   einem Router ohne IPv6. Vorher stand es in Rosa wie ein Fehler.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-idle1`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-autochannel-1`.
 
 ## [1.67.0] - 2026-12-27
 

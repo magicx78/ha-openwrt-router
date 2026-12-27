@@ -41,7 +41,7 @@ reason                      class    why
 ==========================  =======  =========================================
 
 Nothing here applies anything; :mod:`wifi_tune_run` runs ``auto`` steps
-against a writer, and no writer for real routers exists in this release.
+against a writer, started only by :mod:`wifi_tune_engine`.
 """
 
 from __future__ import annotations

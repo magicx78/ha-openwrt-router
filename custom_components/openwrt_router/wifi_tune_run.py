@@ -3,13 +3,9 @@
 Runs the ``auto`` steps of :mod:`wifi_tune` one after the other against a
 :class:`RadioWriter`. Developer document: ``docs/wifi-tuning.md``.
 
-**Locked on delivery.** This release has no writer for real routers and no
-route, service or option that starts a run: the only writers are the
-simulated fleets of the tests. :func:`async_run` also asks the delivery latch
-of the shared write path before EVERY step (``released``, in production
-:func:`heal_engine.write_path_released`, a code constant that is False), so a
-closed latch means no call at all. Opening it for real routers needs the
-user's explicit approval first.
+The writer for real routers and everything that decides whether a run may
+start (latch, switch, pause) is :mod:`wifi_tune_engine`. :func:`async_run`
+asks ``released`` before EVERY step, so a closed latch means no call at all.
 
 Rules of a run (each one stops the run, nothing is retried):
 

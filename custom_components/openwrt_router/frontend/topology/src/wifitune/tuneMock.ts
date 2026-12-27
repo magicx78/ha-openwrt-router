@@ -9,7 +9,7 @@ const step = (extra: Partial<TuneStep>): TuneStep => ({
 });
 
 const NO_SCAN = { running: false, started_at: null, radios: [] };
-const LOCKED = { released: false, writer: false, state: 'locked' };
+const OFF: TuneData['automation'] = { released: true, writer: true, state: 'off', enabled: false, paused: null, night: '03:30', runs: [], can_switch: true };
 
 const NOT_MEASURED = { strong: 0, medium: 0, weak: 0, not_heard: 0, unknown: 0 };
 
@@ -72,7 +72,7 @@ export const MOCK_TUNE_AUTO: TuneData = {
       { router: 'Router Test', radio: 'phy1', band: '5g', outcome: 'cac_unknown' },
     ] },
   },
-  automation: LOCKED,
+  automation: OFF,
   can_scan: true,
 };
 
@@ -93,7 +93,7 @@ export const MOCK_TUNE_ADMIN: TuneData = {
     step({ router: 'gateway', radio: 'phy1', band: '5g', channel_now: 36, channel: 100, width_mhz: 160, rollback_channel: 36, class: 'admin', reasons: ['dfs_target'] }),
   ],
   neighbours: { known: false, radios: [], bands: [], scan: NO_SCAN },
-  automation: LOCKED, can_scan: true, status: 'off',
+  automation: OFF, can_scan: true, status: 'off',
 };
 
 export const MOCK_TUNE_TUNED: TuneData = {
@@ -110,13 +110,27 @@ const SCENARIOS: Record<string, TuneData> = {
 };
 
 export function createMockTuneApi(admin: boolean, scenario = 'auto'): TuneApi {
-  let data: TuneData = { ...(SCENARIOS[scenario] ?? MOCK_TUNE_AUTO), can_scan: admin };
+  const base = SCENARIOS[scenario] ?? MOCK_TUNE_AUTO;
+  let data: TuneData = { ...base, can_scan: admin, automation: { ...base.automation, can_switch: admin } };
   if (scenario === 'scan') data = { ...data, neighbours: { ...data.neighbours, scan: { ...data.neighbours.scan, running: true } } };
+  const auto = (patch: Partial<TuneData['automation']>) => {
+    data = { ...data, automation: { ...data.automation, ...patch } };
+    return data.automation;
+  };
   return {
     load: async () => data,
     scan: async () => {
       data = { ...data, neighbours: { ...data.neighbours, scan: { ...data.neighbours.scan, running: true } } };
       return { started: true, reason: null };
+    },
+    setAuto: async on => auto({ enabled: on, state: on ? 'on' : 'off', paused: null }),
+    runAuto: async () => {
+      const s = data.steps.find(x => x.class === 'auto');
+      const run = {
+        at: 1_798_400_000, trigger: 'admin', result: s ? 'done' : 'nothing_to_do', applied: s ? 1 : 0,
+        journal: s ? [{ router: s.router, radio: s.radio, from: s.channel_now, to: s.channel, outcome: 'applied' }] : [],
+      };
+      return { ...auto({ runs: [run, ...(data.automation.runs ?? [])] }), started: true };
     },
   };
 }

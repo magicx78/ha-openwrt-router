@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntryState
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_call_later
@@ -63,6 +64,7 @@ from .const import (
     RADIO_KEY_ENABLED,
     RADIO_KEY_ROAMING,
     RADIO_KEY_SSID,
+    is_switch_entry,
 )
 from .issues import (
     ISSUE_CHANNEL_PLAN_CONFLICT,
@@ -77,7 +79,7 @@ from .wifi_balance import balance_output
 from .wifi_neighbours import NeighbourStore
 from .wifi_neighbours import mutual as neighbour_mutual
 from .wifi_neighbours import overview as neighbour_overview
-from .wifi_tune import tuning_output
+from .wifi_tune import Step, tuning_output, tuning_steps
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -564,6 +566,62 @@ def async_get_neighbour_store(hass: HomeAssistant) -> NeighbourStore:
     return store
 
 
+def _tuning_inputs(
+    hass: HomeAssistant, now: float
+) -> tuple[dict[str, Any], list[Radio], dict[str, Any]]:
+    """Plan, radios and the keyword arguments of :func:`wifi_tune.tuning_steps`."""
+    from .net_engine import async_get_engine
+
+    radios, mesh = _fleet_radios(hass)
+    rf = rf_pair_evidence(hass)
+    plan = fleet_plan(
+        radios, mesh_pairs=mesh, rf=rf, allowed=rf_allowed_channels(hass, radios)
+    )
+    engine = async_get_engine(hass)
+    held = {r.entry_id for r in radios if engine and engine.in_maintenance(r.entry_id)}
+    return (
+        plan,
+        radios,
+        {
+            "mesh_pairs": mesh,
+            "rf": rf,
+            "neighbours": async_get_neighbour_store(hass).fresh(now),
+            "held": held,
+        },
+    )
+
+
+@callback
+def wifi_tuning_steps(hass: HomeAssistant, now: float | None = None) -> list[Step]:
+    """The steps the panel shows, as objects (for the automatic run)."""
+    plan, radios, kwargs = _tuning_inputs(hass, time.time() if now is None else now)
+    return tuning_steps(plan, radios, **kwargs)
+
+
+@callback
+def fleet_complete(hass: HomeAssistant) -> bool:
+    """True when every loaded router answered its last poll.
+
+    A router that does not answer is missing in the plan: its channels
+    would look free. The automatic run does nothing then.
+    """
+    seen = False
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.disabled_by is not None or entry.source == SOURCE_IGNORE:
+            continue
+        if is_switch_entry(entry):
+            continue
+        coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+        if (
+            entry.state is not ConfigEntryState.LOADED
+            or coordinator is None
+            or not coordinator.last_update_success
+        ):
+            return False
+        seen = True
+    return seen
+
+
 @callback
 def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[str, Any]:
     """The panel answer of the fleet Wi-Fi tuning (route ``tuning``).
@@ -571,25 +629,14 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
     The channel plan's evaluation (same numbers as the Repairs issue) turned
     into ordered, classified steps (:mod:`wifi_tune`), with the neighbour
     networks of the last scans. Router names are the entries' titles; no
-    MAC, no address, no SSID. ``automation`` says why nothing is applied:
-    the shared write path is not released and this release has no writer.
+    MAC, no address, no SSID. ``automation`` is the state of the automatic
+    channel choice (:mod:`wifi_tune_engine`).
     Display only: nothing here talks to a router.
     """
-    from .heal_engine import write_path_released
-    from .net_engine import async_get_engine
-
     now = time.time() if now is None else now
-    radios, mesh = _fleet_radios(hass)
-    rf = rf_pair_evidence(hass)
-    plan = fleet_plan(
-        radios, mesh_pairs=mesh, rf=rf, allowed=rf_allowed_channels(hass, radios)
-    )
+    plan, radios, kwargs = _tuning_inputs(hass, now)
     store = async_get_neighbour_store(hass)
-    engine = async_get_engine(hass)
-    held = {r.entry_id for r in radios if engine and engine.in_maintenance(r.entry_id)}
-    out = tuning_output(
-        plan, radios, mesh_pairs=mesh, rf=rf, neighbours=store.fresh(now), held=held
-    )
+    out = tuning_output(plan, radios, **kwargs)
     out["neighbours"] = neighbour_overview(store, radios, now)
     txpower: dict[tuple[str, str], Any] = {}
     usteer: dict[str, tuple[str, Any]] = {}
@@ -624,11 +671,9 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
             mutual=lambda a, b: neighbour_mutual(store, a, b, now),
         )
     )
-    out["automation"] = {
-        "released": write_path_released(),
-        "writer": False,
-        "state": "locked",
-    }
+    from .wifi_tune_engine import automation_status
+
+    out["automation"] = automation_status(hass)
     return out
 
 
