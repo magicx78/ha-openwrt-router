@@ -57,6 +57,7 @@ ha-openwrt-router/
 │   ├── net_*.py                # Network Intelligence (net_engine, net_rules, net_query)
 │   ├── tm_*.py                 # Network Time Machine: Phase A (tm_sources, tm_query, tm_views), eigener Verlauf B/C (tm_marks, tm_store, tm_engine, tm_clients); Tab „Zeitreise“ in frontend/…/enterprise/timemachine
 │   ├── heal_*.py               # Self-Healing (Phase 7, docs/self-healing.md): Modell + Speicher (heal_model, heal_store; ab 1.59.0 Minor 3), Engine nur Observe + lesende Routen (heal_engine mit MemoryFactsProvider, heal_views; Schalter self_healing_enabled); ab 1.59.2 heal_executor (einziger Aufrufer von restart_service_typed), Nachprüfung und schreibende Admin-Routen, gesperrt durch heal_engine.WRITE_PATH_RELEASED = False; ab 1.59.3 Tab mit Bedienung (nur bei offenem Riegel), Admin-Schritte, blocked_by, Gesamtüberblick docs/self-healing.md Abschnitt 18; Schreibweg-Plan docs/plans/2026-12-06-self-healing-c2-schreibweg.md
+│   ├── weekly_*.py            # Wochenbericht (docs/weekly-report.md): Logik (weekly_model), Aufzeichnung aus dem Speicher ohne Router-Aufruf (weekly_engine, eine Instanz je HA), Routen (weekly_views)
 │   ├── follow_*.py             # Master-Router (docs/plans/2026-12-01-master-router.md): reine Logik (follow_model), Laufzeit-Controller + Schalter-Hook (follow_engine); Option follow_master_enabled
 │   ├── discovery_*.py          # Automatische Router-Erkennung (docs/plans/2026-12-01-discovery.md): Modell (discovery_model), Kandidaten aus DHCP/LLDP (discovery_candidates), anonyme Prüfung + Flow-Start (discovery_scout); Option discovery_suggest
 │   ├── llm_*.py                # LLM-Konnektor v1, nur lesend (docs/llm-connector.md, Plan docs/plans/2026-12-07-llm-connector-v1.md): Ausgabe + Maskierung (llm_output), Audit + Ratenlimit (llm_audit), sieben Werkzeuge ohne Router-Aufruf (llm_tools), Schalter + Registrierung (llm_setup), einziger Nutzer von helpers.llm/probatio (llm_api, erst nach dem Gate); Option llm_connector_enabled
@@ -66,7 +67,7 @@ ha-openwrt-router/
 │   ├── brand/                  # icon.png + icon.svg (für HACS Validation)
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,2 MB), eingecheckt
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, weekly/ = Wochenbericht)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback

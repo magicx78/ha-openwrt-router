@@ -100,6 +100,8 @@ BUNDLE_VERSIONS = {
     "c24391e3f3d887f066fc3e8766288f51dba34f360effea2b0804b1aaddbdc59c": "20261227-simpleview-1",
     # "Kein Internet" only after a ping was tried
     "16d88ba006c29649bf0ac289e071f9ce8c3c0ef8dadad3aed8ddc32c0b32e08e": "20261227-simpleview-2",
+    # weekly report (card in "Einfach", tab in "Experte")
+    "d03703ecb696c52572f32f3c0877afabbd171b0d31d0cdeecef879a44ad9a1af": "20261227-weekly-1",
 }
 
 CDN_HOSTS = (

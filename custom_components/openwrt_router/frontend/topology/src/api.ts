@@ -1174,7 +1174,7 @@ function queryString(query?: IntelQuery): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-async function intelOnce<T>(
+async function requestOnce<T>(
   hass: HassLike,
   method: 'GET' | 'POST',
   path: string,
@@ -1184,7 +1184,7 @@ async function intelOnce<T>(
   const token = forceCallApi ? undefined : hassAccessToken(hass);
   try {
     if (token) {
-      const response = await window.fetch(`/api/openwrt_topology/intelligence/${path}`, {
+      const response = await window.fetch(`/api/${path}`, {
         method,
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1212,7 +1212,7 @@ async function intelOnce<T>(
     }
     return await hass.callApi<T>(
       method,
-      `openwrt_topology/intelligence/${path}`,
+      path,
       body as Record<string, unknown> | undefined,
     );
   } catch (err) {
@@ -1220,8 +1220,8 @@ async function intelOnce<T>(
   }
 }
 
-/** One request to the intelligence API; a 401 is retried once with a refreshed token. */
-async function intelRequest<T>(
+/** One JSON request to `/api/<path>`; a 401 is retried once with a refreshed token. */
+export async function apiRequest<T>(
   getHass: () => HassLike | null,
   method: 'GET' | 'POST',
   path: string,
@@ -1231,13 +1231,16 @@ async function intelRequest<T>(
   if (!hass) throw new TopologyFetchError('Home Assistant not connected', null);
   if (hass.auth?.expired) await refreshToken(hass);
   try {
-    return await intelOnce<T>(hass, method, path, body, false);
+    return await requestOnce<T>(hass, method, path, body, false);
   } catch (err) {
     if (!(err instanceof TopologyFetchError) || err.status !== 401) throw err;
   }
   const refreshed = await refreshToken(hass);
-  return intelOnce<T>(hass, method, path, body, !refreshed);
+  return requestOnce<T>(hass, method, path, body, !refreshed);
 }
+
+const intelRequest = <T,>(getHass: () => HassLike | null, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> =>
+  apiRequest<T>(getHass, method, `openwrt_topology/intelligence/${path}`, body);
 
 /** Client of /api/openwrt_topology/intelligence/* (reads engine memory only). */
 export interface IntelApi {

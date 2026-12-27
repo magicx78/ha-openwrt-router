@@ -18,7 +18,13 @@ Stand: 2026-12-27 · Version: v1.59.15
 - [ ] **Startassistent für neue Router,** Schritt für Schritt.
 - [ ] **Fachbegriffe erklären:** in „Experte“ beim Antippen.
 - [ ] **Gäste-WLAN mit QR-Code** in „Einfach“; Rechte und Umgang mit dem Kennwort vorher klären.
-- [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
+- [x] **Wochenbericht** (docs/weekly-report.md): Probleme, neue WLAN-Geräte, Datenmenge, Lücken;
+  Benachrichtigung zum Einschalten. Mit Tests und Beispieldaten im Browser geprüft.
+- [ ] **Wochenbericht nach dem Update prüfen:** laufende Woche füllt sich, ein Neustart von Home
+  Assistant erscheint als Lücke, am Montag danach steht der fertige Bericht da; Benachrichtigung
+  einmal einschalten.
+- [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll,** sobald dieses auf main ist. Die
+  Anbindung ist gebaut; danach beide zusammen einmal prüfen.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 
 ### Offen aus der Fehlersuche 2026-12-27

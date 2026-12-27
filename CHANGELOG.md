@@ -14,7 +14,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
   **Folge:** Ohne gespeicherte Wahl starten Administratoren wie bisher mit „Experte“, alle anderen
   Benutzer eines freigegebenen Panels mit „Einfach“. Der Schalter ändert nur die Anzeige; Rechte
   prüft weiter das Backend.
-- Bundle neu gebaut, `_PANEL_VERSION` `20261227-simpleview-2`.
+- **Wochenbericht über das Netz** ([docs/weekly-report.md](docs/weekly-report.md)): Probleme, neue
+  WLAN-Geräte, geladene und gesendete Datenmenge und wie viele Geräte gleichzeitig im WLAN waren. In „Einfach“
+  steht er als Karte in Alltagssprache, in „Experte“ als Tab „Wochenbericht“ unter „Enterprise“ mit
+  allen Zahlen. Zeiten ohne Daten nennt der Bericht ausdrücklich. Er nutzt nur, was die Integration
+  ohnehin abfragt, und bleibt in Home Assistant. Gespeichert werden die letzten 12 Wochen.
+- **Benachrichtigung zum Wochenbericht,** montags ab 8 Uhr in Home Assistant. Sie ist aus und lässt
+  sich von Administratoren im Panel einschalten. Unabhängig davon gibt es das Ereignis
+  `openwrt_router_weekly_report_event` für eigene Automationen, zum Beispiel aufs Handy.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-weekly-1`.
 
 ### Fixed
 

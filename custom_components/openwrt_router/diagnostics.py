@@ -887,3 +887,25 @@ async def async_get_config_entry_diagnostics(
 
 
 # --- end LLM connector
+
+
+# --- Weekly report: flags and counters only
+_async_get_config_entry_diagnostics_llm = async_get_config_entry_diagnostics
+
+
+@_sec_wraps(_async_get_config_entry_diagnostics_llm)
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant,
+    entry: OpenWrtConfigEntry,
+) -> dict[str, Any]:
+    """Diagnostics of the entry plus the weekly report block (routers only)."""
+    diagnostics = await _async_get_config_entry_diagnostics_llm(hass, entry)
+    if not is_switch_entry(entry):
+        from .weekly_engine import async_get_weekly_report
+
+        weekly = async_get_weekly_report(hass)
+        diagnostics["weekly_report"] = weekly.summary() if weekly else None
+    return diagnostics
+
+
+# --- end weekly report

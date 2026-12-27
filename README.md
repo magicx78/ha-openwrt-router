@@ -122,6 +122,16 @@ Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zei
 
 ➡️ [Zur Time Machine](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/time-machine.md)
 
+### 🗓️ Wochenbericht
+
+- **Was war los, was ist neu?** Probleme der Woche, neue WLAN-Geräte, Datenmenge am Internetanschluss und die meisten gleichzeitigen WLAN-Geräte, von Montag bis Sonntag.
+- **Für alle lesbar:** In „Einfach“ eine Karte in Alltagssprache, in „Experte“ der Tab „Wochenbericht“ unter „Enterprise“ mit Tabellen.
+- **Ehrlich bei Lücken:** Lief Home Assistant nicht oder fehlen Daten, steht das im Bericht. „Ruhige Woche“ gibt es nur, wenn auch beobachtet wurde.
+- **Benachrichtigung** in Home Assistant montags ab 8 Uhr, ab Werk aus. Für eigene Automationen gibt es das Ereignis `openwrt_router_weekly_report_event`.
+- Keine zusätzlichen Router-Abfragen, nichts verlässt Home Assistant.
+
+Einzelheiten und Grenzen: [docs/weekly-report.md](docs/weekly-report.md).
+
 ### 🩹 Self-Healing (ab 1.53.0, nur beobachten)
 
 Wertet die Wurzelvorfälle von Network Intelligence aus und zeigt, welche Reparatur passen würde. **Self-Healing ändert nichts an einem Router**: keine Reparatur, keine Freigabe, nichts geschieht von selbst.

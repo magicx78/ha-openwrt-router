@@ -136,7 +136,9 @@ async def test_a_switch_entry_gets_no_block(fleet: Fleet) -> None:
 
 def test_the_block_sits_last_in_the_wrapper_chain() -> None:
     # every earlier block stays as it was; this wrapper only adds "follow"
-    # (the LLM connector block wraps it once more, unchanged)
+    # (the LLM connector and the weekly report wrap it once more, unchanged)
     follow = diag._async_get_config_entry_diagnostics_follow
     assert follow.__wrapped__ is diag._async_get_config_entry_diagnostics_heal
-    assert diag.async_get_config_entry_diagnostics.__wrapped__ is follow
+    llm = diag._async_get_config_entry_diagnostics_llm
+    assert llm.__wrapped__ is follow
+    assert diag.async_get_config_entry_diagnostics.__wrapped__ is llm

@@ -11,6 +11,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import topologyCSS from './topology.css?inline';
 import simpleCSS from './simple/simple.css?inline';
+import weeklyCSS from './weekly/weekly.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
 import { adaptSnapshot, createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
@@ -24,13 +25,15 @@ import { bindWifiHass } from './enterprise/wifi/register';
 import { bindTrafficHass } from './enterprise/traffic/register';
 import { bindTimeMachineHass } from './enterprise/timemachine/register';
 import { bindSelfHealingHass, installSelfHealingMock } from './enterprise/selfhealing/register';
+import { installWeekly } from './weekly/register';
+import { createWeeklyApi, type WeeklyApi } from './weekly/weeklyApi';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${weeklyCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -51,6 +54,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _hass: HassLike | null = null;
   // Network intelligence client (P7); reads the current hass on every call.
   private readonly _intel = createIntelApi(() => this._hass);
+  // Weekly report: card in "Einfach", Enterprise tab in "Experte".
+  private readonly _weekly = createWeeklyApi(() => this._hass);
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
   private _retryTimer: ReturnType<typeof setTimeout> | null = null;
   private _fetching = false;
@@ -83,6 +88,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     bindTimeMachineHass(() => this._hass);
     // Self-Healing Center tab (Enterprise): same hass; reads only (observe only in 1.53.0).
     bindSelfHealingHass(() => this._hass);
+    installWeekly(this._weekly);
   }
 
   connectedCallback() {
@@ -234,7 +240,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} isAdmin={this._hass?.user?.is_admin === true} />
+        <PanelRoot data={data} intel={this._intel} weekly={this._weekly} isAdmin={this._hass?.user?.is_admin === true} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -334,12 +340,21 @@ if (rootEl) {
   const devIntel = import.meta.env.DEV && devParams.has('diagnosemock') ? createIntelApi(() => null) : undefined;
   // ?nonadmin starts like a user without admin rights (view "Einfach").
   const devRoot = createRoot(devContainer);
+  let devWeekly: WeeklyApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} isAdmin={!devParams.has('nonadmin')} />
+      <PanelRoot data={data} intel={devIntel} weekly={devWeekly} isAdmin={!devParams.has('nonadmin')} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
+  // DEV ONLY — ?weeklymock shows the weekly report with invented weeks.
+  if (import.meta.env.DEV && devParams.has('weeklymock')) {
+    void import('./weekly/weeklyMock').then(m => {
+      devWeekly = m.createMockWeeklyApi(!devParams.has('nonadmin'));
+      installWeekly(devWeekly);
+      renderDev(MOCK_DATA);
+    });
+  }
   // DEV ONLY — a "poll" every 10 s moves the mock's byte counters on wan,
   // lan1 and lan2 (lan3 stays put), so the activity LEDs can be watched.
   if (import.meta.env.DEV && !devParams.has('switchmock')) {
