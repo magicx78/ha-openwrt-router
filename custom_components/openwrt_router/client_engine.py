@@ -103,6 +103,8 @@ _DATA_KEY = f"{DOMAIN}_client_stability"
 _FLUSH_KEY = f"{DOMAIN}_client_stability_flush"
 
 _HOUR = 3600
+# Time one poll may spend on the hourly table values of the clients
+WARM_BUDGET_S = 0.02
 _DAY = 86400
 # Root incidents whose routers' disconnects are infrastructure (plan 5):
 # every NI root except a WAN outage (Wi-Fi clients stay associated).
@@ -532,6 +534,9 @@ class ClientStability:
         self.entity_states: dict[str, ClientEntityState] = {}
         # MAC -> (hour index, active patterns) of the part W cache
         self._patterns: dict[str, tuple[int, int]] = {}
+        # Clients whose hourly values are not computed yet (_warm_week_values)
+        self._warm_hour: int | None = None
+        self._warm_todo: list[str] = []
         # MAC -> SSID of the last client list it was in (stored since 1.43)
         self._ssid: dict[str, str] = {}
         # MAC -> 7-day values of the table, cached per hour (1.43)
@@ -742,6 +747,7 @@ class ClientStability:
         if self._memory_from is None:
             self._memory_from = now
         self._remember_ssids(facts)
+        self._warm_week_values(now)
         self.schedule_save()
         if (
             self._last_publish is None
@@ -749,6 +755,23 @@ class ClientStability:
             or now < self._last_publish
         ):
             self._publish(now)
+
+    def _warm_week_values(self, now: float) -> None:
+        """Compute this hour's cached table values a few clients at a time.
+
+        Otherwise the first table request of every hour computes all clients
+        at once in the event loop (up to 1.4 s with 1000 clients).
+        """
+        hour = int(now // _HOUR)
+        if self._warm_hour != hour:
+            # Not in the first hour: values of the first polls would stay
+            # cached until the next hour.
+            if self._warm_hour is not None:
+                self._warm_todo = list(self.history.macs())
+            self._warm_hour = hour
+        until = time.perf_counter() + WARM_BUDGET_S
+        while self._warm_todo and time.perf_counter() < until:
+            self.week_values(self._warm_todo.pop(), now)
 
     def on_clock_shift(self, delta: float) -> None:
         """The engine clock jumped back by ``delta``."""

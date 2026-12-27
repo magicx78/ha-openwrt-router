@@ -474,6 +474,19 @@ async def test_provider_conflict_refuses_every_post(disks, tmp_path):
     await stop(env)
 
 
+async def test_signed_links_are_refused_on_every_get_route(disks, tmp_path):
+    env = await cm_env(disks, tmp_path)
+    async with http(env.hass) as h:
+        for view in cv.CONFIG_VIEWS:
+            if method_of(view) != "get":
+                continue
+            path = sample_path(view, router_id=env.rid)
+            resp = await h.call("get", f"{path}?authSig=abc")
+            assert resp.status == 400, view.name
+            assert resp.data["code"] == "invalid_request"
+    await stop(env)
+
+
 def test_views_are_bound_once():
     hass = SimpleNamespace(data={}, http=SimpleNamespace(register_view=None))
     registered: list[Any] = []

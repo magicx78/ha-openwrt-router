@@ -92,6 +92,8 @@ _LOGGER = logging.getLogger(__name__)
 BASE_URL = "/api/openwrt_topology/config"
 VIEW_NAME_PREFIX = "api:openwrt_topology:config:"
 BODY_MAX_BYTES = 4096
+# Query key of a signed link (homeassistant.components.http.auth)
+_SIGN_QUERY_PARAM = "authSig"
 LIST_LIMIT_DEFAULT = 50
 LIST_LIMIT_MAX = 200
 RETRY_AFTER_SECONDS = ROUTER_BUSY_RETRY_AFTER_S
@@ -928,7 +930,11 @@ class _ConfigView(HomeAssistantView):
 
 class _GetView(_ConfigView):
     async def get(self, request: web.Request, **match: str) -> web.StreamResponse:
-        """Read."""
+        """Read. A signed link is refused: it would work without a login."""
+        if _SIGN_QUERY_PARAM in request.query:
+            return error_response(
+                400, "invalid_request", error_class="invalid", retryable=False
+            )
         return await self._respond(request, match)
 
 

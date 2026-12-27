@@ -7,16 +7,20 @@ import React, { useCallback, useState } from 'react';
 import type { TopologyData } from '../types';
 import type { IntelApi } from '../api';
 import type { WeeklyApi } from '../weekly/weeklyApi';
+import type { VpnApi } from '../vpn/vpnApi';
 import type { UsageApi } from '../usage/usageApi';
 import type { HealApi } from '../healing/healApi';
 import type { TuneApi } from '../wifitune/tuneModel';
 import type { ConfigApi } from '../enterprise/config/configTypes';
+import type { RecordApi } from '../records/recordApi';
+import { RecordProvider } from '../records/RecordForm';
 import type { SidebarTab } from '../components/Sidebar';
 import type { LoadInternetLog } from '../internetlog/ilTypes';
 import { TopologyView } from '../TopologyView';
 import { SimpleView } from './SimpleView';
 import type { GuestApi } from './guestApi';
 import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
+import type { OpeningsApi } from '../openings/openingsApi';
 import { GlossaryProvider } from '../glossary/Glossary';
 
 interface Props {
@@ -25,18 +29,22 @@ interface Props {
   guest?: GuestApi;
   internetLog?: LoadInternetLog;
   weekly?: WeeklyApi;
+  vpn?: VpnApi;
+  openings?: OpeningsApi;
   usage?: UsageApi;
   heal?: HealApi;
   tune?: TuneApi;
   /** Router backups; handed over for administrators only. */
   backups?: ConfigApi;
+  /** Names and notes of the devices; absent in tests. */
+  records?: RecordApi;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
   /** Home Assistant's language, for the explanations of technical terms. */
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal, tune, backups, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, internetLog, weekly, openings, vpn, usage, heal, tune, records, backups, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -49,11 +57,13 @@ export function PanelRoot({ data, intel, guest, internetLog, weekly, usage, heal
 
   return (
     <GlossaryProvider language={language}>
+      <RecordProvider value={records}>
       {view === 'simple' ? (
-        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} usage={usage} heal={heal} tune={tune} backups={backups} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} usage={usage} heal={heal} tune={tune} backups={backups} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}
+      </RecordProvider>
     </GlossaryProvider>
   );
 }

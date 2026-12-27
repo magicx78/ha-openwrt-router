@@ -10,13 +10,16 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Zustand | Ein Satz, vier Kacheln | Statusleiste, Fußzeile, Messwerte |
 | Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem |
 | Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller |
+| Geräteakte | antippen, „Name und Notiz ändern“ ([device-records.md](device-records.md)) | im Tab „Clients“, dazu „Alle bekannten Geräte“ |
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, fünf Angaben, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schritte, Gründe, Nachbar-WLANs, Suche |
 | Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
+| Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
 | Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
+| VPN | läuft oder nicht, wer verbunden ist; nur wenn es eins gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen ([vpn-status.md](vpn-status.md)) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
 ## Regeln
@@ -42,5 +45,5 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 ## Entwicklung
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
-`mockData.ts`, für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
+`mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`).

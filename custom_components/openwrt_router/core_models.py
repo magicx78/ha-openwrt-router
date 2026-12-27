@@ -2860,8 +2860,9 @@ def plan_retention(
        usable manual or pre_* version (``KeepReason.MANUAL``).
     4. Over the size limit: evict kept versions except protected and newest
        usable: unusable first, then the oldest; manual/pre_* versions only
-       after every other one; no newer version is skipped to keep an older
-       one within a group. Still over: ``over_limit``, nothing forced. Every
+       after every other one, and if that frees more than needed, the newest
+       of the others stay; no newer version is skipped to keep an older one
+       within a group. Still over: ``over_limit``, nothing forced. Every
        eviction is listed in ``limit_deleted`` (manual/pre_* also in
        ``limit_deleted_manual``).
 
@@ -2955,6 +2956,7 @@ def plan_retention(
     by_id = {r.backup_id: r for r in items}
     total = sum(by_id[v].size_bytes for v in reasons)
     limit_deleted: list[str] = []
+    evicted: dict[str, set[KeepReason]] = {}
     if limit is not None and total > limit:
         evictable = [
             r
@@ -2974,9 +2976,21 @@ def plan_retention(
         for record in evictable:
             if total <= limit:
                 break
-            del reasons[record.backup_id]
+            evicted[record.backup_id] = reasons.pop(record.backup_id)
             limit_deleted.append(record.backup_id)
             total -= record.size_bytes
+        # A large manual version went last: give the newest of the others
+        # back while they fit, in order, so no newer one is skipped.
+        for record in reversed(evictable):
+            if not record.usable or record.backup_id not in limit_deleted:
+                continue
+            if record.reason in GFS_KEEP_REASONS and policy.uses_gfs:
+                continue
+            if total + record.size_bytes > limit:
+                break
+            reasons[record.backup_id] = evicted[record.backup_id]
+            limit_deleted.remove(record.backup_id)
+            total += record.size_bytes
     over_limit = limit is not None and total > limit
     limit_manual = [
         v

@@ -9,7 +9,6 @@ from custom_components.openwrt_router import (
     OpenWrtRuntimeData,
     async_setup_entry,
     async_unload_entry,
-    async_reload_entry,
     PLATFORMS,
 )
 from custom_components.openwrt_router.api import (
@@ -255,36 +254,6 @@ class TestUnloadEntry:
         hass.config_entries.async_unload_platforms.assert_awaited_once_with(
             entry, PLATFORMS
         )
-
-
-# =====================================================================
-# async_reload_entry
-# =====================================================================
-
-class TestReloadEntry:
-    @pytest.mark.asyncio
-    async def test_reload_delegates_to_config_entries(self):
-        """Reload goes through HA so the entry's on_unload callbacks run.
-
-        Calling unload/setup directly skipped them: the outage tracker and the
-        channel-plan listener of the old coordinator stayed registered.
-        """
-        hass = _make_hass()
-        hass.config_entries.async_reload = AsyncMock(return_value=True)
-        entry = _make_entry()
-
-        with patch(
-            "custom_components.openwrt_router.async_unload_entry", AsyncMock()
-        ) as unload, patch(
-            "custom_components.openwrt_router.async_setup_entry", AsyncMock()
-        ) as setup:
-            await async_reload_entry(hass, entry)
-
-        hass.config_entries.async_reload.assert_awaited_once_with(entry.entry_id)
-        unload.assert_not_awaited()
-        setup.assert_not_awaited()
-        hass.config_entries.async_unload_platforms.assert_not_awaited()
-        hass.config_entries.async_forward_entry_setups.assert_not_awaited()
 
 
 # =====================================================================
@@ -658,6 +627,7 @@ class TestOutageTrackerWiring:
         ) == [
             (hass, "openwrt_router", "acl_base_rights_missing_test_entry_id"),
             (hass, "openwrt_router", "ram_high_test_entry_id"),
+            (hass, "openwrt_router", "ssh_fallback_test_entry_id"),
         ]
 
 

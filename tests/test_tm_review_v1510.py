@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from options_kit import flat_texts
 import pytest
 from core_testkit import ADMIN_ID, FakeDisks, add_users
 from homeassistant.exceptions import ServiceValidationError
@@ -477,7 +478,7 @@ def test_k3_no_option_text_promises_host_names_are_never_shown() -> None:
     root = Path(tm_engine.__file__).parent
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         data = json.loads((root / name).read_text())
-        text = data["options"]["step"]["init"]["data_description"]
+        text = flat_texts(data["options"]["step"]["init"])["data_description"]
         both = text["time_machine_enabled"] + text["time_machine_clients"]
         assert "never stored or shown" not in both
         assert "nie gespeichert oder angezeigt" not in both

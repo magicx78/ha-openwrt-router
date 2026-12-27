@@ -464,7 +464,7 @@ The panel reads from these authenticated routes (`/api/openwrt_topology/intellig
 | GET / POST | `settings` | Read / change settings (POST admin) |
 
 Reading follows the topology panel rule: admins, or every user while the option
-"Show topology panel to all users" is on. Answers: 403 without permission, 400 for invalid
+"Open the panel for all users" is on. Answers: 403 without permission, 400 for invalid
 input, 404 for an unknown incident, 409 for an impossible status change, 503 while the engine
 is not loaded yet, 410 after the integration is unloaded.
 

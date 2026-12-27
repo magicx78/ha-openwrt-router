@@ -77,7 +77,7 @@ export class CardStore {
 
 export function errorText(status: number | null): string {
   if (status === 401 || status === 403) {
-    return 'Diese Karte zeigt Netzwerkdaten und ist nur für Administratoren freigegeben. Ein Administrator kann sie in den Optionen der Integration „OpenWrt Router“ freigeben: „Topologie-Panel allen Benutzern anzeigen“.';
+    return 'Diese Karte zeigt Netzwerkdaten und ist nur für Administratoren freigegeben. Ein Administrator kann sie in den Optionen der Integration „OpenWrt Router“ freigeben: „Panel für alle Benutzer öffnen“.';
   }
   if (status === 404 || status === 410) return 'Die Integration „OpenWrt Router“ ist gerade nicht geladen.';
   return 'Die Router-Daten konnten nicht geladen werden. Der nächste Versuch läuft automatisch.';

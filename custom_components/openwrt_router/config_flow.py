@@ -6,7 +6,8 @@ import asyncio
 import ipaddress
 import logging
 import re
-from typing import TYPE_CHECKING, Any, NamedTuple
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 import voluptuous as vol
 from homeassistant.config_entries import (
@@ -19,11 +20,14 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import Context, callback
-from homeassistant.data_entry_flow import InvalidData
+from homeassistant.data_entry_flow import InvalidData, section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 # Selectors of the configuration manager options (plan 2026-11-18, section 2)
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -48,10 +52,13 @@ from .api import (
 )
 from .const import (
     ABORT_DISCOVERY_ADDRESS,
+    ABORT_DISCOVERY_OFF,
     ABORT_NOT_OPENWRT,
     ABORT_SWITCH_ALREADY_CONFIGURED,
     ABORT_SWITCH_PORTS_UNKNOWN,
     ABORT_SWITCH_REAUTH,
+    AWAY_DELAY_MAX_S,
+    AWAY_DELAY_MIN_S,
     CONF_COMMUNITY,
     CONF_DEVICE_KIND,
     CONF_EXTENDED_WIFI_SENSORS,
@@ -63,10 +70,10 @@ from .const import (
     CONF_TOPOLOGY_PORT_DEBUG,
     CONFIG_BACKUP_SCHEDULES,
     DEFAULT_ACL_AUTO_DEPLOY,
+    DEFAULT_AWAY_DELAY_S,
     DEFAULT_CONFIG_BACKUP_SCHEDULE,
     DEFAULT_CONFIG_BACKUP_TIME,
     DEFAULT_CONFIG_DRIFT_CHECK,
-    DEFAULT_DISCOVERY_SUGGEST,
     DEFAULT_EXTENDED_WIFI_SENSORS,
     DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
@@ -93,12 +100,15 @@ from .const import (
     ERROR_SWITCH_GATEWAY_PORT,
     ERROR_TIMEOUT,
     ERROR_UNKNOWN,
+    ERROR_WIRED_PRESENCE_MAC,
     OPT_EXTENDED_WIFI_PREEXISTING,
     OPTION_ACL_AUTO_DEPLOY,
+    OPTION_AWAY_DELAY,
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
-    OPTION_DISCOVERY_SUGGEST,
+    OPTION_DISCOVERY_AUTO,
+    OPTION_DISCOVERY_SUGGEST_OLD,
     OPTION_FOLLOW_ALIGN_NOW,
     OPTION_FOLLOW_CATCH_UP,
     OPTION_FOLLOW_FOLLOWERS,
@@ -113,6 +123,8 @@ from .const import (
     OPTION_SWITCH_SCAN_INTERVAL,
     OPTION_TIME_MACHINE_CLIENTS,
     OPTION_TIME_MACHINE_ENABLED,
+    OPTION_WIRED_PRESENCE_AWAY_MIN,
+    OPTION_WIRED_PRESENCE_DEVICES,
     PROTOCOL_HTTP,
     PROTOCOL_HTTPS,
     PROTOCOL_HTTPS_INSECURE,
@@ -121,6 +133,8 @@ from .const import (
     SWITCH_RUNTIME_ATTR,
     SWITCH_SCAN_INTERVAL_MAX,
     SWITCH_SCAN_INTERVAL_MIN,
+    WIRED_PRESENCE_AWAY_MIN_MAX,
+    WIRED_PRESENCE_AWAY_MIN_MIN,
     is_switch_entry,
     normalise_switch_host,
     switch_unique_id,
@@ -129,6 +143,7 @@ from .core_models import DEFAULT_CONFIG_BACKUP_ENABLED, OPTION_CONFIG_BACKUP_ENA
 from .discovery_model import (
     DISCOVERED_IP_PREFIX,
     discoverable_ipv4,
+    discovery_enabled,
     known_fleet,
     normalize_mac,
 )
@@ -162,6 +177,7 @@ from .snmp_api import (
 from .ssl_util import ssl_context_for_protocol
 from .switch_model import MODELS as SWITCH_MODELS
 from .topology_panel import async_update_topology_panel_access
+from .wired_presence import away_after_minutes, normalize_selection, selected_macs
 
 if TYPE_CHECKING:
     from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
@@ -203,6 +219,60 @@ def _validate_host(host: str) -> str | None:
     return None
 
 
+# Sections of the options form; every other field stays on top. Only the form
+# is grouped: options are stored flat, as before.
+# The last section applies to all routers together, the others to one router;
+# the texts of the form say so. A field without a match goes to "router".
+_OPTION_SECTIONS: Final[dict[str, tuple[str, ...]]] = {
+    "router": (),
+    "config_backup": ("config_",),
+    "wifi": (CONF_EXTENDED_WIFI_SENSORS, "wifi_rf_"),
+    "traffic": ("traffic_",),
+    "expert": (OPTION_FOLLOW_MASTER_ENABLED, CONF_TOPOLOGY_PORT_DEBUG),
+    "fleet": (
+        OPTION_DISCOVERY_AUTO,
+        CONF_TOPOLOGY_PANEL_ALL_USERS,
+        "time_machine_",
+        OPTION_SELF_HEALING_ENABLED,
+        OPTION_LLM_CONNECTOR_ENABLED,
+    ),
+}
+_OPTIONS_GUIDE_URL: Final = (
+    "https://github.com/magicx78/ha-openwrt-router/blob/main/docs/router-options.md"
+)
+
+
+def _options_in_sections(schema: vol.Schema) -> vol.Schema:
+    """The flat options schema with its fields grouped, all but one closed."""
+    grouped: dict[str, dict[Any, Any]] = {name: {} for name in _OPTION_SECTIONS}
+    for key, value in schema.schema.items():
+        name = next(
+            (n for n, keys in _OPTION_SECTIONS.items() if str(key).startswith(keys)),
+            "router",
+        )
+        grouped[name][key] = value
+    return vol.Schema(
+        {
+            vol.Required(name): section(
+                vol.Schema(fields), {"collapsed": name != "router"}
+            )
+            for name, fields in grouped.items()
+            if fields
+        }
+    )
+
+
+def _options_flat(user_input: Mapping[str, Any]) -> dict[str, Any]:
+    """The submitted form without its sections."""
+    flat: dict[str, Any] = {}
+    for key, value in user_input.items():
+        if key in _OPTION_SECTIONS and isinstance(value, Mapping):
+            flat.update(value)
+        else:
+            flat[key] = value
+    return flat
+
+
 class OpenWrtOptionsFlow(OptionsFlow):
     """Options flow — extended Wi-Fi sensors, topology debug and panel audience."""
 
@@ -214,6 +284,21 @@ class OpenWrtOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         opts = self.config_entry.options
+        if user_input is not None:
+            user_input = _options_flat(user_input)
+        # --- Presence of cable devices: a typed MAC must be one; checked
+        # before anything is applied or saved.
+        if user_input is not None and OPTION_WIRED_PRESENCE_DEVICES in user_input:
+            macs, invalid = normalize_selection(
+                user_input[OPTION_WIRED_PRESENCE_DEVICES]
+            )
+            if invalid:
+                # "base": the form does not show errors of fields in a section
+                return self._show_init_form(
+                    user_input, {"base": ERROR_WIRED_PRESENCE_MAC}
+                )
+            user_input = {**user_input, OPTION_WIRED_PRESENCE_DEVICES: macs}
+        # --- end presence of cable devices
         # --- Master router (plan 2026-12-01, P3): box on -> a second step
         if (
             user_input is not None
@@ -226,6 +311,7 @@ class OpenWrtOptionsFlow(OptionsFlow):
         if user_input is not None:
             # Merge: async_create_entry replaces all options, internal keys too.
             new_opts = {**opts, **user_input}
+            new_opts.pop(OPTION_DISCOVERY_SUGGEST_OLD, None)
             was_on = opts.get(CONF_EXTENDED_WIFI_SENSORS, DEFAULT_EXTENDED_WIFI_SENSORS)
             is_on = new_opts.get(
                 CONF_EXTENDED_WIFI_SENSORS, DEFAULT_EXTENDED_WIFI_SENSORS
@@ -276,6 +362,12 @@ class OpenWrtOptionsFlow(OptionsFlow):
                     self.hass, self.config_entry.entry_id, new_opts
                 )
             # --- end Traffic Analytics
+            # --- Discovery of new routers: ONE switch for the fleet.
+            if OPTION_DISCOVERY_AUTO in user_input:
+                on = new_opts.get(OPTION_DISCOVERY_AUTO) is not False
+                new_opts[OPTION_DISCOVERY_AUTO] = on
+                _write_discovery_through(self.hass, self.config_entry, on)
+            # --- end discovery
             # --- Network Time Machine (Phase A): ONE switch for the fleet.
             # The value is written through to every other router entry, so
             # all entries agree; no update listener, no reload, never raises.
@@ -322,7 +414,15 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 await _apply_llm_connector_option(self.hass, llm_on)
             # --- end LLM connector
             return self.async_create_entry(title="", data=new_opts)
+        return self._show_init_form()
 
+    def _show_init_form(
+        self,
+        user_input: dict[str, Any] | None = None,
+        errors: dict[str, str] | None = None,
+    ) -> ConfigFlowResult:
+        """The options form; ``user_input`` keeps the entries after an error."""
+        opts = self.config_entry.options
         schema = vol.Schema(
             {
                 vol.Optional(
@@ -377,20 +477,22 @@ class OpenWrtOptionsFlow(OptionsFlow):
         # form shows the fleet state (off while any router has it off).
         schema = schema.extend(_self_healing_option_fields(self.hass, opts))
         # --- end Self-Healing
-        # --- Discovery way 2 (1.56.0, P3): per router, on by default; read
-        # by the discovery scout after every poll, no listener, no reload.
+        # --- Discovery of new routers: one switch for all, on by default;
+        # read after every poll and by every discovery flow, no reload.
+        schema = schema.extend(_discovery_option_fields(self.hass))
+        # --- end discovery
+        # Presence: read by the device trackers at every update, no reload.
         schema = schema.extend(
             {
                 vol.Optional(
-                    OPTION_DISCOVERY_SUGGEST,
-                    default=opts.get(
-                        OPTION_DISCOVERY_SUGGEST, DEFAULT_DISCOVERY_SUGGEST
-                    )
-                    is not False,
-                ): bool
+                    OPTION_AWAY_DELAY,
+                    default=opts.get(OPTION_AWAY_DELAY, DEFAULT_AWAY_DELAY_S),
+                ): vol.All(
+                    vol.Coerce(int),
+                    vol.Range(min=AWAY_DELAY_MIN_S, max=AWAY_DELAY_MAX_S),
+                )
             }
         )
-        # --- end discovery
         # --- Hint on new OpenWrt releases: per router, on by default; read
         # after every poll, no listener, no reload.
         schema = schema.extend(
@@ -430,7 +532,20 @@ class OpenWrtOptionsFlow(OptionsFlow):
         # LLM classes it needs; the form shows the fleet state.
         schema = schema.extend(_llm_connector_option_fields(self.hass, opts))
         # --- end LLM connector
-        return self.async_show_form(step_id="init", data_schema=schema)
+        # --- Presence of cable devices: none chosen by default; read again
+        # after every poll (wired_tracker.py), no listener, no reload.
+        schema = schema.extend(
+            _wired_presence_option_fields(self.hass, self.config_entry)
+        )
+        # --- end presence of cable devices
+        if user_input is not None:
+            schema = self.add_suggested_values_to_schema(schema, user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=_options_in_sections(schema),
+            errors=errors or {},
+            description_placeholders={"guide_url": _OPTIONS_GUIDE_URL},
+        )
 
     async def async_step_follow_master(
         self, user_input: dict[str, Any] | None = None
@@ -1090,6 +1205,92 @@ class SwitchOptionsFlow(OptionsFlowWithReload):
 # --- end managed SNMP switch
 
 
+# --- Discovery of new routers ---
+def _router_entries(hass: Any) -> list[Any]:
+    """All entries of this integration, or none when they cannot be read."""
+    try:
+        entries = hass.config_entries.async_entries(DOMAIN)
+    except Exception:  # noqa: BLE001 - the form never fails because of it
+        return []
+    return entries if isinstance(entries, list) else []
+
+
+def _discovery_option_fields(hass: Any) -> dict[Any, Any]:
+    """The switch for all routers; its default is the fleet state (on)."""
+    on = discovery_enabled(_router_entries(hass))
+    return {vol.Optional(OPTION_DISCOVERY_AUTO, default=on): bool}
+
+
+def _write_discovery_through(hass: Any, entry: Any, on: bool) -> None:
+    """Give every other router entry the same discovery switch value.
+
+    Only entries whose value differs are updated, with all their other
+    options kept. Errors are logged by type only and never stop the form.
+    """
+    for other in _router_entries(hass):
+        if (
+            other.entry_id == entry.entry_id
+            or getattr(other, "source", None) == "ignore"
+            or is_switch_entry(other)
+        ):
+            continue
+        options = dict(getattr(other, "options", None) or {})
+        # an entry without the option is on (the default)
+        if (options.get(OPTION_DISCOVERY_AUTO) is not False) == on:
+            continue
+        options[OPTION_DISCOVERY_AUTO] = on
+        try:
+            hass.config_entries.async_update_entry(other, options=options)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning(
+                "Discovery switch not written to another router (%s)",
+                type(err).__name__,
+            )
+
+
+# --- end discovery
+
+
+# --- Presence of devices on a network cable ---
+def _wired_presence_option_fields(hass: Any, entry: Any) -> dict[Any, Any]:
+    """Devices to track (choices or a typed MAC) and minutes until "away"."""
+    chosen = selected_macs(entry.options)
+    try:
+        from .wired_tracker import wired_choices
+
+        choices = wired_choices(hass, entry.entry_id)
+    except Exception:  # the form never fails because of it
+        _LOGGER.debug("Cable devices not readable", exc_info=True)
+        choices = [{"value": mac, "label": mac} for mac in chosen]
+    return {
+        vol.Optional(OPTION_WIRED_PRESENCE_DEVICES, default=chosen): SelectSelector(
+            SelectSelectorConfig(
+                options=choices,
+                multiple=True,
+                custom_value=True,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        ),
+        vol.Optional(
+            OPTION_WIRED_PRESENCE_AWAY_MIN, default=away_after_minutes(entry.options)
+        ): vol.All(
+            NumberSelector(
+                NumberSelectorConfig(
+                    min=WIRED_PRESENCE_AWAY_MIN_MIN,
+                    max=WIRED_PRESENCE_AWAY_MIN_MAX,
+                    step=1,
+                    unit_of_measurement="min",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            vol.Coerce(int),
+        ),
+    }
+
+
+# --- end presence of devices on a network cable
+
+
 # --- Network Time Machine (Phase A) ---
 def _time_machine_option_fields(hass: Any, opts: Any) -> dict[Any, Any]:
     """The fleet-wide switch; its default is the fleet state."""
@@ -1511,6 +1712,18 @@ def _follow_align_now(hass: Any, entry: Any, options: Any, flow_context: Any) ->
 # --- end master router
 
 
+def _login_schema(username: str) -> vol.Schema:
+    """User name and password for a router whose address is known."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_USERNAME, default=username): str,
+            vol.Required(CONF_PASSWORD): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+    )
+
+
 class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for OpenWrt Router.
 
@@ -1762,14 +1975,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         scheme = "http" if protocol == PROTOCOL_HTTP else "https"
         return self.async_show_form(
             step_id="guide_login",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_USERNAME, default=username): str,
-                    vol.Required(CONF_PASSWORD): TextSelector(
-                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
-                    ),
-                }
-            ),
+            data_schema=_login_schema(username),
             errors=errors,
             description_placeholders={"address": f"{scheme}://{host}"},
         )
@@ -1916,9 +2122,11 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
            switch entry, interface IP or own MAC of a loaded router, switch
            bridge MAC, a stored discovery key) aborts silently; an entry
            waiting in setup retry is reloaded instead.
-        3. The flow runs under the MAC (or ``discovered_<ip>``) as its
+        3. The switch for all routers and a device ignored under any of its
+           MACs end the flow without a probe.
+        4. The flow runs under the MAC (or ``discovered_<ip>``) as its
            unique_id: parallel flows abort, "ignore" sticks per device.
-        4. An anonymous ubus probe (no credentials) decides whether it is
+        5. An anonymous ubus probe (no credentials) decides whether it is
            OpenWrt at all; only then a card appears.
         """
         ip = discoverable_ipv4(ip_raw)
@@ -1933,6 +2141,11 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             if entry is not None and entry.state is ConfigEntryState.SETUP_RETRY:
                 # the device is evidently online again
                 self.hass.config_entries.async_schedule_reload(entry_id)
+            return self.async_abort(reason="already_configured")
+        if not discovery_enabled(self.hass.config_entries.async_entries(DOMAIN)):
+            return self.async_abort(reason=ABORT_DISCOVERY_OFF)
+        if fleet.is_ignored(ip, mac):
+            # ignored before under another of its MACs
             return self.async_abort(reason="already_configured")
 
         await self.async_set_unique_id(mac or f"{DISCOVERED_IP_PREFIX}{ip}")
@@ -1969,24 +2182,31 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_discovery_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Credentials for a discovered router; the address is fixed.
+        """The guide's login step for a discovered router.
 
-        Port and protocol come preset from the probe. The user always types
-        user name and password; discovery never sends or guesses one.
+        Address, port and protocol are the ones the probe found. The user
+        always types user name and password; discovery never sends or
+        guesses one. The rights steps of the setup guide follow.
         """
         host: str = self._discovery[CONF_HOST]
         # The card may be older than an entry the user set up by hand for
         # the same address (maybe with another port): never a second entry.
         if known_fleet(self.hass).entry_for(host, None) is not None:
             return self.async_abort(reason="already_configured")
+        port: int = self._discovery[CONF_PORT]
+        protocol: str = self._discovery[CONF_PROTOCOL]
         errors: dict[str, str] = {}
+        username = DEFAULT_USERNAME
         if user_input is not None:
-            port: int = user_input[CONF_PORT]
-            protocol: str = user_input[CONF_PROTOCOL]
-            username: str = user_input[CONF_USERNAME].strip()
+            username = user_input[CONF_USERNAME].strip()
             password: str = user_input[CONF_PASSWORD]
             board_info, errors = await self._async_try_router(
-                host, port, protocol, username, password
+                host,
+                port,
+                protocol,
+                username,
+                password,
+                response_error=ERROR_ROUTER_SERVICE,
             )
             if board_info is not None:
                 return await self._async_router_accepted(
@@ -1999,18 +2219,14 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                     raise_on_progress=False,
                 )
 
-        defaults = {
-            CONF_PORT: self._discovery[CONF_PORT],
-            CONF_PROTOCOL: self._discovery[CONF_PROTOCOL],
-            **(user_input or {}),
-        }
         return self.async_show_form(
             step_id="discovery_confirm",
-            data_schema=self._build_user_schema(defaults, with_host=False),
+            data_schema=_login_schema(username),
             errors=errors,
             description_placeholders={
                 "host": host,
                 "name": self._discovery["name"],
+                "address": f"http://{host}",
             },
         )
 
@@ -2469,23 +2685,12 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     def _build_user_schema(
         user_input: dict[str, Any] | None,
-        *,
-        with_host: bool = True,
     ) -> vol.Schema:
-        """Build the data entry schema for the user step (includes protocol).
-
-        ``with_host=False`` (discovery confirm): the same fields without the
-        host, which discovery fixed.
-        """
+        """Build the data entry schema for the user step (includes protocol)."""
         defaults = user_input or {}
-        host_field: dict[Any, Any] = (
-            {vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str}
-            if with_host
-            else {}
-        )
         return vol.Schema(
             {
-                **host_field,
+                vol.Required(CONF_HOST, default=defaults.get(CONF_HOST, "")): str,
                 vol.Required(
                     CONF_PORT,
                     default=defaults.get(CONF_PORT, DEFAULT_PORT),

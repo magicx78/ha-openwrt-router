@@ -276,11 +276,8 @@ keine Felder dafür je Router; die Werte gelten für die ganze Installation.
   über 16 MiB komprimiert wird gar nicht erst übernommen (`too_large`). Ist das Limit erreicht,
   läuft die Aufbewahrung einmal und die Speicherung wird einmal wiederholt; reicht das nicht,
   scheitert sie mit `storage_full`. Ein Ereignis `configuration.storage_limit_exceeded` meldet es.
-  **Bekannte Einschränkung im Core:** Muss das Limit Versionen entfernen, räumt es manuelle
-  Versionen erst, nachdem alle anderen weg sind. Eine gute geplante Version kann dadurch
-  früher fallen als nötig, obwohl das Entfernen einer einzigen manuellen Version gereicht
-  hätte. Der Fall ist als erwarteter Fehlschlag festgehalten
-  (`tests/test_config_retention_acceptance.py`, `xfail` strict); er hängt am Core.
+  Muss das Limit Versionen entfernen, kommen automatische vor manuellen. Reicht am Ende das
+  Entfernen einer manuellen Version, bleiben die neuesten automatischen erhalten, soweit sie passen.
 
 Von Hand löscht ein Administrator im Panel ([Abschnitt 16](#16-versionen-beschreiben-und-löschen)). Wird ein
 Router-Eintrag aus Home Assistant entfernt, verschiebt der Core seine Versionen nach
@@ -749,10 +746,8 @@ und Größenangaben oben sind Grenzwerte aus dem Code, keine Messwerte.
 - **Freigaben gehen bei einem HA-Neustart verloren;** das Panel beginnt dann neu.
 - **Management-Interface per DHCP oder Hostname** wird streng bewertet: Jede Adressänderung
   an einem Nicht-Uplink-Interface gilt als kritisch (kann zu vielen kritischen Meldungen führen).
-- **Freier Platz auf dem Router:** Die Warnung „zu wenig Platz“ ist in der Restore-Prüfung
-  vorgesehen, aber der Manager liest den freien Platz nicht aus; sie erscheint derzeit nicht.
-- **Größenlimit der Aufbewahrung (Core):** Eine gute geplante Version kann früher fallen als
-  nötig ([Abschnitt 4](#4-versionen-dedup-und-aufbewahrung); als Test festgehalten).
+- **Freier Platz auf dem Router:** Die Restore-Prüfung nimmt den Wert der letzten Abfrage. Kennt die
+  Integration ihn nicht, erscheint keine Warnung.
 - **SSH des Managers nur mit bestätigtem Host-Key:** Bis ein Admin den Key bestätigt hat,
   gibt es kein Archiv und keine UCI-Daten per SSH
   ([Abschnitt 11](#11-sicherheitshinweise-und-schutzgrenzen)).

@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -165,12 +165,61 @@ def _iface(data, name):
     return next(i for i in data.network_interfaces if i["interface"] == name)
 
 
+def _age_samples(coord, seconds):
+    """Pretend the last interface counter read was *seconds* earlier."""
+    coord._iface_samples = {
+        key: (at - seconds, value, rate)
+        for key, (at, value, rate) in coord._iface_samples.items()
+    }
+
+
 class TestRateNone:
+    @pytest.mark.asyncio
+    async def test_refresh_right_after_a_poll_keeps_the_last_rate(self):
+        """Two reads a moment apart must not turn a few bytes into a peak."""
+        coord, api = _rate_coord([{"interface": "wan", "rx_bytes": 0, "tx_bytes": 0}])
+        await coord._async_update_data()
+        _age_samples(coord, 60)
+        api.get_network_interfaces.return_value = [
+            {"interface": "wan", "rx_bytes": 6000, "tx_bytes": 0}
+        ]
+        coord.data = await coord._async_update_data()
+        rate = _iface(coord.data, "wan")["rx_rate"]
+        assert rate == pytest.approx(100.0, rel=0.05)
+        api.get_network_interfaces.return_value = [
+            {"interface": "wan", "rx_bytes": 9000, "tx_bytes": 0}
+        ]
+        data = await coord._async_update_data()
+        assert _iface(data, "wan")["rx_rate"] == rate
+
+    @pytest.mark.asyncio
+    async def test_failed_counter_read_averages_over_the_longer_gap(self):
+        coord, api = _rate_coord([{"interface": "wan", "rx_bytes": 0, "tx_bytes": 0}])
+        await coord._async_update_data()
+        api.get_network_interfaces.return_value = [
+            {"interface": "wan", "rx_bytes": None, "tx_bytes": None}
+        ]
+        await coord._async_update_data()
+        _age_samples(coord, 120)
+        api.get_network_interfaces.return_value = [
+            {"interface": "wan", "rx_bytes": 12000, "tx_bytes": 0}
+        ]
+        data = await coord._async_update_data()
+        assert _iface(data, "wan")["rx_rate"] == pytest.approx(100.0, rel=0.05)
+
+    @pytest.mark.asyncio
+    async def test_too_long_a_gap_gives_no_rate(self):
+        coord, _api = _rate_coord([{"interface": "wan", "rx_bytes": 0, "tx_bytes": 0}])
+        await coord._async_update_data()
+        _age_samples(coord, 3600)
+        data = await coord._async_update_data()
+        assert _iface(data, "wan")["rx_rate"] is None
+
     @pytest.mark.asyncio
     async def test_new_interface_has_no_rate(self):
         coord, api = _rate_coord([{"interface": "wan", "rx_bytes": 0, "tx_bytes": 0}])
         await coord._async_update_data()
-        coord._prev_poll_time = datetime.now(UTC) - timedelta(seconds=10)
+        _age_samples(coord, 10)
         api.get_network_interfaces = AsyncMock(return_value=[
             {"interface": "wan", "rx_bytes": 100, "tx_bytes": 100},
             {"interface": "wg0", "rx_bytes": 10**9, "tx_bytes": 10**9},
@@ -186,7 +235,7 @@ class TestRateNone:
             [{"interface": "wan", "rx_bytes": None, "tx_bytes": None}]
         )
         await coord._async_update_data()
-        coord._prev_poll_time = datetime.now(UTC) - timedelta(seconds=10)
+        _age_samples(coord, 10)
         data = await coord._async_update_data()
         assert _iface(data, "wan")["rx_rate"] is None
 
@@ -196,7 +245,7 @@ class TestRateNone:
             [{"interface": "lan", "rx_bytes": 5000, "tx_bytes": 5000}]
         )
         await coord._async_update_data()
-        coord._prev_poll_time = datetime.now(UTC) - timedelta(seconds=10)
+        _age_samples(coord, 10)
         api.get_network_interfaces = AsyncMock(
             return_value=[{"interface": "lan", "rx_bytes": 100, "tx_bytes": 100}]
         )
@@ -209,12 +258,12 @@ class TestRateNone:
             [{"interface": "wan", "rx_bytes": 1000, "tx_bytes": 1000}]
         )
         await coord._async_update_data()
-        baseline_time = coord._prev_poll_time
+        baseline = dict(coord._iface_samples)
         api.get_network_interfaces = AsyncMock(side_effect=OSError("io"))
         data = await coord._async_update_data()
         assert data.vlans_stale is True
         assert _iface(data, "wan")["rx_rate"] is None
-        assert coord._prev_poll_time == baseline_time
+        assert coord._iface_samples == baseline
 
     def test_rate_sensor_reports_none(self):
         from custom_components.openwrt_router.sensor import OpenWrtInterfaceRateSensor

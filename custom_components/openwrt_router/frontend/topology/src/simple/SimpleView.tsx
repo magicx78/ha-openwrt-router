@@ -16,6 +16,9 @@ import {
   CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList,
   type PlainProblem, type Tone,
 } from './simpleModel';
+import { KnownDevices } from '../records/KnownDevices';
+import { RecordEdit, useRecordApi } from '../records/RecordForm';
+import { recordFacts } from '../records/recordModel';
 import { GuestWifiCard } from './GuestWifiCard';
 import type { GuestApi } from './guestApi';
 import { InternetLogCard } from '../internetlog/InternetLogCard';
@@ -25,6 +28,10 @@ import type { ViewMode } from './viewMode';
 import { TermLabel, TermList } from '../glossary/Glossary';
 import { WeeklyCard } from '../weekly/WeeklyCard';
 import type { WeeklyApi } from '../weekly/weeklyApi';
+import { VpnCard } from '../vpn/VpnCard';
+import type { VpnApi } from '../vpn/vpnApi';
+import { OpeningsCard } from '../openings/OpeningsCard';
+import type { OpeningsApi } from '../openings/openingsApi';
 import { UsageCard } from '../usage/UsageCard';
 import type { UsageApi } from '../usage/usageApi';
 import { HealCard } from '../healing/HealCard';
@@ -40,6 +47,10 @@ interface Props {
   internetLog?: LoadInternetLog;
   /** Weekly report; absent in the standalone dev mode. */
   weekly?: WeeklyApi;
+  /** VPN status; the card is absent while no router has a VPN. */
+  vpn?: VpnApi;
+  /** Open ports; the card shows itself to administrators only. */
+  openings?: OpeningsApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
   heal?: HealApi;
@@ -98,6 +109,7 @@ function ProblemCard({ problem }: { problem: PlainProblem }) {
 function DeviceRow({ client, routerName }: { client: Client; routerName: string }) {
   const reception = receptionOf(client);
   const facts: Array<[string, string]> = [
+    ...recordFacts(client.record),
     ['Verbunden mit', routerName],
     ['Verbindung', CONNECTION_LABEL[connectionOf(client)]],
     ...(reception ? [['Empfang', reception] as [string, string]] : []),
@@ -122,6 +134,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
         <dl className="simple-facts">
           {facts.map(([k, v]) => <div key={k}><dt><TermLabel text={k} /></dt><dd>{v}</dd></div>)}
         </dl>
+        <RecordEdit mac={client.mac} record={client.record} shownName={client.name} />
       </details>
     </li>
   );
@@ -131,12 +144,15 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Das Internet geht nicht', 'Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.'],
   ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
-  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Bleibt es fremd, frage den Administrator.'],
+  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune, backups, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, usage, heal, tune, backups, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [showOthers, setShowOthers] = useState(false);
+  const records = useRecordApi();
+  const connected = useMemo(() => new Set(data.clients.map(c => c.mac.toLowerCase())), [data.clients]);
   const problems = useProblems(data);
   const plain = useMemo(() => plainProblems(problems), [problems]);
   const head = headline(data, plain);
@@ -225,6 +241,14 @@ export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune
               {showAll ? 'Weniger anzeigen' : `Alle ${devices.length} Geräte anzeigen`}
             </button>
           )}
+          {records && !data.noRouters && (
+            <div>
+              <button type="button" className="simple-link" aria-expanded={showOthers} onClick={() => setShowOthers(s => !s)}>
+                {showOthers ? 'Weitere Geräte ausblenden' : 'Kabelgeräte und ausgeschaltete Geräte zeigen'}
+              </button>
+              {showOthers && <KnownDevices query={query} hidden={connected} refreshKey={data.timestamp} />}
+            </div>
+          )}
         </section>
 
         {routers.length > 0 && (
@@ -246,6 +270,8 @@ export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune
           </section>
         )}
 
+        {vpn && !data.noRouters && <VpnCard api={vpn} />}
+
         {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
 
         {heal && !data.noRouters && <HealCard api={heal} />}
@@ -253,6 +279,8 @@ export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune
         {tune && !data.noRouters && <TuneCard api={tune} />}
 
         {backups && !data.noRouters && <BackupsCard api={backups} />}
+
+        {openings && !data.noRouters && <OpeningsCard api={openings} />}
 
         {weekly && <WeeklyCard api={weekly} />}
 

@@ -47,6 +47,7 @@ from .const import (
 # Aliased: topology_ports exports a CONFIDENCE_HIGH of its own.
 from .const import CONFIDENCE_HIGH as CONF_HIGH
 from .coordinator import OpenWrtCoordinatorData
+from .device_records import async_get_device_records
 from .oui import lookup_vendor
 from .topology_diagnostic import build_topology_snapshot, router_node_id
 from .topology_ports import (
@@ -1812,6 +1813,29 @@ def _enrich_gateway_ports(
             port["connected_device"] = None
 
 
+def _apply_port_names(hass: Any, nodes: list[dict[str, Any]]) -> None:
+    """Names from the device records for the devices on the router ports.
+
+    Runs after ``_enrich_gateway_ports``; a router keeps its own name.
+    """
+    records = async_get_device_records(hass)
+    if records is None:
+        return
+    for node in nodes:
+        if node.get("type") != "router":
+            continue
+        for port in (node.get("attributes") or {}).get("port_stats") or []:
+            devices = port.get("connected_devices") or []
+            for device in devices:
+                if device.get("is_router"):
+                    continue
+                if name := records.name_of(device.get("mac")):
+                    device["name"] = name
+                    if device is devices[0]:
+                        port["primary_device"] = device
+                        port["connected_device"] = name
+
+
 def _is_mac_like(value: str) -> bool:
     """True for a bare MAC address, with or without separators."""
     hexonly = value.strip().lower().replace(":", "").replace("-", "").replace(".", "")
@@ -1849,10 +1873,27 @@ def _apply_ha_names(
 
     Sources, best first: a name the user set on the device (``name_by_user``)
     or on this integration's tracker entity, then the name another
-    integration registered for the MAC (ESPHome, Shelly, Cast, …). Sets
-    ``ha_name``, ``ha_name_source`` (``user``/``device``), ``ha_manufacturer``
-    and ``ha_model``. ``hostname`` and ``label`` stay the router's own data.
+    integration registered for the MAC (ESPHome, Shelly, Cast, …). A name from
+    the device record (``device_records``) goes before all of them. Sets
+    ``ha_name``, ``ha_name_source`` (``record``/``user``/``device``),
+    ``ha_manufacturer`` and ``ha_model``. ``hostname`` and ``label`` stay the router's own data.
     """
+    _apply_registry_names(hass, nodes, entries)
+    records = async_get_device_records(hass)
+    if records is None:
+        return
+    for node in nodes:
+        if node.get("type") != "client":
+            continue
+        attrs = node.setdefault("attributes", {})
+        if name := records.name_of(attrs.get("mac")):
+            attrs["ha_name"], attrs["ha_name_source"] = name, "record"
+
+
+def _apply_registry_names(
+    hass: HomeAssistant, nodes: list[dict[str, Any]], entries: list[Any]
+) -> None:
+    """The part of ``_apply_ha_names`` that reads Home Assistant's registries."""
     # dr/er.async_get create a registry when none is loaded — only read the
     # ones HA already has (bare hass stubs in unit tests have none).
     hass_data = getattr(hass, "data", None)
@@ -2108,6 +2149,11 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
             # 1.57.2: names the wired end devices per switch port; wired
             # devices never become client nodes (clients are WiFi stations).
             fdb_device_names = _switch_device_names(fleet_leases, fleet_arp)
+            if (records := async_get_device_records(hass)) is not None:
+                for mac in records.macs():
+                    if name := records.name_of(mac):
+                        found = fdb_device_names.setdefault(mac, {"ip": None})
+                        found["name"] = name
         result = build_switch_topology(
             all_nodes,
             all_edges,
@@ -2322,6 +2368,7 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
                 # trunk ports, nearest-switch foreign-MAC removal.
                 _enrich_gateway_ports(attrs, data, router_data, rid)
                 break
+    _apply_port_names(hass, deduped_nodes)
 
     router_count = sum(1 for n in deduped_nodes if n.get("type") == "router")
     client_count = sum(1 for n in deduped_nodes if n.get("type") == "client")

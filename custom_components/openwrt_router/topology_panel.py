@@ -62,6 +62,7 @@ from .const import (
     DEFAULT_TOPOLOGY_PANEL_ALL_USERS,
     DOMAIN,
 )
+from .device_records import annotate_snapshot
 
 try:
     from homeassistant.helpers.http import KEY_HASS
@@ -71,7 +72,7 @@ except ImportError:  # pragma: no cover - older HA cores keyed the app by str
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the bundle URL — bump on every frontend rebuild.
-_PANEL_VERSION = "20261227-backups1"
+_PANEL_VERSION = "20261227-backups2"
 # Master flag: set ONLY after every registration step completed.  Until then,
 # a partial setup must still allow re-entry to register the missing pieces.
 _PANEL_REGISTERED_KEY = f"{DOMAIN}_panel_registered"
@@ -177,6 +178,9 @@ class OpenWrtMeshSnapshotView(HomeAssistantView):
             body["meta"]["error"] = f"snapshot build failed ({type(err).__name__})"
             return self.json(body, status_code=500)
         snapshot = _with_traffic(hass, snapshot)
+        snapshot = annotate_snapshot(
+            hass, snapshot, admin=bool(getattr(user, "is_admin", False))
+        )
         return self.json(snapshot)
 
 
@@ -507,6 +511,8 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
     # Imported here: client_views builds on this module's base view.
     from .client_views import client_api_views
     from .guest_wifi import guest_wifi_views
+    from .port_openings_views import OpenWrtPortOpeningsView
+    from .vpn_status import OpenWrtVpnView
 
     return (
         OpenWrtMeshSnapshotView(),
@@ -516,8 +522,10 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
         OpenWrtIntelIncidentView(),
         OpenWrtIntelSettingsView(),
         OpenWrtInternetLogView(),
+        OpenWrtPortOpeningsView(),
         *client_api_views(),
         *guest_wifi_views(),
+        OpenWrtVpnView(),
     )
 
 

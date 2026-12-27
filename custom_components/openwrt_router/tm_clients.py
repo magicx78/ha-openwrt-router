@@ -36,6 +36,7 @@ import logging
 import math
 from typing import Any, Final
 
+from .device_records import async_get_device_records
 from .tm_marks import END_CLOSED, END_OPEN, END_UNKNOWN
 
 _LOGGER = logging.getLogger(__name__)
@@ -188,12 +189,15 @@ class ClientRecorder:
             return None
 
     def name_of(self, client: str | None) -> str | None:
-        """Current host name while Client Stability knows the client (F2)."""
+        """Own name or host name while Client Stability knows the client (F2)."""
         mac = self._macs.get(client or "")
         cs = self.attached_to
         if mac is None or cs is None:
             return None
         live = cs.history.live(mac)
+        records = async_get_device_records(cs.hass)
+        if live is not None and records is not None and (own := records.name_of(mac)):
+            return own
         name = getattr(live, "hostname", None) if live is not None else None
         return name if isinstance(name, str) and name else None
 

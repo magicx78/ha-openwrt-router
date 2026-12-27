@@ -15,6 +15,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import full_router_kit as kit
+from options_kit import flat_schema, flat_texts
 import pytest
 from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEntryState
 
@@ -31,7 +32,8 @@ from custom_components.openwrt_router.const import (
     LLDP_KEY_CHASSIS_ID,
     LLDP_KEY_CHASSIS_NAME,
     LLDP_KEY_MGMT_IP,
-    OPTION_DISCOVERY_SUGGEST,
+    OPTION_DISCOVERY_AUTO,
+    OPTION_DISCOVERY_SUGGEST_OLD,
     PROTOCOL_HTTPS_INSECURE,
 )
 from custom_components.openwrt_router.discovery_candidates import (
@@ -40,11 +42,13 @@ from custom_components.openwrt_router.discovery_candidates import (
     Candidate,
     find_candidates,
 )
-from custom_components.openwrt_router.discovery_model import build_known_fleet
+from custom_components.openwrt_router.discovery_model import (
+    build_known_fleet,
+    discovery_enabled,
+)
 from custom_components.openwrt_router.discovery_scout import (
     DiscoveryScout,
     async_get_discovery_scout,
-    suggest_enabled,
 )
 
 GW_IP = "192.168.60.1"
@@ -235,7 +239,7 @@ class TestScout:
         data = _data(dhcp_leases={NEW_MAC: {"ip": NEW_IP, "hostname": "OpenWrt"}})
         return _entry("gw", GW_IP, data, options=options)
 
-    def test_new_candidate_starts_one_flow_once_per_run(self):
+    def test_new_candidate_starts_one_flow_at_first(self):
         hass = _hass([self._gw()])
         scout = DiscoveryScout(hass)
         with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
@@ -251,8 +255,85 @@ class TestScout:
         assert kwargs["discovery_key"].key == NEW_MAC
         assert scout.reported == {NEW_MAC}
 
-    def test_option_off_router_is_no_source(self):
-        hass = _hass([self._gw(**{OPTION_DISCOVERY_SUGGEST: False})])
+    def test_old_off_no_longer_counts(self):
+        hass = _hass([self._gw(**{OPTION_DISCOVERY_SUGGEST_OLD: False})])
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            DiscoveryScout(hass).async_scan()
+        create.assert_called_once()
+
+    def test_failed_probe_is_repeated_with_growing_pauses(self):
+        """A router that was still starting gets its card later."""
+        scout = DiscoveryScout(_hass([self._gw()]))
+        calls = []
+        with (
+            patch.object(scout_module.discovery_flow, "async_create_flow") as create,
+            patch.object(scout_module.time, "monotonic") as clock,
+        ):
+            for now in range(0, 2 * 86400, 60):  # two days of polls
+                clock.return_value = now
+                before = create.call_count
+                scout.async_scan()
+                if create.call_count > before:
+                    calls.append(now)
+        assert calls[:5] == [0, 300, 1200, 4800, 26400]
+        assert len(calls) == 11
+
+    def test_new_address_is_tried_at_once(self):
+        gw = self._gw()
+        scout = DiscoveryScout(_hass([gw]))
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            scout.async_scan()
+            leases = gw.runtime_data.coordinator.data.dhcp_leases
+            leases[NEW_MAC] = {"ip": "192.168.60.31", "hostname": "OpenWrt"}
+            scout.async_scan()
+        assert create.call_count == 2
+
+    @pytest.mark.parametrize("ignored_as", [NEW_MAC, "02:aa:00:00:00:77"])
+    def test_ignored_device_is_never_reported(self, ignored_as):
+        gw = self._gw()
+        gw.runtime_data.coordinator.data.arp_table = {"02:AA:00:00:00:77": NEW_IP}
+        ignored = SimpleNamespace(source="ignore", unique_id=ignored_as, data={})
+        scout = DiscoveryScout(_hass([gw, ignored]))
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            scout.async_scan()
+        create.assert_not_called()
+
+    def test_waits_for_routers_that_are_still_loading(self):
+        """An own router seen under another address is no stranger."""
+        gw = self._gw()
+        gw.runtime_data.coordinator.data.lldp_neighbors = [
+            _lldp("192.168.61.2", "OpenWrt 25.12", "lab-ap", "02:aa:00:00:00:02")
+        ]
+        ap = _entry("ap", AP_IP, state=ConfigEntryState.SETUP_RETRY)
+        ap.title = "lab-ap"
+        hass = _hass([gw, ap])
+        with (
+            patch.object(scout_module.discovery_flow, "async_create_flow") as create,
+            patch.object(scout_module.time, "monotonic", return_value=0) as clock,
+        ):
+            scout = DiscoveryScout(hass)
+            scout.async_scan()
+            create.assert_not_called()
+            clock.return_value = scout_module.STARTUP_WAIT
+            scout.async_scan()
+        # the offline access point stays hidden, the new router is offered
+        assert [c.kwargs["data"]["host"] for c in create.call_args_list] == [NEW_IP]
+
+    @pytest.mark.parametrize("how", ["disabled", "switch"])
+    def test_does_not_wait_for_disabled_entries_and_switches(self, how):
+        other = _entry("x", AP_IP, state=ConfigEntryState.NOT_LOADED)
+        if how == "disabled":
+            other.disabled_by = "user"
+        else:
+            other.data[CONF_DEVICE_KIND] = DEVICE_KIND_SNMP_SWITCH
+        scout = DiscoveryScout(_hass([self._gw(), other]))
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            scout.async_scan()
+        create.assert_called_once()
+
+    def test_switch_off_in_one_entry_stops_all(self):
+        hass = _hass([self._gw(), _entry("b", AP_IP, _data(), options={
+            OPTION_DISCOVERY_AUTO: False})])
         scout = DiscoveryScout(hass)
         with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
             scout.async_scan()
@@ -277,11 +358,17 @@ class TestScout:
 
     @pytest.mark.parametrize(
         ("options", "expected"),
-        [({}, True), ({OPTION_DISCOVERY_SUGGEST: True}, True),
-         ({OPTION_DISCOVERY_SUGGEST: False}, False)],
+        [
+            ({}, True),
+            ({OPTION_DISCOVERY_SUGGEST_OLD: False}, True),
+            ({OPTION_DISCOVERY_AUTO: True}, True),
+            ({OPTION_DISCOVERY_AUTO: False}, False),
+        ],
     )
-    def test_suggest_default_on(self, options, expected):
-        assert suggest_enabled(SimpleNamespace(options=options)) is expected
+    def test_enabled_unless_switched_off(self, options, expected):
+        entries = [_entry("a", GW_IP), _entry("b", AP_IP, options=options)]
+        assert discovery_enabled(entries) is expected
+        assert discovery_enabled([]) is True  # the very first router
 
 
 # ---------------------------------------------------------------------------
@@ -359,31 +446,61 @@ class TestOption:
 
         base = Path(cf_module.__file__).parent
         options = json.loads((base / path).read_text(encoding="utf-8"))["options"]
-        init = options["step"]["init"]
-        assert OPTION_DISCOVERY_SUGGEST in init["data"]
-        assert OPTION_DISCOVERY_SUGGEST in init["data_description"]
+        init = flat_texts(options["step"]["init"])
+        assert OPTION_DISCOVERY_AUTO in init["data"]
+        assert OPTION_DISCOVERY_AUTO in init["data_description"]
 
 
 class TestOptionDefault:
     @pytest.mark.parametrize(
         ("options", "expected"),
-        [({}, True), ({OPTION_DISCOVERY_SUGGEST: False}, False)],
+        [
+            ({}, True),
+            ({OPTION_DISCOVERY_SUGGEST_OLD: False}, True),
+            ({OPTION_DISCOVERY_AUTO: False}, False),
+        ],
     )
-    async def test_init_form_default(self, options, expected):
+    async def test_form_shows_the_fleet_state(self, options, expected):
         from unittest.mock import PropertyMock
 
         from custom_components.openwrt_router.config_flow import OpenWrtOptionsFlow
 
         flow = OpenWrtOptionsFlow()
-        flow.hass = MagicMock()
-        entry = MagicMock()
-        entry.options = options
+        mine = _entry("gw", GW_IP)
+        flow.hass = _hass([mine, _entry("ap", AP_IP, options=options)])
         with patch.object(
             OpenWrtOptionsFlow, "config_entry", new_callable=PropertyMock
         ) as mock_entry:
-            mock_entry.return_value = entry
+            mock_entry.return_value = mine
             result = await flow.async_step_init(user_input=None)
-        [key] = [
-            k for k in result["data_schema"].schema if str(k) == OPTION_DISCOVERY_SUGGEST
-        ]
-        assert key.default() is expected
+        fields = {str(k): k for k in flat_schema(result["data_schema"])}
+        assert OPTION_DISCOVERY_SUGGEST_OLD not in fields
+        assert fields[OPTION_DISCOVERY_AUTO].default() is expected
+
+    @pytest.mark.parametrize("on", [True, False])
+    async def test_saving_reaches_every_router(self, on):
+        from unittest.mock import PropertyMock
+
+        from custom_components.openwrt_router.config_flow import OpenWrtOptionsFlow
+
+        mine = _entry("gw", GW_IP, options={OPTION_DISCOVERY_SUGGEST_OLD: False})
+        other = _entry("ap", AP_IP, options={OPTION_DISCOVERY_AUTO: not on, "x": 1})
+        ignored = SimpleNamespace(entry_id="i", source="ignore", options={}, data={})
+        flow = OpenWrtOptionsFlow()
+        flow.hass = _hass([mine, other, ignored])
+        update = flow.hass.config_entries.async_update_entry = MagicMock()
+        with (
+            patch.object(
+                OpenWrtOptionsFlow,
+                "config_entry",
+                new_callable=PropertyMock,
+                return_value=mine,
+            ),
+            patch.object(cf_module, "async_update_topology_panel_access", AsyncMock()),
+        ):
+            result = await flow.async_step_init({OPTION_DISCOVERY_AUTO: on})
+        update.assert_called_once_with(
+            other, options={OPTION_DISCOVERY_AUTO: on, "x": 1}
+        )
+        assert result["data"][OPTION_DISCOVERY_AUTO] is on
+        assert OPTION_DISCOVERY_SUGGEST_OLD not in result["data"]
