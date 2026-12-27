@@ -9,16 +9,19 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from core_testkit import FakeCoordinator, FakeEntry, make_hass
+from homeassistant.exceptions import HomeAssistantError
 from pause_router import PauseRouter
 
+from custom_components.openwrt_router import heal_guard
 from custom_components.openwrt_router import pause_engine as pe
 from custom_components.openwrt_router.const import (
     OPTION_INTERNET_PAUSE_DEVICES,
     OPTION_INTERNET_PAUSE_ENABLED,
+    OPTION_INTERNET_PAUSE_OWN_MACS,
 )
 from custom_components.openwrt_router.pause_model import PauseDevice, PauseState
 
@@ -332,3 +335,56 @@ async def test_setup_syncs_after_every_good_poll_until_unload() -> None:
         release()
     assert pe.async_get_pause_controller(hass, "gw") is None
     assert entry.runtime_data.coordinator.listener_count == 0
+
+
+# --- Home Assistant itself, repair lock and audit -----------------------------
+
+
+def test_local_network_cards(tmp_path: Any) -> None:
+    for card, text in (("eth0", A), ("lo", "00:00:00:00:00:00"), ("tun0", "")):
+        (tmp_path / card).mkdir()
+        (tmp_path / card / "address").write_text(f"{text}\n")
+    (tmp_path / "bonding_masters").write_text("")
+    assert pe.local_macs(tmp_path) == {A}
+    assert pe.local_macs(tmp_path / "none") == frozenset()
+
+
+async def test_home_assistant_is_protected() -> None:
+    hass = make_hass()
+    entry = FakeEntry("gw", options={OPTION_INTERNET_PAUSE_OWN_MACS: [B.upper(), 5]})
+    with patch.object(pe, "local_macs", return_value=frozenset({A})):
+        own = await pe.async_own_macs(hass, entry)
+    assert own == {A, B}
+    assert pe.protected_macs(hass, own) >= {A, B}
+
+
+async def test_a_repair_stops_a_pause_but_never_giving_back() -> None:
+    world = World()
+    await world.c.async_set("console", True)
+    store = MagicMock()
+    store.loop.lock_holder.return_value = None
+    engine = MagicMock(loaded=True, store=store)
+    engine.module_enabled.return_value = True
+    store.loop.repair_active.return_value = True
+    with patch.object(heal_guard, "_running_engine", return_value=engine):
+        with pytest.raises(HomeAssistantError):
+            await world.c.async_set("tablet", True)
+        await world.c.async_set("console", False)
+    assert world.states() == (PauseState.ONLINE, PauseState.ONLINE)
+    assert world.router.active() == set()
+
+
+async def test_every_switching_is_audited() -> None:
+    world = World()
+    with patch.object(heal_guard, "_emit") as emit:
+        await world.c.async_set("console", True)
+        world.router.faults["pause"] = "offline"
+        with pytest.raises(pe.PauseError):
+            await world.c.async_set("tablet", True)
+        await world.c.async_clear()
+    got = [(str(c.args[0].action), str(c.args[3])) for c in emit.call_args_list]
+    assert got == [
+        ("internet.pause", "ok"),
+        ("internet.pause", "failed"),
+        ("internet.resume", "ok"),
+    ]
