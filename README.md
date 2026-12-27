@@ -112,7 +112,7 @@ Das optionale Security Center sagt, ob im Netzwerk etwas aufgefallen ist und was
 
 ### 🔎 Network Diagnostics (Netzwerkdiagnose, ab 1.47.0)
 
-Prüft die Kette Router → Gateway → WAN → Internet → DNS und nennt je Glied „gesund“, „beeinträchtigt“, „ausgefallen“ oder „unbekannt“; fehlende Daten gelten nie als gesund. Das Modul ist standardmäßig ausgeschaltet; dann gibt es keine Messung und keine Schreibvorgänge. Es macht keinen zusätzlichen Router-Aufruf je Poll und braucht keine neuen Router-Rechte. Gemessen wird nur von Home Assistant aus (TCP, DNS, HTTP) gegen Ziele, die ein Administrator einrichtet; Tests auf dem Router gibt es noch nicht.
+Prüft die Kette Router → Gateway → WAN → Internet → DNS und nennt je Glied „gesund“, „beeinträchtigt“, „ausgefallen“ oder „unbekannt“; fehlende Daten gelten nie als gesund. Das Modul ist standardmäßig ausgeschaltet; dann gibt es keine Messung und keine Schreibvorgänge. Gemessen wird von Home Assistant aus (TCP, DNS, HTTP) gegen Ziele, die ein Administrator einrichtet. Auf Wunsch prüft zusätzlich jeder Router selbst kurz den Weg zu seiner nächsten Station, ab Werk ausgeschaltet und höchstens alle 15 Minuten mit drei kleinen Paketen. So bekommen auch Access Points eine echte Bewertung. In „Einfach“ sagt die Karte „Verbindung der Router“, wo es klemmt und was man tun kann. Neue Router-Rechte sind mit LuCI und der Anmeldung als `root` nicht nötig.
 
 ➡️ [Zur Netzwerkdiagnose](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/network-diagnostics.md)
 

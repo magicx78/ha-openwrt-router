@@ -12,6 +12,9 @@ and ``config_views``:
   users (else 403); non-admins always get the brief, masked output.
   Details beyond that only for an admin after the core's
   ``authorize_sensitive_read`` (audited by the core).
+* ``GET links``: how good each router's way to the next station is, for the
+  view "Einfach" (names as in the panel, no address), and whether this user
+  may switch the tests from the router on or off. Same readers as above.
 * ``GET``/``POST settings``: administrators only (403 before anything
   else); targets only through the module's validated registry
   (``merge_settings`` -> ``make_target``), the core guard decides and
@@ -29,8 +32,9 @@ of JSON, nesting deeper than the parser follows or deeper than the
 settings need is a 400. Errors carry a fixed message, a code and at most a
 field name and a reason token: never the input, an exception text, an
 address, a host or a domain (logs above DEBUG carry the exception type
-only). None of the routes talks to a router; only ``run`` sends packets,
-from Home Assistant, to confirmed targets.
+only). None of the routes waits for a router; ``run`` sends packets from Home
+Assistant to confirmed targets, and switching ``router_tests`` on starts the
+first short test of each router in the background.
 """
 
 from __future__ import annotations
@@ -46,7 +50,7 @@ from aiohttp import web
 from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
 from homeassistant.core import Context, HomeAssistant, callback
 
-from .const import DATA_DIAG_VIEWS_BOUND, DIAG_MAX_TARGETS
+from .const import DATA_DIAG_VIEWS_BOUND, DIAG_MAX_TARGETS, DOMAIN
 from .core_errors import (
     AuthorizationError,
     ConfigApiError,
@@ -85,6 +89,8 @@ _SETTING_KEYS = frozenset(
         "dns_query_name",
         "http_path",
         "ha_resolver_internal",
+        "router_tests",
+        "router_test_interval_s",
     }
 )
 
@@ -389,6 +395,37 @@ class DiagHistoryView(_DiagView):
         return diag.history_view()
 
 
+class DiagLinksView(_DiagView):
+    """Per router the way to its next station, in one word plus numbers."""
+
+    url = f"{BASE_URL}/links"
+    name = f"{VIEW_NAME_PREFIX}links"
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        """Read."""
+        return await self._respond(request, {}, write=False)
+
+    async def handle(self, diag, request, actor, admin, **match):  # type: ignore[override]
+        _no_query(request)
+        out = diag.links()
+        titles = {
+            entry.entry_id: entry.title
+            for entry in diag.hass.config_entries.async_entries(DOMAIN)
+        }
+        out["routers"] = sorted(
+            (
+                {
+                    **{k: v for k, v in router.items() if k != "entry_id"},
+                    "name": titles.get(router["entry_id"]),
+                }
+                for router in out["routers"]
+            ),
+            key=lambda r: str(r["name"]).casefold(),
+        )
+        out["can_change"] = admin
+        return out
+
+
 class DiagDetailsView(_DiagView):
     """One finding with its context; full detail after the sensitive read."""
 
@@ -463,6 +500,7 @@ class DiagRunView(_DiagView):
 DIAG_VIEWS: tuple[type[HomeAssistantView], ...] = (
     DiagOverviewView,
     DiagHistoryView,
+    DiagLinksView,
     DiagDetailsView,
     DiagSettingsView,
     DiagRunView,

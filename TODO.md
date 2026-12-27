@@ -951,27 +951,35 @@ Ausgeliefert. Nutzerdoku: `docs/security-center.md`.
 
 Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
 
-- [ ] **Qualitätswert der Access Points:** seit 1.49.3 „unbekannt“ unter 25 % Abdeckung (ein AP
-      ohne WAN und ohne Proben hat rund 7 %). Für eine echte Bewertung brauchen APs eigene
-      Messungen (z. B. Gateway-Erreichbarkeit vom AP aus); Grenze 25 % und Deckel
-      `50 + 50 × Abdeckung` sind Startwerte.
+- [x] **Qualitätswert der Access Points:** kommt jetzt aus den Tests vom Router aus (rund 80 %
+      Abdeckung, höchstens 90 Punkte). Ohne diese Tests bleibt er „unbekannt“. Grenze 25 % und
+      Deckel `50 + 50 × Abdeckung` sind Startwerte.
 - [x] Laufzeit (aus / nicht bereit / bereit), Messungen von Home Assistant (TCP, DNS, HTTP) gegen
       bestätigte Ziele mit SSRF-Schutz, Kette Router → Gateway → WAN → Internet → DNS,
       Ursachenklassen, Statistik, Baselines, Netzqualitätswert mit Abdeckung, begrenzter
       Verlaufsspeicher, Routen, 6 Flotten-Sensoren und ein Gateway-Binärsensor je Router,
       Vorfälle `wan_gateway_changed` und `dns_server_changed`, Kontext aus Configuration Manager
       und Security Center, Panel-Tab, Diagnose-Block (1.47.0).
-- [ ] **Router-seitige Tests** (Ping, `nslookup`, `traceroute` auf dem Router): heute nur
-      Schnittstelle und Fähigkeitsprüfung, kein Ausführer und kein ACL-Recht; braucht eine
-      gestufte Core-ACL mit Einzelfreigabe.
+- [x] **Tests vom Router aus:** Ping zur nächsten Station, ab Werk aus, ohne neues Router-Recht
+      (`docs/network-diagnostics.md`, Abschnitt 16). Geprüft im Test-Home-Assistant mit fünf
+      simulierten Routern und einem OpenWrt 25.12 in einer virtuellen Maschine.
+- [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
+      Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
+      Antwortzeit abstimmen.
+- [ ] **`nslookup` und `traceroute` vom Router aus:** nur bei Bedarf; DNS vom Router aus würde die
+      fehlenden rund 20 % Abdeckung der Access Points bringen.
+- [ ] **„Experte“ bei verstummter nächster Station:** nennt „Mögliche Firewall-Einschränkung“, auch
+      wenn die Station vorher geantwortet hat; dazu Router-Namen statt Kürzeln zeigen.
+- [ ] **Hauptrouter mit PPPoE:** OpenWrt nennt dort oft keine nächste Station, der Test fällt aus
+      (`no_next_hop`).
 - [ ] **Ansicht für die Detail-Route** (`/details`) im Panel.
 - [ ] **Ziele und Bereichslisten im Panel bearbeiten:** heute nur Anzeige, Änderung über die
       Route `settings`.
 - [ ] **Schwellen an echten Daten abstimmen:** Gewichte und Punktetabellen des Werts,
       Baseline-Schwellen und Lernzeit sind begründete Annahmen.
 - [ ] **Jitter-Baseline speisen:** der Baustein existiert, die Laufzeit nutzt ihn nicht.
-- [ ] **Gateway-Glied messen:** der Binärsensor „Gateway erreichbar“ ist ohne Router-Messung
-      unbekannt (`not_measured`).
+- [x] **Gateway-Glied messen:** durch die Tests vom Router aus; ohne sie bleibt der Binärsensor
+      „Gateway erreichbar“ unbekannt (`not_measured`).
 - [x] **TCP-Messung des Coordinators zu `8.8.8.8:53` (`ping_ms`)** bleibt: Sie ist seit 1.61.0 die Quelle
       des Internet-Protokolls.
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit

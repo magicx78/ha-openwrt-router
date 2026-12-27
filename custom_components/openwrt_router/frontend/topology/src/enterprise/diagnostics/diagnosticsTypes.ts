@@ -61,6 +61,18 @@ export interface GatewayView {
   reason: string | null;
 }
 
+/** The router's own test of its next station (24 h values; null = no value). */
+export interface RouterTestView {
+  state: string | null;
+  reason: string | null;
+  link: string | null;
+  measuredAt: number | null;
+  sent: number | null;
+  received: number | null;
+  rttMs: number | null;
+  day: { lossPct: number | null; meanMs: number | null; jitterMs: number | null; coverage: number | null } | null;
+}
+
 /** One measurement point: Home Assistant or a router. */
 export interface PointView {
   /** 'ha' or the router id as delivered (pseudonymous). */
@@ -76,6 +88,7 @@ export interface PointView {
   restarts24h: number | null;
   downInterfaces: number | null;
   gateway: GatewayView | null;
+  routerTest: RouterTestView | null;
 }
 
 export interface Fleet {
@@ -161,6 +174,9 @@ export interface Settings {
   periodic: boolean | null;
   intervalS: number | null;
   haResolverInternal: boolean | null;
+  /** null: a backend without tests from the router. */
+  routerTests: boolean | null;
+  routerTestIntervalS: number | null;
   dnsQueryName: string | null;
   httpPath: string | null;
   internalNetworkCount: number | null;
@@ -173,6 +189,8 @@ export interface LoadView {
   roundsPerDay: number | null;
   runLimitMax: number | null;
   runLimitWindowS: number | null;
+  routerRoundsPerDay: number | null;
+  routerPacketsPerDay: number | null;
 }
 
 export interface SettingsView {
@@ -189,6 +207,8 @@ export interface SettingsUpdate {
   periodic?: boolean;
   interval_s?: number;
   ha_resolver_internal?: boolean;
+  router_tests?: boolean;
+  router_test_interval_s?: number;
 }
 
 export interface SettingsDraft {
@@ -196,6 +216,8 @@ export interface SettingsDraft {
   periodic: boolean;
   intervalS: string;
   haResolverInternal: boolean;
+  routerTests: boolean;
+  routerTestIntervalS: string;
 }
 
 export interface RunResultEntry {

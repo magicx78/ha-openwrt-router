@@ -20,7 +20,10 @@ call. Switched on:
   periodic rounds when an admin turned ``periodic`` on AND at least one
   confirmed target exists. Probes come from ``api.py`` (TCP, DNS, HTTP;
   ICMP is not available on the HA side).
-* Router exec probes: not available (no executor, no new ACL right).
+* Active, from the router (``router_tests``, default off): one short ping of
+  the router's own next hop per interval, right after its poll
+  (``diag_router_tests``). No new right, nothing changed on the router; one
+  that refuses is reported, never worked around.
 
 Not ready / unknown: without the core, the module key, the registry's
 router id or the interface dump a state is ``unknown`` or ``not_ready``
@@ -41,7 +44,7 @@ import re
 import time
 from collections import deque
 from collections.abc import Callable, Coroutine, Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from typing import Any, Final
 
@@ -54,6 +57,9 @@ from .api import (
     DIAG_HTTP_PATH,
     DIAG_HTTP_TIMEOUT,
     DIAG_PACKETS_PER_PROBE,
+    DIAG_PING_COUNT,
+    DIAG_PING_REASON_NO_TOOL,
+    DIAG_PING_REASON_PERMISSION,
     DIAG_REASON_ICMP_NOT_ON_HA,
     DIAG_REASON_INTERNAL,
     DIAG_RESOLVE_TIMEOUT,
@@ -61,6 +67,7 @@ from .api import (
     DiagTransport,
     async_diag_probe,
     async_diag_resolve,
+    async_diag_router_ping,
 )
 from .const import (
     DATA_NET_DIAGNOSTICS,
@@ -73,6 +80,9 @@ from .const import (
     DIAG_MAX_TARGETS,
     DIAG_MIN_INTERVAL_SECONDS,
     DIAG_MODULE_KEY_RETRY_SECONDS,
+    DIAG_ROUTER_TEST_DEFAULT_INTERVAL_SECONDS,
+    DIAG_ROUTER_TEST_MAX_INTERVAL_SECONDS,
+    DIAG_ROUTER_TEST_MIN_INTERVAL_SECONDS,
     DIAG_SETTLE_SECONDS,
     SIGNAL_NET_DIAGNOSTICS,
 )
@@ -84,6 +94,7 @@ from .core_models import (
     ActionClass,
     Actor,
     CoreEventType,
+    EventResult,
     InstallationKeyState,
     VerifiedActor,
     is_valid_id,
@@ -114,9 +125,9 @@ from .diag_context import (
 )
 from .diag_core import (
     ACTION_RUN_MANUAL,
-    EXEC_KINDS,
     HA_POINT_KEY,
     HA_PROBE_KINDS,
+    KIND_EXEC_PING,
     KIND_HA_DNS,
     KIND_HA_HTTP,
     KIND_HA_TCP,
@@ -137,6 +148,7 @@ from .diag_core import (
     point_for,
     refusal_reason,
     register_with_core,
+    router_probes_event,
     series_key,
 )
 from .diag_model import (
@@ -151,14 +163,26 @@ from .diag_model import (
     Stage,
     StageState,
 )
+from .diag_router_tests import (
+    PACKETS_PER_TEST,
+    STATE_MEASURED,
+    STATE_WAITING,
+    TARGET_ID,
+    TEST_TIMEOUT_SECONDS,
+    RouterTest,
+    RouterTests,
+    link_verdict,
+    router_test_key,
+    skip_reason,
+)
 from .diag_scheduler import (
     DiagJob,
     DiagScheduler,
     RunResult,
     SchedulerConfig,
 )
-from .diag_score import COMP_WAN, Reading, ScoreInputs, compute_score
-from .diag_stats import WINDOWS, Sample, SeriesKey
+from .diag_score import COMP_WAN, Reading, compute_score, inputs_from_summaries
+from .diag_stats import WINDOWS, LatencySummary, Sample, SeriesKey
 from .diag_store import (
     GAP_HA_RESTART,
     GAP_ROUTER_RESTART,
@@ -251,6 +275,7 @@ REASON_NO_ROUTER_ID: Final = "router_id_unknown"
 REASON_NO_CONFIRMED_TARGET: Final = "no_confirmed_target"
 REASON_NO_MEASUREMENT: Final = "no_measurement_yet"
 REASON_NO_EXECUTOR: Final = "no_executor"
+REASON_ROUTER_TESTS_OFF: Final = "router_tests_off"
 REASON_ACTOR_REQUIRED: Final = "actor_required"
 REASON_INVALID_SETTINGS: Final = "invalid_settings"
 
@@ -298,6 +323,8 @@ _SETTING_KEYS: Final = (
     "dns_query_name",
     "http_path",
     "ha_resolver_internal",
+    "router_tests",
+    "router_test_interval_s",
 )
 _TARGET_KEYS: Final = frozenset(
     {"id", "kind", "scope", "host", "port", "confirmed", "stage"}
@@ -330,6 +357,8 @@ def default_settings() -> dict[str, Any]:
         "dns_query_name": None,
         "http_path": DIAG_HTTP_PATH,
         "ha_resolver_internal": False,
+        "router_tests": False,
+        "router_test_interval_s": DIAG_ROUTER_TEST_DEFAULT_INTERVAL_SECONDS,
     }
 
 
@@ -339,12 +368,27 @@ def _bool(name: str, value: Any) -> bool:
     return value
 
 
-def _interval(value: Any) -> int:
+def _seconds(name: str, value: Any, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
-        raise DiagSettingsError("interval_s.not_int")
-    if not DIAG_MIN_INTERVAL_SECONDS <= value <= DIAG_MAX_INTERVAL_SECONDS:
-        raise DiagSettingsError("interval_s.out_of_range")
+        raise DiagSettingsError(f"{name}.not_int")
+    if not low <= value <= high:
+        raise DiagSettingsError(f"{name}.out_of_range")
     return value
+
+
+def _interval(value: Any) -> int:
+    return _seconds(
+        "interval_s", value, DIAG_MIN_INTERVAL_SECONDS, DIAG_MAX_INTERVAL_SECONDS
+    )
+
+
+def _router_test_interval(value: Any) -> int:
+    return _seconds(
+        "router_test_interval_s",
+        value,
+        DIAG_ROUTER_TEST_MIN_INTERVAL_SECONDS,
+        DIAG_ROUTER_TEST_MAX_INTERVAL_SECONDS,
+    )
 
 
 def _str_list(name: str, value: Any, limit: int = 32) -> list[str]:
@@ -426,6 +470,8 @@ _CHECKS: Final[Mapping[str, Callable[[Any], Any]]] = {
     "dns_query_name": _query_name,
     "http_path": _path,
     "ha_resolver_internal": lambda v: _bool("ha_resolver_internal", v),
+    "router_tests": lambda v: _bool("router_tests", v),
+    "router_test_interval_s": _router_test_interval,
 }
 
 
@@ -520,7 +566,8 @@ def extract_router_facts(data: Any) -> DiagRouterFacts | None:
 
     The interface dump counts as present when the poll carried the
     ``diag_facts`` of ``get_wan_status``; without them it is unknown (SSH
-    fallback, empty dump). Router exec is never permitted (no executor).
+    fallback, empty dump). Router exec counts as not permitted here; what a
+    router test found out is added by the module (``_capability_facts``).
     """
     wan = getattr(data, "wan_status", None)
     if not isinstance(wan, Mapping):
@@ -689,6 +736,9 @@ class _RouterState:
     state: str = R_STATE_UNKNOWN
     reason: str = REASON_NO_DATA_YET
     finding: Finding | None = None
+    # the same chain without the router's own tests: Self-Healing's evidence
+    # stays exactly what it was before them
+    passive: Finding | None = None
     sent: tuple[Any, ...] | None = None  # signature of the last finding event
     gateway: dict[AddressFamily, str] = field(default_factory=dict)
     dns: list[str] | None = None
@@ -789,6 +839,7 @@ class NetDiagnostics:
         self.scheduler: DiagScheduler | None = None
         self._periodic_interval: float | None = None
         self._manual_plan: tuple[tuple[str, ...], str] | None = None
+        self.router_tests = RouterTests(async_diag_router_ping, lambda: self.clock())
         self._ha_finding: Finding | None = None
         self._ha_sent: tuple[Any, ...] | None = None
         self._ha_last: dict[str, Any] | None = None
@@ -909,6 +960,7 @@ class NetDiagnostics:
         self._entries.pop(entry_id, None)
         if rid is not None and rid not in self._rid_cache.values():
             self._routers.pop(rid, None)
+            self.router_tests.forget(rid)
 
     def _registry_router_id(self, entry_id: str) -> str | None:
         api = self._binding.api
@@ -1004,6 +1056,7 @@ class NetDiagnostics:
             self._unlisten(entry_id)
         self._detach_engine()
         self._unbind_core()
+        self.router_tests.stop()
         scheduler, self.scheduler = self.scheduler, None
         self._periodic_interval = None
         self._manual_plan = None
@@ -1047,7 +1100,7 @@ class NetDiagnostics:
             binding.removers.append(
                 register_with_core(
                     api,
-                    extract_router_facts,
+                    self._capability_facts,
                     scheduler_limit=self.scheduler_config.rate_limit,
                 )
             )
@@ -1167,7 +1220,8 @@ class NetDiagnostics:
     def _forget_router(self, rid: str) -> None:
         """``router.forgotten``: drop that router's history and memory."""
         history = self.store.history
-        # No router-side job exists (no executor), so the plan has no job ids.
+        # Router tests follow the poll, no scheduler job: no job ids in the plan.
+        self.router_tests.forget(rid)
         plan = forget_plan(
             rid,
             series_keys=history.series_keys(),
@@ -1243,6 +1297,7 @@ class NetDiagnostics:
         self._stage("restart", self._check_restart, rid, state, data, now)
         self._stage("wan series", self._record_wan, rid, state, data, now)
         self._stage("chain", self._evaluate_router, rid, state, coordinator, data)
+        self._stage("router test", self._maybe_test_router, rid, coordinator, data)
         self._stage("dhcp", self._take_dhcp, state, data)
         self._stage("fold", self.store.history.fold, now)
         self._save()
@@ -1336,11 +1391,19 @@ class NetDiagnostics:
         wan = getattr(data, "wan_status", None)
         facts = wan.get("diag_facts") if isinstance(wan, Mapping) else None
         if not isinstance(facts, Mapping):
-            state.state, state.reason = R_STATE_UNKNOWN, REASON_INTERFACE_DUMP_MISSING
-            state.finding = None
+            # during setup the first poll is reported before its data is here
+            state.state, state.reason = (
+                R_STATE_UNKNOWN,
+                REASON_NO_DATA_YET if data is None else REASON_INTERFACE_DUMP_MISSING,
+            )
+            state.finding = state.passive = None
             return
         point = point_for(rid)
-        finding = classify(evaluate_chain(point, (), chain_facts(wan, facts)))
+        links = chain_facts(wan, facts)
+        state.passive = finding = classify(evaluate_chain(point, (), links))
+        probes = self._router_probes(rid)
+        if probes:
+            finding = classify(evaluate_chain(point, probes, links))
         pending, state.pending = state.pending, None
         if pending is not None and pending[0] is data:
             changes = pending[1]  # already computed for NI (same poll)
@@ -1368,6 +1431,199 @@ class NetDiagnostics:
             done = self._emit_findings(emit)
             if send_finding and done is not None and 0 in done:
                 state.sent = signature
+
+    # -- tests from the router (diag_router_tests) -------------------------------------
+
+    @property
+    def _router_tests_on(self) -> bool:
+        return self.active and self.settings.get("router_tests") is True
+
+    @property
+    def _router_test_interval(self) -> float:
+        return float(self.settings["router_test_interval_s"])
+
+    def _router_probes(self, rid: str) -> tuple[ProbeResult, ...]:
+        if not self._router_tests_on:
+            return ()
+        return self.router_tests.probes(rid, self.clock(), self._router_test_interval)
+
+    def _maybe_test_router(self, rid: str, coordinator: Any, data: Any) -> None:
+        """After a poll: start this router's test when it is its turn."""
+        if data is None or not self._router_tests_on:
+            return  # polled while its entry is still being set up: next poll
+        if not self.router_tests.due(rid, self.clock(), self._router_test_interval):
+            return
+        state = self._routers[rid]
+        reason = skip_reason(coordinator, data, settling=state.settling)
+        if reason is not None:
+            self.router_tests.skip(rid, reason)
+            return
+        task = self.hass.async_create_background_task(
+            self._async_test_router(rid, coordinator, data),
+            "openwrt_router diag router test",
+        )
+        self.router_tests.running[rid] = task
+
+    async def _async_test_router(self, rid: str, coordinator: Any, data: Any) -> None:
+        tests, key = self.router_tests, router_test_key(rid)
+        try:
+            async with asyncio.timeout(
+                TEST_TIMEOUT_SECONDS * max(1, len(tests.running))
+            ):
+                samples = await tests.async_test(
+                    rid,
+                    getattr(coordinator, "api", None),
+                    data,
+                    known=key in self.store.history.series,
+                )
+            if not self._router_tests_on or self._closed or rid not in self._routers:
+                return
+            for sample in samples:
+                self.store.history.record(key, sample)
+            self._evaluate_router(
+                rid, self._routers[rid], coordinator, coordinator.data
+            )
+            self._save()
+        except TimeoutError:
+            tests.skip(rid, "timeout")
+        except Exception as err:  # noqa: BLE001 - one test, not the module
+            self._fail("router test", err)
+        finally:
+            if tests.running.get(rid) is asyncio.current_task():
+                del tests.running[rid]
+        self._publish()
+
+    def _router_day(self, rid: str, now: float) -> LatencySummary | None:
+        """24 h of a router's own tests; None while they say nothing.
+
+        No answer in 24 h at all (while the router itself is fine) means the
+        next hop stopped answering pings: no value then, not 100 % loss.
+        """
+        if not self._router_tests_on:
+            return None
+        summaries = self.store.history.summaries(
+            router_test_key(rid),
+            now=now,
+            interval_s=self._router_test_interval,
+            probes_per_round=DIAG_PING_COUNT,
+        )
+        day = summaries.get("24h") if summaries else None
+        return day if day is not None and day.answered else None
+
+    def _router_test_view(self, rid: str, router: Mapping, now: float) -> dict:
+        """The tests of one router for the panel: numbers and codes only.
+
+        ``router`` is its :meth:`_router_view`.
+        """
+        if not self._router_tests_on:
+            return {"state": STATE_OFF, "reason": REASON_ROUTER_TESTS_OFF}
+        interval = self._router_test_interval
+        test = self.router_tests.routers.get(rid) or RouterTest()
+        fresh = self.router_tests.fresh(rid, now, interval)
+        state, reason = test.state, test.reason
+        if fresh is not None:
+            state, reason = STATE_MEASURED, None
+        elif state == STATE_MEASURED:
+            state = STATE_WAITING
+        day = self._router_day(rid, now)
+        verdict = link_verdict(
+            state=state, link=test.link, down=fresh is not None and fresh.down, day=day
+        )
+        why = router.get("reason")
+        if router["state"] == R_STATE_UNKNOWN and why != REASON_NO_DATA_YET:
+            verdict, reason = "unknown", why
+        return {
+            "state": state,
+            "reason": reason,
+            "verdict": verdict,
+            "link": test.link,
+            "measured_at": test.measured_at,
+            "sent": test.sent,
+            "received": test.received,
+            "rtt_ms": test.rtt_ms,
+            "24h": None
+            if day is None
+            else {
+                "loss_pct": day.loss_pct,
+                "mean_ms": day.mean_ms,
+                "jitter_ms": day.jitter_ms,
+                "coverage": day.coverage,
+                "answered": day.answered,
+                "lost": day.lost,
+            },
+        }
+
+    def _capability_facts(self, data: Any) -> DiagRouterFacts | None:
+        """Capability facts of a poll plus what this router's test found out."""
+        facts = extract_router_facts(data)
+        if facts is None or not self._router_tests_on:
+            return facts
+        rid = next(
+            (
+                self._rid_cache.get(entry)
+                for entry, coordinator in self._entries.items()
+                if getattr(coordinator, "data", None) is data
+            ),
+            None,
+        )
+        test = self.router_tests.routers.get(rid) if rid is not None else None
+        if test is not None and test.reason == DIAG_PING_REASON_PERMISSION:
+            return facts
+        if test is not None and test.reason == DIAG_PING_REASON_NO_TOOL:
+            return replace(facts, exec_permitted=True, tools=frozenset())
+        if test is not None and test.measured_at is not None:
+            return replace(facts, exec_permitted=True, tools=frozenset({"ping"}))
+        return replace(facts, exec_permitted=None)
+
+    def _emit_router_tests_changed(self, actor: VerifiedActor, on: bool) -> None:
+        """Audit record per router: tests from it were switched on or off."""
+        api = self._binding.api
+        if api is None or not self._binding.events_ok:
+            return
+        for rid in sorted(set(self._rid_cache.values())):
+            event = router_probes_event(
+                rid,
+                actor=actor.actor,
+                kinds=[KIND_EXEC_PING] if on else [],
+                result=EventResult.SUCCESS,
+            )
+            try:
+                api.emit(**event.emit_kwargs())
+                self.counters["events"] += 1
+            except Exception as err:  # noqa: BLE001 - the setting is kept
+                self._fail("router tests event", err)
+
+    def links(self) -> dict[str, Any]:
+        """Per router: how good is its way to the next station (view "Einfach")."""
+        state, reasons = self._module_state()
+        on = state != STATE_OFF and self._router_tests_on
+        wall = self.clock()
+        routers = []
+        for entry_id in self._entries if on else ():
+            rid = self._rid(entry_id)
+            if rid is None:
+                continue
+            # not polled since the start: no state yet, so "waiting"
+            view: dict[str, Any] = {"state": None, "score": None}
+            if (rstate := self._routers.get(rid)) is not None:
+                view = self._router_view(rid, rstate, wall)
+            routers.append(
+                {
+                    "router_id": rid,
+                    "entry_id": entry_id,
+                    "score": view["score"],
+                    "test": self._router_test_view(rid, view, wall),
+                }
+            )
+        return {
+            "state": state,
+            "reasons": reasons,
+            "enabled": self.enabled,
+            "router_tests": on,
+            "interval_s": self.settings["router_test_interval_s"],
+            "packets_per_test": PACKETS_PER_TEST,
+            "routers": routers,
+        }
 
     def _changes(
         self,
@@ -1432,6 +1688,7 @@ class NetDiagnostics:
             rid = self._rid_cache.get(router)
             if rid is not None:
                 self._routers.pop(rid, None)
+                self.router_tests.forget(rid)
         except Exception as err:  # noqa: BLE001 - never fatal
             self._fail("router removed", err)
 
@@ -1783,8 +2040,9 @@ class NetDiagnostics:
                 error_class=ErrorClass.INVALID,
                 details={"reason": err.reason},
             ) from None
+        tests_before = self._router_tests_on
         try:
-            await self._async_authorize_settings(actor)
+            verified = await self._async_authorize_settings(actor)
         except Exception:
             if not self.active:
                 self._unbind_core()  # a refused change leaves nothing bound
@@ -1802,12 +2060,25 @@ class NetDiagnostics:
                 await self._async_sync_jobs()
             except Exception as err:  # noqa: BLE001 - settings are kept
                 self._fail("scheduler", err)
+        if self._router_tests_on != tests_before:
+            if not self._router_tests_on:
+                self.router_tests.stop()
+            self._emit_router_tests_changed(verified, self._router_tests_on)
+            self._stage("chain", self._reevaluate)
         if not self.active:
             self._unbind_core()
         self.store.schedule_save(enabled=True, force=True)
         self._publish()
         await self._async_sync_entities()
         return self.settings_view()
+
+    def _reevaluate(self) -> None:
+        """Rebuild the chains from the last poll (tests switched on or off)."""
+        for entry_id, rid in list(self._rid_cache.items()):
+            state, coordinator = self._routers.get(rid), self._entries.get(entry_id)
+            if self.active and state is not None and coordinator is not None:
+                self._evaluate_router(rid, state, coordinator, coordinator.data)
+                self._maybe_test_router(rid, coordinator, coordinator.data)
 
     def _drop_removed_targets(self) -> None:
         """HA series, baselines and loss rounds of targets that are gone (M2)."""
@@ -1959,8 +2230,15 @@ class NetDiagnostics:
             wan = Reading(100.0 - day.loss_pct, day.coverage)
         series = history.series.get(key)
         observed = 0.0 if series is None else max(0.0, now - series.since)
+        # a test may have ended after the poll that ``now`` is the time of
+        tests = self._router_day(rid, max(now, self.clock()))
+        if tests is not None:
+            tested = history.series[router_test_key(rid)]
+            observed = max(observed, now - tested.since)
         result = compute_score(
-            ScoreInputs(
+            inputs_from_summaries(
+                path=tests,
+                gateway=tests,
                 wan_availability=wan,
                 router_restarts=Reading(float(self._router_restarts(rid, now))),
                 observation_seconds=min(DAY_SECONDS, observed),
@@ -2025,7 +2303,7 @@ class NetDiagnostics:
         if not self.active or self._closed:
             return {}
         state = self._routers.get(rid)
-        if state is None or state.finding is None:
+        if state is None or state.passive is None:
             # C2-I review P1-1: without this router's own chain an HA
             # measurement says nothing about its outside
             return {}
@@ -2034,7 +2312,7 @@ class NetDiagnostics:
         if last is None or not 0 <= wall - last <= limit or self._poll_failed(rid):
             return {}
         out: dict[str, str] = {}
-        _merge_stages(out, state.finding, (Stage.ROUTER, Stage.GATEWAY, Stage.WAN))
+        _merge_stages(out, state.passive, (Stage.ROUTER, Stage.GATEWAY, Stage.WAN))
         ha = self._ha_current(wall)
         ha_last = self._ha_last
         if (
@@ -2150,7 +2428,18 @@ class NetDiagnostics:
                 else 0,
                 "run_limit": {"max_runs": rate.max_runs, "window_s": rate.window},
             },
-            "router": {"extra_calls_per_poll": 0, "packets_per_round": 0},
+            "router": self._router_load(),
+        }
+
+    def _router_load(self) -> dict[str, Any]:
+        """Per router: calls and packets of its own tests (0 while off)."""
+        on = self._router_tests_on
+        rounds = DAY_SECONDS / self._router_test_interval if on else 0.0
+        return {
+            "extra_calls_per_poll": 0,
+            "packets_per_round": PACKETS_PER_TEST if on else 0,
+            "rounds_per_day": rounds,
+            "packets_per_day": PACKETS_PER_TEST * rounds,
         }
 
     def status(self) -> dict[str, Any]:
@@ -2204,9 +2493,11 @@ class NetDiagnostics:
             "ha": self._ha_view(wall) if self.active else None,
             "targets": targets,
             "router_probes": {
-                "state": "not_available",
-                "reason": REASON_NO_EXECUTOR,
-                "kinds": list(EXEC_KINDS),
+                "state": "on" if self._router_tests_on else STATE_OFF,
+                "reason": None if self._router_tests_on else REASON_ROUTER_TESTS_OFF,
+                "kinds": [KIND_EXEC_PING],
+                "tests": self.router_tests.tests,
+                "packets": self.router_tests.packets,
             },
             "load": self.load(),
             "limits": {
@@ -2576,7 +2867,7 @@ class NetDiagnostics:
             "state": None,
             "reason": "not_measured",
             "next_hop_known": bool(state.gateway),
-            "router_probes": REASON_NO_EXECUTOR,
+            "router_probes": "on" if self._router_tests_on else REASON_ROUTER_TESTS_OFF,
         }
 
     def _ha_rtt(self, kinds: frozenset[str], wall: float) -> float | None:
@@ -2721,6 +3012,7 @@ class NetDiagnostics:
                 "chain": self._chain(shown),
                 "down_interfaces": len(rstate.down),
                 "gateway": view["gateways"].get(rid),
+                "router_test": self._router_test_view(rid, rv, wall),
             }
         ha = self._ha_view(wall)
         ha_finding = self._ha_current(wall)
@@ -2750,11 +3042,19 @@ class NetDiagnostics:
         history = self.store.history
         series = []
         for key in history.series_keys():
-            interval = None
-            if key.point != HA_POINT_KEY:
+            interval, per_round = None, 1
+            if key.target == TARGET_ID and key.kind == ProbeKind.ICMP.value:
+                interval = self._router_test_interval
+                per_round = DIAG_PING_COUNT
+            elif key.point != HA_POINT_KEY:
                 router = self._routers.get(key.point)
                 interval = router.interval if router is not None else None
-            summaries = history.summaries(key, now=wall, interval_s=interval) or {}
+            summaries = (
+                history.summaries(
+                    key, now=wall, interval_s=interval, probes_per_round=per_round
+                )
+                or {}
+            )
             series.append(
                 {
                     "point": key.point,

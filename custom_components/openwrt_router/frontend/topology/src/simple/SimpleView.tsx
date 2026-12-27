@@ -41,6 +41,8 @@ import { TuneCard } from '../wifitune/TuneCard';
 import type { ConfigApi } from '../enterprise/config/configTypes';
 import { BackupsCard } from '../backups/BackupsCard';
 import type { TuneApi } from '../wifitune/tuneModel';
+import { LinksCard } from '../links/LinksCard';
+import type { LinksApi } from '../links/linksModel';
 
 interface Props {
   data: TopologyData;
@@ -60,6 +62,8 @@ interface Props {
   /** Fleet Wi-Fi tuning; absent in tests of other cards. */
   tune?: TuneApi;
   backups?: ConfigApi;
+  /** Router tests; absent in tests of other cards. */
+  links?: LinksApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -150,7 +154,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, security, usage, heal, tune, backups, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, security, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -272,6 +276,8 @@ export function SimpleView({ data, guest, internetLog, weekly, vpn, openings, se
             </ul>
           </section>
         )}
+
+        {links && !data.noRouters && <LinksCard api={links} />}
 
         {vpn && !data.noRouters && <VpnCard api={vpn} />}
 

@@ -27,11 +27,12 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // Waking a device: + 1 POST (Home Assistant sends the signal).
 // one more GET: the port openings (src/openings/openingsApi.ts)
 // two more GET: router backups (compare two routers, read the encryption state)
+// Router tests (src/links/linksApi.ts): + 1 GET (links) + 1 POST (the switch).
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 
