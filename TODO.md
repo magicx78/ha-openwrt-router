@@ -63,17 +63,17 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei nicht
   belegten Gegenproben (Long-Lived-Token, Nicht-Admin, Wartungssperre im Modus „Freigabe“) mit
   einem neuen Abnahme-Build nachgeholt werden.
-- [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Ursache
-  klären.
+- [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Kein Code
+  füllt das Feld, es ist nur in `heal_model.py` definiert. Entscheiden: füllen oder entfernen.
 - [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
   unbekannten Fakt `service_dependant_routers`. Klären, ob der Grund sichtbar sein soll.
 
 ### Offen aus 1.59.9 (Self-Healing „Freigeben …“ für wartende Neustarts)
 
-- [ ] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz
+- [x] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz
   offen):** Ein `service.restart`-Eintrag in „wartet auf Freigabe“ zeigt „Freigeben …“, sofern
   nichts sperrt; `GET selfhealing/v1/plans?action_id=<id>` liefert genau einen Plan mit
-  `action_type: service.restart`. In 1.59.9 nur per Test belegt.
+  `action_type: service.restart`. Belegt am 2026-12-22 an ap5 (Prüfliste, B1.4).
 - [x] **Tab: „Was würde blockieren“ bei einem wartenden Neustart (Review 1.59.9, P2).** Der Plan
   eines `service.restart` in „wartet auf Freigabe“ trägt in `blockers` immer `not_in_planning`
   und `nothing_executable` (Zustand außerhalb `_CLOSABLE`, `plan_for` nie ausführbar), oft auch
@@ -275,8 +275,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 - [ ] **Vorprüfung vor dem Update: „Drucker unavailable“ wird als „kein Druck“ gewertet.**
   Klären, ob ein nicht erreichbarer Drucker als sicher gelten darf oder als unbekannt sperren
   muss.
-- [ ] **Abnahme des Self-Healing-Schreibwegs über das Panel** an der echten Instanz und am
-  Gateway steht aus (Schritte in `docs/self-healing.md` Abschnitt 18). Erst danach und nur mit
+- [ ] **Abnahme des Self-Healing-Schreibwegs über das Panel** an der echten Instanz:
+  an ap5 am 2026-12-22 im Kern bestanden, Rest siehe „Offen aus der Self-Healing-Abnahme vom
+  2026-12-22“. Das Gateway ist nicht abgenommen. Erst danach und nur mit
   Freigabe des Nutzers `WRITE_PATH_RELEASED` öffnen.
 - [ ] **Test mit Zeitgrenze:** `tests/test_core_masking.py::TestHostileNesting::test_wide_dict`
   prüft auf unter 2 s und fällt unter hoher Last aus (z. B. mehrere Sitzungen testen

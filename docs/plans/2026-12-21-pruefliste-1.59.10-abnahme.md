@@ -65,18 +65,21 @@ zurückgebaut, der Riegel ist zu. Die Entscheidung über den Riegel (B3.4) steht
 | B1.7 | **nicht durchgeführt** | wie B1.6 |
 | B1.8 | bestanden | 17:38:40: Dialog vollständig, 200, ein Aufruf, Ergebnis `ok`. dnsmasq lief ab 17:38:41. Das DNS von ap5 war rund 3,5 Minuten aus |
 | B1.9 | bestanden | 17:53:44: `resolved`, `verified_repaired_by_action`, alle 13 Prüfungen bestanden, `before`/`after` gefüllt |
-| B1.10 | teilweise | Alle Zustandswechsel stehen im Logbuch, kein weiterer Vorschlag. Das Feld `audit_refs` im Datensatz ist leer (TODO). Zeitreise nicht prüfbar, sie ist an keinem Router eingeschaltet |
-| B1.11 | **Sperre nicht belegt** | 18:58: Wartung an und aus, `ni_maintenance` folgte jeweils. Der Versuch lief im Modus „Beobachten“; dort ist die Wartung nur ein Hinweis. `in_maintenance` sperrt erst im Modus „Freigabe“ |
+| B1.10 | teilweise | Alle Zustandswechsel stehen im Logbuch, kein weiterer Vorschlag. Die Self-Healing-Entitäten nennt der Bericht nicht. Das Feld `audit_refs` im Datensatz ist leer (TODO). Zeitreise nicht prüfbar, sie ist an keinem Router eingeschaltet |
+| B1.11 | **Sperre nicht belegt** | 18:58: Wartung an und aus, `ni_maintenance` folgte jeweils. Der Versuch lief im Modus „Beobachten“ ohne offenen Datensatz. Laut Code nennt `preflight_blocking` die Sperre `in_maintenance` erst im Modus „Freigabe“; `blocked_by` an einem offenen Datensatz nennt sie in jedem Modus |
 | B1.12 | nicht prüfbar | Die Vorabprüfung dauerte 3,2 s, vorher gab es keinen Freigabe-Knopf. Gewertet als „nicht erreichbar“, das ist laut Liste zulässig |
-| B2.1 | gesperrt, anderer Grund | `service_dependant_routers` ist unbekannt. `preflight_blocking` nennt aber `open_security_finding`, nicht diesen Fakt. Kein offener Datensatz |
+| B2.1 | gesperrt, anderer Grund | `service_dependant_routers` ist unbekannt. `preflight_blocking` nennt aber `open_security_finding`, nicht diesen Fakt; er ist keine Vorabprüfung. Dass er allein sperrt, ist hier nicht gezeigt. Kein offener Datensatz |
 | B2.2 | bestanden | Gateway bleibt auf Observe |
 | B3.1 | bestanden | 17:55:16: 200, ap5 auf `observe` |
-| B3.2 | bestanden (2026-12-27) | Release 1.59.13 neu installiert, HA neu gestartet. `heal_engine.py` gleicht dem Release, Diagnose `write_path_released: false`, alle 7 Router `observe`, keine Fehler der Integration im Log. A19 wurde nicht wiederholt |
+| B3.2 | bestanden, ohne A19 (2026-12-27) | Release 1.59.13 neu installiert, HA neu gestartet. `heal_engine.py` gleicht dem Release, Diagnose `write_path_released: false`, alle 7 Router `observe`, keine Fehler der Integration im Log. A19 wurde nicht wiederholt |
 | B3.3 | dieser Nachtrag | – |
 | B3.4 | **offen** | Entscheidung des Inhabers |
 
+Zeilenangaben zum Plan C2 in dieser Liste gelten für den Stand vom 2026-12-21.
+
 **Nachholen:** B1.6, B1.7 und B1.11 brauchen wieder einen Build mit offenem Riegel. Für B1.11
-muss der Ziel-AP im Modus „Freigabe“ stehen und einen offenen Vorschlag haben.
+reicht laut Code der Ziel-AP im Modus „Freigabe“ (Route `facts`, `preflight_blocking`). Ein offener
+Vorschlag ist nur nötig, um auch `blocked_by` und die abgewiesene Vorabprüfung zu belegen.
 
 ## Regeln für jeden Schritt
 
@@ -154,7 +157,7 @@ in Teil B.
   `write_path_not_released`, noch vor der Prüfung der Rechte (docs/self-healing.md 18.3,
   Prüffolge Schritt 1). Eine Gegenprobe „Long-Lived-Token → 403“ oder „Nicht-Admin → 403“ würde
   also immer 403 liefern und nichts beweisen.
-- Die 429-Probe und der Wartungsfall brauchen eine laufende Vorabprüfung. Die ist nur mit
+- Die Probe mit der zweiten Vorabprüfung und der Wartungsfall brauchen eine laufende Vorabprüfung. Die ist nur mit
   offenem Riegel bedienbar (Plan C2 Z. 284–286: „Ohne offenen Riegel ist kein Schritt
   bedienbar“).
 - Die vorhandenen Abnahme-Branches reichen nur bis 1.59.9: `test/self-healing-abnahme-1.59.9`
@@ -203,20 +206,20 @@ wurde und weil nirgends „Abnahme bestanden“ festgehalten ist.
 | B1.2 | Vorfall auslösen | per SSH auf dem Ziel-AP den dnsmasq-Prozess mehrmals mit `kill -9` beenden, bis procd aufgibt. **Nicht** `/etc/init.d/dnsmasq stop`: ein so gestoppter Dienst verschwindet aus `service list` und erzeugt keinen Vorschlag. Rückweg: `/etc/init.d/dnsmasq start`. Folge: nur das DNS des AP fällt aus | Ziel-AP | V, braucht Freigabe des Inhabers | nach 1–2 Polls Vorfall `system_service_restart`, Vorschlag `service.restart dnsmasq` im Tab | Plan C2 Z. 432–437 (ersetzt Weg A Z. 309–317), Z. 539–540 |
 | B1.3 | Vorabprüfung | Vorschlag öffnen → „Vorabprüfung starten“ | HA | V (legt Backup an, ändert keinen Router) | 202, PREFLIGHT → WAITING_APPROVAL, Backup angelegt, `preflight` ohne Blocker, `blocked_by` leer | Plan C2 Z. 323–324 |
 | B1.4 | „Freigeben …“ bei wartendem Neustart | Eintrag in „wartet auf Freigabe“ ansehen; GET `…/plans?action_id=<id>` | HA | L | „Freigeben …“ sichtbar; genau ein Plan mit `action_type: service.restart` | TODO.md:11–14 |
-| B1.5 | Gegenprobe zweite Vorabprüfung | direkt nach B1.3, innerhalb von 30 s, eine zweite Vorabprüfung für denselben Router | HA | V (wird abgewiesen) | 409 `refused` mit `not_in_planning`, weil der Datensatz schon wartet (berichtigt am 2026-12-27, vorher stand hier 429). 429 `preflight_rate_limited` kommt nur, wenn der Zustand noch passt; Hinweis am Panel sichtbar | Plan C2 Z. 336; docs/self-healing.md 18.3, 18.14 |
+| B1.5 | Gegenprobe zweite Vorabprüfung | direkt nach B1.3, innerhalb von 30 s, eine zweite Vorabprüfung für denselben Router | HA | V (wird abgewiesen) | 409 `refused` mit `not_in_planning`, weil der Datensatz nicht mehr im Zustand „vorgeschlagen“ ist (berichtigt am 2026-12-27, vorher stand hier 429). 429 `preflight_rate_limited` kommt nur, wenn der Zustand noch passt; Hinweis am Panel sichtbar | Plan C2 Z. 336; docs/self-healing.md 18.3, 18.14 |
 | B1.6 | Gegenprobe Long-Lived-Token | Inhaber legt im Profil ein Long-Lived-Token an und ruft damit `POST …/actions/<id>/preflight` auf (z. B. mit curl). Rückweg: Token im Profil löschen | HA | I + V (Token anlegen), braucht Freigabe des Inhabers | 403 `token_type_not_allowed` | Plan C2 Z. 334; docs/self-healing.md 18.3 Schritt 3 |
 | B1.7 | Gegenprobe Nicht-Admin | Inhaber meldet sich als Nicht-Admin an (vorhandener Nutzer oder neu angelegt), öffnet den Tab und ruft eine schreibende Route auf. Rückweg: Testnutzer löschen, falls neu angelegt | HA | I + V (falls Nutzer neu), braucht Freigabe des Inhabers | keine Bedienelemente; 403 | Plan C2 Z. 335, Z. 585; docs/self-healing.md 18.3 Schritt 2 |
 | B1.8 | Freigabe und Ausführung | Dialog prüfen (Router, Aktion, Anlass, Sicherung, „was passiert“, kein Rollback), Häkchen setzen, bestätigen | Ziel-AP über HA | V, braucht Freigabe des Inhabers (Router-Schreibzugriff) | EXECUTING, ein Aufruf mit Rückgabe 0, dnsmasq läuft wieder | Plan C2 Z. 325–327, Z. 1211–1213 |
 | B1.9 | Nachprüfung | Tab beobachten, mindestens 600 s plus Takt (300 s) | HA | L | VERIFYING, dann RESOLVED bzw. `verified_repaired_by_action`; `before`/`after` danach gefüllt | Plan C2 Z. 328–332; TODO.md:22–32 |
 | B1.10 | Spuren lesen | Entitäten, Audit (Zustandswechsel, EXECUTING im Sicherheitsring), Zeitreise, Dienst-PID | HA / Ziel-AP | L | alles schlüssig; kein weiterer Vorschlag | Plan C2 Z. 328–332, Z. 1214; docs/self-healing.md 18.7 |
-| B1.11 | Gegenprobe Wartung | Ziel-AP im Modus „Freigabe“ mit offenem Vorschlag; Schalter „Wartungsmodus“ in HA an, dann Vorabprüfung bzw. Plan ansehen. Im Modus „Beobachten“ ist die Wartung nur ein Hinweis. Rückweg: Schalter aus | HA | V, braucht Freigabe des Inhabers | gesperrt mit `in_maintenance` | Plan C2 Z. 337; docs/self-healing.md 18.3 (`blocked_by`) |
+| B1.11 | Gegenprobe Wartung | Ziel-AP im Modus „Freigabe“; Schalter „Wartungsmodus“ in HA an, dann Route `facts` lesen (`preflight_blocking`). Mit offenem Vorschlag zusätzlich `blocked_by` und die Vorabprüfung ansehen. Im Modus „Beobachten“ nennt `preflight_blocking` die Wartung nicht. Rückweg: Schalter aus | HA | V, braucht Freigabe des Inhabers | gesperrt mit `in_maintenance` | Plan C2 Z. 337; docs/self-healing.md 18.3 (`blocked_by`) |
 | B1.12 | Stiller Klick | während `preflight` auf „Freigeben und ausführen“ klicken, falls erreichbar | Browser | L (nichts wird gesendet) | Knopf nicht erreichbar, oder Hinweis `not_sent_changed` | TODO.md:58–69 |
 
 ### B2 – Gateway
 
 | Nr | Was | Wie | Gerät | Art | Erwartet | Quelle |
 |---|---|---|---|---|---|---|
-| B2.1 | Gateway sperrt | Route `facts` für `openwrt` lesen | HA | L | `service_dependant_routers` unbekannt, `preflight_blocking` nennt das; kein freigabefähiger Vorschlag | docs/self-healing.md 18.8; Plan C2 Z. 498–499, Z. 543 |
+| B2.1 | Gateway sperrt | Route `facts` für `openwrt` lesen | HA | L | `service_dependant_routers` unbekannt (steht nicht in `preflight_blocking`, berichtigt am 2026-12-27); kein freigabefähiger Vorschlag | docs/self-healing.md 18.8; Plan C2 Z. 498–499, Z. 543 |
 | B2.2 | Gateway bleibt auf Observe | Tab ansehen | HA | L | Gateway „Beobachten“ | Plan C2 Z. 340–341 |
 
 Ein echter dnsmasq-Neustart am Gateway gehört **nicht** zu dieser Abnahme. Das Gateway ist laut
@@ -288,7 +291,7 @@ den Riegel (B3.4), Anmeldung des MCP-Clients (C2), Kabel stecken (C8).
 - Die Checklisten in den Release-PRs (TODO.md nennt sie mehrfach) sind nicht eingelesen; diese
   Liste stützt sich nur auf Dateien im Repo.
 - Weg A im Plan (Z. 309–317, `dnsmasq stop`) widerspricht Z. 432–437 und Z. 539–540. Diese
-  Liste folgt Z. 432–437 (`kill -9`). Der Plan sollte in B3.3 berichtigt werden.
+  Liste folgt Z. 432–437 (`kill -9`). Der Plan ist seit dem 2026-12-27 berichtigt.
 - Plan Z. 290–292 verlangt noch einen aktiven DHCP-Pool am Ziel. Seit C2-I gilt das nicht mehr
   (docs/self-healing.md 18.5). Diese Liste verlangt keinen Pool.
 - Änderungsprotokoll geklärt: `~/aenderungsprotokoll-ha-openwrt.md`.

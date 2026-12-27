@@ -1202,7 +1202,7 @@ nicht lesbar.
 | `action_supported` | immer | Katalog (Status, Ablehnung), Fähigkeiten der Registry (`transport.ubus`, `data.services`, `data.wireless`, `config.restore`), `diag_enabled` | gesperrte Katalogeinträge immer `fail` |
 | `permissions_present` | schreibende; `n/a` ohne Router-Aufruf bzw. bei HA-seitigen Proben | Cache der von rpcd abgelehnten Methoden der api (`_acl_blocked`, Speicher; api.py hat keinen öffentlichen Zugriff, gelesen hinter `_safe_call`, andere Form → `unknown acl_cache_shape_changed`), Anmeldung als root (`config_ssh_user_is_root`, kein Netz), für `diag.refresh` der frische Poll | **heute nie `pass` für eine schreibende Aktion:** `rc/init` steht nicht in ACL v8 → ohne root `fail acl_does_not_grant`, mit root `unknown root_rights_not_verified`; Rechte aus ACL v8 → `unknown deployed_acl_not_verified` (ob die Datei auf dem Router liegt, ist nicht im Speicher). Füllt: C2 (eine geprüfte Rechteprobe) |
 | `no_concurrent_repair` | ab Risiko 1 (`n/a` für `observe.evaluate`) | Speicher: Hold, Flotten-Pause; bei schreibenden zusätzlich Router-Sperre (Engine/extern), offene Reparaturen auf dem Router, auf Routern davor oder dahinter (Topologie von Network Intelligence), in der Flotte (Grenze 1), Schutzschalter/Abklingzeit/Versuche der Schleifenschlüssel der Aktion | Router davor/dahinter ohne Topologie: `unknown topology_unknown`, nie 0 |
-| `maintenance_window_ok` | ab Risiko 1, **kritisch nur für Auto-Heal** (und bei unbekanntem Weg); mit Freigabe nur angezeigt | `ni.in_maintenance(entry)` (Router oder Flotte), Wartungsfenster des Speichers für das Bauteil (Router-Neustart: jedes), wirksamer Modus | – |
+| `maintenance_window_ok` | ab Risiko 1, seit C2-D2 **kritisch für Auto-Heal und mit Freigabe** (und bei unbekanntem Weg); in Observe nur angezeigt | `ni.in_maintenance(entry)` (Router oder Flotte), Wartungsfenster des Speichers für das Bauteil (Router-Neustart: jedes), wirksamer Modus | – |
 | `no_critical_state` | schreibende | frischer Poll: Speicherdruck (> 85 % oder < 16 MiB frei), CPU-Last (> 100 % der Kerne, nur mit gemessenem Load-Average), Laufzeit (< 600 s, einstellbar 300–3600 s; 0 ist der Vorgabewert vor dem ersten Lesen → `unknown`); Sperre des Configuration Managers; offene Security-Funde (auch flottenweite ohne Router-Kennung); Vorfälle auf dem Uplink und hinter dem Router (Network Intelligence) | Security Center aus → `unknown security_center_off` (ein ausgeschaltetes Modul sagt nicht „nichts gefunden“) |
 | `management_path_available` | schreibende mit Unterbrechung | Katalog (`disruption`), frischer Poll, abhängige Router (Topologie), Funk-Uplink (`sta_interfaces`) | Dienst-Neustart `pass` (kein Link, keine Route, keine Adresse fällt weg) nur mit frischem Poll und bekannter Topologie, sonst `unknown`, Router nicht erreichbar `fail router_unreachable`; Router-Neustart `fail cuts_own_management_path`; Funk mit Routern dahinter `unknown` (deren Uplink-Medium ist nicht bekannt); `lan` `fail`, `wan`/`wan6` `unknown`; leere STA-Liste heißt „keine“ **oder** „Erkennung gescheitert“ → `unknown` |
 | `components_known` | schreibende | frischer Poll: `services` (`enabled`), Funk (`wifi_radios.phy`), Schnittstellen (`logical_name`); Versionsindex; Registry | **`odhcpd` wird nicht gepollt** (`DEFAULT_SERVICES`) → `unknown service_not_in_poll`; Funk über den iwinfo-Weg trägt andere Namen → `unknown radio_not_identified`; ein absichtlich abgeschalteter Dienst `fail service_disabled_on_purpose` |
@@ -1320,8 +1320,8 @@ Paket; heute das private `_acl_blocked` hinter `_safe_call`).
 
 - `router_reachable` ist für **jede** Aktion mit Router-Aufruf kritisch, auch für den lesenden
   `diag.refresh` (ein Refresh eines ausgefallenen oder veralteten Routers beweist nichts).
-- Eine Wartung sperrt nur Auto-Heal; mit Freigabe wird sie angezeigt (ein Mensch entscheidet),
-  bei unbekanntem Weg sperrt sie.
+- Eine Wartung sperrt Auto-Heal und seit C2-D2 auch den Weg mit Freigabe, ebenso bei
+  unbekanntem Weg. In Observe wird sie nur angezeigt.
 - `heal_model.CheckOutcome` kennt kein `not_applicable`, und Paket E ändert das Modell nicht
   (Review PR #80): eine nicht zutreffende Prüfung hat **keine** Modellform und wird **nie** als
   `pass` gespeichert. `to_model_checks()` lässt sie weg, `PreflightResult.not_applicable` und
@@ -4033,9 +4033,8 @@ Felder bis an ihre Grenzen füllen (gemessen ist nur der Datensatz der Tests).
 ## 18. Der Schreibweg C2 im Überblick
 
 Stand: Paket C2-H (Plan `docs/plans/2026-12-06-self-healing-c2-schreibweg.md`, Status-Kopf).
-Alles in diesem Abschnitt ist im Code gebaut und mit Tests geprüft. An einem Router ist es
-nur geprüft, was in 18.6 als belegt steht. Ausgeliefert wird es
-mit geschlossenem Riegel (18.4).
+Alles in diesem Abschnitt ist im Code gebaut und mit Tests geprüft. An einem Router ist nur
+geprüft, was in 18.6 als belegt steht. Ausgeliefert wird es mit geschlossenem Riegel (18.4).
 
 ### 18.1 Was ausgeführt werden kann
 
@@ -4301,7 +4300,8 @@ Seit C2-I ist beides an Poll-Daten aus dem Router-Modell geprüft
 - **Belegt:** Vorabprüfung, Freigabe und Ausführung über das Panel, ein Aufruf, Nachprüfung mit
   `verified_repaired_by_action`, Zustandswechsel im Logbuch.
 - **Weiter nicht belegt:** Long-Lived-Token und Nicht-Admin an der echten Anlage (nicht
-  durchgeführt), die Sperre `in_maintenance` im Modus „Freigabe“, ein Neustart am Gateway.
+  durchgeführt), die Sperre `in_maintenance` im Modus „Freigabe“, die Entitäten, die Zeitreise,
+  der Hinweis im Panel bei abgewiesener Vorabprüfung, ein Neustart am Gateway.
 - Der Build ist seit dem 2026-12-27 zurückgebaut, der Riegel ist zu. Einzelheiten:
   `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
 
@@ -4342,8 +4342,8 @@ es in `core_models.MODULE_EVENT_PREFIXES` (K1-4). Drücke laufen unter `self_hea
   Installation hat diesen Zustand.
 - **Die zeitlich begrenzte Flottenpause** hat keinen Admin-Schritt. Sie endet von selbst über
   die Sicherheitsuhr.
-- **Ein Neustart am Gateway** ist nicht an echter Hardware geprüft (18.6). Reaktion der
-  Integration und Panel-Durchlauf sind seit dem 2026-12-22 an einem AP belegt.
+- **Ein Neustart am Gateway** ist nicht an echter Hardware geprüft (18.6). Nachprüfung,
+  Endzustand, Logbuch und Panel-Durchlauf sind seit dem 2026-12-22 an einem AP belegt.
 
 ### 18.9 Fakten im Betrieb (C2-I)
 
