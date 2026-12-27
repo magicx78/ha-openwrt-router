@@ -728,6 +728,9 @@
     }
   },
   "exceptions": {
+    "action_failed": {
+      "message": "{router} hat die Aktion nicht bestätigt ({reason}). Sie wurde möglicherweise nicht ausgeführt; Details stehen im Protokoll."
+    },
     "update_check_failed": {
       "message": "Die Suche nach Paket-Updates ist fehlgeschlagen: {error}"
     },

@@ -27,7 +27,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-from .coordinator import OpenWrtCoordinatorData
+from .coordinator import OpenWrtCoordinatorData, calc_memory_pressure
 from .topology_ports import (
     CONFIDENCE_NONE,
     build_port_connections,
@@ -99,17 +99,12 @@ KNOWN_LIMITATIONS: list[str] = [
 
 
 def _calc_mem_usage(memory: dict) -> float | None:
-    """Return effective memory pressure as percentage (0-100), or None if missing.
+    """RAM pressure in percent (0-100), None if missing.
 
-    Excludes reclaimable kernel buffers so disk-cache doesn't inflate the
-    health indicator. Formula: (total - free - buffered) / total.
+    The same figure as the ``ram_high`` Repairs issue: page cache the kernel
+    hands out on demand does not count as used.
     """
-    total = memory.get("total") if memory else None
-    free = memory.get("free") if memory else None
-    if not total:
-        return None
-    buffered = (memory.get("buffered") or 0) if memory else 0
-    return round((total - free - buffered) / total * 100, 1)
+    return calc_memory_pressure(memory).get("pressure_pct")
 
 
 def _classify_iface_type(ifname: str, wan_ifname: str = "") -> str:

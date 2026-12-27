@@ -33,12 +33,13 @@ from typing import Any, ClassVar
 
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import OpenWrtConfigEntry
+from .action_errors import action_failed, visible_action_errors
 from .api import OpenWrtAPI
 from .const import (
     CLIENT_KEY_CONNECTED_SINCE,
@@ -67,7 +68,11 @@ from .const import (
 )
 from .coordinator import OpenWrtCoordinator
 from .follow_engine import async_after_manual_switch, follow_attributes
-from .heal_guard import TARGET_WIFI, ManualAction, async_manual_action
+from .heal_guard import (
+    TARGET_WIFI,
+    ManualAction,
+    async_manual_action,
+)
 from .net_entities import async_setup_switches as async_setup_intel_switches
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,6 +97,9 @@ _ROLE_LABELS = {
     "ibss": "Ad-hoc",
     "monitor": "Monitor",
 }
+
+# Services of DEFAULT_SERVICES that run no daemon.
+_SERVICES_WITHOUT_DAEMON = frozenset({"firewall"})
 
 
 def _mode_of(radio: dict[str, Any], ap_interfaces: Any) -> str:
@@ -124,17 +132,33 @@ async def async_setup_entry(
     api: OpenWrtAPI = entry.runtime_data.api
 
     entities: list[OpenWrtWifiSwitchEntity | OpenWrtServiceSwitch] = []
+    wifi_switches: list[OpenWrtWifiSwitchEntity] = []
 
-    if coordinator.data:
+    @callback
+    def _new_wifi_switches() -> list[OpenWrtWifiSwitchEntity]:
+        """Switches for the networks of this poll that have none yet.
+
+        A later poll can name the same networks differently (ubus, UCI and
+        SSH report kernel ifnames, section names or ``@wifi-iface[n]``), and
+        the name is the unique_id: 1.48.0-1.49.1 registered every switch
+        twice that way. So nothing is added while a known switch is missing
+        from the poll; a network that replaced another one needs a reload.
+        """
+        if not coordinator.data:
+            return []
+        known = [switch._get_current_radio() for switch in wifi_switches]
+        if any(radio is None for radio in known):
+            return []
+        new: list[OpenWrtWifiSwitchEntity] = []
         for radio in coordinator.data.wifi_radios:
+            if any(radio is current for current in known):
+                continue
             uci_section = radio.get(RADIO_KEY_UCI_SECTION, "")
             ifname = radio.get(RADIO_KEY_IFNAME, "")
-
             if not uci_section and not ifname:
                 _LOGGER.debug("Skipping radio %s – no UCI section or ifname", radio)
                 continue
-
-            entities.append(
+            new.append(
                 OpenWrtWifiSwitchEntity(
                     coordinator=coordinator,
                     api=api,
@@ -142,6 +166,16 @@ async def async_setup_entry(
                     radio=radio,
                 )
             )
+        wifi_switches.extend(new)
+        return new
+
+    @callback
+    def _add_new_wifi_switches() -> None:
+        if new := _new_wifi_switches():
+            async_add_entities(new)
+
+    entities.extend(_new_wifi_switches())
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_wifi_switches))
 
     # --- Service switches (one per detected service) ---
     if coordinator.data:
@@ -336,19 +370,22 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             _LOGGER.warning(
                 "Cannot enable WiFi: UCI section unknown for %s", self._ifname
             )
-            return
-        async with async_manual_action(
-            self.hass,
-            self._entry.entry_id,
-            ManualAction.WIFI_ENABLE,
-            TARGET_WIFI,
-            self._context,
-        ) as outcome:
-            ok = await self._api.set_wifi_state(self._uci_section, enabled=True)
-            outcome.report(ok)
-            if ok:
-                self._follow_after_switch(enabled=True)
+            raise action_failed(self._entry.title, "uci section unknown")
+        with visible_action_errors(self._entry.title):
+            async with async_manual_action(
+                self.hass,
+                self._entry.entry_id,
+                ManualAction.WIFI_ENABLE,
+                TARGET_WIFI,
+                self._context,
+            ) as outcome:
+                ok = await self._api.set_wifi_state(self._uci_section, enabled=True)
+                outcome.report(ok)
+                if ok:
+                    self._follow_after_switch(enabled=True)
         await self.coordinator.async_request_refresh()
+        if not ok:
+            raise action_failed(self._entry.title, f"wireless.{self._uci_section}")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disable the SSID."""
@@ -359,19 +396,22 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             _LOGGER.warning(
                 "Cannot disable WiFi: UCI section unknown for %s", self._ifname
             )
-            return
-        async with async_manual_action(
-            self.hass,
-            self._entry.entry_id,
-            ManualAction.WIFI_DISABLE,
-            TARGET_WIFI,
-            self._context,
-        ) as outcome:
-            ok = await self._api.set_wifi_state(self._uci_section, enabled=False)
-            outcome.report(ok)
-            if ok:
-                self._follow_after_switch(enabled=False)
+            raise action_failed(self._entry.title, "uci section unknown")
+        with visible_action_errors(self._entry.title):
+            async with async_manual_action(
+                self.hass,
+                self._entry.entry_id,
+                ManualAction.WIFI_DISABLE,
+                TARGET_WIFI,
+                self._context,
+            ) as outcome:
+                ok = await self._api.set_wifi_state(self._uci_section, enabled=False)
+                outcome.report(ok)
+                if ok:
+                    self._follow_after_switch(enabled=False)
         await self.coordinator.async_request_refresh()
+        if not ok:
+            raise action_failed(self._entry.title, f"wireless.{self._uci_section}")
 
     # ------------------------------------------------------------------
     # Helpers
@@ -406,17 +446,15 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         if not self.coordinator.data:
             return None
 
-        for radio in self.coordinator.data.wifi_radios:
-            # Prefer exact UCI section match (most stable)
-            if (
-                self._uci_section
-                and radio.get(RADIO_KEY_UCI_SECTION) == self._uci_section
-            ):
-                return radio
-            # Fallback: interface name
-            if self._ifname and radio.get(RADIO_KEY_IFNAME) == self._ifname:
-                return radio
-
+        # The UCI section is stable; interface names shift when an SSID is
+        # added, so they only count when no radio has the section.
+        for key, value in (
+            (RADIO_KEY_UCI_SECTION, self._uci_section),
+            (RADIO_KEY_IFNAME, self._ifname),
+        ):
+            for radio in self.coordinator.data.wifi_radios:
+                if value and radio.get(key) == value:
+                    return radio
         return None
 
     def _format_band(self, band: str) -> str:
@@ -570,7 +608,10 @@ class OpenWrtServiceSwitch(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):
 
     _attr_has_entity_name = False
     _attr_device_class = SwitchDeviceClass.SWITCH
-    _attr_entity_category = None  # visible by default
+    # Home Assistant leaves entities with a category out of actions on a whole
+    # area or device and out of Assist's default exposure: "switch everything
+    # off" must not stop the firewall, DHCP or the network of a router.
+    _attr_entity_category = EntityCategory.CONFIG
 
     # Icon map for well-known services
     _SERVICE_ICONS: ClassVar[dict[str, str]] = {
@@ -619,7 +660,20 @@ class OpenWrtServiceSwitch(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):
         svc = self._get_service()
         if svc is None:
             return None
-        return svc.get("running", False)
+        return self._running(svc)
+
+    def _running(self, svc: dict[str, Any]) -> bool | None:
+        """Whether the service is on.
+
+        The firewall script loads its rules and ends, so procd never has a
+        running instance; it lists the service (without instances) from its
+        start until its stop. Without that list the state is unknown.
+        """
+        running = bool(svc.get("running", False))
+        if running or self._service_name not in _SERVICES_WITHOUT_DAEMON:
+            return running
+        instances = getattr(self.coordinator.data, "service_instances", None)
+        return self._service_name in instances if isinstance(instances, dict) else None
 
     @property
     def available(self) -> bool:
@@ -632,32 +686,40 @@ class OpenWrtServiceSwitch(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):
             return {}
         return {
             "enabled": svc.get("enabled", False),
-            "running": svc.get("running", False),
+            "running": self._running(svc),
         }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         _LOGGER.debug("Starting service %s", self._service_name)
-        async with async_manual_action(
-            self.hass,
-            self._entry.entry_id,
-            ManualAction.SERVICE_START,
-            self._service_name,
-            self._context,
-        ) as outcome:
-            outcome.report(await self._api.control_service(self._service_name, "start"))
+        with visible_action_errors(self._entry.title):
+            async with async_manual_action(
+                self.hass,
+                self._entry.entry_id,
+                ManualAction.SERVICE_START,
+                self._service_name,
+                self._context,
+            ) as outcome:
+                ok = await self._api.control_service(self._service_name, "start")
+                outcome.report(ok)
         await self.coordinator.async_request_refresh()
+        if not ok:
+            raise action_failed(self._entry.title, f"start {self._service_name}")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         _LOGGER.debug("Stopping service %s", self._service_name)
-        async with async_manual_action(
-            self.hass,
-            self._entry.entry_id,
-            ManualAction.SERVICE_STOP,
-            self._service_name,
-            self._context,
-        ) as outcome:
-            outcome.report(await self._api.control_service(self._service_name, "stop"))
+        with visible_action_errors(self._entry.title):
+            async with async_manual_action(
+                self.hass,
+                self._entry.entry_id,
+                ManualAction.SERVICE_STOP,
+                self._service_name,
+                self._context,
+            ) as outcome:
+                ok = await self._api.control_service(self._service_name, "stop")
+                outcome.report(ok)
         await self.coordinator.async_request_refresh()
+        if not ok:
+            raise action_failed(self._entry.title, f"stop {self._service_name}")
 
     def _get_service(self) -> dict[str, Any] | None:
         if not self.coordinator.data:

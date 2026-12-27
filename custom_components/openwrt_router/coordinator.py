@@ -1245,12 +1245,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             # --- CPU history (one point per poll, time-based 1h window) ---
             import time as _time
 
-            mem = data.memory
-            mem_total = mem.get("total", 0) or 0
-            mem_free = (mem.get("free", 0) or 0) + (mem.get("buffered", 0) or 0)
-            mem_pct = (
-                round((1.0 - mem_free / mem_total) * 100.0, 1) if mem_total > 0 else 0.0
-            )
+            mem_pct = data.memory_pressure.get("pressure_pct", 0.0)
             self._cpu_history.append(
                 {
                     "ts": int(_time.time()),
@@ -2168,18 +2163,13 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             )
 
         # Memory spike (>= 90%) / recovery (< 80%)
-        # Use effective pressure: exclude reclaimable kernel buffers so a
-        # large disk-cache doesn't falsely trigger the warning threshold.
-        # Formula: (total - free - buffered) / total
-        mem_total = data.memory.get("total", 0) or 0
-        mem_free = data.memory.get("free", 0) or 0
-        mem_buffered = data.memory.get("buffered", 0) or 0
-        mem_pct = (
-            round(100 * (mem_total - mem_free - mem_buffered) / mem_total)
-            if mem_total > 0
-            else 0
-        )
-        if not self._mem_warn_active and mem_pct >= 90:
+        # Same figure as the RAM issue and the panel; a poll without usable
+        # memory stats changes nothing.
+        pressure = calc_memory_pressure(data.memory).get("pressure_ratio")
+        mem_pct = None if pressure is None else round(100 * pressure)
+        if mem_pct is None:
+            pass
+        elif not self._mem_warn_active and mem_pct >= 90:
             self._mem_warn_active = True
             self._event_history.appendleft(
                 {
