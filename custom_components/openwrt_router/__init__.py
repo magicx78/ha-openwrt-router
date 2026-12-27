@@ -831,6 +831,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
             entry.title,
             exc_info=True,
         )
+    try:
+        from .release_monitor import async_get_release_monitor
+
+        async_get_release_monitor(hass).async_forget(entry.entry_id)
+    except Exception:
+        _LOGGER.debug("Release hint of a removed router not cleared", exc_info=True)
     # --- Enterprise core (part 1): the router record is orphaned, not deleted
     # (history stays; it can be adopted by a new entry).
     router_id = None

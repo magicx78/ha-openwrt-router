@@ -9,7 +9,9 @@ ohnehin gelesen wird).
 - **Update-Entität „OpenWrt-Version“** am Gerät des Routers: „an“ heißt, es gibt eine neuere Version. Ohne
   Installieren-Funktion führt Home Assistant sie nicht in der Liste „Updates“ der Einstellungen.
 - **Einstellungen → Reparaturen:** ein Hinweis je neuer Version mit allen Routern, die sie noch nicht haben.
-  „Ignorieren“ gilt bis zur nächsten Version.
+  „Ignorieren“ gilt bis zur nächsten Version. Der Hinweis verschwindet nur, wenn belegt ist, dass kein Router
+  mehr zurückliegt, oder wenn die Option aus oder der Router entfernt oder deaktiviert ist. „Unbekannt“ und
+  Neuladen löschen ihn nicht.
 
 ## Wie verglichen wird
 

@@ -840,7 +840,7 @@
     },
     "openwrt_outdated": {
       "title": "OpenWrt {release} is available",
-      "description": "These routers run an older OpenWrt release than the newest one offered for them ({release}):\n\n{routers}\n\nOpenWrt releases also close security holes. [Changes in this release]({url})\n\nThe integration only shows this and never installs firmware. Before an update, save the configuration and use the image that matches the device exactly, for example from the [OpenWrt Firmware Selector](https://firmware-selector.openwrt.org/). A change to another release series (the first two numbers) can need manual steps; read the release notes first.\n\nThis message disappears once the routers are updated. Ignoring it holds until the next release. It can be switched off per router in the options."
+      "description": "These routers run an older OpenWrt release than the newest one offered for them ({release}):\n\n{routers}\n\nOpenWrt releases also close security holes. [Changes in this release]({url})\n\nThe integration only shows this and never installs firmware. Before an update, save the configuration and use the image that matches the device exactly, for example from the [OpenWrt Firmware Selector]({selector}). A change to another release series (the first two numbers) can need manual steps; read the release notes first.\n\nThis message disappears once the routers are updated. Ignoring it holds until the next release. It can be switched off per router in the options."
     }
   },
   "selector": {

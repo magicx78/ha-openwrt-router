@@ -13,6 +13,8 @@ import aiohttp
 import pytest
 from aiohttp import web
 from homeassistant.components.update import UpdateEntityFeature
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.openwrt_router import release_api, release_check
 from custom_components.openwrt_router import release_monitor as rm
@@ -312,7 +314,9 @@ class Fleet:
             raise got
         return got
 
-    async def poll(self, later: float = 0) -> list[tuple]:
+    async def poll(
+        self, later: float = 0, real: dict[str, Any] | None = None
+    ) -> list[tuple]:
         """One poll after ``later`` seconds; the requests it caused."""
         self.now += later
         self.calls = []
@@ -320,15 +324,17 @@ class Fleet:
         def raise_issue(hass, issue_id, key, severity, placeholders):
             self.issues[issue_id] = placeholders
 
+        def clear(hass, issue_id):
+            self.issues.pop(issue_id, None)
+
+        real = real or {"raise_issue": raise_issue, "clear": clear}
         with (
             patch.object(rm.dt_util, "utcnow", self._utcnow),
             patch.object(rm, "async_fetch_index", self._index),
             patch.object(rm, "async_fetch_devices", self._devices),
             patch.object(rm, "async_get_clientsession", MagicMock()),
-            patch.object(rm, "async_raise_issue", raise_issue),
-            patch.object(
-                rm, "async_clear_issue", lambda hass, i: self.issues.pop(i, None)
-            ),
+            patch.object(rm, "async_raise_issue", real["raise_issue"]),
+            patch.object(rm, "async_clear_issue", real["clear"]),
         ):
             self.monitor.async_poll()
             while self.tasks:
@@ -460,6 +466,69 @@ async def test_repairs_hint_per_release_names_the_routers() -> None:
     assert fleet.issues == {}
 
 
+HINT = "openwrt_outdated_24.10.8"
+
+
+@pytest.mark.asyncio
+async def test_ignored_hint_survives_reload_and_unknown(tmp_path) -> None:
+    """Against Home Assistant's real issue registry."""
+    hass = HomeAssistant(str(tmp_path))
+    try:
+        await ir.async_load(hass)
+        registry = ir.async_get(hass)
+        fleet = Fleet()
+        fleet.hass = fleet.monitor._hass = hass
+        real = {"raise_issue": rm.async_raise_issue, "clear": rm.async_clear_issue}
+
+        def ignored() -> bool:
+            issue = registry.async_get_issue("openwrt_router", HINT)
+            return issue is not None and issue.dismissed_version is not None
+
+        with patch.object(
+            HomeAssistant,
+            "async_create_background_task",
+            lambda self, coro, name: fleet.tasks.append(coro),
+        ):
+            runtime, unload = fleet.add("a", info("24.10.5"))
+            await fleet.poll(real=real)
+            ir.async_ignore_issue(hass, "openwrt_router", HINT, True)
+            assert ignored()
+            unload()  # reload of the entry
+            assert ignored()
+            runtime, unload = fleet.add("a", {})  # not read yet
+            await fleet.poll(60, real=real)
+            assert ignored()
+            runtime.coordinator.router_info = info("24.10.5")
+            fleet.index = ERROR  # the answer gets too old
+            await fleet.poll(rm.MAX_AGE_S + DAY, real=real)
+            assert fleet.verdict(info("24.10.5")).status == "unknown"
+            assert ignored()
+            # proof: the version changed
+            runtime.coordinator.router_info = info("24.10.8")
+            await fleet.poll(60, real=real)
+            assert registry.async_get_issue("openwrt_router", HINT) is None
+    finally:
+        await hass.async_stop(force=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["removed", "disabled"])
+async def test_hint_goes_with_the_router(how: str) -> None:
+    fleet = Fleet()
+    runtime, unload = fleet.add("a", info("24.10.5"))
+    await fleet.poll()
+    assert list(fleet.issues) == [HINT]
+    with patch.object(
+        rm, "async_clear_issue", lambda hass, i: fleet.issues.pop(i, None)
+    ):
+        runtime.entry.disabled_by = "user" if how == "disabled" else None
+        unload()
+        if how == "removed":
+            assert list(fleet.issues) == [HINT]
+            fleet.monitor.async_forget("a")
+    assert fleet.issues == {}
+
+
 @pytest.mark.asyncio
 async def test_poll_never_raises() -> None:
     fleet = Fleet()
@@ -510,3 +579,20 @@ def test_only_release_api_knows_the_server_and_no_router_is_called() -> None:
         tree = ast.parse((PKG / f"{name}.py").read_text(encoding="utf-8"))
         modules = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
         assert not modules & {"api", "snmp_api"}, name
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name", ["strings.json", "translations/en.json", "translations/de.json"]
+)
+async def test_hint_text_fits_its_placeholders(name: str) -> None:
+    """hassfest refuses URLs in the text; every placeholder is filled."""
+    fleet = Fleet()
+    fleet.add("a", info("24.10.5"))
+    await fleet.poll()
+    text = json.loads((PKG / name).read_text(encoding="utf-8"))
+    issue = text["issues"]["openwrt_outdated"]
+    assert "://" not in issue["title"] + issue["description"]
+    filled = (issue["title"] + issue["description"]).format(**fleet.issues[HINT])
+    assert "https://openwrt.org/releases/24.10/changelog-24.10.8" in filled
+    assert "https://firmware-selector.openwrt.org/" in filled

@@ -53,6 +53,7 @@ MAX_AGE_S: Final = 72 * 3600
 _JITTER_S: Final = 2 * 3600
 
 ISSUE_OPENWRT_OUTDATED = "openwrt_outdated"
+FIRMWARE_SELECTOR_URL: Final = "https://firmware-selector.openwrt.org/"
 
 
 def release_check_enabled(entry: Any) -> bool:
@@ -65,6 +66,15 @@ def release_check_enabled(entry: Any) -> bool:
 class _DeviceList:
     devices: dict[str, frozenset[str]]
     etag: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Behind:
+    """A router proven to be behind ``latest``."""
+
+    title: str
+    installed: str
+    latest: str
 
 
 class ReleaseMonitor:
@@ -84,6 +94,7 @@ class ReleaseMonitor:
         self._checked_at: float | None = None
         self._next_at: float = 0.0
         self._issues: dict[str, tuple[str, ...]] = {}
+        self._behind: dict[str, _Behind] = {}
 
     @property
     def checked_at(self) -> datetime | None:
@@ -94,13 +105,15 @@ class ReleaseMonitor:
 
     @callback
     def register(self, entry: Any, coordinator: Any) -> Callable[[], None]:
-        """Add a router; the returned function removes it again."""
+        """Add a router; the returned function is for its unload."""
         self._routers[entry.entry_id] = (entry, coordinator)
 
         @callback
         def _unregister() -> None:
             self._routers.pop(entry.entry_id, None)
-            self._sync_issues()
+            # A reload must not delete the hint (and with it an "ignore").
+            if getattr(entry, "disabled_by", None) is not None:
+                self.async_forget(entry.entry_id)
 
         return _unregister
 
@@ -151,16 +164,16 @@ class ReleaseMonitor:
         # The second test covers a clock that was set back.
         return now >= self._next_at or self._next_at - now > INTERVAL_S + _JITTER_S
 
-    def _enabled(self) -> list[tuple[str, Any]]:
+    def _enabled(self) -> list[Any]:
         return [
-            (entry.title, coordinator.router_info)
+            coordinator.router_info
             for entry, coordinator in self._routers.values()
             if release_check_enabled(entry)
         ]
 
     def _facts(self) -> list[RouterFacts]:
         """Routers worth a request: option on and a comparable version."""
-        facts = [RouterFacts.from_router_info(info) for _, info in self._enabled()]
+        facts = [RouterFacts.from_router_info(info) for info in self._enabled()]
         return [item for item in facts if item.unclear() is None]
 
     async def _async_run(self) -> None:
@@ -273,18 +286,51 @@ class ReleaseMonitor:
         self._checked_at, self._next_at = checked_at, next_at
 
     @callback
+    def async_forget(self, entry_id: str) -> None:
+        """The router's config entry was removed (or disabled)."""
+        self._routers.pop(entry_id, None)
+        self._behind.pop(entry_id, None)
+        self._sync_issues()
+
+    def _update_behind(self) -> None:
+        """Keep the last proven answer per router.
+
+        A hint must not go away without proof: deleting an issue also
+        deletes the user's "ignore". So "unknown" (source down, router not
+        read yet) keeps the entry as long as the installed version did not
+        change, and so does an entry that is only being reloaded.
+        """
+        for entry_id, (entry, coordinator) in self._routers.items():
+            if not release_check_enabled(entry):
+                self._behind.pop(entry_id, None)
+                continue
+            info = coordinator.router_info
+            verdict = self.verdict(info)
+            installed = RouterFacts.from_router_info(info).version
+            if verdict.status == STATUS_OUTDATED and verdict.latest and installed:
+                self._behind[entry_id] = _Behind(entry.title, installed, verdict.latest)
+                continue
+            known = self._behind.get(entry_id)
+            if known is None or (
+                verdict.status == STATUS_UNKNOWN
+                and installed in (None, known.installed)
+            ):
+                continue
+            del self._behind[entry_id]
+
+    @callback
     def _sync_issues(self) -> None:
         """One Repairs hint per new release, naming the routers behind it.
 
         The release is part of the issue id: ignoring the hint holds until
         the next release.
         """
+        self._update_behind()
         wanted: dict[str, list[str]] = {}
-        for title, info in self._enabled():
-            verdict = self.verdict(info)
-            if verdict.status == STATUS_OUTDATED and verdict.latest:
-                installed = RouterFacts.from_router_info(info).version
-                wanted.setdefault(verdict.latest, []).append(f"- {title}: {installed}")
+        for item in self._behind.values():
+            wanted.setdefault(item.latest, []).append(
+                f"- {item.title}: {item.installed}"
+            )
         for release in self._issues.keys() - wanted.keys():
             async_clear_issue(self._hass, f"{ISSUE_OPENWRT_OUTDATED}_{release}")
             del self._issues[release]
@@ -301,6 +347,7 @@ class ReleaseMonitor:
                     "release": release,
                     "routers": "\n".join(routers),
                     "url": changelog_url(release) or "https://openwrt.org",
+                    "selector": FIRMWARE_SELECTOR_URL,
                 },
             )
             self._issues[release] = routers
