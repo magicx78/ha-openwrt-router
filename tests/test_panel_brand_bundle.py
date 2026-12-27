@@ -135,6 +135,8 @@ BUNDLE_VERSIONS = {
     "601e52684962cf5c4bd76d4386302b5dec0bbeafcc820e8bb5b336727aeeb7d1": "20261227-know2",
     # router positions for everyone, channel plan with the allowed channels
     "2417aa5062fad97ff11ed94dae3f72809e48176ca8ed3252640a84e19288e893": "20261227-layout1",
+    # long rows of a cable tooltip wrap
+    "b0e9eaa7e7a2921a748b061ec13be8512180406b649a0f42ce1d5c2c33459b25": "20261227-names1",
 }
 
 CDN_HOSTS = (

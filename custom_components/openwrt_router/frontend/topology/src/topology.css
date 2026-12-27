@@ -1362,6 +1362,10 @@
 }
 
 .edge-tooltip__value {
+  min-width: 0;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
