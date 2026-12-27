@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
+from options_kit import flat_schema
 import pytest
 import voluptuous as vol
 from core_testkit import FakeDisks, drain
@@ -50,7 +51,7 @@ async def _form(options: dict[str, Any], hass: Any = None) -> dict[str, Any]:
     ) as mock_entry:
         mock_entry.return_value = entry
         result = await flow.async_step_init(user_input=None)
-    return {str(k): k for k in result["data_schema"].schema}
+    return {str(k): k for k in flat_schema(result["data_schema"])}
 
 
 async def _save(options: dict[str, Any], user_input: dict[str, Any], hass: Any) -> Any:
@@ -128,7 +129,7 @@ async def _schema(options: dict[str, Any]) -> dict[Any, Any]:
     ) as mock_entry:
         mock_entry.return_value = entry
         result = await flow.async_step_init(user_input=None)
-    return dict(result["data_schema"].schema)
+    return dict(flat_schema(result["data_schema"]))
 
 
 async def test_saving_merges_and_applies_directly() -> None:

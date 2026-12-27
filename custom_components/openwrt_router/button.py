@@ -26,7 +26,7 @@ from homeassistant.components.button import (
     ButtonEntityDescription,
 )
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -111,18 +111,34 @@ async def async_setup_entry(
     ]
 
     # --- Service restart buttons (one per detected service) ---
-    if coordinator.data:
-        detected_names = {s["name"] for s in coordinator.data.services}
-        for svc_name in DEFAULT_SERVICES:
-            if svc_name in detected_names:
-                entities.append(
-                    OpenWrtServiceRestartButton(
-                        coordinator=coordinator,
-                        api=api,
-                        entry=entry,
-                        service_name=svc_name,
-                    )
-                )
+    service_names: set[str] = set()
+
+    @callback
+    def _new_service_buttons() -> list[OpenWrtServiceRestartButton]:
+        """Services seen for the first time, also in a later poll."""
+        if not coordinator.data:
+            return []
+        detected = {s["name"] for s in coordinator.data.services}
+        new = [
+            name
+            for name in DEFAULT_SERVICES
+            if name in detected and name not in service_names
+        ]
+        service_names.update(new)
+        return [
+            OpenWrtServiceRestartButton(
+                coordinator=coordinator, api=api, entry=entry, service_name=name
+            )
+            for name in new
+        ]
+
+    @callback
+    def _add_new_service_buttons() -> None:
+        if new := _new_service_buttons():
+            async_add_entities(new)
+
+    entities.extend(_new_service_buttons())
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_service_buttons))
 
     async_add_entities(entities)
     _LOGGER.debug("Added %d OpenWrt button entities", len(entities))

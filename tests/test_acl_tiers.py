@@ -18,6 +18,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
+from options_kit import flat_texts
 import pytest
 
 from custom_components.openwrt_router import acl_provisioning as acl_mod
@@ -1138,7 +1139,7 @@ class TestOnlyAuthorizedWrites:
 def test_config_backup_risk_names_shadow_and_private_keys():
     """Review PR #55 point 4: the risk says what a backup really holds.
 
-    Code (risk text shown in the offer), the option text in en/de and the
+    Code (risk text shown in the offer), the page behind the option and the
     tier document all name /etc/shadow with its password hashes and the
     private keys.
     """
@@ -1154,14 +1155,17 @@ def test_config_backup_risk_names_shadow_and_private_keys():
         for name in ("strings.json", "translations/en.json", "translations/de.json")
     }
     for name, data in texts.items():
-        option = data["options"]["step"]["init"]["data_description"][
+        option = flat_texts(data["options"]["step"]["init"])["data_description"][
             "config_backup_enabled"
         ]
-        assert "/etc/shadow" in option, name
         if name.endswith("de.json"):
-            assert "Passwort-Hashes" in option and "private Schlüssel" in option
+            assert "alle Passwörter und Schlüssel" in option
         else:
-            assert "password hashes" in option and "private keys" in option
+            assert "all passwords and keys" in option
+    # the short option text links to this page
+    details = (root / "docs" / "router-options.md").read_text(encoding="utf-8")
+    assert "/etc/shadow (Passwort-Hashes" in details
+    assert "private Schlüssel" in details
     doc = (root / "docs" / "dev" / "acl-tiers.md").read_text(encoding="utf-8")
     assert "`/etc/shadow` (Passwort-Hashes" in doc
     assert "private Schlüssel" in doc

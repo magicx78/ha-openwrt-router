@@ -20,7 +20,7 @@ Plan und Entscheidungen: `docs/plans/2026-12-07-llm-connector-v1.md`.
 ## Einschalten
 
 1. Einstellungen → Geräte & Dienste → **OpenWrt Router** → bei einem Router **Konfigurieren**.
-2. Den Schalter **„Nur lesender LLM-Zugang für alle Router“** (`llm_connector_enabled`)
+2. Den Schalter **„KI-Assistenten dürfen Netzwerkdaten lesen“** (`llm_connector_enabled`)
    einschalten und speichern.
 
 Der Schalter gilt für **alle Router** zugleich und wirkt sofort, ohne Neustart. Er ist

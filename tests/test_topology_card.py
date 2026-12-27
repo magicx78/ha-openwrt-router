@@ -33,6 +33,8 @@ BUNDLE_VERSIONS = {
     "a0a1126fee593e9da4f64283493598a43d98d5e6a197db26f8d9d0efc13e4f78": "20261227-cards3-map",
     # 1.62.0: all parts of the release together
     "386ce02f604fca07864e9c5bbc457e80d402477aad103c391cfbf39b9c2f508c": "20261227-cards5",
+    # the hint names the new label of the panel option
+    "a2536534c74256209f1e26d0fba1574fd2ebfa6c0a3aa07cb1a2f34493288389": "20261227-cards6",
 }
 
 

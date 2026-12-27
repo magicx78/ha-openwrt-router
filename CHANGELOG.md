@@ -4,6 +4,35 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Reparatur statt Dauermeldung bei „… wird über SSH abgefragt“.** Der Hinweis steht jetzt unter
+  „Einstellungen → Reparaturen“ und verschwindet von selbst. Sein Knopf richtet die Rechte-Datei auf dem
+  Router ein, erst nach Bestätigung.
+- **Wartezeit für „abwesend“ einstellbar** (Option am Router, 2 bis 60 Minuten, Standard wie bisher
+  2 Minuten). Hilft bei Handys, die im Schlaf kurz aus dem WLAN gehen.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-options2`, `_CARDS_VERSION` `20261227-cards6`.
+
+### Changed
+
+- **Router-Optionen in Alltagssprache.** Jedes Feld hat einen kurzen Text mit einer Empfehlung. Die Felder
+  stehen in aufklappbaren Abschnitten, getrennt nach „nur dieser Router“ und „für alle Router“. Einzelheiten
+  stehen in [docs/router-options.md](docs/router-options.md). Gespeicherte Einstellungen und Vorgaben
+  bleiben gleich, einige Felder heißen neu.
+- **Client-Stabilität:** Die Tabelle stockt nicht mehr beim ersten Abruf jeder Stunde, die Werte werden
+  vorher in kleinen Schritten berechnet.
+
+### Fixed
+
+- **WLAN fehlte dauerhaft,** wenn der Router beim ersten Abruf auf keinem Weg geantwortet hat. Die
+  Integration sucht jetzt mit wachsendem Abstand weiter.
+- **Dienst-Schalter und -Knöpfe fehlten bis zum Neuladen,** wenn die Diensteliste beim Start nicht kam.
+- **Raten je Schnittstelle** waren nach manuellem Aktualisieren ungenau.
+- **Router ohne WLAN** meldeten fälschlich „SSH-Fallback aktiv“.
+- **Configuration Manager:** Die Warnung „zu wenig Platz auf dem Router“ in der Restore-Prüfung konnte nie
+  erscheinen. Das Größenlimit entfernt keine geplante Version mehr, wenn eine manuelle gereicht hat.
+  Lesende Adressen lehnen eine mitgeschickte Signatur ab.
+
 ## [1.62.0] - 2026-12-27
 
 ### Added

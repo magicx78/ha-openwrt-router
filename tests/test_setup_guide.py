@@ -14,6 +14,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
+from options_kit import flat_schema, flat_texts
 import pytest
 
 from custom_components.openwrt_router import acl_provisioning
@@ -210,7 +211,7 @@ async def test_wrong_password(guide) -> None:
         again = await flow.async_step_guide_login({"username": "admin", "password": "x"})
     assert again["step_id"] == "guide_login"
     assert again["errors"] == {"base": "invalid_auth"}
-    keys = {str(k): k for k in again["data_schema"].schema}
+    keys = {str(k): k for k in flat_schema(again["data_schema"])}
     assert keys["username"].default() == "admin"
 
 
@@ -246,7 +247,7 @@ async def test_nothing_listens(guide) -> None:
     assert menu["step_id"] == "guide_closed"
     # by hand: the address is kept
     form = await _choose(flow, menu, "router")
-    assert {str(k): k for k in form["data_schema"].schema}["host"].default() == HOST
+    assert {str(k): k for k in flat_schema(form["data_schema"])}["host"].default() == HOST
 
 
 def _failing_session(error: Exception) -> MagicMock:
@@ -301,7 +302,7 @@ async def test_unusual_port_opens_the_full_form(guide) -> None:
     form = await guide(1).async_step_guide_address({"host": "http://router.lan:8080/"})
     assert form["step_id"] == "router"
     defaults = {
-        str(k): k.default() for k in form["data_schema"].schema if str(k) != "password"
+        str(k): k.default() for k in flat_schema(form["data_schema"]) if str(k) != "password"
     }
     assert defaults == {
         "host": "router.lan",
@@ -377,4 +378,4 @@ def test_every_step_has_texts(name) -> None:
         assert used <= known, step
     assert {"name_unknown", "router_service"} <= set(config["error"])
     assert config["create_entry"]["router_added"]
-    assert "acl_auto_deploy" in texts["options"]["step"]["init"]["data"]
+    assert "acl_auto_deploy" in flat_texts(texts["options"]["step"]["init"])["data"]

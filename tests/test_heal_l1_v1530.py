@@ -24,6 +24,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
+from options_kit import flat_texts
 import pytest
 from core_testkit import FakeDisks
 from test_heal_model_v1530 import full_action
@@ -78,7 +79,7 @@ def _tree(node: Any) -> Any:
 def _texts() -> tuple[str, str, str]:
     out = []
     for name in FILES:
-        step = _load(name)["options"]["step"]["init"]
+        step = flat_texts(_load(name)["options"]["step"]["init"])
         out.append(step["data_description"][OPTION_SELF_HEALING_ENABLED])
     return out[0], out[1], out[2]
 
@@ -97,17 +98,10 @@ def test_the_three_files_have_identical_key_trees_and_no_duplicates() -> None:
 def test_the_option_text_says_what_1_53_0_ships() -> None:
     en, en2, de = _texts()
     assert en == en2
-    for needed in (
-        "Observes only",
-        "never changes a router",
-        "read-only Self-Healing tab",
-        "read-only entities",
-        "one mode sensor per router",
-        "audit log",
-        "buttons and switches",
-        "never starts one",
-    ):
-        assert needed in en, needed
+    assert "Nothing on the routers is changed" in en
+    assert "An den Routern wird nichts geändert" in de
+    page = Path(__file__).resolve().parent.parent / "docs" / "router-options.md"
+    details = page.read_text(encoding="utf-8")
     for needed in (
         "Nur beobachten",
         "ändert nie etwas an einem Router",
@@ -118,7 +112,7 @@ def test_the_option_text_says_what_1_53_0_ships() -> None:
         "Knöpfe und Schalter",
         "startet aber keine",
     ):
-        assert needed in de, needed
+        assert needed in details, needed
 
 
 @pytest.mark.parametrize(
@@ -143,7 +137,7 @@ def test_no_self_healing_string_keeps_a_stale_promise(stale: str) -> None:
             t for t in _all_strings(data) if "self-healing" in t.lower() or "heal" in t
         ]
         texts.append(
-            data["options"]["step"]["init"]["data_description"][
+            flat_texts(data["options"]["step"]["init"])["data_description"][
                 OPTION_SELF_HEALING_ENABLED
             ]
         )
