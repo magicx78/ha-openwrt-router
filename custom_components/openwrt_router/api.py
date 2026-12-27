@@ -141,6 +141,7 @@ from .const import (
     WAN_PROTOS,
 )
 from .mac_utils import is_locally_administered
+from .port_openings import parse_leases
 from .wifi_band import (
     UCI_BAND_MAP,
     band_from_channel,
@@ -4613,6 +4614,101 @@ class OpenWrtAPI:
             raise OpenWrtResponseError(f"SSH uci show wireless failed (rc={rc})")
         text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
         return _parse_uci_show(text, "wireless")
+
+    async def async_read_port_openings(self) -> dict[str, Any]:
+        """Read what decides over open ports, once, on demand (port_openings).
+
+        Read only and never part of a poll: the interfaces, the ``firewall``
+        and ``upnpd`` configuration and the ports devices opened themselves.
+        ubus first; SSH only for what rpcd does not give.
+
+        Returns:
+            ``interfaces`` (list), ``firewall`` (uci values), ``upnpd`` (uci
+            values, None = not installed) and ``upnp_rules`` (list, None = not
+            readable, also when UPnP is not installed).
+
+        Raises:
+            OpenWrtAuthError, OpenWrtConnectionError, OpenWrtTimeoutError:
+                router not usable.
+            OpenWrtResponseError: the configuration is not readable.
+        """
+        try:
+            dump = await self._call(UBUS_NETWORK_OBJECT, UBUS_NETWORK_DUMP, {})
+        except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
+            dump = {}  # the zone named "wan" is still found
+        interfaces = dump.get("interface") if isinstance(dump, dict) else None
+        firewall = await self._read_uci_on_demand("firewall")
+        upnpd = await self._read_uci_on_demand("upnpd")
+        rules: list[Any] | None = None
+        if upnpd is not None:
+            rules = await self._read_upnp_rules(upnpd)
+        return {
+            "interfaces": interfaces if isinstance(interfaces, list) else [],
+            "firewall": firewall or {},
+            "upnpd": upnpd,
+            "upnp_rules": rules,
+        }
+
+    async def _read_uci_on_demand(self, config: str) -> dict[str, Any] | None:
+        """One uci config over ubus, else ``uci show`` over SSH; None = absent."""
+        try:
+            return await self.config_uci_get(config)
+        except OpenWrtConfigFetchNotAvailableError:
+            return None
+        except OpenWrtResponseError:
+            _LOGGER.debug("uci get %s not readable over ubus, trying SSH", config)
+        rc, stdout, stderr = await self._asyncssh_run(
+            f"uci show {shlex.quote(config)}", timeout=10.0, binary=False
+        )
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError(f"SSH uci show {config} timed out")
+        if rc != 0:
+            if b"Entry not found" in stderr:
+                return None
+            raise OpenWrtResponseError(f"SSH uci show {config} failed (rc={rc})")
+        text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+        return _parse_uci_show(text, config)
+
+    async def _read_upnp_rules(self, upnpd: dict[str, Any]) -> list[Any] | None:
+        """Ports opened by UPnP / NAT-PMP; None = not readable.
+
+        LuCI's ``luci.upnp get_status`` first (package luci-app-upnp), else
+        miniupnpd's lease file over SSH. An empty answer of LuCI is checked
+        against the file as well: LuCI matches the text of ``nft``, which
+        changes between versions.
+        """
+        main = next(
+            (
+                s
+                for s in upnpd.values()
+                if isinstance(s, dict) and s.get(".type") == "upnpd"
+            ),
+            {},
+        )
+        if not _uci_bool(main.get("enabled", "1")):
+            return []
+        rules: list[Any] | None = None
+        try:
+            answer = await self._call("luci.upnp", "get_status", {})
+            found = answer.get("rules") if isinstance(answer, dict) else None
+            rules = found if isinstance(found, list) else None
+        except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
+            _LOGGER.debug("luci.upnp get_status not available, trying SSH")
+        path = main.get("upnp_lease_file")
+        if rules or not isinstance(path, str) or not path.startswith("/"):
+            return rules
+        rc, stdout, _stderr = await self._asyncssh_run(
+            f"date +%s && head -c 65536 {shlex.quote(path)}",
+            timeout=10.0,
+            binary=False,
+        )
+        if rc != 0:
+            return rules
+        text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+        clock, _, leases = text.partition("\n")
+        if not clock.strip().isdigit():
+            return rules
+        return parse_leases(leases, int(clock))
 
     # ------------------------------------------------------------------
     # Feature detection

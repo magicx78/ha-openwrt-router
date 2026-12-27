@@ -25,6 +25,8 @@ import type { ViewMode } from './viewMode';
 import { TermLabel, TermList } from '../glossary/Glossary';
 import { WeeklyCard } from '../weekly/WeeklyCard';
 import type { WeeklyApi } from '../weekly/weeklyApi';
+import { OpeningsCard } from '../openings/OpeningsCard';
+import type { OpeningsApi } from '../openings/openingsApi';
 import { UsageCard } from '../usage/UsageCard';
 import type { UsageApi } from '../usage/usageApi';
 import { HealCard } from '../healing/HealCard';
@@ -38,6 +40,8 @@ interface Props {
   internetLog?: LoadInternetLog;
   /** Weekly report; absent in the standalone dev mode. */
   weekly?: WeeklyApi;
+  /** Open ports; the card shows itself to administrators only. */
+  openings?: OpeningsApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
   heal?: HealApi;
@@ -131,7 +135,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, internetLog, weekly, openings, usage, heal, tune, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const problems = useProblems(data);
@@ -248,6 +252,8 @@ export function SimpleView({ data, guest, internetLog, weekly, usage, heal, tune
         {heal && !data.noRouters && <HealCard api={heal} />}
 
         {tune && !data.noRouters && <TuneCard api={tune} />}
+
+        {openings && !data.noRouters && <OpeningsCard api={openings} />}
 
         {weekly && <WeeklyCard api={weekly} />}
 

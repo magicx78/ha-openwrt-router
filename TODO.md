@@ -1190,8 +1190,10 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   Reicht meist nur im selben Netz, nicht über VLANs.
 - [ ] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Device Tracker gibt es
   bisher nur für WLAN-Geräte.
-- [ ] **7. Übersicht offener Türen** (mittel, Administratoren). Alle Portfreigaben und UPnP in
-  einfachen Worten mit Bewertung; heute meldet nur der Configuration Manager Änderungen. Nur lesend.
+- [x] **7. Übersicht offener Türen** (mittel, Administratoren). Portweiterleitungen, Firewall-Regeln und
+  UPnP des Internet-Routers in „Einfach“ und „Experte“, nur lesend ([docs/port-openings.md](docs/port-openings.md)).
+  - [ ] Am echten Panel ansehen (nur lesend): stimmen die Einträge mit LuCI überein?
+  - [ ] UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
 - [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
   Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
 - [ ] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
