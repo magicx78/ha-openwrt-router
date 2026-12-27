@@ -123,6 +123,8 @@ BUNDLE_VERSIONS = {
     "3aa0e14b253dcf514077699b0d5e9b41451f4652f61b795b7d716e7e3d6b00b9": "20261227-wifitune-2",
     # 1.62.0: all parts of the release together
     "0971ee7f2868aabb0974dec14461c937233c72637de857bdd15a786c51715072": "20261227-bundle162-1",
+    # VPN status: card in "Einfach", tab "VPN"
+    "ab1bcc9f758ec132bf0dac4b280934f020d126bbfc0273ce6ecca8a261231308": "20261227-vpn-1",
 }
 
 CDN_HOSTS = (

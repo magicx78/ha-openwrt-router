@@ -11,6 +11,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Administratoren auch Endpunkt und erlaubte Netze. Private und geteilte Schlüssel werden nie gelesen.
   Gefragt wird nur bei offenem Panel und nur auf Routern mit WireGuard. Braucht `luci-proto-wireguard`
   auf dem Router; die Rechte-Datei der Integration bleibt unverändert. Siehe `docs/vpn-status.md`.
+- Panel-Bundle neu gebaut, `_PANEL_VERSION` `20261227-vpn-1`.
 
 ## [1.62.0] - 2026-12-27
 
