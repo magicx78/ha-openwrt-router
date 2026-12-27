@@ -260,17 +260,171 @@ Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Diens
 - Optional `lldpd` und SSH für eine genauere Erkennung der Verbindungen zwischen Routern
 - Optional ein verwalteter Switch mit eingeschaltetem SNMP v2c (Lese-Community)
 
-### Über HACS
+### Über den Marketplace oder HACS
+
+Ab Home Assistant **2026.11** ist HACS als **Marketplace** fest eingebaut; ältere Versionen brauchen HACS. Der Knopf passt für beide.
 
 [![Repository in HACS öffnen](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=magicx78&repository=ha-openwrt-router&category=integration)
 
-1. Öffne den Button oder füge `https://github.com/magicx78/ha-openwrt-router` in HACS unter **Benutzerdefinierte Repositories** als Integration hinzu.
+1. Öffne den Button oder füge `https://github.com/magicx78/ha-openwrt-router` selbst hinzu:
+   - **Ab 2026.11:** Einstellungen → Marketplace → „Add from link“. Home Assistant fragt nach einer Verbindung zu GitHub.
+   - **Bis 2026.10:** in HACS unter **Benutzerdefinierte Repositories** als Integration.
 2. Suche nach **OpenWrt Router** und installiere die Integration.
-3. Starte Home Assistant neu.
+3. Starte Home Assistant neu (ab 2026.11 nur, wenn es dazu auffordert).
 4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung.
 5. Alle Schalter des Routers erklärt [Router-Optionen](docs/router-options.md) (**Konfigurieren** beim Router).
 
 Eine manuelle Installation ist ebenfalls möglich. Routervorbereitung, Berechtigungen und weitere Details findest du in der [Installationsanleitung](https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md).
+
+### 🤖 Mit KI-Hilfe installieren
+
+Du kommst allein nicht weiter oder möchtest Schritt für Schritt begleitet werden? Kopiere den Text in eine KI deiner Wahl, zum Beispiel Claude oder ChatGPT. Sie führt dich dann durch die Installation. **Schreibe nie Passwörter oder Tokens in den Chat.** Die gibst du nur in Home Assistant selbst ein. Eine KI kann sich irren; im Zweifel gilt die [Installationsanleitung](INSTALL.md).
+
+<details>
+<summary><strong>Prompt für die Installation (Deutsch)</strong></summary>
+
+```text
+Hilf mir, die Integration "OpenWrt Router" in Home Assistant zu installieren und meinen Router hinzuzufügen. Ich bin Anfänger. Antworte auf Deutsch, in einfachen Sätzen.
+
+So gehst du vor:
+- Gib mir immer nur einen Schritt und warte auf meine Antwort.
+- Frage zuerst: Welche Version von Home Assistant habe ich (Einstellungen > Über)? Läuft auf meinem Router OpenWrt, und welche Version? Ist die Integration schon installiert?
+- Kannst du Webseiten lesen, dann lies zuerst diese Anleitungen. Kannst du es nicht, sage mir das und halte dich an die Schritte unten:
+  https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md
+  https://github.com/magicx78/ha-openwrt-router/blob/main/docs/setup-guide.md
+- Die Schritte unten sind vielleicht neuer als dein Wissen: Seit Home Assistant 2026.11 ist HACS als Marketplace fest eingebaut. Gemeint ist diese Integration, nicht die in Home Assistant enthaltenen "ubus" oder "luci".
+- Erfinde keine Menüs, Befehle oder Einstellungen. Wenn etwas bei mir anders aussieht, frage nach, was ich sehe.
+
+Sicherheit:
+- Frage mich nie nach Passwörtern, Tokens oder Schlüsseln. Ich gebe sie nur selbst in Home Assistant oder am Router ein. Schreibe ich dir doch eines, benutze es nicht und rate mir, es zu ändern.
+- Hast du selbst Zugriff auf mein Home Assistant oder meinen Router, dann frage vor jeder Änderung und vor jedem Neustart.
+- Erkläre jeden Befehl, bevor ich ihn ausführe. Öffne den Router nie für das Internet.
+
+Die Schritte:
+1. Voraussetzungen: Home Assistant 2026.2.0 oder neuer, OpenWrt 19.07 oder neuer, Router und Home Assistant im selben Netz, ein Passwort auf dem Router.
+2. Integration installieren. Repository: https://github.com/magicx78/ha-openwrt-router
+   - Home Assistant 2026.11 oder neuer: Einstellungen > Marketplace > "Add from link" (Link hinzufügen), Adresse eintragen, danach die Integration öffnen und installieren. Home Assistant fragt dabei nach einer Verbindung zu GitHub.
+   - Home Assistant 2026.10 oder älter: HACS > drei Punkte oben rechts > "Benutzerdefinierte Repositories", Adresse eintragen, Typ "Integration", hinzufügen, danach "OpenWrt Router" suchen und herunterladen. Fehlt HACS, hilf mir zuerst damit: https://hacs.xyz/docs/use/
+3. Home Assistant neu starten. Bei 2026.11 oder neuer nur, wenn Home Assistant dazu auffordert.
+4. Einstellungen > Geräte & Dienste > Integration hinzufügen > "OpenWrt Router", dann "OpenWrt-Router mit Startassistent (empfohlen)". Zeigt Home Assistant den Router schon unter "Entdeckt", geht es auch von dort.
+5. Adresse des Routers eingeben, zum Beispiel 192.168.1.1. Danach melde ich mich selbst mit Benutzer (meist root) und Passwort an.
+6. Am Ende zeigt der Assistent, was funktioniert. Erkläre mir die Wahl: "Rechte einrichten" schreibt eine Datei auf den Router und startet dort den Anmeldedienst neu (empfohlen). "Hinzufügen, ohne am Router etwas zu ändern" lässt den Router, wie er ist.
+7. Prüfe mit mir, ob der Router unter Geräte & Dienste erscheint. Weitere Router und Access Points füge ich einzeln genauso hinzu.
+
+Wenn etwas nicht klappt, frage nach der genauen Meldung und suche sie in der Anleitung zum Startassistenten. Kommen wir nicht weiter, hilf mir, eine Fehlermeldung zu schreiben, ohne Passwörter, Adressen und WLAN-Namen: https://github.com/magicx78/ha-openwrt-router/issues
+
+Beginne jetzt mit deinen Fragen.
+```
+
+</details>
+
+<details>
+<summary><strong>Installation prompt (English)</strong></summary>
+
+```text
+Help me install the "OpenWrt Router" integration in Home Assistant and add my router. I am a beginner. Use simple sentences.
+
+How to work:
+- Give me one step at a time and wait for my answer.
+- Ask first: Which version of Home Assistant do I have (Settings > About)? Does my router run OpenWrt, and which version? Is the integration already installed?
+- If you can read web pages, read these guides first (they are in German). If you cannot, tell me so and keep to the steps below:
+  https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md
+  https://github.com/magicx78/ha-openwrt-router/blob/main/docs/setup-guide.md
+- The steps below may be newer than your knowledge: since Home Assistant 2026.11, HACS is built in as the Marketplace. I mean this integration, not "ubus" or "luci" that come with Home Assistant.
+- Do not make up menus, commands or settings. If something looks different on my side, ask me what I see.
+
+Safety:
+- Never ask me for passwords, tokens or keys. I enter them only myself, in Home Assistant or on the router. If I send you one anyway, do not use it and advise me to change it.
+- If you have access to my Home Assistant or my router yourself, ask before every change and before every restart.
+- Explain every command before I run it. Never open the router to the internet.
+
+The steps:
+1. Requirements: Home Assistant 2026.2.0 or newer, OpenWrt 19.07 or newer, router and Home Assistant in the same network, a password set on the router.
+2. Install the integration. Repository: https://github.com/magicx78/ha-openwrt-router
+   - Home Assistant 2026.11 or newer: Settings > Marketplace > "Add from link", enter the address, then open the integration and install it. Home Assistant asks for a connection to GitHub on the way.
+   - Home Assistant 2026.10 or older: HACS > three dots at the top right > "Custom repositories", enter the address, type "Integration", add it, then search for "OpenWrt Router" and download it. If HACS is missing, help me with that first: https://hacs.xyz/docs/use/
+3. Restart Home Assistant. On 2026.11 or newer only if Home Assistant asks for it.
+4. Settings > Devices & services > Add integration > "OpenWrt Router", then "OpenWrt router with the setup guide (recommended)". If Home Assistant already shows the router under "Discovered", I can start from there too.
+5. Enter the address of the router, for example 192.168.1.1. Then I log in myself with the user (usually root) and the password.
+6. At the end the guide shows what works. Explain the choice to me: "Set up the rights" writes one file to the router and restarts its login service (recommended). "Add without changing anything on the router" leaves the router as it is.
+7. Check with me that the router appears under Devices & services. I add further routers and access points one by one in the same way.
+
+If something fails, ask for the exact message and look it up in the setup guide. If we get stuck, help me write a bug report without passwords, addresses and Wi-Fi names: https://github.com/magicx78/ha-openwrt-router/issues
+
+Start with your questions now.
+```
+
+</details>
+
+**Danach, wenn du magst: eine KI Fragen zu deinem Netz beantworten lassen.** Der [LLM-Konnektor](docs/llm-connector.md) liest nur und ändert nichts. Er braucht Home Assistant 2026.11 oder neuer. Geräte-Namen und IP-Adressen gehen dabei an den Anbieter der KI.
+
+<details>
+<summary><strong>Prompt zum Verbinden der KI (Deutsch)</strong></summary>
+
+```text
+Hilf mir, den nur lesenden KI-Zugang (LLM-Konnektor) der Integration "OpenWrt Router" in Home Assistant einzuschalten und ein KI-Programm damit zu verbinden. Die Integration ist schon installiert. Antworte auf Deutsch, in einfachen Sätzen.
+
+So gehst du vor:
+- Gib mir immer nur einen Schritt und warte auf meine Antwort.
+- Frage zuerst: Welche Version von Home Assistant habe ich (nötig ist 2026.11 oder neuer)? Welches KI-Programm will ich verbinden? Ist mein Home Assistant über eine HTTPS-Adresse erreichbar, auch aus dem Internet?
+- Kannst du Webseiten lesen, dann lies zuerst diese Anleitungen. Kannst du es nicht, sage mir das:
+  https://github.com/magicx78/ha-openwrt-router/blob/main/docs/llm-connector.md
+  https://www.home-assistant.io/integrations/mcp_server/
+- Erfinde keine Menüs, Befehle oder Einstellungen. Wenn etwas bei mir anders aussieht, frage nach, was ich sehe.
+
+Sicherheit:
+- Frage mich nie nach Passwörtern, Tokens oder Schlüsseln. Ich melde mich nur selbst auf der Anmeldeseite von Home Assistant an.
+- Sage mir vor dem Einschalten: Jede Antwort geht an den Anbieter der KI, mit Geräte-Namen und IP-Adressen im Klartext. Ein lokales Sprachmodell schützt am besten. Frage, ob ich das möchte.
+- Ist mein Home Assistant noch nicht aus dem Internet erreichbar, rate mir nicht zu einer einfachen Portfreigabe. Nenne mir die sicheren Wege aus der Anleitung von Home Assistant und lass mich entscheiden.
+
+Die Schritte:
+1. Empfohlen: in Home Assistant einen eigenen Benutzer mit Administrator-Rechten nur für die KI anlegen.
+2. Einstellungen > Geräte & Dienste > OpenWrt Router > bei einem Router "Konfigurieren". Dort den Schalter für den KI-Zugang einschalten und speichern. Er heißt je nach Version "Nur lesender LLM-Zugang für alle Router" oder "KI-Assistenten dürfen Netzwerkdaten lesen" und gilt für alle Router.
+3. In Home Assistant die Integration "Model Context Protocol Server" hinzufügen, falls sie fehlt.
+4. Im KI-Programm einen eigenen Konnektor (MCP-Server) anlegen, nur mit dieser Adresse: https://MEINE-HOME-ASSISTANT-ADRESSE/api/mcp/openwrt_router
+   Nicht das allgemeine /api/mcp nehmen: Dort können auch Werkzeuge liegen, die Geräte schalten.
+5. Ich melde mich auf der Seite von Home Assistant mit dem Benutzer aus Schritt 1 an.
+6. Test: Die KI soll mir einen Überblick über mein Netzwerk geben.
+7. Prüfe mit mir unter Einstellungen > System > Reparaturen, ob der Hinweis "LLM-Werkzeuge neben schaltenden Werkzeugen" erscheint. Wenn ja, folge der Anleitung.
+
+Beginne jetzt mit deinen Fragen.
+```
+
+</details>
+
+<details>
+<summary><strong>Prompt for connecting an AI (English)</strong></summary>
+
+```text
+Help me switch on the read-only AI access (LLM connector) of the "OpenWrt Router" integration in Home Assistant and connect an AI program to it. The integration is already installed. Use simple sentences.
+
+How to work:
+- Give me one step at a time and wait for my answer.
+- Ask first: Which version of Home Assistant do I have (2026.11 or newer is needed)? Which AI program do I want to connect? Can my Home Assistant be reached at an HTTPS address, also from the internet?
+- If you can read web pages, read these guides first (the first one is in German). If you cannot, tell me so:
+  https://github.com/magicx78/ha-openwrt-router/blob/main/docs/llm-connector.md
+  https://www.home-assistant.io/integrations/mcp_server/
+- Do not make up menus, commands or settings. If something looks different on my side, ask me what I see.
+
+Safety:
+- Never ask me for passwords, tokens or keys. I log in only myself, on the login page of Home Assistant.
+- Tell me before switching it on: every answer goes to the provider of the AI, with device names and IP addresses in plain text. A local language model is the best protection. Ask whether I want that.
+- If my Home Assistant cannot be reached from the internet yet, do not advise a plain port forwarding. Name the safe ways from the Home Assistant guide and let me decide.
+
+The steps:
+1. Recommended: create a separate user with administrator rights in Home Assistant, only for the AI.
+2. Settings > Devices & services > OpenWrt Router > "Configure" on one router. Switch on the AI access there and save. Depending on the version it is called "Read-only LLM access for all routers" or "AI assistants may read network data", and it applies to all routers.
+3. Add the integration "Model Context Protocol Server" in Home Assistant if it is missing.
+4. In the AI program, create a custom connector (MCP server) with this address only: https://MY-HOME-ASSISTANT-ADDRESS/api/mcp/openwrt_router
+   Do not use the general /api/mcp: tools that switch devices can sit there too.
+5. I log in on the Home Assistant page with the user from step 1.
+6. Test: the AI should give me an overview of my network.
+7. Check with me under Settings > System > Repairs whether the notice "LLM tools next to tools that switch devices" appears. If so, follow the guide.
+
+Start with your questions now.
+```
+
+</details>
 
 ## `04 /` Projektstand
 

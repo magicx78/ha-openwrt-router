@@ -6,6 +6,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Prompts für die Installation mit KI-Hilfe** in der [README](README.md#-mit-ki-hilfe-installieren),
+  auf Deutsch und Englisch: einer für Installation und ersten Router, einer zum Verbinden einer KI mit
+  dem nur lesenden LLM-Konnektor. Die KI fragt dabei nie nach Passwörtern oder Tokens.
 - **Portfreigaben: Was ist aus dem Internet erreichbar?** In „Einfach“ sagt die Karte „Aus dem Internet
   erreichbar“ je Zugang, was dahinter steckt, ob es ein Risiko ist und was zu tun ist. In „Experte“ zeigt
   der Tab „Portfreigaben“ unter „Enterprise“ Ports, Ziel, Absender, UPnP und alles, was nicht ausgewertet
@@ -38,6 +41,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Changed
 
+- **Installationsanleitung für Home Assistant 2026.11 und neuer:** Dort ist HACS als Marketplace fest
+  eingebaut. README und INSTALL.md beschreiben jetzt beide Wege.
 - **Neue OpenWrt-Router werden vollautomatisch gefunden** ([docs/discovery.md](docs/discovery.md)).
   Du musst nichts mehr einschalten: Die Karte „Entdeckt“ führt direkt in den Startassistenten, nur
   Benutzername und Passwort fehlen noch. Der Schalter je Router „Weitere OpenWrt-Geräte im LAN
