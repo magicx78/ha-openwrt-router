@@ -13,7 +13,7 @@ Stand: 2026-12-27 · Version: v1.64.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (21)
+### Braucht den Nutzer (22)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -70,6 +70,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
       Bis dahin: Installation als Custom Repository (siehe INSTALL.md). (HACS / Release)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **Router-Updates per Klick:** Erster echter Router, nur mit ausdrücklichem Ja des Nutzers. Dabei Speicher,
+  Dauer, Rückkehr, Pakete und WLAN prüfen; danach ein Router hinter Mesh oder Repeater, zuletzt der Hauptrouter.
+  Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
 ### Braucht die echte Anlage (57)
 
@@ -399,10 +402,12 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (45)
+### Nur Idee oder bekannte Grenze (46)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **Sprung auf eine neue OpenWrt-Hauptversion per Klick:** bewusst nicht dabei, eigene Prüfung nötig.
+  (Router-Updates per Klick)
 - [ ] **Idee: Gäste-WLAN neu anlegen** (eigenes Netz, Firewall, DHCP). Schreibt auf die Router, nur mit
   eigenem Plan und Freigabe. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Liste ab und zu erneuern** (`scripts/build_oui_table.py`, Stand Juni 2026).
@@ -701,6 +706,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **An der echten Instanz geprüft (1.61.0, 2026-12-27):** sechs Router mit neuerer Version, ein
   Snapshot-Router „unbekannt“ mit `reason: snapshot`, genau ein Reparaturhinweis für alle.
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
+
+### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
+
+- [x] Ablauf für einen oder alle Router, Backup vorher (abwählbar), Hauptrouter zuletzt, Halt beim ersten
+  Fehler, Karte in „Einfach“ und Tab „Updates“ in „Experte“. Gesperrt mit `FIRMWARE_RELEASED = False`.
+- [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
+  auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 

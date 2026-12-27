@@ -1,0 +1,206 @@
+"""Firmware update: the shell commands on the router and how to read them.
+
+The update itself is done by OpenWrt's own tool ``owut`` (part of the official
+images since 25.12): it asks the official build server for an image with the
+packages this router has, downloads it and checks its SHA-256. ``sysupgrade``
+then checks that the image fits the device and keeps the settings. Nothing
+here forces anything: no ``-F``, no ``--force``, never ``-n``.
+
+Every command prints lines ``HA_FW <key> <value>``; anything else is ignored.
+Standard library only and no import from this package:
+``scripts/openwrt_vm_firmware_test.py`` runs the same commands on OpenWrt.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shlex
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+REPLY: Final = "HA_FW"
+IMAGE: Final = "/tmp/ha-firmware.bin"
+_WORK: Final = "/tmp/ha-firmware"  # .log, .rc, .out, .lock
+_KEEP_LIST: Final = "/lib/upgrade/keep.d/ha-openwrt-router"
+# Files of this integration outside /etc: sysupgrade would drop them, and
+# without the rights file Home Assistant could no longer read the router.
+OWN_FILES: Final = (
+    "/usr/share/rpcd/acl.d/ha-openwrt-router.json",
+    "/usr/share/rpcd/acl.d/ha-openwrt-pause.json",
+    "/usr/libexec/rpcd/ha_openwrt_pause",
+)
+# The image is kept in memory (/tmp) until it is written.
+MIN_FREE_KB: Final = 32 * 1024
+MAX_LOST_FILES: Final = 50
+_LOG_BYTES: Final = 3000
+
+_VERSION: Final = re.compile(r"\d{2}\.\d{2}\.\d{1,3}(-rc\d{1,3})?")
+_PACKAGE: Final = re.compile(r"[A-Za-z0-9_.+-]{1,128}")
+
+
+@dataclass(frozen=True, slots=True)
+class Reply:
+    """The lines of one command; ``error`` is a fixed code of this module."""
+
+    values: Mapping[str, str]
+    lost: tuple[str, ...] = ()
+    packages: frozenset[str] | None = None
+    log: str = ""
+
+    @property
+    def error(self) -> str | None:
+        """Why the router refused, or None."""
+        return self.values.get("error")
+
+
+def parse_output(output: str | bytes) -> Reply:
+    """Read a command's output; unknown lines are dropped."""
+    text = output if isinstance(output, str) else output.decode(errors="replace")
+    values: dict[str, str] = {}
+    lost: list[str] = []
+    log: list[str] = []
+    packages: frozenset[str] | None = None
+    for line in text.splitlines():
+        mark, _, rest = line.partition(" ")
+        key, _, value = rest.partition(" ")
+        if mark != REPLY or not key:
+            continue
+        if key == "lost":
+            lost.append(value.strip())
+        elif key == "log":
+            log.append(value)
+        elif key == "packages":
+            packages = _packages(value)
+        else:
+            values.setdefault(key, value.strip())
+    return Reply(values, tuple(lost), packages, "\n".join(log))
+
+
+def _packages(raw: str) -> frozenset[str] | None:
+    try:
+        found = json.loads(raw).get("packages")
+    except (ValueError, AttributeError):
+        return None
+    if not isinstance(found, dict) or not found:
+        return None
+    return frozenset(n for n in found if _PACKAGE.fullmatch(str(n)))
+
+
+def _release(version: Any) -> str:
+    if not isinstance(version, str) or not _VERSION.fullmatch(version):
+        raise ValueError("not a release number")
+    return version
+
+
+_HEAD: Final = (
+    f"I={IMAGE}; W={_WORK}; K={_KEEP_LIST}; "
+    f'say() {{ echo "{REPLY} $*"; }}; '
+    'fail() { say "error $1"; exit 0; }; '
+    f'tail_log() {{ tail -c {_LOG_BYTES} "$1" 2>/dev/null | tr -d "\\r" | '
+    f'sed "s/^/{REPLY} log /"; }}; '
+    '[ "$(id -u)" = 0 ] || fail not_root; '
+)
+_STATE: Final = (
+    "(. /etc/openwrt_release; say version $DISTRIB_RELEASE; "
+    "say target $DISTRIB_TARGET); "
+    "say boot $(cat /proc/sys/kernel/random/boot_id); "
+)
+
+
+def state_command() -> str:
+    """Version, start of the system and installed packages; reads only."""
+    return (
+        _HEAD + _STATE + '[ -s "$W.failed" ] && say sysupgrade $(cat "$W.failed"); '
+        "say packages $(ubus call rpc-sys packagelist '{\"all\":false}' "
+        "2>/dev/null | tr -d '\\n\\t'); say ok"
+    )
+
+
+def check_command(version: str) -> str:
+    """May this router be updated to ``version``? Changes nothing.
+
+    ``owut check`` compares every installed package with the new release.
+    ``lost`` names files somebody put on the router that an update drops.
+    """
+    to = _release(version)
+    return (
+        _HEAD
+        + _STATE
+        + "command -v owut >/dev/null && command -v sysupgrade >/dev/null "
+        "|| fail no_owut; "
+        "say free $(df -k /tmp | awk 'END{print $4}'); "
+        "say memory $(awk '/^MemAvailable/{print $2}' /proc/meminfo); "
+        'if [ -d /overlay/upper/etc ]; then sysupgrade -o -l 2>/dev/null >"$W.all"; '
+        'sysupgrade -l 2>/dev/null >"$W.keep"; '
+        f"printf '%s\\n' {' '.join(OWN_FILES)} >>\"$W.keep\"; "
+        'grep -vxFf "$W.keep" "$W.all" | '
+        "grep -v -e '^/etc/rc.d/' -e '^/usr/lib/opkg' -e '^/lib/apk/' "
+        "-e '^/etc/apk/' | "
+        f'head -n {MAX_LOST_FILES} | sed "s/^/{REPLY} lost /"; rm -f "$W.keep" "$W.all"; fi; '
+        f'owut check --version-to {to} >"$W.out" 2>&1; R=$?; '
+        'tail_log "$W.out"; grep -q "were downgraded" "$W.out" && D=1; '
+        'rm -f "$W.out"; [ "$R" = 0 ] || fail check_failed; '
+        '[ -z "$D" ] || fail downgrade; say ok'
+    )
+
+
+def download_command(version: str) -> str:
+    """Start building and downloading in the background; see the next one."""
+    to = _release(version)
+    return (
+        _HEAD
+        + '[ -e "$W.lock" ] && kill -0 "$(cat "$W.lock")" 2>/dev/null && fail busy; '
+        'rm -f "$W".* "$W"-*; '
+        f'(owut download --version-to {to} --image "$I" >"$W.log" 2>&1; '
+        'echo $? >"$W.rc"; rm -f "$W.lock") </dev/null >/dev/null 2>&1 & '
+        'echo $! >"$W.lock"; say ok'
+    )
+
+
+def download_status_command() -> str:
+    """``state``: running, done or failed (with the end of owut's output)."""
+    return (
+        _HEAD + 'if [ ! -e "$W.rc" ]; then '
+        '[ -e "$W.lock" ] && kill -0 "$(cat "$W.lock")" 2>/dev/null '
+        "&& say state running || say state failed; "
+        'elif [ "$(cat "$W.rc")" = 0 ] && [ -s "$I" ]; then '
+        'say size $(wc -c <"$I"); say sha256 $(sha256sum "$I" | cut -d\' \' -f1); '
+        "say state done; else say state failed; fi; "
+        'tail_log "$W.log"; say ok'
+    )
+
+
+def install_command(installed: str) -> str:
+    """Check the image once more, then write it. The router restarts.
+
+    Refused when the router no longer runs ``installed``. ``owut verify``
+    compares the SHA-256 of the build server and runs ``sysupgrade --test``
+    (right device, readable image).
+    """
+    old = _release(installed)
+    keep = " ".join(shlex.quote(path) for path in OWN_FILES)
+    return (
+        _HEAD
+        + _STATE
+        + f'[ "$(. /etc/openwrt_release; echo $DISTRIB_RELEASE)" = {old} ] '
+        "|| fail version_changed; "
+        '[ -s "$I" ] || fail no_image; '
+        'owut verify --image "$I" >"$W.out" 2>&1 || '
+        '{ tail_log "$W.out"; rm -f "$I"; fail bad_image; }; '
+        f'printf "%s\\n" {keep} >"$K" || fail not_written; '
+        'rm -f "$W.failed"; sync; '
+        '(sleep 3; sysupgrade "$I"; echo $? >"$W.failed"; rm -f "$K") '
+        "</dev/null >/dev/null 2>&1 & "
+        "say ok"
+    )
+
+
+def cleanup_command() -> str:
+    """Remove the image and the working files (nothing was written)."""
+    return (
+        _HEAD + 'if [ -e "$W.lock" ]; then P=$(cat "$W.lock"); '
+        'kill "$P" $(pgrep -P "$P") 2>/dev/null; fi; '
+        'rm -f "$W".* "$W"-* "$K"; say ok'
+    )

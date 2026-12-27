@@ -13,7 +13,7 @@ stehen in [TODO.md](../../TODO.md), Abschnitt „Ideen aus dem Vergleich mit äh
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Internet je Gerät sperren | fehlt | ja | ja | nicht genannt | nicht genannt | [Fing][fi], auch mit Zeitplan |
 | Hinweis auf neue Firmware | gebaut nach dem Vergleich ([Beschreibung](../openwrt-release-check.md)) | ja | ja | ja | ja | [ha-openwrt][h] |
-| Firmware installieren | fehlt | ja | nicht genannt | nicht genannt | ja | [ha-openwrt][h], [OpenWISP][w] (viele auf einmal) |
+| Firmware installieren | gebaut, gesperrt ([Beschreibung](../firmware-update.md)) | ja | nicht genannt | nicht genannt | ja | [ha-openwrt][h], [OpenWISP][w] (viele auf einmal) |
 | Geschwindigkeitstest, Bericht zum Anbieter | fehlt | nicht genannt | nicht genannt | nicht genannt | nicht genannt | [Fing][fi] |
 | Gerät aufwecken | fehlt | nicht genannt | Knöpfe genannt | nicht genannt | nicht genannt | [ha-openwrt][h], [HA selbst][wol] |
 | WLAN-Gerät neu verbinden | fehlt | ja | nicht genannt | ja | nicht genannt | |
@@ -45,10 +45,11 @@ gibt es hier auch. Ubiquiti hat Ähnliches 2026 in [UniFi Network 10.2][u102] un
   ist ungeklärt, private MAC-Adressen können wechseln, und die Integration darf die Firewall heute
   nicht ändern (`acl_provisioning.py`: `uci` nur `get`).
 
-## Bewusst nicht vorgeschlagen
+## Bewusst nicht vorgeschlagen (Stand des Vergleichs)
 
 - **Firmware aus Home Assistant installieren,** auch für viele Router auf einmal: Ein Fehler kann einen
-  Router unbrauchbar machen. Erst der Hinweis, später neu entscheiden.
+  Router unbrauchbar machen. Erst der Hinweis, später neu entscheiden. Noch am 2026-12-27 vom Nutzer
+  gewünscht und [gesperrt gebaut](../firmware-update.md).
 - **PoE schalten:** Der Switch wird mit Absicht nur gelesen.
 - **Anwendungen sperren (DPI), Gäste-Portal mit Bezahlung:** viel Aufwand, für zu Hause wenig Nutzen.
 - **Werbeblocker steuern:** Für AdGuard Home gibt es eine [eigene HA-Integration][ag].

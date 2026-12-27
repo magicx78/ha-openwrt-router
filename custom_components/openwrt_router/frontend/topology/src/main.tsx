@@ -16,6 +16,7 @@ import internetLogCSS from './internetlog/internetlog.css?inline';
 import weeklyCSS from './weekly/weekly.css?inline';
 import vpnCSS from './vpn/vpn.css?inline';
 import openingsCSS from './openings/openings.css?inline';
+import firmwareCSS from './firmware/firmware.css?inline';
 import usageCSS from './usage/usage.css?inline';
 import healingCSS from './healing/healing.css?inline';
 import tuneCSS from './wifitune/tune.css?inline';
@@ -45,6 +46,8 @@ import { installVpn } from './vpn/register';
 import { createVpnApi, type VpnApi } from './vpn/vpnApi';
 import { installOpenings } from './openings/register';
 import { createOpeningsApi, type OpeningsApi } from './openings/openingsApi';
+import { installFirmware } from './firmware/register';
+import { createFirmwareApi, type FirmwareApi } from './firmware/firmwareApi';
 import { createUsageApi, type UsageApi } from './usage/usageApi';
 import { createHealApi, type HealApi } from './healing/healApi';
 import { installTune } from './wifitune/register';
@@ -60,7 +63,7 @@ import type { LinksApi } from './links/linksModel';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}\n${firmwareCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -90,6 +93,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _vpn = createVpnApi(() => this._hass);
   // Open ports: card in "Einfach", Enterprise tab in "Experte" (administrators only).
   private readonly _openings = createOpeningsApi(() => this._hass);
+  // Router updates: card in "Einfach", Enterprise tab in "Experte"; administrators only.
+  private readonly _firmware = createFirmwareApi(() => this._hass);
   // Internet usage: card in "Einfach", top of Traffic Analytics in "Experte".
   private readonly _usage = createUsageApi(() => this._hass);
   // The one Self-Healing choice: card in "Einfach", section of the tab in "Experte".
@@ -140,6 +145,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installWeekly(this._weekly);
     installVpn(this._vpn);
     installOpenings(this._openings);
+    installFirmware(this._firmware);
     installUsage(this._usage);
     installTune(this._tune);
   }
@@ -302,7 +308,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -408,6 +414,7 @@ if (rootEl) {
   let devVpn: VpnApi | undefined;
   let devOpenings: OpeningsApi | undefined;
   let devSecurity: typeof securityCardApi | undefined;
+  let devFirmware: FirmwareApi | undefined;
   let devUsage: UsageApi | undefined;
   let devHeal: HealApi | undefined;
   let devTune: TuneApi | undefined;
@@ -416,7 +423,7 @@ if (rootEl) {
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -516,6 +523,14 @@ if (rootEl) {
     void import('./openings/openingsMock').then(m => {
       devOpenings = m.createMockOpeningsApi(devParams.get('openingsmock') || 'default', !devParams.has('nonadmin'));
       installOpenings(devOpenings);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?firmwaremock[=locked|fail] plays router updates on invented routers.
+  if (import.meta.env.DEV && devParams.has('firmwaremock')) {
+    void import('./firmware/firmwareMock').then(m => {
+      devFirmware = m.createMockFirmwareApi(devParams.get('firmwaremock') || 'default', 1500, !devParams.has('nonadmin'));
+      installFirmware(devFirmware);
       renderDev(MOCK_DATA);
     });
   }

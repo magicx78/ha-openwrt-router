@@ -163,7 +163,7 @@ class Vm:
         accel = ["-enable-kvm"] if os.path.exists("/dev/kvm") else []
         self._qemu = subprocess.Popen(
             ["qemu-system-x86_64", *accel, "-m", "256", "-smp", "2", "-nographic"]
-            + ["-monitor", "none", "-serial", "stdio"]
+            + ["-monitor", "none", "-serial", "stdio", "-no-reboot"]
             + ["-drive", f"file={self._disk},format=raw,if=virtio", *cards],
             stdin=guest,
             stdout=guest,
@@ -177,6 +177,16 @@ class Vm:
         self.sh("sync; sync")
         self._qemu.kill()
         self._qemu.wait()
+        self._serial.close()
+        self._start()
+
+    def wait_restart(self, timeout: float) -> None:
+        """Until the machine restarts by itself, then boot it.
+
+        Without KVM, QEMU hangs in a warm restart; ``-no-reboot`` ends it
+        there and the next start is a cold one with the same disk.
+        """
+        self._qemu.wait(timeout)
         self._serial.close()
         self._start()
 
@@ -263,8 +273,11 @@ class Vm:
     def over_ssh(self, command: str) -> str:
         """Run a command through the router's SSH server, as Home Assistant does."""
         self.put(command.encode(), "/tmp/command")
+        # Not on the console itself: dbclient would switch it to raw mode and
+        # sometimes does not return.
         return self.sh(
-            'dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" 2>/dev/null; sleep 2'
+            'dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" </dev/null '
+            ">/tmp/answer 2>/dev/null; sleep 2; cat /tmp/answer"
         )
 
     def call(self, method: str, **args: object) -> dict:
@@ -368,9 +381,9 @@ class Checks:
         self.network("removed: internet is back", True)
 
 
-def _download() -> Path:
-    base = f"https://downloads.openwrt.org/releases/{OPENWRT_VERSION}/targets/x86/64/"
-    name = f"openwrt-{OPENWRT_VERSION}-x86-64-generic-ext4-combined.img.gz"
+def download(version: str = OPENWRT_VERSION, filesystem: str = "ext4") -> Path:
+    base = f"https://downloads.openwrt.org/releases/{version}/targets/x86/64/"
+    name = f"openwrt-{version}-x86-64-generic-{filesystem}-combined.img.gz"
     with urllib.request.urlopen(base + "sha256sums", timeout=60) as reply:
         sums = reply.read().decode()
     want = next(line.split()[0] for line in sums.splitlines() if line.endswith(name))
@@ -392,7 +405,7 @@ def _download() -> Path:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--image", type=Path)
-    image = parser.parse_args().image or _download()
+    image = parser.parse_args().image or download()
     for name in NAMESPACES:
         if name in netns.listnetns():
             netns.remove(name)

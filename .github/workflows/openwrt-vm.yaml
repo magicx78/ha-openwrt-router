@@ -1,14 +1,16 @@
 name: OpenWrt VM
 
-# Tests the rpcd plugin in router_files/ on real OpenWrt in a virtual machine.
-# Runs only when the plugin or its test changes; no release gate.
+# Tests what runs on the routers (rpcd plugin, firmware update) on real OpenWrt
+# in a virtual machine. Runs only when that changes; no release gate.
 on:
   pull_request:
     branches: [main]
     paths:
       - custom_components/openwrt_router/router_files/**
       - custom_components/openwrt_router/pause_files.py
+      - custom_components/openwrt_router/firmware_shell.py
       - scripts/openwrt_vm_test.py
+      - scripts/openwrt_vm_firmware_test.py
       - .github/workflows/openwrt-vm.yaml
   workflow_dispatch:
 
@@ -16,7 +18,12 @@ permissions:
   contents: read
 
 jobs:
-  pause-plugin:
+  openwrt:
+    name: ${{ matrix.script }}
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [openwrt_vm_test.py, openwrt_vm_firmware_test.py]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,5 +40,5 @@ jobs:
           sudo apt-get install -y -qq qemu-system-x86
           pip install pyroute2
 
-      - name: Run the plugin on OpenWrt
-        run: sudo "$(which python)" -u scripts/openwrt_vm_test.py
+      - name: Run on OpenWrt
+        run: sudo "$(which python)" -u scripts/${{ matrix.script }}
