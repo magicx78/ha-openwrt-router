@@ -31,6 +31,46 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **RAM-Fehlalarm im Panel und im Ereignisverlauf.** Beide zählten den Seiten-Cache als belegt.
   Sie rechnen jetzt wie der Reparaturhinweis. Der Sensor „Speichernutzung“ bleibt unverändert.
 
+## [1.59.14] - 2026-12-27
+
+### Added
+
+- **Audit-Eintrag für die Wartung der ganzen Flotte.** Setzen, Verschieben und Beenden unter
+  „Diagnose → Einstellungen“ stehen jetzt im Audit-Log des Enterprise-Core
+  (`network_intelligence.maintenance_set` / `.maintenance_ended`): wer, wann, Flotte, Dauer
+  bzw. Restzeit. Läuft die Wartung von selbst ab, gibt es keinen eigenen Eintrag; das
+  geplante Ende steht im Eintrag vom Setzen. Die „Zeitreise“ zeigt beide mit deutschem Titel.
+- **Diagnose-Download:** Der Block `intelligence` zeigt auch die Wartung der Flotte
+  (`maintenance_fleet`, `maintenance_fleet_until`), bisher nur die des Routers.
+
+### Changed
+
+- **Self-Healing-Tab: „Was würde blockieren“** zeigt für Einträge außerhalb der Planung (etwa ein
+  `service.restart` in „wartet auf Freigabe“) nur noch, was die Ausführung wirklich sperrt
+  (`blocked_by`), ohne „Ausführbar: nein“. Die API ist unverändert.
+- **Self-Healing-Tab: laufende Nachprüfung.** Statt „keine Nachprüfung“ steht dort „Nachprüfung
+  läuft, Urteil frühestens …“ mit Beginn und „Vorher-Messung vorhanden: ja/nein“. Der Zeitpunkt
+  zählt ab dem Verlaufseintrag; geht die Sicherheitsuhr (`verify.started_at`) nach, steht ihr Wert
+  daneben. Fehlt die Vorher-Messung, nennt der Tab keinen Zeitpunkt.
+- Bundle neu gebaut, `_PANEL_VERSION` `20261227-release-1`. Self-Healing nur in der Anzeige geändert:
+  Freigabelogik und Richtlinien unverändert, `WRITE_PATH_RELEASED` bleibt `False`.
+
+### Fixed
+
+- **Panel: eine Problemzahl statt zweier.** Oben standen „4 Probleme“, im Tab „Alarme“
+  „11 Probleme“. Oben zählten nur die Regel-Alarme (z. B. Signal unter −80 dBm), im Tab
+  zusätzlich jedes Gerät mit Warnstatus (Signal unter −70 dBm), auch wenn es schon einen
+  Alarm hatte: 4 + 7 = 11. Ebenso stand ein AP oder Gateway, der offline ist, doppelt im Tab.
+  - Jetzt gilt überall dieselbe Zählung (Statusleiste, Filter „Warnungen“, Seitenleiste,
+    Fußzeile, Tab „Alarme“): ein Problem = eine Zeile im Tab. Der Warnstatus eines Geräts
+    zählt nur, wenn kein Alarm es schon nennt. Im Beispiel sind das 7 Probleme.
+  - Folge: Clients mit −71 bis −80 dBm zählen jetzt auch oben. Die Statusleiste zeigt
+    deshalb eher eine Zahl statt „OK“ und wird wie bisher ab drei Problemen rot.
+  - Hinweise („Möglicher Router/Repeater“) zählen nicht als Problem. Sie zählten bisher in
+    beiden Zahlen mit, waren im Tab aber nicht zu sehen; jetzt stehen sie dort in einem
+    eigenen Abschnitt „Hinweise“.
+  - Die Fußzeile nennt kritische Meldungen und Warnungen zusammen („1 kritisch, 2 Warnungen“).
+
 ## [1.59.13] - 2026-12-21
 
 ### Fixed

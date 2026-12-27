@@ -11,7 +11,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TopologyData, FilterType, AccessPoint, Client, Gateway, EdgeLayout, PortStat } from './types';
-import { useAlerts } from './useAlerts';
+import { useProblems } from './useAlerts';
 import { useGhostDevices, formatLastSeen } from './useGhostDevices';
 import { computeEdgesFromBounds, computeHoverContext, NodeBounds, nodeZoomTarget, portAnchorKey } from './layout';
 import { apHiddenByFilter } from './utils/topologyFilter';
@@ -587,8 +587,8 @@ export function TopologyView({ data, intel }: Props) {
 
   const totalNodes  = data.accessPoints.length + 1; // +1 for gateway
   const onlineNodes = [data.gateway, ...data.accessPoints].filter(n => n.status === 'online').length;
-  const alerts      = useAlerts(data);
-  const warningCount = alerts.length;
+  // Same count as the "Alarme" tab and the footer.
+  const problemCount = useProblems(data).total;
   // Open critical + warning root incidents of all routers (snapshot badges, P7).
   const diagnoseCount = [data.gateway, ...data.accessPoints].reduce(
     (n, r) => n + (r.incidents ? r.incidents.critical + r.incidents.warning : 0),
@@ -657,7 +657,7 @@ export function TopologyView({ data, intel }: Props) {
       <Sidebar
         open={sidebarOpen}
         activeTab={activeTab}
-        warningCount={warningCount}
+        warningCount={problemCount}
         diagnoseCount={diagnoseCount}
         showDiagnose={intel !== undefined}
         showEnterprise={showEnterprise}
@@ -673,7 +673,7 @@ export function TopologyView({ data, intel }: Props) {
           totalNodes={totalNodes}
           onlineNodes={onlineNodes}
           totalClients={data.clients.length}
-          warningCount={warningCount}
+          warningCount={problemCount}
           pingMs={data.gateway.pingMs}
           trafficMode={trafficMode}
           heatmapMode={heatmapMode}

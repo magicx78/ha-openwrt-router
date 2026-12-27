@@ -661,6 +661,24 @@ async def test_diagnostics_carry_score_and_maintenance(intel: NetIntelligence) -
     assert set(diag["score_areas"]) == {"wifi", "system", "lan", "wan", "dhcp_dns"}
 
 
+async def test_diagnostics_carry_the_fleet_maintenance(intel: NetIntelligence) -> None:
+    intel.ingest(G, full(G), T0, T0, interval=60)
+    diag = intel.diagnostics(G, T0)
+    assert diag["maintenance_fleet"] is False
+    assert diag["maintenance_fleet_until"] is None
+
+    assert intel.apply_settings({"maintenance": {"fleet_until": T0 + 600}}) == []
+    diag = intel.diagnostics(G, T0)
+    assert diag["maintenance_fleet"] is True
+    assert diag["maintenance_fleet_until"] == T0 + 600
+    assert diag["maintenance"] is False  # the router's own switch stays apart
+
+    # over by itself: no longer active, the stored end stays visible
+    diag = intel.diagnostics(G, T0 + 700)
+    assert diag["maintenance_fleet"] is False
+    assert diag["maintenance_fleet_until"] == T0 + 600
+
+
 # --- fleet anchor -------------------------------------------------------------------
 
 

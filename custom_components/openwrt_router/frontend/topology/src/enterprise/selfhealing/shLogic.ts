@@ -533,6 +533,20 @@ function parseImpact(v: unknown): Impact | null {
   return out;
 }
 
+/**
+ * Whether `verify.before` holds a measurement. The server leaves the whole
+ * `verify` part out while it is empty (heal_model to_dict), so a missing part
+ * is "no"; a part or a measurement of another shape is unknown (null).
+ */
+function parseHasBefore(raw: unknown): boolean | null {
+  if (raw === undefined || raw === null) return false;
+  const v = obj(raw);
+  if (!v || v.before === undefined) return null;
+  if (v.before === null) return false;
+  const before = obj(v.before);
+  return before ? Object.keys(before).length > 0 : null;
+}
+
 export function parseDetail(body: unknown): Detail {
   const b = obj(body);
   if (!b) throw invalidBody('body');
@@ -564,6 +578,8 @@ export function parseDetail(body: unknown): Detail {
     expectedImpact: parseImpact(a.expected_impact),
     verificationResult: verification ? opt(verification, 'result', code) : verification,
     verificationChecks: verification ? parseChecks(verification.checks) : null,
+    verifyStartedAt: num(obj(a.verify)?.started_at),
+    verifyHasBefore: parseHasBefore(a.verify),
     rollbackMechanism: rollback ? code(rollback.mechanism) : null,
     rollbackStatement: rollback ? code(rollback.statement) : null,
     rollbackStatus: rollback ? code(rollback.status) : null,
@@ -711,13 +727,16 @@ export function parsePlans(body: unknown): Plan[] {
     const p = obj(x) ?? {};
     const rawBlockers = optList(p, 'blockers', code);
     const blockers = rawBlockers?.filter((c): c is string => c !== null);
+    const rawBlockedBy = optList(p, 'blocked_by', code);
+    const blockedBy = rawBlockedBy?.filter((c): c is string => c !== null);
     return {
       actionId: actionId(p.action_id),
       state: code(p.state),
       executable: bool(p.executable),
       blockers,
       blockersUnreadable: rawBlockers && blockers ? rawBlockers.length - blockers.length : 0,
-      blockedBy: optList(p, 'blocked_by', code)?.filter((c): c is string => c !== null),
+      blockedBy,
+      blockedByUnreadable: rawBlockedBy && blockedBy ? rawBlockedBy.length - blockedBy.length : 0,
       decision: parseDecision(p.decision),
       risk: parseRisk(p.risk),
       proposedActionType: code(p.proposed_action_type),
@@ -1255,6 +1274,68 @@ export function executionStoppers(
     if (i.kind === 'breaker_open' && i.routerId === record.routerId && i.actionType === record.actionType) out.add('breaker_open');
   }
   return [...out];
+}
+
+/** The states the engine still plans in (heal_engine `_CLOSABLE`). */
+const PLANNING_STATES: ReadonlySet<string> = new Set(['detected', 'analyzed', 'proposed']);
+
+/**
+ * What "Was würde blockieren" lists. While the record is planned: every
+ * blocker. Later (waiting for approval, running, ended) the plan always names
+ * `not_in_planning` and `nothing_executable`, which stop nothing there: only
+ * `blocked_by`. An unknown state shows every blocker.
+ */
+export function blockersView(
+  plan: Pick<Plan, 'state' | 'blockers' | 'blockersUnreadable' | 'blockedBy' | 'blockedByUnreadable'>,
+  recordState: string | null,
+): { planning: boolean; codes: string[] | undefined; unreadable: number } {
+  const state = plan.state ?? recordState;
+  const planning = state === null || !ALL_STATES.includes(state) || PLANNING_STATES.has(state);
+  return planning
+    ? { planning, codes: plan.blockers, unreadable: plan.blockersUnreadable }
+    : { planning, codes: plan.blockedBy, unreadable: plan.blockedByUnreadable };
+}
+
+// ── The running verification ─────────────────────────────────────────────
+
+/** heal_verify.VERIFY_SETTLE_S (tests/test_sh_panel_verifying.py keeps them equal). */
+export const VERIFY_SETTLE_S = 600;
+/** The safety clock counts as different from the wall clock beyond this. */
+const CLOCK_DIFFERS_S = 60;
+
+export interface VerifyingView {
+  /** Wall time of the step into `verifying`. */
+  startedAt: number | null;
+  /** `verify.started_at` when it is not the same time (safety clock). */
+  safetyStartedAt: number | null;
+  /** `verify.started_at` is set; if not, the engine starts the window at its next look. */
+  windowOpen: boolean;
+  hasBefore: boolean | null;
+  /** Wall time of the earliest regular verdict; null: not known, or no comparison is possible. */
+  earliestAt: number | null;
+}
+
+/**
+ * A record in `verifying` (null: any other state). Its `verification` stays
+ * empty until the final verdict, so the tab says what is known instead. The
+ * earliest verdict is counted from the wall time in the history, not from
+ * `verify.started_at`: that one is on the safety clock, which stands still
+ * for most of a downtime of Home Assistant and may lie days behind.
+ */
+export function verifyingView(
+  a: Pick<RecordDetail, 'state' | 'history' | 'verifyStartedAt' | 'verifyHasBefore'>,
+): VerifyingView | null {
+  if (a.state !== 'verifying') return null;
+  const startedAt = a.history.filter(x => x.toState === 'verifying').pop()?.ts ?? null;
+  const safe = a.verifyStartedAt;
+  const windowOpen = safe !== null;
+  return {
+    startedAt,
+    safetyStartedAt: safe !== null && (startedAt === null || Math.abs(safe - startedAt) > CLOCK_DIFFERS_S) ? safe : null,
+    windowOpen,
+    hasBefore: a.verifyHasBefore,
+    earliestAt: windowOpen && startedAt !== null && a.verifyHasBefore !== false ? startedAt + VERIFY_SETTLE_S : null,
+  };
 }
 
 // ── After "Vorabprüfung starten" ─────────────────────────────────────────
