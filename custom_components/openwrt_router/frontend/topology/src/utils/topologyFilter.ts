@@ -7,7 +7,7 @@
  * exactly the APs that carried the ⚠ badge.
  */
 
-import type { AccessPoint, FilterType } from '../types';
+import type { AccessPoint, FilterType, NodeStatus } from '../types';
 import { countsTotal } from './intel';
 
 /** The AP itself warns: not online, or open incidents (the badge counts every severity). */
@@ -24,4 +24,11 @@ export function apHiddenByFilter(
   if (filter === 'clients') return true;
   if (filter === 'warnings') return visibleClients === 0 && !apHasWarning(ap);
   return false;
+}
+
+export type ClientStatusFilter = 'online' | 'warning' | 'offline';
+
+/** "warning" is a connected client with a weak signal: it is online, never offline. */
+export function matchesClientStatus(status: NodeStatus, filter: ClientStatusFilter): boolean {
+  return filter === 'online' ? status !== 'offline' : status === filter;
 }

@@ -252,6 +252,7 @@ function parseRouterSummary(r: Obj): RouterSummary | null {
     errorReason: str(r.error_reason),
     running: r.running === true,
     lastBackupAt: str(r.last_backup_at),
+    lastSuccessAt: str(r.last_success_at) ?? str(r.last_backup_at),
     lastAttemptAt: str(r.last_attempt_at),
     versions: num(r.versions) ?? 0,
     capability: parseCapability(r.capability),
@@ -526,7 +527,7 @@ export function routerRisk(r: RouterSummary, now: number): RouterRisk {
   const open = isDriftOpen(r.drift);
   if (open && (r.drift?.criticalCount ?? 0) > 0) return 'critical';
   if (r.status === 'failed' || open) return 'high';
-  const last = r.lastBackupAt ? Date.parse(r.lastBackupAt) : NaN;
+  const last = r.lastSuccessAt ? Date.parse(r.lastSuccessAt) : NaN;
   const stale = !Number.isFinite(last) || now - last > STALE_BACKUP_MS;
   if (stale || r.status === 'partial' || r.capability.state === 'unavailable') return 'medium';
   return 'low';
@@ -1270,7 +1271,11 @@ export function latestVersion(versions: readonly Version[]): Version | null {
 
 /** "Letztes Backup" fact: the last usable backup, else the last incomplete attempt. */
 export function lastBackupText(r: RouterSummary, now: number): string {
-  if (r.lastBackupAt) return `${formatTime(r.lastBackupAt)} (${formatRelative(r.lastBackupAt, now)})`;
+  const at = r.lastSuccessAt ?? r.lastBackupAt;
+  if (at) {
+    const same = r.lastBackupAt && r.lastBackupAt !== at ? `, unverändert seit ${formatTime(r.lastBackupAt)}` : '';
+    return `${formatTime(at)} (${formatRelative(at, now)})${same}`;
+  }
   if (r.status === 'partial' && r.lastAttemptAt) return `letzter Versuch: unvollständig, ${formatTime(r.lastAttemptAt)}`;
   return 'noch keins';
 }

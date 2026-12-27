@@ -5,6 +5,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { TopologyData, Client, AccessPoint } from '../types';
+import { matchesClientStatus, type ClientStatusFilter } from '../utils/topologyFilter';
 import { StatusDot } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { IconSearch, IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
@@ -15,7 +16,14 @@ interface Props {
 }
 
 type BandFilter  = 'all' | '2.4' | '5' | '6';
-type StatusFilter = 'all' | 'online' | 'offline';
+type StatusFilter = 'all' | ClientStatusFilter;
+
+const STATUS_FILTER_LABEL: Record<StatusFilter, string> = {
+  all: 'Alle Status',
+  online: 'Online',
+  warning: 'Schwaches Signal',
+  offline: 'Offline',
+};
 
 function CategoryIcon({ category }: { category: Client['category'] }) {
   const s = 13;
@@ -50,8 +58,7 @@ export function ClientsView({ data, onSelectClient }: Props) {
         if (bandFilter === '5'   && !band.includes('5g') && !band.includes('5 ')) return false;
         if (bandFilter === '6'   && !band.includes('6'))  return false;
       }
-      if (statusFilter === 'online'  && c.status !== 'online')  return false;
-      if (statusFilter === 'offline' && c.status === 'online')  return false;
+      if (statusFilter !== 'all' && !matchesClientStatus(c.status, statusFilter)) return false;
       if (q) {
         return (
           c.name.toLowerCase().includes(q) ||
@@ -109,13 +116,13 @@ export function ClientsView({ data, onSelectClient }: Props) {
             </button>
           ))}
         <span className="view-filters__sep" />
-        {(['all', 'online', 'offline'] as StatusFilter[]).map(s => (
+        {(['all', 'online', 'warning', 'offline'] as StatusFilter[]).map(s => (
           <button
             key={s}
             className={`filter-btn${statusFilter === s ? ' active' : ''}`}
             onClick={() => setStatusFilter(s)}
           >
-            {s === 'all' ? 'Alle Status' : s === 'online' ? 'Online' : 'Offline'}
+            {STATUS_FILTER_LABEL[s]}
           </button>
         ))}
       </div>

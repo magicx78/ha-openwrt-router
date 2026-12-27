@@ -36,6 +36,7 @@ import {
   recommendation,
   typeLabel,
 } from '../utils/intel';
+import { countLabel } from '../utils/format';
 import { IntelSettingsView } from './IntelSettingsView';
 import { StabilityView } from './StabilityView';
 
@@ -69,6 +70,8 @@ interface Props {
   routerFilter: string | null;
   onRouterFilterChange: (router: string | null) => void;
   onBack: () => void;
+  /** Client name from the snapshot by upper-case MAC (summary has only MACs). */
+  clientNames?: ReadonlyMap<string, string>;
 }
 
 function SeverityDot({ severity }: { severity: Severity }) {
@@ -473,6 +476,9 @@ function Timeline({
     return () => { alive = false; };
   }, [api, query, refreshKey]);
 
+  // The store keeps the order of arrival; log lines can arrive a little late.
+  const sorted = useMemo(() => [...events].sort((a, b) => b.ts - a.ts), [events]);
+
   const more = async () => {
     if (!next) return;
     try {
@@ -522,7 +528,7 @@ function Timeline({
       {error && <div className="diag-error">{error}</div>}
       {!error && events.length === 0 && !loading && <div className="view-empty">Keine Ereignisse für diese Filter.</div>}
       <div className="diag-list">
-        {events.map(ev => <EventRow key={ev.id} ev={ev} onOpenIncident={onOpenIncident} />)}
+        {sorted.map(ev => <EventRow key={ev.id} ev={ev} onOpenIncident={onOpenIncident} />)}
       </div>
       {next && (
         <button type="button" className="diag-btn diag-btn--wide" onClick={more}>Ältere laden</button>
@@ -533,7 +539,7 @@ function Timeline({
 
 // ── Main view ─────────────────────────────────────────────────────────────
 
-export function DiagnoseView({ api, refreshKey, routerFilter, onRouterFilterChange, onBack }: Props) {
+export function DiagnoseView({ api, refreshKey, routerFilter, onRouterFilterChange, onBack, clientNames }: Props) {
   const [tab, setTab] = useState<SubTab>('overview');
   const [summary, setSummary] = useState<IntelSummary | null>(null);
   const [incidents, setIncidents] = useState<IntelIncident[]>([]);
@@ -654,7 +660,7 @@ export function DiagnoseView({ api, refreshKey, routerFilter, onRouterFilterChan
             />
           )}
           {tab === 'wifi' && summary && (
-            <WifiPanel summary={summary} incidents={wifi} routerFilter={routerFilter} onOpen={open} />
+            <WifiPanel summary={summary} incidents={wifi} routerFilter={routerFilter} onOpen={open} clientNames={clientNames} />
           )}
           {tab === 'infra' && summary && (
             <InfraPanel summary={summary} incidents={infra} routerFilter={routerFilter} onOpen={open} />
@@ -712,7 +718,9 @@ function Overview({
               <span key={k}>{CATEGORY_LABEL[k] ?? k}: <b>{v}</b></span>
             ))}
           </div>
-          <div className="settings-info">{summary.events_stored} Ereignisse gespeichert</div>
+          <div className="settings-info">
+            Wiederholungen mitgezählt · {countLabel(summary.events_stored, 'Eintrag', 'Einträge')} im Speicher
+          </div>
         </div>
       </div>
 
@@ -742,16 +750,28 @@ function Overview({
   );
 }
 
-function WifiPanel({
+function ClientName({ mac, name }: { mac: string; name?: string }) {
+  if (!name || name.toUpperCase() === mac) return <span className="diag-table__name diag-mono">{mac}</span>;
+  return (
+    <span className="diag-table__name">
+      {name}
+      <span className="diag-table__meta diag-mono diag-table__sub">{mac}</span>
+    </span>
+  );
+}
+
+export function WifiPanel({
   summary,
   incidents,
   routerFilter,
   onOpen,
+  clientNames,
 }: {
   summary: IntelSummary;
   incidents: IntelIncident[];
   routerFilter: string | null;
   onOpen: (id: string) => void;
+  clientNames?: ReadonlyMap<string, string>;
 }) {
   const routers = summary.routers.filter(r => !routerFilter || r.id === routerFilter);
   const clients = summary.wifi.top_clients.filter(c => !routerFilter || c.router === routerFilter);
@@ -776,8 +796,8 @@ function WifiPanel({
         ) : (
           <div className="diag-table">
             {clients.map(c => (
-              <div key={c.mac} className="diag-table__row">
-                <span className="diag-table__name diag-mono">{c.mac}</span>
+              <div key={c.mac} className="diag-table__row diag-table__row--clients">
+                <ClientName mac={c.mac} name={clientNames?.get(c.mac)} />
                 <span className="diag-table__meta">{c.router_name}</span>
                 <span className="diag-table__meta">
                   {c.events} Ereignisse · {c.reconnects} Reconnects · {c.auth_errors} Anmeldefehler
@@ -821,7 +841,8 @@ function InfraPanel({
                   {AREA_LABEL[a]} {r.areas[a] ? <ScoreValue score={r.areas[a].score} /> : '–'}
                 </span>
               ))}
-              <span className="diag-table__meta">{r.wan_reconnects_24h} WAN-Reconnects 24 h</span>
+              {/* an access point has no WAN: no "0 WAN-Reconnects" */}
+              <span className="diag-table__meta">{r.areas.wan ? `${r.wan_reconnects_24h} WAN-Reconnects 24 h` : ''}</span>
             </div>
           ))}
         </div>

@@ -86,8 +86,9 @@ function TopTalkerPanel({ data, onHighlightClient }: { data: TopologyData; onHig
         {ranked.map((client) => {
           const total = (client.rxBytes ?? 0) + (client.txBytes ?? 0);
           const pct   = maxTotal > 0 ? Math.round((total / maxTotal) * 100) : 0;
-          const rx    = client.rxBytes ?? 0;
-          const tx    = client.txBytes ?? 0;
+          // counters of the AP: what it sends (tx) is the client's download
+          const down  = client.txBytes ?? 0;
+          const up    = client.rxBytes ?? 0;
           return (
             <div
               key={client.id}
@@ -107,8 +108,8 @@ function TopTalkerPanel({ data, onHighlightClient }: { data: TopologyData; onHig
                 </div>
               </div>
               <div className="talker-row__bytes">
-                {rx > 0 && <span className="talker-bytes--down">↓{formatBytes(rx)}</span>}
-                {tx > 0 && <span className="talker-bytes--up">↑{formatBytes(tx)}</span>}
+                {down > 0 && <span className="talker-bytes--down">↓{formatBytes(down)}</span>}
+                {up > 0 && <span className="talker-bytes--up">↑{formatBytes(up)}</span>}
               </div>
             </div>
           );

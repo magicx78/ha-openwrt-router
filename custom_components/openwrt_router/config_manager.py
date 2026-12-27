@@ -150,6 +150,9 @@ class RouterState:
     # --- what the store says (refreshed after every relevant event)
     version_count: int = 0
     last_backup_at: datetime | None = None  # newest usable version
+    # The newest usable version was last seen unchanged at this time (a run
+    # that finds the same content makes no new version); else its creation.
+    last_success_at: datetime | None = None
     newest_status: str | None = None  # status of the newest version
     newest_error_class: str | None = None
     newest_ok_release: str | None = None  # openwrt_version of the newest usable
@@ -618,7 +621,7 @@ class ConfigManagerRuntime:
             return CONFIG_STATUS_DISABLED
         if state.running:
             return CONFIG_STATUS_RUNNING
-        newest = state.last_backup_at
+        newest = state.last_success_at
         if state.last_failure_at is not None and (
             newest is None or state.last_failure_at > newest
         ):
@@ -773,6 +776,11 @@ class ConfigManagerRuntime:
         )
         usable = next((r for r in records if r.usable), None)
         state.last_backup_at = None if usable is None else usable.created_at
+        state.last_success_at = (
+            None
+            if usable is None
+            else max(usable.created_at, usable.last_seen_at or usable.created_at)
+        )
         state.newest_ok_release = None if usable is None else usable.openwrt_version
         today = _local_day(self.now())
         for record in records:

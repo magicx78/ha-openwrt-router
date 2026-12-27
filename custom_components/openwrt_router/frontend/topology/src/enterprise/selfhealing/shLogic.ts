@@ -888,6 +888,15 @@ export function outcomeView(outcome: string | null | undefined): { label: string
   }
 }
 
+/** Verdict of a whole preflight (heal_preflight.Verdict); anything else is unknown, never ok. */
+export function preflightVerdictView(verdict: string | null | undefined): { label: string; tone: Tone; mark: string } {
+  switch (verdict) {
+    case 'clear': return { label: 'nichts sperrt', tone: 'ok', mark: '✓' };
+    case 'blocked': return { label: 'gesperrt', tone: 'critical', mark: '✗' };
+    default: return checkStatusView(verdict);
+  }
+}
+
 /** The status of a preflight check: never only a colour, and "unknown" is never green. */
 export function checkStatusView(status: string | null | undefined): { label: string; tone: Tone; mark: string } {
   const text = checkStatusText(status);

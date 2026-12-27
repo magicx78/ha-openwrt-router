@@ -46,7 +46,10 @@ export interface RouterSummary {
   /** details.reason of the last failure, e.g. insecure_transport (optional in older answers). */
   errorReason: string | null;
   running: boolean;
+  /** Creation of the newest usable version. */
   lastBackupAt: string | null;
+  /** Last good run: also one that found the same content and made no new version. */
+  lastSuccessAt: string | null;
   /** Start of the last run, whatever its outcome (server field last_attempt_at). */
   lastAttemptAt: string | null;
   versions: number;

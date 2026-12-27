@@ -20,12 +20,28 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **Optionen in Abschnitte teilen:** 24 Felder auf einer Seite, teils mit technischen Namen.
 - [x] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
+### Offen aus der Panel-Durchsicht 2026-12-27
+
+- [x] **Tabs am echten Panel (1.59.14) angesehen,** Funde behoben (CHANGELOG „Unreleased“).
+  Kanalplan im Panel bestätigt: 11 Konflikte, 2 vermeidbar, 9 unvermeidbar; „ungeprüft“ einmal je
+  Vorschlag; WiFi-Status „Aus“. „Bereit“ ist nicht zu sehen, solange die Funkanalyse aus ist.
+- [ ] **Nach dem Update am echten Panel prüfen:** Namen im Tab „Geräte“, Filter und Lease-Zeit der
+  Clients, Risiko „Niedrig“ im Configuration Manager bei unveränderter Konfiguration.
+- [ ] **„Ansicht anpassen“** setzt nur Zoom und Lage zurück; große Topologien passen danach nicht
+  ganz ins Fenster.
+- [ ] **Beschriftung der Kante „LAN1“** liegt teils hinter der Switch-Karte.
+- [ ] **Router-Kürzel statt Namen** im Security Center (`rtr_…`) und in der Netzwerkdiagnose
+  („Router <Kürzel>“): klären, ob die Maskierung in der Anzeige gewollt ist.
+- [ ] **Nicht geprüft:** „Verlauf“ (Netzwerkdiagnose), „AP-Vergleich“ (Stabilität), Enterprise-Tabs
+  in Handy-Breite.
+
 ### Offen aus 1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit)
 
-- [ ] **Nach dem Update an der echten Instanz prüfen:** Statusleiste, Seitenleiste, Fußzeile und
-  Tab „Alarme“ zeigen dieselbe Zahl; ein Eintrag außerhalb der Planung nennt unter „Was würde
-  blockieren“ nur `blocked_by`. Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem
-  Titel in der „Zeitreise“.
+- [x] **An der echten Instanz geprüft (2026-12-27):** Statusleiste, Seitenleiste, Fußzeile und Tab
+  „Alarme“ zeigen dieselbe Zahl.
+- [ ] **Nach dem Update an der echten Instanz prüfen:** Ein wartender Eintrag außerhalb der Planung
+  nennt unter „Was würde blockieren“ nur `blocked_by` (am 2026-12-27 gab es keinen offenen Eintrag).
+  Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem Titel in der „Zeitreise“.
 
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
@@ -70,12 +86,24 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.
 
+### Offen aus der Self-Healing-Abnahme vom 2026-12-22 (ap5)
+
+Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
+
+- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei nicht
+  belegten Gegenproben (Long-Lived-Token, Nicht-Admin, Wartungssperre im Modus „Freigabe“) mit
+  einem neuen Abnahme-Build nachgeholt werden.
+- [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Kein Code
+  füllt das Feld, es ist nur in `heal_model.py` definiert. Entscheiden: füllen oder entfernen.
+- [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
+  unbekannten Fakt `service_dependant_routers`. Klären, ob der Grund sichtbar sein soll.
+
 ### Offen aus 1.59.9 (Self-Healing „Freigeben …“ für wartende Neustarts)
 
-- [ ] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz
+- [x] **Am echten Panel prüfen (nur mit Freigabe des Nutzers, Riegel nur in der Testinstanz
   offen):** Ein `service.restart`-Eintrag in „wartet auf Freigabe“ zeigt „Freigeben …“, sofern
   nichts sperrt; `GET selfhealing/v1/plans?action_id=<id>` liefert genau einen Plan mit
-  `action_type: service.restart`. In 1.59.9 nur per Test belegt.
+  `action_type: service.restart`. Belegt am 2026-12-22 an ap5 (Prüfliste, B1.4).
 - [x] **Tab: „Was würde blockieren“ bei einem wartenden Neustart (Review 1.59.9, P2).** Der Plan
   eines `service.restart` in „wartet auf Freigabe“ trägt in `blockers` immer `not_in_planning`
   und `nothing_executable` (Zustand außerhalb `_CLOSABLE`, `plan_for` nie ausführbar), oft auch
@@ -277,8 +305,9 @@ Stand: 2026-11-30 · Version: v1.53.0
 - [ ] **Vorprüfung vor dem Update: „Drucker unavailable“ wird als „kein Druck“ gewertet.**
   Klären, ob ein nicht erreichbarer Drucker als sicher gelten darf oder als unbekannt sperren
   muss.
-- [ ] **Abnahme des Self-Healing-Schreibwegs über das Panel** an der echten Instanz und am
-  Gateway steht aus (Schritte in `docs/self-healing.md` Abschnitt 18). Erst danach und nur mit
+- [ ] **Abnahme des Self-Healing-Schreibwegs über das Panel** an der echten Instanz:
+  an ap5 am 2026-12-22 im Kern bestanden, Rest siehe „Offen aus der Self-Healing-Abnahme vom
+  2026-12-22“. Das Gateway ist nicht abgenommen. Erst danach und nur mit
   Freigabe des Nutzers `WRITE_PATH_RELEASED` öffnen.
 - [ ] **Test mit Zeitgrenze:** `tests/test_core_masking.py::TestHostileNesting::test_wide_dict`
   prüft auf unter 2 s und fällt unter hoher Last aus (z. B. mehrere Sitzungen testen

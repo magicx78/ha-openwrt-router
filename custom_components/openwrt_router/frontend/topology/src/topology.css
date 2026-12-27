@@ -1558,8 +1558,10 @@
 
 .device-row {
   display: flex;
+  flex-wrap: wrap; /* the load bar (width 100%) is a line of its own */
+  row-gap: 4px;
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
   padding: 10px 14px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -4140,6 +4142,8 @@ button.diag-table__row { cursor: pointer; width: 100%; }
 button.diag-table__row:hover { background: var(--surface-hover); }
 .diag-table__row--areas { grid-template-columns: minmax(110px, 1.2fr) repeat(4, auto) minmax(120px, 1fr); }
 .diag-table__name { color: var(--text-primary); font-weight: 600; overflow-wrap: anywhere; }
+.diag-table__row--clients { grid-template-columns: minmax(130px, 1.2fr) minmax(110px, 1fr) minmax(160px, 1.4fr); }
+.diag-table__sub { display: block; font-weight: 400; }
 .diag-table__meta { color: var(--text-secondary); font-size: 11.5px; }
 .diag-area { font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
 
@@ -4175,7 +4179,7 @@ button.diag-table__row:hover { background: var(--surface-hover); }
 @media (max-width: 560px) {
   .diag.topo-view { padding: 12px 10px; }
   .diag-savebar { bottom: -12px; padding-bottom: 20px; }
-  .diag-table__row, .diag-table__row--areas { grid-template-columns: 1fr auto; }
+  .diag-table__row, .diag-table__row--areas, .diag-table__row--clients { grid-template-columns: 1fr auto; }
   .diag-table__meta, .diag-area { grid-column: 1 / -1; white-space: normal; }
   .diag-field { grid-template-columns: 1fr; gap: 3px; }
   .diag-filters label { flex: 1 1 45%; }

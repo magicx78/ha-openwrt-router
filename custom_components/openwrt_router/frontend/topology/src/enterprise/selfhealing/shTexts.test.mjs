@@ -12,7 +12,7 @@ import {
   CHECK_ID_TEXT, ESCALATION_TEXT, REASON_PATTERNS, REASON_TEXT, ROUTE_TEXT,
 } from './shTexts.ts';
 import {
-  checkIdText, checkStatusView, escalationText, patternText, reasonText, routeText, verificationView,
+  checkIdText, checkStatusView, escalationText, preflightVerdictView, patternText, reasonText, routeText, verificationView,
 } from './shLogic.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -92,4 +92,10 @@ test('unknown is never green: check status and verification', () => {
   for (const r of ['partial', 'not_resolved', 'new_fault']) assert.equal(verificationView(r).tone, 'critical', r);
   // every status has a word next to its colour
   for (const s of ['pass', 'fail', 'not_applicable', 'unknown']) assert.ok(isText(checkStatusView(s).label, s), s);
+});
+
+test('preflight verdict: "clear" and "blocked" have a German word, others stay unknown', () => {
+  assert.deepEqual(preflightVerdictView('clear'), { label: 'nichts sperrt', tone: 'ok', mark: '✓' });
+  assert.equal(preflightVerdictView('blocked').tone, 'critical');
+  for (const v of [null, undefined, 'unknown', 'strange']) assert.equal(preflightVerdictView(v).mark, '?', String(v));
 });

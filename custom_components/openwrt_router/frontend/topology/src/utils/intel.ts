@@ -7,6 +7,7 @@
  */
 
 import { TopologyFetchError } from '../api';
+import { TITLE_TEXT } from '../enterprise/timemachine/tmTexts';
 import type { CauseLevel, IncidentCounts, IncidentStatus, IntelLogState, Severity } from '../types';
 
 /** Short German text for a failed intelligence request. */
@@ -255,8 +256,9 @@ export function logLabel(log: IntelLogState): string {
   return `Log ${age}`;
 }
 
+/** Event kind in German; the same titles as in the tab "Zeitreise". */
 export function kindLabel(kind: string): string {
-  return humanize(kind);
+  return TITLE_TEXT[`ni_events.${kind}`] ?? humanize(kind);
 }
 
 /** Area of an incident for the WLAN / infrastructure split. */
