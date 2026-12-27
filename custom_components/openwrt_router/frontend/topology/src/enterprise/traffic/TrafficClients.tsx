@@ -5,18 +5,38 @@
  * across routers.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import type { ClientList, ClientRow, TrafficApi, VlanList, VlanRow } from './trafficTypes';
 import {
-  DASH, clientLabel, durationText, fmtBytes, fmtCount, fmtRate, formatTs, reasonText, routerName, sourceStateView,
+  DASH, SERIES_WINDOWS, WINDOW_LABEL, clientLabel, durationText, fmtBytes, fmtCount, fmtRate, formatTs, reasonText, routerName, sourceStateView,
 } from './trafficLogic.ts';
-import { CoverageBadge, Fact, Loaded, SectionBox, ShownBadge, Unknown, V, usePolled } from './trafficUi';
+import { SeriesSection } from './TrafficHistory';
+import { CoverageBadge, Fact, Field, Loaded, SectionBox, ShownBadge, Unknown, V, usePolled } from './trafficUi';
 
 function reasonOf(row: { unavailable: { field: string; reason: string }[] }, field: string): string | null {
   return row.unavailable.find(u => u.field === field)?.reason ?? null;
 }
 
-function ClientCard({ c }: { c: ClientRow }) {
+/** Download and upload of one client over time, loaded only when opened. */
+function ClientHistory({ api, rev, pointId }: { api: TrafficApi; rev: number; pointId: string }) {
+  const [open, setOpen] = useState(false);
+  const [window, setWindow] = useState('24h');
+  return (
+    <>
+      <button type="button" className="diag-btn cfg-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Verlauf schließen' : 'Verlauf zeigen'}
+      </button>
+      {open && (
+        <>
+          <Field label="Zeitraum" value={window} options={SERIES_WINDOWS.map(w => ({ value: w, label: WINDOW_LABEL[w] ?? w }))} onChange={setWindow} />
+          <SeriesSection api={api} rev={rev} pointId={pointId} window={window} />
+        </>
+      )}
+    </>
+  );
+}
+
+function ClientCard({ c, api, rev }: { c: ClientRow; api?: TrafficApi; rev: number }) {
   return (
     <li className="wifi-card">
       <div className="wifi-card__head">
@@ -33,15 +53,16 @@ function ClientCard({ c }: { c: ClientRow }) {
       <Fact name="Anteil am WAN"><ShownBadge shown={sourceStateView(c.wanAttribution.state)} />{c.wanAttribution.reason && <span className="wifi-muted"> {reasonText(c.wanAttribution.reason)}</span>}</Fact>
       <Fact name="Lücken">Roaming {fmtCount(c.roamingGaps)} · Unterbrechungen {fmtCount(c.interruptions)}</Fact>
       <Fact name="Zuletzt gesehen">{c.lastSeen === null ? <Unknown text={DASH} /> : formatTs(c.lastSeen)}</Fact>
+      {api && c.historyPointId !== null && <ClientHistory api={api} rev={rev} pointId={c.historyPointId} />}
     </li>
   );
 }
 
-export function ClientCards({ list }: { list: ClientList }) {
+export function ClientCards({ list, api, rev = 0 }: { list: ClientList; api?: TrafficApi; rev?: number }) {
   if (!list.clients.length) return <Unknown text="— noch kein Client erfasst (WLAN-Stationszähler der Access Points)" />;
   return (
     <>
-      <ul className="wifi-cards">{list.clients.map(c => <ClientCard key={c.clientRef} c={c} />)}</ul>
+      <ul className="wifi-cards">{list.clients.map(c => <ClientCard key={c.clientRef} c={c} api={api} rev={rev} />)}</ul>
       {list.truncated && <div className="wifi-muted">Gezeigt werden {list.clients.length} von {fmtCount(list.total)} Clients.</div>}
     </>
   );
@@ -76,7 +97,7 @@ export function TrafficClients({ api, rev }: { api: TrafficApi; rev: number }) {
   return (
     <>
       <SectionBox title="Clients" hint="Pseudonyme statt MAC-Adressen und Gerätenamen. Download = was der Access Point an den Client gesendet hat.">
-        <Loaded res={clients}>{l => <ClientCards list={l} />}</Loaded>
+        <Loaded res={clients}>{l => <ClientCards list={l} api={api} rev={rev} />}</Loaded>
       </SectionBox>
       <SectionBox title="VLANs" hint="Je Router; VLANs mehrerer Router werden nicht addiert.">
         <Loaded res={vlans}>{l => <VlanCards list={l} />}</Loaded>

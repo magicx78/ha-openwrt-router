@@ -211,16 +211,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (17)
+### Machbar ohne echte Hardware (14)
 
 Nächste Kandidaten für die Umsetzung.
 
-- [ ] **Switch-Port-Belegung als Beleg für den NI-Baum:** die Port-Belegung des Managed
-      Switch (`switch_fdb` / `topology_switch`) als zusätzlichen abgeleiteten Beleg in
-      `net_rules.build_topology` nehmen. Heute hängt ein AP ohne LLDP hinter einem anderen AP
-      (z. B. am `lan2` des APs) per Ableitung am Gateway, weil dessen FDB ihn am Switch-Port
-      zeigt (docs/network-intelligence.md, „How the router tree is built“).
-  (NI-Topologie: LLDP hinter abgeleiteter Kante)
 - [ ] **Letzte bekannte Lage je Router-Eintrag speichern:** Network Intelligence vergisst die
       Uplinks eines Eintrags beim Entladen und nach einem Neustart. Mit einer gespeicherten
       letzten Lage (und den zuletzt gelesenen DNS-Zielen) könnte ein abgeschalteter Router, der
@@ -262,22 +256,10 @@ Nächste Kandidaten für die Umsetzung.
       Zählung aus der Client-Stabilität, 300 s → Log-Ereignisse), eigener
       späterer PR. Entschieden (2026-11-17): bis dahin bleiben beide Zählungen;
       die Ablösung ändert das Verhalten des Sensors `unstable_clients`. (Client-Stabilität)
-- [ ] **`infra` je Radio statt je Router** bei `wifi_radio_change`: heute
-      markiert ein Kanalwechsel 300 s lang den ganzen Router. Braucht in
-      `client_history.py` eine `infra`-Zuordnung je Router und Radio.
-      1.48.0 Teil 2 (WiFi RF) hat das geprüft und NICHT gebaut (offene
-      Frage): Logzeilen kennen ihr Interface (Phy sauber), aber ein Client,
-      der nur aus der Liste verschwindet, kennt in `client_history` nur sein
-      Band, nicht die Phy; bei zwei Radios im selben Band ist Band→Phy nicht
-      eindeutig. Nur die Logzeilen zu verfeinern, würde denselben Abbruch je
-      nach Quelle verschieden einstufen. Dafür müsste `ClientObs` die Phy
-      mitführen. (Client-Stabilität)
 - [ ] **Aufräumen aus P8 (Code, eigener Auftrag):** `_record_events` im
       Coordinator entfernen, sobald das Panel umgestellt ist; Panel-Regeln aus
       `useAlerts.ts` bis auf „möglicher Router/Repeater“ entfernen; Tab
       „Alarme“ danach zusammenführen. (Network Intelligence)
-- [ ] Per-Client Traffic Chart — RX/TX-Verlauf pro WLAN-Client
-  (Topology Frontend (Wunschliste, unverändert offen))
 - [ ] **7. Übersicht offener Türen:** UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
@@ -324,7 +306,7 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (49)
+### Nur Idee oder bekannte Grenze (50)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
@@ -569,6 +551,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
 ---
+- [ ] **Störungs-Markierung je Funkmodul statt je Router** (`infra` bei `wifi_radio_change`): bleibt je Router.
+      Ein Kanalwechsel entschuldigt Abbrüche 300 Sekunden lang am ganzen Router. Verschwindet ein Client nur
+      aus der Liste, ist bei zwei Funkmodulen im selben Band nicht eindeutig, an welchem er hing; derselbe
+      Abbruch würde je nach Quelle verschieden gezählt. (Client-Stabilität)
 
 ## Themen: Hintergrund und Erledigtes
 
@@ -850,6 +836,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   `routers_without_place` = 0; ap5 unter ap2 mit beobachteter Kante; ap6 unter ap4 mit
   Mesh-Kante (`link` = `mesh`); Häkchen-Liste bei ap3 ohne ap5. Log ohne Fehler der neuen
   Mesh-Abfrage, Self-Healing weiter „Beobachten“.
+- [x] **Switch-Port-Belegung für den NI-Baum:** nicht nötig. Den genannten Fall (AP ohne LLDP hinter einem anderen AP)
+  löst seit 1.59.7 die MAC-Tabelle des vorderen APs. Die Tabelle des Switches zeigt nur, dass zwei Router am selben
+  Port hängen, nicht, welcher vorne liegt (docs/network-intelligence.md, „Limits“).
 
 ### Offen aus dem Fix „Info-Vorfälle am Uplink“ (Self-Healing, PR #154)
 
@@ -1110,6 +1099,7 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
 - [x] **W2** Security Center: auffällige Traffic-Muster zählen als Indikator am Gerät; Mengen und neue
       Ziele nicht.
 - [x] **„Verworfen“-Zeile getrennt:** Verdichtung, Ersatz und Ablauf stehen unter „Aufgeräumt (kein Verlust)“.
+- [x] **Verlauf je WLAN-Client:** Knopf „Verlauf zeigen“ an jeder Client-Karte im Tab „Clients & VLANs“.
 
 ### Security Center (Plan `docs/plans/2026-11-17-security-center.md`, 1.46.0)
 

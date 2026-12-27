@@ -98,7 +98,7 @@ function pointOption(p: PointRow): { value: string; label: string } {
   return { value: p.pointId, label: `${routerName(p.routerId)} · ${pointLabel(p)}` };
 }
 
-function SeriesSection({ api, rev, pointId, window }: { api: TrafficApi; rev: number; pointId: string; window: string }) {
+export function SeriesSection({ api, rev, pointId, window }: { api: TrafficApi; rev: number; pointId: string; window: string }) {
   const res = usePolled(() => api.series({ pointId, window }), `${rev}|${pointId}|${window}`);
   return <Loaded res={res}>{s => <SeriesView series={s} />}</Loaded>;
 }

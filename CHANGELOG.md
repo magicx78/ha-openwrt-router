@@ -19,6 +19,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
 - **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
   kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
+- **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-switch2`, `_CARDS_VERSION` `20261227-cards14`.
 
 ### Security
