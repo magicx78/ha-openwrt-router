@@ -233,8 +233,8 @@ async def test_nothing_is_encrypted_before_both_secrets_were_typed(disks, tmp_pa
     assert status["active"] and status["unlocked"]
     assert status["archives_plain"] == 2  # untouched
     assert (await read(env, first)).startswith(b"ARCHIVE")
-    with pytest.raises(EncryptionStateError):
-        await env.api.async_encryption_prepare(PASS, actor=ADMIN)
+    with pytest.raises(EncryptionStateError):  # the setup is used up
+        await env.api.async_encryption_confirm(PASS, code, actor=ADMIN)
     await stop(env)
 
 
@@ -588,6 +588,112 @@ async def test_forgotten_passphrase_new_key_and_old_archives(disks, tmp_path):
     assert await read(env, old) == data
     store = await reload_store(env)
     assert store.vault.status()["keys"] == 1  # the unused key is gone
+    await stop(env)
+
+
+async def test_change_the_passphrase_without_switching_off(disks, tmp_path):
+    env = await cm_env(disks, tmp_path)
+    old_code = await switch_on(env)
+    record = await make_backup(env)
+    data = await read(env, record)
+    first = env.core.versions.vault.active_key_id
+    new = "Eine ganz neue Leiter 8"
+
+    # only whoever opens the current key may replace it
+    await env.api.async_encryption_lock(actor=ADMIN)
+    with pytest.raises(ArchiveLockedError):
+        await env.api.async_encryption_prepare(new, actor=ADMIN)
+    await env.api.async_encryption_unlock(PASS, actor=ADMIN)
+
+    code = await env.api.async_encryption_prepare(new, actor=ADMIN)
+    assert env.core.versions.vault.active_key_id == first  # nothing changed yet
+    with pytest.raises(EncryptionStateError):
+        await env.api.async_encryption_confirm(new, old_code, actor=ADMIN)
+    assert env.core.versions.vault.active_key_id == first
+    await env.api.async_encryption_confirm(new, code, actor=ADMIN)
+    assert env.core.versions.vault.active_key_id != first
+    # both keys are open: the older archives move along at once
+    result = await env.api.async_convert_archives(actor=ADMIN)
+    assert (result.converted, result.remaining) == (1, 0)
+
+    await env.api.async_encryption_lock(actor=ADMIN)
+    await env.api.async_encryption_unlock(new, actor=ADMIN)
+    assert await read(env, record) == data
+    steps = [
+        e.data.get("step")
+        for e in env.api.events()
+        if e.type.endswith("encryption_changed")
+    ]
+    assert "passphrase_changed" in steps
+    store = await reload_store(env)
+    assert store.vault.status()["keys"] == 1  # the old key is forgotten
+    with pytest.raises(PassphraseWrongError):
+        await store.vault.async_unlock(PASS)
+    await stop(env)
+
+
+async def test_archives_of_removed_routers_are_sealed_too(
+    disks, tmp_path, monkeypatch
+):
+    env = await cm_env(disks, tmp_path)
+    record = await make_backup(env)
+    data = await read(env, record)
+    root = folder(env).parent
+    name = archive_file(env, record).name
+    leftovers = []
+    for sub, suffix in (
+        ("removed/" + record.router_id, ""),
+        ("removed/" + record.router_id + ".1700000000", ""),
+        ("orphaned/" + record.router_id, ".1700000000"),
+    ):
+        (root / sub).mkdir(parents=True)
+        leftovers.append(root / sub / (name + suffix))
+        leftovers[-1].write_bytes(data)
+    foreign = root / "removed" / record.router_id / "notes.txt"
+    foreign.write_bytes(b"mine")
+    link = root / "orphaned" / record.router_id / ("bkp_" + "0" * 32 + ".archive")
+    link.symlink_to(foreign)
+
+    store = env.core.versions
+    await store.async_sweep()
+    assert store.encryption_status()["leftovers_plain"] == 3
+    assert store.encryption_status()["to_convert"] == 0  # encryption is off
+    await switch_on(env)
+    assert store.encryption_status()["to_convert"] == 4
+
+    # a file that does not read back stays plain
+    real = vs._unseal_job
+    monkeypatch.setattr(vs, "_unseal_job", lambda *a: b"wrong")
+    result = await env.api.async_convert_archives(actor=ADMIN)
+    assert (result.converted, result.failed, result.remaining) == (0, 4, 4)
+    assert all(p.read_bytes() == data for p in leftovers)
+    monkeypatch.setattr(vs, "_unseal_job", real)
+
+    result = await env.api.async_convert_archives(actor=ADMIN, limit=2)
+    assert (result.converted, result.remaining) == (2, 2)
+    result = await env.api.async_convert_archives(actor=ADMIN)
+    assert (result.converted, result.failed, result.remaining) == (2, 0, 0)
+    assert not any(p.exists() for p in leftovers)
+    for plain in leftovers:
+        (sealed,) = plain.parent.glob("*archive-sealed-*")
+        blob = sealed.read_bytes()
+        head = crypto.read_header(blob)
+        private = crypto.open_key(head.key, PASS)
+        assert crypto.unseal(blob, private, head.subject) == data
+        assert head.subject["router_id"] == record.router_id
+    assert foreign.read_bytes() == b"mine" and link.is_symlink()
+    await stop(env)
+
+
+async def test_setup_begun_while_off_replaces_no_key(disks, tmp_path):
+    env = await cm_env(disks, tmp_path)
+    vault = env.core.versions.vault
+    code = await env.api.async_encryption_prepare(PASS, actor=ADMIN)
+    setup = vault._setup
+    await env.api.async_encryption_confirm(PASS, code, actor=ADMIN)
+    vault._setup = setup  # the same dialog sent twice
+    with pytest.raises(EncryptionStateError):
+        await env.api.async_encryption_confirm(PASS, code, actor=ADMIN)
     await stop(env)
 
 

@@ -11,7 +11,7 @@ import type { AclOffer, Approval, ConfigApi, RouterDetail } from './configTypes'
 import {
   APPROVAL_STATUS_LABEL,
   CAP_LABEL,
-  CAP_REASON_TEXT,
+  capReasonText,
   SSH_PIN_LABEL,
   formatTime,
   isExpired,
@@ -208,7 +208,7 @@ export function ConfigAccessPanel({ api, detail, approvals, readOnly, enabled, r
               <Badge tone={c.state === 'available' ? 'ok' : c.state === 'unavailable' ? 'critical' : 'muted'}>
                 {c.state === 'available' ? 'verfügbar' : c.state === 'unavailable' ? 'nicht verfügbar' : 'unbekannt'}
               </Badge>
-              {c.reason && c.reason !== 'ok' && <span className="diag-table__meta">{label(CAP_REASON_TEXT, c.reason)}</span>}
+              {c.reason && c.reason !== 'ok' && <span className="diag-table__meta">{capReasonText(c.reason)}</span>}
               {c.missing.length > 0 && <span className="diag-table__meta diag-mono">fehlt: {c.missing.join(', ')}</span>}
             </li>
           ))}

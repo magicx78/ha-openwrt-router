@@ -2137,10 +2137,10 @@ class ConfigurationManager:
     async def async_encryption_confirm(
         self, passphrase: str, recovery_code: str, *, actor: Actor
     ) -> None:
-        """Second step: both secrets again; new archives are encrypted now."""
+        """Second step: both secrets again; new archives use this key now."""
         vault = self.versions.vault
         await self._encryption_step(
-            "enabled",
+            "enabled" if vault.active_key_id is None else "passphrase_changed",
             actor,
             lambda v: vault.async_confirm(
                 passphrase, recovery_code, user_id=v.actor.user_id

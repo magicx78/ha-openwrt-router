@@ -15,7 +15,7 @@ import type { Approval, ConfigApi, DriftState, Overview, RouterDetail, RouterSum
 import {
   APPROVAL_ACTION_LABEL,
   APPROVAL_STATUS_LABEL,
-  CAP_REASON_TEXT,
+  capReasonText,
   DRIFT_STATE_LABEL,
   OPTION_HINT,
   ROUTER_STATE_LABEL,
@@ -95,7 +95,7 @@ function RouterList({ routers, now, onOpen }: { routers: RouterSummary[]; now: n
             <span role="cell">
               {st === 'running' ? <Spinner text="Backup läuft" /> : <Badge tone={STATE_TONE[st]}>{ROUTER_STATE_LABEL[st]}</Badge>}
               {st === 'blocked' && r.capability.reason && (
-                <span className="diag-table__meta">{label(CAP_REASON_TEXT, r.capability.reason)}</span>
+                <span className="diag-table__meta">{capReasonText(r.capability.reason)}</span>
               )}
             </span>
             <span role="cell">

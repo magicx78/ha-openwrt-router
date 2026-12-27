@@ -235,7 +235,7 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
   function encryptionRoute(step: string, body: Json): Response {
     switch (step) {
       case 'prepare':
-        if (enc.active) return state('already_on');
+        if (enc.active && !unlocked()) return fail(409, 'archive_locked');
         if (String(body.passphrase ?? '').length < 12) return state('passphrase_too_short');
         enc.setup = String(body.passphrase);
         return respond(200, { ...encStatus(), recovery_code: MOCK_CODE });

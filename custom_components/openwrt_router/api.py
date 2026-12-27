@@ -146,7 +146,7 @@ from .const import (
     WAN_PROTOS,
 )
 from .mac_utils import is_locally_administered
-from .port_openings import parse_leases
+from .port_openings import parse_leases, parse_leases6
 from .retry_gate import RetryGate
 from .wifi_band import (
     UCI_BAND_MAP,
@@ -651,6 +651,18 @@ def _uci_show_value(raw: str) -> str | list[str]:
     if not words:
         return ""
     return words[0] if len(words) == 1 else words
+
+
+def _upnpd_main(upnpd: dict[str, Any]) -> dict[str, Any]:
+    """The main section of the ``upnpd`` configuration, {} without one."""
+    return next(
+        (
+            s
+            for s in upnpd.values()
+            if isinstance(s, dict) and s.get(".type") == "upnpd"
+        ),
+        {},
+    )
 
 
 def _parse_uci_show(text: str, config: str) -> dict[str, dict[str, Any]]:
@@ -4712,8 +4724,9 @@ class OpenWrtAPI:
 
         Returns:
             ``interfaces`` (list), ``firewall`` (uci values), ``upnpd`` (uci
-            values, None = not installed) and ``upnp_rules`` (list, None = not
-            readable, also when UPnP is not installed).
+            values, None = not installed), ``upnp_rules`` (list, None = not
+            readable, also when UPnP is not installed) and ``upnp_rules6`` (the
+            same for IPv6 pinholes).
 
         Raises:
             OpenWrtAuthError, OpenWrtConnectionError, OpenWrtTimeoutError:
@@ -4728,13 +4741,16 @@ class OpenWrtAPI:
         firewall = await self._read_uci_on_demand("firewall")
         upnpd = await self._read_uci_on_demand("upnpd")
         rules: list[Any] | None = None
+        rules6: list[Any] | None = None
         if upnpd is not None:
             rules = await self._read_upnp_rules(upnpd)
+            rules6 = await self._read_upnp_rules6(upnpd)
         return {
             "interfaces": interfaces if isinstance(interfaces, list) else [],
             "firewall": firewall or {},
             "upnpd": upnpd,
             "upnp_rules": rules,
+            "upnp_rules6": rules6,
         }
 
     async def _read_uci_on_demand(self, config: str) -> dict[str, Any] | None:
@@ -4765,14 +4781,7 @@ class OpenWrtAPI:
         against the file as well: LuCI matches the text of ``nft``, which
         changes between versions.
         """
-        main = next(
-            (
-                s
-                for s in upnpd.values()
-                if isinstance(s, dict) and s.get(".type") == "upnpd"
-            ),
-            {},
-        )
+        main = _upnpd_main(upnpd)
         if not _uci_bool(main.get("enabled", "1")):
             return []
         rules: list[Any] | None = None
@@ -4782,21 +4791,40 @@ class OpenWrtAPI:
             rules = found if isinstance(found, list) else None
         except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
             _LOGGER.debug("luci.upnp get_status not available, trying SSH")
-        path = main.get("upnp_lease_file")
-        if rules or not isinstance(path, str) or not path.startswith("/"):
+        if rules:
             return rules
+        found = await self._read_lease_file(main.get("upnp_lease_file"), parse_leases)
+        return rules if found is None else found
+
+    async def _read_upnp_rules6(self, upnpd: dict[str, Any]) -> list[Any] | None:
+        """IPv6 pinholes; None = not readable or no such list on the router.
+
+        ``luci.upnp`` only knows IPv4. miniupnpd writes the pinholes to a file
+        of its own where the package has the option ``upnp_lease_file6``.
+        """
+        main = _upnpd_main(upnpd)
+        if not _uci_bool(main.get("enabled", "1")):
+            return []
+        return await self._read_lease_file(main.get("upnp_lease_file6"), parse_leases6)
+
+    async def _read_lease_file(
+        self, path: Any, parse: Callable[[str, float], list[Any]]
+    ) -> list[Any] | None:
+        """One lease file of miniupnpd over SSH; None = no path or unreadable."""
+        if not isinstance(path, str) or not path.startswith("/"):
+            return None
         rc, stdout, _stderr = await self._asyncssh_run(
             f"date +%s && head -c 65536 {shlex.quote(path)}",
             timeout=10.0,
             binary=False,
         )
         if rc != 0:
-            return rules
+            return None
         text = stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
         clock, _, leases = text.partition("\n")
         if not clock.strip().isdigit():
-            return rules
-        return parse_leases(leases, int(clock))
+            return None
+        return parse(leases, int(clock))
 
     # ------------------------------------------------------------------
     # Feature detection

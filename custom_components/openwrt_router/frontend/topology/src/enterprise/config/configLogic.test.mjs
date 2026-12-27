@@ -21,6 +21,7 @@ import {
   isTransportFailure,
   versionActionLocks,
   CAP_REASON_TEXT,
+  capReasonText,
   exportReduce,
   groupChangesByArea,
   isCriticalChange,
@@ -450,4 +451,12 @@ test('notes are trimmed, cut and lose control characters', () => {
   assert.equal(sanitizeNote('   '), '');
   assert.equal(shortHash('abcdef0123456789abcdef'), 'abcdef012345');
   assert.equal(shortHash(null), '–');
+});
+
+test('capability reasons of the own provider get their German text', () => {
+  assert.equal(capReasonText('provider:ssh_pin_pending'), 'SSH-Host-Key noch nicht bestätigt');
+  assert.match(capReasonText('provider:ssh_unreachable'), /SSH-Port nicht erreichbar/);
+  assert.equal(capReasonText('not_probed'), 'noch nicht geprüft');
+  assert.equal(capReasonText('provider:new_thing'), 'new_thing');
+  assert.equal(capReasonText(null), '–');
 });

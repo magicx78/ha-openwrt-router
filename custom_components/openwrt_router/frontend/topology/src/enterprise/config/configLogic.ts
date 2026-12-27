@@ -194,7 +194,20 @@ export const CAP_REASON_TEXT: Record<string, string> = {
   no_usable_version: 'noch keine brauchbare Sicherung',
   ssh_pin_pending: 'SSH-Host-Key noch nicht bestätigt',
   ssh_pin_mismatch: 'SSH-Host-Key weicht ab',
+  ssh_mismatch: 'SSH-Host-Key weicht ab',
+  ssh_pin_unavailable: 'SSH-Host-Key kann nicht geprüft werden',
+  ssh_unreachable: 'SSH-Port nicht erreichbar (letztes Backup)',
+  ssh_timeout: 'SSH antwortet nicht rechtzeitig (letztes Backup)',
+  ssh_auth: 'SSH-Anmeldung abgelehnt (letztes Backup)',
+  ssh_permission: 'per SSH nicht erlaubt (letztes Backup)',
+  ssh_not_available: 'sysupgrade nicht gefunden (letztes Backup)',
 };
+
+/** Reasons of the own provider arrive as `provider:<reason>`. */
+export function capReasonText(reason: string | null | undefined): string {
+  if (!reason || reason in CAP_REASON_TEXT) return label(CAP_REASON_TEXT, reason);
+  return label(CAP_REASON_TEXT, reason.replace(/^provider:/, ''));
+}
 
 export const CAP_LABEL: Record<string, string> = {
   'config.capture': 'Erfassen', 'config.backup': 'Backup', 'config.validate': 'Prüfen',
@@ -736,7 +749,7 @@ export function errorInfo(err: unknown): ErrorInfo {
   } else if (kind === 'rate_limited' && retryAfter !== null) {
     message = `Zu früh nach dem letzten manuellen Lauf, bitte in ${retryAfter} Sekunden erneut versuchen.`;
   } else if (kind === 'capability' && err.details.reason) {
-    message = `${message} Grund: ${label(CAP_REASON_TEXT, err.details.reason)}.`;
+    message = `${message} Grund: ${capReasonText(String(err.details.reason))}.`;
   }
   if (special && (err.code === 'encryption_state' || err.details.reason === 'no_usable_version')) message = special;
   // rate_limited: no retry button; the caller locks its own button for retryAfter.

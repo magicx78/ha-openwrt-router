@@ -29,7 +29,9 @@ size of the plain bytes (dedup, export and the check after opening) plus the
 sha256 of the sealed file. Plain archives stay readable and are only replaced
 by :meth:`VersionStore.async_convert_archives`, one by one: read and check,
 write the new file, read it back and open it, change the index, read the index
-back, and only then remove the old file.
+back, and only then remove the old file. Plain archives in ``removed/`` and
+``orphaned/`` (no usable index entry) are sealed in the same run; such a file
+opens with ``config_crypto.py`` and the passphrase.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ import functools
 import hashlib
 import logging
 import os
+import re
 import secrets
 import shutil
 import stat
@@ -283,6 +286,8 @@ def _remove_files(router_dir: str, locators: Iterable[str]) -> int:
 
 
 SEALED_SUFFIX = f"{ArtifactKind.ARCHIVE.value}-sealed-"
+# A leftover of the same name got the time appended (see _sweep_files).
+_LEFTOVER_KIND = re.compile(rf"{ArtifactKind.ARCHIVE.value}(\.\d+)?")
 
 
 def _subject(record_id: str, router_id: str, kind: str) -> dict[str, str]:
@@ -456,6 +461,50 @@ def _archive_dir(root: str, router_id: str, now: float) -> bool:
     return True
 
 
+def _leftover_archives(root: str) -> list[tuple[str, str]]:
+    """Plain archives in removed/ and orphaned/ as (folder, name); no links."""
+    out: list[tuple[str, str]] = []
+    for parent in (CONFIG_BACKUP_REMOVED_DIR, CONFIG_BACKUP_ORPHANED_DIR):
+        base = os.path.join(root, parent)
+        if _path_is_link(root) or _path_is_link(base) or not os.path.isdir(base):
+            continue
+        for sub in _scan(base):
+            router_id = sub.name.partition(".")[0]  # a second one ends in .<time>
+            if (
+                _is_link(sub)
+                or not sub.is_dir(follow_symlinks=False)
+                or not is_valid_id(router_id, ROUTER_ID_PREFIX)
+            ):
+                continue
+            for item in _scan(sub.path):
+                backup_id, _, kind = item.name.partition(".")
+                if (
+                    not _is_link(item)
+                    and item.is_file(follow_symlinks=False)
+                    and is_valid_id(backup_id, BACKUP_ID_PREFIX)
+                    and _LEFTOVER_KIND.fullmatch(kind)
+                ):
+                    out.append((sub.path, item.name))
+    return out
+
+
+def _seal_leftover(
+    folder: str, name: str, block: crypto.KeyBlock, private: bytes
+) -> None:
+    """Seal one plain leftover; the plain file goes only after a read back."""
+    backup_id, _, kind = name.partition(".")
+    router_id = os.path.basename(folder).partition(".")[0]
+    subject = _subject(backup_id, router_id, ArtifactKind.ARCHIVE.value)
+    data = _read_file(folder, name)
+    sealed, digest = _seal_job(data, block, subject)
+    suffix = kind.removeprefix(ArtifactKind.ARCHIVE.value)  # "" or ".<time>"
+    target = f"{backup_id}.{SEALED_SUFFIX}{block.key_id[:8]}{suffix}"
+    _write_atomic(folder, target, sealed)
+    if _unseal_job(_read_file(folder, target), digest, private, subject) != data:
+        raise StorageError("The converted archive reads back differently")
+    os.remove(resolve_artifact_path(folder, name))
+
+
 # -- the store --------------------------------------------------------------------------
 
 
@@ -498,6 +547,7 @@ class VersionStore:
         )
         self.vault = BackupVault(hass, clock=self.now)
         self._convert_lock = asyncio.Lock()
+        self._leftovers = 0  # plain archives in removed/ and orphaned/
         self._lock = asyncio.Lock()
         self._key_lock = asyncio.Lock()
         self._records: dict[str, BackupRecord] = {}
@@ -1474,8 +1524,52 @@ class VersionStore:
             "archives_encrypted": sealed,
             "archives_plain": plain,
             "archives_locked": locked,
-            "to_convert": len(self._to_convert()),
+            "leftovers_plain": self._leftovers,
+            "to_convert": len(self._to_convert()) + self._leftovers_due(),
         }
+
+    def _leftovers_due(self) -> int:
+        """Leftovers are only ever sealed, never brought back to plain text."""
+        return self._leftovers if self.vault.active_key_id is not None else 0
+
+    async def _async_find_leftovers(self) -> list[tuple[str, str]]:
+        """Count again what lies in removed/ and orphaned/ (never fails)."""
+        try:
+            found = await self.hass.async_add_executor_job(
+                _leftover_archives, self._root
+            )
+        except OSError:
+            _LOGGER.warning(
+                "Version store: removed/ and orphaned/ could not be read",
+                exc_info=True,
+            )
+            return []
+        self._leftovers = len(found)
+        return found
+
+    async def _async_seal_leftovers(
+        self, block: crypto.KeyBlock, limit: int
+    ) -> tuple[int, int]:
+        """(sealed, failed) of up to ``limit`` plain leftovers."""
+        done = failed = 0
+        for folder, name in (await self._async_find_leftovers())[:limit]:
+            private = self.vault.require_open(block.key_id)
+            try:
+                await self.hass.async_add_executor_job(
+                    _seal_leftover, folder, name, block, private
+                )
+            except (OSError, crypto.SealError, StorageError):
+                _LOGGER.warning(
+                    "Backup encryption: the leftover archive %s stays as it is",
+                    name,
+                    exc_info=True,
+                )
+                failed += 1
+            else:
+                done += 1
+            self.vault.touch()
+        await self._async_find_leftovers()
+        return done, failed
 
     async def async_convert_archives(
         self,
@@ -1507,7 +1601,7 @@ class VersionStore:
             kinds = (ArtifactKind.ARCHIVE.value,)
             todo = self._to_convert()
             opened = [r for r in todo if self._is_readable(r)]
-            if todo and not opened:
+            if todo and not opened and not self._leftovers_due():
                 self.require_readable(todo[0].backup_id, kinds)  # says why
             for record in opened[:limit]:
                 try:
@@ -1523,7 +1617,13 @@ class VersionStore:
                 else:
                     converted += int(done)
                 self.vault.touch()
-            remaining = len(self._to_convert())
+            if block is not None and len(opened) < limit:
+                sealed, not_sealed = await self._async_seal_leftovers(
+                    block, limit - len(opened)
+                )
+                converted += sealed
+                failed += not_sealed
+            remaining = len(self._to_convert()) + self._leftovers_due()
         self.stats["archives_converted"] += converted
         self.stats["convert_failed"] += failed
         return ConvertResult(converted=converted, failed=failed, remaining=remaining)
@@ -1810,6 +1910,7 @@ class VersionStore:
             raise StorageError(
                 "The startup sweep failed", details={"cause": type(err).__name__}
             ) from err
+        await self._async_find_leftovers()
         present = files.present or {}
         missing: list[BackupRecord] = []
         for record in self._records.values():
@@ -1943,6 +2044,7 @@ class VersionStore:
             ) from err
         if moved:
             self.stats["archived_routers"] += 1
+            await self._async_find_leftovers()
         else:
             self.stats["archive_missing_folder"] += 1
         self._emit(

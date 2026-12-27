@@ -19,6 +19,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **KI-Assistent verbinden:** Die Router-Option verlinkt den fertigen Text, mit dem eine KI beim Verbinden hilft.
 - **Managed Switch:** Ist nur der Switch-Port eingetragen, ergänzt das Panel den Gateway-Port aus den MAC-Tabellen und
   kennzeichnet ihn als „abgeleitet“. Stehen zwei Switches gleichauf, steht „Reihenfolge unklar“ dabei.
+- **Backups, Passphrase ändern:** Die Passphrase der Archiv-Verschlüsselung lässt sich in einem Durchgang ändern. Bis zum
+  letzten Schritt gilt die alte weiter, danach stellt das Panel die älteren Archive von selbst um.
+- **Backups:** „Ältere Archive verschlüsseln“ erfasst jetzt auch Archive entfernter Router und Dateien ohne Eintrag
+  (`removed/`, `orphaned/`). Vorher blieben sie im Klartext.
+- **Backups, „Zugang“:** Beim Archiv über SSH steht jetzt der Ausgang des letzten Laufs, zum Beispiel „SSH-Port nicht
+  erreichbar“, statt dauerhaft „noch nicht geprüft“. Weitere Gründe stehen auf Deutsch statt als Kürzel.
+- **Portfreigaben:** Per UPnP geöffnete IPv6-Zugänge erscheinen in der Liste, wenn der Router sie in einer eigenen Datei
+  führt (Option `upnp_lease_file6`).
 - **Traffic Analytics:** „Verlauf zeigen“ an jeder Client-Karte öffnet Download und Upload dieses Geräts als Kurve.
 - Bundles neu gebaut, `_PANEL_VERSION` `20261227-traffic1`, `_CARDS_VERSION` `20261227-cards14`.
 - **WLAN-Schalter:** Senden zwei Funkmodule desselben Bands denselben Namen, zeigt jeder Schalter jetzt seine eigenen

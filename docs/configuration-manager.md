@@ -455,7 +455,7 @@ aktuell zu halten. Die Core-Typen, die er auslöst oder mitliest:
 | `configuration.backup_exported` | ein Export wurde eingelöst |
 | `configuration.backup_deleted` | Versionen von Hand gelöscht |
 | `configuration.backup_note_changed` | Beschreibung geändert (ohne den Text) |
-| `configuration.encryption_changed` | Verschlüsselung eingerichtet, entsperrt, gesperrt, ausgeschaltet oder Archive umgewandelt (`data.step`) |
+| `configuration.encryption_changed` | Verschlüsselung eingerichtet, Passphrase geändert, entsperrt, gesperrt, ausgeschaltet oder Archive umgewandelt (`data.step`) |
 | `configuration.retention_applied` | Aufbewahrung hat Versionen entfernt |
 | `configuration.drift_detected` | neue Drift |
 | `configuration.drift_acknowledged` | Drift bestätigt oder als bekannt markiert |
@@ -661,6 +661,10 @@ eine Gedächtnisstütze, keine Anleitung für Ihr Gerät.
     Neuaufsetzen) wird nur durch ausdrückliches Zurücksetzen im Panel übernommen.
   - **Ohne Pin-Speicher des Cores** gibt es keinen SSH-Weg (`denied`, Grund
     `ssh_pin_unavailable`); dann bleibt nur der cgi-Weg.
+  - **Ausgang des letzten Laufs:** Unter „Zugang“ steht bei „Archiv über SSH“ ab der nächsten Prüfung, was der
+    letzte echte Versuch ergab, zum Beispiel „SSH-Port nicht erreichbar“ oder „verfügbar“. Das ist nur die
+    Anzeige: Jeder Lauf fragt weiter nach dem Archiv, damit es ohne Zutun wiederkommt, sobald der Weg geht.
+    Der Merker lebt im Arbeitsspeicher und beginnt nach einem Neustart neu.
   - Nach der ersten Ablehnung versucht ein Lauf keine weiteren SSH-Verbindungen. `denied`
     zählt nicht als „Weg fehlt“: der Manager weicht deshalb nicht still auf einen anderen
     SSH-Weg aus.
@@ -739,7 +743,6 @@ und Größenangaben oben sind Grenzwerte aus dem Code, keine Messwerte.
 - **Kein Archiv ohne LuCI (`cgi-io`) und ohne root-SSH**; dann nur der UCI-Snapshot.
 - **Der Vergleich zweier Router nimmt nur gespeicherte Versionen**, im Panel immer die neuesten. Er
   liest keinen Router und gleicht nichts an ([Abschnitt 17](#17-zwei-router-vergleichen)).
-- **Keine Passphrase-Änderung in einem Schritt** ([Abschnitt 15](#15-archive-verschlüsseln)).
 - **Zu große Configs:** Ein UCI-Text über 1 MiB (`uci show` oder `etc/config/<name>` im
   Archiv) wird nicht ausgewertet und als zu groß gemeldet. Mehrzeilige Werte werden
   unterstützt, solange die Grenze hält.
@@ -814,9 +817,22 @@ als Prüfwerte, und Drift-Prüfung und Vergleiche laufen deshalb ohne Passphrase
   warten.
 - Der **Export liefert das Archiv im Klartext**, weil LuCI und `sysupgrade` es so brauchen.
 
-**Passphrase vergessen:** Der Notfall-Code öffnet die Archive genauso. **Passphrase ändern:**
-ausschalten, neu einrichten, mit der alten Passphrase entsperren und die älteren Archive neu
-verschlüsseln. **Ausschalten:** Neue Archive liegen wieder im Klartext; verschlüsselte bleiben es, bis
+**Passphrase vergessen:** Der Notfall-Code öffnet die Archive genauso.
+
+**Passphrase ändern:** „Passphrase ändern“ drücken und, falls gesperrt, mit der bisherigen Passphrase
+oder dem Notfall-Code entsperren. Danach geht es wie beim Einrichten: neue Passphrase, neuer
+Notfall-Code, beides wiederholen. Bis zum letzten Schritt gelten die alten weiter, und zu keinem
+Zeitpunkt entsteht ein Archiv im Klartext. Die älteren Archive stellt das Panel danach von selbst um.
+Bleibt dabei eines übrig, öffnet es weiter mit der alten Passphrase; „Ältere Archive verschlüsseln“
+holt es nach. Schon kopierte Dateien, zum Beispiel in Home-Assistant-Backups, und Archive entfernter
+Router, die schon verschlüsselt waren, öffnen weiter mit der alten Passphrase.
+
+**Entfernte Router:** Archive im Klartext in `removed/` (entfernte Router) und `orphaned/` (Dateien
+ohne Eintrag) werden bei „Ältere Archive verschlüsseln“ mit verschlüsselt, nach derselben Prüfung. Sie
+erscheinen in keiner Liste und öffnen mit dem Programm unten. Beim Ausschalten bleiben sie
+verschlüsselt.
+
+**Ausschalten:** Neue Archive liegen wieder im Klartext; verschlüsselte bleiben es, bis
 Sie sie entsperren und „Ältere Archive entschlüsseln“ drücken.
 
 **Ohne Home Assistant öffnen.** Jede verschlüsselte Datei enthält alles, was zum Öffnen nötig ist,
@@ -834,8 +850,8 @@ Das Programm fragt nach Passphrase oder Notfall-Code und überschreibt keine vor
   nicht vor jemandem, der Home Assistant selbst verändern kann: Er könnte die Passphrase beim nächsten
   Eintippen mitlesen.
 - Ohne HTTPS geht die Passphrase lesbar durch das Netzwerk. Das Panel weist darauf hin.
-- **Frühere Kopien bleiben im Klartext:** ältere Home-Assistant-Backups, die Ordner `removed/` und
-  `orphaned/` und schon heruntergeladene Archive. Gelöschte Dateien überschreibt die Integration nicht.
+- **Frühere Kopien bleiben im Klartext:** ältere Home-Assistant-Backups und schon heruntergeladene
+  Archive. An diese Kopien kommt die Integration nicht heran. Gelöschte Dateien überschreibt die Integration nicht.
 - Eine Integrationsversion ohne diese Funktion kann verschlüsselte Archive nicht lesen. Vor einem
   Rückschritt entschlüsseln oder das Programm oben nutzen.
 - Sind die gespeicherten Schlüsseldaten beschädigt oder gelöscht, stellt die Integration sie aus den

@@ -545,13 +545,44 @@ def parse_leases(text: str, now: float) -> list[dict[str, Any]]:
     return rules
 
 
+def parse_leases6(text: str, now: float) -> list[dict[str, Any]]:
+    """miniupnpd's list of IPv6 pinholes (its ``lease_file6``).
+
+    One ``PROTO;device;port;sender;sender port;uid;expiry;text`` per line. A
+    pinhole changes no port; port 0 stands for all of them.
+    """
+    rules = []
+    for line in text.splitlines():
+        parts = line.split(";", 7)
+        if len(parts) < 8 or ":" not in parts[1]:
+            continue
+        end = _number(parts[6])
+        sender = parts[3].strip()
+        rules.append(
+            {
+                "proto": parts[0],
+                "extport": parts[2],
+                "intaddr": parts[1],
+                "intport": parts[2],
+                "expires": int(end - now) if end else None,
+                "descr": parts[7],
+                "all_ports": _number(parts[2]) == 0,
+                "sender": sender if sender not in ("", "*", "::", "::/0") else None,
+            }
+        )
+    return rules
+
+
 def analyse_upnp(
-    config: Mapping[str, Any] | None, rules: list[Any] | None
+    config: Mapping[str, Any] | None,
+    rules: list[Any] | None,
+    rules6: list[Any] | None = None,
 ) -> dict[str, Any]:
     """May devices open ports themselves, and which ones did?
 
     ``state``: ``absent`` (not installed), ``off``, ``on``. ``readable`` is
-    False while it is on and the list could not be read.
+    False while it is on and the list could not be read. ``rules6``: the IPv6
+    pinholes; None is only a failure if the router keeps such a list.
     """
     main: Mapping[str, Any] | None = None
     for _, section in _sections(config or {}, "upnpd"):
@@ -563,31 +594,35 @@ def analyse_upnp(
         _on(main.get("enable_upnp")) or _on(main.get("enable_natpmp"))
     )
     openings = []
-    for rule in rules or [] if on else []:
+    for rule in [*(rules or []), *(rules6 or [])] if on else []:
         if not isinstance(rule, Mapping):
             continue
         outside, inside = _number(rule.get("extport")), _number(rule.get("intport"))
         ip = _text(rule.get("intaddr"))
-        if not outside or not inside or not ip:
+        every = rule.get("all_ports") is True
+        if not ip or not (every or (outside and inside)):
             continue
+        sender = _text(rule.get("sender"))
         proto = _text(rule.get("proto")).lower() or "tcp"
         openings.append(
             _opening(
                 origin="upnp",
-                section=f"{proto}-{outside}-{ip}",
+                section=f"{proto}-{outside}-{ip}" + (f"-{sender}" if sender else ""),
                 name=_text(rule.get("descr")),
                 protocols=[proto],
-                outside=[(outside, outside)],
-                inside=[(inside, inside)],
+                outside=None if every else [(outside, outside)],
+                inside=None if every else [(inside, inside)],
                 target="device",
                 ip=ip,
                 family="ipv6" if ":" in ip else "ipv4",
+                sources=[sender] if sender else None,
                 expires=_number(rule.get("expires")),
             )
         )
+    unread6 = rules6 is None and bool(_text(main.get("upnp_lease_file6")))
     return {
         "state": "on" if on else "off",
-        "readable": not on or rules is not None,
+        "readable": not on or (rules is not None and not unread6),
         "secure": _on(main.get("secure_mode")),
         "openings": openings,
     }
@@ -597,7 +632,7 @@ def analyse(raw: Mapping[str, Any]) -> dict[str, Any]:
     """The report of one router from ``OpenWrtAPI.async_read_port_openings``."""
     interfaces = [i for i in raw.get("interfaces") or [] if isinstance(i, Mapping)]
     report = analyse_firewall(raw.get("firewall") or {}, interfaces)
-    upnp = analyse_upnp(raw.get("upnpd"), raw.get("upnp_rules"))
+    upnp = analyse_upnp(raw.get("upnpd"), raw.get("upnp_rules"), raw.get("upnp_rules6"))
     openings = report["openings"] + upnp.pop("openings")
     openings.sort(key=lambda o: -_RANK[o["risk"]])
     report["openings"] = openings[:MAX_OPENINGS]

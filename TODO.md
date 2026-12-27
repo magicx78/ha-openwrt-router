@@ -211,22 +211,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (4)
+### Machbar ohne echte Hardware (0)
 
-Nächste Kandidaten für die Umsetzung.
-
-- [ ] **Passphrase in einem Schritt ändern** (heute: ausschalten, neu einrichten, alte Archive
-      umwandeln). (Configuration Manager)
-- [ ] **Klartext-Reste außerhalb der Versionen:** Archive in `removed/` und `orphaned/` werden nicht
-      verschlüsselt, ältere Home-Assistant-Backups auch nicht. (Configuration Manager)
-- [ ] **Ausgang des SSH-Archivwegs merken** (PR 59, Nachprüfung). Root auf HTTPS, `cgi-io`
-      fehlt, SSH-Port von Home Assistant aus zu: Jeder Tageslauf fordert das Archiv an und
-      endet unvollständig (`unreachable`/`timeout`), bis die nächste Probe läuft. Wie beim
-      cgi-Weg (`_cgi_seen`) den echten Ausgang des SSH-Wegs merken, damit Anzeige
-      (`config.ssh_root`) und Lauf-Entscheidung früher nachziehen. Seit 1.46.1 nennt das
-      Panel den SSH-Weg und den nächsten Schritt ehrlich. (Configuration Manager)
-- [ ] **7. Übersicht offener Türen:** UPnP über IPv6 (Pinholes) lesen; `luci.upnp` liefert nur IPv4.
-  (Ideen aus dem Vergleich mit ähnlicher Software)
+Zurzeit nichts offen (Stand 2026-12-27).
 
 ### In einem eigenen Thread oder Pull-Request (13)
 
@@ -1054,6 +1041,12 @@ Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 
 Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 
+- [x] **Passphrase in einem Durchgang ändern** (2026-12-27): neuer Schlüssel, ältere Archive werden von
+      selbst umgestellt, kein Zwischenstand im Klartext (docs/configuration-manager.md, Abschnitt 15).
+- [x] **Klartext-Reste in `removed/` und `orphaned/`** werden beim Umwandeln mit verschlüsselt (2026-12-27).
+      Ältere Home-Assistant-Backups bleiben, wie sie sind: An diese Kopien kommt die Integration nicht.
+- [x] **Ausgang des SSH-Archivwegs merken** (2026-12-27): Die Anzeige folgt dem letzten echten Versuch. Die
+      Lauf-Entscheidung bleibt bewusst: Jeder Lauf fragt weiter, damit das Archiv ohne Zutun wiederkommt.
 - [x] Phase 1: Backup (Archiv, UCI-Snapshot, Inventar), Zeitplan, Dienst
       `openwrt_router.create_config_backup`, Versionen mit Dedup und GFS-Aufbewahrung (Core),
       Drift mit Bereichen und Risikostufen, Diff, Restore-Prüfung, Sensoren, Panel-Tab
@@ -1274,6 +1267,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   - [x] Am echten Panel angesehen (1.63.0, 2026-12-27, nur lesend): sieben Zugänge, fünf Standardregeln,
     UPnP nicht installiert, Hinweis auf den vorgeschalteten Router stimmt. Dabei gefunden und in 1.64.0
     behoben: Telefonie-Ports wurden als „Webmin“ gedeutet.
+  - [x] UPnP über IPv6 (Pinholes), wo der Router eine eigene Datei dafür führt (`upnp_lease_file6`,
+    2026-12-27). Ältere `miniupnpd`-Pakete schreiben sie nirgends auf; das bleibt eine Grenze.
 - [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
   Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
   - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des
