@@ -196,8 +196,9 @@ Stand: 2026-12-27 · Version: v1.64.0
   Anfragen heißen „Nicht gesendet“, deutsch und englisch.
 - [x] **Netzwerkdiagnose: „DNS-Antwortzeit“:** die Übersicht sagt jetzt, dass dafür ein Ziel der Art „DNS“ nötig
   ist. Ein Ziel einzutragen bleibt eine Entscheidung des Nutzers.
-- [ ] **Drei alte Knöpfe „Updates installieren“ in HA löschen.** Seit 1.39.0 entfernt, in der
-  Registry noch als „nicht verfügbar“ vorhanden (Eingriff nur mit OK).
+- [x] **Drei alte Knöpfe „Updates installieren“ in HA gelöscht** (2026-12-27, mit OK des Nutzers). Die
+  Integration legt sie seit 1.39.0 nicht mehr an; vorher keine Verweise in Automationen, Skripten und
+  Dashboards gefunden, danach in der Registry nicht mehr vorhanden.
 - [x] **Zeitreise mit Client-Verläufen eingeschaltet** (1.62.0, 2026-12-27, auf Wunsch des Nutzers, an
   allen Einträgen); sie zeichnet auf, drei der vier Ansichten am echten Panel angesehen, „Zustand“ noch
   offen.
