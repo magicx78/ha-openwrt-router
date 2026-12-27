@@ -32,9 +32,10 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, Final
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.storage import Store
 
 from .api import (
@@ -49,14 +50,17 @@ from .const import (
     DOMAIN,
     OPTION_INTERNET_PAUSE_DEVICES,
     OPTION_INTERNET_PAUSE_ENABLED,
+    OPTION_INTERNET_PAUSE_OWN_MACS,
 )
 from .discovery_model import build_known_fleet
+from .heal_guard import TARGET_INTERNET, ManualAction, async_manual_action
 from .pause_model import (
     PAUSE_SECONDS,
     PauseDevice,
     PauseReply,
     PauseState,
     device_state,
+    is_pausable_mac,
     parse_devices,
     parse_reply,
     plan_sync,
@@ -105,10 +109,39 @@ def pause_enabled(entry: Any) -> bool:
     return pause_released() and options.get(OPTION_INTERNET_PAUSE_ENABLED) is True
 
 
-def protected_macs(hass: HomeAssistant) -> frozenset[str]:
-    """Addresses that may never be paused: every device of this integration."""
+def local_macs(net: Path = Path("/sys/class/net")) -> frozenset[str]:
+    """The network cards of the computer Home Assistant runs on (blocking).
+
+    Empty in a container without the host's network; then the address the
+    gateway saw at the installation stands in (OPTION_INTERNET_PAUSE_OWN_MACS).
+    """
+    found: set[str] = set()
+    try:
+        for card in net.iterdir():
+            try:
+                text = (card / "address").read_text(encoding="ascii").strip()
+            except (OSError, ValueError):
+                continue
+            if mac := is_pausable_mac(text):
+                found.add(mac)
+    except OSError:
+        pass
+    return frozenset(found)
+
+
+def protected_macs(hass: HomeAssistant, own: frozenset[str]) -> frozenset[str]:
+    """Addresses that may never be paused: Home Assistant itself (``own``) and
+    every device of this integration."""
     fleet = build_known_fleet(hass.config_entries.async_entries(DOMAIN))
-    return frozenset(fleet.macs)
+    return own | frozenset(fleet.macs)
+
+
+async def async_own_macs(hass: HomeAssistant, entry: Any) -> frozenset[str]:
+    """Home Assistant's own addresses: local ones and those the gateway saw."""
+    stored = (getattr(entry, "options", None) or {}).get(OPTION_INTERNET_PAUSE_OWN_MACS)
+    seen = {is_pausable_mac(v) for v in stored} if isinstance(stored, list) else set()
+    local = await hass.async_add_executor_job(local_macs)
+    return local | frozenset(mac for mac in seen if mac)
 
 
 class PauseController:
@@ -217,16 +250,26 @@ class PauseController:
         self._reply, self._reply_at = reply, self._now()
         return reply
 
-    async def async_set(self, device_id: str, paused: bool) -> None:
-        """Pause a device or give its internet back.
+    async def async_set(
+        self, device_id: str, paused: bool, context: Context | None = None
+    ) -> None:
+        """Pause a device or give its internet back; audited with ``context``.
 
         Raises:
             PauseError: the router did not confirm it.
+            HomeAssistantError: a repair of Self-Healing runs on the gateway
+                (only when pausing; giving back is never refused).
         """
         device = self.devices.get(device_id)
         if device is None:
             raise PauseError("unknown_device")
-        async with self._lock:
+        action = ManualAction.INTERNET_PAUSE if paused else ManualAction.INTERNET_RESUME
+        async with (
+            async_manual_action(
+                self.hass, self.entry_id, action, TARGET_INTERNET, context
+            ),
+            self._lock,
+        ):
             try:
                 if paused:
                     await self._async_pause(device)
@@ -269,9 +312,18 @@ class PauseController:
         if any(mac in reply.paused for mac in device.macs):
             raise PauseError("not_confirmed")
 
-    async def async_clear(self) -> None:
+    async def async_clear(self, context: Context | None = None) -> None:
         """Lift everything at once ("Alle Pausen aufheben")."""
-        async with self._lock:
+        async with (
+            async_manual_action(
+                self.hass,
+                self.entry_id,
+                ManualAction.INTERNET_RESUME,
+                TARGET_INTERNET,
+                context,
+            ),
+            self._lock,
+        ):
             self._wishes.clear()
             await self._async_save()
             try:
@@ -329,12 +381,13 @@ async def async_setup_pause(hass: HomeAssistant, entry: Any) -> PauseController 
     if not pause_enabled(entry):
         return None
     coordinator = entry.runtime_data.coordinator
+    own = await async_own_macs(hass, entry)
     controller = PauseController(
         hass,
         entry.entry_id,
         coordinator.api,
         parse_devices(entry.options.get(OPTION_INTERNET_PAUSE_DEVICES)),
-        protected=lambda: protected_macs(hass),
+        protected=lambda: protected_macs(hass, own),
     )
     await controller.async_load()
     hass.data.setdefault(DATA_INTERNET_PAUSE, {})[entry.entry_id] = controller
