@@ -135,6 +135,7 @@ test('internet: the rule of the panel, with a short word for the tile', () => {
   assert.deepEqual(at({ wanConnected: true, pingMs: 250 }), ['warn', 'langsam']);
   assert.deepEqual(at({ wanConnected: false, pingMs: 9 }), ['ok', 'läuft']); // an answer beats the flag
   assert.deepEqual(at({ wanConnected: false, pingMs: null }), ['bad', 'weg']);
+  assert.deepEqual(at({ wanConnected: false }), ['unknown', 'unbekannt']); // no ping reading yet
   assert.deepEqual(at({ status: 'offline', wanConnected: true }), ['unknown', 'unbekannt']);
   assert.deepEqual(at({}), ['unknown', 'unbekannt']);
   assert.deepEqual(at({}, { noRouters: true }), ['unknown', 'unbekannt']);
