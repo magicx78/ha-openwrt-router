@@ -64,6 +64,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Kurze Gäste (zusammen unter 1 Stunde online) werden 7 Tage nach dem letzten Kontakt vergessen.
 ### Fixed
 
+- **Karte „Netzwerk-Topologie“:** Lange Gerätenamen unter „Meiste Daten“ werden umgebrochen statt
+  abgeschnitten, das Feld nutzt in schmalen Karten die ganze Breite. Ein Switch ohne bekannten
+  Anschluss steht als „Anschluss unbekannt“ da, nicht als „Kabel (vermutet)“.
 - **„Ansicht anpassen“** zeigt jetzt die ganze Topologie. Die Beschriftung „LAN1“ am Kabel zum Switch liegt
   nicht mehr hinter der Karte.
 - **Beim Überfahren einer Karte** in der Topologie treten die unbeteiligten Karten jetzt wirklich zurück.

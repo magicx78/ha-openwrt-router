@@ -48,7 +48,9 @@ Stand: 2026-12-27 · Version: v1.63.0
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
-- [ ] **Karten am Handy und in der App ansehen.**
+- [x] **Topologie-Karte an der echten Instanz angesehen** (1.62.0, 2026-12-27, als Bild in Handy- und
+  Rechnerbreite; die alte Konfiguration läuft ohne Änderung weiter).
+- [ ] **Karten in der App ansehen.**
 - [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
   Einstellungen der von Hand installierten Karte.
 - [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
@@ -205,6 +207,11 @@ Stand: 2026-12-27 · Version: v1.63.0
   14 Tagen herausfallen.
 - [ ] **Topologie-Karte:** „Meiste Daten (WLAN)“ schneidet lange Namen so ab, dass mehrere Geräte gleich
   aussehen.
+- [ ] **Zeitreise: falscher Zeitpunkt nach dem Wiedereinschalten.** Änderungen aus der Zeit ohne
+  Aufzeichnung (Kanal, Uplink) werden mit dem alten gespeicherten Stand verglichen und auf den
+  Zeitpunkt des Einschaltens datiert (`tm_engine`).
+- [x] **Topologie-Karte:** „Meiste Daten (WLAN)“ zeigt lange Namen ganz, sie werden umgebrochen (geprüft im
+  Test-Home-Assistant, an der echten Anlage nach dem nächsten Release ansehen).
 - [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
   überstehen.
 - [ ] **ap6 (Mesh):** Langzeitstabilität und erneutes Anstecken des Kabels prüfen.
