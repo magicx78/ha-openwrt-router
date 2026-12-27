@@ -10046,7 +10046,7 @@ async def async_read_radio_sections(api: OpenWrtAPI) -> list[dict[str, str]] | N
 async def async_set_radio_channel(api: OpenWrtAPI, section: str, channel: int) -> bool:
     """Set the channel of one ``wifi-device`` section (1.68.0).
 
-    Only :mod:`wifi_tune_writer` calls this, for a step of the automatic
+    Only :mod:`wifi_tune_engine` calls this, for a step of the automatic
     channel choice. Typed and narrow: the section name is checked, the
     channel must be one of :data:`TUNE_CHANNELS`, nothing but ``channel`` is
     written. ``uci set`` then ``uci commit``; the commit makes procd apply

@@ -495,6 +495,39 @@ async def test_whole_way_radio_on_a_third_channel_gets_the_old_one_back():
     assert site.auto.paused == "rolled_back"
 
 
+async def test_whole_way_saved_but_not_applied_and_no_way_back_is_not_called_restored():
+    """The config holds the new channel and the write back fails: a person."""
+    site = _Site()
+    for router in site.routers.values():
+        router.deaf = True
+        first = router.api.on_commit
+
+        def then_refuse(section, channel, router=router, first=first):
+            first(section, channel)
+            router.api.fail.update({"set", "commit"})
+
+        router.api.on_commit = then_refuse
+    record = await site.night()
+    assert record["result"] == "rollback_failed"
+    moved = record["journal"][0]["router"]
+    assert site.channel(moved) == 1  # still sends on the old channel
+    assert site.routers[moved].api.wireless["radio0"]["channel"] != "1"
+    assert site.auto.paused == "rollback_failed"
+    assert "Bitte nachsehen" in site.notes[-1]
+
+
+async def test_whole_way_unclear_section_writes_nothing_and_says_refused():
+    site = _Site()
+    for router in site.routers.values():
+        router.api.wireless["radio9"] = dict(WIRELESS["radio0"])
+    record = await site.night()
+    assert record["result"] == "write_refused"
+    assert all(
+        not [c for c in r.api.calls if c[1] in ("set", "commit")]
+        for r in site.routers.values()
+    )
+
+
 async def test_whole_way_router_silent_after_the_write_asks_for_a_person():
     site = _Site()
     for router in site.routers.values():

@@ -120,7 +120,7 @@ async def async_run(
         if not await writer.set_channel(entry_id, phy, step.target.channel):
             # refused or lost: the old channel is written back in any case,
             # the router may have taken the change without answering
-            back = await _restore(writer, step, sleep, settle_s)
+            back = await _restore(writer, step, sleep, settle_s, saved=False)
             journal.append(_entry(step, back or RESULT_WRITE_REFUSED))
             return end(back or RESULT_WRITE_REFUSED)
         await sleep(settle_s)
@@ -128,7 +128,7 @@ async def async_run(
             applied += 1
             journal.append(_entry(step, STEP_APPLIED))
             continue
-        back = await _restore(writer, step, sleep, settle_s)
+        back = await _restore(writer, step, sleep, settle_s, saved=True)
         journal.append(_entry(step, back or RESULT_ROLLED_BACK))
         return end(back or RESULT_ROLLED_BACK)
     return end(RESULT_DONE)
@@ -139,16 +139,23 @@ async def _restore(
     step: Step,
     sleep: Callable[[float], Awaitable[Any]],
     settle_s: float,
+    *,
+    saved: bool,
 ) -> str | None:
     """Put the old channel back; None when the radio is on it again.
 
     Always written, also when the radio still shows the old channel: the
     router may have saved the new one without applying it, and would move
-    to it at its next restart.
+    to it at its next restart. ``saved``: the router took the new channel,
+    so the write back must succeed too; a radio that merely still sends on
+    the old channel is not "restored" then. After a refused first write
+    (nothing may have been saved at all) the radio's channel decides.
     """
     entry_id, phy = step.radio.key
-    await writer.set_channel(entry_id, phy, step.radio.channel)
+    wrote = await writer.set_channel(entry_id, phy, step.radio.channel)
     await sleep(settle_s)
-    if await writer.read_channel(entry_id, phy) == step.radio.channel:
-        return None
-    return RESULT_ROLLBACK_FAILED
+    if await writer.read_channel(entry_id, phy) != step.radio.channel:
+        return RESULT_ROLLBACK_FAILED
+    if saved and not wrote:
+        return RESULT_ROLLBACK_FAILED
+    return None
