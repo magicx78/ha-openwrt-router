@@ -31,6 +31,15 @@ Stand: 2026-12-27 · Version: v1.60.0
 - [ ] **Wochenbericht:** was war los, welche Geräte sind neu.
 - [ ] **Englische Texte** für „Einfach“ (das Panel ist überwiegend deutsch).
 
+### Hinweis auf neue OpenWrt-Versionen (2026-12-27, docs/openwrt-release-check.md)
+
+- [x] **Update-Entität je Router, Reparaturhinweis und Schalter** gebaut, nur Anzeige.
+- [ ] **Nach dem Update an der echten Instanz prüfen:** Zustand und `reason` jedes Routers, genau ein
+  Hinweis je neuer Version, Abfrage nur einmal am Tag.
+- [ ] **Geräte mit abweichendem Namen in der offiziellen Liste** (z. B. Raspberry Pi: `rpi-4`) stehen auf
+  „unbekannt“. Zuordnung nur ergänzen, wenn sie sicher ist.
+- [ ] **Anzeige im Panel** („Einfach“ und „Experte“), wenn die laufenden Panel-Änderungen gemergt sind.
+
 ### Offen aus der Fehlersuche 2026-12-27
 
 - [ ] **Schnittstellen-Raten:** Zeitmessung wie bei der WAN-Rate (monotone Uhr direkt am Abruf,
@@ -42,7 +51,7 @@ Stand: 2026-12-27 · Version: v1.60.0
   Dienst-Entitäten bis zum Neuladen.
 - [ ] **RAM-/CPU-Alarme im Panel auch für Access Points,** heute nur für das Gateway.
 - [ ] **Abwesenheits-Verzögerung einstellbar machen** (fest 120 s, `ROAM_HOLD_S`).
-- [ ] **Optionen in Abschnitte teilen:** 24 Felder auf einer Seite, teils mit technischen Namen.
+- [ ] **Optionen in Abschnitte teilen:** 25 Felder auf einer Seite, teils mit technischen Namen.
 - [x] **Fertige Blueprints:** neues unbekanntes Gerät, Internet weg, Router nicht erreichbar.
 
 ### Offen aus der Panel-Durchsicht 2026-12-27

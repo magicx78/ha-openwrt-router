@@ -27,6 +27,7 @@
           "self_healing_enabled": "Self-Healing für alle Router (self_healing_enabled)",
           "follow_master_enabled": "Master für andere Router: WLAN-Netze folgen diesem Router (follow_master_enabled)",
           "discovery_suggest": "Weitere OpenWrt-Geräte im LAN vorschlagen (discovery_suggest)",
+          "release_check_enabled": "Hinweis auf neue OpenWrt-Versionen (release_check_enabled)",
           "llm_connector_enabled": "Nur lesender LLM-Zugang für alle Router (llm_connector_enabled)"
         },
         "data_description": {
@@ -53,6 +54,7 @@
           "self_healing_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Standardmäßig an. Nur beobachten: Zeichnet die Wurzelvorfälle der Netzwerk-Intelligenz auf, analysiert sie und zeigt Empfehlungen. Diese Version ändert nie etwas an einem Router: keine eigene Router-Abfrage, keine Reparatur, nichts geschieht von selbst. Dazu kommen ein nur lesender Tab „Self-Healing“ im Panel (seine Daten auch über die Schnittstelle des Panels lesbar), nur lesende Entitäten (sieben für die ganze Flotte und je Router ein Modus-Sensor) und ein Ereignis für jede neue Empfehlung. Gespeichert werden nur Router-Kennungen, Vorfall-Kennungen und Ursachen-Codes, nie MAC-Adressen, IP-Adressen, Hostnamen oder Client-Namen, in einem eigenen Speicher (höchstens 500 Einträge, 1 MB). Nur Administratoren sehen die Einträge; andere Benutzer sehen nur Zahlen, und nur solange das Panel für alle Benutzer geöffnet ist. Drücke auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN werden im Audit-Log festgehalten, auch mit diesem Schalter aus; während einer Reparatur würden sie abgelehnt, diese Version startet aber keine. Ausschalten beendet das Modul und entfernt seine Entitäten; die gespeicherten Einträge bleiben.",
           "follow_master_enabled": "Standardmäßig aus. An: Nach dem Speichern fragt ein zweiter Schritt, welche Router diesem folgen und welche WLAN-Netze. Wird ein solches Netz hier geschaltet (in Home Assistant oder direkt am Router), schaltet dasselbe Netz auf jedem Folger nacheinander mit. Wieder aus: Nichts folgt mehr; die gewählten Router und Netze bleiben gespeichert. Keine neuen Entitäten.",
           "discovery_suggest": "Sucht in den DHCP-Leases und LLDP-Nachbarn dieses Routers nach OpenWrt-Geräten ohne Eintrag (Hostname „openwrt…“ oder LLDP-Beschreibung „OpenWrt“) und bietet sie unter „Entdeckt“ an. Jeder Kandidat wird pro Home-Assistant-Lauf einmal ohne Passwort geprüft. Kein Netzwerk-Scan.",
+          "release_check_enabled": "Standardmäßig an. Zeigt, ob es für diesen Router eine neuere OpenWrt-Version gibt; installiert wird nie etwas. Dafür lädt Home Assistant höchstens einmal am Tag für alle Router zusammen öffentliche Listen von downloads.openwrt.org und vergleicht sie lokal. Angaben über dich, dein Netz oder deine Geräte werden nicht gesendet; wie bei jeder Webabfrage sieht der Server deine öffentliche IP-Adresse. Aus: Der Hinweis dieses Routers ist nicht verfügbar; ist er bei allen Routern aus, wird nichts abgefragt.",
           "llm_connector_enabled": "Ein Schalter für die ganze Flotte, standardmäßig aus; nur sichtbar, wenn Home Assistant die nötigen LLM-Funktionen hat (2026.11 oder neuer). An: meldet die nur lesende LLM-Schnittstelle „openwrt_router“ mit sieben Werkzeugen an (Überblick, Router-Details, Gerät finden, Clients, Funkplan, Vorfälle, Self-Healing-Status), nur für Administratoren, zum Beispiel für einen MCP-Client wie Claude Desktop oder Claude Code. Den Client nur mit /api/mcp/openwrt_router verbinden (mit OAuth), nicht mit dem allgemeinen MCP-Zugang. Die Werkzeuge fragen nie einen Router ab und ändern nichts; sie lesen nur die Daten, die die Integration schon hat. Achtung: Jede Antwort geht an den Anbieter des verwendeten Sprachmodells (Hostnamen und IP-Adressen im Klartext, MAC-Adressen nur als Pseudonym). Ein lokales Modell schützt am besten. Nicht im selben Client mit Werkzeugen kombinieren, die etwas ändern können: Netzwerkdaten können Text enthalten, der das Modell lenken will. Ein eigener Administrator-Benutzer für den Client wird empfohlen. Aufrufe werden stündlich im Audit-Log gezählt; höchstens 30 Aufrufe pro Minute und Benutzer."
         }
       },
@@ -725,6 +727,11 @@
       "reboot": {
         "name": "Router neu starten"
       }
+    },
+    "update": {
+      "openwrt_release": {
+        "name": "OpenWrt-Version"
+      }
     }
   },
   "exceptions": {
@@ -830,6 +837,10 @@
     "llm_connector_mcp_exposure": {
       "title": "LLM-Werkzeuge neben schaltenden Werkzeugen",
       "description": "Ein Eintrag „Model Context Protocol Server“ stellt alle LLM-Schnittstellen bereit (oder die OpenWrt-Router-Schnittstelle neben einer anderen), ohne „Nur-Lese-Zugriff“. Ein Client an /api/mcp bekommt dann die nur lesenden OpenWrt-Router-Werkzeuge neben Werkzeugen, die Geräte schalten können, und Text aus dem Netz könnte das Modell lenken. Verbinde den Client stattdessen mit /api/mcp/openwrt_router (diese Adresse liefert nur diese Werkzeuge) und stelle in den Optionen des Model Context Protocol Server entweder „Alle KI-Tools verfügbar machen“ aus und wähle dort nur die passenden Tool-Sets ohne OpenWrt Router, oder schalte „Nur-Lese-Zugriff“ ein. Kombiniere Assist und OpenWrt Router auch nicht in einem Gesprächsagenten. Der Hinweis verschwindet von selbst, sobald das behoben oder der LLM-Konnektor ausgeschaltet ist."
+    },
+    "openwrt_outdated": {
+      "title": "OpenWrt {release} ist verfügbar",
+      "description": "Diese Router haben eine ältere OpenWrt-Version als die neueste, die es für sie gibt ({release}):\n\n{routers}\n\nNeue OpenWrt-Versionen schließen auch Sicherheitslücken. [Änderungen in dieser Version]({url})\n\nDie Integration zeigt das nur an und installiert nie Firmware. Vor einem Update die Konfiguration sichern und genau das Abbild für dieses Gerät nehmen, zum Beispiel aus dem [OpenWrt Firmware Selector]({selector}). Der Wechsel auf eine andere Versionsreihe (die ersten beiden Zahlen) kann Handarbeit brauchen; vorher die Hinweise zur Version lesen.\n\nDieser Hinweis verschwindet, sobald die Router aktualisiert sind. Ignorieren gilt bis zur nächsten Version. In den Optionen lässt er sich je Router abschalten."
     }
   },
   "selector": {

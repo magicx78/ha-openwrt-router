@@ -116,6 +116,7 @@ PLATFORMS: list[Platform] = [
     Platform.DEVICE_TRACKER,
     Platform.BUTTON,
     Platform.BINARY_SENSOR,
+    Platform.UPDATE,
 ]
 
 # --- Configuration manager (plan 2026-11-18, section 4): the action
@@ -621,6 +622,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
             "Discovery scout setup failed for '%s'", entry.title, exc_info=True
         )
 
+    # Hint on new OpenWrt releases: judged from the polled board data (no
+    # router call); openwrt.org is asked at most once a day for the whole
+    # fleet, in the background. Never fails setup.
+    try:
+        from .release_monitor import async_get_release_monitor
+
+        releases = async_get_release_monitor(hass)
+        entry.async_on_unload(releases.register(entry, coordinator))
+        entry.async_on_unload(coordinator.async_add_listener(releases.async_poll))
+        releases.async_poll()
+    except Exception:
+        _LOGGER.warning(
+            "Release check setup failed for '%s'", entry.title, exc_info=True
+        )
+
     # Channel conflicts are judged across all routers after every poll.
     channel_plan = async_get_channel_plan_monitor(hass)
     entry.async_on_unload(
@@ -809,6 +825,12 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
             entry.title,
             exc_info=True,
         )
+    try:
+        from .release_monitor import async_get_release_monitor
+
+        async_get_release_monitor(hass).async_forget(entry.entry_id)
+    except Exception:
+        _LOGGER.debug("Release hint of a removed router not cleared", exc_info=True)
     # --- Enterprise core (part 1): the router record is orphaned, not deleted
     # (history stays; it can be adopted by a new entry).
     router_id = None

@@ -154,6 +154,8 @@ class TestOptionsFlow:
             "follow_master_enabled",
             # Discovery way 2 (1.56.0): per router, on by default.
             "discovery_suggest",
+            # Hint on new OpenWrt releases: per router, on by default.
+            "release_check_enabled",
         }
         assert llm_keys <= keys
 

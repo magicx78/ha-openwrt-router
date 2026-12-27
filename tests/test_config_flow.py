@@ -427,6 +427,8 @@ class TestNoSwitchOrFritzboxSteps:
             "follow_master_enabled",
             # Discovery way 2 (1.56.0): per router, on by default.
             "discovery_suggest",
+            # Hint on new OpenWrt releases: per router, on by default.
+            "release_check_enabled",
         }
         assert not any("fritzbox" in k for k in keys)
 

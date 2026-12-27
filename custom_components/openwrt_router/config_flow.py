@@ -66,6 +66,7 @@ from .const import (
     DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
     DEFAULT_PROTOCOL,
+    DEFAULT_RELEASE_CHECK,
     DEFAULT_SNMP_PORT,
     DEFAULT_SWITCH_SCAN_INTERVAL,
     DEFAULT_TOPOLOGY_PANEL_ALL_USERS,
@@ -100,6 +101,7 @@ from .const import (
     OPTION_FOLLOW_MASTER_ENABLED,
     OPTION_FOLLOW_NETWORKS,
     OPTION_LLM_CONNECTOR_ENABLED,
+    OPTION_RELEASE_CHECK,
     OPTION_SELF_HEALING_ENABLED,
     OPTION_SWITCH_FDB_ENABLED,
     OPTION_SWITCH_GATEWAY_PORT,
@@ -388,6 +390,18 @@ class OpenWrtOptionsFlow(OptionsFlow):
             }
         )
         # --- end discovery
+        # --- Hint on new OpenWrt releases: per router, on by default; read
+        # after every poll, no listener, no reload.
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_RELEASE_CHECK,
+                    default=opts.get(OPTION_RELEASE_CHECK, DEFAULT_RELEASE_CHECK)
+                    is not False,
+                ): bool
+            }
+        )
+        # --- end release hint
         # --- Master router (plan 2026-12-01, P3): one box, off by default;
         # on, the step follow_master asks for the followers and networks.
         schema = schema.extend(
