@@ -189,6 +189,14 @@ Lets a language model answer questions about your network ("Which router has the
 
 ➡️ [LLM connector (German)](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/llm-connector.md)
 
+### 🔔 Fertige Automationen (Blueprints)
+
+Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Dienst für die Meldung eintragen, zum Beispiel `notify.mobile_app_meinhandy`.
+
+- [Neues Gerät im WLAN](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_new_device_notify.yaml): meldet ein Gerät, das noch kein Router gesehen hat.
+- [Router nicht erreichbar](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_router_down_notify.yaml): eine Automation für alle Router, auf Wunsch mit Entwarnung.
+- [Internet weg](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_internet_outage_notify.yaml): meldet den Ausfall und danach, wie lange er gedauert hat.
+
 ## `03 /` Installation
 
 **Voraussetzungen**

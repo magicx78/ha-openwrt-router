@@ -1,0 +1,62 @@
+blueprint:
+  name: OpenWrt Router nicht erreichbar (alle Router)
+  description: >
+    Eine Automation für alle OpenWrt-Router. Meldet, welcher Router nicht mehr
+    antwortet, und auf Wunsch, wenn er wieder da ist. Fallen alle Router zugleich aus,
+    kommt eine gemeinsame Meldung. Kurze Aussetzer meldet die Integration nicht.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_router_down_notify.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    notify_service:
+      name: Benachrichtigungs-Dienst
+      description: >
+        Für das Handy zum Beispiel notify.mobile_app_meinhandy. Der Standard zeigt
+        die Meldung in Home Assistant an.
+      default: notify.persistent_notification
+      selector:
+        text:
+    notify_on_recovery:
+      name: Auch melden, wenn es wieder geht
+      default: true
+      selector:
+        boolean:
+
+triggers:
+  - trigger: event
+    event_type: openwrt_router_outage_event
+
+variables:
+  notify_svc: !input notify_service
+  recovery: !input notify_on_recovery
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.state == 'down' or recovery }}"
+
+actions:
+  - action: "{{ notify_svc }}"
+    data:
+      title: >-
+        {% set d = trigger.event.data %}
+        {% if d.state == 'up' %}Router wieder erreichbar
+        {%- elif d.error_type == 'auth' %}Anmeldung am Router fehlgeschlagen
+        {%- else %}Router nicht erreichbar{% endif %}
+      message: >-
+        {% set d = trigger.event.data %}
+        {% set names = d.routers | join(', ') %}
+        {% set since = (d.since | as_datetime | as_local).strftime('%d.%m. %H:%M') %}
+        {% if d.state == 'up' and d.scope == 'fleet' %}Die Router antworten wieder.
+        Fehlt noch einer, folgt eine eigene Meldung.
+        {%- elif d.state == 'up' %}{{ names }}: wieder erreichbar nach
+        {{ ((d.duration_s or 0) / 60) | round(0, 'ceil') | int }} min.
+        {%- elif d.scope == 'fleet' %}Alle Router antworten seit {{ since }} nicht
+        ({{ names }}). Wahrscheinlich liegt es an der Verbindung zu Home Assistant.
+        {%- elif d.error_type == 'auth' %}{{ names }} lehnt die Anmeldung seit
+        {{ since }} ab. Bitte Zugangsdaten prüfen.
+        {%- else %}{{ names }} antwortet seit {{ since }} nicht.{% endif %}
+
+mode: queued
+max: 20

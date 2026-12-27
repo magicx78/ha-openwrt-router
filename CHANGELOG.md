@@ -4,6 +4,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Drei fertige Automationen (Blueprints) zum Importieren:** neues Gerät im WLAN, Router nicht
+  erreichbar (eine Automation für alle Router) und Internet weg, je mit Dienst für die Meldung.
+  Import-Links stehen in der README. Der bisherige Blueprint für einen einzelnen Router bleibt.
+- **Ereignis `openwrt_router_new_device_event`** für ein WLAN-Gerät, das noch kein Router gemeldet
+  hat (MAC, Name, IP, SSID, Router, private MAC ja/nein). Die erste Geräteliste eines neu
+  eingerichteten Routers löst nichts aus.
+
 ### Fixed
 
 - **Geräte galten beim Wechsel des Access Points kurz als „abwesend“.** Die Router werden
