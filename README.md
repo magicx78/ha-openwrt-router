@@ -42,6 +42,7 @@
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
+| 🎚️ **WLAN-Abstimmung** | Alle Router als ein WLAN: sichere Reihenfolge von Kanalwechseln, Nachbar-WLANs je Kanal. Nur Anzeige; die automatische Kanalwahl ist gebaut, aber gesperrt ([docs/wifi-tuning.md](docs/wifi-tuning.md)). |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router, Reparieren noch gesperrt. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |

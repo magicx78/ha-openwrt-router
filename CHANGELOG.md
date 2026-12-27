@@ -4,8 +4,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.62.0] - 2026-12-27
+
 ### Added
 
+- **WLAN-Abstimmung: alle Router als ein WLAN** ([docs/wifi-tuning.md](docs/wifi-tuning.md)). Aus dem
+  Kanalplan wird eine Reihenfolge einzelner Kanalwechsel, nach denen es nie schlechter ist als vorher.
+  Jeder Schritt hat eine Klasse: sicher automatisch, entscheidet eine Fachperson, nie automatisch
+  (Mesh-Verbindung, Verbindung eines Repeaters), dazu Gründe und Rückweg. In „Einfach“ als Karte in
+  Alltagssprache ohne Knopf, in „Experte“ als Tab „WLAN-Abstimmung“ unter „Enterprise“. Nur Anzeige:
+  Die Integration stellt keinen Kanal um.
+- **WLANs der Nachbarn.** Ein Administrator kann in „Experte“ nach fremden WLANs suchen lassen. Das
+  Panel zeigt je Kanal, wie viele die Router hören und wie stark, und die Abstimmung bezieht das ein.
+  Die Suche läuft nie von selbst, lässt Funkmodule mit Mesh, Repeater-Verbindung oder Radarkanal aus
+  und kann ein Funkmodul für wenige Sekunden stocken lassen. Namen und Adressen fremder WLANs werden
+  nicht gespeichert und nicht angezeigt. An echten Routern noch nicht geprüft.
+- **Automatische Kanalwahl, gesperrt.** Der Lauf (ein Schritt, Nachprüfung, sonst zurück auf den alten
+  Kanal) ist gebaut und mit sieben simulierten Routern getestet. Er ist in dieser Version nicht
+  erreichbar: Der gemeinsame Schreibweg ist nicht freigegeben, und es gibt keinen Router-Aufruf, der
+  einen Kanal setzt.
 - **Dritte Dashboard-Karte: Netzwerk-Topologie** (`custom:openwrt-topology-card`). Zeigt als Zeichnung,
   wer an wem hängt: Internet, Hauptrouter, Switch und alle Router, mit Kabel, WLAN und Empfang. Antippen
   zeigt die Geräte dahinter, dazu Gerätesuche und Problemliste. Auf breiten Seiten als Baum, am Handy als
@@ -36,7 +53,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Traffic Analytics. Keine zusätzliche Router-Abfrage.
 - **„Verbrauch je Gerät messen“:** Administratoren schalten Traffic Analytics im Panel an allen Routern
   auf einmal ein. An den Routern wird nichts geändert.
-- Bundles neu gebaut, `_PANEL_VERSION` `20261227-vendor2`, `_CARDS_VERSION` `20261227-cards4`.
+- Bundles neu gebaut, `_PANEL_VERSION` `20261227-bundle162-1`, `_CARDS_VERSION` `20261227-cards5`.
 
 ### Changed
 

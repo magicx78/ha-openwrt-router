@@ -31,6 +31,8 @@ BUNDLE_VERSIONS = {
     "9e8633d18d9f844dce1c14f9b54c481cf660d785482061557e6b6775c82fabca": "20261227-cards4",
     # map card (openwrt-topology-card)
     "a0a1126fee593e9da4f64283493598a43d98d5e6a197db26f8d9d0efc13e4f78": "20261227-cards3-map",
+    # 1.62.0: all parts of the release together
+    "386ce02f604fca07864e9c5bbc457e80d402477aad103c391cfbf39b9c2f508c": "20261227-cards5",
 }
 
 

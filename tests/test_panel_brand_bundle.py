@@ -117,6 +117,10 @@ BUNDLE_VERSIONS = {
     "9e696097c1527d26a7d4c0568c74bd6f04b4934033ff28628d661030ab3bd791": "20261227-vendor1",
     # all of the above together
     "6f8a04ad7e22e73e313326bf501bdc2d2970d97828bafa061a3f0e26c084917c": "20261227-vendor2",
+    # fleet Wi-Fi tuning: card in "Einfach", tab "WLAN-Abstimmung"
+    "a0a71e40b73baa9bd5250b52dadc7d2a012ec5f4d3be56209af9abfa99d5ee60": "20261227-wifitune-1",
+    # 1.62.0: all parts of the release together
+    "f65863ec70191ca9507b72e81095c0818efd2b605058e8ee5c5d1d7f40252b27": "20261227-bundle162-1",
 }
 
 CDN_HOSTS = (

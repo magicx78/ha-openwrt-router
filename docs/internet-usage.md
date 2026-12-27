@@ -1,7 +1,7 @@
 # Internet-Nutzung: Wer verbraucht viel, und ist das normal?
 
 Die Einschätzung beantwortet drei Fragen ohne Vorwissen: Ist das gerade viel? Ist das bei uns üblich?
-Muss ich etwas tun? Sie läuft von selbst, ohne Einstellung. Ab der Version nach 1.61.0.
+Muss ich etwas tun? Sie läuft von selbst, ohne Einstellung. Ab Version 1.62.0.
 
 - **Einfach:** Karte „Internet-Nutzung“ mit einem Satz, einem Rat, den letzten sieben Tagen und den
   Geräten, die am meisten verbrauchen. Ohne MAC-Adressen.
