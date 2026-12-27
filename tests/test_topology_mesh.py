@@ -241,6 +241,34 @@ class TestDetectInterRouterEdges:
         # DHCP match wins (checked first), WiFi is skipped due to seen_edges
         assert len(edges) == 1
 
+    def test_two_mesh_routers_that_only_see_each_other_keep_a_way_up(self):
+        """Both list each other as clients: one of them hangs on the gateway."""
+        gw_data = _make_data(
+            router_info={"mac": "GW:00"},
+            wan_status={"connected": True, "proto": "dhcp", "ipv4": "185.1.1.1"},
+            wan_connected=True,
+        )
+        a = _make_data(
+            router_info={"mac": "AP:01"}, clients=[{"mac": "AP:02", "signal": -60}]
+        )
+        b = _make_data(
+            router_info={"mac": "AP:02"}, clients=[{"mac": "AP:01", "signal": -61}]
+        )
+        edges = _detect_inter_router_edges(
+            [],
+            [
+                ("GW:00", "10.10.10.1", gw_data),
+                ("AP:01", "10.10.10.2", a),
+                ("AP:02", "10.10.10.3", b),
+            ],
+        )
+        parents = {e["to"]: e["from"] for e in edges}
+        assert len(edges) == 2 and set(parents) == {"AP:01", "AP:02"}
+        [top] = [ap for ap, parent in parents.items() if parent == "GW:00"]
+        [guess] = [e for e in edges if e["to"] == top]
+        assert guess["inferred"] is True  # a guess, never shown as measured
+        assert guess["attributes"]["detection_method"] == "subnet_fallback"
+
     def test_multiple_aps(self):
         """Gateway with 3 APs → 3 uplink edges."""
         gw_data = _make_data(

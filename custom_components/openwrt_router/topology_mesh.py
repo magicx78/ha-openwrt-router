@@ -1174,91 +1174,87 @@ def _detect_inter_router_edges(
     directed = [e for e in edges if not _direction_unknown(e)]
     connected_aps = {e["to"] for e in directed} | {e["from"] for e in directed}
 
-    unconnected = [
-        (rid, hip, data)
-        for rid, hip, data in router_data
-        if rid not in connected_aps and router_roles[rid] != "gateway"
-    ]
-
-    if unconnected and gateways:
+    def _add_fallbacks(target: list[dict[str, Any]], connected: set[str]) -> None:
+        if not gateways:
+            return
         gw_rid, gw_hip_fallback, _ = gateways[0]
-        try:
-            gw_subnet = ipaddress.ip_network(f"{gw_hip_fallback}/24", strict=False)
-        except (ValueError, TypeError):
-            gw_subnet = None
-
-        for ap_rid, ap_hip, ap_data in unconnected:
+        for ap_rid, ap_hip, ap_data in router_data:
             edge_id = f"{gw_rid}--uplink--{ap_rid}"
-            if edge_id in seen_edges or ap_rid in lldp_uplinked:
+            if (
+                ap_rid in connected
+                or router_roles[ap_rid] == "gateway"
+                or edge_id in seen_edges
+                or ap_rid in lldp_uplinked
+            ):
                 continue
-
-            # Wireless-backhaul fallback: an AP that no other method matched but
-            # that has an active mesh-point/STA uplink iface is a wireless
-            # backhaul. Emit a verified wifi_uplink even across subnets/VLANs —
-            # a mesh link legitimately spans VLANs (e.g. a VLAN-30 mesh AP under
-            # a VLAN-10 gateway), so the same-/24 guard below must NOT apply here.
-            # The medium (wireless) is known; the gateway as the peer is inferred.
-            if _has_active_sta_interface(ap_data):
-                edges.append(
-                    {
-                        "id": edge_id,
-                        "from": gw_rid,
-                        "to": ap_rid,
-                        "relationship": "wifi_uplink",
-                        "source": MESH_SOURCE,
-                        "inferred": True,
-                        "inference_reason": "wireless_backhaul_iface",
-                        "attributes": {
-                            "link_type": "wifi",
-                            "detection_method": "sta_iface_fallback",
-                            "ap_host_ip": ap_hip,
-                            "ap_port": None,
-                            "vlan_tags": [],
-                        },
-                    }
-                )
-                seen_edges.add(edge_id)
-                continue
-
-            # Only infer an uplink if the AP is on the same /24 as the gateway.
-            # Routers on different subnets (e.g. VPN, WireGuard) are excluded.
-            if gw_subnet is not None:
-                try:
-                    ap_net = ipaddress.ip_network(f"{ap_hip}/24", strict=False)
-                    if not gw_subnet.overlaps(ap_net):
-                        _LOGGER.debug(
-                            "Subnet fallback: skipping %s (%s) — not in gateway subnet %s",
-                            ap_rid,
-                            ap_hip,
-                            gw_subnet,
-                        )
-                        continue
-                except (ValueError, TypeError):
-                    pass  # Can't parse AP IP → include it anyway
-
-            edge_id = f"{gw_rid}--uplink--{ap_rid}"
-            if edge_id not in seen_edges:
-                edges.append(
-                    {
-                        "id": edge_id,
-                        "from": gw_rid,
-                        "to": ap_rid,
-                        "relationship": "mesh_member",
-                        "source": MESH_SOURCE,
-                        "inferred": True,
-                        "inference_reason": "subnet_inference",
-                        "attributes": {
-                            "link_type": "unknown",
-                            "detection_method": "subnet_fallback",
-                            "ap_host_ip": ap_hip,
-                            "ap_port": None,
-                            "vlan_tags": [],
-                        },
-                    }
-                )
+            edge = _fallback_uplink(gw_rid, gw_hip_fallback, ap_rid, ap_hip, ap_data)
+            if edge is not None:
+                target.append(edge)
                 seen_edges.add(edge_id)
 
-    return _one_uplink_per_router(edges, router_roles)
+    _add_fallbacks(edges, connected_aps)
+    kept = _one_uplink_per_router(edges, router_roles)
+    # Routers that only see each other (an 802.11s mesh lists both ways) form a
+    # group without a way to the gateway: its top router gets the fallback too.
+    _add_fallbacks(kept, {e["to"] for e in kept if _is_uplink_candidate(e)})
+    return kept
+
+
+def _fallback_uplink(
+    gw_rid: str, gw_hip: str, ap_rid: str, ap_hip: str, ap_data: Any
+) -> dict[str, Any] | None:
+    """The guessed uplink to the gateway of a router no method placed."""
+    edge: dict[str, Any] = {
+        "id": f"{gw_rid}--uplink--{ap_rid}",
+        "from": gw_rid,
+        "to": ap_rid,
+        "source": MESH_SOURCE,
+        "inferred": True,
+    }
+    attributes = {"ap_host_ip": ap_hip, "ap_port": None, "vlan_tags": []}
+    # Wireless-backhaul fallback: an AP that no other method matched but
+    # that has an active mesh-point/STA uplink iface is a wireless
+    # backhaul. Emit a verified wifi_uplink even across subnets/VLANs —
+    # a mesh link legitimately spans VLANs (e.g. a VLAN-30 mesh AP under
+    # a VLAN-10 gateway), so the same-/24 guard below must NOT apply here.
+    # The medium (wireless) is known; the gateway as the peer is inferred.
+    if _has_active_sta_interface(ap_data):
+        return {
+            **edge,
+            "relationship": "wifi_uplink",
+            "inference_reason": "wireless_backhaul_iface",
+            "attributes": {
+                "link_type": "wifi",
+                "detection_method": "sta_iface_fallback",
+                **attributes,
+            },
+        }
+    # Only infer an uplink if the AP is on the same /24 as the gateway.
+    # Routers on different subnets (e.g. VPN, WireGuard) are excluded.
+    try:
+        gw_subnet = ipaddress.ip_network(f"{gw_hip}/24", strict=False)
+        ap_net = ipaddress.ip_network(f"{ap_hip}/24", strict=False)
+    except (ValueError, TypeError):
+        pass  # an address cannot be parsed → include it anyway
+    else:
+        if not gw_subnet.overlaps(ap_net):
+            _LOGGER.debug(
+                "Subnet fallback: skipping %s (%s) — not in gateway subnet %s",
+                ap_rid,
+                ap_hip,
+                gw_subnet,
+            )
+            return None
+    return {
+        **edge,
+        "relationship": "mesh_member",
+        "inference_reason": "subnet_inference",
+        "attributes": {
+            "link_type": "unknown",
+            "detection_method": "subnet_fallback",
+            **attributes,
+        },
+    }
 
 
 _ROUTER_LINK_RELATIONSHIPS = frozenset(
