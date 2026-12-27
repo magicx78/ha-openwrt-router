@@ -1,4 +1,4 @@
-/** baseCard.ts — what both dashboard cards share: life cycle, search box, device rows. */
+/** baseCard.ts — what the dashboard cards share: life cycle, search box, device and problem rows. */
 
 import type { HassLike } from '../api';
 import { installBrandFonts } from '../brand/owlBrand';
@@ -8,7 +8,7 @@ import { formatBytes, num } from '../utils/format';
 import tokensCss from 'virtual:owl-tokens';
 import {
   ago, awayDevices, configuredEntries, deviceRows, isWeak, routerAsDevice, routerRows, searchDevices, signalWord,
-  type CardConfig, type DeviceRow, type HassRegistries, type Level, type RouterRow,
+  type CardConfig, type DeviceRow, type HassRegistries, type Level, type ProblemRow, type RouterRow,
 } from './cardModel';
 import { CardStore, errorText } from './cardStore';
 import cardsCss from './cards.css?inline';
@@ -34,7 +34,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
   protected query = '';
   /** Key of the device row that is folded open. */
   protected open = '';
-  private hassObject: CardHass | null = null;
+  protected hassObject: CardHass | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly root = this.attachShadow({ mode: 'open' });
   private card: HTMLElement | null = null;
@@ -68,6 +68,12 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
     this.unsubscribe?.();
     this.unsubscribe = null;
   }
+
+  /** Last touch on the snapshot before it is shown or searched. */
+  protected prepare(data: TopologyData): TopologyData { return data; }
+
+  /** Room for the content in px; 0 while the card is not laid out. */
+  protected bodyWidth(): number { return this.body.clientWidth; }
 
   protected get expert(): boolean { return this.config.view === 'expert'; }
 
@@ -110,7 +116,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
     } else {
       const nodes = h('div', null,
         error && h('p', { class: 'note warn', role: 'status' }, icon('clock-alert-outline'), `Keine neuen Daten, Stand ${ago((Date.now() - at) / 1000)}.`),
-        this.renderBody(data));
+        this.renderBody(this.prepare(data)));
       this.body.replaceChildren(...nodes.childNodes);
     }
     this.renderResults();
@@ -118,7 +124,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
   }
 
   private renderResults(): void {
-    const { data } = store.state;
+    const data = store.state.data && this.prepare(store.state.data);
     const query = this.query.trim();
     if (!this.hasSearch() || !query || !data) { this.results.replaceChildren(); return; }
     // Always the whole network, also when the card shows only some routers.
@@ -151,6 +157,11 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
         h('span', { class: 'main' }, h('b', null, d.name), h('small', null, where)),
         value ? h('span', { class: 'value' }, value) : this.signal(d)),
       open && this.deviceDetails(d));
+  }
+
+  protected problemRow(p: ProblemRow): HTMLElement {
+    return h('div', { class: 'problem' }, levelIcon(p.level),
+      h('span', { class: 'main' }, h('b', null, p.name), h('small', null, this.expert ? p.expert : p.text)));
   }
 
   private signal(d: DeviceRow): Child {

@@ -16,9 +16,11 @@ Stand: 2026-12-27 · Version: v1.61.0
   melden sich für das Auswahlfenster an, Suche nach einer MAC ohne Trennzeichen, gleiche Problemzahl
   wie im Panel.
 - [ ] **Karten am Handy und in der App ansehen.**
-- [ ] **Alte Karte ablösen:** Auf dem Dashboard „alt“ liegt noch die von Hand installierte
-  `custom:openwrt-topology-card`; `lovelace/network-topology-card.html` ist ihr Vorläufer im Repo.
-  Beides erst nach Rückfrage entfernen.
+- [x] **Topologie-Karte** `custom:openwrt-topology-card` als dritte Karte fertiggestellt; übernimmt Name und
+  Einstellungen der von Hand installierten Karte.
+- [ ] **Alte Karte aufräumen:** nach dem Update den Ressourcen-Eintrag und die Datei der von Hand
+  installierten Karte entfernen, dazu ihren Vorläufer `lovelace/network-topology-card.html` im Repo.
+  Beides erst nach Rückfrage.
 - [ ] **Verlauf der Internet-Datenrate** in der großen Karte (heute nur der aktuelle Wert).
 - [ ] **Karten auf Englisch** (heute wie das Panel nur Deutsch).
 
@@ -1067,7 +1069,7 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
       (SSH-Fallback-Notification, Outage-Notification, Event-Timeline-Meldungen
       „WAN verbunden/getrennt", „CPU-Last erhöht", …) übersetzbar machen.
       Hängt sinnvoll mit der Repairs-Migration zusammen.
-- [x] **`topology_card`-WIP-Modul** — fertig: liefert die beiden Dashboard-Karten aus
+- [x] **`topology_card`-WIP-Modul** — fertig: liefert die Dashboard-Karten aus
       (`docs/dashboard-cards.md`).
 - [ ] Optional: **pytest-homeassistant-custom-component** als zusätzliche
       Smoke-Test-Ebene (echte `hass`-Fixture für Setup/Unload/Config-Flow) —
