@@ -1,6 +1,6 @@
 # OpenWrt Router – Technische Referenz
 
-> Diese Seite bewahrt die ausführliche Dokumentation der bisherigen README. Sie entspricht dem Stand zum Zeitpunkt der Umgestaltung und wird möglicherweise nicht laufend aktualisiert. Für aktuelle Informationen siehe [README](../README.md), [TODO](../TODO.md) und [Changelog](../CHANGELOG.md).
+> Diese Seite bewahrt die ausführliche Dokumentation der früheren README. Neue Entitäten und Ereignisse werden hier ergänzt, ältere Abschnitte können überholt sein. Für den aktuellen Stand siehe [README](../README.md), [TODO](../TODO.md) und [Changelog](../CHANGELOG.md).
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 [![Version](https://img.shields.io/github/v/release/magicx78/ha-openwrt-router?label=version&color=blue)](https://github.com/magicx78/ha-openwrt-router/releases/latest)

@@ -1,6 +1,10 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-11-30 · Version: v1.53.0
+Stand: 2026-12-27 · Version: v1.59.14
+
+> Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
+> `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
+> 2026-12-21).
 
 ---
 
@@ -43,6 +47,31 @@ Stand: 2026-11-30 · Version: v1.53.0
   nennt unter „Was würde blockieren“ nur `blocked_by` (am 2026-12-27 gab es keinen offenen Eintrag).
   Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem Titel in der „Zeitreise“.
 
+### Offen aus früheren Arbeitssitzungen (übernommen 2026-12-27)
+
+- [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
+  antippen, Client-Listen (Teil A, A13b). Das Rollen der unteren Leiste ist seit 1.59.11 am
+  Handy bestätigt.
+- [ ] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Hinweis zu
+  einer abgelehnten Vorabprüfung kann bei gefilterter Liste verschwinden; nie gesendete Anfragen
+  heißen „vom Server abgelehnt“, der englische Text dafür fehlt.
+- [ ] **Netzwerkdiagnose: „DNS-Antwortzeit“ bleibt unbekannt,** solange kein Ziel der Art `dns`
+  eingetragen ist (Teil A, Nachtrag). Ziel eintragen; prüfen, ob die Oberfläche das sagen soll.
+- [ ] **Drei alte Knöpfe „Updates installieren“ in HA löschen.** Seit 1.39.0 entfernt, in der
+  Registry noch als „nicht verfügbar“ vorhanden (Eingriff nur mit OK).
+- [ ] **Zeitreise einschalten und prüfen:** Sie ist am 2026-12-27 an keinem Router an.
+- [ ] **Switch:** Gerät an Port 6 bestimmen; prüfen, ob die Einstellungen einen Stromausfall
+  überstehen.
+- [ ] **ap6 (Mesh):** Langzeitstabilität und erneutes Anstecken des Kabels prüfen.
+- [ ] **WLAN-Bericht vom 2026-12-08 sichern:** Er und das Diagnose-Werkzeug liegen nur lokal. Darin
+  offen: ap2 und ap6 nicht geprüft, Umgang mit `roam_trigger_snr = -78`, Auswertung der
+  Messwoche 8. bis 12.12.
+- [ ] **Ortsfestes Gerät mit −88 dBm am Gateway:** Kein Router empfängt es gut; Standort oder
+  näherer AP nötig (`docs/plans/2026-12-21-schwache-wlan-signale.md`).
+- [ ] **Alte Zweige und Testordner aufräumen** (Liste:
+  `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 noch rund 40 Zweige auf
+  GitHub, dazu Testordner und Sicherungen der Abnahmen auf dem HA-Host).
+
 ### Offen aus 1.59.12 (Kanalplan: Mesh, vermeidbar/unvermeidbar, Vorschlag)
 
 - [ ] **Erlaubte Kanäle je Funk anbinden.** `channel_suggest.fleet_plan` nimmt schon eine
@@ -56,11 +85,12 @@ Stand: 2026-11-30 · Version: v1.53.0
 
 ### Offen aus 1.59.13 (Kanalplan: eine Aussage für alle Stellen)
 
-- [ ] **Nach dem Update an der echten Instanz prüfen (nur lesend):** Reparaturmeldung „Bis zu 2
-  von 11 … mindestens 9 …“ mit 7 betroffenen Paaren, 2 Vorschlagszeilen, 4 entfallenden und 2
-  neuen Paaren; Sensor-Attribute ohne `unavoidable` je Befund, `band_at_minimum` wahr nur auf
-  2,4 GHz, `fleet_bands` 11/2/9; Log „2 avoidable of 11 conflict(s)“; Panel „ungeprüft“ einmal
-  je Vorschlag; WiFi-Status „Aus“/„Bereit“.
+- [x] **Nach dem Update an der echten Instanz geprüft (2026-12-21, nur lesend):**
+  Reparaturmeldung, Sensor-Attribute und Log nennen dieselben Zahlen (11 / 2 / 9), siehe
+  `docs/plans/2026-12-21-update-1.59.13-pruefung.md`.
+- [x] **Rest im Panel angesehen (2026-12-27, 1.59.14):** 11 Konflikte, 2 vermeidbar, 9 unvermeidbar;
+  „ungeprüft“ einmal je Vorschlag; WiFi-Status „Aus“.
+- [ ] **WiFi-Status „Bereit“** ansehen, sobald die Funkanalyse irgendwo eingeschaltet ist.
 - [ ] **ha-compat am nächsten Montag ansehen:** Version von PyPI, Lauf grün oder mit echter
   Inkompatibilität rot (nicht mehr `homeassistant==null`).
 - [ ] **Mesh auf einem zweiten Funk desselben Bands** (z. B. FRITZ!Repeater mit zwei 5-GHz-
@@ -81,7 +111,8 @@ Stand: 2026-11-30 · Version: v1.53.0
   `switch_hass_kit` ohne `tests.` importieren, nicht. Behoben im Testgerüst, Regressionstest
   `tests/test_conftest_gc_guard.py`.
 - [ ] **usteer trennt fest stehende Geräte in WLANs ohne 802.11k/v** (Router-Thema, nicht in
-  der Integration): am 22.12. weiter beobachten, dann einen Vorschlag machen. Befund und
+  der Integration): Seit dem 22.12. läuft an ap2 ein Test, usteer steuert dort nur noch das
+  Haupt-WLAN. Auswertung steht aus, danach übernehmen oder zurücknehmen. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`.
 - [ ] **Funkanalyse an ap3 einschalten, nach der Self-Healing-Abnahme:** Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.
@@ -129,13 +160,14 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.8 (Self-Healing Info-Vorfälle am Uplink #154)
 
-- [ ] **Nach dem Update auf 1.59.8 an der echten Instanz prüfen:** facts-Route für ap3:
-  offene Info-Vorfälle an Gateway/ap2 stehen unter `uplink_incidents_ignored`; Riegel zu;
-  Tab zeigt bei gesperrter Vorabprüfung den roten Hinweis (nur bei offenem Riegel sichtbar).
+- [x] **An der echten Instanz geprüft (Teil A, A6 und A9):** Der offene Info-Vorfall an ap2 zählt
+  bei ap3 als ignoriert; Riegel zu.
+- [ ] **Roter Hinweis bei gesperrter Vorabprüfung** im echten Tab ansehen (nur bei offenem Riegel
+  sichtbar).
 
 ### Offen aus 1.59.7 (ap5/ap6 im NI-Baum #152)
 
-- [ ] **Nach dem Update auf 1.59.7 an der echten Instanz prüfen:** Route `selfhealing/v1/facts`:
+- [x] **An der echten Instanz geprüft (Teil A, A1, A6, A8, A9):** Route `selfhealing/v1/facts`:
   `routers_without_place` = 0; ap5 unter ap2 mit beobachteter Kante; ap6 unter ap4 mit
   Mesh-Kante (`link` = `mesh`); Häkchen-Liste bei ap3 ohne ap5. Log ohne Fehler der neuen
   Mesh-Abfrage, Self-Healing weiter „Beobachten“.
@@ -180,7 +212,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.5 (Self-Healing-Nachbarn #146, NI-Topologie #147)
 
-- [ ] **Nach dem Update auf 1.59.5 an der echten Instanz prüfen** (Checkliste im Release-PR):
+- [x] **An der echten Instanz geprüft** (Teil A, A6, A8, A10, A19):
   Router-Baum in der Diagnose (`intelligence.topology`), APs hinter einem AP mit Platz,
   Route `selfhealing/v1/facts` als Admin, Self-Healing weiter überall „Beobachten“,
   Schreib-Routen 403.
@@ -217,7 +249,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
       beobachtet oder sonst gesichert ist. Modell: `tests/fleet_real_net_case.py`.
       Erledigt (nach 1.59.6, `fleet_trunk_maps`): ap2s Trunk-Map kennt ap5 an `lan2`; mit ap5s
       LLDP von ap2 auf seinem Weg nach oben ist die Kante beobachtet, ap5 fällt bei ap3/ap2 aus
-      der Häkchen-Liste. An der echten Instanz noch nicht geprüft (nach dem Release).
+      der Häkchen-Liste. An der echten Instanz bestätigt (Teil A, A8 und A9).
 - [x] **ap6 (802.11s-Mesh) einhängen:** ap6 hängt per Mesh an ap4, keine Seite zeigt das in LLDP
       oder FDB (ap6 hat eine leere Bridge-FDB), daher ohne Platz. Idee: Mesh-Peers aus
       `iwinfo`/`iw dev mesh0 station dump` (MAC des Peers → Router über `collect_own_macs`) als
@@ -225,7 +257,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
       (18.12). Erledigt (nach 1.59.6, `api.get_mesh_peers`, Kante `mesh`): ap6 hängt beobachtet
       an ap4, `routers_without_place` = 0. **Rest:** ap6 bleibt bei ap2/ap3 auf der Häkchen-Liste,
       solange ap4 selbst nur abgeleitet am Gateway hängt (kein LLDP zwischen Gateway und ap4).
-      An der echten Instanz noch nicht geprüft (nach dem Release).
+      An der echten Instanz bestätigt (Teil A, A8 und A9).
 - [ ] **Portnamen LLDP gegen FDB (`eth0` vs. `eth0.1`):** nennt ein Router seinen Weg nach oben
       in LLDP anders als in der FDB, hält der LLDP-Lauf den Port für einen nach unten und kann
       den Elternteil unter ihn hängen (umgedrehte Kante, wie in 12822fb). Die
@@ -263,9 +295,11 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.4 (Vorher/Nachher und Schlaf-Erkennung #144, Self-Healing C2-I #143)
 
-- [ ] **Nach dem Update auf 1.59.4 an der echten Instanz prüfen** (Checkliste im Release-PR):
-  Vorher/Nachher ohne falsche „weg“-Einträge, Ereignis-Sensoren „· schläft“, Lücken „nicht
-  beobachtet“, Self-Healing weiter überall „Beobachten“, Schreib-Routen 403.
+- [x] **An der echten Instanz geprüft** (Teil A, A6, A16, A19): Vorher/Nachher ohne massenhaft
+  falsche „weg“-Einträge, Ereignis-Sensoren „· schläft“, Lücken „nicht beobachtet“, Self-Healing
+  weiter überall „Beobachten“, Schreib-Routen 403.
+- [ ] **Rest von A16:** Zeile „WLAN-Clients am Gateway a → b“ mit wechselnder Zahl ansehen (bei der
+  Prüfung beide Male 11).
 
 #### Self-Healing C2-I (PR #143)
 
@@ -297,7 +331,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140)
 
-- [ ] **Nach dem Update auf 1.59.3 an der echten Instanz prüfen** (Checkliste im Release-PR):
+- [x] **An der echten Instanz geprüft** (Teil A, A6, A11, A19):
   Switch-Kante Gateway → Switch abgeleitet, Self-Healing-Tab ohne Bedienelemente, alle Router
   „Beobachten“, Schreib-Routen 403.
 - [ ] **HACS bietet neue Versionen nicht rechtzeitig an.** Installation bisher nur mit
@@ -323,7 +357,7 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.2 (Topologie #136, Self-Healing C2-D1/D2/E und Riegel)
 
-- [ ] **Nach dem Update auf 1.59.2 an der echten Instanz prüfen** (Checkliste im Release-PR):
+- [x] **An der echten Instanz geprüft** (Teil A, A6, A11, A19):
   Uplinks, keine doppelten Kanten in der Verkabelung, leere Buchsen dunkel, AP-Uptime,
   Geräte-Tab ohne Platzhalter-Signal, Self-Healing überall „Beobachten“, Schreib-Routen 403.
 - [x] **Hardware-Abnahme des Self-Healing-Schreibwegs:** erster Teil am AP belegt (1.59.3,
@@ -345,9 +379,10 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Offen aus 1.59.1 (Router-Karte #130, Self-Healing C2-F #129)
 
-- [ ] **Nach dem Update auf 1.59.1 an der echten Instanz prüfen** (Checkliste im Release-PR):
-  Gateway zeigt genau WAN, LAN1–LAN3, jeder AP nur seine Buchsen, LED blinkt bei Verkehr,
-  Kabel docken an die richtigen Buchsen.
+- [x] **An der echten Instanz geprüft** (Teil A, A12): Gateway zeigt genau WAN, LAN1–LAN3, jeder AP
+  nur seine Buchsen, Kabel zu ap2, ap3 und ap5 docken an die richtigen Buchsen.
+- [ ] **Rest von A12:** Blinken der LED bei wechselndem Verkehr beobachten; Kabel zu ap4, ap7
+  und zum Switch anklicken.
 - [ ] **swconfig-Geräte (ohne DSA) zeigen nur `eth0` als Buchse**, weil ihre Switch-Ports keine
   eigenen Netdevs haben; Ports dort aus `swconfig`/`switch_vlan` ableiten (neue Datenquelle,
   eigener Plan).
@@ -356,31 +391,29 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   verlor die Byte-Zähler unbemerkt. #130 hat Gateway und AP des Mocks auf `port_stats`
   umgestellt; die übrigen Mock-Teile (Switch, Clients, Self-Healing) gegen echte Snapshots
   prüfen bzw. aus aufgezeichneten Antworten erzeugen.
-- [ ] **K1-4:** `self_healing.`/`self_healing_manual.` in `core_models.MODULE_EVENT_PREFIXES`
-  (braucht Einträge in `docs/dev/configuration-api-v1.md`), mit C2-H.
+- [x] **K1-4:** `self_healing.` steht in `core_models.MODULE_EVENT_PREFIXES` und in
+  `docs/dev/configuration-api-v1.md` (C2-H). `self_healing_manual` ist bewusst ein eigenes Modul.
 
 ### Offen aus 1.59.0 (Router-Karte #126, Self-Healing C2-A/B/C)
 
-- [ ] **Nach dem Update auf 1.59.0 an der echten Instanz prüfen** (Checkliste im Release-PR):
-  Speicher-Migration von Self-Healing ohne Fehler im Log, weiter Observe, Router-Karte für
-  Gateway und jeden AP, Kabel antippen, Ziehen am Handy, Switch-Karte unverändert.
+- [x] **An der echten Instanz geprüft** (Teil A, A1, A6, A12): Speicher-Migration von Self-Healing
+  ohne Fehler im Log, weiter Observe, Router-Karte für Gateway und jeden AP, Kabel anklicken,
+  Switch-Karte da. Ziehen am Handy: siehe „Offen aus früheren Arbeitssitzungen“.
 - [ ] **Router-Karte: Verkehr je Port als Rate aus dem Backend** (heute blinkt die
   Aktivitäts-LED nur nach Byte-Zählern zwischen zwei Abfragen).
 - [ ] **Router-Karte: RAM-Verlauf im Backend** (heute nur aus `cpuHistoryBackend.mem`, fehlt
   sonst).
 - [ ] **Router-Karte: Positionen pro Installation** statt nur im jeweiligen Browser.
-- [ ] **Self-Healing-Tab: Texte für die Check- und Grund-Codes aus `heal_preflight.py`**
-  (rund 100 Codes ohne deutschen Text). Gehört in das Paket, das den Block `preflight` im Tab
-  sichtbar macht (C2-G). Die drei Gründe `no_facts_source`, `source_error`, `facts_failed`
-  sind seit 1.59.0 (#128) übersetzt.
+- [x] **Self-Healing-Tab: Texte für die Check- und Grund-Codes aus `heal_preflight.py`** mit C2-G
+  (#138, 1.59.3).
 - [ ] **CI-Job `frontend` zum Release-Gate machen** (`release.yaml` wartet heute nur auf
   tests und hassfest).
 
 ### Offen aus 1.58.2 (WLAN-Schalter #120, Panel #121)
 
-- [ ] **Nach dem Update auf 1.58.2 an der echten Instanz prüfen** (Checkliste im Release-PR):
-  Registry ohne Doppelte/unavailable, Name und Kategorie der Schalter zu `mesh_laden`,
-  Client-Listen auf ap5, Panel am Handy und in der Companion-App.
+- [x] **An der echten Instanz geprüft** (Teil A, A2 bis A5, A14): Registry ohne
+  Doppelte/unavailable, Name und Kategorie der Mesh-Schalter, Client-Zahlen auf ap5. Handy und
+  Companion-App: siehe „Offen aus früheren Arbeitssitzungen“.
 - [ ] **Frage: Ausschalten von Mesh/Uplink sperren?** Ein Mesh- oder Uplink-Schalter kann
   heute ausgeschaltet werden und trennt dann den Router bzw. AP vom Netz.
 - [ ] **Frage: Client-Liste über den Kanal zuordnen?** Zwei eingeschaltete Schnittstellen
@@ -401,25 +434,27 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 - [x] Weg 1: Manifest-Matcher DHCP/Zeroconf, anonyme ubus-Probe, Bestätigungsschritt.
 - [x] Weg 2: Kandidaten aus Leases und LLDP, Optionsschalter `discovery_suggest`.
-- [ ] **Nach dem Release an der echten Instanz prüfen (AK8):** nach Neustart und 60 min keine
-      Karte für die eigenen Router und den Switch; Debug-Log `homeassistant.components.dhcp`.
+- [x] **An der echten Instanz geprüft (AK8; Teil A, A18):** fast 24 h nach dem Neustart keine
+      Karte für die eigenen Router und den Switch. Am Gateway war `discovery_suggest` dabei aus.
+- [ ] Rest von AK8: Debug-Log `homeassistant.components.dhcp` ansehen; Prüfung mit
+      eingeschaltetem `discovery_suggest` am Gateway.
 - [ ] DHCP-Browser in HA ansehen (Nutzer): Stehen die Router dort mit Hostname?
 - [ ] Optional später (F2 b/c): IP-Wechsel eines Routers erkennen (MAC in `entry.data`,
       Minor-Migration) – vom Nutzer vorerst abgelehnt.
 
-### Self-Healing (Phase 7, Entwicklerdoku `docs/self-healing.md`, 1.53.0 nur Observe)
+### Self-Healing (Phase 7, Entwicklerdoku `docs/self-healing.md`, ausgeliefert nur Observe)
 
-- [ ] **Nach dem Update auf 1.53.0 an der echten Instanz prüfen** (Checkliste im Release-PR):
-      +13 Entitäten bei sechs Routern, Flotten-Modus „observe“, Tab rendert, Panel-Version
-      `20261130-selfhealing2`, keine doppelten oder `unavailable` Registry-Einträge,
-      WLAN-Schalter-IDs unverändert, Audit-Eintrag bei einem Knopfdruck.
-- [ ] **C2, Schreibweg (1.54.0):** `restart_service_typed`, Executor, Freigabe-Routen,
-      `apply_outcome` im selben dauerhaften Schritt wie der Endzustand (Abschnitte 10.4, 15).
-- [ ] **Tab: Block `escalation` der Übersicht anzeigen (1.54.0)**; die Route liefert ihn seit
-      Paket I, der Tab zeigt nur die Sperrgründe der Pläne (Abschnitt 10.4).
-- [ ] **Eigener Audit-Modulname für die Drücke (1.54.0, K1-7)** und Security-Veto erst ab
-      Schwere `warning` (K1-6).
-- [ ] Offene Fragen Q3, Q5–Q9, K1-1, K1-4, K1-5, I-1: Abschnitt 16 der Entwicklerdoku.
+- [x] **An der echten Instanz geprüft** (Teil A, A2 bis A4, A6, A7): Entitäten je Router und
+      Flotte da, Flotten-Modus „observe“, Tab rendert, keine doppelten oder `unavailable`
+      Registry-Einträge, keine neuen WLAN-Schalter.
+- [ ] **Audit-Eintrag bei einem Knopfdruck** an der echten Instanz ansehen (Schritt A15 wurde
+      gestrichen).
+- [x] **C2, Schreibweg:** `restart_service_typed`, Executor, Freigabe-Routen, `apply_outcome` im
+      selben dauerhaften Schritt wie der Endzustand (1.59.0 bis 1.59.3, Riegel zu).
+- [x] **Tab: Block `escalation` der Übersicht anzeigen** (C2-G, 1.59.3).
+- [x] **Eigener Audit-Modulname für die Drücke (K1-7)** und Security-Veto erst ab
+      Schwere `warning` (K1-6), beides mit C2-F (1.59.1).
+- [ ] Offene Fragen Q3, Q5–Q9, K1-1, K1-5, I-1: Abschnitt 16 der Entwicklerdoku.
 
 ### Network Time Machine (Plan `docs/plans/2026-11-21-network-time-machine.md`, 1.50.0 bis 1.52.0)
 
@@ -550,7 +585,7 @@ Entwicklerdoku: `docs/time-machine.md`.
 
 ### Enterprise Core (Plan `docs/plans/2026-11-17-enterprise-core.md`, 1.44.0)
 
-Branch `claude/enterprise-core-49ade2`. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
+Ausgeliefert. Nutzerdoku: `docs/enterprise-core.md`, Vertrag:
 `docs/dev/configuration-api-v1.md`, ACL: `docs/dev/acl-tiers.md`.
 
 - [x] Stabile Router-ID, Registry, Identität, Capabilities, Audit-Log (Teil 1).
@@ -600,7 +635,7 @@ Branch `claude/enterprise-core-49ade2`. Nutzerdoku: `docs/enterprise-core.md`, V
 
 ### Configuration Manager (Pläne `docs/plans/2026-11-17-config-manager.md`, `docs/plans/2026-11-18-config-manager-integration.md`, 1.45.0)
 
-Branch `claude/config-manager-d9fdac`. Nutzerdoku: `docs/configuration-manager.md`.
+Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
 
 - [x] Phase 1: Backup (Archiv, UCI-Snapshot, Inventar), Zeitplan, Dienst
       `openwrt_router.create_config_backup`, Versionen mit Dedup und GFS-Aufbewahrung (Core),
@@ -632,8 +667,7 @@ Branch `claude/config-manager-d9fdac`. Nutzerdoku: `docs/configuration-manager.m
 - [ ] **Auf Hardware prüfen** (nur lesend, mit Freigabe): Backup über `cgi-backup` und über
       SSH, Router ohne `rpc-sys`, Router ohne `cgi-io`, Panel im echten Home Assistant als Admin
       und Nicht-Admin, Desktop und Handy.
-- [ ] `docs/enterprise-core.md` an 1.45.0 anpassen („Kein Backup-Modul enthalten“, „Keine
-      Oberfläche für Freigaben“).
+- [x] `docs/enterprise-core.md` an 1.45.0 angepasst.
 - [ ] **Option „zweiter Admin muss Export freigeben“.** Heute darf der Anfordernde seinen
       eigenen Export freigeben (das Audit vermerkt die Selbstfreigabe); als Option soll eine
       Freigabe durch einen anderen Admin erzwungen werden können.
@@ -648,7 +682,7 @@ Branch `claude/config-manager-d9fdac`. Nutzerdoku: `docs/configuration-manager.m
 
 ### Traffic Analytics (Plan `docs/plans/2026-11-20-traffic-analytics.md`, 1.49.0)
 
-Branch `claude/traffic-analytics-d7ae50`. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
+Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
 `docs/plans/2026-11-20-traffic-analytics-bauplan.md`.
 
 - [x] Phasen A–L: Messmodell, Sammlung aus der vorhandenen Abfrage, Verlauf mit Profilen
@@ -695,7 +729,8 @@ Branch `claude/traffic-analytics-d7ae50`. Nutzerdoku: `docs/traffic-analytics.md
 
 ### WiFi RF (1.48.0, Nachprüfung 1.49.3)
 
-- [ ] **Speichergrenze nach einer Woche mit 1.52.3 nachsehen:** Diagnose `wifi_rf` →
+- [ ] **Speichergrenze nach einer Woche mit 1.52.3 nachsehen** (braucht eine eingeschaltete
+      Funkanalyse; am 2026-12-21 war sie an allen Routern aus): Diagnose `wifi_rf` →
       `store.last_save_bytes` und `store.drops.trimmed` der echten Instanz (13 Radios, erwartet
       etwa 3,1 MB, `trimmed` 0). Wächst `trimmed`, sind die Werte länger als in der Simulation.
 - [ ] **Option: Werte gerundet speichern** (nicht umgesetzt; Review von 1.52.3). Ungerundet
@@ -721,7 +756,7 @@ Branch `claude/traffic-analytics-d7ae50`. Nutzerdoku: `docs/traffic-analytics.md
 
 ### Security Center (Plan `docs/plans/2026-11-17-security-center.md`, 1.46.0)
 
-Branch `claude/security-center-6fdcdd`. Nutzerdoku: `docs/security-center.md`.
+Ausgeliefert. Nutzerdoku: `docs/security-center.md`.
 
 - [x] Center, Vertrauensbuch, Erkennungen (WLAN, Firewall, DNS, Konfiguration), Syslog-Weg A,
       Routen, Flotten-Sensoren, Diagnose, Panel-Tab (1.46.0).
@@ -751,7 +786,7 @@ Branch `claude/security-center-6fdcdd`. Nutzerdoku: `docs/security-center.md`.
 
 ### Network Diagnostics / Netzwerkdiagnose (Plan `docs/plans/2026-11-17-net-diagnostics.md`, 1.47.0)
 
-Branch `claude/net-diagnostics-f989ed`. Nutzerdoku: `docs/network-diagnostics.md`.
+Ausgeliefert. Nutzerdoku: `docs/network-diagnostics.md`.
 
 - [ ] **Qualitätswert der Access Points:** seit 1.49.3 „unbekannt“ unter 25 % Abdeckung (ein AP
       ohne WAN und ohne Proben hat rund 7 %). Für eine echte Bewertung brauchen APs eigene
@@ -781,7 +816,7 @@ Branch `claude/net-diagnostics-f989ed`. Nutzerdoku: `docs/network-diagnostics.md
 
 ### Client-Stabilität (Plan `docs/plans/2026-11-16-client-stability.md`, 1.42.0)
 
-B1–B9 auf `claude/client-stability-f9a22b`. Nutzerdoku: `docs/client-stability.md`.
+Ausgeliefert. Nutzerdoku: `docs/client-stability.md`.
 
 - [x] Zustandsautomat je MAC, Stunden-/Tagesbuckets, Score, Muster,
       AP-Vergleich, Empfehlungen, API-Routen, Tab „Stabilität“, Sensoren für
@@ -789,7 +824,7 @@ B1–B9 auf `claude/client-stability-f9a22b`. Nutzerdoku: `docs/client-stability
 - [x] 1.43.0: alle Fensterzahlen im Detail, echte letzte 60 min, grober
       7-/30-Tage-Verlauf, Abbruch-/Reconnect-Balken, AP-Wechsel-Streifen,
       Sortierung nach AP/7 Tagen/Trend, Gewichte und Klassengrenzen im Panel,
-      SSID im Store (Branch `feature/client-stability-panel-1.43`).
+      SSID im Store.
 - [ ] **VLAN-Filter** in der Client-Tabelle (nicht in 1.43).
 - [ ] **Identität bei wechselnder MAC** verknüpfen (private MAC je Netz oder
       rotierend); heute ist jede MAC ein eigener Client, siehe
@@ -829,10 +864,9 @@ B1–B9 auf `claude/client-stability-f9a22b`. Nutzerdoku: `docs/client-stability
 - [ ] Auf Hardware prüfen (nur lesend, mit Freigabe): Store-Größe nach einigen
       Tagen, Score plausibel, AP-Ausfall als Messlücke.
 
-### Network Intelligence (Plan `docs/plans/2026-11-16-network-intelligence.md`, geplant 1.40.0)
+### Network Intelligence (Plan `docs/plans/2026-11-16-network-intelligence.md`, 1.40.0)
 
-P1–P7, die Review-Fixes und die Doku (P8) liegen auf `feature/network-intelligence`,
-noch nicht gemergt und nicht released. Nutzerdoku: `docs/network-intelligence.md`.
+Ausgeliefert. Nutzerdoku: `docs/network-intelligence.md`.
 
 - [x] Ereignisse, Incidents mit Ursache, Health-Score, Entities, HA-Event
       `openwrt_router_incident_event`, Wartungsmodus, Tab „Diagnose“,
