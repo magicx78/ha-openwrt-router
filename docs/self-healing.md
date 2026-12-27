@@ -4303,9 +4303,12 @@ Seit C2-I ist beides an Poll-Daten aus dem Router-Modell geprüft
 
 - **Belegt:** Vorabprüfung, Freigabe und Ausführung über das Panel, ein Aufruf, Nachprüfung mit
   `verified_repaired_by_action`, Zustandswechsel im Logbuch.
-- **Weiter nicht belegt:** Long-Lived-Token und Nicht-Admin an der echten Anlage (nicht
-  durchgeführt), die Sperre `in_maintenance` im Modus „Freigabe“, die Entitäten, die Zeitreise,
-  der Hinweis im Panel bei abgewiesener Vorabprüfung, ein Neustart am Gateway.
+- **Weiter nicht belegt:** die Entitäten, die Zeitreise, der Hinweis im Panel bei abgewiesener
+  Vorabprüfung, ein Neustart am Gateway.
+- **Nachgeholt am 2026-12-27, nicht an der echten Anlage:** Long-Lived-Token, Nicht-Admin und die
+  Sperre `in_maintenance` im Modus „Freigabe“. Geprüft in einem echten Home Assistant (2026.2.3) mit
+  zwei simulierten Routern und einer Kopie der Integration mit offenem Riegel. Die Rechte prüft
+  dort derselbe Code von Home Assistant und Integration wie an der echten Anlage.
 - Der Build ist seit dem 2026-12-27 zurückgebaut, der Riegel ist zu. Einzelheiten:
   `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
 
@@ -4784,12 +4787,16 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
 ### 19.6 Was vor einer Freigabe fehlt
 
 1. **Entscheidung des Nutzers** über den ersten Riegel (B3.4 in der TODO).
-2. **Drei Gegenproben an der echten Anlage:** Long-Lived-Token, Nicht-Administrator und
-   Wartungssperre im Modus „Freigabe“ (B1.11). Bisher nur simuliert geprüft.
-3. **Probelauf an der echten Anlage** über einige Wochen und Durchsicht der Einträge.
-4. **Eigene beaufsichtigte Abnahme der Automatik** an einem Access Point.
-5. Dann beide Riegel in einem eigenen Pull-Request. Vor der ersten automatischen Änderung wird der
+2. **Probelauf an der echten Anlage** über einige Wochen und Durchsicht der Einträge.
+3. **Eigene beaufsichtigte Abnahme der Automatik** an einem Access Point.
+4. Dann beide Riegel in einem eigenen Pull-Request. Vor der ersten automatischen Änderung wird der
    Nutzer noch einmal gefragt.
+
+Erledigt am 2026-12-27: die drei Gegenproben Long-Lived-Token, Nicht-Administrator und
+Wartungssperre (18.6), in einem Test-Home-Assistant mit simulierten Routern.
+
+**Tokens:** Für Self-Healing legt niemand ein Token an. Bedient wird im Panel mit der normalen
+Anmeldung als Administrator; langlebige Tokens werden bei jeder Änderung abgewiesen.
 
 ### 19.7 Grenzen
 

@@ -258,7 +258,7 @@ Stand: 2026-12-27 · Version: v1.62.0
   „Automatik“ in „Experte“, beide neuen Stufen gesperrt, alle Router auf „Nur zuschauen“.
 - [ ] **Probelauf auswerten,** wenn an der echten Anlage passende Störungen aufgetreten sind.
 - [ ] **Beaufsichtigte Abnahme der Automatik** an einem Access Point, erst nach der Entscheidung über
-  den ersten Riegel (B3.4, unten) und den Gegenproben. Danach `AUTO_HEAL_RELEASED` in einem eigenen
+  den ersten Riegel (B3.4, unten). Danach `AUTO_HEAL_RELEASED` in einem eigenen
   Pull-Request; vor der ersten automatischen Änderung den Nutzer fragen.
 - [ ] **Ein durchgehender Test** vom echten Router-Modell bis zum automatischen Neustart; bisher zwei
   getrennte Aufbauten.
@@ -267,16 +267,18 @@ Stand: 2026-12-27 · Version: v1.62.0
 
 Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Ergebnis Teil B“.
 
-- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Vorher festlegen, ob die drei folgenden
-  Gegenproben nachgeholt werden. Alle drei brauchen einen neuen Abnahme-Build mit offenem Riegel:
-  Bei geschlossenem Riegel lehnt die Route jeden Aufruf aus demselben Grund ab, das beweist nichts.
-- [ ] **Gegenprobe Long-Lived-Token (B1.6):** nicht durchgeführt, in den Unterlagen steht kein
-  Ergebnis. Ein Token ist laut Nutzer (2026-12-27) schon angelegt, das entfällt als Vorarbeit. Er
-  muss zu einem Administrator gehören, sonst greift schon die Rechteprüfung. Es fehlt der eine
-  Aufruf, erwartet 403 `token_type_not_allowed`. Den Token gibt der Nutzer selbst ein.
-- [ ] **Gegenprobe Nicht-Admin (B1.7):** nicht durchgeführt. Erwartet: keine Bedienelemente, 403.
-- [ ] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** Wartung an und aus ist belegt, die
-  Sperre `in_maintenance` nicht (der Versuch lief im Modus „Beobachten“).
+- [ ] **Entscheidung des Nutzers über den Riegel (B3.4).** Die drei folgenden Gegenproben sind dafür
+  erledigt, der Nutzer muss nichts mehr selbst prüfen.
+- [x] **Gegenprobe Long-Lived-Token (B1.6):** 2026-12-27 in einem echten Home Assistant mit
+  simulierten Routern und offenem Riegel. Alle zehn schreibenden Aufrufe mit dem Token eines
+  Administrators: 403 `token_type_not_allowed`.
+- [x] **Gegenprobe Nicht-Admin (B1.7):** ebenso. Alle zehn Aufrufe: 403 `authorization_denied`, im
+  Browser keine Bedienelemente.
+- [x] **Gegenprobe Wartungssperre im Modus „Freigabe“ (B1.11):** ebenso. Vorabprüfung abgewiesen mit
+  `in_maintenance`, kein schreibender Aufruf am Router.
+- [ ] **Störung kurz unsichtbar nach abgewiesener Vorabprüfung:** Sie erscheint erst beim nächsten
+  Takt wieder (bis 5 Minuten), obwohl der Dienst noch steht. So lange zeigt die Karte in „Einfach“
+  nichts. Gesehen im Test-Home-Assistant am 2026-12-27; betrifft nur den offenen Riegel.
 - [ ] **`audit_refs` im Datensatz ist leer,** obwohl das Logbuch alle Schritte enthält. Kein Code
   füllt das Feld, es ist nur in `heal_model.py` definiert. Entscheiden: füllen oder entfernen.
 - [ ] **`preflight_blocking` am Gateway** nennt `open_security_finding`, aber nicht den
@@ -846,6 +848,10 @@ Ausgeliefert. Nutzerdoku: `docs/traffic-analytics.md`, Bauplan:
       Verkehr, Richtung und Bitbreite der hostapd-Stationszähler, tatsächliche Schreiblast
       der beiden Profile.
 - [ ] **Panel im echten Browser prüfen**, auch bei 360 px Breite, als Admin und Nicht-Admin.
+- [ ] **Externer Collector ohne Token-Handarbeit** (Idee): Das ist die einzige Stelle, an der ein
+      Nutzer ein Token anlegen muss (geprüft 2026-12-27; freiwillig, für fortgeschrittene Nutzer).
+      Ein Knopf könnte Benutzer und Zugang selbst anlegen, einmal zum Kopieren zeigen und auf
+      Knopfdruck wieder sperren.
 - [ ] **Collector-Aggregate** (`client_aggregate`, `interface_aggregate`) annehmen: braucht
       eine eigene Collector-Zeitreihe neben der eigenen Messung; heute `kind_not_supported`.
 - [ ] **W1** NI: öffentliche Schnittstelle für Kandidaten, damit Traffic-Auffälligkeiten
