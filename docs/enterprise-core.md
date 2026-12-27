@@ -138,7 +138,7 @@ IP-Adressen, Hostnamen oder Geheimnisse. Wiederholte Fehler werden 24 Stunden la
 gezählt, nicht erneut gemeldet; Pflicht-Einträge (Freigaben, Export, Löschen, ACL,
 SSH-Pins) werden immer einzeln geschrieben.
 
-## Versionsspeicher (für ein späteres Backup-Modul)
+## Versionsspeicher (genutzt vom Configuration Manager)
 
 - Ablage unter dem HA-Konfigurationsordner, nie unter `www`; höchstens 50 MB je Router,
   250 MB gesamt.

@@ -308,10 +308,11 @@ Stand: 2026-12-27 · Version: v1.59.14
 - [ ] **Vorprüfung vor dem Update: „Drucker unavailable“ wird als „kein Druck“ gewertet.**
   Klären, ob ein nicht erreichbarer Drucker als sicher gelten darf oder als unbekannt sperren
   muss.
-- [x] **Abnahme des Self-Healing-Schreibwegs über das Panel** an ap5 bestanden (2026-12-22,
-  Test-Build, inzwischen zurückgebaut).
+- [x] **Abnahme des Self-Healing-Schreibwegs über das Panel** an ap5 im Kern bestanden
+  (2026-12-22, Test-Build, inzwischen zurückgebaut). Drei Gegenproben sind nicht belegt, siehe
+  „Nachtrag: Ergebnis Teil B“ in `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`.
 - [ ] **Abnahme am Gateway** steht aus (Schritte in `docs/self-healing.md` Abschnitt 18).
-  `WRITE_PATH_RELEASED` nur mit Freigabe des Nutzers öffnen.
+  `WRITE_PATH_RELEASED` erst nach der Abnahme und nur mit Freigabe des Nutzers öffnen.
 - [ ] **Test mit Zeitgrenze:** `tests/test_core_masking.py::TestHostileNesting::test_wide_dict`
   prüft auf unter 2 s und fällt unter hoher Last aus (z. B. mehrere Sitzungen testen
   gleichzeitig).
@@ -349,8 +350,9 @@ Stand: 2026-12-27 · Version: v1.59.14
 ### Offen aus 1.59.1 (Router-Karte #130, Self-Healing C2-F #129)
 
 - [x] **An der echten Instanz geprüft** (Teil A, A12): Gateway zeigt genau WAN, LAN1–LAN3, jeder AP
-  nur seine Buchsen, Kabel docken an die richtigen Buchsen.
-- [ ] **Rest von A12:** Blinken der LED bei wechselndem Verkehr beobachten.
+  nur seine Buchsen, Kabel zu ap2, ap3 und ap5 docken an die richtigen Buchsen.
+- [ ] **Rest von A12:** Blinken der LED bei wechselndem Verkehr beobachten; Kabel zu ap4, ap7
+  und zum Switch anklicken.
 - [ ] **swconfig-Geräte (ohne DSA) zeigen nur `eth0` als Buchse**, weil ihre Switch-Ports keine
   eigenen Netdevs haben; Ports dort aus `swconfig`/`switch_vlan` ableiten (neue Datenquelle,
   eigener Plan).

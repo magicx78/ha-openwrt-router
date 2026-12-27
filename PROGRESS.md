@@ -11,7 +11,8 @@ Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.59.14**
 
 - **Enterprise-Module (1.40 bis 1.52):** Network Intelligence, Client-Stabilität, Enterprise Core,
   Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics und
-  Zeitreise. Jedes Modul hat eine eigene Seite unter `docs/`.
+  Zeitreise. Jedes Modul außer WiFi RF hat eine eigene Seite
+  unter `docs/`.
 - **Netz und Geräte (1.54 bis 1.57):** verwalteter Switch per SNMP, Sturm- und
   Schleifen-Warnungen, Master-Router, automatische Erkennung, Port-Belegung.
 - **Panel (1.58 bis 1.59):** Router-Karte für alle Router, Handy-Bedienung, Kanalplan mit
