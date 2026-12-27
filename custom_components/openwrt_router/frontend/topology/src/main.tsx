@@ -13,6 +13,7 @@ import topologyCSS from './topology.css?inline';
 import simpleCSS from './simple/simple.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
+import { createGuestApi, type GuestApi } from './simple/guestApi';
 import { adaptSnapshot, createIntelApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
 import { MOCK_DATA, mockPoll } from './mockData';
@@ -51,6 +52,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _hass: HassLike | null = null;
   // Network intelligence client (P7); reads the current hass on every call.
   private readonly _intel = createIntelApi(() => this._hass);
+  private readonly _guest = createGuestApi(() => this._hass);
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
   private _retryTimer: ReturnType<typeof setTimeout> | null = null;
   private _fetching = false;
@@ -234,7 +236,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} isAdmin={this._hass?.user?.is_admin === true} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} isAdmin={this._hass?.user?.is_admin === true} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -334,12 +336,20 @@ if (rootEl) {
   const devIntel = import.meta.env.DEV && devParams.has('diagnosemock') ? createIntelApi(() => null) : undefined;
   // ?nonadmin starts like a user without admin rights (view "Einfach").
   const devRoot = createRoot(devContainer);
+  let devGuest: GuestApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} isAdmin={!devParams.has('nonadmin')} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} isAdmin={!devParams.has('nonadmin')} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
+  // DEV ONLY — invented guest networks; dropped from the production build.
+  if (import.meta.env.DEV) {
+    void import('./simple/guestMock').then(m => {
+      devGuest = m.createMockGuestApi(!devParams.has('nonadmin'));
+      renderDev(MOCK_DATA);
+    });
+  }
   // DEV ONLY — a "poll" every 10 s moves the mock's byte counters on wan,
   // lan1 and lan2 (lan3 stays put), so the activity LEDs can be watched.
   if (import.meta.env.DEV && !devParams.has('switchmock')) {

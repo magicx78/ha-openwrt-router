@@ -357,9 +357,10 @@ test('no switch or apply buttons: the module only observes and recommends', () =
   }
 });
 
+// uqr only draws the QR code of the guest Wi-Fi (src/simple/GuestWifiCard.tsx).
 test('no new chart library: the timeline is plain SVG', () => {
   const pkg = JSON.parse(readFileSync(join(here, '../../../package.json'), 'utf8'));
-  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['react', 'react-dom']);
+  assert.deepEqual(Object.keys(pkg.dependencies).sort(), ['react', 'react-dom', 'uqr']);
   const chart = SRC.find(([n]) => n === 'WifiTimeline.tsx')[1];
   assert.match(chart, /<svg/);
   assert.match(chart, /<polyline/);

@@ -9,16 +9,18 @@ import type { IntelApi } from '../api';
 import type { SidebarTab } from '../components/Sidebar';
 import { TopologyView } from '../TopologyView';
 import { SimpleView } from './SimpleView';
+import type { GuestApi } from './guestApi';
 import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
 
 interface Props {
   data: TopologyData;
   intel?: IntelApi;
+  guest?: GuestApi;
   /** Decides only which view a browser without a saved choice starts with. */
   isAdmin: boolean;
 }
 
-export function PanelRoot({ data, intel, isAdmin }: Props) {
+export function PanelRoot({ data, intel, guest, isAdmin }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -30,7 +32,7 @@ export function PanelRoot({ data, intel, isAdmin }: Props) {
   const onViewChange = useCallback((next: ViewMode) => change(next), [change]);
 
   return view === 'simple' ? (
-    <SimpleView data={data} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+    <SimpleView data={data} guest={guest} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
   ) : (
     <TopologyView data={data} intel={intel} initialTab={startTab} onViewChange={onViewChange} />
   );

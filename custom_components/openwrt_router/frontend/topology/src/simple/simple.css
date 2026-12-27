@@ -198,6 +198,32 @@
 .simple-help summary { min-height: 48px; padding: 13px 4px; font-size: 16px; color: var(--text-primary); cursor: pointer; }
 .simple-help p { padding: 0 4px 16px; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
 
+/* ── Guest Wi-Fi ─────────────────────────────────────────────────────────── */
+.guest-row { padding: 10px 0; }
+.guest-row__head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.simple-link.guest-main { margin-top: 0; }
+.simple-link:disabled { opacity: 0.5; cursor: default; }
+.guest-access { display: flex; flex-wrap: wrap; gap: 20px; padding: 14px 0; }
+.guest-qr { width: 240px; max-width: 100%; height: auto; border-radius: var(--radius-xs); }
+.guest-qr__light { fill: var(--qr-light); }
+.guest-qr__dark { fill: var(--qr-dark); }
+.guest-access__text { flex: 1; min-width: 200px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.guest-access__text dt { margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+.guest-access__text dd { font-size: 17px; color: var(--text-strong); overflow-wrap: anywhere; }
+.guest-access__password { font-family: monospace; user-select: all; }
+.guest-manage, .guest-other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 4px 0 10px; }
+.guest-manage label, .guest-other label {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text-primary); cursor: pointer;
+}
+.guest-manage input, .guest-other input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--acid); }
+.guest-manage .simple-link, .guest-other .simple-link { margin-top: 0; }
+.guest-other select {
+  min-height: 44px; max-width: 100%; padding: 0 10px; font-size: 16px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-xs);
+  background: var(--surface); color: var(--text-primary);
+}
+.guest-error { padding: 10px 0; font-size: 15px; line-height: 1.45; color: var(--warn); }
+
 @media (max-width: 640px) {
   .simple-head { padding: 8px 14px; }
   .simple-main { padding: 14px 14px 24px; }
