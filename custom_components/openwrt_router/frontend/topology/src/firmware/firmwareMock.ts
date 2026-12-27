@@ -1,4 +1,4 @@
-/** firmwareMock.ts — invented routers for the dev page (?firmwaremock[=locked|fail]) and the tests. */
+/** firmwareMock.ts — invented routers for the dev page (?firmwaremock[=locked|trial|fail]) and the tests. */
 
 import { TopologyFetchError } from '../api';
 import type { FirmwareApi, FirmwareRouter, FirmwareRunItem, FirmwareState, FirmwareStep } from './firmwareApi';
@@ -26,6 +26,10 @@ const STEPS: FirmwareStep[] = ['checking', 'backup', 'building', 'installing', '
 export function createMockFirmwareApi(scenario = 'default', pace = 1500, isAdmin = true): FirmwareApi {
   const state: FirmwareState = structuredClone(MOCK_FIRMWARE);
   state.released = scenario !== 'locked';
+  if (scenario === 'trial') {
+    state.trial = true;
+    state.routers.filter(r => r.blocked === null && r.entry_id !== 'e2').forEach(r => { r.blocked = 'not_released'; });
+  }
   const answer = async () => structuredClone(state);
   const refuse = (code: string) => new TopologyFetchError('HTTP 409', 409, code);
 

@@ -1,13 +1,13 @@
 # PROGRESS — OpenWrt HA Integration
 
-Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.65.0**
+Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.66.0**
 
 > Detaillierte Session-Protokolle bis v1.13.0 liegen in der Git-Historie dieser Datei;
 > vollständige Release-Details in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Status: v1.40.0 – v1.65.0 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
+## Status: v1.40.0 – v1.66.0 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
 
 - **Enterprise-Module (1.40 bis 1.52):** Network Intelligence, Client-Stabilität, Enterprise Core,
   Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics und
@@ -33,6 +33,9 @@ Entwicklungsprotokoll · Stand: 2026-12-27 · Aktuell: **v1.65.0**
 - **Schutz und Handy (1.65):** Mesh und Uplink lassen sich nicht mehr aus Versehen ausschalten, Clients und
   Verkabelung am Handy lesbar, Zeitreise aus der Topologie. Internet-Pause und OpenWrt-Updates per Klick
   sind fertig gebaut und gesperrt.
+- **Feinschliff und erster Router (1.66):** Verkehr je Port aus dem Backend, Router-Anordnung für alle, Namen an
+  Access Points, keine doppelte Sicherung nach einem Neustart. OpenWrt-Updates per Klick sind für genau einen
+  Router geöffnet, nur mit Backup.
 - **Self-Healing (1.53 bis 1.59):** beobachtet nur. Der Schreibweg für einen freigegebenen
   dnsmasq-Neustart ist gebaut und am 2026-12-22 mit einem Test-Build an einem Access Point
   erprobt; im Release bleibt er gesperrt, bis der Nutzer entscheidet.

@@ -52,6 +52,7 @@ from custom_components.openwrt_router.const import (
     SIGNAL_CLIENT_STABILITY,
 )
 from custom_components.openwrt_router.coordinator import LogBatch
+from custom_components.openwrt_router.fleet import fleet_client_names
 from custom_components.openwrt_router.log_parser import (
     CATEGORY_WIFI,
     WIFI_CONNECTED,
@@ -254,6 +255,45 @@ def test_client_list_maps_rates_band_signal_and_ip() -> None:
     assert by[M2].ip_visible  # from the fleet leases
     assert by[M3].band is None and by[M3].rssi is None and not by[M3].ip_visible
     assert poll.fresh and poll.router == "r1" and poll.interval == 60.0
+
+
+def test_client_of_an_access_point_gets_name_and_ip_of_the_dhcp_router() -> None:
+    """An access point has no leases: only the gateway knows both."""
+    poll = poll_input(
+        facts(client(M1), client(M2, hostname="own", ip="10.0.0.2"), client(M3)),
+        interval=60.0,
+        infra={},
+        names={M1: ("phone", "10.0.0.1"), M2: ("other", "10.0.0.9")},
+    )
+    by = {c.mac: c for c in poll.clients}
+    assert (by[M1].hostname, by[M1].ip) == ("phone", "10.0.0.1")
+    assert (by[M2].hostname, by[M2].ip) == ("own", "10.0.0.2")
+    assert (by[M3].hostname, by[M3].ip) == (None, None)
+    # a filled in address is no proof that this poll saw one
+    assert not by[M1].ip_visible
+
+
+def test_fleet_client_names_reads_leases_first_then_arp() -> None:
+    def entry(**data: Any) -> SimpleNamespace:
+        coordinator = SimpleNamespace(data=SimpleNamespace(**data))
+        return SimpleNamespace(runtime_data=SimpleNamespace(coordinator=coordinator))
+
+    hass = make_hass()
+    hass.config_entries.async_loaded_entries.return_value = [
+        entry(dhcp_leases={}, arp_table={M1: "10.0.0.8", M3: "10.0.0.3"}),
+        entry(
+            dhcp_leases={
+                M1.lower(): {"hostname": "phone", "ip": "10.0.0.1"},
+                M2: {"hostname": "", "ip": "10.0.0.2"},
+            }
+        ),
+        SimpleNamespace(runtime_data=None),
+    ]
+    assert fleet_client_names(hass) == {
+        M1: ("phone", "10.0.0.1"),
+        M2: (None, "10.0.0.2"),
+        M3: (None, "10.0.0.3"),
+    }
 
 
 def test_no_client_list_is_not_fresh() -> None:

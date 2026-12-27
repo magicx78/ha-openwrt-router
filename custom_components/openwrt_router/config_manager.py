@@ -782,7 +782,17 @@ class ConfigManagerRuntime:
             else max(usable.created_at, usable.last_seen_at or usable.created_at)
         )
         state.newest_ok_release = None if usable is None else usable.openwrt_version
-        today = _local_day(self.now())
+        now = self.now()
+        today = _local_day(now)
+        slot = self._today_slot(state.router_id)
+        if (
+            state.last_success_at is not None
+            and self._slot_at(state.router_id, slot) <= state.last_success_at <= now
+        ):
+            # An unchanged configuration adds no version: the run only renews
+            # the date of the stored one, whatever its reason was. Without this
+            # every restart would read such a router once more.
+            state.last_scheduled_day = slot
         for record in records:
             if record.reason is BackupReason.SCHEDULED:
                 for when in (record.created_at, record.last_seen_at):

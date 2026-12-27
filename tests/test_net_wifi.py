@@ -746,6 +746,28 @@ async def test_single_client_without_ip_stays_info(engine: NetIntelligence) -> N
 
 
 @pytest.mark.asyncio
+async def test_a_router_on_mesh_is_no_client_without_ip(
+    engine: NetIntelligence,
+) -> None:
+    """Seen live (2026-12-27): the mesh link of an access point stood as a
+    "client without IP address" for 25 days."""
+    context = (frozenset({MAC4}), frozenset(), frozenset())
+    clients = [client(MAC1, since=T0 - 600), client(MAC2, since=T0 - 600)]
+    repeater = data(clients=[], fetched=False)
+    repeater.sta_interfaces = [{"ifname": "phy0-sta0", "mac": MAC1.lower()}]
+    with patch.object(net_engine, "dhcp_context", return_value=context):
+        # before the repeater's first poll its MAC is still unknown
+        engine.ingest("r1", data(clients=clients, fetched=False), T0)
+        engine.ingest("r1", data(clients=clients, fetched=False), T0 + 60)
+        assert len(open_incidents(engine, "wifi_no_ip")) == 2
+        engine.ingest("r2", repeater, T0 + 70)
+        for n in range(2, 5):
+            engine.ingest("r1", data(clients=clients, fetched=False), T0 + n * 60)
+    [incident] = open_incidents(engine, "wifi_no_ip")
+    assert incident.scope_key == MAC2  # a real client is still reported
+
+
+@pytest.mark.asyncio
 async def test_no_ip_is_unknown_without_a_dhcp_view(engine: NetIntelligence) -> None:
     clients = [client(MAC1, since=T0 - 600)]
     with patch.object(net_engine, "dhcp_context", return_value=None):
