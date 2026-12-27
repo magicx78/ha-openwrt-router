@@ -6,7 +6,8 @@ import asyncio
 import ipaddress
 import logging
 import re
-from typing import TYPE_CHECKING, Any, NamedTuple
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 import voluptuous as vol
 from homeassistant.config_entries import (
@@ -19,7 +20,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import Context, callback
-from homeassistant.data_entry_flow import InvalidData
+from homeassistant.data_entry_flow import InvalidData, section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 # Selectors of the configuration manager options (plan 2026-11-18, section 2)
@@ -52,6 +53,8 @@ from .const import (
     ABORT_SWITCH_ALREADY_CONFIGURED,
     ABORT_SWITCH_PORTS_UNKNOWN,
     ABORT_SWITCH_REAUTH,
+    AWAY_DELAY_MAX_S,
+    AWAY_DELAY_MIN_S,
     CONF_COMMUNITY,
     CONF_DEVICE_KIND,
     CONF_EXTENDED_WIFI_SENSORS,
@@ -63,6 +66,7 @@ from .const import (
     CONF_TOPOLOGY_PORT_DEBUG,
     CONFIG_BACKUP_SCHEDULES,
     DEFAULT_ACL_AUTO_DEPLOY,
+    DEFAULT_AWAY_DELAY_S,
     DEFAULT_CONFIG_BACKUP_SCHEDULE,
     DEFAULT_CONFIG_BACKUP_TIME,
     DEFAULT_CONFIG_DRIFT_CHECK,
@@ -95,6 +99,7 @@ from .const import (
     ERROR_UNKNOWN,
     OPT_EXTENDED_WIFI_PREEXISTING,
     OPTION_ACL_AUTO_DEPLOY,
+    OPTION_AWAY_DELAY,
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
@@ -203,6 +208,59 @@ def _validate_host(host: str) -> str | None:
     return None
 
 
+# Sections of the options form; every other field stays on top. Only the form
+# is grouped: options are stored flat, as before.
+# The last section applies to all routers together, the others to one router;
+# the texts of the form say so. A field without a match goes to "router".
+_OPTION_SECTIONS: Final[dict[str, tuple[str, ...]]] = {
+    "router": (),
+    "config_backup": ("config_",),
+    "wifi": (CONF_EXTENDED_WIFI_SENSORS, "wifi_rf_"),
+    "traffic": ("traffic_",),
+    "expert": (OPTION_FOLLOW_MASTER_ENABLED, CONF_TOPOLOGY_PORT_DEBUG),
+    "fleet": (
+        CONF_TOPOLOGY_PANEL_ALL_USERS,
+        "time_machine_",
+        OPTION_SELF_HEALING_ENABLED,
+        OPTION_LLM_CONNECTOR_ENABLED,
+    ),
+}
+_OPTIONS_GUIDE_URL: Final = (
+    "https://github.com/magicx78/ha-openwrt-router/blob/main/docs/router-options.md"
+)
+
+
+def _options_in_sections(schema: vol.Schema) -> vol.Schema:
+    """The flat options schema with its fields grouped, all but one closed."""
+    grouped: dict[str, dict[Any, Any]] = {name: {} for name in _OPTION_SECTIONS}
+    for key, value in schema.schema.items():
+        name = next(
+            (n for n, keys in _OPTION_SECTIONS.items() if str(key).startswith(keys)),
+            "router",
+        )
+        grouped[name][key] = value
+    return vol.Schema(
+        {
+            vol.Required(name): section(
+                vol.Schema(fields), {"collapsed": name != "router"}
+            )
+            for name, fields in grouped.items()
+            if fields
+        }
+    )
+
+
+def _options_flat(user_input: Mapping[str, Any]) -> dict[str, Any]:
+    """The submitted form without its sections."""
+    flat: dict[str, Any] = {}
+    for key, value in user_input.items():
+        if key in _OPTION_SECTIONS and isinstance(value, Mapping):
+            flat.update(value)
+        else:
+            flat[key] = value
+    return flat
+
+
 class OpenWrtOptionsFlow(OptionsFlow):
     """Options flow — extended Wi-Fi sensors, topology debug and panel audience."""
 
@@ -214,6 +272,8 @@ class OpenWrtOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         opts = self.config_entry.options
+        if user_input is not None:
+            user_input = _options_flat(user_input)
         # --- Master router (plan 2026-12-01, P3): box on -> a second step
         if (
             user_input is not None
@@ -391,6 +451,18 @@ class OpenWrtOptionsFlow(OptionsFlow):
             }
         )
         # --- end discovery
+        # Presence: read by the device trackers at every update, no reload.
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_AWAY_DELAY,
+                    default=opts.get(OPTION_AWAY_DELAY, DEFAULT_AWAY_DELAY_S),
+                ): vol.All(
+                    vol.Coerce(int),
+                    vol.Range(min=AWAY_DELAY_MIN_S, max=AWAY_DELAY_MAX_S),
+                )
+            }
+        )
         # --- Hint on new OpenWrt releases: per router, on by default; read
         # after every poll, no listener, no reload.
         schema = schema.extend(
@@ -430,7 +502,11 @@ class OpenWrtOptionsFlow(OptionsFlow):
         # LLM classes it needs; the form shows the fleet state.
         schema = schema.extend(_llm_connector_option_fields(self.hass, opts))
         # --- end LLM connector
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=_options_in_sections(schema),
+            description_placeholders={"guide_url": _OPTIONS_GUIDE_URL},
+        )
 
     async def async_step_follow_master(
         self, user_input: dict[str, Any] | None = None

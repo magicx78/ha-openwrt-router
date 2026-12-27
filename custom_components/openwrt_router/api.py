@@ -140,6 +140,7 @@ from .const import (
     WAN_PROTOS,
 )
 from .mac_utils import is_locally_administered
+from .retry_gate import RetryGate
 from .wifi_band import (
     UCI_BAND_MAP,
     band_from_channel,
@@ -1558,6 +1559,9 @@ class OpenWrtAPI:
         # "ssh", "none". Set on first get_wifi_status() call and reused to
         # avoid retrying known-unavailable APIs on every poll cycle.
         self._wifi_method: str | None = None
+        # Pause before the Wi-Fi methods are probed again after all failed.
+        self._wifi_retry = RetryGate()
+        self._services_warned = False
 
         # AP interfaces derived from the `uci show wireless` of the current
         # SSH Wi-Fi fallback poll; get_ap_interface_details() returns them
@@ -2610,7 +2614,11 @@ class OpenWrtAPI:
             except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
                 self._wifi_method = None
         if self._wifi_method == "none":
-            return []
+            # Not final: a router that is still starting answers none of the
+            # methods either.
+            if not self._wifi_retry.is_due(time.monotonic()):
+                return []
+            self._wifi_method = None
         if self._wifi_method == "wireless":
             try:
                 result = await self._call(
@@ -2646,6 +2654,7 @@ class OpenWrtAPI:
             parsed = self._parse_wireless_status(result)
             if parsed:
                 self._wifi_method = "wireless"
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: network.wireless/status")
                 return parsed
             _LOGGER.debug(
@@ -2662,6 +2671,7 @@ class OpenWrtAPI:
             parsed = self._parse_iwinfo_info(result)
             if parsed:
                 self._wifi_method = "iwinfo"
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: iwinfo/info")
                 return parsed
             _LOGGER.debug("iwinfo/info returned empty result, falling back to UCI")
@@ -2672,24 +2682,28 @@ class OpenWrtAPI:
             values = await self.get_uci_wireless()
             if values:
                 self._wifi_method = "uci"
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: UCI wireless config")
                 return self._parse_uci_wireless(values)
         except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
             _LOGGER.debug("UCI wireless config not available")
 
         # SSH Fallback: try to get WiFi status via SSH script
-        self._ssh_fallback_used = True
         try:
             _LOGGER.debug("Attempting WiFi status via SSH fallback")
             result = await self._get_wifi_status_ssh()
             if result:
                 self._wifi_method = "ssh"
+                # Only now: a router without Wi-Fi is not "on SSH fallback".
+                self._ssh_fallback_used = True
+                self._wifi_retry.reset()
                 _LOGGER.debug("WiFi method: SSH fallback")
                 return result
         except Exception as e:  # noqa: BLE001
             _LOGGER.debug("SSH WiFi fallback failed: %s", e)
 
         self._wifi_method = "none"
+        self._wifi_retry.failed(time.monotonic())
         _LOGGER.debug(
             "No WiFi API available on this router (tried wireless, iwinfo, UCI, SSH)"
         )
@@ -4280,6 +4294,9 @@ class OpenWrtAPI:
             raise OpenWrtResponseError("SSH uci show wireless: subprocess error")
         if rc != 0:
             error_msg = stderr.decode(errors="replace").strip()
+            if "Entry not found" in error_msg:
+                _LOGGER.debug("No wireless config on this router (SSH)")
+                return []
             _LOGGER.error("SSH WiFi status (uci) failed: %s", error_msg)
             raise OpenWrtResponseError(f"SSH uci show wireless failed: {error_msg}")
 
@@ -5804,10 +5821,13 @@ class OpenWrtAPI:
             OpenWrtResponseError,
             OpenWrtAuthError,
         ) as err:
-            _LOGGER.warning(
+            # Asked again now and then while it fails: warn only once.
+            _LOGGER.log(
+                logging.DEBUG if self._services_warned else logging.WARNING,
                 "Could not fetch service list (service/list + rc/list failed): %s",
                 err,
             )
+            self._services_warned = True
             return services
         if isinstance(result, dict):
             for svc_name, info in result.items():

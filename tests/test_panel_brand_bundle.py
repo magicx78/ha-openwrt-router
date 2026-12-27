@@ -117,6 +117,8 @@ BUNDLE_VERSIONS = {
     "9e696097c1527d26a7d4c0568c74bd6f04b4934033ff28628d661030ab3bd791": "20261227-vendor1",
     # all of the above together
     "6f8a04ad7e22e73e313326bf501bdc2d2970d97828bafa061a3f0e26c084917c": "20261227-vendor2",
+    # hints name the new labels of the router options
+    "77d48c71c09c34ae5e1b9edbc55a71ced1089acccec8c8f4d90b60be3a5c7d12": "20261227-options1",
 }
 
 CDN_HOSTS = (

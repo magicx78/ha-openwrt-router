@@ -645,6 +645,16 @@ def _inventory_from_document(data: bytes) -> Inventory | None:
     )
 
 
+def _free_bytes(poll_data: Any) -> int | None:
+    """Free space on "/" of the last poll; None when it was not read."""
+    disk = getattr(poll_data, "disk_space", None)
+    primary = disk.get("primary") if isinstance(disk, Mapping) else None
+    free = primary.get("free_mb") if isinstance(primary, Mapping) else None
+    if isinstance(free, bool) or not isinstance(free, (int, float)) or free < 0:
+        return None
+    return int(free * 1024 * 1024)
+
+
 def _inventory_from_info(info: Mapping[str, Any]) -> Inventory:
     """Board and release from ``router_info`` only (no package list)."""
     release = info.get("release")
@@ -2065,6 +2075,9 @@ class ConfigManagerProvider:
             )
         finally:
             self._settle_pin(conn.router_id, api)
+        target_inventory = replace(
+            target_inventory, free_bytes=_free_bytes(conn.coordinator.data)
+        )
         return analysis, source, current.snapshot, target_inventory
 
     async def async_execute_restore(

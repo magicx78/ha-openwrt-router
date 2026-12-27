@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
+from options_kit import flat_schema, flat_texts
 import pytest
 from core_testkit import FakeEntry, make_hass
 
@@ -45,7 +46,7 @@ async def _form(entry: Any, hass: Any) -> dict[str, Any]:
     ) as mock_entry:
         mock_entry.return_value = entry
         result = await flow.async_step_init(user_input=None)
-    keys = {str(k): k for k in result["data_schema"].schema}
+    keys = {str(k): k for k in flat_schema(result["data_schema"])}
     marker = keys[KEY]
     return marker.default() if callable(marker.default) else marker.default
 
@@ -139,9 +140,8 @@ async def test_a_failing_write_through_never_stops_the_save(caplog) -> None:
 
 def test_translations_name_and_describe_the_switch() -> None:
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
-        init = json.loads((ROOT / name).read_text(encoding="utf-8"))["options"]["step"][
-            "init"
-        ]
-        assert KEY in init["data"][KEY] or "(time_machine_enabled)" in init["data"][KEY]
+        raw = json.loads((ROOT / name).read_text(encoding="utf-8"))
+        init = flat_texts(raw["options"]["step"]["init"])
+        assert init["data"][KEY]
         assert len(init["data_description"][KEY]) > 100, name
     assert config_flow.OPTION_TIME_MACHINE_ENABLED == KEY

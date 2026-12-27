@@ -29,6 +29,8 @@ BUNDLE_VERSIONS = {
     "c41f5af95b56a0e35db072e2ed83a53ff239db49aa8f9492c6a13baeb30e9164": "20261227-cards3",
     # manufacturer for devices that are away, measured signals only
     "9e8633d18d9f844dce1c14f9b54c481cf660d785482061557e6b6775c82fabca": "20261227-cards4",
+    # the hint names the new label of the panel option
+    "147eb896db41ee538f0818051ac581f94aa9bd61cfa34d624b766c7fca25f884": "20261227-cards5",
 }
 
 

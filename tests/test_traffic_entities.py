@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+from options_kit import flat_texts
 import pytest
 from core_testkit import FakeDisks, FakeEntry, drain, fake_device_registry
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
@@ -481,7 +482,7 @@ def test_translation_keys(name: str) -> None:
     for direction in te.CLIENT_DIRECTIONS:
         name_ = sensors[f"traffic_client_{direction}"]["name"]
         assert "{client}" in name_ and "internet" not in name_.lower()
-    init = data["options"]["step"]["init"]
+    init = flat_texts(data["options"]["step"]["init"])
     for key in (
         "traffic_enabled",
         "traffic_station_detail",

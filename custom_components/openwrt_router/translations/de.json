@@ -3,61 +3,104 @@
     "step": {
       "init": {
         "title": "Router-Optionen",
-        "data": {
-          "extended_wifi_sensors": "Erweiterte WLAN-Sensoren (Funk, AP, Port)",
-          "topology_port_debug": "Port-Zuordnungs-Debugdaten im Topology-Snapshot",
-          "topology_panel_all_users": "Topologie-Panel allen Benutzern anzeigen",
-          "config_backup_enabled": "Konfigurations-Backup (config_backup_enabled)",
-          "config_backup_schedule": "Automatisches Konfigurations-Backup (config_backup_schedule)",
-          "config_backup_time": "Uhrzeit des täglichen Backups (config_backup_time)",
-          "config_drift_check": "Auf Konfigurationsänderungen prüfen (config_drift_check)",
-          "wifi_rf_enabled": "WLAN-Funkanalyse (wifi_rf_enabled)",
-          "wifi_rf_get_status": "Kanalauslastung aus hostapd (wifi_rf_get_status)",
-          "wifi_rf_assoclist": "Wiederholungszähler der Clients aus iwinfo (wifi_rf_assoclist)",
-          "wifi_rf_lists_at_start": "Kanal- und Sendeleistungsgrenzen beim Start (wifi_rf_lists_at_start)",
-          "wifi_rf_survey": "Kanal-Survey, spätere Stufe (wifi_rf_survey)",
-          "wifi_rf_every_n_polls": "Zusätzliche Funk-Abfragen alle N Abfragen (wifi_rf_every_n_polls)",
-          "traffic_enabled": "Traffic-Analyse (traffic_enabled)",
-          "traffic_station_detail": "WLAN-Client-Zähler aus iwinfo (traffic_station_detail)",
-          "traffic_sysfs_fallback": "Schnittstellen-Zähler aus sysfs als Ersatz (traffic_sysfs_fallback)",
-          "traffic_offload_probe": "Flow-Offloading einmal prüfen (traffic_offload_probe)",
-          "traffic_history_profile": "Tiefe des Traffic-Verlaufs (traffic_history_profile)",
-          "time_machine_enabled": "Network Time Machine für alle Router (time_machine_enabled)",
-          "time_machine_clients": "Client-Verläufe in der Time Machine (time_machine_clients)",
-          "self_healing_enabled": "Self-Healing für alle Router (self_healing_enabled)",
-          "follow_master_enabled": "Master für andere Router: WLAN-Netze folgen diesem Router (follow_master_enabled)",
-          "discovery_suggest": "Weitere OpenWrt-Geräte im LAN vorschlagen (discovery_suggest)",
-          "release_check_enabled": "Hinweis auf neue OpenWrt-Versionen (release_check_enabled)",
-          "llm_connector_enabled": "Nur lesender LLM-Zugang für alle Router (llm_connector_enabled)",
-          "acl_auto_deploy": "Rechte-Datei auf dem Router aktuell halten (acl_auto_deploy)"
-        },
-        "data_description": {
-          "extended_wifi_sensors": "Schaltet alle Sensoren pro Funkmodul, pro SSID (AP) und pro Port dieses Routers auf einmal ein statt einzeln. Ausschalten deaktiviert nur die Sensoren, die dieser Schalter eingeschaltet hat; selbst deaktivierte Sensoren bleiben unberührt. Wirksam nach etwa 30 Sekunden.",
-          "topology_port_debug": "Rohe Port-Zuordnungsdaten (FDB/DHCP/ARP-Treffer und Zuordnungsgründe) im Topology-Snapshot-Endpoint mitliefern. HA-Diagnostics bleiben immer redacted.",
-          "topology_panel_all_users": "Macht das Seitenleisten-Panel „Network Topology“ und seine Snapshot-API für alle Home-Assistant-Benutzer verfügbar, nicht nur für Administratoren. Die Topologie enthält DHCP-Leases, ARP-/Switch-Tabellen, die WAN-IP und DDNS-Angaben. Das Panel gilt für alle Router gemeinsam: Es ist für alle Benutzer offen, sobald ein Router diese Option aktiviert hat.",
-          "config_backup_enabled": "Erlaubt das Konfigurations-Backup dieses Routers (alle config.*-Fähigkeiten und die optionale ACL-Stufe „config_backup_read“). Standardmäßig aus. Der Schalter erscheint, sobald ein Konfigurations-Provider (Backup-Engine) installiert ist oder solange er an ist; ohne Provider hat er keine Wirkung. Ausschalten stoppt sofort jedes Backup, jede Prüfung und jeden Vergleich für diesen Router; gespeicherte Versionen bleiben. Achtung: Ein Backup enthält ALLE Router-Geheimnisse: /etc/shadow (Passwort-Hashes aller Router-Logins, auch root), private Schlüssel (SSH-Host-Keys, VPN- und TLS-Schlüssel) sowie die WLAN-, VPN- und DDNS-Passwörter.",
-          "config_backup_schedule": "Täglich: ein Backup pro Tag zur unten gewählten Uhrzeit; jeder Router startet mit seinem eigenen festen Versatz von bis zu einer Stunde, so laufen nie alle gleichzeitig. Aus: nur manuelle Backups und Drift-Versionen. Wirkt nur, solange das Konfigurations-Backup eingeschaltet ist.",
-          "config_backup_time": "Ortszeit von Home Assistant. Ein täglicher Lauf, der verpasst wurde, weil Home Assistant aus war, wird am selben Tag nachgeholt.",
-          "config_drift_check": "Vergleicht den Router mit seiner letzten Version, wenn die abgefragten Daten eine konfigurationsnahe Änderung zeigen (5 Minuten nach der Änderung, höchstens einmal pro Stunde). Eine erkannte Änderung wird als neue Version gespeichert (höchstens vier pro Tag). Aus: keine Drift-Prüfung.",
-          "wifi_rf_enabled": "Wertet die WLAN-Funkmodule dieses Routers aus (Auslastung, Rauschen, Konflikte, Client-Qualität, Empfehlungen). Standardmäßig aus. Allein nutzt es nur die Daten, die die Integration ohnehin abfragt, und schickt keine zusätzliche Anfrage an den Router; jede zusätzliche Abfrage unten hat einen eigenen Schalter. Am Router wird nie etwas geändert und kein Scan gestartet.",
-          "wifi_rf_get_status": "Liest alle N Abfragen einmal pro Funkmodul hostapd get_status, um die echte Kanalauslastung aus den Belegt-Zählern zu berechnen. Etwa 0,5 KB pro Funkmodul und Abfrage. Wirkt nur mit wifi_rf_enabled.",
-          "wifi_rf_assoclist": "Liest alle N Abfragen einmal pro Access-Point-Schnittstelle iwinfo assoclist für Wiederholungen, fehlgeschlagene Pakete und Verbindungsdauer der Clients. Etwa 0,9 KB pro verbundenem Client. Wirkt nur mit wifi_rf_enabled.",
-          "wifi_rf_lists_at_start": "Liest die erlaubten Kanäle und Sendeleistungsstufen jedes Funkmoduls einmal beim Start und danach nur nach einem Kanal- oder Länderwechsel, nie in der normalen Abfrage. Etwa 2-4 KB pro Funkmodul. Wirkt nur mit wifi_rf_enabled.",
-          "wifi_rf_survey": "Spätere Stufe: liest alle N Abfragen iwinfo survey, aber erst nach bestandener Fähigkeitsprüfung. Die aktuelle Router-ACL erlaubt diese Abfrage nicht; ohne das Recht bleibt sie „nicht bereit“, sonst ändert sich nichts. Auf ath10k-Funkmodulen kann ein Survey den Treiber bis zu 3 Sekunden blockieren. Wirkt nur mit wifi_rf_enabled.",
-          "wifi_rf_every_n_polls": "Takt der zusätzlichen Abfragen oben (1-60, Standard 5). Bei der 60-Sekunden-Abfrage heißt 5 alle 5 Minuten; ein kleineres N liest pro Funkmodul trotzdem höchstens alle 5 Minuten. Die Abfragen pausieren, solange der Router gedrosselt ist oder über den SSH-Rückfall läuft. Kleine Router wie der FRITZ!WLAN Repeater 1750E (54 MB RAM) sollten bei 5 oder mehr bleiben.",
-          "traffic_enabled": "Misst den Verkehr dieses Routers (WAN, Ports, Schnittstellen, VLANs, WLAN-Clients) aus den Zählern, die die Integration ohnehin abfragt, zeigt ihn im Tab Traffic Analytics und legt die Traffic-Sensoren an. Standardmäßig aus. Clients erscheinen nur als Pseudonym, nie mit MAC-Adresse oder Hostname. Ausschalten entfernt die Traffic-Entitäten dieses Routers; der gespeicherte Verlauf bleibt erhalten. Jede zusätzliche Abfrage unten hat einen eigenen Schalter.",
-          "traffic_station_detail": "Liest iwinfo assoclist je Access-Point-Schnittstelle höchstens alle 5 Minuten, um Client-Zähler zu ergänzen, die in der normalen Abfrage fehlen. Braucht traffic_enabled und den Modulschlüssel des Enterprise-Kerns.",
-          "traffic_sysfs_fallback": "Liest Schnittstellen-Zähler aus /sys/class/net höchstens alle 5 Minuten, nur für Schnittstellen, die die normale Abfrage nicht liefert. Braucht traffic_enabled.",
-          "traffic_offload_probe": "Liest die Firewall-Einstellung für Flow-Offloading (uci get) alle 6 Stunden, weil ausgelagerter Verkehr manche Zähler umgeht. Braucht traffic_enabled.",
-          "traffic_history_profile": "Kompakt (Standard): 5-Minuten-Werte für 6 Stunden, stündlich für 14 Tage, täglich für 31 Tage, kein Client-Verlauf auf der Platte. Standard: 5-Minuten-Werte für 1 Tag, stündlich für 14 Tage, täglich für 90 Tage, Client-Verlauf bleibt (täglich für 30 Tage); braucht mehr Speicher. Es gilt das tiefste Profil unter den Routern mit eingeschalteter Traffic-Analyse, für die ganze Flotte.",
-          "time_machine_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Zeigt vergangene Ereignisse auf einer Zeitleiste im Panel: die der vorhandenen Module (Audit-Protokoll, Konfigurationsversionen, Netzwerk-Intelligenz, Security Center) und einen eigenen Verlauf von Ausfällen, Lücken, Funk-, Uplink- und Konfigurationsänderungen, 14 Tage lang in einem eigenen Speicher (höchstens 15000 Marken, 2,5 MB). Standardmäßig aus. Keine zusätzliche Router-Abfrage. MAC-Adressen, IP-Adressen, Hostnamen und SSIDs werden nie gespeichert; MAC-Adressen, IP-Adressen und SSIDs werden nie angezeigt. Einen Hostnamen sehen nur Administratoren, nur bei eingeschalteten Client-Verläufen und nur, solange Client-Stabilität den Client noch kennt. Benutzer ohne Administratorrechte sehen nur Infrastruktur und Störungen, und nur solange das Panel für alle Benutzer geöffnet ist. Ausschalten beendet die Aufzeichnung und löscht sofort alle gespeicherten Client-Verläufe, auch wenn der Schalter für Client-Verläufe an bleibt. Der Verlauf von Ausfällen, Lücken und Änderungen bleibt gespeichert; solange die Time Machine aus ist, wird er nicht gekürzt, erst nach dem nächsten Einschalten wieder auf 14 Tage.",
-          "time_machine_clients": "Eigener Schalter, einer für die ganze Flotte, standardmäßig aus; wirkt nur, solange die Time Machine an ist und Client-Stabilität läuft. Zeichnet 14 Tage lang auf, welcher Client wann mit welchem Router und Band verbunden war, Roaming und Trennungen. Clients werden nur als Pseudonym (tmc_…) gespeichert, nie mit MAC, IP-Adresse, Hostname oder SSID; höchstens 200 Marken je Client und Tag. Nur Administratoren sehen Client-Verläufe; der aktuelle Hostname wird ihnen gezeigt, solange Client-Stabilität den Client noch kennt. Ausschalten löscht alle gespeicherten Client-Verläufe.",
-          "self_healing_enabled": "Ein Schalter für die ganze Flotte: hier umgeschaltet gilt er für jeden Router. Standardmäßig an. Nur beobachten: Zeichnet die Wurzelvorfälle der Netzwerk-Intelligenz auf, analysiert sie und zeigt Empfehlungen. Diese Version ändert nie etwas an einem Router: keine eigene Router-Abfrage, keine Reparatur, nichts geschieht von selbst. Dazu kommen ein nur lesender Tab „Self-Healing“ im Panel (seine Daten auch über die Schnittstelle des Panels lesbar), nur lesende Entitäten (sieben für die ganze Flotte und je Router ein Modus-Sensor) und ein Ereignis für jede neue Empfehlung. Gespeichert werden nur Router-Kennungen, Vorfall-Kennungen und Ursachen-Codes, nie MAC-Adressen, IP-Adressen, Hostnamen oder Client-Namen, in einem eigenen Speicher (höchstens 500 Einträge, 1 MB). Nur Administratoren sehen die Einträge; andere Benutzer sehen nur Zahlen, und nur solange das Panel für alle Benutzer geöffnet ist. Drücke auf die vorhandenen Knöpfe und Schalter für Neustart, Dienste und WLAN werden im Audit-Log festgehalten, auch mit diesem Schalter aus; während einer Reparatur würden sie abgelehnt, diese Version startet aber keine. Ausschalten beendet das Modul und entfernt seine Entitäten; die gespeicherten Einträge bleiben.",
-          "follow_master_enabled": "Standardmäßig aus. An: Nach dem Speichern fragt ein zweiter Schritt, welche Router diesem folgen und welche WLAN-Netze. Wird ein solches Netz hier geschaltet (in Home Assistant oder direkt am Router), schaltet dasselbe Netz auf jedem Folger nacheinander mit. Wieder aus: Nichts folgt mehr; die gewählten Router und Netze bleiben gespeichert. Keine neuen Entitäten.",
-          "discovery_suggest": "Sucht in den DHCP-Leases und LLDP-Nachbarn dieses Routers nach OpenWrt-Geräten ohne Eintrag (Hostname „openwrt…“ oder LLDP-Beschreibung „OpenWrt“) und bietet sie unter „Entdeckt“ an. Jeder Kandidat wird pro Home-Assistant-Lauf einmal ohne Passwort geprüft. Kein Netzwerk-Scan.",
-          "release_check_enabled": "Standardmäßig an. Zeigt, ob es für diesen Router eine neuere OpenWrt-Version gibt; installiert wird nie etwas. Dafür lädt Home Assistant höchstens einmal am Tag für alle Router zusammen öffentliche Listen von downloads.openwrt.org und vergleicht sie lokal. Angaben über dich, dein Netz oder deine Geräte werden nicht gesendet; wie bei jeder Webabfrage sieht der Server deine öffentliche IP-Adresse. Aus: Der Hinweis dieses Routers ist nicht verfügbar; ist er bei allen Routern aus, wird nichts abgefragt.",
-          "llm_connector_enabled": "Ein Schalter für die ganze Flotte, standardmäßig aus; nur sichtbar, wenn Home Assistant die nötigen LLM-Funktionen hat (2026.11 oder neuer). An: meldet die nur lesende LLM-Schnittstelle „openwrt_router“ mit sieben Werkzeugen an (Überblick, Router-Details, Gerät finden, Clients, Funkplan, Vorfälle, Self-Healing-Status), nur für Administratoren, zum Beispiel für einen MCP-Client wie Claude Desktop oder Claude Code. Den Client nur mit /api/mcp/openwrt_router verbinden (mit OAuth), nicht mit dem allgemeinen MCP-Zugang. Die Werkzeuge fragen nie einen Router ab und ändern nichts; sie lesen nur die Daten, die die Integration schon hat. Achtung: Jede Antwort geht an den Anbieter des verwendeten Sprachmodells (Hostnamen und IP-Adressen im Klartext, MAC-Adressen nur als Pseudonym). Ein lokales Modell schützt am besten. Nicht im selben Client mit Werkzeugen kombinieren, die etwas ändern können: Netzwerkdaten können Text enthalten, der das Modell lenken will. Ein eigener Administrator-Benutzer für den Client wird empfohlen. Aufrufe werden stündlich im Audit-Log gezählt; höchstens 30 Aufrufe pro Minute und Benutzer.",
-          "acl_auto_deploy": "An: Beim Start der Integration wird die Datei mit den Rechten (rpcd-ACL) auf dem Router geprüft und bei Bedarf neu geschrieben, dabei startet rpcd kurz neu. Aus: Die Datei wird nur gelesen. Wirkt ab dem nächsten Laden dieses Eintrags."
+        "description": "Die Vorgaben passen für die meisten. Du musst hier nichts einschalten. Ausgeschaltet heißt nur: Diese Zusatzfunktion läuft nicht, der Router arbeitet normal weiter.\n\nWas im letzten Abschnitt steht, gilt für alle Router gemeinsam. Alles andere gilt nur für diesen Router. [Ausführliche Erklärung]({guide_url})",
+        "sections": {
+          "router": {
+            "name": "Nur dieser Router: Grundeinstellungen",
+            "data": {
+              "discovery_suggest": "Weitere OpenWrt-Geräte vorschlagen",
+              "release_check_enabled": "Hinweis auf neue OpenWrt-Versionen",
+              "acl_auto_deploy": "Zugriffsrechte auf dem Router aktuell halten",
+              "away_delay": "Wartezeit, bis ein Gerät als abwesend gilt (Sekunden)"
+            },
+            "data_description": {
+              "discovery_suggest": "Zeigt andere OpenWrt-Router im Heimnetz unter „Entdeckt“ an, damit du sie leicht hinzufügen kannst. Empfehlung: an. Aus schadet nicht, wenn schon alle Router eingetragen sind.",
+              "release_check_enabled": "Sagt dir, wenn es für diesen Router eine neuere OpenWrt-Version gibt. Installiert wird nichts. Empfehlung: an.",
+              "acl_auto_deploy": "Prüft beim Start, ob Home Assistant auf dem Router alles Nötige lesen darf, und erneuert die Rechte-Datei bei Bedarf. Empfehlung: an, sonst können nach Updates Werte fehlen.",
+              "away_delay": "So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. Empfehlung: 120. Mehr hilft, wenn ein Handy im Ruhezustand fälschlich als abwesend gilt."
+            }
+          },
+          "config_backup": {
+            "name": "Nur dieser Router: Sicherung der Einstellungen",
+            "data": {
+              "config_backup_enabled": "Einstellungen des Routers sichern",
+              "config_backup_schedule": "Automatisch sichern",
+              "config_backup_time": "Uhrzeit der täglichen Sicherung",
+              "config_drift_check": "Geänderte Einstellungen bemerken"
+            },
+            "data_description": {
+              "config_backup_enabled": "Speichert die Einstellungen des Routers in Home Assistant. Empfehlung: an, wenn nur du Zugriff auf Home Assistant hast. Achtung: Eine Sicherung enthält alle Passwörter und Schlüssel des Routers.",
+              "config_backup_schedule": "Legt jeden Tag von selbst eine Sicherung an. Empfehlung: täglich, wenn du Sicherungen nutzt.",
+              "config_backup_time": "Die Sicherung startet bis zu einer Stunde später, damit nicht alle Router gleichzeitig arbeiten. Empfehlung: nachts.",
+              "config_drift_check": "Meldet, wenn sich Einstellungen am Router geändert haben, und sichert den neuen Stand. Empfehlung: an, wenn du Sicherungen nutzt."
+            }
+          },
+          "wifi": {
+            "name": "Nur dieser Router: WLAN genauer messen",
+            "data": {
+              "extended_wifi_sensors": "Zusätzliche WLAN-Sensoren anlegen",
+              "wifi_rf_enabled": "WLAN-Funkanalyse",
+              "wifi_rf_get_status": "Funkanalyse: Auslastung des Kanals messen",
+              "wifi_rf_assoclist": "Funkanalyse: Übertragungsfehler je Gerät",
+              "wifi_rf_lists_at_start": "Funkanalyse: erlaubte Kanäle lesen",
+              "wifi_rf_survey": "Funkanalyse: Kanal-Messung (vorbereitet)",
+              "wifi_rf_every_n_polls": "Funkanalyse: Abstand der Messungen"
+            },
+            "data_description": {
+              "extended_wifi_sensors": "Schaltet viele Einzelwerte je Funkmodul, WLAN-Name und Anschluss als Sensoren ein. Empfehlung: aus, außer du brauchst sie für eigene Karten oder Automationen.",
+              "wifi_rf_enabled": "Zeigt im Panel, wie voll und gestört das WLAN ist, mit Empfehlungen. Am Router wird nichts geändert. Empfehlung: einschalten, wenn das WLAN langsam ist oder abbricht.",
+              "wifi_rf_get_status": "Liest zusätzlich, wie stark der Funkkanal belegt ist. Empfehlung: an, wenn du die Funkanalyse nutzt. Ohne sie wirkungslos.",
+              "wifi_rf_assoclist": "Liest zusätzlich, bei welchen Geräten Daten mehrfach gesendet werden müssen. Empfehlung: nur an, wenn einzelne Geräte Probleme machen.",
+              "wifi_rf_lists_at_start": "Liest beim Start einmal, welche Kanäle und Sendeleistungen das Gerät erlaubt. Empfehlung: an, wenn du die Funkanalyse nutzt.",
+              "wifi_rf_survey": "Hat zurzeit keine Wirkung, weil dem Router das nötige Recht fehlt. Empfehlung: aus.",
+              "wifi_rf_every_n_polls": "5 heißt: bei jeder fünften Abfrage, also etwa alle 5 Minuten. Empfehlung: 5. Kleinere Werte belasten schwache Router."
+            }
+          },
+          "traffic": {
+            "name": "Nur dieser Router: Datenverkehr messen",
+            "data": {
+              "traffic_enabled": "Datenverkehr messen",
+              "traffic_station_detail": "Fehlende Werte je WLAN-Gerät ergänzen",
+              "traffic_sysfs_fallback": "Fehlende Werte je Anschluss ergänzen",
+              "traffic_offload_probe": "Beschleunigung des Routers berücksichtigen",
+              "traffic_history_profile": "Wie lange Werte aufgehoben werden"
+            },
+            "data_description": {
+              "traffic_enabled": "Zeigt, wie viel über Internet, Anschlüsse und WLAN-Geräte läuft, und legt Sensoren dafür an. Empfehlung: am Internet-Router an, wenn dich der Verbrauch interessiert.",
+              "traffic_station_detail": "Fragt den Router alle 5 Minuten zusätzlich, wenn Werte einzelner Geräte fehlen. Empfehlung: nur an, wenn sie im Panel fehlen.",
+              "traffic_sysfs_fallback": "Fragt den Router alle 5 Minuten zusätzlich, wenn Werte einzelner Anschlüsse fehlen. Empfehlung: nur an, wenn sie im Panel fehlen.",
+              "traffic_offload_probe": "Prüft alle 6 Stunden, ob der Router Daten an der Zählung vorbeileitet. Dann weist das Panel darauf hin. Empfehlung: an, wenn die Mengen zu klein wirken.",
+              "traffic_history_profile": "Kompakt hebt Tageswerte 31 Tage auf, Standard 90 Tage. Das größte Profil gilt für alle Router. Empfehlung: Kompakt."
+            }
+          },
+          "expert": {
+            "name": "Nur dieser Router: für Fortgeschrittene",
+            "data": {
+              "follow_master_enabled": "Andere Router schalten ihr WLAN mit",
+              "topology_port_debug": "Zusatzdaten für die Fehlersuche"
+            },
+            "data_description": {
+              "follow_master_enabled": "Schaltest du ein WLAN an diesem Router ein oder aus, folgen die gewählten Router. Welche, fragt der nächste Schritt. Empfehlung: aus, außer du willst zum Beispiel das Gäste-WLAN überall zugleich schalten.",
+              "topology_port_debug": "Liefert Rohdaten zur Zuordnung der Anschlüsse mit. Empfehlung: aus, außer jemand bittet dich bei einer Fehlersuche darum."
+            }
+          },
+          "fleet": {
+            "name": "Für alle Router gemeinsam",
+            "data": {
+              "topology_panel_all_users": "Panel für alle Benutzer öffnen",
+              "time_machine_enabled": "Zeitreise: Ereignisse aufzeichnen",
+              "time_machine_clients": "Zeitreise: auch WLAN-Geräte aufzeichnen",
+              "self_healing_enabled": "Selbstheilung: Störungen beobachten",
+              "llm_connector_enabled": "KI-Assistenten dürfen Netzwerkdaten lesen"
+            },
+            "data_description": {
+              "topology_panel_all_users": "Auch Benutzer ohne Administratorrechte sehen dann das Panel mit allen Geräten und Adressen im Heimnetz. Ein Router mit dieser Wahl genügt, zum Schließen muss sie bei allen aus sein. Empfehlung: aus.",
+              "time_machine_enabled": "Hält 14 Tage lang fest, wann etwas ausgefallen ist oder sich geändert hat. Ohne zusätzliche Abfragen am Router. Empfehlung: an, wenn du Störungen später nachsehen willst.",
+              "time_machine_clients": "Hält zusätzlich fest, welches Gerät wann mit welchem Router verbunden war. Nur Administratoren sehen das. Empfehlung: aus, außer du suchst einen Fehler. Ausschalten löscht diese Aufzeichnung.",
+              "self_healing_enabled": "Erkennt Störungen und zeigt, was hilft. An den Routern wird nichts geändert. Empfehlung: an.",
+              "llm_connector_enabled": "Ein KI-Programm, das du selbst verbindest, kann Fragen zum Netzwerk beantworten, aber nichts ändern. Namen und Adressen deiner Geräte gehen dabei an dessen Anbieter. Empfehlung: aus, wenn du das nicht nutzt."
+            }
+          }
         }
       },
       "switch": {
@@ -287,7 +330,7 @@
       },
       "rights_manual": {
         "title": "Selbst einrichten per SSH",
-        "description": "Melde dich mit `ssh root@{host}` am Router an.\n\n**1. Fehlende Pakete installieren** (die passende Zeile, der Router braucht dafür Internet)\n\n{packages}\n\n**2. Rechte eintragen**\n\n{commands}\n\nOptional: Mit dem Paket `lldpd` erkennt die Integration die Verkabelung zwischen Routern zuverlässiger.\n\nMit **OK** wird erneut geprüft."
+        "description": "Melde dich mit `ssh root@{host}` am Router an.\n\n**1. Fehlende Pakete installieren** (die passende Zeile, der Router braucht dafür Internet)\n\n{packages}\n\n**2. Rechte eintragen**\n\n{commands}\n\nOptional: Mit dem Paket `lldpd` erkennt die Integration die Verkabelung zwischen Routern zuverlässiger. Home Assistant liest sie meist über SSH, die SSH-Anmeldung muss also auch funktionieren.\n\nMit **OK** wird erneut geprüft."
       },
       "finish": {
         "title": "Fertig eingerichtet",
@@ -955,6 +998,22 @@
     "openwrt_outdated": {
       "title": "OpenWrt {release} ist verfügbar",
       "description": "Diese Router haben eine ältere OpenWrt-Version als die neueste, die es für sie gibt ({release}):\n\n{routers}\n\nNeue OpenWrt-Versionen schließen auch Sicherheitslücken. [Änderungen in dieser Version]({url})\n\nDie Integration zeigt das nur an und installiert nie Firmware. Vor einem Update die Konfiguration sichern und genau das Abbild für dieses Gerät nehmen, zum Beispiel aus dem [OpenWrt Firmware Selector]({selector}). Der Wechsel auf eine andere Versionsreihe (die ersten beiden Zahlen) kann Handarbeit brauchen; vorher die Hinweise zur Version lesen.\n\nDieser Hinweis verschwindet, sobald die Router aktualisiert sind. Ignorieren gilt bis zur nächsten Version. In den Optionen lässt er sich je Router abschalten."
+    },
+    "ssh_fallback": {
+      "title": "OpenWrt-Router {router} wird über SSH abgefragt",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Rechte auf {router} einrichten",
+            "description": "Der Router {router} gibt Home Assistant nicht alle nötigen Rechte. Einige Werte werden deshalb über SSH gelesen. Das belastet den Router stärker, darum wird er nur alle paar Minuten abgefragt.\n\n**OK** schreibt eine Datei mit den nötigen Rechten auf den Router (`/usr/share/rpcd/acl.d/ha-openwrt-router.json`) und startet dort den Dienst `rpcd` neu. Sonst wird nichts geändert. Eine im Panel freigegebene Datei bleibt erhalten."
+          }
+        },
+        "abort": {
+          "not_loaded": "Der Router ist gerade nicht verbunden. Versuche es wieder, wenn er erreichbar ist.",
+          "write_failed": "Die Datei ließ sich nicht auf {router} schreiben. Die [Anleitung]({guide_url}) zeigt die Befehle zum Selbsteingeben.",
+          "already_current": "Die Rechte-Datei auf {router} ist schon aktuell, es wurde nichts geändert. Es fehlt etwas anderes, meist ein Paket. Die [Anleitung]({guide_url}) nennt sie."
+        }
+      }
     }
   },
   "selector": {

@@ -229,7 +229,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
             <strong>Nur für Administratoren.</strong>{' '}
             Die Netzwerk-Topologie ist auf Administratoren beschränkt. Ein Administrator
             kann sie in den Optionen der OpenWrt-Router-Integration
-            („Topologie-Panel allen Benutzern anzeigen“) für alle Benutzer freigeben.
+            („Panel für alle Benutzer öffnen“) für alle Benutzer freigeben.
           </div>,
         );
         return;

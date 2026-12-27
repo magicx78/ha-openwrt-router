@@ -769,6 +769,24 @@ class TestLastKnownName:
             assert tracker.is_connected is False
         assert tracker.name == "laptop-test"
 
+    @pytest.mark.parametrize(
+        ("option", "seconds"), [(600, 600), (5, 120), (True, 120), ("x", 120)]
+    )
+    def test_away_delay_is_an_option(self, option, seconds):
+        clients = [{CLIENT_KEY_MAC: _MAC_X, "hostname": "laptop-test"}]
+        entry_a = _entry("entry_a", _coordinator(clients))
+        entry_a.options = {"away_delay": option}
+        tracker = _owned_tracker(entry_a, [], _MAC_X)
+        assert tracker.is_connected is True
+        clients.clear()
+        now = time.monotonic()
+        with patch(
+            "custom_components.openwrt_router.device_tracker.time.monotonic",
+            side_effect=[now, now + seconds - 1, now + seconds + 1],
+        ):
+            held = [tracker.is_connected for _ in range(3)]
+        assert held == [True, True, False]
+
     def test_seeded_last_name_used_while_absent(self):
         entry_a = _entry("entry_a", _coordinator([]))
         tracker = OpenWrtClientTrackerEntity(
