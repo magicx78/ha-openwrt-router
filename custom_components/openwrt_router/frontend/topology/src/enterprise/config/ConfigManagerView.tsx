@@ -43,6 +43,9 @@ import { ConfigDriftPanel } from './ConfigDriftPanel';
 import { ConfigRestoreCheck } from './ConfigRestoreCheck';
 import { ConfigApprovalDialog } from './ConfigApprovalDialog';
 import { ConfigAccessPanel } from './ConfigAccessPanel';
+import { ConfigEncryption } from './ConfigEncryption';
+import { ConfigRouterCompare } from './ConfigRouterCompare';
+import { ConfigDeleteDialog, ConfigNoteDialog } from './ConfigVersionDialogs';
 import { Badge, ErrorBox, Notice, RiskBadge, Skeleton, Spinner, useBoundedPoll } from './configUi';
 import { TermLabel } from '../../glossary/Glossary';
 
@@ -120,7 +123,10 @@ function RouterList({ routers, now, onOpen }: { routers: RouterSummary[]; now: n
 
 // ── Detail ───────────────────────────────────────────────────────────────
 
-type Modal = { kind: 'export'; version: Version; resume?: Approval } | { kind: 'restore'; version: Version } | null;
+type Modal =
+  | { kind: 'export'; version: Version; resume?: Approval }
+  | { kind: 'restore' | 'note' | 'delete'; version: Version }
+  | null;
 
 function RouterDetailView({ api, summary, fleetBusy, now, readOnly, onBack, reloadOverview }: {
   api: ConfigApi;
@@ -335,7 +341,9 @@ function RouterDetailView({ api, summary, fleetBusy, now, readOnly, onBack, relo
             onChanged={nv => setVersions(prev => (prev ?? []).map(x => (x.backupId === nv.backupId ? nv : x)))}
             onExport={v => setModal({ kind: 'export', version: v })}
             onRestore={v => setModal({ kind: 'restore', version: v })}
-            onCompare={(from, to) => setDiffReq({ from, to, seq: Date.now() })} />
+            onCompare={(from, to) => setDiffReq({ from, to, seq: Date.now() })}
+            onNote={v => setModal({ kind: 'note', version: v })}
+            onDelete={v => setModal({ kind: 'delete', version: v })} />
         )}
       </section>
 
@@ -353,6 +361,17 @@ function RouterDetailView({ api, summary, fleetBusy, now, readOnly, onBack, relo
       {modal?.kind === 'restore' && versions && (
         <ConfigRestoreCheck api={api} versions={versions} initialBackupId={modal.version.backupId}
           routerName={summary.name} readOnly={readOnly} onClose={() => { setModal(null); void load(); }} />
+      )}
+      {modal?.kind === 'note' && (
+        <ConfigNoteDialog api={api} version={modal.version} routerName={summary.name} onClose={() => setModal(null)}
+          onSaved={nv => {
+            setVersions(prev => (prev ?? []).map(x => (x.backupId === nv.backupId ? nv : x)));
+            setModal(null);
+          }} />
+      )}
+      {modal?.kind === 'delete' && (
+        <ConfigDeleteDialog api={api} version={modal.version} routerName={summary.name} onClose={() => setModal(null)}
+          onDeleted={() => { setModal(null); void load(); void reloadOverview(); }} />
       )}
     </div>
   );
@@ -447,10 +466,20 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
       {overview && !summary && overview.routers.length > 0 && (
         <>
           <div className="cfg-hint">
-            Gesichert wird die Router-Konfiguration in Home Assistant. Ein Archiv enthält alle Router-Geheimnisse im Klartext;
-            Export und Wiederherstellung brauchen eine ausdrückliche Bestätigung.
+            Gesichert wird die Router-Konfiguration in Home Assistant. Ein Archiv enthält alle Router-Geheimnisse und liegt ohne
+            Verschlüsselung im Klartext; Export und Wiederherstellung brauchen eine ausdrückliche Bestätigung.
           </div>
           <RouterList routers={overview.routers} now={now} onOpen={setSelected} />
+          {overview.routers.length > 1 && (
+            <section className="cfg-section">
+              <h3 className="cfg-section__title">Router vergleichen</h3>
+              <ConfigRouterCompare api={api} routers={overview.routers} />
+            </section>
+          )}
+          <section className="cfg-section">
+            <h3 className="cfg-section__title"><TermLabel text="Archiv-Verschlüsselung" /></h3>
+            <ConfigEncryption api={api} readOnly={readOnly} />
+          </section>
         </>
       )}
     </div>

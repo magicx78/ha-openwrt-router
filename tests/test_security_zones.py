@@ -308,14 +308,14 @@ def test_zone_map_public_destination_outside_the_map_is_external() -> None:
 # --- C: the format is confirmed: the panel mark goes for fw4 only --------------------------
 
 
-async def test_fw4_conf_detections_mark_only_the_dns_formats(disks) -> None:  # noqa: F811
+async def test_no_detection_is_marked_as_unconfirmed(disks) -> None:  # noqa: F811
     center = await center_for(make_hass(), "r1", enabled=True)
     marks = {d["id"]: d["format_unconfirmed"] for d in center._detections()}
     fw = {k for k in marks if k.startswith("fw_")}
     dns = {k for k in marks if k.startswith("dns_")}
     assert fw == {"fw_blocked", "fw_port_scan_hint", "fw_mgmt_access", "fw_inter_vlan"}
     assert len(dns) == 4
-    assert {k for k, v in marks.items() if v} == dns  # dnsmasq stays unconfirmed
+    assert not any(marks.values())  # dnsmasq seen on OpenWrt in a VM
     center.close()
 
 

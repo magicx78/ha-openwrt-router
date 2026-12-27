@@ -37,19 +37,19 @@ import type {
 
 type Obj = Record<string, unknown>;
 
-function obj(v: unknown): Obj | null {
+export function obj(v: unknown): Obj | null {
   return v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : null;
 }
-function str(v: unknown): string | null {
+export function str(v: unknown): string | null {
   return typeof v === 'string' && v !== '' ? v : null;
 }
-function num(v: unknown): number | null {
+export function num(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 function strList(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : [];
 }
-function objList(v: unknown): Obj[] {
+export function objList(v: unknown): Obj[] {
   return Array.isArray(v) ? v.map(obj).filter((x): x is Obj => x !== null) : [];
 }
 
@@ -149,7 +149,7 @@ export const COMPARISON_LABEL: Record<string, string> = {
 };
 
 export const APPROVAL_ACTION_LABEL: Record<string, string> = {
-  export: 'Export', acl_deploy: 'ACL verteilen', ssh_pin_confirm: 'SSH-Host-Key bestätigen',
+  export: 'Export', delete: 'Löschen', acl_deploy: 'ACL verteilen', ssh_pin_confirm: 'SSH-Host-Key bestätigen',
   ssh_pin_reset: 'SSH-Host-Key vergessen',
 };
 
@@ -191,6 +191,7 @@ export const CAP_REASON_TEXT: Record<string, string> = {
   provider_declined: 'vom Backup-Modul abgelehnt',
   determined_on_first_use: 'wird beim ersten Backup geklärt',
   no_archive: 'Version enthält kein Archiv',
+  no_usable_version: 'noch keine brauchbare Sicherung',
   ssh_pin_pending: 'SSH-Host-Key noch nicht bestätigt',
   ssh_pin_mismatch: 'SSH-Host-Key weicht ab',
 };
@@ -289,7 +290,7 @@ export function parseRouterDetail(raw: unknown): RouterDetail {
 
 function parseArtifacts(v: unknown): Artifact[] {
   const one = (kind: string | null, a: Obj): Artifact | null =>
-    kind ? { kind, sizeBytes: num(a.size_bytes), sha256: str(a.sha256) } : null;
+    kind ? { kind, sizeBytes: num(a.size_bytes), sha256: str(a.sha256), encrypted: a.encrypted === true } : null;
   if (Array.isArray(v)) {
     return objList(v).map(a => one(str(a.kind), a)).filter((a): a is Artifact => a !== null);
   }
@@ -326,6 +327,7 @@ export function parseVersion(raw: unknown): Version {
     artifacts,
     sizeBytes: num(v.size_bytes) ?? (sizes.length ? sizes.reduce((a, b) => a + b, 0) : null),
     sha256: str(v.sha256) ?? main?.sha256 ?? null,
+    encrypted: v.encrypted === true || artifacts.some(a => a.encrypted),
   };
 }
 
@@ -354,7 +356,7 @@ function valueText(v: unknown): string | null {
   return text.length > 500 ? `${text.slice(0, 500)}…` : text;
 }
 
-function parseChange(c: Obj): Change {
+export function parseChange(c: Obj): Change {
   const rawOp = str(c.op) ?? str(c.kind) ?? 'changed';
   const op = (rawOp === 'modified' ? 'changed' : OPS.has(rawOp) ? rawOp : 'changed') as ChangeOp;
   const before = 'old' in c ? c.old : c.before;
@@ -495,8 +497,11 @@ export function parseAclOffer(raw: unknown): { approval: Approval; offer: AclOff
   };
 }
 
-/** Body of R15: the plaintext acknowledgement only when it was given. */
-export function approveBody(options?: { acknowledgePlaintext?: boolean }): Record<string, true> {
+/** Body of R15: an acknowledgement only when it was given. */
+export function approveBody(
+  options?: { acknowledgePlaintext?: boolean; acknowledgeDelete?: boolean },
+): Record<string, true> {
+  if (options?.acknowledgeDelete === true) return { acknowledge_delete: true };
   return options?.acknowledgePlaintext === true ? { acknowledge_plaintext: true } : {};
 }
 
@@ -625,7 +630,11 @@ export const ERROR_TEXT: Record<string, string> = {
   rate_limited: 'Zu früh nach dem letzten manuellen Lauf, bitte später erneut versuchen.',
   plaintext_not_acknowledged:
     'Die Freigabe des Exports braucht die ausdrückliche Bestätigung, dass das Archiv Geheimnisse im Klartext enthält.',
-  version_protected: 'Die Version ist geschützt.',
+  version_protected: 'Die Version ist geschützt. Zum Löschen zuerst den Schutz aufheben.',
+  delete_not_acknowledged: 'Das Löschen braucht die ausdrückliche Bestätigung.',
+  archive_locked: 'Das Archiv ist verschlüsselt. Zuerst mit der Passphrase entsperren.',
+  passphrase_wrong: 'Passphrase oder Notfall-Code stimmt nicht.',
+  encryption_state: 'Dieser Schritt der Verschlüsselung ist gerade nicht möglich. Bitte die Ansicht aktualisieren.',
   provider_conflict: 'Ein anderes Backup-Modul ist angemeldet. Diese Ansicht ist nur lesbar.',
   capability_unavailable: 'Die Funktion ist für diesen Router nicht verfügbar.',
   backup_integrity_failed: 'Die Prüfsumme der gespeicherten Datei stimmt nicht. Es wurde nichts ausgeliefert.',
@@ -665,6 +674,20 @@ const STATUS_TEXT: Record<number, string> = {
   507: 'Der Speicher für Versionen ist voll.',
 };
 
+/** Texts by `details.reason`, more exact than the ones by code. */
+const REASON_ERROR_TEXT: Record<string, string> = {
+  no_usable_version: 'Für einen der beiden Router gibt es noch keine brauchbare Sicherung.',
+  already_on: 'Die Verschlüsselung ist schon eingeschaltet.',
+  off: 'Die Verschlüsselung ist ausgeschaltet.',
+  setup_expired: 'Die Einrichtung ist abgelaufen. Bitte von vorn beginnen.',
+  passphrase_mismatch: 'Die Passphrase ist nicht dieselbe wie im ersten Schritt.',
+  recovery_code_mismatch: 'Der Notfall-Code stimmt nicht. Bitte vom Zettel abtippen.',
+  passphrase_too_short: 'Die Passphrase ist zu kurz: mindestens 12 Zeichen.',
+  passphrase_too_long: 'Die Passphrase ist zu lang: höchstens 200 Zeichen.',
+  passphrase_too_simple: 'Die Passphrase ist zu einfach: mindestens 5 verschiedene Zeichen.',
+  passphrase_control_characters: 'Die Passphrase enthält ein nicht erlaubtes Steuerzeichen.',
+};
+
 export type ErrorKind =
   | 'forbidden' | 'gone' | 'unavailable' | 'conflict' | 'disabled' | 'capability'
   | 'busy' | 'rate_limited' | 'expired' | 'auth' | 'network' | 'other';
@@ -701,15 +724,21 @@ export function errorInfo(err: unknown): ErrorInfo {
     return { kind: 'other', message: 'Unerwarteter Fehler im Panel.', retry: true, retryAfter: null };
   }
   const kind = errorKind(err);
+  const special = err.details.reason ? REASON_ERROR_TEXT[err.details.reason] : undefined;
   const retryAfter = err.retryAfter !== null && err.retryAfter > 0 ? Math.ceil(err.retryAfter) : null;
   let message = ERROR_TEXT[err.code] ?? (err.status !== null ? STATUS_TEXT[err.status] : undefined)
     ?? 'Die Anfrage ist fehlgeschlagen.';
   if (kind === 'disabled') message = OPTION_HINT;
-  else if (kind === 'rate_limited' && retryAfter !== null) {
+  else if (kind === 'rate_limited' && err.details.reason === 'wait') {
+    message = retryAfter !== null
+      ? `Zu viele falsche Versuche. Bitte ${retryAfter} Sekunden warten.`
+      : 'Zu viele falsche Versuche. Bitte etwas warten.';
+  } else if (kind === 'rate_limited' && retryAfter !== null) {
     message = `Zu früh nach dem letzten manuellen Lauf, bitte in ${retryAfter} Sekunden erneut versuchen.`;
   } else if (kind === 'capability' && err.details.reason) {
     message = `${message} Grund: ${label(CAP_REASON_TEXT, err.details.reason)}.`;
   }
+  if (special && (err.code === 'encryption_state' || err.details.reason === 'no_usable_version')) message = special;
   // rate_limited: no retry button; the caller locks its own button for retryAfter.
   const retry = kind !== 'rate_limited' && (err.retryable || ['unavailable', 'network', 'gone', 'busy'].includes(kind));
   return { kind, message, retry, retryAfter };
@@ -1138,6 +1167,7 @@ export interface RestoreWizardState {
 }
 
 export type RestoreEvent =
+  | { type: 'check' }
   | { type: 'checked'; plan: RestorePlan }
   | { type: 'failed'; error: unknown }
   | { type: 'select'; backupId: string }
@@ -1146,7 +1176,7 @@ export type RestoreEvent =
   | { type: 'back' };
 
 export function restoreInit(backupId: string): RestoreWizardState {
-  return { step: 'compat', backupId, plan: null, loading: true, error: null, understood: false };
+  return { step: 'compat', backupId, plan: null, loading: false, error: null, understood: false };
 }
 
 export function restoreCanProceed(s: RestoreWizardState): boolean {
@@ -1161,6 +1191,7 @@ export function restoreCanProceed(s: RestoreWizardState): boolean {
 export function restoreReduce(s: RestoreWizardState, e: RestoreEvent): RestoreWizardState {
   const at = WIZARD_ORDER.indexOf(s.step);
   switch (e.type) {
+    case 'check': return { ...s, plan: null, loading: true, error: null };
     case 'checked': return { ...s, plan: e.plan, loading: false, error: null };
     case 'failed': return { ...s, loading: false, error: e.error };
     case 'select': return restoreInit(e.backupId);

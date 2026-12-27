@@ -138,10 +138,10 @@ Ein Test (`test_core_followup_b7_contract.py`) prüft, dass jede Konstante hier 
 | `usr_` | Benutzer-Pseudonym im Bus-Event (§12.1) | Core | `ACTOR_PSEUDONYM_PREFIX` | nur im Bus-Payload und in der Diagnose |
 | `mac_`, `ipa_`, `hst_`, `ssd_`, `bss_`, `cli_` | Kennungs-Pseudonyme (§13) | Modul (mit eigenem Schlüssel) | `IDENTIFIER_PSEUDONYM_PREFIXES` | `pseudonymise_identifier` |
 | `router.`, `configuration.`, `security.`, `core.` | Event-Namensräume (§12.3) | Core | `CORE_EVENT_NAMESPACES` | `emit` eines Moduls ⇒ `ValueError` |
-| `security_center.`, `net_diagnostics.`, `wifi_rf.`, `self_healing.` | Event-Präfixe bekannter Module (§17.1) | das genannte Modul | `MODULE_EVENT_PREFIXES` | kein anderes Modul registriert darunter |
+| `security_center.`, `net_diagnostics.`, `wifi_rf.`, `traffic_analytics.`, `self_healing.` | Event-Präfixe bekannter Module (§17.1) | das genannte Modul | `MODULE_EVENT_PREFIXES` | kein anderes Modul registriert darunter |
 | `transport.`, `data.`, `stream.`, `pkg.` | Capability-Namensräume des Core (§5) | Core | `CORE_CAPABILITY_NAMESPACES` | kein Detektor darf sie melden |
 | `config.` | Capability-Namensraum des Providers (§5) | Provider | `CONFIG_CAPABILITY_NAMESPACE` | nur über `async_probe` |
-| `security.`, `diag.`, `rf.` | Capability-Namensräume der Module (§17.1) | `security_center`, `net_diagnostics`, `wifi_rf` | `MODULE_CAPABILITY_NAMESPACES`, `RESERVED_NAMESPACES` | Core vergibt dort nichts, außer `rf.txpowerlist`, `rf.survey`, `rf.scan` (`CORE_OWNED_MODULE_CAPABILITIES`) |
+| `security.`, `diag.`, `rf.`, `traffic.` | Capability-Namensräume der Module (§17.1) | `security_center`, `net_diagnostics`, `wifi_rf`, `traffic_analytics` | `MODULE_CAPABILITY_NAMESPACES`, `RESERVED_NAMESPACES` | Core vergibt dort nichts, außer `rf.txpowerlist`, `rf.survey`, `rf.scan` (`CORE_OWNED_MODULE_CAPABILITIES`) |
 | `log.` | geteilter Capability-Namensraum | jedes Modul (als sein eines Präfix) | `RESERVED_NAMESPACES` | Core vergibt dort nichts |
 | `<modul>.` | Aktionsnamen (§6.3) | das Modul | `register_action` | Name muss mit `<modul>.` beginnen; kein Core-Namensraum, keine `GuardedAction` |
 | `core` | Schlüssel-Besitzer (§11.5) | Core | `CORE_KEY_OWNER` | kein Modul heißt so |
@@ -274,7 +274,7 @@ Regeln:
 - Option `config_backup_enabled` aus (`OPTION_CONFIG_BACKUP_ENABLED`): alle `config.*`
   `unavailable`/`disabled`, es wird nicht geprobt.
 - `config.restore` ist in Phase 1 `unavailable`, bis der Provider es meldet (Abschnitt 16).
-- Reservierte Capability-Namensräume `security.`, `diag.`, `rf.`, `log.`
+- Reservierte Capability-Namensräume `security.`, `diag.`, `rf.`, `traffic.`, `log.`
   (`RESERVED_NAMESPACES`, Tabelle §3.1): der Core vergibt dort selbst keine Capability,
   außer `rf.txpowerlist`, `rf.survey`, `rf.scan` (aus der ACL). Module melden darunter eigene
   Capability-Namen über **einen** Detektor mit **einem** Präfix
@@ -502,7 +502,8 @@ class ActionGuardProtocol(Protocol):
                         admin_user_only: bool = False) -> None: ...
 ```
 
-`authorize` ist **synchron** und schreibt immer genau einen Audit-Eintrag.
+`authorize` ist **synchron** und schreibt immer genau einen Audit-Eintrag
+(Ausnahme: ab der sechsten gleichen Ablehnung in 10 Minuten wird nur gezählt, §19.5).
 
 `AuthorizationDecision`:
 
@@ -580,7 +581,7 @@ api.guard.register_action("self_healing.restart_service", ActionClass.CRITICAL,
 | Rechte | Ordner `0o700`, Dateien `0o600` (`STORAGE_DIR_MODE`, `STORAGE_FILE_MODE`) |
 | Schreiben | in `<name>.partial` (neu angelegt mit `O_CREAT \| O_EXCL \| O_NOFOLLOW`, `0o600`; ohne `O_NOFOLLOW` auf der Plattform nur `O_EXCL`), `fsync`, umbenennen; **Indexeintrag zuletzt**. Liegt am `.partial`-Pfad ein Link, eine Junction oder ein Ordner: `StorageError` `reason=partial_not_regular` (`found`), nie gefolgt, Zähler `partial_refused`; eine gleichnamige reguläre Datei (abgebrochener Schreibvorgang desselben Locators) wird entfernt und das Anlegen einmal wiederholt |
 | I/O | jede Datei-Operation im Executor |
-| Format | `StorageRef.storage_format = "plain-v1"` (Klartext, keine eigene Verschlüsselung), `encrypted = False` |
+| Format | `StorageRef.storage_format = "plain-v1"` (Klartext) oder, bei eingeschalteter Archiv-Verschlüsselung, `"sealed-v1"` mit `encrypted = True`, `key_id`, `stored_sha256` (Abschnitt 20) |
 | Grenzen | 50 MiB je Router, 250 MiB gesamt (`DEFAULT_*_STORAGE_LIMIT_BYTES`) |
 | Router entfernt | Ordner nach `removed/<router_id>/`; nie automatisch gelöscht |
 
@@ -911,8 +912,8 @@ wirft bei jedem Fehler `BackupMetadataError` (ältere Formate laufen durch
 
 | Typ | Felder |
 |---|---|
-| `StorageRef` | `locator` (ein Dateiname, Abschnitt 7.1; für Module opak), `kind="file"`, `storage_format="plain-v1"`, `encrypted=False` |
-| `ArtifactRef` | `storage`, `sha256` (64 hex), `size_bytes` (≥ 0), `content_type` |
+| `StorageRef` | `locator` (ein Dateiname, Abschnitt 7.1; für Module opak), `kind="file"`, `storage_format="plain-v1"`, `encrypted=False`, `key_id=None`, `stored_sha256=None` |
+| `ArtifactRef` | `storage`, `sha256` (64 hex, immer des geöffneten Inhalts), `size_bytes` (≥ 0), `content_type` |
 | `ArtifactPayload` | `data: bytes` (nicht in `repr`), `sha256`, `content_type`; Eigenschaft `size_bytes` |
 | `VersionMeta` | `backup_type`, `reason`, `status`, `error_class`, `fetch_method`, `content_hash`, `uci_hash`, `openwrt_version`, `hardware_model`, `board_name`, `compatibility`, `contains_secrets`, `note`, `links`, `correlation_id`, `warnings`, `installation_key_id`. **Kein `created_by`.** |
 | `PutVersionResult` | `record`, `created` |
@@ -1627,6 +1628,7 @@ except CapabilityUnavailableError:
 | `security_center` | `security_center.` | `security.` (oder `log.`) | – | später (`security.`) |
 | `net_diagnostics` | `net_diagnostics.` | `diag.` (oder `log.`) | – | später (`diag.`) |
 | `wifi_rf` | `wifi_rf.` | `rf.` (oder `log.`) | `rf.txpowerlist`, `rf.survey`, `rf.scan` (`CORE_OWNED_MODULE_CAPABILITIES`, aus der ACL) | `rf_scan`, `rf_survey` |
+| `traffic_analytics` | `traffic_analytics.` | `traffic.` (oder `log.`) | – | – (reserviert, noch nichts registriert) |
 | `self_healing` (C2-H, K1-4) | `self_healing.` (die manuellen Drücke schreiben unter dem eigenen Modul `self_healing_manual` mit `self_healing_manual.`) | – | – | – (Neustart über den rpcd-Login, keine eigene ACL-Stufe) |
 | Provider (`config-manager`) | – (der Core sendet `configuration.*`) | `config.` (nur über `async_probe`) | – | `config_backup_read` (nur mit Option) |
 
@@ -1664,8 +1666,8 @@ Gebaut in 1.44.0 (vorher hier nur dokumentiert): gestufte rpcd-ACL als Angebot
 Option `config_backup_enabled`. Offen:
 
 - **Restore auf UCI-Ebene** mit Rollback.
-- **Oberfläche für Freigaben** (Panel/WebSocket) für Export, Löschen, `acl_deploy`,
-  `ssh_pin_confirm`, `ssh_pin_reset`; heute nur Python-API.
+- **Oberfläche für Freigaben** für `installation_key_reset` und Anträge anderer Module.
+  Export, Löschen, `acl_deploy` und die SSH-Pins bedient das Panel „Konfiguration“.
 
 ## 19. Vertragsänderungen seit 5c9d248
 
@@ -1978,6 +1980,47 @@ Wortliste des Reviews waren es noch 7 (`r0kh`, `r1kh`, `pincode`, `param_enc`, `
 
 ### 19.5 Vorgemerkte Folgeschritte (kein Code in dieser Runde)
 
-1. **Guard-Ablehnungen werden nie dedupliziert (N2).** Jede Ablehnung (`security.authorization_denied`, auch `unknown_router` aus #113) schreibt einen eigenen Core-Eintrag in den Sicherheitsring. Code im Prozess, der Ablehnungen in Schleife auslöst, kann damit ältere Core-Einträge verdrängen. Folgeschritt: wiederholte Ablehnungen je (Akteur, Aktion, Grund) zählen (`repeat_count`), statt neu zu schreiben.
+1. **Wiederholte Guard-Ablehnungen (N2), erledigt.** Dieselbe Ablehnung (Akteur, Router, Aktion, Grund) steht je 10 Minuten höchstens fünfmal im Sicherheitsring (`DENIAL_FOLD_AFTER`, `DENIAL_FOLD_WINDOW`). Weitere werden gezählt (`stats["denials_folded"]`) und liefern die ID des letzten Eintrags; der erste Eintrag nach dem Fenster nennt ihre Zahl in `repeated`. Ablehnungen zu einer Freigabe oder Autorisierung bekommen immer einen eigenen Eintrag.
 2. **Modul-Ereignisse im allgemeinen Ring.** Das Kontingent aus #109 gilt nur für den Sicherheitsring. Im allgemeinen Ring (damals 1000, seit 1.53.0 1100 Einträge) konnten Modul-Ereignisse ältere Einträge verdrängen, auch solche des Core. **Inzwischen erledigt:** der allgemeine Ring garantiert jedem Eigentümer seinen Anteil (Core 400, je Modul 100); ist er voll, geht nur der älteste Eintrag eines Eigentümers über seinem Anteil.
 3. **`auth` bleibt für Zähler gesperrt (entschieden).** Zähler wie `auth_failures` werden maskiert (#110); Module benennen sie um.
+
+## 20. Archive verschlüsseln, Versionen beschreiben (nach 1.62.0)
+
+Nur Ergänzungen; bestehende Signaturen und das Metadatenformat bleiben. Nutzersicht:
+`docs/configuration-manager.md`, Abschnitte 15 bis 17.
+
+**Aktionen (`GuardedAction`).** `describe` (mutating, nur Admin-Benutzer) und `encryption` (mutating,
+nur Admin-Benutzer, flottenweit).
+
+**Operationen (Fassade und Manager).**
+
+| Operation | Rückgabe | Fehler |
+|---|---|---|
+| `async_set_note(backup_id, note, *, actor)` | `BackupRecord` | `BackupNotFoundError` |
+| `encryption_status()` | Zustand und Zähler, ohne Schlüsselmaterial | – |
+| `require_readable(backup_id, artifacts=None)` | – | `ArchiveLockedError` |
+| `async_encryption_prepare(passphrase, *, actor)` | Notfall-Code, einmalig | `EncryptionStateError` |
+| `async_encryption_confirm(passphrase, recovery_code, *, actor)` | – | `EncryptionStateError`, `RateLimitedError` |
+| `async_encryption_unlock(secret, *, actor)` / `async_encryption_lock(*, actor)` | – | `PassphraseWrongError`, `RateLimitedError` |
+| `async_encryption_disable(*, actor)` | – | `EncryptionStateError` |
+| `async_convert_archives(*, actor, limit=25)` | `ConvertResult(converted, failed, remaining)` | `ArchiveLockedError` |
+
+**Fehler.** `archive_locked`, `passphrase_wrong`, `encryption_state` (mit `details.reason`).
+
+**Ereignisse.** `configuration.backup_note_changed` (ohne Text), `configuration.encryption_changed`
+(`data.step`: `prepare`, `enabled`, `unlocked`, `locked`, `disabled`, `converted`).
+
+**Regeln.**
+
+- Nur `archive` wird versiegelt, Dateiname `<backup_id>.archive-sealed-<key8>`. `ArtifactRef.sha256`
+  gilt dem geöffneten Inhalt, `stored_sha256` der Datei auf der Platte.
+- Beim Speichern braucht der Core nur den öffentlichen Schlüssel. Sind die Schlüsseldaten
+  beschädigt, scheitert das Speichern (`storage_error`, `encryption_damaged`), nie still im Klartext.
+- `require_readable` läuft vor dem Einlösen einer Freigabe: Ein gesperrtes Archiv verbraucht keine.
+- Umwandeln: neu schreiben, zurücklesen, öffnen, vergleichen, Index sichern, erst dann die alte Datei
+  entfernen.
+
+**Routen** unter `/api/openwrt_topology/config` (nur Admin): `POST versions/{id}/note`,
+`POST versions/{id}/delete` (legt den Antrag an; `approve` verlangt `acknowledge_delete: true`),
+`GET compare?left=&right=`, `GET encryption`,
+`POST encryption/{prepare|confirm|unlock|lock|disable|convert}`.

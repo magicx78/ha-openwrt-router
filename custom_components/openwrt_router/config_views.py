@@ -1,6 +1,7 @@
 """HTTP routes of the configuration manager (plan 2026-11-18, section 7).
 
-Base ``/api/openwrt_topology/config``; routes R1 to R20 of the plan. Rules
+Base ``/api/openwrt_topology/config``; routes R1 to R20 of the plan plus R21
+to R25 (description, delete, comparison of two routers, encryption). Rules
 that hold for every route, checked in this order before anything else:
 
 * ``requires_auth`` (HA answers 401 without a login),
@@ -18,7 +19,10 @@ most 4 KB, JSON objects, unknown keys rejected. Outputs: actor fields become
 through ``config_mask_for_output`` (the core's ``mask_for_output`` plus the
 bridge names); ``Cache-Control: no-store`` on every response. Error bodies are built from the error code
 (``{message, code, error_class, retryable, details}``), never from router
-text. There is no route that deletes versions or executes a restore.
+text. Deleting takes three requests (ask, approve with ``acknowledge_delete``,
+execute) and never touches a protected version; no route executes a restore.
+Passphrases and the recovery code are never logged; the code appears in one
+response only (R25 ``prepare``).
 
 Network: none here. Every router call happens in the core and its provider.
 """
@@ -49,6 +53,7 @@ from .acl_provisioning import (
     _rollback_command,
 )
 from .config_const import ROUTER_BUSY_RETRY_AFTER_S, config_mask_for_output
+from .config_fleet_compare import pick_version, usual_difference
 from .const import (
     DATA_CONFIG_VIEWS_BOUND,
     DEFAULT_CONFIG_BACKUP_TIME,
@@ -94,6 +99,8 @@ LIST_LIMIT_MAX = 200
 RETRY_AFTER_SECONDS = ROUTER_BUSY_RETRY_AFTER_S
 # R15 body field: required (true) to approve an export (plain-text secrets).
 ACK_PLAINTEXT = "acknowledge_plaintext"
+# R15 body field: required (true) to approve a deletion.
+ACK_DELETE = "acknowledge_delete"
 LIVE = "live"
 
 NO_STORE = {"Cache-Control": "no-store"}
@@ -107,12 +114,15 @@ _FILENAME_MAX = 100
 PANEL_ACTIONS = frozenset(
     {
         str(GuardedAction.EXPORT),
+        str(GuardedAction.DELETE),
         str(GuardedAction.ACL_DEPLOY),
         str(GuardedAction.SSH_PIN_CONFIRM),
         str(GuardedAction.SSH_PIN_RESET),
     }
 )
 SSH_PIN_OPS = ("confirm", "reset")
+ENCRYPTION_OPS = ("prepare", "confirm", "unlock", "lock", "disable", "convert")
+_SECRET_MAX = 400  # characters of a typed passphrase or recovery code
 _EXPORT_CONTENT_TYPES = frozenset({"application/gzip", "application/json"})
 _ACK_STATES = frozenset(s.value for s in DriftAckState)
 _ARTIFACTS = frozenset(k.value for k in ArtifactKind)
@@ -127,6 +137,9 @@ _STATUS_BY_CODE: dict[str, int] = {
     "operation_in_progress": 409,
     "rate_limited": 429,
     "version_protected": 409,
+    "archive_locked": 409,
+    "passphrase_wrong": 422,
+    "encryption_state": 422,
     "provider_conflict": 409,
     "capability_unavailable": 409,
     "backup_integrity_failed": 422,
@@ -192,6 +205,13 @@ _MESSAGES: dict[str, str] = {
         "Approving an export needs acknowledge_plaintext: the file contains "
         "every secret of the router in plain text"
     ),
+    "delete_not_acknowledged": (
+        "Approving a deletion needs acknowledge_delete: the version cannot be "
+        "brought back"
+    ),
+    "archive_locked": "The archive is encrypted, enter the passphrase first",
+    "passphrase_wrong": "Wrong passphrase or recovery code",
+    "encryption_state": "This step does not fit the state of the encryption",
     "body_too_large": "The request body is too large",
     "internal": "Internal error",
 }
@@ -359,9 +379,11 @@ def version_view(record: Any) -> dict[str, Any]:
                 "size_bytes": ref.size_bytes,
                 "sha256": ref.sha256,
                 "content_type": ref.content_type,
+                "encrypted": ref.storage.encrypted,
             }
             for kind, ref in sorted(record.artifacts.items())
         ],
+        "encrypted": any(ref.storage.encrypted for ref in record.artifacts.values()),
         "size_bytes": record.size_bytes,
         "sha256": record.sha256,
     }
@@ -703,6 +725,15 @@ def _bool(field: str) -> Callable[[Any], bool]:
     return check
 
 
+def _secret(field: str) -> Callable[[Any], str]:
+    def check(value: Any) -> str:
+        if not isinstance(value, str) or not value or len(value) > _SECRET_MAX:
+            raise _bad(field)
+        return value
+
+    return check
+
+
 def _choice(field: str, choices: frozenset[str]) -> Callable[[Any], str]:
     def check(value: Any) -> str:
         if not isinstance(value, str) or value not in choices:
@@ -874,7 +905,10 @@ class _ConfigView(HomeAssistantView):
         elif "backup_id" in match:
             router_id = (await ctx.backup(match["backup_id"])).router_id
         elif "approval_id" in match:
-            router_id = ctx.approval(match["approval_id"]).router_id
+            approval = ctx.approval(match["approval_id"])
+            if str(approval.action) == GuardedAction.DELETE:
+                return  # stored files only: also while the option is off
+            router_id = approval.router_id
         else:
             router_id = None
         if router_id is None or not ctx.runtime.enabled(router_id):
@@ -1313,6 +1347,8 @@ class RestoreCheckView(_PostView):
         target = ctx.runtime.routers.get(record.router_id)
         if target is None:
             raise RouterNotFoundError("Router not loaded", router_id=record.router_id)
+        # Before the router's waiting time starts: is the archive readable?
+        ctx.api.require_readable(record.backup_id)
         async with ctx.runtime.async_live_access(target.router_id):
             plan = await ctx.api.async_prepare_restore(
                 record.backup_id, target.router_id, actor=ctx.actor
@@ -1365,7 +1401,10 @@ class ApproveView(_PostView):
         self, ctx: RequestContext, request: web.Request, approval_id: str = "", **_: str
     ) -> Any:
         approval = ctx.approval(approval_id)
-        body = await read_body(request, {ACK_PLAINTEXT: _bool(ACK_PLAINTEXT)})
+        body = await read_body(
+            request,
+            {ACK_PLAINTEXT: _bool(ACK_PLAINTEXT), ACK_DELETE: _bool(ACK_DELETE)},
+        )
         export = str(approval.action) == GuardedAction.EXPORT
         if export and body.get(ACK_PLAINTEXT) is not True:
             # An export hands out the archive in plain text (all secrets):
@@ -1374,6 +1413,13 @@ class ApproveView(_PostView):
                 400,
                 "plaintext_not_acknowledged",
                 details={"field": ACK_PLAINTEXT, "reason": "required"},
+            )
+        delete = str(approval.action) == GuardedAction.DELETE
+        if delete and body.get(ACK_DELETE) is not True:
+            raise RequestError(
+                400,
+                "delete_not_acknowledged",
+                details={"field": ACK_DELETE, "reason": "required"},
             )
         approved = await ctx.api.async_approve(approval.approval_id, actor=ctx.actor)
         if export:
@@ -1621,10 +1667,10 @@ class SshPinView(_PostView):
 
 
 class ExecuteView(_PostView):
-    """R20: carry out an approved ACL deploy or SSH pin change.
+    """R20: carry out an approved ACL deploy, SSH pin change or deletion.
 
-    Exports are redeemed by R17; anything else (restore, delete, key reset)
-    is refused: these routes never execute a restore.
+    Exports are redeemed by R17; anything else (restore, key reset) is
+    refused: these routes never execute a restore.
     """
 
     url = BASE_URL + "/approvals/{approval_id}/execute"
@@ -1645,6 +1691,9 @@ class ExecuteView(_PostView):
             result = await ctx.api.async_confirm_ssh_pin(aid, actor=ctx.actor)
         elif action == GuardedAction.SSH_PIN_RESET:
             result = await ctx.api.async_reset_ssh_pin(aid, actor=ctx.actor)
+        elif action == GuardedAction.DELETE:
+            deleted = await ctx.api.async_delete_backups(aid, actor=ctx.actor)
+            result = {"deleted": len(deleted)}
         else:
             raise ApprovalInvalidError(
                 "Redeem exports with the download route",
@@ -1657,7 +1706,210 @@ class ExecuteView(_PostView):
         }
 
 
-# Every config route, in plan order R1-R20 (tests walk this list).
+class NoteView(_PostView):
+    """R21: change the description of a version (empty removes it)."""
+
+    readable_when_disabled = True  # index entry only, no router
+
+    url = BASE_URL + "/versions/{backup_id}/note"
+    name = f"{VIEW_NAME_PREFIX}note"
+
+    async def handle(
+        self, ctx: RequestContext, request: web.Request, backup_id: str = "", **_: str
+    ) -> Any:
+        record = await ctx.backup(backup_id)
+        body = await read_body(request, {"note": _note("note")}, required=("note",))
+        return version_view(
+            await ctx.api.async_set_note(
+                record.backup_id, body["note"], actor=ctx.actor
+            )
+        )
+
+
+class DeleteView(_PostView):
+    """R22: ask to delete one version (a critical action: approval).
+
+    Nothing is deleted here. The answer names what would be lost, so the
+    confirmation can say it.
+    """
+
+    readable_when_disabled = True  # only opens a request; stored files
+
+    url = BASE_URL + "/versions/{backup_id}/delete"
+    name = f"{VIEW_NAME_PREFIX}delete"
+
+    async def handle(
+        self, ctx: RequestContext, request: web.Request, backup_id: str = "", **_: str
+    ) -> Any:
+        record = await ctx.backup(backup_id)
+        await read_body(request)
+        others = [
+            r
+            for r in await ctx.api.async_list_backups(record.router_id, limit=500)
+            if r.backup_id != record.backup_id and r.usable
+        ]
+        archive = ArtifactKind.ARCHIVE.value
+        baseline = await ctx.api.async_get_baseline(record.router_id)
+        approval = await ctx.api.async_request_deletion(
+            [record.backup_id], actor=ctx.actor
+        )
+        return {
+            **approval_view(approval),
+            "backup_id": record.backup_id,
+            "last_version": record.usable and not others,
+            "last_archive": record.usable
+            and archive in record.artifacts
+            and not any(archive in r.artifacts for r in others),
+            "baseline": baseline is not None
+            and baseline.version_id == record.backup_id,
+        }
+
+
+class CompareView(_GetView):
+    """R23: stored versions of two routers side by side (no router call).
+
+    ``left``/``right``: a router (its newest usable version) or a version.
+    Every change says whether two routers usually differ there.
+    """
+
+    # stored versions only; the core refuses a router with the option off
+    readable_when_disabled = True
+
+    url = f"{BASE_URL}/compare"
+    name = f"{VIEW_NAME_PREFIX}compare"
+
+    async def handle(self, ctx: RequestContext, request: web.Request, **_: str) -> Any:
+        left = await self._side(ctx, request.query.get("left"), "left")
+        right = await self._side(ctx, request.query.get("right"), "right")
+        if left.router_id == right.router_id:
+            raise _bad("right", "same_router")
+        diff = await ctx.api.async_compare(
+            ConfigRef.backup(left.backup_id),
+            ConfigRef.backup(right.backup_id),
+            actor=ctx.actor,
+        )
+        data = diff.to_dict()
+        changes = [
+            {
+                **change_view(c),
+                "usual": usual_difference(
+                    c.get("config"), c.get("section_type"), c.get("option")
+                ),
+            }
+            for c in data["changes"]
+        ]
+        usual = sum(1 for c in changes if c["usual"])
+        return {
+            "left": self._view(ctx, left),
+            "right": self._view(ctx, right),
+            "truncated": diff.truncated,
+            "compared_at": data.get("compared_at"),
+            "usual": usual,
+            "notable": len(changes) - usual,
+            "changes": changes,
+        }
+
+    @staticmethod
+    async def _side(ctx: RequestContext, value: str | None, field: str) -> Any:
+        if not value:
+            raise _bad(field, "missing")
+        if value.startswith("bkp_"):
+            record = await ctx.backup(value)
+            ctx.router(record.router_id)
+            return record
+        state = ctx.router(value)
+        record = pick_version(
+            await ctx.api.async_list_backups(state.router_id, limit=500)
+        )
+        if record is None:
+            raise BackupNotFoundError(
+                "No usable version",
+                router_id=state.router_id,
+                details={"reason": "no_usable_version", "field": field},
+            )
+        return record
+
+    @staticmethod
+    def _view(ctx: RequestContext, record: Any) -> dict[str, Any]:
+        state = ctx.runtime.routers[record.router_id]
+        return {
+            "router_id": record.router_id,
+            "name": _router_name(ctx.runtime, state),
+            "backup_id": record.backup_id,
+            "created_at": _iso(record.created_at),
+            "openwrt_version": record.openwrt_version,
+        }
+
+
+def _encryption_view(api: Any) -> dict[str, Any]:
+    status = dict(api.encryption_status())
+    status["unlocked_until"] = _iso(status.get("unlocked_until"))
+    return status
+
+
+class EncryptionView(_GetView):
+    """R24: is the encryption on, open, and how many archives are encrypted."""
+
+    readable_when_disabled = True  # fleet-wide state (memory)
+
+    url = f"{BASE_URL}/encryption"
+    name = f"{VIEW_NAME_PREFIX}encryption"
+
+    async def handle(self, ctx: RequestContext, request: web.Request, **_: str) -> Any:
+        return _encryption_view(ctx.api)
+
+
+class EncryptionStepView(_PostView):
+    """R25: one step: prepare, confirm, unlock, lock, disable, convert."""
+
+    # Fleet-wide, no router call; opening archives must work with any option.
+    readable_when_disabled = True
+
+    url = BASE_URL + "/encryption/{step}"
+    name = f"{VIEW_NAME_PREFIX}encryption_step"
+
+    async def handle(
+        self, ctx: RequestContext, request: web.Request, step: str = "", **_: str
+    ) -> Any:
+        if step not in ENCRYPTION_OPS:
+            raise _bad("step")
+        names = {
+            "prepare": ("passphrase",),
+            "confirm": ("passphrase", "recovery_code"),
+            "unlock": ("secret",),
+        }.get(step, ())
+        body = await read_body(request, {n: _secret(n) for n in names}, required=names)
+        api, actor = ctx.api, ctx.actor
+        extra: dict[str, Any] = {}
+        if step == "prepare":
+            code = await api.async_encryption_prepare(body["passphrase"], actor=actor)
+            # The masker would cut the code out: this one answer goes out
+            # directly. It holds nothing else that needs masking.
+            return self.json(
+                {**_encryption_view(api), "recovery_code": code},
+                headers=dict(NO_STORE),
+            )
+        if step == "confirm":
+            await api.async_encryption_confirm(
+                body["passphrase"], body["recovery_code"], actor=actor
+            )
+        elif step == "unlock":
+            await api.async_encryption_unlock(body["secret"], actor=actor)
+        elif step == "lock":
+            await api.async_encryption_lock(actor=actor)
+        elif step == "disable":
+            await api.async_encryption_disable(actor=actor)
+        else:
+            result = await api.async_convert_archives(actor=actor)
+            extra = {
+                "converted": result.converted,
+                "failed": result.failed,
+                "remaining": result.remaining,
+            }
+        return {**_encryption_view(api), **extra}
+
+
+# Every config route, in plan order R1-R25 (tests walk this list).
 CONFIG_VIEWS: tuple[type[_ConfigView], ...] = (
     OverviewView,
     RouterView,
@@ -1679,6 +1931,11 @@ CONFIG_VIEWS: tuple[type[_ConfigView], ...] = (
     AclOfferView,
     SshPinView,
     ExecuteView,
+    NoteView,
+    DeleteView,
+    CompareView,
+    EncryptionView,
+    EncryptionStepView,
 )
 
 

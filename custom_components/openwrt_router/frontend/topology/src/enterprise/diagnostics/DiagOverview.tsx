@@ -11,7 +11,7 @@ import React from 'react';
 import type { Overview, PointView } from './diagnosticsTypes';
 import {
   chainChips, findingView, formatAge, formatMs, formatPct, formatTs, moduleView, pointScoreView,
-  pointName, pointStateView, scoreView,
+  pointName, pointStateView, routerTestHead, scoreView,
 } from './diagnosticsLogic.ts';
 import { ChainRow, Fact, SectionBox, ToneBadge, Unknown } from './diagUi';
 import { TermLabel } from '../../glossary/Glossary';
@@ -26,7 +26,30 @@ function Kpi({ name, tone, children, sub }: { name: string; tone?: string; child
   );
 }
 
-function PointCard({ point }: { point: PointView }) {
+/** The router's own test: 24-hour values in the order loss, latency, jitter. */
+function RouterTest({ point, nowMs }: { point: PointView; nowMs: number }) {
+  const head = routerTestHead(point.routerTest);
+  const test = point.routerTest;
+  if (!head || !test) return null;
+  const age = formatAge(test.measuredAt, nowMs);
+  return (
+    <div className="dg-point__meta">
+      <span>Test vom Router {head.target}{head.note ? `: ${head.note}` : ''}</span>
+      {test.day && (
+        <>
+          <span>Verlust (24 Std.): {formatPct(test.day.lossPct)}</span>
+          <span>Latenz: {formatMs(test.day.meanMs)}</span>
+          <span>Jitter: {formatMs(test.day.jitterMs)}</span>
+        </>
+      )}
+      {test.measuredAt !== null && test.sent !== null && test.received !== null && (
+        <span>Letzter Test: {test.received} von {test.sent} beantwortet{age ? ` (${age})` : ''}</span>
+      )}
+    </div>
+  );
+}
+
+function PointCard({ point, nowMs }: { point: PointView; nowMs: number }) {
   const name = point.kind === 'ha' ? 'Home Assistant' : pointName(point.id);
   const state = pointStateView(point);
   const finding = findingView(point.finding);
@@ -62,6 +85,7 @@ function PointCard({ point }: { point: PointView }) {
         {point.restarts24h !== null && <span>Neustarts (24 Std.): {point.restarts24h}</span>}
         {point.downInterfaces !== null && point.downInterfaces > 0 && <span>Schnittstellen ohne Verbindung: {point.downInterfaces}</span>}
       </div>
+      <RouterTest point={point} nowMs={nowMs} />
     </li>
   );
 }
@@ -96,14 +120,14 @@ export function DiagOverview({ overview, nowMs }: { overview: Overview; nowMs: n
         <SectionBox title="Home Assistant zum Internet" hint="Letzte Messrunde von Home Assistant aus. „k. A.“ heißt: nicht gemessen, nicht null.">
           <Fact name="Latenz">{formatMs(fleet.haLatencyMs)}</Fact>
           <Fact name="Paketverlust (24 Std.)">{formatPct(fleet.haLossPct)}</Fact>
-          <Fact name="DNS-Antwortzeit">{formatMs(fleet.dnsMs)}</Fact>
+          <Fact name="DNS-Antwortzeit">{fleet.dnsMs === null ? <Unknown text="nicht gemessen (braucht ein Ziel der Art „DNS“)" /> : formatMs(fleet.dnsMs)}</Fact>
         </SectionBox>
       )}
 
       <SectionBox title="Diagnosekette" hint="Von innen nach außen: Router, Gateway, WAN, Internet, DNS. Grau heißt unbekannt oder nicht zutreffend, nie gesund.">
         {points.length === 0
           ? <Unknown text="Noch keine Messpunkte vorhanden" />
-          : <ul className="dg-points">{points.map(p => <PointCard key={`${p.kind}-${p.id}`} point={p} />)}</ul>}
+          : <ul className="dg-points">{points.map(p => <PointCard key={`${p.kind}-${p.id}`} point={p} nowMs={nowMs} />)}</ul>}
       </SectionBox>
     </div>
   );

@@ -354,6 +354,23 @@ async def test_switched_off_and_on_again(disks) -> None:
         assert not w.marks("ha_gap")
 
 
+@pytest.mark.parametrize(("stop", "marks"), [("disabled", 0), ("stop", 1)])
+async def test_a_change_while_switched_off_gets_no_date(disks, stop, marks) -> None:
+    """Switched off: the first poll afterwards only learns. A short restart of
+    Home Assistant still compares with the state before it."""
+    with world(disks) as w:
+        await w.start()
+        w.coords["r1"].poll(poll_data(iface("phy1", 36)))
+        await w.engine.async_stop(stop)
+        w.clock.advance(500)
+        await w.start()
+        w.coords["r1"].poll(poll_data(iface("phy1", 100)))
+        assert len(w.marks("channel_changed")) == marks
+        w.coords["r1"].poll(poll_data(iface("phy1", 44)))
+        change = w.marks("channel_changed")[-1]
+        assert (change.params["channel_from"], change.params["channel_to"]) == (100, 44)
+
+
 async def test_removed_router_ends_its_intervals_as_unknown(disks) -> None:
     with world(disks, routers=2) as w:
         w.entries[0].options[OPTION_TIME_MACHINE_ENABLED] = True

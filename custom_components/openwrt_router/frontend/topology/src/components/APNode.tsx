@@ -23,6 +23,8 @@ interface Props {
   onSelectPort?: (port: PortStat) => void;
   /** Click on the warning symbol: open the Diagnose tab for this router (P7). */
   onOpenDiagnose?: () => void;
+  /** Click on the shield: open the Security Center. */
+  onOpenSecurity?: () => void;
   /** Ports whose cable is highlighted (lower-case names). */
   highlightedPorts?: ReadonlySet<string>;
   onTopology?: () => void;
@@ -48,7 +50,7 @@ export function heatmapLevel(dbm: number | null, uplinkSignal: number, offline: 
 /** An access point as a router card: the same card as the gateway (routercard/RouterCard.tsx). */
 export function APNode({
   ap, clients, selected, dimmed, expanded, onSelect, onHover, onContextMenu, onDoubleClick, onToggleExpand,
-  heatmap, vlanMode, healthMode, onSelectPort, onOpenDiagnose, highlightedPorts, onTopology, onDragStart, onDragKey,
+  heatmap, vlanMode, healthMode, onSelectPort, onOpenDiagnose, onOpenSecurity, highlightedPorts, onTopology, onDragStart, onDragKey,
 }: Props) {
   const flashing = useStatusFlash(ap.status);
   const avg = ap.status !== 'offline' ? avgSignalDbm(clients) : null;
@@ -64,6 +66,8 @@ export function APNode({
       extraClass={`ap-card ap-card--${ap.uplinkType}`}
       dataAttrs={{ 'data-vlan': vlanAttr, 'data-health': health, 'data-heatmap': hmLevel }}
       incidents={ap.incidents}
+      securityHints={ap.securityHints}
+      onOpenSecurity={onOpenSecurity}
       highlightedPorts={highlightedPorts}
       onSelect={onSelect}
       onHover={onHover}

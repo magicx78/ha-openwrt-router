@@ -26,19 +26,37 @@
 12. [Bekannte Einschränkungen](#12-bekannte-einschränkungen)
 13. [Erweiterungen (nur dokumentiert, nicht gebaut)](#13-erweiterungen-nur-dokumentiert-nicht-gebaut)
 
+## Kurz gesagt
+
+- **„Einfach“:** Die Karte „Sicherheit“ sagt in Alltagssprache, ob etwas aufgefallen ist und was zu
+  tun ist. Ein Administrator schaltet sie dort mit einem Knopf ein. Am Router ist nichts
+  einzurichten, es gibt kein Passwort und kein Token einzugeben.
+- **„Experte“:** Tab **Enterprise → Security Center** mit Belegen, Zeitleiste, Geräten,
+  Erkennungen und Einstellungen.
+- **Router-Karten:** Ein Schild mit Zahl zeigt offene Hinweise an Routern und Geräten der Topologie. Ein Klick
+  öffnet das Security Center.
+- Es wird nur beobachtet. Nichts wird gesperrt, kein Router wird geändert, nichts verlässt das
+  Heimnetz.
+
+**Regeln gegen Fehlalarme in „Einfach“:** Zu tun gibt es nur etwas bei offenen Warnungen und
+kritischen Hinweisen. Reine Informationen stehen in einer ruhigen Zeile. „Das ist in Ordnung“ setzt
+den Hinweis auf „bestätigt“, danach fragt die Karte nicht mehr. „Nichts Auffälliges“ steht nur da,
+solange Daten ankommen, und was nicht geprüft werden kann, wird genannt.
+
 ## 1. Was es tut und was nicht
 
 Das Security Center wertet Daten aus, die diese Integration größtenteils ohnehin von Ihren
 OpenWrt-Routern liest (WLAN-Ereignisse, Geräteliste, Konfigurationsänderungen), und macht
-daraus **Hinweise**. Optional wertet es Syslog-Zeilen aus, die Ihre Router an Home Assistant
-schicken. Es baut auf dem Enterprise Core (ab 1.44.0), der Netzwerk-Intelligenz, der
+daraus **Hinweise**. Dazu gehört das Protokoll, das jeder Poll ohnehin liest. Wahlweise nimmt es
+stattdessen Syslog-Zeilen an, die Ihre Router an Home Assistant schicken. Es baut auf dem Enterprise Core (ab 1.44.0), der Netzwerk-Intelligenz, der
 Client-Stabilität und, für Konfigurationsänderungen, dem Configuration Manager (ab 1.45.0) auf.
 
 **Es beobachtet nur.** Ausdrücklich nicht:
 
 - **keine Sperren** von Geräten oder Adressen,
 - **keine Quarantäne** und keine Durchsetzung (der Zustand „quarantined“ wird nie gesetzt),
-- **keine Scans** (kein WLAN-Scan, kein Port-Scan, keine aktive Abfrage von Geräten),
+- **keine eigenen Scans** (kein WLAN-Scan, kein Port-Scan, keine aktive Abfrage von Geräten). Startet
+  ein Administrator selbst die WLAN-Suche der [WLAN-Abstimmung](wifi-tuning.md), prüft das Center deren Ergebnis mit,
 - **keine Firewall-Änderung** und überhaupt keine Änderung an einem Router,
 - **kein zusätzlicher Router-Aufruf je Poll** ([Abschnitt 10](#10-zusatzlast)),
 - nichts an externe Dienste.
@@ -56,11 +74,13 @@ ist oder nicht.
 
 ## 2. Einschalten
 
-**Standardmäßig AUS.** Es gibt keinen Optionsdialog und keinen Dienst dafür:
+**Standardmäßig AUS.** Es gibt keinen Optionsdialog und keinen Dienst dafür. Einschalten darf **nur
+ein Home-Assistant-Administrator**, auf einem von zwei Wegen:
 
-1. Panel öffnen, **Enterprise → Security Center**.
-2. Im Bereich **Einstellungen** das Center einschalten. Das darf **nur ein
-   Home-Assistant-Administrator**; die Änderung wird im Audit-Log des Cores festgehalten.
+- **„Einfach“:** in der Karte „Sicherheit“ den Knopf zum Einschalten drücken.
+- **„Experte“:** **Enterprise → Security Center → Einstellungen**.
+
+Die Änderung wird im Audit-Log des Cores festgehalten.
 
 Ausgeschaltet gilt: kein Beobachter, kein Listener, **kein Socket**, keine Schreibvorgänge,
 keine Ereignisse, keine Sensoren. Das Center liest dann nur seinen eigenen Speicher
@@ -70,7 +90,8 @@ ausgeschaltet“ und erklärt, was es tut.
 | Einstellung | Auswahl | Vorgabe | Wirkung |
 |---|---|---|---|
 | `enabled` | Schalter | aus | Gesamtschalter. Wirkt sofort, ohne Neuladen. |
-| `log_path` | `off` / `syslog` / `collector` | `off` | Woher ausgelagerte Router-Logs kommen. Es ist höchstens ein Weg aktiv ([Abschnitt 5](#5-log-empfang)). `collector` ist **noch nicht verfügbar**. |
+| `log_path` | `collector` / `syslog` / `off` | `collector` | Woher Firewall- und DNS-Zeilen kommen. Es ist höchstens ein Weg aktiv ([Abschnitt 5](#5-log-empfang)). Eine früher gespeicherte Wahl bleibt, auch `off`; „Einfach“ bietet dann einen Knopf an, mit dem das Protokoll doch ausgewertet wird. |
+| `syslog_host` | IP-Adresse von Home Assistant | `0.0.0.0` | Adresse, an der der Syslog-Empfänger lauscht. `0.0.0.0` heißt alle IPv4-Adressen. Nur für `syslog`, nur Administratoren sehen den Wert. |
 | `syslog_port` | 1024 bis 65535 | 5514 | UDP-Port des Syslog-Empfängers. |
 | `thresholds` | je Erkennung ein Schwellwert | leer (Vorgaben der Erkennung) | Schwellwerte einzelner Erkennungen (höchstens 32 Einträge, nur bekannte Erkennungs-IDs). |
 | `subnet_zones` | Zuordnung Subnetz → Zonenname | leer | Hilft `fw_inter_vlan`, das Zielsegment einer Verbindung zu erkennen, wenn die Schnittstellen-Zuordnung es nicht kennt ([Abschnitt 3](#3-erkennungen)). |
@@ -84,15 +105,16 @@ Jede Erkennung hat eine Verfügbarkeit, die das Panel unter **Erkennungen** zeig
 - **eingeschränkt**: sie liefert, aber mit einer genannten Einschränkung (zum Beispiel ein
   Router ohne Datenquelle, ein Zielsegment, das nicht zuzuordnen ist, oder `rate_limited`:
   der Syslog-Empfänger hat Zeilen wegen seiner Raten oder des vollen Puffers verworfen,
-  [Abschnitt 5](#5-log-empfang)). Fehlt die Quelle nur an einem Teil der Router, steht dort „Bei
+  [Abschnitt 5](#5-log-empfang)), oder `log_gap`: das Router-Protokoll war zwischen zwei Abrufen
+  schneller überschrieben, als es gelesen wurde. Fehlt die Quelle nur an einem Teil der Router, steht dort „Bei
   einigen Routern fehlt die Quelle“.
-- **nicht verfügbar** mit Grund (zum Beispiel `collector_not_available`, `sender_not_allowed`,
+- **nicht verfügbar** mit Grund (zum Beispiel `log_not_read`, `sender_not_allowed`,
   `no_data_yet`, `stale`). **Nie** „keine Befunde“, solange eine Quelle fehlt: fehlende Daten sind
   keine Entwarnung. `stale` heißt: seit mehr als 15 Minuten keine Zeile mehr.
 - **Format unbestätigt**: Der Parser kennt das Zeilenformat nur aus Quellcode und
   Beschreibung, es wurde an einem echten Gerät nicht gesehen ([Abschnitt 12](#12-bekannte-einschränkungen)).
-  Das Panel markiert so die DNS-Erkennungen. Das fw4-Format ist seit 1.46.2 an echten Zeilen
-  bestätigt; die Firewall-Erkennungen tragen die Marke nicht mehr.
+  Derzeit trägt keine Erkennung diese Marke: fw4 ist seit 1.46.2 an echten Zeilen bestätigt,
+  DNS-Abfragen und Anmeldungen (SSH, LuCI) am 2026-12-27 an OpenWrt 25.12.7 in einer virtuellen Maschine.
 
 ### WLAN (Quelle: Router-Log und Ereignisse der Netzwerk-Intelligenz, ohne neuen Abruf)
 
@@ -104,13 +126,40 @@ Jede Erkennung hat eine Verfügbarkeit, die das Panel unter **Erkennungen** zeig
 | `wifi_deauth_cluster` | gehäufte Abmeldungen | Indikator; Gegenstück: `wifi_mass_disconnect`. Gefälschte Abmelde-Frames Dritter sieht das Log eines Zugangspunkts nicht. |
 | `wifi_multi_ap_auth` | Anmeldefehler eines Geräts an mehreren Zugangspunkten | Braucht mindestens zwei Router mit Daten. |
 
-### Firewall (Quelle: Firewall-Protokoll per Syslog; Format bestätigt seit 1.46.2)
+### Anmeldung am Router (Quelle: Router-Log des Polls, bei jedem Log-Weg)
+
+| Erkennung | Was sie meldet | Grenze |
+|---|---|---|
+| `admin_login_repeat` | ab 5 fehlgeschlagenen Anmeldungen in 10 Minuten von einer Adresse, über SSH oder die Weboberfläche | Warnung. Klappt die Anmeldung danach, wird daraus eine Information: jemand hat sich vertippt. |
+| `admin_login_public` | eine erfolgreiche Anmeldung von einer öffentlichen IPv4-Adresse | Warnung. IPv6-Adressen werden nicht bewertet, weil auch Geräte zu Hause öffentliche haben. |
+
+Anmeldungen zählen nur aus dem Protokoll, das die Integration selbst vom Router liest, nie aus
+Syslog: Dort ließe sich ein Absender fälschen. Ein falsches Passwort direkt an der ubus-Schnittstelle
+schreibt keine Logzeile und bleibt deshalb unsichtbar.
+
+### Zugang aus dem Internet (Quelle: Portfreigaben)
+
+`port_opening_new` meldet eine Portfreigabe, die beim letzten Lesen noch nicht da war: hohes Risiko
+als Warnung, mittleres als Information. Die Risikostufen stammen aus der Karte
+[Portfreigaben](port-openings.md). Verglichen wird nur, wenn die Freigaben ohnehin gelesen werden,
+also wenn ein Administrator sie ansieht. Das erste Lesen lernt nur. Geräte öffnen Ports per UPnP
+immer wieder neu; solche Freigaben sind je Gerät bekannt und nur bei hohem Risiko ein Hinweis.
+
+### Fremder Sender mit eigenem WLAN-Namen (Quelle: WLAN-Suche)
+
+`own_ssid_foreign` meldet als Information einen Sender, der einen WLAN-Namen Ihrer Router benutzt,
+aber keinem davon gehört. Das kann ein eigener Repeater sein. Geprüft wird nur, wenn ein
+Administrator die WLAN-Suche startet und alle Router aktuelle Daten liefern; sonst sähe ein eigener
+Access Point wie ein fremder aus. Höchstens fünf Sender je Suche, die Kennung wird nur als
+geschlüsselter Wert benutzt.
+
+### Firewall (Quelle: Firewall-Zeilen des Router-Logs; Format bestätigt seit 1.46.2)
 
 | Erkennung | Was sie meldet | Voraussetzung und Grenze |
 |---|---|---|
 | `fw_blocked` | ungewöhnlich viele blockierte Verbindungen (gegen eine gelernte Grundlinie) | Der Router muss Verwerfen/Ablehnen loggen ([Abschnitt 6](#6-remote-logging-am-router-einschalten-macht-der-nutzer-selbst)). |
 | `fw_port_scan_hint` | Hinweis auf eine Port-Abfrage | Nur ein Indikator. |
-| `fw_mgmt_access` | wiederholt blockierte Zugriffe aus beobachteten Zonen (`guest`, `iot`) auf Verwaltungs-Ports | Prüft Zielports (22, 23, 80, 443, 8080, 8443); Verwaltungsadressen werden vom Center nicht übergeben. |
+| `fw_mgmt_access` | wiederholt blockierte Zugriffe aus beobachteten Zonen (`guest`, `iot`) auf Verwaltungs-Ports | Prüft Zielports (22, 23, 80, 443, 8080, 8443) und zählt nur Zugriffe auf den Router selbst oder auf eine bekannte Verwaltungsadresse der Router. |
 | `fw_inter_vlan` | wiederholt blockierte Verbindungen zwischen Netzsegmenten | fw4-Zeilen nennen die Zielzone nicht, nur die ausgehende Schnittstelle (`OUT=`). Die Zielzone wird in dieser Reihenfolge bestimmt (siehe unten). Ist sie nicht zu bestimmen, ist die Zeile „nicht zuzuordnen“; die Erkennung meldet dann die Einschränkung `dest_zone_unknown`, statt zu raten. |
 
 **Zielzone von `fw_inter_vlan` (1.46.2).** Erste Stufe, die etwas weiß, gewinnt:
@@ -145,7 +194,7 @@ anlernen; eine spätere echte Zeile macht die Schnittstelle mehrdeutig.
 |---|---|---|
 | `vlan_segmentation_drift` | eine Konfigurationsänderung in den Bereichen VLAN, Firewall oder Interface | Backup und Drift-Prüfung des Configuration Managers sind für den Router an. Die Bereiche kommen aus dem Vergleich zweier gespeicherter Versionen, ohne Router-Kontakt. **Ohne Backups des Configuration Managers keine Drift-Erkennung.** Ein Befund kurz nach einer Konfigurationsänderung wird nur zeitlich verknüpft, ohne Ursachenbehauptung. |
 
-### DNS (Quelle: DNS-Abfrage-Log per Syslog; **Format unbestätigt**)
+### DNS (Quelle: DNS-Abfrage-Zeilen des Router-Logs)
 
 | Erkennung | Was sie meldet |
 |---|---|
@@ -206,6 +255,11 @@ Zeiten, letzte IP und letzten Hostnamen sowie Indikatoren.
 - **Auffällig** wird ein Gerät erst, wenn mindestens zwei *verschiedene* Indikatorarten
   innerhalb einer Stunde zusammenkommen (zum Beispiel Anmeldefehler an mehreren Zugangspunkten
   und eine IP-Häufung). Eine unbekannte MAC allein ist nie auffällig.
+- **Dieselbe MAC an zwei Routern:** Ist ein Gerät mindestens 15 Minuten lang gleichzeitig an zwei
+  Routern angemeldet, ist das ein Indikator für eine kopierte MAC. Ein Gerät, das nur den
+  Zugangspunkt wechselt, zählt nicht.
+- **Traffic Analytics:** Auffällige Muster eines Geräts zählen als ein Indikator. Reine Mengen und neue
+  Ziele zählen nicht, denn ein großes Update ist nicht verdächtig.
 - **Indikatoren aus Befunden** kommen nur von WLAN-Erkennungen (`wifi_auth_repeat`,
   `wifi_multi_ap_auth`, `wifi_assoc_burst`), weil nur sie ein Gerät per MAC nennen.
   **Firewall- und DNS-Befunde markieren kein Gerät:** ihre Logzeilen nennen eine IP-Adresse,
@@ -214,20 +268,21 @@ Zeiten, letzte IP und letzten Hostnamen sowie Indikatoren.
   Indikatoren; neue zählen wieder. Einen Anzeigenamen setzen darf ebenfalls nur ein
   Administrator.
 
-**Nicht gebaut** (steht im Plan, ist im Code aber nicht angebunden): Indikatoren für
-MAC-Spoofing und Verkehrsänderungen, Erkennung ungewöhnlicher Verbindungszeiten, Erkennung
-fehlgeschlagener Admin-Anmeldungen (SSH/LuCI), Erkennungen aus Zählern von nft, conntrack,
-dnsmasq oder `/proc/net/snmp`, Rogue-AP-Indikator. Ein Router-Neustart wird nur genutzt, um
-die Zeitfenster **dieses Routers** zurückzusetzen; einen eigenen Hinweis dazu gibt es nicht
-(den Vorfall `system_reboot` meldet die Netzwerk-Intelligenz).
+**Bewusst nicht gebaut:** eine Erkennung ungewöhnlicher Verbindungszeiten. Sie müsste mitschreiben, wer
+wann zu Hause ist, und das steht in keinem Verhältnis zum Nutzen.
+
+**Offen:** Erkennungen aus Zählern von nft, conntrack, dnsmasq oder `/proc/net/snmp`. Sie brauchen neue
+Leserechte auf dem Router ([Abschnitt 11](#11-benötigte-router-rechte-acl)). Ein Router-Neustart wird
+nur genutzt, um die Zeitfenster **dieses Routers** zurückzusetzen; einen eigenen Hinweis dazu gibt es
+nicht (den Vorfall `system_reboot` meldet die Netzwerk-Intelligenz).
 
 ## 4. Fähigkeitsmatrix der Datenquellen
 
 Gruppen: **a** = Daten liegen schon in der Integration (0 neue Router-Aufrufe), **b** = ein
 neuer, sparsamer Abruf, **c** = braucht eine Änderung am Router oder einen Log-Weg.
-Stand dieser Tabelle ist der gebaute Stand 1.46.0, nicht der Plan.
+Die Tabelle zeigt den gebauten Stand, nicht den Plan.
 
-| Quelle | Gruppe | Stand 1.46.0 | Voraussetzung |
+| Quelle | Gruppe | Stand | Voraussetzung |
 |---|---|---|---|
 | WLAN-Ereignisse (`log read`, Ereignisse der Netzwerk-Intelligenz) | a | genutzt | Netzwerk-Intelligenz an |
 | Verbundene WLAN-Clients (hostapd) | a | genutzt (Geräteliste, Vertrauensbuch) | – |
@@ -235,33 +290,55 @@ Stand dieser Tabelle ist der gebaute Stand 1.46.0, nicht der Plan.
 | Router-Uptime | a | genutzt (setzt Fenster dieses Routers zurück) | – |
 | Vorfälle der Netzwerk-Intelligenz | a | nur Verknüpfung, lesend | – |
 | Konfigurationsänderung (Drift, Core) | b | genutzt | Configuration Manager: Backup und Drift-Prüfung an |
-| Firewall-Log (`fw4` mit `log`) | c | genutzt über Syslog (Weg A) | Router-Logging und Syslog; Format bestätigt (1.46.2: `reject`, Ketten `forward`/`in`, IPv4) |
-| DNS-Abfrage-Log (dnsmasq `logqueries`) | c | genutzt über Syslog (Weg A) | Router-Logging und Syslog; Format unbestätigt |
-| Admin-Anmeldungen (dropbear) | a | **keine Erkennung**; der Parser kennt die Erfolgszeilen (live gesehen), die Fehlzeile ist unbestätigt | – |
+| Firewall-Log (`fw4` mit `log`) | c | genutzt, eingebauter Collector oder Syslog | Firewall-Logging am Router; Format bestätigt (1.46.2: `reject`, Ketten `forward`/`in`, IPv4) |
+| DNS-Abfrage-Log (dnsmasq `logqueries`) | c | genutzt, eingebauter Collector oder Syslog | DNS-Logging am Router; Format bestätigt an OpenWrt 25.12.7 |
+| Anmeldungen am Router (dropbear, LuCI) | a | genutzt, immer aus dem Log des Polls | – |
+| Portfreigaben und UPnP | a | genutzt, sobald ein Administrator sie ansieht | Internet-Router liest die Freigaben |
+| Ergebnis der WLAN-Suche | a | genutzt, sobald ein Administrator sucht | alle Router mit aktuellen Daten |
+| Auffällige Muster aus Traffic Analytics | a | genutzt als Indikator am Gerät | Traffic Analytics an |
 | DHCP-Leases, ARP-Tabelle, Bridge-FDB | a | nicht direkt gelesen (IP und Hostname kommen über die Clients des Polls) | – |
-| Conntrack-Maximum, nft-Zähler, `/proc/net/snmp`, dnsmasq-Metriken, IPv6-Nachbarn, WLAN-Scan, `uci get firewall` | b | **nicht gebaut** | später, mit gestufter Core-ACL ([Abschnitt 11](#11-benötigte-router-rechte-acl)) |
+| Conntrack-Maximum, nft-Zähler, `/proc/net/snmp`, dnsmasq-Metriken, IPv6-Nachbarn | b | **nicht gebaut** | später, mit gestufter Core-ACL ([Abschnitt 11](#11-benötigte-router-rechte-acl)) |
 | Volle Conntrack-Tabelle, ubus-Ereignisstrom | – | bewusst nicht vorgesehen (über ubus nicht lesbar bzw. auf Routern instabil) | – |
 | Flow-Export, IDS, DNS-Resolver mit Statistik | c | nur als Erweiterung dokumentiert ([Abschnitt 13](#13-erweiterungen-nur-dokumentiert-nicht-gebaut)) | – |
 
 ## 5. Log-Empfang
 
-Zwei Wege sind vorgesehen; in den Einstellungen ist höchstens **einer** aktiv, Standard ist
-`off` (dann nutzen nur die Erkennungen ohne Log-Weg Daten, alle Firewall- und DNS-Erkennungen
-melden „nicht verfügbar“).
+Es ist höchstens **ein** Weg aktiv, Standard ist der eingebaute Collector. Bei `off` melden alle
+Firewall- und DNS-Erkennungen „nicht verfügbar“.
 
-### Weg A: Syslog-Empfänger in Home Assistant (gebaut)
+### Eingebauter Collector (Vorgabe)
+
+Die Integration liest das Protokoll jedes Routers ohnehin einmal je Poll. Der Collector wertet
+dieselben Zeilen aus: kein weiterer Router-Aufruf, kein Socket, kein Token, nichts einzurichten.
+
+| Punkt | Festlegung |
+|---|---|
+| Absender | der Router, den die Integration selbst gefragt hat; niemand im LAN kann ihn fälschen |
+| Verzögerung | bis zum nächsten Poll, in der Regel 60 Sekunden |
+| Lücken | Ein sehr gesprächiger Router überschreibt Zeilen, bevor sie gelesen sind. Die Lücke wird erkannt, die Erkennungen melden dann `log_gap`. |
+| Zeit | Zeitstempel des Routers. Geht seine Uhr mehr als eine Stunde nach oder ist sie nicht gestellt, gilt die Empfangszeit. |
+| Rohzeilen | werden nie gespeichert |
+
+**Ohne Firewall- oder DNS-Logging am Router stehen diese Zeilen nicht im Protokoll.** Dann zeigen die
+betroffenen Erkennungen „noch keine Daten empfangen“. Das ist kein Fehler: Anmeldungen, WLAN, Geräte und
+Konfiguration werden trotzdem geprüft. Wer mehr möchte, schaltet das Logging selbst ein
+([Abschnitt 6](#6-remote-logging-am-router-einschalten-macht-der-nutzer-selbst)); „Remote-Syslog“ ist dafür nicht nötig.
+
+### Syslog-Empfänger in Home Assistant (wahlweise)
+
+Sinnvoll, wenn ein Router so viel protokolliert, dass der Collector Lücken meldet.
 
 Ein lokaler UDP-Listener, eine Zeile je Datagramm. Er sendet nichts und ruft keinen Router.
 
 | Punkt | Festlegung |
 |---|---|
 | Wann er bindet | **nur**, wenn das Center an ist **und** `log_path` = `syslog`. Sonst gibt es keinen Socket. |
-| Adresse und Port | `0.0.0.0` (alle IPv4-Adressen), UDP-Port 5514 (einstellbar 1024 bis 65535). Kein IPv6. |
-| Absenderliste | Nur Absender, deren Adresse die Verwaltungsadresse eines Routers aus der Router-Registry ist (IP-Literale, **keine DNS-Auflösung**). Ist eine Adresse zwei Routern zugeordnet, gilt sie für keinen. Alles andere wird verworfen und gezählt. Die Router-Zuordnung kommt von der Liste, nie vom HOST-Feld der Zeile. |
+| Adresse und Port | `0.0.0.0` (alle IPv4-Adressen) oder eine einzelne Adresse von Home Assistant (`syslog_host`), UDP-Port 5514 (einstellbar 1024 bis 65535). |
+| Absenderliste | Nur Absender, deren Adresse die Verwaltungsadresse eines Routers aus der Router-Registry ist. Ist ein Router mit Hostnamen eingetragen, löst Home Assistant den Namen alle 10 Minuten auf (höchstens 5 s je Name). Ist eine Adresse zwei Routern zugeordnet, gilt sie für keinen. Alles andere wird verworfen und gezählt. Die Router-Zuordnung kommt von der Liste, nie vom HOST-Feld der Zeile. |
 | Zeilenlänge | höchstens 2048 Byte; länger wird abgeschnitten und gezählt. |
 | Raten | Token-Bucket je Absender (50 Zeilen/s, Spitze 500) und gesamt (200 Zeilen/s, Spitze 2000); mehr wird verworfen und gezählt. Verliert ein Router Zeilen an eine Rate oder den vollen Puffer, gelten seine Firewall- und DNS-Erkennungen 5 Minuten nach der letzten verworfenen Zeile als **eingeschränkt** (`rate_limited`); der Sicherheitswert bekommt dieselbe Einschränkung, und die Abdeckung sinkt, solange die übrigen Quellen des Faktors liefern (Regel in [Abschnitt 8](#8-flotten-sensoren)). |
 | Puffer | höchstens 4000 Zeilen; ein voller Puffer verwirft die neuesten und zählt. Ab 500 gepufferten Zeilen wird vor dem nächsten Poll ausgewertet. |
-| Zeit | Die Zeit einer Zeile ist ihre **Empfangszeit**; der Zeitzonen-Versatz des Routers wird nicht gelernt. Eine Zeile mit einer Zeit weit in der Zukunft bekommt die Empfangszeit und verschiebt nichts. |
+| Zeit | Der Zeitzonen-Versatz des Routers wird aus dem Log des Polls gelernt; bis er bekannt ist, gilt die **Empfangszeit**. Eine Zeile mit einer Zeit weit in der Zukunft bekommt die Empfangszeit und verschiebt nichts. |
 | Doppelte Zeilen | Ein gemeinsamer Deduper filtert erneut gesendete Zeilen; Marken bleiben über Wechsel des Log-Wegs erhalten. |
 | Rohzeilen | Es werden **nie** Rohzeilen gespeichert und nie oberhalb von DEBUG protokolliert; nur Zähler und gekürzte Belege. |
 | Bind-Fehler | (Port belegt, keine Berechtigung) macht die Quelle „nicht verfügbar“ mit Grund; das Setup läuft weiter. Ein neuer Versuch folgt höchstens alle 5 Minuten aus dem Poll. |
@@ -275,13 +352,6 @@ Auf Home Assistant OS ist **nicht geprüft**, ob der Core-Container UDP auf Port
 Zusatzschritte erreicht. Läuft Home Assistant in Docker ohne Host-Netz, ist ein Port-Mapping
 nötig (Annahme, nicht geprüft). Der Port ist kein Ersatz für Netzsegmentierung: Der Empfänger
 ist im ganzen LAN erreichbar.
-
-### Weg B: Collector (noch nicht verfügbar)
-
-Ein separater Dienst außerhalb von Home Assistant, der Logs sammelt und der Integration
-verdichtete Datensätze liefert, ist als zweiter Weg vorgesehen, aber **nicht gebaut**.
-Wählt man `log_path` = `collector`, melden Firewall- und DNS-Erkennungen „nicht verfügbar“
-mit dem Grund `collector_not_available`.
 
 ## 6. Remote-Logging am Router einschalten (macht der Nutzer selbst)
 
@@ -299,7 +369,7 @@ Gilt für alle Befehle: Die Sicherung (`uci export …`) liegt im RAM des Router
 vor einem Router-Neustart nach Home Assistant. OpenWrt kennt je Router **ein** Log-Ziel
 (`log_ip`); ob mehrere möglich sind, ist nicht geprüft.
 
-**Remote-Syslog** (Voraussetzung für Firewall- und DNS-Erkennungen):
+**Remote-Syslog** (nur für den Log-Weg `syslog`, beim eingebauten Collector überspringen):
 
 ```sh
 uci export system > /tmp/system.vor-security
@@ -392,8 +462,7 @@ Zugriffslogs landet; ein Query-String an diesen Routen ergibt 400.
   Meldung, einen Code und höchstens Feldname und Grund.
 
 Das Panel zeigt den Tab **Enterprise → Security Center** jedem angemeldeten Benutzer; das
-Backend entscheidet, was er sieht. Schreibknöpfe haben nur Administratoren. Router erscheinen
-im Tab als gekürzte ID, nicht mit Namen. Gerät bestätigen und einen Hinweis-Status setzen
+Backend entscheidet, was er sieht. Schreibknöpfe haben nur Administratoren. Gerät bestätigen und einen Hinweis-Status setzen
 fragen im Panel einmal nach („Wirklich …?“), bevor eine Anfrage gesendet wird. Ist das Center
 nicht bereit (`module_key_missing`), zeigt der Tab „Nicht bereit“ statt eines Werts.
 
@@ -488,7 +557,8 @@ oder unbekannt, wird nichts gelöscht.
   Adresse, Hostname, Benutzer-ID oder Schlüssel.
 - **Speicher:** `.storage/openwrt_router.security_center`, höchstens 512 KB; Einstellungen,
   Vertrauensbuch, Grundlinien, maskierte Hinweise, Zeitleiste (höchstens 2000 Einträge und 14
-  Tage), Dedup-Marken. Ein DNS-Hinweis und seine Zeitleisten-Einträge halten die Client-IP
+  Tage), Dedup-Marken, dazu je Router höchstens 400 geschlüsselte Kennungen bekannter Portfreigaben
+  (ohne Adresse und Port). Ein DNS-Hinweis und seine Zeitleisten-Einträge halten die Client-IP
   (`client_ip`, wie das Vertrauensbuch die letzte IP eines Geräts); ausgegeben wird sie nur an
   Administratoren (1.58.0). Sie bleibt so lange wie die Zeitleiste: Wurde ein Hinweis seit 14
   Tagen nicht mehr gesehen, löscht die Aufräumrunde des Polls seine `client_ip`; sieht das
@@ -501,6 +571,8 @@ oder unbekannt, wird nichts gelöscht.
   vorhandenen Poll der Netzwerk-Intelligenz; ein Test zählt die ubus-POSTs mit und ohne Center.
   Die geplanten neuen Abrufe der Gruppe b (siehe [Abschnitt 4](#4-fähigkeitsmatrix-der-datenquellen))
   sind **nicht gebaut**; deshalb gelten für diesen Stand keine Zahlen dazu.
+- **Eingebauter Collector:** wertet das Protokoll aus, das der Poll schon gelesen hat, höchstens 1000
+  Zeilen je Poll.
 - **Ausgeschaltet:** 0 Router-Aufrufe, kein Socket, keine Schreibvorgänge.
 - **Home Assistant:** Der Syslog-Empfänger hat feste Obergrenzen (Zeilenlänge, Raten, Puffer,
   [Abschnitt 5](#5-log-empfang)); zu viele Zeilen werden verworfen und gezählt, nie blockiert.
@@ -573,21 +645,16 @@ ausdrücklicher Einzelfreigabe eines Administrators, wie beim Configuration Mana
 
 ## 12. Bekannte Einschränkungen
 
-- **Syslog-Empfänger:** bindet auf `0.0.0.0` (nur IPv4), und nur, wenn das Center an ist und der
-  Log-Weg `syslog` gewählt ist. Er ist im ganzen LAN erreichbar.
-- **Absenderliste:** kommt aus der Router-Registry. **Router, die mit einem Hostnamen statt
-  einer IP eingetragen sind, kommen nicht auf die Liste** (es gibt keinen DNS-Lookup); ihre
-  Firewall- und DNS-Quellen melden `sender_not_allowed`.
-- **Logzeit = Empfangszeit.** Der Zeitzonen-Versatz des Routers wird nicht gelernt.
+- **Syslog-Empfänger:** bindet in der Vorgabe auf `0.0.0.0`, und nur, wenn das Center an ist und der
+  Log-Weg `syslog` gewählt ist. Er ist dann im ganzen LAN erreichbar; `syslog_host` grenzt das ein.
+- **Absenderliste:** kommt aus der Router-Registry. Ein Router mit Hostnamen steht erst nach der
+  ersten erfolgreichen Auflösung auf der Liste; bis dahin melden seine Firewall- und DNS-Quellen
+  `sender_not_allowed`.
 - **UDP-Absender sind fälschbar;** die Liste authentifiziert keinen Router.
-- **Logformate unbestätigt an echten Geräten:** die dnsmasq-Abfragezeile, der Kopf der
-  logd-Remote-Zeile und die dropbear-Fehlzeile. Live gesehen wurden die dropbear-Erfolgs-,
-  Verbindungs- und Ende-Zeilen (lokale Form) und seit 1.46.2 die fw4-Zeilen (`reject` in den
-  Ketten `forward` und `in`, IPv4, UDP und ICMP). Bei fw4 **nicht belegt**: die Kette `out`, die
-  Urteile `drop` und `accept`, TCP-Flags und die Feldreihenfolge bei IPv6; der Parser liest sie
-  nach denselben Regeln. Die DNS-Erkennungen laufen mit Platzhalterformaten und sind im Panel
-  als „Format unbestätigt“ markiert. Bis zur Bestätigung ist ein Ausbleiben von Hinweisen kein
-  Beleg.
+- **Logformate:** DNS-Abfragen und die Fehlzeilen der Anmeldung (dropbear, LuCI) sind an OpenWrt 25.12.7
+  in einer virtuellen Maschine bestätigt, nicht an den eigenen Routern. Bei fw4 **nicht belegt**: die
+  Kette `out`, die Urteile `drop` und `accept`, TCP-Flags und die Feldreihenfolge bei IPv6; der Parser
+  liest sie nach denselben Regeln.
 - **Zielzone von `fw_inter_vlan`:** Die Zuordnung aus der Router-Konfiguration ist nicht
   angebunden (kein Lesezugriff für Module); gelernt wird aus den Zeilen, nur im Speicher. Nach
   einem Neustart von Home Assistant bleibt `dest_zone_unknown`, bis wieder Zeilen der Kette
@@ -597,12 +664,10 @@ ausdrücklicher Einzelfreigabe eines Administrators, wie beim Configuration Mana
   meldet dann „nicht verfügbar“).
 - **Stundenzähler nur im Speicher** (Sensoren „last hour“): nach einem Neustart von Home
   Assistant beginnen sie bei null.
-- **Kein Test gegen echte Router oder eine echte Home-Assistant-Instanz.** Die Tests laufen
-  ohne Geräte; das Panel wurde nicht in einem echten Home Assistant geprüft.
-- **Topologie-Markierung nicht gebaut:** betroffene Router oder Geräte werden in der
-  Topologie-Ansicht nicht markiert.
-- **Router erscheinen im Tab als gekürzte ID,** nicht mit Namen.
-- **Collector (Weg B) nicht verfügbar** ([Abschnitt 5](#5-log-empfang)).
+- **Kein Test gegen echte Router.** Geprüft ist es mit simulierten Routern.
+- **Eingebauter Collector:** sieht nur, was zum Zeitpunkt des Polls noch im Log-Ring des Routers steht.
+- **Portfreigaben und fremde Sender** werden nur geprüft, wenn ein Administrator sie ansieht oder die
+  WLAN-Suche startet. Dazwischen bleibt eine Änderung unbemerkt.
 - **Keine Quarantäne, keine Sperre, keine Durchsetzung:** auch bei einem auffälligen Gerät
   ändert das Center nichts am Netz.
 - **Ein Ziel je Router:** Der Versand an Home Assistant verdrängt ein vorhandenes Remote-Log-Ziel

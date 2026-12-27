@@ -633,7 +633,7 @@
   box-shadow: 0 4px 24px rgba(var(--rgb-shade), 0.45);
 }
 .node-card.dimmed {
-  opacity: 0.18;
+  opacity: 0.35;
   pointer-events: none;
 }
 .node-card.selected {
@@ -1228,7 +1228,7 @@
   from { opacity: 0; transform: scale(0.93) translateY(6px); }
   to   { opacity: 1; transform: scale(1)    translateY(0);   }
 }
-.node-card { animation: node-enter 0.18s ease-out both; }
+.node-card { animation: node-enter 0.18s ease-out backwards; /* "both" would hold opacity 1 over .dimmed */ }
 
 /* ── Hover lift effect ───────────────────────────────────────────────────── */
 .node-card:hover:not(.dimmed) {
@@ -1281,7 +1281,7 @@
 /* ── Focus mode — deeper dim for non-path nodes ──────────────────────────── */
 /* Applied when any node is hovered; non-highlighted nodes dim strongly */
 .topo-scroll.has-focus .node-card.dimmed {
-  opacity: 0.10;
+  opacity: 0.35;
   filter: grayscale(0.4);
 }
 .topo-scroll.has-focus .edge-dimmed path {
@@ -3747,7 +3747,7 @@
 .sw-legend-icon--off { border: 1.5px solid var(--text-muted); color: var(--text-secondary); }
 .sw-legend-icon--unknown { border: 1.5px dashed var(--slate); color: var(--text-secondary); }
 
-/* Switch lines: solid = gemessen, solid + badge = eingetragen, dashed + "?" = vermutet */
+/* Switch lines: solid = gemessen, solid + badge = eingetragen, long dashes + badge = abgeleitet, dashed + "?" = vermutet */
 .edge-switch-bg {
   stroke: rgba(var(--rgb-teal), 0.16);
   stroke-width: 5;
@@ -3762,6 +3762,7 @@
 }
 .edge-switch--inferred .edge-switch-bg { stroke: rgba(var(--rgb-ink), 0.10); }
 .edge-switch-line--dashed { stroke: var(--text-secondary); stroke-dasharray: 6 6; stroke-width: 1.6; }
+.edge-switch-line--derived { stroke-dasharray: 14 5; }
 .edge-highlighted .edge-switch-line { stroke-width: 3; }
 .edge-highlighted.edge-group--switch-uplink { filter: drop-shadow(0 0 6px rgba(var(--rgb-teal), 0.55)); }
 .vlan-mode .edge-group[data-vlan] .edge-switch-line { stroke: var(--vlan-color); }
@@ -3980,6 +3981,13 @@
 .incident-badge--warning  { background: var(--amber-dim); color: var(--amber); border-color: rgba(var(--rgb-warn), 0.45); }
 .incident-badge--info     { background: var(--blue-dim);  color: var(--teal);      border-color: rgba(var(--rgb-teal), 0.40); }
 .incident-badge:hover { filter: brightness(1.25); }
+span.security-badge { cursor: default; }
+.client-dot__shield {
+  position: absolute; top: -5px; right: -5px;
+  display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(var(--rgb-warn), 0.45);
+}
+.client-dot__shield svg { width: 7px; height: 8px; }
 
 .diag { gap: 12px; }
 .diag-header-left { display: flex; align-items: center; gap: 8px; }

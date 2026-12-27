@@ -17,6 +17,7 @@ import {
 } from './Icons';
 import { signalQualityText, signalText } from '../layout';
 import { STALE_HINT } from '../utils/hints';
+import { securityBadgeText, ShieldGlyph } from './SecurityBadge';
 
 const MAX_VISIBLE = 8;
 
@@ -78,12 +79,16 @@ function ClientDot({ client, onSelect, vlanMode, hit }: DotProps) {
       onMouseLeave={() => setShowTooltip(false)}
     >
       <CategoryIcon category={client.category} />
+      {client.securityHints && (
+        <span className="client-dot__shield" role="img" aria-label={securityBadgeText(client.securityHints)}><ShieldGlyph /></span>
+      )}
       {showTooltip && (
         <div className="client-tooltip">
           <div className="client-tooltip__name">{client.name}</div>
           <div className="client-tooltip__meta">
             {client.ip} · {client.band} · {signalText(client)}{client.signalKnown === false ? '' : ` (${signalQualityText(client.signal)})`}
           </div>
+          {client.securityHints && <div className="client-tooltip__stale">{securityBadgeText(client.securityHints)}</div>}
           {client.stale && <div className="client-tooltip__stale">⚠ {STALE_HINT}</div>}
         </div>
       )}

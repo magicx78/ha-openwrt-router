@@ -213,6 +213,28 @@ def _wan_unusual(engine: Any) -> list[str]:
     )
 
 
+def current_verdict(hass: HomeAssistant, now: datetime) -> dict[str, Any]:
+    """Only the one answer, without the devices; memory only."""
+    from .traffic_engine import async_get_traffic_engine
+    from .weekly_engine import async_get_weekly_report
+
+    entries = _entries(hass)
+    weekly = async_get_weekly_report(hass)
+    day = (
+        None
+        if weekly is None
+        else day_usage(day_rows(weekly.ledger.days, _gateways(entries), now.date()))
+    )
+    engine = async_get_traffic_engine(hass)
+    on = any((e.options or {}).get(OPTION_TRAFFIC_ENABLED) is True for e in entries)
+    running = on and engine is not None and engine.active
+    return {
+        **verdict(day, _wan_unusual(engine) if running else []),
+        "today": None if day is None else day["days"][-1],
+        "limits": None if day is None else {k: day[k]["limit"] for k in ("down", "up")},
+    }
+
+
 def usage(hass: HomeAssistant) -> dict[str, Any]:
     """The whole answer; memory only."""
     from .traffic_engine import async_get_traffic_engine

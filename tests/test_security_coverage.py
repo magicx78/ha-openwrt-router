@@ -208,7 +208,7 @@ async def _syslog_center(
     clock = Clock()
     made: list[SyslogReceiver] = []
 
-    def factory(*, port: int, on_backlog: Any = None) -> SyslogReceiver:
+    def factory(*, port: int, on_backlog: Any = None, **_kw: Any) -> SyslogReceiver:
         rx = SyslogReceiver(
             port=0,
             host=LOOP,

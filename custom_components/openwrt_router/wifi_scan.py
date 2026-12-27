@@ -11,7 +11,9 @@ may leave its channel for a moment. So
 * one scan at a time in the whole fleet, in a background task;
 * the answer is reduced at once to channel and signal of foreign networks
   (:func:`wifi_neighbours.reduce_scan`): no name and no MAC address of a
-  neighbour is kept or logged.
+  neighbour is kept or logged. While the Security Center runs, a foreign
+  station that sends one of the *own* network names is reported to it; it
+  keeps only a keyed mark of that station.
 
 A radio whose router says it cannot scan (many drivers refuse a scan on a
 sending access point) is marked and not tried again until Home Assistant
@@ -30,7 +32,14 @@ from homeassistant.core import HomeAssistant, callback
 
 from .api import RfReadError, async_rf_scan
 from .channel_plan import BAND_5, Radio, is_dfs, phy_of
-from .const import DOMAIN, RADIO_KEY_BSSID, RADIO_KEY_IFNAME, RADIO_KEY_PHY
+from .const import (
+    DOMAIN,
+    RADIO_KEY_BSSID,
+    RADIO_KEY_IFNAME,
+    RADIO_KEY_PHY,
+    RADIO_KEY_SSID,
+    is_switch_entry,
+)
 from .fleet import _fleet_radios, async_get_neighbour_store
 from .rf_models import CapabilityState
 from .rf_scan_policy import (
@@ -40,8 +49,10 @@ from .rf_scan_policy import (
     ScanState,
     decide_scan,
 )
+from .security_center import async_get_security_center
 from .wifi_neighbours import (
     NeighbourStore,
+    foreign_with_own_name,
     own_index,
     own_marks,
     reduce_own,
@@ -79,6 +90,24 @@ def _device(runtime: Any, radio: Radio) -> str | None:
         if ifname and str(iface.get(RADIO_KEY_PHY) or phy_of(ifname)) == radio.phy:
             return ifname
     return None
+
+
+def _own_names(hass: HomeAssistant, sources: dict[str, Any]) -> frozenset[str]:
+    """The fleet's network names; empty while a router's own list is missing
+    (its access points would look like foreign ones)."""
+    names: set[str] = set()
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if is_switch_entry(entry) or entry.disabled_by is not None:
+            continue
+        runtime = sources.get(entry.entry_id)
+        coordinator = getattr(runtime, "coordinator", None)
+        if getattr(coordinator, "last_update_success", False) is not True:
+            return frozenset()
+        for iface in _ap_ifaces(runtime):
+            name = iface.get(RADIO_KEY_SSID)
+            if isinstance(name, str) and name:
+                names.add(name)
+    return frozenset(names)
 
 
 def _decide(
@@ -156,6 +185,8 @@ async def async_scan_fleet(
     ]
     own = own_marks(b for b, _e in bssids)
     index = own_index(bssids)
+    center = async_get_security_center(hass)
+    own_names = _own_names(hass, sources) if center and center.wants_scan else None
     outcome: dict[Any, str] = {}
     pending = sorted(radios, key=lambda r: (r.router, r.band, r.phy))
     for round_no in range(MAX_ROUNDS):
@@ -191,6 +222,10 @@ async def async_scan_fleet(
                     store.at[radio.key] = clock()
                 outcome[radio.key] = err.reason
                 continue
+            if own_names:
+                center.note_scan(
+                    radio.entry_id, foreign_with_own_name(found, own, own_names)
+                )
             store.put(
                 radio.key,
                 reduce_scan(found, radio.band, own),

@@ -871,6 +871,7 @@ ROUTER_INFO_FALLBACK_MODEL = "OpenWrt Router"
 # Enterprise core, part 2 (guard, version store, configuration API).
 CONFIG_CATALOG_STORE_MINOR_VERSION = 1
 INSTALLATION_KEY_STORE_MINOR_VERSION = 1
+CONFIG_ENCRYPTION_STORE_MINOR_VERSION = 1
 # last_seen_at updates of a deduplicated backup are written delayed.
 CONFIG_CATALOG_SAVE_DELAY_SECONDS = 30
 # Provider call limits of the configuration API (seconds).
@@ -977,6 +978,9 @@ DATA_SECURITY_CENTER = f"{DOMAIN}_security_center"
 # The receiver listens on all IPv4 addresses (routers send to HA's LAN IP);
 # only senders whose address is a router's management address are taken.
 SEC_SYSLOG_BIND_HOST = "0.0.0.0"
+# Routers entered by host name: their address for the list of log senders
+SEC_SYSLOG_RESOLVE_TIMEOUT_S = 5
+SEC_SYSLOG_RESOLVE_EVERY_S = 600
 # Records waiting for the center; more are dropped (``dropped_buffer``).
 SEC_SYSLOG_BUFFER_MAX = 4000
 # Buffered records that make the center drain before the next poll.
@@ -1058,6 +1062,15 @@ DIAG_CONTEXT_WINDOW_SECONDS = 1800
 DIAG_CONFIG_NOTES_PER_ROUTER = 16
 # The Security Center overview is read at most this often per router.
 DIAG_CONTEXT_CACHE_SECONDS = 60
+# Tests from the router itself (diag_router_tests.py, setting
+# ``router_tests``, default off): one short ping of the router's own next hop
+# per interval. Nothing is installed, changed or left running on the router.
+DIAG_ROUTER_TEST_DEFAULT_INTERVAL_SECONDS = 900
+DIAG_ROUTER_TEST_MIN_INTERVAL_SECONDS = 300
+DIAG_ROUTER_TEST_MAX_INTERVAL_SECONDS = 86400
+# A ping needs well under 1 MB; below this much available memory a router is
+# left alone (access points with 64 MB RAM run at 12 to 20 MB).
+DIAG_ROUTER_TEST_MIN_FREE_BYTES = 8 * 1024 * 1024
 # --- end Network Diagnostics
 
 
@@ -1295,6 +1308,9 @@ WEEKLY_STORE_KEY = f"{DOMAIN}.weekly_report"
 WEEKLY_STORE_VERSION = 1
 # Fired once per finished week: dates and figures, no name and no address
 EVENT_WEEKLY_REPORT = f"{DOMAIN}_weekly_report_event"
+# Fired when the internet use is "more than usual", at most once per day,
+# reason and direction: figures only, no name and no address
+EVENT_UNUSUAL_USAGE = f"{DOMAIN}_unusual_usage_event"
 
 # --- Device records (docs/device-records.md): name, kind, owner, note -----------
 DATA_DEVICE_RECORDS = f"{DOMAIN}_device_records"

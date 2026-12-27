@@ -118,6 +118,11 @@ export function peekEnterpriseEntry(tab: string): EnterpriseEntry | null {
   return pending && pending.tab === tab ? pending : null;
 }
 
+/** The tab an entry waits for; EnterpriseView starts there when it was not on screen yet. */
+export function pendingEnterpriseTab(): string | null {
+  return pending?.tab ?? null;
+}
+
 /** The target tab has read its entry. */
 export function clearEnterpriseEntry(tab: string): void {
   if (pending && pending.tab === tab) pending = null;

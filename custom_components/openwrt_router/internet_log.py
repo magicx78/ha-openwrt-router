@@ -59,6 +59,7 @@ RESTART_LEAD_S: Final = 90.0
 FLOWING_BPS: Final = 100_000
 RETENTION_S: Final = 400 * 86_400.0
 MAX_SPANS: Final = 4000
+KEEP_DAYS: Final = 400
 # A clock that stays behind this long was wrong before, not now.
 CLOCK_BACK_S: Final = 6 * 3600.0
 
@@ -112,6 +113,9 @@ class InternetLog:
         # First miss since the last answer or gap.
         self.bad_since: float | None = None
         self.gateways: dict[str, Gateway] = {}
+        # local day -> [answers, sum ms, lowest ms, highest ms, tests without
+        # an answer although the router itself answered]
+        self.days: dict[str, list[float]] = {}
         self._valid_until = 0.0
         self._fresh = True
         self._behind_since: float | None = None
@@ -183,6 +187,42 @@ class InternetLog:
         if changed:
             self._prune(now)
         return changed
+
+    def note_response(self, day: str, ms: float | None) -> None:
+        """One test of a reachable router; ``ms`` is None without an answer."""
+        row = self.days.get(day)
+        if row is None:
+            self.days[day] = row = [0, 0.0, 0.0, 0.0, 0]
+            for old in sorted(self.days)[:-KEEP_DAYS]:
+                del self.days[old]
+        if ms is None:
+            row[4] += 1
+            return
+        row[2] = min(row[2], ms) if row[0] else ms
+        row[3] = max(row[3], ms)
+        row[0] += 1
+        row[1] += ms
+
+    def response(self, first: str, last: str) -> dict[str, Any]:
+        """Response time and tests without an answer, per day and in total."""
+        rows = [(d, r) for d, r in sorted(self.days.items()) if first <= d <= last]
+        answers = sum(r[0] for _, r in rows)
+        return {
+            "avg_ms": round(sum(r[1] for _, r in rows) / answers) if answers else None,
+            "tests": int(answers + sum(r[4] for _, r in rows)),
+            "missed": int(sum(r[4] for _, r in rows)),
+            "days": [
+                {
+                    "day": d,
+                    "avg_ms": round(r[1] / r[0]) if r[0] else None,
+                    "min_ms": round(r[2]) if r[0] else None,
+                    "max_ms": round(r[3]) if r[0] else None,
+                    "tests": int(r[0] + r[4]),
+                    "missed": int(r[4]),
+                }
+                for d, r in rows
+            ],
+        }
 
     def _clock_back(self, now: float, mono: float | None) -> bool:
         """The clock is behind the log: wait, unless it stays behind."""
@@ -406,6 +446,10 @@ class InternetLog:
             "current": [current.start, current.code] if current else None,
             "spans": [f"{s.start:.3f}|{s.end:.3f}|{s.code}" for s in self.spans],
             "gateways": sorted(self.gateways),
+            "days": {
+                d: [int(r[0]), *(round(x, 1) for x in r[1:4]), int(r[4])]
+                for d, r in self.days.items()
+            },
         }
 
     @classmethod
@@ -440,6 +484,13 @@ class InternetLog:
             begin = _num(current[0])
             if begin is not None and begin <= last and current[1] in STATE_OF:
                 log.current = Span(begin, last, current[1])
+        days = raw.get("days")
+        for day, row in days.items() if isinstance(days, Mapping) else ():
+            if not isinstance(row, list) or len(row) != 5 or not isinstance(day, str):
+                continue
+            values = [v for v in map(_num, row) if v is not None and v >= 0]
+            if len(values) == 5:
+                log.days[day] = values
         known = set(routers)
         stored = raw.get("gateways")
         for router in stored if isinstance(stored, list) else []:

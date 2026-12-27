@@ -55,7 +55,7 @@ const TERMS = {
     },
   },
   band: {
-    labels: ['Band', 'Funk'],
+    labels: ['Band', 'Funk', 'Funkband'],
     see: ['channel', 'signal'],
     de: {
       title: 'Funkband',
@@ -292,7 +292,7 @@ const TERMS = {
     },
   },
   'wan-ip': {
-    labels: ['WAN IP'],
+    labels: ['WAN IP', 'WAN-IP'],
     see: ['wan', 'ddns', 'ip'],
     de: {
       title: 'WAN-IP',
@@ -320,7 +320,7 @@ const TERMS = {
     },
   },
   hostname: {
-    labels: ['Hostname'],
+    labels: ['Hostname', 'Name im Netzwerk'],
     see: ['ip', 'mac'],
     de: {
       title: 'Hostname',
@@ -579,7 +579,7 @@ const TERMS = {
   },
   // ── Internet and measurements ───────────────────────────────────────────
   ping: {
-    labels: ['Ping', 'Latenz', 'Latenz (Mittel)'],
+    labels: ['Ping', 'Latenz', 'Latenz (Mittel)', 'Antwortzeit'],
     see: ['jitter', 'packet-loss'],
     de: {
       title: 'Ping (Latenz)',
@@ -633,7 +633,7 @@ const TERMS = {
     },
   },
   ddns: {
-    labels: ['DuckDNS / DDNS'],
+    labels: ['DuckDNS / DDNS', 'DynDNS'],
     see: ['wan-ip', 'dns'],
     de: {
       title: 'DDNS',
@@ -799,6 +799,20 @@ const TERMS = {
     en: {
       title: 'Syslog',
       text: 'The router’s diary. It can send its entries to a receiver in the network so that they survive a restart.',
+    },
+  },
+  'archive-encryption': {
+    labels: ['Archiv-Verschlüsselung'],
+    see: ['drift'],
+    de: {
+      title: 'Archiv-Verschlüsselung',
+      text: 'Ein Archiv ist die Sicherung eines Routers mit allen Passwörtern und Schlüsseln. Verschlüsselt lässt es sich nur mit deiner Passphrase oder dem Notfall-Code öffnen. Gesichert wird weiter von selbst.',
+      tip: 'Den Notfall-Code auf Papier aufbewahren, nicht in Home Assistant. Sind Passphrase und Code beide verloren, bleiben die Archive für immer zu.',
+    },
+    en: {
+      title: 'Archive encryption',
+      text: 'An archive is the backup of a router with all its passwords and keys. Once encrypted it opens only with your passphrase or the recovery code. Backups keep running by themselves.',
+      tip: 'Keep the recovery code on paper, not in Home Assistant. If passphrase and code are both lost, the archives stay closed for good.',
     },
   },
   drift: {

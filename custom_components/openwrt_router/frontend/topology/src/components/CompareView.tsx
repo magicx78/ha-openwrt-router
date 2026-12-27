@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { TopologyData, TopologySnapshot } from '../types';
-import { diffSnapshots, liveSnapshot as buildLiveSnapshot } from '../utils/compare';
+import { clientsElsewhere, diffSnapshots, liveSnapshot as buildLiveSnapshot } from '../utils/compare';
 
 interface Props {
   data: TopologyData;
@@ -36,8 +36,11 @@ export function CompareView({ data }: Props) {
 
   const diffs = useMemo(() => {
     if (!snapshotA || !snapshotB) return [];
-    return diffSnapshots(snapshotA, snapshotB);
-  }, [snapshotA, snapshotB]);
+    if (idxB !== 'live') return diffSnapshots(snapshotA, snapshotB);
+    const names = new Map(data.accessPoints.map(ap => [ap.id, ap.name]));
+    const roamed = [...clientsElsewhere(data)].map(([mac, id]): [string, string] => [mac, names.get(id) ?? 'einem anderen Router']);
+    return diffSnapshots(snapshotA, snapshotB, new Map(roamed));
+  }, [snapshotA, snapshotB, idxB, data]);
 
   if (snapshots.length === 0) {
     return (
@@ -59,7 +62,7 @@ export function CompareView({ data }: Props) {
     <div className="compare-view">
       <div className="compare-view__header">
         <h2 className="compare-view__title">Vorher / Nachher Vergleich</h2>
-        <p className="compare-view__sub">Wähle zwei Zeitpunkte und sieh, welche WLAN-Clients am Gateway dazugekommen oder weg sind.</p>
+        <p className="compare-view__sub">Wähle zwei Zeitpunkte und sieh, welche WLAN-Clients am Gateway dazugekommen oder weg sind. Mit „Jetzt“ siehst du auch, wer nur den Router gewechselt hat.</p>
       </div>
 
       {/* Selector Row */}

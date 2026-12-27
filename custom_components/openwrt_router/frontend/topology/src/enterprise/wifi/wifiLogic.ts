@@ -17,6 +17,7 @@
  */
 
 import { num } from '../../utils/format.ts';
+import { routerName } from '../../utils/routerNames.ts';
 import type {
   Base,
   ChannelEntry,
@@ -550,8 +551,10 @@ export const METRIC_LABEL: Record<string, string> = {
 /** Metrics whose source is a survey or a scan: the scan warning sits next to them. */
 export const SCAN_METRICS: readonly string[] = ['rx_time', 'tx_time', 'scan'];
 
-/** "Router 111111" from a Core router id; the radio is the UCI radio name. */
+/** The router's name, else "Router 111111" from its Core id. */
 export function routerLabel(routerId: string): string {
+  const name = routerName(routerId);
+  if (name) return scrub(name);
   const m = /^rtr_([0-9a-f]{6})/.exec(routerId);
   return m ? `Router ${m[1]}` : `Router ${scrub(routerId).slice(0, 12)}`;
 }

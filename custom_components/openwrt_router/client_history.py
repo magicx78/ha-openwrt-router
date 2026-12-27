@@ -143,6 +143,9 @@ TRANSITIONS_MAX = 64
 RECENT_EVENTS_MAX = 64
 FAIL_KINDS = (EV_AUTH_FAIL, EV_ASSOC_FAIL, EV_DHCP_FAIL)
 HOURS_KEEP = 168
+# Passing guests leave the history before ``retention_days`` (_drop_guests)
+GUEST_IDLE_S = 7 * 86400
+GUEST_ONLINE_S = 3600
 RETENTION_DAYS_DEFAULT = 30
 RETENTION_DAYS_MAX = 90
 MAX_CLIENTS_DEFAULT = 1000
@@ -775,6 +778,7 @@ class ClientHistory:
         self._lists: dict[str, _RouterList] = {}
         # hours below the mark are closed (packed, folded into days)
         self._mark: int | None = None
+        self._guests_checked: int | None = None  # hour index
         # start of a fleet-wide blind window (no fresh list) during an ingest
         self._blind_from: float | None = None
         # Optional observers (Network Time Machine, Phase C): told about each
@@ -983,6 +987,7 @@ class ClientHistory:
         day_cut = int(now // _DAY) - self.retention_days
         idle_cut = now - self.retention_days * _DAY
         tr_cut = now - TRANSITIONS_KEEP_S
+        self._drop_guests(now)
         for mac in list(self._clients):
             c = self._clients[mac]
             if c.state in (STATE_OFFLINE, STATE_UNKNOWN) and c.last_activity < idle_cut:
@@ -1004,6 +1009,29 @@ class ClientHistory:
                 c.recent.popleft()
 
     # --- store size trimming (B8) ----------------------------------------------
+
+    def _drop_guests(self, now: float) -> None:
+        """Forget passing guests early, checked once per hour.
+
+        Away for GUEST_IDLE_S and either online for less than GUEST_ONLINE_S
+        in total, or a private MAC that was here on a single day only.
+        """
+        hour = int(now // _HOUR)
+        if self._guests_checked == hour:
+            return
+        self._guests_checked = hour
+        cut = now - GUEST_IDLE_S
+        for mac, c in list(self._clients.items()):
+            if c.state not in (STATE_OFFLINE, STATE_UNKNOWN) or c.last_activity >= cut:
+                continue
+            online: dict[int, float] = {}
+            for (day, _ap), packed in c.days.items():
+                values = unpack_bucket(packed)
+                if values is not None:
+                    online[day] = online.get(day, 0) + values[_IX["online_s"]]
+            days = sum(1 for seconds in online.values() if seconds > 0)
+            if sum(online.values()) < GUEST_ONLINE_S or (c.private and days <= 1):
+                del self._clients[mac]
 
     def trim_transitions(self) -> int:
         """Drop the transitions of offline and unknown clients; returns count."""

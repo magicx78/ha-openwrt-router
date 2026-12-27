@@ -27,7 +27,7 @@ from .topology_panel import (
 _LOGGER = logging.getLogger(__name__)
 
 # Cache-busting query for the card bundle — bump on every rebuild of the cards.
-_CARDS_VERSION = "20261227-cards7"
+_CARDS_VERSION = "20261227-cards11"
 _CARDS_URL = f"{_STATIC_URL}/dist/router-cards.js?v={_CARDS_VERSION}"
 _CARDS_REGISTERED_KEY = f"{DOMAIN}_cards_registered"
 

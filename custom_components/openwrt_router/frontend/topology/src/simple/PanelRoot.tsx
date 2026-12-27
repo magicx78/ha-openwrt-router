@@ -11,6 +11,8 @@ import type { VpnApi } from '../vpn/vpnApi';
 import type { UsageApi } from '../usage/usageApi';
 import type { HealApi } from '../healing/healApi';
 import type { TuneApi } from '../wifitune/tuneModel';
+import type { ConfigApi } from '../enterprise/config/configTypes';
+import type { LinksApi } from '../links/linksModel';
 import type { RecordApi } from '../records/recordApi';
 import { RecordProvider } from '../records/RecordForm';
 import type { SidebarTab } from '../components/Sidebar';
@@ -20,6 +22,7 @@ import { SimpleView } from './SimpleView';
 import type { GuestApi } from './guestApi';
 import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
 import type { OpeningsApi } from '../openings/openingsApi';
+import type { SecurityCardApi } from '../enterprise/security/SecurityCard';
 import { GlossaryProvider } from '../glossary/Glossary';
 
 interface Props {
@@ -30,9 +33,13 @@ interface Props {
   weekly?: WeeklyApi;
   vpn?: VpnApi;
   openings?: OpeningsApi;
+  security?: SecurityCardApi;
   usage?: UsageApi;
   heal?: HealApi;
   tune?: TuneApi;
+  /** Router backups; handed over for administrators only. */
+  backups?: ConfigApi;
+  links?: LinksApi;
   /** Names and notes of the devices; absent in tests. */
   records?: RecordApi;
   /** Decides only which view a browser without a saved choice starts with. */
@@ -41,7 +48,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, internetLog, weekly, openings, vpn, usage, heal, tune, records, isAdmin, language }: Props) {
+export function PanelRoot({ data, intel, guest, internetLog, weekly, openings, security, vpn, usage, heal, tune, records, backups, links, isAdmin, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>('topology');
 
@@ -56,7 +63,7 @@ export function PanelRoot({ data, intel, guest, internetLog, weekly, openings, v
     <GlossaryProvider language={language}>
       <RecordProvider value={records}>
       {view === 'simple' ? (
-        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} usage={usage} heal={heal} tune={tune} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} usage={usage} heal={heal} tune={tune} backups={backups} links={links} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}

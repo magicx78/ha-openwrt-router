@@ -19,6 +19,7 @@ import openingsCSS from './openings/openings.css?inline';
 import usageCSS from './usage/usage.css?inline';
 import healingCSS from './healing/healing.css?inline';
 import tuneCSS from './wifitune/tune.css?inline';
+import linksCSS from './links/links.css?inline';
 import recordsCSS from './records/records.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
@@ -28,12 +29,15 @@ import type { TopologyData } from './types';
 import { MOCK_DATA, mockPoll } from './mockData';
 import { registerEnterpriseTab } from './enterprise/registry';
 import { bindConfigHass, installConfigMock } from './enterprise/config/register';
-import { bindSecurityHass, installSecurityMock } from './enterprise/security/register';
+import { bindSecurityHass, installSecurityMock, securityCardApi } from './enterprise/security/register';
 import { bindDiagnosticsHass } from './enterprise/diagnostics/register';
 import { bindWifiHass } from './enterprise/wifi/register';
 import { bindTrafficHass, installUsage } from './enterprise/traffic/register';
 import { bindTimeMachineHass } from './enterprise/timemachine/register';
 import { bindSelfHealingHass, installHealApi, installSelfHealingMock } from './enterprise/selfhealing/register';
+import backupsCSS from './backups/backups.css?inline';
+import { createConfigApi } from './enterprise/config/configApi';
+import type { ConfigApi } from './enterprise/config/configTypes';
 import { installWeekly } from './weekly/register';
 import { createWeeklyApi, type WeeklyApi } from './weekly/weeklyApi';
 import { installVpn } from './vpn/register';
@@ -47,13 +51,15 @@ import { createTuneApi } from './wifitune/tuneApi';
 import { createRecordApi, type RecordApi } from './records/recordApi';
 import { kindCategory } from './records/recordModel';
 import type { TuneApi } from './wifitune/tuneModel';
+import { createLinksApi } from './links/linksApi';
+import type { LinksApi } from './links/linksModel';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -88,6 +94,10 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _heal = createHealApi(() => this._hass);
   // Fleet Wi-Fi tuning: card in "Einfach", Enterprise tab in "Experte".
   private readonly _tune = createTuneApi(() => this._hass);
+  // Router backups: card in "Einfach" (administrators), Enterprise tab in "Experte".
+  private readonly _backups = createConfigApi(() => this._hass);
+  // Router tests: card in "Einfach"; the numbers are in the Network Diagnostics tab.
+  private readonly _links = createLinksApi(() => this._hass);
   // Names and notes of the devices; a saved one shows without waiting for the poll.
   private readonly _records = createRecordApi(() => this._hass, () => this._reload());
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -290,7 +300,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private _renderTopology(data: TopologyData, staleError: string | null) {
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} vpn={this._vpn} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -361,17 +371,14 @@ if (rootEl) {
       + 'display:block;box-sizing:border-box;height:100vh;height:100dvh;overflow:hidden;'
       + 'padding-top:var(--safe-area-inset-top);padding-bottom:var(--safe-area-inset-bottom)';
   }
-  if (import.meta.env.DEV && devParams.has('configmock')) {
-    void import('./enterprise/config/configMock').then(m => {
-      installConfigMock(() => m.MOCK_HASS, m.createMockConfigApi(devParams.get('configmock') || 'default'));
-    });
-  }
   // DEV ONLY — ?securitymock[=scenario] runs the Security Center tab on the
   // in-memory mock backend (invented data); dropped from the production build.
   if (import.meta.env.DEV && devParams.has('securitymock')) {
     void import('./enterprise/security/securityMock').then(m => {
       const scenario = devParams.get('securitymock') || 'default';
       installSecurityMock(() => m.mockHass(scenario), m.createMockSecurityApi(scenario));
+      devSecurity = securityCardApi;
+      renderDev(MOCK_DATA);
     });
   }
   // DEV ONLY — ?selfhealingmock[=scenario] runs the Self-Healing tab on
@@ -397,16 +404,27 @@ if (rootEl) {
   let devWeekly: WeeklyApi | undefined;
   let devVpn: VpnApi | undefined;
   let devOpenings: OpeningsApi | undefined;
+  let devSecurity: typeof securityCardApi | undefined;
   let devUsage: UsageApi | undefined;
   let devHeal: HealApi | undefined;
   let devTune: TuneApi | undefined;
+  let devBackups: ConfigApi | undefined;
+  let devLinks: LinksApi | undefined;
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} openings={devOpenings} vpn={devVpn} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
+  if (import.meta.env.DEV && devParams.has('configmock')) {
+    void import('./enterprise/config/configMock').then(m => {
+      const api = m.createMockConfigApi(devParams.get('configmock') || 'default');
+      installConfigMock(() => m.MOCK_HASS, api);
+      if (!devParams.has('nonadmin')) devBackups = api;
+      renderDev(MOCK_DATA);
+    });
+  }
   // DEV ONLY — invented guest networks; dropped from the production build.
   if (import.meta.env.DEV) {
     void import('./simple/guestMock').then(m => {
@@ -434,6 +452,13 @@ if (rootEl) {
     void import('./wifitune/tuneMock').then(m => {
       devTune = m.createMockTuneApi(!devParams.has('nonadmin'), devParams.get('tune') ?? 'auto');
       installTune(devTune);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?linksmock[=off|good|stuck|waiting] shows the router tests with invented routers.
+  if (import.meta.env.DEV && devParams.has('linksmock')) {
+    void import('./links/linksMock').then(m => {
+      devLinks = m.createMockLinksApi(devParams.get('linksmock') || 'stuck', !devParams.has('nonadmin'));
       renderDev(MOCK_DATA);
     });
   }

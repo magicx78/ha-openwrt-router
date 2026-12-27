@@ -10,7 +10,8 @@ Rules (all from ``core_models``, this module only applies them):
 
 * Actors are re-verified against ``hass.auth`` (:meth:`async_verify_actor`);
   a caller-supplied ``Actor.is_admin`` is ignored.
-* ``authorize`` is synchronous and writes exactly one audit entry: a
+* ``authorize`` is synchronous and writes exactly one audit entry (repeated
+  refusals beyond DENIAL_FOLD_AFTER are only counted): a
   denial (``security.authorization_denied``), a new approval request
   (``security.approval_requested`` / ``configuration.restore_requested``)
   or a granted authorization (``security.authorization_granted``).
@@ -39,7 +40,7 @@ import logging
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.core import Context, HomeAssistant, callback
@@ -121,6 +122,11 @@ MAX_RATE_WINDOWS = 1024
 # Review L4 of PR #56: a rate limited active action for a router id that is
 # neither known (``router_known``) nor the fleet id is refused; no window.
 REASON_UNKNOWN_ROUTER = "unknown_router"
+# The same refusal (actor, router, action, reason) is written this often within
+# the window; further ones are only counted. So many refusals are remembered.
+DENIAL_FOLD_AFTER = 5
+DENIAL_FOLD_WINDOW = timedelta(minutes=10)
+DENIAL_FOLD_KEYS = 256
 
 
 @dataclass(slots=True)
@@ -243,7 +249,11 @@ class ActionGuard:
             "rate_limited": 0,
             "rate_windows_dropped": 0,
             "rate_unknown_router": 0,
+            "denials_folded": 0,
         }
+        # (actor, router, action, reason) -> [window start, last audit id,
+        # entries written, repeats only counted]
+        self._denials: dict[tuple[str, str, str, str], list[Any]] = {}
 
     # -- actors ----------------------------------------------------------------------
 
@@ -1075,7 +1085,36 @@ class ActionGuard:
             data["approval_id"] = approval_id
         if authorization_id is not None:
             data["authorization_id"] = authorization_id
-        return self._audit(
+        # The same refusal again and again (a page that polls without the
+        # rights) must not push older entries out of the ring: after
+        # DENIAL_FOLD_AFTER entries repeats are counted, and the first entry
+        # after the window carries their number.
+        # Refusals of one approval or authorization always get their own entry.
+        key: tuple[str, str, str, str] | None = None
+        seen: list[Any] | None = None
+        now = self.now()
+        if approval_id is None and authorization_id is None:
+            key = (
+                "-"
+                if record is None
+                else f"{record.kind}:{record.user_id or record.module}",
+                router_id,
+                str(action),
+                reason,
+            )
+            seen = self._denials.get(key)
+            if (
+                seen is not None
+                and not timedelta(0) <= now - seen[0] < DENIAL_FOLD_WINDOW
+            ):
+                if seen[3]:
+                    data["repeated"] = seen[3]
+                seen = None
+            if seen is not None and seen[2] >= DENIAL_FOLD_AFTER:
+                seen[3] += 1
+                self.stats["denials_folded"] += 1
+                return str(seen[1])
+        audit_id = self._audit(
             CoreEventType.AUTHORIZATION_DENIED,
             router_id=router_id,
             actor=record,
@@ -1084,6 +1123,16 @@ class ActionGuard:
             result=EventResult.DENIED,
             data=data,
         )
+        if key is not None:
+            self._denials.pop(key, None)
+            self._denials[key] = (
+                [now, audit_id, 1, 0]
+                if seen is None
+                else [seen[0], audit_id, seen[2] + 1, 0]
+            )
+            while len(self._denials) > DENIAL_FOLD_KEYS:
+                del self._denials[next(iter(self._denials))]
+        return audit_id
 
     def _audit(self, event_type: CoreEventType, **kwargs: Any) -> str:
         """Emit as the core; returns the event id ("" if the audit failed)."""

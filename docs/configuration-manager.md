@@ -4,7 +4,7 @@
      Beispiele nutzen 192.0.2.x und neutrale Namen. Jede Aussage ist am Code geprüft
      (config_manager.py, config_provider.py, config_collector.py, config_archive.py,
      config_snapshot.py, config_diff.py, config_restore.py, config_views.py, config_entities.py,
-     config_const.py, api.py). Aufbau und Zusagen des Cores: docs/enterprise-core.md;
+     config_crypto.py, config_vault.py, config_fleet_compare.py, config_const.py, api.py). Aufbau und Zusagen des Cores: docs/enterprise-core.md;
      Vertrag für Entwickler: docs/dev/configuration-api-v1.md; ACL: docs/dev/acl-tiers.md. -->
 
 ## Inhalt
@@ -23,6 +23,9 @@
 12. [Last für Router und Home Assistant](#12-last-für-router-und-home-assistant)
 13. [Bekannte Einschränkungen](#13-bekannte-einschränkungen)
 14. [Fehlerklassen](#14-fehlerklassen)
+15. [Archive verschlüsseln](#15-archive-verschlüsseln)
+16. [Versionen beschreiben und löschen](#16-versionen-beschreiben-und-löschen)
+17. [Zwei Router vergleichen](#17-zwei-router-vergleichen)
 
 ## 1. Was es tut und was nicht
 
@@ -39,7 +42,8 @@ nicht vom Manager.
   Wiederherstellung nur und erklärt die manuellen Schritte ([Abschnitt 10](#10-backup-und-wiederherstellung-anleitung)).
 - Er setzt Drift nie automatisch zurück. Sie sehen den Unterschied und entscheiden.
 - Er hat keinen eigenen Update-Pfad für die Router-Firmware und löst kein Firmware-Update aus.
-- Er verschlüsselt die gespeicherten Archive nicht selbst ([Abschnitt 11](#11-sicherheitshinweise-und-schutzgrenzen)).
+- Er verschlüsselt die gespeicherten Archive nicht von selbst. Ein Administrator kann die
+  Verschlüsselung einschalten ([Abschnitt 15](#15-archive-verschlüsseln)).
 - Er schickt nichts an externe Dienste.
 
 **Standardmäßig AUS.** Solange der Schalter nicht gesetzt ist, ruft der Manager keinen
@@ -49,7 +53,8 @@ Schützen, Drift prüfen oder bestätigen, Restore-Prüfung, Export anfordern, f
 herunterladen, ACL-Angebot, SSH-Pin, Ausführen) antwortet dann mit `disabled`, bevor der Core
 etwas tut. Lesbar bleiben nur Übersicht, Router-Ansicht, gespeicherte Versionen, der Vergleich
 zweier gespeicherter Versionen, der letzte Drift-Stand und offene Anfragen; ablehnen lässt
-sich eine offene Anfrage weiterhin.
+sich eine offene Anfrage weiterhin. Auch Beschreiben und Löschen gespeicherter Versionen
+bleiben möglich, weil beides nur den Speicher in Home Assistant betrifft.
 
 ### Einschalten
 
@@ -68,7 +73,8 @@ Der Manager liest die Optionen bei jedem Takt neu; es gibt keinen Update-Listene
 Neuladen. Aktuelle Zeitplan-Änderungen gelten daher spätestens beim nächsten
 5-Minuten-Takt.
 
-> **Warnung vor dem Einschalten:** Ein Archiv enthält **alle** Router-Geheimnisse im Klartext
+> **Warnung vor dem Einschalten:** Ein Archiv enthält **alle** Router-Geheimnisse, ohne
+> [Verschlüsselung](#15-archive-verschlüsseln) im Klartext
 > (`/etc/shadow`, WLAN-, VPN- und TLS-Schlüssel, SSH-Host-Keys). Lesen Sie
 > [Abschnitt 9](#9-berechtigungen-auf-dem-router) und [Abschnitt 11](#11-sicherheitshinweise-und-schutzgrenzen),
 > bevor Sie es einschalten.
@@ -79,7 +85,7 @@ Eine Version besteht aus bis zu drei Dateien:
 
 | Artefakt | Inhalt | Wofür |
 |---|---|---|
-| `archive` | Das Archiv, wie es der Router liefert (`sysupgrade -b`-Format, `tar.gz`), unverändert. Enthält Geheimnisse im Klartext. | Wiederherstellung von Hand ([Abschnitt 10](#10-backup-und-wiederherstellung-anleitung)). |
+| `archive` | Das Archiv, wie es der Router liefert (`sysupgrade -b`-Format, `tar.gz`), unverändert. Enthält Geheimnisse; liegt im Klartext, solange die [Verschlüsselung](#15-archive-verschlüsseln) aus ist. | Wiederherstellung von Hand ([Abschnitt 10](#10-backup-und-wiederherstellung-anleitung)). |
 | `uci` | Normalisierter UCI-Snapshot (JSON) der 14 Configs `network`, `wireless`, `firewall`, `dhcp`, `system`, `dropbear`, `uhttpd`, `rpcd`, `ddns`, `sqm`, `usteer`, `mwan3`, `upnpd`, `openvpn`. Geheimwerte stehen nur als gesalzene HMAC-Prüfwerte darin, nicht im Klartext. | Vergleich, Diff, Drift. |
 | `inventory` | Paket- und Systeminventar (JSON): Board, Modell, OpenWrt-Release, Kernel, Paketmanager, installierte Pakete, Dateiliste des Archivs. | Prüfung vor einer Wiederherstellung, Anzeige. |
 
@@ -273,7 +279,7 @@ keine Felder dafür je Router; die Werte gelten für die ganze Installation.
   Muss das Limit Versionen entfernen, kommen automatische vor manuellen. Reicht am Ende das
   Entfernen einer manuellen Version, bleiben die neuesten automatischen erhalten, soweit sie passen.
 
-Löschen im Panel gibt es nicht (siehe [Abschnitt 13](#13-bekannte-einschränkungen)). Wird ein
+Von Hand löscht ein Administrator im Panel ([Abschnitt 16](#16-versionen-beschreiben-und-löschen)). Wird ein
 Router-Eintrag aus Home Assistant entfernt, verschiebt der Core seine Versionen nach
 `removed/<router_id>/` und protokolliert das.
 
@@ -354,7 +360,8 @@ Der Vergleich zeigt je Änderung Bereich, Config, Abschnitt, Option und eine Ope
 Verglichen werden **zwei Versionen desselben Routers** oder eine Version mit dem **aktuellen
 Stand** („Aktueller Stand (Router)“). Letzteres liest die Konfiguration einmal vom Router
 (14 Aufrufe) und braucht eingeschaltetes Backup. Eine zu lange Liste wird als gekürzt
-gekennzeichnet, ein Vergleich mit fehlenden Configs als unvollständig.
+gekennzeichnet, ein Vergleich mit fehlenden Configs als unvollständig. Zwei verschiedene Router
+vergleicht ein eigener Bereich ([Abschnitt 17](#17-zwei-router-vergleichen)).
 
 ## 7. Panel „Enterprise → Konfiguration“
 
@@ -392,8 +399,17 @@ Archiv anfordert).
   Prüfsumme des gespeicherten Inhalts (Archiv, sonst UCI-Snapshot, sonst „–“; nie die des
   Inventars; gekürzt, voller Wert beim Daraufzeigen), Prüfzustand, Beschreibung und den
   Aktionen **Prüfen** (Bytes gegen Prüfsumme und Struktur), **Schützen**, **Exportieren**,
-  **Wiederherstellung prüfen**, **Vergleichen**.
+  **Wiederherstellung prüfen**, **Vergleichen**, **Beschreiben**, **Löschen**. Eine
+  verschlüsselte Version trägt die Marke „verschlüsselt“.
 - **Vergleich**: [Abschnitt 6](#6-diff-ansicht).
+
+Unter der Übersicht stehen **Router vergleichen** ([Abschnitt 17](#17-zwei-router-vergleichen)) und
+**Archiv-Verschlüsselung** ([Abschnitt 15](#15-archive-verschlüsseln)).
+
+**Ansicht „Einfach“.** Administratoren sehen dort die Karte „Router-Sicherungen“: ein Satz, ob alle
+Router gesichert sind, je Router die gespeicherten Sicherungen mit „Beschreiben“ und „Löschen“, dazu
+„Zwei Router vergleichen“ und „Sicherungen verschlüsseln“. Sichern, Herunterladen und die Anleitung zum
+Wiederherstellen stehen nur in „Experte“.
 
 **Zustände** (jede Ansicht zeigt sie): Laden; kein Admin (403); Integration nicht geladen
 oder Core aus (410/503) mit „Erneut versuchen“; fremdes Backup-Modul beim Core (nur Lesen);
@@ -437,6 +453,9 @@ aktuell zu halten. Die Core-Typen, die er auslöst oder mitliest:
 | `configuration.backup_validated` | Prüfung einer Version |
 | `configuration.backup_protection_changed` | Schützen / Aufheben |
 | `configuration.backup_exported` | ein Export wurde eingelöst |
+| `configuration.backup_deleted` | Versionen von Hand gelöscht |
+| `configuration.backup_note_changed` | Beschreibung geändert (ohne den Text) |
+| `configuration.encryption_changed` | Verschlüsselung eingerichtet, entsperrt, gesperrt, ausgeschaltet oder Archive umgewandelt (`data.step`) |
 | `configuration.retention_applied` | Aufbewahrung hat Versionen entfernt |
 | `configuration.drift_detected` | neue Drift |
 | `configuration.drift_acknowledged` | Drift bestätigt oder als bekannt markiert |
@@ -607,13 +626,13 @@ eine Gedächtnisstütze, keine Anleitung für Ihr Gerät.
 
 ## 11. Sicherheitshinweise und Schutzgrenzen
 
-- **Archive enthalten Geheimnisse im Klartext**: WLAN-Passwörter, Schlüssel, Passwort-Hashes.
-- **Keine eigene Verschlüsselung in Phase 1.** Der Schutz besteht aus Dateirechten, dem
-  abgeschotteten Ordner und der Verschlüsselung Ihrer HA-Backups.
+- **Archive enthalten Geheimnisse**: WLAN-Passwörter, Schlüssel, Passwort-Hashes. Ohne die
+  freiwillige [Verschlüsselung](#15-archive-verschlüsseln) liegen sie im Klartext; der Schutz besteht
+  dann aus Dateirechten, dem abgeschotteten Ordner und der Verschlüsselung Ihrer HA-Backups.
 - **Ablage:** `<HA-Konfigurationsordner>/openwrt_router/config_backups/<Router-ID>/`, Ordner
   mit Modus `0700`, Dateien mit `0600` (wo das Dateisystem Unix-Rechte kennt), atomar
   geschrieben. **Nicht** unter `www`; der Ordner wird nie über HTTP ausgeliefert.
-- **Wer Zugriff auf das HA-Dateisystem oder auf HA-Backups hat, kann die Archive lesen.**
+- **Wer Zugriff auf das HA-Dateisystem oder auf HA-Backups hat, kann unverschlüsselte Archive lesen.**
   Home Assistant Backups enthalten den Konfigurationsordner normalerweise mit: **verschlüsseln
   Sie HA-Backups** und behandeln Sie sie wie ein Passwort.
 - **Nur Admins.** Alle Routen des Managers verlangen Anmeldung und Admin-Rechte (403 sonst),
@@ -718,15 +737,12 @@ und Größenangaben oben sind Grenzwerte aus dem Code, keine Messwerte.
   oder Release, Downgrade, Wechsel der Hauptversion, fw3 → fw4, anderem Paketmanager, fehlenden
   Paketen, unbekannter Paketliste, unvollständigem Inventar und Aussperr-Risiko.
 - **Kein Archiv ohne LuCI (`cgi-io`) und ohne root-SSH**; dann nur der UCI-Snapshot.
-- **Kein Konfigurationsvergleich zwischen verschiedenen Routern.** Das Panel vergleicht nur
-  Versionen desselben Routers (und die eigene Version mit dem aktuellen Stand); eine fremde
-  Version im Pfad wird mit „nicht gefunden“ abgelehnt.
+- **Der Vergleich zweier Router nimmt nur gespeicherte Versionen**, im Panel immer die neuesten. Er
+  liest keinen Router und gleicht nichts an ([Abschnitt 17](#17-zwei-router-vergleichen)).
+- **Keine Passphrase-Änderung in einem Schritt** ([Abschnitt 15](#15-archive-verschlüsseln)).
 - **Zu große Configs:** Ein UCI-Text über 1 MiB (`uci show` oder `etc/config/<name>` im
   Archiv) wird nicht ausgewertet und als zu groß gemeldet. Mehrzeilige Werte werden
   unterstützt, solange die Grenze hält.
-- **Beschreibung nur beim Anlegen:** Sie lässt sich später nicht ändern.
-- **Kein Löschen im Panel.** Versionen verschwinden nur durch die Aufbewahrung (oder den
-  Core).
 - **Freigaben gehen bei einem HA-Neustart verloren;** das Panel beginnt dann neu.
 - **Management-Interface per DHCP oder Hostname** wird streng bewertet: Jede Adressänderung
   an einem Nicht-Uplink-Interface gilt als kritisch (kann zu vielen kritischen Meldungen führen).
@@ -740,8 +756,8 @@ und Größenangaben oben sind Grenzwerte aus dem Code, keine Messwerte.
 - **Automatische Drift-Prüfung** nur bei Änderungen, die der Fingerprint zeigt
   ([Abschnitt 5](#5-drift-erkennung)).
 - **Dedup braucht byte-gleiche Dateien** ([Abschnitt 4](#4-versionen-dedup-und-aufbewahrung)).
-- **Nicht an echten Routern gemessen** und das Panel nicht im echten Home Assistant gesehen
-  (nur Entwicklungs-Mock und Tests): Laufzeit und Größe von `sysupgrade -b`, Verhalten
+- **Nicht an echten Routern gemessen** (nur Tests und ein Test-Home-Assistant
+  mit simulierten Routern): Laufzeit und Größe von `sysupgrade -b`, Verhalten
   auf realer Hardware.
 
 ## 14. Fehlerklassen
@@ -768,3 +784,86 @@ Das Panel und der Sensor `config_backup_status` nennen die Klasse als `error_cla
 
 Weitere Klassen (`not_found`, `conflict`, `unsupported_version`, `internal`) stammen vom Core
 und stehen in `docs/dev/configuration-api-v1.md`.
+
+## 15. Archive verschlüsseln
+
+Die Verschlüsselung ist **freiwillig und ab Werk aus**. Sie gilt für alle Router gemeinsam und nur für
+das Artefakt `archive`. Der UCI-Snapshot und das Inventar bleiben lesbar: Dort stehen Geheimwerte nur
+als Prüfwerte, und Drift-Prüfung und Vergleiche laufen deshalb ohne Passphrase weiter.
+
+**Einrichten** (Administrator, „Experte“ oder „Einfach“):
+
+1. Passphrase wählen: mindestens 12 Zeichen, davon mindestens 5 verschiedene.
+2. Den **Notfall-Code** aufschreiben. Er wird nur einmal angezeigt.
+3. Beides noch einmal eingeben. Erst wenn beides stimmt, ist die Verschlüsselung an. Ein Abbruch
+   vorher ändert nichts.
+
+> **Sind Passphrase und Notfall-Code beide verloren, kann niemand die verschlüsselten Archive
+> öffnen.** Es gibt keine Hintertür. Den Code getrennt von Home Assistant aufbewahren.
+
+**Was danach passiert.**
+
+- Neue Archive werden verschlüsselt gespeichert. Dafür braucht es keine Eingabe: Home Assistant kennt
+  nur den öffentlichen Schlüssel und kann ohne Passphrase nichts öffnen.
+- **Vorhandene Archive bleiben, wie sie sind**, bis Sie „Ältere Archive verschlüsseln“ drücken. Jedes
+  Archiv wird neu geschrieben, zurückgelesen, geöffnet und verglichen. Erst danach wird die alte Datei
+  entfernt. Schlägt etwas fehl, bleibt das alte Archiv.
+- **Prüfen, Export und Restore-Prüfung** eines verschlüsselten Archivs brauchen die Passphrase oder den
+  Notfall-Code. Das Panel fragt genau dort danach. Entsperren gilt für alle Archive und endet nach
+  15 Minuten ohne Nutzung, mit „Jetzt sperren“ oder beim Neustart. Nach fünf falschen Eingaben muss man
+  warten.
+- Der **Export liefert das Archiv im Klartext**, weil LuCI und `sysupgrade` es so brauchen.
+
+**Passphrase vergessen:** Der Notfall-Code öffnet die Archive genauso. **Passphrase ändern:**
+ausschalten, neu einrichten, mit der alten Passphrase entsperren und die älteren Archive neu
+verschlüsseln. **Ausschalten:** Neue Archive liegen wieder im Klartext; verschlüsselte bleiben es, bis
+Sie sie entsperren und „Ältere Archive entschlüsseln“ drücken.
+
+**Ohne Home Assistant öffnen.** Jede verschlüsselte Datei enthält alles, was zum Öffnen nötig ist,
+außer dem Geheimnis. Mit Python und dem Paket `cryptography`:
+
+```bash
+python3 custom_components/openwrt_router/config_crypto.py DATEI -o sicherung.tar.gz
+```
+
+Das Programm fragt nach Passphrase oder Notfall-Code und überschreibt keine vorhandene Datei.
+
+**Grenzen.**
+
+- Die Verschlüsselung schützt die Dateien auf der Platte und in Home-Assistant-Backups. Sie schützt
+  nicht vor jemandem, der Home Assistant selbst verändern kann: Er könnte die Passphrase beim nächsten
+  Eintippen mitlesen.
+- Ohne HTTPS geht die Passphrase lesbar durch das Netzwerk. Das Panel weist darauf hin.
+- **Frühere Kopien bleiben im Klartext:** ältere Home-Assistant-Backups, die Ordner `removed/` und
+  `orphaned/` und schon heruntergeladene Archive. Gelöschte Dateien überschreibt die Integration nicht.
+- Eine Integrationsversion ohne diese Funktion kann verschlüsselte Archive nicht lesen. Vor einem
+  Rückschritt entschlüsseln oder das Programm oben nutzen.
+- Sind die gespeicherten Schlüsseldaten beschädigt oder gelöscht, stellt die Integration sie aus den
+  verschlüsselten Dateien wieder her. Geht das nicht, speichert sie **keine** neuen Archive statt still
+  im Klartext zu sichern.
+
+Technik: X25519 mit HKDF-SHA-256 und AES-256-GCM je Datei; der private Schlüssel ist zweimal
+verpackt, mit scrypt aus der Passphrase und mit dem Notfall-Code.
+
+## 16. Versionen beschreiben und löschen
+
+**Beschreiben** ändert den Text einer gespeicherten Version nachträglich, höchstens 200 Zeichen; leer
+entfernt ihn. Keine Passwörter eintragen, der Text wird offen gespeichert.
+
+**Löschen** fragt immer nach. Der Dialog nennt die Folgen: die letzte brauchbare Sicherung des Routers,
+die letzte mit Archiv, die Vergleichsbasis der Drift-Prüfung. „Endgültig löschen“ geht erst nach dem
+Haken. Gelöscht wird nur in Home Assistant, am Router ändert sich nichts. Zurückholen lässt sich eine
+Version nicht. **Geschützte Versionen** lassen sich erst nach „Schutz aufheben“ löschen. Beides steht im
+Audit-Log.
+
+## 17. Zwei Router vergleichen
+
+Verglichen wird die jeweils neueste brauchbare Version zweier Router, nur aus dem Speicher, ohne
+Router-Aufruf. Beide brauchen eingeschaltetes Backup und mindestens eine Version.
+
+- **Auffällige Unterschiede** stehen oben, nach Bereich gruppiert, mit dem Wert beider Router.
+- **Übliche Unterschiede** sind eingeklappt: Name, Adresse, Funkkanal, Anschlüsse und Hardware sind bei
+  jedem Router anders. Das ist nur eine Sortierung und keine Aussage, dass ein Wert richtig ist.
+- Geheimnisse erscheinen nur als „geheim, aber anders“.
+
+Der Vergleich gleicht nichts an und schreibt auf keinen Router.

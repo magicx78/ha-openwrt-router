@@ -24,6 +24,7 @@ import {
   outcomeView,
   parseHistory,
   parseOverview,
+  routerTestHead,
   parseRetryAfter,
   parseRunResult,
   parseSettingsView,
@@ -478,7 +479,7 @@ test('run results parse; unknown outcomes and missing rtt are not green and not 
 test('settings update carries only changed, valid fields the backend accepts', () => {
   const s = parseSettingsView(SETTINGS_VIEW).settings;
   const d = draftFromSettings(s);
-  assert.deepEqual(d, { enabled: true, periodic: false, intervalS: '300', haResolverInternal: false });
+  assert.deepEqual(d, { enabled: true, periodic: false, intervalS: '300', haResolverInternal: false, routerTests: false, routerTestIntervalS: '' });
   assert.deepEqual(buildSettingsUpdate(s, d), { update: {}, error: null });
   assert.deepEqual(buildSettingsUpdate(s, { ...d, enabled: false }).update, { enabled: false });
   assert.deepEqual(buildSettingsUpdate(s, { ...d, periodic: true, intervalS: '120' }).update, { periodic: true, interval_s: 120 });
@@ -500,4 +501,25 @@ test('a router point reads "Router aaaa11", never the full id', async () => {
   assert.equal(pointName('rtr_aaaa11112222'), 'Router aaaa11');
   assert.equal(pointName('rtr_aaaa11112222'), routerLabel('rtr_aaaa11112222'));
   assert.equal(pointName('ha'), 'Home Assistant');
+});
+
+test('tests from the router: parsed, off and older backends show nothing', () => {
+  const view = parseOverview({ state: 'ready', routers: { r1: { state: 'ok', router_test: {
+    state: 'measured', reason: null, link: 'network', measured_at: 5, sent: 3, received: 2, rtt_ms: 1.5,
+    '24h': { loss_pct: 0.4, mean_ms: 1.2, jitter_ms: 0.3, coverage: 0.9 } } } } });
+  const [point] = view.routers;
+  assert.deepEqual(point.routerTest.day, { lossPct: 0.4, meanMs: 1.2, jitterMs: 0.3, coverage: 0.9 });
+  assert.deepEqual(routerTestHead(point.routerTest), { target: 'zum nächsten Router', note: null });
+  assert.equal(routerTestHead(null), null);
+  assert.equal(routerTestHead({ ...point.routerTest, state: 'off' }), null);
+  assert.match(routerTestHead({ ...point.routerTest, state: 'skipped', reason: 'low_memory' }).note, /zu wenig freier Speicher/);
+  assert.match(routerTestHead({ ...point.routerTest, state: 'silent', link: 'provider' }).note, /antwortet nicht auf Ping/);
+});
+
+test('tests from the router: settings send only what changed, with their own limit', () => {
+  const s = parseSettingsView({ settings: { router_tests: false, router_test_interval_s: 900 } }).settings;
+  const d = draftFromSettings(s);
+  assert.deepEqual(buildSettingsUpdate(s, { ...d, routerTests: true }), { update: { router_tests: true }, error: null });
+  assert.deepEqual(buildSettingsUpdate(s, { ...d, routerTestIntervalS: '600' }).update, { router_test_interval_s: 600 });
+  assert.match(buildSettingsUpdate(s, { ...d, routerTestIntervalS: '120' }).error, /300 bis 86400/);
 });

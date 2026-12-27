@@ -409,7 +409,12 @@ export const DERIVED_TEXT = 'abgeleitet';
 
 /** Provenance word of a switch uplink; a gateway port from both MAC tables is "abgeleitet", not "vermutet". */
 export function uplinkProvenanceText(u: Pick<SwitchUplink, 'provenance' | 'detectionMethod'>): string {
-  return u.provenance === 'inferred' && u.detectionMethod === DERIVED_METHOD ? DERIVED_TEXT : PROVENANCE_TEXT[u.provenance];
+  return isDerivedUplink(u) ? DERIVED_TEXT : PROVENANCE_TEXT[u.provenance];
+}
+
+/** The gateway port follows from both MAC tables: more than a guess, less than a measurement. */
+export function isDerivedUplink(u: Pick<SwitchUplink, 'provenance' | 'detectionMethod'>): boolean {
+  return u.provenance === 'inferred' && u.detectionMethod === DERIVED_METHOD;
 }
 
 /** One line under the switch name: where it hangs and how that is known. */
@@ -517,10 +522,11 @@ export function fdbStatusText(sw: SwitchNode): string | null {
   }
 }
 
-/** How a switch line is drawn: solid = measured, solid + badge = entered, dashed + "?" = guessed. */
+/** How a switch line is drawn: solid = measured, solid + badge = entered, long dashes + badge = derived, dashed + "?" = guessed. */
 export interface SwitchEdgeStyle {
   provenance: SwitchProvenance;
   dashed: boolean;
+  derived?: true;
   badge: string | null;
   conflict: boolean;
 }
@@ -529,8 +535,12 @@ export function switchEdgeStyle(
   provenance: SwitchProvenance | undefined,
   conflict: readonly SwitchConflict[] | null | undefined,
   configuredMatches?: boolean,
+  derived?: boolean,
 ): SwitchEdgeStyle {
   const p = provenance ?? 'inferred';
+  if (p === 'inferred' && derived) {
+    return { provenance: p, dashed: false, derived: true, badge: DERIVED_TEXT, conflict: (conflict?.length ?? 0) > 0 };
+  }
   return {
     provenance: p,
     dashed: p === 'inferred',

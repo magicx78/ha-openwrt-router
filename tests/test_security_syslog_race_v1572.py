@@ -53,7 +53,7 @@ def free_port() -> int:
 def fixed_port_factory(made: list[SyslogReceiver]) -> Any:
     """Receivers that really bind the configured port on loopback."""
 
-    def make(*, port: int, on_backlog: Any = None) -> SyslogReceiver:
+    def make(*, port: int, on_backlog: Any = None, **_kw: Any) -> SyslogReceiver:
         rx = SyslogReceiver(port=port, host=LOOP, on_backlog=on_backlog)
         made.append(rx)
         return rx

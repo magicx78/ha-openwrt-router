@@ -19,6 +19,8 @@ interface Props {
   onSelectPort?: (port: PortStat) => void;
   /** Click on the warning symbol: open the Diagnose tab for this router (P7). */
   onOpenDiagnose?: () => void;
+  /** Click on the shield: open the Security Center. */
+  onOpenSecurity?: () => void;
   /** Ports whose cable is highlighted (lower-case names). */
   highlightedPorts?: ReadonlySet<string>;
   onTopology?: () => void;
@@ -40,7 +42,7 @@ export function computeHealth(cpu?: number, mem?: number, signalDbm?: number): '
 /** The gateway as a router card (routercard/RouterCard.tsx), same card as every access point. */
 export function GatewayNode({
   gateway, selected, dimmed, onSelect, onHover, onContextMenu, onDoubleClick, clientCount,
-  vlanMode, healthMode, onSelectPort, onOpenDiagnose, highlightedPorts, onTopology, onDragStart, onDragKey,
+  vlanMode, healthMode, onSelectPort, onOpenDiagnose, onOpenSecurity, highlightedPorts, onTopology, onDragStart, onDragKey,
 }: Props) {
   const flashing = useStatusFlash(gateway.status);
   const health = healthMode ? computeHealth(gateway.cpuLoad, gateway.memUsage) : undefined;
@@ -55,6 +57,8 @@ export function GatewayNode({
       extraClass="gateway-card"
       dataAttrs={{ 'data-vlan': firstVlan, 'data-health': health }}
       incidents={gateway.incidents}
+      securityHints={gateway.securityHints}
+      onOpenSecurity={onOpenSecurity}
       highlightedPorts={highlightedPorts}
       onSelect={onSelect}
       onHover={onHover}

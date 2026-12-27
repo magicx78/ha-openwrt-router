@@ -9587,6 +9587,103 @@ async def async_diag_probe(
     )
 
 
+# --- ping from the router (setting ``router_tests``, default off) -------------------
+# One fixed command over rpcd's ``file exec``: ``/bin/ping -c 3 -W 1 <next
+# hop>``. No shell, no free input (one validated IPv4 address of the router's
+# own default route), nothing written. rpcd runs it in the background, other
+# ubus calls go on meanwhile. Rights: LuCI's own group
+# ``luci-mod-network-diagnostics`` already allows ``/bin/ping`` for a root
+# login; without it the router refuses and the test reports ``no_permission``.
+
+DIAG_PING_COMMAND = "/bin/ping"
+DIAG_PING_COUNT = 3
+DIAG_PING_WAIT_S = 1
+DIAG_PING_REASON_PERMISSION = "no_permission"
+DIAG_PING_REASON_NO_TOOL = "no_tool"
+DIAG_PING_REASON_UNREACHABLE = "router_unreachable"
+DIAG_PING_REASON_LOCAL = "local_error"
+DIAG_PING_REASON_ADDRESS = "invalid_address"
+
+_DIAG_PING_REPLY_RE = re.compile(
+    r"^\d+ bytes from [^\n]*?seq=(\d+)[^\n]*?time[=<]([0-9.]+) ?ms", re.MULTILINE
+)
+_DIAG_PING_TOTAL_RE = re.compile(r"^(\d+) packets transmitted, (\d+) ", re.MULTILINE)
+
+
+@_diag_dataclass(frozen=True)
+class DiagRouterPing:
+    """One ping run on a router: ``reason`` None means it was measured."""
+
+    sent: int = 0
+    rtts_ms: tuple[float, ...] = ()
+    reason: str | None = None
+
+
+def diag_ping_address(value: Any) -> str | None:
+    """A next hop that may be pinged: a plain IPv4 unicast address."""
+    addr = _diag_ip(value)
+    if (
+        addr is None
+        or addr.version != 4
+        or addr.is_unspecified
+        or addr.is_loopback
+        or addr.is_multicast
+        or addr.is_reserved
+    ):
+        return None
+    return str(addr)
+
+
+def parse_router_ping(stdout: Any) -> DiagRouterPing:
+    """Replies and packets sent of BusyBox or iputils ping (pure).
+
+    Without the statistics line nothing went out (no route, no socket): a
+    local error, never packet loss. A duplicate reply counts once.
+    """
+    text = stdout if isinstance(stdout, str) else ""
+    total = _DIAG_PING_TOTAL_RE.search(text)
+    if total is None or not 0 < int(total.group(1)) <= DIAG_PING_COUNT:
+        return DiagRouterPing(reason=DIAG_PING_REASON_LOCAL)
+    replies: dict[int, float] = {}
+    for seq, time_ms in _DIAG_PING_REPLY_RE.findall(text):
+        try:
+            replies.setdefault(int(seq), float(time_ms))
+        except ValueError:
+            continue
+    sent = int(total.group(1))
+    if min(sent, int(total.group(2))) > len(replies):
+        # answered packets without a readable time: do not call them lost
+        return DiagRouterPing(reason=DIAG_PING_REASON_LOCAL)
+    return DiagRouterPing(sent=sent, rtts_ms=tuple(replies.values())[:sent])
+
+
+async def async_diag_router_ping(api: OpenWrtAPI, next_hop: Any) -> DiagRouterPing:
+    """Let the router ping its next hop once (three packets); never raises."""
+    address = diag_ping_address(next_hop)
+    if address is None:
+        return DiagRouterPing(reason=DIAG_PING_REASON_ADDRESS)
+    params = ["-c", str(DIAG_PING_COUNT), "-W", str(DIAG_PING_WAIT_S), address]
+    try:
+        result = await api._call(
+            "file", "exec", {"command": DIAG_PING_COMMAND, "params": params}
+        )
+    except OpenWrtMethodNotFoundError as err:
+        return DiagRouterPing(
+            reason=DIAG_PING_REASON_PERMISSION
+            if _is_permission_denied(err)
+            else DIAG_PING_REASON_NO_TOOL
+        )
+    except (
+        OpenWrtAuthError,
+        OpenWrtTimeoutError,
+        OpenWrtConnectionError,
+        OpenWrtResponseError,
+    ) as err:
+        _LOGGER.debug("Ping from the router failed (%s)", type(err).__name__)
+        return DiagRouterPing(reason=DIAG_PING_REASON_UNREACHABLE)
+    return parse_router_ping(result.get("stdout") if isinstance(result, dict) else None)
+
+
 # --- end Network Diagnostics
 
 

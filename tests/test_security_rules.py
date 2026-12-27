@@ -365,6 +365,13 @@ def test_case04_suspicious_firewall_connections() -> None:
     ]
     events = run(mgmt, items, T0 + 10, statuses(R1))
     assert {e.src.zone for e in events if e.src} == {"iot", "guest"}
+    # blocked DNS to the router's address is no management access
+    dns = FirewallMgmtAccessDetector(mgmt_addrs=["192.168.1.1"])
+    dns_items = [
+        fw(R1, T0 + i, zone="iot", dst="192.168.1.1", dpt=53, dir="forward")
+        for i in range(5)
+    ]
+    assert run(dns, dns_items, T0 + 10, statuses(R1)) == []
     # a non-watched zone is ignored
     lan = FirewallMgmtAccessDetector()
     assert (
@@ -861,7 +868,7 @@ def test_case21_rules_privacy(caplog: pytest.LogCaptureFixture) -> None:
 def test_describe_and_unique_ids() -> None:
     dets = default_detectors()
     desc = dets.describe()
-    assert len(desc) == len(dets.detectors) == 14
+    assert len(desc) == len(dets.detectors) == 16
     assert all(d.sources for d in dets.detectors)
     with pytest.raises(ValueError):
         DetectorSet([WifiAuthRepeatDetector(), WifiAuthRepeatDetector()])

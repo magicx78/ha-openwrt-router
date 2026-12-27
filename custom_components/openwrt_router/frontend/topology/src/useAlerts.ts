@@ -41,7 +41,7 @@ export function collectAlerts(data: TopologyData): Alert[] {
     });
   }
 
-  // Rule 1: CPU überlastet
+  // Rule 1: CPU überlastet (Access Points: same limits below)
   if (gw.cpuLoad != null && gw.cpuLoad > CPU_CRITICAL) {
     alerts.push({
       id: 'gw-cpu-high',
@@ -117,6 +117,28 @@ export function collectAlerts(data: TopologyData): Alert[] {
         nodeType: 'ap',
       });
       continue; // skip further checks for offline APs
+    }
+
+    // Rules 1 and 2 for access points
+    if (ap.cpuLoad != null && ap.cpuLoad > CPU_CRITICAL) {
+      alerts.push({
+        id: `ap-cpu-high-${ap.id}`,
+        severity: 'warning',
+        message: `CPU überlastet: ${ap.cpuLoad.toFixed(0)}%`,
+        nodeId: ap.id,
+        nodeName: ap.name,
+        nodeType: 'ap',
+      });
+    }
+    if (ap.memUsage != null && ap.memUsage > RAM_CRITICAL) {
+      alerts.push({
+        id: `ap-ram-high-${ap.id}`,
+        severity: 'warning',
+        message: `RAM kritisch: ${ap.memUsage.toFixed(0)}%`,
+        nodeId: ap.id,
+        nodeName: ap.name,
+        nodeType: 'ap',
+      });
     }
 
     // Rule 6: AP überlastet (zu viele Clients)

@@ -99,7 +99,11 @@ _SERVICES: Final[Mapping[int, tuple[str, str, str]]] = {
     32400: ("media", "Plex", MEDIUM),
     51820: ("vpn", "WireGuard", LOW),
 }
-_TCP_ONLY_KINDS: Final = frozenset({"shell", "web", "web_plain", "mail"})
+# Services that (also) answer over UDP. An opening for UDP only cannot reach the
+# others: a phone's voice ports 10000-20000 are not "Webmin".
+_UDP_PORTS: Final = frozenset(
+    {53, 69, 111, 137, 138, 161, 389, 500, 1194, 1701, 2049, 3389, 4500, 51820}
+)
 # On the router itself these are its own administration, not just a service.
 _ROUTER_ADMIN_KINDS: Final = frozenset({"shell", "web", "web_plain"})
 
@@ -182,8 +186,7 @@ def _service(
     hits = [
         service
         for port, service in _SERVICES.items()
-        if any(a <= port <= b for a, b in ranges)
-        and (tcp or service[0] not in _TCP_ONLY_KINDS)
+        if any(a <= port <= b for a, b in ranges) and (tcp or port in _UDP_PORTS)
     ]
     return max(hits, key=lambda s: _RANK[s[2]], default=None)
 

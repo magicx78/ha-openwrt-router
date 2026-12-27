@@ -70,6 +70,7 @@ SECRETS = ("192.0.2.", "203.0.113.", GLOBAL_IP)
 ROUTES: tuple[tuple[str, str], ...] = (
     ("get", "/overview"),
     ("get", "/history"),
+    ("get", "/links"),
     ("get", "/details"),
     ("get", "/settings"),
     ("post", "/settings"),
@@ -77,7 +78,12 @@ ROUTES: tuple[tuple[str, str], ...] = (
 )
 WRITES = [(m, p) for m, p in ROUTES if m == "post"]
 READS = [(m, p) for m, p in ROUTES if m == "get"]
-PANEL_READS = [("get", "/overview"), ("get", "/history"), ("get", "/details")]
+PANEL_READS = [
+    ("get", "/overview"),
+    ("get", "/history"),
+    ("get", "/links"),
+    ("get", "/details"),
+]
 
 
 def with_users(hass: Any) -> Any:
@@ -155,7 +161,7 @@ async def module(*, enabled: bool = True) -> tuple[Any, NetDiagnostics]:
 
 def test_every_route_is_listed_once_and_needs_auth() -> None:
     names = [v.name for v in dv.DIAG_VIEWS]
-    assert len(names) == len(set(names)) == 5
+    assert len(names) == len(set(names)) == 6
     methods: set[tuple[str, str]] = set()
     for view in dv.DIAG_VIEWS:
         assert view.requires_auth is True
@@ -612,3 +618,28 @@ async def test_e2e_route_manual_diagnosis(
         assert secret not in stored
     assert env.router_calls() == []  # no route talked to a router
     await release_all(env)
+
+
+# --- links: the way to the next station (view "Einfach") -----------------------------
+
+
+async def test_links_name_the_routers_and_tell_who_may_switch(
+    disk,  # noqa: F811
+) -> None:
+    hass, _diag = await module()
+    hass.data[_PANEL_ACCESS_KEY] = {"e1": True}
+    entry = SimpleNamespace(entry_id="r1", title="Werkstatt")
+    hass.config_entries.async_entries = lambda *_a, **_kw: [entry]
+    async with http(hass) as h:
+        off = await h.get("/links", user=USER_ID)
+        assert off.status == 200 and off.data["router_tests"] is False
+        assert off.data["routers"] == [] and off.data["can_change"] is False
+        _diag.settings["router_tests"] = True
+        on = await h.get("/links")
+        assert on.data["can_change"] is True and on.data["interval_s"] == 900
+        [router] = on.data["routers"]
+        assert router["name"] == "Werkstatt" and router["router_id"] == RID1
+        assert router["test"]["verdict"] == "waiting"
+        assert "entry_id" not in router
+        assert (await h.get("/links", params={"x": "1"})).status == 400
+    h.assert_no_secret(*SECRETS)

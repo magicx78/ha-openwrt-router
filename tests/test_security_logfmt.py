@@ -197,7 +197,7 @@ class TestFixtures:
         assert recs[5].fields["rcode"] == "NODATA"
         assert recs[6].fields["client"] == "192.0.2.12"
         assert recs[6].fields["qid"] is None
-        assert all(r.unconfirmed for r in recs if r.kind)
+        assert not any(r.unconfirmed for r in recs)
 
     def test_dropbear_lines(self):
         fail = [_record(line) for line in _lines("dropbear_fail.txt")]
@@ -210,7 +210,7 @@ class TestFixtures:
         assert fail[1].fields["reason"] == "unknown_user"
         assert fail[2].fields["user"] == "admin"
         assert fail[2].fields["src"] == "2001:db8::24"
-        assert all(r.unconfirmed for r in fail)
+        assert not any(r.unconfirmed for r in fail)
         ok = [_record(line) for line in _lines("dropbear_ok.txt")]
         assert [r.kind for r in ok] == ["auth.ssh_ok"] * 2
         assert ok[0].fields["method"] == "password" and not ok[0].unconfirmed
@@ -243,12 +243,7 @@ class TestFixtures:
     def test_confirmation_table(self):
         unconfirmed = {k for k, v in FORMAT_CONFIRMED.items() if not v}
         assert FORMAT_CONFIRMED["fw4_nflog"] is True  # seen live (1.46.2)
-        assert unconfirmed == {
-            "dnsmasq_query",
-            "dnsmasq_reply",
-            "dropbear_bad_password",
-            "dropbear_unknown_user",
-        }
+        assert unconfirmed == set()  # the rest: OpenWrt 25.12.7 in a VM
 
 
 # =====================================================================

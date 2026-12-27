@@ -25,7 +25,8 @@ import {
 } from './configLogic.ts';
 import { ConfigDiffList } from './ConfigDiffView';
 import { ConfigExportFlow, ConfigModal } from './ConfigApprovalDialog';
-import { Badge, ErrorBox, Notice, RiskBadge, Skeleton } from './configUi';
+import { ArchiveError } from './ConfigUnlock';
+import { Badge, Notice, RiskBadge, Skeleton } from './configUi';
 import { TermLabel } from '../../glossary/Glossary';
 
 const STEPS: Array<{ id: RestoreWizardStep | 'select'; title: string }> = [
@@ -50,7 +51,9 @@ export function ConfigRestoreCheck({ api, versions, initialBackupId, routerName,
   const [attempt, setAttempt] = useState(0);
   const version = versions.find(v => v.backupId === s.backupId) ?? null;
 
+  // The check runs on the server: only after a press on the button, never on opening.
   useEffect(() => {
+    if (attempt === 0) return undefined;
     let alive = true;
     api.restoreCheck(s.backupId).then(
       plan => { if (alive) dispatch({ type: 'checked', plan }); },
@@ -58,7 +61,7 @@ export function ConfigRestoreCheck({ api, versions, initialBackupId, routerName,
     );
     return () => { alive = false; };
   }, [api, s.backupId, attempt]);
-
+  const startCheck = () => { dispatch({ type: 'check' }); setAttempt(n => n + 1); };
   const current = STEPS.findIndex(x => x.id === s.step);
   const impact = s.plan ? restoreImpact(s.plan) : null;
 
@@ -83,7 +86,7 @@ export function ConfigRestoreCheck({ api, versions, initialBackupId, routerName,
           <>
             <label className="diag-field diag-field--block">
               <span className="diag-field__label">Version</span>
-              <select value={s.backupId} onChange={e => dispatch({ type: 'select', backupId: e.target.value })}>
+              <select value={s.backupId} onChange={e => { setAttempt(0); dispatch({ type: 'select', backupId: e.target.value }); }}>
                 {candidates.map(v => (
                   <option key={v.backupId} value={v.backupId}>
                     {formatTime(v.createdAt)} · {label(REASON_LABEL, v.reason)}{v.openwrtVersion ? ` · OpenWrt ${v.openwrtVersion}` : ''}
@@ -92,8 +95,13 @@ export function ConfigRestoreCheck({ api, versions, initialBackupId, routerName,
                 {!candidates.some(v => v.backupId === s.backupId) && <option value={s.backupId}>{formatTime(version?.createdAt ?? null)}</option>}
               </select>
             </label>
+            {!s.loading && !s.plan && !s.error && (
+              <div>
+                <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={startCheck}>Version prüfen</button>
+              </div>
+            )}
             {s.loading && <Skeleton rows={3} />}
-            <ErrorBox error={s.error} onRetry={() => { dispatch({ type: 'select', backupId: s.backupId }); setAttempt(n => n + 1); }} />
+            <ArchiveError api={api} error={s.error} onRetry={startCheck} onUnlocked={startCheck} />
             {s.plan && impact && (
               <>
                 {s.plan.compatible

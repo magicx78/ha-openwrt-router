@@ -164,6 +164,10 @@ test('line styles: solid = gemessen, badge = eingetragen, dashed "?" = vermutet,
   assert.deepEqual(switchEdgeStyle('inferred', null), { provenance: 'inferred', dashed: true, badge: '?', conflict: false });
   assert.equal(switchEdgeStyle('observed', [{ reason: 'x' }]).conflict, true);
   assert.equal(switchEdgeStyle(undefined, undefined).dashed, true);
+  // derived from both MAC tables: a line of its own, never for measured or entered links
+  assert.deepEqual(switchEdgeStyle('inferred', null, undefined, true),
+    { provenance: 'inferred', dashed: false, derived: true, badge: 'abgeleitet', conflict: false });
+  assert.equal(switchEdgeStyle('observed', null, false, true).derived, undefined);
 });
 
 test('uplink rank: on a managed switch entered > measured > everything else', () => {

@@ -132,7 +132,8 @@ export function buildTree(data: TopologyData, shown: ReadonlySet<string> | null,
     const sure = sw.managed === true && provenance !== undefined && provenance !== 'inferred';
     nodes.set(sw.id, {
       id: sw.id, kind: 'switch', name: sw.label, status: down ? 'warning' : 'online', sw, children: [],
-      link: {
+      // A managed switch without a known way to the main router: no cable is guessed.
+      link: sw.managed && !sw.uplink ? { kind: 'unknown', sure: false, level: 'unknown', text: 'Anschluss unbekannt' } : {
         kind: 'kabel', sure, level: 'ok',
         text: join(sure ? 'Kabel' : 'Kabel (vermutet)', expert && (sw.uplink?.gatewayPort ?? sw.gatewayPort)?.toUpperCase()),
       },

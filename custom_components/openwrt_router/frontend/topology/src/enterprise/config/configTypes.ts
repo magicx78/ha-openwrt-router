@@ -77,6 +77,8 @@ export interface Artifact {
   kind: string; // archive | uci | inventory
   sizeBytes: number | null;
   sha256: string | null;
+  /** Stored encrypted; the checksum is the one of the opened content. */
+  encrypted: boolean;
 }
 
 export interface Version {
@@ -97,6 +99,8 @@ export interface Version {
   artifacts: Artifact[];
   sizeBytes: number | null;
   sha256: string | null;
+  /** The archive is stored encrypted: checking, export and restore need the passphrase. */
+  encrypted: boolean;
 }
 
 export type ChangeOp = 'added' | 'removed' | 'changed' | 'reordered' | 'not_comparable';
@@ -169,7 +173,7 @@ export interface RestorePlan {
 
 export interface Approval {
   approvalId: string;
-  action: string; // export | acl_deploy | ssh_pin_confirm | ssh_pin_reset
+  action: string; // export | delete | acl_deploy | ssh_pin_confirm | ssh_pin_reset
   routerId: string | null;
   subjectId: string | null;
   status: string; // pending | approved | rejected | expired | used
@@ -194,9 +198,66 @@ export interface AclOffer {
   complete: boolean;
 }
 
-/** Options of R15; only an export approval carries the plaintext acknowledgement. */
+/** Options of R15: each acknowledgement belongs to one kind of approval (export, delete). */
 export interface ApproveOptions {
   acknowledgePlaintext?: boolean;
+  acknowledgeDelete?: boolean;
+}
+
+/** What R22 says about the version that is to be deleted. */
+export interface DeletePlan {
+  approval: Approval;
+  /** The router's only usable version. */
+  lastVersion: boolean;
+  /** The router's only version with an archive (the only one that can be restored). */
+  lastArchive: boolean;
+  /** Changes on the router are measured against this version. */
+  baseline: boolean;
+}
+
+/** State of the archive encryption (R24). */
+export interface EncryptionStatus {
+  active: boolean;
+  damaged: boolean;
+  unlocked: boolean;
+  unlockedUntil: string | null;
+  setupPending: boolean;
+  keys: number;
+  archivesEncrypted: number;
+  archivesPlain: number;
+  archivesLocked: number;
+  /** Archives that are not stored the way new ones are. */
+  toConvert: number;
+}
+
+export interface ConvertResult {
+  status: EncryptionStatus;
+  converted: number;
+  failed: number;
+  remaining: number;
+}
+
+export interface ComparedSide {
+  routerId: string;
+  name: string;
+  backupId: string;
+  createdAt: string | null;
+  openwrtVersion: string | null;
+}
+
+/** `usual`: differs between any two routers (name, address, channel …). */
+export interface ComparedChange extends Change {
+  usual: boolean;
+}
+
+/** Two routers (or two versions) side by side (R23), stored versions only. */
+export interface RouterComparison {
+  left: ComparedSide;
+  right: ComparedSide;
+  truncated: boolean;
+  usual: number;
+  notable: number;
+  changes: ComparedChange[];
 }
 
 export type ExportArtifact = 'archive' | 'uci' | 'inventory';
@@ -209,7 +270,7 @@ export interface DownloadResult {
   sizeBytes: number;
 }
 
-/** Client of /api/openwrt_topology/config/* (routes R1–R20). */
+/** Client of /api/openwrt_topology/config/* (routes R1–R25). */
 export interface ConfigApi {
   overview(): Promise<Overview>;
   router(routerId: string): Promise<RouterDetail>;
@@ -231,4 +292,15 @@ export interface ConfigApi {
   aclOffer(routerId: string): Promise<{ approval: Approval; offer: AclOffer }>;
   sshPin(routerId: string, op: SshPinOp): Promise<Approval>;
   execute(approvalId: string): Promise<{ done: boolean }>;
+  setNote(backupId: string, note: string): Promise<Version>;
+  requestDelete(backupId: string): Promise<DeletePlan>;
+  /** `rtr_…` = newest usable version of that router, `bkp_…` = exactly this version. */
+  compare(left: string, right: string): Promise<RouterComparison>;
+  encryption(): Promise<EncryptionStatus>;
+  encryptionPrepare(passphrase: string): Promise<{ status: EncryptionStatus; recoveryCode: string }>;
+  encryptionConfirm(passphrase: string, recoveryCode: string): Promise<EncryptionStatus>;
+  encryptionUnlock(secret: string): Promise<EncryptionStatus>;
+  encryptionLock(): Promise<EncryptionStatus>;
+  encryptionDisable(): Promise<EncryptionStatus>;
+  encryptionConvert(): Promise<ConvertResult>;
 }

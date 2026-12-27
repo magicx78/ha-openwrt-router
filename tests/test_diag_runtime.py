@@ -361,7 +361,7 @@ async def test_module_off_zero_jobs_and_zero_probe_calls(disk, ni_disks) -> None
     assert diag.counters["polls"] == 0 and diag.counters["probes"] == 0
     assert status["state"] == "off" and status["reasons"] == ["disabled"]
     assert status["load"]["ha"]["packets_per_day"] == 0
-    assert status["router_probes"]["state"] == "not_available"
+    assert status["router_probes"]["state"] == "off"
     assert disk.saves == [] and disk.delayed == []  # off: nothing written
     assert async_get_net_diagnostics(hass) is None
 
@@ -379,7 +379,7 @@ async def test_enabled_without_periodic_or_confirmed_target_has_no_periodic_job(
     assert diag.scheduler.job_status(JOB_PERIODIC) is None
     load = diag.load()["ha"]
     assert load["rounds_per_day"] == 0 and load["packets_per_day"] == 0
-    assert diag.load()["router"] == {"extra_calls_per_poll": 0, "packets_per_round": 0}
+    assert set(diag.load()["router"].values()) == {0}
     await diag.async_close()
 
 

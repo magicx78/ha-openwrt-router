@@ -24,6 +24,11 @@ Die Bilder zeigen ein erfundenes Netzwerk. Weitere: [Ansicht „Experte“ im Ne
 2. Dashboard bearbeiten → „Karte hinzufügen“ → nach „OpenWrt“ suchen.
 3. Für eine ganze Seite: neue Ansicht vom Typ „Panel (eine Karte)“ anlegen und die große Karte einfügen.
 
+## Fachbegriffe
+
+Gepunktet unterstrichene Wörter lassen sich antippen, zum Beispiel „MAC-Adresse“ oder „VLAN“ bei einem
+Gerät. Darunter erscheint eine kurze Erklärung, dieselbe wie im Netzwerk-Panel.
+
 ## Einstellen
 
 Alles geht im Karten-Editor ohne YAML. Bei „Was soll die Karte zeigen?“ entfernt ✕ einen Teil, das Feld

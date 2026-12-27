@@ -35,6 +35,10 @@ BUNDLE_VERSIONS = {
     "386ce02f604fca07864e9c5bbc457e80d402477aad103c391cfbf39b9c2f508c": "20261227-cards5",
     # 1.63.0: device records and the new label of the panel option
     "632026adb80d134baf6bf574b08156e987fa3b4cd720c34a2439770bcb6e0727": "20261227-cards7",
+    # rebuilt with the shared router names
+    "e3bd9c3aee5e1c429c82a4ee08c11703e828c886cdcd55707578065380c64436": "20261227-cards9",
+    # 1.64.0: whole device names, shield of the router card
+    "c9885d2d6f163c30e48a8b08f925fdc9e58b74ced27e0612f0b1fbcb4ebb82b5": "20261227-cards11",
 }
 
 
