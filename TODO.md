@@ -1030,9 +1030,47 @@ Alles lesend, Installation und HA-Neustart nur nach OK.
 
 ### Entities / Features (Roadmap)
 
-- [ ] Per-Client Online-Zeit
-- [ ] Link-Quality-Metriken (Signal/Noise pro Radio)
-- [ ] Parental Control Support
+- [x] Per-Client Online-Zeit — Attribut `connected_since` am Device Tracker und Sensor
+      `ClientConnectionUptimeSensor` (`client_entities.py`)
+- [x] Link-Quality-Metriken (Signal/Noise pro Radio) — `OpenWrtRadioSensor` (`sensor.py`)
+- Parental Control: siehe „Internet-Pause je Gerät“ im nächsten Abschnitt.
+
+### Ideen aus dem Vergleich mit ähnlicher Software (2026-12-27)
+
+Quellen und Tabelle: `docs/plans/2026-12-27-vergleich-aehnliche-software.md`. Geordnet nach Nutzen und
+Risiko, noch nichts gebaut. Aufwand: klein = ein PR, mittel = zwei bis drei, groß = eigener Plan zuerst.
+
+**Zuerst bauen:**
+
+- [ ] **1. Hinweis auf neue OpenWrt-Version** (klein, Laien und Administratoren). Je Router eine
+  Update-Anzeige in HA: installierte und neueste Version, Link zu den Änderungen, Warnung, wenn der
+  Versionszweig keine Updates mehr bekommt. Nur Anzeige, kein Installieren. Abschaltbar, weil HA dafür
+  einmal am Tag die Versionsliste von openwrt.org lädt.
+- [ ] **2. Internet-Protokoll** (mittel, Laien und Administratoren). Verfügbarkeit in Prozent, Ausfälle
+  mit Beginn und Dauer, Antwortzeit und Verlust über 30 Tage, als Datei für den Internetanbieter.
+  Auf Wunsch mit den Werten der HA-Integration Speedtest.net. Nur lesend; Zahlen auch für den
+  Wochenbericht nutzbar.
+- [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
+  ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
+  und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
+  trennen, Flow-Offloading, wechselnde private MAC, IPv6, Rückweg, keine Sperre für HA, Router und
+  Access Points. Plan vorgelegt: `docs/plans/2026-12-27-internet-pause.md`; Sperrweg im
+  simulierten Netz (IPv4/TCP) erprobt, Freigabe offen.
+
+**Danach:**
+
+- [ ] **4. Geräteakte** (mittel, Laien). Name und „kenne ich“ gibt es bisher nur im Security Center;
+  überall im Panel nutzen, dazu Art, Besitzer und Notiz.
+- [ ] **5. Gerät aufwecken** (klein, Laien). Wake-on-LAN-Knopf in der Geräteliste, gesendet von HA.
+  Reicht meist nur im selben Netz, nicht über VLANs.
+- [ ] **6. Kabelgeräte als Anwesenheit** (mittel, Laien und Administratoren). Device Tracker gibt es
+  bisher nur für WLAN-Geräte.
+- [ ] **7. Übersicht offener Türen** (mittel, Administratoren). Alle Portfreigaben und UPnP in
+  einfachen Worten mit Bewertung; heute meldet nur der Configuration Manager Änderungen. Nur lesend.
+- [ ] **8. WLAN-Gerät neu verbinden** (mittel, Administratoren). Knopf für hängende oder klebende
+  Geräte (`hostapd del_client`). Braucht ein neues Schreibrecht am Router.
+- [ ] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
+  Verkehr je Gegenstelle. Nur lesend.
 
 ---
 

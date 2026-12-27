@@ -201,7 +201,8 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
 
 Siehe [TODO.md](TODO.md) — Bandwidth/Traffic, DHCP-Enrichment und HTTPS sind
 inzwischen ausgeliefert; offen sind u. a. Repairs-Migration, Notification-i18n,
-Per-Client-Online-Zeit, Link-Quality, Parental Control.
+die Ideen aus dem Vergleich mit ähnlicher Software (Firmware-Hinweis,
+Internet-Protokoll, Internet-Pause je Gerät).
 
 ## HACS Status
 
