@@ -338,7 +338,7 @@ async def test_model_covers_every_platform_and_entity_family() -> None:
     assert second.network_interfaces and second.port_stats and second.dhcp_pools
     assert first.dhcp_pools == []  # pools come with poll 2
     found = await _unique_ids()
-    assert set(found) == {p.value for p in PLATFORMS}
+    assert set(found) == {p.value for p in PLATFORMS} - {"event"}  # by option
     assert all(found.values()), found
     ids = [uid for uids in found.values() for uid in uids]
     assert len(ids) == len(set(ids))
