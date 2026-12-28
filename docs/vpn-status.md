@@ -1,13 +1,14 @@
 # VPN-Status (WireGuard)
 
-Das Panel zeigt, ob ein WireGuard-Tunnel auf einem Router läuft und wer verbunden ist. **Nur lesend:** Am
-Router wird nichts geändert, an- oder ausgeschaltet.
+Das Panel zeigt, ob ein WireGuard-Tunnel auf einem Router läuft und wer verbunden ist, dazu den Zustand von
+DuckDNS oder einem anderen DynDNS-Dienst. Diese Seite beschreibt das **Lesen**. Ein- und Ausschalten, Sensoren und
+Automationen: [remote-access.md](remote-access.md).
 
 | | Einfach | Experte |
 |---|---|---|
-| Wo | Karte „VPN“, nur wenn ein Router WireGuard hat | „Enterprise“ → „VPN“ |
+| Wo | Karten „VPN“ und „DynDNS“, nur wenn ein Router das hat | „Enterprise“ → „VPN & DynDNS“ |
 | Zeigt | läuft oder nicht, wer verbunden ist | je Gegenstelle: Zustand, letzter Handshake, Datenmengen |
-| Nur für Administratoren | – | Endpunkt, erlaubte Netze, Keepalive, Port, Anfang des öffentlichen Schlüssels |
+| Nur für Administratoren | Knöpfe | Knöpfe, Internet-Name und gemeldete Adresse, Endpunkt, erlaubte Netze, Keepalive, Port, Anfang des öffentlichen Schlüssels |
 
 ## Voraussetzung
 
@@ -44,7 +45,7 @@ Namen kommen aus der Beschreibung der Gegenstelle in LuCI; ohne Beschreibung ste
 - Aus der Antwort werden nur bekannte Felder übernommen. Vom öffentlichen Schlüssel bleiben die ersten
   8 Zeichen, damit sich Gegenstellen ohne Namen unterscheiden lassen.
 - Adressen und Netze gehen nur an Administratoren, auch wenn andere Benutzer das Panel sehen dürfen.
-- Nichts wird gespeichert; es gibt keine Entität und keinen Verlauf.
+- Wer verbunden ist, wird nicht gespeichert; dafür gibt es keine Entität und keinen Verlauf.
 
 ## Abfrage
 
@@ -61,5 +62,5 @@ Abfrage, und höchstens alle 20 Sekunden, egal wie viele zusehen.
 - Kommen die Schnittstellen eines Routers nur über SSH, ist nicht erkennbar, ob er WireGuard hat. Das steht
   dann im Tab.
 
-Beispieldaten: `npm run dev`, dann `/?vpnmock` oder `/?vpnmock=down` (weitere: `idle`, `two`, `missing`,
+Beispieldaten: `npm run dev`, dann `/?vpnmock` oder `/?vpnmock=down` (weitere: `off`, `ddns`, `ddnsproblem`, `idle`, `two`, `missing`,
 `denied`, `unreachable`, `none`).

@@ -1,0 +1,706 @@
+"""Remote access: state and switches of WireGuard, DDNS and port forwards.
+
+The router is a small rpcd model behind the real ``OpenWrtAPI``; it keeps what
+is written. Names and addresses are invented.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import time
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from core_testkit import (
+    ADMIN_ID,
+    USER_ID,
+    FakeCoordinator,
+    FakeEntry,
+    add_users,
+    make_hass,
+)
+from homeassistant.core import Context
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from test_port_openings import DEFAULTS, LAN, WAN, forward, rule, uci
+
+from custom_components.openwrt_router import api as api_module
+from custom_components.openwrt_router import port_openings as po
+from custom_components.openwrt_router import remote_entities as re_
+from custom_components.openwrt_router import remote_model as rm
+from custom_components.openwrt_router import remote_ports as rp
+from custom_components.openwrt_router import vpn_status as vs
+from custom_components.openwrt_router.api import (
+    OpenWrtAPI,
+    OpenWrtResponseError,
+    OpenWrtTimeoutError,
+)
+
+NOW = 1_800_000_000
+DENIED = "denied"
+MISSING = "missing"
+BROKEN = "broken"
+
+
+class Router:
+    """rpcd with ``refuse`` = {(object, method): DENIED | MISSING | BROKEN}."""
+
+    def __init__(self, *forwards: Any) -> None:
+        self.firewall = uci(*DEFAULTS, *forwards)
+        self.staged: dict[str, dict[str, str]] = {}
+        self.refuse: dict[tuple[str, str], str] = {}
+        self.calls: list[tuple[str, str]] = []
+        self.commands: list[str] = []
+        self.handshake = 0
+        self.keep_old = False
+        self.shell_rc = 0
+
+    def answer(self, obj: str, method: str, args: dict[str, Any]) -> Any:
+        if obj == "network.interface" and method == "dump":
+            return {"interface": [LAN, WAN]}
+        if obj == "luci.wireguard":
+            peer = {"name": "Handy", "latest_handshake": str(self.handshake)}
+            return {"wg0": {"name": "wg0", "peers": [peer]}}
+        if obj == "uci" and method == "get":
+            return {"values": copy.deepcopy(self.firewall)}
+        if obj == "uci" and method == "set":
+            self.staged[args["section"]] = args["values"]
+        elif obj == "uci" and method == "commit":
+            if not self.keep_old:
+                for section, values in self.staged.items():
+                    self.firewall[section].update(values)
+            self.staged.clear()
+        elif obj == "uci" and method == "revert":
+            self.staged.clear()
+        return {}
+
+    def post(self, url: str, json: Any = None, **kwargs: Any) -> Any:
+        obj, method, args = json["params"][1:4]
+        body: dict[str, Any] = {"jsonrpc": "2.0", "id": 1}
+        if (obj, method) == ("session", "login"):
+            body["result"] = [0, {"ubus_rpc_session": "a" * 32, "timeout": 300}]
+        else:
+            self.calls.append((obj, method))
+            refused = self.refuse.get((obj, method))
+            if refused == DENIED:
+                body["error"] = {"code": -32002, "message": "Access denied"}
+            elif refused == MISSING:
+                body["error"] = {"code": -32000, "message": "Object not found"}
+            elif refused == BROKEN:
+                body["error"] = {"code": -32603, "message": "Internal error"}
+            else:
+                body["result"] = [0, self.answer(obj, method, args)]
+        resp = AsyncMock()
+        resp.status = 200
+        resp.json = AsyncMock(return_value=body)
+        cm = AsyncMock()
+        cm.__aenter__ = AsyncMock(return_value=resp)
+        cm.__aexit__ = AsyncMock(return_value=False)
+        return cm
+
+    async def shell(self, command: str, **kwargs: Any) -> tuple[int, str, bytes]:
+        self.commands.append(command)
+        return self.shell_rc, "", b""
+
+    def api(self) -> OpenWrtAPI:
+        session = MagicMock()
+        session.post = MagicMock(side_effect=self.post)
+        api = OpenWrtAPI(
+            host="192.0.2.1",
+            port=80,
+            username="root",
+            password="pw",
+            session=session,
+            protocol="http",
+        )
+        api._asyncssh_run = AsyncMock(side_effect=self.shell)
+        return api
+
+
+def wg(name: str = "wg0", status: str = "up", autostart: Any = True) -> dict[str, Any]:
+    return {
+        "logical_name": name,
+        "proto": "wireguard",
+        "status": status,
+        "autostart": autostart,
+    }
+
+
+def ddns(section: str = "duck1", **changes: Any) -> dict[str, Any]:
+    return {
+        "section": section,
+        "service_name": "duckdns.org",
+        "domain": "invented.example.org",
+        "enabled": True,
+        "ip": "198.51.100.7",
+        "last_update": NOW - 3600,
+        "never_updated": False,
+        "force_s": 72 * 3600,
+        "status": "ok",
+        **changes,
+    }
+
+
+def poll(
+    *entries: dict[str, Any],
+    interfaces: Any = (),
+    running: Any = ("duck1", "duck2"),
+    uptime: int = 100_000,
+) -> SimpleNamespace:
+    instances = (
+        None if running is None else {"ddns": {n: {"running": True} for n in running}}
+    )
+    return SimpleNamespace(
+        ddns_status=list(entries),
+        network_interfaces=list(interfaces),
+        service_instances=instances,
+        uptime=uptime,
+        localtime=NOW,
+        localtime_at=float(NOW),
+    )
+
+
+# --- the state of a service ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("interface", "state", "reason"),
+    [
+        (wg(), "running", None),
+        (wg(status="down"), "problem", "not_up"),
+        (wg(status="down", autostart=False), "off", None),
+        (wg(status="down", autostart=None), "off", None),
+    ],
+)
+def test_tunnel_state(interface: Any, state: str, reason: str | None) -> None:
+    found = rm.tunnels(poll(interfaces=[interface, {"logical_name": "lan"}, "x"]))
+    assert found == {"wg0": rm.ServiceState(state, reason)}
+
+
+@pytest.mark.parametrize(
+    ("entry", "kwargs", "state", "reason"),
+    [
+        (ddns(), {}, "running", None),
+        (ddns(), {"running": ()}, "off", None),
+        (ddns(status="error"), {}, "problem", "transfer_failed"),
+        (ddns(never_updated=True, last_update=None), {}, "problem", "never_accepted"),
+        (
+            ddns(never_updated=True, last_update=None),
+            {"uptime": 60},
+            "running",
+            None,
+        ),
+        (ddns(last_update=NOW - 79 * 3600), {}, "problem", "overdue"),
+        (ddns(last_update=NOW - 77 * 3600), {}, "running", None),
+        (ddns(last_update=NOW - 900 * 3600, force_s=0), {}, "running", None),
+        # procd did not say: only a good result proves that it runs
+        (ddns(), {"running": None}, "running", None),
+        (ddns(status="unknown"), {"running": None}, None, None),
+    ],
+)
+def test_ddns_state(entry: Any, kwargs: Any, state: Any, reason: Any) -> None:
+    assert rm.ddns_state(poll(entry, **kwargs), NOW) == rm.ServiceState(state, reason)
+
+
+def test_ddns_updater_given_up_by_procd() -> None:
+    data = poll(ddns())
+    data.service_instances["ddns"]["duck1"] = {"running": False}
+    assert rm.ddns_state(data, NOW).reason == "crashed"
+    # an entry that runs once and ends did not crash
+    data.ddns_status = [ddns(force_s=0)]
+    assert rm.ddns_state(data, NOW).state == "running"
+
+
+def test_several_entries_one_state_and_disabled_ones_do_not_count() -> None:
+    good, bad = ddns(), ddns("duck2", status="error")
+    assert rm.ddns_state(poll(good, bad), NOW).state == "problem"
+    off = ddns("duck3", enabled=False)
+    assert rm.ddns_state(poll(good, off), NOW).state == "running"
+    assert rm.ddns_state(poll(off), NOW).state is None
+    assert rm.ddns_state(None, NOW).state is None
+
+
+def test_name_of_the_ddns_service() -> None:
+    other = ddns(service_name="example.net")
+    assert rm.ddns_name([ddns(), ddns("b")]) == "DuckDNS"
+    assert rm.ddns_name([ddns(), other]) == "DynDNS"
+
+
+@pytest.mark.parametrize(
+    ("text", "failed"),
+    [
+        ("", False),
+        (None, False),
+        (
+            '2026-01-01 10:00:00 URL:https://e.example/?t=x [2/2] -> "/v/x.dat" [1]\n',
+            False,
+        ),
+        ("wget: bad address 'e.example'\n", True),
+        ("curl: (6) Could not resolve host\n", True),
+    ],
+)
+def test_wget_writes_success_to_the_error_file(text: Any, failed: bool) -> None:
+    assert api_module._ddns_failed(text) is failed
+
+
+@pytest.mark.parametrize(
+    ("section", "seconds"),
+    [
+        ({}, 72 * 3600),
+        ({"force_interval": "3", "force_unit": "days"}, 3 * 86400),
+        ({"force_interval": "0"}, 0),
+        ({"force_interval": "x"}, 72 * 3600),
+    ],
+)
+def test_force_interval(section: Any, seconds: int) -> None:
+    assert api_module._ddns_force_seconds(section) == seconds
+
+
+# --- which port forwards can be switched ------------------------------------------
+
+
+def test_switchable_also_lists_those_that_are_off() -> None:
+    config = uci(
+        *DEFAULTS,
+        forward(name="Web", dest_port="80"),
+        forward(name="Aus", src_dport="41000", enabled="0"),
+        rule("Router-VPN", "udp", dest_port="51820"),
+        forward(name="innen", src="lan"),
+        rule("zu", "tcp", dest_port="22", target="REJECT"),
+        forward(name=None, src_dport="42000-42010", proto="tcp udp"),
+    )
+    rows = po.switchable(config, [LAN, WAN])
+    assert [(r["name"], r["enabled"], r["probe"]) for r in rows] == [
+        ("Web", True, ("192.168.1.20", 80)),
+        ("Aus", False, ("192.168.1.20", 41000)),
+        ("TCP/UDP 42000-42010", True, None),
+        ("Router-VPN", True, None),
+    ]
+
+
+def test_the_key_survives_edits_and_twins_are_left_out() -> None:
+    config = uci(*DEFAULTS, forward(name="Web"), forward(name="Web", dest_ip="1.2.3.4"))
+    assert po.switchable(config, [LAN, WAN]) == []
+    alone = po.switchable(uci(*DEFAULTS, forward()), [LAN, WAN])[0]
+    moved = uci(*DEFAULTS, forward(name="neu", src_dport="1"), forward(enabled="0"))
+    assert alone["key"] in {r["key"] for r in po.switchable(moved, [LAN, WAN])}
+
+
+# --- writing ----------------------------------------------------------------------
+
+
+async def test_tunnel_over_ubus_and_over_ssh() -> None:
+    router = Router()
+    api = router.api()
+    await api.async_set_tunnel("wg0", False)
+    await api.async_set_tunnel("wg0", True)
+    assert router.calls == [
+        ("network.interface.wg0", "down"),
+        ("network.interface.wg0", "up"),
+    ]
+    assert router.commands == []
+    router.refuse["network.interface.wg1", "down"] = DENIED
+    await api.async_set_tunnel("wg1", False)
+    assert router.commands == ["ubus call network.interface.wg1 down"]
+    with pytest.raises(ValueError):
+        await api.async_set_tunnel("wg0; reboot", False)
+
+
+async def test_ddns_over_ssh_and_a_failure_is_said() -> None:
+    router = Router()
+    router.refuse["rc", "init"] = DENIED
+    api = router.api()
+    await api.async_set_ddns(False)
+    assert router.commands == ["/etc/init.d/ddns stop"]
+    router.shell_rc = 1
+    with pytest.raises(OpenWrtResponseError):
+        await api.async_set_ddns(True)
+    router.shell_rc = api_module.SUBPROCESS_RC_TIMEOUT
+    with pytest.raises(OpenWrtTimeoutError):
+        await api.async_set_ddns(True)
+
+
+async def test_firewall_writes_one_option_and_saves() -> None:
+    router = Router(forward())
+    section = next(k for k, v in router.firewall.items() if v[".type"] == "redirect")
+    before = copy.deepcopy(router.firewall)
+    await router.api().async_set_firewall_enabled(section, False)
+    before[section]["enabled"] = "0"
+    assert router.firewall == before
+    # the right to save is asked before anything is staged
+    assert router.calls == [("uci", "commit"), ("uci", "set"), ("uci", "commit")]
+
+
+async def test_firewall_over_ssh_when_saving_is_not_allowed() -> None:
+    router = Router(forward())
+    router.refuse["uci", "commit"] = DENIED
+    api = router.api()
+    await api.async_set_firewall_enabled("@redirect[0]", True)
+    assert ("uci", "set") not in router.calls
+    (command,) = router.commands
+    assert "uci set 'firewall.@redirect[0].enabled=1'" in command
+    assert command.index("uci -q changes firewall") < command.index("uci set")
+    router.shell_rc = 9
+    with pytest.raises(OpenWrtResponseError, match="unsaved"):
+        await api.async_set_firewall_enabled("@redirect[0]", True)
+    for bad in ("@zone[0]", "a b", "x;y", ""):
+        with pytest.raises(ValueError):
+            await api.async_set_firewall_enabled(bad, True)
+
+
+async def test_a_refused_write_leaves_nothing_staged() -> None:
+    router = Router(forward())
+    router.refuse["uci", "set"] = BROKEN
+    with pytest.raises(OpenWrtResponseError):
+        await router.api().async_set_firewall_enabled("x", False)
+    assert router.calls[-1] == ("uci", "revert")
+
+
+# --- entities -----------------------------------------------------------------------
+
+
+class World:
+    def __init__(self, router: Router, data: Any, **options: Any) -> None:
+        self.router = router
+        self.coordinator = FakeCoordinator(data)
+        self.coordinator.api = router.api()
+        self.coordinator.async_request_refresh = AsyncMock()
+        self.entry = FakeEntry("gw", title="Gateway", options=options)
+        self.entry.runtime_data = SimpleNamespace(
+            coordinator=self.coordinator, api=self.coordinator.api
+        )
+        self.entry.async_create_background_task = lambda _hass, coro, _name: (
+            self.tasks.append(asyncio.ensure_future(coro))
+        )
+        self.tasks: list[Any] = []
+        self.hass = make_hass([self.entry])
+        add_users(self.hass)
+        self.registry = MagicMock()
+        self.old: list[Any] = []
+
+    async def setup(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        sensors: list[Any] = []
+        switches: list[Any] = []
+        with (
+            patch.object(re_.er, "async_get", return_value=self.registry),
+            patch.object(
+                re_.er, "async_entries_for_config_entry", return_value=self.old
+            ),
+            patch.object(rp, "async_track_time_interval", return_value=lambda: None),
+        ):
+            re_.async_setup_remote_sensors(self.hass, self.entry, sensors.extend)
+            re_.async_setup_remote_switches(self.hass, self.entry, switches.extend)
+            await asyncio.gather(*self.tasks)
+        for entity in (*sensors, *switches):
+            entity.hass = self.hass
+            entity._context = None
+        return (
+            {e.unique_id: e for e in sensors},
+            {e.unique_id: e for e in switches},
+        )
+
+
+@pytest.fixture(autouse=True)
+def answering() -> Any:
+    """What the devices behind the forwards say: (address, port) -> bool."""
+    silent: set[tuple[str, int]] = set()
+
+    async def ask(address: str, port: int) -> bool:
+        return (address, port) not in silent
+
+    fake = SimpleNamespace(time=lambda: float(NOW), monotonic=time.monotonic)
+    with (
+        patch.object(rp, "_answers", ask),
+        patch.object(re_, "time", fake),
+        patch.object(vs, "time", fake),
+    ):
+        yield silent
+
+
+async def test_entities_of_a_router_with_everything() -> None:
+    world = World(
+        Router(forward(name="Web")),
+        poll(ddns(), ddns("duck2"), interfaces=[wg(), wg("wg1", "down")]),
+        port_switches=True,
+    )
+    sensors, switches = await world.setup()
+    key = next(iter(rp.async_get_ports(world.hass, "gw").rows))
+    assert {uid: s.native_value for uid, s in sensors.items()} == {
+        "gw_remote_ddns_status": "running",
+        "gw_remote_wg_wg0_status": "running",
+        "gw_remote_wg_wg1_status": "problem",
+        "gw_remote_ports_status": "running",
+    }
+    assert {uid: s.is_on for uid, s in switches.items()} == {
+        "gw_remote_ddns": True,
+        "gw_remote_wg_wg0": True,
+        "gw_remote_wg_wg1": True,
+        f"gw_remote_port_{key}": True,
+    }
+    details = sensors["gw_remote_ddns_status"].extra_state_attributes
+    assert details == {
+        "reason": None,
+        "entries": {"duck1": "running", "duck2": "running"},
+    }
+    assert sensors["gw_remote_wg_wg1_status"].extra_state_attributes == {
+        "reason": "not_up"
+    }
+    names = [s._attr_translation_placeholders for s in switches.values()]
+    assert {"service": "DuckDNS"} in names and {"name": "Web"} in names
+
+
+async def test_nothing_set_up_means_no_entity_and_no_router_call() -> None:
+    world = World(Router(forward()), poll())
+    assert await world.setup() == ({}, {})
+    assert world.router.calls == []
+
+
+async def test_a_service_found_by_a_later_poll_gets_its_entities() -> None:
+    world = World(Router(), poll())
+    found: list[Any] = []
+    re_.async_setup_remote_switches(world.hass, world.entry, found.extend)
+    world.coordinator.poll(data=poll(interfaces=[wg()]))
+    world.coordinator.poll(data=poll(interfaces=[wg()]))
+    assert [e.unique_id for e in found] == ["gw_remote_wg_wg0"]
+
+
+async def test_who_may_switch() -> None:
+    world = World(Router(), poll(ddns()))
+    switch = (await world.setup())[1]["gw_remote_ddns"]
+    for user in (USER_ID, "gone"):
+        switch._context = Context(user_id=user)
+        with pytest.raises(HomeAssistantError) as err:
+            await switch.async_turn_off()
+        assert err.value.translation_key == "remote_not_allowed"
+    assert world.router.calls == []
+    for context in (Context(user_id=ADMIN_ID), Context(), None):
+        switch._context = context
+        await switch.async_turn_off()
+    assert world.router.calls == [("rc", "init")] * 3
+    assert world.coordinator.async_request_refresh.await_count == 3
+
+
+async def test_a_tunnel_in_use_needs_a_second_press() -> None:
+    world = World(Router(), poll(interfaces=[wg()]))
+    world.router.handshake = NOW - 30
+    switch = (await world.setup())[1]["gw_remote_wg_wg0"]
+    switch._context = Context(user_id=ADMIN_ID)
+    with pytest.raises(ServiceValidationError) as err:
+        await switch.async_turn_off()
+    assert err.value.translation_key == "tunnel_in_use"
+    down = ("network.interface.wg0", "down")
+    assert down not in world.router.calls
+    await switch.async_turn_off()
+    assert world.router.calls.count(down) == 1
+    # the confirmation counts once
+    with pytest.raises(ServiceValidationError):
+        await switch.async_turn_off()
+
+
+async def test_the_second_press_has_to_come_within_a_minute() -> None:
+    world = World(Router(), poll(interfaces=[wg()]))
+    world.router.handshake = NOW - 30
+    switch = (await world.setup())[1]["gw_remote_wg_wg0"]
+    switch._context = Context(user_id=ADMIN_ID)
+    with pytest.raises(ServiceValidationError):
+        await switch.async_turn_off()
+    switch._refused_at -= re_.CONFIRM_S + 1
+    with pytest.raises(ServiceValidationError):
+        await switch.async_turn_off()
+
+
+async def test_an_automation_never_cuts_a_tunnel_in_use() -> None:
+    world = World(Router(), poll(interfaces=[wg()]))
+    world.router.handshake = NOW - 30
+    switch = (await world.setup())[1]["gw_remote_wg_wg0"]
+    for _ in range(3):
+        with pytest.raises(ServiceValidationError) as err:
+            await switch.async_turn_off()
+        assert err.value.translation_key == "tunnel_in_use_automation"
+    world.router.handshake = NOW - 4000
+    await switch.async_turn_off()
+    assert ("network.interface.wg0", "down") in world.router.calls
+
+
+async def test_a_tunnel_whose_use_is_unknown() -> None:
+    world = World(Router(), poll(interfaces=[wg()]))
+    switch = (await world.setup())[1]["gw_remote_wg_wg0"]
+    world.router.refuse["luci.wireguard", "getWgInstances"] = BROKEN
+    with pytest.raises(HomeAssistantError):
+        await switch.async_turn_off()
+    assert ("network.interface.wg0", "down") not in world.router.calls
+    await switch.async_turn_on()  # switching on never asks
+
+
+async def test_a_router_that_never_tells_who_is_connected() -> None:
+    world = World(Router(), poll(interfaces=[wg()]))
+    world.router.refuse["luci.wireguard", "getWgInstances"] = MISSING
+    switch = (await world.setup())[1]["gw_remote_wg_wg0"]
+    await switch.async_turn_off()
+    assert ("network.interface.wg0", "down") in world.router.calls
+
+
+# --- port forwards --------------------------------------------------------------------
+
+
+async def ports_world(*forwards: Any) -> tuple[World, Any, dict[str, Any], Any]:
+    world = World(Router(*forwards), poll(), port_switches=True)
+    sensors, switches = await world.setup()
+    controller = rp.async_get_ports(world.hass, "gw")
+    return world, sensors["gw_remote_ports_status"], switches, controller
+
+
+async def test_switching_a_port_forward_off_and_on() -> None:
+    world, status, switches, _ = await ports_world(forward(), forward(name="b"))
+    switch = next(iter(switches.values()))
+    world.router.calls.clear()
+    await switch.async_turn_off()
+    assert (switch.is_on, status.native_value) == (False, "running")
+    values = [v for v in world.router.firewall.values() if v[".type"] == "redirect"]
+    assert [v.get("enabled") for v in values] == ["0", None]
+    await switch.async_turn_on()
+    assert switch.is_on is True and values[0]["enabled"] == "1"
+    # already on: read, nothing written
+    world.router.calls.clear()
+    await switch.async_turn_on()
+    assert ("uci", "set") not in world.router.calls
+
+
+async def test_the_entry_is_found_after_the_router_renumbered_it() -> None:
+    world, _, switches, _ = await ports_world(forward())
+    world.router.firewall = uci(*DEFAULTS, forward(name="neu"), forward())
+    await next(iter(switches.values())).async_turn_off()
+    values = [v for v in world.router.firewall.values() if v[".type"] == "redirect"]
+    assert [v.get("enabled") for v in values] == [None, "0"]
+
+
+async def test_a_port_forward_that_is_gone() -> None:
+    world, _, switches, _ = await ports_world(forward())
+    switch = next(iter(switches.values()))
+    world.router.firewall = uci(*DEFAULTS)
+    with pytest.raises(HomeAssistantError) as err:
+        await switch.async_turn_off()
+    assert err.value.translation_key == "port_forward_gone"
+    assert switch.available is False
+    assert ("uci", "set") not in world.router.calls
+
+
+async def test_a_router_that_keeps_the_old_value_is_an_error() -> None:
+    world, _, switches, _ = await ports_world(forward())
+    world.router.keep_old = True
+    switch = next(iter(switches.values()))
+    with pytest.raises(HomeAssistantError) as err:
+        await switch.async_turn_off()
+    assert err.value.translation_key == "action_failed"
+    assert switch.is_on is True
+
+
+async def test_unreadable_is_not_available_and_never_off() -> None:
+    world, status, switches, controller = await ports_world(forward())
+    switch = next(iter(switches.values()))
+    world.router.refuse["uci", "get"] = BROKEN
+    world.router.shell_rc = 1
+    await controller.async_refresh()
+    assert (switch.available, status.available) == (False, False)
+    assert status.native_value is None
+    world.router.refuse.clear()
+    await controller.async_refresh()
+    assert (switch.available, status.native_value) == (True, "running")
+
+
+async def test_a_service_that_went_silent_is_a_problem(answering: Any) -> None:
+    target = ("192.168.1.20", 40000)
+    _, status, _, controller = await ports_world(forward())
+    answering.add(target)
+    await controller.async_refresh()
+    assert status.native_value == "running"
+    await controller.async_refresh()
+    assert status.native_value == "problem"
+    assert status.extra_state_attributes == {
+        "reason": "no_answer",
+        "silent": ["Beispiel"],
+    }
+    answering.clear()
+    await controller.async_refresh()
+    assert status.native_value == "running"
+
+
+async def test_a_service_that_never_answered_is_no_problem(answering: Any) -> None:
+    answering.add(("192.168.1.20", 40000))
+    _, status, _, controller = await ports_world(forward())
+    for _ in range(3):
+        await controller.async_refresh()
+    assert status.native_value == "running"
+
+
+async def test_switches_go_with_the_option_and_with_the_forward() -> None:
+    world = World(Router(forward()), poll(), port_switches=True)
+    gone = SimpleNamespace(unique_id="gw_remote_port_old", entity_id="switch.old")
+    other = SimpleNamespace(unique_id="gw_remote_ddns", entity_id="switch.ddns")
+    world.old = [gone, other]
+    await world.setup()
+    world.registry.async_remove.assert_called_once_with("switch.old")
+
+    registry = MagicMock()
+    with (
+        patch.object(re_.er, "async_get", return_value=registry),
+        patch.object(re_.er, "async_entries_for_config_entry", return_value=world.old),
+    ):
+        re_.async_remove_port_entities(world.hass, "gw")
+    registry.async_remove.assert_called_once_with("switch.old")
+
+
+async def test_the_real_question_opens_and_closes_a_connection() -> None:
+    closed = asyncio.Event()
+
+    async def serve(reader: Any, writer: Any) -> None:
+        assert await reader.read() == b""
+        writer.close()
+        closed.set()
+
+    server = await asyncio.start_server(serve, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    answers = REAL_ANSWERS
+    assert await answers("127.0.0.1", port) is True
+    await asyncio.wait_for(closed.wait(), 5)
+    server.close()
+    await server.wait_closed()
+    assert await answers("127.0.0.1", port) is False
+
+
+REAL_ANSWERS = rp._answers
+
+
+# --- the panel's answer ----------------------------------------------------------
+
+
+def test_ddns_for_the_panel() -> None:
+    data = poll(ddns(), ddns("duck2", status="error"))
+    found = vs.build_ddns(data, NOW)
+    assert (found["name"], found["state"]) == ("DuckDNS", "problem")
+    assert [(e["name"], e["state"]) for e in found["entries"]] == [
+        ("duck1", "running"),
+        ("duck2", "problem"),
+    ]
+    found["switch"] = "switch.x"
+    body = {"routers": [{"ddns": found, "tunnels": []}]}
+    (admin,) = vs.for_user(body, True)["routers"]
+    assert admin["ddns"]["entries"][0]["domain"] == "invented.example.org"
+    text = str(vs.for_user(body, False))
+    for private in ("invented.example.org", "198.51.100.7", "switch.x"):
+        assert private not in text
+    assert vs.build_ddns(poll(ddns(enabled=False)), NOW) is None
+
+
+async def test_port_rows_for_the_panel() -> None:
+    _, _, _, controller = await ports_world(forward(enabled="0"))
+    with patch.object(re_, "switch_entity_id", lambda _hass, uid: uid):
+        (row,) = controller.panel_rows()
+    assert (row["origin"], row["name"], row["enabled"]) == (
+        "redirect",
+        "Beispiel",
+        False,
+    )
+    assert row["switch"].startswith("gw_remote_port_")

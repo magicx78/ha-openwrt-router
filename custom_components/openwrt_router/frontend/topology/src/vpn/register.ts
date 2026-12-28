@@ -1,5 +1,5 @@
 /**
- * register.ts — the VPN status as the Enterprise tab "VPN" (order 55, after
+ * register.ts — VPN and DDNS as the Enterprise tab "VPN & DynDNS" (order 55, after
  * Traffic Analytics). Tabs get no props, so the panel hands its client over
  * once with installVpn.
  */
@@ -17,7 +17,7 @@ export function installVpn(client: VpnApi): void {
 
 registerEnterpriseTab({
   id: 'vpn',
-  title: 'VPN',
+  title: 'VPN & DynDNS',
   order: 55,
   component: () => (api ? React.createElement(VpnView, { api }) : null),
   isAvailable: () => api !== null,

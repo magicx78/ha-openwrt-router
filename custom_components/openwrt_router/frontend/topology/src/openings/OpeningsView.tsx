@@ -8,6 +8,7 @@ import {
   FAMILY_LABEL, openingsHead, openingsNotes, ORIGIN_LABEL, portText, protocolText, readAtText, reasonText, RISK_LABEL, stateText,
   targetName, UPSTREAM_LABEL, upnpText,
 } from './openingsModel';
+import { PortSwitches } from './PortSwitches';
 import { useOpenings } from './useOpenings';
 
 const HEAD = [
@@ -25,7 +26,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return <div className="weekly-fact"><dt><TermLabel text={label} /></dt><dd>{value}</dd></div>;
 }
 
-function RouterBlock({ router }: { router: OpeningsRouter }) {
+function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: OpeningsApi; onDone: () => void }) {
   const state = stateText(router);
   const list = (items: string[] | undefined) => (items && items.length > 0 ? items.join(', ') : 'keine');
   return (
@@ -77,13 +78,19 @@ function RouterBlock({ router }: { router: OpeningsRouter }) {
           )}
         </>
       )}
+      {router.state === 'ok' && (
+        <>
+          <h4 className="openings-switches">Ein- und ausschalten</h4>
+          <PortSwitches router={router} api={api} onDone={onDone} />
+        </>
+      )}
       <div className="settings-info">Gelesen am {readAtText(router.read_at)} Uhr.</div>
     </section>
   );
 }
 
 export function OpeningsView({ api, initial = null }: { api: OpeningsApi; initial?: OpeningsData | null }) {
-  const { data, error, busy, refresh } = useOpenings(api, initial);
+  const { data, error, busy, refresh, reload } = useOpenings(api, initial);
   const head = data && openingsHead(data);
   const notes = data ? openingsNotes(data) : [];
   return (
@@ -92,15 +99,15 @@ export function OpeningsView({ api, initial = null }: { api: OpeningsApi; initia
       {!data && !error && <div className="view-empty" role="status">Wird geprüft …</div>}
       {head && <div className={`weekly-verdict weekly-verdict--${head.tone}`}><strong>{head.title}.</strong> {head.sub}</div>}
       {notes.length > 0 && <div className="weekly-gaps">{notes.map(n => <p key={n}>{n}</p>)}</div>}
-      {data?.routers.map(r => <RouterBlock key={r.id} router={r} />)}
+      {data?.routers.map(r => <RouterBlock key={r.id} router={r} api={api} onDone={reload} />)}
       {(data || error) && (
         <div><button type="button" className="weekly-button" disabled={busy} onClick={refresh}>{busy ? 'Wird geprüft …' : 'Neu prüfen'}</button></div>
       )}
       <div className="settings-info">Begriffe: <TermList ids={['port-forward', 'upnp', 'wan-ip']} /></div>
       <div className="settings-info">
         Gelesen werden die Firewall-Einstellungen des Internet-Routers und die Liste der UPnP-Freigaben, nur beim Öffnen
-        dieser Ansicht und höchstens alle zehn Minuten. Von außen getestet wird nichts, und am Router ändert sich nichts.
-        Der Dienst ist aus der Portnummer geschlossen.
+        dieser Ansicht und höchstens alle zehn Minuten. Von außen getestet wird nichts. Am Router ändert sich nur
+        etwas, wenn du eine Freigabe ein- oder ausschaltest. Der Dienst ist aus der Portnummer geschlossen.
       </div>
     </div>
   );
