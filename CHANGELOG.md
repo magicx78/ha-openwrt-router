@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.82.1] - 2026-12-28
+
 ### Fixed
 
 - **„CPU-Auslastung“ blieb auf Routern mit eigens freigegebener Rechte-Datei leer** (zum Beispiel mit freigegebenem Recht für
