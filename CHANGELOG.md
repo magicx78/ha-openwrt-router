@@ -75,6 +75,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
   melden sich nicht ständig neu. Das eigene Gerät, Home Assistant und Router lassen sich nicht sperren, jede Antwort
   lässt sich zurücknehmen. Ohne Internet-Pause wird ein nicht erlaubtes Gerät nur vermerkt.
 
+### Added
+
+- **Was wäre, wenn ein Router ausfällt?** In „Einfach“ unter „Router“ einen Router antippen: Das Panel zeigt, ob das
+  Internet weg ist, welche Router und Geräte mit ausfallen, welche vermutlich zu einem anderen Router wechseln und ob Home
+  Assistant selbst noch erreichbar ist. An jedem Eintrag steht „sicher“ oder „vermutlich“. Dazu die beste Reihenfolge für
+  Neustart oder Update. In „Experte“ im Seitenfenster eines Routers und als Tab „Was wäre, wenn“. Es wird nichts
+  abgeschaltet und kein Router gefragt ([docs/router-outage.md](docs/router-outage.md)).
+
 ### Fixed
 
 - **„Router richtig aufstellen“: Das eigene Handy war in der Liste nicht zu finden.** Statt einer langen Liste mit

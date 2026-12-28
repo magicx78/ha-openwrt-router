@@ -65,6 +65,8 @@ import type { SheetApi } from '../emergency/sheetApi';
 import { NewDevicesCard } from '../newcomers/NewDevicesCard';
 import type { NewApi } from '../newcomers/newApi';
 import type { NewFocus } from '../newcomers/newModel';
+import { RouterRows } from '../whatif/WhatIf';
+import type { WhatIfApi } from '../whatif/whatifModel';
 
 interface Props {
   data: TopologyData;
@@ -105,6 +107,8 @@ interface Props {
   newDevices?: NewApi;
   /** A message about a new device was tapped. */
   newFocus?: NewFocus | null;
+  /** What stops working without a router; without it the router rows are plain. */
+  whatIf?: WhatIfApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -195,7 +199,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -318,19 +322,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             tone={running < routers.length ? 'bad' : 'ok'}
             status={running < routers.length ? `${running} von ${routers.length} laufen` : routers.length === 1 ? 'Der Router läuft' : `Alle ${routers.length} laufen`}
           >
-            <ul className="simple-list simple-routers">
-              {routers.map(r => (
-                <li key={r.id} className={`simple-router simple-tone--${r.tone}`}>
-                  <span className="simple-sign" aria-hidden="true">{TONE_SIGN[r.tone]}</span>
-                  <span className="simple-device__text">
-                    <span className="simple-device__name">{r.name}</span>
-                    <span className="simple-device__sub">
-                      {r.main ? 'Hauptrouter, ' : ''}{r.label} · {countLabel(r.devices, 'Gerät', 'Geräte')}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <RouterRows routers={routers} api={data.noRouters ? undefined : whatIf} />
           </Fold>
         )}
 

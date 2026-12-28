@@ -82,6 +82,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   Bleiben Handys, die kurz aus dem Haus gehen, und Batteriegeräte draußen? (docs/trouble-devices.md)
 - [ ] **„Neue Geräte“ eine Woche laufen lassen:** Wie viele Nachrichten kommen, melden sich bekannte Handys mit neuer Adresse
   wieder, fehlt ein neues Gerät? „Sperren“ erst, wenn der Nutzer die Internet-Pause möchte. (Neue Geräte)
+- [ ] **Was wäre, wenn: nach dem Einspielen ansehen.** Stimmen die Router hinter ap2 und ap4 und die Kabelgeräte, wird der
+  Platz von Home Assistant erkannt, und passt die Reihenfolge? (Was wäre, wenn)
+- [ ] **Was wäre, wenn: mit einem echten Neustart vergleichen,** zum Beispiel beim nächsten Router-Update: Wechseln die Geräte,
+  bei denen „wechselt vermutlich“ steht? Danach den Startwert −80 dBm anpassen. (Was wäre, wenn)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -282,6 +286,12 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 ### Machbar ohne echte Hardware (0)
 
 Zurzeit nichts offen.
+- [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
+  sieht der Hauptrouter beide am selben Port, kennt `firmware_model.place` das Hintereinander nicht.
+  `whatif_model.best_order` kann es schon. (Router-Updates per Klick)
+- [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
+  wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
+  (Router-Updates per Klick)
 
 ### In einem eigenen Thread oder Pull-Request (1)
 
@@ -672,6 +682,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Zählung ohne Schlafen, Weggehen, Router-Wechsel und Ausfälle, Gründe, Karte in „Einfach“, Abschnitt in „Stabilität“.
   Geprüft mit fünf simulierten Tagen an zwei Routern und im Browser (Rechner, iPad, Handy).
 - [ ] An der echten Anlage nach einer Woche ansehen (oben unter „Braucht die echte Anlage“).
+
+### Was wäre, wenn (2026-12-28, docs/router-outage.md)
+
+- [x] Folgen eines Router-Ausfalls in „Einfach“ und „Experte“, sicher und vermutlich getrennt, dazu die beste Reihenfolge.
+- [x] Mit drei simulierten Routern in einem Test-Home-Assistant geprüft. Dabei gefunden und behoben: Ein Access Point hinter
+  einem anderen galt als dessen Nachbar, wenn beide am selben Port des Hauptrouters zu sehen sind.
+- [ ] Nach dem Einspielen ansehen und mit einem echten Neustart vergleichen (oben unter „Braucht die echte Anlage“).
 
 ### Hilfe beim Aufstellen (2026-12-28, docs/router-placement.md)
 
