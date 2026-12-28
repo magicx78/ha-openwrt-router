@@ -90,4 +90,4 @@ Geprüft am 2026-12-28 mit einem Test-Home-Assistant gegen OpenWrt 25.12.7 in ei
 WireGuard, einzelner VPN-Zugang, DynDNS im Ganzen und ein Eintrag, Portfreigabe, Dienst und neues VPN-Gerät geändert,
 zurückgenommen und am Router nachgelesen. Kanal, Kanalbreite, Internet-Pause und Master-Router nur mit simulierten
 Routern. Am echten Router am 2026-12-28 mit 1.76.0: Gäste-WLAN an einem Access Point aus und mit „Rückgängig“ wieder an,
-am Router nachgelesen. Die übrigen Arten dort noch nicht.
+und eine neue Portfreigabe zurückgenommen, beides am Router nachgelesen. Die übrigen Arten dort noch nicht.
