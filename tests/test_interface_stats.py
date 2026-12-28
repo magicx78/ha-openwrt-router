@@ -9,7 +9,6 @@
 """
 from __future__ import annotations
 
-import time
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -17,7 +16,6 @@ import pytest
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 
-from custom_components.openwrt_router import coordinator as coordinator_module
 from custom_components.openwrt_router.api import OpenWrtMethodNotFoundError
 from custom_components.openwrt_router.const import (
     CPU_HISTORY_WINDOW_SECONDS,
@@ -27,7 +25,13 @@ from custom_components.openwrt_router.const import (
 from custom_components.openwrt_router.coordinator import OpenWrtCoordinatorData
 
 from conftest import MOCK_NETWORK_DUMP
-from test_coordinator import _make_coordinator
+from test_coordinator import _make_coordinator, stop_clock
+
+
+@pytest.fixture(autouse=True)
+def _stopped_clock(monkeypatch):
+    stop_clock(monkeypatch)
+
 
 # Real shape of `network.device status {}`: every netifd device by name,
 # counters under "statistics".
@@ -175,23 +179,7 @@ def _age_samples(coord, seconds):
     }
 
 
-class _StoppedClock:
-    """The ``time`` module with a monotonic clock that stands still."""
-
-    def __getattr__(self, name):
-        return getattr(time, name)
-
-    @staticmethod
-    def monotonic() -> float:
-        return 100_000.0
-
-
 class TestRateNone:
-    @pytest.fixture(autouse=True)
-    def _stopped_clock(self, monkeypatch):
-        """Only _age_samples moves time: a slow machine must not change a rate."""
-        monkeypatch.setattr(coordinator_module, "time", _StoppedClock())
-
     @pytest.mark.asyncio
     async def test_refresh_right_after_a_poll_keeps_the_last_rate(self):
         """Two reads a moment apart must not turn a few bytes into a peak."""
