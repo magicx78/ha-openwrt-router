@@ -1,13 +1,13 @@
 # PROGRESS — OpenWrt HA Integration
 
-Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.69.1**
+Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.69.2**
 
 > Detaillierte Session-Protokolle bis v1.13.0 liegen in der Git-Historie dieser Datei;
 > vollständige Release-Details in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Status: v1.40.0 – v1.69.1 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
+## Status: v1.40.0 – v1.69.2 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
 
 - **Enterprise-Module (1.40 bis 1.52):** Network Intelligence, Client-Stabilität, Enterprise Core,
   Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics und
@@ -42,8 +42,8 @@ Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.69.1**
   Nacht) und Selbstheilung für genau einen Access Point im überwachten Test. Beides steht nach dem Update auf „aus“.
 - **Schmalere 5-GHz-Kanäle (1.69):** Die automatische Kanalwahl stellt 160 MHz auf 80 MHz, wenn das eine
   Überschneidung wegnimmt. Der KI-Zugang findet Router auch mit dem letzten Wort des Namens.
-- **Korrektur (1.69.1):** Die automatische Kanalwahl schreibt über SSH, wenn die Rechte der Integration das
-  Speichern über rpcd nicht erlauben.
+- **Korrekturen (1.69.1, 1.69.2):** Die automatische Kanalwahl schreibt über SSH, wenn die Rechte der
+  Integration das Speichern über rpcd nicht erlauben, und plant nur noch Kanäle, die sie auch schreiben darf.
 - **Self-Healing (1.53 bis 1.59):** beobachtet nur (ab 1.68 mit der Ausnahme oben). Der Schreibweg für einen freigegebenen
   dnsmasq-Neustart ist gebaut und am 2026-12-22 mit einem Test-Build an einem Access Point
   erprobt; im Release bleibt er gesperrt, bis der Nutzer entscheidet.

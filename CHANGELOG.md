@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.69.2] - 2026-12-28
+
 ### Fixed
 
 - **Automatische Kanalwahl plante einen Schritt, den sie selbst nicht schreiben darf.** Waren die erlaubten
