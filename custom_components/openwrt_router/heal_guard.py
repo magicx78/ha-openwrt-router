@@ -139,6 +139,8 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.INTERNET_RESUME: "switch.internet_pause",
     ManualAction.TUNNEL_UP: "switch.wireguard",
     ManualAction.TUNNEL_DOWN: "switch.wireguard",
+    ManualAction.VPN_DEVICE_ADD: "panel.vpn_device",
+    ManualAction.VPN_DEVICE_REMOVE: "panel.vpn_device",
     ManualAction.PORT_OPEN: "switch.port_forward",
     ManualAction.PORT_CLOSE: "switch.port_forward",
 }
