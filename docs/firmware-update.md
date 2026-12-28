@@ -70,6 +70,8 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Pakete aus fremden Quellen kennt er nicht; `owut` lehnt das Update dann ab.
 - Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab; Geräte mit 64 MB
   Arbeitsspeicher erreichen das nicht.
+- Auf Radarkanälen sendet 5 GHz nach dem Neustart erst nach der vorgeschriebenen Wartezeit, je nach Kanal bis zu
+  10 Minuten. „Fertig“ kommt schon vorher. Danach kann der Kanal ein anderer sein als vor dem Neustart.
 - Router ohne eigenen Weg ins Internet können das Update nicht laden.
 
 ## Geprüft
@@ -101,10 +103,13 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    | „lldpd“ (nachinstalliertes Paket) | läuft |
    | WLAN-Geräte | vorher 16, nach 3 Minuten 2, nach 13 Minuten 7; der Rest war noch nicht zurück |
 
-   Andere Modelle sind damit nicht geprüft.
-3. Danach ein anderes Modell am Kabel (seit dem 2026-12-27 mit Ja des Nutzers freigegeben, Update steht aus), dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von
-   selbst zurückkommen), zuletzt den Hauptrouter.
-4. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+3. Danach ein anderes Modell am Kabel. **Erledigt am 2026-12-28 (Ortszeit)** mit einem AVM FRITZ!Repeater 3000,
+   25.12.6 auf 25.12.7: „owut“ war da, Backup, Bauen und Laden 1 min 34 s, Einspielen, Neustart und Kontrolle
+   2 min 9 s. Pakete, WLAN-Netze und Dienste in Ordnung; die 5-GHz-Module sendeten erst nach der Radar-Wartezeit
+   (geprüft 12 Minuten nach dem Start). Andere Modelle sind nicht geprüft.
+4. Dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von selbst zurückkommen), zuletzt den
+   Hauptrouter.
+5. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 
 Code: `firmware_model.py` (Regeln), `firmware_shell.py` (Befehle), `firmware_engine.py` (Ablauf, Riegel),
 `firmware_views.py` (Routen), `frontend/topology/src/firmware/` (Bedienung).
