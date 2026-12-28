@@ -7,7 +7,7 @@
 import React, { useState } from 'react';
 import type { Found, Overview, PlacementApi, Room, Sample, WalkDevice } from './placementApi';
 import {
-  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, deviceName, deviceWhere, foundText, neighbours, placementHead, sampleHint, sortedRooms,
+  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, deviceName, deviceWhere, foundText, keptText, neighbours, placementHead, sampleHint, sortedRooms,
 } from './placementModel';
 import { useWalk } from './useWalk';
 
@@ -150,6 +150,10 @@ export function AdviceList({ data }: { data: Overview }) {
   );
 }
 
+export function KeptLine({ kept, rooms, walking }: { kept: string[]; rooms: Room[]; walking: boolean }) {
+  return <div className={`place-kept${kept.length === 0 ? ' place-kept--none' : ''}`} role="status">{keptText(kept, rooms, walking)}</div>;
+}
+
 export function PlacementCard({ api, expert = false, initial = null }: { api: PlacementApi; expert?: boolean; initial?: Overview | null }) {
   const walk = useWalk(api, initial);
   const [name, setName] = useState('');
@@ -159,6 +163,8 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
   const busy = measuring !== null;
   const room = name.trim();
   const chosen = data.devices.find(d => d.mac === walk.device);
+  // The same room twice is one room.
+  const kept = walk.kept && walk.kept.filter((n, i, all) => all.slice(i + 1).every(m => m.toLowerCase() !== n.toLowerCase()));
   const measured = new Set(data.rooms.map(r => r.name.toLowerCase()));
   return (
     <section className="simple-card place">
@@ -173,6 +179,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
 
       {!walking && (
         <>
+          {kept && <KeptLine kept={kept} rooms={data.rooms} walking={false} />}
           <div className="simple-note">Öffne diese Seite auf dem Handy, mit dem du durchs Haus gehst. Es muss im WLAN sein. An den Routern wird nichts geändert.</div>
           <button type="button" className="simple-link" onClick={walk.start}>{data.rooms.length === 0 ? 'Rundgang starten' : 'Rundgang fortsetzen'}</button>
         </>
@@ -189,6 +196,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
                   <button type="button" className="simple-link" disabled={busy} onClick={walk.forget}>Anderes Gerät</button>
                 </div>
                 <LiveLevel sample={sample} expert={expert} />
+                {!busy && <KeptLine kept={kept ?? []} rooms={data.rooms} walking />}
               </>
             )}
           {walk.device !== null && (
@@ -200,12 +208,13 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
               <datalist id="place-rooms">
                 {data.areas.filter(a => !measured.has(a.toLowerCase())).map(a => <option key={a} value={a} />)}
               </datalist>
-              <button type="submit" className="simple-link" disabled={busy || !room}>Hier messen</button>
+              <button type="submit" className="simple-link place-main" disabled={busy || !room}>Raum messen und speichern</button>
             </form>
           )}
           {busy && (
             <div className="place-progress" role="status">
               {`${measuring} wird gemessen. Bleib kurz stehen: ${Math.min(sample?.samples ?? 0, sample?.needed ?? 6)} von ${sample?.needed ?? 6}`}
+              {walk.slow && <div className="simple-note">Das dauert länger als sonst. Lass den Bildschirm an und bleib am selben Platz: Wechselt dein Handy gerade den Router, beginnt die Messung neu.</div>}
             </div>
           )}
           <button type="button" className="simple-link" onClick={walk.stop}>Rundgang beenden</button>

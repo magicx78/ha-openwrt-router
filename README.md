@@ -81,7 +81,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
 
-**WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
+**WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Das jetzige Passwort lässt sich anzeigen, und beim gleichen Passwort warnt die Karte. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
 
 **Adressen im Netz (DHCP):** Welches Gerät hat welche Adresse, über alle Router zusammen, mit Warnungen bei zwei Verteilern, knappem Bereich oder doppelten Adressen. „Immer dieselbe Adresse“ ist ein Schalter in der Zeile des Geräts; Experten stellen Bereich, Gültigkeit, DNS, Optionen und IPv6 je Netz und Router ein. Das Ändern ist eingebaut, aber noch gesperrt. Mehr dazu: [`docs/dhcp.md`](docs/dhcp.md).
 

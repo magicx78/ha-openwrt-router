@@ -196,12 +196,15 @@ async def test_own_addresses_and_leases_have_a_name(disks) -> None:  # noqa: F81
     center._entries["r1"] = SimpleNamespace(
         data=SimpleNamespace(
             dhcp_leases={"02:00:00:00:00:77": {"ip": HOST, "hostname": "drucker"}}
-        )
+        ),
+        api=SimpleNamespace(_host="192.0.2.7"),
+        config_entry=SimpleNamespace(title="Dachboden"),
     )
     wanted = {
         "127.0.0.1": ("router", None),
         "192.0.2.5": ("home_assistant", None),
         HOST: (None, "drucker"),
+        "192.0.2.7": ("own_router", "Dachboden"),
         "192.0.2.99": (None, None),
     }
     for k, ip in enumerate(wanted):

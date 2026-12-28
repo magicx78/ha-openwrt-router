@@ -26,6 +26,7 @@ from custom_components.openwrt_router.whatif_model import (
     Device,
     Router,
     best_order,
+    routers_behind,
     what_if,
 )
 
@@ -149,6 +150,8 @@ def test_a_chain_that_looks_like_a_switch_is_told_by_the_port_tables():
         "02",
         "01",
     ]
+    # the updates of all routers use the same count
+    assert routers_behind(fleet, snapshot) == {"01": 2, "02": 1, "03": 0}
 
 
 def test_a_link_of_unknown_direction_is_named_as_unsure():
