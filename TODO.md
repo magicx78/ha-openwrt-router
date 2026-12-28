@@ -66,10 +66,14 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (68)
+### Braucht die echte Anlage (70)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Was wäre, wenn: nach dem Einspielen ansehen.** Stimmen die Router hinter ap2 und ap4 und die Kabelgeräte, wird der
+  Platz von Home Assistant erkannt, und passt die Reihenfolge? (Was wäre, wenn)
+- [ ] **Was wäre, wenn: mit einem echten Neustart vergleichen,** zum Beispiel beim nächsten Router-Update: Wechseln die Geräte,
+  bei denen „wechselt vermutlich“ steht? Danach den Startwert −80 dBm anpassen. (Was wäre, wenn)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -268,8 +272,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (1)
+### Machbar ohne echte Hardware (2)
 
+- [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
+  sieht der Hauptrouter beide am selben Port, kennt `firmware_model.place` das Hintereinander nicht.
+  `whatif_model.best_order` kann es schon. (Router-Updates per Klick)
 - [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
@@ -622,6 +629,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
   neu gestartet (nennt auf 2,4 GHz jetzt die richtigen Nachbarn), usteer auf ap3 nur für das Haupt-WLAN
   eingerichtet (die anderen Router sehen ap3), Haupt-WLAN an ap5 auf 5 GHz nur noch auf Kanal 100. Kein Gerät verloren.
+
+### Was wäre, wenn (2026-12-28, docs/router-outage.md)
+
+- [x] Folgen eines Router-Ausfalls in „Einfach“ und „Experte“, sicher und vermutlich getrennt, dazu die beste Reihenfolge.
+- [x] Mit drei simulierten Routern in einem Test-Home-Assistant geprüft. Dabei gefunden und behoben: Ein Access Point hinter
+  einem anderen galt als dessen Nachbar, wenn beide am selben Port des Hauptrouters zu sehen sind.
+- [ ] Nach dem Einspielen ansehen und mit einem echten Neustart vergleichen (oben unter „Braucht die echte Anlage“).
 
 ### Hilfe beim Aufstellen (2026-12-28, docs/router-placement.md)
 

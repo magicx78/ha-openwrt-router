@@ -54,6 +54,8 @@ BUNDLE_VERSIONS = {
     "61b5c6a3742e0421fd7d6c76662db3c0a618642cbd79e7405fd421ded5821f60": "20261228-r171-1",
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
+    # what stops working without a router
+    "9466ae84f3737e54bf83be269fb943b4d369e78b0e494ee75368e25950501ddd": "20261228-whatif-1",
 }
 
 

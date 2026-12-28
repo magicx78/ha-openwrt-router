@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Was wäre, wenn ein Router ausfällt?** In „Einfach“ unter „Router“ einen Router antippen: Das Panel zeigt, ob das
+  Internet weg ist, welche Router und Geräte mit ausfallen, welche vermutlich zu einem anderen Router wechseln und ob Home
+  Assistant selbst noch erreichbar ist. An jedem Eintrag steht „sicher“ oder „vermutlich“. Dazu die beste Reihenfolge für
+  Neustart oder Update. In „Experte“ im Seitenfenster eines Routers und als Tab „Was wäre, wenn“. Es wird nichts
+  abgeschaltet und kein Router gefragt ([docs/router-outage.md](docs/router-outage.md)).
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

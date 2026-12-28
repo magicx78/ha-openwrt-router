@@ -33,6 +33,10 @@ Ein Router nach dem anderen. Zuerst die, die am weitesten vom Hauptrouter entfer
 Repeater), der Hauptrouter zuletzt. Router mit unbekanntem Platz kommen ganz am Anfang. Ist kein Hauptrouter
 bekannt, geht nur einzeln. **Der erste Fehler beendet den Lauf**, die übrigen Router werden nicht begonnen.
 
+Was bei einem einzelnen Router alles ausfällt, zeigt [„Was wäre, wenn“](router-outage.md) schon vorher. Hängt ein
+Access Point am Kabel hinter einem anderen, stellt nur diese Anzeige ihn sicher davor; „Alle“ kennt diesen Fall
+noch nicht (TODO.md).
+
 ## Was auf dem Router passiert
 
 Das Update macht OpenWrt selbst mit [`owut`](https://openwrt.org/docs/guide-user/installation/sysupgrade.owut)

@@ -25,6 +25,7 @@ import { routerTrafficRows, uplinkTrafficRows, type RouterTraffic, type UplinkTr
 import { Term, TermLabel } from '../glossary/Glossary';
 import { RecordEdit } from '../records/RecordForm';
 import { recordFacts } from '../records/recordModel';
+import { OutageDetail } from '../whatif/register';
 
 type SelectedEntity =
   | { type: 'gateway'; data: Gateway }
@@ -67,6 +68,7 @@ export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Pro
       <div className="detail-panel__body">
         {entity?.type === 'gateway' && <GatewayDetail data={entity.data} actions={actions} accessPoints={accessPoints} />}
         {entity?.type === 'ap'      && <APDetail data={entity.data} clients={entity.clients} actions={actions} />}
+        {(entity?.type === 'gateway' || entity?.type === 'ap') && <OutageDetail routerId={entity.data.id} />}
         {entity?.type === 'client'  && <ClientDetail data={entity.data} apName={entity.apName} actions={actions} />}
         {entity?.type === 'port'    && <PortDetail data={entity.data} routerName={entity.routerName} actions={actions} />}
       </div>
