@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from aiohttp import web
@@ -29,7 +29,7 @@ from .topology_mesh import (
 )
 from .topology_panel import _IntelView
 from .topology_switch import switch_identity
-from .whatif_model import Device, Router, best_order, what_if
+from .whatif_model import Device, Router, best_order, routers_behind, what_if
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -88,11 +88,19 @@ def _router(
     )
 
 
-@callback
-def what_if_output(hass: HomeAssistant, ha_ips: set[str]) -> dict[str, Any]:
-    """The answer for every router of the fleet."""
-    snapshot = build_mesh_snapshot(hass)
-    nodes = {str(n["id"]): n for n in snapshot["nodes"]}
+@dataclass(frozen=True)
+class _Fleet:
+    """The routers of the installation as the last polls describe them."""
+
+    routers: list[Router]
+    loaded: list[tuple[Any, Any, str]]  # entry, coordinator, node id
+    titles: dict[str, str]
+    missing: list[str]
+    switch_macs: set[str]
+
+
+def _fleet(hass: HomeAssistant, snapshot: Mapping[str, Any]) -> _Fleet:
+    nodes = {str(n["id"]): n for n in snapshot.get("nodes") or ()}
     loaded: list[tuple[Any, Any, str]] = []
     missing: list[str] = []
     switch_macs: set[str] = set()
@@ -116,7 +124,9 @@ def what_if_output(hass: HomeAssistant, ha_ips: set[str]) -> dict[str, Any]:
             loaded.append((entry, coordinator, node_id))
 
     # The names of the topology, so a router is called the same on one page.
-    titles = channel_plan_names((n, str(nodes[n]["label"])) for _e, _c, n in loaded)
+    titles = channel_plan_names(
+        (n, str(nodes[n].get("label") or n)) for _e, _c, n in loaded
+    )
     fleet = [(n, str(e.data.get("host", "")), c.data) for e, c, n in loaded]
     known = _build_known_router_index(fleet)[1]
     routers: list[Router] = []
@@ -131,6 +141,24 @@ def what_if_output(hass: HomeAssistant, ha_ips: set[str]) -> dict[str, Any]:
                 peers=frozenset(p for i in mesh for p in i.get("peers") or ()),
             )
         )
+    return _Fleet(routers, loaded, titles, missing, switch_macs)
+
+
+@callback
+def routers_behind_output(
+    hass: HomeAssistant, snapshot: Mapping[str, Any]
+) -> dict[str, int]:
+    """Node id -> how many routers hang on it, for the order of updates."""
+    return routers_behind(_fleet(hass, snapshot).routers, snapshot)
+
+
+@callback
+def what_if_output(hass: HomeAssistant, ha_ips: set[str]) -> dict[str, Any]:
+    """The answer for every router of the fleet."""
+    snapshot = build_mesh_snapshot(hass)
+    fleet = _fleet(hass, snapshot)
+    routers, loaded, titles = fleet.routers, fleet.loaded, fleet.titles
+    missing = fleet.missing
 
     clients: list[Device] = []
     attrs_of: dict[str, dict[str, Any]] = {}
@@ -149,13 +177,20 @@ def what_if_output(hass: HomeAssistant, ha_ips: set[str]) -> dict[str, Any]:
         clients.append(Device(mac, router.id, wifi=True, network=network_name or None))
         attrs_of[mac] = attrs
 
-    names, ha_mac = _names(hass, entries, loaded, routers, attrs_of, ha_ips)
+    names, ha_mac = _names(
+        hass,
+        hass.config_entries.async_entries(DOMAIN),
+        loaded,
+        routers,
+        attrs_of,
+        ha_ips,
+    )
     answer = what_if(
         routers,
         snapshot,
         clients,
         names=names,
-        skip=switch_macs,
+        skip=fleet.switch_macs,
         ha_mac=ha_mac,
         complete=not missing,
     )

@@ -163,8 +163,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Installation über den Marketplace** an einem Home Assistant ab 2026.11 einmal durchspielen
   (beschrieben nach der Anleitung von Home Assistant, deutsche Beschriftung von „Add from link“ fehlt).
   (Installation mit KI-Hilfe)
-- [ ] **Wochenbericht am Montag prüfen:** der fertige Bericht steht da; Benachrichtigung einmal
-  einschalten. (Ansichten „Einfach“ und „Experte“)
+- [ ] **Wochenbericht: Benachrichtigung einmal einschalten.** Der fertige Bericht stand am Montag, 28.12.2026, da. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
   kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
   (Ansichten „Einfach“ und „Experte“)
@@ -300,9 +299,6 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 ### Machbar ohne echte Hardware (5)
 
-- [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
-  sieht der Hauptrouter beide am selben Port, kennt `firmware_model.place` das Hintereinander nicht.
-  `whatif_model.best_order` kann es schon. (Router-Updates per Klick)
 - [ ] **Autostart eigener Dienste geht beim Update verloren, ohne dass die Prüfung es sagt:** Stehen eigene Skripte in
   `/etc/sysupgrade.conf`, bleiben sie erhalten, ihr Link in `/etc/rc.d` aber nicht. `check_command` lässt `/etc/rc.d`
   bei der Liste der verlorenen Dateien bewusst weg. Eingeschaltete Dienste, die zu keinem Paket gehören, nennen.
@@ -707,6 +703,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### 1.73.0 an der echten Anlage (2026-12-28, nur angesehen)
+
+- [x] Seitenleiste heißt „Netzwerk“, „In HA anzeigen“ öffnet das richtige Gerät, auch bei einer umbenannten Entität.
+- [x] Haken für die Kanalbreite steht da und ist gesetzt. Tab „WLAN-Nachtruhe“ öffnet sofort (vorher 8 s).
+- [x] Fund: Die Zeile „Router-Updates“ in „Einfach“ blieb ohne Zeichen, solange eine Prüfung wartet. Behoben.
+- [x] Reihenfolge der Router-Updates bei „Alle“ nutzt die Port-Tabellen (wie „Was wäre, wenn“).
 
 ### Als normaler Benutzer im Test-Home-Assistant geprüft (2026-12-28)
 
