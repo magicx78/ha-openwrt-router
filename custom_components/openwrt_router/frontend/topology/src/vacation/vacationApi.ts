@@ -26,7 +26,7 @@ export interface VacationPort extends PortKey {
   name: string;
   router: string;
   closed: boolean;
-  blocked: 'home_assistant' | 'router' | null;
+  blocked: 'home_assistant' | 'certificate' | 'router' | null;
 }
 
 export interface VacationNews {

@@ -51,6 +51,7 @@
   "Dein Gerät nutzt es gerade. So kommst du nach der Rückkehr gleich wieder ins Netz.": "Your device is using it right now. That way you are online again as soon as you return.",
   "Hier hängen Geräte, die weiterlaufen müssen: {0} und {1} weitere.": "Devices here have to keep running: {0} and {1} more.",
   "Hier hängen Geräte, die weiterlaufen müssen: {0}.": "Devices here have to keep running: {0}.",
+  "Darüber erneuert sich vielleicht das Zertifikat für deinen Zugang von unterwegs.": "This may renew the certificate for your way in from outside.",
   "Darüber kommst du vielleicht von unterwegs zu Home Assistant.": "This may be how you reach Home Assistant while travelling.",
   "Führt zum Router selbst, zum Beispiel für dein VPN.": "Leads to the router itself, for example for your VPN.",
   "Ein eigenes WLAN muss an bleiben, sonst kommst du nach der Rückkehr nicht ins Netz.": "One Wi-Fi network of your own has to stay on, otherwise you cannot get online when you return.",

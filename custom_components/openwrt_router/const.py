@@ -644,6 +644,9 @@ SSH_SLOW_REFRESH_INTERVAL = 600.0
 # at most this often (seconds), so a list that was empty or incomplete at
 # setup does not stick until the next reload.
 HOSTAPD_REDISCOVER_INTERVAL = 600.0
+# The router creates its AP interfaces one by one after a Wi-Fi change. A list
+# read this soon (seconds) may miss the last ones, so the next poll reads again.
+HOSTAPD_SETTLE_S = 90.0
 
 # The bridge port map ({port number: interface}) behind the port-to-device
 # mapping costs one ``file list`` plus one ``brport/port_no`` read per
