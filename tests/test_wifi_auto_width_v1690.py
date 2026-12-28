@@ -197,6 +197,24 @@ def test_only_160_mhz_is_narrowed_and_only_on_5_ghz():
     assert _width(_steps(radios)) == []
 
 
+def test_kept_width_leaves_narrowing_to_a_person_and_channels_to_the_run():
+    radios = [
+        radio("a", "phy1", "5g", 36, 160),
+        radio("b", "phy1", "5g", 52, 80),
+        radio("c", "phy0", "2.4g", 1, 20),
+        radio("d", "phy0", "2.4g", 1, 20),
+    ]
+    steps = tuning_steps(fleet_plan(radios), radios, narrow=False)
+    (step,) = _width(steps)
+    assert step.cls == "admin" and step.reasons == ("width_switched_off",)
+    assert step.order is None
+
+    def channels(found):
+        return [(s.radio.key, s.target.channel) for s in found if s.kind == "channel"]
+
+    assert channels(steps) == channels(_steps(radios))
+
+
 def test_two_wide_radios_that_only_help_together_come_as_a_pair():
     radios = [radio("a", "phy1", "5g", 100, 160), radio("b", "phy1", "5g", 116, 160)]
     steps = _width(_steps(radios))

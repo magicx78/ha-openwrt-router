@@ -32,6 +32,8 @@ OWN_FILES: Final = (
     "/usr/share/rpcd/acl.d/ha-openwrt-pause.json",
     "/usr/libexec/rpcd/ha_openwrt_pause",
 )
+# Copies the system writes itself with every change of a password or a user.
+_REWRITTEN: Final = ("/etc/passwd-", "/etc/shadow-", "/etc/group-")
 # The image is kept in memory (/tmp) until it is written.
 MIN_FREE_KB: Final = 32 * 1024
 MAX_LOST_FILES: Final = 50
@@ -135,13 +137,23 @@ def check_command(version: str) -> str:
         "|| fail no_owut; "
         "say free $(df -k /tmp | awk 'END{print $4}'); "
         "say memory $(awk '/^MemAvailable/{print $2}' /proc/meminfo); "
-        'if [ -d /overlay/upper/etc ]; then sysupgrade -o -l 2>/dev/null >"$W.all"; '
-        'sysupgrade -l 2>/dev/null >"$W.keep"; '
-        f"printf '%s\\n' {' '.join(OWN_FILES)} >>\"$W.keep\"; "
-        'grep -vxFf "$W.keep" "$W.all" | '
+        "if [ -d /overlay/upper/etc ]; then "
+        "{ sysupgrade -l 2>/dev/null; "
+        f"printf '%s\\n' {' '.join(OWN_FILES)} {' '.join(_REWRITTEN)}; }} "
+        '>"$W.keep"; '
+        'sysupgrade -u -o -l 2>/dev/null | grep -vxFf "$W.keep" >"$W.all"; '
+        # Files of a package come back with it ("/": an empty list matches all).
+        # Those somebody changed do not; sysupgrade never names them.
+        'echo / >"$W.pkg"; : >"$W.mod"; if command -v apk >/dev/null; then '
+        'tr "\\n" "\\0" <"$W.all" | xargs -0 -r apk info --who-owns 2>/dev/null | '
+        "sed -n 's# is owned by .*##p' | sed 's#^/*#/#' >>\"$W.pkg\"; "
+        "apk audit --full 2>/dev/null | sed -n 's#^U /*#/#p' | "
+        'grep -vxFf "$W.keep" >"$W.mod"; fi; '
+        '{ grep -vxFf "$W.pkg" "$W.all"; cat "$W.mod"; } | sort -u | '
         "grep -v -e '^/etc/rc.d/' -e '^/usr/lib/opkg' -e '^/lib/apk/' "
         "-e '^/etc/apk/' | "
-        f'head -n {MAX_LOST_FILES} | sed "s/^/{REPLY} lost /"; rm -f "$W.keep" "$W.all"; fi; '
+        f'head -n {MAX_LOST_FILES} | sed "s/^/{REPLY} lost /"; '
+        'rm -f "$W.keep" "$W.all" "$W.pkg" "$W.mod"; fi; '
         f'owut check --version-to {to} >"$W.out" 2>&1; R=$?; '
         'tail_log "$W.out"; grep -q "were downgraded" "$W.out" && D=1; '
         'rm -f "$W.out"; [ "$R" = 0 ] || fail check_failed; '

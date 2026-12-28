@@ -461,7 +461,7 @@
       "discovery_off": "Automatic discovery of new routers is switched off."
     },
     "create_entry": {
-      "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network Topology\"."
+      "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network\"."
     }
   },
   "entity": {

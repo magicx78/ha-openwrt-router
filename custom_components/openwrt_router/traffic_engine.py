@@ -538,6 +538,8 @@ class TrafficEngine:
         # Phase K: sums of valid deltas per WAN / port / interface point since
         # the module went on (sensors; never estimated across a gap).
         self.totals: dict[str, dict[str, int | None]] = {}
+        # bytes over the WAN per router, whichever device it uses at the time
+        self.wan_bytes: dict[str, int] = {}
         self.status: dict[str, RouterStatus] = {}
         self.offload: dict[str, OffloadState] = {}
         self._denied: dict[tuple[str, str], bool] = {}
@@ -846,6 +848,7 @@ class TrafficEngine:
         self.status.pop(rid, None)
         for pid in [p for p in self.totals if p not in self.latest]:
             del self.totals[pid]
+        self.wan_bytes.pop(rid, None)
         self.offload.pop(rid, None)
         self._snapshots.pop(rid, None)
         self._router_clock.pop(rid, None)
@@ -963,6 +966,7 @@ class TrafficEngine:
         self.flows.clear()
         self.collector.clear()
         self.totals.clear()
+        self.wan_bytes.clear()
         self._last_anomaly_wall = None
         self._facts.clear()
         self.latest.clear()
@@ -1506,7 +1510,11 @@ class TrafficEngine:
             rate.point.point_id, {"bytes": None, "rx_errors": None, "tx_errors": None}
         )
         if rate.rx_delta is not None and rate.tx_delta is not None:
-            totals["bytes"] = (totals["bytes"] or 0) + rate.rx_delta + rate.tx_delta
+            moved = rate.rx_delta + rate.tx_delta
+            totals["bytes"] = (totals["bytes"] or 0) + moved
+            if rate.point.scope is Scope.WAN:
+                rid = rate.point.router_id
+                self.wan_bytes[rid] = self.wan_bytes.get(rid, 0) + moved
         else:
             self.counters["totals_incomplete"] += 1
         for key, delta in (

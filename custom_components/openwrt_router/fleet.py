@@ -572,6 +572,7 @@ def _tuning_inputs(
 ) -> tuple[dict[str, Any], list[Radio], dict[str, Any]]:
     """Plan, radios and the keyword arguments of :func:`wifi_tune.tuning_steps`."""
     from .net_engine import async_get_engine
+    from .wifi_tune_engine import narrow_allowed
 
     radios, mesh = _fleet_radios(hass)
     rf = rf_pair_evidence(hass)
@@ -588,6 +589,7 @@ def _tuning_inputs(
             "rf": rf,
             "neighbours": async_get_neighbour_store(hass).fresh(now),
             "held": held,
+            "narrow": narrow_allowed(hass),
         },
     )
 

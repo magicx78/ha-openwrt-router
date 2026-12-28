@@ -53,7 +53,9 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - **Erhalten bleiben** alle Einstellungen, die OpenWrt bei einem Update behält, und die Dateien dieser
   Integration (Rechte-Datei, Plugin der Internet-Pause). Dafür steht für das eine Update eine Liste in
   `/lib/upgrade/keep.d/`.
-- **Verloren gehen** eigene Dateien außerhalb der gesicherten Ordner. Die Prüfung nennt sie (höchstens 50).
+- **Verloren gehen** eigene Dateien außerhalb der gesicherten Ordner und Änderungen an Dateien, die zu einem
+  OpenWrt-Paket gehören. Die Prüfung nennt beides (höchstens 50). Unveränderte Dateien nachinstallierter Pakete
+  nennt sie nicht, die bringt das Update wieder mit.
 - **An OpenWrt geht:** Gerätemodell, Version und Paketliste, vom Router selbst, also mit der Internetadresse
   des Anschlusses. Home Assistant schickt nichts.
 - Startet Home Assistant während eines Laufs neu, geht der Lauf nicht von selbst weiter. Der Router in Arbeit
@@ -65,8 +67,8 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Ein Backup sichert die Einstellungen, nicht die Firmware. Einen Router, der nicht mehr startet, muss man am
   Gerät retten (Failsafe, TFTP). Es gibt keinen Weg zurück zur alten Version per Klick.
 - Der Bau-Server von OpenWrt ist ein freiwilliger Dienst und kann eine Warteschlange haben oder ausfallen.
-- Die Liste der verlorenen eigenen Dateien nennt auch Dateien nachinstallierter Pakete. Die Pakete selbst baut das
-  Update wieder ein.
+- Auf Routern ohne `apk` (bis OpenWrt 24.10) kann die Liste der verlorenen Dateien auch solche nachinstallierter
+  Pakete nennen, und Änderungen an Paketdateien fehlen dort.
 - Pakete aus fremden Quellen kennt er nicht; `owut` lehnt das Update dann ab.
 - Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab; Geräte mit 64 MB
   Arbeitsspeicher erreichen das nicht.

@@ -26,13 +26,14 @@ async def http(hass: Any) -> AsyncIterator[Http]:
         yield Http(test_client)
 
 
-def test_the_rf_routes_stay_read_only_and_the_tuning_routes_are_five():
+def test_the_rf_routes_stay_read_only_and_the_tuning_routes_are_six():
     assert not any("scan" in v.url or "tuning" in v.url for v in rv.RF_VIEWS)
     assert [v.url for v in rv.TUNING_VIEWS] == [
         rv.BASE_URL + "/tuning",
         rv.BASE_URL + "/router_choice",
         rv.BASE_URL + "/neighbours/scan",
         rv.BASE_URL + "/tuning/automation",
+        rv.BASE_URL + "/tuning/automation/width",
         rv.BASE_URL + "/tuning/automation/run",
     ]
     assert all(v.requires_auth is True for v in rv.TUNING_VIEWS)
@@ -124,5 +125,12 @@ async def test_only_an_admin_switches_the_automatic_and_starts_a_run(disk) -> No
         res = await h.call("post", path + "/run", user=ADMIN_ID, json={})
         assert res.status == 200 and res.data["started"] is True
         assert runs == ["task"]
+        # the channel width has its own switch
+        assert (await h.get("/tuning")).data["automation"]["narrow"] is True
+        res = await h.call("post", path + "/width", user=USER_ID, json={"enabled": False})
+        assert res.status == 403 and engine.narrow is True
+        res = await h.call("post", path + "/width", user=ADMIN_ID, json={"enabled": False})
+        assert res.status == 200 and res.data["narrow"] is False
+        assert res.data["enabled"] is True and eng.narrow_allowed(hass) is False
         res = await h.call("post", path, user=ADMIN_ID, json={"enabled": False})
         assert res.data["state"] == "off"

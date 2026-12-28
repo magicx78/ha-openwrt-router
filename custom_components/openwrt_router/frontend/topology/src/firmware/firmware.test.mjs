@@ -149,6 +149,15 @@ test('requests: one GET, three POST with exactly these bodies', async () => {
   ]);
 });
 
+test('sign of the line in "Einfach"', () => {
+  const only = blocked => M.headTone({ ...M.MOCK_FIRMWARE, run: null, check: null, routers: [{ ...M.MOCK_FIRMWARE.routers[0], blocked }] });
+  assert.equal(only('current'), 'ok');
+  assert.equal(only(null), 'warn');
+  assert.equal(only('not_released'), 'warn');
+  assert.equal(only('offline'), null);
+  assert.equal(M.headTone({ ...M.MOCK_FIRMWARE, run: null, check: null, routers: [] }), null);
+});
+
 test('headline without updates', () => {
   const only = blocked => M.headline({ ...M.MOCK_FIRMWARE, routers: [{ ...M.MOCK_FIRMWARE.routers[0], blocked }] });
   assert.equal(only('current'), 'Alle Router sind aktuell.');

@@ -66,7 +66,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (67)
+### Braucht die echte Anlage (66)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -118,8 +118,6 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Nach den 80 MHz:** Es bleiben 7 Überschneidungen (Stand 28.12.2026), auf 5 GHz Gateway und ap7 auf
   Kanal 36, ap5 und ap2 auf Kanal 100, ap3 und ap5 im Block 52 bis 64. Besser geht
   es nur über Radarkanäle; das entscheidet eine Fachperson. (WLAN-Abstimmung)
-- [ ] **Idee: eigener Schalter für die Kanalbreite.** Heute gehört 160 auf 80 MHz fest zur automatischen
-  Kanalwahl. Wer 160 MHz behalten und trotzdem Kanäle wählen lassen will, kann das nicht. (WLAN-Abstimmung)
 - [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
   (WLAN-Abstimmung)
 - [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
@@ -265,11 +263,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (1)
+### Machbar ohne echte Hardware (0)
 
-- [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
-  wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
-  (Router-Updates per Klick)
+Zurzeit nichts offen.
 
 ### In einem eigenen Thread oder Pull-Request (1)
 
@@ -290,7 +286,7 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (61)
+### Nur Idee oder bekannte Grenze (59)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
@@ -299,10 +295,6 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
   abgelehnter Anmeldeversuch und stünde bei jedem Start im Log des Routers; darum bisher nur beim Einrichten.
   (Startassistent für neue Router)
-- [ ] **Name des Panels in der Seitenleiste** ist überall „Network Topology“; für Einsteiger wäre „Netzwerk“
-  klarer. Home Assistant übersetzt den Namen nicht. (Ansichten „Einfach“ und „Experte“)
-- [ ] **Zeile „Router-Updates“ in „Einfach“ ohne Zustand:** Die Karte hat keine Kopfzeile, die Zeile zeigt
-  darum nur ihren Hinweistext, auch wenn ein Update bereitsteht. (Ansichten „Einfach“ und „Experte“)
 - [ ] **WAN über PPPoE oder LTE:** ob `network.device status` das WAN-Gerät (`pppoe-wan`, `wwan0`) auflistet,
       lässt sich an dieser Anlage nicht prüfen (WAN mit fester Adresse). (Bekannte Grenzen aus 1.49.4)
 - [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
@@ -450,14 +442,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       offene Intervalle werden nicht nach 14 Tagen gekürzt; mehr ins Fenster reichende
       Intervalle als `limit` werden abgeschnitten; „Client vergessen“ nur im eigenen Verlauf;
       im Tab keine Bedienung für „Client vergessen“ / „Verlauf löschen“. (Network Time Machine)
-- [ ] **Traffic bei WAN-Wechsel:** Der WAN-Messpunkt hängt am WAN-Gerät des einzelnen Polls.
-      Wechselt das WAN-Gerät (Failover mit mwan3, LTE-Ausweichweg, `wan` ↔ `wwan0`), beginnt
-      „WAN gesamt“ neu und springt bei der Rückkehr zurück; Home Assistant kann den Rücksprung
-      eines `TOTAL_INCREASING`-Sensors als Verbrauch zählen (abgeleitet, nicht in HA
-      gemessen), und die Übersicht zeigt bis zu 24 Stunden zwei WAN-Zeilen. Feste WAN-Geräte
-      sind nicht betroffen. Stellen: `traffic_collect.py` (`wan_device` aus `l3_device`),
-      `traffic_engine.wan_point`/`_add_totals`, `traffic_entities._wan_total`.
-  (Bekannte Grenzen aus 1.49.4)
+- [ ] **Traffic bei WAN-Wechsel:** Wechselt der Router auf einen Ausweich-Anschluss, zeigt die Übersicht bis zu
+      24 Stunden zwei WAN-Zeilen. (Bekannte Grenzen aus 1.49.4)
 - [ ] **Traffic-Uplink-Erkennung:** `trunk_port_map` enthält jeden Host mit ARP-/FDB-Eintrag,
       nicht nur Router; jeder LAN-Port mit bekanntem Host gilt als Uplink, kabelgebundene
       Client-Zuordnungen an diesen Ports entfallen, Access Points bekommen meist „Uplink
@@ -606,6 +592,15 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### Aus der Liste „Ideen und Grenzen“ gebaut (2026-12-28)
+
+- [x] Router-Update: Die Liste der verlorenen Dateien nennt keine unveränderten Paketdateien mehr, dafür veränderte. An
+  OpenWrt 25.12 in einer virtuellen Maschine geprüft.
+- [x] Haken für die Kanalbreite in der automatischen Kanalwahl (docs/wifi-tuning.md).
+- [x] Seitenleiste heißt „Netzwerk“ (Home Assistant auf Deutsch) oder „Network“.
+- [x] Zeile „Router-Updates“ in „Einfach“ mit Zeichen und Zustand.
+- [x] „WAN gesamt“ läuft weiter, wenn der Internet-Anschluss wechselt und zurückkommt.
 
 ### Geräte am besten Router (2026-12-28, docs/router-choice.md)
 
