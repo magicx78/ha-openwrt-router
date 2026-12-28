@@ -137,6 +137,8 @@ class WifiChecks(vmt.Checks):
         if "wpad-mbedtls" not in self.vm.sh("cat /etc/apk/world"):
             raise vmt.VmError(out[-400:])
         self.vm.sh("rm -f /etc/modules.d/*hwsim*")
+        # netifd looks for the Wi-Fi scripts only when it starts
+        self.vm.power_cycle()
 
     def radios(self) -> None:
         """Load the radios and start the Wi-Fi (also after a restart)."""
