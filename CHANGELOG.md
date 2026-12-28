@@ -61,6 +61,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
   veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
   Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
+- **WLAN-Schalter ohne Wirkung beim ersten Mal:** Lässt ein Router Home Assistant nicht direkt speichern, meldete der
+  erste Schaltversuch nach einem Neustart von Home Assistant Erfolg, das WLAN blieb aber, wie es war. Betraf die
+  WLAN-Schalter, die WLAN-Nachtruhe (dort holte es der nächste Versuch nach etwa fünf Minuten nach) und den Master-Router.
 - **WLAN-Geräte wurden als Kabelgeräte gezählt** und hatten kein Funkband, wenn ein Router seine WLAN-Schnittstellen
   `wl0-ap0` statt `phy0-ap0` nennt.
 - **Router-Updates:** Kein Hinweis mehr auf einen Knopf „Aktualisieren“, den es gerade nicht gibt, und kein Haken in
