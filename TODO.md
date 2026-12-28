@@ -70,7 +70,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
   Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
-- [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
+- [ ] **Nach dem nächsten Update nachmessen:** „WLAN-Nachtruhe“ öffnet mit 1.73.0 sofort. Offen: Zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
 - [ ] **Gerätenamen nach dem Update ansehen:** Heißen die Cast-Geräte in „Top Talker“ und das Ziel in „Portfreigaben“ jetzt mit
@@ -132,8 +132,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Installation über den Marketplace** an einem Home Assistant ab 2026.11 einmal durchspielen
   (beschrieben nach der Anleitung von Home Assistant, deutsche Beschriftung von „Add from link“ fehlt).
   (Installation mit KI-Hilfe)
-- [ ] **Wochenbericht am Montag prüfen:** der fertige Bericht steht da; Benachrichtigung einmal
-  einschalten. (Ansichten „Einfach“ und „Experte“)
+- [ ] **Wochenbericht: Benachrichtigung einmal einschalten.** Der fertige Bericht stand am Montag, 28.12.2026, da. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
   kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
   (Ansichten „Einfach“ und „Experte“)
@@ -618,6 +617,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### 1.73.0 an der echten Anlage (2026-12-28, nur angesehen)
+
+- [x] Seitenleiste heißt „Netzwerk“, „In HA anzeigen“ öffnet das richtige Gerät, auch bei einer umbenannten Entität.
+- [x] Haken für die Kanalbreite steht da und ist gesetzt. Tab „WLAN-Nachtruhe“ öffnet sofort (vorher 8 s).
+- [x] Fund: Die Zeile „Router-Updates“ in „Einfach“ blieb ohne Zeichen, solange eine Prüfung wartet. Behoben.
 
 ### Als normaler Benutzer im Test-Home-Assistant geprüft (2026-12-28)
 

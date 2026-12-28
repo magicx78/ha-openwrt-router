@@ -121,9 +121,10 @@ export function headline(state: FirmwareState): string {
   return `${all} von ${countLabel(state.routers.length, 'Router', 'Routern')} ${verb} ein Update.`;
 }
 
-/** Sign of the line in "Einfach"; null while a check or run has its own, or there is nothing to say. */
+/** Sign of the line in "Einfach"; null while a run shows its own, or there is nothing to say. */
 export function headTone(state: FirmwareState): 'ok' | 'warn' | null {
-  if (state.run || state.check || state.routers.length === 0) return null;
+  // a finished run has no sign of its own, and an answered check waits for the person: the routers count
+  if (state.routers.length === 0 || (state.run && runHeadline(state.run).tone !== 'ok')) return null;
   if (state.routers.every(r => r.blocked === 'current')) return 'ok';
   return updatable(state).length > 0 || state.routers.some(r => r.blocked === 'not_released') ? 'warn' : null;
 }

@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **„Einfach“: Die Zeile „Router-Updates“** zeigt den Zustand auch dann, wenn eine Prüfung auf die Bestätigung wartet oder ein
+  Lauf fertig ist. Bisher stand dort nur die allgemeine Beschreibung.
+
 ## [1.73.0] - 2026-12-28
 
 ### Added
