@@ -135,9 +135,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   Router, also nur mit Freigabe. (Startassistent für neue Router)
 - [ ] **Die Frage „Einfach oder Experte?“ am echten Panel ansehen.** Das aufgeräumte „Einfach“ ist am Rechner und in
   Handy-Breite angesehen (2026-12-28). (Ansichten „Einfach“ und „Experte“)
-- [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
-  `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
-  im Mittel 1,8 %, höchstens 8,4 %.
 - [ ] **1.66.0 im echten Home Assistant zu Ende prüfen:** KI-Link in den Optionen und für alle gespeicherte
   Router-Positionen.
 - [ ] **1.67.0 im echten Home Assistant zu Ende prüfen:** Passphrase ändern, Export mit zweitem Admin, Vergleich von
@@ -197,8 +194,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   (1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit))
 - [ ] **ap6 (Mesh):** erneutes Anstecken des Kabels prüfen (läuft seit 25 Tagen ohne Neustart, in sieben Tagen
   kein Abbruch, gelesen am 2026-12-27). (frühere Arbeitssitzungen)
-- [ ] **WiFi-Status „Bereit“** ansehen, sobald die Funkanalyse irgendwo eingeschaltet ist.
-  (1.59.13 (Kanalplan: eine Aussage für alle Stellen))
 - [ ] **usteer trennt fest stehende Geräte in WLANs ohne 802.11k/v** (Router-Thema, nicht in
   der Integration): Seit dem 22.12. läuft an ap2 ein Test, usteer steuert dort nur noch das
   Haupt-WLAN. Gelesen am 2026-12-27: ap2 hat in
@@ -269,10 +264,13 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
       gilt eine 0 als echte 0, sobald ein Client desselben Radios im Fenster Retries > 0
       hatte; `rf.retry_high` braucht mindestens 50 % der Clients gemessen (Startwerte). An
       mt76 mit und ohne WED prüfen, ob ein Radio mit WED nie Retries > 0 meldet. (WiFi RF)
-- [ ] **Lastschübe an Access Points klären:** Seit dem 2026-12-28 mittags steigt die Last an mindestens drei Access Points
-      etwa alle acht Minuten für ein bis zwei Minuten (15-Minuten-Mittel an zweien 12 statt unter 1 %, Spitzen der letzten Minute
-      bis 80 %). Die Tests vom Router aus sind es nicht: Sie liefen vorher schon 13 bis 18 Stunden ohne solche Schübe. Auf einem
-      Gerät nachsehen, welcher Prozess es ist (nur lesend, mit Freigabe). (Network Diagnostics / Netzwerkdiagnose)
+- [ ] **Lastschübe an Access Points klären:** Seit dem 2026-12-28 mittags steigt die Last an Gateway und drei Access Points
+      etwa alle 8,4 Minuten für ein bis zwei Minuten (5-Minuten-Wert im Mittel 12 bis 25 % statt 2 bis 10 %, Spitzen der
+      letzten Minute bis 80 %). Weder die Tests vom Router aus noch die Funkanalyse sind es (Gegenprobe in
+      `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.1). Es beginnt und endet zusammen mit dem Aus- und Einschalten
+      von WLANs oder einem Neustart. Vermutung: usteer, das jede Sekunde alle WLANs abfragt. Offen: an einem Gerät
+      einmal eine Minute lang `top` lesen (nur lesend, mit Freigabe): Welcher Prozess ist es, und wie viel echte
+      Rechenzeit kostet er? (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Schwellen an echten Daten abstimmen:** Gewichte und Punktetabellen des Werts,
       Baseline-Schwellen und Lernzeit sind begründete Annahmen. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit

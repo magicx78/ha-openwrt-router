@@ -262,7 +262,7 @@ abgeleitet, den tatsächlichen STA-Namen habe ich nicht gesehen.
 Bewusst nicht vorgeschlagen: automatische Scans bei jedem Poll, `survey` im Dauerbetrieb
 auf ap5 (ath10k) und auf ap6.
 
-## 6. Messplan für die echte Anlage (nur beschrieben, nicht ausgeführt)
+## 6. Messplan für die echte Anlage (an ap3 ausgeführt, Ergebnis in 6.1)
 
 **Erster Router: ap3.** Begründung: Cudy WR3000 (mt76), sehr geringe Last (Mittel 2,4 %,
 Max 19,3 %), kein Mesh und kein STA-Uplink, also kein Wechsel der STA-Erkennung mit Folgen.
@@ -307,6 +307,34 @@ Neuladen; die RF-Entitäten werden entfernt (`rf_center.py:703-708`,
 Messungen auf beiden Seiten haben), dann ap5 (ath10k, nur `get_status`), ap2, aP7. ap4 und
 ap6 zuletzt und erst, wenn V4 behoben ist. `assoclist` höchstens auf einem Router zum
 Vergleich, nie auf ap6.
+
+### 6.1 Ergebnis an ap3 (2026-12-27 17:46 bis 2026-12-28 17:51 UTC)
+
+Eingeschaltet wie oben beschrieben, mit Freigabe des Inhabers. Danach eine Stunde Gegenprobe ohne Funkanalyse.
+In der Zeit bekam ap3 auch OpenWrt 25.12.7 (2026-12-27 abends) und auf 5 GHz 80 statt 160 MHz (nachts).
+
+| Zeitraum | Funkanalyse | 5-Minuten-Last, Stundenmittel |
+|---|---|---|
+| 14 Tage davor | aus | 1,6 bis 2,0 % im Tagesmittel |
+| 17:46 bis 11:30 UTC | an | 1,3 bis 5,2 % |
+| 12:00 bis 17:00 UTC | an | 14,0 bis 15,9 % |
+| 17:51 bis 18:52 UTC (Gegenprobe) | aus | etwa 14 % |
+
+- **Die Grenze von 5 Prozentpunkten wurde überschritten**, deshalb wurde die Funkanalyse wie geplant ausgeschaltet.
+- **Sie war nicht die Ursache:** Ohne sie blieb die Last gleich, mit denselben Spitzen etwa alle 8,4 Minuten. Zwei Access
+  Points und das Gateway, alle ohne Funkanalyse, stiegen zur selben Zeit. Ein Access Point, dessen WLAN nicht geschaltet wurde,
+  blieb gleich. Zwei andere lagen schon Tage vorher ohne Funkanalyse auf 9 bis 12 %.
+- **Zusammenhang mit WLAN-Schalten:** Der Anstieg fiel in einen Test, der ein WLAN auf allen betroffenen Routern aus- und
+  wieder einschaltete. Morgens sprangen zwei Access Points bei einem ähnlichen Test nach oben, einer nach unten.
+- **Deutung der Spitzen (nicht bewiesen):** Linux tastet die Last etwa alle 5,01 s ab. Wacht etwas genau einmal je Sekunde auf,
+  trifft die Abtastung es nur alle 501 s = 8,35 Minuten, dann aber mehrmals hintereinander. Die Spitzen
+  übertreiben also, das Mittel stimmt. usteer fragt in seiner Vorgabe jede Sekunde alle WLANs ab (`local_sta_update`).
+- **Übrige Kriterien:** freier Speicher nicht gesunken, Höchstwert der 1-Minuten-Last 79 % (gedrosselt wird erst über 100 %),
+  nicht mehr Wiederverbindungen als vorher. Die Zähler der Funkanalyse beginnen bei jedem Neustart von Home Assistant neu, davon gab
+  es an dem Tag viele. Seit dem letzten: eine Runde, kein Lesefehler, keine Zeitüberschreitung, Status „Bereit“.
+
+**Urteil:** Die Funkanalyse mit `get_status` und Listen, Abstand 10, belastet ap3 nicht messbar. Sie bleibt aus, bis die
+Lastschübe geklärt sind.
 
 ## 7. Empfehlung in drei Stufen
 
