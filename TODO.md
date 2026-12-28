@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.72.0
+Stand: 2026-12-28 · Version: v1.73.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -62,7 +62,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (64)
+### Braucht die echte Anlage (67)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
