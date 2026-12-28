@@ -71,6 +71,8 @@
   "Name und Funkmodul lassen sich nicht sicher zuordnen.": "Name and radio cannot be matched reliably.",
   "Auf dem Zielkanal muss der Router auf Wetterradar achten. Er schweigt vor dem Senden mindestens eine Minute und kann den Kanal wieder verlassen müssen.": "On the target channel, the router has to watch for weather radar. It stays silent for at least a minute before transmitting and may have to leave the channel again.",
   "Kanal nicht sicher erlaubt": "Channel not certainly allowed",
+  "Kanal außerhalb der Automatik": "Channel outside the automatic",
+  "Das Gerät darf den Zielkanal benutzen. Die Automatik stellt aber nur die Kanäle 1, 6, 11 und 36 bis 48 ein.": "The device may use the target channel. But the automatic only sets channels 1, 6, 11 and 36 to 48.",
   "Es ist nicht bekannt, ob dieses Gerät den Zielkanal benutzen darf.": "It is not known whether this device may use the target channel.",
   "Plan nicht bewiesen": "Plan not proven",
   "Für dieses Band ist nicht bewiesen, dass der Plan der beste ist.": "For this band it is not proven that the plan is the best one.",

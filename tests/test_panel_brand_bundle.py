@@ -155,6 +155,8 @@ BUNDLE_VERSIONS = {
     "de1624e884746506d907b507a3a6ac55c1eb142b332b6dbc3cedc84e82266ee8": "20261227-bundle168-1",
     # automatic channel choice: 160 to 80 MHz as a step of its own
     "5666cd7fee1879ba1c4199c59c83ebf6131b930ea8d6986ed816f7ea37dc9158": "20261227-autowidth-1",
+    # automatic channel choice: reason "channel outside the automatic"
+    "565eaa86b1b441c931a1f6a299d0ee74ca796e5e14ec511c6e9da134784492bf": "20261228-autotargets-1",
 }
 
 CDN_HOSTS = (
