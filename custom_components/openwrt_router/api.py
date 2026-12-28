@@ -9816,6 +9816,109 @@ async def async_diag_router_ping(api: OpenWrtAPI, next_hop: Any) -> DiagRouterPi
     return parse_router_ping(result.get("stdout") if isinstance(result, dict) else None)
 
 
+# --- "Mein Internet geht nicht" (internet_help.py) ----------------------------------
+# Only when somebody presses the button. Two well-known resolvers answer on
+# TCP port 53; one of them is what every poll asks anyway. Two, because the
+# silence of a single one says nothing about the internet.
+
+HELP_INTERNET_HOSTS = ("8.8.8.8", "1.1.1.1")
+HELP_DNS_ZONE = "example.com"  # reserved for such uses (RFC 2606)
+
+
+async def async_help_reaches(
+    host: str,
+    port: int,
+    *,
+    refused_counts: bool = True,
+    transport: DiagTransport = DIAG_DEFAULT_TRANSPORT,
+) -> float | None:
+    """Milliseconds until ``host`` answered a TCP connect, None without an answer.
+
+    A device of the home network that refuses is there. For a host in the
+    internet ``refused_counts`` must be off: a firewall on the way (OpenWrt
+    rejects with a TCP reset) answers in its name.
+    """
+    started = transport.monotonic()
+    writer = None
+    try:
+        _reader, writer = await asyncio.wait_for(
+            transport.open_connection(host, port), timeout=DIAG_TCP_TIMEOUT
+        )
+    except ConnectionRefusedError:
+        if not refused_counts:
+            return None
+    except (TimeoutError, OSError):
+        return None
+    elapsed = round((transport.monotonic() - started) * 1000, 1)
+    if writer is not None:
+        await _diag_close(writer)
+    return elapsed
+
+
+async def async_help_internet(
+    *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> float | None:
+    """Best answer time from the internet to Home Assistant, None without any."""
+    for _attempt in range(2):  # one lost packet is no outage
+        times = await asyncio.gather(
+            *(
+                async_help_reaches(host, 53, refused_counts=False, transport=transport)
+                for host in HELP_INTERNET_HOSTS
+            )
+        )
+        answered = [ms for ms in times if ms is not None]
+        if answered:
+            return min(answered)
+    return None
+
+
+async def async_help_router_internet(api: OpenWrtAPI) -> bool | None:
+    """Does the router itself reach the internet? None: it could not test."""
+    tested = False
+    for host in HELP_INTERNET_HOSTS:
+        result = await async_diag_router_ping(api, host)
+        if result.rtts_ms:
+            return True
+        tested |= result.reason is None
+    return False if tested else None
+
+
+async def _help_dns_rcode(host: str, name: str, transport: DiagTransport) -> int | None:
+    """Answer code of the resolver on ``host``, None without a usable answer."""
+    for _attempt in range(2):
+        query_id = secrets.randbits(16)
+        try:
+            data = await asyncio.wait_for(
+                transport.exchange_datagram(
+                    host,
+                    DIAG_DNS_PORT,
+                    diag_dns_query(name, "A", query_id),
+                    DIAG_DNS_TIMEOUT,
+                ),
+                timeout=DIAG_DNS_TIMEOUT,
+            )
+        except (TimeoutError, OSError):
+            continue
+        if (answer := diag_dns_answer(data, query_id)) is not None:
+            return answer[0]
+    return None
+
+
+async def async_help_dns(
+    host: str, *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> bool | None:
+    """Can the router look up internet names? None: it is no resolver for us.
+
+    ``localhost`` is answered by the router alone, so it tells "no resolver
+    here" from "resolver without an answer from outside". The random name is
+    in no cache; "does not exist" is a good answer to it.
+    """
+    if await _help_dns_rcode(host, "localhost", transport) is None:
+        return None
+    name = f"{secrets.token_hex(6)}.{HELP_DNS_ZONE}"
+    return await _help_dns_rcode(host, name, transport) in (0, 3)
+
+
 # --- end Network Diagnostics
 
 

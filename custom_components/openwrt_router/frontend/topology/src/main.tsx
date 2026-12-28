@@ -22,6 +22,7 @@ import usageCSS from './usage/usage.css?inline';
 import healingCSS from './healing/healing.css?inline';
 import tuneCSS from './wifitune/tune.css?inline';
 import linksCSS from './links/links.css?inline';
+import helpCSS from './helpcheck/help.css?inline';
 import recordsCSS from './records/records.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
@@ -61,13 +62,15 @@ import type { TuneApi } from './wifitune/tuneModel';
 import { createLayoutApi, type LayoutApi } from './routercard/layoutApi';
 import { createLinksApi } from './links/linksApi';
 import type { LinksApi } from './links/linksModel';
+import { createHelpApi } from './helpcheck/helpApi';
+import type { HelpApi } from './helpcheck/helpModel';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}\n${firmwareCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}\n${helpCSS}\n${firmwareCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -110,6 +113,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _backups = createConfigApi(() => this._hass);
   // Router tests: card in "Einfach"; the numbers are in the Network Diagnostics tab.
   private readonly _links = createLinksApi(() => this._hass);
+  // "Mein Internet geht nicht": the button in "Einfach"; asks only when pressed.
+  private readonly _help = createHelpApi(() => this._hass);
   // Names and notes of the devices; a saved one shows without waiting for the poll.
   private readonly _records = createRecordApi(() => this._hass, () => this._reload());
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -319,7 +324,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     }
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} help={this._help} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -434,10 +439,11 @@ if (rootEl) {
   let devTune: TuneApi | undefined;
   let devBackups: ConfigApi | undefined;
   let devLinks: LinksApi | undefined;
+  let devHelp: HelpApi | undefined;
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} help={devHelp} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -491,6 +497,13 @@ if (rootEl) {
   if (import.meta.env.DEV && devParams.has('linksmock')) {
     void import('./links/linksMock').then(m => {
       devLinks = m.createMockLinksApi(devParams.get('linksmock') || 'stuck', !devParams.has('nonadmin'));
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?helpmock[=provider|main_down|router_down|weak|device|offline] plays the internet help.
+  if (import.meta.env.DEV) {
+    void import('./helpcheck/helpMock').then(m => {
+      devHelp = m.createMockHelpApi(devParams.get('helpmock') || 'ok');
       renderDev(MOCK_DATA);
     });
   }

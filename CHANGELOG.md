@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Knopf „Mein Internet geht nicht“ in „Einfach“.** Er prüft dein Gerät, WLAN, Router und Internet und sagt in
+  einem Satz, woran es liegt, dazu, was du tun kannst. Er unterscheidet auch, ob nur dieses Gerät, nur Home
+  Assistant oder alle betroffen sind. Auf den Routern wird nur gelesen
+  ([docs/internet-help.md](docs/internet-help.md)).
+
 ### Fixed
 
 - **Aktionen über den KI-Zugang fehlten im Audit-Log des Routers.** Sie standen nur im allgemeinen Log, weil der

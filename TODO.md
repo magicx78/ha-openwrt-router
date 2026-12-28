@@ -51,10 +51,12 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (57)
+### Braucht die echte Anlage (58)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): Gerät im WLAN erkannt, Satz richtig,
+  von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -669,6 +671,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
   Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
+
+### „Mein Internet geht nicht“ (2026-12-28, docs/internet-help.md)
+
+- [x] **Knopf in „Einfach“** mit einem Satz zur Ursache, Rat und den geprüften Schritten; deutsch und englisch,
+  im Browser (Computer, Handy) und in einem Test-Home-Assistant mit simuliertem Router durchgespielt, die
+  Namensauflösung gegen ein echtes dnsmasq.
+- [ ] **An der echten Anlage prüfen** (steht oben unter „Offen“).
 
 ### Internet-Protokoll (2026-12-27, docs/internet-log.md)
 

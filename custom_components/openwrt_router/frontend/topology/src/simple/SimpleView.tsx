@@ -47,6 +47,8 @@ import { BackupsCard } from '../backups/BackupsCard';
 import type { TuneApi } from '../wifitune/tuneModel';
 import { LinksCard } from '../links/LinksCard';
 import type { LinksApi } from '../links/linksModel';
+import { InternetHelp } from '../helpcheck/InternetHelp';
+import type { HelpApi } from '../helpcheck/helpModel';
 
 interface Props {
   data: TopologyData;
@@ -71,6 +73,8 @@ interface Props {
   backups?: ConfigApi;
   /** Router tests; absent in tests of other cards. */
   links?: LinksApi;
+  /** "Mein Internet geht nicht"; absent in tests of other cards. */
+  help?: HelpApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -155,13 +159,13 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
 }
 
 const HELP: ReadonlyArray<readonly [string, string]> = [
-  ['Das Internet geht nicht', 'Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.'],
+  ['Das Internet geht nicht', 'Tippe oben auf „Mein Internet geht nicht“. Dann werden dein Gerät, WLAN, Router und Internet geprüft, und du liest, woran es liegt und was du tun kannst.'],
   ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, firmware, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, firmware, usage, heal, tune, backups, links, help, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -211,6 +215,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             value={problems.total === 0 ? 'Keine' : countLabel(problems.total, 'Problem', 'Probleme')}
           />
         </section>
+
+        {help && <InternetHelp api={help} />}
 
         {plain.length > 0 && (
           <section className="simple-card">

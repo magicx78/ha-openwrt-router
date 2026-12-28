@@ -1,0 +1,19 @@
+/* "Mein Internet geht nicht": one compact row in "Einfach", the answer opens below (.help). */
+.help { padding: 12px 18px; }
+.help-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.help-row__text { font-size: 16px; color: var(--text-primary); }
+.simple-link.help-button { margin-top: 0; font-weight: 600; }
+.help-result { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
+.help-answer { display: flex; align-items: center; gap: 14px; }
+.help-answer__title { font-size: 18px; line-height: 1.35; color: var(--text-strong); }
+.help-hint { margin-top: 10px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.help-sub { margin: 16px 0 6px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.help-todo { padding-left: 22px; font-size: 16px; line-height: 1.45; color: var(--text-primary); }
+.help-todo li + li { margin-top: 6px; }
+.help-steps { font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.help-steps li { display: flex; gap: 10px; padding: 3px 0; overflow-wrap: anywhere; }
+.help-steps__sign { width: 14px; flex-shrink: 0; text-align: center; font-weight: 600; color: var(--tone); }
+@media (max-width: 640px) {
+  .help { padding: 12px 14px; }
+  .simple-link.help-button { flex: 1 1 100%; text-align: center; }
+}
