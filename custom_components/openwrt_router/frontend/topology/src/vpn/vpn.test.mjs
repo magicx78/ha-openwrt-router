@@ -82,9 +82,46 @@ test('DuckDNS: a card of its own, also without a VPN; the reason in plain words'
 test('buttons, names and addresses are for administrators only', () => {
   for (const view of ['VpnCard', 'VpnView']) {
     assert.match(render(view, 'ddns'), /Ausschalten/);
-    assert.doesNotMatch(render(view, 'ddns', false), /Ausschalten(?! gilt)|example\.org|198\.51/);
+    assert.doesNotMatch(render(view, 'ddns', false), /Ausschalten(?! gilt)|usschalten<|example\.org|198\.51/);
   }
   assert.doesNotMatch(render('VpnCard', 'unreachable'), /Ausschalten|Einschalten/);
+});
+
+test('one VPN access or one DuckDNS entry of several has a button of its own', () => {
+  for (const view of ['VpnCard', 'VpnView']) {
+    const html = renderToStaticMarkup(React.createElement(M[view], { api: M.createMockVpnApi('ddnsone', true), initial: M.mockVpn('ddnsone') }));
+    for (const label of ['VPN-Zugang Ferienhaus ausschalten', 'VPN-Zugang Laptop einschalten', 'DuckDNS duckdns_haus ausschalten', 'DuckDNS duckdns_garten einschalten']) {
+      assert.ok(html.includes(`aria-label="${label}"`), label);
+    }
+    assert.match(html, />Ganzes VPN ausschalten</);
+    assert.match(html, />Alle ausschalten</);
+    assert.doesNotMatch(render(view, 'ddnsone', false), /einzeln schalten/);
+  }
+  assert.match(render('VpnCard', 'ddnsone'), /DuckDNS läuft Ausgeschaltet: duckdns_garten/);
+  assert.match(render('VpnCard', 'missing'), /per SSH auf den Router/);
+});
+
+test('"Experte": the button stands in the line, also for an access the running tunnel does not know', () => {
+  const html = renderToStaticMarkup(React.createElement(M.VpnView, { api: M.createMockVpnApi('ddnsone', true), initial: M.mockVpn('ddnsone') }));
+  const line = name => html.split('<tr ').find(l => l.includes(`scope="row">${name}`));
+  assert.match(line('Ferienhaus'), /aria-label="VPN-Zugang Ferienhaus ausschalten".*verbunden/s);
+  assert.match(line('Laptop'), /switch-line--off.*aria-label="VPN-Zugang Laptop einschalten".*dieselbe Adresse wie Ferienhaus.*ausgeschaltet/s);
+  assert.match(line('duckdns_garten'), /aria-label="DuckDNS duckdns_garten einschalten"/);
+  assert.doesNotMatch(html, /remote-ports/);
+  assert.match(render('VpnView', 'off'), /Laptop/);
+});
+
+test('a single entry needs no second button; with all of them off there is none for all', () => {
+  const card = entries => {
+    const data = M.mockVpn('ddns');
+    data.routers[0].tunnels.length = 0;
+    Object.assign(data.routers[0].ddns, { entries: entries(data.routers[0].ddns.entries), state: 'off' });
+    return text(renderToStaticMarkup(React.createElement(M.VpnCard, { api: M.createMockVpnApi('ddns', true), initial: data })));
+  };
+  assert.doesNotMatch(card(e => e.slice(0, 1)), /einzeln/);
+  const html = card(e => e.map(x => ({ ...x, enabled: false, state: 'off' })));
+  assert.match(html, /einzeln/);
+  assert.doesNotMatch(html, /Alle einschalten/);
 });
 
 test('"Einfach": no card without a VPN or before the first answer', () => {
@@ -123,7 +160,7 @@ test('"Experte": figures for all, addresses for administrators only', () => {
   }
   const user = render('VpnView', 'usual', false);
   assert.match(user, /8,4 GB/);
-  assert.match(user, /Ohne Namen 4 nicht verbunden/);
+  assert.match(user, /Ohne Namen 4 Zustand nicht verbunden/);
   assert.doesNotMatch(user, /198\.51|192\.0\.2|Key0|51820|Endpunkt/);
 });
 

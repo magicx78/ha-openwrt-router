@@ -105,16 +105,16 @@ def _known_devices(hass: HomeAssistant, entries: list[Any]) -> dict[str, dict]:
         coordinator = _coordinator(entry)
         data = getattr(coordinator, "data", None)
         for mac, lease in (getattr(data, "dhcp_leases", None) or {}).items():
-            found.setdefault(mac.upper(), {}).setdefault(
-                "hostname", lease.get("hostname")
-            )
+            attrs = found.setdefault(mac.upper(), {})
+            attrs.setdefault("hostname", lease.get("hostname"))
+            attrs.setdefault("ip", lease.get("ip"))
         for client in getattr(data, "clients", None) or ():
             mac = client.get("mac")
             if not isinstance(mac, str) or not mac:
                 continue
             attrs = found.setdefault(mac.upper(), {})
-            for key in ("hostname", "random_mac"):
-                if client.get(key) is not None:
+            for key in ("hostname", "random_mac", "ip"):
+                if client.get(key):
                     attrs[key] = client[key]
     nodes = [
         {"type": "client", "attributes": {**attrs, "mac": mac}}

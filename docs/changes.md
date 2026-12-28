@@ -5,7 +5,7 @@ In jeder Zeile steht ein Knopf „Rückgängig“, wenn es einen Rückweg gibt. 
 
 - **„Einfach“:** Zeile „Änderungen“ mit den letzten fünf, auf Wunsch allen Änderungen. Nächtliche Routine
   (Nachtruhe, automatische Kanalwahl) fehlt hier, damit die eigenen Handgriffe zu finden sind.
-- **„Experte“:** Tab „Änderungen“ unter „Enterprise“. Dazu Routine, Filter nach Router und technische Angaben.
+- **„Experte“:** Tab „Änderungen“ unter „Enterprise“, Bereich „Diagnose und Verlauf“. Dazu Routine, Filter nach Router und technische Angaben.
 
 ## Was sich zurücknehmen lässt
 
@@ -13,7 +13,7 @@ In jeder Zeile steht ein Knopf „Rückgängig“, wenn es einen Rückweg gibt. 
 |---|---|
 | WLAN an oder aus (Schalter, Nachtruhe, Master-Router) | ja |
 | Dienst gestartet oder gestoppt | ja |
-| WireGuard, DuckDNS an oder aus | ja |
+| WireGuard, DuckDNS an oder aus, im Ganzen oder ein einzelner Zugang oder Eintrag | ja |
 | Portfreigabe geöffnet oder geschlossen | ja |
 | Internet-Pause | ja |
 | Kanal, Kanalbreite | ja |
@@ -33,7 +33,7 @@ Die Zeile sagt jeweils, warum es nicht geht.
 - **Nichts überschreiben.** Gilt am Router inzwischen etwas anderes als das, was die Zeile sagt, gibt es keinen
   Knopf, und es wird nichts geschrieben.
 - **Zweimal fragen,** wenn der Rückweg etwas ausschaltet oder aus dem Internet erreichbar macht. Ist über den
-  WireGuard-Tunnel gerade jemand verbunden, warnt die Zeile noch einmal.
+  WireGuard-Tunnel oder den Zugang gerade jemand verbunden, warnt die Zeile noch einmal.
 - **„Doch wieder so“** stellt eine zurückgenommene Änderung wieder her.
 - **Derselbe Weg wie sonst.** Der Rückweg benutzt den Schalter oder das Modul, das die Änderung gemacht hat. Alle
   Sperren und Prüfungen dort gelten auch hier, zum Beispiel der Wartungsmodus.

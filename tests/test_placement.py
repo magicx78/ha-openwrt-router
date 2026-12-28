@@ -36,6 +36,7 @@ class Fleet:
         self.calls: list[tuple[str, str]] = []
         self.heard: dict[tuple[str, str], Any] = {}
         self.usteer: Any = {}
+        self.others: list[dict[str, Any]] = []
 
     def clock(self) -> float:
         return self.now
@@ -50,7 +51,7 @@ class Fleet:
             return {"results": []}
         signal, inactive, joined = got
         row = {"signal": signal, "inactive": inactive, "connected_time": joined}
-        return {"results": [{"mac": PHONE.upper(), **row}]}
+        return {"results": [{"mac": PHONE.upper(), **row}, *self.others]}
 
     def entry(self, name: str, host: str) -> Any:
         api = SimpleNamespace(
@@ -145,12 +146,110 @@ async def test_the_overview_finds_the_phone_by_its_address_without_a_call(home) 
     home.entries[0].runtime_data.coordinator.data.clients.append(client)
     body = await (await home.get(pl.URL, headers=ADMIN)).json()
     assert body["device"] == PHONE
-    assert body["devices"] == [{"mac": PHONE, "name": "Handy"}]
+    assert body["devices"] == [
+        {
+            "mac": PHONE,
+            "name": "Handy",
+            "vendor": None,
+            "private": True,
+            "router": "Gateway",
+            "quality": "unknown",
+            "group": "carried",
+        }
+    ]
     assert (body["areas"], body["routers"], body["rooms"]) == (["Küche"], 2, [])
     client["ip"] = "192.0.2.50"  # opened from somewhere else
     body = await (await home.get(pl.URL, headers=ADMIN)).json()
     assert body["device"] is None
     assert home.fleet.calls == []
+
+
+IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X) HomeAssistant"
+
+
+def join(home: Any, router: int, mac: str, signal: int = -60) -> None:
+    client = {"mac": mac.upper(), "radio": "phy0-ap0", "signal": signal}
+    home.entries[router].runtime_data.coordinator.data.clients.append(client)
+
+
+async def test_the_phone_is_found_by_the_address_the_main_router_gave_it(home) -> None:
+    """An access point knows no addresses; the lease of the gateway does."""
+    join(home, 1, PHONE)
+    known = {PHONE.upper(): {"hostname": "Handy", "ip": "127.0.0.1"}}
+    with patch.object(pl, "_known_devices", return_value=known):
+        body = await (await home.get(pl.URL, headers=ADMIN)).json()
+    assert body["device"] == PHONE
+    assert "127.0.0.1" not in json.dumps(body)
+
+
+async def test_phones_come_first_and_name_the_router_that_hears_them_best(home) -> None:
+    lamp, iphone, other = "f0:00:5e:00:53:01", "02:00:00:00:00:21", "02:00:00:00:00:22"
+    join(home, 0, lamp)
+    join(home, 0, other)
+    join(home, 0, iphone, -90)  # left behind there some minutes ago
+    join(home, 1, iphone, -52)
+    known = {
+        lamp.upper(): {"hostname": "abc-lampe"},
+        iphone.upper(): {"hostname": "iPhone"},
+    }
+    with patch.object(pl, "_known_devices", return_value=known):
+        headers = {**ADMIN, "User-Agent": IPHONE_UA}
+        body = await (await home.get(pl.URL, headers=headers)).json()
+    assert [(d["mac"], d["group"]) for d in body["devices"]] == [
+        (iphone, "likely"),
+        (other, "carried"),
+        (lamp, "other"),
+    ]
+    assert (body["devices"][0]["router"], body["devices"][0]["quality"]) == (
+        "Dach",
+        "good",
+    )
+    assert body["device"] is None  # there may be more than one iPhone at home
+
+
+async def test_the_readers_own_tracker_picks_the_phone_but_not_the_tablet(home) -> None:
+    join(home, 0, PHONE)
+    person = SimpleNamespace(
+        attributes={"user_id": ADMIN_ID, "device_trackers": ["device_tracker.p"]}
+    )
+    entity = SimpleNamespace(platform="openwrt_router", unique_id=PHONE.upper())
+    registry = SimpleNamespace(async_get=lambda _entity_id: entity)
+    home.hass.states = SimpleNamespace(async_all=lambda _domain: [person])
+    known = {PHONE.upper(): {"hostname": "iPhone"}}
+    with (
+        patch.object(pl, "_known_devices", return_value=known),
+        patch.object(pl.er, "async_get", return_value=registry),
+    ):
+        for agent, device in ((IPHONE_UA, PHONE), ("Mozilla/5.0 (iPad)", None)):
+            headers = {**ADMIN, "User-Agent": agent}
+            body = await (await home.get(pl.URL, headers=headers)).json()
+            assert body["device"] == device
+
+
+async def test_find_lists_who_joined_just_now_phones_first(home) -> None:
+    assert (await home.post(f"{pl.URL}/find", headers=USER)).status == 403
+    home.fleet.others = [
+        {"mac": "F0:00:5E:00:53:01", "signal": -50, "connected_time": 3},
+        {"mac": "F0:00:5E:00:53:02", "signal": -50, "connected_time": 9000},
+    ]
+    home.fleet.heard = {
+        ("gateway", "phy0-ap0"): (-80, 9000, 4000),  # the entry left behind
+        ("dach", "phy1-ap0"): (-55, 100, 8),
+    }
+    body = await (await home.post(f"{pl.URL}/find", headers=ADMIN)).json()
+    assert [(d["mac"], d["router"], d["joined_s"]) for d in body["devices"]] == [
+        (PHONE, "Dach", 8),
+        ("f0:00:5e:00:53:01", "Gateway", 3),
+    ]
+    assert body["unreadable"] == 0
+    calls = len(home.fleet.calls)
+    assert calls == 4  # once per access point
+    await home.post(f"{pl.URL}/find", headers=ADMIN)  # a second tap at once
+    assert len(home.fleet.calls) == calls
+    home.fleet.now += 5
+    home.fleet.heard["dach", "phy1-ap0"] = RfReadError("x", unsupported=False)
+    body = await (await home.post(f"{pl.URL}/find", headers=ADMIN)).json()
+    assert body["unreadable"] == 1
 
 
 async def test_first_all_routers_then_only_the_one_that_serves_the_phone(home) -> None:

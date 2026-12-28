@@ -29,6 +29,7 @@
 14. [Datenschutz und Diagnose-Download](#14-datenschutz-und-diagnose-download)
 15. [Grenzen](#15-grenzen)
 16. [Tests vom Router aus](#16-tests-vom-router-aus)
+17. [Automatische Prüfung](#17-automatische-prüfung)
 
 ## 1. Was es tut und was nicht
 
@@ -38,6 +39,8 @@ Glied, ob es gesund, beeinträchtigt, ausgefallen oder unbekannt ist. Dazu nutzt
 - Daten, die die Integration mit jedem Poll ohnehin liest (WAN-Status und die Fakten aus dem
   schon vorhandenen `network.interface dump`: Standardroute, nächster Hop, DNS-Server, aktive
   Schnittstellen), und
+- die **automatische Prüfung** von Home Assistant aus, für die niemand etwas einrichtet
+  ([Abschnitt 17](#17-automatische-prüfung)), und
 - Messungen **von Home Assistant aus** (TCP, DNS, HTTP) gegen Ziele, die ein Administrator
   eingerichtet hat, und
 - auf Wunsch einen kurzen **Test vom Router aus** zu seiner nächsten Station. Er ist ab Werk aus
@@ -51,15 +54,15 @@ Ausdrücklich **nicht**:
 - **kein `nslookup` und kein `traceroute` auf einem Router**; der einzige Befehl dort ist der
   kurze Ping aus [Abschnitt 16](#16-tests-vom-router-aus), und nur wenn er eingeschaltet ist;
 - **keine Änderung** an einem Router, keine Sperre, keine Konfiguration;
-- **kein externes Ziel ist voreingestellt:** ohne eingerichtete Ziele wird nichts Externes
-  gemessen;
+- **kein externes Messziel ist voreingestellt.** Nur die automatische Prüfung fragt zwei bekannte Gegenstellen,
+  und das erst, wenn das Internet auf den Poll nicht geantwortet hat (IPv6: immer, wenn es das gibt);
 - **kein zusätzlicher Router-Aufruf je Poll**, solange die Tests vom Router aus sind;
 - **kein Beleg für Gesundheit aus fehlenden Daten:** ein Glied ohne Messung ist `unknown`,
   nie `healthy`, und ein Wert ohne Daten ist `None`, nie 0 oder 100.
 
 Eine Messung von Home Assistant belegt den Weg **Home Assistant → Ziel**, nicht den Weg Router
-→ Ziel. Deshalb fließt sie nicht in die Kette eines Routers ein (siehe
-[Abschnitt 5](#5-messmatrix-je-messpunkt)).
+→ Ziel. In die Kette eines Routers fließt sie nur als indirekter Beleg ein, und nur, wenn sein Weg über den
+Hauptrouter belegt ist (siehe [Abschnitt 17](#17-automatische-prüfung)).
 
 ## 2. Einschalten
 
@@ -87,8 +90,8 @@ Der HA-Messpunkt veraltet nach `max(3600 s, 3 × interval_s)`: danach sind Zusta
 und die Zahl aktiver Befunde für ihn unbekannt (Grund `stale`). Eine Runde ohne jede Messung
 setzt seinen Befund auf unbekannt; auch ein manueller Lauf gibt dann keinen alten Befund zurück.
 
-Eingeschaltet, aber ohne Ziele und ohne regelmäßige Messung, wertet das Modul nur die Polls aus
-und sendet **kein Paket**. Aktiv gemessen wird erst nach einer ausdrücklichen Handlung eines
+Eingeschaltet läuft nur die automatische Prüfung ([Abschnitt 17](#17-automatische-prüfung)). Ist auch sie aus,
+wertet das Modul nur die Polls aus und sendet **kein Paket**. Eigene Ziele werden erst gemessen nach einer ausdrücklichen Handlung eines
 Administrators: ein manueller Lauf oder die eingeschaltete regelmäßige Messung mit bestätigten
 Zielen, oder die eingeschalteten Tests vom Router aus.
 
@@ -110,6 +113,7 @@ unter einem neuen Namen an, damit sein Verlauf nicht zwei Rechner mischt.
 | `dns_query_name` | Name | nicht gesetzt | Name, den DNS-Messungen abfragen (A). Ohne Name wird ein DNS-Ziel übersprungen (`no_query_name`), es geht kein Paket. |
 | `http_path` | Pfad | `/generate_204` | Pfad des HTTP-Abrufs („no content“). |
 | `ha_resolver_internal` | Schalter | aus | Erklärt den Namensserver von Home Assistant für intern. Sonst darf er keinen internen Namen auflösen. |
+| `auto_checks` | Schalter | an | Automatische Prüfung ([Abschnitt 17](#17-automatische-prüfung)), im Abstand `interval_s`. Läuft nur, wenn `enabled` an ist, unabhängig von `periodic`. |
 | `router_tests` | Schalter | aus | Tests vom Router aus ([Abschnitt 16](#16-tests-vom-router-aus)). Unabhängig von `periodic` und von den Zielen. |
 | `router_test_interval_s` | 300 bis 86400 | 900 | Mindestabstand zwischen zwei Tests desselben Routers in Sekunden. |
 
@@ -160,7 +164,7 @@ Je Glied und Adressfamilie (IPv4, IPv6) einer der Zustände:
 
 Regeln (`diag_chain.py`):
 
-- „Kein Fehler erkannt“ gibt es nur, wenn **jedes anwendbare Glied direkt gemessen** wurde;
+- „Kein Fehler erkannt“ gibt es nur, wenn **jedes anwendbare Glied gemessen** wurde, direkt oder indirekt;
   sonst ist das Ergebnis „teilweise gemessen“ mit der Liste der unbekannten Glieder.
 - Das Internet-Glied fällt nur aus, wenn mindestens **zwei verschiedene** Referenzziele in
   derselben Runde hart scheitern. Scheitert eines von mehreren, ist das Glied gesund mit Grund
@@ -199,11 +203,13 @@ gebaute Stand, nicht der Plan.
 
 | Glied | Direkt | Indirekt | Gar nicht |
 |---|---|---|---|
-| Router | – | – | nicht Teil der HA-Kette |
-| Gateway | nur wenn ein Ziel ausdrücklich dem Glied `gateway` zugeordnet ist (Feld `stage`) | – | sonst unbekannt |
-| WAN | – | – | unbekannt |
-| Internet | TCP- und HTTP-Messung gegen bestätigte Ziele (Standardzuordnung) | – | ohne Ziele unbekannt |
-| DNS | DNS-Messung gegen eingerichtete Namensserver mit `dns_query_name` | – | ohne Ziel oder Namen unbekannt |
+| Router | Poll des Hauptrouters kam an (automatisch) | – | Hauptrouter nicht eindeutig: unbekannt |
+| Gateway | Antwort des Hauptrouters oder des Internets (automatisch); ein Ziel mit dem Feld `stage` = `gateway` | – | – |
+| WAN | WAN-Zustand des Hauptrouters; eine Antwort aus dem Internet belegt den Weg (automatisch) | – | – |
+| Internet | Antwort auf den Poll oder auf die automatische Prüfung; eigene Ziele (TCP, HTTP) | – | – |
+| DNS | Namensauflösung über den Hauptrouter, sonst über Home Assistant (automatisch); eigene DNS-Ziele mit `dns_query_name` | – | – |
+
+Mit `auto_checks` = aus gelten nur die eigenen Ziele; der Rest ist dann unbekannt.
 
 ### Messpunkt Router (eine Kette je Router, aus dem Poll und dem Test vom Router aus)
 
@@ -212,18 +218,16 @@ gebaute Stand, nicht der Plan.
 | Router | Poll kam an (Verwaltung erreichbar); Schnittstellen aktiv; ausgefallene LAN-Schnittstellen (höchstens 16, nur Name und VLAN-Kennzeichen) | – | – |
 | Gateway | nur mit eingeschalteten Tests vom Router aus: Ping zur nächsten Station (IPv4) | – | sonst unbekannt; der nächste Hop wird dann nur für die Wechselerkennung gelesen |
 | WAN | WAN verbunden (IPv4) und Standardroute vorhanden (IPv4, IPv6); je Router eine Reihe `wan_up` | – | IPv6-WAN-Zustand: keiner im Poll (unbekannt); Router ohne WAN: `not_applicable` |
-| Internet | – | – | unbekannt (kein Router-Test) |
-| DNS | – | – | unbekannt (kein Router-Test); die DNS-Server werden nur für die Wechselerkennung gelesen |
+| Internet | – | gute Antwort der automatischen Prüfung, wenn der Weg über den Hauptrouter belegt ist | sonst unbekannt (kein Router-Test) |
+| DNS | – | ebenso, wenn der Router den Hauptrouter nach Namen fragt | sonst unbekannt |
 
 Folgen daraus:
 
-- Eine Messung von Home Assistant geht **nicht** in die Kette eines Routers ein: die Laufzeit
-  gibt keiner Messung einen Router als Subjekt (`subject` kommt in `diag_runtime.py` nicht
-  vor). Deshalb ist auch die Kette eines Routers ohne Router-Messung höchstens „teilweise
-  gemessen“, solange Gateway, Internet und DNS unbekannt sind.
+- Eine Messung eines **eigenen Ziels** geht nicht in die Kette eines Routers ein. Nur gute Antworten der
+  automatischen Prüfung tun das, als indirekter Beleg ([Abschnitt 17](#17-automatische-prüfung)).
+- Ein indirekter Beleg zählt nicht als Abdeckung: der Wert eines Routers ändert sich dadurch nicht.
 - Der Binärsensor „Gateway erreichbar“ je Router ist ohne Tests vom Router aus unbekannt (Grund
   `not_measured`).
-- Internet und DNS bleiben am Router unbekannt: der Test geht nur bis zur nächsten Station.
 
 ## 6. Wert, Baselines und Statistik
 
@@ -371,8 +375,9 @@ Alle Zahlen sind Näherungen ohne Paketverlust und ohne Wiederholung. Sie stehen
 | Auflösen eines Hostnamens (nur bei Hostname-Zielen) | etwa 2 bis 4 (Resolver von Home Assistant) | 0 |
 
 Zeitgrenzen je Messung: TCP 3 s, DNS 2 s, HTTP 5 s, Auflösen 3 s. Eine Runde misst
-**nacheinander** (nie zwei Pakete gleichzeitig); ihre Zeitgrenze beträgt 154 s
-(`16 × (3 + 5 + 1) + 10`: je Ziel Auflösen, die längste Messung und 1 s für das Schließen).
+**nacheinander** (nie zwei Pakete gleichzeitig); ihre Zeitgrenze beträgt 166 s
+(`16 × (3 + 5 + 1) + 12 + 10`: je Ziel Auflösen, die längste Messung und 1 s für das Schließen, dazu
+die automatische Prüfung, deren drei Fragen nebeneinander laufen).
 Läuft sie doch ab, bleiben die schon gemessenen Ziele erhalten, der Rest ist ungemessen
 (`rounds_partial`).
 
@@ -388,7 +393,8 @@ Aufrufe je Runde = Anzahl der bestätigten Ziele (eine Messung je Ziel)
 | Zustand | Messungen von HA | Aufrufe am Router je Poll | Pakete am Router je Tag |
 |---|---|---|---|
 | Modul **aus** | 0 | 0 | 0 |
-| Modul an, **keine Ziele** (oder regelmäßig aus) | 0 (nur manuelle Läufe nach Administrator-Handlung) | 0 | 0 |
+| Modul an, **automatische Prüfung**, Standardintervall 300 s | 288 Runden je Tag, je 2 DNS-Fragen an den Hauptrouter (4 Pakete); mit IPv6 dazu eine TCP-Verbindung (7 Pakete) | 0 | am Hauptrouter 1152, sonst 0 |
+| Modul an, automatische Prüfung aus, **keine Ziele** (oder regelmäßig aus) | 0 (nur manuelle Läufe nach Administrator-Handlung) | 0 | 0 |
 | Modul an, regelmäßig, **N bestätigte Ziele**, Standardintervall 300 s | 288 Runden × N Messungen je Tag | 0 | 0 |
 
 **Rechenbeispiel** (Standardintervall 300 s): drei IP-Ziele, je eines für TCP, DNS und HTTP.
@@ -571,8 +577,9 @@ Managers (Drift, kritische Änderung, Backup) und Vorfälle des Security Centers
 - **Kein Test ohne nächste Station:** Bei einem Hauptrouter mit PPPoE nennt OpenWrt oft keine
   Adresse. Dann steht „nicht geprüft“ (`no_next_hop`).
 - **Kabel oder WLAN unterscheidet der Test nicht.** Der Rat in „Einfach“ nennt deshalb beide Fälle.
-- **Kein externes Ziel voreingestellt.** Ohne eingerichtete Ziele sind Internet und DNS
-  unbekannt, auch der Wert ist dann in diesen Komponenten leer.
+- **Internet und DNS eines Access Points sind abgeleitet,** nicht dort gemessen. Ein Fehler nur an seinem
+  eigenen Namensdienst fällt so nicht auf.
+- **IPv6 zur nächsten Station** eines Access Points misst niemand; hat er IPv6, bleibt dieses Glied grau.
 - **Das Gateway-Glied eines Routers ist ohne Tests vom Router aus unbekannt**, der Binärsensor
   „Gateway erreichbar“ ebenso.
 - **Gewichte, Punktetabellen und Baseline-Schwellen sind begründete Annahmen**, nicht an echten
@@ -580,7 +587,7 @@ Managers (Drift, kritische Änderung, Backup) und Vorfälle des Security Centers
 - **Die bestehende TCP-Messung des Coordinators zu `8.8.8.8:53`** bleibt unverändert und
   getrennt.
 - **Nicht gegen echte Geräte getestet.** Die Tests vom Router aus liefen in einem
-  Test-Home-Assistant mit fünf simulierten Routern und einem echten OpenWrt 25.12 in einer
+  Test-Home-Assistant mit fünf simulierten Routern (die automatische Prüfung ebenso) und einem echten OpenWrt 25.12 in einer
   virtuellen Maschine. Offen sind echte Router und die Live-Prüfungen aus dem Plan.
 - **ICMP von Home Assistant aus gibt es nicht** (ein ICMP-Ziel wird übersprungen).
 - **Der Zähler `probe_packets`** zählt die Näherung je Art, auch für eine übersprungene
@@ -632,3 +639,47 @@ kein Paket mehr vom Router aus, die Bewertung der Access Points wird mit der Zei
 ([internet-help.md](internet-help.md)).
 
 **Self-Healing** nutzt diese Ergebnisse nicht. Es entscheidet weiter nur nach den Daten des Polls.
+
+## 17. Automatische Prüfung
+
+Code: `diag_auto.py` (Regeln), `api.async_diag_auto_internet`, `async_diag_auto_dns`,
+`async_diag_auto_lookup` und `diag_has_ipv6` (die Fragen). Einstellung `auto_checks`, an, sobald die
+Netzwerkdiagnose an ist, auch nach einem Update einer schon eingeschalteten Anlage. Die erste Runde kommt 30 s
+nach dem Einschalten oder einem Neustart, danach im Abstand `interval_s`.
+
+**Was Home Assistant fragt.** Auf einem Router läuft nichts, und es braucht kein Router-Recht.
+
+| Glied | Woher |
+|---|---|
+| Router, Gateway | Der letzte Poll des Hauptrouters kam an. |
+| WAN | WAN-Zustand und Standardroute aus diesem Poll. |
+| Internet | Antwort des Internets auf einen Poll der letzten 90 s. Sonst eine TCP-Verbindung zu `8.8.8.8:53`, nach Schweigen zu `1.1.1.1:53`. Erst wenn beide schweigen, gilt es als ausgefallen. |
+| DNS | Zwei Fragen an den Hauptrouter: `localhost` (ist dort ein Namensdienst?) und ein zufälliger Name unter `example.com`, den niemand zwischengespeichert hat. Ist dort kein Namensdienst, löst Home Assistant `example.com` auf seinem eigenen Weg auf. |
+| IPv6 | Nur wenn Home Assistant eine öffentliche IPv6-Adresse hat: eine TCP-Verbindung zu denselben zwei Anbietern. Sonst „nicht zutreffend“. |
+
+**Welcher Router der Hauptrouter ist.** Der einzige mit verbundenem WAN, und seine Adresse muss in einem
+Netz liegen, in dem Home Assistant selbst ist. Gibt es zwei oder liegt er woanders, wird nichts behauptet: das
+Glied „Router“ bleibt grau. Bei einem Ausfall bleibt es der zuletzt erkannte.
+
+**Internet und DNS der Router.** Nur **gute** Antworten werden weitergegeben, als indirekter Beleg
+(„über Home Assistant gemessen“):
+
+- an den Hauptrouter, weil sie durch ihn gegangen sind;
+- an einen Access Point nur, wenn sein eigener Test ([Abschnitt 16](#16-tests-vom-router-aus)) den Hauptrouter
+  gerade erreicht hat. DNS nur, wenn er auch den Hauptrouter nach Namen fragt.
+
+Fällt das Internet aus, steht der Befund einmal bei Home Assistant, nicht noch einmal an jedem Access Point;
+deren Glieder werden grau. Selbstheilung wertet die automatische Prüfung nicht aus; dafür braucht es weiter
+ein eigenes, bestätigtes Ziel.
+
+**Warum ein Punkt grau ist** (`hint` je Messpunkt in der Übersicht):
+
+| Code | Bedeutung | Knopf im Panel |
+|---|---|---|
+| `auto_off` | automatische Prüfung aus | „Automatisch prüfen“ |
+| `waiting` | erste Runde steht noch aus | – |
+| `no_main_router` | Hauptrouter nicht eindeutig | – |
+| `tests_off` | Tests vom Router aus sind aus | „Tests vom Router einschalten“ |
+| `no_test` | der Test dieses Routers gelang nicht | – |
+| `outage` | Home Assistant bekommt selbst keine Antwort aus dem Internet, der Befund steht dort; ein Router zieht mit seinem nächsten Poll nach | – |
+| `other_path` | anderer Weg oder anderer Namensserver | – |

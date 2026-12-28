@@ -6,7 +6,7 @@ Deutsch bei `de…`, sonst Englisch. Dazu gehören auch Datum, Uhrzeit und Zahle
 - **Panel:** Ein Wechsel der Sprache im Profil wirkt sofort.
 - **Karten:** Ein Wechsel wirkt, wenn die Seite neu geladen wird.
 - **Nicht übersetzt:** eigene Namen und Notizen, Texte aus dem Log des Routers und der Name des
-  Panels in der Seitenleiste (überall „Network Topology“).
+  Panels in der Seitenleiste („Netzwerk“, wenn Home Assistant selbst auf Deutsch steht, sonst „Network“; für alle Benutzer gleich).
 
 ## Für neue Texte
 

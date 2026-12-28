@@ -101,6 +101,8 @@ R_AMBIGUOUS: Final = "ambiguous_radio"
 R_DFS: Final = "dfs_target"
 R_NOT_UNIVERSAL: Final = "channel_not_universal"
 R_OUTSIDE_AUTO: Final = "channel_outside_auto"
+# the administrator keeps wide channels (wifi_tune_engine)
+R_WIDTH_OFF: Final = "width_switched_off"
 R_NOT_PROVEN: Final = "band_not_proven"
 R_NEIGHBOURS_WORSE: Final = "neighbours_worse"
 R_WHOLE_PLAN: Final = "needs_whole_plan"
@@ -409,6 +411,7 @@ def _neighbour_steps(
 def _width_steps(
     state: dict[RadioKey, Radio],
     counter: _Counter,
+    narrow_allowed: bool = True,
     **ctx: Any,
 ) -> tuple[list[Step], list[Step]]:
     """(automatic steps 160 -> 80 MHz in order, those a person decides).
@@ -446,6 +449,8 @@ def _width_steps(
             same_block=True,
             **ctx,
         )
+        if not narrow_allowed:
+            reasons = [*reasons, R_WIDTH_OFF]
         step = Step(
             radio, narrow[radio.key], _cls(reasons), tuple(reasons), SOURCE_WIDTH
         )
@@ -462,8 +467,12 @@ def tuning_steps(
     rf: PairEvidence | None = None,
     held: Iterable[str] = (),
     neighbours: Neighbours | None = None,
+    narrow: bool = True,
 ) -> list[Step]:
-    """All steps: the automatic run in order, then the rest (see module)."""
+    """All steps: the automatic run in order, then the rest (see module).
+
+    ``narrow``: may the automatic run make 160 MHz channels 80 MHz wide?
+    """
     mesh = mesh_pairs or frozenset()
     mesh_keys = frozenset(k for pair in mesh for k in pair)
     heard_by = neighbours or {}
@@ -528,7 +537,7 @@ def tuning_steps(
             )
         )
     narrower, decide = _width_steps(
-        state, counter, **{**ctx, "radios": list(state.values())}
+        state, counter, narrow, **{**ctx, "radios": list(state.values())}
     )
     auto.extend(narrower)
     others.extend(decide)

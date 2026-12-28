@@ -11,8 +11,58 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
   die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
 
+## [1.73.0] - 2026-12-28
+
+### Added
+
+- **Automatische Kanalwahl ohne Eingriff in die Kanalbreite:** neuer Haken im Abschnitt „Automatische Kanalwahl“
+  (ab Werk gesetzt wie bisher). Ohne ihn bleiben 160 MHz breite Kanäle breit ([docs/wifi-tuning.md](docs/wifi-tuning.md)).
+- **Netzwerkdiagnose füllt ihre Kette selbst.** Bisher blieben die meisten Punkte grau, bis man Messziele von Hand anlegte.
+  Jetzt sieht Home Assistant selbst nach, ob Hauptrouter, Gateway, WAN, Internet und Namensauflösung (DNS) antworten. Für
+  Internet und DNS der Router gilt dieselbe Messung mit, wenn ihr Weg über den Hauptrouter belegt ist. Auf den Routern läuft
+  dafür nichts Neues. Neue Einstellung `auto_checks`, an, sobald die Netzwerkdiagnose an ist
+  ([docs/network-diagnostics.md](docs/network-diagnostics.md#17-automatische-prüfung)).
+- **Einzeln ausschalten statt nur alles:** Jeder DuckDNS-Eintrag und jeder WireGuard-Zugang (Handy, Laptop, zweiter
+  Standort) hat jetzt einen eigenen Schalter, im Panel und als Entität für Automationen. Die anderen laufen weiter. „Aus“
+  bleibt hier auch nach einem Neustart des Routers. Ein Zugang, der gerade verbunden ist, wird nicht aus Versehen
+  getrennt. Haben zwei Zugänge dieselbe Adresse, sagt das Panel das, und keiner nimmt sie dem anderen weg. VPN-Zugänge
+  gehen auch nur für eine Zeit ([docs/remote-access.md](docs/remote-access.md)).
+
+### Changed
+
+- **Das Panel heißt in der Seitenleiste „Netzwerk“**, wenn Home Assistant auf Deutsch steht, sonst „Network“ (bisher
+  „Network Topology“). Adresse und Ansichten bleiben gleich.
+- **„Einfach“: Die Zeile „Router-Updates“** zeigt, ob alle Router aktuell sind oder wie viele ein Update haben.
+- **„Enterprise“ ist in vier Bereiche geteilt:** Router, WLAN und Empfang, Sicherheit und Zugang, Diagnose und Verlauf. Darunter
+  stehen nur noch die Tabs des gewählten Bereichs.
+- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
+  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
+  riskante Aktionen“ ohne Wert ist weg.
+- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
+- **Graue Punkte der Netzwerkdiagnose erklären sich:** Der Grund steht dabei, und wo ein Schalter hilft, ist er gleich da.
+  „Mehr Messziele einrichten“ entfällt. IPv6 ist „nicht zutreffend“, wo es keines gibt.
+- **Router-Updates per Klick** sind für die nächsten Router im beaufsichtigten Einsatz offen, weiter nur mit Backup.
+- **Sicherheits-Bewertung erklärt sich selbst:** Unter der Zahl steht, was sie senkt und was du tun kannst.
+- **Security Center in verständlichen Worten:** Der Hinweis sagt, was meist dahintersteckt, und nennt das Gerät beim
+  Namen, auch wenn es der Router selbst oder Home Assistant ist.
+- **Der Schalter sitzt direkt beim Eintrag:** In „Experte“ steht der Knopf bei Portfreigaben, VPN-Zugängen und
+  DuckDNS-Einträgen vorn in der Tabellenzeile, in „Einfach“ bei der jeweiligen Portfreigabe. Ausgeschaltete Freigaben
+  stehen jetzt mit in der Liste. Die großen Knöpfe heißen „Ganzes VPN ausschalten“ und „Alle ausschalten“.
+- **Diese Tabellen passen auf iPad und Handy:** Text bricht um, seltene Spalten kommen mit „Alle Spalten zeigen“, auf dem
+  Handy ist jeder Eintrag ein eigener Block. Bisher war „Absender“ abgeschnitten.
+- Ein einzeln ausgeschalteter DuckDNS-Eintrag bleibt in Panel und Sensor als „ausgeschaltet“ sichtbar.
+
 ### Fixed
 
+- **„Router richtig aufstellen“: Das eigene Handy war in der Liste nicht zu finden.** Statt einer langen Liste mit
+  MAC-Adressen stehen jetzt Handys und Tablets oben, mit Name, Router und Empfang. „Mein Handy suchen“ findet es auch
+  ohne Namen: WLAN am Handy aus- und einschalten, dann antippen. An Access Points wird das Handy nun ebenfalls über
+  seine Adresse erkannt, dazu über die eigene Person in Home Assistant.
+- **Geräte ohne Namen:** Kennt der Router gerade keinen Namen, gilt der zuletzt bekannte. Cast-Geräte heißen wie in der
+  Google-Home-App, und Home Assistant erkennt sich selbst. Das gilt in Topologie, Clients, „Top Talker“, Portfreigaben,
+  Internet-Nutzung, Geräteliste und Karten ([docs/device-records.md](docs/device-records.md)).
+- **„10 Probleme“, obwohl alles läuft:** Schwacher oder mäßiger WLAN-Empfang einzelner Geräte ist jetzt ein Hinweis und
+  zählt nicht mehr als Problem, in Panel und Karten. Unter „Alarme“ stehen die Geräte weiter.
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
   veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
   Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
@@ -23,13 +73,34 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Kanalplan und Reparaturhinweis** behaupteten, die Integration stelle nie einen Kanal um. Die automatische Kanalwahl
   tut das, wenn ein Administrator sie eingeschaltet hat.
 - **Fehlende Texte** in Zeitreise und Diagnose (KI-Zugang, „wifi disassoc“ und andere Log-Einträge).
-
-### Changed
-
-- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
-  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
-  riskante Aktionen“ ohne Wert ist weg.
-- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
+- **Router-Update, Liste der verlorenen Dateien:** Dateien nachinstallierter Pakete, die das Update wieder mitbringt,
+  stehen nicht mehr darin. Dafür nennt sie Paketdateien, die jemand auf dem Router verändert hat.
+- **Sensor „WAN gesamt“** springt nicht mehr, wenn der Router auf einen zweiten Internet-Anschluss wechselt und zurück.
+  Home Assistant zählte den Sprung bisher als Verbrauch.
+- **Tab „WLAN-Nachtruhe“** war für normale Benutzer leer, solange keine Nachtruhe eingerichtet ist. Jetzt steht dort, warum.
+- **„In HA anzeigen“** bei einem Gerät öffnet jetzt das richtige Gerät in Home Assistant, auch für normale Benutzer. Bisher
+  führte der Link auf eine Seite, die es nicht gibt.
+- **Panel-Einstellungen:** Links, die nur Administratoren öffnen dürfen, sehen normale Benutzer nicht mehr.
+- **Weniger Fehlalarme im Security Center.** „Ungewöhnlich viele DNS-Anfragen“ meldet sich erst, wenn ein Gerät mindestens
+  zehn Minuten lang das Dreifache des Üblichen fragt, „Ungewöhnlich viele blockierte Verbindungen“ erst ab dem Dreifachen.
+  Blockierte Verbindungen sind eine Info und erst ab dem Zehnfachen eine Warnung. Namensabfragen des Routers für seine
+  eigenen Listen zählen nicht, und ein DNS-Server im Heimnetz wird auch kurz nach einem Neustart von Home Assistant erkannt.
+- **Ein Handy, das zwischen zwei Funkmodulen oder Routern springt, gilt nicht mehr als verdächtig.** Der Hinweis auf die
+  vielen Verbindungen bleibt.
+- **Die Sicherheits-Bewertung fiel bei harmlosen Hinweisen viel zu tief** (45 von 100 ohne echten Befund). Reine Infos
+  kosten zusammen nur noch wenige Punkte, bestätigte Hinweise zählen nicht mehr (kritische erst, wenn sie erledigt sind),
+  und unbestätigte Geräte zählen wenig und nur, wenn sie in den letzten 24 Stunden im Netz waren.
+- **Hinweise zeigten die Zahlen vom ersten Auftreten,** auch Wochen später. Jetzt stehen dort die vom letzten Mal.
+- **Die Integration löste am Gateway jede Minute rund hundert DNS-Anfragen aus** (große Netze, `getHostHints`). Jetzt
+  höchstens alle zehn Minuten. Eine neue feste IP-Adresse kann dadurch bis zu zehn Minuten später erscheinen.
+- **WLAN-Schalter ohne Wirkung beim ersten Mal:** Lässt ein Router Home Assistant nicht direkt speichern, meldete der
+  erste Schaltversuch nach einem Neustart von Home Assistant Erfolg, das WLAN blieb aber, wie es war. Betraf die
+  WLAN-Schalter, die WLAN-Nachtruhe (dort holte es der nächste Versuch nach etwa fünf Minuten nach) und den Master-Router.
+- **Router-Updates:** Ein Gerät mit zu wenig Arbeitsspeicher hieß „noch nicht freigegeben“. Jetzt steht dort, warum das
+  Update nicht per Klick geht und auch mit einer späteren Version nicht kommt.
+- **Selbstheilung griff in manchen Netzen nie von selbst ein.** War bei einem anderen Router nur vermutet, wo er
+  angeschlossen ist, startete die Automatik einen stehen gebliebenen dnsmasq nie neu, sondern fragte immer. Für diesen
+  Neustart ist der Anschluss egal. Ob jemand den Dienst braucht, wird weiter für jeden Router geprüft.
 
 ## [1.72.0] - 2026-12-28
 

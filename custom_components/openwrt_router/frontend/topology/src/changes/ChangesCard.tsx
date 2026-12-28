@@ -128,7 +128,7 @@ export function ChangesCard({ api, expert = false, refreshKey, initial = null, n
       if (code === 'confirm_required') setAsking({ row, target });
       else {
         // a tunnel in use is switched off by the second tap: leave the button
-        if (code !== 'tunnel_in_use') setAsking(null);
+        if (code !== 'tunnel_in_use' && code !== 'vpn_access_in_use') setAsking(null);
         setMessage({ text: changeErrorText(err), row });
       }
     } finally {

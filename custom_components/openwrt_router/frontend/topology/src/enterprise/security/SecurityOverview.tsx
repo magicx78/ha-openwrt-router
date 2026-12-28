@@ -32,6 +32,7 @@ import {
   rateLimitedText,
   reasonText,
   scoreReasonText,
+  scoreReasons,
   scoreView,
   shortId,
   sourceName,
@@ -55,6 +56,7 @@ function Kpi({ name, value, sub, tone }: { name: string; value: React.ReactNode;
 function ScoreCard({ overview }: { overview: Overview }) {
   const view = scoreView(overview.score, overview.ready);
   const reason = scoreReasonText(overview.score.reason);
+  const why = view.known ? scoreReasons(overview.score) : [];
   return (
     <SectionBox title="Sicherheits-Bewertung">
       <div className="sec-score">
@@ -70,6 +72,20 @@ function ScoreCard({ overview }: { overview: Overview }) {
           </div>
         </div>
       </div>
+      {why.length > 0 && (
+        <div className="sec-why">
+          <div className="cfg-subtitle">Was die Zahl senkt und was du tun kannst</div>
+          <ul className="sec-factors">
+            {why.map(w => (
+              <li key={w.id} className="sec-factor">
+                <span className="sec-factor__name">{label(FACTOR_LABEL, w.id)}</span>
+                <span className="sec-tone-warn">{w.text}</span>
+                <span className="cfg-hint sec-factor__note">{w.advice}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {overview.score.factors.length > 0 && (
         <details className="sec-details">
           <summary>Wie die Bewertung entsteht</summary>
@@ -179,6 +195,7 @@ export function SecurityOverview({ overview, now, onOpenIncident }: {
   const observed = devicesObserved(overview.coverage);
   const unknownDevices = observed ? unknownDeviceCount(overview.deviceCounts) : null;
   const flagged = observed ? flaggedDeviceCount(overview.deviceCounts) : null;
+  const recent = overview.score.unrecognizedRecent;
   const incomplete = overview.coverage.value === null || overview.coverage.value < 100;
   // No usable source at all: "0 findings" would only mean "nothing is watching".
   const noData = (overview.coverage.value ?? 0) === 0;
@@ -205,7 +222,7 @@ export function SecurityOverview({ overview, now, onOpenIncident }: {
         <Kpi
           name="Unbekannte Geräte"
           value={unknownDevices === null ? <Unknown /> : unknownDevices}
-          sub={flagged === null ? 'Geräteliste nicht beobachtet' : `davon ${flagged} mit mehreren Indikatoren`}
+          sub={flagged === null ? 'Geräteliste nicht beobachtet' : flagged === 0 && recent !== null ? `davon ${recent} in den letzten 24 Stunden da` : `davon ${flagged} mit mehreren Indikatoren`}
           tone={flagged !== null && flagged > 0 ? 'critical' : undefined}
         />
       </div>

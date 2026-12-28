@@ -19,6 +19,7 @@ from core_testkit import (
     USER_ID,
     FakeCoordinator,
     FakeEntry,
+    MemoryStore,
     add_users,
     make_hass,
 )
@@ -27,10 +28,13 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from test_port_openings import DEFAULTS, LAN, WAN, forward, rule, uci
 
 from custom_components.openwrt_router import api as api_module
+from custom_components.openwrt_router import change_log as cl
 from custom_components.openwrt_router import port_openings as po
 from custom_components.openwrt_router import remote_entities as re_
 from custom_components.openwrt_router import remote_model as rm
+from custom_components.openwrt_router import remote_peers as rpe
 from custom_components.openwrt_router import remote_ports as rp
+from custom_components.openwrt_router import remote_shell
 from custom_components.openwrt_router import remote_timer as rt
 from custom_components.openwrt_router import vpn_status as vs
 from custom_components.openwrt_router.api import (
@@ -40,6 +44,8 @@ from custom_components.openwrt_router.api import (
 )
 
 NOW = 1_800_000_000
+PHONE = "P" * 43 + "="
+HOUSE = "H" * 43 + "="
 DENIED = "denied"
 MISSING = "missing"
 BROKEN = "broken"
@@ -57,12 +63,18 @@ class Router:
         self.handshake = 0
         self.keep_old = False
         self.shell_rc = 0
+        self.peers: dict[str, dict[str, str]] = {}  # section -> options
+        self.peers_rc = 0
 
     def answer(self, obj: str, method: str, args: dict[str, Any]) -> Any:
         if obj == "network.interface" and method == "dump":
             return {"interface": [LAN, WAN]}
         if obj == "luci.wireguard":
-            peer = {"name": "Handy", "latest_handshake": str(self.handshake)}
+            peer = {
+                "name": "Handy",
+                "public_key": PHONE,
+                "latest_handshake": str(self.handshake),
+            }
             return {"wg0": {"name": "wg0", "peers": [peer]}}
         if obj == "uci" and method == "get":
             return {"values": copy.deepcopy(self.firewall)}
@@ -102,8 +114,26 @@ class Router:
         return cm
 
     async def shell(self, command: str, **kwargs: Any) -> tuple[int, str, bytes]:
+        if command == remote_shell.peers_command():
+            self.peer_reads += 1
+            return self.peers_rc, "" if self.peers_rc else self.show_peers(), b""
         self.commands.append(command)
+        for peer in self.peers.values():
+            for on in (True, False):
+                wanted = ("wg0", peer["public_key"].strip("'"), on)
+                if not self.keep_old and command == remote_shell.peer_command(*wanted):
+                    peer["disabled"] = "'0'" if on else "'1'"
         return self.shell_rc, "", b""
+
+    peer_reads = 0
+
+    def show_peers(self) -> str:
+        """As ``uci -X show`` prints it."""
+        lines = []
+        for section, options in self.peers.items():
+            lines.append(f"network.{section}=wireguard_wg0")
+            lines += [f"network.{section}.{k}={v}" for k, v in options.items()]
+        return "\n".join(lines) + "\n"
 
     def api(self) -> OpenWrtAPI:
         session = MagicMock()
@@ -214,12 +244,12 @@ def test_ddns_updater_given_up_by_procd() -> None:
     assert rm.ddns_state(data, NOW).state == "running"
 
 
-def test_several_entries_one_state_and_disabled_ones_do_not_count() -> None:
+def test_several_entries_one_state_and_those_that_are_off() -> None:
     good, bad = ddns(), ddns("duck2", status="error")
     assert rm.ddns_state(poll(good, bad), NOW).state == "problem"
     off = ddns("duck3", enabled=False)
     assert rm.ddns_state(poll(good, off), NOW).state == "running"
-    assert rm.ddns_state(poll(off), NOW).state is None
+    assert rm.ddns_state(poll(off), NOW).state == "off"
     assert rm.ddns_state(None, NOW).state is None
 
 
@@ -472,6 +502,8 @@ async def test_entities_of_a_router_with_everything() -> None:
     }
     assert {uid: s.is_on for uid, s in switches.items()} == {
         "gw_remote_ddns": True,
+        "gw_remote_ddnsentry_duck1": True,
+        "gw_remote_ddnsentry_duck2": True,
         "gw_remote_wg_wg0": True,
         "gw_remote_wg_wg1": True,
         f"gw_remote_port_{key}": True,
@@ -577,6 +609,230 @@ async def test_a_router_that_never_tells_who_is_connected() -> None:
     switch = (await world.setup())[1]["gw_remote_wg_wg0"]
     await switch.async_turn_off()
     assert ("network.interface.wg0", "down") in world.router.calls
+
+
+# --- one of several ---------------------------------------------------------------
+
+
+async def test_one_ddns_entry_leaves_the_others_alone() -> None:
+    world = World(Router(), poll(ddns(), ddns("duck2")))
+    switches = (await world.setup())[1]
+    one = switches["gw_remote_ddnsentry_duck2"]
+    assert one._attr_translation_placeholders == {"service": "DuckDNS", "name": "duck2"}
+    await one.async_turn_off()
+    await one.async_turn_on()
+    assert world.router.commands == [
+        remote_shell.ddns_entry_command("duck2", False),
+        remote_shell.ddns_entry_command("duck2", True),
+    ]
+    assert world.router.calls == []
+    assert world.coordinator.async_request_refresh.await_count == 2
+    world.coordinator.data = poll(
+        ddns(), ddns("duck2", enabled=False), running=("duck1",)
+    )
+    assert (one.is_on, switches["gw_remote_ddns"].is_on) == (False, True)
+    world.router.shell_rc = 9
+    with pytest.raises(HomeAssistantError) as err:
+        await one.async_turn_on()
+    assert err.value.translation_key == "action_failed"
+
+
+async def test_all_entries_off_one_by_one() -> None:
+    world = World(Router(), poll(ddns(enabled=False), running=()))
+    switch = (await world.setup())[1]["gw_remote_ddns"]
+    assert switch.is_on is False
+    with pytest.raises(ServiceValidationError) as err:
+        await switch.async_turn_on()
+    assert err.value.translation_key == "ddns_all_entries_off"
+    assert world.router.calls == world.router.commands == []
+
+
+@pytest.mark.parametrize("name", ["", "a b", "x;reboot", "$(x)", "a" * 65])
+def test_odd_names_never_reach_the_shell(name: str) -> None:
+    with pytest.raises(ValueError, match="not a"):
+        remote_shell.ddns_entry_command(name, True)
+    for args in ((name, PHONE), ("wg0", name)):
+        with pytest.raises(ValueError, match="not a"):
+            remote_shell.peer_command(*args, True)
+
+
+def peers(**phone: str) -> dict[str, dict[str, str]]:
+    return {
+        "cfg01": {"public_key": f"'{PHONE}'", "description": "'Handy'", **phone},
+        "cfg02": {
+            "public_key": f"'{HOUSE}'",
+            "allowed_ips": "'192.0.2.9/32' '198.51.100.0/24'",
+            "route_allowed_ips": "'1'",
+        },
+    }
+
+
+async def peers_world(**phone: str) -> tuple[World, Any, Any, Any]:
+    router = Router()
+    router.peers = peers(**phone)
+    world = World(router, poll(interfaces=[wg()]))
+    switches = (await world.setup())[1]
+    found = [s for uid, s in switches.items() if "_remote_wgpeer_" in uid]
+    assert len(found) == 2
+    return world, *found, rpe.async_get_peers(world.hass, "gw")
+
+
+def test_which_accesses_can_be_switched() -> None:
+    router = Router()
+    router.peers = {
+        **peers(disabled="'1'", description="'Zoë'\\''s   Handy'"),
+        "cfg03": {"public_key": f"'{'A' * 43}='", "allowed_ips": "'0.0.0.0/0'"},
+        "cfg04": {
+            "public_key": f"'{'B' * 43}='",
+            "allowed_ips": "'0.0.0.0/0'",
+            "route_allowed_ips": "'1'",
+        },
+        "cfg05": {"public_key": "'kaputt'"},
+        "cfg06": {"public_key": f"'{'C' * 43}='"},
+        "cfg07": {"public_key": f"'{'C' * 43}='"},
+    }
+    text = router.show_peers() + "network.lan=interface\nnetwork.lan.disabled='1'\n'"
+    rows = rpe.parse_peers(text)
+    assert [(r["name"], r["enabled"]) for r in rows.values()] == [
+        ("Zoë's Handy", False),
+        ("wg0 HHHHHHHH", True),
+        ("wg0 AAAAAAAA", True),
+    ]
+
+
+async def test_one_vpn_access_off_and_on() -> None:
+    world, phone, house, controller = await peers_world()
+    assert (phone.is_on, house.is_on, phone.available) == (True, True, True)
+    assert phone._attr_translation_placeholders == {"name": "Handy"}
+    await phone.async_turn_off()
+    assert (phone.is_on, house.is_on) == (False, True)
+    await phone.async_turn_on()
+    assert phone.is_on is True
+    assert world.router.commands == [
+        remote_shell.peer_command("wg0", PHONE, on) for on in (False, True)
+    ]
+    with patch.object(re_, "switch_entity_id", lambda _hass, uid: uid):
+        rows = controller.panel_rows("wg0")
+    assert [(r["name"], r["enabled"]) for r in rows] == [
+        ("Handy", True),
+        ("wg0 HHHHHHHH", True),
+    ]
+    assert PHONE not in str(rows) and controller.panel_rows("wg1") == []
+
+
+async def test_single_switches_write_the_list_of_changes() -> None:
+    world, phone, *_ = await peers_world()
+    log = world.hass.data[cl.DATA_KEY] = cl.ChangeLog(world.hass, store=MemoryStore())
+    await phone.async_turn_off()
+    item = log.items[-1]
+    assert (item.kind, item.ref, item.name) == ("vpn.access", phone.unique_id, "Handy")
+    assert (item.before, item.after, item.final) == (True, False, False)
+    assert cl._switch_confirm(item) is True  # lets somebody in again
+
+    world = World(Router(), poll(ddns(), ddns("duck2")))
+    one = (await world.setup())[1]["gw_remote_ddnsentry_duck2"]
+    log = world.hass.data[cl.DATA_KEY] = cl.ChangeLog(world.hass, store=MemoryStore())
+    await one.async_turn_off()
+    item = log.items[-1]
+    assert (item.kind, item.ref, item.name) == ("ddns", one.unique_id, "DuckDNS: duck2")
+    assert (item.before, item.after) == (True, False)
+
+
+async def test_only_the_access_in_use_is_protected() -> None:
+    world, phone, house, _ = await peers_world()
+    world.router.handshake = NOW - 30  # the phone
+    await house.async_turn_off()
+    with pytest.raises(ServiceValidationError) as err:
+        await phone.async_turn_off()
+    assert err.value.translation_key == "vpn_access_in_use_automation"
+    phone._context = Context(user_id=ADMIN_ID)
+    with pytest.raises(ServiceValidationError) as err:
+        await phone.async_turn_off()
+    assert err.value.translation_key == "vpn_access_in_use"
+    assert phone.is_on is True
+    await phone.async_turn_off()
+    assert phone.is_on is False
+
+
+async def test_an_access_for_some_time_ends_also_in_use() -> None:
+    world, phone, *_ = await peers_world(disabled="'1'")
+    await rt.async_timers(world.hass).async_attach(
+        phone.unique_id, "x", phone._async_time_is_over
+    )
+    await phone.async_open_for(3600)
+    assert phone.is_on is True and phone.extra_state_attributes["open_until"]
+    world.router.handshake = NOW - 30
+    await rt.async_call_later.run()
+    assert phone.is_on is False
+
+
+async def test_an_access_that_is_gone_or_did_not_change() -> None:
+    world, phone, house, _ = await peers_world()
+    world.router.keep_old = True
+    with pytest.raises(HomeAssistantError) as err:
+        await phone.async_turn_off()
+    assert err.value.translation_key == "action_failed"
+    del world.router.peers["cfg01"]
+    with (
+        patch.object(re_.er, "async_get", return_value=world.registry),
+        patch.object(re_.er, "async_entries_for_config_entry", return_value=[]),
+        pytest.raises(HomeAssistantError) as err,
+    ):
+        await phone.async_turn_off()
+    assert err.value.translation_key == "vpn_access_gone"
+    assert (phone.available, house.available) == (False, True)
+
+
+async def test_two_accesses_with_one_address() -> None:
+    world, phone, _, controller = await peers_world(allowed_ips="'192.0.2.9'")
+    with patch.object(re_, "switch_entity_id", lambda _hass, uid: uid):
+        rows = controller.panel_rows("wg0")
+    assert [(r["same_address_as"], r["no_address"]) for r in rows] == [
+        ("wg0 HHHHHHHH", False),
+        ("Handy", False),
+    ]
+    world.router.shell_rc = remote_shell.RC_ADDRESS_IN_USE
+    with pytest.raises(HomeAssistantError) as err:
+        await phone.async_turn_on()
+    assert err.value.translation_key == "vpn_access_same_address"
+
+
+async def test_the_switches_follow_the_router() -> None:
+    world, phone, house, controller = await peers_world()
+    entries = [
+        SimpleNamespace(unique_id=e.unique_id, entity_id=f"switch.{n}")
+        for e, n in ((phone, "phone"), (house, "house"))
+    ]
+    del world.router.peers["cfg01"]
+    with (
+        patch.object(re_.er, "async_get", return_value=world.registry),
+        patch.object(re_.er, "async_entries_for_config_entry", return_value=entries),
+    ):
+        world.router.peers_rc = 1
+        await controller.async_refresh()
+        world.registry.async_remove.assert_not_called()  # not read is not gone
+        assert house.available is False
+        world.router.peers_rc = 0
+        await controller.async_refresh()
+    world.registry.async_remove.assert_called_once_with("switch.phone")
+
+
+async def test_when_the_router_is_asked() -> None:
+    world, *_, controller = await peers_world()
+    router = world.router
+    assert router.peer_reads == 1
+    world.coordinator.poll()
+    await asyncio.gather(*world.tasks)
+    assert router.peer_reads == 1  # ten minutes
+    controller._next = 0.0
+    router.peers_rc = 255
+    for _ in range(3):
+        world.coordinator.poll()
+        await asyncio.gather(*world.tasks)
+    assert router.peer_reads == 2  # refused: not again at once
+    without = World(Router(), poll(ddns()))
+    await without.setup()
+    assert without.router.peer_reads == 0
 
 
 # --- port forwards --------------------------------------------------------------------
@@ -732,7 +988,23 @@ def test_ddns_for_the_panel() -> None:
     text = str(vs.for_user(body, False))
     for private in ("invented.example.org", "198.51.100.7", "switch.x"):
         assert private not in text
-    assert vs.build_ddns(poll(ddns(enabled=False)), NOW) is None
+
+
+def test_an_entry_that_is_off_stays_in_sight() -> None:
+    off = ddns("duck2", enabled=False)
+    found = vs.build_ddns(poll(ddns(), off), NOW)
+    assert found["state"] == "running"
+    assert [(e["name"], e["enabled"], e["state"]) for e in found["entries"]] == [
+        ("duck1", True, "running"),
+        ("duck2", False, "off"),
+    ]
+    assert vs.build_ddns(poll(off), NOW)["state"] == "off"
+    # what every router with the package has from the start is nobody's entry
+    example = ddns("myddns_ipv4", enabled=False, domain="yourhost.example.com")
+    assert vs.build_ddns(poll(example), NOW) is None
+    # an entry that is off does not rename the service
+    other = ddns("x", enabled=False, service_name="dyn.com")
+    assert rm.ddns_service_name(poll(ddns(), other)) == "DuckDNS"
 
 
 async def test_port_rows_for_the_panel() -> None:

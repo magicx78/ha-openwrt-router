@@ -82,5 +82,12 @@
   "{0} wird wieder gelöscht.": "{0} is deleted again.",
   "{0} wird wieder angelegt und gilt sofort.": "{0} is added again and applies at once.",
   "Für {0} gilt danach wieder die alte Einstellung.": "The old setting then applies to {0} again.",
+  "VPN-Zugang {0} eingeschaltet": "VPN access {0} switched on",
+  "VPN-Zugang {0} ausgeschaltet": "VPN access {0} switched off",
+  "{0} kommt danach wieder ins VPN.": "{0} can then use the VPN again.",
+  "{0} kommt danach nicht mehr ins VPN. Ist es der Weg zu einem zweiten Standort, ist der getrennt.": "{0} can then no longer use the VPN. If it is the way to a second home, that is cut off.",
+  "Dieser Zugang ist gerade verbunden. Tippe innerhalb einer Minute noch einmal, wenn er trotzdem aus soll.": "This access is connected right now. Tap again within a minute if you want to switch it off anyway.",
+  "Ein anderer VPN-Zugang hat dieselbe Adresse und ist an. Schalte den zuerst aus.": "Another VPN access has the same address and is on. Switch that one off first.",
+  "Alle Einträge sind einzeln ausgeschaltet. Schalte den Eintrag ein, den du brauchst.": "All entries are switched off one by one. Switch on the entry you need.",
   "Was am Netz geändert wurde, mit einem Tipp zurück": "What was changed on the network, undone with one tap"
 }

@@ -38,6 +38,7 @@ from .const import DOMAIN, OPTION_VPN_ADD_DEVICES, is_switch_entry
 from .heal_guard import TARGET_WIREGUARD, ManualAction, async_manual_action
 from .remote_address import SAME, address_watch
 from .remote_model import ddns_entries, tunnels
+from .remote_peers import async_get_peers
 from .remote_shell import (
     PEER_SECTION_PREFIX,
     RC_ADDRESS_IN_USE,
@@ -292,6 +293,13 @@ def _raise_for(rc: int) -> None:
         raise VpnDeviceError("not_confirmed")
 
 
+async def _async_read_again(hass: HomeAssistant, entry_id: str) -> None:
+    """The new list also for the panel and the switches of the accesses."""
+    if (access := async_get_peers(hass, entry_id)) is not None:
+        await access.async_refresh()
+    async_forget_vpn_status(hass)
+
+
 async def async_add_device(
     hass: HomeAssistant, body: Mapping[str, Any], context: Context
 ) -> dict[str, Any]:
@@ -341,7 +349,7 @@ async def async_add_device(
                 del items[section]
                 await devices.async_save()
                 _raise_for(rc)
-    async_forget_vpn_status(hass)
+    await _async_read_again(hass, entry.entry_id)
     everything = body.get("everything") is True
     return {
         "id": section,
@@ -396,7 +404,7 @@ async def async_remove_device(
                 _raise_for(rc)
         items.pop(str(section), None)
         await devices.async_save()
-    async_forget_vpn_status(hass)
+    await _async_read_again(hass, entry.entry_id)
 
 
 # --- the list of changes ---------------------------------------------------------

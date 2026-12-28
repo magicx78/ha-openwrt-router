@@ -461,7 +461,7 @@
       "discovery_off": "Automatic discovery of new routers is switched off."
     },
     "create_entry": {
-      "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network Topology\"."
+      "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network\"."
     }
   },
   "entity": {
@@ -945,6 +945,12 @@
       },
       "port_forward": {
         "name": "Port forward: {name}"
+      },
+      "ddns_entry": {
+        "name": "{service} entry: {name}"
+      },
+      "vpn_access": {
+        "name": "VPN access: {name}"
       }
     },
     "button": {
@@ -1046,6 +1052,21 @@
     },
     "no_time_limit": {
       "message": "{entity_id} cannot be switched on for a limited time. That works for WireGuard and port forwards only."
+    },
+    "vpn_access_in_use": {
+      "message": "{tunnel} is connected right now. If that is you or the way to another home, it is cut off until somebody switches it on again. Switch it off again within a minute if you want to cut it anyway."
+    },
+    "vpn_access_in_use_automation": {
+      "message": "{tunnel} stays on: it is connected right now, and an automation does not cut it."
+    },
+    "vpn_access_gone": {
+      "message": "This VPN access is no longer on the router."
+    },
+    "vpn_access_same_address": {
+      "message": "Not switched on: another VPN access that is in right now has the same address and would lose it. Give this one an address of its own on the router, or switch the other one off first."
+    },
+    "ddns_all_entries_off": {
+      "message": "Every entry is switched off on its own. Switch on the entry you need."
     }
   },
   "issues": {

@@ -31,7 +31,8 @@ function deviceTitle(d: Device): string {
   if (d.name) return d.name;
   if (d.hostname) return d.hostname;
   if (d.nameSet) return 'Name vergeben (nur für Administratoren sichtbar)';
-  return d.vendor ? `Gerät von ${d.vendor}` : 'Ohne Namen';
+  if (d.vendor) return `Gerät von ${d.vendor}`;
+  return d.privateMac ? 'Ohne Namen, meist ein Handy, Tablet oder Laptop' : 'Ohne Namen';
 }
 
 function CountsBar({ overview }: { overview: Overview }) {

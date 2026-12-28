@@ -558,14 +558,15 @@ def async_register_undo(
 KIND_WIFI: Final = "wifi"
 KIND_SERVICE: Final = "service"
 KIND_TUNNEL: Final = "tunnel"
+KIND_ACCESS: Final = "vpn.access"  # one WireGuard access
 KIND_DDNS: Final = "ddns"
 KIND_PORT: Final = "port"
 KIND_INTERNET: Final = "internet"
 
 # Asked once more: what the way back switches off, or opens to the internet.
-_CONFIRM_ON: Final = frozenset({KIND_TUNNEL, KIND_PORT})
+_CONFIRM_ON: Final = frozenset({KIND_TUNNEL, KIND_ACCESS, KIND_PORT})
 _CONFIRM_OFF: Final = frozenset(
-    {KIND_WIFI, KIND_SERVICE, KIND_TUNNEL, KIND_DDNS, KIND_INTERNET}
+    {KIND_WIFI, KIND_SERVICE, KIND_TUNNEL, KIND_ACCESS, KIND_DDNS, KIND_INTERNET}
 )
 
 
@@ -619,6 +620,7 @@ async def async_setup_changes(hass: HomeAssistant) -> None:
         KIND_WIFI,
         KIND_SERVICE,
         KIND_TUNNEL,
+        KIND_ACCESS,
         KIND_DDNS,
         KIND_PORT,
         KIND_INTERNET,

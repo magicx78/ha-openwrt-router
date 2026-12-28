@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { countLabel } from '../utils/format';
 import type { FirmwareApi, FirmwareCheck, FirmwareRouter, FirmwareRun, FirmwareState } from './firmwareApi';
 import {
-  blockedText, durationText, headline, isBusy, progress, reasonText, runHeadline, skippedText, stepText, updatable,
+  blockedText, durationText, headTone, headline, isBusy, progress, reasonText, runHeadline, skippedText, stepText, updatable,
 } from './firmwareModel';
 import { useFirmware } from './useFirmware';
 
@@ -158,7 +158,7 @@ export function RunPanel({ run, sending, onStop, onDismiss }: { run: FirmwareRun
   return (
     <div className="fw-panel">
       {/* a finished run is no state of the routers: no simple-tone--ok, or the line in „Einfach“ shows a tick */}
-      <div className={`fw-run-head ${head.tone === 'ok' ? 'fw-run-head--done' : `simple-tone--${head.tone}`}`} role="status"><Sign tone={head.tone} /><strong>{head.text}</strong></div>
+      <div className={`fw-run-head ${head.tone === 'ok' ? 'fw-run-head--done' : `simple-tone--${head.tone}`}`} role="status"><Sign tone={head.tone} /><strong className="fw-run__title">{head.text}</strong></div>
       {!run.backup && <p>Ohne Backup gestartet.</p>}
       <ol className="fw-steps">
         {run.items.map(item => {
@@ -211,8 +211,8 @@ export function TrialNote({ startable }: { startable: boolean }) {
   }
   return (
     <p className="fw-locked" role="note">
-      <strong>Erster Einsatz.</strong> Freigegeben ist nur der Router mit dem Knopf „Aktualisieren“, und nur mit
-      Backup. Die anderen folgen, wenn das geklappt hat.
+      <strong>Erster Einsatz.</strong> Freigegeben sind nur Router mit dem Knopf „Aktualisieren“, und nur mit
+      Backup. Am besten einen nach dem anderen: Erst wenn alles wieder läuft, kommt der nächste.
     </p>
   );
 }
@@ -229,12 +229,13 @@ export function FirmwareUpdates({ api, expert, initial = null }: { api: Firmware
   const open = updatable(state);
   const locked = !state.released;
   const going = isBusy(state) || state.check !== null;
+  const tone = headTone(state);
   const disabled = locked || fw.sending || going;
   return (
     <>
-      <p className="fw-head">{headline(state)}</p>
+      <p className={`fw-head${tone ? ` simple-tone--${tone}` : ''}`}><span className="fw-head__title">{headline(state)}</span></p>
       {locked && <LockedNote />}
-      {!locked && state.trial && <TrialNote startable={open.length > 0} />}
+      {!locked && state.trial && (open.length > 0 || state.routers.some(r => r.blocked === 'not_released')) && <TrialNote startable={open.length > 0} />}
       {fw.error && <div className="fw-warning" role="alert">{fw.error}</div>}
       {state.run && <RunPanel run={state.run} sending={fw.sending} onStop={fw.stop} onDismiss={fw.dismiss} />}
       {state.check && <CheckPanel check={state.check} sending={fw.sending} onStart={fw.start} onPrepare={() => fw.check((state.check?.items ?? []).map(i => i.entry_id), state.check?.backup ?? true, true)} onCancel={fw.stop} />}

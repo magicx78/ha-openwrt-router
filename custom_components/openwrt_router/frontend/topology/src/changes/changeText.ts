@@ -23,6 +23,7 @@ export function changeTitle(r: ChangeRow): string {
     case 'service': return on ? `Dienst ${quoted(r.name)} gestartet` : `Dienst ${quoted(r.name)} gestoppt`;
     case 'tunnel':
     case 'ddns': return on ? `${r.name} eingeschaltet` : `${r.name} ausgeschaltet`;
+    case 'vpn.access': return on ? `VPN-Zugang ${quoted(r.name)} eingeschaltet` : `VPN-Zugang ${quoted(r.name)} ausgeschaltet`;
     case 'port': return on ? `Portfreigabe ${quoted(r.name)} geöffnet` : `Portfreigabe ${quoted(r.name)} geschlossen`;
     case 'internet': return on ? `Internet für ${quoted(r.name)} wieder freigegeben` : `Internet für ${quoted(r.name)} pausiert`;
     case 'vpn.device': return r.after === null ? `${quoted(r.name)} aus dem VPN entfernt` : `${quoted(r.name)} ins VPN geholt`;
@@ -113,6 +114,9 @@ export function undoQuestion(r: ChangeRow): string {
     case 'tunnel': return on
       ? `${r.name} geht wieder an. Danach kommen deine Geräte von unterwegs wieder ins Heimnetz.`
       : `${r.name} geht wieder aus. Wer von unterwegs verbunden ist, fliegt raus, vielleicht auch du.`;
+    case 'vpn.access': return on
+      ? `${quoted(r.name)} kommt danach wieder ins VPN.`
+      : `${quoted(r.name)} kommt danach nicht mehr ins VPN. Ist es der Weg zu einem zweiten Standort, ist der getrennt.`;
     case 'ddns': return `${r.name} geht wieder aus. Von unterwegs findest du dein Netz dann bald nicht mehr.`;
     case 'port': return `${quoted(r.name)} ist danach wieder aus dem Internet erreichbar.`;
     case 'internet': return `${quoted(r.name)} hat danach wieder kein Internet.`;

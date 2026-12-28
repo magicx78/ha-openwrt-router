@@ -58,6 +58,9 @@ export function changeErrorText(err: unknown): string {
     case 'busy': return 'Gerade läuft schon eine andere Änderung. Versuche es in ein paar Minuten noch einmal.';
     case 'repair_running': return 'Die Selbstheilung arbeitet gerade an diesem Router. Versuche es in ein paar Minuten noch einmal.';
     case 'tunnel_in_use': return 'Über dieses VPN ist gerade jemand verbunden. Tippe innerhalb einer Minute noch einmal, wenn es trotzdem aus soll.';
+    case 'vpn_access_in_use': return 'Dieser Zugang ist gerade verbunden. Tippe innerhalb einer Minute noch einmal, wenn er trotzdem aus soll.';
+    case 'vpn_access_same_address': return 'Ein anderer VPN-Zugang hat dieselbe Adresse und ist an. Schalte den zuerst aus.';
+    case 'ddns_all_entries_off': return 'Alle Einträge sind einzeln ausgeschaltet. Schalte den Eintrag ein, den du brauchst.';
     case 'link_off_blocked': return 'Über dieses WLAN sind Router miteinander verbunden. Es bleibt an, damit keiner den Anschluss verliert.';
     case 'pause_not_allowed':
     case 'remote_not_allowed':

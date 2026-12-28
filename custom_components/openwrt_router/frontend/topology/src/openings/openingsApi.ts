@@ -18,6 +18,8 @@ export interface OpeningDevice {
 
 export interface Opening {
   id: string;
+  /** The same as in PortSwitch; absent for what is no port forward. */
+  key?: string;
   origin: 'redirect' | 'rule' | 'zone' | 'defaults' | 'forwarding' | 'upnp';
   section: string;
   name: string;
@@ -41,6 +43,7 @@ export interface Opening {
 
 /** One port forward that can be switched, also when it is off. */
 export interface PortSwitch {
+  key: string;
   origin: 'redirect' | 'rule';
   section: string;
   name: string;
@@ -60,6 +63,8 @@ export interface OpeningsRouter {
   read_at: number;
   state: 'ok' | 'no_firewall' | 'no_internet_zone' | 'unreadable' | 'unreachable';
   openings: Opening[];
+  /** Port forwards that are switched off. */
+  closed?: Opening[];
   /** null = the option "Portfreigaben als Schalter" is off for this router. */
   switches: PortSwitch[] | null;
   // Absent when the router could not be read:

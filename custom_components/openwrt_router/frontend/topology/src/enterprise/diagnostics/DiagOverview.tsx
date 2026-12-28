@@ -10,11 +10,11 @@
 import React from 'react';
 import type { DiagApi, Overview, PointView } from './diagnosticsTypes';
 import {
-  chainChips, formatAge, formatMs, formatPct, formatTs, moduleView, pointFindingView, pointScoreView,
+  chainChips, hintView, formatAge, formatMs, formatPct, formatTs, moduleView, pointFindingView, pointScoreView,
   pointName, pointStateView, routerTestHead, scoreView,
 } from './diagnosticsLogic.ts';
 import { DiagDetail } from './DiagDetail';
-import { ChainRow, Fact, SectionBox, ToneBadge, Unknown } from './diagUi';
+import { ChainRow, ErrorBox, Fact, SectionBox, ToneBadge, Unknown, useAction } from './diagUi';
 import { TermLabel } from '../../glossary/Glossary';
 
 function Kpi({ name, tone, children, sub }: { name: string; tone?: string; children: React.ReactNode; sub?: React.ReactNode }) {
@@ -50,7 +50,29 @@ function RouterTest({ point, nowMs }: { point: PointView; nowMs: number }) {
   );
 }
 
-function PointCard({ point, nowMs, api, rev }: { point: PointView; nowMs: number; api: DiagApi; rev: number }) {
+/** Why points are grey, with the switch that fills them right here. */
+function Hint({ point, api, admin, onChanged }: { point: PointView; api: DiagApi; admin: boolean; onChanged: () => void }) {
+  const action = useAction();
+  const hint = hintView(point);
+  if (!hint) return null;
+  const act = hint.action;
+  const run = async () => {
+    if (act && await action.run(async () => { await api.updateSettings(act.update); })) onChanged();
+  };
+  return (
+    <div className="dg-hint">
+      <span>{hint.text}</span>
+      {act && (admin
+        ? <button type="button" className="diag-btn cfg-btn" disabled={action.busy} onClick={() => void run()}>{action.busy ? 'Schaltet ein…' : act.label}</button>
+        : <span className="dg-muted">Einschalten kann das ein Administrator.</span>)}
+      {action.error !== null && <ErrorBox error={action.error} />}
+    </div>
+  );
+}
+
+interface PointProps { point: PointView; nowMs: number; api: DiagApi; rev: number; admin: boolean; onChanged: () => void }
+
+function PointCard({ point, nowMs, api, rev, admin, onChanged }: PointProps) {
   const name = point.kind === 'ha' ? 'Home Assistant' : pointName(point.id);
   const state = pointStateView(point);
   const finding = pointFindingView(point);
@@ -76,6 +98,7 @@ function PointCard({ point, nowMs, api, rev }: { point: PointView; nowMs: number
       ) : (
         <div className="dg-finding"><Unknown text="Noch keine Aussage (kein Befund geliefert)" /></div>
       )}
+      <Hint point={point} api={api} admin={admin} onChanged={onChanged} />
       <div className="dg-point__meta">
         {score && (
           <span>
@@ -92,7 +115,7 @@ function PointCard({ point, nowMs, api, rev }: { point: PointView; nowMs: number
   );
 }
 
-export function DiagOverview({ overview, nowMs, api, rev }: { overview: Overview; nowMs: number; api: DiagApi; rev: number }) {
+export function DiagOverview({ overview, nowMs, api, rev, admin, onChanged }: Omit<PointProps, 'point'> & { overview: Overview }) {
   const module = moduleView(overview.state, overview.reasons);
   const fleet = overview.fleet;
   const score = scoreView(fleet);
@@ -122,14 +145,14 @@ export function DiagOverview({ overview, nowMs, api, rev }: { overview: Overview
         <SectionBox title="Home Assistant zum Internet" hint="Letzte Messrunde von Home Assistant aus. „k. A.“ heißt: nicht gemessen, nicht null.">
           <Fact name="Latenz">{formatMs(fleet.haLatencyMs)}</Fact>
           <Fact name="Paketverlust (24 Std.)">{formatPct(fleet.haLossPct)}</Fact>
-          <Fact name="DNS-Antwortzeit">{fleet.dnsMs === null ? <Unknown text="nicht gemessen (braucht ein Ziel der Art „DNS“)" /> : formatMs(fleet.dnsMs)}</Fact>
+          <Fact name="DNS-Antwortzeit">{fleet.dnsMs === null ? <Unknown text="nicht gemessen" /> : formatMs(fleet.dnsMs)}</Fact>
         </SectionBox>
       )}
 
-      <SectionBox title="Diagnosekette" hint="Von innen nach außen: Router, Gateway, WAN, Internet, DNS. Grau heißt unbekannt oder nicht zutreffend, nie gesund.">
+      <SectionBox title="Diagnosekette" hint="Von innen nach außen: Router, Gateway, WAN, Internet, DNS. Grau heißt nicht gemessen oder nicht zutreffend, nie gesund. IPv6 ist „nicht zutreffend“, wenn es an dieser Stelle keines gibt.">
         {points.length === 0
           ? <Unknown text="Noch keine Messpunkte vorhanden" />
-          : <ul className="dg-points">{points.map(p => <PointCard key={`${p.kind}-${p.id}`} point={p} nowMs={nowMs} api={api} rev={rev} />)}</ul>}
+          : <ul className="dg-points">{points.map(p => <PointCard key={`${p.kind}-${p.id}`} point={p} nowMs={nowMs} api={api} rev={rev} admin={admin} onChanged={onChanged} />)}</ul>}
       </SectionBox>
     </div>
   );

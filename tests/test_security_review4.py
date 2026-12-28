@@ -370,7 +370,7 @@ async def test_review4_4_no_retry_without_core_binding(
 def _results(mac: str, now: float) -> list[DetectorResult]:
     auth = auth_event(RID1, mac=mac, now=now)
     burst = WifiAssocBurstDetector()._event(
-        router_id=RID1, now=now, key=(RID1, mac), client=mac
+        router_id=RID1, now=now, key=(RID1, mac), client=mac, evidence=("rejected=5",)
     )
     return [
         DetectorResult(

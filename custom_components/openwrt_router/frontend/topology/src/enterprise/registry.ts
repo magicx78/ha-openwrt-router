@@ -80,6 +80,30 @@ export function getEnterpriseTabs(): EnterpriseTab[] {
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title, 'de'));
 }
 
+// ── Groups (1.73.0) ──────────────────────────────────────────────────────
+//
+// Fifteen tabs in one row did not fit any tablet. EnterpriseView shows the
+// groups first and below them only the tabs of the chosen one.
+
+export interface EnterpriseGroup { id: string; title: string; tabs: EnterpriseTab[] }
+
+const GROUPS: ReadonlyArray<{ id: string; title: string; tabs: readonly string[] }> = [
+  { id: 'routers', title: 'Router', tabs: ['config', 'firmware', 'selfhealing'] },
+  { id: 'wifi', title: 'WLAN und Empfang', tabs: ['wifi', 'wifitune', 'placement', 'nightrest', 'wifipass'] },
+  { id: 'security', title: 'Sicherheit und Zugang', tabs: ['security', 'openings', 'vpn'] },
+  { id: 'insight', title: 'Diagnose und Verlauf', tabs: ['diagnostics', 'changes', 'traffic', 'timemachine', 'weekly'] },
+];
+
+/** The available tabs by group; a tab no group names is never lost. */
+export function getEnterpriseGroups(): EnterpriseGroup[] {
+  const all = getEnterpriseTabs();
+  const named = new Set(GROUPS.flatMap(g => g.tabs));
+  return [
+    ...GROUPS.map(g => ({ id: g.id, title: g.title, tabs: g.tabs.flatMap(id => all.filter(t => t.id === id)) })),
+    { id: 'more', title: 'Weitere', tabs: all.filter(t => !named.has(t.id)) },
+  ].filter(g => g.tabs.length > 0);
+}
+
 // ── Entries from another tab (1.52.0) ────────────────────────────────────
 //
 // A tab may open another one and name an object to select there (the Time

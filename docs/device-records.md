@@ -23,6 +23,11 @@ im Wochenbericht, in der Client-Stabilität, im Security Center und in der Zeitr
 Reihenfolge: Name aus der Geräteakte, vom Nutzer in Home Assistant vergebener Name, Name einer anderen
 Integration, Name im Netzwerk (DHCP), Hersteller mit dem Ende der MAC-Adresse.
 
+Nennt der Router keinen Namen, springt `device_names.py` ein, bevor der Hersteller genommen wird: der letzte Name, den der
+Router früher nannte (aus der Client-Stabilität), dann der Name, den ein Cast-Gerät selbst im Heimnetz meldet („Wohnzimmer“,
+aus dem Speicher von Home Assistant, ohne eigene Suche), und „Home Assistant“ für die eigene Adresse. Lautsprecher-Gruppen
+zählen nicht. Ein vorhandener Name wird nie ersetzt.
+
 Ein Name aus dem Security Center gilt weiter, solange die Geräteakte keinen eigenen hat. Wer dort einen
 Namen ändert, ändert ihn auch in der Geräteakte.
 
