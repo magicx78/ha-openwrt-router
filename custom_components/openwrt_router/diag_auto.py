@@ -71,6 +71,7 @@ HINT_NO_MAIN_ROUTER: Final = "no_main_router"
 HINT_TESTS_OFF: Final = "tests_off"
 HINT_NO_TEST: Final = "no_test"
 HINT_OTHER_PATH: Final = "other_path"
+HINT_OUTAGE: Final = "outage"
 
 _OUTSIDE: Final = frozenset({Stage.GATEWAY, Stage.WAN})
 
@@ -332,6 +333,10 @@ def router_hint(
     missing = ha_hint(on=on, found=found)
     if missing is not None or found is None or found.main is None:
         return missing
+    if not any(
+        p.stage is Stage.INTERNET and p.outcome is ProbeOutcome.OK for p in found.probes
+    ):
+        return HINT_OUTAGE  # shown at Home Assistant, not once more per router
     if entry_id == found.main.entry_id:
         return None
     if not tests_on:

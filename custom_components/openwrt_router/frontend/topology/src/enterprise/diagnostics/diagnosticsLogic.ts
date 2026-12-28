@@ -560,6 +560,7 @@ const HINT_VIEW: Record<string, HintView> = {
     action: { label: 'Tests vom Router einschalten', update: { router_tests: true } },
   },
   no_test: { text: 'Der Test von diesem Router aus hat nicht geklappt, der Grund steht darunter. Ohne ihn ist nicht belegt, dass der Router den Hauptrouter erreicht.', action: null },
+  outage: { text: 'Home Assistant bekommt gerade selbst keine Antwort aus dem Internet. Was es gefunden hat, steht oben bei „Home Assistant“.', action: null },
   other_path: {
     text: 'Dieser Router geht nicht über den Hauptrouter ins Internet oder fragt einen anderen Namensserver. Von hier aus lässt sich das nicht messen. Das ist kein Fehler.',
     action: null,

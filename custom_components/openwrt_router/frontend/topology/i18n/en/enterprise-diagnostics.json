@@ -311,6 +311,7 @@
   "über Home Assistant gemessen": "measured through Home Assistant",
   "Die automatische Prüfung ist ausgeschaltet. Eingeschaltet füllt Home Assistant diese Punkte selbst, ohne dass du etwas einrichten musst.": "The automatic check is switched off. When it is on, Home Assistant fills these points by itself, without you setting up anything.",
   "Automatisch prüfen": "Check automatically",
+  "Home Assistant bekommt gerade selbst keine Antwort aus dem Internet. Was es gefunden hat, steht oben bei „Home Assistant“.": "Home Assistant itself gets no answer from the internet right now. What it found is at the top under “Home Assistant”.",
   "Die erste Prüfung läuft gleich von selbst. Tippe in etwa einer Minute oben auf „Aktualisieren“.": "The first check runs by itself in a moment. Tap “Refresh” at the top in about a minute.",
   "Home Assistant erkennt nicht eindeutig, über welchen Router es ins Internet geht. Das passiert zum Beispiel, wenn es in einem anderen Netz steht, mehrere Router einen Internetanschluss haben oder der Hauptrouter gerade nicht antwortet.": "Home Assistant cannot tell for sure which router takes it to the internet. This happens, for example, when it is in another network, when several routers have an internet connection, or when the main router does not answer right now.",
   "Dafür muss dieser Router kurz selbst nachsehen, ob er den Hauptrouter erreicht. Diese Tests sind ausgeschaltet.": "For this, the router has to check briefly whether it reaches the main router. These tests are switched off.",

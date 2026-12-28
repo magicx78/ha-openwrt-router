@@ -546,7 +546,7 @@ test('a gap in the chain names its reason and the one switch that helps', () => 
   const point = (hint, classification = 'partially_measured') => hintView({ hint, finding: { classification } });
   assert.deepEqual(point('auto_off').action.update, { auto_checks: true });
   assert.deepEqual(point('tests_off').action.update, { router_tests: true });
-  for (const hint of ['waiting', 'no_main_router', 'no_test', 'other_path', null]) {
+  for (const hint of ['waiting', 'no_main_router', 'no_test', 'outage', 'other_path', null]) {
     assert.ok(point(hint).text.length > 20);
     assert.equal(point(hint).action, null);
   }

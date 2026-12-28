@@ -314,6 +314,7 @@ async def test_routers_inherit_good_answers_only(disk, net) -> None:
     poll(diag, "r2", clock.now)
     assert router_stage(diag, RID2, Stage.INTERNET).state is StageState.UNKNOWN
     assert diag._routers[RID2].state == "partial"
+    assert diag._hint(RID1) == diag._hint(RID2) == "outage"
     await diag.async_deactivate()
 
 

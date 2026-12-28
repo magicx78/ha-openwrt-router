@@ -681,4 +681,5 @@ ein eigenes, bestätigtes Ziel.
 | `no_main_router` | Hauptrouter nicht eindeutig | – |
 | `tests_off` | Tests vom Router aus sind aus | „Tests vom Router einschalten“ |
 | `no_test` | der Test dieses Routers gelang nicht | – |
+| `outage` | Home Assistant bekommt selbst keine Antwort aus dem Internet, der Befund steht dort; ein Router zieht mit seinem nächsten Poll nach | – |
 | `other_path` | anderer Weg oder anderer Namensserver | – |
