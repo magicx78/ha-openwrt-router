@@ -816,6 +816,8 @@ def test_targets_are_a_closed_set() -> None:
         "internet.resume",
         "tunnel.up",
         "tunnel.down",
+        "vpn.device_add",
+        "vpn.device_remove",
         "port.open",
         "port.close",
     }

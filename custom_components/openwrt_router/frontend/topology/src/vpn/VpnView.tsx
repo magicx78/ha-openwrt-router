@@ -6,6 +6,7 @@ import { formatBytes } from '../utils/format';
 import type { Ddns, VpnApi, VpnData, VpnPeer, VpnTunnel } from './vpnApi';
 import { useVpn } from './useVpn';
 import { addressText, agoText, allDdns, allTunnels, ddnsReason, ddnsStateText, lastText, peerName, stateText, tunnelTitle, unknownText } from './vpnModel';
+import { VpnDevices } from './VpnDevices';
 import { DdnsSwitch, TunnelSwitch } from './VpnSwitches';
 
 const COLUMNS = ['Gegenstelle', 'Zustand', 'Letzter Handshake', 'Empfangen', 'Gesendet'];
@@ -110,6 +111,7 @@ function Body({ data, api, onDone }: { data: VpnData; api: VpnApi; onDone: () =>
             </div>
             <Peers tunnel={tunnel} admin={data.admin} checkedAt={data.checked_at} title={title} />
             <TunnelSwitch tunnel={tunnel} api={api} onDone={onDone} />
+            <VpnDevices router={router.id} tunnel={tunnel} api={api} onDone={onDone} />
           </section>
         );
       })}

@@ -88,6 +88,7 @@ from .const import (
     DEFAULT_TOPOLOGY_PANEL_ALL_USERS,
     DEFAULT_TOPOLOGY_PORT_DEBUG,
     DEFAULT_USERNAME,
+    DEFAULT_VPN_ADD_DEVICES,
     DEFAULT_VPN_EVENTS,
     DEVICE_KIND_ROUTER,
     DEVICE_KIND_ROUTER_GUIDED,
@@ -133,6 +134,7 @@ from .const import (
     OPTION_SWITCH_SCAN_INTERVAL,
     OPTION_TIME_MACHINE_CLIENTS,
     OPTION_TIME_MACHINE_ENABLED,
+    OPTION_VPN_ADD_DEVICES,
     OPTION_VPN_EVENTS,
     OPTION_WIRED_PRESENCE_AWAY_MIN,
     OPTION_WIRED_PRESENCE_DEVICES,
@@ -568,6 +570,11 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 vol.Optional(
                     OPTION_VPN_EVENTS,
                     default=opts.get(OPTION_VPN_EVENTS, DEFAULT_VPN_EVENTS) is True,
+                ): bool,
+                vol.Optional(  # read with every request
+                    OPTION_VPN_ADD_DEVICES,
+                    default=opts.get(OPTION_VPN_ADD_DEVICES, DEFAULT_VPN_ADD_DEVICES)
+                    is True,
                 ): bool,
                 vol.Optional(
                     OPTION_DDNS_ADDRESS_CHECK,

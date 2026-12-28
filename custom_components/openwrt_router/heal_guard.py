@@ -101,6 +101,8 @@ class ManualAction(StrEnum):
     INTERNET_RESUME = "internet.resume"
     TUNNEL_UP = "tunnel.up"
     TUNNEL_DOWN = "tunnel.down"
+    VPN_DEVICE_ADD = "vpn.device_add"
+    VPN_DEVICE_REMOVE = "vpn.device_remove"
     PORT_OPEN = "port.open"
     PORT_CLOSE = "port.close"
 

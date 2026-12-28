@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test remote_shell.py on real OpenWrt in a virtual machine.
 
-Switches a WireGuard tunnel, the DDNS service and a port forward off and on,
+Adds a device to a WireGuard tunnel, switches the tunnel, the DDNS service and a port forward off and on,
 over the router's SSH server with the commands Home Assistant uses and over
 ubus, and looks at what the router then reports. The DDNS provider is a small
 web server in the simulated internet. Packages come from the official server:
@@ -121,9 +121,83 @@ class RemoteChecks(vmt.Checks):
         vm.sh("ubus call network.interface.wg0 down")
         vm.power_cycle()
         self.wait("a restart brings it back", self.tunnel, (True, True), 90)
+        self.devices()
         vm.sh("uci set network.wg0.private_key=falsch; uci commit network")
         vm.sh("service network reload >/dev/null 2>&1")
         self.wait("broken: down, but autostart", self.tunnel, (False, True), 60)
+
+    def allowed(self) -> set[str]:
+        """The networks the running tunnel lets in."""
+        return set(self.vm.sh("wg show wg0 allowed-ips | cut -f2-").split())
+
+    def devices(self) -> None:
+        """A new device: added, survives everything, removed."""
+        vm, shell = self.vm, self.shell
+        phone = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
+        old = "TrMvSoP4jYQlY6RIzBgbssQqY3vxI2Pi+y71lOWWXX0="
+        for line in (
+            "uci add network wireguard_wg0",
+            f"uci set network.@wireguard_wg0[0].public_key={old}",
+            "uci add_list network.@wireguard_wg0[0].allowed_ips=203.0.113.2/32",
+            "uci add network wireguard_wg0",
+            "uci set network.@wireguard_wg0[1].disabled=1",
+            "uci set network.@wireguard_wg0[1].public_key=" + phone[::-1][1:] + "=",
+            "uci add_list network.@wireguard_wg0[1].allowed_ips=203.0.113.3/32",
+            "uci commit network; ifup wg0",
+        ):
+            vm.sh(line)
+        self.wait("the old peer runs", self.allowed, {"203.0.113.2/32"}, 60)
+        facts = vm.over_ssh(shell.tunnel_facts_command("wg0")).split()
+        key = vm.sh("wg show wg0 public-key")
+        self.expect("facts: key", facts[0], key)
+        self.expect(
+            "facts: also the peer that is off",
+            {w.strip("'") for w in facts[2:]},
+            {"203.0.113.2/32", "203.0.113.3/32"},
+        )
+        secret = vm.sh("uci get network.wg0.private_key")
+        self.expect("facts: no private key", secret in " ".join(facts), False)
+
+        section = shell.PEER_SECTION_PREFIX + "0123abcd"
+        name = "Handy von Zoë & Co (neu)"
+
+        def add(address: str) -> int:
+            return self.ssh(
+                shell.add_peer_command("wg0", section, phone, address, name)
+            )
+
+        for taken in ("203.0.113.2", "203.0.113.3"):
+            self.expect("a taken address is refused", add(taken), 10)
+        vm.sh("uci set network.wg0.mtu=1400")
+        self.expect("somebody's unsaved change stops it", add("203.0.113.4"), 9)
+        vm.sh("uci revert network")
+        self.expect("nothing was saved", vm.sh(f"uci -q get network.{section}"), "")
+        both = {"203.0.113.2/32", "203.0.113.4/32"}
+        started = vm.sh("ubus call network.interface.wg0 status | grep uptime")
+        self.expect("added over SSH", add("203.0.113.4"), 0)
+        self.expect("in at once", self.allowed(), both)
+        print(
+            "     uptime:",
+            started,
+            vm.sh("ubus call network.interface.wg0 status | grep uptime"),
+        )
+        got = vm.sh(f"uci get network.{section}.description")
+        self.expect("the name arrives", got, name)
+        vm.sh("reload_config; sleep 8")
+        self.expect("still in after a reload", self.allowed(), both)
+        vm.power_cycle()
+        self.wait("still in after a restart", self.allowed, both, 90)
+        remove = shell.remove_peer_command("wg0", section)
+        self.expect("removed over SSH", self.ssh(remove), 0)
+        self.expect("out at once", self.allowed(), {"203.0.113.2/32"})
+        self.expect("a second time: not there", self.ssh(remove), 11)
+        self.expect("added while up", add("203.0.113.4"), 0)
+        self.ssh(shell.tunnel_command("wg0", False))
+        self.wait("tunnel off", self.tunnel, (False, False))
+        self.expect("adding needs the tunnel", add("203.0.113.5"), 1)
+        self.expect("removing does not", self.ssh(remove), 0)
+        self.ssh(shell.tunnel_command("wg0", True))
+        self.wait("only the old one", self.allowed, {"203.0.113.2/32"}, 30)
 
     # --- DDNS
 

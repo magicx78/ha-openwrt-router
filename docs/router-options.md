@@ -42,6 +42,12 @@ Meldet je Tunnel, wenn sich ein Gerät per VPN verbindet oder geht. Der Router w
 
 **Einzelheiten:** Ab Werk aus. „Getrennt“ kommt etwa 10 Minuten, nachdem sich ein Gerät zuletzt gemeldet hat. Adressen und Schlüssel stehen nie im Ereignis. Nach dem Speichern wird der Router kurz neu geladen. Mehr dazu: [remote-access.md](remote-access.md#wer-verbindet-sich-per-vpn).
 
+### Neue Geräte ins VPN holen (`vpn_add_devices`)
+
+Administratoren können im Panel ein Handy oder einen Laptop per QR-Code ins WireGuard holen und wieder entfernen. Wer so einen Code hat, kommt in dein Netz. Empfehlung: nur an, solange du es brauchst.
+
+**Einzelheiten:** Ab Werk aus. Der QR-Code erscheint nur einmal, der private Schlüssel des Geräts wird nirgends gespeichert. Auf dem Router kommt eine Gegenstelle dazu, bestehende Verbindungen laufen weiter. Schaltest du die Option aus, bleiben angelegte Geräte im VPN und lassen sich weiter entfernen. Mehr dazu: [vpn-devices.md](vpn-devices.md).
+
 ### Prüfen, ob DuckDNS auf deinen Anschluss zeigt (`ddns_address_check`)
 
 Vergleicht jede halbe Stunde die Adresse deines DuckDNS- oder DynDNS-Namens mit deiner wirklichen Internet-Adresse. Steht noch ein Router davor, fragt Home Assistant dafür seinen eigenen Standort-Dienst. Empfehlung: an.

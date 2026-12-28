@@ -316,6 +316,9 @@ DEFAULT_PORT_SWITCHES = False
 # An event when a device connects over WireGuard (remote_visits.py, option)
 OPTION_VPN_EVENTS = "vpn_events"
 DEFAULT_VPN_EVENTS = False
+# New devices for WireGuard from the panel (vpn_devices.py, option)
+OPTION_VPN_ADD_DEVICES = "vpn_add_devices"
+DEFAULT_VPN_ADD_DEVICES = False
 # Does the DDNS name point at this home? (remote_address.py, option)
 OPTION_DDNS_ADDRESS_CHECK = "ddns_address_check"
 DEFAULT_DDNS_ADDRESS_CHECK = True

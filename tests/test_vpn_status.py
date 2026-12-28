@@ -18,7 +18,7 @@ from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.http import KEY_HASS
 
-from custom_components.openwrt_router import remote_entities
+from custom_components.openwrt_router import remote_entities, vpn_devices
 from custom_components.openwrt_router import vpn_status as vs
 from custom_components.openwrt_router.api import OpenWrtAPI
 from custom_components.openwrt_router.topology_panel import (
@@ -161,6 +161,8 @@ def _clock(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = SimpleNamespace(time=lambda: float(NOW), monotonic=lambda: 1000.0)
     monkeypatch.setattr(vs, "time", fake)
     monkeypatch.setattr(remote_entities, "switch_entity_id", lambda _hass, uid: uid)
+    store = SimpleNamespace(async_load=AsyncMock(return_value=None))
+    monkeypatch.setattr(vpn_devices, "Store", lambda *_: store)
 
 
 # --- rules ----------------------------------------------------------------------
@@ -249,6 +251,7 @@ async def test_full_answer_for_an_administrator() -> None:
         "problem": False,
         "switch": "a_remote_wg_wg0",
         "open_until": None,
+        "devices": {"allowed": False, "hosts": [], "made_here": []},
         "peers": [
             {
                 "name": "Handy",
