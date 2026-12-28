@@ -22,7 +22,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Geräte am besten Router | Karte: welches Gerät woanders besser verbunden wäre, mit Rat ([router-choice.md](router-choice.md)) | Abschnitt im Tab „WLAN-Abstimmung“: Messwerte, mögliche Ursache, Lücken an den Routern |
 | Aufstellen (nur Administratoren) | Karte „Router richtig aufstellen“: Rundgang mit dem Handy, Empfang je Raum, Platz für einen weiteren Router ([router-placement.md](router-placement.md)) | dieselbe Karte als Tab „Aufstellen“ unter „Enterprise“, mit dBm, Router und Band |
 | Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
-| Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat, Knopf je Portfreigabe ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes |
+| Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat, Knopf je Portfreigabe, Assistent für neue Zugänge, Löschen und Zurückholen ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes; Freigaben anlegen, ändern, löschen |
 | Sicherheit | Karte: ist etwas aufgefallen, was ist zu tun, „Das ist in Ordnung“ ([security-center.md](security-center.md)) | Tab „Security Center“: Belege, Zeitleiste, Geräte, Erkennungen, Einstellungen; Schild an Routern und Geräten |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
@@ -40,7 +40,8 @@ jeder braucht; alles andere ist eine Zeile.
 1. **Zustand:** ein Satz, vier Kacheln.
 2. **Was ist los?** Probleme mit Rat, nur wenn es welche gibt.
 3. **Zeilen, die etwas wollen:** Meldet eine Karte „Achtung“ oder „Problem“, rückt ihre Zeile von selbst
-   hierher, mit Zeichen und einem Satz („Sicherheit: 2 Dinge solltest du ansehen“).
+   hierher, mit Zeichen und einem Satz („Sicherheit: 2 Dinge solltest du ansehen“). Eine
+   geöffnete Zeile bleibt an ihrem Platz, bis du sie schließt.
 4. **Geräte** mit Suche.
 5. **Mehr über dein Netzwerk:** je Thema eine Zeile mit Zeichen, Name und einem Satz. Antippen öffnet die
    Karte, wie sie vorher war. Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
@@ -83,7 +84,7 @@ Administrator und landete vorher ungefragt in „Experte“.
 ## Entwicklung
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
-`mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
+`mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`, `=edit` mit Assistent), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
 für die Hilfe „Mein Internet geht nicht“ mit `?helpmock=provider|main_down|router_down|weak|device|offline`,
 für die Verbindung der Router mit `?linksmock=off|good|stuck|waiting`, für die

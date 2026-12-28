@@ -69,6 +69,16 @@ function showVpn(from: HTMLElement | null): boolean {
   return true;
 }
 
+/** Bring the top of a box into view. Not scrollIntoView: that also moves frames nobody can scroll back, and the header is gone. */
+function showTop(box: HTMLElement) {
+  let list = box.parentElement;
+  while (list && !/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement;
+  if (!list) return;
+  const from = box.getBoundingClientRect();
+  const to = list.getBoundingClientRect();
+  if (from.top < to.top || from.bottom > to.bottom) list.scrollTop += from.top - to.top - 8;
+}
+
 export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps) {
   const [routerId, setRouterId] = useState(info.routers[0].id);
   // The answer of "allow" arrives with the next info; until then this counts.
@@ -103,7 +113,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
   // Every page starts at its question, also for a screen reader and on a small phone.
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
-    box.current?.scrollIntoView?.({ block: 'nearest' });
+    if (box.current) showTop(box.current);
   }, [step]);
 
   const steps = stepsFor(router, service);
@@ -188,7 +198,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
 
   return (
     <div className="assist" ref={box} role="group" aria-labelledby={`${id}-title`}>
-      {step !== 'done' && <div className="assist-count">{service || step === 'allow' ? `Schritt ${at + 1} von ${steps.length - 1}` : `Schritt ${at + 1}`}</div>}
+      {step !== 'done' && <div className="assist-count">{service ? `Schritt ${at + 1} von ${steps.length - 1}` : `Schritt ${at + 1}`}</div>}
       <h3 id={`${id}-title`} ref={heading} tabIndex={-1}>{step === 'done' && '✓ '}{title[step]}</h3>
 
       {step === 'allow' && (
@@ -370,11 +380,11 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
           <p className="assist-sum"><strong>{draft.name}</strong>{where} ist jetzt {timeText(hours)} offen.</p>
           {check?.upstream === 'router' && <UpstreamSteps draft={draft} wanIp={check.wan_ip} />}
           <div className="assist-box">
-            <h4>So kommst du hinein</h4>
-            {address
+            <h4>{service?.console ? 'Zum Schluss' : 'So kommst du hinein'}</h4>
+            {!service?.console && (address
               ? <p>Adresse von unterwegs: <strong className="assist-address">{address}</strong></p>
-              : <p>Adresse von unterwegs: die Internet-Adresse deines Anschlusses{service?.scheme && `, dahinter „:${draft.parts[0].outside}“`}. Leichter zu merken ist ein fester Name (DynDNS).</p>}
-            <p>Zum Testen am Handy das WLAN ausschalten. Zu Hause klappt diese Adresse nicht immer.</p>
+              : <p>Adresse von unterwegs: die Internet-Adresse deines Anschlusses{service?.scheme && `, dahinter „:${draft.parts[0].outside}“`}. Leichter zu merken ist ein fester Name (DynDNS).</p>)}
+            {!service?.console && <p>Zum Testen am Handy das WLAN ausschalten. Zu Hause klappt diese Adresse nicht immer.</p>}
             {service?.after && <p>{service.after}</p>}
           </div>
           <p className="simple-note">

@@ -65,6 +65,7 @@
   "Ja, Zugang öffnen": "Yes, open it",
   "{0}{1} ist jetzt {2} offen.": "{0}{1} is now open {2}.",
   "So kommst du hinein": "How to get in",
+  "Zum Schluss": "One last thing",
   "Adresse von unterwegs: {0}": "Address when you are away: {0}",
   "Adresse von unterwegs: die Internet-Adresse deines Anschlusses{0}. Leichter zu merken ist ein fester Name (DynDNS).": "Address when you are away: the internet address of your line{0}. A fixed name (DynDNS) is easier to remember.",
   ", dahinter „:{0}“": ", followed by “:{0}”",

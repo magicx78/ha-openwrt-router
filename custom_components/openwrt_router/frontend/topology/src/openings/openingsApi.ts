@@ -70,7 +70,7 @@ export interface OpeningsRouter {
   openings: Opening[];
   /** Port forwards that are switched off. */
   closed?: Opening[];
-  /** null = the option "Portfreigaben als Schalter" is off for this router. */
+  /** null = the option "Portfreigaben schalten, anlegen und löschen" is off for this router. */
   switches: PortSwitch[] | null;
   // Absent when the router could not be read:
   not_shown?: number;

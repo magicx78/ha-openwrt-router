@@ -20,6 +20,8 @@ export interface Service {
   /** For the address to type in at the end. */
   scheme?: 'http' | 'https';
   /** Another outside port works too, because the address can name it. */
+  /** A console: nobody opens an address from outside. */
+  console?: boolean;
   movable?: boolean;
   /** What else belongs to it, said at the end. */
   after?: string;
@@ -52,11 +54,11 @@ const LIST: Service[] = [
     why: `Die Verbindung ist unverschlüsselt. ${PASSWORD_ONLY}`,
   },
   {
-    id: 'playstation', title: 'PlayStation', hint: 'Online spielen und sprechen ohne Störung', ask: 'Welches Gerät ist die PlayStation?', name: 'PlayStation',
+    id: 'playstation', console: true, title: 'PlayStation', hint: 'Online spielen und sprechen ohne Störung', ask: 'Welches Gerät ist die PlayStation?', name: 'PlayStation',
     parts: [tcp('3478-3480'), udp('3478-3479')], after: 'Starte die Internetverbindung auf der PlayStation neu und mache dort den Verbindungstest.',
   },
   {
-    id: 'xbox', title: 'Xbox', hint: 'Online spielen und sprechen ohne Störung', ask: 'Welches Gerät ist die Xbox?', name: 'Xbox',
+    id: 'xbox', console: true, title: 'Xbox', hint: 'Online spielen und sprechen ohne Störung', ask: 'Welches Gerät ist die Xbox?', name: 'Xbox',
     parts: [both('3074'), udp('88'), udp('500'), udp('3544'), udp('4500')], after: 'Schalte die Xbox einmal ganz aus und wieder ein. In den Netzwerkeinstellungen sollte der NAT-Typ dann „Offen“ sein.',
   },
   {

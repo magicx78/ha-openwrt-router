@@ -169,6 +169,8 @@ BUNDLE_VERSIONS = {
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
     # remote access: every VPN access and DynDNS entry on its own, port buttons in sight
     "d1e33149d9fe86d949c023a2d8ecd726c782cc03d174966a007b2540eda5296a": "20261228-einzeln-4",
+    # port forwards: assistant, create, change, delete and bring back
+    "fd9eb9091cb48e3e077e96b578e17b0651c4eb65e9f19070664ea9d7cc39e599": "20261228-portassist-1",
 }
 
 CDN_HOSTS = (

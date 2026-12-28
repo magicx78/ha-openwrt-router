@@ -32,6 +32,7 @@ from custom_components.openwrt_router import port_assist as pa
 from custom_components.openwrt_router import port_edit as pe
 from custom_components.openwrt_router import port_openings_views as views
 from custom_components.openwrt_router import remote_shell
+from custom_components.openwrt_router import remote_ports as rp
 from custom_components.openwrt_router import remote_timer as rt
 from custom_components.openwrt_router.api import OpenWrtTimeoutError
 
@@ -384,6 +385,28 @@ async def test_what_comes_back_does_not_take_a_port_away() -> None:
     assert (await ask(world, "restore", id=item["id"]))[1]["code"] == "port_taken"
 
 
+@pytest.mark.parametrize("over", [False, True])
+async def test_what_comes_back_keeps_its_end(over: bool) -> None:
+    world = await make()
+    assert (await ask(world, "create", **wish(hours=4)))[0] == 200
+    timers = rt.async_timers(world.hass)
+    [(uid, until)] = timers._until.items()
+    [section] = added(world)
+    assert (await ask(world, "remove", sections=[section]))[0] == 200
+    assert timers._until == {}
+    [item] = (await ask(world, None))[1]["routers"][0]["removed"]
+    now = until + 5 if over else until - 4 * 3600
+    with patch.object(pe, "time", SimpleNamespace(time=lambda: now)):
+        assert (await ask(world, "restore", id=item["id"]))[0] == 200
+    [values] = added(world).values()
+    if over:
+        assert values["enabled"] == "0"
+        assert timers._until == {}
+    else:
+        assert values.get("enabled", "1") == "1"
+        assert timers._until[uid] == pytest.approx(until, abs=5)
+
+
 async def test_what_the_assistant_gets() -> None:
     world = await make()
     _, info = await ask(world, None)
@@ -397,21 +420,34 @@ async def test_what_the_assistant_gets() -> None:
         ("192.168.1.20", "kiste")
     ]
     assert (info["routers"][0]["allowed"], info["routers"][0]["vpn"]) == (True, False)
+    with patch.object(pe, "get_url", return_value="https://beispiel.ui.nabu.casa"):
+        _, info = await ask(world, None)
+    assert info["home_assistant"]["cloud"] is True
 
 
-async def test_allowing_switches_the_option_on() -> None:
-    world = await make(option=False)
+async def test_allowing_starts_the_switches_without_loading_again() -> None:
+    """Loading the entry again would take the open panel away for a moment."""
+    world = await make(forward(name="Web"), option=False)
+    assert not world.made
 
     def update(entry: Any, *, options: dict[str, Any]) -> None:
         entry.options = options
-        fake = SimpleNamespace(known=True)
-        world.hass.data.setdefault(pe.async_get_ports.__globals__["_DATA_KEY"], {})[
-            "gw"
-        ] = fake
 
     world.hass.config_entries.async_update_entry = update
-    assert (await ask(world, "allow"))[0] == 200
+    world.hass.config_entries.async_reload = AsyncMock()
+    with patch.object(rp, "async_track_time_interval", return_value=lambda: None):
+        assert (await ask(world, "allow"))[0] == 200
     assert world.entry.options["port_switches"] is True
+    key = next(iter(rp.async_get_ports(world.hass, "gw").rows))
+    assert {e.unique_id for e in world.made} == {
+        "gw_remote_ports_status",
+        f"gw_remote_port_{key}",
+    }
+    world.hass.config_entries.async_reload.assert_not_called()
+    world.hass.config_entries.async_schedule_reload.assert_not_called()
+
+    assert (await ask(world, "allow"))[0] == 200
+    assert len(world.made) == 2
 
 
 def test_the_zone_of_a_device() -> None:

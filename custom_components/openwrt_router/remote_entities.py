@@ -24,6 +24,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -50,7 +51,12 @@ from .remote_model import (
     tunnels,
 )
 from .remote_peers import PeerController, PeerGoneError, async_setup_peers
-from .remote_ports import PortController, PortRuleGoneError, async_setup_ports
+from .remote_ports import (
+    PortController,
+    PortRuleGoneError,
+    async_setup_ports,
+    ports_allowed_signal,
+)
 from .remote_timer import async_timers
 from .vpn_status import async_forget_vpn_status, connected_peers
 
@@ -271,8 +277,11 @@ def async_setup_remote_sensors(
         lambda service: DdnsStatusSensor(entry, service),
         lambda name: TunnelStatusSensor(entry, name),
     )
-    if (controller := async_setup_ports(hass, entry)) is not None:
-        async_add_entities([PortsStatusSensor(entry, controller)])
+    _when_ports_allowed(
+        hass,
+        entry,
+        lambda controller: async_add_entities([PortsStatusSensor(entry, controller)]),
+    )
 
 
 # --- switches ---------------------------------------------------------------------
@@ -681,9 +690,43 @@ def async_setup_remote_switches(
         lambda section: DdnsEntrySwitch(entry, section),
     )
     _follow_peers(hass, entry, async_add_entities)
-    controller = async_setup_ports(hass, entry)
-    if controller is None:
-        return
+    _when_ports_allowed(
+        hass,
+        entry,
+        lambda controller: _follow_ports(hass, entry, controller, async_add_entities),
+    )
+
+
+@callback
+def _when_ports_allowed(
+    hass: HomeAssistant, entry: Any, start: Callable[[PortController], None]
+) -> None:
+    """Start now, or once the panel's assistant switches the option on."""
+    started = False
+
+    @callback
+    def _start() -> None:
+        nonlocal started
+        if started or (controller := async_setup_ports(hass, entry)) is None:
+            return
+        started = True
+        start(controller)
+
+    _start()
+    if not started:
+        entry.async_on_unload(
+            async_dispatcher_connect(hass, ports_allowed_signal(entry.entry_id), _start)
+        )
+
+
+@callback
+def _follow_ports(
+    hass: HomeAssistant,
+    entry: Any,
+    controller: PortController,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """A switch for each port forward the controller knows."""
     seen: set[str] = set()
     first = True
 

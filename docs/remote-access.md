@@ -1,9 +1,9 @@
 # Fernzugriff: WireGuard, DuckDNS und Portfreigaben schalten
 
 Home Assistant zeigt, ob dein VPN (WireGuard), dein Internet-Name (DuckDNS oder ein anderer DynDNS-Dienst) und deine
-Portfreigaben funktionieren, und schaltet sie ein und aus: im Panel, auf Dashboards und in Automationen. Es wird
-nichts angelegt und nichts gelöscht. Geschaltet wird nur, was auf dem Router schon eingerichtet ist. Einzige Ausnahme:
-[ein neues Gerät ins VPN holen](vpn-devices.md), nur auf deinen Knopfdruck.
+Portfreigaben funktionieren, und schaltet sie ein und aus: im Panel, auf Dashboards und in Automationen. Geschaltet
+wird, was auf dem Router schon eingerichtet ist. Neues entsteht nur auf deinen Knopfdruck: [ein Gerät im VPN](vpn-devices.md)
+oder [ein Zugang aus dem Internet](port-openings.md), im Panel und nur für Administratoren.
 
 ## Was du bekommst
 
@@ -13,7 +13,7 @@ nichts angelegt und nichts gelöscht. Geschaltet wird nur, was auf dem Router sc
 | WireGuard, ein Zugang | – | „VPN-Zugang: Name“, je Gerät oder Standort | von selbst, wenn Home Assistant per SSH auf den Router kommt |
 | DuckDNS / DynDNS, alle | läuft, Problem, aus | „DuckDNS“ (alle Einträge zusammen) | von selbst, sobald ein Eintrag eingerichtet ist |
 | DuckDNS / DynDNS, einer | Attribut `entries` am Sensor | „DuckDNS-Eintrag: Name“, je Eintrag | von selbst, wie oben |
-| Portfreigaben | alle zusammen: läuft, Problem, aus | „Portfreigabe: Name“, je Freigabe | mit der Option „Portfreigaben als Schalter“ (`port_switches`, ab Werk aus) |
+| Portfreigaben | alle zusammen: läuft, Problem, aus | „Portfreigabe: Name“, je Freigabe | mit der Option „Portfreigaben schalten, anlegen und löschen“ (`port_switches`, ab Werk aus) |
 
 Im Panel stehen die Knöpfe in „Einfach“ auf den Karten „VPN“, „DynDNS“ und „Aus dem Internet erreichbar“, in
 „Experte“ unter „Enterprise“ → „VPN & DynDNS“ und „Portfreigaben“. Vor jedem Schalten fragt das Panel nach. In „Einfach“
@@ -166,10 +166,10 @@ actions:
       entity_id: switch.gateway_port_forward_webseite
 ```
 
-## Portfreigaben als Schalter einschalten
+## Schalter für Portfreigaben einschalten
 
-„Einstellungen“ → „Geräte & Dienste“ → „OpenWrt Router“ → beim Hauptrouter „Konfigurieren“ → „Portfreigaben als
-Schalter“. Der Eintrag lädt kurz neu. Aufgeführt sind Portweiterleitungen und selbst angelegte Regeln aus der
+„Einstellungen“ → „Geräte & Dienste“ → „OpenWrt Router“ → beim Hauptrouter „Konfigurieren“ → „Portfreigaben schalten,
+anlegen und löschen“. Der Eintrag lädt kurz neu. Einfacher: Der Assistent im Panel fragt danach und schaltet es ein. Aufgeführt sind Portweiterleitungen und selbst angelegte Regeln aus der
 Internet-Zone. Nicht aufgeführt sind Ports, die Geräte selbst öffnen (UPnP), die Standardregeln von OpenWrt und
 Freigaben, die sich in Name, Protokoll und Port nicht unterscheiden: Dort könnte ein Schalter die falsche treffen. Gib
 ihnen in LuCI verschiedene Namen. Umbenennen oder ein anderer Port ergibt einen neuen Schalter.

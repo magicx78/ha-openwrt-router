@@ -6,6 +6,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Portfreigaben mit Assistent anlegen, ohne etwas über Ports zu wissen:** Dienst wählen (Home Assistant, Webseite,
+  Plex, PlayStation, Xbox, Minecraft und weitere), Gerät nach Namen wählen, Dauer wählen, fertig. Die Ports trägt das Panel
+  ein. Bei riskanten Diensten zeigt es zuerst den sicheren Weg (VPN mit QR-Code) und öffnet sonst nur für 4 Stunden. Vor
+  dem Öffnen prüft es, ob der Port frei ist, der Dienst antwortet und ob von außen überhaupt etwas ankommt; steht eine
+  FRITZ!Box davor, sagt es, was dort einzutragen ist. „Experte“ kann Freigaben auch frei anlegen, ändern und jede löschen.
+  Gelöschtes lässt sich zurückholen. Die Option „Portfreigaben als Schalter“ heißt jetzt „Portfreigaben schalten, anlegen
+  und löschen“; wer sie schon eingeschaltet hat, muss nichts tun ([docs/port-openings.md](docs/port-openings.md)).
 - **Einzeln ausschalten statt nur alles:** Jeder DuckDNS-Eintrag und jeder WireGuard-Zugang (Handy, Laptop, zweiter
   Standort) hat jetzt einen eigenen Schalter, im Panel und als Entität für Automationen. Die anderen laufen weiter. „Aus“
   bleibt hier auch nach einem Neustart des Routers. Ein Zugang, der gerade verbunden ist, wird nicht aus Versehen

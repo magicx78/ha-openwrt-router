@@ -27,6 +27,8 @@ from aiohttp import web
 from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 
 from .const import CONF_HOST, DOMAIN, OPTION_PORT_SWITCHES
@@ -59,7 +61,13 @@ from .port_openings import (
 from .port_openings_views import NO_STORE, _device, _devices, _gateways, _loaded
 from .remote_address import address_watch
 from .remote_model import tunnels
-from .remote_ports import TARGET_FIREWALL, PortController, _answers, async_get_ports
+from .remote_ports import (
+    TARGET_FIREWALL,
+    PortController,
+    _answers,
+    async_get_ports,
+    ports_allowed_signal,
+)
 from .remote_shell import (
     FORWARD_SECTION_PREFIX,
     RC_NOT_THERE,
@@ -74,6 +82,7 @@ _LOGGER = logging.getLogger(__name__)
 URL: Final = "/api/openwrt_topology/port_openings/edit"
 STORE_VERSION: Final = 1
 STORE_KEY: Final = f"{DOMAIN}.removed_ports"
+MIN_TIME_LEFT_S: Final = 60
 KEEP_REMOVED: Final = 10
 READ_TIMEOUT_S: Final = 40
 ALLOW_TIMEOUT_S: Final = 45
@@ -181,15 +190,10 @@ def removed_ports(hass: HomeAssistant) -> RemovedPorts:
 
 def _cloud(hass: HomeAssistant) -> bool:
     """Whether Home Assistant Cloud already leads here from outside."""
-    if "cloud" not in hass.config.components:
+    try:
+        return bool(get_url(hass, require_cloud=True))
+    except NoURLAvailableError:
         return False
-    with contextlib.suppress(Exception):
-        from homeassistant.components import cloud
-
-        return bool(
-            cloud.async_active_subscription(hass) and cloud.async_remote_ui_url(hass)
-        )
-    return False
 
 
 async def async_edit_info(hass: HomeAssistant) -> dict[str, Any]:
@@ -535,6 +539,9 @@ async def _async_remove(
                 {
                     "section": r["section"] if group_of(r["section"]) else None,
                     "type": r["kind"],
+                    # An access with a time must not come back without it.
+                    "key": r["key"],
+                    "until": async_timers(hass).until(_port_uid(entry, r["key"])),
                     "values": {
                         k: v for k, v in r["values"].items() if not k.startswith(".")
                     },
@@ -580,8 +587,21 @@ async def _async_restore(
         raise PortEditError("not_found")
     api = entry.runtime_data.api
     group = f"{FORWARD_SECTION_PREFIX}{secrets.token_hex(4)}"
+    timers = async_timers(hass)
+    now = time.time()
+    ends = {
+        s["key"]: s["until"] - now
+        for s in item["sections"]
+        if s.get("until") is not None
+    }
+    over = any(left < MIN_TIME_LEFT_S for left in ends.values())
+    if over:  # its time ran out meanwhile: back in the list, but closed
+        ends = {}
     sections = {
-        s["section"] or f"{group}_{i}": (s["type"], s["values"])
+        s["section"] or f"{group}_{i}": (
+            s["type"],
+            {**s["values"], "enabled": "0"} if over else s["values"],
+        )
         for i, s in enumerate(item["sections"])
     }
 
@@ -595,6 +615,8 @@ async def _async_restore(
         ]
         if conflicts(parts, _used(raw)):
             raise PortEditError("port_taken")
+        for key, left in ends.items():
+            await timers.async_set_end(_port_uid(entry, key), left)
         return await _write(
             hass,
             entry,
@@ -603,7 +625,17 @@ async def _async_restore(
             lambda: api.async_add_forwards(sections),
         )
 
-    _raise_for(await controller.async_edit(work))
+    try:
+        _raise_for(await controller.async_edit(work))
+        for key in ends:
+            await _follow_end(hass, _port_uid(entry, key))
+    except TimeoutError:
+        await _async_take_back(hass, entry, controller, group_of(next(iter(sections))))
+        raise PortEditError("not_confirmed") from None
+    finally:
+        for key in ends:
+            if key not in controller.rows:
+                await timers.async_drop_end(_port_uid(entry, key))
     items.remove(item)
     await removed.async_save()
     return {}
@@ -615,10 +647,12 @@ async def _async_allow(
     """The option of the router's settings, switched on from the panel."""
     entry, _ = _entry(hass, body.get("router"))
     if (entry.options or {}).get(OPTION_PORT_SWITCHES) is not True:
-        # the entry loads again by itself
         hass.config_entries.async_update_entry(
             entry, options={**(entry.options or {}), OPTION_PORT_SWITCHES: True}
         )
+        # Not by loading the entry again: with one router that takes the panel
+        # away for a moment, and the assistant would start over.
+        async_dispatcher_send(hass, ports_allowed_signal(entry.entry_id))
     try:
         async with asyncio.timeout(ALLOW_TIMEOUT_S):
             while (

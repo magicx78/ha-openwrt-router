@@ -99,6 +99,11 @@ test('a line reads tone and sentence from its card and moves up only when the ca
   assert.equal(M.foldAttention('ok'), false);
   assert.equal(M.foldAttention('unknown'), false);
   assert.equal(M.foldAttention(null), false);
+  // open: the line does not move away while somebody presses in it
+  assert.equal(M.foldOrder(null, true), undefined);
+  assert.equal(M.foldOrder(false, false), undefined);
+  assert.deepEqual(M.foldOrder(false, true), { order: 4 });
+  assert.deepEqual(M.foldOrder(true, false), { order: 1 });
   assert.equal(M.shortText('  Alles  im\nüblichen Rahmen '), 'Alles im üblichen Rahmen');
   const long = M.shortText('Wort '.repeat(40));
   assert.ok(long.length <= M.FOLD_STATUS_MAX + 1 && long.endsWith('…') && !long.includes('  '));

@@ -439,6 +439,7 @@ class World:
         add_users(self.hass)
         self.registry = MagicMock()
         self.old: list[Any] = []
+        self.made: list[Any] = []
 
     async def setup(self) -> tuple[dict[str, Any], dict[str, Any]]:
         sensors: list[Any] = []
@@ -450,8 +451,17 @@ class World:
             ),
             patch.object(rp, "async_track_time_interval", return_value=lambda: None),
         ):
-            re_.async_setup_remote_sensors(self.hass, self.entry, sensors.extend)
-            re_.async_setup_remote_switches(self.hass, self.entry, switches.extend)
+
+            def add(kind: list[Any]) -> Any:
+                def _add(found: Any) -> None:
+                    new = list(found)
+                    kind.extend(new)
+                    self.made.extend(new)
+
+                return _add
+
+            re_.async_setup_remote_sensors(self.hass, self.entry, add(sensors))
+            re_.async_setup_remote_switches(self.hass, self.entry, add(switches))
             await asyncio.gather(*self.tasks)
         for entity in (*sensors, *switches):
             entity.hass = self.hass

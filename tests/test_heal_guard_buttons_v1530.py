@@ -821,6 +821,9 @@ def test_targets_are_a_closed_set() -> None:
         "vpn.access_off",
         "vpn.device_add",
         "vpn.device_remove",
+        "port.add",
+        "port.change",
+        "port.remove",
         "port.open",
         "port.close",
     }

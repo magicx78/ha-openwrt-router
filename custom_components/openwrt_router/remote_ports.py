@@ -50,6 +50,11 @@ class PortRuleGoneError(OpenWrtResponseError):
     """The port forward is no longer on the router as it was."""
 
 
+def ports_allowed_signal(entry_id: str) -> str:
+    """Sent when the panel switched the option on for a running router."""
+    return f"{_DATA_KEY}_allowed_{entry_id}"
+
+
 def ports_enabled(options: Any) -> bool:
     """Whether an administrator wants the switches for this router."""
     return (options or {}).get(OPTION_PORT_SWITCHES) is True

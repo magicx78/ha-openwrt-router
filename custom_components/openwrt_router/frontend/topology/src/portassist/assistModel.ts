@@ -98,7 +98,7 @@ export function findings(check: CheckResult, service: Service | null): Finding[]
     list.push({ tone: 'ok', text: 'Der Dienst auf dem Gerät antwortet.' });
   }
   const { state } = check.fixed_address;
-  if (state === 'fixed') list.push({ tone: 'ok', text: 'Das Gerät behält immer dieselbe Adresse.' });
+  if (state === 'fixed' || state === 'self') list.push({ tone: 'ok', text: 'Das Gerät behält immer dieselbe Adresse.' });
   else if (state === 'changes') {
     list.push({ tone: 'warn', text: 'Das Gerät kann nach einiger Zeit eine andere Adresse bekommen, dann geht der Zugang ins Leere. Gib ihm im Router eine feste Adresse.' });
   } else {
