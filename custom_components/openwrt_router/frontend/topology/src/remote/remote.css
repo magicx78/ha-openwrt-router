@@ -4,7 +4,15 @@
 .remote-switch .simple-link:disabled { opacity: 0.6; cursor: default; }
 .remote-ask { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); }
 .remote-ask p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
-.remote-ports { list-style: none; margin: 0; padding: 0; }
+.remote-ports { list-style: none; margin: 0; padding: 0; max-width: 640px; }
 .remote-ports li { padding: 10px 0; border-top: 1px solid var(--border); }
 .remote-ports__name { font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
+.remote-single { margin: 18px 0 6px; font-size: 15px; font-weight: 600; color: var(--text-strong); }
 .remote-ports h3 { margin: 14px 0 6px; }
+/* one line each: name and state left, the button right; a question or a note gets the full width */
+.remote-ports li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+.remote-ports li > * { grid-column: 1; }
+.remote-ports li > .remote-switch { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+.remote-ports li > .remote-switch .simple-link { margin-top: 0; }
+.remote-ports li > .remote-switch:has(.remote-ask, .simple-note, .guest-error) { grid-column: 1 / -1; grid-row: auto; }
+.remote-ports li > .remote-switch:has(.remote-ask, .simple-note, .guest-error) .simple-link { margin-top: 8px; }

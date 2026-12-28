@@ -945,6 +945,12 @@
       },
       "port_forward": {
         "name": "Portfreigabe: {name}"
+      },
+      "ddns_entry": {
+        "name": "{service}-Eintrag: {name}"
+      },
+      "vpn_access": {
+        "name": "VPN-Zugang: {name}"
       }
     },
     "button": {
@@ -1046,6 +1052,18 @@
     },
     "no_time_limit": {
       "message": "{entity_id} lässt sich nicht für eine begrenzte Zeit einschalten. Das geht nur bei WireGuard und Portfreigaben."
+    },
+    "vpn_access_in_use": {
+      "message": "{tunnel} ist gerade verbunden. Bist du das selbst oder ist es der Weg zu einem anderen Standort, ist er gesperrt, bis ihn jemand wieder einschaltet. Schalte innerhalb einer Minute noch einmal aus, wenn du ihn trotzdem trennen willst."
+    },
+    "vpn_access_in_use_automation": {
+      "message": "{tunnel} bleibt an: Er ist gerade verbunden, und eine Automation trennt ihn nicht."
+    },
+    "vpn_access_gone": {
+      "message": "Diesen VPN-Zugang gibt es auf dem Router nicht mehr."
+    },
+    "ddns_all_entries_off": {
+      "message": "Alle Einträge sind einzeln ausgeschaltet. Schalte den Eintrag ein, den du brauchst."
     }
   },
   "issues": {

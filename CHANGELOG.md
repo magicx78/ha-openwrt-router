@@ -4,6 +4,20 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Einzeln ausschalten statt nur alles:** Jeder DuckDNS-Eintrag und jeder WireGuard-Zugang (Handy, Laptop, zweiter
+  Standort) hat jetzt einen eigenen Schalter, im Panel und als Entität für Automationen. Die anderen laufen weiter. „Aus“
+  bleibt hier auch nach einem Neustart des Routers. Ein Zugang, der gerade verbunden ist, wird nicht aus Versehen
+  getrennt. VPN-Zugänge gehen auch nur für eine Zeit ([docs/remote-access.md](docs/remote-access.md)).
+
+### Changed
+
+- **Portfreigaben schalten ist leichter zu finden:** In „Einfach“ stehen die Knöpfe auf „Aus dem Internet erreichbar“
+  offen da, nicht mehr hinter einer zugeklappten Zeile. Die großen Knöpfe heißen „Ganzes VPN ausschalten“ und „Alle
+  ausschalten“.
+- Ein einzeln ausgeschalteter DuckDNS-Eintrag bleibt in Panel und Sensor als „ausgeschaltet“ sichtbar.
+
 ## [1.72.0] - 2026-12-28
 
 ### Added

@@ -4863,6 +4863,15 @@ class OpenWrtAPI:
             remote_shell.ddns_command(running),
         )
 
+    async def async_set_ddns_entry(self, entry: str, enabled: bool) -> None:
+        """Switch one DDNS entry for good; the other updaters keep running.
+
+        Over SSH only: a commit over ubus makes procd start all entries.
+        """
+        command = remote_shell.ddns_entry_command(entry, enabled)
+        self.service_actions["ddns"] = time.time()
+        await self._ssh_write(command)
+
     async def _write_or_ssh(
         self, obj: str, method: str, params: dict[str, Any], command: str
     ) -> None:
@@ -4920,6 +4929,21 @@ class OpenWrtAPI:
         """Remove a peer made by async_add_tunnel_peer; 0 or a code."""
         command = remote_shell.remove_peer_command(interface, section)
         return (await self._ssh_tunnel(command))[0]
+
+    # Each peer of its own; only caller: remote_peers.py. Over SSH only, too.
+
+    async def async_read_tunnel_peers(self) -> str:
+        """See remote_shell.peers_command; nothing secret."""
+        rc, out = await self._ssh_tunnel(remote_shell.peers_command())
+        if rc != 0:
+            raise OpenWrtResponseError(f"SSH command failed (rc={rc})")
+        return out
+
+    async def async_set_tunnel_peer(
+        self, interface: str, public_key: str, enabled: bool
+    ) -> None:
+        """Let one existing peer in or keep it out, for good."""
+        await self._ssh_write(remote_shell.peer_command(interface, public_key, enabled))
 
     async def async_read_firewall(self) -> dict[str, Any]:
         """``interfaces`` and ``firewall`` as :meth:`async_read_port_openings`."""

@@ -128,8 +128,9 @@ function Body({ data, api, onDone }: { data: VpnData; api: VpnApi; onDone: () =>
       <div className="settings-info">
         „Verbunden“ heißt: letzter Handshake vor höchstens 3 Minuten. Ein Handy ohne Datenverkehr gilt deshalb als nicht
         verbunden, das ist kein Fehler. Die Mengen zählt der Router seit dem Start des Tunnels, aus seiner Sicht.
-        Private und geteilte Schlüssel liest Home Assistant nicht aus. Ausschalten gilt bei VPN und DynDNS nur bis
-        zum nächsten Neustart des Routers. So sperrst du dich nicht dauerhaft aus.
+        Private und geteilte Schlüssel liest Home Assistant nicht aus. Das ganze VPN oder alle DynDNS-Einträge
+        auszuschalten gilt nur bis zum nächsten Neustart des Routers, so sperrst du dich nicht dauerhaft aus. Einen
+        einzelnen Zugang oder Eintrag auszuschalten gilt, bis du ihn wieder einschaltest.
       </div>
       <div className="settings-info">Stand {new Date(data.checked_at * 1000).toLocaleTimeString('de-DE')} Uhr, wird jede Minute erneuert.</div>
     </>

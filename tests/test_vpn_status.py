@@ -251,6 +251,7 @@ async def test_full_answer_for_an_administrator() -> None:
         "problem": False,
         "switch": "a_remote_wg_wg0",
         "open_until": None,
+        "access": None,
         "devices": {"allowed": False, "hosts": [], "made_here": []},
         "peers": [
             {

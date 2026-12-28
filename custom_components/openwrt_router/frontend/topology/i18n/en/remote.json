@@ -13,5 +13,6 @@
   "Schaltet sich von selbst aus: {0} Uhr.": "Switches off by itself: {0}.",
   "Nur 1 Stunde": "Only 1 hour",
   "Nur {0} Stunden": "Only {0} hours",
-  "Mit einer Zeit schaltet Home Assistant danach von selbst wieder aus.": "With a time, Home Assistant switches it off again by itself afterwards."
+  "Mit einer Zeit schaltet Home Assistant danach von selbst wieder aus.": "With a time, Home Assistant switches it off again by itself afterwards.",
+  "Diesen Zugang gibt es auf dem Router nicht mehr.": "This access is no longer on the router."
 }

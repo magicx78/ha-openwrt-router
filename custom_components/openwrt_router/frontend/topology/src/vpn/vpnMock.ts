@@ -1,5 +1,5 @@
 /** DEV ONLY — invented VPN answers (?vpnmock=scenario); dropped from the production build. */
-import type { Ddns, VpnApi, VpnData, VpnPeer, VpnStatus } from './vpnApi';
+import type { Ddns, VpnAccess, VpnApi, VpnData, VpnPeer, VpnStatus } from './vpnApi';
 
 function peer(name: string | null, ago: number | null, rx: number, tx: number, n: number, now: number): VpnPeer {
   return {
@@ -10,7 +10,7 @@ function peer(name: string | null, ago: number | null, rx: number, tx: number, n
   };
 }
 
-export const VPN_SCENARIOS = ['usual', 'idle', 'down', 'off', 'ddns', 'ddnsproblem', 'ddnswrong', 'timed', 'two', 'missing', 'denied', 'unreachable', 'none'] as const;
+export const VPN_SCENARIOS = ['usual', 'idle', 'down', 'off', 'ddns', 'ddnsproblem', 'ddnswrong', 'ddnsone', 'timed', 'two', 'missing', 'denied', 'unreachable', 'none'] as const;
 
 export function mockVpn(scenario = 'usual', admin = true): VpnData {
   const now = Math.floor(Date.now() / 1000);
@@ -22,11 +22,14 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
   ];
   const wg0 = { name: 'wg0', up: true as boolean | null, problem: false, switch: 'switch.beispiel_wireguard_wg0', open_until: null as string | null,
     devices: { allowed: scenario !== 'usual', hosts: ['beispiel1.example.org'], made_here: [{ id: 'ha_vpn_00000001', name: 'Tablet Beispiel', created: now - 864_000 }] },
+    access: ['Handy Beispiel', 'Ferienhaus', 'Laptop'].map((name, i) => ({
+      id: `a${i}`, name, enabled: i < 2, switch: `switch.beispiel_vpn_zugang_${i}`, open_until: null as string | null,
+    })) as VpnAccess[] | null,
     status: 'ok' as VpnStatus, listen_port: 51820, peers: peers as VpnPeer[] | null };
   const ddns: Ddns = {
     name: 'DuckDNS', state: 'running', reason: null, switch: 'switch.beispiel_duckdns',
     entries: ['duckdns_haus', 'duckdns_garten'].map((name, i) => ({
-      name, state: 'running', reason: null, last_update: now - 5_400 * (i + 1), address_ok: true as boolean | null, domain: `beispiel${i + 1}.example.org`, ip: '198.51.100.99',
+      name, enabled: true, switch: `switch.beispiel_duckdns_${i}`, state: 'running', reason: null, last_update: now - 5_400 * (i + 1), address_ok: true as boolean | null, domain: `beispiel${i + 1}.example.org`, ip: '198.51.100.99',
     })),
   };
   const routers = [{ id: 'gw', name: 'Hauptrouter', known: true, tunnels: [wg0], ddns: null as Ddns | null }];
@@ -40,6 +43,7 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     Object.assign(ddns, { state: 'problem', reason: 'wrong_address' });
     Object.assign(ddns.entries[0], { state: 'problem', reason: 'wrong_address', address_ok: false });
   }
+  if (scenario === 'ddnsone') Object.assign(ddns.entries[1], { enabled: false, state: 'off' });
   if (scenario === 'timed') wg0.open_until = new Date((now + 3_600) * 1000).toISOString();
   if (scenario === 'off') {
     Object.assign(wg0, { up: false, peers: [] });
@@ -48,7 +52,7 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
   }
   if (scenario === 'idle') wg0.peers = peers.slice(2);
   if (scenario === 'down') Object.assign(wg0, { up: false, problem: true, peers: [] });
-  if (scenario === 'missing' || scenario === 'denied') Object.assign(wg0, { status: scenario, peers: null });
+  if (scenario === 'missing' || scenario === 'denied') Object.assign(wg0, { status: scenario, peers: null, access: null });
   if (scenario === 'unreachable') Object.assign(wg0, { up: null, status: scenario, peers: null });
   if (scenario === 'none') routers.length = 0;
   if (scenario === 'two') {
@@ -63,8 +67,8 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     checked_at: now, admin,
     routers: routers.map(r => ({
       ...r,
-      ddns: r.ddns && { ...r.ddns, switch: undefined, entries: r.ddns.entries.map(({ domain: _d, ip: _i, ...e }) => e) },
-      tunnels: r.tunnels.map(({ listen_port: _port, switch: _switch, open_until: _until, devices: _devices, ...t }) => ({
+      ddns: r.ddns && { ...r.ddns, switch: undefined, entries: r.ddns.entries.map(({ domain: _d, ip: _i, switch: _s, ...e }) => e) },
+      tunnels: r.tunnels.map(({ listen_port: _port, switch: _switch, open_until: _until, devices: _devices, access: _access, ...t }) => ({
         ...t, peers: t.peers && t.peers.map(({ key_hint: _k, endpoint: _e, allowed_ips: _a, ...p }) => p),
       })),
     })),

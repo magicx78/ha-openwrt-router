@@ -165,6 +165,8 @@ BUNDLE_VERSIONS = {
     "b9b89298c6dd2f52f991a2c95ebb3f7c4b13f399d89b8ed9b96ddbd2afd74798": "20261228-r171-1",
     # a new device for the VPN with a QR code
     "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
+    # remote access: every VPN access and DynDNS entry on its own, port buttons in sight
+    "94ae8478e2548a0206959b2b1b3be43355ba9aba175fa8e173affdeb4e759d13": "20261228-einzeln-1",
 }
 
 CDN_HOSTS = (

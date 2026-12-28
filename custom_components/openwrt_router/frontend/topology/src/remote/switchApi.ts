@@ -24,6 +24,7 @@ export function createSetSwitch(getHass: () => HassLike | null): SetSwitch {
 const TEXT: Record<string, string> = {
   remote_not_allowed: 'Das dürfen nur Administratoren.',
   port_forward_gone: 'Diese Portfreigabe gibt es auf dem Router so nicht mehr. Drücke auf „Neu prüfen“.',
+  vpn_access_gone: 'Diesen Zugang gibt es auf dem Router nicht mehr.',
   repair_running: 'Auf dem Router läuft gerade eine Reparatur. Versuche es in ein paar Minuten noch einmal.',
 };
 

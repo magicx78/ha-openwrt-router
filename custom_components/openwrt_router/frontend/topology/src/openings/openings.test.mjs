@@ -153,5 +153,7 @@ test('port forwards can be switched where the option is on, else the way there i
   assert.match(html, /Der Schalter ist in Home Assistant deaktiviert/);
   assert.match(render(M.OpeningsCard, await mock('none')), /Option „Portfreigaben als Schalter“ einschalten/);
   assert.match(render(M.OpeningsCard, { routers: [M.mockRouter({ switches: [] })] }), /keine Portfreigabe zum Schalten/);
-  assert.doesNotMatch(render(M.OpeningsCard, await mock('unreadable')), /schalten<\/summary>/);
+  assert.doesNotMatch(render(M.OpeningsCard, await mock('unreadable')), /ausschalten<\/h3>/);
+  // in plain sight, not behind a line to open
+  assert.match(render(M.OpeningsCard, await mock('default')).split('<details')[0], /ausschalten<\/h3>.*aria-label="Portfreigabe Webseite einschalten"/s);
 });

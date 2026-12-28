@@ -37,10 +37,12 @@ from .remote_model import (
     UNKNOWN_STATE,
     ddns_entries,
     ddns_entry_state,
-    ddns_name,
+    ddns_known,
+    ddns_service_name,
     ddns_state,
 )
 from .remote_model import tunnels as tunnel_states
+from .remote_peers import async_get_peers
 from .topology_panel import KEY_HASS, _IntelView
 
 _LOGGER = logging.getLogger(__name__)
@@ -70,8 +72,8 @@ DENIED: Final = "denied"  # the login may not call it
 UNREACHABLE: Final = "unreachable"
 FAILED: Final = "failed"
 
-_ADMIN_TUNNEL: Final = ("listen_port", "switch", "open_until", "devices")
-_ADMIN_DDNS_ENTRY: Final = ("domain", "ip")
+_ADMIN_TUNNEL: Final = ("listen_port", "switch", "open_until", "devices", "access")
+_ADMIN_DDNS_ENTRY: Final = ("domain", "ip", "switch")
 _ADMIN_PEER: Final = ("key_hint", "endpoint", "allowed_ips")
 
 
@@ -254,7 +256,7 @@ def build_ddns(
     data: Any, now: float, addresses: Mapping[str, str] | None = None
 ) -> dict[str, Any] | None:
     """The DDNS entries of one router; None when none is set up."""
-    entries = ddns_entries(data)
+    entries = ddns_known(data)
     if not entries:
         return None
     overall = ddns_state(data, now, addresses)
@@ -264,6 +266,7 @@ def build_ddns(
         rows.append(
             {
                 "name": _text(entry.get("section")),
+                "enabled": entry.get("enabled") is True,
                 "state": found.state,
                 "reason": found.reason,
                 "last_update": entry.get("last_update"),
@@ -272,7 +275,7 @@ def build_ddns(
             }
         )
     return {
-        "name": ddns_name(entries),
+        "name": ddns_service_name(data),
         "state": overall.state,
         "reason": overall.reason,
         "entries": rows,
@@ -297,13 +300,23 @@ async def _ask(coordinator: Any) -> tuple[str, dict[str, Any] | None]:
         return FAILED, None
 
 
-async def connected_peers(coordinator: Any, name: str) -> int:
-    """How many peers use this tunnel right now.
+async def connected_peers(
+    coordinator: Any, name: str, public_key: str | None = None
+) -> int:
+    """How many peers use this tunnel right now; with a key: only this one.
 
     Asks the router. Raises OpenWrtMethodNotFoundError when it never tells,
     another error when it does not answer.
     """
     answer = await coordinator.api.async_read_wireguard()
+    if public_key is not None:
+        instance = answer.get(name) or {}
+        peers = [
+            peer
+            for peer in instance.get("peers") or []
+            if isinstance(peer, Mapping) and peer.get("public_key") == public_key
+        ]
+        answer = {name: {**instance, "peers": peers}}
     data = coordinator.data
     offset = clock_offset(
         getattr(data, "localtime", None), getattr(data, "localtime_at", None)
@@ -321,7 +334,13 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
     data = getattr(coordinator, "data", None)
     if data is None:
         return None
-    from .remote_entities import ddns_uid, open_until, switch_entity_id, tunnel_uid
+    from .remote_entities import (
+        ddns_entry_uid,
+        ddns_uid,
+        open_until,
+        switch_entity_id,
+        tunnel_uid,
+    )
     from .vpn_devices import async_devices
 
     ddns = build_ddns(data, time.time(), address_reasons(hass, entry.entry_id, data))
@@ -335,6 +354,10 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
                     verdicts.get(str(row["name"]), "unknown"), False
                 )
         ddns["switch"] = switch_entity_id(hass, ddns_uid(entry.entry_id))
+        for row in ddns["entries"]:
+            row["switch"] = switch_entity_id(
+                hass, ddns_entry_uid(entry.entry_id, str(row["name"]))
+            )
         if coordinator.last_update_success is not True:
             ddns.update(state=None, reason=None)
             for row in ddns["entries"]:
@@ -351,6 +374,7 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
     )
     tunnels = build_tunnels(interfaces, status, answer, offset, time.time())
     states = tunnel_states(data)
+    access = async_get_peers(hass, entry.entry_id)
     for tunnel in tunnels:
         name = tunnel["name"]
         # why it is down: switched off, or it should run and does not
@@ -360,6 +384,7 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
         uid = tunnel_uid(entry.entry_id, name)
         tunnel["switch"] = switch_entity_id(hass, uid)
         tunnel["open_until"] = open_until(hass, uid, tunnel["up"])
+        tunnel["access"] = None if access is None else access.panel_rows(name)
         tunnel["devices"] = await async_devices(hass, entry, name, data)
     return {**base, "known": True, "tunnels": tunnels}
 
