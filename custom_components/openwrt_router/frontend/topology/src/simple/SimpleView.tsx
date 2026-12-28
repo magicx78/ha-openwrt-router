@@ -52,6 +52,8 @@ import { LinksCard } from '../links/LinksCard';
 import type { LinksApi } from '../links/linksModel';
 import { ChoiceCard } from '../choice/ChoiceCard';
 import type { ChoiceApi } from '../choice/choiceModel';
+import { TroubleCard } from '../trouble/TroubleCard';
+import type { TroubleApi } from '../trouble/troubleModel';
 import { PlacementCard } from '../placement/PlacementCard';
 import type { PlacementApi } from '../placement/placementApi';
 import { InternetHelp } from '../helpcheck/InternetHelp';
@@ -84,6 +86,8 @@ interface Props {
   /** Router tests; absent in tests of other cards. */
   links?: LinksApi;
   choice?: ChoiceApi;
+  /** Devices that keep dropping out. */
+  trouble?: TroubleApi;
   /** Help with placing the routers; administrators only. */
   placement?: PlacementApi;
   /** "Mein Internet geht nicht"; absent in tests of other cards. */
@@ -180,7 +184,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, night, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -320,6 +324,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         {placement && !data.noRouters && <Fold hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?"><PlacementCard api={placement} /></Fold>}
 
         {links && !data.noRouters && <Fold><LinksCard api={links} /></Fold>}
+
+        {trouble && !data.noRouters && <Fold><TroubleCard api={trouble} /></Fold>}
 
         {choice && !data.noRouters && <Fold><ChoiceCard api={choice} /></Fold>}
 

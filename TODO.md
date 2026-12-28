@@ -66,10 +66,12 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (69)
+### Braucht die echte Anlage (70)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Sorgenkinder nach einer Woche ansehen:** Stimmen die Geräte, die Gründe und die Startwerte (10 Abbrüche an 3 Tagen)?
+  Bleiben Handys, die kurz aus dem Haus gehen, und Batteriegeräte draußen? (docs/trouble-devices.md)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -624,6 +626,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
   neu gestartet (nennt auf 2,4 GHz jetzt die richtigen Nachbarn), usteer auf ap3 nur für das Haupt-WLAN
   eingerichtet (die anderen Router sehen ap3), Haupt-WLAN an ap5 auf 5 GHz nur noch auf Kanal 100. Kein Gerät verloren.
+
+### Sorgenkinder (2026-12-28, docs/trouble-devices.md)
+
+- [x] Zählung ohne Schlafen, Weggehen, Router-Wechsel und Ausfälle, Gründe, Karte in „Einfach“, Abschnitt in „Stabilität“.
+  Geprüft mit fünf simulierten Tagen an zwei Routern und im Browser (Rechner, iPad, Handy).
+- [ ] An der echten Anlage nach einer Woche ansehen (oben unter „Braucht die echte Anlage“).
 
 ### Hilfe beim Aufstellen (2026-12-28, docs/router-placement.md)
 

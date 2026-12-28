@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Sorgenkinder** ([docs/trouble-devices.md](docs/trouble-devices.md)): eine Liste der WLAN-Geräte, die immer wieder
+  rausfliegen, mit Grund oder Vermutung und einem Rat. In „Einfach“ als eigene Zeile, in „Experte“ oben unter Diagnose,
+  „Stabilität“. Schlafende Geräte, Router-Wechsel, Ausschalten, Weggehen und Neustarts der Router zählen nicht. Gezählt
+  wird ab dieser Version; ein Urteil gibt es nach drei Tagen. Kein neuer Router-Aufruf.
+
 ### Fixed
 
 - **„Router richtig aufstellen“: Das eigene Handy war in der Liste nicht zu finden.** Statt einer langen Liste mit

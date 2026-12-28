@@ -168,6 +168,8 @@ BUNDLE_VERSIONS = {
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
     "9aca9577b1cd2474def996332d647c7d3e451734a6b74bee867e4fa4b47737bd": "20261228-names-1",
+    # devices that keep dropping out
+    "64a0b73631cdddae3f5ff14f856a78099df37ec07cdbcbda62253c94303f52d7": "20261228-trouble-1",
 }
 
 CDN_HOSTS = (
