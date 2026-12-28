@@ -2010,6 +2010,80 @@ class OpenWrtAPI:
         _LOGGER.debug("Successfully authenticated with router")
         return await self.get_router_info()
 
+    async def async_accepts_any_password(self) -> bool:
+        """True when the router lets this user in with a password nobody set.
+
+        A freshly installed OpenWrt has no password: rpcd then accepts every
+        input (``rpc_login_test_password``, "password is not set"). One login
+        with a random password tells the two apart. The probe session is
+        destroyed again; the client's own session is not touched. Used by
+        the setup dialog only (docs/setup-guide.md), never by the poll.
+
+        False when the router could not be asked: no finding is no warning.
+        """
+        payload = self._build_call(
+            UBUS_SESSION_OBJECT_LOGIN,
+            UBUS_SESSION_METHOD_LOGIN,
+            {
+                "username": self._username,
+                "password": secrets.token_urlsafe(24),
+                "timeout": 30,
+            },
+            use_default_session=True,
+        )
+        try:
+            result = await self._raw_call(payload)
+        except (
+            OpenWrtAuthError,
+            OpenWrtConnectionError,
+            OpenWrtTimeoutError,
+            OpenWrtMethodNotFoundError,
+            OpenWrtResponseError,
+        ):
+            return False
+        token = (result or {}).get("ubus_rpc_session")
+        if not token or token == DEFAULT_SESSION_ID:
+            return False
+        if token != self._token:
+            # the probe session frees itself; best effort like _destroy_session
+            self._rpc_id += 1
+            with contextlib.suppress(Exception):
+                await self._raw_call(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": self._rpc_id,
+                        "method": "call",
+                        "params": [
+                            token,
+                            UBUS_SESSION_OBJECT_LOGIN,
+                            UBUS_SESSION_METHOD_DESTROY,
+                            {"ubus_rpc_session": token},
+                        ],
+                    }
+                )
+        return True
+
+    async def async_set_login_password(self, new_password: str) -> None:
+        """Give the logged-in user a password (LuCI's own ``luci setPassword``).
+
+        The same call the router's web page makes under "System,
+        Administration". Called only from the setup dialog, after the owner
+        typed the new password there. Afterwards this client logs in with it.
+
+        Raises:
+            OpenWrtResponseError: the router did not confirm the change.
+            OpenWrtAuthError: the login may not change the password.
+        """
+        result = await self._call(
+            "luci",
+            "setPassword",
+            {"username": self._username, "password": new_password},
+        )
+        if result.get("result") is not True:
+            raise OpenWrtResponseError("Router did not confirm the new password")
+        self._password = new_password  # never logged
+        await self.login()
+
     async def check_capabilities(self) -> dict[str, bool]:
         """Check which ubus capabilities are available on this router.
 

@@ -20,6 +20,7 @@ import { KnownDevices } from '../records/KnownDevices';
 import { RecordEdit, useRecordApi } from '../records/RecordForm';
 import { recordFacts } from '../records/recordModel';
 import { GuestWifiCard } from './GuestWifiCard';
+import { Fold } from './Fold';
 import type { GuestApi } from './guestApi';
 import { PauseCard } from '../pause/PauseCard';
 import type { PauseApi } from '../pause/pauseApi';
@@ -222,13 +223,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           </section>
         )}
 
-        {usage && !data.noRouters && <UsageCard api={usage} />}
-
-        {guest && <GuestWifiCard api={guest} />}
-
-        {pause && <PauseCard api={pause} refreshKey={data.timestamp} />}
-
-        <section className="simple-card">
+        <section className="simple-card simple-devices">
           <h2>Geräte</h2>
           <label className="simple-search">
             <IconSearch size={18} />
@@ -267,9 +262,21 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           )}
         </section>
 
+        {!data.noRouters && <h2 className="simple-more">Mehr über dein Netzwerk</h2>}
+
+        {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
+
+        {usage && !data.noRouters && <Fold><UsageCard api={usage} /></Fold>}
+
+        {pause && <Fold hint="Einem Gerät das Internet sperren und wieder freigeben"><PauseCard api={pause} refreshKey={data.timestamp} /></Fold>}
+
         {routers.length > 0 && (
-          <section className="simple-card">
-            <h2>Router</h2>
+          <Fold
+            quiet
+            title="Router"
+            tone={running < routers.length ? 'bad' : 'ok'}
+            status={running < routers.length ? `${running} von ${routers.length} laufen` : routers.length === 1 ? 'Der Router läuft' : `Alle ${routers.length} laufen`}
+          >
             <ul className="simple-list simple-routers">
               {routers.map(r => (
                 <li key={r.id} className={`simple-router simple-tone--${r.tone}`}>
@@ -283,30 +290,30 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
                 </li>
               ))}
             </ul>
-          </section>
+          </Fold>
         )}
 
-        {links && !data.noRouters && <LinksCard api={links} />}
+        {links && !data.noRouters && <Fold><LinksCard api={links} /></Fold>}
 
-        {vpn && !data.noRouters && <VpnCard api={vpn} />}
+        {internetLog && !data.noRouters && <Fold hint="Wann und wie lange das Internet weg war"><InternetLogCard load={internetLog} refreshKey={data.timestamp} /></Fold>}
 
-        {firmware && <FirmwareCard api={firmware} />}
+        {weekly && <Fold quiet><WeeklyCard api={weekly} /></Fold>}
 
-        {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
+        {security && !data.noRouters && <Fold><SecurityCard client={security} /></Fold>}
 
-        {heal && !data.noRouters && <HealCard api={heal} />}
+        {openings && !data.noRouters && <Fold><OpeningsCard api={openings} /></Fold>}
 
-        {tune && !data.noRouters && <TuneCard api={tune} />}
+        {vpn && !data.noRouters && <Fold><VpnCard api={vpn} /></Fold>}
 
-        {security && !data.noRouters && <SecurityCard client={security} />}
+        {firmware && <Fold hint="Neue Software für deine Router"><FirmwareCard api={firmware} /></Fold>}
 
-        {backups && !data.noRouters && <BackupsCard api={backups} />}
+        {backups && !data.noRouters && <Fold><BackupsCard api={backups} /></Fold>}
 
-        {openings && !data.noRouters && <OpeningsCard api={openings} />}
+        {heal && !data.noRouters && <Fold><HealCard api={heal} /></Fold>}
 
-        {weekly && <WeeklyCard api={weekly} />}
+        {tune && !data.noRouters && <Fold><TuneCard api={tune} /></Fold>}
 
-        <section className="simple-card">
+        <section className="simple-card simple-help-card">
           <h2>Hilfe</h2>
           {HELP.map(([q, a]) => (
             <details key={q} className="simple-help">
@@ -321,7 +328,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         </section>
 
         {!Number.isNaN(updated.getTime()) && (
-          <footer className="simple-note">
+          <footer className="simple-note simple-foot">
             Stand {updated.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr, wird alle 30 Sekunden erneuert.
           </footer>
         )}

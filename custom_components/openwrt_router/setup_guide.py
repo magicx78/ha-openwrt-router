@@ -92,6 +92,40 @@ def parse_address(raw: str) -> TypedAddress | None:
     return TypedAddress(host, port, PROTOCOL_HTTPS_INSECURE if https else PROTOCOL_HTTP)
 
 
+# A router password is typed rarely and kept for years: length beats rules.
+MIN_PASSWORD_LENGTH = 10
+ERROR_PASSWORD_SHORT = "password_short"
+ERROR_PASSWORD_MISMATCH = "password_mismatch"
+ERROR_PASSWORD_SIMPLE = "password_simple"
+ERROR_PASSWORD_NOT_SET = "password_not_set"
+ERROR_PASSWORD_STILL_MISSING = "password_still_missing"
+
+
+# rows people type when asked for "any" password
+_RUNS = (
+    "0123456789" * 3,
+    "abcdefghijklmnopqrstuvwxyz" * 2,
+    "qwertzuiopasdfghjklyxcvbnm",
+    "qwertyuiopasdfghjklzxcvbnm",
+)
+
+
+def password_problem(new: str, repeat: str) -> str | None:
+    """Why a new router password is refused; None when it is fine.
+
+    Deliberately few rules: long enough, typed twice the same, and not one
+    character repeated or a plain run like ``1234567890``.
+    """
+    if new != repeat:
+        return ERROR_PASSWORD_MISMATCH
+    if len(new) < MIN_PASSWORD_LENGTH:
+        return ERROR_PASSWORD_SHORT
+    low = new.lower()
+    if len(set(low)) < 4 or any(low in run or low in run[::-1] for run in _RUNS):
+        return ERROR_PASSWORD_SIMPLE
+    return None
+
+
 def missing_features(capabilities: Mapping[str, bool]) -> frozenset[str]:
     """Features that do not work, without the optional LLDP."""
     return frozenset(

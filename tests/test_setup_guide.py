@@ -408,3 +408,139 @@ def test_every_step_has_texts(name) -> None:
     assert {"name_unknown", "router_service"} <= set(config["error"])
     assert config["create_entry"]["router_added"]
     assert "acl_auto_deploy" in flat_texts(texts["options"]["step"]["init"])["data"]
+
+
+# --- a router without a password ---------------------------------------------
+
+
+async def test_router_with_password_is_not_asked(guide) -> None:
+    """The probe is one refused login; the usual rights step follows."""
+    async with running_router(SimRouter()) as router:
+        flow = guide(router.port)
+        menu = await _to_rights(flow)
+        assert menu["step_id"] == "rights_missing"
+        assert router.writes == []
+        assert router.password == PASSWORD
+
+
+async def test_new_router_gets_a_password(guide) -> None:
+    """Empty field, warning, new password typed twice: set, proven, stored."""
+    async with running_router(SimRouter(password=None)) as router:
+        flow = guide(router.port)
+        await flow.async_step_user({"device_kind": "router_guided"})
+        await flow.async_step_guide_address({"host": HOST})
+        warn = await flow.async_step_guide_login({"username": "root", "password": ""})
+        assert (warn["type"], warn["step_id"]) == ("menu", "no_password")
+        assert warn["menu_options"][0] == "password_set"
+        assert router.writes == []  # the warning itself changes nothing
+
+        form = await _choose(flow, warn, "password_set")
+        assert form["step_id"] == "password_set"
+        for new, repeat, error in (
+            ("kurz", "kurz", "password_short"),
+            ("drei Wörter hier", "drei Woerter hier", "password_mismatch"),
+            ("1234567890", "1234567890", "password_simple"),
+            ("aaaaaaaaaaaa", "aaaaaaaaaaaa", "password_simple"),
+        ):
+            refused = await flow.async_step_password_set(
+                {"new_password": new, "new_password_repeat": repeat}
+            )
+            assert refused["errors"] == {"base": error}
+        assert router.writes == []
+        assert router.password is None
+
+        good = "Apfel Lampe Fahrrad 7"
+        menu = await flow.async_step_password_set(
+            {"new_password": good, "new_password_repeat": good}
+        )
+        assert menu["step_id"] == "rights_missing"
+        assert router.password == good
+        assert router.writes == [("luci", "setPassword")]
+
+        entry = await _choose(flow, menu, "finish_unchanged")
+    assert entry["type"] == "create_entry"
+    assert entry["data"]["password"] == good
+
+
+async def test_password_the_router_did_not_keep(guide) -> None:
+    """The router says no: an error, and the entry keeps what was typed."""
+    async with running_router(SimRouter(password=None, keeps_password=False)) as router:
+        flow = guide(router.port)
+        await flow.async_step_user({"device_kind": "router_guided"})
+        await flow.async_step_guide_address({"host": HOST})
+        warn = await flow.async_step_guide_login({"username": "root", "password": "x"})
+        await _choose(flow, warn, "password_set")
+        good = "Apfel Lampe Fahrrad 7"
+        shown = await flow.async_step_password_set(
+            {"new_password": good, "new_password_repeat": good}
+        )
+        assert shown["step_id"] == "password_set"
+        assert shown["errors"] == {"base": "password_not_set"}
+        assert flow._user_data["password"] == "x"
+
+
+async def test_password_set_in_the_browser(guide) -> None:
+    """"I did it myself": refused while the router is open, fine afterwards."""
+    async with running_router(SimRouter(password=None)) as router:
+        flow = guide(router.port)
+        await flow.async_step_user({"device_kind": "router_guided"})
+        await flow.async_step_guide_address({"host": HOST})
+        warn = await flow.async_step_guide_login({"username": "root", "password": ""})
+        form = await _choose(flow, warn, "password_done")
+        assert form["step_id"] == "password_done"
+        still = await flow.async_step_password_done({"password": "mine"})
+        assert still["errors"] == {"base": "password_still_missing"}
+
+        router.password = "mine in the browser"
+        wrong = await flow.async_step_password_done({"password": "typo"})
+        assert wrong["errors"] == {"base": "invalid_auth"}
+        menu = await flow.async_step_password_done({"password": router.password})
+        assert menu["step_id"] == "rights_missing"
+        assert flow._user_data["password"] == "mine in the browser"
+        assert router.writes == []
+
+
+async def test_going_on_without_a_password_is_a_choice(guide) -> None:
+    async with running_router(SimRouter(password=None)) as router:
+        flow = guide(router.port)
+        await flow.async_step_user({"device_kind": "router_guided"})
+        await flow.async_step_guide_address({"host": HOST})
+        warn = await flow.async_step_guide_login({"username": "root", "password": ""})
+        assert warn["menu_options"][-1] == "password_skip"
+        menu = await _choose(flow, warn, "password_skip")
+        assert menu["step_id"] == "rights_missing"
+        assert router.writes == []
+
+
+async def test_hand_filled_form_warns_too(guide) -> None:
+    """The form for experienced users ends in the same warning."""
+    async with running_router(SimRouter(password=None)) as router:
+        flow = guide(router.port)
+        warn = await flow.async_step_router(
+            {
+                "host": HOST,
+                "port": router.port,
+                "protocol": "http",
+                "username": "root",
+                "password": "anything",
+            }
+        )
+        assert (warn["type"], warn["step_id"]) == ("menu", "no_password")
+
+
+def test_new_steps_have_texts_in_both_languages() -> None:
+    base = Path(cf.__file__).parent
+    for name in ("strings.json", "translations/de.json", "translations/en.json"):
+        texts = json.loads((base / name).read_text(encoding="utf-8"))["config"]
+        menu = texts["step"]["no_password"]["menu_options"]
+        assert set(menu) == {"password_set", "password_done", "password_skip"}
+        for step in ("password_set", "password_done"):
+            assert texts["step"][step]["title"]
+        for error in (
+            "password_short",
+            "password_mismatch",
+            "password_simple",
+            "password_not_set",
+            "password_still_missing",
+        ):
+            assert texts["error"][error]

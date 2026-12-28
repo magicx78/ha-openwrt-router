@@ -255,7 +255,7 @@
       },
       "guide_login": {
         "title": "Schritt 2 von 3: Anmelden",
-        "description": "OpenWrt gefunden unter **{address}**.\n\nMelde dich mit denselben Daten an wie auf der Weboberfläche des Routers. Hast du dort noch kein Passwort vergeben, lege zuerst eines fest (im Browser unter „System“ und dann „Administration“).\n\nHome Assistant speichert das Passwort bei sich und schickt es nur an diesen Router. Beginnt die Adresse mit `http://`, geht es unverschlüsselt durch dein Heimnetz.",
+        "description": "OpenWrt gefunden unter **{address}**.\n\nMelde dich mit denselben Daten an wie auf der Weboberfläche des Routers. Hat der Router noch kein Passwort, lass das Feld leer: Home Assistant hilft dir im nächsten Schritt, eines zu vergeben.\n\nHome Assistant speichert das Passwort bei sich und schickt es nur an diesen Router. Beginnt die Adresse mit `http://`, geht es unverschlüsselt durch dein Heimnetz.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -263,6 +263,36 @@
         "data_description": {
           "username": "Bei OpenWrt fast immer „root“",
           "password": "Das Passwort der Router-Oberfläche, nicht das WLAN-Passwort"
+        }
+      },
+      "no_password": {
+        "title": "Dieser Router hat noch kein Passwort",
+        "description": "**{name}** lässt im Moment jeden herein, der in deinem Netz ist: Die Anmeldung als „{user}“ klappt mit jeder Eingabe. So kommt ein neues OpenWrt aus der Verpackung.\n\nWer am Router angemeldet ist, kann das WLAN-Passwort lesen, den Internetverkehr umleiten und andere aussperren. Vergib deshalb jetzt ein Passwort. Es dauert eine Minute.",
+        "menu_options": {
+          "password_set": "Jetzt ein Passwort vergeben (empfohlen)",
+          "password_done": "Ich habe es im Browser selbst vergeben",
+          "password_skip": "Ohne Passwort weiter (nicht empfohlen)"
+        }
+      },
+      "password_set": {
+        "title": "Passwort für den Router vergeben",
+        "description": "Home Assistant trägt das Passwort auf **{name}** ein und merkt es sich. Sonst ändert sich am Router nichts.\n\n- Mindestens {min_length} Zeichen. Gut sind drei oder vier Wörter hintereinander, die nur du kennst.\n- Nimm nicht das WLAN-Passwort.\n- Es gilt danach auch für die Weboberfläche des Routers ({address}), dort als Benutzer „{user}“. **Schreib es dir auf.**",
+        "data": {
+          "new_password": "Neues Passwort",
+          "new_password_repeat": "Neues Passwort wiederholen"
+        },
+        "data_description": {
+          "new_password_repeat": "Zur Sicherheit ein zweites Mal, damit ein Tippfehler dich nicht aussperrt"
+        }
+      },
+      "password_done": {
+        "title": "Mit dem neuen Passwort anmelden",
+        "description": "So vergibst du es im Browser: {address} öffnen, „System“, dann „Administration“, Passwort zweimal eintragen, „Speichern“.\n\nGib das neue Passwort danach hier ein. Home Assistant prüft, ob der Router jetzt geschützt ist.",
+        "data": {
+          "password": "Passwort"
+        },
+        "data_description": {
+          "password": "Das Passwort, das du eben am Router vergeben hast"
         }
       },
       "router": {
@@ -382,7 +412,7 @@
       },
       "discovery_confirm": {
         "title": "OpenWrt-Router gefunden",
-        "description": "Home Assistant hat den OpenWrt-Router **{name}** unter **{host}** selbst gefunden. Gib seine Zugangsdaten ein, dann führt dich der Startassistent durch die Rechte. Ohne dein Ja ändert sich auf dem Router nichts.\n\nEin fabrikneuer Router hat noch kein Passwort und nimmt hier jede Eingabe an. Öffne deshalb zuerst {address}, lege dort ein Passwort fest und gib es dann hier ein.\n\nDu möchtest diesen Router nicht? Schließe das Fenster und wähle auf der Karte „Ignorieren“.",
+        "description": "Home Assistant hat den OpenWrt-Router **{name}** unter **{host}** selbst gefunden. Gib seine Zugangsdaten ein, dann führt dich der Startassistent durch die Rechte. Ohne dein Ja ändert sich auf dem Router nichts.\n\nEin fabrikneuer Router hat noch kein Passwort. Lass das Feld dann leer: Home Assistant merkt das und hilft dir im nächsten Schritt, eines zu vergeben.\n\nDu möchtest diesen Router nicht? Schließe das Fenster und wähle auf der Karte „Ignorieren“.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -404,7 +434,12 @@
       "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
       "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",
       "name_unknown": "Diesen Namen kennt dein Netz nicht. Prüfe die Schreibweise oder gib die IP-Adresse ein.",
-      "router_service": "Der Router antwortet, aber sein Anmeldedienst (rpcd) arbeitet nicht richtig. Starte den Router neu und versuche es nach zwei Minuten noch einmal."
+      "router_service": "Der Router antwortet, aber sein Anmeldedienst (rpcd) arbeitet nicht richtig. Starte den Router neu und versuche es nach zwei Minuten noch einmal.",
+      "password_short": "Das Passwort ist zu kurz. Es braucht mindestens 10 Zeichen.",
+      "password_mismatch": "Die beiden Eingaben sind verschieden. Tippe das Passwort zweimal gleich ein.",
+      "password_simple": "Dieses Passwort ist zu leicht zu erraten. Nimm keine Zahlenreihe und nicht immer dasselbe Zeichen.",
+      "password_not_set": "Der Router hat das Passwort nicht übernommen. Versuche es noch einmal oder vergib es im Browser auf der Weboberfläche des Routers.",
+      "password_still_missing": "Der Router lässt weiterhin jeden herein. Das Passwort wurde dort wohl nicht gespeichert."
     },
     "abort": {
       "already_configured": "Dieser Router ist bereits konfiguriert.",

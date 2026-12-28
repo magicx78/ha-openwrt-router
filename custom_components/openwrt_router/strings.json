@@ -255,7 +255,7 @@
       },
       "guide_login": {
         "title": "Step 2 of 3: Log in",
-        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If you have not set a password there yet, set one first (in the browser under \"System\", then \"Administration\").\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network.",
+        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If the router has no password yet, leave the field empty: Home Assistant helps you set one in the next step.\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network.",
         "data": {
           "username": "Username",
           "password": "Password"
@@ -263,6 +263,36 @@
         "data_description": {
           "username": "Almost always \"root\" on OpenWrt",
           "password": "The password of the router interface, not the Wi-Fi password"
+        }
+      },
+      "no_password": {
+        "title": "This router has no password yet",
+        "description": "Right now **{name}** lets in anyone on your network: logging in as \"{user}\" works with any input. That is how a new OpenWrt comes out of the box.\n\nWhoever is logged in to the router can read the Wi-Fi password, redirect your internet traffic and lock others out. So set a password now. It takes a minute.",
+        "menu_options": {
+          "password_set": "Set a password now (recommended)",
+          "password_done": "I have set one myself in the browser",
+          "password_skip": "Continue without a password (not recommended)"
+        }
+      },
+      "password_set": {
+        "title": "Set a password for the router",
+        "description": "Home Assistant sets the password on **{name}** and remembers it. Nothing else changes on the router.\n\n- At least {min_length} characters. Three or four words in a row that only you know work well.\n- Do not use the Wi-Fi password.\n- Afterwards it also applies to the router's web page ({address}), there as user \"{user}\". **Write it down.**",
+        "data": {
+          "new_password": "New password",
+          "new_password_repeat": "Repeat the new password"
+        },
+        "data_description": {
+          "new_password_repeat": "A second time to be safe, so a typo does not lock you out"
+        }
+      },
+      "password_done": {
+        "title": "Log in with the new password",
+        "description": "How to set it in the browser: open {address}, \"System\", then \"Administration\", enter the password twice, \"Save\".\n\nThen enter the new password here. Home Assistant checks that the router is protected now.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The password you have just set on the router"
         }
       },
       "router": {
@@ -382,7 +412,7 @@
       },
       "discovery_confirm": {
         "title": "Discovered OpenWrt router",
-        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent.\n\nA brand-new router has no password yet and accepts any input here. So first open {address}, set a password there and then enter it here.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
+        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent.\n\nA brand-new router has no password yet. Then leave the field empty: Home Assistant notices and helps you set one in the next step.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
         "data": {
           "username": "Username",
           "password": "Password"
@@ -404,7 +434,12 @@
       "snmp_bad_community": "The community must have 1 to 255 characters.",
       "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
       "name_unknown": "Your network does not know this name. Check the spelling or enter the IP address.",
-      "router_service": "The router answers, but its login service (rpcd) does not work properly. Restart the router and try again after two minutes."
+      "router_service": "The router answers, but its login service (rpcd) does not work properly. Restart the router and try again after two minutes.",
+      "password_short": "The password is too short. It needs at least 10 characters.",
+      "password_mismatch": "The two entries differ. Type the same password twice.",
+      "password_simple": "This password is too easy to guess. Do not use a run of numbers or the same character over and over.",
+      "password_not_set": "The router did not accept the password. Try again, or set it in the browser on the router's web page.",
+      "password_still_missing": "The router still lets everyone in. The password was probably not saved there."
     },
     "abort": {
       "already_configured": "This router is already configured.",
