@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **WLAN-Passwort ändern: das jetzige Passwort anzeigen** ([docs/wifi-password.md](docs/wifi-password.md)). Verdeckt, bis ein
+  Administrator es antippt. Haben die Router verschiedene Passwörter, stehen alle da. Tippst du aus Versehen dasselbe
+  Passwort noch einmal ein, sagt es die Karte sofort.
+
 ## [1.74.0] - 2026-12-28
 
 ### Added

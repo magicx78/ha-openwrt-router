@@ -813,6 +813,8 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
   (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Freigeschaltet am 28.12.2026
   (`wifi_pass_engine.WIFI_PASSWORD_RELEASED`).
+- [x] Jetziges Passwort auf Wunsch anzeigen, auch wenn die Router verschiedene haben, und beim gleichen Passwort warnen
+  (28.12.2026, Wunsch des Nutzers). Geprüft mit simulierten Routern und im Browser mit Beispieldaten.
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 

@@ -16,9 +16,15 @@ One :class:`WifiPassword` per Home Assistant, started by an administrator:
 Afterwards :attr:`WifiPassword.run` lists the devices that were connected
 before and which of them are back.
 
-The password is a local variable of one run. It is never stored, logged,
+The new password is a local variable of one run. It is never stored, logged,
 audited, put into an error or returned by a route; the router reads it from
 standard input. After a restart of Home Assistant a run is not continued.
+
+The present password is read from the routers on request, in two ways:
+:meth:`WifiPassword.async_current` returns it once to an administrator who asked
+to see it (audited, without the password), :meth:`WifiPassword.async_compare`
+only says whether a typed one is the same. For the second, keyed hashes stay in
+memory for :data:`COMPARE_S` seconds, so typing does not ask the routers again.
 
 :data:`WIFI_PASSWORD_RELEASED` is the delivery latch: while it is False no
 router is asked or changed, whoever calls.
@@ -28,7 +34,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
+import hmac
 import logging
+import secrets
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
@@ -56,7 +65,7 @@ from .const import (
     is_switch_entry,
 )
 from .heal_guard import TARGET_WIFI, ManualAction, async_manual_action
-from .wifi_pass_model import plan_change
+from .wifi_pass_model import Key, keys_of, plan_change
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,6 +80,11 @@ NOTIFICATION_ID: Final = f"{DOMAIN}_wifi_password"
 # How long the list of missing devices is kept up to date.
 FOLLOW_S: Final = 7 * 24 * 3600
 _FOLLOW_EVERY: Final = timedelta(seconds=30)
+
+# Present password: how long hashes serve the comparison, and one read's limit.
+COMPARE_S: Final = 120.0
+_READ_S: Final = 20
+EVENT_SHOWN: Final = "wifi_password.shown"
 
 # Run states
 RUNNING: Final = "running"
@@ -192,6 +206,10 @@ class WifiPassword:
         self._released = released
         self._clock = clock
         self._follow_off: Callable[[], None] | None = None
+        # Network -> (read at, hashes, routers that did not answer)
+        self._hashes: dict[str, tuple[float, frozenset[bytes], bool]] = {}
+        self._hash_key = secrets.token_bytes(32)
+        self._read_lock = asyncio.Lock()
 
     # --- store and view ---------------------------------------------------------
 
@@ -356,6 +374,88 @@ class WifiPassword:
             device.back = True
         return bool(new)
 
+    # --- the present password ---------------------------------------------------------
+
+    async def _async_read_keys(self, ssid: str) -> tuple[list[Key], list[str]]:
+        """Passwords per access point, and the names of silent routers.
+
+        Reads only. Raises :class:`WifiPasswordError`.
+        """
+        if not self._released():
+            raise WifiPasswordError("not_released")
+        if self.run is not None and self.run.state == RUNNING:
+            raise WifiPasswordError("busy")
+        if ssid not in {n["ssid"] for n in self.networks()}:
+            raise WifiPasswordError("not_found")
+        configs: dict[str, Mapping[str, Any]] = {}
+        silent: list[str] = []
+
+        async def one(entry: Any) -> None:
+            try:
+                api = self._api(entry.entry_id)
+                async with asyncio.timeout(_READ_S):
+                    answer = await api.async_read_wireless_secrets()
+                configs[entry.entry_id] = answer
+            except Exception as err:  # noqa: BLE001 - the other routers count
+                _LOGGER.debug("Wireless config not read (%s)", type(err).__name__)
+                silent.append(entry.title)
+
+        await asyncio.gather(*(one(entry) for entry in self._entries()))
+        if not configs:
+            raise WifiPasswordError("unreachable")
+        try:
+            return keys_of(configs, ssid), sorted(silent)
+        except ValueError as err:
+            raise WifiPasswordError(str(err)) from None
+
+    async def async_current(self, ssid: str, user_id: str | None) -> dict[str, Any]:
+        """The present password in plain text, for the one who asked.
+
+        More than one entry: the routers disagree. Access points that are
+        switched off count only when none is on.
+        """
+        from .guest_wifi import async_audit
+
+        keys, silent = await self._async_read_keys(ssid)
+        titles = {entry.entry_id: entry.title for entry in self._entries()}
+        shown = [key for key in keys if key.active] or keys
+        groups: dict[str, set[str]] = {}
+        for key in shown:
+            groups.setdefault(key.value, set()).add(titles.get(key.entry_id, "?"))
+        await async_audit(self.hass, EVENT_SHOWN, user_id, {}, "wifi_password")
+        return {
+            "passwords": [
+                {"password": value, "routers": sorted(routers)}
+                for value, routers in groups.items()
+            ],
+            "silent": silent,
+        }
+
+    def _hash(self, password: str) -> bytes:
+        return hmac.digest(
+            self._hash_key, password.encode(errors="replace"), hashlib.sha256
+        )
+
+    async def async_compare(self, ssid: str, password: str) -> dict[str, str]:
+        """``same``: ``all`` access points have it, ``some`` or ``none``.
+
+        ``all`` only when every router answered: after a change that missed one
+        router, the same password again is the right thing to enter.
+        """
+        async with self._read_lock:
+            known = self._hashes.get(ssid)
+            if known is None or time.monotonic() - known[0] > COMPARE_S:
+                before = self.run
+                keys, silent = await self._async_read_keys(ssid)
+                hashes = frozenset(self._hash(key.value) for key in keys)
+                known = (time.monotonic(), hashes, bool(silent))
+                if self.run is before:  # else a change began meanwhile
+                    self._hashes = {ssid: known}
+        _at, hashes, partly = known
+        if self._hash(password) not in hashes:
+            return {"same": "none"}
+        return {"same": "some" if partly or len(hashes) > 1 else "all"}
+
     # --- start ------------------------------------------------------------------------
 
     def start(
@@ -384,6 +484,7 @@ class WifiPassword:
         if not left_out <= {e.entry_id for e in entries}:
             raise WifiPasswordError("unknown_router")
         self._unfollow()
+        self._hashes = {}
         run = self.run = Run(
             ssid, self._clock(), [RouterItem(e.entry_id, e.title) for e in entries]
         )
