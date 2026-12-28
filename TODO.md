@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (21)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -28,6 +28,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Offen: eine unwichtige Portfreigabe. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
+- [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
+  richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
@@ -66,10 +68,12 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (68)
+### Braucht die echte Anlage (69)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **„Neue Geräte“ eine Woche laufen lassen:** Wie viele Nachrichten kommen, melden sich bekannte Handys mit neuer Adresse
+  wieder, fehlt ein neues Gerät? „Sperren“ erst, wenn der Nutzer die Internet-Pause möchte. (Neue Geräte)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -570,6 +574,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (`docs/wifi-night-rest.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (WLAN-Nachtruhe)
 
 ## Themen: Hintergrund und Erledigtes
+
+### Neue Geräte (2026-12-28, docs/new-devices.md)
+
+- [x] **„Neues Gerät klopft an“:** Nachricht aufs Handy mit Erlauben, Gäste-WLAN, Sperren; Karte in „Einfach“ und „Experte“.
+  Geprüft mit simulierten Routern, im Test-Home-Assistant mit Test-Handy und im Browser; Router-Teil der Sperre in der VM.
+- [x] **Blueprint und Karte melden doppelt:** steht in README, Blueprint und docs/new-devices.md.
 
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 

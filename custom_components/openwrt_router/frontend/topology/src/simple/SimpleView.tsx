@@ -58,6 +58,9 @@ import { InternetHelp } from '../helpcheck/InternetHelp';
 import type { HelpApi } from '../helpcheck/helpModel';
 import { NightRestCard } from '../nightrest/NightRestCard';
 import type { NightApi } from '../nightrest/nightApi';
+import { NewDevicesCard } from '../newcomers/NewDevicesCard';
+import type { NewApi } from '../newcomers/newApi';
+import type { NewFocus } from '../newcomers/newModel';
 
 interface Props {
   data: TopologyData;
@@ -90,6 +93,10 @@ interface Props {
   help?: HelpApi;
   /** Wi-Fi night rest; the card hides itself from users while it is off. */
   night?: NightApi;
+  /** New devices; administrators only. */
+  newDevices?: NewApi;
+  /** A message about a new device was tapped. */
+  newFocus?: NewFocus | null;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -177,10 +184,10 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Das Internet geht nicht', 'Tippe oben auf „Mein Internet geht nicht“. Dann werden dein Gerät, WLAN, Router und Internet geprüft, und du liest, woran es liegt und was du tun kannst.'],
   ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
-  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
+  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, night, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, night, newDevices, newFocus, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -283,6 +290,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         </section>
 
         {!data.noRouters && <h2 className="simple-more">Mehr über dein Netzwerk</h2>}
+
+        {newDevices && !data.noRouters && <Fold hint="Dein Handy fragt, wenn ein unbekanntes Gerät ins Netz kommt" opened={!!newFocus}><NewDevicesCard api={newDevices} guest={guest} refreshKey={data.timestamp} focus={newFocus} /></Fold>}
 
         {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
 

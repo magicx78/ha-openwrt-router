@@ -13,7 +13,8 @@ Code: `device_records.py` (Regeln und Speicher), `device_views.py` (Routen), `wa
 - Ändern dürfen nur Administratoren.
 - Die Suche findet auch Art, Besitzer und Notiz.
 - **„Ich kenne dieses Gerät“** (nur, solange das Security Center an ist): Haken setzen und speichern. Das Security
-  Center meldet das Gerät dann nicht mehr als neu oder unbekannt. Zurücknehmen geht nicht, wie dort auch.
+  Center meldet das Gerät dann nicht mehr als neu oder unbekannt. Zurücknehmen geht hier nicht, nur unter
+  [„Neue Geräte“](new-devices.md) bei Geräten, die dort erlaubt wurden.
 
 ## Wo der Name erscheint
 

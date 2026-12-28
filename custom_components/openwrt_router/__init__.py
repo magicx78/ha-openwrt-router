@@ -49,6 +49,7 @@ from .api import (
 from .client_engine import async_get_client_stability, async_unload_client_stability
 from .const import (
     CONF_PROTOCOL,
+    DATA_NEWCOMERS,
     DEFAULT_PROTOCOL,
     DOMAIN,
     OPTION_ACL_AUTO_DEPLOY,
@@ -213,6 +214,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_device_records(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The device records are off (%s)", type(err).__name__)
+    # New devices: off until an administrator switches it on; after the records.
+    try:
+        from .newcomer_engine import async_setup_newcomers
+
+        await async_setup_newcomers(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No messages about new devices (%s)", type(err).__name__)
     # Router positions of the topology, saved for everyone.
     try:
         from .panel_layout import async_setup_panel_layout
@@ -1504,6 +1512,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     except Exception as err:  # noqa: BLE001 - the removal goes on
         _LOGGER.warning("Wi-Fi night rest not cleaned up (%s)", type(err).__name__)
     await _async_remove_entry_router(hass, entry)
+    if (newcomers := hass.data.get(DATA_NEWCOMERS)) is not None:
+        newcomers.forget_router(entry.entry_id)
     # Weekly report: the removed router's records and rows go too
     try:
         from .weekly_engine import async_get_weekly_report

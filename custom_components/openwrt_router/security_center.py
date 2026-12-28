@@ -323,6 +323,11 @@ REASON_NO_ENGINE = "no_engine"
 
 # Guard actions (registered on first use; admin users only).
 ACTION_CONFIRM_DEVICE = f"{MODULE_SOURCE}.confirm_device"
+_ACTION_TEXT: Final = {
+    "confirmed": "Gerät bestätigt",
+    "unconfirmed": "Bestätigung zurückgenommen",
+    "renamed": "Gerät benannt",
+}
 ACTION_SET_DEVICE_NAME = f"{MODULE_SOURCE}.set_device_name"
 ACTION_SET_INCIDENT_STATUS = f"{MODULE_SOURCE}.set_incident_status"
 ACTION_UPDATE_SETTINGS = f"{MODULE_SOURCE}.update_settings"
@@ -3464,6 +3469,24 @@ class SecurityCenter:
             await self._async_store_name(key, name)
         self._action_done(action.to_event(router_id=None), "confirmed", when)
 
+    async def async_unconfirm_device(
+        self, mac: str, *, actor: Any, now: float | None = None
+    ) -> None:
+        """Take "I know this device" back (docs/new-devices.md), audited."""
+        self._require_enabled()
+        key = normalize_mac(mac)
+        if key is None:
+            raise SecurityCenterError("invalid_mac")
+        await self._async_require_module_key()
+        verified = await self._async_authorize(
+            ACTION_CONFIRM_DEVICE, FLEET_ROUTER_ID, actor
+        )
+        when = self._now() if now is None else now
+        action = self.trust.unconfirm(key, when, actor=verified.actor)
+        if action is None:
+            raise SecurityCenterError("unknown_device")
+        self._action_done(action.to_event(router_id=None), "unconfirmed", when)
+
     async def async_set_device_name(
         self, mac: str, name: str | None, *, actor: Any, now: float | None = None
     ) -> None:
@@ -3496,7 +3519,7 @@ class SecurityCenter:
             severity=Severity.INFO,
             router_id=None,
             client=event.client,
-            text=f"Gerät {'bestätigt' if what == 'confirmed' else 'benannt'}",
+            text=_ACTION_TEXT[what],
             type_=event.name,
         )
         if key is not None:  # never an unkeyed id on the bus (review 3, #6)

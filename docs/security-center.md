@@ -265,7 +265,8 @@ Zeiten, letzte IP und letzten Hostnamen sowie Indikatoren.
   **Firewall- und DNS-Befunde markieren kein Gerät:** ihre Logzeilen nennen eine IP-Adresse,
   und das Center ordnet IP-Adressen keiner MAC zu.
 - **Bestätigen** (Administrator) macht ein Gerät „bekannt“ und räumt seine aktuellen
-  Indikatoren; neue zählen wieder. Einen Anzeigenamen setzen darf ebenfalls nur ein
+  Indikatoren; neue zählen wieder. Wird ein unter [„Neue Geräte“](new-devices.md) erlaubtes Gerät dort
+  zurückgenommen, gilt es auch hier wieder als neu. Einen Anzeigenamen setzen darf ebenfalls nur ein
   Administrator.
 
 **Bewusst nicht gebaut:** eine Erkennung ungewöhnlicher Verbindungszeiten. Sie müsste mitschreiben, wer

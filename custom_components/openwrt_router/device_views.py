@@ -61,8 +61,8 @@ def _merge(found: dict[str, dict[str, Any]], mac: Any, **facts: Any) -> None:
             device[name] = value
 
 
-def _collect(entries: list[Any]) -> dict[str, dict[str, Any]]:
-    """MAC -> hostname, ip, link and router from the last polls.
+def collect_devices(entries: list[Any]) -> dict[str, dict[str, Any]]:
+    """MAC -> hostname, ip, link, router and Wi-Fi network from the last polls.
 
     ``link`` is ``wifi`` or ``cable`` for a device a router saw in its last
     poll, else missing: an old DHCP lease does not say a device is there.
@@ -91,6 +91,8 @@ def _collect(entries: list[Any]) -> dict[str, dict[str, Any]]:
                 random_mac=client.get("random_mac"),
                 link="wifi" if up else None,
                 router=entry.title if up else None,
+                router_id=entry.entry_id if up else None,
+                ssid=_text(client.get("ssid")) if up else None,
             )
     # The rule of the wired trackers; only a socket counts as a cable. A device
     # behind a foreign access point looks the same.
@@ -103,7 +105,7 @@ def _collect(entries: list[Any]) -> dict[str, dict[str, Any]]:
     live = [(entry.entry_id, data) for entry, data, up in loaded if up]
     for mac, seen in wired_devices(live).items():
         if (title := sockets.get((seen.router_id, seen.port))) is not None:
-            _merge(found, mac, link="cable", router=title)
+            _merge(found, mac, link="cable", router=title, router_id=seen.router_id)
     for _entry, data, _up in loaded:
         for mac, lease in (data.dhcp_leases or {}).items():
             _merge(
@@ -138,7 +140,7 @@ def device_list(
 ) -> dict[str, Any]:
     """Body of ``GET``."""
     entries = _router_entries(hass)
-    found = _collect(entries)
+    found = collect_devices(entries)
     for mac in records.macs():
         found.setdefault(mac, {})
     nodes = [
@@ -273,7 +275,7 @@ class DeviceWakeView(HomeAssistantView):
                 raise RequestError(
                     400, "invalid_request", field="mac", reason="invalid"
                 )
-            found = _collect(_router_entries(hass))
+            found = collect_devices(_router_entries(hass))
             if mac not in found and records.get(mac) is None:
                 raise RequestError(404, "not_found")
             sent, near = await async_wake(hass, mac, found.get(mac, {}).get("ip"))

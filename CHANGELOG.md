@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Neues Gerät klopft an:** Kommt ein unbekanntes Gerät ins Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder
+  Sperren? Karte „Neue Geräte“ in „Einfach“, Tab in „Experte“, nur für Administratoren, ab Werk aus
+  ([docs/new-devices.md](docs/new-devices.md)). Handys mit wechselnder privater Adresse werden am eigenen Namen erkannt und
+  melden sich nicht ständig neu. Das eigene Gerät, Home Assistant und Router lassen sich nicht sperren, jede Antwort
+  lässt sich zurücknehmen. Ohne Internet-Pause wird ein nicht erlaubtes Gerät nur vermerkt.
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

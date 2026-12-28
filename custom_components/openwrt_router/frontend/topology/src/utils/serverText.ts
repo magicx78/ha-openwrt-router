@@ -48,6 +48,7 @@ const SERVER_TEXT: Record<string, string> = {
   'Geräteliste voll': 'Geräteliste voll',
   'Gerät bestätigt': 'Gerät bestätigt',
   'Gerät benannt': 'Gerät benannt',
+  'Bestätigung zurückgenommen': 'Bestätigung zurückgenommen',
   'Neues Gerät': 'Neues Gerät',
   'WAN verbunden': 'WAN verbunden',
   'WAN getrennt': 'WAN getrennt',

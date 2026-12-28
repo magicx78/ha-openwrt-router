@@ -34,6 +34,8 @@ interface Props {
   hint?: string;
   /** Stays in its place even when it warns: the same thing is already said under "Was ist los?", or it is a look back. */
   quiet?: boolean;
+  /** Opens the line when it becomes true (a message on the phone was tapped). */
+  opened?: boolean;
 }
 
 function look(body: HTMLElement): Seen | null {
@@ -47,12 +49,14 @@ function look(body: HTMLElement): Seen | null {
   return { title, tone, status: tone === null ? '' : shortText(line?.textContent ?? '') };
 }
 
-export function Fold({ children, title, tone, status, hint, quiet = false }: Props) {
+export function Fold({ children, title, tone, status, hint, quiet = false, opened = false }: Props) {
   const body = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(opened);
   const id = useId();
   const given = title !== undefined;
+
+  useEffect(() => { if (opened) setOpen(true); }, [opened]);
 
   useEffect(() => {
     const el = body.current;

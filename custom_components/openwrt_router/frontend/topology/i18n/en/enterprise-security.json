@@ -461,5 +461,6 @@
   "Gerät ohne Verlaufsdaten": "Device without history data",
   "Gerät wechselt häufig die IP-Adresse": "Device often changes its IP address",
   "Gerät bestätigt": "Device confirmed",
+  "Bestätigung zurückgenommen": "Confirmation taken back",
   "Gerät benannt": "Device named"
 }
