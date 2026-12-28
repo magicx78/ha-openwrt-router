@@ -39,6 +39,7 @@ function exampleData(url, text, healthy) {
     out = out
       .replace(/(id: ["']gw["'],\s*name: )["'][^"']+["']/, '$1"Hauptrouter"')
       .replace(/93\.184\.216\.34/g, '203.0.113.34')
+      .replace(/\b10\.10\.10\./g, '192.0.2.')
       .replace(/ssid: ["'][^"']+["']/g, () => `ssid: "Beispiel-Heim${n++ ? '-5G' : ''}"`);
     for (const [from, to] of Object.entries(DEVICES)) out = out.split(from).join(to);
     if (healthy) {
