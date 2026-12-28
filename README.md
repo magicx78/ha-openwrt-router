@@ -60,7 +60,7 @@ Du möchtest dabei an die Hand genommen werden? [Hier gibt es einen fertigen Tex
 <tr>
 <td width="33%" valign="top"><img src="docs/images/panel/freigaben-assistent.png" alt="Portfreigaben mit Assistent"><br><strong>Portfreigaben mit Assistent</strong><br>Du sagst, was du erreichen willst, die Ports trägt er selbst ein. Bei Riskantem zeigt er zuerst den sicheren Weg. <a href="docs/port-openings.md">Mehr</a></td>
 <td width="33%" valign="top"><img src="docs/images/panel/firewall.png" alt="Netze trennen (Firewall)"><br><strong>Netze trennen (Firewall)</strong><br>Kommen Gäste an deine Computer? Ein Schalter je Zeile, jede Änderung läuft erst drei Minuten auf Probe. Ab Werk wird nur gelesen. <a href="docs/firewall.md">Mehr</a></td>
-<td width="33%" valign="top"><img src="docs/images/panel/dhcp.png" alt="Adressen im Netz (DHCP)"><br><strong>Adressen im Netz (DHCP)</strong><br>Welches Gerät hat welche Adresse, und soll es immer dieselbe sein? Das Ändern ist gebaut, aber noch gesperrt. <a href="docs/dhcp.md">Mehr</a></td>
+<td width="33%" valign="top"><img src="docs/images/panel/dhcp.png" alt="Adressen im Netz (DHCP)"><br><strong>Adressen im Netz (DHCP)</strong><br>Welches Gerät hat welche Adresse, und soll es immer dieselbe sein? Ein Schalter am Gerät genügt; den Bereich ändern ist noch gesperrt. <a href="docs/dhcp.md">Mehr</a></td>
 </tr>
 <tr>
 <td width="33%" valign="top"><img src="docs/images/panel/was-waere-wenn.png" alt="Was wäre, wenn …"><br><strong>Was wäre, wenn …</strong><br>Einen Router antippen und vorher sehen, was ohne ihn ausfällt. Abgeschaltet wird nichts. <a href="docs/router-outage.md">Mehr</a></td>
@@ -104,7 +104,7 @@ Du möchtest dabei an die Hand genommen werden? [Hier gibt es einen fertigen Tex
 | 🔮 **Was wäre, wenn** | Einen Router antippen und vorher sehen, was ohne ihn ausfällt: Internet, andere Router, Geräte, und wer vermutlich wechselt. Sicheres und Vermutetes getrennt, dazu die beste Reihenfolge für Neustart oder Update; nur Anzeige ([docs/router-outage.md](docs/router-outage.md)). |
 | 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten. Ein Assistent richtet Zugänge für Home Assistant, Spielkonsolen, Plex und andere ein, trägt die Ports selbst ein und zeigt bei Riskantem zuerst den sicheren Weg; Gelöschtes lässt sich zurückholen. Nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
 | 🧱 **Firewall** | Welches Netz darf wohin (Heimnetz, Gäste, Smart Home, VPN, Internet), ist das sicher, und was ist zu tun? Ein Schalter je Zeile, für alle Router zugleich; in „Experte“ Zonen, Weiterleitungen und Regeln je Router. Jede Änderung läuft erst drei Minuten auf Probe; ab Werk wird nur gelesen; nur für Administratoren ([docs/firewall.md](docs/firewall.md)) |
-| 🧭 **Adressen im Netz (DHCP)** | Welches Gerät welche Adresse hat, über alle Router, mit Warnungen bei zwei Verteilern oder doppelten Adressen. Ändern ist gebaut, aber noch gesperrt; nur für Administratoren ([docs/dhcp.md](docs/dhcp.md)). |
+| 🧭 **Adressen im Netz (DHCP)** | Welches Gerät welche Adresse hat, über alle Router, mit Warnungen bei zwei Verteilern oder doppelten Adressen. Feste Adressen je Gerät (ab Werk aus), Bereich und Optionen noch gesperrt; nur für Administratoren ([docs/dhcp.md](docs/dhcp.md)). |
 | ↩️ **Rückgängig** | Liste aller Änderungen am Netz über Home Assistant, mit einem Knopf zum Zurücknehmen; nur für Administratoren ([docs/changes.md](docs/changes.md)). |
 | 🏖️ **Urlaubsmodus** | Ein Tipp vor der Reise: unnötige WLANs aus, gewählte Portfreigaben zu, nur wichtige Nachrichten; ab Werk aus ([docs/vacation-mode.md](docs/vacation-mode.md)). |
 | ♻️ **Router ersetzen** | Ein neuer Router übernimmt die Aufgaben eines defekten aus der Sicherung, auch als anderes Modell. Die Vorschau geht, das Umstellen ist noch gesperrt; nur für Administratoren ([docs/replace-router.md](docs/replace-router.md)). |
@@ -144,7 +144,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Das jetzige Passwort lässt sich anzeigen, und beim gleichen Passwort warnt die Karte. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
 
-**Adressen im Netz (DHCP):** Welches Gerät hat welche Adresse, über alle Router zusammen, mit Warnungen bei zwei Verteilern, knappem Bereich oder doppelten Adressen. „Immer dieselbe Adresse“ ist ein Schalter in der Zeile des Geräts; Experten stellen Bereich, Gültigkeit, DNS, Optionen und IPv6 je Netz und Router ein. Das Ändern ist eingebaut, aber noch gesperrt. Mehr dazu: [`docs/dhcp.md`](docs/dhcp.md).
+**Adressen im Netz (DHCP):** Welches Gerät hat welche Adresse, über alle Router zusammen, mit Warnungen bei zwei Verteilern, knappem Bereich oder doppelten Adressen. „Immer dieselbe Adresse“ ist ein Schalter in der Zeile des Geräts; Experten stellen Bereich, Gültigkeit, DNS, Optionen und IPv6 je Netz und Router ein. Feste Adressen gehen, sobald du „Änderungen erlauben“ einschaltest; Bereich und Optionen sind noch gesperrt und zeigen nur eine Vorschau. Mehr dazu: [`docs/dhcp.md`](docs/dhcp.md).
 
 **Router ersetzen (Umstellen noch gesperrt):** Geht ein Router kaputt, übernimmt ein neuer seine Aufgaben aus der letzten Sicherung, auch wenn er ein anderes Modell ist: Netze, WLANs mit Passwörtern, Adressen, Portfreigaben. Vorher zeigt eine Vorschau, was übernommen wird und was von Hand bleibt; klappt es nicht, geht der neue Router von selbst zurück. Name, Verlauf und Automationen bleiben erhalten. Mehr dazu: [`docs/replace-router.md`](docs/replace-router.md).
 
@@ -533,7 +533,7 @@ Start with your questions now.
 
 **Läuft:** Panel mit „Einfach“ und „Experte“, Dashboard-Karten, Startassistent und automatische Erkennung, WLAN- und Geräteübersicht, Internet-Protokoll, Wochenbericht, Portfreigaben mit Assistent, Firewall, Urlaubsmodus, Rückgängig, Notfallblatt, Fernzugriff, Router-Backups, Netzwerkdiagnose, Security Center, Traffic Analytics und mehr.
 
-**Gebaut, aber noch gesperrt oder nur in Erprobung:** Selbstheilung (repariert nur an ausgewählten Test-Routern), OpenWrt-Updates per Klick, Internet-Pause je Gerät, Router ersetzen und das Ändern von Adressen (DHCP). Gesperrt bleibt, was wir noch nicht genug an echten Routern geprüft haben.
+**Gebaut, aber noch gesperrt oder nur in Erprobung:** Selbstheilung (repariert nur an ausgewählten Test-Routern), OpenWrt-Updates per Klick, Internet-Pause je Gerät, Router ersetzen und das Ändern des Adressbereichs (DHCP). Gesperrt bleibt, was wir noch nicht genug an echten Routern geprüft haben.
 
 **Daran arbeiten wir unter anderem:** weitere Hardware- und Frontend-Tests, Verbesserungen bei Sicherheit und Zuverlässigkeit sowie zusätzliche Funktionen. Ein automatischer Restore steht noch aus.
 

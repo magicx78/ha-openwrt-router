@@ -267,8 +267,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 
 - [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
   Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
-  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
+  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Riegel: `DHCP_RELEASED`.
 - [x] An die Liste „Änderungen“ angeschlossen: feste Adressen und Adressvergabe mit Name, Rückweg über dieselben Prüfungen.
+- [x] Probe am Hauptrouter mit 1.75.0 (28.12.2026, mit Ja des Nutzers): Adresse eines Geräts festgelegt und zurückgenommen, je 7
+  Sekunden, danach alles wie vorher. Dabei gefunden und behoben: Fehlalarm bei einem Router auf seiner eigenen festen Adresse, und
+  nach einem Router-Neustart „hat sich seine Adresse selbst gegeben“ bei Geräten, die nur noch nicht wieder gemeldet waren.
+- [x] **Feste Adressen für alle Router frei** (Entscheidung des Nutzers vom 28.12.2026), ab Werk aus. Bereich, Optionen und Verteiler
+  bleiben gesperrt.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 

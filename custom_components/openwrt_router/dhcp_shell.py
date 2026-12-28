@@ -61,7 +61,7 @@ PARTS: Final = (
     "stamps",
     "service",
     "ethers",
-    "clock",
+    "uptime",
 )
 
 
@@ -86,7 +86,7 @@ def read_command() -> str:
         '[ "$(cat "$f" 2>/dev/null)" = 1 ] && echo "$f"; done',
         "service": "ls /etc/init.d/dnsmasq 2>/dev/null; pidof dnsmasq",
         "ethers": "head -c 65536 /etc/ethers 2>/dev/null",
-        "clock": "date +%s",
+        "uptime": "cut -d. -f1 /proc/uptime",
     }
     return "; ".join(
         [f"echo '{REPLY} part {p}'; {{ {body[p]}; }} 2>/dev/null" for p in PARTS]

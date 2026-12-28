@@ -20,7 +20,7 @@ Nutzers, in einem eigenen Pull-Request:
 | Funktion | Was bis zur Freigabe fehlt |
 | :--- | :--- |
 | Router-Updates per Klick | WLAN an zwei Access Points nach dem Update prüfen, dann Riegel öffnen |
-| Adressen fest vergeben (DHCP) | Probe mit einem unwichtigen Gerät am Hauptrouter |
+| Adressbereich, Optionen und Verteiler ändern (DHCP) | Eine kleine Änderung an einem Router und zurück; feste Adressen sind frei |
 | Internet-Pause je Gerät | Abnahme am Hauptrouter |
 | Router ersetzen | erster echter Lauf, am besten mit einem übrigen Router |
 | Selbstheilung | erste automatische Reparatur am Test-Router belegen, dann die übrigen einzeln |
@@ -99,9 +99,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 - [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
   die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
-- [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
-  unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
-  `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
+- [ ] **DHCP: Bereich, Optionen und Verteiler freigeben** (docs/dhcp.md, „Freigabe“): liefen noch nie an einem echten Router. Erst
+  mit Ja des Nutzers eine kleine Änderung an einem Router und zurück. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?

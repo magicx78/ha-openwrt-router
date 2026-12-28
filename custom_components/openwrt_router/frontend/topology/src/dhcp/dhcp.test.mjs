@@ -42,7 +42,7 @@ const card = (initial, admin = true) => html('DhcpCard', { api: M.createMockDhcp
 const tab = (initial, admin = true) => html('DhcpTab', { api: M.createMockDhcpApi('default', 1, admin), initial });
 /** What useDhcp gives, without its effects. */
 const dhcp = (more = {}) => ({ state: state(), offline: false, busy: false, locked: false, asking: null, error: null, ...more });
-const preview = (more = {}) => ({ router: 'e1', title: 'Router Flur', lines: [], warnings: [], confirm: false, hash: 'x', ...more });
+const preview = (more = {}) => ({ router: 'e1', title: 'Router Flur', lines: [], warnings: [], confirm: false, locked: false, hash: 'x', ...more });
 
 test('the card: names, a switch in every row, no router and no MAC', () => {
   const markup = card(state());
@@ -96,6 +96,8 @@ test('the question: lines, warnings, second yes, and no button while locked', ()
   const plain = { at: 'x', change: {}, preview: preview({ lines: [['address', null, '192.0.2.9']] }) };
   assert.doesNotMatch(html('Ask', { at: 'x', dhcp: dhcp({ asking: plain }) }), /disabled=""/);
   assert.match(html('Ask', { at: 'x', dhcp: dhcp({ asking: plain, locked: true, state: state({ enabled: false }) }) }), /Änderungen erlauben.*disabled=""/s);
+  const range = html('Ask', { at: 'x', dhcp: dhcp({ asking: { ...plain, preview: { ...plain.preview, locked: true } } }) });
+  assert.match(range, /noch nicht freigegeben.*disabled=""[^>]*>Jetzt ändern/s);
   assert.equal(html('Ask', { at: 'y', dhcp: dhcp({ asking: plain }) }), '');
 });
 

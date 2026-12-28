@@ -4,6 +4,19 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Feste Adressen für alle Router:** „Immer dieselbe Adresse“ geht jetzt auf jedem Router, der Adressen verteilt. Ein Administrator
+  schaltet dafür in „Adressen im Netz“ einmal „Änderungen erlauben“ ein; ab Werk ist das aus. Jede Änderung wird geprüft und lässt
+  sich zurücknehmen. Bereich, Optionen und welcher Router Adressen verteilt bleiben gesperrt, dort siehst du nur eine Vorschau
+  ([docs/dhcp.md](docs/dhcp.md)).
+
+### Fixed
+
+- **„Adressen im Netz“ ohne zwei Fehlalarme:** Ein eigener Router auf seiner festen Adresse gilt nicht mehr als „anderes Gerät“.
+  Und nach dem Neustart eines Routers heißt es nicht mehr, Geräte hätten sich ihre Adresse selbst gegeben, nur weil der Router
+  seine Liste vergessen hat; dort steht so lange „Noch unklar“.
+
 ## [1.76.0] - 2026-12-28
 
 ### Added
