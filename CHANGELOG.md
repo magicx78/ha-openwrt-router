@@ -7,7 +7,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 ### Changed
 
 - **WLAN-Passwort auf allen Routern ändern ist freigeschaltet.** Karte in „Einfach“, Tab „WLAN-Passwort“ in „Experte“, nur
-  für Administratoren. Probiere es zuerst mit dem Gäste-WLAN ([docs/wifi-password.md](docs/wifi-password.md)).
+  für Administratoren. Probiere es zuerst mit dem Gäste-WLAN ([docs/wifi-password.md](docs/wifi-password.md)). Die WLAN-Nachtruhe
+  schaltet nicht, solange eine Änderung läuft.
 
 ## [1.71.0] - 2026-12-28
 

@@ -39,6 +39,8 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
   demselben Funkmodul, kann es ein paar Sekunden weg sein und kommt von selbst wieder: OpenWrt 25.12.7 lässt
   dort nach einem Passwortwechsel das WLAN stumm, obwohl es als aktiv gemeldet wird. Der Router merkt das und
   startet nur dieses Funkmodul neu, beim Umstellen und beim Rückweg.
+- **Die WLAN-Nachtruhe wartet,** bis die Änderung vorbei ist. Ein WLAN, das gerade ausgeschaltet ist, bekommt das neue
+  Passwort trotzdem und hat es nach dem Einschalten.
 - **Verschwindet ein Router genau beim Speichern,** kann er das alte Passwort behalten, während die anderen das
   neue haben. Das Panel sagt es. Ändere es dann noch einmal, mit demselben neuen Passwort.
 

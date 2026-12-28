@@ -34,6 +34,7 @@ from custom_components.openwrt_router import follow_engine as fe
 from custom_components.openwrt_router import night_engine as ne
 from custom_components.openwrt_router import night_model as nm
 from custom_components.openwrt_router import night_views as nv
+from custom_components.openwrt_router import wifi_pass_engine as we
 from custom_components.openwrt_router.const import (
     DATA_FOLLOW_CONTROLLER,
     OPTION_FOLLOW_FOLLOWERS,
@@ -931,3 +932,51 @@ async def test_a_crash_before_the_command_ends_in_the_morning(world: World) -> N
     await world.settle()
     await world.wait(14)
     assert world.on("gw", "g") and world.night.held == {} and world.issues == {}
+
+
+# --- the Wi-Fi password changes at the same time ---------------------------------
+
+
+async def test_the_night_waits_for_a_password_change(world: World) -> None:
+    """No switching of the night rest while the routers change a password."""
+    change = we.WifiPassword(world.hass, store=MemoryStore())
+    world.hass.data[we.DATA_KEY] = change
+    world.router("gw", radio("g"), radio("g5", band="5g"))
+    await world.start(GUEST)
+    change.run = we.Run("Gast", 0, [])
+    await world.go(23)
+    assert world.writes == []
+    change.run.state = we.DONE
+    await world.wait(3)
+    assert not world.on("gw", "g") and not world.on("gw", "g5")
+
+    # and in the morning: off, but not forgotten
+    world.writes.clear()
+    change.run = we.Run("Gast", 0, [])
+    await world.go(6)
+    assert world.writes == [] and world.night.held
+    change.run.state = we.REVERTED
+    await world.wait(3)
+    assert world.on("gw", "g") and world.on("gw", "g5")
+    assert world.night.held == {}
+
+
+async def test_a_night_under_way_stops_for_a_password_change(world: World) -> None:
+    """At most the write that already runs; the rest comes afterwards."""
+    change = we.WifiPassword(world.hass, store=MemoryStore())
+    world.hass.data[we.DATA_KEY] = change
+    world.router("gw", radio("g"), radio("g5", band="5g"))
+    await world.start(GUEST)
+    write = world.apis["gw"].set_wifi_state.side_effect
+
+    async def begins(section: str, enabled: bool) -> bool:
+        change.run = we.Run("Gast", 0, [])
+        return await write(section, enabled)
+
+    world.apis["gw"].set_wifi_state.side_effect = begins
+    await world.go(23)
+    assert len(world.writes) == 1
+    world.apis["gw"].set_wifi_state.side_effect = write
+    change.run.state = we.DONE
+    await world.wait(3)
+    assert not world.on("gw", "g") and not world.on("gw", "g5")
