@@ -1,0 +1,373 @@
+#!/usr/bin/env python3
+"""Test wifi_pass_shell.py on real OpenWrt with simulated radios.
+
+Boots the official x86-64 image in QEMU and adds the kernel's simulated radios
+(mac80211_hwsim) with the real hostapd and wpa_supplicant. One radio carries an
+access point and a mesh link to another radio, a third one is a phone. The
+commands are exactly those Home Assistant uses, over the router's SSH server.
+No real router and no real network is touched.
+
+Needs root, qemu-system-x86_64, /dev/net/tun and ``pip install pyroute2``:
+
+    sudo python3 scripts/openwrt_vm_wifi_password_test.py [--image openwrt-….img]
+
+Exit code 0 when every check passed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import sys
+import time
+from pathlib import Path
+from typing import Any, ClassVar
+
+import openwrt_vm_firmware_test as fwt
+import openwrt_vm_test as vmt
+from pyroute2 import netns
+
+SHELL_MODULE = (
+    Path(__file__).resolve().parent.parent
+    / "custom_components/openwrt_router/wifi_pass_shell.py"
+)
+SSID = "Test $(reboot) 'Netz'"
+OLD = "old 'pass' $HOME \\1"
+NEW = "n\"e'w`id`;#$(id) \\ %s 'x"
+OTHER = "another-password"
+SECTIONS = ("home0", "home1")
+WINDOW = 45
+CONFIG = f"""
+config wifi-device 'radio0'
+	option type 'mac80211'
+	option path 'virtual/mac80211_hwsim/hwsim0'
+	option band '2g'
+	option channel '1'
+	option htmode 'HT20'
+	option country 'DE'
+
+config wifi-device 'radio1'
+	option type 'mac80211'
+	option path 'virtual/mac80211_hwsim/hwsim1'
+	option band '2g'
+	option channel '6'
+	option htmode 'HT20'
+	option country 'DE'
+
+config wifi-device 'radio3'
+	option type 'mac80211'
+	option path 'virtual/mac80211_hwsim/hwsim3'
+	option band '2g'
+	option channel '1'
+	option htmode 'HT20'
+	option country 'DE'
+
+config wifi-device 'radio2'
+	option type 'mac80211'
+	option path 'virtual/mac80211_hwsim/hwsim2'
+	option band '2g'
+	option disabled '1'
+
+config wifi-iface 'home0'
+	option device 'radio0'
+	option network 'lan'
+	option mode 'ap'
+	option ssid '@SSID@'
+	option encryption 'psk2'
+	option key '@OLD@'
+
+config wifi-iface 'other0'
+	option device 'radio0'
+	option network 'lan'
+	option mode 'ap'
+	option ssid 'Other'
+	option encryption 'psk2'
+	option key '{OTHER}'
+
+config wifi-iface 'mesh0'
+	option device 'radio0'
+	option mode 'mesh'
+	option mesh_id 'link'
+	option encryption 'sae'
+	option key 'mesh-password'
+
+config wifi-iface 'home1'
+	option device 'radio1'
+	option network 'lan'
+	option mode 'ap'
+	option ssid '@SSID@'
+	option encryption 'sae-mixed'
+	option key '@OLD@'
+
+config wifi-iface 'mesh3'
+	option device 'radio3'
+	option mode 'mesh'
+	option mesh_id 'link'
+	option encryption 'sae'
+	option key 'mesh-password'
+"""
+PACKAGES = "kmod-mac80211-hwsim wpad-mbedtls iw"
+
+
+def _shell() -> Any:
+    spec = importlib.util.spec_from_file_location("wifi_pass_shell", SHELL_MODULE)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _uci(text: str) -> str:
+    return text.replace("'", "'\\''")
+
+
+class WifiChecks(vmt.Checks):
+    """Change, confirm, go back by itself, go back on request, power cut."""
+
+    seen: ClassVar[set[str]] = set()
+
+    def install(self) -> None:
+        """The simulated radios; needs the relay to the package server."""
+        self.vm.sh(
+            f"sed -i 's#{fwt.UPSTREAM}#{fwt.RELAY}/up#' "
+            "/etc/apk/repositories.d/distfeeds.list"
+        )
+        out = self.vm.sh(f"apk update >/dev/null 2>&1; apk add {PACKAGES} 2>&1", 300)
+        if "wpad-mbedtls" not in self.vm.sh("cat /etc/apk/world"):
+            raise vmt.VmError(out[-400:])
+        self.vm.sh("rm -f /etc/modules.d/*hwsim*")
+
+    def radios(self) -> None:
+        """Load the radios and start the Wi-Fi (also after a restart)."""
+        self.vm.sh(
+            "rmmod mac80211_hwsim; modprobe mac80211; "
+            "insmod mac80211_hwsim radios=4 2>&1; sleep 6"
+        )
+        self.vm.put(self._config().encode(), "/etc/config/wireless")
+        self.vm.sh("wifi up; sleep 12")
+
+    @staticmethod
+    def _config() -> str:
+        return CONFIG.replace("@SSID@", _uci(SSID)).replace("@OLD@", _uci(OLD))
+
+    def ask(self, command: str, data: bytes = b"") -> Any:
+        """One command over SSH with standard input, as Home Assistant does."""
+        self.vm.put(command.encode(), "/tmp/command")
+        self.vm.put(data or b"\n", "/tmp/input")
+        out = self.vm.sh(
+            'dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" </tmp/input '
+            ">/tmp/answer 2>/tmp/err; cat /tmp/answer; rm -f /tmp/input"
+        )
+        for secret in (NEW, OLD, SSID):
+            if secret in out:
+                self.expect("no secret in an answer", True, False)
+        reply = self.wp.parse_output(out)
+        if not reply.values:
+            raise vmt.VmError(f"no answer: {out!r} {self.vm.sh('cat /tmp/err')!r}")
+        return reply
+
+    def phone(self, password: str, channel: int) -> bool:
+        """Can a phone join the network with this password?"""
+        frequency = 2407 + 5 * channel
+        text = _phone_config(SSID, password, frequency)
+        self.vm.put(text.encode(), "/tmp/phone.conf")
+        out = self.vm.sh(
+            "P=$(ls /sys/devices/virtual/mac80211_hwsim/hwsim2/ieee80211); "
+            "iw phy $P interface add phone type managed 2>/dev/null; "
+            "ip link set phone up; "
+            "wpa_supplicant -B -i phone -D nl80211 -c /tmp/phone.conf "
+            "-P /tmp/phone.pid >/dev/null 2>&1; "
+            "n=0; while [ $n -lt 9 ]; do sleep 1; n=$((n+1)); "
+            "iw dev phone station dump | grep -q 'authorized:.*yes' && break; done; "
+            "iw dev phone station dump | grep -c 'authorized:.*yes'; "
+            "kill $(cat /tmp/phone.pid); sleep 1; iw dev phone del"
+        )
+        return out.splitlines()[-1:] == ["1"]
+
+    def passwords(self, name: str, good: str, bad: str) -> None:
+        """Both access points take ``good`` and refuse ``bad``."""
+        # like a real phone: again, when the access point was just restarted
+        got = [any(self.phone(good, c) for _ in range(3)) for c in (1, 6)]
+        got.append(self.phone(bad, 1))
+        if got != [True, True, False]:
+            print(self.vm.sh("logread | grep -e hostapd -e netifd | tail -40"))
+        self.expect(name, got, [True, True, False])
+
+    def saved(self) -> list[str]:
+        """What is in the file; ``uci get`` would mix in unsaved changes."""
+        lines = [
+            self.vm.sh(
+                f"sed -n \"/'{s}'/,/^$/s/.*option key //p\" /etc/config/wireless"
+            )
+            for s in SECTIONS
+        ]
+        return [line[1:-1].replace("'\\''", "'") for line in lines]
+
+    def mesh_age(self) -> int:
+        """Seconds the mesh link has been up without a break; -1 when down."""
+        out = self.vm.sh(
+            "for d in $(iw dev | awk '/Interface/{i=$2} /type mesh/{print i}'); do "
+            "iw dev $d station dump; done | "
+            "awk '/plink/{p=$3} /connected time/{if(p==\"ESTAB\")print $3}' | sort -n | head -1"
+        )
+        return int(out) if out.isdigit() else -1
+
+    def arm(self, sections: tuple[str, ...] = SECTIONS, new: str = NEW) -> Any:
+        return self.ask(self.wp.arm_command(sections), self.wp.secret_input(SSID, new))
+
+    def apply(self) -> Any:
+        reply = self.ask(self.wp.apply_command(WINDOW))
+        self.expect("apply", reply.error, None)
+        for _ in range(14):
+            time.sleep(2)
+            reply = self.ask(self.wp.status_command())
+            self.seen.update(r.status for r in reply.radios)
+            if reply.on_air:
+                break
+        return reply
+
+    def state(self) -> str:
+        return self.ask(self.wp.status_command()).state
+
+    def run(self) -> None:
+        self.wp = wp = _shell()
+        vm = self.vm
+        self.radios()
+        self.passwords("before: the old password works", OLD, NEW)
+        self.expect("probe", self.ask(wp.probe_command()).ok, True)
+        self.expect("nothing under way", self.state(), "none")
+
+        reply = self.arm(("mesh0",))
+        self.expect("a mesh link is refused", reply.error, "config_changed")
+        reply = self.arm(("other0",))
+        self.expect("another network is refused", reply.error, "config_changed")
+        self.expect(
+            "apply without arm",
+            self.ask(wp.apply_command(WINDOW)).error,
+            "not_armed",
+        )
+        vm.sh("uci set wireless.radio0.txpower=10")
+        self.expect("unsaved changes stop it", self.arm().error, "unsaved_changes")
+        vm.sh("uci revert wireless")
+
+        # nobody confirms
+        reply = self.arm()
+        self.expect("arm", (reply.error, reply.values.get("changes")), (None, "yes"))
+        self.expect(
+            "only root reads the values",
+            vm.sh(f"ls -ld {wp.WORK_DIR}")[:10],
+            "drwx------",
+        )
+        self.expect("cancel before apply", self.ask(wp.cancel_command()).ok, True)
+        self.expect("cancelled", self.state(), "none")
+        self.arm()
+        age = self.mesh_age()
+        self.expect("the mesh link is up", age >= 0, True)
+        began = time.monotonic()
+        reply = self.apply()
+        print("     radios:", reply.radios)
+        self.expect(
+            "on air with the new password", (reply.on_air, len(reply.radios)), (True, 2)
+        )
+        # the mesh on the same radio: that radio is restarted when it leaves the
+        # access point silent (see wifi_pass_shell._CURE)
+        for _ in range(8):
+            if (lasted := self.mesh_age()) >= 0:
+                break
+            time.sleep(2)
+        print("     mesh link age before", age, "after", lasted, "seen:", self.seen)
+        self.expect("the mesh link is up again", lasted >= 0, True)
+        self.expect("nothing is saved yet", self.saved(), [OLD, OLD])
+        self.expect(
+            "a second apply is refused",
+            self.ask(wp.apply_command(WINDOW)).error,
+            "not_armed",
+        )
+        self.expect("a second arm is refused", self.arm().error, "busy")
+        time.sleep(max(0, WINDOW + 12 - (time.monotonic() - began)))
+        self.expect("goes back by itself", self.state(), "reverted")
+        self.passwords("the old password works again", OLD, NEW)
+        self.expect(
+            "confirming is too late",
+            self.ask(wp.confirm_command()).error,
+            "not_applied",
+        )
+        self.expect("nothing was saved", self.saved(), [OLD, OLD])
+
+        # taken back on request, although somebody saved in between
+        self.arm()
+        self.apply()
+        vm.sh("uci commit wireless")
+        self.expect("cancel", self.ask(wp.cancel_command()).ok, True)
+        time.sleep(8)
+        self.expect("cancelled", (self.state(), self.saved()), ("reverted", [OLD, OLD]))
+        self.passwords("cancelled: the old password works", OLD, NEW)
+
+        # confirmed
+        self.arm()
+        reply = self.apply()
+        self.expect("on air again", reply.on_air, True)
+        self.expect("confirm", self.ask(wp.confirm_command()).error, None)
+        self.expect("confirm twice", self.ask(wp.confirm_command()).error, None)
+        time.sleep(WINDOW)
+        self.expect("saved", (self.state(), self.saved()), ("confirmed", [NEW, NEW]))
+        self.expect(
+            "no password is left in memory",
+            vm.sh(
+                f"ls {wp.WORK_DIR}/new {wp.WORK_DIR}/old {wp.WORK_DIR}/key {wp.WORK_DIR}/before 2>/dev/null"
+            ),
+            "",
+        )
+        self.passwords("the new password works", NEW, OLD)
+        self.expect(
+            "the other network is untouched",
+            (vm.sh("uci get wireless.other0.key"), vm.sh("uci get wireless.mesh0.key")),
+            (OTHER, "mesh-password"),
+        )
+        reply = self.arm()
+        self.expect("the same password again", reply.values.get("changes"), "no")
+        self.ask(wp.cancel_command())
+
+        # power cut before the confirmation
+        self.arm(new=OTHER)
+        self.apply()
+        vm.power_cycle()
+        vm.sh("sleep 15")
+        self.expect(
+            "a power cut drops it", (self.state(), self.saved()), ("none", [NEW, NEW])
+        )
+
+
+def _phone_config(ssid: str, password: str, frequency: int) -> str:
+    psk = hashlib.pbkdf2_hmac("sha1", password.encode(), ssid.encode(), 4096, 32)
+    return (
+        "ctrl_interface=/tmp/phone\nnetwork={\n"
+        f"ssid={ssid.encode().hex()}\n"
+        f"psk={psk.hex()}\n"
+        f"key_mgmt=WPA-PSK\nscan_freq={frequency}\nfreq_list={frequency}\n}}\n"
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--image", type=Path)
+    image = parser.parse_args().image or vmt.download()
+    for name in vmt.NAMESPACES:
+        if name in netns.listnetns():
+            netns.remove(name)
+    vm = vmt.Vm(image)
+    try:
+        vm.setup()
+        fwt._relay()
+        checks = WifiChecks(vm)
+        checks.install()
+        checks.run()
+    finally:
+        vm.close()
+    print(f"{checks.failed} failed" if checks.failed else "all passed")
+    return 1 if checks.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

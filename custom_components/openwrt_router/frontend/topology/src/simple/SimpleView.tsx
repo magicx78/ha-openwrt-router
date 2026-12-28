@@ -35,6 +35,8 @@ import type { VpnApi } from '../vpn/vpnApi';
 import { OpeningsCard } from '../openings/OpeningsCard';
 import type { OpeningsApi } from '../openings/openingsApi';
 import { SecurityCard, type SecurityCardApi } from '../enterprise/security/SecurityCard';
+import { WifiPasswordCard } from '../wifipass/WifiPassword';
+import type { WifiPassApi } from '../wifipass/wifiPassApi';
 import { FirmwareCard } from '../firmware/FirmwareUpdates';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import { UsageCard } from '../usage/UsageCard';
@@ -62,6 +64,7 @@ interface Props {
   /** Security Center; the card hides itself without the right to read it. */
   security?: SecurityCardApi;
   /** Router updates; shown to administrators only. */
+  wifiPass?: WifiPassApi;
   firmware?: FirmwareApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
@@ -161,7 +164,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, firmware, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -225,6 +228,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         {usage && !data.noRouters && <UsageCard api={usage} />}
 
         {guest && <GuestWifiCard api={guest} />}
+
+        {wifiPass && !data.noRouters && <WifiPasswordCard api={wifiPass} />}
 
         {pause && <PauseCard api={pause} refreshKey={data.timestamp} />}
 

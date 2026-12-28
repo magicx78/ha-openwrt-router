@@ -38,6 +38,7 @@ from .const import (
     CLIENT_KEY_SIGNAL,
     CLIENT_KEY_SOURCE,
     CLIENT_KEY_SSID,
+    CLIENT_KEY_UNAUTHORIZED,
     CLIENT_KEY_VENDOR,
     CLIENT_KEY_WEB_URL,
     CONFIDENCE_HIGH,
@@ -3416,6 +3417,9 @@ class OpenWrtAPI:
                             "airtime_tx": airtime.get("tx"),
                         }
                     )
+                    if sta.get("authorized") is False:
+                        # tries to join, e.g. with an old password
+                        clients[-1][CLIENT_KEY_UNAUTHORIZED] = True
                 _LOGGER.debug(
                     "hostapd.%s/get_clients: %d clients (ssid=%s)",
                     ifname,
@@ -3744,7 +3748,7 @@ class OpenWrtAPI:
         await self._asyncssh_request_release()
 
     async def _asyncssh_exec_once(
-        self, remote_cmd: str, password: str | None
+        self, remote_cmd: str, password: str | None, data: bytes | None = None
     ) -> asyncssh.SSHCompletedProcess:
         """Run one command on the shared connection.
 
@@ -3752,13 +3756,15 @@ class OpenWrtAPI:
         instead of one per command). When the server closed it meanwhile the
         command is retried once on a fresh connection. ``encoding=None``
         returns stdout/stderr as raw bytes for both text and binary callers;
-        decoding happens centrally in :meth:`_asyncssh_run`.
+        decoding happens centrally in :meth:`_asyncssh_run`. ``data`` is the
+        command's standard input.
         """
+        more: dict[str, Any] = {} if data is None else {"input": data}
         self._ssh_inflight += 1
         try:
             conn = await self._asyncssh_get_connection(password)
             try:
-                return await conn.run(remote_cmd, check=False, encoding=None)
+                return await conn.run(remote_cmd, check=False, encoding=None, **more)
             except (asyncssh.ChannelOpenError, asyncssh.ConnectionLost, OSError) as err:
                 _LOGGER.debug(
                     "SSH connection to %s unusable (%s) — reconnecting once",
@@ -3767,7 +3773,7 @@ class OpenWrtAPI:
                 )
                 await self._asyncssh_drop_connection()
                 conn = await self._asyncssh_get_connection(password)
-                return await conn.run(remote_cmd, check=False, encoding=None)
+                return await conn.run(remote_cmd, check=False, encoding=None, **more)
         finally:
             self._ssh_inflight -= 1
             if self._ssh_inflight == 0 and self._ssh_release_pending:
@@ -3775,7 +3781,12 @@ class OpenWrtAPI:
                 await self._asyncssh_drop_connection()
 
     async def _asyncssh_run(
-        self, remote_cmd: str, *, timeout: float, binary: bool = False
+        self,
+        remote_cmd: str,
+        *,
+        timeout: float,
+        binary: bool = False,
+        data: bytes | None = None,
     ) -> tuple[int, str | bytes, bytes]:
         """Run a remote command over asyncssh; mirror ``_safe_subprocess_exec``.
 
@@ -3795,7 +3806,10 @@ class OpenWrtAPI:
             password = None if self._ssh_use_key else self._password
             try:
                 result = await asyncio.wait_for(
-                    self._asyncssh_exec_once(remote_cmd, password), timeout=timeout
+                    self._asyncssh_exec_once(remote_cmd, password)
+                    if data is None
+                    else self._asyncssh_exec_once(remote_cmd, password, data),
+                    timeout=timeout,
                 )
             except TimeoutError:
                 # MUST precede the OSError catch — TimeoutError subclasses OSError.
@@ -10157,6 +10171,29 @@ async def _set_radio_value_ssh(
         return False
     api._invalidate_hostapd_cache()
     return True
+
+
+async def async_wifi_password_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None
+) -> str:
+    """Run one command of :mod:`wifi_pass_shell` over SSH; its output.
+
+    Only :mod:`wifi_pass_engine` calls this. The password is in ``data``
+    (standard input) and nowhere else: not in the command, not in an error
+    and not in the log. rpcd is no way here, the integration's rights do
+    not allow it to save (see :func:`_set_radio_value`).
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(command, timeout=25.0, data=data)
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    api._invalidate_hostapd_cache()
+    return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
 
 
 # --- end WiFi RF Intelligence

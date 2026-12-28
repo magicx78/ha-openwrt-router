@@ -8,6 +8,7 @@ import type { TopologyData } from '../types';
 import type { IntelApi } from '../api';
 import type { WeeklyApi } from '../weekly/weeklyApi';
 import type { VpnApi } from '../vpn/vpnApi';
+import type { WifiPassApi } from '../wifipass/wifiPassApi';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import type { UsageApi } from '../usage/usageApi';
 import type { HealApi } from '../healing/healApi';
@@ -39,6 +40,7 @@ interface Props {
   vpn?: VpnApi;
   openings?: OpeningsApi;
   security?: SecurityCardApi;
+  wifiPass?: WifiPassApi;
   firmware?: FirmwareApi;
   usage?: UsageApi;
   heal?: HealApi;
@@ -56,7 +58,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, firmware, usage, heal, tune, records, backups, links, isAdmin, start, language }: Props) {
+export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, wifiPass, firmware, usage, heal, tune, records, backups, links, isAdmin, start, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => start?.view ?? initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
 
@@ -71,7 +73,7 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
     <GlossaryProvider language={language}>
       <RecordProvider value={records}>
       {view === 'simple' ? (
-        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} wifiPass={wifiPass} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}
