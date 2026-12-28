@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (19)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -63,8 +63,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
-- [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
-  Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
 ### Braucht die echte Anlage (68)
 
@@ -576,6 +574,11 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Regeln, Speicher, Karte in „Einfach“ und Tab in „Experte“ (`night_*.py`, `src/nightrest/`).
 - [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`, auch mit veraltetem Abruf), dazu im Test-Home-Assistant im Browser:
       ausgeschaltet, Home Assistant und Router über den Morgen hart beendet, danach ging das WLAN etwa 75 Sekunden nach dem Router wieder an.
+- [x] **An sechs echten Routern geprüft** (2026-12-28, Version 1.72.0, nur Gäste-WLAN, Nacht von 11 Minuten): auf allen sechs
+      ausgeschaltet, um die eingestellte Uhrzeit innerhalb von 32 Sekunden überall wieder eingeschaltet. Ein Gäste-WLAN, das vorher
+      aus war, blieb aus.
+  - [x] Fund: An zwei Routern, die Home Assistant nicht direkt speichern lassen, wirkte erst der zweite Versuch nach etwa fünf
+        Minuten. Behoben in `api.set_wifi_state` (`tests/test_wifi_state_not_permitted.py`).
 
 ### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
 

@@ -3631,17 +3631,15 @@ class OpenWrtAPI:
         # Step 1: Stage UCI change
         staged = False
         set_err: Exception | None = None
+        change = {
+            "config": "wireless",
+            "section": uci_section,
+            "values": {"disabled": disabled_value},
+        }
         try:
-            await self._call(
-                UBUS_UCI_OBJECT,
-                UBUS_UCI_SET,
-                {
-                    "config": "wireless",
-                    "section": uci_section,
-                    "values": {"disabled": disabled_value},
-                },
-            )
+            await self._call(UBUS_UCI_OBJECT, UBUS_UCI_SET, change)
             staged = True
+            staged_in = self._token
             _LOGGER.debug(
                 "UCI set staged for %s (disabled=%s)", uci_section, disabled_value
             )
@@ -3676,10 +3674,16 @@ class OpenWrtAPI:
                     )
                     # Fallback 1: uci/apply — same effect as commit but separate ACL entry
                     try:
+                        if self._token != staged_in:
+                            # The first refusal logs in again, and rpcd stages
+                            # per session: the new one has nothing to apply and
+                            # would answer "no data", which reads like success.
+                            await self._call(UBUS_UCI_OBJECT, UBUS_UCI_SET, change)
                         await self._call(
                             UBUS_UCI_OBJECT,
                             "apply",
                             {"rollback": False, "timeout": 0},
+                            retry_on_auth=False,  # a new login loses the change
                         )
                         _LOGGER.info(
                             "WiFi section %s %s via uci/apply", uci_section, action
