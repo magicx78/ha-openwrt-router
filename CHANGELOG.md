@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.80.1] - 2026-12-28
+
 ### Fixed
 
 - **„Aus dem Internet erreichbar“ am Handy:** Der Knopf „Einschalten“ war nur halb so breit wie „Ausschalten“ bei den anderen
