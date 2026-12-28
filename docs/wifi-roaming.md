@@ -34,7 +34,7 @@ oder mehr Router senden. Ausgeschaltete WLANs, Mesh- und Client-Verbindungen zä
 | Wechselvorschläge nur scheinbar an | Hinweis | gesetzt ist nur `ieee80211v`, das OpenWrt nicht kennt |
 | Client-Steuerung | Hinweis | 802.11k oder v ist an, aber usteer antwortet auf einem Router des WLANs nicht |
 | Das erste WPA | Hinweis | die Verschlüsselung lässt WPA von 2003 oder TKIP zu (`psk-mixed`, `psk`, `…+tkip`) |
-| Schlüssel-Nachrichten | Hinweis | `wpa_disable_eapol_key_retries '1'`: bei schwachem Empfang scheitern Anmeldungen eher |
+| Schlüssel-Nachrichten | Hinweis | `wpa_disable_eapol_key_retries '1'`: bei schwachem Empfang scheitern Anmeldungen eher. Die Einstellung schützt Geräte, die seit 2017 kein Update gegen den KRACK-Angriff bekommen haben; wer sie ausschaltet, nimmt diesen Geräten den Schutz |
 | Alte Schlüssellisten | Hinweis | von Hand eingetragene `r0kh`/`r1kh`, obwohl WPA2 die Schlüssel lokal erzeugt |
 
 Sind 802.11r, k und v auf allen Stationen aus, steht dort „nicht eingerichtet“. Das ist kein Fehler: Für Netze mit fest
