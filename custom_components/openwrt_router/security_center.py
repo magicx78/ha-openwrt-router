@@ -166,6 +166,7 @@ from .security_rules import (
     AUTH_FAIL_KINDS,
     DNS_MAX_RESOLVERS,
     DRIFT_KIND,
+    SUCCESS_KINDS,
     DetectorResult,
     DetectorSet,
     DnsPolicy,
@@ -174,6 +175,7 @@ from .security_rules import (
     check_sources,
     correlate,
     default_detectors,
+    is_loopback_client,
     make_dns_policy,
     results_events,
 )
@@ -422,6 +424,27 @@ TITLES: Mapping[str, str] = {
     "own_ssid_foreign": "Eigener WLAN-Name von einem unbekannten Sender",
 }
 HINTS: Mapping[str, str] = {
+    "wifi_assoc_burst": (
+        "Das Gerät verbindet sich immer wieder neu. Meist ist der Empfang "
+        "schlecht, oder es springt zwischen zwei Funkmodulen hin und her."
+    ),
+    "fw_blocked": (
+        "Die Firewall hat gearbeitet und die Verbindungen blockiert. Meist "
+        "sucht ein Gerät etwas, das es in seinem Netz nicht erreichen darf."
+    ),
+    "dns_rate": (
+        "Ein Gerät fragt deutlich mehr Internetadressen ab als sonst. Meist "
+        "steckt ein Update, ein Neustart oder ein Programm dahinter, das "
+        "eine Adresse nicht erreicht."
+    ),
+    "dns_nxdomain_cluster": (
+        "Ein Gerät sucht viele Adressen, die es nicht gibt. Meist ist ein "
+        "Programm falsch eingestellt oder sucht ein Gerät, das nicht mehr da ist."
+    ),
+    "trust_suspicious": (
+        "Bei diesem Gerät kamen in kurzer Zeit mehrere Auffälligkeiten "
+        "zusammen. Welche das sind, steht unter „Belege“."
+    ),
     "admin_login_repeat": (
         "Bitte prüfen, wem die Adresse gehört. Oft ist es ein gespeichertes "
         "altes Passwort, auch bei Home Assistant selbst (SSH-Zugang)."
@@ -2352,13 +2375,21 @@ class SecurityCenter:
         """One MAC at two routers for a long time (indicator, never a hint).
 
         A device is connected to one access point at a time. Counted is an
-        unbroken presence in the client lists of both routers.
+        unbroken presence in the client lists of both routers. A router keeps
+        a device that left for some minutes, so a phone that jumps back and
+        forth stands in both lists all the time: a new connection at either
+        router starts the time again.
         """
         clients = facts.context.clients
         if not facts.fresh_clients or clients is None:
             return
         excluded = {normalize_mac(m) for m in facts.exclude}
-        before = self._present.get(rid, (now, {}))[1]
+        before = dict(self._present.get(rid, (now, {}))[1])
+        for line in facts.wifi_lines:
+            kind = f"{getattr(line, 'category', '')}.{getattr(line, 'kind', '')}"
+            mac = normalize_mac(getattr(line, "mac", None))
+            if kind in SUCCESS_KINDS and mac in before:
+                before[mac] = now
         here = {
             mac: min(before.get(mac, now), now)
             for raw in clients
@@ -2658,6 +2689,13 @@ class SecurityCenter:
         extra: list[SecurityEvent] = []
         for event in events:
             indicator = INDICATOR_OF.get(event.name)
+            if (
+                indicator is Indicator.ASSOC_BURST
+                and _evidence_value(event, "rejected") is None
+            ):
+                # Every attempt succeeded: the device knows the password and
+                # only has bad reception, which is no sign against it.
+                indicator = None
             if indicator is not None and event.client and self._module_key is not None:
                 # Not ready: no indicator, so the state change and its hint
                 # still happen once the key is there (review 4, #5).
@@ -2896,6 +2934,14 @@ class SecurityCenter:
         if ip is not None:
             inc["client_ip"] = ip  # seen again: the address is current again
         inc["count"] = int(inc.get("count", 1)) + event.count
+        # The numbers belong to "last seen", not to the first finding.
+        if event.evidence:
+            inc["evidence"] = mask_identities(list(event.evidence))
+        if event.name in HINTS:
+            before = HINT_DRIFT_BEFORE in str(inc.get("hint") or "")
+            inc["hint"] = HINTS[event.name] + (
+                f" {HINT_DRIFT_BEFORE}" if before else ""
+            )
         if event.severity.rank > _severity(inc["severity"]).rank:
             inc["severity"] = event.severity.value
         try:
@@ -3788,6 +3834,39 @@ class SecurityCenter:
         record = self.trust.get(mac)
         return record.name if record else None
 
+    def _ip_role(self, client: str | None) -> str | None:
+        """``router`` or ``home_assistant`` if the address is one of our own.
+
+        127.0.0.1 is the router that wrote the log line. Without this the
+        user looks for a device that is no foreign one.
+        """
+        if client is None:
+            return None
+        if is_loopback_client(client):
+            return "router"
+        api = getattr(getattr(self.hass, "config", None), "api", None)
+        own = {
+            _client_ip(getattr(api, "local_ip", None)),
+            _client_ip(self.settings.get("syslog_host")),
+        }
+        return "home_assistant" if _client_ip(client) in own - {None} else None
+
+    def _ip_name(self, ip: str | None) -> str | None:
+        """Name of the device that holds the DHCP lease of ``ip`` (from memory)."""
+        if ip is None:
+            return None
+        for coordinator in self._entries.values():
+            leases = getattr(getattr(coordinator, "data", None), "dhcp_leases", None)
+            for mac, lease in (leases if isinstance(leases, Mapping) else {}).items():
+                if not isinstance(lease, Mapping) or lease.get("ip") != ip:
+                    continue
+                host = lease.get("hostname")
+                known = normalize_mac(mac)
+                return (self._device_name(known) if known else None) or (
+                    host if isinstance(host, str) and host not in ("", "*") else None
+                )
+        return None
+
     async def _async_store_name(self, mac: str, name: str | None) -> None:
         """Keep the name in the device record too: one name everywhere."""
         records = async_get_device_records(self.hass)
@@ -3843,7 +3922,10 @@ class SecurityCenter:
             mac = macs.get(inc.get("client_ref") or "")
             # a MAC from the trust book, else the IP of a log finding
             view["client"] = mac or _client_ip(inc.get("client_ip"))
-            view["client_name"] = self._device_name(mac) if mac else None
+            view["client_name"] = (
+                self._device_name(mac) if mac else self._ip_name(view["client"])
+            )
+            view["client_role"] = self._ip_role(view["client"])
         elif inc.get("has_client") and not inc.get("client_ref"):
             view["client_ref"] = MASK
         return view

@@ -81,6 +81,8 @@ export interface Incident {
   /** Plain MAC, administrators only. */
   client: string | null;
   clientName: string | null;
+  /** The address is one of our own: the router itself or Home Assistant. */
+  clientRole: 'router' | 'home_assistant' | null;
   firstSeen: number | null;
   lastSeen: number | null;
   count: number | null;

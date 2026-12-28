@@ -199,7 +199,6 @@
   "Verbindungsversuche zwischen Segmenten": "Connection attempts between segments",
   "Auffällige DNS-Anfragen": "Conspicuous DNS requests",
   "Auffälliger Datenverkehr": "Conspicuous traffic",
-  "MAC-Adresse möglicherweise nachgeahmt": "MAC address possibly imitated",
   "Wiederholte WLAN-Anmeldefehler eines Geräts": "Repeated Wi-Fi sign-in errors of a device",
   "Anmeldefehler vieler Geräte an einem Zugangspunkt": "Sign-in errors of many devices at one access point",
   "Auffällig viele WLAN-Verbindungsversuche": "Conspicuous number of Wi-Fi connection attempts",
@@ -461,5 +460,18 @@
   "Gerät ohne Verlaufsdaten": "Device without history data",
   "Gerät wechselt häufig die IP-Adresse": "Device often changes its IP address",
   "Gerät bestätigt": "Device confirmed",
-  "Gerät benannt": "Device named"
+  "Gerät benannt": "Device named",
+  "Gleichzeitig an zwei Routern gesehen": "Seen at two routers at the same time",
+  "Das Gerät verbindet sich immer wieder neu. Meist ist der Empfang schlecht, oder es springt zwischen zwei Funkmodulen hin und her.": "The device keeps reconnecting. Usually reception is poor, or it jumps back and forth between two radios.",
+  "Die Firewall hat gearbeitet und die Verbindungen blockiert. Meist sucht ein Gerät etwas, das es in seinem Netz nicht erreichen darf.": "The firewall did its job and blocked the connections. Usually a device is looking for something it may not reach from its network.",
+  "Ein Gerät fragt deutlich mehr Internetadressen ab als sonst. Meist steckt ein Update, ein Neustart oder ein Programm dahinter, das eine Adresse nicht erreicht.": "A device looks up far more internet addresses than usual. Usually an update, a restart or a program that cannot reach an address is behind it.",
+  "Ein Gerät sucht viele Adressen, die es nicht gibt. Meist ist ein Programm falsch eingestellt oder sucht ein Gerät, das nicht mehr da ist.": "A device looks for many addresses that do not exist. Usually a program is set up wrongly or looks for a device that is gone.",
+  "Bei diesem Gerät kamen in kurzer Zeit mehrere Auffälligkeiten zusammen. Welche das sind, steht unter „Belege“.": "Several signs came together for this device within a short time. “Evidence” lists them.",
+  "Einstufung": "Classification",
+  "Auffälligkeit": "Sign",
+  "Vom Router abgelehnt": "Refused by the router",
+  "Zeiträume in Folge": "Periods in a row",
+  "mehrere Auffälligkeiten": "several signs",
+  "Das ist kein fremdes Gerät: Die Anfragen stellt der Router selbst, zum Beispiel um die Namen deiner Geräte nachzuschlagen.": "This is no foreign device: the router itself sends the queries, for example to look up the names of your devices.",
+  "Das ist kein fremdes Gerät: Die Anfragen stellt Home Assistant selbst mit seinen Integrationen und Apps.": "This is no foreign device: Home Assistant itself sends the queries with its integrations and apps."
 }

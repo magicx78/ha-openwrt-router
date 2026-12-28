@@ -654,3 +654,20 @@ test('every sentence the backend stores is known to serverText (the English pane
   assert.ok(sentences.length >= 40, `${sentences.length} sentences found`);
   for (const s of sentences) assert.ok(known.includes(`'${s}': '${s}'`), s);
 });
+
+test('a hint about our own address names the router or Home Assistant, and evidence stands in words', async () => {
+  const { clientText, evidenceText, parseIncident, roleNote } = await import('./securityLogic.ts');
+  const inc = more => parseIncident({ id: 'sec_1', has_client: true, ...more });
+  const ha = inc({ client: '192.0.2.5', client_role: 'home_assistant' });
+  assert.equal(clientText(ha), 'Home Assistant (192.0.2.5)');
+  assert.match(roleNote(ha), /kein fremdes Gerät/);
+  assert.equal(clientText(inc({ client: '127.0.0.1', client_role: 'router' })), 'Der Router selbst (127.0.0.1)');
+  const other = inc({ client: '192.0.2.9', client_name: 'Drucker', client_role: 'x' });
+  assert.equal(clientText(other), 'Drucker (192.0.2.9)');
+  assert.equal(roleNote(other), null);
+  assert.equal(clientText(inc({})), 'Gerät (nicht zuordenbar)');
+  for (const [raw, text] of [
+    ['state=suspicious', 'Einstufung: mehrere Auffälligkeiten'], ['indicator=assoc_burst', 'Auffälligkeit: Viele Verbindungsversuche'],
+    ['indicator=mac_spoof', 'Auffälligkeit: Gleichzeitig an zwei Routern gesehen'], ['radios=2', 'Funkmodule: 2'], ['windows=2', 'Zeiträume in Folge: 2'],
+  ]) assert.equal(evidenceText(raw), text);
+});
