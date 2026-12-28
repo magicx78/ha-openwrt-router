@@ -189,6 +189,9 @@ async def test_issue_opened_and_cleared(disks, tmp_path, issues):
     assert kwargs["severity"] is ir.IssueSeverity.WARNING
     assert kwargs["is_persistent"] is False
     assert "config_entry_id" not in kwargs  # HA 2026.2.3 has no such parameter
+    assert kwargs["is_fixable"] is True
+    assert kwargs["data"]["entry_id"] == entry.entry_id
+    assert kwargs["data"]["kind"] == ISSUE_ACL_BASE_RIGHTS_MISSING
     placeholders = kwargs["translation_placeholders"]
     assert placeholders["router"] == "Office AP"
     assert placeholders["count"] == "2"
@@ -233,10 +236,16 @@ def test_issue_translations_exist():
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         data = json.loads((comp / name).read_text(encoding="utf-8"))
         issue = data["issues"][ISSUE_ACL_BASE_RIGHTS_MISSING]
-        for key in ("title", "description"):
-            assert issue[key], (name, key)
-        for placeholder in ("{router}", "{count}", "{rights}", "{path}"):
-            assert placeholder in issue["description"], (name, placeholder)
+        assert issue["title"] and "description" not in issue  # fixable: fix_flow
+        flow = issue["fix_flow"]
+        for step in ("confirm", "confirm_all"):
+            text = flow["step"][step]["description"]
+            for placeholder in ("{router}", "{count}", "{rights}", "{path}"):
+                assert placeholder in text, (name, step, placeholder)
+        assert "{others}" in flow["step"]["confirm_all"]["description"]
+        assert flow["step"]["confirm_all"]["data"]["all_routers"]
+        assert "{router}" in flow["abort"]["write_failed"]
+        assert flow["abort"]["not_loaded"]
 
 
 async def test_respecting_wrapper_passes_missing_rights_to_the_observer():
