@@ -43,7 +43,8 @@
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
 | 🎚️ **WLAN-Abstimmung** | Alle Router als ein WLAN: sichere Reihenfolge von Kanalwechseln, Nachbar-WLANs je Kanal, gemessene Überschneidungen, Hinweise zu Kanalbreite, Sendeleistung und Roaming. Automatische Kanalwahl: ab Werk aus, ein Administrator schaltet sie ein; dann höchstens ein sicherer Kanalwechsel je Nacht, mit Nachprüfung und Rückweg; dazu gehört, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung wegnimmt ([docs/wifi-tuning.md](docs/wifi-tuning.md)). |
-| 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten; nur lesend, nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
+| 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten; nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
+| 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen und eine fertige Benachrichtigung bei Störungen ([docs/remote-access.md](docs/remote-access.md)) |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router; Reparieren ist gesperrt, außer für einzelne Router im überwachten Test. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
@@ -77,7 +78,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
 
-**VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Nur lesend, Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
+**VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
 
 **Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
 
@@ -258,6 +259,7 @@ Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Diens
 - [Router nicht erreichbar](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_router_down_notify.yaml): eine Automation für alle Router, auf Wunsch mit Entwarnung.
 - [Internet weg](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_internet_outage_notify.yaml): meldet den Ausfall und danach, wie lange er gedauert hat.
 - [Internet mehr genutzt als sonst](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_unusual_usage_notify.yaml): meldet ungewöhnlich viel Verbrauch, höchstens einmal je Tag, Grund und Richtung.
+- [Fernzugriff gestört](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_remote_access_notify.yaml): meldet, wenn WireGuard, DuckDNS oder eine Portfreigabe nicht mehr funktioniert, und wenn es wieder geht.
 
 ## `03 /` Installation
 

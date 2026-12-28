@@ -303,7 +303,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {openings && !data.noRouters && <Fold><OpeningsCard api={openings} /></Fold>}
 
-        {vpn && !data.noRouters && <Fold><VpnCard api={vpn} /></Fold>}
+        {vpn && !data.noRouters && <VpnCard api={vpn} wrap={Fold} />}
 
         {firmware && <Fold hint="Neue Software für deine Router"><FirmwareCard api={firmware} /></Fold>}
 

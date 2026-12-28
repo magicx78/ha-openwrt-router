@@ -23,7 +23,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
 | Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
 | Verbindung der Router | Karte: wo es klemmt, was zu tun ist; ein Administrator schaltet die Prüfung ein | „Netzwerkdiagnose“ unter „Enterprise“: Antwortzeit, Jitter, Verlust, Grund ohne Test ([network-diagnostics.md](network-diagnostics.md), Abschnitt 16) |
-| VPN | läuft oder nicht, wer verbunden ist; nur wenn es eins gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen ([vpn-status.md](vpn-status.md)) |
+| VPN und DynDNS (zwei Zeilen) | läuft oder nicht, wer verbunden ist, für Administratoren ein und aus; nur wenn es das gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen, DuckDNS-Einträge ([vpn-status.md](vpn-status.md), [remote-access.md](remote-access.md)) |
 | Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren; noch gesperrt | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 

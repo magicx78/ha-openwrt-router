@@ -12,8 +12,10 @@ and blocking rules are counted, not evaluated. See docs/port-openings.md.
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import re
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
@@ -512,6 +514,65 @@ def analyse_firewall(
         if _on(section.get("enabled"))
     ]
     return report
+
+
+def switchable(
+    config: Mapping[str, Any], interfaces: list[Mapping[str, Any]]
+) -> list[dict[str, Any]]:
+    """The port forwards and rules a switch can turn on and off, also those off.
+
+    The same entries :func:`analyse_firewall` lists as openings (origin
+    ``redirect`` or ``rule``). ``key`` names an entry by what it is, because
+    the name of an unnamed section can change with every edit; entries that
+    cannot be told apart are left out, so a switch never hits the wrong one.
+    """
+    zones = [z for z in _sections(config, "zone") if _on(z[1].get("enabled"))]
+    outer = _internet_zones(zones, internet_interfaces(interfaces))
+    outside = {_text(z.get("name")) for z in outer}
+    rows: list[dict[str, Any]] = []
+    for kind in ("redirect", "rule"):
+        for section, values in _sections(config, kind):
+            protocols = _protocols(values.get("proto"))
+            source, dest = _text(values.get("src")), _text(values.get("dest"))
+            verdict = _text(values.get("target")).upper()
+            if set(protocols) <= _ICMP:
+                continue
+            if kind == "redirect":
+                if verdict == "SNAT" or source not in outside:
+                    continue
+                ports = _ports(values.get("src_dport"))
+                inside = _ports(values.get("dest_port")) or ports
+            else:
+                if (source not in outside and source != "*") or dest in outside:
+                    continue
+                if verdict != "ACCEPT" or _standard(values, protocols):
+                    continue
+                ports = inside = _ports(values.get("dest_port"))
+            port = _port_text(ports)
+            name = _text(values.get("name") or values.get("_name"))
+            identity = (kind, name, *sorted(protocols), port or "")
+            ips = _words(values.get("dest_ip"))
+            single = inside is not None and len(inside) == 1
+            rows.append(
+                {
+                    "key": hashlib.sha256("|".join(identity).encode()).hexdigest()[:12],
+                    "kind": kind,
+                    "section": section,
+                    "name": name
+                    or f"{'/'.join(p.upper() for p in protocols)} {port or ''}".strip(),
+                    "enabled": _on(values.get("enabled")),
+                    # where a TCP service can be asked whether it answers
+                    "probe": (ips[0], inside[0][0])
+                    if single
+                    and inside[0][0] == inside[0][1]
+                    and len(ips) == 1
+                    and "/" not in ips[0]
+                    and "tcp" in protocols
+                    else None,
+                }
+            )
+    count = Counter(row["key"] for row in rows)
+    return [row for row in rows if count[row["key"]] == 1][:MAX_OPENINGS]
 
 
 # --- UPnP -----------------------------------------------------------------------

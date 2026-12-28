@@ -22,7 +22,7 @@ from typing import Any, Final
 import aiohttp
 import asyncssh
 
-from . import oui
+from . import oui, remote_shell
 from .const import (
     ARP_READ_TRUNCATION_BYTES,
     BRIDGE_PORT_MAP_REFRESH_INTERVAL,
@@ -570,6 +570,26 @@ def parse_opkg_upgradable(text: str) -> list[dict[str, str]]:
             continue
         packages.append({"name": parts[0], "current": parts[1], "available": parts[2]})
     return packages
+
+
+# What wget writes to the error file of ddns-scripts after a success:
+# "2026-01-01 10:00:00 URL:https://… [2/2] -> "/var/run/ddns/x.dat" [1]".
+# The address carries the account's token: never log or keep this text.
+_WGET_DONE_RE = re.compile(r"^\S+ \S+ URL:.* -> \".*\"(?: \[\d+\])?$")
+_DDNS_UNITS = {"seconds": 1, "minutes": 60, "hours": 3600, "days": 86400}
+
+
+def _ddns_failed(text: Any) -> bool:
+    """Whether the error file of a DDNS entry holds an error."""
+    lines = text.splitlines() if isinstance(text, str) else []
+    return any(line.strip() and not _WGET_DONE_RE.match(line.strip()) for line in lines)
+
+
+def _ddns_force_seconds(section: Mapping[str, Any]) -> int:
+    """``force_interval`` in seconds (ddns-scripts: 72 hours by default)."""
+    value = str(section.get("force_interval") or "72")
+    unit = _DDNS_UNITS.get(str(section.get("force_unit") or "hours"), 3600)
+    return int(value) * unit if value.isascii() and value.isdigit() else 72 * 3600
 
 
 def _parse_uci_config(raw: str) -> dict[str, dict[str, Any]]:
@@ -4801,6 +4821,108 @@ class OpenWrtAPI:
         """True if the login was refused the WireGuard status."""
         return (UBUS_WIREGUARD_OBJECT, UBUS_WIREGUARD_READ) in self._acl_blocked
 
+    # --- Remote access: WireGuard, DDNS and port forwards on and off
+    # (docs/remote-access.md). Callers: remote_entities.py, remote_ports.py.
+
+    async def async_set_tunnel(self, interface: str, up: bool) -> None:
+        """Start or stop one network interface until the router restarts.
+
+        Raises:
+            ValueError: not an interface name.
+            OpenWrtResponseError, OpenWrtTimeoutError, …: not confirmed.
+        """
+        command = remote_shell.tunnel_command(interface, up)
+        obj = f"{UBUS_NETWORK_OBJECT}.{interface}"
+        await self._write_or_ssh(obj, "up" if up else "down", {}, command)
+
+    async def async_set_ddns(self, running: bool) -> None:
+        """Start or stop the DDNS service until the router restarts."""
+        action = "start" if running else "stop"
+        self.service_actions["ddns"] = time.time()
+        await self._write_or_ssh(
+            "rc",
+            "init",
+            {"name": "ddns", "action": action},
+            remote_shell.ddns_command(running),
+        )
+
+    async def _write_or_ssh(
+        self, obj: str, method: str, params: dict[str, Any], command: str
+    ) -> None:
+        """One call; where the login may not make it, the same over SSH.
+
+        The integration's own rights file allows neither ``rc init`` nor
+        ``network.interface`` up and down.
+        """
+        try:
+            await self._call(obj, method, params)
+            return
+        except OpenWrtMethodNotFoundError:
+            pass
+        except OpenWrtResponseError as err:
+            if not _is_permission_denied(err):
+                raise
+        await self._ssh_write(command)
+
+    async def _ssh_write(self, command: str) -> None:
+        """Run a fixed command; raises unless the router reports success."""
+        rc, _out, _err = await self._asyncssh_run(command, timeout=20.0, binary=False)
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError("SSH command timed out")
+        if rc == remote_shell.RC_UNSAVED_CHANGES:
+            raise OpenWrtResponseError("unsaved changes on the router")
+        if rc != 0:
+            raise OpenWrtResponseError(f"SSH command failed (rc={rc})")
+
+    async def async_read_firewall(self) -> dict[str, Any]:
+        """``interfaces`` and ``firewall`` as :meth:`async_read_port_openings`."""
+        try:
+            dump = await self._call(UBUS_NETWORK_OBJECT, UBUS_NETWORK_DUMP, {})
+        except (OpenWrtMethodNotFoundError, OpenWrtResponseError):
+            dump = {}  # the zone named "wan" is still found
+        interfaces = dump.get("interface") if isinstance(dump, dict) else None
+        return {
+            "interfaces": interfaces if isinstance(interfaces, list) else [],
+            "firewall": await self._read_uci_on_demand("firewall") or {},
+        }
+
+    async def async_set_firewall_enabled(self, section: str, enabled: bool) -> None:
+        """Set ``enabled`` of one existing ``redirect`` or ``rule`` for good.
+
+        Nothing else is written. As for the radio values the right to save is
+        asked first, with nothing staged; the commit makes procd reload the
+        firewall. Over SSH the command refuses to save changes somebody else
+        left unsaved on the router.
+        """
+        command = remote_shell.firewall_command(section, enabled)
+        config = {"config": "firewall"}
+        try:
+            await self._call(UBUS_UCI_OBJECT, UBUS_UCI_COMMIT, config)
+        except (OpenWrtMethodNotFoundError, OpenWrtResponseError) as err:
+            if not isinstance(
+                err, OpenWrtMethodNotFoundError
+            ) and not _is_permission_denied(err):
+                raise
+            await self._ssh_write(command)
+            return
+        try:
+            await self._call(
+                UBUS_UCI_OBJECT,
+                UBUS_UCI_SET,
+                {
+                    **config,
+                    "section": section,
+                    "values": {"enabled": "1" if enabled else "0"},
+                },
+            )
+            await self._call(UBUS_UCI_OBJECT, UBUS_UCI_COMMIT, config)
+        except Exception:
+            with contextlib.suppress(Exception):
+                await self._call(UBUS_UCI_OBJECT, "revert", config)
+            raise
+
+    # --- end remote access
+
     async def async_read_port_openings(self) -> dict[str, Any]:
         """Read what decides over open ports, once, on demand (port_openings).
 
@@ -5222,6 +5344,8 @@ class OpenWrtAPI:
                         "logical_name": iface.get("interface", ""),
                         "proto": iface.get("proto"),
                         "status": "up" if iface.get("up") else "down",
+                        # False: switched off on purpose (remote_model)
+                        "autostart": iface.get("autostart"),
                         "ipv4_addr": first_ipv4.get("address"),
                         "prefix_len": first_ipv4.get("mask"),
                     }
@@ -7019,6 +7143,8 @@ class OpenWrtAPI:
             enabled      — bool
             ip           — last registered IP (from runtime status file)
             last_update  — unix timestamp of last successful update (int | None)
+            never_updated — True: no accepted update since the router started
+            force_s      — the update is repeated after this time (0 = never)
             status       — 'ok' | 'error' | 'unknown'
         """
         # Skip if we already confirmed this device has no DDNS config
@@ -7064,6 +7190,7 @@ class OpenWrtAPI:
 
             ip: str = ""
             last_update: int | None = None
+            never_updated = False
             status = "unknown"
 
             # Read /var/run/ddns/<section>.ip — current IP
@@ -7085,8 +7212,7 @@ class OpenWrtAPI:
                         UBUS_FILE_READ,
                         {"path": f"/var/run/ddns/{section_name}.err"},
                     )
-                    err_data = (err_result.get("data", "") or "").strip()
-                    status = "error" if err_data else "ok"
+                    status = "error" if _ddns_failed(err_result.get("data")) else "ok"
                 except Exception:  # noqa: BLE001
                     status = "ok"  # .err missing → assume ok if .ip present
             else:
@@ -7094,16 +7220,21 @@ class OpenWrtAPI:
 
             # Read /var/run/ddns/<section>.update — seconds since boot
             # Convert to Unix timestamp using uptime_seconds from previous poll.
+            upd_path = {"path": f"/var/run/ddns/{section_name}.update"}
             try:
                 upd_result = await self._call(
-                    UBUS_FILE_OBJECT,
-                    UBUS_FILE_READ,
-                    {"path": f"/var/run/ddns/{section_name}.update"},
+                    UBUS_FILE_OBJECT, UBUS_FILE_READ, upd_path
                 )
                 upd_str = (upd_result.get("data", "") or "").strip()
                 if upd_str and uptime_seconds > 0:
                     update_uptime = int(upd_str)
                     last_update = int(time.time()) - (uptime_seconds - update_uptime)
+            except OpenWrtMethodNotFoundError:
+                # No such file: the provider accepted nothing since the start.
+                never_updated = (
+                    self._acl_cache_key(UBUS_FILE_OBJECT, UBUS_FILE_READ, upd_path)
+                    not in self._acl_blocked
+                )
             except Exception:  # noqa: BLE001
                 last_update = None
 
@@ -7115,6 +7246,8 @@ class OpenWrtAPI:
                     "enabled": enabled,
                     "ip": ip,
                     "last_update": last_update,
+                    "never_updated": never_updated,
+                    "force_s": _ddns_force_seconds(section_data),
                     "status": status,
                 }
             )

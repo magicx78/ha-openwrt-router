@@ -544,3 +544,38 @@ def test_new_steps_have_texts_in_both_languages() -> None:
             "password_still_missing",
         ):
             assert texts["error"][error]
+
+
+async def test_password_that_was_set_although_the_answer_was_lost(guide) -> None:
+    """The router took the password, only its answer failed: that counts as set."""
+    async with running_router(SimRouter(password=None, loses_answer=True)) as router:
+        flow = guide(router.port)
+        await flow.async_step_user({"device_kind": "router_guided"})
+        await flow.async_step_guide_address({"host": HOST})
+        warn = await flow.async_step_guide_login({"username": "root", "password": ""})
+        await _choose(flow, warn, "password_set")
+        good = "Apfel Lampe Fahrrad 7"
+        menu = await flow.async_step_password_set(
+            {"new_password": good, "new_password_repeat": good}
+        )
+        assert menu["step_id"] == "rights_missing"
+        assert router.password == good
+        assert flow._user_data["password"] == good
+
+
+async def test_failed_password_can_be_tried_again(guide) -> None:
+    """Refused the first time, kept the second: the second try succeeds."""
+    async with running_router(SimRouter(password=None, keeps_password=False)) as router:
+        flow = guide(router.port)
+        await flow.async_step_user({"device_kind": "router_guided"})
+        await flow.async_step_guide_address({"host": HOST})
+        warn = await flow.async_step_guide_login({"username": "root", "password": ""})
+        await _choose(flow, warn, "password_set")
+        good = "Apfel Lampe Fahrrad 7"
+        typed = {"new_password": good, "new_password_repeat": good}
+        first = await flow.async_step_password_set(dict(typed))
+        assert first["errors"] == {"base": "password_not_set"}
+        router.keeps_password = True
+        menu = await flow.async_step_password_set(dict(typed))
+        assert menu["step_id"] == "rights_missing"
+        assert flow._user_data["password"] == good

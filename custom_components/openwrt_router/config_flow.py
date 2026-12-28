@@ -79,6 +79,7 @@ from .const import (
     DEFAULT_EXTENDED_WIFI_SENSORS,
     DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
+    DEFAULT_PORT_SWITCHES,
     DEFAULT_PROTOCOL,
     DEFAULT_RELEASE_CHECK,
     DEFAULT_SNMP_PORT,
@@ -120,6 +121,7 @@ from .const import (
     OPTION_FOLLOW_NETWORKS,
     OPTION_LLM_ACTIONS_ENABLED,
     OPTION_LLM_CONNECTOR_ENABLED,
+    OPTION_PORT_SWITCHES,
     OPTION_RELEASE_CHECK,
     OPTION_SELF_HEALING_ENABLED,
     OPTION_SWITCH_FDB_ENABLED,
@@ -447,6 +449,14 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 async_clear_issue(
                     self.hass, link_off_blocked_issue_id(self.config_entry.entry_id)
                 )
+            # Port switches start and stop with the entry: save first, so the
+            # reload sees the new value; the flow then saves the same again.
+            if (new_opts.get(OPTION_PORT_SWITCHES) is True) != (
+                opts.get(OPTION_PORT_SWITCHES) is True
+            ):
+                entries = self.hass.config_entries
+                entries.async_update_entry(self.config_entry, options=new_opts)
+                entries.async_schedule_reload(self.config_entry.entry_id)
             return self.async_create_entry(title="", data=new_opts)
         return self._show_init_form()
 
@@ -534,6 +544,17 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 vol.Optional(
                     OPTION_ALLOW_LINK_OFF,
                     default=opts.get(OPTION_ALLOW_LINK_OFF, DEFAULT_ALLOW_LINK_OFF)
+                    is True,
+                ): bool
+            }
+        )
+        # Port forwards as switches: off by default; read when the entry is
+        # loaded, so saving a change reloads it (async_step_init).
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_PORT_SWITCHES,
+                    default=opts.get(OPTION_PORT_SWITCHES, DEFAULT_PORT_SWITCHES)
                     is True,
                 ): bool
             }
@@ -2250,18 +2271,36 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_set_password(self, new: str) -> bool:
-        """Set it and prove it: True only when the router now refuses others."""
+        """Set it and prove it: True only when the router now refuses others.
+
+        The proof is asked of the router with the new password, also after
+        an error: the change may have gone through although its answer or
+        the login after it was lost (rpcd busy, a short timeout). Without
+        that a second try would log in with the old password and fail for
+        good.
+        """
         host = self._user_data.get(CONF_HOST, "")
         api = self._router_api()
         try:
             await api.login()
             await api.async_set_login_password(new)
-            return not await api.async_accepts_any_password()
+        except Exception as err:  # noqa: BLE001 - the check below decides
+            _LOGGER.warning(
+                "Setting the password for %s ended with %s, checking the router",
+                host,
+                type(err).__name__,
+            )
+        finally:
+            await api.async_close()
+        check = self._router_api(password=new)
+        try:
+            await check.login()
+            return not await check.async_accepts_any_password()
         except Exception as err:  # noqa: BLE001 - shown as "not set"
             _LOGGER.warning("Password for %s not set (%s)", host, type(err).__name__)
             return False
         finally:
-            await api.async_close()
+            await check.async_close()
 
     async def async_step_password_done(
         self, user_input: dict[str, Any] | None = None
@@ -2590,14 +2629,17 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders=self._rights_placeholders(),
         )
 
-    def _router_api(self) -> OpenWrtAPI:
-        """A temporary client with the checked login; the caller closes it."""
+    def _router_api(self, *, password: str | None = None) -> OpenWrtAPI:
+        """A temporary client with the checked login; the caller closes it.
+
+        ``password``: log in with this one instead (the one just set).
+        """
         protocol = self._user_data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL)
         return OpenWrtAPI(
             host=self._user_data[CONF_HOST],
             port=self._user_data[CONF_PORT],
             username=self._user_data[CONF_USERNAME],
-            password=self._user_data[CONF_PASSWORD],
+            password=(self._user_data[CONF_PASSWORD] if password is None else password),
             session=async_get_clientsession(self.hass),
             protocol=protocol,
             ssl_context=ssl_context_for_protocol(protocol),

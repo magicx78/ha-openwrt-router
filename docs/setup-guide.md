@@ -58,6 +58,10 @@ Die Prüfung gibt es auf allen drei Wegen des Dialogs (Startassistent, „alle A
 | Rechte konnten nicht eingerichtet werden | ubus und SSH abgelehnt | erneut, Befehle oder ohne Rechte weiter |
 | Rechte sind da, etwas fehlt trotzdem | Paket fehlt oder Gerät hat die Funktion nicht | Liste, Befehle, trotzdem hinzufügen |
 
+Ob das Passwort gilt, fragt der Dialog den Router selbst: Er meldet sich mit dem neuen Passwort an und prüft,
+dass ein falsches abgelehnt wird. Das gilt auch, wenn die Antwort auf das Eintragen verloren ging. Dann zählt
+das Passwort als gesetzt und wird gespeichert, und ein zweiter Versuch scheitert nicht am alten leeren Passwort.
+
 ## Was der Assistent am Router ändert
 
 Nichts, bis du „Jetzt ein Passwort vergeben“ oder „Rechte einrichten“ wählst. Bis dahin gibt es nur

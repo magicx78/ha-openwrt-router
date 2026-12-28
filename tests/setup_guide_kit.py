@@ -34,7 +34,9 @@ class SimRouter:
         broken_rpcd: bool = False,
         password: str | None = PASSWORD,
         keeps_password: bool = True,
+        loses_answer: bool = False,
     ) -> None:
+        self.loses_answer = loses_answer
         # None: a new router, rpcd lets every input in
         self.password = password
         self.keeps_password = keeps_password
@@ -88,6 +90,9 @@ class SimRouter:
         if (obj, method) == ("luci", "setPassword"):
             if self.keeps_password:
                 self.password = params["password"]
+            if self.loses_answer:
+                # set, but the answer never arrives the way rpcd means it
+                return {"error": {"code": -32603, "message": "Internal error"}}
             return {"result": [0, {"result": self.keeps_password}]}
         if (obj, method) == ("file", "write"):
             if not self.write_allowed:

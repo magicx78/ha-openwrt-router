@@ -1,0 +1,90 @@
+/**
+ * SwitchControl — one button to switch a service of the router on or off,
+ * with a question first. What it shows as state comes from the router; a
+ * press never changes the shown state by itself.
+ */
+
+import React, { useEffect, useRef, useState } from 'react';
+import { switchErrorKey, switchErrorText, type SetSwitch } from './switchApi';
+
+interface Props {
+  /** The switch entity. */
+  entity: string;
+  /** What is switched, for the button's label ("VPN wg0"). */
+  name: string;
+  on: boolean;
+  /** What happens then; shown before the press counts. */
+  offText: string;
+  onText: string;
+  setSwitch: SetSwitch;
+  /** Ask for the state again. */
+  onDone: () => void;
+}
+
+/** A router needs a moment until its state is the new one. */
+const ASK_AGAIN_MS = [0, 5_000, 20_000];
+
+export function SwitchControl({ entity, name, on, offText, onText, setSwitch, onDone }: Props) {
+  const [step, setStep] = useState<'idle' | 'ask' | 'busy' | 'used' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const alive = useRef(true);
+  const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      timers.current.forEach(clearTimeout);
+    };
+  }, []);
+
+  // The state followed: the note about waiting is over.
+  useEffect(() => setStep(s => (s === 'sent' ? 'idle' : s)), [on]);
+
+  const press = async () => {
+    setStep('busy');
+    setError(null);
+    try {
+      await setSwitch(entity, !on);
+      if (!alive.current) return;
+      setStep('sent');
+      timers.current = [
+        ...ASK_AGAIN_MS.map(ms => setTimeout(onDone, ms)),
+        setTimeout(() => { if (alive.current) setStep(s => (s === 'sent' ? 'idle' : s)); }, 25_000),
+      ];
+    } catch (err) {
+      if (!alive.current) return;
+      // Somebody uses the tunnel: the entity takes a second press within a minute.
+      if (switchErrorKey(err) === 'tunnel_in_use') {
+        setStep('used');
+      } else {
+        setStep('idle');
+        setError(switchErrorText(err));
+      }
+    }
+  };
+
+  return (
+    <div className="remote-switch">
+      {(step === 'idle' || step === 'busy') && (
+        <button type="button" className="simple-link" disabled={step === 'busy'} aria-label={on ? `${name} ausschalten` : `${name} einschalten`} onClick={() => { setError(null); setStep('ask'); }}>
+          {step === 'busy' ? 'Einen Moment …' : on ? 'Ausschalten' : 'Einschalten'}
+        </button>
+      )}
+      {(step === 'ask' || step === 'used') && (
+        <div className="remote-ask" role="alert">
+          <p>{step === 'used'
+            ? 'Gerade ist jemand über dieses VPN verbunden. Bist du das selbst, sperrst du dich aus, bis der Router neu startet.'
+            : on ? offText : onText}</p>
+          <button type="button" className="simple-link" onClick={() => void press()}>
+            {step === 'used' ? 'Trotzdem ausschalten' : on ? 'Ja, ausschalten' : 'Ja, einschalten'}
+          </button>
+          {' '}
+          <button type="button" className="simple-link" onClick={() => setStep('idle')}>Abbrechen</button>
+        </div>
+      )}
+      {step === 'sent' && <div className="simple-note" role="status">Der Router hat es übernommen. Die Anzeige folgt gleich.</div>}
+      {error && <div className="guest-error" role="alert">{error}</div>}
+    </div>
+  );
+}

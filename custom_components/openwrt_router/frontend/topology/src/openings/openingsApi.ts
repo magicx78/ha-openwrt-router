@@ -1,9 +1,11 @@
 /**
  * openingsApi.ts — types and client of /api/openwrt_topology/port_openings
- * (docs/port-openings.md). Administrators only; reads, never changes a router.
+ * (docs/port-openings.md). Administrators only. Reading changes nothing; an
+ * existing port forward is switched through its entity (docs/remote-access.md).
  */
 
 import { apiRequest, type HassLike } from '../api';
+import { createSetSwitch, type SetSwitch } from '../remote/switchApi';
 
 export type Risk = 'high' | 'medium' | 'low';
 
@@ -37,6 +39,18 @@ export interface Opening {
   device: OpeningDevice | null;
 }
 
+/** One port forward that can be switched, also when it is off. */
+export interface PortSwitch {
+  origin: 'redirect' | 'rule';
+  section: string;
+  name: string;
+  enabled: boolean;
+  /** The service behind it answered before and is silent now. */
+  silent: boolean;
+  /** The switch entity; null = disabled in Home Assistant. */
+  switch: string | null;
+}
+
 export interface OpeningsRouter {
   id: string;
   name: string;
@@ -44,6 +58,8 @@ export interface OpeningsRouter {
   read_at: number;
   state: 'ok' | 'no_firewall' | 'no_internet_zone' | 'unreadable' | 'unreachable';
   openings: Opening[];
+  /** null = the option "Portfreigaben als Schalter" is off for this router. */
+  switches: PortSwitch[] | null;
   // Absent when the router could not be read:
   not_shown?: number;
   zones?: string[];
@@ -66,11 +82,13 @@ export interface OpeningsApi {
   isAdmin(): boolean;
   /** `refresh` asks the router again instead of using the kept answer. */
   load(refresh?: boolean): Promise<OpeningsData>;
+  setSwitch: SetSwitch;
 }
 
 export function createOpeningsApi(getHass: () => HassLike | null): OpeningsApi {
   return {
     isAdmin: () => getHass()?.user?.is_admin === true,
     load: (refresh = false) => apiRequest(getHass, 'GET', `openwrt_topology/port_openings${refresh ? '?refresh=1' : ''}`),
+    setSwitch: createSetSwitch(getHass),
   };
 }
