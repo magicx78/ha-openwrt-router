@@ -7,6 +7,7 @@ import pytest
 
 from custom_components.openwrt_router import (
     OpenWrtRuntimeData,
+    async_remove_entry,
     async_setup_entry,
     async_unload_entry,
     PLATFORMS,
@@ -136,6 +137,32 @@ class TestSetupEntry:
             return_value=mock_api,
         ), pytest.raises(ConfigEntryNotReady):
             await async_setup_entry(hass, entry)
+
+    @pytest.mark.asyncio
+    async def test_the_panel_is_there_although_the_only_router_is_dead(self):
+        """It is the way to the backup and to replacing the router."""
+        hass = _make_hass()
+        entry = _make_entry()
+        mock_api = AsyncMock()
+        mock_api.login = AsyncMock(side_effect=OpenWrtConnectionError("down"))
+        base = "custom_components.openwrt_router"
+        with (
+            patch(f"{base}.async_get_clientsession", return_value=MagicMock()),
+            patch(f"{base}.OpenWrtAPI", return_value=mock_api),
+            patch(f"{base}.topology_panel.async_setup_topology_panel") as shown,
+            patch(f"{base}.topology_panel.async_teardown_topology_panel") as gone,
+        ):
+            with pytest.raises(ConfigEntryNotReady):
+                await async_setup_entry(hass, entry)
+            shown.assert_awaited_once_with(hass, entry)
+            gone.assert_not_awaited()
+            # removed without ever having been loaded: the panel goes too
+            await async_remove_entry(hass, entry)
+            gone.assert_awaited_once_with(hass, entry)
+            # a panel that fails does not hide what is wrong with the router
+            shown.side_effect = RuntimeError
+            with pytest.raises(ConfigEntryNotReady):
+                await async_setup_entry(hass, entry)
 
     @pytest.mark.asyncio
     async def test_timeout_error_raises_not_ready(self):

@@ -266,7 +266,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           <Tile icon={<IconClients size={22} />} tone={data.noRouters ? 'unknown' : 'ok'} title="Geräte" value={`${data.clients.length} verbunden`} />
           <Tile
             icon={<IconAlerts size={22} />}
-            tone={data.noRouters ? 'unknown' : problems.criticalCount > 0 ? 'bad' : problems.total > 0 ? 'warn' : 'ok'}
+            tone={problems.criticalCount > 0 ? 'bad' : problems.total > 0 ? 'warn' : 'ok'}
             title="Probleme"
             value={problems.total === 0 ? 'Keine' : countLabel(problems.total, 'Problem', 'Probleme')}
           />

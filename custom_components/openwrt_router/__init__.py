@@ -578,6 +578,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         if core is not None:
             core.pins.bind_shared(api, core_record.router_id)
 
+    # The panel first: with a single router, and that one broken, it is the only
+    # way to its backup and to "replace a router". Repeated below if it fails.
+    try:
+        from .topology_panel import async_setup_topology_panel
+
+        await async_setup_topology_panel(hass, entry)
+    except Exception as err:  # noqa: BLE001 - the router works without it
+        _LOGGER.debug("Panel not registered yet (%s)", type(err).__name__)
+
     # Authenticate before creating the coordinator
     try:
         await api.login()
@@ -1004,6 +1013,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     store. Runs after the unload, so for the last router the engine is
     already gone and the store file is edited directly.
     """
+    # A router that never answered was not unloaded, but has the panel.
+    try:
+        from .topology_panel import async_teardown_topology_panel
+
+        await async_teardown_topology_panel(hass, entry)
+    except Exception:
+        _LOGGER.debug("Topology panel teardown raised", exc_info=True)
     try:
         await async_remove_router_data(hass, entry.entry_id)
     except Exception:

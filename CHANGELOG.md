@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Einziger Router kaputt:** Nach einem Neustart von Home Assistant fehlten die OpenWrt-Seite in der Seitenleiste und die
+  Sicherungen, also genau das, was man dann braucht. Beides ist jetzt da, auch wenn kein Router antwortet.
+- **Antwortet kein Router,** sagt das Panel das auch. Bisher stand in „Experte“ „Alles in Ordnung“ und in „Einfach“ „Noch kein
+  Router gefunden“.
+- **Router ersetzen:** Die Vorschau nennt ausgeschaltete Zusatzprogramme nicht mehr als fehlend.
+
 ## [1.76.0] - 2026-12-28
 
 ### Added

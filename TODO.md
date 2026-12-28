@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.76.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (27)
+### Braucht den Nutzer (26)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -40,8 +40,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
 - [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
   Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
-- [ ] **Router ersetzen, erster echter Lauf** (docs/replace-router.md): nur mit Ja des Nutzers, am besten mit einem übrigen
-  Router oder einem unwichtigen AP. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -79,10 +77,14 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
   paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
-### Braucht die echte Anlage (74)
+### Braucht die echte Anlage (75)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Router ersetzen, erster Lauf auf einem echten Gerät** (docs/replace-router.md). Es gibt zurzeit keinen übrigen Router
+  (2026-12-28); laufende Router werden dafür nicht benutzt. Es bleibt gesperrt, bis einmal wirklich einer ersetzt wird, dann mit Ja
+  des Nutzers. Nur so zu prüfen: ein anderes Modell mit anderen Buchsen und Funkmodulen, Radar-Wartezeit im 5-GHz-Band, PPPoE oder
+  VLAN des Anbieters, Startdatei von Hand in LuCI hochladen. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
   die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
 - [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
@@ -886,6 +888,10 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   `replace_engine.REPLACE_RELEASED = False`; die Vorschau geht. Geprüft mit simulierten Routern
   (`tests/test_replace_router.py`, `tests/test_replace_model.py`), auf OpenWrt in einer virtuellen Maschine
   (`scripts/openwrt_vm_replace_test.py`) und im Browser mit Beispieldaten (Rechner, iPad, Handy).
+- [x] Der ganze Weg mit echtem Home Assistant und OpenWrt in einer virtuellen Maschine (2026-12-28): Router einrichten, sichern,
+  ausfallen lassen, Startdatei, umstellen, zurücknehmen, abschließen, neuer Router als eigener Eintrag, Home Assistant fällt mitten
+  im Umstellen aus. Dabei gefunden und behoben: War der einzige Router kaputt, fehlten nach einem Neustart von Home Assistant
+  die OpenWrt-Seite und die Sicherung.
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 

@@ -227,7 +227,7 @@ test('headline: worst first, poor reception alone is no alarm', () => {
   const weak = head(net({ clients: [client('a', -85), client('b', -72)] }));
   assert.deepEqual([weak.tone, weak.title, weak.sub], ['ok', 'Internet und Router laufen', '2 Geräte haben keinen guten Empfang.']);
   assert.equal(head(net({ clients: [client('a', -85)], gateway: { pingMs: 300 } })).title, 'Das Internet reagiert langsam');
-  assert.equal(head(net({ noRouters: true })).title, 'Noch kein Router gefunden');
+  assert.equal(head(net({ noRouters: true })).title, 'Gerade antwortet kein Router');
   const unknown = head(net({ gateway: { wanConnected: undefined, pingMs: undefined } }));
   assert.equal(unknown.tone, 'unknown', 'nothing measured is not "Alles in Ordnung"');
 });

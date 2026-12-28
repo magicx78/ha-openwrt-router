@@ -472,7 +472,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     return {
       gateway: {
         id: 'gw',
-        name: 'No routers online',
+        name: 'Kein Router antwortet',
         model: '',
         ip: '',
         wanIp: '',

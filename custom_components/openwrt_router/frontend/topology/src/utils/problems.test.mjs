@@ -122,8 +122,8 @@ test('"Möglicher Router/Repeater" is a listed hint, not a problem', () => {
   assert.equal(M.collectProblems(weak).hintClients.length, 1);
 });
 
-test('nothing open, and no router in the snapshot: zero', () => {
+test('nothing open: zero; the panel is there, but no router answers: one', () => {
   assert.match(tab(net()), /0 Probleme/);
   assert.match(tab(net()), /keine Alarme/);
-  assert.equal(M.collectProblems(net({ noRouters: true, gateway: { status: 'offline', pingMs: null } })).total, 0);
+  assert.equal(M.collectProblems(net({ noRouters: true, gateway: { status: 'offline', pingMs: null } })).total, 1);
 });

@@ -177,6 +177,8 @@ BUNDLE_VERSIONS = {
     "bb548893d86dac41e12df0f66a1f4e49dd7990c2342680d039064418f8e22331": "20261228-fwline-3",
     # 1.76.0: all parts of the release together
     "d438cd8788e3bb39b47aeeab4ff9edd1a06f46c6a5182beb40e4302d0b1bd6d6": "20261228-r176-1",
+    # no router answers: the page says so
+    "775b2680ea6636daa607cb4f4d1c5bec60734c0ab7bd9e73475d4f915f5fb6ad": "20261228-rr2-1",
 }
 
 CDN_HOSTS = (
