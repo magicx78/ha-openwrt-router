@@ -63,7 +63,7 @@ export interface CpuHistoryPoint {
   ts: number;   // unix timestamp
   cpu: number;  // 0-100 percent
   mem?: number; // 0-100 percent
-  load5?: number; // 5-min load, same unit as cpu (absent before 1.55)
+  load5?: number; // 5-min load per core in % (absent before 1.55)
   down?: number; // Internet download, bit/s (gateway only, absent without a measurement)
   up?: number;   // Internet upload, bit/s
 }
@@ -89,9 +89,9 @@ export interface Gateway {
   /** WAN interface up (snapshot attribute wan_connected); absent = unknown. */
   wanConnected?: boolean;
   firmwareVersion?: string; // OpenWrt release version e.g. "23.05.2"
-  cpuLoad?: number;     // 0-100 percent
+  cpuLoad?: number;     // real CPU use in %, load per core where not measured
   memUsage?: number;    // 0-100 percent
-  cpuHistory?: number[]; // ring buffer of recent cpu_load values (frontend-accumulated, fallback)
+  cpuHistory?: number[]; // ring buffer of recent cpuLoad values (frontend-accumulated, fallback)
   cpuHistoryBackend?: CpuHistoryPoint[]; // 1h history from backend (preferred)
   events?: RouterEvent[]; // recent status-change events (newest first)
   ssids?: SsidInfo[];   // WiFi networks at gateway
@@ -210,7 +210,7 @@ export interface AccessPoint {
   firmwareVersion?: string; // OpenWrt release version e.g. "23.05.2"
   events?: RouterEvent[]; // recent status-change events (newest first)
   ssids?: SsidInfo[];      // WiFi networks broadcast by this AP
-  cpuLoad?: number;        // 0-100 percent
+  cpuLoad?: number;        // as on the gateway
   memUsage?: number;       // 0-100 percent
   cpuHistoryBackend?: CpuHistoryPoint[]; // 1h history from backend
   primaryVlanId?: number;  // majority VLAN among connected clients

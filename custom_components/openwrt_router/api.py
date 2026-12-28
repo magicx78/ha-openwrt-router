@@ -179,6 +179,15 @@ PROC_CPUINFO_PATH = "/proc/cpuinfo"
 CPU_CORES_RETRY_INTERVAL = 3600.0  # not permitted / no processor lines
 CPU_CORES_TRANSIENT_RETRY_INTERVAL = 300.0  # timeout / connection error
 
+# Real processor use: /proc/stat counts the time each core spent per state
+# since boot, so the difference of two polls is the use in between (rpcd ACL
+# v9). A poll sooner than the minimum keeps the last value (a few ticks say
+# nothing); after a gap above the maximum the average would hide the present.
+# A refused read waits CPU_CORES_RETRY_INTERVAL like the core count.
+PROC_STAT_PATH = "/proc/stat"
+CPU_USAGE_MIN_WINDOW = 10.0
+CPU_USAGE_MAX_WINDOW = 900.0
+
 # A lease "expires" from here on is a Unix timestamp, below it seconds left.
 LEASE_TIMESTAMP_MIN = 1_000_000_000
 # system/info encodes load averages as fixed point (load * 65536)
@@ -681,17 +690,54 @@ def _uci_show_value(raw: str) -> str | list[str]:
     return words[0] if len(words) == 1 else words
 
 
+def _uci_flag(config: dict[str, Any], key: str) -> bool | None:
+    """A UCI boolean option, None when the config does not carry it."""
+    return _uci_bool(config[key]) if config.get(key) not in (None, "") else None
+
+
+def _has_static_ft_keys(config: dict[str, Any]) -> bool:
+    """True when the access point carries hand-made 802.11r key holder lists.
+
+    Only the fact: the entries hold a shared key and are never returned.
+    """
+    if config.get("r0kh") or config.get("r1kh"):
+        return True
+    extra = config.get("hostapd_options")
+    lines = extra if isinstance(extra, list) else [extra]
+    return any(
+        isinstance(line, str) and line.strip().startswith(("r0kh=", "r1kh="))
+        for line in lines
+    )
+
+
 def _roaming_settings(config: dict[str, Any]) -> dict[str, Any]:
     """802.11r/k/v of one access point from its Wi-Fi config (all off by default).
 
     802.11v is ``bss_transition`` alone: OpenWrt does not know ``ieee80211v``,
-    a config that carries only that one sends no roaming hint.
+    a config that carries only that one sends no roaming hint (``v_legacy``).
+
+    The other keys are what has to fit between the routers of one network
+    (:mod:`roaming_check`), from the same answer: ``encryption`` (the UCI
+    word, never a key), ``ft_over_ds`` and ``ft_local``
+    (``ft_psk_generate_local``; None: OpenWrt's default), ``mfp``
+    (``ieee80211w``), ``deadline`` (``reassociation_deadline``),
+    ``eapol_retries_off`` (``wpa_disable_eapol_key_retries``) and
+    ``static_keys`` (hand-made key holder lists exist; their content is
+    never read out).
     """
     return {
         "r": _uci_bool(config.get("ieee80211r")),
         "k": _uci_bool(config.get("ieee80211k")),
         "v": _uci_bool(config.get("bss_transition")),
         "domain": str(config.get("mobility_domain") or "").lower(),
+        "v_legacy": _uci_bool(config.get("ieee80211v")),
+        "encryption": str(config.get("encryption") or "").strip().lower(),
+        "ft_over_ds": _uci_flag(config, "ft_over_ds"),
+        "ft_local": _uci_flag(config, "ft_psk_generate_local"),
+        "mfp": str(config.get("ieee80211w") or "").strip(),
+        "deadline": str(config.get("reassociation_deadline") or "").strip(),
+        "eapol_retries_off": _uci_bool(config.get("wpa_disable_eapol_key_retries")),
+        "static_keys": _has_static_ft_keys(config),
     }
 
 
@@ -1183,6 +1229,23 @@ _CPUINFO_PROCESSOR_RE = re.compile(r"^processor\s*:\s*\d+\s*$", re.MULTILINE)
 def _parse_cpuinfo_cores(raw: str) -> int:
     """Count the logical CPUs listed in /proc/cpuinfo text (0 = none found)."""
     return len(_CPUINFO_PROCESSOR_RE.findall(raw or ""))
+
+
+def _parse_proc_stat(raw: str) -> tuple[int, int] | None:
+    """Return (busy, total) ticks of all cores from /proc/stat text, or None.
+
+    Idle and iowait count as idle. The guest columns (9th and 10th) are left
+    out: the kernel already counts them in user and nice.
+    """
+    fields = (raw or "").partition("\n")[0].split()
+    if len(fields) < 5 or fields[0] != "cpu":
+        return None
+    try:
+        ticks = [int(value) for value in fields[1:9]]
+    except ValueError:
+        return None
+    total = sum(ticks)
+    return total - sum(ticks[3:5]), total
 
 
 def _parse_proc_net_arp(raw: str) -> dict[str, str]:
@@ -1726,6 +1789,11 @@ class OpenWrtAPI:
         # time.monotonic() deadline before which a failed /proc/cpuinfo read is
         # not retried; cleared by reset_acl_blocked() after an ACL deploy.
         self._cpu_cores_retry_at: float = 0.0
+        # Last /proc/stat reading (monotonic time, busy, total), the use since
+        # the one before it, and the retry deadline; see _get_cpu_usage().
+        self._cpu_ticks: tuple[float, int, int] | None = None
+        self._cpu_usage: float | None = None
+        self._cpu_usage_retry_at: float = 0.0
 
         # C-1: closing flag to prevent new calls during shutdown
         self._closing: bool = False
@@ -1842,6 +1910,7 @@ class OpenWrtAPI:
         # on the next poll instead of waiting out the retry interval. A known
         # count is kept — it cannot change while the router runs.
         self._cpu_cores_retry_at = 0.0
+        self._cpu_usage_retry_at = 0.0  # /proc/stat, readable from ACL v9 on
         # A (re)deployed ACL may permit hostapd.* / iwinfo now: discover the
         # interface list again instead of serving the probing/UCI result.
         self._invalidate_hostapd_cache()
@@ -2303,6 +2372,7 @@ class OpenWrtAPI:
                 "load": list[int],    # raw load values (* 65536) [1min, 5min, 15min]
                 "load_average": list[float],  # raw load averages, e.g. [1.22, 0.9, 0.7]
                 "cpu_cores": int | None,  # logical CPUs, None = unknown
+                "cpu_usage": float | None,  # real CPU use since the last poll, %
                 "cpu_load": float,    # 1-min load as % of total CPU capacity
                 "cpu_load_5min": float,  # 5-min load as % of total CPU capacity
                 "cpu_load_15min": float, # 15-min load as % of total CPU capacity
@@ -2376,6 +2446,7 @@ class OpenWrtAPI:
             "load": raw_load,
             "load_average": [round(v / _LOAD_SCALE, 2) for v in raw_load[:3]],
             "cpu_cores": cores,
+            "cpu_usage": await self._get_cpu_usage(),
             "cpu_load": percents[0],
             "cpu_load_5min": percents[1],
             "cpu_load_15min": percents[2],
@@ -2470,6 +2541,70 @@ class OpenWrtAPI:
             "%s: %d CPU core(s) — load average normalised per core", self._host, cores
         )
         return cores
+
+    async def _get_cpu_usage(self) -> float | None:
+        """Return the processor use since the previous poll in %, or None.
+
+        One ubus file/read of /proc/stat per poll (rpcd ACL v9). None on the
+        first poll, after a router restart, after a gap above
+        ``CPU_USAGE_MAX_WINDOW`` and while the file cannot be read — the
+        callers then go by the load average as before. A refused read is not
+        repeated before the retry interval (see :meth:`_get_cpu_cores`) or
+        the next :meth:`reset_acl_blocked`. Never raises.
+        """
+        now = time.monotonic()
+        if now < self._cpu_usage_retry_at:
+            return None
+        last = self._cpu_ticks
+        if last is not None and now - last[0] < CPU_USAGE_MIN_WINDOW:
+            return self._cpu_usage
+        params = {"path": PROC_STAT_PATH}
+        # As in _get_cpu_cores(): a due retry must reach the router.
+        self._acl_blocked.discard(
+            self._acl_cache_key(UBUS_FILE_OBJECT, UBUS_FILE_READ, params)
+        )
+        self._cpu_ticks = self._cpu_usage = None
+        try:
+            result = await self._call(UBUS_FILE_OBJECT, UBUS_FILE_READ, params)
+        except (
+            OpenWrtConnectionError,
+            OpenWrtTimeoutError,
+            OpenWrtResponseError,
+            OpenWrtMethodNotFoundError,
+            OpenWrtAuthError,
+        ) as err:
+            refused = isinstance(err, (OpenWrtMethodNotFoundError, OpenWrtAuthError))
+            retry = (
+                CPU_CORES_RETRY_INTERVAL
+                if refused
+                else CPU_CORES_TRANSIENT_RETRY_INTERVAL
+            )
+            self._cpu_usage_retry_at = now + retry
+            _LOGGER.debug(
+                "%s: %s not readable (%s%s) — no real CPU use, retry in %ds",
+                self._host,
+                PROC_STAT_PATH,
+                err,
+                "; rpcd ACL older than v9?" if refused else "",
+                retry,
+            )
+            return None
+
+        raw = result.get("data") if isinstance(result, dict) else None
+        ticks = _parse_proc_stat(raw) if isinstance(raw, str) else None
+        if ticks is None:
+            self._cpu_usage_retry_at = now + CPU_CORES_RETRY_INTERVAL
+            _LOGGER.debug("%s: no cpu line in %s", self._host, PROC_STAT_PATH)
+            return None
+        busy, total = ticks
+        self._cpu_ticks = (now, busy, total)
+        if last is not None and now - last[0] <= CPU_USAGE_MAX_WINDOW:
+            # Lower counters mean a restart in between. The idle counter may
+            # step back a little on some kernels, hence the clamp.
+            spent = total - last[2]
+            if spent > 0 and busy >= last[1]:
+                self._cpu_usage = round(min(100.0, (busy - last[1]) / spent * 100), 1)
+        return self._cpu_usage
 
     async def get_log_entries(self, lines: int) -> list[dict[str, Any]]:
         """Return the newest ``lines`` entries of the logd ring buffer.

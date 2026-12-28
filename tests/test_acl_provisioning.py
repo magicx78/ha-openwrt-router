@@ -588,8 +588,14 @@ def _read_granted(path: str) -> bool:
 
 
 class TestAclV8ResolvedPaths:
-    def test_acl_version_is_8(self):
-        assert ACL_VERSION == 8
+    def test_acl_version_is_9(self):
+        assert ACL_VERSION == 9
+
+    def test_v9_adds_only_the_processor_counters(self):
+        """/proc/stat, read only, exactly this path (user's yes, 2026-12-28)."""
+        assert _read_granted("/proc/stat")
+        assert not _read_granted("/proc/1/stat")
+        assert "/proc/stat" not in RPCD_ACL_CONTENT["root"]["write"].get("file", {})
 
     @pytest.mark.parametrize("path", _RESOLVED_READ_PATHS)
     def test_resolved_symlink_targets_are_readable(self, path):

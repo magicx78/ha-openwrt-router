@@ -2424,7 +2424,9 @@ def infra_snapshot(
     an empty map of our own service actions.
     """
     uptime = _positive(getattr(data, "uptime", None))
-    cpu = getattr(data, "cpu_load", None)
+    cpu = getattr(data, "cpu_usage", None)  # real use, not on every router
+    if not _finite(cpu):
+        cpu = getattr(data, "cpu_load", None)
     memory = getattr(data, "memory_pressure", None)
     clock = (getattr(data, "localtime", None), getattr(data, "localtime_at", None))
     clock_ok = _finite(clock[0]) and _finite(clock[1])

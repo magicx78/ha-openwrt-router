@@ -494,6 +494,7 @@ async def network_overview(
                 {
                     "polled_at": out.iso_time(getattr(data, "last_seen", None), ctx.tz),
                     "uptime_s": _int(getattr(data, "uptime", None)),
+                    "cpu_usage_pct": _num(getattr(data, "cpu_usage", None)),
                     "cpu_load_pct": _num(getattr(data, "cpu_load", None)),
                     "memory_pressure_pct": _num(pressure.get("pressure_pct")),
                     "clients": _int(getattr(data, "client_count", None)),
@@ -662,6 +663,7 @@ async def router_detail(
             {
                 "polled_at": out.iso_time(getattr(data, "last_seen", None), ctx.tz),
                 "uptime_s": _int(getattr(data, "uptime", None)),
+                "cpu_usage_pct": _num(getattr(data, "cpu_usage", None)),
                 "cpu_load_pct": _num(getattr(data, "cpu_load", None)),
                 "load_average": [_num(v, 2) for v in list(load)[:3]],
                 "memory_pressure_pct": _num(pressure.get("pressure_pct")),
@@ -963,7 +965,11 @@ async def radio_plan(
         answer.gaps.add("rf_evidence_off")
     else:
         answer.sources.add("wifi_rf")
-    findings = channel_plan.analyze(radios, rf=evidence)
+    # the same mesh pairs as the panel and the Repairs issue: two radios a
+    # proven mesh link ties to one channel are no conflict
+    findings = channel_plan.analyze(
+        radios, rf=evidence, mesh_pairs=fleet.fleet_mesh_pairs(hass)
+    )
     items = [_radio_item(radio, by_entry[radio.entry_id]) for radio in radios]
     summary = {
         "radios": len(items),

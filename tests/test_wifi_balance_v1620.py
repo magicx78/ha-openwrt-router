@@ -228,7 +228,7 @@ def test_roaming_settings_come_with_the_wifi_config():
         "sta": {".type": "wifi-iface", "device": "radio0", "ssid": "x", "mode": "sta"},
     }
     ap, sta = api._parse_uci_wireless(values)
-    assert ap["roaming"] == _flags(r=True, v=True, domain="a1b2")
+    assert _flags(r=True, v=True, domain="a1b2").items() <= ap["roaming"].items()
     assert "roaming" not in sta
 
 

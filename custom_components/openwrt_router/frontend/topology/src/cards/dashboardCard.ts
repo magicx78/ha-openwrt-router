@@ -139,7 +139,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
       h('span', { class: 'big' }, h('b', null, String(r.devices)), r.devices === 1 ? ' Gerät' : ' Geräte'),
       this.expert && [
         h('span', { class: 'meters' }, this.meter('CPU', r.cpu), this.meter('RAM', r.ram)),
-        sparkline(r.cpuHistory, 'CPU-Last der letzten Stunde'),
+        sparkline(r.cpuHistory, 'CPU der letzten Stunde'),
         r.ports.length > 0 && h('span', { class: 'ports' }, r.ports.map(p => this.port(p))),
         h('span', { class: 'sub mono' }, [r.ip, r.model, r.firmware && `OpenWrt ${r.firmware}`, r.uptime && `läuft ${r.uptime}`].filter(Boolean).join(' · ')),
       ]);

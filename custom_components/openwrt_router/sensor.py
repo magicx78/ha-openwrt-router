@@ -62,6 +62,7 @@ from .const import (
     SUFFIX_CPU_LOAD,
     SUFFIX_CPU_LOAD_5MIN,
     SUFFIX_CPU_LOAD_15MIN,
+    SUFFIX_CPU_USAGE,
     SUFFIX_DFS_EVENTS_24H,
     SUFFIX_DHCP_POOL,
     SUFFIX_DISK_FREE,
@@ -190,6 +191,14 @@ SENSOR_DESCRIPTIONS: tuple[OpenWrtSensorEntityDescription, ...] = (
                 for c in data.clients
             ]
         },
+    ),
+    OpenWrtSensorEntityDescription(
+        key=SUFFIX_CPU_USAGE,
+        translation_key="cpu_usage",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        icon="mdi:cpu-64-bit",
+        value_fn=lambda data: data.cpu_usage,
     ),
     OpenWrtSensorEntityDescription(
         key=SUFFIX_CPU_LOAD,

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { TuneApi, TuneData } from './tuneModel';
-import { autoText, RF_OFF_TEXT, measuredLine, neighbourLine, plural, tuneHeadline } from './tuneModel';
+import { autoText, RF_OFF_TEXT, measuredLine, neighbourLine, plural, roamLine, tuneHeadline } from './tuneModel';
 import { useTune } from './useTune';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
@@ -43,6 +43,10 @@ export function TuneCard({ api, initial = null }: { api: TuneApi; initial?: Tune
               <dd>{measuredLine(data)}</dd></div>
               <div><dt>Hinweise zu Kanalbreite, Sendeleistung und Roaming</dt>
               <dd>{data.advice.length === 0 ? 'Keine' : `${plural(data.advice.length, 'Hinweis', 'Hinweise')} für eine Fachperson`}</dd></div>
+              {roamLine(data) !== null && (
+                <div><dt>Wechsel zwischen den Routern (Roaming)</dt>
+                <dd>{roamLine(data)}</dd></div>
+              )}
               <div><dt>WLANs der Nachbarn</dt>
               <dd>{neighbourLine(data)}</dd></div>
             </dl>

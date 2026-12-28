@@ -58,6 +58,8 @@ import { adaptSwitchNodes, switchEdgeInfo, uplinkRank } from './switch/switchMod
 // ── Raw snapshot types ───────────────────────────────────────────────────
 
 interface SnapshotNodeAttributes {
+  cpu_usage?: number | null; // absent before the integration measured it
+  cpu_load?: number;
   model?: string;
   board_name?: string;
   host_ip?: string;
@@ -136,6 +138,11 @@ interface Snapshot {
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
+
+/** Real CPU use in %; load average per core where the router does not give it. */
+function cpuPercent(attributes?: SnapshotNodeAttributes): number | undefined {
+  return attributes?.cpu_usage ?? attributes?.cpu_load;
+}
 
 function formatUptime(seconds: number): string {
   if (!seconds || seconds <= 0) return '';
@@ -499,7 +506,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     wanConnected: typeof gwAttr.wan_connected === 'boolean' ? gwAttr.wan_connected : undefined,
     firmwareVersion: (gwAttr.firmware as string | undefined) || undefined,
     events: ((gwAttr.events as RouterEvent[] | undefined) ?? []).slice(0, 30),
-    cpuLoad: gwAttr.cpu_load as number | undefined,
+    cpuLoad: cpuPercent(gwAttr),
     memUsage: gwAttr.mem_usage as number | undefined,
     // ping_pending: first poll after start, no ping yet → "unknown", not offline
     pingMs: gwAttr.ping_pending === true
@@ -682,7 +689,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       firmwareVersion: (n.attributes?.firmware as string | undefined) || undefined,
       events: ((n.attributes?.events as RouterEvent[] | undefined) ?? []).slice(0, 30),
       ssids: ssidsByRouter.get(n.id) ?? [],
-      cpuLoad: n.attributes?.cpu_load as number | undefined,
+      cpuLoad: cpuPercent(n.attributes),
       memUsage: n.attributes?.mem_usage as number | undefined,
       cpuHistoryBackend: (n.attributes?.cpu_history as CpuHistoryPoint[] | undefined) ?? [],
       gatewayPort: gwPort,

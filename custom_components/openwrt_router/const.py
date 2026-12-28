@@ -84,6 +84,10 @@ SESSION_LOGIN_TIMEOUT_SECONDS = 600
 SCAN_INTERVAL_SECONDS = 60
 # Interval while the router is overloaded (CPU load > 100 % per core)
 THROTTLED_INTERVAL_SECONDS = SCAN_INTERVAL_SECONDS * 2
+# When to throttle and when to stop: by the real CPU use where it is measured
+# (it cannot exceed 100 %), else by the load average per core.
+THROTTLE_CPU_USAGE = (90.0, 75.0)
+THROTTLE_CPU_LOAD = (100.0, 80.0)
 # Interval while the last poll needed the SSH fallback (rpcd ACL incomplete);
 # takes precedence over throttling. Derived anew on every poll.
 SSH_FALLBACK_INTERVAL_SECONDS = 300
@@ -358,6 +362,7 @@ SUFFIX_CHECK_UPDATES = "check_updates"
 # registry entry's unique_id stays documented.
 SUFFIX_PERFORM_UPDATES = "perform_updates"
 SUFFIX_NETWORK_TOPOLOGY = "network_topology"
+SUFFIX_CPU_USAGE = "cpu_usage"
 SUFFIX_CPU_LOAD = "cpu_load"
 SUFFIX_CPU_LOAD_5MIN = "cpu_load_5min"
 SUFFIX_CPU_LOAD_15MIN = "cpu_load_15min"
@@ -468,7 +473,8 @@ RADIO_KEY_CHANNEL = "channel"
 # RADIO_KEY_CHANNEL: that one is measured and creates the channel sensors.
 RADIO_KEY_UCI_CHANNEL = "uci_channel"
 # Roaming settings of an access point in the same config answer:
-# {"r": bool, "k": bool, "v": bool, "domain": str} ("" = OpenWrt's default).
+# {"r": bool, "k": bool, "v": bool, "domain": str} ("" = OpenWrt's default)
+# plus what roaming_check compares (api._roaming_settings).
 RADIO_KEY_ROAMING = "roaming"
 RADIO_KEY_FREQUENCY = "frequency"
 RADIO_KEY_TXPOWER = "txpower"

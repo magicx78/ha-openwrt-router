@@ -4,6 +4,12 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### Echte Prozessor-Auslastung (2026-12-28)
+
+- [x] Mit Ja des Nutzers gebaut: Rechenzeit aus `/proc/stat` zwischen zwei Abfragen, Leserecht in der Rechte-Datei (v9), Sensor
+  „CPU-Auslastung“, Anzeige im Panel, Drosselung und Hinweise. Die Vorprüfung der Selbstheilung und die Pause der Funkanalyse
+  gehen weiter nach dem Load, weil ihre Grenzen dafür gemessen und geprüft sind.
+
 ### Funkanalyse an ap3 (2026-12-28, docs/plans/2026-12-21-wlan-funkanalyse-last.md)
 
 - [x] Nach 24 Stunden ausgewertet, samt Gegenprobe ohne Funkanalyse (Abschnitt 6.1): Sie belastet den Router nicht messbar.
@@ -176,6 +182,18 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   simulierten Routern.
 - **Offen:** Am echten Handy durchs Haus gehen (in TODO.md unter „Braucht den Nutzer“).
 - **Offen:** Grenze −70 dBm für den Platz eines weiteren Routers an einem echten Beispiel prüfen.
+
+### Roaming-Prüfung (2026-12-28, docs/wifi-roaming.md)
+
+- [x] Roaming-Prüfung je WLAN in „Einfach“ und „Experte“ (`roaming_check.py`, `tests/test_roaming_check.py`).
+- [x] Roaming-Einstellungen in der Selbstheilung, Ablauf G (`heal_playbooks.py`, Schritt `roaming_settings`).
+- [x] Funkplan des KI-Zugangs zählt Mesh-Paare nicht mehr als Konflikt (`llm_tools.radio_plan`).
+- [x] 802.11r/k/v des Haupt-WLANs an allen sieben echten Routern gelesen (2026-12-28, nur lesend): auf zehn Stationen gleich.
+- [x] Alte Listen `r0kh`/`r1kh` an Gateway und ap2 bis ap5 entfernt, `ssid_list` von usteer an Gateway, ap4 und ap5 wie an
+  ap2 und ap3 gesetzt (2026-12-28, mit Ja des Nutzers, ohne WLAN-Unterbrechung; danach geprüft: keine Einträge mehr, alle
+  Funkmodule oben, usteer nennt je Sender 8 Nachbarn).
+- [x] `ssid_list` von usteer auch an ap7 gesetzt, WLAN-Datei und ihre Sicherungen an ap2 bis ap5 nur noch für den
+  Administrator lesbar (2026-12-28, mit Ja des Nutzers, ohne WLAN-Unterbrechung).
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 

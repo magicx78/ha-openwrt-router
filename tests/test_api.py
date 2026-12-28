@@ -1908,8 +1908,11 @@ CPUINFO_ARMV7_DUAL = (
 LOAD_1_22 = [79954, 65536, 32768]
 
 
-def _status_ubus(cpuinfo, load=None) -> AsyncMock:
+def _status_ubus(cpuinfo, load=None, stat=None) -> AsyncMock:
     """_call stub for get_router_status.
+
+    ``stat`` is a list of /proc/stat texts (or exceptions), one per read;
+    without it the path is not permitted, as before rpcd ACL v9.
 
     ``cpuinfo`` is the /proc/cpuinfo text, or an exception instance to raise
     for file/read on that path.
@@ -1922,6 +1925,11 @@ def _status_ubus(cpuinfo, load=None) -> AsyncMock:
             if isinstance(cpuinfo, Exception):
                 raise cpuinfo
             return {"data": cpuinfo}
+        if (obj, method) == ("file", "read") and params == {"path": "/proc/stat"}:
+            answer = stat.pop(0) if stat else OpenWrtMethodNotFoundError("blocked")
+            if isinstance(answer, Exception):
+                raise answer
+            return {"data": answer}
         raise AssertionError(f"unexpected ubus call {obj}/{method} {params}")
 
     return AsyncMock(side_effect=_call)
@@ -1952,6 +1960,115 @@ class TestParseCpuinfoCores:
     )
     def test_counts_processor_lines(self, text, cores):
         assert api_module._parse_cpuinfo_cores(text) == cores
+
+
+def _stat(user, idle, *, iowait=0, softirq=0, guest=0) -> str:
+    """/proc/stat of one core with the given tick counters."""
+    line = f"{user} 0 0 {idle} {iowait} 0 {softirq} 0 {guest} 0"
+    return f"cpu  {line}\ncpu0 {line}\nintr 1 2 3\nctxt 4\n"
+
+
+def _stat_reads(call_mock: AsyncMock) -> int:
+    return sum(
+        1
+        for c in call_mock.await_args_list
+        if c.args[:3] == ("file", "read", {"path": "/proc/stat"})
+    )
+
+
+class TestParseProcStat:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("cpu  1 2 3 4 5 6 7 8 9 10\ncpu0 1 1 1 1\n", (27, 36)),
+            ("cpu  1 2 3 4\n", (6, 10)),  # very old kernel: no iowait column
+            ("", None),
+            ("cpu0 1 2 3 4\n", None),
+            ("cpu  1 2 3\n", None),
+            ("cpu  1 2 x 4\n", None),
+        ],
+    )
+    def test_busy_and_total(self, text, expected):
+        assert api_module._parse_proc_stat(text) == expected
+
+
+class TestCpuUsage:
+    """Real processor use from two /proc/stat readings (rpcd ACL v9)."""
+
+    @pytest.fixture
+    def clock(self, monkeypatch):
+        now = {"t": 10_000.0}
+        fake = MagicMock(wraps=api_module.time)
+        fake.monotonic = lambda: now["t"]
+        monkeypatch.setattr(api_module, "time", fake)
+        return now
+
+    async def _polls(self, api, clock, stats, step=60.0):
+        api._call = _status_ubus(CPUINFO_AARCH64_DUAL, stat=list(stats))
+        out = []
+        for _ in stats:
+            out.append((await api.get_router_status())["cpu_usage"])
+            clock["t"] += step
+        return out
+
+    @pytest.mark.asyncio
+    async def test_use_between_two_polls(self, mock_api, clock):
+        """The load average says 61 %, the processor was 10 % busy."""
+        stats = [_stat(100, 900), _stat(700, 6300), _stat(6700, 6300)]
+        assert await self._polls(mock_api, clock, stats) == [None, 10.0, 100.0]
+        assert (await mock_api.get_router_status())["cpu_load"] == 61.0
+
+    @pytest.mark.asyncio
+    async def test_iowait_is_idle_softirq_is_work(self, mock_api, clock):
+        stats = [_stat(0, 0), _stat(0, 500, iowait=250, softirq=250)]
+        assert await self._polls(mock_api, clock, stats) == [None, 25.0]
+
+    @pytest.mark.asyncio
+    async def test_restart_and_long_gap_start_over(self, mock_api, clock):
+        stats = [_stat(500, 5000), _stat(10, 90), _stat(20, 180)]
+        assert await self._polls(mock_api, clock, stats) == [None, None, 10.0]
+        gap = api_module.CPU_USAGE_MAX_WINDOW + 1
+        stats = [_stat(30, 270), _stat(40, 360)]
+        clock["t"] += gap
+        assert await self._polls(mock_api, clock, stats, step=60) == [None, 10.0]
+
+    @pytest.mark.asyncio
+    async def test_a_poll_right_after_keeps_the_value(self, mock_api, clock):
+        await self._polls(mock_api, clock, [_stat(0, 0), _stat(10, 90)])
+        clock["t"] -= 55  # 5 s after the last reading
+        mock_api._call = _status_ubus(CPUINFO_AARCH64_DUAL, stat=[_stat(99, 99)])
+        assert (await mock_api.get_router_status())["cpu_usage"] == 10.0
+        assert _stat_reads(mock_api._call) == 0
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("answer", "wait"),
+        [
+            (OpenWrtMethodNotFoundError("blocked"), 3600.0),
+            (OpenWrtAuthError("denied"), 3600.0),
+            ("garbage", 3600.0),
+            (OpenWrtTimeoutError("timeout"), 300.0),
+            (OpenWrtConnectionError("refused"), 300.0),
+            (OpenWrtResponseError("HTTP 502"), 300.0),
+        ],
+    )
+    async def test_failure_waits_and_never_breaks_the_poll(
+        self, mock_api, clock, answer, wait
+    ):
+        assert await self._polls(mock_api, clock, [answer]) == [None]
+        mock_api._call = _status_ubus(CPUINFO_AARCH64_DUAL, stat=[_stat(1, 9)] * 9)
+        assert (await mock_api.get_router_status())["cpu_load"] == 61.0
+        assert _stat_reads(mock_api._call) == 0
+        clock["t"] += wait
+        await mock_api.get_router_status()
+        assert _stat_reads(mock_api._call) == 1
+
+    @pytest.mark.asyncio
+    async def test_new_rights_are_used_at_once(self, mock_api, clock):
+        await self._polls(mock_api, clock, [OpenWrtMethodNotFoundError("blocked")])
+        mock_api.reset_acl_blocked()
+        stats = [_stat(0, 0), _stat(10, 90)]
+        assert await self._polls(mock_api, clock, stats) == [None, 10.0]
 
 
 class TestCpuLoadPerCore:

@@ -143,7 +143,7 @@ class CatalogEntry:
     # the router call it would map to, as a name; None: no router call
     router_call: str | None
     required_acl: tuple[str, ...]
-    acl_granted: bool  # granted by the integration's ACL v8 file
+    acl_granted: bool  # granted by the integration's ACL file
     status: CatalogStatus
     status_reason: str | None
     base_risk: RiskClass

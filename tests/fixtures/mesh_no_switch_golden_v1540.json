@@ -20,6 +20,7 @@
     "wan_proto": "dhcp",
     "wan_connected": true,
     "uptime": null,
+    "cpu_usage": null,
     "cpu_load": 0.0,
     "mem_usage": null,
     "port_stats": [
@@ -279,6 +280,7 @@
     "wan_proto": "dhcp",
     "wan_connected": false,
     "uptime": null,
+    "cpu_usage": null,
     "cpu_load": 0.0,
     "mem_usage": null,
     "port_stats": [
@@ -387,6 +389,7 @@
     "wan_proto": "dhcp",
     "wan_connected": false,
     "uptime": null,
+    "cpu_usage": null,
     "cpu_load": 0.0,
     "mem_usage": null,
     "port_stats": [
@@ -441,6 +444,7 @@
     "wan_proto": "dhcp",
     "wan_connected": false,
     "uptime": null,
+    "cpu_usage": null,
     "cpu_load": 0.0,
     "mem_usage": null,
     "port_stats": [

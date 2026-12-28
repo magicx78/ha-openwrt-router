@@ -10,9 +10,9 @@ import configCSS from '../enterprise/config/config.css?inline';
 import wifiCSS from '../enterprise/wifi/wifi.css?inline';
 import { Notice } from '../enterprise/config/configUi';
 import { Fact, SectionBox, ToneBadge } from '../enterprise/wifi/wifiUi';
-import type { Advice, NeighbourChannel, StepClass, TuneApi, TuneData, TuneStep } from './tuneModel';
+import type { Advice, NeighbourChannel, RoamNetwork, RoamState, StepClass, TuneApi, TuneData, TuneStep } from './tuneModel';
 import {
-  AREA_EMPTY, AREA_TITLE, CLASS_HINT, CLASS_LABEL, HEARD_LABEL, adviceText, autoResult, autoState, autoText, AUTO_ON_WARNING, AUTO_WIDTH_WARNING, journalText, WIDTH_STEP_HINT, measuredLine, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, scanOutcome,
+  AREA_EMPTY, AREA_TITLE, CLASS_HINT, CLASS_LABEL, HEARD_LABEL, adviceText, autoResult, autoState, autoText, AUTO_ON_WARNING, AUTO_WIDTH_WARNING, journalText, WIDTH_STEP_HINT, measuredLine, RF_OFF_TEXT, SCAN_WARNING, ageText, bandName, plural, reasonLong, reasonShort, roamCheckText, roamNetworkTitle, ROAM_OFF_TEXT, ROAM_STATE_LABEL, scanOutcome,
   stepText, tuneHeadline,
 } from './tuneModel';
 import { useTune } from './useTune';
@@ -112,6 +112,68 @@ function AdviceArea({ data, area }: { data: TuneData; area: Advice['area'] }) {
       {items.length === 0
         ? <span className="wifi-unknown">{AREA_EMPTY[area]}</span>
         : <ul className="wifi-cards">{items.map((a, i) => <AdviceItem key={`${a.kind} ${a.band ?? ''} ${i}`} a={a} />)}</ul>}
+    </SectionBox>
+  );
+}
+
+const ROAM_TONE = { ok: 'ok', hint: 'warn', fault: 'critical', unknown: 'muted', off: 'muted' } as const;
+const ROAM_SIGN: Record<RoamState, string> = { ok: '✓', hint: '!', fault: '✕', unknown: '?', off: '–' };
+
+function RoamCard({ n }: { n: RoamNetwork }) {
+  const open = n.checks.filter(c => c.state !== 'ok');
+  const fine = n.checks.filter(c => c.state === 'ok');
+  return (
+    <li className="wifi-card">
+      <div className="wifi-card__head">
+        <span className="wifi-card__title">{roamNetworkTitle(n)}</span>
+        <ToneBadge tone={ROAM_TONE[n.state]}>{ROAM_STATE_LABEL[n.state]}</ToneBadge>
+      </div>
+      <Fact name="Stationen">{n.senders} auf {n.routers.length} Routern: {n.routers.join(' · ')}</Fact>
+      {n.unread.length > 0 && <Fact name="Einstellungen nicht lesbar">{n.unread.join(' · ')}</Fact>}
+      {n.state === 'off' && <div className="cfg-hint">{ROAM_OFF_TEXT}</div>}
+      {open.length > 0 && (
+        <ul className="tune-roam">
+          {open.map(c => {
+            const [title, text] = roamCheckText(c);
+            return (
+              <li key={c.id} className={`tune-roam__item tune-roam__item--${c.state}`}>
+                <span className="tune-roam__sign" aria-hidden="true">{ROAM_SIGN[c.state]}</span>
+                <div>
+                  <div className="tune-roam__title">{title}</div>
+                  {text && <div className="cfg-hint">{text}</div>}
+                  {c.routers.length > 0 && c.routers.length < n.routers.length && <div className="wifi-muted">Betrifft: {c.routers.join(' · ')}</div>}
+                  {c.routers.length > 0 && c.routers.length === n.routers.length && <div className="wifi-muted">Betrifft alle Router dieses WLANs</div>}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {fine.length > 0 && (
+        <details className="tune-details">
+          <summary>{fine.length === 1 ? '1 Regel geprüft und in Ordnung' : `${fine.length} Regeln geprüft und in Ordnung`}</summary>
+          <ul className="tune-roam">
+            {fine.map(c => (
+              <li key={c.id} className="tune-roam__item tune-roam__item--ok">
+                <span className="tune-roam__sign" aria-hidden="true">{ROAM_SIGN.ok}</span>
+                <div className="tune-roam__title">{roamCheckText(c)[0]}</div>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
+  );
+}
+
+function RoamingCheck({ data }: { data: TuneData }) {
+  const networks = data.roaming?.networks;
+  if (!networks) return null;
+  return (
+    <SectionBox title="Roaming-Prüfung je WLAN" hint="Ob die Einstellungen für den Wechsel zwischen den Routern zusammenpassen (802.11r, k und v). Gelesen aus der WLAN-Konfiguration der normalen Abfrage. Die Integration ändert daran nichts.">
+      {networks.length === 0
+        ? <span className="wifi-unknown">Kein WLAN wird von zwei oder mehr Routern gesendet.</span>
+        : <ul className="wifi-cards">{networks.map(n => <RoamCard key={n.number} n={n} />)}</ul>}
     </SectionBox>
   );
 }
@@ -305,6 +367,7 @@ export function TuneView({ api, initial = null, below = null }: { api: TuneApi; 
           <AdviceArea data={data} area="width" />
           <AdviceArea data={data} area="power" />
           <AdviceArea data={data} area="roaming" />
+          <RoamingCheck data={data} />
           {below}
           <Neighbours data={data} busy={busy} onScan={() => void scan()} />
         </div>

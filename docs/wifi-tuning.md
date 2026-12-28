@@ -125,6 +125,9 @@ oder überall aus ist kein Hinweis. Beim SSH-Weg fehlen die Angaben, solche Rout
 Der Hinweis nennt nie den WLAN-Namen.
 Die Schwellen sind Startwerte.
 
+Ob 802.11r, k und v je WLAN wirklich zusammenpassen (Verschlüsselung, Schlüssel, Client-Steuerung und mehr), zeigt der
+Abschnitt „Roaming-Prüfung je WLAN“ darunter: [wifi-roaming.md](wifi-roaming.md).
+
 ## Automatische Kanalwahl
 
 Ab Werk aus. Ein Administrator schaltet sie in „Experte“ unter Enterprise → „WLAN-Abstimmung“ ein und
@@ -227,6 +230,7 @@ Radarkanäle, und das entscheidet eine Fachperson.
 |---|---|
 | `wifi_tune.py` | Schritte, Klassen, Reihenfolge (reine Logik) |
 | `wifi_balance.py` | Gemessene Überschneidungen, Hinweise zu Breite, Leistung, Roaming (reine Logik) |
+| `roaming_check.py` | Roaming-Prüfung je WLAN (reine Logik, [wifi-roaming.md](wifi-roaming.md)) |
 | `wifi_tune_run.py` | Automatischer Lauf gegen einen Schreiber (reine Logik) |
 | `wifi_tune_engine.py` | Schalter, nächtlicher Lauf, Pause, Verlauf; Schreiber für echte Router, einziger Nutzer von `api.async_set_radio_channel`, `api.async_set_radio_htmode` und `api.async_read_radio_sections` |
 | `wifi_neighbours.py` | Suchergebnis auf Kanal und Stärke kürzen, Speicher, Übersicht |

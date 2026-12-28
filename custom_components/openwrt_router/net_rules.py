@@ -2078,7 +2078,7 @@ def detect_reboot(
 def detect_cpu(
     snap: InfraSnapshot, router: str, rule: Mapping[str, Any], out: list[Finding]
 ) -> None:
-    """CPU load per core in % (level rule ``system_cpu_high``)."""
+    """CPU use in %, load per core if not measured (``system_cpu_high``)."""
     if snap.cpu_load is None or snap.cpu_load < 0:
         return
     out.append(
