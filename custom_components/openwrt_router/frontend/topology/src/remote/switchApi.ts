@@ -6,12 +6,17 @@
 
 import type { HassLike } from '../api';
 
-export type SetSwitch = (entity: string, on: boolean) => Promise<void>;
+/** `hours`: switch on now and let Home Assistant switch off again after that time (remote_timer.py). */
+export type SetSwitch = (entity: string, on: boolean, hours?: number) => Promise<void>;
 
 export function createSetSwitch(getHass: () => HassLike | null): SetSwitch {
-  return async (entity, on) => {
+  return async (entity, on, hours) => {
     const hass = getHass();
     if (!hass?.callService) throw new Error('no connection');
+    if (on && hours) {
+      await hass.callService('openwrt_router', 'open_for', { duration: { hours } }, { entity_id: entity }, false);
+      return;
+    }
     await hass.callService('switch', on ? 'turn_on' : 'turn_off', {}, { entity_id: entity }, false);
   };
 }
@@ -26,6 +31,13 @@ const TEXT: Record<string, string> = {
 export function switchErrorKey(err: unknown): string {
   const key = err && typeof err === 'object' ? (err as { translation_key?: unknown }).translation_key : undefined;
   return typeof key === 'string' ? key : '';
+}
+
+/** "14:30" today, else with the day. */
+export function untilText(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return at.toDateString() === now.toDateString() ? time : `${at.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} ${time}`;
 }
 
 export function switchErrorText(err: unknown): string {

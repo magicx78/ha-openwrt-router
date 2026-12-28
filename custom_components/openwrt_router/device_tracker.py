@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.device_tracker import ScannerEntity, SourceType
@@ -42,6 +43,7 @@ from homeassistant.helpers.dispatcher import (
     async_dispatcher_send,
 )
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
@@ -338,7 +340,21 @@ async def async_setup_entry(
     entry.async_on_unload(_release_claimed_macs)
 
 
-class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerEntity):
+class _LastSeenData(ExtraStoredData):
+    """When a device was last seen, kept over a restart of Home Assistant."""
+
+    def __init__(self, last_seen: datetime | None) -> None:
+        """Keep the time."""
+        self.last_seen = last_seen
+
+    def as_dict(self) -> dict[str, Any]:
+        """The store form."""
+        return {"last_seen": self.last_seen.isoformat() if self.last_seen else None}
+
+
+class OpenWrtClientTrackerEntity(
+    CoordinatorEntity[OpenWrtCoordinator], RestoreEntity, ScannerEntity
+):
     """Presence tracker for a single WiFi client.
 
     The entity is identified by MAC address (ScannerEntity uses the MAC as
@@ -381,6 +397,9 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         self._last_found: tuple[dict[str, Any], OpenWrtCoordinator] | None = None
         self._last_found_at = 0.0
         self._missing_since: float | None = None
+        # The same as wall clock time. Unlike ``last_changed`` it survives a
+        # restart: Home Assistant sets that one anew for every absent device.
+        self._last_seen_utc: datetime | None = None
         # Newer HA cores override ScannerEntity.unique_id with mac_address,
         # which silently discards this value; older cores (≥2026.2 floor)
         # still need it. Cross-entry uniqueness is guaranteed by the MAC
@@ -392,11 +411,29 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
     async def async_added_to_hass(self) -> None:
         """Also follow the polls of the other routers (see _async_router_polled)."""
         await super().async_added_to_hass()
+        if self._last_seen_utc is None:
+            stored = await self.async_get_last_extra_data()
+            value = stored.as_dict().get("last_seen") if stored else None
+            seen = dt_util.parse_datetime(value) if isinstance(value, str) else None
+            # A time without a zone would break the comparison in the cards.
+            if seen is not None and seen.tzinfo is not None:
+                self._last_seen_utc = seen
         self.async_on_remove(
             async_dispatcher_connect(
                 self.hass, _SIGNAL_ROUTER_POLLED, self._async_router_polled
             )
         )
+
+    @property
+    def extra_restore_state_data(self) -> _LastSeenData:
+        """What Home Assistant stores for the next start."""
+        return _LastSeenData(self._last_seen_utc)
+
+    def _last_seen_attribute(self) -> dict[str, str]:
+        """``last_seen`` of an absent device; missing while it is unknown."""
+        if self._last_seen_utc is None:
+            return {}
+        return {"last_seen": self._last_seen_utc.isoformat(timespec="seconds")}
 
     @callback
     def _async_router_polled(self, entry_id: str) -> None:
@@ -494,6 +531,7 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
         """Remember a sighting; ends a running hold."""
         self._last_found, self._missing_since = (client, coordinator), None
         self._last_found_at = time.monotonic()
+        self._last_seen_utc = dt_util.utcnow()
         return self._last_found
 
     @property
@@ -554,6 +592,7 @@ class OpenWrtClientTrackerEntity(CoordinatorEntity[OpenWrtCoordinator], ScannerE
                 "connected": False,
                 CLIENT_KEY_RANDOM_MAC: random_mac,
                 CLIENT_KEY_VENDOR: vendor,
+                **self._last_seen_attribute(),
                 **counts,
             }
 

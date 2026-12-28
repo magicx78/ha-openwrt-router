@@ -28,7 +28,7 @@ export function PortSwitches({ router, api, onDone }: { router: OpeningsRouter; 
             {p.silent && '. Der Dienst dahinter antwortet nicht mehr'}
           </div>
           {p.switch
-            ? <SwitchControl entity={p.switch} name={`Portfreigabe ${p.name}`} on={p.enabled} offText={OFF} onText={ON} setSwitch={api.setSwitch} onDone={onDone} />
+            ? <SwitchControl entity={p.switch} name={`Portfreigabe ${p.name}`} on={p.enabled} offText={OFF} onText={ON} setSwitch={api.setSwitch} timed openUntil={p.open_until} onDone={onDone} />
             : <div className="simple-note">Der Schalter ist in Home Assistant deaktiviert.</div>}
         </li>
       ))}

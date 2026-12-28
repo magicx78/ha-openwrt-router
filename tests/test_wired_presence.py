@@ -337,6 +337,8 @@ async def test_absent_device_is_away_after_a_restart_and_keeps_its_name(tmp_path
         # newer cores put the device name in front
         assert state.attributes["friendly_name"].endswith("nas")
         assert "port" not in state.attributes
+        # Home Assistant sets last_changed anew, the sighting stays known
+        assert state.attributes["last_seen"]
 
 
 async def test_seen_by_another_router_and_on_wifi(tmp_path):

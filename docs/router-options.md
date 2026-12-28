@@ -36,6 +36,18 @@ Jede vorhandene Portfreigabe dieses Routers bekommt einen Schalter, zum Beispiel
 
 **Einzelheiten:** Ab Werk aus. Nur beim Hauptrouter sinnvoll, der ins Internet führt. Ist die Option an, liest Home Assistant die Firewall-Einstellungen alle 10 Minuten, legt je Freigabe einen Schalter an und prüft, ob der Dienst dahinter antwortet. Schalten dürfen nur Administratoren und Automationen. Nach dem Speichern wird der Router kurz neu geladen. Schaltest du die Option aus, verschwinden die Schalter; die Freigaben am Router bleiben, wie sie sind. Mehr dazu: [remote-access.md](remote-access.md).
 
+### VPN-Verbindungen als Ereignis (`vpn_events`)
+
+Meldet je Tunnel, wenn sich ein Gerät per VPN verbindet oder geht. Der Router wird dafür jede Minute gefragt, und im Verlauf steht dann, wer das VPN wann benutzt hat. Empfehlung: aus, außer du willst eine Nachricht.
+
+**Einzelheiten:** Ab Werk aus. „Getrennt“ kommt etwa 10 Minuten, nachdem sich ein Gerät zuletzt gemeldet hat. Adressen und Schlüssel stehen nie im Ereignis. Nach dem Speichern wird der Router kurz neu geladen. Mehr dazu: [remote-access.md](remote-access.md#wer-verbindet-sich-per-vpn).
+
+### Prüfen, ob DuckDNS auf deinen Anschluss zeigt (`ddns_address_check`)
+
+Vergleicht jede halbe Stunde die Adresse deines DuckDNS- oder DynDNS-Namens mit deiner wirklichen Internet-Adresse. Steht noch ein Router davor, fragt Home Assistant dafür seinen eigenen Standort-Dienst. Empfehlung: an.
+
+**Einzelheiten:** Ab Werk an, wirkt nur bei einem Router mit DynDNS-Eintrag. Angaben über dich, dein Netz oder deine Geräte werden nicht gesendet; wie bei jeder Webabfrage sieht der Dienst deine öffentliche IP-Adresse. Schalte es aus, wenn Home Assistant über einen anderen Anschluss ins Internet geht als dieser Router. Mehr dazu: [remote-access.md](remote-access.md#zeigt-dein-internet-name-auf-deinen-anschluss).
+
 ### Anwesenheit von Kabelgeräten verfolgen (`wired_presence_devices`)
 
 Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.

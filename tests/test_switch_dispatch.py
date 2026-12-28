@@ -182,7 +182,8 @@ async def test_router_unique_ids_unchanged_with_switch_entry() -> None:
         await module.async_setup_entry(
             hass, entry, lambda ents, *a, _into=added, **k: _into.extend(ents)
         )
-        found[platform.value] = [_uid(e) for e in added]
+        if platform.value != "event" or added:  # event: only with vpn_events
+            found[platform.value] = [_uid(e) for e in added]
     assert found == EXPECTED
     assert sum(len(v) for v in found.values()) == 110
 

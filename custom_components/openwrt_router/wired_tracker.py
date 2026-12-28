@@ -19,6 +19,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from . import OpenWrtConfigEntry
 from .const import (
@@ -248,6 +249,7 @@ class OpenWrtWiredTrackerEntity(OpenWrtClientTrackerEntity):
             return False
         self._last_sighting = sighting
         self._last_seen_at = time.monotonic()
+        self._last_seen_utc = dt_util.utcnow()
         self._missing_since = None
         return True
 
@@ -314,7 +316,7 @@ class OpenWrtWiredTrackerEntity(OpenWrtClientTrackerEntity):
             CLIENT_KEY_VENDOR: lookup_vendor(self._mac),
         }
         if not present:
-            return attrs
+            return {**attrs, **self._last_seen_attribute()}
         sighting = self._last_sighting
         attrs["connection_type"] = (
             CONNECTION_TYPE_WIRED if sighting else CONNECTION_TYPE_WIRELESS

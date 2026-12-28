@@ -1,0 +1,92 @@
+# WLAN-Passwort auf allen Routern ändern
+
+Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen.
+Karte „WLAN-Passwort ändern“ in „Einfach“, Tab „WLAN-Passwort“ unter Enterprise in „Experte“, nur für
+Administratoren.
+
+**Noch gesperrt:** Das Ändern ist eingebaut und getestet, aber noch nicht freigegeben
+(`wifi_pass_engine.WIFI_PASSWORD_RELEASED = False`). Bis dahin fragt und ändert die Funktion keinen Router.
+
+## So geht es
+
+1. WLAN auswählen und ein neues Passwort eingeben oder vorschlagen lassen (8 bis 63 Zeichen, ohne Umlaute).
+2. „Weiter“ zeigt, wie viele Geräte gerade verbunden sind, und das Passwort noch einmal, auf Wunsch als
+   QR-Code. **Schreib es dir vorher auf:** Es wird nirgends gespeichert, nach dem Schließen der Seite zeigt
+   das Panel es nicht mehr.
+3. „Jetzt ändern“. Das dauert etwa eine Minute.
+4. Danach steht unter „Geräte“, wer vorher verbunden war und noch fehlt. Die Liste wird von selbst kürzer.
+
+Sitzt du selbst an diesem WLAN, verliert auch dein Gerät die Verbindung. Der Ablauf läuft in Home Assistant
+weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
+
+## Warum sich niemand aussperrt
+
+| Schritt | Was passiert | Geht etwas schief |
+|---|---|---|
+| Prüfen | alle Router antworten, das WLAN lässt sich ändern | es ändert sich nichts |
+| Vorbereiten | jeder Router bekommt den neuen Wert und den Rückweg | es ändert sich nichts |
+| Einstellen | alle Router stellen gleichzeitig um, **ohne zu speichern** | jeder Router geht von selbst zurück |
+| Nachsehen | jeder Router antwortet und sendet mit dem neuen Passwort, zweimal nacheinander | alle gehen zurück |
+| Speichern | alle Router speichern | siehe unten |
+
+- **Der Rückweg läuft auf dem Router.** Kommt nach dem Einstellen vier Minuten lang keine Bestätigung, holt
+  er das alte Passwort selbst zurück, auch wenn Home Assistant oder das Netz ausfällt. Ein Stromausfall in
+  dieser Zeit verwirft die Änderung ebenfalls.
+- **Auch Router ohne dieses WLAN werden gefragt.** Ist einer nach dem Umstellen nicht mehr zu erreichen,
+  geht alles zurück.
+- **Funkverbindungen zwischen Routern** (Mesh, WLAN-Uplink, WDS) behalten ihr Passwort. Läuft ein Mesh auf
+  demselben Funkmodul, kann es ein paar Sekunden weg sein und kommt von selbst wieder: OpenWrt 25.12.7 lässt
+  dort nach einem Passwortwechsel das WLAN stumm, obwohl es als aktiv gemeldet wird. Der Router merkt das und
+  startet nur dieses Funkmodul neu, beim Umstellen und beim Rückweg.
+- **Verschwindet ein Router genau beim Speichern,** kann er das alte Passwort behalten, während die anderen das
+  neue haben. Das Panel sagt es. Ändere es dann noch einmal, mit demselben neuen Passwort.
+
+## Was abgelehnt wird
+
+- Ein Router ist über genau dieses WLAN mit einem anderen verbunden.
+- Das WLAN hat kein Passwort, mehrere Passwörter (eigenes je Gerät) oder WEP oder WPA-Enterprise.
+- Auf einem Router liegen WLAN-Änderungen, die noch nicht gespeichert sind.
+- Home Assistant kann sich auf einem Router nicht als `root` per SSH anmelden. Ohne SSH lässt sich nicht
+  speichern, die Rechte der Integration über ubus erlauben es nicht.
+- Gerade arbeitet ein Router-Update, die automatische Kanalwahl oder die Selbstheilung.
+
+Antwortet ein Router nicht, kannst du ihn ausdrücklich auslassen. Er behält das alte Passwort, bis du es noch
+einmal änderst. Tu das nicht, wenn er nur per Funk an einem anderen hängt.
+
+## Welche Geräte noch fehlen
+
+Verglichen wird mit den Geräten, die direkt vor dem Umstellen verbunden waren. Wer ausgeschaltet oder
+unterwegs war, steht nicht in der Liste. Ein Gerät zählt als wieder da, sobald es auf irgendeinem Router in
+diesem WLAN angemeldet ist, und bleibt es dann auch. Wer mit dem alten Passwort nur anklopft, zählt nicht. Die
+Liste kommt aus der normalen Abfrage, ohne weiteren Router-Aufruf, und endet nach sieben Tagen.
+
+Hat ein anderes WLAN dasselbe alte Passwort, nennt das Panel dessen Namen. Geändert wird es dort nicht.
+
+## Umgang mit dem Passwort
+
+- Es geht vom Browser zu Home Assistant und von dort per SSH über die Standardeingabe zum Router, nie in
+  einem Befehl. Es steht in keiner Antwort, keinem Log, keiner Benachrichtigung, keinem Audit-Eintrag und
+  keiner Diagnose und wird in Home Assistant nicht gespeichert.
+- Auf dem Router liegen altes und neues Passwort bis zum Speichern in einem Ordner im Arbeitsspeicher, den
+  nur `root` lesen kann. Danach werden sie dort gelöscht.
+- Der KI-Zugang kann das Passwort weder lesen noch ändern.
+- Wie jede Eingabe in Home Assistant ist sie nur mit HTTPS auf dem Weg vom Browser verschlüsselt.
+
+## Schnittstelle und Tests
+
+Code: `wifi_pass_model.py` (welche Abschnitte, reine Logik), `wifi_pass_shell.py` (Befehle auf dem Router),
+`wifi_pass_engine.py` (Ablauf), `wifi_pass_views.py`; Panel: `frontend/topology/src/wifipass/`.
+Basis `/api/openwrt_router/wifi_password`, nur Administratoren:
+
+| Route | Inhalt |
+|---|---|
+| `GET` | WLANs, laufende oder letzte Änderung; kein Router-Aufruf |
+| `POST /change` `{ssid, password, skip?}` | startet im Hintergrund |
+| `POST /dismiss` | Ergebnis schließen |
+
+Eine Ablehnung ist ein 409 mit festem `code` (z. B. `not_released`, `busy`, `bad_password`).
+
+- `tests/test_wifi_password.py`: Ablauf mit simulierten Routern, auch mit Ausfällen in jedem Schritt.
+- `scripts/openwrt_vm_wifi_password_test.py`: dieselben Befehle auf echtem OpenWrt in einer virtuellen Maschine
+  mit simulierten Funkmodulen (Workflow `openwrt-vm.yaml`).
+- Beispieldaten im Dev-Modus: `npm run dev`, dann `?wifipassmock`, auch `=locked`, `=silent`, `=fail`, `=mixed`.

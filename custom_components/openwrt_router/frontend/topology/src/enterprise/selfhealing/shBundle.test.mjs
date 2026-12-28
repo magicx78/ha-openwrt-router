@@ -34,11 +34,16 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // "I know this device" in the device form: + 1 POST (the Security Center's own route, Home Assistant only).
 // Details per measuring point (diagnostics/diagnosticsApi.ts): + 1 GET (memory only, no router call).
 // Automatic channel choice (wifitune/tuneApi.ts): + 2 POST (the switch, one run now).
+// Devices at their best router (choice/choiceApi.ts): + 1 GET (memory only, no router call).
+// Help with placing routers (placement/placementApi.ts): + 1 GET + 1 POST (its own store, readings only).
+// "My internet does not work" (helpcheck/helpApi.ts): + 1 POST (starts the check, reads only).
+// Wi-Fi password on all routers (wifipass/wifiPassApi.ts): + 1 GET (state) + 2 POST (change, dismiss).
+// The last of each sum: the Wi-Fi night rest (one GET, two POST).
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 2 + 2, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

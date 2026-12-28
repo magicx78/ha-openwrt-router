@@ -1,0 +1,279 @@
+"""The walk with a phone: routes, rights, router calls (placement.py).
+
+Routers are simulated; names and addresses are invented.
+"""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+from core_testkit import ADMIN_ID, USER_ID, make_hass
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers.http import KEY_HASS
+from test_traffic_views import _auth_middleware, users
+
+from custom_components.openwrt_router import placement as pl
+from custom_components.openwrt_router.api import RfReadError
+from custom_components.openwrt_router.const import DATA_PLACEMENT
+from custom_components.openwrt_router.topology_panel import _PANEL_ACCESS_KEY
+
+ADMIN = {"X-Test-User": ADMIN_ID}
+USER = {"X-Test-User": USER_ID}
+PHONE = "02:00:00:00:00:0b"
+
+
+class Fleet:
+    """Two routers; ``heard`` says who lists the phone, how loud, how old."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.calls: list[tuple[str, str]] = []
+        self.heard: dict[tuple[str, str], Any] = {}
+        self.usteer: Any = {}
+
+    def clock(self) -> float:
+        return self.now
+
+    async def read(self, api: Any, ifname: str) -> dict[str, Any]:
+        self.calls.append((api.name, ifname))
+        self.now += 0.05
+        got = self.heard.get((api.name, ifname))
+        if isinstance(got, Exception):
+            raise got
+        if got is None:
+            return {"results": []}
+        signal, inactive, joined = got
+        row = {"signal": signal, "inactive": inactive, "connected_time": joined}
+        return {"results": [{"mac": PHONE.upper(), **row}]}
+
+    def entry(self, name: str, host: str) -> Any:
+        api = SimpleNamespace(
+            name=name, get_usteer_clients=AsyncMock(side_effect=lambda: self.usteer)
+        )
+        ifaces = [
+            {"ifname": "phy0-ap0", "ssid": "Beispiel", "band": "2.4g"},
+            {"ifname": "phy1-ap0", "ssid": "Beispiel", "band": "5g"},
+        ]
+        data = SimpleNamespace(ap_interfaces=ifaces, clients=[], dhcp_leases={})
+        coordinator = SimpleNamespace(api=api, data=data, last_update_success=True)
+        return SimpleNamespace(
+            entry_id=name,
+            title=name.title(),
+            data={"host": host},
+            options={},
+            source="user",
+            disabled_by=None,
+            state=ConfigEntryState.LOADED,
+            runtime_data=SimpleNamespace(coordinator=coordinator, api=api),
+        )
+
+
+@pytest.fixture
+async def home():
+    fleet = Fleet()
+    entries = [fleet.entry("gateway", "192.0.2.1"), fleet.entry("dach", "192.0.2.2")]
+    hass = make_hass(entries)
+    hass.config_entries.async_loaded_entries.return_value = entries
+    users(hass)
+    store = SimpleNamespace(
+        async_load=AsyncMock(return_value=None), async_save=AsyncMock()
+    )
+    placement = pl.Placement(hass, store=store, clock=fleet.clock, read=fleet.read)
+    hass.data[DATA_PLACEMENT] = placement
+    await placement.async_load()
+    app = web.Application(middlewares=[_auth_middleware(hass)])
+    app[KEY_HASS] = hass
+    for view in pl.VIEWS:
+        view().register(hass, app, app.router)
+    areas = SimpleNamespace(
+        async_list_areas=lambda: [SimpleNamespace(name="Küche")],
+    )
+
+    def known(_hass: Any, _entries: Any) -> dict[str, Any]:
+        return {PHONE.upper(): {"ha_name": "Handy"}}
+
+    with (
+        patch.object(pl.ar, "async_get", return_value=areas),
+        patch.object(pl, "_known_devices", side_effect=known),
+    ):
+        async with TestClient(TestServer(app)) as client:
+            client.fleet, client.placement, client.hass = fleet, placement, hass
+            client.store, client.entries = store, entries
+            yield client
+
+
+async def sample(home: Any, times: int = 1, **body: Any) -> dict[str, Any]:
+    answer: dict[str, Any] = {}
+    for _ in range(times):
+        home.fleet.now += 1
+        response = await home.post(
+            f"{pl.URL}/sample", json={"mac": PHONE, **body}, headers=ADMIN
+        )
+        assert response.status == 200
+        answer = await response.json()
+    return answer
+
+
+async def keep(home: Any, name: str) -> Any:
+    return await home.post(
+        f"{pl.URL}/room", json={"mac": PHONE, "name": name}, headers=ADMIN
+    )
+
+
+async def test_administrators_only_also_for_reading(home) -> None:
+    home.hass.data[_PANEL_ACCESS_KEY] = {"e1": True}  # panel open to all
+    assert (await home.get(pl.URL, headers=USER)).status == 403
+    for path, body in (
+        ("sample", {"mac": PHONE}),
+        ("room", {"mac": PHONE, "name": "Bad"}),
+        ("near", {"id": "a", "near": None}),
+        ("remove", {"id": None}),
+    ):
+        response = await home.post(f"{pl.URL}/{path}", json=body, headers=USER)
+        assert response.status == 403
+    assert home.fleet.calls == []
+
+
+async def test_the_overview_finds_the_phone_by_its_address_without_a_call(home) -> None:
+    client = {"mac": PHONE.upper(), "ip": "127.0.0.1", "radio": "phy0-ap0"}
+    home.entries[0].runtime_data.coordinator.data.clients.append(client)
+    body = await (await home.get(pl.URL, headers=ADMIN)).json()
+    assert body["device"] == PHONE
+    assert body["devices"] == [{"mac": PHONE, "name": "Handy"}]
+    assert (body["areas"], body["routers"], body["rooms"]) == (["Küche"], 2, [])
+    client["ip"] = "192.0.2.50"  # opened from somewhere else
+    body = await (await home.get(pl.URL, headers=ADMIN)).json()
+    assert body["device"] is None
+    assert home.fleet.calls == []
+
+
+async def test_first_all_routers_then_only_the_one_that_serves_the_phone(home) -> None:
+    home.fleet.heard = {("dach", "phy1-ap0"): (-58, 100, 900)}
+    answer = await sample(home)
+    assert (answer["status"], answer["signal"], answer["router"], answer["band"]) == (
+        "ok",
+        -58,
+        "Dach",
+        "5g",
+    )
+    assert len(home.fleet.calls) == 4
+    home.fleet.calls.clear()
+    await sample(home)
+    assert home.fleet.calls == [("dach", "phy1-ap0")]
+
+
+async def test_after_a_change_of_router_the_old_entry_does_not_count(home) -> None:
+    home.fleet.heard = {("gateway", "phy0-ap0"): (-70, 100, 900)}
+    await sample(home, 3)
+    home.fleet.heard = {
+        ("gateway", "phy0-ap0"): (-70, 9000, 909),
+        ("dach", "phy1-ap0"): (-55, 100, 2),
+    }
+    answer = await sample(home)
+    assert (answer["router"], answer["signal"], answer["samples"]) == ("Dach", -55, 1)
+
+
+async def test_an_old_level_is_shown_as_old_and_never_kept(home) -> None:
+    home.fleet.heard = {("gateway", "phy0-ap0"): (-60, 30_000, 900)}
+    answer = await sample(home, 8)
+    assert (answer["status"], answer["samples"]) == ("stale", 0)
+    assert (await keep(home, "Bad")).status == 409
+    home.store.async_save.assert_not_awaited()
+
+
+async def test_a_silent_router_is_counted_and_the_other_still_answers(home) -> None:
+    down = RfReadError("unreachable", unsupported=False)
+    home.fleet.heard = {("dach", f"phy{i}-ap0"): down for i in (0, 1)}
+    answer = await sample(home)
+    assert (answer["status"], answer["unreadable"]) == ("not_found", 1)
+    home.fleet.heard["gateway", "phy1-ap0"] = (-60, 10, 5)
+    assert (await sample(home))["status"] == "ok"
+
+
+async def test_hasty_requests_get_the_last_answer(home) -> None:
+    home.fleet.heard = {("gateway", "phy0-ap0"): (-60, 10, 900)}
+    await sample(home)
+    count = len(home.fleet.calls)
+    body = {"mac": PHONE}
+    again = await home.post(f"{pl.URL}/sample", json=body, headers=ADMIN)
+    assert (await again.json())["samples"] == 1
+    assert len(home.fleet.calls) == count
+
+
+async def test_a_room_is_kept_without_the_phone_and_restart_begins_anew(home) -> None:
+    home.fleet.heard = {("gateway", "phy1-ap0"): (-62, 10, 900)}
+    await sample(home, 5)
+    assert (await keep(home, "Bad")).status == 409
+    assert (await sample(home, restart=True))["samples"] == 1
+    assert (await sample(home, 5))["samples"] == 6
+    body = await (await keep(home, " Bad ")).json()
+    [room] = body["rooms"]
+    assert (room["name"], room["signal"], room["quality"]) == ("Bad", -62, "good")
+    [saved] = home.store.async_save.await_args.args[0]["rooms"]
+    assert PHONE not in json.dumps(saved).lower()
+    # the same readings never count for the next room
+    assert (await keep(home, "Flur")).status == 409
+
+
+async def test_weak_room_first_measured_again_then_a_place(home) -> None:
+    home.fleet.heard = {("gateway", "phy1-ap0"): (-64, 10, 900)}
+    await sample(home, 6)
+    flur = (await (await keep(home, "Flur")).json())["rooms"][0]["id"]
+    home.fleet.heard = {("gateway", "phy1-ap0"): (-82, 10, 960)}
+    home.fleet.usteer = {
+        PHONE: {
+            "hostapd.phy1-ap0": {"connected": True, "signal": -82},
+            "192.0.2.2#hostapd.phy1-ap0": {"connected": False, "signal": -60},
+        }
+    }
+    await sample(home, 6, restart=False)
+    body = await (await keep(home, "Bad")).json()
+    bad = body["rooms"][1]
+    assert (bad["better"], bad["confirmed"]) == ("Dach", False)
+    assert [a["kind"] for a in body["advice"]] == ["recheck"]
+
+    home.fleet.heard = {("gateway", "phy1-ap0"): (-80, 10, 20)}  # joined anew
+    home.fleet.usteer = {}
+    await sample(home, 6)
+    body = await (await keep(home, "Bad")).json()
+    assert [a["kind"] for a in body["advice"]] == ["place_between"]
+    near = {"id": bad["id"], "near": flur}
+    body = await (await home.post(f"{pl.URL}/near", json=near, headers=ADMIN)).json()
+    assert body["advice"][0] == {
+        "kind": "place_in",
+        "rooms": [bad["id"]],
+        "place": flur,
+        "router": "Gateway",
+    }
+    gone = await home.post(f"{pl.URL}/remove", json={"id": None}, headers=ADMIN)
+    assert (await gone.json())["rooms"] == []
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("sample", {}),
+        ("sample", {"mac": "x"}),
+        ("sample", {"mac": PHONE, "restart": 1}),
+        ("room", {"mac": PHONE, "name": " "}),
+        ("room", {"mac": PHONE, "name": "a", "signal": -30}),
+        ("remove", {}),
+        ("remove", {"id": ""}),
+    ],
+)
+async def test_bad_requests_reach_no_router(home, path, body) -> None:
+    response = await home.post(f"{pl.URL}/{path}", json=body, headers=ADMIN)
+    assert response.status == 400
+    assert home.fleet.calls == []
+
+
+async def test_unknown_neighbours_are_refused(home) -> None:
+    body = {"id": "a", "near": "b"}
+    response = await home.post(f"{pl.URL}/near", json=body, headers=ADMIN)
+    assert response.status == 404

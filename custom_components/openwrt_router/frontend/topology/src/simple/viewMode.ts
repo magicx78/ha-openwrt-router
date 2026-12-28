@@ -4,8 +4,7 @@
  * Only a display choice, never a permission: the backend checks every route
  * itself, and "Experte" shows a non-admin nothing the panel did not show
  * before. The choice lives in this browser; without one, administrators
- * start with "Experte" (the panel as it always was), everybody else with
- * "Einfach".
+ * are asked once (FirstChoice), everybody else starts with "Einfach".
  */
 
 export type ViewMode = 'simple' | 'expert';
@@ -33,4 +32,13 @@ export function saveViewMode(mode: ViewMode, s: Store | null = store()): void {
 
 export function initialViewMode(isAdmin: boolean, saved: ViewMode | null = loadViewMode()): ViewMode {
   return saved ?? (isAdmin ? 'expert' : 'simple');
+}
+
+/**
+ * Ask once which view it should be: an administrator in a browser without a
+ * choice, opening the panel itself (a dashboard card says where to start).
+ * Everybody else starts with "Einfach" unasked.
+ */
+export function needsFirstChoice(isAdmin: boolean, startGiven: boolean, saved: ViewMode | null = loadViewMode()): boolean {
+  return isAdmin && !startGiven && saved === null;
 }

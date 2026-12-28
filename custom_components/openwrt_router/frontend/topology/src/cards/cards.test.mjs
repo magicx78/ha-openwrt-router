@@ -114,6 +114,63 @@ test('absent devices: only trackers of this integration, never one that is here'
   assert.deepEqual(M.awayDevices(null, []), []);
 });
 
+test('absent devices: last sighting, not the last restart; names without the router, or the ones the user gave', () => {
+  const at = '2026-01-02T03:04:05+00:00';
+  const tracker = (mac, name, more = {}) => ({
+    state: 'not_home', last_changed: '2026-02-01T00:00:00Z', attributes: { mac, friendly_name: name, ...more },
+  });
+  const entity = { platform: 'openwrt_router', device_id: 'd1' };
+  const hass = {
+    entities: { 'device_tracker.a': entity, 'device_tracker.b': entity, 'device_tracker.c': entity },
+    devices: { d1: { name: 'Flur' } },
+    states: {
+      'device_tracker.a': tracker('02:00:00:00:00:01', 'Flur Handy', { last_seen: at }),
+      'device_tracker.b': tracker('00:00:5E:00:53:02', 'Flur 00:00:5E:00:53:02', { vendor: 'Muster' }),
+      'device_tracker.c': tracker('02:00:00:00:00:03', 'Flur tablet'),
+    },
+  };
+  const known = new Map([['02:00:00:00:00:03', {
+    mac: '02:00:00:00:00:03', ha_name: 'Tablet Küche', hostname: 'tablet', ip: '192.0.2.3', manufacturer: null, vendor: null,
+    random_mac: true, link: null, router: null, record: { name: 'Tablet Küche', kind: 'tablet' },
+  }]]);
+  const rows = M.awayDevices(hass, [], known);
+  assert.deepEqual(rows.map(r => r.name), ['Handy', 'Muster …53:02', 'Tablet Küche']);
+  assert.deepEqual(rows.map(r => r.lastSeen), [Date.parse(at), undefined, undefined]);
+  assert.equal(rows[2].ip, '192.0.2.3');
+});
+
+test('order: present first, unknown last, by name, time, router and reception', () => {
+  const rows = [
+    dev({ id: 'gone-old', kind: 'away', name: 'A', where: '', lastSeen: 1000 }),
+    dev({ id: 'gone-unknown', kind: 'away', name: 'B', where: '' }),
+    dev({ id: 'gone-new', kind: 'away', name: 'C', where: '', lastSeen: 9000 }),
+    dev({ id: 'x10', name: 'Lampe 10', where: 'Büro', since: 50, signal: -80 }),
+    dev({ id: 'x2', name: 'Lampe 2', where: 'Flur', since: 900, signal: -50 }),
+    dev({ id: 'cable', name: 'NAS', where: 'Büro', link: 'kabel' }),
+  ];
+  const ids = sort => M.sortDevices(rows, sort).map(r => r.id);
+  assert.deepEqual(ids('name'), ['x2', 'x10', 'cable', 'gone-old', 'gone-unknown', 'gone-new']);
+  assert.deepEqual(ids('recent'), ['x10', 'x2', 'cable', 'gone-new', 'gone-old', 'gone-unknown']);
+  assert.deepEqual(ids('router').slice(0, 3), ['x10', 'cable', 'x2']);
+  assert.deepEqual(ids('signal').slice(0, 3), ['x10', 'x2', 'cable']);
+  assert.equal(rows[0].id, 'gone-old'); // the input stays as it is
+});
+
+test('order: the choice is remembered, an unusable one is ignored', () => {
+  const mem = new Map();
+  const store = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  assert.deepEqual(M.loadListChoice(store), { show: 'online', sort: null });
+  M.saveListChoice({ show: 'offline', sort: 'name' }, store);
+  assert.deepEqual(M.loadListChoice(store), { show: 'offline', sort: 'name' });
+  for (const bad of ['{', '5', 'null', '{"show":"x","sort":"toString"}']) {
+    mem.set(M.LIST_KEY, bad);
+    assert.deepEqual(M.loadListChoice(store), { show: 'online', sort: null }, bad);
+  }
+  assert.equal(M.effectiveSort('online', null), 'name');
+  assert.equal(M.effectiveSort('offline', null), 'recent');
+  assert.equal(M.effectiveSort('offline', 'signal'), 'recent');
+});
+
 test('problems: exactly as many rows as the panel counts', () => {
   const rows = M.problemRows(M.MOCK_DATA);
   assert.ok(rows.length > 0);
@@ -199,6 +256,28 @@ test('store: one request for several cards, old data kept on a failure, dropped 
   await store.refresh();
   assert.equal(calls, 3);
   off.forEach(f => f());
+});
+
+test('store: the device list is asked for once in five minutes, a failure changes nothing', async () => {
+  globalThis.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  let now = 1_000_000;
+  let calls = 0;
+  let told = 0;
+  let answer = async () => ({ devices: [{ mac: '02:00:00:00:00:0A' }] });
+  const store = new M.CardStore(async () => M.MOCK_DATA, () => now, () => { calls += 1; return answer(); });
+  await store.loadKnown();
+  assert.equal(calls, 0); // not connected yet
+  store.setHass({});
+  const off = store.subscribe(() => { told += 1; });
+  await new Promise(r => setImmediate(r));
+  told = 0;
+  await Promise.all([store.loadKnown(), store.loadKnown()]);
+  assert.deepEqual([calls, told, [...store.known.keys()]], [1, 1, ['02:00:00:00:00:0a']]);
+  now += 5 * 60_000;
+  answer = async () => { throw new TypeError('network'); };
+  await store.loadKnown();
+  assert.deepEqual([calls, told, store.known.size], [2, 1, 1]);
+  off();
 });
 
 // ── Map card ─────────────────────────────────────────────────────────────

@@ -5,7 +5,8 @@
  * is fetched while no card is on screen or the browser tab is hidden.
  */
 
-import { fetchTopologyData, TopologyFetchError, type HassLike } from '../api';
+import { apiRequest, fetchTopologyData, TopologyFetchError, type HassLike } from '../api';
+import type { KnownDevice, KnownDevices } from '../records/recordApi';
 import type { TopologyData } from '../types';
 
 export const REFRESH_MS = 30_000;
@@ -18,6 +19,9 @@ export interface CardState {
 }
 
 type Fetch = (hass: HassLike) => Promise<TopologyData>;
+type FetchKnown = (hass: HassLike) => Promise<KnownDevices>;
+/** The device list changes slowly: names, last addresses. */
+const KNOWN_MS = 5 * 60_000;
 
 export class CardStore {
   state: CardState = { data: null, at: 0, error: null };
@@ -26,8 +30,29 @@ export class CardStore {
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
   private tried = 0;
+  private knownTried = 0;
+  /** MAC in lower case -> device; empty until a card asked for it. */
+  known: ReadonlyMap<string, KnownDevice> = new Map();
 
-  constructor(private readonly fetchData: Fetch = fetchTopologyData, private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly fetchData: Fetch = fetchTopologyData,
+    private readonly now: () => number = Date.now,
+    private readonly fetchKnown: FetchKnown = hass => apiRequest(() => hass, 'GET', 'openwrt_router/devices'),
+  ) {}
+
+  /**
+   * Names of absent devices, for a list or search that shows them. Without an
+   * answer the names of the trackers stay.
+   */
+  async loadKnown(): Promise<void> {
+    if (!this.hass || (this.knownTried && this.now() - this.knownTried < KNOWN_MS)) return;
+    this.knownTried = this.now();
+    try {
+      const { devices } = await this.fetchKnown(this.hass);
+      this.known = new Map(devices.map(d => [d.mac.toLowerCase(), d]));
+    } catch { return; }
+    this.listeners.forEach(l => l());
+  }
 
   setHass(hass: HassLike): void {
     const first = this.hass === null;

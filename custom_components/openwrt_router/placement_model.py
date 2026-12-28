@@ -1,0 +1,239 @@
+"""Where do the routers stand well? Rules of the walk with a phone.
+
+Pure logic without Home Assistant (docs/router-placement.md). A browser cannot
+read its own Wi-Fi reception, so the router that serves the phone measures it:
+``iwinfo assoclist`` gives the level of the last frame received and how long
+ago that was. The levels "good" and "fair" are those of the whole panel
+(:func:`topology._signal_quality`), nothing is judged differently here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, replace
+from statistics import median
+from typing import Any, Final
+
+from .rf_clients import AssocCounters
+from .topology import _signal_quality
+
+# An older frame says nothing about where the phone is now: the router keeps the
+# last level until the next frame (measured on six routers, 2026-12-28).
+FRESH_MS: Final = 2000
+# One room is the median of at least this many fresh readings.
+MIN_SAMPLES: Final = 6
+MAX_SAMPLES: Final = 30
+# Readings older than this belong to another place.
+SAMPLE_WINDOW_S: Final = 30.0
+# A phone that joined its router this recently chose it here, not elsewhere.
+JOINED_RECENTLY_S: Final = 180
+# A new router needs a usable link itself: from this level on, the room next
+# to the weak one is a place for it (estimate, see the document).
+PLACE_MIN_DBM: Final = -70
+MAX_ROOMS: Final = 40
+ROOM_NAME_MAX: Final = 40
+
+GOOD: Final = "good"
+FAIR: Final = "fair"
+POOR: Final = "poor"
+
+# Kinds of advice
+RECHECK: Final = "recheck"  # weak, but the phone may only cling to a far router
+PLACE_IN: Final = "place_in"  # a further router into this measured room
+PLACE_BETWEEN: Final = "place_between"  # half way towards the serving router
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One fresh answer about the phone."""
+
+    at: float  # monotonic seconds
+    router_id: str
+    ifname: str
+    signal: int
+    joined_s: int | None
+
+
+@dataclass(frozen=True)
+class Room:
+    """The result of one room; no device and no address in it."""
+
+    id: str
+    name: str
+    signal: int
+    router_id: str
+    router: str
+    band: str | None
+    at: float
+    # The phone had chosen its router here (or there is only one router).
+    confirmed: bool
+    # Another router that heard the phone clearly better, if one said so.
+    better: str | None = None
+    # A measured room right next to this one, named by the user.
+    near: str | None = None
+
+    @property
+    def quality(self) -> str:
+        """``good``, ``fair`` or ``poor`` as everywhere in the panel."""
+        return _signal_quality(self.signal)
+
+    def as_dict(self) -> dict[str, Any]:
+        """For the answer; the store leaves ``quality`` out."""
+        return {**asdict(self), "quality": self.quality}
+
+
+def valid_signal(value: Any) -> int | None:
+    """A level in dBm, or None: 0 and values out of range are no reading."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if -120 <= value < 0 else None
+
+
+def is_fresh(station: AssocCounters) -> bool:
+    """Is this reading about the present place?"""
+    return (
+        valid_signal(station.signal_dbm) is not None
+        and station.inactive_ms is not None
+        and 0 <= station.inactive_ms <= FRESH_MS
+    )
+
+
+def pick_station[K](
+    found: Iterable[tuple[K, AssocCounters]],
+) -> tuple[K, AssocCounters] | None:
+    """The access point that heard the phone last.
+
+    After a change of router the old one may list the phone for minutes.
+    """
+    usable = [item for item in found if valid_signal(item[1].signal_dbm) is not None]
+    if not usable:
+        return None
+    return min(
+        usable,
+        key=lambda item: (
+            float("inf") if item[1].inactive_ms is None else item[1].inactive_ms
+        ),
+    )
+
+
+def current_run(readings: Sequence[Reading], now: float) -> list[Reading]:
+    """The last readings of one access point, none older than the window."""
+    run: list[Reading] = []
+    for reading in reversed(readings):
+        if now - reading.at > SAMPLE_WINDOW_S:
+            break
+        if run and (reading.router_id, reading.ifname) != (
+            run[0].router_id,
+            run[0].ifname,
+        ):
+            break
+        run.append(reading)
+    return run[::-1]
+
+
+def room_level(run: Sequence[Reading]) -> int | None:
+    """The median level, or None while there are too few readings."""
+    if len(run) < MIN_SAMPLES:
+        return None
+    return round(median(r.signal for r in run))
+
+
+def is_confirmed(run: Sequence[Reading], routers: int) -> bool:
+    """Did the phone choose this router here, or bring it from elsewhere?"""
+    if routers <= 1:
+        return True
+    joined = run[-1].joined_s if run else None
+    return joined is not None and joined <= JOINED_RECENTLY_S
+
+
+def clean_name(value: Any) -> str | None:
+    """A room name as the user typed it, in one line; None if unusable."""
+    if not isinstance(value, str):
+        return None
+    name = " ".join("".join(c if c.isprintable() else " " for c in value).split())
+    return name if 0 < len(name) <= ROOM_NAME_MAX else None
+
+
+def room_from_store(raw: Any) -> Room | None:
+    """One stored room, or None if it is unusable."""
+    if not isinstance(raw, Mapping):
+        return None
+    name, signal = clean_name(raw.get("name")), valid_signal(raw.get("signal"))
+    texts = [raw.get(key) for key in ("id", "router_id", "router")]
+    at = raw.get("at")
+    if name is None or signal is None or not all(isinstance(t, str) for t in texts):
+        return None
+    if isinstance(at, bool) or not isinstance(at, int | float):
+        return None
+
+    def optional(key: str) -> str | None:
+        value = raw.get(key)
+        return value if isinstance(value, str) else None
+
+    return Room(
+        id=texts[0],
+        name=name,
+        signal=signal,
+        router_id=texts[1],
+        router=texts[2],
+        band=optional("band"),
+        at=float(at),
+        confirmed=raw.get("confirmed") is True,
+        better=optional("better"),
+        near=optional("near"),
+    )
+
+
+def with_room(rooms: Sequence[Room], new: Room) -> list[Room]:
+    """Rooms with ``new`` in it; the same name is measured again in place."""
+    out = list(rooms)
+    for i, room in enumerate(out):
+        if room.name.casefold() == new.name.casefold():
+            out[i] = replace(new, id=room.id, near=room.near)
+            return out
+    return [*out, new]
+
+
+def without_room(rooms: Sequence[Room], room_id: str) -> list[Room]:
+    """Rooms without this one, also as a neighbour of others."""
+    return [
+        replace(r, near=None) if r.near == room_id else r
+        for r in rooms
+        if r.id != room_id
+    ]
+
+
+def advice(rooms: Sequence[Room]) -> list[dict[str, Any]]:
+    """What to do about the weak rooms; empty when no room is weak.
+
+    One further router per group of weak rooms: those next to the same room,
+    else those served by the same router.
+    """
+    by_id = {room.id: room for room in rooms}
+    recheck: list[str] = []
+    groups: dict[tuple[str, str], list[Room]] = {}
+    for room in rooms:
+        if room.quality != POOR:
+            continue
+        if not room.confirmed:
+            recheck.append(room.id)
+            continue
+        near = by_id.get(room.near or "")
+        if near is not None and near.signal >= PLACE_MIN_DBM:
+            groups.setdefault((PLACE_IN, near.id), []).append(room)
+        else:
+            groups.setdefault((PLACE_BETWEEN, room.router_id), []).append(room)
+    out: list[dict[str, Any]] = [
+        {
+            "kind": kind,
+            "rooms": [room.id for room in weak],
+            "place": target if kind == PLACE_IN else None,
+            "router": weak[0].router,
+        }
+        for (kind, target), weak in sorted(
+            groups.items(), key=lambda g: (-len(g[1]), g[0])
+        )
+    ]
+    if recheck:
+        out.append({"kind": RECHECK, "rooms": recheck, "place": None, "router": None})
+    return out

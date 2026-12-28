@@ -50,6 +50,8 @@ Absichtlich ausgeschaltet ist **kein** Problem. Der Grund steht im Attribut `rea
 | `crashed` | Das Programm für den Internet-Namen hat sich auf dem Router beendet |
 | `never_accepted` | Der Anbieter hat seit dem Start des Routers keine Adresse angenommen (erst nach 30 Minuten Laufzeit) |
 | `overdue` | Die regelmäßige Meldung an den Anbieter ist mehr als 6 Stunden überfällig |
+| `wrong_address` | Der Internet-Name zeigt seit etwa einer Stunde auf eine andere Adresse als die deines Anschlusses |
+| `private_address` | Der Router meldet eine Adresse aus dem Heimnetz, weil noch ein Router davor steht |
 | `transfer_failed` | Die letzte Abfrage oder Übertragung ist fehlgeschlagen |
 | `no_answer` | Hinter einer Portfreigabe antwortet niemand mehr (`silent` nennt sie) |
 
@@ -63,6 +65,58 @@ Antwort nicht. Eine Ablehnung des Anbieters bleibt dann unbemerkt. Bei DuckDNS a
 und schließt sie wieder. Ein Problem ist es erst, wenn der Dienst schon einmal geantwortet hat und danach zweimal
 schweigt. Bei UDP, bei Portbereichen und bei Freigaben zum Router selbst geht das nicht; sie gelten als „läuft“, solange
 sie eingeschaltet sind. Ob ein Port wirklich von außen erreichbar ist, testet Home Assistant nicht.
+
+## Nur für eine bestimmte Zeit öffnen
+
+Im Panel steht beim Einschalten von VPN und Portfreigaben neben „Ja, einschalten“ auch „Nur 1 Stunde“, „Nur 4 Stunden“
+und „Nur 24 Stunden“. In Automationen und Skripten geht jede Zeit von 1 Minute bis 7 Tage:
+
+```yaml
+actions:
+  - action: openwrt_router.open_for
+    target:
+      entity_id: switch.gateway_port_forward_webseite
+    data:
+      duration: "01:00:00"
+```
+
+- Der Schalter zeigt das Ende im Attribut `open_until`, das Panel in Worten.
+- Das Ende übersteht einen Neustart von Home Assistant. War es währenddessen, wird danach sofort ausgeschaltet.
+- Am Ende wird immer ausgeschaltet, **auch wenn gerade jemand über das VPN verbunden ist.**
+- Schaltest du zwischendurch von Hand, gilt das Ende nicht mehr. Eine neue Zeit ersetzt die alte.
+- Antwortet der Router nicht, versucht Home Assistant es weiter (nach 1, 2, 5, dann alle 10 Minuten). Ab dem dritten
+  Mal steht ein Hinweis unter „Einstellungen“ → „Reparaturen“. Ebenso, wenn es den Schalter nicht mehr gibt, weil die
+  Option aus ist oder die Freigabe geändert wurde: Dann bitte selbst nachsehen, ob sie noch offen ist.
+- Das Ende kennt nur Home Assistant, nicht der Router. Läuft Home Assistant nicht, bleibt offen, was offen ist.
+- Für DuckDNS gibt es keine Zeit, denn der Dienst öffnet nichts.
+
+## Zeigt dein Internet-Name auf deinen Anschluss?
+
+Alle 30 Minuten vergleicht Home Assistant die Adresse, die der Router für den Namen gefunden hat, mit deiner wirklichen
+Internet-Adresse (Option `ddns_address_check`, je Router, ab Werk an). Erst wenn sie dreimal nacheinander nicht passt,
+gilt das als Problem.
+
+- Hat der Router selbst eine öffentliche Adresse, bleibt alles im Haus.
+- Steht noch ein Router davor, zum Beispiel eine FRITZ!Box, kennt dein Router seine Internet-Adresse nicht. Dann fragt
+  Home Assistant seinen eigenen Standort-Dienst (`services.home-assistant.io`, derselbe wie bei der Einrichtung von Home
+  Assistant). Gesendet wird nichts über dich oder deine Router; wie bei jeder Webabfrage sieht der Dienst deine
+  Internet-Adresse. Das geschieht nur, wenn Home Assistant im Netz dieses Routers steht.
+- Geprüft wird nur IPv4. Antwortet der Dienst nicht oder ist ein Name nur für IPv6, steht dort „nicht geprüft“, nie
+  „falsch“.
+- Geht dein Home Assistant über einen anderen Weg ins Internet als dein Router (zweiter Anschluss, VPN-Anbieter), schalte
+  die Prüfung aus.
+
+## Wer verbindet sich per VPN?
+
+Mit der Option „VPN-Verbindungen als Ereignis“ (`vpn_events`, je Router, ab Werk aus) gibt es je Tunnel eine
+Ereignis-Entität „VPN-Verbindung …“ mit `connected` und `disconnected` und den Attributen `device` und `tunnel`.
+Blueprint: **[VPN-Verbindung melden](../blueprints/automation/openwrt_vpn_connection_notify.yaml)**.
+
+- Der Router wird dafür jede Minute gefragt. Im Verlauf von Home Assistant steht dann, welches Gerät wann verbunden war.
+  Adressen und Schlüssel stehen dort nie.
+- WireGuard kennt keine Abmeldung: „Getrennt“ kommt, wenn sich ein Gerät 10 Minuten nicht gemeldet hat. Ein Handy, das
+  schläft, kann deshalb als getrennt gelten und sich danach neu melden.
+- Wer beim Start von Home Assistant schon verbunden ist, wird nicht gemeldet.
 
 ## Automationen
 
@@ -101,6 +155,9 @@ bevor es etwas vormerkt, sucht die Freigabe neu und liest danach, ob der Router 
 fremde, nicht gespeicherte Änderungen an der Firewall vor, bricht es ab, statt sie mitzuspeichern. Jedes Schalten steht im
 Audit-Log, und während einer laufenden Selbstheilung wird es abgelehnt.
 
+Zeit, Adressprüfung und Ereignisse schreiben nichts Zusätzliches auf den Router: Am Ende einer Zeit läuft dasselbe
+Ausschalten wie von Hand.
+
 Geprüft mit simulierten Routern, im Test-Home-Assistant und auf OpenWrt 25.12.7 in einer virtuellen Maschine
 (`scripts/openwrt_vm_remote_test.py`), noch nicht an einem echten Router.
 
@@ -110,5 +167,6 @@ Die Fehlerdatei von `ddns-scripts` kann das Token des Anbieters enthalten. Home 
 Fehler steht, und schreibt den Text nirgendwohin. Internet-Namen, Adressen und Schalter gehen im Panel nur an
 Administratoren.
 
-Code: `remote_model.py` (Regeln), `remote_entities.py`, `remote_ports.py`, `remote_shell.py`,
+Code: `remote_model.py` (Regeln), `remote_timer.py` (Zeit), `remote_address.py` und `public_ip.py` (Adresse),
+`remote_visits.py` und `event.py` (Ereignisse), `remote_entities.py`, `remote_ports.py`, `remote_shell.py`,
 `api.async_set_tunnel` / `async_set_ddns` / `async_set_firewall_enabled`, Panel: `frontend/topology/src/remote/`.

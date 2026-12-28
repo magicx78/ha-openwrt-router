@@ -1,0 +1,69 @@
+blueprint:
+  name: OpenWrt VPN-Verbindung melden
+  description: >
+    Meldet, wenn sich ein Gerät per WireGuard verbindet, und auf Wunsch, wenn es
+    wieder weg ist. Je Tunnel eine eigene Automation anlegen. Vorher in den Optionen
+    des Routers „VPN-Verbindungen als Ereignis“ einschalten.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_vpn_connection_notify.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    visits:
+      name: Ereignis des Tunnels
+      description: >
+        Die Entität „VPN-Verbindung …“. Es gibt sie nur, wenn die Option
+        „VPN-Verbindungen als Ereignis“ an ist.
+      selector:
+        entity:
+          filter:
+            - integration: openwrt_router
+              domain: event
+    notify_service:
+      name: Benachrichtigungs-Dienst
+      description: >
+        Für das Handy zum Beispiel notify.mobile_app_meinhandy. Der Standard zeigt
+        die Meldung in Home Assistant an.
+      default: notify.persistent_notification
+      selector:
+        text:
+    notify_on_leaving:
+      name: Auch melden, wenn ein Gerät wieder weg ist
+      description: Das kommt etwa 10 Minuten später, weil WireGuard keine Abmeldung kennt.
+      default: false
+      selector:
+        boolean:
+
+triggers:
+  - trigger: state
+    entity_id: !input visits
+
+variables:
+  notify_svc: !input notify_service
+  leaving: !input notify_on_leaving
+  kind: "{{ trigger.to_state.attributes.event_type }}"
+  device: "{{ trigger.to_state.attributes.device or 'Ein Gerät ohne Namen' }}"
+  tunnel: "{{ trigger.to_state.attributes.tunnel }}"
+
+conditions:
+  # No filter in the trigger: two devices in the same moment share one time, then
+  # only the attributes differ.
+  - condition: template
+    value_template: "{{ as_datetime(trigger.to_state.state, none) is not none }}"
+  # The state is the time of the event. After an outage the old one comes back.
+  - condition: template
+    value_template: "{{ now() - as_datetime(trigger.to_state.state) < timedelta(seconds=30) }}"
+  - condition: template
+    value_template: "{{ kind == 'connected' or (leaving and kind == 'disconnected') }}"
+
+actions:
+  - action: "{{ notify_svc }}"
+    data:
+      title: VPN
+      message: >-
+        {% if kind == 'connected' %}{{ device }} ist jetzt per VPN verbunden ({{ tunnel }}).
+        {%- else %}{{ device }} ist nicht mehr per VPN verbunden ({{ tunnel }}).{% endif %}
+
+mode: queued
+max: 10

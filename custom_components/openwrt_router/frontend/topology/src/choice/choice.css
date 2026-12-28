@@ -1,0 +1,6 @@
+/* Devices on their best router: section in the tab "WLAN-Abstimmung" (.choice). */
+.choice-gaps { margin: 0 0 12px; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-primary); }
+.choice-scroll { overflow-x: auto; }
+.choice-table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
+.choice-table th, .choice-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.choice-table th { font-weight: 600; color: var(--text-secondary); }

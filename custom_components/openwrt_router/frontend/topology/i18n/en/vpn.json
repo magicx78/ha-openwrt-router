@@ -55,7 +55,6 @@
   "Die letzte Meldung an den Anbieter ist fehlgeschlagen. Beim nächsten Mal klappt es oft wieder.": "The last report to the provider failed. It often works again the next time.",
   "Der Router nennt keinen Grund.": "The router gives no reason.",
   "{0} läuft": "{0} is running",
-  "Dein Internet-Name zeigt auf deinen Anschluss, auch wenn sich seine Adresse ändert.": "Your internet name points to your connection, even when its address changes.",
   "{0} ist gestört": "{0} is faulty",
   "Betroffen: {0}": "Affected: {0}",
   "ohne Namen": "without a name",
@@ -65,5 +64,11 @@
   "Geräte unterwegs kommen dann nicht mehr über das VPN in dein Netz. Nach einem Neustart des Routers ist es wieder an.": "Devices away from home can then no longer enter your network through the VPN. After a restart of the router it is on again.",
   "Das VPN startet auf dem Router. Deine eingerichteten Geräte können sich dann wieder verbinden.": "The VPN starts on the router. The devices you set up can then connect again.",
   "Ändert sich die Adresse deines Anschlusses, stimmt dein Internet-Name nicht mehr. Nach einem Neustart des Routers, oder wenn er sich neu mit dem Internet verbindet, ist der Dienst wieder an.": "If the address of your connection changes, your internet name is no longer right. After a restart of the router, or when it connects to the internet again, the service is on again.",
-  "Der Router meldet deine Internet-Adresse dann wieder an den Anbieter.": "The router then reports your internet address to the provider again."
+  "Der Router meldet deine Internet-Adresse dann wieder an den Anbieter.": "The router then reports your internet address to the provider again.",
+  "Dein Internet-Name zeigt auf eine andere Adresse als die deines Anschlusses. Von unterwegs kommst du so nicht nach Hause.": "Your internet name points to another address than that of your connection. This way you do not get home from outside.",
+  "Der Router meldet eine Adresse aus dem Heimnetz, weil noch ein Router davor steht. Beim DynDNS-Eintrag in LuCI unter „IP address source“ die Einstellung „URL“ wählen.": "The router reports an address of the home network, because there is another router in front of it. In LuCI, choose “URL” under “IP address source” of the dynamic DNS entry.",
+  "Geprüft: Dein Internet-Name zeigt auf deinen Anschluss.": "Checked: your internet name points to your connection.",
+  "Der Router meldet deine Internet-Adresse an den Anbieter, auch wenn sie sich ändert.": "The router reports your internet address to the provider, also when it changes.",
+  "Zeigt auf deinen Anschluss": "Points to your connection",
+  "nicht geprüft": "not checked"
 }

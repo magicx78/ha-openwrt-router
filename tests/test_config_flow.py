@@ -37,6 +37,19 @@ from custom_components.openwrt_router.const import (
 # _validate_host (pure function)
 # =====================================================================
 
+@pytest.fixture(autouse=True)
+def _router_has_a_password(monkeypatch):
+    """These tests fake the login; the password probe would dial out."""
+    from unittest.mock import AsyncMock as _AsyncMock
+
+    from custom_components.openwrt_router import config_flow as _cf
+
+    monkeypatch.setattr(
+        _cf.OpenWrtConfigFlow,
+        "_async_password_missing",
+        _AsyncMock(return_value=False),
+    )
+
 
 class TestValidateHost:
     def test_valid_ip(self):
@@ -407,6 +420,9 @@ class TestNoSwitchOrFritzboxSteps:
             "allow_link_off",
             # Port forwards as switches: per router, off by default.
             "port_switches",
+            # Remote access: VPN events (off) and the DDNS address check (on).
+            "vpn_events",
+            "ddns_address_check",
             "extended_wifi_sensors",
             "topology_port_debug",
             "topology_panel_all_users",

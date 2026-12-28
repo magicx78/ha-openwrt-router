@@ -14,7 +14,9 @@
               "allow_link_off": "Allow mesh and uplink to be switched off",
               "wired_presence_devices": "Track presence of cable devices",
               "wired_presence_away_minutes": "Delay before a cable device counts as away",
-              "port_switches": "Port forwards as switches"
+              "port_switches": "Port forwards as switches",
+              "vpn_events": "VPN connections as events",
+              "ddns_address_check": "Check whether DuckDNS points at your home"
             },
             "data_description": {
               "release_check_enabled": "Tells you when a newer OpenWrt release exists for this router. Nothing is installed. Recommendation: on.",
@@ -23,7 +25,9 @@
               "allow_link_off": "Lets you switch off the wireless link between routers. Recommendation: off, because without this link a router can become unreachable.",
               "wired_presence_devices": "Chosen devices on a network cable show “home” or “away”, like Wi-Fi devices. If one is missing, switch it on or type its MAC address. Recommendation: choose only what you need, each on one router only.",
               "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers.",
-              "port_switches": "Each existing port forward of this router gets a switch, for example for automations. Nothing is created or deleted. Recommendation: off, unless you want to open and close ports from Home Assistant."
+              "port_switches": "Each existing port forward of this router gets a switch, for example for automations. Nothing is created or deleted. Recommendation: off, unless you want to open and close ports from Home Assistant.",
+              "vpn_events": "An event entity per WireGuard tunnel tells when a device connects or leaves, for example for a message. The router is asked once a minute, and the history of Home Assistant then shows who used the VPN when. Recommendation: off, unless you want the message.",
+              "ddns_address_check": "Compares the address of your DuckDNS or DynDNS name with your real internet address every half hour. Behind another router Home Assistant asks its own location service for the address. Recommendation: on."
             }
           },
           "config_backup": {
@@ -257,7 +261,7 @@
       },
       "guide_login": {
         "title": "Step 2 of 3: Log in",
-        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If you have not set a password there yet, set one first (in the browser under \"System\", then \"Administration\").\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network.",
+        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If the router has no password yet, leave the field empty: Home Assistant helps you set one in the next step.\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network.",
         "data": {
           "username": "Username",
           "password": "Password"
@@ -265,6 +269,36 @@
         "data_description": {
           "username": "Almost always \"root\" on OpenWrt",
           "password": "The password of the router interface, not the Wi-Fi password"
+        }
+      },
+      "no_password": {
+        "title": "This router has no password yet",
+        "description": "Right now **{name}** lets in anyone on your network: logging in as \"{user}\" works with any input. That is how a new OpenWrt comes out of the box.\n\nWhoever is logged in to the router can read the Wi-Fi password, redirect your internet traffic and lock others out. So set a password now. It takes a minute.",
+        "menu_options": {
+          "password_set": "Set a password now (recommended)",
+          "password_done": "I have set one myself in the browser",
+          "password_skip": "Continue without a password (not recommended)"
+        }
+      },
+      "password_set": {
+        "title": "Set a password for the router",
+        "description": "Home Assistant sets the password on **{name}** and remembers it. Nothing else changes on the router.\n\n- At least {min_length} characters. Three or four words in a row that only you know work well.\n- Do not use the Wi-Fi password.\n- Afterwards it also applies to the router's web page ({address}), there as user \"{user}\". **Write it down.**",
+        "data": {
+          "new_password": "New password",
+          "new_password_repeat": "Repeat the new password"
+        },
+        "data_description": {
+          "new_password_repeat": "A second time to be safe, so a typo does not lock you out"
+        }
+      },
+      "password_done": {
+        "title": "Log in with the new password",
+        "description": "How to set it in the browser: open {address}, \"System\", then \"Administration\", enter the password twice, \"Save\".\n\nThen enter the new password here. Home Assistant checks that the router is protected now.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "The password you have just set on the router"
         }
       },
       "router": {
@@ -287,7 +321,7 @@
       },
       "rights_ok": {
         "title": "Last step: Everything important works",
-        "description": "**{name}** ({model}, {system})\n\n{features}\n\nYou can add the router now. Setting up the rights first is recommended: then extra functions work too that this check does not test one by one.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.",
+        "description": "**{name}** ({model}, {system})\n\nYou can add the router now. **Best choose \"Set up the rights\":** then the extra functions work too.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.\n\nWhat was checked:\n\n{features}",
         "menu_options": {
           "rights_setup": "Set up the rights (recommended, changes one file on the router)",
           "finish_unchanged": "Add without changing anything on the router"
@@ -295,7 +329,7 @@
       },
       "rights_partial": {
         "title": "Last step: Almost everything works",
-        "description": "**{name}** ({model}, {system})\n\n{features}\n\nThe basic functions work. ❌ means that a right or a package is missing, or that the device does not have the function (for example a router without Wi-Fi).\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.",
+        "description": "**{name}** ({model}, {system})\n\nThe basic functions work. **Best choose \"Set up the rights\":** usually the rest works afterwards.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.\n\nWhat was checked (❌ means that a right or a package is missing, or that the device does not have the function, for example a router without Wi-Fi):\n\n{features}",
         "menu_options": {
           "rights_setup": "Set up the rights (recommended, changes one file on the router)",
           "finish_unchanged": "Add without changing anything on the router",
@@ -304,8 +338,8 @@
         }
       },
       "rights_missing": {
-        "title": "Last step: The router needs more rights",
-        "description": "**{name}** ({model}, {system})\n\n{features}\n\nThe login is right, but the router does not share important data yet. Without the rights Home Assistant shows only little.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.",
+        "title": "Last step: Allow Home Assistant to read the router",
+        "description": "**{name}** ({model}, {system})\n\nThe login is right. To show your network, Home Assistant still needs a permission on the router. **Choose \"Set up the rights\"**, that is the normal way for a new router.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written, and Home Assistant shows only little. You can change that at any time in the options of the router.\n\nWhat was checked (❌ means: works only with the rights):\n\n{features}",
         "menu_options": {
           "rights_setup": "Set up the rights (recommended, changes one file on the router)",
           "finish_unchanged": "Add without changing anything on the router",
@@ -384,7 +418,7 @@
       },
       "discovery_confirm": {
         "title": "Discovered OpenWrt router",
-        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent.\n\nA brand-new router has no password yet and accepts any input here. So first open {address}, set a password there and then enter it here.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
+        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent.\n\nA brand-new router has no password yet. Then leave the field empty: Home Assistant notices and helps you set one in the next step.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
         "data": {
           "username": "Username",
           "password": "Password"
@@ -406,7 +440,12 @@
       "snmp_bad_community": "The community must have 1 to 255 characters.",
       "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
       "name_unknown": "Your network does not know this name. Check the spelling or enter the IP address.",
-      "router_service": "The router answers, but its login service (rpcd) does not work properly. Restart the router and try again after two minutes."
+      "router_service": "The router answers, but its login service (rpcd) does not work properly. Restart the router and try again after two minutes.",
+      "password_short": "The password is too short. It needs at least 10 characters.",
+      "password_mismatch": "The two entries differ. Type the same password twice.",
+      "password_simple": "This password is too easy to guess. Do not use a run of numbers or the same character over and over.",
+      "password_not_set": "The router did not accept the password. Try again, or set it in the browser on the router's web page.",
+      "password_still_missing": "The router still lets everyone in. The password was probably not saved there."
     },
     "abort": {
       "already_configured": "This router is already configured.",
@@ -924,6 +963,19 @@
       "openwrt_release": {
         "name": "OpenWrt release"
       }
+    },
+    "event": {
+      "vpn_connection": {
+        "name": "VPN connection {tunnel}",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "connected": "Connected",
+              "disconnected": "Disconnected"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -989,6 +1041,9 @@
     },
     "port_forward_gone": {
       "message": "This port forward is no longer on the router as it was. Reload the integration to see the current ones."
+    },
+    "no_time_limit": {
+      "message": "{entity_id} cannot be switched on for a limited time. That works for WireGuard and port forwards only."
     }
   },
   "issues": {
@@ -1040,6 +1095,10 @@
       "title": "Switch {switch}: protection query switched off",
       "description": "The switch {switch} restarted right after a query of its protection settings ({kinds}) had failed. To be safe, the integration does not send this query again.\n\nPort values, traffic and storm detection keep working. To try the query again, reload the switch entry. If the switch restarts again, leave it off and tell the maintainers the switch model and firmware."
     },
+    "night_rest_still_off": {
+      "title": "Wi-Fi still off after the night rest",
+      "description": "These networks should be on again since the end of the Wi-Fi night rest, but the router does not report them as on: {networks}.\n\nHome Assistant keeps trying. If the router is off or cannot be reached, switch it on or check its connection. You can also switch the network on at the router itself.\n\nThis notice disappears by itself once the networks are on."
+    },
     "follow_out_of_sync": {
       "title": "Routers do not follow {master}",
       "description": "{count} router(s) did not take over a change of the master router {master}: {followers}. The cause is shown per router in the attribute follow of the master's Wi-Fi switch (offline, not_switchable, refused_busy, failed). An offline router is caught up when it is back, if catch-up is on.\n\nThis notice disappears by itself once every follower matches the master again."
@@ -1081,6 +1140,14 @@
           "not_found": "The router is no longer set up."
         }
       }
+    },
+    "remote_not_closed": {
+      "title": "{name} could not be switched off",
+      "description": "The chosen time is over, but the router did not confirm switching off {name}. Home Assistant keeps trying. It may still be open: check it on the router.\n\nThis message disappears once it is closed or somebody switches it."
+    },
+    "remote_left_open": {
+      "title": "{name} may still be open",
+      "description": "{name} was open for a limited time, but its switch no longer exists: the option was turned off, or the port forward was changed on the router. Home Assistant cannot close it any more. Check it on the router."
     }
   },
   "selector": {
@@ -1150,6 +1217,16 @@
         "clients_only": {
           "name": "Client histories only",
           "description": "Delete only the client histories and keep outages, radio and configuration marks."
+        }
+      }
+    },
+    "open_for": {
+      "name": "Open for a limited time",
+      "description": "Switches WireGuard or a port forward on and off again after the chosen time, also for those who are connected then. If Home Assistant is off at that moment, it closes as soon as it runs again.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "One minute to seven days."
         }
       }
     }

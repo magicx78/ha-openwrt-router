@@ -62,6 +62,8 @@ variables:
       'crashed': 'Das Aktualisierungs-Programm auf dem Router ist beendet.',
       'never_accepted': 'Seit dem Start des Routers hat der Anbieter keine Adresse angenommen.',
       'overdue': 'Die regelmäßige Aktualisierung ist ausgeblieben.',
+      'wrong_address': 'Der Internet-Name zeigt nicht auf deinen Anschluss.',
+      'private_address': 'Der Router meldet eine Adresse aus dem Heimnetz statt der Internet-Adresse.',
       'transfer_failed': 'Die letzte Abfrage oder Übertragung ist fehlgeschlagen.',
       'no_answer': 'Der Dienst hinter der Portfreigabe antwortet nicht mehr.',
     }.get(trigger.to_state.attributes.reason, 'Der Router meldet ein Problem.') }}

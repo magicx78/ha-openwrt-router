@@ -25,6 +25,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from .action_errors import visible_action_errors
 from .api import OpenWrtMethodNotFoundError
@@ -35,6 +36,7 @@ from .heal_guard import (
     ManualAction,
     async_manual_action,
 )
+from .remote_address import address_reasons, async_setup_address_watch
 from .remote_model import (
     OFF,
     STATES,
@@ -46,6 +48,7 @@ from .remote_model import (
     tunnels,
 )
 from .remote_ports import PortController, PortRuleGoneError, async_setup_ports
+from .remote_timer import async_timers
 from .vpn_status import async_forget_vpn_status, connected_peers
 
 _LOGGER = logging.getLogger(__name__)
@@ -155,19 +158,29 @@ class DdnsStatusSensor(CoordinatorEntity, _StatusSensor):
     def __init__(self, entry: Any, service: str) -> None:
         """Read from the coordinator only."""
         super().__init__(entry.runtime_data.coordinator)
+        self._entry = entry
         self._init(entry, ddns_uid(entry.entry_id), service)
 
+    async def async_added_to_hass(self) -> None:
+        """Follow the address checks as well."""
+        await super().async_added_to_hass()
+        watch = async_setup_address_watch(self.hass, self._entry)
+        self.async_on_remove(watch.async_add_listener(self.async_write_ha_state))
+
+    def _addresses(self) -> dict[str, str]:
+        return address_reasons(self.hass, self._entry.entry_id, self.coordinator.data)
+
     def _state(self) -> ServiceState:
-        return ddns_state(self.coordinator.data, time.time())
+        return ddns_state(self.coordinator.data, time.time(), self._addresses())
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """State per entry by its name on the router; no address, no domain."""
-        data, now = self.coordinator.data, time.time()
+        data, now, addresses = self.coordinator.data, time.time(), self._addresses()
         return {
             **super().extra_state_attributes,
             "entries": {
-                str(e.get("section")): ddns_entry_state(e, data, now).state
+                str(e.get("section")): ddns_entry_state(e, data, now, addresses).state
                 for e in ddns_entries(data)
             },
         }
@@ -274,6 +287,55 @@ class _RemoteSwitch(SwitchEntity):
         raise NotImplementedError
 
 
+class _TimedSwitch(_RemoteSwitch):
+    """Can also be on for a limited time (remote_timer.py)."""
+
+    _label = ""  # for the log and the repair hint
+
+    async def async_added_to_hass(self) -> None:
+        """An end set earlier counts again."""
+        await super().async_added_to_hass()
+        await async_timers(self.hass).async_attach(
+            str(self.unique_id), self._label, self._async_time_is_over
+        )
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Keep the end for the next start."""
+        async_timers(self.hass).async_detach(str(self.unique_id))
+        await super().async_will_remove_from_hass()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """When it closes by itself."""
+        return {"open_until": open_until(self.hass, str(self.unique_id), self.is_on)}
+
+    async def async_open_for(self, seconds: float) -> None:
+        """Switch on now and off again after ``seconds``."""
+        await _async_check_user(self.hass, self._context)
+        # The end first: what is open must have one, whatever happens next.
+        await async_timers(self.hass).async_set_end(str(self.unique_id), seconds)
+        with visible_action_errors(self._entry.title):
+            await self._async_set(True)
+
+    async def _async_switch(self, on: bool) -> None:
+        await super()._async_switch(on)
+        # Switched by hand: this now counts, no end any more.
+        await async_timers(self.hass).async_drop_end(str(self.unique_id))
+
+    async def _async_time_is_over(self) -> None:
+        self.async_set_context(Context())
+        await self._async_close()
+
+    async def _async_close(self) -> None:
+        await self._async_set(False)
+
+
+def open_until(hass: HomeAssistant, uid: str, on: bool | None) -> str | None:
+    """When an open switch closes by itself, as ISO time."""
+    until = async_timers(hass).until(uid) if on else None
+    return None if until is None else dt_util.utc_from_timestamp(until).isoformat()
+
+
 class _PolledSwitch(CoordinatorEntity, _RemoteSwitch):
     """A service whose state the poll knows."""
 
@@ -315,7 +377,7 @@ class DdnsSwitch(_PolledSwitch):
         async_forget_vpn_status(self.hass)
 
 
-class TunnelSwitch(_PolledSwitch):
+class TunnelSwitch(_PolledSwitch, _TimedSwitch):
     """One WireGuard interface."""
 
     _attr_translation_key = "remote_service"
@@ -326,6 +388,7 @@ class TunnelSwitch(_PolledSwitch):
         super().__init__(entry.runtime_data.coordinator)
         self._name = name
         self._refused_at: float | None = None
+        self._label = f"{entry.title}: WireGuard {name}"
         self._init(entry, tunnel_uid(entry.entry_id, name))
         self._attr_translation_placeholders = {"service": f"WireGuard {name}"}
 
@@ -335,6 +398,13 @@ class TunnelSwitch(_PolledSwitch):
     async def _async_set(self, on: bool) -> None:
         if not on:
             await self._refuse_while_used()
+        await self._set_tunnel(on)
+
+    async def _async_close(self) -> None:
+        # The time was chosen: it ends for whoever is connected, too.
+        await self._set_tunnel(False)
+
+    async def _set_tunnel(self, on: bool) -> None:
         async with async_manual_action(
             self.hass,
             self._entry.entry_id,
@@ -371,7 +441,7 @@ class TunnelSwitch(_PolledSwitch):
         )
 
 
-class PortSwitch(_RemoteSwitch):
+class PortSwitch(_TimedSwitch):
     """One existing port forward."""
 
     _attr_should_poll = False
@@ -382,11 +452,13 @@ class PortSwitch(_RemoteSwitch):
         """No router call."""
         self._controller = controller
         self._key = key
+        self._label = f"{entry.title}: {controller.rows[key]['name']}"
         self._init(entry, port_uid(entry.entry_id, key))
         self._attr_translation_placeholders = {"name": controller.rows[key]["name"]}
 
     async def async_added_to_hass(self) -> None:
         """Follow the controller."""
+        await super().async_added_to_hass()
         self.async_on_remove(
             self._controller.async_add_listener(self.async_write_ha_state)
         )
@@ -434,6 +506,11 @@ def async_setup_remote_switches(
         if controller.known and not cleaned:
             cleaned = True
             async_remove_port_entities(hass, entry.entry_id, controller.rows)
+            entry.async_create_background_task(
+                hass,
+                async_forget_port_ends(hass, entry.entry_id, controller.rows),
+                f"{DOMAIN} ends of port forwards",
+            )
         new = [key for key in controller.rows if key not in seen]
         seen.update(new)
         if new:
@@ -443,14 +520,25 @@ def async_setup_remote_switches(
     entry.async_on_unload(controller.async_add_listener(_add))
 
 
-@callback
-def async_remove_port_entities(
+async def async_forget_port_ends(
     hass: HomeAssistant, entry_id: str, keep: Any = ()
 ) -> None:
-    """Switches of port forwards that are gone, or all when the option is off."""
-    registry = er.async_get(hass)
+    """A port forward without its switch does not close by time any more."""
     kept = {port_uid(entry_id, key) for key in keep}
+    await async_timers(hass).async_give_up(port_uid(entry_id, ""), kept)
+
+
+@callback
+def async_remove_port_entities(
+    hass: HomeAssistant, entry_id: str, keep: Any = None
+) -> None:
+    """Switches of port forwards that are gone; None: option off, all and the sensor."""
+    registry = er.async_get(hass)
+    kept = {port_uid(entry_id, key) for key in keep or ()}
+    status = f"{entry_id}_remote_ports_status"
     prefix = port_uid(entry_id, "")
     for item in er.async_entries_for_config_entry(registry, entry_id):
-        if item.unique_id.startswith(prefix) and item.unique_id not in kept:
+        if (item.unique_id.startswith(prefix) and item.unique_id not in kept) or (
+            keep is None and item.unique_id == status
+        ):
             registry.async_remove(item.entity_id)

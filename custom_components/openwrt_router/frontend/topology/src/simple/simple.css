@@ -61,7 +61,16 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(var(--rgb-ink), 0.1) transparent;
 }
-.simple-main > * + * { margin-top: 16px; }
+.simple-main { display: flex; flex-direction: column; gap: 16px; }
+.simple-main > * { flex-shrink: 0; }
+/* What is shown where: state and problems, lines that warn, devices, the rest. */
+.simple-fold--attention { order: 1; }
+.simple-devices { order: 2; }
+.simple-more { order: 3; }
+.simple-fold { order: 4; }
+.simple-fold.simple-fold--attention { order: 1; }
+.simple-help-card { order: 5; }
+.simple-foot { order: 6; }
 .simple-main ul { list-style: none; }
 
 /* ── Tones: always with a sign and words, never colour alone ─────────────── */
@@ -250,3 +259,85 @@
   .simple-facts { padding-left: 4px; }
 }
 .simple-help .term-list { padding: 4px 4px 16px; }
+
+/* ── Lines: one topic each, the card opens on a tap ──────────────────────── */
+.simple-more { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin: 8px 2px -6px; }
+.simple-fold { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.simple-more ~ .simple-fold:not(.simple-fold--attention) { margin-top: -8px; }
+.simple-fold--attention { border-color: rgba(var(--tone-rgb), 0.55); }
+.simple-fold__head {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.simple-fold__head:hover { background: rgba(var(--rgb-ink), 0.04); }
+.simple-fold__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.simple-fold__title { font-size: 16px; font-weight: 600; color: var(--text-strong); }
+.simple-fold__status { font-size: 14px; line-height: 1.35; color: var(--text-secondary); }
+.simple-fold--attention .simple-fold__status { color: var(--text-primary, var(--text-strong)); }
+.simple-fold__more { flex-shrink: 0; font-size: 13px; color: var(--text-secondary); }
+.simple-fold__more::after { content: ' ›'; }
+.simple-fold--open .simple-fold__more::after { content: ' ‹'; }
+.simple-sign--none { visibility: hidden; }
+.simple-fold__body { border-top: 1px solid var(--border); padding: 4px 16px 16px; }
+/* the card inside has its name on the line above and needs no second frame */
+.simple-fold__body > .simple-card,
+.simple-fold__body > .ilog { border: 0; padding: 12px 0 0; background: none; }
+.simple-fold__body > .simple-card > h2,
+.simple-fold__body > .ilog > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 600px) {
+  .simple-fold__head { padding: 10px 12px; }
+  .simple-fold__body { padding: 4px 12px 14px; }
+  .simple-fold__more { font-size: 0; }
+  .simple-fold__more::after { font-size: 18px; }
+}
+
+/* ── First visit of an administrator: which view? ────────────────────────── */
+.first-choice { justify-content: center; }
+.first-choice__title { font-size: 24px; color: var(--text-strong); }
+.first-choice__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.first-choice__card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.first-choice__card:hover { border-color: var(--acid); }
+.first-choice__name { font-size: 22px; font-weight: 600; color: var(--text-strong); }
+.first-choice__text { font-size: 16px; line-height: 1.4; color: var(--text-strong); }
+.first-choice__card ul { margin: 4px 0 8px; padding-left: 18px; list-style: disc; font-size: 14px; line-height: 1.6; }
+.first-choice__go {
+  margin-top: auto;
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.first-choice__card--simple .first-choice__go { background: var(--acid); border-color: var(--acid); color: var(--on-acid); }
+@media (max-width: 600px) {
+  .first-choice { justify-content: flex-start; }
+  .first-choice__grid { grid-template-columns: 1fr; }
+  .first-choice__title { font-size: 20px; }
+}

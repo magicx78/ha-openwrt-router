@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { switchErrorKey, switchErrorText, type SetSwitch } from './switchApi';
+import { switchErrorKey, switchErrorText, untilText, type SetSwitch } from './switchApi';
 
 interface Props {
   /** The switch entity. */
@@ -17,14 +17,20 @@ interface Props {
   offText: string;
   onText: string;
   setSwitch: SetSwitch;
+  /** Offer to switch on for some hours only. */
+  timed?: boolean;
+  /** ISO time at which it switches off by itself. */
+  openUntil?: string | null;
   /** Ask for the state again. */
   onDone: () => void;
 }
 
+/** The choices beside "for good". */
+const HOURS = [1, 4, 24];
 /** A router needs a moment until its state is the new one. */
 const ASK_AGAIN_MS = [0, 5_000, 20_000];
 
-export function SwitchControl({ entity, name, on, offText, onText, setSwitch, onDone }: Props) {
+export function SwitchControl({ entity, name, on, offText, onText, setSwitch, timed = false, openUntil = null, onDone }: Props) {
   const [step, setStep] = useState<'idle' | 'ask' | 'busy' | 'used' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
@@ -39,13 +45,13 @@ export function SwitchControl({ entity, name, on, offText, onText, setSwitch, on
   }, []);
 
   // The state followed: the note about waiting is over.
-  useEffect(() => setStep(s => (s === 'sent' ? 'idle' : s)), [on]);
+  useEffect(() => setStep(s => (s === 'sent' ? 'idle' : s)), [on, openUntil]);
 
-  const press = async () => {
+  const press = async (hours?: number) => {
     setStep('busy');
     setError(null);
     try {
-      await setSwitch(entity, !on);
+      await setSwitch(entity, !on, hours);
       if (!alive.current) return;
       setStep('sent');
       timers.current = [
@@ -66,6 +72,7 @@ export function SwitchControl({ entity, name, on, offText, onText, setSwitch, on
 
   return (
     <div className="remote-switch">
+      {on && openUntil && <div className="simple-note">Schaltet sich von selbst aus: {untilText(openUntil)} Uhr.</div>}
       {(step === 'idle' || step === 'busy') && (
         <button type="button" className="simple-link" disabled={step === 'busy'} aria-label={on ? `${name} ausschalten` : `${name} einschalten`} onClick={() => { setError(null); setStep('ask'); }}>
           {step === 'busy' ? 'Einen Moment …' : on ? 'Ausschalten' : 'Einschalten'}
@@ -76,10 +83,16 @@ export function SwitchControl({ entity, name, on, offText, onText, setSwitch, on
           <p>{step === 'used'
             ? 'Gerade ist jemand über dieses VPN verbunden. Bist du das selbst, sperrst du dich aus, bis der Router neu startet.'
             : on ? offText : onText}</p>
+          {timed && !on && <p>Mit einer Zeit schaltet Home Assistant danach von selbst wieder aus.</p>}
           <button type="button" className="simple-link" onClick={() => void press()}>
             {step === 'used' ? 'Trotzdem ausschalten' : on ? 'Ja, ausschalten' : 'Ja, einschalten'}
           </button>
           {' '}
+          {timed && !on && HOURS.map(h => (
+            <React.Fragment key={h}>
+              <button type="button" className="simple-link" onClick={() => void press(h)}>{h === 1 ? 'Nur 1 Stunde' : `Nur ${h} Stunden`}</button>{' '}
+            </React.Fragment>
+          ))}
           <button type="button" className="simple-link" onClick={() => setStep('idle')}>Abbrechen</button>
         </div>
       )}

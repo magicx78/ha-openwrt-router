@@ -75,8 +75,9 @@ from .net_engine import (
     async_remove_router_data,
     async_unload_net_intelligence,
 )
-from .remote_entities import async_remove_port_entities
+from .remote_entities import async_forget_port_ends, async_remove_port_entities
 from .remote_ports import ports_enabled
+from .remote_timer import async_register_open_for
 from .ssl_util import ssl_context_for_protocol
 from .wifi_id_repair import async_remove_duplicate_wifi_entities
 
@@ -123,6 +124,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.BINARY_SENSOR,
     Platform.UPDATE,
+    Platform.EVENT,
 ]
 
 # --- Configuration manager (plan 2026-11-18, section 4): the action
@@ -162,6 +164,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_get_updater(hass)  # a run cut off by a restart is reported
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No firmware updates in the panel (%s)", type(err).__name__)
+    # Remote access for a limited time: the action openwrt_router.open_for.
+    try:
+        async_register_open_for(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No remote access by time (%s)", type(err).__name__)
     # Weekly report: one recorder for the fleet, it reads memory only.
     try:
         from .weekly_engine import async_setup_weekly_report
@@ -176,6 +183,22 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_auto_channel(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No automatic channel choice (%s)", type(err).__name__)
+    # Wi-Fi password on all routers (locked: wifi_pass_engine.WIFI_PASSWORD_RELEASED).
+    try:
+        from .wifi_pass_engine import async_setup_wifi_password
+        from .wifi_pass_views import async_register_wifi_password_views
+
+        async_register_wifi_password_views(hass)
+        await async_setup_wifi_password(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No change of the Wi-Fi password (%s)", type(err).__name__)
+    # Wi-Fi night rest: off until an administrator switches it on.
+    try:
+        from .night_engine import async_setup_night_rest
+
+        await async_setup_night_rest(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No Wi-Fi night rest (%s)", type(err).__name__)
     # Internet usage in plain terms: two routes, they read memory only.
     try:
         from .usage_views import async_register_usage_views
@@ -197,6 +220,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_panel_layout(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No shared topology layout (%s)", type(err).__name__)
+    # Help with placing the routers: rooms measured with a phone.
+    try:
+        from .placement import async_setup_placement
+
+        await async_setup_placement(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No help with placing routers (%s)", type(err).__name__)
     return True
 
 
@@ -744,6 +774,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     if not ports_enabled(entry.options):
         try:
             async_remove_port_entities(hass, entry.entry_id)
+            await async_forget_port_ends(hass, entry.entry_id)
         except Exception as err:  # noqa: BLE001 - cleanup must not fail setup
             _LOGGER.warning(
                 "Cleanup of port forward switches skipped (%s)", type(err).__name__
@@ -1434,7 +1465,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     """Set up a switch entry on its own, a router entry through the chain."""
     if is_switch_entry(entry):
         return await _switch_setup.async_setup_switch_entry(hass, entry)
-    return await _async_setup_entry_router(hass, entry)
+    ok = await _async_setup_entry_router(hass, entry)
+    if ok is not False:
+        # Wi-Fi night rest: after the follow controller, which it asks
+        try:
+            from .night_engine import async_setup_night_router
+
+            async_setup_night_router(hass, entry)
+        except Exception as err:  # noqa: BLE001 - the router works on
+            _LOGGER.warning(
+                "The Wi-Fi night rest leaves out '%s' (%s)",
+                entry.title,
+                type(err).__name__,
+            )
+    return ok
 
 
 @wraps(_async_unload_entry_router)
@@ -1451,6 +1495,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     if is_switch_entry(entry):
         await _switch_setup.async_remove_switch_entry(hass, entry)
         return
+    # Wi-Fi night rest: a removed router gets its networks back first
+    try:
+        from .night_engine import async_get_night_rest
+
+        if (night := async_get_night_rest(hass)) is not None:
+            await night.async_forget_router(entry.entry_id)
+    except Exception as err:  # noqa: BLE001 - the removal goes on
+        _LOGGER.warning("Wi-Fi night rest not cleaned up (%s)", type(err).__name__)
     await _async_remove_entry_router(hass, entry)
     # Weekly report: the removed router's records and rows go too
     try:

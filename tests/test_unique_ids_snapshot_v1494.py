@@ -256,7 +256,8 @@ async def _entities(
         await module.async_setup_entry(
             hass, entry, lambda entities, *a, _into=added, **k: _into.extend(entities)
         )
-        found[platform.value] = added
+        if platform.value != "event" or added:  # event: only with vpn_events
+            found[platform.value] = added
     return found
 
 
@@ -337,7 +338,7 @@ async def test_model_covers_every_platform_and_entity_family() -> None:
     assert second.network_interfaces and second.port_stats and second.dhcp_pools
     assert first.dhcp_pools == []  # pools come with poll 2
     found = await _unique_ids()
-    assert set(found) == {p.value for p in PLATFORMS}
+    assert set(found) == {p.value for p in PLATFORMS} - {"event"}  # by option
     assert all(found.values()), found
     ids = [uid for uids in found.values() for uid in uids]
     assert len(ids) == len(set(ids))
@@ -443,7 +444,8 @@ async def _entities_self_healing(*, on: bool) -> dict[str, list[str]]:
         await module.async_setup_entry(
             hass, entry, lambda entities, *a, _into=added, **k: _into.extend(entities)
         )
-        found[platform.value] = [_uid(e) for e in added]
+        if platform.value != "event" or added:  # event: only with vpn_events
+            found[platform.value] = [_uid(e) for e in added]
     if engine is not None:
         await engine.async_stop()
     return found

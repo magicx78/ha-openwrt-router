@@ -365,8 +365,7 @@ async def test_remote_access(tmp_path: Path, end: str, messages: int) -> None:
         hass.states.async_set(sensor, end, named)
         await hass.async_block_till_done()
     assert sent[0]["message"] == (
-        "Gateway WireGuard wg0 Status: "
-        "Der Tunnel sollte laufen, ist aber nicht aktiv."
+        "Gateway WireGuard wg0 Status: Der Tunnel sollte laufen, ist aber nicht aktiv."
     )
     assert len(sent) == messages
     if messages == 2:
@@ -387,6 +386,39 @@ async def test_remote_access_names_the_silent_forwards(tmp_path: Path) -> None:
         async with asyncio.timeout(5):
             while not sent:
                 await asyncio.sleep(0.01)
-    assert sent[0]["message"].endswith(
-        "antwortet nicht mehr. Betroffen: Web, Spiel."
+    assert sent[0]["message"].endswith("antwortet nicht mehr. Betroffen: Web, Spiel.")
+
+
+@pytest.mark.parametrize(("leaving", "messages"), [(False, 1), (True, 2)])
+async def test_vpn_connection(tmp_path: Path, leaving: bool, messages: int) -> None:
+    entity = "event.gateway_wireguard_wg0_connections"
+    started = dt_util.utcnow()  # both events in the same moment
+
+    def happened(kind: str, device: str | None, ago: int = 0) -> None:
+        at = started - timedelta(seconds=ago)
+        hass.states.async_set(
+            entity,
+            at.isoformat(timespec="milliseconds"),
+            {"event_type": kind, "device": device, "tunnel": "wg0"},
+        )
+
+    async with _run(
+        tmp_path,
+        "openwrt_vpn_connection_notify.yaml",
+        visits=entity,
+        notify_on_leaving=leaving,
+    ) as (hass, sent):
+        # back after an outage with the last event of long ago
+        hass.states.async_set(entity, "unavailable")
+        happened("connected", "Alt", ago=600)
+        await hass.async_block_till_done()
+        assert sent == []
+        happened("connected", None)
+        await hass.async_block_till_done()
+        happened("disconnected", "Handy")
+        await hass.async_block_till_done()
+    texts = [m["message"] for m in sent]
+    assert texts[0] == "Ein Gerät ohne Namen ist jetzt per VPN verbunden (wg0)."
+    assert (
+        texts[1:] == ["Handy ist nicht mehr per VPN verbunden (wg0)."][: messages - 1]
     )

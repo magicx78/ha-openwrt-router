@@ -1,0 +1,22 @@
+/* Wi-Fi night rest: card in "Einfach" and Enterprise tab (.night-*). */
+.night-tab { max-width: 860px; padding: 16px; }
+.night-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; }
+.night-buttons { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.night-rest .simple-help { margin-top: 12px; }
+.night-form fieldset { min-width: 0; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); }
+.night-form legend { padding: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-strong); }
+.night-form label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; color: var(--text-primary); overflow-wrap: anywhere; cursor: pointer; }
+.night-form input[type="checkbox"] { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--acid); }
+.night-form input[type="time"] {
+  min-height: 44px; padding: 0 10px; font-size: 16px; color-scheme: inherit;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-primary);
+}
+.night-tag { font-size: 14px; color: var(--text-secondary); }
+.night-form { padding-top: 10px; }
+.night-network .simple-note, .night-warning { padding: 0 0 8px 30px; }
+.night-warning { font-size: 15px; line-height: 1.45; color: var(--warn); }
+.night-times, .night-days { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.night-times legend, .night-days legend { float: left; width: 100%; margin-bottom: 4px; }
+.night-days { gap: 0 18px; }
+.night-days label { gap: 7px; }
+.night-form .night-sure { padding-top: 8px; color: var(--text-strong); }

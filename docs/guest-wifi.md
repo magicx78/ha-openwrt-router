@@ -15,7 +15,8 @@ nichts am Router.
    Panel für alle Benutzer offen sein (Option „Panel für alle Benutzer öffnen“).
 
 Die Freigabe gilt für alle Router gemeinsam und lässt sich jederzeit zurücknehmen. Wer das Passwort
-schon gesehen hat, kennt es weiter; dann hilft nur ein neues Passwort am Router.
+schon gesehen hat, kennt es weiter; dann hilft nur ein neues Passwort
+([WLAN-Passwort ändern](wifi-password.md)).
 
 ## Wann es keinen QR-Code gibt
 

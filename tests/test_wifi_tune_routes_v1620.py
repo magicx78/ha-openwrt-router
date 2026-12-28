@@ -26,10 +26,11 @@ async def http(hass: Any) -> AsyncIterator[Http]:
         yield Http(test_client)
 
 
-def test_the_rf_routes_stay_read_only_and_the_tuning_routes_are_four():
+def test_the_rf_routes_stay_read_only_and_the_tuning_routes_are_five():
     assert not any("scan" in v.url or "tuning" in v.url for v in rv.RF_VIEWS)
     assert [v.url for v in rv.TUNING_VIEWS] == [
         rv.BASE_URL + "/tuning",
+        rv.BASE_URL + "/router_choice",
         rv.BASE_URL + "/neighbours/scan",
         rv.BASE_URL + "/tuning/automation",
         rv.BASE_URL + "/tuning/automation/run",

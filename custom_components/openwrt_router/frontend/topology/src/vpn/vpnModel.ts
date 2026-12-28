@@ -123,6 +123,8 @@ const DDNS_REASON: Record<string, string> = {
   crashed: 'Das Programm dafür hat sich auf dem Router beendet.',
   never_accepted: 'Seit dem Start des Routers hat der Anbieter keine Adresse angenommen. Oft stimmt der Name oder das Token nicht.',
   overdue: 'Die regelmäßige Meldung an den Anbieter ist ausgeblieben.',
+  wrong_address: 'Dein Internet-Name zeigt auf eine andere Adresse als die deines Anschlusses. Von unterwegs kommst du so nicht nach Hause.',
+  private_address: 'Der Router meldet eine Adresse aus dem Heimnetz, weil noch ein Router davor steht. Beim DynDNS-Eintrag in LuCI unter „IP address source“ die Einstellung „URL“ wählen.',
   transfer_failed: 'Die letzte Meldung an den Anbieter ist fehlgeschlagen. Beim nächsten Mal klappt es oft wieder.',
 };
 
@@ -135,7 +137,12 @@ export function ddnsHead(ddns: Ddns): VpnHead {
   const bad = ddns.entries.filter(e => e.state === 'problem');
   switch (ddns.state) {
     case 'running':
-      return { tone: 'ok', title: `${ddns.name} läuft`, names: '', advice: 'Dein Internet-Name zeigt auf deinen Anschluss, auch wenn sich seine Adresse ändert.' };
+      return {
+        tone: 'ok', title: `${ddns.name} läuft`, names: '',
+        advice: ddns.entries.every(e => e.address_ok || e.state === 'off')
+          ? 'Geprüft: Dein Internet-Name zeigt auf deinen Anschluss.'
+          : 'Der Router meldet deine Internet-Adresse an den Anbieter, auch wenn sie sich ändert.',
+      };
     case 'problem':
       return {
         tone: 'warn',
@@ -152,6 +159,8 @@ export function ddnsHead(ddns: Ddns): VpnHead {
 
 export const allDdns = (data: VpnData): Array<{ router: VpnRouter; ddns: Ddns }> =>
   data.routers.flatMap(router => (router.ddns ? [{ router, ddns: router.ddns }] : []));
+
+export const addressText = (entry: DdnsEntry): string => (entry.address_ok == null ? 'nicht geprüft' : entry.address_ok ? 'ja' : 'nein');
 
 export const ddnsStateText = (entry: DdnsEntry): string => (entry.state === null ? 'unbekannt' : DDNS_STATE[entry.state]);
 

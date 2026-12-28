@@ -95,7 +95,7 @@ views:
 | Option | Werte |
 |---|---|
 | `view` | `simple` oder `expert`; mit `tab` ist `expert` die Vorgabe |
-| `tab` | `topology`, `devices`, `clients`, `traffic`, `alerts`, `diagnose`, `compare`, `wiring`, `settings` oder `enterprise/` und `config`, `security`, `diagnostics`, `wifi`, `wifitune`, `traffic`, `timemachine`, `selfhealing`, `weekly`, `vpn`, `openings`, `firmware` |
+| `tab` | `topology`, `devices`, `clients`, `traffic`, `alerts`, `diagnose`, `compare`, `wiring`, `settings` oder `enterprise/` und `config`, `security`, `diagnostics`, `wifi`, `wifitune`, `nightrest`, `traffic`, `timemachine`, `selfhealing`, `weekly`, `vpn`, `openings`, `firmware` |
 | `height` | Höhe in Pixeln, 300 bis 8000. Ohne Angabe so hoch wie der Bildschirm |
 
 Die Karte ist das echte Panel: Seine Knöpfe wirken, und es gelten dieselben Rechte. Deine gemerkte Wahl „Einfach“ oder „Experte“
@@ -113,6 +113,24 @@ Findet Geräte und Router nach Name, MAC-Adresse, IP-Adresse, Hersteller oder Ro
 MAC-Adresse geht in jeder Schreibweise (`02:00:5e…`, `02-00-5E…`, `0200.5e…`, `02005e…`), ohne Trennzeichen ab
 vier Zeichen. Auch Geräte, die gerade nicht verbunden sind, erscheinen, wenn Home Assistant einen
 Geräte-Tracker dieser Integration für sie hat. Antippen klappt die Einzelheiten auf.
+
+## Geräte ordnen
+
+In der Topologie-Karte steht über der Liste im Reiter „Geräte“, wer gezeigt wird und in welcher Reihenfolge:
+
+- **Online, Offline, Alle.** „Alle“ zeigt zuerst die verbundenen Geräte, dann die anderen. Die Zahl am Reiter
+  „Geräte“ meint immer die verbundenen.
+- **Name, Zuletzt verbunden, Router, Empfang.** „Empfang“ beginnt mit dem schwächsten. Bei „Offline“ gibt es
+  „Zuletzt gesehen“ (Vorgabe, das zuletzt gegangene zuerst) und „Name“.
+
+Die große Karte hat bei „Alle Geräte“ dieselbe Sortierung und den Filter „Offline“; „Alle“ meint dort alle
+verbundenen. Der Browser merkt sich die Wahl, sie gilt für alle Karten darin.
+
+„Offline“ kennt nur Geräte, für die Home Assistant einen eingeschalteten Geräte-Tracker dieser Integration hat. Die
+Zeit kommt aus dessen Attribut `last_seen` und bleibt bei einem Neustart erhalten (nach einem Absturz können bis zu
+15 Minuten fehlen). War ein Gerät schon weg, bevor die Version mit dieser Funktion lief, ist seine Zeit noch nicht
+bekannt: Es steht am Ende der Liste. „Zuletzt verbunden“ zählt die Zeit an dem Router, an dem das Gerät gerade hängt,
+und beginnt nach einem Neustart von Home Assistant neu.
 
 ## Gut zu wissen
 

@@ -49,6 +49,8 @@ export interface PortSwitch {
   silent: boolean;
   /** The switch entity; null = disabled in Home Assistant. */
   switch: string | null;
+  /** ISO time at which it closes by itself; null = stays as it is. */
+  open_until?: string | null;
 }
 
 export interface OpeningsRouter {

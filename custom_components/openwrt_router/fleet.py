@@ -75,6 +75,7 @@ from .issues import (
     async_raise_issue,
     router_unreachable_issue_id,
 )
+from .router_choice import RouterView, router_choice
 from .wifi_balance import balance_output
 from .wifi_neighbours import NeighbourStore
 from .wifi_neighbours import mutual as neighbour_mutual
@@ -675,6 +676,74 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
 
     out["automation"] = automation_status(hass)
     return out
+
+
+@callback
+def router_choice_output(hass: HomeAssistant) -> dict[str, Any]:
+    """The panel answer "which device is not on its best router".
+
+    Only what the last polls said (:mod:`router_choice`); no router call. A
+    device is named like everywhere else (own name, host name, manufacturer)
+    and carries the last two groups of its MAC, never the whole address.
+    """
+    from .device_records import async_get_device_records
+    from .oui import lookup_vendor
+
+    views: list[RouterView] = []
+    vendors: dict[str, str | None] = {}
+    hosts: dict[str, str | None] = {}
+    for entry_id, title, coordinator in _plan_sources(hass):
+        data = getattr(coordinator, "data", None)
+        if data is None or not coordinator.last_update_success:
+            continue
+        entry = hass.config_entries.async_get_entry(entry_id)
+        stability = getattr(data, "client_stability", None) or {}
+        clients = getattr(data, "clients", None) or []
+        hints: dict[str, bool] = {}
+        for ap in getattr(data, "wifi_radios", None) or []:
+            flags = ap.get(RADIO_KEY_ROAMING)
+            if ap.get(RADIO_KEY_ENABLED) and isinstance(flags, Mapping):
+                ssid = str(ap.get(RADIO_KEY_SSID))
+                hints[ssid] = hints.get(ssid, True) and flags.get("v") is True
+        for client in clients:
+            mac = str(client.get("mac") or "").upper()
+            hosts[mac] = hosts.get(mac) or client.get("hostname") or None
+            vendors.setdefault(mac, lookup_vendor(mac))
+        views.append(
+            RouterView(
+                entry_id=entry_id,
+                name=title,
+                host=(getattr(entry, "data", None) or {}).get("host"),
+                steering=stability.get("usteer"),
+                interfaces={
+                    str(iface["ifname"]): (iface_band(iface), iface.get("ssid") or None)
+                    for iface in getattr(data, "ap_interfaces", None) or []
+                    if iface.get("ifname")
+                },
+                clients=clients,
+                heard=coordinator.usteer_heard,
+                sticky=frozenset(c["mac"] for c in stability.get("sticky") or ()),
+                weak=frozenset(c["mac"] for c in stability.get("weak") or ()),
+                sign_ins={
+                    mac: int(c.get("associations_24h", 0))
+                    for mac, c in (stability.get("clients") or {}).items()
+                },
+                hints=hints,
+            )
+        )
+    records = async_get_device_records(hass)
+    leases = fleet_client_names(hass)
+    names = {
+        mac: name
+        for mac in vendors
+        if (
+            name := (records.name_of(mac) if records else None)
+            or leases.get(mac, (None, None))[0]
+            or hosts.get(mac)
+            or vendors[mac]
+        )
+    }
+    return router_choice(views, names=names)
 
 
 # Keys a finding keeps in the panel answer (no entry ids, no RF evidence).
