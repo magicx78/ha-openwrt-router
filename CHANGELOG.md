@@ -9,6 +9,56 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Security Center nennt auch deine eigenen Router beim Namen,** wenn ein Hinweis zu DNS-Anfragen einen von ihnen
   betrifft, und sagt dazu, dass es kein fremdes Gerät ist.
 
+## [1.75.0] - 2026-12-28
+
+### Added
+
+- **Änderungen am Netz zurücknehmen.** Das Panel zeigt Administratoren, was über Home Assistant geändert wurde: was, wann,
+  von wem, wie es vorher war, mit einem Knopf „Rückgängig“ in der Zeile. Das gilt für WLAN, Dienste, WireGuard, DuckDNS,
+  Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
+  die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
+- **„Adressen im Netz“ (DHCP) für alle Router** (docs/dhcp.md, nur Administratoren): welches Gerät welche Adresse hat, mit
+  Namen, und Warnungen, wenn zwei Router Adressen verteilen, der Bereich knapp wird oder eine Adresse doppelt vergeben ist.
+  In „Experte“ dazu der Tab „Adressen (DHCP)“ mit Bereich, Gültigkeit, DNS, Optionen, IPv6 und festen Adressen.
+- **Ändern mit Vorschau, Sicherung und Rückweg auf dem Router,** etwa „Immer dieselbe Adresse“ mit einem Tipp. Eingebaut, aber
+  **noch gesperrt**, bis es an einem echten Router erprobt ist; danach ab Werk aus.
+- **Portfreigaben mit Assistent anlegen, ohne etwas über Ports zu wissen:** Dienst wählen (Home Assistant, Webseite,
+  Plex, PlayStation, Xbox, Minecraft und weitere), Gerät nach Namen wählen, Dauer wählen, fertig. Die Ports trägt das Panel
+  ein. Bei riskanten Diensten zeigt es zuerst den sicheren Weg (VPN mit QR-Code) und öffnet sonst nur für 4 Stunden. Vor
+  dem Öffnen prüft es, ob der Port frei ist, der Dienst antwortet und ob von außen überhaupt etwas ankommt; steht eine
+  FRITZ!Box davor, sagt es, was dort einzutragen ist. „Experte“ kann Freigaben auch frei anlegen, ändern und jede löschen.
+  Gelöschtes lässt sich zurückholen, und jede Änderung steht mit „Rückgängig“ in der Liste „Änderungen“. Die Option
+  „Portfreigaben als Schalter“ heißt jetzt „Portfreigaben schalten, anlegen und löschen“; wer sie schon eingeschaltet hat, muss nichts tun ([docs/port-openings.md](docs/port-openings.md)).
+- **Firewall für alle Router** ([docs/firewall.md](docs/firewall.md)), nur für Administratoren. „Einfach“ zeigt in der Karte
+  „Netze trennen“, welches Netz wohin darf (Heimnetz, Gäste, Smart Home, VPN, Internet), sagt, ob das sicher ist, und
+  bietet eine Lösung an. Ein Schalter steht direkt in jeder Zeile und wirkt auf alle betroffenen Router; ein einzelnes Gerät,
+  zum Beispiel der Drucker, lässt sich mit Namen freigeben. „Experte“ hat den Tab „Firewall“ mit Zonen, Weiterleitungen und
+  Regeln je Router: anlegen, ändern, schalten, verschieben, löschen, dazu die Unterschiede zwischen den Routern.
+  Ab Werk wird nur gelesen. Jede Änderung zeigt vorher, was sie bewirkt, läuft drei Minuten auf Probe und geht ohne
+  Bestätigung von selbst zurück. Was Home Assistant aussperrt oder etwas zum Internet öffnet, wird abgelehnt.
+- **Urlaubsmodus:** Ein Tipp vor der Reise schaltet nicht gebrauchte WLANs aus, schließt gewählte Portfreigaben und meldet
+  nur noch Wichtiges aufs Handy (Ausfälle, neue Geräte, ernste Sicherheitshinweise). WLANs mit Kameras oder
+  Meldern, Home Assistant und der Fernzugriff bleiben an. Zurück mit einem Tipp oder von selbst, auch nach Neustart
+  oder Stromausfall. Karte in „Einfach“, Tab in „Experte“, Schalter „Urlaubsmodus im Netzwerk“; ab Werk aus
+  ([docs/vacation-mode.md](docs/vacation-mode.md)).
+- **Router ersetzen (Umstellen noch gesperrt):** Geht ein Router kaputt, übernimmt ein neuer seine Aufgaben aus der
+  Sicherung: Netze, WLANs mit Passwörtern, Adressen, feste Adressen, Firewall und Portfreigaben. Es darf ein anderes
+  Modell sein. Karte in „Einfach“, Tab in „Experte“, nur für Administratoren. Die Vorschau zeigt vorher, was übernommen
+  wird, was anders wird und was du selbst machst. Der neue Router geht von selbst zurück, wenn etwas nicht klappt; Name,
+  Verlauf und Automationen in Home Assistant bleiben ([docs/replace-router.md](docs/replace-router.md)).
+
+### Changed
+
+- **Portfreigaben, Kacheln in „Experte“:** Die Internet-Adresse steht jetzt da, auch hinter einem weiteren Router (aus der
+  DuckDNS-Prüfung, mit Uhrzeit). Bei IPv6 steht der Grund, warum es fehlt, bei UPnP, was der Wert bedeutet.
+- **Beispieldaten:** In Beispielen, Tests und alten Unterlagen stehen nur noch erfundene Namen und Adressen.
+
+### Fixed
+
+- **WLAN blieb neben einem Mesh stumm:** Hängt an demselben Funkmodul ein anderer Router per Mesh, konnte ein WLAN nach dem
+  Einschalten „an“ zeigen und trotzdem nicht senden. Der Router erkennt das jetzt selbst und startet das Funkmodul neu
+  (braucht SSH). Betraf WLAN-Schalter, WLAN-Nachtruhe und Master-Router.
+
 ## [1.74.0] - 2026-12-28
 
 ### Added
@@ -1520,9 +1570,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
   - in der Verkabelung aP6 → aP4 und aP4 → aP6, also einen Kreis zwischen den beiden
     Mesh-Partnern;
   - einen FRITZ!Repeater 3000 (aP5, hat keinen WAN-Port) als „Gateway LAN1 → aP5 WAN“, obwohl
-    LLDP ihn an LAN2 von aPclient1 meldet.
+    LLDP ihn an LAN2 von aProuter2 meldet.
 
-  **Ursachen:** lldpd auf aPclient1 sendet als Port-ID seine MAC und „lan2“ nur in der
+  **Ursachen:** lldpd auf aProuter2 sendet als Port-ID seine MAC und „lan2“ nur in der
   Port-Beschreibung; ohne belegte Richtung wurde das LLDP-Paar nach Router-ID sortiert, aP5
   galt nicht als angebunden, und die ARP-Kante des Gateways setzte fest „wan“ als AP-Port.
   Über das 802.11s-Mesh führt jeder Router den anderen als WLAN-Client, daraus entstanden
@@ -7654,7 +7704,7 @@ heißt nach seinem Interface.
 
 ### Fixed
 
-- **Topology sensor attributes exceed HA Recorder 16 KB limit** (WARNING: _"State attributes for sensor.secureap_gateway_network_topology exceed maximum size of 16384 bytes"_): Topology snapshots with 40+ nodes and 33+ clients regularly exceed the recorder limit. The sensor _state_ (node count / active interface count) is still recorded. Attributes are excluded via `_unrecorded_attributes = frozenset({MATCH_ALL})` — they remain available in-memory at all times and the topology panel continues to read them from the live state object.
+- **Topology sensor attributes exceed HA Recorder 16 KB limit** (WARNING: _"State attributes for sensor.beispiel_gateway_network_topology exceed maximum size of 16384 bytes"_): Topology snapshots with 40+ nodes and 33+ clients regularly exceed the recorder limit. The sensor _state_ (node count / active interface count) is still recorded. Attributes are excluded via `_unrecorded_attributes = frozenset({MATCH_ALL})` — they remain available in-memory at all times and the topology panel continues to read them from the live state object.
 
 ### Technical
 
@@ -7914,7 +7964,7 @@ heißt nach seinem Interface.
 
 ### Changed
 - **WiFi Switch Display Enhanced**: Switches now show band information and connected client count
-  - Switch names now display: "secure-IoT (2.4 GHz)" instead of just "secure-IoT"
+  - Switch names now display: "Beispiel-IoT (2.4 GHz)" instead of just "Beispiel-IoT"
   - Band information (2.4 GHz, 5 GHz, 6 GHz) automatically appended
   - Connected client count visible in switch attributes: "connected_clients"
   - Better UX for managing multiple WiFi networks
@@ -7927,7 +7977,7 @@ heißt nach seinem Interface.
 - **Sensor Display Names**: Sensors now show their actual names instead of device hostname
   - Changed `_attr_has_entity_name` from True to False in sensor.py
   - Sensors now display: "WAN Status", "CPU Load", "Memory Usage", "Connected Clients" etc.
-  - Previously all sensors showed "sECUREaP-gATEWAy" (the device name)
+  - Previously all sensors showed "Beispiel-gateway" (the device name)
 
 ---
 
@@ -7954,9 +8004,9 @@ heißt nach seinem Interface.
 ## [1.0.1] - 2026-03-19
 
 ### Fixed
-- **Entity Display Names**: WiFi switch entities now display only the SSID name (e.g., "secure-IoT") instead of the device prefix + SSID. This provides a cleaner, more intuitive UI experience in Home Assistant.
+- **Entity Display Names**: WiFi switch entities now display only the SSID name (e.g., "Beispiel-IoT") instead of the device prefix + SSID. This provides a cleaner, more intuitive UI experience in Home Assistant.
   - Changed `_attr_has_entity_name=False` to remove redundant device name repetition in entity display names
-  - Entity IDs remain unchanged (e.g., `switch.secureap_gateway_secure_iot`)
+  - Entity IDs remain unchanged (e.g., `switch.beispiel_gateway_beispiel_iot`)
 
 ### Changed
 - Improved entity naming consistency with Home Assistant best practices

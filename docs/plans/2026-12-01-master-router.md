@@ -127,12 +127,12 @@ Einstellungen → Geräte & Dienste → OpenWrt Router → Gateway → Konfiguri
                   [ ] Master für andere Router (WLAN-Netze folgen lassen)      ← einziges neues Feld
   → Absenden; ist das Feld an, folgt:
   [Schritt follow_master]
-     Folge-Router   [x] APclient1 [x] AP3 [x] AP4 [ ] AP5 [x] AP6
+     Folge-Router   [x] aProuter2 [x] AP3 [x] AP4 [ ] AP5 [x] AP6
                     (nicht angeboten: SNMP-Switch, andere Master, Folger anderer Master,
                      deaktivierte Einträge – als Hinweistext genannt)
      Netze          [x] Gast (2,4 GHz)   [ ] Home (2,4 GHz)  [ ] Home (5 GHz)  [ ] IoT (5 GHz)
                     (Vorauswahl: Netze mit is_guest; Uplink-Netze werden abgelehnt)
-     Vorschau       „Gast: vorhanden bei AP3, AP4, AP6 · fehlt bei APclient1 · nicht schaltbar: —"
+     Vorschau       „Gast: vorhanden bei AP3, AP4, AP6 · fehlt bei aProuter2 · nicht schaltbar: —"
      [ ] Folger jetzt einmal an den Master angleichen            (F6)
   → Fehler im Dialog: kein Folger gewählt / kein Netz gewählt / Uplink-Netz gewählt /
     Router ist bereits Master oder Folger eines anderen Masters.
@@ -277,7 +277,7 @@ Router-seitige Änderungen und Uplink-Schutz. Im README wird A als Lösung ohne 
   Radio neu startet, verlieren alle Clients auf dem Band kurz die Verbindung – bei gleichzeitiger
   Weitergabe auf allen Routern im ganzen Haus gleichzeitig. Gegenmittel: Folger nacheinander mit
   Pause (F8). Annahme, bei Hardware-Probe zu prüfen.
-- **Aussperren:** Wird ein Netz gewählt, über das ein Router per WLAN angebunden ist (APclient1
+- **Aussperren:** Wird ein Netz gewählt, über das ein Router per WLAN angebunden ist (aProuter2
   ist laut Name ein Client-Router), schaltet man dessen Uplink ab und HA erreicht ihn nicht mehr,
   um es zurückzunehmen. Gegenmittel: AK6 (Uplink-Netze nicht wählbar), STA/Mesh-Interfaces werden
   nie geschaltet, Dienste/Radios sind Nicht-Ziel.

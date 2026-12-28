@@ -33,11 +33,18 @@ import { WeeklyCard } from '../weekly/WeeklyCard';
 import type { WeeklyApi } from '../weekly/weeklyApi';
 import { VpnCard } from '../vpn/VpnCard';
 import type { VpnApi } from '../vpn/vpnApi';
+import { FirewallCard } from '../firewall/FirewallCard';
+import type { FirewallApi } from '../firewall/firewallApi';
 import { OpeningsCard } from '../openings/OpeningsCard';
 import type { OpeningsApi } from '../openings/openingsApi';
 import { SecurityCard, type SecurityCardApi } from '../enterprise/security/SecurityCard';
 import { WifiPasswordCard } from '../wifipass/WifiPassword';
 import type { WifiPassApi } from '../wifipass/wifiPassApi';
+import { DhcpCard } from '../dhcp/DhcpCard';
+import { FixedAddress } from '../dhcp/FixedAddress';
+import type { DhcpApi } from '../dhcp/dhcpApi';
+import { ReplaceRouterCard } from '../replace/ReplaceRouter';
+import type { ReplaceApi } from '../replace/replaceApi';
 import { FirmwareCard } from '../firmware/FirmwareUpdates';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import { UsageCard } from '../usage/UsageCard';
@@ -67,6 +74,10 @@ import type { NewApi } from '../newcomers/newApi';
 import type { NewFocus } from '../newcomers/newModel';
 import { RouterRows } from '../whatif/WhatIf';
 import type { WhatIfApi } from '../whatif/whatifModel';
+import { ChangesCard } from '../changes/ChangesCard';
+import type { ChangeApi } from '../changes/changeApi';
+import { VacationCard } from '../vacation/VacationCard';
+import type { VacationApi } from '../vacation/vacationApi';
 
 interface Props {
   data: TopologyData;
@@ -79,10 +90,15 @@ interface Props {
   vpn?: VpnApi;
   /** Open ports; the card shows itself to administrators only. */
   openings?: OpeningsApi;
+  firewall?: FirewallApi;
   /** Security Center; the card hides itself without the right to read it. */
   security?: SecurityCardApi;
-  /** Router updates; shown to administrators only. */
   wifiPass?: WifiPassApi;
+  /** Addresses (DHCP); shown to administrators only. */
+  dhcp?: DhcpApi;
+  /** Replacing a broken router; the card shows itself to administrators only. */
+  replace?: ReplaceApi;
+  /** Router updates; shown to administrators only. */
   firmware?: FirmwareApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
@@ -109,6 +125,10 @@ interface Props {
   newFocus?: NewFocus | null;
   /** What stops working without a router; without it the router rows are plain. */
   whatIf?: WhatIfApi;
+  /** Changes with their way back; administrators only. */
+  changes?: ChangeApi;
+  /** Holiday mode; the card hides itself from users while it is off. */
+  vacation?: VacationApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -160,6 +180,7 @@ function ProblemCard({ problem }: { problem: PlainProblem }) {
 
 function DeviceRow({ client, routerName }: { client: Client; routerName: string }) {
   const reception = receptionOf(client);
+  const [open, setOpen] = useState(false);
   const facts: Array<[string, string]> = [
     ...recordFacts(client.record),
     ['Verbunden mit', routerName],
@@ -171,7 +192,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
   ];
   return (
     <li>
-      <details className="simple-device">
+      <details className="simple-device" onToggle={e => setOpen(e.currentTarget.open)}>
         <summary>
           <span className="simple-device__icon" aria-hidden="true"><DeviceIcon category={client.category} /></span>
           <span className="simple-device__text">
@@ -186,6 +207,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
         <dl className="simple-facts">
           {facts.map(([k, v]) => <div key={k}><dt><TermLabel text={k} /></dt><dd>{v}</dd></div>)}
         </dl>
+        {open && <FixedAddress mac={client.mac} />}
         <RecordEdit mac={client.mac} record={client.record} shownName={client.name} />
       </details>
     </li>
@@ -199,7 +221,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -305,11 +327,17 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {newDevices && !data.noRouters && <Fold hint="Dein Handy fragt, wenn ein unbekanntes Gerät ins Netz kommt" opened={!!newFocus}><NewDevicesCard api={newDevices} guest={guest} refreshKey={data.timestamp} focus={newFocus} /></Fold>}
 
+        {changes && !data.noRouters && <Fold hint="Was am Netz geändert wurde, mit einem Tipp zurück"><ChangesCard api={changes} refreshKey={data.timestamp} /></Fold>}
+
         {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
 
         {wifiPass && !data.noRouters && <Fold hint="Ein neues Passwort auf allen Routern zugleich"><WifiPasswordCard api={wifiPass} /></Fold>}
 
+        {dhcp && !data.noRouters && <Fold hint="Einem Gerät immer dieselbe Adresse geben"><DhcpCard api={dhcp} /></Fold>}
+
         {night && !data.noRouters && <Fold hint="WLANs nachts aus, morgens wieder an"><NightRestCard api={night} refreshKey={data.timestamp} /></Fold>}
+
+        {vacation && !data.noRouters && <Fold hint="Vor der Reise antippen: sparsamer, strenger, nur Wichtiges"><VacationCard api={vacation} refreshKey={data.timestamp} /></Fold>}
 
         {usage && !data.noRouters && <Fold><UsageCard api={usage} /></Fold>}
 
@@ -326,6 +354,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           </Fold>
         )}
 
+        {replace && <Fold hint="Ein neuer übernimmt die Aufgaben eines kaputten"><ReplaceRouterCard api={replace} /></Fold>}
+
         {placement && !data.noRouters && <Fold hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?"><PlacementCard api={placement} /></Fold>}
 
         {links && !data.noRouters && <Fold><LinksCard api={links} /></Fold>}
@@ -341,6 +371,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         {weekly && <Fold quiet><WeeklyCard api={weekly} /></Fold>}
 
         {security && !data.noRouters && <Fold><SecurityCard client={security} /></Fold>}
+
+        {firewall && !data.noRouters && <Fold hint="Welches Netz wohin darf: Heimnetz, Gäste, Smart Home"><FirewallCard api={firewall} /></Fold>}
 
         {openings && !data.noRouters && <Fold><OpeningsCard api={openings} /></Fold>}
 

@@ -2,7 +2,7 @@
 
 Anlass: Das Panel zeigte unter „Alarme“ 4 Warnungen „Schwaches Signal“ und 7 „Client mit Warnung“.
 Geprüft wurde nur lesend:
-- openwrt-diagnose (`wlan_clients`, `wlan_status`, `wlan_einstellungen`, `roaming_ereignisse`, `dhcp_leases`) auf gateway, ap2 (= aPclient1), ap3, ap4, ap5 und ap6
+- openwrt-diagnose (`wlan_clients`, `wlan_status`, `wlan_einstellungen`, `roaming_ereignisse`, `dhcp_leases`) auf gateway, ap2 (= aProuter2), ap3, ap4, ap5 und ap6
 - HA (device_tracker-Zustände und -Verlauf)
 - Integrationscode im Worktree
 
@@ -16,7 +16,7 @@ Die WLANs heißen hier: Haupt-WLAN (mit 11r/k/v), IoT-WLAN, Zweit-WLAN (ohne 11r
 1. **Das Altgerät, das im Panel unter seinem DHCP-Hostnamen (nur ein Schnittstellenname) erscheint, ist ein echtes Endgerät und keine Funkstrecke der Infrastruktur.**
    - Belegt:
      - Der Name ist der DHCP-Hostname eines Clients (Lease auf dem Gateway).
-     - Das Gerät ist ein gewöhnlicher Client im Haupt-WLAN auf 2,4 GHz am **ap2 (aPclient1, UG)**, Radio phy0, Kanal 1. Signal −81 dBm, SNR 11 dB, ohne mesh-Kennung.
+     - Das Gerät ist ein gewöhnlicher Client im Haupt-WLAN auf 2,4 GHz am **ap2 (aProuter2, UG)**, Radio phy0, Kanal 1. Signal −81 dBm, SNR 11 dB, ohne mesh-Kennung.
      - Es ist seit **21 Tagen** ununterbrochen verbunden.
    - Es gehört zu keinem eigenen Router:
      - Alle bekannten APs hängen per Kabel, ap6 zusätzlich per Mesh mit eigener mesh-Schnittstelle.
@@ -25,7 +25,7 @@ Die WLANs heißen hier: Haupt-WLAN (mit 11r/k/v), IoT-WLAN, Zweit-WLAN (ohne 11r
 2. **Die Zuordnung „am Gateway“ stimmt für die vier genannten Geräte.** Das sind die Enthärtungsanlage, die Funk-Steckdose, die Solar-DTU und die Privat-MAC.
    - Alle vier sind laut Router-Sicht tatsächlich am Gateway eingebucht.
    - Das Panel zeigt den AP, der den Client in seiner WLAN-Liste meldet, nicht den DHCP-Server (Code siehe Abschnitt 3).
-   - Der TV-Stick ist am aP3 und das Altgerät am ap2. Was das Panel für diese beiden anzeigt, ist nicht prüfbar (kein Browser). Laut Code wären es aP3 bzw. aPclient1.
+   - Der TV-Stick ist am aP3 und das Altgerät am ap2. Was das Panel für diese beiden anzeigt, ist nicht prüfbar (kein Browser). Laut Code wären es aP3 bzw. aProuter2.
 3. **Hauptbefund:** usteer hat heute zwei feststehende Geräte von ihrem gewohnten AP **getrennt**, und beide sind danach bei einem **schlechteren** AP gelandet:
    - Enthärtungsanlage: ap2 → Gateway (jetzt −88 dBm, SNR −2 dB)
    - TV-Stick: aP4 → aP3 (jetzt −83 dBm)
@@ -38,7 +38,7 @@ Zugeordnet wurde über die Pseudonyme der Diagnose (auf allen Routern gleich) un
 |---|---|---|---|---|---|---|---|
 | Enthärtungsanlage | **Gateway** (OG) | 2,4 GHz / 1 | Zweit-WLAN | **−88 dBm / −2 dB** | 6 / 19,5 Mbit | 44,7 % (3,4 × Median) | ≈ 14:51 UTC heute |
 | Privat-MAC (mobiles Gerät) | **Gateway** | 5 GHz / 36 | Haupt-WLAN | −76 dBm / 15 dB (Panel/HA vorher −89/−90) | 234 / 351 Mbit | 31,6 % | ≈ 16:43 UTC |
-| Altgerät (Typ unbekannt, Altstandard ohne 11n) | **ap2 / aPclient1** (UG) | 2,4 GHz / 1 | Haupt-WLAN | **−81 dBm / 11 dB** | 5,5 / 24 Mbit | 43,2 % (3,3 × Median) | 21 Tage |
+| Altgerät (Typ unbekannt, Altstandard ohne 11n) | **ap2 / aProuter2** (UG) | 2,4 GHz / 1 | Haupt-WLAN | **−81 dBm / 11 dB** | 5,5 / 24 Mbit | 43,2 % (3,3 × Median) | 21 Tage |
 | TV-Stick | **aP3** (OG) | 2,4 GHz / 6 | Gast-WLAN | **−83 dBm / 8 dB** | 13 / 26 Mbit | 81,3 % (6,3 × Median) | 16:52 UTC heute |
 | Funk-Steckdose | Gateway | 2,4 GHz / 1 | IoT-WLAN | −78 dBm / 9 dB | 24 / 54 Mbit | 35,1 % (2,7 × Median) | 15 Tage |
 | Solar-DTU | Gateway | 2,4 GHz / 1 | IoT-WLAN | −79 dBm / 8 dB | 26 / 6 Mbit | 44,9 % (3,4 × Median) | 20,8 Tage |
@@ -87,7 +87,7 @@ Weitere Clients unter −70 dBm (vermutlich der Rest der „7 Clients mit Warnun
 - **Schwellen:**
   - Warnung „Client mit Warnung“ ab < −70 dBm (`api.ts:431–435`)
   - Alarm „Schwaches Signal“ ab < −80 dBm (`useAlerts.ts:20` und `:146–157`)
-- **Nebenbefund HA (nicht Panel):** Der device_tracker des TV-Sticks heißt „sECUREaP-gATEWAy …“ (Gateway-Präfix), obwohl `connected_ap` aP3 ist (vorher aP4). Bei der Enthärtungsanlage ist der Name mit dem AP-Wechsel mitgegangen (aPclient1 → Gateway), beim TV-Stick nicht. Die Ursache wurde nicht untersucht.
+- **Nebenbefund HA (nicht Panel):** Der device_tracker des TV-Sticks heißt „Beispiel-gateway …“ (Gateway-Präfix), obwohl `connected_ap` aP3 ist (vorher aP4). Bei der Enthärtungsanlage ist der Name mit dem AP-Wechsel mitgegangen (aProuter2 → Gateway), beim TV-Stick nicht. Die Ursache wurde nicht untersucht.
 
 ## 4. Sieht ein anderer AP das Gerät besser?
 
