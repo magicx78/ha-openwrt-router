@@ -171,7 +171,7 @@ test('the tokens are moved from :root (no match in a shadow root) to .owl-scope'
   // the panel element (HA) and the dev container carry the class; brand CSS before the panel's
   assert.match(mainTsx, /this\.classList\.add\(OWL_SCOPE_CLASS\);/);
   assert.match(mainTsx, /devContainer\.className = OWL_SCOPE_CLASS;/);
-  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}\\n\$\{simpleCSS\}\\n\$\{glossaryCSS\}\\n\$\{internetLogCSS\}\\n\$\{weeklyCSS\}\\n\$\{usageCSS\}\\n\$\{healingCSS\}\\n\$\{tuneCSS\}\\n\$\{recordsCSS\}\\n\$\{vpnCSS\}\\n\$\{openingsCSS\}\\n\$\{assistCSS\}\\n\$\{remoteCSS\}\\n\$\{backupsCSS\}\\n\$\{linksCSS\}\\n\$\{choiceCSS\}\\n\$\{placementCSS\}\\n\$\{helpCSS\}\\n\$\{nightCSS\}\\n\$\{changesCSS\}\\n\$\{firmwareCSS\}\\n\$\{wifiPassCSS\}`;/);
+  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}\\n\$\{simpleCSS\}\\n\$\{glossaryCSS\}\\n\$\{internetLogCSS\}\\n\$\{weeklyCSS\}\\n\$\{usageCSS\}\\n\$\{healingCSS\}\\n\$\{tuneCSS\}\\n\$\{recordsCSS\}\\n\$\{vpnCSS\}\\n\$\{openingsCSS\}\\n\$\{assistCSS\}\\n\$\{remoteCSS\}\\n\$\{backupsCSS\}\\n\$\{linksCSS\}\\n\$\{choiceCSS\}\\n\$\{placementCSS\}\\n\$\{helpCSS\}\\n\$\{nightCSS\}\\n\$\{changesCSS\}\\n\$\{firmwareCSS\}\\n\$\{wifiPassCSS\}\\n\$\{dhcpCSS\}`;/);
   assert.equal((mainTsx.match(/textContent = PANEL_CSS;/g) ?? []).length, 2);
   assert.equal((mainTsx.match(/installBrandFonts\(\);/g) ?? []).length, 2);
 });

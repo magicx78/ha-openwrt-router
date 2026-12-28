@@ -265,7 +265,10 @@ class WifiChecks(vmt.Checks):
         self.expect("cancel before apply", self.ask(wp.cancel_command()).ok, True)
         self.expect("cancelled", self.state(), "none")
         self.arm()
-        age = self.mesh_age()
+        # after a boot the two ends need a while to find each other
+        until = time.monotonic() + 60
+        while (age := self.mesh_age()) < 0 and time.monotonic() < until:
+            time.sleep(2)
         self.expect("the mesh link is up", age >= 0, True)
         began = time.monotonic()
         reply = self.apply()

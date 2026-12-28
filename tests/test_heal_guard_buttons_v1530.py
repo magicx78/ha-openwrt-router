@@ -826,6 +826,7 @@ def test_targets_are_a_closed_set() -> None:
         "port.remove",
         "port.open",
         "port.close",
+        "dhcp.change",
     }
     assert set(hg.LOCK_SOURCES) == set(hg.ManualAction)
 

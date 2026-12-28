@@ -18,6 +18,7 @@ import weeklyCSS from './weekly/weekly.css?inline';
 import vpnCSS from './vpn/vpn.css?inline';
 import openingsCSS from './openings/openings.css?inline';
 import assistCSS from './portassist/assist.css?inline';
+import dhcpCSS from './dhcp/dhcp.css?inline';
 import wifiPassCSS from './wifipass/wifipass.css?inline';
 import remoteCSS from './remote/remote.css?inline';
 import firmwareCSS from './firmware/firmware.css?inline';
@@ -59,6 +60,8 @@ import { installOpenings } from './openings/register';
 import { createOpeningsApi, type OpeningsApi } from './openings/openingsApi';
 import { installWifiPass } from './wifipass/register';
 import { createWifiPassApi, type WifiPassApi } from './wifipass/wifiPassApi';
+import { installDhcp } from './dhcp/register';
+import { createDhcpApi, type DhcpApi } from './dhcp/dhcpApi';
 import { installFirmware } from './firmware/register';
 import { createFirmwareApi, type FirmwareApi } from './firmware/firmwareApi';
 import { createUsageApi, type UsageApi } from './usage/usageApi';
@@ -88,7 +91,7 @@ import { createChangeApi, type ChangeApi } from './changes/changeApi';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${assistCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${changesCSS}\n${firmwareCSS}\n${wifiPassCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${assistCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${changesCSS}\n${firmwareCSS}\n${wifiPassCSS}\n${dhcpCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -123,6 +126,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _firmware = createFirmwareApi(() => this._hass);
   // Wi-Fi password on all routers: card in "Einfach", Enterprise tab in "Experte"; administrators only.
   private readonly _wifiPass = createWifiPassApi(() => this._hass);
+  // Addresses (DHCP) of all routers: card in "Einfach", Enterprise tab in "Experte"; administrators only.
+  private readonly _dhcp = createDhcpApi(() => this._hass);
   // Internet usage: card in "Einfach", top of Traffic Analytics in "Experte".
   private readonly _usage = createUsageApi(() => this._hass);
   // The one Self-Healing choice: card in "Einfach", section of the tab in "Experte".
@@ -186,6 +191,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installOpenings(this._openings);
     installFirmware(this._firmware);
     installWifiPass(this._wifiPass);
+    installDhcp(this._dhcp);
     installUsage(this._usage);
     installTune(this._tune, this._choice);
     installNight(this._night);
@@ -356,7 +362,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installPlacement(this._hass?.user?.is_admin === true ? this._placement : null);
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} changes={this._hass?.user?.is_admin === true ? this._changes : undefined} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} dhcp={this._dhcp} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} changes={this._hass?.user?.is_admin === true ? this._changes : undefined} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -466,6 +472,7 @@ if (rootEl) {
   let devOpenings: OpeningsApi | undefined;
   let devSecurity: typeof securityCardApi | undefined;
   let devWifiPass: WifiPassApi | undefined;
+  let devDhcp: DhcpApi | undefined;
   let devFirmware: FirmwareApi | undefined;
   let devUsage: UsageApi | undefined;
   let devHeal: HealApi | undefined;
@@ -480,7 +487,7 @@ if (rootEl) {
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} placement={devPlacement} help={devHelp} night={devNight} changes={devChanges} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} dhcp={devDhcp} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} placement={devPlacement} help={devHelp} night={devNight} changes={devChanges} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -644,6 +651,14 @@ if (rootEl) {
     void import('./wifipass/wifiPassMock').then(m => {
       devWifiPass = m.createMockWifiPassApi(devParams.get('wifipassmock') || 'default', 1500, !devParams.has('nonadmin'));
       installWifiPass(devWifiPass);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?dhcpmock[=locked|off|two|full|fail] plays DHCP changes on invented routers.
+  if (import.meta.env.DEV && devParams.has('dhcpmock')) {
+    void import('./dhcp/dhcpMock').then(m => {
+      devDhcp = m.createMockDhcpApi(devParams.get('dhcpmock') || 'default', 900, !devParams.has('nonadmin'));
+      installDhcp(devDhcp);
       renderDev(MOCK_DATA);
     });
   }

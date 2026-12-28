@@ -987,6 +987,9 @@
     }
   },
   "exceptions": {
+    "dhcp_not_changed": {
+      "message": "Die DHCP-Einstellung wurde nicht zurückgenommen. Auf dem Router bleibt, was dort steht; die Seite „Adressen“ im Panel zeigt den Grund."
+    },
     "action_failed": {
       "message": "{router} hat die Aktion nicht bestätigt ({reason}). Sie wurde möglicherweise nicht ausgeführt; Details stehen im Protokoll."
     },

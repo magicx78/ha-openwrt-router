@@ -21,6 +21,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
   die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
 
+### Added
+
+- **„Adressen im Netz“ (DHCP) für alle Router** (docs/dhcp.md, nur Administratoren): welches Gerät welche Adresse hat, mit
+  Namen, und Warnungen, wenn zwei Router Adressen verteilen, der Bereich knapp wird oder eine Adresse doppelt vergeben ist.
+  In „Experte“ dazu der Tab „Adressen (DHCP)“ mit Bereich, Gültigkeit, DNS, Optionen, IPv6 und festen Adressen.
+- **Ändern mit Vorschau, Sicherung und Rückweg auf dem Router,** etwa „Immer dieselbe Adresse“ mit einem Tipp. Eingebaut, aber
+  **noch gesperrt**, bis es an einem echten Router erprobt ist; danach ab Werk aus.
+
 ## [1.73.0] - 2026-12-28
 
 ### Added

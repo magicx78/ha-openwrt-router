@@ -38,6 +38,7 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // Help with placing routers (placement/placementApi.ts): + 1 GET + 1 POST (its own store, readings only).
 // "My internet does not work" (helpcheck/helpApi.ts): + 1 POST (starts the check, reads only).
 // Wi-Fi password on all routers (wifipass/wifiPassApi.ts): + 1 GET (state) + 2 POST (change, dismiss).
+// Addresses of all routers (dhcp/dhcpApi.ts): + 1 GET (state) + 1 POST (one helper for all six routes).
 // A new device for the VPN (vpn/vpnApi.ts): + 2 POST (make an access, take it away).
 // May the automatic channel choice narrow channels (wifitune/tuneApi.ts): + 1 POST.
 // The last but one of POST and the last of GET: the Wi-Fi night rest (one GET, two POST).
@@ -46,7 +47,7 @@ test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1, POST: 12 + 1 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 2 + 2 + 2 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1, POST: 12 + 1 + 1 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 2 + 2 + 2 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

@@ -67,10 +67,14 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (67)
+### Braucht die echte Anlage (69)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
+  unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
+  `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
+- [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
   Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
@@ -276,10 +280,12 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **DHCP, Firewall und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
   (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
-### In einem eigenen Thread oder Pull-Request (1)
+### In einem eigenen Thread oder Pull-Request (2)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
+- [ ] **DHCP an die Liste „Änderungen“ anschließen:** Wer als Zweiter auf main kommt, ergänzt die Meldung in `dhcp_engine` und die Sätze
+  für `dhcp.fixed` und `dhcp.range` in `changeText.ts`. (DHCP)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -295,10 +301,12 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (59)
+### Nur Idee oder bekannte Grenze (60)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
+  unterstützt. (DHCP)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -773,6 +781,12 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
 - [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
   neue Version (seit 1.65.0).
+
+### DHCP für alle Router (2026-12-28, docs/dhcp.md)
+
+- [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
+  Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
+  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 

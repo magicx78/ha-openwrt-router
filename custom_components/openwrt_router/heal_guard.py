@@ -114,6 +114,7 @@ class ManualAction(StrEnum):
     PORT_ADD = "port.add"
     PORT_CHANGE = "port.change"
     PORT_REMOVE = "port.remove"
+    DHCP_CHANGE = "dhcp.change"
 
 
 class ManualResult(StrEnum):
@@ -158,6 +159,7 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.PORT_ADD: "panel.port_forward",
     ManualAction.PORT_CHANGE: "panel.port_forward",
     ManualAction.PORT_REMOVE: "panel.port_forward",
+    ManualAction.DHCP_CHANGE: "panel.dhcp",
 }
 # Giving a device its internet back is never refused: it only takes a block
 # away and touches nothing a repair works on.

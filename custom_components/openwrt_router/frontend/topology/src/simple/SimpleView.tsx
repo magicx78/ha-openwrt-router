@@ -38,6 +38,9 @@ import type { OpeningsApi } from '../openings/openingsApi';
 import { SecurityCard, type SecurityCardApi } from '../enterprise/security/SecurityCard';
 import { WifiPasswordCard } from '../wifipass/WifiPassword';
 import type { WifiPassApi } from '../wifipass/wifiPassApi';
+import { DhcpCard } from '../dhcp/DhcpCard';
+import { FixedAddress } from '../dhcp/FixedAddress';
+import type { DhcpApi } from '../dhcp/dhcpApi';
 import { FirmwareCard } from '../firmware/FirmwareUpdates';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import { UsageCard } from '../usage/UsageCard';
@@ -76,6 +79,8 @@ interface Props {
   security?: SecurityCardApi;
   /** Router updates; shown to administrators only. */
   wifiPass?: WifiPassApi;
+  /** Addresses (DHCP); shown to administrators only. */
+  dhcp?: DhcpApi;
   firmware?: FirmwareApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
@@ -145,6 +150,7 @@ function ProblemCard({ problem }: { problem: PlainProblem }) {
 
 function DeviceRow({ client, routerName }: { client: Client; routerName: string }) {
   const reception = receptionOf(client);
+  const [open, setOpen] = useState(false);
   const facts: Array<[string, string]> = [
     ...recordFacts(client.record),
     ['Verbunden mit', routerName],
@@ -156,7 +162,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
   ];
   return (
     <li>
-      <details className="simple-device">
+      <details className="simple-device" onToggle={e => setOpen(e.currentTarget.open)}>
         <summary>
           <span className="simple-device__icon" aria-hidden="true"><DeviceIcon category={client.category} /></span>
           <span className="simple-device__text">
@@ -171,6 +177,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
         <dl className="simple-facts">
           {facts.map(([k, v]) => <div key={k}><dt><TermLabel text={k} /></dt><dd>{v}</dd></div>)}
         </dl>
+        {open && <FixedAddress mac={client.mac} />}
         <RecordEdit mac={client.mac} record={client.record} shownName={client.name} />
       </details>
     </li>
@@ -184,7 +191,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, night, changes, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, dhcp, firmware, usage, heal, tune, backups, links, choice, placement, help, night, changes, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -293,6 +300,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
 
         {wifiPass && !data.noRouters && <Fold hint="Ein neues Passwort auf allen Routern zugleich"><WifiPasswordCard api={wifiPass} /></Fold>}
+
+        {dhcp && !data.noRouters && <Fold hint="Einem Gerät immer dieselbe Adresse geben"><DhcpCard api={dhcp} /></Fold>}
 
         {night && !data.noRouters && <Fold hint="WLANs nachts aus, morgens wieder an"><NightRestCard api={night} refreshKey={data.timestamp} /></Fold>}
 
