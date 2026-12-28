@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.71.0] - 2026-12-28
+
 ### Added
 
 - **VPN oder Portfreigabe nur für eine Zeit öffnen:** im Panel „Nur 1 Stunde“, „Nur 4 Stunden“ oder „Nur 24 Stunden“, in
@@ -13,68 +15,33 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Internet-Adresse (Option `ddns_address_check`, ab Werk an). Neue Gründe am Sensor: `wrong_address`, `private_address`.
 - **Nachricht, wenn sich jemand per VPN verbindet:** Option `vpn_events` (ab Werk aus), Ereignis-Entität je Tunnel und
   Blueprint „VPN-Verbindung melden“.
-
-### Fixed
-
-- **Der Sensor „Status der Portfreigaben“ blieb übrig,** wenn man die Option „Portfreigaben als Schalter“ ausschaltete.
-  Jetzt verschwindet er mit den Schaltern.
-
-### Added
-
 - **Geräte am besten Router** ([docs/router-choice.md](docs/router-choice.md)). Eine neue Karte in „Einfach“
   nennt Geräte, die an einem anderen Router besseren Empfang hätten, die sich ständig neu anmelden oder die
   schwach empfangen, mit einem Rat in einfachen Worten. „Experte“ zeigt dazu Messwerte, mögliche Ursache und was
   an den Routern fehlt (Enterprise, „WLAN-Abstimmung“). Verglichen werden jetzt auch Geräte an einem Router ohne
-  usteer. Nur Anzeige, kein neuer Router-Aufruf. `_PANEL_VERSION` `20261228-choice-2`.
-
-### Fixed
-
-- **802.11v wurde manchmal zu Unrecht als „an“ gemeldet:** Es zählte auch die Einstellung `ieee80211v`, die
-  OpenWrt nicht kennt. Jetzt zählt nur `bss_transition`. Das betrifft die Hinweise zum Router-Wechsel.
-
-### Added
-
+  usteer. Nur Anzeige, kein neuer Router-Aufruf.
 - **Geräte in den Dashboard-Karten ordnen.** In der Karte „Netzwerk-Topologie“ zeigt der Reiter „Geräte“ jetzt wahlweise
   „Online“, „Offline“ oder „Alle“, sortiert nach Name, zuletzt verbunden oder gesehen, Router oder Empfang (schwächster
   zuerst). Der Browser merkt sich die Wahl. Die große Karte hat dieselbe Sortierung und den Filter „Offline“.
 - **Zeitpunkt „zuletzt gesehen“ je Gerät.** Geräte-Tracker haben bei Abwesenheit das neue Attribut `last_seen`. Es
   übersteht einen Neustart von Home Assistant. Für Geräte, die beim Update schon weg sind, ist noch keine Zeit bekannt;
   sie kommt, sobald das Gerät wieder einmal da war.
-
-### Fixed
-
-- **Nicht verbundene Geräte in der Suche der Karten:** „vor 2 Std.“ meinte nach einem Neustart von Home Assistant den
-  Neustart, nicht das Gerät. Jetzt steht dort die echte Zeit oder keine. Vor dem Namen steht auch nicht mehr der Name
-  des Routers, und der Name aus der Geräteakte gilt auch hier.
-
-### Added
-
 - **Hilfe beim Aufstellen der Router** ([docs/router-placement.md](docs/router-placement.md)). Karte „Router richtig
   aufstellen“ in „Einfach“, für Administratoren: Mit dem Handy durchs Haus gehen, je Raum kurz stehen bleiben, und
   die Karte zeigt „gut“, „mittel“ oder „schwach“. Für schwache Räume nennt sie einen Platz für einen weiteren
   Router. Hing das Handy vermutlich nur am falschen Router, bittet sie zuerst um eine neue Messung. In „Experte“
   unter Enterprise, „Aufstellen“, mit dBm, Router und Band. Der Empfang kommt vom Router, der das Handy bedient
   (`iwinfo assoclist`, nur lesend und nur während des Rundgangs). Gespeichert werden Räume, kein Gerät.
-- Bundles neu gebaut, `_PANEL_VERSION` und `_CARDS_VERSION` `20261228-placement-2`.
-
-### Added
-
 - **Knopf „Mein Internet geht nicht“ in „Einfach“.** Er prüft dein Gerät, WLAN, Router und Internet und sagt in
   einem Satz, woran es liegt, dazu, was du tun kannst. Er unterscheidet auch, ob nur dieses Gerät, nur Home
   Assistant oder alle betroffen sind. Auf den Routern wird nur gelesen
   ([docs/internet-help.md](docs/internet-help.md)).
-
-### Added
-
 - **WLAN-Passwort auf allen Routern ändern (noch gesperrt).** Neue Karte in „Einfach“ und Tab „WLAN-Passwort“ in
   „Experte“, nur für Administratoren: einmal eingeben, alle Router übernehmen es, danach zeigt das Panel, welche
   Geräte noch fehlen. Gespeichert wird erst, wenn alle Router mit dem neuen Passwort senden; sonst holt jeder
   Router nach vier Minuten von selbst das alte zurück, auch ohne Home Assistant. Mesh und Funkstrecken behalten
   ihr Passwort. Das Passwort steht in keinem Log und wird nicht gespeichert. Bis zur Freigabe ändert die
   Funktion nichts ([docs/wifi-password.md](docs/wifi-password.md)).
-
-### Added
-
 - **Einrichtung: Router ohne Passwort wird erkannt.** Ein frisch installiertes OpenWrt lässt jeden herein. Der
   Dialog merkt das nach der Anmeldung und zeigt „Dieser Router hat noch kein Passwort“. Mit „Jetzt ein Passwort
   vergeben (empfohlen)“ tippst du es zweimal ein; Home Assistant trägt es am Router ein, prüft, dass der Router
@@ -85,6 +52,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Panel: einmalige Frage „Einfach oder Experte?“.** Ein Administrator, der das Panel zum ersten Mal öffnet, wählt
   seine Ansicht. Vorher landete er ungefragt in „Experte“, auch wenn er die Integration gerade erst eingerichtet
   hatte. Alle anderen Benutzer starten wie bisher mit „Einfach“.
+- **WLAN-Nachtruhe** ([docs/wifi-night-rest.md](docs/wifi-night-rest.md)). Gewählte WLANs, zum Beispiel das
+  Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an. Ab Werk aus; ein Administrator richtet sie im
+  Panel ein („Einfach“ und „Experte“): WLANs, Uhrzeiten, Tage, dazu ein Knopf „nur für diese Nacht“ einschalten.
+  - Morgens kommt das WLAN auch dann zurück, wenn Home Assistant oder der Router in der Zwischenzeit aus war.
+    Klappt es nach 15 Minuten nicht, erscheint ein Hinweis unter „Reparaturen“.
+  - Hängen Kameras, Melder oder andere Smart-Home-Geräte in dem WLAN, warnt die Karte vorher und nennt sie.
+  - WLANs, über die Router oder Home Assistant selbst verbunden sind, lassen sich nicht auswählen.
+  - Von Hand ausgeschaltete WLANs bleiben morgens aus.
+  - Die automatische Kanalwahl setzt aus, solange die Nachtruhe ein Funkmodul stilllegt.
+- Panel und Karten neu gebaut, `_PANEL_VERSION` und `_CARDS_VERSION` `20261228-r171-1`.
 
 ### Changed
 
@@ -96,17 +73,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
   oben, die Liste der geprüften Funktionen darunter. Der Titel bei fehlenden Rechten heißt „Home Assistant den
   Zugriff erlauben“ statt „Dem Router fehlen Rechte“.
 
-### Added
+### Fixed
 
-- **WLAN-Nachtruhe** ([docs/wifi-night-rest.md](docs/wifi-night-rest.md)). Gewählte WLANs, zum Beispiel das
-  Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an. Ab Werk aus; ein Administrator richtet sie im
-  Panel ein („Einfach“ und „Experte“): WLANs, Uhrzeiten, Tage, dazu ein Knopf „nur für diese Nacht“ einschalten.
-  - Morgens kommt das WLAN auch dann zurück, wenn Home Assistant oder der Router in der Zwischenzeit aus war.
-    Klappt es nach 15 Minuten nicht, erscheint ein Hinweis unter „Reparaturen“.
-  - Hängen Kameras, Melder oder andere Smart-Home-Geräte in dem WLAN, warnt die Karte vorher und nennt sie.
-  - WLANs, über die Router oder Home Assistant selbst verbunden sind, lassen sich nicht auswählen.
-  - Von Hand ausgeschaltete WLANs bleiben morgens aus.
-  - Die automatische Kanalwahl setzt aus, solange die Nachtruhe ein Funkmodul stilllegt.
+- **Der Sensor „Status der Portfreigaben“ blieb übrig,** wenn man die Option „Portfreigaben als Schalter“ ausschaltete.
+  Jetzt verschwindet er mit den Schaltern.
+- **802.11v wurde manchmal zu Unrecht als „an“ gemeldet:** Es zählte auch die Einstellung `ieee80211v`, die
+  OpenWrt nicht kennt. Jetzt zählt nur `bss_transition`. Das betrifft die Hinweise zum Router-Wechsel.
+- **Nicht verbundene Geräte in der Suche der Karten:** „vor 2 Std.“ meinte nach einem Neustart von Home Assistant den
+  Neustart, nicht das Gerät. Jetzt steht dort die echte Zeit oder keine. Vor dem Namen steht auch nicht mehr der Name
+  des Routers, und der Name aus der Geräteakte gilt auch hier.
 
 ## [1.70.0] - 2026-12-28
 

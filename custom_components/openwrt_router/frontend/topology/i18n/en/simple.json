@@ -123,5 +123,8 @@
   "Wie möchtest du dein Netzwerk sehen?": "How would you like to see your network?",
   "Beide Ansichten zeigen dasselbe Netzwerk. Du kannst oben im Panel jederzeit wechseln.": "Both views show the same network. You can switch at the top of the panel at any time.",
   "Einfach wählen": "Choose Simple",
-  "Experte wählen": "Choose Expert"
+  "Experte wählen": "Choose Expert",
+  "Ein neues Passwort auf allen Routern zugleich": "A new password on all routers at once",
+  "Mit dem Handy durchs Haus: wo ist der Empfang gut?": "Walk through the house with your phone: where is reception good?",
+  "WLANs nachts aus, morgens wieder an": "Wi-Fi networks off at night, on again in the morning"
 }
