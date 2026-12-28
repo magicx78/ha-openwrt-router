@@ -248,7 +248,7 @@ export function NewDevicesCard({ api, guest, refreshKey, focus = null, initial =
   const gone = focus && focus.id !== 'list' && !data.devices.some(d => d.id === focus.id);
   return (
     <section className="simple-card new-devices" ref={card}>
-      <h2>Neue Geräte</h2>
+      <h2 className="view-title">Neue Geräte</h2>
       {head && (
         <div className={`new-head simple-tone--${head.tone}`}>
           <span className="simple-sign" aria-hidden="true">{SIGN[head.tone]}</span>

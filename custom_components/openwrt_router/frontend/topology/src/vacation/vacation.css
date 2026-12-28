@@ -1,5 +1,4 @@
 /* Holiday mode: card in "Einfach" and Enterprise tab (.vacation-*). */
-.vacation-tab { max-width: 860px; padding: 16px; }
 .vacation-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; }
 .vacation .simple-help { margin-top: 12px; }
 .vacation-form { padding-top: 10px; }

@@ -25,16 +25,17 @@
 .switch-table .switch-ask td { padding: 0 0 12px; }
 .switch-table .switch-ask .remote-ask { max-width: 640px; }
 .switch-more { margin-top: 8px; align-self: flex-start; width: auto; }
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .switch-table, .switch-table tbody { display: block; }
   .switch-table thead { display: none; }
-  .switch-table .switch-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .switch-table .switch-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin-top: 8px; padding: 14px; border-radius: var(--radius); background: rgba(var(--rgb-ink), 0.05); }
   .switch-table .switch-line > * { padding: 0; border: 0; }
   .switch-table .switch-line > th { grid-column: 1; grid-row: 1; font-size: 15px; }
   .switch-table .switch-line > .switch-cell { grid-column: 2; grid-row: 1; width: auto; }
   .switch-table .switch-line > td:not(.switch-cell) { grid-column: 1 / -1; display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px; }
   .switch-label { display: block; color: var(--text-secondary); }
-  .switch-table .switch-ask, .switch-table .switch-ask td { display: block; }
+  .switch-table .switch-ask, .switch-table .switch-ask td { display: block; border: 0; }
+  .switch-table .switch-ask td { padding: 8px 0 0; }
 }
 
 .remote-line { display: block; }

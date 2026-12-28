@@ -9,7 +9,7 @@ import { BigSwitch } from '../brand/Controls';
 import type { Tone } from '../simple/simpleModel';
 import type { Dhcp } from './useDhcp';
 
-const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '·' };
+const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
 
 export function Head({ tone, text }: { tone: Tone; text: string }) {
   return (

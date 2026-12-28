@@ -52,7 +52,7 @@ function Row({ row, fw, data, roles, locked }: Common & { row: FleetRow }) {
             {row.allowed === null
               ? `Nicht überall gleich. Erlaubt auf: ${row.routers.filter(r => r.allowed).map(r => r.name).join(', ')}. Gesperrt auf: ${row.routers.filter(r => !r.allowed).map(r => r.name).join(', ')}.`
               : <StatePill tone={row.allowed ? 'on' : 'off'}>{row.allowed ? 'Erlaubt' : row.exceptions.some(e => e.rule.enabled) ? 'Gesperrt, mit Ausnahmen' : 'Gesperrt'}</StatePill>}
-            {row.basics && row.allowed === false && '. Adressen und Namen bekommt das Netz trotzdem'}
+            {row.basics && row.allowed === false && <div className="wall-basics">Adressen und Namen bekommt das Netz trotzdem.</div>}
           </div>
         </div>
         <BigSwitch on={row.allowed} label={`${from} dürfen ${to}`} disabled={locked} onChange={ask} />

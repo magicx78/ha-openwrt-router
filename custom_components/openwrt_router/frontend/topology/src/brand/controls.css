@@ -75,6 +75,7 @@
 .owl-scope :is(.dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
   .heal-buttons, .assist-buttons, .assist-foot, .assist-start, .record-form__buttons, .backups-item__actions, .change-ask, .ilog__files, .tune-actions,
   .remote-ask, .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) {
+  --lone: auto; /* see „One button on its own“ */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -93,8 +94,14 @@
 .owl-scope :is(.wifi-nav__btn, .dg-nav__btn, .sec-nav__btn, .ent-group) { min-height: var(--control); padding: 6px 16px; border-radius: var(--radius-xs); font-size: var(--control-text); }
 .owl-scope :is(.wifi-nav__btn, .dg-nav__btn, .sec-nav__btn, .ent-group).active { box-shadow: 0 0 12px rgba(var(--rgb-acid), 0.25); }
 
+.owl-scope .topo-view .filter-btn { min-height: 36px; border-color: var(--border-strong); color: var(--text-secondary); }
+.owl-scope .topo-app .filter-btn.active { border-color: var(--acid); background: var(--green-dim); color: var(--acid); }
+.owl-scope .status-bar__simple { min-height: 32px; }
 @media (max-width: 640px) {
   .owl-scope .topo-app :is(.view-switch__btn, .topo-view .filter-btn) { min-height: 44px; padding: 6px 14px; font-size: 15px; }
+  .owl-scope .status-bar__simple { min-height: 44px; padding-inline: 14px; }
+  .owl-scope .ent-groups { display: grid; grid-template-columns: 1fr 1fr; }
+  .owl-scope .ent-group { padding: 6px; font-size: 15px; }
 }
 
 /* ── Switch ──────────────────────────────────────────────────────────────── */
@@ -195,6 +202,13 @@
 .owl-scope .simple-list > li:has(> details.simple-device, > .whatif-button) { padding-block: 2px; }
 
 /* ── Fields ──────────────────────────────────────────────────────────────── */
+.owl-scope .topo-app :is(select, input):not([type="checkbox"], [type="radio"], .status-bar *, .view-search *, .simple-search *) {
+  min-height: var(--control);
+  padding-inline: 10px;
+  font-size: var(--control-text);
+}
+.owl-scope .view-search { min-height: var(--control); }
+.owl-scope .view-search input { font-size: var(--control-text); }
 .owl-scope :is(.weekly-select, .wall-select, .dhcp-field input, .dhcp-field select, .dhcp-field textarea, .rr select, .wp-form input, .wp-form select,
   .place-field input, .place-field select, .record-form input, .record-form select, .assist-field input, .assist-field select,
   .guest-other select, .heal-routers select, .change-filter select, .new-step input[type="text"], .pause-choice input[type="text"],
@@ -209,6 +223,17 @@
 .owl-scope :is(.wall-table, .weekly-table) .big-switch--on .big-switch__knob { left: 50px; }
 .owl-scope .wall-table .wall-text { padding: 4px 12px; }
 @media (prefers-reduced-motion: reduce) { .owl-scope .big-switch__knob { transition: none; } }
+
+/* ── Titles: the name of a tab in the brand's font, everything inside in one size ── */
+.owl-scope :is(.settings-card__heading, .cfg-section__title, .wall-router h4, .dhcp-title, .dhcp--expert h4) { margin-bottom: 4px; font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--text-strong); }
+
+/* ── One button on its own: the whole width on a phone, as wide as its text otherwise ── */
+@media (max-width: 640px) {
+  .owl-scope :is(.guest-row__head, .pause-buttons, .switch-table td, .dhcp-row, .cfg-rrow, .cfg-vrow, .wall-cell, .wall-line, .view-header, .cfg-header, .remote-ports li > .remote-switch:not(:has(.remote-ask, .simple-note, .guest-error))) { --lone: auto; }
+  .owl-scope :is(.guest-row__head, .cfg-header) > button { flex: 1 1 auto; }
+  .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .ilog__btn, .wall-text) { width: var(--lone, 100%); }
+}
+@media (min-width: 641px) { .owl-scope .settings-card > button { align-self: flex-start; } }
 
 /* ── Small print of the above ────────────────────────────────────────────── */
 .owl-scope :is(h3, h4, .change-day) + :is(.simple-list, .dhcp-devices, .remote-ports) { margin-top: 10px; }
@@ -226,3 +251,26 @@
 }
 @media (max-width: 640px) { .owl-scope .wp-form > .wp-btn { align-self: stretch; } }
 @media (min-width: 641px) { .owl-scope .tune-view .diag-btn { align-self: flex-start; } }
+.owl-scope .ilog__list + .ilog__btn { margin-top: 12px; }
+.owl-scope .whatif-more { min-height: var(--control); font-size: var(--control-text); }
+.owl-scope .pause-buttons { display: flex; gap: 12px; }
+@media (max-width: 640px) {
+  .owl-scope .pause-buttons:has(> button + button) { flex: 1 1 100%; }
+  .owl-scope .pause-buttons > button + button, .owl-scope .pause-buttons > button:has(+ button) { flex: 1; }
+}
+.owl-scope :is(.simple-help, .whatif-group, .whatif-order, .change-tech) > summary { padding-left: 22px; text-indent: -18px; }
+/* outside a card the tiles need the card's colour below them */
+.owl-scope :is(.cfg-rrow:not(.cfg-rrow--head), .cfg-vrow:not(.cfg-vrow--head), .ilog--expert .ilog__list > li) { background: linear-gradient(rgba(var(--rgb-ink), 0.05), rgba(var(--rgb-ink), 0.05)), var(--surface); }
+/* a table wider than the screen shows at its edge that there is more */
+.owl-scope :is(.weekly-scroll, .whatif-scroll) {
+  background:
+    linear-gradient(to right, var(--surface) 60%, transparent) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 60%, transparent) right center / 24px 100% no-repeat local,
+    linear-gradient(to right, rgba(var(--rgb-ink), 0.3), transparent) left center / 14px 100% no-repeat scroll,
+    linear-gradient(to left, rgba(var(--rgb-ink), 0.3), transparent) right center / 14px 100% no-repeat scroll;
+}
+.owl-scope .assist-tools { --lone: auto; display: flex; gap: 8px; }
+.owl-scope .assist-tools > button { margin: 0; padding-inline: 12px; }
+.owl-scope .cfg-diff__pick > button { align-self: end; }
+@media (max-width: 640px) { .owl-scope .whatif-more { max-width: 112px; white-space: normal; } }
+.owl-scope .whatif-toggle { white-space: nowrap; }

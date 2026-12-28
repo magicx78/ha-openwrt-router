@@ -54,8 +54,8 @@
 .wall-dim { color: var(--text-secondary); font-weight: 400; }
 .wall-off th, .wall-off td { color: var(--text-secondary); }
 .wall-table .wall-wrap { min-width: 200px; white-space: normal; }
-.wall--expert .wall-forwardings .wall-line { gap: 14px; min-height: 44px; padding: 0; font-size: 14px; color: var(--text-primary); }
-.wall--expert .wall-forwardings .wall-line__text { flex: 0 1 auto; min-width: 140px; }
+.wall--expert .wall-forwardings .wall-line { gap: 14px; min-height: 44px; padding: 8px 12px; font-size: 14px; color: var(--text-primary); }
+.wall--expert .wall-forwardings .wall-line__text { flex: 1; }
 .wall-choice { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 20px; font-size: 14px; color: var(--text-primary); }
 .wall-choice > label:first-child { flex: 1; min-width: 200px; max-width: 420px; }
 .wall-choice .weekly-select { display: block; margin-top: 4px; }
@@ -86,3 +86,20 @@
   .wall-network { padding: 12px 10px 4px; }
 }
 .wall-router > .weekly-button { align-self: flex-start; }
+
+.wall-basics { margin-top: 4px; }
+
+/* Below 900 px nothing may hide to the right: every line of a table is a tile, every value has its name on the left. */
+@media (max-width: 900px) {
+  .wall-table, .wall-table tbody { display: block; }
+  .wall-table thead, .wall-table .wall-none { display: none; }
+  .wall-table tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px 24px; margin-top: 8px; padding: 14px; border-radius: var(--radius); background: rgba(var(--rgb-ink), 0.05); }
+  .wall-table tr > * { padding: 0; border: 0; white-space: normal; }
+  .wall-table tr > th { grid-column: 1 / -1; order: -1; font-size: 15px; }
+  .wall-table td[data-label] { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 8px; }
+  .wall-table td[data-label]::before { content: attr(data-label); color: var(--text-secondary); }
+  .wall-table .wall-edit { grid-column: 1 / -1; }
+  .wall-table .wall-wrap { min-width: 0; }
+  .wall-table .wall-cell { flex-wrap: wrap; }
+  .wall--expert .wall-table .wall-select, .wall-table .wall-cell-select { width: 100%; min-width: 0; }
+}

@@ -17,8 +17,8 @@
 .whatif-facts li + li, .whatif-gaps li + li { margin-top: 4px; }
 .whatif .whatif-gaps, .whatif-gaps { font-size: 14px; color: var(--text-secondary); }
 ol.whatif-facts, .whatif-order ol { padding-left: 24px; list-style: decimal; font-size: 15px; line-height: 1.7; color: var(--text-primary); }
-.whatif-group, .whatif-order { margin-top: 12px; border-top: 1px solid var(--border); }
-.whatif-group summary, .whatif-order summary { min-height: 44px; padding: 12px 0 8px; font-size: 16px; font-weight: 600; color: var(--text-strong); cursor: pointer; }
+.whatif-group, .whatif-order { margin-top: 12px; }
+.whatif-group summary, .whatif-order summary { min-height: 44px; padding: 12px 0 8px; font-size: 16px; color: var(--text-primary); cursor: pointer; }
 .whatif-group .simple-note, .whatif-order .simple-note { padding: 0 0 6px; }
 .whatif-group li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .whatif-group li + li { border-top: 1px solid var(--border); }
