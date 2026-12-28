@@ -81,17 +81,19 @@
 .cfg-routers { display: flex; flex-direction: column; gap: 3px; container: cfgrows / inline-size; }
 .cfg-rrow {
   display: grid; align-items: center; gap: 8px; padding: 8px 10px;
-  grid-template-columns: minmax(110px, 1.4fr) minmax(110px, 1.1fr) minmax(90px, 1fr) 70px minmax(110px, 1.2fr) 80px 80px;
+  grid-template-columns: minmax(110px, 1.4fr) minmax(110px, 1.1fr) minmax(90px, 1fr) 70px minmax(150px, 1.7fr) 80px 80px;
   border: none; border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03);
   color: inherit; font: inherit; font-size: 12.5px; text-align: left; width: 100%;
 }
-button.cfg-rrow { cursor: pointer; }
-button.cfg-rrow:hover { background: var(--surface-hover); }
-button.cfg-rrow:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.cfg-rrow--open { cursor: pointer; }
+.cfg-rrow--open:hover { background: var(--surface-hover); }
+button.cfg-rrow__name { border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+button.cfg-rrow__name:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.cfg-rrow__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: default; }
 .cfg-rrow > span { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 .cfg-rrow--head { background: none; color: var(--text-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 0; padding-bottom: 0; }
 .cfg-rrow--disabled { opacity: 0.65; }
-.cfg-rrow__name { font-weight: 600; color: var(--text-primary); }
+.cfg-rrow button.cfg-rrow__name { font-weight: 600; color: var(--text-primary); }
 .cfg-cell-label { display: none; }
 
 /* Timeline */

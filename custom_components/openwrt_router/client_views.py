@@ -62,7 +62,9 @@ from .client_analysis import (
 from .client_engine import ClientStability, async_get_client_engine, default_settings
 from .client_history import (
     RETENTION_DAYS_MAX,
+    STATE_GRACE,
     STATE_OFFLINE,
+    STATE_ONLINE,
     STATES,
     Bucket,
     ClientLive,
@@ -74,11 +76,12 @@ from .client_history import (
     session_histogram,
     sum_buckets,
 )
-from .const import CLIENT_ENTITY_MAX
+from .const import CLIENT_ENTITY_MAX, DOMAIN
 from .device_records import async_get_device_records
 from .net_query import QueryError
 from .rf_client_link import rf_hint_for_client
 from .topology_panel import _INTEL_URL, _IntelView, _NameOf, _router_names
+from .trouble_devices import FAIL_KINDS, WINDOW_H, DeviceWeek, trouble_output
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -823,6 +826,95 @@ def ap_view(
     }
 
 
+# --- devices that keep dropping out ----------------------------------------------------
+
+
+def _device_week(
+    cs: ClientStability, live: ClientLive, now: float, better: Mapping[str, str]
+) -> DeviceWeek:
+    """One client's last seven days, from the day buckets and the drops."""
+    mac = live.mac
+    today = int(now // _DAY)
+    rows = [(d.day, d.ap, d.bucket) for d in cs.history.days(mac, today - 6, today)]
+    rows += [
+        (h.hour // 24, h.ap, h.bucket) for h in cs.history.hours(mac, open_only=True)
+    ]
+    online_at: dict[str, float] = {}
+    fails: dict[str, dict[int, int]] = {kind: {} for kind in FAIL_KINDS}
+    for day, ap, b in rows:
+        if ap:
+            online_at[ap] = online_at.get(ap, 0) + b.online_s
+        for kind, count in zip(
+            FAIL_KINDS, (b.dhcp_fail, b.assoc_fail, b.auth_fail), strict=True
+        ):
+            if count:
+                fails[kind][day] = fails[kind].get(day, 0) + count
+    total = sum_buckets(b for _day, _ap, b in rows)
+    day = cs.window(mac, now, 24)
+    return DeviceWeek(
+        mac=mac,
+        router=live.ap,
+        band=live.band,
+        online=live.state in (STATE_ONLINE, STATE_GRACE),
+        last_seen=live.last_seen,
+        asleep=mac in cs.settings["sleepy_macs"]
+        or (day is not None and day[1].sleep is not None),
+        observed_s=total.observed_s,
+        errors=total.dc_error,
+        outages=total.dc_infra,
+        rssi_mean=total.rssi_sum / total.rssi_n if total.rssi_n else None,
+        weak_share=min(1.0, total.weak_s / total.online_s) if total.online_s else None,
+        drops=cs.history.drops(mac, int(now // _HOUR) - WINDOW_H + 1),
+        online_at=online_at,
+        fails=fails,
+        better=better.get(mac),
+    )
+
+
+def trouble_view(cs: ClientStability, name_of: _NameOf, now: float) -> dict[str, Any]:
+    """``GET clients/trouble``: devices that keep dropping out, with reason."""
+    from .fleet import better_router_names
+
+    if not cs.settings["enabled"]:
+        return {"state": "off"}
+    better = better_router_names(cs.hass)
+    lives = [live for mac in cs.history.macs() if (live := cs.history.live(mac))]
+    out = trouble_output(
+        [_device_week(cs, live, now, better) for live in lives],
+        now=now,
+        since=cs.history.drops_since,
+        tz=dt_util.get_default_time_zone(),
+    )
+    rows = [*out["devices"], *out["weak"]]
+    names = _shown_names(cs, [row["mac"] for row in rows])
+    for row in rows:
+        row["name"] = names.get(row["mac"])
+        row["router_name"] = name_of(row["router"]) if row["router"] else None
+        if row.get("reason") in ("shared", "one_router"):
+            row["about"] = name_of(row["about"])
+    return out
+
+
+def _shown_names(cs: ClientStability, macs: list[str]) -> dict[str, str | None]:
+    """The names the rest of the panel shows, else the manufacturer."""
+    from .oui import lookup_vendor
+    from .topology_mesh import _apply_ha_names
+
+    nodes: list[dict[str, Any]] = []
+    for mac in macs:
+        live = cs.history.live(mac)
+        attrs = {"mac": mac, "hostname": live.hostname, "ip": live.ip} if live else {}
+        nodes.append({"type": "client", "attributes": attrs})
+    entries = cs.hass.config_entries.async_entries(DOMAIN)
+    _apply_ha_names(cs.hass, nodes, entries)
+    return {
+        mac: attrs.get("ha_name") or attrs.get("hostname") or lookup_vendor(mac)
+        for mac, attrs in (
+            (m, n["attributes"]) for m, n in zip(macs, nodes, strict=True)
+        )
+    }
+
+
 # --- settings ----------------------------------------------------------------------
 
 
@@ -926,6 +1018,17 @@ class OpenWrtClientApsView(_ClientView):
         return await self._client_read(request, build)
 
 
+class OpenWrtClientTroubleView(_ClientView):
+    """Devices that keep dropping out, with reason (docs/trouble-devices.md)."""
+
+    url = f"{_INTEL_URL}/clients/trouble"
+    name = "api:openwrt_topology:intelligence:client_trouble"
+
+    async def get(self, request: web.Request) -> web.Response:
+        """Return the devices of the last seven days."""
+        return await self._client_read(request, trouble_view)
+
+
 class OpenWrtClientSettingsView(_ClientView):
     """Client stability settings: GET for readers, POST admin only."""
 
@@ -986,6 +1089,7 @@ def client_api_views() -> tuple[_ClientView, ...]:
     return (
         OpenWrtClientsView(),
         OpenWrtClientApsView(),
+        OpenWrtClientTroubleView(),
         OpenWrtClientSettingsView(),
         OpenWrtClientView(),
     )

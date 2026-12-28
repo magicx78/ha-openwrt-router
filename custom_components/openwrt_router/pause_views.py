@@ -53,6 +53,7 @@ from .pause_install import PauseAction, PauseInstaller, PauseInstallError
 from .pause_model import (
     MAX_NAME_LENGTH,
     MAX_PAUSED_MACS,
+    PauseState,
     is_pausable_mac,
     parse_devices,
 )
@@ -206,6 +207,11 @@ async def async_set_devices(
         for device in parse_devices(entry.options.get(OPTION_INTERNET_PAUSE_DEVICES))
         for mac in device.macs
     }
+    blocked = {
+        item.get("id")
+        for item in entry.options.get(OPTION_INTERNET_PAUSE_DEVICES) or ()
+        if isinstance(item, Mapping) and item.get("blocked") is True
+    }
     stored: dict[str, dict[str, Any]] = {}
     for item in wanted:
         mac = is_pausable_mac(item.get("mac")) if isinstance(item, dict) else None
@@ -219,6 +225,8 @@ async def async_set_devices(
             "name": name.strip()[:MAX_NAME_LENGTH] or mac,
             "macs": [mac],
         }
+        if stored[mac]["id"] in blocked:
+            stored[mac]["blocked"] = True
     _update(
         hass,
         entry,
@@ -227,6 +235,100 @@ async def async_set_devices(
             OPTION_INTERNET_PAUSE_ALL_USERS: all_users,
         },
     )
+
+
+def _pause_gateway(hass: HomeAssistant, mac: str | None = None) -> Any:
+    """The gateway that pauses; with ``mac`` the one that has this device."""
+    for entry in _gateways(hass):
+        if not pause_enabled(entry) or entry.state is not ConfigEntryState.LOADED:
+            continue
+        if mac is None or _device_id(entry, mac) is not None:
+            return entry
+    raise PauseRequestError("not_ready")
+
+
+def _device_id(entry: Any, mac: str) -> str | None:
+    for device in parse_devices(entry.options.get(OPTION_INTERNET_PAUSE_DEVICES)):
+        if mac in device.macs:
+            return device.device_id
+    return None
+
+
+async def _async_store_devices(hass: HomeAssistant, entry: Any, rows: list[Any]) -> Any:
+    """Store the list and wait until the gateway runs with it."""
+    options = {**entry.options, OPTION_INTERNET_PAUSE_DEVICES: rows}
+    hass.config_entries.async_update_entry(entry, options=options)
+    await hass.config_entries.async_reload(entry.entry_id)
+    return async_get_pause_controller(hass, entry.entry_id)
+
+
+async def async_add_and_pause(
+    hass: HomeAssistant, mac: str, name: str, context: Context
+) -> None:
+    """Pause a device, also one without a switch yet (newcomer_engine).
+
+    Raises:
+        PauseRequestError, PauseError: nothing is paused.
+        HomeAssistantError: a repair runs on the gateway.
+    """
+    if (key := is_pausable_mac(mac)) is None:
+        raise PauseRequestError("invalid_request")
+    entry = _pause_gateway(hass)
+    if key in protected_macs(hass, await async_own_macs(hass, entry)):
+        raise PauseRequestError("protected")
+    device_id = _device_id(entry, key)
+    controller = async_get_pause_controller(hass, entry.entry_id)
+    if device_id is None:
+        rows = list(entry.options.get(OPTION_INTERNET_PAUSE_DEVICES) or [])
+        if sum(len(d.macs) for d in parse_devices(rows)) >= MAX_PAUSED_MACS:
+            raise PauseRequestError("too_many")
+        device_id = secrets.token_hex(4)
+        # "blocked": put here by the list of new devices, which removes it again
+        rows.append(
+            {
+                "id": device_id,
+                "name": name.strip()[:MAX_NAME_LENGTH] or key,
+                "macs": [key],
+                "blocked": True,
+            }
+        )
+        controller = await _async_store_devices(hass, entry, rows)
+    if controller is None:
+        raise PauseRequestError("not_ready")
+    await controller.async_set(device_id, True, context)
+
+
+async def async_resume_and_remove(
+    hass: HomeAssistant, mac: str, context: Context
+) -> None:
+    """Undo :func:`async_add_and_pause`; a device someone chose keeps its switch."""
+    if (key := is_pausable_mac(mac)) is None:
+        return
+    if not pause_released():
+        return  # locked again: nothing renews the pause, it ends by itself
+    if all(_device_id(entry, key) is None for entry in _gateways(hass)):
+        return  # taken off the list in the meantime
+    entry = _pause_gateway(hass, key)
+    controller = async_get_pause_controller(hass, entry.entry_id)
+    if controller is None:
+        raise PauseRequestError("not_ready")
+    device_id = _device_id(entry, key)
+    await controller.async_set(str(device_id), False, context)
+    rows = list(entry.options.get(OPTION_INTERNET_PAUSE_DEVICES) or [])
+    kept = [r for r in rows if r.get("id") != device_id or r.get("blocked") is not True]
+    if len(kept) != len(rows):
+        await _async_store_devices(hass, entry, kept)
+
+
+def is_paused(hass: HomeAssistant, mac: str) -> bool | None:
+    """What the router confirmed for a device; None: not known."""
+    for entry in _gateways(hass):
+        controller = async_get_pause_controller(hass, entry.entry_id)
+        device_id = _device_id(entry, mac)
+        if controller is not None and device_id is not None:
+            state = controller.state(device_id)
+            return None if state is PauseState.UNKNOWN else state is PauseState.PAUSED
+    return None
 
 
 class _PauseView(_IntelView):

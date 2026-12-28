@@ -1372,10 +1372,16 @@ EVENT_UNUSUAL_USAGE = f"{DOMAIN}_unusual_usage_event"
 # --- Device records (docs/device-records.md): name, kind, owner, note -----------
 DATA_DEVICE_RECORDS = f"{DOMAIN}_device_records"
 DEVICE_RECORDS_STORE_KEY = f"{DOMAIN}.device_records"
+# --- New devices: tell and decide (docs/new-devices.md) ---------------------------
+DATA_NEWCOMERS = f"{DOMAIN}_newcomers"
+NEWCOMERS_STORE_KEY = f"{DOMAIN}.new_devices"
 # --- Router positions saved for everyone (panel_layout.py) -------------------------
 DATA_PANEL_LAYOUT = f"{DOMAIN}_panel_layout"
 PANEL_LAYOUT_STORE_KEY = f"{DOMAIN}.panel_layout"
 # --- Help with placing the routers (placement.py) -------------------------------
 DATA_PLACEMENT = f"{DOMAIN}_placement"
 PLACEMENT_STORE_KEY = f"{DOMAIN}.placement"
+# --- Printed emergency sheet (emergency_sheet.py) --------------------------------
+DATA_EMERGENCY_SHEET = f"{DOMAIN}_emergency_sheet"
+EMERGENCY_SHEET_STORE_KEY = f"{DOMAIN}.emergency_sheet"
 # --- end weekly report ---

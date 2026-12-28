@@ -757,11 +757,12 @@ Das Größenlimit entfernt sie erst nach allen anderen und nennt sie einzeln in
 `RetentionResult.limit_deleted_manual` (alle vom Limit entfernten stehen in
 `limit_deleted`).
 
-`plan_retention(router_id, records, policy, *, now=None, max_bytes=None)`:
+`plan_retention(router_id, records, policy, *, now=None, max_bytes=None, baselines=())`:
 
 - **Immer behalten**: geschützte Versionen (`KeepReason.PROTECTED`) und die neueste
   verwendbare Version (`usable` = Status `ok` und Validierung `unverified`/`valid`,
-  `KeepReason.NEWEST_VALID`). Sie zählen zuerst gegen die Grenzen.
+  `KeepReason.NEWEST_VALID`), dazu `baselines` (`KeepReason.BASELINE`): die aktuelle Basis und
+  die des letzten `drift_detected`. Sie zählen zuerst gegen die Grenzen.
 - GFS: je Tag/Woche/Monat im Fenster die neueste verwendbare Version
   (`KeepReason.DAILY`/`WEEKLY`/`MONTHLY`), gezählt in der Zeitzone von `now`. Nicht
   verwendbare Versionen vertreten nie einen Zeitraum; sie bleiben nur innerhalb des
@@ -940,7 +941,7 @@ Regeln zu `VersionMeta`:
 | `ConfigRef` | genau eins von `backup_id` / `router_id` (live); `ConfigRef.backup(id)`, `ConfigRef.live(router_id)` |
 | `ConfigChange` | `kind` (`added`/`removed`/`modified`/`reordered`/`not_comparable`), `config`, `section`, `option`, `section_type`, `before`, `after`, `area`, `risk`; Eigenschaft `secret` (über `is_secret_option`, kontextabhängig) |
 | `ConfigDiff` | `base`, `other`, `compared_at`, `changes`, `truncated`; Eigenschaften `has_changes`, `comparable_changes` (ohne `not_comparable`); `to_dict()` mit `counts` |
-| `DriftReport` | `router_id`, `baseline_backup_id`, `checked_at`, `drifted`, `diff`, `drift_id`, `ack_state`, `ignored_paths`, `baseline_rule`, `critical_count`, `unknown_count`, `secrets_comparable`, `rebaseline` (Abschnitt 11) |
+| `DriftReport` | `router_id`, `baseline_backup_id`, `checked_at`, `drifted`, `diff`, `drift_id`, `ack_state`, `ignored_paths`, `baseline_rule`, `critical_count`, `unknown_count`, `highest_risk`, `own_count` (beide setzt der Core, `core_drift`), `secrets_comparable`, `rebaseline` (Abschnitt 11) |
 | `Baseline` | `router_id`, `version_id`, `rule` (`BaselineRule`), `drift_id`, `decided_at` |
 | `CompatibilityCheck` | `compatible`, `issues` (`code`, `message`, `blocking`; `message` in `to_dict()` geschrubbt) |
 | `RestorePlan` | `plan_id`, `backup_id`, Quell-/Zielrouter, `provider_id`, `created_at`, `compatibility`, `steps`, `diff`, `live_checksum`, `requires_reboot`, `warnings`, `instructions`; Eigenschaft `checksum` (unmaskiert) |
@@ -1094,7 +1095,8 @@ assert ack.version_id is not None
    dieses Routers sein (sonst Fehler).
 2. `known_ack` – die neueste `known`-Bestätigung, deren Version noch verwendbar ist
    (sonst wird sie übersprungen).
-3. `newest_valid` – die neueste verwendbare Version.
+3. `newest_valid` – die neueste verwendbare Version, die nicht wegen einer Drift entstand
+   (`reason=drift`); gibt es nur solche, die neueste davon.
 
 `Baseline.rule` und `DriftReport.baseline_rule` sagen, welche Regel gegriffen hat. Kein
 Ergebnis ⇒ `None` (die API wirft dann `BackupNotFoundError` in `async_detect_drift`).
@@ -1900,6 +1902,7 @@ Erwartungen aus 1.43 statt beide Varianten miteinander.
 | 112 | Modul-Schlüssel (L3, §11.5): ein Satz zur Grenze; Modul-Schlüssel trennen Module gegen Versehen, nicht gegen feindlichen Code im selben Prozess. Nur Doku, kein Code. | Doku |
 | 113 | Guard (L4, §6.3): `ActionGuard(..., router_known: Callable[[str], bool] \| None = None)`, der Core übergibt die Registry-Abfrage; ohne ihn ist nur `-` bekannt. Ratenbegrenzte `active`-Aktion für eine unbekannte `router_id` (nicht `-`) ⇒ `DENIED` `unknown_router` (neu `REASON_UNKNOWN_ROUTER`), Sicherheitsring unter `-`, Entscheidung mit `router_id` `-`, Zähler `rate_unknown_router` (neu), kein Rate-Fenster. Eine Lookup-Funktion, die wirft, zählt als „unbekannt“. Vorher legte jede erfundene Kennung ein Fenster an und verdrängte ab 1024 die Fenster echter Router (deren Limit begann neu). | A (Parameter, Konstante, Zähler); B (Verhalten: unbekannte Router werden für ratenbegrenzte Aktionen abgelehnt) |
 | 114 | Maskierung (N1, §13): Ein Record kann sein Feld in mehreren Namensfeldern nennen (`key`, `name`, `field`, `param`, `parameter`, `setting`). Es werden jetzt ALLE Namensfelder geprüft: Trägt irgendeines einen geheimen Namen, werden die Werte maskiert, unabhängig von der Reihenfolge; die strenge Kennungs-Wertregel (#108) gilt nur, wenn keines geheim ist. Vorher beendete ein erlaubter Kennungsname (`sort_key`, `rule_key` …) die Prüfung, und z. B. `{"key":"sort_key","field":"password","value":…}` zeigte den Wert. | A (stellt das Verhalten von 1.44.0 wieder her) |
+| 115 | Drift: `DriftReport.highest_risk`, `own_count`, beide auch in den Daten von `configuration.drift_detected`; `plan_retention(..., baselines=())`, `KeepReason.BASELINE`; `newest_valid` nimmt eine Version mit `reason=drift` nur, wenn es keine andere gibt (vorher wurde ein unbestätigter Stand still zur Basis und die alte Basis noch am selben Tag gelöscht). | A (Felder), B (Basisregel) |
 
 ### 19.2 Die 14 Punkte von `config-manager` (Abgleich zu `5c9d248`)
 

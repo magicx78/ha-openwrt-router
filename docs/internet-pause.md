@@ -31,6 +31,9 @@ Eingerichtet wird nur das Gateway, also der Router mit dem Internet-Anschluss.
 Schalten dürfen Administratoren und Automationen. Andere Benutzer nur mit „Auch andere Benutzer von Home
 Assistant dürfen schalten“. Für die Karte im Panel muss das Panel außerdem für alle Benutzer offen sein.
 
+„Sperren“ bei einem [neuen Gerät](new-devices.md) nutzt dieselbe Pause und nimmt das Gerät dazu in die Auswahl auf.
+„Zurücknehmen“ dort beendet sie und nimmt es wieder heraus.
+
 ## Wenn etwas ausfällt
 
 - **Home Assistant fällt aus:** Das Internet ist nach höchstens 30 Minuten wieder da. Home Assistant

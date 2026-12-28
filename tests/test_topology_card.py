@@ -55,8 +55,9 @@ BUNDLE_VERSIONS = {
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
     "91d7638e80b1ef94cef853ebb9acb2ebfd1ff00d574f1cdc026d07261e5be091": "20261228-names-1",
+    "020da1152785b574b0826d883008eec51683457f0873074b4789bf3217dd575f": "20261228-r174-1",
     # replacing a router
-    "16c64abedab7979bf2e81f9044d88100b7e79c86d0432270b06ebb2c56e32044": "20261228-replace-2",
+    "511ad9e177f79b43fe9aa628749525c19d349e086b183efa48dd8394246d997f": "20261228-replace-3",
 }
 
 

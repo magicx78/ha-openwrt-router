@@ -49,6 +49,7 @@ from .api import (
 from .client_engine import async_get_client_stability, async_unload_client_stability
 from .const import (
     CONF_PROTOCOL,
+    DATA_NEWCOMERS,
     DEFAULT_PROTOCOL,
     DOMAIN,
     OPTION_ACL_AUTO_DEPLOY,
@@ -222,6 +223,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_device_records(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The device records are off (%s)", type(err).__name__)
+    # New devices: off until an administrator switches it on; after the records.
+    try:
+        from .newcomer_engine import async_setup_newcomers
+
+        await async_setup_newcomers(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No messages about new devices (%s)", type(err).__name__)
     # Router positions of the topology, saved for everyone.
     try:
         from .panel_layout import async_setup_panel_layout
@@ -236,6 +244,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_placement(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No help with placing routers (%s)", type(err).__name__)
+    # Printed emergency sheet: places and phone numbers the household entered.
+    try:
+        from .emergency_sheet import async_setup_emergency_sheet
+
+        await async_setup_emergency_sheet(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No emergency sheet (%s)", type(err).__name__)
     return True
 
 
@@ -1495,7 +1510,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     """Unload a switch entry on its own, a router entry through the chain."""
     if is_switch_entry(entry):
         return await _switch_setup.async_unload_switch_entry(hass, entry)
-    return await _async_unload_entry_router(hass, entry)
+    ok = await _async_unload_entry_router(hass, entry)
+    if ok:
+        # Network light: another router hosts the sensor now
+        from .lamp_entities import async_unload_network_light
+
+        async_unload_network_light(hass, entry.entry_id)
+    return ok
 
 
 @wraps(_async_remove_entry_router)
@@ -1513,6 +1534,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     except Exception as err:  # noqa: BLE001 - the removal goes on
         _LOGGER.warning("Wi-Fi night rest not cleaned up (%s)", type(err).__name__)
     await _async_remove_entry_router(hass, entry)
+    if (newcomers := hass.data.get(DATA_NEWCOMERS)) is not None:
+        newcomers.forget_router(entry.entry_id)
     # Weekly report: the removed router's records and rows go too
     try:
         from .weekly_engine import async_get_weekly_report
