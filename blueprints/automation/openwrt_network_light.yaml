@@ -1,0 +1,276 @@
+blueprint:
+  name: OpenWrt Netz-Ampel (Lampe)
+  description: >
+    Eine Lampe zeigt, ob Internet und WLAN in Ordnung sind. Grün: alles gut. Gelb:
+    das Internet läuft, aber etwas stimmt nicht. Rot: kein Internet. Du musst nur die
+    Lampe auswählen, der Rest ist schon eingestellt.
+
+
+    Zum Ausprobieren die fertige Automation speichern und im Menü oben rechts auf
+    „Aktionen ausführen“ tippen: Die Lampe zeigt nacheinander alle Farben und ist
+    danach wieder wie vorher.
+
+
+    Wichtig: Nimm eine Lampe, die ohne Internet funktioniert, zum Beispiel über Zigbee,
+    Matter, ESPHome oder eine Hue Bridge. Eine Lampe, die Home Assistant nur über die
+    Cloud des Herstellers erreicht, kann einen Internet-Ausfall nicht anzeigen.
+
+
+    Eine Lampe ohne Farbe geht auch: aus ist gut, schwach leuchten heißt Gelb, hell
+    leuchten heißt Rot. Kann sie nicht gedimmt werden, leuchtet sie nur bei Rot.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_network_light.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    lamp:
+      name: Lampe
+      selector:
+        entity:
+          filter:
+            - domain: light
+    keep_green:
+      name: Grün leuchten, solange alles gut ist
+      description: >
+        An: Die Lampe gehört ganz der Ampel. Aus: Du kannst die Lampe normal benutzen.
+        Sie wird nur bei Gelb und Rot übernommen, leuchtet danach eine Minute grün und
+        ist dann wieder wie vorher.
+      default: true
+      selector:
+        boolean:
+    night:
+      name: Nachts
+      icon: mdi:weather-night
+      collapsed: true
+      input:
+        night_mode:
+          name: Nachts soll die Lampe
+          default: dim
+          selector:
+            select:
+              options:
+                - {value: dim, label: schwach leuchten}
+                - {value: "off", label: nichts anzeigen}
+                - {value: same, label: leuchten wie am Tag}
+        night_start:
+          name: Nacht beginnt um
+          default: "22:00:00"
+          selector:
+            time:
+        night_end:
+          name: Nacht endet um
+          default: "07:00:00"
+          selector:
+            time:
+        night_brightness:
+          name: Helligkeit in der Nacht
+          default: 5
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+    more:
+      name: Weitere Einstellungen
+      icon: mdi:cog
+      collapsed: true
+      input:
+        day_brightness:
+          name: Helligkeit am Tag
+          default: 60
+          selector:
+            number:
+              min: 1
+              max: 100
+              unit_of_measurement: "%"
+        network_light:
+          name: Netz-Ampel
+          description: Nur ändern, wenn du den Sensor „Netz-Ampel“ umbenannt hast.
+          default: sensor.openwrt_network_light
+          selector:
+            entity:
+              filter:
+                - integration: openwrt_router
+                  domain: sensor
+                  device_class: enum
+
+triggers:
+  - trigger: state
+    entity_id: !input network_light
+    to: [green, yellow, red]
+    id: colour
+  # No statement for a long time: the light must not claim anything.
+  - trigger: state
+    entity_id: !input network_light
+    to: [unknown, unavailable]
+    for: "00:10:00"
+    id: nothing
+  - trigger: time
+    at: !input night_start
+    id: evening
+  - trigger: time
+    at: !input night_end
+    id: morning
+  - trigger: homeassistant
+    event: start
+    id: start
+  # Somebody used the wall switch.
+  - trigger: state
+    entity_id: !input lamp
+    from: unavailable
+    to: ["on", "off"]
+    id: lamp_back
+
+variables:
+  lamp: !input lamp
+  sensor: !input network_light
+  keep_green: !input keep_green
+  night_mode: !input night_mode
+  night_start: !input night_start
+  night_end: !input night_end
+  night_brightness: !input night_brightness
+  day_brightness: !input day_brightness
+  why: "{{ trigger.id | default('test') }}"
+  colour: "{{ states(sensor) }}"
+  after_problem: >-
+    {{ why in ['colour', 'nothing'] and trigger.from_state is not none
+       and trigger.from_state.state in ['yellow', 'red'] }}
+  colours: {green: [0, 255, 0], yellow: [255, 160, 0], red: [255, 0, 0]}
+  kind: >-
+    {% set modes = state_attr(lamp, 'supported_color_modes') or [] %}
+    {{ 'colour' if modes | select('in', ['hs', 'rgb', 'rgbw', 'rgbww', 'xy']) | list
+       else 'white' if modes | reject('eq', 'onoff') | list else 'plain' }}
+  night: >-
+    {% set t = now().strftime('%H:%M:%S') %}
+    {{ (night_start <= t < night_end) if night_start <= night_end
+       else (t >= night_start or t < night_end) }}
+  # Brightness in percent; 0: the light shows nothing.
+  level: >-
+    {% set dark = night and night_mode == 'dim' %}
+    {% set base = (night_brightness if dark else day_brightness) | int %}
+    {% if colour not in colours or (night and night_mode == 'off') %} 0
+    {% elif colour == 'green' and (kind != 'colour' or not keep_green) %} 0
+    {% elif kind == 'colour' or (kind == 'white' and colour == 'red') %} {{ base }}
+    {% elif kind == 'white' %} {{ [1, base // 4] | max }}
+    {% else %} {{ 100 if colour == 'red' and not dark else 0 }}
+    {% endif %}
+  # What the lamp was like before the network light took it. It exists only
+  # while the lamp is taken, and not after a restart of Home Assistant.
+  scene_id: "openwrt_{{ this.entity_id | replace('.', '_') }}"
+  kept: "{{ states['scene.' ~ scene_id] is not none }}"
+
+conditions:
+  - "{{ has_value(lamp) }}"
+
+actions:
+  - choose:
+      # Started by hand: show every colour once.
+      - conditions: "{{ why == 'test' }}"
+        sequence:
+          - action: scene.create
+            data:
+              scene_id: "{{ scene_id }}_test"
+              snapshot_entities: ["{{ lamp }}"]
+          - repeat:
+              for_each: [green, yellow, red]
+              sequence:
+                - choose:
+                    - conditions: "{{ kind == 'colour' }}"
+                      sequence:
+                        - action: light.turn_on
+                          target:
+                            entity_id: !input lamp
+                          data:
+                            rgb_color: "{{ colours[repeat.item] }}"
+                            brightness_pct: !input day_brightness
+                    - conditions: "{{ kind == 'white' and repeat.item != 'green' }}"
+                      sequence:
+                        - action: light.turn_on
+                          target:
+                            entity_id: !input lamp
+                          data:
+                            brightness_pct: >-
+                              {{ day_brightness | int if repeat.item == 'red'
+                                 else [1, day_brightness | int // 4] | max }}
+                    - conditions: "{{ repeat.item == 'red' }}"
+                      sequence:
+                        - action: light.turn_on
+                          target:
+                            entity_id: !input lamp
+                  default:
+                    - action: light.turn_off
+                      target:
+                        entity_id: !input lamp
+                - delay: "00:00:03"
+          - action: scene.turn_on
+            target:
+              entity_id: "scene.{{ scene_id }}_test"
+          - action: scene.delete
+            target:
+              entity_id: "scene.{{ scene_id }}_test"
+
+      # The lamp was switched off by hand: the evening does not light it again.
+      - conditions: "{{ why == 'evening' and is_state(lamp, 'off') }}"
+        sequence: []
+
+      - conditions: "{{ level > 0 }}"
+        sequence:
+          - if: >-
+              {{ not keep_green and not kept
+                 and (is_state(lamp, 'off')
+                      or (why == 'colour' and trigger.from_state is not none
+                          and trigger.from_state.state == 'green')) }}
+            then:
+              - action: scene.create
+                data:
+                  scene_id: "{{ scene_id }}"
+                  snapshot_entities: ["{{ lamp }}"]
+          - action: light.turn_on
+            target:
+              entity_id: !input lamp
+            data: >-
+              {{ {'rgb_color': colours[colour], 'brightness_pct': level}
+                 if kind == 'colour' else
+                 {'brightness_pct': level} if kind == 'white' else {} }}
+
+      # Nothing to show, and the lamp belongs to the network light.
+      - conditions: "{{ keep_green }}"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input lamp
+
+      # The trouble is over: green for a minute, then as before.
+      - conditions: "{{ kept }}"
+        sequence:
+          - if: >-
+              {{ after_problem and colour == 'green' and kind == 'colour'
+                 and is_state(lamp, 'on') and not night }}
+            then:
+              - action: light.turn_on
+                target:
+                  entity_id: !input lamp
+                data:
+                  rgb_color: "{{ colours.green }}"
+                  brightness_pct: !input day_brightness
+              - delay: "00:01:00"
+          # Switched off by hand meanwhile: it stays off.
+          - if: "{{ is_state(lamp, 'on') }}"
+            then:
+              - action: scene.turn_on
+                target:
+                  entity_id: "scene.{{ scene_id }}"
+          - action: scene.delete
+            target:
+              entity_id: "scene.{{ scene_id }}"
+
+      # Home Assistant restarted during the trouble: how the lamp was is forgotten.
+      - conditions: "{{ after_problem or (why == 'evening' and colour in ['yellow', 'red']) }}"
+        sequence:
+          - action: light.turn_off
+            target:
+              entity_id: !input lamp
+
+# A change during the green minute counts at once.
+mode: restart

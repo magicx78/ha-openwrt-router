@@ -88,6 +88,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **„Mein Internet geht nicht“:** Ein Knopf in „Einfach“ prüft dein Gerät, WLAN, Router und Internet und sagt in einem Satz, woran es liegt und was du tun kannst. Mehr dazu: [`docs/internet-help.md`](docs/internet-help.md).
 
+**Netz-Ampel:** Ein Sensor sagt grün, gelb oder rot, ob Internet und WLAN in Ordnung sind, und warum. Mit der Vorlage „Netz-Ampel“ zeigt es eine Lampe, zum Beispiel im Flur; du wählst nur die Lampe aus. Sie muss ohne Hersteller-Cloud funktionieren. Mehr dazu: [`docs/network-light.md`](docs/network-light.md).
+
 **Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
 
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.
@@ -261,8 +263,9 @@ Lets a language model answer questions about your network ("Which router has the
 
 ### 🔔 Fertige Automationen (Blueprints)
 
-Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Dienst für die Meldung eintragen, zum Beispiel `notify.mobile_app_meinhandy`.
+Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Dienst für die Meldung eintragen, zum Beispiel `notify.mobile_app_meinhandy`, bei der Netz-Ampel die Lampe.
 
+- [Netz-Ampel](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_network_light.yaml): eine Lampe zeigt grün, gelb oder rot, nachts schwächer, auf Wunsch nur bei Störungen ([Anleitung](docs/network-light.md)).
 - [Neues Gerät im WLAN](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_new_device_notify.yaml): meldet ein Gerät, das noch kein Router gesehen hat.
 - [Router nicht erreichbar](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_router_down_notify.yaml): eine Automation für alle Router, auf Wunsch mit Entwarnung.
 - [Internet weg](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_internet_outage_notify.yaml): meldet den Ausfall und danach, wie lange er gedauert hat.

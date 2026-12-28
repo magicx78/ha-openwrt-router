@@ -86,6 +86,7 @@ ha-openwrt-router/
 │   ├── vpn_devices.py          # Neues Gerät ins WireGuard holen (docs/vpn-devices.md): Schlüssel, freie Adresse, Liste der hier angelegten Geräte, zwei Admin-Routen; einziger Nutzer von api.async_read_tunnel_facts, async_add_tunnel_peer, async_remove_tunnel_peer; der private Schlüssel steht nur in der einen Antwort; Option vpn_add_devices, ab Werk aus
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
+│   ├── lamp_*.py               # Netz-Ampel (docs/network-light.md): Regeln und Beruhigung (lamp_model, reine Logik), ein Sensor für alle Router (lamp_entities, feste Entitäts-ID sensor.openwrt_network_light, weil der Blueprint openwrt_network_light.yaml sie voreinstellt), liest nur Speicher; Rot heißt immer „kein Internet“
 │   ├── placement*.py          # Hilfe beim Aufstellen (docs/router-placement.md): Rundgang mit dem Handy; Regeln (placement_model, reine Logik), Messung, Speicher und Admin-Routen (placement); liest nur auf Abruf über api.async_rf_assoclist, speichert Räume, kein Gerät
 │   ├── internet_help.py        # Knopf „Mein Internet geht nicht“ (docs/internet-help.md): Regeln für den einen Satz (reine Logik), Sammeln nur auf Knopfdruck, Route `internet_help`; Prüfungen in api.async_help_*, nur lesend
 │   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)
@@ -112,7 +113,7 @@ ha-openwrt-router/
 │   ├── test_memory_leak_v1178.py    # Heap + RSS regression checks
 │   ├── test_sshpass_security_v1179.py  # No '-p <pw>' in argv
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
-│   ├── test_unique_ids_snapshot_v1494.py  # 131 unique_ids eines Gateways (Grenzen im Docstring)
+│   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
 │   └── …                       # über 14 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat), …
@@ -217,10 +218,10 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   Test gegen die aufgezeichnete Aufrufliste bzw. die unique_ids des vorigen
   Release-Stands (`tests/test_wifi_switch_ids_v1492.py`,
   `tests/test_unique_ids_snapshot_v1494.py`).
-- `tests/test_unique_ids_snapshot_v1494.py` hält 131 unique_ids eines Gateways fest
-  (Modell `tests/full_router_kit.py`, zwei Polls ohne SSH): 110 bei ausgeschalteten
+- `tests/test_unique_ids_snapshot_v1494.py` hält 132 unique_ids eines Gateways fest
+  (Modell `tests/full_router_kit.py`, zwei Polls ohne SSH): 111 bei ausgeschalteten
   Enterprise-Modulen (statische, WAN-, Schnittstellen-, Port-, AP- und DHCP-Pool-Sensoren,
-  WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität), 12 WLAN-unique_ids
+  WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität, Netz-Ampel), 12 WLAN-unique_ids
   des iwinfo-Wegs (Schalter nach ifname, Rausch-/Signal-Sensoren), 9 mit Traffic. Nicht
   abgedeckt: WiFi RF, Netzwerkdiagnose, Security Center, Configuration Manager, Network
   Intelligence, Client-Stabilität, Internet-Pause (`…_internet_{Gerät}`, geprüft in `test_pause_panel.py`), Fernzugriff (`…_remote_*`, geprüft in `test_remote_access.py`), Traffic-Client-Sensoren, `…_hwmode`, WLAN über

@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Netz-Ampel** ([docs/network-light.md](docs/network-light.md)): neuer Sensor `sensor.openwrt_network_light` für das ganze
+  Heimnetz, grün, gelb oder rot, mit dem Grund in einem Satz. Kurze Aussetzer ändern nichts. Mit dem Blueprint
+  „Netz-Ampel“ zeigt es eine Lampe: nur die Lampe auswählen, nachts dimmt sie, ohne Farbe geht es auch, und auf Wunsch
+  meldet sie sich nur bei Störungen und ist danach wieder wie vorher. Kein zusätzlicher Router-Aufruf.
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

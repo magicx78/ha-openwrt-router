@@ -1,0 +1,247 @@
+"""The blueprint "Netz-Ampel", run by a real Home Assistant core."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import frame
+from homeassistant.setup import async_setup_component
+
+import test_blueprints as tb
+
+NAME = "openwrt_network_light.yaml"
+SENSOR = "sensor.openwrt_network_light"
+LAMP = "light.flur"
+WARM = {"brightness": 200, "color_mode": "color_temp", "color_temp_kelvin": 2700}
+COLOUR = ["color_temp", "xy"]
+NO_NIGHT = {"night_start": "00:00:00", "night_end": "00:00:00"}
+NIGHT = {"night_start": "00:00:00", "night_end": "23:59:59"}
+GREEN, YELLOW, RED = [0, 255, 0], [255, 160, 0], [255, 0, 0]
+
+
+@pytest.fixture(autouse=True)
+def _quick(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The same blueprint without its waiting times."""
+    monkeypatch.setattr(frame._hass, "hass", frame._hass.hass)
+    text = (tb.FOLDER / NAME).read_text()
+    for wait in ('delay: "00:01:00"', 'delay: "00:00:03"', 'for: "00:10:00"'):
+        assert text.count(wait) == 1
+        text = text.replace(wait, f"{wait.split(':')[0]}: {{milliseconds: 60}}")
+    folder = tmp_path / "quick"
+    folder.mkdir()
+    (folder / NAME).write_text(text)
+    monkeypatch.setattr(tb, "FOLDER", folder)
+
+
+class Lamp:
+    """A lamp that does what it is told and remembers it."""
+
+    def __init__(self, hass: HomeAssistant, modes: list[str]) -> None:
+        self.hass, self.modes = hass, modes
+        self.did: list[Any] = []
+        for service in ("turn_on", "turn_off"):
+            hass.services.async_register("light", service, self._serve)
+
+    def set(self, state: str, **attributes: Any) -> None:
+        self.hass.states.async_set(
+            LAMP, state, {"supported_color_modes": self.modes, **attributes}
+        )
+
+    async def _serve(self, call: ServiceCall) -> None:
+        data = {k: v for k, v in call.data.items() if k != "entity_id"}
+        if call.service == "turn_off":
+            self.did.append("off")
+            self.set("off")
+            return
+        self.did.append(
+            (data.get("rgb_color"), data.get("brightness_pct"))
+            if not data or "brightness_pct" in data
+            else data
+        )
+        self.set("on", **data)
+
+
+@asynccontextmanager
+async def ampel(
+    tmp_path: Path, modes: list[str] = COLOUR, **inputs: Any
+) -> AsyncIterator[tuple[HomeAssistant, Lamp]]:
+    values = {**NO_NIGHT, "lamp": LAMP, **inputs}
+    async with tb._run(tmp_path, NAME, **values) as (hass, _sent):
+        assert await async_setup_component(hass, "homeassistant", {})
+        assert await async_setup_component(hass, "scene", {})
+        await hass.async_block_till_done()
+        lamp = Lamp(hass, modes)
+        lamp.set("on", **WARM)
+        yield hass, lamp
+
+
+async def show(hass: HomeAssistant, *colours: str) -> None:
+    for colour in colours:
+        hass.states.async_set(SENSOR, colour)
+        await hass.async_block_till_done()
+        await asyncio.sleep(0.15)
+        await hass.async_block_till_done()
+
+
+def scenes(hass: HomeAssistant) -> int:
+    return len(hass.states.async_all("scene"))
+
+
+async def test_only_the_lamp_is_chosen(tmp_path: Path) -> None:
+    async with ampel(tmp_path) as (hass, lamp):
+        await show(hass, "green", "yellow", "red", "green")
+        assert lamp.did == [(GREEN, 60), (YELLOW, 60), (RED, 60), (GREEN, 60)]
+        # a router entry reloads: the lamp says nothing new
+        hass.states.async_set(SENSOR, "unknown")
+        await hass.async_block_till_done()
+        assert len(lamp.did) == 4
+        await asyncio.sleep(0.15)
+        await hass.async_block_till_done()
+        assert lamp.did[4:] == ["off"]
+        assert scenes(hass) == 0
+
+
+async def test_the_lamp_comes_back_as_it_was(tmp_path: Path) -> None:
+    async with ampel(tmp_path, keep_green=False) as (hass, lamp):
+        await show(hass, "green")
+        assert lamp.did == []
+        await show(hass, "yellow", "red")
+        assert scenes(hass) == 1
+        await show(hass, "green")
+        assert lamp.did[:3] == [(YELLOW, 60), (RED, 60), (GREEN, 60)]
+        assert lamp.did[3]["color_temp_kelvin"] == 2700
+        assert lamp.did[3]["brightness"] == 200
+        assert (len(lamp.did), scenes(hass)) == (4, 0)
+
+
+async def test_a_lamp_that_was_off_goes_off_again(tmp_path: Path) -> None:
+    async with ampel(tmp_path, keep_green=False) as (hass, lamp):
+        lamp.set("off")
+        # first state after a start: off is off, no doubt about that
+        await show(hass, "red", "green")
+        assert lamp.did == [(RED, 60), (GREEN, 60), "off"]
+
+
+async def test_trouble_during_the_green_minute(tmp_path: Path) -> None:
+    async with ampel(tmp_path, keep_green=False) as (hass, lamp):
+        await show(hass, "green", "red")
+        hass.states.async_set(SENSOR, "green")
+        await asyncio.sleep(0.02)
+        await show(hass, "red", "green")
+        assert lamp.did[-1]["color_temp_kelvin"] == 2700
+        assert scenes(hass) == 0
+
+
+async def test_switched_off_by_hand_stays_off(tmp_path: Path) -> None:
+    async with ampel(tmp_path, keep_green=False) as (hass, lamp):
+        await show(hass, "green", "red")
+        lamp.set("off")
+        await show(hass, "green")
+        assert lamp.did == [(RED, 60)]
+        assert scenes(hass) == 0
+
+
+async def test_restart_during_trouble_does_not_keep_red(tmp_path: Path) -> None:
+    async with ampel(tmp_path, keep_green=False) as (hass, lamp):
+        lamp.set("on", rgb_color=RED)  # from before the restart
+        await show(hass, "red")
+        assert scenes(hass) == 0
+        await show(hass, "green")
+        assert lamp.did == [(RED, 60), "off"]
+
+
+@pytest.mark.parametrize(
+    ("modes", "expected"),
+    [
+        (["brightness"], ["off", (None, 15), (None, 60), "off"]),
+        (["color_temp"], ["off", (None, 15), (None, 60), "off"]),
+        (["onoff"], ["off", "off", (None, None), "off"]),
+    ],
+)
+async def test_without_colours(
+    tmp_path: Path, modes: list[str], expected: list[Any]
+) -> None:
+    async with ampel(tmp_path, modes) as (hass, lamp):
+        await show(hass, "green", "yellow", "red", "green")
+        assert lamp.did == expected
+
+
+@pytest.mark.parametrize(
+    ("mode", "modes", "expected"),
+    [
+        ("dim", COLOUR, [(GREEN, 5), (RED, 5)]),
+        ("same", COLOUR, [(GREEN, 60), (RED, 60)]),
+        ("off", COLOUR, ["off", "off"]),
+        ("dim", ["onoff"], ["off", "off"]),
+    ],
+)
+async def test_at_night(
+    tmp_path: Path, mode: str, modes: list[str], expected: list[Any]
+) -> None:
+    async with ampel(tmp_path, modes, night_mode=mode, **NIGHT) as (hass, lamp):
+        await show(hass, "green", "red")
+        assert lamp.did == expected
+
+
+@pytest.mark.parametrize(("lit", "expected"), [(True, [(RED, 5)]), (False, [])])
+async def test_evening(tmp_path: Path, lit: bool, expected: list[Any]) -> None:
+    async with ampel(tmp_path, night_start=tb._clock(2), night_end=tb._clock(3600)) as (
+        hass,
+        lamp,
+    ):
+        await show(hass, "red")
+        if not lit:
+            lamp.set("off")
+        lamp.did.clear()
+        await asyncio.sleep(2.5)
+        await hass.async_block_till_done()
+        assert lamp.did == expected
+
+
+async def test_evening_gives_the_lamp_back(tmp_path: Path) -> None:
+    async with ampel(
+        tmp_path,
+        keep_green=False,
+        night_mode="off",
+        night_start=tb._clock(2),
+        night_end=tb._clock(3600),
+    ) as (hass, lamp):
+        await show(hass, "green", "red")
+        await asyncio.sleep(2.5)
+        await hass.async_block_till_done()
+        assert lamp.did[-1]["color_temp_kelvin"] == 2700
+
+
+async def test_wall_switch(tmp_path: Path) -> None:
+    async with ampel(tmp_path) as (hass, lamp):
+        hass.states.async_set(LAMP, "unavailable")
+        await show(hass, "red")
+        assert lamp.did == []
+        lamp.set("on", **WARM)
+        await hass.async_block_till_done()
+        assert lamp.did == [(RED, 60)]
+
+
+@pytest.mark.parametrize("modes", [COLOUR, ["brightness"], ["onoff"]])
+async def test_started_by_hand(tmp_path: Path, modes: list[str]) -> None:
+    async with ampel(tmp_path, modes) as (hass, lamp):
+        lamp.set("on", brightness=200)
+        await hass.services.async_call(
+            "automation",
+            "trigger",
+            {"entity_id": hass.states.async_all("automation")[0].entity_id},
+            blocking=True,
+        )
+        await asyncio.sleep(0.4)
+        await hass.async_block_till_done()
+        assert len(lamp.did) == 4
+        assert hass.states.get(LAMP).state == "on"
+        if modes != ["onoff"]:
+            assert hass.states.get(LAMP).attributes["brightness"] == 200
+        assert scenes(hass) == 0
