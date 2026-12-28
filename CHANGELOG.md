@@ -4,8 +4,20 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Geräte in den Dashboard-Karten ordnen.** In der Karte „Netzwerk-Topologie“ zeigt der Reiter „Geräte“ jetzt wahlweise
+  „Online“, „Offline“ oder „Alle“, sortiert nach Name, zuletzt verbunden oder gesehen, Router oder Empfang (schwächster
+  zuerst). Der Browser merkt sich die Wahl. Die große Karte hat dieselbe Sortierung und den Filter „Offline“.
+- **Zeitpunkt „zuletzt gesehen“ je Gerät.** Geräte-Tracker haben bei Abwesenheit das neue Attribut `last_seen`. Es
+  übersteht einen Neustart von Home Assistant. Für Geräte, die beim Update schon weg sind, ist noch keine Zeit bekannt;
+  sie kommt, sobald das Gerät wieder einmal da war.
+
 ### Fixed
 
+- **Nicht verbundene Geräte in der Suche der Karten:** „vor 2 Std.“ meinte nach einem Neustart von Home Assistant den
+  Neustart, nicht das Gerät. Jetzt steht dort die echte Zeit oder keine. Vor dem Namen steht auch nicht mehr der Name
+  des Routers, und der Name aus der Geräteakte gilt auch hier.
 - **Aktionen über den KI-Zugang fehlten im Audit-Log des Routers.** Sie standen nur im allgemeinen Log, weil der
   Eintrag den Router nur in den Einzelheiten nannte. Jetzt gehören Einträge `llm_connector.action` zum Router und
   erscheinen auch in seiner Diagnose. Ältere Einträge bleiben, wie sie sind.

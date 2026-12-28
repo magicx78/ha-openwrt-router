@@ -88,7 +88,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 Vier Karten für dein eigenes Dashboard: eine kleine („Läuft alles?“), eine große, die eine ganze
 Seite füllt, die Netzwerk-Topologie als Zeichnung (wer hängt an wem?) und das ganze Netzwerk-Panel
 als Karte. Die große und die Topologie haben eine Gerätesuche nach Name oder MAC-Adresse. Was sie zeigen, stellst du im Karten-Editor
-ein, in der Ansicht „Einfach“ oder „Experte“. Anleitung: [docs/dashboard-cards.md](docs/dashboard-cards.md)
+ein, in der Ansicht „Einfach“ oder „Experte“. Geräte lassen sich nach online und offline trennen und nach Name, Zeit, Router oder Empfang sortieren. Anleitung: [docs/dashboard-cards.md](docs/dashboard-cards.md)
 
 ![Kleine Dashboard-Karte](docs/images/dashboard-cards/klein.jpg)
 

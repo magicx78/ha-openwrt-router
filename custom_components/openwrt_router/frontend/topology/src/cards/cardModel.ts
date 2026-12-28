@@ -5,8 +5,8 @@
  * disagree on names, counts or problems (collectProblems is the one count).
  */
 
-import type { DeviceRecord } from '../records/recordApi';
-import { recordText } from '../records/recordModel';
+import type { DeviceRecord, KnownDevice } from '../records/recordApi';
+import { knownManufacturer, recordText } from '../records/recordModel';
 import type { AccessPoint, Client, Gateway, NodeStatus, PortStat, SwitchNode, TopologyData } from '../types';
 import { signalQuality } from '../layout';
 import { clientDisplayName } from '../utils/clientName';
@@ -196,8 +196,8 @@ export interface DeviceRow {
   vlan?: number;
   webUrl?: string;
   record?: DeviceRecord;
-  /** Away devices: when Home Assistant last saw a change (ms). */
-  lastChanged?: number;
+  /** Away devices: when a router last saw it (ms); missing while unknown. */
+  lastSeen?: number;
 }
 
 export function deviceRows(data: TopologyData): DeviceRow[] {
@@ -235,32 +235,101 @@ export const recentDevices = (rows: DeviceRow[]): DeviceRow[] =>
 export const topDevices = (rows: DeviceRow[]): DeviceRow[] =>
   rows.filter(d => (d.bytes ?? 0) > 0).sort((a, b) => b.bytes! - a.bytes!);
 
-interface HassState { state?: string; last_changed?: string; attributes?: Record<string, unknown> }
+interface HassState { state?: string; attributes?: Record<string, unknown> }
 export interface HassRegistries {
   states?: Record<string, HassState | undefined>;
   entities?: Record<string, { platform?: string; device_id?: string | null } | undefined>;
-  devices?: Record<string, { config_entries?: string[] } | undefined>;
+  devices?: Record<string, { config_entries?: string[]; name?: string | null; name_by_user?: string | null } | undefined>;
 }
 
-/** This integration's device trackers that are away: the search finds them, too. */
-export function awayDevices(hass: HassRegistries | null, present: DeviceRow[]): DeviceRow[] {
+/** MAC in lower case -> what the device list of the backend knows. */
+export type KnownMap = ReadonlyMap<string, KnownDevice>;
+
+/**
+ * This integration's device trackers that are away. Their display name starts
+ * with the router they belong to ("Flur Handy"), which says nothing here.
+ * `known` adds the names given by the user, the last address and the record.
+ */
+export function awayDevices(hass: HassRegistries | null, present: DeviceRow[], known: KnownMap = new Map()): DeviceRow[] {
   const here = new Set(present.map(d => d.mac.toLowerCase()));
+  const text = (v: unknown): string => (typeof v === 'string' ? v : '');
   const rows: DeviceRow[] = [];
   for (const [id, entity] of Object.entries(hass?.entities ?? {})) {
     if (entity?.platform !== 'openwrt_router' || !id.startsWith('device_tracker.')) continue;
     const st = hass?.states?.[id];
-    const mac = typeof st?.attributes?.mac === 'string' ? st.attributes.mac : '';
+    const mac = text(st?.attributes?.mac);
     if (st?.state !== 'not_home' || !mac || here.has(mac.toLowerCase())) continue;
     here.add(mac.toLowerCase());
-    const manufacturer = typeof st.attributes?.vendor === 'string' ? st.attributes.vendor : '';
-    const changed = Date.parse(st.last_changed ?? '');
+    const k = known.get(mac.toLowerCase());
+    const router = hass?.devices?.[entity.device_id ?? ''];
+    const prefix = `${router?.name_by_user || router?.name || ''} `;
+    const full = text(st.attributes?.friendly_name);
+    const manufacturer = (k && knownManufacturer(k)) ?? text(st.attributes?.vendor);
+    // `last_changed` is no answer: a restart of Home Assistant sets it anew.
+    const seen = Date.parse(text(st.attributes?.last_seen));
     rows.push({
-      id: `away:${mac}`, kind: 'away', name: clientDisplayName({ mac, hostname: String(st.attributes?.friendly_name ?? mac), manufacturer }), hostname: '', ip: '', mac,
+      id: `away:${mac}`, kind: 'away', name: clientDisplayName({
+        mac, manufacturer, haName: k?.ha_name ?? undefined, randomMac: k?.random_mac,
+        hostname: k?.hostname ?? (prefix.length > 1 && full.startsWith(prefix) ? full.slice(prefix.length) : full),
+      }),
+      hostname: k?.hostname ?? '', ip: k?.ip ?? '', mac,
       manufacturer, routerId: '', where: '', link: 'unknown', band: '', status: 'offline', stale: false,
-      lastChanged: Number.isFinite(changed) ? changed : undefined,
+      record: k?.record ?? undefined, lastSeen: Number.isFinite(seen) ? seen : undefined,
     });
   }
   return rows;
+}
+
+// ── Order ────────────────────────────────────────────────────────────────
+
+export type DeviceShow = 'online' | 'offline' | 'all';
+export type DeviceSort = 'name' | 'recent' | 'router' | 'signal';
+
+/** Absent devices have no router and no reception. */
+export const sortsFor = (show: DeviceShow): DeviceSort[] =>
+  show === 'offline' ? ['recent', 'name'] : ['name', 'recent', 'router', 'signal'];
+
+/** The user's choice if it fits the list, else its natural order. */
+export const effectiveSort = (show: DeviceShow, chosen: DeviceSort | null): DeviceSort =>
+  chosen && sortsFor(show).includes(chosen) ? chosen : sortsFor(show)[0];
+
+/** A copy in order. Present devices always come before absent ones, unknown values last. */
+export function sortDevices(rows: DeviceRow[], sort: DeviceSort): DeviceRow[] {
+  const last = Number.POSITIVE_INFINITY;
+  const byName = (a: DeviceRow, b: DeviceRow): number => a.name.localeCompare(b.name, 'de', { numeric: true });
+  // Smaller = earlier: the newest connection, the last one to leave, the weakest signal.
+  const value = (d: DeviceRow): number =>
+    sort === 'signal' ? d.signal ?? last
+      : sort !== 'recent' ? 0
+      : d.kind === 'away' ? (d.lastSeen === undefined ? last : -d.lastSeen)
+      : d.stale ? last : d.since ?? last;
+  const compare = (a: number, b: number): number => (a === b ? 0 : a < b ? -1 : 1);
+  return [...rows].sort((a, b) =>
+    Number(a.kind === 'away') - Number(b.kind === 'away')
+    || compare(value(a), value(b))
+    || (sort === 'router' ? a.where.localeCompare(b.where, 'de', { numeric: true }) : 0)
+    || byName(a, b));
+}
+
+/** The remembered order of the device lists, per browser. */
+export const LIST_KEY = 'openwrt-cards-devices';
+export interface ListChoice { show: DeviceShow; sort: DeviceSort | null }
+type ChoiceStore = Pick<Storage, 'getItem' | 'setItem'>;
+const browserStore = (): ChoiceStore | null => {
+  try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
+};
+
+export function loadListChoice(store: ChoiceStore | null = browserStore()): ListChoice {
+  let raw: Partial<ListChoice> | null = null;
+  try { raw = JSON.parse(store?.getItem(LIST_KEY) ?? 'null'); } catch { /* the default */ }
+  return {
+    show: raw?.show === 'offline' || raw?.show === 'all' ? raw.show : 'online',
+    sort: sortsFor('all').find(s => s === raw?.sort) ?? null,
+  };
+}
+
+export function saveListChoice(choice: ListChoice, store: ChoiceStore | null = browserStore()): void {
+  try { store?.setItem(LIST_KEY, JSON.stringify(choice)); } catch { /* nothing remembered */ }
 }
 
 export const routerAsDevice = (r: RouterRow): DeviceRow => ({
