@@ -4,6 +4,12 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### Funkanalyse an ap3 (2026-12-28, docs/plans/2026-12-21-wlan-funkanalyse-last.md)
+
+- [x] Nach 24 Stunden ausgewertet, samt Gegenprobe ohne Funkanalyse (Abschnitt 6.1): Sie belastet den Router nicht messbar. Die
+  höhere Last seit dem Mittag kommt von etwas anderem und steht als „Lastschübe“ in der TODO-Liste.
+- [x] WiFi-Status „Bereit“ an der echten Anlage in den Diagnosedaten gesehen, ohne Lesefehler.
+
 ### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)
 
 - [x] Mit 1.76.0 an der echten Anlage angesehen: WLANs mit Kameras und Meldern gesperrt, ebenso die Freigaben zu Home Assistant
