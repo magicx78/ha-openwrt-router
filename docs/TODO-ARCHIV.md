@@ -210,6 +210,8 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 
 - [x] **Geräte ordnen:** Online, Offline, Alle; sortiert nach Name, Zeit, Router, Empfang, in Topologie- und großer
   Karte. Im Browser mit erfundenen Daten geprüft (2026-12-28, Handy- und Rechnerbreite, Deutsch und Englisch).
+- [x] **Geräte ordnen an der echten Anlage geprüft (2026-12-28):** „Offline“ zeigt Namen statt Router-Kennung (1.72.0, am
+  Rechner). „Zuletzt gesehen“ füllt sich und behält nach einem Neustart von Home Assistant die alten Zeiten (8 Geräte).
 
 - [x] **Router-Positionen für alle:** ein Administrator speichert die Anordnung der Topologie, eine eigene Anordnung
   im Browser geht vor. Im Browser mit simulierten Daten geprüft.
