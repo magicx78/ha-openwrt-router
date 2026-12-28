@@ -14,7 +14,7 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
     <div className={`cfg-notice cfg-notice--${info.kind === 'busy' ? 'warn' : 'error'}`} role="alert">
       <span>{info.message}</span>
       {onRetry && info.retry && (
-        <button type="button" className="diag-btn cfg-btn" onClick={onRetry}>Erneut versuchen</button>
+        <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={onRetry}>Erneut versuchen</button>
       )}
     </div>
   );

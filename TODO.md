@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.79.0
+Stand: 2026-12-28 · Version: v1.80.0
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -54,6 +54,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
+- [ ] **Neues Aussehen des Panels am eigenen Handy ansehen** (docs/panel-look.md), nach dem nächsten Update: Ist es überall
+  so wie gewünscht? Bisher nur mit Beispieldaten im Browser geprüft. (Einheitliches Aussehen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -123,6 +125,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   Assistant steht dort mit dem Hersteller. (docs/device-records.md)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
+- [ ] **Karten im neuen Aussehen am echten Dashboard ansehen** (Flächen statt Linien, größere Knöpfe), danach die Bilder in
+  `docs/images/dashboard-cards/` neu aufnehmen. Mit Beispieldaten geprüft (2026-12-28). (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
 - [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): zu Hause geprüft (2026-12-28, Gerät erkannt, Satz richtig). Offen:

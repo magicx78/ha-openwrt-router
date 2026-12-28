@@ -90,7 +90,10 @@ test('status text on its own tinted background stays at least 4.5:1', () => {
 test('black text on acid, teal, warn and pink fills (README: never white on pink)', () => {
   assert.equal(raw('--on-acid'), '#000000');
   assert.equal(raw('--on-pink'), '#000000');
-  assert.match(THEME_CSS, /\.diag-btn--primary \{[^}]*background: var\(--acid\);[^}]*color: var\(--on-acid\);/);
+  // the main button is drawn by its ::before in --fill (controls.css)
+  const controls = read(join(here, 'controls.css'));
+  assert.match(controls, /\.diag-btn--primary,[^{]*\{\s*--fill: var\(--acid\);[^}]*color: var\(--on-acid\);/);
+  assert.match(controls, /\.btn-go[^{]*::before \{[^}]*background: var\(--fill\);/);
 });
 
 test('focus is always visible: acid, at least 3:1 on every surface', () => {
@@ -171,7 +174,7 @@ test('the tokens are moved from :root (no match in a shadow root) to .owl-scope'
   // the panel element (HA) and the dev container carry the class; brand CSS before the panel's
   assert.match(mainTsx, /this\.classList\.add\(OWL_SCOPE_CLASS\);/);
   assert.match(mainTsx, /devContainer\.className = OWL_SCOPE_CLASS;/);
-  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}\\n\$\{simpleCSS\}\\n\$\{glossaryCSS\}\\n\$\{internetLogCSS\}\\n\$\{weeklyCSS\}\\n\$\{usageCSS\}\\n\$\{healingCSS\}\\n\$\{tuneCSS\}\\n\$\{recordsCSS\}\\n\$\{vpnCSS\}\\n\$\{openingsCSS\}\\n\$\{assistCSS\}\\n\$\{firewallCSS\}\\n\$\{remoteCSS\}\\n\$\{backupsCSS\}\\n\$\{linksCSS\}\\n\$\{choiceCSS\}\\n\$\{troubleCSS\}\\n\$\{placementCSS\}\\n\$\{helpCSS\}\\n\$\{nightCSS\}\\n\$\{sheetCSS\}\\n\$\{newcomersCSS\}\\n\$\{whatIfCSS\}\\n\$\{changesCSS\}\\n\$\{vacationCSS\}\\n\$\{firmwareCSS\}\\n\$\{wifiPassCSS\}\\n\$\{dhcpCSS\}\\n\$\{replaceCSS\}`;/);
+  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}\\n\$\{simpleCSS\}\\n\$\{glossaryCSS\}\\n\$\{internetLogCSS\}\\n\$\{weeklyCSS\}\\n\$\{usageCSS\}\\n\$\{healingCSS\}\\n\$\{tuneCSS\}\\n\$\{recordsCSS\}\\n\$\{vpnCSS\}\\n\$\{openingsCSS\}\\n\$\{assistCSS\}\\n\$\{firewallCSS\}\\n\$\{remoteCSS\}\\n\$\{backupsCSS\}\\n\$\{linksCSS\}\\n\$\{choiceCSS\}\\n\$\{troubleCSS\}\\n\$\{placementCSS\}\\n\$\{helpCSS\}\\n\$\{nightCSS\}\\n\$\{sheetCSS\}\\n\$\{newcomersCSS\}\\n\$\{whatIfCSS\}\\n\$\{changesCSS\}\\n\$\{vacationCSS\}\\n\$\{firmwareCSS\}\\n\$\{wifiPassCSS\}\\n\$\{dhcpCSS\}\\n\$\{replaceCSS\}\\n\$\{controlsCSS\}`;/);
   assert.equal((mainTsx.match(/textContent = PANEL_CSS;/g) ?? []).length, 2);
   assert.equal((mainTsx.match(/installBrandFonts\(\);/g) ?? []).length, 2);
 });
@@ -473,4 +476,27 @@ test('icons whose rule fades them stay at least 3:1 (the AP card chevron was 2.9
     const [a, b] = [lum(mixed), lum(bg)].sort((x, y) => y - x);
     assert.ok((a + 0.05) / (b + 0.05) >= 3, `chevron on ${s}: ${((a + 0.05) / (b + 0.05)).toFixed(2)}`);
   }
+});
+
+// ── One look for every card (docs/panel-look.md) ───────────────────────────
+test('the shared controls come last, and no tab restyles them', () => {
+  assert.match(read(join(SRC, 'main.tsx')), /\$\{controlsCSS\}`/);
+  const shared = /\.(?:btn-go|btn-danger|big-switch|state-pill)\b/;
+  const own = FILES.filter(f => f.endsWith('.css') && f !== join(here, 'controls.css') && shared.test(noComments(read(f))));
+  assert.deepEqual(own.map(f => relative(SRC, f)), []);
+});
+
+test('a switch is always the shared one, with its state as a word', () => {
+  const own = FILES.filter(f => f.endsWith('.tsx') && f !== join(here, 'Controls.tsx') && /role="switch"/.test(read(f)));
+  assert.deepEqual(own.map(f => relative(SRC, f)), []);
+  assert.match(read(join(here, 'Controls.tsx')), /'An'.*'Teils'.*'Aus'/);
+});
+
+test('every main button has the shared look: btn-go sits on a button of the panel', () => {
+  const alone = FILES.filter(f => f.endsWith('.tsx')).flatMap(f =>
+    [...read(f).matchAll(/className="([^"]*\bbtn-go\b[^"]*)"/g)]
+      .filter(m => !/\b(?:simple-link|weekly-button|diag-btn|record-edit|ilog__btn|whatif-toggle|wall-text)\b/.test(m[1]))
+      .filter(m => !(m[1] === 'btn-go' && read(f).includes('record-form__buttons')))
+      .map(m => `${relative(SRC, f)}: ${m[1]}`));
+  assert.deepEqual(alone, []);
 });

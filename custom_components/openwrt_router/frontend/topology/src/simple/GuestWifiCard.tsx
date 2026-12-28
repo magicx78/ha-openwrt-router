@@ -6,6 +6,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { encode } from 'uqr';
+import { StatePill } from '../brand/Controls';
 import { guestErrorText, type GuestAccess, type GuestApi, type GuestList, type GuestNetwork } from './guestApi';
 
 export const HIDE_AFTER_MS = 120_000;
@@ -69,13 +70,13 @@ export function GuestRow({ network, canManage, access, busy, onShow, onHide, onR
       <div className="guest-row__head">
         <span className="simple-device__text">
           <span className="simple-device__name">{network.ssid}</span>
-          <span className="simple-device__sub">{guestState(network.active)}</span>
+          <span><StatePill tone={network.active ? 'on' : 'off'}>{guestState(network.active)}</StatePill></span>
         </span>
         {network.can_show && !access && (
-          <button type="button" className="simple-link guest-main" disabled={busy} onClick={onShow}>QR-Code zeigen</button>
+          <button type="button" className="simple-link btn-go" disabled={busy} onClick={onShow}>QR-Code zeigen</button>
         )}
         {canManage && !network.released && (
-          <button type="button" className="simple-link guest-main" disabled={busy} onClick={() => onRelease(false)}>QR-Code freigeben</button>
+          <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onRelease(false)}>QR-Code freigeben</button>
         )}
       </div>
       {access && network.active === false && (
@@ -173,7 +174,7 @@ export function GuestWifiCard({ api }: { api: GuestApi }) {
             </label>
             <button
               type="button"
-              className="simple-link"
+              className="simple-link btn-go"
               disabled={busy || !sure || !others.includes(other)}
               onClick={() => void run(() => api.release(other, { all_users: false, confirmed: true }), l => { setList(l); setOther(''); setSure(false); })}
             >

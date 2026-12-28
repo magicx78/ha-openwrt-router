@@ -109,7 +109,7 @@ export function RuleForm({ draft: initial, editing, enabled, zones, roles, devic
       )}
       <div className="wall-form__wide wall-warning" role="status">{touched && problem}</div>
       <div className="wall-form__wide wall-buttons">
-        <button type="submit" className="weekly-button" disabled={disabled}>Weiter</button>
+        <button type="submit" className="weekly-button btn-go" disabled={disabled}>Weiter</button>
         <button type="button" className="weekly-button" onClick={onCancel}>Abbrechen</button>
       </div>
     </form>

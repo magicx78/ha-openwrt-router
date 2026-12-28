@@ -72,7 +72,7 @@ export function WeeklyCard({ api, initial = null }: { api: WeeklyApi; initial?: 
       {error && (
         <div className="simple-note" role="status">
           {error} {data && 'Angezeigt wird der letzte Stand.'}
-          {!data && <button type="button" className="simple-link" onClick={() => void reload()}>Noch einmal versuchen</button>}
+          {!data && <button type="button" className="simple-link btn-go" onClick={() => void reload()}>Noch einmal versuchen</button>}
         </div>
       )}
       {!data && !error && <div className="simple-note" role="status">Wird geladen …</div>}

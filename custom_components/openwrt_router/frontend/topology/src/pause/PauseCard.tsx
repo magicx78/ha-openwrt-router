@@ -5,6 +5,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StatePill } from '../brand/Controls';
 import {
   pauseErrorCode, pauseErrorText,
   type PauseApi, type PauseChoice, type PauseGateway, type PauseOverview, type PauseState, type SetupQuestion,
@@ -30,14 +31,16 @@ export function DeviceRows({ gateway, busy, onSet }: {
           <div className="guest-row__head">
             <span className="simple-device__text">
               <span className="simple-device__name">{d.name}</span>
-              <span className="simple-device__sub">{STATE_TEXT[d.state]}</span>
+              <span><StatePill tone={d.state === 'online' ? 'on' : d.state === 'paused' ? 'warn' : 'off'}>{STATE_TEXT[d.state]}</StatePill></span>
             </span>
+            <div className="pause-buttons">
             {gateway.can_switch && d.state !== 'paused' && (
-              <button type="button" className="simple-link guest-main" disabled={busy} aria-label={`Internet für ${d.name} pausieren`} onClick={() => onSet(d.id, true)}>Pausieren</button>
+              <button type="button" className="simple-link btn-go" disabled={busy} aria-label={`Internet für ${d.name} pausieren`} onClick={() => onSet(d.id, true)}>Pausieren</button>
             )}
             {gateway.can_switch && d.state !== 'online' && (
-              <button type="button" className="simple-link guest-main" disabled={busy} aria-label={`Internet für ${d.name} freigeben`} onClick={() => onSet(d.id, false)}>Freigeben</button>
+              <button type="button" className={d.state === 'paused' ? 'simple-link btn-go' : 'simple-link'} disabled={busy} aria-label={`Internet für ${d.name} freigeben`} onClick={() => onSet(d.id, false)}>Freigeben</button>
             )}
+            </div>
           </div>
         </li>
       ))}
@@ -95,7 +98,7 @@ export function ChooseDevices({ gateway, busy, onSave }: {
         <input type="checkbox" checked={allUsers} disabled={busy} onChange={e => setAllUsers(e.target.checked)} />
         Auch andere Benutzer von Home Assistant dürfen schalten
       </label>
-      <button type="button" className="simple-link" disabled={busy} onClick={() => onSave(rows.filter(r => r.chosen).map(({ mac, name }) => ({ mac, name })), allUsers)}>Auswahl speichern</button>
+      <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onSave(rows.filter(r => r.chosen).map(({ mac, name }) => ({ mac, name })), allUsers)}>Auswahl speichern</button>
     </div>
   );
 }
@@ -115,7 +118,7 @@ export function SetupQuestionView({ question, remove, busy, onConfirmKey, onAgre
           <p>Home Assistant verbindet sich zum ersten Mal per SSH mit diesem Router. Vergleiche den Schlüssel, bevor du ihm vertraust:</p>
           <p className="pause-key">{question.host_key}</p>
           <p className="simple-note">Am Router zeigt ihn der Befehl <code>dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key</code>.</p>
-          <button type="button" className="simple-link" disabled={busy} onClick={() => onConfirmKey(question.host_key)}>Schlüssel stimmt</button>
+          <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onConfirmKey(question.host_key)}>Schlüssel stimmt</button>
         </>
       ) : (
         <>
@@ -128,7 +131,7 @@ export function SetupQuestionView({ question, remove, busy, onConfirmKey, onAgre
               <pre className="pause-file">{f.text}</pre>
             </details>
           ))}
-          <button type="button" className="simple-link" disabled={busy} onClick={() => onAgree(question.approval)}>
+          <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onAgree(question.approval)}>
             {remove ? 'Ja, vom Router entfernen' : 'Ja, auf dem Router einrichten'}
           </button>
         </>
@@ -227,7 +230,7 @@ export function PauseCard({ api, refreshKey }: { api: PauseApi; refreshKey: stri
                 onCancel={() => setSetup(null)}
               />
             ) : overview.can_manage && !g.enabled && (
-              <button type="button" className="simple-link" disabled={busy} onClick={() => void ask(g.id, false)}>Einrichten</button>
+              <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => void ask(g.id, false)}>Einrichten</button>
             )}
             {overview.can_manage && g.enabled && !open && g.error !== 'not_ready' && (
               <details className="simple-help">

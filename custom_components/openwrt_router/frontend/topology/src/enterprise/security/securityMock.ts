@@ -73,7 +73,7 @@ function build(scenario: string) {
       resolved_at: null, from_logs: false,
     },
     {
-      id: 'sec_0006ff', type: 'sec_dns_rate', detector: 'dns_rate', event_id: 'evt_6',
+      id: 'sec_0007aa', type: 'sec_dns_rate', detector: 'dns_rate', event_id: 'evt_7',
       category: 'dns', severity: 'info', assessment: 'noticeable', status: 'open', router_id: RID_A,
       client_ref: null, has_client: true, ip: '192.0.2.5', client_role: 'home_assistant', first_seen: SEC(30 * HOUR), last_seen: SEC(5 * MIN), count: 4,
       evidence: ['window_s=300', 'queries=640', 'baseline=95.9', 'z=8.2', 'windows=2'], linked_incident_ids: [], drift_refs: [],

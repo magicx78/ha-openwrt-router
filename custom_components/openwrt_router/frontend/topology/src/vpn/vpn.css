@@ -10,8 +10,8 @@
 .vpn-devices { margin-top: 10px; }
 .vpn-form { display: grid; gap: 12px; max-width: 460px; padding: 10px 0; }
 .vpn-form label { display: grid; gap: 4px; }
-.vpn-form .vpn-form__check { display: flex; gap: 8px; align-items: baseline; }
+.vpn-form .vpn-form__check { display: flex; gap: 8px; align-items: center; }
 .vpn-form button { justify-self: start; }
-.vpn-form input[type='text'] { padding: 8px 10px; font: inherit; color: var(--text-strong); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-xs); }
+.vpn-form input[type='text'] { min-height: 48px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--text-strong); background: transparent; border: 1px solid var(--border); border-radius: var(--radius-xs); }
 .vpn-steps { margin: 0; padding-left: 20px; }
-.vpn-device { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; }
+.vpn-device { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }

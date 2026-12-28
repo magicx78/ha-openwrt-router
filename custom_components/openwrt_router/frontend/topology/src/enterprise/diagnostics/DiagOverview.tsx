@@ -63,7 +63,7 @@ function Hint({ point, api, admin, onChanged }: { point: PointView; api: DiagApi
     <div className="dg-hint">
       <span>{hint.text}</span>
       {act && (admin
-        ? <button type="button" className="diag-btn cfg-btn" disabled={action.busy} onClick={() => void run()}>{action.busy ? 'Schaltet ein…' : act.label}</button>
+        ? <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={action.busy} onClick={() => void run()}>{action.busy ? 'Schaltet ein…' : act.label}</button>
         : <span className="dg-muted">Einschalten kann das ein Administrator.</span>)}
       {action.error !== null && <ErrorBox error={action.error} />}
     </div>

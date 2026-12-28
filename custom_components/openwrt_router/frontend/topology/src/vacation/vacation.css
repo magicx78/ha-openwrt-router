@@ -1,14 +1,11 @@
 /* Holiday mode: card in "Einfach" and Enterprise tab (.vacation-*). */
-.vacation-tab { max-width: 860px; padding: 16px; }
 .vacation-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; }
-.vacation-buttons { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .vacation .simple-help { margin-top: 12px; }
 .vacation-form { padding-top: 10px; }
 .vacation-form fieldset { min-width: 0; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); }
 .vacation-form legend { padding: 0; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-strong); }
 .vacation-form label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; color: var(--text-primary); overflow-wrap: anywhere; cursor: pointer; }
 .vacation-form label > span { flex: 1; min-width: 0; }
-.vacation-form input[type="checkbox"], .vacation-form input[type="radio"] { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--acid); }
 .vacation-form input[type="datetime-local"] {
   min-height: 44px; max-width: 100%; padding: 0 10px; font-size: 16px; color-scheme: inherit;
   border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-primary);
@@ -19,7 +16,6 @@
 .vacation-preview { padding: 12px 0; }
 .vacation-preview h3 { margin: 10px 0 0; font-size: 16px; font-weight: 600; color: var(--text-strong); }
 .vacation-warning { margin-top: 8px; padding-left: 12px; border-left: 3px solid var(--warning); font-size: 16px; line-height: 1.5; color: var(--text-strong); }
-.vacation-main { border-color: var(--acid); font-weight: 600; }
 .vacation-news { max-height: 320px; margin: 8px 0; padding: 0; overflow-y: auto; list-style: none; }
 .vacation-news li { display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.45; color: var(--text-primary); overflow-wrap: anywhere; }
 .vacation-news time { flex-shrink: 0; min-width: 94px; color: var(--text-secondary); }

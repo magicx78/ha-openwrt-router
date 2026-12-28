@@ -69,7 +69,7 @@ export function NewAccess({ api, info, expert = false, onChanged }: NewProps) {
   if (open === 'form') return <PortForm api={api} info={info} router={ready[0].id} line={null} onChanged={onChanged} onClose={close} />;
   return (
     <div className="assist-start">
-      <button type="button" ref={start} className="simple-link assist-main" onClick={() => setOpen('assistant')}>
+      <button type="button" ref={start} className="simple-link btn-go" onClick={() => setOpen('assistant')}>
         {expert ? 'Neue Freigabe mit Assistent' : 'Neuen Zugang einrichten'}
       </button>
       {expert && ready.length > 0 && <button type="button" className="simple-link" onClick={() => setOpen('form')}>Selbst eintragen</button>}
@@ -80,7 +80,7 @@ export function NewAccess({ api, info, expert = false, onChanged }: NewProps) {
             {removed.map(({ router, item }) => (
               <li key={item.id}>
                 <span>{item.name}<span className="assist-help">Gelöscht am {removedText(item.at)} Uhr</span></span>
-                <button type="button" className="simple-link" disabled={busy !== null} aria-label={`${item.name} wiederherstellen`} onClick={() => void restore(router, item.id)}>
+                <button type="button" className="simple-link btn-go" disabled={busy !== null} aria-label={`${item.name} wiederherstellen`} onClick={() => void restore(router, item.id)}>
                   {busy === item.id ? 'Einen Moment …' : 'Wiederherstellen'}
                 </button>
               </li>
@@ -147,7 +147,7 @@ export function ToolDialog({ tool, api, info, router, line, all, onChanged, onCl
       </p>
       {!line.group && <p>Dieser Eintrag wurde nicht hier angelegt. Lösche ihn nur, wenn du weißt, wofür er da ist.</p>}
       {line.origin === 'rule' && <p>Er öffnet einen Dienst auf dem Router selbst, zum Beispiel das VPN. Bist du gerade darüber verbunden, sperrst du dich aus.</p>}
-      <button type="button" className="simple-link" disabled={busy} onClick={() => void remove()}>{busy ? 'Einen Moment …' : 'Ja, löschen'}</button>{' '}
+      <button type="button" className="simple-link btn-danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Einen Moment …' : 'Ja, löschen'}</button>{' '}
       <button type="button" className="simple-link" disabled={busy} onClick={onClose}>Abbrechen</button>
       {error && <div className="guest-error" role="alert">{error}</div>}
     </div>

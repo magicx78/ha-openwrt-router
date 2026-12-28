@@ -178,13 +178,13 @@ function Neighbours({ data, busy, onScan }: { data: TuneData; busy: boolean; onS
         </details>
       )}
       {data.can_scan && !running && !ask && (
-        <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(true)}>Nachbar-WLANs suchen …</button>
+        <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => setAsk(true)}>Nachbar-WLANs suchen …</button>
       )}
       {data.can_scan && !running && ask && (
         <div className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label="Suche bestätigen">
           <span>{SCAN_WARNING}</span>
           <span className="tune-actions">
-            <button type="button" className="diag-btn cfg-btn" onClick={() => { setAsk(false); onScan(); }}>Jetzt suchen</button>
+            <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => { setAsk(false); onScan(); }}>Jetzt suchen</button>
             <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(false)}>Abbrechen</button>
           </span>
         </div>
@@ -228,21 +228,21 @@ function Automatic({ data, busy, onSwitch, onNarrow, onRun }: { data: TuneData; 
         </details>
       )}
       {canSwitch && a.enabled !== true && !ask && (
-        <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => setAsk(true)}>Automatische Kanalwahl einschalten …</button>
+        <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={busy} onClick={() => setAsk(true)}>Automatische Kanalwahl einschalten …</button>
       )}
       {canSwitch && a.enabled !== true && ask && (
         <div className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label="Einschalten bestätigen">
           <span>{AUTO_ON_WARNING}</span>
           {a.narrow !== false && <span>{AUTO_WIDTH_WARNING}</span>}
           <span className="tune-actions">
-            <button type="button" className="diag-btn cfg-btn" onClick={() => { setAsk(false); onSwitch(true); }}>Einschalten</button>
+            <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => { setAsk(false); onSwitch(true); }}>Einschalten</button>
             <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(false)}>Abbrechen</button>
           </span>
         </div>
       )}
       {canSwitch && a.enabled === true && (
         <span className="tune-actions">
-          {a.state === 'paused' && <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => onSwitch(true)}>Wieder einschalten</button>}
+          {a.state === 'paused' && <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={busy} onClick={() => onSwitch(true)}>Wieder einschalten</button>}
           {a.state === 'on' && data.counts.auto > 0 && <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={onRun}>Jetzt einen Schritt ausführen</button>}
           <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => onSwitch(false)}>Ausschalten</button>
         </span>

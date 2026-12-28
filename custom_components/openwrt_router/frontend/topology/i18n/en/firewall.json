@@ -5,7 +5,7 @@
   ", nur IPv4": ", IPv4 only",
   ", nur IPv6": ", IPv6 only",
   ", {0} Ausn.": ", {0} exc.",
-  ". Adressen und Namen bekommt das Netz trotzdem": ". The network still gets addresses and names",
+  "Adressen und Namen bekommt das Netz trotzdem.": "The network still gets addresses and names.",
   "443 oder 5000-5010": "443 or 5000-5010",
   "Abgebrochen": "Cancelled",
   "Absenderadresse{0}": "Sender address{0}",

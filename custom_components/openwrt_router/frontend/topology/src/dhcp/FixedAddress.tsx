@@ -5,9 +5,10 @@
  */
 
 import React, { createContext, useContext } from 'react';
+import { BigSwitch } from '../brand/Controls';
 import type { DhcpApi } from './dhcpApi';
 import { addressLine, homeOf } from './dhcpModel';
-import { Ask, RunPanel, Toggle } from './DhcpParts';
+import { Ask, RunPanel } from './DhcpParts';
 import { useDhcp } from './useDhcp';
 
 const DhcpContext = createContext<DhcpApi | undefined>(undefined);
@@ -29,7 +30,7 @@ function Switch({ api, mac }: { api: DhcpApi; mac: string }) {
           <span className="dhcp-row__name">Immer dieselbe Adresse</span>
           <span className="dhcp-row__sub">{addressLine(device)}</span>
         </div>
-        <Toggle
+        <BigSwitch
           on={device.reserved !== null} label="Immer dieselbe Adresse" disabled={dhcp.busy || state.run?.state === 'running'}
           onChange={on => void dhcp.propose(at, on ? { kind: 'reserve', mac: device.mac } : { kind: 'release', mac: device.mac }, true)}
         />

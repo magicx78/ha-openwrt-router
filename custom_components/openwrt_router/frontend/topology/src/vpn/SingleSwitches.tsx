@@ -1,6 +1,7 @@
 /** One of several: every VPN access and every DynDNS entry with a button of its own (both views). */
 
 import React from 'react';
+import { StatePill } from '../brand/Controls';
 import { SwitchControl, type SwitchProps } from '../remote/SwitchControl';
 import type { Ddns, DdnsEntry, VpnAccess, VpnApi, VpnTunnel } from './vpnApi';
 import { ACCESS_OFF, ACCESS_ON, ACCESS_USED, ddnsStateText, ENTRY_OFF, ENTRY_ON, singleEntries } from './vpnModel';
@@ -40,7 +41,7 @@ export function AccessSwitches({ tunnel, api, onDone }: { tunnel: VpnTunnel; api
           return (
           <li key={a.id}>
             <div className="remote-ports__name">{a.name}</div>
-            <div className="simple-note">{a.enabled ? 'Eingeschaltet' : 'Ausgeschaltet'}</div>
+            <div><StatePill tone={a.enabled ? 'on' : 'off'}>{a.enabled ? 'Eingeschaltet' : 'Ausgeschaltet'}</StatePill></div>
             {(a.no_address || a.same_address_as) && <div className="simple-note"><AccessNotes access={a} className="remote-line" /></div>}
             {control && <SwitchControl {...control} />}
           </li>

@@ -16,7 +16,6 @@
 .tune-bar__value { color: var(--text-secondary); overflow-wrap: anywhere; }
 .tune-details { margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
 .tune-details summary { cursor: pointer; min-height: 32px; }
-.tune-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tune-actions { margin-top: 8px; }
 .tune-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 6px 0; font-size: 13px; line-height: 1.45; color: var(--text-primary); cursor: pointer; }
-.tune-check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
 .tune-view .diag-btn { margin-top: 10px; }

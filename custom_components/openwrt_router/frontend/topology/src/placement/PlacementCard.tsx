@@ -68,7 +68,7 @@ export function DevicePicker({ devices, found, finding, onFind, onChoose }: {
         <li>Schalte am Handy das WLAN aus und nach 5 Sekunden wieder ein.</li>
         <li>Komm auf diese Seite zurück und tippe auf „Mein Handy suchen“.</li>
       </ol>
-      <button type="button" className="simple-link" disabled={finding} onClick={onFind}>{finding ? 'Wird gesucht …' : 'Mein Handy suchen'}</button>
+      <button type="button" className="simple-link btn-go" disabled={finding} onClick={onFind}>{finding ? 'Wird gesucht …' : 'Mein Handy suchen'}</button>
       {found && (
         <div className="place-found" role="status">
           <div className="simple-note">{foundText(found)}</div>
@@ -168,7 +168,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
   const measured = new Set(data.rooms.map(r => r.name.toLowerCase()));
   return (
     <section className="simple-card place">
-      <h2>Router richtig aufstellen</h2>
+      <h2 className="view-title">Router richtig aufstellen</h2>
       <div className={`simple-problem simple-tone--${head.tone}`}>
         <span className="simple-sign" aria-hidden="true">{SIGN[head.tone]}</span>
         <div>
@@ -181,7 +181,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
         <>
           {kept && <KeptLine kept={kept} rooms={data.rooms} walking={false} />}
           <div className="simple-note">Öffne diese Seite auf dem Handy, mit dem du durchs Haus gehst. Es muss im WLAN sein. An den Routern wird nichts geändert.</div>
-          <button type="button" className="simple-link" onClick={walk.start}>{data.rooms.length === 0 ? 'Rundgang starten' : 'Rundgang fortsetzen'}</button>
+          <button type="button" className="simple-link btn-go" onClick={walk.start}>{data.rooms.length === 0 ? 'Rundgang starten' : 'Rundgang fortsetzen'}</button>
         </>
       )}
 
@@ -208,7 +208,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
               <datalist id="place-rooms">
                 {data.areas.filter(a => !measured.has(a.toLowerCase())).map(a => <option key={a} value={a} />)}
               </datalist>
-              <button type="submit" className="simple-link place-main" disabled={busy || !room}>Raum messen und speichern</button>
+              <button type="submit" className="simple-link btn-go" disabled={busy || !room}>Raum messen und speichern</button>
             </form>
           )}
           {busy && (

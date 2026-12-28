@@ -116,7 +116,7 @@ export function PortForm({ api, info, router, line, onChanged, onClose }: Props)
       {notes.map(n => <div key={n.text} className="guest-error" role="alert">{n.text}</div>)}
       {error && <div className="guest-error" role="alert">{error}</div>}
       <div className="assist-buttons">
-        <button type="submit" className="simple-link assist-main" disabled={busy}>{busy ? 'Der Router wird gefragt …' : line ? 'Speichern' : 'Anlegen'}</button>
+        <button type="submit" className="simple-link btn-go" disabled={busy}>{busy ? 'Der Router wird gefragt …' : line ? 'Speichern' : 'Anlegen'}</button>
         <button type="button" className="simple-link" disabled={busy} onClick={onClose}>Abbrechen</button>
       </div>
     </form>

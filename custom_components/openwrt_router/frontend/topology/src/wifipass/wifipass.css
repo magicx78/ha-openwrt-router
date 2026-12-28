@@ -20,13 +20,10 @@
 }
 
 .wp-form input:focus-visible, .wp-form select:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
-.wp .wp-btn { margin-top: 0; text-align: center; }
-.wp .wp-btn--go { border-color: var(--acid); background: var(--acid); color: var(--on-acid); font-weight: 600; }
-.wp .wp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.wp .wp-btn { margin-top: 0; }
 .wp-form > .wp-btn { align-self: flex-start; }
 .wp-problem { font-size: 14px; line-height: 1.45; color: var(--warn); }
 .wp-problem:empty { display: none; }
-.wp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .wp-actions .guest-access { flex: 1 1 100%; }
 .wp-note, .wp-panel {
   padding: 12px 14px;
@@ -61,7 +58,3 @@
 .wp-devices li { padding: 6px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 .wp-mac { font-family: var(--font-mono); font-size: 13px; color: var(--text-secondary); }
 .wp--expert { flex-shrink: 0; gap: 0; }
-
-@media (max-width: 520px) {
-  .wp-actions .wp-btn, .wp-now .wp-btn, .wp-form > .wp-btn, .wp-note .wp-btn { flex: 1 1 100%; width: 100%; }
-}

@@ -1,12 +1,13 @@
 /** FirewallCard — view "Einfach": who may go where, is that safe, and a switch in every row. */
 
 import React, { useState } from 'react';
+import { BigSwitch, StatePill } from '../brand/Controls';
 import { ROUTER, type FirewallApi, type FirewallData } from './firewallApi';
 import {
   destText, deviceRule, everyday, findingText, firewallHead, fleetFindings, fleetNetworks, inNetwork, LEVEL_TONE, networkName, networkSentence, readAtText,
   rolesOf, routerStateText, ruleDetail, ruleName, SIGN, simpleRows, sourceText, type FleetFinding, type FleetNetwork, type FleetRow, type Roles,
 } from './firewallModel';
-import { AllowNote, ChangePanel, RoleSelect, Toggle } from './parts';
+import { AllowNote, ChangePanel, RoleSelect } from './parts';
 import { useFirewall, type Firewall } from './useFirewall';
 
 interface Common { fw: Firewall; data: FirewallData; roles: Roles; locked: boolean }
@@ -23,7 +24,7 @@ export function FindingItem({ finding, fw, roles, locked, several }: { finding: 
         <div className="simple-problem__advice">{text.why} {text.fix}</div>
         {finding.ops.length > 0 && (
           <button
-            type="button" className="simple-link" disabled={locked}
+            type="button" className="simple-link btn-go" disabled={locked}
             onClick={() => fw.ask({ title: `Beheben: ${text.title}`, done: `„${text.title}“ behoben`, routers: finding.routers.map(r => r.id), ops: finding.ops })}
           >
             Beheben
@@ -50,11 +51,11 @@ function Row({ row, fw, data, roles, locked }: Common & { row: FleetRow }) {
           <div className="wall-line__sub">
             {row.allowed === null
               ? `Nicht überall gleich. Erlaubt auf: ${row.routers.filter(r => r.allowed).map(r => r.name).join(', ')}. Gesperrt auf: ${row.routers.filter(r => !r.allowed).map(r => r.name).join(', ')}.`
-              : row.allowed ? 'Erlaubt' : row.exceptions.some(e => e.rule.enabled) ? 'Gesperrt, mit Ausnahmen' : 'Gesperrt'}
-            {row.basics && row.allowed === false && '. Adressen und Namen bekommt das Netz trotzdem'}
+              : <StatePill tone={row.allowed ? 'on' : 'off'}>{row.allowed ? 'Erlaubt' : row.exceptions.some(e => e.rule.enabled) ? 'Gesperrt, mit Ausnahmen' : 'Gesperrt'}</StatePill>}
+            {row.basics && row.allowed === false && <div className="wall-basics">Adressen und Namen bekommt das Netz trotzdem.</div>}
           </div>
         </div>
-        <Toggle on={row.allowed} label={`${from} dürfen ${to}`} disabled={locked} onChange={ask} />
+        <BigSwitch on={row.allowed} label={`${from} dürfen ${to}`} disabled={locked} onChange={ask} />
       </div>
       {row.exceptions.length > 0 && (
         <ul className="wall-exceptions">
@@ -64,7 +65,7 @@ function Row({ row, fw, data, roles, locked }: Common & { row: FleetRow }) {
                 <div className="wall-line__name">{ruleName(rule)}</div>
                 <div className="wall-line__sub">{rule.target === 'ACCEPT' ? 'Ausnahme, erlaubt:' : 'Ausnahme, gesperrt:'} {ruleDetail(rule, data.devices)}</div>
               </div>
-              <Toggle
+              <BigSwitch
                 on={rule.enabled} label={`Ausnahme ${ruleName(rule)}`} disabled={locked}
                 onChange={on => fw.ask({ title: on ? `„${ruleName(rule)}“ einschalten?` : `„${ruleName(rule)}“ ausschalten?`, routers, ops: [{ op: 'enable', key: rule.key, on }] })}
               />
@@ -96,7 +97,7 @@ function ShareDevice({ net, fw, data, roles, locked, home }: Common & { net: Fle
           </select>
         </label>
         <button
-          type="button" className="simple-link" disabled={locked || !device}
+          type="button" className="simple-link btn-go" disabled={locked || !device}
           onClick={() => device && fw.ask({ title: `${from} dürfen zu „${device.name}“?`, routers, ops: [deviceRule(net.zone, home.zone, device, roles)] })}
         >
           Freigeben

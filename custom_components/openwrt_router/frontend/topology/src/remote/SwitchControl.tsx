@@ -79,7 +79,7 @@ export function useSwitchControl({ entity, name, on, offText, onText, offLabel =
 
   const asking = step === 'ask' || step === 'used';
   const button = (
-    <button type="button" className="simple-link" disabled={step === 'busy' || asking} aria-label={on ? `${name} ausschalten` : `${name} einschalten`} onClick={() => { setError(null); setStep('ask'); }}>
+    <button type="button" className={!on ? 'simple-link btn-go' : 'simple-link'} disabled={step === 'busy' || asking} aria-label={on ? `${name} ausschalten` : `${name} einschalten`} onClick={() => { setError(null); setStep('ask'); }}>
       {step === 'busy' ? 'Einen Moment …' : on ? offLabel : onLabel}
     </button>
   );
@@ -89,7 +89,7 @@ export function useSwitchControl({ entity, name, on, offText, onText, offLabel =
         <div className="remote-ask" role="alert">
           <p>{step === 'used' ? usedText : on ? offText : onText}</p>
           {timed && !on && <p>Mit einer Zeit schaltet Home Assistant danach von selbst wieder aus.</p>}
-          <button type="button" className="simple-link" onClick={() => void press()}>
+          <button type="button" className={`simple-link ${on ? 'btn-danger' : 'btn-go'}`} onClick={() => void press()}>
             {step === 'used' ? 'Trotzdem ausschalten' : on ? 'Ja, ausschalten' : 'Ja, einschalten'}
           </button>
           {' '}

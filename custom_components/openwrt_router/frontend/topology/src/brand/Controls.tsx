@@ -1,0 +1,21 @@
+/** Controls.tsx — the panel's shared switch and state pill; look in controls.css, rules in docs/panel-look.md. */
+
+import React from 'react';
+
+/** A large switch that says "An" or "Aus". ``on`` null = the routers do not agree. */
+export function BigSwitch({ on, label, disabled, onChange }: { on: boolean | null; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button" role="switch" aria-checked={on === true} aria-label={label} disabled={disabled}
+      className={`big-switch${on ? ' big-switch--on' : on === null ? ' big-switch--mixed' : ''}`} onClick={() => onChange(on !== true)}
+    >
+      <span className="big-switch__text" aria-hidden="true">{on ? 'An' : on === null ? 'Teils' : 'Aus'}</span>
+      <span className="big-switch__knob" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** One short state as a pill: "on" glows, "off" is neutral, "warn" needs a look. */
+export function StatePill({ tone, children }: { tone: 'on' | 'off' | 'warn'; children: React.ReactNode }) {
+  return <span className={`state-pill state-pill--${tone}`}>{children}</span>;
+}

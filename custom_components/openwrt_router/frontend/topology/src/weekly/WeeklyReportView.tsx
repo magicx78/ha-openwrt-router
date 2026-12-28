@@ -137,7 +137,7 @@ export function WeeklyReportView({ api, initial = null }: { api: WeeklyApi; init
       {error && (
         <div className="weekly-gaps" role="status">
           <p>{error} {data && 'Angezeigt wird der letzte Stand.'}</p>
-          <button type="button" className="weekly-button" onClick={() => void reload()}>Noch einmal versuchen</button>
+          <button type="button" className="weekly-button btn-go" onClick={() => void reload()}>Noch einmal versuchen</button>
         </div>
       )}
       {!data && !error && <div className="view-empty" role="status">Wird geladen …</div>}

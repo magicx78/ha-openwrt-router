@@ -7,10 +7,8 @@
 .rr h3, .rr h4 { font-size: 16px; color: var(--text-strong); }
 .rr strong { color: var(--text-strong); }
 .rr-head { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.4; }
-.rr .rr-btn { margin-top: 0; text-align: center; }
-.rr .rr-btn--go { border-color: var(--acid); background: var(--acid); color: var(--on-acid); font-weight: 600; }
-.rr .rr-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.rr-routers li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.rr .rr-btn { margin-top: 0; }
+.rr-routers li { display: flex; align-items: center; gap: 12px; }
 .rr-routers__text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .rr-routers__text > * { display: block; }
 .rr-routers__text > span { font-size: 14px; color: var(--text-secondary); }
@@ -22,7 +20,6 @@
 .rr-ways { padding: 0; border: 0; }
 .rr-ways legend { margin-bottom: 6px; font-size: 15px; font-weight: 600; color: var(--text-strong); }
 .rr-ways label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text-primary); }
-.rr-ways input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--acid); }
 .rr ol.rr-steps { padding-left: 24px; list-style: decimal; }
 .rr-steps li + li { margin-top: 10px; }
 .rr-steps .rr-btn { display: block; margin-top: 8px; }
@@ -55,11 +52,9 @@
 .rr-field { display: block; font-size: 15px; color: var(--text-primary); }
 .rr-field select { margin-top: 6px; }
 .rr .rr-problem { color: var(--warn); }
-.rr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .rr--expert { flex-shrink: 0; gap: 0; }
 
 @media (max-width: 520px) {
-  .rr-actions .rr-btn, .rr-steps .rr-btn { flex: 1 1 100%; width: 100%; }
   .rr-routers li { display: grid; grid-template-columns: auto 1fr; }
   .rr-routers .rr-btn { grid-column: 1 / -1; }
 }

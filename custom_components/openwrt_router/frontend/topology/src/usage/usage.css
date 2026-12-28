@@ -29,7 +29,6 @@
 .usage-track > span { display: block; height: 100%; border-radius: 3px; background: rgba(var(--rgb-ink), 0.55); }
 .usage-device__more { display: block; margin-top: 6px; font-size: 14px; color: var(--warn); }
 .usage-enable .simple-link { margin-top: 10px; }
-.simple-link:disabled, .weekly-button:disabled { opacity: 0.6; cursor: default; }
 
 .usage--expert { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; min-width: 0; }
 .usage--expert .usage-chart { margin-top: 0; }

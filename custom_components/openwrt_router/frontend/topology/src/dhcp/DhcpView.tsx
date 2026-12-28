@@ -4,9 +4,10 @@
  */
 
 import React, { useState } from 'react';
+import { BigSwitch, StatePill } from '../brand/Controls';
 import type { DhcpApi, DhcpDevice, DhcpNet, DhcpNetwork, DhcpState } from './dhcpApi';
 import { IPV6_MODES, deviceName, headline, leaseText, networkName, poolChange, poolForm, reasonText, routerNote, runShownBelow, timeText } from './dhcpModel';
-import { Ask, DeviceLine, Findings, Head, Permission, RunPanel, SearchButton, Toggle } from './DhcpParts';
+import { Ask, DeviceLine, Findings, Head, Permission, RunPanel, SearchButton } from './DhcpParts';
 import { countLabel } from '../utils/format';
 import { useDhcp, type Dhcp } from './useDhcp';
 
@@ -45,7 +46,7 @@ export function PoolForm({ net, dhcp, at, onClose }: { net: DhcpNet; dhcp: Dhcp;
         <textarea rows={3} value={form.options} onChange={set('options')} spellCheck={false} />
       </Field>
       <div className="dhcp-actions">
-        <button type="submit" className="simple-link dhcp-go" disabled={dhcp.busy || !change}>Änderung ansehen</button>
+        <button type="submit" className="simple-link btn-go" disabled={dhcp.busy || !change}>Änderung ansehen</button>
         <button type="button" className="simple-link" onClick={() => { dhcp.cancel(); onClose(); }}>Abbrechen</button>
       </div>
     </form>
@@ -80,10 +81,10 @@ export function RouterRow({ net, dhcp, at }: { net: DhcpNet; dhcp: Dhcp; at: str
         <div className="dhcp-row__text">
           <span className="dhcp-row__name">{net.title}{net.gateway ? ' (Hauptrouter)' : ''}</span>
           <span className="dhcp-row__ip">{net.address} · {net.interface}</span>
-          <span className="dhcp-row__sub">{stateText(net)}</span>
+          <span className="dhcp-row__sub"><StatePill tone={net.serves ? 'on' : net.active || net.paused ? 'warn' : 'off'}>{stateText(net)}</StatePill></span>
         </div>
         {net.proto === 'static' && net.changeable && (
-          <Toggle
+          <BigSwitch
             on={net.active} label={`${net.title} verteilt Adressen in ${networkName(net)}`} disabled={dhcp.busy || running}
             onChange={on => void dhcp.propose(at, { kind: 'server', router: net.router, interface: net.interface, on })}
           />
@@ -97,7 +98,7 @@ export function RouterRow({ net, dhcp, at }: { net: DhcpNet; dhcp: Dhcp; at: str
           <p className="simple-note">{net.used} von {net.size} Adressen belegt</p>
           <dl className="simple-facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           {!net.changeable && <p className="simple-note">{reasonText('needs_ssh')}</p>}
-          {net.changeable && !open && <button type="button" className="simple-link" onClick={() => setOpen(true)}>Bereich und Optionen ändern</button>}
+          {net.changeable && !open && <button type="button" className="simple-link btn-go" onClick={() => setOpen(true)}>Bereich und Optionen ändern</button>}
           {open && <PoolForm key={`${net.first}-${net.last}-${net.lease_time}-${net.dns.join()}-${net.options.join()}-${net.ra}-${net.dhcpv6}`} net={net} dhcp={dhcp} at={at} onClose={() => setOpen(false)} />}
         </>
       )}
@@ -131,7 +132,7 @@ export function HostForm({ device, net, dhcp, at, onClose }: { device?: DhcpDevi
       <Field label="Name im Netz" hint="Unter diesem Namen ist das Gerät erreichbar">{text(name, setName)}</Field>
       <Field label="IPv6-Endung" hint="Leer lassen, wenn du sie nicht brauchst">{text(hostid, setHostid)}</Field>
       <div className="dhcp-actions">
-        <button type="submit" className="simple-link dhcp-go" disabled={dhcp.busy || ip.trim() === '' || (!device && mac.trim() === '')}>Änderung ansehen</button>
+        <button type="submit" className="simple-link btn-go" disabled={dhcp.busy || ip.trim() === '' || (!device && mac.trim() === '')}>Änderung ansehen</button>
         <button type="button" className="simple-link" onClick={() => { dhcp.cancel(); onClose(); }}>Abbrechen</button>
       </div>
     </form>
@@ -174,7 +175,7 @@ export function NetworkSection({ network, state, dhcp }: { network: DhcpNetwork;
         {devices.map(d => <ExpertDevice key={d.mac} device={d} network={network} net={main} dhcp={dhcp} />)}
       </ul>
       {devices.length === 0 && <p className="simple-note">Hier steht noch nichts.</p>}
-      {main?.changeable && !adding && <button type="button" className="simple-link" onClick={() => setAdding(true)}>Feste Adresse für ein anderes Gerät</button>}
+      {main?.changeable && !adding && <button type="button" className="simple-link btn-go" onClick={() => setAdding(true)}>Feste Adresse für ein anderes Gerät</button>}
       {main && adding && <><HostForm net={main} dhcp={dhcp} at={`${at}-add`} onClose={() => setAdding(false)} /><Ask at={`${at}-add`} dhcp={dhcp} /></>}
     </section>
   );

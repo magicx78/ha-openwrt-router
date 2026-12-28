@@ -4,6 +4,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.80.0] - 2026-12-28
+
+### Changed
+
+- **Das ganze Panel sieht jetzt einheitlich aus,** in „Einfach“ und „Experte“, auf Handy, iPad und Rechner: Das Wichtigste ist
+  ein großer leuchtender Knopf, alle anderen Knöpfe sind gleich hoch. Schalter sind groß und sagen „An“ oder „Aus“, jeder
+  Eintrag hat eine eigene Fläche statt dünner Linien. Tabellen mit Knöpfen passen jetzt auch auf Handy und iPad. An der
+  Bedienung und an den Sperren ändert sich nichts.
+- **Dashboard-Karten im selben Aussehen wie das Panel:** Jedes Gerät und jedes Problem hat eine eigene Fläche statt dünner
+  Linien. Auswahl und „Alle anzeigen“ sind größer und teilen sich auf dem Handy die Breite.
+
 ## [1.79.0] - 2026-12-28
 
 ### Changed

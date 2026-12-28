@@ -1,9 +1,8 @@
 /* Open ports: card in "Einfach" (.openings) and Enterprise tab (.openings--expert, layout from weekly.css). */
 
-.openings-list { margin-top: 6px; border-top: 1px solid var(--border); }
+.openings-list { margin-top: 6px; }
 .openings-list .simple-problem:first-child { padding-top: 14px; }
 .openings-risk { font-weight: 600; color: var(--tone); }
-.openings .simple-link:disabled, .openings--expert .weekly-button:disabled { opacity: 0.6; cursor: default; }
 .openings-facts { margin-top: 14px; }
 .openings-badge { font-weight: 600; }
 .openings-badge--high { color: var(--pink); }

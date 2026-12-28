@@ -1,15 +1,4 @@
 /* Device records (src/records/): form and list, in both views. */
-.record-edit, .record-form__buttons button {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 15px;
-  cursor: pointer;
-}
-.record-edit:hover, .record-form__buttons button:hover { border-color: var(--acid); }
 .simple-device .record-edit { margin: 0 0 16px 34px; }
 .simple-device .record-form { padding: 0 4px 16px 34px; }
 .record-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 18px; }
@@ -29,14 +18,9 @@
 .record-form input::placeholder { color: var(--text-muted); }
 .record-form__wide, .record-form__hint, .record-form__error, .record-form__buttons { grid-column: 1 / -1; }
 .record-form .record-form__check { flex-direction: row; align-items: flex-start; gap: 10px; line-height: 1.45; }
-.record-form .record-form__check input { accent-color: var(--acid); width: 20px; height: 20px; flex: none; margin: 0; }
 .record-form__hint { font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .record-form__error { font-size: 15px; line-height: 1.45; color: var(--warn); }
-.record-form__buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-.record-form__buttons .record-form__save { background: var(--acid); border-color: var(--acid); color: var(--on-acid); font-weight: 600; }
-.record-form__buttons button:disabled { opacity: 0.5; cursor: default; }
 .record-wake .record-form__hint, .record-wake .record-form__error { padding: 0 4px 16px 34px; }
-.record-edit:disabled { opacity: 0.5; cursor: default; }
 .simple-list { list-style: none; }
 .simple-facts dd { white-space: pre-line; }
 .port-device-row .record-edit, .detail-section .record-edit { margin-top: 10px; }

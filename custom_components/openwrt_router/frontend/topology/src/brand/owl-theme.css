@@ -205,33 +205,6 @@
   box-shadow: var(--shadow-card);
 }
 
-/* ── Buttons: ghost by default, primary is the brand's slanted acid button ─ */
-.owl-scope .diag-btn {
-  background: transparent;
-  color: var(--text-primary);
-  border-color: rgba(var(--rgb-ink), 0.22);
-  border-radius: var(--radius-field);
-  font-weight: 500;
-  transition: border-color var(--dur-base), color var(--dur-base), background-color var(--dur-base);
-}
-.owl-scope .diag-btn:hover:not(:disabled) {
-  border-color: var(--acid);
-  color: var(--acid);
-  background: rgba(var(--rgb-acid), 0.04);
-}
-.owl-scope .diag-btn--primary {
-  background: var(--acid);
-  color: var(--on-acid);
-  border-color: var(--acid);
-  font-weight: 600;
-  border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  padding-inline: 14px;
-}
-.owl-scope .diag-btn--primary:hover:not(:disabled) { background: var(--teal); border-color: var(--teal); color: var(--on-acid); }
-/* clip-path cuts the outer outline: focus inside, like the brand's buttons */
-.owl-scope .diag-btn--primary:focus-visible { outline: 2px solid var(--on-acid); outline-offset: -4px; }
-
 /* ── Focus: always visible, acid ─────────────────────────────────────────── */
 .owl-scope :focus-visible { outline-color: var(--acid); }
 

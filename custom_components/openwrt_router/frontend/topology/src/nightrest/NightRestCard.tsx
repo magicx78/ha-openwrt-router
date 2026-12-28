@@ -71,7 +71,7 @@ export function NightForm({ data, busy, onSave, onCancel }: {
       )}
       {problem && <div className="simple-note" role="status">{problem}</div>}
       <div className="night-buttons">
-        <button type="button" className="simple-link" disabled={busy || !!problem || (ask && !sure)} onClick={() => onSave(s, ask && sure)}>
+        <button type="button" className="simple-link btn-go" disabled={busy || !!problem || (ask && !sure)} onClick={() => onSave(s, ask && sure)}>
           {data.enabled ? 'Speichern' : 'Nachtruhe einschalten'}
         </button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
@@ -123,7 +123,7 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
 
   if (!data) {
     return always && failed
-      ? <section className="simple-card night-rest"><h2>WLAN-Nachtruhe</h2><div className="simple-note" role="status">Die Nachtruhe konnte gerade nicht geladen werden.</div></section>
+      ? <section className="simple-card night-rest"><h2 className="view-title">WLAN-Nachtruhe</h2><div className="simple-note" role="status">Die Nachtruhe konnte gerade nicht geladen werden.</div></section>
       : null;
   }
   const head = nightHead(data);
@@ -134,7 +134,7 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
   };
   return (
     <section className="simple-card night-rest">
-      <h2>WLAN-Nachtruhe</h2>
+      <h2 className="view-title">WLAN-Nachtruhe</h2>
       {head && (
         <div className={`night-head simple-tone--${head.tone}`}>
           <span className="simple-sign" aria-hidden="true">{SIGN[head.tone]}</span>
@@ -154,7 +154,7 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
               {data.skipped ? 'Nachtruhe doch jetzt beginnen' : 'WLAN jetzt einschalten, nur für diese Nacht'}
             </button>
           )}
-          <button type="button" className="simple-link" disabled={busy} onClick={() => { setError(null); setEdit(true); }}>
+          <button type="button" className={!data.enabled ? 'simple-link btn-go' : 'simple-link'} disabled={busy} onClick={() => { setError(null); setEdit(true); }}>
             {data.enabled ? 'Ändern' : 'Einrichten'}
           </button>
           {data.enabled && (

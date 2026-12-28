@@ -11,7 +11,6 @@
 .heal-choice--locked strong { color: var(--text-secondary); }
 .heal-choice em { font-style: normal; font-weight: 400; font-size: 13px; color: var(--warn); }
 .heal-choice small { display: block; margin-top: 4px; font-size: 14px; line-height: 1.4; color: var(--text-secondary); }
-.heal-choice input, .heal-check input { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--acid); }
 .heal-lock { margin-top: 12px; font-size: 14px; line-height: 1.45; color: var(--text-primary); }
 .heal-warn { font-size: 14px; line-height: 1.45; color: var(--warn); }
 .heal-consent { margin: 14px 0; padding: 14px; border: 1px solid var(--warn); border-radius: var(--radius-xs); font-size: 15px; line-height: 1.5; color: var(--text-primary); }
@@ -19,8 +18,6 @@
 .heal-consent li { padding: 0; border: 0; }
 .heal-consent li + li { margin-top: 6px; border: 0; }
 .heal-check, .heal-routers label.heal-check { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-start; gap: 12px; min-height: 44px; padding: 12px 0 0; cursor: pointer; }
-.heal-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-.heal-main:not(:disabled) { border-color: var(--acid); }
 .heal-faults { margin-bottom: 14px; }
 .heal-sub { margin: 18px 0 6px; font-size: 15px; font-weight: 600; color: var(--text-strong); }
 .heal-past, .heal-log, .heal-routers { list-style: none; padding: 0; font-size: 14px; line-height: 1.5; color: var(--text-primary); }
@@ -28,7 +25,6 @@
 .heal-past span, .heal-log span { color: var(--text-secondary); }
 .heal-log ul { padding-left: 20px; list-style: disc; color: var(--text-secondary); }
 .heal-routers label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 48px; }
-.heal-routers > li + li { border-top: 1px solid var(--border); }
 .heal-routers label span { overflow-wrap: anywhere; }
 .heal-routers select {
   flex: 0 0 auto; min-height: 44px; max-width: 100%; padding: 0 10px; font-size: 16px;

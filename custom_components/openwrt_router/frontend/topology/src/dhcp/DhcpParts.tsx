@@ -5,10 +5,11 @@ import type { DhcpApi, DhcpChange, DhcpDevice, DhcpState, Finding } from './dhcp
 import {
   PHASES, addressLine, deviceName, findingText, lineText, reasonText, runHead, runTitle, timeText, toneOf, warningText,
 } from './dhcpModel';
+import { BigSwitch } from '../brand/Controls';
 import type { Tone } from '../simple/simpleModel';
 import type { Dhcp } from './useDhcp';
 
-const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '·' };
+const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
 
 export function Head({ tone, text }: { tone: Tone; text: string }) {
   return (
@@ -16,15 +17,6 @@ export function Head({ tone, text }: { tone: Tone; text: string }) {
       <span className="simple-sign" aria-hidden="true">{SIGN[tone]}</span>
       <strong className="dhcp-head__title">{text}</strong>
     </div>
-  );
-}
-
-/** A real switch: the whole label is the target. */
-export function Toggle({ on, label, disabled, onChange }: { on: boolean; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} className="dhcp-switch" disabled={disabled} onClick={() => onChange(!on)}>
-      <span className="dhcp-switch__track" aria-hidden="true"><span className="dhcp-switch__knob" /></span>
-    </button>
   );
 }
 
@@ -55,7 +47,7 @@ export function Ask({ at, dhcp }: { at: string; dhcp: Dhcp }) {
       {(preview.locked || (state && !state.released)) && <p className="dhcp-warning">{reasonText('not_released')}</p>}
       {state?.released && !preview.locked && !state.enabled && <Permission dhcp={dhcp} />}
       <div className="dhcp-actions">
-        <button type="button" className="simple-link dhcp-go" disabled={dhcp.busy || dhcp.locked || preview.locked || (preview.confirm && !sure)} onClick={() => void dhcp.confirm(sure)}>
+        <button type="button" className="simple-link btn-go" disabled={dhcp.busy || dhcp.locked || preview.locked || (preview.confirm && !sure)} onClick={() => void dhcp.confirm(sure)}>
           Jetzt ändern
         </button>
         <button type="button" className="simple-link" onClick={dhcp.cancel}>Abbrechen</button>
@@ -82,7 +74,7 @@ export function Permission({ dhcp }: { dhcp: Dhcp }) {
         <span className="dhcp-row__name">Änderungen erlauben</span>
         <span className="dhcp-row__sub">{state.enabled ? 'An. Jede Änderung lässt sich zurücknehmen.' : 'Aus. Du kannst alles nur ansehen.'}</span>
       </div>
-      <Toggle on={state.enabled} label="Änderungen erlauben" disabled={dhcp.busy} onChange={on => void dhcp.send('page', api => api.setEnabled(on))} />
+      <BigSwitch on={state.enabled} label="Änderungen erlauben" disabled={dhcp.busy} onChange={on => void dhcp.send('page', api => api.setEnabled(on))} />
     </div>
   );
 }
@@ -134,7 +126,7 @@ export function Findings({ findings, state, dhcp, at }: { findings: Finding[]; s
               <strong className="dhcp-finding__title">{text.title}</strong>
               <p>{text.advice}</p>
               {f.fix && text.action && (
-                <button type="button" className="simple-link" disabled={dhcp.busy} onClick={() => void dhcp.propose(place, f.fix as DhcpChange)}>{text.action}</button>
+                <button type="button" className="simple-link btn-go" disabled={dhcp.busy} onClick={() => void dhcp.propose(place, f.fix as DhcpChange)}>{text.action}</button>
               )}
               <Ask at={place} dhcp={dhcp} />
             </div>
@@ -160,7 +152,7 @@ export function DeviceLine({ device, served, dhcp, at, children }: {
           <span className="dhcp-row__sub">{addressLine(device)}</span>
         </div>
         {device.kind !== 'router' && device.changeable && served && (
-          <Toggle
+          <BigSwitch
             on={fixed} label={`${name}: immer dieselbe Adresse`} disabled={dhcp.busy || dhcp.state?.run?.state === 'running'}
             onChange={on => void dhcp.propose(at, on ? { kind: 'reserve', mac: device.mac } : { kind: 'release', mac: device.mac }, true)}
           />
