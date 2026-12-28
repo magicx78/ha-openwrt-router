@@ -58,14 +58,16 @@ const rows = html => (html.match(/class="alert-row alert-/g) ?? []).length;
 const footer = data => renderToStaticMarkup(React.createElement(M.GlobalFooter, { data, onHighlightClient: noop }));
 const footerText = data => footer(data).match(/class="footer-status__text[^>]*>([^<]*)</)[1];
 
-test('field case: 4 weak signals inside 7 clients with a warning are 7 problems', () => {
+// 2026-12-28: "10 Probleme" on top while every router ran; all ten were
+// devices with weak reception that worked. Reception is a hint since then.
+test('field case: 7 devices with weak or fair reception are 7 hints and no problem', () => {
   const p = M.collectProblems(FIELD);
-  assert.equal(p.warning.length, 4);
-  assert.equal(p.statusClients.length, 3, 'the four with an alert are not listed twice');
-  assert.equal(p.total, 7);
-  assert.match(tab(FIELD), /7 Probleme</);
+  assert.equal(p.hints.length, 4);
+  assert.equal(p.hintClients.length, 3, 'the four with an alert are not listed twice');
+  assert.equal(p.total, 0);
+  assert.match(tab(FIELD), /0 Probleme · 7 Hinweise</);
   assert.equal(rows(tab(FIELD)), 7);
-  assert.equal(footerText(FIELD), '7 Warnungen');
+  assert.equal(footerText(FIELD), 'Alles in Ordnung');
 });
 
 test('a Wi-Fi client whose band the router does not name is not counted as cabled', () => {
@@ -76,11 +78,12 @@ test('a Wi-Fi client whose band the router does not name is not counted as cable
   assert.doesNotMatch(footer(FIELD), /Band unbekannt/);
 });
 
-test('the whole panel shows that number: status bar, filter and sidebar badge', () => {
-  const html = renderToStaticMarkup(React.createElement(M.TopologyView, { data: FIELD }));
-  assert.match(html, /class="status-bar__health [^>]*>.*?<span>7 Probleme<\/span>/);
-  assert.match(html, /class="filter-btn__badge">7</);
-  assert.match(html, /aria-label="Alarme \(7\)"/);
+test('the whole panel shows the same number: status bar, filter and sidebar badge', () => {
+  const data = { ...FIELD, gateway: { ...FIELD.gateway, cpuLoad: 95, memUsage: 95 } };
+  const html = renderToStaticMarkup(React.createElement(M.TopologyView, { data }));
+  assert.match(html, /class="status-bar__health [^>]*>.*?<span>2 Probleme<\/span>/);
+  assert.match(html, /class="filter-btn__badge">2</);
+  assert.match(html, /aria-label="Alarme \(2\)"/);
 });
 
 test('an offline AP or gateway is one problem, not two', () => {
@@ -103,9 +106,9 @@ test('a status without an alert counts; a warning alert never hides "offline"', 
     clients: [client('c1', -85, { status: 'offline' })],
   });
   const p = M.collectProblems(data);
-  assert.deepEqual([p.total, p.criticalCount, p.warningCount], [3, 1, 2]);
-  assert.equal(rows(tab(data)), 3);
-  assert.equal(footerText(data), '1 kritisch, 2 Warnungen');
+  assert.deepEqual([p.total, p.criticalCount, p.warningCount], [2, 1, 1]);
+  assert.equal(rows(tab(data)), 3, 'and its weak signal as a hint');
+  assert.equal(footerText(data), '1 kritisch, 1 Warnung');
 });
 
 test('"Möglicher Router/Repeater" is a listed hint, not a problem', () => {
@@ -116,7 +119,7 @@ test('"Möglicher Router/Repeater" is a listed hint, not a problem', () => {
   assert.equal(footerText(only), 'Alles in Ordnung');
   // the hint does not cover the device's weak signal
   const weak = net({ clients: [client('c1', -75, { name: 'repeater-og', hostname: 'repeater-og' })] });
-  assert.equal(M.collectProblems(weak).total, 1);
+  assert.equal(M.collectProblems(weak).hintClients.length, 1);
 });
 
 test('nothing open, and no router in the snapshot: zero', () => {

@@ -1929,18 +1929,22 @@ def _apply_ha_names(
     integration registered for the MAC (ESPHome, Shelly, Cast, …). A name from
     the device record (``device_records``) goes before all of them. Sets
     ``ha_name``, ``ha_name_source`` (``record``/``user``/``device``),
-    ``ha_manufacturer`` and ``ha_model``. ``hostname`` and ``label`` stay the router's own data.
+    ``ha_manufacturer`` and ``ha_model``. ``hostname`` and ``label`` stay the router's own data;
+    a device without any name gets one from ``device_names.fill_missing_names``.
     """
     _apply_registry_names(hass, nodes, entries)
-    records = async_get_device_records(hass)
-    if records is None:
-        return
-    for node in nodes:
-        if node.get("type") != "client":
-            continue
-        attrs = node.setdefault("attributes", {})
-        if name := records.name_of(attrs.get("mac")):
-            attrs["ha_name"], attrs["ha_name_source"] = name, "record"
+    clients = [
+        node.setdefault("attributes", {})
+        for node in nodes
+        if node.get("type") == "client"
+    ]
+    if (records := async_get_device_records(hass)) is not None:
+        for attrs in clients:
+            if name := records.name_of(attrs.get("mac")):
+                attrs["ha_name"], attrs["ha_name_source"] = name, "record"
+    from .device_names import fill_missing_names  # it imports this module's users
+
+    fill_missing_names(hass, clients)
 
 
 def _apply_registry_names(

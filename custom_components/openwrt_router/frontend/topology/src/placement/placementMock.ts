@@ -1,11 +1,24 @@
-/** placementMock.ts — DEV ONLY: an invented home for `npm run dev` (?placementmock[=empty|good]). */
+/** placementMock.ts — DEV ONLY: an invented home for `npm run dev` (?placementmock[=empty|good|known]). */
 
-import type { Overview, PlacementApi, Room } from './placementApi';
+import type { Overview, PlacementApi, Room, WalkDevice } from './placementApi';
 
 const room = (id: string, name: string, signal: number, extra: Partial<Room> = {}): Room => ({
   id, name, signal, quality: signal >= -65 ? 'good' : signal >= -75 ? 'fair' : 'poor',
   router: 'Beispiel-Gateway', band: '5g', at: 1_800_000_000, confirmed: true, better: null, near: null, ...extra,
 });
+
+const walker = (n: number, name: string | null, group: WalkDevice['group'], router = 'Beispiel-Gateway', extra: Partial<WalkDevice> = {}): WalkDevice => ({
+  mac: `02:00:00:00:00:${n.toString(16).padStart(2, '0')}`, name, vendor: null, private: true, router, quality: 'good', group, ...extra,
+});
+/** As in a real home: two phones of the same name, one without any, many other things. */
+const DEVICES: WalkDevice[] = [
+  walker(11, 'iPhone', 'likely'),
+  walker(12, 'iPhone', 'likely', 'Beispiel-AP', { quality: 'fair' }),
+  walker(13, 'iPad', 'carried', 'Beispiel-AP'),
+  walker(14, null, 'carried', 'Beispiel-AP', { quality: 'poor' }),
+  ...['Fernseher', 'Küche', 'Lampe Flur', 'Saugroboter', 'Steckdose Garage'].map((name, i) => walker(20 + i, name, 'other', undefined, { private: false })),
+  walker(30, null, 'other', undefined, { mac: '00:00:5e:00:53:03', private: false, vendor: 'Beispiel GmbH' }),
+];
 
 export function createMockPlacementApi(scenario: string): PlacementApi {
   let rooms: Room[] = scenario === 'empty' ? [] : scenario === 'good'
@@ -19,8 +32,8 @@ export function createMockPlacementApi(scenario: string): PlacementApi {
     const between = weak.filter(r => r.confirmed && !(r.near && flur));
     const again = weak.filter(r => !r.confirmed);
     return {
-      device: '02:00:00:00:00:0b',
-      devices: [{ mac: '02:00:00:00:00:0b', name: 'Handy' }, { mac: '00:00:5e:00:53:03', name: null }],
+      device: scenario === 'known' ? DEVICES[0].mac : null,
+      devices: DEVICES,
       areas: ['Bad', 'Büro', 'Keller', 'Küche'],
       routers: 2,
       rooms,
@@ -33,6 +46,7 @@ export function createMockPlacementApi(scenario: string): PlacementApi {
   };
   return {
     load: async () => overview(),
+    find: async () => ({ devices: [{ ...DEVICES[3], joined_s: 9 }], unreadable: 0 }),
     sample: async (_mac, restart) => {
       count = restart ? 1 : count + 1;
       const signal = -76 - (count % 3);

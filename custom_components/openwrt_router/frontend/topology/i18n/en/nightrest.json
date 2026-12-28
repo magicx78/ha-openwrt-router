@@ -17,6 +17,8 @@
   "{0}Ich weiß, dass diese Geräte nachts nicht verbunden sind": "{0}I know that these devices are not connected at night",
   "Nachtruhe einschalten": "Turn on night rest",
   "WLAN-Nachtruhe": "Wi-Fi night rest",
+  "Die Nachtruhe konnte gerade nicht geladen werden.": "The night rest could not be loaded right now.",
+  "Es ist keine Nachtruhe eingerichtet. Einrichten kann sie nur ein Administrator.": "No night rest is set up. Only an administrator can set it up.",
   "Ausgewählte WLANs gehen nachts aus und morgens von selbst wieder an, zum Beispiel das Gäste-WLAN.": "Chosen Wi-Fi networks go off at night and come back on by themselves in the morning, for example the guest Wi-Fi.",
   "Nachtruhe doch jetzt beginnen": "Start night rest now after all",
   "WLAN jetzt einschalten, nur für diese Nacht": "Turn Wi-Fi on now, for this night only",

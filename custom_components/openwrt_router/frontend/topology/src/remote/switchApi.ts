@@ -24,6 +24,8 @@ export function createSetSwitch(getHass: () => HassLike | null): SetSwitch {
 const TEXT: Record<string, string> = {
   remote_not_allowed: 'Das dürfen nur Administratoren.',
   port_forward_gone: 'Diese Portfreigabe gibt es auf dem Router so nicht mehr. Drücke auf „Neu prüfen“.',
+  vpn_access_gone: 'Diesen Zugang gibt es auf dem Router nicht mehr.',
+  vpn_access_same_address: 'Nicht eingeschaltet: Ein anderer Zugang, der gerade zugelassen ist, hat dieselbe Adresse und würde sie verlieren. Gib diesem auf dem Router eine eigene Adresse oder schalte zuerst den anderen aus.',
   repair_running: 'Auf dem Router läuft gerade eine Reparatur. Versuche es in ein paar Minuten noch einmal.',
 };
 

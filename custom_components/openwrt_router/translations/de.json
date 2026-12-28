@@ -461,7 +461,7 @@
       "discovery_off": "Die automatische Suche nach neuen Routern ist ausgeschaltet."
     },
     "create_entry": {
-      "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Network Topology“."
+      "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Netzwerk“."
     }
   },
   "entity": {
@@ -948,6 +948,12 @@
       },
       "vacation_mode": {
         "name": "Urlaubsmodus im Netzwerk"
+      },
+      "ddns_entry": {
+        "name": "{service}-Eintrag: {name}"
+      },
+      "vpn_access": {
+        "name": "VPN-Zugang: {name}"
       }
     },
     "button": {
@@ -1052,6 +1058,21 @@
     },
     "vacation_not_set_up": {
       "message": "Richte den Urlaubsmodus zuerst im Panel „Netzwerk“ ein."
+    },
+    "vpn_access_in_use": {
+      "message": "{tunnel} ist gerade verbunden. Bist du das selbst oder ist es der Weg zu einem anderen Standort, ist er gesperrt, bis ihn jemand wieder einschaltet. Schalte innerhalb einer Minute noch einmal aus, wenn du ihn trotzdem trennen willst."
+    },
+    "vpn_access_in_use_automation": {
+      "message": "{tunnel} bleibt an: Er ist gerade verbunden, und eine Automation trennt ihn nicht."
+    },
+    "vpn_access_gone": {
+      "message": "Diesen VPN-Zugang gibt es auf dem Router nicht mehr."
+    },
+    "vpn_access_same_address": {
+      "message": "Nicht eingeschaltet: Ein anderer VPN-Zugang, der gerade zugelassen ist, hat dieselbe Adresse und würde sie verlieren. Gib diesem Zugang auf dem Router eine eigene Adresse oder schalte zuerst den anderen aus."
+    },
+    "ddns_all_entries_off": {
+      "message": "Alle Einträge sind einzeln ausgeschaltet. Schalte den Eintrag ein, den du brauchst."
     }
   },
   "issues": {

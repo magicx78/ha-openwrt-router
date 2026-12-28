@@ -1,3 +1,7 @@
 {
-  "Enterprise tab \"{0}\" is already registered": null
+  "Enterprise tab \"{0}\" is already registered": null,
+  "WLAN und Empfang": "Wi-Fi and signal",
+  "Sicherheit und Zugang": "Security and access",
+  "Diagnose und Verlauf": "Diagnosis and history",
+  "Weitere": "More"
 }

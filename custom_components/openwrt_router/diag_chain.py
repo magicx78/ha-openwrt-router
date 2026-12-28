@@ -715,13 +715,13 @@ def _finding(
         reasons=(*problem.reasons, *_also(others, problem)),
         contradictions=chain.contradictions,
         also=_stage_problems(others),
-        unmeasured=chain.unmeasured(),
+        unmeasured=chain.unknown(),
         chain=chain,
     )
 
 
 def _no_problem(chain: ChainResult) -> Finding:
-    unmeasured = chain.unmeasured()
+    unmeasured = chain.unknown()
     if chain.coverage == 0.0:
         classification, severity = Classification.INSUFFICIENT_DATA, Severity.INFO
     elif unmeasured:

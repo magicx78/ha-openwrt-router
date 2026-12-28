@@ -54,8 +54,9 @@ BUNDLE_VERSIONS = {
     "61b5c6a3742e0421fd7d6c76662db3c0a618642cbd79e7405fd421ded5821f60": "20261228-r171-1",
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
-    # holiday mode (same view list)
-    "b31e444e1ae115514147b823575ab7dfa60183c5210e609b4bd535e42f06b814": "20261228-urlaub-1",
+    "91d7638e80b1ef94cef853ebb9acb2ebfd1ff00d574f1cdc026d07261e5be091": "20261228-names-1",
+    # holiday mode
+    "102810a4833d4ac6adb9a660dbf50c52475939dda7bee10ba47ec0b721d14416": "20261228-urlaub-2",
 }
 
 

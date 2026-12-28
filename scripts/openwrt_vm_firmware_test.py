@@ -183,6 +183,9 @@ class FirmwareChecks(vmt.Checks):
         before = self.ask(fw.state_command())
         self.expect("version before", before.values.get("version"), OLD)
         self.expect("packages before", "nano" in (before.packages or ()), True)
+        # A package whose file list is missing, as on the first real router, and
+        # a file of a package that somebody changed.
+        vm.sh("rm /lib/apk/packages/nano.list; echo '# own' >>/sbin/fw4")
         check = self.ask(fw.check_command(NEW))
         self.expect("the check passes", check.error, None)
         print(
@@ -192,7 +195,7 @@ class FirmwareChecks(vmt.Checks):
         self.expect(
             "lost files are named",
             set(check.lost),
-            {"/root/x/own", "/usr/bin/own"},
+            {"/root/x/own", "/usr/bin/own", "/sbin/fw4"},
         )
         self.expect("own files are not lost", ACL in check.lost, False)
 

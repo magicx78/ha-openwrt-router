@@ -9,6 +9,7 @@ ago that was. The levels "good" and "fair" are those of the whole panel
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from statistics import median
@@ -36,6 +37,39 @@ ROOM_NAME_MAX: Final = 40
 GOOD: Final = "good"
 FAIR: Final = "fair"
 POOR: Final = "poor"
+
+# A phone whose Wi-Fi was just switched off and on joined its router this
+# recently: enough for the way back to the page, short enough for few others.
+JUST_JOINED_S: Final = 120
+
+# Which device is in the hand? The browser says at most what kind it is.
+_KINDS: Final = (
+    (
+        "iphone",
+        re.compile(r"iphone", re.IGNORECASE),
+        re.compile(r"iphone", re.IGNORECASE),
+    ),
+    ("ipad", re.compile(r"ipad", re.IGNORECASE), re.compile(r"ipad", re.IGNORECASE)),
+    (
+        "android",
+        re.compile(r"android", re.IGNORECASE),
+        re.compile(
+            r"android|galaxy|pixel|oneplus|xiaomi|redmi|huawei|honor|\bs[mh]-\w",
+            re.IGNORECASE,
+        ),
+    ),
+)
+_CARRIED: Final = re.compile(
+    r"iphone|ipad|handy|smartphone|\bphone\b|tablet|android|galaxy|pixel"
+    r"|oneplus|xiaomi|redmi|huawei|honor|\bs[mh]-\w",
+    re.IGNORECASE,
+)
+_NOT_CARRIED: Final = re.compile(
+    r"watch|\btv\b|fernseher|kamera|camera|steckdose", re.IGNORECASE
+)
+LIKELY: Final = "likely"  # the kind of device the page is open on
+CARRIED: Final = "carried"  # another phone or tablet, or one that may be
+OTHER: Final = "other"
 
 # Kinds of advice
 RECHECK: Final = "recheck"  # weak, but the phone may only cling to a far router
@@ -114,6 +148,27 @@ def pick_station[K](
             float("inf") if item[1].inactive_ms is None else item[1].inactive_ms
         ),
     )
+
+
+def device_group(
+    name: str | None, *, record_kind: str | None, private: bool, user_agent: str
+) -> str:
+    """How likely is this Wi-Fi device the one in the hand?
+
+    A device without a name but with a private address is typically a phone or
+    a tablet: the maker's address would tell who it belongs to.
+    """
+    text = name or ""
+    if record_kind is not None and record_kind not in ("phone", "tablet"):
+        return OTHER
+    if _NOT_CARRIED.search(text):
+        return OTHER
+    kind = next((names for _k, ua, names in _KINDS if ua.search(user_agent)), None)
+    if kind is not None and kind.search(text):
+        return LIKELY
+    if record_kind is not None or _CARRIED.search(text) or (private and not text):
+        return CARRIED
+    return OTHER
 
 
 def current_run(readings: Sequence[Reading], now: float) -> list[Reading]:

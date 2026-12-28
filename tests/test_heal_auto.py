@@ -99,6 +99,15 @@ def test_everything_known_and_harmless_is_allowed() -> None:
     assert v.allowed and v.outcome == ha.WOULD_REPAIR
 
 
+def test_an_unsure_place_in_the_tree_does_not_stop_a_dnsmasq_restart() -> None:
+    reasons = ("clients_affected", "dependants_lower_bound")
+    assert ha.verdict(ha.AutoFacts(**{**GREEN, "risk_reasons": reasons})).allowed
+    # who uses the service is another question and still refuses
+    for name in ("dependant_routers", "dependants_behind", "routers_to_confirm"):
+        facts = {**GREEN, "risk_reasons": reasons, name: 1}
+        assert not ha.verdict(ha.AutoFacts(**facts)).allowed
+
+
 @pytest.mark.parametrize(
     ("field", "value", "reason"),
     [

@@ -75,6 +75,8 @@ direkt am Router.
   Integration, schaltet sie dessen WLANs vorher wieder ein, wenn er erreichbar ist.
 - Beim Schalten lädt der Router sein WLAN neu. Geräte in anderen WLANs desselben Routers können dabei kurz
   getrennt werden, abends und morgens je einmal.
+- Läuft auf demselben Funkmodul ein Mesh zu einem anderen Router, kann ein WLAN nach dem Einschalten stumm bleiben, obwohl
+  der Schalter „an“ zeigt. Dann hilft auf dem Router `wifi up radio0` (Name des Funkmoduls) oder ein Neustart des Routers.
 - Automationen, die Handys im WLAN als „zu Hause“ erkennen, sehen sie nachts als abwesend.
 - Eine Router-Sicherung von nachts enthält die WLANs als ausgeschaltet.
 - Erlaubt ein Router das Schalten nicht (keine WLAN-Schalter in Home Assistant), bleibt das WLAN dort an.

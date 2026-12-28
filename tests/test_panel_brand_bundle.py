@@ -167,8 +167,11 @@ BUNDLE_VERSIONS = {
     "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
+    "dbb0a11c8150ef76b31460079b9a2b9736a83076d73a40466a9e0d8085d265f7": "20261228-todo9-2",
+    # 1.73.0: all of it together
+    "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
     # holiday mode
-    "4c946338b73e975f8393f749caacd957762453180ba058aad55bde9e451048d8": "20261228-urlaub-1",
+    "7e9edb439f7e386a73bf01f29b48a4e97501262220d38971d03c9c85e0e451d9": "20261228-urlaub-2",
 }
 
 CDN_HOSTS = (

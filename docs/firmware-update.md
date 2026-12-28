@@ -53,7 +53,9 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - **Erhalten bleiben** alle Einstellungen, die OpenWrt bei einem Update behält, und die Dateien dieser
   Integration (Rechte-Datei, Plugin der Internet-Pause). Dafür steht für das eine Update eine Liste in
   `/lib/upgrade/keep.d/`.
-- **Verloren gehen** eigene Dateien außerhalb der gesicherten Ordner. Die Prüfung nennt sie (höchstens 50).
+- **Verloren gehen** eigene Dateien außerhalb der gesicherten Ordner und Änderungen an Dateien, die zu einem
+  OpenWrt-Paket gehören. Die Prüfung nennt beides (höchstens 50). Unveränderte Dateien nachinstallierter Pakete
+  nennt sie nicht, die bringt das Update wieder mit.
 - **An OpenWrt geht:** Gerätemodell, Version und Paketliste, vom Router selbst, also mit der Internetadresse
   des Anschlusses. Home Assistant schickt nichts.
 - Startet Home Assistant während eines Laufs neu, geht der Lauf nicht von selbst weiter. Der Router in Arbeit
@@ -65,11 +67,13 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Ein Backup sichert die Einstellungen, nicht die Firmware. Einen Router, der nicht mehr startet, muss man am
   Gerät retten (Failsafe, TFTP). Es gibt keinen Weg zurück zur alten Version per Klick.
 - Der Bau-Server von OpenWrt ist ein freiwilliger Dienst und kann eine Warteschlange haben oder ausfallen.
-- Die Liste der verlorenen eigenen Dateien nennt auch Dateien nachinstallierter Pakete. Die Pakete selbst baut das
-  Update wieder ein.
+- Auf Routern ohne `apk` (bis OpenWrt 24.10) kann die Liste der verlorenen Dateien auch solche nachinstallierter
+  Pakete nennen, und Änderungen an Paketdateien fehlen dort.
 - Pakete aus fremden Quellen kennt er nicht; `owut` lehnt das Update dann ab.
-- Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab; Geräte mit 64 MB
-  Arbeitsspeicher erreichen das nicht.
+- Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab. Geräte mit 64 MB
+  Arbeitsspeicher erreichen das nie; ist `/tmp` insgesamt kleiner als 32 MB, sagt die Karte das sofort (`no_memory`) und fragt den
+  Router gar nicht erst. Ausnahme: `FIRMWARE_SMALL_MEMORY` nennt ein Gerät, dessen Besitzer den Versuch mit 16 MB frei trotz des
+  Risikos möchte (2026-12-28). Das Image ist dort etwa 7 MB groß. Noch nicht erprobt.
 - Auf Radarkanälen sendet 5 GHz nach dem Neustart erst nach der vorgeschriebenen Wartezeit, je nach Kanal bis zu
   10 Minuten. „Fertig“ kommt schon vorher. Danach kann der Kanal ein anderer sein als vor dem Neustart.
 - Router ohne eigenen Weg ins Internet können das Update nicht laden.
@@ -107,8 +111,9 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    25.12.6 auf 25.12.7: „owut“ war da, Backup, Bauen und Laden 1 min 34 s, Einspielen, Neustart und Kontrolle
    2 min 9 s. Pakete, WLAN-Netze und Dienste in Ordnung; die 5-GHz-Module sendeten erst nach der Radar-Wartezeit
    (geprüft 12 Minuten nach dem Start). Andere Modelle sind nicht geprüft.
-4. Dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von selbst zurückkommen), zuletzt den
-   Hauptrouter.
+4. Dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von selbst zurückkommen), danach einen, an dem
+   weitere per Kabel hängen, zuletzt den Hauptrouter. Das Ja des Nutzers für alle drei kam am 2026-12-28, sie stehen in
+   `FIRMWARE_TRIAL`. Immer nur einer; der nächste erst, wenn alle Geräte und Dienste zurück sind.
 5. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 
 Code: `firmware_model.py` (Regeln), `firmware_shell.py` (Befehle), `firmware_engine.py` (Ablauf, Riegel),

@@ -395,7 +395,6 @@ function plainProblem(id: string, message: string): string {
   if (id.startsWith('ap-offline-')) return 'Der Router antwortet nicht';
   if (id.startsWith('ap-overloaded-')) return 'Sehr viele Geräte an diesem Router';
   if (id.startsWith('ap-backhaul-poor-')) return 'Schwache Funkverbindung zum nächsten Router';
-  if (id.startsWith('client-signal-poor-')) return 'Schwacher WLAN-Empfang';
   return message;
 }
 
@@ -416,9 +415,7 @@ export function problemRows(data: TopologyData): ProblemRow[] {
     ...rules,
     ...(p.statusGateway ? [router(p.statusGateway)] : []),
     ...p.statusAPs.map(router),
-    ...p.statusClients.map(c => c.status === 'offline'
-      ? state(c, 'Gerät ist nicht erreichbar', 'Gerät offline')
-      : state(c, signalQuality(c.signal) === 'poor' ? 'Schwacher WLAN-Empfang' : 'Mäßiger WLAN-Empfang', `Signal: ${c.signal} dBm`)),
+    ...p.statusClients.map(c => state(c, 'Gerät ist nicht erreichbar', 'Gerät offline')),
   ];
   return rows.sort((a, b) => Number(b.level === 'bad') - Number(a.level === 'bad'));
 }
