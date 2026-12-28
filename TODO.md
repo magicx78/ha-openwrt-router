@@ -123,8 +123,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Namen in Client-Stabilität, Router-Wahl und Security Center:** Sie kennen Geräteakte und DHCP-Namen, aber noch nicht die
   Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). Dasselbe gilt für die Port-Belegung am Switch: Home
   Assistant steht dort mit dem Hersteller. (docs/device-records.md)
-- [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
-  Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Karten im neuen Aussehen am echten Dashboard ansehen** (Flächen statt Linien, größere Knöpfe).
   Mit Beispieldaten geprüft und Bilder neu aufgenommen (2026-12-28). (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
