@@ -115,7 +115,7 @@ export function createMockDhcpApi(scenario = 'default', pace = 900, isAdmin = tr
       if (change.lease_time) lines.push(['lease_time', r.lease_time, change.lease_time]);
       if (change.dns) lines.push(['dns', r.dns.join(', ') || null, change.dns.join(', ') || null]);
     }
-    return { router: target, title: state.routers.find(r => r.router === target)?.title ?? '', lines, warnings, confirm, hash: '0'.repeat(32) };
+    return { router: target, title: state.routers.find(r => r.router === target)?.title ?? '', lines, warnings, confirm, locked: scenario === 'locked' || !('mac' in change), hash: '0'.repeat(32) };
   };
 
   const settle = (change: DhcpChange) => {

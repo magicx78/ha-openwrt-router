@@ -44,6 +44,7 @@ export function addressLine(d: DhcpDevice): string {
   if (d.reserved && d.ip && d.reserved !== d.ip) return `Bekommt ${d.reserved}, sobald es sich neu verbindet`;
   if (d.reserved) return d.ip ? 'Bekommt immer diese Adresse' : 'Gerade nicht da, die Adresse bleibt frei für dieses Gerät';
   if (d.kind === 'self') return 'Adresse kommt nicht vom Router, sie steht wohl im Gerät selbst';
+  if (d.kind === 'unsure') return 'Noch unklar: Der Router wurde neu gestartet, und das Gerät hat sich seitdem nicht bei ihm gemeldet';
   return 'Adresse kann sich ändern';
 }
 
@@ -117,7 +118,7 @@ export function warningText(w: Warning): string {
 
 const REASONS: Record<string, string> = {
   // the request
-  not_released: 'Das Ändern ist noch nicht freigegeben.',
+  not_released: 'Diese Änderung ist noch nicht freigegeben. Du siehst nur, was sie bewirken würde.',
   switched_off: 'Schalte zuerst „Änderungen erlauben“ ein.',
   busy: 'Gerade läuft schon eine Änderung oder eine Suche. Warte einen Moment.',
   others_at_work: 'Gerade bekommt ein Router ein Update. Versuche es danach noch einmal.',

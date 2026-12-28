@@ -15,7 +15,7 @@ Stand: 2026-07-03 · Integration-Version: v1.20.0
 |---|---|
 | `hacs.json` (name, homeassistant ≥ 2026.2.0, render_readme) | ✅ |
 | `manifest.json` (domain, version, issue_tracker, integration_type, alphabetisch) | ✅ |
-| GitHub Releases (automatisch je Version, Stand v1.76.0) | ✅ |
+| GitHub Releases (automatisch je Version, Stand v1.77.0) | ✅ |
 | README + CHANGELOG gepflegt | ✅ |
 | `brand/icon.png` 256×256 im Repo | ✅ |
 | CI: hassfest + HACS-Action grün | ✅ |
@@ -30,4 +30,4 @@ Stand: 2026-07-03 · Integration-Version: v1.20.0
 2. Brands-PR stellen (`custom_integrations/openwrt_router/` mit icon/logo).
 3. Neu einreichen und PR-Link hier eintragen.
 
-Tracking: siehe [TODO.md](TODO.md) § HACS / Release.
+Tracking: siehe [docs/IDEEN.md](docs/IDEEN.md) („HACS Default Store“).

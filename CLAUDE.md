@@ -6,18 +6,20 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.76.0 (2026-12-28)
+Stand: Version 1.77.0 (2026-12-28)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
 Jeder Pull-Request aktualisiert die Beschreibungen, die er betrifft, gleich mit:
 
 - **CHANGELOG.md** unter `[Unreleased]`, wenn sich etwas für Nutzer ändert.
-- **TODO.md:** Erledigtes abhaken, neu Offenes eintragen, Datum im Kopf anpassen. Abhaken nur,
-  was im Code oder durch eine dokumentierte Prüfung belegt ist.
-  Offenes steht oben unter „Offen“ in der Gruppe, die zum nächsten Schritt passt (Nutzer, echte
-  Anlage, machbar, eigener Thread, Idee/Grenze), Erledigtes unten beim Thema.
+- **TODO.md** enthält nur Offenes, in der Gruppe, die zum nächsten Schritt passt (Nutzer, echte Anlage,
+  machbar, eigener Thread). Datum im Kopf anpassen, die Tabelle der gesperrten Funktionen aktuell halten.
+  Erledigtes dort löschen und abgehakt ins **`docs/TODO-ARCHIV.md`** beim Thema eintragen, nur wenn es im Code oder
+  durch eine dokumentierte Prüfung belegt ist. Ideen ohne Termin und bekannte Grenzen: **`docs/IDEEN.md`**.
 - **README.md und `docs/`,** wenn sich Funktionen, Optionen, Entitäten oder Grenzen ändern.
+- **Bilder** in `docs/images/panel/` (README) kommen aus `scripts/readme_screenshots.cjs`, nur mit
+  erfundenen Beispieldaten, nie von einer echten Anlage. Sieht eine gezeigte Karte anders aus, neu aufnehmen.
 - **Beim Release** zusätzlich Version und Datum hier, in TODO.md und in PROGRESS.md.
 - Das Repo ist öffentlich: keine echten Adressen, Namen, SSIDs oder Zugangsdaten.
 
@@ -33,7 +35,7 @@ ha-openwrt-router/
 │   ├── release_api.py          # EINZIGER Zugriff auf openwrt.org (zwei öffentliche Listen); release_check.py = Vergleich (reine Logik), release_monitor.py = Tagestakt, Speicher, Reparaturhinweis; Option release_check_enabled (docs/openwrt-release-check.md)
 │   ├── firmware_*.py           # Router-Updates per Klick (docs/firmware-update.md): Regeln + Reihenfolge (firmware_model, reine Logik), Shell-Befehle für owut/sysupgrade (firmware_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_firmware_test.py), Prüfung + Lauf + Speicher (firmware_engine, eine Instanz je HA), Admin-Routen (firmware_views); gesperrt durch firmware_engine.FIRMWARE_RELEASED = False, geöffnet nur für die Router in FIRMWARE_TRIAL (SHA-256 der Eintrags-ID) und nur mit Backup
 │   ├── wifi_pass_*.py          # WLAN-Passwort auf allen Routern (docs/wifi-password.md): betroffene Abschnitte (wifi_pass_model, reine Logik), Shell-Befehle mit Rückweg auf dem Router (wifi_pass_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_wifi_password_test.py), Ablauf + fehlende Geräte (wifi_pass_engine, eine Instanz je HA, einziger Nutzer von api.async_wifi_password_command), Admin-Routen (wifi_pass_views); Passwort nur über die Standardeingabe, nie in Befehl, Log oder Speicher; das jetzige steht nur in der Antwort von /current, /compare vergleicht mit Prüfwerten; Karte in frontend/…/wifipass; Riegel wifi_pass_engine.WIFI_PASSWORD_RELEASED = True
-│   ├── dhcp_*.py              # DHCP aller Router (docs/dhcp.md): Netze, Warnungen, Prüfung (dhcp_model, reine Logik), Shell-Befehle mit Rückweg auf dem Router (dhcp_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_dhcp_test.py), Ablauf + Speicher (dhcp_engine, eine Instanz je HA, einziger Nutzer von api.async_dhcp_command und async_read_dhcp_over_ubus, liest nur beim Ansehen), Admin-Routen (dhcp_views); gesperrt durch dhcp_engine.DHCP_CHANGES_RELEASED = False, Ausnahme je Router DHCP_TRIAL (SHA-256 der Eintrags-ID, nur feste Adressen, jeder weitere nur mit Ja des Nutzers); Karte und Tab in frontend/…/dhcp (FixedAddress = Schalter für ein Gerät); dhcp_health = älterer Füllstand im Poll
+│   ├── dhcp_*.py              # DHCP aller Router (docs/dhcp.md): Netze, Warnungen, Prüfung (dhcp_model, reine Logik), Shell-Befehle mit Rückweg auf dem Router (dhcp_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_dhcp_test.py), Ablauf + Speicher (dhcp_engine, eine Instanz je HA, einziger Nutzer von api.async_dhcp_command und async_read_dhcp_over_ubus, liest nur beim Ansehen), Admin-Routen (dhcp_views); Riegel dhcp_engine.DHCP_RELEASED = {"host"}: feste Adressen frei (Schalter ab Werk aus), Bereich, Optionen und Verteiler gesperrt; Karte und Tab in frontend/…/dhcp (FixedAddress = Schalter für ein Gerät); dhcp_health = älterer Füllstand im Poll
 │   ├── replace_*.py            # Router ersetzen (docs/replace-router.md): Aufgaben aus der Sicherung auf einen neuen Router, auch anderes Modell; Regeln (replace_model, reine Logik), Shell-Befehle mit Rückweg auf dem Router (replace_shell, ohne HA-Import, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_replace_test.py), Vorschau, Lauf und Zurücknehmen (replace_engine, eine Instanz je HA, einziger Nutzer von api.async_replace_command), Admin-Routen (replace_views); spielt nie ein Archiv zurück; Karte in frontend/…/replace; Riegel replace_engine.REPLACE_RELEASED = False, die Vorschau geht trotzdem
 │   ├── update.py               # Update-Entität „OpenWrt-Version“, nur Anzeige, nie INSTALL
 │   ├── snmp_api.py             # ALLE SNMP-Aufrufe — SNMP v2c Client (nur lesend) für den Managed Switch

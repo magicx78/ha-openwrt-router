@@ -24,11 +24,14 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 
 from .const import DOMAIN, EVENT_NEW_DEVICE
 from .issues import async_clear_issue, async_raise_issue
@@ -58,6 +61,7 @@ from .vacation_model import (
     minutes,
     news_from,
     number,
+    one_per_phone,
     port_block,
     port_from,
     summary,
@@ -622,7 +626,28 @@ class Vacation:
             if item["name"].startswith("mobile_app_"):
                 item["name"] = item["name"][11:].replace("_", " ")
                 item["phone"] = "yes"
-        return sorted(found, key=lambda t: ("phone" not in t, t["name"].lower()))
+        twins = self._twins()
+        for item in found:
+            if item["id"] in twins:
+                item["phone"] = "yes"
+        found.sort(key=lambda t: ("phone" not in t, t["name"].lower(), t["id"]))
+        chosen = self.config.notify if self.config is not None else ()
+        return one_per_phone(found, twins, chosen)
+
+    def _twins(self) -> dict[str, str]:
+        """The app offers a phone twice: entity target -> its service target."""
+        entities, devices = er.async_get(self.hass), dr.async_get(self.hass)
+        twins: dict[str, str] = {}
+        for state in self.hass.states.async_all("notify"):
+            entity = entities.async_get(state.entity_id)
+            if entity is None or entity.platform != "mobile_app":
+                continue
+            device = devices.async_get(entity.device_id) if entity.device_id else None
+            if device is not None and device.name:
+                twins[f"entity:{state.entity_id}"] = (
+                    f"service:mobile_app_{slugify(device.name)}"
+                )
+        return twins
 
     async def _async_deliver(self, target: str, title: str, text: str) -> None:
         kind, _, name = target.partition(":")

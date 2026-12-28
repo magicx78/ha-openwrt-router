@@ -210,6 +210,34 @@ def test_an_own_address_inside_the_range() -> None:
     assert plan(sim, **found.fix).edit.after == {"mac": BOX, "ip": "192.0.2.150"}
 
 
+def test_after_a_restart_nobody_is_blamed_for_a_missing_lease() -> None:
+    sim, gw, _ = home()
+    gw.seen = [("192.0.2.150", "br-lan", BOX), ("192.0.2.20", "br-lan", PRIVATE)]
+    gw.uptime = 4000  # the leases last 12 hours
+    assert "self_in_range" not in findings(sim)
+    network = networks(sim)[0]
+    kinds = {d.mac: d.kind for d in dm.devices_of(network, {})}
+    # outside the range the router never gave the address
+    assert (kinds[BOX], kinds[PRIVATE]) == (dm.UNSURE, dm.SELF)
+    gw.uptime = 12 * 3600
+    assert "self_in_range" in findings(sim)
+
+
+def test_a_router_on_its_own_reservation_is_no_stranger() -> None:
+    sim, gw, ap = home()
+    gw.live["h1"] = host(BOX, "192.0.2.2", name="ROUTER-ap")  # another MAC of it
+    network = networks(sim)[0]
+
+    def taken(own: dict[str, str]) -> bool:
+        found = dm.findings_of(network, dm.devices_of(network, own))
+        return "address_taken" in [f.kind for f in found]
+
+    bridge = ap.macs["br-lan"]
+    assert not taken({bridge: "Router-ap"})  # told by its name
+    assert not taken({bridge: "Kitchen", BOX: "Kitchen"})  # told by its MACs
+    assert taken({bridge: "Kitchen"})
+
+
 def test_a_reservation_that_fits_no_network() -> None:
     _, gw, _ = home()
     gw.live["h1"] = host(PHONE, "10.9.9.9")

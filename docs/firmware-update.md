@@ -34,9 +34,7 @@ Repeater), der Hauptrouter zuletzt. Hängt ein Access Point am Kabel hinter eine
 Port-Tabellen der Router: Er kommt dann vor dem anderen dran, auch wenn der Hauptrouter beide am selben Port sieht. Router mit unbekanntem Platz kommen ganz am Anfang. Ist kein Hauptrouter
 bekannt, geht nur einzeln. **Der erste Fehler beendet den Lauf**, die übrigen Router werden nicht begonnen.
 
-Was bei einem einzelnen Router alles ausfällt, zeigt [„Was wäre, wenn“](router-outage.md) schon vorher. Hängt ein
-Access Point am Kabel hinter einem anderen, stellt nur diese Anzeige ihn sicher davor; „Alle“ kennt diesen Fall
-noch nicht (TODO.md).
+Was bei einem einzelnen Router alles ausfällt, zeigt [„Was wäre, wenn“](router-outage.md) schon vorher.
 
 ## Was auf dem Router passiert
 

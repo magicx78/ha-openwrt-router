@@ -12,17 +12,15 @@ a few minutes. A change
    still get an address,
 5. saves it, or takes it back.
 
-Two switches stand before that. :data:`DHCP_CHANGES_RELEASED` is the delivery
-latch: while it is False no router is changed, whoever calls, except those of
-:data:`DHCP_TRIAL` and there only fixed addresses. ``enabled`` is
-the switch in the panel, off until an administrator turns it on.
+Two switches stand before that. :data:`DHCP_RELEASED` is the delivery latch: the
+types of sections that may be changed at all, whoever calls. ``enabled`` is the
+switch in the panel, off until an administrator turns it on.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
-import hashlib
 import logging
 import time
 from collections.abc import Callable, Mapping
@@ -47,14 +45,10 @@ from .oui import lookup_vendor
 _LOGGER = logging.getLogger(__name__)
 
 # The delivery latch, as firmware_engine.FIRMWARE_RELEASED: a code constant, no
-# option or user can flip it. Opened only with the owner's approval.
-DHCP_CHANGES_RELEASED: Final = False
-# The one exception: routers whose owner agreed to a supervised first run, as
-# the SHA-256 of their config entry id (random, so it names nobody). Only fixed
-# addresses of devices, never the range or the server.
-DHCP_TRIAL: Final = frozenset(
-    {"e7f61cd4e0f382f792d4a98f634a055debb7b0e259504ee18024dc0716bd99d1"}
-)
+# option or user can flip it. The types of sections that may be changed: "host",
+# the fixed address of a device, with the owner's approval of 2026-12-28 after a
+# run on a real router. "dhcp" (range, options, server) has not run on one yet.
+DHCP_RELEASED: Final = frozenset({"host"})
 
 DATA_KEY: Final = f"{DOMAIN}_dhcp"
 STORE_KEY: Final = f"{DOMAIN}.dhcp"
@@ -152,17 +146,9 @@ class _StopRun(Exception):
         self.reason = reason
 
 
-def dhcp_changes_released() -> bool:
-    """The delivery latch, read at call time."""
-    return DHCP_CHANGES_RELEASED is True
-
-
-def router_released(entry_id: str, section_type: str = "host") -> bool:
-    """The latch for one router: open for all, or this one is on trial."""
-    if dhcp_changes_released():
-        return True
-    digest = hashlib.sha256(entry_id.encode()).hexdigest()
-    return section_type == "host" and digest in DHCP_TRIAL
+def dhcp_released(section_type: str) -> bool:
+    """The delivery latch for one type of section, read at call time."""
+    return section_type in DHCP_RELEASED
 
 
 class Dhcp:
@@ -216,10 +202,8 @@ class Dhcp:
         )
 
     def _released(self) -> bool:
-        """Something may be changed: all routers, or one of ours on trial."""
-        return any(router_released(e.entry_id) for e in self._entries()) or (
-            dhcp_changes_released()
-        )
+        """Something may be changed."""
+        return bool(DHCP_RELEASED)
 
     async def async_set_enabled(self, enabled: bool) -> None:
         """The switch in the panel."""
@@ -442,7 +426,12 @@ class Dhcp:
         ip = str(device.ip) if device.ip else None
         if not network.servers:
             return {"state": "outside", "ip": ip}
-        return {"state": "self" if device.kind != model.LEASE else "changes", "ip": ip}
+        return {
+            "state": "changes"
+            if device.kind in (model.LEASE, model.UNSURE)
+            else "self",
+            "ip": ip,
+        }
 
     # --- who else hands out addresses ---------------------------------------------------
 
@@ -531,6 +520,7 @@ class Dhcp:
             "lines": [list(line) for line in plan.lines],
             "warnings": [dict(w) for w in plan.warnings],
             "confirm": plan.confirm,
+            "locked": not dhcp_released(plan.edit.type),
             "hash": router.reading.file_hash,
         }
 
@@ -585,7 +575,7 @@ class Dhcp:
         change: Mapping[str, Any] | None,
         context: Context,
     ) -> asyncio.Task[Any]:
-        if not router_released(plan.entry_id, plan.edit.type):
+        if not dhcp_released(plan.edit.type):
             raise DhcpError("not_released")
         title = next(
             (e.title for e in self._entries() if e.entry_id == plan.entry_id), ""
@@ -880,7 +870,7 @@ class Dhcp:
         *,
         changes: bool = True,
     ) -> dict[str, str]:
-        if changes and not router_released(entry_id):
+        if changes and not DHCP_RELEASED:
             raise _StopRun("not_released")
         entry = self.hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.state is not ConfigEntryState.LOADED:

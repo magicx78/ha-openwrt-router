@@ -14,7 +14,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Gerät aufwecken | „Kabelgeräte und ausgeschaltete Geräte zeigen“, Gerät antippen, „Aufwecken“ | „Alle bekannten Geräte“, „Aufwecken“ |
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
 | WLAN-Passwort ändern | einmal für alle Router, danach die fehlenden Geräte, nur Administratoren ([wifi-password.md](wifi-password.md)) | Enterprise-Tab „WLAN-Passwort“, gleicher Inhalt |
-| Adressen im Netz (nur Administratoren, Ändern noch gesperrt) | welches Gerät welche Adresse hat, „Immer dieselbe Adresse“ je Gerät, Warnungen mit Rat ([dhcp.md](dhcp.md)) | Enterprise-Tab „Adressen (DHCP)“: Bereich, Gültigkeit, DNS, Optionen, IPv6 und feste Adressen je Netz und Router |
+| Adressen im Netz (nur Administratoren, Ändern ab Werk aus) | welches Gerät welche Adresse hat, „Immer dieselbe Adresse“ je Gerät, Warnungen mit Rat ([dhcp.md](dhcp.md)) | Enterprise-Tab „Adressen (DHCP)“: Bereich, Gültigkeit, DNS, Optionen, IPv6 und feste Adressen je Netz und Router |
 | WLAN-Nachtruhe | WLANs, Uhrzeiten und Tage wählen, für eine Nacht aussetzen ([wifi-night-rest.md](wifi-night-rest.md)) | dieselbe Karte als Tab unter „Enterprise“ |
 | Neue Geräte (nur Administratoren) | Karte: unbekanntes Gerät erlauben, ins Gäste-WLAN bitten, sperren; Handys wählen ([new-devices.md](new-devices.md)) | dieselbe Karte als Tab unter „Enterprise“ |
 | Änderungen (nur Administratoren) | die letzten Änderungen am Netz, „Rückgängig“ in der Zeile ([changes.md](changes.md)) | Tab unter „Enterprise“: dazu Routine, Filter, technische Angaben |

@@ -15,21 +15,76 @@
 </p>
 
 <p align="center">
-  <a href="#01--auf-einen-blick">Übersicht</a> ·
+  <a href="#01--kurz-gesagt">Kurz gesagt</a> ·
+  <a href="#so-sieht-es-aus">Bilder</a> ·
   <a href="#03--installation">Installation</a> ·
   <a href="#04--projektstand">Projektstand</a> ·
   <a href="#05--mitmachen">Mitmachen</a> ·
   <a href="https://github.com/magicx78/ha-openwrt-router/blob/main/INSTALL.md">Dokumentation</a>
 </p>
 
+![Ansicht „Einfach“: Alles in Ordnung, das Internet läuft und alle Router antworten](docs/images/panel/einfach.png)
+
+<p align="center"><sub>Alle Bilder auf dieser Seite zeigen erfundene Beispieldaten.</sub></p>
+
 ---
+
+## `01 /` Kurz gesagt
+
+**OpenWrt** ist ein freies Betriebssystem für Router. **OpenWrt Router** holt deine OpenWrt-Geräte in Home Assistant: Du siehst auf einen Blick, ob Internet und WLAN laufen, welches Gerät wo hängt und was bei einem Problem zu tun ist.
+
+- **Du kennst dich mit Netzwerken nicht aus?** Die Ansicht **„Einfach“** erklärt alles in Alltagssprache und sagt dir, was du tun kannst. Fachbegriffe erklären sich beim Antippen.
+- **Du bist Profi?** **„Experte“** zeigt alle Werte und Werkzeuge: Topologie, VLANs, Kanäle, Verlauf, Firewall-Zonen und mehr. Ein Tipp wechselt die Ansicht.
+- **Deine Daten bleiben bei dir.** Home Assistant spricht direkt mit deinen Routern, ohne Cloud und ohne Konto. Nach außen gehen nur wenige, beschriebene Abfragen, zum Beispiel die Liste neuer OpenWrt-Versionen. Der KI-Zugang ist ab Werk aus.
+- **Nichts passiert heimlich.** Was am Router schreibt, geschieht erst, wenn du es einschaltest oder antippst.
+
+**In vier Schritten dabei**
+
+1. Prüfen: Auf dem Router läuft OpenWrt, und du hast Home Assistant ab 2026.2.
+2. Installieren: [über den Marketplace oder HACS](#über-den-marketplace-oder-hacs).
+3. Hinzufügen: Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort. Weitere Router im Netz [erkennt Home Assistant von selbst](docs/discovery.md).
+4. In der Seitenleiste das Netzwerk-Panel öffnen und „Einfach“ wählen.
+
+Du möchtest dabei an die Hand genommen werden? [Hier gibt es einen fertigen Text](#-mit-ki-hilfe-installieren) für eine KI deiner Wahl, die dich Schritt für Schritt begleitet.
+
+*In English: this integration brings your OpenWrt routers and access points into Home Assistant, with a simple view in plain words and an expert view with every detail. The panel speaks German and English; an [installation prompt in English](#-mit-ki-hilfe-installieren) is included.*
+
+### So sieht es aus
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/panel/einfach-handy.png" alt="Läuft alles?"><br><strong>Läuft alles?</strong><br>Eine Seite, eine Antwort. Grün heißt: nichts zu tun.</td>
+<td width="33%" valign="top"><img src="docs/images/panel/problem.png" alt="Was ist los?"><br><strong>Was ist los?</strong><br>Bei einem Problem steht da, was betroffen ist und was du tun kannst.</td>
+<td width="33%" valign="top"><img src="docs/images/panel/notfallblatt.png" alt="Notfallblatt"><br><strong>Notfallblatt</strong><br>Zum Ausdrucken, für den Tag, an dem gar nichts mehr geht. <a href="docs/emergency-sheet.md">Mehr</a></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/panel/freigaben-assistent.png" alt="Portfreigaben mit Assistent"><br><strong>Portfreigaben mit Assistent</strong><br>Du sagst, was du erreichen willst, die Ports trägt er selbst ein. Bei Riskantem zeigt er zuerst den sicheren Weg. <a href="docs/port-openings.md">Mehr</a></td>
+<td width="33%" valign="top"><img src="docs/images/panel/firewall.png" alt="Netze trennen (Firewall)"><br><strong>Netze trennen (Firewall)</strong><br>Kommen Gäste an deine Computer? Ein Schalter je Zeile, jede Änderung läuft erst drei Minuten auf Probe. Ab Werk wird nur gelesen. <a href="docs/firewall.md">Mehr</a></td>
+<td width="33%" valign="top"><img src="docs/images/panel/dhcp.png" alt="Adressen im Netz (DHCP)"><br><strong>Adressen im Netz (DHCP)</strong><br>Welches Gerät hat welche Adresse, und soll es immer dieselbe sein? Ein Schalter am Gerät genügt; den Bereich ändern ist noch gesperrt. <a href="docs/dhcp.md">Mehr</a></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/panel/was-waere-wenn.png" alt="Was wäre, wenn …"><br><strong>Was wäre, wenn …</strong><br>Einen Router antippen und vorher sehen, was ohne ihn ausfällt. Abgeschaltet wird nichts. <a href="docs/router-outage.md">Mehr</a></td>
+<td width="33%" valign="top"><img src="docs/images/panel/aenderungen.png" alt="Rückgängig"><br><strong>Rückgängig</strong><br>Was am Netz geändert wurde, von wem, und mit einem Tipp zurück. <a href="docs/changes.md">Mehr</a></td>
+<td width="33%" valign="top"><img src="docs/images/panel/urlaub.png" alt="Urlaubsmodus"><br><strong>Urlaubsmodus</strong><br>Ein Tipp vor der Reise: unnötige WLANs aus, gewählte Zugänge zu, nur noch wichtige Meldungen. <a href="docs/vacation-mode.md">Mehr</a></td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/images/panel/neue-geraete.png" alt="Neues Gerät klopft an"><br><strong>Neues Gerät klopft an</strong><br>Ein unbekanntes Gerät ist im Netz: erlauben, ins Gäste-WLAN oder nicht erlauben? <a href="docs/new-devices.md">Mehr</a></td>
+<td width="33%" valign="top"><img src="docs/images/panel/sorgenkinder.png" alt="Sorgenkinder"><br><strong>Sorgenkinder</strong><br>Welche Geräte immer wieder rausfliegen, warum, und was hilft. <a href="docs/trouble-devices.md">Mehr</a></td>
+<td width="33%" valign="top"><img src="docs/images/panel/freigaben.png" alt="Aus dem Internet erreichbar"><br><strong>Aus dem Internet erreichbar</strong><br>Welche Türen offen sind und welche davon ein Risiko ist. <a href="docs/port-openings.md">Mehr</a></td>
+</tr>
+</table>
+
+**Für Profis:** Router, Switch und Verbindungen von Buchse zu Buchse in der Ansicht „Experte“.
+
+![Topologie in der Ansicht „Experte“: Hauptrouter mit Buchsen, Auslastung und Switch](docs/images/panel/topologie.png)
 
 > [!IMPORTANT]
 > **Wir lernen noch – und freuen uns über Hilfe!** Wir sind Anfänger und entwickeln dieses Projekt mit viel Neugier, Ausprobieren und Unterstützung durch KI: eben **Vibe Coding**. Das Projekt wächst aktiv weiter. Fehler, Verbesserungsideen, Code-Reviews und freundliche Hinweise sind ausdrücklich willkommen.
 
-## `01 /` Auf einen Blick
+### Alle Funktionen auf einen Blick
 
-**OpenWrt Router** verbindet deine OpenWrt-Geräte über die lokale **ubus/rpcd-Schnittstelle** mit Home Assistant. So siehst du wichtige Informationen über dein Netzwerk an einem Ort und kannst ausgewählte Funktionen direkt aus Home Assistant bedienen.
+<details>
+<summary><strong>Liste aufklappen</strong></summary>
 
 | | Was dich erwartet |
 | :--- | :--- |
@@ -49,6 +104,10 @@
 | 🔮 **Was wäre, wenn** | Einen Router antippen und vorher sehen, was ohne ihn ausfällt: Internet, andere Router, Geräte, und wer vermutlich wechselt. Sicheres und Vermutetes getrennt, dazu die beste Reihenfolge für Neustart oder Update; nur Anzeige ([docs/router-outage.md](docs/router-outage.md)). |
 | 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten. Ein Assistent richtet Zugänge für Home Assistant, Spielkonsolen, Plex und andere ein, trägt die Ports selbst ein und zeigt bei Riskantem zuerst den sicheren Weg; Gelöschtes lässt sich zurückholen. Nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
 | 🧱 **Firewall** | Welches Netz darf wohin (Heimnetz, Gäste, Smart Home, VPN, Internet), ist das sicher, und was ist zu tun? Ein Schalter je Zeile, für alle Router zugleich; in „Experte“ Zonen, Weiterleitungen und Regeln je Router. Jede Änderung läuft erst drei Minuten auf Probe; ab Werk wird nur gelesen; nur für Administratoren ([docs/firewall.md](docs/firewall.md)) |
+| 🧭 **Adressen im Netz (DHCP)** | Welches Gerät welche Adresse hat, über alle Router, mit Warnungen bei zwei Verteilern oder doppelten Adressen. Feste Adressen je Gerät (ab Werk aus), Bereich und Optionen noch gesperrt; nur für Administratoren ([docs/dhcp.md](docs/dhcp.md)). |
+| ↩️ **Rückgängig** | Liste aller Änderungen am Netz über Home Assistant, mit einem Knopf zum Zurücknehmen; nur für Administratoren ([docs/changes.md](docs/changes.md)). |
+| 🏖️ **Urlaubsmodus** | Ein Tipp vor der Reise: unnötige WLANs aus, gewählte Portfreigaben zu, nur wichtige Nachrichten; ab Werk aus ([docs/vacation-mode.md](docs/vacation-mode.md)). |
+| ♻️ **Router ersetzen** | Ein neuer Router übernimmt die Aufgaben eines defekten aus der Sicherung, auch als anderes Modell. Die Vorschau geht, das Umstellen ist noch gesperrt; nur für Administratoren ([docs/replace-router.md](docs/replace-router.md)). |
 | 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen, für alles zusammen und einzeln je DuckDNS-Eintrag, VPN-Zugang und Portfreigabe, und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router; Reparieren ist gesperrt, außer für einzelne Router im überwachten Test. |
@@ -56,6 +115,8 @@
 | 👑 **Master-Router** | Optional schalten gewählte Router ein WLAN-Netz (etwa das Gast-WLAN) mit, wenn du es am Master schaltest (ab 1.55.0). |
 | 🔍 **Automatische Erkennung** | Neue OpenWrt-Router im LAN erscheinen von selbst unter „Entdeckt“; du gibst nur noch das Passwort ein ([Einzelheiten](docs/discovery.md)). |
 | 🤖 **LLM-Konnektor** | Optional beantwortet ein Sprachmodell Fragen zum Netzwerk, nur lesend (ab 1.59.6). Mit einem zweiten Schalter kann es auch handeln, zum Beispiel ein WLAN schalten oder ein Gerät wecken. |
+
+</details>
 
 Welche Daten verfügbar sind, hängt unter anderem vom Router, seinen Berechtigungen und der Einrichtung ab.
 
@@ -83,7 +144,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Das jetzige Passwort lässt sich anzeigen, und beim gleichen Passwort warnt die Karte. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
 
-**Adressen im Netz (DHCP):** Welches Gerät hat welche Adresse, über alle Router zusammen, mit Warnungen bei zwei Verteilern, knappem Bereich oder doppelten Adressen. „Immer dieselbe Adresse“ ist ein Schalter in der Zeile des Geräts; Experten stellen Bereich, Gültigkeit, DNS, Optionen und IPv6 je Netz und Router ein. Das Ändern ist eingebaut, aber noch gesperrt. Mehr dazu: [`docs/dhcp.md`](docs/dhcp.md).
+**Adressen im Netz (DHCP):** Welches Gerät hat welche Adresse, über alle Router zusammen, mit Warnungen bei zwei Verteilern, knappem Bereich oder doppelten Adressen. „Immer dieselbe Adresse“ ist ein Schalter in der Zeile des Geräts; Experten stellen Bereich, Gültigkeit, DNS, Optionen und IPv6 je Netz und Router ein. Feste Adressen gehen, sobald du „Änderungen erlauben“ einschaltest; Bereich und Optionen sind noch gesperrt und zeigen nur eine Vorschau. Mehr dazu: [`docs/dhcp.md`](docs/dhcp.md).
 
 **Router ersetzen (Umstellen noch gesperrt):** Geht ein Router kaputt, übernimmt ein neuer seine Aufgaben aus der letzten Sicherung, auch wenn er ein anderes Modell ist: Netze, WLANs mit Passwörtern, Adressen, Portfreigaben. Vorher zeigt eine Vorschau, was übernommen wird und was von Hand bleibt; klappt es nicht, geht der neue Router von selbst zurück. Name, Verlauf und Automationen bleiben erhalten. Mehr dazu: [`docs/replace-router.md`](docs/replace-router.md).
 
@@ -251,7 +312,7 @@ Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Ver
 
 ➡️ [Regeln, Gründe und Grenzen](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/openwrt-release-check.md)
 
-**Updates per Klick (noch gesperrt):** Das Panel hat die Karte „Router-Updates“ für einen oder alle Router, mit oder ohne Backup vorher. Sie zeigt schon, was möglich wäre; starten lässt sich noch nichts, bis der Ablauf an einem echten Router geprüft ist. ➡️ [So läuft ein Update](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/firmware-update.md)
+**Updates per Klick (noch gesperrt):** Das Panel hat die Karte „Router-Updates“ für einen oder alle Router, mit oder ohne Backup vorher. Sie zeigt schon, was möglich wäre. An einzelnen ausgewählten Test-Routern hat der Ablauf geklappt; für alle anderen lässt sich noch nichts starten. ➡️ [So läuft ein Update](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/firmware-update.md)
 
 ### 🔍 Automatische Erkennung
 
@@ -470,7 +531,9 @@ Start with your questions now.
 > [!NOTE]
 > **Aktiv in Entwicklung.** Viele Funktionen aus unserer TODO-Liste sind bereits umgesetzt. Gleichzeitig gibt es offene Punkte, weitere Ideen und Tests auf echter Hardware, an denen wir arbeiten.
 
-**Bereits umgesetzt:** Topologie-Panel, Network Intelligence, Client-Stabilität sowie die ersten Versionen von Configuration Manager, Security Center, Network Diagnostics, WiFi Intelligence, Traffic Analytics, Zeitreise, Self-Healing (nur beobachten), verwalteter Switch, Master-Router, automatische Erkennung und LLM-Konnektor.
+**Läuft:** Panel mit „Einfach“ und „Experte“, Dashboard-Karten, Startassistent und automatische Erkennung, WLAN- und Geräteübersicht, Internet-Protokoll, Wochenbericht, Portfreigaben mit Assistent, Firewall, Urlaubsmodus, Rückgängig, Notfallblatt, Fernzugriff, Router-Backups, Netzwerkdiagnose, Security Center, Traffic Analytics und mehr.
+
+**Gebaut, aber noch gesperrt oder nur in Erprobung:** Selbstheilung (repariert nur an ausgewählten Test-Routern), OpenWrt-Updates per Klick, Internet-Pause je Gerät, Router ersetzen und das Ändern des Adressbereichs (DHCP). Gesperrt bleibt, was wir noch nicht genug an echten Routern geprüft haben.
 
 **Daran arbeiten wir unter anderem:** weitere Hardware- und Frontend-Tests, Verbesserungen bei Sicherheit und Zuverlässigkeit sowie zusätzliche Funktionen. Ein automatischer Restore steht noch aus.
 
@@ -495,6 +558,7 @@ Wir sind keine Profis und behaupten auch nicht, dass schon alles perfekt ist. Wi
 | 🔍 **Technische Referenz** | [Ausführliche Funktions- und Entitätenübersicht](docs/REFERENZ.md) |
 | 🧪 **Vor einem Home-Assistant-Update** | [Automatische Prüfung gegen neue Versionen und Betas](docs/ha-update-check.md) |
 | 🗺️ **Offene Aufgaben** | [TODO.md](https://github.com/magicx78/ha-openwrt-router/blob/main/TODO.md) |
+| 💡 **Ideen und Grenzen** | [docs/IDEEN.md](docs/IDEEN.md) |
 | 📝 **Was sich geändert hat** | [CHANGELOG.md](https://github.com/magicx78/ha-openwrt-router/blob/main/CHANGELOG.md) |
 | 🐛 **Fehler & Ideen** | [GitHub Issues](https://github.com/magicx78/ha-openwrt-router/issues) |
 | 📦 **Versionen** | [GitHub Releases](https://github.com/magicx78/ha-openwrt-router/releases) |

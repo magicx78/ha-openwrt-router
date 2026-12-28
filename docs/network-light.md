@@ -77,4 +77,7 @@ Attribute: `message` (der Satz, deutsch oder englisch nach der Sprache von Home 
 - Startet Home Assistant mitten in einer Störung neu, ist vergessen, wie die Lampe vorher war. Eine Farblampe geht
   danach aus, eine Lampe ohne Farbe bleibt, wie sie ist.
 - Schwacher Empfang einzelner Geräte färbt die Ampel nicht. Das zeigt die Ansicht „Einfach“.
+- Bleibt eine LED dunkel, obwohl die Automation läuft: Manche Wandschalter haben einen eigenen Schalter wie „LEDs aus“,
+  der alles sperrt.
+- Manche Lampen runden die Helligkeit beim Zurückstellen. Nanoleaf Shapes waren danach um etwa 1 % dunkler.
 - Läuft Home Assistant selbst nicht, ändert sich die Lampe nicht.

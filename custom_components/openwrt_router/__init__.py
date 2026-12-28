@@ -201,7 +201,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_wifi_password(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No change of the Wi-Fi password (%s)", type(err).__name__)
-    # DHCP of all routers (latch: dhcp_engine.DHCP_CHANGES_RELEASED).
+    # DHCP of all routers (latch: dhcp_engine.DHCP_RELEASED).
     try:
         from .dhcp_engine import async_setup_dhcp
         from .dhcp_views import async_register_dhcp_views
