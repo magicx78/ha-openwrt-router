@@ -27,6 +27,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
   dafür nichts Neues. Neue Einstellung `auto_checks`, an, sobald die Netzwerkdiagnose an ist
   ([docs/network-diagnostics.md](docs/network-diagnostics.md#17-automatische-prüfung)).
 
+### Added
+
+- **Einzeln ausschalten statt nur alles:** Jeder DuckDNS-Eintrag und jeder WireGuard-Zugang (Handy, Laptop, zweiter
+  Standort) hat jetzt einen eigenen Schalter, im Panel und als Entität für Automationen. Die anderen laufen weiter. „Aus“
+  bleibt hier auch nach einem Neustart des Routers. Ein Zugang, der gerade verbunden ist, wird nicht aus Versehen
+  getrennt. Haben zwei Zugänge dieselbe Adresse, sagt das Panel das, und keiner nimmt sie dem anderen weg. VPN-Zugänge
+  gehen auch nur für eine Zeit ([docs/remote-access.md](docs/remote-access.md)).
+
 ### Fixed
 
 - **Router-Update, Liste der verlorenen Dateien:** Dateien nachinstallierter Pakete, die das Update wieder mitbringt,
@@ -62,6 +70,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
   riskante Aktionen“ ohne Wert ist weg.
 - **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
+- **Portfreigaben schalten ist leichter zu finden:** In „Einfach“ stehen die Knöpfe auf „Aus dem Internet erreichbar“
+  offen da, nicht mehr hinter einer zugeklappten Zeile. Die großen Knöpfe heißen „Ganzes VPN ausschalten“ und „Alle
+  ausschalten“.
+- Ein einzeln ausgeschalteter DuckDNS-Eintrag bleibt in Panel und Sensor als „ausgeschaltet“ sichtbar.
 
 ## [1.72.0] - 2026-12-28
 

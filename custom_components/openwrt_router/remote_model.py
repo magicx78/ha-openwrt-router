@@ -89,6 +89,26 @@ def ddns_entries(data: Any) -> list[Mapping[str, Any]]:
     ]
 
 
+def _is_example(entry: Mapping[str, Any]) -> bool:
+    """The entries every router with ddns-scripts has from the start."""
+    return entry.get("domain") in (None, "", "yourhost.example.com")
+
+
+def ddns_known(data: Any) -> list[Mapping[str, Any]]:
+    """The entries somebody set up, also those that are switched off."""
+    return [
+        entry
+        for entry in getattr(data, "ddns_status", None) or []
+        if isinstance(entry, Mapping)
+        and (entry.get("enabled") is True or not _is_example(entry))
+    ]
+
+
+def ddns_service_name(data: Any) -> str:
+    """Name of the service; entries that are off count only without others."""
+    return ddns_name(ddns_entries(data) or ddns_known(data))
+
+
 def ddns_name(entries: Iterable[Mapping[str, Any]]) -> str:
     """ "DuckDNS" when every entry uses it, else the general word."""
     names = {str(e.get("service_name") or "").lower() for e in entries}
@@ -110,7 +130,9 @@ def ddns_entry_state(
     now: float,
     addresses: Mapping[str, str] | None = None,
 ) -> ServiceState:
-    """One enabled entry; ``addresses``: remote_address.address_reasons."""
+    """One entry; ``addresses``: remote_address.address_reasons."""
+    if entry.get("enabled") is not True:
+        return ServiceState(OFF)
     instances = _instances(data)
     # force_interval 0: the updater runs once and ends, that is no crash.
     force = entry.get("force_s")
@@ -148,7 +170,5 @@ def ddns_entry_state(
 def ddns_state(
     data: Any, now: float, addresses: Mapping[str, str] | None = None
 ) -> ServiceState:
-    """All enabled entries together."""
-    return combine(
-        ddns_entry_state(e, data, now, addresses) for e in ddns_entries(data)
-    )
+    """All entries together."""
+    return combine(ddns_entry_state(e, data, now, addresses) for e in ddns_known(data))

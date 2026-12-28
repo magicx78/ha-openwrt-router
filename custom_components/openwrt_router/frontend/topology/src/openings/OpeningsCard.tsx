@@ -57,6 +57,12 @@ function Content({ data, api, onDone }: { data: OpeningsData; api: OpeningsApi; 
       )}
       {cut > 0 && <div className="simple-note">{cut} weitere Zugänge sind nicht aufgeführt.</div>}
       {notes.map(n => <div key={n} className="simple-note">{n}</div>)}
+      {data.routers.some(r => r.state === 'ok') && (
+        <>
+          <h3 className="remote-single">Portfreigaben einzeln ein- und ausschalten</h3>
+          {data.routers.map(r => <PortSwitches key={r.id} router={r} api={api} onDone={onDone} />)}
+        </>
+      )}
       {open.length > 0 && (
         <details className="simple-help">
           <summary>Wie mache ich einen Zugang zu?</summary>
@@ -64,14 +70,8 @@ function Content({ data, api, onDone }: { data: OpeningsData; api: OpeningsApi; 
             Öffne die Oberfläche des Routers und dort „Netzwerk“ → „Firewall“. Freigaben stehen unter
             „Portweiterleitungen“ oder „Verkehrsregeln“; nimm dort den Haken bei „Aktivieren“ weg und speichere.
             Hat ein Gerät den Zugang selbst geöffnet, schalte UPnP im Gerät oder am Router aus. Vorhandene
-            Portfreigaben kannst du auch unten ein- und ausschalten.
+            Portfreigaben kannst du auch hier ein- und ausschalten.
           </p>
-        </details>
-      )}
-      {data.routers.some(r => r.state === 'ok') && (
-        <details className="simple-help">
-          <summary>Portfreigaben ein- und ausschalten</summary>
-          {data.routers.map(r => <PortSwitches key={r.id} router={r} api={api} onDone={onDone} />)}
         </details>
       )}
     </>

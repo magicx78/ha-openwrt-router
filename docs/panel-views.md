@@ -22,13 +22,13 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Geräte am besten Router | Karte: welches Gerät woanders besser verbunden wäre, mit Rat ([router-choice.md](router-choice.md)) | Abschnitt im Tab „WLAN-Abstimmung“: Messwerte, mögliche Ursache, Lücken an den Routern |
 | Aufstellen (nur Administratoren) | Karte „Router richtig aufstellen“: Rundgang mit dem Handy, Empfang je Raum, Platz für einen weiteren Router ([router-placement.md](router-placement.md)) | dieselbe Karte als Tab „Aufstellen“ unter „Enterprise“, mit dBm, Router und Band |
 | Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
-| Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes |
+| Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat, Knopf je Portfreigabe ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes |
 | Sicherheit | Karte: ist etwas aufgefallen, was ist zu tun, „Das ist in Ordnung“ ([security-center.md](security-center.md)) | Tab „Security Center“: Belege, Zeitleiste, Geräte, Erkennungen, Einstellungen; Schild an Routern und Geräten |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
 | Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
 | Verbindung der Router | Karte: wo es klemmt, was zu tun ist; ein Administrator schaltet die Prüfung ein | „Netzwerkdiagnose“ unter „Enterprise“: Antwortzeit, Jitter, Verlust, Grund ohne Test ([network-diagnostics.md](network-diagnostics.md), Abschnitt 16) |
-| VPN und DynDNS (zwei Zeilen) | läuft oder nicht, wer verbunden ist, für Administratoren ein und aus; nur wenn es das gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen, DuckDNS-Einträge ([vpn-status.md](vpn-status.md), [remote-access.md](remote-access.md)) |
+| VPN und DynDNS (zwei Zeilen) | läuft oder nicht, wer verbunden ist, für Administratoren ein und aus, zusammen und einzeln; nur wenn es das gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen, DuckDNS-Einträge ([vpn-status.md](vpn-status.md), [remote-access.md](remote-access.md)) |
 | Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren; noch gesperrt | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 

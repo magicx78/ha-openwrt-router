@@ -82,9 +82,36 @@ test('DuckDNS: a card of its own, also without a VPN; the reason in plain words'
 test('buttons, names and addresses are for administrators only', () => {
   for (const view of ['VpnCard', 'VpnView']) {
     assert.match(render(view, 'ddns'), /Ausschalten/);
-    assert.doesNotMatch(render(view, 'ddns', false), /Ausschalten(?! gilt)|example\.org|198\.51/);
+    assert.doesNotMatch(render(view, 'ddns', false), /Ausschalten(?! gilt)|usschalten<|example\.org|198\.51/);
   }
   assert.doesNotMatch(render('VpnCard', 'unreachable'), /Ausschalten|Einschalten/);
+});
+
+test('one VPN access or one DuckDNS entry of several has a button of its own', () => {
+  for (const view of ['VpnCard', 'VpnView']) {
+    const html = renderToStaticMarkup(React.createElement(M[view], { api: M.createMockVpnApi('ddnsone', true), initial: M.mockVpn('ddnsone') }));
+    for (const label of ['VPN-Zugang Ferienhaus ausschalten', 'VPN-Zugang Laptop einschalten', 'DuckDNS duckdns_haus ausschalten', 'DuckDNS duckdns_garten einschalten']) {
+      assert.ok(html.includes(`aria-label="${label}"`), label);
+    }
+    assert.match(html, />Ganzes VPN ausschalten</);
+    assert.match(html, />Alle ausschalten</);
+    assert.doesNotMatch(render(view, 'ddnsone', false), /einzeln schalten/);
+  }
+  assert.match(render('VpnCard', 'ddnsone'), /DuckDNS läuft Ausgeschaltet: duckdns_garten/);
+  assert.match(render('VpnCard', 'missing'), /per SSH auf den Router/);
+});
+
+test('a single entry needs no second button; with all of them off there is none for all', () => {
+  const card = entries => {
+    const data = M.mockVpn('ddns');
+    data.routers[0].tunnels.length = 0;
+    Object.assign(data.routers[0].ddns, { entries: entries(data.routers[0].ddns.entries), state: 'off' });
+    return text(renderToStaticMarkup(React.createElement(M.VpnCard, { api: M.createMockVpnApi('ddns', true), initial: data })));
+  };
+  assert.doesNotMatch(card(e => e.slice(0, 1)), /einzeln/);
+  const html = card(e => e.map(x => ({ ...x, enabled: false, state: 'off' })));
+  assert.match(html, /einzeln/);
+  assert.doesNotMatch(html, /Alle einschalten/);
 });
 
 test('"Einfach": no card without a VPN or before the first answer', () => {

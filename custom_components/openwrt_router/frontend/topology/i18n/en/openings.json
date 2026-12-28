@@ -153,9 +153,8 @@
   "WAN-Adresse": "WAN address",
   "IP-Set": "IP set",
   "IP-Version": "IP version",
-  "Öffne die Oberfläche des Routers und dort „Netzwerk“ → „Firewall“. Freigaben stehen unter „Portweiterleitungen“ oder „Verkehrsregeln“; nimm dort den Haken bei „Aktivieren“ weg und speichere. Hat ein Gerät den Zugang selbst geöffnet, schalte UPnP im Gerät oder am Router aus. Vorhandene Portfreigaben kannst du auch unten ein- und ausschalten.": "Open the router's web page and go to “Network” → “Firewall”. Openings are listed under “Port Forwards” or “Traffic Rules”; clear the “Enable” box there and save. If a device opened it by itself, switch off UPnP on the device or on the router. You can also switch existing port openings on and off below.",
+  "Öffne die Oberfläche des Routers und dort „Netzwerk“ → „Firewall“. Freigaben stehen unter „Portweiterleitungen“ oder „Verkehrsregeln“; nimm dort den Haken bei „Aktivieren“ weg und speichere. Hat ein Gerät den Zugang selbst geöffnet, schalte UPnP im Gerät oder am Router aus. Vorhandene Portfreigaben kannst du auch hier ein- und ausschalten.": "Open the router's web page and go to “Network” → “Firewall”. Openings are listed under “Port Forwards” or “Traffic Rules”; clear the “Enable” box there and save. If a device opened it by itself, switch off UPnP on the device or on the router. You can also switch existing port openings on and off here.",
   "Gelesen werden die Firewall-Einstellungen des Internet-Routers und die Liste der UPnP-Freigaben, nur beim Öffnen dieser Ansicht und höchstens alle zehn Minuten. Von außen getestet wird nichts. Am Router ändert sich nur etwas, wenn du eine Freigabe ein- oder ausschaltest. Der Dienst ist aus der Portnummer geschlossen.": "The firewall settings of the internet router and the list of UPnP openings are read, only when this view is opened and at most every ten minutes. Nothing is tested from outside. The router changes only when you switch an opening on or off. The service is derived from the port number.",
-  "Portfreigaben ein- und ausschalten": "Switch port openings on and off",
   "Ein- und ausschalten": "Switch on and off",
   "Aus dem Internet ist der Dienst dahinter dann nicht mehr erreichbar. Das bleibt auch nach einem Neustart des Routers so, bis du wieder einschaltest.": "The service behind it can then no longer be reached from the internet. It stays that way, also after a restart of the router, until you switch it on again.",
   "Der Dienst dahinter ist dann aus dem Internet erreichbar. Schalte nur ein, was du kennst und brauchst.": "The service behind it can then be reached from the internet. Only switch on what you know and need.",
@@ -164,5 +163,6 @@
   "Portfreigaben auf {0} schalten": "Switch port openings on {0}",
   ". Der Dienst dahinter antwortet nicht mehr": ". The service behind it no longer answers",
   "Portfreigabe {0}": "Port opening {0}",
-  "Der Schalter ist in Home Assistant deaktiviert.": "The switch is disabled in Home Assistant."
+  "Der Schalter ist in Home Assistant deaktiviert.": "The switch is disabled in Home Assistant.",
+  "Portfreigaben einzeln ein- und ausschalten": "Switch single port openings on and off"
 }

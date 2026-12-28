@@ -57,6 +57,20 @@ export interface NewDeviceRequest {
   everything: boolean;
 }
 
+/** One peer the router lets in or not (remote_peers.py). */
+export interface VpnAccess {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Nothing gets through without one. */
+  no_address?: boolean;
+  /** Another access with the same address: only one of them works. */
+  same_address_as?: string | null;
+  /** null = the switch is disabled in Home Assistant. */
+  switch: string | null;
+  open_until: string | null;
+}
+
 export type VpnStatus = 'ok' | 'missing' | 'denied' | 'unreachable' | 'failed';
 
 export interface VpnTunnel {
@@ -71,6 +85,8 @@ export interface VpnTunnel {
   open_until?: string | null;
   /** Administrators only. */
   devices?: VpnDevicesInfo;
+  /** Administrators only; null = the router did not say. */
+  access?: VpnAccess[] | null;
   status: VpnStatus;
   /** Administrators only. */
   listen_port?: number | null;
@@ -84,6 +100,8 @@ export type ServiceState = 'running' | 'problem' | 'off' | null;
 export interface DdnsEntry {
   /** Name of the entry on the router. */
   name: string | null;
+  /** false = this one is switched off for good. */
+  enabled: boolean;
   state: ServiceState;
   reason: string | null;
   /** Epoch seconds; null = not known. */
@@ -93,6 +111,7 @@ export interface DdnsEntry {
   /** Administrators only. */
   domain?: string | null;
   ip?: string | null;
+  switch?: string | null;
 }
 
 export interface Ddns {

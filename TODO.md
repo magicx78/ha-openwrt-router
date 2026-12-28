@@ -22,10 +22,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Hilfe beim Aufstellen)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
-- [ ] **Fernzugriff, erstes Schalten am echten Router** (docs/remote-access.md): nur mit Ja des Nutzers, zu Hause und
-  nicht über das VPN. WireGuard ist geprüft (2026-12-28: Warnung bei verbundenem Gerät kam, 11 s aus, Gerät
-  verband sich von selbst wieder). DuckDNS ebenso, mit allen Einträgen.
-  Offen: eine unwichtige Portfreigabe. (Fernzugriff)
+- [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
+  des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
@@ -1456,9 +1454,15 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
     letzten Kontakts und Datenmengen stehen da.
 - [x] **Fernzugriff schalten** (2026-12-28, Wunsch des Nutzers): WireGuard, DuckDNS und vorhandene Portfreigaben sehen
   und schalten, auch per Automation, Meldung bei Störung (docs/remote-access.md). Geprüft mit simulierten Routern, im
-  Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echte Router offen.
+  Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM.
+  - [x] Am echten Router geschaltet (2026-12-28, mit Ja des Nutzers): WireGuard 11 s aus (Warnung bei verbundenem Gerät
+    kam, es verband sich von selbst wieder), DuckDNS mit allen Einträgen, eine Portfreigabe für 1 Minute, danach von
+    selbst zu.
+- [x] **Fernzugriff einzeln schalten** (2026-12-28, Wunsch des Nutzers): je DuckDNS-Eintrag und je VPN-Zugang ein Schalter,
+  Knöpfe der Portfreigaben offen sichtbar. Geprüft wie oben; echter Router offen.
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
+  - [x] Adressprüfung hinter der FRITZ!Box am echten Panel angesehen (2026-12-28): alle Einträge „ja“.
 - [x] **Fernzugriff, Idee 4: neues Handy per QR-Code ins VPN** (2026-12-28, vom Nutzer gewählt, docs/vpn-devices.md).
   Geprüft mit simulierten Routern, im Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echter Router offen.
 
