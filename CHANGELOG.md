@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **VPN, Spalte „Erlaubte Netze“:** Bei einem Zugang, der sich noch nie verbunden hat, stand dort „—“, als hätte er keine
+  Adresse. Jetzt steht dort die auf dem Router eingetragene.
+
 ## [1.75.0] - 2026-12-28
 
 ### Added
