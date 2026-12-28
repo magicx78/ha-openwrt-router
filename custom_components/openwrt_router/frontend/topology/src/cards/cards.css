@@ -88,6 +88,8 @@ dd { overflow-wrap: anywhere; }
 .headline { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .headline .go { margin-left: auto; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-top: 12px; }
+/* four: next to each other or two by two, never three and one */
+.tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(clamp(84px, (360px - 100%) * 999, 40%), 1fr)); }
 .tile { display: grid; justify-items: start; padding: 8px 10px; background: var(--c-tile); border-radius: var(--c-radius); min-width: 0; }
 .tile b { font-size: 15px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .first-problem { margin-top: 10px; font-size: 13px; }
