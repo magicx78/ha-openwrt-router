@@ -19,8 +19,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 
 - [ ] **Rundgang mit dem Handy noch einmal machen** (Karte „Router richtig aufstellen“): Der erste Versuch am 2026-12-28
   scheiterte an der Geräteauswahl, sie ist neu. Findest du dein Handy jetzt, auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
-- [ ] **Netz-Ampel an echten Lampen:** Nach dem Update einrichten (Lampen sind mit dem Nutzer abgesprochen). Danach
-  „Aktionen ausführen“ und einmal den nächsten echten Ausfall ansehen. (Netz-Ampel)
+- [ ] **Netz-Ampel beim nächsten echten Ausfall ansehen:** Werden die Lampen gelb oder rot, und ist danach alles wieder
+  wie vorher? (Netz-Ampel)
 - [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
   auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
@@ -921,7 +921,10 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 
 - [x] **Sensor und Blueprint** gebaut; mit Tests, im echten Home-Assistant-Kern und in einem Test-Home-Assistant mit zwei
   simulierten Routern durchgespielt (kurzer Aussetzer, Internet weg, Router aus, WAN getrennt).
-- [ ] **An einer echten Lampe** (steht oben unter „Offen“).
+- [x] **An echten Lampen eingerichtet (1.75.0, 2026-12-28):** LEDs von drei Wandschaltern (ESPHome) und Nanoleaf Shapes.
+  „Aktionen ausführen“ zeigte alle Farben, die LEDs kamen nach dem Ausgehen wieder, die Shapes hatten danach wieder
+  ihren Effekt.
+- [ ] **Beim nächsten echten Ausfall ansehen** (steht oben unter „Offen“).
 
 ### „Mein Internet geht nicht“ (2026-12-28, docs/internet-help.md)
 
