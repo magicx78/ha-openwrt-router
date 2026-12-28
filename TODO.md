@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.73.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (19)
+### Braucht den Nutzer (20)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -26,6 +26,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
+- [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
+  Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -271,16 +273,15 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (0)
+### Machbar ohne echte Hardware (1)
 
-Zurzeit nichts offen.
+- [ ] **Firewall und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
+  (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
-### In einem eigenen Thread oder Pull-Request (2)
+### In einem eigenen Thread oder Pull-Request (1)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
-- [ ] **DHCP an die Liste „Änderungen“ anschließen:** Wer als Zweiter auf main kommt, ergänzt die Meldung in `dhcp_engine` und die Sätze
-  für `dhcp.fixed` und `dhcp.range` in `changeText.ts`. (DHCP)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -566,6 +567,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ## Themen: Hintergrund und Erledigtes
 
+### Änderungen zurücknehmen (2026-12-28, docs/changes.md)
+
+- [x] Liste aller Änderungen mit „Rückgängig“ in der Zeile, in „Einfach“ und „Experte“.
+- [x] Im Test-Home-Assistant gegen OpenWrt 25.12.7 in der VM geprüft: WLAN, WireGuard, Portfreigabe, Dienst, VPN-Zugang;
+  Ansicht auf Rechner, iPad und Handy.
+- [ ] Am echten Router (oben unter „Braucht den Nutzer“).
+
 ### Security Center: Fehlalarme (2026-12-28, docs/security-center.md)
 
 - [x] **Ursachen an der echten Anlage gefunden** (nur gelesen) und behoben: zu enge Schwellen bei gleichmäßigem Verkehr,
@@ -775,6 +783,7 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
   Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
   (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
+- [x] An die Liste „Änderungen“ angeschlossen: feste Adressen und Adressvergabe mit Name, Rückweg über dieselben Prüfungen.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 

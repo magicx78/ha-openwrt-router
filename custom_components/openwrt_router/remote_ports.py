@@ -23,6 +23,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 
 from .api import OpenWrtResponseError
+from .change_log import KIND_PORT, Change
 from .const import DOMAIN, OPTION_PORT_SWITCHES
 from .heal_guard import ManualAction, async_manual_action
 from .port_openings import switchable
@@ -170,16 +171,27 @@ class PortController:
 
     async def async_set(self, key: str, enabled: bool, context: Context | None) -> None:
         """Turn one port forward on or off and check it on the router."""
+        from .remote_entities import port_uid
+
         action = ManualAction.PORT_OPEN if enabled else ManualAction.PORT_CLOSE
         try:
             async with (
                 async_manual_action(
                     self.hass, self.entry_id, action, TARGET_FIREWALL, context
-                ),
+                ) as outcome,
                 self._lock,
             ):
                 await self._read()
                 row = self._row(key)
+                outcome.note(
+                    Change(
+                        kind=KIND_PORT,
+                        ref=port_uid(self.entry_id, key),
+                        name=row["name"],
+                        before=row["enabled"],
+                        after=enabled,
+                    )
+                )
                 if row["enabled"] is not enabled:
                     await self._api.async_set_firewall_enabled(row["section"], enabled)
                     await self._read()

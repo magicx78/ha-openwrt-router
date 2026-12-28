@@ -45,6 +45,7 @@ from .api import (
     OpenWrtResponseError,
     OpenWrtTimeoutError,
 )
+from .change_log import KIND_INTERNET, Change
 from .const import (
     DATA_INTERNET_PAUSE,
     DOMAIN,
@@ -279,9 +280,10 @@ class PauseController:
         async with (
             async_manual_action(
                 self.hass, self.entry_id, action, TARGET_INTERNET, context
-            ),
+            ) as outcome,
             self._lock,
         ):
+            outcome.note(self._change(device, on=not paused))
             try:
                 if paused:
                     await self._async_pause(device)
@@ -293,6 +295,18 @@ class PauseController:
                 raise
             finally:
                 self._changed()
+
+    def _change(self, device: PauseDevice, *, on: bool) -> Change:
+        """For the list of changes: the switch says whether internet is on."""
+        from .pause_entities import unique_id
+
+        return Change(
+            kind=KIND_INTERNET,
+            ref=unique_id(self.entry_id, device.device_id),
+            name=device.name,
+            before=device.device_id not in self._wishes,
+            after=on,
+        )
 
     async def _async_pause(self, device: PauseDevice) -> None:
         if set(device.macs) & self._protected():
@@ -333,9 +347,11 @@ class PauseController:
                 ManualAction.INTERNET_RESUME,
                 TARGET_INTERNET,
                 context,
-            ),
+            ) as outcome,
             self._lock,
         ):
+            for device_id in sorted(self._wishes & set(self.devices)):
+                outcome.note(self._change(self.devices[device_id], on=True))
             self._wishes.clear()
             await self._async_save()
             try:

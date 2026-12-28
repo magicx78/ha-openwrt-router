@@ -170,8 +170,12 @@ BUNDLE_VERSIONS = {
     "dbb0a11c8150ef76b31460079b9a2b9736a83076d73a40466a9e0d8085d265f7": "20261228-todo9-2",
     # 1.73.0: all of it together
     "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
-    # addresses in the network (DHCP) of all routers
-    "d862fe700b703214e501c76c7b39ee4346f66143075f56c9cb6be3caedfbb6f8": "20261228-dhcp-2",
+    # list of changes with "Rückgängig"
+    "28169c2d9e7d989e723d5abfc039e05060f6e3a973032a0ef7b3c37b5f385bd7": "20261228-changes-1",
+    # the same on top of 1.73.0, with single VPN accesses and DDNS entries
+    "33c9a919bc492d9dd8a0473921d631d93521916218cc18689c38218e02ab0e2e": "20261228-changes-2",
+    # with the addresses in the network (DHCP) of all routers
+    "f28ad8019b4d136d5a611f3c60f9c7b3fc1dd55703d0fe2c4fd910b83b34410d": "20261228-dhcp-3",
 }
 
 CDN_HOSTS = (

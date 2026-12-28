@@ -85,7 +85,8 @@ Vorschau sagt es.
 ## Grenzen
 
 - Gelesen wird nur beim Ansehen, höchstens alle fünf Minuten neu, nie in der normalen Abfrage.
-- „Rückgängig“ gilt für die letzte Änderung.
+- „Rückgängig machen“ auf dieser Seite gilt für die letzte Änderung. Ältere nimmst du unter
+  [„Änderungen“](changes.md) zurück.
 - Netze anlegen, VLANs und die Adresse des Routers selbst gehören nicht hierher.
 - „Nachsehen“ findet nur Verteiler, die gerade antworten, und braucht `udhcpc` auf dem Router (bei OpenWrt dabei).
 

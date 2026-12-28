@@ -91,7 +91,7 @@ const GROUPS: ReadonlyArray<{ id: string; title: string; tabs: readonly string[]
   { id: 'routers', title: 'Router', tabs: ['config', 'dhcp', 'firmware', 'selfhealing'] },
   { id: 'wifi', title: 'WLAN und Empfang', tabs: ['wifi', 'wifitune', 'placement', 'nightrest', 'wifipass'] },
   { id: 'security', title: 'Sicherheit und Zugang', tabs: ['security', 'openings', 'vpn'] },
-  { id: 'insight', title: 'Diagnose und Verlauf', tabs: ['diagnostics', 'traffic', 'timemachine', 'weekly'] },
+  { id: 'insight', title: 'Diagnose und Verlauf', tabs: ['diagnostics', 'changes', 'traffic', 'timemachine', 'weekly'] },
 ];
 
 /** The available tabs by group; a tab no group names is never lost. */

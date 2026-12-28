@@ -61,6 +61,8 @@ import { InternetHelp } from '../helpcheck/InternetHelp';
 import type { HelpApi } from '../helpcheck/helpModel';
 import { NightRestCard } from '../nightrest/NightRestCard';
 import type { NightApi } from '../nightrest/nightApi';
+import { ChangesCard } from '../changes/ChangesCard';
+import type { ChangeApi } from '../changes/changeApi';
 
 interface Props {
   data: TopologyData;
@@ -95,6 +97,8 @@ interface Props {
   help?: HelpApi;
   /** Wi-Fi night rest; the card hides itself from users while it is off. */
   night?: NightApi;
+  /** Changes with their way back; administrators only. */
+  changes?: ChangeApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -187,7 +191,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, dhcp, firmware, usage, heal, tune, backups, links, choice, placement, help, night, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, dhcp, firmware, usage, heal, tune, backups, links, choice, placement, help, night, changes, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -290,6 +294,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         </section>
 
         {!data.noRouters && <h2 className="simple-more">Mehr über dein Netzwerk</h2>}
+
+        {changes && !data.noRouters && <Fold hint="Was am Netz geändert wurde, mit einem Tipp zurück"><ChangesCard api={changes} refreshKey={data.timestamp} /></Fold>}
 
         {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
 

@@ -6,6 +6,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Änderungen am Netz zurücknehmen.** Das Panel zeigt Administratoren, was über Home Assistant geändert wurde: was, wann,
+  von wem, wie es vorher war, mit einem Knopf „Rückgängig“ in der Zeile. Das gilt für WLAN, Dienste, WireGuard, DuckDNS,
+  Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
+  die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
 - **„Adressen im Netz“ (DHCP) für alle Router** (docs/dhcp.md, nur Administratoren): welches Gerät welche Adresse hat, mit
   Namen, und Warnungen, wenn zwei Router Adressen verteilen, der Bereich knapp wird oder eine Adresse doppelt vergeben ist.
   In „Experte“ dazu der Tab „Adressen (DHCP)“ mit Bereich, Gültigkeit, DNS, Optionen, IPv6 und festen Adressen.

@@ -55,7 +55,11 @@ BUNDLE_VERSIONS = {
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
     "91d7638e80b1ef94cef853ebb9acb2ebfd1ff00d574f1cdc026d07261e5be091": "20261228-names-1",
-    "c7c72083367c85bd089a03384bb551236aae9a6db24191b1658f430caebbdd73": "20261228-dhcp-2",
+    # list of changes: a route of the panel
+    "c4ad3c82a58786c84d45cae5977c0816a95a85614f62becd7487b1d67bda687c": "20261228-changes-1",
+    "830bb53300dccf18e03e401d8bb84af18ce18dfe8537efb46cebe1df31cc62a2": "20261228-changes-2",
+    # with the addresses in the network (DHCP) of all routers
+    "6bb636825e90de273175d683ab1465eae90240d701da5e45d720ab182fab42a7": "20261228-dhcp-3",
 }
 
 

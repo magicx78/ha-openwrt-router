@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import builtins
 import hashlib
 import json
 import logging
@@ -28,8 +27,10 @@ from core_testkit import ADMIN_ID, USER_ID, FakeDisks
 from dhcp_kit import SimHome, SimRouter, host, pool
 from homeassistant.components.http import KEY_AUTHENTICATED, KEY_HASS, KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 
+from custom_components.openwrt_router import change_log as cl
 from custom_components.openwrt_router import dhcp_engine as de
 from custom_components.openwrt_router import dhcp_shell as ds
 from custom_components.openwrt_router import dhcp_views as dv
@@ -505,44 +506,63 @@ async def test_a_restart_in_the_middle(world: World, phase: str, state: str) -> 
     assert world.store.data["run"] is None
 
 
-async def test_the_list_of_changes(world: World) -> None:
-    """The module ``change_log`` comes from another branch; here a stand-in."""
-    noted: list[Any] = []
-    undos: dict[str, Any] = {}
-
-    def register(_hass: Any, kind: str, **calls: Any) -> None:
-        undos[kind] = calls
-
-    module = SimpleNamespace(
-        Change=lambda **kw: SimpleNamespace(**kw), async_register_undo=register
-    )
-    outcome = SimpleNamespace(note=noted.append)
-    name = f"{de.__package__}.change_log"
-    with patch.dict(sys.modules, {name: module}):
-        de._register_undo(world.hass, world.engine)
-        run = await world.change(RESERVE)
-        world.engine._note_change(outcome, run, de.model.Edit(**run.edit))
-    (change,) = noted
-    assert (change.kind, change.name) == ("dhcp.fixed", "phone")
-    assert set(undos) == {"dhcp.fixed", "dhcp.range"}
-    calls = undos["dhcp.fixed"]
-    assert await calls["state"](world.hass, change) == change.after
-    await calls["undo"](world.hass, change, None)
-    assert await calls["state"](world.hass, change) is None
-    with pytest.raises(HomeAssistantError):  # it is gone already
-        await calls["undo"](world.hass, change, None)
+@pytest.fixture
+def changes(world: World) -> cl.ChangeLog:
+    """The real list of changes, with the DHCP module signed on."""
+    store = SimpleNamespace(async_delay_save=lambda *_a: None)
+    log = cl.ChangeLog(world.hass, store=store)
+    world.hass.data[cl.DATA_KEY] = log
+    de._register_undo(world.hass, world.engine)
+    return log
 
 
-def test_without_the_list_of_changes() -> None:
-    real = builtins.__import__
+async def test_a_change_is_listed_by_name_and_taken_back(
+    world: World, changes: cl.ChangeLog
+) -> None:
+    await world.change(RESERVE)
+    (item,) = changes.items
+    assert (item.kind, item.name, item.before) == ("dhcp.fixed", "phone", None)
+    assert item.after["ip"] == "192.0.2.110" and not item.final and item.ok
+    await changes.async_undo(item.id, context=Context(user_id=ADMIN_ID), confirmed=True)
+    assert not any(s[".type"] == "host" for s in world.gw.saved.values())
+    assert [i.undo_of is not None for i in changes.items] == [False, True]
+    with pytest.raises(cl.ChangeError):  # it is gone already
+        await changes.async_undo(
+            item.id, context=Context(user_id=ADMIN_ID), confirmed=True
+        )
 
-    def without(name: str, *args: Any) -> Any:
-        if name == "change_log":
-            raise ImportError(name)
-        return real(name, *args)
 
-    with patch("builtins.__import__", without):
-        de._register_undo(MagicMock(), MagicMock())
+async def test_the_range_is_listed_and_taken_back(
+    world: World, changes: cl.ChangeLog
+) -> None:
+    before = dict(world.gw.saved["lan"])
+    await world.change(RANGE)
+    (item,) = changes.items
+    assert (item.kind, item.name) == ("dhcp.range", "lan")
+    assert world.gw.saved["lan"] != before
+    await changes.async_undo(item.id, context=Context(user_id=ADMIN_ID), confirmed=True)
+    assert world.gw.saved["lan"] == before
+
+
+async def test_the_list_cannot_go_around_the_switch(
+    world: World, changes: cl.ChangeLog
+) -> None:
+    await world.change(RESERVE)
+    saved = dict(world.gw.saved)
+    world.engine.enabled = False
+    with pytest.raises(HomeAssistantError):
+        await changes.async_undo(
+            changes.items[0].id, context=Context(user_id=ADMIN_ID), confirmed=True
+        )
+    assert world.gw.saved == saved
+
+
+async def test_a_change_that_did_not_hold_is_not_offered(
+    world: World, changes: cl.ChangeLog
+) -> None:
+    with patch.object(world.engine, "_async_locked", AsyncMock(return_value=de.FAILED)):
+        await world.change(RESERVE)
+    assert changes.items == []
 
 
 # --- who else hands out addresses --------------------------------------------------------------------

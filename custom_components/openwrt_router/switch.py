@@ -43,6 +43,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import OpenWrtConfigEntry
 from .action_errors import action_failed, visible_action_errors
 from .api import OpenWrtAPI
+from .change_log import KIND_SERVICE, KIND_WIFI, Change
 from .const import (
     CLIENT_KEY_CONNECTED_SINCE,
     CLIENT_KEY_DHCP_EXPIRES,
@@ -386,6 +387,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 TARGET_WIFI,
                 self._context,
             ) as outcome:
+                outcome.note(self._change(True))
                 ok = await self._api.set_wifi_state(self._uci_section, enabled=True)
                 outcome.report(ok)
                 if ok:
@@ -413,6 +415,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 TARGET_WIFI,
                 self._context,
             ) as outcome:
+                outcome.note(self._change(False))
                 ok = await self._api.set_wifi_state(self._uci_section, enabled=False)
                 outcome.report(ok)
                 if ok:
@@ -424,6 +427,18 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+
+    def _change(self, on: bool) -> Change:
+        """For the list of changes; pressed "on" while on is no change."""
+        radio = self._get_current_radio() or {}
+        return Change(
+            kind=KIND_WIFI,
+            ref=str(self.unique_id),
+            name=radio.get(RADIO_KEY_SSID) or self._ssid,
+            before=(not on) if self.is_on is None else self.is_on,
+            after=on,
+            detail={"band": radio.get(RADIO_KEY_BAND) or self._band},
+        )
 
     def _refuse_link_off(self) -> None:
         """Keep a mesh, uplink or ad-hoc link on unless the owner allowed it.
@@ -660,6 +675,7 @@ class OpenWrtServiceSwitch(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):
                 self._service_name,
                 self._context,
             ) as outcome:
+                outcome.note(self._change(True))
                 ok = await self._api.control_service(self._service_name, "start")
                 outcome.report(ok)
         await self.coordinator.async_request_refresh()
@@ -676,11 +692,22 @@ class OpenWrtServiceSwitch(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):
                 self._service_name,
                 self._context,
             ) as outcome:
+                outcome.note(self._change(False))
                 ok = await self._api.control_service(self._service_name, "stop")
                 outcome.report(ok)
         await self.coordinator.async_request_refresh()
         if not ok:
             raise action_failed(self._entry.title, f"stop {self._service_name}")
+
+    def _change(self, on: bool) -> Change:
+        """For the list of changes; a start while it runs is no change."""
+        return Change(
+            kind=KIND_SERVICE,
+            ref=str(self.unique_id),
+            name=self._service_name,
+            before=(not on) if self.is_on is None else self.is_on,
+            after=on,
+        )
 
     def _get_service(self) -> dict[str, Any] | None:
         if not self.coordinator.data:
