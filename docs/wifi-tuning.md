@@ -205,7 +205,12 @@ Router-Aufrufe gegen ihre Aufrufliste und der Schreiber gegen einen simulierten 
 war; nichts geändert, Automatik pausiert. Daraus entstand der SSH-Weg (1.69.1). **Erste echte Umstellung am
 28.12.2026 (1.69.1):** ein Access Point von 160 auf 80 MHz über SSH, Kanal 60 (Radarkanal), nach der ersten
 Lesung bestätigt, Geräte wieder verbunden. Der nächste Lauf wollte denselben Access Point auf Kanal 149 legen
-und wurde abgelehnt (siehe „Kanal außerhalb der Automatik“, 1.69.2). An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
+und wurde abgelehnt (siehe „Kanal außerhalb der Automatik“, 1.69.2). Mit 1.69.2 folgten in derselben Nacht
+die vier anderen breiten Funkmodule, je ein Lauf, einer davon der nächtliche Lauf um 03:30 Uhr. Alle wurden
+nach der ersten Lesung (90 Sekunden) bestätigt, auch auf den Radarkanälen 60, 100 und 116; wie lange ein
+Funkmodul dort wirklich still war, wurde nicht gemessen. Ergebnis: 7 statt 12 Überschneidungen.
+
+Stand vor der Umstellung: An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
 drei Kanälen), dort gibt es keinen Schritt. Auf 5 GHz senden vier Funkmodule 160 MHz breit und teilen
 sich zwei Blöcke: vier Schritte auf 80 MHz, danach sieben statt elf Überschneidungen. Mehr geht nur über
 Radarkanäle, und das entscheidet eine Fachperson.
