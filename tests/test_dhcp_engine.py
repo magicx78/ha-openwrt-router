@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import builtins
+import hashlib
 import json
 import logging
+import re
 import sys
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
@@ -241,6 +243,35 @@ async def test_a_closed_latch_stops_everything(world: World) -> None:
         with pytest.raises(de._StopRun):
             await engine._async_ask("e1", ds.status_command())
     assert world.kinds() == []
+
+
+async def test_a_router_on_trial_takes_fixed_addresses_only(world: World) -> None:
+    """The latch stays closed for the range, the server and every other router."""
+    trial = frozenset({hashlib.sha256(b"e1").hexdigest()})
+    engine = world.engine
+    fixed = await engine.async_preview(RESERVE)
+    wide = await engine.async_preview(RANGE)
+    with (
+        patch.object(de, "DHCP_CHANGES_RELEASED", False),
+        patch.object(de, "DHCP_TRIAL", trial),
+    ):
+        assert de.router_released("e1") and not de.router_released("e2")
+        assert (await engine.async_view())["released"] is True
+        assert await refused(engine.async_start(RANGE, wide["hash"])) == "not_released"
+        with pytest.raises(de._StopRun):
+            await engine._async_ask("e2", ds.status_command())
+        assert engine.run is None and world.kinds() == []
+        await engine.async_start(RESERVE, fixed["hash"])
+        await world.idle()
+        assert engine.run is not None and engine.run.state == de.DONE
+        await engine.async_undo()
+        await world.idle()
+        assert engine.run.state == de.DONE and engine.run.undone
+
+
+def test_the_trial_names_routers_only_as_hashes() -> None:
+    assert len(de.DHCP_TRIAL) == 1
+    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in de.DHCP_TRIAL)
 
 
 async def test_the_switch(world: World) -> None:

@@ -13,12 +13,10 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (21)
+### Braucht den Nutzer (20)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
-- [ ] **DHCP: Ja für die erste Änderung an einem echten Router** (docs/dhcp.md, „Vor der Freigabe“): die jetzige Adresse eines
-  unwichtigen Geräts festlegen und zurücknehmen, danach den Riegel `DHCP_CHANGES_RELEASED` öffnen. (DHCP)
 - [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
   auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
@@ -68,10 +66,13 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (69)
+### Braucht die echte Anlage (70)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
+  unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
+  `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?

@@ -13,7 +13,8 @@ a few minutes. A change
 5. saves it, or takes it back.
 
 Two switches stand before that. :data:`DHCP_CHANGES_RELEASED` is the delivery
-latch: while it is False no router is changed, whoever calls. ``enabled`` is
+latch: while it is False no router is changed, whoever calls, except those of
+:data:`DHCP_TRIAL` and there only fixed addresses. ``enabled`` is
 the switch in the panel, off until an administrator turns it on.
 """
 
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import logging
 import time
 from collections.abc import Callable, Mapping
@@ -46,6 +48,12 @@ _LOGGER = logging.getLogger(__name__)
 # The delivery latch, as firmware_engine.FIRMWARE_RELEASED: a code constant, no
 # option or user can flip it. Opened only with the owner's approval.
 DHCP_CHANGES_RELEASED: Final = False
+# The one exception: routers whose owner agreed to a supervised first run, as
+# the SHA-256 of their config entry id (random, so it names nobody). Only fixed
+# addresses of devices, never the range or the server.
+DHCP_TRIAL: Final = frozenset(
+    {"e7f61cd4e0f382f792d4a98f634a055debb7b0e259504ee18024dc0716bd99d1"}
+)
 
 DATA_KEY: Final = f"{DOMAIN}_dhcp"
 STORE_KEY: Final = f"{DOMAIN}.dhcp"
@@ -148,6 +156,14 @@ def dhcp_changes_released() -> bool:
     return DHCP_CHANGES_RELEASED is True
 
 
+def router_released(entry_id: str, section_type: str = "host") -> bool:
+    """The latch for one router: open for all, or this one is on trial."""
+    if dhcp_changes_released():
+        return True
+    digest = hashlib.sha256(entry_id.encode()).hexdigest()
+    return section_type == "host" and digest in DHCP_TRIAL
+
+
 class Dhcp:
     """Reads, checks and changes; remembers the last change."""
 
@@ -157,7 +173,6 @@ class Dhcp:
         *,
         store: Any = None,
         timing: Timing | None = None,
-        released: Callable[[], bool] = dhcp_changes_released,
         clock: Callable[[], float] = time.time,
     ) -> None:
         """Nothing is read or sent here."""
@@ -168,7 +183,6 @@ class Dhcp:
         self.searched_at: float | None = None
         self._foreign: dict[tuple[str, str], str] = {}
         self._store = store or Store(hass, STORE_VERSION, STORE_KEY)
-        self._released = released
         self._clock = clock
         self._kept: dict[str, _Kept] = {}
         self._lock = asyncio.Lock()
@@ -198,6 +212,12 @@ class Dhcp:
     async def _async_save(self) -> None:
         await self._store.async_save(
             {"enabled": self.enabled, "run": asdict(self.run) if self.run else None}
+        )
+
+    def _released(self) -> bool:
+        """Something may be changed: all routers, or one of ours on trial."""
+        return any(router_released(e.entry_id) for e in self._entries()) or (
+            dhcp_changes_released()
         )
 
     async def async_set_enabled(self, enabled: bool) -> None:
@@ -558,6 +578,8 @@ class Dhcp:
         change: Mapping[str, Any] | None,
         user_id: str | None,
     ) -> asyncio.Task[Any]:
+        if not router_released(plan.entry_id, plan.edit.type):
+            raise DhcpError("not_released")
         title = next(
             (e.title for e in self._entries() if e.entry_id == plan.entry_id), ""
         )
@@ -851,7 +873,7 @@ class Dhcp:
         *,
         changes: bool = True,
     ) -> dict[str, str]:
-        if changes and not self._released():
+        if changes and not router_released(entry_id):
             raise _StopRun("not_released")
         entry = self.hass.config_entries.async_get_entry(entry_id)
         if entry is None or entry.state is not ConfigEntryState.LOADED:
@@ -912,10 +934,11 @@ class Dhcp:
         user_id = None if context is None else context.user_id
         try:
             self._check_ready()
+            task = self._begin(plan, "undo", None, None, user_id)
         except DhcpError as err:
             _LOGGER.debug("DHCP change not taken back (%s)", err.reason)
         else:
-            await self._begin(plan, "undo", None, None, user_id)
+            await task
             if self.run is not None and self.run.state == DONE:
                 return
         raise HomeAssistantError(

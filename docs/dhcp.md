@@ -11,6 +11,9 @@ Gerät welche Adresse hat, warnt vor Fehlern und ändert auf Wunsch die Einstell
 mit simulierten Routern, auf OpenWrt 25.12.7 in einer virtuellen Maschine und im Browser, noch an keinem echten Router. Ist
 der Riegel offen, schaltet ein Administrator zusätzlich „Änderungen erlauben“ ein; ab Werk ist das aus.
 
+**Probelauf:** `DHCP_TRIAL` öffnet den Riegel für einen einzelnen Router (SHA-256 der Eintrags-ID, der Besitzer hat am 28.12.2026
+zugestimmt), und dort nur für feste Adressen von Geräten. Bereich, Optionen und Verteiler bleiben auch dort gesperrt.
+
 ## Was du tun kannst
 
 | Wunsch | So geht es |
@@ -101,6 +104,6 @@ python3 scripts/openwrt_vm_dhcp_test.py     # OpenWrt in QEMU, mehrere Minuten, 
 
 ### Vor der Freigabe
 
-1. Ja des Nutzers für die erste Änderung an einem echten Router.
+1. Ja des Nutzers für die erste Änderung an einem echten Router (erteilt am 28.12.2026 für eine Probe mit einem Gerät).
 2. Vergleich der Anzeige mit LuCI, ohne Änderung.
 3. Erste Änderung: für ein unwichtiges Gerät die jetzige Adresse festlegen und wieder zurücknehmen.
