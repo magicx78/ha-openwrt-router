@@ -1,0 +1,8 @@
+/* Beside the panel in the document, only while the sheet is printed. */
+@page { margin: 11mm; }
+@media screen { #owrt-print-sheet { display: none !important; } }
+@media print {
+  html, body { display: block !important; position: static !important; height: auto !important; min-height: 0 !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; background: white !important; }
+  body > *:not(#owrt-print-sheet) { display: none !important; }
+  #owrt-print-sheet { display: block !important; }
+}

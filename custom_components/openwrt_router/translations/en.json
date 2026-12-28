@@ -931,6 +931,40 @@
           "problem": "Problem",
           "off": "Off"
         }
+      },
+      "network_light": {
+        "name": "Network light",
+        "state": {
+          "green": "Green: all is well",
+          "yellow": "Yellow: needs a look",
+          "red": "Red: no internet"
+        },
+        "state_attributes": {
+          "message": {
+            "name": "In words"
+          },
+          "reason": {
+            "name": "Reason",
+            "state": {
+              "ok": "All is well",
+              "line_down": "No connection to the provider",
+              "no_answer": "No answer from the internet",
+              "main_down": "Main router does not answer",
+              "all_routers_down": "No router answers",
+              "main_restart": "Main router is restarting",
+              "router_down": "A router does not answer",
+              "wifi_off": "Wi-Fi is switched off",
+              "router_refused": "Login to a router refused",
+              "slow": "Slower than usual"
+            }
+          },
+          "routers": {
+            "name": "Routers"
+          },
+          "since": {
+            "name": "Since"
+          }
+        }
       }
     },
     "switch": {

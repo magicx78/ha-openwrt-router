@@ -816,14 +816,14 @@ const TERMS = {
     },
   },
   drift: {
-    labels: ['Drift'],
+    labels: ['Drift', 'Änderungen am Router'],
     see: ['rollback'],
     de: {
-      title: 'Drift (Abweichung)',
+      title: 'Änderungen am Router (Drift)',
       text: 'Die Einstellungen des Routers sind anders als beim bestätigten Stand. Das kann eine gewollte Änderung sein oder etwas, das niemand bemerkt hat.',
     },
     en: {
-      title: 'Drift',
+      title: 'Changes on the router (drift)',
       text: 'The router’s settings differ from the confirmed state. This may be a change someone wanted, or one nobody noticed.',
     },
   },

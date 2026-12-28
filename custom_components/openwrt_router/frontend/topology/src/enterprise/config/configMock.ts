@@ -125,7 +125,8 @@ function buildRouters(now: number): MockRouter[] {
         router_id: gw, name: 'Gateway', enabled: true, status: 'ok', error_class: null, running: false,
         last_backup_at: gwVersions[0].created_at, versions: gwVersions.length,
         capability: cap('available', null), schedule: schedule(tomorrow),
-        drift: { state: 'open', drift_id: 'drf_mock_0001', critical_count: 1, unknown_count: 1, checked_at: iso(now - 50 * 60_000) },
+        drift: { state: 'open', drift_id: 'drf_mock_0001', critical_count: 1, unknown_count: 1,
+          changes: 7, highest_risk: 'critical', own_count: 1, checked_at: iso(now - 50 * 60_000) },
         openwrt_version: '24.10.0',
       },
       detail: {
@@ -143,6 +144,18 @@ function buildRouters(now: number): MockRouter[] {
       runningPolls: 0,
     },
     ap('b2', 'AP Flur'),
+    ap('b4', 'AP Diele', {
+      summary: { drift: { state: 'open', drift_id: 'drf_mock_0003', critical_count: 0, unknown_count: 0,
+        changes: 2, highest_risk: 'high', own_count: 2, checked_at: iso(now - 90 * 60_000) } },
+      drift: { state: 'open', acks: [], report: { drift_id: 'drf_mock_0003', checked_at: iso(now - 90 * 60_000),
+        baseline_backup_id: hex('b2c3', 32), critical_count: 0, unknown_count: 0, comparison: 'complete' } },
+    }),
+    ap('b3', 'AP Laden', {
+      summary: { drift: { state: 'open', drift_id: 'drf_mock_0004', critical_count: 0, unknown_count: 0,
+        changes: 1, highest_risk: 'medium', own_count: 0, checked_at: iso(now - 90 * 60_000) } },
+      drift: { state: 'open', acks: [], report: { drift_id: 'drf_mock_0004', checked_at: iso(now - 90 * 60_000),
+        baseline_backup_id: hex('b3c4', 32), critical_count: 0, unknown_count: 0, comparison: 'complete' } },
+    }),
     ap('c3', 'AP Keller', { summary: { enabled: false, status: 'disabled', capability: cap('unavailable', 'disabled'),
       schedule: { mode: 'off', time: null, next_run_at: null }, drift: null }, detail: { enabled: false } }),
     ap('d4', 'AP Garage', {
@@ -359,7 +372,8 @@ function createMockFetch(scenario: MockScenario, delayMs: number) {
         const report = { drift_id: 'drf_mock_0002', checked_at: iso(now()), baseline_backup_id: r.versions[0]?.backup_id ?? null,
           critical_count: 1, unknown_count: 0, comparison: 'complete' };
         r.drift = { state: 'open', report, acks: [] };
-        r.summary = { ...r.summary, drift: { state: 'open', drift_id: report.drift_id, critical_count: 1, unknown_count: 0, checked_at: report.checked_at } };
+        r.summary = { ...r.summary, drift: { state: 'open', drift_id: report.drift_id, critical_count: 1, unknown_count: 0,
+          changes: 7, highest_risk: 'critical', own_count: 0, checked_at: report.checked_at } };
         return respond(200, r.drift);
       }
       if (method === 'POST' && seg[2] === 'drift' && seg[4] === 'ack') {

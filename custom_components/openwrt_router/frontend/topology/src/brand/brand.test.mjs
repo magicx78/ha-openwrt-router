@@ -171,7 +171,7 @@ test('the tokens are moved from :root (no match in a shadow root) to .owl-scope'
   // the panel element (HA) and the dev container carry the class; brand CSS before the panel's
   assert.match(mainTsx, /this\.classList\.add\(OWL_SCOPE_CLASS\);/);
   assert.match(mainTsx, /devContainer\.className = OWL_SCOPE_CLASS;/);
-  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}\\n\$\{simpleCSS\}\\n\$\{glossaryCSS\}\\n\$\{internetLogCSS\}\\n\$\{weeklyCSS\}\\n\$\{usageCSS\}\\n\$\{healingCSS\}\\n\$\{tuneCSS\}\\n\$\{recordsCSS\}\\n\$\{vpnCSS\}\\n\$\{openingsCSS\}\\n\$\{remoteCSS\}\\n\$\{backupsCSS\}\\n\$\{linksCSS\}\\n\$\{choiceCSS\}\\n\$\{placementCSS\}\\n\$\{helpCSS\}\\n\$\{nightCSS\}\\n\$\{firmwareCSS\}\\n\$\{wifiPassCSS\}`;/);
+  assert.match(mainTsx, /const PANEL_CSS = `\$\{brandCss\(\)\}\\n\$\{topologyCSS\}\\n\$\{simpleCSS\}\\n\$\{glossaryCSS\}\\n\$\{internetLogCSS\}\\n\$\{weeklyCSS\}\\n\$\{usageCSS\}\\n\$\{healingCSS\}\\n\$\{tuneCSS\}\\n\$\{recordsCSS\}\\n\$\{vpnCSS\}\\n\$\{openingsCSS\}\\n\$\{remoteCSS\}\\n\$\{backupsCSS\}\\n\$\{linksCSS\}\\n\$\{choiceCSS\}\\n\$\{troubleCSS\}\\n\$\{placementCSS\}\\n\$\{helpCSS\}\\n\$\{nightCSS\}\\n\$\{sheetCSS\}\\n\$\{newcomersCSS\}\\n\$\{whatIfCSS\}\\n\$\{firmwareCSS\}\\n\$\{wifiPassCSS\}`;/);
   assert.equal((mainTsx.match(/textContent = PANEL_CSS;/g) ?? []).length, 2);
   assert.equal((mainTsx.match(/installBrandFonts\(\);/g) ?? []).length, 2);
 });
@@ -255,10 +255,14 @@ const NAMED = ['red', 'white', 'black', 'blue', 'green', 'yellow', 'orange', 'pu
   'skyblue', 'royalblue', 'darkred', 'darkgreen', 'lightgray', 'lightgrey', 'darkgray', 'darkgrey', 'whitesmoke'];
 const COLOUR_PROPS = /^(color|background(-color)?|border(-(top|right|bottom|left))?(-color)?|outline(-color)?|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|text-decoration(-color)?)$/;
 
+// The printed emergency sheet is paper: black on white, whatever the panel looks like.
+const PAPER = ['emergency/paper.css', 'emergency/page.css'];
+
 test('no named colour (red, white, …) in a stylesheet or a style object', () => {
   const offenders = [];
   const named = new RegExp(`(?<![-\\w(])(${NAMED.join('|')})(?![-\\w(])`, 'i');
   for (const { selector, body, file } of CSS_RULES) {
+    if (PAPER.includes(file)) continue;
     for (const m of body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)) {
       if (!COLOUR_PROPS.test(m[1])) continue;
       const value = m[2].replace(/var\([^)]*\)/g, '');
@@ -282,7 +286,11 @@ test('the brand scope is the panel element only: nothing styles <html> or <body>
     const src = noComments(read(f));
     assert.doesNotMatch(src, /document\.documentElement|document\.body\.(classList|style|className)/, relative(SRC, f));
   }
-  for (const f of PANEL_CSS_FILES) assert.doesNotMatch(noComments(read(f)), /(^|[\s,}])(html|body)\s*[{,.:[]/, relative(SRC, f));
+  for (const f of PANEL_CSS_FILES) {
+    // page.css goes into the document while the sheet is printed: nothing outside "@media print"
+    const css = relative(SRC, f) === 'emergency/page.css' ? noComments(read(f)).replace(/@media print \{[\s\S]*\n\}/, '') : noComments(read(f));
+    assert.doesNotMatch(css, /(^|[\s,}])(html|body)\s*[{,.:[]/, relative(SRC, f));
+  }
 });
 
 // text icons and status marks are graphics: 3:1 (WCAG 1.4.11); everything else is text: 4.5:1
