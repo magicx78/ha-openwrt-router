@@ -19,6 +19,7 @@ from wifi_tune_sim import LAYOUT_2026_12_27, MESH_2026_12_27, SimFleet
 from custom_components.openwrt_router import wifi_tune_engine as eng
 from custom_components.openwrt_router.api import (
     TUNE_CHANNELS,
+    OpenWrtMethodNotFoundError,
     OpenWrtResponseError,
     async_read_radio_sections,
     async_set_radio_channel,
@@ -49,11 +50,22 @@ class _Api:
         self.wifi_actions: dict[str, float] = {}
         self.reverted = 0
         self.reloads = 0
+        self.denied: set[str] = set()  # methods the rpcd rights do not allow
+        self.fail_commit: int | None = None  # this commit (from 1) fails
+        self.commits = 0
+        self.ssh: list[str] = []
+        self.ssh_rc = 0
 
     async def _call(self, obj: str, method: str, params: dict[str, Any]) -> Any:
         self.calls.append((obj, method, params))
+        if method in self.denied:
+            raise OpenWrtMethodNotFoundError(f"rpcd ACL blocks uci/{method}")
         if method in self.fail:
             raise OpenWrtResponseError("refused")
+        if method == "commit":
+            self.commits += 1
+            if self.commits == self.fail_commit:
+                raise OpenWrtResponseError("refused")
         if method == "set":
             self.staged = (params["section"], dict(params["values"]))
         if method == "commit" and self.staged and self.staged[0] in self.wireless:
@@ -63,7 +75,25 @@ class _Api:
                 self.on_commit(section, int(values["channel"]))
             if "htmode" in values:
                 self.on_htmode(section, values["htmode"])
+        if method == "commit":
+            self.staged = None
         return {}
+
+    async def _asyncssh_run(self, command: str, *, timeout: float, binary: bool):
+        """The router's shell, as far as the one command needs it."""
+        self.ssh.append(command)
+        if self.ssh_rc != 0:
+            return (self.ssh_rc, "", b"failed")
+        target = command.split(" && ")[0].removeprefix("uci set ").strip("'")
+        path, value = target.split("=")
+        _config, section, option = path.split(".")
+        if section in self.wireless:
+            self.wireless[section] = {**self.wireless[section], option: value}
+            if option == "channel":
+                self.on_commit(section, int(value))
+            else:
+                self.on_htmode(section, value)
+        return (0, "", b"")
 
     staged: tuple[str, dict[str, str]] | None = None
 
@@ -94,7 +124,9 @@ class _Api:
 async def test_a_channel_change_is_exactly_set_and_commit_of_one_value():
     api = _Api()
     assert await async_set_radio_channel(api, "radio0", 6) is True
+    # the commit right is asked first, with nothing staged
     assert api.calls == [
+        ("uci", "commit", {"config": "wireless"}),
         (
             "uci",
             "set",
@@ -102,6 +134,7 @@ async def test_a_channel_change_is_exactly_set_and_commit_of_one_value():
         ),
         ("uci", "commit", {"config": "wireless"}),
     ]
+    assert api.ssh == []
     assert api.reloads == 1 and api.reverted == 0
     assert "set_radio_channel" in api.wifi_actions
 
@@ -132,13 +165,18 @@ async def test_anything_else_is_refused_without_a_call(section, channel):
 
 async def test_a_refused_commit_takes_the_staged_value_back():
     api = _Api()
-    api.fail.add("commit")
+    api.fail_commit = 2
     assert await async_set_radio_channel(api, "radio1", 36) is False
     assert api.reverted == 1 and api.reloads == 0
     api = _Api()
     api.fail.add("set")
     assert await async_set_radio_channel(api, "radio1", 36) is False
-    assert [c[1] for c in api.calls] == ["set"]
+    assert [c[1] for c in api.calls] == ["commit", "set"]
+    # a router that does not answer the first question gets nothing staged
+    api = _Api()
+    api.fail.add("commit")
+    assert await async_set_radio_channel(api, "radio1", 36) is False
+    assert [c[1] for c in api.calls] == ["commit"] and api.ssh == []
     assert api.reverted == 0
 
 
@@ -470,7 +508,12 @@ async def test_whole_way_write_check_and_done():
     assert site.channel(moved) == record["journal"][0]["to"] != 1
     assert site.writes(moved) == [str(record["journal"][0]["to"])]
     # exactly: read section, set, commit; nothing on the other routers
-    assert [c[1] for c in site.routers[moved].api.calls] == ["get", "set", "commit"]
+    assert [c[1] for c in site.routers[moved].api.calls] == [
+        "get",
+        "commit",
+        "set",
+        "commit",
+    ]
     for name, router in site.routers.items():
         if name != moved:
             assert router.api.calls == []
@@ -502,7 +545,7 @@ async def test_whole_way_radio_on_a_third_channel_gets_the_old_one_back():
 
         def odd(section, channel, router=router, first=first):
             first(section, channel)
-            if len([c for c in router.api.calls if c[1] == "commit"]) == 1:
+            if len([c for c in router.api.calls if c[1] == "set"]) == 1:
                 router.ifaces[0]["channel"] = 3  # the driver chose something else
 
         router.api.on_commit = odd
@@ -555,10 +598,9 @@ async def test_whole_way_router_silent_after_the_write_asks_for_a_person():
     record = await site.night()
     assert record["result"] == "rollback_failed"
     moved = record["journal"][0]["router"]
-    # the way back was tried on the same section, the router did not take it
-    sets = [c for c in site.routers[moved].api.calls if c[1] == "set"]
-    assert [c[2]["section"] for c in sets] == ["radio0", "radio0"]
-    assert sets[-1][2]["values"] == {"channel": "1"}
+    # the way back was tried, the router did not answer its first question
+    calls = [c[1] for c in site.routers[moved].api.calls]
+    assert calls == ["get", "commit", "set", "commit", "commit"]
     assert site.auto.paused == "rollback_failed"
     assert "Bitte nachsehen" in site.notes[-1] and "pausiert" in site.notes[-1]
     # and no further night touches any router

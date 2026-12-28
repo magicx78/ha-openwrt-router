@@ -9990,6 +9990,8 @@ TUNE_CHANNELS: Final = frozenset({1, 6, 11, 36, 40, 44, 48})
 # back. The standard part (HE, VHT, EHT) always stays what it is.
 TUNE_HTMODES: Final = frozenset({"VHT80", "VHT160", "HE80", "HE160", "EHT80", "EHT160"})
 _TUNE_SECTION_RE: Final = re.compile(r"^[A-Za-z0-9_]{1,32}$")
+_TUNE_OPTIONS: Final = frozenset({"channel", "htmode"})
+_TUNE_VALUE_RE: Final = re.compile(r"^[A-Za-z0-9]{1,8}$")
 _TUNE_ERRORS: Final = (
     OpenWrtMethodNotFoundError,
     OpenWrtAuthError,
@@ -10055,8 +10057,9 @@ async def async_set_radio_channel(api: OpenWrtAPI, section: str, channel: int) -
     channel choice. Typed and narrow: the section name is checked, the
     channel must be one of :data:`TUNE_CHANNELS`, nothing but ``channel`` is
     written. ``uci set`` then ``uci commit``; the commit makes procd apply
-    the radio, ``network.reload`` after it is best effort. A refused commit
-    reverts the staged value. No SSH fallback. False: refused or no answer.
+    the radio, ``network.reload`` after it is best effort. Where rpcd may
+    not commit (the integration's own rights), the same three commands go
+    over SSH (1.69.1). False: refused or no answer.
     """
     if isinstance(channel, bool) or channel not in TUNE_CHANNELS:
         return False
@@ -10080,9 +10083,31 @@ async def async_set_radio_htmode(api: OpenWrtAPI, section: str, htmode: str) -> 
 async def _set_radio_value(
     api: OpenWrtAPI, section: str, option: str, value: str, action: str
 ) -> bool:
-    if not isinstance(section, str) or not _TUNE_SECTION_RE.match(section):
+    """One value of one radio: over rpcd, or over SSH where rpcd may not save.
+
+    The integration's own rpcd rights allow ``uci set`` but not ``uci
+    commit`` (the Wi-Fi switches use SSH there, too). So the commit right is
+    asked first, with nothing staged: a refused commit after a ``uci set``
+    would leave the value staged in the rpcd session, where every later
+    ``uci get`` returns it although the router never applied it.
+    """
+    if (
+        not isinstance(section, str)
+        or not _TUNE_SECTION_RE.match(section)
+        or option not in _TUNE_OPTIONS
+        or not _TUNE_VALUE_RE.match(value)
+    ):
         return False
     api.wifi_actions[action] = time.time()
+    try:
+        await api._call(UBUS_UCI_OBJECT, UBUS_UCI_COMMIT, {"config": "wireless"})
+    except _TUNE_ERRORS as err:
+        if not _is_permission_denied(err) and not isinstance(
+            err, OpenWrtMethodNotFoundError
+        ):
+            _LOGGER.warning("%s of %s not set: %s", option, section, type(err).__name__)
+            return False
+        return await _set_radio_value_ssh(api, section, option, value)
     try:
         await api._call(
             UBUS_UCI_OBJECT,
@@ -10106,6 +10131,30 @@ async def _set_radio_value(
         await api.reload_wifi(applied_by_commit=True)
     except _TUNE_ERRORS:
         _LOGGER.debug("network.reload after the radio change failed (non-fatal)")
+    api._invalidate_hostapd_cache()
+    return True
+
+
+async def _set_radio_value_ssh(
+    api: OpenWrtAPI, section: str, option: str, value: str
+) -> bool:
+    """The same change over SSH: set, commit, reload; False when it failed.
+
+    Every part of the command was checked by the caller (section name,
+    option out of two, value of letters and digits) and is quoted again.
+    """
+    target = shlex.quote(f"wireless.{section}.{option}={value}")
+    command = f"uci set {target} && uci commit wireless && wifi reload"
+    try:
+        rc, _out, _err = await api._asyncssh_run(command, timeout=20.0, binary=False)
+    except Exception as err:  # noqa: BLE001 - no SSH is a refused write
+        _LOGGER.warning(
+            "%s of %s not set over SSH: %s", option, section, type(err).__name__
+        )
+        return False
+    if rc != 0:
+        _LOGGER.warning("%s of %s not set over SSH (rc=%s)", option, section, rc)
+        return False
     api._invalidate_hostapd_cache()
     return True
 
