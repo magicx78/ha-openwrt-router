@@ -1,6 +1,7 @@
 """Tests for the OpenWrt Coordinator (coordinator.py)."""
 from __future__ import annotations
 
+import time
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -555,6 +556,24 @@ def _fixed_clock():
     return patch("custom_components.openwrt_router.coordinator.datetime", _FixedClock)
 
 
+class _StoppedClock:
+    """The ``time`` module with a monotonic clock that stands still."""
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    @staticmethod
+    def monotonic() -> float:
+        return 100_000.0
+
+
+def stop_clock(monkeypatch) -> None:
+    """Only aged samples move time: a slow machine must not change a rate."""
+    monkeypatch.setattr(
+        "custom_components.openwrt_router.coordinator.time", _StoppedClock()
+    )
+
+
 def _age_samples(coord, seconds):
     """Pretend the last interface counter read was *seconds* earlier."""
     coord._iface_samples = {
@@ -585,8 +604,9 @@ class TestBandwidthRateCalculation:
         assert iface.get("tx_rate") is None
 
     @pytest.mark.asyncio
-    async def test_rate_calculated_on_second_poll(self):
+    async def test_rate_calculated_on_second_poll(self, monkeypatch):
         """T-R2: Correct bytes/s after second poll (1000 bytes / 10 s = 100 B/s)."""
+        stop_clock(monkeypatch)
         coord, api = self._make_coordinator_with_interfaces([
             {"interface": "wan", "rx_bytes": 0, "tx_bytes": 0, "status": "up"},
         ])
@@ -602,8 +622,8 @@ class TestBandwidthRateCalculation:
             data = await coord._async_update_data()
 
         iface = next(i for i in data.network_interfaces if i["interface"] == "wan")
-        assert iface["rx_rate"] == pytest.approx(100.0, rel=0.1)
-        assert iface["tx_rate"] == pytest.approx(50.0, rel=0.1)
+        assert iface["rx_rate"] == pytest.approx(100.0)
+        assert iface["tx_rate"] == pytest.approx(50.0)
 
     @pytest.mark.asyncio
     async def test_rate_unknown_on_counter_wraparound(self):
@@ -761,7 +781,8 @@ class TestNativeWanTraffic:
     """
 
     @pytest.mark.asyncio
-    async def test_wan_traffic_computed_from_rx_tx_delta(self):
+    async def test_wan_traffic_computed_from_rx_tx_delta(self, monkeypatch):
+        stop_clock(monkeypatch)
         coord, api = _make_coordinator()
         api.get_wan_status = AsyncMock(
             side_effect=[
@@ -783,11 +804,9 @@ class TestNativeWanTraffic:
         # The first poll skips the ping: "not measured yet", not "offline"
         assert d1.ping_checked is False
         assert d2.ping_checked is True
-        # (7000-1000)*8/60 = 800 bit/s ; (1700-500)*8/60 = 160 bit/s. The
-        # divisor is the measured wall-clock gap (60 s plus the real time the
-        # second poll took), so allow 1 % for a slow machine.
-        assert d2.wan_traffic["downstream_bps"] == pytest.approx(800, rel=0.01)
-        assert d2.wan_traffic["upstream_bps"] == pytest.approx(160, rel=0.01)
+        # (7000-1000)*8/60 = 800 bit/s ; (1700-500)*8/60 = 160 bit/s
+        assert d2.wan_traffic["downstream_bps"] == pytest.approx(800)
+        assert d2.wan_traffic["upstream_bps"] == pytest.approx(160)
         assert d2.wan_traffic["interval_s"] == 60
         # the history of the last hour carries the same rate, never a false 0
         assert "down" not in d2.cpu_history[0]

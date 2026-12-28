@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.80.0 (2026-12-28)
+Stand: Version 1.80.1 (2026-12-28)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -18,8 +18,8 @@ Jeder Pull-Request aktualisiert die Beschreibungen, die er betrifft, gleich mit:
   Erledigtes dort löschen und abgehakt ins **`docs/TODO-ARCHIV.md`** beim Thema eintragen, nur wenn es im Code oder
   durch eine dokumentierte Prüfung belegt ist. Ideen ohne Termin und bekannte Grenzen: **`docs/IDEEN.md`**.
 - **README.md und `docs/`,** wenn sich Funktionen, Optionen, Entitäten oder Grenzen ändern.
-- **Bilder** in `docs/images/panel/` (README) kommen aus `scripts/readme_screenshots.cjs`, nur mit
-  erfundenen Beispieldaten, nie von einer echten Anlage. Sieht eine gezeigte Karte anders aus, neu aufnehmen.
+- **Bilder** in `docs/images/panel/` und `docs/images/dashboard-cards/` (README) kommen aus
+  `scripts/readme_screenshots.cjs` (Dashboard-Karten mit `cards`), nur mit erfundenen Beispieldaten, nie von einer echten Anlage. Sieht eine gezeigte Karte anders aus, neu aufnehmen.
 - **Beim Release** zusätzlich Version und Datum hier, in TODO.md und in PROGRESS.md.
 - Das Repo ist öffentlich: keine echten Adressen, Namen, SSIDs oder Zugangsdaten.
 

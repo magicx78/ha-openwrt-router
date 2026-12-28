@@ -25,7 +25,13 @@ from custom_components.openwrt_router.const import (
 from custom_components.openwrt_router.coordinator import OpenWrtCoordinatorData
 
 from conftest import MOCK_NETWORK_DUMP
-from test_coordinator import _make_coordinator
+from test_coordinator import _make_coordinator, stop_clock
+
+
+@pytest.fixture(autouse=True)
+def _stopped_clock(monkeypatch):
+    stop_clock(monkeypatch)
+
 
 # Real shape of `network.device status {}`: every netifd device by name,
 # counters under "statistics".
@@ -185,7 +191,7 @@ class TestRateNone:
         ]
         coord.data = await coord._async_update_data()
         rate = _iface(coord.data, "wan")["rx_rate"]
-        assert rate == pytest.approx(100.0, rel=0.05)
+        assert rate == pytest.approx(100.0)
         api.get_network_interfaces.return_value = [
             {"interface": "wan", "rx_bytes": 9000, "tx_bytes": 0}
         ]
@@ -205,7 +211,7 @@ class TestRateNone:
             {"interface": "wan", "rx_bytes": 12000, "tx_bytes": 0}
         ]
         data = await coord._async_update_data()
-        assert _iface(data, "wan")["rx_rate"] == pytest.approx(100.0, rel=0.05)
+        assert _iface(data, "wan")["rx_rate"] == pytest.approx(100.0)
 
     @pytest.mark.asyncio
     async def test_too_long_a_gap_gives_no_rate(self):
@@ -227,7 +233,7 @@ class TestRateNone:
         data = await coord._async_update_data()
         assert _iface(data, "wg0")["rx_rate"] is None
         assert _iface(data, "wg0")["tx_rate"] is None
-        assert _iface(data, "wan")["rx_rate"] == pytest.approx(10.0, abs=1.0)
+        assert _iface(data, "wan")["rx_rate"] == pytest.approx(10.0)
 
     @pytest.mark.asyncio
     async def test_unknown_counters_give_no_rate(self):
@@ -377,5 +383,5 @@ async def test_port_rates_come_from_two_polls_and_reach_the_panel():
         return row["rx_rate"], row["tx_rate"]
 
     assert await poll(1000, 1000) == (None, None)
-    assert await poll(7000, 1000) == (pytest.approx(100.0, rel=0.05), 0.0)
+    assert await poll(7000, 1000) == (pytest.approx(100.0), 0.0)
     assert await poll(10, 1000) == (None, 0.0)
