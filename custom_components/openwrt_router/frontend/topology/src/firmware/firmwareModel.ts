@@ -8,6 +8,7 @@ const BLOCKED: Record<string, string> = {
   current: 'Aktuell',
   new_series: 'Neue Hauptversion. Dieser Sprung geht nur von Hand.',
   too_old: 'Zu alt für das Update per Klick. Bitte einmal von Hand aktualisieren.',
+  no_memory: 'Update vorhanden, aber nicht per Klick: Dieses Gerät hat zu wenig Arbeitsspeicher. Es geht nur von Hand.',
   not_released: 'Update vorhanden, noch nicht freigegeben',
   offline: 'Gerade nicht erreichbar',
   snapshot: 'Läuft mit einer Vorabversion, die sich nicht vergleichen lässt',
@@ -110,7 +111,7 @@ export const isBusy = (state: FirmwareState | null): boolean =>
 export function headline(state: FirmwareState): string {
   if (state.routers.length === 0) return 'Es ist kein Router eingerichtet.';
   const open = updatable(state);
-  const all = open.length + state.routers.filter(r => r.blocked === 'not_released').length;
+  const all = open.length + state.routers.filter(r => r.blocked === 'not_released' || r.blocked === 'no_memory').length;
   if (all === 0) {
     return state.routers.every(r => r.blocked === 'current')
       ? 'Alle Router sind aktuell.'

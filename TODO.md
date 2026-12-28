@@ -60,8 +60,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
-  (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
-  Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+  (`FIRMWARE_TRIAL`). Das Ja des Nutzers für die drei nächsten liegt vor (2026-12-28), sie sind im Code offen: erst der
+  Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
@@ -749,6 +749,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
   auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
 - [x] Riegel für genau einen Router geöffnet (`FIRMWARE_TRIAL`), nur mit Backup, mit simulierten Routern geprüft.
+- [x] Gerät mit zu wenig Arbeitsspeicher: Die Karte sagt, warum es per Klick nicht geht, statt „noch nicht freigegeben“.
 - [x] „owut“ auf Knopfdruck nachinstallieren, geprüft mit simulierten Routern und in der virtuellen Maschine.
 - [x] **Erster echter Router** (2026-12-27, Cudy WR3000 v1, 25.12.1 auf 25.12.7): „owut“ per Knopf installiert, Backup,
   Update und Neustart in 2 min 38 s. Pakete, WLAN-Schalter, Dienste und LLDP danach in Ordnung

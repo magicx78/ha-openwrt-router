@@ -211,8 +211,8 @@ export function TrialNote({ startable }: { startable: boolean }) {
   }
   return (
     <p className="fw-locked" role="note">
-      <strong>Erster Einsatz.</strong> Freigegeben ist nur der Router mit dem Knopf „Aktualisieren“, und nur mit
-      Backup. Die anderen folgen, wenn das geklappt hat.
+      <strong>Erster Einsatz.</strong> Freigegeben sind nur Router mit dem Knopf „Aktualisieren“, und nur mit
+      Backup. Am besten einen nach dem anderen: Erst wenn alles wieder läuft, kommt der nächste.
     </p>
   );
 }
@@ -234,7 +234,7 @@ export function FirmwareUpdates({ api, expert, initial = null }: { api: Firmware
     <>
       <p className="fw-head">{headline(state)}</p>
       {locked && <LockedNote />}
-      {!locked && state.trial && <TrialNote startable={open.length > 0} />}
+      {!locked && state.trial && (open.length > 0 || state.routers.some(r => r.blocked === 'not_released')) && <TrialNote startable={open.length > 0} />}
       {fw.error && <div className="fw-warning" role="alert">{fw.error}</div>}
       {state.run && <RunPanel run={state.run} sending={fw.sending} onStop={fw.stop} onDismiss={fw.dismiss} />}
       {state.check && <CheckPanel check={state.check} sending={fw.sending} onStart={fw.start} onPrepare={() => fw.check((state.check?.items ?? []).map(i => i.entry_id), state.check?.backup ?? true, true)} onCancel={fw.stop} />}

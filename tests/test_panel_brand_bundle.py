@@ -167,6 +167,8 @@ BUNDLE_VERSIONS = {
     "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
+    # router updates: too little memory is said as such, three more routers open
+    "0e461b7cf83a791fb06cde816d03cff479804cf0d0f61662b79586600633fe84": "20261228-firmware-4",
 }
 
 CDN_HOSTS = (
