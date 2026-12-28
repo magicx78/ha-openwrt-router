@@ -94,6 +94,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Internet-Nutzung, Geräteliste und Karten ([docs/device-records.md](docs/device-records.md)).
 - **„10 Probleme“, obwohl alles läuft:** Schwacher oder mäßiger WLAN-Empfang einzelner Geräte ist jetzt ein Hinweis und
   zählt nicht mehr als Problem, in Panel und Karten. Unter „Alarme“ stehen die Geräte weiter.
+
+- **Configuration Manager: „0 kritisch“ und trotzdem Risiko „Hoch“.** Das Risiko ist jetzt das der gefundenen Änderungen.
+- **„Unterschiede ansehen“ zeigte nur einen Fehler,** wenn am selben Tag gesichert wurde: Die Aufbewahrung hatte den
+  alten Stand schon gelöscht. Er bleibt jetzt, solange damit verglichen wird.
+- **Eine nicht bestätigte Änderung am Router galt beim nächsten Vergleich still als in Ordnung.** Jetzt bleibt sie offen,
+  bis du sie übernimmst oder sie zurückgenommen ist.
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
   veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
   Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
@@ -132,6 +138,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Selbstheilung griff in manchen Netzen nie von selbst ein.** War bei einem anderen Router nur vermutet, wo er
   angeschlossen ist, startete die Automatik einen stehen gebliebenen dnsmasq nie neu, sondern fragte immer. Für diesen
   Neustart ist der Anschluss egal. Ob jemand den Dienst braucht, wird weiter für jeden Router geprüft.
+
+
+### Changed
+
+- **Änderungen am Router statt „Drift“:** In der Zeile steht, wie viele Einstellungen anders sind, und daneben „Übernehmen“
+  und „Ansehen“. Was du selbst über Home Assistant geschaltet hast (WLAN, Kanalbreite, Portfreigabe, Router-Update), trägt
+  „Von dir geändert“ und gilt nicht als Risiko. Kritische Änderungen siehst du dir vor dem Übernehmen erst an.
+- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
+  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
+  riskante Aktionen“ ohne Wert ist weg.
+- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
 
 ## [1.72.0] - 2026-12-28
 

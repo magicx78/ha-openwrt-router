@@ -270,7 +270,8 @@ Speicher mit jedem Tag um ein Archiv, bis die Aufbewahrung ausdünnt.
 Wochen und 6 Monaten**. Die Aufbewahrung läuft nach jeder neu gespeicherten Version. Es gibt
 keine Felder dafür je Router; die Werte gelten für die ganze Installation.
 
-- **Geschützte Versionen** und die neueste brauchbare Version werden nie entfernt. Schützen
+- **Geschützte Versionen**, die neueste brauchbare Version und die Bezugsversion der Drift-Prüfung
+  werden nie entfernt. Schützen
   und Aufheben geht im Panel (Knopf „Schützen“).
 - **Manuelle Versionen** und Versionen vom Typ `pre_*` werden vom GFS-Ausdünnen nie berührt.
 - **Größenlimit (Core):** 50 MiB je Router und 250 MiB insgesamt (Standardwerte). Ein Archiv
@@ -286,10 +287,13 @@ Router-Eintrag aus Home Assistant entfernt, verschiebt der Core seine Versionen 
 
 ## 5. Drift-Erkennung
 
-Drift heißt: Die Konfiguration auf dem Router weicht von der Bezugsversion ab. Der Manager
-vergleicht dazu den **aktuellen UCI-Stand** (14 Configs, live vom Router gelesen) mit der
+Drift heißt: Die Konfiguration auf dem Router weicht von der Bezugsversion ab. Im Panel heißt
+das „Änderungen am Router“. Der Manager vergleicht dazu den **aktuellen UCI-Stand** (14 Configs, live vom Router gelesen) mit der
 Bezugsversion, standardmäßig der neuesten brauchbaren Version, oder der Version, die Sie
-zuletzt als „bekannt“ markiert haben.
+zuletzt als neuen Stand übernommen haben. Eine Version, die nur wegen einer Drift entstand, zählt
+dabei nicht (außer es gibt keine andere): Ihren Stand hat noch niemand bestätigt. Die
+Bezugsversion und die, gegen die die letzte Drift gefunden wurde, bleiben von der Aufbewahrung
+verschont, sonst ließen sich die Unterschiede nicht mehr zeigen.
 
 **Wann geprüft wird.**
 
@@ -302,7 +306,7 @@ zuletzt als „bekannt“ markiert haben.
   Manager **5 Minuten (Entprellung)** und prüft dann, **höchstens einmal je Stunde** (also
   höchstens 24 Prüfungen je Router und Tag). Der erste Wert nach dem Start ist nur Bezug und
   löst nichts aus. Gibt es noch keine Bezugsversion, wartet er auf den Tageslauf.
-- **Von Hand:** „Drift jetzt prüfen“ im Panel, ohne Stundengrenze.
+- **Von Hand:** „Jetzt vergleichen“ im Panel, ohne Stundengrenze.
 
 > **Grenze:** Änderungen, die der Fingerprint nicht abbildet (zum Beispiel eine
 > Firewall-Regel oder ein Dropbear-Port), löst die automatische Prüfung nicht aus. Sie
@@ -330,11 +334,29 @@ bestätigt, legt der Manager eine Version vom Typ `uci_snapshot`, Grund `drift`,
 Ist das Management-Interface nicht sicher bekannt (Host ist ein Name oder per DHCP vergeben),
 wird **jede Adressänderung** an Nicht-Uplink-Interfaces als kritisch gewertet.
 
-**Bestätigen oder als bekannt markieren.**
+**Eigene Änderungen.** Schaltet die Integration selbst etwas am Router, steht das im Audit des
+Cores. Passt eine gefundene Änderung genau zu so einem erfolgreichen Eintrag seit der
+Bezugsversion, zählt sie als eigene (`own_count`):
 
-- **Bestätigen** (`acknowledged`): „gesehen“. Die Bezugsversion bleibt; die Drift gilt nicht
+| Schaltung über Home Assistant | erklärt |
+|---|---|
+| WLAN an oder aus (auch WLAN-Nachtruhe) | `disabled` in `wireless`, nur in der passenden Richtung |
+| Kanal, Kanalbreite (automatische Kanalwahl) | `channel` bzw. `htmode` eines Funkmoduls |
+| WLAN-Passwort auf allen Routern | `key` eines WLANs |
+| Portfreigabe öffnen oder schließen | `enabled` einer Weiterleitung oder Regel, nur in der passenden Richtung |
+| Gerät ins VPN aufnehmen oder entfernen | ein ganzer WireGuard-Peer |
+| Router-Update | Änderungen der Stufen `low` und `medium` (OpenWrt stellt Einstellungen selbst um) |
+
+Sind alle Änderungen eigene, zeigt das Panel „Von dir geändert“ und Risiko „Niedrig“; eine
+kritische bleibt kritisch. Das ist nur ein Hinweis: Bestätigt wird nichts von selbst. Änderungen
+über SSH, LuCI oder andere Werkzeuge kennt der Audit nicht. Grenze: Ändert jemand im selben
+Zeitraum dieselbe Option von Hand, lässt sich das nicht unterscheiden.
+
+**Übernehmen oder nur als gesehen merken.**
+
+- **Nur als gesehen merken** (`acknowledged`): Die Bezugsversion bleibt; die Drift gilt nicht
   mehr als offen.
-- **Als bekannt markieren** (`known`): Der aktuelle Stand wird die neue Bezugsbasis. Dafür
+- **Übernehmen** (`known`, in der Zeile oder „Als neuen Stand übernehmen“ im Detail): Der aktuelle Stand wird die neue Bezugsbasis. Dafür
   nimmt der Core zuvor eine Version des aktuellen Stands auf (ein weiterer Lesedurchgang).
   Eine Notiz (höchstens 200 Zeichen) ist möglich.
 
@@ -371,8 +393,11 @@ Titel „Configuration Manager“, und **nur für Administratoren**. Alle Routen
 antworten Nicht-Admins immer mit 403, auch wenn das Topologie-Panel für alle Benutzer
 offen ist. Das Panel ist deutsch.
 
-**Übersicht.** Eine Zeile je Router: Backup-Status, letztes Backup, Versionen, Drift
-(mit Zahl der kritischen Änderungen), OpenWrt-Version und Risiko. Oben steht die Zahl offener
+**Übersicht.** Eine Zeile je Router: Backup-Status, letztes Backup, Versionen, Änderungen
+am Router, OpenWrt-Version und Risiko. Bei offenen Änderungen stehen dort ihre Zahl, wie viele
+kritisch sind, wie viele von Ihnen kommen, und die Knöpfe **Übernehmen** und **Ansehen**. Sind
+kritische dabei, gibt es in der Zeile nur „Ansehen“. Das Risiko ist das höchste der gefundenen
+Änderungen; bei Funden von vor diesem Stand, die es nicht nennen, „Mittel“. Oben steht die Zahl offener
 Freigaben. „Letztes Backup“ ist der letzte gute Lauf: Ein Lauf mit unveränderter Konfiguration legt
 keine neue Version an, zählt aber (Feld `last_success_at`). Nur wenn drei Tage lang kein Lauf
 gelang, steigt das Risiko auf „Mittel“. Läuft ein Backup, fragt die Ansicht alle 5 Sekunden nach, höchstens 5 Minuten.
@@ -393,8 +418,8 @@ Archiv anfordert).
   „Für das Backup fehlen dem Router Leserechte“ steht nur, wenn sie wirklich fehlen (Backup
   am Recht gescheitert, UCI nicht lesbar oder kein Archivweg mehr); läuft das Archiv, etwa per
   SSH als root, ist das Angebot als optional beschrieben.
-- **Drift**: Zustand, Zähler (kritisch, nicht einstufbar), „Drift jetzt prüfen“,
-  „Unterschiede ansehen“, „Bestätigen“, „Als bekannt markieren“.
+- **Änderungen am Router**: Zustand, Zähler (kritisch, nicht einstufbar), „Jetzt vergleichen“,
+  „Unterschiede ansehen“, „Als neuen Stand übernehmen“, „Nur als gesehen merken“.
 - **Offene Freigaben**: begonnene Exporte fortsetzen, freigegebene herunterladen, Anträge eines anderen
   Administrators ansehen und entscheiden.
 - **Versionen**: Zeitleiste der letzten 30 Tage, Tabelle mit Zeit, Typ/Grund, Größe,
@@ -418,7 +443,7 @@ oder Core aus (410/503) mit „Erneut versuchen“; fremdes Backup-Modul beim Co
 Option aus (Hinweis auf die Router-Optionen); fehlende Rechte oder noch nicht geprüft
 (Hinweis auf „Zugang“); SSH-Pin ausstehend oder abweichend (rote Warnung bei Abweichung);
 keine Versionen (Knopf „Jetzt sichern“); Backup läuft; Fehler mit Fehlerart und „Erneut
-versuchen“; Drift offen oder bestätigt; Freigabe abgelaufen („Neu beantragen“).
+versuchen“; Änderungen offen, gesehen oder übernommen; Freigabe abgelaufen („Neu beantragen“).
 
 ## 8. Sensoren und Ereignisse
 
@@ -431,7 +456,7 @@ einen Router.
 | `config_last_backup` | Sensor, Zeitstempel | Zeitpunkt der neuesten brauchbaren Version |
 | `config_backup_status` | Sensor, Aufzählung | `ok`, `partial`, `failed`, `running`, `disabled`, `never`; Attribute `error_class`, `error_reason` (Grund bei `failed`, z. B. `insecure_transport`; nach einem HA-Neustart leer), `last_attempt_at`, `next_run_at` |
 | `config_versions` | Sensor, Zähler, Kategorie „Diagnose“ | Zahl gespeicherter Versionen |
-| `config_drift` | Binärsensor, Problem | an bei offener, unbestätigter Drift; unbekannt, solange nie geprüft; Attribute `drift_id`, `critical_count`, `unknown_count`, `comparison`, `checked_at` |
+| `config_drift` | Binärsensor, Problem | an bei offener, unbestätigter Drift; unbekannt, solange nie geprüft; Attribute `drift_id`, `critical_count`, `unknown_count`, `changes`, `own_count`, `comparison`, `checked_at` |
 
 Die Namen sind „Last configuration backup“, „Configuration backup status“, „Configuration
 versions“ und „Configuration drift“ (deutsch entsprechend). Statuswerte: `failed` heißt, der
@@ -614,7 +639,7 @@ von dem sie stammt, und liest dafür die aktuelle Konfiguration und das Inventar
 - Dienste: WLAN sendet, Clients verbinden sich, DHCP und DNS arbeiten.
 - VLANs und Firewall-Zonen verhalten sich wie vorher.
 - Die Integration in Home Assistant ist wieder verbunden.
-- **Konfiguration entspricht dem Erwarteten:** im Panel „Drift jetzt prüfen“. Der Router muss
+- **Konfiguration entspricht dem Erwarteten:** im Panel „Jetzt vergleichen“. Der Router muss
   zur eingespielten Version passen (ohne Unterschiede oder nur die, die Sie erwarten). Ein
   Host-Key-Wechsel nach der Wiederherstellung ist möglich (SSH-Pin neu bestätigen).
 
@@ -707,7 +732,7 @@ Zahlen aus dem Code gezählt (Router-Aufrufe je Router; die Anmeldung zählt nic
 | Drift-Version (14 UCI-Configs + Paketliste, kein Archiv) | etwa 15 |
 | Release-Wechsel-Lauf | etwa 16 |
 | Restore-Prüfung im Panel (14 UCI-Configs + Paketliste) | etwa 15 |
-| Vergleich Version ↔ aktueller Stand, „Als bekannt markieren“ | etwa 14 und ein Backup-Lauf |
+| Vergleich Version ↔ aktueller Stand, „Als neuen Stand übernehmen“ | etwa 14 und ein Backup-Lauf |
 | Probe der Fähigkeiten (Einrichtung, ACL-Verteilung, Firmware-Wechsel; nie im Poll) | etwa 16 |
 | **Lesende Panel-Routen** (Übersicht, Detail, Versionen, Drift-Stand, Freigaben, Prüfen, Schützen, Bestätigen) | **0** |
 

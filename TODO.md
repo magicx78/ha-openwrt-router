@@ -494,6 +494,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       Firewall, Dropbear und Ähnlichem ohne Poll-Spur erscheinen erst bei der manuellen Prüfung
       oder beim Vergleich mit dem aktuellen Stand. Prüfen, ob ein seltener Lauf alle 14
       Configs nachziehen soll. (Configuration Manager)
+- [ ] **Tägliche Sicherung schluckt offene Änderungen:** Ohne übernommenen Stand ist die neueste
+      Sicherung die Basis. Sichert der Tageslauf einen noch nicht bestätigten Stand, ist der nächste
+      Vergleich sauber. Prüfen, ob die Basis bis zur Bestätigung stehen bleiben soll.
+      (Configuration Manager)
 - [ ] **Externer Collector ohne Token-Handarbeit** (Idee): Das ist die einzige Stelle, an der ein
       Nutzer ein Token anlegen muss (geprüft 2026-12-27; freiwillig, für fortgeschrittene Nutzer).
       Ein Knopf könnte Benutzer und Zugang selbst anlegen, einmal zum Kopieren zeigen und auf
@@ -1302,6 +1306,9 @@ Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
       Ältere Home-Assistant-Backups bleiben, wie sie sind: An diese Kopien kommt die Integration nicht.
 - [x] **Ausgang des SSH-Archivwegs merken** (2026-12-27): Die Anzeige folgt dem letzten echten Versuch. Die
       Lauf-Entscheidung bleibt bewusst: Jeder Lauf fragt weiter, damit das Archiv ohne Zutun wiederkommt.
+- [x] **Änderungen am Router verständlich** (2026-12-28): Risiko passt zu den Funden, eigene Änderungen
+      tragen „Von dir geändert“, „Übernehmen“ steht in der Zeile, der alte Stand bleibt zum Vergleichen
+      erhalten (`tests/test_core_drift.py`).
 - [x] Phase 1: Backup (Archiv, UCI-Snapshot, Inventar), Zeitplan, Dienst
       `openwrt_router.create_config_backup`, Versionen mit Dedup und GFS-Aufbewahrung (Core),
       Drift mit Bereichen und Risikostufen, Diff, Restore-Prüfung, Sensoren, Panel-Tab

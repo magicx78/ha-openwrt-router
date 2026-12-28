@@ -16,12 +16,15 @@ import {
   APPROVAL_ACTION_LABEL,
   APPROVAL_STATUS_LABEL,
   capReasonText,
-  DRIFT_STATE_LABEL,
   OPTION_HINT,
   ROUTER_STATE_LABEL,
   SCHEDULE_LABEL,
   archivePath,
   backupRightsMissing,
+  backupViewState,
+  canAcceptInRow,
+  driftRisk,
+  driftText,
   errorInfo,
   failureText,
   isAccessFailure,
@@ -30,6 +33,7 @@ import {
   formatTime,
   isDriftOpen,
   isForeignExport,
+  isOwnDrift,
   label,
   lastBackupText,
   latestVersion,
@@ -54,6 +58,8 @@ const STATE_TONE: Record<string, string> = {
   ok: 'ok', drift: 'critical', failed: 'critical', blocked: 'warn', partial: 'warn',
   never: 'muted', disabled: 'muted', running: 'info',
 };
+/** The changes colour the state as they colour the risk. */
+const DRIFT_TONE: Record<string, string> = { critical: 'critical', high: 'warn', medium: 'warn', low: 'info' };
 
 // ── Global states (403 / 410 / 503 / conflict) ───────────────────────────
 
@@ -75,7 +81,61 @@ function GlobalError({ error, onRetry }: { error: unknown; onRetry: () => void }
 
 // ── Overview ─────────────────────────────────────────────────────────────
 
-function RouterList({ routers, now, onOpen }: { routers: RouterSummary[]; now: number; onOpen: (id: string) => void }) {
+const OWN_TITLE = 'Von dir oder einer Automatik über Home Assistant geändert, zum Beispiel WLAN an oder aus, Kanalbreite oder Router-Update.';
+
+/** What changed on the router, and "take it over" right in the row. */
+function ChangesCell({ api, r, readOnly, onOpen, onChanged }: {
+  api: ConfigApi; r: RouterSummary; readOnly: boolean; onOpen: () => void; onChanged: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const d = r.drift;
+  if (!d) return <>–</>;
+  const open = isDriftOpen(d);
+  const accept = async () => {
+    if (!d.driftId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.driftAck(r.routerId, d.driftId, 'known');
+      await onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const risk = driftRisk(d);
+  const tone = !open ? '' : risk === 'critical' ? 'cfg-text-critical' : risk === 'low' ? '' : 'cfg-text-warn';
+  return (
+    <>
+      <span className={tone}>{driftText(d)}</span>
+      {open && isOwnDrift(d) && <span title={OWN_TITLE}><Badge tone="info">Von dir geändert</Badge></span>}
+      {/* The row opens the router; a press on a button here must not. */}
+      {open && (
+        <span className="cfg-rrow__actions" onClick={e => e.stopPropagation()}>
+          {busy ? <Spinner text="Wird übernommen …" /> : (
+            <>
+              {canAcceptInRow(r) && !readOnly && (
+                <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => void accept()}
+                  title="Alles so gewollt: die jetzigen Einstellungen gelten als neuer Stand. Auf dem Router ändert sich nichts.">
+                  Übernehmen
+                </button>
+              )}
+              <button type="button" className="diag-btn cfg-btn" onClick={onOpen}>Ansehen</button>
+            </>
+          )}
+          <ErrorBox error={error} />
+        </span>
+      )}
+    </>
+  );
+}
+
+function RouterList({ api, routers, now, readOnly, onOpen, onChanged }: {
+  api: ConfigApi; routers: RouterSummary[]; now: number; readOnly: boolean;
+  onOpen: (id: string) => void; onChanged: () => Promise<void>;
+}) {
   return (
     <div className="cfg-routers" role="table" aria-label="Router">
       <div className="cfg-rrow cfg-rrow--head" role="row">
@@ -83,16 +143,18 @@ function RouterList({ routers, now, onOpen }: { routers: RouterSummary[]; now: n
         <span role="columnheader">Backup-Status</span>
         <span role="columnheader">Letztes Backup</span>
         <span role="columnheader">Versionen</span>
-        <span role="columnheader">Änderungen / Drift</span>
+        <span role="columnheader">Änderungen am Router</span>
         <span role="columnheader">OpenWrt</span>
         <span role="columnheader">Risiko</span>
       </div>
       {routers.map(r => {
-        const st = routerViewState(r);
+        const st = backupViewState(r);
         const risk = routerRisk(r, now);
         return (
-          <button key={r.routerId} type="button" role="row" className={`cfg-rrow cfg-rrow--${st}`} onClick={() => onOpen(r.routerId)}>
-            <span role="cell" className="cfg-rrow__name">{r.name}</span>
+          <div key={r.routerId} role="row" className={`cfg-rrow cfg-rrow--open cfg-rrow--${st}`} onClick={() => onOpen(r.routerId)}>
+            <span role="cell">
+              <button type="button" className="cfg-rrow__name" onClick={e => { e.stopPropagation(); onOpen(r.routerId); }}>{r.name}</button>
+            </span>
             <span role="cell">
               {st === 'running' ? <Spinner text="Backup läuft" /> : <Badge tone={STATE_TONE[st]}>{ROUTER_STATE_LABEL[st]}</Badge>}
               {st === 'blocked' && r.capability.reason && (
@@ -105,17 +167,12 @@ function RouterList({ routers, now, onOpen }: { routers: RouterSummary[]; now: n
             </span>
             <span role="cell"><span className="cfg-cell-label">Versionen: </span>{r.versions}</span>
             <span role="cell">
-              <span className="cfg-cell-label">Drift: </span>
-              {r.drift ? (
-                <span className={isDriftOpen(r.drift) ? 'cfg-text-critical' : ''}>
-                  {label(DRIFT_STATE_LABEL, r.drift.state)}
-                  {isDriftOpen(r.drift) && ` · ${r.drift.criticalCount} kritisch`}
-                </span>
-              ) : '–'}
+              <span className="cfg-cell-label">Änderungen: </span>
+              <ChangesCell api={api} r={r} readOnly={readOnly} onOpen={() => onOpen(r.routerId)} onChanged={onChanged} />
             </span>
             <span role="cell"><span className="cfg-cell-label">OpenWrt: </span>{r.openwrtVersion ?? '–'}</span>
             <span role="cell"><RiskBadge risk={risk === 'none' ? null : risk} /></span>
-          </button>
+          </div>
         );
       })}
     </div>
@@ -230,7 +287,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
       </div>
       <div className="diag-detail__head">
         <span className="diag-detail__title">{summary.name}</span>
-        {st === 'running' ? <Spinner text="Backup läuft …" /> : <Badge tone={STATE_TONE[st]}>{ROUTER_STATE_LABEL[st]}</Badge>}
+        {st === 'running' ? <Spinner text="Backup läuft …" /> : <Badge tone={st === 'drift' ? DRIFT_TONE[driftRisk(summary.drift)] : STATE_TONE[st]}>{ROUTER_STATE_LABEL[st]}</Badge>}
         <RiskBadge risk={routerRisk(summary, now) === 'none' ? null : routerRisk(summary, now)} />
       </div>
 
@@ -297,10 +354,10 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
       )}
 
       <section className="cfg-section">
-        <h3 className="cfg-section__title"><TermLabel text="Drift" /></h3>
+        <h3 className="cfg-section__title"><TermLabel text="Änderungen am Router" /></h3>
         <ErrorBox error={errors.drift} onRetry={() => void load()} />
         {drift === null && errors.drift === undefined ? <Skeleton rows={2} /> : (
-          <ConfigDriftPanel api={api} routerId={rid} drift={drift} enabled={enabled} readOnly={readOnly}
+          <ConfigDriftPanel api={api} routerId={rid} drift={drift} summary={summary.drift} enabled={enabled} readOnly={readOnly}
             onChanged={d => { setDrift(d); void reloadOverview(); }}
             onShowDiff={from => setDiffReq({ from, to: 'live', seq: Date.now() })} />
         )}
@@ -486,7 +543,7 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
             Gesichert wird die Router-Konfiguration in Home Assistant. Ein Archiv enthält alle Router-Geheimnisse und liegt ohne
             Verschlüsselung im Klartext; Export und Wiederherstellung brauchen eine ausdrückliche Bestätigung.
           </div>
-          <RouterList routers={overview.routers} now={now} onOpen={setSelected} />
+          <RouterList api={api} routers={overview.routers} now={now} readOnly={readOnly} onOpen={setSelected} onChanged={load} />
           {overview.routers.length > 1 && (
             <section className="cfg-section">
               <h3 className="cfg-section__title">Router vergleichen</h3>
