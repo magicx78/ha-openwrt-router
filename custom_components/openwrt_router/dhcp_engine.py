@@ -38,6 +38,7 @@ from homeassistant.helpers.storage import Store
 from . import dhcp_model as model
 from . import dhcp_shell as shell
 from .api import OpenWrtAuthError, async_dhcp_command, async_read_dhcp_over_ubus
+from .change_log import Change, async_register_undo
 from .config_snapshot import parse_uci_show
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .heal_guard import ManualAction, async_manual_action
@@ -553,7 +554,13 @@ class Dhcp:
         self._check_ready()  # nobody else began while the routers were asked
         if plan.confirm and not confirmed:
             raise DhcpError("needs_confirm")
-        self._begin(plan, str(change.get("kind")), file_hash, change, user_id)
+        self._begin(
+            plan,
+            str(change.get("kind")),
+            file_hash,
+            change,
+            Context(user_id=user_id),
+        )
 
     async def async_undo(self, user_id: str | None = None) -> None:
         """Take the last finished change back, checked and watched like any."""
@@ -562,7 +569,7 @@ class Dhcp:
         if run is None or run.state != DONE or run.undone:
             raise DhcpError("nothing_to_undo")
         plan = self._back_plan(run.entry_id, model.Edit(**run.edit), run.lines)
-        self._begin(plan, "undo", None, None, user_id)
+        self._begin(plan, "undo", None, None, Context(user_id=user_id))
 
     @staticmethod
     def _back_plan(entry_id: str, edit: model.Edit, lines: list[Any]) -> model.Plan:
@@ -576,7 +583,7 @@ class Dhcp:
         kind: str,
         file_hash: str | None,
         change: Mapping[str, Any] | None,
-        user_id: str | None,
+        context: Context,
     ) -> asyncio.Task[Any]:
         if not router_released(plan.entry_id, plan.edit.type):
             raise DhcpError("not_released")
@@ -592,7 +599,7 @@ class Dhcp:
             self._clock(),
         )
         return self.hass.async_create_background_task(
-            self._async_run(run, plan, file_hash, change, Context(user_id=user_id)),
+            self._async_run(run, plan, file_hash, change, context),
             f"{DOMAIN} DHCP change",
         )
 
@@ -900,10 +907,8 @@ class Dhcp:
         return str(known or (edit.after or edit.before or {}).get("name") or edit.key)
 
     def _note_change(self, outcome: Any, run: Run, edit: model.Edit) -> None:
-        """Tell the list of changes (change_log), where it is installed."""
+        """Tell the list of changes (change_log)."""
         with contextlib.suppress(Exception):
-            from .change_log import Change  # type: ignore[import-not-found]
-
             outcome.note(
                 Change(
                     kind=CHANGE_KINDS[edit.type],
@@ -937,10 +942,10 @@ class Dhcp:
         """
         entry_id, kind, key = ref.split("|", 2)
         plan = self._back_plan(entry_id, model.Edit(kind, key, None, before, after), [])
-        user_id = None if context is None else context.user_id
         try:
             self._check_ready()
-            task = self._begin(plan, "undo", None, None, user_id)
+            # the same context: that is how the list knows its own way back
+            task = self._begin(plan, "undo", None, None, context or Context())
         except DhcpError as err:
             _LOGGER.debug("DHCP change not taken back (%s)", err.reason)
         else:
@@ -978,11 +983,7 @@ async def async_fixed_address(hass: HomeAssistant, mac: str) -> dict[str, Any]:
 
 
 def _register_undo(hass: HomeAssistant, engine: Dhcp) -> None:
-    """Offer the way back to the list of changes, where it is installed."""
-    try:
-        from .change_log import async_register_undo  # type: ignore[import-not-found]
-    except ImportError:
-        return
+    """Offer the way back to the list of changes."""
 
     async def state(_hass: HomeAssistant, change: Any) -> Any:
         return await engine.async_section(change.ref)

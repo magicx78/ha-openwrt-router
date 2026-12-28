@@ -15,6 +15,26 @@ export function bandsText(bands: string[]): string {
   return bands.map(b => BAND[b] ?? '').filter(Boolean).join(', ');
 }
 
+const field = (value: unknown, key: string): string | null => {
+  const found = typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : null;
+  return typeof found === 'string' ? found : null;
+};
+/** dhcp.range: does the router hand out addresses with this value? */
+const serves = (value: unknown) => value !== null && field(value, 'ignore') !== '1' && field(value, 'dhcpv4') !== 'disabled';
+
+function fixedTitle(r: ChangeRow): string {
+  const ip = field(r.after, 'ip');
+  if (!ip) return `${quoted(r.name)} hat keine feste Adresse mehr`;
+  return field(r.before, 'ip') ? `Feste Adresse von ${quoted(r.name)} geändert: ${ip}` : `${quoted(r.name)} bekommt immer die Adresse ${ip}`;
+}
+
+function rangeTitle(r: ChangeRow): string {
+  if (serves(r.before) !== serves(r.after)) {
+    return serves(r.after) ? `Router verteilt Adressen im Netz ${quoted(r.name)}` : `Router verteilt keine Adressen mehr im Netz ${quoted(r.name)}`;
+  }
+  return `Adressvergabe im Netz ${quoted(r.name)} geändert`;
+}
+
 /** What was done. */
 export function changeTitle(r: ChangeRow): string {
   const on = r.after === true;
@@ -32,6 +52,8 @@ export function changeTitle(r: ChangeRow): string {
     case 'vpn.device': return r.after === null ? `${quoted(r.name)} aus dem VPN entfernt` : `${quoted(r.name)} ins VPN geholt`;
     case 'wifi.channel': return `WLAN-Kanal von ${text(r.before)} auf ${text(r.after)} gestellt`;
     case 'wifi.width': return `WLAN-Kanalbreite von ${text(r.before)} auf ${text(r.after)} MHz gestellt`;
+    case 'dhcp.fixed': return fixedTitle(r);
+    case 'dhcp.range': return rangeTitle(r);
     case 'wifi.password': return `Passwort des WLANs ${quoted(r.name)} geändert`;
     case 'wifi.reload': return 'WLAN neu gestartet';
     case 'service.restart': return `Dienst ${quoted(r.name)} neu gestartet`;
@@ -68,6 +90,8 @@ export function whoText(r: ChangeRow): string {
 export function beforeText(r: ChangeRow): string {
   if (r.status === 'final') return '';
   if (r.kind === 'port') return r.before === true ? 'offen' : 'geschlossen';
+  if (r.kind === 'dhcp.fixed') return field(r.before, 'ip') ?? 'keine feste Adresse';
+  if (r.kind === 'dhcp.range') return serves(r.before) === serves(r.after) ? '' : serves(r.before) ? 'an' : 'aus';
   if (r.before === true) return 'an';
   if (r.before === false) return 'aus';
   if (r.before === null) return 'gab es nicht';
@@ -129,6 +153,11 @@ export function undoQuestion(r: ChangeRow): string {
         : `Für die Portfreigabe ${quoted(r.name)} gelten danach wieder die alten Ports und das alte Gerät.`;
     case 'internet': return `${quoted(r.name)} hat danach wieder kein Internet.`;
     case 'vpn.device': return `${quoted(r.name)} kommt danach nicht mehr ins VPN.`;
+    case 'dhcp.fixed': {
+      const ip = field(r.before, 'ip');
+      return ip ? `${quoted(r.name)} bekommt danach wieder die Adresse ${ip}.` : `Die Adresse von ${quoted(r.name)} kann sich danach wieder ändern.`;
+    }
+    case 'dhcp.range': return `Für die Adressen im Netz ${quoted(r.name)} gilt danach wieder die alte Einstellung. Neue Seiten öffnen sich dabei kurz langsamer.`;
     case 'wifi.channel':
     case 'wifi.width': return 'Das WLAN ist dabei kurz weg. Ist die automatische Kanalwahl an, kann sie es nachts wieder ändern.';
     default:

@@ -64,7 +64,7 @@ test('the question names the price', () => {
   assert.match(M.undoQuestion(row({ kind: 'port' })), /aus dem Internet erreichbar/);
   assert.match(M.undoQuestion(row({ kind: 'tunnel', before: false, after: true })), /vielleicht auch du/);
   assert.match(M.undoQuestion(row({ before: false, after: true })), /verlieren die Verbindung/);
-  assert.match(M.undoQuestion(row({ kind: 'dhcp.fixed', name: 'Drucker', before: null, after: {} })), /wieder gelöscht/);
+  assert.match(M.undoQuestion(row({ kind: 'new.kind', name: 'Drucker', before: null, after: {} })), /wieder gelöscht/);
 });
 
 test('"Einfach" shows five rows without routine and without technical values', () => {
@@ -108,4 +108,20 @@ test('empty list, client and error texts', async () => {
     ['GET', 'openwrt_router/changes', undefined], ['POST', 'openwrt_router/changes/undo', { id: 'x', confirmed: true }],
   ]);
   assert.match(M.changeErrorText(new Error('x')), /nicht geklappt/);
+});
+
+test('addresses: a fixed one, a new one, none any more, and the range', () => {
+  const fixed = (before, after) => row({ kind: 'dhcp.fixed', name: 'Drucker', before, after });
+  const first = fixed(null, { mac: 'x', ip: '192.0.2.60' });
+  assert.equal(M.changeTitle(first), '„Drucker“ bekommt immer die Adresse 192.0.2.60');
+  assert.equal(M.beforeText(first), 'keine feste Adresse');
+  assert.match(M.undoQuestion(first), /kann sich danach wieder ändern/);
+  const moved = fixed({ ip: '192.0.2.60' }, { ip: '192.0.2.61' });
+  assert.match(M.changeTitle(moved), /geändert: 192\.0\.2\.61/);
+  assert.equal(M.beforeText(moved), '192.0.2.60');
+  assert.match(M.changeTitle(fixed({ ip: '192.0.2.60' }, null)), /keine feste Adresse mehr/);
+  const range = (before, after) => row({ kind: 'dhcp.range', name: 'lan', before, after });
+  assert.match(M.changeTitle(range({ start: '100' }, { start: '50' })), /Adressvergabe im Netz „lan“ geändert/);
+  assert.match(M.changeTitle(range({ start: '100' }, { start: '100', ignore: '1' })), /verteilt keine Adressen mehr/);
+  assert.equal(M.beforeText(range({ start: '100' }, { start: '100', ignore: '1' })), 'an');
 });

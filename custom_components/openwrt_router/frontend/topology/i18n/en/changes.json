@@ -99,5 +99,15 @@
   "Dieser Zugang ist gerade verbunden. Tippe innerhalb einer Minute noch einmal, wenn er trotzdem aus soll.": "This access is connected right now. Tap again within a minute if you want to switch it off anyway.",
   "Ein anderer VPN-Zugang hat dieselbe Adresse und ist an. Schalte den zuerst aus.": "Another VPN access has the same address and is on. Switch that one off first.",
   "Alle Einträge sind einzeln ausgeschaltet. Schalte den Eintrag ein, den du brauchst.": "All entries are switched off one by one. Switch on the entry you need.",
-  "Was am Netz geändert wurde, mit einem Tipp zurück": "What was changed on the network, undone with one tap"
+  "Was am Netz geändert wurde, mit einem Tipp zurück": "What was changed on the network, undone with one tap",
+  "{0} hat keine feste Adresse mehr": "{0} no longer has a fixed address",
+  "Feste Adresse von {0} geändert: {1}": "Fixed address of {0} changed: {1}",
+  "{0} bekommt immer die Adresse {1}": "{0} always gets the address {1}",
+  "Router verteilt Adressen im Netz {0}": "Router hands out addresses in the network {0}",
+  "Router verteilt keine Adressen mehr im Netz {0}": "Router no longer hands out addresses in the network {0}",
+  "Adressvergabe im Netz {0} geändert": "Handing out of addresses in the network {0} changed",
+  "keine feste Adresse": "no fixed address",
+  "{0} bekommt danach wieder die Adresse {1}.": "{0} then gets the address {1} again.",
+  "Die Adresse von {0} kann sich danach wieder ändern.": "The address of {0} can then change again.",
+  "Für die Adressen im Netz {0} gilt danach wieder die alte Einstellung. Neue Seiten öffnen sich dabei kurz langsamer.": "The old setting for the addresses in the network {0} then applies again. New pages open a little slower for a moment."
 }

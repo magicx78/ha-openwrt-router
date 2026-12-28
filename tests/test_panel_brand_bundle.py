@@ -179,7 +179,9 @@ BUNDLE_VERSIONS = {
     # addresses in the network (DHCP) of all routers
     "d862fe700b703214e501c76c7b39ee4346f66143075f56c9cb6be3caedfbb6f8": "20261228-dhcp-2",
     # Port forwards in the list of changes, a fixed address in the assistant.
-    "cbdcbda4a1cc459024bfef97049bfae225dd8b6a3b3a89bc3532a093dcf2e758": "20261228-portassist-2",
+    "5faa89306667b4c1cd801000d42cf44071a09389edf24f7978eb87fb336ceeed": "20261228-portassist-2",
+    # with the addresses in the network (DHCP) of all routers
+    "f28ad8019b4d136d5a611f3c60f9c7b3fc1dd55703d0fe2c4fd910b83b34410d": "20261228-dhcp-3",
 }
 
 CDN_HOSTS = (

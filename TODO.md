@@ -277,15 +277,13 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 ### Machbar ohne echte Hardware (1)
 
-- [ ] **DHCP und Firewall an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind; Portfreigaben sind es
+- [ ] **Firewall an „Änderungen“ anschließen,** sobald sie auf main ist
   (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
-### In einem eigenen Thread oder Pull-Request (2)
+### In einem eigenen Thread oder Pull-Request (1)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
-- [ ] **DHCP an die Liste „Änderungen“ anschließen:** Wer als Zweiter auf main kommt, ergänzt die Meldung in `dhcp_engine` und die Sätze
-  für `dhcp.fixed` und `dhcp.range` in `changeText.ts`. (DHCP)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -787,6 +785,7 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
   Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
   (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
+- [x] An die Liste „Änderungen“ angeschlossen: feste Adressen und Adressvergabe mit Name, Rückweg über dieselben Prüfungen.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 
