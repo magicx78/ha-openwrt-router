@@ -12,7 +12,7 @@ export function mockOpening(extra: Partial<Opening> = {}): Opening {
 
 export function mockRouter(extra: Partial<OpeningsRouter> = {}): OpeningsRouter {
   return {
-    id: 'gw', name: 'Router Keller', read_at: Date.UTC(2026, 11, 27, 12, 0) / 1000, state: 'ok', openings: [], not_shown: 0, zones: ['wan'],
+    id: 'gw', name: 'Router Keller', read_at: Date.UTC(2026, 11, 27, 12, 0) / 1000, state: 'ok', openings: [], switches: null, not_shown: 0, zones: ['wan'],
     standard: ['Allow-DHCP-Renew', 'Allow-Ping', 'Allow-IGMP', 'Allow-DHCPv6'], disabled: 0, blocking: 0, includes: [],
     upstream: 'none', ipv6: true, upnp: { state: 'absent', readable: true, secure: true }, ...extra,
   };
@@ -42,16 +42,22 @@ const FULL = mockRouter({
     }),
   ],
   disabled: 1, blocking: 1, upstream: 'router', upnp: { state: 'on', readable: true, secure: true },
+  switches: [
+    { origin: 'redirect', section: 'a', name: 'PC von unterwegs', enabled: true, silent: false, switch: 'switch.beispiel_pc' },
+    { origin: 'redirect', section: 'c', name: 'Alter Test', enabled: true, silent: true, switch: 'switch.beispiel_test' },
+    { origin: 'redirect', section: 'z', name: 'Webseite', enabled: false, silent: false, switch: 'switch.beispiel_web' },
+    { origin: 'rule', section: 'd', name: 'WireGuard', enabled: true, silent: false, switch: null },
+  ],
 });
 
 const SCENARIOS: Record<string, OpeningsData> = {
   default: { routers: [FULL] },
   none: { routers: [mockRouter()] },
   low: { routers: [mockRouter({ openings: FULL.openings.filter(o => o.risk === 'low'), upnp: FULL.upnp })] },
-  unreadable: { routers: [{ id: 'gw', name: 'Router Keller', read_at: mockRouter().read_at, state: 'unreadable', openings: [] }] },
+  unreadable: { routers: [{ id: 'gw', name: 'Router Keller', read_at: mockRouter().read_at, state: 'unreadable', openings: [], switches: null }] },
   nogateway: { routers: [] },
 };
 
 export function createMockOpeningsApi(scenario: string, isAdmin: boolean): OpeningsApi {
-  return { isAdmin: () => isAdmin, load: async () => SCENARIOS[scenario] ?? SCENARIOS.default };
+  return { isAdmin: () => isAdmin, load: async () => SCENARIOS[scenario] ?? SCENARIOS.default, setSwitch: async () => {} };
 }

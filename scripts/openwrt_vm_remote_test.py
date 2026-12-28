@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""Test remote_shell.py on real OpenWrt in a virtual machine.
+
+Switches a WireGuard tunnel, the DDNS service and a port forward off and on,
+over the router's SSH server with the commands Home Assistant uses and over
+ubus, and looks at what the router then reports. The DDNS provider is a small
+web server in the simulated internet. Packages come from the official server:
+this script passes the machine's requests on, the machine itself has no
+connection to the outside. No real router is touched.
+
+Needs root, qemu-system-x86_64, /dev/net/tun and ``pip install pyroute2``:
+
+    sudo python3 scripts/openwrt_vm_remote_test.py [--image openwrt-….img]
+
+Exit code 0 when every check passed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import openwrt_vm_firmware_test as fwt
+import openwrt_vm_test as vmt
+from pyroute2 import netns
+
+SHELL_MODULE = (
+    Path(__file__).resolve().parent.parent
+    / "custom_components/openwrt_router/remote_shell.py"
+)
+ROUTER = "198.51.100.1"
+NAME = "beispiel.test"
+PACKAGES = "kmod-wireguard luci-proto-wireguard ddns-scripts"
+# Exit code 0 when the running connection still works after ten seconds.
+LASTING_CLIENT = """
+import socket, sys, time
+s = socket.create_connection((sys.argv[1], 8080), 3); s.settimeout(3); end = time.time() + 10
+while time.time() < end: s.sendall(b"x"); assert s.recv(9); time.sleep(.2)
+"""
+FORWARD_CLIENT = vmt.TCP_CLIENT.replace("80)", "8080)")
+
+
+def _shell() -> Any:
+    spec = importlib.util.spec_from_file_location("remote_shell", SHELL_MODULE)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class Provider(fwt.Relay):
+    """The relay, and a DDNS provider on ``/ddns``."""
+
+    accept = True
+    updates = 0
+
+    def do_GET(self) -> None:
+        if not self.path.startswith("/ddns"):
+            self._pass_on()
+            return
+        Provider.updates += 1
+        data = b"OK\n" if Provider.accept else b"KO\n"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class RemoteChecks(vmt.Checks):
+    """The three services, each off and on."""
+
+    def ssh(self, command: str) -> int:
+        """Exit code of one command over SSH."""
+        out = self.vm.over_ssh(f"( {command} ) >/dev/null 2>&1; echo rc=$?")
+        return int(out.rpartition("rc=")[2])
+
+    def wait(self, name: str, ask: Any, want: object, seconds: int = 30) -> None:
+        end = time.monotonic() + seconds
+        while (got := ask()) != want and time.monotonic() < end:
+            time.sleep(1)
+        self.expect(name, got, want)
+
+    # --- WireGuard
+
+    def tunnel(self) -> tuple[bool, bool]:
+        """(up, autostart) as Home Assistant reads it."""
+        # empty while netifd starts
+        dump = json.loads(
+            self.vm.sh("ubus call network.interface dump 2>/dev/null") or "{}"
+        )
+        for row in dump.get("interface", ()):
+            if row["interface"] == "wg0":
+                return row["up"], row["autostart"]
+        return False, False
+
+    def wireguard(self) -> None:
+        vm, shell = self.vm, self.shell
+        for line in (
+            "uci set network.wg0=interface",
+            "uci set network.wg0.proto=wireguard",
+            'uci set network.wg0.private_key="$(wg genkey)"',
+            "uci add_list network.wg0.addresses=203.0.113.1/24",
+            "uci commit network",
+            # netifd learns the new protocol only when it starts
+            "service network restart >/dev/null 2>&1",
+        ):
+            vm.sh(line)
+        self.wait("tunnel runs", self.tunnel, (True, True), 60)
+        vm.sh("sleep 5")
+        self.expect("down over SSH", self.ssh(shell.tunnel_command("wg0", False)), 0)
+        self.wait("off: down, no autostart", self.tunnel, (False, False))
+        vm.sh("service network reload >/dev/null 2>&1; sleep 5")
+        self.expect("off stays off after a reload", self.tunnel(), (False, False))
+        self.expect("up over SSH", self.ssh(shell.tunnel_command("wg0", True)), 0)
+        self.wait("on again", self.tunnel, (True, True))
+        vm.sh("ubus call network.interface.wg0 down")
+        vm.power_cycle()
+        self.wait("a restart brings it back", self.tunnel, (True, True), 90)
+        vm.sh("uci set network.wg0.private_key=falsch; uci commit network")
+        vm.sh("service network reload >/dev/null 2>&1")
+        self.wait("broken: down, but autostart", self.tunnel, (False, True), 60)
+
+    # --- DDNS
+
+    def updater(self) -> str:
+        """What procd says about the entry: running, ended or none."""
+        text = self.vm.sh("""ubus call service list '{"name":"ddns"}'""")
+        found = json.loads(text or "{}").get("ddns", {}).get("instances", {})
+        if "probe" not in found:
+            return "none"
+        return "running" if found["probe"].get("running") else "ended"
+
+    def file(self, ending: str) -> bool:
+        return self.vm.sh(f"[ -e /var/run/ddns/probe.{ending} ] && echo ja") == "ja"
+
+    def ddns(self) -> None:
+        vm, shell = self.vm, self.shell
+        vm.sh(f"echo '{ROUTER} {NAME}' >>/etc/hosts; service dnsmasq restart")
+        url = f"{fwt.RELAY}/ddns?name=[DOMAIN]&ip=[IP]"
+        # like the package's own duckdns.org.json: only an "OK" is an accepted update
+        provider = json.dumps({"name": "probe", "ipv4": {"url": url, "answer": "OK"}})
+        vm.sh(
+            "mkdir -p /usr/share/ddns/custom;"
+            f" echo '{provider}' >/usr/share/ddns/custom/probe.json"
+        )
+        vm.sh("while uci -q delete ddns.@service[0]; do :; done")
+        vm.sh("uci set ddns.probe=service")
+        for key, value in {
+            "enabled": "1",
+            "lookup_host": NAME,
+            "domain": NAME,
+            "username": "x",
+            "password": "x",
+            "service_name": "probe",
+            "ip_source": "network",
+            "ip_network": "wan",
+            "interface": "wan",
+        }.items():
+            vm.sh(f"uci set ddns.probe.{key}='{value}'")
+        vm.sh("uci commit ddns; service ddns enable; service ddns restart")
+        self.wait("updater runs", self.updater, "running")
+        self.wait("an accepted update is noted", lambda: self.file("update"), True, 60)
+        print("     .err:", repr(vm.sh("cat /var/run/ddns/probe.err")))
+        self.expect("the provider was asked", Provider.updates > 0, True)
+        self.expect("stop over SSH", self.ssh(shell.ddns_command(False)), 0)
+        self.wait("off: procd keeps no instance", self.updater, "none")
+        self.expect("start over SSH", self.ssh(shell.ddns_command(True)), 0)
+        self.wait("on again", self.updater, "running")
+        self.ssh(shell.ddns_command(False))
+        vm.sh("ifdown wan; sleep 2; ifup wan")
+        self.wait("a new connection starts it again", self.updater, "running", 60)
+
+        Provider.accept = False
+        answer = "cat /var/run/ddns/probe.dat 2>/dev/null"
+        self.ssh(shell.ddns_command(False))
+        vm.sh("rm -rf /var/run/ddns/*")
+        before = Provider.updates
+        self.ssh(shell.ddns_command(True))
+        self.wait("asked again", lambda: Provider.updates > before, True, 60)
+        self.wait("the refusal arrived", lambda: "KO" in vm.sh(answer), True)
+        vm.sh("sleep 5")  # time to note it, if it did
+        self.expect("a refused update is not noted", self.file("update"), False)
+        print("     .err:", repr(vm.sh("cat /var/run/ddns/probe.err")))
+        Provider.accept = True
+
+    # --- port forwards
+
+    def reach(self) -> bool:
+        """The internet side gets through the port forward."""
+        return self._reach(vmt.NET_NS, FORWARD_CLIENT, ROUTER)
+
+    def option(self) -> str:
+        return self.vm.sh("uci -q get firewall.@redirect[-1].enabled")
+
+    def firewall(self) -> None:
+        vm, shell = self.vm, self.shell
+        vm.sh("uci add firewall redirect")
+        for option in (
+            "name=Probe",
+            "src=wan",
+            "dest=lan",
+            "target=DNAT",
+            "proto=tcp",
+            "src_dport=8080",
+            "dest_ip=192.0.2.11",
+            "dest_port=80",
+        ):
+            vm.sh(f"uci set firewall.@redirect[-1].{option}")
+        vm.sh("uci commit firewall; service firewall restart >/dev/null 2>&1")
+        self.wait("port forward works", self.reach, True)
+        values = json.loads(vm.sh("""ubus call uci get '{"config":"firewall"}'"""))
+        cfg = next(
+            k for k, v in values["values"].items() if v.get(".type") == "redirect"
+        )
+        for section in ("@redirect[0]", cfg):
+            command = shell.firewall_command(section, False)
+            self.expect(f"off over SSH ({section[:4]}…)", self.ssh(command), 0)
+            self.wait("closed", self.reach, False)
+            command = shell.firewall_command(section, True)
+            self.expect("on over SSH", self.ssh(command), 0)
+            self.wait("open", self.reach, True)
+
+        client = vm.python(vmt.NET_NS, LASTING_CLIENT, ROUTER)
+        time.sleep(2)
+        self.ssh(shell.firewall_command(cfg, False))
+        lasting = client.wait(30) == 0
+        print("     a running connection survives closing:", lasting)
+        self.expect("new ones do not get in", self.reach(), False)
+        vm.power_cycle()
+        vm.sh("sleep 15")
+        self.expect(
+            "closed also after a restart", (self.reach(), self.option()), (False, "0")
+        )
+
+        vm.sh("uci set firewall.@defaults[0].synflood_protect=0")
+        command = shell.firewall_command(cfg, True)
+        self.expect("somebody's unsaved change stops it", self.ssh(command), 9)
+        self.expect("nothing was saved", self.option(), "0")
+        vm.sh("uci revert firewall")
+
+        # over ubus, as with a login that may save
+        self.over_ubus(cfg, "1")
+        self.wait("on over ubus, without a reload of our own", self.reach, True)
+        self.over_ubus(cfg, "0")
+        self.wait("off over ubus", self.reach, False)
+
+    def over_ubus(self, section: str, value: str) -> None:
+        """uci set and commit in a session of its own."""
+        login = json.loads(self.vm.sh("ubus call session create"))
+        sid = login["ubus_rpc_session"]
+        self.vm.sh(
+            "ubus call session grant '"
+            + json.dumps(
+                {
+                    "ubus_rpc_session": sid,
+                    "scope": "uci",
+                    "objects": [["firewall", "read"], ["firewall", "write"]],
+                }
+            )
+            + "'"
+        )
+        base = {"config": "firewall", "ubus_rpc_session": sid}
+        change = {**base, "section": section, "values": {"enabled": value}}
+        for method, args in (("commit", base), ("set", change), ("commit", base)):
+            out = self.vm.sh(f"ubus call uci {method} '{json.dumps(args)}' 2>&1")
+            self.expect(f"ubus uci {method}", out, "")
+
+    def run(self) -> None:
+        self.shell = _shell()
+        vm = self.vm
+        vm.sh(
+            "sed -i 's#https://downloads.openwrt.org#"
+            f"{fwt.RELAY}/up#' /etc/apk/repositories.d/*.list"
+        )
+        out = vm.sh(
+            f"apk update >/dev/null 2>&1; apk add {PACKAGES} 2>&1 | tail -1", 300
+        )
+        self.expect("packages installed", out.startswith("OK"), True)
+        print("    ", out)
+        self.wireguard()
+        self.ddns()
+        self.firewall()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--image", type=Path)
+    image = parser.parse_args().image or vmt.download()
+    for name in vmt.NAMESPACES:
+        if name in netns.listnetns():
+            netns.remove(name)
+    vm: vmt.Vm | None = None
+    try:
+        vm = vmt.Vm(image)
+        vm.setup()
+        fwt.Relay = Provider
+        fwt._relay()
+        checks = RemoteChecks(vm)
+        checks.run()
+    finally:
+        if vm is not None:
+            vm.close()
+        for name in vmt.NAMESPACES:
+            if name in netns.listnetns():
+                netns.remove(name)
+    print(f"{checks.failed} failed")
+    return 1 if checks.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
