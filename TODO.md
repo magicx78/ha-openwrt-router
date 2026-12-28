@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (21)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -28,6 +28,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Offen: eine unwichtige Portfreigabe. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
+- [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
+  Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
@@ -268,8 +270,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (1)
+### Machbar ohne echte Hardware (2)
 
+- [ ] **DHCP, Firewall und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
+  (Schnittstelle: docs/changes.md, „Für neue Module“). Ebenso die Einzelschalter je DuckDNS-Eintrag und VPN-Zugang.
+  (Änderungen zurücknehmen)
 - [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
@@ -570,6 +575,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (`docs/wifi-night-rest.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (WLAN-Nachtruhe)
 
 ## Themen: Hintergrund und Erledigtes
+
+### Änderungen zurücknehmen (2026-12-28, docs/changes.md)
+
+- [x] Liste aller Änderungen mit „Rückgängig“ in der Zeile, in „Einfach“ und „Experte“.
+- [x] Im Test-Home-Assistant gegen OpenWrt 25.12.7 in der VM geprüft: WLAN, WireGuard, Portfreigabe, Dienst, VPN-Zugang;
+  Ansicht auf Rechner, iPad und Handy.
+- [ ] Am echten Router (oben unter „Braucht den Nutzer“).
 
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 

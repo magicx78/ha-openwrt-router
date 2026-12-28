@@ -15,6 +15,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
 | WLAN-Passwort ändern | einmal für alle Router, danach die fehlenden Geräte, nur Administratoren ([wifi-password.md](wifi-password.md)) | Enterprise-Tab „WLAN-Passwort“, gleicher Inhalt |
 | WLAN-Nachtruhe | WLANs, Uhrzeiten und Tage wählen, für eine Nacht aussetzen ([wifi-night-rest.md](wifi-night-rest.md)) | dieselbe Karte als Tab unter „Enterprise“ |
+| Änderungen (nur Administratoren) | die letzten Änderungen am Netz, „Rückgängig“ in der Zeile ([changes.md](changes.md)) | Tab unter „Enterprise“: dazu Routine, Filter, technische Angaben |
 | Internet-Pause (noch gesperrt) | Geräte pausieren und freigeben ([internet-pause.md](internet-pause.md)) | dieselbe Karte im Tab „Clients“ |
 | „Mein Internet geht nicht“ | Knopf unter den Kacheln: ein Satz, woran es liegt, und was zu tun ist ([internet-help.md](internet-help.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
@@ -86,5 +87,6 @@ Administrator und landete vorher ungefragt in „Experte“.
 `mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
 für die Hilfe „Mein Internet geht nicht“ mit `?helpmock=provider|main_down|router_down|weak|device|offline`,
+für die Änderungen mit `?changesmock` (auch `=empty`, `=inuse`),
 für die Verbindung der Router mit `?linksmock=off|good|stuck|waiting`, für die
 Router-Updates mit `?firmwaremock=default|locked|trial|owut|fail`.

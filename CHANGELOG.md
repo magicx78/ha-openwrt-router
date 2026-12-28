@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Änderungen am Netz zurücknehmen.** Das Panel zeigt Administratoren, was über Home Assistant geändert wurde: was, wann,
+  von wem, wie es vorher war, mit einem Knopf „Rückgängig“ in der Zeile. Das gilt für WLAN, Dienste, WireGuard, DuckDNS,
+  Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
+  die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

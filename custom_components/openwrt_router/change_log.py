@@ -23,7 +23,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from typing import Any, Final
 from uuid import uuid4
 
@@ -236,7 +236,9 @@ class ChangeLog:
                 return None  # nothing known to have changed
             change = Change(kind=action, ref=target, name=target, final=True)
         elif not change.final and change.before == change.after:
-            return None
+            change = self._fresh_before(entry_id, change, now)
+            if change.before == change.after:
+                return None
         origin = change.origin or _origin(context)
         if not ok and origin in AUTOMATIC:
             return None  # tried again by itself
@@ -291,6 +293,23 @@ class ChangeLog:
         self._trim(now)
         self._save()
         return item
+
+    def _fresh_before(self, entry_id: str, change: Change, now: float) -> Change:
+        """Off and on again within one poll is not "on while on".
+
+        A switch knows its value from the last poll; right after a write, the
+        value of that write is the true one.
+        """
+        last = self._newest((entry_id, change.kind, change.ref))
+        if (
+            last is None
+            or not last.ok
+            or now - last.ts >= FRESH_S
+            or not isinstance(change.before, bool)
+            or not isinstance(last.after, bool)
+        ):
+            return change
+        return replace(change, before=last.after)
 
     def _trim(self, now: float) -> None:
         self.items = [i for i in self.items if now - i.ts <= KEEP_S]
@@ -349,7 +368,7 @@ class ChangeLog:
             return BACK
         if newest is item:
             return UNDOABLE if today == item.after else CHANGED
-        if today == item.after and newest.undo_of is not None:
+        if today == item.after and self._took_back_a_change(newest):
             # What came later was taken back: this one is the next in line.
             last = next(
                 (
@@ -362,6 +381,13 @@ class ChangeLog:
             if last is item:
                 return UNDOABLE
         return SUPERSEDED
+
+    def _took_back_a_change(self, item: Item) -> bool:
+        """An undo; not one that put a change in again (that one is offered)."""
+        if item.undo_of is None:
+            return False
+        parts = [i for i in self._group(item.undo_of) if i.key == item.key]
+        return all(i.undo_of is None for i in parts)
 
     def _own(self, items: Iterable[Item]) -> list[Item]:
         """The parts to act on: the master router passes its change on itself."""

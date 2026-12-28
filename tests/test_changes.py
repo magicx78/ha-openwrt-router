@@ -139,6 +139,8 @@ async def test_a_change_is_taken_back_and_put_in_again(w: World) -> None:
     assert first["redo"] == undo["id"]
     await w.log.async_undo(first["redo"], by(), confirmed=True)
     assert w.truth[("gw", "r1")] == "open"
+    # offered once: at the newest row, not at the first one as well
+    assert [r["status"] for r in await w.rows()] == ["undoable", "back", "superseded"]
 
 
 async def test_only_the_newest_change_of_a_thing_can_be_taken_back(w: World) -> None:
@@ -192,6 +194,23 @@ async def test_right_after_a_write_the_old_poll_does_not_count(w: World) -> None
     assert (await w.row())["status"] == "undoable"
     w.later()
     assert (await w.row())["status"] == "back"
+
+
+async def test_off_and_on_within_one_poll_are_two_changes(w: World) -> None:
+    """Found on real OpenWrt: the switch still said "on" from the last poll."""
+
+    def note(after: bool, polled: bool) -> cl.Item | None:
+        change = Change("wifi", "s1", "Gast", polled, after)
+        return w.log.record("gw", "wifi", change, by())
+
+    off = note(False, polled=True)
+    back = note(True, polled=True)
+    assert off is not None and back is not None
+    assert (back.before, back.after) == (False, True)
+    assert note(True, polled=True) is None  # on while on
+    w.later()
+    again = note(True, polled=False)  # switched off at the router meanwhile
+    assert again is not None and again.before is False
 
 
 async def test_the_list_asks_no_router(w: World) -> None:
