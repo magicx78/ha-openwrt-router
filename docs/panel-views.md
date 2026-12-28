@@ -20,6 +20,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Notfallblatt | eine Seite zum Ausdrucken: neu starten, Orte, Telefonnummern ([emergency-sheet.md](emergency-sheet.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, sieben Angaben, Stand der automatischen Kanalwahl, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schalter der automatischen Kanalwahl, Schritte, Gründe, Nachbar-WLANs, Suche |
+| Sorgenkinder | Karte: welche Geräte immer wieder rausfliegen, Grund oder Vermutung, Rat ([trouble-devices.md](trouble-devices.md)) | Diagnose, „Stabilität“: dazu Messwerte und Fehlerzahlen, Antippen öffnet das Gerät |
 | Geräte am besten Router | Karte: welches Gerät woanders besser verbunden wäre, mit Rat ([router-choice.md](router-choice.md)) | Abschnitt im Tab „WLAN-Abstimmung“: Messwerte, mögliche Ursache, Lücken an den Routern |
 | Aufstellen (nur Administratoren) | Karte „Router richtig aufstellen“: Rundgang mit dem Handy, Empfang je Raum, Platz für einen weiteren Router ([router-placement.md](router-placement.md)) | dieselbe Karte als Tab „Aufstellen“ unter „Enterprise“, mit dBm, Router und Band |
 | Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |

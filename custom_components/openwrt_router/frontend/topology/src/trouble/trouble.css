@@ -1,0 +1,15 @@
+/* Devices that keep dropping out: card "Sorgenkinder" and section of the tab "Stabilität" (.trouble). */
+.trouble-weak { margin-top: 6px; padding: 14px 0 4px; border-top: 1px solid var(--border); }
+.trouble-weak .links-text { overflow-wrap: anywhere; }
+.trouble-expert { margin-bottom: 12px; }
+.trouble-rows { display: flex; flex-direction: column; gap: 4px; }
+.trouble-row {
+  display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.8fr) minmax(0, 1.5fr);
+  align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px;
+  border: none; border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03);
+  color: inherit; font: inherit; font-size: 12.5px; text-align: left; overflow-wrap: anywhere; cursor: pointer;
+}
+.trouble-row:hover { background: var(--surface-hover); }
+.trouble-row__sub { display: block; }
+@media (max-width: 1100px) { .trouble-row { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .trouble-row { grid-template-columns: 1fr; gap: 3px; } }

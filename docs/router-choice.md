@@ -23,6 +23,8 @@ Mit nur einem WLAN-Router erscheint nichts.
 
 Jedes Gerät steht höchstens einmal in der Liste, mit dem obersten zutreffenden Befund.
 
+„Wer fliegt über eine Woche immer wieder raus?“ beantwortet [Sorgenkinder](trouble-devices.md).
+
 ## Woher die Daten kommen
 
 Aus der normalen Abfrage, ohne neuen Router-Aufruf. usteer weiß auf jedem Router, welches Gerät sein eigener

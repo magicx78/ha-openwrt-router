@@ -37,6 +37,7 @@ from custom_components.openwrt_router.client_views import (
     OpenWrtClientApsView,
     OpenWrtClientSettingsView,
     OpenWrtClientsView,
+    OpenWrtClientTroubleView,
     OpenWrtClientView,
 )
 from custom_components.openwrt_router.net_engine import (
@@ -120,6 +121,7 @@ def _get_views() -> list[tuple[Any, dict[str, Any]]]:
         (OpenWrtClientsView(), {}),
         (OpenWrtClientView(), {"mac": M1}),
         (OpenWrtClientApsView(), {}),
+        (OpenWrtClientTroubleView(), {}),
         (OpenWrtClientSettingsView(), {}),
     ]
 
