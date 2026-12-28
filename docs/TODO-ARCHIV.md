@@ -186,6 +186,8 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Alte Listen `r0kh`/`r1kh` an Gateway und ap2 bis ap5 entfernt, `ssid_list` von usteer an Gateway, ap4 und ap5 wie an
   ap2 und ap3 gesetzt (2026-12-28, mit Ja des Nutzers, ohne WLAN-Unterbrechung; danach geprüft: keine Einträge mehr, alle
   Funkmodule oben, usteer nennt je Sender 8 Nachbarn).
+- [x] `ssid_list` von usteer auch an ap7 gesetzt, WLAN-Datei und ihre Sicherungen an ap2 bis ap5 nur noch für den
+  Administrator lesbar (2026-12-28, mit Ja des Nutzers, ohne WLAN-Unterbrechung).
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 

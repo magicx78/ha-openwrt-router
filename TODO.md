@@ -138,8 +138,7 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Roaming im Haupt-WLAN, Rest aus der Prüfung vom 2026-12-28** (docs/wifi-roaming.md): Offen, jeweils nur mit Ja
-  des Nutzers: das erste WPA abschalten (`psk-mixed` wird `psk2`, trennt alle Geräte kurz), `ssid_list` von usteer auch an
-  ap7 setzen (erst wenn dort die Einstellung für das Garagen-WLAN gespeichert ist). An ap5 passt Kanal 52 des dritten
+  des Nutzers: das erste WPA abschalten (`psk-mixed` wird `psk2`, trennt alle Geräte kurz). An ap5 passt Kanal 52 des dritten
   Funkmoduls nicht zu dessen Kanalliste. `wpa_disable_eapol_key_retries` bleibt mit Absicht an: Der Nutzen ist nur
   vermutet, und alte Geräte verlören den KRACK-Schutz. (Roaming-Prüfung)
 - [ ] **Roaming-Prüfung nach dem Einspielen ansehen:** Zeigt „Experte“ für das Haupt-WLAN die zwei Hinweise, die
