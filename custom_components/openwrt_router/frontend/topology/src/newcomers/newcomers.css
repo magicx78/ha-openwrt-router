@@ -1,0 +1,26 @@
+/* New devices: card in "Einfach" and Enterprise tab (.new-*). */
+.new-tab { max-width: 860px; padding: 16px; }
+.new-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; }
+.new-row { padding: 14px 0; scroll-margin-top: 72px; }
+.new-devices { scroll-margin-top: 72px; }
+.new-row__name { font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text-strong); overflow-wrap: anywhere; }
+.new-hint { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.new-hint--warn { color: var(--warn); }
+.new-buttons { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.new-devices .simple-help { margin-top: 12px; }
+.new-step { margin-top: 10px; padding: 4px 14px 14px; border: 1px solid var(--border); border-radius: var(--radius-xs); }
+.new-step p, .new-step li { font-size: 15px; line-height: 1.5; color: var(--text-primary); }
+.new-step p { margin: 10px 0 0; }
+.new-step .simple-note { color: var(--text-secondary); }
+.new-step ol { margin: 8px 0 0; padding-left: 22px; }
+.new-step fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.new-step legend { padding: 10px 0 0; font-size: 16px; font-weight: 600; color: var(--text-strong); }
+.new-step > label { display: block; margin-top: 10px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.new-step input[type="text"] {
+  display: block; box-sizing: border-box; width: 100%; max-width: 420px; min-height: 44px; margin-top: 8px; padding: 0 12px; font-size: 16px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-primary);
+}
+.new-step label.new-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
+.new-check input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--acid); }
+.new-guest .simple-card { margin: 12px 0 0; }
+.simple-link.new-danger { border-color: var(--warn); }

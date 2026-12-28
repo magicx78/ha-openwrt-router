@@ -10,6 +10,48 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Einschalten „an“ zeigen und trotzdem nicht senden. Der Router erkennt das jetzt selbst und startet das Funkmodul neu
   (braucht SSH). Betraf WLAN-Schalter, WLAN-Nachtruhe und Master-Router.
 
+## [1.74.0] - 2026-12-28
+
+### Added
+
+- **Notfallblatt zum Ausdrucken** ([docs/emergency-sheet.md](docs/emergency-sheet.md)): eine Seite, die auch ohne
+  Internet und ohne Technikwissen hilft. Darauf steht, was in welcher Reihenfolge neu zu starten ist, wo jeder Router
+  steht und wen man anruft. Administratoren tragen Orte und Telefonnummern ein, für Passwörter gibt es nur leere Felder
+  auf dem Papier. Zu finden in „Einfach“, druckbar im Browser oder als Datei.
+- **Netz-Ampel** ([docs/network-light.md](docs/network-light.md)): neuer Sensor `sensor.openwrt_network_light` für das ganze
+  Heimnetz, grün, gelb oder rot, mit dem Grund in einem Satz. Kurze Aussetzer ändern nichts. Mit dem Blueprint
+  „Netz-Ampel“ zeigen es eine oder mehrere Lampen: nur auswählen, nachts dimmen sie, ohne Farbe geht es auch, und auf Wunsch
+  melden sie sich nur bei Störungen und sind danach wieder wie vorher. Zeigt eine Lampe manchmal etwas anderes (zum Beispiel die
+  Mülltonne von morgen), hält sich die Ampel per Bedingung zurück. Kein zusätzlicher Router-Aufruf.
+- **Sorgenkinder** ([docs/trouble-devices.md](docs/trouble-devices.md)): eine Liste der WLAN-Geräte, die immer wieder
+  rausfliegen, mit Grund oder Vermutung und einem Rat. In „Einfach“ als eigene Zeile, in „Experte“ oben unter Diagnose,
+  „Stabilität“. Schlafende Geräte, Router-Wechsel, Ausschalten, Weggehen und Neustarts der Router zählen nicht. Gezählt
+  wird ab dieser Version; ein Urteil gibt es nach drei Tagen. Kein neuer Router-Aufruf.
+- **Neues Gerät klopft an:** Kommt ein unbekanntes Gerät ins Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder
+  Sperren? Karte „Neue Geräte“ in „Einfach“, Tab in „Experte“, nur für Administratoren, ab Werk aus
+  ([docs/new-devices.md](docs/new-devices.md)). Handys mit wechselnder privater Adresse werden am eigenen Namen erkannt und
+  melden sich nicht ständig neu. Das eigene Gerät, Home Assistant und Router lassen sich nicht sperren, jede Antwort
+  lässt sich zurücknehmen. Ohne Internet-Pause wird ein nicht erlaubtes Gerät nur vermerkt.
+- **Was wäre, wenn ein Router ausfällt?** In „Einfach“ unter „Router“ einen Router antippen: Das Panel zeigt, ob das
+  Internet weg ist, welche Router und Geräte mit ausfallen, welche vermutlich zu einem anderen Router wechseln und ob Home
+  Assistant selbst noch erreichbar ist. An jedem Eintrag steht „sicher“ oder „vermutlich“. Dazu die beste Reihenfolge für
+  Neustart oder Update. In „Experte“ im Seitenfenster eines Routers und als Tab „Was wäre, wenn“. Es wird nichts
+  abgeschaltet und kein Router gefragt ([docs/router-outage.md](docs/router-outage.md)).
+
+### Changed
+
+- **Änderungen am Router statt „Drift“:** In der Zeile steht, wie viele Einstellungen anders sind, und daneben „Übernehmen“
+  und „Ansehen“. Was du selbst über Home Assistant geschaltet hast (WLAN, Kanalbreite, Portfreigabe, Router-Update), trägt
+  „Von dir geändert“ und gilt nicht als Risiko. Kritische Änderungen siehst du dir vor dem Übernehmen erst an.
+
+### Fixed
+
+- **Configuration Manager: „0 kritisch“ und trotzdem Risiko „Hoch“.** Das Risiko ist jetzt das der gefundenen Änderungen.
+- **„Unterschiede ansehen“ zeigte nur einen Fehler,** wenn am selben Tag gesichert wurde: Die Aufbewahrung hatte den
+  alten Stand schon gelöscht. Er bleibt jetzt, solange damit verglichen wird.
+- **Eine nicht bestätigte Änderung am Router galt beim nächsten Vergleich still als in Ordnung.** Jetzt bleibt sie offen,
+  bis du sie übernimmst oder sie zurückgenommen ist.
+
 ## [1.73.0] - 2026-12-28
 
 ### Added

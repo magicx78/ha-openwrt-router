@@ -46,6 +46,7 @@ from .const import (
     export_second_admin,
 )
 from .core_audit import CORE_SOURCE, AuditLog
+from .core_drift import EVENT_OWN_WRITE, count_own, highest_risk
 from .core_errors import (
     ApiVersionError,
     ApprovalInvalidError,
@@ -1483,6 +1484,20 @@ class ConfigurationManager:
             )
         )
         report = self._normalise_drift(report, key_changed=key_changed)
+        comparable = report.diff.comparable_changes
+        report = replace(
+            report,
+            highest_risk=highest_risk(comparable),
+            own_count=count_own(
+                comparable,
+                self.audit.events(
+                    router_id,
+                    types=(EVENT_OWN_WRITE,),
+                    since=record.last_seen_at or record.created_at,
+                    until=report.checked_at,
+                ),
+            ),
+        )
         if key_changed and report.all_clear:
             return await self._rebaseline(router_id, report)
         self._drift_events(report, verified, key_changed=key_changed)
@@ -1543,6 +1558,8 @@ class ConfigurationManager:
             "changes": len(report.diff.comparable_changes),
             "critical_count": report.critical_count,
             "unknown_count": report.unknown_count,
+            "highest_risk": report.highest_risk,
+            "own_count": report.own_count,
             "secrets_comparable": report.secrets_comparable,
             "ack_state": None if report.ack_state is None else report.ack_state.value,
             "comparison": report.comparison.value,
@@ -2298,6 +2315,22 @@ class ConfigurationManager:
                 out.append(result)
         return tuple(out)
 
+    def _baseline_ids(
+        self, router_id: str, records: Iterable[BackupRecord]
+    ) -> frozenset[str]:
+        """The current baseline and the one the newest drift was seen against."""
+        ids: set[str] = set()
+        baseline = select_baseline(router_id, records, self.versions.acks(router_id))
+        if baseline is not None:
+            ids.add(baseline.version_id)
+        for event in self.audit.events(
+            router_id, types=(CoreEventType.DRIFT_DETECTED.value,), limit=1
+        ):
+            named = event.data.get("baseline_version_id")
+            if isinstance(named, str):
+                ids.add(named)
+        return frozenset(ids)
+
     async def _retain(self, router_id: str) -> RetentionResult | None:
         """Plan and prune one router (router lock held by the caller)."""
         records = self.versions.records(router_id)
@@ -2310,6 +2343,7 @@ class ConfigurationManager:
             self._retention_policy,
             now=dt_util.now(),
             max_bytes=self.versions.router_limit,
+            baselines=self._baseline_ids(router_id, records),
         )
         if result.deleted:
             system = await self._verify(Actor.system())
