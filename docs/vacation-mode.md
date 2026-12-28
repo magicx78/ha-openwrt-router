@@ -34,6 +34,7 @@ Diese Portfreigaben bleiben offen:
 
 - die zu Home Assistant oder auf den Port seiner Adresse von außen. Kennt Home Assistant diese Adresse nicht,
   gelten 443 und 8123 als Weg nach Hause,
+- die auf Port 80: Darüber erneuert sich oft das Zertifikat für diesen Zugang,
 - Regeln, die zum Router selbst führen, zum Beispiel für das VPN,
 - Freigaben für alle Ports.
 
@@ -79,8 +80,8 @@ und in der Karte. Der [Wochenbericht](weekly-report.md) schickt im Urlaub keinen
   einschaltest (LuCI).
 - Bei Stromausfall und solange das Internet weg ist, kommt keine Nachricht.
 - Beim Schalten lädt der Router sein WLAN neu; Geräte in anderen WLANs können dabei kurz getrennt werden.
-- Läuft auf demselben Funkmodul ein Mesh, kann ein WLAN nach dem Einschalten stumm bleiben, obwohl der Router „an“
-  meldet. Dann hilft ein Neustart des Routers oder `wifi up <radio>`.
+- Läuft auf demselben Funkmodul ein Mesh, kann ein WLAN nach dem Einschalten zuerst stumm bleiben. Der Router merkt das
+  selbst und startet das Funkmodul neu; dafür braucht die Integration SSH ([wifi-night-rest.md](wifi-night-rest.md)).
 - Eine Router-Sicherung aus dem Urlaub enthält die WLANs als ausgeschaltet und die Freigaben als geschlossen.
 
 ## Technik

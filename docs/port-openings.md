@@ -163,3 +163,7 @@ In der Liste „Änderungen“ ist die Art `port.rule`; ob ein Zugang offen ist,
 
 Beispieldaten im Dev-Modus: `npm run dev`, dann `/?openingsmock`, mit Assistent `/?openingsmock=edit` (auch `edit-ask`, `edit-taken`, `edit-cgnat`, `edit-cloud`,
 `edit-silent`, `edit-fixed`, `edit-changes`).
+
+Geprüft am 2026-12-28 an einem echten Gateway mit 1.76.0: eine Freigabe mit Zeitgrenze auf eine unbenutzte Adresse über „Selbst
+eintragen“ angelegt und mit „Rückgängig“ gelöscht, danach stand am Router dieselbe Liste wie vorher. Ob dort von außen etwas
+ankommt, wurde nicht geprüft; das ist nur in der virtuellen Maschine getestet.

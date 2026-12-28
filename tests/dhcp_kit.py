@@ -111,6 +111,7 @@ class SimRouter:
         self.unsaved = ""
         self.down = False
         self.ssh = True
+        self.uptime = 30 * 86400
         self.refuse: dict[str, str] = {}
         self.on: dict[str, Callable[[], None]] = {}
         self.drop_range = False  # OpenWrt silently leaves the range out
@@ -241,7 +242,7 @@ class SimRouter:
             ),
             "service": "/etc/init.d/dnsmasq\n" + ("123 122" if self.healthy() else ""),
             "ethers": "",
-            "clock": str(NOW),
+            "uptime": str(self.uptime),
         }
         body = "".join(f"{ds.REPLY} part {p}\n{parts[p]}\n" for p in ds.PARTS)
         return body + f"{ds.REPLY} part end\n"

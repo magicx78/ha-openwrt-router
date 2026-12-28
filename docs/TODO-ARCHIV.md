@@ -4,6 +4,16 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)
+
+- [x] Mit 1.76.0 an der echten Anlage angesehen: WLANs mit Kameras und Meldern gesperrt, ebenso die Freigaben zu Home Assistant
+  und zum Router; der Zugang von unterwegs wurde erkannt.
+- [x] Mit Ja des Nutzers einmal gelaufen, nur das Gäste-WLAN, 12 Minuten: auf sechs Routern aus und von selbst wieder an, alle
+  WLANs mit Trägersignal, die Nachrichten kamen auf dem Handy an. Ein Router, dessen Gäste-WLAN vorher aus war, blieb aus.
+- [x] **WLAN stumm neben einem Mesh:** Am selben Router, an dem das Gäste-WLAN früher stumm blieb, sendet es nach dem
+  Einschalten jetzt von selbst.
+- [x] Fund: Die WLAN-Liste eines Routers war nach dem Schalten bis zu 10 Minuten unvollständig; behoben (`HOSTAPD_SETTLE_S`).
+
 ### Firewall (2026-12-28, docs/firewall.md)
 
 - [x] Auswertung „wer darf wohin“ für alle Router, Hinweise mit Lösung, Unterschiede zwischen Routern.
@@ -267,8 +277,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 
 - [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
   Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
-  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
+  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Riegel: `DHCP_RELEASED`.
 - [x] An die Liste „Änderungen“ angeschlossen: feste Adressen und Adressvergabe mit Name, Rückweg über dieselben Prüfungen.
+- [x] Probe am Hauptrouter mit 1.75.0 (28.12.2026, mit Ja des Nutzers): Adresse eines Geräts festgelegt und zurückgenommen, je 7
+  Sekunden, danach alles wie vorher. Dabei gefunden und behoben: Fehlalarm bei einem Router auf seiner eigenen festen Adresse, und
+  nach einem Router-Neustart „hat sich seine Adresse selbst gegeben“ bei Geräten, die nur noch nicht wieder gemeldet waren.
+- [x] **Feste Adressen für alle Router frei** (Entscheidung des Nutzers vom 28.12.2026), ab Werk aus. Bereich, Optionen und Verteiler
+  bleiben gesperrt.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 
@@ -1038,8 +1053,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
     der erlaubten Netze bei einem Zugang, der nie verbunden war (behoben).
 - [x] **Portfreigaben anlegen, ändern und löschen, mit Assistent** (2026-12-28, Wunsch des Nutzers, docs/port-openings.md).
   Steht in „Änderungen“ mit „Rückgängig“; der letzte Schritt bietet „Immer dieselbe Adresse“ an, sobald DHCP das am Router darf.
-  Geprüft mit simulierten Routern, im Browser auf Handy, iPad und Rechner und auf OpenWrt 25.12.7 in einer VM; echter
-  Router offen (siehe „Braucht den Nutzer“).
+  Geprüft mit simulierten Routern, im Browser auf Handy, iPad und Rechner und auf OpenWrt 25.12.7 in einer VM.
+  - [x] Am echten Gateway mit 1.76.0 (2026-12-28): im Formular angelegt, mit „Rückgängig“ gelöscht, vorher und nachher verglichen.
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
   - [x] Adressprüfung hinter der FRITZ!Box am echten Panel angesehen (2026-12-28): alle Einträge „ja“.

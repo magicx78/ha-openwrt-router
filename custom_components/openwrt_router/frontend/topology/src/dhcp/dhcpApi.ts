@@ -5,7 +5,7 @@
 
 import { apiRequest, type HassLike } from '../api';
 
-export type DeviceKind = 'fixed' | 'lease' | 'self' | 'router';
+export type DeviceKind = 'fixed' | 'lease' | 'self' | 'unsure' | 'router';
 
 export interface DhcpDevice {
   mac: string;
@@ -143,6 +143,8 @@ export interface DhcpPreview {
   warnings: Warning[];
   /** Needs a second yes. */
   confirm: boolean;
+  /** Built, but not released yet: it can only be looked at. */
+  locked: boolean;
   hash: string;
 }
 

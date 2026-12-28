@@ -3085,6 +3085,29 @@ class TestHostapdCacheRefresh:
         assert _devices_calls(mock_api._call) == []
 
     @pytest.mark.asyncio
+    async def test_an_interface_that_starts_late_is_found_by_the_next_poll(
+        self, mock_api
+    ):
+        """Right after a switch the router is still creating its interfaces."""
+        now = _time.monotonic()
+        router = {"phy0-ap0": []}
+        mock_api._call = _hostapd_router(router)
+        with patch("custom_components.openwrt_router.api.time.monotonic") as clock:
+            clock.return_value = now
+            mock_api._invalidate_hostapd_cache()
+            clock.return_value = now + 2
+            await mock_api.get_connected_clients(leases={}, radios=[])
+            router["phy0-ap1"] = ["aa:bb:cc:dd:ee:03"]
+            clock.return_value = now + 62
+            clients = await mock_api.get_connected_clients(leases={}, radios=[])
+            assert [c["mac"] for c in clients] == ["AA:BB:CC:DD:EE:03"]
+            # settled: one more look, then the cache serves again
+            for after in (122, 182, 242):
+                clock.return_value = now + after
+                await mock_api.get_connected_clients(leases={}, radios=[])
+        assert len(_devices_calls(mock_api._call)) == 3
+
+    @pytest.mark.asyncio
     async def test_new_radio_ifname_triggers_rediscovery(self, mock_api):
         """Guest SSID switched on: its kernel ifname shows up in the radios."""
         mock_api._hostapd_ifaces = ["phy0-ap0"]

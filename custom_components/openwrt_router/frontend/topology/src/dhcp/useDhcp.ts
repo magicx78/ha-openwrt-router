@@ -128,7 +128,7 @@ export function useDhcp(api: DhcpApi, initial: DhcpState | null = null): Dhcp {
       setAsking(null);
       return guarded(at, async () => {
         const preview = await api.preview(change);
-        if (quick && !locked && !preview.confirm && preview.warnings.length === 0) {
+        if (quick && !locked && !preview.locked && !preview.confirm && preview.warnings.length === 0) {
           store.accept(await api.change(change, preview.hash, false));
         } else if (alive.current) {
           setAsking({ change, preview, at });

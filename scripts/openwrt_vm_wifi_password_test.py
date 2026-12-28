@@ -38,6 +38,9 @@ NEW = "n\"e'w`id`;#$(id) \\ %s 'x"
 OTHER = "another-password"
 SECTIONS = ("home0", "home1")
 WINDOW = 75
+# how long after the window a router may take to go back; the integration waits
+# just as long (Timing.settle in wifi_pass_engine)
+SETTLE = 45
 CONFIG = f"""
 config wifi-device 'radio0'
 	option type 'mac80211'
@@ -190,7 +193,16 @@ class WifiChecks(vmt.Checks):
     def passwords(self, name: str, good: str, bad: str) -> None:
         """Both access points take ``good`` and refuse ``bad``."""
         # like a real phone: again, when the access point was just restarted
-        got = [any(self.phone(good, c) for _ in range(3)) for c in (1, 6)]
+        # (a radio that stays silent beside the mesh is restarted within a minute)
+        until = time.monotonic() + 60
+        got = []
+        for channel in (1, 6):
+            tries = 1
+            while not (works := self.phone(good, channel)):
+                if tries >= 3 and time.monotonic() > until:
+                    break
+                tries += 1
+            got.append(works)
         got.append(self.phone(bad, 1))
         if got != [True, True, False]:
             print(self.vm.sh("logread | grep -e hostapd -e netifd | tail -40"))
@@ -233,6 +245,21 @@ class WifiChecks(vmt.Checks):
     def state(self) -> str:
         return self.ask(self.wp.status_command()).state
 
+    def state_until(self, want: str, until: float) -> str:
+        """Ask until the router says ``want``; what it says at ``until`` at last."""
+        began = time.monotonic()
+        while (state := self.state()) != want and time.monotonic() < until:
+            time.sleep(2)
+        print(f"      {state} after {time.monotonic() - began:.0f} s of asking")
+        return state
+
+    def mesh_age_within(self, seconds: float) -> int:
+        """``mesh_age`` once the link is up, or -1 after ``seconds``."""
+        until = time.monotonic() + seconds
+        while (age := self.mesh_age()) < 0 and time.monotonic() < until:
+            time.sleep(2)
+        return age
+
     def run(self) -> None:
         self.wp = wp = _shell()
         vm = self.vm
@@ -266,9 +293,7 @@ class WifiChecks(vmt.Checks):
         self.expect("cancelled", self.state(), "none")
         self.arm()
         # after a boot the two ends need a while to find each other
-        until = time.monotonic() + 60
-        while (age := self.mesh_age()) < 0 and time.monotonic() < until:
-            time.sleep(2)
+        age = self.mesh_age_within(60)
         self.expect("the mesh link is up", age >= 0, True)
         began = time.monotonic()
         reply = self.apply()
@@ -278,10 +303,7 @@ class WifiChecks(vmt.Checks):
         )
         # the mesh on the same radio: that radio is restarted when it leaves the
         # access point silent (see wifi_pass_shell._CURE)
-        for _ in range(8):
-            if (lasted := self.mesh_age()) >= 0:
-                break
-            time.sleep(2)
+        lasted = self.mesh_age_within(30)
         print("     mesh link age before", age, "after", lasted, "seen:", self.seen)
         self.expect("the mesh link is up again", lasted >= 0, True)
         self.expect("nothing is saved yet", self.saved(), [OLD, OLD])
@@ -291,8 +313,9 @@ class WifiChecks(vmt.Checks):
             "not_armed",
         )
         self.expect("a second arm is refused", self.arm().error, "busy")
-        time.sleep(max(0, WINDOW + 12 - (time.monotonic() - began)))
-        self.expect("goes back by itself", self.state(), "reverted")
+        time.sleep(max(0, WINDOW - (time.monotonic() - began)))
+        state = self.state_until("reverted", began + WINDOW + SETTLE)
+        self.expect("goes back by itself", state, "reverted")
         self.passwords("the old password works again", OLD, NEW)
         self.expect(
             "confirming is too late",
@@ -306,8 +329,8 @@ class WifiChecks(vmt.Checks):
         self.apply()
         vm.sh("uci commit wireless")
         self.expect("cancel", self.ask(wp.cancel_command()).ok, True)
-        time.sleep(8)
-        self.expect("cancelled", (self.state(), self.saved()), ("reverted", [OLD, OLD]))
+        state = self.state_until("reverted", time.monotonic() + SETTLE)
+        self.expect("cancelled", (state, self.saved()), ("reverted", [OLD, OLD]))
         self.passwords("cancelled: the old password works", OLD, NEW)
 
         # confirmed
@@ -365,7 +388,7 @@ class WifiChecks(vmt.Checks):
             seen = vm.sh(channels).split()
             print("     access points", "watched:" if watched else "alone:", seen)
         self.expect("all access points send", seen, ["on"] * 3)
-        self.expect("the mesh link is back", self.mesh_age() >= 0, True)
+        self.expect("the mesh link is back", self.mesh_age_within(60) >= 0, True)
         # every restart of a radio makes the watch longer: wait for its end
         left = vm.sh(
             "for n in $(seq 150); do set -- /tmp/ha-wifi-wake.*; "
