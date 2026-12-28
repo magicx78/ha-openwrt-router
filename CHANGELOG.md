@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.79.0] - 2026-12-28
+
 ### Changed
 
 - **Rundgang zum Aufstellen der Router:** Ein Ort ohne WLAN ist jetzt selbst ein Ergebnis. Kommt 45 Sekunden lang keine
@@ -14,6 +16,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - **Rundgang brach ab,** wenn die Seite neu lud, zum Beispiel beim Wechsel des Netzes oder der App. Er geht jetzt weiter,
   auch mit dem Raum, der gerade gemessen wird.
+- **„Adressen im Netz“, Adresse von einem anderen Gerät benutzt:** Der Hinweis riet, das Gerät vom Netz zu trennen. Oft ist es
+  dasselbe Gerät, nur neu eingerichtet oder mit neuer Netzwerkkarte. Das sagt er jetzt und erklärt, wie du den Eintrag erneuerst.
 
 ## [1.78.0] - 2026-12-28
 
