@@ -11,6 +11,8 @@ und auf OpenWrt in einer virtuellen Maschine geprüft, der erste Lauf an echten 
 ## So geht es
 
 1. WLAN auswählen und ein neues Passwort eingeben oder vorschlagen lassen (8 bis 63 Zeichen, ohne Umlaute).
+   „Jetziges Passwort anzeigen“ liest auf Wunsch das bisherige. Tippst du aus Versehen dasselbe ein, sagt es die
+   Karte sofort, auch ohne dass du es anzeigen lässt.
 2. „Weiter“ zeigt, wie viele Geräte gerade verbunden sind, und das Passwort noch einmal, auf Wunsch als
    QR-Code. **Schreib es dir vorher auf:** Es wird nirgends gespeichert, nach dem Schließen der Seite zeigt
    das Panel es nicht mehr.
@@ -44,6 +46,15 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
 - **Verschwindet ein Router genau beim Speichern,** kann er das alte Passwort behalten, während die anderen das
   neue haben. Das Panel sagt es. Ändere es dann noch einmal, mit demselben neuen Passwort.
 
+## Das jetzige Passwort
+
+- **Anzeigen:** erst nach dem Antippen, nach einer Minute wird es wieder verborgen. Gelesen wird es dafür frisch von den
+  Routern, geändert wird nichts. Im Audit-Log steht, wer es wann angesehen hat, ohne WLAN-Name und Passwort.
+- **Verschiedene Passwörter:** Haben die Router für dieses WLAN nicht dasselbe, stehen alle da, jeweils mit den Routern.
+  Router, die nicht antworten, werden genannt. Ausgeschaltete WLANs zählen nur, wenn keines an ist.
+- **Gleiches Passwort:** Haben es schon alle Router, geht es nicht weiter. Gilt es nur auf einem Teil oder antwortet ein
+  Router nicht, kommt nur ein Hinweis: Nach einer unvollständigen Änderung ist dasselbe Passwort genau richtig.
+
 ## Was abgelehnt wird
 
 - Ein Router ist über genau dieses WLAN mit einem anderen verbunden.
@@ -67,11 +78,13 @@ Hat ein anderes WLAN dasselbe alte Passwort, nennt das Panel dessen Namen. Geän
 
 ## Umgang mit dem Passwort
 
-- Es geht vom Browser zu Home Assistant und von dort per SSH über die Standardeingabe zum Router, nie in
-  einem Befehl. Es steht in keiner Antwort, keinem Log, keiner Benachrichtigung, keinem Audit-Eintrag und
+- Das neue Passwort geht vom Browser zu Home Assistant und von dort per SSH über die Standardeingabe zum Router, nie in
+  einem Befehl. Es steht in keiner Antwort der Änderung, keinem Log, keiner Benachrichtigung, keinem Audit-Eintrag und
   keiner Diagnose und wird in Home Assistant nicht gespeichert.
 - Auf dem Router liegen altes und neues Passwort bis zum Speichern in einem Ordner im Arbeitsspeicher, den
   nur `root` lesen kann. Danach werden sie dort gelöscht.
+- Das jetzige Passwort steht nur in der Antwort auf „Jetziges Passwort anzeigen“. Zum Vergleichen beim Tippen merkt sich
+  Home Assistant höchstens zwei Minuten lang Prüfwerte im Arbeitsspeicher, nicht das Passwort.
 - Der KI-Zugang kann das Passwort weder lesen noch ändern.
 - Wie jede Eingabe in Home Assistant ist sie nur mit HTTPS auf dem Weg vom Browser verschlüsselt.
 
@@ -86,10 +99,12 @@ Basis `/api/openwrt_router/wifi_password`, nur Administratoren:
 | `GET` | WLANs, laufende oder letzte Änderung; kein Router-Aufruf |
 | `POST /change` `{ssid, password, skip?}` | startet im Hintergrund |
 | `POST /dismiss` | Ergebnis schließen |
+| `POST /current` `{ssid}` | jetziges Passwort: `passwords` (je Passwort die Router), `silent` (ohne Antwort) |
+| `POST /compare` `{ssid, password}` | `same`: `all`, `some` oder `none` |
 
 Eine Ablehnung ist ein 409 mit festem `code` (z. B. `not_released`, `busy`, `bad_password`).
 
 - `tests/test_wifi_password.py`: Ablauf mit simulierten Routern, auch mit Ausfällen in jedem Schritt.
 - `scripts/openwrt_vm_wifi_password_test.py`: dieselben Befehle auf echtem OpenWrt in einer virtuellen Maschine
   mit simulierten Funkmodulen (Workflow `openwrt-vm.yaml`).
-- Beispieldaten im Dev-Modus: `npm run dev`, dann `?wifipassmock`, auch `=locked`, `=silent`, `=fail`, `=mixed`.
+- Beispieldaten im Dev-Modus: `npm run dev`, dann `?wifipassmock`, auch `=locked`, `=silent`, `=fail`, `=mixed`, `=differ`.

@@ -8,14 +8,17 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { QrCode } from '../simple/GuestWifiCard';
 import { countLabel } from '../utils/format';
-import type { PasswordRun, PasswordState, WifiNetwork, WifiPassApi } from './wifiPassApi';
+import type { CurrentPassword, PasswordRun, PasswordState, Same, WifiNetwork, WifiPassApi } from './wifiPassApi';
 import {
-  PHASES, devicesHead, errorText, missing, passwordProblem, reasonText, routerState, runHead, skippable, suggestPassword, wifiQrText, type Tone,
+  PHASES, devicesHead, errorText, missing, passwordProblem, reasonText, routerState, runHead, sameText, skippable, suggestPassword, wifiQrText, type Tone,
 } from './wifiPassModel';
 
 const IDLE_MS = 60_000;
 const BUSY_MS = 3_000;
 const AFTER_MS = 10_000;
+/** The shown password hides itself again. */
+const SHOW_MS = 60_000;
+const TYPING_MS = 500;
 const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '·' };
 
 function Head({ tone, text }: { tone: Tone; text: string }) {
@@ -123,13 +126,83 @@ export function RunPanel({ run, password, offline, sending, onSkip, onDismiss }:
   );
 }
 
-export function ConfirmPanel({ network, routers, password, disabled, onStart, onCancel }: {
-  network: WifiNetwork; routers: number; password: string; disabled: boolean; onStart: () => void; onCancel: () => void;
+export function CurrentView({ current }: { current: CurrentPassword }) {
+  const { passwords, silent } = current;
+  return (
+    <div className="wp-current" role="status">
+      {passwords.length === 1
+        ? <p>Jetziges Passwort: <code className="wp-new">{passwords[0].password}</code></p>
+        : (
+          <>
+            <p>Die Router haben verschiedene Passwörter. Ein neues gilt danach auf allen.</p>
+            <ul>
+              {passwords.map(p => <li key={p.password}><code className="wp-new">{p.password}</code> <span>{p.routers.join(', ')}</span></li>)}
+            </ul>
+          </>
+        )}
+      {silent.length > 0 && <p className="simple-note">Nicht geantwortet: {silent.join(', ')}</p>}
+    </div>
+  );
+}
+
+/** Reads the present password on a tap and forgets it again. Keyed by network. */
+function CurrentPasswordBox({ api, ssid }: { api: WifiPassApi; ssid: string }) {
+  const [current, setCurrent] = useState<CurrentPassword | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => {
+    if (!current) return undefined;
+    const timer = setTimeout(() => setCurrent(null), SHOW_MS);
+    return () => clearTimeout(timer);
+  }, [current]);
+  const show = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const next = await api.current(ssid);
+      if (alive.current) setCurrent(next);
+    } catch (err) {
+      if (alive.current) setError(errorText(err));
+    } finally {
+      if (alive.current) setLoading(false);
+    }
+  };
+  return (
+    <div className="wp-now">
+      <button type="button" className="simple-link wp-btn" disabled={loading} onClick={() => { if (current) setCurrent(null); else void show(); }}>
+        {loading ? 'Router werden gefragt …' : current ? 'Jetziges Passwort verbergen' : 'Jetziges Passwort anzeigen'}
+      </button>
+      {current && <CurrentView current={current} />}
+      {error && <div className="wp-problem" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+/** Compares while typing; null = not known (yet), which never blocks. */
+function useSame(api: WifiPassApi, ssid: string, password: string, on: boolean): Same | null {
+  const [found, setFound] = useState<{ ssid: string; password: string; same: Same } | null>(null);
+  useEffect(() => {
+    setFound(null);
+    if (!on) return undefined;
+    let alive = true;
+    const timer = setTimeout(() => {
+      api.compare(ssid, password).then(({ same }) => { if (alive) setFound({ ssid, password, same }); }, () => {});
+    }, TYPING_MS);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [api, ssid, password, on]);
+  return found && found.ssid === ssid && found.password === password ? found.same : null;
+}
+
+export function ConfirmPanel({ network, routers, password, same = null, disabled, onStart, onCancel }: {
+  network: WifiNetwork; routers: number; password: string; same?: Same | null; disabled: boolean; onStart: () => void; onCancel: () => void;
 }) {
   return (
     <div className="wp-panel" role="group" aria-label="Änderung bestätigen">
       <strong>Passwort von „{network.ssid}“ jetzt ändern?</strong>
       <p>Neues Passwort: <code className="wp-new">{password}</code></p>
+      {sameText(same) && <p className="wp-problem" role="status">{sameText(same)}</p>}
       <ul className="wp-facts">
         <li>Schreib es dir auf oder scanne vorher den QR-Code. Alle Geräte an diesem WLAN brauchen es danach.</li>
         {network.devices === 1 && <li>Gerade ist 1 Gerät verbunden. Es verliert die Verbindung, bis du dort das neue Passwort eingibst.</li>}
@@ -140,7 +213,7 @@ export function ConfirmPanel({ network, routers, password, disabled, onStart, on
       </ul>
       <div className="wp-actions">
         <JoinCode ssid={network.ssid} password={password} />
-        <button type="button" className="simple-link wp-btn wp-btn--go" disabled={disabled} onClick={onStart}>Jetzt ändern</button>
+        <button type="button" className="simple-link wp-btn wp-btn--go" disabled={disabled || same === 'all'} onClick={onStart}>Jetzt ändern</button>
         <button type="button" className="simple-link wp-btn" onClick={onCancel}>Abbrechen</button>
       </div>
     </div>
@@ -167,6 +240,7 @@ export function WifiPassword({ api, state, offline, onState }: {
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const same = useSame(api, ssid, password, state.released && !state.run && ssid !== '' && passwordProblem(password) === null);
 
   const send = async (request: () => Promise<PasswordState>) => {
     setSending(true);
@@ -206,11 +280,11 @@ export function WifiPassword({ api, state, offline, onState }: {
       {error && <div className="wp-note wp-note--bad" role="alert">{error}</div>}
       {asking && network ? (
         <ConfirmPanel
-          network={network} routers={state.routers} password={password} disabled={locked || sending}
+          network={network} routers={state.routers} password={password} same={same} disabled={locked || sending}
           onStart={() => void send(() => api.change(ssid, password))} onCancel={() => setAsking(false)}
         />
       ) : (
-        <form className="wp-form" autoComplete="off" onSubmit={e => { e.preventDefault(); setTouched(true); if (network && !problem) setAsking(true); }}>
+        <form className="wp-form" autoComplete="off" onSubmit={e => { e.preventDefault(); setTouched(true); if (network && !problem && same !== 'all') setAsking(true); }}>
           {state.networks.length > 1 && (
             <label>
               WLAN
@@ -222,11 +296,12 @@ export function WifiPassword({ api, state, offline, onState }: {
               </select>
             </label>
           )}
+          {network && !locked && <CurrentPasswordBox key={network.ssid} api={api} ssid={network.ssid} />}
           <label>
             {state.networks.length === 1 ? `Neues Passwort für „${state.networks[0].ssid}“` : 'Neues Passwort'}
             <input
               type={visible ? 'text' : 'password'} value={password} autoComplete="new-password" autoCapitalize="none" spellCheck={false}
-              aria-invalid={touched && problem !== null} aria-describedby="wp-problem"
+              aria-invalid={(touched && problem !== null) || same === 'all'} aria-describedby="wp-problem"
               onChange={e => setPassword(e.target.value)}
             />
           </label>
@@ -234,7 +309,7 @@ export function WifiPassword({ api, state, offline, onState }: {
             <button type="button" className="simple-link wp-btn" onClick={() => setVisible(v => !v)}>{visible ? 'Passwort verbergen' : 'Passwort anzeigen'}</button>
             <button type="button" className="simple-link wp-btn" onClick={() => { setPassword(suggestPassword()); setVisible(true); }}>Sicheres Passwort vorschlagen</button>
           </div>
-          <div id="wp-problem" className="wp-problem" role="status">{touched && !network ? 'Wähle zuerst das WLAN aus.' : (touched || password.length >= 8) && problem}</div>
+          <div id="wp-problem" className="wp-problem" role="status">{touched && !network ? 'Wähle zuerst das WLAN aus.' : ((touched || password.length >= 8) && problem) || sameText(same)}</div>
           <button type="submit" className="simple-link wp-btn wp-btn--go" disabled={locked}>Weiter</button>
         </form>
       )}

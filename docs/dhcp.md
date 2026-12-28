@@ -7,12 +7,11 @@ Gerät welche Adresse hat, warnt vor Fehlern und ändert auf Wunsch die Einstell
 - **„Experte“:** Tab „Adressen (DHCP)“ unter Enterprise, Bereich „Router“, mit Bereich, Lease-Zeit, DNS, Gateway, freien Optionen, IPv6 und
   Reservierungen je Netz und Router.
 
-**Stand:** Ansehen und Ausprobieren geht, das Ändern ist noch gesperrt (`dhcp_engine.DHCP_CHANGES_RELEASED = False`). Geprüft
-mit simulierten Routern, auf OpenWrt 25.12.7 in einer virtuellen Maschine und im Browser, noch an keinem echten Router. Ist
-der Riegel offen, schaltet ein Administrator zusätzlich „Änderungen erlauben“ ein; ab Werk ist das aus.
-
-**Probelauf:** `DHCP_TRIAL` öffnet den Riegel für einen einzelnen Router (SHA-256 der Eintrags-ID, der Besitzer hat am 28.12.2026
-zugestimmt), und dort nur für feste Adressen von Geräten. Bereich, Optionen und Verteiler bleiben auch dort gesperrt.
+**Stand:** Feste Adressen („Immer dieselbe Adresse“) lassen sich auf jedem Router ändern, der Adressen verteilt. Ein Administrator
+schaltet dafür „Änderungen erlauben“ ein; ab Werk ist das aus. Bereich, Gültigkeit, Optionen, IPv6 und „dieser Router verteilt
+Adressen“ sind noch gesperrt: Die Vorschau zeigt, was sie bewirken würden, geändert wird nichts. Welche Änderungen frei sind, steht in
+`dhcp_engine.DHCP_RELEASED`. Geprüft mit simulierten Routern, auf OpenWrt 25.12.7 in einer virtuellen Maschine, im Browser und mit
+einer festen Adresse an einem echten Hauptrouter.
 
 ## Was du tun kannst
 
@@ -106,9 +105,10 @@ scripts/test.sh tests/test_dhcp_model.py tests/test_dhcp_engine.py
 python3 scripts/openwrt_vm_dhcp_test.py     # OpenWrt in QEMU, mehrere Minuten, auch als Workflow openwrt-vm.yaml
 ```
 
-### Vor der Freigabe
+### Freigabe
 
-1. Ja des Nutzers für die erste Änderung an einem echten Router (erteilt am 28.12.2026 für eine Probe mit einem Gerät).
-2. Vergleich der Anzeige mit LuCI, ohne Änderung.
-3. Erste Änderung: für ein unwichtiges Gerät die jetzige Adresse festlegen und wieder zurücknehmen. **Erledigt am 28.12.2026** am
-   Hauptrouter: beides dauerte je 7 Sekunden, danach war alles wie vorher.
+1. **Feste Adressen: frei seit dem 28.12.2026** mit Ja des Nutzers. Vorher am Hauptrouter die Adresse eines unwichtigen Geräts
+   festgelegt und zurückgenommen: je 7 Sekunden, danach war alles wie vorher.
+2. **Bereich, Optionen und Verteiler: gesperrt.** Sie liefen noch nie an einem echten Router. Zuerst die Anzeige mit LuCI
+   vergleichen, dann mit Ja des Nutzers eine kleine Änderung an einem Router, zurücknehmen und erst danach `"dhcp"` in
+   `DHCP_RELEASED` aufnehmen.

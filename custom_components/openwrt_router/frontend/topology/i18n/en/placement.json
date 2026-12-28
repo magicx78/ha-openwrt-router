@@ -15,7 +15,6 @@
   "Rundgang fortsetzen": "Continue walk",
   "In welchem Raum bist du?{0}": "Which room are you in?{0}",
   "zum Beispiel Bad": "for example bathroom",
-  "Hier messen": "Measure here",
   "{0} wird gemessen. Bleib kurz stehen: {1} von {2}": "Measuring {0}. Stand still for a moment: {1} of {2}",
   "Rundgang beenden": "End walk",
   "Gemessene Räume": "Measured rooms",
@@ -64,5 +63,12 @@
   "am Router {0}{1}{2}": "at router {0}{1}{2}",
   "Diese Geräte haben sich gerade neu verbunden. Tippe auf deins:": "These devices have just joined. Tap yours:",
   "Kein neu verbundenes Gerät gefunden, und mindestens ein Router antwortet nicht. Versuche es noch einmal.": "No newly joined device found, and at least one router is not answering. Please try again.",
-  "Kein neu verbundenes Gerät gefunden. Schalte das WLAN am Handy aus, warte 5 Sekunden, schalte es ein und tippe dann noch einmal.": "No newly joined device found. Turn Wi-Fi off on the phone, wait 5 seconds, turn it on and then tap again."
+  "Kein neu verbundenes Gerät gefunden. Schalte das WLAN am Handy aus, warte 5 Sekunden, schalte es ein und tippe dann noch einmal.": "No newly joined device found. Turn Wi-Fi off on the phone, wait 5 seconds, turn it on and then tap again.",
+  "Raum messen und speichern": "Measure and save room",
+  "Noch nichts gespeichert. Trag unten den Raum ein und tippe auf „Raum messen und speichern“.": "Nothing saved yet. Enter the room below and tap “Measure and save room”.",
+  "Bei diesem Rundgang wurde kein Raum gespeichert. Starte ihn noch einmal und tippe in jedem Raum auf „Raum messen und speichern“.": "No room was saved on this walk. Start it again and tap “Measure and save room” in every room.",
+  "Rundgang beendet. 1 Raum gemessen.": "Walk finished. 1 room measured.",
+  "Rundgang beendet. {0} Räume gemessen.": "Walk finished. {0} rooms measured.",
+  "Gespeichert: {0}, Empfang {1}. Geh jetzt in den nächsten Raum.": "Saved: {0}, signal {1}. Now go to the next room.",
+  "Das dauert länger als sonst. Lass den Bildschirm an und bleib am selben Platz: Wechselt dein Handy gerade den Router, beginnt die Messung neu.": "This is taking longer than usual. Keep the screen on and stay in the same place: if your phone is just changing routers, the measurement starts again."
 }

@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
-import re
 import sys
 from collections.abc import AsyncIterator, Callable
 from dataclasses import replace
@@ -131,7 +129,7 @@ async def world(tmp_path: Path) -> AsyncIterator[World]:
         env = await start_env(disks, tmp_path, routers=2)
         world = World(env)
         with (
-            patch.object(de, "DHCP_CHANGES_RELEASED", True),
+            patch.object(de, "DHCP_RELEASED", frozenset(de.CHANGE_KINDS)),
             patch.object(de, "async_dhcp_command", world.command),
             patch.object(
                 de,
@@ -227,14 +225,14 @@ async def test_for_other_modules(world: World) -> None:
 # --- two switches before any change ----------------------------------------------------------
 
 
-def test_the_latch_is_closed_and_the_switch_off() -> None:
-    assert de.DHCP_CHANGES_RELEASED is False
+def test_only_fixed_addresses_are_released_and_the_switch_is_off() -> None:
+    assert de.DHCP_RELEASED == {"host"}
     assert de.Dhcp(MagicMock(), store=Store()).enabled is False
 
 
 async def test_a_closed_latch_stops_everything(world: World) -> None:
     look = await world.engine.async_preview(RESERVE)
-    with patch.object(de, "DHCP_CHANGES_RELEASED", False):
+    with patch.object(de, "DHCP_RELEASED", frozenset()):
         engine = world.engine
         assert (
             await refused(engine.async_start(RESERVE, look["hash"])) == "not_released"
@@ -246,21 +244,15 @@ async def test_a_closed_latch_stops_everything(world: World) -> None:
     assert world.kinds() == []
 
 
-async def test_a_router_on_trial_takes_fixed_addresses_only(world: World) -> None:
-    """The latch stays closed for the range, the server and every other router."""
-    trial = frozenset({hashlib.sha256(b"e1").hexdigest()})
+async def test_as_delivered_the_range_stays_locked(world: World) -> None:
+    """Fixed addresses of every router, never the range or the server."""
     engine = world.engine
-    fixed = await engine.async_preview(RESERVE)
-    wide = await engine.async_preview(RANGE)
-    with (
-        patch.object(de, "DHCP_CHANGES_RELEASED", False),
-        patch.object(de, "DHCP_TRIAL", trial),
-    ):
-        assert de.router_released("e1") and not de.router_released("e2")
+    with patch.object(de, "DHCP_RELEASED", frozenset({"host"})):
+        fixed = await engine.async_preview(RESERVE)
+        wide = await engine.async_preview(RANGE)
+        assert (fixed["locked"], wide["locked"]) == (False, True)
         assert (await engine.async_view())["released"] is True
         assert await refused(engine.async_start(RANGE, wide["hash"])) == "not_released"
-        with pytest.raises(de._StopRun):
-            await engine._async_ask("e2", ds.status_command())
         assert engine.run is None and world.kinds() == []
         await engine.async_start(RESERVE, fixed["hash"])
         await world.idle()
@@ -268,11 +260,6 @@ async def test_a_router_on_trial_takes_fixed_addresses_only(world: World) -> Non
         await engine.async_undo()
         await world.idle()
         assert engine.run.state == de.DONE and engine.run.undone
-
-
-def test_the_trial_names_routers_only_as_hashes() -> None:
-    assert len(de.DHCP_TRIAL) == 1
-    assert all(re.fullmatch(r"[0-9a-f]{64}", h) for h in de.DHCP_TRIAL)
 
 
 async def test_the_switch(world: World) -> None:

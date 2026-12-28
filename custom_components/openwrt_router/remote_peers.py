@@ -213,6 +213,16 @@ class PeerController:
             if row["tunnel"] == tunnel
         ]
 
+    def fill_networks(self, peers: list[dict[str, Any]]) -> None:
+        """Put in the networks from the settings where the status has none.
+
+        ``luci.wireguard`` leaves them out until a peer has connected once.
+        """
+        for peer in peers:
+            row = self.rows.get(peer["id"])
+            if row is not None and not peer["allowed_ips"]:
+                peer["allowed_ips"] = sorted(str(net) for net in row["networks"])
+
     async def async_set(self, key: str, enabled: bool, context: Context | None) -> None:
         """Let one access in or keep it out, and check it on the router."""
         from .remote_entities import peer_uid

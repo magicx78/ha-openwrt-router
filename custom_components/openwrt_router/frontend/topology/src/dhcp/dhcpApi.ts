@@ -143,6 +143,8 @@ export interface DhcpPreview {
   warnings: Warning[];
   /** Needs a second yes. */
   confirm: boolean;
+  /** Built, but not released yet: it can only be looked at. */
+  locked: boolean;
   hash: string;
 }
 

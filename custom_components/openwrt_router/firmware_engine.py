@@ -298,7 +298,16 @@ class FirmwareUpdater:
                 else replace(item, blocked=BLOCK_NOT_RELEASED)
                 for item in found
             ]
-        return place(found, nodes, build_mesh_snapshot(self.hass))
+        # imported here: the route module needs the panel, which loads later
+        from .whatif_views import routers_behind_output
+
+        snapshot = build_mesh_snapshot(self.hass)
+        behind = routers_behind_output(self.hass, snapshot)
+        # the links alone do not show one access point on the cable of another
+        return sorted(
+            place(found, nodes, snapshot),
+            key=lambda item: (item.gateway, behind.get(nodes[item.entry_id], 0)),
+        )
 
     def _trial(self) -> bool:
         """The latch is closed, but a router of this installation is on trial."""

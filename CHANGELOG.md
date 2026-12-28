@@ -4,11 +4,43 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Feste Adressen für alle Router:** „Immer dieselbe Adresse“ geht jetzt auf jedem Router, der Adressen verteilt. Ein Administrator
+  schaltet dafür in „Adressen im Netz“ einmal „Änderungen erlauben“ ein; ab Werk ist das aus. Jede Änderung wird geprüft und lässt
+  sich zurücknehmen. Bereich, Optionen und welcher Router Adressen verteilt bleiben gesperrt, dort siehst du nur eine Vorschau
+  ([docs/dhcp.md](docs/dhcp.md)).
+
 ### Fixed
 
 - **„Adressen im Netz“ ohne zwei Fehlalarme:** Ein eigener Router auf seiner festen Adresse gilt nicht mehr als „anderes Gerät“.
   Und nach dem Neustart eines Routers heißt es nicht mehr, Geräte hätten sich ihre Adresse selbst gegeben, nur weil der Router
   seine Liste vergessen hat; dort steht so lange „Noch unklar“.
+
+## [1.76.0] - 2026-12-28
+
+### Added
+
+- **WLAN-Passwort ändern: das jetzige Passwort anzeigen** ([docs/wifi-password.md](docs/wifi-password.md)). Verdeckt, bis ein
+  Administrator es antippt. Haben die Router verschiedene Passwörter, stehen alle da. Tippst du aus Versehen dasselbe
+  Passwort noch einmal ein, sagt es die Karte sofort.
+
+### Changed
+
+- **Rundgang zum Aufstellen der Router:** Die Karte sagt jetzt deutlich, ob schon ein Raum gespeichert ist, bestätigt jeden
+  gemessenen Raum und meldet am Ende, wenn keiner gespeichert wurde. Der Knopf heißt „Raum messen und speichern“. Dauert
+  eine Messung länger, steht dabei, woran es liegen kann.
+- **Security Center nennt auch deine eigenen Router beim Namen,** wenn ein Hinweis zu DNS-Anfragen einen von ihnen
+  betrifft, und sagt dazu, dass es kein fremdes Gerät ist.
+
+### Fixed
+
+- **„Einfach“: Die Zeile „Router-Updates“** zeigt den Zustand auch dann, wenn eine Prüfung auf die Bestätigung wartet oder ein
+  Lauf fertig ist. Bisher stand dort nur die allgemeine Beschreibung.
+- **Router-Updates, „Alle“:** Die Reihenfolge nutzt jetzt auch die Port-Tabellen der Router. Hängt ein Access Point am Kabel
+  hinter einem anderen, kommt er zuerst dran, auch wenn der Hauptrouter beide am selben Port sieht.
+- **VPN, Spalte „Erlaubte Netze“:** Bei einem Zugang, der sich noch nie verbunden hat, stand dort „—“, als hätte er keine
+  Adresse. Jetzt steht dort die auf dem Router eingetragene.
 
 ## [1.75.0] - 2026-12-28
 

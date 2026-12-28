@@ -116,3 +116,16 @@ test('the phone is found without knowing its address: phones first, the rest fol
   assert.match(picker({ found: { devices: [], unreadable: 0 } }), /warte 5 Sekunden/);
   assert.match(picker({ found: { devices: [], unreadable: 1 } }), /mindestens ein Router antwortet nicht/);
 });
+
+test('the walk says plainly that only a kept room counts', () => {
+  assert.match(M.keptText([], [], true), /Noch nichts gespeichert[^]*Raum messen und speichern/);
+  assert.match(M.keptText([], [], false), /kein Raum gespeichert/);
+  assert.match(M.keptText(['Flur', 'bad'], [room('Bad', -80)], true), /Gespeichert: bad, Empfang schwach/);
+  assert.match(M.keptText(['Bad'], [room('Bad', -80)], false), /1 Raum gemessen/);
+  assert.match(M.keptText(['Bad', 'Flur'], [], false), /2 Räume gemessen/);
+  const line = kept => html(M.KeptLine, { kept, rooms: [], walking: true });
+  assert.match(line([]), /place-kept--none/);
+  assert.doesNotMatch(line(['Bad']), /place-kept--none/);
+  // Before the first walk there is nothing to report.
+  assert.doesNotMatch(card(home()), /place-kept/);
+});

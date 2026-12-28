@@ -52,10 +52,10 @@ export function Ask({ at, dhcp }: { at: string; dhcp: Dhcp }) {
         </label>
       )}
       {error && <div className="dhcp-note dhcp-note--bad" role="alert">{error}</div>}
-      {state && !state.released && <p className="dhcp-warning">{reasonText('not_released')}</p>}
-      {state?.released && !state.enabled && <Permission dhcp={dhcp} />}
+      {(preview.locked || (state && !state.released)) && <p className="dhcp-warning">{reasonText('not_released')}</p>}
+      {state?.released && !preview.locked && !state.enabled && <Permission dhcp={dhcp} />}
       <div className="dhcp-actions">
-        <button type="button" className="simple-link dhcp-go" disabled={dhcp.busy || dhcp.locked || (preview.confirm && !sure)} onClick={() => void dhcp.confirm(sure)}>
+        <button type="button" className="simple-link dhcp-go" disabled={dhcp.busy || dhcp.locked || preview.locked || (preview.confirm && !sure)} onClick={() => void dhcp.confirm(sure)}>
           Jetzt ändern
         </button>
         <button type="button" className="simple-link" onClick={dhcp.cancel}>Abbrechen</button>

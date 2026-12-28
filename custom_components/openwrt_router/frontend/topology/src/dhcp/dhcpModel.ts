@@ -118,7 +118,7 @@ export function warningText(w: Warning): string {
 
 const REASONS: Record<string, string> = {
   // the request
-  not_released: 'Das Ändern ist noch nicht freigegeben.',
+  not_released: 'Diese Änderung ist noch nicht freigegeben. Du siehst nur, was sie bewirken würde.',
   switched_off: 'Schalte zuerst „Änderungen erlauben“ ein.',
   busy: 'Gerade läuft schon eine Änderung oder eine Suche. Warte einen Moment.',
   others_at_work: 'Gerade bekommt ein Router ein Update. Versuche es danach noch einmal.',

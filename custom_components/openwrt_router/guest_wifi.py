@@ -55,7 +55,6 @@ HOME_NETWORK: Final = "lan"
 _LOCK_KEY: Final = f"{DOMAIN}_guest_wifi_lock"
 _AP_MODES: Final = frozenset({"", "ap", "master"})
 
-EVENT_PREFIX: Final = "guest_wifi."
 EVENT_RELEASED: Final = "guest_wifi.released"
 EVENT_WITHDRAWN: Final = "guest_wifi.withdrawn"
 EVENT_SHOWN: Final = "guest_wifi.password_shown"
@@ -295,29 +294,36 @@ async def async_get_access(hass: HomeAssistant, ssid: str) -> GuestAccess:
     return find_access(configs, ssid)
 
 
-async def _audit(
-    hass: HomeAssistant, event_type: str, user_id: str | None, data: dict[str, Any]
+async def async_audit(
+    hass: HomeAssistant,
+    event_type: str,
+    user_id: str | None,
+    data: dict[str, Any],
+    module: str = "guest_wifi",
 ) -> None:
-    """One audit entry (who, when, what kind; no SSID, no password)."""
+    """One audit entry (who, when, what kind; no SSID, no password).
+
+    Also used by ``wifi_pass_engine``; ``event_type`` begins with ``module``.
+    """
     try:
         from .config_api import async_get_configuration_api
         from .core_models import Actor, ActorKind, EventResult
 
         api = await async_get_configuration_api(hass, 1)
-        unregister = api.register_event_prefix(EVENT_PREFIX, module="guest_wifi")
+        unregister = api.register_event_prefix(f"{module}.", module=module)
         try:
             api.emit(
                 event_type,
-                source="guest_wifi",
+                source=module,
                 result=EventResult.SUCCESS,
-                actor=Actor(kind=ActorKind.USER, user_id=user_id, module="guest_wifi"),
+                actor=Actor(kind=ActorKind.USER, user_id=user_id, module=module),
                 data=data,
                 security_relevant=True,
             )
         finally:
             unregister()
     except Exception as err:  # noqa: BLE001 - the answer does not depend on it
-        _LOGGER.warning("Guest Wi-Fi: audit entry not written (%s)", type(err).__name__)
+        _LOGGER.warning("Wi-Fi: audit entry not written (%s)", type(err).__name__)
 
 
 # --- routes ---------------------------------------------------------------------
@@ -400,7 +406,7 @@ class OpenWrtGuestWifiReleaseView(_GuestView):
         else:
             current.pop(ssid, None)
         _store(hass, current)
-        await _audit(
+        await async_audit(
             hass,
             EVENT_RELEASED if body["released"] else EVENT_WITHDRAWN,
             self._user_id(request),
@@ -433,7 +439,7 @@ class OpenWrtGuestWifiShowView(_GuestView):
                 raise GuestWifiError("not_released")
         except GuestWifiError as err:
             return self._refused(err.code)
-        await _audit(hass, EVENT_SHOWN, self._user_id(request), {})
+        await async_audit(hass, EVENT_SHOWN, self._user_id(request), {})
         return self.json(
             {
                 "ssid": access.ssid,

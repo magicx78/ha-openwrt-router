@@ -11,6 +11,8 @@ import { placementError } from './placementModel';
 
 export const PAUSE_MS = 1000;
 export const MAX_WALK_MS = 15 * 60_000;
+/** A room normally takes about ten seconds; from here on the card says why it may take longer. */
+export const SLOW_MS = 25_000;
 
 const statusOf = (err: unknown): number | null => (err instanceof TopologyFetchError ? err.status : null);
 
@@ -26,6 +28,9 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
   /** The last answer to "who has just joined?"; null before asking. */
   const [found, setFound] = useState<Found | null>(null);
   const [finding, setFinding] = useState(false);
+  /** Rooms kept in this walk, newest last; null before the first walk. */
+  const [kept, setKept] = useState<string[] | null>(null);
+  const [slow, setSlow] = useState(false);
   const measuringRef = useRef<string | null>(null);
   const restart = useRef(true);
   const alive = useRef(true);
@@ -75,6 +80,13 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
   }, []);
 
   useEffect(() => {
+    setSlow(false);
+    if (measuring === null) return undefined;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [measuring]);
+
+  useEffect(() => {
     if (!walking || device === null) return undefined;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +107,7 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
           // A tap during this request began a new room: its readings count from the next one on.
           if (room !== null && !restart.current && next.samples >= next.needed) {
             finish(null);
-            await change(() => api.keep(device, room), 'keep');
+            if (await change(() => api.keep(device, room), 'keep')) setKept(before => [...(before ?? []), room]);
           }
         } catch (err) {
           if (stopped) return;
@@ -111,11 +123,11 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
   }, [api, change, device, finish, walking]);
 
   return {
-    data, status, error, device, walking, sample, measuring, found, finding,
+    data, status, error, device, walking, sample, measuring, slow, kept, found, finding,
     find: () => void find(),
     choose: (next: string) => { setSample(null); setFound(null); setMac(next); },
     forget: () => { setSample(null); setFound(null); setMac(''); void change(() => api.load()); },
-    start: () => { setSample(null); setFound(null); setWalking(true); },
+    start: () => { setSample(null); setFound(null); setKept([]); setWalking(true); },
     stop: () => { setWalking(false); finish(null); },
     measure: (room: string) => { restart.current = true; finish(room); },
     near: (id: string, near: string | null) => change(() => api.near(id, near)),

@@ -99,7 +99,7 @@
   "Danach verteilt in diesem Netz niemand mehr Adressen. Neue Geräte kommen nicht ins Netz, nach und nach auch die anderen nicht. Richtig ist das nur, wenn ein anderes Gerät es übernimmt.": "Afterwards nobody hands out addresses in this network. New devices cannot join, and little by little the others cannot either. This is right only if another device takes over.",
   "IPv6-Adressen verteilt der Router in diesem Netz dann auch nicht mehr.": "The router then also stops handing out IPv6 addresses in this network.",
   "Bitte prüfe die Änderung genau.": "Please check the change carefully.",
-  "Das Ändern ist noch nicht freigegeben.": "Changing is not released yet.",
+  "Diese Änderung ist noch nicht freigegeben. Du siehst nur, was sie bewirken würde.": "This change has not been released yet. You only see what it would do.",
   "Schalte zuerst „Änderungen erlauben“ ein.": "Switch on “Allow changes” first.",
   "Gerade läuft schon eine Änderung oder eine Suche. Warte einen Moment.": "A change or a search is already running. Wait a moment.",
   "Gerade bekommt ein Router ein Update. Versuche es danach noch einmal.": "A router is being updated right now. Try again afterwards.",

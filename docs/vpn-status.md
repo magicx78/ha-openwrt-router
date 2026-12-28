@@ -37,6 +37,9 @@ Fehlt eines davon, steht im Panel der Grund. Läuft oder nicht zeigt es trotzdem
 Die Mengen zählt der Router seit dem Start des Tunnels, aus seiner Sicht: „Empfangen“ kam von der Gegenstelle.
 Namen kommen aus der Beschreibung der Gegenstelle in LuCI; ohne Beschreibung steht „Ohne Namen“.
 
+**Erlaubte Netze:** Der Router nennt sie in dieser Antwort erst, wenn sich die Gegenstelle einmal verbunden hat. Bis dahin
+stehen dort die eingetragenen, sobald Home Assistant die Zugänge per SSH gelesen hat ([remote-access.md](remote-access.md)).
+
 ## Schlüssel und Datenschutz
 
 - **Private und geteilte Schlüssel werden nie gelesen.** Der Router lässt sie in dieser Antwort selbst weg.
