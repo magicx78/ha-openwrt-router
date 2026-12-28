@@ -16,6 +16,14 @@
 .remote-ports li > .remote-switch:has(.remote-ask, .simple-note, .guest-error) { grid-column: 1 / -1; grid-row: auto; }
 .remote-ports li > .remote-switch:has(.remote-ask, .simple-note, .guest-error) .simple-link { margin-top: 8px; }
 
+/* a phone: the button below the text, as in every other list */
+.remote-ports .simple-note { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .remote-ports li { grid-template-columns: minmax(0, 1fr); }
+  .remote-ports li > .remote-switch { grid-column: 1; grid-row: auto; align-self: auto; }
+  .remote-ports li > .remote-switch .simple-link { margin-top: 10px; }
+}
+
 /* a table with a button in every line (SwitchTable): text wraps instead of running out of a tablet */
 .switch-table th, .switch-table td { white-space: normal; overflow-wrap: break-word; vertical-align: middle; }
 .switch-table .switch-cell { width: 1%; white-space: nowrap; color: var(--text-secondary); }

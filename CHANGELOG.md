@@ -8,6 +8,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - **„Aus dem Internet erreichbar“ am Handy:** Der Knopf „Einschalten“ war nur halb so breit wie „Ausschalten“ bei den anderen
   Einträgen. Jetzt sind alle gleich breit.
+- **VPN und DynDNS am Handy:** Beim Schalten einzelner Zugänge lief ein langer Internet-Name unter den Knopf, und das Schild
+  „Eingeschaltet“ brach mitten im Wort um. Der Knopf steht am Handy jetzt unter dem Text.
+- **Kleine Dashboard-Karte am Handy:** Vier Felder stehen jetzt zwei mal zwei statt drei oben und eines unten.
 
 ## [1.80.0] - 2026-12-28
 

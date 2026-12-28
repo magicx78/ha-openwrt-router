@@ -229,7 +229,7 @@
 
 /* ── One button on its own: the whole width on a phone, as wide as its text otherwise ── */
 @media (max-width: 640px) {
-  .owl-scope :is(.guest-row__head, .pause-buttons, .switch-table td, .dhcp-row, .cfg-rrow, .cfg-vrow, .wall-cell, .wall-line, .view-header, .cfg-header, .remote-ports li > .remote-switch:not(:has(.remote-ask, .simple-note, .guest-error))) { --lone: auto; }
+  .owl-scope :is(.guest-row__head, .pause-buttons, .switch-table td, .dhcp-row, .cfg-rrow, .cfg-vrow, .wall-cell, .wall-line, .view-header, .cfg-header) { --lone: auto; }
   .owl-scope :is(.guest-row__head, .cfg-header) > button { flex: 1 1 auto; }
   .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .ilog__btn, .wall-text) { width: var(--lone, 100%); }
 }

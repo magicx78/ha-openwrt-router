@@ -29,7 +29,7 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
   const ddns: Ddns = {
     name: 'DuckDNS', state: 'running', reason: null, switch: 'switch.beispiel_duckdns',
     entries: ['duckdns_haus', 'duckdns_garten'].map((name, i) => ({
-      name, enabled: true, switch: `switch.beispiel_duckdns_${i}`, state: 'running', reason: null, last_update: now - 5_400 * (i + 1), address_ok: true as boolean | null, domain: `beispiel${i + 1}.example.org`, ip: '198.51.100.99',
+      name, enabled: true, switch: `switch.beispiel_duckdns_${i}`, state: 'running', reason: null, last_update: now - 5_400 * (i + 1), address_ok: true as boolean | null, domain: ['beispiel1.example.org', 'ein-ziemlich-langer-beispielname-garten.example.org'][i], ip: '198.51.100.99',
     })),
   };
   const routers = [{ id: 'gw', name: 'Hauptrouter', known: true, tunnels: [wg0], ddns: null as Ddns | null }];
