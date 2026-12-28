@@ -79,7 +79,7 @@ ha-openwrt-router/
 │   ├── setup_guide.py          # Startassistent (docs/setup-guide.md): reine Logik zu den guide_*/rights_*-Schritten in config_flow; Adressprüfung api.async_check_address; Option acl_auto_deploy
 │   ├── guest_wifi.py           # Gäste-WLAN mit QR-Code (docs/guest-wifi.md): Regeln, Freigabe, drei Routen; einziger Nutzer von api.async_read_wireless_secrets, nur lesend; das Passwort steht nur in der Antwort von /show
 │   ├── vpn_status.py           # VPN-Status WireGuard (docs/vpn-status.md), nur lesend und nur bei offenem Panel; einziger Nutzer von api.async_read_wireguard; nie private oder geteilte Schlüssel, nie `uci network` oder `wg show dump`
-│   ├── remote_*.py            # Fernzugriff schalten (docs/remote-access.md): Regeln läuft/Problem/aus (remote_model, reine Logik), Sensoren und Schalter für WireGuard und DDNS (remote_entities), Portfreigaben als Schalter alle 10 min gelesen (remote_ports, Option port_switches, ab Werk aus), SSH-Befehle ohne HA-Import (remote_shell, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_remote_test.py); einzige Nutzer von api.async_set_tunnel, async_set_ddns, async_set_firewall_enabled; der Fehlertext von ddns-scripts enthält Tokens und wird nie geloggt
+│   ├── remote_*.py            # Fernzugriff schalten (docs/remote-access.md): Regeln läuft/Problem/aus (remote_model, reine Logik), Sensoren und Schalter für WireGuard und DDNS (remote_entities), Portfreigaben als Schalter alle 10 min gelesen (remote_ports, Option port_switches, ab Werk aus), SSH-Befehle ohne HA-Import (remote_shell, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_remote_test.py); einzige Nutzer von api.async_set_tunnel, async_set_ddns, async_set_firewall_enabled; der Fehlertext von ddns-scripts enthält Tokens und wird nie geloggt; Öffnen auf Zeit mit gespeichertem Ende und Aktion open_for (remote_timer), DynDNS-Name gegen die echte Adresse (remote_address, public_ip; Option ddns_address_check), VPN-Verbindungen als Ereignis (remote_visits, event.py; Option vpn_events, ab Werk aus)
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
 │   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)
@@ -131,6 +131,7 @@ ha-openwrt-router/
 api.py          ← ALLE HTTP/SSH-Calls. Nie woanders.
 snmp_api.py     ← ALLE SNMP-Calls. Nie woanders.
 release_api.py  ← ALLE Calls an openwrt.org. Nie woanders, nie mit Angaben über Router oder Nutzer.
+public_ip.py    ← EINZIGER Weg zur eigenen Internet-Adresse (Standort-Dienst von HA), ohne Angaben über Router oder Nutzer.
 wake.py         ← Einziger Sender des Wecksignals (Wake-on-LAN). Kein Router-Aufruf.
 coordinator.py  ← Polling (60s, adaptiv: 120s bei CPU-Last, 300s bei SSH-Fallback)
 sensor.py       ← Lesen aus coordinator.data — kein Netzwerk

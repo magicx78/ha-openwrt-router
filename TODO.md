@@ -53,10 +53,12 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (57)
+### Braucht die echte Anlage (58)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **DynDNS-Adressprüfung hinter der FRITZ!Box ansehen:** Steht nach etwa einer Stunde unter „VPN & DynDNS“ bei
+  jedem Eintrag „ja“? Nur ansehen. (Fernzugriff)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -1334,6 +1336,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 - [x] **Fernzugriff schalten** (2026-12-28, Wunsch des Nutzers): WireGuard, DuckDNS und vorhandene Portfreigaben sehen
   und schalten, auch per Automation, Meldung bei Störung (docs/remote-access.md). Geprüft mit simulierten Routern, im
   Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echte Router offen.
+- [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
+  prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
   - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des
     letzten Kontakts und Datenmengen stehen da.
 

@@ -159,6 +159,8 @@ BUNDLE_VERSIONS = {
     "565eaa86b1b441c931a1f6a299d0ee74ca796e5e14ec511c6e9da134784492bf": "20261228-autotargets-1",
     # remote access: VPN, DynDNS and port openings can be switched
     "cb90d6b50626e04d22b007091938f467287d4dd0664b5c3756d2253488e5054a": "20261228-remote-1",
+    # remote access: open for some hours only, does the DDNS name point home
+    "25fe40394369cf5e9fa8135e0fcc5c0692b8e6974918cc70ca2ae8d63f21df6e": "20261228-remote-2",
 }
 
 CDN_HOSTS = (

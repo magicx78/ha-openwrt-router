@@ -26,7 +26,7 @@
               "wired_presence_devices": "Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.",
               "wired_presence_away_minutes": "Dazu kommen etwa 5 Minuten, bis der Router ein stilles Gerät vergisst. Empfehlung: 10. Mehr hilft bei Geräten, die viel schlafen, zum Beispiel Druckern.",
               "port_switches": "Jede vorhandene Portfreigabe dieses Routers bekommt einen Schalter, zum Beispiel für Automationen. Angelegt oder gelöscht wird nichts. Empfehlung: aus, außer du willst Ports aus Home Assistant öffnen und schließen.",
-              "vpn_events": "Je WireGuard-Tunnel meldet eine Ereignis-Entität, wenn sich ein Gerät verbindet oder geht, zum Beispiel für eine Nachricht. Der Router wird dafür jede Minute gefragt, und im Verlauf von Home Assistant steht dann, wer das VPN wann benutzt hat. Empfehlung: aus, außer du willst die Nachricht.",
+              "vpn_events": "Meldet je Tunnel, wenn sich ein Gerät per VPN verbindet oder geht. Der Router wird dafür jede Minute gefragt, und im Verlauf steht dann, wer das VPN wann benutzt hat. Empfehlung: aus, außer du willst eine Nachricht.",
               "ddns_address_check": "Vergleicht jede halbe Stunde die Adresse deines DuckDNS- oder DynDNS-Namens mit deiner wirklichen Internet-Adresse. Steht noch ein Router davor, fragt Home Assistant dafür seinen eigenen Standort-Dienst. Empfehlung: an."
             }
           },

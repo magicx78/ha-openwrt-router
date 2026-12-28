@@ -17,6 +17,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
   - Schalten dürfen nur Administratoren und Automationen. Ist gerade jemand über das VPN verbunden, wird erst der zweite
     Druck angenommen, eine Automation nie. „Aus“ gilt bei VPN und DuckDNS nur bis zum Neustart des Routers.
   - Blueprint „Fernzugriff gestört“: Meldung bei einer Störung und wenn es wieder geht.
+- **VPN oder Portfreigabe nur für eine Zeit öffnen:** im Panel „Nur 1 Stunde“, „Nur 4 Stunden“ oder „Nur 24 Stunden“, in
+  Automationen die neue Aktion `openwrt_router.open_for`. Home Assistant schaltet danach von selbst wieder aus, auch nach
+  einem Neustart, und meldet unter „Reparaturen“, wenn das nicht klappt.
+- **Zeigt DuckDNS auf deinen Anschluss?** Home Assistant vergleicht den Namen alle 30 Minuten mit der wirklichen
+  Internet-Adresse (Option `ddns_address_check`, ab Werk an). Neue Gründe am Sensor: `wrong_address`, `private_address`.
+- **Nachricht, wenn sich jemand per VPN verbindet:** Option `vpn_events` (ab Werk aus), Ereignis-Entität je Tunnel und
+  Blueprint „VPN-Verbindung melden“.
 
 ### Fixed
 

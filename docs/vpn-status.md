@@ -62,5 +62,5 @@ Abfrage, und höchstens alle 20 Sekunden, egal wie viele zusehen.
 - Kommen die Schnittstellen eines Routers nur über SSH, ist nicht erkennbar, ob er WireGuard hat. Das steht
   dann im Tab.
 
-Beispieldaten: `npm run dev`, dann `/?vpnmock` oder `/?vpnmock=down` (weitere: `off`, `ddns`, `ddnsproblem`, `idle`, `two`, `missing`,
+Beispieldaten: `npm run dev`, dann `/?vpnmock` oder `/?vpnmock=down` (weitere: `off`, `ddns`, `ddnsproblem`, `ddnswrong`, `timed`, `idle`, `two`, `missing`,
 `denied`, `unreachable`, `none`).

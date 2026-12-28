@@ -5,7 +5,7 @@ import { TermLabel } from '../glossary/Glossary';
 import { formatBytes } from '../utils/format';
 import type { Ddns, VpnApi, VpnData, VpnPeer, VpnTunnel } from './vpnApi';
 import { useVpn } from './useVpn';
-import { agoText, allDdns, allTunnels, ddnsReason, ddnsStateText, lastText, peerName, stateText, tunnelTitle, unknownText } from './vpnModel';
+import { addressText, agoText, allDdns, allTunnels, ddnsReason, ddnsStateText, lastText, peerName, stateText, tunnelTitle, unknownText } from './vpnModel';
 import { DdnsSwitch, TunnelSwitch } from './VpnSwitches';
 
 const COLUMNS = ['Gegenstelle', 'Zustand', 'Letzter Handshake', 'Empfangen', 'Gesendet'];
@@ -49,7 +49,7 @@ function Peers({ tunnel, admin, checkedAt, title }: { tunnel: VpnTunnel; admin: 
   );
 }
 
-const DDNS_COLUMNS = ['Eintrag', 'Zustand', 'Letzte Meldung'];
+const DDNS_COLUMNS = ['Eintrag', 'Zustand', 'Letzte Meldung', 'Zeigt auf deinen Anschluss'];
 const DDNS_ADMIN_COLUMNS = ['Internet-Name', 'Gemeldete Adresse'];
 
 function DdnsEntries({ ddns, admin, checkedAt, title }: { ddns: Ddns; admin: boolean; checkedAt: number; title: string }) {
@@ -65,6 +65,7 @@ function DdnsEntries({ ddns, admin, checkedAt, title }: { ddns: Ddns; admin: boo
               <th scope="row">{e.name ?? '—'}</th>
               <td className={e.state === 'running' ? 'vpn-state vpn-state--on' : 'vpn-state'}>{ddnsStateText(e)}{e.state === 'problem' && `: ${ddnsReason(e.reason)}`}</td>
               <td title={e.last_update === null ? undefined : new Date(e.last_update * 1000).toLocaleString('de-DE')}>{e.last_update === null ? 'unbekannt' : agoText(e.last_update, checkedAt)}</td>
+              <td>{addressText(e)}</td>
               {admin && (
                 <>
                   <td>{e.domain ?? '—'}</td>

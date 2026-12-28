@@ -10,7 +10,7 @@ function peer(name: string | null, ago: number | null, rx: number, tx: number, n
   };
 }
 
-export const VPN_SCENARIOS = ['usual', 'idle', 'down', 'off', 'ddns', 'ddnsproblem', 'two', 'missing', 'denied', 'unreachable', 'none'] as const;
+export const VPN_SCENARIOS = ['usual', 'idle', 'down', 'off', 'ddns', 'ddnsproblem', 'ddnswrong', 'timed', 'two', 'missing', 'denied', 'unreachable', 'none'] as const;
 
 export function mockVpn(scenario = 'usual', admin = true): VpnData {
   const now = Math.floor(Date.now() / 1000);
@@ -20,11 +20,11 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     peer('Laptop', 9_800, 22_000_000, 310_000_000, 13, now),
     peer(null, null, 0, 0, 14, now),
   ];
-  const wg0 = { name: 'wg0', up: true as boolean | null, problem: false, switch: 'switch.beispiel_wireguard_wg0', status: 'ok' as VpnStatus, listen_port: 51820, peers: peers as VpnPeer[] | null };
+  const wg0 = { name: 'wg0', up: true as boolean | null, problem: false, switch: 'switch.beispiel_wireguard_wg0', open_until: null as string | null, status: 'ok' as VpnStatus, listen_port: 51820, peers: peers as VpnPeer[] | null };
   const ddns: Ddns = {
     name: 'DuckDNS', state: 'running', reason: null, switch: 'switch.beispiel_duckdns',
     entries: ['duckdns_haus', 'duckdns_garten'].map((name, i) => ({
-      name, state: 'running', reason: null, last_update: now - 5_400 * (i + 1), domain: `beispiel${i + 1}.example.org`, ip: '198.51.100.99',
+      name, state: 'running', reason: null, last_update: now - 5_400 * (i + 1), address_ok: true as boolean | null, domain: `beispiel${i + 1}.example.org`, ip: '198.51.100.99',
     })),
   };
   const routers = [{ id: 'gw', name: 'Hauptrouter', known: true, tunnels: [wg0], ddns: null as Ddns | null }];
@@ -34,6 +34,11 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     Object.assign(ddns.entries[1], { state: 'problem', reason: 'never_accepted', last_update: null });
     routers[0].tunnels.length = 0;
   }
+  if (scenario === 'ddnswrong') {
+    Object.assign(ddns, { state: 'problem', reason: 'wrong_address' });
+    Object.assign(ddns.entries[0], { state: 'problem', reason: 'wrong_address', address_ok: false });
+  }
+  if (scenario === 'timed') wg0.open_until = new Date((now + 3_600) * 1000).toISOString();
   if (scenario === 'off') {
     Object.assign(wg0, { up: false, peers: [] });
     Object.assign(ddns, { state: 'off', entries: ddns.entries.map(e => ({ ...e, state: 'off' })) });
@@ -57,7 +62,7 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     routers: routers.map(r => ({
       ...r,
       ddns: r.ddns && { ...r.ddns, switch: undefined, entries: r.ddns.entries.map(({ domain: _d, ip: _i, ...e }) => e) },
-      tunnels: r.tunnels.map(({ listen_port: _port, switch: _switch, ...t }) => ({
+      tunnels: r.tunnels.map(({ listen_port: _port, switch: _switch, open_until: _until, ...t }) => ({
         ...t, peers: t.peers && t.peers.map(({ key_hint: _k, endpoint: _e, allowed_ips: _a, ...p }) => p),
       })),
     })),

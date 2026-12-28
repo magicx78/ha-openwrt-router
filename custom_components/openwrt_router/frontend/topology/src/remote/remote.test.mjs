@@ -27,9 +27,11 @@ test('a press is one Home Assistant action on that entity', async () => {
   const set = M.createSetSwitch(() => ({ callService: async (...args) => { calls.push(args); } }));
   await set('switch.a', false);
   await set('switch.a', true);
+  await set('switch.a', true, 4);
   assert.deepEqual(calls, [
     ['switch', 'turn_off', {}, { entity_id: 'switch.a' }, false],
     ['switch', 'turn_on', {}, { entity_id: 'switch.a' }, false],
+    ['openwrt_router', 'open_for', { duration: { hours: 4 } }, { entity_id: 'switch.a' }, false],
   ]);
   await assert.rejects(M.createSetSwitch(() => null)('switch.a', true));
   await assert.rejects(M.createSetSwitch(() => ({}))('switch.a', true));
@@ -42,6 +44,17 @@ test('a refusal is said in plain words, anything unknown never as a success', ()
   for (const err of [null, 'x', new Error('raw text'), { translation_key: 7 }]) {
     assert.equal(M.switchErrorText(err), 'Das hat nicht geklappt. Der Router hat die Änderung nicht bestätigt.');
   }
+});
+
+test('the end of a limited time, with the day unless it is today', () => {
+  const now = new Date(2026, 11, 28, 12, 0);
+  assert.equal(M.untilText(new Date(2026, 11, 28, 14, 30).toISOString(), now), '14:30');
+  assert.equal(M.untilText(new Date(2026, 11, 29, 9, 5).toISOString(), now), '29.12. 09:05');
+  const html = on => renderToStaticMarkup(React.createElement(M.SwitchControl, {
+    entity: 'switch.a', name: 'x', on, offText: 'a', onText: 'b', setSwitch: async () => {}, onDone: () => {}, openUntil: new Date().toISOString(),
+  }));
+  assert.match(html(true), /Schaltet sich von selbst aus/);
+  assert.doesNotMatch(html(false), /von selbst/);
 });
 
 test('the button names what it switches', () => {

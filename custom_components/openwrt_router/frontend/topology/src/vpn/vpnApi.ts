@@ -36,6 +36,8 @@ export interface VpnTunnel {
   problem: boolean;
   /** Administrators only: the switch entity; null = there is none. */
   switch?: string | null;
+  /** Administrators only: ISO time at which it switches off by itself. */
+  open_until?: string | null;
   status: VpnStatus;
   /** Administrators only. */
   listen_port?: number | null;
@@ -53,6 +55,8 @@ export interface DdnsEntry {
   reason: string | null;
   /** Epoch seconds; null = not known. */
   last_update: number | null;
+  /** Does the name point at this home? null = not checked. */
+  address_ok?: boolean | null;
   /** Administrators only. */
   domain?: string | null;
   ip?: string | null;
