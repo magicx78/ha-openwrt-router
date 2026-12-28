@@ -61,8 +61,8 @@ from .wifi_pass_model import plan_change
 _LOGGER = logging.getLogger(__name__)
 
 # The delivery latch, as firmware_engine.FIRMWARE_RELEASED: a code constant, no
-# option or user can flip it. Opened only with the owner's explicit approval.
-WIFI_PASSWORD_RELEASED: Final = False
+# option or user can flip it. Opened on 2026-12-28 with the owner's approval.
+WIFI_PASSWORD_RELEASED: Final = True
 
 DATA_KEY: Final = f"{DOMAIN}_wifi_password"
 STORE_KEY: Final = f"{DOMAIN}.wifi_password"

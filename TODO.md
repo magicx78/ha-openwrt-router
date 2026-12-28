@@ -53,8 +53,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Configuration Manager)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
-- [ ] **WLAN-Passwort ändern freigeben:** erster echter Lauf mit einem unwichtigen WLAN (Gäste), nur mit Ja des
-  Nutzers; das Passwort gibt er selbst ein. Danach `WIFI_PASSWORD_RELEASED = True`. (WLAN-Passwort)
+- [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
+  Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
   (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
@@ -724,8 +724,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] Eine Eingabe für alle Router mit Rückweg auf jedem Router, Liste der fehlenden Geräte, Karte und Tab.
   Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
-  (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Gesperrt durch
-  `wifi_pass_engine.WIFI_PASSWORD_RELEASED`.
+  (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Freigeschaltet am 28.12.2026
+  (`wifi_pass_engine.WIFI_PASSWORD_RELEASED`).
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 

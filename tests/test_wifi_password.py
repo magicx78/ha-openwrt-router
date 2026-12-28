@@ -669,8 +669,9 @@ async def test_not_during_an_update_or_a_channel_change(world: World) -> None:
     assert world.log == []
 
 
-def test_delivered_locked() -> None:
-    assert we.WIFI_PASSWORD_RELEASED is False
+def test_delivered_released() -> None:
+    """Released with the owner's approval; back to False stops everything."""
+    assert we.WIFI_PASSWORD_RELEASED is True
 
 
 async def test_locked_nothing_reaches_a_router(world: World) -> None:
