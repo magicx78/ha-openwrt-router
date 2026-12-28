@@ -171,7 +171,7 @@ BUNDLE_VERSIONS = {
     # 1.73.0: all of it together
     "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
     # addresses in the network (DHCP) of all routers
-    "PIN": "20261228-dhcp-2",
+    "d862fe700b703214e501c76c7b39ee4346f66143075f56c9cb6be3caedfbb6f8": "20261228-dhcp-2",
 }
 
 CDN_HOSTS = (

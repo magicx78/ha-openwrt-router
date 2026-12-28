@@ -4,7 +4,7 @@ Jedes Gerät braucht eine eigene Adresse, ein Router verteilt sie (DHCP). Diese 
 Gerät welche Adresse hat, warnt vor Fehlern und ändert auf Wunsch die Einstellungen. Nur für Administratoren.
 
 - **„Einfach“:** Zeile „Adressen im Netz“, dazu „Immer dieselbe Adresse“ beim aufgeklappten Gerät.
-- **„Experte“:** Enterprise-Tab „Adressen (DHCP)“ mit Bereich, Lease-Zeit, DNS, Gateway, freien Optionen, IPv6 und
+- **„Experte“:** Tab „Adressen (DHCP)“ unter Enterprise, Bereich „Router“, mit Bereich, Lease-Zeit, DNS, Gateway, freien Optionen, IPv6 und
   Reservierungen je Netz und Router.
 
 **Stand:** Ansehen und Ausprobieren geht, das Ändern ist noch gesperrt (`dhcp_engine.DHCP_CHANGES_RELEASED = False`). Geprüft

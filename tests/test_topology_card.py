@@ -55,7 +55,7 @@ BUNDLE_VERSIONS = {
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
     "91d7638e80b1ef94cef853ebb9acb2ebfd1ff00d574f1cdc026d07261e5be091": "20261228-names-1",
-    "PIN": "20261228-dhcp-2",
+    "c7c72083367c85bd089a03384bb551236aae9a6db24191b1658f430caebbdd73": "20261228-dhcp-2",
 }
 
 

@@ -703,7 +703,7 @@ class Dhcp:
                 )
             finally:
                 outcome.report(state == DONE)
-            if state == DONE:
+            if state in (DONE, UNCLEAR):
                 self._note_change(outcome, run, edit)
         return state
 
@@ -892,8 +892,14 @@ class Dhcp:
 
     # --- the list of changes ------------------------------------------------------------------------
 
-    @staticmethod
-    def _note_change(outcome: Any, run: Run, edit: model.Edit) -> None:
+    def _change_name(self, edit: model.Edit) -> str:
+        """The device as the panel calls it, or the network."""
+        if edit.type != "host":
+            return edit.key
+        known = self._names({edit.key}).get(edit.key, {}).get("name")
+        return str(known or (edit.after or edit.before or {}).get("name") or edit.key)
+
+    def _note_change(self, outcome: Any, run: Run, edit: model.Edit) -> None:
         """Tell the list of changes (change_log), where it is installed."""
         with contextlib.suppress(Exception):
             from .change_log import Change  # type: ignore[import-not-found]
@@ -902,7 +908,7 @@ class Dhcp:
                 Change(
                     kind=CHANGE_KINDS[edit.type],
                     ref=f"{run.entry_id}|{edit.type}|{edit.key}",
-                    name=str((edit.after or edit.before or {}).get("name") or edit.key),
+                    name=self._change_name(edit),
                     before=model.plain(edit.before),
                     after=model.plain(edit.after),
                 )
@@ -938,7 +944,8 @@ class Dhcp:
         except DhcpError as err:
             _LOGGER.debug("DHCP change not taken back (%s)", err.reason)
         else:
-            await task
+            # whoever waits may give up; the change on the router goes on
+            await asyncio.shield(task)
             if self.run is not None and self.run.state == DONE:
                 return
         raise HomeAssistantError(
