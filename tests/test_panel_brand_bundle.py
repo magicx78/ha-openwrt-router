@@ -172,6 +172,8 @@ BUNDLE_VERSIONS = {
     "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
     # 1.74.0: all of it together
     "b87e858570ba56ddd4848e92977709e6c9f35e14017fbfaaf094dc8b0be8008f": "20261228-r174-1",
+    # walk with a phone: says what is saved
+    "5ff06e03dc3d08026c271063834068d48ec27122e3822909aba294aa4db80e06": "20261228-walk-1",
 }
 
 CDN_HOSTS = (

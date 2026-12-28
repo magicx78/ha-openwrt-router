@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Rundgang zum Aufstellen der Router:** Die Karte sagt jetzt deutlich, ob schon ein Raum gespeichert ist, bestätigt jeden
+  gemessenen Raum und meldet am Ende, wenn keiner gespeichert wurde. Der Knopf heißt „Raum messen und speichern“. Dauert
+  eine Messung länger, steht dabei, woran es liegen kann.
+
 ## [1.74.0] - 2026-12-28
 
 ### Added
