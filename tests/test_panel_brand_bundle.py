@@ -175,6 +175,8 @@ BUNDLE_VERSIONS = {
     # 1.75.0: all parts of the release together
     "ac77e45a071b1bdd8254457527af1a313e4fb0b921d3e1316ee006cdc00769d9": "20261228-r175-1",
     "bb548893d86dac41e12df0f66a1f4e49dd7990c2342680d039064418f8e22331": "20261228-fwline-3",
+    # 1.76.0: all parts of the release together
+    "d438cd8788e3bb39b47aeeab4ff9edd1a06f46c6a5182beb40e4302d0b1bd6d6": "20261228-r176-1",
 }
 
 CDN_HOSTS = (
