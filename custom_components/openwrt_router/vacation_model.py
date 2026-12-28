@@ -206,11 +206,13 @@ def one_per_phone(
 ) -> list[dict[str, str]]:
     """Each phone once: ``twins`` maps an entity target to its service target.
 
-    A stored choice stays the one that is shown. Two devices with the same
+    A stored choice stays the one that is shown, as long as it exists. Two devices with the same
     name get a number, else nobody can tell the rows apart.
     """
+    exists = {item["id"] for item in found}
+    kept = exists.intersection(chosen)
     hidden = {
-        entity if service in chosen and entity not in chosen else service
+        entity if service in kept and entity not in kept else service
         for entity, service in twins.items()
     }
     rows, seen = [], {}

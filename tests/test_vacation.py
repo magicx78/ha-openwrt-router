@@ -741,6 +741,9 @@ async def test_each_phone_is_offered_once(trip: Trip) -> None:
     # what was chosen before keeps its row
     trip.trip.config = vm.VacationConfig(notify=("service:mobile_app_my_phone",))
     assert offered() == [("service:mobile_app_my_phone", "my phone"), *others]
+    # its service is gone: the phone itself is still offered
+    del trip.hass.services.async_services_for_domain.return_value["mobile_app_my_phone"]
+    assert offered() == [("entity:notify.my_phone", "My Phone"), *others]
 
 
 # --- the switch -------------------------------------------------------------------------
