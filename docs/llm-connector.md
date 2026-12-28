@@ -97,13 +97,13 @@ Dort gibt es alle lesenden Werkzeuge und die folgenden. **`/api/mcp/openwrt_rout
 | Werkzeug | Was es tut | Bestätigung |
 |---|---|---|
 | `router_controls` | Liest, was sich an einem Router schalten lässt: WLAN-Netze (auch ausgeschaltete) und Dienste | – |
-| `refresh_routers` | Fragt einen Router oder alle sofort neu ab | nein |
+| `refresh_routers` | Fragt einen Router oder alle sofort neu ab und wartet darauf; `new_data` ist falsch, wenn ein Router nicht geantwortet hat | nein |
 | `run_network_test` | Startet die Netzwerkdiagnose von Home Assistant einmal (Modul muss an sein) | nein |
 | `create_backup` | Legt eine Sicherung im Configuration Manager an (Option muss an sein), ohne Inhalt in der Antwort | nein |
 | `check_package_updates` | Fragt nach Paket-Updates, installiert nichts | nein |
 | `wake_device` | Weckt ein Gerät (Wake-on-LAN) | nein |
 | `name_device` | Gibt einem Gerät deinen eigenen Namen und nennt den alten | nein |
-| `set_wifi_network` | Schaltet ein WLAN-Netz eines Routers ein oder aus | beim Ausschalten |
+| `set_wifi_network` | Schaltet ein WLAN-Netz eines Routers ein oder aus; `enabled` nennt den Zustand, den der Router danach meldet (`null`: keine Antwort) | beim Ausschalten |
 | `restart_service` | Startet einen Dienst eines Routers neu | ja |
 | `reload_wifi` | Lädt das WLAN eines Routers neu | ja |
 | `reboot_router` | Startet einen Router neu | ja |
@@ -119,7 +119,8 @@ Dort gibt es alle lesenden Werkzeuge und die folgenden. **`/api/mcp/openwrt_rout
   OpenWrt-Updates, Freigaben der Selbstheilung, Internet-Pause, Suche nach Nachbar-WLANs, Passwörter lesen,
   Optionen ändern.
 - **Grenze:** höchstens 20 Aktionen in zehn Minuten je Benutzer, Rückfragen zählen mit (`action_limit`).
-- **Audit-Log:** jede ausgeführte oder gescheiterte Aktion einzeln (`llm_connector.action`) mit Benutzer, Werkzeug, Router und Ergebnis.
+- **Audit-Log:** jede ausgeführte oder gescheiterte Aktion einzeln (`llm_connector.action`) mit Benutzer, Werkzeug, Router und Ergebnis. Der Eintrag gehört zum
+  Router und steht auch in dessen Diagnose.
 
 Zusätzliche Codes: `unknown_device`, `unknown_network`, `unknown_service`, `not_available` (Modul aus oder
 Entität nicht verfügbar), `action_refused` (vom Schutz oder Modul abgelehnt) und `action_failed`, oft mit einem
@@ -250,4 +251,6 @@ schalten oder ändern können.
 - `radio_plan` nennt höchstens 8 Konflikte, `findings_total` zählt alle.
 - `self_healing_status` zeigt keine Eskalation.
 - Geprüft am 2026-12-27 über den echten MCP-Server eines Test-Home-Assistant (2026.12.3) mit einem simulierten
-  Router. An einer echten Anlage und mit Claude Desktop oder Claude Code steht die Prüfung noch aus.
+  Router, am 2026-12-27 und 2026-12-28 auch an einer echten Anlage über claude.ai: alle lesenden Werkzeuge, Neu-Abfragen,
+  Netzwerkdiagnose und ein WLAN aus und wieder an. Neustarts von Routern und Diensten sowie Claude Desktop und
+  Claude Code sind dort noch nicht geprüft.
