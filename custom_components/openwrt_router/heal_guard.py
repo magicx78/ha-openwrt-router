@@ -52,13 +52,16 @@ import logging
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 from weakref import WeakKeyDictionary
 
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DEFAULT_SERVICES, DOMAIN
+
+if TYPE_CHECKING:
+    from .change_log import Change
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -98,6 +101,7 @@ class ManualAction(StrEnum):
     WIFI_PASSWORD = "wifi.password"
     ROUTER_REBOOT = "router.reboot"
     ROUTER_FIRMWARE = "router.firmware"
+    ROUTER_REPLACE = "router.replace"
     INTERNET_PAUSE = "internet.pause"
     INTERNET_RESUME = "internet.resume"
     TUNNEL_UP = "tunnel.up"
@@ -108,6 +112,11 @@ class ManualAction(StrEnum):
     VPN_DEVICE_REMOVE = "vpn.device_remove"
     PORT_OPEN = "port.open"
     PORT_CLOSE = "port.close"
+    PORT_ADD = "port.add"
+    PORT_CHANGE = "port.change"
+    PORT_REMOVE = "port.remove"
+    DHCP_CHANGE = "dhcp.change"
+    FIREWALL_CHANGE = "firewall.change"
 
 
 class ManualResult(StrEnum):
@@ -139,6 +148,7 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.WIFI_PASSWORD: "panel.wifi_password",
     ManualAction.ROUTER_REBOOT: "button.reboot",
     ManualAction.ROUTER_FIRMWARE: "panel.firmware_update",
+    ManualAction.ROUTER_REPLACE: "panel.replace_router",
     ManualAction.INTERNET_PAUSE: "switch.internet_pause",
     ManualAction.INTERNET_RESUME: "switch.internet_pause",
     ManualAction.TUNNEL_UP: "switch.wireguard",
@@ -149,6 +159,11 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.VPN_DEVICE_REMOVE: "panel.vpn_device",
     ManualAction.PORT_OPEN: "switch.port_forward",
     ManualAction.PORT_CLOSE: "switch.port_forward",
+    ManualAction.PORT_ADD: "panel.port_forward",
+    ManualAction.PORT_CHANGE: "panel.port_forward",
+    ManualAction.PORT_REMOVE: "panel.port_forward",
+    ManualAction.DHCP_CHANGE: "panel.dhcp",
+    ManualAction.FIREWALL_CHANGE: "panel.firewall",
 }
 # Giving a device its internet back is never refused: it only takes a block
 # away and touches nothing a repair works on.
@@ -196,6 +211,12 @@ class ManualOutcome:
     """What the press reports back: ``failed()`` or ``report(success)``."""
 
     ok: bool = True
+    changes: list[Change] = field(default_factory=list)
+
+    def note(self, change: Change) -> None:
+        """What this write changes, for the list with the way back
+        (change_log.py). Best said before the router call."""
+        self.changes.append(change)
 
     def report(self, success: Any) -> None:
         """The router call returned ``success`` (False: not accepted)."""
@@ -519,6 +540,22 @@ async def _async_finish(
         raise cancelled
 
 
+def _list_changes(press: _Press, outcome: ManualOutcome, ok: bool) -> None:
+    """Hand the write to the list of changes; never raises."""
+    from .change_log import async_record_change
+
+    for change in outcome.changes or [None]:
+        async_record_change(
+            press.hass,
+            press.entry_id,
+            str(press.action),
+            change,
+            press.context,
+            ok=ok,
+            target=press.target,
+        )
+
+
 def _prepare(
     hass: HomeAssistant | None,
     entry_id: str,
@@ -578,12 +615,15 @@ async def async_manual_action(
     try:
         yield outcome
     except Exception:
+        _list_changes(press, outcome, False)
         await _async_finish(press, ManualResult.FAILED)
         raise
     except BaseException:
+        _list_changes(press, outcome, False)
         # a cancel (or exit): audit at once, no user lookup
         await _async_finish(press, ManualResult.FAILED, look_up_user=False)
         raise
+    _list_changes(press, outcome, outcome.ok)
     await _async_finish(press, ManualResult.OK if outcome.ok else ManualResult.FAILED)
 
 

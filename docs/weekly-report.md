@@ -37,6 +37,8 @@ Ab Werk aus. Administratoren schalten sie im Bericht ein. Sie erscheint in Home 
 8 Uhr, mit Zahlen und einem Link, ohne Geräte- oder Routernamen. War Home Assistant länger als sieben
 Tage nach dem Wochenende aus, entfällt sie.
 
+Im [Urlaubsmodus](vacation-mode.md) kommt keine Benachrichtigung.
+
 Das Ereignis `openwrt_router_weekly_report_event` kommt immer, auch ohne Benachrichtigung. Felder:
 `start`, `end`, `problems` (Zahl oder leer = unbekannt), `new_devices`, `coverage` (0 bis 1).
 Beispiel für eine Meldung aufs Handy (der Gerätename ist ein Platzhalter):

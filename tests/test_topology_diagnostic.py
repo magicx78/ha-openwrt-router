@@ -44,21 +44,21 @@ class TestRouterIdFallback:
     def test_hostname_used_when_mac_absent(self):
         """Fix 5: No MAC field → fall back to hostname."""
         data = _make_data(router_info={
-            "hostname": "sECUREaP-gATEWAy",
+            "hostname": "Beispiel-gateway",
         })
         snapshot = build_topology_snapshot(data)
         router_node = next(n for n in snapshot["nodes"] if n["type"] == "router")
-        assert router_node["id"] == "sECUREaP-gATEWAy"
+        assert router_node["id"] == "Beispiel-gateway"
 
     def test_hostname_used_when_mac_empty_string(self):
         """Fix 5: Empty MAC string → fall back to hostname, not empty string."""
         data = _make_data(router_info={
             "mac": "",
-            "hostname": "sECUREaP-gATEWAy",
+            "hostname": "Beispiel-gateway",
         })
         snapshot = build_topology_snapshot(data)
         router_node = next(n for n in snapshot["nodes"] if n["type"] == "router")
-        assert router_node["id"] == "sECUREaP-gATEWAy"
+        assert router_node["id"] == "Beispiel-gateway"
         # Must not be empty string — that would break all edges
         assert router_node["id"] != ""
 

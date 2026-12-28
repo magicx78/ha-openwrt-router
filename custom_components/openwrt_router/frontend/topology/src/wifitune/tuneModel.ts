@@ -243,6 +243,7 @@ const AUTO_RESULT: Record<string, string> = {
   done: 'umgestellt',
   nothing_to_do: 'nichts zu tun',
   fleet_incomplete: 'nichts geändert, weil nicht alle Router erreichbar waren',
+  vacation: 'nichts geändert, weil der Urlaubsmodus an ist',
   night_rest: 'nichts geändert, weil die WLAN-Nachtruhe gerade ein Funkmodul ausgeschaltet hat',
   state_changed: 'nichts geändert, der Kanal wurde inzwischen von anderer Stelle umgestellt',
   rolled_back: 'Wechsel hat nicht geklappt, der alte Kanal ist wieder eingestellt',

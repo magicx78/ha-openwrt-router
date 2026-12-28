@@ -265,7 +265,10 @@ class WifiChecks(vmt.Checks):
         self.expect("cancel before apply", self.ask(wp.cancel_command()).ok, True)
         self.expect("cancelled", self.state(), "none")
         self.arm()
-        age = self.mesh_age()
+        # after a boot the two ends need a while to find each other
+        until = time.monotonic() + 60
+        while (age := self.mesh_age()) < 0 and time.monotonic() < until:
+            time.sleep(2)
         self.expect("the mesh link is up", age >= 0, True)
         began = time.monotonic()
         reply = self.apply()
@@ -342,6 +345,35 @@ class WifiChecks(vmt.Checks):
         self.expect("saved while off", self.saved(), [OLD, OLD])
         vm.sh(off % (0, 0) + "uci commit wireless; wifi up; sleep 12")
         self.passwords("switched on it has the new password", OLD, NEW)
+
+        # switched on again as api.set_wifi_state does it, beside the mesh:
+        # without the watch the access point may stay silent
+        channels = (
+            "for i in $(iw dev | awk '/Interface/{print $2}'); do "
+            "iw dev $i info | grep -q 'type AP' || continue; "
+            "iw dev $i info | grep -q 'channel [1-9]' && echo on || echo silent; done"
+        )
+        for watched in (False, True):
+            vm.sh(off % (1, 1) + "uci commit wireless; wifi reload; sleep 8")
+            if watched:
+                self.vm.put(wp.wake_command().encode(), "/tmp/command")
+                began = time.monotonic()
+                vm.sh('dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" </dev/null')
+                quick = time.monotonic() - began < 15
+                self.expect("the watch returns at once", quick, True)
+            vm.sh(off % (0, 0) + "uci commit wireless; wifi reload; sleep 45", 120)
+            seen = vm.sh(channels).split()
+            print("     access points", "watched:" if watched else "alone:", seen)
+        self.expect("all access points send", seen, ["on"] * 3)
+        self.expect("the mesh link is back", self.mesh_age() >= 0, True)
+        # every restart of a radio makes the watch longer: wait for its end
+        left = vm.sh(
+            "for n in $(seq 150); do set -- /tmp/ha-wifi-wake.*; "
+            '[ -d "$1" ] || break; sleep 1; done; [ -d "$1" ] && echo left || echo gone',
+            240,
+        )
+        self.expect("the watch ends and cleans up", left.strip(), "gone")
+        vm.sh("wifi up; sleep 12")
 
         # power cut before the confirmation
         self.arm(new=OTHER)
