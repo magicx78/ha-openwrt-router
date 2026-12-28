@@ -996,6 +996,9 @@
     "update_check_failed": {
       "message": "Checking for package updates failed: {error}"
     },
+    "firewall_trial": {
+      "message": "A change of the firewall is being tried out on this router. Confirm it or take it back first."
+    },
     "repair_running": {
       "message": "A Self-Healing repair is running on this router. The action was not run; try again when the repair has finished."
     },

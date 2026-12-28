@@ -19,6 +19,13 @@ FIREWALL_SECTION_RE: Final = re.compile(
 RC_UNSAVED_CHANGES: Final = 9
 RC_ADDRESS_IN_USE: Final = 10
 RC_NOT_THERE: Final = 11
+RC_FIREWALL_TRIAL: Final = 13
+# A firewall change waits for its confirmation (fw_shell.py): it goes back by
+# itself only while nobody else writes the file.
+_NO_TRIAL: Final = (
+    "[ ! -d /tmp/ha-firewall/applied ] || [ -s /tmp/ha-firewall/result ] "
+    f"|| exit {RC_FIREWALL_TRIAL}; "
+)
 # Peers made by Home Assistant; no command here touches another one.
 PEER_SECTION_PREFIX: Final = "ha_vpn_"
 _PEER_SECTION_RE: Final = re.compile(rf"{PEER_SECTION_PREFIX}[0-9a-f]{{8}}")
@@ -59,12 +66,14 @@ def firewall_command(section: str, enabled: bool) -> str:
     """Save ``enabled`` of one redirect or rule and load the firewall again.
 
     Ends with RC_UNSAVED_CHANGES, and changes nothing, when somebody left
-    changes unsaved on the router: saving would save theirs as well.
+    changes unsaved on the router: saving would save theirs as well. With
+    RC_FIREWALL_TRIAL while another firewall change is tried out.
     """
     if not FIREWALL_SECTION_RE.fullmatch(section):
         raise ValueError("not a firewall section")
     option = shlex.quote(f"firewall.{section}.enabled={'1' if enabled else '0'}")
     return (
+        f"{_NO_TRIAL}"
         f'[ -z "$(uci -q changes firewall)" ] || exit {RC_UNSAVED_CHANGES}; '
         f"uci set {option} && uci commit firewall && /etc/init.d/firewall reload"
     )
@@ -269,6 +278,7 @@ def _firewall_edit(before: str, edits: list[str], shown: Iterable[str]) -> str:
     )
     file = "/etc/config/firewall"
     return (
+        f"{_NO_TRIAL}"
         f'[ -z "$(uci -q changes firewall)" ] || exit {RC_UNSAVED_CHANGES}; {before}'
         f"b=$(mktemp) && cat {file} >$b || exit 1; "
         f"{{ {' && '.join(edits)} && uci commit firewall && "

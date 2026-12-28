@@ -996,6 +996,9 @@
     "update_check_failed": {
       "message": "Die Suche nach Paket-Updates ist fehlgeschlagen: {error}"
     },
+    "firewall_trial": {
+      "message": "Auf diesem Router wird gerade eine Änderung der Firewall ausprobiert. Bestätige sie zuerst oder nimm sie zurück."
+    },
     "repair_running": {
       "message": "Auf diesem Router läuft gerade eine Self-Healing-Reparatur. Die Aktion wurde nicht ausgeführt; bitte nach dem Ende der Reparatur erneut versuchen."
     },

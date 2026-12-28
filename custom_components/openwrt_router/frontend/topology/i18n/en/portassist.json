@@ -209,5 +209,6 @@
   "Etwas anderes": "Something else",
   "Du kennst die Portnummer aus der Anleitung": "You know the port number from the manual",
   "Auf welchem Gerät läuft der Dienst?": "Which device runs the service?",
-  "{0} Bei dir läuft Home Assistant ohne https: Dein Passwort ginge lesbar durchs Internet.": "{0} Your Home Assistant runs without https: your password would travel the internet in readable form."
+  "{0} Bei dir läuft Home Assistant ohne https: Dein Passwort ginge lesbar durchs Internet.": "{0} Your Home Assistant runs without https: your password would travel the internet in readable form.",
+  "Auf diesem Router wird gerade eine Änderung der Firewall ausprobiert. Bestätige sie oder nimm sie zurück, dann geht es hier weiter.": "A change of the firewall is being tried out on this router. Confirm it or take it back, then you can go on here."
 }

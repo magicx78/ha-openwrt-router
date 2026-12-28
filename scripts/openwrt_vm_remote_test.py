@@ -484,11 +484,19 @@ class RemoteChecks(vmt.Checks):
         vm.sh("uci set firewall.@defaults[0].synflood_protect=0")
         self.expect("unsaved change: nothing made", self.ssh(add(both)), 9)
         vm.sh("uci revert firewall")
+        # a firewall change on trial (fw_shell.py): nobody else writes
+        vm.sh("mkdir -p /tmp/ha-firewall/applied")
+        self.expect("a trial runs: nothing made", self.ssh(add(both)), 13)
+        switch = shell.firewall_command("@rule[0]", False)
+        self.expect("a trial runs: no switch", self.ssh(switch), 13)
+        vm.sh("echo confirmed >/tmp/ha-firewall/result")
+        self.expect("nothing changed so far", vm.sh("uci show firewall | md5sum"), before)
         self.expect("closed before", self.reach(), False)
         self.expect("two made over SSH", self.ssh(add(both)), 0)
         self.wait("open", self.reach, True)
         self.expect("the name arrives", show("name"), web["name"])
         self.expect("a range keeps its order", rules("192.0.2.11:7000-7002") > 0, True)
+        vm.sh("rm -rf /tmp/ha-firewall")
         self.expect("a second time: the name is taken", self.ssh(add(both)), 12)
 
         # one part OpenWrt does not understand: none of it stays

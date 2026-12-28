@@ -20,6 +20,7 @@ from datetime import timedelta
 from typing import Any, Final
 
 from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 
 from .api import OpenWrtResponseError
@@ -48,6 +49,18 @@ _DATA_KEY: Final = f"{DOMAIN}_port_switches"
 
 class PortRuleGoneError(OpenWrtResponseError):
     """The port forward is no longer on the router as it was."""
+
+
+def firewall_on_trial(hass: HomeAssistant, entry_id: str) -> bool:
+    """A change of the firewall (fw_engine.py) is tried out on this router.
+
+    Its way back fails when somebody else writes the file meanwhile. The
+    commands over SSH look for themselves; over ubus nobody can.
+    """
+    run = getattr(hass.data.get(f"{DOMAIN}_firewall"), "run", None)
+    return getattr(run, "state", None) == "running" and any(
+        r.entry_id == entry_id for r in run.routers
+    )
 
 
 def ports_allowed_signal(entry_id: str) -> str:
@@ -189,6 +202,10 @@ class PortController:
 
     async def async_set(self, key: str, enabled: bool, context: Context | None) -> None:
         """Turn one port forward on or off and check it on the router."""
+        if firewall_on_trial(self.hass, self.entry_id):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="firewall_trial"
+            )
         action = ManualAction.PORT_OPEN if enabled else ManualAction.PORT_CLOSE
         try:
             async with (

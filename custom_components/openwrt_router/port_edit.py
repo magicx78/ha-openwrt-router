@@ -66,10 +66,12 @@ from .remote_ports import (
     PortController,
     _answers,
     async_get_ports,
+    firewall_on_trial,
     ports_allowed_signal,
 )
 from .remote_shell import (
     FORWARD_SECTION_PREFIX,
+    RC_FIREWALL_TRIAL,
     RC_NOT_THERE,
     RC_UNSAVED_CHANGES,
 )
@@ -116,6 +118,7 @@ _ERRORS: Final = {
     "port_taken": 409,
     "too_special": 409,
     "unsaved_changes": 409,
+    "firewall_trial": 409,
     "repair_running": 409,
     "no_internet_zone": 409,
     "unreachable": 502,
@@ -320,6 +323,8 @@ async def _async_check(
 def _raise_for(rc: int) -> None:
     if rc == RC_UNSAVED_CHANGES:
         raise PortEditError("unsaved_changes")
+    if rc == RC_FIREWALL_TRIAL:
+        raise PortEditError("firewall_trial")
     if rc == RC_NOT_THERE:
         raise PortEditError("gone")
     if rc < 0:
@@ -336,6 +341,8 @@ async def _write(
     command: Callable[[], Awaitable[int]],
 ) -> int:
     """Run one command; -1 when the router did not answer in time."""
+    if firewall_on_trial(hass, entry.entry_id):
+        raise PortEditError("firewall_trial")
     async with async_manual_action(
         hass, entry.entry_id, action, TARGET_FIREWALL, context
     ) as outcome:

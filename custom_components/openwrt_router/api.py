@@ -4910,6 +4910,8 @@ class OpenWrtAPI:
             raise OpenWrtTimeoutError("SSH command timed out")
         if rc == remote_shell.RC_UNSAVED_CHANGES:
             raise OpenWrtResponseError("unsaved changes on the router")
+        if rc == remote_shell.RC_FIREWALL_TRIAL:
+            raise OpenWrtResponseError("a firewall change is being tried out")
         if rc == remote_shell.RC_ADDRESS_IN_USE:
             raise OpenWrtAddressInUseError("another access has the address")
         if rc != 0:

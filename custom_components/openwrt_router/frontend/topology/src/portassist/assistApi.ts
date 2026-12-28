@@ -106,6 +106,7 @@ const TEXT: Record<string, string> = {
   port_taken: 'Diesen Port benutzt schon eine andere Freigabe.',
   too_special: 'Diese Freigabe hat besondere Einstellungen, die das Panel nicht kennt. Ändere sie in der Oberfläche des Routers.',
   unsaved_changes: 'In der Oberfläche des Routers sind Änderungen an der Firewall offen, die noch niemand gespeichert hat. Speichere oder verwirf sie dort zuerst.',
+  firewall_trial: 'Auf diesem Router wird gerade eine Änderung der Firewall ausprobiert. Bestätige sie oder nimm sie zurück, dann geht es hier weiter.',
   repair_running: 'Auf dem Router läuft gerade etwas anderes. Versuche es in ein paar Minuten noch einmal.',
   no_internet_zone: 'In der Firewall des Routers ist kein Bereich für das Internet zu finden.',
   unreachable: `Der Router antwortet gerade nicht. ${LOOK_AGAIN}`,

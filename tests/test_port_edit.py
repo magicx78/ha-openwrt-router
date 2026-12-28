@@ -18,6 +18,7 @@ import pytest
 from core_testkit import ADMIN_ID, USER_ID
 from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
 from test_port_openings import DEFAULTS, LAN, WAN, forward, rule, uci
 from test_remote_access import (  # noqa: F401 - the fixture is used by itself
@@ -301,7 +302,7 @@ async def test_a_limited_time_is_stored_before_anything_opens() -> None:
 
 @pytest.mark.parametrize(
     ("rc", "code"),
-    [(1, "not_confirmed"), (9, "unsaved_changes"), (-2, "unreachable")],
+    [(1, "not_confirmed"), (9, "unsaved_changes"), (13, "firewall_trial"), (-2, "unreachable")],
 )
 async def test_a_refusal_leaves_nothing_behind(rc: int, code: str) -> None:
     world = await make(forward())
@@ -313,6 +314,23 @@ async def test_a_refusal_leaves_nothing_behind(rc: int, code: str) -> None:
     kept = (await ask(world, None))[1]["routers"][0]["removed"]
     # without an answer it may be gone: the copy stays
     assert len(kept) == (1 if rc < 0 else 0)
+
+
+async def test_nobody_writes_into_a_firewall_trial() -> None:
+    """The firewall module goes back by itself only if its file is untouched."""
+    world = await make(forward())
+    run = SimpleNamespace(state="running", routers=[SimpleNamespace(entry_id="gw")])
+    world.hass.data["openwrt_router_firewall"] = SimpleNamespace(run=run)
+    before = json.dumps(world.router.firewall)
+    assert (await ask(world, "create", **wish()))[1]["code"] == "firewall_trial"
+    controller = pe.async_get_ports(world.hass, "gw")
+    [key] = controller.rows
+    with pytest.raises(HomeAssistantError) as err:
+        await controller.async_set(key, False, None)
+    assert err.value.translation_key == "firewall_trial"
+    assert json.dumps(world.router.firewall) == before
+    run.routers[0].entry_id = "another"
+    assert (await ask(world, "create", **wish()))[0] == 200
 
 
 async def test_no_answer_but_done_is_done() -> None:

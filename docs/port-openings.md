@@ -82,7 +82,7 @@ brauchen mehr. Die Menüpunkte der FRITZ!Box stammen aus Anleitungen von 2022 bi
 das Löschen von Zonen, von Standardregeln oder von Ports, die Geräte selbst geöffnet haben (UPnP).
 
 **So sicher wird geschrieben:** Alles läuft in einem einzigen Befehl auf dem Router (SSH). Er bricht ab, wenn jemand in LuCI
-ungespeicherte Änderungen an der Firewall hat oder wenn der Eintrag nicht mehr so aussieht wie angezeigt. Danach prüft er in
+ungespeicherte Änderungen an der Firewall hat, wenn die Firewall-Ansicht gerade eine Änderung ausprobiert oder wenn der Eintrag nicht mehr so aussieht wie angezeigt. Danach prüft er in
 den laufenden Regeln, ob die Freigabe angekommen ist; sonst kommt die alte Einstellungsdatei zurück. Soll ein Zugang nur
 eine Zeit offen sein, wird das Ende vor dem Öffnen gespeichert. Jede Änderung steht im Audit.
 
