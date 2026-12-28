@@ -79,6 +79,7 @@ from .net_entities import async_setup_switches as async_setup_intel_switches
 from .night_engine import async_night_after_switch
 from .pause_entities import async_setup_pause_switches
 from .remote_entities import async_setup_remote_switches
+from .vacation_entities import async_setup_vacation_switch
 from .wifi_clients import clients_of_radio, mode_of, service_running
 
 _LOGGER = logging.getLogger(__name__)
@@ -203,6 +204,8 @@ async def async_setup_entry(
     # Internet pause per device: one switch per chosen device (pause_engine
     # keeps it off until it is released).
     await async_setup_pause_switches(hass, entry, async_add_entities)
+    # Holiday mode: one switch for all routers, once it was set up.
+    async_setup_vacation_switch(hass, entry, async_add_entities)
 
 
 class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntity):

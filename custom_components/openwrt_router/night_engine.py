@@ -155,6 +155,10 @@ class NightRest:
         self._apis: dict[str, Any] = {}
         self._titles: dict[str, str] = {}
         self._manual: dict[_Key, tuple[bool, float]] = {}
+        # networks off for a whole holiday (vacation_engine.py), and those
+        # the user took out of it: switched on meanwhile, or off before
+        self.away: frozenset[str] = frozenset()
+        self._away_out: set[_Key] = set()
         self._worker: asyncio.Task[None] | None = None
         self._issue: tuple[str, ...] = ()
 
@@ -173,13 +177,11 @@ class NightRest:
             self.night = _day(raw.get("night"))
             self._finished = _day(raw.get("finished"))
             self.skipped = _day(raw.get("skipped"))
-            self._seen = {
-                (k[0], k[1])
-                for k in raw.get("seen") or ()
-                if isinstance(k, list)
-                and len(k) == 2
-                and all(isinstance(x, str) for x in k)
-            }
+            self._seen = _keys(raw.get("seen"))
+            self._away_out = _keys(raw.get("away_out"))
+        from .vacation_engine import vacation_networks
+
+        self.away = vacation_networks(self.hass)
         self.own_macs = await self.hass.async_add_executor_job(local_macs)
         try:
             from homeassistant.components.network import async_get_source_ip
@@ -202,6 +204,7 @@ class NightRest:
             "finished": _text(self._finished),
             "skipped": _text(self.skipped),
             "seen": sorted([e, s] for e, s in self._seen),
+            "away_out": sorted([e, s] for e, s in self._away_out),
         }
 
     def _save(self) -> None:
@@ -254,6 +257,7 @@ class NightRest:
             except Exception:
                 _LOGGER.debug("Night rest: close failed", exc_info=True)
         self._seen = {k for k in self._seen if k[0] != entry_id}
+        self._away_out = {k for k in self._away_out if k[0] != entry_id}
         self._save()
         self._sync_issue()
         if left:
@@ -298,6 +302,10 @@ class NightRest:
         """The last good poll of a router, or None."""
         router = self._routers.get(entry_id)
         return None if router is None else router.data
+
+    def api_of(self, entry_id: str) -> Any:
+        """The router's api, also after its entry was unloaded."""
+        return self._apis.get(entry_id)
 
     def title_of(self, entry_id: str) -> str:
         """The router's name, also while it has not answered since the start."""
@@ -374,6 +382,22 @@ class NightRest:
                 self._seen.add(held.key)
         self._save()
 
+    def _rests_away(self, key: _Key, ssid: str) -> bool:
+        return ssid in self.away and key not in self._away_out
+
+    def _rests(self, key: _Key, ssid: str) -> bool:
+        """Off now: for the night, or as long as the holiday lasts."""
+        return self._rests_away(key, ssid) or (
+            self.night is not None and ssid in self.config.networks
+        )
+
+    def _decided(self, key: _Key, ssid: str) -> None:
+        """The user's hand counts more, for this night and this holiday."""
+        if self.night is not None:
+            self._seen.add(key)
+        if ssid in self.away:
+            self._away_out.add(key)
+
     def _next_step(self) -> _Step | None:
         """Bring the records up to date; the next write that is due."""
         self._turn_night()
@@ -381,7 +405,7 @@ class NightRest:
         changed = False
         step: _Step | None = None
         for held in list(self.held.values()):
-            rest = self.night is not None and held.ssid in self.config.networks
+            rest = self._rests(held.key, held.ssid)
             state = self._state(held)
             if rest:
                 held.wake_since = None
@@ -397,6 +421,7 @@ class NightRest:
                     held.tries = 0
                 elif state is True and held.off:
                     del self.held[held.key]  # switched on by somebody
+                    self._decided(held.key, held.ssid)
                     changed = True
                 elif state is True and held.tries < OFF_TRIES:
                     if step is None and now >= held.not_before:
@@ -422,8 +447,8 @@ class NightRest:
                     changed = True
                 elif step is None and now >= held.not_before:
                     step = _Step(held, True)
-        if self.night is not None:
-            new, touched = self._new_for_tonight()
+        if self.night is not None or self.away:
+            new, touched = self._new_to_rest()
             changed |= touched
             if step is None and new is not None:
                 step = _Step(new, False)
@@ -438,24 +463,29 @@ class NightRest:
             for net in networks_of(self.data_of(held.entry_id))
         )
 
-    def _new_for_tonight(self) -> tuple[Held | None, bool]:
-        """The next network this night has not decided on yet."""
+    def _new_to_rest(self) -> tuple[Held | None, bool]:
+        """The next network this night or holiday has not decided on yet."""
         follow = async_get_follow_controller(self.hass)
         blocked: dict[str, str] | None = None
         touched = False
         for entry_id, net in self.networks():
             key = (entry_id, net.uci_section)
+            tonight = (
+                self.night is not None
+                and net.ssid in self.config.networks
+                and key not in self._seen
+            )
             if (
-                net.ssid not in self.config.networks
+                not (tonight or self._rests_away(key, net.ssid))
                 or not net.switchable
-                or key in self._seen
                 or key in self.held
             ):
                 continue
             if follow is not None and follow.owes(entry_id, net.ssid):
                 continue  # a change of the master is on its way: wait for it
             if not self._with_manual(entry_id, net):
-                self._seen.add(key)  # off by hand: stays off in the morning
+                # off by hand: stays off in the morning and after the holiday
+                self._decided(key, net.ssid)
                 touched = True
                 continue
             if blocked is None:
@@ -470,7 +500,7 @@ class NightRest:
         """Compare and start the worker when there is something to switch."""
         if not self.loaded or (self._worker is not None and not self._worker.done()):
             return
-        if not self.config.enabled and not self.held and self.night is None:
+        if not (self.config.enabled or self.held or self.night or self.away):
             return
         if wifi_password_running(self.hass):
             return  # the next minute looks again
@@ -517,7 +547,7 @@ class NightRest:
                 self._seen.discard(held.key)
                 return False
             # saving took a moment: decide again on what is true now
-            if self._state(held) is not True or self.night is None:
+            if self._state(held) is not True or not self._rests(held.key, held.ssid):
                 return True
         follow = async_get_follow_controller(self.hass)
         if follow is not None:
@@ -587,7 +617,7 @@ class NightRest:
         self, entry_id: str, section: str, ssid: str, band: str, enabled: bool
     ) -> None:
         """A Wi-Fi switch wrote with success: from now on that counts."""
-        if not self.config.enabled and not self.held:
+        if not self.config.enabled and not self.held and not self.away:
             return
         keys = [(entry_id, section)]
         self._manual[keys[0]] = (enabled, self._mono())
@@ -605,8 +635,7 @@ class NightRest:
             ]
         for key in keys:
             self.held.pop(key, None)
-            if self.night is not None:
-                self._seen.add(key)
+            self._decided(key, ssid)
         self._save()
 
     @callback
@@ -625,6 +654,16 @@ class NightRest:
         """Leave the running night out, or take that back."""
         clock = night_of(self.config, self._now())
         self.skipped = clock if skip else None
+        self._save()
+        self.check()
+
+    @callback
+    def set_away(self, networks: frozenset[str]) -> None:
+        """A holiday begins with these networks off, or ends (none)."""
+        self.away = networks
+        self._away_out = set()
+        for held in self.held.values():
+            held.tries, held.not_before = 0, 0.0
         self._save()
         self.check()
 
@@ -678,6 +717,14 @@ class NightRest:
             ir.IssueSeverity.WARNING,
             {"networks": ", ".join(late)},
         )
+
+
+def _keys(raw: Any) -> set[_Key]:
+    return {
+        (k[0], k[1])
+        for k in raw or ()
+        if isinstance(k, list) and len(k) == 2 and all(isinstance(x, str) for x in k)
+    }
 
 
 def _day(value: Any) -> date | None:

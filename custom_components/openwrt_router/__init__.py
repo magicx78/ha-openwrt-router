@@ -219,6 +219,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_firewall(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("The firewall view is off (%s)", type(err).__name__)
+    # Holiday mode: before the night rest, which asks it at its start.
+    try:
+        from .vacation_engine import async_setup_vacation
+
+        await async_setup_vacation(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No holiday mode (%s)", type(err).__name__)
     # Wi-Fi night rest: off until an administrator switches it on.
     try:
         from .night_engine import async_setup_night_rest
@@ -1542,6 +1549,18 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     if is_switch_entry(entry):
         await _switch_setup.async_remove_switch_entry(hass, entry)
         return
+    # Holiday mode: a removed router gets its port forwards back first
+    try:
+        from .vacation_engine import async_get_vacation
+
+        if (vacation := async_get_vacation(hass)) is not None:
+            from .night_engine import async_get_night_rest
+
+            night = async_get_night_rest(hass)
+            api = None if night is None else night.api_of(entry.entry_id)
+            await vacation.async_forget_router(entry.entry_id, api)
+    except Exception as err:  # noqa: BLE001 - the removal goes on
+        _LOGGER.warning("Holiday mode not cleaned up (%s)", type(err).__name__)
     # Wi-Fi night rest: a removed router gets its networks back first
     try:
         from .night_engine import async_get_night_rest

@@ -74,6 +74,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Ändern mit Vorschau, Sicherung und Rückweg auf dem Router,** etwa „Immer dieselbe Adresse“ mit einem Tipp. Eingebaut, aber
   **noch gesperrt**, bis es an einem echten Router erprobt ist; danach ab Werk aus.
 
+### Added
+
+- **Urlaubsmodus:** Ein Tipp vor der Reise schaltet nicht gebrauchte WLANs aus, schließt gewählte Portfreigaben und meldet
+  nur noch Wichtiges aufs Handy (Ausfälle, neue Geräte, ernste Sicherheitshinweise). WLANs mit Kameras oder
+  Meldern, Home Assistant und der Fernzugriff bleiben an. Zurück mit einem Tipp oder von selbst, auch nach Neustart
+  oder Stromausfall. Karte in „Einfach“, Tab in „Experte“, Schalter „Urlaubsmodus im Netzwerk“; ab Werk aus
+  ([docs/vacation-mode.md](docs/vacation-mode.md)).
+
 ## [1.73.0] - 2026-12-28
 
 ### Added

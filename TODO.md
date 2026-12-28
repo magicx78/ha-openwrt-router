@@ -77,9 +77,13 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Danach ein Gerät mit nur 64 MB Arbeitsspeicher
   über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
+- [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
+  paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
 ### Braucht die echte Anlage (71)
 
+- [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
+  die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
 - [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
@@ -328,6 +332,8 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
 ### Nur Idee oder bekannte Grenze (60)
 
+- [ ] **Urlaubsmodus:** Bleibt Home Assistant im Urlaub dauerhaft aus, bleiben WLANs aus und Freigaben zu
+  (`docs/vacation-mode.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (Urlaubsmodus)
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [ ] **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
@@ -614,6 +620,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Im Test-Home-Assistant gegen OpenWrt 25.12.7 in der VM geprüft: WLAN, WireGuard, DynDNS, VPN-Zugang, Portfreigabe, Dienst;
   Ansicht auf Rechner, iPad und Handy.
 - [ ] Am echten Router (oben unter „Braucht den Nutzer“).
+
+### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)
+
+- [x] Karte in „Einfach“, Tab in „Experte“, Schalter, Nachrichten, Rückblick. Ab Werk aus.
+- [x] Geprüft im Test-Home-Assistant mit OpenWrt 25.12.7 in der VM (zwei Funkmodule, eine offene Freigabe): Start, Home
+  Assistant hart beendet, Router ohne Strom, Rückkehr bei ausgeschaltetem Router, Neustart mitten in der Rückkehr. Danach
+  sendeten alle WLANs wieder und die Freigabe war offen. Im Browser in Rechner-, iPad- und Handy-Breite angesehen.
 
 ### Security Center: Fehlalarme (2026-12-28, docs/security-center.md)
 

@@ -580,6 +580,9 @@ def switchable(
                     "name": name
                     or f"{'/'.join(p.upper() for p in protocols)} {port or ''}".strip(),
                     "enabled": _on(values.get("enabled")),
+                    # where it leads and what it opens (holiday mode)
+                    "to": ips,
+                    "ports": ports,
                     # where a TCP service can be asked whether it answers
                     "probe": (ips[0], inside[0][0])
                     if single

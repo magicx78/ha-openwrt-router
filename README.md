@@ -91,6 +91,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Änderungen zurücknehmen:** Administratoren sehen, was über Home Assistant am Netz geändert wurde, wann, von wem und wie es vorher war. Ein Tipp auf „Rückgängig“ stellt es zurück. Was nicht zurückgeht, zum Beispiel ein WLAN-Passwort, steht ehrlich dabei. Mehr dazu: [`docs/changes.md`](docs/changes.md).
 
+**Urlaubsmodus:** Ein Tipp vor der Reise schaltet nicht gebrauchte WLANs aus, schließt gewählte Portfreigaben und meldet nur noch Wichtiges aufs Handy. Vorher steht in einfachen Worten da, was sich ändert und was weiterläuft; Kameras, Melder, Home Assistant und dein Fernzugriff bleiben an. Zurück geht es mit einem Tipp oder von selbst am gewählten Tag, auch nach einem Stromausfall. Ab Werk aus. Mehr dazu: [`docs/vacation-mode.md`](docs/vacation-mode.md).
+
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
 
 **VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, auch jeden Zugang einzeln, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Ein neues Handy kommt per QR-Code ins VPN ([`docs/vpn-devices.md`](docs/vpn-devices.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
