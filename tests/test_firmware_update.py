@@ -731,12 +731,29 @@ async def test_too_little_memory_is_said_at_once(
     assert world.routers["e3"].connect_kwargs == []
 
 
+async def test_a_small_router_may_be_tried_with_its_own_limit(ready: World) -> None:
+    ready.updater.stop()
+    ready.env.coords[ready.env.rids[2]].data.tmpfs = {"total_mb": 27.3}
+    small = frozenset({hashlib.sha256(b"e3").hexdigest()})
+    with patch.object(fe, "FIRMWARE_SMALL_MEMORY", small):
+        ready.routers["e3"].free = 16 * 1024 - 1
+        check = await ready.check("e3")
+        assert check.items[0].error == "no_space"
+        ready.updater.stop()
+        ready.routers["e3"].free = 19_000
+        assert (await ready.update("e3")).state == "done"
+        ready.routers["e2"].free = 19_000  # nobody else profits from it
+        assert (await ready.check("e2")).items[0].error == "no_space"
+
+
 # --- locked -------------------------------------------------------------------------
 
 
 def test_delivered_locked() -> None:
     assert fe.FIRMWARE_RELEASED is False
-    assert len(fe.FIRMWARE_TRIAL) == 5  # one more only after its owner's yes
+    assert len(fe.FIRMWARE_TRIAL) == 6  # one more only after its owner's yes
+    assert len(fe.FIRMWARE_SMALL_MEMORY) == 1
+    assert fe.FIRMWARE_SMALL_MEMORY < fe.FIRMWARE_TRIAL
 
 
 async def test_locked_nothing_reaches_a_router(ready: World) -> None:

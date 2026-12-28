@@ -86,7 +86,13 @@ FIRMWARE_TRIAL: Final = frozenset(
         "b615932f0ac5264afaf7f011542243251f8dab05f0e64f129494d1dffc3edd13",
         "e37fc6db19e202c805f4ecdc3d17fb2ea91e06238cc977d9be2ca4418edd82ca",
         "e7f61cd4e0f382f792d4a98f634a055debb7b0e259504ee18024dc0716bd99d1",
+        "463a31247a85386e04ceab8fc1ed08f2fc94f7fb2bd65abad3d5345ab68cd9f1",
     }
+)
+# Of these, the ones with too little memory by the general rule, whose owner
+# chose to try it knowing that the router may have to be rescued by hand.
+FIRMWARE_SMALL_MEMORY: Final = frozenset(
+    {"463a31247a85386e04ceab8fc1ed08f2fc94f7fb2bd65abad3d5345ab68cd9f1"}
 )
 
 MODULE: Final = "firmware"
@@ -195,6 +201,13 @@ def firmware_released() -> bool:
     return FIRMWARE_RELEASED is True
 
 
+def min_free_kb(entry_id: str) -> int:
+    """Free memory this router needs before an update."""
+    if hashlib.sha256(entry_id.encode()).hexdigest() in FIRMWARE_SMALL_MEMORY:
+        return shell.MIN_FREE_SMALL_KB
+    return shell.MIN_FREE_KB
+
+
 def router_released(entry_id: str) -> bool:
     """The latch for one router: open for all, or this one is on trial."""
     digest = hashlib.sha256(entry_id.encode()).hexdigest()
@@ -263,7 +276,7 @@ class FirmwareUpdater:
             online = coordinator is not None and coordinator.last_update_success
             blocked = judge(facts, verdict, bool(online))
             tmpfs = getattr(getattr(coordinator, "data", None), "tmpfs", None)
-            if blocked is None and too_small(tmpfs, shell.MIN_FREE_KB):
+            if blocked is None and too_small(tmpfs, min_free_kb(entry.entry_id)):
                 blocked = BLOCK_NO_MEMORY
             found.append(
                 Candidate(
@@ -423,7 +436,7 @@ class FirmwareUpdater:
             raise FirmwareError("version_changed")
         for key in ("free", "memory"):
             value = reply.values.get(key, "")
-            if not value.isdigit() or int(value) < shell.MIN_FREE_KB:
+            if not value.isdigit() or int(value) < min_free_kb(item.entry_id):
                 raise FirmwareError("no_space")
 
     async def _async_prepare(

@@ -34,6 +34,9 @@ OWN_FILES: Final = (
 )
 # The image is kept in memory (/tmp) until it is written.
 MIN_FREE_KB: Final = 32 * 1024
+# Only for a router its owner accepted the risk for (64 MB of memory): the image
+# of such a device is about 7 MB, sysupgrade stops the services before writing.
+MIN_FREE_SMALL_KB: Final = 16 * 1024
 MAX_LOST_FILES: Final = 50
 # owut and what it needs take far less; the rest stays free for the settings.
 MIN_FLASH_KB: Final = 1024
