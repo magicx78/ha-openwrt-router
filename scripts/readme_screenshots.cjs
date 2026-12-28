@@ -25,7 +25,7 @@ const DEVICES = {
   'Nest Thermostat': 'Thermostat', 'Hue Bridge': 'Lampen-Zentrale', 'Synology NAS': 'Netzwerkspeicher',
   'Chromecast 4K': 'TV-Stick',
 };
-const ROOMS = { client1: 'Wohnzimmer', 4: 'Obergeschoss', Mesh: 'Terrasse', Laden: 'Werkstatt', Eingang: 'Diele' };
+const ROOMS = { router2: 'Wohnzimmer', 4: 'Obergeschoss', Mesh: 'Terrasse', Laden: 'Werkstatt', Eingang: 'Diele' };
 
 /** Friendly invented names; `healthy` also lets every router and device answer. */
 function exampleData(url, text, healthy) {
@@ -34,7 +34,7 @@ function exampleData(url, text, healthy) {
   let out = text
     .replace(/(["'])((?:[0-9a-f]{2}:){5}[0-9a-f]{2})\1/gi, (m, q, mac) =>
       /^(02:00|00:00:5e|aa:bb|de:ad)/i.test(mac) ? m : `${q}${exampleMac(mac)}${q}`)
-    .replace(/\baP-?(client1|4|[A-ZÄÖÜ][a-zäöüß]+)\b/g, (_, room) => `Router ${ROOMS[room] || room}`);
+    .replace(/\baP-?(router2|[0-9]|[A-ZÄÖÜ][a-zäöüß]+)\b/g, (_, room) => `Router ${ROOMS[room] || room}`);
   if (url.includes('/mockData')) {
     out = out
       .replace(/(id: ["']gw["'],\s*name: )["'][^"']+["']/, '$1"Hauptrouter"')

@@ -104,6 +104,10 @@ Du möchtest dabei an die Hand genommen werden? [Hier gibt es einen fertigen Tex
 | 🔮 **Was wäre, wenn** | Einen Router antippen und vorher sehen, was ohne ihn ausfällt: Internet, andere Router, Geräte, und wer vermutlich wechselt. Sicheres und Vermutetes getrennt, dazu die beste Reihenfolge für Neustart oder Update; nur Anzeige ([docs/router-outage.md](docs/router-outage.md)). |
 | 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten. Ein Assistent richtet Zugänge für Home Assistant, Spielkonsolen, Plex und andere ein, trägt die Ports selbst ein und zeigt bei Riskantem zuerst den sicheren Weg; Gelöschtes lässt sich zurückholen. Nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
 | 🧱 **Firewall** | Welches Netz darf wohin (Heimnetz, Gäste, Smart Home, VPN, Internet), ist das sicher, und was ist zu tun? Ein Schalter je Zeile, für alle Router zugleich; in „Experte“ Zonen, Weiterleitungen und Regeln je Router. Jede Änderung läuft erst drei Minuten auf Probe; ab Werk wird nur gelesen; nur für Administratoren ([docs/firewall.md](docs/firewall.md)) |
+| 🧭 **Adressen im Netz (DHCP)** | Welches Gerät welche Adresse hat, über alle Router, mit Warnungen bei zwei Verteilern oder doppelten Adressen. Ändern ist gebaut, aber noch gesperrt; nur für Administratoren ([docs/dhcp.md](docs/dhcp.md)). |
+| ↩️ **Rückgängig** | Liste aller Änderungen am Netz über Home Assistant, mit einem Knopf zum Zurücknehmen; nur für Administratoren ([docs/changes.md](docs/changes.md)). |
+| 🏖️ **Urlaubsmodus** | Ein Tipp vor der Reise: unnötige WLANs aus, gewählte Portfreigaben zu, nur wichtige Nachrichten; ab Werk aus ([docs/vacation-mode.md](docs/vacation-mode.md)). |
+| ♻️ **Router ersetzen** | Ein neuer Router übernimmt die Aufgaben eines defekten aus der Sicherung, auch als anderes Modell. Die Vorschau geht, das Umstellen ist noch gesperrt; nur für Administratoren ([docs/replace-router.md](docs/replace-router.md)). |
 | 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen, für alles zusammen und einzeln je DuckDNS-Eintrag, VPN-Zugang und Portfreigabe, und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router; Reparieren ist gesperrt, außer für einzelne Router im überwachten Test. |
@@ -308,7 +312,7 @@ Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Ver
 
 ➡️ [Regeln, Gründe und Grenzen](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/openwrt-release-check.md)
 
-**Updates per Klick (noch gesperrt):** Das Panel hat die Karte „Router-Updates“ für einen oder alle Router, mit oder ohne Backup vorher. Sie zeigt schon, was möglich wäre; starten lässt sich noch nichts, bis der Ablauf an einem echten Router geprüft ist. ➡️ [So läuft ein Update](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/firmware-update.md)
+**Updates per Klick (noch gesperrt):** Das Panel hat die Karte „Router-Updates“ für einen oder alle Router, mit oder ohne Backup vorher. Sie zeigt schon, was möglich wäre. An einzelnen ausgewählten Test-Routern hat der Ablauf geklappt; für alle anderen lässt sich noch nichts starten. ➡️ [So läuft ein Update](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/firmware-update.md)
 
 ### 🔍 Automatische Erkennung
 
@@ -527,9 +531,9 @@ Start with your questions now.
 > [!NOTE]
 > **Aktiv in Entwicklung.** Viele Funktionen aus unserer TODO-Liste sind bereits umgesetzt. Gleichzeitig gibt es offene Punkte, weitere Ideen und Tests auf echter Hardware, an denen wir arbeiten.
 
-**Läuft:** Panel mit „Einfach“ und „Experte“, Dashboard-Karten, Startassistent und automatische Erkennung, WLAN- und Geräteübersicht, Internet-Protokoll, Wochenbericht, Portfreigaben, Fernzugriff, Router-Backups, Netzwerkdiagnose, Security Center, Traffic Analytics und mehr.
+**Läuft:** Panel mit „Einfach“ und „Experte“, Dashboard-Karten, Startassistent und automatische Erkennung, WLAN- und Geräteübersicht, Internet-Protokoll, Wochenbericht, Portfreigaben mit Assistent, Firewall, Urlaubsmodus, Rückgängig, Notfallblatt, Fernzugriff, Router-Backups, Netzwerkdiagnose, Security Center, Traffic Analytics und mehr.
 
-**Gebaut, aber noch gesperrt oder nur in Erprobung:** Selbstheilung (repariert nur an ausgewählten Test-Routern), OpenWrt-Updates per Klick, Internet-Pause je Gerät und das Ändern von Adressen (DHCP). Gesperrt bleibt, was wir noch nicht genug an echten Routern geprüft haben.
+**Gebaut, aber noch gesperrt oder nur in Erprobung:** Selbstheilung (repariert nur an ausgewählten Test-Routern), OpenWrt-Updates per Klick, Internet-Pause je Gerät, Router ersetzen und das Ändern von Adressen (DHCP). Gesperrt bleibt, was wir noch nicht genug an echten Routern geprüft haben.
 
 **Daran arbeiten wir unter anderem:** weitere Hardware- und Frontend-Tests, Verbesserungen bei Sicherheit und Zuverlässigkeit sowie zusätzliche Funktionen. Ein automatischer Restore steht noch aus.
 
