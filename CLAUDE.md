@@ -18,6 +18,8 @@ Jeder Pull-Request aktualisiert die Beschreibungen, die er betrifft, gleich mit:
   Offenes steht oben unter „Offen“ in der Gruppe, die zum nächsten Schritt passt (Nutzer, echte
   Anlage, machbar, eigener Thread, Idee/Grenze), Erledigtes unten beim Thema.
 - **README.md und `docs/`,** wenn sich Funktionen, Optionen, Entitäten oder Grenzen ändern.
+- **Bilder** in `docs/images/panel/` (README) kommen aus `scripts/readme_screenshots.cjs`, nur mit
+  erfundenen Beispieldaten, nie von einer echten Anlage. Sieht eine gezeigte Karte anders aus, neu aufnehmen.
 - **Beim Release** zusätzlich Version und Datum hier, in TODO.md und in PROGRESS.md.
 - Das Repo ist öffentlich: keine echten Adressen, Namen, SSIDs oder Zugangsdaten.
 
