@@ -17,6 +17,7 @@ import internetLogCSS from './internetlog/internetlog.css?inline';
 import weeklyCSS from './weekly/weekly.css?inline';
 import vpnCSS from './vpn/vpn.css?inline';
 import openingsCSS from './openings/openings.css?inline';
+import assistCSS from './portassist/assist.css?inline';
 import wifiPassCSS from './wifipass/wifipass.css?inline';
 import remoteCSS from './remote/remote.css?inline';
 import firmwareCSS from './firmware/firmware.css?inline';
@@ -83,7 +84,7 @@ import { createNightApi, type NightApi } from './nightrest/nightApi';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${firmwareCSS}\n${wifiPassCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${assistCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${firmwareCSS}\n${wifiPassCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -612,7 +613,8 @@ if (rootEl) {
       renderDev(MOCK_DATA);
     });
   }
-  // DEV ONLY — ?openingsmock[=none|low|unreadable|nogateway] shows invented open ports.
+  // DEV ONLY — ?openingsmock[=none|low|unreadable|nogateway] shows invented open ports;
+  // =edit (also edit-ask, edit-taken, edit-cgnat, edit-cloud, edit-silent, edit-fixed) with the assistant.
   if (import.meta.env.DEV && devParams.has('openingsmock')) {
     void import('./openings/openingsMock').then(m => {
       devOpenings = m.createMockOpeningsApi(devParams.get('openingsmock') || 'default', !devParams.has('nonadmin'));
