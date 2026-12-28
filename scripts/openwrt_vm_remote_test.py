@@ -90,7 +90,9 @@ class RemoteChecks(vmt.Checks):
     def tunnel(self) -> tuple[bool, bool]:
         """(up, autostart) as Home Assistant reads it."""
         # empty while netifd starts
-        dump = json.loads(self.vm.sh("ubus call network.interface dump 2>/dev/null") or "{}")
+        dump = json.loads(
+            self.vm.sh("ubus call network.interface dump 2>/dev/null") or "{}"
+        )
         for row in dump.get("interface", ()):
             if row["interface"] == "wg0":
                 return row["up"], row["autostart"]
@@ -140,6 +142,12 @@ class RemoteChecks(vmt.Checks):
         vm, shell = self.vm, self.shell
         vm.sh(f"echo '{ROUTER} {NAME}' >>/etc/hosts; service dnsmasq restart")
         url = f"{fwt.RELAY}/ddns?name=[DOMAIN]&ip=[IP]"
+        # like the package's own duckdns.org.json: only an "OK" is an accepted update
+        provider = json.dumps({"name": "probe", "ipv4": {"url": url, "answer": "OK"}})
+        vm.sh(
+            "mkdir -p /usr/share/ddns/custom;"
+            f" echo '{provider}' >/usr/share/ddns/custom/probe.json"
+        )
         vm.sh("while uci -q delete ddns.@service[0]; do :; done")
         vm.sh("uci set ddns.probe=service")
         for key, value in {
@@ -148,7 +156,7 @@ class RemoteChecks(vmt.Checks):
             "domain": NAME,
             "username": "x",
             "password": "x",
-            "update_url": url,
+            "service_name": "probe",
             "ip_source": "network",
             "ip_network": "wan",
             "interface": "wan",
@@ -168,11 +176,14 @@ class RemoteChecks(vmt.Checks):
         self.wait("a new connection starts it again", self.updater, "running", 60)
 
         Provider.accept = False
+        answer = "cat /var/run/ddns/probe.dat 2>/dev/null"
         self.ssh(shell.ddns_command(False))
         vm.sh("rm -rf /var/run/ddns/*")
         before = Provider.updates
         self.ssh(shell.ddns_command(True))
         self.wait("asked again", lambda: Provider.updates > before, True, 60)
+        self.wait("the refusal arrived", lambda: "KO" in vm.sh(answer), True)
+        vm.sh("sleep 5")  # time to note it, if it did
         self.expect("a refused update is not noted", self.file("update"), False)
         print("     .err:", repr(vm.sh("cat /var/run/ddns/probe.err")))
         Provider.accept = True

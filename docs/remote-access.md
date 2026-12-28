@@ -56,6 +56,9 @@ Absichtlich ausgeschaltet ist **kein** Problem. Der Grund steht im Attribut `rea
 Dass ein Handy gerade nicht mit dem VPN verbunden ist, ist kein Problem. Der Router kann das nicht von einer Störung
 unterscheiden.
 
+Trägst du beim DynDNS-Dienst eine eigene Update-Adresse statt eines Anbieters aus der Liste ein, prüft der Router die
+Antwort nicht. Eine Ablehnung des Anbieters bleibt dann unbemerkt. Bei DuckDNS aus der Liste gilt nur ein „OK“.
+
 **Portfreigaben:** Home Assistant öffnet alle 10 Minuten kurz eine Verbindung zum Gerät hinter der Freigabe, im Heimnetz,
 und schließt sie wieder. Ein Problem ist es erst, wenn der Dienst schon einmal geantwortet hat und danach zweimal
 schweigt. Bei UDP, bei Portbereichen und bei Freigaben zum Router selbst geht das nicht; sie gelten als „läuft“, solange
