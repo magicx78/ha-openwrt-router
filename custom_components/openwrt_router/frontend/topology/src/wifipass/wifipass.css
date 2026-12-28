@@ -48,6 +48,11 @@
 .wp-steps li + li { margin-top: 4px; }
 .wp-steps--done::marker { content: '✓ '; color: var(--acid); }
 .wp-steps--now { color: var(--text-strong); font-weight: 600; }
+.wp-now > * + * { margin-top: 10px; }
+.wp-current { font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.wp-current > * + * { margin-top: 6px; }
+.wp-current li + li { margin-top: 6px; }
+.wp-current li span { display: block; font-size: 14px; color: var(--text-secondary); }
 .wp-routers li { padding: 6px 0 6px 12px; border-left: 3px solid var(--tone); }
 .wp-routers li + li { margin-top: 6px; }
 .wp-routers span { display: block; }
@@ -58,5 +63,5 @@
 .wp--expert { flex-shrink: 0; gap: 0; }
 
 @media (max-width: 520px) {
-  .wp-actions .wp-btn, .wp-form > .wp-btn, .wp-note .wp-btn { flex: 1 1 100%; width: 100%; }
+  .wp-actions .wp-btn, .wp-now .wp-btn, .wp-form > .wp-btn, .wp-note .wp-btn { flex: 1 1 100%; width: 100%; }
 }

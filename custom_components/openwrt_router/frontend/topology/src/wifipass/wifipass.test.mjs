@@ -76,6 +76,31 @@ test('locked: visible, but nothing can start', () => {
   assert.match(markup, /<button type="submit"[^>]*disabled=""/);
 });
 
+test('the present password: behind a button, and never in the page before', () => {
+  const one = { ...M.MOCK_WIFIPASS, networks: [M.MOCK_WIFIPASS.networks[0]] };
+  assert.match(card(one), /Jetziges Passwort anzeigen/);
+  assert.doesNotMatch(card(one), new RegExp(M.MOCK_CURRENT.Familie));
+  assert.doesNotMatch(card(M.MOCK_WIFIPASS), /Jetziges Passwort/, 'only once a network is chosen');
+  assert.doesNotMatch(card({ ...one, released: false }), /Jetziges Passwort/);
+});
+
+test('it says when routers disagree or are silent', async () => {
+  const view = async scenario => text(html('CurrentView', { current: await M.createMockWifiPassApi(scenario).current('Familie') }));
+  assert.match(await view('default'), /Jetziges Passwort: altes-passwort/);
+  assert.doesNotMatch(await view('default'), /verschiedene|Nicht geantwortet/);
+  assert.match(await view('differ'), /verschiedene Passwörter.*altes-passwort Router Dachboden, Router Flur.*noch-ein-altes Router Keller.*Nicht geantwortet: Router Labor/);
+});
+
+test('the same password again: stopped only when all routers have it', () => {
+  const props = { network: M.MOCK_WIFIPASS.networks[0], routers: 4, password: 'altes-passwort', disabled: false, onStart: noop, onCancel: noop };
+  assert.match(html('ConfirmPanel', { ...props, same: 'all' }), /disabled=""[^>]*>Jetzt ändern/);
+  assert.match(M.sameText('all'), /schon dein jetziges Passwort/);
+  assert.doesNotMatch(html('ConfirmPanel', { ...props, same: 'some' }), /disabled=""/);
+  assert.match(M.sameText('some'), /mach einfach weiter/);
+  assert.equal(M.sameText('none'), null);
+  assert.equal(M.sameText(null), null);
+});
+
 test('the last question says what happens', () => {
   const markup = text(html('ConfirmPanel', { network: M.MOCK_WIFIPASS.networks[0], routers: 4, password: 'neues-passwort', disabled: false, onStart: noop, onCancel: noop }));
   assert.match(markup, /neues-passwort/);

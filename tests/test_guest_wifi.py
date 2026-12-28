@@ -465,7 +465,7 @@ async def test_audit_entry_reaches_the_real_audit_log(tmp_path) -> None:
     with FakeDisks().patch() as disks:
         env = await start_env(disks, tmp_path)
         try:
-            await gw._audit(env.hass, gw.EVENT_SHOWN, "user-1", {})
+            await gw.async_audit(env.hass, gw.EVENT_SHOWN, "user-1", {})
             events = env.api.events(types=[gw.EVENT_SHOWN])
             assert [e.type for e in events] == [gw.EVENT_SHOWN]
             assert events[0].actor.user_id == "user-1"

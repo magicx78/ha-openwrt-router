@@ -8,7 +8,7 @@ network, not in a mesh and not in a link between routers.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final
 
 BLOCK_NOT_FOUND: Final = "not_found"
@@ -66,6 +66,43 @@ def _block_of(section: Mapping[str, Any]) -> str | None:
         return BLOCK_SPECIAL
     key = section.get("key")
     return None if isinstance(key, str) and key else BLOCK_SPECIAL
+
+
+@dataclass(frozen=True, slots=True)
+class Key:
+    """The password of one access point. It stays out of ``repr``."""
+
+    entry_id: str
+    value: str = field(repr=False)
+    active: bool
+
+
+def keys_of(configs: Mapping[str, Mapping[str, Any]], ssid: str) -> list[Key]:
+    """Every password in use for the network, one per access point.
+
+    Raises:
+        ValueError: there is none to show; the text is a ``BLOCK_*`` code.
+    """
+    found: list[Key] = []
+    block = BLOCK_NOT_FOUND
+    for entry_id, config in configs.items():
+        for _name, section in _ifaces(config):
+            if section.get("ssid") != ssid or _is_link(section):
+                continue
+            reason = _block_of(section)
+            if reason is None and _own_passwords_per_device(config):
+                reason = BLOCK_SPECIAL
+            if reason is not None:
+                block = reason
+                continue
+            radio = config.get(str(section.get("device")))
+            off = is_on(section.get("disabled")) or (
+                isinstance(radio, Mapping) and is_on(radio.get("disabled"))
+            )
+            found.append(Key(entry_id, section["key"], not off))
+    if not found:
+        raise ValueError(block)
+    return found
 
 
 def plan_change(configs: Mapping[str, Mapping[str, Any]], ssid: str) -> Plan:

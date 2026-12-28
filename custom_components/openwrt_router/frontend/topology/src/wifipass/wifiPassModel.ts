@@ -2,7 +2,7 @@
 
 import { TopologyFetchError } from '../api';
 import { countLabel } from '../utils/format';
-import type { PasswordRun, RunDevice, RunPhase, RunRouter } from './wifiPassApi';
+import type { PasswordRun, RunDevice, RunPhase, RunRouter, Same } from './wifiPassApi';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
 
@@ -12,6 +12,13 @@ export function passwordProblem(password: string): string | null {
   if (password.length < 8) return 'Das Passwort braucht mindestens 8 Zeichen.';
   if (password.length > 63) return 'Das Passwort darf höchstens 63 Zeichen haben.';
   if (password !== password.trim()) return 'Am Anfang oder Ende steht ein Leerzeichen. Das übersieht man leicht beim Eintippen.';
+  return null;
+}
+
+/** The hint while typing; null = a new password. */
+export function sameText(same: Same | null): string | null {
+  if (same === 'all') return 'Das ist schon dein jetziges Passwort. Nimm ein anderes.';
+  if (same === 'some') return 'Dieses Passwort gilt schon, aber nicht sicher auf jedem Router. Soll es überall gelten, mach einfach weiter.';
   return null;
 }
 
@@ -125,6 +132,9 @@ const REFUSED: Record<string, string> = {
   not_released: 'Diese Funktion ist noch nicht freigegeben.',
   busy: 'Es läuft schon eine Änderung.',
   others_at_work: 'Gerade läuft ein Router-Update oder die automatische Kanalwahl. Versuche es danach noch einmal.',
+  unreachable: 'Gerade antwortet kein Router.',
+  no_password: REASON.no_password,
+  special_security: 'Dieses WLAN hat mehrere Passwörter oder eine besondere Verschlüsselung. Sieh in LuCI nach.',
   bad_password: 'Dieses Passwort nehmen die Router nicht an.',
   not_found: 'Kein Router kennt dieses WLAN gerade.',
 };

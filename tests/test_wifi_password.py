@@ -398,6 +398,19 @@ class World:
     def kinds(self, name: str) -> list[str]:
         return [kind for who, kind in self.log if who == name]
 
+    def silence(self, *names: str) -> None:
+        for entry in self.env.entries:
+            if entry.entry_id in names:
+                read = entry.runtime_data.api.async_read_wireless_secrets
+                read.side_effect = OSError("x")
+
+    def reads(self) -> int:
+        """How often a router was asked for its wireless config."""
+        return sum(
+            e.runtime_data.api.async_read_wireless_secrets.await_count
+            for e in self.env.entries
+        )
+
     def keys(self) -> set[tuple[str, str]]:
         return {(r.live, r.saved) for n, r in self.routers.items() if n != "e3"}
 
@@ -895,6 +908,126 @@ async def test_standard_input_only_when_there_is_one() -> None:
     assert conn.run.await_args.kwargs["input"] == b"x"
 
 
+# --- the present password ---------------------------------------------------------------
+
+
+async def test_show_the_present_password(world: World) -> None:
+    assert await world.engine.async_current(NET, ADMIN_ID) == {
+        "passwords": [{"password": OLD_KEY, "routers": ["Router e1", "Router e2"]}],
+        "silent": [],
+    }
+    assert world.log == []  # read only, no command on a router
+
+
+async def test_routers_that_disagree_or_are_silent(world: World) -> None:
+    world.routers["e2"].config["main"] = iface(key="other-Key-9")
+    world.silence("e3")
+    answer = await world.engine.async_current(NET, ADMIN_ID)
+    assert answer == {
+        "passwords": [
+            {"password": OLD_KEY, "routers": ["Router e1"]},
+            {"password": "other-Key-9", "routers": ["Router e2"]},
+        ],
+        "silent": ["Router e3"],
+    }
+
+
+async def test_one_that_is_off_does_not_confuse(world: World) -> None:
+    off = iface(key="forgotten-1", disabled="1")
+    world.routers["e2"].config["main"] = off
+    answer = await world.engine.async_current(NET, ADMIN_ID)
+    assert [p["password"] for p in answer["passwords"]] == [OLD_KEY]
+    # but a change would set it, too: not "the same everywhere"
+    assert await world.engine.async_compare(NET, OLD_KEY) == {"same": "some"}
+    world.routers["e1"].config = {"r0": {"disabled": "1"}, "m": iface(device="r0")}
+    answer = await world.engine.async_current(NET, ADMIN_ID)
+    assert len(answer["passwords"]) == 2  # all off: every one counts
+
+
+async def test_compare_asks_the_routers_once(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    compare = world.engine.async_compare
+    assert await compare(NET, NEW_KEY) == {"same": "none"}
+    assert await compare(NET, OLD_KEY) == {"same": "all"}
+    assert world.reads() == 3  # one per router
+    assert OLD_KEY not in repr(world.engine._hashes) + caplog.text
+    # after a change the new one is the present one
+    await world.change()
+    assert world.engine._hashes == {}
+    for name in ("e1", "e2"):
+        world.routers[name].config["main"] = iface(key=NEW_KEY)
+    world.engine.run = None
+    assert await compare(NET, OLD_KEY) == {"same": "none"}
+    assert await compare(NET, NEW_KEY) == {"same": "all"}
+
+
+async def test_compare_is_read_again_after_a_while(world: World) -> None:
+    await world.engine.async_compare(NET, OLD_KEY)
+    with patch.object(we, "COMPARE_S", -1):
+        await world.engine.async_compare(NET, OLD_KEY)
+    assert world.reads() == 6
+
+
+async def test_a_silent_router_leaves_it_open(world: World) -> None:
+    world.silence("e2")
+    assert await world.engine.async_compare(NET, OLD_KEY) == {"same": "some"}
+
+
+async def test_when_there_is_nothing_to_show(world: World) -> None:
+    async def code(ssid: str = NET) -> str:
+        with pytest.raises(we.WifiPasswordError) as err:
+            await world.engine.async_current(ssid, ADMIN_ID)
+        return err.value.reason
+
+    assert await code("nope") == "not_found"
+    for name in ("e1", "e2"):
+        world.routers[name].config["main"] = iface(encryption="none")
+    assert await code() == "no_password"
+    for name in ("e1", "e2"):
+        world.routers[name].config["main"] = iface(encryption="wpa2")
+    assert await code() == "special_security"
+    world.silence("e1", "e2", "e3")
+    assert await code() == "unreachable"
+    reads = world.reads()
+    world.engine.run = we.Run(NET, 0.0, [])
+    assert await code() == "busy"
+    world.engine.run = None
+    with patch.object(we, "WIFI_PASSWORD_RELEASED", False):
+        assert await code() == "not_released"
+    assert world.reads() == reads
+
+
+async def test_showing_is_audited_without_the_password(
+    world: World, client_of: Any
+) -> None:
+    admin = await client_of(ADMIN_ID)
+    with patch(
+        "custom_components.openwrt_router.guest_wifi.async_audit", AsyncMock()
+    ) as audit:
+        answer = await admin.post(f"{wv.URL}/current", json={"ssid": NET})
+    assert answer.status == 200 and answer.headers["Cache-Control"] == "no-store"
+    assert (await answer.json())["passwords"][0]["password"] == OLD_KEY
+    audit.assert_awaited_once_with(
+        world.hass, "wifi_password.shown", ADMIN_ID, {}, "wifi_password"
+    )
+    answer = await admin.post(
+        f"{wv.URL}/compare", json={"ssid": NET, "password": OLD_KEY}
+    )
+    assert await answer.json() == {"same": "all"}
+    for path in ("current", "compare"):
+        assert (await admin.post(f"{wv.URL}/{path}", json={})).status == 400
+
+
+async def test_the_audit_log_takes_the_entry(world: World) -> None:
+    from custom_components.openwrt_router import guest_wifi
+
+    with patch.object(guest_wifi, "_LOGGER") as log:
+        await world.engine.async_current(NET, ADMIN_ID)
+    log.warning.assert_not_called()
+
+
 # --- routes ---------------------------------------------------------------------------
 
 
@@ -920,6 +1053,8 @@ async def client_of(world: World) -> AsyncIterator[Callable[[str | None], Any]]:
             wv.WifiPasswordStateView(),
             wv.WifiPasswordChangeView(),
             wv.WifiPasswordDismissView(),
+            wv.WifiPasswordCurrentView(),
+            wv.WifiPasswordCompareView(),
         ):
             view.register(world.hass, app, app.router)
         found = TestClient(TestServer(app))
@@ -986,6 +1121,10 @@ async def test_only_administrators(world: World, client_of: Any) -> None:
         assert (await other.get(wv.URL)).status == status
         assert (await other.post(f"{wv.URL}/change", json=body)).status == status
         assert (await other.post(f"{wv.URL}/dismiss", json={})).status == status
+        for path, data in (("current", {"ssid": NET}), ("compare", body)):
+            answer = await other.post(f"{wv.URL}/{path}", json=data)
+            assert answer.status == status and OLD_KEY not in await answer.text()
+    assert world.reads() == 0
     assert world.log == [] and world.engine.run is None
 
 
