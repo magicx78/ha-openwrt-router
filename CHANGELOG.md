@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.70.0] - 2026-12-28
+
 ### Added
 
 - **WireGuard, DuckDNS und Portfreigaben sehen und schalten** ([docs/remote-access.md](docs/remote-access.md)).
