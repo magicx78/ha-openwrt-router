@@ -866,6 +866,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   wieder an, beides vom nächsten Abruf bestätigt, die übrigen Netze blieben an. Neu-Abfragen, Netzwerkdiagnose und die
   Rückfrage vor dem Ausschalten liefen ebenfalls fehlerfrei. Dabei gefunden und behoben: Aktionen fehlten im
   Audit-Log des Routers, „neu abfragen“ meldete kurz nach einem anderen Abruf alte Daten als fertig.
+  Mit 1.70.0 am selben Tag nachgeprüft: zwei Abfragen im Abstand von 3 Sekunden lieferten beide neue Daten, beide
+  Einträge stehen in der Diagnose des Routers.
 - [x] **Anmeldung nach einem Neustart** bei nur einem Router (im selben Test gefunden und behoben).
 
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)
