@@ -15,6 +15,7 @@ In jeder Zeile steht ein Knopf „Rückgängig“, wenn es einen Rückweg gibt. 
 | Dienst gestartet oder gestoppt | ja |
 | WireGuard, DuckDNS an oder aus, im Ganzen oder ein einzelner Zugang oder Eintrag | ja |
 | Portfreigabe geöffnet oder geschlossen | ja |
+| Portfreigabe angelegt, geändert oder gelöscht | ja, mit derselben Zeitgrenze; ist sie abgelaufen, kommt die Freigabe geschlossen zurück |
 | Internet-Pause | ja |
 | Kanal, Kanalbreite | ja |
 | Gerät ins VPN geholt | ja, es wird wieder entfernt |

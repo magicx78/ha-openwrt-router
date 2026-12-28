@@ -638,7 +638,7 @@ if (rootEl) {
     });
   }
   // DEV ONLY — ?openingsmock[=none|low|unreadable|nogateway] shows invented open ports;
-  // =edit (also edit-ask, edit-taken, edit-cgnat, edit-cloud, edit-silent, edit-fixed) with the assistant.
+  // =edit (also edit-ask, edit-taken, edit-cgnat, edit-cloud, edit-silent, edit-fixed, edit-changes) with the assistant.
   if (import.meta.env.DEV && devParams.has('openingsmock')) {
     void import('./openings/openingsMock').then(m => {
       devOpenings = m.createMockOpeningsApi(devParams.get('openingsmock') || 'default', !devParams.has('nonadmin'));

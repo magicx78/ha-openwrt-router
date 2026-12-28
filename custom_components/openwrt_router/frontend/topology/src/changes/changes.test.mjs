@@ -42,6 +42,16 @@ test('every kind has a sentence, also one nobody has told the panel about', () =
   assert.match(M.changeTitle(row({ ...other, name: '' })), /Einstellung am Router/);
 });
 
+test('a port forward says what happened and what taking it back opens or closes', () => {
+  const rule = (before, after) => row({ kind: 'port.rule', name: 'Haus', before, after });
+  assert.equal(M.changeTitle(rule(null, {})), 'Portfreigabe „Haus“ angelegt');
+  assert.equal(M.changeTitle(rule({}, null)), 'Portfreigabe „Haus“ gelöscht');
+  assert.equal(M.changeTitle(rule({}, {})), 'Portfreigabe „Haus“ geändert');
+  assert.match(M.undoQuestion(rule(null, {})), /wieder gelöscht/);
+  assert.match(M.undoQuestion(rule({}, null)), /aus dem Internet erreichbar/);
+  assert.match(M.undoQuestion(rule({}, {})), /alten Ports/);
+});
+
 test('a row without a button says why', () => {
   for (const status of ['back', 'superseded', 'changed', 'offline', 'unknown', 'final']) assert.ok(M.statusText(row({ status })), status);
   assert.equal(M.statusText(row({})), '');
@@ -60,13 +70,13 @@ test('the question names the price', () => {
 test('"Einfach" shows five rows without routine and without technical values', () => {
   const html = card(M.mockChanges());
   assert.equal((html.match(/class="change-row"/g) ?? []).length, 5);
-  assert.match(html, /Alle 8 Änderungen anzeigen/);
+  assert.match(html, /Alle 9 Änderungen anzeigen/);
   assert.doesNotMatch(html, /Nachtruhe,|automatische Kanalwahl|ref_a|Technische/);
 });
 
 test('"Experte" has everything with its technical values', () => {
   const html = card(M.mockChanges(), true);
-  assert.equal((html.match(/class="change-row"/g) ?? []).length, 8);
+  assert.equal((html.match(/class="change-row"/g) ?? []).length, 9);
   assert.match(html, /ref_a/);
   assert.match(html, /Auch Nachtruhe/);
   assert.match(html, /Alle Router/);

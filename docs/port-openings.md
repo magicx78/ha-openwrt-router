@@ -77,13 +77,18 @@ brauchen mehr. Die Menüpunkte der FRITZ!Box stammen aus Anleitungen von 2022 bi
 - **Zurückholen:** Die letzten zehn gelöschten Zugänge je Router stehen unter „Gelöschte Zugänge“, mit allen Einstellungen
   (gespeichert in Home Assistant, `.storage/openwrt_router.removed_ports`). War der Zugang auf Zeit offen, gilt dasselbe Ende
   weiter. Ist es schon vorbei, kommt der Zugang ausgeschaltet zurück.
+- **Rückgängig:** Anlegen, Ändern und Löschen stehen in der Liste [„Änderungen“](changes.md), mit einem Knopf „Rückgängig“ in
+  der Zeile. Beide Wege benutzen denselben Speicher: Was in dem einen zurückgeholt ist, ist es auch im anderen. Es gelten
+  dieselben Prüfungen wie sonst; ist der Port inzwischen vergeben, passiert nichts.
+- **Immer dieselbe Adresse:** Kann das Gerät seine Adresse noch wechseln, bietet der letzte Schritt des Assistenten den Schalter
+  dafür an ([dhcp.md](dhcp.md)). Er fehlt, solange das Ändern von Adressen auf dem Router gesperrt ist.
 
 **Was nie geht:** den Router selbst freigeben, eine Adresse außerhalb deiner Heimnetze, ein Port, den schon jemand benutzt,
 das Löschen von Zonen, von Standardregeln oder von Ports, die Geräte selbst geöffnet haben (UPnP).
 
 **So sicher wird geschrieben:** Alles läuft in einem einzigen Befehl auf dem Router (SSH). Er bricht ab, wenn jemand in LuCI
-ungespeicherte Änderungen an der Firewall hat, wenn die Firewall-Ansicht gerade eine Änderung ausprobiert oder wenn der Eintrag nicht mehr so aussieht wie angezeigt. Danach prüft er in
-den laufenden Regeln, ob die Freigabe angekommen ist; sonst kommt die alte Einstellungsdatei zurück. Soll ein Zugang nur
+ungespeicherte Änderungen an der Firewall hat, wenn die Firewall-Ansicht gerade eine Änderung ausprobiert oder wenn der Eintrag
+nicht mehr so aussieht wie angezeigt. Danach prüft er in den laufenden Regeln, ob die Freigabe angekommen ist; sonst kommt die alte Einstellungsdatei zurück. Soll ein Zugang nur
 eine Zeit offen sein, wird das Ende vor dem Öffnen gespeichert. Jede Änderung steht im Audit.
 
 ## Was als Zugang zählt
@@ -142,6 +147,7 @@ Anlegen und Löschen: `port_assist.py` (Regeln), `port_edit.py` (Ablauf und Rout
 `frontend/topology/src/portassist/`. `GET /api/openwrt_topology/port_openings/edit` liefert Geräte, Internet-Namen und
 Gelöschtes ohne Router-Aufruf. `POST` mit `action`: `check` (liest nur), `create`, `change`, `remove`, `restore`, `allow`.
 Fehler kommen als Code, nie mit Text des Routers. Abschnitte des Panels heißen `ha_port_<8 Hex>_<Nummer>`.
+In der Liste „Änderungen“ ist die Art `port.rule`; ob ein Zugang offen ist, gehört nicht dazu, das ist die Art `port`.
 
 Beispieldaten im Dev-Modus: `npm run dev`, dann `/?openingsmock`, mit Assistent `/?openingsmock=edit` (auch `edit-ask`, `edit-taken`, `edit-cgnat`, `edit-cloud`,
-`edit-silent`, `edit-fixed`).
+`edit-silent`, `edit-fixed`, `edit-changes`).

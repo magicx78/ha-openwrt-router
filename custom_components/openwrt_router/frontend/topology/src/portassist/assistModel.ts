@@ -97,9 +97,11 @@ export function findings(check: CheckResult, service: Service | null): Finding[]
   } else if (check.answers) {
     list.push({ tone: 'ok', text: 'Der Dienst auf dem Gerät antwortet.' });
   }
-  const { state } = check.fixed_address;
+  const { state, ip } = check.fixed_address;
   if (state === 'fixed' || state === 'self') list.push({ tone: 'ok', text: 'Das Gerät behält immer dieselbe Adresse.' });
-  else if (state === 'changes') {
+  else if (state === 'other') {
+    list.push({ tone: 'warn', text: `Im Router ist für das Gerät die Adresse ${ip} fest eingetragen, gerade hat es noch eine andere. Schalte das Gerät einmal aus und wieder ein und fange dann hier neu an, sonst geht der Zugang bald ins Leere.` });
+  } else if (state === 'changes') {
     list.push({ tone: 'warn', text: 'Das Gerät kann nach einiger Zeit eine andere Adresse bekommen, dann geht der Zugang ins Leere. Gib ihm im Router eine feste Adresse.' });
   } else {
     list.push({ tone: 'warn', text: 'Ob das Gerät immer dieselbe Adresse behält, weiß das Panel nicht. Geht der Zugang später nicht mehr, prüfe das zuerst.' });

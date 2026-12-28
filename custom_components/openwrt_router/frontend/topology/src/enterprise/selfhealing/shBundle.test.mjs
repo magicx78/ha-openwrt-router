@@ -42,7 +42,8 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // A new device for the VPN (vpn/vpnApi.ts): + 2 POST (make an access, take it away).
 // May the automatic channel choice narrow channels (wifitune/tuneApi.ts): + 1 POST.
 // The last but one of POST and the last of GET: the Wi-Fi night rest (one GET, two POST).
-// The list of changes (changes/changeApi.ts): one GET, one POST (undo), the last of each sum.
+// The list of changes (changes/changeApi.ts): one GET, one POST (undo).
+// The assistant for port forwards (portassist/assistApi.ts): one GET, one POST.
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(

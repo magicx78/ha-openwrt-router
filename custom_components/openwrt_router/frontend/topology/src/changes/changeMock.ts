@@ -19,6 +19,7 @@ export function mockChanges(): ChangeRow[] {
     mockChange('b', { kind: 'port', action: 'port.close', name: 'Kamera Hof', ts: NOW - 4000, confirm: true }),
     mockChange('c', { kind: 'tunnel', action: 'tunnel.up', name: 'WireGuard wg0', before: false, after: true, ts: NOW - 5000, confirm: true }),
     mockChange('d', { kind: 'wifi.password', action: 'wifi.password', name: 'Beispiel-Heim', before: null, after: null, status: 'final', ts: NOW - 90_000, routers: ['AP Dach', 'AP Keller', 'Gateway'] }),
+    mockChange('p', { kind: 'port.rule', action: 'port.add', name: 'Home Assistant', before: null, after: { ha_port_0a0b0c0d_0: { kind: 'redirect' } }, ts: NOW - 6000, confirm: true }),
     mockChange('e', { kind: 'dhcp.fixed', action: 'dhcp.change', name: 'Drucker Büro', before: null, after: { ip: '192.0.2.20' }, ts: NOW - 95_000, confirm: true }),
     mockChange('f', { kind: 'service', action: 'service.stop', name: 'adblock', status: 'changed', origin: 'automation', user: null, ts: NOW - 180_000 }),
     mockChange('g', { kind: 'router.reboot', action: 'router.reboot', name: 'system', before: null, after: null, status: 'final', routers: ['AP Dach'], ts: NOW - 260_000 }),

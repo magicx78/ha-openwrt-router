@@ -6,6 +6,7 @@
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { FixedAddress } from '../dhcp/FixedAddress';
 import { editErrorText, type CheckResult, type Draft, type EditApi, type EditInfo, type Protocol } from './assistApi';
 import {
   devicesFor, findings, movedTo, outsideAddress, parsePorts, partsText, protocolName, stepsFor, timeText, TIMES, type Step,
@@ -378,6 +379,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
       {step === 'done' && draft && (
         <>
           <p className="assist-sum"><strong>{draft.name}</strong>{where} ist jetzt {timeText(hours)} offen.</p>
+          {check?.fixed_address.state === 'changes' && !blocked && chosenDevice?.mac && <FixedAddress mac={chosenDevice.mac} />}
           {check?.upstream === 'router' && <UpstreamSteps draft={draft} wanIp={check.wan_ip} />}
           <div className="assist-box">
             <h4>{service?.console ? 'Zum Schluss' : 'So kommst du hinein'}</h4>

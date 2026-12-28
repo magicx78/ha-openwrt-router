@@ -79,6 +79,7 @@ test('the check: the worst first, and nothing is claimed that was not found', ()
   const texts = extra => M.findings(M.mockCheck(extra), null);
   assert.equal(texts({ conflicts: [{ name: 'Alt', origin: 'redirect', enabled: false, ports: '80' }] })[0].tone, 'bad');
   assert.match(texts({ upstream: 'cgnat' })[0].text, /teilt sich deine Internet-Adresse/);
+  assert.match(texts({ fixed_address: { state: 'other', ip: '192.168.1.77' } }).map(f => f.text).join(' '), /192\.168\.1\.77 fest eingetragen/);
   const good = texts({ upstream: 'none', fixed_address: { state: 'fixed', ip: null } });
   assert.ok(good.every(f => f.tone === 'ok'));
   // UDP cannot be asked: no word about an answer

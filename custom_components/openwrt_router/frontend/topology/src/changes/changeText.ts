@@ -25,6 +25,9 @@ export function changeTitle(r: ChangeRow): string {
     case 'ddns': return on ? `${r.name} eingeschaltet` : `${r.name} ausgeschaltet`;
     case 'vpn.access': return on ? `VPN-Zugang ${quoted(r.name)} eingeschaltet` : `VPN-Zugang ${quoted(r.name)} ausgeschaltet`;
     case 'port': return on ? `Portfreigabe ${quoted(r.name)} geöffnet` : `Portfreigabe ${quoted(r.name)} geschlossen`;
+    case 'port.rule':
+      if (r.before === null) return `Portfreigabe ${quoted(r.name)} angelegt`;
+      return r.after === null ? `Portfreigabe ${quoted(r.name)} gelöscht` : `Portfreigabe ${quoted(r.name)} geändert`;
     case 'internet': return on ? `Internet für ${quoted(r.name)} wieder freigegeben` : `Internet für ${quoted(r.name)} pausiert`;
     case 'vpn.device': return r.after === null ? `${quoted(r.name)} aus dem VPN entfernt` : `${quoted(r.name)} ins VPN geholt`;
     case 'wifi.channel': return `WLAN-Kanal von ${text(r.before)} auf ${text(r.after)} gestellt`;
@@ -119,6 +122,11 @@ export function undoQuestion(r: ChangeRow): string {
       : `${quoted(r.name)} kommt danach nicht mehr ins VPN. Ist es der Weg zu einem zweiten Standort, ist der getrennt.`;
     case 'ddns': return `${r.name} geht wieder aus. Von unterwegs findest du dein Netz dann bald nicht mehr.`;
     case 'port': return `${quoted(r.name)} ist danach wieder aus dem Internet erreichbar.`;
+    case 'port.rule':
+      if (r.before === null) return `Die Portfreigabe ${quoted(r.name)} wird wieder gelöscht. Von außen ist dieser Weg dann zu.`;
+      return r.after === null
+        ? `Die Portfreigabe ${quoted(r.name)} wird wieder angelegt. War sie offen, ist das Gerät danach wieder aus dem Internet erreichbar. War ihre Zeit schon um, bleibt sie zu.`
+        : `Für die Portfreigabe ${quoted(r.name)} gelten danach wieder die alten Ports und das alte Gerät.`;
     case 'internet': return `${quoted(r.name)} hat danach wieder kein Internet.`;
     case 'vpn.device': return `${quoted(r.name)} kommt danach nicht mehr ins VPN.`;
     case 'wifi.channel':

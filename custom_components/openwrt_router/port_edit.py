@@ -20,17 +20,24 @@ import logging
 import re
 import secrets
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any, Final
 
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS_USER
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 
+from .change_log import (
+    Change,
+    ChangeError,
+    ChangeUnknownError,
+    Item,
+    async_register_undo,
+)
 from .const import CONF_HOST, DOMAIN, OPTION_PORT_SWITCHES
 from .heal_guard import ManualAction, async_manual_action
 from .port_assist import (
@@ -50,6 +57,7 @@ from .port_assist import (
 )
 from .port_openings import (
     _addresses,
+    _key,
     _port_text,
     _ports,
     _protocols,
@@ -85,11 +93,13 @@ URL: Final = "/api/openwrt_topology/port_openings/edit"
 STORE_VERSION: Final = 1
 STORE_KEY: Final = f"{DOMAIN}.removed_ports"
 MIN_TIME_LEFT_S: Final = 60
-KEEP_REMOVED: Final = 10
+KEEP_REMOVED: Final = 50
+SHOW_REMOVED: Final = 10
 READ_TIMEOUT_S: Final = 40
 ALLOW_TIMEOUT_S: Final = 45
 MAX_HOURS: Final = int(MAX_TIME.total_seconds() // 3600)
 _DATA_KEY: Final = f"{DOMAIN}_removed_ports"
+KIND_RULE: Final = "port.rule"  # in the list of changes
 _MADE_HERE_RE: Final = re.compile(rf"({FORWARD_SECTION_PREFIX}[0-9a-f]{{8}})_\d")
 # What a section must still say before it is changed or removed.
 _SEEN: Final = (
@@ -222,7 +232,8 @@ async def async_edit_info(hass: HomeAssistant) -> dict[str, Any]:
                 "vpn": bool(tunnels(data)),
                 "hosts": _hosts(address_watch(hass, entry.entry_id), data),
                 "removed": [
-                    {"id": r["id"], "name": r["name"], "at": r["at"]} for r in removed
+                    {"id": r["id"], "name": r["name"], "at": r["at"]}
+                    for r in removed[:SHOW_REMOVED]
                 ],
             }
         )
@@ -264,16 +275,22 @@ async def _read(api: Any) -> dict[str, Any]:
         raise PortEditError("unreachable") from None
 
 
-async def _fixed_address(hass: HomeAssistant, mac: str | None) -> dict[str, Any]:
-    """Whether the device keeps its address; ``unknown`` where nobody can say."""
+async def _fixed_address(
+    hass: HomeAssistant, mac: str | None, ip: str
+) -> dict[str, Any]:
+    """Whether the device keeps its address; ``unknown`` where nobody can say.
+
+    ``other``: the router will give it another address than ``ip``.
+    """
     if mac:
         with contextlib.suppress(Exception):
-            from .dhcp_engine import (  # type: ignore[import-not-found]
-                async_fixed_address,
-            )
+            from .dhcp_engine import async_fixed_address
 
             found = await async_fixed_address(hass, mac)
-            return {"state": str(found["state"]), "ip": found.get("ip")}
+            state, kept = str(found["state"]), found.get("ip")
+            if state == "fixed" and kept != ip:
+                state = "other"
+            return {"state": state, "ip": kept}
     return {"state": "unknown", "ip": None}
 
 
@@ -302,7 +319,7 @@ async def _async_check(
     found = conflicts(forward.parts, used)
     device = _devices(hass, _loaded(hass)).get(forward.ip)
     fixed, answers = await asyncio.gather(
-        _fixed_address(hass, device and device["mac"]), _answering(forward)
+        _fixed_address(hass, device and device["mac"], forward.ip), _answering(forward)
     )
     wans = [dict(i) for i in internet_interfaces(raw["interfaces"])]
     return {
@@ -338,6 +355,7 @@ async def _write(
     entry: Any,
     action: ManualAction,
     context: Context,
+    change: Change,
     command: Callable[[], Awaitable[int]],
 ) -> int:
     """Run one command; -1 when the router did not answer in time."""
@@ -346,6 +364,7 @@ async def _write(
     async with async_manual_action(
         hass, entry.entry_id, action, TARGET_FIREWALL, context
     ) as outcome:
+        outcome.note(change)
         try:
             rc = await command()
         except Exception as err:  # noqa: BLE001 - what happened is read afterwards
@@ -353,6 +372,33 @@ async def _write(
             rc = -1
         outcome.report(rc == 0)
     return rc
+
+
+type _Value = dict[str, dict[str, Any]]
+
+
+def _settings(kind: str, values: Mapping[str, Any]) -> dict[str, Any]:
+    """One section as the list of changes keeps it.
+
+    Without ``enabled``: whether it is open is the switch's own change.
+    """
+    kept = {
+        k: v
+        for k, v in values.items()
+        if not k.startswith(".") and k != "enabled" and v is not None
+    }
+    if isinstance(kept.get("proto"), str):  # the same to the firewall
+        kept["proto"] = kept["proto"].split()
+    return {"kind": kind, **kept}
+
+
+def _value(rows: Iterable[Mapping[str, Any]], ref: str) -> _Value | None:
+    """What stands on the router for one access; None = nothing."""
+    return {
+        r["section"]: _settings(r["kind"], r["values"])
+        for r in rows
+        if ref in (r["section"], group_of(r["section"]))
+    } or None
 
 
 def _seen(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -418,6 +464,12 @@ async def _async_create(
             entry,
             ManualAction.PORT_ADD,
             context,
+            Change(
+                kind=KIND_RULE,
+                ref=group,
+                name=forward.name,
+                after={s: _settings(k, v) for s, (k, v) in sections.items()},
+            ),
             lambda: api.async_add_forwards(sections),
         )
 
@@ -461,40 +513,66 @@ async def _async_change(
     hass: HomeAssistant, body: Mapping[str, Any], context: Context
 ) -> dict[str, Any]:
     entry, _ = _entry(hass, body.get("router"))
-    controller = _controller(hass, entry)
     forward = parse_forward(body)
     section = body.get("section")
     if len(forward.parts) != 1 or not isinstance(section, str):
         raise PortEditError("invalid_request")
-    api = entry.runtime_data.api
-    timers = async_timers(hass)
-    new = part_key(forward, forward.parts[0])
 
-    async def work() -> int:
-        raw = await _read(api)
-        row = _row(raw, section)
+    def wanted(raw: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
         if not plain(row["values"]):
             raise PortEditError("too_special")
         home = home_of(raw["firewall"], raw["interfaces"])
         zone = zone_of(home, forward.ip)
-        if conflicts(forward.parts, _used(raw, (section,))):
+        return section_values(forward, forward.parts[0], home.internet_zone, zone)
+
+    await _change_section(hass, entry, context, section, wanted)
+    return {}
+
+
+async def _change_section(
+    hass: HomeAssistant,
+    entry: Any,
+    context: Context,
+    section: str,
+    wanted: Callable[[Mapping[str, Any], Mapping[str, Any]], Mapping[str, Any]],
+) -> None:
+    """Give one port forward other settings; its end moves with it."""
+    controller = _controller(hass, entry)
+    api = entry.runtime_data.api
+    timers = async_timers(hass)
+    new = ""
+
+    async def work() -> int:
+        nonlocal new
+        raw = await _read(api)
+        row = _row(raw, section)
+        found = wanted(raw, row)
+        values = {key: found.get(key) for key in _CHANGED}
+        if conflicts(section_parts(values), _used(raw, (section,))):
             raise PortEditError("port_taken")
-        values = section_values(forward, forward.parts[0], home.internet_zone, zone)
+        new = _key("redirect", values)
         old_uid, new_uid = _port_uid(entry, row["key"]), _port_uid(entry, new)
         until = timers.until(old_uid)
         moves = until is not None and new_uid != old_uid
         if moves:
             await timers.async_set_end(new_uid, max(1.0, until - time.time()))
+        ref = group_of(section) or section
+        before = _value(switchable(raw["firewall"], raw["interfaces"]), ref) or {}
+        after = _settings(row["kind"], {**row["values"], **values})
         rc = await _write(
             hass,
             entry,
             ManualAction.PORT_CHANGE,
             context,
+            Change(
+                kind=KIND_RULE,
+                ref=ref,
+                name=str(values["name"] or row["name"]),
+                before=before,
+                after={**before, section: after},
+            ),
             lambda: api.async_change_forward(
-                section,
-                _seen(row["values"]),
-                {key: values[key] for key in _CHANGED},
-                row["enabled"],
+                section, _seen(row["values"]), values, row["enabled"]
             ),
         )
         if moves and rc >= 0:
@@ -505,7 +583,6 @@ async def _async_change(
     if new not in controller.rows or rc != 0:
         _raise_for(rc)
         raise PortEditError("not_confirmed")
-    return {}
 
 
 def _row(raw: Mapping[str, Any], section: Any) -> dict[str, Any]:
@@ -536,6 +613,13 @@ async def _async_remove(
         raw = await _read(api)
         rows = [_row(raw, section) for section in wanted]
         items = await removed.async_items(entry.entry_id)
+        # One without a lasting name gets the name now it would come back with.
+        group = f"{FORWARD_SECTION_PREFIX}{secrets.token_hex(4)}"
+        ref = group_of(rows[0]["section"]) or group
+        names = {
+            r["section"]: r["section"] if group_of(r["section"]) else f"{group}_0"
+            for r in rows
+        }
         item = {
             "id": secrets.token_hex(8),
             "name": body.get("name")
@@ -544,7 +628,7 @@ async def _async_remove(
             "at": round(time.time()),
             "sections": [
                 {
-                    "section": r["section"] if group_of(r["section"]) else None,
+                    "section": names[r["section"]],
                     "type": r["kind"],
                     # An access with a time must not come back without it.
                     "key": r["key"],
@@ -556,6 +640,9 @@ async def _async_remove(
                 for r in rows
             ],
         }
+        there = switchable(raw["firewall"], raw["interfaces"])
+        rest = {s: v for s, v in (_value(there, ref) or {}).items() if s not in names}
+        gone = {names[r["section"]]: _settings(r["kind"], r["values"]) for r in rows}
         # The copy first: what is gone from the router must be here.
         items.insert(0, item)
         await removed.async_save()
@@ -564,6 +651,13 @@ async def _async_remove(
             entry,
             ManualAction.PORT_REMOVE,
             context,
+            Change(
+                kind=KIND_RULE,
+                ref=ref,
+                name=item["name"],
+                before={**rest, **gone},
+                after=rest or None,
+            ),
             lambda: api.async_remove_forwards(
                 {r["section"]: _seen(r["values"]) for r in rows}
             ),
@@ -593,7 +687,7 @@ async def _async_restore(
     if item is None:
         raise PortEditError("not_found")
     api = entry.runtime_data.api
-    group = f"{FORWARD_SECTION_PREFIX}{secrets.token_hex(4)}"
+    ref = group_of(item["sections"][0]["section"]) or ""
     timers = async_timers(hass)
     now = time.time()
     ends = {
@@ -605,11 +699,11 @@ async def _async_restore(
     if over:  # its time ran out meanwhile: back in the list, but closed
         ends = {}
     sections = {
-        s["section"] or f"{group}_{i}": (
+        s["section"]: (
             s["type"],
             {**s["values"], "enabled": "0"} if over else s["values"],
         )
-        for i, s in enumerate(item["sections"])
+        for s in item["sections"]
     }
 
     async def work() -> int:
@@ -620,7 +714,8 @@ async def _async_restore(
             if kind == "redirect"
             for part in section_parts(values)
         ]
-        if conflicts(parts, _used(raw)):
+        there = _value(switchable(raw["firewall"], raw["interfaces"]), ref) or {}
+        if conflicts(parts, _used(raw)) or there.keys() & sections.keys():
             raise PortEditError("port_taken")
         for key, left in ends.items():
             await timers.async_set_end(_port_uid(entry, key), left)
@@ -629,6 +724,16 @@ async def _async_restore(
             entry,
             ManualAction.PORT_ADD,
             context,
+            Change(
+                kind=KIND_RULE,
+                ref=ref,
+                name=item["name"],
+                before=there or None,
+                after={
+                    **there,
+                    **{s: _settings(k, v) for s, (k, v) in sections.items()},
+                },
+            ),
             lambda: api.async_add_forwards(sections),
         )
 
@@ -646,6 +751,64 @@ async def _async_restore(
     items.remove(item)
     await removed.async_save()
     return {}
+
+
+# --- the list of changes --------------------------------------------------------------
+
+
+async def _rule_state(hass: HomeAssistant, change: Item) -> _Value | None:
+    """What stood on the router when the switches last read it."""
+    controller = async_get_ports(hass, change.entry_id)
+    if controller is None or not controller.known:
+        raise ChangeUnknownError
+    return _value(controller.rows.values(), change.ref)
+
+
+async def _rule_back(hass: HomeAssistant, change: Item, context: Context) -> None:
+    """Take a change back the way it would be made, with every check."""
+    before, after = change.before or {}, change.after or {}
+    try:
+        if new := [s for s in after if s not in before]:
+            await _async_remove(
+                hass,
+                {"router": change.entry_id, "sections": new, "name": change.name},
+                context,
+            )
+        if gone := {s for s in before if s not in after}:
+            items = await removed_ports(hass).async_items(change.entry_id)
+            kept = next(
+                (i for i in items if gone == {s["section"] for s in i["sections"]}),
+                None,
+            )
+            if kept is None:  # pushed out by many newer ones
+                raise PortEditError("gone")
+            await _async_restore(
+                hass, {"router": change.entry_id, "id": kept["id"]}, context
+            )
+        entry, _ = _entry(hass, change.entry_id)
+        for section in before.keys() & after.keys():
+            if before[section] == after[section]:
+                continue
+
+            def wanted(
+                _raw: Any, row: Mapping[str, Any], section: str = section
+            ) -> Mapping[str, Any]:
+                if _settings(row["kind"], row["values"]) != after[section]:
+                    raise ChangeError("is_changed")
+                found: Mapping[str, Any] = before[section]
+                return found
+
+            await _change_section(hass, entry, context, section, wanted)
+    except PortEditError as err:
+        raise ChangeError(err.code) from err
+
+
+@callback
+def async_register_port_undo(hass: HomeAssistant) -> None:
+    """New, changed and deleted port forwards can be taken back."""
+    async_register_undo(
+        hass, KIND_RULE, state=_rule_state, undo=_rule_back, asks_router=False
+    )
 
 
 async def _async_allow(

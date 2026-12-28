@@ -56,7 +56,7 @@ export interface EditInfo {
 export interface CheckResult {
   conflicts: Array<{ name: string; origin: string; enabled: boolean; ports: string }>;
   free_port: number | null;
-  fixed_address: { state: 'fixed' | 'self' | 'changes' | 'outside' | 'unknown'; ip: string | null };
+  fixed_address: { state: 'fixed' | 'other' | 'self' | 'changes' | 'outside' | 'unknown'; ip: string | null };
   /** null = cannot be asked (UDP). */
   answers: boolean | null;
   upstream: 'none' | 'router' | 'cgnat' | 'unknown';

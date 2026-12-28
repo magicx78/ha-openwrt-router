@@ -7,6 +7,7 @@ addresses are invented.
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 import shlex
@@ -18,6 +19,7 @@ import pytest
 from core_testkit import ADMIN_ID, USER_ID
 from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.http import KEY_HASS
 from test_port_openings import DEFAULTS, LAN, WAN, forward, rule, uci
@@ -29,18 +31,17 @@ from test_remote_access import (  # noqa: F401 - the fixture is used by itself
     poll,
 )
 
+from custom_components.openwrt_router import change_log as cl
 from custom_components.openwrt_router import port_assist as pa
 from custom_components.openwrt_router import port_edit as pe
 from custom_components.openwrt_router import port_openings_views as views
-from custom_components.openwrt_router import remote_shell
 from custom_components.openwrt_router import remote_ports as rp
+from custom_components.openwrt_router import remote_shell
 from custom_components.openwrt_router import remote_timer as rt
 from custom_components.openwrt_router.api import OpenWrtTimeoutError
 
 MAC = "02:00:00:00:00:20"
-EDIT = re.compile(
-    r"uci (?:-q )?(set|add_list|delete) ('(?:[^']|'\"'\"')*'|[^\s;)}]+)"
-)
+EDIT = re.compile(r"uci (?:-q )?(set|add_list|delete) ('(?:[^']|'\"'\"')*'|[^\s;)}]+)")
 
 
 class Shell(Router):
@@ -116,7 +117,9 @@ async def ask(
     if action is None:
         answer = await pe.OpenWrtPortEditView().get(request)
     else:
-        request.json = AsyncMock(return_value={"action": action, "router": "gw", **body})
+        request.json = AsyncMock(
+            return_value={"action": action, "router": "gw", **body}
+        )
         answer = await pe.OpenWrtPortEditView().post(request)
     return answer.status, json.loads(answer.body)
 
@@ -302,14 +305,21 @@ async def test_a_limited_time_is_stored_before_anything_opens() -> None:
 
 @pytest.mark.parametrize(
     ("rc", "code"),
-    [(1, "not_confirmed"), (9, "unsaved_changes"), (13, "firewall_trial"), (-2, "unreachable")],
+    [
+        (1, "not_confirmed"),
+        (9, "unsaved_changes"),
+        (13, "firewall_trial"),
+        (-2, "unreachable"),
+    ],
 )
 async def test_a_refusal_leaves_nothing_behind(rc: int, code: str) -> None:
     world = await make(forward())
     world.router.shell_rc = rc
     assert (await ask(world, "create", **wish(hours=1)))[1]["code"] == code
     assert rt.async_timers(world.hass)._until == {}
-    [section] = [k for k, v in world.router.firewall.items() if v[".type"] == "redirect"]
+    [section] = [
+        k for k, v in world.router.firewall.items() if v[".type"] == "redirect"
+    ]
     assert (await ask(world, "remove", sections=[section]))[1]["code"] == code
     kept = (await ask(world, None))[1]["routers"][0]["removed"]
     # without an answer it may be gone: the copy stays
@@ -502,3 +512,143 @@ def test_commands_refuse_odd_values() -> None:
         {"x": ("redirect", {"name": "$(reboot)"})}
     )
     assert "'firewall.x.name=$(reboot)'" in command
+
+
+# --- the list of changes ---------------------------------------------------------------
+
+
+async def make_listed(*forwards: Any) -> tuple[World, cl.ChangeLog]:
+    """A router whose writes go to the list of changes."""
+    world = await make(*forwards)
+    world.hass.config_entries.async_get_entry = lambda _id: world.entry
+    world.entry.domain = cl.DOMAIN
+    world.hass.auth.async_get_user = AsyncMock(return_value=None)
+    clock = itertools.count(1_000_000, 1000)  # never "just written"
+    log = cl.ChangeLog(world.hass, store=MemoryStore(), clock=lambda: next(clock))
+    world.hass.data[cl.DATA_KEY] = log
+    pe.async_register_port_undo(world.hass)
+    return world, log
+
+
+async def take_back(log: cl.ChangeLog, row: dict[str, Any]) -> None:
+    await log.async_undo(row["id"], Context(user_id=ADMIN_ID), confirmed=True)
+
+
+def status(rows: list[dict[str, Any]]) -> list[str]:
+    return [r["status"] for r in rows]
+
+
+async def test_a_new_forward_can_be_taken_back_and_made_again() -> None:
+    world, log = await make_listed()
+    parts = [
+        {"protocols": ["udp"], "outside": "9987"},
+        {"protocols": ["tcp"], "outside": "30033"},
+    ]
+    wanted = {"name": "Sprache", "ip": "192.168.1.20", "parts": parts}
+    assert (await ask(world, "create", **wanted))[0] == 200
+    made = added(world)
+    [row] = await log.async_rows()
+    assert (row["kind"], row["name"], row["status"]) == (
+        "port.rule",
+        "Sprache",
+        "undoable",
+    )
+    assert (row["confirm"], row["before"], len(row["after"])) == (True, None, 2)
+
+    await take_back(log, row)
+    assert added(world) == {}
+    rows = await log.async_rows()
+    assert status(rows) == ["undoable", "back"]
+    assert (await ask(world, None))[1]["routers"][0]["removed"][0]["name"] == "Sprache"
+
+    await take_back(log, rows[0])
+    assert added(world).keys() == made.keys()
+    assert (await ask(world, None))[1]["routers"][0]["removed"] == []
+
+
+async def test_deleting_can_be_taken_back_in_either_place() -> None:
+    world, log = await make_listed()
+    await ask(world, "create", **wish())
+    await ask(world, "remove", sections=list(added(world)))
+    [row, _] = await log.async_rows()
+    assert (row["after"], row["status"]) == (None, "undoable")
+    [kept] = (await ask(world, None))[1]["routers"][0]["removed"]
+    assert (await ask(world, "restore", id=kept["id"]))[0] == 200
+    assert "back" in status(await log.async_rows())
+    with pytest.raises(cl.ChangeError):
+        await take_back(log, row)
+    assert len(added(world)) == 1
+
+
+async def test_one_made_on_the_router_comes_back_from_the_list() -> None:
+    world, log = await make_listed(forward(src_dport="8080", enabled="0"))
+    [section] = [k for k, v in world.router.firewall.items() if v.get("dest_ip")]
+    assert (await ask(world, "remove", sections=[section]))[0] == 200
+    [row] = await log.async_rows()
+    await take_back(log, row)
+    [values] = added(world).values()
+    assert (values["src_dport"], values["enabled"]) == ("8080", "0")
+    assert "back" in status(await log.async_rows())
+
+
+async def test_a_change_goes_back_to_the_old_settings() -> None:
+    world, log = await make_listed()
+    await ask(world, "create", **wish("8443", "tcp", inside="8123"))
+    [section] = added(world)
+    old = dict(added(world)[section])
+    body = wish("8444", "tcp", "udp")
+    assert (await ask(world, "change", section=section, **body))[0] == 200
+    [row, first] = await log.async_rows()
+    assert (row["status"], first["status"]) == ("undoable", "superseded")
+    await take_back(log, row)
+    now = added(world)[section]
+    assert {k: now.get(k) for k in pe._CHANGED} == {k: old.get(k) for k in pe._CHANGED}
+    # the one before is next in line
+    await take_back(log, (await log.async_rows())[-1])
+    assert added(world) == {}
+
+
+async def test_what_was_changed_on_the_router_meanwhile_stays() -> None:
+    world, log = await make_listed()
+    await ask(world, "create", **wish())
+    [section] = added(world)
+    await ask(world, "change", section=section, **wish("8200"))
+    [row, _] = await log.async_rows()
+    world.router.firewall[section]["dest_ip"] = "192.168.1.30"
+    with pytest.raises(cl.ChangeError, match="is_changed"):
+        await take_back(log, row)
+    assert added(world)[section]["src_dport"] == "8200"
+
+
+async def test_switching_a_new_forward_does_not_end_its_way_back() -> None:
+    world, log = await make_listed()
+    await ask(world, "create", **wish())
+    [section] = added(world)
+    world.router.firewall[section]["enabled"] = "0"
+    await pe.async_get_ports(world.hass, "gw").async_edit(AsyncMock(return_value=0))
+    assert status(await log.async_rows()) == ["undoable"]
+
+
+async def test_a_refused_way_back_says_why() -> None:
+    world, log = await make_listed()
+    await ask(world, "create", **wish())
+    await ask(world, "remove", sections=list(added(world)))
+    [row, _] = await log.async_rows()
+    await ask(world, "create", **wish())  # the same port again
+    with pytest.raises(cl.ChangeError, match="port_taken"):
+        await take_back(log, row)
+
+
+@pytest.mark.parametrize(
+    ("reserved", "state"), [("192.168.1.20", "fixed"), ("192.168.1.77", "other")]
+)
+async def test_a_reservation_counts_only_for_the_chosen_address(
+    reserved: str, state: str
+) -> None:
+    world = await make()
+    found = AsyncMock(return_value={"state": "fixed", "ip": reserved})
+    with patch(
+        "custom_components.openwrt_router.dhcp_engine.async_fixed_address", found
+    ):
+        body = (await ask(world, "check", **wish()))[1]
+    assert body["fixed_address"] == {"state": state, "ip": reserved}

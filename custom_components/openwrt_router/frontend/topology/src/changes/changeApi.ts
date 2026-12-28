@@ -66,11 +66,16 @@ export function changeErrorText(err: unknown): string {
     case 'remote_not_allowed':
     case 'authorization_denied': return 'Das dürfen nur Administratoren.';
     case 'unsaved_changes': return 'Auf dem Router warten noch ungespeicherte Änderungen. Speichere oder verwirf sie zuerst dort.';
+    case 'firewall_trial': return 'Gerade wird eine Änderung an der Firewall ausprobiert. Warte, bis sie fertig ist.';
+    case 'port_taken': return 'Der Port ist inzwischen für etwas anderes vergeben. Es wurde nichts geändert.';
+    case 'gone': return 'Diese Portfreigabe gibt es so nicht mehr. Es wurde nichts geändert.';
+    case 'not_allowed': return 'Das Ändern von Portfreigaben ist für diesen Router ausgeschaltet.';
     case 'is_superseded': return 'Das wurde danach noch einmal geändert. Nimm zuerst die neuere Änderung zurück.';
     case 'is_changed': return 'Auf dem Router ist es inzwischen anders eingestellt. Es wurde nichts geändert.';
     case 'is_back': return 'Es ist schon wieder wie vorher.';
     case 'is_offline':
     case 'is_unknown':
+    case 'unreachable':
     case 'no_answer': return 'Der Router antwortet gerade nicht. Sieh in ein paar Minuten nach, ob es geklappt hat.';
     default: return 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
   }

@@ -11,7 +11,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
   ein. Bei riskanten Diensten zeigt es zuerst den sicheren Weg (VPN mit QR-Code) und öffnet sonst nur für 4 Stunden. Vor
   dem Öffnen prüft es, ob der Port frei ist, der Dienst antwortet und ob von außen überhaupt etwas ankommt; steht eine
   FRITZ!Box davor, sagt es, was dort einzutragen ist. „Experte“ kann Freigaben auch frei anlegen, ändern und jede löschen.
-  Gelöschtes lässt sich zurückholen. Die Option „Portfreigaben als Schalter“ heißt jetzt „Portfreigaben schalten, anlegen
+  Gelöschtes lässt sich zurückholen, und jede Änderung steht mit „Rückgängig“ in der Liste „Änderungen“. Die Option „Portfreigaben als Schalter“ heißt jetzt „Portfreigaben schalten, anlegen
   und löschen“; wer sie schon eingeschaltet hat, muss nichts tun ([docs/port-openings.md](docs/port-openings.md)).
 
 ### Added

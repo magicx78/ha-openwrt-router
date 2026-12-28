@@ -47,6 +47,7 @@ export function createMockEditApi(scenario: string, switches: PortSwitch[]): Edi
       return mockCheck({
         ...(busy ? { conflicts: [{ name: 'Altes Smart Home', origin: 'redirect', enabled: true, ports: '8123' }], free_port: 8124 } : {}),
         ...(scenario === 'cgnat' ? { upstream: 'cgnat' as const } : {}), ...(scenario === 'silent' ? { answers: false } : {}),
+        ...(scenario === 'changes' ? { fixed_address: { state: 'changes' as const, ip: draft.ip } } : {}),
         ...(scenario === 'fixed' ? { fixed_address: { state: 'fixed' as const, ip: draft.ip }, upstream: 'none' as const, wan_ip: '203.0.113.20' } : {}),
       });
     },
