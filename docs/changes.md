@@ -36,7 +36,8 @@ Die Zeile sagt jeweils, warum es nicht geht.
   Knopf, und es wird nichts geschrieben.
 - **Zweimal fragen,** wenn der Rückweg etwas ausschaltet oder aus dem Internet erreichbar macht. Ist über den
   WireGuard-Tunnel oder den Zugang gerade jemand verbunden, warnt die Zeile noch einmal.
-- **„Doch wieder so“** stellt eine zurückgenommene Änderung wieder her.
+- **„Doch wieder so“** stellt eine zurückgenommene Änderung wieder her. Danach steht dort wieder „Rückgängig“. Die
+  Knöpfe stehen immer an der ursprünglichen Änderung, nicht noch einmal am Rückweg.
 - **Derselbe Weg wie sonst.** Der Rückweg benutzt den Schalter oder das Modul, das die Änderung gemacht hat. Alle
   Sperren und Prüfungen dort gelten auch hier, zum Beispiel der Wartungsmodus.
 - **Passwörter und Schlüssel werden nie gespeichert.** Findet die Liste in einem Eintrag etwas, das danach aussieht,

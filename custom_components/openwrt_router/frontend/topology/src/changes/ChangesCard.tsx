@@ -36,6 +36,8 @@ function Technical({ row }: { row: ChangeRow }) {
 interface RowProps {
   row: ChangeRow;
   expert: boolean;
+  /** False for a way back: its buttons are at the change it took back. */
+  buttons?: boolean;
   /** The change behind "Doch wieder so", when there is one. */
   redo: ChangeRow | null;
   asking: Ask | null;
@@ -46,7 +48,7 @@ interface RowProps {
   onCancel: () => void;
 }
 
-export function ChangeItem({ row, expert, redo, asking, busy, problem = null, onTap, onCancel }: RowProps) {
+export function ChangeItem({ row, expert, buttons = true, redo, asking, busy, problem = null, onTap, onCancel }: RowProps) {
   const title = changeTitle(row);
   const before = beforeText(row);
   const status = statusText(row);
@@ -65,10 +67,10 @@ export function ChangeItem({ row, expert, redo, asking, busy, problem = null, on
         {problem && <div className="guest-error" role="alert">{problem}</div>}
         {expert && <Technical row={row} />}
       </div>
-      {!mine && row.status === 'undoable' && (
+      {buttons && !mine && row.status === 'undoable' && (
         <button type="button" className="simple-link" disabled={busy} aria-label={`Rückgängig: ${title}`} onClick={() => onTap(row.id, row, false)}>Rückgängig</button>
       )}
-      {!mine && redo && (
+      {buttons && !mine && redo && (
         <button type="button" className="simple-link" disabled={busy} aria-label={`Doch wieder so: ${title}`} onClick={() => onTap(row.id, redo, false)}>Doch wieder so</button>
       )}
       {mine && (
@@ -182,6 +184,7 @@ export function ChangesCard({ api, expert = false, refreshKey, initial = null, n
             {list.map(r => (
               <ChangeItem
                 key={r.id} row={r} expert={expert} asking={asking} busy={busy}
+                buttons={r.undo_of === null || !byId.has(r.undo_of)}
                 problem={message?.row === r.id ? message.text : null}
                 redo={r.redo ? byId.get(r.redo) ?? null : null}
                 onTap={(id, target, sure) => void tap(id, target, sure)} onCancel={() => setAsking(null)}

@@ -368,7 +368,7 @@ class ChangeLog:
             return BACK
         if newest is item:
             return UNDOABLE if today == item.after else CHANGED
-        if today == item.after and self._took_back_a_change(newest):
+        if today == item.after and newest.undo_of is not None:
             # What came later was taken back: this one is the next in line.
             last = next(
                 (
@@ -381,13 +381,6 @@ class ChangeLog:
             if last is item:
                 return UNDOABLE
         return SUPERSEDED
-
-    def _took_back_a_change(self, item: Item) -> bool:
-        """An undo; not one that put a change in again (that one is offered)."""
-        if item.undo_of is None:
-            return False
-        parts = [i for i in self._group(item.undo_of) if i.key == item.key]
-        return all(i.undo_of is None for i in parts)
 
     def _own(self, items: Iterable[Item]) -> list[Item]:
         """The parts to act on: the master router passes its change on itself."""
