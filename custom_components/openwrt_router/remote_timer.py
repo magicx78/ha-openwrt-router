@@ -103,7 +103,7 @@ class RemoteTimers:
         self._close.pop(uid, None)
         self._stop(uid)
 
-    async def async_start(self, uid: str, seconds: float) -> None:
+    async def async_set_end(self, uid: str, seconds: float) -> None:
         """Set the end, stored before this returns."""
         await self._load()
         self._until[uid] = time.time() + seconds
@@ -111,7 +111,7 @@ class RemoteTimers:
         await self._save()
         self._plan(uid)
 
-    async def async_cancel(self, uid: str) -> None:
+    async def async_drop_end(self, uid: str) -> None:
         """No end any more: somebody switched by hand, or it is closed."""
         await self._load()
         self._stop(uid)
@@ -125,7 +125,7 @@ class RemoteTimers:
         await self._load()
         lost = [u for u in self._until if u.startswith(prefix) and u not in keep]
         for uid in lost:
-            await self.async_cancel(uid)
+            await self.async_drop_end(uid)
             self._hint(uid, "remote_left_open")
 
     def _hint(self, uid: str, key: str) -> None:
@@ -175,7 +175,7 @@ class RemoteTimers:
             self._plan(uid, RETRY_S[min(fails, len(RETRY_S)) - 1])
             return
         if self._until.get(uid) == until:
-            await self.async_cancel(uid)
+            await self.async_drop_end(uid)
 
 
 @callback

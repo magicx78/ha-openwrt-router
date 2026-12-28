@@ -313,14 +313,14 @@ class _TimedSwitch(_RemoteSwitch):
         """Switch on now and off again after ``seconds``."""
         await _async_check_user(self.hass, self._context)
         # The end first: what is open must have one, whatever happens next.
-        await async_timers(self.hass).async_start(str(self.unique_id), seconds)
+        await async_timers(self.hass).async_set_end(str(self.unique_id), seconds)
         with visible_action_errors(self._entry.title):
             await self._async_set(True)
 
     async def _async_switch(self, on: bool) -> None:
         await super()._async_switch(on)
         # Switched by hand: this now counts, no end any more.
-        await async_timers(self.hass).async_cancel(str(self.unique_id))
+        await async_timers(self.hass).async_drop_end(str(self.unique_id))
 
     async def _async_time_is_over(self) -> None:
         self.async_set_context(Context())

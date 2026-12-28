@@ -256,7 +256,8 @@ async def _entities(
         await module.async_setup_entry(
             hass, entry, lambda entities, *a, _into=added, **k: _into.extend(entities)
         )
-        found[platform.value] = added
+        if platform.value != "event" or added:  # event: only with vpn_events
+            found[platform.value] = added
     return found
 
 
@@ -443,7 +444,8 @@ async def _entities_self_healing(*, on: bool) -> dict[str, list[str]]:
         await module.async_setup_entry(
             hass, entry, lambda entities, *a, _into=added, **k: _into.extend(entities)
         )
-        found[platform.value] = [_uid(e) for e in added]
+        if platform.value != "event" or added:  # event: only with vpn_events
+            found[platform.value] = [_uid(e) for e in added]
     if engine is not None:
         await engine.async_stop()
     return found
