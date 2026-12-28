@@ -136,7 +136,8 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
         if (!alive.current || unanswered(statusOf(err))) return false;
         setError(placementError(statusOf(err)));
       }
-      wait(pendingRef.current.slice(1));
+      // By name: when the walk is ended meanwhile, a second request may tell the same room.
+      wait(pendingRef.current.filter(r => r !== room));
       return true;
     };
 
