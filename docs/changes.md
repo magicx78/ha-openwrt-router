@@ -49,6 +49,7 @@ Die Zeile sagt jeweils, warum es nicht geht.
 - Höchstens 400 Einträge, davon 150 automatische, und höchstens 180 Tage.
 - Wird ein Router aus der Integration entfernt, verschwinden seine Einträge.
 - Ist ein Router nicht erreichbar, wartet die Zeile, bis er wieder da ist.
+- Kennt Home Assistant den neuen Stand noch nicht und zeigt schon „aus“, ergibt ein weiteres „aus“ keine Zeile.
 - Schaltet jemand direkt am Router um, während der letzte Abruf noch keine 90 Sekunden nach einer eigenen Änderung
   liegt, sieht die Liste das erst danach.
 
@@ -83,5 +84,6 @@ async_register_undo(hass, "firewall.rule", state=lese_heute, undo=stelle_zurueck
 `tests/test_changes.py`, `changes.test.mjs`.
 
 Geprüft am 2026-12-28 mit einem Test-Home-Assistant gegen OpenWrt 25.12.7 in einer virtuellen Maschine: WLAN,
-WireGuard, Portfreigabe, Dienst und VPN-Zugang geändert, zurückgenommen und am Router nachgelesen. Kanal,
-Kanalbreite, Internet-Pause und Master-Router nur mit simulierten Routern. An einem echten Router noch nicht.
+WireGuard, einzelner VPN-Zugang, DynDNS im Ganzen und ein Eintrag, Portfreigabe, Dienst und neues VPN-Gerät geändert,
+zurückgenommen und am Router nachgelesen. Kanal, Kanalbreite, Internet-Pause und Master-Router nur mit simulierten
+Routern. An einem echten Router noch nicht.
