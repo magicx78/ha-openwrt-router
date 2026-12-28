@@ -191,3 +191,41 @@ test('the client has exactly three POSTs, all for administrators on the server',
     ['POST', 'openwrt_router/enterprise/wifi/tuning/automation/run', {}],
   ]);
 });
+
+test('roaming check: one sentence for everybody, every rule with its routers for the expert', () => {
+  const simple = render('TuneCard', M.MOCK_TUNE_AUTO);
+  assert.match(simple, /Wechsel zwischen den Routern \(Roaming\) 2 WLANs mit Hinweisen für eine Fachperson/);
+  assert.doesNotMatch(simple, /802\.11|Mobility|Zuhause/);
+  const expert = render('TuneView', M.MOCK_TUNE_AUTO);
+  assert.match(expert, /Roaming-Prüfung je WLAN/);
+  assert.match(expert, /WLAN „Zuhause“ passt nicht/);
+  assert.match(expert, /Schneller Wechsel \(802\.11r\) fehlt auf einem Teil der Stationen.*Betrifft: AP Büro · AP Dach/);
+  assert.match(expert, /Schlüssel-Nachrichten werden nicht wiederholt.*Betrifft alle Router dieses WLANs/);
+  assert.match(expert, /3 Regeln geprüft und in Ordnung/);
+  assert.match(expert, /WLAN „Geräte“ nicht eingerichtet/);
+});
+
+test('roaming check: no name without the right to see it, nothing without the answer', () => {
+  const roaming = { ...M.MOCK_TUNE_AUTO.roaming, networks: M.MOCK_TUNE_AUTO.roaming.networks.map(n => ({ ...n, name: null })) };
+  const out = render('TuneView', { ...M.MOCK_TUNE_AUTO, roaming });
+  assert.match(out, /WLAN 1 passt nicht/);
+  assert.doesNotMatch(out, /Zuhause|Werkstatt/);
+  const { roaming: _gone, ...old } = M.MOCK_TUNE_AUTO;
+  assert.doesNotMatch(render('TuneView', old), /Roaming-Prüfung/);
+  assert.equal(M.roamLine(old), null);
+  const counts = { fault: 0, hint: 0, unknown: 0, ok: 0, off: 0 };
+  const net = M.MOCK_TUNE_AUTO.roaming.networks;
+  assert.equal(M.roamLine({ ...old, roaming: { networks: net, counts: { ...counts, ok: 2 } } }), 'Eingerichtet, die Einstellungen der Router passen zusammen');
+  assert.equal(M.roamLine({ ...old, roaming: { networks: net, counts: { ...counts, off: 2 } } }), 'Nicht eingerichtet');
+  assert.equal(M.roamLine({ ...old, roaming: { networks: net, counts: { ...counts, unknown: 1, ok: 1 } } }), 'Nicht bei allen Routern lesbar');
+});
+
+test('roaming check: every rule the backend knows has its own words', () => {
+  const ids = ['fast_everywhere', 'domain', 'encryption', 'ft_keys', 'ft_path', 'deadline', 'mfp', 'neighbours_everywhere', 'hints_everywhere', 'hint_option', 'steering', 'old_wpa', 'key_retries', 'old_key_lists'];
+  const source = readFileSync(join(here, '../../../../roaming_check.py'), 'utf8');
+  const known = [...source.matchAll(/^CHECK_[A-Z_]+: Final = "([a-z_]+)"/gm)].map(m => m[1]);
+  assert.deepEqual([...known].sort(), [...ids].sort());
+  for (const id of ids) {
+    assert.notEqual(M.roamCheckText({ id, state: 'hint', routers: [] })[0], 'Weiterer Hinweis', id);
+  }
+});

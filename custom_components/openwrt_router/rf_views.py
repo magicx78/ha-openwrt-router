@@ -227,7 +227,7 @@ class RfTuningView(_RfView):
 
     async def handle(self, center, request, context):  # type: ignore[override]
         _query(request, frozenset())
-        from .fleet import wifi_tuning_output
+        from .fleet import roaming_check_output, wifi_tuning_output
         from .rf_output import base_of
         from .wifi_scan import scan_status
 
@@ -235,6 +235,7 @@ class RfTuningView(_RfView):
         out["neighbours"]["scan"] = scan_status(context["hass"])
         out["can_scan"] = context["admin"]
         out["automation"]["can_switch"] = context["admin"]
+        out["roaming"] = roaming_check_output(context["hass"], names=context["admin"])
         return {**base_of(center), **out}
 
 

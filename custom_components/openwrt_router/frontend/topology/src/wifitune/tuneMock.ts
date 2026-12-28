@@ -37,6 +37,35 @@ export const MOCK_TUNE_AUTO: TuneData = {
     { area: 'roaming', kind: 'usteer_partial', with: ['AP Keller'], without: ['AP Büro', 'AP Dach', 'AP Flur', 'AP Laden', 'Router Test'] },
     { area: 'roaming', kind: 'roaming_mixed', setting: 'r', networks: 1, with: ['AP Flur', 'AP Keller'], without: ['AP Büro', 'AP Dach'] },
   ],
+  roaming: {
+    counts: { fault: 1, hint: 1, unknown: 0, ok: 1, off: 1 },
+    networks: [
+      {
+        name: 'Zuhause', number: 1, routers: ['AP Büro', 'AP Dach', 'AP Flur', 'AP Keller'], senders: 7, unread: [], fast: true, neighbours: true, hints: true, state: 'fault',
+        checks: [
+          { id: 'fast_everywhere', state: 'fault', routers: ['AP Büro', 'AP Dach'] },
+          { id: 'domain', state: 'ok', routers: [] },
+          { id: 'encryption', state: 'ok', routers: [] },
+          { id: 'ft_keys', state: 'ok', routers: [] },
+          { id: 'steering', state: 'hint', routers: ['AP Büro'], nowhere: false },
+          { id: 'key_retries', state: 'hint', routers: ['AP Büro', 'AP Dach', 'AP Flur', 'AP Keller'] },
+        ],
+      },
+      {
+        name: 'Büro', number: 2, routers: ['AP Büro', 'Router Test'], senders: 2, unread: [], fast: true, neighbours: false, hints: false, state: 'hint',
+        checks: [
+          { id: 'fast_everywhere', state: 'ok', routers: [] },
+          { id: 'domain', state: 'hint', routers: ['AP Büro', 'Router Test'], mixed_default: true },
+          { id: 'old_wpa', state: 'hint', routers: ['Router Test'] },
+        ],
+      },
+      {
+        name: 'Werkstatt', number: 3, routers: ['AP Keller', 'AP Laden'], senders: 3, unread: [], fast: true, neighbours: true, hints: true, state: 'ok',
+        checks: [{ id: 'fast_everywhere', state: 'ok', routers: [] }, { id: 'domain', state: 'ok', routers: [] }, { id: 'steering', state: 'ok', routers: [] }],
+      },
+      { name: 'Geräte', number: 4, routers: ['AP Dach', 'AP Flur', 'Router Test'], senders: 3, unread: [], fast: false, neighbours: false, hints: false, state: 'off', checks: [] },
+    ],
+  },
   state: 'improvable_auto', routers: 7, radios: 13, conflicts: 9, after_auto: 6, after_all: 4,
   counts: { auto: 3, admin: 2, never: 1 },
   steps: [

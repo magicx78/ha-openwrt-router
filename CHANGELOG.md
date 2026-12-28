@@ -4,6 +4,21 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Roaming-Prüfung je WLAN** ([docs/wifi-roaming.md](docs/wifi-roaming.md)): Für jedes WLAN, das zwei oder mehr Router
+  senden, zeigt „Experte“ unter „WLAN-Abstimmung“, ob 802.11r, k und v zusammenpassen: gleiche Verschlüsselung, gleiche
+  Mobility Domain, passende Schlüssel, Client-Steuerung auf allen Routern und mehr, mit den betroffenen Routern. „Einfach“
+  nennt das Ergebnis in einem Satz. Nur Anzeige, ohne zusätzlichen Router-Aufruf. Den WLAN-Namen sehen nur Administratoren.
+- **Selbstheilung:** Wechselt ein Gerät ständig den Router oder hat es schwachen Empfang, und passen die
+  Roaming-Einstellungen dieses Routers nicht zu den anderen, empfiehlt der Befund, sie anzugleichen. Es bleibt eine
+  Empfehlung.
+
+### Fixed
+
+- **KI-Zugang, Funkplan:** Zwei Funkmodule, die über eine Mesh-Verbindung denselben Kanal haben müssen, standen dort als
+  Kanalkonflikt. Jetzt zählt der Funkplan wie das Panel und der Reparaturhinweis.
+
 ## [1.81.0] - 2026-12-28
 
 ### Added

@@ -963,7 +963,11 @@ async def radio_plan(
         answer.gaps.add("rf_evidence_off")
     else:
         answer.sources.add("wifi_rf")
-    findings = channel_plan.analyze(radios, rf=evidence)
+    # the same mesh pairs as the panel and the Repairs issue: two radios a
+    # proven mesh link ties to one channel are no conflict
+    findings = channel_plan.analyze(
+        radios, rf=evidence, mesh_pairs=fleet.fleet_mesh_pairs(hass)
+    )
     items = [_radio_item(radio, by_entry[radio.entry_id]) for radio in radios]
     summary = {
         "radios": len(items),

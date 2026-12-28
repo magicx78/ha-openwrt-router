@@ -522,6 +522,9 @@ class ClientFact:
     disconnects_24h: Any = None
     weak_signal: Any = None
     roam_flapping: Any = None
+    # the router's roaming settings fit those of the other routers
+    # (roaming_check; False: a setting does not fit, None: unknown)
+    roaming_settings_fit: Any = None
     ap_available: Any = None
     dhcp_dns_anomaly: Any = None
     peers_affected: Any = None
@@ -533,6 +536,7 @@ class ClientFact:
         for name in (
             "weak_signal",
             "roam_flapping",
+            "roaming_settings_fit",
             "ap_available",
             "dhcp_dns_anomaly",
             "peers_affected",
@@ -1221,7 +1225,7 @@ _PLAYBOOKS: Final = (
     Playbook(
         playbook_id="client_recovery",
         letter="G",
-        version=1,
+        version=2,
         detection=Detection(
             availability=Availability.AVAILABLE,
             incident_types=(
@@ -1252,6 +1256,11 @@ _PLAYBOOKS: Final = (
                 concludes="signal",
             ),
             _read("roaming", Source.NI_EVENTS, concludes="roaming_pattern"),
+            _read(
+                "roaming_settings",
+                Source.POLL_WIRELESS,
+                concludes="roaming_settings_fit",
+            ),
             _read("ap_availability", Source.POLL_WIRELESS, concludes="ap_up"),
             _read(
                 "dhcp_dns_anomalies",
@@ -1576,6 +1585,10 @@ TEXT_DE: Final[Mapping[str, str]] = MappingProxyType(
             "Point bringen."
         ),
         "rec_tune_roaming": "Empfohlen: Roaming-Einstellungen (Schwellen) prüfen.",
+        "rec_fix_roaming_settings": (
+            "Empfohlen: die Roaming-Einstellungen dieses Routers an die der anderen "
+            "angleichen (WLAN-Abstimmung, Abschnitt Roaming-Prüfung)."
+        ),
         "rec_check_ap": "Empfohlen: den Access Point prüfen.",
         "rec_check_client_device": (
             "Empfohlen: den Client prüfen (Treiber, Energiesparen, Passwort)."
@@ -3336,6 +3349,11 @@ def _analyze_drift(run: _Run) -> PlaybookFinding:
 # --- G: client --------------------------------------------------------------
 
 
+_ROAMING_SETTING_CAUSES: Final = frozenset(
+    {"roaming_flapping", "weak_signal", "cause_unknown"}
+)
+
+
 def client_cause_outside(inc: IncidentInput, ev: Evidence) -> bool | None:
     """True: a client-side cause; False: the client's AP was not available
     and no cause is named; a full AP, weak signal, roaming or steering can be
@@ -3365,6 +3383,13 @@ def _analyze_client(run: _Run) -> PlaybookFinding:
         else ("flapping" if cl.roam_flapping else "calm"),
     )
     run.step(
+        "roaming_settings",
+        cl.roaming_settings_fit is not None,
+        None
+        if cl.roaming_settings_fit is None
+        else ("fit" if cl.roaming_settings_fit else "misfit"),
+    )
+    run.step(
         "ap_availability",
         cl.ap_available is not None,
         None if cl.ap_available is None else ("up" if cl.ap_available else "down"),
@@ -3392,6 +3417,10 @@ def _analyze_client(run: _Run) -> PlaybookFinding:
     else:
         cause, rec = "cause_unknown", "rec_refresh_and_diagnose"
     run.rec(rec)
+    # Settings that do not fit between the routers explain changes that
+    # fail or take long; never a cause at the client or at a missing AP.
+    if cl.roaming_settings_fit is False and cause in _ROAMING_SETTING_CAUSES:
+        run.rec("rec_fix_roaming_settings")
     return run.finding(
         status=FindingStatus.RECOMMENDATION_ONLY,
         cause_class=cause,

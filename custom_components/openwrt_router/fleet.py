@@ -61,7 +61,9 @@ from .const import (
     DOMAIN,
     ERROR_TYPE_AUTH,
     EVENT_OUTAGE,
+    RADIO_KEY_BAND,
     RADIO_KEY_ENABLED,
+    RADIO_KEY_MODE,
     RADIO_KEY_ROAMING,
     RADIO_KEY_SSID,
     is_switch_entry,
@@ -555,6 +557,12 @@ def _fleet_radios(
     return radios, mesh_pairs(ifaces, radios)
 
 
+@callback
+def fleet_mesh_pairs(hass: HomeAssistant) -> MeshPairs:
+    """The proven mesh pairs of the fleet, as the channel plan uses them."""
+    return _fleet_radios(hass)[1]
+
+
 _NEIGHBOURS_KEY = f"{DOMAIN}_wifi_neighbours"
 
 
@@ -678,6 +686,62 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
 
     out["automation"] = automation_status(hass)
     return out
+
+
+_AP_MODES = frozenset({"", "ap", "master"})
+
+
+@callback
+def roaming_check_results(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """The roaming check of every network two or more routers send.
+
+    From the Wi-Fi config and the steering status of the last polls
+    (:mod:`roaming_check`); no router call. The results carry network names
+    and entry ids: :func:`roaming_check_output` is the panel answer.
+    """
+    from .roaming_check import Sender, check_networks
+
+    networks: dict[str, list[Sender]] = {}
+    usteer: dict[str, Any] = {}
+    for entry_id, title, coordinator in _plan_sources(hass):
+        data = getattr(coordinator, "data", None)
+        if data is None or not coordinator.last_update_success:
+            continue
+        stability = getattr(data, "client_stability", None)
+        usteer[entry_id] = (
+            stability.get("usteer") if isinstance(stability, Mapping) else None
+        )
+        for ap in getattr(data, "wifi_radios", None) or []:
+            ssid = str(ap.get(RADIO_KEY_SSID) or "")
+            mode = str(ap.get(RADIO_KEY_MODE) or "").lower()
+            if not ssid or not ap.get(RADIO_KEY_ENABLED) or mode not in _AP_MODES:
+                continue
+            flags = ap.get(RADIO_KEY_ROAMING)
+            networks.setdefault(ssid, []).append(
+                Sender(
+                    entry_id=entry_id,
+                    router=title,
+                    band=str(ap.get(RADIO_KEY_BAND) or ""),
+                    flags=flags if isinstance(flags, Mapping) else None,
+                )
+            )
+    return check_networks(networks, usteer)
+
+
+@callback
+def roaming_check_output(hass: HomeAssistant, *, names: bool) -> dict[str, Any]:
+    """The panel answer of the roaming check; network names only for admins."""
+    from .roaming_check import public
+
+    return public(roaming_check_results(hass), names=names)
+
+
+@callback
+def roaming_faults(hass: HomeAssistant) -> dict[str, bool]:
+    """Entry id -> a roaming setting of the router does not fit (Self-Healing)."""
+    from .roaming_check import faults
+
+    return faults(roaming_check_results(hass))
 
 
 def _choice_views(

@@ -681,17 +681,54 @@ def _uci_show_value(raw: str) -> str | list[str]:
     return words[0] if len(words) == 1 else words
 
 
+def _uci_flag(config: dict[str, Any], key: str) -> bool | None:
+    """A UCI boolean option, None when the config does not carry it."""
+    return _uci_bool(config[key]) if config.get(key) not in (None, "") else None
+
+
+def _has_static_ft_keys(config: dict[str, Any]) -> bool:
+    """True when the access point carries hand-made 802.11r key holder lists.
+
+    Only the fact: the entries hold a shared key and are never returned.
+    """
+    if config.get("r0kh") or config.get("r1kh"):
+        return True
+    extra = config.get("hostapd_options")
+    lines = extra if isinstance(extra, list) else [extra]
+    return any(
+        isinstance(line, str) and line.strip().startswith(("r0kh=", "r1kh="))
+        for line in lines
+    )
+
+
 def _roaming_settings(config: dict[str, Any]) -> dict[str, Any]:
     """802.11r/k/v of one access point from its Wi-Fi config (all off by default).
 
     802.11v is ``bss_transition`` alone: OpenWrt does not know ``ieee80211v``,
-    a config that carries only that one sends no roaming hint.
+    a config that carries only that one sends no roaming hint (``v_legacy``).
+
+    The other keys are what has to fit between the routers of one network
+    (:mod:`roaming_check`), from the same answer: ``encryption`` (the UCI
+    word, never a key), ``ft_over_ds`` and ``ft_local``
+    (``ft_psk_generate_local``; None: OpenWrt's default), ``mfp``
+    (``ieee80211w``), ``deadline`` (``reassociation_deadline``),
+    ``eapol_retries_off`` (``wpa_disable_eapol_key_retries``) and
+    ``static_keys`` (hand-made key holder lists exist; their content is
+    never read out).
     """
     return {
         "r": _uci_bool(config.get("ieee80211r")),
         "k": _uci_bool(config.get("ieee80211k")),
         "v": _uci_bool(config.get("bss_transition")),
         "domain": str(config.get("mobility_domain") or "").lower(),
+        "v_legacy": _uci_bool(config.get("ieee80211v")),
+        "encryption": str(config.get("encryption") or "").strip().lower(),
+        "ft_over_ds": _uci_flag(config, "ft_over_ds"),
+        "ft_local": _uci_flag(config, "ft_psk_generate_local"),
+        "mfp": str(config.get("ieee80211w") or "").strip(),
+        "deadline": str(config.get("reassociation_deadline") or "").strip(),
+        "eapol_retries_off": _uci_bool(config.get("wpa_disable_eapol_key_retries")),
+        "static_keys": _has_static_ft_keys(config),
     }
 
 

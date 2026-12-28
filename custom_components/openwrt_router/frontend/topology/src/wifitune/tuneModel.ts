@@ -96,6 +96,37 @@ export interface Advice {
   routers?: string[];
 }
 
+export type RoamState = 'ok' | 'hint' | 'fault' | 'unknown' | 'off';
+
+/** One rule of the roaming check and the routers it is about. */
+export interface RoamCheck {
+  id: string;
+  state: RoamState;
+  routers: string[];
+  mixed_default?: boolean;
+  nowhere?: boolean;
+}
+
+/** One Wi-Fi network that two or more routers send. */
+export interface RoamNetwork {
+  /** Only administrators get the name. */
+  name: string | null;
+  number: number;
+  routers: string[];
+  senders: number;
+  unread: string[];
+  fast: boolean;
+  neighbours: boolean;
+  hints: boolean;
+  state: RoamState;
+  checks: RoamCheck[];
+}
+
+export interface Roaming {
+  networks: RoamNetwork[];
+  counts: Record<RoamState, number>;
+}
+
 export interface AutoJournal {
   router: string;
   radio: string;
@@ -131,6 +162,8 @@ export interface Automation {
 export interface TuneData {
   measured: { pairs: MeasuredPair[]; counts: Record<Heard, number>; harmless: number; measured: number };
   advice: Advice[];
+  /** Missing with an older backend. */
+  roaming?: Roaming;
   state: TuneState;
   routers: number;
   radios: number;
@@ -417,6 +450,89 @@ export function adviceText(a: Advice): [string, string] {
     default:
       return ['Weiterer Hinweis', 'Ein Hinweis, den diese Version des Panels nicht kennt.'];
   }
+}
+
+export const ROAM_STATE_LABEL: Record<RoamState, string> = {
+  ok: 'passt',
+  hint: 'Hinweis',
+  fault: 'passt nicht',
+  unknown: 'nicht lesbar',
+  off: 'nicht eingerichtet',
+};
+
+export const ROAM_OFF_TEXT = 'Schneller Wechsel, Nachbarliste und Wechselvorschläge sind auf allen Stationen aus. Für Netze mit fest stehenden Geräten ist das in Ordnung.';
+
+/** What a passed rule says, per rule. */
+const ROAM_OK: Record<string, string> = {
+  fast_everywhere: 'Schneller Wechsel (802.11r) ist auf allen Stationen an',
+  domain: 'Überall dieselbe Mobility Domain',
+  encryption: 'Überall dieselbe Verschlüsselung',
+  ft_keys: 'Die Schlüssel für den schnellen Wechsel passen zur Verschlüsselung',
+  ft_path: 'Der schnelle Wechsel läuft überall auf demselben Weg',
+  deadline: 'Überall dieselbe Frist für die Neuanmeldung',
+  mfp: 'Schutz der Verwaltungsdaten (802.11w) überall gleich',
+  neighbours_everywhere: 'Nachbarliste für Geräte (802.11k) ist auf allen Stationen an',
+  hints_everywhere: 'Wechselvorschläge (802.11v) sind auf allen Stationen an',
+  steering: 'Client-Steuerung (usteer) antwortet auf allen Routern dieses WLANs',
+};
+
+/** One rule of the roaming check: [title, explanation or null]. */
+export function roamCheckText(c: RoamCheck): [string, string | null] {
+  if (c.state === 'ok') return [ROAM_OK[c.id] ?? 'Geprüft, ohne Auffälligkeit', null];
+  if (c.state === 'unknown') {
+    return c.id === 'steering'
+      ? ['Client-Steuerung (usteer): Stand noch nicht gelesen', null]
+      : [`Nicht prüfbar: ${ROAM_OK[c.id] ?? 'eine Regel'}`, 'Mindestens ein Router meldet seine WLAN-Einstellungen nicht.'];
+  }
+  switch (c.id) {
+    case 'fast_everywhere':
+      return ['Schneller Wechsel (802.11r) fehlt auf einem Teil der Stationen', 'Zwischen einer Station mit und einer ohne muss sich das Gerät ganz neu anmelden. Das dauert länger und kann ein Gespräch kurz unterbrechen.'];
+    case 'domain':
+      return c.mixed_default
+        ? ['Mobility Domain nur auf einem Teil fest eingetragen', 'Ohne Eintrag leitet OpenWrt den Wert aus dem WLAN-Namen ab. Ob er zum eingetragenen Wert passt, ist von hier nicht zu sehen. Am sichersten steht überall derselbe Wert.']
+        : ['Verschiedene Mobility Domains', 'Der schnelle Wechsel klappt nur zwischen Stationen mit demselben Wert.'];
+    case 'encryption':
+      return ['Verschiedene Verschlüsselung', 'Geräte merken sich die Verschlüsselung eines WLANs. Ist sie an einer Station anders, melden sie sich dort neu an oder gar nicht.'];
+    case 'ft_keys':
+      return ['WPA3 mit lokal erzeugten Schlüsseln', 'Die Einstellung „PMK lokal erzeugen“ wirkt nur bei WPA2. Geräte mit WPA3 können damit nicht schnell wechseln. Für WPA3 gehört sie ausgeschaltet.'];
+    case 'ft_path':
+      return ['Schneller Wechsel teils über Funk, teils über das Kabel', 'Am verträglichsten ist „über Funk“ auf allen Stationen.'];
+    case 'deadline':
+      return ['Verschiedene Fristen für die Neuanmeldung', 'Die Frist sagt, wie lange ein Gerät für den Wechsel Zeit hat. Überall derselbe Wert vermeidet Wechsel, die an nur einer Station scheitern.'];
+    case 'mfp':
+      return ['Schutz der Verwaltungsdaten (802.11w) verschieden eingestellt', 'Manche Geräte wechseln nicht zu einer Station, die den Schutz anders verlangt als die bisherige.'];
+    case 'neighbours_everywhere':
+      return ['Nachbarliste für Geräte (802.11k) fehlt auf einem Teil der Stationen', 'An diesen Stationen erfährt ein Gerät nicht, welche anderen Stationen es gibt, und muss selbst alle Kanäle absuchen.'];
+    case 'hints_everywhere':
+      return ['Wechselvorschläge (802.11v) fehlen auf einem Teil der Stationen', 'Diese Stationen können einem Gerät keine bessere Station vorschlagen.'];
+    case 'hint_option':
+      return ['Wechselvorschläge nur scheinbar eingeschaltet', 'Gesetzt ist „ieee80211v“. Diese Einstellung kennt OpenWrt nicht. Wechselvorschläge schaltet nur „bss_transition“ ein.'];
+    case 'steering':
+      return c.nowhere
+        ? ['Keine Client-Steuerung', 'Nachbarliste oder Wechselvorschläge sind an, aber kein Dienst füllt die Liste und schickt Vorschläge. Dafür gibt es usteer.']
+        : ['Client-Steuerung (usteer) fehlt auf einem Teil der Router', 'Dort bleibt die Nachbarliste leer, und niemand schickt Wechselvorschläge.'];
+    case 'old_wpa':
+      return ['Das erste WPA ist noch erlaubt', 'Neben WPA2 ist auch das alte WPA von 2003 zugelassen. Kaum ein Gerät braucht es noch. „Nur WPA2“ oder „WPA2 und WPA3“ ist sicherer. Sehr alte Geräte können sich danach nicht mehr anmelden.'];
+    case 'key_retries':
+      return ['Schlüssel-Nachrichten werden nicht wiederholt', 'Der Schutz gegen den KRACK-Angriff von 2017 ist an. Geht bei schwachem Empfang eine Nachricht der Anmeldung verloren, scheitert die Anmeldung, statt wiederholt zu werden. Aktuelle Geräte schützen sich selbst und brauchen die Einstellung nicht.'];
+    case 'old_key_lists':
+      return ['Alte Schlüssellisten für den schnellen Wechsel', 'Auf diesen Stationen stehen von Hand eingetragene Listen (r0kh, r1kh). Mit „PMK lokal erzeugen“ werden sie nicht benutzt. Ohne sie steht auch kein Schlüssel mehr in der Konfiguration.'];
+    default:
+      return ['Weiterer Hinweis', 'Ein Hinweis, den diese Version des Panels nicht kennt.'];
+  }
+}
+
+/** The heading of one network; the name only where the backend sent it. */
+export const roamNetworkTitle = (n: RoamNetwork): string => (n.name ? `WLAN „${n.name}“` : `WLAN ${n.number}`);
+
+/** The roaming check in one sentence, for everybody; null: nothing to say. */
+export function roamLine(d: TuneData): string | null {
+  const c = d.roaming?.counts;
+  if (!c || !d.roaming || d.roaming.networks.length === 0) return null;
+  const open = c.fault + c.hint;
+  if (open > 0) return `${plural(open, 'WLAN', 'WLANs')} mit Hinweisen für eine Fachperson`;
+  if (c.unknown > 0) return 'Nicht bei allen Routern lesbar';
+  return c.ok > 0 ? 'Eingerichtet, die Einstellungen der Router passen zusammen' : 'Nicht eingerichtet';
 }
 
 /** How much the stations really disturb each other, for everybody. */
