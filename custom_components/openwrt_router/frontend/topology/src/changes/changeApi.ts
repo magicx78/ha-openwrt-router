@@ -41,11 +41,19 @@ export interface ChangeApi {
   undo(id: string, confirmed: boolean): Promise<ChangeRow[]>;
 }
 
+const undone = new Set<() => void>();
+
+/** Call `listener` after something was taken back, for lists that are open next to this one. */
+export function onUndone(listener: () => void): () => void {
+  undone.add(listener);
+  return () => { undone.delete(listener); };
+}
+
 export function createChangeApi(getHass: () => HassLike | null): ChangeApi {
   const rows = (body: { changes: ChangeRow[] }) => body.changes;
   return {
     load: () => apiRequest<{ changes: ChangeRow[] }>(getHass, 'GET', 'openwrt_router/changes').then(rows),
-    undo: (id, confirmed) => apiRequest<{ changes: ChangeRow[] }>(getHass, 'POST', 'openwrt_router/changes/undo', { id, confirmed }).then(rows),
+    undo: (id, confirmed) => apiRequest<{ changes: ChangeRow[] }>(getHass, 'POST', 'openwrt_router/changes/undo', { id, confirmed }).then(rows).finally(() => undone.forEach(tell => tell())),
   };
 }
 

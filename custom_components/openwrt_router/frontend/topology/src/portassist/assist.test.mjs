@@ -179,3 +179,10 @@ test('every refusal has words; an unknown one never shows a code', () => {
   assert.doesNotMatch(said('something_new', 500), /something_new/);
   assert.match(M.editErrorText(new Error('boom')), /nicht geklappt/);
 });
+
+test('changing a forward shows the port of the device, also when it is the one outside', () => {
+  const form = { ip: '192.168.1.20', protocols: ['tcp'], outside: '8123', inside: '8123', source: '' };
+  const line = { key: 'k', kind: 'redirect', section: 'ha_port_0a0b0c0d_0', name: 'Haus', enabled: true, group: 'ha_port_0a0b0c0d', form };
+  const html = renderToStaticMarkup(React.createElement(M.PortForm, { api: M.createMockEditApi?.() ?? {}, info: M.mockInfo(), line, onDone() {}, onClose() {} }));
+  assert.match(html, /Port innen<input[^>]*value="8123"/);
+});

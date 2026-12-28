@@ -52,6 +52,16 @@ test('a port forward says what happened and what taking it back opens or closes'
   assert.match(M.undoQuestion(rule({}, {})), /alten Ports/);
 });
 
+test('open lists hear when something was taken back, also when it failed', async () => {
+  let heard = 0;
+  const quiet = M.onUndone(() => { heard += 1; });
+  const api = M.createChangeApi(() => null);
+  await api.undo('x', true).catch(() => {});
+  quiet();
+  await api.undo('x', true).catch(() => {});
+  assert.equal(heard, 1);
+});
+
 test('a row without a button says why', () => {
   for (const status of ['back', 'superseded', 'changed', 'offline', 'unknown', 'final']) assert.ok(M.statusText(row({ status })), status);
   assert.equal(M.statusText(row({})), '');

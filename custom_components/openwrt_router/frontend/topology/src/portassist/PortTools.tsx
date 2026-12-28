@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { PortSwitch } from '../openings/openingsApi';
+import { onUndone } from '../changes/changeApi';
 import { editErrorText, type EditApi, type EditInfo } from './assistApi';
 import { accessOf, removedText } from './assistModel';
 import { PortAssistant } from './PortAssistant';
@@ -21,7 +22,8 @@ export function useEditInfo(api: EditApi | undefined): { info: EditInfo | null; 
   useEffect(() => {
     alive.current = true;
     reload();
-    return () => { alive.current = false; };
+    const quiet = onUndone(reload);
+    return () => { alive.current = false; quiet(); };
   }, [reload]);
   return { info, reload };
 }

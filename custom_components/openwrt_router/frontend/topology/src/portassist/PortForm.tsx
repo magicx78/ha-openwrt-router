@@ -25,7 +25,8 @@ export function PortForm({ api, info, router, line, onChanged, onClose }: Props)
   const [listed, setListed] = useState(() => !form || devices.some(d => d.ip === form.ip));
   const [protocols, setProtocols] = useState(form ? form.protocols.join(' ') : 'tcp');
   const [outside, setOutside] = useState(form?.outside ?? '');
-  const [inside, setInside] = useState(form && form.inside !== form.outside ? form.inside : '');
+  // Always filled in: whoever changes only the port outside keeps the one of the device.
+  const [inside, setInside] = useState(form?.inside ?? '');
   const [source, setSource] = useState(form?.source ?? '');
   const [hours, setHours] = useState('');
   const [notes, setNotes] = useState<Finding[]>([]);

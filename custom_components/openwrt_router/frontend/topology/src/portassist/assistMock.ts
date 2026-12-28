@@ -8,7 +8,7 @@ export function mockInfo(extra: Partial<EditInfo> = {}): EditInfo {
   return {
     home_assistant: { ip: '192.168.1.10', port: 8123, https: false, cloud: false },
     devices: [
-      device('192.168.1.10', 'homeassistant'), device('192.168.1.20', 'beispiel-pc'), device('192.168.1.30', 'konsole', 'Spielkonsole'),
+      device('192.168.1.10', 'homeassistant'), { ...device('192.168.1.20', 'beispiel-pc'), mac: '00:11:22:00:00:08' /* also in dhcpMock.ts */ }, device('192.168.1.30', 'konsole', 'Spielkonsole'),
       device('192.168.1.40', 'beispiel-nas', 'NAS im Keller'), device('192.168.1.51', 'kamera-tuer', 'Kamera Haustür'), device('192.168.1.52', 'tv', 'Fernseher'),
       device('192.168.1.53', 'drucker'), device('192.168.1.54', 'tablet', 'Tablet Küche'), device('192.168.1.55', 'laptop'), device('192.168.1.56', 'handy', 'Handy Beispiel'),
     ],
