@@ -137,7 +137,7 @@ def async_sync_acl_base_rights_issue(
     missing: Sequence[str] | None,
     acl_path: str,
 ) -> None:
-    """Open or clear the issue for a kept tiered ACL without base rights.
+    """Open or clear the fixable issue for a kept tiered ACL without base rights.
 
     ``missing`` None = unknown (the ACL was not read): nothing changes.
     Empty = the deployed ACL grants every base read right: cleared.
@@ -151,17 +151,26 @@ def async_sync_acl_base_rights_issue(
     listed = [f"- `{right}`" for right in missing[:_ACL_RIGHTS_LISTED]]
     if len(missing) > _ACL_RIGHTS_LISTED:
         listed.append(f"- … (+{len(missing) - _ACL_RIGHTS_LISTED})")
-    async_raise_issue(
+    placeholders = {
+        "router": title,
+        "count": str(len(missing)),
+        "rights": "\n".join(listed),
+        "path": acl_path,
+    }
+    ir.async_create_issue(
         hass,
+        DOMAIN,
         issue_id,
-        ISSUE_ACL_BASE_RIGHTS_MISSING,
-        ir.IssueSeverity.WARNING,
-        {
-            "router": title,
-            "count": str(len(missing)),
-            "rights": "\n".join(listed),
-            "path": acl_path,
+        data={
+            "entry_id": entry_id,
+            "kind": ISSUE_ACL_BASE_RIGHTS_MISSING,
+            **placeholders,
         },
+        is_fixable=True,
+        is_persistent=False,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key=ISSUE_ACL_BASE_RIGHTS_MISSING,
+        translation_placeholders=placeholders,
     )
 
 

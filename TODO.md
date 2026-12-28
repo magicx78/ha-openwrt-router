@@ -97,8 +97,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   VLAN des Anbieters, Startdatei von Hand in LuCI hochladen. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **WLAN-Liste nach dem Schalten:** Beim nächsten Schalten eines WLANs nachsehen, dass spätestens nach zwei Abfragen alle WLANs
   des Routers und ihre Geräte in Home Assistant stehen. (Urlaubsmodus)
-- [ ] **Echte Prozessor-Auslastung ansehen:** Nach dem Update nachsehen, dass alle Router die neue Rechte-Datei haben und der Sensor
-  „CPU-Auslastung“ einen Wert zeigt, und ihn bei einem Lastschub mit „CPU-Last“ vergleichen. (Netzwerkdiagnose)
+- [ ] **Echte Prozessor-Auslastung ansehen:** ap3 zeigt seit 1.82.0 einen Wert. Den anderen sechs Routern fehlt das Leserecht, weil
+  ihre Rechte-Datei eigens freigegeben ist. Der Nutzer drückt dafür einmal „OK“ im Reparaturhinweis (nach dem nächsten Update).
+  Danach nachsehen, dass „CPU-Auslastung“ überall einen Wert zeigt, und ihn bei einem Lastschub mit „CPU-Last“ vergleichen. (Netzwerkdiagnose)
 - [ ] **DHCP: Bereich, Optionen und Verteiler freigeben** (docs/dhcp.md, „Freigabe“): liefen noch nie an einem echten Router. Erst
   mit Ja des Nutzers eine kleine Änderung an einem Router und zurück. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)

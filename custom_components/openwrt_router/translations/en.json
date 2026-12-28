@@ -1120,8 +1120,26 @@
   },
   "issues": {
     "acl_base_rights_missing": {
-      "title": "Kept rpcd ACL of {router} lacks read rights",
-      "description": "The rpcd ACL on router {router} is a tiered ACL that an admin approved, so Home Assistant keeps it and does not overwrite it. It lacks {count} read right(s) the integration needs:\n\n{rights}\n\nSensors that use them may stay unavailable or fall back to SSH. To fix it, deploy a current tiered ACL through an approved ACL offer, or remove `{path}` on the router: the integration then deploys its standard ACL at the next start (the optional tiers are gone until they are approved again).\n\nThis message disappears once the deployed ACL grants these rights again."
+      "title": "{router}: add read rights",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Add rights on {router}",
+            "description": "Home Assistant needs {count} more read right(s) on {router}:\n\n{rights}\n\nWithout them some values stay empty, for example “CPU usage”. The rights file on this router was approved separately once, so Home Assistant does not change it on its own.\n\n**OK** only adds these read rights. Everything already allowed stays, including the right for backups. The old file is saved on the router first (next to `{path}`), then the service `rpcd` restarts there. Wi-Fi and internet keep running."
+          },
+          "confirm_all": {
+            "title": "Add rights on the routers",
+            "description": "Home Assistant needs {count} more read right(s) on {router}:\n\n{rights}\n\nWithout them some values stay empty, for example “CPU usage”. The rights file on this router was approved separately once, so Home Assistant does not change it on its own.\n\n**OK** only adds these read rights. Everything already allowed stays, including the right for backups. The old file is saved on the router first (next to `{path}`), then the service `rpcd` restarts there. Wi-Fi and internet keep running.\n\nThe same message is open for: {others}.",
+            "data": {
+              "all_routers": "Also add them on these routers"
+            }
+          }
+        },
+        "abort": {
+          "not_loaded": "The router is not connected at the moment. Try again when it is reachable.",
+          "write_failed": "This did not work for: {router}. The old file still applies there. Usually the router cannot be reached over SSH right now; try again later. The [guide]({guide_url}) helps."
+        }
+      }
     },
     "channel_plan_conflict": {
       "title": "Wi-Fi channel conflicts between OpenWrt routers",

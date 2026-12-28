@@ -1086,12 +1086,18 @@ class TestOnlyAuthorizedWrites:
             "_deploy_acl",  # legacy v8 path (unchanged)
             "_deploy_acl_ssh",  # legacy v8 path (unchanged, the only _run_ssh)
             "async_deploy_acl_offer",
+            # only the repair dialog, after an administrator's OK; adds
+            # missing base read rights, never a tier (test_acl_add_base_rights)
+            "async_add_missing_base_rights",
         }
         # 1.44.0: one shared ensure implementation; the offer's SSH goes
         # through the injected pinned runner only, never api._run_ssh.
         assert _callers(tree, "_deploy_acl") == {"ensure_acl_outcome"}
         assert _callers(tree, "_deploy_acl_ssh") == {"_deploy_acl"}
-        assert _callers(tree, "_deploy_offer_ssh") == {"async_deploy_acl_offer"}
+        assert _callers(tree, "_deploy_offer_ssh") == {
+            "async_deploy_acl_offer",
+            "async_add_missing_base_rights",
+        }
         offer_ssh = inspect.getsource(acl_mod._deploy_offer_ssh)
         assert "_run_ssh" not in offer_ssh
         assert "await ssh_runner(" in offer_ssh
