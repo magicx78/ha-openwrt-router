@@ -15,5 +15,9 @@
   "Nur {0} Stunden": "Only {0} hours",
   "Mit einer Zeit schaltet Home Assistant danach von selbst wieder aus.": "With a time, Home Assistant switches it off again by itself afterwards.",
   "Nicht eingeschaltet: Ein anderer Zugang, der gerade zugelassen ist, hat dieselbe Adresse und würde sie verlieren. Gib diesem auf dem Router eine eigene Adresse oder schalte zuerst den anderen aus.": "Not switched on: another access that is in right now has the same address and would lose it. Give this one an address of its own on the router, or switch the other one off first.",
-  "Diesen Zugang gibt es auf dem Router nicht mehr.": "This access is no longer on the router."
+  "Diesen Zugang gibt es auf dem Router nicht mehr.": "This access is no longer on the router.",
+  "bis {0} Uhr": "until {0}",
+  "Schalter": "Switch",
+  "Weniger Spalten zeigen": "Show fewer columns",
+  "Alle Spalten zeigen": "Show all columns"
 }

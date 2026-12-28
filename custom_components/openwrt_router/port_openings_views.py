@@ -162,10 +162,13 @@ async def async_port_openings(
                 "id": entry.entry_id,
                 "name": entry.title,
                 "read_at": read_at,
-                "openings": [
-                    {**o, "device": _device(devices.get(o["ip"] or ""))}
-                    for o in report.get("openings", ())
-                ],
+                **{
+                    part: [
+                        {**o, "device": _device(devices.get(o["ip"] or ""))}
+                        for o in report.get(part, ())
+                    ]
+                    for part in ("openings", "closed")
+                },
             }
             for entry, read_at, report in answers
         ]

@@ -155,6 +155,7 @@ class PortController:
 
         return [
             {
+                "key": key,
                 "origin": row["kind"],
                 "section": row["section"],
                 "name": row["name"],

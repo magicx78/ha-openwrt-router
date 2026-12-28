@@ -1,83 +1,86 @@
 /** VpnView — VPN and DynDNS as an Enterprise tab: every tunnel, every peer, every DDNS entry, all figures. */
 
 import React from 'react';
-import { TermLabel } from '../glossary/Glossary';
+import { SwitchTable, type SwitchColumn, type SwitchLine } from '../remote/SwitchTable';
 import { formatBytes } from '../utils/format';
-import type { Ddns, VpnApi, VpnData, VpnPeer, VpnTunnel } from './vpnApi';
+import type { Ddns, VpnApi, VpnData, VpnTunnel } from './vpnApi';
 import { useVpn } from './useVpn';
-import { addressText, agoText, allDdns, allTunnels, ddnsReason, ddnsStateText, lastText, peerName, stateText, tunnelTitle, unknownText } from './vpnModel';
+import { addressText, agoText, allDdns, allTunnels, ddnsReason, ddnsStateText, lastText, peerName, singleEntries, stateText, tunnelTitle, unknownText } from './vpnModel';
+import { ACCESS_HINT, accessControl, AccessNotes, entryControl } from './SingleSwitches';
 import { VpnDevices } from './VpnDevices';
 import { DdnsSwitch, TunnelSwitch } from './VpnSwitches';
 
-const COLUMNS = ['Gegenstelle', 'Zustand', 'Letzter Handshake', 'Empfangen', 'Gesendet'];
-const ADMIN_COLUMNS = ['Endpunkt', 'Erlaubte Netze', 'Keepalive'];
+const COLUMNS: SwitchColumn[] = [
+  { label: 'Gegenstelle' }, { label: 'Zustand' }, { label: 'Letzter Handshake' }, { label: 'Empfangen' }, { label: 'Gesendet' },
+];
+const ADMIN_COLUMNS: SwitchColumn[] = [{ label: 'Endpunkt', rare: true }, { label: 'Erlaubte Netze', rare: true }, { label: 'Keepalive', rare: true }];
 
-const stateClass = (peer: VpnPeer): string => (peer.connected ? 'vpn-state vpn-state--on' : 'vpn-state');
+const State = ({ on, children }: { on: boolean; children: React.ReactNode }) => <span className={on ? 'vpn-state vpn-state--on' : 'vpn-state'}>{children}</span>;
+const Time = ({ at, children }: { at: number | null; children: React.ReactNode }) => <span title={at === null ? undefined : new Date(at * 1000).toLocaleString('de-DE')}>{children}</span>;
 
-function Peers({ tunnel, admin, checkedAt, title }: { tunnel: VpnTunnel; admin: boolean; checkedAt: number; title: string }) {
+interface BlockProps { admin: boolean; checkedAt: number; title: string; api: VpnApi; onDone: () => void }
+
+function Peers({ tunnel, admin, checkedAt, title, api, onDone }: BlockProps & { tunnel: VpnTunnel }) {
   const why = unknownText(tunnel);
-  if (why) return <div className="settings-info">{why}</div>;
   const peers = tunnel.peers ?? [];
-  if (peers.length === 0) {
-    return <div className="settings-info">{tunnel.up ? 'Keine Gegenstelle eingerichtet.' : 'Der Tunnel ist aus. Ob Gegenstellen eingerichtet sind, zeigt der Router dann nicht.'}</div>;
-  }
+  const access = tunnel.access ?? [];
+  const lines = peers.map((p, i): SwitchLine => {
+    const own = access.find(a => a.id === p.id);
+    return {
+      key: p.id ?? `${p.name ?? ''}-${i}`,
+      control: own ? accessControl(own, api, onDone) : null,
+      cells: [
+        <>{peerName(p, i)}{own && <AccessNotes access={own} className="switch-sub" />}</>,
+        <State on={p.connected === true}>{stateText(p)}</State>,
+        <Time at={p.last_handshake}>{lastText(p, checkedAt)}</Time>,
+        formatBytes(p.rx), formatBytes(p.tx),
+        ...(admin ? [p.endpoint ?? '—', p.allowed_ips?.length ? p.allowed_ips.join(', ') : '—', p.keepalive ? `${p.keepalive} Sek.` : 'aus'] : []),
+      ],
+    };
+  });
+  // The running tunnel does not know the ones that are off, and none while it is off itself.
+  const others = access.filter(a => !peers.some(p => p.id === a.id)).map((a): SwitchLine => ({
+    key: a.id, off: !a.enabled, control: accessControl(a, api, onDone),
+    cells: [
+      <>{a.name}<AccessNotes access={a} className="switch-sub" /></>,
+      <State on={false}>{a.enabled ? 'nicht verbunden' : 'ausgeschaltet'}</State>,
+      ...Array.from({ length: 3 + (admin ? ADMIN_COLUMNS.length : 0) }, () => '—'),
+    ],
+  }));
+  const all = [...lines, ...others];
   return (
-    <div className="weekly-scroll" role="region" aria-label={`Gegenstellen von ${title}`} tabIndex={0}>
-      <table className="weekly-table">
-        <thead>
-          <tr>{[...COLUMNS, ...(admin ? ADMIN_COLUMNS : [])].map(c => <th key={c} scope="col"><TermLabel text={c} /></th>)}</tr>
-        </thead>
-        <tbody>
-          {peers.map((p, i) => (
-            <tr key={`${p.key_hint ?? p.name ?? ''}-${i}`}>
-              <th scope="row">{peerName(p, i)}</th>
-              <td className={stateClass(p)}>{stateText(p)}</td>
-              <td title={p.last_handshake === null ? undefined : new Date(p.last_handshake * 1000).toLocaleString('de-DE')}>{lastText(p, checkedAt)}</td>
-              <td>{formatBytes(p.rx)}</td>
-              <td>{formatBytes(p.tx)}</td>
-              {admin && (
-                <>
-                  <td>{p.endpoint ?? '—'}</td>
-                  <td>{p.allowed_ips?.length ? p.allowed_ips.join(', ') : '—'}</td>
-                  <td>{p.keepalive ? `${p.keepalive} Sek.` : 'aus'}</td>
-                </>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {why && <div className="settings-info">{why}</div>}
+      {all.length > 0 && <SwitchTable label={`Gegenstellen von ${title}`} columns={[...COLUMNS, ...(admin ? ADMIN_COLUMNS : [])]} lines={all} />}
+      {all.length === 0 && !why && (
+        <div className="settings-info">{tunnel.up ? 'Keine Gegenstelle eingerichtet.' : 'Der Tunnel ist aus. Ob Gegenstellen eingerichtet sind, zeigt der Router dann nicht.'}</div>
+      )}
+      {tunnel.switch && tunnel.access === null && <div className="settings-info">{ACCESS_HINT}</div>}
+    </>
   );
 }
 
-const DDNS_COLUMNS = ['Eintrag', 'Zustand', 'Letzte Meldung', 'Zeigt auf deinen Anschluss'];
-const DDNS_ADMIN_COLUMNS = ['Internet-Name', 'Gemeldete Adresse'];
+const DDNS_COLUMNS: SwitchColumn[] = [{ label: 'Eintrag' }, { label: 'Zustand' }, { label: 'Letzte Meldung' }, { label: 'Zeigt auf deinen Anschluss' }];
+const DDNS_ADMIN_COLUMNS: SwitchColumn[] = [{ label: 'Internet-Name' }, { label: 'Gemeldete Adresse', rare: true }];
 
-function DdnsEntries({ ddns, admin, checkedAt, title }: { ddns: Ddns; admin: boolean; checkedAt: number; title: string }) {
+function DdnsEntries({ ddns, admin, checkedAt, title, api, onDone }: BlockProps & { ddns: Ddns }) {
+  const single = singleEntries(ddns);
   return (
-    <div className="weekly-scroll" role="region" aria-label={`Einträge von ${title}`} tabIndex={0}>
-      <table className="weekly-table">
-        <thead>
-          <tr>{[...DDNS_COLUMNS, ...(admin ? DDNS_ADMIN_COLUMNS : [])].map(c => <th key={c} scope="col">{c}</th>)}</tr>
-        </thead>
-        <tbody>
-          {ddns.entries.map((e, i) => (
-            <tr key={`${e.name ?? ''}-${i}`}>
-              <th scope="row">{e.name ?? '—'}</th>
-              <td className={e.state === 'running' ? 'vpn-state vpn-state--on' : 'vpn-state'}>{ddnsStateText(e)}{e.state === 'problem' && `: ${ddnsReason(e.reason)}`}</td>
-              <td title={e.last_update === null ? undefined : new Date(e.last_update * 1000).toLocaleString('de-DE')}>{e.last_update === null ? 'unbekannt' : agoText(e.last_update, checkedAt)}</td>
-              <td>{addressText(e)}</td>
-              {admin && (
-                <>
-                  <td>{e.domain ?? '—'}</td>
-                  <td>{e.ip ?? '—'}</td>
-                </>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <SwitchTable
+      label={`Einträge von ${title}`} columns={[...DDNS_COLUMNS, ...(admin ? DDNS_ADMIN_COLUMNS : [])]}
+      lines={ddns.entries.map((e, i) => ({
+        key: `${e.name ?? ''}-${i}`,
+        off: e.state === 'off',
+        control: single ? entryControl(e, ddns.name, api, onDone) : null,
+        cells: [
+          e.name ?? '—',
+          <State on={e.state === 'running'}>{ddnsStateText(e)}{e.state === 'problem' && `: ${ddnsReason(e.reason)}`}</State>,
+          <Time at={e.last_update}>{e.last_update === null ? 'unbekannt' : agoText(e.last_update, checkedAt)}</Time>,
+          addressText(e),
+          ...(admin ? [e.domain ?? '—', e.ip ?? '—'] : []),
+        ],
+      }))}
+    />
   );
 }
 
@@ -109,8 +112,8 @@ function Body({ data, api, onDone }: { data: VpnData; api: VpnApi; onDone: () =>
               {tunnel.up && on !== undefined && <span>{on} von {tunnel.peers?.length} verbunden</span>}
               {tunnel.listen_port ? <span>Port {tunnel.listen_port}</span> : null}
             </div>
-            <Peers tunnel={tunnel} admin={data.admin} checkedAt={data.checked_at} title={title} />
-            <TunnelSwitch tunnel={tunnel} api={api} onDone={onDone} />
+            <Peers tunnel={tunnel} admin={data.admin} checkedAt={data.checked_at} title={title} api={api} onDone={onDone} />
+            <TunnelSwitch tunnel={tunnel} api={api} onDone={onDone} singles={false} />
             <VpnDevices router={router.id} tunnel={tunnel} api={api} onDone={onDone} />
           </section>
         );
@@ -120,8 +123,8 @@ function Body({ data, api, onDone }: { data: VpnData; api: VpnApi; onDone: () =>
         return (
           <section key={`ddns-${router.id}`} className="settings-card">
             <h3 className="settings-card__heading">{title}</h3>
-            <DdnsEntries ddns={ddns} admin={data.admin} checkedAt={data.checked_at} title={title} />
-            <DdnsSwitch ddns={ddns} api={api} onDone={onDone} />
+            <DdnsEntries ddns={ddns} admin={data.admin} checkedAt={data.checked_at} title={title} api={api} onDone={onDone} />
+            <DdnsSwitch ddns={ddns} api={api} onDone={onDone} singles={false} />
           </section>
         );
       })}

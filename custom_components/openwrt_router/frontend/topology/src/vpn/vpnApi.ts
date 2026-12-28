@@ -21,6 +21,7 @@ export interface VpnPeer {
   tx: number | null;
   keepalive: number | null;
   /** Administrators only. */
+  id?: string;
   key_hint?: string | null;
   endpoint?: string | null;
   allowed_ips?: string[];

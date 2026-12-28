@@ -382,6 +382,13 @@ def _upstream(wans: list[Mapping[str, Any]]) -> str:
     return "cgnat" if shared else "router"
 
 
+def _key(kind: str, values: Mapping[str, Any]) -> str:
+    """What names a port forward: the name of its section can change."""
+    port = _ports(values.get("src_dport" if kind == "redirect" else "dest_port"))
+    name = _text(values.get("name") or values.get("_name"))
+    return switch_key(kind, name, _protocols(values.get("proto")), _port_text(port))
+
+
 def analyse_firewall(
     config: Mapping[str, Any], interfaces: list[Mapping[str, Any]]
 ) -> dict[str, Any]:
@@ -394,6 +401,8 @@ def analyse_firewall(
         "state": "ok" if outer else ("no_internet_zone" if zones else "no_firewall"),
         "zones": sorted(outside),
         "openings": [],
+        # the same for port forwards that are switched off
+        "closed": [],
         "standard": [],
         "disabled": 0,
         "blocking": 0,
@@ -449,16 +458,16 @@ def analyse_firewall(
             continue
         if _text(section.get("src")) not in outside:
             continue
-        if not _on(section.get("enabled")):
-            report["disabled"] += 1
-            continue
+        enabled = _on(section.get("enabled"))
+        report["disabled"] += not enabled
         ip = _text(section.get("dest_ip")) or None
         protocols = _protocols(section.get("proto"))
         if set(protocols) <= _ICMP:
             continue
         ports = _ports(section.get("src_dport"))
-        openings.append(
-            _opening(
+        (openings if enabled else report["closed"]).append(
+            {"key": _key("redirect", section)}
+            | _opening(
                 origin="redirect",
                 section=key,
                 name=_text(section.get("name") or section.get("_name")),
@@ -486,17 +495,18 @@ def analyse_firewall(
         if verdict != "ACCEPT":
             continue
         name = _text(section.get("name") or section.get("_name")) or key
-        if not _on(section.get("enabled")):
-            report["disabled"] += 1
-            continue
+        enabled = _on(section.get("enabled"))
+        report["disabled"] += not enabled
         protocols = _protocols(section.get("proto"))
         if _standard(section, protocols):
-            report["standard"].append(name)
+            if enabled:
+                report["standard"].append(name)
             continue
         ips = _words(section.get("dest_ip"))
         ports = _ports(section.get("dest_port"))
-        openings.append(
-            _opening(
+        (openings if enabled else report["closed"]).append(
+            {"key": _key("rule", section)}
+            | _opening(
                 origin="rule",
                 section=key,
                 name=name,
@@ -563,7 +573,7 @@ def switchable(
             single = inside is not None and len(inside) == 1
             rows.append(
                 {
-                    "key": switch_key(kind, name, protocols, port),
+                    "key": _key(kind, values),
                     "kind": kind,
                     "section": section,
                     "values": dict(values),
@@ -706,6 +716,7 @@ def analyse(raw: Mapping[str, Any]) -> dict[str, Any]:
     openings = report["openings"] + upnp.pop("openings")
     openings.sort(key=lambda o: -_RANK[o["risk"]])
     report["openings"] = openings[:MAX_OPENINGS]
+    report["closed"] = report["closed"][:MAX_OPENINGS]
     report["not_shown"] = max(0, len(openings) - MAX_OPENINGS)
     report["upnp"] = upnp
     return report

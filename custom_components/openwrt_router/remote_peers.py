@@ -44,6 +44,11 @@ class PeerGoneError(OpenWrtResponseError):
     """The access is no longer on the router."""
 
 
+def access_id(tunnel: str, public_key: str) -> str:
+    """A stable short id of an access; also in the panel's list of peers."""
+    return hashlib.sha256(f"{tunnel}:{public_key}".encode()).hexdigest()[:12]
+
+
 def parse_peers(text: str) -> dict[str, dict[str, Any]]:
     """The answer of remote_shell.peers_command, by a stable short id.
 
@@ -72,7 +77,7 @@ def parse_peers(text: str) -> dict[str, dict[str, Any]]:
         public = "".join(item.get("public_key", ()))
         if not _KEY_RE.fullmatch(public):
             continue
-        key = hashlib.sha256(f"{item['tunnel']}:{public}".encode()).hexdigest()[:12]
+        key = access_id(item["tunnel"], public)
         if key in rows:
             twice.add(key)
         networks = " ".join(item.get("allowed_ips", ())).split()

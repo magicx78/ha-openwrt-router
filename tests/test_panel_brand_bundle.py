@@ -168,7 +168,7 @@ BUNDLE_VERSIONS = {
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
     # remote access: every VPN access and DynDNS entry on its own, port buttons in sight
-    "73e6ae1b2b4b2abf4c8d11aaa2e24cfbcfcefa247b7d6bc497439bbc5b7ef1ce": "20261228-einzeln-3",
+    "d1e33149d9fe86d949c023a2d8ecd726c782cc03d174966a007b2540eda5296a": "20261228-einzeln-4",
 }
 
 CDN_HOSTS = (

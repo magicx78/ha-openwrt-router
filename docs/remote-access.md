@@ -37,6 +37,9 @@ Neue kommen nicht mehr hinein.
 
 ## Einzeln schalten
 
+In „Experte“ steht der Knopf vorn in der Zeile des Eintrags, die Rückfrage öffnet sich direkt darunter. Ausgeschaltete
+Einträge bleiben als Zeile stehen. In „Einfach“ steht er bei der Portfreigabe, beim VPN und bei DynDNS unter dem großen Knopf.
+
 - **Ein DuckDNS-Eintrag:** Nur sein Programm auf dem Router hält an, die anderen laufen weiter. Sind alle Einträge einzeln
   aus, hat der Schalter für alle nichts zu starten und sagt das. Schaltest du alle zusammen aus und dann einen ein,
   läuft nur dieser eine.

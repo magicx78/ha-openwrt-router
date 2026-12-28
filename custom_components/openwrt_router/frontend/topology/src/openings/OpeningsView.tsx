@@ -3,22 +3,37 @@
 import React from 'react';
 import { TermLabel, TermList } from '../glossary/Glossary';
 import { num } from '../utils/format';
-import type { Opening, OpeningsApi, OpeningsData, OpeningsRouter } from './openingsApi';
+import { SwitchTable, type SwitchColumn } from '../remote/SwitchTable';
+import type { OpeningsApi, OpeningsData, OpeningsRouter } from './openingsApi';
 import {
-  FAMILY_LABEL, openingsHead, openingsNotes, ORIGIN_LABEL, portText, protocolText, readAtText, reasonText, RISK_LABEL, stateText,
-  targetName, UPSTREAM_LABEL, upnpText,
+  FAMILY_LABEL, openingsHead, openingsNotes, ORIGIN_LABEL, portLines, portText, protocolText, readAtText, reasonText, RISK_LABEL, stateText,
+  targetName, UPSTREAM_LABEL, upnpText, type PortLine,
 } from './openingsModel';
-import { PortSwitches } from './PortSwitches';
+import { portControl, PortSwitchHint, SILENT } from './PortSwitches';
 import { useOpenings } from './useOpenings';
 
-const HEAD = [
-  'Risiko', 'Name', 'Art', 'Ziel', 'Ziel-IP', 'Protokoll', 'Port außen', 'Port innen', 'Dienst (vermutet)', 'Absender', 'IP-Version', 'Bewertung', 'Abschnitt',
+const COLUMNS: SwitchColumn[] = [
+  { label: 'Name' }, { label: 'Ziel' }, { label: 'Port außen' }, { label: 'Dienst (vermutet)' }, { label: 'Absender' }, { label: 'Risiko' },
+  { label: 'Port innen', rare: true }, { label: 'Art', rare: true }, { label: 'IP-Version', rare: true }, { label: 'Abschnitt', rare: true },
 ];
 
-function cells(o: Opening): React.ReactNode[] {
+const Sub = ({ children }: { children: React.ReactNode }) => <span className="switch-sub">{children}</span>;
+
+function cells({ name, opening: o, on, control }: PortLine): React.ReactNode[] {
+  const first = <>{name || '—'}{on && control?.silent && <Sub>{SILENT}</Sub>}</>;
+  if (!o) return [first, ...COLUMNS.slice(1).map((c, i) => (i === 4 && !on ? 'Ausgeschaltet' : '—'))];
+  const reason = reasonText(o);
   return [
-    o.name || '—', ORIGIN_LABEL[o.origin], targetName(o), o.ip ?? '—', protocolText(o), portText(o.outside_ports, o), portText(o.inside_ports, o),
-    o.service?.name ?? '—', o.sources.join(', ') || 'alle', FAMILY_LABEL[o.family], reasonText(o), o.section,
+    first,
+    <>{targetName(o)}{o.ip && o.device && <Sub>{o.ip}</Sub>}</>,
+    <>{portText(o.outside_ports, o)}<Sub>{protocolText(o)}</Sub></>,
+    o.service?.name ?? '—',
+    o.sources.join(', ') || 'alle',
+    <>
+      {on ? <span className={`openings-badge openings-badge--${o.risk}`}>{RISK_LABEL[o.risk]}</span> : 'Ausgeschaltet'}
+      {on && reason !== '—' && <Sub>{reason}</Sub>}
+    </>,
+    portText(o.inside_ports, o), ORIGIN_LABEL[o.origin], FAMILY_LABEL[o.family], o.section,
   ];
 }
 
@@ -28,6 +43,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 
 function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: OpeningsApi; onDone: () => void }) {
   const state = stateText(router);
+  const lines = portLines(router);
   const list = (items: string[] | undefined) => (items && items.length > 0 ? items.join(', ') : 'keine');
   return (
     <section className="settings-card">
@@ -45,21 +61,13 @@ function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: Ope
       )}
       {router.state === 'ok' && (
         <>
-          {router.openings.length === 0 ? <div className="settings-info">Keine Freigabe gefunden.</div> : (
-            <div className="weekly-scroll" role="region" aria-label={`Freigaben auf ${router.name}`} tabIndex={0}>
-              <table className="weekly-table">
-                <thead><tr>{HEAD.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
-                <tbody>
-                  {router.openings.map((o, i) => (
-                    <tr key={`${o.id}-${i}`}>
-                      <th scope="row"><span className={`openings-badge openings-badge--${o.risk}`}>{RISK_LABEL[o.risk]}</span></th>
-                      {cells(o).map((c, n) => <td key={HEAD[n + 1]}>{c}</td>)}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {lines.length === 0 ? <div className="settings-info">Keine Freigabe gefunden.</div> : (
+            <SwitchTable
+              label={`Freigaben auf ${router.name}`} columns={COLUMNS}
+              lines={lines.map((l, i) => ({ key: `${l.id}-${i}`, off: !l.on, control: portControl(l.control, api, onDone), cells: cells(l) }))}
+            />
           )}
+          <PortSwitchHint router={router} />
           {(router.not_shown ?? 0) > 0 && <div className="settings-info">{router.not_shown} weitere Freigaben sind nicht aufgeführt.</div>}
           <dl className="weekly-factrow openings-facts">
             <Fact label="Internet-Zone" value={list(router.zones)} />
@@ -76,12 +84,6 @@ function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: Ope
           {(router.includes?.length ?? 0) > 0 && (
             <div className="settings-info">Eigene Regeldateien, nicht ausgewertet: {list(router.includes)}.</div>
           )}
-        </>
-      )}
-      {router.state === 'ok' && (
-        <>
-          <h4 className="openings-switches">Ein- und ausschalten</h4>
-          <PortSwitches router={router} api={api} onDone={onDone} />
         </>
       )}
       <div className="settings-info">Gelesen am {readAtText(router.read_at)} Uhr.</div>
