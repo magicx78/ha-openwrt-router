@@ -17,7 +17,7 @@ export function nightHead(d: NightData): NightHead | null {
   if (late.length > 0) {
     return {
       tone: 'warn',
-      title: 'Ein WLAN ist nach der Nachtruhe noch aus',
+      title: 'Ein WLAN sollte wieder an sein und ist noch aus',
       sub: `${late.map(w => `${w.ssid} (${w.router})`).join(', ')}. Prüfe, ob der Router Strom hat und erreichbar ist. Home Assistant versucht es weiter.`,
     };
   }

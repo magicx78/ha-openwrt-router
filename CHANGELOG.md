@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Urlaubsmodus:** Ein Tipp vor der Reise schaltet nicht gebrauchte WLANs aus, schließt gewählte Portfreigaben und meldet
+  nur noch Wichtiges aufs Handy (Ausfälle, neue Geräte, ernste Sicherheitshinweise). WLANs mit Kameras oder
+  Meldern, Home Assistant und der Fernzugriff bleiben an. Zurück mit einem Tipp oder von selbst, auch nach Neustart
+  oder Stromausfall. Karte in „Einfach“, Tab in „Experte“, Schalter „Urlaubsmodus im Netzwerk“; ab Werk aus
+  ([docs/vacation-mode.md](docs/vacation-mode.md)).
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

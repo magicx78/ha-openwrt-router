@@ -80,6 +80,7 @@ RESULT_PAUSED: Final = "paused"
 RESULT_BUSY: Final = "already_running"
 RESULT_INCOMPLETE: Final = "fleet_incomplete"
 RESULT_NIGHT_REST: Final = "night_rest"
+RESULT_VACATION: Final = "vacation"
 
 # A run with one of these results pauses the automatic: a person looks first.
 _PAUSING: Final = frozenset(
@@ -371,6 +372,7 @@ class AutoChannel:
         """One run under all rules of the module; returns its record."""
         from .fleet import fleet_complete, wifi_tuning_steps
         from .night_engine import night_rest_dark
+        from .vacation_engine import vacation_active
         from .wifi_pass_engine import wifi_password_running
 
         if not self._released():
@@ -379,6 +381,9 @@ class AutoChannel:
             return self._record(trigger, RESULT_OFF, keep=False)
         if self.paused:
             return self._record(trigger, RESULT_PAUSED, keep=False)
+        if trigger == TRIGGER_NIGHT and vacation_active(self.hass):
+            # nobody is at home to help when a change goes wrong
+            return self._record(trigger, RESULT_VACATION, keep=False)
         if self.running or wifi_password_running(self.hass):
             return self._record(trigger, RESULT_BUSY, keep=False)
         self.running = True

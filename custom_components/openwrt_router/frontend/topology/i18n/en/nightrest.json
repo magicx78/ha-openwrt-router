@@ -30,7 +30,7 @@
   "In einem der WLANs ist inzwischen ein Gerät, das nachts gebraucht wird. Sieh bitte noch einmal nach und bestätige es.": "One of the networks now has a device that is needed at night. Please look again and confirm it.",
   "Wähle mindestens ein WLAN, einen Tag und zwei verschiedene Uhrzeiten.": "Choose at least one network, one day and two different times.",
   "Das hat nicht geklappt. Bitte versuche es noch einmal.": "That did not work. Please try again.",
-  "Ein WLAN ist nach der Nachtruhe noch aus": "A Wi-Fi network is still off after the night rest",
+  "Ein WLAN sollte wieder an sein und ist noch aus": "A Wi-Fi network should be on again and is still off",
   "{0}. Prüfe, ob der Router Strom hat und erreichbar ist. Home Assistant versucht es weiter.": "{0}. Check that the router has power and can be reached. Home Assistant keeps trying.",
   "WLANs werden wieder eingeschaltet": "Wi-Fi networks are being turned on again",
   "Das dauert meist ein bis zwei Minuten.": "This usually takes one to two minutes.",

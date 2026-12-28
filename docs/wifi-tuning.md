@@ -136,7 +136,8 @@ Schritt:
 
 1. Alle Router der Anlage müssen ihre letzte Abfrage beantwortet haben. Fehlt einer, sähen seine
    Kanäle frei aus; dann passiert nichts.
-   Dasselbe gilt, solange die [WLAN-Nachtruhe](wifi-night-rest.md) ein Funkmodul stilllegt.
+   Dasselbe gilt, solange die [WLAN-Nachtruhe](wifi-night-rest.md) ein Funkmodul stilllegt oder der
+   [Urlaubsmodus](vacation-mode.md) an ist.
 2. Nur Schritte der Klasse „sicher automatisch“ (Tabelle oben). Gibt es keinen, passiert nichts.
 3. Der Router wird neu abgefragt. Das Funkmodul muss noch auf dem Kanal stehen, den der Plan gesehen hat.
 4. Der Abschnitt des Funkmoduls in der WLAN-Konfiguration muss eindeutig sein: genau ein

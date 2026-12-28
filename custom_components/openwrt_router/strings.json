@@ -945,6 +945,9 @@
       },
       "port_forward": {
         "name": "Port forward: {name}"
+      },
+      "vacation_mode": {
+        "name": "Network holiday mode"
       }
     },
     "button": {
@@ -1046,6 +1049,9 @@
     },
     "no_time_limit": {
       "message": "{entity_id} cannot be switched on for a limited time. That works for WireGuard and port forwards only."
+    },
+    "vacation_not_set_up": {
+      "message": "Set up the holiday mode in the “Network” panel first."
     }
   },
   "issues": {
@@ -1098,8 +1104,8 @@
       "description": "The switch {switch} restarted right after a query of its protection settings ({kinds}) had failed. To be safe, the integration does not send this query again.\n\nPort values, traffic and storm detection keep working. To try the query again, reload the switch entry. If the switch restarts again, leave it off and tell the maintainers the switch model and firmware."
     },
     "night_rest_still_off": {
-      "title": "Wi-Fi still off after the night rest",
-      "description": "These networks should be on again since the end of the Wi-Fi night rest, but the router does not report them as on: {networks}.\n\nHome Assistant keeps trying. If the router is off or cannot be reached, switch it on or check its connection. You can also switch the network on at the router itself.\n\nThis notice disappears by itself once the networks are on."
+      "title": "Wi-Fi is still off",
+      "description": "These networks should be on again since the end of the Wi-Fi night rest or the holiday mode, but the router does not report them as on: {networks}.\n\nHome Assistant keeps trying. If the router is off or cannot be reached, switch it on or check its connection. You can also switch the network on at the router itself.\n\nThis notice disappears by itself once the networks are on."
     },
     "follow_out_of_sync": {
       "title": "Routers do not follow {master}",
@@ -1150,6 +1156,10 @@
     "remote_left_open": {
       "title": "{name} may still be open",
       "description": "{name} was open for a limited time, but its switch no longer exists: the option was turned off, or the port forward was changed on the router. Home Assistant cannot close it any more. Check it on the router."
+    },
+    "vacation_ports_closed": {
+      "title": "Port forward still closed after the holiday",
+      "description": "These port forwards should be open again since the end of the holiday mode, but the router does not confirm it: {ports}.\n\nHome Assistant keeps trying. If the router is off or cannot be reached, switch it on. If you switched off the option for port forward switches of this router in Home Assistant, switch it on again. You can also enable the port forward at the router itself.\n\nThis notice disappears by itself once they are open."
     }
   },
   "selector": {

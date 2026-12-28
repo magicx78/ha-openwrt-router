@@ -15,6 +15,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
 | WLAN-Passwort ändern | einmal für alle Router, danach die fehlenden Geräte, nur Administratoren ([wifi-password.md](wifi-password.md)) | Enterprise-Tab „WLAN-Passwort“, gleicher Inhalt |
 | WLAN-Nachtruhe | WLANs, Uhrzeiten und Tage wählen, für eine Nacht aussetzen ([wifi-night-rest.md](wifi-night-rest.md)) | dieselbe Karte als Tab unter „Enterprise“ |
+| Urlaubsmodus | vorbereiten, starten, beenden, danach ein Rückblick ([vacation-mode.md](vacation-mode.md)) | dieselbe Karte als Tab unter „Enterprise“ |
 | Internet-Pause (noch gesperrt) | Geräte pausieren und freigeben ([internet-pause.md](internet-pause.md)) | dieselbe Karte im Tab „Clients“ |
 | „Mein Internet geht nicht“ | Knopf unter den Kacheln: ein Satz, woran es liegt, und was zu tun ist ([internet-help.md](internet-help.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |

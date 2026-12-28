@@ -945,6 +945,9 @@
       },
       "port_forward": {
         "name": "Portfreigabe: {name}"
+      },
+      "vacation_mode": {
+        "name": "Urlaubsmodus im Netzwerk"
       }
     },
     "button": {
@@ -1046,6 +1049,9 @@
     },
     "no_time_limit": {
       "message": "{entity_id} lässt sich nicht für eine begrenzte Zeit einschalten. Das geht nur bei WireGuard und Portfreigaben."
+    },
+    "vacation_not_set_up": {
+      "message": "Richte den Urlaubsmodus zuerst im Panel „Netzwerk“ ein."
     }
   },
   "issues": {
@@ -1098,8 +1104,8 @@
       "description": "Der Switch {switch} ist neu gestartet, direkt nachdem eine Abfrage seiner Schutz-Einstellungen ({kinds}) gescheitert war. Zur Sicherheit stellt die Integration diese Abfrage nicht mehr.\n\nPortwerte, Datenverkehr und Sturm-Erkennung laufen weiter. Um die Abfrage erneut zu versuchen, lade den Switch-Eintrag neu. Startet der Switch dann wieder neu, lass sie aus und melde den Entwicklern Switch-Modell und Firmware."
     },
     "night_rest_still_off": {
-      "title": "WLAN nach der Nachtruhe noch aus",
-      "description": "Diese WLANs sollten seit dem Ende der WLAN-Nachtruhe wieder an sein, der Router meldet sie aber nicht als an: {networks}.\n\nHome Assistant versucht es weiter. Ist der Router aus oder nicht erreichbar, schalte ihn ein oder prüfe seine Verbindung. Du kannst das WLAN auch direkt am Router einschalten.\n\nDieser Hinweis verschwindet von selbst, sobald die WLANs an sind."
+      "title": "WLAN ist noch aus",
+      "description": "Diese WLANs sollten seit dem Ende der WLAN-Nachtruhe oder des Urlaubsmodus wieder an sein, der Router meldet sie aber nicht als an: {networks}.\n\nHome Assistant versucht es weiter. Ist der Router aus oder nicht erreichbar, schalte ihn ein oder prüfe seine Verbindung. Du kannst das WLAN auch direkt am Router einschalten.\n\nDieser Hinweis verschwindet von selbst, sobald die WLANs an sind."
     },
     "follow_out_of_sync": {
       "title": "Router folgen {master} nicht",
@@ -1150,6 +1156,10 @@
     "remote_left_open": {
       "title": "{name} kann noch offen sein",
       "description": "{name} war nur für begrenzte Zeit offen, aber der Schalter dafür ist weg: Die Option wurde ausgeschaltet oder die Portfreigabe am Router geändert. Home Assistant kann sie nicht mehr schließen. Sieh am Router nach."
+    },
+    "vacation_ports_closed": {
+      "title": "Portfreigabe nach dem Urlaub noch geschlossen",
+      "description": "Diese Portfreigaben sollten seit dem Ende des Urlaubsmodus wieder offen sein, der Router bestätigt das aber nicht: {ports}.\n\nHome Assistant versucht es weiter. Ist der Router aus oder nicht erreichbar, schalte ihn ein. Hast du beim Router in Home Assistant die Option für Portfreigaben-Schalter ausgeschaltet, schalte sie wieder ein. Du kannst die Freigabe auch direkt am Router einschalten.\n\nDieser Hinweis verschwindet von selbst, sobald sie offen sind."
     }
   },
   "selector": {

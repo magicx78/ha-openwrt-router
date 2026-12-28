@@ -65,6 +65,7 @@ direkt am Router.
 - **[WLAN-Passwort ändern](wifi-password.md):** Solange eine Änderung läuft, schaltet die Nachtruhe nicht. Sie holt es danach nach.
 - **Automatische Kanalwahl:** Legt die Nachtruhe ein Funkmodul ganz still, lässt der nächtliche Lauf um
   03:30 Uhr in dieser Nacht alles, wie es ist („nichts geändert“ im Verlauf). Siehe [wifi-tuning.md](wifi-tuning.md).
+- **[Urlaubsmodus](vacation-mode.md):** Seine WLANs bleiben den ganzen Urlaub aus, auch am Tag. Die Nachtruhe läuft daneben normal weiter.
 
 ## Grenzen
 
