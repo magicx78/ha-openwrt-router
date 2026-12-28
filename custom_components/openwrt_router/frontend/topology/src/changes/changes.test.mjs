@@ -42,6 +42,15 @@ test('every kind has a sentence, also one nobody has told the panel about', () =
   assert.match(M.changeTitle(row({ ...other, name: '' })), /Einstellung am Router/);
 });
 
+test('the firewall: what was asked, and no fingerprint', () => {
+  const rule = more => row({ kind: 'firewall.rule', name: 'Gäste ins Heimnetz sperren', before: 'sha256:0', after: 'sha256:1', ...more });
+  assert.equal(M.changeTitle(rule()), 'Firewall: Gäste ins Heimnetz sperren');
+  assert.match(M.changeTitle(rule({ detail: { undo: true } })), /^Firewall zurückgestellt/);
+  assert.equal(M.beforeText(rule()), '');
+  assert.match(M.undoQuestion(rule()), /Regeln von davor/);
+  assert.match(M.statusText(rule({ status: 'final' })), /nicht vollständig gelesen/);
+});
+
 test('a row without a button says why', () => {
   for (const status of ['back', 'superseded', 'changed', 'offline', 'unknown', 'final']) assert.ok(M.statusText(row({ status })), status);
   assert.equal(M.statusText(row({})), '');

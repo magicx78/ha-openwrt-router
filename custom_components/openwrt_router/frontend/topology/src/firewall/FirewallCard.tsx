@@ -24,7 +24,7 @@ export function FindingItem({ finding, fw, roles, locked, several }: { finding: 
         {finding.ops.length > 0 && (
           <button
             type="button" className="simple-link" disabled={locked}
-            onClick={() => fw.ask({ title: `Beheben: ${text.title}`, routers: finding.routers.map(r => r.id), ops: finding.ops })}
+            onClick={() => fw.ask({ title: `Beheben: ${text.title}`, done: `„${text.title}“ behoben`, routers: finding.routers.map(r => r.id), ops: finding.ops })}
           >
             Beheben
           </button>

@@ -66,6 +66,11 @@ export function changeErrorText(err: unknown): string {
     case 'remote_not_allowed':
     case 'authorization_denied': return 'Das dürfen nur Administratoren.';
     case 'unsaved_changes': return 'Auf dem Router warten noch ungespeicherte Änderungen. Speichere oder verwirf sie zuerst dort.';
+    case 'firewall_off': return 'Änderungen an der Firewall sind ausgeschaltet. Beim ersten Schalter unter „Firewall“ fragt Home Assistant, ob es ändern darf.';
+    case 'firewall_no_file': return 'Der alte Stand der Firewall ist nicht mehr gespeichert. Es wurde nichts geändert.';
+    case 'firewall_refused': return 'Mit den alten Firewall-Regeln wäre etwas nicht mehr erreichbar oder zu weit offen. Es wurde nichts geändert.';
+    case 'firewall_went_back': return 'Das hat nicht geklappt. Die Router benutzen weiter die jetzigen Firewall-Regeln.';
+    case 'firewall_unclear': return 'Nicht jeder Router hat es bestätigt. Sieh unter „Firewall“ nach, was gerade gilt.';
     case 'is_superseded': return 'Das wurde danach noch einmal geändert. Nimm zuerst die neuere Änderung zurück.';
     case 'is_changed': return 'Auf dem Router ist es inzwischen anders eingestellt. Es wurde nichts geändert.';
     case 'is_back': return 'Es ist schon wieder wie vorher.';

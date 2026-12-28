@@ -30,6 +30,7 @@
   "Bedingungen": "Conditions",
   "Beheben": "Fix",
   "Beheben: {0}": "Fix: {0}",
+  "„{0}“ behoben": "Fixed “{0}”",
   "Bei den übrigen ist alles in Ordnung.": "Everything is fine on the others.",
   "Besuch kann damit deine Computer, Drucker und Speicher erreichen.": "Visitors can reach your computers, printers and storage that way.",
   "Bisher wird nur gelesen. Beim ersten Schalter fragt Home Assistant, ob es ändern darf.": "So far it is only read. At the first switch Home Assistant asks whether it may make changes.",

@@ -26,6 +26,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Context, HomeAssistant
 from test_port_openings import DEFAULTS, LAN, forward, rule, uci
 
+from custom_components.openwrt_router import change_log as cl
 from custom_components.openwrt_router import fw_engine as fe
 from custom_components.openwrt_router import fw_model as fm
 from custom_components.openwrt_router import fw_shell as fs
@@ -855,6 +856,87 @@ async def test_undo(env: Env) -> None:
     # an undo of the undo is an ordinary change
     with pytest.raises(fe.FirewallError, match="no_undo"):
         await env.fw.async_undo(Context())
+
+
+async def listed(env: Env) -> cl.ChangeLog:
+    """The list of changes, with the way back of the firewall."""
+    env.hass.data[cl.DATA_KEY] = log = cl.ChangeLog(
+        env.hass, store=MagicMock(), clock=lambda: 1e9 + 1000 * len(log.items)
+    )
+    for entry in env.hass.config_entries.async_entries():
+        entry.domain = cl.DOMAIN
+    env.hass.auth = MagicMock(async_get_user=AsyncMock(return_value=None))
+    fe.async_register_firewall_undo(env.hass)
+    return log
+
+
+async def test_one_row_in_the_list_of_changes_and_its_way_back(env: Env) -> None:
+    before = {n: r.saved for n, r in env.routers.items()}
+    log = await listed(env)
+    await env.go({**OPEN})
+    (row,) = await log.async_rows()
+    assert (row["kind"], row["status"], len(row["routers"])) == (
+        "firewall.rule",
+        "undoable",
+        2,
+    )
+    assert row["before"].startswith("sha256:")
+
+    applied = sum(r.log.count("apply") for r in env.routers.values())
+    await log.async_undo(row["id"], Context(user_id="u"), confirmed=True)
+    assert all(fm.same(r.saved, before[n]) for n, r in env.routers.items())
+    # one trial for both routers, not one after the other
+    assert sum(r.log.count("apply") for r in env.routers.values()) == applied + 2
+    back, first = await log.async_rows()
+    assert (back["undo_of"], first["status"]) == (row["id"], "back")
+
+    # and in again
+    await log.async_undo(first["redo"], Context(user_id="u"), confirmed=True)
+    for router in env.routers.values():
+        assert fm.decide(router.saved, "lan", "guest")[0] is True
+
+
+async def test_what_was_taken_back_on_trial_is_not_in_the_list(env: Env) -> None:
+    log = await listed(env)
+    await env.go(OPEN, keep=False)
+    env.routers["r1"].refuse = "bad_rules"
+    await env.go(OPEN)
+    assert await log.async_rows() == []
+
+
+async def test_the_list_says_why_the_firewall_does_not_go_back(env: Env) -> None:
+    log = await listed(env)
+    await env.go(OPEN)
+    (row,) = await log.async_rows()
+    who = Context(user_id="u")
+    rules = {n: r.saved for n, r in env.routers.items()}
+
+    env.fw.enabled = False
+    with pytest.raises(cl.ChangeError, match="firewall_off"):
+        await log.async_undo(row["id"], who, confirmed=True)
+    env.fw.enabled = True
+
+    env.routers["r1"].refuse = "bad_rules"
+    with pytest.raises(cl.ChangeError, match="firewall_went_back"):
+        await log.async_undo(row["id"], who, confirmed=True)
+    env.routers["r1"].refuse = None
+    assert {n: r.saved for n, r in env.routers.items()} == rules
+
+    kept, env.fw._kept = env.fw._kept, {}
+    with pytest.raises(cl.ChangeError, match="firewall_no_file"):
+        await log.async_undo(row["id"], who, confirmed=True)
+    env.fw._kept = kept
+
+    # somebody changed the rules since then, on both routers
+    for router in env.routers.values():
+        router.saved = router.live = run_batch(
+            router.saved, "set firewall.neu=rule\nset firewall.neu.name='x'\n"
+        )
+        router.state = "none"
+    log._clock = lambda: 2e9
+    log.items[0].ts = log.items[1].ts = 1e9
+    with pytest.raises(cl.ChangeError, match="is_changed"):
+        await log.async_undo(row["id"], who, confirmed=True)
 
 
 async def test_no_undo_over_somebody_elses_change(env: Env) -> None:

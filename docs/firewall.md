@@ -29,6 +29,10 @@ das zurück. Die Erlaubnis gilt für alle Router.
 5. **Rückgängig machen** geht nach dem Speichern, solange die Firewall seitdem niemand geändert hat. Auch das läuft erst
    auf Probe.
 
+Jede gespeicherte Änderung steht auch in der Liste [„Änderungen“](changes.md). Dort geht „Rückgängig“ ebenso für ältere
+Änderungen, der Reihe nach und auf allen Routern zugleich. Nach der Rückfrage bestätigt Home Assistant selbst: Es
+speichert den alten Stand, wenn alle Router damit antworten, sonst bleibt der jetzige.
+
 Verbindungen, die schon liefen, können weitergehen, bis sie neu aufgebaut werden.
 
 **Abgelehnt wird immer:**
@@ -75,7 +79,7 @@ Router ohne Adresse in einem Netz (reine WLAN-Router) entscheiden dort nichts un
 | Ansehen | `network.interface dump` und `uci get firewall`, Ersatz SSH; nur beim Öffnen, zehn Minuten gemerkt |
 | Vorschau und Ändern | nur SSH als `root` (`uci`, `fw4 check`, `/etc/init.d/firewall reload`) |
 
-Zum Ansehen reicht das Leserecht „uci firewall“. Für „Rückgängig“ hebt Home Assistant je Router die letzten fünf Dateien
+Zum Ansehen reicht das Leserecht „uci firewall“. Für „Rückgängig“ hebt Home Assistant je Router die letzten 20 Dateien
 `/etc/config/firewall` auf, nur auf dem eigenen Rechner.
 
 **Geprüft** ist der Weg auf OpenWrt 25.12.7 in einer virtuellen Maschine, mit echtem Verkehr zwischen Netzen

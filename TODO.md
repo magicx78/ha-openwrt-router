@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.73.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (21)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -274,15 +274,13 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 ### Machbar ohne echte Hardware (1)
 
-- [ ] **DHCP, Firewall und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
+- [ ] **DHCP und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
   (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
-### In einem eigenen Thread oder Pull-Request (2)
+### In einem eigenen Thread oder Pull-Request (1)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
-- [ ] **Firewall-Änderungen in „Rückgängig machen“ melden:** Der Verlauf aller Änderungen entsteht in einem eigenen
-  Pull-Request. Wer als Zweiter auf `main` kommt, verbindet beide (`fw_engine._async_run`, `_async_restore_plan`). (Firewall)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -572,6 +570,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Auswertung „wer darf wohin“ für alle Router, Hinweise mit Lösung, Unterschiede zwischen Routern.
 - [x] Ändern mit Vorschau, drei Minuten Probe, Rückweg auf dem Router und „Rückgängig machen“; ab Werk aus.
 - [x] Auf OpenWrt 25.12.7 in der VM mit echtem Verkehr geprüft (`scripts/openwrt_vm_firewall_test.py`).
+- [x] In der Liste „Änderungen“ mit „Rückgängig“, für alle Router eines Drucks zugleich (docs/changes.md).
 
 ### Änderungen zurücknehmen (2026-12-28, docs/changes.md)
 

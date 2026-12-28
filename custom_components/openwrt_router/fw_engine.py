@@ -44,6 +44,14 @@ from .api import (
     async_firewall_command,
     async_router_reachable,
 )
+from .change_log import (
+    Change,
+    ChangeError,
+    ChangeUnknownError,
+    Item,
+    async_get_changes,
+    async_register_undo,
+)
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .heal_guard import ManualAction, async_manual_action
 from .topology_mesh import _GATEWAY_MEMORY, _resolve_router_roles
@@ -54,6 +62,9 @@ DATA_KEY: Final = f"{DOMAIN}_firewall"
 STORE_KEY: Final = f"{DOMAIN}.firewall"
 STORE_VERSION: Final = 1
 TARGET: Final = "firewall"
+# In the list of changes (change_log.py): the file as a whole.
+KIND_RULE: Final = "firewall.rule"
+REF_FILE: Final = "config"
 
 KEEP_S: Final = 600.0
 KEEP_FAILED_S: Final = 60.0
@@ -61,7 +72,7 @@ REFRESH_MIN_S: Final = 5.0
 READ_TIMEOUT_S: Final = 40
 PREVIEW_S: Final = 600.0
 # Files kept per router for an undo, newest last.
-KEPT_FILES: Final = 5
+KEPT_FILES: Final = 20
 MAX_FILE: Final = 256 * 1024
 
 # Run states
@@ -160,6 +171,11 @@ class _Preview:
     made_at: float
     plans: list[_Plan]
     changes: list[dict[str, Any]]
+
+
+def _digest(print_: str) -> str:
+    """A fingerprint in the list of changes; without the prefix it looks like a key."""
+    return f"sha256:{print_}"
 
 
 def fingerprint(config: model.Config) -> str:
@@ -613,6 +629,84 @@ class Firewall:
         changes = [{**c, "allowed": not c["allowed"]} for c in run.changes]
         self._begin(list(plans), changes, context, title=run.title)
 
+    # --- the list of changes ---------------------------------------------------------
+
+    def _change(self, run: Run, plan: _Plan) -> Change:
+        """What this run does to one router, for the list of changes."""
+        return Change(
+            kind=KIND_RULE,
+            ref=REF_FILE,
+            name=run.title,
+            before=_digest(plan.before),
+            after=_digest(plan.after),
+            detail={"undo": True} if run.undo else {},
+            group=run.id,
+            final=plan.file is None,
+        )
+
+    async def async_digest(self, entry_id: str) -> str:
+        """Today's rules of a router as a fingerprint.
+
+        Raises:
+            ChangeUnknownError: a change is on trial, or no answer.
+        """
+        if self.run is not None and self.run.state == RUNNING:
+            raise ChangeUnknownError
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        state, raw = await self._async_read(entry)
+        if entry is None or state != "ok":
+            raise ChangeUnknownError
+        return _digest(fingerprint(model.load(raw.get("firewall") or {})))
+
+    async def async_put_back(
+        self, change: Item, together: Iterable[Item], context: Context
+    ) -> None:
+        """Take a change from the list back, on all its routers at once.
+
+        Nobody has to confirm: the routers go back by themselves if Home
+        Assistant does not reach every one of them with the old rules.
+
+        Raises:
+            FirewallError: refused, nothing was changed.
+            ChangeError: it did not work on every router.
+        """
+        self._check_free()
+        if await self.async_digest(change.entry_id) == change.before:
+            return  # done together with the router before
+
+        async def one(item: Item) -> _Plan | None:
+            files = [
+                k
+                for k in self._kept.get(item.entry_id, ())
+                if _digest(k["before"]) == item.before
+            ]
+            try:
+                if not files:
+                    raise FirewallError("no_undo")
+                kept = {
+                    "file": files[-1]["file"],
+                    "after": str(item.after).removeprefix("sha256:"),
+                }
+                return await self._async_restore_plan(item.entry_id, kept)
+            except FirewallError:
+                if item is change:
+                    raise
+                return None  # the list asks for this router by itself
+
+        items = [change, *(i for i in together if i.entry_id != change.entry_id)]
+        found = await asyncio.gather(*(one(i) for i in items))
+        self._check_free()
+        plans = [plan for plan in found if plan is not None]
+        task = self._begin(plans, [], context, title=change.name, unattended=True)
+        run = self.run
+        await asyncio.shield(task)
+        if run is None or run.state != DONE:
+            reason = run.reason if run else None
+            if reason == "repair_running":
+                raise ChangeError(reason)
+            mixed = run is not None and run.state == MIXED
+            raise ChangeError("firewall_unclear" if mixed else "firewall_went_back")
+
     async def _async_restore_plan(
         self, entry_id: str, kept: Mapping[str, str]
     ) -> _Plan:
@@ -660,11 +754,17 @@ class Firewall:
                     )
                     for plan in plans
                 ]
+                for plan, outcome in zip(plans, outcomes, strict=True):
+                    outcome.note(self._change(run, plan))
                 try:
                     state = await self._async_change(run, plans)
                 finally:
-                    for outcome in outcomes:
-                        outcome.report(state == DONE)
+                    for plan, outcome in zip(plans, outcomes, strict=True):
+                        now = run.item(plan.entry_id).state
+                        unsure = now == "tried" and run.phase == SAVING
+                        if now not in ("saved", "unclear") and not unsure:
+                            outcome.changes.clear()  # the old rules are back
+                        outcome.report(now == "saved")
         except HomeAssistantError:  # Self-Healing works on one of the routers
             run.reason = "repair_running"
         except Exception as err:  # noqa: BLE001 - by type only, never the text
@@ -884,6 +984,44 @@ class Firewall:
             *self._kept.get(plan.entry_id, ()),
             entry,
         ][-KEPT_FILES:]
+
+
+_REFUSED: Final = {
+    "not_allowed": "firewall_off",
+    "others_at_work": "busy",
+    "changed_since": "is_changed",
+    "no_undo": "firewall_no_file",
+}
+_SAME: Final = frozenset({"busy", "unsaved_changes", "no_answer"})
+
+
+async def _rule_state(hass: HomeAssistant, change: Item) -> str:
+    engine = hass.data.get(DATA_KEY)
+    if not isinstance(engine, Firewall):
+        raise ChangeUnknownError
+    return await engine.async_digest(change.entry_id)
+
+
+async def _rule_back(hass: HomeAssistant, change: Item, context: Context) -> None:
+    engine, log = hass.data.get(DATA_KEY), async_get_changes(hass)
+    if not isinstance(engine, Firewall) or log is None:
+        raise ChangeError("is_unknown")
+    together = [i for i in log.recent(kind=KIND_RULE) if i.group == change.group]
+    try:
+        await engine.async_put_back(change, together, context)
+    except ChangeUnknownError:
+        raise ChangeError("is_unknown") from None
+    except FirewallError as err:
+        code = err.reason
+        if code not in _SAME:
+            code = _REFUSED.get(code, "firewall_refused")
+        raise ChangeError(code) from err
+
+
+@callback
+def async_register_firewall_undo(hass: HomeAssistant) -> None:
+    """Firewall changes are taken back with the file from before."""
+    async_register_undo(hass, KIND_RULE, state=_rule_state, undo=_rule_back)
 
 
 def _exact(reply: shell.Reply) -> str | None:

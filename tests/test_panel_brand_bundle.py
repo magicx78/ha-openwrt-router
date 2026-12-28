@@ -170,6 +170,8 @@ BUNDLE_VERSIONS = {
     "dbb0a11c8150ef76b31460079b9a2b9736a83076d73a40466a9e0d8085d265f7": "20261228-todo9-2",
     # 1.73.0: all of it together
     "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
+    # firewall for all routers: who may go where
+    "35a89e22a2f20b8ecd5e06f7bd0dc038ac01c4e4cd751666704f6521cc1fc90f": "20261228-firewall-3",
     # list of changes with "Rückgängig"
     "28169c2d9e7d989e723d5abfc039e05060f6e3a973032a0ef7b3c37b5f385bd7": "20261228-changes-1",
     # the same on top of 1.73.0, with single VPN accesses and DDNS entries

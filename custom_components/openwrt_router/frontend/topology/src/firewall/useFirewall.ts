@@ -9,6 +9,8 @@ const BUSY_MS = 2_000;
 /** A change the person asked for: what, on which routers. */
 export interface Request {
   title: string;
+  /** The same for the list of changes, where the title does not read well. */
+  done?: string;
   routers: string[];
   ops: Op[];
 }
@@ -120,7 +122,7 @@ export function useFirewall(api: FirewallApi, initial: FirewallData | null = nul
     }), [api, run, loaded, look, request]),
     setRole: useCallback((zone, role) => void run(() => api.settings({ roles: { [zone]: role } }), loaded), [api, run, loaded]),
     start: useCallback(() => {
-      if (preview?.token) void run(() => api.apply(preview.token!, request?.title.replace(/\?$/, '') ?? ''), status => { taken(status); setRequest(null); setPreview(null); });
+      if (preview?.token) void run(() => api.apply(preview.token!, (request?.done ?? request?.title ?? '').replace(/\?$/, '')), status => { taken(status); setRequest(null); setPreview(null); });
     }, [api, run, taken, preview, request]),
     decide: useCallback((keep: boolean) => {
       const id = data?.run?.id;

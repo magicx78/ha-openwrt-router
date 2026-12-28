@@ -16,6 +16,7 @@ In jeder Zeile steht ein Knopf „Rückgängig“, wenn es einen Rückweg gibt. 
 | WireGuard, DuckDNS an oder aus, im Ganzen oder ein einzelner Zugang oder Eintrag | ja |
 | Portfreigabe geöffnet oder geschlossen | ja |
 | Internet-Pause | ja |
+| Firewall-Regel, auf allen Routern des Drucks zugleich | ja, solange die Firewall seitdem niemand geändert hat ([firewall.md](firewall.md)) |
 | Kanal, Kanalbreite | ja |
 | Gerät ins VPN geholt | ja, es wird wieder entfernt |
 | Gerät aus dem VPN entfernt | nein, sein Schlüssel ist nicht gespeichert |
