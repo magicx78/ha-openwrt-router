@@ -266,8 +266,8 @@ class ChangeLog:
             final=final,
             undo_of=self._undoing.get(context.id) if context else None,
         )
-        # One press on several routers: the same name, the same new value. The
-        # same thing twice is never one row.
+        # One press on several routers: the same name, the same new value (or a
+        # group its module named). The same thing twice is never one row.
         item.group = item.id
         for other in reversed(self.items[-60:]):
             if (
@@ -275,7 +275,7 @@ class ChangeLog:
                 and other.kind == item.kind
                 and other.action == item.action
                 and other.name == item.name
-                and other.after == item.after
+                and (other.after == item.after or change.group)
                 and other.key != item.key
             ):
                 item.group = other.group

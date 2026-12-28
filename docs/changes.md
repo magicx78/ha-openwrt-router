@@ -69,6 +69,8 @@ async_register_undo(hass, "firewall.rule", state=lese_heute, undo=stelle_zurueck
   `sha256:`, sonst hält ihn die Liste für einen Schlüssel.
 - `state` liefert den heutigen Wert, `undo` schreibt `item.before` über den normalen Weg des Moduls und meldet das
   selbst wieder mit `note`.
+- Eine Änderung auf mehreren Routern wird eine Zeile, wenn Name und neuer Wert gleich sind und sie zum selben Druck
+  gehört. Unterscheiden sich die Werte je Router, gibt das Modul allen dieselbe `group`.
 - `final=True`, wenn es keinen Rückweg gibt. Ohne `note` erscheint eine Zeile ohne Knopf.
 - Der Satz zur Art steht in `frontend/topology/src/changes/changeText.ts`.
 
