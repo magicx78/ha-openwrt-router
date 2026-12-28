@@ -1,4 +1,4 @@
-/** wifiPassMock.ts — invented routers for the dev page (?wifipassmock[=locked|silent|fail|mixed]) and the tests. */
+/** wifiPassMock.ts — invented routers for the dev page (?wifipassmock[=locked|silent|fail|mixed|differ]) and the tests. */
 
 import { TopologyFetchError } from '../api';
 import type { PasswordRun, PasswordState, RunPhase, WifiPassApi } from './wifiPassApi';
@@ -18,6 +18,9 @@ export const mockRun = (more: Partial<PasswordRun> = {}): PasswordRun => ({
   routers: ['Router Flur', 'Router Dachboden', 'Router Keller', 'Router Labor'].map((title, i) => ({ entry_id: `e${i + 1}`, title, state: 'waiting', reason: null })),
   devices: [], ...more,
 });
+
+/** The invented present passwords. */
+export const MOCK_CURRENT: Record<string, string> = { Familie: 'altes-passwort', 'Gäste': 'willkommen-2020' };
 
 const DEVICES = ['Annas Handy', 'Drucker', 'Fernseher Wohnzimmer', null].map((name, i) => ({ mac: `02:00:00:00:00:0${i + 1}`, name, back: false }));
 const ORDER: RunPhase[] = ['checking', 'preparing', 'applying', 'verifying', 'saving'];
@@ -75,6 +78,10 @@ export function createMockWifiPassApi(scenario = 'default', pace = 1500, isAdmin
       setTimeout(() => play(skip), pace);
       return answer();
     },
+    current: async ssid => (scenario === 'differ'
+      ? { passwords: [{ password: MOCK_CURRENT[ssid], routers: ['Router Dachboden', 'Router Flur'] }, { password: 'noch-ein-altes', routers: ['Router Keller'] }], silent: ['Router Labor'] }
+      : { passwords: [{ password: MOCK_CURRENT[ssid], routers: ['Router Dachboden', 'Router Flur', 'Router Keller'] }], silent: [] }),
+    compare: async (ssid, password) => ({ same: password !== MOCK_CURRENT[ssid] ? 'none' : scenario === 'differ' ? 'some' : 'all' }),
     dismiss: async () => {
       state.run = null;
       return answer();

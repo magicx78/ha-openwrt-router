@@ -7,8 +7,9 @@ Enterprise, „Aufstellen“. Beides nur für Administratoren, weil die Seite ze
 ## So geht es
 
 1. Panel auf dem Handy öffnen, das Handy ist im WLAN. „Rundgang starten“.
-2. In einen Raum gehen, Namen wählen (Vorschläge sind die Bereiche von Home Assistant), „Hier messen“ tippen und
-   kurz stehen bleiben, bei aktivem Handy etwa zehn Sekunden.
+2. In einen Raum gehen, Namen wählen (Vorschläge sind die Bereiche von Home Assistant), „Raum messen und
+   speichern“ tippen und kurz stehen bleiben, bei aktivem Handy etwa zehn Sekunden. Der Empfang, der beim Gehen
+   angezeigt wird, zählt allein nicht: Die Karte sagt, was gespeichert ist, auch nach „Rundgang beenden“.
 3. Nach einigen Räumen steht unter „Das hilft“, was zu tun ist.
 
 ## Welches Gerät ist das Handy?

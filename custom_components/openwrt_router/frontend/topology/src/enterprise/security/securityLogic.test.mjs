@@ -662,6 +662,9 @@ test('a hint about our own address names the router or Home Assistant, and evide
   assert.equal(clientText(ha), 'Home Assistant (192.0.2.5)');
   assert.match(roleNote(ha), /kein fremdes Gerät/);
   assert.equal(clientText(inc({ client: '127.0.0.1', client_role: 'router' })), 'Der Router selbst (127.0.0.1)');
+  const ap = inc({ client: '192.0.2.7', client_name: 'Dachboden', client_role: 'own_router' });
+  assert.equal(clientText(ap), 'Dachboden (192.0.2.7)');
+  assert.match(roleNote(ap), /eigenen Router/);
   const other = inc({ client: '192.0.2.9', client_name: 'Drucker', client_role: 'x' });
   assert.equal(clientText(other), 'Drucker (192.0.2.9)');
   assert.equal(roleNote(other), null);

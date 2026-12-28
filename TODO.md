@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.75.0
+Stand: 2026-12-28 · Version: v1.76.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,17 +13,16 @@ Stand: 2026-12-28 · Version: v1.75.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (28)
+### Braucht den Nutzer (27)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
-- [ ] **Rundgang mit dem Handy noch einmal machen** (Karte „Router richtig aufstellen“): Der erste Versuch am 2026-12-28
-  scheiterte an der Geräteauswahl, sie ist neu. Findest du dein Handy jetzt, auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
+- [ ] **Rundgang mit dem iPad noch einmal machen** (Karte „Router richtig aufstellen“), nach den Router-Updates: Beim
+  ersten Versuch am 2026-12-28 scheiterte die Geräteauswahl, beim zweiten (1.73.0) war danach kein Raum gespeichert.
+  Vermutet: Die Karte sagte nicht deutlich, dass nur gemessene Räume zählen; das ist geändert. Passt „schwach“ zu dem,
+  was man im Raum merkt, und hilft der Hinweis? (Hilfe beim Aufstellen)
 - [ ] **Netz-Ampel an echten Lampen:** Nach dem Update einrichten (Lampen sind mit dem Nutzer abgesprochen). Danach
   „Aktionen ausführen“ und einmal den nächsten echten Ausfall ansehen. (Netz-Ampel)
-- [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
-  auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
-  (Hilfe beim Aufstellen)
 - [ ] **Notfallblatt vom iPad und Handy drucken** (docs/emergency-sheet.md): im Browser mit „Drucken“, in der
   Home-Assistant-App über „Als Datei speichern“. Vorher Orte und Telefonnummern eintragen. (Notfallblatt)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
@@ -74,27 +73,30 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
-- [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
-  (`FIRMWARE_TRIAL`). Das Ja des Nutzers für die drei nächsten liegt vor (2026-12-28), sie sind im Code offen: erst der
-  Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Danach ein Gerät mit nur 64 MB Arbeitsspeicher
-  über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
-  (Router-Updates per Klick)
+- [ ] **Router-Updates per Klick, nächste Stufe:** Sechs echte Router sind gelungen (`FIRMWARE_TRIAL`), auch der Hauptrouter
+  und ein Gerät mit 64 MB über Funk. Offen: das 5-GHz-WLAN an zwei Access Points mit einem Handy prüfen, dann
+  `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 - [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
   paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
 ### Braucht die echte Anlage (74)
 
-- [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
-  die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
+  die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
 - [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
   unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
   `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
-  Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
+  Mit 1.73.0 zeigt die Bewertung 65 statt 45 (2026-12-28); steigt sie auf über 90, wenn die alten Hinweise weg sind?
+  (Security Center)
+- [ ] **DNS-Hinweise zu eigenen Access Points beobachten:** Am 2026-12-28 fragten zwei Access Points kurz nach vielen nicht
+  vorhandenen Namen, Ursache offen. Kommt das wieder, die Namen im Log des Gateways ansehen. (Security Center)
+- [ ] **„Mein Handy suchen“ an jedem Router:** Findet es ein Handy nach WLAN aus und an? Die Auswahl selbst ist mit 1.73.0
+  angesehen. (docs/router-placement.md)
 - [ ] **Sorgenkinder nach einer Woche ansehen:** Stimmen die Geräte, die Gründe und die Startwerte (10 Abbrüche an 3 Tagen)?
   Bleiben Handys, die kurz aus dem Haus gehen, und Batteriegeräte draußen? (docs/trouble-devices.md)
 - [ ] **„Neue Geräte“ eine Woche laufen lassen:** Wie viele Nachrichten kommen, melden sich bekannte Handys mit neuer Adresse
@@ -103,13 +105,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   Platz von Home Assistant erkannt, und passt die Reihenfolge? (Was wäre, wenn)
 - [ ] **Was wäre, wenn: mit einem echten Neustart vergleichen,** zum Beispiel beim nächsten Router-Update: Wechseln die Geräte,
   bei denen „wechselt vermutlich“ steht? Danach den Startwert −80 dBm anpassen. (Was wäre, wenn)
-- [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
-  Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
-  (Durchgang 1.72.0)
-- [ ] **Gerätenamen nach dem Update ansehen:** Heißen die Cast-Geräte in „Top Talker“ und das Ziel in „Portfreigaben“ jetzt mit
-  Namen, und findet „Mein Handy suchen“ ein Handy an jedem Router? (docs/device-records.md, docs/router-placement.md)
 - [ ] **Namen in Client-Stabilität, Router-Wahl und Security Center:** Sie kennen Geräteakte und DHCP-Namen, aber noch nicht die
-  Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). (docs/device-records.md)
+  Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). Dasselbe gilt für die Port-Belegung am Switch: Home
+  Assistant steht dort mit dem Hersteller. (docs/device-records.md)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
@@ -164,8 +162,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Installation über den Marketplace** an einem Home Assistant ab 2026.11 einmal durchspielen
   (beschrieben nach der Anleitung von Home Assistant, deutsche Beschriftung von „Add from link“ fehlt).
   (Installation mit KI-Hilfe)
-- [ ] **Wochenbericht am Montag prüfen:** der fertige Bericht steht da; Benachrichtigung einmal
-  einschalten. (Ansichten „Einfach“ und „Experte“)
+- [ ] **Wochenbericht: Benachrichtigung einmal einschalten.** Der fertige Bericht stand am Montag, 28.12.2026, da. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
   kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
   (Ansichten „Einfach“ und „Experte“)
@@ -299,18 +296,15 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (4)
+### Machbar ohne echte Hardware (2)
 
-Zurzeit nichts offen.
-- [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
-  sieht der Hauptrouter beide am selben Port, kennt `firmware_model.place` das Hintereinander nicht.
-  `whatif_model.best_order` kann es schon. (Router-Updates per Klick)
+- [ ] **Autostart eigener Dienste geht beim Update verloren, ohne dass die Prüfung es sagt:** Stehen eigene Skripte in
+  `/etc/sysupgrade.conf`, bleiben sie erhalten, ihr Link in `/etc/rc.d` aber nicht. `check_command` lässt `/etc/rc.d`
+  bei der Liste der verlorenen Dateien bewusst weg. Eingeschaltete Dienste, die zu keinem Paket gehören, nennen.
+  (Router-Updates per Klick)
 - [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
-- [ ] **Firewall an „Änderungen“ anschließen,** sobald sie auf main ist
-- [ ] **DHCP und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
-  (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
 ### In einem eigenen Thread oder Pull-Request (1)
 
@@ -658,6 +652,14 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
         Minuten. Behoben in `api.set_wifi_state` (`tests/test_wifi_state_not_permitted.py`).
   - Fund: An einem Router mit Mesh blieb das WLAN nach dem Einschalten stumm, siehe oben „WLAN stumm neben einem Mesh“.
 
+### Nachschau 1.73.0 an der echten Anlage (2026-12-28, nur angesehen)
+
+- [x] „WLAN-Nachtruhe“ antwortet in 10 ms statt 8 s; die Geräte an ap7 zählen als WLAN; beim Öffnen kam kein „Router antwortet
+  gerade nicht“.
+- [x] Handy-Auswahl: iPhone und iPad stehen oben, fünf Handys und Tablets vor allen anderen Geräten.
+- [x] Cast-Geräte heißen in „Top Talker“ nach ihrem Raum, das Ziel in „Portfreigaben“ heißt „Home Assistant“.
+- [x] 0 Probleme, 7 Hinweise zum Empfang; die vier Bereiche unter „Enterprise“ stehen.
+
 ### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
 
 - [x] **Alle Tabs von „Experte“ und ganz „Einfach“** am Rechner und in Handy-Breite, Dashboard-Karte, Browser-Konsole und
@@ -697,6 +699,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### 1.73.0 an der echten Anlage (2026-12-28, nur angesehen)
+
+- [x] Seitenleiste heißt „Netzwerk“, „In HA anzeigen“ öffnet das richtige Gerät, auch bei einer umbenannten Entität.
+- [x] Haken für die Kanalbreite steht da und ist gesetzt. Tab „WLAN-Nachtruhe“ öffnet sofort (vorher 8 s).
+- [x] Fund: Die Zeile „Router-Updates“ in „Einfach“ blieb ohne Zeichen, solange eine Prüfung wartet. Behoben.
+- [x] Reihenfolge der Router-Updates bei „Alle“ nutzt die Port-Tabellen (wie „Was wäre, wenn“).
 
 ### Als normaler Benutzer im Test-Home-Assistant geprüft (2026-12-28)
 
@@ -867,6 +876,8 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
   (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Freigeschaltet am 28.12.2026
   (`wifi_pass_engine.WIFI_PASSWORD_RELEASED`).
+- [x] Jetziges Passwort auf Wunsch anzeigen, auch wenn die Router verschiedene haben, und beim gleichen Passwort warnen
+  (28.12.2026, Wunsch des Nutzers). Geprüft mit simulierten Routern und im Browser mit Beispieldaten.
 
 ### Router ersetzen (2026-12-28, docs/replace-router.md)
 
@@ -892,6 +903,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Zweiter echter Router, anderes Modell** (2026-12-28 Ortszeit, AVM FRITZ!Repeater 3000, 25.12.6 auf 25.12.7): Backup,
   Update und Neustart in 3 min 43 s. Pakete, alle WLAN-Netze und Dienste danach in Ordnung, 5 GHz nach der
   Radar-Wartezeit.
+- [x] **Hauptrouter, Router mit Mesh-Nachbar und Router mit weiteren am Kabel** (2026-12-28, Cudy WR3000 v1, 25.12.1 auf
+  25.12.7): alle drei gelungen, „owut“ jeweils per Knopf, Dienste und WLAN danach in Ordnung, der Mesh-Nachbar kam von
+  selbst zurück (docs/firmware-update.md, „Vor der Freigabe“).
+- [x] **Gerät mit 64 MB Arbeitsspeicher, nur per Mesh angebunden** (2026-12-28, AVM FRITZ!WLAN Repeater 1750E, 25.12.2 auf
+  25.12.7): kam ohne Kabel von selbst zurück. Autostart eines eigenen Dienstes vorher in `/etc/sysupgrade.conf` eingetragen.
+- [x] VM-Test zum veränderten Image zuverlässiger: prüft, dass die Änderung wirklich in der Datei steht, und liest eine
+  unvollständige Antwort noch einmal. Keine Lücke im Ablauf gefunden, 18 von 18 veränderten Images abgelehnt.
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 
@@ -1611,6 +1629,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 - [x] **Fernzugriff einzeln schalten** (2026-12-28, Wunsch des Nutzers): je DuckDNS-Eintrag und je VPN-Zugang ein Schalter,
   Knöpfe direkt in der Zeile des Eintrags (Tabellen in „Experte“, Portfreigaben auch in „Einfach“). Geprüft wie oben;
   echter Router offen.
+  - [x] Am echten Panel angesehen (2026-12-28, 1.73.0, nichts geschaltet): Knöpfe in allen Zeilen. Dabei gefunden: „—“ statt
+    der erlaubten Netze bei einem Zugang, der nie verbunden war (behoben).
 - [x] **Portfreigaben anlegen, ändern und löschen, mit Assistent** (2026-12-28, Wunsch des Nutzers, docs/port-openings.md).
   Steht in „Änderungen“ mit „Rückgängig“; der letzte Schritt bietet „Immer dieselbe Adresse“ an, sobald DHCP das am Router darf.
   Geprüft mit simulierten Routern, im Browser auf Handy, iPad und Rechner und auf OpenWrt 25.12.7 in einer VM; echter

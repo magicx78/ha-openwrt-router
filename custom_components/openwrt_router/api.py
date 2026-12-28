@@ -4819,7 +4819,7 @@ class OpenWrtAPI:
         """Read the wireless config once, on demand (guest Wi-Fi QR code).
 
         Read only and never part of a poll. The answer holds every Wi-Fi
-        password of the router: the caller (``guest_wifi``) takes the one
+        password of the router: the caller (``guest_wifi``, ``wifi_pass_engine``) takes the one
         value it needs and keeps, logs and stores nothing of the rest.
         ubus first; SSH when rpcd does not give the config.
 

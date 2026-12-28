@@ -483,5 +483,6 @@
   "Ein Gerät wollte in ein getrenntes Netz, oder die Trennung wurde geändert. Sieh dir den Hinweis unten an.": "A device tried to reach a separate network, or the separation was changed. Look at the notice below.",
   "Was die Zahl senkt und was du tun kannst": "What lowers the number and what you can do",
   "davon {0} in den letzten 24 Stunden da": "{0} of them here in the last 24 hours",
-  "Ohne Namen, meist ein Handy, Tablet oder Laptop": "No name, usually a phone, tablet or laptop"
+  "Ohne Namen, meist ein Handy, Tablet oder Laptop": "No name, usually a phone, tablet or laptop",
+  "Das ist kein fremdes Gerät, sondern einer deiner eigenen Router. Meist sucht er nach Updates, oder Home Assistant fragt ihn gerade ab.": "This is no foreign device but one of your own routers. Usually it is looking for updates, or Home Assistant is querying it."
 }

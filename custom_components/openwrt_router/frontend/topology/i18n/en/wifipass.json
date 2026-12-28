@@ -85,5 +85,15 @@
   "Diese Funktion ist noch nicht freigegeben.": "This function is not released yet.",
   "Es läuft schon eine Änderung.": "A change is already running.",
   "Gerade läuft ein Router-Update oder die automatische Kanalwahl. Versuche es danach noch einmal.": "A router update or the automatic channel choice is running right now. Try again afterwards.",
-  "Dieses Passwort nehmen die Router nicht an.": "The routers do not accept this password."
+  "Dieses Passwort nehmen die Router nicht an.": "The routers do not accept this password.",
+  "Jetziges Passwort: {0}": "Present password: {0}",
+  "Die Router haben verschiedene Passwörter. Ein neues gilt danach auf allen.": "The routers have different passwords. A new one then applies on all of them.",
+  "Nicht geantwortet: {0}": "No answer from: {0}",
+  "Router werden gefragt …": "Asking the routers …",
+  "Jetziges Passwort verbergen": "Hide present password",
+  "Jetziges Passwort anzeigen": "Show present password",
+  "Das ist schon dein jetziges Passwort. Nimm ein anderes.": "This is your present password already. Choose another one.",
+  "Dieses Passwort gilt schon, aber nicht sicher auf jedem Router. Soll es überall gelten, mach einfach weiter.": "This password applies already, but not for certain on every router. If it should apply everywhere, just go on.",
+  "Gerade antwortet kein Router.": "No router answers right now.",
+  "Dieses WLAN hat mehrere Passwörter oder eine besondere Verschlüsselung. Sieh in LuCI nach.": "This Wi-Fi has several passwords or special encryption. Look it up in LuCI."
 }
