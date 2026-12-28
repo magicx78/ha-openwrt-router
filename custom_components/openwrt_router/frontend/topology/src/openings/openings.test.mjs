@@ -143,3 +143,15 @@ test('the client reads only, and asks the router again only on request', async (
     ['GET', 'openwrt_topology/port_openings?refresh=1'],
   ]);
 });
+
+test('port forwards can be switched where the option is on, else the way there is named', async () => {
+  const html = render(M.OpeningsView, await mock('default'));
+  assert.equal(html.match(/remote-ports__name/g).length, 4);
+  assert.match(html, /aria-label="Portfreigabe Webseite einschalten"/);
+  assert.match(html, /aria-label="Portfreigabe PC von unterwegs ausschalten"/);
+  assert.match(html, /Der Dienst dahinter antwortet nicht mehr/);
+  assert.match(html, /Der Schalter ist in Home Assistant deaktiviert/);
+  assert.match(render(M.OpeningsCard, await mock('none')), /Option „Portfreigaben als Schalter“ einschalten/);
+  assert.match(render(M.OpeningsCard, { routers: [M.mockRouter({ switches: [] })] }), /keine Portfreigabe zum Schalten/);
+  assert.doesNotMatch(render(M.OpeningsCard, await mock('unreadable')), /schalten<\/summary>/);
+});

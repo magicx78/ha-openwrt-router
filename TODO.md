@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.69.2
+Stand: 2026-12-28 · Version: v1.70.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,10 +13,12 @@ Stand: 2026-12-28 · Version: v1.69.2
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (14)
+### Braucht den Nutzer (15)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **Fernzugriff, erstes Schalten am echten Router** (docs/remote-access.md): nur mit Ja des Nutzers, zu Hause und
+  nicht über das VPN. DuckDNS aus und an, dann WireGuard, dann eine unwichtige Portfreigabe. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
@@ -1336,6 +1338,9 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
   - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des
     letzten Kontakts und Datenmengen stehen da.
+- [x] **Fernzugriff schalten** (2026-12-28, Wunsch des Nutzers): WireGuard, DuckDNS und vorhandene Portfreigaben sehen
+  und schalten, auch per Automation, Meldung bei Störung (docs/remote-access.md). Geprüft mit simulierten Routern, im
+  Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echte Router offen.
 
 ---
 

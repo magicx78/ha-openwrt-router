@@ -186,5 +186,6 @@
   "Das Netzwerk-Panel ist für diesen Benutzer nicht freigegeben oder noch nicht geladen.": "The network panel is not available to this user or has not loaded yet.",
   "Netzwerk-Panel wird geladen …": "Loading the network panel …",
   "Das Netzwerk-Panel konnte nicht geladen werden. Bitte die Seite neu laden.": "The network panel could not be loaded. Please reload the page.",
-  "„tab“: {0} gibt es nicht. Möglich: {1}": "“tab”: {0} does not exist. Possible: {1}"
+  "„tab“: {0} gibt es nicht. Möglich: {1}": "“tab”: {0} does not exist. Possible: {1}",
+  "VPN & DynDNS": "VPN & DynDNS"
 }

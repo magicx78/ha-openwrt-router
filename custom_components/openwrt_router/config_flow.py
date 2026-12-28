@@ -79,6 +79,7 @@ from .const import (
     DEFAULT_EXTENDED_WIFI_SENSORS,
     DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
+    DEFAULT_PORT_SWITCHES,
     DEFAULT_PROTOCOL,
     DEFAULT_RELEASE_CHECK,
     DEFAULT_SNMP_PORT,
@@ -120,6 +121,7 @@ from .const import (
     OPTION_FOLLOW_NETWORKS,
     OPTION_LLM_ACTIONS_ENABLED,
     OPTION_LLM_CONNECTOR_ENABLED,
+    OPTION_PORT_SWITCHES,
     OPTION_RELEASE_CHECK,
     OPTION_SELF_HEALING_ENABLED,
     OPTION_SWITCH_FDB_ENABLED,
@@ -443,6 +445,14 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 async_clear_issue(
                     self.hass, link_off_blocked_issue_id(self.config_entry.entry_id)
                 )
+            # Port switches start and stop with the entry: save first, so the
+            # reload sees the new value; the flow then saves the same again.
+            if (new_opts.get(OPTION_PORT_SWITCHES) is True) != (
+                opts.get(OPTION_PORT_SWITCHES) is True
+            ):
+                entries = self.hass.config_entries
+                entries.async_update_entry(self.config_entry, options=new_opts)
+                entries.async_schedule_reload(self.config_entry.entry_id)
             return self.async_create_entry(title="", data=new_opts)
         return self._show_init_form()
 
@@ -530,6 +540,17 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 vol.Optional(
                     OPTION_ALLOW_LINK_OFF,
                     default=opts.get(OPTION_ALLOW_LINK_OFF, DEFAULT_ALLOW_LINK_OFF)
+                    is True,
+                ): bool
+            }
+        )
+        # Port forwards as switches: off by default; read when the entry is
+        # loaded, so saving a change reloads it (async_step_init).
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_PORT_SWITCHES,
+                    default=opts.get(OPTION_PORT_SWITCHES, DEFAULT_PORT_SWITCHES)
                     is True,
                 ): bool
             }

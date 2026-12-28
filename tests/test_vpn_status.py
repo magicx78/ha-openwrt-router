@@ -18,6 +18,7 @@ from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.http import KEY_HASS
 
+from custom_components.openwrt_router import remote_entities
 from custom_components.openwrt_router import vpn_status as vs
 from custom_components.openwrt_router.api import OpenWrtAPI
 from custom_components.openwrt_router.topology_panel import (
@@ -159,6 +160,7 @@ async def tunnel(answer: Any, *args: Any, admin: bool = True, **kwargs: Any) -> 
 def _clock(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = SimpleNamespace(time=lambda: float(NOW), monotonic=lambda: 1000.0)
     monkeypatch.setattr(vs, "time", fake)
+    monkeypatch.setattr(remote_entities, "switch_entity_id", lambda _hass, uid: uid)
 
 
 # --- rules ----------------------------------------------------------------------
@@ -244,6 +246,8 @@ async def test_full_answer_for_an_administrator() -> None:
         "up": True,
         "status": "ok",
         "listen_port": 51820,
+        "problem": False,
+        "switch": "a_remote_wg_wg0",
         "peers": [
             {
                 "name": "Handy",
@@ -273,7 +277,13 @@ async def test_unknown_protocols_are_said_and_not_asked() -> None:
     interfaces = [{"interface": "wg0", "logical_name": "wg0", "status": "up"}]
     hass = make_hass(make_entry(make_api({}, calls), interfaces))
     (router,) = json.loads((await get(hass)).body)["routers"]
-    assert router == {"id": "a", "name": "Hauptrouter", "known": False, "tunnels": []}
+    assert router == {
+        "id": "a",
+        "name": "Hauptrouter",
+        "known": False,
+        "tunnels": [],
+        "ddns": None,
+    }
     assert calls == []
 
 
@@ -331,7 +341,7 @@ async def test_other_users_get_no_addresses_and_no_key_hint() -> None:
     text = (await get(hass, admin=False)).body.decode()
     (router,) = json.loads(text)["routers"]
     (found,) = router["tunnels"]
-    assert "listen_port" not in found
+    assert "listen_port" not in found and "switch" not in found
     assert found["peers"][0]["name"] == "Handy"
     assert set(found["peers"][0]).isdisjoint({"endpoint", "allowed_ips", "key_hint"})
     for private in ("198.51.100.7", "192.0.2.10", "PHONEpub", "51820"):

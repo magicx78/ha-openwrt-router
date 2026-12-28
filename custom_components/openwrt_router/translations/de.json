@@ -13,7 +13,8 @@
               "away_delay": "Wartezeit, bis ein Gerät als abwesend gilt (Sekunden)",
               "allow_link_off": "Mesh und Uplink dürfen ausgeschaltet werden",
               "wired_presence_devices": "Anwesenheit von Kabelgeräten verfolgen",
-              "wired_presence_away_minutes": "Wartezeit, bis ein Kabelgerät als abwesend gilt"
+              "wired_presence_away_minutes": "Wartezeit, bis ein Kabelgerät als abwesend gilt",
+              "port_switches": "Portfreigaben als Schalter"
             },
             "data_description": {
               "release_check_enabled": "Sagt dir, wenn es für diesen Router eine neuere OpenWrt-Version gibt. Installiert wird nichts. Empfehlung: an.",
@@ -21,7 +22,8 @@
               "away_delay": "So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. Empfehlung: 120. Mehr hilft, wenn ein Handy im Ruhezustand fälschlich als abwesend gilt.",
               "allow_link_off": "Erlaubt es, die Funkverbindung zwischen Routern auszuschalten. Empfehlung: aus, denn ohne diese Verbindung kann ein Router unerreichbar werden.",
               "wired_presence_devices": "Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.",
-              "wired_presence_away_minutes": "Dazu kommen etwa 5 Minuten, bis der Router ein stilles Gerät vergisst. Empfehlung: 10. Mehr hilft bei Geräten, die viel schlafen, zum Beispiel Druckern."
+              "wired_presence_away_minutes": "Dazu kommen etwa 5 Minuten, bis der Router ein stilles Gerät vergisst. Empfehlung: 10. Mehr hilft bei Geräten, die viel schlafen, zum Beispiel Druckern.",
+              "port_switches": "Jede vorhandene Portfreigabe dieses Routers bekommt einen Schalter, zum Beispiel für Automationen. Angelegt oder gelöscht wird nichts. Empfehlung: aus, außer du willst Ports aus Home Assistant öffnen und schließen."
             }
           },
           "config_backup": {
@@ -872,6 +874,22 @@
       },
       "switch_stp_topology_changes": {
         "name": "Spanning-Tree-Topologiewechsel"
+      },
+      "remote_status": {
+        "name": "{service} Status",
+        "state": {
+          "running": "Läuft",
+          "problem": "Störung",
+          "off": "Aus"
+        }
+      },
+      "port_forwards_status": {
+        "name": "Portfreigaben Status",
+        "state": {
+          "running": "Läuft",
+          "problem": "Störung",
+          "off": "Aus"
+        }
       }
     },
     "switch": {
@@ -880,6 +898,12 @@
       },
       "internet_pause": {
         "name": "Internet: {device}"
+      },
+      "remote_service": {
+        "name": "{service}"
+      },
+      "port_forward": {
+        "name": "Portfreigabe: {name}"
       }
     },
     "button": {
@@ -953,6 +977,18 @@
     },
     "pause_not_allowed": {
       "message": "Dieser Benutzer darf das Internet von Geräten nicht schalten. Ein Administrator kann es im Panel erlauben."
+    },
+    "remote_not_allowed": {
+      "message": "Den Fernzugriff dürfen nur Administratoren und Automationen schalten."
+    },
+    "tunnel_in_use": {
+      "message": "Über {tunnel} laufen gerade {count} Verbindung(en). Ist deine dabei, sperrst du dich aus, bis der Router neu startet. Schalte innerhalb einer Minute noch einmal aus, wenn du trotzdem trennen willst."
+    },
+    "tunnel_in_use_automation": {
+      "message": "{tunnel} bleibt an: Gerade laufen {count} Verbindung(en) darüber, und eine Automation trennt sie nicht."
+    },
+    "port_forward_gone": {
+      "message": "Diese Portfreigabe gibt es auf dem Router so nicht mehr. Lade die Integration neu, dann siehst du die aktuellen."
     }
   },
   "issues": {
