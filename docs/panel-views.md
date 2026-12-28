@@ -13,6 +13,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Geräteakte | antippen, „Name und Notiz ändern“ ([device-records.md](device-records.md)) | im Tab „Clients“, dazu „Alle bekannten Geräte“ |
 | Gerät aufwecken | „Kabelgeräte und ausgeschaltete Geräte zeigen“, Gerät antippen, „Aufwecken“ | „Alle bekannten Geräte“, „Aufwecken“ |
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
+| WLAN-Nachtruhe | WLANs, Uhrzeiten und Tage wählen, für eine Nacht aussetzen ([wifi-night-rest.md](wifi-night-rest.md)) | dieselbe Karte als Tab unter „Enterprise“ |
 | Internet-Pause (noch gesperrt) | Geräte pausieren und freigeben ([internet-pause.md](internet-pause.md)) | dieselbe Karte im Tab „Clients“ |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, sieben Angaben, Stand der automatischen Kanalwahl, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schalter der automatischen Kanalwahl, Schritte, Gründe, Nachbar-WLANs, Suche |

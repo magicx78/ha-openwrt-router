@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .device_records import async_get_device_records
+from .guest_wifi import looks_like_guest
 from .night_engine import NightRest, async_get_night_rest
 from .night_model import (
     NightConfig,
@@ -182,7 +183,7 @@ def overview(
             {
                 "ssid": ssid,
                 "selected": True,
-                "guest": False,
+                "guest": looks_like_guest(ssid),
                 "on": None,
                 "routers": set(),
                 "fixed": set(),

@@ -157,6 +157,8 @@ BUNDLE_VERSIONS = {
     "5666cd7fee1879ba1c4199c59c83ebf6131b930ea8d6986ed816f7ea37dc9158": "20261227-autowidth-1",
     # automatic channel choice: reason "channel outside the automatic"
     "565eaa86b1b441c931a1f6a299d0ee74ca796e5e14ec511c6e9da134784492bf": "20261228-autotargets-1",
+    # Wi-Fi night rest: card and tab
+    "28c06a3ee7b76a0a21efce691d48645c00c668d2b37179cf90d4724a9fbbb0a8": "20261228-nightrest-1",
 }
 
 CDN_HOSTS = (

@@ -839,3 +839,25 @@ async def test_routes(world: World) -> None:
             ]
             hass.data[_PANEL_VIEW_DISABLED_KEY] = True
             assert (await web_client.get(nv.URL, headers=ADMIN)).status == 410
+
+
+async def test_a_router_without_an_answer_since_the_start_keeps_name_and_guest_mark(
+    world: World,
+) -> None:
+    """Seen in a test Home Assistant: the page showed the id of the entry."""
+    world.router("r1", radio("guest0", "Beispiel-Gast"))
+    await world.start(nm.NightConfig(enabled=True, networks=("Beispiel-Gast",)))
+    await world.go(23)
+    assert world.writes == [("r1", "guest0", False)]
+    left = world.entries.pop("r1")
+    await world.start()  # Home Assistant restarts, the router is down
+    world.entries["r1"] = left
+    await world.go(6)
+    with (
+        patch.object(nv.dt_util, "now", lambda: world.when),
+        patch.object(nv, "night_devices", return_value={}),
+    ):
+        body = nv.overview(world.hass, world.night, admin=True)
+    assert body["waking"] == [{"ssid": "Beispiel-Gast", "router": "T-r1", "late": False}]
+    assert body["networks"][0]["guest"] is True
+    assert body["networks"][0]["on"] is None

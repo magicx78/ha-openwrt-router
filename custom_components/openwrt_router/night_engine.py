@@ -290,8 +290,12 @@ class NightRest:
         return None if router is None else router.data
 
     def title_of(self, entry_id: str) -> str:
-        """The router's name."""
-        return self._titles.get(entry_id, entry_id)
+        """The router's name, also while it has not answered since the start."""
+        if (title := self._titles.get(entry_id)) is None:
+            for entry in self.hass.config_entries.async_entries(DOMAIN):
+                if entry.entry_id == entry_id:
+                    title = entry.title
+        return str(title or entry_id)
 
     def blocked(self) -> dict[str, str]:
         """SSID -> why the night rest never switches it."""
