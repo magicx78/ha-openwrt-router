@@ -73,6 +73,15 @@ function build(scenario: string) {
       resolved_at: null, from_logs: false,
     },
     {
+      id: 'sec_0006ff', type: 'sec_dns_rate', detector: 'dns_rate', event_id: 'evt_6',
+      category: 'dns', severity: 'info', assessment: 'noticeable', status: 'open', router_id: RID_A,
+      client_ref: null, has_client: true, ip: '192.0.2.5', client_role: 'home_assistant', first_seen: SEC(30 * HOUR), last_seen: SEC(5 * MIN), count: 4,
+      evidence: ['window_s=300', 'queries=640', 'baseline=95.9', 'z=8.2', 'windows=2'], linked_incident_ids: [], drift_refs: [],
+      title: 'Ungewöhnlich viele DNS-Anfragen',
+      hint: 'Ein Gerät fragt deutlich mehr Internetadressen ab als sonst. Meist steckt ein Update, ein Neustart oder ein Programm dahinter, das eine Adresse nicht erreicht.',
+      resolved_at: null, from_logs: true,
+    },
+    {
       id: 'sec_0001aa', type: 'sec_wifi_auth_repeat', detector: 'wifi_auth_repeat', event_id: 'evt_1',
       category: 'wifi', severity: 'warning', assessment: 'noticeable', status: 'open', router_id: RID_A,
       client_ref: 'cli_demo_phone', has_client: true, first_seen: SEC(3 * HOUR), last_seen: SEC(12 * MIN), count: 14,
@@ -200,7 +209,7 @@ function build(scenario: string) {
       : empty
       ? { score: null, coverage: 0, cap: 0, reason: 'unknown: no usable data source', factors: [], routers: 0 }
       : {
-        score: 78, coverage: 57, cap: 79, reason: 'capped at 79: partial coverage', routers: 2,
+        score: 78, coverage: 57, cap: 79, reason: 'capped at 79: partial coverage', routers: 2, unrecognized_recent: 1,
         factors: [
           { id: 'active_incidents', weight: 40, deduction: 9, assessable: true, reason: '', value: 2, missing: [], partial: false, limitations: [] },
           { id: 'critical_config_changes', weight: 15, deduction: 0, assessable: true, reason: '', value: 0, missing: [], partial: false, limitations: [] },

@@ -122,7 +122,7 @@ Jede Erkennung hat eine Verfügbarkeit, die das Panel unter **Erkennungen** zeig
 |---|---|---|
 | `wifi_auth_repeat` | wiederholte WLAN-Anmeldefehler eines Geräts | Entspricht dem Vorfall `wifi_auth_failures` der Netzwerk-Intelligenz; bei offenem NI-Vorfall nur verknüpft. |
 | `wifi_auth_many_clients` | Anmeldefehler vieler Geräte an einem Zugangspunkt | Gegenstück: `wifi_auth_wave`. |
-| `wifi_assoc_burst` | auffällig viele Verbindungsversuche | |
+| `wifi_assoc_burst` | auffällig viele Verbindungsversuche | Die Belege nennen die Zahl der Funkmodule (Springen zwischen zweien) und der abgelehnten Versuche. Nur mit abgelehnten Versuchen zählt der Befund als Indikator gegen das Gerät: Wer hineinkommt, kennt das Passwort. |
 | `wifi_deauth_cluster` | gehäufte Abmeldungen | Indikator; Gegenstück: `wifi_mass_disconnect`. Gefälschte Abmelde-Frames Dritter sieht das Log eines Zugangspunkts nicht. |
 | `wifi_multi_ap_auth` | Anmeldefehler eines Geräts an mehreren Zugangspunkten | Braucht mindestens zwei Router mit Daten. |
 
@@ -157,7 +157,7 @@ geschlüsselter Wert benutzt.
 
 | Erkennung | Was sie meldet | Voraussetzung und Grenze |
 |---|---|---|
-| `fw_blocked` | ungewöhnlich viele blockierte Verbindungen (gegen eine gelernte Grundlinie) | Der Router muss Verwerfen/Ablehnen loggen ([Abschnitt 6](#6-remote-logging-am-router-einschalten-macht-der-nutzer-selbst)). |
+| `fw_blocked` | ungewöhnlich viele blockierte Verbindungen: mindestens das Dreifache der gelernten Grundlinie (Info), ab dem Zehnfachen eine Warnung. Nennt die private Adresse, von der mindestens die Hälfte kommt. | Der Router muss Verwerfen/Ablehnen loggen ([Abschnitt 6](#6-remote-logging-am-router-einschalten-macht-der-nutzer-selbst)). |
 | `fw_port_scan_hint` | Hinweis auf eine Port-Abfrage | Nur ein Indikator. |
 | `fw_mgmt_access` | wiederholt blockierte Zugriffe aus beobachteten Zonen (`guest`, `iot`) auf Verwaltungs-Ports | Prüft Zielports (22, 23, 80, 443, 8080, 8443) und zählt nur Zugriffe auf den Router selbst oder auf eine bekannte Verwaltungsadresse der Router. |
 | `fw_inter_vlan` | wiederholt blockierte Verbindungen zwischen Netzsegmenten | fw4-Zeilen nennen die Zielzone nicht, nur die ausgehende Schnittstelle (`OUT=`). Die Zielzone wird in dieser Reihenfolge bestimmt (siehe unten). Ist sie nicht zu bestimmen, ist die Zeile „nicht zuzuordnen“; die Erkennung meldet dann die Einschränkung `dest_zone_unknown`, statt zu raten. |
@@ -198,7 +198,7 @@ anlernen; eine spätere echte Zeile macht die Schnittstelle mehrdeutig.
 
 | Erkennung | Was sie meldet |
 |---|---|
-| `dns_rate` | ungewöhnlich viele DNS-Anfragen (gegen eine gelernte Grundlinie) |
+| `dns_rate` | ungewöhnlich viele DNS-Anfragen: in zwei Zeiträumen von 5 Minuten hintereinander mindestens das Dreifache der gelernten Grundlinie. Hält die neue Menge einen Tag an, gilt sie als üblich. |
 | `dns_nxdomain_cluster` | gehäufte Anfragen an nicht vorhandene Namen |
 | `dns_many_domains` | auffällig viele verschiedene Namen |
 | `dns_tunnel_hint` | Hinweis auf ungewöhnliche Namen (Länge, Aufbau); nur ein Indikator, kein Beleg für Tunneling |
@@ -209,8 +209,9 @@ selten ein Gerät mit fest eingestelltem DNS. Die Regeln berücksichtigen das:
 
 - **Router selbst:** Anfragen von `127.0.0.0/8` und `::1` zählen nicht für
   `dns_nxdomain_cluster` und `dns_many_domains` (zum Beispiel die PTR-Abfragen, die
-  `luci-rpc getHostHints` auslöst). `dns_rate` und `dns_tunnel_hint` bewerten den Router
-  weiter: ein Tunnel vom Router selbst bleibt sichtbar.
+  `luci-rpc getHostHints` auslöst; die Integration ruft es höchstens alle 10 Minuten auf).
+  `dns_rate` lässt nur Rückwärtsabfragen privater Adressen des Routers weg; sonst bewerten
+  `dns_rate` und `dns_tunnel_hint` den Router weiter: ein Tunnel vom Router selbst bleibt sichtbar.
 - **Bekannte Resolver** (DHCP-Option 6 aller Router plus Einstellung `dns_resolvers`): für sie
   gelten `dns_nxdomain_cluster` und `dns_many_domains` nicht, weil ein Resolver für viele
   Geräte fragt. `dns_rate` (eigene Grundlinie) und `dns_tunnel_hint` bleiben.
@@ -257,7 +258,8 @@ Zeiten, letzte IP und letzten Hostnamen sowie Indikatoren.
   und eine IP-Häufung). Eine unbekannte MAC allein ist nie auffällig.
 - **Dieselbe MAC an zwei Routern:** Ist ein Gerät mindestens 15 Minuten lang gleichzeitig an zwei
   Routern angemeldet, ist das ein Indikator für eine kopierte MAC. Ein Gerät, das nur den
-  Zugangspunkt wechselt, zählt nicht.
+  Zugangspunkt wechselt, zählt nicht: Jede neue Anmeldung an einem der beiden beginnt die Zeit
+  von vorn, auch wenn ein Router das Gerät nach dem Weggehen noch einige Minuten in der Liste hat.
 - **Traffic Analytics:** Auffällige Muster eines Geräts zählen als ein Indikator. Reine Mengen und neue
   Ziele zählen nicht, denn ein großes Update ist nicht verdächtig.
 - **Indikatoren aus Befunden** kommen nur von WLAN-Erkennungen (`wifi_auth_repeat`,
@@ -514,6 +516,21 @@ und beginnen nach einem Neustart von Home Assistant bei null.
   deshalb nie.
 - Der Deckel des Sicherheitswerts folgt der Abdeckung: unter 100 % Abdeckung höchstens
   `50 + Abdeckung / 2` (gerundet, höchstens 99).
+
+**Was den Sicherheitswert senkt** (steht im Panel direkt unter der Zahl, mit dem nächsten Schritt):
+
+| Faktor | Höchstens | Abzug |
+|---|---|---|
+| Aktive Hinweise | 30 | je Warnung 10, je kritischem Hinweis 30, alle Infos zusammen höchstens 5 |
+| Auffälligkeiten im Netzwerkverkehr | 15 | Firewall- und DNS-Hinweise noch einmal: je Warnung 5, Infos zusammen höchstens 2,5 |
+| Kritische Konfigurationsänderungen | 15 | je Änderung der letzten 24 Stunden 7,5 |
+| Anmeldefehler | 15 | je Gerät der letzten Stunde 5 |
+| Unbekannte Geräte | 10 | je Gerät mit mehreren Auffälligkeiten 2,5, je unbestätigtem Gerät der letzten 24 Stunden 0,5 (zusammen höchstens 5) |
+| Segmentierung | 10 | je Hinweis 5 |
+| Lücken in der Erkennung | 5 | 0,05 je fehlendem Prozentpunkt Abdeckung |
+
+Bestätigte Hinweise zählen nicht mehr, kritische erst, wenn sie erledigt sind. Fällt ein Faktor mangels Daten weg,
+werden die übrigen auf 100 Punkte hochgerechnet.
 
 **Nicht bereit:** Solange der Core keinen Modulschlüssel liefert, zeichnet das Center keine
 Hinweise auf ([Abschnitt 9](#9-datenschutz)). Dann sind **alle sieben Sensoren unbekannt**

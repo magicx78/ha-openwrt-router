@@ -53,6 +53,7 @@ from .const import (
     DEFAULT_TIMEOUT,
     DHCP_LEASES_PATH,
     GUEST_SSID_KEYWORDS,
+    HOST_HINTS_REFRESH_SECONDS,
     HOSTAPD_REDISCOVER_INTERVAL,
     LLDP_CLI_NEIGHBORS_CMD,
     LLDP_KEY_CAPABILITIES,
@@ -1763,6 +1764,10 @@ class OpenWrtAPI:
         # Results of SSH-only readers that are refreshed at most every
         # SSH_SLOW_REFRESH_INTERVAL: key -> (time.monotonic() of fetch, value).
         self._ssh_slow_cache: dict[str, tuple[float, Any]] = {}
+
+        # Last getHostHints answer (MAC -> IPv4), see _merge_host_hints.
+        self._host_hints: dict[str, str] = {}
+        self._host_hints_at: float | None = None
 
         # {bridge port number: interface name} of the br-lan members, built
         # over ubus (see _get_bridge_port_map) and kept for
@@ -5959,7 +5964,23 @@ class OpenWrtAPI:
         Only called when rpcd truncated the /proc/net/arp read (4 KiB).
         Rows from the ARP table win; hints only fill MACs that the
         truncation dropped. No SSH fallback — a blocked call keeps ``arp``.
+        The router is asked at most every ``HOST_HINTS_REFRESH_SECONDS``.
         """
+        now = time.monotonic()
+        if (
+            self._host_hints_at is None
+            or now - self._host_hints_at >= HOST_HINTS_REFRESH_SECONDS
+        ):
+            await self._refresh_host_hints(now)
+        added = 0
+        for mac, ip in self._host_hints.items():
+            if mac not in arp:
+                arp[mac] = ip
+                added += 1
+        _LOGGER.debug("ARP read truncated, %d entries added from host hints", added)
+
+    async def _refresh_host_hints(self, now: float) -> None:
+        """Read the host hints; a failed call keeps the last answer."""
         try:
             hints = await self._call("luci-rpc", "getHostHints", {})
         except (
@@ -5970,12 +5991,8 @@ class OpenWrtAPI:
         ) as err:
             _LOGGER.debug("ARP read truncated, getHostHints unavailable: %s", err)
             return
-        added = 0
-        for mac, ip in _parse_host_hints(hints).items():
-            if mac not in arp:
-                arp[mac] = ip
-                added += 1
-        _LOGGER.debug("ARP read truncated, %d entries added from host hints", added)
+        self._host_hints = _parse_host_hints(hints)
+        self._host_hints_at = now
 
     async def get_trunk_port_map(
         self,

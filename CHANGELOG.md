@@ -45,6 +45,19 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **„In HA anzeigen“** bei einem Gerät öffnet jetzt das richtige Gerät in Home Assistant, auch für normale Benutzer. Bisher
   führte der Link auf eine Seite, die es nicht gibt.
 - **Panel-Einstellungen:** Links, die nur Administratoren öffnen dürfen, sehen normale Benutzer nicht mehr.
+
+- **Weniger Fehlalarme im Security Center.** „Ungewöhnlich viele DNS-Anfragen“ meldet sich erst, wenn ein Gerät mindestens
+  zehn Minuten lang das Dreifache des Üblichen fragt, „Ungewöhnlich viele blockierte Verbindungen“ erst ab dem Dreifachen.
+  Blockierte Verbindungen sind eine Info und erst ab dem Zehnfachen eine Warnung. Namensabfragen des Routers für seine
+  eigenen Listen zählen nicht, und ein DNS-Server im Heimnetz wird auch kurz nach einem Neustart von Home Assistant erkannt.
+- **Ein Handy, das zwischen zwei Funkmodulen oder Routern springt, gilt nicht mehr als verdächtig.** Der Hinweis auf die
+  vielen Verbindungen bleibt.
+- **Die Sicherheits-Bewertung fiel bei harmlosen Hinweisen viel zu tief** (45 von 100 ohne echten Befund). Reine Infos
+  kosten zusammen nur noch wenige Punkte, bestätigte Hinweise zählen nicht mehr (kritische erst, wenn sie erledigt sind),
+  und unbestätigte Geräte zählen wenig und nur, wenn sie in den letzten 24 Stunden im Netz waren.
+- **Hinweise zeigten die Zahlen vom ersten Auftreten,** auch Wochen später. Jetzt stehen dort die vom letzten Mal.
+- **Die Integration löste am Gateway jede Minute rund hundert DNS-Anfragen aus** (große Netze, `getHostHints`). Jetzt
+  höchstens alle zehn Minuten. Eine neue feste IP-Adresse kann dadurch bis zu zehn Minuten später erscheinen.
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
   veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
   Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
@@ -66,6 +79,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „Mehr Messziele einrichten“ entfällt. IPv6 ist „nicht zutreffend“, wo es keines gibt.
 
 - **Router-Updates per Klick** sind für die nächsten Router im beaufsichtigten Einsatz offen, weiter nur mit Backup.
+
+- **Sicherheits-Bewertung erklärt sich selbst:** Unter der Zahl steht, was sie senkt und was du tun kannst.
+- **Security Center in verständlichen Worten:** Der Hinweis sagt, was meist dahintersteckt, und nennt das Gerät beim
+  Namen, auch wenn es der Router selbst oder Home Assistant ist.
 - **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
   „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
   riskante Aktionen“ ohne Wert ist weg.

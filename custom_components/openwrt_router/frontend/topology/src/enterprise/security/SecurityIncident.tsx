@@ -30,6 +30,8 @@ import {
   formatTs,
   isLogSource,
   label,
+  clientText,
+  roleNote,
   evidenceText,
   shortId,
   sourceName,
@@ -89,7 +91,8 @@ export function SecurityIncident({ api, id, isAdmin, now, onBack, onChanged }: {
   const det = inc.detector ? detections.data?.detections.find(d => d.id === inc.detector) ?? null : null;
   const source = detectorSource(inc.detector);
   const notes = det ? detectionNotes(det) : [];
-  const device = inc.clientName ?? inc.client ?? inc.clientRef ?? (inc.hasClient ? 'Gerät (nicht zuordenbar)' : null);
+  const device = clientText(inc);
+  const own = roleNote(inc);
 
   return (
     <div className="cfg-stack">
@@ -102,7 +105,7 @@ export function SecurityIncident({ api, id, isAdmin, now, onBack, onChanged }: {
       </div>
       {detail.error !== null && <ErrorBox error={detail.error} onRetry={detail.reload} />}
 
-      {inc.hint && <Notice tone="info">{inc.hint}</Notice>}
+      {(inc.hint || own) && <Notice tone="info">{[inc.hint, own].filter(Boolean).join(' ')}</Notice>}
 
       <SectionBox title="Einordnung">
         <Fact name="Einschätzung">{inc.assessment ? label(ASSESSMENT_LABEL, inc.assessment) : 'unbekannt'}</Fact>

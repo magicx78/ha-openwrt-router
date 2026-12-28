@@ -68,6 +68,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
+  mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
+  Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -549,6 +552,14 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (`docs/wifi-night-rest.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (WLAN-Nachtruhe)
 
 ## Themen: Hintergrund und Erledigtes
+
+### Security Center: Fehlalarme (2026-12-28, docs/security-center.md)
+
+- [x] **Ursachen an der echten Anlage gefunden** (nur gelesen) und behoben: zu enge Schwellen bei gleichmäßigem Verkehr,
+  springendes Handy als „verdächtig“, veraltete Zahlen im Hinweis, minütliche Namensabfragen durch die Integration selbst
+  (`tests/test_security_false_alarms.py`, `tests/test_auth_backoff_arp.py`).
+- [x] **Bewertung neu gewichtet und erklärt:** Infos, bestätigte Hinweise und Geräte, die längst weg sind, drücken sie nicht
+  mehr in den roten Bereich; das Panel sagt, was die Zahl senkt und was man tun kann (`tests/test_security_score.py`).
 
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 
