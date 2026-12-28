@@ -148,6 +148,9 @@ und beginnt nach einem Neustart von Home Assistant neu.
 
 ## Für Entwickler
 
+Aussehen (`src/cards/cards.css`) wie im Panel: jeder Eintrag einer Liste ist eine eigene Fläche, Knöpfe sind mindestens
+44 px hoch und teilen sich auf dem Handy die Breite. Die Farben kommen vom Dashboard oder von `design: owl`.
+
 Quelltext in `frontend/topology/src/cards/`, eigenes Bundle `frontend/dist/router-cards.js` (englisch `router-cards.en.js`,
 geladen über `router-cards-loader.js`) ohne React
 (`npm run build` baut beide Bundles, `npx vite build -c vite.cards.config.ts` nur dieses). Nach einem

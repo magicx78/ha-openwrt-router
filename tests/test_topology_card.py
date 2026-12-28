@@ -60,6 +60,8 @@ BUNDLE_VERSIONS = {
     "b39e611ea56a7e0e904e6fae73f95f57336e79fd22d3c1e244dac5397277c8b7": "20261228-r175-1",
     # no router answers: the card says so
     "6f3d58528062e9f10d0c8bf18fcf2a4a426300083b2a284df3676881b8c4acd1": "20261228-rr2-1",
+    # tiles instead of hairlines, larger buttons, as in the panel
+    "30dc5f5540a4dffaabc3431ffb17e4560d945715f147b3441b20a9a7d5366182": "20261228-cards-look-1",
 }
 
 
