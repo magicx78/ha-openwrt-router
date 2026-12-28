@@ -289,10 +289,14 @@ class RemoteChecks(vmt.Checks):
 
     # --- DDNS
 
+    def instances(self) -> dict[str, Any]:
+        """The updaters as procd lists them."""
+        text = self.vm.sh("""ubus call service list '{"name":"ddns"}'""")
+        return json.loads(text or "{}").get("ddns", {}).get("instances", {})
+
     def updater(self, name: str = "probe") -> str:
         """What procd says about the entry: running, ended or none."""
-        text = self.vm.sh("""ubus call service list '{"name":"ddns"}'""")
-        found = json.loads(text or "{}").get("ddns", {}).get("instances", {})
+        found = self.instances()
         if name not in found:
             return "none"
         return "running" if found[name].get("running") else "ended"
@@ -343,13 +347,15 @@ class RemoteChecks(vmt.Checks):
         vm.sh("uci commit ddns; service ddns restart")
         both = lambda: (self.updater(), self.updater("zwei"))  # noqa: E731
         self.wait("two entries run", both, ("running", "running"))
-        pid = "pgrep -f -- '-S zwei' | head -1"
-        kept = vm.sh(pid)
+        # procd's own number: pgrep also finds helpers of the updater, or nothing
+        # in the moment before the new process has its name
+        pid = lambda: self.instances().get("zwei", {}).get("pid")  # noqa: E731
+        kept = pid()
         off = shell.ddns_entry_command("probe", False)
         self.expect("one entry off", self.ssh(off), 0)
         self.wait("only that one stopped", both, ("none", "running"))
-        same = kept != "" and vm.sh(pid) == kept
-        self.expect("the other one was not touched", same, True)
+        self.expect("the other one has a process", kept is not None, True)
+        self.expect("the other one was not touched", pid(), kept)
         vm.sh("ifdown wan; sleep 2; ifup wan; sleep 15")
         self.wait("off also with a new connection", both, ("none", "running"), 60)
         self.expect(
