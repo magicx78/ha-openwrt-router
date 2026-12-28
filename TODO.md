@@ -51,6 +51,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Configuration Manager)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **WLAN-Passwort ändern freigeben:** erster echter Lauf mit einem unwichtigen WLAN (Gäste), nur mit Ja des
+  Nutzers; das Passwort gibt er selbst ein. Danach `WIFI_PASSWORD_RELEASED = True`. (WLAN-Passwort)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
   (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
@@ -68,6 +70,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
 - [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): Gerät im WLAN erkannt, Satz richtig,
   von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
+- [ ] **WLAN stumm nach einer Änderung neben einem Mesh:** In der virtuellen Maschine (OpenWrt 25.12.7) sendet ein WLAN
+  nach einem Passwortwechsel nicht mehr, wenn auf demselben Funkmodul ein Mesh läuft; hostapd meldet weiter „ENABLED“,
+  `iw dev <Schnittstelle> info` zeigt keinen Kanal. Das Ändern des WLAN-Passworts fängt das ab. Prüfen, ob es an echten Routern
+  auch vorkommt und ob WLAN-Schalter und „WLAN neu laden“ betroffen sind. (WLAN-Passwort)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -270,10 +276,12 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (55)
+### Nur Idee oder bekannte Grenze (56)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
+  müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **WAN über PPPoE oder LTE:** ob `network.device status` das WAN-Gerät (`pppoe-wan`, `wwan0`) auflistet,
       lässt sich an dieser Anlage nicht prüfen (WAN mit fester Adresse). (Bekannte Grenzen aus 1.49.4)
 - [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
@@ -680,6 +688,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
 - [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
   neue Version (seit 1.65.0).
+
+### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
+
+- [x] Eine Eingabe für alle Router mit Rückweg auf jedem Router, Liste der fehlenden Geräte, Karte und Tab.
+  Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
+  (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Gesperrt durch
+  `wifi_pass_engine.WIFI_PASSWORD_RELEASED`.
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 

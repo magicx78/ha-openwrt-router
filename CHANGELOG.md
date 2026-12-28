@@ -64,6 +64,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Assistant oder alle betroffen sind. Auf den Routern wird nur gelesen
   ([docs/internet-help.md](docs/internet-help.md)).
 
+### Added
+
+- **WLAN-Passwort auf allen Routern ändern (noch gesperrt).** Neue Karte in „Einfach“ und Tab „WLAN-Passwort“ in
+  „Experte“, nur für Administratoren: einmal eingeben, alle Router übernehmen es, danach zeigt das Panel, welche
+  Geräte noch fehlen. Gespeichert wird erst, wenn alle Router mit dem neuen Passwort senden; sonst holt jeder
+  Router nach vier Minuten von selbst das alte zurück, auch ohne Home Assistant. Mesh und Funkstrecken behalten
+  ihr Passwort. Das Passwort steht in keinem Log und wird nicht gespeichert. Bis zur Freigabe ändert die
+  Funktion nichts ([docs/wifi-password.md](docs/wifi-password.md)).
+
 ## [1.70.0] - 2026-12-28
 
 ### Added

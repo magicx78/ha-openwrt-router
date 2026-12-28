@@ -369,6 +369,7 @@ class AutoChannel:
     ) -> dict[str, Any]:
         """One run under all rules of the module; returns its record."""
         from .fleet import fleet_complete, wifi_tuning_steps
+        from .wifi_pass_engine import wifi_password_running
 
         if not self._released():
             return self._record(trigger, RESULT_LOCKED, keep=False)
@@ -376,7 +377,7 @@ class AutoChannel:
             return self._record(trigger, RESULT_OFF, keep=False)
         if self.paused:
             return self._record(trigger, RESULT_PAUSED, keep=False)
-        if self.running:
+        if self.running or wifi_password_running(self.hass):
             return self._record(trigger, RESULT_BUSY, keep=False)
         self.running = True
         try:

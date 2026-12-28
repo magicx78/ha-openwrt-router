@@ -183,6 +183,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_auto_channel(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No automatic channel choice (%s)", type(err).__name__)
+    # Wi-Fi password on all routers (locked: wifi_pass_engine.WIFI_PASSWORD_RELEASED).
+    try:
+        from .wifi_pass_engine import async_setup_wifi_password
+        from .wifi_pass_views import async_register_wifi_password_views
+
+        async_register_wifi_password_views(hass)
+        await async_setup_wifi_password(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No change of the Wi-Fi password (%s)", type(err).__name__)
     # Internet usage in plain terms: two routes, they read memory only.
     try:
         from .usage_views import async_register_usage_views
