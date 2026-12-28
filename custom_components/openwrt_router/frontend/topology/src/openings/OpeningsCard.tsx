@@ -1,28 +1,33 @@
 /** OpeningsCard — view "Einfach": what can be reached from the internet, is it a risk, must I do anything? */
 
 import React, { useState } from 'react';
-import type { Opening, OpeningsApi, OpeningsData } from './openingsApi';
+import { SwitchControl } from '../remote/SwitchControl';
+import type { OpeningsApi, OpeningsData } from './openingsApi';
 import {
-  allOpenings, kindText, openingsHead, openingsNotes, readAtText, RISK_LABEL, RISK_TONE, targetName, whatText, whyText,
+  kindText, openingsHead, openingsNotes, portLines, readAtText, RISK_LABEL, RISK_TONE, targetName, whatText, whyText, type PortLine,
 } from './openingsModel';
-import { PortSwitches } from './PortSwitches';
+import { portControl, PortSwitchHint, SILENT } from './PortSwitches';
 import { useOpenings } from './useOpenings';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
 const FIRST = 5;
 
-function Item({ opening }: { opening: Opening }) {
-  const tone = RISK_TONE[opening.risk];
+function Item({ line, api, onDone }: { line: PortLine; api: OpeningsApi; onDone: () => void }) {
+  const { opening: o, on } = line;
+  const control = portControl(line.control, api, onDone);
+  const tone = on && o ? RISK_TONE[o.risk] : 'unknown';
   return (
     <li className={`simple-problem simple-tone--${tone}`}>
-      <span className="simple-sign" aria-hidden="true">{SIGN[tone]}</span>
+      <span className="simple-sign" aria-hidden="true">{on ? SIGN[tone] : '–'}</span>
       <div>
-        <div className="simple-problem__title">{targetName(opening)}</div>
+        <div className="simple-problem__title">{o ? targetName(o) : line.name}</div>
         <div className="simple-problem__names">
-          <span className="openings-risk">{RISK_LABEL[opening.risk]}.</span> {whatText(opening)}
-          {opening.name && ` · „${opening.name}“`}
+          {on ? o && <><span className="openings-risk">{RISK_LABEL[o.risk]}.</span> {whatText(o)}</> : 'Ausgeschaltet'}
+          {o && line.name && ` · „${line.name}“`}
         </div>
-        <div className="simple-problem__advice">{whyText(opening)} {kindText(opening).advice}</div>
+        {on && o && <div className="simple-problem__advice">{whyText(o)} {kindText(o).advice}</div>}
+        {on && line.control?.silent && <div className="simple-problem__advice">{SILENT}</div>}
+        {control && <SwitchControl {...control} />}
       </div>
     </li>
   );
@@ -31,9 +36,9 @@ function Item({ opening }: { opening: Opening }) {
 function Content({ data, api, onDone }: { data: OpeningsData; api: OpeningsApi; onDone: () => void }) {
   const [all, setAll] = useState(false);
   const head = openingsHead(data);
-  const open = allOpenings(data);
+  const open = data.routers.flatMap(portLines);
   // risky ones are never hidden behind "Alle anzeigen"
-  const shown = all ? open : open.filter((o, i) => i < FIRST || o.risk !== 'low');
+  const shown = all ? open : open.filter((l, i) => i < FIRST || !l.on || l.opening?.risk !== 'low');
   const cut = data.routers.reduce((n, r) => n + (r.not_shown ?? 0), 0);
   const notes = openingsNotes(data);
   return (
@@ -47,7 +52,7 @@ function Content({ data, api, onDone }: { data: OpeningsData; api: OpeningsApi; 
       </div>
       {open.length > 0 && (
         <ul className="simple-list openings-list">
-          {shown.map((o, i) => <Item key={`${o.id}-${i}`} opening={o} />)}
+          {shown.map((l, i) => <Item key={`${l.id}-${i}`} line={l} api={api} onDone={onDone} />)}
         </ul>
       )}
       {(all || shown.length < open.length) && (
@@ -57,12 +62,7 @@ function Content({ data, api, onDone }: { data: OpeningsData; api: OpeningsApi; 
       )}
       {cut > 0 && <div className="simple-note">{cut} weitere Zugänge sind nicht aufgeführt.</div>}
       {notes.map(n => <div key={n} className="simple-note">{n}</div>)}
-      {data.routers.some(r => r.state === 'ok') && (
-        <>
-          <h3 className="remote-single">Portfreigaben einzeln ein- und ausschalten</h3>
-          {data.routers.map(r => <PortSwitches key={r.id} router={r} api={api} onDone={onDone} />)}
-        </>
-      )}
+      {data.routers.map(r => <PortSwitchHint key={r.id} router={r} />)}
       {open.length > 0 && (
         <details className="simple-help">
           <summary>Wie mache ich einen Zugang zu?</summary>
@@ -70,7 +70,7 @@ function Content({ data, api, onDone }: { data: OpeningsData; api: OpeningsApi; 
             Öffne die Oberfläche des Routers und dort „Netzwerk“ → „Firewall“. Freigaben stehen unter
             „Portweiterleitungen“ oder „Verkehrsregeln“; nimm dort den Haken bei „Aktivieren“ weg und speichere.
             Hat ein Gerät den Zugang selbst geöffnet, schalte UPnP im Gerät oder am Router aus. Vorhandene
-            Portfreigaben kannst du auch hier ein- und ausschalten.
+            Portfreigaben kannst du auch hier mit dem Knopf beim Eintrag ein- und ausschalten.
           </p>
         </details>
       )}

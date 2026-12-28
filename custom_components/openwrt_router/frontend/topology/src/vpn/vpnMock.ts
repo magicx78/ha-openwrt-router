@@ -5,7 +5,7 @@ function peer(name: string | null, ago: number | null, rx: number, tx: number, n
   return {
     name, rx, tx, connected: ago !== null && ago <= 180, never: ago === null,
     last_handshake: ago === null ? null : now - ago, keepalive: n % 2 ? 25 : null,
-    key_hint: `Bsp${n}Key0`, endpoint: ago === null ? null : `198.51.100.${n}:51820`,
+    id: `a${n - 11}`, key_hint: `Bsp${n}Key0`, endpoint: ago === null ? null : `198.51.100.${n}:51820`,
     allowed_ips: ago === null ? [] : [`192.0.2.${n}/32`],
   };
 }
@@ -43,7 +43,10 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     Object.assign(ddns, { state: 'problem', reason: 'wrong_address' });
     Object.assign(ddns.entries[0], { state: 'problem', reason: 'wrong_address', address_ok: false });
   }
-  if (scenario === 'ddnsone') Object.assign(ddns.entries[1], { enabled: false, state: 'off' });
+  if (scenario === 'ddnsone') {
+    Object.assign(ddns.entries[1], { enabled: false, state: 'off' });
+    peers.splice(2, 1); // the laptop is switched off: the running tunnel does not know it
+  }
   if (scenario === 'timed') wg0.open_until = new Date((now + 3_600) * 1000).toISOString();
   if (scenario === 'off') {
     Object.assign(wg0, { up: false, peers: [] });
@@ -69,7 +72,7 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
       ...r,
       ddns: r.ddns && { ...r.ddns, switch: undefined, entries: r.ddns.entries.map(({ domain: _d, ip: _i, switch: _s, ...e }) => e) },
       tunnels: r.tunnels.map(({ listen_port: _port, switch: _switch, open_until: _until, devices: _devices, access: _access, ...t }) => ({
-        ...t, peers: t.peers && t.peers.map(({ key_hint: _k, endpoint: _e, allowed_ips: _a, ...p }) => p),
+        ...t, peers: t.peers && t.peers.map(({ id: _id, key_hint: _k, endpoint: _e, allowed_ips: _a, ...p }) => p),
       })),
     })),
   };

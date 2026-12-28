@@ -1477,7 +1477,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
     kam, es verband sich von selbst wieder), DuckDNS mit allen Einträgen, eine Portfreigabe für 1 Minute, danach von
     selbst zu.
 - [x] **Fernzugriff einzeln schalten** (2026-12-28, Wunsch des Nutzers): je DuckDNS-Eintrag und je VPN-Zugang ein Schalter,
-  Knöpfe der Portfreigaben offen sichtbar. Geprüft wie oben; echter Router offen.
+  Knöpfe direkt in der Zeile des Eintrags (Tabellen in „Experte“, Portfreigaben auch in „Einfach“). Geprüft wie oben;
+  echter Router offen.
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
   - [x] Adressprüfung hinter der FRITZ!Box am echten Panel angesehen (2026-12-28): alle Einträge „ja“.

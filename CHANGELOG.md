@@ -113,9 +113,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
   riskante Aktionen“ ohne Wert ist weg.
 - **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
-- **Portfreigaben schalten ist leichter zu finden:** In „Einfach“ stehen die Knöpfe auf „Aus dem Internet erreichbar“
-  offen da, nicht mehr hinter einer zugeklappten Zeile. Die großen Knöpfe heißen „Ganzes VPN ausschalten“ und „Alle
-  ausschalten“.
+- **Der Schalter sitzt direkt beim Eintrag:** In „Experte“ steht der Knopf bei Portfreigaben, VPN-Zugängen und
+  DuckDNS-Einträgen vorn in der Tabellenzeile, in „Einfach“ bei der jeweiligen Portfreigabe. Ausgeschaltete Freigaben
+  stehen jetzt mit in der Liste. Die großen Knöpfe heißen „Ganzes VPN ausschalten“ und „Alle ausschalten“.
+- **Diese Tabellen passen auf iPad und Handy:** Text bricht um, seltene Spalten kommen mit „Alle Spalten zeigen“, auf dem
+  Handy ist jeder Eintrag ein eigener Block. Bisher war „Absender“ abgeschnitten.
 - Ein einzeln ausgeschalteter DuckDNS-Eintrag bleibt in Panel und Sensor als „ausgeschaltet“ sichtbar.
 
 ## [1.72.0] - 2026-12-28

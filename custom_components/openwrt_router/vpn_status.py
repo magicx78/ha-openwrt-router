@@ -42,7 +42,7 @@ from .remote_model import (
     ddns_state,
 )
 from .remote_model import tunnels as tunnel_states
-from .remote_peers import async_get_peers
+from .remote_peers import access_id, async_get_peers
 from .topology_panel import KEY_HASS, _IntelView
 
 _LOGGER = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ FAILED: Final = "failed"
 
 _ADMIN_TUNNEL: Final = ("listen_port", "switch", "open_until", "devices", "access")
 _ADMIN_DDNS_ENTRY: Final = ("domain", "ip", "switch")
-_ADMIN_PEER: Final = ("key_hint", "endpoint", "allowed_ips")
+_ADMIN_PEER: Final = ("id", "key_hint", "endpoint", "allowed_ips")
 
 
 # --- rules (pure) -------------------------------------------------------------
@@ -191,7 +191,11 @@ def build_tunnels(
             raw = instance.get("peers")
             port = _number(instance.get("listen_port"))
             peers = [
-                parse_peer(item, offset, now)
+                {
+                    # the same as in "access", so both are one line in the panel
+                    "id": access_id(name, str(item.get("public_key"))),
+                    **parse_peer(item, offset, now),
+                }
                 for item in (raw if isinstance(raw, list) else [])[:MAX_PEERS]
                 if isinstance(item, Mapping)
             ]

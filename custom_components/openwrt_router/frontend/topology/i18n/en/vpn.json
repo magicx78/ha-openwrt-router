@@ -3,7 +3,6 @@
   "{0} Angezeigt wird der letzte Stand.": "{0} This is the last known state.",
   "Empfangen": "Received",
   "Gesendet": "Sent",
-  "vpn-state vpn-state--on": null,
   "Keine Gegenstelle eingerichtet.": "No peer set up.",
   "Der Tunnel ist aus. Ob Gegenstellen eingerichtet sind, zeigt der Router dann nicht.": "The tunnel is off. The router then does not show whether peers are set up.",
   "Gegenstellen von {0}": "Peers of {0}",
