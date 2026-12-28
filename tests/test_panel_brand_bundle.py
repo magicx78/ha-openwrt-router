@@ -172,6 +172,10 @@ BUNDLE_VERSIONS = {
     "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
     # port forwards: assistant, create, change, delete and bring back
     "fd9eb9091cb48e3e077e96b578e17b0651c4eb65e9f19070664ea9d7cc39e599": "20261228-portassist-1",
+    # list of changes with "Rückgängig"
+    "28169c2d9e7d989e723d5abfc039e05060f6e3a973032a0ef7b3c37b5f385bd7": "20261228-changes-1",
+    # the same on top of 1.73.0, with single VPN accesses and DDNS entries
+    "33c9a919bc492d9dd8a0473921d631d93521916218cc18689c38218e02ab0e2e": "20261228-changes-2",
 }
 
 CDN_HOSTS = (

@@ -46,6 +46,13 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .change_log import (
+    KIND_WIFI,
+    ORIGIN_NIGHT_REST,
+    Change,
+    switched,
+    wifi_uid,
+)
 from .const import DOMAIN
 from .discovery_model import build_known_fleet, normalize_mac
 from .follow_engine import async_get_follow_controller, known_uplinks
@@ -519,7 +526,7 @@ class NightRest:
         held.not_before = self._mono() + backoff(held.tries)
         if not enabled:
             held.off_at = self._mono()  # before the call: it can fail half-way
-        done = await self._async_write(router, held.section, enabled)
+        done = await self._async_write(router, held, enabled)
         if done:
             held.woken = enabled
             held.not_before = self._mono() + max(CONFIRM_S, backoff(held.tries))
@@ -544,14 +551,15 @@ class NightRest:
             )
         return True
 
-    async def _async_write(self, router: _Router, section: str, on: bool) -> bool:
+    async def _async_write(self, router: _Router, held: Held, on: bool) -> bool:
         action = ManualAction.WIFI_ENABLE if on else ManualAction.WIFI_DISABLE
         try:
             async with async_manual_action(
                 self.hass, router.entry.entry_id, action, TARGET_WIFI, None
             ) as outcome:
+                outcome.note(self._change(held, on))
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
-                    done = await router.api.set_wifi_state(section, enabled=on)
+                    done = await router.api.set_wifi_state(held.section, enabled=on)
                 outcome.report(done)
         except HomeAssistantError:
             return False  # a repair works on the router, or the call failed
@@ -559,6 +567,18 @@ class NightRest:
             _LOGGER.debug("Night rest: write failed (%s)", type(err).__name__)
             return False
         return bool(done)
+
+    def _change(self, held: Held, on: bool) -> Change:
+        """For the list of changes: one row per network and night."""
+        return switched(
+            KIND_WIFI,
+            wifi_uid(held.entry_id, held.section),
+            held.ssid,
+            on,
+            detail={"band": held.band},
+            origin=ORIGIN_NIGHT_REST,
+            group=f"night_rest {self._now().date()} {on}",
+        )
 
     # --- the user ------------------------------------------------------------------------
 

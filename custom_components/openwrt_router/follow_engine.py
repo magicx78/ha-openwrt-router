@@ -52,6 +52,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
+from .change_log import KIND_WIFI, ORIGIN_MASTER, switched, wifi_uid
 from .const import (
     DATA_FOLLOW_CONTROLLER,
     DOMAIN,
@@ -823,6 +824,16 @@ class FollowController:
                 async with async_manual_action(
                     self.hass, follower_id, action, TARGET_WIFI, command.context
                 ) as outcome:
+                    outcome.note(
+                        switched(
+                            KIND_WIFI,
+                            wifi_uid(follower_id, net.uci_section),
+                            net.ssid,
+                            command.enabled,
+                            detail={"band": net.band},
+                            origin=ORIGIN_MASTER,
+                        )
+                    )
                     async with asyncio.timeout(FOLLOW_FOLLOWER_TIMEOUT_S):
                         ok = await router.api.set_wifi_state(
                             net.uci_section, enabled=command.enabled

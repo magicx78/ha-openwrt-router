@@ -19,6 +19,7 @@ from core_testkit import (
     USER_ID,
     FakeCoordinator,
     FakeEntry,
+    MemoryStore,
     add_users,
     make_hass,
 )
@@ -27,6 +28,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from test_port_openings import DEFAULTS, LAN, WAN, forward, rule, uci
 
 from custom_components.openwrt_router import api as api_module
+from custom_components.openwrt_router import change_log as cl
 from custom_components.openwrt_router import port_openings as po
 from custom_components.openwrt_router import remote_entities as re_
 from custom_components.openwrt_router import remote_model as rm
@@ -728,6 +730,24 @@ async def test_one_vpn_access_off_and_on() -> None:
         ("wg0 HHHHHHHH", True),
     ]
     assert PHONE not in str(rows) and controller.panel_rows("wg1") == []
+
+
+async def test_single_switches_write_the_list_of_changes() -> None:
+    world, phone, *_ = await peers_world()
+    log = world.hass.data[cl.DATA_KEY] = cl.ChangeLog(world.hass, store=MemoryStore())
+    await phone.async_turn_off()
+    item = log.items[-1]
+    assert (item.kind, item.ref, item.name) == ("vpn.access", phone.unique_id, "Handy")
+    assert (item.before, item.after, item.final) == (True, False, False)
+    assert cl._switch_confirm(item) is True  # lets somebody in again
+
+    world = World(Router(), poll(ddns(), ddns("duck2")))
+    one = (await world.setup())[1]["gw_remote_ddnsentry_duck2"]
+    log = world.hass.data[cl.DATA_KEY] = cl.ChangeLog(world.hass, store=MemoryStore())
+    await one.async_turn_off()
+    item = log.items[-1]
+    assert (item.kind, item.ref, item.name) == ("ddns", one.unique_id, "DuckDNS: duck2")
+    assert (item.before, item.after) == (True, False)
 
 
 async def test_only_the_access_in_use_is_protected() -> None:

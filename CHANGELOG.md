@@ -14,6 +14,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Gelöschtes lässt sich zurückholen. Die Option „Portfreigaben als Schalter“ heißt jetzt „Portfreigaben schalten, anlegen
   und löschen“; wer sie schon eingeschaltet hat, muss nichts tun ([docs/port-openings.md](docs/port-openings.md)).
 
+### Added
+
+- **Änderungen am Netz zurücknehmen.** Das Panel zeigt Administratoren, was über Home Assistant geändert wurde: was, wann,
+  von wem, wie es vorher war, mit einem Knopf „Rückgängig“ in der Zeile. Das gilt für WLAN, Dienste, WireGuard, DuckDNS,
+  Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
+  die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
+
 ## [1.73.0] - 2026-12-28
 
 ### Added

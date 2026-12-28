@@ -31,6 +31,7 @@ from homeassistant.util import dt as dt_util
 
 from .action_errors import visible_action_errors
 from .api import OpenWrtAddressInUseError, OpenWrtMethodNotFoundError
+from .change_log import KIND_DDNS, KIND_TUNNEL, Change
 from .const import DOMAIN
 from .heal_guard import (
     TARGET_DDNS,
@@ -377,6 +378,21 @@ class _PolledSwitch(CoordinatorEntity, _RemoteSwitch):
         state = self._state().state
         return None if state is None else state != OFF
 
+    def _label_for_people(self) -> str:
+        """„DuckDNS“ or, for one entry of it, „DuckDNS: home“."""
+        words = self._attr_translation_placeholders
+        return ": ".join(words[k] for k in ("service", "name") if words.get(k))
+
+    def _change(self, kind: str, on: bool) -> Change:
+        """For the list of changes; pressed "on" while on is no change."""
+        return Change(
+            kind=kind,
+            ref=str(self.unique_id),
+            name=self._label_for_people(),
+            before=(not on) if self.is_on is None else self.is_on,
+            after=on,
+        )
+
 
 class DdnsSwitch(_PolledSwitch):
     """The DDNS service of a router."""
@@ -400,7 +416,8 @@ class DdnsSwitch(_PolledSwitch):
             ManualAction.SERVICE_START if on else ManualAction.SERVICE_STOP,
             TARGET_DDNS,
             self._context,
-        ):
+        ) as outcome:
+            outcome.note(self._change(KIND_DDNS, on))
             await self._router_call(on)
         await self.coordinator.async_request_refresh()
         async_forget_vpn_status(self.hass)
@@ -508,7 +525,8 @@ class TunnelSwitch(_PolledSwitch, _UsedSwitch):
             ManualAction.TUNNEL_UP if on else ManualAction.TUNNEL_DOWN,
             TARGET_WIREGUARD,
             self._context,
-        ):
+        ) as outcome:
+            outcome.note(self._change(KIND_TUNNEL, on))
             await self._entry.runtime_data.api.async_set_tunnel(self._name, on)
         self._refused_at = None
         await self.coordinator.async_request_refresh()
