@@ -17,8 +17,8 @@ erledigte Punkte dazu stehen unten unter „Themen“.
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
-- [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
-  auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
+- [ ] **Rundgang mit dem Handy noch einmal machen** (Karte „Router richtig aufstellen“): Der erste Versuch am 2026-12-28
+  scheiterte an der Geräteauswahl, sie ist neu. Findest du dein Handy jetzt, auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
@@ -72,8 +72,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
-- [ ] **Gerätename nicht überall gleich:** Ein Handy heißt in Security Center und Zeitreise „iPhone“, in „Clients“ und
-  Topologie „Privat-MAC …“. Vermutlich fehlt dort der DHCP-Name; Ursache suchen. (Durchgang 1.72.0)
+- [ ] **Gerätenamen nach dem Update ansehen:** Heißen die Cast-Geräte in „Top Talker“ und das Ziel in „Portfreigaben“ jetzt mit
+  Namen, und findet „Mein Handy suchen“ ein Handy an jedem Router? (docs/device-records.md, docs/router-placement.md)
+- [ ] **Namen in Client-Stabilität, Router-Wahl und Security Center:** Sie kennen Geräteakte und DHCP-Namen, aber noch nicht die
+  Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). (docs/device-records.md)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
@@ -644,6 +646,8 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 
 - [x] Tempo und Genauigkeit der Messung an sechs echten Routern geprüft, nur lesend (Zahlen im Dokument).
 - [x] Rundgang mit dem Handy, Empfang je Raum, Rat für schwache Räume; Tests mit simulierten Routern.
+- [x] Handy ohne MAC-Adresse finden (2026-12-28): Handys zuerst, „Mein Handy suchen“ nach WLAN aus und an; Tests mit
+  simulierten Routern.
 - [ ] Am echten Handy durchs Haus gehen (oben unter „Braucht den Nutzer“).
 - [ ] Grenze −70 dBm für den Platz eines weiteren Routers an einem echten Beispiel prüfen.
 

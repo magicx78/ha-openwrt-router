@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TopologyFetchError } from '../api';
-import type { Overview, PlacementApi, Sample } from './placementApi';
+import type { Found, Overview, PlacementApi, Sample } from './placementApi';
 import { placementError } from './placementModel';
 
 export const PAUSE_MS = 1000;
@@ -23,6 +23,9 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
   const [sample, setSample] = useState<Sample | null>(null);
   /** The room being measured, null while only looking. */
   const [measuring, setMeasuring] = useState<string | null>(null);
+  /** The last answer to "who has just joined?"; null before asking. */
+  const [found, setFound] = useState<Found | null>(null);
+  const [finding, setFinding] = useState(false);
   const measuringRef = useRef<string | null>(null);
   const restart = useRef(true);
   const alive = useRef(true);
@@ -49,7 +52,22 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
     return () => { alive.current = false; };
   }, [api, change]);
 
-  const device = mac ?? data?.device ?? null;
+  // "" = the user said: not this one.
+  const device = mac === '' ? null : mac ?? data?.device ?? null;
+
+  const find = async () => {
+    setFinding(true);
+    try {
+      const next = await api.find();
+      if (!alive.current) return;
+      setFound(next);
+      setError(null);
+    } catch (err) {
+      if (alive.current) setError(placementError(statusOf(err)));
+    } finally {
+      if (alive.current) setFinding(false);
+    }
+  };
 
   const finish = useCallback((room: string | null) => {
     measuringRef.current = room;
@@ -93,9 +111,11 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
   }, [api, change, device, finish, walking]);
 
   return {
-    data, status, error, device, walking, sample, measuring,
-    choose: setMac,
-    start: () => { setSample(null); setWalking(true); },
+    data, status, error, device, walking, sample, measuring, found, finding,
+    find: () => void find(),
+    choose: (next: string) => { setSample(null); setFound(null); setMac(next); },
+    forget: () => { setSample(null); setFound(null); setMac(''); void change(() => api.load()); },
+    start: () => { setSample(null); setFound(null); setWalking(true); },
     stop: () => { setWalking(false); finish(null); },
     measure: (room: string) => { restart.current = true; finish(room); },
     near: (id: string, near: string | null) => change(() => api.near(id, near)),

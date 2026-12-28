@@ -11,8 +11,23 @@ Enterprise, „Aufstellen“. Beides nur für Administratoren, weil die Seite ze
    kurz stehen bleiben, bei aktivem Handy etwa zehn Sekunden.
 3. Nach einigen Räumen steht unter „Das hilft“, was zu tun ist.
 
-Home Assistant erkennt das Handy an seiner Adresse im Heimnetz. Geht das nicht (Zugriff von außen, über VPN oder
-einen Proxy ohne eingetragene Vertrauensstellung), wählt man das Gerät in der Liste.
+## Welches Gerät ist das Handy?
+
+Home Assistant erkennt das Handy an seiner Adresse im Heimnetz. Über einen Namen aus dem Internet, VPN oder einen Proxy
+sieht es diese Adresse nicht. Dann hilft ein Device Tracker dieser Integration, der in Home Assistant bei der eigenen
+Person eingetragen ist, wenn er zur Art des Geräts passt (iPhone, iPad, Android; das nennt der Browser).
+
+Sonst fragt die Karte, ohne dass man eine MAC-Adresse kennen muss:
+
+- Oben stehen Handys und Tablets mit Name, Router und Empfang, zuerst die Art, auf der die Seite gerade offen ist.
+  Dazu zählen Geräte ohne Namen mit privater Adresse, denn die nutzen fast nur Handys und Tablets.
+- **„Mein Handy suchen“:** WLAN am Handy aus und nach 5 Sekunden wieder ein, zurück auf die Seite, antippen. Gezeigt
+  wird, was sich in den letzten 2 Minuten neu verbunden hat. Dafür liest Home Assistant einmal die WLAN-Liste
+  jedes Routers. Meldet ein Router keine Verbindungsdauer, fehlen seine Geräte hier.
+- Alle übrigen Geräte stehen eingeklappt darunter.
+
+Hören mehrere Router dasselbe Gerät, steht der mit dem besten Empfang da: Nach einem Wechsel führt der alte es noch
+einige Minuten.
 
 ## Woher der Wert kommt
 
@@ -64,6 +79,7 @@ seine Werte sind; es ist nur ein Hinweis zur neuen Messung und ändert den Rat n
 | Route (`/api/openwrt_router/placement`) | Zweck |
 |---|---|
 | `GET` | Geräte im WLAN, Räume, Rat; kein Router-Aufruf |
+| `POST /find` | wer sich gerade neu verbunden hat; liest einmal die WLAN-Liste jedes Routers |
 | `POST /sample` | ein Messwert; erst der zuletzt bekannte Zugangspunkt, sonst alle Router |
 | `POST /room` | die letzten Messwerte als Raum speichern; Werte vom Browser werden nicht angenommen |
 | `POST /near`, `POST /remove` | Nachbarraum nennen, Räume löschen |

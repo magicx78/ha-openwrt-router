@@ -9,11 +9,34 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Automatische Kanalwahl ohne Eingriff in die Kanalbreite:** neuer Haken im Abschnitt „Automatische Kanalwahl“
   (ab Werk gesetzt wie bisher). Ohne ihn bleiben 160 MHz breite Kanäle breit ([docs/wifi-tuning.md](docs/wifi-tuning.md)).
 
+- **„Router richtig aufstellen“: Das eigene Handy war in der Liste nicht zu finden.** Statt einer langen Liste mit
+  MAC-Adressen stehen jetzt Handys und Tablets oben, mit Name, Router und Empfang. „Mein Handy suchen“ findet es auch
+  ohne Namen: WLAN am Handy aus- und einschalten, dann antippen. An Access Points wird das Handy nun ebenfalls über
+  seine Adresse erkannt, dazu über die eigene Person in Home Assistant.
+- **Geräte ohne Namen:** Kennt der Router gerade keinen Namen, gilt der zuletzt bekannte. Cast-Geräte heißen wie in der
+  Google-Home-App, und Home Assistant erkennt sich selbst. Das gilt in Topologie, Clients, „Top Talker“, Portfreigaben,
+  Internet-Nutzung, Geräteliste und Karten ([docs/device-records.md](docs/device-records.md)).
+- **„10 Probleme“, obwohl alles läuft:** Schwacher oder mäßiger WLAN-Empfang einzelner Geräte ist jetzt ein Hinweis und
+  zählt nicht mehr als Problem, in Panel und Karten. Unter „Alarme“ stehen die Geräte weiter.
+- **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
+  veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
+  Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
+- **WLAN-Geräte wurden als Kabelgeräte gezählt** und hatten kein Funkband, wenn ein Router seine WLAN-Schnittstellen
+  `wl0-ap0` statt `phy0-ap0` nennt.
+- **Router-Updates:** Kein Hinweis mehr auf einen Knopf „Aktualisieren“, den es gerade nicht gibt, und kein Haken in
+  „Einfach“, nur weil ein früherer Lauf fertig ist.
+- **Kanalplan und Reparaturhinweis** behaupteten, die Integration stelle nie einen Kanal um. Die automatische Kanalwahl
+  tut das, wenn ein Administrator sie eingeschaltet hat.
+- **Fehlende Texte** in Zeitreise und Diagnose (KI-Zugang, „wifi disassoc“ und andere Log-Einträge).
+
 ### Changed
 
 - **Das Panel heißt in der Seitenleiste „Netzwerk“**, wenn Home Assistant auf Deutsch steht, sonst „Network“ (bisher
   „Network Topology“). Adresse und Ansichten bleiben gleich.
 - **„Einfach“: Die Zeile „Router-Updates“** zeigt, ob alle Router aktuell sind oder wie viele ein Update haben.
+
+- **„Enterprise“ ist in vier Bereiche geteilt:** Router, WLAN und Empfang, Sicherheit und Zugang, Diagnose und Verlauf. Darunter
+  stehen nur noch die Tabs des gewählten Bereichs.
 - **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
   „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
   riskante Aktionen“ ohne Wert ist weg.

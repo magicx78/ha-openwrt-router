@@ -3,15 +3,17 @@
  * registered sub-tabs (see enterprise/registry.ts); no data of its own.
  * Another tab may switch it with openEnterpriseTab (1.52.0): it then shows
  * that tab and moves the focus to its button. The active tab is scrolled
- * into view when the row is wider than the screen (1.59.11).
+ * into view when the row is wider than the screen (1.59.11). Since 1.73.0 a
+ * row of groups stands above, and the tabs are those of one group.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { clearEnterpriseEntry, getEnterpriseTabs, onEnterpriseOpen, pendingEnterpriseTab } from '../enterprise/registry';
+import { clearEnterpriseEntry, getEnterpriseGroups, getEnterpriseTabs, onEnterpriseOpen, pendingEnterpriseTab } from '../enterprise/registry';
 import { observeRowWidth, revealInRow } from '../utils/revealInRow';
 
 export function EnterpriseView() {
-  const tabs = getEnterpriseTabs();
+  const allTabs = getEnterpriseTabs();
+  const groups = getEnterpriseGroups();
   const [selected, setSelected] = useState<string | null>(pendingEnterpriseTab);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const focusNext = useRef<string | null>(selected);
@@ -28,7 +30,12 @@ export function EnterpriseView() {
     }
   }, [selected]);
 
-  const activeId = (tabs.find(t => t.id === selected) ?? tabs[0])?.id;
+  const activeId = (allTabs.find(t => t.id === selected) ?? allTabs[0])?.id;
+  const group = groups.find(g => g.tabs.some(t => t.id === activeId));
+  const tabs = group?.tabs ?? [];
+  // The tab last open in each group: coming back does not start over.
+  const lastIn = useRef<Record<string, string>>({});
+  if (group && activeId) lastIn.current[group.id] = activeId;
   const rowRef = useRef<HTMLDivElement | null>(null);
   const revealed = useRef(false);
   // On a phone the tab row scrolls (1.59.11): keep the active tab on screen,
@@ -56,7 +63,7 @@ export function EnterpriseView() {
     );
   }
 
-  const active = tabs.find(t => t.id === selected) ?? tabs[0];
+  const active = tabs.find(t => t.id === activeId) ?? tabs[0];
   const Content = active.component;
 
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
@@ -76,6 +83,21 @@ export function EnterpriseView() {
   return (
     <div className="topo-view ent">
       <div className="view-header"><span className="view-title">Enterprise</span></div>
+      {groups.length > 1 && (
+        <div className="ent-groups" role="group" aria-label="Bereiche">
+          {groups.map(g => (
+            <button
+              key={g.id}
+              type="button"
+              className={`ent-group${g === group ? ' active' : ''}`}
+              aria-pressed={g === group}
+              onClick={() => setSelected(g.tabs.find(t => t.id === lastIn.current[g.id])?.id ?? g.tabs[0].id)}
+            >
+              {g.title}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="ent-tabs" ref={rowRef} role="tablist" aria-label="Enterprise-Module">
         {tabs.map((t, i) => (
           <button
