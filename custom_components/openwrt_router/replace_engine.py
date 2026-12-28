@@ -339,6 +339,20 @@ class ReplaceRouter:
 
         return async_get_core(self.hass)
 
+    async def async_ready(self) -> None:
+        """Have the backups at hand, also when no router answers.
+
+        The backups live in the enterprise core, which goes with the last
+        loaded entry. With a single router, and that one broken, a restart of
+        Home Assistant leaves none: load it, it reads files only.
+        """
+        from .enterprise_core import async_get_enterprise_core
+
+        try:
+            await async_get_enterprise_core(self.hass)
+        except Exception as err:  # noqa: BLE001 - the panel then says "no backup"
+            _LOGGER.warning("The backups are not readable (%s)", type(err).__name__)
+
     def _backup_of(self, entry: Any) -> tuple[Any, str]:
         """The newest backup with an archive, and a word on it.
 

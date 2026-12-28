@@ -58,6 +58,8 @@ BUNDLE_VERSIONS = {
     "020da1152785b574b0826d883008eec51683457f0873074b4789bf3217dd575f": "20261228-r174-1",
     # 1.75.0: all parts of the release together
     "b39e611ea56a7e0e904e6fae73f95f57336e79fd22d3c1e244dac5397277c8b7": "20261228-r175-1",
+    # no router answers: the card says so
+    "6f3d58528062e9f10d0c8bf18fcf2a4a426300083b2a284df3676881b8c4acd1": "20261228-rr2-1",
 }
 
 

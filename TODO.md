@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.77.0
+Stand: 2026-12-28 · Version: v1.78.0
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -22,7 +22,7 @@ Nutzers, in einem eigenen Pull-Request:
 | Router-Updates per Klick | WLAN an zwei Access Points nach dem Update prüfen, dann Riegel öffnen |
 | Adressbereich, Optionen und Verteiler ändern (DHCP) | Eine kleine Änderung an einem Router und zurück; feste Adressen sind frei |
 | Internet-Pause je Gerät | Abnahme am Hauptrouter |
-| Router ersetzen | erster echter Lauf, am besten mit einem übrigen Router |
+| Router ersetzen | erster Lauf auf einem echten Gerät; in der virtuellen Maschine ist der ganze Weg geprüft |
 | Selbstheilung | erste automatische Reparatur am Test-Router belegen, dann die übrigen einzeln |
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
@@ -54,8 +54,6 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
-- [ ] **Router ersetzen, erster echter Lauf** (docs/replace-router.md): nur mit Ja des Nutzers, am besten mit einem übrigen
-  Router oder einem unwichtigen AP. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -95,6 +93,10 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Router ersetzen, erster Lauf auf einem echten Gerät** (docs/replace-router.md). Es gibt zurzeit keinen übrigen Router
+  (2026-12-28); laufende Router werden dafür nicht benutzt. Es bleibt gesperrt, bis einmal wirklich einer ersetzt wird, dann mit Ja
+  des Nutzers. Nur so zu prüfen: ein anderes Modell mit anderen Buchsen und Funkmodulen, Radar-Wartezeit im 5-GHz-Band, PPPoE oder
+  VLAN des Anbieters, Startdatei von Hand in LuCI hochladen. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **WLAN-Liste nach dem Schalten:** Beim nächsten Schalten eines WLANs nachsehen, dass spätestens nach zwei Abfragen alle WLANs
   des Routers und ihre Geräte in Home Assistant stehen. (Urlaubsmodus)
 - [ ] **DHCP: Bereich, Optionen und Verteiler freigeben** (docs/dhcp.md, „Freigabe“): liefen noch nie an einem echten Router. Erst

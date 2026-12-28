@@ -654,3 +654,12 @@ def test_no_start_file_when_the_address_is_not_known() -> None:
     assert rm.plan_start(configs({**AP, "network": by_dhcp}), "x") == "address_by_dhcp"
     tagged = AP["network"].replace("lan1:u*", "lan1:t")
     assert rm.plan_start(configs({**AP, "network": tagged}), "192.0.2.5") == "address_tagged"
+
+
+def test_a_switched_off_program_is_not_named_as_missing() -> None:
+    """The Wi-Fi package brings /etc/config/radius along, off as delivered."""
+    off = "config radius\n\toption disabled '1'\n\toption auth_port '1812'\n"
+    found = items(plan({**GATEWAY, "radius": off}))
+    assert found["other_configs"] == ("missing", ("adblock",))
+    found = items(plan({**GATEWAY, "radius": off.replace("'1'\n", "'0'\n", 1)}))
+    assert found["other_configs"] == ("missing", ("adblock", "radius"))

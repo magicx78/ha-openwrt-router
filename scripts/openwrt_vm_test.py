@@ -212,6 +212,10 @@ class Vm:
 
     def login(self) -> None:
         self._until(b"Please press Enter", 180)
+        self._shell()
+
+    def _shell(self) -> None:
+        """Press Enter until the shell gives a clean answer."""
         for _ in range(60):
             self._serial.sendall(b"\n")
             try:
@@ -261,7 +265,14 @@ class Vm:
     def _booted(self) -> None:
         """Wait for the end of the first start: the shell answers long before."""
         for _ in range(120):
-            count = self.sh("{ dmesg; logread; } | grep -c 'procd: - init complete -'")
+            try:
+                count = self.sh(
+                    "{ dmesg; logread; } | grep -c 'procd: - init complete -'", 20
+                )
+            except VmError:
+                # The console can still lose a whole line while the machine boots.
+                self._shell()
+                continue
             if count not in ("", "0"):
                 return
             self.sh("sleep 1")

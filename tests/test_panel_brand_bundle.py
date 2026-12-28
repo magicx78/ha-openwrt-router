@@ -183,8 +183,10 @@ BUNDLE_VERSIONS = {
     "2b1874ce105cbb956b8ab007d436b367595f0618f1c9c48e6d5d430c1a312be0": "20261228-dhcpfix-2",
     # 1.77.0: all parts of the release together
     "5731d33351078d6c86f1211d831b3ff83a3d8fc88ffe636dea13d6c2ca7ea601": "20261228-r177-1",
+    # no router answers: the page says so
+    "3f3a389106b9627b331401ec83f7dc78891f22171a0822e594bb2d9ecc57adc7": "20261228-rr2-2",
     # walk with a phone: goes on after a reload, no Wi-Fi is a result
-    "ee9de082f895fc3613c31069519e222db99a9e66c49572667ff521aa9b556041": "20261228-walk-2",
+    "089a0df8253c46b9d79fc5a7c80b5b654b48c688562e70a187fdaf88210f77f9": "20261228-walk-3",
 }
 
 CDN_HOSTS = (

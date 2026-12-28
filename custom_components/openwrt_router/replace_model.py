@@ -829,7 +829,13 @@ def _optional(
     if missing:
         out.note("package", MISSING, missing)
     skip = {*_CORE, *OPTIONAL, *_DEVICE_CONFIGS, *_ACCESS_CONFIGS}
-    others = [n for n in old if n not in skip and any(old[n].values())]
+    # A file whose sections are all switched off is what a package brings along.
+    others = [
+        name
+        for name, config in old.items()
+        if name not in skip
+        and any(s and not is_on(s.get("disabled")) for s in config.values())
+    ]
     if others:
         out.note("other_configs", MISSING, sorted(others))
     if _ACCESS_CONFIGS & set(old):
