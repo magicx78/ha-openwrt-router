@@ -586,9 +586,11 @@ Managers (Drift, kritische Änderung, Backup) und Vorfälle des Security Centers
   Daten abgestimmt.
 - **Die bestehende TCP-Messung des Coordinators zu `8.8.8.8:53`** bleibt unverändert und
   getrennt.
-- **Nicht gegen echte Geräte getestet.** Die Tests vom Router aus liefen in einem
-  Test-Home-Assistant mit fünf simulierten Routern (die automatische Prüfung ebenso) und einem echten OpenWrt 25.12 in einer
-  virtuellen Maschine. Offen sind echte Router und die Live-Prüfungen aus dem Plan.
+- **An einer echten Anlage nur kurz beobachtet** (2026-12-27 und 28, sieben Router, OpenWrt 25.12 und ein
+  Snapshot): Nach 24 Stunden Tests vom Router aus 0 % Verlust an allen, Laufzeit 0,7 bis 1,4 ms, über ein
+  Mesh 10,6 ms bei 10,5 ms Schwankung. Die automatische Prüfung füllte alle fünf Punkte an Home Assistant
+  und an jedem Router. Eine echte Störung ist dort noch nicht vorgekommen; Ausfall, fehlendes Recht und
+  anderer Namensserver liefen nur mit simulierten Routern.
 - **ICMP von Home Assistant aus gibt es nicht** (ein ICMP-Ziel wird übersprungen).
 - **Der Zähler `probe_packets`** zählt die Näherung je Art, auch für eine übersprungene
   DNS-Messung ohne Abfragenamen; er ist eine Größenordnung, keine Messung.

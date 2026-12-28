@@ -271,11 +271,10 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
       gilt eine 0 als echte 0, sobald ein Client desselben Radios im Fenster Retries > 0
       hatte; `rf.retry_high` braucht mindestens 50 % der Clients gemessen (Startwerte). An
       mt76 mit und ohne WED prüfen, ob ein Radio mit WED nie Retries > 0 meldet. (WiFi RF)
-- [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
-      Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
-      Antwortzeit abstimmen. (Network Diagnostics / Netzwerkdiagnose)
-- [ ] **Automatische Prüfung an der echten Anlage ansehen** (nur lesend, nach dem Einspielen): Kette von Home
-      Assistant ohne graue Punkte, Internet und DNS der Access Points, IPv6. (Network Diagnostics / Netzwerkdiagnose)
+- [ ] **Lastschübe an Access Points klären:** Seit dem 2026-12-28 mittags steigt die Last an mindestens drei Access Points
+      etwa alle acht Minuten für ein bis zwei Minuten (15-Minuten-Mittel an zweien 12 statt unter 1 %, Spitzen der letzten Minute
+      bis 80 %). Die Tests vom Router aus sind es nicht: Sie liefen vorher schon 13 bis 18 Stunden ohne solche Schübe. Auf einem
+      Gerät nachsehen, welcher Prozess es ist (nur lesend, mit Freigabe). (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Schwellen an echten Daten abstimmen:** Gewichte und Punktetabellen des Werts,
       Baseline-Schwellen und Lernzeit sind begründete Annahmen. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit
