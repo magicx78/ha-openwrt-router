@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.80.0] - 2026-12-28
+
 ### Changed
 
 - **Das ganze Panel sieht jetzt einheitlich aus,** in „Einfach“ und „Experte“, auf Handy, iPad und Rechner: Das Wichtigste ist
