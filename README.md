@@ -41,7 +41,7 @@
 | 🛡️ **Security Center** | Optionale, beobachtende Sicherheitshinweise, in „Einfach“ mit Rat in Alltagssprache. |
 | 🔎 **Network Diagnostics** | Optionale Prüfung der Kette Router, Gateway, WAN, Internet und DNS (Panel: „Netzwerkdiagnose“). |
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
-| 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
+| 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; Kanäle stellt nur die automatische Kanalwahl um, ab Werk aus. |
 | 🎚️ **WLAN-Abstimmung** | Alle Router als ein WLAN: sichere Reihenfolge von Kanalwechseln, Nachbar-WLANs je Kanal, gemessene Überschneidungen, Hinweise zu Kanalbreite, Sendeleistung und Roaming. Automatische Kanalwahl: ab Werk aus, ein Administrator schaltet sie ein; dann höchstens ein sicherer Kanalwechsel je Nacht, mit Nachprüfung und Rückweg; dazu gehört, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung wegnimmt ([docs/wifi-tuning.md](docs/wifi-tuning.md)). |
 | 📍 **Geräte am besten Router** | Welche Geräte an einem anderen Router besseren Empfang hätten oder sich ständig neu anmelden, was man tun kann, und ob es am Router oder am Gerät liegt; nur Anzeige ([docs/router-choice.md](docs/router-choice.md)). |
 | 🚶 **Hilfe beim Aufstellen** | Mit dem Handy durchs Haus gehen: Empfang je Raum in Worten, und wo ein weiterer Router hilft. Gemessen vom Router, nur lesend, nur für Administratoren ([docs/router-placement.md](docs/router-placement.md)). |

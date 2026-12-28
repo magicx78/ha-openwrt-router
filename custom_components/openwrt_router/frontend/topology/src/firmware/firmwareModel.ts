@@ -110,12 +110,12 @@ export const isBusy = (state: FirmwareState | null): boolean =>
 export function headline(state: FirmwareState): string {
   if (state.routers.length === 0) return 'Es ist kein Router eingerichtet.';
   const open = updatable(state);
-  if (open.length === 0) {
+  const all = open.length + state.routers.filter(r => r.blocked === 'not_released').length;
+  if (all === 0) {
     return state.routers.every(r => r.blocked === 'current')
       ? 'Alle Router sind aktuell.'
       : 'Gerade gibt es kein Update, das sich hier starten lässt.';
   }
-  const all = open.length + state.routers.filter(r => r.blocked === 'not_released').length;
   const verb = all === 1 ? 'hat' : 'haben';
   return `${all} von ${countLabel(state.routers.length, 'Router', 'Routern')} ${verb} ein Update.`;
 }

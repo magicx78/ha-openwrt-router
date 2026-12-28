@@ -498,7 +498,7 @@ und beginnen nach einem Neustart von Home Assistant bei null.
 - **Flotten-Quellen:** Firewall-Log und DNS-Log schreibt nur das Gateway; Access Points liefern
   sie nie. Diese beiden Quellen gelten deshalb als verfügbar, sobald **ein** Router wirklich
   Zeilen dieser Quelle geliefert hat (bloß eingetragen oder still reicht nicht). Panel und
-  Übersicht sagen dazu ehrlich „von N von M Routern“ (`coverage.fleet` und die Felder
+  Übersicht sagen dazu ehrlich „N von M Routern“ (`coverage.fleet` und die Felder
   `routers_delivering`, `routers`, `rate_limited` in `log_path.status`); Abdeckungsliste und
   Log-Pfad-Ansicht nutzen dieselbe Regel und zeigen dieselben Zahlen. Verliert ein liefernder
   Router Zeilen an die Ratenbegrenzung, bleibt die Quelle verfügbar, trägt aber den Grund

@@ -206,7 +206,7 @@ export interface WeeklyHeadline { tone: Tone; title: string; sub: string }
 export function weeklyHeadline(r: WeeklyReport): WeeklyHeadline {
   const problems = problemCount(r.incidents);
   const complete = coverageOf(r) >= COMPLETE && r.routers.every(x => x.ratio >= COMPLETE);
-  const span = r.final ? 'in dieser Woche' : 'bis jetzt';
+  const span = r.final ? `in der Woche ${weekLabel(r)}` : 'bis jetzt';
   if (problems === null) {
     return { tone: 'unknown', title: 'Dazu gibt es keine Daten', sub: 'Ob es Probleme gab, ist nicht bekannt.' };
   }

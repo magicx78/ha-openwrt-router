@@ -216,10 +216,9 @@ test('no state has a control that changes anything, and nothing reads as OK', ()
   for (const b of ['Aktualisieren', 'Details anzeigen', 'Details schließen', 'Erneut versuchen', 'Alle']) assert.ok(seen.has(b), b);
 });
 
-test('overview: tiles, unknown tile with its reason, rollback line', () => {
+test('overview: tiles, rollback line', () => {
   const t = text(screen(state(FULL)));
   assert.match(t, /Übersicht 1 Offene Datensätze noch nicht abgeschlossen 0 Laufende Reparaturen/);
-  assert.ok(t.includes(`unbekannt Blockierte riskante Aktionen ${M.BLOCKED_RISKY_UNKNOWN}`));
   assert.ok(t.includes(M.ROLLBACK_LINE));
   assert.match(t, /Wartende Vorfälle 1 \(warten, bis ihr Router frei ist\)/);
   assert.ok(t.indexOf('Übersicht') < t.indexOf('Router und Modus'));

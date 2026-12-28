@@ -11,13 +11,6 @@
   "VLAN": null,
   "VLAN {0} · gecachte Daten (Router kurzzeitig offline)": "VLAN {0} · cached data (router offline for a moment)",
   "{0} · Details": null,
-  "Verbindung: {0}": {
-    "text": "Connection: {0}",
-    "in": {
-      "aktiv": "active",
-      "getrennt": "disconnected"
-    }
-  },
   "Tempo: {0}": "Speed: {0}",
   "Geschwindigkeit": "Speed",
   "Rückseite": "Back",
@@ -28,5 +21,12 @@
   "{0}Topologie": "{0}Topology",
   "In der Topologie heranholen": "Bring closer in the topology",
   "ArrowUp": null,
-  "ArrowDown": null
+  "ArrowDown": null,
+  "Kabel: {0}": {
+    "text": "Cable: {0}",
+    "in": {
+      "aktiv": "active",
+      "getrennt": "unplugged"
+    }
+  }
 }

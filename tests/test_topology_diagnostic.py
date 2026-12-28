@@ -275,3 +275,44 @@ class TestClientEnrichmentReachesPanel:
             "last_seen",
         ):
             assert attrs[key] is None
+
+
+# =====================================================================
+# Kernel names "wl0-ap0" (some OpenWrt 25.12 routers) are Wi-Fi like "phy0-ap0"
+# =====================================================================
+
+class TestWlInterfaceNames:
+    """The panel counted these clients as cabled: type unknown, no band."""
+
+    @staticmethod
+    def _client(snapshot, mac):
+        return next(n for n in snapshot["nodes"] if n["id"] == f"client:{mac}")
+
+    def test_type_is_wifi_and_band_comes_from_the_ap_interface(self):
+        data = _make_data(
+            router_info={"hostname": "ap"},
+            clients=[{"mac": "02:00:00:00:00:01", "radio": "wl1-ap0"}],
+            ap_interfaces=[{"ifname": "wl1-ap0", "ssid": "Test", "band": "5g"}],
+        )
+        snapshot = build_topology_snapshot(data)
+        assert snapshot["interfaces"][0]["interface_type"] == "wifi"
+        client = self._client(snapshot, "02:00:00:00:00:01")
+        assert client["attributes"]["band"] == "5g"
+
+    def test_band_comes_from_the_radio_with_the_same_number(self):
+        data = _make_data(
+            router_info={"hostname": "ap"},
+            clients=[{"mac": "02:00:00:00:00:01", "radio": "wl0-ap1"}],
+        )
+        data.wifi_radios = [{"name": "radio0", "ifname": "", "band": "2.4g"}]
+        client = self._client(build_topology_snapshot(data), "02:00:00:00:00:01")
+        assert client["attributes"]["band"] == "2.4g"
+
+    def test_unknown_band_stays_empty(self):
+        data = _make_data(
+            router_info={"hostname": "ap"},
+            clients=[{"mac": "02:00:00:00:00:01", "radio": "wl0-ap0"}],
+            ap_interfaces=[{"ifname": "wl0-ap0", "band": "unknown"}],
+        )
+        client = self._client(build_topology_snapshot(data), "02:00:00:00:00:01")
+        assert client["attributes"]["band"] == ""

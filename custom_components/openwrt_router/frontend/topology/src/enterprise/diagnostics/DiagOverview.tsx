@@ -113,7 +113,7 @@ export function DiagOverview({ overview, nowMs, api, rev }: { overview: Overview
         <Kpi name="Modul" tone={module.tone} sub={module.reasons.length > 0 ? module.reasons.join(' · ') : undefined}>
           {module.label}
         </Kpi>
-        <Kpi name="Letzte Messung" sub={lastTs !== null && overview.lastRun?.probes !== null ? `${overview.lastRun?.probes} Messungen` : undefined}>
+        <Kpi name="Letzte Messung" sub={lastTs !== null && overview.lastRun?.probes !== null ? overview.lastRun?.probes === 1 ? '1 Messung' : `${overview.lastRun?.probes} Messungen` : undefined}>
           {lastTs === null ? <Unknown text="noch keine" /> : <>{formatTs(lastTs)}{age ? <span className="dg-kpi__max"> ({age})</span> : null}</>}
         </Kpi>
       </div>

@@ -37,6 +37,7 @@ from custom_components.openwrt_router import (
     diag_core,
     heal_guard,
     heal_journal,
+    llm_audit,
     log_parser,
     net_audit,
     net_engine,
@@ -47,6 +48,7 @@ from custom_components.openwrt_router import (
     security_model,
     security_rules,
     security_trust,
+    tm_export,
     tm_sources,
     traffic_collector,
     traffic_const,
@@ -91,6 +93,11 @@ def audit_types() -> set[str]:
         security_center.EVENT_SETTINGS,
         net_audit.EVENT_MAINTENANCE_SET,
         net_audit.EVENT_MAINTENANCE_ENDED,
+        llm_audit.EVENT_USAGE_HOURLY,
+        llm_audit.EVENT_CALL_REFUSED,
+        llm_audit.EVENT_CALL_FAILED,
+        llm_audit.EVENT_ACTION,
+        tm_export.EXPORT_EVENT,
     }
     types |= set(security_model.AUDIT_MANDATORY_TYPES)
     # Self-Healing audit types were shown as "Code core_audit.…" (2026-12-06).
@@ -220,6 +227,14 @@ def test_every_backend_title_key_has_a_german_text() -> None:
     table = _table("TITLE_TEXT")
     missing = sorted(keys - set(table))
     assert missing == [], f"title_key without a German text: {missing}"
+
+
+def test_the_kinds_that_are_only_counted_have_a_text_too() -> None:
+    # "Diagnose" lists log lines of a client with these kinds; without a text
+    # it showed "wifi disassoc" (2026-12-28).
+    table = _table("TITLE_TEXT")
+    kinds = {f"ni_events.{c}.{k}" for c, k in log_parser.COUNT_ONLY_KINDS}
+    assert sorted(kinds - set(table)) == []
 
 
 def test_the_texts_are_plain_sentences_without_codes() -> None:

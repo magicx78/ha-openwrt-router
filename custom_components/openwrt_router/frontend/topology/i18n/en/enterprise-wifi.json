@@ -8,7 +8,6 @@
   "Fremde Netze": "Other networks",
   "Kanalkonflikte": "Channel conflicts",
   "„Möglich“ kommt nur aus dem Kanalplan; „gemessen“ ist durch Messwerte bestätigt.": "“Possible” only comes from the channel plan; “measured” is confirmed by measured values.",
-  "Keine Konflikte im Kanalplan gefunden (nur eigene Radios geprüft).": "No conflicts found in the channel plan (only your own radios checked).",
   "{0} keine Auswertung": "{0} no evaluation",
   "Konflikt": "Conflict",
   "{0} unbekannt": "{0} unknown",
@@ -27,7 +26,6 @@
   "Neu im Vorschlag": "New in the suggestion",
   "Variante mit {0} MHz statt breiter": "Variant with {0} MHz instead of wider",
   "Befunde": "Findings",
-  "Alle betroffenen Paare der Bänder mit vermeidbaren Konflikten stehen in der Reparaturmeldung; welches einzelne Paar vermeidbar ist, hängt von der Kanalwahl. „Unvermeidbar“ gilt nur für ein Band am Minimum und ist Information.": "All affected pairs of the bands with avoidable conflicts are in the repair message; which single pair is avoidable depends on the choice of channels. “Unavoidable” only applies to a band at its minimum and is information.",
   "Keine Kanalkonflikte (nur eigene Radios geprüft).": "No channel conflicts (only your own radios checked).",
   "unvermeidbar (Band am Minimum)": "unavoidable (band at its minimum)",
   "Band mit vermeidbaren Konflikten": "band with avoidable conflicts",
@@ -124,7 +122,6 @@
   "alle": "all",
   "Kanalplan": "Channel plan",
   "Errechnet aus den eigenen Funkmodulen, nicht gemessen. Nachbarnetze sind nicht berücksichtigt. ": "Calculated from your own radios, not measured. Neighbouring networks are not considered. ",
-  "Die Integration stellt nie selbst einen Kanal um; ein Administrator setzt einen Vorschlag selbst um.": "The integration never changes a channel by itself; an administrator carries out a suggestion.",
   "ungeprüft, erlaubte Kanäle des Geräts unbekannt": "unchecked, allowed channels of the device unknown",
   "DFS – kein sicherer Kanal: Radarerkennung, der Router muss den Kanal bei Radar verlassen und vor dem Senden warten": "DFS – not a safe channel: radar detection, the router must leave the channel when there is radar and wait before transmitting",
   "Suche abgebrochen: bester gefundener Plan, kein bewiesenes Minimum": "Search aborted: best plan found, not a proven minimum",
@@ -297,5 +294,8 @@
   "RF-Zeitverlauf": "RF over time",
   "den erlaubten Kanälen der Geräte": "the channels the devices allow",
   "der üblichen Kanalliste": "the usual channel list",
-  "{0}: {1} vermeidbar, {2} unvermeidbar bei den heutigen Kanalbreiten und {3}": "{0}: {1} avoidable, {2} unavoidable with today's channel widths and {3}"
+  "{0}: {1} vermeidbar, {2} unvermeidbar bei den heutigen Kanalbreiten und {3}": "{0}: {1} avoidable, {2} unavoidable with today's channel widths and {3}",
+  "Keine Konflikte zwischen den Routern mit eingeschalteter Funkanalyse. Alle Router zusammen prüft der Reiter „Kanalplan“.": "No conflicts between the routers with radio analysis switched on. The tab “Channel plan” checks all routers together.",
+  "Alle betroffenen Paare der Bänder mit vermeidbaren Konflikten stehen in der Reparaturmeldung; welches einzelne Paar vermeidbar ist, hängt von der Kanalwahl ab. „Unvermeidbar“ gilt nur für ein Band am Minimum und ist Information.": "All affected pairs of the bands with avoidable conflicts are in the repair message; which single pair is avoidable depends on the choice of channels. “Unavoidable” only applies to a band at its minimum and is information.",
+  "Dieser Plan ändert nichts. Kanäle stellt nur die automatische Kanalwahl um, und nur, wenn ein Administrator sie eingeschaltet hat.": "This plan changes nothing. Only the automatic channel choice changes channels, and only if an administrator has switched it on."
 }

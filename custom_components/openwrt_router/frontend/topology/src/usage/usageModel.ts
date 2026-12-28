@@ -188,3 +188,9 @@ export function dayBars(data: UsageData): { bars: Bar[]; usual: number | null } 
     }),
   };
 }
+
+/** The days from the first measured one on; the empty ones before the recording began say nothing. */
+export function measuredDays(days: UsageDay[]): UsageDay[] {
+  const first = days.findIndex(d => d.measured_s > 0);
+  return days.slice(first < 0 ? -1 : first);
+}

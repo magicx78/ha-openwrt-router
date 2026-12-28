@@ -68,6 +68,14 @@ test('field case: 4 weak signals inside 7 clients with a warning are 7 problems'
   assert.equal(footerText(FIELD), '7 Warnungen');
 });
 
+test('a Wi-Fi client whose band the router does not name is not counted as cabled', () => {
+  const [a, b] = FIELD.clients;
+  const out = footer(net({ clients: [{ ...a, band: '', isWifiClient: true }, { ...b, band: '', isWifiClient: undefined }] }));
+  assert.match(out, /<span>Kabel<\/span><span class="footer-donut__count">1</);
+  assert.match(out, /<span>WLAN, Band unbekannt<\/span><span class="footer-donut__count">1</);
+  assert.doesNotMatch(footer(FIELD), /Band unbekannt/);
+});
+
 test('the whole panel shows that number: status bar, filter and sidebar badge', () => {
   const html = renderToStaticMarkup(React.createElement(M.TopologyView, { data: FIELD }));
   assert.match(html, /class="status-bar__health [^>]*>.*?<span>7 Probleme<\/span>/);

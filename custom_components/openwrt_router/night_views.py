@@ -23,6 +23,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .device_lookup import entry_ids_of, registered_devices
 from .device_records import async_get_device_records
 from .guest_wifi import looks_like_guest
 from .night_engine import NightRest, async_get_night_rest
@@ -87,9 +88,9 @@ WHY_VENDOR: Final = "vendor"
 def _known_macs(hass: HomeAssistant) -> set[str]:
     """MACs another integration of Home Assistant works with."""
     found: set[str] = set()
-    for device in dr.async_get(hass).devices.values():
+    for device in registered_devices(dr.async_get(hass)):
         domains = set()
-        for entry_id in device.config_entries:
+        for entry_id in entry_ids_of(device):
             entry = hass.config_entries.async_get_entry(entry_id)
             if entry is not None:
                 domains.add(entry.domain)

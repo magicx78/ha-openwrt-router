@@ -66,17 +66,20 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (67)
+### Braucht die echte Anlage (68)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
-- [ ] **DynDNS-Adressprüfung hinter der FRITZ!Box ansehen:** Steht nach etwa einer Stunde unter „VPN & DynDNS“ bei
-  jedem Eintrag „ja“? Nur ansehen. (Fernzugriff)
+- [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
+  Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
+  (Durchgang 1.72.0)
+- [ ] **Gerätename nicht überall gleich:** Ein Handy heißt in Security Center und Zeitreise „iPhone“, in „Clients“ und
+  Topologie „Privat-MAC …“. Vermutlich fehlt dort der DHCP-Name; Ursache suchen. (Durchgang 1.72.0)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
-- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): Gerät im WLAN erkannt, Satz richtig,
+- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): zu Hause geprüft (2026-12-28, Gerät erkannt, Satz richtig). Offen:
   von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
 - [ ] **WLAN stumm nach einer Änderung neben einem Mesh:** In der virtuellen Maschine (OpenWrt 25.12.7) sendet ein WLAN
   nach einem Passwortwechsel nicht mehr, wenn auf demselben Funkmodul ein Mesh läuft; hostapd meldet weiter „ENABLED“,
@@ -86,8 +89,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
   danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
   Router, also nur mit Freigabe. (Startassistent für neue Router)
-- [ ] **Aufgeräumtes „Einfach“ und die Frage „Einfach oder Experte?“ am echten Panel ansehen,** Rechner und
-  Handy. (Ansichten „Einfach“ und „Experte“)
+- [ ] **Die Frage „Einfach oder Experte?“ am echten Panel ansehen.** Das aufgeräumte „Einfach“ ist am Rechner und in
+  Handy-Breite angesehen (2026-12-28). (Ansichten „Einfach“ und „Experte“)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -573,6 +576,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Regeln, Speicher, Karte in „Einfach“ und Tab in „Experte“ (`night_*.py`, `src/nightrest/`).
 - [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`, auch mit veraltetem Abruf), dazu im Test-Home-Assistant im Browser:
       ausgeschaltet, Home Assistant und Router über den Morgen hart beendet, danach ging das WLAN etwa 75 Sekunden nach dem Router wieder an.
+
+### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
+
+- [x] **Alle Tabs von „Experte“ und ganz „Einfach“** am Rechner und in Handy-Breite, Dashboard-Karte, Browser-Konsole und
+  HA-Log: alles lädt, keine Fehler im Browser. Gefundene Fehler und unklare Texte behoben (CHANGELOG, `[Unreleased]`).
+- [x] **DynDNS-Adressprüfung hinter der FRITZ!Box:** alle Einträge zeigen „ja“.
+- [x] **Englische Fassung** mit Beispieldaten durchgesehen (alle Haupttabs, 8 der 15 Enterprise-Tabs), ohne deutsche Reste.
 
 ### 1.67.0 an der echten Anlage (2026-12-27, nur angesehen)
 
