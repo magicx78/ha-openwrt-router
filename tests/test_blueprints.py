@@ -333,3 +333,60 @@ async def test_night_rest_only_on_chosen_days(tmp_path: Path) -> None:
     ) as (_hass, sent):
         await asyncio.sleep(3)
     assert "turn_off" not in [m["service"] for m in sent]
+
+
+@pytest.mark.parametrize(
+    ("end", "messages"),
+    [("running", 2), ("off", 1)],
+)
+async def test_remote_access(tmp_path: Path, end: str, messages: int) -> None:
+    sensor = "sensor.gateway_wireguard_wg0_status"
+    async with _run(
+        tmp_path,
+        "openwrt_remote_access_notify.yaml",
+        status_sensor=sensor,
+        delay_minutes=0,
+    ) as (hass, sent):
+        named = {"friendly_name": "Gateway WireGuard wg0 Status"}
+        hass.states.async_set(sensor, "running", named)
+        # switched off on purpose is no problem
+        hass.states.async_set(sensor, "off", named)
+        await asyncio.sleep(0.05)
+        assert sent == []
+        hass.states.async_set(sensor, "problem", {**named, "reason": "not_up"})
+        async with asyncio.timeout(5):
+            while not sent:
+                await asyncio.sleep(0.01)
+        # the router drops out for a moment: neither over nor a second problem
+        hass.states.async_set(sensor, "unavailable")
+        hass.states.async_set(sensor, "problem", {**named, "reason": "not_up"})
+        await asyncio.sleep(0.05)
+        assert len(sent) == 1
+        hass.states.async_set(sensor, end, named)
+        await hass.async_block_till_done()
+    assert sent[0]["message"] == (
+        "Gateway WireGuard wg0 Status: "
+        "Der Tunnel sollte laufen, ist aber nicht aktiv."
+    )
+    assert len(sent) == messages
+    if messages == 2:
+        assert sent[1]["message"] == "Gateway WireGuard wg0 Status: läuft wieder."
+
+
+async def test_remote_access_names_the_silent_forwards(tmp_path: Path) -> None:
+    sensor = "sensor.gateway_port_forwards_status"
+    async with _run(
+        tmp_path,
+        "openwrt_remote_access_notify.yaml",
+        status_sensor=sensor,
+        delay_minutes=0,
+    ) as (hass, sent):
+        hass.states.async_set(
+            sensor, "problem", {"reason": "no_answer", "silent": ["Web", "Spiel"]}
+        )
+        async with asyncio.timeout(5):
+            while not sent:
+                await asyncio.sleep(0.01)
+    assert sent[0]["message"].endswith(
+        "antwortet nicht mehr. Betroffen: Web, Spiel."
+    )

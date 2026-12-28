@@ -157,8 +157,10 @@ BUNDLE_VERSIONS = {
     "5666cd7fee1879ba1c4199c59c83ebf6131b930ea8d6986ed816f7ea37dc9158": "20261227-autowidth-1",
     # automatic channel choice: reason "channel outside the automatic"
     "565eaa86b1b441c931a1f6a299d0ee74ca796e5e14ec511c6e9da134784492bf": "20261228-autotargets-1",
+    # remote access: VPN, DynDNS and port openings can be switched
+    "cb90d6b50626e04d22b007091938f467287d4dd0664b5c3756d2253488e5054a": "20261228-remote-1",
     # card and section "Geräte am besten Router"
-    "caa2e09001d9875f2a85133b4f03833058cfc98d66a113aed6cbd2c9824cb889": "20261228-choice-1",
+    "2b017a17677b33c966690e2be5c0f72692a71a70f89dae68c3cf4fb543080dd8": "20261228-choice-2",
 }
 
 CDN_HOSTS = (

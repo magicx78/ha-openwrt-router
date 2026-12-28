@@ -1,7 +1,8 @@
 # Portfreigaben: Was ist aus dem Internet erreichbar?
 
 Die Übersicht beantwortet drei Fragen: Kommt jemand aus dem Internet in mein Heimnetz? Ist das ein
-Risiko? Muss ich etwas tun? Sie liest nur und ändert am Router nichts. Ab der Version nach 1.61.0.
+Risiko? Muss ich etwas tun? Das Ansehen ändert am Router nichts. Vorhandene Freigaben lassen sich hier auch ein- und
+ausschalten, wenn du die Option dafür einschaltest: [remote-access.md](remote-access.md).
 
 - **Einfach:** Karte „Aus dem Internet erreichbar“ mit einem Satz und je Zugang Gerät, Bedeutung und Rat.
   Ohne Portnummern.
@@ -15,7 +16,7 @@ das Heimnetz angreifbar ist.
 
 Nur vom Router mit dem Internet-Anschluss, nur wenn jemand die Ansicht öffnet. Die Antwort bleibt zehn
 Minuten im Arbeitsspeicher (nach einem Fehler eine Minute); „Neu prüfen“ liest sofort. Nie Teil der
-regelmäßigen Abfrage, nichts wird gespeichert, nichts verlässt Home Assistant.
+regelmäßigen Abfrage (Ausnahme: die Option „Portfreigaben als Schalter“ liest die Firewall alle 10 Minuten), nichts wird gespeichert, nichts verlässt Home Assistant.
 
 | Angabe | Aufruf | Ersatz |
 |---|---|---|
@@ -74,6 +75,6 @@ Code: `port_openings.py` (reine Logik), `port_openings_views.py` (Lesen und Rout
 
 `GET /api/openwrt_topology/port_openings` (Administratoren, `Cache-Control: no-store`), mit `?refresh=1`
 frisch gelesen. Antwort: `routers[]` mit `state` (`ok`, `unreadable`, `unreachable`, `no_firewall`,
-`no_internet_zone`) und `openings[]`.
+`no_internet_zone`), `openings[]` und `switches` (`null`, wenn die Option aus ist).
 
 Beispieldaten im Dev-Modus: `npm run dev`, dann `/?openingsmock`.

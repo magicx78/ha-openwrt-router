@@ -5,6 +5,7 @@ import type { Opening, OpeningsApi, OpeningsData } from './openingsApi';
 import {
   allOpenings, kindText, openingsHead, openingsNotes, readAtText, RISK_LABEL, RISK_TONE, targetName, whatText, whyText,
 } from './openingsModel';
+import { PortSwitches } from './PortSwitches';
 import { useOpenings } from './useOpenings';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
@@ -27,7 +28,7 @@ function Item({ opening }: { opening: Opening }) {
   );
 }
 
-function Content({ data }: { data: OpeningsData }) {
+function Content({ data, api, onDone }: { data: OpeningsData; api: OpeningsApi; onDone: () => void }) {
   const [all, setAll] = useState(false);
   const head = openingsHead(data);
   const open = allOpenings(data);
@@ -62,9 +63,15 @@ function Content({ data }: { data: OpeningsData }) {
           <p>
             Öffne die Oberfläche des Routers und dort „Netzwerk“ → „Firewall“. Freigaben stehen unter
             „Portweiterleitungen“ oder „Verkehrsregeln“; nimm dort den Haken bei „Aktivieren“ weg und speichere.
-            Hat ein Gerät den Zugang selbst geöffnet, schalte UPnP im Gerät oder am Router aus. Das Panel ändert
-            am Router nichts.
+            Hat ein Gerät den Zugang selbst geöffnet, schalte UPnP im Gerät oder am Router aus. Vorhandene
+            Portfreigaben kannst du auch unten ein- und ausschalten.
           </p>
+        </details>
+      )}
+      {data.routers.some(r => r.state === 'ok') && (
+        <details className="simple-help">
+          <summary>Portfreigaben ein- und ausschalten</summary>
+          {data.routers.map(r => <PortSwitches key={r.id} router={r} api={api} onDone={onDone} />)}
         </details>
       )}
     </>
@@ -77,14 +84,14 @@ export function OpeningsCard({ api, initial = null }: { api: OpeningsApi; initia
 }
 
 function AdminCard({ api, initial }: { api: OpeningsApi; initial: OpeningsData | null }) {
-  const { data, error, busy, refresh } = useOpenings(api, initial);
+  const { data, error, busy, refresh, reload } = useOpenings(api, initial);
   const readAt = data && data.routers.length > 0 ? Math.min(...data.routers.map(r => r.read_at)) : null;
   return (
     <section className="simple-card openings">
       <h2>Aus dem Internet erreichbar</h2>
       {error && <div className="simple-note" role="status">{error} {data && 'Angezeigt wird der letzte Stand.'}</div>}
       {!data && !error && <div className="simple-note" role="status">Wird geprüft …</div>}
-      {data && <Content data={data} />}
+      {data && <Content data={data} api={api} onDone={reload} />}
       {(data || error) && (
         <button type="button" className="simple-link" disabled={busy} onClick={refresh}>
           {busy ? 'Wird geprüft …' : 'Neu prüfen'}

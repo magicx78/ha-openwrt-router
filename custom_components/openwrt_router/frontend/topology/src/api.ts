@@ -837,6 +837,8 @@ function adaptIntelligenceMeta(raw: unknown): TopologyData['intelligence'] {
 /** HA hass object — only the parts we need. */
 export interface HassLike {
   callApi<T>(method: 'GET' | 'POST', path: string, parameters?: Record<string, unknown>): Promise<T>;
+  /** Home Assistant's own way to call an action (used for switches only, remote/switchApi.ts). */
+  callService?(domain: string, service: string, data?: Record<string, unknown>, target?: { entity_id: string }, notifyOnError?: boolean): Promise<unknown>;
   user?: { is_admin?: boolean };
   /** Language of the user's Home Assistant profile, e.g. "de" or "en-GB". */
   language?: string;
