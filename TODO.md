@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.69.2
+Stand: 2026-12-28 · Version: v1.70.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -1333,13 +1333,13 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
     2026-12-27). Ältere `miniupnpd`-Pakete schreiben sie nirgends auf; das bleibt eine Grenze.
 - [x] **9. VPN-Status** (mittel, Administratoren). WireGuard: verbunden ja/nein, letzter Kontakt,
   Verkehr je Gegenstelle. Nur lesend (docs/vpn-status.md), mit simulierten Routern geprüft.
+  - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des
+    letzten Kontakts und Datenmengen stehen da.
 - [x] **Fernzugriff schalten** (2026-12-28, Wunsch des Nutzers): WireGuard, DuckDNS und vorhandene Portfreigaben sehen
   und schalten, auch per Automation, Meldung bei Störung (docs/remote-access.md). Geprüft mit simulierten Routern, im
   Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echte Router offen.
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
-  - [x] Am echten Panel geprüft (1.63.0, 2026-12-27): Tunnel läuft, Name der Gegenstelle, Zeitpunkt des
-    letzten Kontakts und Datenmengen stehen da.
 
 ---
 
