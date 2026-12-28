@@ -75,6 +75,13 @@ OTHER: Final = "other"
 RECHECK: Final = "recheck"  # weak, but the phone may only cling to a far router
 PLACE_IN: Final = "place_in"  # a further router into this measured room
 PLACE_BETWEEN: Final = "place_between"  # half way towards the serving router
+PLACE_NEAR: Final = "place_near"  # no Wi-Fi there: one further router closer to it
+
+# No steady link in a room: whatever was heard there in this time still counts.
+UNSTEADY_WINDOW_S: Final = 60.0
+UNSTEADY_MIN_SAMPLES: Final = 3
+# Stands for "nothing usable was heard"; the panel shows words, not this number.
+NO_LEVEL_DBM: Final = -100
 
 
 @dataclass(frozen=True)
@@ -105,11 +112,13 @@ class Room:
     better: str | None = None
     # A measured room right next to this one, named by the user.
     near: str | None = None
+    # No steady Wi-Fi: the phone was hardly heard or kept changing routers.
+    lost: bool = False
 
     @property
     def quality(self) -> str:
         """``good``, ``fair`` or ``poor`` as everywhere in the panel."""
-        return _signal_quality(self.signal)
+        return POOR if self.lost else _signal_quality(self.signal)
 
     def as_dict(self) -> dict[str, Any]:
         """For the answer; the store leaves ``quality`` out."""
@@ -193,6 +202,17 @@ def room_level(run: Sequence[Reading]) -> int | None:
     return round(median(r.signal for r in run))
 
 
+def unsteady_level(readings: Sequence[Reading], now: float) -> int | None:
+    """The median across all access points, or None when hardly anything was heard.
+
+    Between good routers a phone may change often: that room is fine.
+    """
+    recent = [r.signal for r in readings if now - r.at <= UNSTEADY_WINDOW_S]
+    if len(recent) < UNSTEADY_MIN_SAMPLES:
+        return None
+    return round(median(recent))
+
+
 def is_confirmed(run: Sequence[Reading], routers: int) -> bool:
     """Did the phone choose this router here, or bring it from elsewhere?"""
     if routers <= 1:
@@ -236,6 +256,7 @@ def room_from_store(raw: Any) -> Room | None:
         confirmed=raw.get("confirmed") is True,
         better=optional("better"),
         near=optional("near"),
+        lost=raw.get("lost") is True,
     )
 
 
@@ -276,6 +297,8 @@ def advice(rooms: Sequence[Room]) -> list[dict[str, Any]]:
         near = by_id.get(room.near or "")
         if near is not None and near.signal >= PLACE_MIN_DBM:
             groups.setdefault((PLACE_IN, near.id), []).append(room)
+        elif room.lost:
+            groups.setdefault((PLACE_NEAR, room.id), []).append(room)
         else:
             groups.setdefault((PLACE_BETWEEN, room.router_id), []).append(room)
     out: list[dict[str, Any]] = [

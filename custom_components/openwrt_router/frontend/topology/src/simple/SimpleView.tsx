@@ -62,6 +62,7 @@ import type { ChoiceApi } from '../choice/choiceModel';
 import { TroubleCard } from '../trouble/TroubleCard';
 import type { TroubleApi } from '../trouble/troubleModel';
 import { PlacementCard } from '../placement/PlacementCard';
+import { loadWalk } from '../placement/walkStore';
 import type { PlacementApi } from '../placement/placementApi';
 import { InternetHelp } from '../helpcheck/InternetHelp';
 import type { HelpApi } from '../helpcheck/helpModel';
@@ -223,6 +224,8 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
 
 export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
+  // The page was reloaded in the middle of a walk: go on there.
+  const [walkRuns] = useState(() => loadWalk() !== null);
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
   const records = useRecordApi();
@@ -356,7 +359,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {replace && <Fold hint="Ein neuer übernimmt die Aufgaben eines kaputten"><ReplaceRouterCard api={replace} /></Fold>}
 
-        {placement && !data.noRouters && <Fold hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?"><PlacementCard api={placement} /></Fold>}
+        {placement && !data.noRouters && <Fold hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?" opened={walkRuns}><PlacementCard api={placement} /></Fold>}
 
         {links && !data.noRouters && <Fold><LinksCard api={links} /></Fold>}
 

@@ -4,6 +4,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Rundgang zum Aufstellen der Router:** Ein Ort ohne WLAN ist jetzt selbst ein Ergebnis. Kommt 45 Sekunden lang keine
+  Messung zustande, steht dort „Kein stabiles WLAN“ mit einem Rat, wo ein weiterer Router hilft; ohne Verbindung wird es
+  nachgetragen, und man kann schon weitergehen.
+
+### Fixed
+
+- **Rundgang brach ab,** wenn die Seite neu lud, zum Beispiel beim Wechsel des Netzes oder der App. Er geht jetzt weiter,
+  auch mit dem Raum, der gerade gemessen wird.
+
 ## [1.77.0] - 2026-12-28
 
 ### Changed

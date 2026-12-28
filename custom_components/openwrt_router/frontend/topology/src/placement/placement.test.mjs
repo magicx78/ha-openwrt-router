@@ -15,7 +15,7 @@ let M;
 before(async () => {
   mkdirSync(dirname(outFile), { recursive: true });
   await build({
-    stdin: { contents: "export * from './PlacementCard'; export * from './placementModel'; export * from './placementApi';", resolveDir: here, loader: 'ts' },
+    stdin: { contents: "export * from './PlacementCard'; export * from './placementModel'; export * from './placementApi'; export * from './walkStore';", resolveDir: here, loader: 'ts' },
     bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: outFile, logLevel: 'silent',
     external: ['react', 'react-dom'], define: { 'import.meta.env.DEV': 'false' },
   });
@@ -86,6 +86,7 @@ test('requests go to the placement routes', async () => {
   await client.find();
   await client.sample('m1', true);
   await client.keep('m1', 'Bad');
+  await client.unsteady('m1', 'Laube');
   await client.near('a', null);
   await client.remove(null);
   assert.deepEqual(calls.map(c => c.slice(0, 3)), [
@@ -93,6 +94,7 @@ test('requests go to the placement routes', async () => {
     ['POST', 'openwrt_router/placement/find', {}],
     ['POST', 'openwrt_router/placement/sample', { mac: 'm1', restart: true }],
     ['POST', 'openwrt_router/placement/room', { mac: 'm1', name: 'Bad' }],
+    ['POST', 'openwrt_router/placement/room', { mac: 'm1', name: 'Laube', unsteady: true }],
     ['POST', 'openwrt_router/placement/near', { id: 'a', near: null }],
     ['POST', 'openwrt_router/placement/remove', { id: null }],
   ]);
@@ -128,4 +130,32 @@ test('the walk says plainly that only a kept room counts', () => {
   assert.doesNotMatch(line(['Bad']), /place-kept--none/);
   // Before the first walk there is nothing to report.
   assert.doesNotMatch(card(home()), /place-kept/);
+});
+
+test('a room without steady Wi-Fi is a result in words, not a number', () => {
+  const lost = room('Laube', -100, { quality: 'poor', lost: true, router: '' });
+  const data = home({ rooms: [lost], advice: [{ kind: 'place_near', rooms: ['Laube'], place: null, router: null }] });
+  assert.match(card(data), /Kein stabiles WLAN: Laube/);
+  assert.doesNotMatch(card(data, true), /-100/);
+  assert.equal(M.placementHead(data).tone, 'warn');
+});
+
+test('a walk survives a reload, an old or broken one does not come back', () => {
+  const mem = new Map();
+  const s = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) };
+  const walk = { mac: 'm1', until: 5000, room: 'Bad', pending: ['Laube'], kept: ['Flur'] };
+  M.saveWalk(walk, s);
+  assert.deepEqual(M.loadWalk(1000, s), walk);
+  assert.equal(M.loadWalk(5000, s), null);
+  M.saveWalk(null, s);
+  assert.equal(M.loadWalk(1000, s), null);
+  for (const bad of ['{', '[]', '{"until":"x"}', '{"until":99999999999}']) {
+    mem.set(M.WALK_KEY, bad);
+    assert.equal(M.loadWalk(1000, s), null);
+  }
+});
+
+test('a request without an answer ends by itself', async () => {
+  await assert.rejects(M.withTimeout(new Promise(() => {}), 5), err => err.status === null);
+  assert.equal(await M.withTimeout(Promise.resolve(1), 5), 1);
 });

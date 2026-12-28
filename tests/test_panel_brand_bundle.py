@@ -183,6 +183,8 @@ BUNDLE_VERSIONS = {
     "2b1874ce105cbb956b8ab007d436b367595f0618f1c9c48e6d5d430c1a312be0": "20261228-dhcpfix-2",
     # 1.77.0: all parts of the release together
     "5731d33351078d6c86f1211d831b3ff83a3d8fc88ffe636dea13d6c2ca7ea601": "20261228-r177-1",
+    # walk with a phone: goes on after a reload, no Wi-Fi is a result
+    "ee9de082f895fc3613c31069519e222db99a9e66c49572667ff521aa9b556041": "20261228-walk-2",
 }
 
 CDN_HOSTS = (

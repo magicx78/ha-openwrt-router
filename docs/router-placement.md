@@ -10,7 +10,10 @@ Enterprise, „Aufstellen“. Beides nur für Administratoren, weil die Seite ze
 2. In einen Raum gehen, Namen wählen (Vorschläge sind die Bereiche von Home Assistant), „Raum messen und
    speichern“ tippen und kurz stehen bleiben, bei aktivem Handy etwa zehn Sekunden. Der Empfang, der beim Gehen
    angezeigt wird, zählt allein nicht: Die Karte sagt, was gespeichert ist, auch nach „Rundgang beenden“.
-3. Nach einigen Räumen steht unter „Das hilft“, was zu tun ist.
+   Lädt die Seite dabei neu, etwa weil das Handy das Netz oder die App wechselt, geht der Rundgang dort weiter.
+3. Klappt eine Messung 45 Sekunden lang nicht, steht der Raum als „Kein stabiles WLAN“ in der Liste. Ohne jede
+   Verbindung wird das nachgetragen, sobald das Handy wieder im WLAN ist; man kann schon weitergehen.
+4. Nach einigen Räumen steht unter „Das hilft“, was zu tun ist.
 
 ## Welches Gerät ist das Handy?
 
@@ -62,6 +65,7 @@ Daraus folgen die Regeln (`placement_model.py`):
 | Schwach, das Handy ist aber seit mehr als 3 Minuten an diesem Router | WLAN am Handy aus und an, dann neu messen. Es kann am alten Router hängen geblieben sein. |
 | Schwach und bestätigt, ein direkt benachbarter Raum hat mindestens −70 dBm | weiterer Router in diesen Raum |
 | Schwach und bestätigt, kein solcher Raum bekannt | weiterer Router auf halbem Weg zum jetzigen Router |
+| Kein stabiles WLAN, kein passender Nachbarraum bekannt | weiterer Router näher an den Raum, dort wo der Empfang noch mindestens mittel ist |
 
 Mit nur einem Router gilt ein schwacher Raum sofort als bestätigt. Hört laut `usteer` ein anderer Router das Handy
 mindestens 8 dB stärker (`client_stability.sticky_candidates`), nennt die Karte ihn. `usteer` sagt nicht, wie alt
@@ -73,6 +77,8 @@ seine Werte sind; es ist nur ein Hinweis zur neuen Messung und ändert den Rat n
   von −70 dBm für die Verbindung des neuen Routers ist angenommen, nicht gemessen.
 - Gemessen wird, wie der Router das Handy hört. Das Handy sendet schwächer als der Router und zeigt oft einige dB
   andere Werte. Ein anderes Handy misst anders.
+- Ist Home Assistant während einer Messung selbst weg, etwa beim Neustart, sieht das aus wie fehlendes WLAN. Dann den
+  Raum neu messen.
 - Router, die nur über SSH abgefragt werden oder `iwinfo assoclist` nicht erlauben, liefern hier keinen Wert.
 
 ## Technik
@@ -82,11 +88,12 @@ seine Werte sind; es ist nur ein Hinweis zur neuen Messung und ändert den Rat n
 | `GET` | Geräte im WLAN, Räume, Rat; kein Router-Aufruf |
 | `POST /find` | wer sich gerade neu verbunden hat; liest einmal die WLAN-Liste jedes Routers |
 | `POST /sample` | ein Messwert; erst der zuletzt bekannte Zugangspunkt, sonst alle Router |
-| `POST /room` | die letzten Messwerte als Raum speichern; Werte vom Browser werden nicht angenommen |
+| `POST /room` | die letzten Messwerte als Raum speichern; Werte vom Browser werden nicht angenommen. Mit `unsteady` sagt die Seite nur, dass keine Messung zustande kam: Es zählt der Median aller Router aus höchstens 60 Sekunden; unter 3 Werten oder bei schwachem Median heißt der Raum „kein stabiles WLAN“ |
 | `POST /near`, `POST /remove` | Nachbarraum nennen, Räume löschen |
 
 An den Routern wird nichts geändert. Abfragen gibt es nur während eines Rundgangs, höchstens etwa eine je Sekunde;
-er endet nach 15 Minuten von selbst und ruht, solange die Seite nicht sichtbar ist. Gespeichert werden in
-Home Assistant nur Räume (Name, Stärke, Router, Band, Zeit), kein Gerät und keine Adresse.
+er endet 15 Minuten nach dem letzten Raum von selbst und ruht, solange die Seite nicht sichtbar ist. Gespeichert werden in
+Home Assistant nur Räume (Name, Stärke, Router, Band, Zeit), kein Gerät und keine Adresse. Der laufende Rundgang samt
+Adresse des Handys steht nur im Browser dieses Handys und verfällt nach 15 Minuten.
 
-Ansehen ohne Router: `npm run dev`, dann `?placementmock`, `?placementmock=empty` oder `?placementmock=good`.
+Ansehen ohne Router: `npm run dev`, dann `?placementmock`, `?placementmock=empty`, `?placementmock=nowifi` oder `?placementmock=good`.
