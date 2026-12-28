@@ -164,9 +164,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   sieben Tagen 1,0 Abbrüche je 100 Client-Stunden, die anderen Access Points am Kabel 1,5 bis 8,0. Das spricht
   für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
-- [ ] **Automatik an ap5 einschalten und überwachen,** nach dem OpenWrt-Update von ap5 und einer ruhigen
-  Zeit. Erfolg: eine Störung von dnsmasq, genau ein Neustart, Nachprüfung `verified_repaired_by_action`.
-  Rückweg: „Nur zuschauen“. (Self-Healing-Automatik)
+- [ ] **Erste automatische Reparatur an ap5 belegen:** eine Störung von dnsmasq, genau ein Neustart, Nachprüfung
+  `verified_repaired_by_action`. Eingeschaltet seit 2026-12-28, bisher keine Störung. Rückweg: „Nur zuschauen“.
+  (Self-Healing-Automatik)
 - [ ] **Danach ap2, ap3 und ap4 einzeln freigeben,** zuletzt beide Riegel in einem eigenen Pull-Request.
   Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)
 - [ ] **Roter Hinweis bei gesperrter Vorabprüfung** im echten Tab ansehen (nur bei offenem Riegel
@@ -887,6 +887,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   bleiben zu.
 - [x] **Probelauf auswerten:** am 2026-12-27 gelesen, noch leer (läuft erst seit diesem Tag, keine passende
   Störung). Er läuft auf den nicht freigegebenen Routern weiter. (Self-Healing-Automatik)
+- [x] **Automatik an ap5 eingeschaltet** (2026-12-28, 00:11 UTC, nach dem OpenWrt-Update). Erste Nacht ruhig: dnsmasq
+  läuft, keine Reparatur, keine Sperre; die Einstellung hat mehrere Neustarts von Home Assistant überstanden.
 - [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
   simulierten Routern und im Browser geprüft, beide Riegel zu.
 - [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt

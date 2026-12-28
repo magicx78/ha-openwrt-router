@@ -4803,8 +4803,10 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
 ### 19.6 Was vor einer Freigabe fehlt
 
 1. **Überwachter Lauf an einem Access Point** (ap5, über `HEAL_TRIAL`). Der Nutzer hat am 2026-12-27
-   zugestimmt und die Wahl von Zeitpunkt und Weg überlassen. Beginn erst nach dem OpenWrt-Update dieses
-   Routers und einer ruhigen Zeit danach.
+   zugestimmt und die Wahl von Zeitpunkt und Weg überlassen. Eingeschaltet am 2026-12-28 um 00:11 UTC, nach
+   dem OpenWrt-Update dieses Routers. Gelesen um 07:13 UTC: dnsmasq läuft, keine Reparatur, keine Sperre,
+   die Einstellung hat mehrere Neustarts von Home Assistant überstanden. **Offen bleibt der Beleg:** Eine
+   automatische Reparatur an echter Hardware gab es noch nicht.
 2. **Dann die übrigen Access Points,** auf denen dnsmasq läuft, einzeln über dieselbe Liste.
 3. **Zuletzt beide Riegel** in einem eigenen Pull-Request. Das Gateway bleibt ausgenommen, solange dort
    kein Neustart abgenommen ist; die Regeln aus 19.3 schließen es ohnehin aus.
@@ -4813,6 +4815,10 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
 diesem Tag, und eine passende Störung gab es seitdem nicht. Auf zwei Access Points ist dnsmasq bewusst
 aus, dort gibt es nichts zu reparieren. Echte Ausfälle sind so selten, dass Warten allein wenig
 beweist. Deshalb der überwachte Lauf an einem Router statt eines längeren Probelaufs.
+
+**Rechte am Router:** Der Neustart braucht `rc/init`. Das steht nicht in der Rechte-Datei der Integration,
+sondern kommt aus LuCI (`luci-mod-system-init` im Paket `luci-mod-system`). Ohne LuCI fehlt es; die
+Vorabprüfung fragt es vor jedem Lauf ab und hält dann an (`session_access_denied`).
 
 **Rückweg:** im Panel „Nur zuschauen“ wählen. Das wirkt sofort, auch bei einer schon begonnenen Prüfung.
 Ein Neustart des Dienstes selbst lässt sich nicht zurücknehmen.
