@@ -44,7 +44,9 @@
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; Kanäle stellt nur die automatische Kanalwahl um, ab Werk aus. |
 | 🎚️ **WLAN-Abstimmung** | Alle Router als ein WLAN: sichere Reihenfolge von Kanalwechseln, Nachbar-WLANs je Kanal, gemessene Überschneidungen, Hinweise zu Kanalbreite, Sendeleistung und Roaming. Automatische Kanalwahl: ab Werk aus, ein Administrator schaltet sie ein; dann höchstens ein sicherer Kanalwechsel je Nacht, mit Nachprüfung und Rückweg; dazu gehört, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung wegnimmt ([docs/wifi-tuning.md](docs/wifi-tuning.md)). |
 | 📍 **Geräte am besten Router** | Welche Geräte an einem anderen Router besseren Empfang hätten oder sich ständig neu anmelden, was man tun kann, und ob es am Router oder am Gerät liegt; nur Anzeige ([docs/router-choice.md](docs/router-choice.md)). |
+| 🩹 **Sorgenkinder** | Welche WLAN-Geräte immer wieder rausfliegen, mit Grund oder Vermutung und einem Rat; schlafende Geräte und Router-Wechsel zählen nicht; nur Anzeige ([docs/trouble-devices.md](docs/trouble-devices.md)). |
 | 🚶 **Hilfe beim Aufstellen** | Mit dem Handy durchs Haus gehen: Empfang je Raum in Worten, und wo ein weiterer Router hilft. Gemessen vom Router, nur lesend, nur für Administratoren ([docs/router-placement.md](docs/router-placement.md)). |
+| 🔮 **Was wäre, wenn** | Einen Router antippen und vorher sehen, was ohne ihn ausfällt: Internet, andere Router, Geräte, und wer vermutlich wechselt. Sicheres und Vermutetes getrennt, dazu die beste Reihenfolge für Neustart oder Update; nur Anzeige ([docs/router-outage.md](docs/router-outage.md)). |
 | 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten; nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
 | 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen, für alles zusammen und einzeln je DuckDNS-Eintrag, VPN-Zugang und Portfreigabe, und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
@@ -84,11 +86,17 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Änderungen zurücknehmen:** Administratoren sehen, was über Home Assistant am Netz geändert wurde, wann, von wem und wie es vorher war. Ein Tipp auf „Rückgängig“ stellt es zurück. Was nicht zurückgeht, zum Beispiel ein WLAN-Passwort, steht ehrlich dabei. Mehr dazu: [`docs/changes.md`](docs/changes.md).
 
+**Neues Gerät klopft an:** Kommt ein unbekanntes Gerät ins Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder Sperren? Handys, die nur ihre Adresse wechseln, melden sich nicht ständig neu. Ab Werk aus, jede Antwort lässt sich zurücknehmen. „Sperren“ braucht die Internet-Pause, sonst wird das Gerät nur vermerkt. Mehr dazu: [`docs/new-devices.md`](docs/new-devices.md).
+
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
 
 **VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, auch jeden Zugang einzeln, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Ein neues Handy kommt per QR-Code ins VPN ([`docs/vpn-devices.md`](docs/vpn-devices.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
 
 **„Mein Internet geht nicht“:** Ein Knopf in „Einfach“ prüft dein Gerät, WLAN, Router und Internet und sagt in einem Satz, woran es liegt und was du tun kannst. Mehr dazu: [`docs/internet-help.md`](docs/internet-help.md).
+
+**Notfallblatt:** Eine Seite zum Ausdrucken für den Fall, dass gar nichts mehr geht: was in welcher Reihenfolge neu zu starten ist, wo jeder Router steht und wen man anruft. Ohne Passwörter, dafür mit leeren Feldern für den Stift. Mehr dazu: [`docs/emergency-sheet.md`](docs/emergency-sheet.md).
+
+**Netz-Ampel:** Ein Sensor sagt grün, gelb oder rot, ob Internet und WLAN in Ordnung sind, und warum. Mit der Vorlage „Netz-Ampel“ zeigt es eine Lampe, zum Beispiel im Flur; du wählst nur die Lampe aus. Sie muss ohne Hersteller-Cloud funktionieren. Mehr dazu: [`docs/network-light.md`](docs/network-light.md).
 
 **Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
 
@@ -263,9 +271,10 @@ Lets a language model answer questions about your network ("Which router has the
 
 ### 🔔 Fertige Automationen (Blueprints)
 
-Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Dienst für die Meldung eintragen, zum Beispiel `notify.mobile_app_meinhandy`.
+Ein Klick öffnet den Import in deinem Home Assistant. Danach nur noch den Dienst für die Meldung eintragen, zum Beispiel `notify.mobile_app_meinhandy`, bei der Netz-Ampel die Lampe.
 
-- [Neues Gerät im WLAN](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_new_device_notify.yaml): meldet ein Gerät, das noch kein Router gesehen hat.
+- [Netz-Ampel](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_network_light.yaml): eine oder mehrere Lampen zeigen grün, gelb oder rot, nachts schwächer, auf Wunsch nur bei Störungen ([Anleitung](docs/network-light.md)).
+- [Neues Gerät im WLAN](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_new_device_notify.yaml): meldet ein Gerät, das noch kein Router gesehen hat. Mit Antworten auf dem Handy geht es einfacher über „Neue Geräte“ im Panel; beides zusammen meldet doppelt.
 - [Router nicht erreichbar](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_router_down_notify.yaml): eine Automation für alle Router, auf Wunsch mit Entwarnung.
 - [Internet weg](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_internet_outage_notify.yaml): meldet den Ausfall und danach, wie lange er gedauert hat.
 - [Internet mehr genutzt als sonst](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_unusual_usage_notify.yaml): meldet ungewöhnlich viel Verbrauch, höchstens einmal je Tag, Grund und Richtung.

@@ -52,6 +52,8 @@ import { LinksCard } from '../links/LinksCard';
 import type { LinksApi } from '../links/linksModel';
 import { ChoiceCard } from '../choice/ChoiceCard';
 import type { ChoiceApi } from '../choice/choiceModel';
+import { TroubleCard } from '../trouble/TroubleCard';
+import type { TroubleApi } from '../trouble/troubleModel';
 import { PlacementCard } from '../placement/PlacementCard';
 import type { PlacementApi } from '../placement/placementApi';
 import { InternetHelp } from '../helpcheck/InternetHelp';
@@ -60,6 +62,13 @@ import { NightRestCard } from '../nightrest/NightRestCard';
 import type { NightApi } from '../nightrest/nightApi';
 import { ChangesCard } from '../changes/ChangesCard';
 import type { ChangeApi } from '../changes/changeApi';
+import { SheetCard } from '../emergency/SheetCard';
+import type { SheetApi } from '../emergency/sheetApi';
+import { NewDevicesCard } from '../newcomers/NewDevicesCard';
+import type { NewApi } from '../newcomers/newApi';
+import type { NewFocus } from '../newcomers/newModel';
+import { RouterRows } from '../whatif/WhatIf';
+import type { WhatIfApi } from '../whatif/whatifModel';
 
 interface Props {
   data: TopologyData;
@@ -86,6 +95,8 @@ interface Props {
   /** Router tests; absent in tests of other cards. */
   links?: LinksApi;
   choice?: ChoiceApi;
+  /** Devices that keep dropping out. */
+  trouble?: TroubleApi;
   /** Help with placing the routers; administrators only. */
   placement?: PlacementApi;
   /** "Mein Internet geht nicht"; absent in tests of other cards. */
@@ -94,6 +105,14 @@ interface Props {
   night?: NightApi;
   /** Changes with their way back; administrators only. */
   changes?: ChangeApi;
+  /** Printed emergency sheet. */
+  sheet?: SheetApi;
+  /** New devices; administrators only. */
+  newDevices?: NewApi;
+  /** A message about a new device was tapped. */
+  newFocus?: NewFocus | null;
+  /** What stops working without a router; without it the router rows are plain. */
+  whatIf?: WhatIfApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -178,13 +197,13 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
 }
 
 const HELP: ReadonlyArray<readonly [string, string]> = [
-  ['Das Internet geht nicht', 'Tippe oben auf „Mein Internet geht nicht“. Dann werden dein Gerät, WLAN, Router und Internet geprüft, und du liest, woran es liegt und was du tun kannst.'],
+  ['Das Internet geht nicht', 'Tippe oben auf „Mein Internet geht nicht“. Dann werden dein Gerät, WLAN, Router und Internet geprüft, und du liest, woran es liegt und was du tun kannst. Damit auch andere sich helfen können, wenn gar nichts mehr geht: Drucke das „Notfallblatt“ aus.'],
   ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
-  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
+  ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, night, changes, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, changes, sheet, newDevices, newFocus, whatIf, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -290,6 +309,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {changes && !data.noRouters && <Fold hint="Was am Netz geändert wurde, mit einem Tipp zurück"><ChangesCard api={changes} refreshKey={data.timestamp} /></Fold>}
 
+        {newDevices && !data.noRouters && <Fold hint="Dein Handy fragt, wenn ein unbekanntes Gerät ins Netz kommt" opened={!!newFocus}><NewDevicesCard api={newDevices} guest={guest} refreshKey={data.timestamp} focus={newFocus} /></Fold>}
+
         {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
 
         {wifiPass && !data.noRouters && <Fold hint="Ein neues Passwort auf allen Routern zugleich"><WifiPasswordCard api={wifiPass} /></Fold>}
@@ -307,19 +328,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             tone={running < routers.length ? 'bad' : 'ok'}
             status={running < routers.length ? `${running} von ${routers.length} laufen` : routers.length === 1 ? 'Der Router läuft' : `Alle ${routers.length} laufen`}
           >
-            <ul className="simple-list simple-routers">
-              {routers.map(r => (
-                <li key={r.id} className={`simple-router simple-tone--${r.tone}`}>
-                  <span className="simple-sign" aria-hidden="true">{TONE_SIGN[r.tone]}</span>
-                  <span className="simple-device__text">
-                    <span className="simple-device__name">{r.name}</span>
-                    <span className="simple-device__sub">
-                      {r.main ? 'Hauptrouter, ' : ''}{r.label} · {countLabel(r.devices, 'Gerät', 'Geräte')}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <RouterRows routers={routers} api={data.noRouters ? undefined : whatIf} />
           </Fold>
         )}
 
@@ -327,7 +336,11 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {links && !data.noRouters && <Fold><LinksCard api={links} /></Fold>}
 
+        {trouble && !data.noRouters && <Fold><TroubleCard api={trouble} /></Fold>}
+
         {choice && !data.noRouters && <Fold><ChoiceCard api={choice} /></Fold>}
+
+        {sheet && !data.noRouters && <Fold hint="Zum Ausdrucken: was tun, wenn das Internet weg ist"><SheetCard api={sheet} topology={data} /></Fold>}
 
         {internetLog && !data.noRouters && <Fold hint="Wann und wie lange das Internet weg war"><InternetLogCard load={internetLog} refreshKey={data.timestamp} /></Fold>}
 

@@ -40,6 +40,9 @@ import {
   restoreInit,
   restoreKeyText,
   restoreReduce,
+  backupViewState,
+  canAcceptInRow,
+  driftText,
   routerRisk,
   routerViewState,
   safeFilename,
@@ -153,13 +156,25 @@ test('routerViewState covers every overview state', () => {
   assert.equal(routerViewState(router({ drift: { state: 'open', critical_count: 0 } })), 'drift');
   assert.equal(routerViewState(router({ status: 'partial' })), 'partial');
   assert.equal(routerViewState(router()), 'ok');
+  // The backup column speaks of the backup only.
+  assert.equal(backupViewState(router({ drift: { state: 'open' } })), 'ok');
+  assert.equal(backupViewState(router({ status: 'partial', drift: { state: 'open' } })), 'partial');
+  assert.equal(backupViewState(router({ status: 'failed', drift: { state: 'open' } })), 'failed');
 });
 
 test('routerRisk ranks drift, failures and stale backups', () => {
   assert.equal(routerRisk(router({ enabled: false }), NOW), 'none');
   assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 2 } }), NOW), 'critical');
   assert.equal(routerRisk(router({ status: 'failed' }), NOW), 'high');
-  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 0, unknown_count: 1 } }), NOW), 'high');
+  // The risk is that of the changes, never "high" just because something changed.
+  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 0, unknown_count: 1 } }), NOW), 'medium');
+  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 0, changes: 3, highest_risk: 'high' } }), NOW), 'high');
+  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 0, changes: 3, highest_risk: 'medium' } }), NOW), 'medium');
+  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 0, changes: 1, highest_risk: 'low' } }), NOW), 'low');
+  // Own changes are wanted; a critical one is still shown as critical.
+  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 0, changes: 2, own_count: 2, highest_risk: 'high' } }), NOW), 'low');
+  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 0, changes: 2, own_count: 1, highest_risk: 'high' } }), NOW), 'high');
+  assert.equal(routerRisk(router({ drift: { state: 'open', critical_count: 1, changes: 1, own_count: 1, highest_risk: 'critical' } }), NOW), 'critical');
   assert.equal(routerRisk(router({ last_backup_at: '2026-11-01T00:00:00Z' }), NOW), 'medium');
   assert.equal(routerRisk(router({ versions: 0, last_backup_at: null, status: 'never' }), NOW), 'medium');
   assert.equal(routerRisk(router(), NOW), 'low');
@@ -167,6 +182,18 @@ test('routerRisk ranks drift, failures and stale backups', () => {
   assert.equal(routerRisk(router({ last_backup_at: '2026-11-01T00:00:00Z', last_success_at: '2026-11-18T03:41:12Z' }), NOW), 'low');
   // An acknowledged drift is no longer a risk.
   assert.equal(routerRisk(router({ drift: { state: 'acknowledged', critical_count: 2 } }), NOW), 'low');
+});
+
+test('driftText says how many, what matters and who, canAcceptInRow keeps critical ones out', () => {
+  const r = drift => router({ drift: { drift_id: 'd1', state: 'open', critical_count: 0, ...drift } });
+  assert.equal(driftText(r({}).drift), 'Einstellungen geändert');
+  assert.equal(driftText(r({ changes: 1, own_count: 1 }).drift), '1 Einstellung geändert');
+  assert.equal(driftText(r({ changes: 4, own_count: 1, critical_count: 2 }).drift), '4 Einstellungen geändert · 2 kritisch · 1 von dir');
+  assert.equal(driftText(r({ state: 'known' }).drift), 'Als neuer Stand übernommen');
+  assert.equal(canAcceptInRow(r({ changes: 2 })), true);
+  assert.equal(canAcceptInRow(r({ changes: 2, critical_count: 1 })), false);
+  assert.equal(canAcceptInRow(r({ state: 'known' })), false);
+  assert.equal(canAcceptInRow(r({ drift_id: null })), false);
 });
 
 test('archivePath tells UCI-only routers apart', () => {
@@ -234,7 +261,7 @@ test('errorInfo never shows the server message and classifies the state', () => 
 test('busy names any operation on the router; rate_limited names the seconds', () => {
   const busy = errorInfo(new ConfigApiError(409, 'operation_in_progress', true, { reason: 'router_busy' }, 30));
   assert.equal(busy.kind, 'busy');
-  assert.match(busy.message, /anderer Vorgang \(Backup, Drift- oder Live-Prüfung\)/);
+  assert.match(busy.message, /anderer Vorgang \(Backup, Vergleich oder Live-Prüfung\)/);
   assert.equal(busy.retryAfter, 30);
 
   for (const reason of ['min_gap_backup', 'min_gap_live_check']) {

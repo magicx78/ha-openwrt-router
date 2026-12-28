@@ -33,6 +33,12 @@ export interface DriftSummary {
   driftId: string | null;
   criticalCount: number;
   unknownCount: number;
+  /** Number of changed settings; null: a check older than this field. */
+  changes: number | null;
+  /** Highest risk of the changes; null: not known. */
+  highestRisk: string | null;
+  /** Changes this integration made itself, on the user's order. */
+  ownCount: number;
   checkedAt: string | null;
   comparison: string | null;
 }

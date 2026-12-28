@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.73.0
+Stand: 2026-12-28 · Version: v1.74.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,13 +13,19 @@ Stand: 2026-12-28 · Version: v1.73.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (24)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
 - [ ] **Rundgang mit dem Handy noch einmal machen** (Karte „Router richtig aufstellen“): Der erste Versuch am 2026-12-28
   scheiterte an der Geräteauswahl, sie ist neu. Findest du dein Handy jetzt, auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
+- [ ] **Netz-Ampel an echten Lampen:** Nach dem Update einrichten (Lampen sind mit dem Nutzer abgesprochen). Danach
+  „Aktionen ausführen“ und einmal den nächsten echten Ausfall ansehen. (Netz-Ampel)
+- [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
+  auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
+- [ ] **Notfallblatt vom iPad und Handy drucken** (docs/emergency-sheet.md): im Browser mit „Drucken“, in der
+  Home-Assistant-App über „Als Datei speichern“. Vorher Orte und Telefonnummern eintragen. (Notfallblatt)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
@@ -28,6 +34,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
   Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
+- [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
+  richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -65,13 +73,21 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (67)
+### Braucht die echte Anlage (71)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
   Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
+- [ ] **Sorgenkinder nach einer Woche ansehen:** Stimmen die Geräte, die Gründe und die Startwerte (10 Abbrüche an 3 Tagen)?
+  Bleiben Handys, die kurz aus dem Haus gehen, und Batteriegeräte draußen? (docs/trouble-devices.md)
+- [ ] **„Neue Geräte“ eine Woche laufen lassen:** Wie viele Nachrichten kommen, melden sich bekannte Handys mit neuer Adresse
+  wieder, fehlt ein neues Gerät? „Sperren“ erst, wenn der Nutzer die Internet-Pause möchte. (Neue Geräte)
+- [ ] **Was wäre, wenn: nach dem Einspielen ansehen.** Stimmen die Router hinter ap2 und ap4 und die Kabelgeräte, wird der
+  Platz von Home Assistant erkannt, und passt die Reihenfolge? (Was wäre, wenn)
+- [ ] **Was wäre, wenn: mit einem echten Neustart vergleichen,** zum Beispiel beim nächsten Router-Update: Wechseln die Geräte,
+  bei denen „wechselt vermutlich“ steht? Danach den Startwert −80 dBm anpassen. (Was wäre, wenn)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -269,10 +285,16 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (1)
+### Machbar ohne echte Hardware (3)
 
 - [ ] **DHCP, Firewall und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
   (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
+- [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
+  sieht der Hauptrouter beide am selben Port, kennt `firmware_model.place` das Hintereinander nicht.
+  `whatif_model.best_order` kann es schon. (Router-Updates per Klick)
+- [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
+  wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
+  (Router-Updates per Klick)
 
 ### In einem eigenen Thread oder Pull-Request (1)
 
@@ -293,7 +315,7 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (59)
+### Nur Idee oder bekannte Grenze (60)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
@@ -475,6 +497,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       Firewall, Dropbear und Ähnlichem ohne Poll-Spur erscheinen erst bei der manuellen Prüfung
       oder beim Vergleich mit dem aktuellen Stand. Prüfen, ob ein seltener Lauf alle 14
       Configs nachziehen soll. (Configuration Manager)
+- [ ] **Tägliche Sicherung schluckt offene Änderungen:** Ohne übernommenen Stand ist die neueste
+      Sicherung die Basis. Sichert der Tageslauf einen noch nicht bestätigten Stand, ist der nächste
+      Vergleich sauber. Prüfen, ob die Basis bis zur Bestätigung stehen bleiben soll.
+      (Configuration Manager)
 - [ ] **Externer Collector ohne Token-Handarbeit** (Idee): Das ist die einzige Stelle, an der ein
       Nutzer ein Token anlegen muss (geprüft 2026-12-27; freiwillig, für fortgeschrittene Nutzer).
       Ein Knopf könnte Benutzer und Zugang selbst anlegen, einmal zum Kopieren zeigen und auf
@@ -576,6 +602,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Bewertung neu gewichtet und erklärt:** Infos, bestätigte Hinweise und Geräte, die längst weg sind, drücken sie nicht
   mehr in den roten Bereich; das Panel sagt, was die Zahl senkt und was man tun kann (`tests/test_security_score.py`).
 
+### Neue Geräte (2026-12-28, docs/new-devices.md)
+
+- [x] **„Neues Gerät klopft an“:** Nachricht aufs Handy mit Erlauben, Gäste-WLAN, Sperren; Karte in „Einfach“ und „Experte“.
+  Geprüft mit simulierten Routern, im Test-Home-Assistant mit Test-Handy und im Browser; Router-Teil der Sperre in der VM.
+- [x] **Blueprint und Karte melden doppelt:** steht in README, Blueprint und docs/new-devices.md.
+
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 
 - [x] Regeln, Speicher, Karte in „Einfach“ und Tab in „Experte“ (`night_*.py`, `src/nightrest/`).
@@ -658,6 +690,19 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
   neu gestartet (nennt auf 2,4 GHz jetzt die richtigen Nachbarn), usteer auf ap3 nur für das Haupt-WLAN
   eingerichtet (die anderen Router sehen ap3), Haupt-WLAN an ap5 auf 5 GHz nur noch auf Kanal 100. Kein Gerät verloren.
+
+### Sorgenkinder (2026-12-28, docs/trouble-devices.md)
+
+- [x] Zählung ohne Schlafen, Weggehen, Router-Wechsel und Ausfälle, Gründe, Karte in „Einfach“, Abschnitt in „Stabilität“.
+  Geprüft mit fünf simulierten Tagen an zwei Routern und im Browser (Rechner, iPad, Handy).
+- [ ] An der echten Anlage nach einer Woche ansehen (oben unter „Braucht die echte Anlage“).
+
+### Was wäre, wenn (2026-12-28, docs/router-outage.md)
+
+- [x] Folgen eines Router-Ausfalls in „Einfach“ und „Experte“, sicher und vermutlich getrennt, dazu die beste Reihenfolge.
+- [x] Mit drei simulierten Routern in einem Test-Home-Assistant geprüft. Dabei gefunden und behoben: Ein Access Point hinter
+  einem anderen galt als dessen Nachbar, wenn beide am selben Port des Hauptrouters zu sehen sind.
+- [ ] Nach dem Einspielen ansehen und mit einem echten Neustart vergleichen (oben unter „Braucht die echte Anlage“).
 
 ### Hilfe beim Aufstellen (2026-12-28, docs/router-placement.md)
 
@@ -812,6 +857,19 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Letzter Schritt kürzer:** Empfehlung zuerst, Liste der Funktionen darunter (2026-12-28).
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
   Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
+
+### Notfallblatt (2026-12-28, docs/emergency-sheet.md)
+
+- [x] **Blatt zum Ausdrucken in „Einfach“,** mit Orten und Telefonnummern, die ein Administrator einträgt; deutsch und
+  englisch. Druckansicht in Chromium für Computer, iPad und Handy geprüft, auch in einem Test-Home-Assistant mit
+  simuliertem Router.
+- [ ] Vom echten iPad und Handy drucken, auch aus der App (oben unter „Braucht den Nutzer“).
+
+### Netz-Ampel (2026-12-28, docs/network-light.md)
+
+- [x] **Sensor und Blueprint** gebaut; mit Tests, im echten Home-Assistant-Kern und in einem Test-Home-Assistant mit zwei
+  simulierten Routern durchgespielt (kurzer Aussetzer, Internet weg, Router aus, WAN getrennt).
+- [ ] **An einer echten Lampe** (steht oben unter „Offen“).
 
 ### „Mein Internet geht nicht“ (2026-12-28, docs/internet-help.md)
 
@@ -1258,6 +1316,9 @@ Ausgeliefert. Nutzerdoku: `docs/configuration-manager.md`.
       Ältere Home-Assistant-Backups bleiben, wie sie sind: An diese Kopien kommt die Integration nicht.
 - [x] **Ausgang des SSH-Archivwegs merken** (2026-12-27): Die Anzeige folgt dem letzten echten Versuch. Die
       Lauf-Entscheidung bleibt bewusst: Jeder Lauf fragt weiter, damit das Archiv ohne Zutun wiederkommt.
+- [x] **Änderungen am Router verständlich** (2026-12-28): Risiko passt zu den Funden, eigene Änderungen
+      tragen „Von dir geändert“, „Übernehmen“ steht in der Zeile, der alte Stand bleibt zum Vergleichen
+      erhalten (`tests/test_core_drift.py`).
 - [x] Phase 1: Backup (Archiv, UCI-Snapshot, Inventar), Zeitplan, Dienst
       `openwrt_router.create_config_backup`, Versionen mit Dedup und GFS-Aufbewahrung (Core),
       Drift mit Bereichen und Risikostufen, Diff, Restore-Prüfung, Sensoren, Panel-Tab

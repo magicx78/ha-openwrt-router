@@ -1135,7 +1135,7 @@ class BaselineRule(StrEnum):
 
     EXPLICIT = "explicit"  # caller named baseline_backup_id
     KNOWN_ACK = "known_ack"  # newest DriftAck with state KNOWN
-    NEWEST_VALID = "newest_valid"  # newest usable version
+    NEWEST_VALID = "newest_valid"  # newest usable version not made for a drift
 
 
 class InstallationKeyState(StrEnum):
@@ -1176,6 +1176,7 @@ class KeepReason(StrEnum):
 
     PROTECTED = "protected"
     NEWEST_VALID = "newest_valid"
+    BASELINE = "baseline"  # a drift is measured against it
     DAILY = "daily"  # newest usable version of one of the last N days
     WEEKLY = "weekly"  # ... of one of the last N ISO weeks
     MONTHLY = "monthly"  # ... of one of the last N calendar months
@@ -2848,6 +2849,7 @@ def plan_retention(
     *,
     now: datetime | None = None,
     max_bytes: int | None = None,
+    baselines: Iterable[str] = (),
 ) -> RetentionResult:
     """Decide which versions of one router the core's prune run deletes.
 
@@ -2855,7 +2857,9 @@ def plan_retention(
     counted in ITS time zone. ``max_bytes`` is an extra size limit (the
     store's per-router limit); the effective limit is the smaller one.
 
-    1. Always kept: protected versions and the newest usable version.
+    1. Always kept: protected versions, the newest usable version and
+       ``baselines`` (versions a drift is measured against; without them the
+       difference could no longer be shown).
     2. GFS: the newest usable version of each day/week/month in the window.
        Count/age: usable versions newest first while within ``max_age`` and
        ``max_versions`` (protected and newest usable count first), THEN
@@ -2864,8 +2868,8 @@ def plan_retention(
     3. Unusable versions never represent a period; in GFS mode they stay
        (``recent_failed``) while inside the daily window. GFS never thins a
        usable manual or pre_* version (``KeepReason.MANUAL``).
-    4. Over the size limit: evict kept versions except protected and newest
-       usable: unusable first, then the oldest; manual/pre_* versions only
+    4. Over the size limit: evict kept versions except those of 1:
+       unusable first, then the oldest; manual/pre_* versions only
        after every other one, and if that frees more than needed, the newest
        of the others stay; no newer version is skipped to keep an older one
        within a group. Still over: ``over_limit``, nothing forced. Every
@@ -2906,6 +2910,9 @@ def plan_retention(
             keep(record.backup_id, KeepReason.PROTECTED)
     if newest_usable is not None:
         keep(newest_usable.backup_id, KeepReason.NEWEST_VALID)
+    baseline_ids = seen & set(baselines)
+    for version_id in baseline_ids:
+        keep(version_id, KeepReason.BASELINE)
 
     if policy.uses_gfs:
         today = when.date()
@@ -2967,7 +2974,10 @@ def plan_retention(
         evictable = [
             r
             for r in chrono
-            if r.backup_id in reasons and not r.protected and r is not newest_usable
+            if r.backup_id in reasons
+            and not r.protected
+            and r is not newest_usable
+            and r.backup_id not in baseline_ids
         ]
         # unusable first, then oldest (chrono order inside each group);
         # versions GFS keeps for their reason (manual/pre_*) go last.
@@ -3147,7 +3157,9 @@ def select_baseline(
 
     An explicit id must name a usable version of this router (else
     ValueError). A KNOWN ack whose version is gone or no longer usable is
-    skipped. None if the router has no usable version at all.
+    skipped. A version made for a drift (reason ``drift``) holds a state
+    nobody confirmed: it is the newest usable one only if there is no other.
+    None if the router has no usable version at all.
     """
     usable = {r.backup_id: r for r in records if r.router_id == router_id and r.usable}
     if explicit_backup_id is not None:
@@ -3179,7 +3191,11 @@ def select_baseline(
             drift_id=known[0].drift_id,
             decided_at=known[0].ts,
         )
-    newest = max(usable.values(), key=lambda r: r.created_at, default=None)
+    newest = max(
+        usable.values(),
+        key=lambda r: (r.reason is not BackupReason.DRIFT, r.created_at),
+        default=None,
+    )
     if newest is None:
         return None
     return Baseline(
@@ -3548,6 +3564,8 @@ class DriftReport:
     baseline_rule: BaselineRule | None = None
     critical_count: int = 0  # changes the provider rates critical
     unknown_count: int = 0  # changes the provider cannot classify
+    highest_risk: str | None = None  # of the comparable changes (core)
+    own_count: int = 0  # changes this integration made itself (core_drift)
     secrets_comparable: bool = True
     rebaseline: bool = False
     comparison: DriftComparison = DriftComparison.COMPLETE
@@ -3567,7 +3585,7 @@ class DriftReport:
         check_token("drift_id", self.drift_id, optional=True)
         if self.drifted and self.drift_id is None:
             raise ValueError("a drift needs a drift_id")
-        for name in ("critical_count", "unknown_count"):
+        for name in ("critical_count", "unknown_count", "own_count"):
             value = getattr(self, name)
             if not isinstance(value, int) or isinstance(value, bool) or value < 0:
                 raise ValueError(f"{name} must be a non-negative int")
@@ -3611,6 +3629,8 @@ class DriftReport:
             ),
             "critical_count": self.critical_count,
             "unknown_count": self.unknown_count,
+            "highest_risk": self.highest_risk,
+            "own_count": self.own_count,
             "secrets_comparable": self.secrets_comparable,
             "rebaseline": self.rebaseline,
             "comparison": self.comparison.value,

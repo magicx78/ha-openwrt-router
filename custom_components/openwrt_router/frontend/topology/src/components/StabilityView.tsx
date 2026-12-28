@@ -41,6 +41,7 @@ import {
 } from '../utils/stability';
 import { ClientStabilityDetail, Score } from './ClientStabilityDetail';
 import { TermList } from '../glossary/Glossary';
+import { TroubleSection } from '../trouble/TroubleCard';
 
 type Section = 'clients' | 'aps' | 'settings';
 
@@ -552,6 +553,7 @@ export function StabilityView({ api, refreshKey, routers, onOpenIncident }: Prop
         ))}
       </div>
       {error && <div className="diag-error">{error}</div>}
+      {section === 'clients' && <TroubleSection api={api} onOpen={setOpenMac} />}
       {section === 'clients' && <ClientTable api={api} tick={tick} onOpen={setOpenMac} />}
       {section === 'aps' && <ApComparison api={api} tick={tick} nameOf={nameOf} />}
       {section === 'settings' && <Settings data={settings} onSave={save} />}
