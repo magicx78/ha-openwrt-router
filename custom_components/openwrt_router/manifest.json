@@ -30,7 +30,7 @@
     "asyncssh>=2.22.0",
     "pysnmp>=7.1.22,<8"
   ],
-  "version": "1.76.0",
+  "version": "1.77.0",
   "zeroconf": [
     {
       "type": "_ssh._tcp.local.",
