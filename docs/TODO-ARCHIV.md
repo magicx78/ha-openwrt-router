@@ -194,6 +194,9 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   Funkmodule oben, usteer nennt je Sender 8 Nachbarn).
 - [x] `ssid_list` von usteer auch an ap7 gesetzt, WLAN-Datei und ihre Sicherungen an ap2 bis ap5 nur noch für den
   Administrator lesbar (2026-12-28, mit Ja des Nutzers, ohne WLAN-Unterbrechung).
+- [x] Roaming-Prüfung am echten Panel angesehen (1.82.0, 2026-12-28, nur lesend): Das Haupt-WLAN zeigt „Hinweis“ mit
+  zehn Stationen auf sechs Routern, genau die zwei erwarteten Hinweise (erstes WPA, Schlüssel-Nachrichten) und zehn Regeln
+  in Ordnung. Die alten Schlüssellisten erscheinen nicht mehr. Die fünf anderen WLANs stehen auf „nicht eingerichtet“.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
