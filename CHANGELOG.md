@@ -4,6 +4,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Automatische Kanalwahl schrieb an Routern mit den Rechten der Integration nichts.** Diese Rechte erlauben
+  `uci set`, aber nicht `uci commit`. Der erste echte Lauf (ap-Gerät, 160 auf 80 MHz) endete darum mit
+  „vom Router abgelehnt“ und die Automatik pausierte; am Router änderte sich nichts. Jetzt fragt die Integration
+  zuerst, ob sie speichern darf, ohne etwas vorzumerken. Darf sie es nicht, gehen dieselben drei Befehle über
+  SSH (`uci set`, `uci commit wireless`, `wifi reload`), wie bei den WLAN-Schaltern. Ohne SSH bleibt es bei
+  „abgelehnt“, und es steht nichts vorgemerkt im Router.
+
 ## [1.69.0] - 2026-12-27
 
 ### Added

@@ -46,6 +46,7 @@ async def test_a_width_change_is_exactly_set_and_commit_of_one_value():
     api = _Api()
     assert await async_set_radio_htmode(api, "radio1", "HE80") is True
     assert api.calls == [
+        ("uci", "commit", {"config": "wireless"}),
         (
             "uci",
             "set",
@@ -53,6 +54,7 @@ async def test_a_width_change_is_exactly_set_and_commit_of_one_value():
         ),
         ("uci", "commit", {"config": "wireless"}),
     ]
+    assert api.ssh == []
     assert api.reloads == 1 and api.reverted == 0
     assert "set_radio_htmode" in api.wifi_actions
 
@@ -85,9 +87,59 @@ async def test_any_other_width_is_refused_without_a_call(section, htmode):
 
 async def test_a_refused_commit_takes_the_staged_width_back():
     api = _Api()
-    api.fail.add("commit")
+    api.fail_commit = 2
     assert await async_set_radio_htmode(api, "radio1", "HE80") is False
     assert api.reverted == 1 and api.reloads == 0
+
+
+# --- routers whose rpcd rights do not allow "uci commit" (1.69.1) ----------------------
+
+
+async def test_without_the_commit_right_nothing_is_staged_and_ssh_does_it():
+    api = _Api()
+    api.denied.add("commit")
+    assert await async_set_radio_htmode(api, "radio1", "HE80") is True
+    # one question over rpcd, no "uci set" there: nothing stays staged
+    assert api.calls == [("uci", "commit", {"config": "wireless"})]
+    assert api.ssh == [
+        "uci set wireless.radio1.htmode=HE80 && uci commit wireless && wifi reload"
+    ]
+    assert api.reverted == 0
+
+
+async def test_the_channel_goes_the_same_way():
+    from custom_components.openwrt_router.api import async_set_radio_channel
+
+    api = _Api()
+    api.denied.add("commit")
+    assert await async_set_radio_channel(api, "radio0", 6) is True
+    assert api.ssh == [
+        "uci set wireless.radio0.channel=6 && uci commit wireless && wifi reload"
+    ]
+
+
+async def test_ssh_that_fails_is_a_refused_write():
+    api = _Api()
+    api.denied.add("commit")
+    api.ssh_rc = 1
+    assert await async_set_radio_htmode(api, "radio1", "HE80") is False
+
+    async def no_ssh(*_args, **_kwargs):
+        raise OSError("no route")
+
+    api._asyncssh_run = no_ssh  # type: ignore[method-assign]
+    assert await async_set_radio_htmode(api, "radio1", "HE80") is False
+
+
+@pytest.mark.parametrize(
+    ("section", "htmode"),
+    [("radio1; reboot", "HE80"), ("radio1", "HE80;reboot"), ("$(id)", "HE80")],
+)
+async def test_nothing_unchecked_reaches_the_shell(section, htmode):
+    api = _Api()
+    api.denied.add("commit")
+    assert await async_set_radio_htmode(api, section, htmode) is False
+    assert api.ssh == [] and api.calls == []
 
 
 def test_the_width_call_has_one_caller():
@@ -446,7 +498,7 @@ async def test_whole_way_narrow_check_and_done():
     a = site.routers["a"]
     assert a.ifaces[0]["htmode"] == "HE80" and a.ifaces[0]["channel"] == 36
     assert a.api.wireless["radio1"]["htmode"] == "HE80"
-    assert [c[1] for c in a.api.calls] == ["get", "set", "commit"]
+    assert [c[1] for c in a.api.calls] == ["get", "commit", "set", "commit"]
     assert site.routers["b"].api.calls == []
     assert "von 160 auf 80 MHz" in site.notes[-1]
     assert site.sleeps == 1  # the radio was back at the first look
@@ -497,7 +549,7 @@ async def test_whole_way_router_silent_after_the_width_write_asks_for_a_person()
     site.routers["a"].dies = True
     record = await site.night()
     assert record["result"] == "rollback_failed"
-    assert site.htmodes("a") == ["HE80", "HE160"]
+    assert site.htmodes("a") == ["HE80"]  # the router took nothing after it
     assert site.auto.paused == "rollback_failed"
     assert "Bitte nachsehen" in site.notes[-1]
     calls = {n: len(r.api.calls) for n, r in site.routers.items()}
@@ -542,3 +594,47 @@ def test_notification_in_english():
     }
     _title, text = eng.notification_text(record, "en")
     assert text == "a: channel width narrowed from 160 to 80 MHz (channel 36, phy1)."
+
+
+def _ssh_site() -> _WideSite:
+    """The real installation's case: rpcd may not commit, SSH works."""
+    site = _WideSite()
+    for router in site.routers.values():
+        router.api.denied.update({"commit", "revert"})
+    return site
+
+
+async def test_whole_way_over_ssh_narrow_check_and_done():
+    site = _ssh_site()
+    record = await site.night()
+    assert record["result"] == "done" and record["applied"] == 1
+    a = site.routers["a"]
+    assert a.ifaces[0]["htmode"] == "HE80"
+    assert a.api.wireless["radio1"]["htmode"] == "HE80"
+    assert a.api.ssh == [
+        "uci set wireless.radio1.htmode=HE80 && uci commit wireless && wifi reload"
+    ]
+    assert not [c for c in a.api.calls if c[1] == "set"]
+    assert site.routers["b"].api.ssh == []
+
+
+async def test_whole_way_over_ssh_radio_keeps_160_mhz_and_is_put_back():
+    site = _ssh_site()
+    site.routers["a"].deaf = True
+    record = await site.night()
+    assert record["result"] == "rolled_back"
+    assert [c.split("=")[1].split(" ")[0] for c in site.routers["a"].api.ssh] == [
+        "HE80",
+        "HE160",
+    ]
+    assert site.routers["a"].api.wireless["radio1"]["htmode"] == "HE160"
+
+
+async def test_whole_way_without_commit_right_and_without_ssh_changes_nothing():
+    site = _ssh_site()
+    site.routers["a"].api.ssh_rc = 255
+    record = await site.night()
+    assert record["result"] == "write_refused"
+    a = site.routers["a"]
+    assert a.api.wireless["radio1"]["htmode"] == "HE160"
+    assert not [c for c in a.api.calls if c[1] == "set"]  # nothing staged
