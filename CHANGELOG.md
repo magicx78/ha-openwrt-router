@@ -96,6 +96,18 @@ All notable changes to the OpenWrt Router integration will be documented in this
   oben, die Liste der geprüften Funktionen darunter. Der Titel bei fehlenden Rechten heißt „Home Assistant den
   Zugriff erlauben“ statt „Dem Router fehlen Rechte“.
 
+### Added
+
+- **WLAN-Nachtruhe** ([docs/wifi-night-rest.md](docs/wifi-night-rest.md)). Gewählte WLANs, zum Beispiel das
+  Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an. Ab Werk aus; ein Administrator richtet sie im
+  Panel ein („Einfach“ und „Experte“): WLANs, Uhrzeiten, Tage, dazu ein Knopf „nur für diese Nacht“ einschalten.
+  - Morgens kommt das WLAN auch dann zurück, wenn Home Assistant oder der Router in der Zwischenzeit aus war.
+    Klappt es nach 15 Minuten nicht, erscheint ein Hinweis unter „Reparaturen“.
+  - Hängen Kameras, Melder oder andere Smart-Home-Geräte in dem WLAN, warnt die Karte vorher und nennt sie.
+  - WLANs, über die Router oder Home Assistant selbst verbunden sind, lassen sich nicht auswählen.
+  - Von Hand ausgeschaltete WLANs bleiben morgens aus.
+  - Die automatische Kanalwahl setzt aus, solange die Nachtruhe ein Funkmodul stilllegt.
+
 ## [1.70.0] - 2026-12-28
 
 ### Added

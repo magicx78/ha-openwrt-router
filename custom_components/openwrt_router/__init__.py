@@ -192,6 +192,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_wifi_password(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No change of the Wi-Fi password (%s)", type(err).__name__)
+    # Wi-Fi night rest: off until an administrator switches it on.
+    try:
+        from .night_engine import async_setup_night_rest
+
+        await async_setup_night_rest(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No Wi-Fi night rest (%s)", type(err).__name__)
     # Internet usage in plain terms: two routes, they read memory only.
     try:
         from .usage_views import async_register_usage_views
@@ -1458,7 +1465,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     """Set up a switch entry on its own, a router entry through the chain."""
     if is_switch_entry(entry):
         return await _switch_setup.async_setup_switch_entry(hass, entry)
-    return await _async_setup_entry_router(hass, entry)
+    ok = await _async_setup_entry_router(hass, entry)
+    if ok is not False:
+        # Wi-Fi night rest: after the follow controller, which it asks
+        try:
+            from .night_engine import async_setup_night_router
+
+            async_setup_night_router(hass, entry)
+        except Exception as err:  # noqa: BLE001 - the router works on
+            _LOGGER.warning(
+                "The Wi-Fi night rest leaves out '%s' (%s)",
+                entry.title,
+                type(err).__name__,
+            )
+    return ok
 
 
 @wraps(_async_unload_entry_router)
@@ -1475,6 +1495,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     if is_switch_entry(entry):
         await _switch_setup.async_remove_switch_entry(hass, entry)
         return
+    # Wi-Fi night rest: a removed router gets its networks back first
+    try:
+        from .night_engine import async_get_night_rest
+
+        if (night := async_get_night_rest(hass)) is not None:
+            await night.async_forget_router(entry.entry_id)
+    except Exception as err:  # noqa: BLE001 - the removal goes on
+        _LOGGER.warning("Wi-Fi night rest not cleaned up (%s)", type(err).__name__)
     await _async_remove_entry_router(hass, entry)
     # Weekly report: the removed router's records and rows go too
     try:

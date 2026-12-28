@@ -59,6 +59,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
+- [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
+  Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
 ### Braucht die echte Anlage (58)
 
@@ -555,8 +557,18 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       zählt keine Bytes je Kabelgerät. Anwesenheit am Kabel gibt es als eigene Funktion. (Traffic Analytics)
 - [ ] **B7a Alte Reconnect-Zählung ablösen:** bewusst nicht. Der Sensor `unstable_clients` würde dabei seine
       Bedeutung ändern und ohne die Client-Stabilität ausfallen. Beide Zählungen bleiben. (Client-Stabilität)
+- [ ] **Nachtruhe als Schalter oder Zeitplan-Helfer in Home Assistant,** damit Automationen sie steuern können.
+  Heute gehen Automationen mit den vorhandenen WLAN-Schaltern. (WLAN-Nachtruhe)
+- [ ] **Grenze:** Den Zeitplan führt Home Assistant aus. Bleibt es dauerhaft aus, bleibt das WLAN aus
+  (`docs/wifi-night-rest.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (WLAN-Nachtruhe)
 
 ## Themen: Hintergrund und Erledigtes
+
+### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
+
+- [x] Regeln, Speicher, Karte in „Einfach“ und Tab in „Experte“ (`night_*.py`, `src/nightrest/`).
+- [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`), dazu im Test-Home-Assistant im Browser:
+      ausgeschaltet, Home Assistant und Router über den Morgen hart beendet, danach ging das WLAN etwa 75 Sekunden nach dem Router wieder an.
 
 ### 1.67.0 an der echten Anlage (2026-12-27, nur angesehen)
 

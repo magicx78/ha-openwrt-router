@@ -1095,6 +1095,10 @@
       "title": "Switch {switch}: Abfrage der Schutz-Einstellungen abgeschaltet",
       "description": "Der Switch {switch} ist neu gestartet, direkt nachdem eine Abfrage seiner Schutz-Einstellungen ({kinds}) gescheitert war. Zur Sicherheit stellt die Integration diese Abfrage nicht mehr.\n\nPortwerte, Datenverkehr und Sturm-Erkennung laufen weiter. Um die Abfrage erneut zu versuchen, lade den Switch-Eintrag neu. Startet der Switch dann wieder neu, lass sie aus und melde den Entwicklern Switch-Modell und Firmware."
     },
+    "night_rest_still_off": {
+      "title": "WLAN nach der Nachtruhe noch aus",
+      "description": "Diese WLANs sollten seit dem Ende der WLAN-Nachtruhe wieder an sein, der Router meldet sie aber nicht als an: {networks}.\n\nHome Assistant versucht es weiter. Ist der Router aus oder nicht erreichbar, schalte ihn ein oder prüfe seine Verbindung. Du kannst das WLAN auch direkt am Router einschalten.\n\nDieser Hinweis verschwindet von selbst, sobald die WLANs an sind."
+    },
     "follow_out_of_sync": {
       "title": "Router folgen {master} nicht",
       "description": "{count} Router haben eine Änderung des Master-Routers {master} nicht übernommen: {followers}. Den Grund je Router zeigt das Attribut follow am WLAN-Schalter des Masters (offline, not_switchable, refused_busy, failed). Ein Router, der offline war, wird nach seiner Rückkehr nachgezogen, wenn das Nachziehen an ist.\n\nDieser Hinweis verschwindet von selbst, sobald alle Folger wieder mit dem Master übereinstimmen."

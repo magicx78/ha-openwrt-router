@@ -56,6 +56,8 @@ import { PlacementCard } from '../placement/PlacementCard';
 import type { PlacementApi } from '../placement/placementApi';
 import { InternetHelp } from '../helpcheck/InternetHelp';
 import type { HelpApi } from '../helpcheck/helpModel';
+import { NightRestCard } from '../nightrest/NightRestCard';
+import type { NightApi } from '../nightrest/nightApi';
 
 interface Props {
   data: TopologyData;
@@ -86,6 +88,8 @@ interface Props {
   placement?: PlacementApi;
   /** "Mein Internet geht nicht"; absent in tests of other cards. */
   help?: HelpApi;
+  /** Wi-Fi night rest; the card hides itself from users while it is off. */
+  night?: NightApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -176,7 +180,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, night, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -283,6 +287,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
 
         {wifiPass && !data.noRouters && <Fold hint="Ein neues Passwort auf allen Routern zugleich"><WifiPasswordCard api={wifiPass} /></Fold>}
+
+        {night && !data.noRouters && <Fold hint="WLANs nachts aus, morgens wieder an"><NightRestCard api={night} refreshKey={data.timestamp} /></Fold>}
 
         {usage && !data.noRouters && <Fold><UsageCard api={usage} /></Fold>}
 
