@@ -1,7 +1,7 @@
 # Netz-Ampel
 
 Ein Sensor für das ganze Heimnetz: grün, gelb oder rot, mit einem Satz, warum. Dazu eine fertige
-Automation, die ihn an einer Lampe zeigt, zum Beispiel im Flur.
+Automation, die ihn an einer oder mehreren Lampen zeigt, zum Beispiel im Flur.
 
 | Farbe | Bedeutung |
 |---|---|
@@ -15,7 +15,8 @@ Code: `lamp_model.py` (Regeln), `lamp_entities.py` (Sensor),
 ## Lampe einrichten
 
 1. [Vorlage „Netz-Ampel“ importieren](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fmagicx78%2Fha-openwrt-router%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fopenwrt_network_light.yaml).
-2. Lampe auswählen und speichern. Mehr ist nicht nötig.
+2. Eine oder mehrere Lampen auswählen und speichern. Mehr ist nicht nötig. Lampen mit verschiedenen
+   Einstellungen (zum Beispiel im Schlafzimmer nachts ganz aus) bekommen je eine eigene Automation.
 3. Zum Ausprobieren im Menü der Automation „Aktionen ausführen“ wählen: Die Lampe zeigt nacheinander
    Grün, Gelb und Rot und ist danach wieder wie vorher.
 
@@ -36,6 +37,7 @@ Code: `lamp_model.py` (Regeln), `lamp_entities.py` (Sensor),
 | Grün leuchten, solange alles gut ist | an | An: Die Lampe gehört der Ampel. Aus: Du benutzt sie normal; nur bei Gelb und Rot wird sie übernommen, danach leuchtet sie eine Minute grün und ist wieder wie vorher |
 | Nachts | schwach, 22 bis 7 Uhr, 5 % | schwach leuchten, nichts anzeigen oder wie am Tag |
 | Helligkeit am Tag | 60 % | |
+| Wieder einschalten, wenn die Lampe ausgeht | aus | Für LEDs, die sich selbst ausschalten, zum Beispiel in einem Wandschalter nach dem Antippen |
 
 Schaltest du die Lampe von Hand aus, bleibt sie aus, bis sich die Farbe ändert oder die Nacht endet.
 
@@ -71,6 +73,7 @@ Attribute: `message` (der Satz, deutsch oder englisch nach der Sprache von Home 
 - Ohne Messung gibt es keine Farbe. Nach einem Neustart von Home Assistant ist der Sensor kurz „unbekannt“; ein
   Problem von vorher bleibt stehen, bis neu gemessen ist. Bleibt er zehn Minuten ohne Aussage, geht die Lampe aus.
 - Antwortet beim Start von Home Assistant gar kein Router, gibt es den Sensor erst, wenn einer antwortet.
-- Startet Home Assistant mitten in einer Störung neu, ist vergessen, wie die Lampe vorher war. Sie geht danach aus.
+- Startet Home Assistant mitten in einer Störung neu, ist vergessen, wie die Lampe vorher war. Eine Farblampe geht
+  danach aus, eine Lampe ohne Farbe bleibt, wie sie ist.
 - Schwacher Empfang einzelner Geräte färbt die Ampel nicht. Das zeigt die Ansicht „Einfach“.
 - Läuft Home Assistant selbst nicht, ändert sich die Lampe nicht.

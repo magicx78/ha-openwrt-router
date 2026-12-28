@@ -30,7 +30,12 @@ def _quick(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """The same blueprint without its waiting times."""
     monkeypatch.setattr(frame._hass, "hass", frame._hass.hass)
     text = (tb.FOLDER / NAME).read_text()
-    for wait in ('delay: "00:01:00"', 'delay: "00:00:03"', 'for: "00:10:00"'):
+    for wait in (
+        'delay: "00:01:00"',
+        'delay: "00:00:03"',
+        'for: "00:10:00"',
+        'for: "00:00:10"',
+    ):
         assert text.count(wait) == 1
         text = text.replace(wait, f"{wait.split(':')[0]}: {{milliseconds: 60}}")
     folder = tmp_path / "quick"
@@ -64,7 +69,7 @@ class Lamp:
             if not data or "brightness_pct" in data
             else data
         )
-        self.set("on", **data)
+        self.set("on", color_mode="xy", **data)
 
 
 @asynccontextmanager
@@ -149,7 +154,7 @@ async def test_switched_off_by_hand_stays_off(tmp_path: Path) -> None:
 
 async def test_restart_during_trouble_does_not_keep_red(tmp_path: Path) -> None:
     async with ampel(tmp_path, keep_green=False) as (hass, lamp):
-        lamp.set("on", rgb_color=RED)  # from before the restart
+        lamp.set("on", color_mode="xy", rgb_color=RED)  # from before the restart
         await show(hass, "red")
         assert scenes(hass) == 0
         await show(hass, "green")
@@ -245,3 +250,81 @@ async def test_started_by_hand(tmp_path: Path, modes: list[str]) -> None:
         if modes != ["onoff"]:
             assert hass.states.get(LAMP).attributes["brightness"] == 200
         assert scenes(hass) == 0
+
+
+@pytest.mark.parametrize(
+    ("modes", "inputs", "colour"),
+    [(["onoff"], {}, "yellow"), (COLOUR, {"night_mode": "off", **NIGHT}, "red")],
+)
+async def test_a_lamp_that_showed_nothing_is_left_alone(
+    tmp_path: Path, modes: list[str], inputs: dict[str, Any], colour: str
+) -> None:
+    async with ampel(tmp_path, modes, keep_green=False, **inputs) as (hass, lamp):
+        await show(hass, "green", colour, "green")
+        assert lamp.did == []
+
+
+async def test_several_lamps_at_once(tmp_path: Path) -> None:
+    """A colour lamp in use, a white one that is off, one without an answer."""
+    spot, gone = "light.spot", "light.weg"
+    async with ampel(tmp_path, lamp=[LAMP, spot, gone], keep_green=False) as (
+        hass,
+        _lamp,
+    ):
+        did: list[tuple[str, str]] = []
+
+        async def serve(call: ServiceCall) -> None:
+            ids = call.data["entity_id"]
+            for entity_id in [ids] if isinstance(ids, str) else ids:
+                old = hass.states.get(entity_id)
+                assert old is not None
+                did.append((entity_id, call.service))
+                hass.states.async_set(
+                    entity_id,
+                    call.service.removeprefix("turn_"),
+                    {
+                        "supported_color_modes": old.attributes[
+                            "supported_color_modes"
+                        ],
+                        "color_mode": "xy",
+                        **{k: v for k, v in call.data.items() if k != "entity_id"},
+                    },
+                )
+
+        for service in ("turn_on", "turn_off"):
+            hass.services.async_register("light", service, serve)
+        hass.states.async_set(spot, "off", {"supported_color_modes": ["brightness"]})
+        hass.states.async_set(gone, "unavailable")
+        await show(hass, "green", "red")
+        assert did == [(LAMP, "turn_on"), (spot, "turn_on")]
+        assert scenes(hass) == 2
+        # the third one comes back during the trouble
+        hass.states.async_set(gone, "off", {"supported_color_modes": COLOUR})
+        await hass.async_block_till_done()
+        assert did[2:] == [(gone, "turn_on")]
+        await show(hass, "green")
+        assert hass.states.get(LAMP).attributes["color_temp_kelvin"] == 2700
+        assert hass.states.get(spot).state == "off"
+        assert hass.states.get(gone).state == "off"
+        assert scenes(hass) == 0
+
+
+@pytest.mark.parametrize(("come_back", "again"), [(True, [(GREEN, 60)]), (False, [])])
+async def test_a_lamp_that_switches_itself_off(
+    tmp_path: Path, come_back: bool, again: list[Any]
+) -> None:
+    async with ampel(tmp_path, come_back=come_back) as (hass, lamp):
+        await show(hass, "green")
+        lamp.did.clear()
+        lamp.set("off")
+        await asyncio.sleep(0.15)
+        await hass.async_block_till_done()
+        assert lamp.did == again
+
+
+async def test_no_loop_while_there_is_nothing_to_show(tmp_path: Path) -> None:
+    async with ampel(tmp_path, ["onoff"], come_back=True) as (hass, lamp):
+        await show(hass, "green", "green")
+        await asyncio.sleep(0.3)
+        await hass.async_block_till_done()
+        assert len(lamp.did) <= 2

@@ -1,9 +1,9 @@
 blueprint:
   name: OpenWrt Netz-Ampel (Lampe)
   description: >
-    Eine Lampe zeigt, ob Internet und WLAN in Ordnung sind. Grün: alles gut. Gelb:
-    das Internet läuft, aber etwas stimmt nicht. Rot: kein Internet. Du musst nur die
-    Lampe auswählen, der Rest ist schon eingestellt.
+    Eine oder mehrere Lampen zeigen, ob Internet und WLAN in Ordnung sind. Grün: alles
+    gut. Gelb: das Internet läuft, aber etwas stimmt nicht. Rot: kein Internet. Du musst
+    nur die Lampen auswählen, der Rest ist schon eingestellt.
 
 
     Zum Ausprobieren die fertige Automation speichern und im Menü oben rechts auf
@@ -25,9 +25,10 @@ blueprint:
     min_version: 2026.2.0
   input:
     lamp:
-      name: Lampe
+      name: Lampen
       selector:
         entity:
+          multiple: true
           filter:
             - domain: light
     keep_green:
@@ -84,6 +85,14 @@ blueprint:
               min: 1
               max: 100
               unit_of_measurement: "%"
+        come_back:
+          name: Wieder einschalten, wenn die Lampe ausgeht
+          description: >
+            Für LEDs, die sich selbst ausschalten, zum Beispiel in einem Wandschalter nach
+            dem Antippen. Von Hand ausschalten geht dann nicht mehr.
+          default: false
+          selector:
+            boolean:
         network_light:
           name: Netz-Ampel
           description: Nur ändern, wenn du den Sensor „Netz-Ampel“ umbenannt hast.
@@ -121,11 +130,17 @@ triggers:
     from: unavailable
     to: ["on", "off"]
     id: lamp_back
+  - trigger: state
+    entity_id: !input lamp
+    to: "off"
+    for: "00:00:10"
+    id: went_off
 
 variables:
-  lamp: !input lamp
+  chosen: !input lamp
   sensor: !input network_light
   keep_green: !input keep_green
+  come_back: !input come_back
   night_mode: !input night_mode
   night_start: !input night_start
   night_end: !input night_end
@@ -133,144 +148,177 @@ variables:
   day_brightness: !input day_brightness
   why: "{{ trigger.id | default('test') }}"
   colour: "{{ states(sensor) }}"
-  after_problem: >-
-    {{ why in ['colour', 'nothing'] and trigger.from_state is not none
-       and trigger.from_state.state in ['yellow', 'red'] }}
+  from_colour: >-
+    {{ trigger.from_state.state
+       if why in ['colour', 'nothing'] and trigger.from_state is not none else '' }}
   colours: {green: [0, 255, 0], yellow: [255, 160, 0], red: [255, 0, 0]}
-  kind: >-
-    {% set modes = state_attr(lamp, 'supported_color_modes') or [] %}
-    {{ 'colour' if modes | select('in', ['hs', 'rgb', 'rgbw', 'rgbww', 'xy']) | list
-       else 'white' if modes | reject('eq', 'onoff') | list else 'plain' }}
   night: >-
     {% set t = now().strftime('%H:%M:%S') %}
     {{ (night_start <= t < night_end) if night_start <= night_end
        else (t >= night_start or t < night_end) }}
-  # Brightness in percent; 0: the light shows nothing.
-  level: >-
+  # One row per lamp that answers. level: brightness in percent, 0 shows nothing.
+  # scene: what the lamp was like before the network light took it. That scene
+  # exists only while the lamp is taken, and not after a restart of Home Assistant.
+  lamps: >-
+    {% set ns = namespace(rows=[]) %}
     {% set dark = night and night_mode == 'dim' %}
     {% set base = (night_brightness if dark else day_brightness) | int %}
-    {% if colour not in colours or (night and night_mode == 'off') %} 0
-    {% elif colour == 'green' and (kind != 'colour' or not keep_green) %} 0
-    {% elif kind == 'colour' or (kind == 'white' and colour == 'red') %} {{ base }}
-    {% elif kind == 'white' %} {{ [1, base // 4] | max }}
-    {% else %} {{ 100 if colour == 'red' and not dark else 0 }}
-    {% endif %}
-  # What the lamp was like before the network light took it. It exists only
-  # while the lamp is taken, and not after a restart of Home Assistant.
-  scene_id: "openwrt_{{ this.entity_id | replace('.', '_') }}"
-  kept: "{{ states['scene.' ~ scene_id] is not none }}"
+    {% set quiet = colour not in colours or (night and night_mode == 'off') %}
+    {% for id in ([chosen] if chosen is string else chosen) if has_value(id) %}
+      {% set modes = state_attr(id, 'supported_color_modes') or [] %}
+      {% set kind = 'colour'
+           if modes | select('in', ['hs', 'rgb', 'rgbw', 'rgbww', 'xy']) | list
+           else 'white' if modes | reject('eq', 'onoff') | list else 'plain' %}
+      {% set level = 0 if quiet
+           else (base if colour != 'green' or keep_green else 0) if kind == 'colour'
+           else 0 if colour == 'green'
+           else (base if colour == 'red' else [1, base // 4] | max) if kind == 'white'
+           else 100 if colour == 'red' and not dark else 0 %}
+      {% set ns.rows = ns.rows + [{'id': id, 'kind': kind, 'level': level,
+           'scene': 'openwrt_' ~ (this.entity_id ~ '_' ~ id) | replace('.', '_')}] %}
+    {% endfor %}
+    {{ ns.rows }}
+  test_scene: "openwrt_{{ this.entity_id | replace('.', '_') }}_test"
 
 conditions:
-  - "{{ has_value(lamp) }}"
+  - "{{ lamps | count > 0 and (come_back or why != 'went_off') }}"
 
 actions:
-  - choose:
+  - if: "{{ why == 'test' }}"
+    then:
       # Started by hand: show every colour once.
-      - conditions: "{{ why == 'test' }}"
-        sequence:
-          - action: scene.create
-            data:
-              scene_id: "{{ scene_id }}_test"
-              snapshot_entities: ["{{ lamp }}"]
+      - action: scene.create
+        data:
+          scene_id: "{{ test_scene }}"
+          snapshot_entities: "{{ lamps | map(attribute='id') | list }}"
+      - repeat:
+          for_each: [green, yellow, red]
+          sequence:
+            - variables:
+                step: "{{ repeat.item }}"
+            - repeat:
+                for_each: "{{ lamps }}"
+                sequence:
+                  - variables:
+                      kind: "{{ repeat.item.kind }}"
+                      lit: >-
+                        {{ kind == 'colour' or step == 'red'
+                           or (kind == 'white' and step == 'yellow') }}
+                  - action: "light.turn_{{ 'on' if lit else 'off' }}"
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ repeat.item.id }}"
+                    data: >-
+                      {{ {} if kind == 'plain' or not lit
+                         else {'rgb_color': colours[step],
+                               'brightness_pct': day_brightness | int}
+                         if kind == 'colour'
+                         else {'brightness_pct': day_brightness | int if step == 'red'
+                               else [1, day_brightness | int // 4] | max} }}
+            - delay: "00:00:03"
+      - action: scene.turn_on
+        target:
+          entity_id: "scene.{{ test_scene }}"
+      - action: scene.delete
+        target:
+          entity_id: "scene.{{ test_scene }}"
+    else:
+      # Lamps that show something now.
+      - repeat:
+          for_each: >-
+            {% set back = trigger.entity_id if why in ['lamp_back', 'went_off'] else none %}
+            {% set ns = namespace(rows=[]) %}
+            {% for l in lamps if l.level > 0 and back in [none, l.id]
+                 and not (why == 'evening' and is_state(l.id, 'off')) %}
+              {% set ns.rows = ns.rows + [l] %}
+            {% endfor %}
+            {{ ns.rows }}
+          sequence:
+            - if: >-
+                {{ not keep_green and states['scene.' ~ repeat.item.scene] is none
+                   and (is_state(repeat.item.id, 'off') or from_colour == 'green') }}
+              then:
+                - action: scene.create
+                  data:
+                    scene_id: "{{ repeat.item.scene }}"
+                    snapshot_entities: ["{{ repeat.item.id }}"]
+            - action: light.turn_on
+              continue_on_error: true
+              target:
+                entity_id: "{{ repeat.item.id }}"
+              data: >-
+                {{ {'rgb_color': colours[colour], 'brightness_pct': repeat.item.level}
+                   if repeat.item.kind == 'colour'
+                   else {'brightness_pct': repeat.item.level}
+                   if repeat.item.kind == 'white' else {} }}
+
+      # Lamps that show nothing now.
+      - variables:
+          done: "{{ lamps | selectattr('level', 'eq', 0) | list }}"
+          taken: >-
+            {% set ns = namespace(rows=[]) %}
+            {% for l in done if states['scene.' ~ l.scene] is not none %}
+              {% set ns.rows = ns.rows + [l] %}
+            {% endfor %}
+            {{ ns.rows }}
+          # Home Assistant restarted during the trouble: how the lamp was is
+          # forgotten. If it still has the colour of the trouble, it goes off.
+          forgotten: >-
+            {% set over = from_colour in ['yellow', 'red']
+                          or (why == 'evening' and colour in ['yellow', 'red']) %}
+            {% set ns = namespace(ids=[]) %}
+            {% for l in done if over and l not in taken and l.kind == 'colour'
+                 and state_attr(l.id, 'color_mode') != 'color_temp' %}
+              {% set rgb = state_attr(l.id, 'rgb_color') or [0, 0, 255] %}
+              {% if rgb[0] > 200 and rgb[1] < 200 and rgb[2] < 60 %}
+                {% set ns.ids = ns.ids + [l.id] %}
+              {% endif %}
+            {% endfor %}
+            {{ ns.ids }}
+      - if: "{{ keep_green or forgotten | count > 0 }}"
+        then:
           - repeat:
-              for_each: [green, yellow, red]
+              for_each: >-
+                {{ done | map(attribute='id') | list if keep_green else forgotten }}
               sequence:
-                - choose:
-                    - conditions: "{{ kind == 'colour' }}"
-                      sequence:
-                        - action: light.turn_on
-                          target:
-                            entity_id: !input lamp
-                          data:
-                            rgb_color: "{{ colours[repeat.item] }}"
-                            brightness_pct: !input day_brightness
-                    - conditions: "{{ kind == 'white' and repeat.item != 'green' }}"
-                      sequence:
-                        - action: light.turn_on
-                          target:
-                            entity_id: !input lamp
-                          data:
-                            brightness_pct: >-
-                              {{ day_brightness | int if repeat.item == 'red'
-                                 else [1, day_brightness | int // 4] | max }}
-                    - conditions: "{{ repeat.item == 'red' }}"
-                      sequence:
-                        - action: light.turn_on
-                          target:
-                            entity_id: !input lamp
-                  default:
-                    - action: light.turn_off
-                      target:
-                        entity_id: !input lamp
-                - delay: "00:00:03"
-          - action: scene.turn_on
-            target:
-              entity_id: "scene.{{ scene_id }}_test"
-          - action: scene.delete
-            target:
-              entity_id: "scene.{{ scene_id }}_test"
-
-      # The lamp was switched off by hand: the evening does not light it again.
-      - conditions: "{{ why == 'evening' and is_state(lamp, 'off') }}"
-        sequence: []
-
-      - conditions: "{{ level > 0 }}"
-        sequence:
-          - if: >-
-              {{ not keep_green and not kept
-                 and (is_state(lamp, 'off')
-                      or (why == 'colour' and trigger.from_state is not none
-                          and trigger.from_state.state == 'green')) }}
-            then:
-              - action: scene.create
-                data:
-                  scene_id: "{{ scene_id }}"
-                  snapshot_entities: ["{{ lamp }}"]
-          - action: light.turn_on
-            target:
-              entity_id: !input lamp
-            data: >-
-              {{ {'rgb_color': colours[colour], 'brightness_pct': level}
-                 if kind == 'colour' else
-                 {'brightness_pct': level} if kind == 'white' else {} }}
-
-      # Nothing to show, and the lamp belongs to the network light.
-      - conditions: "{{ keep_green }}"
-        sequence:
-          - action: light.turn_off
-            target:
-              entity_id: !input lamp
-
+                - action: light.turn_off
+                  continue_on_error: true
+                  target:
+                    entity_id: "{{ repeat.item }}"
       # The trouble is over: green for a minute, then as before.
-      - conditions: "{{ kept }}"
-        sequence:
-          - if: >-
-              {{ after_problem and colour == 'green' and kind == 'colour'
-                 and is_state(lamp, 'on') and not night }}
-            then:
-              - action: light.turn_on
-                target:
-                  entity_id: !input lamp
-                data:
-                  rgb_color: "{{ colours.green }}"
-                  brightness_pct: !input day_brightness
-              - delay: "00:01:00"
-          # Switched off by hand meanwhile: it stays off.
-          - if: "{{ is_state(lamp, 'on') }}"
-            then:
-              - action: scene.turn_on
-                target:
-                  entity_id: "scene.{{ scene_id }}"
-          - action: scene.delete
-            target:
-              entity_id: "scene.{{ scene_id }}"
-
-      # Home Assistant restarted during the trouble: how the lamp was is forgotten.
-      - conditions: "{{ after_problem or (why == 'evening' and colour in ['yellow', 'red']) }}"
-        sequence:
-          - action: light.turn_off
-            target:
-              entity_id: !input lamp
+      - if: >-
+          {{ from_colour in ['yellow', 'red'] and colour == 'green' and not night
+             and taken | selectattr('kind', 'eq', 'colour') | list | count > 0 }}
+        then:
+          - repeat:
+              for_each: "{{ taken | selectattr('kind', 'eq', 'colour') | list }}"
+              sequence:
+                - if: "{{ is_state(repeat.item.id, 'on') }}"
+                  then:
+                    - action: light.turn_on
+                      continue_on_error: true
+                      target:
+                        entity_id: "{{ repeat.item.id }}"
+                      data:
+                        rgb_color: "{{ colours.green }}"
+                        brightness_pct: !input day_brightness
+          - delay: "00:01:00"
+      - repeat:
+          for_each: "{{ taken }}"
+          sequence:
+            # Switched off by hand meanwhile: it stays off.
+            - if: "{{ is_state(repeat.item.id, 'on') }}"
+              then:
+                - action: scene.turn_on
+                  continue_on_error: true
+                  target:
+                    entity_id: "scene.{{ repeat.item.scene }}"
+            # Without an answer the lamp keeps its scene until it is back.
+            - if: "{{ has_value(repeat.item.id) }}"
+              then:
+                - action: scene.delete
+                  target:
+                    entity_id: "scene.{{ repeat.item.scene }}"
 
 # A change during the green minute counts at once.
 mode: restart

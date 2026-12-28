@@ -17,8 +17,8 @@ erledigte Punkte dazu stehen unten unter „Themen“.
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
-- [ ] **Netz-Ampel an einer echten Lampe:** Der Nutzer sagt, welche Lampe es sein soll (ohne Hersteller-Cloud). Vorher wird
-  keine Automation angelegt. Danach „Aktionen ausführen“ und einmal den nächsten echten Ausfall ansehen. (Netz-Ampel)
+- [ ] **Netz-Ampel an echten Lampen:** Nach dem Update einrichten (Lampen sind mit dem Nutzer abgesprochen). Danach
+  „Aktionen ausführen“ und einmal den nächsten echten Ausfall ansehen. (Netz-Ampel)
 - [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
   auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
