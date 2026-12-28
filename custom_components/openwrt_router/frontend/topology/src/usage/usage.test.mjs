@@ -129,3 +129,11 @@ test('the client asks the two routes', async () => {
   await api.enable();
   assert.deepEqual(calls.map(c => c.slice(0, 2)), [['GET', 'openwrt_router/usage'], ['POST', 'openwrt_router/usage/enable']]);
 });
+
+test('the table of days starts with the first measured day', () => {
+  const day = (date, measured_s) => ({ date, measured_s, down: null, up: null, complete: false });
+  const dates = days => M.measuredDays(days).map(d => d.date);
+  assert.deepEqual(dates([day('1', 0), day('2', 60), day('3', 0), day('4', 9)]), ['2', '3', '4']);
+  assert.deepEqual(dates([day('1', 0), day('2', 0)]), ['2'], 'today stays');
+  assert.deepEqual(dates([]), []);
+});

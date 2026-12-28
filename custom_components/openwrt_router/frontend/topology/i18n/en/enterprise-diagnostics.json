@@ -52,8 +52,8 @@
   "nicht gemessen: {0}": "not measured: {0}",
   "Einschätzung von Home Assistant:": "Home Assistant's assessment:",
   "Manuelle Diagnose": "Manual diagnosis",
-  "Home Assistant misst die gewählten, bestätigten Ziele einmal sofort. Es werden nur Ziele aus Ihrer Zielliste verwendet; freie Adressen sind nicht möglich.": "Home Assistant measures the selected, confirmed targets once, right away. Only targets from your target list are used; free addresses are not possible.",
-  "Die Netzwerkdiagnose ist aus. Schalten Sie sie unter „Einstellungen“ ein.": "Network diagnostics is off. Turn it on under “Settings”.",
+  "Home Assistant misst die gewählten, bestätigten Ziele einmal sofort. Es werden nur Ziele aus deiner Zielliste verwendet; freie Adressen sind nicht möglich.": "Home Assistant measures the selected, confirmed targets once, right away. Only targets from your target list are used; free addresses are not possible.",
+  "Die Netzwerkdiagnose ist aus. Schalte sie unter „Einstellungen“ ein.": "Network diagnostics is off. Turn it on under “Settings”.",
   "Es sind noch keine Messziele eingerichtet. Ohne Ziele ist keine Diagnose möglich.": "No targets have been set up yet. Without targets no diagnosis is possible.",
   "Messziele": "Targets",
   "Diagnose läuft…": "Diagnosis running…",
@@ -81,7 +81,7 @@
   "Sie prüft die Kette Router, Gateway, WAN, Internet und DNS. Dazu liest sie Daten, die die Router ohnehin liefern, und misst von Home Assistant aus bestätigte Ziele. Solange sie aus ist, wird nichts gemessen und kein Wert berechnet: es gibt hier weder einen Qualitätswert noch eine Aussage über den Zustand des Netzes.": "It checks the chain of router, gateway, WAN, internet and DNS. For this it reads data that the routers provide anyway and measures confirmed targets from Home Assistant. While it is off, nothing is measured and no value is calculated: there is neither a quality score nor a statement about the state of the network here.",
   "Schaltet ein…": "Turning on…",
   "Netzwerkdiagnose einschalten": "Turn on network diagnostics",
-  "Messziele und Intervall stellen Sie danach unter „Einstellungen“ ein. Anfangs ist nichts davon aktiv.": "You then set targets and interval under “Settings”. None of this is active at first.",
+  "Messziele und Intervall stellst du danach unter „Einstellungen“ ein. Anfangs ist nichts davon aktiv.": "You then set targets and interval under “Settings”. None of this is active at first.",
   "Nur ein Administrator kann die Netzwerkdiagnose einschalten.": "Only an administrator can turn on network diagnostics.",
   "{0} Die Netzwerkdiagnose ist Administratoren vorbehalten, solange die Topologie nicht in den Optionen der Integration für alle Benutzer freigegeben ist.": "{0} Network diagnostics is reserved for administrators as long as the topology has not been opened to all users in the options of the integration.",
   "Kein Zugriff.": "No access.",
@@ -251,7 +251,7 @@
   "Name, den DNS-Messungen abfragen (ohne ihn wird kein DNS-Ziel gemessen)": "Name that DNS measurements look up (without it no DNS target is measured)",
   "Pfad, den HTTP-Messungen abrufen": "Path that HTTP measurements load",
   "Netze und Namen speichern": "Save networks and names",
-  "Diese Ziele misst Home Assistant. Die Adresse eines gespeicherten Ziels wird nicht mehr angezeigt. Zum Ändern entfernen Sie das Ziel und legen es unter einem neuen Namen an.": "Home Assistant measures these targets. The address of a saved target is not shown again. To change it, remove the target and create it under a new name.",
+  "Diese Ziele misst Home Assistant. Die Adresse eines gespeicherten Ziels wird nicht mehr angezeigt. Zum Ändern das Ziel entfernen und unter einem neuen Namen anlegen.": "Home Assistant measures these targets. The address of a saved target is not shown again. To change it, remove the target and create it under a new name.",
   "Noch keine eingerichtet": "None set up yet",
   "Ziel anlegen": "Create target",
   "Router antwortet Home Assistant": "Router answers Home Assistant",
@@ -307,5 +307,6 @@
   "Nicht gespeichert. Grund beim Ziel: {0}.": "Not saved. Reason at the target: {0}.",
   "Latenz höher als üblich": "Latency higher than usual",
   "Jitter höher als üblich": "Jitter higher than usual",
-  "Verlust höher als üblich": "Loss higher than usual"
+  "Verlust höher als üblich": "Loss higher than usual",
+  "1 Messung": "1 measurement"
 }

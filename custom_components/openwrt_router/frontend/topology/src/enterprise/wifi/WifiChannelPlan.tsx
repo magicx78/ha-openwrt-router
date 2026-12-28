@@ -78,7 +78,7 @@ export function WifiChannelPlan({ plan }: { plan: ChannelPlan }) {
           )}
         </SectionBox>
       ))}
-      <SectionBox title="Befunde" hint="Alle betroffenen Paare der Bänder mit vermeidbaren Konflikten stehen in der Reparaturmeldung; welches einzelne Paar vermeidbar ist, hängt von der Kanalwahl. „Unvermeidbar“ gilt nur für ein Band am Minimum und ist Information.">
+      <SectionBox title="Befunde" hint="Alle betroffenen Paare der Bänder mit vermeidbaren Konflikten stehen in der Reparaturmeldung; welches einzelne Paar vermeidbar ist, hängt von der Kanalwahl ab. „Unvermeidbar“ gilt nur für ein Band am Minimum und ist Information.">
         {onIssue.length + info.length === 0
           ? <Unknown text="Keine Kanalkonflikte (nur eigene Radios geprüft)." />
           : (

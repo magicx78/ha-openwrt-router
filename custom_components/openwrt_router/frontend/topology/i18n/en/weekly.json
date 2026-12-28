@@ -84,7 +84,6 @@
   "Das Internet wurde nur in {0} der Zeit gemessen.": "The internet was only measured {0} of the time.",
   "Nicht durchgehend beobachtet: {0}.": "Not observed all the time: {0}.",
   "{0} ({1} der Zeit)": "{0} ({1} of the time)",
-  "in dieser Woche": "this week",
   "bis jetzt": "so far",
   "Dazu gibt es keine Daten": "There is no data for this",
   "Ob es Probleme gab, ist nicht bekannt.": "It is not known whether there were problems.",
@@ -99,5 +98,6 @@
   "{0} % {1} Download als in der Woche davor": "{0} % {1} download than the week before",
   "mehr": "more",
   "weniger": "less",
-  "{0} geladen, {1} gesendet": "{0} downloaded, {1} uploaded"
+  "{0} geladen, {1} gesendet": "{0} downloaded, {1} uploaded",
+  "in der Woche {0}": "in the week {0}"
 }

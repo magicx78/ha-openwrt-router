@@ -140,8 +140,8 @@ export function SettingsForm({ view, users, clients, usersError, clientsError, o
         {usersError !== null && usersError !== undefined && <ErrorBox error={usersError} onRetry={onReload} />}
         {users !== null && users.users.length === 0 && (
           <Notice tone="warn">
-            Es gibt keinen wählbaren Benutzer. Legen Sie in Home Assistant einen eigenen Benutzer ohne Admin-Rechte an und
-            erzeugen Sie für ihn ein langlebiges Zugangstoken.
+            Es gibt keinen wählbaren Benutzer. Lege in Home Assistant einen eigenen Benutzer ohne Admin-Rechte an und
+            erzeuge für ihn ein langlebiges Zugangstoken.
           </Notice>
         )}
         {users !== null && users.userConfigured && !users.selectedListed && (
@@ -217,7 +217,7 @@ export function RouterSettingsFacts({ view }: { view: SettingsView }) {
         ))}
       </ul>
       <div className="cfg-hint">
-        Ein- und Ausschalten und das Profil stellen Sie je Router in den Integrationsoptionen ein (Einstellungen → Geräte &amp;
+        Ein- und Ausschalten und das Profil stellst du je Router in den Integrationsoptionen ein (Einstellungen → Geräte &amp;
         Dienste → OpenWrt Router → Konfigurieren), nicht hier.
       </div>
     </SectionBox>

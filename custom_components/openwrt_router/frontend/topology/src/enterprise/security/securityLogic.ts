@@ -784,7 +784,7 @@ export function rateLimitedText(routers: number | null): string | null {
 }
 
 /**
- * "von N von M Routern" of a fleet source (firewall / DNS log, 1.46.2), plus
+ * "N von M Routern" of a fleet source (firewall / DNS log, 1.46.2), plus
  * "eingeschränkt" while a delivering router loses lines to the rate limit.
  * null when the counts are unknown: never guessed.
  */
@@ -793,7 +793,7 @@ export function fleetText(f: FleetSource | null | undefined): string | null {
   const m = f.routers === 1 ? '1 Router' : `${fmt(f.routers)} Routern`;
   const n = f.routersDelivering <= 0
     ? (f.routers === 1 ? 'von keinem Router' : `von keinem der ${fmt(f.routers)} Router`)
-    : `von ${fmt(f.routersDelivering)} von ${m}`;
+    : `${fmt(f.routersDelivering)} von ${m}`;
   if (f.rateLimited !== null && f.rateLimited > 0) {
     return `${n}, eingeschränkt: Ratenbegrenzung bei ${f.rateLimited === 1 ? 'einem Router' : `${fmt(f.rateLimited)} Routern`}`;
   }

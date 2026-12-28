@@ -980,3 +980,42 @@ async def test_a_night_under_way_stops_for_a_password_change(world: World) -> No
     change.run.state = we.DONE
     await world.wait(3)
     assert not world.on("gw", "g") and not world.on("gw", "g5")
+
+
+# --- the device registry on old and new cores ---------------------------------------
+
+
+class _NewEntry:
+    """A device entry of HA 2026.12+: one config entry, the old name is deprecated."""
+
+    connections = {("mac", CAM.upper())}
+    config_entry_id = "tuya_entry"
+
+    @property
+    def config_entries(self) -> set[str]:
+        raise AssertionError("deprecated, stops working in 2027.10")
+
+
+class _NewDevices:
+    """``DeviceRegistry.devices`` of HA 2026.12+: iterable, no mapping any more."""
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter([_NewEntry()])
+
+
+def test_known_macs_reads_the_registry_of_old_and_new_cores() -> None:
+    old = SimpleNamespace(
+        connections={("mac", CAM.upper())}, config_entries={"tuya_entry"}
+    )
+    registries = (
+        SimpleNamespace(devices=_NewDevices()),
+        SimpleNamespace(devices={"dev1": old}, async_get={"dev1": old}.get),
+    )
+    hass = MagicMock()
+    for domain, want in (("tuya", {CAM.lower()}), ("openwrt_router", set())):
+        hass.config_entries.async_get_entry.return_value = SimpleNamespace(
+            domain=domain
+        )
+        for registry in registries:
+            with patch.object(nv.dr, "async_get", return_value=registry):
+                assert nv._known_macs(hass) == want

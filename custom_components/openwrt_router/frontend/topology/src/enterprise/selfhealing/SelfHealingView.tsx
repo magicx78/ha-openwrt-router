@@ -885,7 +885,7 @@ export function ApprovalPanel({ a, controls, plan = null }: { a: RecordDetail; c
   const stoppers = executionStoppers(plan, a, ov);
   return (
     <div className="sh-block sh-approval" data-approval={a.actionId}>
-      <h4 className="sh-block__title">Wartet auf Ihre Freigabe</h4>
+      <h4 className="sh-block__title">Wartet auf deine Freigabe</h4>
       <ApprovalFacts a={a} ov={ov} />
       {controls && (
         <div className="sh-actions">
@@ -1053,7 +1053,7 @@ export function DetailPanel({ detail, detailError, plan, planError, loading, onR
             onClick={() => controls.onOpen({ kind: 'preflight', actionId: a.actionId })}>
             Vorabprüfung starten …
           </button>
-          <span className="sh-muted">Prüft den Router und fordert danach Ihre Freigabe an; am Router ändert sich dabei nichts.</span>
+          <span className="sh-muted">Prüft den Router und fordert danach deine Freigabe an; am Router ändert sich dabei nichts.</span>
         </div>
       )}
       {controls && a.state === 'proposed' && noticeInDetail(controls.flow.result, a.actionId) && controls.flow.result?.step === 'preflight' && (
@@ -1377,12 +1377,12 @@ export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; de
             <p className="sh-p">
               {name}: Modus auf <strong>{modeText(t.mode)}</strong> setzen.{' '}
               {t.mode === 'approval'
-                ? 'Self-Healing schlägt dann Reparaturen vor; jede läuft erst nach Ihrer ausdrücklichen Freigabe.'
+                ? 'Self-Healing schlägt dann Reparaturen vor; jede läuft erst nach deiner ausdrücklichen Freigabe.'
                 : 'Self-Healing beobachtet dann nur; wartende Freigaben dieses Routers laufen nicht weiter.'}
             </p>
           )}
           {t.kind === 'preflight' && (
-            <p className="sh-p">{name}: Self-Healing prüft den Router und fordert danach Ihre Freigabe an. Am Router ändert sich dabei nichts.</p>
+            <p className="sh-p">{name}: Self-Healing prüft den Router und fordert danach deine Freigabe an. Am Router ändert sich dabei nichts.</p>
           )}
           {t.kind === 'reject' && (
             <p className="sh-p">{name}: Die Reparatur wird nicht ausgeführt; der Vorgang endet als abgelehnt.</p>
@@ -1400,7 +1400,7 @@ export function ConfirmDialog({ controls, detail, ov }: { controls: Controls; de
             </p>
           )}
           {t.kind === 'hold_release' && (
-            <p className="sh-p">{name}: Die Sperre wird aufgehoben. Self-Healing darf für diesen Router danach wieder Reparaturen vorschlagen; jede braucht weiter Ihre Freigabe. Bitte vorher prüfen, dass der Grund der Sperre behoben ist.</p>
+            <p className="sh-p">{name}: Die Sperre wird aufgehoben. Self-Healing darf für diesen Router danach wieder Reparaturen vorschlagen; jede braucht weiter deine Freigabe. Bitte vorher prüfen, dass der Grund der Sperre behoben ist.</p>
           )}
           {t.kind === 'fleet_release' && (
             <p className="sh-p">Flotte: Die Sperre aller Router wird aufgehoben. Sperren einzelner Router bleiben bestehen. Bitte vorher prüfen, dass der Grund der Sperre behoben ist.</p>

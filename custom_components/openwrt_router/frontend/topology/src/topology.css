@@ -1064,6 +1064,8 @@
 /* ── HA entity link ──────────────────────────────────────────────────── */
 .detail-ha-link {
   display: flex;
+  cursor: pointer;
+  width: 100%;
   align-items: center;
   justify-content: center;
   gap: 6px;

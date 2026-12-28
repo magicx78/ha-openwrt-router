@@ -339,7 +339,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {heal && !data.noRouters && <Fold><HealCard api={heal} /></Fold>}
 
-        {tune && !data.noRouters && <Fold><TuneCard api={tune} /></Fold>}
+        {tune && !data.noRouters && <Fold quiet><TuneCard api={tune} /></Fold>}
 
         <section className="simple-card simple-help-card">
           <h2>Hilfe</h2>

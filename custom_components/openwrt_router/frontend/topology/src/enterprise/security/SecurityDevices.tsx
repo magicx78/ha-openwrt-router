@@ -102,7 +102,7 @@ export function SecurityDevices({ api, overview, isAdmin, now, onChanged, onShow
       )}
       {!isAdmin && (
         <Notice tone="info">
-          Aus Datenschutzgründen sehen Sie Pseudonyme (<span className="diag-mono">cli_…</span>) statt MAC-, IP-Adressen und Namen.
+          Aus Datenschutzgründen siehst du Pseudonyme (<span className="diag-mono">cli_…</span>) statt MAC-, IP-Adressen und Namen.
           Bestätigen und Benennen kann nur ein Administrator.
         </Notice>
       )}

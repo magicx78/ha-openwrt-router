@@ -157,7 +157,8 @@ export function RunPanel({ run, sending, onStop, onDismiss }: { run: FirmwareRun
   const running = run.state === 'running';
   return (
     <div className="fw-panel">
-      <div className={`fw-run-head simple-tone--${head.tone}`} role="status"><Sign tone={head.tone} /><strong className="fw-run__title">{head.text}</strong></div>
+      {/* a finished run is no state of the routers: no simple-tone--ok, or the line in „Einfach“ shows a tick */}
+      <div className={`fw-run-head ${head.tone === 'ok' ? 'fw-run-head--done' : `simple-tone--${head.tone}`}`} role="status"><Sign tone={head.tone} /><strong className="fw-run__title">{head.text}</strong></div>
       {!run.backup && <p>Ohne Backup gestartet.</p>}
       <ol className="fw-steps">
         {run.items.map(item => {
@@ -199,7 +200,15 @@ export function LockedNote() {
   );
 }
 
-export function TrialNote() {
+export function TrialNote({ startable }: { startable: boolean }) {
+  if (!startable) {
+    return (
+      <p className="fw-locked" role="note">
+        <strong>Hier gerade nicht möglich.</strong> Updates per Klick sind erst für einzelne Router freigegeben.
+        Die anderen folgen mit einer späteren Version der Integration. Du musst nichts tun.
+      </p>
+    );
+  }
   return (
     <p className="fw-locked" role="note">
       <strong>Erster Einsatz.</strong> Freigegeben ist nur der Router mit dem Knopf „Aktualisieren“, und nur mit
@@ -226,7 +235,7 @@ export function FirmwareUpdates({ api, expert, initial = null }: { api: Firmware
     <>
       <p className={`fw-head${tone ? ` simple-tone--${tone}` : ''}`}><span className="fw-head__title">{headline(state)}</span></p>
       {locked && <LockedNote />}
-      {!locked && state.trial && <TrialNote />}
+      {!locked && state.trial && <TrialNote startable={open.length > 0} />}
       {fw.error && <div className="fw-warning" role="alert">{fw.error}</div>}
       {state.run && <RunPanel run={state.run} sending={fw.sending} onStop={fw.stop} onDismiss={fw.dismiss} />}
       {state.check && <CheckPanel check={state.check} sending={fw.sending} onStart={fw.start} onPrepare={() => fw.check((state.check?.items ?? []).map(i => i.entry_id), state.check?.backup ?? true, true)} onCancel={fw.stop} />}

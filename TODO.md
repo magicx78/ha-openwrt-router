@@ -29,7 +29,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
-- [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
+- [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
   öffnet und schließt, alle Begriffe stehen in den Panel-Einstellungen. (Ansichten „Einfach“ und „Experte“)
@@ -66,17 +66,20 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (66)
+### Braucht die echte Anlage (64)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
-- [ ] **DynDNS-Adressprüfung hinter der FRITZ!Box ansehen:** Steht nach etwa einer Stunde unter „VPN & DynDNS“ bei
-  jedem Eintrag „ja“? Nur ansehen. (Fernzugriff)
+- [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
+  Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
+  (Durchgang 1.72.0)
+- [ ] **Gerätename nicht überall gleich:** Ein Handy heißt in Security Center und Zeitreise „iPhone“, in „Clients“ und
+  Topologie „Privat-MAC …“. Vermutlich fehlt dort der DHCP-Name; Ursache suchen. (Durchgang 1.72.0)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
-- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): Gerät im WLAN erkannt, Satz richtig,
+- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): zu Hause geprüft (2026-12-28, Gerät erkannt, Satz richtig). Offen:
   von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
 - [ ] **WLAN stumm nach einer Änderung neben einem Mesh:** In der virtuellen Maschine (OpenWrt 25.12.7) sendet ein WLAN
   nach einem Passwortwechsel nicht mehr, wenn auf demselben Funkmodul ein Mesh läuft; hostapd meldet weiter „ENABLED“,
@@ -86,8 +89,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
   danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
   Router, also nur mit Freigabe. (Startassistent für neue Router)
-- [ ] **Aufgeräumtes „Einfach“ und die Frage „Einfach oder Experte?“ am echten Panel ansehen,** Rechner und
-  Handy. (Ansichten „Einfach“ und „Experte“)
+- [ ] **Die Frage „Einfach oder Experte?“ am echten Panel ansehen.** Das aufgeräumte „Einfach“ ist am Rechner und in
+  Handy-Breite angesehen (2026-12-28). (Ansichten „Einfach“ und „Experte“)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -195,20 +198,18 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
 - [ ] **Audit-Eintrag bei einem Knopfdruck** an der echten Instanz ansehen (Schritt A15 wurde
       gestrichen). (Self-Healing)
-- [ ] **Zeitreise, Rest:** Export; Rechte als Nicht-Admin; Ausschalten löscht die Client-Verläufe in der echten
-      Datei. Alle vier Ansichten sind am 2026-12-27 bei 360, 768 und 1280 px in Ordnung. (Network Time Machine)
 - [ ] Auf Hardware prüfen: `rf.*` je Router, sobald die Funkanalyse irgendwo an ist (Router-IDs nach einem
       HA-Neustart am 2026-12-27 richtig: 7 von 7 bestätigt, keine Verwechslung). (Enterprise Core)
 - [ ] **Messung der echten Last** an Geräten: Laufzeit und Größe von `sysupgrade -b`, Last auf
       dem Router während des Archivs. Der Speicher ist klein: 33 Versionen von 7 Routern, 1,1 MB. (Configuration Manager)
 - [ ] **Auf Hardware prüfen** (nur lesend, mit Freigabe): Backup über `cgi-backup` und über
-      SSH, Router ohne `rpc-sys`, Router ohne `cgi-io`, Panel als Nicht-Admin (als Admin am 2026-12-27 am
-      Rechner und in Handy-Breite in Ordnung). (Configuration Manager)
+      SSH, Router ohne `rpc-sys`, Router ohne `cgi-io`. (Das Panel ist in Ordnung, der Tab fehlt normalen Benutzern wie gewollt.) (Configuration Manager)
 - [ ] **An echten Routern prüfen** (nur lesend, mit Freigabe; Bauplan §12 Risiken 1, 2, 11):
       WAN- und Bridge-Zähler bei Hardware-Offload, DSA-Port-Zähler bei hardware-geschaltetem
       Verkehr, Richtung und Bitbreite der hostapd-Stationszähler, tatsächliche Schreiblast
       der beiden Profile. (Traffic Analytics)
-- [ ] **Panel im echten Browser prüfen**, auch bei 360 px Breite, als Admin und Nicht-Admin.
+- [ ] **Panel mit echten Messwerten bei 360 px Breite ansehen.** Als normaler Benutzer im Test-Home-Assistant bei
+  1200 und 390 px in Ordnung (2026-12-28), dort fast ohne Messwerte.
   (Traffic Analytics)
 - [ ] **conntrack-Ersatzweg am Gerät prüfen** (nur lesend, mit Freigabe): wie viel rpcd von
       `/proc/net/nf_conntrack` liefert; seit 1.49.1 begrenzt, ein abgeschnittener Wert gilt
@@ -223,8 +224,6 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
       gilt eine 0 als echte 0, sobald ein Client desselben Radios im Fenster Retries > 0
       hatte; `rf.retry_high` braucht mindestens 50 % der Clients gemessen (Startwerte). An
       mt76 mit und ohne WED prüfen, ob ein Radio mit WED nie Retries > 0 meldet. (WiFi RF)
-- [ ] **Karte „Sicherheit“ als Nicht-Admin ansehen.** Als Admin am 2026-12-27 mit 1.64.0 geprüft: Hinweis mit
-      Router-Namen, und der Log-Weg `syslog` liefert Daten bei Home Assistant OS an. (Security Center)
 - [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
       Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
       Antwortzeit abstimmen. (Network Diagnostics / Netzwerkdiagnose)
@@ -234,16 +233,13 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
       Freigabe); bisher laufen die Tests ohne Geräte und ohne Netz.
   (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Sichtprüfung, Rest:** Detail-Charts mit Streifen 7/30 Tage, AP-Wechsel-Streifen mit Legende, Balken
-      Abbrüche/Reconnects, Formular für Gewichte/Grenzen; als Nicht-Admin. Tabelle und AP-Vergleich sind am
+      Abbrüche/Reconnects, Formular für Gewichte/Grenzen. Als normaler Benutzer in Ordnung (2026-12-28), Tabelle und AP-Vergleich sind am
       2026-12-27 am Rechner und in Handy-Breite in Ordnung. (Client-Stabilität)
 - [ ] Auf Hardware prüfen: AP-Ausfall als Messlücke. Der Speicher hat nach Wochen 1,6 von 3 MB, nichts wurde
       gekürzt; schlechte Werte haben nur Geräte mit vielen Abbrüchen oder schwachem Signal. (Client-Stabilität)
-- [ ] **Tests, Rest:** Warnsymbole und Einstellungen als Nicht-Admin, auf einem echten Handy, AP-Ausfall mit
-      Clients, Flotten-Entities beim Neuladen eines Routers. Der Diagnose-Tab ist am 2026-12-27 in Ordnung, der
+- [ ] **Tests, Rest:** Warnsymbole auf einem echten Handy, AP-Ausfall mit Clients. Einstellungen als normaler Benutzer
+      und Flotten-Entitäten beim Neuladen sind im Test-Home-Assistant in Ordnung (2026-12-28). Der Diagnose-Tab ist am 2026-12-27 in Ordnung, der
       Speicher hat 1,5 MB. (Network Intelligence)
-- [ ] **Panel als Nicht-Admin** öffnen (403-Hinweis, kein Sidebar-Eintrag),
-      Option „allen Benutzern anzeigen“ an/aus ohne Neustart; Sitzungsablauf
-      ohne Request-Schleife (A13, C11 nie im Browser geprüft). (Nach Installation von 1.39.0)
 - [ ] **B3: rpcd-Speichermessung mit ACL v6 auswerten** und ins Prüfprotokoll
       des Plans eintragen. (Fehlerkorrektur nach 1.37)
 - [ ] **Hardware-Prüfung, Rest:** ACL v7 auf Gateway und APs verteilt, „WLAN neu laden“ wendet an, Kanal aus dem
@@ -255,7 +251,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
       `diagnostics/prod-24h-baseline.jsonl`, Sampler: `scripts/_prod_24h_sample.sh`).
   (Betrieb / Validierung)
 - [ ] **Geräteakte noch prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
-  und Wochenbericht ansehen; als normaler Benutzer dürfen Besitzer und Notiz nicht erscheinen.
+  und Wochenbericht ansehen. Besitzer und Notiz bleiben normalen Benutzern verborgen (geprüft 2026-12-28).
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **5. Gerät aufwecken:** An einem echten Gerät prüfen (Computer am Kabel, Wake-on-LAN eingeschaltet), auch in einem anderen
   VLAN: Dort muss das Panel sagen, dass es wahrscheinlich nicht ankommt.
@@ -560,6 +556,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`, auch mit veraltetem Abruf), dazu im Test-Home-Assistant im Browser:
       ausgeschaltet, Home Assistant und Router über den Morgen hart beendet, danach ging das WLAN etwa 75 Sekunden nach dem Router wieder an.
 
+### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
+
+- [x] **Alle Tabs von „Experte“ und ganz „Einfach“** am Rechner und in Handy-Breite, Dashboard-Karte, Browser-Konsole und
+  HA-Log: alles lädt, keine Fehler im Browser. Gefundene Fehler und unklare Texte behoben (CHANGELOG, `[Unreleased]`).
+- [x] **DynDNS-Adressprüfung hinter der FRITZ!Box:** alle Einträge zeigen „ja“.
+- [x] **Englische Fassung** mit Beispieldaten durchgesehen (alle Haupttabs, 8 der 15 Enterprise-Tabs), ohne deutsche Reste.
+
 ### 1.67.0 an der echten Anlage (2026-12-27, nur angesehen)
 
 - [x] Switch zeigt „hinter LAN3 · abgeleitet“.
@@ -592,6 +595,21 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### Als normaler Benutzer im Test-Home-Assistant geprüft (2026-12-28)
+
+Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohne Administratorrechte.
+
+- [x] **Seitenleiste:** Mit der Option „allen Benutzern anzeigen“ steht „Netzwerk“ darin, ohne sie nicht. Beides ohne
+  Neustart. Ohne Freigabe antwortet jede Route mit 403.
+- [x] **Alle Ansichten,** alle zehn Enterprise-Tabs und „Einfach“: kein Knopf, der nicht erlaubt ist, kein Überlauf, keine
+  Anfrage-Schleife. Die Karte „Sicherheit“ ist sichtbar. Achtzehn Routen einzeln geprüft: Schreiben immer 403.
+- [x] **Abgelaufene Sitzung:** Hinweis mit „Seite neu laden“, danach keine weitere Anfrage.
+- [x] **Zeitreise:** Export als Datei ohne Namen und Adressen, nur für Administratoren. „Client-Verläufe“ ausschalten löscht
+  sie in der gespeicherten Datei.
+- [x] **Internet-Protokoll** als Datei speichern.
+- [x] **Drei Fehler gefunden und behoben:** leerer Tab „WLAN-Nachtruhe“, Links zu Einstellungen, die nur Administratoren
+  öffnen dürfen, und „In HA anzeigen“ führte bei keinem Benutzer zum Gerät.
 
 ### Aus der Liste „Ideen und Grenzen“ gebaut (2026-12-28)
 
