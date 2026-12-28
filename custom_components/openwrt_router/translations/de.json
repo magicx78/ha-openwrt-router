@@ -315,7 +315,7 @@
       },
       "rights_ok": {
         "title": "Letzter Schritt: Alles Wichtige klappt",
-        "description": "**{name}** ({model}, {system})\n\n{features}\n\nDu kannst den Router jetzt hinzufügen. Empfohlen ist, vorher die Rechte einzurichten: Dann funktionieren auch Zusatzfunktionen, die diese Prüfung nicht einzeln testet.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.",
+        "description": "**{name}** ({model}, {system})\n\nDu kannst den Router jetzt hinzufügen. **Nimm am besten „Rechte einrichten“:** Dann funktionieren auch die Zusatzfunktionen.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde:\n\n{features}",
         "menu_options": {
           "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
           "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern"
@@ -323,7 +323,7 @@
       },
       "rights_partial": {
         "title": "Letzter Schritt: Fast alles klappt",
-        "description": "**{name}** ({model}, {system})\n\n{features}\n\nDie Grundfunktionen gehen. Bei ❌ fehlt ein Recht oder ein Paket, oder das Gerät hat die Funktion nicht (zum Beispiel ein Router ohne WLAN).\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.",
+        "description": "**{name}** ({model}, {system})\n\nDie Grundfunktionen gehen. **Nimm am besten „Rechte einrichten“:** Meist klappt danach auch der Rest.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde (bei ❌ fehlt ein Recht oder ein Paket, oder das Gerät hat die Funktion nicht, zum Beispiel ein Router ohne WLAN):\n\n{features}",
         "menu_options": {
           "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
           "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern",
@@ -332,8 +332,8 @@
         }
       },
       "rights_missing": {
-        "title": "Letzter Schritt: Dem Router fehlen Rechte",
-        "description": "**{name}** ({model}, {system})\n\n{features}\n\nDie Anmeldung stimmt, aber der Router gibt wichtige Daten noch nicht frei. Ohne die Rechte zeigt Home Assistant nur wenig an.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.",
+        "title": "Letzter Schritt: Home Assistant den Zugriff erlauben",
+        "description": "**{name}** ({model}, {system})\n\nDie Anmeldung stimmt. Damit Home Assistant dein Netzwerk anzeigen kann, braucht es auf dem Router noch eine Erlaubnis. **Wähle „Rechte einrichten“**, das ist der normale Weg bei einem neuen Router.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel, und Home Assistant zeigt nur wenig an. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde (❌ heißt: geht erst mit den Rechten):\n\n{features}",
         "menu_options": {
           "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
           "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern",

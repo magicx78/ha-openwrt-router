@@ -63,7 +63,7 @@ Seit 1.59.0 haben Gateway und alle Access Points dieselbe **Router-Karte**: Stat
 
 Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetBrains Mono); die Schriften liefert die Integration selbst mit, das Panel lädt nichts aus dem Internet. Vorher/Nachher-Bilder: [`docs/images/owl-brand/`](docs/images/owl-brand/). Noch offen: ein Symbol oder Text neben den Statusfarben für farbenblinde Nutzer.
 
-**Zwei Ansichten:** „Einfach“ zeigt auf einer Seite in Alltagssprache, ob Internet und Router laufen, was bei einem Problem zu tun ist und wo ein Gerät hängt (Suche nach Name, MAC- oder IP-Adresse). „Experte“ ist das volle Panel mit allen Werten und Werkzeugen. Gewechselt wird oben im Panel; Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Mehr dazu: [`docs/panel-views.md`](docs/panel-views.md).
+**Zwei Ansichten:** „Einfach“ zeigt auf einer Seite in Alltagssprache, ob Internet und Router laufen, was bei einem Problem zu tun ist und wo ein Gerät hängt (Suche nach Name, MAC- oder IP-Adresse). „Experte“ ist das volle Panel mit allen Werten und Werkzeugen. „Einfach“ zeigt offen nur Zustand, Probleme und Geräte; jedes weitere Thema ist eine Zeile zum Aufklappen, die nach oben rückt, wenn dort etwas zu tun ist. Gewechselt wird oben im Panel; Administratoren werden beim ersten Öffnen einmal gefragt, alle anderen starten mit „Einfach“. Mehr dazu: [`docs/panel-views.md`](docs/panel-views.md).
 
 **Deutsch und Englisch:** Panel und Dashboard-Karten folgen der Sprache deines Home-Assistant-Profils, alle anderen Sprachen sehen Englisch. *The panel and the dashboard cards follow the language of your Home Assistant profile: German or English.* Mehr dazu: [`docs/panel-language.md`](docs/panel-language.md).
 
@@ -280,7 +280,7 @@ Ab Home Assistant **2026.11** ist HACS als **Marketplace** fest eingebaut; älte
    - **Bis 2026.10:** in HACS unter **Benutzerdefinierte Repositories** als Integration.
 2. Suche nach **OpenWrt Router** und installiere die Integration.
 3. Starte Home Assistant neu (ab 2026.11 nur, wenn es dazu auffordert).
-4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung.
+4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung. Hat der Router noch kein Passwort, merkt er das und hilft dir, eines zu vergeben.
 5. Alle Schalter des Routers erklärt [Router-Optionen](docs/router-options.md) (**Konfigurieren** beim Router).
 6. **Mesh und Uplink** (die Funkverbindung zwischen Routern) lassen sich erst ausschalten, wenn du es beim Router erlaubst („Mesh und Uplink dürfen ausgeschaltet werden“). So sperrt sich kein Router aus Versehen aus.
 
@@ -311,13 +311,13 @@ Sicherheit:
 - Erkläre jeden Befehl, bevor ich ihn ausführe. Öffne den Router nie für das Internet.
 
 Die Schritte:
-1. Voraussetzungen: Home Assistant 2026.2.0 oder neuer, OpenWrt 19.07 oder neuer, Router und Home Assistant im selben Netz, ein Passwort auf dem Router.
+1. Voraussetzungen: Home Assistant 2026.2.0 oder neuer, OpenWrt 19.07 oder neuer, Router und Home Assistant im selben Netz. Hat der Router noch kein Passwort, hilft der Assistent, eines zu vergeben.
 2. Integration installieren. Repository: https://github.com/magicx78/ha-openwrt-router
    - Home Assistant 2026.11 oder neuer: Einstellungen > Marketplace > "Add from link" (Link hinzufügen), Adresse eintragen, danach die Integration öffnen und installieren. Home Assistant fragt dabei nach einer Verbindung zu GitHub.
    - Home Assistant 2026.10 oder älter: HACS > drei Punkte oben rechts > "Benutzerdefinierte Repositories", Adresse eintragen, Typ "Integration", hinzufügen, danach "OpenWrt Router" suchen und herunterladen. Fehlt HACS, hilf mir zuerst damit: https://hacs.xyz/docs/use/
 3. Home Assistant neu starten. Bei 2026.11 oder neuer nur, wenn Home Assistant dazu auffordert.
 4. Einstellungen > Geräte & Dienste > Integration hinzufügen > "OpenWrt Router", dann "OpenWrt-Router mit Startassistent (empfohlen)". Zeigt Home Assistant den Router schon unter "Entdeckt", geht es auch von dort.
-5. Adresse des Routers eingeben, zum Beispiel 192.168.1.1. Danach melde ich mich selbst mit Benutzer (meist root) und Passwort an.
+5. Adresse des Routers eingeben, zum Beispiel 192.168.1.1. Danach melde ich mich selbst mit Benutzer (meist root) und Passwort an. Meldet der Assistent "Dieser Router hat noch kein Passwort", wähle ich "Jetzt ein Passwort vergeben (empfohlen)" und tippe selbst ein neues ein, mindestens 10 Zeichen.
 6. Am Ende zeigt der Assistent, was funktioniert. Erkläre mir die Wahl: "Rechte einrichten" schreibt eine Datei auf den Router und startet dort den Anmeldedienst neu (empfohlen). "Hinzufügen, ohne am Router etwas zu ändern" lässt den Router, wie er ist.
 7. Prüfe mit mir, ob der Router unter Geräte & Dienste erscheint. Weitere Router und Access Points füge ich einzeln genauso hinzu.
 
@@ -349,13 +349,13 @@ Safety:
 - Explain every command before I run it. Never open the router to the internet.
 
 The steps:
-1. Requirements: Home Assistant 2026.2.0 or newer, OpenWrt 19.07 or newer, router and Home Assistant in the same network, a password set on the router.
+1. Requirements: Home Assistant 2026.2.0 or newer, OpenWrt 19.07 or newer, router and Home Assistant in the same network. If the router has no password yet, the guide helps to set one.
 2. Install the integration. Repository: https://github.com/magicx78/ha-openwrt-router
    - Home Assistant 2026.11 or newer: Settings > Marketplace > "Add from link", enter the address, then open the integration and install it. Home Assistant asks for a connection to GitHub on the way.
    - Home Assistant 2026.10 or older: HACS > three dots at the top right > "Custom repositories", enter the address, type "Integration", add it, then search for "OpenWrt Router" and download it. If HACS is missing, help me with that first: https://hacs.xyz/docs/use/
 3. Restart Home Assistant. On 2026.11 or newer only if Home Assistant asks for it.
 4. Settings > Devices & services > Add integration > "OpenWrt Router", then "OpenWrt router with the setup guide (recommended)". If Home Assistant already shows the router under "Discovered", I can start from there too.
-5. Enter the address of the router, for example 192.168.1.1. Then I log in myself with the user (usually root) and the password.
+5. Enter the address of the router, for example 192.168.1.1. Then I log in myself with the user (usually root) and the password. If the guide says "This router has no password yet", I choose "Set a password now (recommended)" and type a new one myself, at least 10 characters.
 6. At the end the guide shows what works. Explain the choice to me: "Set up the rights" writes one file to the router and restarts its login service (recommended). "Add without changing anything on the router" leaves the router as it is.
 7. Check with me that the router appears under Devices & services. I add further routers and access points one by one in the same way.
 

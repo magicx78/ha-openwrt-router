@@ -13,10 +13,12 @@ Stand: 2026-12-28 · Version: v1.69.2
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (14)
+### Braucht den Nutzer (15)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
+  (Ansichten „Einfach“ und „Experte“)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
@@ -51,10 +53,16 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (57)
+### Braucht die echte Anlage (58)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Passwort für einen neuen Router im Dialog vergeben:** an einem echten, frisch installierten OpenWrt
+  durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
+  danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
+  Router, also nur mit Freigabe. (Startassistent für neue Router)
+- [ ] **Aufgeräumtes „Einfach“ und die Frage „Einfach oder Experte?“ am echten Panel ansehen,** Rechner und
+  Handy. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -246,10 +254,17 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (55)
+### Nur Idee oder bekannte Grenze (56)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
+  abgelehnter Anmeldeversuch und stünde bei jedem Start im Log des Routers; darum bisher nur beim Einrichten.
+  (Startassistent für neue Router)
+- [ ] **Name des Panels in der Seitenleiste** ist überall „Network Topology“; für Einsteiger wäre „Netzwerk“
+  klarer. Home Assistant übersetzt den Namen nicht. (Ansichten „Einfach“ und „Experte“)
+- [ ] **Zeile „Router-Updates“ in „Einfach“ ohne Zustand:** Die Karte hat keine Kopfzeile, die Zeile zeigt
+  darum nur ihren Hinweistext, auch wenn ein Update bereitsteht. (Ansichten „Einfach“ und „Experte“)
 - [ ] **WAN über PPPoE oder LTE:** ob `network.device status` das WAN-Gerät (`pppoe-wan`, `wwan0`) auflistet,
       lässt sich an dieser Anlage nicht prüfen (WAN mit fester Adresse). (Bekannte Grenzen aus 1.49.4)
 - [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
@@ -599,6 +614,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
 
+- [x] **„Einfach“ aufgeräumt** (2026-12-28): offen nur Zustand, Probleme und Geräte, jedes weitere Thema eine
+  Zeile zum Aufklappen, Zeilen mit Warnung rücken nach oben. Im Browser mit erfundenen Daten geprüft, Rechner
+  und Handy-Breite.
+- [x] **Einmalige Frage „Einfach oder Experte?“** für Administratoren ohne gespeicherte Ansicht (2026-12-28).
 - [x] **Panel und Dashboard-Karten auf Englisch** (docs/panel-language.md): Sprache aus dem Profil, beide Ansichten,
   auch die Ereignisliste eines Routers und die Sätze des Security Center. Geprüft im Browser mit erfundenen Daten
   und in einem Test-Home-Assistant mit simuliertem Router, Rechner und Handy (2026-12-27).
@@ -667,6 +686,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Startassistent für neue Router (docs/setup-guide.md)
 
+- [x] **Router ohne Passwort erkennen und im Dialog eines vergeben** (2026-12-28): Meldung nach der Anmeldung,
+  drei Wege, Regeln für das neue Passwort, Nachprüfung am Router. Mit simulierten Routern
+  (`tests/test_setup_guide.py`) und im Test-Home-Assistant im Browser durchgespielt.
+- [x] **Letzter Schritt kürzer:** Empfehlung zuerst, Liste der Funktionen darunter (2026-12-28).
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
   Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
 

@@ -6,7 +6,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | | Einfach | Experte |
 |---|---|---|
 | Für wen | Alle, die nur wissen wollen, ob es läuft | Administratoren, Technikinteressierte |
-| Aufbau | Eine Seite | Tabs, Karte, Enterprise-Module |
+| Aufbau | Eine Seite: Zustand, Probleme, Geräte, dann je Thema eine Zeile zum Aufklappen | Tabs, Karte, Enterprise-Module |
 | Zustand | Ein Satz, vier Kacheln | Statusleiste, Fußzeile, Messwerte |
 | Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem |
 | Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller |
@@ -27,13 +27,41 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren; noch gesperrt | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
+## Aufbau von „Einfach“ (seit 2026-12-28)
+
+„Einfach“ hatte zuletzt 17 Karten untereinander, mehrere Bildschirme lang. Jetzt steht offen nur, was
+jeder braucht; alles andere ist eine Zeile.
+
+1. **Zustand:** ein Satz, vier Kacheln.
+2. **Was ist los?** Probleme mit Rat, nur wenn es welche gibt.
+3. **Zeilen, die etwas wollen:** Meldet eine Karte „Achtung“ oder „Problem“, rückt ihre Zeile von selbst
+   hierher, mit Zeichen und einem Satz („Sicherheit: 2 Dinge solltest du ansehen“).
+4. **Geräte** mit Suche.
+5. **Mehr über dein Netzwerk:** je Thema eine Zeile mit Zeichen, Name und einem Satz. Antippen öffnet die
+   Karte, wie sie vorher war. Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
+   schon unter „Was ist los?“ steht oder ein Rückblick ist.
+6. **Hilfe.**
+
+Die Tabelle oben gilt weiter: Sie sagt, was eine Karte zeigt, wenn sie offen ist.
+
+**Neue Karte einhängen:** in `SimpleView.tsx` als `<Fold hint="…"><Karte … /></Fold>`. `Fold`
+(`simple/Fold.tsx`, Regeln in `foldModel.ts`) liest aus der Karte: `section.simple-card > h2` als Name,
+das erste Element mit `simple-tone--ok|warn|bad|unknown` als Zustand (eine Listenzeile nur mit
+`simple-problem`), darin das Element mit `__title` in der Klasse als Satz. Ohne Zustand steht der
+`hint` da. Zeigt die Karte nichts, gibt es keine Zeile. `warn` und `bad` nur setzen, wenn jemand etwas
+tun soll. `quiet` hält eine Zeile an ihrem Platz.
+
+**Erste Wahl:** Ein Administrator ohne gespeicherte Ansicht wird einmal gefragt: „Wie möchtest du dein
+Netzwerk sehen?“ mit „Einfach“ und „Experte“ (`FirstChoice.tsx`). Wer die Integration einrichtet, ist
+Administrator und landete vorher ungefragt in „Experte“.
+
 ## Regeln
 
 - **Nur Anzeige, keine Rechte.** Der Schalter gibt nichts frei und sperrt nichts. Wer was lesen oder
   ändern darf, prüft das Backend bei jedem Aufruf. Reine Admin-Tabs bleiben auch in „Experte“ für
   andere Benutzer verborgen.
-- **Vorgabe:** Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Eine gewählte
-  Ansicht geht vor. Sie liegt nur im Browser (`localStorage`, `openwrt-topology-view`), gilt also je
+- **Vorgabe:** Administratoren werden beim ersten Öffnen einmal gefragt, alle anderen starten mit
+  „Einfach“. Eine Dashboard-Karte, die das Panel öffnet, fragt nicht. Eine gewählte Ansicht geht vor. Sie liegt nur im Browser (`localStorage`, `openwrt-topology-view`), gilt also je
   Gerät und nicht je Benutzerkonto.
 - **Gleiche Problemzahl.** Beide Ansichten nutzen `collectProblems`. „Einfach“ fasst zusammen, die
   Summe bleibt gleich (Test in `simple.test.mjs`). Eine neue Regel in `useAlerts.ts` braucht dort

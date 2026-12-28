@@ -45,6 +45,20 @@ from custom_components.openwrt_router.const import (
 from tests import mesh_switch_kit as mesh_kit
 from tests.snmp_switch_kit import KIT_COMMUNITY, running_switch
 
+@pytest.fixture(autouse=True)
+def _router_has_a_password(monkeypatch):
+    """These tests fake the login; the password probe would dial out."""
+    from unittest.mock import AsyncMock as _AsyncMock
+
+    from custom_components.openwrt_router import config_flow as _cf
+
+    monkeypatch.setattr(
+        _cf.OpenWrtConfigFlow,
+        "_async_password_missing",
+        _AsyncMock(return_value=False),
+    )
+
+
 COMPONENT = Path(__file__).parent.parent / "custom_components" / "openwrt_router"
 WRONG = "wrong-Comm-xyz"
 ROUTER_INPUT = {
