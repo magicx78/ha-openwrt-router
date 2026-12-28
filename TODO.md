@@ -13,10 +13,12 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (21)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **DHCP: Ja für die erste Änderung an einem echten Router** (docs/dhcp.md, „Vor der Freigabe“): die jetzige Adresse eines
+  unwichtigen Geräts festlegen und zurücknehmen, danach den Riegel `DHCP_CHANGES_RELEASED` öffnen. (DHCP)
 - [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
   auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
@@ -66,10 +68,11 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (68)
+### Braucht die echte Anlage (69)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -274,10 +277,12 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
 
-### In einem eigenen Thread oder Pull-Request (1)
+### In einem eigenen Thread oder Pull-Request (2)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
+- [ ] **DHCP an die Liste „Änderungen“ anschließen:** Wer als Zweiter auf main kommt, ergänzt die Meldung in `dhcp_engine` und die Sätze
+  für `dhcp.fixed` und `dhcp.range` in `changeText.ts`. (DHCP)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -293,10 +298,12 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (61)
+### Nur Idee oder bekannte Grenze (62)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
+  unterstützt. (DHCP)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -733,6 +740,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
 - [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
   neue Version (seit 1.65.0).
+
+### DHCP für alle Router (2026-12-28, docs/dhcp.md)
+
+- [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
+  Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
+  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 

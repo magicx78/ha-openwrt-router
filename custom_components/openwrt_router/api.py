@@ -10540,4 +10540,34 @@ async def async_wifi_password_command(
     return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
 
 
+async def async_dhcp_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None, *, timeout: float = 25.0
+) -> str:
+    """Run one command of :mod:`dhcp_shell` over SSH; its output.
+
+    Only :mod:`dhcp_engine` calls this. The new values are in ``data``
+    (standard input), never in the command.
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(command, timeout=timeout, data=data)
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+
+
+async def async_read_dhcp_over_ubus(api: OpenWrtAPI) -> tuple[dict[str, Any], Any]:
+    """``uci get dhcp`` and the interfaces, for a router without SSH.
+
+    Raises the errors of ``_call``. Read only.
+    """
+    config = await api.get_dhcp_config()
+    dump = await api._call(UBUS_NETWORK_OBJECT, UBUS_NETWORK_DUMP, {})
+    return config, dump
+
+
 # --- end WiFi RF Intelligence

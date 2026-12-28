@@ -167,6 +167,8 @@ BUNDLE_VERSIONS = {
     "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
+    # addresses in the network (DHCP) of all routers
+    "f989befc82d17de2d57649a151ca1e17432ef7b48d1e02f93149111c3e5cc986": "20261228-dhcp-1",
 }
 
 CDN_HOSTS = (

@@ -981,6 +981,9 @@
     }
   },
   "exceptions": {
+    "dhcp_not_changed": {
+      "message": "The DHCP setting was not taken back. The router keeps what it has; the DHCP page of the panel shows the reason."
+    },
     "action_failed": {
       "message": "{router} did not confirm the action ({reason}). It may not have been carried out; details are in the log."
     },
