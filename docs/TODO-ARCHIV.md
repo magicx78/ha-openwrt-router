@@ -341,7 +341,10 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 
 - [x] **Sensor und Blueprint** gebaut; mit Tests, im echten Home-Assistant-Kern und in einem Test-Home-Assistant mit zwei
   simulierten Routern durchgespielt (kurzer Aussetzer, Internet weg, Router aus, WAN getrennt).
-- **Offen:** **An einer echten Lampe** (steht in TODO.md).
+- [x] **An echten Lampen eingerichtet (1.75.0, 2026-12-28):** LEDs von drei Wandschaltern (ESPHome) und Nanoleaf Shapes.
+  „Aktionen ausführen“ zeigte alle Farben, die LEDs kamen nach dem Ausgehen wieder, die Shapes hatten danach wieder
+  ihren Effekt.
+- **Offen:** **Beim nächsten echten Ausfall ansehen** (steht in TODO.md).
 
 ### „Mein Internet geht nicht“ (2026-12-28, docs/internet-help.md)
 

@@ -37,8 +37,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   ersten Versuch am 2026-12-28 scheiterte die Geräteauswahl, beim zweiten (1.73.0) war danach kein Raum gespeichert.
   Vermutet: Die Karte sagte nicht deutlich, dass nur gemessene Räume zählen; das ist geändert. Passt „schwach“ zu dem,
   was man im Raum merkt, und hilft der Hinweis? (Hilfe beim Aufstellen)
-- [ ] **Netz-Ampel an echten Lampen:** Nach dem Update einrichten (Lampen sind mit dem Nutzer abgesprochen). Danach
-  „Aktionen ausführen“ und einmal den nächsten echten Ausfall ansehen. (Netz-Ampel)
+- [ ] **Netz-Ampel beim nächsten echten Ausfall ansehen:** Werden die Lampen gelb oder rot, und ist danach alles wieder
+  wie vorher? (Netz-Ampel)
 - [ ] **Notfallblatt vom iPad und Handy drucken** (docs/emergency-sheet.md): im Browser mit „Drucken“, in der
   Home-Assistant-App über „Als Datei speichern“. Vorher Orte und Telefonnummern eintragen. (Notfallblatt)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
