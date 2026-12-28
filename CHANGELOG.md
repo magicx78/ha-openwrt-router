@@ -13,6 +13,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Regeln je Router: anlegen, ändern, schalten, verschieben, löschen, dazu die Unterschiede zwischen den Routern.
   Ab Werk wird nur gelesen. Jede Änderung zeigt vorher, was sie bewirkt, läuft drei Minuten auf Probe und geht ohne
   Bestätigung von selbst zurück. Was Home Assistant aussperrt oder etwas zum Internet öffnet, wird abgelehnt.
+- **Änderungen am Netz zurücknehmen.** Das Panel zeigt Administratoren, was über Home Assistant geändert wurde: was, wann,
+  von wem, wie es vorher war, mit einem Knopf „Rückgängig“ in der Zeile. Das gilt für WLAN, Dienste, WireGuard, DuckDNS,
+  Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
+  die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
 
 ## [1.73.0] - 2026-12-28
 

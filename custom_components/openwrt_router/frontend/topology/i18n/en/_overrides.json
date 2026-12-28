@@ -28,5 +28,14 @@
   },
   "src/firmware/FirmwareUpdates.tsx": {
     "Aktualisieren": "Update"
+  },
+  "src/changes/ChangesCard.tsx": {
+    "Änderungen": "Changes"
+  },
+  "src/changes/register.ts": {
+    "Änderungen": "Changes"
+  },
+  "src/cards/panelView.ts": {
+    "Änderungen": "Changes"
   }
 }

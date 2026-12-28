@@ -29,6 +29,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
+- [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
+  Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -270,9 +272,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (0)
+### Machbar ohne echte Hardware (1)
 
-Zurzeit nichts offen.
+- [ ] **DHCP, Firewall und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
+  (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
 ### In einem eigenen Thread oder Pull-Request (2)
 
@@ -569,6 +572,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Auswertung „wer darf wohin“ für alle Router, Hinweise mit Lösung, Unterschiede zwischen Routern.
 - [x] Ändern mit Vorschau, drei Minuten Probe, Rückweg auf dem Router und „Rückgängig machen“; ab Werk aus.
 - [x] Auf OpenWrt 25.12.7 in der VM mit echtem Verkehr geprüft (`scripts/openwrt_vm_firewall_test.py`).
+
+### Änderungen zurücknehmen (2026-12-28, docs/changes.md)
+
+- [x] Liste aller Änderungen mit „Rückgängig“ in der Zeile, in „Einfach“ und „Experte“.
+- [x] Im Test-Home-Assistant gegen OpenWrt 25.12.7 in der VM geprüft: WLAN, WireGuard, Portfreigabe, Dienst, VPN-Zugang;
+  Ansicht auf Rechner, iPad und Handy.
+- [ ] Am echten Router (oben unter „Braucht den Nutzer“).
 
 ### Security Center: Fehlalarme (2026-12-28, docs/security-center.md)
 

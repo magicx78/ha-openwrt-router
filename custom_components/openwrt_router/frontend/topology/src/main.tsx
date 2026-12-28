@@ -29,6 +29,7 @@ import linksCSS from './links/links.css?inline';
 import placementCSS from './placement/placement.css?inline';
 import helpCSS from './helpcheck/help.css?inline';
 import nightCSS from './nightrest/night.css?inline';
+import changesCSS from './changes/changes.css?inline';
 import recordsCSS from './records/records.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
@@ -81,13 +82,15 @@ import type { HelpApi } from './helpcheck/helpModel';
 import { installNight } from './nightrest/register';
 import { installHaLink } from './utils/haLink';
 import { createNightApi, type NightApi } from './nightrest/nightApi';
+import { installChanges } from './changes/register';
+import { createChangeApi, type ChangeApi } from './changes/changeApi';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${firewallCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${firmwareCSS}\n${wifiPassCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${firewallCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${changesCSS}\n${firmwareCSS}\n${wifiPassCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -140,6 +143,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _help = createHelpApi(() => this._hass);
   // Wi-Fi night rest: card in "Einfach", Enterprise tab in "Experte".
   private readonly _night = createNightApi(() => this._hass);
+  // Changes on the network, each with its way back; administrators only.
+  private readonly _changes = createChangeApi(() => this._hass);
   // Names and notes of the devices; a saved one shows without waiting for the poll.
   private readonly _records = createRecordApi(() => this._hass, () => this._reload());
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -188,6 +193,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installUsage(this._usage);
     installTune(this._tune, this._choice);
     installNight(this._night);
+    installChanges(this._changes, () => this._hass?.user?.is_admin === true);
     installHaLink(() => this._hass, this);
   }
 
@@ -354,7 +360,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installPlacement(this._hass?.user?.is_admin === true ? this._placement : null);
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} firewall={this._firewall} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} firewall={this._firewall} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} changes={this._hass?.user?.is_admin === true ? this._changes : undefined} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -475,10 +481,11 @@ if (rootEl) {
   let devPlacement: PlacementApi | undefined;
   let devHelp: HelpApi | undefined;
   let devNight: NightApi | undefined;
+  let devChanges: ChangeApi | undefined;
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} firewall={devFirewall} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} placement={devPlacement} help={devHelp} night={devNight} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} firewall={devFirewall} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} placement={devPlacement} help={devHelp} night={devNight} changes={devChanges} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -556,6 +563,14 @@ if (rootEl) {
   if (import.meta.env.DEV) {
     void import('./helpcheck/helpMock').then(m => {
       devHelp = m.createMockHelpApi(devParams.get('helpmock') || 'ok');
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?changesmock[=empty|inuse] shows the list of changes.
+  if (import.meta.env.DEV && devParams.has('changesmock') && !devParams.has('nonadmin')) {
+    void import('./changes/changeMock').then(m => {
+      devChanges = m.createMockChangeApi(devParams.get('changesmock') || 'default');
+      installChanges(devChanges, () => true);
       renderDev(MOCK_DATA);
     });
   }

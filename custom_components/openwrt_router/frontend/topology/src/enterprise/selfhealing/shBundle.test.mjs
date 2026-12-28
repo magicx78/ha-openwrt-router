@@ -42,11 +42,12 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // The firewall (firewall/firewallApi.ts): + 2 GET (state, running change) + 1 POST (all its writing calls share one).
 // May the automatic channel choice narrow channels (wifitune/tuneApi.ts): + 1 POST.
 // The last but one of GET and the third last of POST are the firewall; the last of GET and the last but one of POST the Wi-Fi night rest.
+// The list of changes (changes/changeApi.ts): one GET, one POST (undo), the last of each sum.
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 2 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 2 + 2 + 1 + 2 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 2 + 2 + 1 + 2 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

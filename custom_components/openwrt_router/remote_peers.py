@@ -24,6 +24,7 @@ from typing import Any, Final
 from homeassistant.core import Context, HomeAssistant, callback
 
 from .api import OpenWrtResponseError
+from .change_log import KIND_ACCESS, Change
 from .const import DOMAIN
 from .heal_guard import TARGET_WIREGUARD, ManualAction, async_manual_action
 from .remote_model import tunnels
@@ -214,16 +215,27 @@ class PeerController:
 
     async def async_set(self, key: str, enabled: bool, context: Context | None) -> None:
         """Let one access in or keep it out, and check it on the router."""
+        from .remote_entities import peer_uid
+
         action = ManualAction.VPN_ACCESS_ON if enabled else ManualAction.VPN_ACCESS_OFF
         try:
             async with (
                 async_manual_action(
                     self.hass, self.entry_id, action, TARGET_WIREGUARD, context
-                ),
+                ) as outcome,
                 self._lock,
             ):
                 await self._read()
                 row = self._row(key)
+                outcome.note(
+                    Change(
+                        kind=KIND_ACCESS,
+                        ref=peer_uid(self.entry_id, key),
+                        name=row["name"],
+                        before=row["enabled"],
+                        after=enabled,
+                    )
+                )
                 # Also when the settings say so already: the running tunnel
                 # may not know it yet.
                 await self._api.async_set_tunnel_peer(

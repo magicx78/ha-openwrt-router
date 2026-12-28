@@ -170,8 +170,10 @@ BUNDLE_VERSIONS = {
     "dbb0a11c8150ef76b31460079b9a2b9736a83076d73a40466a9e0d8085d265f7": "20261228-todo9-2",
     # 1.73.0: all of it together
     "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
-    # firewall for all routers: who may go where
-    "542806c45c417e03c4fb71d75be428aaba3c817f73c87881469bcb207bcf4a07": "20261228-firewall-2",
+    # list of changes with "Rückgängig"
+    "28169c2d9e7d989e723d5abfc039e05060f6e3a973032a0ef7b3c37b5f385bd7": "20261228-changes-1",
+    # the same on top of 1.73.0, with single VPN accesses and DDNS entries
+    "33c9a919bc492d9dd8a0473921d631d93521916218cc18689c38218e02ab0e2e": "20261228-changes-2",
 }
 
 CDN_HOSTS = (
