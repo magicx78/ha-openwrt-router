@@ -13,10 +13,13 @@ Stand: 2026-12-28 · Version: v1.69.2
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (14)
+### Braucht den Nutzer (15)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
+  auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
+  (Hilfe beim Aufstellen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
@@ -51,10 +54,12 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (57)
+### Braucht die echte Anlage (58)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
+  danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -543,6 +548,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### Hilfe beim Aufstellen (2026-12-28, docs/router-placement.md)
+
+- [x] Tempo und Genauigkeit der Messung an sechs echten Routern geprüft, nur lesend (Zahlen im Dokument).
+- [x] Rundgang mit dem Handy, Empfang je Raum, Rat für schwache Räume; Tests mit simulierten Routern.
+- [ ] Am echten Handy durchs Haus gehen (oben unter „Braucht den Nutzer“).
+- [ ] Grenze −70 dBm für den Platz eines weiteren Routers an einem echten Beispiel prüfen.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 

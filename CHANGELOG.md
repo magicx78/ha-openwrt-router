@@ -4,6 +4,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Hilfe beim Aufstellen der Router** ([docs/router-placement.md](docs/router-placement.md)). Karte „Router richtig
+  aufstellen“ in „Einfach“, für Administratoren: Mit dem Handy durchs Haus gehen, je Raum kurz stehen bleiben, und
+  die Karte zeigt „gut“, „mittel“ oder „schwach“. Für schwache Räume nennt sie einen Platz für einen weiteren
+  Router. Hing das Handy vermutlich nur am falschen Router, bittet sie zuerst um eine neue Messung. In „Experte“
+  unter Enterprise, „Aufstellen“, mit dBm, Router und Band. Der Empfang kommt vom Router, der das Handy bedient
+  (`iwinfo assoclist`, nur lesend und nur während des Rundgangs). Gespeichert werden Räume, kein Gerät.
+- Bundles neu gebaut, `_PANEL_VERSION` und `_CARDS_VERSION` `20261228-placement-1`.
+
 ### Fixed
 
 - **Aktionen über den KI-Zugang fehlten im Audit-Log des Routers.** Sie standen nur im allgemeinen Log, weil der

@@ -81,6 +81,7 @@ ha-openwrt-router/
 │   ├── vpn_status.py           # VPN-Status WireGuard (docs/vpn-status.md), nur lesend und nur bei offenem Panel; einziger Nutzer von api.async_read_wireguard; nie private oder geteilte Schlüssel, nie `uci network` oder `wg show dump`
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
+│   ├── placement*.py          # Hilfe beim Aufstellen (docs/router-placement.md): Rundgang mit dem Handy; Regeln (placement_model, reine Logik), Messung, Speicher und Admin-Routen (placement); liest nur auf Abruf über api.async_rf_assoclist, speichert Räume, kein Gerät
 │   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)
 │   ├── oui.py, oui_data.bin    # Hersteller zur MAC aus der IEEE-Liste, lokal; neu bauen mit scripts/build_oui_table.py
 │   ├── device_lookup.py        # Gemeinsamer Helfer: Router-Gerät in der Device-Registry suchen (async_get_device_by_identifier, Fallback für ältere Kerne)
@@ -90,7 +91,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,5 MB), eingecheckt; topology-bundle.en.js = englisch, topology-panel.js = Lader, der nach der Sprache wählt (docs/panel-language.md)
 │       ├── dist/router-cards.js      # Bundle der vier Dashboard-Karten (ohne React), eingecheckt; dazu router-cards.en.js und router-cards-loader.js
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, pause/ = Internet-Pause, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, firmware/ = Router-Updates)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, openings/ = Portfreigaben, pause/ = Internet-Pause, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, placement/ = Hilfe beim Aufstellen, firmware/ = Router-Updates)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback

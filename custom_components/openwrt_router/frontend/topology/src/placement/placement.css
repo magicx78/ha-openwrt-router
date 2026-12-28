@@ -1,0 +1,30 @@
+/* Walk with a phone (src/placement/). Large type: it is read while walking. */
+.place h3 { margin: 18px 0 4px; font-size: 16px; color: var(--text-strong); }
+.place-live { margin: 12px 0; padding: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); --level: var(--text-secondary); }
+.place-live--good { --level: var(--acid); }
+.place-live--fair { --level: var(--warn); }
+.place-live--poor { --level: var(--pink); }
+.place-live__word { font-size: 24px; font-weight: 600; color: var(--level); }
+.place-live__bar { height: 12px; margin: 12px 0 4px; border-radius: 6px; background: var(--surface-hover); overflow: hidden; }
+.place-live__bar span { display: block; height: 100%; background: var(--level); transition: width 0.4s; }
+.place-live .simple-note { padding: 4px 0 0; }
+@media (prefers-reduced-motion: reduce) { .place-live__bar span { transition: none; } }
+.place-field { display: block; padding: 8px 0; font-size: 14px; color: var(--text-secondary); }
+.place-field select, .place-field input {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 16px; /* below 16 px iOS zooms the page on focus */
+}
+.place-progress { padding: 12px 0; font-size: 16px; font-weight: 600; color: var(--text-strong); }
+.place-room { padding: 8px 0; }
+.place-room__line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.place-room__line .simple-device__text { min-width: 140px; }
+.place-room__line .simple-link { margin-top: 0; }
+.place-advice__item { padding: 10px 0; }
