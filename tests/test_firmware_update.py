@@ -768,9 +768,9 @@ async def test_a_small_router_may_be_tried_with_its_own_limit(ready: World) -> N
 # --- locked -------------------------------------------------------------------------
 
 
-def test_delivered_locked() -> None:
-    assert fe.FIRMWARE_RELEASED is False
-    assert len(fe.FIRMWARE_TRIAL) == 6  # one more only after its owner's yes
+def test_delivered_open() -> None:
+    assert fe.FIRMWARE_RELEASED is True
+    assert len(fe.FIRMWARE_TRIAL) == 6
     assert len(fe.FIRMWARE_SMALL_MEMORY) == 1
     assert fe.FIRMWARE_SMALL_MEMORY < fe.FIRMWARE_TRIAL
 

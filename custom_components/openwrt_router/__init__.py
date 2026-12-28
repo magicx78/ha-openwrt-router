@@ -164,7 +164,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_changes(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No list of changes (%s)", type(err).__name__)
-    # Firmware updates from the panel (locked: firmware_engine.FIRMWARE_RELEASED).
+    # Firmware updates from the panel (latch: firmware_engine.FIRMWARE_RELEASED).
     try:
         from .firmware_engine import async_get_updater
         from .firmware_views import async_register_firmware_views

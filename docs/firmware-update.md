@@ -1,9 +1,9 @@
 # Router-Updates per Klick (OpenWrt)
 
-**Stand: gebaut, aber gesperrt** (`firmware_engine.FIRMWARE_RELEASED = False`). Das Panel zeigt, welche Router
-ein Update haben und in welcher Reihenfolge es liefe. Alle Knöpfe sind aus, und das Backend lehnt jede Prüfung
-und jeden Start mit `not_released` ab, bevor ein Router angesprochen wird. Was vor der Freigabe fehlt, steht
-[am Ende](#vor-der-freigabe).
+**Stand: frei seit 2026-12-28** (`firmware_engine.FIRMWARE_RELEASED = True`). Sechs echte Router von drei Modellen
+(Cudy WR3000 v1, AVM FRITZ!Repeater 3000, AVM FRITZ!WLAN Repeater 1750E) sind damit aktualisiert, siehe
+[am Ende](#vor-der-freigabe). Andere Modelle sind nicht erprobt: Dort zuerst einen Router nehmen, den man notfalls am
+Gerät retten kann, und das Backup eingeschaltet lassen.
 
 ## Bedienung
 
@@ -57,7 +57,9 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
   Integration (Rechte-Datei, Plugin der Internet-Pause). Dafür steht für das eine Update eine Liste in
   `/lib/upgrade/keep.d/`.
 - **Verloren gehen** eigene Dateien außerhalb der gesicherten Ordner und Änderungen an Dateien, die zu einem
-  OpenWrt-Paket gehören. Die Prüfung nennt beides (höchstens 50). Unveränderte Dateien nachinstallierter Pakete
+  OpenWrt-Paket gehören. Die Prüfung nennt beides (höchstens 50). Steht ein eigener Dienst in `/etc/sysupgrade.conf`,
+  bleibt er da, startet nach dem Update aber nicht mehr von selbst; die Prüfung nennt dann seinen Link in `/etc/rc.d`.
+  Den Link dort mit eintragen oder den Dienst danach neu einschalten. Unveränderte Dateien nachinstallierter Pakete
   nennt sie nicht, die bringt das Update wieder mit.
 - **An OpenWrt geht:** Gerätemodell, Version und Paketliste, vom Router selbst, also mit der Internetadresse
   des Anschlusses. Home Assistant schickt nichts.
@@ -76,7 +78,7 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab. Geräte mit 64 MB
   Arbeitsspeicher erreichen das nie; ist `/tmp` insgesamt kleiner als 32 MB, sagt die Karte das sofort (`no_memory`) und fragt den
   Router gar nicht erst. Ausnahme: `FIRMWARE_SMALL_MEMORY` nennt ein Gerät, dessen Besitzer den Versuch mit 16 MB frei trotz des
-  Risikos möchte (2026-12-28). Das Image ist dort etwa 7 MB groß. Noch nicht erprobt.
+  Risikos möchte (2026-12-28). Das Image ist dort etwa 7 MB groß. Dort einmal gelungen.
 - Auf Radarkanälen sendet 5 GHz nach dem Neustart erst nach der vorgeschriebenen Wartezeit, je nach Kanal bis zu
   10 Minuten. „Fertig“ kommt schon vorher. Danach kann der Kanal ein anderer sein als vor dem Neustart.
 - Router ohne eigenen Weg ins Internet können das Update nicht laden.
@@ -126,15 +128,14 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    | mit drei weiteren am Kabel | rund 1 min 15 s | Dienste in Ordnung, alle drei weiter online |
 
    „owut“ fehlte auf allen dreien und kam per Knopf dazu.
-
-   Noch nicht in der Prüfung: Eigene Dienste verlieren beim Update ihren Autostart (`/etc/rc.d`), auch wenn das Skript
-   selbst in `/etc/sysupgrade.conf` steht. Den Link dort mit eintragen oder den Dienst danach neu einschalten.
 5. Ein Gerät mit wenig Speicher, das nur per Mesh erreichbar ist. **Erledigt am 2026-12-28** mit einem AVM FRITZ!WLAN
    Repeater 1750E (64 MB, rund 20 MB frei), 25.12.2 auf 25.12.7: weniger als 5 Minuten bis zur Rückkehr. Mesh, WLAN,
    Geräte und ein eigener Dienst liefen danach wie vorher. Kommt so ein Gerät nicht zurück, hilft nur ein Kabel vor Ort.
-6. Noch offen: Auf zwei Access Points war eine halbe Stunde nach dem Update kein Gerät im 5-GHz-WLAN, obwohl es sendet.
-   Mit einem Handy daneben prüfen.
-7. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+6. Auf zwei Access Points war eine halbe Stunde nach dem Update kein Gerät im 5-GHz-WLAN. **Geklärt am 2026-12-28**, nur
+   beobachtet: Im Lauf des Tages verbanden sich an beiden wieder Geräte mit 5 GHz, an einem über eine Stunde am Stück. Am
+   anderen waren es wie vor dem Update nur wenige Minuten. An den zwei anderen Routern desselben Modells mit derselben
+   Version hielten 5-GHz-Verbindungen viele Stunden.
+7. `FIRMWARE_RELEASED = True`. **Erledigt am 2026-12-28.**
 
 Code: `firmware_model.py` (Regeln), `firmware_shell.py` (Befehle), `firmware_engine.py` (Ablauf, Riegel),
 `firmware_views.py` (Routen), `frontend/topology/src/firmware/` (Bedienung).

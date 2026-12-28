@@ -187,6 +187,15 @@ class FirmwareChecks(vmt.Checks):
         vm.sh(
             "uci commit system; mkdir -p /root/x; echo a >/root/x/own; echo b >/usr/bin/own"
         )
+        # Two own services that are kept; only one keeps its start at boot too.
+        for name in ("lost", "kept"):
+            vm.sh(
+                f"printf '#!/bin/sh /etc/rc.common\\nSTART=96\\nstart() {{ :; }}\\n' "
+                f">/etc/init.d/{name}; chmod +x /etc/init.d/{name}"
+            )
+            vm.sh(f"/etc/init.d/{name} enable")
+            vm.sh(f"echo /etc/init.d/{name} >>/etc/sysupgrade.conf")
+        vm.sh("echo /etc/rc.d/S96kept >>/etc/sysupgrade.conf")
         vm.sh(f"mkdir -p {ACL.rpartition('/')[0]}; echo '{{\"ha\":{{}}}}' >{ACL}")
         out = vm.sh("apk update 2>&1 | tail -2; apk add nano 2>&1 | tail -2", 180)
         self.expect(
@@ -210,7 +219,7 @@ class FirmwareChecks(vmt.Checks):
         self.expect(
             "lost files are named",
             set(check.lost),
-            {"/root/x/own", "/usr/bin/own", "/sbin/fw4"},
+            {"/root/x/own", "/usr/bin/own", "/sbin/fw4", "/etc/rc.d/S96lost"},
         )
         self.expect("own files are not lost", ACL in check.lost, False)
 
@@ -250,6 +259,16 @@ class FirmwareChecks(vmt.Checks):
             "settings are kept", vm.sh("uci get system.@system[0].hostname"), "kept"
         )
         self.expect("the rights file is kept", vm.sh(f"cat {ACL}"), '{"ha":{}}')
+        self.expect(
+            "own services: both there, one starts at boot",
+            vm.sh("cd /etc; echo init.d/lost init.d/kept rc.d/S96*"),
+            "init.d/lost init.d/kept rc.d/S96kept",
+        )
+        self.expect(
+            "both service files are kept",
+            vm.sh("cat /etc/init.d/lost /etc/init.d/kept | grep -c START=96"),
+            "2",
+        )
         self.expect("nano works", "nano" in vm.sh("nano --version | head -1"), True)
         self.expect(
             "nothing is left",

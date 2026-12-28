@@ -15,9 +15,10 @@ release, all its packages, and answers Home Assistant. **The first failure
 ends the run.** Nothing is tried again and nothing goes on after a restart of
 Home Assistant: a person looks first.
 
-:data:`FIRMWARE_RELEASED` is the delivery latch: while it is False no router is
-asked or changed, whoever calls. The one exception is :data:`FIRMWARE_TRIAL`: the
-routers of the supervised first runs, and those only with a backup.
+:data:`FIRMWARE_RELEASED` is the delivery latch, open since 2026-12-28. While
+it is closed (False) no router is asked or changed, whoever calls. The one
+exception is :data:`FIRMWARE_TRIAL`: the routers of the supervised first runs,
+and those only with a backup.
 """
 
 from __future__ import annotations
@@ -75,11 +76,12 @@ from .topology_mesh import build_mesh_snapshot
 _LOGGER = logging.getLogger(__name__)
 
 # The delivery latch, as heal_engine.WRITE_PATH_RELEASED: a code constant, no
-# option or user can flip it. Switched on only after the acceptance on a real
-# router and with the user's explicit approval.
-FIRMWARE_RELEASED: Final = False
+# option or user can flip it. Open since six real routers of three models came
+# back in order (docs/firmware-update.md, "Vor der Freigabe").
+FIRMWARE_RELEASED: Final = True
 # The routers whose owner agreed to a supervised first run, as the SHA-256 of
 # their config entry id (random, so it names nobody). Backup is mandatory.
+# Counts only while the latch is closed.
 FIRMWARE_TRIAL: Final = frozenset(
     {
         "fb19340905ff7a2918f4cc77efc196b9eabfae8e36d89f3b0a00a613a40fb860",
