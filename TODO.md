@@ -59,7 +59,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
   (`FIRMWARE_TRIAL`). Das Ja des Nutzers für die drei nächsten liegt vor (2026-12-28), sie sind im Code offen: erst der
-  Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+  Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Danach ein Gerät mit nur 64 MB Arbeitsspeicher
+  über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
 ### Braucht die echte Anlage (67)

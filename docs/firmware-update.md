@@ -72,7 +72,8 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Pakete aus fremden Quellen kennt er nicht; `owut` lehnt das Update dann ab.
 - Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab. Geräte mit 64 MB
   Arbeitsspeicher erreichen das nie; ist `/tmp` insgesamt kleiner als 32 MB, sagt die Karte das sofort (`no_memory`) und fragt den
-  Router gar nicht erst.
+  Router gar nicht erst. Ausnahme: `FIRMWARE_SMALL_MEMORY` nennt ein Gerät, dessen Besitzer den Versuch mit 16 MB frei trotz des
+  Risikos möchte (2026-12-28). Das Image ist dort etwa 7 MB groß. Noch nicht erprobt.
 - Auf Radarkanälen sendet 5 GHz nach dem Neustart erst nach der vorgeschriebenen Wartezeit, je nach Kanal bis zu
   10 Minuten. „Fertig“ kommt schon vorher. Danach kann der Kanal ein anderer sein als vor dem Neustart.
 - Router ohne eigenen Weg ins Internet können das Update nicht laden.
