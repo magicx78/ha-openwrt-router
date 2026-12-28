@@ -25,7 +25,7 @@ from test_client_engine import client, incident
 from test_client_routes import poll
 from test_net_engine import FakeDisk, FakeStore, make_hass
 
-from custom_components.openwrt_router import client_engine, client_history
+from custom_components.openwrt_router import client_engine, client_history, fleet
 from custom_components.openwrt_router.client_analysis import data_days
 from custom_components.openwrt_router.client_engine import (
     ClientStability,
@@ -40,6 +40,7 @@ from custom_components.openwrt_router.client_views import (
     ap_view,
     clients_table,
     parse_table_query,
+    trouble_view,
 )
 
 T0 = 1_800_000_000.0
@@ -307,3 +308,12 @@ def test_1000_clients_over_30_days_are_trimmed_under_the_cap() -> None:
     payload = cs._data_to_save()
     assert cs.trimmed > 0
     assert _store_size(payload) == cs.last_save_bytes <= 8_000_000
+
+
+def test_trouble_view_of_150_clients_is_cheap() -> None:
+    cs, now = cloned(150)
+    cs.hass.config_entries.async_entries.return_value = []
+    with patch.object(fleet, "better_router_names", return_value={}):
+        took = best_ms(lambda: trouble_view(cs, str, now))
+    print(f"trouble view: {took:.0f} ms")
+    assert took < 400

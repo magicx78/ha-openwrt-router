@@ -168,6 +168,7 @@ SEAL_DOMAIN: Final = "security_center/id/"
 # One place; security_trust.TrustActionKind produces exactly these types.
 MANUAL_ACTION_NAMES: Final = (
     "trust_confirmed",
+    "trust_unconfirmed",
     "trust_renamed",
     "trust_quarantined",
     "trust_released",

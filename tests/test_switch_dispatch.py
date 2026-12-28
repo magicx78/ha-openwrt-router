@@ -159,7 +159,7 @@ async def test_switch_entry_skips_router_chain() -> None:
 
 
 async def test_router_unique_ids_unchanged_with_switch_entry() -> None:
-    """The 1.49.4 snapshot (110 ids, modules off) with a loaded switch entry."""
+    """The 1.49.4 snapshot (111 ids, modules off) with a loaded switch entry."""
     hass, _, _ = await _registry()
     hass.async_create_task = MagicMock(side_effect=lambda coro, *a, **k: coro.close())
     api = kit_router.make_api()
@@ -185,7 +185,7 @@ async def test_router_unique_ids_unchanged_with_switch_entry() -> None:
         if platform.value != "event" or added:  # event: only with vpn_events
             found[platform.value] = [_uid(e) for e in added]
     assert found == EXPECTED
-    assert sum(len(v) for v in found.values()) == 110
+    assert sum(len(v) for v in found.values()) == 111
 
 
 async def test_router_poll_offsets_unchanged() -> None:

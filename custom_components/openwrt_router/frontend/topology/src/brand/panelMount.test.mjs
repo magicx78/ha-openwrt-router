@@ -91,6 +91,8 @@ function installDom() {
   };
   globalThis.location = { search: '', href: 'https://ha.example/openwrt-topology' };
   globalThis.window = globalThis;
+  globalThis.addEventListener ??= () => {};
+  globalThis.removeEventListener ??= () => {};
   return { defined, headNodes };
 }
 

@@ -549,6 +549,23 @@ class TestRetention:
         assert result.kept[_bid(2)] is KeepReason.NEWEST_VALID
         assert result.deleted == (_bid(3),)
 
+    def test_baseline_stays_also_over_the_size_limit(self):
+        records = [_rec(1), _rec(2), _rec(3)]
+        for policy, limit in (
+            (RetentionPolicy.gfs(), None),
+            (RetentionPolicy(max_versions=1), 1),
+        ):
+            result = plan_retention(
+                RID,
+                records,
+                policy,
+                now=T0,
+                max_bytes=limit,
+                baselines=[_bid(1), _bid(9)],
+            )
+            assert result.kept[_bid(1)] is KeepReason.BASELINE
+            assert result.deleted == (_bid(2),)
+
     def test_nothing_silent(self):
         records = [_rec(n) for n in range(1, 6)]
         result = plan_retention(
@@ -910,6 +927,11 @@ class TestBaseline:
         assert known.drift_id == "drf_2"
         newest = select_baseline(RID, records, [])
         assert (newest.version_id, newest.rule) == (_bid(3), BaselineRule.NEWEST_VALID)
+
+    def test_unconfirmed_drift_version_only_as_last_resort(self):
+        drift = _rec(3, reason=BackupReason.DRIFT)
+        assert select_baseline(RID, [_rec(1), drift], []).version_id == _bid(1)
+        assert select_baseline(RID, [drift], []).version_id == _bid(3)
 
     def test_known_ack_with_gone_version_skipped(self):
         records = [_rec(1), _rec(2, status=VersionStatus.FAILED, error_class="timeout")]
