@@ -19,6 +19,7 @@ before(async () => {
       contents: [
         "export * from './viewMode';",
         "export * from './simpleModel';",
+        "export * from './foldModel';",
         "export { SimpleView } from './SimpleView';",
         "export { PanelRoot } from './PanelRoot';",
         "export * from './GuestWifiCard';",
@@ -69,8 +70,50 @@ test('admins start with "Experte", everybody else with "Einfach"; a saved choice
   assert.equal(M.initialViewMode(true, 'simple'), 'simple');
   assert.equal(M.initialViewMode(false, 'expert'), 'expert');
   assert.match(root(false), /simple-app/);
-  assert.doesNotMatch(root(true), /simple-app/);
-  assert.match(root(true), /topo-sidebar/);
+  assert.doesNotMatch(root(false), /first-choice/);
+});
+
+test('an administrator without a choice is asked once which view it should be', () => {
+  assert.equal(M.needsFirstChoice(true, false, null), true);
+  assert.equal(M.needsFirstChoice(false, false, null), false, 'everybody else starts with "Einfach" unasked');
+  assert.equal(M.needsFirstChoice(true, false, 'expert'), false);
+  assert.equal(M.needsFirstChoice(true, false, 'simple'), false);
+  assert.equal(M.needsFirstChoice(true, true, null), false, 'a dashboard card says where to start');
+  const asked = root(true);
+  assert.match(asked, /Wie möchtest du dein Netzwerk sehen\?/);
+  assert.match(asked, /Einfach wählen/);
+  assert.match(asked, /Experte wählen/);
+  assert.doesNotMatch(asked, /topo-sidebar/);
+  const card = renderToStaticMarkup(React.createElement(M.PanelRoot, { data: net(), isAdmin: true, start: { view: 'expert', tab: 'topology' } }));
+  assert.match(card, /topo-sidebar/);
+});
+
+test('a line reads tone and sentence from its card and moves up only when the card warns', () => {
+  assert.equal(M.readTone('simple-problem simple-tone--warn'), 'warn');
+  assert.equal(M.readTone('backups-head simple-tone--bad'), 'bad');
+  assert.equal(M.readTone('simple-tone--ok'), 'ok');
+  assert.equal(M.readTone('simple-tone--nonsense x'), null);
+  assert.equal(M.readTone('simple-card'), null);
+  assert.equal(M.foldAttention('warn'), true);
+  assert.equal(M.foldAttention('bad'), true);
+  assert.equal(M.foldAttention('ok'), false);
+  assert.equal(M.foldAttention('unknown'), false);
+  assert.equal(M.foldAttention(null), false);
+  assert.equal(M.shortText('  Alles  im\nüblichen Rahmen '), 'Alles im üblichen Rahmen');
+  const long = M.shortText('Wort '.repeat(40));
+  assert.ok(long.length <= M.FOLD_STATUS_MAX + 1 && long.endsWith('…') && !long.includes('  '));
+});
+
+test('"Einfach" shows state, problems and devices; every other topic is one closed line', () => {
+  const html = simple(net({ accessPoints: [ap('a'), ap('b', { status: 'offline' })], clients: [client('1', -50)] }));
+  assert.match(html, /Mehr über dein Netzwerk/);
+  const line = /<section class="simple-fold[^"]*"[^>]*>.*?<span class="simple-fold__title">Router<\/span><span class="simple-fold__status">2 von 3 laufen<\/span>/s.exec(html);
+  assert.ok(line, 'the routers are a line with their state');
+  assert.doesNotMatch(line[0].slice(0, 80), /simple-fold--attention/, 'the router that is down is already named under "Was ist los?"');
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /class="simple-fold__body" hidden=""/);
+  assert.ok(html.indexOf('simple-devices') < html.indexOf('Mehr über dein Netzwerk'));
+  assert.doesNotMatch(simple(net({ noRouters: true })), /Mehr über dein Netzwerk/);
 });
 
 test('the choice is remembered; junk or a blocked storage never throws', () => {

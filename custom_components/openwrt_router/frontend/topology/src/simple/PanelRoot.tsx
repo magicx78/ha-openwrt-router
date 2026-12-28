@@ -27,7 +27,8 @@ import { SimpleView } from './SimpleView';
 import type { GuestApi } from './guestApi';
 import type { PauseApi } from '../pause/pauseApi';
 import type { LayoutApi } from '../routercard/layoutApi';
-import { initialViewMode, saveViewMode, type ViewMode } from './viewMode';
+import { initialViewMode, needsFirstChoice, saveViewMode, type ViewMode } from './viewMode';
+import { FirstChoice } from './FirstChoice';
 import type { OpeningsApi } from '../openings/openingsApi';
 import type { SecurityCardApi } from '../enterprise/security/SecurityCard';
 import { GlossaryProvider } from '../glossary/Glossary';
@@ -68,9 +69,11 @@ interface Props {
 export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, wifiPass, firmware, usage, heal, tune, records, backups, links, choice, placement, help, isAdmin, start, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => start?.view ?? initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
+  const [asking, setAsking] = useState(() => needsFirstChoice(isAdmin, !!start));
 
   const change = useCallback((next: ViewMode, tab: SidebarTab = 'topology') => {
     saveViewMode(next);
+    setAsking(false);
     setStartTab(tab);
     setView(next);
   }, []);
@@ -79,7 +82,9 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
   return (
     <GlossaryProvider language={language}>
       <RecordProvider value={records}>
-      {view === 'simple' ? (
+      {asking ? (
+        <FirstChoice onChoose={onViewChange} />
+      ) : view === 'simple' ? (
         <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} wifiPass={wifiPass} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} placement={placement} help={help} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />

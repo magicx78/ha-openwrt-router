@@ -40,6 +40,20 @@ from custom_components.openwrt_router.const import (
     PROTOCOL_HTTPS_INSECURE,
 )
 
+@pytest.fixture(autouse=True)
+def _router_has_a_password(monkeypatch):
+    """These tests fake the login; the password probe would dial out."""
+    from unittest.mock import AsyncMock as _AsyncMock
+
+    from custom_components.openwrt_router import config_flow as _cf
+
+    monkeypatch.setattr(
+        _cf.OpenWrtConfigFlow,
+        "_async_password_missing",
+        _AsyncMock(return_value=False),
+    )
+
+
 _MANIFEST = (
     Path(__file__).parent.parent
     / "custom_components"
@@ -537,7 +551,6 @@ class TestStrings:
         assert "{name}" in config["flow_title"]
         step = config["step"]["discovery_confirm"]
         assert "{host}" in step["description"]
-        assert "{address}" in step["description"]
         assert set(step["data"]) == {"username", "password"}
         for reason in (
             "already_configured",

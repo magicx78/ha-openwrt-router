@@ -32,7 +32,14 @@ class SimRouter:
         write_allowed: bool = True,
         wifi: bool = True,
         broken_rpcd: bool = False,
+        password: str | None = PASSWORD,
+        keeps_password: bool = True,
+        loses_answer: bool = False,
     ) -> None:
+        self.loses_answer = loses_answer
+        # None: a new router, rpcd lets every input in
+        self.password = password
+        self.keeps_password = keeps_password
         self.page = page
         self.rights = rights
         self.write_allowed = write_allowed
@@ -75,11 +82,18 @@ class SimRouter:
             self.logins.append(params["username"])
             if self.broken_rpcd:
                 return {"error": {"code": -32603, "message": "Internal error"}}
-            if params["password"] != PASSWORD:
+            if self.password is not None and params["password"] != self.password:
                 return {"result": [6]}
             return {"result": [0, {"ubus_rpc_session": _TOKEN}]}
         if token == _ANON:
             return {"result": [0, {"access": {}}]}
+        if (obj, method) == ("luci", "setPassword"):
+            if self.keeps_password:
+                self.password = params["password"]
+            if self.loses_answer:
+                # set, but the answer never arrives the way rpcd means it
+                return {"error": {"code": -32603, "message": "Internal error"}}
+            return {"result": [0, {"result": self.keeps_password}]}
         if (obj, method) == ("file", "write"):
             if not self.write_allowed:
                 return denied

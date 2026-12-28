@@ -73,6 +73,29 @@ All notable changes to the OpenWrt Router integration will be documented in this
   ihr Passwort. Das Passwort steht in keinem Log und wird nicht gespeichert. Bis zur Freigabe ändert die
   Funktion nichts ([docs/wifi-password.md](docs/wifi-password.md)).
 
+### Added
+
+- **Einrichtung: Router ohne Passwort wird erkannt.** Ein frisch installiertes OpenWrt lässt jeden herein. Der
+  Dialog merkt das nach der Anmeldung und zeigt „Dieser Router hat noch kein Passwort“. Mit „Jetzt ein Passwort
+  vergeben (empfohlen)“ tippst du es zweimal ein; Home Assistant trägt es am Router ein, prüft, dass der Router
+  ein falsches Passwort danach ablehnt, und speichert es. Mindestens 10 Zeichen, keine Zahlen- oder Tastenreihe.
+  Das Passwortfeld der Anmeldung darf dafür leer bleiben. Wer es lieber im Browser vergibt oder bewusst ohne
+  Passwort weitermacht, hat dafür eigene Wege. Schon eingerichtete Router werden nicht geprüft
+  ([docs/setup-guide.md](docs/setup-guide.md)). Geprüft mit simulierten Routern, noch nicht an einem echten.
+- **Panel: einmalige Frage „Einfach oder Experte?“.** Ein Administrator, der das Panel zum ersten Mal öffnet, wählt
+  seine Ansicht. Vorher landete er ungefragt in „Experte“, auch wenn er die Integration gerade erst eingerichtet
+  hatte. Alle anderen Benutzer starten wie bisher mit „Einfach“.
+
+### Changed
+
+- **„Einfach“ ist aufgeräumt.** Statt 17 Karten untereinander stehen offen nur Zustand, Probleme und Geräte. Jedes
+  weitere Thema ist eine Zeile mit Zeichen, Name und einem Satz; Antippen öffnet die Karte wie bisher. Will ein
+  Thema etwas von dir (zum Beispiel „Sicherheit: 2 Dinge solltest du ansehen“), rückt seine Zeile nach oben unter
+  „Was ist los?“. An „Experte“ ändert sich nichts ([docs/panel-views.md](docs/panel-views.md)).
+- **Einrichtung: der letzte Schritt sagt zuerst, was zu tun ist.** Die Empfehlung „Rechte einrichten“ steht jetzt
+  oben, die Liste der geprüften Funktionen darunter. Der Titel bei fehlenden Rechten heißt „Home Assistant den
+  Zugriff erlauben“ statt „Dem Router fehlen Rechte“.
+
 ## [1.70.0] - 2026-12-28
 
 ### Added

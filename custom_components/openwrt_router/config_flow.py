@@ -173,12 +173,16 @@ from .follow_model import (
 )
 from .issues import async_clear_issue, link_off_blocked_issue_id
 from .setup_guide import (
+    ERROR_PASSWORD_NOT_SET,
+    ERROR_PASSWORD_STILL_MISSING,
+    MIN_PASSWORD_LENGTH,
     REQUIRED_FEATURES,
     acl_commands,
     feature_list,
     install_commands,
     missing_features,
     parse_address,
+    password_problem,
     system_name,
 )
 from .snmp_api import (
@@ -1851,10 +1855,21 @@ def _login_schema(username: str) -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(CONF_USERNAME, default=username): str,
-            vol.Required(CONF_PASSWORD): TextSelector(
+            # may stay empty: a new router has no password yet (no_password)
+            vol.Optional(CONF_PASSWORD, default=""): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
             ),
         }
+    )
+
+
+_NEW_PASSWORD = "new_password"
+_NEW_PASSWORD_REPEAT = "new_password_repeat"
+
+
+def _password_field() -> TextSelector:
+    return TextSelector(
+        TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="new-password")
     )
 
 
@@ -2206,6 +2221,144 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             CONF_USERNAME: username,
             CONF_PASSWORD: password,
         }
+        if await self._async_password_missing():
+            return self._no_password_menu()
+        return await self.async_step_checklist()
+
+    # ------------------------------------------------------------------
+    # A router without a password (docs/setup-guide.md)
+    # ------------------------------------------------------------------
+
+    async def _async_password_missing(self) -> bool:
+        """True when the router lets everybody in (no password set)."""
+        api = self._router_api()
+        try:
+            return await api.async_accepts_any_password()
+        finally:
+            await api.async_close()
+
+    def _password_placeholders(self) -> dict[str, str]:
+        protocol = self._user_data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL)
+        scheme = "http" if protocol == PROTOCOL_HTTP else "https"
+        host = self._user_data.get(CONF_HOST, "")
+        return {
+            "name": _plain(self._board_info.get("hostname")) or host,
+            "address": f"{scheme}://{host}",
+            "user": _plain(self._user_data.get(CONF_USERNAME)),
+            "min_length": str(MIN_PASSWORD_LENGTH),
+        }
+
+    def _no_password_menu(self) -> ConfigFlowResult:
+        return self.async_show_menu(
+            step_id="no_password",
+            menu_options=["password_set", "password_done", "password_skip"],
+            description_placeholders=self._password_placeholders(),
+        )
+
+    async def async_step_no_password(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Shown when the router has no password; the menu decides."""
+        return self._no_password_menu()
+
+    async def async_step_password_set(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Give the router a password, typed here by its owner.
+
+        Writes to the router: the same call as the router's own web page
+        ("System", "Administration"). Checked afterwards: the router must
+        refuse a wrong password, else the entry keeps the old state.
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            new: str = user_input[_NEW_PASSWORD]
+            problem = password_problem(new, user_input[_NEW_PASSWORD_REPEAT])
+            if problem is not None:
+                errors["base"] = problem
+            elif await self._async_set_password(new):
+                self._user_data[CONF_PASSWORD] = new
+                return await self.async_step_checklist()
+            else:
+                errors["base"] = ERROR_PASSWORD_NOT_SET
+        return self.async_show_form(
+            step_id="password_set",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(_NEW_PASSWORD): _password_field(),
+                    vol.Required(_NEW_PASSWORD_REPEAT): _password_field(),
+                }
+            ),
+            errors=errors,
+            description_placeholders=self._password_placeholders(),
+        )
+
+    async def _async_set_password(self, new: str) -> bool:
+        """Set it and prove it: True only when the router now refuses others.
+
+        The proof is asked of the router with the new password, also after
+        an error: the change may have gone through although its answer or
+        the login after it was lost (rpcd busy, a short timeout). Without
+        that a second try would log in with the old password and fail for
+        good.
+        """
+        host = self._user_data.get(CONF_HOST, "")
+        api = self._router_api()
+        try:
+            await api.login()
+            await api.async_set_login_password(new)
+        except Exception as err:  # noqa: BLE001 - the check below decides
+            _LOGGER.warning(
+                "Setting the password for %s ended with %s, checking the router",
+                host,
+                type(err).__name__,
+            )
+        finally:
+            await api.async_close()
+        check = self._router_api(password=new)
+        try:
+            await check.login()
+            return not await check.async_accepts_any_password()
+        except Exception as err:  # noqa: BLE001 - shown as "not set"
+            _LOGGER.warning("Password for %s not set (%s)", host, type(err).__name__)
+            return False
+        finally:
+            await check.async_close()
+
+    async def async_step_password_done(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """The owner set a password in the browser: log in with it."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            data = self._user_data
+            password: str = user_input.get(CONF_PASSWORD, "")
+            board_info, errors = await self._async_try_router(
+                data[CONF_HOST],
+                data[CONF_PORT],
+                data[CONF_PROTOCOL],
+                data[CONF_USERNAME],
+                password,
+                response_error=ERROR_ROUTER_SERVICE,
+            )
+            if board_info is not None:
+                self._user_data = {**data, CONF_PASSWORD: password}
+                if not await self._async_password_missing():
+                    return await self.async_step_checklist()
+                errors = {"base": ERROR_PASSWORD_STILL_MISSING}
+        return self.async_show_form(
+            step_id="password_done",
+            data_schema=vol.Schema(
+                {vol.Optional(CONF_PASSWORD, default=""): _password_field()}
+            ),
+            errors=errors,
+            description_placeholders=self._password_placeholders(),
+        )
+
+    async def async_step_password_skip(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Go on without a password; the owner chose this in the menu."""
         return await self.async_step_checklist()
 
     # ------------------------------------------------------------------
@@ -2499,14 +2652,17 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders=self._rights_placeholders(),
         )
 
-    def _router_api(self) -> OpenWrtAPI:
-        """A temporary client with the checked login; the caller closes it."""
+    def _router_api(self, *, password: str | None = None) -> OpenWrtAPI:
+        """A temporary client with the checked login; the caller closes it.
+
+        ``password``: log in with this one instead (the one just set).
+        """
         protocol = self._user_data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL)
         return OpenWrtAPI(
             host=self._user_data[CONF_HOST],
             port=self._user_data[CONF_PORT],
             username=self._user_data[CONF_USERNAME],
-            password=self._user_data[CONF_PASSWORD],
+            password=(self._user_data[CONF_PASSWORD] if password is None else password),
             session=async_get_clientsession(self.hass),
             protocol=protocol,
             ssl_context=ssl_context_for_protocol(protocol),
