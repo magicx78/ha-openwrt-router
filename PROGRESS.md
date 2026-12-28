@@ -1,13 +1,13 @@
 # PROGRESS — OpenWrt HA Integration
 
-Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.80.1**
+Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.81.0**
 
 > Detaillierte Session-Protokolle bis v1.13.0 liegen in der Git-Historie dieser Datei;
 > vollständige Release-Details in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Status: v1.40.0 – v1.80.1 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
+## Status: v1.40.0 – v1.81.0 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
 
 - **Enterprise-Module (1.40 bis 1.52):** Network Intelligence, Client-Stabilität, Enterprise Core,
   Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics und

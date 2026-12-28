@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.81.0] - 2026-12-28
+
 ### Added
 
 - **OpenWrt-Updates per Klick sind freigegeben** ([docs/firmware-update.md](docs/firmware-update.md)): einen oder alle Router
