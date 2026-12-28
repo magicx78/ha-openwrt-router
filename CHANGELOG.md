@@ -91,6 +91,24 @@ All notable changes to the OpenWrt Router integration will be documented in this
   WLAN-Schalter, die WLAN-Nachtruhe (dort holte es der nächste Versuch nach etwa fünf Minuten nach) und den Master-Router.
 - **Router-Updates:** Ein Gerät mit zu wenig Arbeitsspeicher hieß „noch nicht freigegeben“. Jetzt steht dort, warum das
   Update nicht per Klick geht und auch mit einer späteren Version nicht kommt.
+||||||| 3d03e610
+
+### Changed
+
+- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
+  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
+  riskante Aktionen“ ohne Wert ist weg.
+- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
+- **Selbstheilung griff in manchen Netzen nie von selbst ein.** War bei einem anderen Router nur vermutet, wo er
+  angeschlossen ist, startete die Automatik einen stehen gebliebenen dnsmasq nie neu, sondern fragte immer. Für diesen
+  Neustart ist der Anschluss egal. Ob jemand den Dienst braucht, wird weiter für jeden Router geprüft.
+
+### Changed
+
+- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
+  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
+  riskante Aktionen“ ohne Wert ist weg.
+- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
 
 ## [1.72.0] - 2026-12-28
 

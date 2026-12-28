@@ -14,6 +14,7 @@ import dataclasses
 from types import SimpleNamespace
 from typing import Any
 
+import fleet_real_net_case as case
 import pytest
 from core_testkit import FakeDisks
 from test_diag_runtime import disk, ni_disks
@@ -24,6 +25,7 @@ from test_heal_c2i_live_facts import R1, STOPPED, Live, dnsmasq_fails, live
 from test_heal_guard_buttons_v1530 import _no_ssh
 from test_heal_store_v1530 import advance, disks
 from test_heal_x_engine_v1530 import quiet_security
+from test_ni_topology_real_net import Fleet, _tokens, fleet
 
 from custom_components.openwrt_router import heal_auto as ha
 from custom_components.openwrt_router import heal_engine as he
@@ -36,6 +38,7 @@ __all__ = [
     "core",
     "disk",
     "disks",
+    "fleet",
     "live",
     "ni_disks",
     "quiet_security",
@@ -144,3 +147,41 @@ async def test_as_delivered_the_same_fault_writes_nothing(
     assert _writes(live) == []
     assert repairs(live.engine) == []
     assert live.engine.store.auto_log[-1]["outcome"] == ha.WOULD_REPAIR
+
+
+@pytest.mark.usefixtures("quiet_security", "unlocked")
+async def test_in_the_real_fleet_an_unsure_place_is_no_obstacle(
+    fleet: Fleet, disks: FakeDisks
+) -> None:
+    """The access point of the real fleet, beside two routers whose place in
+    the tree is only inferred (ap4 and ap6). On the real router the automatic
+    refused because of them (2026-12-28), and so it would have every time."""
+    await _failed_on_an_ap(fleet, disks)
+    await _tick(fleet)
+    [row] = fleet.engine.store.auto_log
+    assert row["outcome"] == ha.STARTED, row
+    assert _writes(fleet) == [RESTART]
+    [record] = repairs(fleet.engine)
+    unsure = _tokens(case.AP4, case.AP6)
+    assert record.approval.neighbours_confirmed == unsure
+
+
+@pytest.mark.usefixtures("quiet_security", "unlocked")
+@pytest.mark.parametrize("tree", [None, "changes"])
+async def test_an_unreadable_or_changing_tree_still_stops_it(
+    fleet: Fleet, disks: FakeDisks, monkeypatch: pytest.MonkeyPatch, tree: str | None
+) -> None:
+    await _failed_on_an_ap(fleet, disks)
+    engine = fleet.engine
+    seen: list[int] = []
+
+    def tokens(_entry: str) -> tuple[str, ...] | None:
+        seen.append(1)
+        if tree is None:
+            return None
+        return _tokens(case.AP4, case.AP6) if len(seen) == 1 else _tokens(case.AP4)
+
+    monkeypatch.setattr(engine, "_placement_tokens", tokens)
+    await _tick(fleet)
+    assert seen
+    assert _writes(fleet) == []
