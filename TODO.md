@@ -19,7 +19,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 
 - [ ] **Fernzugriff, erstes Schalten am echten Router** (docs/remote-access.md): nur mit Ja des Nutzers, zu Hause und
   nicht über das VPN. WireGuard ist geprüft (2026-12-28: Warnung bei verbundenem Gerät kam, 11 s aus, Gerät
-  verband sich von selbst wieder). Offen: DuckDNS aus und an, dann eine unwichtige Portfreigabe. (Fernzugriff)
+  verband sich von selbst wieder). DuckDNS ebenso, mit allen Einträgen.
+  Offen: eine unwichtige Portfreigabe. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
