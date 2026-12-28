@@ -143,9 +143,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   des Nutzers: das erste WPA abschalten (`psk-mixed` wird `psk2`, trennt alle Geräte kurz). An ap5 passt Kanal 52 des dritten
   Funkmoduls nicht zu dessen Kanalliste. `wpa_disable_eapol_key_retries` bleibt mit Absicht an: Der Nutzen ist nur
   vermutet, und alte Geräte verlören den KRACK-Schutz. (Roaming-Prüfung)
-- [ ] **Roaming-Prüfung nach dem Einspielen ansehen:** Zeigt „Experte“ für das Haupt-WLAN die zwei Hinweise, die
-  nach dem Aufräumen vom 2026-12-28 übrig sind (erstes WPA, Schlüssel-Nachrichten), und sonst „passt“?
-  (Roaming-Prüfung)
 - [ ] **Schnellen Wechsel am echten Gerät belegen:** Das Log der Router reicht nur wenige Minuten zurück und zeigte keinen
   Wechsel mit 802.11r. Mit einem Handy von einem Router zum nächsten gehen und das Log dabei mitlesen. (Roaming-Prüfung)
 - [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
