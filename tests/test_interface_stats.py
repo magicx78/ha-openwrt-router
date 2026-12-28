@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
@@ -16,6 +17,7 @@ import pytest
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 
+from custom_components.openwrt_router import coordinator as coordinator_module
 from custom_components.openwrt_router.api import OpenWrtMethodNotFoundError
 from custom_components.openwrt_router.const import (
     CPU_HISTORY_WINDOW_SECONDS,
@@ -173,7 +175,23 @@ def _age_samples(coord, seconds):
     }
 
 
+class _StoppedClock:
+    """The ``time`` module with a monotonic clock that stands still."""
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    @staticmethod
+    def monotonic() -> float:
+        return 100_000.0
+
+
 class TestRateNone:
+    @pytest.fixture(autouse=True)
+    def _stopped_clock(self, monkeypatch):
+        """Only _age_samples moves time: a slow machine must not change a rate."""
+        monkeypatch.setattr(coordinator_module, "time", _StoppedClock())
+
     @pytest.mark.asyncio
     async def test_refresh_right_after_a_poll_keeps_the_last_rate(self):
         """Two reads a moment apart must not turn a few bytes into a peak."""
@@ -185,7 +203,7 @@ class TestRateNone:
         ]
         coord.data = await coord._async_update_data()
         rate = _iface(coord.data, "wan")["rx_rate"]
-        assert rate == pytest.approx(100.0, rel=0.05)
+        assert rate == pytest.approx(100.0)
         api.get_network_interfaces.return_value = [
             {"interface": "wan", "rx_bytes": 9000, "tx_bytes": 0}
         ]
@@ -205,7 +223,7 @@ class TestRateNone:
             {"interface": "wan", "rx_bytes": 12000, "tx_bytes": 0}
         ]
         data = await coord._async_update_data()
-        assert _iface(data, "wan")["rx_rate"] == pytest.approx(100.0, rel=0.05)
+        assert _iface(data, "wan")["rx_rate"] == pytest.approx(100.0)
 
     @pytest.mark.asyncio
     async def test_too_long_a_gap_gives_no_rate(self):
@@ -227,7 +245,7 @@ class TestRateNone:
         data = await coord._async_update_data()
         assert _iface(data, "wg0")["rx_rate"] is None
         assert _iface(data, "wg0")["tx_rate"] is None
-        assert _iface(data, "wan")["rx_rate"] == pytest.approx(10.0, abs=1.0)
+        assert _iface(data, "wan")["rx_rate"] == pytest.approx(10.0)
 
     @pytest.mark.asyncio
     async def test_unknown_counters_give_no_rate(self):
@@ -377,5 +395,5 @@ async def test_port_rates_come_from_two_polls_and_reach_the_panel():
         return row["rx_rate"], row["tx_rate"]
 
     assert await poll(1000, 1000) == (None, None)
-    assert await poll(7000, 1000) == (pytest.approx(100.0, rel=0.05), 0.0)
+    assert await poll(7000, 1000) == (pytest.approx(100.0), 0.0)
     assert await poll(10, 1000) == (None, 0.0)
