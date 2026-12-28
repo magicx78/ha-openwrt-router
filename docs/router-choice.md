@@ -35,10 +35,12 @@ So werden auch Geräte an einem Router ohne usteer verglichen.
 |---|---|
 | usteer fehlt auf einem beteiligten Router, läuft aber auf anderen | Router |
 | Dasselbe Netz läuft auf zwei Funkmodulen desselben Bands | Router |
-| 802.11v ist im Netz des Geräts aus, es bekommt keinen Wechselhinweis | Router |
+| 802.11v (`bss_transition`) ist im Netz des Geräts aus, es bekommt keinen Wechselhinweis | Router |
 | 802.11v ist an, das Gerät bleibt trotzdem | Gerät |
 | Schwacher Empfang ohne besseren Router | Standort |
 | Unklar | Einstellungen nicht lesbar oder nichts Auffälliges |
+
+Es zählt nur `bss_transition`. `ieee80211v` kennt OpenWrt nicht, die Einstellung hat keine Wirkung.
 
 Die Ursache folgt aus den Einstellungen. Sie ist ein Hinweis, kein Beweis.
 

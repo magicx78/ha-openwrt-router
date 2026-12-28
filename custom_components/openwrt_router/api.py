@@ -655,12 +655,15 @@ def _uci_show_value(raw: str) -> str | list[str]:
 
 
 def _roaming_settings(config: dict[str, Any]) -> dict[str, Any]:
-    """802.11r/k/v of one access point from its Wi-Fi config (all off by default)."""
+    """802.11r/k/v of one access point from its Wi-Fi config (all off by default).
+
+    802.11v is ``bss_transition`` alone: OpenWrt does not know ``ieee80211v``,
+    a config that carries only that one sends no roaming hint.
+    """
     return {
         "r": _uci_bool(config.get("ieee80211r")),
         "k": _uci_bool(config.get("ieee80211k")),
-        "v": _uci_bool(config.get("bss_transition"))
-        or _uci_bool(config.get("ieee80211v")),
+        "v": _uci_bool(config.get("bss_transition")),
         "domain": str(config.get("mobility_domain") or "").lower(),
     }
 

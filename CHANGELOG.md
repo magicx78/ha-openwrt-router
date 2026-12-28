@@ -14,6 +14,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **802.11v wurde manchmal zu Unrecht als „an“ gemeldet:** Es zählte auch die Einstellung `ieee80211v`, die
+  OpenWrt nicht kennt. Jetzt zählt nur `bss_transition`. Das betrifft die Hinweise zum Router-Wechsel.
 - **Aktionen über den KI-Zugang fehlten im Audit-Log des Routers.** Sie standen nur im allgemeinen Log, weil der
   Eintrag den Router nur in den Einzelheiten nannte. Jetzt gehören Einträge `llm_connector.action` zum Router und
   erscheinen auch in seiner Diagnose. Ältere Einträge bleiben, wie sie sind.

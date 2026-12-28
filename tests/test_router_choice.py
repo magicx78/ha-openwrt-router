@@ -179,3 +179,10 @@ def test_fleet_collects_the_routers_and_leaves_out_a_failed_one():
     assert out["routers"] == 2
     assert (d["router"], d["better_router"], d["better_dbm"]) == ("Flur", "Büro", -60)
     assert d["sign_ins_24h"] == 3 and d["cause"] == "no_steering"
+
+
+def test_80211v_is_bss_transition_and_not_the_unknown_ieee80211v():
+    from custom_components.openwrt_router.api import _roaming_settings
+
+    assert _roaming_settings({"bss_transition": "1"})["v"] is True
+    assert _roaming_settings({"ieee80211v": "1"})["v"] is False
