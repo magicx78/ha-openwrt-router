@@ -30,6 +30,12 @@ Erlaubt es, die Funkverbindung zwischen Routern auszuschalten. Empfehlung: aus, 
 
 **Einzelheiten:** Ab Werk aus. Dann lehnt Home Assistant das Ausschalten der Schalter „Mesh …“, „Uplink …“ und „Ad-hoc …“ mit einer Meldung ab; Einschalten geht immer. Normale WLAN-Namen (Access Point) sind nicht betroffen, auch dann nicht, wenn ein anderer Router darüber verbunden ist. Versucht es eine Automation oder ein Skript, bricht diese Aktion mit einem Fehler ab, und unter „Einstellungen → Reparaturen“ erscheint ein Hinweis mit einem Knopf zum Erlauben. Wirkt sofort.
 
+### Portfreigaben als Schalter (`port_switches`)
+
+Jede vorhandene Portfreigabe dieses Routers bekommt einen Schalter, zum Beispiel für Automationen. Es wird nichts angelegt oder gelöscht. Empfehlung: aus, außer du möchtest Ports aus Home Assistant öffnen und schließen.
+
+**Einzelheiten:** Ab Werk aus. Nur beim Hauptrouter sinnvoll, der ins Internet führt. Ist die Option an, liest Home Assistant die Firewall-Einstellungen alle 10 Minuten, legt je Freigabe einen Schalter an und prüft, ob der Dienst dahinter antwortet. Schalten dürfen nur Administratoren und Automationen. Nach dem Speichern wird der Router kurz neu geladen. Schaltest du die Option aus, verschwinden die Schalter; die Freigaben am Router bleiben, wie sie sind. Mehr dazu: [remote-access.md](remote-access.md).
+
 ### Anwesenheit von Kabelgeräten verfolgen (`wired_presence_devices`)
 
 Gewählte Geräte am Netzwerkkabel zeigen „zu Hause“ oder „abwesend“, wie WLAN-Geräte. Fehlt eines, schalte es ein oder tippe seine MAC-Adresse ein. Empfehlung: nur wählen, was du brauchst, und jedes nur an einem Router.

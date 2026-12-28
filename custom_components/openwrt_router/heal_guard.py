@@ -100,6 +100,10 @@ class ManualAction(StrEnum):
     ROUTER_FIRMWARE = "router.firmware"
     INTERNET_PAUSE = "internet.pause"
     INTERNET_RESUME = "internet.resume"
+    TUNNEL_UP = "tunnel.up"
+    TUNNEL_DOWN = "tunnel.down"
+    PORT_OPEN = "port.open"
+    PORT_CLOSE = "port.close"
 
 
 class ManualResult(StrEnum):
@@ -133,6 +137,10 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.ROUTER_FIRMWARE: "panel.firmware_update",
     ManualAction.INTERNET_PAUSE: "switch.internet_pause",
     ManualAction.INTERNET_RESUME: "switch.internet_pause",
+    ManualAction.TUNNEL_UP: "switch.wireguard",
+    ManualAction.TUNNEL_DOWN: "switch.wireguard",
+    ManualAction.PORT_OPEN: "switch.port_forward",
+    ManualAction.PORT_CLOSE: "switch.port_forward",
 }
 # Giving a device its internet back is never refused: it only takes a block
 # away and touches nothing a repair works on.
@@ -143,10 +151,20 @@ TARGET_INTERNET: Final = "internet"
 TARGET_SYSTEM: Final = "system"
 TARGET_OTHER: Final = "other"
 # The closed set of targets: the services of DEFAULT_SERVICES, Wi-Fi as a
-# whole (never an SSID or UCI section), the system and the internet access of
-# a device (never which device).
+# whole (never an SSID or UCI section), the system, the internet access of a
+# device (never which device), DDNS and WireGuard. Port forwards count as
+# "firewall" (never which one).
+TARGET_DDNS: Final = "ddns"
+TARGET_WIREGUARD: Final = "wireguard"
 TARGETS: Final = frozenset(
-    (*DEFAULT_SERVICES, TARGET_WIFI, TARGET_SYSTEM, TARGET_INTERNET)
+    (
+        *DEFAULT_SERVICES,
+        TARGET_WIFI,
+        TARGET_SYSTEM,
+        TARGET_INTERNET,
+        TARGET_DDNS,
+        TARGET_WIREGUARD,
+    )
 )
 
 _SHARES_KEY: Final = f"{DOMAIN}_heal_guard_shares"
@@ -570,10 +588,12 @@ __all__ = [
     "LOCK_SOURCES",
     "NEVER_REFUSED",
     "TARGETS",
+    "TARGET_DDNS",
     "TARGET_INTERNET",
     "TARGET_OTHER",
     "TARGET_SYSTEM",
     "TARGET_WIFI",
+    "TARGET_WIREGUARD",
     "TRANSLATION_REPAIR_RUNNING",
     "LockMode",
     "ManualAction",

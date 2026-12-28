@@ -157,8 +157,10 @@ BUNDLE_VERSIONS = {
     "5666cd7fee1879ba1c4199c59c83ebf6131b930ea8d6986ed816f7ea37dc9158": "20261227-autowidth-1",
     # automatic channel choice: reason "channel outside the automatic"
     "565eaa86b1b441c931a1f6a299d0ee74ca796e5e14ec511c6e9da134784492bf": "20261228-autotargets-1",
+    # remote access: VPN, DynDNS and port openings can be switched
+    "cb90d6b50626e04d22b007091938f467287d4dd0664b5c3756d2253488e5054a": "20261228-remote-1",
     # Wi-Fi password on all routers (locked)
-    "c313057d53c091a5fd4333d773a660ed79a7760e5d0adff2027ceee3c8f88007": "20261228-wifipass-1",
+    "56295326686861ca295292acbff13d8e349f54f1d9d5a52cbb809945ac396260": "20261228-wifipass-1",
 }
 
 CDN_HOSTS = (

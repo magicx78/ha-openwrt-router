@@ -310,6 +310,9 @@ AWAY_DELAY_MAX_S = 3600
 # Lets a Wi-Fi switch turn off a link the router itself may hang on (option)
 OPTION_ALLOW_LINK_OFF = "allow_link_off"
 DEFAULT_ALLOW_LINK_OFF = False
+# Existing port forwards get a switch each (remote_ports.py, option)
+OPTION_PORT_SWITCHES = "port_switches"
+DEFAULT_PORT_SWITCHES = False
 
 # Fired on outage start/end, payload see fleet.FleetOutageTracker
 EVENT_OUTAGE = f"{DOMAIN}_outage_event"

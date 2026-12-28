@@ -6,7 +6,7 @@
  * says who is connected and never claims that somebody is missing.
  */
 
-import type { VpnData, VpnPeer, VpnRouter, VpnStatus, VpnTunnel } from './vpnApi';
+import type { Ddns, DdnsEntry, VpnData, VpnPeer, VpnRouter, VpnStatus, VpnTunnel } from './vpnApi';
 import { countLabel } from '../utils/format';
 
 export type VpnTone = 'ok' | 'warn' | 'unknown';
@@ -49,12 +49,15 @@ function namesText(names: string[]): string {
 
 /** The one sentence of a tunnel in "Einfach". */
 export function tunnelHead(tunnel: VpnTunnel): VpnHead {
+  if (tunnel.up === false && !tunnel.problem) {
+    return { tone: 'unknown', title: 'Das VPN ist ausgeschaltet', names: '', advice: 'Von unterwegs kommt so niemand über das VPN in dein Netz.' };
+  }
   if (tunnel.up === false) {
     return {
       tone: 'warn',
       title: 'Das VPN läuft nicht',
       names: '',
-      advice: 'Es ist auf dem Router ausgeschaltet oder startet nicht. Wenn du es brauchst, frage den Administrator.',
+      advice: 'Es ist eingeschaltet, startet aber nicht. Wenn du es brauchst, frage den Administrator.',
     };
   }
   const why = unknownText(tunnel);
@@ -103,9 +106,58 @@ export function stateText(peer: VpnPeer): string {
 export function lastText(peer: VpnPeer, checkedAt: number): string {
   if (peer.never) return 'noch nie seit dem Start';
   if (peer.last_handshake === null) return 'unbekannt';
-  const s = Math.max(0, checkedAt - peer.last_handshake);
+  return agoText(peer.last_handshake, checkedAt);
+}
+
+export function agoText(at: number, now: number): string {
+  const s = Math.max(0, now - at);
   if (s < 60) return `vor ${Math.round(s)} Sek.`;
   if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`;
   if (s < 86_400) return `vor ${Math.floor(s / 3600)} Std.`;
   return `vor ${countLabel(Math.floor(s / 86_400), 'Tag', 'Tagen')}`;
 }
+
+// ── DynDNS (DuckDNS) ────────────────────────────────────────────────────────
+
+const DDNS_REASON: Record<string, string> = {
+  crashed: 'Das Programm dafür hat sich auf dem Router beendet.',
+  never_accepted: 'Seit dem Start des Routers hat der Anbieter keine Adresse angenommen. Oft stimmt der Name oder das Token nicht.',
+  overdue: 'Die regelmäßige Meldung an den Anbieter ist ausgeblieben.',
+  transfer_failed: 'Die letzte Meldung an den Anbieter ist fehlgeschlagen. Beim nächsten Mal klappt es oft wieder.',
+};
+
+export const ddnsReason = (reason: string | null): string => (reason && DDNS_REASON[reason]) || 'Der Router nennt keinen Grund.';
+
+export const DDNS_STATE: Record<string, string> = { running: 'läuft', problem: 'gestört', off: 'ausgeschaltet' };
+
+/** The one sentence about the DDNS service in "Einfach". */
+export function ddnsHead(ddns: Ddns): VpnHead {
+  const bad = ddns.entries.filter(e => e.state === 'problem');
+  switch (ddns.state) {
+    case 'running':
+      return { tone: 'ok', title: `${ddns.name} läuft`, names: '', advice: 'Dein Internet-Name zeigt auf deinen Anschluss, auch wenn sich seine Adresse ändert.' };
+    case 'problem':
+      return {
+        tone: 'warn',
+        title: `${ddns.name} ist gestört`,
+        names: ddns.entries.length > 1 ? `Betroffen: ${namesText(bad.map(e => e.name ?? 'ohne Namen'))}` : '',
+        advice: ddnsReason(ddns.reason),
+      };
+    case 'off':
+      return { tone: 'unknown', title: `${ddns.name} ist ausgeschaltet`, names: '', advice: 'Ändert sich die Adresse deines Anschlusses, stimmt dein Internet-Name nicht mehr.' };
+    default:
+      return { tone: 'unknown', title: `Unbekannt, ob ${ddns.name} läuft`, names: '', advice: 'Der Router antwortet Home Assistant gerade nicht.' };
+  }
+}
+
+export const allDdns = (data: VpnData): Array<{ router: VpnRouter; ddns: Ddns }> =>
+  data.routers.flatMap(router => (router.ddns ? [{ router, ddns: router.ddns }] : []));
+
+export const ddnsStateText = (entry: DdnsEntry): string => (entry.state === null ? 'unbekannt' : DDNS_STATE[entry.state]);
+
+// ── What a press does ───────────────────────────────────────────────────────
+
+export const VPN_OFF = 'Geräte unterwegs kommen dann nicht mehr über das VPN in dein Netz. Nach einem Neustart des Routers ist es wieder an.';
+export const VPN_ON = 'Das VPN startet auf dem Router. Deine eingerichteten Geräte können sich dann wieder verbinden.';
+export const DDNS_OFF = 'Ändert sich die Adresse deines Anschlusses, stimmt dein Internet-Name nicht mehr. Nach einem Neustart des Routers, oder wenn er sich neu mit dem Internet verbindet, ist der Dienst wieder an.';
+export const DDNS_ON = 'Der Router meldet deine Internet-Adresse dann wieder an den Anbieter.';

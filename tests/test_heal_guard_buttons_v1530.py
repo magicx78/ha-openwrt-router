@@ -815,6 +815,10 @@ def test_targets_are_a_closed_set() -> None:
         "router.firmware",
         "internet.pause",
         "internet.resume",
+        "tunnel.up",
+        "tunnel.down",
+        "port.open",
+        "port.close",
     }
     assert set(hg.LOCK_SOURCES) == set(hg.ManualAction)
 
