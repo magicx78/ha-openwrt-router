@@ -128,6 +128,7 @@ class TrustActionKind(StrEnum):
     """Manual trust actions (each one is an audit entry)."""
 
     CONFIRMED = "confirmed"
+    UNCONFIRMED = "unconfirmed"
     RENAMED = "renamed"
     QUARANTINED = "quarantined"
     RELEASED = "released"
@@ -624,6 +625,17 @@ class TrustBook:
         )
         self._store(record)
         return self._action(TrustActionKind.CONFIRMED, record, now, actor)
+
+    def unconfirm(
+        self, mac: str, now: float, *, actor: Actor | None = None
+    ) -> TrustAction | None:
+        """Take a confirmation back; None when there is none."""
+        record = self.get(mac)
+        if record is None or not record.confirmed:
+            return None
+        record = replace(record, confirmed_at=None)
+        self._store(record)
+        return self._action(TrustActionKind.UNCONFIRMED, record, now, actor)
 
     def set_name(
         self,

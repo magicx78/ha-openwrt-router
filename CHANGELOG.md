@@ -67,6 +67,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
   „Stabilität“. Schlafende Geräte, Router-Wechsel, Ausschalten, Weggehen und Neustarts der Router zählen nicht. Gezählt
   wird ab dieser Version; ein Urteil gibt es nach drei Tagen. Kein neuer Router-Aufruf.
 
+### Added
+
+- **Neues Gerät klopft an:** Kommt ein unbekanntes Gerät ins Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder
+  Sperren? Karte „Neue Geräte“ in „Einfach“, Tab in „Experte“, nur für Administratoren, ab Werk aus
+  ([docs/new-devices.md](docs/new-devices.md)). Handys mit wechselnder privater Adresse werden am eigenen Namen erkannt und
+  melden sich nicht ständig neu. Das eigene Gerät, Home Assistant und Router lassen sich nicht sperren, jede Antwort
+  lässt sich zurücknehmen. Ohne Internet-Pause wird ein nicht erlaubtes Gerät nur vermerkt.
+
 ### Fixed
 
 - **„Router richtig aufstellen“: Das eigene Handy war in der Liste nicht zu finden.** Statt einer langen Liste mit

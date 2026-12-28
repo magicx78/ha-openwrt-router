@@ -32,6 +32,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
+- [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
+  richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -78,6 +80,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
 - [ ] **Sorgenkinder nach einer Woche ansehen:** Stimmen die Geräte, die Gründe und die Startwerte (10 Abbrüche an 3 Tagen)?
   Bleiben Handys, die kurz aus dem Haus gehen, und Batteriegeräte draußen? (docs/trouble-devices.md)
+- [ ] **„Neue Geräte“ eine Woche laufen lassen:** Wie viele Nachrichten kommen, melden sich bekannte Handys mit neuer Adresse
+  wieder, fehlt ein neues Gerät? „Sperren“ erst, wenn der Nutzer die Internet-Pause möchte. (Neue Geräte)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
@@ -573,6 +577,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (`tests/test_security_false_alarms.py`, `tests/test_auth_backoff_arp.py`).
 - [x] **Bewertung neu gewichtet und erklärt:** Infos, bestätigte Hinweise und Geräte, die längst weg sind, drücken sie nicht
   mehr in den roten Bereich; das Panel sagt, was die Zahl senkt und was man tun kann (`tests/test_security_score.py`).
+
+### Neue Geräte (2026-12-28, docs/new-devices.md)
+
+- [x] **„Neues Gerät klopft an“:** Nachricht aufs Handy mit Erlauben, Gäste-WLAN, Sperren; Karte in „Einfach“ und „Experte“.
+  Geprüft mit simulierten Routern, im Test-Home-Assistant mit Test-Handy und im Browser; Router-Teil der Sperre in der VM.
+- [x] **Blueprint und Karte melden doppelt:** steht in README, Blueprint und docs/new-devices.md.
 
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 
