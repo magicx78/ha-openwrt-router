@@ -736,9 +736,7 @@ async def test_c2i_heal_chain_is_unknown_when_stale_or_off(live: Live) -> None:
     assert diag.heal_chain(R1, live.now + 3600.0) == {}
     # review P2-1: an HA measurement older than the Self-Healing window
     # (tighter than the display's hour) no longer counts
-    diag._ha_last = dict(
-        diag._ha_last, ts=live.now - diag_runtime.HEAL_HA_MAX_AGE_SECONDS - 1
-    )
+    diag._target_ts = live.now - diag_runtime.HEAL_HA_MAX_AGE_SECONDS - 1
     chain = diag.heal_chain(R1, live.now)
     assert "internet" not in chain
     assert chain["router"] == "healthy"

@@ -259,7 +259,7 @@ export const INDICATOR_LABEL: Record<string, string> = {
   inter_vlan: 'Verbindungsversuche zwischen Segmenten',
   dns_anomaly: 'Auffällige DNS-Anfragen',
   traffic_anomaly: 'Auffälliger Datenverkehr',
-  mac_spoof: 'MAC-Adresse möglicherweise nachgeahmt',
+  mac_spoof: 'Gleichzeitig an zwei Routern gesehen',
 };
 
 /** Detection ids (= detector ids) with their German titles. */
@@ -428,6 +428,7 @@ function parseScore(v: unknown): Score {
     reason: str(o.reason),
     factors: objList(o.factors).map(parseFactor).filter((f): f is ScoreFactor => f !== null),
     routers: num(o.routers),
+    unrecognizedRecent: num(o.unrecognized_recent),
   };
 }
 
@@ -479,6 +480,7 @@ export function parseIncident(v: unknown): Incident | null {
     hasClient: o.has_client === true,
     client: str(o.client),
     clientName: str(o.client_name),
+    clientRole: o.client_role === 'router' || o.client_role === 'home_assistant' ? o.client_role : null,
     firstSeen: num(o.first_seen),
     lastSeen: num(o.last_seen),
     count: num(o.count),
@@ -809,6 +811,24 @@ function fmt(n: number): string {
   return n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 }
 
+/** What a deduction means and what to do about it, for beginners. */
+export const FACTOR_ADVICE: Record<string, string> = {
+  active_incidents: 'Sieh dir unten die offenen Hinweise an und setze auf „Bestätigt“, was in Ordnung ist. Bestätigte Hinweise zählen nicht mehr, kritische erst, wenn sie erledigt sind. Reine Infos kosten zusammen höchstens 5 Punkte.',
+  critical_config_changes: 'Am Router wurde etwas Wichtiges geändert. Warst du das, musst du nichts tun: Der Abzug endet nach 24 Stunden. Wenn nicht, sieh unter „Konfiguration“ nach.',
+  login_failures: 'Ein Gerät kommt nicht ins WLAN. Meist ist dort noch ein altes Passwort gespeichert. Der Abzug endet, wenn es eine Stunde lang ruhig ist.',
+  network_activity: 'Hinweise zu blockierten Verbindungen oder DNS-Anfragen zählen hier ein zweites Mal. Meist steckt etwas Harmloses dahinter. Der Abzug endet, wenn du sie bestätigst oder sie sich erledigen.',
+  unknown_devices: 'Diese Geräte waren in den letzten 24 Stunden im Netz, und niemand hat sie bestätigt. Das ist kein Alarm. Bestätige unter „Geräte“, was du kennst.',
+  segmentation: 'Ein Gerät wollte in ein getrenntes Netz, oder die Trennung wurde geändert. Sieh dir den Hinweis unten an.',
+};
+
+/** Deductions worth a word, biggest first; below one point nobody has to act. */
+export function scoreReasons(score: Score): Array<{ id: string; text: string; advice: string }> {
+  return score.factors
+    .filter(f => (f.deduction ?? 0) >= 0.5 && FACTOR_ADVICE[f.id] !== undefined)
+    .sort((a, b) => (b.deduction ?? 0) - (a.deduction ?? 0))
+    .map(f => ({ id: f.id, text: factorText(f).text, advice: FACTOR_ADVICE[f.id] }));
+}
+
 /** One factor row: not assessable is never shown as 0 / "no deduction". */
 export function factorText(f: ScoreFactor): { text: string; tone: Tone } {
   if (!f.assessable) return { text: 'nicht bewertbar', tone: 'muted' };
@@ -1060,6 +1080,28 @@ export function buildSettingsUpdate(current: Settings, draft: SettingsDraft): Up
 
 // ── Evidence ─────────────────────────────────────────────────────────────
 
+/** What to say about an address that is one of our own. */
+export const CLIENT_ROLE_LABEL: Record<string, string> = {
+  router: 'Der Router selbst',
+  home_assistant: 'Home Assistant',
+};
+const ROLE_NOTE: Record<string, string> = {
+  router: 'Das ist kein fremdes Gerät: Die Anfragen stellt der Router selbst, zum Beispiel um die Namen deiner Geräte nachzuschlagen.',
+  home_assistant: 'Das ist kein fremdes Gerät: Die Anfragen stellt Home Assistant selbst mit seinen Integrationen und Apps.',
+};
+
+/** Device of a hint as text; null when the hint names none. */
+export function clientText(i: Pick<Incident, 'client' | 'clientName' | 'clientRole' | 'clientRef' | 'hasClient'>): string | null {
+  const name = i.clientRole ? CLIENT_ROLE_LABEL[i.clientRole] : i.clientName;
+  if (name && i.client && name !== i.client) return `${name} (${i.client})`;
+  return name ?? i.client ?? i.clientRef ?? (i.hasClient ? 'Gerät (nicht zuordenbar)' : null);
+}
+
+/** One sentence when the hint is about the router or Home Assistant itself. */
+export function roleNote(i: Pick<Incident, 'clientRole'>): string | null {
+  return i.clientRole ? ROLE_NOTE[i.clientRole] : null;
+}
+
 /** `key=value` indications of the detectors (security_rules.py) in German. */
 const EVIDENCE_LABEL: Record<string, string> = {
   login_failures: 'Fehlgeschlagene Anmeldungen', connected_after: 'Danach verbunden', clients: 'Beteiligte Geräte',
@@ -1071,10 +1113,11 @@ const EVIDENCE_LABEL: Record<string, string> = {
   queries: 'DNS-Anfragen', nxdomain: 'Anfragen ohne Treffer', distinct_domains: 'Verschiedene Domains',
   odd_names: 'Auffällige Namen', scope: 'Betrifft', window_s: 'Zeitraum',
   via: 'Zugang über', from_internet: 'Aus dem Internet', logins: 'Anmeldungen',
+  state: 'Einstufung', indicator: 'Auffälligkeit', radios: 'Funkmodule', rejected: 'Vom Router abgelehnt', windows: 'Zeiträume in Folge',
   risk: 'Risiko', origin: 'Geöffnet durch', service: 'Dienst', signal: 'Empfang in dBm',
 };
 const EVIDENCE_VALUE: Record<string, string> = {
-  indicator: 'nur ein Anzeichen', hint: 'nur ein Hinweis', True: 'ja', False: 'nein', unavailable: 'nicht verfügbar', all_domains: 'viele Domains', one_domain: 'eine Domain', '?': 'unbekannt',
+  suspicious: 'mehrere Auffälligkeiten', indicator: 'nur ein Anzeichen', hint: 'nur ein Hinweis', True: 'ja', False: 'nein', unavailable: 'nicht verfügbar', all_domains: 'viele Domains', one_domain: 'eine Domain', '?': 'unbekannt',
   upnp: 'ein Gerät selbst (UPnP)', forward: 'Portweiterleitung', rule: 'Firewall-Regel',
   ssh: 'SSH', web: 'Weboberfläche', 'ssh+web': 'SSH und Weboberfläche', high: 'hoch', medium: 'mittel',
 };
@@ -1085,6 +1128,7 @@ export function evidenceText(raw: string): string {
   const label = m && Object.prototype.hasOwnProperty.call(EVIDENCE_LABEL, m[1]) ? EVIDENCE_LABEL[m[1]] : null;
   if (!m || !label) return raw;
   const value = m[2];
+  if (m[1] === 'indicator') return `${label}: ${Object.prototype.hasOwnProperty.call(INDICATOR_LABEL, value) ? INDICATOR_LABEL[value] : value}`;
   if (m[1] === 'window_s' && /^\d+(\.\d+)?$/.test(value)) return `${label}: ${Math.round(Number(value) / 60)} min`;
   if (m[1] === 'z' && /^-?\d+(\.\d+)?$/.test(value)) return `${label}: ${value.replace('.', (0.5).toLocaleString('de-DE').charAt(1))}-fache Streuung`;
   return `${label}: ${Object.prototype.hasOwnProperty.call(EVIDENCE_VALUE, value) ? EVIDENCE_VALUE[value] : value}`;

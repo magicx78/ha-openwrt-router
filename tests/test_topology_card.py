@@ -54,7 +54,8 @@ BUNDLE_VERSIONS = {
     "61b5c6a3742e0421fd7d6c76662db3c0a618642cbd79e7405fd421ded5821f60": "20261228-r171-1",
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
-    "859c43bd4baa99b0f7ad00b22ca89948a6644672612d665c6bb0be1052a73f47": "20261228-dhcp-1",
+    "91d7638e80b1ef94cef853ebb9acb2ebfd1ff00d574f1cdc026d07261e5be091": "20261228-names-1",
+    "PIN": "20261228-dhcp-2",
 }
 
 

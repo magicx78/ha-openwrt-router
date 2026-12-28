@@ -5,6 +5,7 @@
  * All data is passed in via props; the panel has no data-fetching logic.
  */
 
+import { openMoreInfo, trackerOf } from '../utils/haLink';
 import { serverText } from '../utils/serverText';
 import React from 'react';
 import { Gateway, AccessPoint, Client, NodeStatus, DdnsService, SsidInfo, PortStat, PortDevice, VlanInfo, RouterEvent, CpuHistoryPoint, LldpUplink, UplinkType, ConnectionType } from '../types';
@@ -460,12 +461,6 @@ function LldpSection({ lldp }: { lldp: LldpUplink }) {
  *  HA slugifies the entity name (hostname or MAC) by lowercasing and
  *  replacing non-alphanumeric characters with underscores.
  */
-function haEntityId(mac: string, hostname: string): string {
-  const name = hostname && hostname !== mac ? hostname : mac;
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  return `device_tracker.${slug}`;
-}
-
 const CONNECTION_TYPE_LABEL: Record<ConnectionType, string> = {
   wired:         'Kabel (LAN)',
   wireless:      'WLAN',
@@ -482,7 +477,7 @@ function formatLastSeenIso(iso: string): string {
 }
 
 function ClientDetail({ data, apName, actions }: { data: Client; apName: string; actions?: DetailPanelActions }) {
-  const entityId = haEntityId(data.mac, data.hostname);
+  const tracker = trackerOf(data.mac);
   const connectedStr = data.connectedSince ? formatConnectedSince(data.connectedSince) : '';
   const leaseStr = data.dhcpExpires ? formatLeaseExpiry(data.dhcpExpires) : '';
   const webUrl = data.webUrl;
@@ -562,13 +557,11 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
       )}
 
       {/* ── HA entity link ── */}
-      <a
-        className="detail-ha-link"
-        href={`/config/entities/edit/${entityId}`}
-        title={`Entity: ${entityId}`}
-      >
-        In HA anzeigen →
-      </a>
+      {tracker && (
+        <button type="button" className="detail-ha-link" onClick={() => openMoreInfo(tracker)}>
+          In HA anzeigen →
+        </button>
+      )}
     </>
   );
 }

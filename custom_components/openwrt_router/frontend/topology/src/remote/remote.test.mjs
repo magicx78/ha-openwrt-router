@@ -57,6 +57,14 @@ test('the end of a limited time, with the day unless it is today', () => {
   assert.doesNotMatch(html(false), /von selbst/);
 });
 
+test('buttons for one and for all have different words', () => {
+  const html = renderToStaticMarkup(React.createElement(M.SwitchControl, {
+    entity: 'switch.a', name: 'DuckDNS', on: true, offText: 'a', onText: 'b', offLabel: 'Alle ausschalten', setSwitch: async () => {}, onDone: () => {},
+  }));
+  assert.match(html, />Alle ausschalten</);
+  assert.match(M.switchErrorText({ translation_key: 'vpn_access_gone' }), /nicht mehr/);
+});
+
 test('the button names what it switches', () => {
   const html = on => renderToStaticMarkup(React.createElement(M.SwitchControl, {
     entity: 'switch.a', name: 'VPN wg0', on, offText: 'a', onText: 'b', setSwitch: async () => {}, onDone: () => {},

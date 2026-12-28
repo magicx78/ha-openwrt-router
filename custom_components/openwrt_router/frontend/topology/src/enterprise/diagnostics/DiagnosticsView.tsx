@@ -48,7 +48,7 @@ function OffState({ admin, api, onEnabled }: { admin: boolean; api: DiagApi; onE
             </button>
           </div>
           {action.error !== null && <ErrorBox error={action.error} />}
-          <div className="cfg-hint">Messziele und Intervall stellst du danach unter „Einstellungen“ ein. Anfangs ist nichts davon aktiv.</div>
+          <div className="cfg-hint">Mehr musst du nicht einrichten: Home Assistant prüft dann selbst, ob Hauptrouter, Internet und Namensauflösung antworten. Eigene Messziele sind zusätzlich möglich.</div>
         </>
       ) : (
         <Notice tone="info">Nur ein Administrator kann die Netzwerkdiagnose einschalten.</Notice>
@@ -103,7 +103,7 @@ export function DiagnosticsView({ api, isAdmin }: { api: DiagApi; isAdmin: () =>
         {overview.state === null && (
           <Notice tone="warn">Der Zustand der Netzwerkdiagnose ist unbekannt. Angaben können fehlen oder unvollständig sein.</Notice>
         )}
-        {section === 'overview' && <DiagOverview overview={overview} nowMs={nowMs} api={api} rev={rev} />}
+        {section === 'overview' && <DiagOverview overview={overview} nowMs={nowMs} api={api} rev={rev} admin={admin} onChanged={refresh} />}
         {section === 'history' && <DiagHistory api={api} rev={rev} />}
         {section === 'run' && controls.run && <DiagRun api={api} rev={rev} onDone={refresh} />}
         {section === 'settings' && controls.settings && <DiagSettings api={api} rev={rev} onChanged={refresh} />}
@@ -125,7 +125,7 @@ export function DiagnosticsView({ api, isAdmin }: { api: DiagApi; isAdmin: () =>
       </div>
       <div className="cfg-hint">
         Die Netzwerkdiagnose zeigt, an welcher Stelle der Kette Router, Gateway, WAN, Internet und DNS ein Problem liegen kann.
-        Was nicht gemessen wurde, ist grau und „unbekannt“ – nie grün.
+        Was nicht gemessen wurde, ist grau, nie grün.
       </div>
 
       {overview !== null && base.error !== null && <ErrorBox error={base.error} onRetry={refresh} />}

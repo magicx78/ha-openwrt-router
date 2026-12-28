@@ -53,6 +53,7 @@ from .const import (
     DEFAULT_TIMEOUT,
     DHCP_LEASES_PATH,
     GUEST_SSID_KEYWORDS,
+    HOST_HINTS_REFRESH_SECONDS,
     HOSTAPD_REDISCOVER_INTERVAL,
     LLDP_CLI_NEIGHBORS_CMD,
     LLDP_KEY_CAPABILITIES,
@@ -496,6 +497,10 @@ class OpenWrtMethodNotFoundError(Exception):
 
 class OpenWrtResponseError(Exception):
     """Raised when the router returns an unexpected response."""
+
+
+class OpenWrtAddressInUseError(OpenWrtResponseError):
+    """Another running VPN access has the address."""
 
 
 class OpenWrtUpdateCheckError(Exception):
@@ -1759,6 +1764,10 @@ class OpenWrtAPI:
         # Results of SSH-only readers that are refreshed at most every
         # SSH_SLOW_REFRESH_INTERVAL: key -> (time.monotonic() of fetch, value).
         self._ssh_slow_cache: dict[str, tuple[float, Any]] = {}
+
+        # Last getHostHints answer (MAC -> IPv4), see _merge_host_hints.
+        self._host_hints: dict[str, str] = {}
+        self._host_hints_at: float | None = None
 
         # {bridge port number: interface name} of the br-lan members, built
         # over ubus (see _get_bridge_port_map) and kept for
@@ -3631,17 +3640,15 @@ class OpenWrtAPI:
         # Step 1: Stage UCI change
         staged = False
         set_err: Exception | None = None
+        change = {
+            "config": "wireless",
+            "section": uci_section,
+            "values": {"disabled": disabled_value},
+        }
         try:
-            await self._call(
-                UBUS_UCI_OBJECT,
-                UBUS_UCI_SET,
-                {
-                    "config": "wireless",
-                    "section": uci_section,
-                    "values": {"disabled": disabled_value},
-                },
-            )
+            await self._call(UBUS_UCI_OBJECT, UBUS_UCI_SET, change)
             staged = True
+            staged_in = self._token
             _LOGGER.debug(
                 "UCI set staged for %s (disabled=%s)", uci_section, disabled_value
             )
@@ -3676,10 +3683,16 @@ class OpenWrtAPI:
                     )
                     # Fallback 1: uci/apply — same effect as commit but separate ACL entry
                     try:
+                        if self._token != staged_in:
+                            # The first refusal logs in again, and rpcd stages
+                            # per session: the new one has nothing to apply and
+                            # would answer "no data", which reads like success.
+                            await self._call(UBUS_UCI_OBJECT, UBUS_UCI_SET, change)
                         await self._call(
                             UBUS_UCI_OBJECT,
                             "apply",
                             {"rollback": False, "timeout": 0},
+                            retry_on_auth=False,  # a new login loses the change
                         )
                         _LOGGER.info(
                             "WiFi section %s %s via uci/apply", uci_section, action
@@ -4863,6 +4876,15 @@ class OpenWrtAPI:
             remote_shell.ddns_command(running),
         )
 
+    async def async_set_ddns_entry(self, entry: str, enabled: bool) -> None:
+        """Switch one DDNS entry for good; the other updaters keep running.
+
+        Over SSH only: a commit over ubus makes procd start all entries.
+        """
+        command = remote_shell.ddns_entry_command(entry, enabled)
+        self.service_actions["ddns"] = time.time()
+        await self._ssh_write(command)
+
     async def _write_or_ssh(
         self, obj: str, method: str, params: dict[str, Any], command: str
     ) -> None:
@@ -4888,6 +4910,8 @@ class OpenWrtAPI:
             raise OpenWrtTimeoutError("SSH command timed out")
         if rc == remote_shell.RC_UNSAVED_CHANGES:
             raise OpenWrtResponseError("unsaved changes on the router")
+        if rc == remote_shell.RC_ADDRESS_IN_USE:
+            raise OpenWrtAddressInUseError("another access has the address")
         if rc != 0:
             raise OpenWrtResponseError(f"SSH command failed (rc={rc})")
 
@@ -4920,6 +4944,21 @@ class OpenWrtAPI:
         """Remove a peer made by async_add_tunnel_peer; 0 or a code."""
         command = remote_shell.remove_peer_command(interface, section)
         return (await self._ssh_tunnel(command))[0]
+
+    # Each peer of its own; only caller: remote_peers.py. Over SSH only, too.
+
+    async def async_read_tunnel_peers(self) -> str:
+        """See remote_shell.peers_command; nothing secret."""
+        rc, out = await self._ssh_tunnel(remote_shell.peers_command())
+        if rc != 0:
+            raise OpenWrtResponseError(f"SSH command failed (rc={rc})")
+        return out
+
+    async def async_set_tunnel_peer(
+        self, interface: str, public_key: str, enabled: bool
+    ) -> None:
+        """Let one existing peer in or keep it out, for good."""
+        await self._ssh_write(remote_shell.peer_command(interface, public_key, enabled))
 
     async def async_read_firewall(self) -> dict[str, Any]:
         """``interfaces`` and ``firewall`` as :meth:`async_read_port_openings`."""
@@ -5929,7 +5968,23 @@ class OpenWrtAPI:
         Only called when rpcd truncated the /proc/net/arp read (4 KiB).
         Rows from the ARP table win; hints only fill MACs that the
         truncation dropped. No SSH fallback — a blocked call keeps ``arp``.
+        The router is asked at most every ``HOST_HINTS_REFRESH_SECONDS``.
         """
+        now = time.monotonic()
+        if (
+            self._host_hints_at is None
+            or now - self._host_hints_at >= HOST_HINTS_REFRESH_SECONDS
+        ):
+            await self._refresh_host_hints(now)
+        added = 0
+        for mac, ip in self._host_hints.items():
+            if mac not in arp:
+                arp[mac] = ip
+                added += 1
+        _LOGGER.debug("ARP read truncated, %d entries added from host hints", added)
+
+    async def _refresh_host_hints(self, now: float) -> None:
+        """Read the host hints; a failed call keeps the last answer."""
         try:
             hints = await self._call("luci-rpc", "getHostHints", {})
         except (
@@ -5940,12 +5995,8 @@ class OpenWrtAPI:
         ) as err:
             _LOGGER.debug("ARP read truncated, getHostHints unavailable: %s", err)
             return
-        added = 0
-        for mac, ip in _parse_host_hints(hints).items():
-            if mac not in arp:
-                arp[mac] = ip
-                added += 1
-        _LOGGER.debug("ARP read truncated, %d entries added from host hints", added)
+        self._host_hints = _parse_host_hints(hints)
+        self._host_hints_at = now
 
     async def get_trunk_port_map(
         self,
@@ -10172,6 +10223,72 @@ async def async_help_dns(
         return None
     name = f"{secrets.token_hex(6)}.{HELP_DNS_ZONE}"
     return await _help_dns_rcode(host, name, transport) in (0, 3)
+
+
+# --- automatic checks of the network diagnosis (diag_auto.py) -----------------------
+# From Home Assistant only. IPv4 asks what every poll asks anyway, the second
+# host only after silence of the first.
+
+DIAG_AUTO_HOSTS = {
+    4: HELP_INTERNET_HOSTS,
+    6: ("2001:4860:4860::8888", "2606:4700:4700::1111"),
+}
+
+
+def diag_has_ipv6() -> bool:
+    """Has Home Assistant a public IPv6 address with a way out? Sends nothing."""
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as sock:
+            sock.connect((DIAG_AUTO_HOSTS[6][0], DIAG_DNS_PORT))
+            own = _diag_ip(sock.getsockname()[0])
+    except OSError:
+        return False
+    return own is not None and own.is_global
+
+
+async def async_diag_auto_internet(
+    version: int, *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> float | None:
+    """Answer time of the internet, None after silence of both hosts."""
+    for host in DIAG_AUTO_HOSTS[version]:
+        elapsed = await async_help_reaches(
+            host, DIAG_DNS_PORT, refused_counts=False, transport=transport
+        )
+        if elapsed is not None:
+            return elapsed
+    return None
+
+
+async def async_diag_auto_dns(
+    host: str, *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> tuple[str, float | None] | None:
+    """``(outcome, ms)`` of a name nobody has cached; None: no resolver there."""
+    if await _help_dns_rcode(host, "localhost", transport) is None:
+        return None
+    started = transport.monotonic()
+    name = f"{secrets.token_hex(6)}.{HELP_DNS_ZONE}"
+    rcode = await _help_dns_rcode(host, name, transport)
+    elapsed = _diag_ms(transport.monotonic() - started)
+    if rcode in (0, 3):  # "does not exist" is a good answer to it
+        # a repeated question is no answer time
+        return "ok", elapsed if elapsed < DIAG_DNS_TIMEOUT * 1000 else None
+    return {None: "timeout", 2: "servfail"}.get(rcode, "refused"), None
+
+
+async def async_diag_auto_lookup(
+    *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> tuple[str, float | None]:
+    """``(outcome, ms)`` of a name asked of Home Assistant's own resolver."""
+    started = transport.monotonic()
+    try:
+        found = await asyncio.wait_for(
+            transport.getaddrinfo(HELP_DNS_ZONE, 0), timeout=DIAG_RESOLVE_TIMEOUT
+        )
+    except (TimeoutError, OSError):
+        return "failed", None
+    if not found:
+        return "failed", None
+    return "ok", _diag_ms(transport.monotonic() - started)
 
 
 # --- end Network Diagnostics

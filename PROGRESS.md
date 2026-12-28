@@ -1,13 +1,13 @@
 # PROGRESS — OpenWrt HA Integration
 
-Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.72.0**
+Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.73.0**
 
 > Detaillierte Session-Protokolle bis v1.13.0 liegen in der Git-Historie dieser Datei;
 > vollständige Release-Details in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-## Status: v1.40.0 – v1.72.0 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
+## Status: v1.40.0 – v1.73.0 — Enterprise-Module, Switch, Self-Healing (2026-11/12)
 
 - **Enterprise-Module (1.40 bis 1.52):** Network Intelligence, Client-Stabilität, Enterprise Core,
   Configuration Manager, Security Center, Netzwerkdiagnose, WiFi RF, Traffic Analytics und
@@ -46,13 +46,17 @@ Entwicklungsprotokoll · Stand: 2026-12-28 · Aktuell: **v1.72.0**
   Integration das Speichern über rpcd nicht erlauben, und plant nur noch Kanäle, die sie auch schreiben darf.
 - **Fernzugriff (1.70):** WireGuard, DuckDNS und vorhandene Portfreigaben zeigen „läuft“, „Problem“ oder „aus“ und
   lassen sich schalten (docs/remote-access.md). Portfreigaben nur mit einer Option, ab Werk aus. WireGuard und
-  DuckDNS am 2026-12-28 am echten Router geschaltet, eine Portfreigabe noch nicht.
+  DuckDNS am 2026-12-28 am echten Router geschaltet, ebenso eine Portfreigabe für eine Minute.
 - **Leicht bedienbar (1.71):** Router ohne Passwort wird bei der Einrichtung erkannt, „Einfach“ zeigt weitere Themen
   als Zeilen zum Aufklappen, Knopf „Mein Internet geht nicht“, Rundgang beim Aufstellen, Geräte am besten Router,
   WLAN-Nachtruhe (ab Werk aus). Fernzugriff auf Zeit, Prüfung des Internet-Namens. WLAN-Passwort auf allen Routern
   ändern, seit 1.72 freigeschaltet, an echten Routern noch nicht gelaufen.
 - **VPN per QR-Code (1.72):** ein neues Handy oder einen Laptop ins vorhandene WireGuard holen und wieder entfernen, ab
   Werk aus, an echten Routern noch nicht gelaufen (docs/vpn-devices.md).
+- **Einzeln schalten und Klarheit (1.73):** jeder VPN-Zugang, jeder DuckDNS-Eintrag und jede Portfreigabe hat einen
+  Schalter in ihrer Zeile. Die Netzwerkdiagnose füllt ihre Kette selbst, das Security Center meldet weniger Fehlalarme,
+  Geräte haben öfter einen Namen, „Enterprise“ ist in vier Bereiche geteilt. Router-Updates per Klick sind für drei
+  weitere Router offen, nur mit Backup.
 - **Self-Healing (1.53 bis 1.59):** beobachtet nur (ab 1.68 mit der Ausnahme oben). Der Schreibweg für einen freigegebenen
   dnsmasq-Neustart ist gebaut und am 2026-12-22 mit einem Test-Build an einem Access Point
   erprobt; im Release bleibt er gesperrt, bis der Nutzer entscheidet.

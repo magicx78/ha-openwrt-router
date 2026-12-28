@@ -21,6 +21,7 @@ RC_NOT_THERE: Final = 11
 # Peers made by Home Assistant; no command here touches another one.
 PEER_SECTION_PREFIX: Final = "ha_vpn_"
 _PEER_SECTION_RE: Final = re.compile(rf"{PEER_SECTION_PREFIX}[0-9a-f]{{8}}")
+_DDNS_ENTRY_RE: Final = re.compile(r"[A-Za-z0-9_]{1,64}")
 _PUBLIC_KEY_RE: Final = re.compile(r"[A-Za-z0-9+/]{43}=")
 
 
@@ -34,6 +35,23 @@ def tunnel_command(interface: str, up: bool) -> str:
 def ddns_command(running: bool) -> str:
     """Start or stop the DDNS service."""
     return f"/etc/init.d/ddns {'start' if running else 'stop'}"
+
+
+def ddns_entry_command(entry: str, enabled: bool) -> str:
+    """Save ``enabled`` of one DDNS entry and start or stop its updater only.
+
+    The others are not touched. RC_UNSAVED_CHANGES as below, RC_NOT_THERE when
+    there is no such entry.
+    """
+    if not _DDNS_ENTRY_RE.fullmatch(entry):
+        raise ValueError("not a DDNS entry")
+    return (
+        f'[ -z "$(uci -q changes ddns)" ] || exit {RC_UNSAVED_CHANGES}; '
+        f'[ "$(uci -q get ddns.{entry})" = service ] || exit {RC_NOT_THERE}; '
+        f"uci set ddns.{entry}.enabled={'1' if enabled else '0'} && "
+        f"uci commit ddns && "
+        f"/etc/init.d/ddns {'start' if enabled else 'stop'} {entry}"
+    )
 
 
 def firewall_command(section: str, enabled: bool) -> str:
@@ -115,4 +133,70 @@ def remove_peer_command(interface: str, section: str) -> str:
         f"uci delete {sec} && uci commit network || exit 1; "
         f"wg show {interface} public-key >/dev/null 2>&1 || exit 0; "
         f'wg set {interface} peer "$key" remove'
+    )
+
+
+def peers_command() -> str:
+    """Print the WireGuard peers: name, public key, networks, off or not.
+
+    The configuration is filtered on the router: it holds the private keys.
+    """
+    options = "public_key|description|disabled|allowed_ips|route_allowed_ips"
+    return (
+        "uci -q show network >/dev/null || exit 1; uci -X -q show network | "
+        r"grep -E '^network\.[A-Za-z0-9_]+(=wireguard_|\.("
+        f"{options})=)'; exit 0"
+    )
+
+
+def peer_command(interface: str, public_key: str, enabled: bool) -> str:
+    """Let one existing peer in, or keep it out for good; the others stay.
+
+    The running tunnel is changed at once and never restarted. The preshared
+    key goes from the settings into ``wg`` on the router itself. When a peer
+    cannot be let in, it stays off. RC_UNSAVED_CHANGES as above, RC_NOT_THERE
+    when no peer of this tunnel has the key, RC_ADDRESS_IN_USE when another
+    running peer has one of its networks: WireGuard would take it from that one.
+    """
+    if not INTERFACE_NAME_RE.fullmatch(interface) or not _PUBLIC_KEY_RE.fullmatch(
+        public_key
+    ):
+        raise ValueError("not a peer")
+    peer = f"wg set {interface} peer '{public_key}'"
+    find = (
+        f'[ -z "$(uci -q changes network)" ] || exit {RC_UNSAVED_CHANGES}; p=; '
+        "for s in $(uci -X -q show network | "
+        rf"""sed -n "s|^network\.\([A-Za-z0-9_]*\)\.public_key='{public_key}'$|\1|p"); do """
+        f'[ "$(uci -q get network.$s)" = wireguard_{interface} ] && p=network.$s; '
+        f'done; [ -n "$p" ] || exit {RC_NOT_THERE}; '
+    )
+    running = f"wg show {interface} public-key >/dev/null 2>&1 || exit 0; "
+    if not enabled:
+        return (
+            f"{find}uci set $p.disabled=1 && uci commit network || exit 1; "
+            f"{running}{peer} remove"
+        )
+    return (
+        f'{find}n=" $(wg show {interface} allowed-ips 2>/dev/null | '
+        rf"""grep -vF '{public_key}' | tr '\t\n' '  ') "; """
+        "for i in $(uci -q get $p.allowed_ips); do "
+        'case "$i" in */*) ;; *:*) i=$i/128;; *) i=$i/32;; esac; '
+        f'case "$n" in *" $i "*) exit {RC_ADDRESS_IN_USE};; esac; done; '
+        f"uci -q delete $p.disabled; uci commit network || exit 1; {running}"
+        "o() { uci -q get $p.$1; }; "
+        "a=$(o allowed_ips | tr ' ' ','); h=$(o endpoint_host); "
+        "n=$(o endpoint_port); k=$(o persistent_keepalive); "
+        'case "$h" in *:*) h="[$h]";; esac; '
+        'set -- persistent-keepalive "${k:-0}" allowed-ips "$a"; '
+        "{ if o preshared_key >/dev/null; then "
+        f'o preshared_key | {peer} preshared-key /dev/stdin "$@"; '
+        f'else {peer} "$@"; fi && '
+        f'{{ [ -z "$h" ] || WG_ENDPOINT_RESOLUTION_RETRIES=2 {peer} endpoint "$h:${{n:-51820}}"; }}; }} || '
+        f"{{ {peer} remove; uci set $p.disabled=1; uci commit network; exit 1; }}; "
+        'case "$(o route_allowed_ips)" in 1|on|true|yes|enabled) ;; *) exit 0;; esac; '
+        "for i in $(o allowed_ips); do "
+        'case "$i" in *:*) f=6;; *) f=4;; esac; '
+        f"t=$(uci -q get network.{interface}.ip${{f}}table); "
+        f'ip -$f route replace "$i" dev {interface} proto static ${{t:+table $t}}; '
+        "done; exit 0"
     )

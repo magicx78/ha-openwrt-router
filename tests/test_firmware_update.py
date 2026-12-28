@@ -702,12 +702,58 @@ async def test_a_damaged_store_is_ignored(world: World) -> None:
     assert world.updater.view()["run"] is None
 
 
+@pytest.mark.parametrize(
+    ("tmpfs", "blocked"),
+    [
+        ({"total_mb": 27.3}, "no_memory"),
+        ({"total_mb": 32.0}, None),
+        ({"total_mb": 0}, None),  # not known: the check on the router decides
+        ({}, None),
+        (None, None),
+    ],
+)
+async def test_too_little_memory_is_said_at_once(
+    world: World, tmpfs: Any, blocked: str | None
+) -> None:
+    world.env.coords[world.env.rids[2]].data.tmpfs = tmpfs
+    with (
+        patch.object(fe, "FIRMWARE_RELEASED", False),
+        patch.object(
+            fe, "FIRMWARE_TRIAL", frozenset({hashlib.sha256(b"e2").hexdigest()})
+        ),
+    ):
+        found = {c.entry_id: c.blocked for c in world.updater.candidates()}
+    # an update that never comes is not "not released yet"
+    assert found["e3"] == (blocked or "not_released")
+    if blocked:
+        with pytest.raises(fe.FirmwareError, match="not_updatable"):
+            world.updater.start_check(["e3"], True, ADMIN)
+    assert world.routers["e3"].connect_kwargs == []
+
+
+async def test_a_small_router_may_be_tried_with_its_own_limit(ready: World) -> None:
+    ready.updater.stop()
+    ready.env.coords[ready.env.rids[2]].data.tmpfs = {"total_mb": 27.3}
+    small = frozenset({hashlib.sha256(b"e3").hexdigest()})
+    with patch.object(fe, "FIRMWARE_SMALL_MEMORY", small):
+        ready.routers["e3"].free = 16 * 1024 - 1
+        check = await ready.check("e3")
+        assert check.items[0].error == "no_space"
+        ready.updater.stop()
+        ready.routers["e3"].free = 19_000
+        assert (await ready.update("e3")).state == "done"
+        ready.routers["e2"].free = 19_000  # nobody else profits from it
+        assert (await ready.check("e2")).items[0].error == "no_space"
+
+
 # --- locked -------------------------------------------------------------------------
 
 
 def test_delivered_locked() -> None:
     assert fe.FIRMWARE_RELEASED is False
-    assert len(fe.FIRMWARE_TRIAL) == 2  # one more only after its owner's yes
+    assert len(fe.FIRMWARE_TRIAL) == 6  # one more only after its owner's yes
+    assert len(fe.FIRMWARE_SMALL_MEMORY) == 1
+    assert fe.FIRMWARE_SMALL_MEMORY < fe.FIRMWARE_TRIAL
 
 
 async def test_locked_nothing_reaches_a_router(ready: World) -> None:

@@ -24,10 +24,27 @@ export interface PlacementAdvice {
   router: string | null;
 }
 
+/** "likely": the kind of device this page is open on; "carried": another phone or tablet, or one that may be. */
+export type DeviceGroup = 'likely' | 'carried' | 'other';
+
+export interface WalkDevice {
+  mac: string;
+  name: string | null;
+  vendor: string | null;
+  private: boolean;
+  router: string;
+  quality: Quality;
+  group: DeviceGroup;
+  /** Seconds since it joined; only in the answer of find(). */
+  joined_s?: number;
+}
+
+export interface Found { devices: WalkDevice[]; unreadable: number }
+
 export interface Overview {
   /** The device this page is open on; null when it cannot be told. */
   device: string | null;
-  devices: Array<{ mac: string; name: string | null }>;
+  devices: WalkDevice[];
   areas: string[];
   routers: number;
   rooms: Room[];
@@ -47,6 +64,8 @@ export interface Sample {
 
 export interface PlacementApi {
   load(): Promise<Overview>;
+  /** Who has just joined the Wi-Fi (switched off and on)? */
+  find(): Promise<Found>;
   sample(mac: string, restart: boolean): Promise<Sample>;
   keep(mac: string, name: string): Promise<Overview>;
   near(id: string, near: string | null): Promise<Overview>;
@@ -60,6 +79,7 @@ export function createPlacementApi(getHass: () => HassLike | null): PlacementApi
     apiRequest(getHass, 'POST', `${BASE}/${route}`, body);
   return {
     load: () => apiRequest(getHass, 'GET', BASE),
+    find: () => post('find', {}),
     sample: (mac, restart) => post('sample', { mac, restart }),
     keep: (mac, name) => post('room', { mac, name }),
     near: (id, near) => post('near', { id, near }),

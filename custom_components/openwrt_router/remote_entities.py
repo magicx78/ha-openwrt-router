@@ -12,6 +12,7 @@ a second one within a minute counts. Automations are always refused then.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable
 from typing import Any, ClassVar, Final
@@ -28,7 +29,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .action_errors import visible_action_errors
-from .api import OpenWrtMethodNotFoundError
+from .api import OpenWrtAddressInUseError, OpenWrtMethodNotFoundError
 from .const import DOMAIN
 from .heal_guard import (
     TARGET_DDNS,
@@ -43,10 +44,12 @@ from .remote_model import (
     ServiceState,
     ddns_entries,
     ddns_entry_state,
-    ddns_name,
+    ddns_known,
+    ddns_service_name,
     ddns_state,
     tunnels,
 )
+from .remote_peers import PeerController, PeerGoneError, async_setup_peers
 from .remote_ports import PortController, PortRuleGoneError, async_setup_ports
 from .remote_timer import async_timers
 from .vpn_status import async_forget_vpn_status, connected_peers
@@ -54,11 +57,22 @@ from .vpn_status import async_forget_vpn_status, connected_peers
 _LOGGER = logging.getLogger(__name__)
 
 CONFIRM_S: Final = 60.0
+_SECTION_RE: Final = re.compile(r"[A-Za-z0-9_]{1,64}")
 
 
 def ddns_uid(entry_id: str) -> str:
     """unique_id of the DDNS switch; the sensor adds ``_status``."""
     return f"{entry_id}_remote_ddns"
+
+
+def ddns_entry_uid(entry_id: str, section: str) -> str:
+    """unique_id of the switch of one DDNS entry."""
+    return f"{entry_id}_remote_ddnsentry_{section}"
+
+
+def peer_uid(entry_id: str, key: str) -> str:
+    """unique_id of the switch of one WireGuard access."""
+    return f"{entry_id}_remote_wgpeer_{key}"
 
 
 def tunnel_uid(entry_id: str, name: str) -> str:
@@ -97,6 +111,7 @@ def _follow_poll(
     async_add_entities: AddEntitiesCallback,
     ddns: Callable[[str], Any],
     tunnel: Callable[[str], Any],
+    ddns_entry: Callable[[str], Any] | None = None,
 ) -> None:
     """Add entities for services as soon as a poll shows them."""
     coordinator = entry.runtime_data.coordinator
@@ -105,10 +120,15 @@ def _follow_poll(
     @callback
     def _add() -> None:
         new = []
-        entries = ddns_entries(coordinator.data)
+        entries = ddns_known(coordinator.data)
         if entries and "ddns" not in seen:
             seen.add("ddns")
-            new.append(ddns(ddns_name(entries)))
+            new.append(ddns(ddns_service_name(coordinator.data)))
+        for item in entries if ddns_entry is not None else ():
+            section = str(item.get("section"))
+            if f"ddns:{section}" not in seen and _SECTION_RE.fullmatch(section):
+                seen.add(f"ddns:{section}")
+                new.append(ddns_entry(section))
         for name in tunnels(coordinator.data):
             if f"wg:{name}" not in seen:
                 seen.add(f"wg:{name}")
@@ -181,7 +201,7 @@ class DdnsStatusSensor(CoordinatorEntity, _StatusSensor):
             **super().extra_state_attributes,
             "entries": {
                 str(e.get("section")): ddns_entry_state(e, data, now, addresses).state
-                for e in ddns_entries(data)
+                for e in ddns_known(data)
             },
         }
 
@@ -372,12 +392,81 @@ class DdnsSwitch(_PolledSwitch):
             TARGET_DDNS,
             self._context,
         ):
-            await self._entry.runtime_data.api.async_set_ddns(on)
+            await self._router_call(on)
         await self.coordinator.async_request_refresh()
         async_forget_vpn_status(self.hass)
 
+    async def _router_call(self, on: bool) -> None:
+        if on and not ddns_entries(self.coordinator.data):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="ddns_all_entries_off"
+            )
+        await self._entry.runtime_data.api.async_set_ddns(on)
 
-class TunnelSwitch(_PolledSwitch, _TimedSwitch):
+
+class DdnsEntrySwitch(DdnsSwitch):
+    """One DDNS entry; the others keep running."""
+
+    _attr_translation_key = "ddns_entry"
+
+    def __init__(self, entry: Any, section: str) -> None:
+        """No router call."""
+        super().__init__(entry, "")
+        self._section = section
+        self._init(entry, ddns_entry_uid(entry.entry_id, section))
+        self._attr_translation_placeholders = {
+            "service": ddns_service_name(self.coordinator.data),
+            "name": section,
+        }
+
+    def _state(self) -> ServiceState:
+        data = self.coordinator.data
+        for item in ddns_known(data):
+            if item.get("section") == self._section:
+                return ddns_entry_state(item, data, time.time())
+        return ServiceState(None)
+
+    async def _router_call(self, on: bool) -> None:
+        await self._entry.runtime_data.api.async_set_ddns_entry(self._section, on)
+
+
+class _UsedSwitch(_TimedSwitch):
+    """Is not switched off by accident while somebody uses it."""
+
+    _in_use_key = "tunnel_in_use"
+    _refused_at: float | None = None
+
+    async def _connected(self) -> int:
+        raise NotImplementedError
+
+    def _what(self) -> str:
+        raise NotImplementedError
+
+    async def _refuse_while_used(self) -> None:
+        """Whoever switches it off may be sitting at its other end."""
+        try:
+            used = await self._connected()
+        except OpenWrtMethodNotFoundError:
+            return  # this router never tells who is connected
+        if not used:
+            return
+        now = time.monotonic()
+        person = self._context is not None and self._context.user_id is not None
+        if (
+            person
+            and self._refused_at is not None
+            and now - self._refused_at <= CONFIRM_S
+        ):
+            return
+        self._refused_at = now if person else None
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key=f"{self._in_use_key}{'' if person else '_automation'}",
+            translation_placeholders={"tunnel": self._what(), "count": str(used)},
+        )
+
+
+class TunnelSwitch(_PolledSwitch, _UsedSwitch):
     """One WireGuard interface."""
 
     _attr_translation_key = "remote_service"
@@ -387,7 +476,6 @@ class TunnelSwitch(_PolledSwitch, _TimedSwitch):
         """No router call."""
         super().__init__(entry.runtime_data.coordinator)
         self._name = name
-        self._refused_at: float | None = None
         self._label = f"{entry.title}: WireGuard {name}"
         self._init(entry, tunnel_uid(entry.entry_id, name))
         self._attr_translation_placeholders = {"service": f"WireGuard {name}"}
@@ -417,28 +505,81 @@ class TunnelSwitch(_PolledSwitch, _TimedSwitch):
         await self.coordinator.async_request_refresh()
         async_forget_vpn_status(self.hass)
 
-    async def _refuse_while_used(self) -> None:
-        """Whoever switches the tunnel off may be sitting at its other end."""
-        try:
-            used = await connected_peers(self.coordinator, self._name)
-        except OpenWrtMethodNotFoundError:
-            return  # this router never tells who is connected
-        if not used:
-            return
-        now = time.monotonic()
-        person = self._context is not None and self._context.user_id is not None
-        if (
-            person
-            and self._refused_at is not None
-            and now - self._refused_at <= CONFIRM_S
-        ):
-            return
-        self._refused_at = now if person else None
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="tunnel_in_use" if person else "tunnel_in_use_automation",
-            translation_placeholders={"tunnel": self._name, "count": str(used)},
+    async def _connected(self) -> int:
+        return await connected_peers(self.coordinator, self._name)
+
+    def _what(self) -> str:
+        return self._name
+
+
+class PeerSwitch(_UsedSwitch):
+    """One WireGuard access: a phone, a laptop or another home."""
+
+    _attr_should_poll = False
+    _attr_translation_key = "vpn_access"
+    _attr_icon = "mdi:account-key"
+    _in_use_key = "vpn_access_in_use"
+
+    def __init__(self, entry: Any, controller: PeerController, key: str) -> None:
+        """No router call."""
+        self._controller = controller
+        self._key = key
+        self._name = controller.rows[key]["name"]
+        self._label = f"{entry.title}: {self._name}"
+        self._init(entry, peer_uid(entry.entry_id, key))
+        self._attr_translation_placeholders = {"name": self._name}
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the controller."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._controller.async_add_listener(self.async_write_ha_state)
         )
+
+    @property
+    def available(self) -> bool:
+        """The router answered and still has the access."""
+        return self._controller.readable and self._key in self._controller.rows
+
+    @property
+    def is_on(self) -> bool | None:
+        """As set on the router."""
+        row = self._controller.rows.get(self._key)
+        return None if row is None else row["enabled"]
+
+    async def _connected(self) -> int:
+        row = self._controller.rows.get(self._key)
+        if row is None:
+            return 0
+        return await connected_peers(
+            self._entry.runtime_data.coordinator, row["tunnel"], row["public_key"]
+        )
+
+    def _what(self) -> str:
+        return self._name
+
+    async def _async_set(self, on: bool) -> None:
+        if not on:
+            await self._refuse_while_used()
+        await self._set_access(on)
+
+    async def _async_close(self) -> None:
+        # The time was chosen: it ends for whoever is connected, too.
+        await self._set_access(False)
+
+    async def _set_access(self, on: bool) -> None:
+        try:
+            await self._controller.async_set(self._key, on, self._context)
+        except PeerGoneError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="vpn_access_gone"
+            ) from err
+        except OpenWrtAddressInUseError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="vpn_access_same_address"
+            ) from err
+        self._refused_at = None
+        async_forget_vpn_status(self.hass)
 
 
 class PortSwitch(_TimedSwitch):
@@ -484,6 +625,50 @@ class PortSwitch(_TimedSwitch):
 
 
 @callback
+def _follow_peers(
+    hass: HomeAssistant, entry: Any, async_add_entities: AddEntitiesCallback
+) -> None:
+    """A switch per WireGuard access; one that is gone takes its switch along."""
+    controller = async_setup_peers(hass, entry)
+    seen: set[str] = set()
+    first = True
+
+    @callback
+    def _update() -> None:
+        nonlocal first
+        if not controller.readable:
+            return
+        rows = controller.rows
+        if first or seen - set(rows):
+            first = False
+            seen.intersection_update(rows)
+            kept = {peer_uid(entry.entry_id, key) for key in rows}
+            prefix = peer_uid(entry.entry_id, "")
+            _remove_entities(hass, entry.entry_id, prefix, kept)
+            entry.async_create_background_task(
+                hass,
+                async_timers(hass).async_give_up(prefix, kept),
+                f"{DOMAIN} ends of VPN accesses",
+            )
+        new = [key for key in rows if key not in seen]
+        seen.update(new)
+        if new:
+            async_add_entities(PeerSwitch(entry, controller, key) for key in new)
+
+    entry.async_on_unload(controller.async_add_listener(_update))
+
+
+@callback
+def _remove_entities(
+    hass: HomeAssistant, entry_id: str, prefix: str, kept: set[str]
+) -> None:
+    registry = er.async_get(hass)
+    for item in er.async_entries_for_config_entry(registry, entry_id):
+        if item.unique_id.startswith(prefix) and item.unique_id not in kept:
+            registry.async_remove(item.entity_id)
+
+
+@callback
 def async_setup_remote_switches(
     hass: HomeAssistant, entry: Any, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -493,7 +678,9 @@ def async_setup_remote_switches(
         async_add_entities,
         lambda service: DdnsSwitch(entry, service),
         lambda name: TunnelSwitch(entry, name),
+        lambda section: DdnsEntrySwitch(entry, section),
     )
+    _follow_peers(hass, entry, async_add_entities)
     controller = async_setup_ports(hass, entry)
     if controller is None:
         return
@@ -533,12 +720,7 @@ def async_remove_port_entities(
     hass: HomeAssistant, entry_id: str, keep: Any = None
 ) -> None:
     """Switches of port forwards that are gone; None: option off, all and the sensor."""
-    registry = er.async_get(hass)
     kept = {port_uid(entry_id, key) for key in keep or ()}
-    status = f"{entry_id}_remote_ports_status"
-    prefix = port_uid(entry_id, "")
-    for item in er.async_entries_for_config_entry(registry, entry_id):
-        if (item.unique_id.startswith(prefix) and item.unique_id not in kept) or (
-            keep is None and item.unique_id == status
-        ):
-            registry.async_remove(item.entity_id)
+    _remove_entities(hass, entry_id, port_uid(entry_id, ""), kept)
+    if keep is None:
+        _remove_entities(hass, entry_id, f"{entry_id}_remote_ports_status", set())

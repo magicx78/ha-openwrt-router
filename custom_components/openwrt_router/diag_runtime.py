@@ -71,6 +71,7 @@ from .api import (
     async_diag_router_ping,
 )
 from .const import (
+    CONF_HOST,
     DATA_NET_DIAGNOSTICS,
     DIAG_CONFIG_NOTES_PER_ROUTER,
     DIAG_CONTEXT_CACHE_SECONDS,
@@ -99,6 +100,22 @@ from .core_models import (
     InstallationKeyState,
     VerifiedActor,
     is_valid_id,
+)
+from .diag_auto import (
+    AUTO_FIRST_DELAY_SECONDS,
+    AUTO_TIMEOUT_SECONDS,
+    PACKETS_DNS,
+    PACKETS_IPV6,
+    POLL_ANSWER_MAX_AGE_SECONDS,
+    AutoRound,
+    MainRouter,
+    async_auto_round,
+    ha_hint,
+    main_entry,
+    main_facts,
+    on_link,
+    router_evidence,
+    router_hint,
 )
 from .diag_baseline import (
     JITTER_CONFIG,
@@ -170,6 +187,8 @@ from .diag_model import (
 from .diag_router_tests import (
     PACKETS_PER_TEST,
     STATE_MEASURED,
+    STATE_SILENT,
+    STATE_SKIPPED,
     STATE_WAITING,
     TARGET_ID,
     TEST_TIMEOUT_SECONDS,
@@ -233,8 +252,11 @@ RUN_TIMEOUT_SECONDS: Final = float(
         + max(DIAG_TCP_TIMEOUT, DIAG_DNS_TIMEOUT, DIAG_HTTP_TIMEOUT)
         + _DIAG_CLOSE_SECONDS
     )
+    + AUTO_TIMEOUT_SECONDS
     + 10
 )
+# The checks nobody has to set up (diag_auto.py): on with the module.
+AUTO_CHECKS_DEFAULT: Final = True
 # HA findings older than this are unknown (also the HA sensors), review M1.
 HA_STALE_MIN_SECONDS: Final = 3600.0
 # Self-Healing (C2-I) trusts an HA measurement of the outside for at most
@@ -327,6 +349,7 @@ _SETTING_KEYS: Final = (
     "dns_query_name",
     "http_path",
     "ha_resolver_internal",
+    "auto_checks",
     "router_tests",
     "router_test_interval_s",
 )
@@ -354,7 +377,7 @@ class DiagSettingsError(ValueError):
 
 
 def default_settings() -> dict[str, Any]:
-    """Defaults: everything off, no target."""
+    """Defaults: the module off, no target; once on, the automatic checks run."""
     return {
         "enabled": False,
         "periodic": False,
@@ -365,6 +388,7 @@ def default_settings() -> dict[str, Any]:
         "dns_query_name": None,
         "http_path": DIAG_HTTP_PATH,
         "ha_resolver_internal": False,
+        "auto_checks": AUTO_CHECKS_DEFAULT,
         "router_tests": False,
         "router_test_interval_s": DIAG_ROUTER_TEST_DEFAULT_INTERVAL_SECONDS,
     }
@@ -478,6 +502,7 @@ _CHECKS: Final[Mapping[str, Callable[[Any], Any]]] = {
     "dns_query_name": _query_name,
     "http_path": _path,
     "ha_resolver_internal": lambda v: _bool("ha_resolver_internal", v),
+    "auto_checks": lambda v: _bool("auto_checks", v),
     "router_tests": lambda v: _bool("router_tests", v),
     "router_test_interval_s": _router_test_interval,
 }
@@ -906,6 +931,11 @@ class NetDiagnostics:
         self._manual_plan: tuple[tuple[str, ...], str] | None = None
         self.router_tests = RouterTests(async_diag_router_ping, lambda: self.clock())
         self._ha_finding: Finding | None = None
+        # finding of the targets alone and its time: what Self-Healing reads
+        self._target_finding: Finding | None = None
+        self._target_ts: float | None = None
+        self._auto: AutoRound | None = None
+        self._main_entry: str | None = None
         self._ha_sent: tuple[Any, ...] | None = None
         self._ha_last: dict[str, Any] | None = None
         # part 2: last HA round per probe, when the HA finding began, the
@@ -932,6 +962,9 @@ class NetDiagnostics:
         self.security_center_of: Callable[[], Any] = self._security_center
         self.drift_areas_of: Callable[[dict[str, Any]], Any] = self._async_drift_areas
         self.transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+        self.adapters_of: Callable[[], Coroutine[Any, Any, Iterable[Any]]] = (
+            self._async_adapters
+        )
         self.clock: Callable[[], float] = time.time
         self.scheduler_config = SchedulerConfig()
         self.task_factory: Any = _default_task_factory(hass)
@@ -1124,6 +1157,7 @@ class NetDiagnostics:
         self.router_tests.stop()
         scheduler, self.scheduler = self.scheduler, None
         self._periodic_interval = None
+        self._auto = None
         self._manual_plan = None
         drift, self._drift_task = self._drift_task, None
         if drift is not None and not drift.done():
@@ -1500,7 +1534,7 @@ class NetDiagnostics:
         point = point_for(rid)
         links = chain_facts(wan, facts)
         state.passive = finding = classify(evaluate_chain(point, (), links))
-        probes = self._router_probes(rid)
+        probes = (*self._router_probes(rid), *self._auto_evidence(rid, data))
         if probes:
             finding = classify(evaluate_chain(point, probes, links))
         pending, state.pending = state.pending, None
@@ -1867,13 +1901,17 @@ class NetDiagnostics:
             if t.confirmed and t.kind is not TargetKind.ICMP
         ]
 
+    @property
+    def _targets_on(self) -> bool:
+        """Are the user's own targets measured regularly?"""
+        return self.settings.get("periodic") is True and bool(self._periodic_targets())
+
+    @property
+    def _auto_on(self) -> bool:
+        return self.active and self.settings.get("auto_checks") is True
+
     def _wants_periodic(self) -> bool:
-        return (
-            self.active
-            and self.enabled
-            and self.settings.get("periodic") is True
-            and bool(self._periodic_targets())
-        )
+        return self.active and self.enabled and (self._auto_on or self._targets_on)
 
     async def _async_sync_jobs(self) -> None:
         """Start the scheduler and add / change / drop the periodic job."""
@@ -1911,7 +1949,9 @@ class NetDiagnostics:
                     self._async_periodic_job,
                     interval=interval,
                     timeout=RUN_TIMEOUT_SECONDS,
-                    first_delay=interval,
+                    first_delay=min(interval, AUTO_FIRST_DELAY_SECONDS)
+                    if self._auto_on
+                    else interval,
                 )
             )
             self._periodic_interval = interval
@@ -1923,15 +1963,130 @@ class NetDiagnostics:
             )
 
     async def _async_periodic_job(self) -> dict[str, Any]:
-        return await self._async_round(
-            tuple(self._periodic_targets()), new_correlation_id()
-        )
+        targets = self._periodic_targets() if self._targets_on else ()
+        return await self._async_round(tuple(targets), new_correlation_id())
 
     async def _async_manual_job(self) -> dict[str, Any]:
         plan, self._manual_plan = self._manual_plan, None
         if plan is None:
             return {"probes": 0, "refused": [], "results": []}
         return await self._async_round(*plan)
+
+    # -- automatic checks (diag_auto) ------------------------------------------------
+
+    async def _async_adapters(self) -> Iterable[Any]:
+        from homeassistant.components import network
+
+        return await network.async_get_adapters(self.hass)
+
+    async def _async_main_router(self) -> MainRouter | None:
+        """The router that leads Home Assistant outside, if that is certain."""
+        hosts = {
+            entry_id: str(entry.data.get(CONF_HOST) or "")
+            for entry_id, coordinator in self._entries.items()
+            if (entry := getattr(coordinator, "config_entry", None)) is not None
+        }
+        entry_id = main_entry(
+            ((e, host, self._entries[e].data) for e, host in hosts.items()),
+            self._main_entry,
+        )
+        if entry_id is None:
+            return None
+        self._main_entry = entry_id
+        coordinator = self._entries[entry_id]
+        if getattr(coordinator, "last_update_success", False) is not True:
+            return None
+        address = await self._async_address(hosts[entry_id])
+        if address is None or not on_link(await self.adapters_of(), address):
+            return None
+        wan = getattr(coordinator.data, "wan_status", None) or {}
+        return MainRouter(entry_id, address, main_facts(wan))
+
+    async def _async_address(self, host: str) -> str | None:
+        """IPv4 address of a configured router (its name asked like a poll does)."""
+        if re.fullmatch(r"[0-9.]+", host):
+            return host
+        try:
+            found = await asyncio.wait_for(
+                self.transport.getaddrinfo(host, 0), timeout=DIAG_RESOLVE_TIMEOUT
+            )
+            return next((str(i[4][0]) for i in found if "." in str(i[4][0])), None)
+        except (TimeoutError, OSError, LookupError, TypeError):
+            return None
+
+    def _poll_answer(self, now: float) -> float | None:
+        """How fast the internet answered one of the polls just now."""
+        times = [
+            float(ms)
+            for entry_id, coordinator in self._entries.items()
+            if (state := self._routers.get(self._rid_cache.get(entry_id, "")))
+            and state.last_poll is not None
+            and 0 <= now - state.last_poll <= POLL_ANSWER_MAX_AGE_SECONDS
+            and getattr(coordinator, "last_update_success", False) is True
+            and isinstance(
+                ms := getattr(coordinator.data, "ping_ms", None), int | float
+            )
+        ]
+        return min(times, default=None)
+
+    async def _async_auto(self) -> AutoRound | None:
+        """The automatic part of a round; never fails the round."""
+        if not self._auto_on:
+            return None
+        now = self.clock()
+        try:
+            return await async_auto_round(
+                await self._async_main_router(),
+                poll_rtt_ms=self._poll_answer(now),
+                ts=now,
+                transport=self.transport,
+            )
+        except Exception as err:  # noqa: BLE001 - the targets are still measured
+            self._fail("automatic checks", err)
+            return None
+
+    def _auto_fresh(self) -> AutoRound | None:
+        """The last automatic round while it still describes the present."""
+        found = self._auto
+        if not self._auto_on or found is None:
+            return None
+        return found if self.clock() - found.ts <= self._auto_limit() else None
+
+    def _auto_limit(self) -> float:
+        interval = float(self.settings.get("interval_s") or 0)
+        return STALE_INTERVALS * interval
+
+    def _auto_evidence(self, rid: str, data: Any) -> tuple[ProbeResult, ...]:
+        """What the automatic round says about this router (good answers only)."""
+        entry_id = self._entry_of(rid)
+        if entry_id is None:
+            return ()
+        return router_evidence(
+            self._auto_fresh(), entry_id, point_for(rid).key, data, self._test_of(rid)
+        )
+
+    def _entry_of(self, rid: str) -> str | None:
+        return next((e for e, r in self._rid_cache.items() if r == rid), None)
+
+    def _test_of(self, rid: str) -> RouterTest | None:
+        if not self._router_tests_on:
+            return None
+        return self.router_tests.fresh(rid, self.clock(), self._router_test_interval)
+
+    def _hint(self, rid: str) -> str | None:
+        entry_id = self._entry_of(rid)
+        if entry_id is None:
+            return None
+        known = self.router_tests.routers.get(rid)
+        return router_hint(
+            on=self._auto_on,
+            tests_on=self._router_tests_on,
+            found=self._auto_fresh(),
+            entry_id=entry_id,
+            data=getattr(self._entries.get(entry_id), "data", None),
+            test=self._test_of(rid),
+            tried=known is not None and known.state in (STATE_SKIPPED, STATE_SILENT),
+        )
 
     def _target_stage(self, target_id: str, kind: TargetKind) -> Stage:
         for raw in self.settings.get("targets") or ():
@@ -1953,7 +2108,9 @@ class NetDiagnostics:
         lookups: list[ProbeResult] = []
         refused: list[dict[str, str]] = []
         names = {t.target_id: t for t in registry.entries() if not t.is_ip}
+        auto: AutoRound | None = None
         try:
+            auto = await self._async_auto()
             for target_id in target_ids:
                 pinned = await async_diag_resolve(
                     registry, target_id, resolver_scope=scope, transport=self.transport
@@ -1988,13 +2145,21 @@ class NetDiagnostics:
             if not self._closed:
                 self.counters["rounds_partial"] += 1
                 self._stage(
-                    "ha round", self._apply_ha_round, probes, correlation_id, lookups
+                    "ha round",
+                    self._apply_ha_round,
+                    probes,
+                    correlation_id,
+                    lookups,
+                    auto,
                 )
             raise
         self.counters["rounds"] += 1
-        self._stage("ha round", self._apply_ha_round, probes, correlation_id, lookups)
+        self._stage(
+            "ha round", self._apply_ha_round, probes, correlation_id, lookups, auto
+        )
+        shown = [*(auto.probes if auto is not None else ()), *probes]
         return {
-            "probes": len(probes),
+            "probes": len(shown),
             "lookups_failed": sum(
                 1 for p in lookups if p.outcome is not ProbeOutcome.OK
             ),
@@ -2007,25 +2172,48 @@ class NetDiagnostics:
                     "outcome": p.outcome.value,
                     "rtt_ms": p.rtt_ms,
                 }
-                for p in probes
+                for p in shown
             ],
         }
+
+    def _note_targets(self, measured: list[ProbeResult], now: float) -> None:
+        """Keep what the user's own targets say, for Self-Healing (C2-I).
+
+        The automatic checks never decide about a repair.
+        """
+        if not measured:
+            if self._targets_on or not self._auto_on:
+                self._target_finding = None
+            return
+        chain = evaluate_chain(MeasurementPoint.ha(), measured)
+        self._target_finding, self._target_ts = classify(chain), now
 
     def _apply_ha_round(
         self,
         probes: list[ProbeResult],
         correlation_id: str,
         lookups: Iterable[ProbeResult] = (),
+        auto: AutoRound | None = None,
     ) -> None:
         """One HA round: samples of the probes, the HA chain of probes plus
-        host-name lookups (DNS stage only, no samples). A round with no
-        measurement at all makes the HA finding unknown (review H2)."""
+        host-name lookups (DNS stage only, no samples) and the automatic
+        checks. A round with no measurement at all makes the HA finding
+        unknown (review H2)."""
         lookups = list(lookups)
+        self._auto = auto
         for probe in probes:
             key = series_key(None, probe.target_id, probe.kind, probe.family or "any")
             self._record(key, probe_sample(probe), latency=True)
         now = max((p.timestamp for p in probes), default=self.clock())
         self.store.history.fold(now)
+        self._note_targets([*probes, *lookups], now)
+        facts = None
+        if auto is not None:
+            probes = [*auto.probes, *probes]
+            facts = auto.facts
+            if any(p.family is AddressFamily.IPV6 for p in probes):
+                # the user measures IPv6: then it is no matter of our guess
+                facts = replace(facts, ipv6_configured=True)
         self._ha_last = {"ts": now, "probes": len(probes)}
         self._ha_probes = [
             {
@@ -2053,7 +2241,7 @@ class NetDiagnostics:
         ]
         measured = [*probes, *lookups]
         if measured:
-            finding = classify(evaluate_chain(MeasurementPoint.ha(), measured))
+            finding = classify(evaluate_chain(MeasurementPoint.ha(), measured, facts))
             if self._ha_finding is None or _signature(self._ha_finding) != _signature(
                 finding
             ):
@@ -2138,7 +2326,7 @@ class NetDiagnostics:
                 error_class=ErrorClass.INVALID,
                 details={"reason": err.reason},
             ) from None
-        tests_before = self._router_tests_on
+        tests_before, auto_before = self._router_tests_on, self._auto_on
         try:
             verified = await self._async_authorize_settings(actor)
         except Exception:
@@ -2162,6 +2350,11 @@ class NetDiagnostics:
             if not self._router_tests_on:
                 self.router_tests.stop()
             self._emit_router_tests_changed(verified, self._router_tests_on)
+            self._stage("chain", self._reevaluate)
+        elif self._auto_on != auto_before:
+            # the chain of Home Assistant would keep showing the old checks
+            self._auto = self._ha_finding = None
+            self._ha_probes = []
             self._stage("chain", self._reevaluate)
         if not self.active:
             self._unbind_core()
@@ -2219,8 +2412,8 @@ class NetDiagnostics:
         api = await self._async_api()
         ids = self._manual_targets(target_ids)
         verified = await self._async_verify(api, actor)
-        kinds: set[str] = set()
-        for target_id in ids or [None]:
+        kinds: set[str] = {KIND_HA_TCP, KIND_HA_DNS} if self._auto_on else set()
+        for target_id in ids or ([] if self._auto_on else [None]):
             checked = (
                 Refusal.NOT_CONFIRMED
                 if target_id is None
@@ -2411,12 +2604,11 @@ class NetDiagnostics:
             return {}
         out: dict[str, str] = {}
         _merge_stages(out, state.passive, (Stage.ROUTER, Stage.GATEWAY, Stage.WAN))
-        ha = self._ha_current(wall)
-        ha_last = self._ha_last
+        ha = self._target_finding
         if (
             ha is not None
-            and ha_last
-            and 0 <= wall - float(ha_last["ts"]) <= HEAL_HA_MAX_AGE_SECONDS
+            and self._target_ts is not None
+            and 0 <= wall - self._target_ts <= HEAL_HA_MAX_AGE_SECONDS
         ):
             _merge_stages(out, ha, (Stage.GATEWAY, Stage.WAN, Stage.INTERNET))
         return out
@@ -2426,7 +2618,7 @@ class NetDiagnostics:
         series = []
         interval = (
             float(self.settings.get("interval_s") or 0)
-            if self._periodic_interval is not None
+            if self._periodic_interval is not None and self._targets_on
             else None
         )
         for key in history.series_keys():
@@ -2462,7 +2654,7 @@ class NetDiagnostics:
             state, reason = _finding_state(finding)
         elif self._ha_finding is not None:
             state, reason = R_STATE_UNKNOWN, REASON_STALE
-        elif not usable:
+        elif not usable and not self._auto_on:
             state, reason = R_STATE_UNKNOWN, REASON_NO_CONFIRMED_TARGET
         else:
             state, reason = R_STATE_UNKNOWN, REASON_NO_MEASUREMENT
@@ -2509,14 +2701,20 @@ class NetDiagnostics:
             for t in self.registry.entries()
             if t.target_id in self._periodic_targets()
         ]
+        if not self._targets_on:
+            targets = []
         per_round = sum(DIAG_PACKETS_PER_PROBE.get(t.kind.value, 0) for t in targets)
+        if self._auto_on:
+            ipv6 = self._auto is not None and self._auto.ipv6
+            per_round += PACKETS_DNS + (PACKETS_IPV6 if ipv6 else 0)
         rounds = (
             DAY_SECONDS / self._periodic_interval if self._periodic_interval else 0.0
         )
         rate = self.scheduler_config.rate_limit
         return {
             "ha": {
-                "periodic": self._periodic_interval is not None,
+                "periodic": self._periodic_interval is not None and self._targets_on,
+                "auto_checks": self._auto_on,
                 "probes_per_round": len(targets) if self._periodic_interval else 0,
                 "packets_per_round": per_round if self._periodic_interval else 0,
                 "rounds_per_day": rounds,
@@ -2582,7 +2780,7 @@ class NetDiagnostics:
             "state": state,
             "reasons": reasons,
             "enabled": self.enabled,
-            "periodic": self._periodic_interval is not None,
+            "periodic": self._periodic_interval is not None and self._targets_on,
             "routers": routers,
             "routers_without_id": {
                 "count": len(unmapped),
@@ -3111,6 +3309,7 @@ class NetDiagnostics:
                 "down_interfaces": len(rstate.down),
                 "gateway": view["gateways"].get(rid),
                 "router_test": self._router_test_view(rid, rv, wall),
+                "hint": self._hint(rid),
             }
         ha = self._ha_view(wall)
         ha_finding = self._ha_current(wall)
@@ -3127,6 +3326,7 @@ class NetDiagnostics:
                 if ha_finding is None
                 else finding_output(ha_finding, admin=False),
                 "chain": self._chain(ha_finding),
+                "hint": ha_hint(on=self._auto_on, found=self._auto_fresh()),
             },
             "last_run": dict(self._ha_last) if self._ha_last else None,
         }

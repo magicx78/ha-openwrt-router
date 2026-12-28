@@ -51,7 +51,8 @@ Namen kommen aus der Beschreibung der Gegenstelle in LuCI; ohne Beschreibung ste
 
 `GET /api/openwrt_topology/vpn`, Code: `vpn_status.py`, Panel: `frontend/topology/src/vpn/`. Gefragt wird
 nur, solange jemand das Panel offen hat, nur Router mit einer WireGuard-Schnittstelle in der letzten
-Abfrage, und höchstens alle 20 Sekunden, egal wie viele zusehen.
+Abfrage, und höchstens alle 20 Sekunden, egal wie viele zusehen. Die Namen der Zugänge für die einzelnen Schalter liest
+Home Assistant getrennt davon alle 10 Minuten ([remote-access.md](remote-access.md)).
 
 `status` je Tunnel: `ok`, `missing` (Paket fehlt), `denied` (Recht fehlt), `unreachable`, `failed`.
 
@@ -62,5 +63,5 @@ Abfrage, und höchstens alle 20 Sekunden, egal wie viele zusehen.
 - Kommen die Schnittstellen eines Routers nur über SSH, ist nicht erkennbar, ob er WireGuard hat. Das steht
   dann im Tab.
 
-Beispieldaten: `npm run dev`, dann `/?vpnmock` oder `/?vpnmock=down` (weitere: `off`, `ddns`, `ddnsproblem`, `ddnswrong`, `timed`, `idle`, `two`, `missing`,
+Beispieldaten: `npm run dev`, dann `/?vpnmock` oder `/?vpnmock=down` (weitere: `off`, `ddns`, `ddnsproblem`, `ddnswrong`, `ddnsone`, `timed`, `idle`, `two`, `missing`,
 `denied`, `unreachable`, `none`).

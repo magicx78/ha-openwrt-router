@@ -1,13 +1,14 @@
 /**
  * SwitchControl — one button to switch a service of the router on or off,
- * with a question first. What it shows as state comes from the router; a
+ * with a question first. useSwitchControl gives button and question apart, for
+ * a line of a table (SwitchTable). What it shows as state comes from the router; a
  * press never changes the shown state by itself.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
 import { switchErrorKey, switchErrorText, untilText, type SetSwitch } from './switchApi';
 
-interface Props {
+export interface SwitchProps {
   /** The switch entity. */
   entity: string;
   /** What is switched, for the button's label ("VPN wg0"). */
@@ -16,6 +17,11 @@ interface Props {
   /** What happens then; shown before the press counts. */
   offText: string;
   onText: string;
+  /** Words on the button when there are also buttons for the single parts. */
+  offLabel?: string;
+  onLabel?: string;
+  /** What is at stake when somebody is connected right now. */
+  usedText?: string;
   setSwitch: SetSwitch;
   /** Offer to switch on for some hours only. */
   timed?: boolean;
@@ -25,12 +31,13 @@ interface Props {
   onDone: () => void;
 }
 
+const TUNNEL_USED = 'Gerade ist jemand über dieses VPN verbunden. Bist du das selbst, sperrst du dich aus, bis der Router neu startet.';
 /** The choices beside "for good". */
 const HOURS = [1, 4, 24];
 /** A router needs a moment until its state is the new one. */
 const ASK_AGAIN_MS = [0, 5_000, 20_000];
 
-export function SwitchControl({ entity, name, on, offText, onText, setSwitch, timed = false, openUntil = null, onDone }: Props) {
+export function useSwitchControl({ entity, name, on, offText, onText, offLabel = 'Ausschalten', onLabel = 'Einschalten', usedText = TUNNEL_USED, setSwitch, timed = false, openUntil = null, onDone }: SwitchProps): { button: React.ReactNode; dialog: React.ReactNode; until: string | null; asking: boolean } {
   const [step, setStep] = useState<'idle' | 'ask' | 'busy' | 'used' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
@@ -61,7 +68,7 @@ export function SwitchControl({ entity, name, on, offText, onText, setSwitch, ti
     } catch (err) {
       if (!alive.current) return;
       // Somebody uses the tunnel: the entity takes a second press within a minute.
-      if (switchErrorKey(err) === 'tunnel_in_use') {
+      if (['tunnel_in_use', 'vpn_access_in_use'].includes(switchErrorKey(err))) {
         setStep('used');
       } else {
         setStep('idle');
@@ -70,19 +77,17 @@ export function SwitchControl({ entity, name, on, offText, onText, setSwitch, ti
     }
   };
 
-  return (
-    <div className="remote-switch">
-      {on && openUntil && <div className="simple-note">Schaltet sich von selbst aus: {untilText(openUntil)} Uhr.</div>}
-      {(step === 'idle' || step === 'busy') && (
-        <button type="button" className="simple-link" disabled={step === 'busy'} aria-label={on ? `${name} ausschalten` : `${name} einschalten`} onClick={() => { setError(null); setStep('ask'); }}>
-          {step === 'busy' ? 'Einen Moment …' : on ? 'Ausschalten' : 'Einschalten'}
-        </button>
-      )}
-      {(step === 'ask' || step === 'used') && (
+  const asking = step === 'ask' || step === 'used';
+  const button = (
+    <button type="button" className="simple-link" disabled={step === 'busy' || asking} aria-label={on ? `${name} ausschalten` : `${name} einschalten`} onClick={() => { setError(null); setStep('ask'); }}>
+      {step === 'busy' ? 'Einen Moment …' : on ? offLabel : onLabel}
+    </button>
+  );
+  const dialog = asking || step === 'sent' || error ? (
+    <>
+      {asking && (
         <div className="remote-ask" role="alert">
-          <p>{step === 'used'
-            ? 'Gerade ist jemand über dieses VPN verbunden. Bist du das selbst, sperrst du dich aus, bis der Router neu startet.'
-            : on ? offText : onText}</p>
+          <p>{step === 'used' ? usedText : on ? offText : onText}</p>
           {timed && !on && <p>Mit einer Zeit schaltet Home Assistant danach von selbst wieder aus.</p>}
           <button type="button" className="simple-link" onClick={() => void press()}>
             {step === 'used' ? 'Trotzdem ausschalten' : on ? 'Ja, ausschalten' : 'Ja, einschalten'}
@@ -98,6 +103,18 @@ export function SwitchControl({ entity, name, on, offText, onText, setSwitch, ti
       )}
       {step === 'sent' && <div className="simple-note" role="status">Der Router hat es übernommen. Die Anzeige folgt gleich.</div>}
       {error && <div className="guest-error" role="alert">{error}</div>}
+    </>
+  ) : null;
+  return { button: step === 'sent' ? null : button, dialog, until: on && openUntil ? untilText(openUntil) : null, asking };
+}
+
+export function SwitchControl(props: SwitchProps) {
+  const { button, dialog, until, asking } = useSwitchControl(props);
+  return (
+    <div className="remote-switch">
+      {until && <div className="simple-note">Schaltet sich von selbst aus: {until} Uhr.</div>}
+      {!asking && button}
+      {dialog}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.72.0
+Stand: 2026-12-28 · Version: v1.73.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,23 +13,21 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (19)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
-- [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
-  auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
+- [ ] **Rundgang mit dem Handy noch einmal machen** (Karte „Router richtig aufstellen“): Der erste Versuch am 2026-12-28
+  scheiterte an der Geräteauswahl, sie ist neu. Findest du dein Handy jetzt, auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
-- [ ] **Fernzugriff, erstes Schalten am echten Router** (docs/remote-access.md): nur mit Ja des Nutzers, zu Hause und
-  nicht über das VPN. WireGuard ist geprüft (2026-12-28: Warnung bei verbundenem Gerät kam, 11 s aus, Gerät
-  verband sich von selbst wieder). DuckDNS ebenso, mit allen Einträgen.
-  Offen: eine unwichtige Portfreigabe. (Fernzugriff)
+- [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
+  des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
-- [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
+- [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
   öffnet und schließt, alle Begriffe stehen in den Panel-Einstellungen. (Ansichten „Einfach“ und „Experte“)
@@ -60,13 +58,12 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
-  (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
-  Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+  (`FIRMWARE_TRIAL`). Das Ja des Nutzers für die drei nächsten liegt vor (2026-12-28), sie sind im Code offen: erst der
+  Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Danach ein Gerät mit nur 64 MB Arbeitsspeicher
+  über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
-- [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
-  Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (70)
+### Braucht die echte Anlage (69)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -74,11 +71,16 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
   `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
+- [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
+  mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
+  Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
-- [ ] **Gerätename nicht überall gleich:** Ein Handy heißt in Security Center und Zeitreise „iPhone“, in „Clients“ und
-  Topologie „Privat-MAC …“. Vermutlich fehlt dort der DHCP-Name; Ursache suchen. (Durchgang 1.72.0)
+- [ ] **Gerätenamen nach dem Update ansehen:** Heißen die Cast-Geräte in „Top Talker“ und das Ziel in „Portfreigaben“ jetzt mit
+  Namen, und findet „Mein Handy suchen“ ein Handy an jedem Router? (docs/device-records.md, docs/router-placement.md)
+- [ ] **Namen in Client-Stabilität, Router-Wahl und Security Center:** Sie kennen Geräteakte und DHCP-Namen, aber noch nicht die
+  Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). (docs/device-records.md)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
@@ -87,8 +89,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
 - [ ] **WLAN stumm nach einer Änderung neben einem Mesh:** In der virtuellen Maschine (OpenWrt 25.12.7) sendet ein WLAN
   nach einem Passwortwechsel nicht mehr, wenn auf demselben Funkmodul ein Mesh läuft; hostapd meldet weiter „ENABLED“,
-  `iw dev <Schnittstelle> info` zeigt keinen Kanal. Das Ändern des WLAN-Passworts fängt das ab. Prüfen, ob es an echten Routern
-  auch vorkommt und ob WLAN-Schalter und „WLAN neu laden“ betroffen sind. (WLAN-Passwort)
+  `iw dev <Schnittstelle> info` zeigt keinen Kanal. Das Ändern des WLAN-Passworts fängt das ab. An einem echten Router mit Mesh
+  bestätigt (2026-12-28, OpenWrt 25.12.1): Nach Aus und An über die WLAN-Nachtruhe war das Gäste-WLAN stumm, der Schalter
+  zeigte „an“; `wifi up radio0` half. Die WLAN-Schalter gehen denselben Weg. Offen: nach dem Einschalten das Trägersignal
+  prüfen und das Funkmodul einmal neu starten; „WLAN neu laden“ ansehen. (WLAN-Passwort, WLAN-Nachtruhe)
 - [ ] **Passwort für einen neuen Router im Dialog vergeben:** an einem echten, frisch installierten OpenWrt
   durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
   danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
@@ -125,8 +129,6 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Nach den 80 MHz:** Es bleiben 7 Überschneidungen (Stand 28.12.2026), auf 5 GHz Gateway und ap7 auf
   Kanal 36, ap5 und ap2 auf Kanal 100, ap3 und ap5 im Block 52 bis 64. Besser geht
   es nur über Radarkanäle; das entscheidet eine Fachperson. (WLAN-Abstimmung)
-- [ ] **Idee: eigener Schalter für die Kanalbreite.** Heute gehört 160 auf 80 MHz fest zur automatischen
-  Kanalwahl. Wer 160 MHz behalten und trotzdem Kanäle wählen lassen will, kann das nicht. (WLAN-Abstimmung)
 - [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
   (WLAN-Abstimmung)
 - [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
@@ -168,9 +170,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   sieben Tagen 1,0 Abbrüche je 100 Client-Stunden, die anderen Access Points am Kabel 1,5 bis 8,0. Das spricht
   für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
-- [ ] **Automatik an ap5 einschalten und überwachen,** nach dem OpenWrt-Update von ap5 und einer ruhigen
-  Zeit. Erfolg: eine Störung von dnsmasq, genau ein Neustart, Nachprüfung `verified_repaired_by_action`.
-  Rückweg: „Nur zuschauen“. (Self-Healing-Automatik)
+- [ ] **Erste automatische Reparatur an ap5 belegen:** eine Störung von dnsmasq, genau ein Neustart, Nachprüfung
+  `verified_repaired_by_action`. Eingeschaltet seit 2026-12-28. Erste absichtliche Störung am 2026-12-28: erkannt,
+  aber nicht repariert (zwei Router ohne belegten Platz, dazu eine offene Sicherheitswarnung). Das erste ist behoben.
+  Wiederholen nach dem nächsten Release, ohne offene Warnung und mit neuem Ja des Nutzers. Rückweg: „Nur zuschauen“.
+  (Self-Healing-Automatik)
 - [ ] **Danach ap2, ap3 und ap4 einzeln freigeben,** zuletzt beide Riegel in einem eigenen Pull-Request.
   Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)
 - [ ] **Roter Hinweis bei gesperrter Vorabprüfung** im echten Tab ansehen (nur bei offenem Riegel
@@ -204,20 +208,18 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
 - [ ] **Audit-Eintrag bei einem Knopfdruck** an der echten Instanz ansehen (Schritt A15 wurde
       gestrichen). (Self-Healing)
-- [ ] **Zeitreise, Rest:** Export; Rechte als Nicht-Admin; Ausschalten löscht die Client-Verläufe in der echten
-      Datei. Alle vier Ansichten sind am 2026-12-27 bei 360, 768 und 1280 px in Ordnung. (Network Time Machine)
 - [ ] Auf Hardware prüfen: `rf.*` je Router, sobald die Funkanalyse irgendwo an ist (Router-IDs nach einem
       HA-Neustart am 2026-12-27 richtig: 7 von 7 bestätigt, keine Verwechslung). (Enterprise Core)
 - [ ] **Messung der echten Last** an Geräten: Laufzeit und Größe von `sysupgrade -b`, Last auf
       dem Router während des Archivs. Der Speicher ist klein: 33 Versionen von 7 Routern, 1,1 MB. (Configuration Manager)
 - [ ] **Auf Hardware prüfen** (nur lesend, mit Freigabe): Backup über `cgi-backup` und über
-      SSH, Router ohne `rpc-sys`, Router ohne `cgi-io`, Panel als Nicht-Admin (als Admin am 2026-12-27 am
-      Rechner und in Handy-Breite in Ordnung). (Configuration Manager)
+      SSH, Router ohne `rpc-sys`, Router ohne `cgi-io`. (Das Panel ist in Ordnung, der Tab fehlt normalen Benutzern wie gewollt.) (Configuration Manager)
 - [ ] **An echten Routern prüfen** (nur lesend, mit Freigabe; Bauplan §12 Risiken 1, 2, 11):
       WAN- und Bridge-Zähler bei Hardware-Offload, DSA-Port-Zähler bei hardware-geschaltetem
       Verkehr, Richtung und Bitbreite der hostapd-Stationszähler, tatsächliche Schreiblast
       der beiden Profile. (Traffic Analytics)
-- [ ] **Panel im echten Browser prüfen**, auch bei 360 px Breite, als Admin und Nicht-Admin.
+- [ ] **Panel mit echten Messwerten bei 360 px Breite ansehen.** Als normaler Benutzer im Test-Home-Assistant bei
+  1200 und 390 px in Ordnung (2026-12-28), dort fast ohne Messwerte.
   (Traffic Analytics)
 - [ ] **conntrack-Ersatzweg am Gerät prüfen** (nur lesend, mit Freigabe): wie viel rpcd von
       `/proc/net/nf_conntrack` liefert; seit 1.49.1 begrenzt, ein abgeschnittener Wert gilt
@@ -232,27 +234,24 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
       gilt eine 0 als echte 0, sobald ein Client desselben Radios im Fenster Retries > 0
       hatte; `rf.retry_high` braucht mindestens 50 % der Clients gemessen (Startwerte). An
       mt76 mit und ohne WED prüfen, ob ein Radio mit WED nie Retries > 0 meldet. (WiFi RF)
-- [ ] **Karte „Sicherheit“ als Nicht-Admin ansehen.** Als Admin am 2026-12-27 mit 1.64.0 geprüft: Hinweis mit
-      Router-Namen, und der Log-Weg `syslog` liefert Daten bei Home Assistant OS an. (Security Center)
 - [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
       Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
       Antwortzeit abstimmen. (Network Diagnostics / Netzwerkdiagnose)
+- [ ] **Automatische Prüfung an der echten Anlage ansehen** (nur lesend, nach dem Einspielen): Kette von Home
+      Assistant ohne graue Punkte, Internet und DNS der Access Points, IPv6. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Schwellen an echten Daten abstimmen:** Gewichte und Punktetabellen des Werts,
       Baseline-Schwellen und Lernzeit sind begründete Annahmen. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit
       Freigabe); bisher laufen die Tests ohne Geräte und ohne Netz.
   (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Sichtprüfung, Rest:** Detail-Charts mit Streifen 7/30 Tage, AP-Wechsel-Streifen mit Legende, Balken
-      Abbrüche/Reconnects, Formular für Gewichte/Grenzen; als Nicht-Admin. Tabelle und AP-Vergleich sind am
+      Abbrüche/Reconnects, Formular für Gewichte/Grenzen. Als normaler Benutzer in Ordnung (2026-12-28), Tabelle und AP-Vergleich sind am
       2026-12-27 am Rechner und in Handy-Breite in Ordnung. (Client-Stabilität)
 - [ ] Auf Hardware prüfen: AP-Ausfall als Messlücke. Der Speicher hat nach Wochen 1,6 von 3 MB, nichts wurde
       gekürzt; schlechte Werte haben nur Geräte mit vielen Abbrüchen oder schwachem Signal. (Client-Stabilität)
-- [ ] **Tests, Rest:** Warnsymbole und Einstellungen als Nicht-Admin, auf einem echten Handy, AP-Ausfall mit
-      Clients, Flotten-Entities beim Neuladen eines Routers. Der Diagnose-Tab ist am 2026-12-27 in Ordnung, der
+- [ ] **Tests, Rest:** Warnsymbole auf einem echten Handy, AP-Ausfall mit Clients. Einstellungen als normaler Benutzer
+      und Flotten-Entitäten beim Neuladen sind im Test-Home-Assistant in Ordnung (2026-12-28). Der Diagnose-Tab ist am 2026-12-27 in Ordnung, der
       Speicher hat 1,5 MB. (Network Intelligence)
-- [ ] **Panel als Nicht-Admin** öffnen (403-Hinweis, kein Sidebar-Eintrag),
-      Option „allen Benutzern anzeigen“ an/aus ohne Neustart; Sitzungsablauf
-      ohne Request-Schleife (A13, C11 nie im Browser geprüft). (Nach Installation von 1.39.0)
 - [ ] **B3: rpcd-Speichermessung mit ACL v6 auswerten** und ins Prüfprotokoll
       des Plans eintragen. (Fehlerkorrektur nach 1.37)
 - [ ] **Hardware-Prüfung, Rest:** ACL v7 auf Gateway und APs verteilt, „WLAN neu laden“ wendet an, Kanal aus dem
@@ -264,7 +263,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
       `diagnostics/prod-24h-baseline.jsonl`, Sampler: `scripts/_prod_24h_sample.sh`).
   (Betrieb / Validierung)
 - [ ] **Geräteakte noch prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
-  und Wochenbericht ansehen; als normaler Benutzer dürfen Besitzer und Notiz nicht erscheinen.
+  und Wochenbericht ansehen. Besitzer und Notiz bleiben normalen Benutzern verborgen (geprüft 2026-12-28).
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **5. Gerät aufwecken:** An einem echten Gerät prüfen (Computer am Kabel, Wake-on-LAN eingeschaltet), auch in einem anderen
   VLAN: Dort muss das Panel sagen, dass es wahrscheinlich nicht ankommt.
@@ -272,11 +271,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (1)
+### Machbar ohne echte Hardware (0)
 
-- [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
-  wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
-  (Router-Updates per Klick)
+Zurzeit nichts offen.
 
 ### In einem eigenen Thread oder Pull-Request (2)
 
@@ -299,7 +296,7 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (62)
+### Nur Idee oder bekannte Grenze (60)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
@@ -310,10 +307,6 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
   abgelehnter Anmeldeversuch und stünde bei jedem Start im Log des Routers; darum bisher nur beim Einrichten.
   (Startassistent für neue Router)
-- [ ] **Name des Panels in der Seitenleiste** ist überall „Network Topology“; für Einsteiger wäre „Netzwerk“
-  klarer. Home Assistant übersetzt den Namen nicht. (Ansichten „Einfach“ und „Experte“)
-- [ ] **Zeile „Router-Updates“ in „Einfach“ ohne Zustand:** Die Karte hat keine Kopfzeile, die Zeile zeigt
-  darum nur ihren Hinweistext, auch wenn ein Update bereitsteht. (Ansichten „Einfach“ und „Experte“)
 - [ ] **WAN über PPPoE oder LTE:** ob `network.device status` das WAN-Gerät (`pppoe-wan`, `wwan0`) auflistet,
       lässt sich an dieser Anlage nicht prüfen (WAN mit fester Adresse). (Bekannte Grenzen aus 1.49.4)
 - [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
@@ -461,14 +454,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       offene Intervalle werden nicht nach 14 Tagen gekürzt; mehr ins Fenster reichende
       Intervalle als `limit` werden abgeschnitten; „Client vergessen“ nur im eigenen Verlauf;
       im Tab keine Bedienung für „Client vergessen“ / „Verlauf löschen“. (Network Time Machine)
-- [ ] **Traffic bei WAN-Wechsel:** Der WAN-Messpunkt hängt am WAN-Gerät des einzelnen Polls.
-      Wechselt das WAN-Gerät (Failover mit mwan3, LTE-Ausweichweg, `wan` ↔ `wwan0`), beginnt
-      „WAN gesamt“ neu und springt bei der Rückkehr zurück; Home Assistant kann den Rücksprung
-      eines `TOTAL_INCREASING`-Sensors als Verbrauch zählen (abgeleitet, nicht in HA
-      gemessen), und die Übersicht zeigt bis zu 24 Stunden zwei WAN-Zeilen. Feste WAN-Geräte
-      sind nicht betroffen. Stellen: `traffic_collect.py` (`wan_device` aus `l3_device`),
-      `traffic_engine.wan_point`/`_add_totals`, `traffic_entities._wan_total`.
-  (Bekannte Grenzen aus 1.49.4)
+- [ ] **Traffic bei WAN-Wechsel:** Wechselt der Router auf einen Ausweich-Anschluss, zeigt die Übersicht bis zu
+      24 Stunden zwei WAN-Zeilen. (Bekannte Grenzen aus 1.49.4)
 - [ ] **Traffic-Uplink-Erkennung:** `trunk_port_map` enthält jeden Host mit ARP-/FDB-Eintrag,
       nicht nur Router; jeder LAN-Port mit bekanntem Host gilt als Uplink, kabelgebundene
       Client-Zuordnungen an diesen Ports entfallen, Access Points bekommen meist „Uplink
@@ -532,8 +519,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       DNS-Hinweisen behalten. Datenschutzfolgen vorher klären: Namen verraten Surfverhalten,
       landen im Speicher, in der Zeitleiste und auf dem Core-Bus; nur für Administratoren,
       gekürzt, mit eigener Speicherfrist und Doku-Hinweis. (Security Center)
-- [ ] **`nslookup` und `traceroute` vom Router aus:** nur bei Bedarf; DNS vom Router aus würde die
-      fehlenden rund 20 % Abdeckung der Access Points bringen. (Network Diagnostics / Netzwerkdiagnose)
+- [ ] **`nslookup` und `traceroute` vom Router aus:** nur bei Bedarf; seit der automatischen Prüfung sind Internet
+      und DNS der Access Points abgeleitet. DNS vom Router aus würde sie direkt belegen und die fehlenden rund 20 % Abdeckung der Access Points bringen. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Hauptrouter mit PPPoE:** OpenWrt nennt dort oft keine nächste Station, der Test fällt aus
       (`no_next_hop`). (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Identität bei wechselnder MAC** verknüpfen (private MAC je Netz oder
@@ -579,11 +566,26 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ## Themen: Hintergrund und Erledigtes
 
+### Security Center: Fehlalarme (2026-12-28, docs/security-center.md)
+
+- [x] **Ursachen an der echten Anlage gefunden** (nur gelesen) und behoben: zu enge Schwellen bei gleichmäßigem Verkehr,
+  springendes Handy als „verdächtig“, veraltete Zahlen im Hinweis, minütliche Namensabfragen durch die Integration selbst
+  (`tests/test_security_false_alarms.py`, `tests/test_auth_backoff_arp.py`).
+- [x] **Bewertung neu gewichtet und erklärt:** Infos, bestätigte Hinweise und Geräte, die längst weg sind, drücken sie nicht
+  mehr in den roten Bereich; das Panel sagt, was die Zahl senkt und was man tun kann (`tests/test_security_score.py`).
+
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 
 - [x] Regeln, Speicher, Karte in „Einfach“ und Tab in „Experte“ (`night_*.py`, `src/nightrest/`).
 - [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`, auch mit veraltetem Abruf), dazu im Test-Home-Assistant im Browser:
       ausgeschaltet, Home Assistant und Router über den Morgen hart beendet, danach ging das WLAN etwa 75 Sekunden nach dem Router wieder an.
+- [x] **An sechs echten Routern geprüft** (2026-12-28, Version 1.72.0, nur Gäste-WLAN, Nacht von 11 Minuten): auf allen sechs
+      ausgeschaltet, um die eingestellte Uhrzeit innerhalb von 32 Sekunden überall wieder eingeschaltet. Ein Gäste-WLAN, das vorher
+      aus war, blieb aus.
+  - [x] Fund: An zwei Routern, die Home Assistant nicht direkt speichern lassen, wirkte erst der zweite Versuch nach etwa fünf
+        Minuten. Behoben in `api.set_wifi_state` (`tests/test_wifi_state_not_permitted.py`).
+  - Fund: An einem Router mit Mesh blieb das WLAN nach dem Einschalten stumm, siehe oben „WLAN stumm nach einer Änderung neben
+    einem Mesh“.
 
 ### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
 
@@ -625,6 +627,30 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
 
+### Als normaler Benutzer im Test-Home-Assistant geprüft (2026-12-28)
+
+Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohne Administratorrechte.
+
+- [x] **Seitenleiste:** Mit der Option „allen Benutzern anzeigen“ steht „Netzwerk“ darin, ohne sie nicht. Beides ohne
+  Neustart. Ohne Freigabe antwortet jede Route mit 403.
+- [x] **Alle Ansichten,** alle zehn Enterprise-Tabs und „Einfach“: kein Knopf, der nicht erlaubt ist, kein Überlauf, keine
+  Anfrage-Schleife. Die Karte „Sicherheit“ ist sichtbar. Achtzehn Routen einzeln geprüft: Schreiben immer 403.
+- [x] **Abgelaufene Sitzung:** Hinweis mit „Seite neu laden“, danach keine weitere Anfrage.
+- [x] **Zeitreise:** Export als Datei ohne Namen und Adressen, nur für Administratoren. „Client-Verläufe“ ausschalten löscht
+  sie in der gespeicherten Datei.
+- [x] **Internet-Protokoll** als Datei speichern.
+- [x] **Drei Fehler gefunden und behoben:** leerer Tab „WLAN-Nachtruhe“, Links zu Einstellungen, die nur Administratoren
+  öffnen dürfen, und „In HA anzeigen“ führte bei keinem Benutzer zum Gerät.
+
+### Aus der Liste „Ideen und Grenzen“ gebaut (2026-12-28)
+
+- [x] Router-Update: Die Liste der verlorenen Dateien nennt keine unveränderten Paketdateien mehr, dafür veränderte. An
+  OpenWrt 25.12 in einer virtuellen Maschine geprüft.
+- [x] Haken für die Kanalbreite in der automatischen Kanalwahl (docs/wifi-tuning.md).
+- [x] Seitenleiste heißt „Netzwerk“ (Home Assistant auf Deutsch) oder „Network“.
+- [x] Zeile „Router-Updates“ in „Einfach“ mit Zeichen und Zustand.
+- [x] „WAN gesamt“ läuft weiter, wenn der Internet-Anschluss wechselt und zurückkommt.
+
 ### Geräte am besten Router (2026-12-28, docs/router-choice.md)
 
 - [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
@@ -635,6 +661,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] Tempo und Genauigkeit der Messung an sechs echten Routern geprüft, nur lesend (Zahlen im Dokument).
 - [x] Rundgang mit dem Handy, Empfang je Raum, Rat für schwache Räume; Tests mit simulierten Routern.
+- [x] Handy ohne MAC-Adresse finden (2026-12-28): Handys zuerst, „Mein Handy suchen“ nach WLAN aus und an; Tests mit
+  simulierten Routern.
 - [ ] Am echten Handy durchs Haus gehen (oben unter „Braucht den Nutzer“).
 - [ ] Grenze −70 dBm für den Platz eines weiteren Routers an einem echten Beispiel prüfen.
 
@@ -763,6 +791,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Mit simulierten Routern geprüft (`tests/test_firmware_update.py`) und ein echtes Update von 25.12.6
   auf 25.12.7 in einer virtuellen Maschine (`scripts/openwrt_vm_firmware_test.py`).
 - [x] Riegel für genau einen Router geöffnet (`FIRMWARE_TRIAL`), nur mit Backup, mit simulierten Routern geprüft.
+- [x] Gerät mit zu wenig Arbeitsspeicher: Die Karte sagt, warum es per Klick nicht geht, statt „noch nicht freigegeben“.
 - [x] „owut“ auf Knopfdruck nachinstallieren, geprüft mit simulierten Routern und in der virtuellen Maschine.
 - [x] **Erster echter Router** (2026-12-27, Cudy WR3000 v1, 25.12.1 auf 25.12.7): „owut“ per Knopf installiert, Backup,
   Update und Neustart in 2 min 38 s. Pakete, WLAN-Schalter, Dienste und LLDP danach in Ordnung
@@ -844,6 +873,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Grund einer
   abgelehnten Vorabprüfung bleibt auch bei gefilterter Liste sichtbar (dann oben im Tab). Nie gesendete
   Anfragen heißen „Nicht gesendet“, deutsch und englisch.
+- [x] **Netzwerkdiagnose füllt ihre Kette selbst** (2026-12-28): Hauptrouter, WAN, Internet und DNS prüft Home
+  Assistant ohne Messziele, graue Punkte nennen den Grund. Mit simulierten Routern im Browser geprüft.
 - [x] **Netzwerkdiagnose: „DNS-Antwortzeit“:** die Übersicht sagt jetzt, dass dafür ein Ziel der Art „DNS“ nötig
   ist. Ein Ziel einzutragen bleibt eine Entscheidung des Nutzers.
 - [x] **Drei alte Knöpfe „Updates installieren“ in HA gelöscht** (2026-12-27, mit OK des Nutzers). Die
@@ -901,6 +932,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   bleiben zu.
 - [x] **Probelauf auswerten:** am 2026-12-27 gelesen, noch leer (läuft erst seit diesem Tag, keine passende
   Störung). Er läuft auf den nicht freigegebenen Routern weiter. (Self-Healing-Automatik)
+- [x] **Automatik an ap5 eingeschaltet** (2026-12-28, 00:11 UTC, nach dem OpenWrt-Update). Erste Nacht ruhig: dnsmasq
+  läuft, keine Reparatur, keine Sperre; die Einstellung hat mehrere Neustarts von Home Assistant überstanden.
 - [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
   simulierten Routern und im Browser geprüft, beide Riegel zu.
 - [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt
@@ -1460,9 +1493,16 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
     letzten Kontakts und Datenmengen stehen da.
 - [x] **Fernzugriff schalten** (2026-12-28, Wunsch des Nutzers): WireGuard, DuckDNS und vorhandene Portfreigaben sehen
   und schalten, auch per Automation, Meldung bei Störung (docs/remote-access.md). Geprüft mit simulierten Routern, im
-  Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echte Router offen.
+  Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM.
+  - [x] Am echten Router geschaltet (2026-12-28, mit Ja des Nutzers): WireGuard 11 s aus (Warnung bei verbundenem Gerät
+    kam, es verband sich von selbst wieder), DuckDNS mit allen Einträgen, eine Portfreigabe für 1 Minute, danach von
+    selbst zu.
+- [x] **Fernzugriff einzeln schalten** (2026-12-28, Wunsch des Nutzers): je DuckDNS-Eintrag und je VPN-Zugang ein Schalter,
+  Knöpfe direkt in der Zeile des Eintrags (Tabellen in „Experte“, Portfreigaben auch in „Einfach“). Geprüft wie oben;
+  echter Router offen.
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
+  - [x] Adressprüfung hinter der FRITZ!Box am echten Panel angesehen (2026-12-28): alle Einträge „ja“.
 - [x] **Fernzugriff, Idee 4: neues Handy per QR-Code ins VPN** (2026-12-28, vom Nutzer gewählt, docs/vpn-devices.md).
   Geprüft mit simulierten Routern, im Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echter Router offen.
 

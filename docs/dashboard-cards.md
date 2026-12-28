@@ -139,7 +139,8 @@ und beginnt nach einem Neustart von Home Assistant neu.
   Panel und Karten für alle.
 - Die Karten zeigen nur an. Sie schalten nichts und fragen keinen Router ab; sie lesen alle 30 Sekunden
   den vorhandenen Stand, alle Karten einer Seite zusammen einmal, im Hintergrund gar nicht.
-- Problemzahl und Internet-Zustand kommen aus denselben Regeln wie im Panel ([Ansichten](panel-views.md)).
+- Problemzahl und Internet-Zustand kommen aus denselben Regeln wie im Panel ([Ansichten](panel-views.md)). Schwacher Empfang
+  einzelner Geräte zählt nicht als Problem.
   Karte und Panel sagen also nie Verschiedenes. Die Ansicht der Karte ist eine eigene Einstellung und
   folgt nicht dem Schalter im Panel.
 - Empfang erscheint nur bei WLAN und nur mit aktuellem Messwert, sonst bleibt er leer.

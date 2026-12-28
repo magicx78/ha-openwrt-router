@@ -5,9 +5,9 @@
  */
 
 import React, { useState } from 'react';
-import type { Overview, PlacementApi, Room, Sample } from './placementApi';
+import type { Found, Overview, PlacementApi, Room, Sample, WalkDevice } from './placementApi';
 import {
-  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, neighbours, placementHead, sampleHint, sortedRooms,
+  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, deviceName, deviceWhere, foundText, neighbours, placementHead, sampleHint, sortedRooms,
 } from './placementModel';
 import { useWalk } from './useWalk';
 
@@ -27,6 +27,59 @@ export function LiveLevel({ sample, expert }: { sample: Sample | null; expert: b
         <div className="simple-note">
           Verbunden mit {sample.router}{expert && ` · ${sample.signal} dBm · ${bandText(sample.band)}`}
         </div>
+      )}
+    </div>
+  );
+}
+
+function DeviceButtons({ devices, onChoose }: { devices: WalkDevice[]; onChoose: (mac: string) => void }) {
+  return (
+    <ul className="simple-list place-devices">
+      {devices.map(d => (
+        <li key={d.mac}>
+          <button type="button" className="place-device" onClick={() => onChoose(d.mac)}>
+            <span className="simple-device__name">{deviceName(d)}</span>
+            <span className="simple-device__sub">{deviceWhere(d)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Which device is in your hand?" without a single MAC address to know. */
+export function DevicePicker({ devices, found, finding, onFind, onChoose }: {
+  devices: WalkDevice[];
+  found: Found | null;
+  finding: boolean;
+  onFind: () => void;
+  onChoose: (mac: string) => void;
+}) {
+  const phones = devices.filter(d => d.group !== 'other');
+  const others = devices.filter(d => d.group === 'other');
+  return (
+    <div className="place-pick">
+      <h3>Welches Gerät hast du in der Hand?</h3>
+      {phones.length > 0
+        ? <DeviceButtons devices={phones} onChoose={onChoose} />
+        : <div className="simple-note">Gerade ist kein Handy oder Tablet im WLAN zu erkennen.</div>}
+      <h3>Nicht sicher? So findest du dein Handy</h3>
+      <ol className="place-steps">
+        <li>Schalte am Handy das WLAN aus und nach 5 Sekunden wieder ein.</li>
+        <li>Komm auf diese Seite zurück und tippe auf „Mein Handy suchen“.</li>
+      </ol>
+      <button type="button" className="simple-link" disabled={finding} onClick={onFind}>{finding ? 'Wird gesucht …' : 'Mein Handy suchen'}</button>
+      {found && (
+        <div className="place-found" role="status">
+          <div className="simple-note">{foundText(found)}</div>
+          {found.devices.length > 0 && <DeviceButtons devices={found.devices} onChoose={onChoose} />}
+        </div>
+      )}
+      {others.length > 0 && (
+        <details className="place-others">
+          <summary>Alle anderen Geräte im WLAN ({others.length})</summary>
+          <DeviceButtons devices={others} onChoose={onChoose} />
+        </details>
       )}
     </div>
   );
@@ -105,6 +158,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
   const head = placementHead(data);
   const busy = measuring !== null;
   const room = name.trim();
+  const chosen = data.devices.find(d => d.mac === walk.device);
   const measured = new Set(data.rooms.map(r => r.name.toLowerCase()));
   return (
     <section className="simple-card place">
@@ -126,16 +180,17 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
 
       {walking && (
         <div className="place-walk">
-          <label className="place-field">
-            Gerät in deiner Hand
-            <select value={walk.device ?? ''} disabled={busy} onChange={e => walk.choose(e.target.value || null)}>
-              <option value="">Bitte wählen</option>
-              {data.devices.map(d => <option key={d.mac} value={d.mac}>{d.name ?? d.mac}</option>)}
-            </select>
-          </label>
           {walk.device === null
-            ? <div className="simple-note">Home Assistant erkennt dein Handy hier nicht von selbst. Wähle es in der Liste aus.</div>
-            : <LiveLevel sample={sample} expert={expert} />}
+            ? <DevicePicker devices={data.devices} found={walk.found} finding={walk.finding} onFind={walk.find} onChoose={walk.choose} />
+            : (
+              <>
+                <div className="place-chosen">
+                  <span>Gerät in deiner Hand: <strong>{chosen ? deviceName(chosen) : 'dein Handy'}</strong></span>
+                  <button type="button" className="simple-link" disabled={busy} onClick={walk.forget}>Anderes Gerät</button>
+                </div>
+                <LiveLevel sample={sample} expert={expert} />
+              </>
+            )}
           {walk.device !== null && (
             <form className="place-measure" onSubmit={e => { e.preventDefault(); if (room && !busy) { walk.measure(room); setName(''); } }}>
               <label className="place-field">

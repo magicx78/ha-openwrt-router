@@ -445,6 +445,22 @@ class TrustBook:
             out[self._derive(record, now).value] += 1
         return out
 
+    def score_counts(self, now: float, window_s: float) -> tuple[int, int]:
+        """(suspicious, unrecognized) devices for the score.
+
+        An unrecognized device counts only while it was seen within
+        ``window_s``: a guest's phone that left days ago is no open point.
+        """
+        suspicious = recent = 0
+        for record in self._records.values():
+            state = self._derive(record, now)
+            if state is TrustState.SUSPICIOUS:
+                suspicious += 1
+            elif state is TrustState.UNRECOGNIZED:
+                seen = record.last_seen
+                recent += seen is not None and now - seen <= window_s
+        return suspicious, recent
+
     def _derive(self, record: TrustRecord, now: float) -> TrustState:
         if record.quarantined:
             return TrustState.QUARANTINED

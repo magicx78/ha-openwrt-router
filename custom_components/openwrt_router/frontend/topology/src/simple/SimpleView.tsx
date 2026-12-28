@@ -242,7 +242,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {plain.length > 0 && (
           <section className="simple-card">
-            <h2>Was ist los?</h2>
+            <h2>{problems.total > 0 ? 'Was ist los?' : 'Gut zu wissen'}</h2>
             <ul className="simple-list">
               {plain.map(p => <ProblemCard key={p.key} problem={p} />)}
             </ul>
@@ -342,7 +342,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {vpn && !data.noRouters && <VpnCard api={vpn} wrap={Fold} />}
 
-        {firmware && <Fold hint="Neue Software für deine Router"><FirmwareCard api={firmware} /></Fold>}
+        {firmware && <Fold quiet hint="Neue Software für deine Router"><FirmwareCard api={firmware} /></Fold>}
 
         {backups && !data.noRouters && <Fold><BackupsCard api={backups} /></Fold>}
 
