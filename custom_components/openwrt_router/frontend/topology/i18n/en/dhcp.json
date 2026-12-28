@@ -74,6 +74,7 @@
   "Bekommt {0}, sobald es sich neu verbindet": "Gets {0} as soon as it reconnects",
   "Bekommt immer diese Adresse": "Always gets this address",
   "Gerade nicht da, die Adresse bleibt frei für dieses Gerät": "Not here right now, the address is kept for this device",
+  "Noch unklar: Der Router wurde neu gestartet, und das Gerät hat sich seitdem nicht bei ihm gemeldet": "Not clear yet: the router was restarted, and the device has not contacted it since",
   "Adresse kommt nicht vom Router, sie steht wohl im Gerät selbst": "The address does not come from the router, it is probably set on the device itself",
   "Adresse kann sich ändern": "The address can change",
   "{0} Sekunden": "{0} seconds",

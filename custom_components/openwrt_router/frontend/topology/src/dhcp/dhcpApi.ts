@@ -5,7 +5,7 @@
 
 import { apiRequest, type HassLike } from '../api';
 
-export type DeviceKind = 'fixed' | 'lease' | 'self' | 'router';
+export type DeviceKind = 'fixed' | 'lease' | 'self' | 'unsure' | 'router';
 
 export interface DhcpDevice {
   mac: string;

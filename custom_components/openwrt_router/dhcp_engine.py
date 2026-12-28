@@ -442,7 +442,12 @@ class Dhcp:
         ip = str(device.ip) if device.ip else None
         if not network.servers:
             return {"state": "outside", "ip": ip}
-        return {"state": "self" if device.kind != model.LEASE else "changes", "ip": ip}
+        return {
+            "state": "changes"
+            if device.kind in (model.LEASE, model.UNSURE)
+            else "self",
+            "ip": ip,
+        }
 
     # --- who else hands out addresses ---------------------------------------------------
 

@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **„Adressen im Netz“ ohne zwei Fehlalarme:** Ein eigener Router auf seiner festen Adresse gilt nicht mehr als „anderes Gerät“.
+  Und nach dem Neustart eines Routers heißt es nicht mehr, Geräte hätten sich ihre Adresse selbst gegeben, nur weil der Router
+  seine Liste vergessen hat; dort steht so lange „Noch unklar“.
+
 ## [1.75.0] - 2026-12-28
 
 ### Added

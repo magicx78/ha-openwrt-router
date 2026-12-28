@@ -13,10 +13,12 @@ Stand: 2026-12-28 · Version: v1.75.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (28)
+### Braucht den Nutzer (29)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **DHCP für alle freischalten** (`DHCP_CHANGES_RELEASED = True`): Entscheidung des Nutzers; die Probe am Hauptrouter war in
+  Ordnung. Ab Werk bliebe der Schalter „Änderungen erlauben“ aus. (DHCP)
 - [ ] **Rundgang mit dem Handy noch einmal machen** (Karte „Router richtig aufstellen“): Der erste Versuch am 2026-12-28
   scheiterte an der Geräteauswahl, sie ist neu. Findest du dein Handy jetzt, auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
 - [ ] **Netz-Ampel an echten Lampen:** Nach dem Update einrichten (Lampen sind mit dem Nutzer abgesprochen). Danach
@@ -82,15 +84,12 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
   paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
-### Braucht die echte Anlage (74)
+### Braucht die echte Anlage (73)
 
 - [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
   die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
-- [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
-  unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
-  `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
@@ -299,7 +298,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (4)
+### Machbar ohne echte Hardware (2)
 
 Zurzeit nichts offen.
 - [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
@@ -308,9 +307,6 @@ Zurzeit nichts offen.
 - [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
-- [ ] **Firewall an „Änderungen“ anschließen,** sobald sie auf main ist
-- [ ] **DHCP und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
-  (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
 ### In einem eigenen Thread oder Pull-Request (1)
 
@@ -860,6 +856,9 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
   (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
 - [x] An die Liste „Änderungen“ angeschlossen: feste Adressen und Adressvergabe mit Name, Rückweg über dieselben Prüfungen.
+- [x] Probe am Hauptrouter mit 1.75.0 (28.12.2026, mit Ja des Nutzers): Adresse eines Geräts festgelegt und zurückgenommen, je 7
+  Sekunden, danach alles wie vorher. Dabei gefunden und behoben: Fehlalarm bei einem Router auf seiner eigenen festen Adresse, und
+  nach einem Router-Neustart „hat sich seine Adresse selbst gegeben“ bei Geräten, die nur noch nicht wieder gemeldet waren.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 

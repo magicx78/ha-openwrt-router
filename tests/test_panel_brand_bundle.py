@@ -174,6 +174,8 @@ BUNDLE_VERSIONS = {
     "b87e858570ba56ddd4848e92977709e6c9f35e14017fbfaaf094dc8b0be8008f": "20261228-r174-1",
     # 1.75.0: all parts of the release together
     "ac77e45a071b1bdd8254457527af1a313e4fb0b921d3e1316ee006cdc00769d9": "20261228-r175-1",
+    # DHCP: two false alarms
+    "4a220ba758af55dc838f591b9b18414a77275f87b8c5ed7c8b44774b130a8511": "20261228-dhcpfix-1",
 }
 
 CDN_HOSTS = (

@@ -44,6 +44,7 @@ export function addressLine(d: DhcpDevice): string {
   if (d.reserved && d.ip && d.reserved !== d.ip) return `Bekommt ${d.reserved}, sobald es sich neu verbindet`;
   if (d.reserved) return d.ip ? 'Bekommt immer diese Adresse' : 'Gerade nicht da, die Adresse bleibt frei für dieses Gerät';
   if (d.kind === 'self') return 'Adresse kommt nicht vom Router, sie steht wohl im Gerät selbst';
+  if (d.kind === 'unsure') return 'Noch unklar: Der Router wurde neu gestartet, und das Gerät hat sich seitdem nicht bei ihm gemeldet';
   return 'Adresse kann sich ändern';
 }
 

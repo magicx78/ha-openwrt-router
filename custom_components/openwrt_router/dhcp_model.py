@@ -32,6 +32,9 @@ SERVER: Final = "server"
 FIXED: Final = "fixed"  # reserved on the router
 LEASE: Final = "lease"  # given out for a while
 SELF: Final = "self"  # set on the device itself
+# The router restarted less than a lease time ago. Its list of leases is gone,
+# so it cannot say whether the address came from it.
+UNSURE: Final = "unsure"
 ROUTER: Final = "router"  # one of our own routers
 
 NEARLY_FULL_PCT: Final = 85
@@ -95,6 +98,7 @@ class Reading:
     paused_on: frozenset[str]  # devices where another server answered at start
     running: bool | None
     ethers: tuple[tuple[str, IPv4Address], ...] = ()
+    uptime: int | None = None  # seconds since the router started
 
 
 def _mac(value: Any) -> str | None:
@@ -218,6 +222,7 @@ def parse_reading(
         # not installed counts as "not running", which is right: nobody serves
         running=any(word.isdigit() for word in service),
         ethers=tuple(ethers),
+        uptime=int(up) if (up := parts["uptime"].strip()).isdigit() else None,
     )
 
 
@@ -278,6 +283,14 @@ class RouterNet:
     def size(self) -> int:
         """Number of addresses it hands out."""
         return max(0, int(self.last) - int(self.first) + 1)
+
+    @property
+    def forgot_leases(self) -> bool:
+        """Restarted less than a lease time ago: not every device is back in its list."""
+        up = self.reading.uptime
+        lease = lease_seconds(self.options.get("leasetime") or DEFAULT_LEASE)
+        # 0 is "infinite": such a device never asks again
+        return up is not None and lease is not None and (lease == 0 or up < lease)
 
     def inside(self, ip: IPv4Address) -> bool:
         """``ip`` is in the range that is handed out."""
@@ -525,6 +538,10 @@ def devices_of(network: Network, own: Mapping[str, str]) -> list[Device]:
     for mac, device in found.items():
         if mac in own and device.kind == SELF:
             device.kind = ROUTER
+        elif device.kind == SELF and any(
+            n.forgot_leases and n.inside(device.ip) for n in serving
+        ):
+            device.kind = UNSURE
     for net in serving:
         for host in hosts_of(net.reading):
             if host.ip is None or host.ip not in network.subnet or not host.macs:
@@ -535,7 +552,7 @@ def devices_of(network: Network, own: Mapping[str, str]) -> list[Device]:
                 device.kind = FIXED
             device.reserved, device.host = host.ip, host
             device.entry_id = net.router.entry_id
-            device.name = device.name or host.name
+            device.name = own.get(seen) or device.name or host.name
     for mac, device in found.items():
         if device.kind == ROUTER and not device.name:
             device.name = own.get(mac)
@@ -565,7 +582,7 @@ def suggest_range(
     net: RouterNet, devices: Iterable[Device]
 ) -> tuple[IPv4Address, IPv4Address] | None:
     """A larger range without an address somebody has set by hand."""
-    blocked = {int(d.ip) for d in devices if d.ip and d.kind in (SELF, ROUTER)}
+    blocked = {int(d.ip) for d in devices if d.ip and d.kind in (SELF, UNSURE, ROUTER)}
     blocked.add(int(net.address))
     first, last = int(net.first), int(net.last)
     top, bottom = (
@@ -625,6 +642,15 @@ def _server_findings(
     return found
 
 
+def _same_router(device: Device, holder: Device) -> bool:
+    """One of our routers sits on its own reservation, with another of its MACs."""
+    return (
+        holder.kind == ROUTER
+        and bool(holder.name and device.name)
+        and str(holder.name).casefold() == str(device.name).casefold()
+    )
+
+
 def _address_findings(network: Network, devices: list[Device]) -> list[Finding]:
     found: list[Finding] = []
     for net in network.servers:
@@ -671,7 +697,7 @@ def _address_findings(network: Network, devices: list[Device]) -> list[Finding]:
     for device in devices:
         holder = holders.get(device.reserved) if device.reserved else None
         macs = device.host.macs if device.host else ()
-        if holder and holder.mac not in macs:
+        if holder and holder.mac not in macs and not _same_router(device, holder):
             found.append(
                 Finding(
                     "address_taken",

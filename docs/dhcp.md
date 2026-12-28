@@ -50,6 +50,9 @@ auf dem Router, der in diesem Netz verteilt.
 | Eine reservierte Adresse benutzt ein anderes Gerät | Achtung |
 | Eine am Gerät selbst eingestellte Adresse liegt im Bereich | Hinweis |
 
+Nach einem Neustart hat ein Router vergessen, wem er Adressen gegeben hat. Bis die Gültigkeit einmal abgelaufen ist (ab Werk 12
+Stunden), steht bei solchen Geräten „Noch unklar“ statt eines Hinweises.
+
 ## Warum das Heimnetz nicht ausfällt
 
 | Schritt | Was passiert | Geht etwas schief |
@@ -107,4 +110,5 @@ python3 scripts/openwrt_vm_dhcp_test.py     # OpenWrt in QEMU, mehrere Minuten, 
 
 1. Ja des Nutzers für die erste Änderung an einem echten Router (erteilt am 28.12.2026 für eine Probe mit einem Gerät).
 2. Vergleich der Anzeige mit LuCI, ohne Änderung.
-3. Erste Änderung: für ein unwichtiges Gerät die jetzige Adresse festlegen und wieder zurücknehmen.
+3. Erste Änderung: für ein unwichtiges Gerät die jetzige Adresse festlegen und wieder zurücknehmen. **Erledigt am 28.12.2026** am
+   Hauptrouter: beides dauerte je 7 Sekunden, danach war alles wie vorher.
