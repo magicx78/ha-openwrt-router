@@ -118,7 +118,7 @@ export const OP_LABEL: Record<ChangeOp, string> = {
 export const REASON_LABEL: Record<string, string> = {
   manual: 'Manuell', scheduled: 'Geplant', pre_firmware_update: 'Vor Firmware-Update',
   release_change: 'Release-Wechsel', pre_restore: 'Vor Wiederherstellung', pre_change: 'Vor Änderung',
-  drift: 'Drift', incident: 'Vorfall', migration: 'Migration', import: 'Import',
+  drift: 'Änderung am Router', incident: 'Vorfall', migration: 'Migration', import: 'Import',
 };
 
 export const TYPE_LABEL: Record<string, string> = {
@@ -136,12 +136,12 @@ export const VALIDATION_LABEL: Record<string, string> = {
 
 export const ROUTER_STATE_LABEL: Record<RouterViewState, string> = {
   disabled: 'Ausgeschaltet', running: 'Backup läuft', blocked: 'Zugriff fehlt', failed: 'Fehlgeschlagen',
-  never: 'Noch kein Backup', drift: 'Drift offen', partial: 'Unvollständig', ok: 'OK',
+  never: 'Noch kein Backup', drift: 'Geändert', partial: 'Unvollständig', ok: 'OK',
 };
 
 export const DRIFT_STATE_LABEL: Record<string, string> = {
-  open: 'Offen', drifted: 'Offen', acknowledged: 'Bestätigt', known: 'Als bekannt markiert',
-  clean: 'Keine Abweichung', none: 'Keine Abweichung', unknown: 'Unbekannt',
+  open: 'Noch nicht bestätigt', drifted: 'Noch nicht bestätigt', acknowledged: 'Gesehen',
+  known: 'Als neuer Stand übernommen', clean: 'Nichts geändert', none: 'Nichts geändert', unknown: 'Unbekannt',
 };
 
 export const COMPARISON_LABEL: Record<string, string> = {
@@ -211,7 +211,7 @@ export function capReasonText(reason: string | null | undefined): string {
 
 export const CAP_LABEL: Record<string, string> = {
   'config.capture': 'Erfassen', 'config.backup': 'Backup', 'config.validate': 'Prüfen',
-  'config.diff': 'Vergleich', 'config.drift': 'Drift', 'config.restore_dry_run': 'Restore-Prüfung',
+  'config.diff': 'Vergleich', 'config.drift': 'Änderungen erkennen', 'config.restore_dry_run': 'Restore-Prüfung',
   'config.restore': 'Restore (automatisch)', 'config.export': 'Export',
   'config.cgi_backup': 'Archiv über cgi-io', 'config.ssh_root': 'Archiv über SSH',
   'config.uci_read': 'UCI lesen', 'config.packagelist': 'Paketliste',
@@ -248,6 +248,9 @@ function parseDriftSummary(v: unknown): DriftSummary | null {
     driftId: str(d.drift_id),
     criticalCount: num(d.critical_count) ?? 0,
     unknownCount: num(d.unknown_count) ?? 0,
+    changes: num(d.changes),
+    highestRisk: str(d.highest_risk),
+    ownCount: num(d.own_count) ?? 0,
     checkedAt: str(d.checked_at),
     comparison: str(d.comparison),
   };
@@ -538,17 +541,55 @@ export function routerViewState(r: RouterSummary): RouterViewState {
   return 'ok';
 }
 
+/** State of the backups alone: changes on the router have their own column. */
+export function backupViewState(r: RouterSummary): RouterViewState {
+  const state = routerViewState(r);
+  return state !== 'drift' ? state : r.status === 'partial' ? 'partial' : 'ok';
+}
+
 /** No backup for this long counts as a risk (daily schedule = 3 missed runs). */
 export const STALE_BACKUP_MS = 3 * 24 * 3600 * 1000;
 
+/** Every open change was made by this integration itself. */
+export function isOwnDrift(d: Pick<DriftSummary, 'changes' | 'ownCount'> | null | undefined): boolean {
+  return !!d && d.changes !== null && d.changes > 0 && d.ownCount >= d.changes;
+}
+
+/**
+ * Risk of the open changes, always that of the changes themselves: critical,
+ * else the highest one found. Own changes are wanted, so only a critical one
+ * counts; without a rating (checks of older versions) medium.
+ */
+export function driftRisk(d: DriftSummary | null): 'critical' | 'high' | 'medium' | 'low' {
+  if (!d || !isDriftOpen(d)) return 'low';
+  if (d.criticalCount > 0) return 'critical';
+  if (isOwnDrift(d)) return 'low';
+  return d.highestRisk === 'high' || d.highestRisk === 'low' ? d.highestRisk : 'medium';
+}
+
+/** The open changes in one line: how many, how many matter, who made them. */
+export function driftText(d: DriftSummary): string {
+  if (!isDriftOpen(d)) return label(DRIFT_STATE_LABEL, d.state);
+  const parts = [d.changes === null || d.changes === 0 ? 'Einstellungen geändert'
+    : d.changes === 1 ? '1 Einstellung geändert' : `${d.changes} Einstellungen geändert`];
+  if (d.criticalCount > 0) parts.push(`${d.criticalCount} kritisch`);
+  if (d.ownCount > 0 && !isOwnDrift(d)) parts.push(`${d.ownCount} von dir`);
+  return parts.join(' · ');
+}
+
+/** May the row offer to accept the changes? Critical ones are looked at first. */
+export function canAcceptInRow(r: RouterSummary): boolean {
+  return r.enabled && !r.running && isDriftOpen(r.drift) && !!r.drift?.driftId && r.drift.criticalCount === 0;
+}
+
 export function routerRisk(r: RouterSummary, now: number): RouterRisk {
   if (!r.enabled || r.status === 'disabled') return 'none';
-  const open = isDriftOpen(r.drift);
-  if (open && (r.drift?.criticalCount ?? 0) > 0) return 'critical';
-  if (r.status === 'failed' || open) return 'high';
+  const drift = driftRisk(r.drift);
+  if (drift === 'critical') return 'critical';
+  if (r.status === 'failed' || drift === 'high') return 'high';
   const last = r.lastSuccessAt ? Date.parse(r.lastSuccessAt) : NaN;
   const stale = !Number.isFinite(last) || now - last > STALE_BACKUP_MS;
-  if (stale || r.status === 'partial' || r.capability.state === 'unavailable') return 'medium';
+  if (drift === 'medium' || stale || r.status === 'partial' || r.capability.state === 'unavailable') return 'medium';
   return 'low';
 }
 
@@ -640,7 +681,7 @@ export const ERROR_TEXT: Record<string, string> = {
   approval_required: 'Für diese Aktion fehlt noch die Freigabe.',
   approval_invalid: 'Die Freigabe ist abgelaufen oder schon eingelöst. Bitte neu beantragen.',
   operation_in_progress:
-    'Auf diesem Router läuft gerade ein anderer Vorgang (Backup, Drift- oder Live-Prüfung). Bitte gleich erneut versuchen.',
+    'Auf diesem Router läuft gerade ein anderer Vorgang (Backup, Vergleich oder Live-Prüfung). Bitte gleich erneut versuchen.',
   rate_limited: 'Zu früh nach dem letzten manuellen Lauf, bitte später erneut versuchen.',
   plaintext_not_acknowledged:
     'Die Freigabe des Exports braucht die ausdrückliche Bestätigung, dass das Archiv Geheimnisse im Klartext enthält.',
@@ -984,7 +1025,7 @@ export const RESTORE_KEY_TEXT: Record<string, string> = {
   restore_release_eol: 'Das Release der Version bekommt keine Updates mehr; ein Wechsel auf ein aktuelles Release wird empfohlen.',
   restore_luci_upload: 'In LuCI unter „System → Sichern/Aktualisieren → Sicherung wiederherstellen“ das Archiv hochladen.',
   restore_cli_sysupgrade: 'Alternativ per SSH auf dem Router: sysupgrade -r <datei>.',
-  restore_verify_after_reboot: 'Nach dem Neustart Erreichbarkeit, WAN, WLAN und Clients prüfen und in Home Assistant die Drift-Prüfung auslösen.',
+  restore_verify_after_reboot: 'Nach dem Neustart Erreichbarkeit, WAN, WLAN und Clients prüfen und in Home Assistant die Einstellungen vergleichen lassen.',
   restore_secrets_and_identity:
     'Das Archiv setzt Passwörter, SSH-Schlüssel und Zertifikate zurück; Logins und Host-Key können sich ändern.',
   'config.restore.manual_upload':
@@ -1073,7 +1114,7 @@ export const VERIFY_CHECKLIST: readonly string[] = [
   'WLANs senden, Clients verbinden sich wieder.',
   'VLANs und Firewall-Zonen verhalten sich wie vorher.',
   'Die Integration in Home Assistant ist wieder verbunden.',
-  'In dieser Ansicht „Drift jetzt prüfen“ auslösen und das Ergebnis ansehen.',
+  'In dieser Ansicht „Jetzt vergleichen“ auslösen und das Ergebnis ansehen.',
 ];
 
 // ── Export flow (R13 → R15 → R17) ────────────────────────────────────────

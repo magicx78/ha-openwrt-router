@@ -224,6 +224,9 @@ def _drift_summary(
     comparison: Any,
     baseline_backup_id: Any,
     checked_at: datetime | None,
+    changes: Any = None,
+    highest_risk: Any = None,
+    own_count: Any = 0,
 ) -> dict[str, Any]:
     def count(value: Any) -> int:
         return value if isinstance(value, int) and not isinstance(value, bool) else 0
@@ -233,6 +236,10 @@ def _drift_summary(
         "drift_id": drift_id,
         "critical_count": count(critical_count),
         "unknown_count": count(unknown_count),
+        # None: the entry is older than these fields
+        "changes": None if changes is None else count(changes),
+        "highest_risk": highest_risk if isinstance(highest_risk, str) else None,
+        "own_count": count(own_count),
         "comparison": None if comparison is None else str(comparison),
         "baseline_backup_id": (
             baseline_backup_id if isinstance(baseline_backup_id, str) else None
@@ -746,6 +753,9 @@ class ConfigManagerRuntime:
                 comparison=data.get("comparison"),
                 baseline_backup_id=data.get("baseline_version_id"),
                 checked_at=event.ts,
+                changes=data.get("changes"),
+                highest_risk=data.get("highest_risk"),
+                own_count=data.get("own_count"),
             )
 
     async def async_refresh(self, router_id: str) -> None:
@@ -857,6 +867,9 @@ class ConfigManagerRuntime:
                     comparison=data.get("comparison"),
                     baseline_backup_id=data.get("baseline_version_id"),
                     checked_at=event.ts,
+                    changes=data.get("changes"),
+                    highest_risk=data.get("highest_risk"),
+                    own_count=data.get("own_count"),
                 )
         elif event_type == str(CoreEventType.DRIFT_ACKNOWLEDGED):
             drift = state.drift
@@ -1346,6 +1359,9 @@ class ConfigManagerRuntime:
             comparison=report.comparison,
             baseline_backup_id=report.baseline_backup_id,
             checked_at=report.checked_at,
+            changes=len(report.diff.comparable_changes),
+            highest_risk=report.highest_risk,
+            own_count=report.own_count,
         )
 
     def _roll_drift_day(self, state: RouterState) -> None:

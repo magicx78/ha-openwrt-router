@@ -313,17 +313,19 @@ def fleet() -> dict[str, Any]:
 
 
 def test_wifi_cable_and_absent_devices() -> None:
-    found = dv._collect([entry(**fleet())])
+    found = dv.collect_devices([entry(**fleet())])
     assert set(found) == {PHONE, PC, OLD}
     assert found[PHONE] == {
         "random_mac": True,
         "link": "wifi",
         "router": "Router Test",
+        "router_id": "e1",
         "ip": "192.0.2.10",
     }
     assert found[PC] == {
         "link": "cable",
         "router": "Router Test",
+        "router_id": "e1",
         "hostname": "pc-1",
         "ip": "192.0.2.20",
     }
@@ -331,7 +333,7 @@ def test_wifi_cable_and_absent_devices() -> None:
 
 
 def test_an_offline_router_proves_no_presence() -> None:
-    found = dv._collect([entry(up=False, **fleet())])
+    found = dv.collect_devices([entry(up=False, **fleet())])
     assert all("link" not in device for device in found.values())
 
 

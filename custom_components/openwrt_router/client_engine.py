@@ -62,6 +62,7 @@ from .client_history import (
     EV_DISCONNECT,
     EV_RECONNECT,
     EV_ROAM,
+    QUIET_REASONS,
     RETENTION_DAYS_DEFAULT,
     RETENTION_DAYS_MAX,
     STATE_OFFLINE,
@@ -422,6 +423,19 @@ def _line_events(
     return out
 
 
+def _real_drops(finding: Any, count: int) -> int:
+    """Reconnects that were a drop: not sleep, not leaving, not steering.
+
+    The finding names each reason once, so a mixed batch gives up one
+    reconnect per quiet reason, and a batch with quiet reasons only gives none.
+    """
+    reasons = set(finding.params.get("reasons") or ())
+    quiet = reasons & QUIET_REASONS
+    if reasons and quiet == reasons:
+        return 0
+    return max(0, count - len(quiet))
+
+
 def _finding_events(facts: PollFacts, infra: Mapping[str, str]) -> list[ClientEvent]:
     out: list[ClientEvent] = []
     for f in facts.findings:
@@ -431,7 +445,14 @@ def _finding_events(facts: PollFacts, infra: Mapping[str, str]) -> list[ClientEv
         if f.kind == WIFI_RECONNECT_KIND:
             count = f.count if isinstance(f.count, int) and f.count > 0 else 1
             out.append(
-                ClientEvent(mac, EV_RECONNECT, facts.now, facts.router, count=count)
+                ClientEvent(
+                    mac,
+                    EV_RECONNECT,
+                    facts.now,
+                    facts.router,
+                    count=count,
+                    drops=0 if facts.router in infra else _real_drops(f, count),
+                )
             )
         elif f.kind == WIFI_ROAM_KIND:
             to = f.params.get("to_router")

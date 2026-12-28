@@ -1647,6 +1647,13 @@ async def async_setup_entry(
                 "Security Center sensors not set up (%s)", type(err).__name__
             )
             _LOGGER.debug("Security Center sensor error", exc_info=err)
+    # Network light: one sensor for the whole network
+    try:
+        from .lamp_entities import async_setup_network_light
+
+        async_setup_network_light(hass, entry, async_add_entities)
+    except Exception as err:  # noqa: BLE001 - never fails the platform setup
+        _LOGGER.warning("Network light not set up (%s)", type(err).__name__)
     _setup_heal_sensors(hass, entry, async_add_entities)
 
 

@@ -156,6 +156,12 @@ GAP_TRACK_S = 86400.0
 OFFLINE_TRACK_S = 7 * 86400.0
 # Hours with at least 80 % observed time set the day coverage bit (plan 5).
 COVERAGE_MIN_S = 0.8 * 3600
+# A session lost without the client asking for it (class ``error`` or
+# ``unknown``) counts as a drop only when the client is back this soon. A
+# phone that leaves the house ends its session the same way, but stays away.
+DROP_BACK_S = 600.0
+# Reconnect reasons that are no drop: the client slept, left or was steered.
+QUIET_REASONS = frozenset({_REASON_PRUNE, _REASON_INACTIVITY, *_LEAVE_REASONS})
 
 _HOUR = 3600
 _DAY = 86400
@@ -512,6 +518,8 @@ class ClientEvent:
     count: int = 1
     infra: bool = False
     incident_id: str | None = None
+    # of ``count`` reconnects, those that count as a drop (see QUIET_REASONS)
+    drops: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -759,6 +767,10 @@ class _Client:
     closed: dict[tuple[int, str], str] = field(default_factory=dict)
     days: dict[tuple[int, str], str] = field(default_factory=dict)
     meta: dict[int, tuple[int, dict[int, int]]] = field(default_factory=dict)
+    # (hour, AP) -> drops: short losses that were no sleep, leave, roam or
+    # router outage. Kept beside the buckets (their row format is fixed, an
+    # older version would throw longer rows away).
+    drops: dict[tuple[int, str], int] = field(default_factory=dict)
 
 
 # --- History -------------------------------------------------------------------
@@ -779,6 +791,8 @@ class ClientHistory:
         # hours below the mark are closed (packed, folded into days)
         self._mark: int | None = None
         self._guests_checked: int | None = None  # hour index
+        # drops are counted from here on (None: no poll yet)
+        self.drops_since: float | None = None
         # start of a fleet-wide blind window (no fresh list) during an ingest
         self._blind_from: float | None = None
         # Optional observers (Network Time Machine, Phase C): told about each
@@ -915,6 +929,13 @@ class ClientHistory:
         )
         return len(days)
 
+    def drops(self, mac: str, first: int) -> list[tuple[int, str, int]]:
+        """``(hour, AP, drops)`` from hour ``first`` on, oldest first."""
+        c = self._get(mac)
+        if c is None:
+            return []
+        return sorted((h, ap, n) for (h, ap), n in c.drops.items() if h >= first)
+
     def day_meta(self, mac: str) -> dict[int, DayMeta]:
         """Coverage mask and disconnect histogram per UTC day."""
         c = self._get(mac)
@@ -973,6 +994,8 @@ class ClientHistory:
         """
         if not _finite(delta) or not delta:
             return
+        if self.drops_since is not None:
+            self.drops_since += delta
         for lst in self._lists.values():
             lst.t += delta
         for c in self._clients.values():
@@ -997,6 +1020,8 @@ class ClientHistory:
                 del c.open[key]
             for key in [k for k in c.closed if k[0] < hour_cut]:
                 del c.closed[key]
+            for key in [k for k in c.drops if k[0] < hour_cut]:
+                del c.drops[key]
             for key in [k for k in c.days if k[0] <= day_cut]:
                 del c.days[key]
             for day in [d for d in c.meta if d <= day_cut]:
@@ -1088,6 +1113,8 @@ class ClientHistory:
         router = poll.router
         if self._mark is None:
             self._mark = int(now // _HOUR)
+        if self.drops_since is None:
+            self.drops_since = now
 
         # Fleet freshness before this poll (gap detection for offline clients).
         # A stale list's ``t`` is still the time it was last fresh.
@@ -1180,6 +1207,8 @@ class ClientHistory:
             delta[_EVENT_INDEX[ev.kind]] = min(count, 1000)
             self._add(c, ts, ev.router, delta)
             _remember(c, ts, delta)
+            if ev.kind == EV_RECONNECT:
+                self._drop(c, ts, ev.router, min(ev.drops, count))
             if ev.kind in FAIL_KINDS and (c.last_fail is None or ts >= c.last_fail.ts):
                 c.last_fail = LastFailure(ts, ev.kind)
             if ev.kind == EV_CONNECT:
@@ -1279,6 +1308,14 @@ class ClientHistory:
             if connect_ts is not None and connect_ts > c.acc:
                 start = connect_ts
             self._book_offline(c, start, self._blind_from)
+            last = c.last_dc
+            if (
+                last is not None
+                and last.timed
+                and last.cls in (DC_ERROR, DC_UNKNOWN)
+                and 0 <= start - last.ts <= DROP_BACK_S
+            ):
+                self._drop(c, last.ts, c.ap or ap, 1)
             self._start_session(c, start, ap, known=True)
             self._accrue_online(c, start, now, ap)
         c.state = STATE_ONLINE
@@ -1536,6 +1573,12 @@ class ClientHistory:
         if ip and ip != c.ip:
             c.ip, c.ip_t = ip, now
 
+    @staticmethod
+    def _drop(c: _Client, ts: float, ap: str, count: int) -> None:
+        if count > 0:
+            key = (int(ts // _HOUR), ap)
+            c.drops[key] = min(c.drops.get(key, 0) + count, 1000)
+
     def _add(self, c: _Client, ts: float, ap: str, delta: list[float]) -> None:
         hour = int(ts // _HOUR)
         key = (hour, ap)
@@ -1685,6 +1728,7 @@ class ClientHistory:
                 for r, lst in self._lists.items()
             },
             "clients": {mac: _dump_client(c) for mac, c in self._clients.items()},
+            **({"drops_since": since} if (since := self.drops_since) else {}),
         }
 
     @classmethod
@@ -1707,6 +1751,7 @@ class ClientHistory:
             and 0 <= mark < _MAX_HOUR
         ):
             hist._mark = mark
+        hist.drops_since = _opt_float(data.get("drops_since"))
         lists = data.get("lists")
         if isinstance(lists, dict):
             for router, raw in lists.items():
@@ -1863,6 +1908,7 @@ def _dump_client(c: _Client) -> dict[str, Any]:
         )
         for t in c.transitions
     ]
+    drops = [f"{h}:{ap_ix(ap)}:{n}" for (h, ap), n in sorted(c.drops.items())]
     live: dict[str, Any] = {
         "s": c.state,
         "si": c.since,
@@ -1910,6 +1956,7 @@ def _dump_client(c: _Client) -> dict[str, Any]:
         ("d", days),
         ("dm", meta),
         ("tr", trans),
+        ("dr", drops),
     ):
         if rows:
             out[key] = rows
@@ -1995,6 +2042,19 @@ def _load_meta(raw: Any) -> dict[int, tuple[int, dict[int, int]]]:
             continue
         if 0 <= day < _MAX_HOUR and 0 <= mask < (1 << 24):
             out[day] = (mask, hist)
+    return out
+
+
+def _load_drops(raw: Any, aps: list[str]) -> dict[tuple[int, str], int]:
+    """``"<hour>:<ap index>:<count>"`` rows; damaged rows are left out."""
+    out: dict[tuple[int, str], int] = {}
+    for row in raw[:_MAX_HOUR_ROWS] if isinstance(raw, list) else ():
+        try:
+            hour, ap_i, count = (int(part) for part in row.split(":"))
+        except (AttributeError, ValueError):
+            continue
+        if 0 <= hour < _MAX_HOUR and 0 <= ap_i < len(aps) and 0 < count <= 1000:
+            out[(hour, aps[ap_i])] = count
     return out
 
 
@@ -2093,6 +2153,7 @@ def _load_client(mac: str, raw: Any) -> _Client | None:
     c.open = opened
     c.days = {k: pack_bucket(v) for k, v in days.items()}
     c.meta = _load_meta(raw.get("dm"))
+    c.drops = _load_drops(raw.get("dr"), aps)
     trans = raw.get("tr")
     if trans is not None:
         if not isinstance(trans, list) or len(trans) > TRANSITIONS_MAX:

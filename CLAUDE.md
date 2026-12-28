@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.73.0 (2026-12-28)
+Stand: Version 1.74.0 (2026-12-28)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -57,13 +57,15 @@ ha-openwrt-router/
 │   ├── topology_card.py        # Dashboard-Karten (docs/dashboard-cards.md): meldet dist/router-cards-loader.js beim Frontend an (_CARDS_VERSION)
 │   │   # Enterprise-Module (je Option ein/aus):
 │   ├── enterprise_core.py, core_*.py     # Core: Router-Identität, Registry, Audit, Guard, Maskierung (core_masking)
-│   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik)
+│   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik); core_drift = welche Änderungen am Router die Integration selbst gemacht hat (reine Logik, aus dem Audit)
 │   ├── security_*.py           # Security Center (security_center, security_model, security_rules, security_views); security_polllog = eingebauter Collector aus dem Log des Polls, ohne Router-Aufruf (Vorgabe); Karte „Sicherheit“ in frontend/…/enterprise/security/SecurityCard.tsx
 │   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views); diag_auto = automatische Prüfung von Home Assistant aus (Option auto_checks, an mit dem Modul; Selbstheilung wertet sie nicht aus); diag_router_tests = Tests vom Router aus (Regeln und Ablauf, Option router_tests, ab Werk aus), dauerhaft einziger Nutzer von api.async_diag_router_ping (dazu einmalig auf Knopfdruck internet_help); Karte in frontend/…/links
 │   ├── rf_*.py, wifi_rf_entities.py  # WiFi RF Intelligence (rf_center, rf_collector, rf_privacy, rf_views)
 │   ├── channel_plan.py, channel_suggest.py  # Kanalplan (reine Logik): Befunde, ab 1.59.12 bewiesene Mesh-Paare (mesh_pairs) und Flotten-Kanalvorschlag mit vermeidbar/unvermeidbar (fleet_plan); fleet.fleet_channel_plan für Repair, Sensor und Panel-Route `enterprise/wifi/channel_plan`; nur Anzeige, nie ein Kanalwechsel
 │   ├── wifi_tune*.py, wifi_balance.py, wifi_neighbours.py, wifi_scan.py  # WLAN-Abstimmung (docs/wifi-tuning.md): Schritte, Klassen, Reihenfolge (wifi_tune, reine Logik); automatischer Lauf (wifi_tune_run, reine Logik); automatische Kanalwahl für echte Router (wifi_tune_engine: Schalter ab Werk aus, nächtlicher Lauf, Pause, einziger Nutzer von api.async_set_radio_channel und api.async_set_radio_htmode (160 auf 80 MHz), Riegel WIFI_AUTO_RELEASED); Nachbar-WLANs nur als Kanal und Stärke im Speicher (wifi_neighbours); gemessene Überschneidungen und Hinweise zu Breite, Leistung, Roaming (wifi_balance, reine Logik); Suche nur auf Knopf eines Administrators, einziger Nutzer von api.async_rf_scan (wifi_scan); fleet.wifi_tuning_output für die Routen `enterprise/wifi/tuning`, `tuning/automation` und `neighbours/scan`; Frontend in frontend/…/wifitune
 │   ├── router_choice.py        # Geräte am besten Router (docs/router-choice.md, reine Logik): legt die usteer-Antworten aller Router zusammen; fleet.router_choice_output sammelt ein, Route `enterprise/wifi/router_choice`; nur Anzeige; Frontend in frontend/…/choice
+│   ├── trouble_devices.py      # Sorgenkinder (docs/trouble-devices.md, reine Logik): Geräte, die über eine Woche immer wieder rausfliegen, mit Grund oder Vermutung; gezählt in client_history (drops), Route `clients/trouble` in client_views; Frontend in frontend/…/trouble
+│   ├── whatif_*.py            # Was wäre, wenn ein Router ausfällt (docs/router-outage.md): Regeln (whatif_model, reine Logik), Sammeln aus der letzten Abfrage und Route /what_if (whatif_views); nur Anzeige, kein Router-Aufruf; Reihenfolge = firmware_model.place, korrigiert durch die Port-Tabellen; Frontend in frontend/…/whatif
 │   ├── traffic_*.py            # Traffic Analytics (traffic_engine, traffic_output, traffic_views)
 │   ├── net_*.py                # Network Intelligence (net_engine, net_rules, net_query)
 │   ├── tm_*.py                 # Network Time Machine: Phase A (tm_sources, tm_query, tm_views), eigener Verlauf B/C (tm_marks, tm_store, tm_engine, tm_clients); Tab „Zeitreise“ in frontend/…/enterprise/timemachine
@@ -80,6 +82,7 @@ ha-openwrt-router/
 │   ├── wired_*.py             # Anwesenheit am Kabel (docs/wired-presence.md): Regeln (wired_presence, reine Logik aus port_fdb_map), Tracker + Auswahlliste (wired_tracker, unique_id „wired_<MAC>“, von device_tracker aufgerufen); nur gewählte Geräte, Option wired_presence_devices
 │   ├── setup_guide.py          # Startassistent (docs/setup-guide.md): reine Logik zu den guide_*/rights_*-Schritten in config_flow; Adressprüfung api.async_check_address; Router ohne Passwort: api.async_accepts_any_password und api.async_set_login_password, nur vom Dialog benutzt; Option acl_auto_deploy
 │   ├── guest_wifi.py           # Gäste-WLAN mit QR-Code (docs/guest-wifi.md): Regeln, Freigabe, drei Routen; einziger Nutzer von api.async_read_wireless_secrets, nur lesend; das Passwort steht nur in der Antwort von /show
+│   ├── newcomer_*.py          # Neue Geräte (docs/new-devices.md): Regeln (newcomer_model, reine Logik), Minutentakt aus dem Speicher ohne Router-Aufruf, Nachrichten an Handys von Administratoren und Entscheidungen (newcomer_engine, eine Instanz je HA), Texte (newcomer_text, nie MAC, IP oder SSID), Admin-Routen (newcomer_views); sperrt nur über die Internet-Pause (pause_views.async_add_and_pause)
 │   ├── night_*.py              # WLAN-Nachtruhe (docs/wifi-night-rest.md): Regeln (night_model, reine Logik), Zeitsteuerung mit Speicher (night_engine, eine Instanz je HA; merkt sich ein WLAN vor dem Ausschalten, vergisst es erst, wenn der Router „an“ meldet), Routen (night_views); schaltet nur über api.set_wifi_state, nie Verbindungen zwischen Routern
 │   ├── vpn_status.py           # VPN-Status WireGuard (docs/vpn-status.md), nur lesend und nur bei offenem Panel; einziger Nutzer von api.async_read_wireguard; nie private oder geteilte Schlüssel, nie `uci network` oder `wg show dump`
 │   ├── remote_*.py            # Fernzugriff schalten (docs/remote-access.md): Regeln läuft/Problem/aus (remote_model, reine Logik), Sensoren und Schalter für WireGuard und DDNS (remote_entities), Portfreigaben als Schalter alle 10 min gelesen (remote_ports, Option port_switches, ab Werk aus), jeder WireGuard-Zugang einzeln (remote_peers: liest alle 10 min per SSH nur Name, öffentlichen Schlüssel und „aus“; einziger Nutzer von api.async_read_tunnel_peers und async_set_tunnel_peer), jeder DDNS-Eintrag einzeln (api.async_set_ddns_entry), SSH-Befehle ohne HA-Import (remote_shell, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_remote_test.py); einzige Nutzer von api.async_set_tunnel, async_set_ddns, async_set_firewall_enabled; der Fehlertext von ddns-scripts enthält Tokens und wird nie geloggt; Öffnen auf Zeit mit gespeichertem Ende und Aktion open_for (remote_timer), DynDNS-Name gegen die echte Adresse (remote_address, public_ip; Option ddns_address_check), VPN-Verbindungen als Ereignis (remote_visits, event.py; Option vpn_events, ab Werk aus)
@@ -87,8 +90,10 @@ ha-openwrt-router/
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
 │   ├── device_names.py         # Namen für Geräte, denen der Router keinen gibt (früherer Name, Cast-Gerät, Home Assistant selbst); letzter Schritt von topology_mesh._apply_ha_names, nur Speicher
+│   ├── lamp_*.py               # Netz-Ampel (docs/network-light.md): Regeln und Beruhigung (lamp_model, reine Logik), ein Sensor für alle Router (lamp_entities, feste Entitäts-ID sensor.openwrt_network_light, weil der Blueprint openwrt_network_light.yaml sie voreinstellt), liest nur Speicher; Rot heißt immer „kein Internet“
 │   ├── placement*.py          # Hilfe beim Aufstellen (docs/router-placement.md): Rundgang mit dem Handy; Regeln (placement_model, reine Logik), Messung, Speicher und Admin-Routen (placement); liest nur auf Abruf über api.async_rf_assoclist, speichert Räume, kein Gerät
 │   ├── internet_help.py        # Knopf „Mein Internet geht nicht“ (docs/internet-help.md): Regeln für den einen Satz (reine Logik), Sammeln nur auf Knopfdruck, Route `internet_help`; Prüfungen in api.async_help_*, nur lesend
+│   ├── emergency_sheet.py      # Notfallblatt zum Ausdrucken (docs/emergency-sheet.md): Orte und Telefonnummern, die nur der Haushalt kennt, Speicher + Route; nie ein Feld für Passwörter; Blatt, Reihenfolge und Druck in frontend/…/emergency
 │   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)
 │   ├── oui.py, oui_data.bin    # Hersteller zur MAC aus der IEEE-Liste, lokal; neu bauen mit scripts/build_oui_table.py
 │   ├── device_lookup.py        # Gemeinsamer Helfer: Router-Gerät in der Device-Registry suchen (async_get_device_by_identifier, Fallback für ältere Kerne)
@@ -98,7 +103,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,5 MB), eingecheckt; topology-bundle.en.js = englisch, topology-panel.js = Lader, der nach der Sprache wählt (docs/panel-language.md)
 │       ├── dist/router-cards.js      # Bundle der vier Dashboard-Karten (ohne React), eingecheckt; dazu router-cards.en.js und router-cards-loader.js
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md (Fold = eine Zeile je Thema, neue Karten dort einhängen; FirstChoice = einmalige Frage „Einfach oder Experte?“), glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, pause/ = Internet-Pause, remote/ = Knöpfe für VPN, DynDNS und Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, nightrest/ = WLAN-Nachtruhe, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, placement/ = Hilfe beim Aufstellen, wifipass/ = WLAN-Passwort, firmware/ = Router-Updates)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md (Fold = eine Zeile je Thema, neue Karten dort einhängen; FirstChoice = einmalige Frage „Einfach oder Experte?“), glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, pause/ = Internet-Pause, remote/ = Knöpfe für VPN, DynDNS und Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, nightrest/ = WLAN-Nachtruhe, newcomers/ = Neue Geräte, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, placement/ = Hilfe beim Aufstellen, emergency/ = Notfallblatt, whatif/ = Was wäre, wenn ein Router ausfällt, wifipass/ = WLAN-Passwort, firmware/ = Router-Updates)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -113,7 +118,7 @@ ha-openwrt-router/
 │   ├── test_memory_leak_v1178.py    # Heap + RSS regression checks
 │   ├── test_sshpass_security_v1179.py  # No '-p <pw>' in argv
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
-│   ├── test_unique_ids_snapshot_v1494.py  # 131 unique_ids eines Gateways (Grenzen im Docstring)
+│   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
 │   └── …                       # über 14 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat), …
@@ -218,10 +223,10 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   Test gegen die aufgezeichnete Aufrufliste bzw. die unique_ids des vorigen
   Release-Stands (`tests/test_wifi_switch_ids_v1492.py`,
   `tests/test_unique_ids_snapshot_v1494.py`).
-- `tests/test_unique_ids_snapshot_v1494.py` hält 131 unique_ids eines Gateways fest
-  (Modell `tests/full_router_kit.py`, zwei Polls ohne SSH): 110 bei ausgeschalteten
+- `tests/test_unique_ids_snapshot_v1494.py` hält 132 unique_ids eines Gateways fest
+  (Modell `tests/full_router_kit.py`, zwei Polls ohne SSH): 111 bei ausgeschalteten
   Enterprise-Modulen (statische, WAN-, Schnittstellen-, Port-, AP- und DHCP-Pool-Sensoren,
-  WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität), 12 WLAN-unique_ids
+  WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität, Netz-Ampel), 12 WLAN-unique_ids
   des iwinfo-Wegs (Schalter nach ifname, Rausch-/Signal-Sensoren), 9 mit Traffic. Nicht
   abgedeckt: WiFi RF, Netzwerkdiagnose, Security Center, Configuration Manager, Network
   Intelligence, Client-Stabilität, Internet-Pause (`…_internet_{Gerät}`, geprüft in `test_pause_panel.py`), Fernzugriff (`…_remote_*`, geprüft in `test_remote_access.py`), Traffic-Client-Sensoren, `…_hwmode`, WLAN über

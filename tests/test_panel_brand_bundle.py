@@ -170,6 +170,8 @@ BUNDLE_VERSIONS = {
     "dbb0a11c8150ef76b31460079b9a2b9736a83076d73a40466a9e0d8085d265f7": "20261228-todo9-2",
     # 1.73.0: all of it together
     "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
+    # 1.74.0: all of it together
+    "b87e858570ba56ddd4848e92977709e6c9f35e14017fbfaaf094dc8b0be8008f": "20261228-r174-1",
 }
 
 CDN_HOSTS = (

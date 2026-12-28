@@ -460,6 +460,7 @@
   "Gerät ohne Verlaufsdaten": "Device without history data",
   "Gerät wechselt häufig die IP-Adresse": "Device often changes its IP address",
   "Gerät bestätigt": "Device confirmed",
+  "Bestätigung zurückgenommen": "Confirmation taken back",
   "Gerät benannt": "Device named",
   "Gleichzeitig an zwei Routern gesehen": "Seen at two routers at the same time",
   "Das Gerät verbindet sich immer wieder neu. Meist ist der Empfang schlecht, oder es springt zwischen zwei Funkmodulen hin und her.": "The device keeps reconnecting. Usually reception is poor, or it jumps back and forth between two radios.",
