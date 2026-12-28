@@ -183,6 +183,9 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Roaming-Einstellungen in der Selbstheilung, Ablauf G (`heal_playbooks.py`, Schritt `roaming_settings`).
 - [x] Funkplan des KI-Zugangs zählt Mesh-Paare nicht mehr als Konflikt (`llm_tools.radio_plan`).
 - [x] 802.11r/k/v des Haupt-WLANs an allen sieben echten Routern gelesen (2026-12-28, nur lesend): auf zehn Stationen gleich.
+- [x] Alte Listen `r0kh`/`r1kh` an Gateway und ap2 bis ap5 entfernt, `ssid_list` von usteer an Gateway, ap4 und ap5 wie an
+  ap2 und ap3 gesetzt (2026-12-28, mit Ja des Nutzers, ohne WLAN-Unterbrechung; danach geprüft: keine Einträge mehr, alle
+  Funkmodule oben, usteer nennt je Sender 8 Nachbarn).
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
