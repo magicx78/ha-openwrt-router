@@ -17,6 +17,7 @@ In jeder Zeile steht ein Knopf „Rückgängig“, wenn es einen Rückweg gibt. 
 | Portfreigabe geöffnet oder geschlossen | ja |
 | Portfreigabe angelegt, geändert oder gelöscht | ja, mit derselben Zeitgrenze; ist sie abgelaufen, kommt die Freigabe geschlossen zurück |
 | Internet-Pause | ja |
+| Firewall-Regel, auf allen Routern des Drucks zugleich | ja, solange die Firewall seitdem niemand geändert hat ([firewall.md](firewall.md)) |
 | Kanal, Kanalbreite | ja |
 | Feste Adresse eines Geräts, Adressvergabe eines Netzes ([DHCP](dhcp.md)) | ja, solange das Ändern dort erlaubt ist |
 | Gerät ins VPN geholt | ja, es wird wieder entfernt |

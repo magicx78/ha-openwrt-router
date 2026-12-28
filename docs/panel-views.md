@@ -28,6 +28,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Aufstellen (nur Administratoren) | Karte „Router richtig aufstellen“: Rundgang mit dem Handy, Empfang je Raum, Platz für einen weiteren Router ([router-placement.md](router-placement.md)) | dieselbe Karte als Tab „Aufstellen“ unter „Enterprise“, mit dBm, Router und Band |
 | Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
 | Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat, Knopf je Portfreigabe, Assistent für neue Zugänge, Löschen und Zurückholen ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes; Freigaben anlegen, ändern, löschen |
+| Firewall (nur Administratoren) | Karte „Netze trennen“: welches Netz wohin darf, ein Schalter je Zeile, Hinweise mit „Beheben“ ([firewall.md](firewall.md)) | Tab unter „Enterprise“: Matrix, Regeln, Weiterleitungen, Grundeinstellung je Router, Unterschiede |
 | Sicherheit | Karte: ist etwas aufgefallen, was ist zu tun, „Das ist in Ordnung“ ([security-center.md](security-center.md)) | Tab „Security Center“: Belege, Zeitleiste, Geräte, Erkennungen, Einstellungen; Schild an Routern und Geräten |
 | Wochenbericht | Karte in Alltagssprache | Tab unter „Enterprise“ mit Tabellen ([weekly-report.md](weekly-report.md)) |
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
@@ -91,7 +92,7 @@ Administrator und landete vorher ungefragt in „Experte“.
 ## Entwicklung
 
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
-`mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`, `=edit` mit Assistent), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
+`mockData.ts`, eine erfundene Firewall mit `/?firewallmock` (auch `=safe`, `=unreachable`, `=off`, `=trial`, `=done`, `=reverted`), erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`, `=edit` mit Assistent), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
 für die Hilfe „Mein Internet geht nicht“ mit `?helpmock=provider|main_down|router_down|weak|device|offline`,
 für das Notfallblatt mit `?sheetmock=filled|empty|nomodem`,

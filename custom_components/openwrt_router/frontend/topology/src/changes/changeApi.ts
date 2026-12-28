@@ -78,6 +78,11 @@ export function changeErrorText(err: unknown): string {
     case 'port_taken': return 'Der Port ist inzwischen für etwas anderes vergeben. Es wurde nichts geändert.';
     case 'gone': return 'Diese Portfreigabe gibt es so nicht mehr. Es wurde nichts geändert.';
     case 'not_allowed': return 'Das Ändern von Portfreigaben ist für diesen Router ausgeschaltet.';
+    case 'firewall_off': return 'Änderungen an der Firewall sind ausgeschaltet. Beim ersten Schalter unter „Firewall“ fragt Home Assistant, ob es ändern darf.';
+    case 'firewall_no_file': return 'Der alte Stand der Firewall ist nicht mehr gespeichert. Es wurde nichts geändert.';
+    case 'firewall_refused': return 'Mit den alten Firewall-Regeln wäre etwas nicht mehr erreichbar oder zu weit offen. Es wurde nichts geändert.';
+    case 'firewall_went_back': return 'Das hat nicht geklappt. Die Router benutzen weiter die jetzigen Firewall-Regeln.';
+    case 'firewall_unclear': return 'Nicht jeder Router hat es bestätigt. Sieh unter „Firewall“ nach, was gerade gilt.';
     case 'is_superseded': return 'Das wurde danach noch einmal geändert. Nimm zuerst die neuere Änderung zurück.';
     case 'is_changed': return 'Auf dem Router ist es inzwischen anders eingestellt. Es wurde nichts geändert.';
     case 'is_back': return 'Es ist schon wieder wie vorher.';

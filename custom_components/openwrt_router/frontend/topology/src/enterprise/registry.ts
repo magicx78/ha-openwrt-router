@@ -90,7 +90,7 @@ export interface EnterpriseGroup { id: string; title: string; tabs: EnterpriseTa
 const GROUPS: ReadonlyArray<{ id: string; title: string; tabs: readonly string[] }> = [
   { id: 'routers', title: 'Router', tabs: ['config', 'dhcp', 'firmware', 'selfhealing', 'whatif'] },
   { id: 'wifi', title: 'WLAN und Empfang', tabs: ['wifi', 'wifitune', 'placement', 'nightrest', 'wifipass'] },
-  { id: 'security', title: 'Sicherheit und Zugang', tabs: ['security', 'newdevices', 'openings', 'vpn'] },
+  { id: 'security', title: 'Sicherheit und Zugang', tabs: ['security', 'newdevices', 'openings', 'firewall', 'vpn'] },
   { id: 'insight', title: 'Diagnose und Verlauf', tabs: ['diagnostics', 'changes', 'traffic', 'timemachine', 'weekly'] },
 ];
 

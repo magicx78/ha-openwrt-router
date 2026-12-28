@@ -60,6 +60,10 @@ export function changeTitle(r: ChangeRow): string {
     case 'router.reboot': return 'Router neu gestartet';
     case 'router.firmware': return `OpenWrt von ${text(r.before)} auf ${text(r.after)} gebracht`;
     case 'router.owut': return 'Hilfsprogramm für Router-Updates installiert';
+    case 'firewall.rule': {
+      if (!r.name) return 'Firewall geändert';
+      return r.detail.undo === true ? `Firewall zurückgestellt: ${r.name}` : `Firewall: ${r.name}`;
+    }
     case 'internet_pause.install': return 'Internet-Pause auf dem Router eingerichtet';
     case 'internet_pause.remove': return 'Internet-Pause vom Router entfernt';
     default:
@@ -89,6 +93,7 @@ export function whoText(r: ChangeRow): string {
 /** What held before, in one word; '' when there is nothing simple to say. */
 export function beforeText(r: ChangeRow): string {
   if (r.status === 'final') return '';
+  if (r.kind === 'firewall.rule') return ''; // a fingerprint says nothing
   if (r.kind === 'port') return r.before === true ? 'offen' : 'geschlossen';
   if (r.kind === 'dhcp.fixed') return field(r.before, 'ip') ?? 'keine feste Adresse';
   if (r.kind === 'dhcp.range') return serves(r.before) === serves(r.after) ? '' : serves(r.before) ? 'an' : 'aus';
@@ -124,6 +129,7 @@ function finalText(r: ChangeRow): string {
     case 'wifi.password': return 'Lässt sich nicht zurücknehmen, weil das alte Passwort nicht gespeichert wird. Du kannst es unter „WLAN-Passwort“ neu setzen.';
     case 'vpn.device': return 'Lässt sich nicht zurücknehmen, weil der Schlüssel nicht gespeichert wird. Hole das Gerät einfach neu ins VPN.';
     case 'router.firmware': return 'Lässt sich hier nicht zurücknehmen. Eine ältere Version geht nur von Hand am Router.';
+    case 'firewall.rule': return 'Lässt sich nicht zurücknehmen, weil der alte Stand der Firewall nicht vollständig gelesen werden konnte.';
     case 'internet_pause.install': return 'Entfernen geht in den Einstellungen des Routers unter „Internet-Pause“.';
     case 'wifi.reload':
     case 'service.restart':
@@ -158,6 +164,7 @@ export function undoQuestion(r: ChangeRow): string {
       return ip ? `${quoted(r.name)} bekommt danach wieder die Adresse ${ip}.` : `Die Adresse von ${quoted(r.name)} kann sich danach wieder ändern.`;
     }
     case 'dhcp.range': return `Für die Adressen im Netz ${quoted(r.name)} gilt danach wieder die alte Einstellung. Neue Seiten öffnen sich dabei kurz langsamer.`;
+    case 'firewall.rule': return 'Danach gelten wieder die Firewall-Regeln von davor. Home Assistant prüft, ob alle Router noch antworten. Wenn nicht, bleibt es, wie es ist.';
     case 'wifi.channel':
     case 'wifi.width': return 'Das WLAN ist dabei kurz weg. Ist die automatische Kanalwahl an, kann sie es nachts wieder ändern.';
     default:

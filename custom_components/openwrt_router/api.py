@@ -10716,4 +10716,41 @@ async def async_read_dhcp_over_ubus(api: OpenWrtAPI) -> tuple[dict[str, Any], An
     return config, dump
 
 
+async def async_firewall_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None
+) -> str:
+    """Run one command of :mod:`fw_shell` over SSH; its output.
+
+    Only :mod:`fw_engine` calls this. ``data`` is the standard input.
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(command, timeout=45.0, data=data)
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+
+
+async def async_router_reachable(
+    api: OpenWrtAPI, ssh_port: int | None = None, timeout: float = 4.0
+) -> bool:
+    """Does the router take a new connection on its ubus (and SSH) port?
+
+    Running connections survive a change of the firewall, so only a new one
+    proves that the router is still reachable. Only :mod:`fw_engine` calls this.
+    """
+    for port in {api._port, ssh_port} - {None}:
+        try:
+            async with asyncio.timeout(timeout):
+                _, writer = await asyncio.open_connection(api._host, port)
+        except OSError:  # TimeoutError is one
+            return False
+        writer.close()
+    return True
+
+
 # --- end WiFi RF Intelligence

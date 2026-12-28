@@ -28,6 +28,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Home-Assistant-App über „Als Datei speichern“. Vorher Orte und Telefonnummern eintragen. (Notfallblatt)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
+- [ ] **Firewall, erste Änderung am echten Router** (docs/firewall.md): nur mit Ja des Nutzers, zu Hause, mit einer
+  unwichtigen Verbindung. Danach prüfen: Countdown, „Behalten“, „Rückgängig“ und dass die Auswertung zu LuCI passt.
+  Bisher nur in OpenWrt in der VM und mit simulierten Routern geprüft. (Firewall)
 - [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
   des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
 - [ ] **Erste Portfreigabe am echten Gateway mit dem Assistenten anlegen und wieder löschen** (docs/port-openings.md): nur mit
@@ -301,6 +304,7 @@ Zurzeit nichts offen.
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
 - [ ] **Firewall an „Änderungen“ anschließen,** sobald sie auf main ist
+- [ ] **DHCP und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
   (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
 ### In einem eigenen Thread oder Pull-Request (1)
@@ -328,6 +332,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [ ] **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
   unterstützt. (DHCP)
+- [ ] **Neue Netze (Zonen) anlegen** geht nur in der Oberfläche des Routers, nicht hier. (Firewall)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -595,6 +600,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (`docs/wifi-night-rest.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (WLAN-Nachtruhe)
 
 ## Themen: Hintergrund und Erledigtes
+
+### Firewall (2026-12-28, docs/firewall.md)
+
+- [x] Auswertung „wer darf wohin“ für alle Router, Hinweise mit Lösung, Unterschiede zwischen Routern.
+- [x] Ändern mit Vorschau, drei Minuten Probe, Rückweg auf dem Router und „Rückgängig machen“; ab Werk aus.
+- [x] Auf OpenWrt 25.12.7 in der VM mit echtem Verkehr geprüft (`scripts/openwrt_vm_firewall_test.py`).
+- [x] In der Liste „Änderungen“ mit „Rückgängig“, für alle Router eines Drucks zugleich (docs/changes.md).
 
 ### Änderungen zurücknehmen (2026-12-28, docs/changes.md)
 

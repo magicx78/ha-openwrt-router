@@ -824,6 +824,7 @@ def test_targets_are_a_closed_set() -> None:
         "port.add",
         "port.change",
         "port.remove",
+        "firewall.change",
         "port.open",
         "port.close",
         "dhcp.change",

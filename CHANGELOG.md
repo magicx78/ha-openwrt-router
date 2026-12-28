@@ -56,10 +56,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Gelöschtes lässt sich zurückholen, und jede Änderung steht mit „Rückgängig“ in der Liste „Änderungen“. Die Option
   „Portfreigaben als Schalter“ heißt jetzt „Portfreigaben schalten, anlegen und löschen“; wer sie schon eingeschaltet hat, muss nichts tun ([docs/port-openings.md](docs/port-openings.md)).
 
+- **Firewall für alle Router** ([docs/firewall.md](docs/firewall.md)), nur für Administratoren. „Einfach“ zeigt in der Karte
+  „Netze trennen“, welches Netz wohin darf (Heimnetz, Gäste, Smart Home, VPN, Internet), sagt, ob das sicher ist, und
+  bietet eine Lösung an. Ein Schalter steht direkt in jeder Zeile und wirkt auf alle betroffenen Router; ein einzelnes Gerät,
+  zum Beispiel der Drucker, lässt sich mit Namen freigeben. „Experte“ hat den Tab „Firewall“ mit Zonen, Weiterleitungen und
+  Regeln je Router: anlegen, ändern, schalten, verschieben, löschen, dazu die Unterschiede zwischen den Routern.
+  Ab Werk wird nur gelesen. Jede Änderung zeigt vorher, was sie bewirkt, läuft drei Minuten auf Probe und geht ohne
+  Bestätigung von selbst zurück. Was Home Assistant aussperrt oder etwas zum Internet öffnet, wird abgelehnt.
 - **Änderungen am Netz zurücknehmen.** Das Panel zeigt Administratoren, was über Home Assistant geändert wurde: was, wann,
   von wem, wie es vorher war, mit einem Knopf „Rückgängig“ in der Zeile. Das gilt für WLAN, Dienste, WireGuard, DuckDNS,
-  Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
-  die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
+  Portfreigaben, Internet-Pause, Firewall, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen
+  geändert hat, sagt die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
 
 - **„Adressen im Netz“ (DHCP) für alle Router** (docs/dhcp.md, nur Administratoren): welches Gerät welche Adresse hat, mit
   Namen, und Warnungen, wenn zwei Router Adressen verteilen, der Bereich knapp wird oder eine Adresse doppelt vergeben ist.

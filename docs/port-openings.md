@@ -12,6 +12,9 @@ anlegen, ändern und löschen (siehe unten) und ein- und ausschalten ([remote-ac
 Beides sehen **nur Administratoren**, auch wenn das Panel für alle Benutzer offen ist: Die Liste zeigt, wo
 das Heimnetz angreifbar ist.
 
+Welches Netz im Haus wohin darf (Gäste, Smart Home, VPN), steht unter [firewall.md](firewall.md). Freigaben aus dem
+Internet werden dort nur erwähnt und nicht geändert.
+
 ## Was gelesen wird
 
 Nur vom Router mit dem Internet-Anschluss, nur wenn jemand die Ansicht öffnet. Die Antwort bleibt zehn

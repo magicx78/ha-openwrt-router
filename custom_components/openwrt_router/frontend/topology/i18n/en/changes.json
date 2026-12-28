@@ -1,4 +1,13 @@
 {
+  "Firewall zurückgestellt: {0}": "Firewall set back: {0}",
+  "Firewall: {0}": "Firewall: {0}",
+  "Danach gelten wieder die Firewall-Regeln von davor. Home Assistant prüft, ob alle Router noch antworten. Wenn nicht, bleibt es, wie es ist.": "After that, the earlier firewall rules apply again. Home Assistant checks that all routers still answer. If not, everything stays as it is.",
+  "Lässt sich nicht zurücknehmen, weil der alte Stand der Firewall nicht vollständig gelesen werden konnte.": "Cannot be undone because the earlier state of the firewall could not be read completely.",
+  "Änderungen an der Firewall sind ausgeschaltet. Beim ersten Schalter unter „Firewall“ fragt Home Assistant, ob es ändern darf.": "Firewall changes are turned off. With the first switch under “Firewall”, Home Assistant asks whether it may change things.",
+  "Der alte Stand der Firewall ist nicht mehr gespeichert. Es wurde nichts geändert.": "The earlier state of the firewall is no longer stored. Nothing was changed.",
+  "Mit den alten Firewall-Regeln wäre etwas nicht mehr erreichbar oder zu weit offen. Es wurde nichts geändert.": "With the old firewall rules something would be unreachable or too open. Nothing was changed.",
+  "Das hat nicht geklappt. Die Router benutzen weiter die jetzigen Firewall-Regeln.": "That did not work. The routers keep using the current firewall rules.",
+  "Nicht jeder Router hat es bestätigt. Sieh unter „Firewall“ nach, was gerade gilt.": "Not every router confirmed it. Look under “Firewall” to see what applies now.",
   "Kennung": "Identifier",
   "Technische Angaben": "Technical details",
   "{0} Uhr, {1}{2}": "{0}, {1}{2}",
