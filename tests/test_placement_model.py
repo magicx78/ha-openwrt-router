@@ -133,3 +133,20 @@ def test_an_unconfirmed_weak_room_is_measured_again_first() -> None:
     assert [(a["kind"], a["rooms"]) for a in pm.advice(rooms)] == [
         (pm.RECHECK, ["bad"])
     ]
+
+
+def test_a_room_without_steady_wifi_is_weak_and_gets_its_own_advice() -> None:
+    lost = room("laube", pm.NO_LEVEL_DBM, lost=True, router="", router_id="")
+    assert lost.quality == pm.POOR
+    assert pm.room_from_store(asdict(lost)) == lost
+    [found] = pm.advice([room("flur", -60), lost])
+    assert (found["kind"], found["rooms"]) == (pm.PLACE_NEAR, ["laube"])
+    [found] = pm.advice([room("flur", -60), replace(lost, near="flur")])
+    assert (found["kind"], found["place"]) == (pm.PLACE_IN, "flur")
+
+
+def test_the_unsteady_level_goes_across_access_points() -> None:
+    values = [reading(1, -40), reading(70, -78), reading(80, -95, router_id="ap")]
+    assert pm.unsteady_level(values, 90) is None
+    values.append(reading(85, -84, router_id="dach"))
+    assert pm.unsteady_level(values, 90) == -84

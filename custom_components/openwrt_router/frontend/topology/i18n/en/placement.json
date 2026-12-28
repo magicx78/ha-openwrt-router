@@ -1,7 +1,6 @@
 {
   "Kein aktueller Messwert": "No current reading",
   "Verbunden mit {0}{1}": "Connected to {0}{1}",
-  "Empfang {0} · {1}{2}": "Signal {0} · {1}{2}",
   "Neu messen": "Measure again",
   "{0} noch einmal messen": "Measure {0} again",
   "{0} löschen": "Delete {0}",
@@ -69,6 +68,10 @@
   "Bei diesem Rundgang wurde kein Raum gespeichert. Starte ihn noch einmal und tippe in jedem Raum auf „Raum messen und speichern“.": "No room was saved on this walk. Start it again and tap “Measure and save room” in every room.",
   "Rundgang beendet. 1 Raum gemessen.": "Walk finished. 1 room measured.",
   "Rundgang beendet. {0} Räume gemessen.": "Walk finished. {0} rooms measured.",
-  "Gespeichert: {0}, Empfang {1}. Geh jetzt in den nächsten Raum.": "Saved: {0}, signal {1}. Now go to the next room.",
-  "Das dauert länger als sonst. Lass den Bildschirm an und bleib am selben Platz: Wechselt dein Handy gerade den Router, beginnt die Messung neu.": "This is taking longer than usual. Keep the screen on and stay in the same place: if your phone is just changing routers, the measurement starts again."
+  "Kein stabiles WLAN": "No steady Wi-Fi",
+  "Kein stabiles WLAN: {0}": "No steady Wi-Fi: {0}",
+  "Bis dorthin reicht kein Router richtig. Ein weiterer Router hilft, wenn er näher an {0} steht, aber noch dort, wo der Empfang mindestens mittel ist. Miss dazu Stellen auf dem Weg dorthin.": "No router really reaches that far. A further router helps if it stands closer to {0}, but still where the signal is at least fair. Measure some spots on the way there.",
+  "{0}: kein stabiles WLAN. Auch das ist ein Ergebnis. Geh weiter, es wird gespeichert, sobald dein Gerät wieder verbunden ist.": "{0}: no steady Wi-Fi. That is a result too. Go on, it is saved as soon as your device is connected again.",
+  "Das dauert länger als sonst. Lass den Bildschirm an und bleib am selben Platz: Klappt es nicht, speichert die Karte gleich, dass hier kein stabiles WLAN ist.": "This is taking longer than usual. Keep the screen on and stay in the same place: if it does not work out, the card will soon save that there is no steady Wi-Fi here.",
+  "Gespeichert: {0}, {1}. Geh jetzt in den nächsten Raum.": "Saved: {0}, {1}. Now go to the next room."
 }

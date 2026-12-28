@@ -59,6 +59,7 @@ from .placement_model import (
     MAX_ROOMS,
     MAX_SAMPLES,
     MIN_SAMPLES,
+    NO_LEVEL_DBM,
     OTHER,
     POOR,
     Reading,
@@ -72,6 +73,7 @@ from .placement_model import (
     pick_station,
     room_from_store,
     room_level,
+    unsteady_level,
     valid_signal,
     with_room,
     without_room,
@@ -174,7 +176,7 @@ def _name(value: Any) -> str:
 
 def _bool(value: Any) -> bool:
     if not isinstance(value, bool):
-        raise RequestError(400, "invalid_request", field="restart", reason="invalid")
+        raise RequestError(400, "invalid_request", field="flag", reason="invalid")
     return value
 
 
@@ -455,11 +457,42 @@ class Placement:
                 confirmed=is_confirmed(run, len(routers)),
                 better=better,
             )
-            rooms = with_room(self.rooms, room)
-            if len(rooms) > MAX_ROOMS:
-                raise RequestError(409, "refused", reason="too_many")
-            await self._save(rooms)
-            self._readings = []
+            await self._keep(room)
+
+    async def _keep(self, room: Room) -> None:
+        rooms = with_room(self.rooms, room)
+        if len(rooms) > MAX_ROOMS:
+            raise RequestError(409, "refused", reason="too_many")
+        await self._save(rooms)
+        self._readings = []
+
+    async def async_keep_unsteady(self, mac: str, name: str) -> None:
+        """A room where no measurement came about, which is a result too.
+
+        The panel says so after some time without enough readings, if need be
+        later, once the phone has Wi-Fi again. The level is still only what
+        the routers heard.
+        """
+        async with self._lock:
+            heard = self._readings if mac == self._mac else []
+            level = unsteady_level(heard, self._clock())
+            lost = level is None or _signal_quality(level) == POOR
+            routers = _routers(self._hass)
+            last = heard[-1] if level is not None else None
+            known = last is not None and last.router_id in routers
+            await self._keep(
+                Room(
+                    id=uuid4().hex,
+                    name=name,
+                    signal=NO_LEVEL_DBM if level is None else level,
+                    router_id=last.router_id if known else "",
+                    router=routers[last.router_id][0].title if known else "",
+                    band=None,
+                    at=time.time(),
+                    confirmed=True,
+                    lost=lost,
+                )
+            )
 
     async def _better(self, mac: str, coordinator: Any) -> str | None:
         """Another router that hears the phone clearly better, from usteer.
@@ -606,13 +639,18 @@ class PlacementRoomView(_PlacementView):
     name = "api:openwrt_router:placement:room"
 
     async def post(self, request: web.Request) -> web.Response:
-        """``{"mac", "name"}``; answers with the overview."""
+        """``{"mac", "name", "unsteady"?}``; answers with the overview."""
 
         async def work(placement: Placement) -> None:
             body = await read_body(
-                request, {"mac": _mac, "name": _name}, required=("mac", "name")
+                request,
+                {"mac": _mac, "name": _name, "unsteady": _bool},
+                required=("mac", "name"),
             )
-            await placement.async_keep(body["mac"], body["name"])
+            if body.get("unsteady") is True:
+                await placement.async_keep_unsteady(body["mac"], body["name"])
+            else:
+                await placement.async_keep(body["mac"], body["name"])
 
         return await self._run(request, work)
 
