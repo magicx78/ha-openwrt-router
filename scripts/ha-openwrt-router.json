@@ -33,6 +33,9 @@
         "/proc/cpuinfo": [
           "read"
         ],
+        "/proc/stat": [
+          "read"
+        ],
         "/proc/net/arp": [
           "read"
         ],

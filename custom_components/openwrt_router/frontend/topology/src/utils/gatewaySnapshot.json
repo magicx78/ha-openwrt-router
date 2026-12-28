@@ -147,6 +147,7 @@
      }
     ],
     "cpu_load": 50.0,
+    "cpu_usage": null,
     "ddns_status": [],
     "events": [],
     "firmware": "24.10.0",

@@ -130,6 +130,14 @@ class TestSensorEntity:
         assert "uptime_seconds" in attrs
         assert attrs["uptime_seconds"] == 86400
 
+    def test_cpu_usage_is_unknown_until_measured(
+        self, mock_coordinator, mock_config_entry
+    ):
+        sensor = _make_sensor(mock_coordinator, mock_config_entry, "cpu_usage")
+        assert sensor.native_value is None
+        mock_coordinator.data.cpu_usage = 7.5
+        assert sensor.native_value == 7.5
+
     def test_cpu_load_value(self, mock_coordinator, mock_config_entry):
         sensor = _make_sensor(mock_coordinator, mock_config_entry, "cpu_load")
         assert sensor.native_value == 100.0

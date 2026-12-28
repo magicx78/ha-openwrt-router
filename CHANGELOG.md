@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.82.0] - 2026-12-28
+
 ### Added
 
 - **Roaming-Prüfung je WLAN** ([docs/wifi-roaming.md](docs/wifi-roaming.md)): Für jedes WLAN, das zwei oder mehr Router
@@ -13,6 +15,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Selbstheilung:** Wechselt ein Gerät ständig den Router oder hat es schwachen Empfang, und passen die
   Roaming-Einstellungen dieses Routers nicht zu den anderen, empfiehlt der Befund, sie anzugleichen. Es bleibt eine
   Empfehlung.
+- **Echte Prozessor-Auslastung je Router:** neuer Sensor „CPU-Auslastung“. Er zeigt, wie viel Rechenzeit der Router seit der
+  letzten Abfrage wirklich gebraucht hat. Der bisherige Sensor „CPU-Last“ bleibt; er zählt wartende Aufgaben und kann
+  ausschlagen, obwohl der Router kaum arbeitet.
+
+### Changed
+
+- **Panel, Karten und Hinweise nehmen die echte Auslastung:** die CPU-Anzeige samt Verlauf, der Hinweis auf hohe Last und das
+  seltenere Abfragen eines überlasteten Routers. Fehlt der Wert, gilt wie bisher die CPU-Last.
+- **Ein Leserecht mehr auf den Routern** (`/proc/stat`, nur lesen). Beim ersten Start nach dem Update schreibt die Integration
+  die Rechte-Datei auf jedem Router einmal neu, wie bei früheren Änderungen. Wer das automatische Schreiben ausgeschaltet hat,
+  behält die bisherige Anzeige.
 
 ### Fixed
 

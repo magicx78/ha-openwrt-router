@@ -714,12 +714,12 @@ const TERMS = {
     see: ['ram'],
     de: {
       title: 'CPU (Prozessor)',
-      text: 'Wie stark der Router gerade rechnen muss. Kurze Spitzen sind normal.',
+      text: 'Wie viel seiner Rechenzeit der Router seit der letzten Abfrage gebraucht hat. Kurze Spitzen sind normal.',
       tip: 'Bleibt der Wert lange über 80 %, kann der Router langsam werden.',
     },
     en: {
       title: 'CPU (processor)',
-      text: 'How hard the router is working right now. Short peaks are normal.',
+      text: 'How much of its processor time the router has used since the last check. Short peaks are normal.',
       tip: 'If it stays above 80% for long, the router can become slow.',
     },
   },

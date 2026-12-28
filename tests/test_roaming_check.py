@@ -191,6 +191,14 @@ def test_faults_per_router_for_self_healing():
     assert faults(results) == {"a": False, "b": True, "c": False}
 
 
+def test_the_same_note_on_every_router_is_no_setting_that_does_not_fit():
+    """Equal everywhere: "align it with the others" would be wrong advice."""
+    note = {"wpa_disable_eapol_key_retries": "1", "encryption": "psk-mixed"}
+    results = check_networks({"home": [sender("a", **note), sender("b", **note)]}, USTEER)
+    assert "key_retries" in bad(results[0])
+    assert faults(results) == {"a": False, "b": False}
+
+
 def test_public_answer_hides_names_and_entry_ids_unless_admin():
     results = check_networks({"secret-name": [sender("a"), sender("b")]}, USTEER)
     for_all = public(results, names=False)

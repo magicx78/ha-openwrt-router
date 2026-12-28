@@ -56,12 +56,17 @@ async def walk(
     admin: bool = True,
     max_pages: int = 60,
 ) -> list[dict[str, Any]]:
-    """Every page of one window, as the panel walks it with ``next_until``."""
+    """Every page of one window, as the panel walks it with ``next_until``.
+
+    Without the time budget of a source (2 s of real time): on a slow machine
+    one page came back unreadable, which ended the walk without its marks.
+    """
     bodies: list[dict[str, Any]] = []
     until = params["until"]
     while True:
         query = tm_query.parse_query({**params, "until": until}, now)
-        body = await tm_query.async_timeline(hass, query, admin=admin, now=now)
+        with patch.object(tm_sources, "_check"):
+            body = await tm_query.async_timeline(hass, query, admin=admin, now=now)
         bodies.append(body)
         if body["next_until"] is None:
             return bodies

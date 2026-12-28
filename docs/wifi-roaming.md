@@ -55,7 +55,8 @@ Der usteer-Stand ist der der Client-Stabilität.
 ## Selbstheilung
 
 Der Ablauf „Client“ (G) hat den Schritt „Roaming-Einstellungen“. Passt bei dem Router des Vorfalls eine Regel nicht
-(„passt nicht“ oder „Hinweis“, außer „Das erste WPA“ und „Alte Schlüssellisten“), kommt zur bisherigen Empfehlung
+(„passt nicht“ oder „Hinweis“, außer „Das erste WPA“, „Schlüssel-Nachrichten“ und „Alte Schlüssellisten“, die nichts zwischen
+den Routern vergleichen), kommt zur bisherigen Empfehlung
 „Roaming-Einstellungen dieses Routers an die der anderen angleichen“ dazu. Das gilt bei ständigem Wechsel, schwachem
 Signal und unbekannter Ursache, nicht bei einer Ursache am Gerät oder einem ausgefallenen Access Point. Es bleibt eine
 Empfehlung: Die Selbstheilung ändert keine WLAN-Einstellung.

@@ -363,6 +363,7 @@ def build_topology_snapshot(
                 "wan_proto": data.wan_status.get("proto", ""),
                 "wan_connected": data.wan_connected,
                 "uptime": data.uptime if data.uptime else None,
+                "cpu_usage": getattr(data, "cpu_usage", None),
                 "cpu_load": data.cpu_load,
                 "mem_usage": _calc_mem_usage(data.memory),
                 "port_stats": _slim_port_stats(

@@ -570,6 +570,9 @@
       "client_count": {
         "name": "Connected Clients"
       },
+      "cpu_usage": {
+        "name": "CPU Usage"
+      },
       "cpu_load": {
         "name": "CPU Load"
       },

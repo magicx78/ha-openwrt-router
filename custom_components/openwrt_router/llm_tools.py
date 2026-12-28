@@ -494,6 +494,7 @@ async def network_overview(
                 {
                     "polled_at": out.iso_time(getattr(data, "last_seen", None), ctx.tz),
                     "uptime_s": _int(getattr(data, "uptime", None)),
+                    "cpu_usage_pct": _num(getattr(data, "cpu_usage", None)),
                     "cpu_load_pct": _num(getattr(data, "cpu_load", None)),
                     "memory_pressure_pct": _num(pressure.get("pressure_pct")),
                     "clients": _int(getattr(data, "client_count", None)),
@@ -662,6 +663,7 @@ async def router_detail(
             {
                 "polled_at": out.iso_time(getattr(data, "last_seen", None), ctx.tz),
                 "uptime_s": _int(getattr(data, "uptime", None)),
+                "cpu_usage_pct": _num(getattr(data, "cpu_usage", None)),
                 "cpu_load_pct": _num(getattr(data, "cpu_load", None)),
                 "load_average": [_num(v, 2) for v in list(load)[:3]],
                 "memory_pressure_pct": _num(pressure.get("pressure_pct")),

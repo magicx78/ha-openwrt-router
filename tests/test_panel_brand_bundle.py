@@ -196,6 +196,10 @@ BUNDLE_VERSIONS = {
     "50c33c4896f569f67e6eefd9cd0b6b727dfc1f4eb6c0c5456b2e45a520e149a1": "20261228-look-4",
     # roaming check per Wi-Fi network in the Wi-Fi tuning (both views)
     "1c04538209fe073f8bace1cf44c9313f87e574c46405540b5e3241f0e14c438c": "20261228-roaming-1",
+    # real CPU use instead of the load average
+    "4184c143a601f2b6a53e43d54f1cca5dfd663f0b939f1bbc414556c8c2a5b01f": "20261228-cpu-1",
+    # both together (1.82.0)
+    "a877448dfac4394f30b831b902a43fd3fc15be9d8b1cc8e412756b2706dfc024": "20261228-roaming-cpu-1",
 }
 
 CDN_HOSTS = (

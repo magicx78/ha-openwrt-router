@@ -111,6 +111,8 @@ from .const import (
     RAM_PRESSURE_HOLD_SECONDS,
     SCAN_INTERVAL_SECONDS,
     SSH_FALLBACK_INTERVAL_SECONDS,
+    THROTTLE_CPU_LOAD,
+    THROTTLE_CPU_USAGE,
     THROTTLED_INTERVAL_SECONDS,
     TOPOLOGY_SNAPSHOT_INTERVAL_CYCLES,
     TOPOLOGY_SNAPSHOT_MAX,
@@ -442,7 +444,9 @@ def _log_batch(
 
 
 def _cpu_load_basis(data: OpenWrtCoordinatorData) -> str:
-    """Describe what a cpu_load percentage refers to (throttle log lines)."""
+    """Describe what a cpu_percent value refers to (throttle log lines)."""
+    if data.cpu_usage is not None:
+        return "processor time since the last poll"
     if data.cpu_cores:
         basis = f"{data.cpu_cores} core(s)"
     else:
@@ -458,6 +462,8 @@ class OpenWrtCoordinatorData:
     Attributes:
         router_info: Static board information (model, hostname, release).
         uptime: System uptime in seconds.
+        cpu_usage: Real processor use since the previous poll in %, None =
+            not measured (first poll, right missing, SSH fallback).
         cpu_load: 1-minute load as % of total CPU capacity (load average
             divided by cpu_cores; above 100 the run queue exceeds the cores).
         cpu_cores: Logical CPU count used for cpu_load, None = unknown (then
@@ -481,6 +487,7 @@ class OpenWrtCoordinatorData:
         """Initialise with sensible defaults."""
         self.router_info: dict[str, Any] = {}
         self.uptime: int = 0
+        self.cpu_usage: float | None = None
         self.cpu_load: float = 0.0
         self.cpu_load_5min: float = 0.0
         self.cpu_load_15min: float = 0.0
@@ -617,11 +624,17 @@ class OpenWrtCoordinatorData:
         self.consecutive_failures: int = 0
         self.last_seen: datetime | None = None
 
+    @property
+    def cpu_percent(self) -> float:
+        """Real CPU use where it is measured, else the load per core, in %."""
+        return self.cpu_load if self.cpu_usage is None else self.cpu_usage
+
     def as_dict(self) -> dict[str, Any]:
         """Return data as a plain dict (used for diagnostics)."""
         return {
             KEY_ROUTER_INFO: self.router_info,
             KEY_UPTIME: self.uptime,
+            "cpu_usage": self.cpu_usage,
             KEY_CPU_LOAD: self.cpu_load,
             "cpu_load_5min": self.cpu_load_5min,
             "cpu_load_15min": self.cpu_load_15min,
@@ -1121,6 +1134,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                 self.api.get_router_status, {}, "router status"
             )
             data.uptime = status.get("uptime", 0)
+            data.cpu_usage = status.get("cpu_usage")
             data.cpu_load = status.get("cpu_load", 0.0)
             data.cpu_load_5min = status.get("cpu_load_5min", 0.0)
             data.cpu_load_15min = status.get("cpu_load_15min", 0.0)
@@ -1332,7 +1346,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             self._cpu_history.append(
                 {
                     "ts": int(_time.time()),
-                    "cpu": round(data.cpu_load, 1),
+                    "cpu": round(data.cpu_percent, 1),
                     "mem": mem_pct,
                     # 5-min load (same unit as "cpu"), for the panel's load line
                     "load5": round(data.cpu_load_5min, 1),
@@ -1514,12 +1528,15 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         # SSH fallback: repair issue, polling reduced to 5 minutes meanwhile
         self._sync_ssh_fallback_issue()
 
-        # Adaptive polling: double interval when router is overloaded (load > 100%),
-        # restore normal interval once load drops back below 80%. cpu_load is
-        # per core (% of total CPU capacity), so > 100% means the run queue
-        # really exceeds the cores — not just a load average above 1.0.
-        cpu = data.cpu_load
-        if not self._throttled and cpu > 100:
+        # Adaptive polling: double interval when the router is overloaded,
+        # normal interval once it has calmed down. The load average can spike
+        # on an idle router (the kernel samples it every 5 s), so it only
+        # decides where the real CPU use is not measured.
+        cpu = data.cpu_percent
+        start, stop = (
+            THROTTLE_CPU_LOAD if data.cpu_usage is None else THROTTLE_CPU_USAGE
+        )
+        if not self._throttled and cpu > start:
             self._throttled = True
             _LOGGER.warning(
                 "%s: CPU load %.0f%% (%s) — reducing poll frequency to %ds",
@@ -1528,7 +1545,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                 _cpu_load_basis(data),
                 THROTTLED_INTERVAL_SECONDS,
             )
-        elif self._throttled and cpu < 80:
+        elif self._throttled and cpu < stop:
             self._throttled = False
             _LOGGER.info(
                 "%s: CPU load %.0f%% (%s) — restoring normal poll frequency (%ds)",
@@ -2227,7 +2244,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._prev_wan_connected = data.wan_connected
 
         # CPU spike (>= 80%) / recovery (< 65%)
-        cpu = data.cpu_load
+        cpu = data.cpu_percent
         if not self._cpu_warn_active and cpu >= 80:
             self._cpu_warn_active = True
             self._event_history.appendleft(

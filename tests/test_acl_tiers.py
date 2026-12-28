@@ -94,7 +94,7 @@ OPTS_ON = {OPTION_CONFIG_BACKUP_ENABLED: True}
 
 # sha256 of json.dumps(RPCD_ACL_CONTENT, indent=2) — the exact bytes ensure_acl
 # writes — computed from the file at 62cd6c8, before the tier work.
-V8_SHA256 = "c774021615dbc83d2241b96666b864675383132f0147ad5496f8d1fc0bb71df1"
+V8_SHA256 = "0b1fb6f50fb0648b2a36c260548fb4f2f05528efdfa00f3a83c25cd86d2a72a5"
 
 
 def _scan_right() -> AclRight:
@@ -171,7 +171,7 @@ def _execs(api):
 
 class TestDefaultPathUnchanged:
     def test_v8_content_and_version_untouched(self):
-        assert ACL_VERSION == 8
+        assert ACL_VERSION == 9
         assert hashlib.sha256(V8_TEXT.encode()).hexdigest() == V8_SHA256
         # v8 still reads iwinfo scan — removing it is only part of the offer.
         assert "scan" in RPCD_ACL_CONTENT["root"]["read"]["ubus"]["iwinfo"]

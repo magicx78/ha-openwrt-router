@@ -4,6 +4,12 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### Echte Prozessor-Auslastung (2026-12-28)
+
+- [x] Mit Ja des Nutzers gebaut: Rechenzeit aus `/proc/stat` zwischen zwei Abfragen, Leserecht in der Rechte-Datei (v9), Sensor
+  „CPU-Auslastung“, Anzeige im Panel, Drosselung und Hinweise. Die Vorprüfung der Selbstheilung und die Pause der Funkanalyse
+  gehen weiter nach dem Load, weil ihre Grenzen dafür gemessen und geprüft sind.
+
 ### Funkanalyse an ap3 (2026-12-28, docs/plans/2026-12-21-wlan-funkanalyse-last.md)
 
 - [x] Nach 24 Stunden ausgewertet, samt Gegenprobe ohne Funkanalyse (Abschnitt 6.1): Sie belastet den Router nicht messbar.

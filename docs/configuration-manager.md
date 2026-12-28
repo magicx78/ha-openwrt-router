@@ -510,7 +510,7 @@ actions:
 
 ## 9. Berechtigungen auf dem Router
 
-Die Standard-ACL der Integration (v8) enthält die Rechte für das Archiv **nicht**. Das Backup
+Die Standard-ACL der Integration (v9) enthält die Rechte für das Archiv **nicht**. Das Backup
 braucht die ACL-Stufe `config_backup_read` mit diesen rpcd-Rechten (alle nur **lesend**):
 
 - `cgi-io: backup` (das Archiv über `cgi-backup`);

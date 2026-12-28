@@ -114,6 +114,8 @@ def _file_read(params: dict[str, Any]) -> Any:
     path = params.get("path", "")
     if path == "/proc/cpuinfo":
         return {"data": "processor\t: 0\nprocessor\t: 1\n"}
+    if path == "/proc/stat":
+        return {"data": "cpu  10 0 10 80 0 0 0 0 0 0\n"}
     if path == "/proc/net/arp":
         header_only = _PROC_NET_ARP.splitlines()[0] + "\n"
         return {"data": header_only if _MODE["empty_tables"] else _PROC_NET_ARP}

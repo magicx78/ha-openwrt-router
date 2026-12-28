@@ -277,8 +277,8 @@ def faults(results: Iterable[Mapping[str, Any]]) -> dict[str, bool]:
     False: the router sends a network with roaming and every check that
     names routers passed. A router that only sends networks without roaming
     is not in the answer: nothing is known about it. ``unknown`` and the
-    notes that are no error of the settings (old WPA, hand-made key lists)
-    count as "fits".
+    notes that compare nothing between routers (old WPA, handshake frames not
+    repeated, hand-made key lists) count as "fits".
     """
     out: dict[str, bool] = {}
     for result in results:
@@ -288,6 +288,7 @@ def faults(results: Iterable[Mapping[str, Any]]) -> dict[str, bool]:
         for check in result.get("checks", ()):
             if check["state"] in (STATE_FAULT, STATE_HINT) and check["id"] not in (
                 CHECK_OLD_WPA,
+                CHECK_RETRIES,
                 CHECK_OLD_KEYS,
             ):
                 bad.update(check["entry_ids"])

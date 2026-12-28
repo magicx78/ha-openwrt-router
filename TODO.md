@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.81.0
+Stand: 2026-12-28 · Version: v1.82.0
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -97,6 +97,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   VLAN des Anbieters, Startdatei von Hand in LuCI hochladen. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **WLAN-Liste nach dem Schalten:** Beim nächsten Schalten eines WLANs nachsehen, dass spätestens nach zwei Abfragen alle WLANs
   des Routers und ihre Geräte in Home Assistant stehen. (Urlaubsmodus)
+- [ ] **Echte Prozessor-Auslastung ansehen:** Nach dem Update nachsehen, dass alle Router die neue Rechte-Datei haben und der Sensor
+  „CPU-Auslastung“ einen Wert zeigt, und ihn bei einem Lastschub mit „CPU-Last“ vergleichen. (Netzwerkdiagnose)
 - [ ] **DHCP: Bereich, Optionen und Verteiler freigeben** (docs/dhcp.md, „Freigabe“): liefen noch nie an einem echten Router. Erst
   mit Ja des Nutzers eine kleine Änderung an einem Router und zurück. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
@@ -304,13 +306,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-Kann sofort gebaut werden.
+Kann sofort gebaut werden. Zurzeit ist hier nichts offen.
 
-- [ ] **Echte Prozessor-Auslastung zeigen:** „CPU-Last“ ist der Load des Routers geteilt durch die Kerne und kann
-  regelmäßig ausschlagen, obwohl der Prozessor kaum arbeitet (docs/plans/2026-12-21-wlan-funkanalyse-last.md, Abschnitt 6.1).
-  Bauen: Rechenzeit aus `/proc/stat` zwischen zwei Abfragen, dafür ein Leserecht mehr in der Rechte-Datei. Drosselung und
-  Hinweise zur hohen Last sollen dann diesen Wert nehmen, sonst wie bisher den Load. Die Rechte-Datei ändert sich dabei auf
-  allen Routern, deshalb erst mit Ja des Nutzers. (Network Diagnostics / Netzwerkdiagnose)
 
 ## In einem eigenen Thread oder Pull-Request
 

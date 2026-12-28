@@ -987,7 +987,10 @@ class TestCpuThrottlePerCore:
 
         ``load_avgs`` holds one 1-minute load average per poll.
         """
-        from custom_components.openwrt_router.api import OpenWrtAPI
+        from custom_components.openwrt_router.api import (
+            OpenWrtAPI,
+            OpenWrtMethodNotFoundError,
+        )
 
         real = OpenWrtAPI(
             host="192.0.2.1",
@@ -1005,6 +1008,8 @@ class TestCpuThrottlePerCore:
                 return {"uptime": 1, "load": [raw, raw, raw], "memory": {}}
             if (obj, method, params) == ("file", "read", {"path": "/proc/cpuinfo"}):
                 return {"data": _CPUINFO_DUAL}
+            if (obj, method, params) == ("file", "read", {"path": "/proc/stat"}):
+                raise OpenWrtMethodNotFoundError("blocked")  # before ACL v9
             raise AssertionError(f"unexpected ubus call {obj}/{method}")
 
         real._call = AsyncMock(side_effect=_call)
@@ -1067,6 +1072,28 @@ class TestCpuThrottlePerCore:
         assert data.cpu_load == 75.0
         assert coord._throttled is False
         assert coord.update_interval == timedelta(seconds=SCAN_INTERVAL_SECONDS)
+
+    @pytest.mark.asyncio
+    async def test_real_cpu_use_decides_where_it_is_measured(self, caplog):
+        """A load spike of an idle router changes nothing, real work does."""
+        coord, api = _make_coordinator()
+        api.uses_ssh_fallback = False
+        api.reset_ssh_fallback_flag = MagicMock()
+        seen = []
+        # (load per core, real use)
+        polls = [(130.0, 3.0), (20.0, 95.0), (20.0, 80.0), (130.0, 70.0), (130.0, None)]
+        for load, usage in polls:
+            api.get_router_status = AsyncMock(return_value={
+                "uptime": 1, "cpu_load": load, "cpu_usage": usage, "memory": {},
+            })
+            with caplog.at_level("WARNING"):
+                data = await coord._async_update_data()
+            seen.append((data.cpu_percent, coord._throttled))
+        assert seen == [
+            (3.0, False), (95.0, True), (80.0, True), (70.0, False), (130.0, True),
+        ]
+        assert [p["cpu"] for p in coord._cpu_history][-5:] == [3.0, 95.0, 80.0, 70.0, 130.0]
+        assert "processor time since the last poll" in caplog.text
 
     @pytest.mark.asyncio
     async def test_unknown_core_count_is_named_in_the_log(self, caplog):
