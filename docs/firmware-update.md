@@ -130,7 +130,12 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 
    Noch nicht in der Prüfung: Eigene Dienste verlieren beim Update ihren Autostart (`/etc/rc.d`), auch wenn das Skript
    selbst in `/etc/sysupgrade.conf` steht. Den Link dort mit eintragen oder den Dienst danach neu einschalten.
-5. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+5. Ein Gerät mit wenig Speicher, das nur per Mesh erreichbar ist. **Erledigt am 2026-12-28** mit einem AVM FRITZ!WLAN
+   Repeater 1750E (64 MB, rund 20 MB frei), 25.12.2 auf 25.12.7: weniger als 5 Minuten bis zur Rückkehr. Mesh, WLAN,
+   Geräte und ein eigener Dienst liefen danach wie vorher. Kommt so ein Gerät nicht zurück, hilft nur ein Kabel vor Ort.
+6. Noch offen: Auf zwei Access Points war eine halbe Stunde nach dem Update kein Gerät im 5-GHz-WLAN, obwohl es sendet.
+   Mit einem Handy daneben prüfen.
+7. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 
 Code: `firmware_model.py` (Regeln), `firmware_shell.py` (Befehle), `firmware_engine.py` (Ablauf, Riegel),
 `firmware_views.py` (Routen), `frontend/topology/src/firmware/` (Bedienung).

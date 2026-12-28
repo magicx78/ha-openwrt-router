@@ -272,7 +272,7 @@ nicht im Diagnose-Werkzeug). (DECIDED in dieser Analyse)
 
 **Vorher (Ausgangswert):** 7 Tage aus dem Recorder, keine Zusatzmessung nötig.
 
-- `sensor.secureap_ap3_cpu_last`, `…_cpu_last_5_minuten`, `…_cpu_last_15_minuten` als
+- `sensor.beispiel_ap3_cpu_last`, `…_cpu_last_5_minuten`, `…_cpu_last_15_minuten` als
   Stundenstatistik (Mittel, Max) über `ha_get_history` mit `source=statistics`.
 - Poll-Takt: Abstand der `last_updated` von `…_cpu_last` (60 s normal, 120 s gedrosselt).
 - Log: Anzahl „CPU load … reducing poll frequency“ für ap3 (`ha_get_logs`, Suche).

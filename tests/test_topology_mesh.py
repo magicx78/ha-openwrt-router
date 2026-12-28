@@ -335,7 +335,7 @@ class TestDetectInterRouterEdges:
             sta_interfaces=[
                 {"ifname": "wlan1-sta", "mode": "sta",
                  "mac": "RP:STA:00:00:00:02", "bssid": "GW:AP:00:00:00:01",
-                 "ssid": "sECUREaP", "signal": -58},
+                 "ssid": "Beispiel", "signal": -58},
             ],
         )
         router_data = [
@@ -370,7 +370,7 @@ class TestDetectInterRouterEdges:
             sta_interfaces=[
                 {"ifname": "wlan1-sta", "mode": "sta",
                  "mac": "RP:STA:00", "bssid": "GW:AP:00",
-                 "ssid": "sECUREaP", "signal": -58},
+                 "ssid": "Beispiel", "signal": -58},
             ],
             # WAN port without carrier → wireless backhaul
             port_stats=[
@@ -414,7 +414,7 @@ class TestDetectInterRouterEdges:
             sta_interfaces=[
                 {"ifname": "wlan1-sta", "mode": "sta",
                  "mac": "AP3:STA:00", "bssid": "GW:AP:00",
-                 "ssid": "sECUREaP", "signal": -55},
+                 "ssid": "Beispiel", "signal": -55},
             ],
             port_stats=[
                 {"name": "wan", "up": True, "speed_mbps": 1000},
@@ -488,7 +488,7 @@ class TestDetectInterRouterEdges:
             sta_interfaces=[
                 {"ifname": "wlan0-sta", "mode": "sta",
                  "mac": "RP:STA:GENUINE", "bssid": "GW:AP:5G",
-                 "ssid": "sECUREaP", "signal": -65},
+                 "ssid": "Beispiel", "signal": -65},
             ],
             port_stats=[
                 {"name": "wan", "up": False, "speed_mbps": None},
@@ -825,7 +825,7 @@ def _apply(nodes, devices=None, trackers=None):
 
 
 class TestApplyHaNames:
-    MAC = "dc:e5:5b:44:8d:9f"
+    MAC = "dc:e5:5b:00:00:01"
 
     def test_user_device_name_wins(self):
         node = _client_node(self.MAC, hostname="nest-hub")
@@ -848,7 +848,7 @@ class TestApplyHaNames:
         _apply(
             [node],
             devices={self.MAC: _device("Google Nest Hub")},
-            trackers=[_tracker("01ENTRY_tracker_dce55b448d9f", "Wohnzimmer Hub")],
+            trackers=[_tracker("01ENTRY_tracker_dce55b000001", "Wohnzimmer Hub")],
         )
         assert node["attributes"]["ha_name"] == "Wohnzimmer Hub"
         assert node["attributes"]["ha_name_source"] == "user"
@@ -861,7 +861,7 @@ class TestApplyHaNames:
         assert node["attributes"]["ha_manufacturer"] == "Shelly"
 
     def test_mac_spelling_is_normalised(self):
-        node = _client_node("DC-E5-5B-44-8D-9F")
+        node = _client_node("DC-E5-5B-00-00-01")
         _apply([node], devices={self.MAC: _device("Nest")})
         assert node["attributes"]["ha_name"] == "Nest"
 
@@ -882,7 +882,7 @@ class TestApplyHaNames:
 
     def test_mac_like_device_name_does_not_win(self):
         node = _client_node(self.MAC, hostname="nest-hub")
-        _apply([node], devices={self.MAC: _device("DC:E5:5B:44:8D:9F", manufacturer="Google")})
+        _apply([node], devices={self.MAC: _device("DC:E5:5B:00:00:01", manufacturer="Google")})
         assert "ha_name" not in node["attributes"]
         assert node["attributes"]["ha_manufacturer"] == "Google"
 
