@@ -134,12 +134,12 @@ _SCENARIOS = {
 # its bytes, the SSH commands by their sha256, and the result. Comparing the
 # two variants with each other would not notice a change made to both.
 _ACL_PATH = "/usr/share/rpcd/acl.d/ha-openwrt-router.json"
-_V8_BYTES = "sha256:c774021615dbc83d2241b96666b864675383132f0147ad5496f8d1fc0bb71df1"
+_V8_BYTES = "sha256:0b1fb6f50fb0648b2a36c260548fb4f2f05528efdfa00f3a83c25cd86d2a72a5"
 _READ = ("file", "read", {"path": _ACL_PATH})
 _WRITE = ("file", "write", {"path": _ACL_PATH, "data": _V8_BYTES})
 _RESTART = ("file", "exec", {"command": "/etc/init.d/rpcd", "params": ["restart"]})
 _SSH_DEPLOY = (
-    "sha256:2f6b32bd90246670829f4b0f46b7ecb48215c81bf04146d34f6512fad253eafe",
+    "sha256:c074d84dbb60d0a48423dfb8adb8636ac084ab5f08022977ce880300d43d582f",
     {"timeout": 15.0},
 )
 _EXPECTED = {

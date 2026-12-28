@@ -14,12 +14,12 @@ three procd services. The real ``OpenWrtAPI`` and ``OpenWrtCoordinator``
 poll twice without SSH fallback (SSH raises), then every platform is set
 up. ``{entry}`` stands for the config entry id.
 
-Covered (132 unique_ids; the lists equal those of origin/main = 1.49.3,
+Covered (133 unique_ids; the lists equal those of origin/main = 1.49.3,
 except the traffic router sensors, which 1.49.3 did not create here, and
-the later update entity ``<entry>_openwrt_release`` and
+the later update entity ``<entry>_openwrt_release``, ``<entry>_cpu_usage`` and
 the network light ``openwrt_router_fleet_network_light``):
 
-* ``EXPECTED``, 111 entities, Enterprise modules off: sensor 93 (33 static
+* ``EXPECTED``, 112 entities, Enterprise modules off: sensor 94 (34 static
   incl. WAN, router status and channel plan; 16 interface byte/rate for
   ``br-lan``, ``lo``, ``wan``, ``wan6``; 8 port for ``lan1``, ``wan``; 32 AP
   detail for three APs and one STA; 1 DHCP pool; 2 topology;
@@ -37,7 +37,7 @@ the network light ``openwrt_router_fleet_network_light``):
 * ``EXPECTED_SELF_HEALING``, 8 (1.53.0, package K1): Self-Healing running
   (its default): 6 fleet sensors and 1 fleet binary sensor
   ``openwrt_router_fleet_*`` plus the router's ``<entry>_self_healing_mode``,
-  appended after the 132 above, which stay the same; with Self-Healing off
+  appended after the 133 above, which stay the same; with Self-Healing off
   the lists are exactly ``EXPECTED``.
 
 Not covered: the Enterprise modules WiFi RF, Diagnose, Security Center and
@@ -78,6 +78,7 @@ EXPECTED: dict[str, list[str]] = {
         "{entry}_uptime",
         "{entry}_wan_status",
         "{entry}_client_count",
+        "{entry}_cpu_usage",
         "{entry}_cpu_load",
         "{entry}_memory_usage",
         "{entry}_memory_total",

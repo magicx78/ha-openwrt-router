@@ -72,7 +72,7 @@ Je Router hält der Core eine Liste von Fähigkeiten mit Zustand (`available`, `
   Neuladen. Achtung: ein Konfigurations-Backup enthält **alle** Router-Geheimnisse,
   darunter `/etc/shadow` (Passwort-Hashes aller Router-Logins) und private Schlüssel
   (SSH-Host-Keys, VPN- und TLS-Schlüssel).
-- **`rf.*` aus der ACL:** Mit der normalen ACL (v8) ist `rf.scan` verfügbar;
+- **`rf.*` aus der ACL:** Mit der normalen ACL (v9) ist `rf.scan` verfügbar;
   `rf.txpowerlist` und `rf.survey` sind `unavailable` mit Grund `permission_denied` und der
   Liste der fehlenden Rechte. Ist die ACL unbekannt (noch nicht gelesen, nicht lesbar),
   stehen alle drei auf `unknown` mit Begründung.
@@ -103,12 +103,12 @@ Export, ACL-Angebot und SSH-Pin bedient seit 1.45.0 das Panel „Enterprise → 
 
 ### Gestufte ACL (nur Angebot)
 
-Die Integration schreibt beim Start wie bisher ihre rpcd-ACL v8. Zusätzliche Rechte (zum
+Die Integration schreibt beim Start wie bisher ihre rpcd-ACL v9. Zusätzliche Rechte (zum
 Beispiel für Funkkanal-Messungen) gibt es nur als **Angebot**: ein Admin beantragt die
 Stufen, sieht Unterschied und Risiken, gibt frei. Dann sichert der Core die alte Datei,
 schreibt die neue, startet rpcd einmal neu, prüft die Capabilities neu und schreibt
 Befehl und Rückweg (`rollback_command`) ins Sicherheits-Log. Eine so verteilte ACL bleibt
-bei jedem HA-Neustart erhalten; sie wird nicht mehr auf v8 zurückgesetzt. Muss das
+bei jedem HA-Neustart erhalten; sie wird nicht mehr auf v9 zurückgesetzt. Muss das
 Schreiben über SSH laufen, dann nur über den gepinnten Weg (unten); ohne bestätigten
 Host-Key wird abgelehnt.
 

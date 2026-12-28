@@ -1,4 +1,4 @@
-# Gestufte rpcd-ACL (ACL v9, nur als Angebot) und SSH-Host-Key-Pinning
+# Gestufte rpcd-ACL (ACL v10, nur als Angebot) und SSH-Host-Key-Pinning
 
 Stand: 2026-11-18. Code: `custom_components/openwrt_router/acl_provisioning.py`
 (Block „Tiered ACL“ am Dateiende) und `api.py` (Block „Config/backup path: SSH with
@@ -10,9 +10,9 @@ ACL-Verteilen über den Core). Tests: `tests/test_acl_tiers.py`,
 ## 1. Grundsatz
 
 - Der **automatische Weg bleibt unverändert**: `ensure_acl()` schreibt beim Start weiter
-  genau ACL v8 (`RPCD_ACL_CONTENT`, `ACL_VERSION = 8`). Die Tests prüfen das byteweise
+  genau ACL v9 (`RPCD_ACL_CONTENT`, `ACL_VERSION = 9`). Die Tests prüfen das byteweise
   (sha256 der geschriebenen Datei = Stand `62cd6c8`).
-- Die gestufte ACL v9 ist **nur ein Angebot**. Kein Code schreibt sie von sich aus.
+- Die gestufte ACL v10 ist **nur ein Angebot**. Kein Code schreibt sie von sich aus.
   Schreiben kann nur `async_deploy_acl_offer()`, und nur mit einer
   `WriteAuthorization` für die Aktion `acl_deploy`, gebunden an diesen Router und an
   die Prüfsumme genau dieser ACL-Datei.
@@ -29,7 +29,7 @@ der an sein muss).
 
 | Stufe | Pflicht | Option | Rechte, die sie hinzufügt | Capabilities |
 |---|---|---|---|---|
-| `read` (Basis) | ja | – | alles aus ACL v8 (Lese- **und** Schreibteil) **ohne** `ubus iwinfo scan`, **plus** `ubus iwinfo txpowerlist` | `data.system_board`, `data.wireless`, `data.hostapd_clients`, `data.dhcp_leases`, `data.logs`, `data.iwinfo`, `data.services`, `data.uci`, `rf.txpowerlist` |
+| `read` (Basis) | ja | – | alles aus ACL v9 (Lese- **und** Schreibteil) **ohne** `ubus iwinfo scan`, **plus** `ubus iwinfo txpowerlist` | `data.system_board`, `data.wireless`, `data.hostapd_clients`, `data.dhcp_leases`, `data.logs`, `data.iwinfo`, `data.services`, `data.uci`, `rf.txpowerlist` |
 | `config_backup_read` | nein | `config_backup_enabled` | `read cgi-io: backup`; `read ubus rpc-sys: packagelist`; `read uci: network, wireless, firewall, dhcp, system, dropbear, uhttpd, rpcd, ddns, sqm, usteer, mwan3, upnpd, openvpn` | `config.cgi_backup`, `config.packagelist`, `config.uci_read` |
 | `rf_survey` | nein | – | `read ubus iwinfo: survey` | `rf.survey` |
 | `rf_scan` | nein | – | `read ubus iwinfo: scan` | `rf.scan` |
@@ -37,15 +37,15 @@ der an sein muss).
 Bewusst **nicht** enthalten: `iwinfo countrylist`, `iwinfo phyname`, jedes zusätzliche
 `file exec`, jedes `iw`.
 
-Die Basis enthält den Schreibteil von v8 unverändert (`network.wireless up/down`,
+Die Basis enthält den Schreibteil von v9 unverändert (`network.wireless up/down`,
 `network reload`, `file exec /etc/init.d/rpcd`). Ohne ihn würden WLAN-Schalter,
 „WLAN neu laden“ und der rpcd-Neustart nach einer ACL-Verteilung nicht mehr gehen.
 Die Basis wird aus `RPCD_ACL_CONTENT` abgeleitet; ein Test hält fest, dass der
-Unterschied zu v8 genau `-scan +txpowerlist` ist.
+Unterschied zu v9 genau `-scan +txpowerlist` ist.
 
 ### Risiken (Text für die UI, im Code englisch in `AclTier.risk`)
 
-- **`read`**: gleiche Rechte wie v8, ohne Funkscan, plus das reine Lesen der
+- **`read`**: gleiche Rechte wie v9, ohne Funkscan, plus das reine Lesen der
   Sendeleistungsstufen. Kein Zugriff auf Geheimnisse.
 - **`config_backup_read`**: **Gibt dem rpcd-Benutzer von Home Assistant Lesezugriff auf
   alle Geheimnisse des Routers.** Das Backup-Archiv enthält `/etc/shadow` (Passwort-Hashes
@@ -60,9 +60,9 @@ Unterschied zu v8 genau `-scan +txpowerlist` ist.
 ### Kennzeichnung auf dem Router
 
 Die Gruppenbeschreibung trägt eine Marke, die rpcd ignoriert:
-`Home Assistant openwrt_router integration, tiered ACL v9; tiers: read,rf_scan`.
+`Home Assistant openwrt_router integration, tiered ACL v10; tiers: read,rf_scan`.
 `parse_tiered_acl()` liest sie, `classify_deployed_acl()` liefert `missing`,
-`legacy_current` (genau v8), `tiered_current`, `tiered_other` oder `foreign`.
+`legacy_current` (genau v9), `tiered_current`, `tiered_other` oder `foreign`.
 
 ## 3. Angebot zeigen, freigeben, verteilen
 
@@ -131,14 +131,14 @@ existiert):
 
 - mit Sicherung: `cp -p <backup> /usr/share/rpcd/acl.d/ha-openwrt-router.json && /etc/init.d/rpcd restart`
 - ohne vorherige Datei: `rm -f /usr/share/rpcd/acl.d/ha-openwrt-router.json && /etc/init.d/rpcd restart`
-  (beim nächsten HA-Start schreibt `ensure_acl` wieder v8)
+  (beim nächsten HA-Start schreibt `ensure_acl` wieder v9)
 
 `previous_content` und `previous_checksum` der alten Datei stehen im Ergebnis, damit HA
 eine Kopie hat. Befehl und Rückweg gehören ins Änderungsprotokoll.
 
 ## 4. Zusammenspiel mit `ensure_acl` (wichtig vor dem Freischalten)
 
-`ensure_acl()` vergleicht beim Start die Datei mit v8 und **überschreibt alles andere**,
+`ensure_acl()` vergleicht beim Start die Datei mit v9 und **überschreibt alles andere**,
 also auch eine freigegebene gestufte ACL (Test
 `test_ensure_acl_still_replaces_a_tiered_acl_with_v8`). Deshalb gibt es
 `ensure_acl_respecting_offer(api, *, observe=None)`: lässt jede Datei mit der Marke in
@@ -148,10 +148,10 @@ Ruhe (`reason = tiered_kept`) und verhält sich für alle anderen genau wie `ens
 im Config-Flow (Checkliste) rufen `ensure_acl_respecting_offer`. Es nutzt dasselbe eine
 `file/read`, das `ensure_acl` ohnehin macht (`ensure_acl_outcome`): **kein zusätzlicher
 Router-Aufruf.** Ohne gestufte ACL sind Aufrufe und geschriebene Bytes identisch mit
-`ensure_acl` (Test `test_respecting_offer_makes_exactly_the_calls_of_ensure_acl` für v8,
+`ensure_acl` (Test `test_respecting_offer_makes_exactly_the_calls_of_ensure_acl` für v9,
 fehlend, alt, kaputt, nicht erreichbar, Schreiben blockiert). Seit der Prüfung vom
 2026-11-18 vergleicht der Test beide Varianten mit wörtlichen Erwartungen aus 1.43
-(Pfad, Prüfsumme der v8-Bytes, SSH-Befehl und Timeout), nicht nur miteinander.
+(Pfad, Prüfsumme der v9-Bytes, SSH-Befehl und Timeout), nicht nur miteinander.
 
 **Behalten, aber sichtbar (Review PR #55, Punkt 5):** Still behalten wird eine gestufte
 ACL nur, wenn sie alle Basis-Leserechte gewährt (`rights_from_acl(acl) >=
@@ -165,7 +165,7 @@ damit er unter HA 2026.2.3 läuft). Er verschwindet beim nächsten Setup mit vol
 Rechten und beim Entladen; ist die ACL nicht lesbar (Ergebnis unbekannt), bleibt er
 unverändert. Auf diesem Pfad wird der Text mit `parse_acl_text` gelesen, also gelten
 `MAX_ACL_TEXT_BYTES` und `MAX_ACL_NESTING_DEPTH`: zu groß oder zu tief = `corrupted`, es
-wird v8 eingespielt (wie bei kaputtem JSON). Der Pfad ohne Angebot (reines v8) ist
+wird v9 eingespielt (wie bei kaputtem JSON). Der Pfad ohne Angebot (reines v9) ist
 unverändert, der wörtliche Aufruf-Test von oben läuft unverändert durch.
 
 Im Config-Flow nennt der Fehler den Grund, wenn nichts geschrieben wurde:
@@ -191,7 +191,7 @@ Events im Vertrag, Abschnitt 6.3 und 12.3.
   aus der beobachteten ACL: Recht vorhanden ⇒ `available`; fehlt es ⇒ `unavailable` /
   `permission_denied` mit `required_permissions` aus `missing_permissions(acl, name)`;
   ACL unbekannt (noch nicht gelesen, nicht lesbar, Transportfehler) ⇒ `unknown` mit
-  Grund. Mit plain v8: `rf.scan` verfügbar, die anderen beiden `permission_denied`.
+  Grund. Mit plain v9: `rf.scan` verfügbar, die anderen beiden `permission_denied`.
   Gesehen wird nur die Datei der Integration, keine anderen Dateien in `acl.d`.
 
 ## 6. Spätere Stufen (`security.`, `diag.`)
@@ -210,7 +210,7 @@ verbietet). Eine optionale Stufe darf nur enthalten:
 | `ubus`, `uci`, `cgi-io` und jeder andere Bereich außer `file` | nur ein exaktes Tripel `(Bereich, Objekt, Methode)` aus `OPTIONAL_TIER_ALLOWLIST` (was die eingebauten Stufen brauchen: `cgi-io backup`, `rpc-sys packagelist`, die genannten UCI-Configs, `iwinfo survey`, `iwinfo scan`) oder aus der Erweiterungstabelle `OPTIONAL_TIER_EXTENSIONS`; `rpc-sys`, `system`, `luci`, `uci`, `cgi-io` sonst nie |
 | `file` | nur Methode `read`, absoluter Pfad, der nach `posixpath.normpath` unverändert bleibt (kein `..`, kein `//`), unter `/proc/net/`, `/sys/class/net/` oder `/sys/class/ieee80211/` |
 
-Die Basis-Stufe `read` ist fest: sie wird aus ACL v8 abgeleitet und lässt sich über die
+Die Basis-Stufe `read` ist fest: sie wird aus ACL v9 abgeleitet und lässt sich über die
 Registry nicht erweitern (`base_tier_fixed`). Abgelehnt wird mit
 `AclTierRightRefusedError` (Unterklasse von `AclTierError`): `tier_id`, das abgelehnte
 `right` und `reason` (`write_section`, `pattern`, `not_allowlisted`, `file_method`,

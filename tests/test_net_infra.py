@@ -924,6 +924,13 @@ def test_snapshot_reads_measured_values() -> None:
     assert snap.dhcp_pools and snap.lldp
 
 
+def test_snapshot_prefers_the_real_cpu_use() -> None:
+    assert infra_snapshot(data(uptime=1, cpu_load=130.0, cpu_usage=4.5)).cpu_load == 4.5
+    assert infra_snapshot(data(uptime=1, cpu_load=13.0, cpu_usage=0.0)).cpu_load == 0.0
+    assert infra_snapshot(data(uptime=1, cpu_load=13.0, cpu_usage=None)).cpu_load == 13.0
+    assert infra_snapshot(data(uptime=0, cpu_load=0.0, cpu_usage=4.5)).cpu_load is None
+
+
 def test_snapshot_cpu_without_uptime_is_unknown() -> None:
     snap = infra_snapshot(data(uptime=0, cpu_load=0.0, memory_pressure={"x": 1}))
     assert snap.cpu_load is None and snap.memory_pressure is None

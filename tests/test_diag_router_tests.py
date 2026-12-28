@@ -612,7 +612,7 @@ def test_the_acl_the_project_writes_is_untouched() -> None:
     """A higher ACL version would write to every router at the next start."""
     from custom_components.openwrt_router.acl_provisioning import ACL_VERSION
 
-    assert ACL_VERSION == 8
+    assert ACL_VERSION == 9  # v9: /proc/stat, not for these tests
     assert api_module.DIAG_PING_COMMAND == "/bin/ping"
 
 

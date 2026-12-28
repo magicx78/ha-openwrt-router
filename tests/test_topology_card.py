@@ -64,6 +64,8 @@ BUNDLE_VERSIONS = {
     "30dc5f5540a4dffaabc3431ffb17e4560d945715f147b3441b20a9a7d5366182": "20261228-cards-look-1",
     # small card: four tiles two by two
     "1323f01a73b3481a24010e05a8c2ae31b22400e8a20c4ac7cb2234e5cc1cb22b": "20261228-cards-look-2",
+    # real CPU use instead of the load average
+    "1478424fadcd420796dfe5a02660f0200b34a1f2f6dd514a5c2b8a02044e8661": "20261228-cards-cpu-1",
 }
 
 

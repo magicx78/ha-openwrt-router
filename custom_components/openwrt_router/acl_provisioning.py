@@ -61,7 +61,10 @@ ACL_FILE_PATH = "/usr/share/rpcd/acl.d/ha-openwrt-router.json"
 # and /var/run to /tmp/run, so without the resolved patterns every such read
 # was denied (bridge FDB and ARP fell back to SSH on every poll). Older rpcd
 # only checks the requested path; both forms stay granted.
-ACL_VERSION = 8
+#
+# v9: adds file/read on /proc/stat (read only, counters without any personal
+# data) for the real processor use, see OpenWrtAPI._get_cpu_usage.
+ACL_VERSION = 9
 
 # Marker echoed by the SSH deploy command — _run_ssh() returns None for empty
 # stdout even on exit code 0, so success must be detectable from stdout alone.
@@ -103,6 +106,9 @@ RPCD_ACL_CONTENT: dict = {
                 # Core count to normalise the load average per core (v7),
                 # read once per setup — see OpenWrtAPI._get_cpu_cores.
                 "/proc/cpuinfo": ["read"],
+                # Processor time counters for the real CPU use (v9), read
+                # once per poll — see OpenWrtAPI._get_cpu_usage.
+                "/proc/stat": ["read"],
                 "/proc/net/arp": ["read"],
                 "/proc/net/nf_conntrack": ["read"],
                 # /proc/net -> /proc/self/net -> /proc/<pid>/net (v8, see above).
@@ -168,7 +174,7 @@ RPCD_ACL_CONTENT: dict = {
 class AclEnsureOutcome:
     """What one ensure run saw and did (1.44.0; for the core's rf.* view).
 
-    ``reason``: ``current`` (v8 already there), ``tiered_kept`` (an approved
+    ``reason``: ``current`` (v9 already there), ``tiered_kept`` (an approved
     tiered ACL, left alone), ``transient`` (read failed on a network blip,
     nothing written), ``write_off`` (a deploy was due, but the owner does not
     want writes), or the redeploy reason ``missing`` / ``outdated`` /
@@ -220,11 +226,11 @@ async def ensure_acl_outcome(
     """:func:`ensure_acl` with the outcome; ONE ``file/read`` either way.
 
     ``respect_offer``: a deployed tiered ACL (an approved offer) is left
-    alone instead of being replaced with v8. That decision uses the content
+    alone instead of being replaced with v9. That decision uses the content
     of the same read, so it adds no router call: with no tiered ACL on the
     router the calls and bytes are exactly those of :func:`ensure_acl`.
     On this path the text is parsed with :func:`parse_acl_text` (size and
-    nesting limits; a refused text counts as ``corrupted`` and v8 is
+    nesting limits; a refused text counts as ``corrupted`` and v9 is
     deployed, as for invalid JSON). A tiered ACL that lacks base read
     rights is still kept (only an approved offer changes it), but logged
     as a warning and reported in ``missing_base_rights`` (setup turns that
@@ -469,7 +475,7 @@ async def check_and_deploy_acl(api: OpenWrtAPI) -> bool:
 # Tiered ACL (next ACL version) — OFFERED ONLY, never deployed automatically
 # =====================================================================
 #
-# Everything above this line is the automatic path (ensure_acl, ACL v8) and
+# Everything above this line is the automatic path (ensure_acl, ACL v9) and
 # is unchanged. Everything below builds an *offer*: a base tier plus tiers
 # the user picks per router. Pure helpers (build_acl, acl_checksum,
 # describe_offer, ...) never touch a router. The single writing function,
@@ -480,7 +486,7 @@ async def check_and_deploy_acl(api: OpenWrtAPI) -> bool:
 # One file, one write and at most one rpcd restart per router for all tiers
 # together: that is the reason for the tier model.
 
-TIERED_ACL_VERSION: Final = 9
+TIERED_ACL_VERSION: Final = 10
 
 # Backups of the replaced ACL live next to acl.d, not in it: rpcd loads
 # acl.d/*.json, so a backup inside acl.d with a .json suffix would be active.
@@ -831,7 +837,7 @@ class AclTierRegistry:
         """Add a tier; refuse duplicates, a second base tier and unsafe rights.
 
         The base (mandatory) tier is fixed: only the built-in rights derived
-        from ACL v8 are accepted, so it cannot be used to widen the ACL.
+        from ACL v9 are accepted, so it cannot be used to widen the ACL.
         Optional tiers pass the allowlist (:func:`_forbidden_optional_right`);
         a refusal raises :class:`AclTierRightRefusedError` naming the right.
         """
@@ -846,7 +852,7 @@ class AclTierRegistry:
                     tier.tier_id,
                     extra[0] if extra else None,
                     "base_tier_fixed",
-                    "the base tier is derived from ACL v8 and cannot be changed",
+                    "the base tier is derived from ACL v9 and cannot be changed",
                 )
         else:
             for right in sorted(tier.rights):
@@ -916,9 +922,9 @@ class AclTierRegistry:
         }
 
 
-# Today's (v8) read rights minus the radio scan, plus txpowerlist. Derived
+# Today's (v9) read rights minus the radio scan, plus txpowerlist. Derived
 # from RPCD_ACL_CONTENT so the base tier can never drift from what the
-# integration reads; tests pin the exact difference to v8.
+# integration reads; tests pin the exact difference to v9.
 _SCAN_RIGHT: Final = AclRight("read", "ubus", "iwinfo", "scan")
 _TXPOWERLIST_RIGHT: Final = AclRight("read", "ubus", "iwinfo", "txpowerlist")
 
@@ -952,7 +958,7 @@ def _default_tiers() -> tuple[AclTier, ...]:
             ),
             rights=_base_read_rights(),
             risk=(
-                "Same rights as ACL v8 (including its existing Wi-Fi on/off, "
+                "Same rights as ACL v9 (including its existing Wi-Fi on/off, "
                 "network reload and rpcd restart rights) minus iwinfo scan, plus "
                 "the read-only iwinfo txpowerlist. No access to secrets."
             ),
@@ -1133,7 +1139,7 @@ class DeployedAclKind(StrEnum):
     """What the ACL file on a router is, compared with this code."""
 
     MISSING = "missing"
-    LEGACY_CURRENT = "legacy_current"  # exactly RPCD_ACL_CONTENT (v8)
+    LEGACY_CURRENT = "legacy_current"  # exactly RPCD_ACL_CONTENT (v9)
     TIERED_CURRENT = "tiered_current"  # marker + equals build_acl(its tiers)
     TIERED_OTHER = "tiered_other"  # marker, but other version/content
     FOREIGN = "foreign"  # anything else (older legacy, hand-edited, broken)
@@ -1258,7 +1264,7 @@ def describe_offer(
     """Diff of rights between what is deployed and the offer. Pure.
 
     ``current``: the parsed ACL file read from the router, ``None`` if there
-    is none, or ``ACL_VERSION`` (int) as shorthand for the shipped v8 file.
+    is none, or ``ACL_VERSION`` (int) as shorthand for the shipped v9 file.
     ``options``: when given, a tier gated by an option that is off raises
     AclTierError (the UI should only offer ``registry.offerable(options)``).
     """
@@ -1337,7 +1343,7 @@ class AclDeployResult:
 def _rollback_command(backup_path: str | None) -> str:
     if backup_path:
         return f"cp -p {backup_path} {ACL_FILE_PATH} && {_RPCD_RESTART_CMD}"
-    # No ACL file existed before: remove ours. ensure_acl redeploys v8 at the
+    # No ACL file existed before: remove ours. ensure_acl redeploys v9 at the
     # next Home Assistant start.
     return f"rm -f {ACL_FILE_PATH} && {_RPCD_RESTART_CMD}"
 
@@ -1647,7 +1653,7 @@ async def ensure_acl_respecting_offer(
 ) -> bool:
     """Like :func:`ensure_acl`, but never overwrites a deployed tiered ACL.
 
-    ``ensure_acl`` rewrites any ACL that differs from v8, so it would undo a
+    ``ensure_acl`` rewrites any ACL that differs from v9, so it would undo a
     user-approved tiered ACL at the next start. ``__init__.py`` and the
     config flow repair use this function (1.44.0). Zero extra router calls:
     the tiered check uses the content of ensure_acl's own ``file/read``;

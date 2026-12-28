@@ -570,6 +570,9 @@
       "client_count": {
         "name": "Verbundene Clients"
       },
+      "cpu_usage": {
+        "name": "CPU-Auslastung"
+      },
       "cpu_load": {
         "name": "CPU-Last"
       },

@@ -69,6 +69,17 @@ test('router values and Wi-Fi clients arrive in the panel', () => {
   assert.equal(client.randomMac, true);
 });
 
+test('the real CPU use is shown, the load only where it is missing', () => {
+  const shown = attributes => M.adaptSnapshot({
+    ...SNAP,
+    nodes: SNAP.nodes.map(n => (n.type === 'router' ? { ...n, attributes: { ...n.attributes, ...attributes } } : n)),
+  }).gateway.cpuLoad;
+  assert.equal(shown({ cpu_usage: 4.2, cpu_load: 130 }), 4.2);
+  assert.equal(shown({ cpu_usage: 0, cpu_load: 130 }), 0);
+  assert.equal(shown({ cpu_usage: null, cpu_load: 13 }), 13);
+  assert.equal(shown({ cpu_usage: undefined, cpu_load: 13 }), 13);
+});
+
 test('the mock uses only names the backend sends', () => {
   const known = new Set(router().attributes.port_stats.flatMap(p => Object.keys(p)));
   for (const p of M.MOCK_GATEWAY_PORT_STATS) {

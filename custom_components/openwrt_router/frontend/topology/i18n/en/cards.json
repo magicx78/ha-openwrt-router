@@ -117,7 +117,7 @@
   "über {0}": "via {0}",
   " Gerät": " device",
   " Geräte": " devices",
-  "CPU-Last der letzten Stunde": "CPU load over the last hour",
+  "CPU der letzten Stunde": "CPU over the last hour",
   "OpenWrt {0}": null,
   "läuft {0}": "up {0}",
   "verbunden{0}{1}": "connected{0}{1}",

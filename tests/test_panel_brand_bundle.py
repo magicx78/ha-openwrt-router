@@ -194,6 +194,8 @@ BUNDLE_VERSIONS = {
     "208919e85f1a52d0d88a334a1a193d72e9279c97c2a5d7f9d1d718f3169e95cd": "20261228-look-2",
     # after 1.80.0: equal buttons, long names on a phone
     "50c33c4896f569f67e6eefd9cd0b6b727dfc1f4eb6c0c5456b2e45a520e149a1": "20261228-look-4",
+    # real CPU use instead of the load average
+    "4184c143a601f2b6a53e43d54f1cca5dfd663f0b939f1bbc414556c8c2a5b01f": "20261228-cpu-1",
 }
 
 CDN_HOSTS = (
