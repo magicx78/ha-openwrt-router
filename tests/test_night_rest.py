@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from functools import partial
 from types import SimpleNamespace
@@ -861,3 +862,72 @@ async def test_a_router_without_an_answer_since_the_start_keeps_name_and_guest_m
     assert body["waking"] == [{"ssid": "Beispiel-Gast", "router": "T-r1", "late": False}]
     assert body["networks"][0]["guest"] is True
     assert body["networks"][0]["on"] is None
+
+
+def _end_by_skip(world: World) -> None:
+    world.night.set_skipped(True)
+
+
+def _end_by_switching_off(world: World) -> None:
+    world.night.set_config(replace(GUEST, enabled=False))
+
+
+def _end_by_other_networks(world: World) -> None:
+    world.night.set_config(replace(GUEST, networks=("Heim",)))
+
+
+async def _off_without_a_new_poll(world: World) -> None:
+    """23:00: switched off, but the coordinator still has the poll from before."""
+    world.router("gw", radio("g"))
+    await world.start(GUEST)
+    world.coords["gw"].async_request_refresh = AsyncMock()  # debounced
+    world.when = world.when.replace(hour=23)
+    world.night.check()
+    await world.settle()
+    assert world.writes == [("gw", "g", False)]
+
+
+@pytest.mark.parametrize(
+    "end", [_end_by_skip, _end_by_switching_off, _end_by_other_networks]
+)
+async def test_an_old_poll_does_not_end_the_record(world: World, end: Any) -> None:
+    """Found in the review: the network stayed off for good."""
+    await _off_without_a_new_poll(world)
+    end(world)
+    await world.settle()
+    await world.wait(20)
+    assert world.writes == [("gw", "g", False), ("gw", "g", True)]
+    assert world.on("gw", "g") and world.night.held == {}
+
+
+async def test_an_old_poll_and_a_router_that_refuses_at_first(world: World) -> None:
+    await _off_without_a_new_poll(world)
+    world.fail["gw"] = False
+    world.night.set_skipped(True)
+    await world.settle()
+    await world.wait(3)
+    assert not world.on("gw", "g") and world.night.held
+    del world.fail["gw"]
+    await world.wait(20)
+    assert world.on("gw", "g") and world.night.held == {}
+
+
+async def test_a_restart_before_the_new_poll(world: World) -> None:
+    await _off_without_a_new_poll(world)
+    await world.start()  # the poll it starts with still says "on"
+    world.night.set_skipped(True)
+    await world.settle()
+    await world.wait(20)
+    assert world.on("gw", "g") and world.night.held == {}
+
+
+async def test_a_crash_before_the_command_ends_in_the_morning(world: World) -> None:
+    """The record exists, the router never heard of it and refuses writes."""
+    await _off_without_a_new_poll(world)
+    world.set("gw", "g", True)
+    world.fail["gw"] = False
+    await world.start()
+    world.night.set_skipped(True)
+    await world.settle()
+    await world.wait(14)
+    assert world.on("gw", "g") and world.night.held == {} and world.issues == {}
