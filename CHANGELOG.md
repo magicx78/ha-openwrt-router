@@ -16,6 +16,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Kanalplan und Reparaturhinweis** behaupteten, die Integration stelle nie einen Kanal um. Die automatische Kanalwahl
   tut das, wenn ein Administrator sie eingeschaltet hat.
 - **Fehlende Texte** in Zeitreise und Diagnose (KI-Zugang, „wifi disassoc“ und andere Log-Einträge).
+- **Selbstheilung griff in manchen Netzen nie von selbst ein.** War bei einem anderen Router nur vermutet, wo er
+  angeschlossen ist, startete die Automatik einen stehen gebliebenen dnsmasq nie neu, sondern fragte immer. Für diesen
+  Neustart ist der Anschluss egal. Ob jemand den Dienst braucht, wird weiter für jeden Router geprüft.
 
 ### Changed
 

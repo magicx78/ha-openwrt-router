@@ -165,7 +165,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
 - [ ] **Erste automatische Reparatur an ap5 belegen:** eine Störung von dnsmasq, genau ein Neustart, Nachprüfung
-  `verified_repaired_by_action`. Eingeschaltet seit 2026-12-28, bisher keine Störung. Rückweg: „Nur zuschauen“.
+  `verified_repaired_by_action`. Eingeschaltet seit 2026-12-28. Erste absichtliche Störung am 2026-12-28: erkannt,
+  aber nicht repariert (zwei Router ohne belegten Platz, dazu eine offene Sicherheitswarnung). Das erste ist behoben.
+  Wiederholen nach dem nächsten Release, ohne offene Warnung und mit neuem Ja des Nutzers. Rückweg: „Nur zuschauen“.
   (Self-Healing-Automatik)
 - [ ] **Danach ap2, ap3 und ap4 einzeln freigeben,** zuletzt beide Riegel in einem eigenen Pull-Request.
   Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)
