@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (21)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -26,6 +26,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   nicht über das VPN. WireGuard ist geprüft (2026-12-28: Warnung bei verbundenem Gerät kam, 11 s aus, Gerät
   verband sich von selbst wieder). DuckDNS ebenso, mit allen Einträgen.
   Offen: eine unwichtige Portfreigabe. (Fernzugriff)
+- [ ] **Firewall, erste Änderung am echten Router** (docs/firewall.md): nur mit Ja des Nutzers, zu Hause, mit einer
+  unwichtigen Verbindung. Danach prüfen: Countdown, „Behalten“, „Rückgängig“ und dass die Auswertung zu LuCI passt.
+  Bisher nur in OpenWrt in der VM und mit simulierten Routern geprüft. (Firewall)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
@@ -274,10 +277,12 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
 
-### In einem eigenen Thread oder Pull-Request (1)
+### In einem eigenen Thread oder Pull-Request (2)
 
 Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
+- [ ] **Firewall-Änderungen in „Rückgängig machen“ melden:** Der Verlauf aller Änderungen entsteht in einem eigenen
+  Pull-Request. Wer als Zweiter auf `main` kommt, verbindet beide (`fw_engine._async_run`, `_async_restore_plan`). (Firewall)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen
@@ -293,10 +298,11 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (61)
+### Nur Idee oder bekannte Grenze (62)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **Neue Netze (Zonen) anlegen** geht nur in der Oberfläche des Routers, nicht hier. (Firewall)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -570,6 +576,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   (`docs/wifi-night-rest.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (WLAN-Nachtruhe)
 
 ## Themen: Hintergrund und Erledigtes
+
+### Firewall (2026-12-28, docs/firewall.md)
+
+- [x] Auswertung „wer darf wohin“ für alle Router, Hinweise mit Lösung, Unterschiede zwischen Routern.
+- [x] Ändern mit Vorschau, drei Minuten Probe, Rückweg auf dem Router und „Rückgängig machen“; ab Werk aus.
+- [x] Auf OpenWrt 25.12.7 in der VM mit echtem Verkehr geprüft (`scripts/openwrt_vm_firewall_test.py`).
 
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 

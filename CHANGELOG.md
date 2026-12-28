@@ -4,6 +4,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Firewall für alle Router** ([docs/firewall.md](docs/firewall.md)), nur für Administratoren. „Einfach“ zeigt in der Karte
+  „Netze trennen“, welches Netz wohin darf (Heimnetz, Gäste, Smart Home, VPN, Internet), sagt, ob das sicher ist, und
+  bietet eine Lösung an. Ein Schalter steht direkt in jeder Zeile und wirkt auf alle betroffenen Router; ein einzelnes Gerät,
+  zum Beispiel der Drucker, lässt sich mit Namen freigeben. „Experte“ hat den Tab „Firewall“ mit Zonen, Weiterleitungen und
+  Regeln je Router: anlegen, ändern, schalten, verschieben, löschen, dazu die Unterschiede zwischen den Routern.
+  Ab Werk wird nur gelesen. Jede Änderung zeigt vorher, was sie bewirkt, läuft drei Minuten auf Probe und geht ohne
+  Bestätigung von selbst zurück. Was Home Assistant aussperrt oder etwas zum Internet öffnet, wird abgelehnt.
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

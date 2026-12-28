@@ -54,6 +54,8 @@ BUNDLE_VERSIONS = {
     "61b5c6a3742e0421fd7d6c76662db3c0a618642cbd79e7405fd421ded5821f60": "20261228-r171-1",
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
+    # firewall for all routers: who may go where
+    "60c1d9dbd3780088e89b50130cca83b4ca9ad9c6160b1b8048bf293ad8eaeba2": "20261228-firewall-1",
 }
 
 
