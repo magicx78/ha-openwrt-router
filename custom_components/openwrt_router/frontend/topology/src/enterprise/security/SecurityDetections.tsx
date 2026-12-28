@@ -31,7 +31,7 @@ import {
 import { ErrorBox, Fact, Notice, SectionBox, Skeleton, ToneBadge, Unknown, useResource } from './securityUi';
 
 function SourceLine({ s, now }: { s: SourceStatus; now: number }) {
-  // Fleet status of the log path: the same "von N von M Routern" as the coverage list.
+  // Fleet status of the log path: the same "N von M Routern" as the coverage list.
   const fleet = fleetText(s.fleet);
   return (
     <li className="sec-source">

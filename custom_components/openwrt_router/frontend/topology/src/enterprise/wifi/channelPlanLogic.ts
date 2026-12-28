@@ -8,7 +8,7 @@
  * suggestion per band with the width alternative. Since 1.59.13 a single
  * pair is never called unavoidable: a band is at its minimum or not, and a
  * pair is resolved by the suggestion or remains in it. Display only: there is no
- * apply button, the integration never changes a channel itself. Everything
+ * apply button; only the automatic channel choice (wifi_tune_engine.py) changes one. Everything
  * unknown stays unknown (never 0, never green).
  */
 
@@ -17,7 +17,7 @@ import { DASH, bandLabel, fmtNum, scrub } from './wifiLogic.ts';
 export const CHANNEL_PLAN_TITLE = 'Kanalplan';
 export const PLAN_COMPUTED =
   'Errechnet aus den eigenen Funkmodulen, nicht gemessen. Nachbarnetze sind nicht berücksichtigt. '
-  + 'Die Integration stellt nie selbst einen Kanal um; ein Administrator setzt einen Vorschlag selbst um.';
+  + 'Dieser Plan ändert nichts. Kanäle stellt nur die automatische Kanalwahl um, und nur, wenn ein Administrator sie eingeschaltet hat.';
 export const PLAN_UNVERIFIED = 'ungeprüft, erlaubte Kanäle des Geräts unbekannt';
 export const PLAN_DFS =
   'DFS – kein sicherer Kanal: Radarerkennung, der Router muss den Kanal bei Radar verlassen und vor dem Senden warten';

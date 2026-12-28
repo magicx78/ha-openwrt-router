@@ -342,7 +342,6 @@
   "Enterprise-Module": "Enterprise modules",
   "{0} (Privat-MAC)": "{0} (private MAC)",
   "{0} seit Verbindung": "{0} since connecting",
-  "Wired": null,
   "Noch keine Messung": "No measurement yet",
   "Stand {0}": "As of {0}",
   "NETZWERK STATUS": "NETWORK STATUS",
@@ -650,5 +649,8 @@
   "Alle Browser ohne eigene Anordnung zeigen die Router dann so": "All browsers without an arrangement of their own then show the routers like this",
   "Anordnung für alle entfernen": "Remove arrangement for everyone",
   "Die für alle gespeicherte Anordnung entfernen": "Remove the arrangement saved for everyone",
-  "Anordnung nicht gespeichert": "Arrangement not saved"
+  "Anordnung nicht gespeichert": "Arrangement not saved",
+  "Anzahl der Geräte im Vergleich zum Access Point mit den meisten Geräten": "Number of devices compared with the access point that has the most",
+  "{0} % vom vollsten AP": "{0} % of the fullest AP",
+  "WLAN, Band unbekannt": "Wi-Fi, band unknown"
 }

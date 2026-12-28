@@ -161,7 +161,8 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
             onClick: () => this.choose({ sort: key }),
           }, key === 'recent' && show === 'offline' ? 'Zuletzt gesehen' : SORT_LABEL[key]))),
         sort === 'recent' && unknown > 0 && h('p', { class: 'hint' },
-          unknown === 1 ? 'Bei 1 Gerät ist noch keine Zeit bekannt, es steht am Ende.'
+          unknown === rows.length ? 'Wann diese Geräte zuletzt da waren, ist noch nicht bekannt. Ab jetzt merkt es sich die Integration.'
+            : unknown === 1 ? 'Bei 1 Gerät ist noch keine Zeit bekannt, es steht am Ende.'
             : `Bei ${unknown} Geräten ist noch keine Zeit bekannt, sie stehen am Ende.`),
       ],
     };

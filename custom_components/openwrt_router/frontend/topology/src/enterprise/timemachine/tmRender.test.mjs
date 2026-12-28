@@ -1563,7 +1563,7 @@ function tableRows(html, name) {
 test('1.52.2 compare: "Vorher" unknown, "Nachher" known: the known values in Nachher, the reason only in Vorher', () => {
   const sc = stateScreens(() => null);
   const html = sc.compareAfterUpdate;
-  for (const [name, uplink, role] of [['Router 1', 'kein vorgeschalteter Router', 'Gateway'], ['Router 2', 'über Router 1', 'Mesh-Knoten']]) {
+  for (const [name, uplink, role] of [['Router 1', 'kein vorgeschalteter Router', 'Gateway'], ['Router 2', 'über Router 1', 'Access Point']]) {
     const rows = tableRows(html, name);
     assert.deepEqual(rows.map(r => r.label), ['Erreichbar', 'Rolle', 'Uplink', 'Funk 5 GHz'], name);
     const after = Object.fromEntries(rows.map(r => [r.label, tx(r.after)]));

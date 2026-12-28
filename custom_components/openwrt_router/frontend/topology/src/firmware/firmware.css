@@ -24,6 +24,7 @@
 .fw-panel > * + * { margin-top: 10px; }
 .fw-panel strong { color: var(--text-strong); }
 .fw-run-head { display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.fw-run-head--done { --tone: var(--acid); --tone-rgb: var(--rgb-acid); }
 .fw-plan { padding-left: 24px; }
 .fw-plan li + li { margin-top: 8px; }
 .fw-plan--no { color: var(--text-secondary); }

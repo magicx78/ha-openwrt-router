@@ -11,8 +11,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
   bleibt hier auch nach einem Neustart des Routers. Ein Zugang, der gerade verbunden ist, wird nicht aus Versehen
   getrennt. VPN-Zugänge gehen auch nur für eine Zeit ([docs/remote-access.md](docs/remote-access.md)).
 
+### Fixed
+
+- **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
+  veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
+  Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
+- **WLAN-Geräte wurden als Kabelgeräte gezählt** und hatten kein Funkband, wenn ein Router seine WLAN-Schnittstellen
+  `wl0-ap0` statt `phy0-ap0` nennt.
+- **Router-Updates:** Kein Hinweis mehr auf einen Knopf „Aktualisieren“, den es gerade nicht gibt, und kein Haken in
+  „Einfach“, nur weil ein früherer Lauf fertig ist.
+- **Kanalplan und Reparaturhinweis** behaupteten, die Integration stelle nie einen Kanal um. Die automatische Kanalwahl
+  tut das, wenn ein Administrator sie eingeschaltet hat.
+- **Fehlende Texte** in Zeitreise und Diagnose (KI-Zugang, „wifi disassoc“ und andere Log-Einträge).
+
 ### Changed
 
+- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
+  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
+  riskante Aktionen“ ohne Wert ist weg.
+- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
 - **Portfreigaben schalten ist leichter zu finden:** In „Einfach“ stehen die Knöpfe auf „Aus dem Internet erreichbar“
   offen da, nicht mehr hinter einer zugeklappten Zeile. Die großen Knöpfe heißen „Ganzes VPN ausschalten“ und „Alle
   ausschalten“.

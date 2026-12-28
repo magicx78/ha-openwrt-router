@@ -187,5 +187,6 @@
   "Netzwerk-Panel wird geladen …": "Loading the network panel …",
   "Das Netzwerk-Panel konnte nicht geladen werden. Bitte die Seite neu laden.": "The network panel could not be loaded. Please reload the page.",
   "„tab“: {0} gibt es nicht. Möglich: {1}": "“tab”: {0} does not exist. Possible: {1}",
-  "VPN & DynDNS": "VPN & DynDNS"
+  "VPN & DynDNS": "VPN & DynDNS",
+  "Wann diese Geräte zuletzt da waren, ist noch nicht bekannt. Ab jetzt merkt es sich die Integration.": "When these devices were last here is not known yet. From now on the integration remembers it."
 }

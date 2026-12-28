@@ -95,7 +95,6 @@ export const SECURITY_UNKNOWN_TEXT =
   'Vom Security Center liegt keine Antwort vor (ausgeschaltet, noch nicht bereit oder seine Erkennungen sind nicht lesbar). '
   + 'Ohne die Zahl offener Sicherheitserkennungen gilt das Risiko als hoch, deshalb lässt sich dieser Kandidat nicht bewerten. '
   + 'Eine neue Netzwerkdiagnose ändert daran nichts; erst eine Antwort des Security Centers.';
-export const BLOCKED_RISKY_UNKNOWN = 'Keine der lesenden Routen liefert diese Zahl.';
 
 export const RISK_TEXT: Readonly<Record<number, string>> = {
   0: 'Risiko 0 – nur lesend',
@@ -1116,7 +1115,6 @@ export function tiles(ov: Overview): Tile[] {
     t('resolved', 'Erfolgreiche Reparaturen', ['resolved'], 'behoben und nachgeprüft'),
     t('failed', 'Fehlgeschlagene Reparaturen', ['failed', 'escalated', 'manual_recovery_required', 'rolled_back'], 'fehlgeschlagen, eskaliert oder von Hand'),
     t('closed', 'Ohne Aktion abgeschlossen', ['cancelled', 'rejected'], 'Vorfall vorbei oder abgelehnt'),
-    { id: 'blocked', label: 'Blockierte riskante Aktionen', value: null, note: BLOCKED_RISKY_UNKNOWN },
   ];
 }
 

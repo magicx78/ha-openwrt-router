@@ -112,7 +112,7 @@ test('state: a value whose reason is set drops a value the server might still se
   // LAN down: "nicht erreichbar (LAN)", still a warning in words
   assert.equal(reachableView({ value: false, derived: true, reason: null, cause: 'lan_down' }).text, 'nicht erreichbar (LAN)');
   assert.equal(roleView({ value: 'gateway', derived: true, reason: null, cause: null }).text, 'Gateway');
-  assert.equal(roleView({ value: 'node', derived: true, reason: null, cause: null }).text, 'Mesh-Knoten');
+  assert.equal(roleView({ value: 'node', derived: true, reason: null, cause: null }).text, 'Access Point');
 });
 
 test('state: every global reason of the fixture is unknown with its sentence, no routers counted as known', () => {
@@ -708,7 +708,7 @@ test('1.52.2 compare: before unknown, after known: "Nachher" is the value of "Zu
   const a = parseCompare(FX.compare_after_update);
   const st = parseState(FX.state_after_update);
   assert.ok(a.before.known && a.after.known);
-  for (const [id, uplinkText, role] of [[R1, 'kein vorgeschalteter Router', 'Gateway'], [R2, 'über Router 1', 'Mesh-Knoten']]) {
+  for (const [id, uplinkText, role] of [[R1, 'kein vorgeschalteter Router', 'Gateway'], [R2, 'über Router 1', 'Access Point']]) {
     const x = rowsBy(a, id);
     const s = routerOf(st, id);
     // the same moment: "Nachher" says what "Zustand" says
@@ -741,7 +741,7 @@ test('1.52.2 compare: the mirror (before known, after unknown) and a side unknow
   assert.deepEqual([x.reachable.before, x.reachable.after, x.reachable.state], ['erreichbar', 'nicht erreichbar', 'changed']);
   assert.deepEqual([x.uplink.before, x.uplink.beforeReason, x.uplink.after, x.uplink.afterReason, x.uplink.state],
     ['über Router 1', null, UNKNOWN, 'Router nicht erreichbar', 'unknown']);
-  assert.deepEqual([x.role.before, x.role.afterReason], ['Mesh-Knoten', 'Router nicht erreichbar']);
+  assert.deepEqual([x.role.before, x.role.afterReason], ['Access Point', 'Router nicht erreichbar']);
   assert.deepEqual([x['radio-5g0'].before, x['radio-5g0'].after, x['radio-5g0'].afterReason, x['radio-5g0'].beforeReason],
     ['Kanal 36 · 80 MHz · an', UNKNOWN, 'Router nicht erreichbar', null]);
   assert.equal(compareSummary(a, true), '1 Merkmal hat sich geändert.');

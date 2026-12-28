@@ -54,7 +54,7 @@ Die Tabelle oben gilt weiter: Sie sagt, was eine Karte zeigt, wenn sie offen ist
 das erste Element mit `simple-tone--ok|warn|bad|unknown` als Zustand (eine Listenzeile nur mit
 `simple-problem`), darin das Element mit `__title` in der Klasse als Satz. Ohne Zustand steht der
 `hint` da. Zeigt die Karte nichts, gibt es keine Zeile. `warn` und `bad` nur setzen, wenn jemand etwas
-tun soll. `quiet` hält eine Zeile an ihrem Platz.
+tun soll. `quiet` hält eine Zeile an ihrem Platz (Wochenbericht, WLAN-Abstimmung).
 
 **Erste Wahl:** Ein Administrator ohne gespeicherte Ansicht wird einmal gefragt: „Wie möchtest du dein
 Netzwerk sehen?“ mit „Einfach“ und „Experte“ (`FirstChoice.tsx`). Wer die Integration einrichtet, ist

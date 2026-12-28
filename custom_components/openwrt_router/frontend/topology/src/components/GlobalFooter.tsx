@@ -28,8 +28,9 @@ function talkerTitle(c: Client, total: number): string {
   ].filter(Boolean).join('\n');
 }
 
-function classifyClient(c: Client): 'wired' | 'wifi-5' | 'wifi-24' {
-  if (!c.band) return 'wired';
+function classifyClient(c: Client): 'wired' | 'wifi-5' | 'wifi-24' | 'wifi-other' {
+  // Without a band it is only cabled when the router did not list it as a Wi-Fi client.
+  if (!c.band) return c.isWifiClient === true ? 'wifi-other' : 'wired';
   if (c.band.includes('6 GHz') || c.band.includes('6GHz')) return 'wifi-5';
   if (c.band.includes('5')) return 'wifi-5';
   return 'wifi-24';
@@ -39,10 +40,11 @@ interface DonutProps {
   wired: number;
   wifi5: number;
   wifi24: number;
+  wifiOther: number;
 }
 
-function DonutChart({ wired, wifi5, wifi24 }: DonutProps) {
-  const total = wired + wifi5 + wifi24;
+function DonutChart({ wired, wifi5, wifi24, wifiOther }: DonutProps) {
+  const total = wired + wifi5 + wifi24 + wifiOther;
   if (total === 0) return <div className="footer-donut-empty">—</div>;
 
   const r = 28;
@@ -51,9 +53,11 @@ function DonutChart({ wired, wifi5, wifi24 }: DonutProps) {
   const circ = 2 * Math.PI * r;
 
   const segments = [
-    { value: wired,  color: 'var(--teal)', label: 'Wired' },
+    { value: wired,  color: 'var(--teal)', label: 'Kabel' },
     { value: wifi5,  color: 'var(--text-strong)', label: '5 GHz' },
     { value: wifi24, color: 'var(--acid)', label: '2.4 GHz' },
+    // only when a router does not name the band
+    ...(wifiOther > 0 ? [{ value: wifiOther, color: 'var(--text-secondary)', label: 'WLAN, Band unbekannt' }] : []),
   ];
 
   let offset = 0;
@@ -131,14 +135,15 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
     : 1;
 
   const clientTypes = useMemo(() => {
-    let wired = 0, wifi5 = 0, wifi24 = 0;
+    let wired = 0, wifi5 = 0, wifi24 = 0, wifiOther = 0;
     for (const c of data.clients) {
       const t = classifyClient(c);
       if (t === 'wired') wired++;
       else if (t === 'wifi-5') wifi5++;
-      else wifi24++;
+      else if (t === 'wifi-24') wifi24++;
+      else wifiOther++;
     }
-    return { wired, wifi5, wifi24 };
+    return { wired, wifi5, wifi24, wifiOther };
   }, [data.clients]);
 
   const tsLabel = data.timestamp
@@ -225,6 +230,7 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
               wired={clientTypes.wired}
               wifi5={clientTypes.wifi5}
               wifi24={clientTypes.wifi24}
+              wifiOther={clientTypes.wifiOther}
             />
           </div>
         </div>

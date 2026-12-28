@@ -208,10 +208,8 @@ test('a missing or malformed value stays unknown (null), never 0 or false', () =
   assert.deepEqual(L.riskView(null), { label: 'Risiko unbekannt', tone: 'muted' });
 });
 
-test('the "blocked risky actions" tile is unknown with its reason (no route counts it)', () => {
-  const t = L.tiles(L.parseOverview(F.overview.body)).find(x => x.id === 'blocked');
-  assert.equal(t.value, null);
-  assert.equal(t.note, L.BLOCKED_RISKY_UNKNOWN);
+test('no tile for "blocked risky actions": no route counts them', () => {
+  assert.equal(L.tiles(L.parseOverview(F.overview.body)).find(x => x.id === 'blocked'), undefined);
 });
 
 test('settings: switch, stored limits and retention', () => {

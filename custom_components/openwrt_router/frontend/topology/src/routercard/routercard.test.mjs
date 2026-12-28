@@ -134,8 +134,8 @@ test('gateway card: the parts of the picture, a jack per port with the anchor, P
   // 1.59.2 (P3-7): German words on the card
   assert.match(out, />Topologie</);
   assert.doesNotMatch(out, /Link:|Speed:|>Topology<|>Up<|>Down</);
-  assert.match(out, /<span>Verbindung: <em>aktiv<\/em><\/span><span title="Geschwindigkeit">Tempo: <em>1 Gbit\/s<\/em><\/span>/);
-  assert.match(out, /Verbindung: <em>getrennt<\/em>/);
+  assert.match(out, /<span>Kabel: <em>aktiv<\/em><\/span><span title="Geschwindigkeit">Tempo: <em>1 Gbit\/s<\/em><\/span>/);
+  assert.match(out, /Kabel: <em>getrennt<\/em>/);
   assert.match(out, /title="LAN1: keine Verbindung"/);
   // P3-9: the head is reachable by keyboard and says what Enter does
   assert.match(out, /<header class="rc-head" tabindex="0" aria-keyshortcuts="Enter" aria-label="Gateway: Enter öffnet die Details">/);
