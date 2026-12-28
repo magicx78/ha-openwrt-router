@@ -42,7 +42,7 @@ export function RouterRows({ state, onChoose }: { state: ReplaceState; onChoose:
               {r.model && <span>{r.model}</span>}
               <span>{backup.text}{!r.online && ' · antwortet gerade nicht'}</span>
             </span>
-            <button type="button" className="simple-link rr-btn" disabled={r.backup !== 'ready'} aria-label={`${r.title} ersetzen`} onClick={() => onChoose(r)}>Ersetzen</button>
+            <button type="button" className="simple-link rr-btn btn-go" disabled={r.backup !== 'ready'} aria-label={`${r.title} ersetzen`} onClick={() => onChoose(r)}>Ersetzen</button>
           </li>
         );
       })}
@@ -78,7 +78,7 @@ export function ConnectStep({ router, others, locked, busy, onFile, onPreview, o
             <li>Zieh den Stecker des alten Routers. Stecke den neuen an seine Stelle, mit denselben Kabeln, und warte drei Minuten.</li>
           </ol>
           <div className="rr-actions">
-            <button type="button" className="simple-link rr-btn rr-btn--go" disabled={busy} onClick={() => onPreview(router.entry_id)}>{busy ? 'Wird geprüft …' : 'Angeschlossen, weiter'}</button>
+            <button type="button" className="simple-link rr-btn btn-go" disabled={busy} onClick={() => onPreview(router.entry_id)}>{busy ? 'Wird geprüft …' : 'Angeschlossen, weiter'}</button>
             <button type="button" className="simple-link rr-btn" onClick={onCancel}>Abbrechen</button>
           </div>
         </>
@@ -97,7 +97,7 @@ export function ConnectStep({ router, others, locked, busy, onFile, onPreview, o
             )}
           <p>Seine jetzigen Einstellungen werden ersetzt. Zieh vorher den Stecker des alten Routers.</p>
           <div className="rr-actions">
-            <button type="button" className="simple-link rr-btn rr-btn--go" disabled={busy || target === ''} onClick={() => onPreview(target)}>{busy ? 'Wird geprüft …' : 'Weiter'}</button>
+            <button type="button" className="simple-link rr-btn btn-go" disabled={busy || target === ''} onClick={() => onPreview(target)}>{busy ? 'Wird geprüft …' : 'Weiter'}</button>
             <button type="button" className="simple-link rr-btn" onClick={onCancel}>Abbrechen</button>
           </div>
         </>
@@ -161,7 +161,7 @@ export function PreviewStep({ plan, title, expert, locked, busy, onPorts, onStar
           </table>
           {twice.length > 0 && <p className="rr-problem" role="status">Eine Buchse ist doppelt vergeben: {twice.join(', ')}</p>}
           {changed && twice.length === 0 && (
-            <button type="button" className="simple-link rr-btn" disabled={busy} onClick={() => onPorts(Object.fromEntries(ports.map(p => [p.old, p.new])))}>Mit dieser Wahl neu prüfen</button>
+            <button type="button" className="simple-link rr-btn btn-go" disabled={busy} onClick={() => onPorts(Object.fromEntries(ports.map(p => [p.old, p.new])))}>Mit dieser Wahl neu prüfen</button>
           )}
         </div>
       )}
@@ -171,7 +171,7 @@ export function PreviewStep({ plan, title, expert, locked, busy, onPorts, onStar
         <li>Name, Verlauf und Automationen von „{title}“ bleiben in Home Assistant erhalten.</li>
       </ul>
       <div className="rr-actions">
-        <button type="button" className="simple-link rr-btn rr-btn--go" disabled={locked || busy || changed} onClick={onStart}>Jetzt umstellen</button>
+        <button type="button" className="simple-link rr-btn btn-go" disabled={locked || busy || changed} onClick={onStart}>Jetzt umstellen</button>
         <button type="button" className="simple-link rr-btn" onClick={onCancel}>Abbrechen</button>
       </div>
     </div>
@@ -208,7 +208,7 @@ export function RunPanel({ run, offline, sending, onUndo, onClose }: {
       )}
       {!running && (
         <div className="rr-actions">
-          <button type="button" className="simple-link rr-btn rr-btn--go" disabled={sending} onClick={onClose}>{run.state === 'done' ? 'Alles gut' : 'Schließen'}</button>
+          <button type="button" className="simple-link rr-btn btn-go" disabled={sending} onClick={onClose}>{run.state === 'done' ? 'Alles gut' : 'Schließen'}</button>
           {run.can_undo && !asking && <button type="button" className="simple-link rr-btn" disabled={sending} onClick={() => setAsking(true)}>Zurücknehmen</button>}
         </div>
       )}
@@ -216,7 +216,7 @@ export function RunPanel({ run, offline, sending, onUndo, onClose }: {
         <div className="rr-note" role="group" aria-label="Zurücknehmen bestätigen">
           <p>Der neue Router startet neu und hat danach wieder die Einstellungen von vorher. Die Aufgaben von „{run.old_title}“ macht dann niemand.</p>
           <div className="rr-actions">
-            <button type="button" className="simple-link rr-btn" disabled={sending} onClick={() => { setAsking(false); onUndo(); }}>Ja, zurücknehmen</button>
+            <button type="button" className="simple-link rr-btn btn-go" disabled={sending} onClick={() => { setAsking(false); onUndo(); }}>Ja, zurücknehmen</button>
             <button type="button" className="simple-link rr-btn" onClick={() => setAsking(false)}>Nein</button>
           </div>
         </div>

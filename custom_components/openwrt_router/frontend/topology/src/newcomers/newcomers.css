@@ -6,7 +6,6 @@
 .new-row__name { font-size: 17px; font-weight: 600; line-height: 1.35; color: var(--text-strong); overflow-wrap: anywhere; }
 .new-hint { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 .new-hint--warn { color: var(--warn); }
-.new-buttons { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .new-devices .simple-help { margin-top: 12px; }
 .new-step { margin-top: 10px; padding: 4px 14px 14px; border: 1px solid var(--border); border-radius: var(--radius-xs); }
 .new-step p, .new-step li { font-size: 15px; line-height: 1.5; color: var(--text-primary); }
@@ -21,6 +20,4 @@
   border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-primary);
 }
 .new-step label.new-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; cursor: pointer; }
-.new-check input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--acid); }
 .new-guest .simple-card { margin: 12px 0 0; }
-.simple-link.new-danger { border-color: var(--warn); }

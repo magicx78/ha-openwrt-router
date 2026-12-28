@@ -76,7 +76,7 @@ export function ChangeItem({ row, expert, buttons = true, redo, asking, busy, pr
       {mine && (
         <div className="change-ask" role="group" aria-label="Wirklich zurücknehmen?">
           <p>{undoQuestion(mine.target)}</p>
-          <button type="button" className="simple-link" disabled={busy} autoFocus onClick={() => onTap(row.id, mine.target, true)}>{busy ? 'Einen Moment …' : 'Ja, machen'}</button>
+          <button type="button" className="simple-link btn-go" disabled={busy} autoFocus onClick={() => onTap(row.id, mine.target, true)}>{busy ? 'Einen Moment …' : 'Ja, machen'}</button>
           <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
         </div>
       )}

@@ -1,0 +1,228 @@
+/* The panel's shared controls: buttons, switches, tick boxes, state pills, tiles.
+   Last stylesheet of the panel, so every card looks the same without own rules.
+   How to use it: docs/panel-look.md. A tab must not restyle these itself.
+
+   --control: height of a control (48 px in "Einfach" and on phones, 40 px in the
+   dense tables of "Experte" on a computer). */
+
+.owl-scope .topo-app { --control: 40px; --control-text: 14px; }
+.owl-scope .topo-app.simple-app { --control: 48px; --control-text: 16px; }
+@media (max-width: 640px), (pointer: coarse) {
+  .owl-scope .topo-app { --control: 48px; --control-text: 16px; }
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+.owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .first-choice__go, .record-form__buttons button) {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control);
+  padding: 8px 18px;
+  border: 1px solid rgba(var(--rgb-acid), 0.4);
+  border-radius: var(--radius-xs);
+  background: rgba(var(--rgb-acid), 0.05);
+  color: var(--text-strong);
+  font-size: var(--control-text);
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .record-form__buttons button):hover:not(:disabled) {
+  border-color: var(--acid);
+  background: rgba(var(--rgb-acid), 0.12);
+  color: var(--text-strong);
+}
+
+/* The one thing to do here: slanted, filled, glowing. Drawn behind the text, because a clip-path would cut the glow. */
+.owl-scope :is(button, span).btn-go,
+.owl-scope .diag-btn.diag-btn--primary,
+.owl-scope .first-choice__card--simple .first-choice__go {
+  --fill: var(--acid);
+  border-color: transparent;
+  background: none;
+  color: var(--on-acid);
+  font-weight: 600;
+}
+.owl-scope :is(button, span).btn-go:hover:not(:disabled),
+.owl-scope .diag-btn.diag-btn--primary:hover:not(:disabled) { --fill: var(--teal); border-color: transparent; background: none; color: var(--on-acid); }
+.owl-scope .sh .sh-action.sh-action--primary { --fill: var(--pink); border-color: transparent; background: none; color: var(--on-pink); font-weight: 600; }
+.owl-scope :is(.btn-go, .diag-btn--primary, .sh-action--primary, .first-choice__card--simple .first-choice__go)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px 3px;
+  border-radius: var(--radius-xs);
+  background: var(--fill);
+  box-shadow: 0 0 16px rgba(var(--rgb-acid), 0.4);
+  transform: skewX(-8deg);
+}
+.owl-scope .sh-action--primary::before { box-shadow: 0 0 16px rgba(var(--rgb-pink), 0.4); }
+
+/* Takes something away for good */
+.owl-scope :is(.btn-danger, .cfg-btn--danger) { border-color: rgba(var(--rgb-pink), 0.65); background: rgba(var(--rgb-pink), 0.04); color: var(--pink); }
+.owl-scope :is(.btn-danger, .cfg-btn--danger):hover:not(:disabled) { border-color: var(--pink); background: var(--pink); color: var(--on-pink); }
+
+.owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .big-switch, .record-form__buttons button):disabled { opacity: 0.45; cursor: default; }
+.owl-scope :is(.btn-go, .diag-btn--primary, .sh-action--primary):disabled::before { box-shadow: none; }
+.owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .big-switch, .btn-go):focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
+
+/* Several buttons side by side; on a phone they share the width */
+.owl-scope :is(.dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
+  .heal-buttons, .assist-buttons, .assist-foot, .assist-start, .record-form__buttons, .backups-item__actions, .change-ask, .ilog__files, .tune-actions,
+  .remote-ask, .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.owl-scope :is(.new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons) { margin-top: 14px; }
+.owl-scope :is(.new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons, .remote-ask, .assist-start, .tune-actions) > button { margin: 0; }
+.owl-scope .remote-ask > p { flex: 1 1 100%; margin: 0; }
+@media (max-width: 640px) {
+  .owl-scope :is(.dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
+    .heal-buttons, .assist-buttons, .assist-foot, .assist-start, .record-form__buttons, .change-ask, .ilog__files, .tune-actions, .remote-ask,
+    .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) > button { flex: 1 1 auto; }
+}
+
+/* ── Choices side by side (filters, sections, days) ──────────────────────── */
+.owl-scope :is(.wifi-nav__btn, .dg-nav__btn, .sec-nav__btn, .ent-group) { min-height: var(--control); padding: 6px 16px; border-radius: var(--radius-xs); font-size: var(--control-text); }
+.owl-scope :is(.wifi-nav__btn, .dg-nav__btn, .sec-nav__btn, .ent-group).active { box-shadow: 0 0 12px rgba(var(--rgb-acid), 0.25); }
+
+@media (max-width: 640px) {
+  .owl-scope .topo-app :is(.view-switch__btn, .topo-view .filter-btn) { min-height: 44px; padding: 6px 14px; font-size: 15px; }
+}
+
+/* ── Switch ──────────────────────────────────────────────────────────────── */
+.owl-scope .big-switch {
+  --edge: rgba(var(--rgb-ink), 0.45);
+  --track: var(--surface-hover);
+  position: relative;
+  isolation: isolate;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 92px;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.owl-scope .big-switch::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px 4px;
+  border: 2px solid var(--edge);
+  border-radius: var(--radius-xs);
+  background: var(--track);
+  transform: skewX(-8deg);
+}
+.owl-scope .big-switch__knob {
+  position: absolute;
+  top: 9px;
+  left: 10px;
+  width: 24px;
+  height: 30px;
+  border-radius: 1px;
+  background: var(--edge);
+  transform: skewX(-8deg);
+  transition: left 0.15s;
+}
+.owl-scope .big-switch--on { --edge: var(--acid); --track: var(--acid); --fill: var(--acid); justify-content: flex-start; color: var(--on-acid); }
+.owl-scope .big-switch--on::before { box-shadow: 0 0 16px rgba(var(--rgb-acid), 0.4); }
+.owl-scope .big-switch--on .big-switch__knob { left: 58px; background: var(--on-acid); }
+.owl-scope .big-switch--mixed { --edge: var(--warn); padding-right: 14px; font-size: 14px; }
+.owl-scope .big-switch--mixed::before { border-style: dashed; }
+.owl-scope .big-switch--mixed .big-switch__knob { width: 14px; }
+.owl-scope .big-switch:hover:not(:disabled)::before { border-color: var(--acid); }
+
+/* ── Tick boxes and round choices ────────────────────────────────────────── */
+.owl-scope input:is([type="checkbox"], [type="radio"]) {
+  appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid rgba(var(--rgb-ink), 0.5);
+  border-radius: 4px;
+  background: var(--surface);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.owl-scope input[type="radio"] { border-radius: 50%; }
+.owl-scope input:is([type="checkbox"], [type="radio"]):hover:not(:disabled) { border-color: var(--acid); }
+.owl-scope input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--acid); background: var(--acid); box-shadow: 0 0 12px rgba(var(--rgb-acid), 0.4); }
+.owl-scope input[type="checkbox"]:checked::before { content: ''; width: 7px; height: 13px; margin-top: -3px; border: solid var(--on-acid); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.owl-scope input[type="radio"]:checked::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--on-acid); }
+.owl-scope input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.45; box-shadow: none; cursor: default; }
+.owl-scope input:is([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
+
+/* ── State pills ─────────────────────────────────────────────────────────── */
+.owl-scope :is(.state-pill, .cfg-badge, .cfg-risk) { padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.state-pill { display: inline-block; max-width: 100%; margin-top: 4px; overflow-wrap: break-word; }
+.state-pill--on { background: var(--green-dim); color: var(--acid); }
+.state-pill--off { background: rgba(var(--rgb-ink), 0.1); color: var(--text-primary); }
+.state-pill--warn { background: var(--amber-dim); color: var(--warn); }
+
+/* ── Tiles: every entry of a list stands on its own, without hairlines ───── */
+.owl-scope :is(.simple-list, .dhcp-devices, .dhcp-findings, .rr-routers, .remote-ports, .assist-removed, .heal-routers, .ilog__list, .wall-forwardings, .wall-roles) > li {
+  margin: 0;
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: rgba(var(--rgb-ink), 0.05);
+}
+.owl-scope :is(.simple-list, .dhcp-devices, .dhcp-findings, .rr-routers, .remote-ports, .assist-removed, .heal-routers, .ilog__list, .wall-forwardings, .wall-roles) > li + li { margin-top: 8px; }
+/* what is inside keeps its layout, not its own outer space */
+.owl-scope :is(.simple-list, .dhcp-devices, .dhcp-findings) > li > :is(.dhcp-row, .dhcp-finding, .simple-problem, .wall-line, details.simple-help) { min-height: 0; padding: 0; }
+.owl-scope .simple-list.simple-routers { gap: 8px; }
+.owl-scope .simple-list.simple-routers > li + li { margin-top: 0; }
+/* an entry that opens on a tap brings its own height */
+.owl-scope .simple-list > li:has(> details.simple-device, > .whatif-button) { padding-block: 2px; }
+
+/* ── Fields ──────────────────────────────────────────────────────────────── */
+.owl-scope :is(.weekly-select, .wall-select, .dhcp-field input, .dhcp-field select, .dhcp-field textarea, .rr select, .wp-form input, .wp-form select,
+  .place-field input, .place-field select, .record-form input, .record-form select, .assist-field input, .assist-field select,
+  .guest-other select, .heal-routers select, .change-filter select, .new-step input[type="text"], .pause-choice input[type="text"],
+  .night-form input[type="time"], .vacation-form input[type="datetime-local"], .wall-form input, .wall-form select):not([type="checkbox"], [type="radio"]) {
+  min-height: var(--control);
+  border-color: rgba(var(--rgb-ink), 0.35);
+}
+
+/* ── Dense tables of "Experte" ───────────────────────────────────────────── */
+.owl-scope :is(.wall-table, .weekly-table) .big-switch { width: 80px; height: 40px; padding: 0 12px; font-size: 14px; }
+.owl-scope :is(.wall-table, .weekly-table) .big-switch__knob { top: 8px; width: 20px; height: 24px; }
+.owl-scope :is(.wall-table, .weekly-table) .big-switch--on .big-switch__knob { left: 50px; }
+.owl-scope .wall-table .wall-text { padding: 4px 12px; }
+@media (prefers-reduced-motion: reduce) { .owl-scope .big-switch__knob { transition: none; } }
+
+/* ── Small print of the above ────────────────────────────────────────────── */
+.owl-scope :is(h3, h4, .change-day) + :is(.simple-list, .dhcp-devices, .remote-ports) { margin-top: 10px; }
+.owl-scope .guest-row__head .simple-device__text { flex-basis: 150px; }
+.owl-scope .remote-ports > li > .simple-note:has(.remote-line) { grid-column: 1 / -1; }
+.owl-scope .whatif-more {
+  padding: 9px 12px;
+  border: 1px solid rgba(var(--rgb-acid), 0.4);
+  border-radius: var(--radius-xs);
+  background: rgba(var(--rgb-acid), 0.05);
+  color: var(--text-strong);
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+}
+@media (max-width: 640px) { .owl-scope .wp-form > .wp-btn { align-self: stretch; } }
+@media (min-width: 641px) { .owl-scope .tune-view .diag-btn { align-self: flex-start; } }

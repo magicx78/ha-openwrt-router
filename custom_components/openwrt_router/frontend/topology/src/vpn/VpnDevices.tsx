@@ -25,7 +25,7 @@ export function DeviceAccess({ device, onHide }: { device: NewDevice; onHide: ()
         <p><strong>Zeige diesen Code niemandem.</strong> Wer ihn hat, kommt in dein Netz. Er erscheint nur dieses eine Mal.</p>
         <p><a className="simple-link" download="wireguard.conf" href={`data:text/plain;charset=utf-8,${encodeURIComponent(device.config)}`}>Als Datei speichern</a></p>
         <p className="simple-note">Die Datei ist für einen Laptop. Lösche sie danach.</p>
-        <button type="button" className="simple-link" onClick={onHide}>Fertig, Code ausblenden</button>
+        <button type="button" className="simple-link btn-go" onClick={onHide}>Fertig, Code ausblenden</button>
       </div>
     </div>
   );
@@ -107,7 +107,7 @@ export function VpnDevices({ router, tunnel, api, onDone }: Props) {
             <input type="checkbox" checked={everything} onChange={e => setEverything(e.target.checked)} />
             Alles über zu Hause leiten, auch das Surfen (sicherer in fremden WLANs)
           </label>
-          <button type="submit" className="simple-link" disabled={busy}>QR-Code erstellen</button>
+          <button type="submit" className="simple-link btn-go" disabled={busy}>QR-Code erstellen</button>
         </form>
       )}
       {busy && <div className="simple-note" role="status">Einen Moment, der Router wird gefragt …</div>}
@@ -121,7 +121,7 @@ export function VpnDevices({ router, tunnel, api, onDone }: Props) {
                 <span>{d.name}{d.created ? <span className="simple-note"> seit {new Date(d.created * 1000).toLocaleDateString('de-DE')}</span> : null}</span>
                 {sure === d.id ? (
                   <span>
-                    <button type="button" className="simple-link" disabled={busy} onClick={() => void remove(d.id)}>Ja, aussperren</button>{' '}
+                    <button type="button" className="simple-link btn-danger" disabled={busy} onClick={() => void remove(d.id)}>Ja, aussperren</button>{' '}
                     <button type="button" className="simple-link" onClick={() => setSure(null)}>Abbrechen</button>
                   </span>
                 ) : (

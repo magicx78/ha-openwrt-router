@@ -311,7 +311,7 @@ export function ExportBox({ state, onAsk, onConfirm, onCancel, onNext }: {
           aria-modal="true" aria-describedby={textId} tabIndex={-1} ref={dialog} onKeyDown={onKey}>
           <span id={textId}>{EXPORT_CONFIRM_TEXT}</span>
           <span className="tm-export__buttons">
-            <button type="button" className="diag-btn cfg-btn" disabled={state.busy} onClick={onConfirm}>Exportieren</button>
+            <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={state.busy} onClick={onConfirm}>Exportieren</button>
             <button type="button" className="diag-btn cfg-btn" ref={cancel} onClick={onCancel}>Abbrechen</button>
           </span>
         </div>

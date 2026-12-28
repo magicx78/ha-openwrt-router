@@ -211,7 +211,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
           <p className="simple-note">Du kannst das in den Optionen des Routers wieder ausschalten: „Portfreigaben schalten, anlegen und löschen“.</p>
           <div className="assist-buttons">
             <button
-              type="button" className="simple-link assist-main" disabled={busy}
+              type="button" className="simple-link btn-go" disabled={busy}
               onClick={() => void run(async () => { await api.allow(router.id); onChanged(); if (alive.current) { setAllowedNow(true); next(); } })}
             >
               {busy ? 'Einen Moment, bis zu einer Minute …' : 'Ja, erlauben'}
@@ -267,7 +267,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
               <label key={value} className="assist-radio"><input type="radio" name={`${id}-proto`} checked={protocols === value} onChange={() => setProtocols(value)} />{label}</label>
             ))}
           </fieldset>
-          <button type="submit" className="simple-link assist-main">Weiter</button>
+          <button type="submit" className="simple-link btn-go">Weiter</button>
         </form>
       )}
 
@@ -289,9 +289,9 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
           {vpnMissing && <div className="simple-note" role="status">Das VPN findest du in der Ansicht „Einfach“ bei „VPN“ und in „Experte“ im Bereich „VPN“.</div>}
           <div className="assist-buttons">
             {service.id === 'home_assistant' && info.home_assistant.cloud
-              ? <button type="button" className="simple-link assist-main" onClick={onClose}>Gut, ich öffne nichts</button>
+              ? <button type="button" className="simple-link btn-go" onClick={onClose}>Gut, ich öffne nichts</button>
               : router.vpn && (
-                <button type="button" className="simple-link assist-main" onClick={() => (showVpn(box.current) ? onClose() : setVpnMissing(true))}>Sicheren Weg nehmen (VPN)</button>
+                <button type="button" className="simple-link btn-go" onClick={() => (showVpn(box.current) ? onClose() : setVpnMissing(true))}>Sicheren Weg nehmen (VPN)</button>
               )}
             <button type="button" className="simple-link" onClick={() => next()}>Trotzdem einen Zugang öffnen</button>
           </div>
@@ -330,7 +330,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
               <button type="button" className="simple-link" onClick={() => { setManual(false); setIp(''); }}>Doch aus der Liste wählen</button>
             </>
           )}
-          <button type="submit" className="simple-link assist-main" disabled={!ip.trim()}>Weiter</button>
+          <button type="submit" className="simple-link btn-go" disabled={!ip.trim()}>Weiter</button>
         </form>
       )}
 
@@ -344,7 +344,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
               </label>
             ))}
           </div>
-          <button type="submit" className="simple-link assist-main">Weiter</button>
+          <button type="submit" className="simple-link btn-go">Weiter</button>
         </form>
       )}
 
@@ -363,15 +363,15 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
           {blocked && (
             check?.free_port && service?.movable ? (
               <div className="assist-buttons">
-                <button type="button" className="simple-link assist-main" disabled={busy} onClick={() => look(movedTo(draft, check.free_port!))}>Stattdessen Port {check.free_port} nehmen</button>
+                <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => look(movedTo(draft, check.free_port!))}>Stattdessen Port {check.free_port} nehmen</button>
               </div>
             ) : <p>Lösche oder ändere zuerst den Eintrag, der den Port benutzt. Du findest ihn unten in der Liste.</p>
           )}
           <div className="assist-buttons">
             {check && !blocked && (
-              <button type="button" className="simple-link assist-main" disabled={busy} onClick={() => void create()}>{busy ? 'Wird eingerichtet …' : 'Ja, Zugang öffnen'}</button>
+              <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => void create()}>{busy ? 'Wird eingerichtet …' : 'Ja, Zugang öffnen'}</button>
             )}
-            {!check && !busy && <button type="button" className="simple-link assist-main" onClick={() => look(draft)}>Noch einmal versuchen</button>}
+            {!check && !busy && <button type="button" className="simple-link btn-go" onClick={() => look(draft)}>Noch einmal versuchen</button>}
           </div>
         </>
       )}
@@ -392,7 +392,7 @@ export function PortAssistant({ api, info, onChanged, onClose }: AssistantProps)
           <p className="simple-note">
             {hours === null ? 'Brauchst du den Zugang nicht mehr, lösche ihn unten in der Liste.' : 'Danach schaltet Home Assistant den Zugang von selbst aus. Er bleibt in der Liste und lässt sich wieder einschalten.'}
           </p>
-          <div className="assist-buttons"><button type="button" className="simple-link assist-main" onClick={onClose}>Fertig</button></div>
+          <div className="assist-buttons"><button type="button" className="simple-link btn-go" onClick={onClose}>Fertig</button></div>
         </>
       )}
 

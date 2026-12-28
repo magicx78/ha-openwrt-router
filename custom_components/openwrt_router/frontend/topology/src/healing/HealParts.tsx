@@ -15,7 +15,7 @@ export function Consent({ busy, onYes, onCancel }: { busy: boolean; onYes: () =>
         <span>{CONSENT_LABEL}</span>
       </label>
       <div className="heal-buttons">
-        <button type="button" className="simple-link heal-main" disabled={!ack || busy} onClick={onYes}>Einschalten</button>
+        <button type="button" className="simple-link btn-go" disabled={!ack || busy} onClick={onYes}>Einschalten</button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
       </div>
     </div>

@@ -89,7 +89,7 @@ export function WifiRoamingView({ radios, admin, approval, roaming, onOpen, onAc
         {!admin && <Notice tone="info">Die Historie ist nur für Administratoren sichtbar, nach einer Freigabe je Sitzung.</Notice>}
         {admin && (step === 'idle' || step === 'confirm') && (
           <div className="wifi-actions">
-            <button type="button" className="diag-btn cfg-btn" onClick={onOpen}>Roaming-Details freigeben …</button>
+            <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={onOpen}>Roaming-Details freigeben …</button>
           </div>
         )}
         {admin && step === 'loading' && <Spinner text="Freigabe wird geprüft …" />}

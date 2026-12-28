@@ -28,8 +28,7 @@ ol.whatif-facts, .whatif-order ol { padding-left: 24px; list-style: decimal; fon
 
 .whatif-tab { display: flex; flex-direction: column; gap: 14px; }
 .whatif-tab .cfg-section { flex-shrink: 0; }
-.whatif-toggle { align-self: flex-start; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.whatif-toggle:hover { border-color: var(--acid); }
+.whatif-toggle { align-self: flex-start; }
 .whatif-scroll { overflow-x: auto; }
 .whatif-table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
 .whatif-table th, .whatif-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }

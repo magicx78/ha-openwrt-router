@@ -76,7 +76,7 @@ export function InternetHelp({ api, initial = { kind: 'idle' } }: { api: HelpApi
     <section className="simple-card help" aria-label="Hilfe bei Internetproblemen">
       <div className="help-row">
         <span className="help-row__text">Klappt etwas nicht?</span>
-        <button type="button" className="simple-link help-button" disabled={running} onClick={() => void start()}>
+        <button type="button" className="simple-link help-button btn-go" disabled={running} onClick={() => void start()}>
           {running ? 'Wird geprüft …' : state.kind === 'idle' ? 'Mein Internet geht nicht' : 'Noch einmal prüfen'}
         </button>
       </div>

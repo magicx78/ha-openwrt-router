@@ -28,7 +28,7 @@ function Item({ hint, admin, busy, onChecked }: {
         {hint.where && <div className="simple-problem__names">{hint.where}</div>}
         <div className="simple-problem__advice">{hint.advice}</div>
         {admin && (
-          <button type="button" className="simple-link" disabled={busy} onClick={() => onChecked(hint.id)}
+          <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onChecked(hint.id)}
             aria-label={`Das ist in Ordnung: ${hint.title}`}>
             Das ist in Ordnung
           </button>
@@ -103,7 +103,7 @@ export function SecurityCard({ client, initial = null }: { client: SecurityCardA
               <p className="simple-note">
                 Home Assistant wertet dann aus, was die Router ohnehin melden. Es sperrt nichts und ändert nichts an den Routern.
               </p>
-              <button type="button" className="simple-link" disabled={busy}
+              <button type="button" className="simple-link btn-go" disabled={busy}
                 onClick={() => save({ enabled: true, ...(noLog ? { log_path: 'collector' as const } : {}) })}>
                 {busy ? 'Wird eingeschaltet …' : 'Überwachung einschalten'}
               </button>

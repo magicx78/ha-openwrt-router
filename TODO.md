@@ -54,6 +54,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
+- [ ] **Neues Aussehen des Panels am eigenen Handy ansehen** (docs/panel-look.md), nach dem nächsten Update: Ist es überall
+  so wie gewünscht? Bisher nur mit Beispieldaten im Browser geprüft. (Einheitliches Aussehen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)

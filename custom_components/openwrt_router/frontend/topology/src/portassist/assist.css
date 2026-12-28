@@ -6,11 +6,9 @@
 .assist h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text-strong); }
 .assist p { margin: 8px 0; font-size: 15px; line-height: 1.5; color: var(--text-primary); }
 .assist .simple-link { margin-top: 0; }
-.assist .simple-link:disabled { opacity: 0.6; cursor: default; }
 .assist-count { font-size: 13px; color: var(--text-secondary); }
-.assist .assist-main, .assist-start .assist-main { background: var(--acid); border-color: var(--acid); color: var(--on-acid); font-weight: 600; }
 .assist-start { margin: 6px 0 10px; }
-.assist-buttons, .assist-foot { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.assist-buttons, .assist-foot { margin-top: 14px; }
 .assist-foot { padding-top: 12px; border-top: 1px solid var(--border); }
 
 .assist-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
@@ -25,7 +23,6 @@
 .assist-field input, .assist-field select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 16px; color: var(--text-strong); background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-xs); }
 .assist-help { display: block; font-size: 13px; color: var(--text-secondary); }
 .assist-radio { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 6px; font-size: 16px; line-height: 1.35; color: var(--text-primary); cursor: pointer; }
-.assist .assist-radio input { flex-shrink: 0; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--acid); }
 .assist-devices { width: 100%; max-height: 330px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-xs); }
 .assist-devices .assist-radio { padding: 6px 12px; }
 .assist-devices .assist-radio + .assist-radio { border-top: 1px solid var(--border); }
@@ -47,10 +44,9 @@
 .assist-ports th { font-weight: 500; color: var(--text-secondary); }
 
 .assist-removed { list-style: none; margin: 0; padding: 0; }
-.assist-removed li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; }
+.assist-removed li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .assist-tools { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .assist-tools .simple-link, .assist-removed .simple-link { margin: 0; }
-.assist-tools .simple-link:disabled { opacity: 0.6; cursor: default; }
 .assist-line { margin-top: 8px; }
 
 .assist-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
@@ -58,4 +54,3 @@
 /* a line that is off is dimmed; its buttons work */
 .switch-table .switch-line--off td:has(.assist-tools) { opacity: 1; }
 .remote-ask p + p { margin-top: 8px; }
-.assist-start > .simple-link { margin: 0 10px 8px 0; }

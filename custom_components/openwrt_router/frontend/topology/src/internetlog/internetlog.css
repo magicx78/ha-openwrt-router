@@ -13,29 +13,15 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 14px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border);
 }
 .ilog__when { font-size: 15px; color: var(--text-primary); }
 .ilog__length { font-size: 15px; font-weight: 600; color: var(--text-strong); white-space: nowrap; }
 .ilog__cause { grid-column: 1 / -1; font-size: 14px; color: var(--text-secondary); }
 .ilog__others { margin-top: 12px; }
 .ilog__others summary { min-height: 44px; padding: 12px 0; font-size: 14px; color: var(--text-primary); cursor: pointer; }
-.ilog__files { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-.ilog__btn {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 15px;
-  text-align: left;
-  cursor: pointer;
-}
-.ilog__btn:hover { border-color: var(--acid); }
+.ilog__files { margin-top: 14px; }
 .ilog--expert .ilog__summary, .ilog--expert .ilog__when, .ilog--expert .ilog__length { font-size: 14px; }
-.ilog--expert .ilog__note, .ilog--expert .ilog__cause, .ilog--expert .ilog__btn { font-size: 13px; }
+.ilog--expert .ilog__note, .ilog--expert .ilog__cause{ font-size: 13px; }
 
 .ilog__scroll { overflow-x: auto; }
 .ilog__table { border-collapse: collapse; margin-top: 8px; font-size: 13px; }

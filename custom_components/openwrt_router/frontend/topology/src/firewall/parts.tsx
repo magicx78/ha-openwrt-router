@@ -1,4 +1,4 @@
-/** parts.tsx — the pieces both firewall views share: switch, change panel, purpose of a network. */
+/** parts.tsx — the pieces both firewall views share: change panel, purpose of a network. */
 
 import React, { useEffect, useRef, useState } from 'react';
 import type { FirewallRun, Role } from './firewallApi';
@@ -6,18 +6,6 @@ import {
   changeLines, CHOOSABLE, leftText, PHASE_TEXT, refusalText, resultText, ROLE_LABEL, RUN_ROUTER_TEXT, runLines, SIGN, warningText, type Roles,
 } from './firewallModel';
 import type { Firewall } from './useFirewall';
-
-/** A switch in the row of its entry. ``on`` null = the routers do not agree. */
-export function Toggle({ on, label, disabled, onChange }: { on: boolean | null; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button" role="switch" aria-checked={on === true} aria-label={label} disabled={disabled}
-      className={`wall-switch${on ? ' wall-switch--on' : on === null ? ' wall-switch--mixed' : ''}`} onClick={() => onChange(on !== true)}
-    >
-      <span aria-hidden="true" />
-    </button>
-  );
-}
 
 function Consent({ fw }: { fw: Firewall }) {
   return (
@@ -30,7 +18,7 @@ function Consent({ fw }: { fw: Firewall }) {
         <li>Was Home Assistant aussperrt oder dein Netz für das Internet öffnet, wird abgelehnt.</li>
       </ul>
       <div className="wall-buttons">
-        <button type="button" className="simple-link wall-go" disabled={fw.busy} onClick={() => fw.allow(true)}>Ja, erlauben und weiter</button>
+        <button type="button" className="simple-link btn-go" disabled={fw.busy} onClick={() => fw.allow(true)}>Ja, erlauben und weiter</button>
         <button type="button" className="simple-link" onClick={fw.cancel}>Abbrechen</button>
       </div>
     </>
@@ -72,7 +60,7 @@ function Ask({ fw, roles }: { fw: Firewall; roles: Roles }) {
       {ready.length > 0 && same.length > 0 && <p>Schon so eingestellt: {same.map(r => r.name).join(', ')}.</p>}
       {preview.token && <p>Du hast danach drei Minuten zum Ausprobieren. Erst mit „Behalten“ wird gespeichert.</p>}
       <div className="wall-buttons">
-        {preview.token && <button type="button" className="simple-link wall-go" disabled={fw.busy} onClick={fw.start}>Ausprobieren</button>}
+        {preview.token && <button type="button" className="simple-link btn-go" disabled={fw.busy} onClick={fw.start}>Ausprobieren</button>}
         {!preview.token && ready.length > 0 && (
           <button type="button" className="simple-link" disabled={fw.busy} onClick={() => fw.ask({ ...request, routers: ready.map(r => r.id) })}>
             Nur auf {ready.map(r => r.name).join(', ')} ändern
@@ -115,7 +103,7 @@ function Running({ fw, run, roles }: { fw: Firewall; run: FirewallRun; roles: Ro
       )}
       {waiting && left !== null && <p className="wall-left"><span className="wall-clock">{leftText(left)}</span> Minuten, dann gelten von selbst wieder die alten Regeln.</p>}
       <div className="wall-buttons">
-        {waiting && <button type="button" className="simple-link wall-go" disabled={fw.busy} onClick={() => fw.decide(true)}>Alles gut, behalten</button>}
+        {waiting && <button type="button" className="simple-link btn-go" disabled={fw.busy} onClick={() => fw.decide(true)}>Alles gut, behalten</button>}
         {(waiting || run.phase === 'applying' || run.phase === 'checking') && (
           <button type="button" className="simple-link" disabled={fw.busy} onClick={() => fw.decide(false)}>Zurück zu den alten Regeln</button>
         )}

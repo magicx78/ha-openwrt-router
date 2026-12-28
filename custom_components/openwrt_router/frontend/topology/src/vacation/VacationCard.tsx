@@ -141,7 +141,7 @@ export function VacationForm({ data, api, busy, full, error = null, onStart, onC
       {problem && <div className="simple-note" role="status">{problem}</div>}
       {error && <div className="guest-error" role="alert">{error}</div>}
       <div className="vacation-buttons">
-        <button type="button" className="simple-link vacation-main" disabled={busy || !!problem} onClick={() => onStart(s)}>
+        <button type="button" className="simple-link btn-go" disabled={busy || !!problem} onClick={() => onStart(s)}>
           {data.active ? 'Speichern' : 'Urlaub starten'}
         </button>
         {!all && <button type="button" className="simple-link" disabled={busy} onClick={() => setAll(true)}>Auswahl ändern</button>}
@@ -230,9 +230,9 @@ export function VacationCard({ api, refreshKey, initial = null }: { api: Vacatio
           {(data.active || admin.last) && <News data={admin} />}
           <div className="vacation-buttons">
             {data.active
-              ? <button type="button" className="simple-link vacation-main" disabled={busy} onClick={() => void run(api.stop)}>Wir sind wieder da</button>
+              ? <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => void run(api.stop)}>Wir sind wieder da</button>
               : admin.last && <button type="button" className="simple-link" disabled={busy} onClick={() => void run(api.dismiss)}>Gelesen</button>}
-            <button type="button" className="simple-link" disabled={busy} onClick={() => { setError(null); setEdit(true); }}>
+            <button type="button" className={!data.active ? 'simple-link btn-go' : 'simple-link'} disabled={busy} onClick={() => { setError(null); setEdit(true); }}>
               {data.active ? 'Ändern' : 'Urlaub vorbereiten'}
             </button>
           </div>

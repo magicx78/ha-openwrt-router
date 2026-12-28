@@ -56,7 +56,8 @@ export function textColours() {
       // opacity on the same rule fades the text with its background
       const opacity = Number(decl(body, 'opacity') ?? 1);
       const fg = [colour[0], colour[1], colour[2], colour[3] * opacity];
-      const bgValue = decl(body, 'background') ?? decl(body, 'background-color');
+      // --fill: a slanted button or switch draws its background in ::before (controls.css)
+      const bgValue = decl(body, '--fill') ?? decl(body, 'background') ?? decl(body, 'background-color');
       const tint = bgValue ? parseColour(bgValue) : null;
       let worst = Infinity;
       for (const s of SURFACES) {

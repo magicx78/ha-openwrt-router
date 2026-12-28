@@ -71,7 +71,7 @@ export function NightForm({ data, busy, onSave, onCancel }: {
       )}
       {problem && <div className="simple-note" role="status">{problem}</div>}
       <div className="night-buttons">
-        <button type="button" className="simple-link" disabled={busy || !!problem || (ask && !sure)} onClick={() => onSave(s, ask && sure)}>
+        <button type="button" className="simple-link btn-go" disabled={busy || !!problem || (ask && !sure)} onClick={() => onSave(s, ask && sure)}>
           {data.enabled ? 'Speichern' : 'Nachtruhe einschalten'}
         </button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
@@ -154,7 +154,7 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
               {data.skipped ? 'Nachtruhe doch jetzt beginnen' : 'WLAN jetzt einschalten, nur für diese Nacht'}
             </button>
           )}
-          <button type="button" className="simple-link" disabled={busy} onClick={() => { setError(null); setEdit(true); }}>
+          <button type="button" className={!data.enabled ? 'simple-link btn-go' : 'simple-link'} disabled={busy} onClick={() => { setError(null); setEdit(true); }}>
             {data.enabled ? 'Ändern' : 'Einrichten'}
           </button>
           {data.enabled && (

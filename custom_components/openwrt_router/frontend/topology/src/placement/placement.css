@@ -53,4 +53,3 @@
 .place-chosen .simple-link { margin-top: 0; }
 .place-kept { margin: 12px 0 4px; padding: 12px 14px; border-left: 4px solid var(--acid); background: var(--surface-hover); font-size: 16px; line-height: 1.45; color: var(--text-strong); }
 .place-kept--none { border-left-color: var(--warn); }
-.simple-link.place-main { width: 100%; min-height: 52px; border-color: var(--acid); font-weight: 600; text-align: center; }

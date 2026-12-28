@@ -56,7 +56,7 @@ export function SheetForm({ devices, data, busy, onSave, onCancel }: {
       {field('helper_phone', 'Telefon dieser Person', { inputMode: 'tel' })}
       <p className="record-form__hint">Wer das Panel sehen darf, sieht auch diese Angaben. Schreib keine Passwörter hinein: Dafür ist auf dem Blatt ein leeres Feld zum Ausfüllen mit dem Stift.</p>
       <div className="record-form__buttons">
-        <button type="submit" className="record-form__save" disabled={busy}>Speichern</button>
+        <button type="submit" className="btn-go" disabled={busy}>Speichern</button>
         <button type="button" disabled={busy} onClick={onCancel}>Abbrechen</button>
       </div>
     </form>
@@ -131,7 +131,7 @@ export function SheetCard({ api, topology, initial = null, inApp = isHomeAssista
             </p>
           )}
           <div className="nsheet-buttons">
-            {!inApp && <button type="button" className="simple-link" onClick={() => { cleanup.current = printSheet(article()); }}>Drucken</button>}
+            {!inApp && <button type="button" className="simple-link btn-go" onClick={() => { cleanup.current = printSheet(article()); }}>Drucken</button>}
             <button type="button" className="simple-link" onClick={file}>Als Datei speichern</button>
             {data.can_edit && <button type="button" className="simple-link" onClick={() => setEdit(true)}>Angaben eintragen</button>}
           </div>

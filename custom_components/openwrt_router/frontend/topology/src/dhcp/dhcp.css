@@ -9,29 +9,15 @@
 .dhcp-head { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.4; }
 .dhcp-head__title { color: var(--text-strong); }
 
-.dhcp-row { display: flex; align-items: center; gap: 14px; min-height: 60px; }
+.dhcp-row { display: flex; align-items: center; gap: 14px; min-height: 48px; }
 .dhcp-row__text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .dhcp-row__name { font-size: 16px; font-weight: 500; color: var(--text-strong); overflow-wrap: anywhere; }
 .dhcp-row__ip { font-family: var(--font-mono); font-size: 14px; color: var(--text-primary); }
 .dhcp-row__sub { flex-basis: 100%; font-size: 14px; line-height: 1.4; color: var(--text-secondary); overflow-wrap: anywhere; }
 .dhcp-row .simple-link { flex-shrink: 0; margin-top: 0; }
-.dhcp-device { padding: 6px 0; }
-.dhcp-device + .dhcp-device { border-top: 1px solid var(--border); }
 .dhcp-device > * + * { margin-top: 8px; }
 .dhcp-permission { padding: 4px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); }
 .dhcp-mac { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; }
-
-.dhcp-switch {
-  flex-shrink: 0; display: grid; place-items: center; width: 60px; height: 44px; padding: 0;
-  border: 0; border-radius: var(--radius-xs); background: transparent; cursor: pointer;
-}
-.dhcp-switch__track { position: relative; width: 48px; height: 28px; border: 2px solid var(--text-secondary); border-radius: 14px; background: transparent; transition: background 0.15s; }
-.dhcp-switch__knob { position: absolute; top: 4px; left: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-secondary); transition: transform 0.15s; }
-.dhcp-switch[aria-checked="true"] .dhcp-switch__track { border-color: var(--acid); background: var(--acid); }
-.dhcp-switch[aria-checked="true"] .dhcp-switch__knob { background: var(--on-acid); transform: translateX(20px); }
-.dhcp-switch:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
-.dhcp-switch:disabled { opacity: 0.5; cursor: default; }
-@media (prefers-reduced-motion: reduce) { .dhcp-switch__track, .dhcp-switch__knob { transition: none; } }
 
 .dhcp-panel, .dhcp-note { padding: 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 .dhcp-panel > * + * { margin-top: 12px; }
@@ -45,15 +31,10 @@
 .dhcp-steps--done::marker { content: '✓ '; color: var(--acid); }
 .dhcp-steps--now { color: var(--text-strong); font-weight: 600; }
 
-.dhcp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.dhcp-actions .simple-link { margin-top: 0; text-align: center; }
-.dhcp .dhcp-go { border-color: var(--acid); background: var(--acid); color: var(--on-acid); font-weight: 600; }
-.dhcp .simple-link:disabled { opacity: 0.5; cursor: not-allowed; }
+.dhcp-actions .simple-link { margin-top: 0; }
 .dhcp-check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; color: var(--text-primary); cursor: pointer; }
-.dhcp-check input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--acid); }
 
 .dhcp-finding { display: flex; gap: 12px; padding: 12px 0; font-size: 15px; color: var(--text-primary); }
-.dhcp-findings li + li { border-top: 1px solid var(--border); }
 .dhcp-finding > div { flex: 1; min-width: 0; }
 .dhcp-finding > div > * + * { margin-top: 6px; }
 .dhcp-finding__title { display: block; font-size: 16px; color: var(--text-strong); }
@@ -76,7 +57,3 @@
 .dhcp--expert .simple-facts { padding: 6px 0; }
 .dhcp-tab { display: flex; flex-direction: column; gap: 14px; }
 .dhcp-inline { padding: 4px; }
-
-@media (max-width: 520px) {
-  .dhcp-actions .simple-link { flex: 1 1 100%; }
-}

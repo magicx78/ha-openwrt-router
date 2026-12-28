@@ -38,6 +38,7 @@ import sheetCSS from './emergency/sheet.css?inline';
 import whatIfCSS from './whatif/whatif.css?inline';
 import changesCSS from './changes/changes.css?inline';
 import vacationCSS from './vacation/vacation.css?inline';
+import controlsCSS from './brand/controls.css?inline';
 import recordsCSS from './records/records.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
@@ -112,7 +113,7 @@ import { createVacationApi, type VacationApi } from './vacation/vacationApi';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${assistCSS}\n${firewallCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${troubleCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${sheetCSS}\n${newcomersCSS}\n${whatIfCSS}\n${changesCSS}\n${vacationCSS}\n${firmwareCSS}\n${wifiPassCSS}\n${dhcpCSS}\n${replaceCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${assistCSS}\n${firewallCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${troubleCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${sheetCSS}\n${newcomersCSS}\n${whatIfCSS}\n${changesCSS}\n${vacationCSS}\n${firmwareCSS}\n${wifiPassCSS}\n${dhcpCSS}\n${replaceCSS}\n${controlsCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
