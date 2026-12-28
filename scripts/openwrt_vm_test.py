@@ -233,6 +233,8 @@ class Vm:
             f"echo '@@'{start[2:]}; {command}; echo '@@'{end[2:]}\n".encode()
         )
         out = self._until(end.encode(), timeout).decode(errors="replace")
+        # The shell loses a line that arrives before it shows its prompt again.
+        self._until(b"# ", 10)
         if start not in out:
             raise VmError(f"garbled answer to {command!r}: {out[-200:]!r}")
         return out[out.rindex(start) + len(start) :].replace("\r", "").strip()
