@@ -134,11 +134,16 @@ _GUARD_SCRIPT: Final = """#!/bin/sh /etc/rc.common
 START=99
 start() {
 	W=@W@
-	[ "$(cat "$W/state" 2>/dev/null)" = applied ] || return 0
 	rmdir "$W/decided" 2>/dev/null
+	[ "$(cat "$W/state" 2>/dev/null)" = applied ] || return 0
 	(
 		sleep @WINDOW@
 		mkdir "$W/decided" 2>/dev/null || exit 0
+		# Confirmed or taken back while this slept: nothing to do any more.
+		if [ "$(cat "$W/state" 2>/dev/null)" != applied ]; then
+			rmdir "$W/decided"
+			exit 0
+		fi
 		cp -p "$W"/before/* /etc/config/ && sync &&
 			echo reverted >"$W/state.new" && mv "$W/state.new" "$W/state"
 		rmdir "$W/decided"
@@ -250,8 +255,8 @@ def confirm_command() -> str:
         _HEAD + f'[ "$(state)" = {STATE_CONFIRMED} ] && {{ say ok; exit 0; }}; '
         f'[ "$(state)" = {STATE_APPLIED} ] || fail not_applied; '
         'mkdir "$W/decided" 2>/dev/null || fail not_applied; '
-        f"mark {STATE_CONFIRMED}; rm -f {_LINK} {GUARD}; "
-        'rmdir "$W/decided"; sync; say ok'
+        f'mark {STATE_CONFIRMED}; rmdir "$W/decided"; rm -f {_LINK} {GUARD}; '
+        "sync; say ok"
     )
 
 

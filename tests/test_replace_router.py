@@ -871,3 +871,43 @@ async def test_what_the_routes_refuse(world: World, client_of: Any) -> None:
     assert (answer.status, (await answer.json())["code"]) == (409, "preview_gone")
     world.hass.data[_PANEL_VIEW_DISABLED_KEY] = True
     assert (await admin.get(rv.URL)).status == 410
+
+
+@pytest.mark.skipif(shutil.which("sh") is None, reason="needs a shell")
+@pytest.mark.parametrize("confirmed", [True, False])
+def test_the_guard_leaves_a_confirmed_router_alone(tmp_path: Path, confirmed: bool) -> None:
+    """The guard still sleeps when somebody confirms, and wakes up later."""
+    work, config, tools = tmp_path / "work", tmp_path / "config", tmp_path / "bin"
+    (work / "before").mkdir(parents=True)
+    config.mkdir()
+    tools.mkdir()
+    (work / "before" / "network").write_text("old")
+    (config / "network").write_text("new")
+    (work / "state").write_text("applied\n")
+    for name, line in {"reboot": f"touch {tmp_path}/rebooted", "id": "echo 0"}.items():
+        (tools / name).write_text(f"#!/bin/sh\n{line}\n")
+        (tools / name).chmod(0o755)
+
+    def run(command: str) -> str:
+        for old, new in (
+            (rs.WORK_DIR, work),
+            (rs.GUARD, tmp_path / "guard"),
+            (rs._LINK, tmp_path / "link"),
+            ("/etc/config/", f"{config}/"),
+        ):
+            command = command.replace(old, str(new))
+        env = {"PATH": f"{tools}:/usr/bin:/bin"}
+        return subprocess.run(
+            ["sh", "-c", command], env=env, check=True, capture_output=True, text=True
+        ).stdout
+
+    guard = rs._GUARD_SCRIPT.replace("@W@", rs.WORK_DIR).replace("@WINDOW@", "1")
+    guard = guard.replace("@LINK@", rs._LINK).replace("@GUARD@", rs.GUARD)
+    # In front, not in the background: "wait" ends when the guard has decided.
+    confirm = f"( {rs.confirm_command()} )\n" if confirmed else ""
+    run(f"{guard}\nstart\n{confirm}wait")
+
+    left = ("confirmed", "new", False) if confirmed else ("reverted", "old", True)
+    state = (work / "state").read_text().strip()
+    assert (state, (config / "network").read_text(), (tmp_path / "rebooted").exists()) == left
+    assert not (work / "decided").exists()

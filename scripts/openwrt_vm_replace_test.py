@@ -361,6 +361,14 @@ class ReplaceChecks(vmt.Checks):
         self.expect("apply", self.ask(shell.apply_command(WINDOW)).error, None)
         self.vm.wait_restart(90)
         self.booted()
+        # On a slow machine the guard starts long after the shell answers. Without
+        # it, a confirmation would never meet the sleeping guard.
+        guard = self.vm.sh(
+            f"n=0; until ps w | grep -q '[s]leep {WINDOW}'; do sleep 1; "
+            "n=$((n+1)); [ $n -lt 60 ] || break; done; "
+            f"ps w | grep -c '[s]leep {WINDOW}'"
+        )
+        self.expect("the guard counts down", guard, "1")
 
     def run(self) -> None:
         self.model, self.shell, snapshot = _modules()
