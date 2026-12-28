@@ -82,6 +82,10 @@ export interface OpeningsRouter {
   /** What is in front of the router for IPv4. */
   upstream?: 'none' | 'router' | 'cgnat' | 'unknown';
   ipv6?: boolean;
+  /** How far IPv6 gets (port_openings.ipv6_state). */
+  ipv6_state?: 'on' | 'router_only' | 'no_answer' | 'not_set' | 'off' | 'unknown';
+  /** Address of the line; null = not known. Unix seconds. */
+  internet_address?: { ip: string; checked_at: number } | null;
   upnp?: { state: 'absent' | 'off' | 'on'; readable: boolean; secure: boolean };
 }
 

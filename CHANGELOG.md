@@ -90,6 +90,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
   wird, was anders wird und was du selbst machst. Der neue Router geht von selbst zurück, wenn etwas nicht klappt; Name,
   Verlauf und Automationen in Home Assistant bleiben ([docs/replace-router.md](docs/replace-router.md)).
 
+### Changed
+
+- **Portfreigaben, Kacheln in „Experte“:** Die Internet-Adresse steht jetzt da, auch hinter einem weiteren Router (aus der
+  DuckDNS-Prüfung, mit Uhrzeit). Bei IPv6 steht der Grund, warum es fehlt, bei UPnP, was der Wert bedeutet.
+
 ## [1.73.0] - 2026-12-28
 
 ### Added

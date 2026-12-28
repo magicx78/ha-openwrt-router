@@ -1608,6 +1608,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   - [x] Am echten Router geschaltet (2026-12-28, mit Ja des Nutzers): WireGuard 11 s aus (Warnung bei verbundenem Gerät
     kam, es verband sich von selbst wieder), DuckDNS mit allen Einträgen, eine Portfreigabe für 1 Minute, danach von
     selbst zu.
+- [x] **Portfreigaben: Kacheln erklären sich** (2026-12-28, Wunsch des Nutzers): Internet-Adresse, Grund bei fehlendem IPv6,
+  UPnP. Geprüft mit erfundenen Daten; der Blick aufs echte Panel folgt nach dem Einspielen.
 - [x] **Fernzugriff einzeln schalten** (2026-12-28, Wunsch des Nutzers): je DuckDNS-Eintrag und je VPN-Zugang ein Schalter,
   Knöpfe direkt in der Zeile des Eintrags (Tabellen in „Experte“, Portfreigaben auch in „Einfach“). Geprüft wie oben;
   echter Router offen.
