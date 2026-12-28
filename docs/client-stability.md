@@ -81,7 +81,7 @@ Every client has a state:
   or a MAC that rotates over time, start a new history with each new MAC; the old one stops
   (offline, later deleted after `retention_days`). Scores, sessions and the last SSID are
   not carried over. Linking the two would need an identity hint (hostname, DHCP client ID)
-  that is not reliable enough; it is listed as open in TODO.md.
+  that is not reliable enough; it is listed in docs/IDEEN.md.
 - Tracking stops for clients that are unknown for more than 1 day or offline for more than
   7 days; their time is then neither online nor offline.
 
