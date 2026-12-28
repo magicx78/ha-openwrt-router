@@ -630,3 +630,64 @@ async def test_route_says_when_it_does_not_know(error: Exception, state: str) ->
 async def test_route_without_an_internet_router() -> None:
     hass = make_hass(make_entry("b", counting_api(RAW), gateway=False))
     assert json.loads((await get(hass)).body) == {"routers": []}
+
+
+DHCP_WAN = {
+    "interface": "wan",
+    "proto": "dhcp",
+    "ipv4-address": [{"address": "192.168.178.2", "mask": 24}],
+}
+WAN6 = {"interface": "wan6", "proto": "dhcpv6", "up": False, "autostart": True}
+
+
+@pytest.mark.parametrize(
+    ("interfaces", "state"),
+    [
+        ([], "unknown"),
+        ([LAN], "off"),
+        ([LAN, DHCP_WAN], "not_set"),
+        ([LAN, DHCP_WAN, {**WAN6, "autostart": False}], "not_set"),
+        ([LAN, DHCP_WAN, WAN6], "no_answer"),
+        ([LAN, {**DHCP_WAN, "proto": "pppoe"}], "off"),
+        (
+            [DHCP_WAN, {**WAN6, "ipv6-address": [{"address": "fe80::1"}]}],
+            "no_answer",
+        ),
+        (
+            [DHCP_WAN, {**WAN6, "ipv6-address": [{"address": "2606:4700::1"}]}],
+            "router_only",
+        ),
+        (
+            [
+                {**DHCP_WAN, "proto": "pppoe"},
+                {
+                    **WAN6,
+                    "interface": "wan_6",
+                    "ipv6-prefix": [{"address": "2606:4700:1::", "mask": 56}],
+                },
+            ],
+            "on",
+        ),
+    ],
+)
+def test_how_far_ipv6_gets(interfaces: list[Any], state: str) -> None:
+    assert po.ipv6_state(interfaces) == state
+
+
+async def test_route_tells_the_internet_address_without_asking(monkeypatch) -> None:
+    hass = make_hass(make_entry("a", counting_api(RAW)))
+    (router,) = json.loads((await get(hass)).body)["routers"]
+    assert router["internet_address"]["ip"] == "8.8.4.4"
+
+    behind = {**RAW, "interfaces": [LAN, DHCP_WAN]}
+    hass = make_hass(make_entry("a", counting_api(behind)))
+    (router,) = json.loads((await get(hass)).body)["routers"]
+    assert router["internet_address"] is None
+
+    known = {"ip": "8.8.8.8", "checked_at": 5}
+    watch = SimpleNamespace(public_address=lambda: known)
+    monkeypatch.setattr(views, "address_watch", lambda *_: watch)
+    hass = make_hass(make_entry("a", counting_api(behind)))
+    (router,) = json.loads((await get(hass)).body)["routers"]
+    assert router["internet_address"] == known
+    assert router["upstream"] == "router"

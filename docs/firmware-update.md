@@ -30,7 +30,8 @@ Grund.
 ## Reihenfolge bei „Alle“
 
 Ein Router nach dem anderen. Zuerst die, die am weitesten vom Hauptrouter entfernt sind (hinter Mesh oder
-Repeater), der Hauptrouter zuletzt. Router mit unbekanntem Platz kommen ganz am Anfang. Ist kein Hauptrouter
+Repeater), der Hauptrouter zuletzt. Hängt ein Access Point am Kabel hinter einem anderen, zeigen das die
+Port-Tabellen der Router: Er kommt dann vor dem anderen dran, auch wenn der Hauptrouter beide am selben Port sieht. Router mit unbekanntem Platz kommen ganz am Anfang. Ist kein Hauptrouter
 bekannt, geht nur einzeln. **Der erste Fehler beendet den Lauf**, die übrigen Router werden nicht begonnen.
 
 Was bei einem einzelnen Router alles ausfällt, zeigt [„Was wäre, wenn“](router-outage.md) schon vorher. Hängt ein

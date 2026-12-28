@@ -47,7 +47,7 @@ die LED-Wand (Funkreichweite, kein Code-Problem).
 11. **Release/Doku:** Release-Texte enthalten nur „siehe CHANGELOG.md“; `PROGRESS.md`/`TODO.md` stehen auf 1.28.0; die GitHub-Repo-Beschreibung (von HACS angezeigt) nennt „v1.4.0“. **Verifiziert**.
 12. **rpcd-Speicher mit ACL v6:** Messung läuft bis etwa 17:15. Bisher APs flach (`ap2` 2972→3000 kB in 15 min), Gateway schwankt 2400–2860 kB. **Annahme:** kein neues Leck; Auswertung nach Messende.
 14. **`uci_section` im Pfad `network.wireless status`:** `_parse_wireless_status` liest `section` aus `config`, netifd liefert es neben `ifname`; deaktivierte Interfaces fehlen dort ganz. Betrifft nur Router mit WLAN-Methode `network.wireless` – die drei Router hier nutzen den UCI-Pfad (live: `uci_section` gesetzt, `ifname` leer). Ein Fix ändert die `unique_id` der WLAN-Schalter solcher Router (Registry) und braucht eine eigene Entscheidung. **Verifiziert im Code und an Live-Attributen**, nicht geändert.
-13. **Wiederhergestellte Device-Tracker mit altem AP-Namen:** zwei `device_tracker.secureap_ap3_*` gehören inzwischen zu den Einträgen von Gateway bzw. `ap4`, stehen auf `unavailable` (`restored: true`). Kosmetisch, Ursache vermutlich der Claim-Wechsel im Device-Tracker. **Verifiziert** (Template), niedrige Priorität.
+13. **Wiederhergestellte Device-Tracker mit altem AP-Namen:** zwei `device_tracker.beispiel_ap3_*` gehören inzwischen zu den Einträgen von Gateway bzw. `ap4`, stehen auf `unavailable` (`restored: true`). Kosmetisch, Ursache vermutlich der Claim-Wechsel im Device-Tracker. **Verifiziert** (Template), niedrige Priorität.
 
 ## Neuanalyse nach 1.38.2 (2026-10-27, unabhängiger Agent, Stand der PRs #33–#36)
 

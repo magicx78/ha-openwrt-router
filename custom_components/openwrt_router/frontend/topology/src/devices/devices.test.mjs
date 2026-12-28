@@ -32,7 +32,7 @@ before(async () => {
 });
 
 const gw = (over = {}) => ({
-  id: 'gw', name: 'sECUREaP-gATEWAy', model: 'Cudy WR3000 v1', ip: '192.0.2.1', wanIp: '198.51.100.7',
+  id: 'gw', name: 'Beispiel-gateway', model: 'Cudy WR3000 v1', ip: '192.0.2.1', wanIp: '198.51.100.7',
   uptime: '1d', status: 'online', wanConnected: true,
   ssids: [{ ssid: 'a', band: '2.4 GHz' }, { ssid: 'b', band: '5 GHz' }],
   portStats: [{ name: 'wan', up: true, speed_mbps: 1000 }, { name: 'lan1', up: false, speed_mbps: null }, { name: 'lan2', up: true, speed_mbps: 1000 }],

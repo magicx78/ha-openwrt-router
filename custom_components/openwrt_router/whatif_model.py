@@ -502,6 +502,14 @@ def best_order(answer: Mapping[str, Any], order: Sequence[str]) -> list[str]:
     )
 
 
+def routers_behind(
+    routers: Sequence[Router], snapshot: Mapping[str, Any]
+) -> dict[str, int]:
+    """Router id -> how many routers hang on it (port tables and links)."""
+    net = _Network(routers, snapshot)
+    return {r.id: len(net.below(r)[0]) for r in routers}
+
+
 def what_if(
     routers: Sequence[Router],
     snapshot: Mapping[str, Any],

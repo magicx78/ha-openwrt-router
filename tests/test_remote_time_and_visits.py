@@ -282,6 +282,21 @@ async def test_behind_another_router_the_service_is_asked() -> None:
         assert ask.await_count == 2
 
 
+async def test_the_address_found_is_kept_for_showing_but_not_for_ever() -> None:
+    data = poll(entry_with(OTHER), interfaces=[iface("192.168.1.1")])
+    world, watch = await watched(data)
+    assert watch.public_address() is None
+    with patch.object(ra, "async_public_ipv4", AsyncMock(return_value=OTHER)) as ask:
+        await watch.async_check()
+        assert watch.public_address() == {"ip": OTHER, "checked_at": round(NOW)}
+        assert ask.await_count == 1
+    late = float(NOW) + ra.PUBLIC_KEEP_S + 1
+    with patch.object(ra, "time", SimpleNamespace(time=lambda: late)):
+        assert watch.public_address() is None
+    world.entry.options = {"ddns_address_check": False}
+    assert watch.public_address() is None
+
+
 @pytest.mark.parametrize("reason", ["elsewhere", "off", "private", "stopped"])
 async def test_when_the_service_is_never_asked(reason: str) -> None:
     ip = "192.168.1.2" if reason == "private" else OTHER

@@ -1,5 +1,6 @@
 /** openingsMock.ts — invented open ports for the dev mode and the tests. */
 
+import { createMockEditApi } from '../portassist/assistMock';
 import type { Opening, OpeningsApi, OpeningsData, OpeningsRouter } from './openingsApi';
 
 export function mockOpening(extra: Partial<Opening> = {}): Opening {
@@ -14,7 +15,7 @@ export function mockRouter(extra: Partial<OpeningsRouter> = {}): OpeningsRouter 
   return {
     id: 'gw', name: 'Router Keller', read_at: Date.UTC(2026, 11, 27, 12, 0) / 1000, state: 'ok', openings: [], switches: null, not_shown: 0, zones: ['wan'],
     standard: ['Allow-DHCP-Renew', 'Allow-Ping', 'Allow-IGMP', 'Allow-DHCPv6'], disabled: 0, blocking: 0, includes: [],
-    upstream: 'none', ipv6: true, upnp: { state: 'absent', readable: true, secure: true }, ...extra,
+    upstream: 'none', ipv6: true, ipv6_state: 'on', internet_address: { ip: '203.0.113.50', checked_at: Date.UTC(2026, 11, 27, 12, 0) / 1000 }, upnp: { state: 'absent', readable: true, secure: true }, ...extra,
   };
 }
 
@@ -42,7 +43,7 @@ const FULL = mockRouter({
     }),
   ],
   closed: [mockOpening({ id: 'redirect:z', key: 'z', section: 'cfg113837', name: 'Webseite', outside_ports: '80', inside_ports: '8080', ip: '192.168.1.40', service: { kind: 'web_plain', name: 'HTTP' }, reasons: ['service'], device: device('02:00:00:00:00:40', 'beispiel-nas') })],
-  disabled: 1, blocking: 1, upstream: 'router', upnp: { state: 'on', readable: true, secure: true },
+  disabled: 1, blocking: 1, upstream: 'router', ipv6: false, ipv6_state: 'no_answer', upnp: { state: 'on', readable: true, secure: true },
   switches: [
     { origin: 'redirect', key: 'a', section: 'a', name: 'PC von unterwegs', enabled: true, silent: false, switch: 'switch.beispiel_pc' },
     { origin: 'redirect', key: 'c', section: 'c', name: 'Alter Test', enabled: true, silent: true, switch: 'switch.beispiel_test' },
@@ -60,5 +61,27 @@ const SCENARIOS: Record<string, OpeningsData> = {
 };
 
 export function createMockOpeningsApi(scenario: string, isAdmin: boolean): OpeningsApi {
-  return { isAdmin: () => isAdmin, load: async () => SCENARIOS[scenario] ?? SCENARIOS.default, setSwitch: async () => {} };
+  // "edit" and "edit-<case>": the assistant with an invented router (portassist/assistMock.ts)
+  if (!scenario.startsWith('edit')) {
+    return { isAdmin: () => isAdmin, load: async () => SCENARIOS[scenario] ?? SCENARIOS.default, setSwitch: async () => {} };
+  }
+  const data = structuredClone(SCENARIOS.default);
+  const [router] = data.routers;
+  const switches = router.switches!;
+  switches.forEach(s => { s.group = null; s.form = s.origin === 'redirect' ? { ip: '192.168.1.40', protocols: ['tcp'], outside: '40000', inside: '40000', source: '' } : null; });
+  const edit = createMockEditApi(scenario.slice(5), switches);
+  const known = new Set(switches.map(s => s.key));
+  return {
+    isAdmin: () => isAdmin, setSwitch: async (entity, on) => { switches.forEach(s => { if (s.switch === entity) s.enabled = on; }); }, edit,
+    load: async () => {
+      const now = structuredClone(data);
+      const kept = (o: Opening) => !o.key || !known.has(o.key) || switches.some(s => s.key === o.key);
+      const made = switches.filter(s => !known.has(s.key)).map(s => mockOpening({
+        id: `redirect:${s.key}`, key: s.key, section: s.section, name: s.name, protocols: s.form!.protocols, outside_ports: s.form!.outside, inside_ports: s.form!.inside, ip: s.form!.ip,
+      }));
+      Object.assign(now.routers[0], { openings: [...router.openings.filter(kept), ...made], closed: router.closed?.filter(kept) });
+      if (scenario === 'edit-ask' && !(await edit.info()).routers[0].allowed) now.routers[0].switches = null;
+      return now;
+    },
+  };
 }

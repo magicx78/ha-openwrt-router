@@ -34,6 +34,7 @@ from custom_components.openwrt_router.const import (
     RADIO_KEY_ENABLED,
     RADIO_KEY_UCI_SECTION,
 )
+from custom_components.openwrt_router.wifi_pass_shell import wake_command
 
 SECTION = "lan_5g"
 STAGE_OFF = (
@@ -343,3 +344,43 @@ async def test_refused_set_does_not_revert():
 
     assert REVERT not in router.calls
     api._set_wifi_state_ssh.assert_awaited_once()
+
+
+# --- a mesh on the router: it watches its own radios during the change ----------
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize("answer", [(0, "", b""), (-1, "", b""), OSError("no route")])
+@pytest.mark.asyncio
+async def test_with_a_mesh_the_router_watches_its_radios(answer, enabled):
+    """Armed before the change, and never in the way of it."""
+    router = Rpcd()
+    api = _api(router, _no_ssh())
+    await api.get_mesh_peers([{"ifname": "mesh0", "mode": "mesh", "mac": ""}])
+    seen: list[tuple[str, dict]] = []
+
+    async def ssh(command, **kwargs):
+        seen.append((command, copy.deepcopy(router.committed[SECTION])))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    api._asyncssh_run = AsyncMock(side_effect=ssh)
+    before = copy.deepcopy(router.committed[SECTION])
+
+    assert await api.set_wifi_state(SECTION, enabled=enabled) is True
+
+    assert seen == [(wake_command(), before)]
+    assert router.committed[SECTION]["disabled"] == ("0" if enabled else "1")
+
+
+@pytest.mark.asyncio
+async def test_without_a_mesh_nothing_watches():
+    api = _api(Rpcd(), _no_ssh())
+    api._asyncssh_run = AsyncMock()
+    await api.get_mesh_peers([{"ifname": "mesh0", "mode": "mesh", "mac": ""}])
+    await api.get_mesh_peers([{"ifname": "sta0", "mode": "sta", "mac": ""}])
+
+    assert await api.set_wifi_state(SECTION, enabled=True) is True
+
+    api._asyncssh_run.assert_not_awaited()

@@ -264,6 +264,50 @@ export function upnpText(router: OpeningsRouter): string {
   return `an, ${u.secure ? 'sicherer Modus' : 'ohne sicheren Modus'}${u.readable ? '' : ', Liste nicht lesbar'}`;
 }
 
+export interface FactText { value: string; note?: string; good?: boolean }
+
+/** The address strangers use, and what the device in front means for port forwards. */
+export function addressFact(router: OpeningsRouter): FactText {
+  const known = router.internet_address;
+  const note = {
+    none: '',
+    router: 'Davor steht noch ein Router. Eine Freigabe geht nur, wenn sie auch dort eingetragen ist.',
+    cgnat: 'Dein Anbieter teilt diese Adresse auf mehrere Kunden auf. Freigaben über IPv4 gehen so meist nicht.',
+    unknown: '',
+  }[router.upstream ?? 'unknown'];
+  if (!known) return { value: UPSTREAM_LABEL[router.upstream ?? 'unknown'], note };
+  return { value: known.ip, note: [note, `Geprüft am ${readAtText(known.checked_at)} Uhr.`].filter(Boolean).join(' ') };
+}
+
+export function ipv6Fact(router: OpeningsRouter): FactText {
+  switch (router.ipv6_state) {
+    case 'on': return { value: 'ja', note: 'Auch deine Geräte bekommen Adressen. Freigaben für IPv6 brauchen eine eigene Regel.' };
+    case 'router_only': return { value: 'nur für den Router', note: 'Deine Geräte bekommen keine Adressen: Das Gerät davor oder der Anbieter gibt keinen Adressbereich (Präfix) weiter.' };
+    case 'no_answer': return {
+      value: 'nein',
+      note: router.upstream === 'router'
+        ? 'Dein Router fragt danach, bekommt aber nichts. Willst du IPv6, schalte es am Router davor ein, samt Weitergabe ans Heimnetz. Für IPv4-Freigaben brauchst du es nicht.'
+        : 'Dein Router fragt danach, bekommt aber nichts. Vielleicht bietet dein Anbieter es nicht an. Für IPv4-Freigaben brauchst du es nicht.',
+    };
+    case 'not_set': return { value: 'nicht eingerichtet', note: 'Auf dem Router ist keine Internet-Schnittstelle für IPv6 an (sonst meist „wan6“). Für IPv4-Freigaben brauchst du sie nicht.' };
+    case 'off': return { value: 'nein', note: 'Für IPv4-Freigaben brauchst du es nicht.' };
+    default: return { value: router.ipv6 ? 'ja' : 'nicht bekannt' };
+  }
+}
+
+export function upnpFact(router: OpeningsRouter): FactText {
+  const value = upnpText(router);
+  const u = router.upnp;
+  if (!u) return { value };
+  if (u.state !== 'on') return { value, good: true, note: 'Gut so: Kein Gerät kann von selbst Ports öffnen.' };
+  return {
+    value,
+    note: u.secure
+      ? 'Geräte öffnen sich selbst Ports, zum Beispiel Spielkonsolen. Sie stehen oben in der Liste.'
+      : 'Geräte öffnen Ports, auch für andere Geräte. Schalte am Router den sicheren Modus ein.',
+  };
+}
+
 export function readAtText(seconds: number): string {
   return new Date(seconds * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
