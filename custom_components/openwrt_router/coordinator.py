@@ -36,6 +36,7 @@ from .client_stability import (
     WEAK_SIGNAL_DBM,
     AssociationTracker,
     HoldTimer,
+    NodeSignal,
     iface_band,
     parse_usteer_clients,
     sticky_candidates,
@@ -836,6 +837,8 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._sticky_timer = HoldTimer()
         self._weak_timer = HoldTimer()
         self._sticky_now: dict[str, dict[str, Any]] = {}
+        # Who hears whom, from the last usteer read (router_choice)
+        self.usteer_heard: dict[str, list[NodeSignal]] = {}
         self._usteer_status: str = USTEER_STATUS_PENDING
         self._last_usteer_poll: int | None = None
         # Fleet lookup usteer node -> (band, ssid), wired in __init__
@@ -1909,11 +1912,13 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                 _LOGGER.debug("%s: usteer not available: %s", self.name, err)
             self._usteer_status = USTEER_STATUS_UNAVAILABLE
             self._sticky_now = {}
+            self.usteer_heard = {}
             self._sticky_timer.update(set(), now_ms)
             return
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("%s: usteer fetch failed: %s", self.name, err)
             self._sticky_now = {}
+            self.usteer_heard = {}
             self._sticky_timer.update(set(), now_ms)
             return
         node_info: dict[str, Any] = {
@@ -1931,6 +1936,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
                 _LOGGER.debug("%s: usteer node lookup failed", self.name, exc_info=True)
         self._usteer_status = USTEER_STATUS_OK
         parsed = parse_usteer_clients(raw)
+        self.usteer_heard = parsed
         self._sticky_now = sticky_candidates(parsed, node_info)
         data.usteer_connected = {
             mac: nodes

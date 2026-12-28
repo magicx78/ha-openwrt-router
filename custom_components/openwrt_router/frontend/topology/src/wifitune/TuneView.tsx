@@ -251,7 +251,7 @@ function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: bool
   );
 }
 
-export function TuneView({ api, initial = null }: { api: TuneApi; initial?: TuneData | null }) {
+export function TuneView({ api, initial = null, below = null }: { api: TuneApi; initial?: TuneData | null; below?: React.ReactNode }) {
   const { data, error, busy, reload, scan, setAuto, runAuto } = useTune(api, initial);
   const head = data && tuneHeadline(data);
   return (
@@ -298,6 +298,7 @@ export function TuneView({ api, initial = null }: { api: TuneApi; initial?: Tune
           <AdviceArea data={data} area="width" />
           <AdviceArea data={data} area="power" />
           <AdviceArea data={data} area="roaming" />
+          {below}
           <Neighbours data={data} busy={busy} onScan={() => void scan()} />
         </div>
       )}

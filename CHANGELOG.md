@@ -19,6 +19,19 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Der Sensor „Status der Portfreigaben“ blieb übrig,** wenn man die Option „Portfreigaben als Schalter“ ausschaltete.
   Jetzt verschwindet er mit den Schaltern.
 
+### Added
+
+- **Geräte am besten Router** ([docs/router-choice.md](docs/router-choice.md)). Eine neue Karte in „Einfach“
+  nennt Geräte, die an einem anderen Router besseren Empfang hätten, die sich ständig neu anmelden oder die
+  schwach empfangen, mit einem Rat in einfachen Worten. „Experte“ zeigt dazu Messwerte, mögliche Ursache und was
+  an den Routern fehlt (Enterprise, „WLAN-Abstimmung“). Verglichen werden jetzt auch Geräte an einem Router ohne
+  usteer. Nur Anzeige, kein neuer Router-Aufruf. `_PANEL_VERSION` `20261228-choice-2`.
+
+### Fixed
+
+- **802.11v wurde manchmal zu Unrecht als „an“ gemeldet:** Es zählte auch die Einstellung `ieee80211v`, die
+  OpenWrt nicht kennt. Jetzt zählt nur `bss_transition`. Das betrifft die Hinweise zum Router-Wechsel.
+
 ## [1.70.0] - 2026-12-28
 
 ### Added
