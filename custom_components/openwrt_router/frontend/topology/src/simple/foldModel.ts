@@ -29,3 +29,8 @@ export function shortText(text: string, max: number = FOLD_STATUS_MAX): string {
 export function foldAttention(tone: Tone | null): boolean {
   return tone === 'warn' || tone === 'bad';
 }
+
+/** An open line stays where it was opened when its card starts or stops warning (orders as in simple.css). */
+export function foldOrder(heldUp: boolean | null, attention: boolean): { order: number } | undefined {
+  return heldUp === null || heldUp === attention ? undefined : { order: heldUp ? 1 : 4 };
+}

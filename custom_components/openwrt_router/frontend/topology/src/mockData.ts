@@ -16,7 +16,7 @@ const MOCK_SWITCH_ID = 'switch:managed:mock_switch';
 const device = (mac: string, ip: string | null, name: string | null, source: string, confidence: string, extra: Record<string, unknown> = {}) =>
   ({ mac, ip, name, source, confidence, ...extra });
 const CAM = device('de:ad:be:ef:00:01', '10.10.10.23', 'reolink-cam', 'fdb+dhcp+arp', 'high');
-const AP1 = device('de:ad:be:ef:00:02', '10.10.10.2', 'aPclient1', 'trunk_map', 'high', { is_router: true, router_node_id: 'ap1' });
+const AP1 = device('de:ad:be:ef:00:02', '10.10.10.2', 'aProuter2', 'trunk_map', 'high', { is_router: true, router_node_id: 'ap1' });
 
 /**
  * Gateway port_stats as topology_diagnostic._slim_port_stats sends them for a
@@ -40,7 +40,7 @@ export const MOCK_GATEWAY_PORT_STATS = [
     // AP + extra device behind an unmanaged switch → "Switch/AP" badge
     name: 'lan2', up: true, speed_mbps: 1000, duplex: 'full', vlan_ids: [10, 20], jack: true,
     rx_bytes: 7_800_000_000, tx_bytes: 6_100_000_000,
-    role: 'lan', connected_device: 'aPclient1',
+    role: 'lan', connected_device: 'aProuter2',
     connected_devices: [
       AP1,
       device('de:ad:be:ef:00:03', '10.10.10.40', null, 'fdb+arp', 'medium', { vendor: 'Sonos' }),
@@ -83,7 +83,7 @@ export const MOCK_DATA: TopologyData = {
   timestamp: new Date().toISOString(),
   gateway: {
     id: 'gw',
-    name: 'sECUREaP-gATEWAy',
+    name: 'Beispiel-gateway',
     model: 'Cudy WR3000',
     ip: '10.10.10.1',
     wanIp: '93.184.216.34',
@@ -101,8 +101,8 @@ export const MOCK_DATA: TopologyData = {
       ...(i > 0 ? { down: Math.round(24e6 + 18e6 * Math.sin(i / 4)), up: 700_000 + (i % 6) * 90_000 } : {}),
     })),
     ssids: [
-      { ssid: 'secure-IoT', band: '2.4 GHz', channel: 1 },
-      { ssid: 'secure-IoT-5G', band: '5 GHz', channel: 36 },
+      { ssid: 'Beispiel-IoT', band: '2.4 GHz', channel: 1 },
+      { ssid: 'Beispiel-IoT-5G', band: '5 GHz', channel: 36 },
     ],
     pingMs: 87.2,
     // bit/s, averaged between two polls (backend wan_traffic)
@@ -118,7 +118,7 @@ export const MOCK_DATA: TopologyData = {
     {
       id: 'ap1',
       securityHints: { critical: 0, warning: 2 },
-      name: 'aPclient1',
+      name: 'aProuter2',
       model: 'Cudy WR3000',
       ip: '10.10.10.2',
       uplinkType: 'wired',
@@ -188,14 +188,14 @@ export const MOCK_DATA: TopologyData = {
       ].map(adaptPortStat),
     },
     {
-      // repeater without WAN port: cabled lan1 -> aPclient1 lan2 (LLDP), lan2 empty
+      // repeater without WAN port: cabled lan1 -> aProuter2 lan2 (LLDP), lan2 empty
       id: 'ap8', name: 'aP-Eingang', model: 'FRITZ!Repeater 3000', ip: '10.10.10.5',
       uplinkType: 'router_uplink', uplinkTo: 'ap1', clientCount: 1,
       backhaulSignal: -60, backhaulSignalKnown: false, uptime: '31d 8h',
       status: 'online', apPort: 'lan1', vlanTags: [10, 20, 30, 40],
       lldpUplink: {
         linkType: 'lan', detectionMethod: 'lldp', confidence: 'high', direction: 'one_way',
-        fromPort: 'lan2', toPort: 'lan1', neighborName: 'aPclient1', neighborPortId: 'lan2',
+        fromPort: 'lan2', toPort: 'lan1', neighborName: 'aProuter2', neighborPortId: 'lan2',
       },
       portStats: [
         { name: 'lan1', up: true, speed_mbps: 1000, duplex: 'full', jack: true, rx_bytes: 40_000_000, tx_bytes: 9_000_000 },
@@ -248,9 +248,9 @@ export const MOCK_DATA: TopologyData = {
     { id: 'c12', name: 'Synology NAS', hostname: 'synology', ip: '10.10.10.112', mac: 'AA:BB:CC:0C', apId: 'ap3', category: 'other', signal: -44, band: '5 GHz', status: 'online', manufacturer: 'Synology', rxBytes: 50000000, txBytes: 22100000 },
     { id: 'c13', name: "Alex's MacBook", hostname: 'mbp-alex', ip: '10.10.10.113', mac: 'AA:BB:CC:0D', apId: 'ap3', category: 'laptop', signal: -52, band: '5 GHz', status: 'online', manufacturer: 'Apple' },
     // Name resolution fixtures: HA name, vendor + MAC tail, private MAC
-    { id: 'c14', name: clientDisplayName({ mac: 'dc:e5:5b:44:8d:9f', haName: 'Küche Display', hostname: 'fuchsia-7f3a' }), hostname: 'fuchsia-7f3a', haName: 'Küche Display', haNameSource: 'user', haModel: 'Nest Hub', ip: '10.10.10.114', mac: 'dc:e5:5b:44:8d:9f', apId: 'ap3', category: 'iot', signal: -58, band: '5 GHz', status: 'online', manufacturer: 'Google', rxBytes: 70_000_000, txBytes: 2_100_000 },
-    { id: 'c15', name: clientDisplayName({ mac: 'dc:e5:5b:6c:8c:fc', hostname: 'dc:e5:5b:6c:8c:fc', manufacturer: 'Google' }), hostname: 'dc:e5:5b:6c:8c:fc', ip: '10.10.10.115', mac: 'dc:e5:5b:6c:8c:fc', apId: 'ap1', category: 'other', signal: -63, band: '2.4 GHz', status: 'online', manufacturer: 'Google', rxBytes: 60_000_000, txBytes: 3_200_000 },
-    { id: 'c16', name: clientDisplayName({ mac: '26:a9:9e:ef:f6:34', hostname: '26:a9:9e:ef:f6:34', randomMac: true }), hostname: '26:a9:9e:ef:f6:34', randomMac: true, ip: '10.10.10.116', mac: '26:a9:9e:ef:f6:34', apId: 'ap1', category: 'other', signal: -60, band: '5 GHz', status: 'online', rxBytes: 230_000_000, txBytes: 25_900_000 },
+    { id: 'c14', name: clientDisplayName({ mac: 'dc:e5:5b:00:00:01', haName: 'Küche Display', hostname: 'fuchsia-7f3a' }), hostname: 'fuchsia-7f3a', haName: 'Küche Display', haNameSource: 'user', haModel: 'Nest Hub', ip: '10.10.10.114', mac: 'dc:e5:5b:00:00:01', apId: 'ap3', category: 'iot', signal: -58, band: '5 GHz', status: 'online', manufacturer: 'Google', rxBytes: 70_000_000, txBytes: 2_100_000 },
+    { id: 'c15', name: clientDisplayName({ mac: 'dc:e5:5b:00:00:02', hostname: 'dc:e5:5b:00:00:02', manufacturer: 'Google' }), hostname: 'dc:e5:5b:00:00:02', ip: '10.10.10.115', mac: 'dc:e5:5b:00:00:02', apId: 'ap1', category: 'other', signal: -63, band: '2.4 GHz', status: 'online', manufacturer: 'Google', rxBytes: 60_000_000, txBytes: 3_200_000 },
+    { id: 'c16', name: clientDisplayName({ mac: '26:00:5e:00:53:34', hostname: '26:00:5e:00:53:34', randomMac: true }), hostname: '26:00:5e:00:53:34', randomMac: true, ip: '10.10.10.116', mac: '26:00:5e:00:53:34', apId: 'ap1', category: 'other', signal: -60, band: '5 GHz', status: 'online', rxBytes: 230_000_000, txBytes: 25_900_000 },
   ],
   // LLDP sees aP-Keller and aP-Büro cabled LAN to LAN, but nothing says which
   // one is upstream: shown as "Richtung unbekannt", never as a guessed uplink.

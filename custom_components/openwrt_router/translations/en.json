@@ -14,7 +14,7 @@
               "allow_link_off": "Allow mesh and uplink to be switched off",
               "wired_presence_devices": "Track presence of cable devices",
               "wired_presence_away_minutes": "Delay before a cable device counts as away",
-              "port_switches": "Port forwards as switches",
+              "port_switches": "Switch, create and delete port forwards",
               "vpn_events": "VPN connections as events",
               "vpn_add_devices": "Add new devices to the VPN",
               "ddns_address_check": "Check whether DuckDNS points at your home"
@@ -26,7 +26,7 @@
               "allow_link_off": "Lets you switch off the wireless link between routers. Recommendation: off, because without this link a router can become unreachable.",
               "wired_presence_devices": "Chosen devices on a network cable show “home” or “away”, like Wi-Fi devices. If one is missing, switch it on or type its MAC address. Recommendation: choose only what you need, each on one router only.",
               "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers.",
-              "port_switches": "Each existing port forward of this router gets a switch, for example for automations. Nothing is created or deleted. Recommendation: off, unless you want to open and close ports from Home Assistant.",
+              "port_switches": "Each port forward of this router gets a switch, for example for automations. Administrators can also create new ones and delete them in the panel, with an assistant. Recommendation: off, unless you want to open and close ports from Home Assistant.",
               "vpn_events": "An event entity per WireGuard tunnel tells when a device connects or leaves, for example for a message. The router is asked once a minute, and the history of Home Assistant then shows who used the VPN when. Recommendation: off, unless you want the message.",
               "vpn_add_devices": "Administrators can add a phone or laptop to WireGuard in the panel, with a QR code, and remove it again. Everybody who gets such a code can enter your network. Recommendation: on while you need it.",
               "ddns_address_check": "Compares the address of your DuckDNS or DynDNS name with your real internet address every half hour. Behind another router Home Assistant asks its own location service for the address. Recommendation: on."
@@ -980,6 +980,9 @@
       "port_forward": {
         "name": "Port forward: {name}"
       },
+      "vacation_mode": {
+        "name": "Network holiday mode"
+      },
       "ddns_entry": {
         "name": "{service} entry: {name}"
       },
@@ -1021,6 +1024,9 @@
     }
   },
   "exceptions": {
+    "dhcp_not_changed": {
+      "message": "The DHCP setting was not taken back. The router keeps what it has; the DHCP page of the panel shows the reason."
+    },
     "action_failed": {
       "message": "{router} did not confirm the action ({reason}). It may not have been carried out; details are in the log."
     },
@@ -1029,6 +1035,9 @@
     },
     "update_check_failed": {
       "message": "Checking for package updates failed: {error}"
+    },
+    "firewall_trial": {
+      "message": "A change of the firewall is being tried out on this router. Confirm it or take it back first."
     },
     "repair_running": {
       "message": "A Self-Healing repair is running on this router. The action was not run; try again when the repair has finished."
@@ -1086,6 +1095,9 @@
     },
     "no_time_limit": {
       "message": "{entity_id} cannot be switched on for a limited time. That works for WireGuard and port forwards only."
+    },
+    "vacation_not_set_up": {
+      "message": "Set up the holiday mode in the “Network” panel first."
     },
     "vpn_access_in_use": {
       "message": "{tunnel} is connected right now. If that is you or the way to another home, it is cut off until somebody switches it on again. Switch it off again within a minute if you want to cut it anyway."
@@ -1153,8 +1165,8 @@
       "description": "The switch {switch} restarted right after a query of its protection settings ({kinds}) had failed. To be safe, the integration does not send this query again.\n\nPort values, traffic and storm detection keep working. To try the query again, reload the switch entry. If the switch restarts again, leave it off and tell the maintainers the switch model and firmware."
     },
     "night_rest_still_off": {
-      "title": "Wi-Fi still off after the night rest",
-      "description": "These networks should be on again since the end of the Wi-Fi night rest, but the router does not report them as on: {networks}.\n\nHome Assistant keeps trying. If the router is off or cannot be reached, switch it on or check its connection. You can also switch the network on at the router itself.\n\nThis notice disappears by itself once the networks are on."
+      "title": "Wi-Fi is still off",
+      "description": "These networks should be on again since the end of the Wi-Fi night rest or the holiday mode, but the router does not report them as on: {networks}.\n\nHome Assistant keeps trying. If the router is off or cannot be reached, switch it on or check its connection. You can also switch the network on at the router itself.\n\nThis notice disappears by itself once the networks are on."
     },
     "follow_out_of_sync": {
       "title": "Routers do not follow {master}",
@@ -1205,6 +1217,10 @@
     "remote_left_open": {
       "title": "{name} may still be open",
       "description": "{name} was open for a limited time, but its switch no longer exists: the option was turned off, or the port forward was changed on the router. Home Assistant cannot close it any more. Check it on the router."
+    },
+    "vacation_ports_closed": {
+      "title": "Port forward still closed after the holiday",
+      "description": "These port forwards should be open again since the end of the holiday mode, but the router does not confirm it: {ports}.\n\nHome Assistant keeps trying. If the router is off or cannot be reached, switch it on. If you switched off the option for port forward switches of this router in Home Assistant, switch it on again. You can also enable the port forward at the router itself.\n\nThis notice disappears by itself once they are open."
     }
   },
   "selector": {

@@ -203,6 +203,7 @@
   "Dazu gehört auch, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung mit einer eigenen Station ": "This includes setting a 160 MHz wide 5 GHz radio to 80 MHz when that removes an overlap with one of your own stations. ",
   "wegnimmt. Auf einem Radarkanal ist dieses Funkmodul danach bis zu zehn Minuten still.": "On a radar channel this radio is then silent for up to ten minutes.",
   "nichts geändert, weil die WLAN-Nachtruhe gerade ein Funkmodul ausgeschaltet hat": "nothing changed because the Wi-Fi night rest has turned off a radio right now",
+  "nichts geändert, weil der Urlaubsmodus an ist": "nothing changed because holiday mode is on",
   "Kanalbreite abgewählt": "Channel width kept",
   "Die Automatik darf die Kanalbreite nicht verändern. Das ist unter „Automatische Kanalwahl“ so eingestellt.": "The automatic may not change the channel width. This is set under \"Automatic channel choice\".",
   "bleibt, wie sie ist": "stays as it is",

@@ -90,6 +90,10 @@ class RemoteTimers:
         """When a switch closes; None: no end."""
         return self._until.get(uid)
 
+    def attached(self, uid: str) -> bool:
+        """Whether a switch is there that closes at its end."""
+        return uid in self._close
+
     async def async_attach(self, uid: str, name: str, close: Close) -> None:
         """A switch is there: its end counts from now on."""
         await self._load()

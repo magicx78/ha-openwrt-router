@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import shutil
 import subprocess
 from collections.abc import AsyncIterator, Callable
@@ -158,6 +159,7 @@ def _commands() -> list[str]:
         ws.status_command(),
         ws.confirm_command(),
         ws.cancel_command(),
+        ws.wake_command(),
     ]
 
 
@@ -172,6 +174,46 @@ def test_only_confirming_and_going_back_save() -> None:
     saving = [c for c in _commands() if "uci -q commit" in c]
     # apply carries the way back, which saves the old password again
     assert saving == [ws.apply_command(), ws.confirm_command(), ws.cancel_command()]
+
+
+FAKE_ROUTER = {
+    "sleep": "",
+    "uci": """case "$*" in
+        *show*) echo "wireless.radio0=wifi-device"; echo "wireless.main=wifi-iface"
+                echo "wireless.cfg073579=wifi-iface"; echo "wireless.main.device=x";;
+        *main.device*) echo radio0;; *cfg073579.device*) echo radio1;; esac""",
+    # the interface is named after its section
+    "ubus": 'echo "$*"',
+    "jsonfilter": """cat >/dev/null; case "$*" in
+        *section*) echo "if-$(echo "$*" | sed 's/.*section=.\\([a-z0-9]*\\).*/\\1/')";;
+        *) echo ENABLED;; esac""",
+    "iw": """[ "$2" = "if-$(cat "$ROOT/silent")" ] || echo "channel 11 (2462 MHz)" """,
+    "wifi": """echo "$*" >>"$ROOT/calls"; : >"$ROOT/silent" """,
+}
+
+
+@pytest.mark.skipif(not shutil.which("sh"), reason="needs a Unix shell")
+@pytest.mark.parametrize(
+    ("silent", "calls"),
+    [("", ""), ("main", "up radio0\n"), ("cfg073579", "up radio1\n")],
+)
+def test_the_watch_restarts_only_the_radio_of_a_silent_access_point(
+    tmp_path: Any, silent: str, calls: str
+) -> None:
+    for name, body in FAKE_ROUTER.items():
+        (tmp_path / name).write_text(f"#!/bin/sh\n{body}\n")
+        (tmp_path / name).chmod(0o755)
+    (tmp_path / "silent").write_text(silent)
+    (tmp_path / "calls").write_text("")
+    env = {"PATH": f"{tmp_path}:{os.environ['PATH']}", "ROOT": str(tmp_path)}
+    command = ws.wake_command().replace("/tmp/ha-wifi-wake", f"{tmp_path}/wake")
+    # "wait" only here: on the router the watch goes on by itself
+    done = subprocess.run(
+        ["sh", "-c", command + " wait"], env=env, check=False, timeout=30
+    )
+    assert done.returncode == 0
+    assert (tmp_path / "calls").read_text() == calls
+    assert not list(tmp_path.glob("wake.*"))
 
 
 def test_reading_an_answer() -> None:

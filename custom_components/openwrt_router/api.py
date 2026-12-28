@@ -22,7 +22,7 @@ from typing import Any, Final
 import aiohttp
 import asyncssh
 
-from . import oui, remote_shell
+from . import oui, remote_shell, wifi_pass_shell
 from .const import (
     ARP_READ_TRUNCATION_BYTES,
     BRIDGE_PORT_MAP_REFRESH_INTERVAL,
@@ -1677,6 +1677,8 @@ class OpenWrtAPI:
         # 802.11s mesh peers (get_mesh_peers): last answer and its time.
         self._mesh_peers_at: float | None = None
         self._mesh_peers_cache: list[dict[str, Any]] = []
+        # The last poll saw a mesh interface (see _async_watch_silent_radio).
+        self._has_mesh = False
 
         # init.d script name -> enabled, from rpcd rc/list. Refreshed only every
         # RC_LIST_REFRESH_INTERVAL seconds because rc/list leaks rpcd memory on
@@ -3185,6 +3187,7 @@ class OpenWrtAPI:
             if isinstance(sta, dict)
             and str(sta.get("mode") or "").strip().lower() in MESH_IFACE_MODES
         ]
+        self._has_mesh = bool(mesh)
         if not mesh:
             self._mesh_peers_at = None
             self._mesh_peers_cache = []
@@ -3630,6 +3633,8 @@ class OpenWrtAPI:
         action = "enable" if enabled else "disable"
         # Before the calls: the radio can drop its clients while they run.
         self.wifi_actions["set_wifi_state"] = time.time()
+        if self._has_mesh:
+            await self._async_watch_silent_radio()
         _LOGGER.info(
             "Setting WiFi section %s %s (disabled=%s)",
             uci_section,
@@ -3753,6 +3758,25 @@ class OpenWrtAPI:
             f"and SSH fallback is unavailable. "
             f"Fix: add 'uci commit wireless' permission to the rpcd ACL for this user."
         ) from root_err
+
+    async def _async_watch_silent_radio(self) -> None:
+        """Let the router watch its own radios during a change; never raise.
+
+        With a mesh on the same radio an access point that comes back can stay
+        silent although hostapd calls it ENABLED (seen on a real router on
+        2026-12-28). Only the router itself can look and help in time: over
+        the mesh Home Assistant may not reach it. Needs SSH; without it the
+        network is switched all the same.
+        """
+        try:
+            rc, _out, _err = await self._asyncssh_run(
+                wifi_pass_shell.wake_command(), timeout=10.0, binary=False
+            )
+        except Exception as err:  # noqa: BLE001 - only a safety net
+            _LOGGER.debug("No watch over the radios: %s", type(err).__name__)
+            return
+        if rc != 0:
+            _LOGGER.debug("No watch over the radios of %s (rc=%s)", self._host, rc)
 
     async def _revert_staged_wireless(self) -> None:
         """Drop the wireless changes staged in this rpcd session; never raise.
@@ -4910,6 +4934,8 @@ class OpenWrtAPI:
             raise OpenWrtTimeoutError("SSH command timed out")
         if rc == remote_shell.RC_UNSAVED_CHANGES:
             raise OpenWrtResponseError("unsaved changes on the router")
+        if rc == remote_shell.RC_FIREWALL_TRIAL:
+            raise OpenWrtResponseError("a firewall change is being tried out")
         if rc == remote_shell.RC_ADDRESS_IN_USE:
             raise OpenWrtAddressInUseError("another access has the address")
         if rc != 0:
@@ -5006,6 +5032,33 @@ class OpenWrtAPI:
             with contextlib.suppress(Exception):
                 await self._call(UBUS_UCI_OBJECT, "revert", config)
             raise
+
+    # Port forwards made, changed and removed; only caller: port_edit.py. Over
+    # SSH only: over ubus several calls could stop half way.
+
+    async def _ssh_firewall(self, command: str) -> int:
+        rc, _out, _err = await self._asyncssh_run(command, timeout=40.0, binary=False)
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError("SSH command timed out")
+        return rc
+
+    async def async_add_forwards(
+        self, sections: dict[str, tuple[str, dict[str, Any]]]
+    ) -> int:
+        """See remote_shell.add_forwards_command; 0 or a code."""
+        return await self._ssh_firewall(remote_shell.add_forwards_command(sections))
+
+    async def async_change_forward(
+        self, section: str, seen: dict[str, Any], values: dict[str, Any], on: bool
+    ) -> int:
+        """See remote_shell.change_forward_command; 0 or a code."""
+        return await self._ssh_firewall(
+            remote_shell.change_forward_command(section, seen, values, on)
+        )
+
+    async def async_remove_forwards(self, sections: dict[str, dict[str, Any]]) -> int:
+        """See remote_shell.remove_forwards_command; 0 or a code."""
+        return await self._ssh_firewall(remote_shell.remove_forwards_command(sections))
 
     # --- end remote access
 
@@ -10655,6 +10708,96 @@ async def async_wifi_password_command(
         raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
     api._invalidate_hostapd_cache()
     return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+
+
+async def async_dhcp_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None, *, timeout: float = 25.0
+) -> str:
+    """Run one command of :mod:`dhcp_shell` over SSH; its output.
+
+    Only :mod:`dhcp_engine` calls this. The new values are in ``data``
+    (standard input), never in the command.
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(command, timeout=timeout, data=data)
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+
+
+async def async_read_dhcp_over_ubus(api: OpenWrtAPI) -> tuple[dict[str, Any], Any]:
+    """``uci get dhcp`` and the interfaces, for a router without SSH.
+
+    Raises the errors of ``_call``. Read only.
+    """
+    config = await api.get_dhcp_config()
+    dump = await api._call(UBUS_NETWORK_OBJECT, UBUS_NETWORK_DUMP, {})
+    return config, dump
+
+
+async def async_firewall_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None
+) -> str:
+    """Run one command of :mod:`fw_shell` over SSH; its output.
+
+    Only :mod:`fw_engine` calls this. ``data`` is the standard input.
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(command, timeout=45.0, data=data)
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+
+
+async def async_router_reachable(
+    api: OpenWrtAPI, ssh_port: int | None = None, timeout: float = 4.0
+) -> bool:
+    """Does the router take a new connection on its ubus (and SSH) port?
+
+    Running connections survive a change of the firewall, so only a new one
+    proves that the router is still reachable. Only :mod:`fw_engine` calls this.
+    """
+    for port in {api._port, ssh_port} - {None}:
+        try:
+            async with asyncio.timeout(timeout):
+                _, writer = await asyncio.open_connection(api._host, port)
+        except OSError:  # TimeoutError is one
+            return False
+        writer.close()
+    return True
+
+
+async def async_replace_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None
+) -> bytes:
+    """Run one command of :mod:`replace_shell` over SSH; its raw output.
+
+    Only :mod:`replace_engine` calls this. Passwords are only in ``data``
+    (standard input) and in the answer of ``read``: never in the command, an
+    error or the log.
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(
+        command, timeout=40.0, binary=True, data=data
+    )
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    return stdout if isinstance(stdout, bytes) else stdout.encode()
 
 
 # --- end WiFi RF Intelligence

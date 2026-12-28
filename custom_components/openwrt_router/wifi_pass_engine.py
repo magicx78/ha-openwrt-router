@@ -52,6 +52,7 @@ from homeassistant.helpers.storage import Store
 
 from . import wifi_pass_shell as shell
 from .api import OpenWrtAuthError, async_wifi_password_command
+from .change_log import Change
 from .const import (
     CLIENT_KEY_HOSTNAME,
     CLIENT_KEY_MAC,
@@ -496,12 +497,15 @@ class WifiPassword:
     def _others_at_work(self) -> bool:
         """A router update or the automatic channel choice is writing."""
         from .firmware_engine import DATA_KEY as FIRMWARE_KEY
+        from .replace_engine import replace_running
         from .wifi_tune_engine import async_get_auto_channel
 
         update = getattr(self.hass.data.get(FIRMWARE_KEY), "run", None)
         tuning = async_get_auto_channel(self.hass)
-        return getattr(update, "state", None) == "running" or bool(
-            tuning is not None and tuning.running
+        return (
+            getattr(update, "state", None) == "running"
+            or replace_running(self.hass)
+            or bool(tuning is not None and tuning.running)
         )
 
     async def async_dismiss(self) -> None:
@@ -561,6 +565,16 @@ class WifiPassword:
                 )
                 for entry_id in plan
             ]
+            for entry_id, outcome in zip(plan, outcomes, strict=True):
+                # The old password is not kept, so there is no way back.
+                outcome.note(
+                    Change(
+                        kind="wifi.password",
+                        ref=run.ssid,
+                        name=run.ssid,
+                        final=True,
+                    )
+                )
             state = FAILED
             try:
                 state = await self._async_locked(run, plan, password)

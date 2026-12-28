@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.74.0
+Stand: 2026-12-28 · Version: v1.75.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.74.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (23)
+### Braucht den Nutzer (28)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -28,12 +28,21 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Home-Assistant-App über „Als Datei speichern“. Vorher Orte und Telefonnummern eintragen. (Notfallblatt)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
+- [ ] **Firewall, erste Änderung am echten Router** (docs/firewall.md): nur mit Ja des Nutzers, zu Hause, mit einer
+  unwichtigen Verbindung. Danach prüfen: Countdown, „Behalten“, „Rückgängig“ und dass die Auswertung zu LuCI passt.
+  Bisher nur in OpenWrt in der VM und mit simulierten Routern geprüft. (Firewall)
 - [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
   des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
+- [ ] **Erste Portfreigabe am echten Gateway mit dem Assistenten anlegen und wieder löschen** (docs/port-openings.md): nur mit
+  Ja des Nutzers; dabei die Menüpunkte der FRITZ!Box gegen den Text im letzten Schritt halten. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
+- [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
+  Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
+- [ ] **Router ersetzen, erster echter Lauf** (docs/replace-router.md): nur mit Ja des Nutzers, am besten mit einem übrigen
+  Router oder einem unwichtigen AP. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -70,11 +79,19 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Danach ein Gerät mit nur 64 MB Arbeitsspeicher
   über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
+- [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
+  paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
-### Braucht die echte Anlage (71)
+### Braucht die echte Anlage (74)
 
+- [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
+  die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
+  unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
+  `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
+- [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
   Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
@@ -99,12 +116,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
 - [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): zu Hause geprüft (2026-12-28, Gerät erkannt, Satz richtig). Offen:
   von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
-- [ ] **WLAN stumm nach einer Änderung neben einem Mesh:** In der virtuellen Maschine (OpenWrt 25.12.7) sendet ein WLAN
-  nach einem Passwortwechsel nicht mehr, wenn auf demselben Funkmodul ein Mesh läuft; hostapd meldet weiter „ENABLED“,
-  `iw dev <Schnittstelle> info` zeigt keinen Kanal. Das Ändern des WLAN-Passworts fängt das ab. An einem echten Router mit Mesh
-  bestätigt (2026-12-28, OpenWrt 25.12.1): Nach Aus und An über die WLAN-Nachtruhe war das Gäste-WLAN stumm, der Schalter
-  zeigte „an“; `wifi up radio0` half. Die WLAN-Schalter gehen denselben Weg. Offen: nach dem Einschalten das Trägersignal
-  prüfen und das Funkmodul einmal neu starten; „WLAN neu laden“ ansehen. (WLAN-Passwort, WLAN-Nachtruhe)
+- [ ] **WLAN stumm neben einem Mesh, Abhilfe am echten Router ansehen:** Am 2026-12-28 blieb an einem Router mit Mesh das
+  Gäste-WLAN nach Aus und An stumm. Seitdem überwacht der Router beim Schalten seine Funkmodule selbst
+  (`wifi_pass_shell.wake_command`). Nach dem Einspielen einmal schalten und das Trägersignal ansehen, nur mit Freigabe.
+  „WLAN neu laden“ ist nicht betroffen, solange sich keine Einstellung ändert; am Router nicht geprüft.
+  (WLAN-Passwort, WLAN-Nachtruhe)
 - [ ] **Passwort für einen neuen Router im Dialog vergeben:** an einem echten, frisch installierten OpenWrt
   durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
   danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
@@ -283,7 +299,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (2)
+### Machbar ohne echte Hardware (4)
 
 Zurzeit nichts offen.
 - [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
@@ -292,6 +308,9 @@ Zurzeit nichts offen.
 - [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
+- [ ] **Firewall an „Änderungen“ anschließen,** sobald sie auf main ist
+- [ ] **DHCP und neue Portfreigaben an „Änderungen“ anschließen,** sobald diese Pull-Requests auf main sind
+  (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
 ### In einem eigenen Thread oder Pull-Request (1)
 
@@ -312,10 +331,18 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (60)
+### Nur Idee oder bekannte Grenze (65)
 
+- [ ] **Urlaubsmodus:** Bleibt Home Assistant im Urlaub dauerhaft aus, bleiben WLANs aus und Freigaben zu
+  (`docs/vacation-mode.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (Urlaubsmodus)
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
+  unterstützt. (DHCP)
+- [ ] **Neue Netze (Zonen) anlegen** geht nur in der Oberfläche des Routers, nicht hier. (Firewall)
+- [ ] **Router ersetzen: fehlende Pakete selbst installieren.** Heute nennt die Vorschau sie nur. (Router ersetzen)
+- [ ] **Router ersetzen: DSL-Modem, alte Switch-Aufteilung, Zusatzprogramme, SSH-Schlüssel und Cron** werden genannt, nicht
+  übertragen. (Router ersetzen)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -326,7 +353,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
       (`unavailable`, `restored: true`) – bleibt so (Entscheidung 2026-12-27),
       stört nicht. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
-      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
+      Entity-IDs (`beispiel_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
 - [ ] **HACS Default Store — Neuanlauf.** Später (Entscheidung 2026-12-27), nach einigen ruhigen Wochen. PR hacs/default#6421 wurde am 2026-03-21
       ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
       prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
@@ -584,6 +611,27 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ## Themen: Hintergrund und Erledigtes
 
+### Firewall (2026-12-28, docs/firewall.md)
+
+- [x] Auswertung „wer darf wohin“ für alle Router, Hinweise mit Lösung, Unterschiede zwischen Routern.
+- [x] Ändern mit Vorschau, drei Minuten Probe, Rückweg auf dem Router und „Rückgängig machen“; ab Werk aus.
+- [x] Auf OpenWrt 25.12.7 in der VM mit echtem Verkehr geprüft (`scripts/openwrt_vm_firewall_test.py`).
+- [x] In der Liste „Änderungen“ mit „Rückgängig“, für alle Router eines Drucks zugleich (docs/changes.md).
+
+### Änderungen zurücknehmen (2026-12-28, docs/changes.md)
+
+- [x] Liste aller Änderungen mit „Rückgängig“ in der Zeile, in „Einfach“ und „Experte“.
+- [x] Im Test-Home-Assistant gegen OpenWrt 25.12.7 in der VM geprüft: WLAN, WireGuard, DynDNS, VPN-Zugang, Portfreigabe, Dienst;
+  Ansicht auf Rechner, iPad und Handy.
+- [ ] Am echten Router (oben unter „Braucht den Nutzer“).
+
+### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)
+
+- [x] Karte in „Einfach“, Tab in „Experte“, Schalter, Nachrichten, Rückblick. Ab Werk aus.
+- [x] Geprüft im Test-Home-Assistant mit OpenWrt 25.12.7 in der VM (zwei Funkmodule, eine offene Freigabe): Start, Home
+  Assistant hart beendet, Router ohne Strom, Rückkehr bei ausgeschaltetem Router, Neustart mitten in der Rückkehr. Danach
+  sendeten alle WLANs wieder und die Freigabe war offen. Im Browser in Rechner-, iPad- und Handy-Breite angesehen.
+
 ### Security Center: Fehlalarme (2026-12-28, docs/security-center.md)
 
 - [x] **Ursachen an der echten Anlage gefunden** (nur gelesen) und behoben: zu enge Schwellen bei gleichmäßigem Verkehr,
@@ -608,8 +656,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       aus war, blieb aus.
   - [x] Fund: An zwei Routern, die Home Assistant nicht direkt speichern lassen, wirkte erst der zweite Versuch nach etwa fünf
         Minuten. Behoben in `api.set_wifi_state` (`tests/test_wifi_state_not_permitted.py`).
-  - Fund: An einem Router mit Mesh blieb das WLAN nach dem Einschalten stumm, siehe oben „WLAN stumm nach einer Änderung neben
-    einem Mesh“.
+  - Fund: An einem Router mit Mesh blieb das WLAN nach dem Einschalten stumm, siehe oben „WLAN stumm neben einem Mesh“.
 
 ### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
 
@@ -807,6 +854,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
   neue Version (seit 1.65.0).
 
+### DHCP für alle Router (2026-12-28, docs/dhcp.md)
+
+- [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
+  Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
+  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
+- [x] An die Liste „Änderungen“ angeschlossen: feste Adressen und Adressvergabe mit Name, Rückweg über dieselben Prüfungen.
+
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 
 - [x] Eine Eingabe für alle Router mit Rückweg auf jedem Router, Liste der fehlenden Geräte, Karte und Tab.
@@ -815,6 +869,14 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   (`wifi_pass_engine.WIFI_PASSWORD_RELEASED`).
 - [x] Jetziges Passwort auf Wunsch anzeigen, auch wenn die Router verschiedene haben, und beim gleichen Passwort warnen
   (28.12.2026, Wunsch des Nutzers). Geprüft mit simulierten Routern und im Browser mit Beispieldaten.
+
+### Router ersetzen (2026-12-28, docs/replace-router.md)
+
+- [x] Ein neuer Router übernimmt die Aufgaben eines kaputten, auch als anderes Modell: Vorschau, Startdatei, Umstellen mit
+  Rückweg auf dem Router, Zurücknehmen. Karte in „Einfach“, Tab in „Experte“. Gesperrt mit
+  `replace_engine.REPLACE_RELEASED = False`; die Vorschau geht. Geprüft mit simulierten Routern
+  (`tests/test_replace_router.py`, `tests/test_replace_model.py`), auf OpenWrt in einer virtuellen Maschine
+  (`scripts/openwrt_vm_replace_test.py`) und im Browser mit Beispieldaten (Rechner, iPad, Handy).
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 
@@ -1546,9 +1608,15 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   - [x] Am echten Router geschaltet (2026-12-28, mit Ja des Nutzers): WireGuard 11 s aus (Warnung bei verbundenem Gerät
     kam, es verband sich von selbst wieder), DuckDNS mit allen Einträgen, eine Portfreigabe für 1 Minute, danach von
     selbst zu.
+- [x] **Portfreigaben: Kacheln erklären sich** (2026-12-28, Wunsch des Nutzers): Internet-Adresse, Grund bei fehlendem IPv6,
+  UPnP. Geprüft mit erfundenen Daten; der Blick aufs echte Panel folgt nach dem Einspielen.
 - [x] **Fernzugriff einzeln schalten** (2026-12-28, Wunsch des Nutzers): je DuckDNS-Eintrag und je VPN-Zugang ein Schalter,
   Knöpfe direkt in der Zeile des Eintrags (Tabellen in „Experte“, Portfreigaben auch in „Einfach“). Geprüft wie oben;
   echter Router offen.
+- [x] **Portfreigaben anlegen, ändern und löschen, mit Assistent** (2026-12-28, Wunsch des Nutzers, docs/port-openings.md).
+  Steht in „Änderungen“ mit „Rückgängig“; der letzte Schritt bietet „Immer dieselbe Adresse“ an, sobald DHCP das am Router darf.
+  Geprüft mit simulierten Routern, im Browser auf Handy, iPad und Rechner und auf OpenWrt 25.12.7 in einer VM; echter
+  Router offen (siehe „Braucht den Nutzer“).
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
   - [x] Adressprüfung hinter der FRITZ!Box am echten Panel angesehen (2026-12-28): alle Einträge „ja“.
