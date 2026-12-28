@@ -6,8 +6,10 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 ### Funkanalyse an ap3 (2026-12-28, docs/plans/2026-12-21-wlan-funkanalyse-last.md)
 
-- [x] Nach 24 Stunden ausgewertet, samt Gegenprobe ohne Funkanalyse (Abschnitt 6.1): Sie belastet den Router nicht messbar. Die
-  höhere Last seit dem Mittag kommt von etwas anderem und steht als „Lastschübe“ in der TODO-Liste.
+- [x] Nach 24 Stunden ausgewertet, samt Gegenprobe ohne Funkanalyse (Abschnitt 6.1): Sie belastet den Router nicht messbar.
+- [x] **Lastschübe an Access Points:** sehr wahrscheinlich ein Messeffekt des Load-Werts, der nach dem Aus- und Einschalten
+  von WLANs auftritt. An ap3 mit Ja des Nutzers eine Minute gelesen: 90 % Leerlauf, kein auffälliges Programm. Am Router ist
+  nichts zu tun; die Anzeige der echten Auslastung steht in der TODO-Liste.
 - [x] WiFi-Status „Bereit“ an der echten Anlage in den Diagnosedaten gesehen, ohne Lesefehler.
 
 ### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)

@@ -590,7 +590,7 @@ service rpcd restart
 | `sensor.{name}_uptime` | Router uptime |
 | `sensor.{name}_wan_status` | WAN connection state |
 | `sensor.{name}_connected_clients` | Total WiFi client count |
-| `sensor.{name}_cpu_load` | 1-min CPU load in % of all cores, attributes `cpu_cores` (empty if unknown, then not divided), `load_average_1min/5min/15min` |
+| `sensor.{name}_cpu_load` | 1-min CPU load in % of all cores (the router's load average, not processor time; it can spike every few minutes while the processor is almost idle), attributes `cpu_cores` (empty if unknown, then not divided), `load_average_1min/5min/15min` |
 | `sensor.{name}_cpu_load_5_minute` | 5-min CPU load in % of all cores |
 | `sensor.{name}_cpu_load_15_minute` | 15-min CPU load in % of all cores |
 | `sensor.{name}_memory_*` | RAM details (MB / %) |
