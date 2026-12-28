@@ -685,13 +685,17 @@ def async_setup_remote_switches(
     if controller is None:
         return
     seen: set[str] = set()
-    cleaned = False
+    first = True
 
     @callback
     def _add() -> None:
-        nonlocal cleaned
-        if controller.known and not cleaned:
-            cleaned = True
+        nonlocal first
+        if not controller.readable:
+            return
+        # One that is gone takes its switch along.
+        if first or seen - set(controller.rows):
+            first = False
+            seen.intersection_update(controller.rows)
             async_remove_port_entities(hass, entry.entry_id, controller.rows)
             entry.async_create_background_task(
                 hass,

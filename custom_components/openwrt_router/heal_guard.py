@@ -108,6 +108,9 @@ class ManualAction(StrEnum):
     VPN_DEVICE_REMOVE = "vpn.device_remove"
     PORT_OPEN = "port.open"
     PORT_CLOSE = "port.close"
+    PORT_ADD = "port.add"
+    PORT_CHANGE = "port.change"
+    PORT_REMOVE = "port.remove"
 
 
 class ManualResult(StrEnum):
@@ -149,6 +152,9 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.VPN_DEVICE_REMOVE: "panel.vpn_device",
     ManualAction.PORT_OPEN: "switch.port_forward",
     ManualAction.PORT_CLOSE: "switch.port_forward",
+    ManualAction.PORT_ADD: "panel.port_forward",
+    ManualAction.PORT_CHANGE: "panel.port_forward",
+    ManualAction.PORT_REMOVE: "panel.port_forward",
 }
 # Giving a device its internet back is never refused: it only takes a block
 # away and touches nothing a repair works on.

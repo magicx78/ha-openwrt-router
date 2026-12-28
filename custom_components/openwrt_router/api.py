@@ -4998,6 +4998,33 @@ class OpenWrtAPI:
                 await self._call(UBUS_UCI_OBJECT, "revert", config)
             raise
 
+    # Port forwards made, changed and removed; only caller: port_edit.py. Over
+    # SSH only: over ubus several calls could stop half way.
+
+    async def _ssh_firewall(self, command: str) -> int:
+        rc, _out, _err = await self._asyncssh_run(command, timeout=40.0, binary=False)
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError("SSH command timed out")
+        return rc
+
+    async def async_add_forwards(
+        self, sections: dict[str, tuple[str, dict[str, Any]]]
+    ) -> int:
+        """See remote_shell.add_forwards_command; 0 or a code."""
+        return await self._ssh_firewall(remote_shell.add_forwards_command(sections))
+
+    async def async_change_forward(
+        self, section: str, seen: dict[str, Any], values: dict[str, Any], on: bool
+    ) -> int:
+        """See remote_shell.change_forward_command; 0 or a code."""
+        return await self._ssh_firewall(
+            remote_shell.change_forward_command(section, seen, values, on)
+        )
+
+    async def async_remove_forwards(self, sections: dict[str, dict[str, Any]]) -> int:
+        """See remote_shell.remove_forwards_command; 0 or a code."""
+        return await self._ssh_firewall(remote_shell.remove_forwards_command(sections))
+
     # --- end remote access
 
     async def async_read_port_openings(self) -> dict[str, Any]:

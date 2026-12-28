@@ -480,6 +480,8 @@ def answering() -> Any:
         patch.object(rp, "_answers", ask),
         patch.object(re_, "time", fake),
         patch.object(vs, "time", fake),
+        patch.object(re_.er, "async_get", MagicMock()),
+        patch.object(re_.er, "async_entries_for_config_entry", return_value=[]),
     ):
         yield silent
 

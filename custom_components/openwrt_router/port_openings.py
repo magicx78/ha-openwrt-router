@@ -35,6 +35,8 @@ _PROTO_NUMBERS: Final = {"6": "tcp", "17": "udp", "47": "gre", "50": "esp", "51"
 _VPN_PROTOS: Final = frozenset({"gre", "esp", "ah"})
 _PORT_RE: Final = re.compile(r"(\d{1,5})(?:[-:](\d{1,5}))?")
 _CGNAT: Final = ipaddress.ip_network("100.64.0.0/10")
+# DS-Lite: the line has IPv6 only, IPv4 is shared at the provider (RFC 6333)
+_DS_LITE: Final = ipaddress.ip_network("192.0.0.0/29")
 
 # port -> (kind, usual name, risk when it is open to the internet). A port is a
 # strong hint, no proof: the panel says "probably".
@@ -376,7 +378,8 @@ def _upstream(wans: list[Mapping[str, Any]]) -> str:
         return "unknown"
     if any(a.is_global for a in found):
         return "none"
-    return "cgnat" if any(a in _CGNAT for a in found) else "router"
+    shared = any(a in net for a in found for net in (_CGNAT, _DS_LITE))
+    return "cgnat" if shared else "router"
 
 
 def analyse_firewall(
@@ -516,6 +519,12 @@ def analyse_firewall(
     return report
 
 
+def switch_key(kind: str, name: str, protocols: Iterable[str], port: str | None) -> str:
+    """What a switch is known by."""
+    identity = (kind, name, *sorted(protocols), port or "")
+    return hashlib.sha256("|".join(identity).encode()).hexdigest()[:12]
+
+
 def switchable(
     config: Mapping[str, Any], interfaces: list[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -550,14 +559,14 @@ def switchable(
                 ports = inside = _ports(values.get("dest_port"))
             port = _port_text(ports)
             name = _text(values.get("name") or values.get("_name"))
-            identity = (kind, name, *sorted(protocols), port or "")
             ips = _words(values.get("dest_ip"))
             single = inside is not None and len(inside) == 1
             rows.append(
                 {
-                    "key": hashlib.sha256("|".join(identity).encode()).hexdigest()[:12],
+                    "key": switch_key(kind, name, protocols, port),
                     "kind": kind,
                     "section": section,
+                    "values": dict(values),
                     "name": name
                     or f"{'/'.join(p.upper() for p in protocols)} {port or ''}".strip(),
                     "enabled": _on(values.get("enabled")),
