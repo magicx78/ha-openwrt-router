@@ -19,7 +19,7 @@ from typing import Any, Final
 from aiohttp import web
 from homeassistant.components.http import KEY_HASS
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 
 from .api import OpenWrtResponseError
 from .const import CONF_HOST, DOMAIN, is_switch_entry
@@ -60,6 +60,12 @@ def _gateways(loaded: list[tuple[Any, Any]]) -> list[tuple[Any, Any]]:
     fleet = [(e.entry_id, str(e.data.get(CONF_HOST, "")), c.data) for e, c in loaded]
     roles = _resolve_router_roles(fleet, _GATEWAY_MEMORY)
     return [item for item in loaded if roles.get(item[0].entry_id) == "gateway"]
+
+
+@callback
+def async_forget_openings(hass: HomeAssistant, entry_id: str) -> None:
+    """The kept answer is out of date: a port forward was switched."""
+    hass.data.get(_CACHE_KEY, {}).pop(entry_id, None)
 
 
 async def _read(coordinator: Any) -> dict[str, Any]:
@@ -142,11 +148,17 @@ async def async_port_openings(
                 center.note_openings(entry.entry_id, cache[entry.entry_id][2])
         answers = [(entry, *cache[entry.entry_id][1:]) for entry, _ in gateways]
 
+    from .remote_ports import async_get_ports
+
     devices = _devices(hass, _loaded(hass))
     return {
         "routers": [
             {
                 **report,
+                # None = the switches are off for this router (option)
+                "switches": None
+                if (ports := async_get_ports(hass, entry.entry_id)) is None
+                else ports.panel_rows(),
                 "id": entry.entry_id,
                 "name": entry.title,
                 "read_at": read_at,

@@ -1,0 +1,13 @@
+{
+  "{0} ausschalten": "Switch off {0}",
+  "{0} einschalten": "Switch on {0}",
+  "Gerade ist jemand über dieses VPN verbunden. Bist du das selbst, sperrst du dich aus, bis der Router neu startet.": "Somebody is connected through this VPN right now. If it is you, you lock yourself out until the router restarts.",
+  "Trotzdem ausschalten": "Switch off anyway",
+  "Ja, ausschalten": "Yes, switch off",
+  "Ja, einschalten": "Yes, switch on",
+  "Der Router hat es übernommen. Die Anzeige folgt gleich.": "The router has accepted it. The display follows shortly.",
+  "no connection": null,
+  "Diese Portfreigabe gibt es auf dem Router so nicht mehr. Drücke auf „Neu prüfen“.": "This port opening no longer exists on the router as it was. Press “Check again”.",
+  "Auf dem Router läuft gerade eine Reparatur. Versuche es in ein paar Minuten noch einmal.": "A repair is running on the router right now. Try again in a few minutes.",
+  "Das hat nicht geklappt. Der Router hat die Änderung nicht bestätigt.": "That did not work. The router did not confirm the change."
+}
