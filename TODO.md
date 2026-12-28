@@ -299,7 +299,8 @@ Kann sofort gebaut werden.
 - [ ] **Echte Prozessor-Auslastung zeigen:** „CPU-Last“ ist der Load des Routers geteilt durch die Kerne und kann
   regelmäßig ausschlagen, obwohl der Prozessor kaum arbeitet (docs/plans/2026-12-21-wlan-funkanalyse-last.md, Abschnitt 6.1).
   Bauen: Rechenzeit aus `/proc/stat` zwischen zwei Abfragen, dafür ein Leserecht mehr in der Rechte-Datei. Drosselung und
-  Hinweise zur hohen Last sollen dann diesen Wert nehmen, ohne ihn wie bisher den Load. (Network Diagnostics / Netzwerkdiagnose)
+  Hinweise zur hohen Last sollen dann diesen Wert nehmen, sonst wie bisher den Load. Die Rechte-Datei ändert sich dabei auf
+  allen Routern, deshalb erst mit Ja des Nutzers. (Network Diagnostics / Netzwerkdiagnose)
 
 ## In einem eigenen Thread oder Pull-Request
 
