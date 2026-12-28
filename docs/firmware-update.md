@@ -116,9 +116,26 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    2 min 9 s. Pakete, WLAN-Netze und Dienste in Ordnung; die 5-GHz-Module sendeten erst nach der Radar-Wartezeit
    (geprüft 12 Minuten nach dem Start). Andere Modelle sind nicht geprüft.
 4. Dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von selbst zurückkommen), danach einen, an dem
-   weitere per Kabel hängen, zuletzt den Hauptrouter. Das Ja des Nutzers für alle drei kam am 2026-12-28, sie stehen in
-   `FIRMWARE_TRIAL`. Immer nur einer; der nächste erst, wenn alle Geräte und Dienste zurück sind.
-5. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+   weitere per Kabel hängen, und den Hauptrouter. Das Ja des Nutzers für alle drei kam am 2026-12-28, sie stehen in
+   `FIRMWARE_TRIAL`. Immer nur einer; der nächste erst, wenn alle Geräte und Dienste zurück sind. **Erledigt am
+   2026-12-28**, auf Wunsch des Nutzers der Hauptrouter zuerst, alle drei Cudy WR3000 v1, 25.12.1 auf 25.12.7:
+
+   | Router | Vom Start bis zum Neustart | Danach geprüft |
+   |---|---|---|
+   | Hauptrouter | rund 2 min | Internet, WLAN, Dienste, WireGuard, DynDNS und Portfreigaben wie vorher |
+   | mit Mesh-Nachbar | rund 2 min | WLAN und Dienste in Ordnung; der Nachbar kam ohne Neustart von selbst zurück |
+   | mit drei weiteren am Kabel | rund 1 min 15 s | Dienste in Ordnung, alle drei weiter online |
+
+   „owut“ fehlte auf allen dreien und kam per Knopf dazu.
+
+   Noch nicht in der Prüfung: Eigene Dienste verlieren beim Update ihren Autostart (`/etc/rc.d`), auch wenn das Skript
+   selbst in `/etc/sysupgrade.conf` steht. Den Link dort mit eintragen oder den Dienst danach neu einschalten.
+5. Ein Gerät mit wenig Speicher, das nur per Mesh erreichbar ist. **Erledigt am 2026-12-28** mit einem AVM FRITZ!WLAN
+   Repeater 1750E (64 MB, rund 20 MB frei), 25.12.2 auf 25.12.7: weniger als 5 Minuten bis zur Rückkehr. Mesh, WLAN,
+   Geräte und ein eigener Dienst liefen danach wie vorher. Kommt so ein Gerät nicht zurück, hilft nur ein Kabel vor Ort.
+6. Noch offen: Auf zwei Access Points war eine halbe Stunde nach dem Update kein Gerät im 5-GHz-WLAN, obwohl es sendet.
+   Mit einem Handy daneben prüfen.
+7. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 
 Code: `firmware_model.py` (Regeln), `firmware_shell.py` (Befehle), `firmware_engine.py` (Ablauf, Riegel),
 `firmware_views.py` (Routen), `frontend/topology/src/firmware/` (Bedienung).
