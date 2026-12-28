@@ -207,7 +207,7 @@ export function VacationCard({ api, refreshKey, initial = null }: { api: Vacatio
   const off = admin && data.active ? [...admin.off.networks, ...admin.off.ports] : [];
   return (
     <section className="simple-card vacation">
-      <h2>Urlaubsmodus</h2>
+      <h2 className="view-title">Urlaubsmodus</h2>
       {head && (!edit || data.active) && (
         <div className={`vacation-head simple-tone--${head.tone}`}>
           <span className="simple-sign" aria-hidden="true">{SIGN[head.tone]}</span>

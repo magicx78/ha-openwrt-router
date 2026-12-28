@@ -155,7 +155,7 @@ export function ChangesCard({ api, expert = false, refreshKey, initial = null, n
   }
   return (
     <section className="simple-card changes">
-      <h2>Änderungen</h2>
+      <h2 className="view-title">Änderungen</h2>
       {expert && (hasRoutine || routers.length > 1) && (
         <div className="change-filter">
           {routers.length > 1 && (

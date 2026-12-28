@@ -123,7 +123,7 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
 
   if (!data) {
     return always && failed
-      ? <section className="simple-card night-rest"><h2>WLAN-Nachtruhe</h2><div className="simple-note" role="status">Die Nachtruhe konnte gerade nicht geladen werden.</div></section>
+      ? <section className="simple-card night-rest"><h2 className="view-title">WLAN-Nachtruhe</h2><div className="simple-note" role="status">Die Nachtruhe konnte gerade nicht geladen werden.</div></section>
       : null;
   }
   const head = nightHead(data);
@@ -134,7 +134,7 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
   };
   return (
     <section className="simple-card night-rest">
-      <h2>WLAN-Nachtruhe</h2>
+      <h2 className="view-title">WLAN-Nachtruhe</h2>
       {head && (
         <div className={`night-head simple-tone--${head.tone}`}>
           <span className="simple-sign" aria-hidden="true">{SIGN[head.tone]}</span>

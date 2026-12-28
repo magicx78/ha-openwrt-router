@@ -19,7 +19,7 @@ const AFTER_MS = 10_000;
 /** The shown password hides itself again. */
 const SHOW_MS = 60_000;
 const TYPING_MS = 500;
-const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '·' };
+const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
 
 function Head({ tone, text }: { tone: Tone; text: string }) {
   return (
@@ -361,7 +361,7 @@ export function WifiPasswordTab({ api, initial = null }: { api: WifiPassApi; ini
   const { state, offline, accept } = useWifiPassword(api, initial);
   return (
     <section className="settings-card wp wp--expert">
-      <h3 className="settings-card__heading">WLAN-Passwort ändern</h3>
+      <h3 className="view-title">WLAN-Passwort ändern</h3>
       {!api.isAdmin()
         ? <div className="settings-info">Das WLAN-Passwort dürfen nur Administratoren ändern.</div>
         : state

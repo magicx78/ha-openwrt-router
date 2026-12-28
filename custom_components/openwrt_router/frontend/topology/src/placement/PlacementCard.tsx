@@ -168,7 +168,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
   const measured = new Set(data.rooms.map(r => r.name.toLowerCase()));
   return (
     <section className="simple-card place">
-      <h2>Router richtig aufstellen</h2>
+      <h2 className="view-title">Router richtig aufstellen</h2>
       <div className={`simple-problem simple-tone--${head.tone}`}>
         <span className="simple-sign" aria-hidden="true">{SIGN[head.tone]}</span>
         <div>

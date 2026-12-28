@@ -13,7 +13,7 @@ import {
 
 const IDLE_MS = 60_000;
 const BUSY_MS = 4_000;
-const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '·' };
+const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
 
 function Head({ tone, text }: { tone: Tone; text: string }) {
   return (
@@ -345,7 +345,7 @@ export function ReplaceRouterTab({ api, initial = null }: { api: ReplaceApi; ini
   const { state, offline, accept } = useReplace(api, initial);
   return (
     <section className="settings-card rr rr--expert">
-      <h3 className="settings-card__heading">Router ersetzen</h3>
+      <h3 className="view-title">Router ersetzen</h3>
       {!api.isAdmin()
         ? <div className="settings-info">Router dürfen nur Administratoren ersetzen.</div>
         : state

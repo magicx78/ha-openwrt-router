@@ -276,7 +276,7 @@ export function FirmwareCard({ api, initial = null }: { api: FirmwareApi; initia
 export function FirmwareTab({ api, initial = null }: { api: FirmwareApi; initial?: FirmwareState | null }) {
   return (
     <section className="settings-card fw fw--expert">
-      <h3 className="settings-card__heading">Router-Updates (OpenWrt)</h3>
+      <h3 className="view-title">Router-Updates</h3>
       {api.isAdmin()
         ? <FirmwareUpdates api={api} expert initial={initial} />
         : <div className="settings-info">Router-Updates dürfen nur Administratoren sehen.</div>}

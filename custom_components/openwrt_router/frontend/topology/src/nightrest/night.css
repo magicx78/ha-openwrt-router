@@ -1,5 +1,4 @@
 /* Wi-Fi night rest: card in "Einfach" and Enterprise tab (.night-*). */
-.night-tab { max-width: 860px; padding: 16px; }
 .night-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; }
 .night-rest .simple-help { margin-top: 12px; }
 .night-form fieldset { min-width: 0; margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); }

@@ -21,6 +21,12 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 | Liste | jeder Eintrag ist eine eigene Fläche (`simple-list` und verwandte), keine Haarlinien |
 | Mehrere Knöpfe | in eine der Gruppen aus `controls.css` (zum Beispiel `wall-buttons`): Auf dem Handy teilen sie sich die Breite |
 
+- **Breite:** Ein Knopf, der allein steht, füllt auf dem Handy die ganze Breite, sonst ist er so breit wie sein Text. Steht er
+  neben Text oder anderen Knöpfen, setzt die Zeile `--lone: auto` (Liste in `controls.css`).
+- **Tabellen mit Knöpfen** werden bis 900 px Breite zu Kacheln (`data-label` je Zelle oder `SwitchTable`), damit kein Knopf
+  rechts verschwindet. Reine Zahlentabellen lassen sich schieben und zeigen das am Rand.
+- **Überschriften:** Name eines Tabs mit `view-title` (Markenschrift), alles darunter 16 px (`settings-card__heading`).
+- **Felder** sind so hoch wie Knöpfe. **Zeichen für „unbekannt“** ist überall „?“.
 - **Höhe:** `--control`, 48 px in „Einfach“, auf dem Handy und bei Bedienung mit dem Finger, sonst 40 px.
 - **Leuchten:** Die schräge Fläche liegt in `::before` und nimmt ihre Farbe aus `--fill`. Ein `clip-path` würde das Leuchten
   abschneiden. Die Kontrast-Prüfung (`textContrast.mjs`) rechnet mit `--fill`.

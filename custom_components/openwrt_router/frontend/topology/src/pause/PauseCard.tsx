@@ -33,12 +33,14 @@ export function DeviceRows({ gateway, busy, onSet }: {
               <span className="simple-device__name">{d.name}</span>
               <span><StatePill tone={d.state === 'online' ? 'on' : d.state === 'paused' ? 'warn' : 'off'}>{STATE_TEXT[d.state]}</StatePill></span>
             </span>
+            <div className="pause-buttons">
             {gateway.can_switch && d.state !== 'paused' && (
               <button type="button" className="simple-link btn-go" disabled={busy} aria-label={`Internet für ${d.name} pausieren`} onClick={() => onSet(d.id, true)}>Pausieren</button>
             )}
             {gateway.can_switch && d.state !== 'online' && (
               <button type="button" className={d.state === 'paused' ? 'simple-link btn-go' : 'simple-link'} disabled={busy} aria-label={`Internet für ${d.name} freigeben`} onClick={() => onSet(d.id, false)}>Freigeben</button>
             )}
+            </div>
           </div>
         </li>
       ))}
