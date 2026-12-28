@@ -95,6 +95,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Portfreigaben, Kacheln in „Experte“:** Die Internet-Adresse steht jetzt da, auch hinter einem weiteren Router (aus der
   DuckDNS-Prüfung, mit Uhrzeit). Bei IPv6 steht der Grund, warum es fehlt, bei UPnP, was der Wert bedeutet.
 
+### Fixed
+
+- **WLAN blieb neben einem Mesh stumm:** Hängt an demselben Funkmodul ein anderer Router per Mesh, konnte ein WLAN nach dem
+  Einschalten „an“ zeigen und trotzdem nicht senden. Der Router erkennt das jetzt selbst und startet das Funkmodul neu
+  (braucht SSH). Betraf WLAN-Schalter, WLAN-Nachtruhe und Master-Router.
+
 ## [1.73.0] - 2026-12-28
 
 ### Added

@@ -116,12 +116,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
 - [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): zu Hause geprüft (2026-12-28, Gerät erkannt, Satz richtig). Offen:
   von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
-- [ ] **WLAN stumm nach einer Änderung neben einem Mesh:** In der virtuellen Maschine (OpenWrt 25.12.7) sendet ein WLAN
-  nach einem Passwortwechsel nicht mehr, wenn auf demselben Funkmodul ein Mesh läuft; hostapd meldet weiter „ENABLED“,
-  `iw dev <Schnittstelle> info` zeigt keinen Kanal. Das Ändern des WLAN-Passworts fängt das ab. An einem echten Router mit Mesh
-  bestätigt (2026-12-28, OpenWrt 25.12.1): Nach Aus und An über die WLAN-Nachtruhe war das Gäste-WLAN stumm, der Schalter
-  zeigte „an“; `wifi up radio0` half. Die WLAN-Schalter gehen denselben Weg. Offen: nach dem Einschalten das Trägersignal
-  prüfen und das Funkmodul einmal neu starten; „WLAN neu laden“ ansehen. (WLAN-Passwort, WLAN-Nachtruhe)
+- [ ] **WLAN stumm neben einem Mesh, Abhilfe am echten Router ansehen:** Am 2026-12-28 blieb an einem Router mit Mesh das
+  Gäste-WLAN nach Aus und An stumm. Seitdem überwacht der Router beim Schalten seine Funkmodule selbst
+  (`wifi_pass_shell.wake_command`). Nach dem Einspielen einmal schalten und das Trägersignal ansehen, nur mit Freigabe.
+  „WLAN neu laden“ ist nicht betroffen, solange sich keine Einstellung ändert; am Router nicht geprüft.
+  (WLAN-Passwort, WLAN-Nachtruhe)
 - [ ] **Passwort für einen neuen Router im Dialog vergeben:** an einem echten, frisch installierten OpenWrt
   durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
   danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
@@ -657,8 +656,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       aus war, blieb aus.
   - [x] Fund: An zwei Routern, die Home Assistant nicht direkt speichern lassen, wirkte erst der zweite Versuch nach etwa fünf
         Minuten. Behoben in `api.set_wifi_state` (`tests/test_wifi_state_not_permitted.py`).
-  - Fund: An einem Router mit Mesh blieb das WLAN nach dem Einschalten stumm, siehe oben „WLAN stumm nach einer Änderung neben
-    einem Mesh“.
+  - Fund: An einem Router mit Mesh blieb das WLAN nach dem Einschalten stumm, siehe oben „WLAN stumm neben einem Mesh“.
 
 ### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
 

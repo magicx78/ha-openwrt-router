@@ -22,7 +22,7 @@ from typing import Any, Final
 import aiohttp
 import asyncssh
 
-from . import oui, remote_shell
+from . import oui, remote_shell, wifi_pass_shell
 from .const import (
     ARP_READ_TRUNCATION_BYTES,
     BRIDGE_PORT_MAP_REFRESH_INTERVAL,
@@ -1677,6 +1677,8 @@ class OpenWrtAPI:
         # 802.11s mesh peers (get_mesh_peers): last answer and its time.
         self._mesh_peers_at: float | None = None
         self._mesh_peers_cache: list[dict[str, Any]] = []
+        # The last poll saw a mesh interface (see _async_watch_silent_radio).
+        self._has_mesh = False
 
         # init.d script name -> enabled, from rpcd rc/list. Refreshed only every
         # RC_LIST_REFRESH_INTERVAL seconds because rc/list leaks rpcd memory on
@@ -3185,6 +3187,7 @@ class OpenWrtAPI:
             if isinstance(sta, dict)
             and str(sta.get("mode") or "").strip().lower() in MESH_IFACE_MODES
         ]
+        self._has_mesh = bool(mesh)
         if not mesh:
             self._mesh_peers_at = None
             self._mesh_peers_cache = []
@@ -3630,6 +3633,8 @@ class OpenWrtAPI:
         action = "enable" if enabled else "disable"
         # Before the calls: the radio can drop its clients while they run.
         self.wifi_actions["set_wifi_state"] = time.time()
+        if self._has_mesh:
+            await self._async_watch_silent_radio()
         _LOGGER.info(
             "Setting WiFi section %s %s (disabled=%s)",
             uci_section,
@@ -3753,6 +3758,25 @@ class OpenWrtAPI:
             f"and SSH fallback is unavailable. "
             f"Fix: add 'uci commit wireless' permission to the rpcd ACL for this user."
         ) from root_err
+
+    async def _async_watch_silent_radio(self) -> None:
+        """Let the router watch its own radios during a change; never raise.
+
+        With a mesh on the same radio an access point that comes back can stay
+        silent although hostapd calls it ENABLED (seen on a real router on
+        2026-12-28). Only the router itself can look and help in time: over
+        the mesh Home Assistant may not reach it. Needs SSH; without it the
+        network is switched all the same.
+        """
+        try:
+            rc, _out, _err = await self._asyncssh_run(
+                wifi_pass_shell.wake_command(), timeout=10.0, binary=False
+            )
+        except Exception as err:  # noqa: BLE001 - only a safety net
+            _LOGGER.debug("No watch over the radios: %s", type(err).__name__)
+            return
+        if rc != 0:
+            _LOGGER.debug("No watch over the radios of %s (rc=%s)", self._host, rc)
 
     async def _revert_staged_wireless(self) -> None:
         """Drop the wireless changes staged in this rpcd session; never raise.
