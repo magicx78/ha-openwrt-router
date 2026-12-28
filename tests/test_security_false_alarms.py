@@ -213,3 +213,48 @@ async def test_own_addresses_and_leases_have_a_name(disks) -> None:  # noqa: F81
     assert {i["client"]: (i["client_role"], i["client_name"]) for i in rows} == wanted
     plain = center.overview(now=C0 + 9)["incidents"]
     assert all("client_role" not in i and "client_name" not in i for i in plain)
+
+
+async def test_checked_hints_and_devices_long_gone_do_not_lower_the_score(
+    disks,  # noqa: F811
+) -> None:
+    from custom_components.openwrt_router.security_score import (
+        FACTOR_ACTIVITY,
+        FACTOR_INCIDENTS,
+        FACTOR_UNKNOWN,
+    )
+
+    center = await center_for(make_hass(), "r1")
+    center._record(security_event("dns_rate", C0), C0)
+    (inc,) = center.incidents.values()
+    day = 86400.0
+    for mac, seen in (("02:00:00:00:00:01", C0), ("02:00:00:00:00:02", C0 - 5 * day)):
+        center.trust.observe(
+            SimpleNamespace(
+                mac=mac, private_mac=True, first_seen=C0 - 9 * day, last_seen=seen
+            ),
+            seen,
+        )
+    assert center.trust.score_counts(C0, day) == (0, 1)
+
+    def factors() -> dict[str, Any]:
+        with pytest.MonkeyPatch.context() as mp:
+            seen: dict[str, Any] = {}
+
+            def catch(values: Any, *_a: Any, **_kw: Any) -> Any:
+                seen.update(values)
+                return SimpleNamespace(to_dict=dict)
+
+            mp.setattr(
+                "custom_components.openwrt_router.security_center.compute_score", catch
+            )
+            center._score(C0, {}, {})
+        return seen
+
+    inc.update(severity="warning", category="dns")
+    assert (factors()[FACTOR_INCIDENTS], factors()[FACTOR_ACTIVITY]) == (1.0, 1.0)
+    assert factors()[FACTOR_UNKNOWN] == 0.2
+    inc["status"] = "confirmed"
+    assert (factors()[FACTOR_INCIDENTS], factors()[FACTOR_ACTIVITY]) == (0.0, 0.0)
+    inc["severity"] = "critical"  # stays until resolved
+    assert factors()[FACTOR_INCIDENTS] == 3.0

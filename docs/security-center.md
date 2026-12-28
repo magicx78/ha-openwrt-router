@@ -517,6 +517,21 @@ und beginnen nach einem Neustart von Home Assistant bei null.
 - Der Deckel des Sicherheitswerts folgt der Abdeckung: unter 100 % Abdeckung höchstens
   `50 + Abdeckung / 2` (gerundet, höchstens 99).
 
+**Was den Sicherheitswert senkt** (steht im Panel direkt unter der Zahl, mit dem nächsten Schritt):
+
+| Faktor | Höchstens | Abzug |
+|---|---|---|
+| Aktive Hinweise | 30 | je Warnung 10, je kritischem Hinweis 30, alle Infos zusammen höchstens 5 |
+| Auffälligkeiten im Netzwerkverkehr | 15 | Firewall- und DNS-Hinweise noch einmal: je Warnung 5, Infos zusammen höchstens 2,5 |
+| Kritische Konfigurationsänderungen | 15 | je Änderung der letzten 24 Stunden 7,5 |
+| Anmeldefehler | 15 | je Gerät der letzten Stunde 5 |
+| Unbekannte Geräte | 10 | je Gerät mit mehreren Auffälligkeiten 2,5, je unbestätigtem Gerät der letzten 24 Stunden 0,5 (zusammen höchstens 5) |
+| Segmentierung | 10 | je Hinweis 5 |
+| Lücken in der Erkennung | 5 | 0,05 je fehlendem Prozentpunkt Abdeckung |
+
+Bestätigte Hinweise zählen nicht mehr, kritische erst, wenn sie erledigt sind. Fällt ein Faktor mangels Daten weg,
+werden die übrigen auf 100 Punkte hochgerechnet.
+
 **Nicht bereit:** Solange der Core keinen Modulschlüssel liefert, zeichnet das Center keine
 Hinweise auf ([Abschnitt 9](#9-datenschutz)). Dann sind **alle sieben Sensoren unbekannt**
 (`None`), auch Sicherheitswert und Abdeckung, und die Übersicht meldet `ready: false` mit dem

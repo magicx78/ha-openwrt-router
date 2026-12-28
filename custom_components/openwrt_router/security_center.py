@@ -187,6 +187,7 @@ from .security_score import (
     FACTOR_SEGMENTATION,
     FACTOR_UNKNOWN,
     compute_score,
+    device_load,
     incident_load,
 )
 from .security_syslog import (
@@ -4165,9 +4166,20 @@ class SecurityCenter:
         statuses: Mapping[str, Mapping[str, SourceStatus]],
         flat: Mapping[str, SourceStatus],
     ) -> dict[str, Any]:
-        active = [i for i in self.incidents.values() if i["status"] in _ACTIVE_STATUSES]
+        # A hint somebody has checked is no open point any more. A critical one
+        # stays in the score until it is resolved.
+        active = [
+            i
+            for i in self.incidents.values()
+            if i["status"] == STATUS_OPEN
+            or (
+                i["status"] == STATUS_CONFIRMED
+                and i["severity"] == Severity.CRITICAL.value
+            )
+        ]
         severities = [i["severity"] for i in active]
         severities += [sev for _type, sev in self._ni_open.values() if sev]
+        suspicious, unrecognized = self.trust.score_counts(now, _DAY)
         values: dict[str, float | None] = {
             FACTOR_INCIDENTS: incident_load(severities),
             FACTOR_CONFIG: float(
@@ -4185,16 +4197,10 @@ class SecurityCenter:
                     and now - i["last_seen"] <= 3600
                 )
             ),
-            FACTOR_ACTIVITY: float(
-                sum(1 for i in active if i["category"] in ("firewall", "dns"))
+            FACTOR_ACTIVITY: incident_load(
+                i["severity"] for i in active if i["category"] in ("firewall", "dns")
             ),
-            FACTOR_UNKNOWN: float(
-                sum(
-                    count
-                    for state, count in self.trust.counts(now).items()
-                    if state in ("unrecognized", "suspicious")
-                )
-            ),
+            FACTOR_UNKNOWN: device_load(suspicious, unrecognized),
             FACTOR_SEGMENTATION: float(
                 sum(1 for i in active if i["category"] == "vlan")
             ),
@@ -4226,6 +4232,7 @@ class SecurityCenter:
         result = compute_score(values, flat, limitations=limitations)
         out = result.to_dict()
         out["routers"] = len(statuses)
+        out["unrecognized_recent"] = unrecognized
         return out
 
     def _log_path_view(

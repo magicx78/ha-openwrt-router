@@ -43,6 +43,8 @@ export interface Score {
   reason: string | null;
   factors: ScoreFactor[];
   routers: number | null;
+  /** Unconfirmed devices seen in the last 24 hours (only these lower the score). */
+  unrecognizedRecent: number | null;
 }
 
 /**

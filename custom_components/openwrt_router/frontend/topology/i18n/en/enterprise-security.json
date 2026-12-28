@@ -473,5 +473,14 @@
   "Zeiträume in Folge": "Periods in a row",
   "mehrere Auffälligkeiten": "several signs",
   "Das ist kein fremdes Gerät: Die Anfragen stellt der Router selbst, zum Beispiel um die Namen deiner Geräte nachzuschlagen.": "This is no foreign device: the router itself sends the queries, for example to look up the names of your devices.",
-  "Das ist kein fremdes Gerät: Die Anfragen stellt Home Assistant selbst mit seinen Integrationen und Apps.": "This is no foreign device: Home Assistant itself sends the queries with its integrations and apps."
+  "Das ist kein fremdes Gerät: Die Anfragen stellt Home Assistant selbst mit seinen Integrationen und Apps.": "This is no foreign device: Home Assistant itself sends the queries with its integrations and apps.",
+  "Sieh dir unten die offenen Hinweise an und setze auf „Bestätigt“, was in Ordnung ist. Bestätigte Hinweise zählen nicht mehr, kritische erst, wenn sie erledigt sind. Reine Infos kosten zusammen höchstens 5 Punkte.": "Look at the open notices below and set to “Confirmed” what is fine. Confirmed notices no longer count, critical ones only stop when they are resolved. Plain information costs 5 points at most in total.",
+  "Am Router wurde etwas Wichtiges geändert. Warst du das, musst du nichts tun: Der Abzug endet nach 24 Stunden. Wenn nicht, sieh unter „Konfiguration“ nach.": "Something important was changed on the router. If it was you, there is nothing to do: the deduction ends after 24 hours. If not, look under “Configuration”.",
+  "Ein Gerät kommt nicht ins WLAN. Meist ist dort noch ein altes Passwort gespeichert. Der Abzug endet, wenn es eine Stunde lang ruhig ist.": "A device cannot join the Wi-Fi. Usually an old password is still stored there. The deduction ends after one quiet hour.",
+  "Hinweise zu blockierten Verbindungen oder DNS-Anfragen zählen hier ein zweites Mal. Meist steckt etwas Harmloses dahinter. Der Abzug endet, wenn du sie bestätigst oder sie sich erledigen.": "Notices about blocked connections or DNS queries count a second time here. Usually the cause is harmless. The deduction ends when you confirm them or they resolve.",
+  "Diese Geräte waren in den letzten 24 Stunden im Netz, und niemand hat sie bestätigt. Das ist kein Alarm. Bestätige unter „Geräte“, was du kennst.": "These devices were on the network in the last 24 hours and nobody has confirmed them. This is no alarm. Under “Devices”, confirm the ones you know.",
+  "Ein Gerät wollte in ein getrenntes Netz, oder die Trennung wurde geändert. Sieh dir den Hinweis unten an.": "A device tried to reach a separate network, or the separation was changed. Look at the notice below.",
+  "Was die Zahl senkt und was du tun kannst": "What lowers the number and what you can do",
+  "davon {0} in den letzten 24 Stunden da": "{0} of them here in the last 24 hours",
+  "Ohne Namen, meist ein Handy, Tablet oder Laptop": "No name, usually a phone, tablet or laptop"
 }

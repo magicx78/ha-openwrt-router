@@ -209,7 +209,7 @@ function build(scenario: string) {
       : empty
       ? { score: null, coverage: 0, cap: 0, reason: 'unknown: no usable data source', factors: [], routers: 0 }
       : {
-        score: 78, coverage: 57, cap: 79, reason: 'capped at 79: partial coverage', routers: 2,
+        score: 78, coverage: 57, cap: 79, reason: 'capped at 79: partial coverage', routers: 2, unrecognized_recent: 1,
         factors: [
           { id: 'active_incidents', weight: 40, deduction: 9, assessable: true, reason: '', value: 2, missing: [], partial: false, limitations: [] },
           { id: 'critical_config_changes', weight: 15, deduction: 0, assessable: true, reason: '', value: 0, missing: [], partial: false, limitations: [] },

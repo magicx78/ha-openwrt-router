@@ -428,6 +428,7 @@ function parseScore(v: unknown): Score {
     reason: str(o.reason),
     factors: objList(o.factors).map(parseFactor).filter((f): f is ScoreFactor => f !== null),
     routers: num(o.routers),
+    unrecognizedRecent: num(o.unrecognized_recent),
   };
 }
 
@@ -808,6 +809,24 @@ export function coverageFleetText(coverage: Coverage, source: string): string | 
 
 function fmt(n: number): string {
   return n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+}
+
+/** What a deduction means and what to do about it, for beginners. */
+export const FACTOR_ADVICE: Record<string, string> = {
+  active_incidents: 'Sieh dir unten die offenen Hinweise an und setze auf „Bestätigt“, was in Ordnung ist. Bestätigte Hinweise zählen nicht mehr, kritische erst, wenn sie erledigt sind. Reine Infos kosten zusammen höchstens 5 Punkte.',
+  critical_config_changes: 'Am Router wurde etwas Wichtiges geändert. Warst du das, musst du nichts tun: Der Abzug endet nach 24 Stunden. Wenn nicht, sieh unter „Konfiguration“ nach.',
+  login_failures: 'Ein Gerät kommt nicht ins WLAN. Meist ist dort noch ein altes Passwort gespeichert. Der Abzug endet, wenn es eine Stunde lang ruhig ist.',
+  network_activity: 'Hinweise zu blockierten Verbindungen oder DNS-Anfragen zählen hier ein zweites Mal. Meist steckt etwas Harmloses dahinter. Der Abzug endet, wenn du sie bestätigst oder sie sich erledigen.',
+  unknown_devices: 'Diese Geräte waren in den letzten 24 Stunden im Netz, und niemand hat sie bestätigt. Das ist kein Alarm. Bestätige unter „Geräte“, was du kennst.',
+  segmentation: 'Ein Gerät wollte in ein getrenntes Netz, oder die Trennung wurde geändert. Sieh dir den Hinweis unten an.',
+};
+
+/** Deductions worth a word, biggest first; below one point nobody has to act. */
+export function scoreReasons(score: Score): Array<{ id: string; text: string; advice: string }> {
+  return score.factors
+    .filter(f => (f.deduction ?? 0) >= 0.5 && FACTOR_ADVICE[f.id] !== undefined)
+    .sort((a, b) => (b.deduction ?? 0) - (a.deduction ?? 0))
+    .map(f => ({ id: f.id, text: factorText(f).text, advice: FACTOR_ADVICE[f.id] }));
 }
 
 /** One factor row: not assessable is never shown as 0 / "no deduction". */
