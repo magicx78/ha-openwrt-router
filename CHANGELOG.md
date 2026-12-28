@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Notfallblatt zum Ausdrucken** ([docs/emergency-sheet.md](docs/emergency-sheet.md)): eine Seite, die auch ohne
+  Internet und ohne Technikwissen hilft. Darauf steht, was in welcher Reihenfolge neu zu starten ist, wo jeder Router
+  steht und wen man anruft. Administratoren tragen Orte und Telefonnummern ein, für Passwörter gibt es nur leere Felder
+  auf dem Papier. Zu finden in „Einfach“, druckbar im Browser oder als Datei.
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

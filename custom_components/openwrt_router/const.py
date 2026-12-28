@@ -1374,4 +1374,7 @@ PANEL_LAYOUT_STORE_KEY = f"{DOMAIN}.panel_layout"
 # --- Help with placing the routers (placement.py) -------------------------------
 DATA_PLACEMENT = f"{DOMAIN}_placement"
 PLACEMENT_STORE_KEY = f"{DOMAIN}.placement"
+# --- Printed emergency sheet (emergency_sheet.py) --------------------------------
+DATA_EMERGENCY_SHEET = f"{DOMAIN}_emergency_sheet"
+EMERGENCY_SHEET_STORE_KEY = f"{DOMAIN}.emergency_sheet"
 # --- end weekly report ---

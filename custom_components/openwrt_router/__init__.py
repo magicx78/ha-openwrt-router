@@ -227,6 +227,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_placement(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No help with placing routers (%s)", type(err).__name__)
+    # Printed emergency sheet: places and phone numbers the household entered.
+    try:
+        from .emergency_sheet import async_setup_emergency_sheet
+
+        await async_setup_emergency_sheet(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No emergency sheet (%s)", type(err).__name__)
     return True
 
 

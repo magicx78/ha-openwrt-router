@@ -17,6 +17,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | WLAN-Nachtruhe | WLANs, Uhrzeiten und Tage wählen, für eine Nacht aussetzen ([wifi-night-rest.md](wifi-night-rest.md)) | dieselbe Karte als Tab unter „Enterprise“ |
 | Internet-Pause (noch gesperrt) | Geräte pausieren und freigeben ([internet-pause.md](internet-pause.md)) | dieselbe Karte im Tab „Clients“ |
 | „Mein Internet geht nicht“ | Knopf unter den Kacheln: ein Satz, woran es liegt, und was zu tun ist ([internet-help.md](internet-help.md)) | – |
+| Notfallblatt | eine Seite zum Ausdrucken: neu starten, Orte, Telefonnummern ([emergency-sheet.md](emergency-sheet.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, sieben Angaben, Stand der automatischen Kanalwahl, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schalter der automatischen Kanalwahl, Schritte, Gründe, Nachbar-WLANs, Suche |
 | Geräte am besten Router | Karte: welches Gerät woanders besser verbunden wäre, mit Rat ([router-choice.md](router-choice.md)) | Abschnitt im Tab „WLAN-Abstimmung“: Messwerte, mögliche Ursache, Lücken an den Routern |
@@ -86,5 +87,6 @@ Administrator und landete vorher ungefragt in „Experte“.
 `mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
 für die Hilfe „Mein Internet geht nicht“ mit `?helpmock=provider|main_down|router_down|weak|device|offline`,
+für das Notfallblatt mit `?sheetmock=filled|empty|nomodem`,
 für die Verbindung der Router mit `?linksmock=off|good|stuck|waiting`, für die
 Router-Updates mit `?firmwaremock=default|locked|trial|owut|fail`.
