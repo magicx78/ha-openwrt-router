@@ -167,6 +167,8 @@ BUNDLE_VERSIONS = {
     "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
+    # changes on the router: risk of the findings, own changes, accept in the row
+    "e818bdce54dd245b0bc8559bf5b84363f7094bf7a81258744b7915d3d0d6e271": "20261228-aenderungen-1",
 }
 
 CDN_HOSTS = (

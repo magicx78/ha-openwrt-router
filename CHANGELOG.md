@@ -6,6 +6,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **Configuration Manager: „0 kritisch“ und trotzdem Risiko „Hoch“.** Das Risiko ist jetzt das der gefundenen Änderungen.
+- **„Unterschiede ansehen“ zeigte nur einen Fehler,** wenn am selben Tag gesichert wurde: Die Aufbewahrung hatte den
+  alten Stand schon gelöscht. Er bleibt jetzt, solange damit verglichen wird.
+- **Eine nicht bestätigte Änderung am Router galt beim nächsten Vergleich still als in Ordnung.** Jetzt bleibt sie offen,
+  bis du sie übernimmst oder sie zurückgenommen ist.
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
   veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
   Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
@@ -19,6 +24,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Changed
 
+- **Änderungen am Router statt „Drift“:** In der Zeile steht, wie viele Einstellungen anders sind, und daneben „Übernehmen“
+  und „Ansehen“. Was du selbst über Home Assistant geschaltet hast (WLAN, Kanalbreite, Portfreigabe, Router-Update), trägt
+  „Von dir geändert“ und gilt nicht als Risiko. Kritische Änderungen siehst du dir vor dem Übernehmen erst an.
 - **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
   „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
   riskante Aktionen“ ohne Wert ist weg.
