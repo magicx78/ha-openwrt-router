@@ -530,12 +530,15 @@ async def async_forget_port_ends(
 
 @callback
 def async_remove_port_entities(
-    hass: HomeAssistant, entry_id: str, keep: Any = ()
+    hass: HomeAssistant, entry_id: str, keep: Any = None
 ) -> None:
-    """Switches of port forwards that are gone, or all when the option is off."""
+    """Switches of port forwards that are gone; None: option off, all and the sensor."""
     registry = er.async_get(hass)
-    kept = {port_uid(entry_id, key) for key in keep}
+    kept = {port_uid(entry_id, key) for key in keep or ()}
+    status = f"{entry_id}_remote_ports_status"
     prefix = port_uid(entry_id, "")
     for item in er.async_entries_for_config_entry(registry, entry_id):
-        if item.unique_id.startswith(prefix) and item.unique_id not in kept:
+        if (item.unique_id.startswith(prefix) and item.unique_id not in kept) or (
+            keep is None and item.unique_id == status
+        ):
             registry.async_remove(item.entity_id)
