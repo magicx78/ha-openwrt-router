@@ -2225,8 +2225,8 @@ Paketen); kein Text setzt Werte ein, Router-Texte erscheinen nie darin.
 |---|---|
 | Erkennung heute | **vorhanden**: `wifi_reconnect_storm`, `wifi_auth_failures`, `wifi_band_flapping`, `wifi_roam_flapping` |
 | Rollen, Fähigkeit | Gateway, Access Point; `data.wireless` |
-| Schritte | Stabilitätsverlauf (Client-Stabilität) · Signal · Roaming · Verfügbarkeit des AP · DHCP-/DNS-Auffälligkeiten (nicht bekannt: Zustand im Gerät) · einordnen · Empfehlungen |
-| Darf vorschlagen | **nichts**, nur Empfehlung (Abdeckung, Roaming-Schwellen, AP prüfen, Client prüfen, A/B für DHCP und DNS) |
+| Schritte | Stabilitätsverlauf (Client-Stabilität) · Signal · Roaming · Roaming-Einstellungen (passen sie zu den anderen Routern, [wifi-roaming.md](wifi-roaming.md); einziger Schritt, den die Laufzeit heute füllt) · Verfügbarkeit des AP · DHCP-/DNS-Auffälligkeiten (nicht bekannt: Zustand im Gerät) · einordnen · Empfehlungen |
+| Darf vorschlagen | **nichts**, nur Empfehlung (Abdeckung, Roaming-Schwellen, Roaming-Einstellungen angleichen, AP prüfen, Client prüfen, A/B für DHCP und DNS) |
 | Ursache außerhalb | **True** bei Ursache am Client (Treiber, Energiesparen, falsches Passwort, SAE, falsches Netz, feste Adresse, MAC-Filter); **False**, wenn der AP des Clients nicht verfügbar war und keine Ursache genannt ist; voller AP (`ap_full`), schwaches Signal, Roaming, Steering → **None** |
 | Nie | nie Deauthentifizierung, Sperre oder erzwungenes Roaming; der Katalog hat keine Client-Aktion (`client.*` steht auf der Nie-Liste) |
 | Abbruch | Client nicht mehr da |

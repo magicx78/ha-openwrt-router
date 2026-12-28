@@ -1641,6 +1641,30 @@ def _wan_up(hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts) -> Any:
     return connected if isinstance(connected, bool) else None
 
 
+def _roaming_settings_fit(
+    hass: HomeAssistant, router_id: str, pf: hpf.PreflightFacts
+) -> bool | None:
+    """Whether the router's roaming settings fit those of the other routers.
+
+    From the fleet's roaming check (:func:`fleet.roaming_faults`: the Wi-Fi
+    config of the last polls). None: an old poll, or the router sends no
+    network with roaming together with another router. Memory only, never
+    raises."""
+    if hpf._poll_fresh(pf)[0] is not True:
+        return None
+    try:
+        from .fleet import roaming_faults
+
+        _engine, src = hpf.fact_sources_for(hass, router_id)
+        fault = roaming_faults(hass).get(src.entry_id) if src.entry_id else None
+    except Exception as err:  # noqa: BLE001 - unknown, never "fits"
+        _LOGGER.debug(
+            "Self-Healing: roaming settings not readable (%s)", type(err).__name__
+        )
+        return None
+    return None if fault is None else not fault
+
+
 def _diag_chain(hass: HomeAssistant, router_id: str, wall: float) -> dict[str, str]:
     """Network diagnostics' stage states for ``router_id`` (C2-I); empty
     (unknown) without the running module. Memory only, never raises."""
@@ -1925,6 +1949,11 @@ class MemoryFactsProvider:
                 }
             ),
             config=link.config_fact,
+            client=hb.ClientFact(
+                roaming_settings_fit=_roaming_settings_fit(
+                    self.hass, context.router_id, pf
+                )
+            ),
         )
 
     def incident_input(

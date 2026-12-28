@@ -468,7 +468,8 @@ RADIO_KEY_CHANNEL = "channel"
 # RADIO_KEY_CHANNEL: that one is measured and creates the channel sensors.
 RADIO_KEY_UCI_CHANNEL = "uci_channel"
 # Roaming settings of an access point in the same config answer:
-# {"r": bool, "k": bool, "v": bool, "domain": str} ("" = OpenWrt's default).
+# {"r": bool, "k": bool, "v": bool, "domain": str} ("" = OpenWrt's default)
+# plus what roaming_check compares (api._roaming_settings).
 RADIO_KEY_ROAMING = "roaming"
 RADIO_KEY_FREQUENCY = "frequency"
 RADIO_KEY_TXPOWER = "txpower"

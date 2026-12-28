@@ -175,6 +175,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - **Offen:** Am echten Handy durchs Haus gehen (in TODO.md unter „Braucht den Nutzer“).
 - **Offen:** Grenze −70 dBm für den Platz eines weiteren Routers an einem echten Beispiel prüfen.
 
+### Roaming-Prüfung (2026-12-28, docs/wifi-roaming.md)
+
+- [x] Roaming-Prüfung je WLAN in „Einfach“ und „Experte“ (`roaming_check.py`, `tests/test_roaming_check.py`).
+- [x] Roaming-Einstellungen in der Selbstheilung, Ablauf G (`heal_playbooks.py`, Schritt `roaming_settings`).
+- [x] Funkplan des KI-Zugangs zählt Mesh-Paare nicht mehr als Konflikt (`llm_tools.radio_plan`).
+- [x] 802.11r/k/v des Haupt-WLANs an allen sieben echten Routern gelesen (2026-12-28, nur lesend): auf zehn Stationen gleich.
+
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
 - [x] **Automatische Kanalwahl: erste echte Umstellung** (28.12.2026, 1.69.1 und 1.69.2, über SSH): ap3,

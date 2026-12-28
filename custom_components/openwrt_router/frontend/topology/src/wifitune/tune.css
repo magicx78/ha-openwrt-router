@@ -19,3 +19,11 @@
 .tune-actions { margin-top: 8px; }
 .tune-check { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 6px 0; font-size: 13px; line-height: 1.45; color: var(--text-primary); cursor: pointer; }
 .tune-view .diag-btn { margin-top: 10px; }
+
+.tune-roam { list-style: none; display: flex; flex-direction: column; gap: 8px; padding: 0; margin: 10px 0 0; }
+.tune-roam__item { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 13px; }
+.tune-roam__sign { font-weight: 600; text-align: center; color: var(--text-secondary); }
+.tune-roam__item--fault .tune-roam__sign { color: var(--danger); }
+.tune-roam__item--hint .tune-roam__sign { color: var(--warn); }
+.tune-roam__item--ok .tune-roam__sign { color: var(--success); }
+.tune-roam__title { font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }

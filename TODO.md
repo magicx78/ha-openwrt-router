@@ -137,6 +137,16 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   802.11r/k/v, SSH-Fallback mit bestätigtem Host-Key.
 - [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
   (Ansichten „Einfach“ und „Experte“)
+- [ ] **Roaming im Haupt-WLAN, Vorschläge aus der Prüfung vom 2026-12-28** (docs/wifi-roaming.md): An allen zehn Stationen
+  sind 802.11r, k und v gleich eingestellt, ein Fehler war nicht dabei. Offen, jeweils nur mit Ja des Nutzers, weil jede
+  Änderung alle Geräte kurz trennt: `wpa_disable_eapol_key_retries` ausschalten (hilft bei schwachem Empfang), das erste WPA
+  abschalten (`psk-mixed` wird `psk2`), die alten Listen `r0kh`/`r1kh` auf fünf Routern entfernen, `ssid_list` von usteer auf
+  allen Routern gleich setzen. An ap5 passt Kanal 52 des dritten Funkmoduls nicht zu dessen Kanalliste. (Roaming-Prüfung)
+- [ ] **Roaming-Prüfung nach dem Einspielen ansehen:** Zeigt „Experte“ für das Haupt-WLAN die drei Hinweise, die am
+  2026-12-28 an den Routern gelesen wurden (erstes WPA, Schlüssel-Nachrichten, alte Schlüssellisten), und sonst „passt“?
+  (Roaming-Prüfung)
+- [ ] **Schnellen Wechsel am echten Gerät belegen:** Das Log der Router reicht nur wenige Minuten zurück und zeigte keinen
+  Wechsel mit 802.11r. Mit einem Handy von einem Router zum nächsten gehen und das Log dabei mitlesen. (Roaming-Prüfung)
 - [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
   Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? Passt der Startwert von 20 Anmeldungen in
   24 Stunden? (Geräte am besten Router)
