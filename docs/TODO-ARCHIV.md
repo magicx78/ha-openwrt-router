@@ -425,6 +425,10 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Grund einer
   abgelehnten Vorabprüfung bleibt auch bei gefilterter Liste sichtbar (dann oben im Tab). Nie gesendete
   Anfragen heißen „Nicht gesendet“, deutsch und englisch.
+- [x] **Tests vom Router aus an echten Routern** (2026-12-28, 24 Stunden an sieben Routern, nur angesehen): kein Ping verloren,
+  Speicher an sechs Geräten wie vorher, an einem 60 statt 52 % (am selben Tag neu gestartet, Ursache nicht geprüft), keine Fehler im Log seit dem letzten Neustart. Die Grenzen für Verlust und Antwortzeit bleiben.
+- [x] **Automatische Prüfung an der echten Anlage** (2026-12-28, 1.73.0 und 1.80.1, nur angesehen): alle fünf Punkte an Home
+  Assistant und an jedem Router gefüllt, IPv6 „nicht zutreffend“, kein Befund.
 - [x] **Netzwerkdiagnose füllt ihre Kette selbst** (2026-12-28): Hauptrouter, WAN, Internet und DNS prüft Home
   Assistant ohne Messziele, graue Punkte nennen den Grund. Mit simulierten Routern im Browser geprüft.
 - [x] **Netzwerkdiagnose: „DNS-Antwortzeit“:** die Übersicht sagt jetzt, dass dafür ein Ziel der Art „DNS“ nötig
