@@ -18,6 +18,8 @@ export function AccessSwitches({ tunnel, api, onDone }: { tunnel: VpnTunnel; api
           <li key={a.id}>
             <div className="remote-ports__name">{a.name}</div>
             <div className="simple-note">{a.enabled ? 'Eingeschaltet' : 'Ausgeschaltet'}</div>
+            {a.no_address && <div className="simple-note">Auf dem Router ist für diesen Zugang keine Adresse eingetragen. So kommt nichts durch.</div>}
+            {a.same_address_as && <div className="simple-note">{`Hat dieselbe Adresse wie ${a.same_address_as}. Im VPN kann immer nur einer von beiden arbeiten.`}</div>}
             {a.switch && (
               <SwitchControl entity={a.switch} name={`VPN-Zugang ${a.name}`} on={a.enabled} offText={ACCESS_OFF} onText={ACCESS_ON} usedText={ACCESS_USED} setSwitch={api.setSwitch} timed openUntil={a.open_until} onDone={onDone} />
             )}

@@ -1062,6 +1062,9 @@
     "vpn_access_gone": {
       "message": "Diesen VPN-Zugang gibt es auf dem Router nicht mehr."
     },
+    "vpn_access_same_address": {
+      "message": "Nicht eingeschaltet: Ein anderer VPN-Zugang, der gerade zugelassen ist, hat dieselbe Adresse und würde sie verlieren. Gib diesem Zugang auf dem Router eine eigene Adresse oder schalte zuerst den anderen aus."
+    },
     "ddns_all_entries_off": {
       "message": "Alle Einträge sind einzeln ausgeschaltet. Schalte den Eintrag ein, den du brauchst."
     }

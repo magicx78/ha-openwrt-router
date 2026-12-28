@@ -23,7 +23,7 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
   const wg0 = { name: 'wg0', up: true as boolean | null, problem: false, switch: 'switch.beispiel_wireguard_wg0', open_until: null as string | null,
     devices: { allowed: scenario !== 'usual', hosts: ['beispiel1.example.org'], made_here: [{ id: 'ha_vpn_00000001', name: 'Tablet Beispiel', created: now - 864_000 }] },
     access: ['Handy Beispiel', 'Ferienhaus', 'Laptop'].map((name, i) => ({
-      id: `a${i}`, name, enabled: i < 2, switch: `switch.beispiel_vpn_zugang_${i}`, open_until: null as string | null,
+      id: `a${i}`, name, enabled: i < 2, no_address: false, same_address_as: i === 2 ? 'Ferienhaus' : null, switch: `switch.beispiel_vpn_zugang_${i}`, open_until: null as string | null,
     })) as VpnAccess[] | null,
     status: 'ok' as VpnStatus, listen_port: 51820, peers: peers as VpnPeer[] | null };
   const ddns: Ddns = {

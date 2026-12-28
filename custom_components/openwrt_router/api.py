@@ -498,6 +498,10 @@ class OpenWrtResponseError(Exception):
     """Raised when the router returns an unexpected response."""
 
 
+class OpenWrtAddressInUseError(OpenWrtResponseError):
+    """Another running VPN access has the address."""
+
+
 class OpenWrtUpdateCheckError(Exception):
     """Raised when the package update check cannot produce a result."""
 
@@ -4897,6 +4901,8 @@ class OpenWrtAPI:
             raise OpenWrtTimeoutError("SSH command timed out")
         if rc == remote_shell.RC_UNSAVED_CHANGES:
             raise OpenWrtResponseError("unsaved changes on the router")
+        if rc == remote_shell.RC_ADDRESS_IN_USE:
+            raise OpenWrtAddressInUseError("another access has the address")
         if rc != 0:
             raise OpenWrtResponseError(f"SSH command failed (rc={rc})")
 

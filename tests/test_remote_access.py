@@ -763,6 +763,20 @@ async def test_an_access_that_is_gone_or_did_not_change() -> None:
     assert (phone.available, house.available) == (False, True)
 
 
+async def test_two_accesses_with_one_address() -> None:
+    world, phone, _, controller = await peers_world(allowed_ips="'192.0.2.9'")
+    with patch.object(re_, "switch_entity_id", lambda _hass, uid: uid):
+        rows = controller.panel_rows("wg0")
+    assert [(r["same_address_as"], r["no_address"]) for r in rows] == [
+        ("wg0 HHHHHHHH", False),
+        ("Handy", False),
+    ]
+    world.router.shell_rc = remote_shell.RC_ADDRESS_IN_USE
+    with pytest.raises(HomeAssistantError) as err:
+        await phone.async_turn_on()
+    assert err.value.translation_key == "vpn_access_same_address"
+
+
 async def test_the_switches_follow_the_router() -> None:
     world, phone, house, controller = await peers_world()
     entries = [

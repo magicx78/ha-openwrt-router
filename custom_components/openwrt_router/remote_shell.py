@@ -155,7 +155,8 @@ def peer_command(interface: str, public_key: str, enabled: bool) -> str:
     The running tunnel is changed at once and never restarted. The preshared
     key goes from the settings into ``wg`` on the router itself. When a peer
     cannot be let in, it stays off. RC_UNSAVED_CHANGES as above, RC_NOT_THERE
-    when no peer of this tunnel has the key.
+    when no peer of this tunnel has the key, RC_ADDRESS_IN_USE when another
+    running peer has one of its networks: WireGuard would take it from that one.
     """
     if not INTERFACE_NAME_RE.fullmatch(interface) or not _PUBLIC_KEY_RE.fullmatch(
         public_key
@@ -176,7 +177,12 @@ def peer_command(interface: str, public_key: str, enabled: bool) -> str:
             f"{running}{peer} remove"
         )
     return (
-        f"{find}uci -q delete $p.disabled; uci commit network || exit 1; {running}"
+        f'{find}n=" $(wg show {interface} allowed-ips 2>/dev/null | '
+        rf"""grep -vF '{public_key}' | tr '\t\n' '  ') "; """
+        "for i in $(uci -q get $p.allowed_ips); do "
+        'case "$i" in */*) ;; *:*) i=$i/128;; *) i=$i/32;; esac; '
+        f'case "$n" in *" $i "*) exit {RC_ADDRESS_IN_USE};; esac; done; '
+        f"uci -q delete $p.disabled; uci commit network || exit 1; {running}"
         "o() { uci -q get $p.$1; }; "
         "a=$(o allowed_ips | tr ' ' ','); h=$(o endpoint_host); "
         "n=$(o endpoint_port); k=$(o persistent_keepalive); "

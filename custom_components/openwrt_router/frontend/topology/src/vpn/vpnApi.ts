@@ -62,6 +62,10 @@ export interface VpnAccess {
   id: string;
   name: string;
   enabled: boolean;
+  /** Nothing gets through without one. */
+  no_address?: boolean;
+  /** Another access with the same address: only one of them works. */
+  same_address_as?: string | null;
   /** null = the switch is disabled in Home Assistant. */
   switch: string | null;
   open_until: string | null;

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import ipaddress
 import logging
 import re
 import shlex
@@ -83,8 +84,32 @@ def parse_peers(text: str) -> dict[str, dict[str, Any]]:
             "public_key": public,
             "name": name or f"{item['tunnel']} {public[:8]}",
             "enabled": not _yes(item, "disabled"),
+            "networks": _networks(networks),
         }
-    return {key: row for key, row in rows.items() if key not in twice}
+    found = {key: row for key, row in rows.items() if key not in twice}
+    for row in found.values():
+        row["same_address_as"] = next(
+            (
+                other["name"]
+                for other in found.values()
+                if other is not row
+                and other["tunnel"] == row["tunnel"]
+                and other["networks"] & row["networks"]
+            ),
+            None,
+        )
+    return found
+
+
+def _networks(texts: list[str]) -> frozenset[Any]:
+    """The networks of a peer; WireGuard gives each to one peer only."""
+    found = set()
+    for text in texts:
+        try:
+            found.add(ipaddress.ip_network(text, strict=False))
+        except ValueError:
+            continue
+    return frozenset(found)
 
 
 def _yes(item: dict[str, Any], option: str) -> bool:
@@ -171,6 +196,8 @@ class PeerController:
                 "id": key,
                 "name": row["name"],
                 "enabled": row["enabled"],
+                "no_address": not row["networks"],
+                "same_address_as": row["same_address_as"],
                 "switch": switch_entity_id(self.hass, peer_uid(self.entry_id, key)),
                 "open_until": open_until(
                     self.hass, peer_uid(self.entry_id, key), row["enabled"]

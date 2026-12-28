@@ -45,6 +45,8 @@ Neue kommen nicht mehr hinein.
   ist; er gilt dann ab dessen Start.
 - Hat ein Zugang auf dem Router keinen Namen, heißt der Schalter nach dem Tunnel und dem Anfang des öffentlichen
   Schlüssels. Einen Namen vergibst du in LuCI beim Tunnel unter „Peers“ → „Beschreibung“.
+- Haben zwei Zugänge **dieselbe Adresse**, kann im VPN nur einer von beiden arbeiten. Das Panel sagt das beim Zugang. Home
+  Assistant schaltet einen Zugang nicht ein, wenn er einem gerade zugelassenen die Adresse wegnehmen würde.
 - Nicht dabei sind Zugänge, über die der ganze Verkehr des Routers läuft (VPN-Anbieter), denn deren Rückweg braucht einen
   Neustart des Tunnels. Schalte dort den ganzen Tunnel.
 - Verschwindet ein Zugang vom Router, verschwindet auch sein Schalter. Die unveränderten Beispiel-Einträge von

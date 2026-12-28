@@ -9,7 +9,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Einzeln ausschalten statt nur alles:** Jeder DuckDNS-Eintrag und jeder WireGuard-Zugang (Handy, Laptop, zweiter
   Standort) hat jetzt einen eigenen Schalter, im Panel und als Entität für Automationen. Die anderen laufen weiter. „Aus“
   bleibt hier auch nach einem Neustart des Routers. Ein Zugang, der gerade verbunden ist, wird nicht aus Versehen
-  getrennt. VPN-Zugänge gehen auch nur für eine Zeit ([docs/remote-access.md](docs/remote-access.md)).
+  getrennt. Haben zwei Zugänge dieselbe Adresse, sagt das Panel das, und keiner nimmt sie dem anderen weg. VPN-Zugänge
+  gehen auch nur für eine Zeit ([docs/remote-access.md](docs/remote-access.md)).
 
 ### Fixed
 

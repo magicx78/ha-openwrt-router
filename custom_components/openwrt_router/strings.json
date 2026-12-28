@@ -1062,6 +1062,9 @@
     "vpn_access_gone": {
       "message": "This VPN access is no longer on the router."
     },
+    "vpn_access_same_address": {
+      "message": "Not switched on: another VPN access that is in right now has the same address and would lose it. Give this one an address of its own on the router, or switch the other one off first."
+    },
     "ddns_all_entries_off": {
       "message": "Every entry is switched off on its own. Switch on the entry you need."
     }

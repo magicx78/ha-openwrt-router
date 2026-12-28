@@ -107,6 +107,8 @@
   "Zugänge von {0} einzeln schalten": "Switch single accesses of {0}",
   "Einträge einzeln schalten": "Switch single entries",
   "Einträge von {0} einzeln schalten": "Switch single entries of {0}",
+  "Auf dem Router ist für diesen Zugang keine Adresse eingetragen. So kommt nichts durch.": "No address is set for this access on the router. Nothing gets through like this.",
+  "Hat dieselbe Adresse wie {0}. Im VPN kann immer nur einer von beiden arbeiten.": "Has the same address as {0}. Only one of the two can work in the VPN at a time.",
   "VPN-Zugang {0}": "VPN access {0}",
   "Ganzes VPN ausschalten": "Switch off the whole VPN",
   "Ganzes VPN einschalten": "Switch on the whole VPN",

@@ -29,7 +29,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .action_errors import visible_action_errors
-from .api import OpenWrtMethodNotFoundError
+from .api import OpenWrtAddressInUseError, OpenWrtMethodNotFoundError
 from .const import DOMAIN
 from .heal_guard import (
     TARGET_DDNS,
@@ -573,6 +573,10 @@ class PeerSwitch(_UsedSwitch):
         except PeerGoneError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="vpn_access_gone"
+            ) from err
+        except OpenWrtAddressInUseError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="vpn_access_same_address"
             ) from err
         self._refused_at = None
         async_forget_vpn_status(self.hass)
