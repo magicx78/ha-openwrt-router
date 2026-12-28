@@ -96,6 +96,7 @@ from .const import (
 from .coordinator import OpenWrtCoordinator, OpenWrtCoordinatorData
 from .fleet import channel_plan_name, fleet_channel_plan, radios_of
 from .net_entities import async_setup_sensors as async_setup_intel_sensors
+from .remote_entities import async_setup_remote_sensors
 from .switch_entities import async_setup_switch_sensors
 from .topology_entities import setup_topology_entities
 
@@ -550,6 +551,8 @@ async def async_setup_entry(
     async_setup_client_sensors(hass, entry, async_add_entities)
     # Configuration manager: backup sensors, read from its runtime only.
     async_setup_config_sensors(hass, entry, async_add_entities)
+    # WireGuard, DDNS and port forwards (docs/remote-access.md).
+    async_setup_remote_sensors(hass, entry, async_add_entities)
 
     # Track which dynamic entities have already been created
     tracked_interfaces: set[str] = set()

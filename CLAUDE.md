@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.69.2 (2026-12-28)
+Stand: Version 1.70.0 (2026-12-28)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -79,6 +79,7 @@ ha-openwrt-router/
 │   ├── setup_guide.py          # Startassistent (docs/setup-guide.md): reine Logik zu den guide_*/rights_*-Schritten in config_flow; Adressprüfung api.async_check_address; Option acl_auto_deploy
 │   ├── guest_wifi.py           # Gäste-WLAN mit QR-Code (docs/guest-wifi.md): Regeln, Freigabe, drei Routen; einziger Nutzer von api.async_read_wireless_secrets, nur lesend; das Passwort steht nur in der Antwort von /show
 │   ├── vpn_status.py           # VPN-Status WireGuard (docs/vpn-status.md), nur lesend und nur bei offenem Panel; einziger Nutzer von api.async_read_wireguard; nie private oder geteilte Schlüssel, nie `uci network` oder `wg show dump`
+│   ├── remote_*.py            # Fernzugriff schalten (docs/remote-access.md): Regeln läuft/Problem/aus (remote_model, reine Logik), Sensoren und Schalter für WireGuard und DDNS (remote_entities), Portfreigaben als Schalter alle 10 min gelesen (remote_ports, Option port_switches, ab Werk aus), SSH-Befehle ohne HA-Import (remote_shell, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_remote_test.py); einzige Nutzer von api.async_set_tunnel, async_set_ddns, async_set_firewall_enabled; der Fehlertext von ddns-scripts enthält Tokens und wird nie geloggt
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
 │   ├── internet_help.py        # Knopf „Mein Internet geht nicht“ (docs/internet-help.md): Regeln für den einen Satz (reine Logik), Sammeln nur auf Knopfdruck, Route `internet_help`; Prüfungen in api.async_help_*, nur lesend
@@ -91,7 +92,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,5 MB), eingecheckt; topology-bundle.en.js = englisch, topology-panel.js = Lader, der nach der Sprache wählt (docs/panel-language.md)
 │       ├── dist/router-cards.js      # Bundle der vier Dashboard-Karten (ohne React), eingecheckt; dazu router-cards.en.js und router-cards-loader.js
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, pause/ = Internet-Pause, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, firmware/ = Router-Updates)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md, glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, pause/ = Internet-Pause, remote/ = Knöpfe für VPN, DynDNS und Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, firmware/ = Router-Updates)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -114,7 +115,7 @@ ha-openwrt-router/
 │   ├── hassfest.yaml           # HA manifest validation
 │   ├── hacs.yaml               # HACS validation
 │   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14)
-│   ├── openwrt-vm.yaml         # rpcd-Plugin und Firmware-Update auf OpenWrt in QEMU, nur bei Änderungen daran
+│   ├── openwrt-vm.yaml         # rpcd-Plugin, Firmware-Update und Fernzugriff auf OpenWrt in QEMU, nur bei Änderungen daran
 │   ├── ha-compat.yaml          # neueste stabile HA-Version + Beta (docs/ha-update-check.md)
 │   └── release.yaml            # Auto release on main push (gated: tests + hassfest)
 ├── brand/                      # Repo-Root brand assets (Original)
@@ -216,7 +217,7 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   WLAN- und Dienst-Schalter, Device Tracker, Buttons, Binärsensoren, Update-Entität), 12 WLAN-unique_ids
   des iwinfo-Wegs (Schalter nach ifname, Rausch-/Signal-Sensoren), 9 mit Traffic. Nicht
   abgedeckt: WiFi RF, Netzwerkdiagnose, Security Center, Configuration Manager, Network
-  Intelligence, Client-Stabilität, Internet-Pause (`…_internet_{Gerät}`, geprüft in `test_pause_panel.py`), Traffic-Client-Sensoren, `…_hwmode`, WLAN über
+  Intelligence, Client-Stabilität, Internet-Pause (`…_internet_{Gerät}`, geprüft in `test_pause_panel.py`), Fernzugriff (`…_remote_*`, geprüft in `test_remote_access.py`), Traffic-Client-Sensoren, `…_hwmode`, WLAN über
   `network.wireless`/SSH. Neue Entitätsarten dort ergänzen.
 - Das Test-Router-Modell verhält sich wie echtes rpcd: `iwinfo info {}` ohne
   `device` → Status 2 (Invalid argument), kein `network.wireless`.

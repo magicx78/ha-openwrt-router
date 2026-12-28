@@ -405,6 +405,8 @@ class TestNoSwitchOrFritzboxSteps:
             "away_delay",
             # Mesh and uplink switches may be turned off: per router, off.
             "allow_link_off",
+            # Port forwards as switches: per router, off by default.
+            "port_switches",
             "extended_wifi_sensors",
             "topology_port_debug",
             "topology_panel_all_users",

@@ -5,6 +5,7 @@
  */
 
 import { panelRequest, type HassLike } from '../api';
+import { createSetSwitch, type SetSwitch } from '../remote/switchApi';
 
 export interface VpnPeer {
   /** null = the peer has no name on the router. */
@@ -31,11 +32,40 @@ export interface VpnTunnel {
   name: string;
   /** null = unknown, the router does not answer. */
   up: boolean | null;
+  /** It should run and does not; false while down = switched off. */
+  problem: boolean;
+  /** Administrators only: the switch entity; null = there is none. */
+  switch?: string | null;
   status: VpnStatus;
   /** Administrators only. */
   listen_port?: number | null;
   /** null = not known (see status). */
   peers: VpnPeer[] | null;
+}
+
+/** remote_model.py; null = not known. */
+export type ServiceState = 'running' | 'problem' | 'off' | null;
+
+export interface DdnsEntry {
+  /** Name of the entry on the router. */
+  name: string | null;
+  state: ServiceState;
+  reason: string | null;
+  /** Epoch seconds; null = not known. */
+  last_update: number | null;
+  /** Administrators only. */
+  domain?: string | null;
+  ip?: string | null;
+}
+
+export interface Ddns {
+  /** "DuckDNS" or "DynDNS". */
+  name: string;
+  state: ServiceState;
+  reason: string | null;
+  entries: DdnsEntry[];
+  /** Administrators only. */
+  switch?: string | null;
 }
 
 export interface VpnRouter {
@@ -44,6 +74,8 @@ export interface VpnRouter {
   /** false = the router does not tell which interfaces are WireGuard. */
   known: boolean;
   tunnels: VpnTunnel[];
+  /** null = none is set up on this router. */
+  ddns: Ddns | null;
 }
 
 export interface VpnData {
@@ -54,8 +86,9 @@ export interface VpnData {
 
 export interface VpnApi {
   load(): Promise<VpnData>;
+  setSwitch: SetSwitch;
 }
 
 export function createVpnApi(getHass: () => HassLike | null): VpnApi {
-  return { load: () => panelRequest(getHass, 'GET', 'vpn') };
+  return { load: () => panelRequest(getHass, 'GET', 'vpn'), setSwitch: createSetSwitch(getHass) };
 }
