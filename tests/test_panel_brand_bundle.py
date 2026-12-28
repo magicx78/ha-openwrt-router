@@ -168,7 +168,7 @@ BUNDLE_VERSIONS = {
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
     # New devices ("Neues Gerät klopft an")
-    "7cfe63bee0325d39dec038d2e8885ea796ca260d3293069174c247f035c2e6c2": "20261228-newdevices-1",
+    "128d1879b379a70d67b776556e845ef820097873719b4313fe86a1a7ed884f40": "20261228-newdevices-1",
 }
 
 CDN_HOSTS = (

@@ -103,6 +103,7 @@ export const TITLE_TEXT: Record<string, string> = {
   'core_audit.security_center.incident_status_changed': 'Status eines Sicherheitsvorfalls geändert',
   'core_audit.security_center.settings_changed': 'Einstellungen des Security Center geändert',
   'core_audit.security_center.trust_confirmed': 'Gerät als vertrauenswürdig bestätigt',
+  'core_audit.security_center.trust_unconfirmed': 'Bestätigung zurückgenommen',
   'core_audit.security_center.trust_quarantined': 'Gerät in Quarantäne gesetzt',
   'core_audit.security_center.trust_released': 'Gerät aus der Quarantäne entlassen',
   'core_audit.security_center.trust_renamed': 'Gerät umbenannt',
@@ -290,6 +291,7 @@ export const TITLE_TEXT: Record<string, string> = {
   // Zeitleiste des Security Center: Art[.Typ]
   'security_timeline.action': 'Aktion an einem Gerät',
   'security_timeline.action.trust_confirmed': 'Gerät als vertrauenswürdig bestätigt',
+  'security_timeline.action.trust_unconfirmed': 'Bestätigung zurückgenommen',
   'security_timeline.action.trust_quarantined': 'Gerät in Quarantäne gesetzt',
   'security_timeline.action.trust_released': 'Gerät aus der Quarantäne entlassen',
   'security_timeline.action.trust_renamed': 'Gerät umbenannt',
