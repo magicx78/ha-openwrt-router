@@ -238,6 +238,24 @@ class RfTuningView(_RfView):
         return {**base_of(center), **out}
 
 
+class RfRouterChoiceView(_RfView):
+    """Devices that are not on their best router, in both panel views.
+
+    From the normal poll (``fleet.router_choice_output``), with RF on or off;
+    display only.
+    """
+
+    url = f"{BASE_URL}/router_choice"
+    name = f"{VIEW_NAME_PREFIX}router_choice"
+
+    async def handle(self, center, request, context):  # type: ignore[override]
+        _query(request, frozenset())
+        from .fleet import router_choice_output
+        from .rf_output import base_of
+
+        return {**base_of(center), **router_choice_output(context["hass"])}
+
+
 class RfNeighbourScanView(HomeAssistantView):
     """Start one neighbour scan of the fleet (administrators only).
 
@@ -416,6 +434,7 @@ RF_VIEWS: tuple[type[HomeAssistantView], ...] = (
 # above, which only read: the second one starts a neighbour scan.
 TUNING_VIEWS: tuple[type[HomeAssistantView], ...] = (
     RfTuningView,
+    RfRouterChoiceView,
     RfNeighbourScanView,
     RfAutoChannelView,
     RfAutoChannelRunView,

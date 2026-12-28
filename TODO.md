@@ -51,7 +51,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
-### Braucht die echte Anlage (57)
+### Braucht die echte Anlage (60)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -64,6 +64,15 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   802.11r/k/v, SSH-Fallback mit bestätigtem Host-Key.
 - [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
   (Ansichten „Einfach“ und „Experte“)
+- [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
+  Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? Passt der Startwert von 20 Anmeldungen in
+  24 Stunden? (Geräte am besten Router)
+- [ ] **Lücken an den Routern schließen,** jeweils nur mit Ja des Nutzers und mit Messung danach: usteer auf ap3 (fehlt dort),
+  usteer auf ap4 (nennt auf 2,4 GHz falsche Nachbarn), Haupt-WLAN an ap5 nur auf einem 5-GHz-Funkmodul.
+  Erst danach über die Schwelle −78 dBm entscheiden. (Geräte am besten Router)
+- [ ] **Geräte am besten Router, automatischer Teil:** Hängt ein Gerät lange am schlechteren Router, könnte die Integration
+  es selbst zum Wechsel auffordern (802.11v), ab Werk aus, mit Grenze je Tag. Vorher an einem Testgerät prüfen;
+  Geräte ohne 802.11v müssten getrennt werden und landen dann nicht sicher am besseren Router. (Geräte am besten Router)
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)

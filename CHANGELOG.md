@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Geräte am besten Router** ([docs/router-choice.md](docs/router-choice.md)). Eine neue Karte in „Einfach“
+  nennt Geräte, die an einem anderen Router besseren Empfang hätten, die sich ständig neu anmelden oder die
+  schwach empfangen, mit einem Rat in einfachen Worten. „Experte“ zeigt dazu Messwerte, mögliche Ursache und was
+  an den Routern fehlt (Enterprise, „WLAN-Abstimmung“). Verglichen werden jetzt auch Geräte an einem Router ohne
+  usteer. Nur Anzeige, kein neuer Router-Aufruf. `_PANEL_VERSION` `20261228-choice-1`.
+
 ### Fixed
 
 - **Aktionen über den KI-Zugang fehlten im Audit-Log des Routers.** Sie standen nur im allgemeinen Log, weil der

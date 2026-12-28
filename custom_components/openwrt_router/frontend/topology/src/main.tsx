@@ -21,6 +21,7 @@ import firmwareCSS from './firmware/firmware.css?inline';
 import usageCSS from './usage/usage.css?inline';
 import healingCSS from './healing/healing.css?inline';
 import tuneCSS from './wifitune/tune.css?inline';
+import choiceCSS from './choice/choice.css?inline';
 import linksCSS from './links/links.css?inline';
 import recordsCSS from './records/records.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
@@ -60,6 +61,8 @@ import { kindCategory } from './records/recordModel';
 import type { TuneApi } from './wifitune/tuneModel';
 import { createLayoutApi, type LayoutApi } from './routercard/layoutApi';
 import { createLinksApi } from './links/linksApi';
+import { createChoiceApi } from './choice/choiceApi';
+import type { ChoiceApi } from './choice/choiceModel';
 import type { LinksApi } from './links/linksModel';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
@@ -67,7 +70,7 @@ import type { LinksApi } from './links/linksModel';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}\n${firmwareCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${firmwareCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -106,6 +109,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _heal = createHealApi(() => this._hass);
   // Fleet Wi-Fi tuning: card in "Einfach", Enterprise tab in "Experte".
   private readonly _tune = createTuneApi(() => this._hass);
+  // Devices on their best router: card in "Einfach", section of the tuning tab in "Experte".
+  private readonly _choice = createChoiceApi(() => this._hass);
   // Router backups: card in "Einfach" (administrators), Enterprise tab in "Experte".
   private readonly _backups = createConfigApi(() => this._hass);
   // Router tests: card in "Einfach"; the numbers are in the Network Diagnostics tab.
@@ -154,7 +159,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installOpenings(this._openings);
     installFirmware(this._firmware);
     installUsage(this._usage);
-    installTune(this._tune);
+    installTune(this._tune, this._choice);
   }
 
   connectedCallback() {
@@ -319,7 +324,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     }
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -434,10 +439,11 @@ if (rootEl) {
   let devTune: TuneApi | undefined;
   let devBackups: ConfigApi | undefined;
   let devLinks: LinksApi | undefined;
+  let devChoice: ChoiceApi | undefined;
   let devRecords: RecordApi | undefined;
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -476,6 +482,15 @@ if (rootEl) {
     void import('./wifitune/tuneMock').then(m => {
       devTune = m.createMockTuneApi(!devParams.has('nonadmin'), devParams.get('tune') ?? 'auto');
       installTune(devTune);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?choicemock[=hints|ok|single|unknown] shows devices on the wrong router.
+  if (import.meta.env.DEV && devParams.has('choicemock')) {
+    void Promise.all([import('./choice/choiceMock'), import('./wifitune/tuneMock')]).then(([m, t]) => {
+      devChoice = m.createMockChoiceApi(devParams.get('choicemock') || 'hints');
+      devTune = t.createMockTuneApi(!devParams.has('nonadmin'), devParams.get('tune') ?? 'auto');
+      installTune(devTune, devChoice);
       renderDev(MOCK_DATA);
     });
   }
