@@ -53,6 +53,15 @@ nennt sie. Ausgeschaltete Freigaben stehen als „Ausgeschaltet“ mit in der Li
 Dürfen nur bestimmte Absender hinein, sinkt die Stufe um eins. Der Dienst ist aus der **Portnummer**
 geschlossen, deshalb steht dort „vermutlich“.
 
+## Kacheln in „Experte“
+
+- **Internet-Adresse:** die eigene öffentliche Adresse des Routers. Steht ein Router davor, die Adresse aus der
+  DuckDNS-Prüfung ([remote-access.md](remote-access.md)), mit Uhrzeit. Das Panel fragt dafür nichts extra ab; ist sie nicht
+  oder seit mehr als 90 Minuten nicht bekannt, steht dort nur die Art der Adresse.
+- **IPv6 am Anschluss:** ja, nur für den Router (kein Präfix fürs Heimnetz), nein (gefragt, keine Antwort) oder nicht
+  eingerichtet, mit dem nächsten Schritt. Das Panel ändert daran nichts.
+- **UPnP:** „nicht installiert“ und „aus“ sind gut: Kein Gerät kann von selbst Ports öffnen.
+
 ## Grenzen
 
 - Es wird nichts von außen getestet. Die Liste zeigt die Einstellungen, nicht, ob ein Dienst antwortet.

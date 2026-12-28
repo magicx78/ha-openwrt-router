@@ -6,8 +6,8 @@ import { num } from '../utils/format';
 import { SwitchTable, type SwitchColumn } from '../remote/SwitchTable';
 import type { OpeningsApi, OpeningsData, OpeningsRouter } from './openingsApi';
 import {
-  FAMILY_LABEL, openingsHead, openingsNotes, ORIGIN_LABEL, portLines, portText, protocolText, readAtText, reasonText, RISK_LABEL, stateText,
-  targetName, UPSTREAM_LABEL, upnpText, type PortLine,
+  addressFact, FAMILY_LABEL, ipv6Fact, openingsHead, openingsNotes, ORIGIN_LABEL, portLines, portText, protocolText, readAtText, reasonText, RISK_LABEL, stateText,
+  targetName, type PortLine, upnpFact,
 } from './openingsModel';
 import { portControl, PortSwitchHint, SILENT } from './PortSwitches';
 import { useOpenings } from './useOpenings';
@@ -37,8 +37,13 @@ function cells({ name, opening: o, on, control }: PortLine): React.ReactNode[] {
   ];
 }
 
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div className="weekly-fact"><dt><TermLabel text={label} /></dt><dd>{value}</dd></div>;
+function Fact({ label, value, note, good }: { label: string; value: React.ReactNode; note?: string; good?: boolean }) {
+  return (
+    <div className="weekly-fact">
+      <dt><TermLabel text={label} /></dt>
+      <dd>{good ? <span className="openings-badge--low">✓ {value}</span> : value}{note && <small>{note}</small>}</dd>
+    </div>
+  );
 }
 
 function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: OpeningsApi; onDone: () => void }) {
@@ -71,9 +76,9 @@ function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: Ope
           {(router.not_shown ?? 0) > 0 && <div className="settings-info">{router.not_shown} weitere Freigaben sind nicht aufgeführt.</div>}
           <dl className="weekly-factrow openings-facts">
             <Fact label="Internet-Zone" value={list(router.zones)} />
-            <Fact label="WAN-Adresse" value={UPSTREAM_LABEL[router.upstream ?? 'unknown']} />
-            <Fact label="IPv6 am Anschluss" value={router.ipv6 ? 'ja' : 'nein'} />
-            <Fact label="UPnP" value={upnpText(router)} />
+            <Fact label="Internet-Adresse" {...addressFact(router)} />
+            <Fact label="IPv6 am Anschluss" {...ipv6Fact(router)} />
+            <Fact label="UPnP" {...upnpFact(router)} />
             <Fact label="Ausgeschaltete Freigaben" value={num(router.disabled ?? 0)} />
             <Fact label="Sperrregeln für das Internet" value={num(router.blocking ?? 0)} />
           </dl>

@@ -14,7 +14,7 @@ export function mockRouter(extra: Partial<OpeningsRouter> = {}): OpeningsRouter 
   return {
     id: 'gw', name: 'Router Keller', read_at: Date.UTC(2026, 11, 27, 12, 0) / 1000, state: 'ok', openings: [], switches: null, not_shown: 0, zones: ['wan'],
     standard: ['Allow-DHCP-Renew', 'Allow-Ping', 'Allow-IGMP', 'Allow-DHCPv6'], disabled: 0, blocking: 0, includes: [],
-    upstream: 'none', ipv6: true, upnp: { state: 'absent', readable: true, secure: true }, ...extra,
+    upstream: 'none', ipv6: true, ipv6_state: 'on', internet_address: { ip: '203.0.113.50', checked_at: Date.UTC(2026, 11, 27, 12, 0) / 1000 }, upnp: { state: 'absent', readable: true, secure: true }, ...extra,
   };
 }
 
@@ -42,7 +42,7 @@ const FULL = mockRouter({
     }),
   ],
   closed: [mockOpening({ id: 'redirect:z', key: 'z', section: 'cfg113837', name: 'Webseite', outside_ports: '80', inside_ports: '8080', ip: '192.168.1.40', service: { kind: 'web_plain', name: 'HTTP' }, reasons: ['service'], device: device('02:00:00:00:00:40', 'beispiel-nas') })],
-  disabled: 1, blocking: 1, upstream: 'router', upnp: { state: 'on', readable: true, secure: true },
+  disabled: 1, blocking: 1, upstream: 'router', ipv6: false, ipv6_state: 'no_answer', upnp: { state: 'on', readable: true, secure: true },
   switches: [
     { origin: 'redirect', key: 'a', section: 'a', name: 'PC von unterwegs', enabled: true, silent: false, switch: 'switch.beispiel_pc' },
     { origin: 'redirect', key: 'c', section: 'c', name: 'Alter Test', enabled: true, silent: true, switch: 'switch.beispiel_test' },

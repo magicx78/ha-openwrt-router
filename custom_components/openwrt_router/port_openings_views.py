@@ -25,6 +25,7 @@ from .api import OpenWrtResponseError
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .oui import lookup_vendor
 from .port_openings import analyse
+from .remote_address import address_watch
 from .security_center import async_get_security_center
 from .topology_mesh import _GATEWAY_MEMORY, _apply_ha_names, _resolve_router_roles
 from .topology_panel import _IntelView
@@ -108,6 +109,16 @@ def _devices(hass: HomeAssistant, loaded: list[tuple[Any, Any]]) -> dict[str, di
     return {ip: by_mac[mac] for ip, mac in mac_of.items()}
 
 
+def _internet_address(
+    hass: HomeAssistant, entry_id: str, report: dict[str, Any], read_at: float
+) -> dict[str, Any] | None:
+    """The address of the line: the router's own, else from the DDNS check."""
+    if own := report.get("public_ip"):
+        return {"ip": own, "checked_at": round(read_at)}
+    watch = address_watch(hass, entry_id)
+    return None if watch is None else watch.public_address()
+
+
 def _device(attrs: dict[str, Any] | None) -> dict[str, Any] | None:
     if attrs is None:
         return None
@@ -163,6 +174,9 @@ async def async_port_openings(
                 "id": entry.entry_id,
                 "name": entry.title,
                 "read_at": read_at,
+                "internet_address": _internet_address(
+                    hass, entry.entry_id, report, read_at
+                ),
                 **{
                     part: [
                         {**o, "device": _device(devices.get(o["ip"] or ""))}

@@ -147,7 +147,6 @@
   "Die Liste der Freigaben gibt es erst nach einem Neustart von Home Assistant.": "The list of openings is only available after a restart of Home Assistant.",
   "Die Freigaben lassen sich gerade nicht laden.": "The openings cannot be loaded right now.",
   " · „{0}“": " · “{0}”",
-  "WAN-Adresse": "WAN address",
   "IP-Set": "IP set",
   "IP-Version": "IP version",
   "Gelesen werden die Firewall-Einstellungen des Internet-Routers und die Liste der UPnP-Freigaben, nur beim Öffnen dieser Ansicht und höchstens alle zehn Minuten. Von außen getestet wird nichts. Am Router ändert sich nur etwas, wenn du eine Freigabe ein- oder ausschaltest. Der Dienst ist aus der Portnummer geschlossen.": "The firewall settings of the internet router and the list of UPnP openings are read, only when this view is opened and at most every ten minutes. Nothing is tested from outside. The router changes only when you switch an opening on or off. The service is derived from the port number.",
@@ -158,5 +157,19 @@
   "Portfreigabe {0}": "Port opening {0}",
   "Öffne die Oberfläche des Routers und dort „Netzwerk“ → „Firewall“. Freigaben stehen unter „Portweiterleitungen“ oder „Verkehrsregeln“; nimm dort den Haken bei „Aktivieren“ weg und speichere. Hat ein Gerät den Zugang selbst geöffnet, schalte UPnP im Gerät oder am Router aus. Vorhandene Portfreigaben kannst du auch hier mit dem Knopf beim Eintrag ein- und ausschalten.": "Open the router's web page and go to “Network” → “Firewall”. Openings are listed under “Port Forwards” or “Traffic Rules”; clear the “Enable” box there and save. If a device opened it by itself, switch off UPnP on the device or on the router. You can also switch existing port openings on and off here with the button at the entry.",
   "Der Dienst dahinter antwortet nicht mehr.": "The service behind it no longer answers.",
-  "Fehlt ein Knopf, ist der Schalter in Home Assistant deaktiviert.": "If a button is missing, its switch is disabled in Home Assistant."
+  "Fehlt ein Knopf, ist der Schalter in Home Assistant deaktiviert.": "If a button is missing, its switch is disabled in Home Assistant.",
+  "Internet-Adresse": "Internet address",
+  "Davor steht noch ein Router. Eine Freigabe geht nur, wenn sie auch dort eingetragen ist.": "There is another router in front. A port forward only works if it is set up there too.",
+  "Dein Anbieter teilt diese Adresse auf mehrere Kunden auf. Freigaben über IPv4 gehen so meist nicht.": "Your provider shares this address between several customers. Port forwards over IPv4 usually do not work this way.",
+  "Geprüft am {0} Uhr.": "Checked {0}.",
+  "Auch deine Geräte bekommen Adressen. Freigaben für IPv6 brauchen eine eigene Regel.": "Your devices get addresses too. Access over IPv6 needs a rule of its own.",
+  "nur für den Router": "for the router only",
+  "Deine Geräte bekommen keine Adressen: Das Gerät davor oder der Anbieter gibt keinen Adressbereich (Präfix) weiter.": "Your devices get no addresses: the device in front or the provider does not pass on an address range (prefix).",
+  "Dein Router fragt danach, bekommt aber nichts. Willst du IPv6, schalte es am Router davor ein, samt Weitergabe ans Heimnetz. Für IPv4-Freigaben brauchst du es nicht.": "Your router asks for it but gets nothing. If you want IPv6, switch it on at the router in front, including passing it on to the home network. You do not need it for IPv4 port forwards.",
+  "Dein Router fragt danach, bekommt aber nichts. Vielleicht bietet dein Anbieter es nicht an. Für IPv4-Freigaben brauchst du es nicht.": "Your router asks for it but gets nothing. Maybe your provider does not offer it. You do not need it for IPv4 port forwards.",
+  "Auf dem Router ist keine Internet-Schnittstelle für IPv6 an (sonst meist „wan6“). Für IPv4-Freigaben brauchst du sie nicht.": "No internet interface for IPv6 is on at the router (usually “wan6”). You do not need it for IPv4 port forwards.",
+  "Für IPv4-Freigaben brauchst du es nicht.": "You do not need it for IPv4 port forwards.",
+  "Gut so: Kein Gerät kann von selbst Ports öffnen.": "Good: no device can open ports by itself.",
+  "Geräte öffnen sich selbst Ports, zum Beispiel Spielkonsolen. Sie stehen oben in der Liste.": "Devices open ports for themselves, for example game consoles. They are in the list above.",
+  "Geräte öffnen Ports, auch für andere Geräte. Schalte am Router den sicheren Modus ein.": "Devices open ports, also for other devices. Switch on secure mode at the router."
 }

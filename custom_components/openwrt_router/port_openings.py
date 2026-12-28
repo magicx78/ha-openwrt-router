@@ -388,6 +388,56 @@ def _key(kind: str, values: Mapping[str, Any]) -> str:
     return hashlib.sha256(identity.encode()).hexdigest()[:12]
 
 
+_IPV6_PROTOS: Final = frozenset({"dhcpv6", "6in4", "6to4", "6rd"})
+
+
+def ipv6_state(interfaces: list[Mapping[str, Any]]) -> str:
+    """How far IPv6 from the internet gets.
+
+    ``on``: also into the home network, ``router_only``: no networks for the
+    home, ``no_answer``: the router asks for it and gets nothing, ``not_set``:
+    it does not ask, ``off``: none, reason not known, ``unknown``: the interfaces were not readable.
+    """
+    if not interfaces:
+        return "unknown"
+    # PPPoE makes an interface of its own for it ("wan_6")
+    outer = internet_interfaces(interfaces)
+    outer += [
+        i for i in interfaces if i.get("proto") in _IPV6_PROTOS and i not in outer
+    ]
+    if any(i.get("ipv6-prefix") for i in outer):
+        return "on"
+    for text in _addresses(outer, "ipv6-address"):
+        try:
+            if ipaddress.ip_address(text).is_global:
+                return "router_only"
+        except ValueError:
+            continue
+    asks = any(
+        i.get("proto") in _IPV6_PROTOS and i.get("autostart") is not False
+        for i in outer
+    )
+    if asks:
+        return "no_answer"
+    # PPPoE and mobile links ask by themselves: no interface proves nothing
+    if outer and all(
+        i.get("proto") in {"dhcp", "static", *_IPV6_PROTOS} for i in outer
+    ):
+        return "not_set"
+    return "off"
+
+
+def _public_ip(wans: Iterable[Mapping[str, Any]]) -> str | None:
+    """The router's own public IPv4 address."""
+    for text in _addresses(wans, "ipv4-address"):
+        try:
+            if ipaddress.IPv4Address(text).is_global:
+                return text
+        except ValueError:
+            continue
+    return None
+
+
 def analyse_firewall(
     config: Mapping[str, Any], interfaces: list[Mapping[str, Any]]
 ) -> dict[str, Any]:
@@ -407,6 +457,8 @@ def analyse_firewall(
         "blocking": 0,
         "includes": [],
         "upstream": _upstream(wans),
+        "public_ip": _public_ip(wans),
+        "ipv6_state": ipv6_state(interfaces),
         "ipv6": bool(_addresses(wans, "ipv6-address"))
         or any(i.get("ipv6-prefix") for i in wans),
     }
