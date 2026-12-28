@@ -44,7 +44,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final, Protocol
 
-from .security_baseline import BaselineBook, BaselineStatus
+from .security_baseline import BaselineBook, BaselineStatus, Verdict
 from .security_model import (
     Availability,
     DataSource,
@@ -87,6 +87,7 @@ AUTH_FAIL_KINDS: Final = frozenset(
 ASSOC_KINDS: Final = frozenset(
     {"wifi.connected", "wifi.assoc_rejected", "wifi.reconnect"}
 )
+ASSOC_REJECTED_KIND: Final = "wifi.assoc_rejected"
 SUCCESS_KINDS: Final = frozenset(
     {"wifi.connected", "wifi.handshake_completed", "wifi.roam", "wifi.usteer_connected"}
 )
@@ -101,6 +102,15 @@ LOGIN_FAIL_KINDS: Final = frozenset({"auth.ssh_failed", "auth.web_failed"})
 LOGIN_OK_KINDS: Final = frozenset({"auth.ssh_ok", "auth.web_ok"})
 DNS_QUERY_KIND: Final = "dns.query"
 DNS_REPLY_KIND: Final = "dns.reply"  # dnsmasq writes the rcode only here
+# A steady series has a tiny spread, so a small rise is already "4 sigma"
+# (live 2026-12-28: 108 blocked packets against a usual 70). A baseline
+# finding therefore also needs this multiple of the usual value.
+BASELINE_MIN_RATIO: Final = 3.0
+# A higher level that lasts this long (288 x 5 min = one day) is the new usual.
+RISE_MAX_WINDOWS: Final = 288
+FW_WARNING_RATIO: Final = 10.0  # blocked packets: a warning from here on
+FW_MAX_SOURCES: Final = 16  # sources counted per zone window
+WIFI_MAX_RADIOS: Final = 8  # radios counted per client window
 NXDOMAIN_CODES: Final = frozenset({"nxdomain", "3"})
 
 
@@ -571,6 +581,15 @@ def join_limitations(*limits: str | None) -> str | None:
     return ",".join(dict.fromkeys(parts)) or None
 
 
+@dataclass(frozen=True, slots=True)
+class _Rise:
+    """Windows in a row above the usual value of before the rise."""
+
+    mean: float
+    std: float
+    windows: int = 0
+
+
 class _Slot:
     """Per-key window state (``size`` counts every stored entry)."""
 
@@ -582,6 +601,7 @@ class _Slot:
         "last_fail",
         "last_ok",
         "parts",
+        "rise",
         "sampled",
     )
 
@@ -593,6 +613,7 @@ class _Slot:
         self.examples: list[str] = []
         self.last_fail: float | None = None
         self.last_ok: float | None = None
+        self.rise: _Rise | None = None
         self.sampled: float | None = None  # last baseline sample (review M4)
 
     def windows(self) -> Iterator[WindowCounter | DistinctWindow]:
@@ -617,6 +638,7 @@ class _Slot:
             + (len(self.parts) if self.parts else 0)
             + len(self.examples)
             + (self.sampled is not None)
+            + (self.rise is not None)
         )
 
 
@@ -1007,7 +1029,13 @@ class WifiAuthManyClientsDetector(_WifiDetector):
 
 
 class WifiAssocBurstDetector(_WifiDetector):
-    """Many association attempts of one client (roams are not counted)."""
+    """Many association attempts of one client (roams are not counted).
+
+    ``radios`` tells a device that jumps between two radios of the same
+    router from one that keeps failing at one; ``rejected`` counts the
+    attempts the router refused. Only a refused attempt says something about
+    the device: one that gets in knows the password.
+    """
 
     id = "wifi_assoc_burst"
     name = "Frequent association attempts of one client"
@@ -1018,8 +1046,27 @@ class WifiAssocBurstDetector(_WifiDetector):
         super().__init__(window_s=window_s, threshold=threshold, **kw)
 
     def _feed(self, sig: WifiSignal) -> None:
-        if sig.kind in ASSOC_KINDS and sig.client is not None:
-            self._slot((sig.router_id, sig.client)).count.add(sig.ts)  # type: ignore[union-attr]
+        if sig.kind not in ASSOC_KINDS or sig.client is None:
+            return
+        slot = self._slot((sig.router_id, sig.client))
+        slot.count.add(sig.ts)  # type: ignore[union-attr]
+        if sig.kind == ASSOC_REJECTED_KIND:
+            slot.extra.add(sig.ts)  # type: ignore[union-attr]
+        if sig.ap is not None and slot.parts is not None:
+            part = slot.parts.get(sig.ap)
+            if part is None:
+                if len(slot.parts) >= WIFI_MAX_RADIOS:
+                    return
+                part = slot.parts[sig.ap] = WindowCounter(
+                    self.window_s, max_ahead_s=self.max_ahead_s
+                )
+            part.add(sig.ts)
+
+    def _new_slot(self) -> _Slot:
+        slot = super()._new_slot()
+        slot.extra = WindowCounter(self.window_s, max_ahead_s=self.max_ahead_s)
+        slot.parts = {}
+        return slot
 
     def _check(
         self, key: tuple[str, ...], slot: _Slot, now: float
@@ -1027,12 +1074,18 @@ class WifiAssocBurstDetector(_WifiDetector):
         attempts = slot.count.count(now)  # type: ignore[union-attr]
         if attempts < self.threshold:
             return None
+        radios = sum(1 for part in (slot.parts or {}).values() if part.count(now))
+        rejected = slot.extra.count(now)  # type: ignore[union-attr]
         return self._event(
             router_id=key[0],
             now=now,
             key=key,
             client=key[1],
-            evidence=(f"attempts={attempts:g}",),
+            evidence=(
+                f"attempts={attempts:g}",
+                *((f"radios={radios}",) if radios else ()),
+                *((f"rejected={rejected:g}",) if rejected else ()),
+            ),
         )
 
 
@@ -1283,6 +1336,11 @@ class FirewallBlockedDetector(_LogDetector):
     zone) becomes the baseline, so it stays normal. One sample per
     ``window_s`` and zone; zero is a valid sample only while the source is
     available (missing data is never 0).
+
+    A finding needs ``BASELINE_MIN_RATIO`` times the usual number. It is
+    information (the firewall did its job); a warning only from
+    ``FW_WARNING_RATIO`` on. The source that causes at least half of the
+    blocks is named as the client if it is a private address.
     """
 
     id = "fw_blocked"
@@ -1305,7 +1363,36 @@ class FirewallBlockedDetector(_LogDetector):
 
     def _feed(self, router: str, ts: float, record: Any) -> None:
         zone = _text(_field(record, "zone"), 32) or "?"
-        self._slot((router, zone)).count.add(ts)  # type: ignore[union-attr]
+        slot = self._slot((router, zone))
+        slot.count.add(ts)  # type: ignore[union-attr]
+        src = _canonical_ip(_field(record, "src"))
+        if src is None or slot.parts is None:
+            return
+        part = slot.parts.get(src)
+        if part is None:
+            if len(slot.parts) >= FW_MAX_SOURCES:
+                for old in [k for k, w in slot.parts.items() if not w.count(ts)]:
+                    del slot.parts[old]
+                if len(slot.parts) >= FW_MAX_SOURCES:
+                    return
+            part = slot.parts[src] = WindowCounter(
+                self.window_s, max_ahead_s=self.max_ahead_s
+            )
+        part.add(ts)
+
+    def _new_slot(self) -> _Slot:
+        slot = super()._new_slot()
+        slot.parts = {}
+        return slot
+
+    @staticmethod
+    def _main_source(slot: _Slot, total: float, now: float) -> str | None:
+        """The private address behind at least half of the blocks."""
+        counts = {k: w.count(now) for k, w in (slot.parts or {}).items()}
+        top = max(counts, key=lambda k: counts[k], default=None)
+        if top is None or counts[top] * 2 < total:
+            return None
+        return top if _is_private(ipaddress.ip_address(top)) else None
 
     def _key(self, key: tuple[str, ...]) -> str:
         return f"{key[0]}|{self.id}|{key[1]}"
@@ -1332,6 +1419,7 @@ class FirewallBlockedDetector(_LogDetector):
             if (
                 verdict.anomalous
                 and value >= self.threshold
+                and value >= BASELINE_MIN_RATIO * (verdict.mean or 0.0)
                 and self._may_report(key, now)
             ):
                 events.append(
@@ -1339,9 +1427,11 @@ class FirewallBlockedDetector(_LogDetector):
                         router_id=router,
                         now=now,
                         key=key,
-                        src=None,
+                        client=self._main_source(slot, value, now),
                         dst=Endpoint(zone=key[1]),
-                        severity=Severity.WARNING,
+                        severity=Severity.WARNING
+                        if value >= FW_WARNING_RATIO * (verdict.mean or 0.0)
+                        else Severity.INFO,
                         evidence=(
                             f"zone={key[1]}",
                             f"blocked={value:g}",
@@ -2157,7 +2247,14 @@ class _DnsDetector(_LogDetector):
 
 
 class DnsRateDetector(_DnsDetector):
-    """Query rate of one client against that client's own baseline."""
+    """Query rate of one client against that client's own baseline.
+
+    One busy window is everyday life (a restart, an update, a web page with
+    many parts). A finding needs ``sustain`` windows in a row with at least
+    ``BASELINE_MIN_RATIO`` times the usual number. The later windows are
+    judged by the baseline from before the rise, because the baseline
+    itself learns from every window.
+    """
 
     id = "dns_rate"
     name = "Unusual DNS query rate of one client (per-device baseline)"
@@ -2168,15 +2265,38 @@ class DnsRateDetector(_DnsDetector):
         window_s: float = 300.0,
         threshold: int = 100,
         baseline: BaselineBook | None = None,
+        sustain: int = 2,
         **kw: Any,
     ) -> None:
         super().__init__(window_s=window_s, threshold=threshold, **kw)
         self.baseline = baseline if baseline is not None else BaselineBook()
+        self.sustain = max(1, int(sustain))
 
     def _feed(self, router: str, ts: float, record: Any) -> None:
         client = self._client(record)
+        if is_loopback_client(client) and _is_private_reverse(
+            _text(_field(record, "name"), 255).strip().rstrip(".").lower()
+        ):
+            return  # the router looks up names for its own device lists
         if client:
             self._slot((router, client)).count.add(ts)  # type: ignore[union-attr]
+
+    def _rise(self, slot: _Slot, value: float, verdict: Verdict) -> _Rise | None:
+        """The running rise including this window, None if it is over."""
+        rise = slot.rise
+        if rise is None:
+            if not verdict.anomalous or verdict.mean is None or not verdict.std:
+                return None
+            rise = _Rise(mean=verdict.mean, std=verdict.std)
+        high = (
+            value >= self.threshold
+            and value >= BASELINE_MIN_RATIO * rise.mean
+            and value - rise.mean >= self.baseline.z_threshold * rise.std
+        )
+        if high and rise.windows >= RISE_MAX_WINDOWS:
+            high = verdict.anomalous  # a day at this level is the new usual
+        slot.rise = replace(rise, windows=rise.windows + 1) if high else None
+        return slot.rise
 
     def reset_router(self, router_id: str) -> None:
         super().reset_router(router_id)
@@ -2197,11 +2317,13 @@ class DnsRateDetector(_DnsDetector):
                 f"{key[0]}|{self.id}|{key[1]}", value, now, group=group
             )
             if verdict.status is not BaselineStatus.READY:
+                slot.rise = None
                 learning = learning or verdict.status is BaselineStatus.LEARNING
                 continue
+            rise = self._rise(slot, value, verdict)
             if (
-                verdict.anomalous
-                and value >= self.threshold
+                rise is not None
+                and rise.windows >= self.sustain
                 and self._may_report(key, now)
             ):
                 events.append(
@@ -2212,8 +2334,9 @@ class DnsRateDetector(_DnsDetector):
                         client=key[1],
                         evidence=(
                             f"queries={value:g}",
-                            f"baseline={verdict.mean:.1f}",
-                            f"z={verdict.z:.1f}",
+                            f"baseline={rise.mean:.1f}",
+                            f"z={(value - rise.mean) / rise.std:.1f}",
+                            f"windows={rise.windows}",
                         ),
                     )
                 )
@@ -2275,6 +2398,10 @@ class DnsNxdomainDetector(_DnsDetector):
     def _check(
         self, key: tuple[str, ...], slot: _Slot, now: float
     ) -> SecurityEvent | None:
+        if self._skips_client(key[1]):
+            # Known as a resolver only now: after a start of Home Assistant
+            # the log arrives before the DHCP settings are read.
+            return None
         nx = slot.extra.count(now)  # type: ignore[union-attr]
         # A reply whose query line was lost still stands for one question.
         total = max(slot.count.count(now), nx)  # type: ignore[union-attr]
@@ -2328,6 +2455,8 @@ class DnsManyDomainsDetector(_DnsDetector):
     def _check(
         self, key: tuple[str, ...], slot: _Slot, now: float
     ) -> SecurityEvent | None:
+        if self._skips_client(key[1]):
+            return None  # see DnsNxdomainDetector
         names = slot.distinct.count(now)  # type: ignore[union-attr]
         if names < self.threshold:
             return None

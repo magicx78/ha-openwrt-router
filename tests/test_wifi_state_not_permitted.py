@@ -45,6 +45,7 @@ COMMIT = ("uci", "commit", {"config": "wireless"})
 REVERT = ("uci", "revert", {"config": "wireless"})
 UBUS_PERMISSION_DENIED = 6
 UBUS_UNKNOWN_ERROR = 2
+UBUS_NO_DATA = 5
 
 
 class Rpcd:
@@ -83,6 +84,10 @@ class Rpcd:
         if method == "revert":
             staged.clear()
             return {"result": [0]}
+        if method == "apply":
+            if not staged:
+                return {"result": [UBUS_NO_DATA]}
+            return self._uci(sid, "commit", args)
         return {"result": [3]}
 
     def reply(self, sid: str, obj: str, method: str, args: dict) -> dict[str, Any]:
@@ -98,7 +103,7 @@ class Rpcd:
             return {"result": [UBUS_PERMISSION_DENIED]}
         if obj == "uci" and method in self.failing:
             return {"result": [self.failing[method]]}
-        if obj == "uci" and args.get("config") == "wireless":
+        if obj == "uci" and (method == "apply" or args.get("config") == "wireless"):
             return self._uci(sid, method, args)
         if (obj, method) == ("network", "reload"):
             return {"result": [0]}
@@ -194,6 +199,27 @@ async def test_not_permitted_without_ssh_raises_and_leaves_nothing_staged(
     assert router.calls[-1] == REVERT
     assert api._set_wifi_state_ssh.await_count == attempts
     assert await _shown_on(api) is True
+
+
+@pytest.mark.parametrize("deny_as", ["status", "rpc"])
+@pytest.mark.asyncio
+async def test_the_first_apply_after_a_refused_commit_really_switches(deny_as):
+    """The refusal logs in again; the change staged before is in the old session.
+
+    Seen on two real routers on 2026-12-28: ``apply`` of the empty new session
+    answers "no data", the switch reported success and the Wi-Fi kept sending.
+    """
+    router = Rpcd(denied=("commit",), deny_as=deny_as)
+    api = _api(router, _no_ssh())
+    assert await _shown_on(api) is True
+
+    for enabled in (False, True):
+        assert await api.set_wifi_state(SECTION, enabled=enabled) is True
+        assert router.committed[SECTION]["disabled"] == ("0" if enabled else "1")
+        assert await _shown_on(api) is enabled
+
+    assert router.staged_now(api) == {}
+    api._set_wifi_state_ssh.assert_not_awaited()
 
 
 @pytest.mark.parametrize("attempts", [1, 2])

@@ -103,3 +103,11 @@ test('the client uses the documented routes', async () => {
   ]);
   assert.deepEqual(calls[1][2], { ...s, confirmed: true });
 });
+
+test('the tab is never empty: without a night rest a normal user reads why', () => {
+  const data = M.mockNight('off', false);
+  const render = always => renderToStaticMarkup(React.createElement(M.NightRestCard, { api: M.createMockNightApi('off', false), initial: data, always }));
+  assert.equal(render(false), '');
+  assert.match(render(true), /Einrichten kann sie nur ein Administrator/);
+  assert.doesNotMatch(render(true), /<button/);
+});

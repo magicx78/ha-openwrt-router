@@ -858,6 +858,15 @@ async def test_switch_and_pause_survive_a_restart():
     assert bench.fleet.calls == []
 
 
+async def test_the_width_switch_survives_a_restart_and_is_on_without_a_word():
+    store = _Store({"enabled": True, "paused": None, "runs": []})
+    bench = await _Bench(store=store).start()
+    assert bench.auto.status()["narrow"] is True
+    assert bench.auto.set_narrow(False)["enabled"] is True
+    again = await _Bench(store=_Store(store.saved)).start()
+    assert again.auto.narrow is False and again.auto.enabled is True
+
+
 async def test_only_one_run_at_a_time():
     bench = await _Bench().start()
     bench.auto.set_enabled(True)

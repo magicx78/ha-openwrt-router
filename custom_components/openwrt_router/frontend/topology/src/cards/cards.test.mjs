@@ -172,9 +172,12 @@ test('order: the choice is remembered, an unusable one is ignored', () => {
 });
 
 test('problems: exactly as many rows as the panel counts', () => {
-  const rows = M.problemRows(M.MOCK_DATA);
-  assert.ok(rows.length > 0);
-  assert.equal(rows.length, M.collectProblems(M.MOCK_DATA).total);
+  // a busy router as the warning: weak reception is a hint and no row (1.73.0)
+  const data = { ...M.MOCK_DATA, gateway: { ...M.MOCK_DATA.gateway, cpuLoad: 95 } };
+  const rows = M.problemRows(data);
+  assert.ok(rows.length > 1);
+  assert.equal(rows.length, M.collectProblems(data).total);
+  assert.ok(M.collectProblems(data).hintClients.length > 0);
   assert.equal(new Set(rows.map(r => r.id)).size, rows.length);
   const firstWarn = rows.findIndex(r => r.level === 'warn');
   assert.ok(rows.slice(firstWarn).every(r => r.level === 'warn'));

@@ -46,6 +46,10 @@ SESSION_REFRESH_MARGIN_SECONDS = 60
 # this size (or with an incomplete last line) is treated as truncated and
 # supplemented by luci-rpc getHostHints.
 ARP_READ_TRUNCATION_BYTES = 4000
+# getHostHints makes the router look up the name of every address it knows
+# (one reverse DNS query each, about 100 per call on a real gateway). Once per
+# poll that flooded the DNS log, so the answer is kept for this long.
+HOST_HINTS_REFRESH_SECONDS = 600
 
 # Fallback of api.get_active_connections over /proc/net/nf_conntrack (1.49.1,
 # Traffic Analytics F2 / risk 3): bounded in time, bytes and counted lines.

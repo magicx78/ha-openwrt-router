@@ -30,6 +30,8 @@ from dataclasses import dataclass
 from typing import Final
 
 REPLY: Final = "HA_FW"
+# "applied" and "result" in it are read by the port openings, too: they do not
+# write /etc/config/firewall while a trial runs. Do not rename them.
 WORK_DIR: Final = "/tmp/ha-firewall"
 # How long the router waits for the confirmation before it goes back.
 WINDOW_S: Final = 180

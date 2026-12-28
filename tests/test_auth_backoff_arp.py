@@ -157,6 +157,43 @@ class TestArpTruncation:
         assert arp["aa:bb:cc:dd:ee:02"] == "192.168.1.2"
         mock_api._run_ssh.assert_not_awaited()
 
+    @pytest.mark.asyncio
+    async def test_host_hints_are_asked_for_every_ten_minutes_only(
+        self, mock_api, monkeypatch
+    ):
+        """Each call makes the router look up a name for every address."""
+        clock = [1000.0]
+        monkeypatch.setattr(
+            "custom_components.openwrt_router.api.time.monotonic", lambda: clock[0]
+        )
+        text = (ARP_HEADER + "".join(_arp_row(i) for i in range(2, 60)))[:4096]
+        hints = {"AA:BB:CC:DD:EE:3B": {"ipaddrs": ["192.168.1.59"]}}
+        call, seen = _routed_call(text, hints)
+        mock_api._call = AsyncMock(side_effect=call)
+        for _ in range(20):  # 20 minutes of polls
+            arp = await mock_api.get_arp_table()
+            assert arp["aa:bb:cc:dd:ee:3b"] == "192.168.1.59"
+            clock[0] += 60
+        assert seen.count(("luci-rpc", "getHostHints")) == 2
+
+    @pytest.mark.asyncio
+    async def test_a_failed_refresh_keeps_the_last_host_hints(
+        self, mock_api, monkeypatch
+    ):
+        clock = [1000.0]
+        monkeypatch.setattr(
+            "custom_components.openwrt_router.api.time.monotonic", lambda: clock[0]
+        )
+        text = (ARP_HEADER + "".join(_arp_row(i) for i in range(2, 60)))[:4096]
+        good, _ = _routed_call(text, {"AA:BB:CC:DD:EE:3B": {"ipv4": "192.168.1.59"}})
+        mock_api._call = AsyncMock(side_effect=good)
+        await mock_api.get_arp_table()
+        clock[0] += 601
+        bad, _ = _routed_call(text, OpenWrtMethodNotFoundError("acl"))
+        mock_api._call = AsyncMock(side_effect=bad)
+        arp = await mock_api.get_arp_table()
+        assert arp["aa:bb:cc:dd:ee:3b"] == "192.168.1.59"
+
 
 # ---------------------------------------------------------------------------
 # Backoff-blocked calls do not count towards reauth

@@ -32,8 +32,14 @@ MANUAL_QUIET_S: Final = 1800.0
 WINDOW_S: Final = 86400.0
 MAX_PER_ROUTER_24H: Final = 1
 MAX_FLEET_24H: Final = 2
-# why the policy may have raised the risk and the automatic still acts
-TOLERATED_RISK_REASONS: Final = frozenset({"clients_affected"})
+# Why the policy may have raised the risk and the automatic still acts.
+# ``dependants_lower_bound``: a router whose place in the tree is only inferred
+# might hang behind this one. A restart of dnsmasq cuts no path, so that place
+# does not matter; who uses the service does, and that is proven router by
+# router (``dependant_routers``, ``routers_to_confirm``). Docs 19.3.
+TOLERATED_RISK_REASONS: Final = frozenset(
+    {"clients_affected", "dependants_lower_bound"}
+)
 MEDIUM: Final = 2
 LOG_MAX: Final = 50
 LOG_REASONS_MAX: Final = 16
@@ -104,6 +110,7 @@ class AutoFacts:
     dependant_routers: int | None = None
     dependant_clients: int | None = None
     dependants_behind: int | None = None
+    # routers without current data: whether they use the service is not proven
     routers_to_confirm: int | None = None
     dhcp_pools: int | None = None  # active pools in the saved configuration
     config_unapplied: bool | None = None

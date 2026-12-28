@@ -9,12 +9,16 @@ nichts angelegt und nichts gelöscht. Geschaltet wird nur, was auf dem Router sc
 
 | Dienst | Sensor „… Status“ | Schalter | Wann |
 |---|---|---|---|
-| WireGuard, je Tunnel | läuft, Problem, aus | „WireGuard wg0“ | von selbst, sobald der Router einen Tunnel hat |
-| DuckDNS / DynDNS | läuft, Problem, aus | „DuckDNS“ (alle Einträge zusammen) | von selbst, sobald ein Eintrag eingeschaltet ist |
+| WireGuard, ganzer Tunnel | läuft, Problem, aus | „WireGuard wg0“ | von selbst, sobald der Router einen Tunnel hat |
+| WireGuard, ein Zugang | – | „VPN-Zugang: Name“, je Gerät oder Standort | von selbst, wenn Home Assistant per SSH auf den Router kommt |
+| DuckDNS / DynDNS, alle | läuft, Problem, aus | „DuckDNS“ (alle Einträge zusammen) | von selbst, sobald ein Eintrag eingerichtet ist |
+| DuckDNS / DynDNS, einer | Attribut `entries` am Sensor | „DuckDNS-Eintrag: Name“, je Eintrag | von selbst, wie oben |
 | Portfreigaben | alle zusammen: läuft, Problem, aus | „Portfreigabe: Name“, je Freigabe | mit der Option „Portfreigaben als Schalter“ (`port_switches`, ab Werk aus) |
 
 Im Panel stehen die Knöpfe in „Einfach“ auf den Karten „VPN“, „DynDNS“ und „Aus dem Internet erreichbar“, in
-„Experte“ unter „Enterprise“ → „VPN & DynDNS“ und „Portfreigaben“. Vor jedem Schalten fragt das Panel nach.
+„Experte“ unter „Enterprise“ → „VPN & DynDNS“ und „Portfreigaben“. Vor jedem Schalten fragt das Panel nach. In „Einfach“
+sind das die Zeilen „VPN“, „DynDNS“ und „Aus dem Internet erreichbar“: antippen, dann stehen oben der Knopf für alles
+und darunter die einzelnen.
 
 DuckDNS wird erkannt, wenn es **auf dem Router** läuft (Paket `ddns-scripts`). Das Home-Assistant-Add-on „Duck DNS“
 gehört nicht dazu.
@@ -23,19 +27,42 @@ gehört nicht dazu.
 
 | Dienst | „Aus“ gilt bis | Warum |
 |---|---|---|
-| WireGuard | zum Neustart des Routers | Rückweg, falls du dich aussperrst: Strom aus und an |
-| DuckDNS / DynDNS | zum Neustart, oder bis der Router sich neu mit dem Internet verbindet | dasselbe |
+| WireGuard, ganzer Tunnel | zum Neustart des Routers | Rückweg, falls du dich aussperrst: Strom aus und an |
+| DuckDNS / DynDNS, alle | zum Neustart, oder bis der Router sich neu mit dem Internet verbindet | dasselbe |
+| Ein VPN-Zugang oder ein DuckDNS-Eintrag | du ihn wieder einschaltest | gezielt gesperrt soll gesperrt bleiben, zum Beispiel ein verlorenes Handy |
 | Portfreigabe | du sie wieder einschaltest | sie steht in den Einstellungen des Routers; was zu ist, soll zu bleiben |
 
 Eine Verbindung, die beim Ausschalten einer Portfreigabe schon besteht, läuft weiter, bis eine Seite sie beendet.
 Neue kommen nicht mehr hinein.
+
+## Einzeln schalten
+
+In „Experte“ steht der Knopf vorn in der Zeile des Eintrags, die Rückfrage öffnet sich direkt darunter. Ausgeschaltete
+Einträge bleiben als Zeile stehen. In „Einfach“ steht er bei der Portfreigabe, beim VPN und bei DynDNS unter dem großen Knopf.
+
+- **Ein DuckDNS-Eintrag:** Nur sein Programm auf dem Router hält an, die anderen laufen weiter. Sind alle Einträge einzeln
+  aus, hat der Schalter für alle nichts zu starten und sagt das. Schaltest du alle zusammen aus und dann einen ein,
+  läuft nur dieser eine.
+- **Ein VPN-Zugang:** Er wird sofort gesperrt oder zugelassen, ohne dass der Tunnel neu startet. Führt er zu einem
+  anderen Standort, ist der **ganze Standort** getrennt. Ein Zugang lässt sich auch einschalten, solange das ganze VPN aus
+  ist; er gilt dann ab dessen Start.
+- Hat ein Zugang auf dem Router keinen Namen, heißt der Schalter nach dem Tunnel und dem Anfang des öffentlichen
+  Schlüssels. Einen Namen vergibst du in LuCI beim Tunnel unter „Peers“ → „Beschreibung“.
+- Haben zwei Zugänge **dieselbe Adresse**, kann im VPN nur einer von beiden arbeiten. Das Panel sagt das beim Zugang. Home
+  Assistant schaltet einen Zugang nicht ein, wenn er einem gerade zugelassenen die Adresse wegnehmen würde.
+- Nicht dabei sind Zugänge, über die der ganze Verkehr des Routers läuft (VPN-Anbieter), denn deren Rückweg braucht einen
+  Neustart des Tunnels. Schalte dort den ganzen Tunnel.
+- Verschwindet ein Zugang vom Router, verschwindet auch sein Schalter. Die unveränderten Beispiel-Einträge von
+  `ddns-scripts` erscheinen nicht.
 
 ## Schutz vor dem Aussperren
 
 - Schalten dürfen **nur Administratoren und Automationen**.
 - Ist beim Ausschalten **gerade jemand über das VPN verbunden** (letzter Handshake vor höchstens 3 Minuten), lehnt Home
   Assistant den ersten Druck ab. Ein zweiter innerhalb einer Minute gilt. Eine Automation trennt niemanden, sie bekommt
-  immer die Ablehnung.
+  immer die Ablehnung. Bei einem einzelnen Zugang zählt nur, ob **dieser** verbunden ist.
+- Ein einzeln gesperrter Zugang bleibt auch nach einem Neustart des Routers gesperrt. Sperre nicht den, über den du gerade
+  selbst kommst.
 - Kann der Router gar nicht sagen, wer verbunden ist (Paket `luci-proto-wireguard` oder das Recht dafür fehlt), wird ohne
   diese Prüfung geschaltet. Antwortet er nur gerade nicht, bleibt der Tunnel an.
 - Die Schalter sind als „Konfiguration“ eingeordnet. „Alles im Raum ausschalten“ trifft sie nicht.
@@ -89,6 +116,7 @@ actions:
   Mal steht ein Hinweis unter „Einstellungen“ → „Reparaturen“. Ebenso, wenn es den Schalter nicht mehr gibt, weil die
   Option aus ist oder die Freigabe geändert wurde: Dann bitte selbst nachsehen, ob sie noch offen ist.
 - Das Ende kennt nur Home Assistant, nicht der Router. Läuft Home Assistant nicht, bleibt offen, was offen ist.
+- Ein einzelner VPN-Zugang geht genauso für eine Zeit, zum Beispiel für einen Gast oder die Fernwartung.
 - Für DuckDNS gibt es keine Zeit, denn der Dienst öffnet nichts.
 
 ## Zeigt dein Internet-Name auf deinen Anschluss?
@@ -152,19 +180,27 @@ ihnen in LuCI verschiedene Namen. Umbenennen oder ein anderer Port ergibt einen 
 |---|---|---|
 | WireGuard | `network.interface.<name> up` / `down` | derselbe Aufruf |
 | DuckDNS / DynDNS | `rc init ddns start` / `stop` | `/etc/init.d/ddns start` / `stop` |
+| Ein VPN-Zugang | nie | `uci` setzt nur `disabled` bei diesem Zugang, dazu `wg set wg0 peer …` |
+| Ein DuckDNS-Eintrag | nie | `uci` setzt nur `enabled` bei diesem Eintrag, dann `/etc/init.d/ddns start` / `stop <Eintrag>` |
 | Portfreigabe | `uci set` nur `enabled`, `uci commit firewall` | dieselben Befehle und `/etc/init.d/firewall reload` |
 
 Die Rechte-Datei der Integration erlaubt diese Aufrufe nicht und bleibt unverändert; mit einem Login ohne weitere Rechte
 geht es deshalb über SSH mit denselben Zugangsdaten. Vor einer Portfreigabe prüft Home Assistant, ob es speichern darf,
 bevor es etwas vormerkt, sucht die Freigabe neu und liest danach, ob der Router sie übernommen hat. Liegen über SSH
-fremde, nicht gespeicherte Änderungen an der Firewall vor, bricht es ab, statt sie mitzuspeichern. Jedes Schalten steht im
+fremde, nicht gespeicherte Änderungen an denselben Einstellungen vor, bricht es ab, statt sie mitzuspeichern. Jedes Schalten steht im
 Audit-Log, und während einer laufenden Selbstheilung wird es abgelehnt.
+
+Welche VPN-Zugänge es gibt, liest Home Assistant per SSH: nach dem Start, alle 10 Minuten und bei jedem Schalten, nur bei
+Routern mit WireGuard. Der Router filtert selbst: Heraus kommen Name, öffentlicher Schlüssel, Netze und ob der Zugang aus
+ist, nie ein privater oder geteilter Schlüssel. Kommt Home Assistant nicht per SSH hinein, fragt es immer seltener,
+höchstens einmal je Stunde, und das Panel sagt es.
 
 Zeit, Adressprüfung und Ereignisse schreiben nichts Zusätzliches auf den Router: Am Ende einer Zeit läuft dasselbe
 Ausschalten wie von Hand.
 
 Geprüft mit simulierten Routern, im Test-Home-Assistant und auf OpenWrt 25.12.7 in einer virtuellen Maschine
-(`scripts/openwrt_vm_remote_test.py`), noch nicht an einem echten Router.
+(`scripts/openwrt_vm_remote_test.py`). Am echten Router geprüft (2026-12-28): ganzer Tunnel, alle DuckDNS-Einträge, eine
+Portfreigabe für eine Minute. Einzelne Zugänge und Einträge noch nicht.
 
 ## Datenschutz
 
@@ -173,5 +209,5 @@ Fehler steht, und schreibt den Text nirgendwohin. Internet-Namen, Adressen und S
 Administratoren.
 
 Code: `remote_model.py` (Regeln), `remote_timer.py` (Zeit), `remote_address.py` und `public_ip.py` (Adresse),
-`remote_visits.py` und `event.py` (Ereignisse), `remote_entities.py`, `remote_ports.py`, `remote_shell.py`,
-`api.async_set_tunnel` / `async_set_ddns` / `async_set_firewall_enabled`, Panel: `frontend/topology/src/remote/`.
+`remote_visits.py` und `event.py` (Ereignisse), `remote_entities.py`, `remote_ports.py`, `remote_peers.py` (einzelne VPN-Zugänge), `remote_shell.py`,
+`api.async_set_tunnel` / `async_set_ddns` / `async_set_tunnel_peer` / `async_set_ddns_entry` / `async_set_firewall_enabled`, Panel: `frontend/topology/src/remote/`.

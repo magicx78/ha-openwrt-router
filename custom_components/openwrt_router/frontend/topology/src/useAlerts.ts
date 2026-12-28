@@ -166,12 +166,13 @@ export function collectAlerts(data: TopologyData): Alert[] {
     }
   }
 
-  // Rule 8: Clients mit schlechtem Signal
+  // Rule 8: Clients mit schlechtem Signal. Ein Hinweis, kein Problem: das
+  // Netz läuft, und viele Geräte (Steckdosen, Sensoren) arbeiten so gut.
   for (const client of data.clients) {
     if (client.signal < CLIENT_POOR_DBM) {
       alerts.push({
         id: `client-signal-poor-${client.id}`,
-        severity: 'warning',
+        severity: 'info',
         message: `Schwaches Signal: ${client.signal} dBm`,
         nodeId: client.id,
         nodeName: client.name,
@@ -235,6 +236,8 @@ export interface Problems {
   statusClients: Client[];
   /** Rule alerts "info": listed as hints, never counted. */
   hints: Alert[];
+  /** Devices with fair reception and no alert: hints as well. */
+  hintClients: Client[];
   /** Severity split of `total`: an offline device is critical. */
   criticalCount: number;
   warningCount: number;
@@ -244,9 +247,9 @@ export interface Problems {
 
 /**
  * One problem = one row in the "Alarme" tab. A device's status counts only
- * when no rule alert covers it already: a client at -83 dBm has the alert
- * "Schwaches Signal" AND the status "warning", that is one problem. An
- * "offline" status is covered only by a critical alert.
+ * when no rule alert covers it already. An "offline" status is covered only
+ * by a critical alert. The reception of a single device is a hint and never
+ * counts (1.73.0): seven running routers are no "10 Probleme".
  */
 export function collectProblems(data: TopologyData): Problems {
   const alerts = collectAlerts(data);
@@ -264,7 +267,10 @@ export function collectProblems(data: TopologyData): Problems {
   // A placeholder gateway (no routers in the snapshot) is not "offline".
   const statusGateway = !data.noRouters && open('gateway', data.gateway) ? data.gateway : null;
   const statusAPs = data.accessPoints.filter(ap => open('ap', ap));
-  const statusClients = data.clients.filter(c => open('client', c));
+  const statusClients = data.clients.filter(c => c.status === 'offline' && open('client', c));
+  const hints = alerts.filter(a => a.severity === 'info');
+  const poor = new Set(hints.filter(a => a.id.startsWith('client-signal-poor-')).map(a => a.nodeId));
+  const hintClients = data.clients.filter(c => c.status === 'warning' && !poor.has(c.id) && open('client', c));
 
   const byStatus = [...(statusGateway ? [statusGateway] : []), ...statusAPs, ...statusClients];
   const offline = byStatus.filter(n => n.status === 'offline').length;
@@ -272,7 +278,7 @@ export function collectProblems(data: TopologyData): Problems {
   const warningCount = warning.length + byStatus.length - offline;
   return {
     critical, warning, statusGateway, statusAPs, statusClients,
-    hints: alerts.filter(a => a.severity === 'info'),
+    hints, hintClients,
     criticalCount, warningCount, total: criticalCount + warningCount,
   };
 }

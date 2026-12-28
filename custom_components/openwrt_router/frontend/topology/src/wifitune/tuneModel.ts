@@ -120,6 +120,8 @@ export interface Automation {
   writer: boolean;
   state: string;
   enabled?: boolean;
+  /** May it make 160 MHz channels 80 MHz wide? Missing: yes. */
+  narrow?: boolean;
   paused?: string | null;
   night?: string;
   runs?: AutoRun[];
@@ -153,6 +155,7 @@ export interface TuneApi {
   load(): Promise<TuneData>;
   scan(): Promise<{ started: boolean; reason: string | null }>;
   setAuto(enabled: boolean): Promise<Automation>;
+  setNarrow(enabled: boolean): Promise<Automation>;
   runAuto(): Promise<Automation & { started: boolean }>;
 }
 
@@ -182,6 +185,7 @@ export const REASON_TEXT: Record<string, [string, string]> = {
   ambiguous_radio: ['Funkmodul nicht eindeutig', 'Name und Funkmodul lassen sich nicht sicher zuordnen.'],
   dfs_target: ['Radarkanal (DFS)', 'Auf dem Zielkanal muss der Router auf Wetterradar achten. Er schweigt vor dem Senden mindestens eine Minute und kann den Kanal wieder verlassen müssen.'],
   channel_not_universal: ['Kanal nicht sicher erlaubt', 'Es ist nicht bekannt, ob dieses Gerät den Zielkanal benutzen darf.'],
+  width_switched_off: ['Kanalbreite abgewählt', 'Die Automatik darf die Kanalbreite nicht verändern. Das ist unter „Automatische Kanalwahl“ so eingestellt.'],
   channel_outside_auto: ['Kanal außerhalb der Automatik', 'Das Gerät darf den Zielkanal benutzen. Die Automatik stellt aber nur die Kanäle 1, 6, 11 und 36 bis 48 ein.'],
   band_not_proven: ['Plan nicht bewiesen', 'Für dieses Band ist nicht bewiesen, dass der Plan der beste ist.'],
   neighbours_worse: ['Mehr Nachbarn auf dem Zielkanal', 'Auf dem Zielkanal hört dieser Router deutlich mehr fremde WLANs als heute.'],

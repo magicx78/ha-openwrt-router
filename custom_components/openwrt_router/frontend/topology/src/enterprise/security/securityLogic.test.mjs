@@ -654,3 +654,30 @@ test('every sentence the backend stores is known to serverText (the English pane
   assert.ok(sentences.length >= 40, `${sentences.length} sentences found`);
   for (const s of sentences) assert.ok(known.includes(`'${s}': '${s}'`), s);
 });
+
+test('a hint about our own address names the router or Home Assistant, and evidence stands in words', async () => {
+  const { clientText, evidenceText, parseIncident, roleNote } = await import('./securityLogic.ts');
+  const inc = more => parseIncident({ id: 'sec_1', has_client: true, ...more });
+  const ha = inc({ client: '192.0.2.5', client_role: 'home_assistant' });
+  assert.equal(clientText(ha), 'Home Assistant (192.0.2.5)');
+  assert.match(roleNote(ha), /kein fremdes Gerät/);
+  assert.equal(clientText(inc({ client: '127.0.0.1', client_role: 'router' })), 'Der Router selbst (127.0.0.1)');
+  const other = inc({ client: '192.0.2.9', client_name: 'Drucker', client_role: 'x' });
+  assert.equal(clientText(other), 'Drucker (192.0.2.9)');
+  assert.equal(roleNote(other), null);
+  assert.equal(clientText(inc({})), 'Gerät (nicht zuordenbar)');
+  for (const [raw, text] of [
+    ['state=suspicious', 'Einstufung: mehrere Auffälligkeiten'], ['indicator=assoc_burst', 'Auffälligkeit: Viele Verbindungsversuche'],
+    ['indicator=mac_spoof', 'Auffälligkeit: Gleichzeitig an zwei Routern gesehen'], ['radios=2', 'Funkmodule: 2'], ['windows=2', 'Zeiträume in Folge: 2'],
+  ]) assert.equal(evidenceText(raw), text);
+});
+
+test('the score says what lowers it and what to do, biggest deduction first', async () => {
+  const { FACTOR_ADVICE, FACTOR_LABEL, scoreReasons } = await import('./securityLogic.ts');
+  const f = (id, deduction) => ({ id, deduction, weight: 30, assessable: deduction !== null, partial: false, limitations: [], missing: [] });
+  const score = { score: 80, coverage: 94, cap: 97, reason: null, routers: 1, unrecognizedRecent: 5,
+    factors: [f('unknown_devices', 2.5), f('active_incidents', 12.5), f('segmentation', 0), f('login_failures', null), f('detection_coverage', 0.3)] };
+  assert.deepEqual(scoreReasons(score).map(r => r.id), ['active_incidents', 'unknown_devices']);
+  assert.match(scoreReasons(score)[0].text, /12,5/);
+  for (const id of Object.keys(FACTOR_LABEL)) if (id !== 'detection_coverage') assert.ok(FACTOR_ADVICE[id], id);
+});

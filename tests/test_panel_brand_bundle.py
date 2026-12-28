@@ -167,8 +167,11 @@ BUNDLE_VERSIONS = {
     "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
+    "dbb0a11c8150ef76b31460079b9a2b9736a83076d73a40466a9e0d8085d265f7": "20261228-todo9-2",
+    # 1.73.0: all of it together
+    "80c35d625a0d856c2c036f0630e97a62664e49fea5a03919fd59d21f0c5ec75f": "20261228-r173-1",
     # firewall for all routers: who may go where
-    "2ef3d08d2d3563a6fe2c0a2a34314db8e3674419a057db342ea17ddb6d71e62f": "20261228-firewall-1",
+    "542806c45c417e03c4fb71d75be428aaba3c817f73c87881469bcb207bcf4a07": "20261228-firewall-2",
 }
 
 CDN_HOSTS = (

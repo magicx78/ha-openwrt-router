@@ -5,6 +5,7 @@
 import React from 'react';
 import { ViewSwitch } from '../simple/ViewSwitch';
 import type { ViewMode } from '../simple/viewMode';
+import { mayOpenSettings } from '../utils/haLink';
 import { TermList } from '../glossary/Glossary';
 
 interface Props {
@@ -42,31 +43,33 @@ export function SettingsView({ onViewChange }: Props) {
         <TermList />
       </div>
 
-      {/* Integration */}
-      <div className="settings-card">
-        <div className="settings-card__heading">Integration</div>
-        <a
-          className="settings-link"
-          href="/config/integrations"
-          title="HA Integrationen öffnen"
-        >
-          Integrationseinstellungen öffnen →
-        </a>
-        <a
-          className="settings-link"
-          href="/config/entities?domain=sensor&search=openwrt"
-          title="OpenWrt Entities in HA"
-        >
-          OpenWrt Entities in HA →
-        </a>
-        <a
-          className="settings-link"
-          href="/config/devices"
-          title="Geräte in HA"
-        >
-          Geräteverwaltung →
-        </a>
-      </div>
+      {/* Integration: these pages exist for administrators only */}
+      {mayOpenSettings() && (
+        <div className="settings-card">
+          <div className="settings-card__heading">Integration</div>
+          <a
+            className="settings-link"
+            href="/config/integrations"
+            title="HA Integrationen öffnen"
+          >
+            Integrationseinstellungen öffnen →
+          </a>
+          <a
+            className="settings-link"
+            href="/config/entities?domain=sensor&search=openwrt"
+            title="OpenWrt Entities in HA"
+          >
+            OpenWrt Entities in HA →
+          </a>
+          <a
+            className="settings-link"
+            href="/config/devices"
+            title="Geräte in HA"
+          >
+            Geräteverwaltung →
+          </a>
+        </div>
+      )}
 
       {/* Data */}
       <div className="settings-card">

@@ -133,7 +133,7 @@ test('the tab is registered; no file renders HTML or logs', () => {
     assert.doesNotMatch(src, /localStorage|sessionStorage/, name);
   }
   const api = readFileSync(join(here, 'tuneApi.ts'), 'utf8');
-  assert.equal((api.match(/'POST'/g) ?? []).length, 3, 'the neighbour scan, the switch and one run');
+  assert.equal((api.match(/'POST'/g) ?? []).length, 4, "the neighbour scan, two switches and one run");
 });
 
 test('automatic channel choice: every state has plain words, and only an admin gets the switch', () => {
