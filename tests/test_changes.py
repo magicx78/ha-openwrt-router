@@ -139,8 +139,13 @@ async def test_a_change_is_taken_back_and_put_in_again(w: World) -> None:
     assert first["redo"] == undo["id"]
     await w.log.async_undo(first["redo"], by(), confirmed=True)
     assert w.truth[("gw", "r1")] == "open"
-    # offered once: at the newest row, not at the first one as well
-    assert [r["status"] for r in await w.rows()] == ["undoable", "back", "superseded"]
+    # and once more, at the row of the change itself: "Einfach" shows only that
+    first = (await w.rows())[-1]
+    assert (first["id"], first["status"]) == (row["id"], "undoable")
+    await w.log.async_undo(first["id"], by(), confirmed=True)
+    first = (await w.rows())[-1]
+    assert w.truth[("gw", "r1")] is None
+    assert first["status"] == "back" and first["redo"] == (await w.rows())[0]["id"]
 
 
 async def test_only_the_newest_change_of_a_thing_can_be_taken_back(w: World) -> None:
@@ -276,6 +281,18 @@ async def test_one_press_on_several_routers_is_one_row(w: World) -> None:
     assert rows[-1]["status"] == "undoable"
     await w.log.async_undo(rows[-1]["id"], by(), confirmed=True)
     assert w.truth[("ap", "r7")] is None and w.truth[("gw", "r1")] == "b"
+
+
+async def test_a_named_group_is_one_row_with_other_values_per_router(w: World) -> None:
+    for entry, before, after in (("gw", "sha256:1", "sha256:2"), ("ap", "3", "4")):
+        w.truth[(entry, "config")] = before
+        await w.write(entry, "config", after, by(), group="press-1")
+    await w.write("gw", "config", "5", by(), group="press-2")
+    rows = await w.rows()
+    assert [r["routers"] for r in rows] == [["Gateway"], ["AP Keller", "Gateway"]]
+    await w.log.async_undo(rows[0]["id"], by(), confirmed=True)
+    await w.log.async_undo(rows[1]["id"], by(), confirmed=True)
+    assert w.truth == {("gw", "config"): "sha256:1", ("ap", "config"): "3"}
 
 
 async def test_the_master_router_passes_the_way_back_on_itself(w: World) -> None:

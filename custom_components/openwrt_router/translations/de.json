@@ -931,6 +931,40 @@
           "problem": "Störung",
           "off": "Aus"
         }
+      },
+      "network_light": {
+        "name": "Netz-Ampel",
+        "state": {
+          "green": "Grün: alles in Ordnung",
+          "yellow": "Gelb: bitte nachsehen",
+          "red": "Rot: kein Internet"
+        },
+        "state_attributes": {
+          "message": {
+            "name": "In Worten"
+          },
+          "reason": {
+            "name": "Grund",
+            "state": {
+              "ok": "Alles in Ordnung",
+              "line_down": "Keine Verbindung zum Anbieter",
+              "no_answer": "Keine Antwort aus dem Internet",
+              "main_down": "Hauptrouter antwortet nicht",
+              "all_routers_down": "Kein Router antwortet",
+              "main_restart": "Hauptrouter startet neu",
+              "router_down": "Ein Router antwortet nicht",
+              "wifi_off": "WLAN ist ausgeschaltet",
+              "router_refused": "Anmeldung an einem Router abgelehnt",
+              "slow": "Langsamer als sonst"
+            }
+          },
+          "routers": {
+            "name": "Router"
+          },
+          "since": {
+            "name": "Seit"
+          }
+        }
       }
     },
     "switch": {

@@ -75,7 +75,7 @@ from .issues import (
     async_raise_issue,
     router_unreachable_issue_id,
 )
-from .router_choice import RouterView, router_choice
+from .router_choice import RouterView, better_routers, router_choice
 from .wifi_balance import balance_output
 from .wifi_neighbours import NeighbourStore
 from .wifi_neighbours import mutual as neighbour_mutual
@@ -680,15 +680,10 @@ def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[st
     return out
 
 
-@callback
-def router_choice_output(hass: HomeAssistant) -> dict[str, Any]:
-    """The panel answer "which device is not on its best router".
-
-    Only what the last polls said (:mod:`router_choice`); no router call. A
-    device is named like everywhere else (own name, host name, manufacturer)
-    and carries the last two groups of its MAC, never the whole address.
-    """
-    from .device_records import async_get_device_records
+def _choice_views(
+    hass: HomeAssistant,
+) -> tuple[list[RouterView], dict[str, str | None], dict[str, str | None]]:
+    """What the last polls said per router, and vendor and host name per MAC."""
     from .oui import lookup_vendor
 
     views: list[RouterView] = []
@@ -733,6 +728,26 @@ def router_choice_output(hass: HomeAssistant) -> dict[str, Any]:
                 hints=hints,
             )
         )
+    return views, vendors, hosts
+
+
+@callback
+def better_router_names(hass: HomeAssistant) -> dict[str, str]:
+    """MAC -> name of a router that hears the device clearly better now."""
+    return better_routers(_choice_views(hass)[0])
+
+
+@callback
+def router_choice_output(hass: HomeAssistant) -> dict[str, Any]:
+    """The panel answer "which device is not on its best router".
+
+    Only what the last polls said (:mod:`router_choice`); no router call. A
+    device is named like everywhere else (own name, host name, manufacturer)
+    and carries the last two groups of its MAC, never the whole address.
+    """
+    from .device_records import async_get_device_records
+
+    views, vendors, hosts = _choice_views(hass)
     records = async_get_device_records(hass)
     leases = fleet_client_names(hass)
     names = {

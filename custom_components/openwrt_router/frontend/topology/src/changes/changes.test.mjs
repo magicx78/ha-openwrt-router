@@ -115,3 +115,12 @@ test('addresses: a fixed one, a new one, none any more, and the range', () => {
   assert.match(M.changeTitle(range({ start: '100' }, { start: '100', ignore: '1' })), /verteilt keine Adressen mehr/);
   assert.equal(M.beforeText(range({ start: '100' }, { start: '100', ignore: '1' })), 'an');
 });
+
+test('the buttons stand at the change, not also at its way back', () => {
+  const rows = [row({ id: 'u', before: false, after: true, undo_of: 'x' }), row({ status: 'back', undone_at: 1, redo: 'u' })];
+  const html = card(rows, true);
+  assert.equal(html.split('aria-label="Rückgängig').length, 1);
+  assert.equal(html.split('aria-label="Doch wieder so').length, 2);
+  // the change itself is no longer in the list
+  assert.match(card([rows[0]], true), /aria-label="Rückgängig/);
+});

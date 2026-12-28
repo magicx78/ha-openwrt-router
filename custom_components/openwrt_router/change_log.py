@@ -266,8 +266,8 @@ class ChangeLog:
             final=final,
             undo_of=self._undoing.get(context.id) if context else None,
         )
-        # One press on several routers: the same name, the same new value. The
-        # same thing twice is never one row.
+        # One press on several routers: the same name, the same new value (or a
+        # group its module named). The same thing twice is never one row.
         item.group = item.id
         for other in reversed(self.items[-60:]):
             if (
@@ -275,7 +275,7 @@ class ChangeLog:
                 and other.kind == item.kind
                 and other.action == item.action
                 and other.name == item.name
-                and other.after == item.after
+                and (other.after == item.after or change.group)
                 and other.key != item.key
             ):
                 item.group = other.group
@@ -368,7 +368,7 @@ class ChangeLog:
             return BACK
         if newest is item:
             return UNDOABLE if today == item.after else CHANGED
-        if today == item.after and self._took_back_a_change(newest):
+        if today == item.after and newest.undo_of is not None:
             # What came later was taken back: this one is the next in line.
             last = next(
                 (
@@ -381,13 +381,6 @@ class ChangeLog:
             if last is item:
                 return UNDOABLE
         return SUPERSEDED
-
-    def _took_back_a_change(self, item: Item) -> bool:
-        """An undo; not one that put a change in again (that one is offered)."""
-        if item.undo_of is None:
-            return False
-        parts = [i for i in self._group(item.undo_of) if i.key == item.key]
-        return all(i.undo_of is None for i in parts)
 
     def _own(self, items: Iterable[Item]) -> list[Item]:
         """The parts to act on: the master router passes its change on itself."""

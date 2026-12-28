@@ -3,7 +3,7 @@
  * The switch changes the display only; rights are checked by the backend.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { TopologyData } from '../types';
 import type { IntelApi } from '../api';
 import type { WeeklyApi } from '../weekly/weeklyApi';
@@ -18,10 +18,15 @@ import type { TuneApi } from '../wifitune/tuneModel';
 import type { ConfigApi } from '../enterprise/config/configTypes';
 import type { LinksApi } from '../links/linksModel';
 import type { ChoiceApi } from '../choice/choiceModel';
+import type { TroubleApi } from '../trouble/troubleModel';
 import type { PlacementApi } from '../placement/placementApi';
 import type { HelpApi } from '../helpcheck/helpModel';
 import type { NightApi } from '../nightrest/nightApi';
 import type { ChangeApi } from '../changes/changeApi';
+import type { SheetApi } from '../emergency/sheetApi';
+import type { NewApi } from '../newcomers/newApi';
+import type { NewFocus } from '../newcomers/newModel';
+import type { WhatIfApi } from '../whatif/whatifModel';
 import type { RecordApi } from '../records/recordApi';
 import { RecordProvider } from '../records/RecordForm';
 import type { SidebarTab } from '../components/Sidebar';
@@ -59,11 +64,19 @@ interface Props {
   backups?: ConfigApi;
   links?: LinksApi;
   choice?: ChoiceApi;
+  trouble?: TroubleApi;
   help?: HelpApi;
   /** Wi-Fi night rest; absent in tests. */
   night?: NightApi;
   /** Changes with their way back; handed over for administrators only. */
   changes?: ChangeApi;
+  /** Printed emergency sheet; absent in tests. */
+  sheet?: SheetApi;
+  /** New devices; handed over for administrators only. */
+  newDevices?: NewApi;
+  /** A message about a new device was tapped: "Einfach" opens there, the saved choice stays. */
+  newFocus?: NewFocus | null;
+  whatIf?: WhatIfApi;
   /** Names and notes of the devices; absent in tests. */
   records?: RecordApi;
   /** Help with placing the routers; administrators only. */
@@ -76,10 +89,16 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, wifiPass, dhcp, firmware, usage, heal, tune, records, backups, links, choice, placement, help, night, changes, isAdmin, start, language }: Props) {
-  const [view, setView] = useState<ViewMode>(() => start?.view ?? initialViewMode(isAdmin));
+export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, wifiPass, dhcp, firmware, usage, heal, tune, records, backups, links, choice, trouble, placement, help, night, changes, sheet, newDevices, newFocus = null, whatIf, isAdmin, start, language }: Props) {
+  const [view, setView] = useState<ViewMode>(() => newFocus ? 'simple' : start?.view ?? initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
-  const [asking, setAsking] = useState(() => needsFirstChoice(isAdmin, !!start));
+  const [asking, setAsking] = useState(() => needsFirstChoice(isAdmin, !!start || !!newFocus));
+
+  useEffect(() => {
+    if (!newFocus) return;
+    setAsking(false);
+    setView('simple');
+  }, [newFocus]);
 
   const change = useCallback((next: ViewMode, tab: SidebarTab = 'topology') => {
     saveViewMode(next);
@@ -96,7 +115,7 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
       {asking ? (
         <FirstChoice onChoose={onViewChange} />
       ) : view === 'simple' ? (
-        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} wifiPass={wifiPass} dhcp={dhcp} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} placement={placement} help={help} night={night} changes={changes} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} wifiPass={wifiPass} dhcp={dhcp} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} trouble={trouble} placement={placement} help={help} night={night} changes={changes} sheet={sheet} newDevices={newDevices} newFocus={newFocus} whatIf={whatIf} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}

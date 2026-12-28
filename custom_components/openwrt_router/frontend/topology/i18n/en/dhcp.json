@@ -41,7 +41,6 @@
   "{0}, {1} vergeben": "{0}, {1} given out",
   "Adressen": "addresses",
   "kein IPv6-Netz": "no IPv6 network",
-  " (Hauptrouter)": " (main router)",
   "{0} verteilt Adressen in {1}": "{0} hands out addresses in {1}",
   "{0} von {1} Adressen belegt": "{0} of {1} addresses in use",
   "Bereich und Optionen ändern": "Change range and options",
@@ -195,6 +194,5 @@
   "Home Assistant wurde neu gestartet. Der Router nimmt die Änderung von selbst zurück": "Home Assistant was restarted. The router takes the change back by itself",
   "Der Router hat nicht gesagt, wie es ausging. Sieh nach, ob die Änderung in der Liste steht": "The router did not say how it ended. Check whether the change is in the list",
   "Gespeichert": "Saved",
-  "{0} Uhr": "{0}",
   "Einem Gerät immer dieselbe Adresse geben": "Give a device always the same address"
 }

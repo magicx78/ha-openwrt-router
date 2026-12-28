@@ -4,6 +4,7 @@ blueprint:
     Meldet ein Gerät, das noch kein OpenWrt-Router im WLAN gesehen hat. Beim ersten
     Einrichten eines Routers gibt es keine Meldungen. Geräte am Kabel werden nicht
     gemeldet. Handys mit privater MAC-Adresse können erneut als neu gelten.
+    Fragt schon „Neue Geräte“ im Panel dein Handy, brauchst du diese Automation nicht.
   domain: automation
   author: magicx78
   source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_new_device_notify.yaml

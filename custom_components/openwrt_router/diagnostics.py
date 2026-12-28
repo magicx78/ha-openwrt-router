@@ -278,6 +278,8 @@ def _config_manager_summary(hass: HomeAssistant, entry_id: str) -> dict[str, Any
                     "state": drift.get("state"),
                     "critical_count": drift.get("critical_count"),
                     "unknown_count": drift.get("unknown_count"),
+                    "highest_risk": drift.get("highest_risk"),
+                    "own_count": drift.get("own_count"),
                     "comparison": drift.get("comparison"),
                     "checked_at": _iso_or_none(drift.get("checked_at")),
                 }

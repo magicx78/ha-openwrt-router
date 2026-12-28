@@ -58,8 +58,11 @@ BUNDLE_VERSIONS = {
     # list of changes: a route of the panel
     "c4ad3c82a58786c84d45cae5977c0816a95a85614f62becd7487b1d67bda687c": "20261228-changes-1",
     "830bb53300dccf18e03e401d8bb84af18ce18dfe8537efb46cebe1df31cc62a2": "20261228-changes-2",
+    "020da1152785b574b0826d883008eec51683457f0873074b4789bf3217dd575f": "20261228-r174-1",
+    # list of changes on top of 1.74.0
+    "d500b8c90384358121788087c1f0f5671613c524177af5b5349ab60b068003a6": "20261228-changes-4",
     # with the addresses in the network (DHCP) of all routers
-    "6bb636825e90de273175d683ab1465eae90240d701da5e45d720ab182fab42a7": "20261228-dhcp-3",
+    "5fd98f5e1e4d4c340e3f4c3713575fdd777dd172c55fc6c60bbda4f286754e85": "20261228-dhcp-4",
 }
 
 

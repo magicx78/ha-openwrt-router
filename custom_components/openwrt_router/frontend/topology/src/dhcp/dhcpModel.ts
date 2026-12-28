@@ -294,10 +294,10 @@ export function runHead(run: DhcpRun): { tone: SimpleTone; text: string } {
   }
 }
 
-/** "Uhr" for today, else the date. */
+/** The time for today, else the date with it. */
 export function timeText(seconds: number, now = Date.now()): string {
   const at = new Date(seconds * 1000);
-  const clock = `${at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+  const clock = at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   return at.toDateString() === new Date(now).toDateString()
     ? clock
     : `${at.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}, ${clock}`;

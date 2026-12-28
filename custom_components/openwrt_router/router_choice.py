@@ -128,6 +128,19 @@ def _heard_elsewhere(
     return best
 
 
+def better_routers(routers: Sequence[RouterView]) -> dict[str, str]:
+    """MAC -> name of a clearly better router, by the rule of ``better``."""
+    with_wifi = [r for r in routers if r.interfaces]
+    out: dict[str, str] = {}
+    for mac, place in _places(with_wifi).items():
+        if mac not in place.router.sticky and mac not in place.router.weak:
+            continue
+        other = _heard_elsewhere(mac, place, with_wifi)
+        if other is not None and other[1] - place.signal >= STICKY_DELTA_DB:
+            out[mac] = other[0].name
+    return out
+
+
 def _twice(router: RouterView) -> set[NodeInfo]:
     """Networks a router sends on two radios of the same band."""
     count: dict[NodeInfo, set[str]] = {}
