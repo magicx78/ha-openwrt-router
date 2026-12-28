@@ -1,0 +1,96 @@
+// Walk with a phone: words, advice, rows and requests (node:test).
+import { test, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const outFile = join(here, '../../node_modules/.cache/placement-test/bundle.mjs');
+
+let M;
+before(async () => {
+  mkdirSync(dirname(outFile), { recursive: true });
+  await build({
+    stdin: { contents: "export * from './PlacementCard'; export * from './placementModel'; export * from './placementApi';", resolveDir: here, loader: 'ts' },
+    bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: outFile, logLevel: 'silent',
+    external: ['react', 'react-dom'], define: { 'import.meta.env.DEV': 'false' },
+  });
+  M = await import(pathToFileURL(outFile).href);
+});
+
+const noop = () => {};
+const html = (component, props) => renderToStaticMarkup(React.createElement(component, props));
+const room = (id, signal, extra = {}) => ({
+  id, name: id, signal, quality: signal >= -65 ? 'good' : signal >= -75 ? 'fair' : 'poor',
+  router: 'Gateway', band: '5g', at: 1, confirmed: true, better: null, near: null, ...extra,
+});
+const home = (extra = {}) => ({ device: 'm1', devices: [{ mac: 'm1', name: 'Handy' }], areas: ['Bad'], routers: 2, rooms: [], advice: [], ...extra });
+const api = { load: async () => home(), sample: noop, keep: noop, near: noop, remove: noop };
+const card = (data, expert = false) => html(M.PlacementCard, { api, initial: data, expert });
+
+test('only something to do asks for attention', () => {
+  assert.equal(M.placementHead(home()).tone, 'unknown');
+  const weak = home({ rooms: [room('Bad', -80)], advice: [{ kind: 'place_between', rooms: ['Bad'], place: null, router: 'Gateway' }] });
+  assert.equal(M.placementHead(weak).tone, 'warn');
+  assert.match(M.placementHead(weak).title, /in 1 Raum/);
+  const again = home({ rooms: [room('Bad', -80)], advice: [{ kind: 'recheck', rooms: ['Bad'], place: null, router: null }] });
+  assert.equal(M.placementHead(again).tone, 'unknown');
+  assert.equal(M.placementHead(home({ rooms: [room('Bad', -70)] })).tone, 'ok');
+});
+
+test('advice names the rooms and never a new router before measuring again', () => {
+  const rooms = [room('Flur', -66), room('Bad', -80), room('Keller', -85)];
+  const into = M.adviceText({ kind: 'place_in', rooms: ['Bad', 'Keller'], place: 'Flur', router: 'Gateway' }, rooms);
+  assert.match(into.title, /Weiterer Router am besten hier: Flur/);
+  assert.match(into.text, /Bad und Keller/);
+  assert.match(M.adviceText({ kind: 'place_between', rooms: ['Bad'], place: null, router: 'Gateway' }, rooms).title, /zwischen „Gateway“ und Bad/);
+  const again = M.adviceText({ kind: 'recheck', rooms: ['Bad'], place: null, router: null }, [room('Bad', -80, { better: 'Dach' })]);
+  assert.match(again.text, /„Dach“/);
+  assert.doesNotMatch(again.title + again.text, /Weiterer Router/);
+});
+
+test('the neighbour question comes only for a confirmed weak room', () => {
+  const rooms = [room('Flur', -66), room('Bad', -80), room('Keller', -85)];
+  const row = r => html(M.RoomRow, { room: r, rooms, expert: false, busy: false, onNear: noop, onRemove: noop });
+  assert.match(row(rooms[1]), /direkt daneben[^]*Flur/);
+  assert.doesNotMatch(row(rooms[1]), /Keller/);
+  assert.doesNotMatch(row(rooms[0]), /direkt daneben/);
+  assert.doesNotMatch(row({ ...rooms[1], confirmed: false }), /direkt daneben/);
+});
+
+test('an old or missing level is never shown as one', () => {
+  const live = sample => html(M.LiveLevel, { sample, expert: true });
+  assert.match(live({ status: 'ok', signal: -80, quality: 'poor', router: 'Gateway', band: '5g', samples: 1, needed: 6 }), /Empfang schwach[^]*-80 dBm/);
+  for (const sample of [null, { status: 'stale', signal: -50, quality: 'good', samples: 0, needed: 6 }, { status: 'not_found', samples: 0, needed: 6 }]) {
+    assert.match(live(sample), /Kein aktueller Messwert/);
+    assert.doesNotMatch(live(sample), /dBm|Empfang gut/);
+  }
+});
+
+test('"Einfach" has no dBm, "Experte" has', () => {
+  const data = home({ rooms: [room('Bad', -80)], advice: [{ kind: 'place_between', rooms: ['Bad'], place: null, router: 'Gateway' }] });
+  assert.doesNotMatch(card(data), /dBm|GHz/);
+  assert.match(card(data, true), /-80 dBm · 5 GHz/);
+  assert.match(card(home()), /Rundgang starten/);
+});
+
+test('requests go to the placement routes', async () => {
+  const calls = [];
+  const client = M.createPlacementApi(() => ({ callApi: async (...args) => { calls.push(args); return {}; } }));
+  await client.load();
+  await client.sample('m1', true);
+  await client.keep('m1', 'Bad');
+  await client.near('a', null);
+  await client.remove(null);
+  assert.deepEqual(calls.map(c => c.slice(0, 3)), [
+    ['GET', 'openwrt_router/placement', undefined],
+    ['POST', 'openwrt_router/placement/sample', { mac: 'm1', restart: true }],
+    ['POST', 'openwrt_router/placement/room', { mac: 'm1', name: 'Bad' }],
+    ['POST', 'openwrt_router/placement/near', { id: 'a', near: null }],
+    ['POST', 'openwrt_router/placement/remove', { id: null }],
+  ]);
+});

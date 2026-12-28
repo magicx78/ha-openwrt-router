@@ -9,8 +9,9 @@ import type { TopologyData } from '../types';
 import { formatBytes, num } from '../utils/format';
 import tokensCss from 'virtual:owl-tokens';
 import {
-  ago, awayDevices, configuredEntries, deviceRows, isWeak, routerAsDevice, routerRows, searchDevices, signalWord,
-  type CardConfig, type DeviceRow, type HassRegistries, type Level, type ProblemRow, type RouterRow,
+  ago, awayDevices, configuredEntries, deviceRows, effectiveSort, isWeak, loadListChoice, routerAsDevice, routerRows,
+  saveListChoice, searchDevices, signalWord, sortDevices, sortsFor,
+  type CardConfig, type DeviceRow, type DeviceShow, type DeviceSort, type HassRegistries, type Level, type ProblemRow, type RouterRow,
 } from './cardModel';
 import { CardStore, errorText } from './cardStore';
 import cardsCss from './cards.css?inline';
@@ -21,6 +22,10 @@ export type CardHass = HassLike & HassRegistries;
 const store = new CardStore();
 const LEVEL_ICON: Record<Level, string> = {
   ok: 'check-circle', warn: 'alert', bad: 'alert-circle', unknown: 'help-circle-outline',
+};
+
+const SORT_LABEL: Record<DeviceSort, string> = {
+  name: 'Name', recent: 'Zuletzt verbunden', router: 'Router', signal: 'Empfang',
 };
 
 export const levelIcon = (level: Level): HTMLElement => icon(LEVEL_ICON[level], level);
@@ -39,6 +44,8 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
   /** Key of the technical term that is explained right now. */
   private term = '';
   protected hassObject: CardHass | null = null;
+  /** Which devices the list shows and in which order; remembered in this browser. */
+  protected choice = loadListChoice();
   private unsubscribe: (() => void) | null = null;
   private readonly root = this.attachShadow({ mode: 'open' });
   private card: HTMLElement | null = null;
@@ -127,6 +134,44 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
     if (focused) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
 
+  /** Devices that are away, with the names of the device list as soon as it is there. */
+  protected away(present: DeviceRow[], needed: boolean): DeviceRow[] {
+    if (needed) void store.loadKnown();
+    return awayDevices(this.hassObject, present, store.known);
+  }
+
+  protected choose(change: Partial<typeof this.choice>): void {
+    this.choice = { ...this.choice, ...change };
+    saveListChoice(this.choice);
+    this.update();
+  }
+
+  /** The rows in the chosen order, and the buttons to change it. */
+  protected ordered(rows: DeviceRow[], show: DeviceShow): { rows: DeviceRow[]; sort: DeviceSort; bar: Child } {
+    const sort = effectiveSort(show, this.choice.sort);
+    const unknown = rows.filter(d => d.kind === 'away' && d.lastSeen === undefined).length;
+    return {
+      rows: sortDevices(rows, sort),
+      sort,
+      bar: rows.length > 1 && [
+        h('div', { class: 'sorts', role: 'group', 'aria-label': 'Geräte sortieren' },
+          icon('sort'),
+          sortsFor(show).map(key => h('button', {
+            class: `sort ${sort === key ? 'on' : ''}`, 'aria-pressed': String(sort === key), 'data-k': `sort:${key}`,
+            onClick: () => this.choose({ sort: key }),
+          }, key === 'recent' && show === 'offline' ? 'Zuletzt gesehen' : SORT_LABEL[key]))),
+        sort === 'recent' && unknown > 0 && h('p', { class: 'hint' },
+          unknown === 1 ? 'Bei 1 Gerät ist noch keine Zeit bekannt, es steht am Ende.'
+            : `Bei ${unknown} Geräten ist noch keine Zeit bekannt, sie stehen am Ende.`),
+      ],
+    };
+  }
+
+  /** What stands at the end of a line: the time when the list is ordered by it, else the reception. */
+  protected sortValue(d: DeviceRow, sort: DeviceSort): string | undefined {
+    return sort === 'recent' && d.kind === 'device' && d.since !== undefined && !d.stale ? ago(d.since) : undefined;
+  }
+
   private renderResults(): void {
     const data = store.state.data && this.prepare(store.state.data);
     const query = this.query.trim();
@@ -134,7 +179,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
     // Always the whole network, also when the card shows only some routers.
     const devices = deviceRows(data);
     const found = searchDevices(
-      [...routerRows(data).map(routerAsDevice), ...devices, ...awayDevices(this.hassObject, devices)], query);
+      [...routerRows(data).map(routerAsDevice), ...devices, ...this.away(devices, true)], query);
     const max = this.kind === 'mini' ? 5 : 12;
     this.results.replaceChildren(
       h('div', { class: 'hint' }, found.length === 0
@@ -152,7 +197,8 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
   protected deviceRow(d: DeviceRow, list: string, value?: string): HTMLElement {
     const key = `${list}:${d.id}`;
     const open = this.open === key;
-    const where = d.kind === 'away' ? `nicht verbunden${d.lastChanged ? `, ${ago((Date.now() - d.lastChanged) / 1000)}` : ''}`
+    const where = d.kind === 'away' ? d.lastSeen === undefined ? 'nicht verbunden'
+      : `nicht verbunden, zuletzt gesehen ${ago((Date.now() - d.lastSeen) / 1000)}`
       : d.kind === 'router' ? `Router · ${d.where}`
       : `${CONNECTION_LABEL[d.link]} · ${d.where}${this.expert && d.band ? ` · ${d.band}` : ''}`;
     return h('div', { class: `row ${d.kind} ${d.stale ? 'stale' : ''}` },
@@ -209,6 +255,7 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
       ['MAC-Adresse', d.mac && h('span', { class: 'mono' }, d.mac)],
       [d.kind === 'router' ? 'Modell' : 'Hersteller', d.manufacturer],
       ['Verbunden mit', d.where && d.kind === 'device' ? d.where : null],
+      ['Zuletzt gesehen', d.kind === 'away' && (d.lastSeen === undefined ? 'noch nicht bekannt' : new Date(d.lastSeen).toLocaleString(this.hassObject?.language || undefined, { dateStyle: 'short', timeStyle: 'short' }))],
       ['Verbunden', d.since !== undefined && ago(d.since)],
       ['Daten seit Verbindung', d.bytes !== undefined && formatBytes(d.bytes)],
       ['Empfang', d.signal !== undefined && `${signalWord(d.signal).word}${this.expert ? ` (${d.signal} dBm)` : ''}`],

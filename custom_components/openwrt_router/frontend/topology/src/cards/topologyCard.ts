@@ -4,8 +4,8 @@ import type { TopologyData } from '../types';
 import { countLabel, formatBitRate, formatBytes, num } from '../utils/format';
 import { BaseCard, levelIcon, navigate } from './baseCard';
 import {
-  configuredEntries, deviceRows, internetState, problemRows, topDevices,
-  type DeviceRow, type Level, type ProblemRow,
+  configuredEntries, deviceRows, internetState, problemRows, sortDevices, topDevices,
+  type DeviceRow, type DeviceShow, type Level, type ProblemRow,
 } from './cardModel';
 import { mapForm, stub } from './configForm';
 import { h, icon, s, type Child } from './dom';
@@ -14,6 +14,7 @@ import { buildTree, layoutMap, parseMapConfig, pathTo, withLabels, type Box, typ
 type Tab = 'map' | 'devices' | 'problems';
 const GLOW = { low: 0.4, normal: 1, high: 1.8 } as const;
 const FIRST = 10;
+const SHOW: Array<[DeviceShow, string]> = [['online', 'Online'], ['offline', 'Offline'], ['all', 'Alle']];
 
 const STATUS: Record<MapNode['status'], string> = {
   online: 'läuft', warning: 'läuft mit Einschränkung', offline: 'antwortet nicht', unknown: 'unbekannt',
@@ -59,7 +60,7 @@ export class TopologyCard extends BaseCard<MapConfig> {
     }, label);
     return [
       h('div', { class: 'chips' }, tab('map', 'Karte'), tab('devices', `Geräte (${devices.length})`), tab('problems', `Probleme (${problems.length})`)),
-      this.tab === 'devices' ? this.deviceList(devices, 'all')
+      this.tab === 'devices' ? this.allDevices(devices)
         : this.tab === 'problems' ? this.problemList(problems)
         : this.map(data, devices, problems),
     ];
@@ -165,7 +166,7 @@ export class TopologyCard extends BaseCard<MapConfig> {
         ['OpenWrt', this.expert && r?.firmware],
       ]),
       r && h('h3', null, countLabel(r.devices, 'Gerät', 'Geräte')),
-      r && this.deviceList(devices.filter(d => d.routerId === r.id), 'node'),
+      r && this.deviceList(sortDevices(devices.filter(d => d.routerId === r.id), 'name'), 'node'),
       n.sw?.reachable !== false && busy.map(p => h('div', { class: 'row static' }, icon('ethernet'),
         h('span', { class: 'main' }, h('b', null, `Anschluss ${p.ifIndex}${p.alias ? ` (${p.alias})` : ''}`),
           h('small', null, (p.devices ?? []).map(d => d.name ?? d.ip).filter(Boolean).join(', ') || 'verbunden')))),
@@ -174,11 +175,26 @@ export class TopologyCard extends BaseCard<MapConfig> {
 
   // ── Lists and figures ──────────────────────────────────────────────────
 
-  private deviceList(rows: DeviceRow[], list: string): Child {
-    if (!rows.length) return h('p', { class: 'note' }, 'Keine Geräte.');
-    const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
+  /** Tab "Geräte": who is there, who is not, in the order the user picks. */
+  private allDevices(online: DeviceRow[]): Child {
+    const { show } = this.choice;
+    const offline = this.away(online, show !== 'online');
+    const lists: Record<DeviceShow, DeviceRow[]> = { online, offline, all: [...online, ...offline] };
+    const { rows, sort, bar } = this.ordered(lists[show], show);
     return [
-      h('div', { class: 'list' }, (this.all ? sorted : sorted.slice(0, FIRST)).map(d => this.deviceRow(d, list))),
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'Welche Geräte' }, SHOW.map(([key, label]) => h('button', {
+        class: `chip ${show === key ? 'on' : ''}`, 'aria-pressed': String(show === key), 'data-k': `show:${key}`,
+        onClick: () => { this.all = false; this.choose({ show: key }); },
+      }, `${label} (${lists[key].length})`))),
+      bar,
+      this.deviceList(rows, 'all', d => this.sortValue(d, sort)),
+    ];
+  }
+
+  private deviceList(rows: DeviceRow[], list: string, value?: (d: DeviceRow) => string | undefined): Child {
+    if (!rows.length) return h('p', { class: 'note' }, 'Keine Geräte.');
+    return [
+      h('div', { class: 'list' }, (this.all ? rows : rows.slice(0, FIRST)).map(d => this.deviceRow(d, list, value?.(d)))),
       rows.length > FIRST && h('button', {
         class: 'more', 'data-k': `more-${list}`, onClick: () => { this.all = !this.all; this.update(); },
       }, this.all ? 'Weniger anzeigen' : `Alle ${rows.length} anzeigen`),

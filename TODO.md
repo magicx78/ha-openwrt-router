@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.70.0
+Stand: 2026-12-28 · Version: v1.71.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,10 +13,15 @@ Stand: 2026-12-28 · Version: v1.70.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (16)
+### Braucht den Nutzer (20)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
+  auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
+  (Hilfe beim Aufstellen)
+- [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
+  (Ansichten „Einfach“ und „Experte“)
 - [ ] **Fernzugriff, erstes Schalten am echten Router** (docs/remote-access.md): nur mit Ja des Nutzers, zu Hause und
   nicht über das VPN. WireGuard ist geprüft (2026-12-28: Warnung bei verbundenem Gerät kam, 11 s aus, Gerät
   verband sich von selbst wieder). DuckDNS ebenso, mit allen Einträgen.
@@ -52,17 +57,37 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Configuration Manager)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **WLAN-Passwort ändern freigeben:** erster echter Lauf mit einem unwichtigen WLAN (Gäste), nur mit Ja des
+  Nutzers; das Passwort gibt er selbst ein. Danach `WIFI_PASSWORD_RELEASED = True`. (WLAN-Passwort)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
   (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
+- [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
+  Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (58)
+### Braucht die echte Anlage (67)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
 - [ ] **DynDNS-Adressprüfung hinter der FRITZ!Box ansehen:** Steht nach etwa einer Stunde unter „VPN & DynDNS“ bei
   jedem Eintrag „ja“? Nur ansehen. (Fernzugriff)
+- [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
+  Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
+- [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
+  danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
+- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): Gerät im WLAN erkannt, Satz richtig,
+  von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
+- [ ] **WLAN stumm nach einer Änderung neben einem Mesh:** In der virtuellen Maschine (OpenWrt 25.12.7) sendet ein WLAN
+  nach einem Passwortwechsel nicht mehr, wenn auf demselben Funkmodul ein Mesh läuft; hostapd meldet weiter „ENABLED“,
+  `iw dev <Schnittstelle> info` zeigt keinen Kanal. Das Ändern des WLAN-Passworts fängt das ab. Prüfen, ob es an echten Routern
+  auch vorkommt und ob WLAN-Schalter und „WLAN neu laden“ betroffen sind. (WLAN-Passwort)
+- [ ] **Passwort für einen neuen Router im Dialog vergeben:** an einem echten, frisch installierten OpenWrt
+  durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
+  danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
+  Router, also nur mit Freigabe. (Startassistent für neue Router)
+- [ ] **Aufgeräumtes „Einfach“ und die Frage „Einfach oder Experte?“ am echten Panel ansehen,** Rechner und
+  Handy. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -72,6 +97,17 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   802.11r/k/v, SSH-Fallback mit bestätigtem Host-Key.
 - [ ] **Panel und Karten auf Englisch am echten System ansehen:** Sprache im Profil kurz auf English stellen.
   (Ansichten „Einfach“ und „Experte“)
+- [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
+  Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? Passt der Startwert von 20 Anmeldungen in
+  24 Stunden? (Geräte am besten Router)
+- [ ] **Router-Wechsel nach den Anpassungen beobachten:** Bleibt der usteer-Fehler auf ap4 nach dem nächsten Neustart
+  des WLANs weg? Das Handy an ap5 meldete sich in 13 Minuten noch 28-mal an (vorher 46-mal), überall mit schwachem
+  Empfang (−74 bis −86 dBm). Das Smart Display hängt im IoT-Netz, das usteer auf ap3 nicht steuert, und blieb nach einem
+  Neustart zehn Minuten ruhig. Springt es wieder: DTIM und U-APSD dort an das Gateway angleichen, nur mit Ja des
+  Nutzers. Erst danach über die Schwelle −78 dBm entscheiden. (Geräte am besten Router)
+- [ ] **Geräte am besten Router, automatischer Teil:** Hängt ein Gerät lange am schlechteren Router, könnte die Integration
+  es selbst zum Wechsel auffordern (802.11v), ab Werk aus, mit Grenze je Tag. Vorher an einem Testgerät prüfen;
+  Geräte ohne 802.11v müssten getrennt werden und landen dann nicht sicher am besseren Router. (Geräte am besten Router)
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
@@ -254,10 +290,19 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (55)
+### Nur Idee oder bekannte Grenze (61)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
+  müssten beide Enden zugleich wechseln. (WLAN-Passwort)
+- [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
+  abgelehnter Anmeldeversuch und stünde bei jedem Start im Log des Routers; darum bisher nur beim Einrichten.
+  (Startassistent für neue Router)
+- [ ] **Name des Panels in der Seitenleiste** ist überall „Network Topology“; für Einsteiger wäre „Netzwerk“
+  klarer. Home Assistant übersetzt den Namen nicht. (Ansichten „Einfach“ und „Experte“)
+- [ ] **Zeile „Router-Updates“ in „Einfach“ ohne Zustand:** Die Karte hat keine Kopfzeile, die Zeile zeigt
+  darum nur ihren Hinweistext, auch wenn ein Update bereitsteht. (Ansichten „Einfach“ und „Experte“)
 - [ ] **WAN über PPPoE oder LTE:** ob `network.device status` das WAN-Gerät (`pppoe-wan`, `wwan0`) auflistet,
       lässt sich an dieser Anlage nicht prüfen (WAN mit fester Adresse). (Bekannte Grenzen aus 1.49.4)
 - [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
@@ -516,8 +561,18 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       zählt keine Bytes je Kabelgerät. Anwesenheit am Kabel gibt es als eigene Funktion. (Traffic Analytics)
 - [ ] **B7a Alte Reconnect-Zählung ablösen:** bewusst nicht. Der Sensor `unstable_clients` würde dabei seine
       Bedeutung ändern und ohne die Client-Stabilität ausfallen. Beide Zählungen bleiben. (Client-Stabilität)
+- [ ] **Nachtruhe als Schalter oder Zeitplan-Helfer in Home Assistant,** damit Automationen sie steuern können.
+  Heute gehen Automationen mit den vorhandenen WLAN-Schaltern. (WLAN-Nachtruhe)
+- [ ] **Grenze:** Den Zeitplan führt Home Assistant aus. Bleibt es dauerhaft aus, bleibt das WLAN aus
+  (`docs/wifi-night-rest.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (WLAN-Nachtruhe)
 
 ## Themen: Hintergrund und Erledigtes
+
+### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
+
+- [x] Regeln, Speicher, Karte in „Einfach“ und Tab in „Experte“ (`night_*.py`, `src/nightrest/`).
+- [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`, auch mit veraltetem Abruf), dazu im Test-Home-Assistant im Browser:
+      ausgeschaltet, Home Assistant und Router über den Morgen hart beendet, danach ging das WLAN etwa 75 Sekunden nach dem Router wieder an.
 
 ### 1.67.0 an der echten Anlage (2026-12-27, nur angesehen)
 
@@ -551,6 +606,19 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### Geräte am besten Router (2026-12-28, docs/router-choice.md)
+
+- [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
+  neu gestartet (nennt auf 2,4 GHz jetzt die richtigen Nachbarn), usteer auf ap3 nur für das Haupt-WLAN
+  eingerichtet (die anderen Router sehen ap3), Haupt-WLAN an ap5 auf 5 GHz nur noch auf Kanal 100. Kein Gerät verloren.
+
+### Hilfe beim Aufstellen (2026-12-28, docs/router-placement.md)
+
+- [x] Tempo und Genauigkeit der Messung an sechs echten Routern geprüft, nur lesend (Zahlen im Dokument).
+- [x] Rundgang mit dem Handy, Empfang je Raum, Rat für schwache Räume; Tests mit simulierten Routern.
+- [ ] Am echten Handy durchs Haus gehen (oben unter „Braucht den Nutzer“).
+- [ ] Grenze −70 dBm für den Platz eines weiteren Routers an einem echten Beispiel prüfen.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
@@ -591,6 +659,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Offen aus den Dashboard-Karten (1.60.0)
 
+- [x] **Geräte ordnen:** Online, Offline, Alle; sortiert nach Name, Zeit, Router, Empfang, in Topologie- und großer
+  Karte. Im Browser mit erfundenen Daten geprüft (2026-12-28, Handy- und Rechnerbreite, Deutsch und Englisch).
+
 - [x] **Router-Positionen für alle:** ein Administrator speichert die Anordnung der Topologie, eine eigene Anordnung
   im Browser geht vor. Im Browser mit simulierten Daten geprüft.
 - [x] **An der echten Instanz geprüft (1.60.0, 2026-12-27, nur im Browser am Rechner):** beide Karten
@@ -607,6 +678,10 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Ansichten „Einfach“ und „Experte“ (2026-12-27, docs/panel-views.md)
 
+- [x] **„Einfach“ aufgeräumt** (2026-12-28): offen nur Zustand, Probleme und Geräte, jedes weitere Thema eine
+  Zeile zum Aufklappen, Zeilen mit Warnung rücken nach oben. Im Browser mit erfundenen Daten geprüft, Rechner
+  und Handy-Breite.
+- [x] **Einmalige Frage „Einfach oder Experte?“** für Administratoren ohne gespeicherte Ansicht (2026-12-28).
 - [x] **Panel und Dashboard-Karten auf Englisch** (docs/panel-language.md): Sprache aus dem Profil, beide Ansichten,
   auch die Ereignisliste eines Routers und die Sätze des Security Center. Geprüft im Browser mit erfundenen Daten
   und in einem Test-Home-Assistant mit simuliertem Router, Rechner und Handy (2026-12-27).
@@ -649,6 +724,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
   neue Version (seit 1.65.0).
 
+### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
+
+- [x] Eine Eingabe für alle Router mit Rückweg auf jedem Router, Liste der fehlenden Geräte, Karte und Tab.
+  Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
+  (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Gesperrt durch
+  `wifi_pass_engine.WIFI_PASSWORD_RELEASED`.
+
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 
 - [x] Ablauf für einen oder alle Router, Backup vorher (abwählbar), Hauptrouter zuletzt, Halt beim ersten
@@ -675,8 +757,19 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### Startassistent für neue Router (docs/setup-guide.md)
 
+- [x] **Router ohne Passwort erkennen und im Dialog eines vergeben** (2026-12-28): Meldung nach der Anmeldung,
+  drei Wege, Regeln für das neue Passwort, Nachprüfung am Router. Mit simulierten Routern
+  (`tests/test_setup_guide.py`) und im Test-Home-Assistant im Browser durchgespielt.
+- [x] **Letzter Schritt kürzer:** Empfehlung zuerst, Liste der Funktionen darunter (2026-12-28).
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
   Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
+
+### „Mein Internet geht nicht“ (2026-12-28, docs/internet-help.md)
+
+- [x] **Knopf in „Einfach“** mit einem Satz zur Ursache, Rat und den geprüften Schritten; deutsch und englisch,
+  im Browser (Computer, Handy) und in einem Test-Home-Assistant mit simuliertem Router durchgespielt, die
+  Namensauflösung gegen ein echtes dnsmasq.
+- [ ] **An der echten Anlage prüfen** (steht oben unter „Offen“).
 
 ### Internet-Protokoll (2026-12-27, docs/internet-log.md)
 
@@ -872,6 +965,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   wieder an, beides vom nächsten Abruf bestätigt, die übrigen Netze blieben an. Neu-Abfragen, Netzwerkdiagnose und die
   Rückfrage vor dem Ausschalten liefen ebenfalls fehlerfrei. Dabei gefunden und behoben: Aktionen fehlten im
   Audit-Log des Routers, „neu abfragen“ meldete kurz nach einem anderen Abruf alte Daten als fertig.
+  Mit 1.70.0 am selben Tag nachgeprüft: zwei Abfragen im Abstand von 3 Sekunden lieferten beide neue Daten, beide
+  Einträge stehen in der Diagnose des Routers.
 - [x] **Anmeldung nach einem Neustart** bei nur einem Router (im selben Test gefunden und behoben).
 
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)

@@ -572,6 +572,9 @@ CLIENT_KEY_CONNECTION_TYPE = "connection_type"  # see CONNECTION_TYPE_*
 CLIENT_KEY_CONFIDENCE = "confidence"  # see CONFIDENCE_*
 CLIENT_KEY_SOURCE = "source"  # detection source, e.g. "iwinfo" | "fdb" | "dhcp"
 CLIENT_KEY_WEB_URL = "web_url"  # "http://<ip>" when an IP is known, else None
+# Only present, and True, while hostapd has not let the device in (it asks with
+# a wrong password, or is just joining).
+CLIENT_KEY_UNAUTHORIZED = "unauthorized"
 CLIENT_KEY_LAST_SEEN = "last_seen"  # ISO timestamp of most recent observation
 
 # Connection-type enum (how a device reaches the router)
@@ -1368,4 +1371,7 @@ DEVICE_RECORDS_STORE_KEY = f"{DOMAIN}.device_records"
 # --- Router positions saved for everyone (panel_layout.py) -------------------------
 DATA_PANEL_LAYOUT = f"{DOMAIN}_panel_layout"
 PANEL_LAYOUT_STORE_KEY = f"{DOMAIN}.panel_layout"
+# --- Help with placing the routers (placement.py) -------------------------------
+DATA_PLACEMENT = f"{DOMAIN}_placement"
+PLACEMENT_STORE_KEY = f"{DOMAIN}.placement"
 # --- end weekly report ---

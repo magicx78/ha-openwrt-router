@@ -810,6 +810,7 @@ def test_targets_are_a_closed_set() -> None:
         "wifi.disable",
         "wifi.channel",
         "wifi.width",
+        "wifi.password",
         "router.reboot",
         "router.firmware",
         "internet.pause",

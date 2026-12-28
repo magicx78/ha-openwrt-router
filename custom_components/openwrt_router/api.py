@@ -38,6 +38,7 @@ from .const import (
     CLIENT_KEY_SIGNAL,
     CLIENT_KEY_SOURCE,
     CLIENT_KEY_SSID,
+    CLIENT_KEY_UNAUTHORIZED,
     CLIENT_KEY_VENDOR,
     CLIENT_KEY_WEB_URL,
     CONFIDENCE_HIGH,
@@ -675,12 +676,15 @@ def _uci_show_value(raw: str) -> str | list[str]:
 
 
 def _roaming_settings(config: dict[str, Any]) -> dict[str, Any]:
-    """802.11r/k/v of one access point from its Wi-Fi config (all off by default)."""
+    """802.11r/k/v of one access point from its Wi-Fi config (all off by default).
+
+    802.11v is ``bss_transition`` alone: OpenWrt does not know ``ieee80211v``,
+    a config that carries only that one sends no roaming hint.
+    """
     return {
         "r": _uci_bool(config.get("ieee80211r")),
         "k": _uci_bool(config.get("ieee80211k")),
-        "v": _uci_bool(config.get("bss_transition"))
-        or _uci_bool(config.get("ieee80211v")),
+        "v": _uci_bool(config.get("bss_transition")),
         "domain": str(config.get("mobility_domain") or "").lower(),
     }
 
@@ -2029,6 +2033,80 @@ class OpenWrtAPI:
         await self.login()
         _LOGGER.debug("Successfully authenticated with router")
         return await self.get_router_info()
+
+    async def async_accepts_any_password(self) -> bool:
+        """True when the router lets this user in with a password nobody set.
+
+        A freshly installed OpenWrt has no password: rpcd then accepts every
+        input (``rpc_login_test_password``, "password is not set"). One login
+        with a random password tells the two apart. The probe session is
+        destroyed again; the client's own session is not touched. Used by
+        the setup dialog only (docs/setup-guide.md), never by the poll.
+
+        False when the router could not be asked: no finding is no warning.
+        """
+        payload = self._build_call(
+            UBUS_SESSION_OBJECT_LOGIN,
+            UBUS_SESSION_METHOD_LOGIN,
+            {
+                "username": self._username,
+                "password": secrets.token_urlsafe(24),
+                "timeout": 30,
+            },
+            use_default_session=True,
+        )
+        try:
+            result = await self._raw_call(payload)
+        except (
+            OpenWrtAuthError,
+            OpenWrtConnectionError,
+            OpenWrtTimeoutError,
+            OpenWrtMethodNotFoundError,
+            OpenWrtResponseError,
+        ):
+            return False
+        token = (result or {}).get("ubus_rpc_session")
+        if not token or token == DEFAULT_SESSION_ID:
+            return False
+        if token != self._token:
+            # the probe session frees itself; best effort like _destroy_session
+            self._rpc_id += 1
+            with contextlib.suppress(Exception):
+                await self._raw_call(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": self._rpc_id,
+                        "method": "call",
+                        "params": [
+                            token,
+                            UBUS_SESSION_OBJECT_LOGIN,
+                            UBUS_SESSION_METHOD_DESTROY,
+                            {"ubus_rpc_session": token},
+                        ],
+                    }
+                )
+        return True
+
+    async def async_set_login_password(self, new_password: str) -> None:
+        """Give the logged-in user a password (LuCI's own ``luci setPassword``).
+
+        The same call the router's web page makes under "System,
+        Administration". Called only from the setup dialog, after the owner
+        typed the new password there. Afterwards this client logs in with it.
+
+        Raises:
+            OpenWrtResponseError: the router did not confirm the change.
+            OpenWrtAuthError: the login may not change the password.
+        """
+        result = await self._call(
+            "luci",
+            "setPassword",
+            {"username": self._username, "password": new_password},
+        )
+        if result.get("result") is not True:
+            raise OpenWrtResponseError("Router did not confirm the new password")
+        self._password = new_password  # never logged
+        await self.login()
 
     async def check_capabilities(self) -> dict[str, bool]:
         """Check which ubus capabilities are available on this router.
@@ -3436,6 +3514,9 @@ class OpenWrtAPI:
                             "airtime_tx": airtime.get("tx"),
                         }
                     )
+                    if sta.get("authorized") is False:
+                        # tries to join, e.g. with an old password
+                        clients[-1][CLIENT_KEY_UNAUTHORIZED] = True
                 _LOGGER.debug(
                     "hostapd.%s/get_clients: %d clients (ssid=%s)",
                     ifname,
@@ -3764,7 +3845,7 @@ class OpenWrtAPI:
         await self._asyncssh_request_release()
 
     async def _asyncssh_exec_once(
-        self, remote_cmd: str, password: str | None
+        self, remote_cmd: str, password: str | None, data: bytes | None = None
     ) -> asyncssh.SSHCompletedProcess:
         """Run one command on the shared connection.
 
@@ -3772,13 +3853,15 @@ class OpenWrtAPI:
         instead of one per command). When the server closed it meanwhile the
         command is retried once on a fresh connection. ``encoding=None``
         returns stdout/stderr as raw bytes for both text and binary callers;
-        decoding happens centrally in :meth:`_asyncssh_run`.
+        decoding happens centrally in :meth:`_asyncssh_run`. ``data`` is the
+        command's standard input.
         """
+        more: dict[str, Any] = {} if data is None else {"input": data}
         self._ssh_inflight += 1
         try:
             conn = await self._asyncssh_get_connection(password)
             try:
-                return await conn.run(remote_cmd, check=False, encoding=None)
+                return await conn.run(remote_cmd, check=False, encoding=None, **more)
             except (asyncssh.ChannelOpenError, asyncssh.ConnectionLost, OSError) as err:
                 _LOGGER.debug(
                     "SSH connection to %s unusable (%s) — reconnecting once",
@@ -3787,7 +3870,7 @@ class OpenWrtAPI:
                 )
                 await self._asyncssh_drop_connection()
                 conn = await self._asyncssh_get_connection(password)
-                return await conn.run(remote_cmd, check=False, encoding=None)
+                return await conn.run(remote_cmd, check=False, encoding=None, **more)
         finally:
             self._ssh_inflight -= 1
             if self._ssh_inflight == 0 and self._ssh_release_pending:
@@ -3795,7 +3878,12 @@ class OpenWrtAPI:
                 await self._asyncssh_drop_connection()
 
     async def _asyncssh_run(
-        self, remote_cmd: str, *, timeout: float, binary: bool = False
+        self,
+        remote_cmd: str,
+        *,
+        timeout: float,
+        binary: bool = False,
+        data: bytes | None = None,
     ) -> tuple[int, str | bytes, bytes]:
         """Run a remote command over asyncssh; mirror ``_safe_subprocess_exec``.
 
@@ -3815,7 +3903,10 @@ class OpenWrtAPI:
             password = None if self._ssh_use_key else self._password
             try:
                 result = await asyncio.wait_for(
-                    self._asyncssh_exec_once(remote_cmd, password), timeout=timeout
+                    self._asyncssh_exec_once(remote_cmd, password)
+                    if data is None
+                    else self._asyncssh_exec_once(remote_cmd, password, data),
+                    timeout=timeout,
                 )
             except TimeoutError:
                 # MUST precede the OSError catch — TimeoutError subclasses OSError.
@@ -9980,6 +10071,109 @@ async def async_diag_router_ping(api: OpenWrtAPI, next_hop: Any) -> DiagRouterPi
     return parse_router_ping(result.get("stdout") if isinstance(result, dict) else None)
 
 
+# --- "Mein Internet geht nicht" (internet_help.py) ----------------------------------
+# Only when somebody presses the button. Two well-known resolvers answer on
+# TCP port 53; one of them is what every poll asks anyway. Two, because the
+# silence of a single one says nothing about the internet.
+
+HELP_INTERNET_HOSTS = ("8.8.8.8", "1.1.1.1")
+HELP_DNS_ZONE = "example.com"  # reserved for such uses (RFC 2606)
+
+
+async def async_help_reaches(
+    host: str,
+    port: int,
+    *,
+    refused_counts: bool = True,
+    transport: DiagTransport = DIAG_DEFAULT_TRANSPORT,
+) -> float | None:
+    """Milliseconds until ``host`` answered a TCP connect, None without an answer.
+
+    A device of the home network that refuses is there. For a host in the
+    internet ``refused_counts`` must be off: a firewall on the way (OpenWrt
+    rejects with a TCP reset) answers in its name.
+    """
+    started = transport.monotonic()
+    writer = None
+    try:
+        _reader, writer = await asyncio.wait_for(
+            transport.open_connection(host, port), timeout=DIAG_TCP_TIMEOUT
+        )
+    except ConnectionRefusedError:
+        if not refused_counts:
+            return None
+    except (TimeoutError, OSError):
+        return None
+    elapsed = round((transport.monotonic() - started) * 1000, 1)
+    if writer is not None:
+        await _diag_close(writer)
+    return elapsed
+
+
+async def async_help_internet(
+    *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> float | None:
+    """Best answer time from the internet to Home Assistant, None without any."""
+    for _attempt in range(2):  # one lost packet is no outage
+        times = await asyncio.gather(
+            *(
+                async_help_reaches(host, 53, refused_counts=False, transport=transport)
+                for host in HELP_INTERNET_HOSTS
+            )
+        )
+        answered = [ms for ms in times if ms is not None]
+        if answered:
+            return min(answered)
+    return None
+
+
+async def async_help_router_internet(api: OpenWrtAPI) -> bool | None:
+    """Does the router itself reach the internet? None: it could not test."""
+    tested = False
+    for host in HELP_INTERNET_HOSTS:
+        result = await async_diag_router_ping(api, host)
+        if result.rtts_ms:
+            return True
+        tested |= result.reason is None
+    return False if tested else None
+
+
+async def _help_dns_rcode(host: str, name: str, transport: DiagTransport) -> int | None:
+    """Answer code of the resolver on ``host``, None without a usable answer."""
+    for _attempt in range(2):
+        query_id = secrets.randbits(16)
+        try:
+            data = await asyncio.wait_for(
+                transport.exchange_datagram(
+                    host,
+                    DIAG_DNS_PORT,
+                    diag_dns_query(name, "A", query_id),
+                    DIAG_DNS_TIMEOUT,
+                ),
+                timeout=DIAG_DNS_TIMEOUT,
+            )
+        except (TimeoutError, OSError):
+            continue
+        if (answer := diag_dns_answer(data, query_id)) is not None:
+            return answer[0]
+    return None
+
+
+async def async_help_dns(
+    host: str, *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> bool | None:
+    """Can the router look up internet names? None: it is no resolver for us.
+
+    ``localhost`` is answered by the router alone, so it tells "no resolver
+    here" from "resolver without an answer from outside". The random name is
+    in no cache; "does not exist" is a good answer to it.
+    """
+    if await _help_dns_rcode(host, "localhost", transport) is None:
+        return None
+    name = f"{secrets.token_hex(6)}.{HELP_DNS_ZONE}"
+    return await _help_dns_rcode(host, name, transport) in (0, 3)
+
+
 # --- end Network Diagnostics
 
 
@@ -10321,6 +10515,29 @@ async def _set_radio_value_ssh(
         return False
     api._invalidate_hostapd_cache()
     return True
+
+
+async def async_wifi_password_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None
+) -> str:
+    """Run one command of :mod:`wifi_pass_shell` over SSH; its output.
+
+    Only :mod:`wifi_pass_engine` calls this. The password is in ``data``
+    (standard input) and nowhere else: not in the command, not in an error
+    and not in the log. rpcd is no way here, the integration's rights do
+    not allow it to save (see :func:`_set_radio_value`).
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(command, timeout=25.0, data=data)
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    api._invalidate_hostapd_cache()
+    return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
 
 
 # --- end WiFi RF Intelligence

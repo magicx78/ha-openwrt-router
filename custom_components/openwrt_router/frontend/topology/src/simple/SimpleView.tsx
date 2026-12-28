@@ -20,6 +20,7 @@ import { KnownDevices } from '../records/KnownDevices';
 import { RecordEdit, useRecordApi } from '../records/RecordForm';
 import { recordFacts } from '../records/recordModel';
 import { GuestWifiCard } from './GuestWifiCard';
+import { Fold } from './Fold';
 import type { GuestApi } from './guestApi';
 import { PauseCard } from '../pause/PauseCard';
 import type { PauseApi } from '../pause/pauseApi';
@@ -35,6 +36,8 @@ import type { VpnApi } from '../vpn/vpnApi';
 import { OpeningsCard } from '../openings/OpeningsCard';
 import type { OpeningsApi } from '../openings/openingsApi';
 import { SecurityCard, type SecurityCardApi } from '../enterprise/security/SecurityCard';
+import { WifiPasswordCard } from '../wifipass/WifiPassword';
+import type { WifiPassApi } from '../wifipass/wifiPassApi';
 import { FirmwareCard } from '../firmware/FirmwareUpdates';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import { UsageCard } from '../usage/UsageCard';
@@ -47,6 +50,14 @@ import { BackupsCard } from '../backups/BackupsCard';
 import type { TuneApi } from '../wifitune/tuneModel';
 import { LinksCard } from '../links/LinksCard';
 import type { LinksApi } from '../links/linksModel';
+import { ChoiceCard } from '../choice/ChoiceCard';
+import type { ChoiceApi } from '../choice/choiceModel';
+import { PlacementCard } from '../placement/PlacementCard';
+import type { PlacementApi } from '../placement/placementApi';
+import { InternetHelp } from '../helpcheck/InternetHelp';
+import type { HelpApi } from '../helpcheck/helpModel';
+import { NightRestCard } from '../nightrest/NightRestCard';
+import type { NightApi } from '../nightrest/nightApi';
 
 interface Props {
   data: TopologyData;
@@ -62,6 +73,7 @@ interface Props {
   /** Security Center; the card hides itself without the right to read it. */
   security?: SecurityCardApi;
   /** Router updates; shown to administrators only. */
+  wifiPass?: WifiPassApi;
   firmware?: FirmwareApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
@@ -71,6 +83,13 @@ interface Props {
   backups?: ConfigApi;
   /** Router tests; absent in tests of other cards. */
   links?: LinksApi;
+  choice?: ChoiceApi;
+  /** Help with placing the routers; administrators only. */
+  placement?: PlacementApi;
+  /** "Mein Internet geht nicht"; absent in tests of other cards. */
+  help?: HelpApi;
+  /** Wi-Fi night rest; the card hides itself from users while it is off. */
+  night?: NightApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -155,13 +174,13 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
 }
 
 const HELP: ReadonlyArray<readonly [string, string]> = [
-  ['Das Internet geht nicht', 'Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.'],
+  ['Das Internet geht nicht', 'Tippe oben auf „Mein Internet geht nicht“. Dann werden dein Gerät, WLAN, Router und Internet geprüft, und du liest, woran es liegt und was du tun kannst.'],
   ['Das WLAN ist langsam', 'Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.'],
   ['Mein Gerät fehlt in der Liste', 'Prüfe, ob es eingeschaltet und im WLAN angemeldet ist. Neue Geräte erscheinen nach ein bis zwei Minuten.'],
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, firmware, usage, heal, tune, backups, links, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, wifiPass, firmware, usage, heal, tune, backups, links, choice, placement, help, night, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -212,6 +231,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           />
         </section>
 
+        {help && <InternetHelp api={help} />}
+
         {plain.length > 0 && (
           <section className="simple-card">
             <h2>Was ist los?</h2>
@@ -222,13 +243,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           </section>
         )}
 
-        {usage && !data.noRouters && <UsageCard api={usage} />}
-
-        {guest && <GuestWifiCard api={guest} />}
-
-        {pause && <PauseCard api={pause} refreshKey={data.timestamp} />}
-
-        <section className="simple-card">
+        <section className="simple-card simple-devices">
           <h2>Geräte</h2>
           <label className="simple-search">
             <IconSearch size={18} />
@@ -267,9 +282,25 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           )}
         </section>
 
+        {!data.noRouters && <h2 className="simple-more">Mehr über dein Netzwerk</h2>}
+
+        {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
+
+        {wifiPass && !data.noRouters && <Fold hint="Ein neues Passwort auf allen Routern zugleich"><WifiPasswordCard api={wifiPass} /></Fold>}
+
+        {night && !data.noRouters && <Fold hint="WLANs nachts aus, morgens wieder an"><NightRestCard api={night} refreshKey={data.timestamp} /></Fold>}
+
+        {usage && !data.noRouters && <Fold><UsageCard api={usage} /></Fold>}
+
+        {pause && <Fold hint="Einem Gerät das Internet sperren und wieder freigeben"><PauseCard api={pause} refreshKey={data.timestamp} /></Fold>}
+
         {routers.length > 0 && (
-          <section className="simple-card">
-            <h2>Router</h2>
+          <Fold
+            quiet
+            title="Router"
+            tone={running < routers.length ? 'bad' : 'ok'}
+            status={running < routers.length ? `${running} von ${routers.length} laufen` : routers.length === 1 ? 'Der Router läuft' : `Alle ${routers.length} laufen`}
+          >
             <ul className="simple-list simple-routers">
               {routers.map(r => (
                 <li key={r.id} className={`simple-router simple-tone--${r.tone}`}>
@@ -283,30 +314,34 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
                 </li>
               ))}
             </ul>
-          </section>
+          </Fold>
         )}
 
-        {links && !data.noRouters && <LinksCard api={links} />}
+        {placement && !data.noRouters && <Fold hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?"><PlacementCard api={placement} /></Fold>}
 
-        {vpn && !data.noRouters && <VpnCard api={vpn} />}
+        {links && !data.noRouters && <Fold><LinksCard api={links} /></Fold>}
 
-        {firmware && <FirmwareCard api={firmware} />}
+        {choice && !data.noRouters && <Fold><ChoiceCard api={choice} /></Fold>}
 
-        {internetLog && !data.noRouters && <InternetLogCard load={internetLog} refreshKey={data.timestamp} />}
+        {internetLog && !data.noRouters && <Fold hint="Wann und wie lange das Internet weg war"><InternetLogCard load={internetLog} refreshKey={data.timestamp} /></Fold>}
 
-        {heal && !data.noRouters && <HealCard api={heal} />}
+        {weekly && <Fold quiet><WeeklyCard api={weekly} /></Fold>}
 
-        {tune && !data.noRouters && <TuneCard api={tune} />}
+        {security && !data.noRouters && <Fold><SecurityCard client={security} /></Fold>}
 
-        {security && !data.noRouters && <SecurityCard client={security} />}
+        {openings && !data.noRouters && <Fold><OpeningsCard api={openings} /></Fold>}
 
-        {backups && !data.noRouters && <BackupsCard api={backups} />}
+        {vpn && !data.noRouters && <VpnCard api={vpn} wrap={Fold} />}
 
-        {openings && !data.noRouters && <OpeningsCard api={openings} />}
+        {firmware && <Fold hint="Neue Software für deine Router"><FirmwareCard api={firmware} /></Fold>}
 
-        {weekly && <WeeklyCard api={weekly} />}
+        {backups && !data.noRouters && <Fold><BackupsCard api={backups} /></Fold>}
 
-        <section className="simple-card">
+        {heal && !data.noRouters && <Fold><HealCard api={heal} /></Fold>}
+
+        {tune && !data.noRouters && <Fold><TuneCard api={tune} /></Fold>}
+
+        <section className="simple-card simple-help-card">
           <h2>Hilfe</h2>
           {HELP.map(([q, a]) => (
             <details key={q} className="simple-help">
@@ -321,7 +356,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         </section>
 
         {!Number.isNaN(updated.getTime()) && (
-          <footer className="simple-note">
+          <footer className="simple-note simple-foot">
             Stand {updated.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr, wird alle 30 Sekunden erneuert.
           </footer>
         )}

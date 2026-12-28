@@ -43,6 +43,8 @@
 | 📈 **Traffic Analytics** | Optionale Verkehrsanalyse je Router: WAN, Ports, VLANs, WLAN-Clients, Verlauf und Auffälligkeiten. |
 | 📶 **WiFi Intelligence** | Optionale Funkanalyse und ein Kanalplan mit Vorschlag für alle Router; die Integration stellt nie selbst einen Kanal um. |
 | 🎚️ **WLAN-Abstimmung** | Alle Router als ein WLAN: sichere Reihenfolge von Kanalwechseln, Nachbar-WLANs je Kanal, gemessene Überschneidungen, Hinweise zu Kanalbreite, Sendeleistung und Roaming. Automatische Kanalwahl: ab Werk aus, ein Administrator schaltet sie ein; dann höchstens ein sicherer Kanalwechsel je Nacht, mit Nachprüfung und Rückweg; dazu gehört, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung wegnimmt ([docs/wifi-tuning.md](docs/wifi-tuning.md)). |
+| 📍 **Geräte am besten Router** | Welche Geräte an einem anderen Router besseren Empfang hätten oder sich ständig neu anmelden, was man tun kann, und ob es am Router oder am Gerät liegt; nur Anzeige ([docs/router-choice.md](docs/router-choice.md)). |
+| 🚶 **Hilfe beim Aufstellen** | Mit dem Handy durchs Haus gehen: Empfang je Raum in Worten, und wo ein weiterer Router hilft. Gemessen vom Router, nur lesend, nur für Administratoren ([docs/router-placement.md](docs/router-placement.md)). |
 | 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten; nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
 | 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
@@ -64,7 +66,7 @@ Seit 1.59.0 haben Gateway und alle Access Points dieselbe **Router-Karte**: Stat
 
 Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetBrains Mono); die Schriften liefert die Integration selbst mit, das Panel lädt nichts aus dem Internet. Vorher/Nachher-Bilder: [`docs/images/owl-brand/`](docs/images/owl-brand/). Noch offen: ein Symbol oder Text neben den Statusfarben für farbenblinde Nutzer.
 
-**Zwei Ansichten:** „Einfach“ zeigt auf einer Seite in Alltagssprache, ob Internet und Router laufen, was bei einem Problem zu tun ist und wo ein Gerät hängt (Suche nach Name, MAC- oder IP-Adresse). „Experte“ ist das volle Panel mit allen Werten und Werkzeugen. Gewechselt wird oben im Panel; Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Mehr dazu: [`docs/panel-views.md`](docs/panel-views.md).
+**Zwei Ansichten:** „Einfach“ zeigt auf einer Seite in Alltagssprache, ob Internet und Router laufen, was bei einem Problem zu tun ist und wo ein Gerät hängt (Suche nach Name, MAC- oder IP-Adresse). „Experte“ ist das volle Panel mit allen Werten und Werkzeugen. „Einfach“ zeigt offen nur Zustand, Probleme und Geräte; jedes weitere Thema ist eine Zeile zum Aufklappen, die nach oben rückt, wenn dort etwas zu tun ist. Gewechselt wird oben im Panel; Administratoren werden beim ersten Öffnen einmal gefragt, alle anderen starten mit „Einfach“. Mehr dazu: [`docs/panel-views.md`](docs/panel-views.md).
 
 **Deutsch und Englisch:** Panel und Dashboard-Karten folgen der Sprache deines Home-Assistant-Profils, alle anderen Sprachen sehen Englisch. *The panel and the dashboard cards follow the language of your Home Assistant profile: German or English.* Mehr dazu: [`docs/panel-language.md`](docs/panel-language.md).
 
@@ -76,9 +78,15 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
 
+**WLAN-Passwort überall ändern (noch gesperrt):** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
+
+**WLAN-Nachtruhe:** Gewählte WLANs, zum Beispiel das Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an, auch wenn Home Assistant oder ein Router zwischendurch aus war. Ab Werk aus. Vor dem Einschalten warnt die Karte, wenn Kameras oder andere Smart-Home-Geräte in dem WLAN hängen; Verbindungen zwischen Routern bleiben immer an. Mehr dazu: [`docs/wifi-night-rest.md`](docs/wifi-night-rest.md).
+
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
 
 **VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Ein neues Handy kommt per QR-Code ins VPN ([`docs/vpn-devices.md`](docs/vpn-devices.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
+
+**„Mein Internet geht nicht“:** Ein Knopf in „Einfach“ prüft dein Gerät, WLAN, Router und Internet und sagt in einem Satz, woran es liegt und was du tun kannst. Mehr dazu: [`docs/internet-help.md`](docs/internet-help.md).
 
 **Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
 
@@ -89,7 +97,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 Vier Karten für dein eigenes Dashboard: eine kleine („Läuft alles?“), eine große, die eine ganze
 Seite füllt, die Netzwerk-Topologie als Zeichnung (wer hängt an wem?) und das ganze Netzwerk-Panel
 als Karte. Die große und die Topologie haben eine Gerätesuche nach Name oder MAC-Adresse. Was sie zeigen, stellst du im Karten-Editor
-ein, in der Ansicht „Einfach“ oder „Experte“. Anleitung: [docs/dashboard-cards.md](docs/dashboard-cards.md)
+ein, in der Ansicht „Einfach“ oder „Experte“. Geräte lassen sich nach online und offline trennen und nach Name, Zeit, Router oder Empfang sortieren. Anleitung: [docs/dashboard-cards.md](docs/dashboard-cards.md)
 
 ![Kleine Dashboard-Karte](docs/images/dashboard-cards/klein.jpg)
 
@@ -283,7 +291,7 @@ Ab Home Assistant **2026.11** ist HACS als **Marketplace** fest eingebaut; älte
    - **Bis 2026.10:** in HACS unter **Benutzerdefinierte Repositories** als Integration.
 2. Suche nach **OpenWrt Router** und installiere die Integration.
 3. Starte Home Assistant neu (ab 2026.11 nur, wenn es dazu auffordert).
-4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung.
+4. Füge **OpenWrt Router** unter **Einstellungen → Geräte & Dienste** hinzu. Der [Startassistent](docs/setup-guide.md) fragt nur Adresse und Passwort und ändert am Router nichts ohne deine Zustimmung. Hat der Router noch kein Passwort, merkt er das und hilft dir, eines zu vergeben.
 5. Alle Schalter des Routers erklärt [Router-Optionen](docs/router-options.md) (**Konfigurieren** beim Router).
 6. **Mesh und Uplink** (die Funkverbindung zwischen Routern) lassen sich erst ausschalten, wenn du es beim Router erlaubst („Mesh und Uplink dürfen ausgeschaltet werden“). So sperrt sich kein Router aus Versehen aus.
 
@@ -314,13 +322,13 @@ Sicherheit:
 - Erkläre jeden Befehl, bevor ich ihn ausführe. Öffne den Router nie für das Internet.
 
 Die Schritte:
-1. Voraussetzungen: Home Assistant 2026.2.0 oder neuer, OpenWrt 19.07 oder neuer, Router und Home Assistant im selben Netz, ein Passwort auf dem Router.
+1. Voraussetzungen: Home Assistant 2026.2.0 oder neuer, OpenWrt 19.07 oder neuer, Router und Home Assistant im selben Netz. Hat der Router noch kein Passwort, hilft der Assistent, eines zu vergeben.
 2. Integration installieren. Repository: https://github.com/magicx78/ha-openwrt-router
    - Home Assistant 2026.11 oder neuer: Einstellungen > Marketplace > "Add from link" (Link hinzufügen), Adresse eintragen, danach die Integration öffnen und installieren. Home Assistant fragt dabei nach einer Verbindung zu GitHub.
    - Home Assistant 2026.10 oder älter: HACS > drei Punkte oben rechts > "Benutzerdefinierte Repositories", Adresse eintragen, Typ "Integration", hinzufügen, danach "OpenWrt Router" suchen und herunterladen. Fehlt HACS, hilf mir zuerst damit: https://hacs.xyz/docs/use/
 3. Home Assistant neu starten. Bei 2026.11 oder neuer nur, wenn Home Assistant dazu auffordert.
 4. Einstellungen > Geräte & Dienste > Integration hinzufügen > "OpenWrt Router", dann "OpenWrt-Router mit Startassistent (empfohlen)". Zeigt Home Assistant den Router schon unter "Entdeckt", geht es auch von dort.
-5. Adresse des Routers eingeben, zum Beispiel 192.168.1.1. Danach melde ich mich selbst mit Benutzer (meist root) und Passwort an.
+5. Adresse des Routers eingeben, zum Beispiel 192.168.1.1. Danach melde ich mich selbst mit Benutzer (meist root) und Passwort an. Meldet der Assistent "Dieser Router hat noch kein Passwort", wähle ich "Jetzt ein Passwort vergeben (empfohlen)" und tippe selbst ein neues ein, mindestens 10 Zeichen.
 6. Am Ende zeigt der Assistent, was funktioniert. Erkläre mir die Wahl: "Rechte einrichten" schreibt eine Datei auf den Router und startet dort den Anmeldedienst neu (empfohlen). "Hinzufügen, ohne am Router etwas zu ändern" lässt den Router, wie er ist.
 7. Prüfe mit mir, ob der Router unter Geräte & Dienste erscheint. Weitere Router und Access Points füge ich einzeln genauso hinzu.
 
@@ -352,13 +360,13 @@ Safety:
 - Explain every command before I run it. Never open the router to the internet.
 
 The steps:
-1. Requirements: Home Assistant 2026.2.0 or newer, OpenWrt 19.07 or newer, router and Home Assistant in the same network, a password set on the router.
+1. Requirements: Home Assistant 2026.2.0 or newer, OpenWrt 19.07 or newer, router and Home Assistant in the same network. If the router has no password yet, the guide helps to set one.
 2. Install the integration. Repository: https://github.com/magicx78/ha-openwrt-router
    - Home Assistant 2026.11 or newer: Settings > Marketplace > "Add from link", enter the address, then open the integration and install it. Home Assistant asks for a connection to GitHub on the way.
    - Home Assistant 2026.10 or older: HACS > three dots at the top right > "Custom repositories", enter the address, type "Integration", add it, then search for "OpenWrt Router" and download it. If HACS is missing, help me with that first: https://hacs.xyz/docs/use/
 3. Restart Home Assistant. On 2026.11 or newer only if Home Assistant asks for it.
 4. Settings > Devices & services > Add integration > "OpenWrt Router", then "OpenWrt router with the setup guide (recommended)". If Home Assistant already shows the router under "Discovered", I can start from there too.
-5. Enter the address of the router, for example 192.168.1.1. Then I log in myself with the user (usually root) and the password.
+5. Enter the address of the router, for example 192.168.1.1. Then I log in myself with the user (usually root) and the password. If the guide says "This router has no password yet", I choose "Set a password now (recommended)" and type a new one myself, at least 10 characters.
 6. At the end the guide shows what works. Explain the choice to me: "Set up the rights" writes one file to the router and restarts its login service (recommended). "Add without changing anything on the router" leaves the router as it is.
 7. Check with me that the router appears under Devices & services. I add further routers and access points one by one in the same way.
 

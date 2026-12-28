@@ -11,6 +11,7 @@ die Adresse und das Passwort.
    Passwort. Eine Adresse mit eigenem Port (`192.168.1.1:8080`) öffnet das volle Formular mit den
    schon bekannten Angaben.
 2. **Anmelden.** Benutzername (meist `root`) und Passwort der Router-Oberfläche.
+   Hat der Router noch kein Passwort, bleibt das Feld leer (siehe „Router ohne Passwort“).
 3. **Rechte.** Eine Liste zeigt, was funktioniert. Danach entscheidest du:
    - **Rechte einrichten:** schreibt die Datei `/usr/share/rpcd/acl.d/ha-openwrt-router.json` auf den
      Router und startet dort `rpcd` neu (über ubus, sonst über SSH mit denselben Zugangsdaten).
@@ -21,6 +22,25 @@ die Adresse und das Passwort.
 
 Der Weg **„alle Angaben selbst eintragen“** und die Karte **„Entdeckt“** enden im selben dritten
 Schritt.
+
+## Router ohne Passwort
+
+Ein frisch installiertes OpenWrt hat kein Passwort: Die Anmeldung klappt dann mit jeder Eingabe, und
+jeder im Netz kann den Router umstellen. Der Assistent merkt das nach der Anmeldung (ein einziger
+Anmeldeversuch mit einem zufälligen Passwort; nimmt der Router ihn an, gibt es keins) und zeigt
+**„Dieser Router hat noch kein Passwort“** mit drei Wegen:
+
+- **Jetzt ein Passwort vergeben (empfohlen):** Du tippst es zweimal ein. Home Assistant trägt es am
+  Router ein (derselbe Aufruf wie auf der Weboberfläche unter „System“, „Administration“), prüft, dass
+  der Router ein falsches Passwort jetzt ablehnt, und speichert es für diesen Router. Regeln:
+  mindestens 10 Zeichen, keine Zahlen- oder Tastenreihe, nicht immer dasselbe Zeichen. Das Passwort
+  gilt danach auch für die Weboberfläche und SSH des Routers.
+- **Ich habe es im Browser selbst vergeben:** Du gibst das neue Passwort ein, Home Assistant prüft,
+  ob der Router jetzt geschützt ist.
+- **Ohne Passwort weiter (nicht empfohlen):** für Testaufbauten. Der Router bleibt offen.
+
+Die Prüfung gibt es auf allen drei Wegen des Dialogs (Startassistent, „alle Angaben selbst eintragen“,
+„Entdeckt“), aber nur beim Einrichten. Schon eingerichtete Router werden nicht geprüft.
 
 ## Wenn etwas nicht klappt
 
@@ -33,13 +53,20 @@ Schritt.
 | Wohl kein OpenWrt-Router | andere Weboberfläche | Adresse prüfen |
 | Benutzername oder Passwort stimmt nicht | Anmeldung abgelehnt | Hinweis, welches Passwort gemeint ist |
 | Anmeldedienst arbeitet nicht richtig | `rpcd` antwortet mit Fehlern | Router neu starten |
+| Dieser Router hat noch kein Passwort | Anmeldung klappt mit jeder Eingabe | Passwort im Dialog vergeben |
+| Der Router hat das Passwort nicht übernommen | Aufruf abgelehnt oder Router lässt weiter jeden herein | erneut, oder im Browser vergeben |
 | Rechte konnten nicht eingerichtet werden | ubus und SSH abgelehnt | erneut, Befehle oder ohne Rechte weiter |
 | Rechte sind da, etwas fehlt trotzdem | Paket fehlt oder Gerät hat die Funktion nicht | Liste, Befehle, trotzdem hinzufügen |
 
+Ob das Passwort gilt, fragt der Dialog den Router selbst: Er meldet sich mit dem neuen Passwort an und prüft,
+dass ein falsches abgelehnt wird. Das gilt auch, wenn die Antwort auf das Eintragen verloren ging. Dann zählt
+das Passwort als gesetzt und wird gespeichert, und ein zweiter Versuch scheitert nicht am alten leeren Passwort.
+
 ## Was der Assistent am Router ändert
 
-Nichts, bis du „Rechte einrichten“ wählst. Bis dahin gibt es nur die Prüfung ohne Passwort, die
-Anmeldung und lesende Abfragen.
+Nichts, bis du „Jetzt ein Passwort vergeben“ oder „Rechte einrichten“ wählst. Bis dahin gibt es nur
+die Prüfung ohne Passwort, die Anmeldung, den einen Anmeldeversuch mit zufälligem Passwort und lesende
+Abfragen.
 
 Die Wahl gilt auch danach. Sie steht als Option **„Zugriffsrechte auf dem Router aktuell halten“**
 (`acl_auto_deploy`) in den Optionen des Routers und wirkt ab dem nächsten Laden des Eintrags:
@@ -62,12 +89,17 @@ Ein im Enterprise Core freigegebenes, gestuftes Rechte-Paket wird nie überschri
 - Die Dialoge folgen der Sprache des Nutzers, die Namen in der Funktionsliste der Sprache des
   Home-Assistant-Servers (Deutsch, sonst Englisch).
 - Geprüft mit simulierten Routern und einem Test-Home-Assistant 2026.2.3, noch nicht an echten
-  Routern.
+  Routern. Das gilt auch für das Vergeben des Passworts (2026-12-28).
+- Das Passwort im Dialog ist das des Routers. Das WLAN-Passwort ändert der Assistent nicht.
 
 ## Für Entwickler
 
 - Ablauf: `config_flow.py` (`guide_*`, `checklist`, `rights_*`, `finish*`); reine Logik:
   `setup_guide.py`; Adressprüfung: `api.async_check_address`.
-- `rights_setup` ist der einzige Schritt, der schreibt. `tests/test_setup_guide.py` spielt die Wege
+- Router ohne Passwort: `no_password`, `password_set`, `password_done`, `password_skip`; Regeln in
+  `setup_guide.password_problem`; Router-Aufrufe `api.async_accepts_any_password` (ein Login, die
+  Probesitzung wird wieder beendet) und `api.async_set_login_password` (`luci setPassword`), beide nur
+  vom Dialog benutzt.
+- `password_set` und `rights_setup` sind die einzigen Schritte, die schreiben. `tests/test_setup_guide.py` spielt die Wege
   gegen `tests/setup_guide_kit.py` durch und prüft, dass ohne diese Wahl kein schreibender Aufruf
   beim Router ankommt.

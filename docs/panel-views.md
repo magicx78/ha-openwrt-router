@@ -6,16 +6,21 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | | Einfach | Experte |
 |---|---|---|
 | Für wen | Alle, die nur wissen wollen, ob es läuft | Administratoren, Technikinteressierte |
-| Aufbau | Eine Seite | Tabs, Karte, Enterprise-Module |
+| Aufbau | Eine Seite: Zustand, Probleme, Geräte, dann je Thema eine Zeile zum Aufklappen | Tabs, Karte, Enterprise-Module |
 | Zustand | Ein Satz, vier Kacheln | Statusleiste, Fußzeile, Messwerte |
 | Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem |
 | Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller |
 | Geräteakte | antippen, „Name und Notiz ändern“ ([device-records.md](device-records.md)) | im Tab „Clients“, dazu „Alle bekannten Geräte“ |
 | Gerät aufwecken | „Kabelgeräte und ausgeschaltete Geräte zeigen“, Gerät antippen, „Aufwecken“ | „Alle bekannten Geräte“, „Aufwecken“ |
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
+| WLAN-Passwort ändern | einmal für alle Router, danach die fehlenden Geräte, nur Administratoren; noch gesperrt ([wifi-password.md](wifi-password.md)) | Enterprise-Tab „WLAN-Passwort“, gleicher Inhalt |
+| WLAN-Nachtruhe | WLANs, Uhrzeiten und Tage wählen, für eine Nacht aussetzen ([wifi-night-rest.md](wifi-night-rest.md)) | dieselbe Karte als Tab unter „Enterprise“ |
 | Internet-Pause (noch gesperrt) | Geräte pausieren und freigeben ([internet-pause.md](internet-pause.md)) | dieselbe Karte im Tab „Clients“ |
+| „Mein Internet geht nicht“ | Knopf unter den Kacheln: ein Satz, woran es liegt, und was zu tun ist ([internet-help.md](internet-help.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, sieben Angaben, Stand der automatischen Kanalwahl, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schalter der automatischen Kanalwahl, Schritte, Gründe, Nachbar-WLANs, Suche |
+| Geräte am besten Router | Karte: welches Gerät woanders besser verbunden wäre, mit Rat ([router-choice.md](router-choice.md)) | Abschnitt im Tab „WLAN-Abstimmung“: Messwerte, mögliche Ursache, Lücken an den Routern |
+| Aufstellen (nur Administratoren) | Karte „Router richtig aufstellen“: Rundgang mit dem Handy, Empfang je Raum, Platz für einen weiteren Router ([router-placement.md](router-placement.md)) | dieselbe Karte als Tab „Aufstellen“ unter „Enterprise“, mit dBm, Router und Band |
 | Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
 | Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes |
 | Sicherheit | Karte: ist etwas aufgefallen, was ist zu tun, „Das ist in Ordnung“ ([security-center.md](security-center.md)) | Tab „Security Center“: Belege, Zeitleiste, Geräte, Erkennungen, Einstellungen; Schild an Routern und Geräten |
@@ -23,17 +28,45 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Internet-Nutzung | üblich oder mehr als sonst, Rat, Geräte mit Namen | oben in „Traffic Analytics“: dazu Vergleichswerte, 14 Tage, alle Geräte ([internet-usage.md](internet-usage.md)) |
 | Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
 | Verbindung der Router | Karte: wo es klemmt, was zu tun ist; ein Administrator schaltet die Prüfung ein | „Netzwerkdiagnose“ unter „Enterprise“: Antwortzeit, Jitter, Verlust, Grund ohne Test ([network-diagnostics.md](network-diagnostics.md), Abschnitt 16) |
-| VPN und DynDNS | läuft oder nicht, wer verbunden ist, für Administratoren ein und aus; nur wenn es das gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen, DuckDNS-Einträge ([vpn-status.md](vpn-status.md), [remote-access.md](remote-access.md)) |
+| VPN und DynDNS (zwei Zeilen) | läuft oder nicht, wer verbunden ist, für Administratoren ein und aus; nur wenn es das gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen, DuckDNS-Einträge ([vpn-status.md](vpn-status.md), [remote-access.md](remote-access.md)) |
 | Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren; noch gesperrt | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
+
+## Aufbau von „Einfach“ (seit 2026-12-28)
+
+„Einfach“ hatte zuletzt 17 Karten untereinander, mehrere Bildschirme lang. Jetzt steht offen nur, was
+jeder braucht; alles andere ist eine Zeile.
+
+1. **Zustand:** ein Satz, vier Kacheln.
+2. **Was ist los?** Probleme mit Rat, nur wenn es welche gibt.
+3. **Zeilen, die etwas wollen:** Meldet eine Karte „Achtung“ oder „Problem“, rückt ihre Zeile von selbst
+   hierher, mit Zeichen und einem Satz („Sicherheit: 2 Dinge solltest du ansehen“).
+4. **Geräte** mit Suche.
+5. **Mehr über dein Netzwerk:** je Thema eine Zeile mit Zeichen, Name und einem Satz. Antippen öffnet die
+   Karte, wie sie vorher war. Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
+   schon unter „Was ist los?“ steht oder ein Rückblick ist.
+6. **Hilfe.**
+
+Die Tabelle oben gilt weiter: Sie sagt, was eine Karte zeigt, wenn sie offen ist.
+
+**Neue Karte einhängen:** in `SimpleView.tsx` als `<Fold hint="…"><Karte … /></Fold>`. `Fold`
+(`simple/Fold.tsx`, Regeln in `foldModel.ts`) liest aus der Karte: `section.simple-card > h2` als Name,
+das erste Element mit `simple-tone--ok|warn|bad|unknown` als Zustand (eine Listenzeile nur mit
+`simple-problem`), darin das Element mit `__title` in der Klasse als Satz. Ohne Zustand steht der
+`hint` da. Zeigt die Karte nichts, gibt es keine Zeile. `warn` und `bad` nur setzen, wenn jemand etwas
+tun soll. `quiet` hält eine Zeile an ihrem Platz.
+
+**Erste Wahl:** Ein Administrator ohne gespeicherte Ansicht wird einmal gefragt: „Wie möchtest du dein
+Netzwerk sehen?“ mit „Einfach“ und „Experte“ (`FirstChoice.tsx`). Wer die Integration einrichtet, ist
+Administrator und landete vorher ungefragt in „Experte“.
 
 ## Regeln
 
 - **Nur Anzeige, keine Rechte.** Der Schalter gibt nichts frei und sperrt nichts. Wer was lesen oder
   ändern darf, prüft das Backend bei jedem Aufruf. Reine Admin-Tabs bleiben auch in „Experte“ für
   andere Benutzer verborgen.
-- **Vorgabe:** Administratoren starten mit „Experte“, alle anderen mit „Einfach“. Eine gewählte
-  Ansicht geht vor. Sie liegt nur im Browser (`localStorage`, `openwrt-topology-view`), gilt also je
+- **Vorgabe:** Administratoren werden beim ersten Öffnen einmal gefragt, alle anderen starten mit
+  „Einfach“. Eine Dashboard-Karte, die das Panel öffnet, fragt nicht. Eine gewählte Ansicht geht vor. Sie liegt nur im Browser (`localStorage`, `openwrt-topology-view`), gilt also je
   Gerät und nicht je Benutzerkonto.
 - **Gleiche Problemzahl.** Beide Ansichten nutzen `collectProblems`. „Einfach“ fasst zusammen, die
   Summe bleibt gleich (Test in `simple.test.mjs`). Eine neue Regel in `useAlerts.ts` braucht dort
@@ -52,5 +85,6 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
 `mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
+für die Hilfe „Mein Internet geht nicht“ mit `?helpmock=provider|main_down|router_down|weak|device|offline`,
 für die Verbindung der Router mit `?linksmock=off|good|stuck|waiting`, für die
 Router-Updates mit `?firmwaremock=default|locked|trial|owut|fail`.

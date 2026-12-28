@@ -161,8 +161,10 @@ BUNDLE_VERSIONS = {
     "cb90d6b50626e04d22b007091938f467287d4dd0664b5c3756d2253488e5054a": "20261228-remote-1",
     # remote access: open for some hours only, does the DDNS name point home
     "25fe40394369cf5e9fa8135e0fcc5c0692b8e6974918cc70ca2ae8d63f21df6e": "20261228-remote-2",
+    # 1.71.0: night rest, placement, best router, Wi-Fi password, internet help
+    "b9b89298c6dd2f52f991a2c95ebb3f7c4b13f399d89b8ed9b96ddbd2afd74798": "20261228-r171-1",
     # a new device for the VPN with a QR code
-    "bf7009ccc09bec5ceccad88f76a4b8b6b63cd03fe65dac051086fc5512a106b7": "20261228-vpndevice-1",
+    "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
 }
 
 CDN_HOSTS = (
