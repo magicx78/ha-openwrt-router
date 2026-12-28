@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.78.0] - 2026-12-28
+
 ### Fixed
 
 - **Einziger Router kaputt:** Nach einem Neustart von Home Assistant fehlten die OpenWrt-Seite in der Seitenleiste und die
