@@ -564,7 +564,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
 
 
 def _sidebar_title(hass: HomeAssistant) -> str:
-    """"Netzwerk" on a German Home Assistant, else "Network".
+    """ "Netzwerk" on a German Home Assistant, else "Network".
 
     Home Assistant shows the text as it is, the same for every user, so the
     language of the installation decides, not the one of the profile.
