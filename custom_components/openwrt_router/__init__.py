@@ -75,6 +75,8 @@ from .net_engine import (
     async_remove_router_data,
     async_unload_net_intelligence,
 )
+from .remote_entities import async_remove_port_entities
+from .remote_ports import ports_enabled
 from .ssl_util import ssl_context_for_protocol
 from .wifi_id_repair import async_remove_duplicate_wifi_entities
 
@@ -744,6 +746,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         _LOGGER.warning(
             "Cleanup of duplicate Wi-Fi entities skipped (%s)", type(err).__name__
         )
+
+    # Port forward switches go with their option (off by default).
+    if not ports_enabled(entry.options):
+        try:
+            async_remove_port_entities(hass, entry.entry_id)
+        except Exception as err:  # noqa: BLE001 - cleanup must not fail setup
+            _LOGGER.warning(
+                "Cleanup of port forward switches skipped (%s)", type(err).__name__
+            )
 
     # Forward setup to all platforms (sensor, switch, device_tracker, button)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

@@ -46,8 +46,10 @@ BUNDLE_VERSIONS = {
     "a63383f02b6d2e38a0cfdd9aaa3b85d9709a61c3db0bb3bec95dfdba1ae4d931": "20261227-cards14",
     # 1.67.0: switch order unknown and the panel itself as a card
     "4d61eec119209f6e98f490c8cee938e35cd500cbc9e6771212e62b30a44f44cb": "20261227-cards167-1",
+    # remote access: VPN, DynDNS and port openings can be switched
+    "61fb02b35c775c02e0acba9d1f513c70d40fa0efa36b088c8695161b2567b55d": "20261228-remote-1",
     # Wi-Fi night rest: its tab can be chosen in the panel card
-    "c2afa0b7ec99b9f40473cde9afb6c3ee12fd21837c6e98df81ae32ca0e4191aa": "20261228-nightrest-1",
+    "768b9147ac837e22dc47a8b0e7268e82a7e5c38200850703a54e320adfc85471": "20261228-nightrest-2",
 }
 
 

@@ -77,6 +77,7 @@ from .issues import async_raise_link_off_blocked
 from .net_entities import async_setup_switches as async_setup_intel_switches
 from .night_engine import async_night_after_switch
 from .pause_entities import async_setup_pause_switches
+from .remote_entities import async_setup_remote_switches
 from .wifi_clients import clients_of_radio, mode_of, service_running
 
 _LOGGER = logging.getLogger(__name__)
@@ -196,6 +197,8 @@ async def async_setup_entry(
     _LOGGER.debug("Added %d OpenWrt switch entities", len(entities))
     # Network intelligence (P6): maintenance switch, state in the engine.
     async_setup_intel_switches(hass, entry.entry_id, async_add_entities)
+    # WireGuard, DDNS and port forwards (docs/remote-access.md).
+    async_setup_remote_switches(hass, entry, async_add_entities)
     # Internet pause per device: one switch per chosen device (pause_engine
     # keeps it off until it is released).
     await async_setup_pause_switches(hass, entry, async_add_entities)

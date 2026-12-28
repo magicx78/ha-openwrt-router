@@ -31,5 +31,6 @@ export function useOpenings(api: OpeningsApi, initial: OpeningsData | null = nul
   }, [load]);
 
   const refresh = useCallback(() => void load(true), [load]);
-  return { data, error, busy, refresh };
+  const reload = useCallback(() => void load(false), [load]);
+  return { data, error, busy, refresh, reload };
 }

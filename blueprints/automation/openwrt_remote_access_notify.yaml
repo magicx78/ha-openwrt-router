@@ -1,0 +1,88 @@
+blueprint:
+  name: OpenWrt Fernzugriff gestört
+  description: >
+    Meldet, wenn WireGuard, DuckDNS (DynDNS) oder eine Portfreigabe nicht mehr
+    funktioniert, und auf Wunsch, wenn es wieder geht. Absichtlich ausgeschaltet
+    ist keine Störung. Je Sensor eine eigene Automation anlegen.
+  domain: automation
+  author: magicx78
+  source_url: https://github.com/magicx78/ha-openwrt-router/blob/main/blueprints/automation/openwrt_remote_access_notify.yaml
+  homeassistant:
+    min_version: 2026.2.0
+  input:
+    status_sensor:
+      name: Status-Sensor
+      description: >
+        Einen der Sensoren „WireGuard … Status“, „DuckDNS Status“ oder „Status der
+        Portfreigaben“ wählen. Den letzten gibt es nur, wenn in den Optionen des
+        Routers „Portfreigaben als Schalter“ an ist.
+      selector:
+        entity:
+          filter:
+            - integration: openwrt_router
+              domain: sensor
+              device_class: enum
+    delay_minutes:
+      name: Wartezeit vor der Meldung
+      description: Kurze Aussetzer, zum Beispiel beim Neustart des Routers, bleiben still.
+      default: 5
+      selector:
+        number:
+          min: 0
+          max: 120
+          unit_of_measurement: min
+    notify_service:
+      name: Benachrichtigungs-Dienst
+      description: >
+        Für das Handy zum Beispiel notify.mobile_app_meinhandy. Der Standard zeigt
+        die Meldung in Home Assistant an.
+      default: notify.persistent_notification
+      selector:
+        text:
+    notify_on_recovery:
+      name: Auch melden, wenn es wieder geht
+      default: true
+      selector:
+        boolean:
+
+triggers:
+  - trigger: state
+    entity_id: !input status_sensor
+    to: problem
+    for:
+      minutes: !input delay_minutes
+
+variables:
+  notify_svc: !input notify_service
+  recovery: !input notify_on_recovery
+  name: "{{ trigger.to_state.name }}"
+  why: >-
+    {{ {
+      'not_up': 'Der Tunnel sollte laufen, ist aber nicht aktiv.',
+      'crashed': 'Das Aktualisierungs-Programm auf dem Router ist beendet.',
+      'never_accepted': 'Seit dem Start des Routers hat der Anbieter keine Adresse angenommen.',
+      'overdue': 'Die regelmäßige Aktualisierung ist ausgeblieben.',
+      'transfer_failed': 'Die letzte Abfrage oder Übertragung ist fehlgeschlagen.',
+      'no_answer': 'Der Dienst hinter der Portfreigabe antwortet nicht mehr.',
+    }.get(trigger.to_state.attributes.reason, 'Der Router meldet ein Problem.') }}
+  silent: "{{ (trigger.to_state.attributes.silent or []) | join(', ') }}"
+
+actions:
+  # Side by side: a push that fails must not stop the recovery message.
+  - parallel:
+      - action: "{{ notify_svc }}"
+        data:
+          title: Fernzugriff gestört
+          message: "{{ name }}: {{ why }}{% if silent %} Betroffen: {{ silent }}.{% endif %}"
+      - sequence:
+          # Not answering is no recovery. Continues at once if it is over already.
+          - wait_template: "{{ states(trigger.entity_id) in ['running', 'off'] }}"
+          - condition: template
+            value_template: "{{ recovery and is_state(trigger.entity_id, 'running') }}"
+          - action: "{{ notify_svc }}"
+            data:
+              title: Fernzugriff geht wieder
+              message: "{{ name }}: läuft wieder."
+
+mode: single
+max_exceeded: silent

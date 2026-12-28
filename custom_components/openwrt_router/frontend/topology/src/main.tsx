@@ -17,6 +17,7 @@ import internetLogCSS from './internetlog/internetlog.css?inline';
 import weeklyCSS from './weekly/weekly.css?inline';
 import vpnCSS from './vpn/vpn.css?inline';
 import openingsCSS from './openings/openings.css?inline';
+import remoteCSS from './remote/remote.css?inline';
 import firmwareCSS from './firmware/firmware.css?inline';
 import usageCSS from './usage/usage.css?inline';
 import healingCSS from './healing/healing.css?inline';
@@ -70,7 +71,7 @@ import { createNightApi, type NightApi } from './nightrest/nightApi';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${backupsCSS}\n${linksCSS}\n${nightCSS}\n${firmwareCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${nightCSS}\n${firmwareCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -97,7 +98,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _internetLog = createInternetLogApi(() => this._hass);
   // Weekly report: card in "Einfach", Enterprise tab in "Experte".
   private readonly _weekly = createWeeklyApi(() => this._hass);
-  // VPN status: card in "Einfach", Enterprise tab in "Experte"; reads only.
+  // VPN and DDNS: cards in "Einfach", Enterprise tab in "Experte"; switching goes through the entities.
   private readonly _vpn = createVpnApi(() => this._hass);
   // Open ports: card in "Einfach", Enterprise tab in "Experte" (administrators only).
   private readonly _openings = createOpeningsApi(() => this._hass);
@@ -554,7 +555,7 @@ if (rootEl) {
     });
   }
   // DEV ONLY — ?vpnmock[=scenario] shows the VPN status with invented answers
-  // (usual, idle, down, two, missing, denied, unreachable, none; vpn/vpnMock.ts).
+  // (usual, idle, down, off, ddns, ddnsproblem, two, missing, denied, unreachable, none; vpn/vpnMock.ts).
   if (import.meta.env.DEV && devParams.has('vpnmock')) {
     void import('./vpn/vpnMock').then(m => {
       devVpn = m.createMockVpnApi(devParams.get('vpnmock') || 'usual', !devParams.has('nonadmin'));

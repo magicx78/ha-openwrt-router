@@ -13,7 +13,8 @@
               "away_delay": "Delay before a device counts as away (seconds)",
               "allow_link_off": "Allow mesh and uplink to be switched off",
               "wired_presence_devices": "Track presence of cable devices",
-              "wired_presence_away_minutes": "Delay before a cable device counts as away"
+              "wired_presence_away_minutes": "Delay before a cable device counts as away",
+              "port_switches": "Port forwards as switches"
             },
             "data_description": {
               "release_check_enabled": "Tells you when a newer OpenWrt release exists for this router. Nothing is installed. Recommendation: on.",
@@ -21,7 +22,8 @@
               "away_delay": "A device still counts as home for this long after it left the Wi-Fi. Recommendation: 120. More helps when a sleeping phone is wrongly shown as away.",
               "allow_link_off": "Lets you switch off the wireless link between routers. Recommendation: off, because without this link a router can become unreachable.",
               "wired_presence_devices": "Chosen devices on a network cable show “home” or “away”, like Wi-Fi devices. If one is missing, switch it on or type its MAC address. Recommendation: choose only what you need, each on one router only.",
-              "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers."
+              "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers.",
+              "port_switches": "Each existing port forward of this router gets a switch, for example for automations. Nothing is created or deleted. Recommendation: off, unless you want to open and close ports from Home Assistant."
             }
           },
           "config_backup": {
@@ -872,6 +874,22 @@
       },
       "switch_stp_topology_changes": {
         "name": "Spanning tree topology changes"
+      },
+      "remote_status": {
+        "name": "{service} status",
+        "state": {
+          "running": "Running",
+          "problem": "Problem",
+          "off": "Off"
+        }
+      },
+      "port_forwards_status": {
+        "name": "Port forwards status",
+        "state": {
+          "running": "Running",
+          "problem": "Problem",
+          "off": "Off"
+        }
       }
     },
     "switch": {
@@ -880,6 +898,12 @@
       },
       "internet_pause": {
         "name": "Internet: {device}"
+      },
+      "remote_service": {
+        "name": "{service}"
+      },
+      "port_forward": {
+        "name": "Port forward: {name}"
       }
     },
     "button": {
@@ -953,6 +977,18 @@
     },
     "pause_not_allowed": {
       "message": "This user may not switch the internet of devices. An administrator can allow it in the panel."
+    },
+    "remote_not_allowed": {
+      "message": "Only administrators and automations may switch remote access."
+    },
+    "tunnel_in_use": {
+      "message": "{count} connection(s) are using {tunnel} right now. If it is yours, you lock yourself out until the router restarts. Switch it off again within a minute if you want to cut it anyway."
+    },
+    "tunnel_in_use_automation": {
+      "message": "{tunnel} stays on: {count} connection(s) are using it right now, and an automation does not cut them."
+    },
+    "port_forward_gone": {
+      "message": "This port forward is no longer on the router as it was. Reload the integration to see the current ones."
     }
   },
   "issues": {

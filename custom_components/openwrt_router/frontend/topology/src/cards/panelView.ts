@@ -8,7 +8,7 @@ export const PANEL_TABS: Record<string, string> = {
   'enterprise/diagnostics': 'Netzwerkdiagnose', 'enterprise/wifi': 'WiFi Intelligence',
   'enterprise/wifitune': 'WLAN-Abstimmung', 'enterprise/nightrest': 'WLAN-Nachtruhe', 'enterprise/traffic': 'Traffic Analytics',
   'enterprise/timemachine': 'Zeitreise', 'enterprise/selfhealing': 'Selbstheilung',
-  'enterprise/weekly': 'Wochenbericht', 'enterprise/vpn': 'VPN', 'enterprise/openings': 'Portfreigaben',
+  'enterprise/weekly': 'Wochenbericht', 'enterprise/vpn': 'VPN & DynDNS', 'enterprise/openings': 'Portfreigaben',
   'enterprise/firmware': 'Updates',
 };
 

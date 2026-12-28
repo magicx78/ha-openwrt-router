@@ -1,4 +1,4 @@
-"""WireGuard status for the panel, read only (docs/vpn-status.md).
+"""WireGuard and DDNS status for the panel, read only (docs/vpn-status.md).
 
 ``GET /api/openwrt_topology/vpn``: which tunnels run and who is connected.
 Administrators, or every user while the panel is open to all; addresses,
@@ -12,7 +12,9 @@ first characters are passed on.
 
 A router is asked only while someone looks at the panel, only when its last
 poll showed a WireGuard interface, and at most every ``CACHE_S`` seconds.
-Nothing is stored and nothing here changes a router.
+Nothing is stored and nothing here changes a router. The DDNS entries come from
+the last poll. ``switch`` names the entity the panel's button uses
+(remote_entities.py); it is there for administrators only.
 """
 
 from __future__ import annotations
@@ -29,6 +31,15 @@ from homeassistant.core import HomeAssistant
 
 from .api import OpenWrtMethodNotFoundError
 from .const import DOMAIN, is_switch_entry
+from .remote_model import (
+    PROBLEM,
+    UNKNOWN_STATE,
+    ddns_entries,
+    ddns_entry_state,
+    ddns_name,
+    ddns_state,
+)
+from .remote_model import tunnels as tunnel_states
 from .topology_panel import KEY_HASS, _IntelView
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,7 +69,8 @@ DENIED: Final = "denied"  # the login may not call it
 UNREACHABLE: Final = "unreachable"
 FAILED: Final = "failed"
 
-_ADMIN_TUNNEL: Final = ("listen_port",)
+_ADMIN_TUNNEL: Final = ("listen_port", "switch")
+_ADMIN_DDNS_ENTRY: Final = ("domain", "ip")
 _ADMIN_PEER: Final = ("key_hint", "endpoint", "allowed_ips")
 
 
@@ -206,6 +218,7 @@ def for_user(body: Mapping[str, Any], is_admin: bool) -> dict[str, Any]:
         "routers": [
             {
                 **router,
+                "ddns": _ddns_for_user(router["ddns"]),
                 "tunnels": [
                     {
                         **{k: v for k, v in tunnel.items() if k not in _ADMIN_TUNNEL},
@@ -221,6 +234,45 @@ def for_user(body: Mapping[str, Any], is_admin: bool) -> dict[str, Any]:
             }
             for router in body["routers"]
         ],
+    }
+
+
+def _ddns_for_user(ddns: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    if ddns is None:
+        return None
+    return {
+        **{k: v for k, v in ddns.items() if k != "switch"},
+        "entries": [
+            {k: v for k, v in entry.items() if k not in _ADMIN_DDNS_ENTRY}
+            for entry in ddns["entries"]
+        ],
+    }
+
+
+def build_ddns(data: Any, now: float) -> dict[str, Any] | None:
+    """The DDNS entries of one router; None when none is set up."""
+    entries = ddns_entries(data)
+    if not entries:
+        return None
+    overall = ddns_state(data, now)
+    rows = []
+    for entry in entries:
+        found = ddns_entry_state(entry, data, now)
+        rows.append(
+            {
+                "name": _text(entry.get("section")),
+                "state": found.state,
+                "reason": found.reason,
+                "last_update": entry.get("last_update"),
+                "domain": _text(entry.get("domain")),
+                "ip": _text(entry.get("ip")),
+            }
+        )
+    return {
+        "name": ddns_name(entries),
+        "state": overall.state,
+        "reason": overall.reason,
+        "entries": rows,
     }
 
 
@@ -242,7 +294,22 @@ async def _ask(coordinator: Any) -> tuple[str, dict[str, Any] | None]:
         return FAILED, None
 
 
-async def _router(entry: Any) -> dict[str, Any] | None:
+async def connected_peers(coordinator: Any, name: str) -> int:
+    """How many peers use this tunnel right now.
+
+    Asks the router. Raises OpenWrtMethodNotFoundError when it never tells,
+    another error when it does not answer.
+    """
+    answer = await coordinator.api.async_read_wireguard()
+    data = coordinator.data
+    offset = clock_offset(
+        getattr(data, "localtime", None), getattr(data, "localtime_at", None)
+    )
+    found = build_tunnels({name: True}, OK, answer, offset, time.time())[0]
+    return sum(peer["connected"] is True for peer in found["peers"] or ())
+
+
+async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
     """One router with WireGuard; None for a router without it."""
     if getattr(entry, "state", None) is not ConfigEntryState.LOADED:
         return None
@@ -251,17 +318,34 @@ async def _router(entry: Any) -> dict[str, Any] | None:
     data = getattr(coordinator, "data", None)
     if data is None:
         return None
-    base = {"id": entry.entry_id, "name": entry.title}
+    from .remote_entities import ddns_uid, switch_entity_id, tunnel_uid
+
+    ddns = build_ddns(data, time.time())
+    if ddns is not None:
+        ddns["switch"] = switch_entity_id(hass, ddns_uid(entry.entry_id))
+        if coordinator.last_update_success is not True:
+            ddns.update(state=None, reason=None)
+            for row in ddns["entries"]:
+                row.update(state=None, reason=None)
+    base = {"id": entry.entry_id, "name": entry.title, "ddns": ddns}
     interfaces = wireguard_interfaces(data)
     if interfaces is None:
         return {**base, "known": False, "tunnels": []}
     if not interfaces:
-        return None
+        return None if ddns is None else {**base, "known": True, "tunnels": []}
     status, answer = await _ask(coordinator)
     offset = clock_offset(
         getattr(data, "localtime", None), getattr(data, "localtime_at", None)
     )
     tunnels = build_tunnels(interfaces, status, answer, offset, time.time())
+    states = tunnel_states(data)
+    for tunnel in tunnels:
+        name = tunnel["name"]
+        # why it is down: switched off, or it should run and does not
+        tunnel["problem"] = tunnel["up"] is False and (
+            states.get(name, UNKNOWN_STATE).state == PROBLEM
+        )
+        tunnel["switch"] = switch_entity_id(hass, tunnel_uid(entry.entry_id, name))
     return {**base, "known": True, "tunnels": tunnels}
 
 
@@ -271,7 +355,7 @@ async def _collect(hass: HomeAssistant) -> dict[str, Any]:
         for entry in hass.config_entries.async_entries(DOMAIN)
         if not is_switch_entry(entry)
     ]
-    found = await asyncio.gather(*(_router(entry) for entry in entries))
+    found = await asyncio.gather(*(_router(hass, entry) for entry in entries))
     routers = [router for router in found if router is not None]
     routers.sort(key=lambda r: str(r["name"]).lower())
     return {"checked_at": round(time.time()), "routers": routers}
@@ -295,6 +379,12 @@ async def async_vpn_status(hass: HomeAssistant) -> dict[str, Any]:
             cache.body = await _collect(hass)
             cache.read_mono = time.monotonic()
         return cache.body
+
+
+def async_forget_vpn_status(hass: HomeAssistant) -> None:
+    """The kept answer is out of date: a tunnel or DDNS was switched."""
+    if (cache := hass.data.get(_CACHE_KEY)) is not None:
+        cache.read_mono = None
 
 
 class OpenWrtVpnView(_IntelView):
