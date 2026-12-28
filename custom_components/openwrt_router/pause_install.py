@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Final
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Context, HomeAssistant
 
 from . import pause_engine
 from .api import (
@@ -32,6 +32,7 @@ from .api import (
     OpenWrtResponseError,
     OpenWrtTimeoutError,
 )
+from .change_log import Change, async_record_change
 from .core_errors import ConfigApiError
 from .core_models import (
     ActionClass,
@@ -306,6 +307,15 @@ class PauseInstaller:
             raise
         finally:
             good = reason == "ok"
+            if good:
+                # Taken back with the other button of its own dialog.
+                async_record_change(
+                    self.hass,
+                    self.entry_id,
+                    action.value,
+                    Change(kind=action.value, ref=PLUGIN_PATH, final=True),
+                    Context(user_id=actor.user_id),
+                )
             data = {"reason": reason, "files": [PLUGIN_PATH, ACL_PATH]}
             if action is PauseAction.INSTALL:
                 data["way_back"] = f"rm {PLUGIN_PATH} {ACL_PATH}; service rpcd restart"

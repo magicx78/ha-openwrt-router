@@ -1,8 +1,8 @@
 # Portfreigaben: Was ist aus dem Internet erreichbar?
 
 Die Übersicht beantwortet drei Fragen: Kommt jemand aus dem Internet in mein Heimnetz? Ist das ein
-Risiko? Muss ich etwas tun? Das Ansehen ändert am Router nichts. Vorhandene Freigaben lassen sich hier auch ein- und
-ausschalten, wenn du die Option dafür einschaltest: [remote-access.md](remote-access.md).
+Risiko? Muss ich etwas tun? Das Ansehen ändert am Router nichts. Mit deiner Erlaubnis kannst du hier auch Zugänge
+anlegen, ändern und löschen (siehe unten) und ein- und ausschalten ([remote-access.md](remote-access.md)).
 
 - **Einfach:** Karte „Aus dem Internet erreichbar“ mit einem Satz und je Zugang Gerät, Bedeutung und Rat.
   Ohne Portnummern.
@@ -12,11 +12,14 @@ ausschalten, wenn du die Option dafür einschaltest: [remote-access.md](remote-a
 Beides sehen **nur Administratoren**, auch wenn das Panel für alle Benutzer offen ist: Die Liste zeigt, wo
 das Heimnetz angreifbar ist.
 
+Welches Netz im Haus wohin darf (Gäste, Smart Home, VPN), steht unter [firewall.md](firewall.md). Freigaben aus dem
+Internet werden dort nur erwähnt und nicht geändert.
+
 ## Was gelesen wird
 
 Nur vom Router mit dem Internet-Anschluss, nur wenn jemand die Ansicht öffnet. Die Antwort bleibt zehn
 Minuten im Arbeitsspeicher (nach einem Fehler eine Minute); „Neu prüfen“ liest sofort. Nie Teil der
-regelmäßigen Abfrage (Ausnahme: die Option „Portfreigaben als Schalter“ liest die Firewall alle 10 Minuten), nichts wird gespeichert, nichts verlässt Home Assistant.
+regelmäßigen Abfrage (Ausnahme: die Option „Portfreigaben schalten, anlegen und löschen“ liest die Firewall alle 10 Minuten), nichts wird gespeichert, nichts verlässt Home Assistant.
 
 | Angabe | Aufruf | Ersatz |
 |---|---|---|
@@ -29,6 +32,67 @@ regelmäßigen Abfrage (Ausnahme: die Option „Portfreigaben als Schalter“ li
 Die Rechte-Datei der Integration bleibt unverändert. Ein Benutzer `root` hat das Recht „uci firewall“ über
 das Paket `luci-app-firewall`; fehlt es, bleibt der SSH-Weg. Geht beides nicht, steht in beiden Ansichten
 „Nicht bekannt“.
+
+## Neuen Zugang anlegen, mit Assistent
+
+„Neuen Zugang einrichten“ (Einfach) oder „Neue Freigabe mit Assistent“ (Experte). Eine Frage je Seite, die Ports kommen
+von selbst:
+
+1. **Erlaubnis:** nur beim ersten Mal. Ein Ja schaltet die Option `port_switches` dieses Routers ein.
+2. **Was möchtest du erreichen?** Kacheln, siehe Tabelle. „Etwas anderes“ fragt nach Name und Port.
+3. **Sicherer Weg zuerst:** Bei Home Assistant, Jellyfin, NAS, PC-Fernsteuerung, Kamera und SSH erklärt der Assistent das
+   Risiko und bietet das VPN mit QR-Code oder Home Assistant Cloud an. „Trotzdem einen Zugang öffnen“ geht weiter.
+4. **Auf welchem Gerät?** Auswahl mit Namen; Home Assistant ist schon gewählt.
+5. **Wie lange?** 4 Stunden, ein Tag, eine Woche oder dauerhaft. Bei riskanten Diensten sind 4 Stunden vorgewählt.
+6. **Stimmt alles?** Der Router wird gefragt, geändert ist noch nichts: Ist der Port frei (sonst ein Vorschlag für einen
+   anderen)? Antwortet der Dienst? Behält das Gerät seine Adresse? Kommt von außen überhaupt etwas an?
+7. **Fertig:** die Adresse von unterwegs, wie du testest, und wenn ein Gerät wie die FRITZ!Box davor steht, was dort mit
+   welchen Zahlen einzutragen ist.
+
+| Kachel | Ports |
+|---|---|
+| Home Assistant | der Port deines Home Assistant, TCP |
+| Webseite oder Nextcloud | 443 und 80 TCP |
+| Plex | 32400 TCP |
+| Jellyfin | 8096 TCP |
+| PlayStation | 3478–3480 TCP, 3478–3479 UDP |
+| Xbox | 3074 TCP und UDP; 88, 500, 3544, 4500 UDP |
+| Minecraft (Java) / (Handy, Konsole) | 25565 TCP / 19132 UDP |
+| TeamSpeak | 9987 UDP, 30033 TCP |
+| WireGuard auf einem Gerät | 51820 UDP |
+| NAS | 5001 TCP |
+| PC fernsteuern | 3389 TCP und UDP |
+| Kamera | 554 TCP |
+| SSH | 22 TCP |
+
+Die Zahlen sind die Vorgaben der Hersteller. PlayStation-Ports nach den Fehlerseiten des PlayStation-Supports, Xbox nach
+Microsoft („Open ports“, 3544 und 4500 nur aus Abschriften), TeamSpeak nach dem TeamSpeak-Support. Einzelne Spiele
+brauchen mehr. Die Menüpunkte der FRITZ!Box stammen aus Anleitungen von 2022 bis 2025 und können je nach Version anders heißen.
+
+## Selbst eintragen, ändern, löschen
+
+- **„Selbst eintragen“** (Experte): Name, Gerät, Protokoll, Port außen und innen, erlaubter Absender, Dauer. Mehrere Ports
+  mit Komma ergeben zusammen einen Zugang.
+- **„Ändern“** (Experte): für jede einfache Weiterleitung, auch für fremde. Hat ein Eintrag Einstellungen, die das Formular
+  nicht kennt, fehlt der Knopf.
+- **„Löschen“:** in „Einfach“ nur bei Zugängen, die das Panel angelegt hat. In „Experte“ bei allen, mit Warnung bei fremden
+  Einträgen und bei Regeln, die einen Dienst auf dem Router öffnen (VPN).
+- **Zurückholen:** Die letzten zehn gelöschten Zugänge je Router stehen unter „Gelöschte Zugänge“, mit allen Einstellungen
+  (gespeichert in Home Assistant, `.storage/openwrt_router.removed_ports`). War der Zugang auf Zeit offen, gilt dasselbe Ende
+  weiter. Ist es schon vorbei, kommt der Zugang ausgeschaltet zurück.
+- **Rückgängig:** Anlegen, Ändern und Löschen stehen in der Liste [„Änderungen“](changes.md), mit einem Knopf „Rückgängig“ in
+  der Zeile. Beide Wege benutzen denselben Speicher: Was in dem einen zurückgeholt ist, ist es auch im anderen. Es gelten
+  dieselben Prüfungen wie sonst; ist der Port inzwischen vergeben, passiert nichts.
+- **Immer dieselbe Adresse:** Kann das Gerät seine Adresse noch wechseln, bietet der letzte Schritt des Assistenten den Schalter
+  dafür an ([dhcp.md](dhcp.md)). Er fehlt, solange das Ändern von Adressen auf dem Router gesperrt ist.
+
+**Was nie geht:** den Router selbst freigeben, eine Adresse außerhalb deiner Heimnetze, ein Port, den schon jemand benutzt,
+das Löschen von Zonen, von Standardregeln oder von Ports, die Geräte selbst geöffnet haben (UPnP).
+
+**So sicher wird geschrieben:** Alles läuft in einem einzigen Befehl auf dem Router (SSH). Er bricht ab, wenn jemand in LuCI
+ungespeicherte Änderungen an der Firewall hat, wenn die Firewall-Ansicht gerade eine Änderung ausprobiert oder wenn der Eintrag
+nicht mehr so aussieht wie angezeigt. Danach prüft er in den laufenden Regeln, ob die Freigabe angekommen ist; sonst kommt die alte Einstellungsdatei zurück. Soll ein Zugang nur
+eine Zeit offen sein, wird das Ende vor dem Öffnen gespeichert. Jede Änderung steht im Audit.
 
 ## Was als Zugang zählt
 
@@ -53,6 +117,15 @@ nennt sie. Ausgeschaltete Freigaben stehen als „Ausgeschaltet“ mit in der Li
 Dürfen nur bestimmte Absender hinein, sinkt die Stufe um eins. Der Dienst ist aus der **Portnummer**
 geschlossen, deshalb steht dort „vermutlich“.
 
+## Kacheln in „Experte“
+
+- **Internet-Adresse:** die eigene öffentliche Adresse des Routers. Steht ein Router davor, die Adresse aus der
+  DuckDNS-Prüfung ([remote-access.md](remote-access.md)), mit Uhrzeit. Das Panel fragt dafür nichts extra ab; ist sie nicht
+  oder seit mehr als 90 Minuten nicht bekannt, steht dort nur die Art der Adresse.
+- **IPv6 am Anschluss:** ja, nur für den Router (kein Präfix fürs Heimnetz), nein (gefragt, keine Antwort) oder nicht
+  eingerichtet, mit dem nächsten Schritt. Das Panel ändert daran nichts.
+- **UPnP:** „nicht installiert“ und „aus“ sind gut: Kein Gerät kann von selbst Ports öffnen.
+
 ## Grenzen
 
 - Es wird nichts von außen getestet. Die Liste zeigt die Einstellungen, nicht, ob ein Dienst antwortet.
@@ -68,6 +141,11 @@ geschlossen, deshalb steht dort „vermutlich“.
 - Die Übersicht der Freigaben von Tunneln (Cloudflare, Tailscale)
   ist nicht möglich: Sie brauchen keine Freigabe am Router.
 
+- **Anlegen nur für IPv4.** Freigaben über IPv6 zeigt das Panel, es legt keine an.
+- **Zeitlich begrenzt schließt Home Assistant,** nicht der Router: Ist Home Assistant gerade aus, schließt es nach dem Start.
+- **Die Freigabe in einem Gerät davor** (FRITZ!Box) legt und löscht das Panel nicht. Bleibt sie stehen, führt sie zu einem
+  geschlossenen Port.
+
 ## Schnittstelle
 
 Code: `port_openings.py` (reine Logik), `port_openings_views.py` (Lesen und Route),
@@ -77,4 +155,11 @@ Code: `port_openings.py` (reine Logik), `port_openings_views.py` (Lesen und Rout
 frisch gelesen. Antwort: `routers[]` mit `state` (`ok`, `unreadable`, `unreachable`, `no_firewall`,
 `no_internet_zone`), `openings[]` und `switches` (`null`, wenn die Option aus ist).
 
-Beispieldaten im Dev-Modus: `npm run dev`, dann `/?openingsmock`.
+Anlegen und Löschen: `port_assist.py` (Regeln), `port_edit.py` (Ablauf und Route), `remote_shell.py` (Befehle), Panel:
+`frontend/topology/src/portassist/`. `GET /api/openwrt_topology/port_openings/edit` liefert Geräte, Internet-Namen und
+Gelöschtes ohne Router-Aufruf. `POST` mit `action`: `check` (liest nur), `create`, `change`, `remove`, `restore`, `allow`.
+Fehler kommen als Code, nie mit Text des Routers. Abschnitte des Panels heißen `ha_port_<8 Hex>_<Nummer>`.
+In der Liste „Änderungen“ ist die Art `port.rule`; ob ein Zugang offen ist, gehört nicht dazu, das ist die Art `port`.
+
+Beispieldaten im Dev-Modus: `npm run dev`, dann `/?openingsmock`, mit Assistent `/?openingsmock=edit` (auch `edit-ask`, `edit-taken`, `edit-cgnat`, `edit-cloud`,
+`edit-silent`, `edit-fixed`, `edit-changes`).

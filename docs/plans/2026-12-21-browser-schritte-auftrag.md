@@ -350,7 +350,7 @@ Jeder Schritt hat: Ziel, Weg, was abzulesen ist, Erwartung mit Quelle, Beleg, Ar
   - `topology.loaded` true, `routers` 7, `routers_without_place` 0, `gateways` 1,
     `routers_without_id` 0 (`heal_preview.py:116-148`; `TODO.md:42-45`; Prüfergebnis A10:
     7 Router, alle im Baum).
-  - ap5 (HA-Titel mit „aP5“): `parent` = ap2 (HA-Titel mit „aPclient1“), `edge` `observed`
+  - ap5 (HA-Titel mit „aP5“): `parent` = ap2 (HA-Titel mit „aProuter2“), `edge` `observed`
     (`TODO.md:43`, `:118-122`: Kante über ap2s Trunk-Map an `lan2` und LLDP).
   - ap6 (Titel mit „aP6“): `parent` = ap4, `link` `mesh`, `edge` `observed`
     (`TODO.md:43-44`, `:123-130`; Feld `link` in `net_engine.py:1803-1836`).

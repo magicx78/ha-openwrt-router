@@ -29,10 +29,11 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
+from .change_log import Change, ChangeError, Item, async_register_undo
 from .const import DOMAIN, OPTION_VPN_ADD_DEVICES, is_switch_entry
 from .heal_guard import TARGET_WIREGUARD, ManualAction, async_manual_action
 from .remote_address import SAME, address_watch
@@ -334,7 +335,8 @@ async def async_add_device(
             ManualAction.VPN_DEVICE_ADD,
             TARGET_WIREGUARD,
             context,
-        ):
+        ) as outcome:
+            outcome.note(Change(kind=KIND_DEVICE, ref=section, name=name, after=tunnel))
             # The record first: what may be on the router can be taken away.
             items[section] = {
                 "name": name,
@@ -384,7 +386,17 @@ async def async_remove_device(
             ManualAction.VPN_DEVICE_REMOVE,
             TARGET_WIREGUARD,
             context,
-        ):
+        ) as outcome:
+            # Its key is not kept here, so there is no way back.
+            outcome.note(
+                Change(
+                    kind=KIND_DEVICE,
+                    ref=str(section),
+                    name=str(item.get("name") or ""),
+                    before=str(item.get("tunnel")),
+                    final=True,
+                )
+            )
             rc = await entry.runtime_data.api.async_remove_tunnel_peer(
                 str(item.get("tunnel")), str(section)
             )
@@ -393,6 +405,39 @@ async def async_remove_device(
         items.pop(str(section), None)
         await devices.async_save()
     await _async_read_again(hass, entry.entry_id)
+
+
+# --- the list of changes ---------------------------------------------------------
+
+KIND_DEVICE: Final = "vpn.device"
+
+
+async def _device_state(hass: HomeAssistant, change: Item) -> str | None:
+    """The tunnel of an access made here; None: there is none any more."""
+    items = await device_list(hass).async_items(change.entry_id)
+    found = items.get(change.ref)
+    return None if found is None else str(found.get("tunnel"))
+
+
+async def _device_back(hass: HomeAssistant, change: Item, context: Context) -> None:
+    try:
+        await async_remove_device(
+            hass, {"router": change.entry_id, "id": change.ref}, context
+        )
+    except VpnDeviceError as err:
+        raise ChangeError(err.code) from err
+
+
+@callback
+def async_register_vpn_undo(hass: HomeAssistant) -> None:
+    """Adding a device can be taken back; removing one cannot."""
+    async_register_undo(
+        hass,
+        KIND_DEVICE,
+        state=_device_state,
+        undo=_device_back,
+        asks_router=False,
+    )
 
 
 # --- routes ---------------------------------------------------------------------

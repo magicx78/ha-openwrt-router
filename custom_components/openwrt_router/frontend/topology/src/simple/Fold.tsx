@@ -14,7 +14,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import type { Tone } from './simpleModel';
-import { foldAttention, readTone, shortText } from './foldModel';
+import { foldAttention, foldOrder, readTone, shortText } from './foldModel';
 
 const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
 
@@ -52,11 +52,13 @@ function look(body: HTMLElement): Seen | null {
 export function Fold({ children, title, tone, status, hint, quiet = false, opened = false }: Props) {
   const body = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
-  const [open, setOpen] = useState(opened);
+  // While open, the line keeps the place it had: somebody is reading or pressing in it.
+  const [heldUp, setHeldUp] = useState<boolean | null>(opened ? false : null);
+  const open = heldUp !== null;
   const id = useId();
   const given = title !== undefined;
 
-  useEffect(() => { if (opened) setOpen(true); }, [opened]);
+  useEffect(() => { if (opened) setHeldUp(prev => prev ?? false); }, [opened]);
 
   useEffect(() => {
     const el = body.current;
@@ -77,9 +79,10 @@ export function Fold({ children, title, tone, status, hint, quiet = false, opene
   return (
     <section
       className={`simple-fold${shown?.tone ? ` simple-tone--${shown.tone}` : ''}${attention ? ' simple-fold--attention' : ''}${open ? ' simple-fold--open' : ''}`}
+      style={foldOrder(heldUp, attention)}
       hidden={shown === null}
     >
-      <button type="button" className="simple-fold__head" aria-expanded={open} aria-controls={id} onClick={() => setOpen(o => !o)}>
+      <button type="button" className="simple-fold__head" aria-expanded={open} aria-controls={id} onClick={() => setHeldUp(open ? null : attention)}>
         <span className={`simple-sign${shown?.tone ? '' : ' simple-sign--none'}`} aria-hidden="true">{shown?.tone ? SIGN[shown.tone] : ''}</span>
         <span className="simple-fold__text">
           <span className="simple-fold__title">{shown?.title}</span>

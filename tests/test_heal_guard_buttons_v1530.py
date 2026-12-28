@@ -813,6 +813,7 @@ def test_targets_are_a_closed_set() -> None:
         "wifi.password",
         "router.reboot",
         "router.firmware",
+        "router.replace",
         "internet.pause",
         "internet.resume",
         "tunnel.up",
@@ -821,8 +822,13 @@ def test_targets_are_a_closed_set() -> None:
         "vpn.access_off",
         "vpn.device_add",
         "vpn.device_remove",
+        "port.add",
+        "port.change",
+        "port.remove",
+        "firewall.change",
         "port.open",
         "port.close",
+        "dhcp.change",
     }
     assert set(hg.LOCK_SOURCES) == set(hg.ManualAction)
 

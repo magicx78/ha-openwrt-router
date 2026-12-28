@@ -1,13 +1,15 @@
 /** OpeningsView — the Enterprise tab "Portfreigaben": every opening with all details, and what was not evaluated. */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { TermLabel, TermList } from '../glossary/Glossary';
+import type { EditInfo } from '../portassist/assistApi';
+import { NewAccess, ToolButtons, ToolDialog, useEditInfo, type Tool } from '../portassist/PortTools';
 import { num } from '../utils/format';
 import { SwitchTable, type SwitchColumn } from '../remote/SwitchTable';
 import type { OpeningsApi, OpeningsData, OpeningsRouter } from './openingsApi';
 import {
-  FAMILY_LABEL, openingsHead, openingsNotes, ORIGIN_LABEL, portLines, portText, protocolText, readAtText, reasonText, RISK_LABEL, stateText,
-  targetName, UPSTREAM_LABEL, upnpText, type PortLine,
+  addressFact, FAMILY_LABEL, ipv6Fact, openingsHead, openingsNotes, ORIGIN_LABEL, portLines, portText, protocolText, readAtText, reasonText, RISK_LABEL, stateText,
+  targetName, type PortLine, upnpFact,
 } from './openingsModel';
 import { portControl, PortSwitchHint, SILENT } from './PortSwitches';
 import { useOpenings } from './useOpenings';
@@ -37,11 +39,23 @@ function cells({ name, opening: o, on, control }: PortLine): React.ReactNode[] {
   ];
 }
 
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div className="weekly-fact"><dt><TermLabel text={label} /></dt><dd>{value}</dd></div>;
+function Fact({ label, value, note, good }: { label: string; value: React.ReactNode; note?: string; good?: boolean }) {
+  return (
+    <div className="weekly-fact">
+      <dt><TermLabel text={label} /></dt>
+      <dd>{good ? <span className="openings-badge--low">✓ {value}</span> : value}{note && <small>{note}</small>}</dd>
+    </div>
+  );
 }
 
-function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: OpeningsApi; onDone: () => void }) {
+const TOOLS: SwitchColumn = { label: 'Bearbeiten' };
+
+function RouterBlock({ router, api, info, onDone }: { router: OpeningsRouter; api: OpeningsApi; info: EditInfo | null; onDone: () => void }) {
+  const [tool, setTool] = useState<{ key: string; tool: Tool } | null>(null);
+  const edit = api.edit;
+  // One internet router per block: its own permission and its own removed ones.
+  const own = info && { ...info, routers: info.routers.filter(r => r.id === router.id) };
+  const canEdit = !!edit && !!own && !!router.switches?.length;
   const state = stateText(router);
   const lines = portLines(router);
   const list = (items: string[] | undefined) => (items && items.length > 0 ? items.join(', ') : 'keine');
@@ -61,19 +75,29 @@ function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: Ope
       )}
       {router.state === 'ok' && (
         <>
+          {edit && own && <NewAccess api={edit} info={own} expert onChanged={onDone} />}
           {lines.length === 0 ? <div className="settings-info">Keine Freigabe gefunden.</div> : (
             <SwitchTable
-              label={`Freigaben auf ${router.name}`} columns={COLUMNS}
-              lines={lines.map((l, i) => ({ key: `${l.id}-${i}`, off: !l.on, control: portControl(l.control, api, onDone), cells: cells(l) }))}
+              label={`Freigaben auf ${router.name}`} columns={canEdit ? [...COLUMNS, TOOLS] : COLUMNS}
+              lines={lines.map((l, i) => {
+                const { control: c } = l;
+                const open = c !== null && tool?.key === c.key;
+                return {
+                  key: `${l.id}-${i}`, off: !l.on, control: portControl(c, api, onDone),
+                  cells: [...cells(l), c ? <ToolButtons line={c} open={open} onOpen={t => setTool({ key: c.key, tool: t })} change /> : '—'],
+                  below: open && edit && own
+                    ? <ToolDialog key={tool.tool} tool={tool.tool} api={edit} info={own} router={router.id} line={c} all={router.switches ?? []} onChanged={onDone} onClose={() => setTool(null)} /> : undefined,
+                };
+              })}
             />
           )}
-          <PortSwitchHint router={router} />
+          <PortSwitchHint router={router} assistant={!!edit && !!own} />
           {(router.not_shown ?? 0) > 0 && <div className="settings-info">{router.not_shown} weitere Freigaben sind nicht aufgeführt.</div>}
           <dl className="weekly-factrow openings-facts">
             <Fact label="Internet-Zone" value={list(router.zones)} />
-            <Fact label="WAN-Adresse" value={UPSTREAM_LABEL[router.upstream ?? 'unknown']} />
-            <Fact label="IPv6 am Anschluss" value={router.ipv6 ? 'ja' : 'nein'} />
-            <Fact label="UPnP" value={upnpText(router)} />
+            <Fact label="Internet-Adresse" {...addressFact(router)} />
+            <Fact label="IPv6 am Anschluss" {...ipv6Fact(router)} />
+            <Fact label="UPnP" {...upnpFact(router)} />
             <Fact label="Ausgeschaltete Freigaben" value={num(router.disabled ?? 0)} />
             <Fact label="Sperrregeln für das Internet" value={num(router.blocking ?? 0)} />
           </dl>
@@ -93,6 +117,8 @@ function RouterBlock({ router, api, onDone }: { router: OpeningsRouter; api: Ope
 
 export function OpeningsView({ api, initial = null }: { api: OpeningsApi; initial?: OpeningsData | null }) {
   const { data, error, busy, refresh, reload } = useOpenings(api, initial);
+  const { info, reload: reloadInfo } = useEditInfo(api.edit);
+  const changed = () => { reload(); reloadInfo(); };
   const head = data && openingsHead(data);
   const notes = data ? openingsNotes(data) : [];
   return (
@@ -101,7 +127,7 @@ export function OpeningsView({ api, initial = null }: { api: OpeningsApi; initia
       {!data && !error && <div className="view-empty" role="status">Wird geprüft …</div>}
       {head && <div className={`weekly-verdict weekly-verdict--${head.tone}`}><strong>{head.title}.</strong> {head.sub}</div>}
       {notes.length > 0 && <div className="weekly-gaps">{notes.map(n => <p key={n}>{n}</p>)}</div>}
-      {data?.routers.map(r => <RouterBlock key={r.id} router={r} api={api} onDone={reload} />)}
+      {data?.routers.map(r => <RouterBlock key={r.id} router={r} api={api} info={info} onDone={changed} />)}
       {(data || error) && (
         <div><button type="button" className="weekly-button" disabled={busy} onClick={refresh}>{busy ? 'Wird geprüft …' : 'Neu prüfen'}</button></div>
       )}
@@ -109,7 +135,7 @@ export function OpeningsView({ api, initial = null }: { api: OpeningsApi; initia
       <div className="settings-info">
         Gelesen werden die Firewall-Einstellungen des Internet-Routers und die Liste der UPnP-Freigaben, nur beim Öffnen
         dieser Ansicht und höchstens alle zehn Minuten. Von außen getestet wird nichts. Am Router ändert sich nur
-        etwas, wenn du eine Freigabe ein- oder ausschaltest. Der Dienst ist aus der Portnummer geschlossen.
+        etwas, wenn du eine Freigabe anlegst, änderst, löschst oder schaltest. Der Dienst ist aus der Portnummer geschlossen.
       </div>
     </div>
   );

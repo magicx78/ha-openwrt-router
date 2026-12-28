@@ -9,6 +9,9 @@ import type { IntelApi } from '../api';
 import type { WeeklyApi } from '../weekly/weeklyApi';
 import type { VpnApi } from '../vpn/vpnApi';
 import type { WifiPassApi } from '../wifipass/wifiPassApi';
+import type { DhcpApi } from '../dhcp/dhcpApi';
+import { DhcpProvider } from '../dhcp/FixedAddress';
+import type { ReplaceApi } from '../replace/replaceApi';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import type { UsageApi } from '../usage/usageApi';
 import type { HealApi } from '../healing/healApi';
@@ -24,6 +27,8 @@ import type { SheetApi } from '../emergency/sheetApi';
 import type { NewApi } from '../newcomers/newApi';
 import type { NewFocus } from '../newcomers/newModel';
 import type { WhatIfApi } from '../whatif/whatifModel';
+import type { ChangeApi } from '../changes/changeApi';
+import type { VacationApi } from '../vacation/vacationApi';
 import type { RecordApi } from '../records/recordApi';
 import { RecordProvider } from '../records/RecordForm';
 import type { SidebarTab } from '../components/Sidebar';
@@ -35,6 +40,7 @@ import type { PauseApi } from '../pause/pauseApi';
 import type { LayoutApi } from '../routercard/layoutApi';
 import { initialViewMode, needsFirstChoice, saveViewMode, type ViewMode } from './viewMode';
 import { FirstChoice } from './FirstChoice';
+import type { FirewallApi } from '../firewall/firewallApi';
 import type { OpeningsApi } from '../openings/openingsApi';
 import type { SecurityCardApi } from '../enterprise/security/SecurityCard';
 import { GlossaryProvider } from '../glossary/Glossary';
@@ -49,8 +55,12 @@ interface Props {
   weekly?: WeeklyApi;
   vpn?: VpnApi;
   openings?: OpeningsApi;
+  firewall?: FirewallApi;
   security?: SecurityCardApi;
   wifiPass?: WifiPassApi;
+  /** Addresses (DHCP); its parts show themselves to administrators only. */
+  dhcp?: DhcpApi;
+  replace?: ReplaceApi;
   firmware?: FirmwareApi;
   usage?: UsageApi;
   heal?: HealApi;
@@ -70,6 +80,10 @@ interface Props {
   /** A message about a new device was tapped: "Einfach" opens there, the saved choice stays. */
   newFocus?: NewFocus | null;
   whatIf?: WhatIfApi;
+  /** Changes with their way back; handed over for administrators only. */
+  changes?: ChangeApi;
+  /** Holiday mode; absent in tests. */
+  vacation?: VacationApi;
   /** Names and notes of the devices; absent in tests. */
   records?: RecordApi;
   /** Help with placing the routers; administrators only. */
@@ -82,7 +96,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, wifiPass, firmware, usage, heal, tune, records, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus = null, whatIf, isAdmin, start, language }: Props) {
+export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, firewall, security, vpn, wifiPass, dhcp, replace, firmware, usage, heal, tune, records, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus = null, whatIf, changes, vacation, isAdmin, start, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => newFocus ? 'simple' : start?.view ?? initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
   const [asking, setAsking] = useState(() => needsFirstChoice(isAdmin, !!start || !!newFocus));
@@ -104,13 +118,15 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
   return (
     <GlossaryProvider language={language}>
       <RecordProvider value={records}>
+      <DhcpProvider value={dhcp}>
       {asking ? (
         <FirstChoice onChoose={onViewChange} />
       ) : view === 'simple' ? (
-        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} wifiPass={wifiPass} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} trouble={trouble} placement={placement} help={help} night={night} sheet={sheet} newDevices={newDevices} newFocus={newFocus} whatIf={whatIf} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} firewall={firewall} security={security} wifiPass={wifiPass} dhcp={dhcp} replace={replace} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} trouble={trouble} placement={placement} help={help} night={night} sheet={sheet} newDevices={newDevices} newFocus={newFocus} whatIf={whatIf} changes={changes} vacation={vacation} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}
+      </DhcpProvider>
       </RecordProvider>
     </GlossaryProvider>
   );

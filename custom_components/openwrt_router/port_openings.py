@@ -35,6 +35,8 @@ _PROTO_NUMBERS: Final = {"6": "tcp", "17": "udp", "47": "gre", "50": "esp", "51"
 _VPN_PROTOS: Final = frozenset({"gre", "esp", "ah"})
 _PORT_RE: Final = re.compile(r"(\d{1,5})(?:[-:](\d{1,5}))?")
 _CGNAT: Final = ipaddress.ip_network("100.64.0.0/10")
+# DS-Lite: the line has IPv6 only, IPv4 is shared at the provider (RFC 6333)
+_DS_LITE: Final = ipaddress.ip_network("192.0.0.0/29")
 
 # port -> (kind, usual name, risk when it is open to the internet). A port is a
 # strong hint, no proof: the panel says "probably".
@@ -376,16 +378,65 @@ def _upstream(wans: list[Mapping[str, Any]]) -> str:
         return "unknown"
     if any(a.is_global for a in found):
         return "none"
-    return "cgnat" if any(a in _CGNAT for a in found) else "router"
+    shared = any(a in net for a in found for net in (_CGNAT, _DS_LITE))
+    return "cgnat" if shared else "router"
 
 
 def _key(kind: str, values: Mapping[str, Any]) -> str:
     """What names a port forward: the name of its section can change."""
     port = _ports(values.get("src_dport" if kind == "redirect" else "dest_port"))
     name = _text(values.get("name") or values.get("_name"))
-    protocols = sorted(_protocols(values.get("proto")))
-    identity = "|".join((kind, name, *protocols, _port_text(port) or ""))
-    return hashlib.sha256(identity.encode()).hexdigest()[:12]
+    return switch_key(kind, name, _protocols(values.get("proto")), _port_text(port))
+
+
+_IPV6_PROTOS: Final = frozenset({"dhcpv6", "6in4", "6to4", "6rd"})
+
+
+def ipv6_state(interfaces: list[Mapping[str, Any]]) -> str:
+    """How far IPv6 from the internet gets.
+
+    ``on``: also into the home network, ``router_only``: no networks for the
+    home, ``no_answer``: the router asks for it and gets nothing, ``not_set``:
+    it does not ask, ``off``: none, reason not known, ``unknown``: the interfaces were not readable.
+    """
+    if not interfaces:
+        return "unknown"
+    # PPPoE makes an interface of its own for it ("wan_6")
+    outer = internet_interfaces(interfaces)
+    outer += [
+        i for i in interfaces if i.get("proto") in _IPV6_PROTOS and i not in outer
+    ]
+    if any(i.get("ipv6-prefix") for i in outer):
+        return "on"
+    for text in _addresses(outer, "ipv6-address"):
+        try:
+            if ipaddress.ip_address(text).is_global:
+                return "router_only"
+        except ValueError:
+            continue
+    asks = any(
+        i.get("proto") in _IPV6_PROTOS and i.get("autostart") is not False
+        for i in outer
+    )
+    if asks:
+        return "no_answer"
+    # PPPoE and mobile links ask by themselves: no interface proves nothing
+    if outer and all(
+        i.get("proto") in {"dhcp", "static", *_IPV6_PROTOS} for i in outer
+    ):
+        return "not_set"
+    return "off"
+
+
+def _public_ip(wans: Iterable[Mapping[str, Any]]) -> str | None:
+    """The router's own public IPv4 address."""
+    for text in _addresses(wans, "ipv4-address"):
+        try:
+            if ipaddress.IPv4Address(text).is_global:
+                return text
+        except ValueError:
+            continue
+    return None
 
 
 def analyse_firewall(
@@ -407,6 +458,8 @@ def analyse_firewall(
         "blocking": 0,
         "includes": [],
         "upstream": _upstream(wans),
+        "public_ip": _public_ip(wans),
+        "ipv6_state": ipv6_state(interfaces),
         "ipv6": bool(_addresses(wans, "ipv6-address"))
         or any(i.get("ipv6-prefix") for i in wans),
     }
@@ -528,6 +581,12 @@ def analyse_firewall(
     return report
 
 
+def switch_key(kind: str, name: str, protocols: Iterable[str], port: str | None) -> str:
+    """What a switch is known by."""
+    identity = (kind, name, *sorted(protocols), port or "")
+    return hashlib.sha256("|".join(identity).encode()).hexdigest()[:12]
+
+
 def switchable(
     config: Mapping[str, Any], interfaces: list[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -569,9 +628,13 @@ def switchable(
                     "key": _key(kind, values),
                     "kind": kind,
                     "section": section,
+                    "values": dict(values),
                     "name": name
                     or f"{'/'.join(p.upper() for p in protocols)} {port or ''}".strip(),
                     "enabled": _on(values.get("enabled")),
+                    # where it leads and what it opens (holiday mode)
+                    "to": ips,
+                    "ports": ports,
                     # where a TCP service can be asked whether it answers
                     "probe": (ips[0], inside[0][0])
                     if single

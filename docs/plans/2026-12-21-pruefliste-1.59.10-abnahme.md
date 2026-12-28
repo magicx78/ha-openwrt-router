@@ -22,7 +22,7 @@
   nicht freigegeben (Inhaber: „Noch nicht“ – erst die Browser-Schritte aus Teil A; die sind
   jetzt durch). Details in B0.3.
 - **Teil C:** offen.
-- **Flotte:** 7 Router: Gateway (`openwrt`), ap2, ap3, ap4, ap5, ap6 und „sECUREaP-aP7“
+- **Flotte:** 7 Router: Gateway (`openwrt`), ap2, ap3, ap4, ap5, ap6 und „Beispiel-aP7“
   (Inhaber am 2026-12-21: „Gehört dazu, aufnehmen“), dazu der Managed Switch. Das Werkzeug
   „openwrt-diagnose“ kennt aP7 noch nicht. Das trägt der Inhaber selbst ein.
 

@@ -49,7 +49,7 @@
         pos: { x: 40, y: 540 }, status: 'online', pingMs: 12,
       },
       {
-        id: 'gw', kind: 'gateway', name: 'SECUREaP-GATEWAY', model: 'Cudy WR3000 v1',
+        id: 'gw', kind: 'gateway', name: 'Beispiel-GATEWAY', model: 'Cudy WR3000 v1',
         pos: { x: 360, y: 40 }, status: 'online',
         lanIp: '10.10.10.1', wanIp: '172.20.16.1', uptime: '8d 9h',
         cpu: 7, mem: 48, cpuHist: hist(8, 10, 32), memHist: hist(46, 3, 32),

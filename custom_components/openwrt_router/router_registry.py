@@ -1163,6 +1163,27 @@ class RouterRegistry:
         )
         self.schedule_save()
 
+    def accept_hardware(self, entry_id: str) -> None:
+        """The owner replaced the device (replace_engine): forget the old one.
+
+        The next poll learns the new hardware, so the record is no longer
+        flagged ``changed``. Id, history and backups stay.
+        """
+        rid = self._entry_map.get(entry_id)
+        if rid is None:
+            return
+        record = self._records[rid]
+        identity = record.identity
+        self._records[rid] = replace(
+            record,
+            identity=replace(
+                identity,
+                fingerprint=HardwareFingerprint(),
+                identity_flags=identity.identity_flags - {IdentityFlag.CHANGED},
+            ),
+        )
+        self.schedule_save()
+
     # -- orphaning / adoption ----------------------------------------------------------------
 
     def _orphan(self, rid: str, reason: str) -> RouterRecord:

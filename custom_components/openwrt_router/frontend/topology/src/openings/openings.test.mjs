@@ -155,7 +155,7 @@ test('port forwards can be switched where the option is on, else the way there i
   assert.match(line('Alter Test'), /Der Dienst dahinter antwortet nicht mehr/);
   assert.doesNotMatch(line('Spiel 3074'), /<button/);
   assert.match(html, /Fehlt ein Knopf, ist der Schalter/);
-  assert.match(render(M.OpeningsCard, await mock('none')), /Option „Portfreigaben als Schalter“ einschalten/);
+  assert.match(render(M.OpeningsCard, await mock('none')), /Option „Portfreigaben schalten, anlegen und löschen“ einschalten/);
   assert.match(render(M.OpeningsCard, { routers: [M.mockRouter({ switches: [] })] }), /keine Portfreigabe zum Schalten/);
   assert.doesNotMatch(render(M.OpeningsCard, await mock('unreadable')), /<button[^>]*>Ausschalten/);
   assert.match(render(M.OpeningsCard, await mock('default')).split('<details')[0], /Ausgeschaltet · „Webseite“.*aria-label="Portfreigabe Webseite einschalten"/s);
@@ -170,4 +170,20 @@ test('a button only where it is surely this port forward; none is lost, the orde
   // the switch asked the router later than the list, or knows one the list does not
   assert.deepEqual(lines([a], [], [sw('a', false), sw('c', false)]), [['A', false, 'a'], ['Nc', false, 'c']]);
   assert.deepEqual(lines([a], undefined, null), [['A', true, null]]);
+});
+
+test('the tiles say what a value means', () => {
+  const r = over => M.mockRouter(over);
+  const at = { ip: '203.0.113.50', checked_at: 1 };
+  const behind = M.addressFact(r({ upstream: 'router', internet_address: at }));
+  assert.equal(behind.value, '203.0.113.50');
+  assert.match(behind.note, /auch dort eingetragen.*Geprüft am/);
+  assert.match(M.addressFact(r({ upstream: 'router', internet_address: null })).value, /private IPv4-Adresse/);
+  assert.match(M.ipv6Fact(r({ upstream: 'router', ipv6_state: 'no_answer' })).note, /am Router davor/);
+  assert.match(M.ipv6Fact(r({ upstream: 'none', ipv6_state: 'no_answer' })).note, /Anbieter/);
+  assert.equal(M.ipv6Fact(r({ ipv6: false, ipv6_state: 'unknown' })).value, 'nicht bekannt');
+  const upnp = over => M.upnpFact(r({ upnp: { state: 'on', readable: true, secure: true, openings: [], ...over } }));
+  assert.equal(upnp({ state: 'absent' }).good, true);
+  assert.equal(upnp({}).good, undefined);
+  assert.match(upnp({ secure: false }).note, /sicheren Modus/);
 });

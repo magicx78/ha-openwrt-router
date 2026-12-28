@@ -49,6 +49,5 @@
   "{0} Nur wenn dort etwas ruckelt: Gerät oder Router etwas umstellen.": "{0} Only if something stutters there: move the device or the router a little.",
   "{0} Abbrüche an {1} von 7 Tagen": "{0} dropouts on {1} of 7 days",
   "Ø {0} dBm · {1} schwach · Anmeldefehler {2} · DHCP {3} · abgelehnt {4} · Infrastruktur {5}": "Ø {0} dBm · {1} weak · sign-in errors {2} · DHCP {3} · refused {4} · infrastructure {5}",
-  " ({0} Uhr)": " ({0}:00)",
-  "{0} Uhr": "{0}:00"
+  " ({0} Uhr)": " ({0}:00)"
 }
