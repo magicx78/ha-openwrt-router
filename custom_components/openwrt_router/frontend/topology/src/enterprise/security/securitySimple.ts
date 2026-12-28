@@ -117,7 +117,7 @@ function deviceName(devices: Device[], who: string | null): string | null {
 
 function whereText(i: Incident, devices: Device[]): string {
   const router = i.routerId ? routerName(i.routerId) : null;
-  const name = i.clientRole ? CLIENT_ROLE_LABEL[i.clientRole] : i.clientName ?? deviceName(devices, i.client);
+  const name = (i.clientRole && CLIENT_ROLE_LABEL[i.clientRole]) || (i.clientName ?? deviceName(devices, i.client));
   // no pseudonyms here: they say nothing to the reader
   const device = name && i.client && name !== i.client ? `${name} (${i.client})` : name ?? i.client;
   // an address of no known device may be anywhere, also in the internet

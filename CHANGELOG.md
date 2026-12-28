@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Security Center nennt auch deine eigenen Router beim Namen,** wenn ein Hinweis zu DNS-Anfragen einen von ihnen
+  betrifft, und sagt dazu, dass es kein fremdes Gerät ist.
+
 ## [1.73.0] - 2026-12-28
 
 ### Added

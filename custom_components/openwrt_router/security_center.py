@@ -3836,7 +3836,7 @@ class SecurityCenter:
         return record.name if record else None
 
     def _ip_role(self, client: str | None) -> str | None:
-        """``router`` or ``home_assistant`` if the address is one of our own.
+        """``router``, ``own_router`` or ``home_assistant`` for our own address.
 
         127.0.0.1 is the router that wrote the log line. Without this the
         user looks for a device that is no foreign one.
@@ -3850,12 +3850,28 @@ class SecurityCenter:
             _client_ip(getattr(api, "local_ip", None)),
             _client_ip(self.settings.get("syslog_host")),
         }
-        return "home_assistant" if _client_ip(client) in own - {None} else None
+        if _client_ip(client) in own - {None}:
+            return "home_assistant"
+        return "own_router" if self._own_router(client) is not None else None
+
+    def _own_router(self, ip: str | None) -> Any:
+        """The coordinator of our router at ``ip`` (a finding of another router)."""
+        if (wanted := _client_ip(ip)) is None:
+            return None
+        for coordinator in self._entries.values():
+            host = getattr(getattr(coordinator, "api", None), "_host", None)
+            if isinstance(host, str) and _client_ip(host) == wanted:
+                return coordinator
+        return None
 
     def _ip_name(self, ip: str | None) -> str | None:
         """Name of the device that holds the DHCP lease of ``ip`` (from memory)."""
         if ip is None:
             return None
+        if (router := self._own_router(ip)) is not None:
+            title = getattr(getattr(router, "config_entry", None), "title", None)
+            if isinstance(title, str) and title:
+                return title
         for coordinator in self._entries.values():
             leases = getattr(getattr(coordinator, "data", None), "dhcp_leases", None)
             for mac, lease in (leases if isinstance(leases, Mapping) else {}).items():

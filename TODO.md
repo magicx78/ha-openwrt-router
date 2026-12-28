@@ -69,7 +69,10 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
-  Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
+  Mit 1.73.0 zeigt die Bewertung 65 statt 45 (2026-12-28); steigt sie auf über 90, wenn die alten Hinweise weg sind?
+  (Security Center)
+- [ ] **DNS-Hinweise zu eigenen Access Points beobachten:** Am 2026-12-28 fragten zwei Access Points kurz nach vielen nicht
+  vorhandenen Namen, Ursache offen. Kommt das wieder, die Namen im Log des Gateways ansehen. (Security Center)
 - [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
   Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
   (Durchgang 1.72.0)
