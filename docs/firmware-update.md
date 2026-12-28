@@ -70,8 +70,9 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
 - Auf Routern ohne `apk` (bis OpenWrt 24.10) kann die Liste der verlorenen Dateien auch solche nachinstallierter
   Pakete nennen, und Änderungen an Paketdateien fehlen dort.
 - Pakete aus fremden Quellen kennt er nicht; `owut` lehnt das Update dann ab.
-- Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab; Geräte mit 64 MB
-  Arbeitsspeicher erreichen das nicht.
+- Das Image liegt vor dem Einspielen im Arbeitsspeicher. Unter 32 MB frei lehnt die Prüfung ab. Geräte mit 64 MB
+  Arbeitsspeicher erreichen das nie; ist `/tmp` insgesamt kleiner als 32 MB, sagt die Karte das sofort (`no_memory`) und fragt den
+  Router gar nicht erst.
 - Auf Radarkanälen sendet 5 GHz nach dem Neustart erst nach der vorgeschriebenen Wartezeit, je nach Kanal bis zu
   10 Minuten. „Fertig“ kommt schon vorher. Danach kann der Kanal ein anderer sein als vor dem Neustart.
 - Router ohne eigenen Weg ins Internet können das Update nicht laden.
@@ -109,8 +110,9 @@ Bis einschließlich „Bauen“ ändert ein Fehler nichts am Router; das geladen
    25.12.6 auf 25.12.7: „owut“ war da, Backup, Bauen und Laden 1 min 34 s, Einspielen, Neustart und Kontrolle
    2 min 9 s. Pakete, WLAN-Netze und Dienste in Ordnung; die 5-GHz-Module sendeten erst nach der Radar-Wartezeit
    (geprüft 12 Minuten nach dem Start). Andere Modelle sind nicht geprüft.
-4. Dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von selbst zurückkommen), zuletzt den
-   Hauptrouter.
+4. Dann einen Router, an dem ein anderer per Mesh hängt (der muss danach von selbst zurückkommen), danach einen, an dem
+   weitere per Kabel hängen, zuletzt den Hauptrouter. Das Ja des Nutzers für alle drei kam am 2026-12-28, sie stehen in
+   `FIRMWARE_TRIAL`. Immer nur einer; der nächste erst, wenn alle Geräte und Dienste zurück sind.
 5. Erst dann `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
 
 Code: `firmware_model.py` (Regeln), `firmware_shell.py` (Befehle), `firmware_engine.py` (Ablauf, Riegel),

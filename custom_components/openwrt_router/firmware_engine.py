@@ -55,6 +55,7 @@ from .core_models import (
     binding_checksum,
 )
 from .firmware_model import (
+    BLOCK_NO_MEMORY,
     BLOCK_NOT_RELEASED,
     FINAL,
     WRITING,
@@ -62,6 +63,7 @@ from .firmware_model import (
     Step,
     judge,
     place,
+    too_small,
 )
 from .heal_guard import TARGET_SYSTEM, ManualAction, async_manual_action
 from .release_check import RouterFacts
@@ -81,6 +83,9 @@ FIRMWARE_TRIAL: Final = frozenset(
     {
         "fb19340905ff7a2918f4cc77efc196b9eabfae8e36d89f3b0a00a613a40fb860",
         "e691ea90a06d4b9371f557b68ed4a881b69fd9b4b0352259775f5555376bfdc1",
+        "b615932f0ac5264afaf7f011542243251f8dab05f0e64f129494d1dffc3edd13",
+        "e37fc6db19e202c805f4ecdc3d17fb2ea91e06238cc977d9be2ca4418edd82ca",
+        "e7f61cd4e0f382f792d4a98f634a055debb7b0e259504ee18024dc0716bd99d1",
     }
 )
 
@@ -256,13 +261,17 @@ class FirmwareUpdater:
             info = getattr(coordinator, "router_info", None) or {}
             facts, verdict = RouterFacts.from_router_info(info), monitor.verdict(info)
             online = coordinator is not None and coordinator.last_update_success
+            blocked = judge(facts, verdict, bool(online))
+            tmpfs = getattr(getattr(coordinator, "data", None), "tmpfs", None)
+            if blocked is None and too_small(tmpfs, shell.MIN_FREE_KB):
+                blocked = BLOCK_NO_MEMORY
             found.append(
                 Candidate(
                     entry.entry_id,
                     entry.title,
                     facts.version,
                     verdict.latest,
-                    judge(facts, verdict, bool(online)),
+                    blocked,
                 )
             )
             nodes[entry.entry_id] = router_node_id(

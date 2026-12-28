@@ -80,6 +80,14 @@ test('first runs are over: no hint at a button that is not there', () => {
   assert.doesNotMatch(out, /Erster Einsatz|Knopf „Aktualisieren“/);
 });
 
+test('too little memory: says why and that no later version changes it', () => {
+  const routers = M.MOCK_FIRMWARE.routers.map(r => (r.blocked === null ? { ...r, blocked: r.entry_id === 'e4' ? 'no_memory' : 'current' } : r));
+  const markup = card({ ...M.MOCK_FIRMWARE, trial: true, routers });
+  assert.match(text(markup), /1 von 5 Routern hat ein Update.*nicht per Klick.*zu wenig Arbeitsspeicher.*nur von Hand/);
+  assert.doesNotMatch(text(markup), /noch nicht freigegeben|spätere/);
+  assert.deepEqual(buttons(markup), []);
+});
+
 test('only administrators get the card and the tab', () => {
   assert.equal(card(M.MOCK_FIRMWARE, false), '');
   assert.doesNotMatch(html('FirmwareTab', { api: M.createMockFirmwareApi('default', 1, false), initial: M.MOCK_FIRMWARE }), /<button/);

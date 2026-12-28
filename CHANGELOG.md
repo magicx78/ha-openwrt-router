@@ -44,6 +44,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   `wl0-ap0` statt `phy0-ap0` nennt.
 - **Router-Updates:** Kein Hinweis mehr auf einen Knopf „Aktualisieren“, den es gerade nicht gibt, und kein Haken in
   „Einfach“, nur weil ein früherer Lauf fertig ist.
+- **Router-Updates:** Ein Gerät mit zu wenig Arbeitsspeicher hieß „noch nicht freigegeben“. Jetzt steht dort, warum das
+  Update nicht per Klick geht und auch mit einer späteren Version nicht kommt.
 - **Kanalplan und Reparaturhinweis** behaupteten, die Integration stelle nie einen Kanal um. Die automatische Kanalwahl
   tut das, wenn ein Administrator sie eingeschaltet hat.
 - **Fehlende Texte** in Zeitreise und Diagnose (KI-Zugang, „wifi disassoc“ und andere Log-Einträge).
@@ -54,6 +56,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - **Graue Punkte der Netzwerkdiagnose erklären sich:** Der Grund steht dabei, und wo ein Schalter hilft, ist er gleich da.
   „Mehr Messziele einrichten“ entfällt. IPv6 ist „nicht zutreffend“, wo es keines gibt.
+
+- **Router-Updates per Klick** sind für die nächsten Router im beaufsichtigten Einsatz offen, weiter nur mit Backup.
 - **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
   „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
   riskante Aktionen“ ohne Wert ist weg.
