@@ -139,8 +139,13 @@ async def test_a_change_is_taken_back_and_put_in_again(w: World) -> None:
     assert first["redo"] == undo["id"]
     await w.log.async_undo(first["redo"], by(), confirmed=True)
     assert w.truth[("gw", "r1")] == "open"
-    # offered once: at the newest row, not at the first one as well
-    assert [r["status"] for r in await w.rows()] == ["undoable", "back", "superseded"]
+    # and once more, at the row of the change itself: "Einfach" shows only that
+    first = (await w.rows())[-1]
+    assert (first["id"], first["status"]) == (row["id"], "undoable")
+    await w.log.async_undo(first["id"], by(), confirmed=True)
+    first = (await w.rows())[-1]
+    assert w.truth[("gw", "r1")] is None
+    assert first["status"] == "back" and first["redo"] == (await w.rows())[0]["id"]
 
 
 async def test_only_the_newest_change_of_a_thing_can_be_taken_back(w: World) -> None:

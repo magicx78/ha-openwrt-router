@@ -174,6 +174,7 @@ BUNDLE_VERSIONS = {
     "28169c2d9e7d989e723d5abfc039e05060f6e3a973032a0ef7b3c37b5f385bd7": "20261228-changes-1",
     # the same on top of 1.73.0, with single VPN accesses and DDNS entries
     "33c9a919bc492d9dd8a0473921d631d93521916218cc18689c38218e02ab0e2e": "20261228-changes-2",
+    "a2b00c2ca639c0d6be4a518dcbbad905d446180ab105e8e912cf8e13ae4d7c7c": "20261228-changes-3",
 }
 
 CDN_HOSTS = (
