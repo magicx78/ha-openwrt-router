@@ -93,6 +93,15 @@ blueprint:
           default: false
           selector:
             boolean:
+        only_if:
+          name: Nur anzeigen, wenn
+          description: >
+            Für Lampen, die manchmal etwas anderes zeigen, zum Beispiel die Mülltonne von
+            morgen. Solange die Bedingung nicht stimmt, lässt die Ampel die Lampe in Ruhe.
+            Leer lassen, wenn es so etwas nicht gibt.
+          default: []
+          selector:
+            condition:
         network_light:
           name: Netz-Ampel
           description: Nur ändern, wenn du den Sensor „Netz-Ampel“ umbenannt hast.
@@ -182,6 +191,8 @@ variables:
 
 conditions:
   - "{{ lamps | count > 0 and (come_back or why != 'went_off') }}"
+  - condition: and
+    conditions: !input only_if
 
 actions:
   - if: "{{ why == 'test' }}"
@@ -223,12 +234,17 @@ actions:
         target:
           entity_id: "scene.{{ test_scene }}"
     else:
-      # Lamps that show something now.
+      # Lamps that show something now. Several can go off or come back at the same
+      # moment. Each one restarts this automation, so the last run sees to all of them.
       - repeat:
           for_each: >-
             {% set back = trigger.entity_id if why in ['lamp_back', 'went_off'] else none %}
             {% set ns = namespace(rows=[]) %}
-            {% for l in lamps if l.level > 0 and back in [none, l.id]
+            {% for l in lamps if l.level > 0
+                 and (back in [none, l.id]
+                      or (why == 'went_off' and is_state(l.id, 'off'))
+                      or (why == 'lamp_back'
+                          and (now() - states[l.id].last_changed).total_seconds() < 10))
                  and not (why == 'evening' and is_state(l.id, 'off')) %}
               {% set ns.rows = ns.rows + [l] %}
             {% endfor %}

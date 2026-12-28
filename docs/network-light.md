@@ -38,6 +38,7 @@ Code: `lamp_model.py` (Regeln), `lamp_entities.py` (Sensor),
 | Nachts | schwach, 22 bis 7 Uhr, 5 % | schwach leuchten, nichts anzeigen oder wie am Tag |
 | Helligkeit am Tag | 60 % | |
 | Wieder einschalten, wenn die Lampe ausgeht | aus | Für LEDs, die sich selbst ausschalten, zum Beispiel in einem Wandschalter nach dem Antippen |
+| Nur anzeigen, wenn | leer | Für Lampen, die manchmal etwas anderes zeigen, zum Beispiel die Mülltonne von morgen: Solange die Bedingung nicht stimmt, lässt die Ampel die Lampe in Ruhe. Zusammen mit „Wieder einschalten“ übernimmt sie danach von selbst, wenn die andere Anzeige die Lampe ausschaltet |
 
 Schaltest du die Lampe von Hand aus, bleibt sie aus, bis sich die Farbe ändert oder die Nacht endet.
 

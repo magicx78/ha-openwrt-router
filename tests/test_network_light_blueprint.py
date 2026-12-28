@@ -301,7 +301,9 @@ async def test_several_lamps_at_once(tmp_path: Path) -> None:
         # the third one comes back during the trouble
         hass.states.async_set(gone, "off", {"supported_color_modes": COLOUR})
         await hass.async_block_till_done()
-        assert did[2:] == [(gone, "turn_on")]
+        # those that changed just now are told once more, which changes nothing
+        assert (gone, "turn_on") in did[2:]
+        assert {service for _, service in did[2:]} == {"turn_on"}
         await show(hass, "green")
         assert hass.states.get(LAMP).attributes["color_temp_kelvin"] == 2700
         assert hass.states.get(spot).state == "off"
@@ -328,3 +330,48 @@ async def test_no_loop_while_there_is_nothing_to_show(tmp_path: Path) -> None:
         await asyncio.sleep(0.3)
         await hass.async_block_till_done()
         assert len(lamp.did) <= 2
+
+
+@pytest.mark.parametrize("before", ["on", "unavailable"])
+async def test_lamps_that_go_off_or_come_back_together(
+    tmp_path: Path, before: str
+) -> None:
+    """One script switches all LEDs off, or one router brings them all back."""
+    leds = [f"light.led_{n}" for n in range(4)]
+    async with ampel(tmp_path, lamp=leds, come_back=before == "on") as (hass, _lamp):
+        lit: set[str] = set()
+
+        async def serve(call: ServiceCall) -> None:
+            await asyncio.sleep(0.01)  # a real lamp takes a moment
+            ids = call.data["entity_id"]
+            lit.update([ids] if isinstance(ids, str) else ids)
+
+        hass.services.async_register("light", "turn_on", serve)
+        for led in leds:
+            hass.states.async_set(led, before, {"supported_color_modes": COLOUR})
+        await show(hass, "red")
+        lit.clear()
+        for led in leds:
+            hass.states.async_set(led, "off", {"supported_color_modes": COLOUR})
+        await asyncio.sleep(0.4)
+        await hass.async_block_till_done()
+        assert lit == set(leds)
+
+
+async def test_something_else_uses_the_lamp(tmp_path: Path) -> None:
+    """With a condition the network light keeps its hands off, then takes over."""
+    helper = "input_select.anzeige"
+    async with ampel(
+        tmp_path,
+        come_back=True,
+        only_if=[{"condition": "state", "entity_id": helper, "state": "keine"}],
+    ) as (hass, lamp):
+        hass.states.async_set(helper, "Papier")
+        await show(hass, "green", "red")
+        assert lamp.did == []
+        # the other display ends and switches the lamp off
+        hass.states.async_set(helper, "keine")
+        lamp.set("off")
+        await asyncio.sleep(0.15)
+        await hass.async_block_till_done()
+        assert lamp.did == [(RED, 60)]

@@ -9,7 +9,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Netz-Ampel** ([docs/network-light.md](docs/network-light.md)): neuer Sensor `sensor.openwrt_network_light` für das ganze
   Heimnetz, grün, gelb oder rot, mit dem Grund in einem Satz. Kurze Aussetzer ändern nichts. Mit dem Blueprint
   „Netz-Ampel“ zeigen es eine oder mehrere Lampen: nur auswählen, nachts dimmen sie, ohne Farbe geht es auch, und auf Wunsch
-  melden sie sich nur bei Störungen und sind danach wieder wie vorher. Kein zusätzlicher Router-Aufruf.
+  melden sie sich nur bei Störungen und sind danach wieder wie vorher. Zeigt eine Lampe manchmal etwas anderes (zum Beispiel die
+  Mülltonne von morgen), hält sich die Ampel per Bedingung zurück. Kein zusätzlicher Router-Aufruf.
 
 ### Fixed
 
