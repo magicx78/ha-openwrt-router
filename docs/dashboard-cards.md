@@ -114,6 +114,24 @@ MAC-Adresse geht in jeder Schreibweise (`02:00:5e…`, `02-00-5E…`, `0200.5e�
 vier Zeichen. Auch Geräte, die gerade nicht verbunden sind, erscheinen, wenn Home Assistant einen
 Geräte-Tracker dieser Integration für sie hat. Antippen klappt die Einzelheiten auf.
 
+## Geräte ordnen
+
+In der Topologie-Karte steht über der Liste im Reiter „Geräte“, wer gezeigt wird und in welcher Reihenfolge:
+
+- **Online, Offline, Alle.** „Alle“ zeigt zuerst die verbundenen Geräte, dann die anderen. Die Zahl am Reiter
+  „Geräte“ meint immer die verbundenen.
+- **Name, Zuletzt verbunden, Router, Empfang.** „Empfang“ beginnt mit dem schwächsten. Bei „Offline“ gibt es
+  „Zuletzt gesehen“ (Vorgabe, das zuletzt gegangene zuerst) und „Name“.
+
+Die große Karte hat bei „Alle Geräte“ dieselbe Sortierung und den Filter „Offline“; „Alle“ meint dort alle
+verbundenen. Der Browser merkt sich die Wahl, sie gilt für alle Karten darin.
+
+„Offline“ kennt nur Geräte, für die Home Assistant einen eingeschalteten Geräte-Tracker dieser Integration hat. Die
+Zeit kommt aus dessen Attribut `last_seen` und bleibt bei einem Neustart erhalten (nach einem Absturz können bis zu
+15 Minuten fehlen). War ein Gerät schon weg, bevor die Version mit dieser Funktion lief, ist seine Zeit noch nicht
+bekannt: Es steht am Ende der Liste. „Zuletzt verbunden“ zählt die Zeit an dem Router, an dem das Gerät gerade hängt,
+und beginnt nach einem Neustart von Home Assistant neu.
+
 ## Gut zu wissen
 
 - **Wer sieht die Karten?** Sie lesen dieselben Daten wie das Netzwerk-Panel, also nur Administratoren.

@@ -59,6 +59,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 
 - [ ] **DynDNS-Adressprüfung hinter der FRITZ!Box ansehen:** Steht nach etwa einer Stunde unter „VPN & DynDNS“ bei
   jedem Eintrag „ja“? Nur ansehen. (Fernzugriff)
+- [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
+  Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -603,6 +605,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   dort, nicht im Panel).
 
 ### Offen aus den Dashboard-Karten (1.60.0)
+
+- [x] **Geräte ordnen:** Online, Offline, Alle; sortiert nach Name, Zeit, Router, Empfang, in Topologie- und großer
+  Karte. Im Browser mit erfundenen Daten geprüft (2026-12-28, Handy- und Rechnerbreite, Deutsch und Englisch).
 
 - [x] **Router-Positionen für alle:** ein Administrator speichert die Anordnung der Topologie, eine eigene Anordnung
   im Browser geht vor. Im Browser mit simulierten Daten geprüft.

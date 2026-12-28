@@ -11,9 +11,9 @@ import {
 import { dashboardForm, stub } from './configForm';
 import { h, icon, sparkline, type Child } from './dom';
 
-type DeviceFilter = 'all' | 'wifi' | 'cable' | 'weak';
+type DeviceFilter = 'all' | 'wifi' | 'cable' | 'weak' | 'away';
 const FILTERS: Array<[DeviceFilter, string]> = [
-  ['all', 'Alle'], ['wifi', 'WLAN'], ['cable', 'Kabel'], ['weak', 'Schwacher Empfang'],
+  ['all', 'Alle'], ['wifi', 'WLAN'], ['cable', 'Kabel'], ['weak', 'Schwacher Empfang'], ['away', 'Offline'],
 ];
 const WIDE: SectionKey[] = ['status', 'routers', 'devices', 'switches'];
 
@@ -187,20 +187,23 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
   private devices(all: DeviceRow[], data: TopologyData): Child {
     const router = this.routers(data).find(r => r.id === this.routerFilter);
     if (!router) this.routerFilter = '';
-    const pool = router ? all.filter(d => d.routerId === router.id) : all;
+    const here = router ? all.filter(d => d.routerId === router.id) : all;
+    // An absent device belongs to no router.
+    const pool = router ? here : [...here, ...this.away(all, this.filter === 'away')];
     const match: Record<DeviceFilter, (d: DeviceRow) => boolean> = {
-      all: () => true, wifi: d => d.link === 'wlan', cable: d => d.link === 'kabel', weak: isWeak,
+      all: d => d.kind !== 'away', away: d => d.kind === 'away', wifi: d => d.link === 'wlan', cable: d => d.link === 'kabel', weak: isWeak,
     };
-    const rows = pool.filter(match[this.filter]).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
+    const { rows, sort, bar } = this.ordered(pool.filter(match[this.filter]), this.filter === 'away' ? 'offline' : 'online');
     const first = this.config.rows * 2;
     const shown = this.allDevices ? rows : rows.slice(0, first);
     const chip = (key: string, label: string, on: boolean, act: () => void): HTMLElement =>
       h('button', { class: `chip ${on ? 'on' : ''}`, 'aria-pressed': String(on), 'data-k': `chip:${key}`, onClick: () => { act(); this.update(); } }, label);
     return [
       h('div', { class: 'chips' },
-        FILTERS.map(([key, label]) => chip(key, `${label} (${pool.filter(match[key]).length})`, this.filter === key, () => { this.filter = key; })),
+        FILTERS.filter(([key]) => key !== 'away' || !router).map(([key, label]) => chip(key, `${label} (${pool.filter(match[key]).length})`, this.filter === key, () => { this.filter = key; })),
         router && chip('router', `Nur ${router.name} ✕`, true, () => { this.routerFilter = ''; })),
-      rows.length ? h('div', { class: 'list' }, shown.map(d => this.deviceRow(d, 'all'))) : h('p', { class: 'note' }, 'Keine Geräte.'),
+      bar,
+      rows.length ? h('div', { class: 'list' }, shown.map(d => this.deviceRow(d, 'all', this.sortValue(d, sort)))) : h('p', { class: 'note' }, 'Keine Geräte.'),
       rows.length > first && h('button', {
         class: 'more', 'data-k': 'more-devices', onClick: () => { this.allDevices = !this.allDevices; this.update(); },
       }, this.allDevices ? 'Weniger anzeigen' : `Alle ${rows.length} anzeigen`),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
@@ -24,6 +25,7 @@ from custom_components.openwrt_router.device_tracker import (
 )
 from homeassistant.components.device_tracker import SourceType
 from homeassistant.core import CoreState
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 
 # ---------------------------------------------------------------------------
@@ -982,3 +984,77 @@ class TestNewDeviceEvent:
         started = hass.bus.async_listen_once.call_args.args[1]
         started(MagicMock())
         assert [e["mac"] for e in self._events(hass)] == [_MAC_X]
+
+
+class TestLastSeen:
+    """``last_seen`` of an absent device, also after a restart."""
+
+    MAC = "B8:27:EB:AA:BB:01"
+
+    @staticmethod
+    def _stored(value):
+        return SimpleNamespace(as_dict=lambda: {"last_seen": value})
+
+    async def _added(self, tracker, stored) -> None:
+        tracker.async_get_last_extra_data = AsyncMock(return_value=stored)
+        tracker.async_on_remove = MagicMock()
+        with (
+            patch(
+                "custom_components.openwrt_router.device_tracker."
+                "async_dispatcher_connect"
+            ),
+            patch.object(CoordinatorEntity, "async_added_to_hass", AsyncMock()),
+        ):
+            await tracker.async_added_to_hass()
+
+    def _away(self) -> OpenWrtClientTrackerEntity:
+        tracker = _make_tracker(
+            _coordinator([]), SimpleNamespace(entry_id="gw", options={})
+        )
+        tracker.hass = _make_hass()
+        return tracker
+
+    def test_only_an_absent_device_has_it(self):
+        """While home it would be a new value with every poll."""
+        client = {CLIENT_KEY_MAC: self.MAC, "hostname": "handy"}
+        coordinator = _coordinator([client])
+        entry = SimpleNamespace(entry_id="gw", options={})
+        tracker = _make_tracker(coordinator, entry)
+        tracker.hass = _make_hass()
+        seen = datetime(2026, 1, 2, 3, 4, 5, 678, tzinfo=UTC)
+        with patch(
+            "custom_components.openwrt_router.device_tracker.dt_util.utcnow",
+            return_value=seen,
+        ):
+            assert "last_seen" not in tracker.extra_state_attributes
+        coordinator.get_client_by_mac = lambda mac: None
+        assert tracker.is_connected  # hold
+        tracker._missing_since -= ROAM_HOLD_S
+        attrs = tracker.extra_state_attributes
+        assert attrs["connected"] is False
+        assert attrs["last_seen"] == "2026-01-02T03:04:05+00:00"
+        assert tracker.extra_restore_state_data.as_dict() == {
+            "last_seen": seen.isoformat()
+        }
+
+    @pytest.mark.asyncio
+    async def test_restored_after_a_restart(self):
+        tracker = self._away()
+        assert "last_seen" not in tracker.extra_state_attributes
+        await self._added(tracker, self._stored("2026-01-02T03:04:05+00:00"))
+        assert (
+            tracker.extra_state_attributes["last_seen"] == "2026-01-02T03:04:05+00:00"
+        )
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("value", [None, 5, "", "x", "2026-01-02T03:04:05"])
+    async def test_unusable_value_stays_unknown(self, value):
+        tracker = self._away()
+        await self._added(tracker, self._stored(value))
+        assert "last_seen" not in tracker.extra_state_attributes
+
+    @pytest.mark.asyncio
+    async def test_nothing_stored(self):
+        tracker = self._away()
+        await self._added(tracker, None)
+        assert tracker.extra_restore_state_data.as_dict() == {"last_seen": None}

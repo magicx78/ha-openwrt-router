@@ -48,6 +48,8 @@ BUNDLE_VERSIONS = {
     "4d61eec119209f6e98f490c8cee938e35cd500cbc9e6771212e62b30a44f44cb": "20261227-cards167-1",
     # remote access: VPN, DynDNS and port openings can be switched
     "61fb02b35c775c02e0acba9d1f513c70d40fa0efa36b088c8695161b2567b55d": "20261228-remote-1",
+    # device lists: online, offline, all and their order
+    "ced8425fb3755131935bcd42b924f610812c5111d6f7555dd0232b0b2c61cff9": "20261228-cards-sort2",
 }
 
 
