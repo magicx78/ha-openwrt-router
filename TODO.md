@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.80.1
+Stand: 2026-12-28 · Version: v1.81.0
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -19,7 +19,6 @@ Nutzers, in einem eigenen Pull-Request:
 
 | Funktion | Was bis zur Freigabe fehlt |
 | :--- | :--- |
-| Router-Updates per Klick | WLAN an zwei Access Points nach dem Update prüfen, dann Riegel öffnen |
 | Adressbereich, Optionen und Verteiler ändern (DHCP) | Eine kleine Änderung an einem Router und zurück; feste Adressen sind frei |
 | Internet-Pause je Gerät | Abnahme am Hauptrouter |
 | Router ersetzen | erster Lauf auf einem echten Gerät; in der virtuellen Maschine ist der ganze Weg geprüft |
@@ -87,9 +86,6 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
-- [ ] **Router-Updates per Klick, nächste Stufe:** Sechs echte Router sind gelungen (`FIRMWARE_TRIAL`), auch der Hauptrouter
-  und ein Gerät mit 64 MB über Funk. Offen: das 5-GHz-WLAN an zwei Access Points mit einem Handy prüfen, dann
-  `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
 
 ## Braucht die echte Anlage
 
@@ -305,15 +301,7 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-Kann sofort gebaut werden.
-
-- [ ] **Autostart eigener Dienste geht beim Update verloren, ohne dass die Prüfung es sagt:** Stehen eigene Skripte in
-  `/etc/sysupgrade.conf`, bleiben sie erhalten, ihr Link in `/etc/rc.d` aber nicht. `check_command` lässt `/etc/rc.d`
-  bei der Liste der verlorenen Dateien bewusst weg. Eingeschaltete Dienste, die zu keinem Paket gehören, nennen.
-  (Router-Updates per Klick)
-- [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
-  wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
-  (Router-Updates per Klick)
+Kann sofort gebaut werden. Zurzeit nichts offen.
 
 ## In einem eigenen Thread oder Pull-Request
 

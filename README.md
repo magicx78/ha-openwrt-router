@@ -312,7 +312,7 @@ Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Ver
 
 ➡️ [Regeln, Gründe und Grenzen](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/openwrt-release-check.md)
 
-**Updates per Klick (noch gesperrt):** Das Panel hat die Karte „Router-Updates“ für einen oder alle Router, mit oder ohne Backup vorher. Sie zeigt schon, was möglich wäre. An einzelnen ausgewählten Test-Routern hat der Ablauf geklappt; für alle anderen lässt sich noch nichts starten. ➡️ [So läuft ein Update](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/firmware-update.md)
+**Updates per Klick:** Die Karte „Router-Updates“ im Panel aktualisiert einen oder alle Router, mit oder ohne Backup vorher, nur für Administratoren. Vor dem Start prüft sie jeden Router und zeigt, welche eigenen Dateien verloren gehen. Erprobt an sechs echten Routern von drei Modellen. Ein Router, der danach nicht mehr startet, lässt sich nur am Gerät retten. ➡️ [So läuft ein Update](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/firmware-update.md)
 
 ### 🔍 Automatische Erkennung
 

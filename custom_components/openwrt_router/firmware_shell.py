@@ -147,16 +147,22 @@ def check_command(version: str) -> str:
         'sysupgrade -u -o -l 2>/dev/null | grep -vxFf "$W.keep" >"$W.all"; '
         # Files of a package come back with it ("/": an empty list matches all).
         # Those somebody changed do not; sysupgrade never names them.
-        'echo / >"$W.pkg"; : >"$W.mod"; if command -v apk >/dev/null; then '
+        'echo / >"$W.pkg"; : >"$W.mod"; : >"$W.svc"; if command -v apk >/dev/null; then '
         'tr "\\n" "\\0" <"$W.all" | xargs -0 -r apk info --who-owns 2>/dev/null | '
         "sed -n 's# is owned by .*##p' | sed 's#^/*#/#' >>\"$W.pkg\"; "
         "apk audit --full 2>/dev/null | sed -n 's#^U /*#/#p' | "
-        'grep -vxFf "$W.keep" >"$W.mod"; fi; '
-        '{ grep -vxFf "$W.pkg" "$W.all"; cat "$W.mod"; } | sort -u | '
+        'grep -vxFf "$W.keep" >"$W.mod"; '
+        # A service of one's own stays when it is in /etc/sysupgrade.conf, but
+        # the link that starts it at boot does not come back.
+        "for L in /etc/rc.d/S*; do S=/etc/init.d/${L##*/S??}; "
+        'grep -qxF "$S" "$W.keep" && ! grep -qxF "$L" "$W.keep" && '
+        '! apk info --who-owns "$S" 2>/dev/null | grep -q " is owned by " && '
+        'echo "$L"; done >"$W.svc"; fi; '
+        '{ cat "$W.svc"; { grep -vxFf "$W.pkg" "$W.all"; cat "$W.mod"; } | sort -u | '
         "grep -v -e '^/etc/rc.d/' -e '^/usr/lib/opkg' -e '^/lib/apk/' "
-        "-e '^/etc/apk/' | "
+        "-e '^/etc/apk/'; } | "
         f'head -n {MAX_LOST_FILES} | sed "s/^/{REPLY} lost /"; '
-        'rm -f "$W.keep" "$W.all" "$W.pkg" "$W.mod"; fi; '
+        'rm -f "$W.keep" "$W.all" "$W.pkg" "$W.mod" "$W.svc"; fi; '
         f'owut check --version-to {to} >"$W.out" 2>&1; R=$?; '
         'tail_log "$W.out"; grep -q "were downgraded" "$W.out" && D=1; '
         'rm -f "$W.out"; [ "$R" = 0 ] || fail check_failed; '

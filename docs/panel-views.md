@@ -37,7 +37,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Selbstheilung | Eine Wahl für alle Router, geführte Reparatur; Reparieren noch gesperrt | Tab „Self-Healing“: dazu je Router, Grenzen, Probelauf ([self-healing.md](self-healing.md), Abschnitt 19) |
 | Verbindung der Router | Karte: wo es klemmt, was zu tun ist; ein Administrator schaltet die Prüfung ein | „Netzwerkdiagnose“ unter „Enterprise“: Antwortzeit, Jitter, Verlust, Grund ohne Test ([network-diagnostics.md](network-diagnostics.md), Abschnitt 16) |
 | VPN und DynDNS (zwei Zeilen) | läuft oder nicht, wer verbunden ist, für Administratoren ein und aus, zusammen und einzeln; nur wenn es das gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen, DuckDNS-Einträge ([vpn-status.md](vpn-status.md), [remote-access.md](remote-access.md)) |
-| Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren; noch gesperrt | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
+| Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
 | Was wäre, wenn ein Router ausfällt? | in der Zeile „Router“ einen Router antippen: Internet weg?, was fällt aus, was wechselt, beste Reihenfolge ([router-outage.md](router-outage.md)) | Seitenfenster eines Routers und Tab „Was wäre, wenn“ unter „Enterprise“: alle Router nebeneinander, Sicherheit und Grundlage je Gerät |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 

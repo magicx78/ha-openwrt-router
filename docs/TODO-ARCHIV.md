@@ -341,6 +341,9 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   unvollständige Antwort noch einmal. Keine Lücke im Ablauf gefunden, 18 von 18 veränderten Images abgelehnt.
 - [x] Alle VM-Tests warten nach jedem Befehl, bis die Shell ihre Eingabezeile wieder zeigt. Vorher ging nach einem Neustart
   der Test-VM selten ein Befehl verloren (rot bei 1.76.0, nach neuem Start grün).
+- [x] 5-GHz-WLAN an zwei Access Points nach dem Update beobachtet: Geräte verbinden sich wieder (2026-12-28).
+- [x] Die Prüfung nennt eigene Dienste, die nach dem Update nicht mehr von selbst starten.
+- [x] **Freigegeben** (2026-12-28, `FIRMWARE_RELEASED = True`), nach sechs echten Routern von drei Modellen.
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 

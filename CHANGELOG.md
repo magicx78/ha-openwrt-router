@@ -4,6 +4,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.81.0] - 2026-12-28
+
+### Added
+
+- **OpenWrt-Updates per Klick sind freigegeben** ([docs/firmware-update.md](docs/firmware-update.md)): einen oder alle Router
+  aktualisieren, mit oder ohne Backup vorher, in „Einfach“ auf der Karte „Router-Updates“ und in „Experte“ unter
+  „Updates“. Nur für Administratoren und nur innerhalb derselben OpenWrt-Reihe. Erprobt an sechs echten Routern von drei
+  Modellen. Bei einem anderen Modell zuerst einen Router nehmen, den man notfalls am Gerät retten kann.
+- **Router-Update: Die Prüfung nennt jetzt auch eigene Dienste,** die nach dem Update nicht mehr von selbst starten.
+
 ## [1.80.1] - 2026-12-28
 
 ### Fixed
