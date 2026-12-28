@@ -284,6 +284,8 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   nach einem Router-Neustart „hat sich seine Adresse selbst gegeben“ bei Geräten, die nur noch nicht wieder gemeldet waren.
 - [x] **Feste Adressen für alle Router frei** (Entscheidung des Nutzers vom 28.12.2026), ab Werk aus. Bereich, Optionen und Verteiler
   bleiben gesperrt.
+- [x] Am echten Panel mit 1.78.0 angesehen (28.12.2026, nichts geändert): beide Fehlalarme weg, „Änderungen erlauben“ ist aus. Der Rat bei
+  einer Adresse, die ein anderes Gerät benutzt, war falsch und ist verbessert.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 

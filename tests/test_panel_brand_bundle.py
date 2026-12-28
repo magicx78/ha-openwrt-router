@@ -185,6 +185,8 @@ BUNDLE_VERSIONS = {
     "5731d33351078d6c86f1211d831b3ff83a3d8fc88ffe636dea13d6c2ca7ea601": "20261228-r177-1",
     # no router answers: the page says so
     "3f3a389106b9627b331401ec83f7dc78891f22171a0822e594bb2d9ecc57adc7": "20261228-rr2-2",
+    # DHCP: better advice for an address used by another device
+    "cd92b8f6bad95aaf37b5fe1a37fa063f2c0e58e805007757ef97694f220015a5": "20261228-dhcptext-1",
 }
 
 CDN_HOSTS = (

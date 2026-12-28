@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **„Adressen im Netz“, Adresse von einem anderen Gerät benutzt:** Der Hinweis riet, das Gerät vom Netz zu trennen. Oft ist es
+  dasselbe Gerät, nur neu eingerichtet oder mit neuer Netzwerkkarte. Das sagt er jetzt und erklärt, wie du den Eintrag erneuerst.
+
 ## [1.78.0] - 2026-12-28
 
 ### Fixed

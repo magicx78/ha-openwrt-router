@@ -85,6 +85,10 @@ test('a finding has plain words and its button', () => {
   assert.match(words, /Zwei Router verteilen Adressen/);
   assert.match(words, /Router Dachboden soll keine mehr verteilen/);
   assert.equal(M.headline(s).tone, 'bad');
+  const taken = M.findingText({ kind: 'address_taken', tone: 'warn', data: { ip: '192.0.2.9', mac: 'a', other: 'b' }, fix: null }, s);
+  assert.match(taken.title, /192\.0\.2\.9 ist ein anderes Gerät eingetragen/);
+  assert.match(taken.advice, /neuer Netzwerkkarte.*veraltet/);
+  assert.doesNotMatch(taken.advice, /[Tt]renne/);
   assert.match(M.findingText({ ...two, data: { ...two.data, sure: false } }, s).title, /Vielleicht/);
 });
 

@@ -219,7 +219,7 @@ export function findingText(f: Finding, state: DhcpState): PlainFinding {
     case 'double_reserved':
       return { title: `Die Adresse ${data.ip} ist doppelt zugeordnet`, advice: `Sie gehört laut Router zu: ${(data.macs as string[]).map(m => nameOf(state, m)).join(', ')}. Damit kann der Dienst für Adressen beim nächsten Start ausfallen.`, action: 'Den zweiten Eintrag löschen' };
     case 'address_taken':
-      return { title: `Die Adresse ${data.ip} hat gerade ein anderes Gerät`, advice: `Sie ist ${nameOf(state, data.mac)} zugeordnet, benutzt wird sie von ${nameOf(state, data.other)}. Trenne dieses kurz vom Netz, dann bekommt es eine andere.`, action: '' };
+      return { title: `Für ${data.ip} ist ein anderes Gerät eingetragen`, advice: `Eingetragen ist ${nameOf(state, data.mac)}, benutzt wird die Adresse von ${nameOf(state, data.other)}. Ist das dasselbe Gerät, nur neu eingerichtet oder mit neuer Netzwerkkarte, ist der Eintrag veraltet: Schalte beim alten „Immer dieselbe Adresse“ aus und beim neuen ein. Sind es zwei Geräte, braucht eines eine andere Adresse.`, action: '' };
     case 'self_in_range':
       return { title: `${nameOf(state, data.mac)} hat sich seine Adresse selbst gegeben`, advice: `${data.ip} liegt in dem Bereich, den der Router verteilt. Er könnte sie noch einmal vergeben. Ordne sie fest zu, dann passiert das nicht.`, action: 'Adresse fest zuordnen' };
     default:
