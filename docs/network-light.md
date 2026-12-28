@@ -61,7 +61,7 @@ zusätzlichen Router-Aufruf.
 
 **Kein Flackern:** Etwas muss zwei Minuten lang gestört sein, bevor die Farbe schlechter wird, und eine Minute
 lang wieder gut, bevor sie besser wird. Weil die Router etwa einmal in der Minute gefragt werden, zeigt die Lampe
-einen Ausfall nach etwa zwei bis drei Minuten.
+einen Internet-Ausfall nach etwa zwei bis drei Minuten, einen fehlenden Router nach etwa fünf.
 
 Attribute: `message` (der Satz, deutsch oder englisch nach der Sprache von Home Assistant), `reason`, `routers`
 (betroffene Router), `since` (seit wann die Farbe gilt).
