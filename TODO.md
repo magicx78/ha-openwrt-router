@@ -82,7 +82,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
   paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
-### Braucht die echte Anlage (74)
+### Braucht die echte Anlage (73)
 
 - [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
   die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
@@ -95,6 +95,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
   Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
+- [ ] **„Mein Handy suchen“ an jedem Router:** Findet es ein Handy nach WLAN aus und an? Die Auswahl selbst ist mit 1.73.0
+  angesehen. (docs/router-placement.md)
 - [ ] **Sorgenkinder nach einer Woche ansehen:** Stimmen die Geräte, die Gründe und die Startwerte (10 Abbrüche an 3 Tagen)?
   Bleiben Handys, die kurz aus dem Haus gehen, und Batteriegeräte draußen? (docs/trouble-devices.md)
 - [ ] **„Neue Geräte“ eine Woche laufen lassen:** Wie viele Nachrichten kommen, melden sich bekannte Handys mit neuer Adresse
@@ -103,13 +105,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   Platz von Home Assistant erkannt, und passt die Reihenfolge? (Was wäre, wenn)
 - [ ] **Was wäre, wenn: mit einem echten Neustart vergleichen,** zum Beispiel beim nächsten Router-Update: Wechseln die Geräte,
   bei denen „wechselt vermutlich“ steht? Danach den Startwert −80 dBm anpassen. (Was wäre, wenn)
-- [ ] **Nach dem nächsten Update nachmessen:** Öffnet „WLAN-Nachtruhe“ sofort (mit 1.72.0 brauchte die Antwort 8 s), zählt die
-  Fußzeile die Geräte an ap7 als WLAN, und bleibt „Router antwortet gerade nicht“ beim Öffnen des Panels aus?
-  (Durchgang 1.72.0)
-- [ ] **Gerätenamen nach dem Update ansehen:** Heißen die Cast-Geräte in „Top Talker“ und das Ziel in „Portfreigaben“ jetzt mit
-  Namen, und findet „Mein Handy suchen“ ein Handy an jedem Router? (docs/device-records.md, docs/router-placement.md)
 - [ ] **Namen in Client-Stabilität, Router-Wahl und Security Center:** Sie kennen Geräteakte und DHCP-Namen, aber noch nicht die
-  Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). (docs/device-records.md)
+  Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). Dasselbe gilt für die Port-Belegung am Switch: Home
+  Assistant steht dort mit dem Hersteller. (docs/device-records.md)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
@@ -657,6 +655,14 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   - [x] Fund: An zwei Routern, die Home Assistant nicht direkt speichern lassen, wirkte erst der zweite Versuch nach etwa fünf
         Minuten. Behoben in `api.set_wifi_state` (`tests/test_wifi_state_not_permitted.py`).
   - Fund: An einem Router mit Mesh blieb das WLAN nach dem Einschalten stumm, siehe oben „WLAN stumm neben einem Mesh“.
+
+### Nachschau 1.73.0 an der echten Anlage (2026-12-28, nur angesehen)
+
+- [x] „WLAN-Nachtruhe“ antwortet in 10 ms statt 8 s; die Geräte an ap7 zählen als WLAN; beim Öffnen kam kein „Router antwortet
+  gerade nicht“.
+- [x] Handy-Auswahl: iPhone und iPad stehen oben, fünf Handys und Tablets vor allen anderen Geräten.
+- [x] Cast-Geräte heißen in „Top Talker“ nach ihrem Raum, das Ziel in „Portfreigaben“ heißt „Home Assistant“.
+- [x] 0 Probleme, 7 Hinweise zum Empfang; die vier Bereiche unter „Enterprise“ stehen.
 
 ### Durchgang 1.72.0 an der echten Anlage (2026-12-28, nur angesehen)
 
