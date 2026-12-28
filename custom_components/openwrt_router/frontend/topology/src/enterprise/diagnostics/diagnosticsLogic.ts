@@ -340,7 +340,7 @@ const STAGE_VIEW: Record<StageState, { tone: Tone; text: string }> = {
   healthy: { tone: 'ok', text: 'gesund' },
   degraded: { tone: 'warn', text: 'beeinträchtigt' },
   failed: { tone: 'critical', text: 'ausgefallen' },
-  unknown: { tone: 'muted', text: 'unbekannt (nicht gemessen)' },
+  unknown: { tone: 'muted', text: 'nicht gemessen' },
   not_applicable: { tone: 'muted', text: 'nicht zutreffend' },
 };
 
@@ -392,10 +392,10 @@ function chipFor(stage: StageId, entries: ChainStage[]): Chip {
   let detail: string | null = null;
   if (entries.length > 1) {
     detail = entries
-      .map((e, i) => `${label(FAMILY_LABEL, e.family) === '–' ? '?' : label(FAMILY_LABEL, e.family)}: ${stageView(states[i]).text}${e.basis === 'indirect' ? ' (indirekt)' : ''}`)
+      .map((e, i) => `${label(FAMILY_LABEL, e.family) === '–' ? '?' : label(FAMILY_LABEL, e.family)}: ${stageView(states[i]).text}${e.basis === 'indirect' ? ' (über Home Assistant gemessen)' : ''}`)
       .join(' · ');
   } else if (indirect) {
-    detail = 'indirekt gemessen';
+    detail = 'über Home Assistant gemessen';
   }
   return { stage: stage, label: STAGE_LABEL[stage], ...view, detail };
 }
@@ -436,7 +436,6 @@ export const CLASS_TEXT: Record<string, string> = {
 };
 
 const RECOMMENDATION_TEXT: Record<string, string> = {
-  enable_more_measurements: 'Mehr Messziele einrichten, damit eine Aussage möglich wird.',
   check_router_power_and_uplink: 'Stromversorgung und Uplink des Routers prüfen.',
   check_rpcd_and_uhttpd: 'rpcd und uhttpd auf dem Router prüfen.',
   check_lan_interface_and_cabling: 'LAN-Schnittstelle und Verkabelung prüfen.',
@@ -538,6 +537,43 @@ export function findingView(f: Finding | null | undefined): FindingView | null {
     recommendation: f.recommendation ? RECOMMENDATION_TEXT[f.recommendation] ?? null : null,
     unmeasuredText: n !== null && n > 0 ? `${plural(n, 'Messpunkt', 'Messpunkte')} nicht gemessen` : null,
   };
+}
+
+export interface HintView {
+  text: string;
+  /** The one switch that fills the gap; administrators only. */
+  action: { label: string; update: SettingsUpdate } | null;
+}
+
+const HINT_VIEW: Record<string, HintView> = {
+  auto_off: {
+    text: 'Die automatische Prüfung ist ausgeschaltet. Eingeschaltet füllt Home Assistant diese Punkte selbst, ohne dass du etwas einrichten musst.',
+    action: { label: 'Automatisch prüfen', update: { auto_checks: true } },
+  },
+  waiting: { text: 'Die erste Prüfung läuft gleich von selbst. Tippe in etwa einer Minute oben auf „Aktualisieren“.', action: null },
+  no_main_router: {
+    text: 'Home Assistant erkennt nicht eindeutig, über welchen Router es ins Internet geht. Das passiert zum Beispiel, wenn es in einem anderen Netz steht, mehrere Router einen Internetanschluss haben oder der Hauptrouter gerade nicht antwortet.',
+    action: null,
+  },
+  tests_off: {
+    text: 'Dafür muss dieser Router kurz selbst nachsehen, ob er den Hauptrouter erreicht. Diese Tests sind ausgeschaltet.',
+    action: { label: 'Tests vom Router einschalten', update: { router_tests: true } },
+  },
+  no_test: { text: 'Der Test von diesem Router aus hat nicht geklappt, der Grund steht darunter. Ohne ihn ist nicht belegt, dass der Router den Hauptrouter erreicht.', action: null },
+  other_path: {
+    text: 'Dieser Router geht nicht über den Hauptrouter ins Internet oder fragt einen anderen Namensserver. Von hier aus lässt sich das nicht messen. Das ist kein Fehler.',
+    action: null,
+  },
+};
+
+/** Why points of this chain are not measured, and what helps; null when none is missing. */
+export function hintView(p: Pick<PointView, 'hint' | 'finding'>): HintView | null {
+  const c = p.finding?.classification;
+  if (c !== undefined && c !== null && c !== 'partially_measured' && c !== 'insufficient_data') return null;
+  if (p.hint !== null) return HINT_VIEW[p.hint] ?? null;
+  return c === 'partially_measured'
+    ? { text: 'Die übrigen Punkte lassen sich von hier aus nicht messen. Das ist kein Fehler.', action: null }
+    : null;
 }
 
 /**
@@ -688,6 +724,7 @@ function parsePoint(id: string, kind: 'ha' | 'router', v: unknown): PointView | 
     downInterfaces: num(o.down_interfaces),
     gateway: parseGateway(o.gateway),
     routerTest: parseRouterTest(o.router_test),
+    hint: str(o.hint),
   };
 }
 
@@ -836,6 +873,7 @@ function parseSettings(v: unknown): Settings {
     periodic: bool(o.periodic),
     intervalS: num(o.interval_s),
     haResolverInternal: bool(o.ha_resolver_internal),
+    autoChecks: bool(o.auto_checks),
     routerTests: bool(o.router_tests),
     routerTestIntervalS: num(o.router_test_interval_s),
     dnsQueryName: str(o.dns_query_name),
@@ -923,10 +961,11 @@ export function usableTargets(targets: readonly TargetStatus[]): TargetStatus[] 
 /**
  * The run body from the selection. Only IDs that are in the settings' target
  * list AND usable pass; a host, an address or any other text is refused.
+ * With the automatic checks on (`auto`) an empty selection runs those alone.
  */
-export function buildRunBody(selected: readonly string[], targets: readonly TargetStatus[]): { ids: string[]; error: string | null } {
+export function buildRunBody(selected: readonly string[], targets: readonly TargetStatus[], auto = false): { ids: string[]; error: string | null } {
   const ids = [...new Set(selected)];
-  if (ids.length === 0) return { ids: [], error: 'Bitte mindestens ein Ziel auswählen.' };
+  if (ids.length === 0 && !auto) return { ids: [], error: 'Bitte mindestens ein Ziel auswählen.' };
   if (ids.length > MAX_RUN_TARGETS) return { ids: [], error: `Höchstens ${MAX_RUN_TARGETS} Ziele pro Diagnose.` };
   const allowed = new Set(usableTargets(targets).map(t => t.id));
   if (!ids.every(id => TARGET_ID_RE.test(id) && allowed.has(id))) {
@@ -937,6 +976,21 @@ export function buildRunBody(selected: readonly string[], targets: readonly Targ
 
 export function isTargetId(v: unknown): v is string {
   return typeof v === 'string' && TARGET_ID_RE.test(v);
+}
+
+const AUTO_NAME: Record<string, string> = {
+  'auto-router': 'Hauptrouter',
+  'auto-internet': 'Internet',
+  'auto-internet-1': 'Internet (erste Gegenstelle)',
+  'auto-internet-2': 'Internet (zweite Gegenstelle)',
+  'auto-dns': 'Namen auflösen (DNS)',
+};
+
+/** What a result is about: a plain name for the automatic checks, else the target's own. */
+export function resultName(r: { targetId: string; family: string | null }): string {
+  const name = AUTO_NAME[r.targetId];
+  if (!name) return r.targetId;
+  return r.family === 'ipv6' ? `${name}, IPv6` : name;
 }
 
 export const OUTCOME_VIEW: Record<string, { text: string; tone: Tone }> = {
@@ -979,6 +1033,7 @@ export function draftFromSettings(s: Settings): SettingsDraft {
     periodic: s.periodic === true,
     intervalS: s.intervalS === null ? '' : String(s.intervalS),
     haResolverInternal: s.haResolverInternal === true,
+    autoChecks: s.autoChecks === true,
     routerTests: s.routerTests === true,
     routerTestIntervalS: s.routerTestIntervalS === null ? '' : String(s.routerTestIntervalS),
   };
@@ -993,6 +1048,7 @@ export function buildSettingsUpdate(s: Settings, d: SettingsDraft): { update: Se
   if ((s.enabled === true) !== d.enabled) update.enabled = d.enabled;
   if ((s.periodic === true) !== d.periodic) update.periodic = d.periodic;
   if ((s.haResolverInternal === true) !== d.haResolverInternal) update.ha_resolver_internal = d.haResolverInternal;
+  if ((s.autoChecks === true) !== d.autoChecks) update.auto_checks = d.autoChecks;
   if ((s.routerTests === true) !== d.routerTests) update.router_tests = d.routerTests;
   const intervals = [
     ['interval_s', d.intervalS, s.intervalS, INTERVAL_MIN_S],

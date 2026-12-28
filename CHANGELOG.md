@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Netzwerkdiagnose füllt ihre Kette selbst.** Bisher blieben die meisten Punkte grau, bis man Messziele von Hand anlegte.
+  Jetzt sieht Home Assistant selbst nach, ob Hauptrouter, Gateway, WAN, Internet und Namensauflösung (DNS) antworten. Für
+  Internet und DNS der Router gilt dieselbe Messung mit, wenn ihr Weg über den Hauptrouter belegt ist. Auf den Routern läuft
+  dafür nichts Neues. Neue Einstellung `auto_checks`, an, sobald die Netzwerkdiagnose an ist
+  ([docs/network-diagnostics.md](docs/network-diagnostics.md#17-automatische-prüfung)).
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
@@ -19,6 +27,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Changed
 
+- **Graue Punkte der Netzwerkdiagnose erklären sich:** Der Grund steht dabei, und wo ein Schalter hilft, ist er gleich da.
+  „Mehr Messziele einrichten“ entfällt. IPv6 ist „nicht zutreffend“, wo es keines gibt.
 - **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
   „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
   riskante Aktionen“ ohne Wert ist weg.

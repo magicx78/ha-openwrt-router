@@ -66,7 +66,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **WLAN-Nachtruhe zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das
   Gäste-WLAN, eine Nacht, morgens prüfen, dass es auf allen Routern wieder an ist. (WLAN-Nachtruhe)
 
-### Braucht die echte Anlage (68)
+### Braucht die echte Anlage (69)
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -233,6 +233,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Tests vom Router aus an echten Routern prüfen** (nur mit Freigabe): einschalten, Werte der
       Access Points ansehen, Last auf den Geräten mit wenig Speicher, Grenzen für Verlust und
       Antwortzeit abstimmen. (Network Diagnostics / Netzwerkdiagnose)
+- [ ] **Automatische Prüfung an der echten Anlage ansehen** (nur lesend, nach dem Einspielen): Kette von Home
+      Assistant ohne graue Punkte, Internet und DNS der Access Points, IPv6. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Schwellen an echten Daten abstimmen:** Gewichte und Punktetabellen des Werts,
       Baseline-Schwellen und Lernzeit sind begründete Annahmen. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit
@@ -524,8 +526,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
       DNS-Hinweisen behalten. Datenschutzfolgen vorher klären: Namen verraten Surfverhalten,
       landen im Speicher, in der Zeitleiste und auf dem Core-Bus; nur für Administratoren,
       gekürzt, mit eigener Speicherfrist und Doku-Hinweis. (Security Center)
-- [ ] **`nslookup` und `traceroute` vom Router aus:** nur bei Bedarf; DNS vom Router aus würde die
-      fehlenden rund 20 % Abdeckung der Access Points bringen. (Network Diagnostics / Netzwerkdiagnose)
+- [ ] **`nslookup` und `traceroute` vom Router aus:** nur bei Bedarf; seit der automatischen Prüfung sind Internet
+      und DNS der Access Points abgeleitet. DNS vom Router aus würde sie direkt belegen und die fehlenden rund 20 % Abdeckung der Access Points bringen. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Hauptrouter mit PPPoE:** OpenWrt nennt dort oft keine nächste Station, der Test fällt aus
       (`no_next_hop`). (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Identität bei wechselnder MAC** verknüpfen (private MAC je Netz oder
@@ -830,6 +832,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] **Reste aus 1.59.10 (Self-Healing-Tab, nur bei offenem Riegel sichtbar):** Der Grund einer
   abgelehnten Vorabprüfung bleibt auch bei gefilterter Liste sichtbar (dann oben im Tab). Nie gesendete
   Anfragen heißen „Nicht gesendet“, deutsch und englisch.
+- [x] **Netzwerkdiagnose füllt ihre Kette selbst** (2026-12-28): Hauptrouter, WAN, Internet und DNS prüft Home
+  Assistant ohne Messziele, graue Punkte nennen den Grund. Mit simulierten Routern im Browser geprüft.
 - [x] **Netzwerkdiagnose: „DNS-Antwortzeit“:** die Übersicht sagt jetzt, dass dafür ein Ziel der Art „DNS“ nötig
   ist. Ein Ziel einzutragen bleibt eine Entscheidung des Nutzers.
 - [x] **Drei alte Knöpfe „Updates installieren“ in HA gelöscht** (2026-12-27, mit OK des Nutzers). Die

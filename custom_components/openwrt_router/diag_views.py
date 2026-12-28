@@ -21,7 +21,8 @@ and ``config_views``:
   audits the change.
 * ``POST run``: a manual diagnosis. Administrators only; the module must be
   on (else 409 with ``state: off``); body ``{"target_ids": [...]}``
-  (configured target ids only, never a host); the core guard (mode ACTIVE,
+  (configured target ids only, never a host; none: the automatic checks
+  alone, refused while they are off); the core guard (mode ACTIVE,
   rate limit, audit) decides in the module.
 * Order of the checks: user and admin -> panel access -> integration
   loaded -> module running -> module on (run only) -> query / body.
@@ -89,6 +90,7 @@ _SETTING_KEYS = frozenset(
         "dns_query_name",
         "http_path",
         "ha_resolver_internal",
+        "auto_checks",
         "router_tests",
         "router_test_interval_s",
         # single targets, by id (a target's host is never sent back)
@@ -263,7 +265,7 @@ async def read_body(
 
 def _target_ids(value: Any) -> list[str]:
     """Configured target ids only (never a host or an address)."""
-    if not isinstance(value, list) or not 0 < len(value) <= DIAG_MAX_TARGETS:
+    if not isinstance(value, list) or len(value) > DIAG_MAX_TARGETS:
         raise _bad("target_ids")
     for item in value:
         if not isinstance(item, str) or not _TARGET_ID.fullmatch(item):

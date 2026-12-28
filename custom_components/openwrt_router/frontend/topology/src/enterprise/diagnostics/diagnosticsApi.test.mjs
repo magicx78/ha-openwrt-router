@@ -59,7 +59,6 @@ test('hosts, addresses and odd text never reach the network as a run target', as
   for (const bad of ['192.0.2.7', 'example.org', 'http://example.org', 'A_B', 'x y', '', '../a', 'a'.repeat(65)]) {
     await assert.rejects(() => api.run(['ref-web', bad]), e => e instanceof DiagApiError && e.status === 400, bad);
   }
-  await assert.rejects(() => api.run([]), DiagApiError);
   await assert.rejects(() => api.run(Array.from({ length: 17 }, (_, i) => `t${i}`)), DiagApiError);
   assert.equal(called, 0);
 });

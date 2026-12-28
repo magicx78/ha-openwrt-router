@@ -346,7 +346,6 @@ UNCLOSED = "[" * 8000
         ("/run", b'{"target_ids": ["t1"], "host": "9.9.9.9"}', "unknown_key"),
         ("/run", b'{"target_ids": ["9.9.9.9"]}', "invalid_id"),
         ("/run", b'{"target_ids": "t1"}', "invalid"),
-        ("/run", b'{"target_ids": []}', "invalid"),
         ("/run", json.dumps({"target_ids": ["t"] * 17}).encode(), "invalid"),
         ("/settings", b'{"targets": [{"a": {"b": 1}}]}', "too_deep"),
         ("/settings", b'{"enabled": true, "admin": true}', "unknown_key"),

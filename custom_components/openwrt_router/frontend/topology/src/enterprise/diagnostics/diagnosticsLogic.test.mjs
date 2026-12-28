@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  hintView, resultName,
   DiagApiError,
   MAX_RUN_TARGETS,
   TAB_TITLE,
@@ -121,8 +122,8 @@ test('indirect evidence is marked, direct is not', () => {
     { stage: 'router', family: 'ipv4', state: 'healthy', basis: 'indirect' },
     { stage: 'gateway', family: 'ipv4', state: 'healthy', basis: 'direct' },
   ]);
-  assert.match(chips[0].detail ?? '', /indirekt/);
-  assert.doesNotMatch(chips[1].detail ?? '', /indirekt/);
+  assert.match(chips[0].detail ?? '', /über Home Assistant gemessen/);
+  assert.doesNotMatch(chips[1].detail ?? '', /über Home Assistant gemessen/);
 });
 
 test('a point without a state is unknown, not healthy', () => {
@@ -480,7 +481,7 @@ test('run results parse; unknown outcomes and missing rtt are not green and not 
 test('settings update carries only changed, valid fields the backend accepts', () => {
   const s = parseSettingsView(SETTINGS_VIEW).settings;
   const d = draftFromSettings(s);
-  assert.deepEqual(d, { enabled: true, periodic: false, intervalS: '300', haResolverInternal: false, routerTests: false, routerTestIntervalS: '' });
+  assert.deepEqual(d, { enabled: true, periodic: false, intervalS: '300', haResolverInternal: false, autoChecks: false, routerTests: false, routerTestIntervalS: '' });
   assert.deepEqual(buildSettingsUpdate(s, d), { update: {}, error: null });
   assert.deepEqual(buildSettingsUpdate(s, { ...d, enabled: false }).update, { enabled: false });
   assert.deepEqual(buildSettingsUpdate(s, { ...d, periodic: true, intervalS: '120' }).update, { periodic: true, interval_s: 120 });
@@ -539,4 +540,29 @@ test('tests from the router: settings send only what changed, with their own lim
   assert.deepEqual(buildSettingsUpdate(s, { ...d, routerTests: true }), { update: { router_tests: true }, error: null });
   assert.deepEqual(buildSettingsUpdate(s, { ...d, routerTestIntervalS: '600' }).update, { router_test_interval_s: 600 });
   assert.match(buildSettingsUpdate(s, { ...d, routerTestIntervalS: '120' }).error, /300 bis 86400/);
+});
+
+test('a gap in the chain names its reason and the one switch that helps', () => {
+  const point = (hint, classification = 'partially_measured') => hintView({ hint, finding: { classification } });
+  assert.deepEqual(point('auto_off').action.update, { auto_checks: true });
+  assert.deepEqual(point('tests_off').action.update, { router_tests: true });
+  for (const hint of ['waiting', 'no_main_router', 'no_test', 'other_path', null]) {
+    assert.ok(point(hint).text.length > 20);
+    assert.equal(point(hint).action, null);
+  }
+  assert.equal(point('auto_off', 'no_fault_detected'), null, 'nothing is missing');
+  assert.equal(point('tests_off', 'wan_problem'), null, 'a problem comes first');
+  assert.equal(point('something_new'), null);
+  assert.equal(hintView({ hint: 'waiting', finding: null }).action, null, 'no round yet');
+});
+
+test('automatic checks: their setting, an empty run and plain names', () => {
+  const s = parseSettingsView({ settings: { auto_checks: true } }).settings;
+  assert.deepEqual(buildSettingsUpdate(s, { ...draftFromSettings(s), autoChecks: false }), { update: { auto_checks: false }, error: null });
+  assert.equal(parseSettingsView({ settings: {} }).settings.autoChecks, null);
+  assert.deepEqual(buildRunBody([], [], true), { ids: [], error: null });
+  assert.ok(buildRunBody([], []).error);
+  assert.equal(resultName({ targetId: 'auto-dns', family: null }), 'Namen auflösen (DNS)');
+  assert.equal(resultName({ targetId: 'auto-internet', family: 'ipv6' }), 'Internet, IPv6');
+  assert.equal(resultName({ targetId: 'internet-1', family: 'ipv4' }), 'internet-1');
 });

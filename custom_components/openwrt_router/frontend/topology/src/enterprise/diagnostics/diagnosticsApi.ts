@@ -150,7 +150,7 @@ export function createDiagApi(getHass: () => DiagHass | null, deps: DiagApiDeps 
       parseSettingsView(await json('POST', diagPaths.settings, update)),
     run: async (targetIds: string[]) => {
       const ids = [...new Set(targetIds)];
-      if (ids.length === 0 || ids.length > MAX_RUN_TARGETS || !ids.every(isTargetId)) {
+      if (ids.length > MAX_RUN_TARGETS || !ids.every(isTargetId)) {
         throw new DiagApiError(400, 'invalid_request', { field: 'target_ids' });
       }
       return parseRunResult(await json('POST', diagPaths.run, { target_ids: ids }));
