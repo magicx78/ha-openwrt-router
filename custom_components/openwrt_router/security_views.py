@@ -181,6 +181,7 @@ async def read_body(
     fields: Mapping[str, Callable[[Any], Any]],
     *,
     required: tuple[str, ...] = (),
+    max_depth: int = BODY_MAX_DEPTH,
 ) -> dict[str, Any]:
     """A JSON object of at most 4 KiB with known keys only, each checked."""
     length = request.content_length
@@ -210,7 +211,7 @@ async def read_body(
             raise _bad("body", "invalid_body") from None
     if not isinstance(data, dict):
         raise _bad("body", "not_an_object")
-    if not _depth(data, BODY_MAX_DEPTH):
+    if not _depth(data, max_depth):
         raise _bad("body", "too_deep")
     if any(key not in fields for key in data):
         raise _bad("body", "unknown_key")

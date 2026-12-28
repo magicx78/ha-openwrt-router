@@ -192,6 +192,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_wifi_password(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No change of the Wi-Fi password (%s)", type(err).__name__)
+    # Firewall of all routers: changes are off until an administrator allows them.
+    try:
+        from .fw_engine import async_setup_firewall
+        from .fw_views import async_register_firewall_views
+
+        async_register_firewall_views(hass)
+        await async_setup_firewall(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("The firewall view is off (%s)", type(err).__name__)
     # Wi-Fi night rest: off until an administrator switches it on.
     try:
         from .night_engine import async_setup_night_rest
